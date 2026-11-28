@@ -43,8 +43,10 @@ note (section 21). Still open:
   (section 12.9). The Gmail and Calendar logos, which come from `logos:*` and
   may predate the 2026 redesign, are still not replaced (section 19.14).
 - Open tickets: BES-476 (the explanation UI for the DeepSeek refusal,
-  section 5), BES-477, and BES-478 (the own client opening to users through
-  rollout).
+  section 5), BES-477 (a public guide page for setting up your own Google
+  client, preferably a key-guide document under `/guides/<slug>`; the route
+  cap in `docs/seo.md` does not apply to it, owner decision of 2026-11-28),
+  and BES-478 (the own client opening to users through rollout).
 - iOS Safari and installed PWA checks (sections 3 and 12.9).
 - DECIDED (owner, 2026-11-28): no stricter injection mitigation for Always
   allow. The grant wins and users carry the risk (section 17.7).
