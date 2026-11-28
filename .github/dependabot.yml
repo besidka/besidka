@@ -28,16 +28,46 @@ updates:
       default-days: 1
     # Group minor and patch updates together to reduce PR noise
     groups:
+      better-auth:
+        patterns:
+          - "better-auth"
+          - "@better-auth/*"
+      request-layer:
+        patterns:
+          - "nuxt"
+          - "@nuxt/kit"
+          - "nitropack"
+          - "nitro"
+          - "h3"
+          - "wrangler"
       development-dependencies:
         dependency-type: "development"
         update-types:
           - "minor"
           - "patch"
+        exclude-patterns:
+          - "better-auth"
+          - "@better-auth/*"
+          - "nuxt"
+          - "@nuxt/kit"
+          - "nitropack"
+          - "nitro"
+          - "h3"
+          - "wrangler"
       production-dependencies:
         dependency-type: "production"
         update-types:
           - "minor"
           - "patch"
+        exclude-patterns:
+          - "better-auth"
+          - "@better-auth/*"
+          - "nuxt"
+          - "@nuxt/kit"
+          - "nitropack"
+          - "nitro"
+          - "h3"
+          - "wrangler"
     # Dependabot will only update dependencies listed in package.json
     # Transitive dependency updates (like lodash) will be ignored/fail gracefully
     # https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/optimizing-pr-creation-version-updates
