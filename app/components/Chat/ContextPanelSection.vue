@@ -1,6 +1,6 @@
 <template>
   <section
-    class="grid gap-1"
+    class="grid min-w-0 gap-1"
     :aria-labelledby="headingId"
     :data-testid="testId"
   >
@@ -95,12 +95,12 @@ useResizeObserver(list, () => {
 }
 
 .chat-context-section-body {
-  @apply flex max-h-[max(50dvh,12rem)] flex-col gap-1
+  @apply flex max-h-[max(50dvh,12rem)] min-w-0 flex-col gap-1
     md:max-h-[max(33dvh,12rem)];
 }
 
 .chat-context-section-list {
-  @apply grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto
+  @apply grid min-h-0 min-w-0 flex-1 content-start gap-0.5 overflow-y-auto
     overscroll-contain rounded-field focus-visible:outline-2
     focus-visible:-outline-offset-2 focus-visible:outline-accent;
 }

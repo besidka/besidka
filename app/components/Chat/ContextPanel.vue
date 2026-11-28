@@ -251,7 +251,7 @@
         appear here.
       </p>
       <div
-        class="grid gap-2"
+        class="grid min-w-0 gap-2"
         data-testid="chat-context-sections"
       >
         <ChatContextPanelSection
