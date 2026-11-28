@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import type { EffectScope } from 'vue'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { GOOGLE_PICKER_LOAD_TIMEOUT_MS } from '../../../app/composables/google-picker'
 
 const STATUS_URL = '/api/v1/google/connections'
 
@@ -1125,11 +1126,12 @@ describe('useGooglePicker', () => {
       return document.body.querySelector<HTMLButtonElement>(CLOSE_SELECTOR)
     }
 
-    function pressKey(key: string) {
+    function pressKey(key: string, init: KeyboardEventInit = {}) {
       const event = new KeyboardEvent('keydown', {
         key,
         bubbles: true,
         cancelable: true,
+        ...init,
       })
 
       document.dispatchEvent(event)
@@ -1255,7 +1257,7 @@ describe('useGooglePicker', () => {
 
       expect(findCloseButton()).not.toBeNull()
 
-      await vi.advanceTimersByTimeAsync(20_000)
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
 
       expect(await pending).toMatchObject({ code: 'not-signed-in' })
       expect(findCloseButton()).toBeNull()
@@ -1307,6 +1309,139 @@ describe('useGooglePicker', () => {
       expect(document.body.querySelector('.picker-dialog')).toBeNull()
       expect(pressKey('Escape').defaultPrevented).toBe(false)
     })
+
+    it('stops other Escape handlers from running on a handled Escape',
+      async () => {
+        const otherHandler = vi.fn()
+
+        window.addEventListener('keydown', otherHandler)
+
+        const { pick } = await loadComposable()
+        const pending = pick()
+
+        await finishScriptLoad()
+        pressKey('Escape')
+        await pending
+
+        window.removeEventListener('keydown', otherHandler)
+
+        expect(otherHandler).not.toHaveBeenCalled()
+      })
+
+    it('ignores Escape while an input method is composing', async () => {
+      const { pick, isPicking } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+
+      const event = pressKey('Escape', { isComposing: true })
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(isPicking.value).toBe(true)
+      expect(findCloseButton()).not.toBeNull()
+
+      pickerCallback({ action: 'cancel' })
+      await pending
+    })
+
+    it('answers a failure and leaves no timer when the picker cannot be '
+      + 'made visible', async () => {
+      vi.useFakeTimers()
+      gapiLoad.mockImplementation((
+        _library: string,
+        options: { callback: () => void },
+      ) => {
+        installPickerNamespace()
+        picker.setVisible.mockImplementation((visible: boolean) => {
+          if (visible) {
+            throw new Error('cannot show')
+          }
+        })
+        options.callback()
+      })
+
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await vi.advanceTimersByTimeAsync(0)
+      await finishScriptLoad()
+
+      expect(await pending).toMatchObject({
+        status: 'error',
+        code: 'failed',
+        message: 'Google\'s file picker could not be opened',
+      })
+      expect(findCloseButton()).toBeNull()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(picker.dispose).toHaveBeenCalled()
+    })
+
+    it('keeps one button and drops the first Escape listener on a second '
+      + 'pick', async () => {
+      const { pick } = await loadComposable()
+      const first = pick()
+
+      await finishScriptLoad()
+      pressKey('Escape')
+      await first
+
+      expect(pressKey('Escape').defaultPrevented).toBe(false)
+
+      const second = pick()
+
+      await settle()
+
+      expect(document.body.querySelectorAll(CLOSE_SELECTOR)).toHaveLength(1)
+
+      pressKey('Escape')
+
+      expect(await second).toEqual({ status: 'canceled' })
+      expect(findCloseButton()).toBeNull()
+    })
+
+    it('keeps a picker node that existed before the pick and removes the '
+      + 'ones added after', async () => {
+      const existing = document.createElement('div')
+
+      existing.className = 'picker-dialog'
+      document.body.appendChild(existing)
+
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+      appendGoogleNodes()
+      pickerCallback({ action: 'cancel' })
+      await pending
+
+      expect(existing.isConnected).toBe(true)
+      expect(document.body.querySelectorAll('.picker-dialog')).toHaveLength(1)
+      expect(document.body.querySelector('.picker-dialog-bg')).toBeNull()
+    })
+
+    it('still opens and cancels when Google offers no Action.ERROR',
+      async () => {
+        gapiLoad.mockImplementation((
+          _library: string,
+          options: { callback: () => void },
+        ) => {
+          installPickerNamespace()
+          delete (window as any).google.picker.Action.ERROR
+          options.callback()
+        })
+
+        const { pick, isPicking } = await loadComposable()
+        const pending = pick()
+
+        await finishScriptLoad()
+        pickerCallback({})
+
+        expect(isPicking.value).toBe(true)
+
+        pickerCallback({ action: 'cancel' })
+
+        expect(await pending).toEqual({ status: 'canceled' })
+      })
   })
 
   describe('the idle timeout', () => {

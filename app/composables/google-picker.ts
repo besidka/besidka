@@ -537,9 +537,12 @@ export function buildPickerViews(
 }
 
 const GOOGLE_PICKER_CLOSE_LABEL = 'Close Google Drive'
-const GOOGLE_PICKER_CLOSE_CLASSES = 'js-google-picker-close btn btn-circle '
-  + 'btn-sm fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] '
-  + 'z-[2147483647] shadow-lg'
+const GOOGLE_PICKER_CLOSE_CLASSES = [
+  'js-google-picker-close btn btn-circle btn-sm fixed shadow-lg',
+  'right-[max(0.75rem,env(safe-area-inset-right))]',
+  'top-[max(0.75rem,env(safe-area-inset-top))]',
+  'z-[2147483647]',
+].join(' ')
 const GOOGLE_PICKER_LEFTOVER_SELECTOR = '.picker-dialog-bg, .picker-dialog'
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 
@@ -592,11 +595,12 @@ function mountCloseButton(onClose: () => void): () => void {
 
 function listenForEscape(onEscape: () => void): () => void {
   function onKeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape') {
+    if (event.key !== 'Escape' || event.isComposing) {
       return
     }
 
     event.preventDefault()
+    event.stopImmediatePropagation()
     onEscape()
   }
 
@@ -607,10 +611,18 @@ function listenForEscape(onEscape: () => void): () => void {
   }
 }
 
-function removeLeftoverPickerNodes() {
-  document.body
-    .querySelectorAll(GOOGLE_PICKER_LEFTOVER_SELECTOR)
-    .forEach(node => node.remove())
+function listPickerNodes(): Element[] {
+  return Array.from(
+    document.body.querySelectorAll(GOOGLE_PICKER_LEFTOVER_SELECTOR),
+  )
+}
+
+function removeLeftoverPickerNodes(nodesBeforeOpen: ReadonlySet<Element>) {
+  for (const node of listPickerNodes()) {
+    if (!nodesBeforeOpen.has(node)) {
+      node.remove()
+    }
+  }
 }
 
 function showPicker(
@@ -635,6 +647,7 @@ function showPicker(
     let timer: ReturnType<typeof setTimeout> | null = null
     let isSettled = false
     let removeCloseControls: (() => void) | null = null
+    let pickerNodesBeforeOpen: Set<Element> | null = null
 
     function finish(result: GooglePickerResult) {
       if (isSettled) {
@@ -660,7 +673,10 @@ function showPicker(
 
       removeCloseControls?.()
       removeCloseControls = null
-      removeLeftoverPickerNodes()
+
+      if (pickerNodesBeforeOpen) {
+        removeLeftoverPickerNodes(pickerNodesBeforeOpen)
+      }
 
       if (!isDisposed) {
         returnFocusToToolsButton()
@@ -784,7 +800,19 @@ function showPicker(
         + 'it allows content embedded from Google.',
       ),
     )
-    instance.setVisible(true)
+    pickerNodesBeforeOpen = new Set(listPickerNodes())
+
+    try {
+      instance.setVisible(true)
+    } catch {
+      finish(toFailure(
+        'failed',
+        'Google\'s file picker could not be opened',
+        'Reload the page and try again.',
+      ))
+
+      return
+    }
 
     if (isSettled) {
       return

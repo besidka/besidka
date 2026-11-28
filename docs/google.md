@@ -2984,9 +2984,20 @@ third-party cookies):
   owner's screenshot (Safari, which offers the Storage Access API, words the
   same state as "allowing cookie access");
 - neither page posts a callback: no `loaded`, no `cancel`, no `error`. Only
-  Besidka's own timer or controls can end it. Google's script in the host
-  page closes the dialog on Escape where a keyboard exists; an iPhone has
-  none.
+  Besidka's own timer or controls can end it. In the same run, Escape on the
+  page closed the dialog on `main` (observed in Chromium; most likely Google's
+  host-page script), and an iPhone has no Escape key. Google's nodes had
+  z-index 1000 (`.picker-dialog-bg`) and 1001 (`.picker-dialog`), and
+  `dispose()` removed all of them (observed in Chromium only).
+
+Why "nothing closed it" when `main` already had the 20 s load timer: in the
+Chromium run the timer did close the error page after 20 s. On the owner's
+iPhone the page was reloaded about 30 s after the token request, so either
+the timer had not visibly helped or Google's frame reported `loaded` before
+it showed the error page, which swaps the 20 s timer for the idle timer of up
+to 15 minutes. Which one is NOT VERIFIED (it needs Web Inspector on the
+device); the close button covers both, and nothing could be tapped during
+those 20 s either.
 
 So the owner's token was accepted (no 403), and the frame then fell back to a
 Google cookie session it could not have.
@@ -3013,10 +3024,14 @@ by disconnecting, connecting again and opening the Picker in the iOS PWA.
 - The Picker can always be closed (`showPicker` in
   `app/composables/google-picker.ts`): a Besidka close button
   (`js-google-picker-close`, "Close Google Drive") above Google's nodes
-  (Google uses z-index 1000 and 1001) and below the status bar, Escape on the
-  document, Google's documented `Action.ERROR`, and the existing 20 s load and
-  idle timers. Every way out also removes any `.picker-dialog-bg` or
-  `.picker-dialog` node that `dispose()` left in the body. Escape pressed
+  (z-index 1000 and 1001 in the Chromium run above), clear of the status bar
+  and the right safe area; Escape on the document (ignored while an input
+  method is composing, and not passed on to other Escape handlers); Google's
+  documented `Action.ERROR`; a failure of `setVisible`; and the existing 20 s
+  load and idle timers. Every way out also removes any `.picker-dialog-bg` or
+  `.picker-dialog` node this pick added that `dispose()` left in the body
+  (nodes that were there before the pick are kept); that WebKit's `dispose()`
+  can leave nodes is NOT VERIFIED, the sweep is a safeguard. Escape pressed
   while focus is inside Google's frame never reaches the page, so the button
   is the one path that always works.
 
