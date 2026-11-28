@@ -164,6 +164,8 @@ This is the most important section of this policy, so please read it.
 
 When you send a message, I send your prompt, the message history of that chat and any attachments to the AI provider whose API key you supplied. I send it **with your own API key**, on your instruction. If you use memory, what else goes with your message is described under [Memory](#memory).
 
+Your browser's time zone (for example Europe/Warsaw) goes with every message, and I add it to the instructions I send, so the model knows today's date and local time. I do not store it.
+
 Those providers are **independent controllers**, not my processors. I have no contract with them about your data. Your relationship is directly with them, under the terms of your own Anthropic, OpenAI, Google, xAI, DeepSeek, Moonshot AI or Qwen account. What they do with your content, how long they keep it and how you delete it is governed by their terms, not mine.
 
 ### Running code
