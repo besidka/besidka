@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import {
   createMemoryExtractionTestDb,
   seedChat,
@@ -69,6 +77,11 @@ async function failureOf(promise: Promise<unknown>) {
 
 const getPath = '~~/server/api/v1/besidka-tools/permissions/index.get'
 const putPath = '~~/server/api/v1/besidka-tools/permissions/index.put'
+
+beforeAll(async () => {
+  await handler(getPath)
+  await handler(putPath)
+}, 60_000)
 
 describe('Besidka tool permission routes', () => {
   let testDb: MemoryExtractionTestDb
