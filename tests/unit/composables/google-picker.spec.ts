@@ -211,7 +211,12 @@ describe('useGooglePicker', () => {
           MULTISELECT_ENABLED: 'multiselect',
           SUPPORT_DRIVES: 'drives',
         },
-        Action: { PICKED: 'picked', CANCEL: 'cancel', LOADED: 'loaded' },
+        Action: {
+          PICKED: 'picked',
+          CANCEL: 'cancel',
+          LOADED: 'loaded',
+          ERROR: 'error',
+        },
       },
     }
   }
@@ -1111,6 +1116,197 @@ describe('useGooglePicker', () => {
 
         trigger.remove()
       })
+  })
+
+  describe('the close controls', () => {
+    const CLOSE_SELECTOR = '[data-testid="google-picker-close"]'
+
+    function findCloseButton() {
+      return document.body.querySelector<HTMLButtonElement>(CLOSE_SELECTOR)
+    }
+
+    function pressKey(key: string) {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+      })
+
+      document.dispatchEvent(event)
+
+      return event
+    }
+
+    function appendGoogleNodes() {
+      const background = document.createElement('div')
+      const dialog = document.createElement('div')
+
+      background.className = 'picker-dialog-bg'
+      dialog.className = 'picker-dialog'
+      document.body.append(background, dialog)
+    }
+
+    afterEach(() => {
+      findCloseButton()?.remove()
+      document.body
+        .querySelectorAll('.picker-dialog-bg, .picker-dialog')
+        .forEach(node => node.remove())
+    })
+
+    it('shows a close button in the body once the picker is visible',
+      async () => {
+        const { pick } = await loadComposable()
+        const pending = pick()
+
+        expect(findCloseButton()).toBeNull()
+
+        await finishScriptLoad()
+
+        const button = findCloseButton()
+
+        expect(button).not.toBeNull()
+        expect(button!.parentElement).toBe(document.body)
+        expect(button!.type).toBe('button')
+        expect(button!.getAttribute('aria-label')).toBe('Close Google Drive')
+        expect(button!.title).toBe('Close Google Drive')
+        expect(button!.classList.contains('js-google-picker-close')).toBe(true)
+        expect(button!.querySelector('svg')?.getAttribute('aria-hidden'))
+          .toBe('true')
+        expect(document.body.querySelectorAll(CLOSE_SELECTOR)).toHaveLength(1)
+
+        pickerCallback({ action: 'cancel' })
+        await pending
+      })
+
+    it('cancels, disposes the picker and removes the button when the '
+      + 'button is clicked', async () => {
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+      findCloseButton()!.click()
+
+      expect(await pending).toEqual({ status: 'canceled' })
+      expect(picker.setVisible).toHaveBeenLastCalledWith(false)
+      expect(picker.dispose).toHaveBeenCalled()
+      expect(findCloseButton()).toBeNull()
+    })
+
+    it('cancels when Escape is pressed on the document', async () => {
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+
+      const event = pressKey('Escape')
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(await pending).toEqual({ status: 'canceled' })
+      expect(picker.dispose).toHaveBeenCalled()
+      expect(findCloseButton()).toBeNull()
+    })
+
+    it('ignores every other key', async () => {
+      const { pick, isPicking } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+
+      const event = pressKey('Enter')
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(isPicking.value).toBe(true)
+      expect(picker.dispose).not.toHaveBeenCalled()
+      expect(findCloseButton()).not.toBeNull()
+
+      pickerCallback({ action: 'cancel' })
+      await pending
+    })
+
+    it('answers a failure and removes the button when Google reports an '
+      + 'error', async () => {
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+      pickerCallback({ action: 'error' })
+
+      const result = await pending
+
+      expect(result).toMatchObject({
+        status: 'error',
+        code: 'failed',
+        message: 'Google Drive could not be opened',
+      })
+      expect(JSON.stringify(result)).toContain('Connectors page')
+      expect(picker.dispose).toHaveBeenCalled()
+      expect(findCloseButton()).toBeNull()
+    })
+
+    it('removes the button when the picker never opens and the load '
+      + 'timeout fires', async () => {
+      vi.useFakeTimers()
+
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await vi.advanceTimersByTimeAsync(0)
+      await finishScriptLoad()
+
+      expect(findCloseButton()).not.toBeNull()
+
+      await vi.advanceTimersByTimeAsync(20_000)
+
+      expect(await pending).toMatchObject({ code: 'not-signed-in' })
+      expect(findCloseButton()).toBeNull()
+    })
+
+    it('removes the button after a picked result', async () => {
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+      pickerCallback({
+        action: 'picked',
+        docs: [{ id: 'file-1-aaaaaaaaaaaa', name: 'a', mimeType: 'text/plain' }],
+      })
+      await pending
+
+      expect(findCloseButton()).toBeNull()
+    })
+
+    it('removes the Google nodes that dispose left behind', async () => {
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+      appendGoogleNodes()
+
+      expect(document.body.querySelectorAll('.picker-dialog-bg')).toHaveLength(1)
+      expect(document.body.querySelectorAll('.picker-dialog')).toHaveLength(1)
+
+      pickerCallback({ action: 'cancel' })
+      await pending
+
+      expect(document.body.querySelector('.picker-dialog-bg')).toBeNull()
+      expect(document.body.querySelector('.picker-dialog')).toBeNull()
+    })
+
+    it('removes the button and the Escape listener when the owning scope '
+      + 'is disposed', async () => {
+      const scope = effectScope()
+      const { pick } = await loadComposable(scope)
+      const pending = pick()
+
+      await finishScriptLoad()
+      appendGoogleNodes()
+      scope.stop()
+
+      expect(await pending).toEqual({ status: 'canceled' })
+      expect(findCloseButton()).toBeNull()
+      expect(document.body.querySelector('.picker-dialog')).toBeNull()
+      expect(pressKey('Escape').defaultPrevented).toBe(false)
+    })
   })
 
   describe('the idle timeout', () => {
