@@ -30,8 +30,9 @@ const betterAuthMetadata = {
   bearer_methods_supported: ['header'],
 }
 
-function createEvent() {
+function createEvent(context: Record<string, unknown> = {}) {
   return {
+    context,
     req: new Request('https://besidka.com/.well-known/oauth-protected-resource'),
   }
 }
@@ -87,6 +88,26 @@ describe('GET /.well-known/oauth-protected-resource', () => {
     await callRoute(event)
 
     expect(mocks.handler).toHaveBeenCalledWith(event.req)
+  })
+
+  it('gives Better Auth the scheme the Worker was called on', async () => {
+    const event = {
+      context: {
+        cloudflare: {
+          url: new URL(
+            'https://besidka.com/.well-known/oauth-protected-resource',
+          ),
+        },
+      },
+      req: new Request('http://besidka.com/.well-known/oauth-protected-resource'),
+    }
+
+    await callRoute(event)
+
+    const [request] = mocks.handler.mock.calls[0] as [Request]
+
+    expect(request.url)
+      .toBe('https://besidka.com/.well-known/oauth-protected-resource')
   })
 
   it('normalizes a configured site URL with a path to its origin', async () => {

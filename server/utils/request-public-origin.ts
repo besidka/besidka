@@ -2,15 +2,19 @@ import type { RequestEvent } from 'nuxt/server'
 import { getRequestURL } from 'nuxt/server'
 import { resolvePublicOrigin } from '~~/server/utils/auth-hosts'
 
-function resolvePlatformRequestUrl(event: RequestEvent): URL {
-  const platform = event.context.cloudflare as { url?: unknown } | undefined
+/**
+ * The URL the Worker itself was called with, which keeps the real scheme and
+ * host. Undefined outside Workers, such as in `nuxt dev`.
+ */
+export function readPlatformRequestUrl(event: RequestEvent): URL | undefined {
+  const platform = event.context?.cloudflare as { url?: unknown } | undefined
   const platformUrl = platform?.url
 
-  if (platformUrl instanceof URL) {
-    return platformUrl
-  }
+  return platformUrl instanceof URL ? platformUrl : undefined
+}
 
-  return getRequestURL(event)
+function resolvePlatformRequestUrl(event: RequestEvent): URL {
+  return readPlatformRequestUrl(event) ?? getRequestURL(event)
 }
 
 export function resolveRequestPublicOrigin(event: RequestEvent): string {

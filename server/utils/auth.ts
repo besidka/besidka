@@ -63,6 +63,7 @@ import {
   getRelyingPartyId,
   isSecureBaseUrl,
 } from './auth-hosts'
+import { sanitizeBetterAuthLog } from '~~/server/utils/auth-logging'
 import { createSettledInstanceCache } from '~~/server/utils/auth-instance'
 import { buildAuthRateLimitCustomRules } from '~~/server/utils/auth-rate-limit'
 
@@ -393,6 +394,19 @@ function createAuth() {
       usePlural: true,
     }),
     disabledPaths: DISABLED_AUTH_PATHS,
+    logger: {
+      log(level, message, ...args) {
+        const attributeName = level === 'error'
+          ? 'betterAuthError'
+          : 'betterAuthLog'
+
+        resolveServerLogger().set({
+          attributes: {
+            [attributeName]: sanitizeBetterAuthLog(level, message, args),
+          },
+        })
+      },
+    },
     secondaryStorage: createAuthSecondaryStorage(kv, dataKey),
     baseURL: {
       allowedHosts,

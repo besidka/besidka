@@ -1,5 +1,6 @@
 import { defineEventHandler } from 'nuxt/server'
 import { runOnceAfterInit } from '~~/server/utils/auth-instance'
+import { resolveAuthRequest } from '~~/server/utils/auth-request'
 import { withOriginResource } from '~~/server/utils/oauth/protected-resource-metadata'
 
 const DEFAULT_SITE_URL = 'https://besidka.com'
@@ -7,7 +8,7 @@ const DEFAULT_SITE_URL = 'https://besidka.com'
 export default defineEventHandler(async (event) => {
   const response = await runOnceAfterInit(
     () => useServerAuth().$context,
-    () => useServerAuth().handler(event.req),
+    () => useServerAuth().handler(resolveAuthRequest(event)),
     () => dropServerAuth(),
   )
   const contentType = response.headers.get('content-type') || ''
