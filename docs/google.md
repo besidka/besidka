@@ -1,8 +1,8 @@
 # Google: Drive, Calendar and Gmail (Phase 4b)
 
-Status: **built on the umbrella branch `feat/google-connectors` and checked
-on its PR preview (parent PR #1015); not merged into `main`, which is the
-owner's decision** (updated 2026-11-23). The four `google.*` flags in
+Status: **merged into `main` on 2026-11-28 as the umbrella PR #1015
+(`354285ea`); the Google Cloud project is in production (section 4.5)**
+(updated 2026-11-28). The four `google.*` flags in
 `shared/utils/features/registry.ts` are `available: true`, stage `internal`,
 `optIn: 'required'`. Built: the schema child's single migration (section 8);
 the chat runtime, approvals, taint and data guard (sections 5.2 and 5.3);
@@ -18,15 +18,16 @@ cards, a preview, an Outputs entry and a Download for created files (section
 19.14); the setup guide on the own-client card (section 20); and the quotas
 note (section 21). Still open:
 
-- The umbrella PR is not merged into `main`.
 - Drive writes stay off in production until the rollout is enabled
   (`docs/legal/prechecks/google.md`, rows 12 and 17). The key-management
   question is DECIDED (owner, 2026-11-28): keep `NUXT_ENCRYPTION_KEY` as a
   Worker secret, no KMS (section 9.3).
 - The public Privacy Policy and Terms text (G-10); legal notices stay the
   owner's decision.
-- The consent screen in production and the dedicated Drive client
-  (section 9.12).
+- Brand verification of the consent screen is pending at Google; until it
+  passes, the screen shows the domain instead of the app name (section 4.5).
+  The consent screen itself is published and the dedicated Drive client
+  exists (sections 4.5 and 9.12).
 - DECIDED (owner, 2026-11-28): the attribution sentence that Google's Drive
   branding page asks for when the Drive logo is used ("Google Drive is a
   trademark of Google Inc. Use of this trademark is subject to Google
@@ -37,14 +38,21 @@ note (section 21). Still open:
   Users decide (open source, bring your own key); the own client opens to
   users through rollout, a code change in BES-478. Until then it stays
   admin-only (`docs/legal/prechecks/google.md`, row 1, section 10).
-- The Partner Marketing Hub approval for the Docs, Sheets and Slides icons,
-  and the Gmail and Calendar logos, which come from `logos:*` and may predate
-  the 2026 redesign (section 19.14).
+- DECIDED (owner, 2026-11-28, BES-479): the Partner Marketing Hub request for
+  the Gmail, Calendar, Docs, Sheets and Slides icons is knowingly not made
+  (section 12.9). The Gmail and Calendar logos, which come from `logos:*` and
+  may predate the 2026 redesign, are still not replaced (section 19.14).
+- Open tickets: BES-476 (the explanation UI for the DeepSeek refusal,
+  section 5), BES-477, and BES-478 (the own client opening to users through
+  rollout).
 - iOS Safari and installed PWA checks (sections 3 and 12.9).
 - DECIDED (owner, 2026-11-28): no stricter injection mitigation for Always
   allow. The grant wins and users carry the risk (section 17.7).
 - A live check that Word, Excel and CSV exports work for created files
   (section 19.14).
+- VERIFIED (2026-11-28, BES-475): a folder inside a parent that is shared
+  "Anyone with the link: Viewer" refuses a create, so "no writes into shared
+  folders" holds for inherited sharing (section 19.6).
 
 Phase 3 (custom research) does not start until Phase 4b is finished (owner
 decision of 2026-11-21). This file grows with every child of the umbrella;
@@ -166,14 +174,15 @@ valid, and give it only the Drive redirect URIs above.
 
 | Setting | Preview key | Production key |
 |---|---|---|
-| Referrers | `https://*-besidka.chernenko.workers.dev/*`, `localhost:3000`, `https://docs.google.com/*` | `besidka.com/*`, `docs.google.com/*` |
+| Referrers | `https://*-besidka.chernenko.workers.dev/*`, `localhost:3000`, `https://docs.google.com/*` | `https://besidka.com/*`, `https://docs.google.com/*` (created 2026-11-28) |
 | API restriction | Google Picker API only | Google Picker API only |
 
 The Picker also needs the project number as its app id (question 1). Both
 values are public: the key goes in `NUXT_PUBLIC_GOOGLE_PICKER_API_KEY` and the
 number in `NUXT_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER` (public runtime config
-`googlePickerApiKey` and `googleCloudProjectNumber`; `wrangler.jsonc` public
-vars once the owner sends them, `.dev.vars` locally). While either is empty
+`googlePickerApiKey` and `googleCloudProjectNumber`; `.dev.vars` locally). In
+production both are set as Worker secrets, not in `wrangler.jsonc` (section
+4.5). While either is empty
 the token route answers 503 `google_picker_not_configured` and the chat page
 adds no Google frame source.
 
@@ -181,8 +190,8 @@ adds no Google frame source.
 
 | Step | Needed for | State |
 |---|---|---|
-| Add `drive.file`, `openid` and `userinfo.email` under Data access and confirm `drive.file` is non-sensitive (`userinfo.profile` is not requested) | Connections child | Owner, open |
-| Brand verification with Search Console proof of the authorized domain | Leaving test users with `drive.file` | After the legal child is live |
+| Add `drive.file`, `openid`, `userinfo.email` and `userinfo.profile` under Data access and confirm `drive.file` is non-sensitive | Connections child | Done 2026-11-28: exactly these four, all non-sensitive (section 4.5) |
+| Brand verification with Search Console proof of the authorized domain | Leaving test users with `drive.file` | Submitted 2026-11-28 with a logo, pending at Google; the domain is already verified in Search Console (section 4.5) |
 | Calendar scope verification (now `calendar.events.owned` and `calendar.events.freebusy`; the tier of each is shown only in the console): Limited Use statement live, demo video in English with a test account, consent screen app name and client id visible | Calendar for the public (Calendar runs on the owner's own client only for now, so it needs no verification for the owner's own use) | After the legal child is live |
 | Check the Calendar scope table for a narrower scope | Calendar child | Done in section 15.2 (the two narrow scopes replace `calendar.events`); the console tier is still to be read |
 
@@ -191,7 +200,45 @@ adds no Google frame source.
 Always "Google Drive" in full, the Drive logo unmodified, a tooltip such as
 "Save to Google Drive" on an icon button, and Besidka's logo larger when both
 appear. Gmail and Calendar appear as text only until their brand guidelines
-are checked.
+are checked. The Partner Marketing Hub request for the other product icons is
+knowingly not made (section 12.9).
+
+### 4.5 Production setup (owner decision of 2026-11-28)
+
+Done in the project `chernenko-chat`. No client id, secret, key value, email
+or Drive name is written here.
+
+- **Consent screen.** Published: status "In production", user type External.
+  Data access lists exactly `openid`, `userinfo.email`, `userinfo.profile` and
+  `drive.file`, all non-sensitive, so there is no data-access verification.
+  Branding links are fixed to `https://besidka.com`, `/privacy-policy` and
+  `/terms-of-use`.
+- **Brand verification is pending.** A logo is uploaded, which is what
+  triggers it. Until Google verifies the brand, the consent screen shows the
+  domain instead of the app name. The domain is already verified in Search
+  Console, so submitting needed no new proof.
+- **Dedicated Drive client "Besidka Drive".** Authorized JavaScript origin
+  only `https://besidka.com`, redirect only
+  `https://besidka.com/api/v1/google/oauth/callback`. Previews and local
+  development keep using their sign-in clients, because `resolveGoogleClient`
+  falls back to the sign-in client while the Drive values are unset (section
+  9.12). Its "Use this client for an AI-powered agent" box is NOT ticked:
+  Google's tooltip ties it to clients that use Google MCP tools, while
+  Besidka calls Drive over REST and also serves the Picker, a standard user
+  feature. The owner's own client has the box ticked (row 14 of the pre-check).
+- **Picker API key "Besidka Drive Picker (production)".** Restricted to the
+  Google Picker API and the websites `https://besidka.com/*` and
+  `https://docs.google.com/*`.
+- **Production Worker secrets,** all set as secrets and none in
+  `wrangler.jsonc`: `NUXT_GOOGLE_DRIVE_CLIENT_ID`,
+  `NUXT_GOOGLE_DRIVE_CLIENT_SECRET`, `NUXT_PUBLIC_GOOGLE_PICKER_API_KEY` and
+  `NUXT_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER`.
+- **Owner's own client.** Got the production and the long-lived preview
+  redirect URIs `/api/v1/google/byo/callback` (section 6, step 4).
+
+Still to do after Google verifies the brand: check that the consent screen
+shows the app name, and that the Picker and a Drive connect work on
+`https://besidka.com` with a non-owner test account.
 
 ## 5. The data rule
 
@@ -214,6 +261,12 @@ allow-list. The pre-check's table is data in
 
 Anything not in the table is refused. The evaluator takes the conditions the
 caller has verified; it never assumes one.
+
+DeepSeek, checked 2026-11-28 (BES-476): the DeepSeek platform dashboard has no
+API training toggle (its settings are General, Account and Service
+agreements only), and the Terms allow using inputs "to a minimal extent". So
+there is nothing a user could switch off, and the refusal stays. The
+explanation UI for it is BES-476.
 
 Rules that go with the table:
 
@@ -652,8 +705,9 @@ bring-your-own route answers 404.
    `http://localhost:3000/api/v1/google/byo/callback`,
    `https://pr-<n>-besidka.chernenko.workers.dev/api/v1/google/byo/callback`,
    `https://preview-besidka.chernenko.workers.dev/api/v1/google/byo/callback`,
-   `https://besidka.com/api/v1/google/byo/callback`. No JavaScript origins
-   are needed. Create, then copy the client id and the client secret from
+   `https://besidka.com/api/v1/google/byo/callback`. (The owner's client has
+   the production and the long-lived preview URIs since 2026-11-28.) No
+   JavaScript origins are needed. Create, then copy the client id and the client secret from
    the dialog (Google shows the secret in full only there).
 5. **Paste in Besidka.** API Keys, Google tab, "Your own Google OAuth
    client": paste the client id and the secret, Save client. The card then
@@ -1015,8 +1069,9 @@ the Google tab on `/profile/keys`. Specs mock Google entirely
   answer works.
 - The KV refresh lock is best effort across locations; the D1
   compare-and-set settles the rare double refresh.
-- Nothing has been checked against a real Google account: the consent
-  screens, the restart with `prompt=consent`, the revoke effect on sign-in
+- The consent screen is now published and the dedicated client exists
+  (sections 4.5 and 9.12). Still unchecked against a real production
+  account: the restart with `prompt=consent`, the revoke effect on sign-in
   and the daily revoke detection.
 
 ### 9.12 Shared or dedicated OAuth client
@@ -1032,7 +1087,11 @@ who connected the same Google account. A dedicated Drive OAuth client
 the first problem, and `resolveGoogleClient` uses it whenever both values
 are set. The status response's `dedicatedClient` tells the card whether to
 warn about the sign-in consent. **The dedicated client is required before
-`google.drive` leaves `internal`.** Switching clients makes stored
+`google.drive` leaves `internal`.** It now exists for production (2026-11-28,
+"Besidka Drive", section 4.5): only the production origin and redirect, with
+its secrets set on the production Worker. Previews and local development
+leave the Drive values unset and keep using their sign-in clients through the
+fallback. Switching clients makes stored
 connections unusable (their refresh tokens belong to the old client): the
 next refresh answers `invalid_grant` or `invalid_client`; wipe the tokens and
 have users reconnect when switching.
@@ -1717,8 +1776,19 @@ Connectors page (`GoogleDetailPanel.vue`, under the description; owner decision
 of 2026-11-28, BES-479; row 9 of the pre-check). The Storage page and its search row keep
 `lucide:hard-drive`; they are not Google Drive.
 
+Partner Marketing Hub (BES-479, owner decision of 2026-11-28). Google's
+Partner Marketing Hub page "How to show Google's brand" asks apps to create a
+Hub account and request permission to use Google product icons (Gmail,
+Calendar, Docs, Sheets, Slides), and it has no in-app exemption; the Hub's
+co-branding page allows icons in a UI that indicates an action. The Drive logo
+needs no pre-approval (the Drive API branding page covers it), and the
+trademark sentence above ships (#1121). The Hub request is knowingly NOT made:
+the icons only show which Google service a tool action uses, not to promote
+Besidka or to mislead.
+
 NOT VERIFIED without a real Google account, to check on the preview (a test
-account with `drive.file` consent, the consent screen "In production"):
+account with `drive.file` consent; the consent screen is "In production" since
+2026-11-28, section 4.5):
 
 1. Connect, press "+", Google Drive: the Picker opens, and no
    "Refused to frame" message appears (section 12.8).
@@ -4882,10 +4952,19 @@ So a Doc or a Sheet is created with no `id` (section 19.12), and the
 statement above that a generated id is accepted holds for folders and plain
 files only.
 
+Settled by the live check of 2026-11-28 (BES-475, PR preview, the owner's own
+client with the `drive` scope): a child folder inside a parent shared as
+"Anyone with the link: Viewer" was refused for a create with "That folder is
+shared with other people, and adding to it would change who can see the new
+item, so Besidka does not do it. Nothing was changed." So the rule "no writes
+into shared folders" holds for inherited sharing, and no code change was
+needed. The same check showed that Drive search did not find folders created a
+minute earlier (search lag); browsing from `root` worked, so a model that
+cannot find a new folder by search should list from `root`.
+
 Not verified against a real Google account (owner checklist, section 19.7):
 that a folder moved into its own descendant answers 400 or 403 (both map to
-the cycle sentence); that `shared` is true for a folder that only inherits
-sharing from its parent (the ancestry walk refuses either way); the shape of
+the cycle sentence); the shape of
 the 409 for a duplicate id (the code never reads its reason); that
 `appProperties` can be read back by the creating client after a retry; that an
 orphaned folder really answers an empty `parents`; that the echoed name keeps
@@ -4910,15 +4989,14 @@ user's own Drive are drafted in section 19.8 (plan question Q3).
    Drive: the card shows "My Drive (top level)"; approve it and open the link.
 3. Create a folder inside a listed folder you own and have not shared; then
    share a test folder and confirm the create is refused with the "shared with
-   other people" sentence and nothing is created.
+   other people" sentence and nothing is created (done 2026-11-28 for a child
+   of a folder shared "Anyone with the link: Viewer", section 19.6).
 4. Repeat the same approval after a forced failure (for example by editing
    the KV record) and confirm a single folder exists afterwards.
 5. Record what Google answers for the points in section 19.6 and update this
-   section. Real-account items still open: whether an unshared subfolder of a
-   shared folder reports `shared` (the ancestry walk refuses it either way, but
-   the answer settles whether the `shared` flag alone would have been enough);
-   the answer to moving a folder into its own descendant (400 or 403, now
-   mapped to the cycle sentence); whether the echoed name keeps its Unicode
+   section. Real-account items still open: the answer to moving a folder
+   into its own descendant (400 or 403, now mapped to the cycle sentence);
+   whether the echoed name keeps its Unicode
    form (NFC compared on both sides); the shape of the 409 for a duplicate id;
    whether `appProperties` can be read back by the creating client after a
    409 retry; what an orphaned folder answers for `parents`.
@@ -4950,8 +5028,7 @@ folder, rename and move) settled: `canRename` and `canMoveItemWithinDrive`
 under the `drive` scope, the `addParents` and `removeParents` semantics of a
 move, that a generated id is accepted on create, that the alias `root` works,
 and that the creating client reads the item back. They did not settle: a
-folder moved into its own descendant (400 or 403), `shared` for a folder that
-only inherits sharing, the 409 shape, `appProperties` read-back, orphan
+folder moved into its own descendant (400 or 403), the 409 shape, `appProperties` read-back, orphan
 folders, the Unicode echo and Markdown import.
 
 ### 19.8 Legal and privacy
@@ -5020,8 +5097,9 @@ asking (`failsWithoutRunning` plus the refusal latch). The name goes through
    that parent up to the live root, one `files.get` per level with the mask
    `id,parents,shared,driveId,ownedByMe,trashed`, at most 20 levels. A file
    that sits inside a shared tree is refused even when Drive reports
-   `shared: false` for it, because it only inherits the sharing (how Drive
-   reports that is NOT VERIFIED against a real account). An ancestor that is
+   `shared: false` for it, because it only inherits the sharing (verified
+   2026-11-28 for a create: the refusal holds for inherited sharing, section
+   19.6). An ancestor that is
    shared, in a shared drive, not owned or in the trash is refused with the
    ancestry sentences of section 19.10 ("A folder above that folder is ...",
    then "Nothing was renamed."; log code `ancestry-shared` and the like). An
@@ -5559,12 +5637,13 @@ Labs and Connectors entries, the API Keys Google tab, the file manager tab and
 picker, the Drive import chips, Save to Google Drive, the context panel and the
 reasoning step icons), so they all show the new Drive logo; it is the same brand
 and Google's Drive branding page covers it. The license status of Docs, Sheets
-and Slides in an app is still open: the Workspace download page offers the
+and Slides in an app has no developer page behind it: the Workspace download page offers the
 elements for an organization's internal communications, Google publishes no
 developer branding page for those three (only the Drive page), and its Partner
 Marketing Hub guidance says a product icon needs an approval request
-(`docs/legal/prechecks/google.md`, row 9). OWNER STEP: decide whether to request
-the Hub approval; the artwork needs no code change if it is granted.
+(`docs/legal/prechecks/google.md`, row 9). DECIDED (owner, 2026-11-28, BES-479):
+the Hub request is knowingly not made, because the icons only show which Google
+service a tool action uses (section 12.9).
 
 **Not built.** Cards for created folders, renames and moves; creating Slides;
 a download of a file whose message is older than the newest 1,000 of its chat.
