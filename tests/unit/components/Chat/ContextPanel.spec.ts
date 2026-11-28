@@ -238,7 +238,7 @@ describe('Chat/ContextPanel', () => {
     urlCopied.value = false
     copyUrl.mockReset()
     copyDebugInfo.mockResolvedValue(true)
-    clearNuxtState('chat-context-collapsed-sections')
+    clearNuxtState('chat-context-open-sections')
     useSidePanel().close()
     document.body.innerHTML = ''
   })
@@ -847,6 +847,21 @@ describe('Chat/ContextPanel', () => {
       return wrapper.get(testId(`chat-context-section-${id}-toggle`))
     }
 
+    function bodyOf(
+      wrapper: Awaited<ReturnType<typeof mountPanel>>,
+      id: string,
+    ) {
+      return wrapper.get(testId(`chat-context-section-${id}-body`))
+    }
+
+    function isBodyShown(
+      wrapper: Awaited<ReturnType<typeof mountPanel>>,
+      id: string,
+    ) {
+      return !(bodyOf(wrapper, id).attributes('style') ?? '')
+        .includes('display: none')
+    }
+
     it('renders each section header as a button with count and chevron',
       async () => {
         data.value = ownedData({
@@ -859,17 +874,52 @@ describe('Chat/ContextPanel', () => {
 
         expect(toggle.element.tagName).toBe('BUTTON')
         expect(toggle.attributes('type')).toBe('button')
-        expect(toggle.attributes('aria-expanded')).toBe('true')
         expect(toggle.attributes('aria-controls'))
-          .toBe(wrapper.get(testId('chat-context-section-inputs-list'))
-            .element.parentElement?.id)
+          .toBe(bodyOf(wrapper, 'inputs').attributes('id'))
         expect(toggle.text()).toContain('Inputs')
         expect(toggle.text()).toContain('2')
         expect(toggle.find('.iconify').classes())
           .toContain('i-lucide:chevron-right')
       })
 
-    it('collapses and expands a section from its header', async () => {
+    it('starts every section collapsed with its title and total visible',
+      async () => {
+        data.value = ownedData({
+          outputs: manyItems(1),
+          inputs: manyItems(3),
+          used: manyItems(3),
+          counts: { outputs: 1, inputs: 3, used: 250 },
+        })
+
+        const wrapper = await mountPanel()
+
+        for (const id of ['outputs', 'inputs', 'used']) {
+          expect(toggleOf(wrapper, id).attributes('aria-expanded'))
+            .toBe('false')
+          expect(isBodyShown(wrapper, id)).toBe(false)
+        }
+
+        expect(toggleOf(wrapper, 'used').text()).toContain('Used')
+        expect(toggleOf(wrapper, 'used').text()).toContain('250')
+      })
+
+    it('keeps the header and actions above the sections', async () => {
+      data.value = ownedData({
+        inputs: manyItems(2),
+        counts: { outputs: 0, inputs: 2, used: 0 },
+      })
+
+      const wrapper = await mountPanel()
+      const panel = wrapper.get(testId('chat-context-panel')).element
+      const header = wrapper.get(testId('chat-context-header')).element
+      const sections = wrapper.get(testId('chat-context-sections')).element
+
+      expect(panel.children[0]).toBe(header)
+      expect(header.compareDocumentPosition(sections)
+        & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('expands and collapses a section from its header', async () => {
       data.value = ownedData({
         inputs: manyItems(2),
         counts: { outputs: 0, inputs: 2, used: 0 },
@@ -880,24 +930,22 @@ describe('Chat/ContextPanel', () => {
       await toggleOf(wrapper, 'inputs').trigger('click')
 
       expect(toggleOf(wrapper, 'inputs').attributes('aria-expanded'))
-        .toBe('false')
-      expect(wrapper.find(testId('chat-context-section-inputs-list')).exists())
-        .toBe(false)
-      expect(toggleOf(wrapper, 'inputs').attributes('aria-controls'))
-        .toBeUndefined()
-      expect(wrapper.get(testId('chat-context-section-inputs')).text())
-        .toContain('Inputs')
+        .toBe('true')
+      expect(isBodyShown(wrapper, 'inputs')).toBe(true)
+      expect(wrapper.findAll(
+        `${testId('chat-context-section-inputs-list')} li`,
+      )).toHaveLength(2)
 
       await toggleOf(wrapper, 'inputs').trigger('click')
 
       expect(toggleOf(wrapper, 'inputs').attributes('aria-expanded'))
-        .toBe('true')
-      expect(wrapper.findAll(
-        `${testId('chat-context-section-inputs-list')} li`,
-      )).toHaveLength(2)
+        .toBe('false')
+      expect(isBodyShown(wrapper, 'inputs')).toBe(false)
+      expect(toggleOf(wrapper, 'inputs').attributes('aria-controls'))
+        .toBe(bodyOf(wrapper, 'inputs').attributes('id'))
     })
 
-    it('collapses only the section that was toggled', async () => {
+    it('opens only the section that was toggled', async () => {
       data.value = ownedData({
         outputs: manyItems(1),
         inputs: manyItems(1),
@@ -909,9 +957,9 @@ describe('Chat/ContextPanel', () => {
       await toggleOf(wrapper, 'outputs').trigger('click')
 
       expect(toggleOf(wrapper, 'outputs').attributes('aria-expanded'))
-        .toBe('false')
-      expect(toggleOf(wrapper, 'inputs').attributes('aria-expanded'))
         .toBe('true')
+      expect(toggleOf(wrapper, 'inputs').attributes('aria-expanded'))
+        .toBe('false')
     })
 
     it('keeps the choice for the rest of the session when reopened',
@@ -929,60 +977,10 @@ describe('Chat/ContextPanel', () => {
         const second = await mountPanel()
 
         expect(toggleOf(second, 'inputs').attributes('aria-expanded'))
-          .toBe('false')
-      })
-
-    it('collapses Used by default when it has more than 10 items',
-      async () => {
-        data.value = ownedData({
-          inputs: manyItems(2),
-          used: manyItems(11),
-          counts: { outputs: 0, inputs: 2, used: 11 },
-        })
-
-        const wrapper = await mountPanel()
-
-        expect(toggleOf(wrapper, 'used').attributes('aria-expanded'))
-          .toBe('false')
-        expect(toggleOf(wrapper, 'used').text()).toContain('11')
-        expect(wrapper.find(testId('chat-context-section-used-list')).exists())
-          .toBe(false)
-        expect(toggleOf(wrapper, 'inputs').attributes('aria-expanded'))
           .toBe('true')
-
-        await toggleOf(wrapper, 'used').trigger('click')
-
-        expect(wrapper.findAll(
-          `${testId('chat-context-section-used-list')} li`,
-        )).toHaveLength(11)
       })
 
-    it('keeps Used open at 10 items or fewer', async () => {
-      data.value = ownedData({
-        used: manyItems(10),
-        counts: { outputs: 0, inputs: 0, used: 10 },
-      })
-
-      const wrapper = await mountPanel()
-
-      expect(toggleOf(wrapper, 'used').attributes('aria-expanded'))
-        .toBe('true')
-    })
-
-    it('bases the Used default on the full total, not the capped list',
-      async () => {
-        data.value = ownedData({
-          used: manyItems(3),
-          counts: { outputs: 0, inputs: 0, used: 250 },
-        })
-
-        const wrapper = await mountPanel()
-
-        expect(toggleOf(wrapper, 'used').attributes('aria-expanded'))
-          .toBe('false')
-      })
-
-    it('scrolls each list inside a 500px box and keeps rows compact',
+    it('caps an open section and scrolls its list inside the cap',
       async () => {
         data.value = ownedData({
           inputs: manyItems(40),
@@ -990,14 +988,44 @@ describe('Chat/ContextPanel', () => {
         })
 
         const wrapper = await mountPanel()
+
+        await toggleOf(wrapper, 'inputs').trigger('click')
+
+        const body = bodyOf(wrapper, 'inputs')
         const list = wrapper.get(testId('chat-context-section-inputs-list'))
 
-        expect(list.classes()).toEqual(expect.arrayContaining([
-          'max-h-[500px]',
-          'overflow-y-auto',
-        ]))
+        expect(body.classes()).toContain('chat-context-section-body')
+        expect(list.classes()).toContain('chat-context-section-list')
+        expect(list.attributes('tabindex')).toBe('0')
+        expect(list.attributes('aria-label')).toBe('Inputs')
         expect(list.findAll('li')).toHaveLength(40)
         expect(list.get('li .size-7').exists()).toBe(true)
+      })
+
+    it('keeps the capped note and footer links outside the scrolled list',
+      async () => {
+        artifactsActive.value = true
+        data.value = ownedData({
+          outputs: [
+            item({
+              id: 'artifact:art_1',
+              sectionId: 'artifacts',
+              kind: 'artifact',
+              title: 'Chart',
+              meta: { artifactId: 'art_1', version: 1 },
+            }),
+          ],
+          counts: { outputs: 300, inputs: 0, used: 0 },
+        })
+
+        const wrapper = await mountPanel()
+        const body = bodyOf(wrapper, 'outputs')
+        const list = wrapper.get(testId('chat-context-section-outputs-list'))
+        const capped = body.get(testId('chat-context-section-outputs-capped'))
+        const allArtifacts = body.get(testId('chat-context-all-artifacts'))
+
+        expect(list.element.contains(capped.element)).toBe(false)
+        expect(list.element.contains(allArtifacts.element)).toBe(false)
       })
   })
 

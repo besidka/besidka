@@ -90,8 +90,9 @@ slot 5.
   made in quick search shows in the panel without a reload. Icons match
   History and quick search: `lucide:pin` to pin, `lucide:pin-off` to unpin.
   MCP already pins through `update_chat` (`pinned`), so no tool was added.
-- **Sections**, each hidden when empty: Outputs, Inputs, Used. Rows show an
-  icon (a thumbnail for images), the title and one line of detail.
+- **Sections**, each hidden when empty: Outputs, Inputs, Used, then
+  Approvals. Rows show an icon (a thumbnail for images), the title and one
+  line of detail. See "Collapsible sections" below.
 - **Clicks**: a generated image opens `ChatImagePreview`; an artifact pushes
   its detail view on top of Context (`useArtifactPanel().open(..., { push:
   true })`, Back returns to Context; see `docs/artifacts/panel.md`); a web
@@ -104,6 +105,41 @@ slot 5.
   Remove for "Always allow". It reads its own route
   (`GET /api/v1/chats/[slug]/tool-approvals`), not the context aggregate;
   see `docs/connectors.md` section 7.9.
+- **Collapsible sections** (BES-488): every section, Approvals included, is
+  one `Chat/ContextPanelSection.vue`, a real `<button>` header (chevron,
+  title, total count) with `aria-expanded` and `aria-controls` pointing at the
+  body. All sections start **collapsed**, so the header, its actions and the
+  notices are never pushed down by a long list (the header is not sticky;
+  nothing in the panel is). `useChatContextSections()`
+  (`app/composables/chat-context-sections.ts`) keeps which sections are open
+  in `useState('chat-context-open-sections')`: the choice holds for the rest
+  of the session, across chats and panel reopens, and resets on reload. It is
+  not stored in the browser, so it needs no consent and no Cookie Policy row.
+  - An open body is capped and only its list scrolls (`overflow-y-auto`,
+    `overscroll-contain`): `max(50dvh, 12rem)` below `md` (the bottom sheet)
+    and `max(33dvh, 12rem)` from `md` up (the overlay at 768 to 1127 px and
+    the docked panel from 1128 px). `md` is the sheet boundary in
+    `useSidePanelLayout()`, and overlay and docked share the cap, so it is
+    plain CSS. Why these values: docked at 1280 by 800 a third is 264 px
+    (about seven 36 px rows) and leaves the header and the other section
+    headers on screen; in the full-height sheet at 390 by 844 the header
+    wraps to about 300 px, so half (422 px) still shows ten or more rows
+    without the sheet becoming one long scroll. The 12rem floor keeps five
+    rows on short landscape screens.
+  - The "Showing the latest N" note and the footers (All artifacts, Manage
+    connectors, Reset approvals in this chat) sit outside the scrolled list,
+    inside the cap, so they stay visible.
+  - The scrolled `<ul>` has `tabindex="0"` and the section title as its
+    `aria-label`, so a keyboard user can scroll a list whose rows have no
+    control (for example "Allowed in this chat" approvals; WCAG 2.1.1). The
+    body uses `v-show`, so `aria-controls` always points at a real element
+    and Approvals keeps its count while closed.
+  - Why not daisyUI `collapse` (`<details>`, as in
+    `Chat/ProjectInstructions.vue`): a `<summary>` cannot carry
+    `aria-controls` the way a button can, and the panel already used the
+    button toggle of `ui/ToolPermissions.vue`. The old rule that collapsed
+    Used past 10 items (`CHAT_CONTEXT_USED_COLLAPSE_THRESHOLD`) and the fixed
+    500 px list height are gone.
 - **States**: `UiSidePanelSkeleton` while loading; an `alert-error` with Retry
   on failure; one sentence when the chat has nothing yet.
 - "Not used for memory" shows only as the header badge and in the history
@@ -311,7 +347,9 @@ URL scheme nor match an `Object.prototype` key.
   `tests/unit/components/Sidebar/AuthCta.spec.ts`,
   `tests/unit/components/Sidebar/ChatContextButton.spec.ts`,
   `tests/unit/components/Chat/ContextPanel.spec.ts`,
+  `tests/unit/components/Chat/ContextPanelApprovals.spec.ts`,
   `tests/unit/composables/chat-context.spec.ts`,
+  `tests/unit/composables/chat-context-sections.spec.ts`,
   `tests/unit/composables/chat-route.spec.ts`
 - Artifacts section and detail view: the specs above plus
   `tests/e2e/chat/artifacts-panel.spec.ts` (see `docs/artifacts/panel.md`)

@@ -250,130 +250,111 @@
         Nothing here yet. Outputs, files and sources from this chat will
         appear here.
       </p>
-      <section
-        v-for="group in visibleGroups"
-        :key="group.id"
-        class="grid gap-1"
-        :aria-labelledby="`${idPrefix}-${group.id}`"
-        :data-testid="`chat-context-section-${group.id}`"
+      <div
+        class="grid gap-2"
+        data-testid="chat-context-sections"
       >
-        <h4 :id="`${idPrefix}-${group.id}`">
-          <button
-            type="button"
-            class="chat-context-section-toggle"
-            :aria-expanded="!isGroupCollapsed(group)"
-            :aria-controls="getControlledListId(group)"
-            :data-testid="`chat-context-section-${group.id}-toggle`"
-            @click="toggleGroup(group)"
-          >
-            <Icon
-              name="lucide:chevron-right"
-              size="14"
-              class="shrink-0 transition-transform duration-150"
-              :class="{ 'rotate-90': !isGroupCollapsed(group) }"
-              aria-hidden="true"
-            />
-            {{ group.label }}
-            <span class="font-normal normal-case tracking-normal">
-              {{ group.total }}
-            </span>
-          </button>
-        </h4>
-        <div
-          v-if="!isGroupCollapsed(group)"
-          :id="`${idPrefix}-${group.id}-list`"
-          class="grid gap-1"
+        <ChatContextPanelSection
+          v-for="group in visibleGroups"
+          :key="group.id"
+          :section-id="group.id"
+          :label="group.label"
+          :count="group.total"
+          :test-id="`chat-context-section-${group.id}`"
         >
-          <p
+          <template
             v-if="group.total > group.items.length"
-            class="px-2 text-xs text-base-content/60"
-            :data-testid="`chat-context-section-${group.id}-capped`"
+            #before
           >
-            Showing the latest {{ group.items.length }}.
-          </p>
-          <ul
-            class="grid max-h-[500px] gap-0.5 overflow-y-auto"
-            :data-testid="`chat-context-section-${group.id}-list`"
-          >
-            <li
-              v-for="item in group.items"
-              :key="item.id"
+            <p
+              class="shrink-0 px-2 text-xs text-base-content/60"
+              :data-testid="`chat-context-section-${group.id}-capped`"
             >
-              <a
-                v-if="item.href && item.kind !== 'google-file'"
-                :href="item.href"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="chat-context-row"
-                :data-testid="`chat-context-item-${item.kind}`"
+              Showing the latest {{ group.items.length }}.
+            </p>
+          </template>
+          <li
+            v-for="item in group.items"
+            :key="item.id"
+          >
+            <a
+              v-if="item.href && item.kind !== 'google-file'"
+              :href="item.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="chat-context-row"
+              :data-testid="`chat-context-item-${item.kind}`"
+            >
+              <ChatContextPanelItem :item="item" />
+              <Icon
+                name="lucide:arrow-up-right"
+                size="12"
+                class="shrink-0 text-base-content/50"
+              />
+            </a>
+            <button
+              v-else
+              type="button"
+              class="chat-context-row"
+              :data-testid="`chat-context-item-${item.kind}`"
+              @click="onItemClick(item)"
+            >
+              <ChatContextPanelItem :item="item" />
+            </button>
+          </li>
+          <template
+            v-if="group.id === 'outputs' && hasAllArtifactsLink"
+            #after
+          >
+            <div class="mt-1 shrink-0 border-t border-base-300 pt-2">
+              <NuxtLink
+                to="/chats/artifacts"
+                class="chat-context-row min-h-11 text-sm"
+                data-testid="chat-context-all-artifacts"
+                @click="close"
               >
-                <ChatContextPanelItem :item="item" />
                 <Icon
-                  name="lucide:arrow-up-right"
+                  name="lucide:app-window"
+                  size="14"
+                  class="shrink-0"
+                />
+                <span class="grow">All artifacts</span>
+                <Icon
+                  name="lucide:arrow-right"
                   size="12"
                   class="shrink-0 text-base-content/50"
                 />
-              </a>
-              <button
-                v-else
-                type="button"
-                class="chat-context-row"
-                :data-testid="`chat-context-item-${item.kind}`"
-                @click="onItemClick(item)"
+              </NuxtLink>
+            </div>
+          </template>
+          <template
+            v-else-if="group.id === 'used' && hasManageConnectorsLink"
+            #after
+          >
+            <div class="mt-1 shrink-0 border-t border-base-300 pt-2">
+              <NuxtLink
+                :to="manageConnectorsLink"
+                class="chat-context-row min-h-11 text-sm"
+                data-testid="chat-context-manage-connectors"
+                @click="close"
               >
-                <ChatContextPanelItem :item="item" />
-              </button>
-            </li>
-          </ul>
-          <div
-            v-if="group.id === 'outputs' && hasAllArtifactsLink"
-            class="mt-2 border-t border-base-300 pt-2"
-          >
-            <NuxtLink
-              to="/chats/artifacts"
-              class="chat-context-row min-h-11 text-sm"
-              data-testid="chat-context-all-artifacts"
-              @click="close"
-            >
-              <Icon
-                name="lucide:app-window"
-                size="14"
-                class="shrink-0"
-              />
-              <span class="grow">All artifacts</span>
-              <Icon
-                name="lucide:arrow-right"
-                size="12"
-                class="shrink-0 text-base-content/50"
-              />
-            </NuxtLink>
-          </div>
-          <div
-            v-if="group.id === 'used' && hasManageConnectorsLink"
-            class="mt-2 border-t border-base-300 pt-2"
-          >
-            <NuxtLink
-              :to="manageConnectorsLink"
-              class="chat-context-row min-h-11 text-sm"
-              data-testid="chat-context-manage-connectors"
-              @click="close"
-            >
-              <Icon
-                name="lucide:cable"
-                size="14"
-                class="shrink-0"
-              />
-              <span class="grow">Manage connectors</span>
-              <Icon
-                name="lucide:arrow-right"
-                size="12"
-                class="shrink-0 text-base-content/50"
-              />
-            </NuxtLink>
-          </div>
-        </div>
-      </section>
-      <ChatContextPanelApprovals v-if="data.kind === 'owned'" />
+                <Icon
+                  name="lucide:cable"
+                  size="14"
+                  class="shrink-0"
+                />
+                <span class="grow">Manage connectors</span>
+                <Icon
+                  name="lucide:arrow-right"
+                  size="12"
+                  class="shrink-0 text-base-content/50"
+                />
+              </NuxtLink>
+            </div>
+          </template>
+        </ChatContextPanelSection>
+        <ChatContextPanelApprovals v-if="data.kind === 'owned'" />
+      </div>
     </template>
     <LazyChatImagePreview
       v-if="previewImage && previewSourceUrl"
@@ -399,10 +380,7 @@ import { isArtifactKind } from '#shared/utils/artifacts'
 import { isDocumentFormat } from '#shared/utils/documents'
 import { readGoogleFileToolCallId } from '#shared/utils/google-created-file'
 import { formatMessageCost } from '#shared/utils/message-format'
-import {
-  CHAT_CONTEXT_USED_COLLAPSE_THRESHOLD,
-  toSafeLocalUrl,
-} from '~/utils/chat-context'
+import { toSafeLocalUrl } from '~/utils/chat-context'
 
 interface ContextGroup {
   id: 'outputs' | 'inputs' | 'used'
@@ -414,7 +392,6 @@ interface ContextGroup {
 const DEBUG_INFO_TITLE = 'Copy ids and statuses to send to support. '
   + 'Never includes message text or keys.'
 
-const idPrefix = useId()
 const { routeSlug } = useChatRoute()
 const { data, error, refresh } = useChatContext()
 const layout = useSidePanelLayout()
@@ -451,10 +428,6 @@ const {
   clearFallbackReport: clearDebugInfoFallback,
 } = useChatDebugInfo()
 
-const collapsedOverrides = useState<Record<string, boolean>>(
-  'chat-context-collapsed-sections',
-  () => ({}),
-)
 const previewImage = shallowRef<ChatContextItem | null>(null)
 const isImagePreviewOpen = shallowRef<boolean>(false)
 
@@ -604,23 +577,6 @@ watch(isShareModalOpen, (open, wasOpen) => {
   }
 })
 
-function isGroupCollapsed(group: ContextGroup): boolean {
-  return collapsedOverrides.value[group.id]
-    ?? (group.id === 'used'
-      && group.total > CHAT_CONTEXT_USED_COLLAPSE_THRESHOLD)
-}
-
-function getControlledListId(group: ContextGroup): string | undefined {
-  return isGroupCollapsed(group) ? undefined : `${idPrefix}-${group.id}-list`
-}
-
-function toggleGroup(group: ContextGroup) {
-  collapsedOverrides.value = {
-    ...collapsedOverrides.value,
-    [group.id]: !isGroupCollapsed(group),
-  }
-}
-
 async function onTogglePin() {
   if (data.value?.kind !== 'owned') {
     return
@@ -750,14 +706,6 @@ async function onItemClick(item: ChatContextItem) {
 
 <style scoped>
 @reference "~/assets/css/main.css";
-
-.chat-context-section-toggle {
-  @apply flex w-full items-center gap-1.5 rounded-field px-2 py-1 text-left
-    text-xs font-semibold uppercase tracking-wide text-base-content/60
-    cursor-pointer transition-colors duration-150 hover:bg-base-200
-    focus-visible:outline-2 focus-visible:-outline-offset-2
-    focus-visible:outline-accent;
-}
 
 .chat-context-row {
   @apply flex w-full items-center gap-2 rounded-field px-2 py-1 text-left
