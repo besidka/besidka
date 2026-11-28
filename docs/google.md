@@ -4350,7 +4350,7 @@ purpose, with the reason:
 **Legal records** (engineer-drafted): `docs/legal/prechecks/google.md` rows
 14 and 19 (the research finding, the verdict "go with changes", and what to
 re-check if the owner verifies the own client or opens it to other users),
-`docs/legal/dpia.md` risks 76 and 77, `docs/legal/art30-record.md` row 33.
+`docs/legal/dpia.md` risks 101 and 102, `docs/legal/art30-record.md` row 33.
 No notice, no consent version and no public legal text changed: whether the
 Privacy Policy needs a word about it is the owner's decision.
 
@@ -4945,7 +4945,7 @@ Engineer-drafted, not lawyer-reviewed (plan question Q3):
   with `drive.readonly`) and 18 (data flows of a write), plus the Drive-write
   measures added to rows 13 (untrusted frames, ids only from the chat, no
   delete or share, the boundary spec) and 14 (per-call approval).
-- `docs/legal/dpia.md`: risk 76 (over-broad scope, mistaken or injected
+- `docs/legal/dpia.md`: risk 101 (over-broad scope, mistaken or injected
   creation, data left in the user's Drive) with its residual risk.
 - `docs/legal/art30-record.md`: row 33 and a review-log entry.
 
