@@ -3,6 +3,7 @@ const AUTH_CALLBACK_PATH_PATTERN
 const EMAIL_PATTERN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g
 const MAX_LOG_MESSAGE_LENGTH = 240
 const MAX_LOG_FIELD_LENGTH = 200
+const MAX_LOG_ENTRIES_PER_REQUEST = 5
 const PROVIDER_ERROR_FIELDS = [
   'error',
   'error_description',
@@ -22,6 +23,7 @@ export interface BetterAuthLogEntry {
   level: string
   message: string
   providerError?: Record<string, string | number>
+  errorMessage?: string
 }
 
 function redactAndTruncate(value: string, maxLength: number): string {
@@ -67,24 +69,24 @@ export function sanitizeBetterAuthLog(
   }
 
   for (const argument of args) {
+    if (argument instanceof Error && !entry.errorMessage) {
+      entry.errorMessage = redactAndTruncate(
+        argument.message,
+        MAX_LOG_FIELD_LENGTH,
+      )
+    }
+
     const providerError = pickProviderErrorFields(argument)
 
-    if (providerError) {
+    if (providerError && !entry.providerError) {
       entry.providerError = providerError
-
-      break
     }
   }
 
   return entry
 }
 
-/**
- * Describes how an OAuth callback ended from the redirect Better Auth sent:
- * an `error` query parameter means it failed, anything else is a sign-in.
- * Returns null for requests that are not provider callbacks.
- */
-export function describeAuthCallbackOutcome(
+function readCallbackOutcome(
   requestUrl: string,
   response: Response,
 ): AuthCallbackOutcome | null {
@@ -116,4 +118,47 @@ export function describeAuthCallbackOutcome(
   }
 
   return { provider, outcome: 'success', redirectScheme }
+}
+
+/**
+ * Describes how an OAuth callback ended from the redirect Better Auth sent:
+ * an `error` query parameter means it failed, anything else is a sign-in.
+ * Returns null for requests that are not provider callbacks, and for a
+ * response it cannot read, so logging never breaks a sign-in.
+ */
+export function describeAuthCallbackOutcome(
+  requestUrl: string,
+  response: Response,
+): AuthCallbackOutcome | null {
+  try {
+    return readCallbackOutcome(requestUrl, response)
+  } catch {
+    return null
+  }
+}
+
+interface AttributeLogger {
+  set: (data: Record<string, unknown>) => void
+}
+
+const entriesByRequestLogger = new WeakMap<object, BetterAuthLogEntry[]>()
+
+/**
+ * Adds a Better Auth log entry to the request's wide event, keeping the
+ * first few of the request instead of letting a later one overwrite an
+ * earlier one.
+ */
+export function appendBetterAuthLog(
+  requestLogger: AttributeLogger,
+  entry: BetterAuthLogEntry,
+): void {
+  const entries = entriesByRequestLogger.get(requestLogger) ?? []
+
+  if (entries.length >= MAX_LOG_ENTRIES_PER_REQUEST) {
+    return
+  }
+
+  entries.push(entry)
+  entriesByRequestLogger.set(requestLogger, entries)
+  requestLogger.set({ attributes: { betterAuth: [...entries] } })
 }

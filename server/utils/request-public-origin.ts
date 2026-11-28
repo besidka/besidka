@@ -17,6 +17,14 @@ function resolvePlatformRequestUrl(event: RequestEvent): URL {
   return readPlatformRequestUrl(event) ?? getRequestURL(event)
 }
 
+/**
+ * The origin the client called, with the scheme the Worker received. Use it
+ * instead of `getRequestURL(event).origin`, which reports http on Workers.
+ */
+export function resolveRequestOrigin(event: RequestEvent): string {
+  return resolvePlatformRequestUrl(event).origin
+}
+
 export function resolveRequestPublicOrigin(event: RequestEvent): string {
   const config = useRuntimeConfig()
 

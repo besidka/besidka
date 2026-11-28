@@ -73,16 +73,40 @@ route was not covered then.
   second guard, but Better Auth then adds the `__Secure-` prefix to every
   cookie name, which signs every user out (see `docs/auth-security.md`, "Why
   `defaultCookieAttributes` and not `useSecureCookies`").
+- The MCP consent form (`/api/v1/profiles/connected-apps/consent`) and the
+  admin same-origin check (`server/utils/features/admin-request.ts`) compared
+  the browser's `https://` Origin header with the `http://` request URL. They
+  now use `resolveRequestOrigin(event)`.
 - Regression test: `tests/unit/server/auth/google-callback-exchange.spec.ts`
-  runs the real sign-in and callback with an http request URL and checks that
-  the token request repeats the authorize `redirect_uri`.
+  runs the real sign-in and callback with an http request URL against a stub
+  that, like Google, rejects a changed `redirect_uri`. It covers the incident,
+  a new Google sign-up, and linking to an existing email account.
+
+## People who made an email account during the outage
+
+Eight of the people whose Google sign-in failed created an email and password
+account right after (user ids 235 to 242). When they later use "Sign in with
+Google" with the same email:
+
+- if they verified their email, Better Auth links Google to that account (one
+  user, two sign-in methods);
+- if they did not, Better Auth refuses with `account_not_linked` and they
+  stay on the error page. This is deliberate (`accountLinking.
+  requireLocalEmailVerified`, default true in 1.7.14 and 1.7.27): linking to
+  an unverified account would let someone who registered a victim's email
+  first take over the victim's Google sign-in. Such a user has to verify the
+  email first, or the owner decides what to do with the unverified account.
+
+Both cases are in the regression test.
 
 ## Monitoring added
 
 - Every OAuth callback now records `attributes.authCallback` on the wide event
-  (`provider`, `outcome`, `errorCode`, `redirectScheme`), and Better Auth's
-  error logs land in `attributes.betterAuthError` with only the provider's
-  `error`, `error_description` and status kept.
+  (`provider`, `outcome`, `errorCode`, `redirectScheme`). Better Auth's warn
+  and error logs land in `attributes.betterAuth` (up to five per request) with
+  the message (emails redacted), an `Error` argument's message, and only the
+  provider's `error`, `error_description`, status and code. Outside a request
+  they go to `log.warn`.
 - Axiom monitor "Social sign-in: callbacks failing with no success (6h)"
   (`jhAYQNV58XODHNsRsU`) on `besidka-prod` runs hourly over the last 6 hours
   and alerts the owner's security mailbox and admin push when OAuth callbacks
@@ -95,9 +119,17 @@ route was not covered then.
 
 ## Follow-ups
 
-- Other code still reads `event.url` or `event.req.url` for an origin and gets
-  http on Workers, for example `server/middleware/00.studio-guard.ts` and the
-  shared-chat avatar route (`server/api/v1/shared/[slug]/avatar.get.ts`). They
-  need checking against the same platform URL.
+- Other code still reads the request URL for an origin and gets http on
+  Workers. Not auth, so not in this fix:
+  - push subscriptions store `getRequestURL(event).origin`
+    (`server/api/v1/push/subscribe.post.ts`); rows created since 2026-11-21
+    hold `http://besidka.com`. Delivery targets the same http origin from the
+    chat route and research start, and falls back to every subscription when
+    none match, so pushes still arrive, but per-origin scoping is off;
+  - `server/middleware/00.studio-guard.ts` and the shared-chat avatar cache
+    key (`server/api/v1/shared/[slug]/avatar.get.ts`) use `event.url.origin`;
+  - `server/utils/mcp/site-origin.ts` and `server/utils/agent-discovery/
+    site-origin.ts` prefer the configured base URL, so production is not
+    affected.
 - Report the `xForwardedProto: false` change to Nuxt, or pin the behavior in a
   test that runs the built Worker.

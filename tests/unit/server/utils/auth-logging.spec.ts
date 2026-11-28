@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  appendBetterAuthLog,
   describeAuthCallbackOutcome,
   sanitizeBetterAuthLog,
 } from '../../../../server/utils/auth-logging'
@@ -51,6 +52,13 @@ describe('describeAuthCallbackOutcome', () => {
     })
   })
 
+  it('returns null instead of throwing on an unreadable redirect', () => {
+    expect(describeAuthCallbackOutcome(
+      'https://besidka.com/api/auth/callback/google',
+      redirectTo('https://'),
+    )).toBeNull()
+  })
+
   it('treats a callback answered without a redirect as an error', () => {
     expect(describeAuthCallbackOutcome(
       'https://besidka.com/api/auth/callback/google',
@@ -98,9 +106,63 @@ describe('sanitizeBetterAuthLog', () => {
     })
   })
 
+  it('keeps the redacted message of an Error argument', () => {
+    expect(sanitizeBetterAuthLog(
+      'error',
+      'Failed to create user',
+      [new Error('UNIQUE constraint failed for person@example.com')],
+    )).toEqual({
+      level: 'error',
+      message: 'Failed to create user',
+      errorMessage: 'UNIQUE constraint failed for <email>',
+    })
+  })
+
   it('truncates long messages', () => {
     const entry = sanitizeBetterAuthLog('error', 'x'.repeat(1000), [])
 
     expect(entry.message).toHaveLength(240)
+  })
+})
+
+describe('appendBetterAuthLog', () => {
+  function createRequestLogger() {
+    const calls: Record<string, unknown>[] = []
+
+    return {
+      calls,
+      set(data: Record<string, unknown>) {
+        calls.push(data)
+      },
+    }
+  }
+
+  it('keeps earlier entries of the same request', () => {
+    const requestLogger = createRequestLogger()
+
+    appendBetterAuthLog(requestLogger, { level: 'error', message: 'first' })
+    appendBetterAuthLog(requestLogger, { level: 'warn', message: 'second' })
+
+    expect(requestLogger.calls.at(-1)).toEqual({
+      attributes: {
+        betterAuth: [
+          { level: 'error', message: 'first' },
+          { level: 'warn', message: 'second' },
+        ],
+      },
+    })
+  })
+
+  it('stops after five entries per request', () => {
+    const requestLogger = createRequestLogger()
+
+    for (let index = 0; index < 7; index++) {
+      appendBetterAuthLog(requestLogger, {
+        level: 'warn',
+        message: `entry ${index}`,
+      })
+    }
+
+    expect(requestLogger.calls).toHaveLength(5)
   })
 })

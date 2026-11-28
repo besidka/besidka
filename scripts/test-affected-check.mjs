@@ -1561,6 +1561,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/auth/session-database-fallback.spec.ts',
     'tests/unit/server/auth/google-callback-exchange.spec.ts',
     'tests/unit/server/utils/auth-logging.spec.ts',
+    'tests/integration/api/profiles-connected-apps-consent.spec.ts',
     'tests/unit/db/accounts-provider-account-id.spec.ts',
   ]
 
