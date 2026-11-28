@@ -19,23 +19,30 @@ cards, a preview, an Outputs entry and a Download for created files (section
 note (section 21). Still open:
 
 - The umbrella PR is not merged into `main`.
-- Drive writes stay off in production until the key-management decision
-  (`docs/legal/prechecks/google.md`, rows 12 and 17).
+- Drive writes stay off in production until the rollout is enabled
+  (`docs/legal/prechecks/google.md`, rows 12 and 17). The key-management
+  question is DECIDED (owner, 2026-11-28): keep `NUXT_ENCRYPTION_KEY` as a
+  Worker secret, no KMS (section 9.3).
 - The public Privacy Policy and Terms text (G-10); legal notices stay the
   owner's decision.
 - The consent screen in production and the dedicated Drive client
   (section 9.12).
-- OWNER DECISION: the attribution sentence that Google's Drive branding page
-  asks for when the Drive logo is used ("Google Drive is a trademark of Google
-  Inc. Use of this trademark is subject to Google Permissions", in the app
-  title or description). Besidka shows none, and any public text is the
-  owner's call (section 12.9, `docs/legal/prechecks/google.md`, row 9).
+- DECIDED (owner, 2026-11-28): the attribution sentence that Google's Drive
+  branding page asks for when the Drive logo is used ("Google Drive is a
+  trademark of Google Inc. Use of this trademark is subject to Google
+  Permissions") shows once, in small muted text, in the Google Drive panel on
+  the Connectors page (BES-479, section 12.9, `docs/legal/prechecks/google.md`,
+  row 9).
+- DECIDED (owner, 2026-11-28): the own client is not a public-risk call.
+  Users decide (open source, bring your own key); the own client opens to
+  users through rollout, a code change in BES-478. Until then it stays
+  admin-only (`docs/legal/prechecks/google.md`, row 1, section 10).
 - The Partner Marketing Hub approval for the Docs, Sheets and Slides icons,
   and the Gmail and Calendar logos, which come from `logos:*` and may predate
   the 2026 redesign (section 19.14).
 - iOS Safari and installed PWA checks (sections 3 and 12.9).
-- The owner decision on a stricter injection mitigation for Always allow
-  (section 17.7).
+- DECIDED (owner, 2026-11-28): no stricter injection mitigation for Always
+  allow. The grant wins and users carry the risk (section 17.7).
 - A live check that Word, Excel and CSV exports work for created files
   (section 19.14).
 
@@ -835,7 +842,10 @@ column. Tokens are never logged, never returned by a route and never sent to
 the browser (the Picker token of a later child is the one planned
 exception). Key-management position (pre-check row 12): a Worker secret is
 acceptable for `drive.file`, a non-sensitive scope; a KMS or HSM-backed key
-is required before any public restricted-scope path. Rotating
+was required before any public restricted-scope path. Decided by the owner on
+2026-11-28: `NUXT_ENCRYPTION_KEY` stays a Worker secret and there is no KMS
+(Cloudflare has none for Workers, Secrets Store is in beta, and an external KMS
+still needs a credential in the Worker). Rotating
 `NUXT_ENCRYPTION_KEY` without re-encrypting makes every stored token
 undecryptable. `getGoogleAccessToken` then answers 500 and changes nothing,
 so a wrong key on one deployment never ends connections or deletes copies;
@@ -1031,7 +1041,9 @@ have users reconnect when switching.
 
 Built on `feat/google-byo-client`. Owner-only, as the pre-check requires
 (`docs/legal/prechecks/google.md`, row 1: a public bring-your-own client is
-an owner risk call, recommended NO-GO; owner-only use is personal use). Code:
+an owner risk call, recommended NO-GO; owner-only use is personal use; the owner
+decided on 2026-11-28 that users decide, so the own client opens to users
+through rollout in BES-478 and stays admin-only until then). Code:
 `shared/utils/google-byo.ts`, `server/utils/google/byo-access.ts`,
 `server/utils/google/byo-client.ts`, `server/utils/google/callback.ts`, the
 `byo` branches of `client.ts`, `connection.ts` and `tokens.ts`, the routes
@@ -1247,8 +1259,8 @@ bring-your-own one.
   APIs then (the Gmail and Drive search tools came with section 14).
 - No KMS: the client secret and the tokens are encrypted with the Worker
   secret. The pre-check (row 12) expects HSM-grade key management for
-  restricted scopes; that stays an open owner item before any public
-  restricted-scope path.
+  restricted scopes; decided by the owner on 2026-11-28: the Worker secret
+  stays and there is no KMS (see section 9.3).
 
 ### 10.9 Open items
 
@@ -1700,8 +1712,9 @@ Besidka's own logo larger when the two appear together. The marks live in
 render as a background image, not a mask. Google's Drive branding page also asks
 for the sentence "Google Drive is a trademark of Google Inc. Use of this
 trademark is subject to Google Permissions" in the app title or description
-when the logo is used; Besidka shows none, which is an open owner decision (see
-"Still open" at the top and row 9 of the pre-check). The Storage page and its search row keep
+when the logo is used; Besidka now shows it once, in small muted text, in the Google Drive panel on the
+Connectors page (`GoogleDetailPanel.vue`, under the description; owner decision
+of 2026-11-28, BES-479; row 9 of the pre-check). The Storage page and its search row keep
 `lucide:hard-drive`; they are not Google Drive.
 
 NOT VERIFIED without a real Google account, to check on the preview (a test
@@ -4346,6 +4359,11 @@ purpose, with the reason:
   write group names the broader Google permission ("also allows deleting and
   sharing; Besidka has no code that deletes or shares").
 - No MCP tool reads or sets it (`docs/mcp-server.md`).
+
+**Decided (owner, 2026-11-28).** No stricter injection mitigation: the grant
+wins, the risk is accepted by the owner, and users decide and carry it. The
+limits that stay are the caps, drafts that are never sent, no Calendar guests
+and memory writes refused after Google content.
 
 **Legal records** (engineer-drafted): `docs/legal/prechecks/google.md` rows
 14 and 19 (the research finding, the verdict "go with changes", and what to
