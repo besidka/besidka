@@ -996,7 +996,7 @@ describe('Chat/ContextPanel', () => {
 
         expect(body.classes()).toContain('chat-context-section-body')
         expect(list.classes()).toContain('chat-context-section-list')
-        expect(list.attributes('tabindex')).toBe('0')
+        expect(list.attributes('role')).toBe('list')
         expect(list.attributes('aria-label')).toBe('Inputs')
         expect(list.findAll('li')).toHaveLength(40)
         expect(list.get('li .size-7').exists()).toBe(true)

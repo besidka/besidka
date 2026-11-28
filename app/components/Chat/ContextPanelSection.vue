@@ -16,7 +16,10 @@
         <Icon
           name="lucide:chevron-right"
           size="14"
-          class="shrink-0 transition-transform duration-150 motion-reduce:transition-none"
+          class="
+            shrink-0 transition-transform duration-150
+            motion-reduce:transition-none
+          "
           :class="{ 'rotate-90': isOpen }"
           aria-hidden="true"
         />
@@ -34,8 +37,10 @@
     >
       <slot name="before" />
       <ul
+        ref="list"
         class="chat-context-section-list"
-        tabindex="0"
+        role="list"
+        :tabindex="isListScrollable ? 0 : undefined"
         :aria-label="label"
         :data-testid="`${testId}-list`"
       >
@@ -63,8 +68,18 @@ const headingId = `${idPrefix}-heading`
 const bodyId = `${idPrefix}-body`
 const { isSectionOpen, toggleSection } = useChatContextSections()
 
+const list = useTemplateRef<HTMLUListElement>('list')
+const isListScrollable = shallowRef<boolean>(false)
+
 const isOpen = computed<boolean>(() => {
   return isSectionOpen(props.sectionId)
+})
+
+useResizeObserver(list, () => {
+  const element = list.value
+
+  isListScrollable.value = !!element
+    && element.scrollHeight > element.clientHeight
 })
 </script>
 

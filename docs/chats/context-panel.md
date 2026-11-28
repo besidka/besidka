@@ -129,11 +129,14 @@ slot 5.
   - The "Showing the latest N" note and the footers (All artifacts, Manage
     connectors, Reset approvals in this chat) sit outside the scrolled list,
     inside the cap, so they stay visible.
-  - The scrolled `<ul>` has `tabindex="0"` and the section title as its
-    `aria-label`, so a keyboard user can scroll a list whose rows have no
-    control (for example "Allowed in this chat" approvals; WCAG 2.1.1). The
+  - The scrolled `<ul>` has `role="list"` (Tailwind's `list-style: none`
+    makes Safari drop the implicit role) and the section title as its
+    `aria-label`. While it overflows its cap it also gets `tabindex="0"`
+    (a `useResizeObserver` check), so a keyboard user can scroll a list
+    whose rows have no control (for example "Allowed in this chat"
+    approvals; WCAG 2.1.1) without an extra tab stop on short lists. The
     body uses `v-show`, so `aria-controls` always points at a real element
-    and Approvals keeps its count while closed.
+    and Approvals keeps its count while collapsed.
   - Why not daisyUI `collapse` (`<details>`, as in
     `Chat/ProjectInstructions.vue`): a `<summary>` cannot carry
     `aria-controls` the way a button can, and the panel already used the

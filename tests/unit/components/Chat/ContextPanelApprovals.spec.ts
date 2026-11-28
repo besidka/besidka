@@ -105,7 +105,8 @@ describe('Chat/ContextPanelApprovals', () => {
     const list = wrapper.get('[data-testid="chat-context-approvals-list"]')
     const reset = wrapper.get('[data-testid="chat-context-approvals-reset"]')
 
-    expect(list.attributes('tabindex')).toBe('0')
+    expect(list.attributes('role')).toBe('list')
+    expect(list.attributes('tabindex')).toBeUndefined()
     expect(list.attributes('aria-label')).toBe('Approvals')
     expect(list.element.contains(reset.element)).toBe(false)
   })
