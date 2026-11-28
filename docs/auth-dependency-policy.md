@@ -13,14 +13,15 @@ with Nuxt 4.6.4 and many other packages. The cause was Nuxt 4.6.4: on Workers
 it hands Better Auth an `http://` request URL, so the OAuth callback sent
 Google a different `redirect_uri` than the sign-in step did. No test covered the
 OAuth callback, so CI was green, and the batch was too large to point at one
-package. The post-mortem is in [`docs/postmortems/`](./postmortems/).
+package. The post-mortem is
+[`docs/postmortems/2026-11-21-postmortem-social-sign-in-redirect-uri.md`](./postmortems/2026-11-21-postmortem-social-sign-in-redirect-uri.md).
 
 ## Which packages are sign-in critical
 
 | Group | Packages | Why |
 |---|---|---|
 | Better Auth family | `better-auth`, `@better-auth/*` (`mcp`, `oauth-provider`, `passkey`) | Sessions, OAuth, passkeys and 2FA. The packages are version-locked, so they move together |
-| Request layer | `nuxt` (with its lockstep `@nuxt/*` set, such as `@nuxt/kit`), `nitropack` or `nitro`, `h3` | They build the request, and its URL, that Better Auth sees |
+| Request layer | `nuxt` with `@nuxt/kit`, `nitropack` or `nitro`, `h3` | They build the request, and its URL, that Better Auth sees |
 | Worker build and runtime | `wrangler` | It builds and runs the Worker |
 
 `@cloudflare/*` runtime types are not on this list. They change types, not
@@ -34,7 +35,7 @@ request handling.
 1. A sign-in critical package is never upgraded in a batch with unrelated
    packages. Its PR contains only that group.
 2. The Better Auth family may move together in one PR. Nuxt may move with its
-   own lockstep set (`@nuxt/*`) in one PR. The two groups do not share a PR.
+   `@nuxt/kit` in one PR. The two groups do not share a PR.
 3. The PR description must show:
    - The auth tests green:
      `pnpm vitest run tests/integration/api/auth-social-sign-in.spec.ts tests/unit/server/auth tests/unit/utils/auth*.spec.ts`,
@@ -64,9 +65,22 @@ When you add a package to a critical group, add it to the group and to both
 
 A manual batch, like #1003, must split:
 
-1. Run `pnpm update` for everything that is not sign-in critical, and open that
-   PR.
+1. Update everything that is not sign-in critical, with the critical packages
+   excluded (plain `pnpm update` also moves `nuxt`, `wrangler` and the
+   transitive `h3` and `nitropack`, which is how #1003 happened):
+
+   ```bash
+   pnpm update '!better-auth' '!@better-auth/*' '!nuxt' '!@nuxt/kit' '!wrangler'
+   ```
+
+   Before opening that PR, check that `git diff pnpm-lock.yaml` changes no
+   `better-auth`, `@better-auth/`, `nuxt@`, `h3@`, `nitropack@`, `nitro@` or
+   `wrangler@` entry. If one moved, keep it out of the batch.
 2. Upgrade the critical packages in a separate PR (or one PR per group, see
    rule 2) with the evidence from rule 3.
+
+`workers/artifacts-runtime`, `workers/doc-renderer` and `workers/mail-alerts`
+pin `wrangler` in their own `package.json`. Dependabot only watches the root
+directory, so those pins move by hand, under the same rules.
 
 Held packages are listed in [`dependency-holds.md`](./dependency-holds.md).

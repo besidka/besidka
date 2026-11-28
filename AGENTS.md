@@ -40,10 +40,10 @@ reopen it only when a "Revisit when" condition in
 
 ## Sign-in critical dependencies
 
-`better-auth` and `@better-auth/*`, and the request layer (`nuxt` with its
-`@nuxt/*` lockstep set, `nitropack`, `h3`, `wrangler`), are never upgraded in a
-batch with unrelated packages. A hand-made batch splits: `pnpm update` for the
-rest, a separate PR for these. Their PR shows the auth tests green and a manual
+`better-auth` and `@better-auth/*`, and the request layer (`nuxt` with
+`@nuxt/kit`, `nitropack`, `h3`, `wrangler`), are never upgraded in a batch with
+unrelated packages. A hand-made batch splits: `pnpm update` with these
+excluded for the rest, a separate PR for these. Their PR shows the auth tests green and a manual
 Google, GitHub and email sign-in on the PR preview. Nuxt 4.6.4 broke OAuth
 sign-in for a week (2026-11-21 to 2026-11-28) behind a green CI. See
 `docs/auth-dependency-policy.md`.
