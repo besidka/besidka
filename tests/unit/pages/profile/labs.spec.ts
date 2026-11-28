@@ -286,6 +286,45 @@ describe('profile labs page', () => {
       ).text()).toContain('Turn on Custom research first')
     })
 
+  it('describes a child toggle by its parent hint only while the parent is off',
+    async () => {
+      const childKey = 'artifacts.react'
+      const hintId = `labs-parent-hint-${childKey}`
+      const childToggle = `[data-testid="labs-toggle-${childKey}"]`
+
+      const off = await mountPage({
+        features: [
+          createFeature({ optedIn: false, active: false }),
+          createFeature({
+            key: childKey,
+            title: 'React artifacts',
+            parent: 'artifacts',
+            active: false,
+          }),
+        ],
+      })
+
+      expect(off.get(childToggle).attributes('aria-describedby'))
+        .toContain(hintId)
+      expect(off.get(`[id="${hintId}"]`).text())
+        .toContain('Turn on Artifacts first')
+
+      const on = await mountPage({
+        features: [
+          createFeature(),
+          createFeature({
+            key: childKey,
+            title: 'React artifacts',
+            parent: 'artifacts',
+            active: true,
+          }),
+        ],
+      })
+
+      expect(on.get(childToggle).attributes('aria-describedby'))
+        .not.toContain(hintId)
+    })
+
   describe('parent and child dependency', () => {
     const drive = createFeature({
       key: 'google.drive',

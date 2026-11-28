@@ -94,6 +94,7 @@
               </span>
               <span
                 v-if="getOffAncestors(feature).length"
+                :id="`labs-parent-hint-${feature.key}`"
                 class="inline-flex items-center gap-1 text-xs text-base-content/60"
                 :data-testid="`labs-parent-hint-${feature.key}`"
               >
@@ -160,7 +161,7 @@
               type="checkbox"
               class="toggle mt-1 shrink-0"
               :aria-labelledby="`labs-title-${feature.key}`"
-              :aria-describedby="`labs-description-${feature.key}`"
+              :aria-describedby="describedBy(feature)"
               :checked="isChecked(feature)"
               :disabled="getOffAncestors(feature).length > 0"
               :aria-busy="isSaving(feature.key)"
@@ -305,6 +306,16 @@ function describeOffAncestors(feature: LabsFeature): string {
   return joinLabsTitles(getOffAncestors(feature).map((ancestor) => {
     return ancestor.title
   }))
+}
+
+function describedBy(feature: LabsFeature): string {
+  const descriptionId = `labs-description-${feature.key}`
+
+  if (!getOffAncestors(feature).length) {
+    return descriptionId
+  }
+
+  return `${descriptionId} labs-parent-hint-${feature.key}`
 }
 
 function isMissingOwnGoogleClient(feature: LabsFeature): boolean {
