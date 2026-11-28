@@ -197,6 +197,37 @@ describe('the Google tool call log', () => {
     expect(logger.set).toHaveBeenCalledTimes(2)
   })
 
+  it('ignores an invalid input for a tool name it never wrapped', () => {
+    const logger = createLogger()
+    const callLog = createGoogleToolCallLog(logger)
+
+    callLog.recordInvalidInput('bad-2', 'google__calendar_list_events')
+
+    expect(callLog.outcomeOf('bad-2')).toBeUndefined()
+
+    callLog.wrap(toolSetOf(async () => 'ok'))
+    callLog.recordInvalidInput('bad-3', 'google__Salary talk')
+    callLog.recordInvalidInput('bad-4', 'GOOGLE__CALENDAR_LIST_EVENTS')
+    callLog.recordInvalidInput('bad-5', 'constructor')
+
+    expect(callLog.outcomeOf('bad-3')).toBeUndefined()
+    expect(callLog.outcomeOf('bad-4')).toBeUndefined()
+    expect(callLog.outcomeOf('bad-5')).toBeUndefined()
+    expect(logger.set).not.toHaveBeenCalled()
+  })
+
+  it('accepts an invalid input for a wrapped tool without execute', () => {
+    const callLog = createGoogleToolCallLog(createLogger())
+
+    callLog.wrap(toolSetOf(async () => 'ok'))
+    callLog.recordInvalidInput('bad-6', 'google__no_execute')
+
+    expect(callLog.outcomeOf('bad-6')).toEqual({
+      tool: 'google__no_execute',
+      outcome: 'invalid_input',
+    })
+  })
+
   it('has no outcome for a call it never saw', () => {
     expect(createGoogleToolCallLog(createLogger()).outcomeOf('nope'))
       .toBeUndefined()
@@ -300,6 +331,55 @@ describe('googleToolPersistedErrorText', () => {
       + 'an error.')
   })
 
+  it('says a write may or may not have happened when Google did not '
+    + 'confirm it', () => {
+    const unconfirmed = 'The Google tool did not return a result: Google did '
+      + 'not confirm the change, so it may or may not have been made. Check '
+      + 'before trying again.'
+
+    expect(googleToolPersistedErrorText({
+      tool: 'google__calendar_create_event',
+      outcome: 'timeout',
+    })).toBe(unconfirmed)
+
+    for (const outcome of ['unreachable', 'error'] as const) {
+      expect(googleToolPersistedErrorText({
+        tool: 'google__calendar_create_event',
+        outcome,
+      })).toBe(unconfirmed)
+    }
+
+    for (const httpStatus of [undefined, 500, 503]) {
+      expect(googleToolPersistedErrorText({
+        tool: 'google__calendar_create_event',
+        outcome: 'http_error',
+        ...(httpStatus ? { httpStatus } : {}),
+      })).toBe(unconfirmed)
+    }
+
+    expect(isGooglePersistedErrorText(unconfirmed)).toBe(true)
+  })
+
+  it('keeps the plain sentence for a read that timed out', () => {
+    expect(googleToolPersistedErrorText({
+      tool: 'google__calendar_list_events',
+      outcome: 'timeout',
+    })).toBe('The Google tool did not return a result: Google did not answer '
+      + 'in time.')
+  })
+
+  it('keeps the plain sentence for a write that Google rejected', () => {
+    expect(googleToolPersistedErrorText({
+      tool: 'google__calendar_create_event',
+      outcome: 'http_error',
+      httpStatus: 403,
+    })).toBe('The Google tool did not return a result: Google answered 403.')
+    expect(googleToolPersistedErrorText({
+      tool: 'google__calendar_create_event',
+      outcome: 'invalid_input',
+    })).toContain('nothing was sent to Google.')
+  })
+
   it('falls back to the generic sentence for ok, error and no record', () => {
     expect(googleToolPersistedErrorText(undefined))
       .toBe(GOOGLE_TOOL_GENERIC_ERROR_TEXT)
@@ -329,11 +409,13 @@ describe('isGooglePersistedErrorText', () => {
   it('is true for every sentence the family can produce', () => {
     for (const outcome of ALL_OUTCOMES) {
       for (const httpStatus of [undefined, 400, 403, 429, 504, 418]) {
-        expect(isGooglePersistedErrorText(googleToolPersistedErrorText({
-          tool: 'google__x',
-          outcome,
-          ...(httpStatus ? { httpStatus } : {}),
-        }))).toBe(true)
+        for (const tool of ['google__x', 'google__calendar_create_event']) {
+          expect(isGooglePersistedErrorText(googleToolPersistedErrorText({
+            tool,
+            outcome,
+            ...(httpStatus ? { httpStatus } : {}),
+          }))).toBe(true)
+        }
       }
     }
   })

@@ -1518,6 +1518,44 @@ describe('references-only persistence', () => {
     expect(JSON.stringify(redacted)).not.toContain('Salaries')
   })
 
+  it('fails closed on an error text that is not a string', () => {
+    const redacted = redactGoogleToolPartsForPersistence([
+      googleToolPart({
+        toolCallId: 'call-object',
+        state: 'output-error',
+        output: undefined,
+        errorText: { message: 'Salaries', detail: { file: 'Salaries' } },
+      }),
+      googleToolPart({
+        toolCallId: 'call-null',
+        state: 'output-error',
+        output: undefined,
+        errorText: null,
+      }),
+      googleToolPart({
+        toolCallId: 'call-number',
+        state: 'output-error',
+        output: undefined,
+        errorText: 42,
+      }),
+    ] as never, (toolCallId) => {
+      return toolCallId === 'call-null'
+        ? {
+          tool: GOOGLE_READ,
+          outcome: 'http_error' as const,
+          httpStatus: 403,
+        }
+        : undefined
+    }) as unknown as Array<{ errorText: string }>
+
+    expect(redacted.map(part => part.errorText)).toEqual([
+      GOOGLE_TOOL_ERROR_PERSISTED_TEXT,
+      'The Google tool did not return a result: Google answered 403.',
+      GOOGLE_TOOL_ERROR_PERSISTED_TEXT,
+    ])
+    expect(JSON.stringify(redacted)).not.toContain('Salaries')
+  })
+
   it('uses the generic sentence without an outcome map', () => {
     const [redacted] = redactGoogleToolPartsForPersistence([
       googleToolPart({

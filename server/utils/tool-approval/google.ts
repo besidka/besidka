@@ -416,7 +416,7 @@ export function redactGoogleToolPartsForPersistence(
         : toGooglePersistedOutput(record.output)
     }
 
-    if (typeof record.errorText === 'string') {
+    if (record.errorText !== undefined) {
       redacted.errorText = isGooglePersistedErrorText(record.errorText)
         ? record.errorText
         : googleToolPersistedErrorText(

@@ -1,5 +1,6 @@
 import type { ToolSet } from 'ai'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { findGoogleCatalogTool } from '#shared/utils/google-tool-catalog'
 
 export type GoogleToolCallOutcome
   = | 'ok'
@@ -85,6 +86,16 @@ const NAMED_HTTP_STATUSES: readonly number[] = [
 
 const GENERIC_HTTP_TEXT = `${ERROR_TEXT_PREFIX}Google answered with an error.`
 
+const UNCONFIRMED_WRITE_TEXT = `${ERROR_TEXT_PREFIX}Google did not confirm the `
+  + 'change, so it may or may not have been made. Check before trying again.'
+
+const AMBIGUOUS_WRITE_OUTCOMES: ReadonlySet<GoogleToolCallOutcome> = new Set([
+  'timeout',
+  'unreachable',
+  'error',
+])
+const SERVER_ERROR_STATUS_FLOOR = 500
+
 const FIXED_ERROR_TEXT: Readonly<
   Partial<Record<GoogleToolCallOutcome, string>>
 > = {
@@ -114,6 +125,7 @@ function httpErrorText(httpStatus: number | undefined): string {
 const PERSISTED_ERROR_TEXTS: ReadonlySet<string> = new Set([
   GOOGLE_TOOL_GENERIC_ERROR_TEXT,
   GENERIC_HTTP_TEXT,
+  UNCONFIRMED_WRITE_TEXT,
   ...Object.values(FIXED_ERROR_TEXT),
   ...NAMED_HTTP_STATUSES.map(status => httpErrorText(status)),
 ])
@@ -154,6 +166,19 @@ export function googleReasonForLog(
   return LOGGED_REASONS.has(reason) ? reason : OTHER_REASON
 }
 
+function isUnconfirmedWrite(record: GoogleToolCallRecord): boolean {
+  if (findGoogleCatalogTool(record.tool)?.kind !== 'write') {
+    return false
+  }
+
+  if (record.outcome === 'http_error') {
+    return record.httpStatus === undefined
+      || record.httpStatus >= SERVER_ERROR_STATUS_FLOOR
+  }
+
+  return AMBIGUOUS_WRITE_OUTCOMES.has(record.outcome)
+}
+
 /**
  * The sentence a failed Google tool call keeps in `messages.parts`. It is
  * chosen from Besidka's own outcome record and never from the error text,
@@ -165,6 +190,10 @@ export function googleToolPersistedErrorText(
 ): string {
   if (!record) {
     return GOOGLE_TOOL_GENERIC_ERROR_TEXT
+  }
+
+  if (isUnconfirmedWrite(record)) {
+    return UNCONFIRMED_WRITE_TEXT
   }
 
   if (record.outcome === 'http_error') {
@@ -198,6 +227,7 @@ export function createGoogleToolCallLog(
   logger: LoggerLike,
 ): GoogleToolCallLog {
   const records = new Map<string, GoogleToolCallRecord>()
+  const wrappedToolNames = new Set<string>()
 
   function record(
     toolCallId: string | undefined,
@@ -263,6 +293,8 @@ export function createGoogleToolCallLog(
     wrap(tools) {
       return Object.fromEntries(
         Object.entries(tools).map(([toolName, declared]) => {
+          wrappedToolNames.add(toolName)
+
           return [
             toolName,
             typeof declared.execute === 'function'
@@ -273,7 +305,7 @@ export function createGoogleToolCallLog(
       )
     },
     recordInvalidInput(toolCallId, toolName) {
-      if (records.has(toolCallId)) {
+      if (!wrappedToolNames.has(toolName) || records.has(toolCallId)) {
         return
       }
 

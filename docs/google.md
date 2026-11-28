@@ -5927,7 +5927,15 @@ return a result: the model's request was not valid, so nothing was sent to
 Google.", "... Google answered 403." (only for the statuses 400, 401, 403,
 404, 409, 410, 412, 413, 429, 500, 502, 503 and 504; any other status gives
 "Google answered with an error."), "... Google did not answer in time.". A
-call with no record keeps the old generic sentence. `isGooglePersistedErrorText`
+write tool (`kind: 'write'` in `GOOGLE_TOOL_CATALOG`) that timed out, could
+not reach Google, failed without a code or got a 5xx stores "... Google did
+not confirm the change, so it may or may not have been made. Check before
+trying again." instead, so a later turn does not read it as "nothing
+happened" and create a duplicate. A call with no record keeps the old
+generic sentence. Any `errorText` that is not `undefined`, a non-string
+value included, is replaced, and an invalid-input record is kept only for a
+tool name the call log wrapped, so a made-up tool name never reaches the
+log. `isGooglePersistedErrorText`
 knows the whole family, so the redaction stays idempotent and
 `collectGoogleToolResultBodies` does not treat a stored sentence as a body to
 stash.
