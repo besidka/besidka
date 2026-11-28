@@ -1,0 +1,48 @@
+name: Auth smoke
+
+on:
+  workflow_call:
+    inputs:
+      base-url:
+        type: string
+        default: https://besidka.com
+  workflow_dispatch:
+    inputs:
+      base-url:
+        description: Host to check
+        type: string
+        default: https://besidka.com
+  schedule:
+    - cron: '17 6 * * *'
+
+concurrency:
+  group: auth-smoke-${{ inputs.base-url || 'https://besidka.com' }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Sign-in smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/ci
+          sparse-checkout-cone-mode: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Check sign-in on the live host
+        env:
+          AUTH_SMOKE_BASE_URL: ${{ inputs.base-url || 'https://besidka.com' }}
+          AUTH_SMOKE_EMAIL: ${{ secrets.AUTH_SMOKE_EMAIL }}
+          AUTH_SMOKE_PASSWORD: ${{ secrets.AUTH_SMOKE_PASSWORD }}
+          AUTH_SMOKE_TOKEN: ${{ secrets.AUTH_SMOKE_TOKEN }}
+          AUTH_SMOKE_REQUIRE_SIGN_IN: ${{ vars.AUTH_SMOKE_REQUIRE_SIGN_IN }}
+        run: node scripts/ci/auth-smoke.mjs

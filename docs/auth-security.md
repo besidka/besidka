@@ -1292,3 +1292,77 @@ clients the user owns (`oauth_client_resources` cascades from them).
 Clients registered without a session have no owner; the sweep removes
 them when they are unused.
 
+
+## Sign-in safety net
+
+Google and GitHub sign-in were broken in production from 2026-11-21 21:16 UTC
+to 2026-11-28 (BES-489, see `docs/postmortems/`). CI was green and nothing
+alerted: no test ran the OAuth callback, the e2e suite covered email and
+password only, and a failed callback answers 302 and logs no error. BES-490
+added five layers, each of which would have caught that incident.
+
+### 1. Integration tests through the real handler
+
+`tests/integration/api/auth-social-sign-in.spec.ts` runs on every pull
+request. `tests/setup/helpers/auth-harness.ts` builds the real Better Auth
+instance from `server/utils/auth.ts` (SQLite replayed from the committed
+migrations, a fake KV) and calls the real `server/api/auth/[...all].ts` route
+with an event shaped like Workers: `event.req` says `http://besidka.com`,
+`event.context.cloudflare.url` says `https://besidka.com`. Fake Google and
+GitHub endpoints answer a token request only when the code, the `redirect_uri`
+from the authorization request, the client id and secret, and the PKCE
+verifier (S256 against the challenge) all match, the way the real providers
+check them. Any other outbound request fails the test.
+
+For Google and for GitHub it checks the sign-in start (provider URL, client
+id, exact https `redirect_uri`, `state`, S256 challenge), the callback (user,
+`accounts` row, session, `get-session`), linking to an existing email and
+password user with a verified email, no linking to an unverified one,
+`invalid_code` when the provider rejects the code, and a forged `state`.
+
+Proven red, 2026-11-29: on `main` before the BES-489 fix, 6 of 12 fail with
+`invalid_code`, the production symptom; with the fix all 12 pass. A wrong
+client secret, an http base URL and account linking turned off each fail it.
+A Better Auth instance called directly with an https request passes on every
+version, so keep the route and the Workers-shaped event in the harness.
+
+### 2. E2E sign-in matrix
+
+`tests/e2e/auth/` covers email and password, TOTP 2FA (codes generated from
+the secret in the test), a backup code, a passkey with Chromium's virtual
+WebAuthn authenticator, sign-up, sign-out and session restore after a reload,
+against `wrangler dev` in CI.
+
+### 3. Post-deploy and daily smoke
+
+`.github/workflows/auth-smoke.yml` runs `scripts/ci/auth-smoke.mjs` after
+every production deploy (a failure marks the deploy run red) and every day at
+06:17 UTC. It checks the Google and GitHub sign-in start, and that
+`/.well-known/oauth-authorization-server` and
+`/.well-known/openid-configuration` list only https endpoints on the host.
+Better Auth builds those from the request it sees, and during the incident
+they said `http://besidka.com/...`: the smoke run against production on
+2026-11-29 failed on exactly that. With the smoke account secrets set it also
+signs in with email and password, reads `get-session` and signs out.
+
+### 4. Alerts
+
+Axiom monitors on `besidka-prod`, back-tested on 30 days (they fire only
+inside the incident), all sending to the notifier "Besidka owner: security@
+mailbox". Mail to `security@besidka.com` is forwarded to the owner's inbox and
+pushes to every admin's phone (`docs/mail-alerts.md`).
+
+| Monitor | Rule | Interval |
+|---|---|---|
+| Every Google/GitHub sign-in failed in 3 hours | 2+ callbacks, every one ended on the Better Auth error page (user cancel excluded) | 30 min |
+| Burst of auth errors | 3+ in an hour of: 429 or 5xx on `/api/auth/*`, error page hits except a user cancel | 15 min |
+| A sign-in method had zero successes in 24 hours | per method (`social-google`, `social-github`, `email-password`, `passkey`, `two-factor`): 3+ attempts and no success; social uses `attributes.authCallback` | 60 min |
+
+The callback outcome and the Better Auth error code are logged without PII by
+the BES-489 fix: `attributes.authCallback` (`provider`, `outcome`,
+`errorCode`) and `attributes.betterAuthError`.
+
+### 5. Dependency policy
+
+Sign-in critical packages are upgraded alone, with the auth suite green and a
+manual sign-in on the PR preview: `docs/auth-dependency-policy.md`.

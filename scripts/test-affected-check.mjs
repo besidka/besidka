@@ -1560,6 +1560,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/auth-secondary-storage.spec.ts',
     'tests/unit/server/auth/session-database-fallback.spec.ts',
     'tests/unit/db/accounts-provider-account-id.spec.ts',
+    'tests/integration/api/auth-social-sign-in.spec.ts',
   ]
 
   const keysApiTests = [
@@ -3305,6 +3306,11 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
+        /^(server\/api\/auth\/.*\.ts|server\/utils\/(auth-[a-z-]+|request-public-origin|evlog-attributes)\.ts|server\/utils\/files\/logger\.ts|server\/utils\/account\/security-emails\.ts|server\/utils\/analytics\/activation\.ts|server\/db\/schemas\/auth\.ts|tests\/setup\/helpers\/(auth-harness|memory-extraction-db)\.ts|package\.json|pnpm-lock\.yaml)$/,
+      tests: ['tests/integration/api/auth-social-sign-in.spec.ts'],
+    },
+    {
+      pattern:
         /^server\/api\/v1\/chats\/\[slug\]\/(index\.post|title\.patch)\.ts$/,
       tests: [
         ...chatStreamBranchTests,
@@ -3552,6 +3558,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(scripts\/artifact-evals\.mjs|tests\/evals\/artifacts\/prompts\.json|tests\/e2e\/artifacts\/evals-render\.spec\.ts|playwright\.evals\.config\.ts)$/,
       tests: ['tests/unit/scripts/artifact-evals.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/ci\/auth-smoke\.mjs|\.github\/workflows\/auth-smoke\.yml)$/,
+      tests: ['tests/unit/scripts/auth-smoke.spec.ts'],
     },
     {
       pattern: /^scripts\/artifact-rollout-report\.mjs$/,
