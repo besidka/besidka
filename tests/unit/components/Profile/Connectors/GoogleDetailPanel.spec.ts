@@ -249,6 +249,29 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
       )
     })
 
+    it('shows the Google Drive trademark sentence once and only for '
+      + 'Drive', async () => {
+      setStatus()
+
+      const driveWrapper = await mountPanel('google-drive')
+      const trademarks = driveWrapper.findAll(
+        '[data-testid="google-detail-drive-trademark"]',
+      )
+
+      expect(trademarks).toHaveLength(1)
+      expect(trademarks[0]!.text()).toBe(
+        'Google Drive is a trademark of Google Inc. Use of this trademark '
+        + 'is subject to Google Permissions.',
+      )
+
+      const gmailWrapper = await mountPanel('google-gmail')
+
+      expect(
+        gmailWrapper.find('[data-testid="google-detail-drive-trademark"]')
+          .exists(),
+      ).toBe(false)
+    })
+
     it('shows the email and Disconnect when connected', async () => {
       setStatus({ connection: summary() })
 

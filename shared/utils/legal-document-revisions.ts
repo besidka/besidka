@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '8642e241ea8e5142ad8a438d4b44cf6331f79b705191f64f245b81e11a294620',
+    hash: '4537382805d6b504370911914291bfa92f3ddbc965ea965d112716f0e97e7828',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -57,7 +57,10 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'the chat as files, connector consent is withdrawn in the '
       + 'connector\'s settings, and support emails are an eighth limit of '
       + 'account deletion; also NOT described by that notice id, which is '
-      + 'provisional.',
+      + 'provisional. TIME ZONE (2026-11-28): one sentence says the '
+      + 'browser\'s time zone goes with every message inside the instructions '
+      + 'sent to the provider and is not stored; a minor clarification '
+      + '(owner, 2026-11-28).',
   },
   'terms-of-use': {
     hash: '9094d1ce24d1692ce6b6ae1935fdfd121a222b685b5c9be31ba90b5f290c226d',

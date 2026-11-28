@@ -90,6 +90,15 @@
         {{ entry.description }}
       </p>
 
+      <p
+        v-if="entry.id === 'google-drive'"
+        class="break-words text-xs text-base-content/70"
+        data-testid="google-detail-drive-trademark"
+      >
+        Google Drive is a trademark of Google Inc. Use of this trademark is
+        subject to Google Permissions.
+      </p>
+
       <div class="flex flex-wrap gap-2">
         <NuxtLink
           v-if="entry.action === 'link' && entry.linkPath"
