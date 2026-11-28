@@ -23,7 +23,7 @@ function getDocument(): Document | null {
   return import.meta.client ? document : null
 }
 
-function isTextEntryElement(element: Element | null): boolean {
+export function isTextEntryElement(element: Element | null): boolean {
   if (!element) {
     return false
   }

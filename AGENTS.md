@@ -313,7 +313,10 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   the iOS 26 drift, pinch-zoom guard), the inline `bottom` lift and the
   keyboard-open class matrix, the scroll spacer inset, why not
   `interactive-widget` or the VirtualKeyboard API, the deferred focus-pan
-  suppression, and the iOS Simulator verification recipe
+  suppression, the out-of-scope round trip strip in the installed web app
+  (BES-481: `svh` frozen after OAuth, the `max(100svh, 100%)` shell, the
+  iOS-only `viewport-fit` meta nudge for a stale bfcache restore), and the
+  iOS Simulator verification recipe
 - `docs/chats/documents-spec-package.md` - `@besidka/doc-renderer` (D-2,
   BES-282): the versioned JSON spec, `render()`, `validate()` and the
   provenance stamp for PDF, DOCX, PPTX and XLSX; subpath exports and weights,
