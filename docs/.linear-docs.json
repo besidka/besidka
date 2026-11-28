@@ -59,6 +59,10 @@
     "future/files-generation.md": "863291ba-96d7-4a51-9a85-8c58cef9f108",
     "gateway-removal-plan.md": "f0feb6b7-ac23-4b4c-9119-bdedad16b780",
     "gateway-restoration-and-search-providers-plan.md": "fd92ef14-2352-4532-9870-f35932bae6f3",
+    "google.md": [
+      "8a582459-bc08-4c63-891e-19e98da18fda",
+      "ad395e08-0e1b-4005-94d9-a6be78246260"
+    ],
     "history/chats.md": "b3b7b14d-5210-462b-89c3-048c425ae79a",
     "history/content-search.md": "349e3b83-0e89-4507-a473-756df188c02e",
     "history/projects.md": "577cba68-bd7e-492d-9d27-8289a2d145e9",
@@ -125,6 +129,7 @@
     "ui/side-panel.md": "8c58e055-bf00-401b-8cbb-963a3cda93d8",
     "video-player.md": "3d4e964b-cfdf-4cd3-9ffa-64ed02a77797",
     "vite-css-minify.md": "a80e1753-705c-43f6-a84b-c963ab3e0733",
-    "web-search-cost-accounting.md": "51bebf8a-189b-420d-9dde-b795c3c8e51f"
+    "web-search-cost-accounting.md": "51bebf8a-189b-420d-9dde-b795c3c8e51f",
+    "worker-startup.md": "d0a0d89c-855a-468d-90a9-742bb63eba34"
   }
 }
