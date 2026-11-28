@@ -3,7 +3,7 @@
     <div
       role="tablist"
       aria-label="Sheets"
-      class="tabs tabs-box max-w-full overflow-x-auto"
+      class="tabs tabs-box max-w-full flex-nowrap overflow-x-auto"
       data-testid="document-sheet-tabs"
       @keydown="onTabKeydown"
     >
