@@ -124,7 +124,8 @@
             data-testid="connector-picker-besidka"
           >
             <span
-              class="grid size-8 shrink-0 place-items-center rounded-field bg-base-200"
+              class="bubble grid size-8 shrink-0 place-items-center rounded-full bg-base-100 dark:bg-base-content/50 text-text dark:text-base-100 shadow-none"
+              data-testid="connector-picker-besidka-logo"
               aria-hidden="true"
             >
               <Logo
