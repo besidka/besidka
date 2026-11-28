@@ -1561,6 +1561,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/auth/session-database-fallback.spec.ts',
     'tests/unit/db/accounts-provider-account-id.spec.ts',
     'tests/integration/api/auth-social-sign-in.spec.ts',
+    'tests/unit/server/utils/auth-smoke-bypass.spec.ts',
   ]
 
   const keysApiTests = [
@@ -3307,7 +3308,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern:
         /^(server\/api\/auth\/.*\.ts|server\/utils\/(auth-[a-z-]+|request-public-origin|evlog-attributes)\.ts|server\/utils\/files\/logger\.ts|server\/utils\/account\/security-emails\.ts|server\/utils\/analytics\/activation\.ts|server\/db\/schemas\/auth\.ts|tests\/setup\/helpers\/(auth-harness|memory-extraction-db)\.ts|package\.json|pnpm-lock\.yaml)$/,
-      tests: ['tests/integration/api/auth-social-sign-in.spec.ts'],
+      tests: [
+        'tests/integration/api/auth-social-sign-in.spec.ts',
+        'tests/unit/server/utils/auth-smoke-bypass.spec.ts',
+      ],
     },
     {
       pattern:

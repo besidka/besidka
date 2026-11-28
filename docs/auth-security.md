@@ -1337,13 +1337,49 @@ against `wrangler dev` in CI.
 
 `.github/workflows/auth-smoke.yml` runs `scripts/ci/auth-smoke.mjs` after
 every production deploy (a failure marks the deploy run red) and every day at
-06:17 UTC. It checks the Google and GitHub sign-in start, and that
-`/.well-known/oauth-authorization-server` and
-`/.well-known/openid-configuration` list only https endpoints on the host.
-Better Auth builds those from the request it sees, and during the incident
-they said `http://besidka.com/...`: the smoke run against production on
-2026-11-29 failed on exactly that. With the smoke account secrets set it also
-signs in with email and password, reads `get-session` and signs out.
+06:17 UTC. It checks:
+
+- the Google and GitHub sign-in start (provider URL, client id, exact https
+  `redirect_uri`, `state`, S256 challenge);
+- `/api/auth/callback/google` and `/github` with a made-up `state` and `code`
+  (`auth-smoke-made-up-…`): Better Auth must refuse and redirect to its error
+  page on `https://besidka.com/`. It builds that redirect from the request it
+  sees, and during the incident it said `http://besidka.com/...`. This is the
+  check that catches the incident itself; a sign-in start or an email sign-in
+  would not have;
+- that `/.well-known/oauth-authorization-server` and
+  `/.well-known/openid-configuration` list only https endpoints on the host
+  (they were http during the incident too);
+- with the smoke account secrets set, an email and password sign-in,
+  `get-session` and sign-out.
+
+The smoke run against production on 2026-11-29, before the BES-489 fix, failed
+on the callback redirect and the metadata checks.
+
+#### The smoke account and its Turnstile bypass
+
+Production enforces Turnstile on `/sign-in/email`, which no script can pass.
+`server/utils/auth-smoke-bypass.ts` wraps the captcha plugin: a request skips
+Turnstile only when the `x-besidka-auth-smoke` header equals the Worker secret
+`NUXT_AUTH_SMOKE_TOKEN` (compared as SHA-256 digests in constant time, at least
+32 characters) **and** the sign-in email equals `NUXT_AUTH_SMOKE_EMAIL`. It
+applies to `/sign-in/email` only; the password check, email verification and
+rate limits stay. Either secret unset turns it off. A request that carries the
+header logs `attributes.authSmoke.smokeBypass` (true or false) and nothing
+else. The account is a plain email and password user with a verified email
+and no role, created by the owner (owner decision 2026-11-29).
+
+The email, password and token exist only as secrets: Worker secrets
+`NUXT_AUTH_SMOKE_EMAIL` and `NUXT_AUTH_SMOKE_TOKEN`, GitHub Actions secrets
+`AUTH_SMOKE_EMAIL`, `AUTH_SMOKE_PASSWORD` and `AUTH_SMOKE_TOKEN`. Never put
+them in the repo, tests, logs, PRs or Linear. To rotate, set new values in
+both places. While the GitHub secrets are missing the sign-in check is skipped
+with a warning; the repository variable `AUTH_SMOKE_REQUIRE_SIGN_IN=true` turns
+a missing secret into a failure.
+
+The monitors below ignore smoke traffic (callback paths containing
+`auth-smoke`, and sign-ins with `smokeBypass` true), so a smoke run can
+neither hide nor fake an outage.
 
 ### 4. Alerts
 
@@ -1356,6 +1392,7 @@ pushes to every admin's phone (`docs/mail-alerts.md`).
 |---|---|---|
 | Every Google/GitHub sign-in failed in 3 hours | 2+ callbacks, every one ended on the Better Auth error page (user cancel excluded) | 30 min |
 | Burst of auth errors | 3+ in an hour of: 429 or 5xx on `/api/auth/*`, error page hits except a user cancel | 15 min |
+| Social sign-in: callbacks failing with no success (6h), from BES-489 | 1+ callback and none ended in a sign-in | 60 min |
 | A sign-in method had zero successes in 24 hours | per method (`social-google`, `social-github`, `email-password`, `passkey`, `two-factor`): 3+ attempts and no success; social uses `attributes.authCallback` | 60 min |
 
 The callback outcome and the Better Auth error code are logged without PII by

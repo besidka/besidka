@@ -6,12 +6,17 @@
  * Checks, against the deployed Worker:
  * 1. Google and GitHub sign-in start: the provider URL, client id, the exact
  *    https callback `redirect_uri`, `state` and an S256 PKCE challenge.
- * 2. OAuth metadata (`/.well-known/oauth-authorization-server`,
+ * 2. Google and GitHub callback with a made-up `state` and `code`: Better
+ *    Auth must refuse it and redirect to its error page on the same https
+ *    origin. It resolves that redirect from the request it sees, so an
+ *    `http://` location means it sees the wrong scheme, which is exactly what
+ *    broke the social callback from 2026-11-21 to 2026-11-28 (BES-489).
+ * 3. OAuth metadata (`/.well-known/oauth-authorization-server`,
  *    `/.well-known/openid-configuration`): every endpoint is https on the
  *    same origin. Better Auth builds these from the request it sees, so an
  *    http endpoint means it sees the wrong scheme, which is what broke the
  *    social callback from 2026-11-21 to 2026-11-28 (BES-489).
- * 3. Email and password sign-in with the synthetic smoke account, when
+ * 4. Email and password sign-in with the synthetic smoke account, when
  *    `AUTH_SMOKE_EMAIL` and `AUTH_SMOKE_PASSWORD` are set: a session is
  *    created, `get-session` returns that account, and sign-out ends it.
  *
@@ -117,6 +122,36 @@ export function checkSocialStart(provider, baseUrl, payload) {
 }
 
 /**
+ * Returns the problems with the answer to a callback that carries a made-up
+ * `state`: it must redirect to the error page on the checked https origin.
+ */
+export function checkCallbackRedirect(baseUrl, status, location) {
+  if (status !== 302 && status !== 303) {
+    return [`answered ${status}, expected a redirect`]
+  }
+
+  let url
+
+  try {
+    url = new URL(location ?? '', baseUrl)
+  } catch {
+    return [`redirect ${location} is not a URL`]
+  }
+
+  const problems = []
+
+  if (!location?.startsWith(`${baseUrl}/`) && !location?.startsWith('/')) {
+    problems.push(`redirects to ${location}, expected ${baseUrl}/…`)
+  }
+
+  if (!url.searchParams.get('error')) {
+    problems.push('a made-up state did not fail')
+  }
+
+  return problems
+}
+
+/**
  * Returns the problems with an OAuth metadata document: every URL it lists
  * must be https on the checked origin.
  */
@@ -194,6 +229,23 @@ async function runSocialStart(baseUrl, provider) {
   }
 
   return checkSocialStart(provider, baseUrl, await readJson(response))
+}
+
+async function runCallbackRedirect(baseUrl, provider) {
+  const query = new URLSearchParams({
+    state: 'auth-smoke-made-up-state',
+    code: 'auth-smoke-made-up-code',
+  })
+  const response = await request(
+    baseUrl,
+    `/api/auth/callback/${provider}?${query.toString()}`,
+  )
+
+  return checkCallbackRedirect(
+    baseUrl,
+    response.status,
+    response.headers.get('location'),
+  )
 }
 
 async function runMetadata(baseUrl, path) {
@@ -290,6 +342,12 @@ export async function runAuthSmoke({ baseUrl, account, requireSignIn }) {
   for (const provider of Object.keys(SOCIAL_PROVIDERS)) {
     await check(`${provider} sign-in start`, () => {
       return runSocialStart(baseUrl, provider)
+    })
+  }
+
+  for (const provider of Object.keys(SOCIAL_PROVIDERS)) {
+    await check(`${provider} callback redirect`, () => {
+      return runCallbackRedirect(baseUrl, provider)
     })
   }
 

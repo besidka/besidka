@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   SMOKE_TOKEN_HEADER,
+  checkCallbackRedirect,
   checkMetadataUrls,
   checkSocialStart,
   runAuthSmoke,
@@ -85,6 +86,38 @@ describe('checkSocialStart', () => {
   })
 })
 
+describe('checkCallbackRedirect', () => {
+  const errorPage = `${BASE_URL}/api/auth/error?error=state_mismatch`
+
+  it('accepts a refusal that stays on the https origin', () => {
+    expect(checkCallbackRedirect(BASE_URL, 302, errorPage)).toEqual([])
+    expect(checkCallbackRedirect(
+      BASE_URL,
+      302,
+      '/api/auth/error?error=state_mismatch',
+    )).toEqual([])
+  })
+
+  it('flags the http redirect served from 2026-11-21 to 2026-11-28', () => {
+    expect(checkCallbackRedirect(
+      BASE_URL,
+      302,
+      'http://besidka.com/api/auth/error?error=state_mismatch',
+    )).toEqual([
+      'redirects to http://besidka.com/api/auth/error?error=state_mismatch, '
+      + `expected ${BASE_URL}/…`,
+    ])
+  })
+
+  it('flags a callback that does not redirect or does not fail', () => {
+    expect(checkCallbackRedirect(BASE_URL, 500, null)).toEqual([
+      'answered 500, expected a redirect',
+    ])
+    expect(checkCallbackRedirect(BASE_URL, 302, `${BASE_URL}/chats/new`))
+      .toEqual(['a made-up state did not fail'])
+  })
+})
+
 describe('checkMetadataUrls', () => {
   it('accepts https endpoints on the checked host', () => {
     expect(checkMetadataUrls(BASE_URL, metadata(BASE_URL))).toEqual([])
@@ -118,6 +151,15 @@ describe('runAuthSmoke', () => {
         const { provider } = JSON.parse(String(init.body))
 
         return jsonResponse({ url: startUrl(provider), redirect: false })
+      }
+
+      if (url.pathname.startsWith('/api/auth/callback/')) {
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: `${BASE_URL}/api/auth/error?error=state_mismatch`,
+          },
+        })
       }
 
       if (url.pathname.startsWith('/.well-known/')) {
