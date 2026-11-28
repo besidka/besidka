@@ -10,6 +10,8 @@ import type {
 import { readReason } from '~~/server/utils/google/drive'
 import {
   GOOGLE_RESPONSE_TOO_LARGE_MESSAGE,
+  GOOGLE_TIMED_OUT_MESSAGE,
+  GOOGLE_UNREACHABLE_MESSAGE,
   googleFetchJson,
 } from '~~/server/utils/google/http'
 import type {
@@ -88,9 +90,17 @@ export const CALENDAR_CREATE_UNCONFIRMED_TEXT = 'Google Calendar did not '
 export const CALENDAR_CREATE_NO_APPROVAL_TEXT = 'The event could not be '
   + 'created. Nothing was sent to Google Calendar.'
 
+export type CalendarTransportFailure = 'timeout' | 'unreachable'
+
 export type CalendarResult<Value>
   = | { ok: true, value: Value }
-    | { ok: false, code: CalendarFailureCode }
+    | {
+      ok: false
+      code: CalendarFailureCode
+      httpStatus?: number
+      reason?: string | null
+      transport?: CalendarTransportFailure
+    }
 
 const RATE_LIMIT_REASONS: ReadonlySet<string> = new Set([
   'rateLimitExceeded',
@@ -162,6 +172,16 @@ function classifyException(exception: unknown): CalendarFailureCode {
   return message === GOOGLE_RESPONSE_TOO_LARGE_MESSAGE ? 'too_large' : 'failed'
 }
 
+function transportOf(exception: unknown): CalendarTransportFailure | undefined {
+  const message = exception instanceof Error ? exception.message : ''
+
+  if (message === GOOGLE_TIMED_OUT_MESSAGE) {
+    return 'timeout'
+  }
+
+  return message === GOOGLE_UNREACHABLE_MESSAGE ? 'unreachable' : undefined
+}
+
 function queryOf(entries: ReadonlyArray<readonly [string, string]>): string {
   return entries
     .map(([key, value]) => {
@@ -188,20 +208,29 @@ async function requestJson(
     const response = await googleFetchJson(url, request, options)
 
     if (!response.ok || !response.body) {
+      if (response.ok) {
+        return { ok: false, code: 'failed' }
+      }
+
+      const reason = readCalendarReason(response.body)
+
       return {
         ok: false,
-        code: response.ok
-          ? 'failed'
-          : classifyCalendarFailure(
-            response.status,
-            readCalendarReason(response.body),
-          ),
+        code: classifyCalendarFailure(response.status, reason),
+        httpStatus: response.status,
+        reason,
       }
     }
 
     return { ok: true, value: response.body }
   } catch (exception) {
-    return { ok: false, code: classifyException(exception) }
+    const transport = transportOf(exception)
+
+    return {
+      ok: false,
+      code: classifyException(exception),
+      ...(transport ? { transport } : {}),
+    }
   }
 }
 

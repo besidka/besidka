@@ -1,0 +1,286 @@
+import type { ToolSet } from 'ai'
+import type { LoggerLike } from '~~/server/utils/files/logger'
+
+export type GoogleToolCallOutcome
+  = | 'ok'
+    | 'invalid_input'
+    | 'call_cap'
+    | 'not_connected'
+    | 'needs_reauth'
+    | 'missing_scope'
+    | 'token_unavailable'
+    | 'http_error'
+    | 'too_large'
+    | 'timeout'
+    | 'unreachable'
+    | 'error'
+
+/**
+ * One Google tool call as the wide event and the stored reply know it.
+ * `code` is Besidka's own failure code, `httpStatus` is Google's HTTP
+ * status and `reason` is Google's error reason after the allowlist. Titles,
+ * ids, addresses, arguments, windows and Google's own text never belong
+ * here.
+ */
+export interface GoogleToolCallRecord {
+  tool: string
+  outcome: GoogleToolCallOutcome
+  code?: string
+  httpStatus?: number
+  reason?: string
+  durationMs?: number
+  items?: number
+}
+
+export interface GoogleToolFailureDetail {
+  outcome: GoogleToolCallOutcome
+  code?: string
+  httpStatus?: number
+  reason?: string
+}
+
+export const GOOGLE_TOOL_GENERIC_ERROR_TEXT = 'The Google tool did not '
+  + 'return a result.'
+
+const FAILURE_DETAIL = Symbol('googleToolFailureDetail')
+const OTHER_REASON = 'other'
+const ERROR_TEXT_PREFIX = 'The Google tool did not return a result: '
+
+const LOGGED_REASONS: ReadonlySet<string> = new Set([
+  'forbidden',
+  'insufficientPermissions',
+  'accessNotConfigured',
+  'SERVICE_DISABLED',
+  'rateLimitExceeded',
+  'userRateLimitExceeded',
+  'quotaExceeded',
+  'calendarUsageLimitsExceeded',
+  'notFound',
+  'badRequest',
+  'invalid',
+  'authError',
+  'backendError',
+  'duplicate',
+  'timeRangeEmpty',
+  'required',
+  'unauthorized',
+  'dailyLimitExceeded',
+])
+
+const NAMED_HTTP_STATUSES: readonly number[] = [
+  400,
+  401,
+  403,
+  404,
+  409,
+  410,
+  412,
+  413,
+  429,
+  500,
+  502,
+  503,
+  504,
+]
+
+const GENERIC_HTTP_TEXT = `${ERROR_TEXT_PREFIX}Google answered with an error.`
+
+const FIXED_ERROR_TEXT: Readonly<
+  Partial<Record<GoogleToolCallOutcome, string>>
+> = {
+  invalid_input: `${ERROR_TEXT_PREFIX}the model's request was not valid, so `
+    + 'nothing was sent to Google.',
+  call_cap: `${ERROR_TEXT_PREFIX}the limit of Google tool calls for this `
+    + 'message was reached, so nothing was sent to Google.',
+  not_connected: `${ERROR_TEXT_PREFIX}Google is not connected for this `
+    + 'account.',
+  needs_reauth: `${ERROR_TEXT_PREFIX}Google no longer accepts the connection `
+    + 'and it has to be connected again.',
+  missing_scope: `${ERROR_TEXT_PREFIX}the Google connection does not have `
+    + 'the access this tool needs.',
+  token_unavailable: `${ERROR_TEXT_PREFIX}Besidka could not get a Google `
+    + 'access token.',
+  too_large: `${ERROR_TEXT_PREFIX}Google's answer was too large to use.`,
+  timeout: `${ERROR_TEXT_PREFIX}Google did not answer in time.`,
+  unreachable: `${ERROR_TEXT_PREFIX}Google could not be reached.`,
+}
+
+function httpErrorText(httpStatus: number | undefined): string {
+  return httpStatus !== undefined && NAMED_HTTP_STATUSES.includes(httpStatus)
+    ? `${ERROR_TEXT_PREFIX}Google answered ${httpStatus}.`
+    : GENERIC_HTTP_TEXT
+}
+
+const PERSISTED_ERROR_TEXTS: ReadonlySet<string> = new Set([
+  GOOGLE_TOOL_GENERIC_ERROR_TEXT,
+  GENERIC_HTTP_TEXT,
+  ...Object.values(FIXED_ERROR_TEXT),
+  ...NAMED_HTTP_STATUSES.map(status => httpErrorText(status)),
+])
+
+export function markGoogleToolFailure<E extends object>(
+  error: E,
+  detail: GoogleToolFailureDetail,
+): E {
+  Object.defineProperty(error, FAILURE_DETAIL, {
+    value: detail,
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  })
+
+  return error
+}
+
+export function readGoogleToolFailure(
+  error: unknown,
+): GoogleToolFailureDetail | undefined {
+  if (typeof error !== 'object' || error === null) {
+    return undefined
+  }
+
+  return (error as { [FAILURE_DETAIL]?: GoogleToolFailureDetail })[
+    FAILURE_DETAIL
+  ]
+}
+
+export function googleReasonForLog(
+  reason: string | null | undefined,
+): string | undefined {
+  if (!reason) {
+    return undefined
+  }
+
+  return LOGGED_REASONS.has(reason) ? reason : OTHER_REASON
+}
+
+/**
+ * The sentence a failed Google tool call keeps in `messages.parts`. It is
+ * chosen from Besidka's own outcome record and never from the error text,
+ * which can echo Google's words or the request. Every possible sentence is
+ * in `PERSISTED_ERROR_TEXTS`.
+ */
+export function googleToolPersistedErrorText(
+  record: GoogleToolCallRecord | undefined,
+): string {
+  if (!record) {
+    return GOOGLE_TOOL_GENERIC_ERROR_TEXT
+  }
+
+  if (record.outcome === 'http_error') {
+    return httpErrorText(record.httpStatus)
+  }
+
+  return FIXED_ERROR_TEXT[record.outcome] ?? GOOGLE_TOOL_GENERIC_ERROR_TEXT
+}
+
+export function isGooglePersistedErrorText(text: unknown): boolean {
+  return typeof text === 'string' && PERSISTED_ERROR_TEXTS.has(text)
+}
+
+function itemsOf(result: unknown): number | undefined {
+  if (typeof result !== 'object' || result === null) {
+    return undefined
+  }
+
+  const { references } = result as { references?: unknown }
+
+  return Array.isArray(references) ? references.length : undefined
+}
+
+export interface GoogleToolCallLog {
+  wrap: (tools: ToolSet) => ToolSet
+  recordInvalidInput: (toolCallId: string, toolName: string) => void
+  outcomeOf: (toolCallId: string) => GoogleToolCallRecord | undefined
+}
+
+export function createGoogleToolCallLog(
+  logger: LoggerLike,
+): GoogleToolCallLog {
+  const records = new Map<string, GoogleToolCallRecord>()
+
+  function record(
+    toolCallId: string | undefined,
+    entry: GoogleToolCallRecord,
+  ): void {
+    if (toolCallId !== undefined) {
+      records.set(toolCallId, entry)
+    }
+
+    logger.set({ attributes: { googleToolCalls: [entry] } })
+  }
+
+  function wrapTool(
+    toolName: string,
+    declared: ToolSet[string],
+  ): ToolSet[string] {
+    const original = declared.execute as (
+      input: unknown,
+      options: unknown,
+    ) => unknown
+
+    return {
+      ...declared,
+      async execute(callInput: unknown, options: unknown) {
+        const toolCallId = (options as { toolCallId?: unknown } | undefined)
+          ?.toolCallId
+        const key = typeof toolCallId === 'string' ? toolCallId : undefined
+        const startedAt = Date.now()
+
+        try {
+          const result = await original.call(declared, callInput, options)
+          const items = itemsOf(result)
+
+          record(key, {
+            tool: toolName,
+            outcome: 'ok',
+            durationMs: Date.now() - startedAt,
+            ...(items !== undefined ? { items } : {}),
+          })
+
+          return result
+        } catch (exception) {
+          const detail = readGoogleToolFailure(exception)
+
+          record(key, {
+            tool: toolName,
+            outcome: detail?.outcome ?? 'error',
+            ...(detail?.code !== undefined ? { code: detail.code } : {}),
+            ...(detail?.httpStatus !== undefined
+              ? { httpStatus: detail.httpStatus }
+              : {}),
+            ...(detail?.reason !== undefined ? { reason: detail.reason } : {}),
+            durationMs: Date.now() - startedAt,
+          })
+
+          throw exception
+        }
+      },
+    } as ToolSet[string]
+  }
+
+  return {
+    wrap(tools) {
+      return Object.fromEntries(
+        Object.entries(tools).map(([toolName, declared]) => {
+          return [
+            toolName,
+            typeof declared.execute === 'function'
+              ? wrapTool(toolName, declared)
+              : declared,
+          ]
+        }),
+      )
+    },
+    recordInvalidInput(toolCallId, toolName) {
+      if (records.has(toolCallId)) {
+        return
+      }
+
+      record(toolCallId, { tool: toolName, outcome: 'invalid_input' })
+    },
+    outcomeOf(toolCallId) {
+      return records.get(toolCallId)
+    },
+  }
+}

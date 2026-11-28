@@ -105,6 +105,7 @@ import { getImageGenerationCost } from '~~/server/utils/ai/image-generation-cost
 import { trackFirstChatMessage } from '~~/server/utils/analytics/chat-activation'
 import {
   getRequestId,
+  isInvalidToolInputError,
   normalizeChatError,
   normalizeModelToolCallError,
 } from '~~/server/utils/chats/errors'
@@ -354,6 +355,7 @@ import { useArtifactBlobStore } from '~~/server/utils/artifacts/blob-store'
 import { collectArtifactAttachments } from '#shared/utils/artifacts'
 import { resolveArtifactAttachmentParts } from '~~/server/utils/artifacts/attachments'
 import { resolveDriveFileParts } from '~~/server/utils/google/drive-parts'
+import type { GoogleToolCallRecord } from '~~/server/utils/google/tool-call-log'
 import { buildArtifactContextBlock } from '~~/server/utils/artifacts/context'
 import {
   ARTIFACT_TOOL_NAMES,
@@ -3729,6 +3731,17 @@ export default defineEventHandler(async (event) => {
               || part.type === 'tool-result'
               || part.type === 'tool-error'
             ) {
+              if (
+                part.type === 'tool-error'
+                && isGoogleToolName(part.toolName)
+                && isInvalidToolInputError(part.error)
+              ) {
+                googleSendPlan.callLog.recordInvalidInput(
+                  part.toolCallId,
+                  part.toolName,
+                )
+              }
+
               pendingStepContent.push(part)
 
               return undefined
@@ -4001,6 +4014,7 @@ export default defineEventHandler(async (event) => {
           googleToolsWithheldPart: googleToolsWithheldPart
             ? googleToolsWithheldPart as unknown as UIMessage['parts'][number]
             : undefined,
+          googleToolOutcomeOf: googleSendPlan.callLog.outcomeOf,
           resume: resume && resumedStoredMessage
             ? {
               storedMessage: resumedStoredMessage,
@@ -6409,6 +6423,7 @@ async function persistAssistantMessageFromStream(input: {
   pastChatChipPart?: UIMessage['parts'][number]
   skillActivationParts?: UIMessage['parts']
   googleToolsWithheldPart?: UIMessage['parts'][number]
+  googleToolOutcomeOf?: (toolCallId: string) => GoogleToolCallRecord | undefined
   getConnectorSecrets?: () => string[]
   isGoogleDerived?: () => boolean
   ensureGoogleDataFlag?: () => Promise<void>
@@ -6552,6 +6567,7 @@ async function persistAssistantMessageFromStream(input: {
           ),
           input.getConnectorSecrets?.() ?? [],
         ),
+        input.googleToolOutcomeOf,
       ),
       input.logger,
     )

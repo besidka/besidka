@@ -10,6 +10,8 @@ import { isGoogleToolsWithheldReason } from '#shared/utils/google-tools-withheld
 import type { GoogleToolsWithheldReason } from '#shared/utils/google-tools-withheld'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { GoogleByoFeatureState } from '~~/server/utils/google/byo-access'
+import { createGoogleToolCallLog } from '~~/server/utils/google/tool-call-log'
+import type { GoogleToolCallLog } from '~~/server/utils/google/tool-call-log'
 import {
   buildGoogleSendToolCandidates,
   noGoogleSendTools,
@@ -32,6 +34,7 @@ export type { GoogleSendTools }
 export interface GoogleSendPlan {
   candidates: GoogleSendTools
   gatewaySafeguards: boolean
+  callLog: GoogleToolCallLog
 }
 
 function hasGoogleSendTools(google: GoogleSendTools): boolean {
@@ -75,6 +78,7 @@ export async function planGoogleSendTools(input: {
   featureState?: GoogleByoFeatureState
   logger: LoggerLike
 }): Promise<GoogleSendPlan> {
+  const callLog = createGoogleToolCallLog(input.logger)
   const hasGoogleFlag = input.googleDriveActive
     || input.googleByoActive === true
   const mayHaveCandidates = canOfferGoogleTools(input)
@@ -92,6 +96,7 @@ export async function planGoogleSendTools(input: {
       ...(input.servicesOff ? { servicesOff: input.servicesOff } : {}),
       ...(input.featureState ? { featureState: input.featureState } : {}),
       ...(input.priorParts ? { priorParts: input.priorParts } : {}),
+      callLog,
       logger: input.logger,
     })
     : noGoogleSendTools()
@@ -111,6 +116,7 @@ export async function planGoogleSendTools(input: {
   return {
     candidates,
     gatewaySafeguards: !!input.gatewayId && input.holdsGoogleData,
+    callLog,
   }
 }
 

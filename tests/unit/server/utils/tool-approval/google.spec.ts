@@ -1479,6 +1479,90 @@ describe('references-only persistence', () => {
     expect(redacted!.errorText).toBe(GOOGLE_TOOL_ERROR_PERSISTED_TEXT)
   })
 
+  it('keeps the class sentence from the outcome map, never from the error '
+    + 'text', () => {
+    const outcomes = new Map([
+      ['call-bad', { tool: GOOGLE_READ, outcome: 'invalid_input' as const }],
+      ['call-403', {
+        tool: GOOGLE_READ,
+        outcome: 'http_error' as const,
+        httpStatus: 403,
+      }],
+    ])
+    const redacted = redactGoogleToolPartsForPersistence([
+      googleToolPart({
+        toolCallId: 'call-bad',
+        state: 'output-error',
+        errorText: 'Invalid input for tool: "Salaries" is wrong',
+      }),
+      googleToolPart({
+        toolCallId: 'call-403',
+        state: 'output-error',
+        errorText: 'Google says "Salaries" is private',
+      }),
+      googleToolPart({
+        toolCallId: 'call-unknown',
+        state: 'output-error',
+        errorText: 'Quota exceeded for "Salaries"',
+      }),
+    ] as never, toolCallId => outcomes.get(toolCallId)) as unknown as Array<{
+      errorText: string
+    }>
+
+    expect(redacted.map(part => part.errorText)).toEqual([
+      'The Google tool did not return a result: the model\'s request was not '
+      + 'valid, so nothing was sent to Google.',
+      'The Google tool did not return a result: Google answered 403.',
+      GOOGLE_TOOL_ERROR_PERSISTED_TEXT,
+    ])
+    expect(JSON.stringify(redacted)).not.toContain('Salaries')
+  })
+
+  it('uses the generic sentence without an outcome map', () => {
+    const [redacted] = redactGoogleToolPartsForPersistence([
+      googleToolPart({
+        state: 'output-error',
+        errorText: 'Google says no',
+      }),
+    ] as never) as unknown as Array<{ errorText: string }>
+
+    expect(redacted!.errorText).toBe(GOOGLE_TOOL_ERROR_PERSISTED_TEXT)
+  })
+
+  it('keeps a class sentence it already wrote and does not collect it as a '
+    + 'body', () => {
+    const sentence = 'The Google tool did not return a result: Google '
+      + 'answered 429.'
+    const failed = googleToolPart({
+      state: 'output-error',
+      output: undefined,
+      errorText: sentence,
+    })
+    const [redacted] = redactGoogleToolPartsForPersistence(
+      [failed] as never,
+      () => ({ tool: GOOGLE_READ, outcome: 'timeout' as const }),
+    ) as unknown as Array<{ errorText: string }>
+
+    expect(redacted!.errorText).toBe(sentence)
+    expect(collectGoogleToolResultBodies([redacted])).toEqual([])
+  })
+
+  it('adds no errorText to a result and no output to an error', () => {
+    const [result, error] = redactGoogleToolPartsForPersistence([
+      googleToolPart({ errorText: undefined }),
+      googleToolPart({
+        state: 'output-error',
+        output: undefined,
+        errorText: 'Drive said no',
+      }),
+    ] as never) as unknown as Array<Record<string, unknown>>
+
+    expect(result!.errorText).toBeUndefined()
+    expect(error!.output).toBeUndefined()
+    expect(result!.output).toMatchObject({ bodyRemoved: true })
+    expect(error!.errorText).toBe(GOOGLE_TOOL_ERROR_PERSISTED_TEXT)
+  })
+
   it('is idempotent and leaves other tool parts alone', () => {
     const connectorPart = {
       type: 'dynamic-tool',

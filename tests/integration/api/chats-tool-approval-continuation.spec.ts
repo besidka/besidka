@@ -279,6 +279,7 @@ vi.mock('~~/server/utils/tool-approval/google-send-candidates', async (
     buildGoogleSendToolCandidates: async (input: {
       priorParts?: readonly unknown[]
       servicesOff?: readonly string[]
+      callLog?: { wrap: (tools: any) => any }
     }) => {
       mocks.candidateServicesOff.push(input.servicesOff)
 
@@ -288,7 +289,7 @@ vi.mock('~~/server/utils/tool-approval/google-send-candidates', async (
           : mocks.googleSend ?? actual.noGoogleSendTools()
       ) as never
 
-      return mocks.googleBlockedNames.length
+      const candidates = mocks.googleBlockedNames.length
         || mocks.googleAllowedNames.length
         || mocks.googleServicesOff.length
         ? actual.dropBlockedGoogleTools(
@@ -307,6 +308,10 @@ vi.mock('~~/server/utils/tool-approval/google-send-candidates', async (
           ),
         )
         : built
+
+      return input.callLog
+        ? { ...candidates, tools: input.callLog.wrap(candidates.tools) }
+        : candidates
     },
   }
 })
@@ -4005,6 +4010,47 @@ describe('tool approval continuation', () => {
             },
           })
         expect(mocks.kv.has(key)).toBe(false)
+      })
+
+      it('stores the invalid-input class sentence and sends nothing to '
+        + 'Google when the first call has a window over 31 days', async () => {
+        const first = await request({
+          servers: [linear],
+          steps: [
+            toolCallChunks('call-long', 'google__calendar_list_events', {
+              from: '2026-10-28T00:00:00+01:00',
+              to: '2026-11-28T23:59:59+01:00',
+            }),
+            textChunks('Let me use a shorter window.'),
+          ],
+          body: {
+            model: MODEL_ID,
+            tools: [],
+            reasoning: 'off',
+            connectorIds: [],
+            messages: [{
+              id: USER_MESSAGE_ID,
+              role: 'user',
+              parts: [{ type: 'text', text: 'What is on my calendar?' }],
+            }],
+          },
+        })
+        const assistantInsert = first.inserts.find((value) => {
+          return value.role === 'assistant'
+        })
+        const part = assistantInsert.parts.find((candidate: any) => {
+          return candidate.toolName === 'google__calendar_list_events'
+        })
+
+        expect(calendarFetch).not.toHaveBeenCalled()
+        expect(part).toMatchObject({
+          toolCallId: 'call-long',
+          state: 'output-error',
+          errorText: 'The Google tool did not return a result: the model\'s '
+            + 'request was not valid, so nothing was sent to Google.',
+        })
+        expect(part.output).toBeUndefined()
+        expect(JSON.parse(JSON.stringify(part))).not.toHaveProperty('output')
       })
 
       it('gives the model no event text at all when the stash is gone',

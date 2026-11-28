@@ -18,6 +18,8 @@ import { buildGoogleReferenceIndex } from '~~/server/utils/google/chat-reference
 import { buildGoogleDriveTools } from '~~/server/utils/google/drive-tools'
 import { buildGoogleDriveWriteTools } from '~~/server/utils/google/drive-write-tools'
 import { createGoogleSendGuard } from '~~/server/utils/google/send-guard'
+import { createGoogleToolCallLog } from '~~/server/utils/google/tool-call-log'
+import type { GoogleToolCallLog } from '~~/server/utils/google/tool-call-log'
 import { readGoogleConnection } from '~~/server/utils/google/store'
 import {
   loadGoogleToolPermissionModes,
@@ -298,9 +300,11 @@ export async function buildGoogleSendToolCandidates(input: {
   servicesOff?: readonly GoogleService[]
   featureState?: GoogleByoFeatureState
   priorParts?: readonly unknown[]
+  callLog?: GoogleToolCallLog
   logger: LoggerLike
 }): Promise<GoogleSendTools> {
   const db = useDb()
+  const callLog = input.callLog ?? createGoogleToolCallLog(input.logger)
   const guard = createGoogleSendGuard({
     priorCalls: input.priorCalls ?? 0,
     logger: input.logger,
@@ -399,5 +403,5 @@ export async function buildGoogleSendToolCandidates(input: {
     servicesOff,
   )
 
-  return combined
+  return { ...combined, tools: callLog.wrap(combined.tools) }
 }

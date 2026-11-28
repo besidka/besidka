@@ -3992,6 +3992,9 @@ with the event, skipped, canceled and more-pages counts, `calendarFreeBusy`
 with the interval counts, `calendarCreateEvent` with four booleans, the last
 one saying that the id already existed), never titles, times, addresses or
 links.
+Each of those objects keeps only the last call of a send. The outcome of
+every call, a failed one included, is in `attributes.googleToolCalls`
+(section 22).
 
 ### 15.7 Where the ticket (BES-297) and the pre-check differ
 
@@ -5830,3 +5833,110 @@ is a known limit, not an unknown:
   scan recursively, and the log-boundary spec is a regex scan of a fixed set
   of files, so a reviewer must still read the import graph and the log calls
   of a changed Google file.
+
+## 22. One log entry per Google tool call, and the stored error class (BES-487)
+
+Built 2026-11-29 after a production Calendar call failed and its cause was
+lost.
+
+### 22.1 What happened
+
+On 2026-11-28 the first `google__calendar_list_events` call of a production
+reply ended `output-error`, and the next two calls of the same reply
+succeeded. Neither D1 nor Axiom said why. `messages.parts` kept only the
+fixed sentence "The Google tool did not return a result.", and the wide
+event kept only `attributes.googleByoTools.calendarListEvents` of the last
+call, because `logger.set` deep-merges objects and so overwrote the first
+call with the third.
+
+The stored arguments gave the cause. The first call asked for
+`<date>T00:00:00+01:00` to the same date one month later at
+`T23:59:59+01:00`: 31 days and about 24 hours, over the 31 days and 1 hour
+that `validateCalendarWindow` allows (section 15.1). The AI SDK rejected it
+at input validation (the `superRefine` on the input schema), so
+nothing was sent to Google, and the model retried with a window one day
+shorter. It was not the fresh token, the scope, a refresh race, the time
+zone or the 64 KiB cap. A model asked for "the last month" asks for that
+window naturally, so the limit stays and the message now says how to fix
+the call ("Start it later or end it earlier, for example start the day
+after the same date last month."). No tool description or schema text
+changed, so `hashGoogleTool` gives the same hashes and no stored Always
+allow grant is lost.
+
+### 22.2 The per-call log
+
+`server/utils/google/tool-call-log.ts` builds one `GoogleToolCallLog` per
+send (`planGoogleSendTools` creates it and returns it on the plan as
+`callLog`). `buildGoogleSendToolCandidates` wraps the `execute` of every
+Google tool of the send with it, so Drive, Gmail, Calendar and the Drive
+writes are all covered. Each call appends one entry:
+
+```ts
+logger.set({ attributes: { googleToolCalls: [record] } })
+```
+
+evlog concatenates arrays in `logger.set` (`mergeInto`), so a send with three
+calls has three entries. The field is under the `attributes` map field
+(`docs/axiom-map-fields.md`), so it adds no schema field.
+
+| Field | Meaning |
+|---|---|
+| `tool` | The tool name, such as `google__calendar_list_events` |
+| `outcome` | `ok`, `invalid_input`, `call_cap`, `not_connected`, `needs_reauth`, `missing_scope`, `token_unavailable`, `http_error`, `too_large`, `timeout`, `unreachable` or `error` |
+| `code` | Besidka's own failure code, for example a `CalendarFailureCode` such as `no_access` |
+| `httpStatus` | Google's HTTP status, when Google answered |
+| `reason` | Google's error reason, only from a fixed allowlist (`forbidden`, `insufficientPermissions`, `accessNotConfigured`, `SERVICE_DISABLED`, the rate-limit reasons and a few more); any other value is logged as `other` |
+| `durationMs` | Time inside `execute` |
+| `items` | The number of references a successful call returned |
+
+No entry holds a title, an id, an address, the call's arguments, the window
+or any text from Google. A call that the AI SDK rejects before `execute`
+(invalid input) is recorded from the chat route's `messageMetadata` hook,
+which sees every `tool-error` part, with `isInvalidToolInputError` from
+`server/utils/chats/errors.ts` (the stream hands that hook the error as the
+string `AI_InvalidToolInputError: ...`, not the error object).
+
+The failure detail travels on the thrown error under a private `Symbol`
+(`markGoogleToolFailure`, `readGoogleToolFailure`). Calendar marks every
+failure: the token result of `getGoogleAccessToken`, Google's status and
+reason from `calendar-api.ts` (`httpStatus`, `reason`, and `transport` for a
+timeout or an unreachable host) and the window check. The send guard marks
+the call cap. Drive and Gmail tools are not marked yet and log `error` with
+their duration; marking them is a small follow-up when one of them needs a
+diagnosis.
+
+Find the calls of one chat in Axiom:
+
+```apl
+['besidka-prod']
+| where ['path'] == "/api/v1/chats/<chat public id>" and method == "POST"
+| project _time, calls = ['attributes']['googleToolCalls']
+```
+
+The old per-tool objects (`attributes.googleByoTools.calendarListEvents` and
+the others) stay as they were.
+
+### 22.3 The stored error class
+
+`redactGoogleToolPartsForPersistence` still never stores the error text: it
+can echo Google's words or the request. It now stores one sentence of a
+closed family, chosen from the outcome the call log recorded for that
+`toolCallId` (the route passes `callLog.outcomeOf` to
+`persistAssistantMessageFromStream`). Examples: "The Google tool did not
+return a result: the model's request was not valid, so nothing was sent to
+Google.", "... Google answered 403." (only for the statuses 400, 401, 403,
+404, 409, 410, 412, 413, 429, 500, 502, 503 and 504; any other status gives
+"Google answered with an error."), "... Google did not answer in time.". A
+call with no record keeps the old generic sentence. `isGooglePersistedErrorText`
+knows the whole family, so the redaction stays idempotent and
+`collectGoogleToolResultBodies` does not treat a stored sentence as a body to
+stash.
+
+The same change fixed a redaction bug: a key that existed with the value
+`undefined` was filled in, so successful parts were stored with the error
+sentence and failed parts with an empty references output. Now `errorText`
+is rewritten only when it is a string and `output` only when it is defined.
+
+The Google step in the chat shows only "failed" for a failed call and does
+not show the sentence; the sentence is for diagnosis in D1 and for the model
+when a paused reply resumes.

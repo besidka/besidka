@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   buildCalendarEventId,
   classifyCalendarFailure,
+  listCalendarEvents,
   readCalendarReason,
 } from '~~/server/utils/google/calendar-api'
 import { GOOGLE_CALENDAR_CLIENT_EVENT_ID_SHAPE } from '#shared/utils/google-calendar-tools'
@@ -90,4 +91,93 @@ describe('readCalendarReason', () => {
     expect(readCalendarReason(body as Record<string, unknown> | null))
       .toBeNull()
   })
+})
+
+describe('the failure detail of a Calendar request', () => {
+  const range = {
+    timeMin: '2026-12-01T00:00:00+01:00',
+    timeMax: '2026-12-08T00:00:00+01:00',
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('returns the HTTP status and the reason of a Google error answer',
+    async () => {
+      const result = await listCalendarEvents(range, {
+        accessToken: 'token',
+        fetchImpl: async () => new Response(JSON.stringify({
+          error: { errors: [{ reason: 'forbidden' }] },
+        }), { status: 403 }),
+      })
+
+      expect(result).toEqual({
+        ok: false,
+        code: 'no_access',
+        httpStatus: 403,
+        reason: 'forbidden',
+      })
+    })
+
+  it('returns a null reason when the error answer has none', async () => {
+    const result = await listCalendarEvents(range, {
+      accessToken: 'token',
+      fetchImpl: async () => new Response('not json', { status: 500 }),
+    })
+
+    expect(result).toEqual({
+      ok: false,
+      code: 'failed',
+      httpStatus: 500,
+      reason: null,
+    })
+  })
+
+  it('marks a network failure as unreachable and sets no HTTP status',
+    async () => {
+      const result = await listCalendarEvents(range, {
+        accessToken: 'token',
+        fetchImpl: async () => {
+          throw new Error('connection reset')
+        },
+      })
+
+      expect(result).toEqual({
+        ok: false,
+        code: 'failed',
+        transport: 'unreachable',
+      })
+    })
+
+  it('marks a request that got no answer in time as a timeout', async () => {
+    vi.useFakeTimers()
+
+    const pending = listCalendarEvents(range, {
+      accessToken: 'token',
+      fetchImpl: (_url, init) => new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => {
+          reject(new Error('aborted'))
+        })
+      }),
+    })
+
+    await vi.advanceTimersByTimeAsync(15_000)
+
+    expect(await pending).toEqual({
+      ok: false,
+      code: 'failed',
+      transport: 'timeout',
+    })
+  })
+
+  it('maps an answer over the size cap to too_large without a transport',
+    async () => {
+      const result = await listCalendarEvents(range, {
+        accessToken: 'token',
+        fetchImpl: async () => new Response('x'.repeat(1024 * 1024 + 10)),
+      })
+
+      expect(result).toEqual({ ok: false, code: 'too_large' })
+    })
 })
