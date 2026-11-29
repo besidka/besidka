@@ -151,6 +151,7 @@ I do not embed advertising scripts, so no advertiser sets a cookie through my pa
 Some things happen off my site and are worth knowing about:
 
 - **Signing in with Google or GitHub** sends you to their domain, where they set their own cookies under their own policies. That is their sign-in flow, not mine.
+- **Opening the Google Drive picker** loads Google's script and window, where Google may use its own cookies under its own policy. This happens only when you open the picker to attach a file from Google Drive.
 - **Your AI provider**, or the **AI gateway** you route a chat through, receives your prompts through a server-to-server API call, and the **search provider** you turn on (Brave Search or Exa) receives your search queries the same way. No cookie from any of them is set in your browser by that.
 
 ## Consent records

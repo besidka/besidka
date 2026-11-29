@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '8feadae599d3b97047e604b5c2952bb758c775c8d9c839cce72bb7d9e02bac43',
+    hash: '81cb0ac12e735565673ffbd736101bf07d89828c13ea8e70351a8c5b7e169523',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -72,10 +72,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'MATERIAL under WP260 (new data source and purposes, Google as a '
       + 'source and as recipient of writes, new stores and retention) and '
       + 'NOT described by the notice id on this record. Announcing it is '
-      + 'the owner\'s decision in /admin/legal.',
+      + 'the owner\'s decision in /admin/legal. After independent review: '
+      + 'Workers AI models through Cloudflare AI Gateway on the list, '
+      + 'replies and approved writes stay in the chat, the transfer gap '
+      + 'for third parties, Google Ireland or Google LLC, and the reach of '
+      + 'the Gmail and Calendar permissions; part of the same change.',
   },
   'terms-of-use': {
-    hash: 'ab42365b416b61884df2b8982ee1f17c46437eff13cae4e9ae0c74117adac048',
+    hash: 'd86ba9d47e8e248e6c963a5c2f7e0aa1b76f4fc825fb2d16293d08bbadec730d',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Contact: support@besidka.com for help with the app, with a link '
@@ -116,10 +120,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'the API key and other-people\'s-data sections. Judged MATERIAL '
       + '(new obligations for own-client users) and NOT described by the '
       + 'notice id on this record. Announcing it is the owner\'s decision '
-      + 'in /admin/legal.',
+      + 'in /admin/legal. After independent review: an explicit license '
+      + 'for redirect URIs, JavaScript origins, the authorized domain and '
+      + 'the consent-screen links, the action proviso and a liability '
+      + 'item; part of the same change.',
   },
   'cookie-policy': {
-    hash: '23698e9dfcd63b36e96015181acd14ee63db8d28cf75e09ea09993897450f58c',
+    hash: '6e99b31e26f784744631ac0ce94ce1eabb95cd97174df2d312a25a40f6fb223a',
     classification: 'minor',
     note: 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
@@ -128,6 +135,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'cookie, purpose or recipient.'
       + ' Latest edit is spelling only (British variants changed to '
       + 'American English), with no change of meaning, so it adds no '
-      + 'new classification.',
+      + 'new classification. '
+      + 'GOOGLE (G-10, BES-299, 2026-11-29): one bullet under things that '
+      + 'happen off this site says that opening the Google Drive picker '
+      + 'loads Google\'s script and window, where Google may use its own '
+      + 'cookies under its own policy. Judged MINOR: it describes an '
+      + 'existing opt-in third-party frame, like the Google sign-in line; '
+      + 'Besidka sets no new cookie or storage, and the purpose and the '
+      + 'recipient (Google) are described in the Privacy Policy, whose '
+      + 'record carries the material classification.',
   },
 } as const satisfies Record<LegalDocumentId, LegalDocumentRevision>

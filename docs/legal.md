@@ -1184,7 +1184,7 @@ Use each gained a section "Google Drive, Gmail and Calendar", from the input
 list of `docs/legal/prechecks/google.md` and the shipped behavior in
 `docs/google.md` (merged into `main` on 2026-11-28). Records: Art. 30 rows 33
 and 34 and a section 6.1 Google row (`docs/legal/art30-record.md`), DPIA
-section 3.17, risk rows 103 to 110 and residual items 37 to 42
+section 3.17, risk rows 103 to 110 and residual items 37 to 43
 (`docs/legal/dpia.md`).
 
 - **WP260 result: material.** Against the checklist above:
@@ -1262,7 +1262,14 @@ section 3.17, risk rows 103 to 110 and residual items 37 to 42
   ends the own-client connection but keeps the stored client (only the
   user's Labs opt-out deletes it, BES-486); the revoke page is
   myaccount.google.com/connections.
-- **Cookie Policy: unchanged.** `app/` was searched on 2026-11-29 for
+- **Cookie Policy: one bullet, minor.** After review, the list of things
+  that happen off this site gained a bullet: opening the Google Drive
+  picker loads Google's script and window, where Google may use its own
+  cookies under its own policy. Recorded `minor` under the checklist
+  ("describing an opt-in feature already covered by the existing purposes
+  and recipients"): Besidka sets no new cookie or storage, and the purpose
+  and recipient are in the Privacy Policy, whose record is `material`.
+  `app/` was searched on 2026-11-29 for
   `localStorage`, `sessionStorage`, `useStorage`, `useLocalStorage`,
   `useSessionStorage`, `usePreferenceStorage`, `indexedDB` and
   `document.cookie` in every file that mentions Google, Drive or the Picker.
@@ -1274,6 +1281,24 @@ section 3.17, risk rows 103 to 110 and residual items 37 to 42
   user opens it; whether Google sets cookies there is **unverified** (Google's
   own window, under Google's terms), and the Privacy Policy says only that
   the browser loads Google's script and window.
+- **Owner and counsel items from the independent review:**
+  - *Third parties and transfer consent.* For a chat with Google data, Qwen
+    (Singapore) and connectors rest on the user's Art. 49(1)(a) consent,
+    which cannot cover other people in the Google content. The Privacy
+    Policy says so openly. Owner option: remove Qwen from the Google
+    allow-list in code (not done in this change). DPIA item 43.
+  - *Art. 9(2)(a) consent version.* The chat consent `2026-11-a` predates
+    Google as a source. Its text and version are not changed here. Options
+    for the owner: a sentence in the Google connect pre-consent text that
+    the chat consent also covers sensitive data brought in from Google, or
+    a `CURRENT_CONSENT_VERSION` bump (owner only, re-prompts everyone).
+  - *Third parties' role.* The Privacy Policy frames Besidka's duties for
+    third parties on the reading of CJEU C-136/17; whether that holds for a
+    tool operator is a counsel question (DPIA item 39).
+  - *Own-client setup.* Google documents a "Personal" user type for a
+    client used only by its creator (no verification, no user cap, no
+    7-day token expiry, no unverified screen). The public text mentions it
+    only neutrally; setup details stay in the in-app guide.
 - **Still open, outside this change:** the breach runbook's Google lines
   (`docs/google.md` section 10.9 has the wording), the help page, the Limited
   Use statement on the Google connection page itself, and the BES-478
