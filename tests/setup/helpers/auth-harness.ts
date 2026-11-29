@@ -22,6 +22,8 @@ export const GITHUB_AUTHORIZE_URL = 'https://github.com/login/oauth/authorize'
 export const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token'
 export const GITHUB_USER_URL = 'https://api.github.com/user'
 export const GITHUB_EMAILS_URL = 'https://api.github.com/user/emails'
+export const TURNSTILE_SITEVERIFY_URL
+  = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 
 export type SocialProviderId = 'google' | 'github'
 
@@ -57,6 +59,15 @@ export interface FakeKv {
 export interface AuthHarnessOptions {
   origin?: string
   additionalAllowedHosts?: string
+  turnstile?: boolean
+  smokeSecrets?: { email: string, token: string }
+}
+
+export interface AuthRequestInit {
+  method?: string
+  body?: unknown
+  cookie?: string
+  headers?: Record<string, string>
 }
 
 type AuthRouteEvent = Record<string, unknown>
@@ -73,10 +84,7 @@ export interface AuthHarness {
   calls: ProviderCall[]
   unexpectedRequests: string[]
   issueCode: (input: Omit<IssuedCode, 'code'>) => string
-  request: (
-    path: string,
-    init?: { method?: string, body?: unknown, cookie?: string },
-  ) => Promise<Response>
+  request: (path: string, init?: AuthRequestInit) => Promise<Response>
   close: () => void
 }
 
@@ -255,11 +263,13 @@ export async function createAuthHarness(
     googleClientSecret: GOOGLE_CLIENT_SECRET,
     githubClientId: GITHUB_CLIENT_ID,
     githubClientSecret: GITHUB_CLIENT_SECRET,
-    turnstileSecretKey: '',
-    turnstileEnforced: false,
+    turnstileSecretKey: options.turnstile ? 'test-turnstile-secret' : '',
+    turnstileEnforced: Boolean(options.turnstile),
+    authSmokeEmail: options.smokeSecrets?.email ?? '',
+    authSmokeToken: options.smokeSecrets?.token ?? '',
     public: {
       baseUrl: PRODUCTION_ORIGIN,
-      turnstileSiteKey: '',
+      turnstileSiteKey: options.turnstile ? 'test-turnstile-site-key' : '',
       e2eTestHooksEnabled: false,
       cookieConsent: undefined,
     },
@@ -354,6 +364,15 @@ export async function createAuthHarness(
       calls.push({ url, method: 'GET', rejectedReason: null })
 
       return jsonResponse(200, { keys: [googleKey.publicJwk] })
+    }
+
+    if (request.method === 'POST' && url === TURNSTILE_SITEVERIFY_URL) {
+      calls.push({ url, method: 'POST', rejectedReason: 'captcha refused' })
+
+      return jsonResponse(200, {
+        'success': false,
+        'error-codes': ['invalid-input-response'],
+      })
     }
 
     if (request.method === 'POST' && url === GITHUB_TOKEN_URL) {
@@ -479,9 +498,9 @@ export async function createAuthHarness(
 
   async function request(
     path: string,
-    init: { method?: string, body?: unknown, cookie?: string } = {},
+    init: AuthRequestInit = {},
   ): Promise<Response> {
-    const headers = new Headers({ origin })
+    const headers = new Headers({ origin, ...init.headers })
 
     if (init.body !== undefined) {
       headers.set('content-type', 'application/json')

@@ -18,6 +18,11 @@ import type {
 
 const mocks = vi.hoisted(() => ({
   signInMethodConnected: vi.fn(),
+  loggerSet: vi.fn(),
+}))
+
+vi.mock('~~/server/utils/files/logger', () => ({
+  resolveServerLogger: () => ({ set: mocks.loggerSet }),
 }))
 
 vi.mock('~~/server/utils/account/security-emails', async (importOriginal) => {
@@ -145,6 +150,12 @@ describe.each<SocialProviderId>(['google', 'github'])(
       )
     }
 
+    function loggedCallbackOutcomes(): unknown[] {
+      return mocks.loggerSet.mock.calls
+        .map(([fields]) => fields?.attributes?.authCallback)
+        .filter(Boolean)
+    }
+
     async function sessionEmail(cookie: string): Promise<string | null> {
       const response = await harness.request('/api/auth/get-session', {
         cookie,
@@ -210,6 +221,10 @@ describe.each<SocialProviderId>(['google', 'github'])(
         .where(eq(schema.sessions.userId, users[0]!.id))
 
       expect(sessions).toHaveLength(1)
+      expect(loggedCallbackOutcomes()).toEqual([
+        expect.objectContaining({ provider, outcome: 'success' }),
+      ])
+      expect(JSON.stringify(mocks.loggerSet.mock.calls)).not.toContain(email)
     })
 
     it('links the provider to an existing email and password user with the '
@@ -299,6 +314,13 @@ describe.each<SocialProviderId>(['google', 'github'])(
       const location = redirectUrl(callback)
 
       expect(location.searchParams.get('error')).toBe('invalid_code')
+      expect(loggedCallbackOutcomes()).toEqual([
+        expect.objectContaining({
+          provider,
+          outcome: 'error',
+          errorCode: 'invalid_code',
+        }),
+      ])
     })
 
     it('refuses a callback whose state does not match the started '

@@ -1,0 +1,154 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AUTH_SMOKE_HEADER } from '~~/server/utils/auth-smoke-bypass'
+import {
+  TURNSTILE_SITEVERIFY_URL,
+  createAuthHarness,
+  mergeCookies,
+} from '../../setup/helpers/auth-harness'
+import type { AuthHarness } from '../../setup/helpers/auth-harness'
+
+const mocks = vi.hoisted(() => ({
+  loggerSet: vi.fn(),
+}))
+
+vi.mock('~~/server/utils/files/logger', () => ({
+  resolveServerLogger: () => ({ set: mocks.loggerSet }),
+}))
+
+vi.mock('~~/server/utils/account/security-emails', async (importOriginal) => {
+  const original = await importOriginal<
+    typeof import('~~/server/utils/account/security-emails')
+  >()
+
+  return Object.fromEntries(Object.keys(original).map((name) => {
+    return [name, vi.fn(async () => {})]
+  }))
+})
+
+vi.mock('~~/server/utils/analytics/activation', () => ({
+  recordSignupActivation: vi.fn(async () => {}),
+  resolveSignupUtm: vi.fn(async () => null),
+}))
+
+const PASSWORD = 'Password123!'
+const SMOKE_EMAIL = 'smoke-account@example.test'
+const SMOKE_TOKEN = 'test-smoke-token-0123456789abcdef0123456789'
+
+describe('email and password sign-in through the real Better Auth handler',
+  () => {
+    let harness: AuthHarness
+    let previousCi: string | undefined
+
+    beforeEach(async () => {
+      vi.resetModules()
+      previousCi = process.env.CI
+      process.env.CI = ''
+      harness = await createAuthHarness({
+        turnstile: true,
+        smokeSecrets: { email: SMOKE_EMAIL, token: SMOKE_TOKEN },
+      })
+    })
+
+    afterEach(() => {
+      harness.close()
+      process.env.CI = previousCi
+      vi.unstubAllGlobals()
+    })
+
+    async function createVerifiedUser(email: string): Promise<void> {
+      const { useServerAuth } = await import('~~/server/utils/auth')
+      const context = await useServerAuth().$context
+      const user = await context.internalAdapter.createUser({
+        name: 'Email User',
+        email,
+        emailVerified: true,
+      })
+
+      await context.internalAdapter.linkAccount({
+        userId: user.id,
+        providerId: 'credential',
+        accountId: user.id,
+        password: await context.password.hash(PASSWORD),
+      })
+    }
+
+    function signIn(
+      email: string,
+      password: string,
+      headers: Record<string, string> = {},
+    ): Promise<Response> {
+      return harness.request('/api/auth/sign-in/email', {
+        body: { email, password },
+        headers,
+      })
+    }
+
+    function turnstileCalls(): number {
+      return harness.calls.filter((call) => {
+        return call.url === TURNSTILE_SITEVERIFY_URL
+      }).length
+    }
+
+    it('signs the smoke account in past Turnstile and creates a session',
+      async () => {
+        await createVerifiedUser(SMOKE_EMAIL)
+
+        const response = await signIn(SMOKE_EMAIL, PASSWORD, {
+          [AUTH_SMOKE_HEADER]: SMOKE_TOKEN,
+        })
+
+        expect(response.status).toBe(200)
+        expect(turnstileCalls()).toBe(0)
+
+        const session = await harness.request('/api/auth/get-session', {
+          cookie: mergeCookies('', response),
+        })
+        const payload = await session.json() as { user: { email: string } }
+
+        expect(payload.user.email).toBe(SMOKE_EMAIL)
+        expect(mocks.loggerSet).toHaveBeenCalledWith({
+          attributes: { authSmoke: { smokeBypass: true } },
+        })
+      })
+
+    it('still checks the smoke account password', async () => {
+      await createVerifiedUser(SMOKE_EMAIL)
+
+      const response = await signIn(SMOKE_EMAIL, 'wrong-password', {
+        [AUTH_SMOKE_HEADER]: SMOKE_TOKEN,
+      })
+
+      expect(response.status).toBe(401)
+    })
+
+    it('keeps Turnstile for any other account, even with the smoke token',
+      async () => {
+        const email = 'regular-user@example.test'
+
+        await createVerifiedUser(email)
+
+        const withToken = await signIn(email, PASSWORD, {
+          [AUTH_SMOKE_HEADER]: SMOKE_TOKEN,
+        })
+        const withRefusedCaptcha = await signIn(email, PASSWORD, {
+          'x-captcha-response': 'refused-by-turnstile',
+        })
+
+        expect(withToken.status).toBe(400)
+        expect(withRefusedCaptcha.status).toBe(403)
+        expect(turnstileCalls()).toBe(1)
+        expect(mocks.loggerSet).toHaveBeenCalledWith({
+          attributes: { authSmoke: { smokeBypass: false } },
+        })
+      })
+
+    it('never logs the smoke email or token', async () => {
+      await createVerifiedUser(SMOKE_EMAIL)
+      await signIn(SMOKE_EMAIL, PASSWORD, { [AUTH_SMOKE_HEADER]: SMOKE_TOKEN })
+
+      const logged = JSON.stringify(mocks.loggerSet.mock.calls)
+
+      expect(logged).not.toContain(SMOKE_EMAIL)
+      expect(logged).not.toContain(SMOKE_TOKEN)
+    })
+  })
