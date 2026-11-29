@@ -1506,7 +1506,8 @@ describe('useGooglePicker', () => {
       expect(hint!.classList.contains('js-google-picker-installed-app-hint'))
         .toBe(true)
       expect(hint!.textContent).toContain('Safari')
-      expect(hint!.textContent).toContain('besidka.com')
+      expect(hint!.textContent).toContain(`Safari at ${window.location.host},`)
+      expect(hint!.textContent).not.toContain('besidka.com')
       expect(findClose()).not.toBeNull()
       expect(findHide()!.textContent).toBe('Hide')
       expect(hint!.contains(findHide())).toBe(true)
@@ -1618,7 +1619,10 @@ describe('useGooglePicker', () => {
       const result = await pending
 
       expect(result).toMatchObject({ status: 'error', code: 'installed-app' })
-      expect(JSON.stringify(result)).toContain('open besidka.com in Safari')
+      expect(JSON.stringify(result)).toContain(
+        `open ${window.location.host} in Safari`,
+      )
+      expect(JSON.stringify(result)).not.toContain('besidka.com')
       expect(findHint()).toBeNull()
     })
 

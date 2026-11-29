@@ -3221,14 +3221,17 @@ device in standalone display mode), `showPicker` does two extra things:
   buttons; Hide removes only the bar, and the picker and the close button
   stay. Text: "Google says it can't access your account? The
   installed app can't share your Google sign-in. Close this, pick the files in
-  Safari at besidka.com, and attach them here from Files." Every way out of
-  the Picker removes it.
+  Safari at <host>, and attach them here from Files." `<host>` is
+  `window.location.host` when the Picker opens (`buildInstalledAppHint`), so a
+  preview or self-hosted instance never sends the user to production, which is
+  a different deployment and account. Every way out of the Picker removes it.
 - Two results change. The Besidka close button and the 20 s load timer answer
   the new `GooglePickerFailure` code `installed-app` (message "Google Drive's
   picker may not work in the installed app"; reason "If Google said it can't
-  access your Google Account, open besidka.com in Safari and pick the files
+  access your Google Account, open <host> in Safari and pick the files
   there. They are saved to your Besidka files, so you can attach them here
-  from Files.") instead of a cancel and `not-signed-in`. Escape, Google's own
+  from Files.", built by `buildInstalledAppWhy` with the same host) instead of a
+  cancel and `not-signed-in`. Escape, Google's own
   Cancel, a pick, a Google error and the idle timer stay as before.
 
 The callers (`useGoogleDriveLibrary`, `useChatDriveFiles`) show `installed-app`

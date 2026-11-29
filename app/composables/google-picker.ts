@@ -558,16 +558,18 @@ const GOOGLE_PICKER_INSTALLED_APP_HINT_TEXT_CLASSES = 'min-w-0 flex-1'
 const GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_CLASSES
   = 'btn btn-ghost btn-sm min-h-11 shrink-0'
 const GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_LABEL = 'Hide'
-const GOOGLE_PICKER_INSTALLED_APP_HINT = 'Google says it can\'t access your '
-  + 'account? The installed app can\'t share your Google sign-in. Close '
-  + 'this, pick the files in Safari at besidka.com, and attach them here '
-  + 'from Files.'
+function buildInstalledAppHint(host: string): string {
+  return 'Google says it can\'t access your account? The installed app '
+    + 'can\'t share your Google sign-in. Close this, pick the files in '
+    + `Safari at ${host}, and attach them here from Files.`
+}
 const GOOGLE_PICKER_INSTALLED_APP_MESSAGE
   = 'Google Drive\'s picker may not work in the installed app'
-const GOOGLE_PICKER_INSTALLED_APP_WHY = 'If Google said it can\'t access '
-  + 'your Google Account, open besidka.com in Safari and pick the files '
-  + 'there. They are saved to your Besidka files, so you can attach them '
-  + 'here from Files.'
+function buildInstalledAppWhy(host: string): string {
+  return 'If Google said it can\'t access your Google Account, open '
+    + `${host} in Safari and pick the files there. They are saved to your `
+    + 'Besidka files, so you can attach them here from Files.'
+}
 const GOOGLE_PICKER_LEFTOVER_SELECTOR = '.picker-dialog-bg, .picker-dialog'
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 
@@ -627,7 +629,7 @@ function mountInstalledAppHint(): () => void {
   hint.setAttribute('role', 'status')
   hint.dataset.testid = 'google-picker-installed-app-hint'
   text.className = GOOGLE_PICKER_INSTALLED_APP_HINT_TEXT_CLASSES
-  text.textContent = GOOGLE_PICKER_INSTALLED_APP_HINT
+  text.textContent = buildInstalledAppHint(window.location.host)
   hideButton.type = 'button'
   hideButton.className = GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_CLASSES
   hideButton.textContent = GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_LABEL
@@ -650,7 +652,7 @@ function toInstalledAppFailure(): GooglePickerResult {
   return toFailure(
     'installed-app',
     GOOGLE_PICKER_INSTALLED_APP_MESSAGE,
-    GOOGLE_PICKER_INSTALLED_APP_WHY,
+    buildInstalledAppWhy(window.location.host),
   )
 }
 
