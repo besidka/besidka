@@ -76,6 +76,13 @@ disabled, so that its settings are in place if the owner turns a path on:
 `GET` on the instance may show `search_endpoint` as `null` while the update
 response shows `{"disabled": true}`; trust a real request, not the `GET`.
 
+This resting state has one trap: `public_endpoint_params` is replaced in full
+on every update, and an omitted `disabled` flag falls back to the default,
+which is on. Any later update must resend all three `disabled` flags and the
+`rate_limit`. Setting `public_endpoint_params` to `null` instead would turn
+the public endpoint off entirely (the id is kept) and remove the trap, but
+also the stored cap; that is the owner's call.
+
 **`/chat/completions` stays off: closed owner decision (2026-11-29).** The
 owner's reason: "I am not going to pay for other people's requests. It does
 not align with our app's logic: open source and BYOK." It is unauthenticated
@@ -211,6 +218,18 @@ Cloudflare documents no `Link` header and no discovery file of its own for
 this feature, so none is added. The API catalog (RFC 9727) stays anchored on
 `/mcp`: `/.well-known/search` is not an API that the app owns.
 
+**AI agents do not see the meta tags.** Our own Markdown negotiation
+(`nuxt-agent-discovery`, `Vary: Accept, User-Agent`) redirects known agent
+user agents (tested: `ClaudeBot`, `GPTBot`, `Claude-User`) from `/` to
+`/raw/index.md`, so they never receive the HTML that carries Cloudflare's
+`agent:*` tags. Browsers, `curl` and `Googlebot` do get them. Our Markdown
+twins do not carry Cloudflare's `agent:` front matter either: the module
+builds the front matter itself (`title`, `description`, `canonical_url`) with
+no hook to extend it. Agents still find the endpoint through `/llms.txt` and
+the AI catalog. Adding the `agent:` block to our Markdown twins is a
+follow-up; the isitagentready.com `searchForAgents` check passes without it,
+because it finds the endpoint itself.
+
 ## WAF
 
 The zone custom rule "URL attackers" blocks every `.well-known` path that is
@@ -278,7 +297,8 @@ Every `key` must be a URL from the allowlist.
 Who pays: the owner's Cloudflare account. The endpoint is unauthenticated, and
 every query runs on the instance in that account.
 
-AI Search billing starts on 2026-12-01. Each account gets, per month:
+AI Search billing starts on 2026-12-01 (moved from 2026-11-01 by Cloudflare's
+changelog of 2026-11-02; the limits page agrees). Each account gets, per month:
 
 | Usage | Included | Then |
 | --- | --- | --- |
@@ -377,21 +397,29 @@ header, the AI catalog entry and `llms.txt` (the last two already exist).
 
 ### Reading the first month
 
-Review date: 2026-12-29. Check the query count and the cost:
+Review date: 2026-12-29. The `cf` CLI has no query count for AI Search:
+`cf ai-search stats` returns only indexing counters (queued, completed,
+errors, vectors). Read the numbers in the dashboard instead (not yet verified
+against real traffic):
 
-```bash
-cf ai-search stats search-for-agents-<ZONE_ID> --name default
-```
+- AI Search, the instance `search-for-agents-<ZONE_ID>`, Metrics: queries over
+  time.
+- Manage Account, Billing, Billable Usage: the AI Search row, usage and cost
+  so far in the billing period.
 
-In the dashboard: AI Search, the instance, Metrics (queries over time), and
-Manage Account, Billing, Billable Usage (AI Search row, cost so far this
-period). Compare the month's queries with the budget of about 14,300.
+Compare the month's queries with the budget of about 14,300. The tests of
+2026-11-29 sent about 60 queries; they fall before billing starts and inside
+the free 1,000 anyway.
 
 ## Privacy
 
-What is indexed: only the public pages in the allowlist. They hold no
-personal data about users. The only addresses in them are the role mailboxes
-already published in the legal pages (`privacy@`, `support@` and the others).
+What is indexed: only the public pages in the allowlist. They hold no user
+data. Checked on 2026-11-29 by dumping every chunk (`cf ai-search items
+chunks`, about 557 KB of text) and searching it: the only email addresses are
+`privacy@besidka.com`, `support@besidka.com` and DeepSeek's published privacy
+address, there are no phone numbers, and the only personal data is the
+controller's name, which the Privacy Policy and Terms of Use publish on
+purpose.
 No chat, share, file, profile or account data can enter the index, because no
 such URL matches the allowlist and every private prefix is disallowed in
 `robots.txt`.

@@ -612,6 +612,21 @@ The scan of `https://besidka.com`, run after the WAF change, reached Level 4,
 
 Poppy passes in production because the runtime `baseUrl` is the scanned host.
 
+## Production scan (2026-11-29)
+
+Run after Search for Agents and runbook step 1d. Level 5, "Agent-Native".
+
+| Result | Checks |
+| --- | --- |
+| Passing | robots, sitemap, Link headers, DNS-AID, markdown negotiation, Search for Agents (new, `docs/ai-search-for-agents.md`), AI bot rules, Content Signals, API catalog, OAuth discovery, OAuth Protected Resource, MCP Server Card, Agent Skills, WebMCP, ARD, Personal Agent Protocol |
+| Failing by design | `auth.md` (no `agent_auth` block, see [Auth metadata](#auth-metadata)), A2A (not applicable) |
+| Neutral | Web Bot Auth, commerce |
+
+The Search for Agents check notes that the home page does not advertise the
+endpoint in `<meta>` tags or Markdown front matter: the scanner is redirected
+to the Markdown twin like other agents (see `docs/ai-search-for-agents.md`,
+"Discovery"). It passes because the endpoint itself answers.
+
 ## Validation
 
 Run the same scan API against the PR preview host before production. The
