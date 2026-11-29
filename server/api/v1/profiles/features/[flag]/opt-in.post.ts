@@ -60,8 +60,6 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
   const logger = useRequestLogger(event)
 
-  await setFeatureOptIn({ db, userId, logger }, flag, body.data.optedIn)
-
   if (
     !body.data.optedIn
     && GOOGLE_BYO_CLIENT_REMOVING_FLAGS.includes(flag)
@@ -81,12 +79,14 @@ export default defineEventHandler(async (event) => {
       throw createError({
         message: 'Your own Google client could not be removed',
         status: 503,
-        why: 'The feature is off, but removing the saved client or ending '
-          + 'its Google connection did not finish',
+        why: 'Removing the saved client or ending its Google connection did '
+          + 'not finish, so the feature stays on',
         fix: 'Turn it off again to finish removing your own Google client',
       })
     }
   }
+
+  await setFeatureOptIn({ db, userId, logger }, flag, body.data.optedIn)
 
   const userState = await loadUserFeatureState(db, userId)
 

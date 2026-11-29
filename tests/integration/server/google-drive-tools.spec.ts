@@ -2204,6 +2204,45 @@ describe('Google Drive tools', () => {
       expect(drive.fetch).not.toHaveBeenCalled()
     })
 
+    it('fails a read and a save bound to one Google account once the own '
+      + 'client is reconnected to another, with no Besidka token, no stale '
+      + 'copy and no upload', async () => {
+      await seedOwnClient()
+
+      const copy = await seedFile({ text: 'OLD TEXT' })
+      const file = await seedFile({ externalId: null, text: 'Hello Drive' })
+      const tools = await buildOwnClientTools()
+
+      await testDb.db.update(schema.googleConnections)
+        .set({
+          googleSubject: 'google-subject-other-account',
+          accessToken: fakeEncrypt('access-other-account'),
+        })
+        .where(eq(schema.googleConnections.clientMode, 'byo'))
+
+      const readMessage = await rejectionOf(runTool(
+        GOOGLE_DRIVE_READ_TOOL_NAME,
+        { fileId: copy.id },
+        tools,
+      ))
+      const saveMessage = await rejectionOf(
+        runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { fileId: file.id }, tools),
+      )
+      const tokens = await import('~~/server/utils/google/tokens')
+      const requests = vi.mocked(tokens.getGoogleAccessToken).mock.calls
+        .map(call => call[0])
+
+      expect(readMessage).toContain('reconnect Google Drive')
+      expect(readMessage).not.toContain('OLD TEXT')
+      expect(saveMessage).toContain('Reconnect Google Drive')
+      expect(requests.map(request => request.clientMode))
+        .toEqual(['byo', 'byo'])
+      expect(requests.map(request => request.expectedGoogleSubject))
+        .toEqual([GOOGLE_SUBJECT, GOOGLE_SUBJECT])
+      expect(drive.fetch).not.toHaveBeenCalled()
+      expect(drive.uploads).toEqual([])
+    })
+
     it('saves with the own client\'s drive token', async () => {
       await seedOwnClient()
 

@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   chatSettingsReads: 0,
   connectionReads: [] as string[],
   gateCalls: 0,
+  byoBuilderSubjects: {} as Record<string, unknown>,
   driveClients: null as null | {
     ownClient: string
     clientOf: (toolName: string) => string
@@ -110,7 +111,9 @@ vi.mock('~~/server/utils/google/drive-tools', () => ({
 }))
 
 vi.mock('~~/server/utils/google/byo-tools', () => ({
-  buildGoogleByoTools: async () => {
+  buildGoogleByoTools: async (input: { expectedGoogleSubject?: string }) => {
+    mocks.byoBuilderSubjects.byo = input.expectedGoogleSubject
+
     return fakeBuilt((tool) => {
       return tool.client === 'byo' && tool.service !== 'calendar'
     })
@@ -118,10 +121,31 @@ vi.mock('~~/server/utils/google/byo-tools', () => ({
 }))
 
 vi.mock('~~/server/utils/google/calendar-tools', () => ({
-  buildGoogleCalendarTools: async () => {
+  buildGoogleCalendarTools: async (input: {
+    expectedGoogleSubject?: string
+  }) => {
+    mocks.byoBuilderSubjects.calendar = input.expectedGoogleSubject
+
     return fakeBuilt(tool => tool.service === 'calendar')
   },
 }))
+
+vi.mock('~~/server/utils/google/drive-write-tools', async (importOriginal) => {
+  const original = await importOriginal<
+    typeof import('~~/server/utils/google/drive-write-tools')
+  >()
+
+  return {
+    ...original,
+    buildGoogleDriveWriteTools: async (
+      input: Parameters<typeof original.buildGoogleDriveWriteTools>[0],
+    ) => {
+      mocks.byoBuilderSubjects.driveWrite = input.expectedGoogleSubject
+
+      return await original.buildGoogleDriveWriteTools(input)
+    },
+  }
+})
 
 const {
   buildGoogleSendToolCandidates,
@@ -181,6 +205,7 @@ describe('Google send candidates and Blocked tools', () => {
     mocks.chatSettingsReads = 0
     mocks.connectionReads = []
     mocks.gateCalls = 0
+    mocks.byoBuilderSubjects = {}
     mocks.driveClients = null
     mocks.connections = {
       besidka: {
@@ -345,7 +370,21 @@ describe('Google send candidates and Blocked tools', () => {
         .toEqual({
           clientMode: 'byo',
           requiredScopes: [GOOGLE_SCOPES.driveReadonly],
+          expectedGoogleSubject: 'subject-1',
         })
+    })
+
+    it('binds the Gmail, Calendar and Drive write tools to the Google '
+      + 'account of the own connection the send read', async () => {
+      sameAccount()
+
+      await candidates()
+
+      expect(mocks.byoBuilderSubjects).toEqual({
+        byo: 'subject-1',
+        driveWrite: 'subject-1',
+        calendar: 'subject-1',
+      })
     })
 
     it('stamps the reads but not the save with drive.readonly only',

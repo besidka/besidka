@@ -158,9 +158,11 @@ export async function clearGoogleAlwaysAllow(
 /**
  * The fail-closed variant for the paths that save a connection (a first
  * connect, a reconnect that is not the active same account, and a different
- * account replacing the old one): a failed delete is logged with the error
- * name only and rethrown, so the caller refuses the connect and nothing is
- * saved while an old `allow` could still apply to the new account.
+ * account replacing the old one) and for the last clear of
+ * `removeGoogleByoClient`: a failed delete is logged with the error name
+ * only and rethrown, so the caller refuses the connect and nothing is saved
+ * while an old `allow` could still apply to the new account, and a removal
+ * never answers success while an `allow` is left.
  */
 export async function clearGoogleAlwaysAllowOrThrow(
   userId: number,
@@ -219,10 +221,11 @@ export async function clearGoogleDriveToolAlwaysAllow(
 }
 
 /**
- * The fail-closed variant of `clearGoogleDriveToolAlwaysAllow` for a
- * different Google account replacing Besidka's Drive connection: a failed
- * delete is logged with the error name only and rethrown, so the connect is
- * refused before the new account is saved.
+ * The fail-closed variant of `clearGoogleDriveToolAlwaysAllow` for every
+ * Besidka Drive connect that is not an update of an active connection of
+ * the same Google account (a new row, a revoked or `needs_reauth` row, or a
+ * different account): a failed delete is logged with the error name only
+ * and rethrown, so the connect is refused before anything is saved.
  */
 export async function clearGoogleDriveToolAlwaysAllowOrThrow(
   userId: number,

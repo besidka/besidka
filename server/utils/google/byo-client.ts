@@ -146,6 +146,24 @@ export async function isGoogleByoClientChange(
 }
 
 /**
+ * Whether these credentials are still the stored client: `false` when no
+ * client is stored, the stored value cannot be read, or its client id or
+ * secret differ. A connect checks it right before saving, so a grant made
+ * with a client that was replaced or removed meanwhile is never stored.
+ * Nothing is logged from the compared values.
+ */
+export async function isStoredGoogleByoClient(
+  db: DbClient,
+  userId: number,
+  credentials: GoogleByoClientCredentials,
+): Promise<boolean> {
+  const stored = await readGoogleByoClient(db, userId)
+
+  return stored?.clientId === credentials.clientId
+    && stored.clientSecret === credentials.clientSecret
+}
+
+/**
  * Creates or replaces the stored client as one encrypted JSON value, in a
  * single upsert on the unique `(user_id, provider)` index, so two saves at
  * the same moment cannot collide.

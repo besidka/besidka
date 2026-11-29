@@ -519,7 +519,7 @@ describe('profile features routes', () => {
     }
 
     it.each(['google.byo', 'google.drive'])(
-      'removes the own client after stamping the opt-out of %s',
+      'removes the own client before storing the opt-out of %s',
       async (flag) => {
         let batchesWhenRemoved = 0
 
@@ -534,7 +534,8 @@ describe('profile features routes', () => {
         const result = await callRoute('[flag]/opt-in.post.ts')
 
         expect(result).toMatchObject({ flag, optedIn: false })
-        expect(batchesWhenRemoved).toBe(1)
+        expect(batchesWhenRemoved).toBe(0)
+        expect(batchCount()).toBe(1)
         expect(mocks.removeGoogleByoClient).toHaveBeenCalledTimes(1)
         expect(mocks.removeGoogleByoClient).toHaveBeenCalledWith({
           db: mocks.db,
@@ -577,20 +578,29 @@ describe('profile features routes', () => {
       expect(mocks.removeGoogleByoClient).not.toHaveBeenCalled()
     })
 
-    it('answers 503 and keeps the stored opt-out when removal fails',
-      async () => {
-        mocks.routerParams = { flag: 'google.byo' }
+    it.each(['google.byo', 'google.drive'])(
+      'answers 503 and stores no opt-out of %s when removal fails, so the '
+      + 'switch stays on and the next try repeats the removal',
+      async (flag) => {
+        mocks.routerParams = { flag }
         mocks.body = { optedIn: false }
-        mocks.removeGoogleByoClient.mockRejectedValue(new Error('D1 down'))
+        mocks.removeGoogleByoClient.mockRejectedValueOnce(new Error('D1 down'))
 
         await expect(callRoute('[flag]/opt-in.post.ts')).rejects.toMatchObject({
           status: 503,
           fix: 'Turn it off again to finish removing your own Google client',
         })
 
-        expect(batchCount()).toBe(1)
+        expect(batchCount()).toBe(0)
         expect(mocks.loadUserFeatureState).not.toHaveBeenCalled()
-      })
+
+        const result = await callRoute('[flag]/opt-in.post.ts')
+
+        expect(result).toMatchObject({ flag, optedIn: false })
+        expect(mocks.removeGoogleByoClient).toHaveBeenCalledTimes(2)
+        expect(batchCount()).toBe(1)
+      },
+    )
   })
 
   describe('POST /api/v1/profiles/features/experiments', () => {

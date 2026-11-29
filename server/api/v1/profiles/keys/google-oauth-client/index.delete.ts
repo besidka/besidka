@@ -14,7 +14,9 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
  * allow grants go back to Needs approval and the access-ended cleanup
  * runs, even when no connection row exists. If the connection cannot
  * even be read, the request fails and nothing is deleted, so no live
- * token is ever left without its client.
+ * token is ever left without its client. If the last Always allow clear
+ * fails, the request fails too, after the client is already deleted; a
+ * retry clears again and answers 404.
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireGoogleAccess(event, {

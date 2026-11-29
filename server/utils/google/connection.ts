@@ -8,7 +8,10 @@ import {
 } from '~~/server/utils/connectors/oauth-client'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { deleteGoogleByoClient } from '~~/server/utils/google/byo-client'
+import {
+  deleteGoogleByoClient,
+  isStoredGoogleByoClient,
+} from '~~/server/utils/google/byo-client'
 import { deleteGoogleDerivedFiles } from '~~/server/utils/google/access-ended'
 import {
   clearGoogleAlwaysAllow,
@@ -188,15 +191,16 @@ async function revokeFreshTokens(
 }
 
 /**
- * Deletes the user's Google Always allow rows before a bring-your-own
- * connection is saved or a different account replaces the old one. A failed
- * delete refuses the connect with a retryable code and revokes the fresh
- * grant: nothing is saved while an `allow` given for another connection could
- * still apply to the new one. Disconnect and `invalid_grant` keep the
- * non-blocking `clearGoogleAlwaysAllow`, because they must always finish.
- * `clear` is `clearGoogleDriveToolAlwaysAllowOrThrow` when a different
- * account replaces Besidka's Drive connection, which clears only the
- * picked-file Drive tools.
+ * Deletes the user's Google Always allow rows before a connection is saved
+ * that is not an update of an active connection of the same Google account
+ * (a new row, a revoked or `needs_reauth` row, or a different account). A
+ * failed delete refuses the connect with a retryable code and revokes the
+ * fresh grant: nothing is saved while an `allow` given for another
+ * connection, or one a failed clear at the end of the old one left behind,
+ * could still apply to the new one. Disconnect and `invalid_grant` keep the
+ * non-blocking clears, because they must always finish. `clear` is
+ * `clearGoogleDriveToolAlwaysAllowOrThrow` for Besidka's Drive connection,
+ * which clears only the picked-file Drive tools.
  */
 async function clearAlwaysAllowBeforeSaving(
   input: {
@@ -222,6 +226,39 @@ async function clearAlwaysAllowBeforeSaving(
 }
 
 /**
+ * Refuses a bring-your-own connect whose client was removed or replaced
+ * after the code exchange: the stored client must still be the one that
+ * made the grant. The fresh grant is revoked best effort and nothing is
+ * saved, so a connect that races a client change or a removal never leaves
+ * a live token behind.
+ */
+async function assertByoClientUnchanged(
+  input: {
+    db: DbClient
+    oauthState: GoogleOAuthState
+    logger: LoggerLike
+    fetchOptions?: GoogleFetchOptions
+  },
+  client: { clientId: string, clientSecret: string },
+  freshTokens: GoogleTokenSet,
+): Promise<void> {
+  const unchanged = await isStoredGoogleByoClient(
+    input.db,
+    input.oauthState.userId,
+    { clientId: client.clientId, clientSecret: client.clientSecret },
+  )
+
+  if (unchanged) {
+    return
+  }
+
+  await revokeFreshTokens(freshTokens, input.fetchOptions)
+  logConnection(input.logger, { step: 'client-check', outcome: 'changed' })
+
+  throw new GoogleConnectionError('GOOGLE_CLIENT_CHANGED')
+}
+
+/**
  * Finishes a connection after the callback checked the state: exchanges
  * the code with the PKCE verifier and the stored redirect URI, refuses a
  * grant without `drive.file` on Besidka's client, or without any of the
@@ -234,7 +271,10 @@ async function clearAlwaysAllowBeforeSaving(
  * and none can be kept, the user is sent back to Google once with
  * `prompt=consent` instead. Only then does a different Google account
  * replace the old one: its grant is revoked and its copies are deleted
- * first, and if that cleanup cannot finish the new grant is revoked.
+ * first, and if that cleanup cannot finish the new grant is revoked. A
+ * bring-your-own connect re-reads the stored client right before saving
+ * and is refused (`GOOGLE_CLIENT_CHANGED`, fresh grant revoked) when it is
+ * gone or no longer the client that made the grant.
  */
 export async function completeGoogleConnection(input: {
   db: DbClient
@@ -332,20 +372,22 @@ export async function completeGoogleConnection(input: {
     && isSameAccount
     && existing.status === 'active'
 
-  if (oauthState.clientMode === 'byo' && !isActiveSameAccount) {
-    await clearAlwaysAllowBeforeSaving(input, tokens)
-  }
-
-  if (oauthState.clientMode === 'besidka' && existing && !isSameAccount) {
+  if (!isActiveSameAccount) {
     await clearAlwaysAllowBeforeSaving(
       input,
       tokens,
-      clearGoogleDriveToolAlwaysAllowOrThrow,
+      oauthState.clientMode === 'byo'
+        ? clearGoogleAlwaysAllowOrThrow
+        : clearGoogleDriveToolAlwaysAllowOrThrow,
     )
   }
 
   if (existing && !isSameAccount) {
     await replaceDifferentAccount(input, existing.id, tokens, now)
+  }
+
+  if (oauthState.clientMode === 'byo') {
+    await assertByoClientUnchanged(input, client, tokens)
   }
 
   const connectionId = await saveGoogleConnection(db, {
@@ -549,10 +591,12 @@ export interface GoogleByoClientRemovalResult {
  * first (revoked at Google on a best-effort basis, tokens cleared, Always
  * allow grants back to Needs approval, Google copies cleaned up), then the
  * stored client is deleted, then the grants are cleared once more so none
- * survives a connect that raced the removal. Safe to repeat: with no
- * client and no connection it only clears leftover grants. If the
- * connection cannot be read, it throws and the client stays, so no live
- * token is ever left without its client.
+ * survives a connect that raced the removal. That last clear is
+ * fail-closed (`clearGoogleAlwaysAllowOrThrow`): when it fails, the removal
+ * throws, so the caller never answers success while an Always allow is
+ * left. Safe to repeat: with no client and no connection it only clears
+ * leftover grants. If the connection cannot be read, it throws and the
+ * client stays, so no live token is ever left without its client.
  */
 export async function removeGoogleByoClient(input: {
   db: DbClient
@@ -572,7 +616,7 @@ export async function removeGoogleByoClient(input: {
   })
   const deleted = await deleteGoogleByoClient(db, userId)
 
-  await clearGoogleAlwaysAllow(userId, logger, db)
+  await clearGoogleAlwaysAllowOrThrow(userId, logger, db)
 
   return {
     deleted,

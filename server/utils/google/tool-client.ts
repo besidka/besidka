@@ -42,11 +42,17 @@ export interface GoogleToolClients extends GoogleToolClientOf {
   tokenOf: (toolName: string) => GoogleTokenSpec
 }
 
-function buildGoogleToolClients(
-  ownClient: GoogleOwnDriveClientState,
-  ownScopes: readonly string[],
-): GoogleToolClients {
+interface OwnDriveClient {
+  state: GoogleOwnDriveClientState
+  scopes: readonly string[]
+  googleSubject?: string
+}
+
+function buildGoogleToolClients(own: OwnDriveClient): GoogleToolClients {
+  const ownClient = own.state
+  const ownScopes = own.scopes
   const usable = ownClient === 'usable' ? { grantedScopes: ownScopes } : null
+  const boundSubject = usable ? own.googleSubject : undefined
   const resolve = (toolName: string) => {
     const tool = findGoogleCatalogTool(toolName)
 
@@ -62,12 +68,17 @@ function buildGoogleToolClients(
     tokenOf: (toolName) => {
       const resolved = resolve(toolName)
 
-      return resolved
-        ? {
-          clientMode: resolved.client,
-          requiredScopes: resolved.requiredScopes,
-        }
-        : GOOGLE_DRIVE_PICKED_TOKEN
+      if (!resolved) {
+        return GOOGLE_DRIVE_PICKED_TOKEN
+      }
+
+      return {
+        clientMode: resolved.client,
+        requiredScopes: resolved.requiredScopes,
+        ...(resolved.client === 'byo' && boundSubject
+          ? { expectedGoogleSubject: boundSubject }
+          : {}),
+      }
     },
   }
 }
@@ -77,7 +88,7 @@ function buildGoogleToolClients(
  * client, so the picked-file Drive tools stay on Besidka's client.
  */
 export function catalogGoogleToolClients(): GoogleToolClients {
-  return buildGoogleToolClients('no-flag', [])
+  return buildGoogleToolClients({ state: 'no-flag', scopes: [] })
 }
 
 function hasOwnDriveScope(scopes: readonly string[]): boolean {
@@ -121,7 +132,7 @@ async function resolveOwnDriveClient(input: {
   besidka?: GoogleConnectionRecord | null
   byo?: GoogleConnectionRecord | null
   verdict?: GoogleByoAccessVerdict
-}): Promise<{ state: GoogleOwnDriveClientState, scopes: readonly string[] }> {
+}): Promise<OwnDriveClient> {
   if (input.byoActive === false) {
     return { state: 'no-flag', scopes: [] }
   }
@@ -166,7 +177,11 @@ async function resolveOwnDriveClient(input: {
     return { state: 'other-account', scopes: [] }
   }
 
-  return { state: 'usable', scopes: byo.grantedScopes }
+  return {
+    state: 'usable',
+    scopes: byo.grantedScopes,
+    googleSubject: byo.googleSubject,
+  }
 }
 
 /**
@@ -179,7 +194,9 @@ async function resolveOwnDriveClient(input: {
  * account (`googleSubject`). Each tool then needs its own scope: list and
  * read take `drive.readonly`, else `drive`; save needs `drive`, so with
  * `drive.readonly` alone the reads run on the own client and the save on
- * Besidka's. Otherwise every tool stays on its catalog client.
+ * Besidka's. Otherwise every tool stays on its catalog client. A token
+ * spec for the own client carries that account as `expectedGoogleSubject`,
+ * so a reconnect to another account after this resolution gets no token.
  *
  * `byoActive: false` answers `no-flag` with no query; `byo`, `besidka` and
  * `verdict` let a caller reuse rows and a gate verdict it already has
@@ -196,11 +213,11 @@ export async function resolveGoogleToolClients(input: {
   byo?: GoogleConnectionRecord | null
   verdict?: GoogleByoAccessVerdict
 }): Promise<GoogleToolClients> {
-  const { state, scopes } = await resolveOwnDriveClient(input)
+  const own = await resolveOwnDriveClient(input)
 
   input.logger?.set({
-    attributes: { google: { driveToolClient: state } },
+    attributes: { google: { driveToolClient: own.state } },
   })
 
-  return buildGoogleToolClients(state, scopes)
+  return buildGoogleToolClients(own)
 }

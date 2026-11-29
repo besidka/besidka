@@ -347,6 +347,24 @@ describe('Google bring-your-own client routes', () => {
     return event.res.headers.get('location') ?? ''
   }
 
+  function changeClientDuringExchange(change: () => Promise<void>) {
+    const fakeFetch = google.fetch
+
+    vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
+      const response = await fakeFetch(input, init)
+      const form = new URLSearchParams(String(init.body ?? ''))
+
+      if (
+        String(input).endsWith('/token')
+        && form.get('grant_type') === 'authorization_code'
+      ) {
+        await change()
+      }
+
+      return response
+    })
+  }
+
   function revokedTokens() {
     return google.revokeRequests().map((request) => {
       return request.form.get('token')
@@ -686,6 +704,33 @@ describe('Google bring-your-own client routes', () => {
         expect(await connectionRow('byo')).toBeNull()
       })
 
+    it('ends an own-client connection left without a stored client',
+      async () => {
+        await saveClient()
+        await connectByo()
+        await testDb.db.delete(schema.keys)
+          .where(eq(schema.keys.provider, 'google-oauth-client'))
+        await seedPermissionRows()
+
+        const result = await saveClient()
+
+        expect(result.connectionEnded).toBe(true)
+        expect(await connectionRow('byo')).toBeNull()
+        expect(revokedTokens()).toEqual([`refresh-${BYO_CLIENT_ID}`])
+        expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
+        expect(await storedClientRows()).toHaveLength(1)
+      })
+
+    it('clears no grant when there is neither a client nor a connection',
+      async () => {
+        await seedPermissionRows()
+
+        const result = await saveClient()
+
+        expect(result.connectionEnded).toBe(false)
+        expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
+      })
+
     it('keeps the own client out of the keys summary', async () => {
       await saveClient()
       vi.stubGlobal('enforceKeysRateLimit', async () => {})
@@ -835,6 +880,30 @@ describe('Google bring-your-own client routes', () => {
         expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
       })
 
+      it('throws instead of answering success when the last Always allow '
+        + 'clear fails, and finishes on the next try', async () => {
+        await saveClient()
+        await connectByo()
+        await seedPermissionRows()
+
+        const { removeGoogleByoClient } = await import(
+          '~~/server/utils/google/connection'
+        )
+
+        await expect(removeGoogleByoClient({
+          db: createPermissionDeleteFailingDb(),
+          userId,
+          logger: { set: () => {} },
+        })).rejects.toThrow('D1 down')
+        expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
+
+        await removeClient()
+
+        expect(await connectionRow('byo')).toBeNull()
+        expect(await storedClientRows()).toEqual([])
+        expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
+      })
+
       it('keeps the client when the connection cannot be read', async () => {
         await saveClient()
         await connectByo()
@@ -855,6 +924,27 @@ describe('Google bring-your-own client routes', () => {
 
     it('answers 404 when nothing is saved', async () => {
       expect((await failureOf(call('remove'))).status).toBe(404)
+    })
+
+    it('fails the delete when the Always allow clear fails, and a retry '
+      + 'clears them and answers 404', async () => {
+      await saveClient()
+      await connectByo()
+      await seedPermissionRows()
+
+      const failingDb = createPermissionDeleteFailingDb()
+
+      vi.stubGlobal('useDb', () => failingDb)
+
+      const failure = await failureOf(call('remove'))
+
+      vi.stubGlobal('useDb', () => testDb.db)
+
+      expect(failure).toBeInstanceOf(Error)
+      expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
+
+      expect((await failureOf(call('remove'))).status).toBe(404)
+      expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
     })
 
     it('deletes nothing when the connection cannot be read', async () => {
@@ -1027,6 +1117,49 @@ describe('Google bring-your-own client routes', () => {
         }))
         expect(JSON.stringify(result)).not.toContain('enc:')
       })
+
+    it.each([
+      ['removed', async () => {
+        await testDb.db.delete(schema.keys)
+          .where(eq(schema.keys.provider, 'google-oauth-client'))
+      }],
+      ['replaced by another secret', async () => {
+        await testDb.db.update(schema.keys)
+          .set({
+            apiKey: fakeEncrypt(JSON.stringify({
+              clientId: BYO_CLIENT_ID,
+              clientSecret: 'test-rotated-secret-value-0123456',
+            })),
+          })
+          .where(eq(schema.keys.provider, 'google-oauth-client'))
+      }],
+      ['replaced by another client id', async () => {
+        await testDb.db.update(schema.keys)
+          .set({
+            apiKey: fakeEncrypt(JSON.stringify({
+              clientId: 'other-test-client-wxyz.apps.googleusercontent.com',
+              clientSecret: BYO_CLIENT_SECRET,
+            })),
+          })
+          .where(eq(schema.keys.provider, 'google-oauth-client'))
+      }],
+    ])('refuses a connect whose client was %s after the code exchange, '
+      + 'saves nothing and revokes the fresh grant', async (_label, change) => {
+      await saveClient()
+
+      const url = await startByo(['drive-read'])
+
+      changeClientDuringExchange(change)
+
+      const location = await finish('callback', url)
+
+      expect(location).toBe('/chats/connectors?google-byo=error')
+      expect(await connectionRow('byo')).toBeNull()
+      expect(revokedTokens()).toEqual([`refresh-${BYO_CLIENT_ID}`])
+      expect(JSON.stringify(mocks.logged)).toContain('GOOGLE_CLIENT_CHANGED')
+      expect(JSON.stringify(mocks.logged))
+        .not.toContain(BYO_CLIENT_SECRET)
+    })
 
     it('records a partial grant as partial, with only what was granted',
       async () => {
@@ -1270,6 +1403,60 @@ describe('Google bring-your-own client routes', () => {
       await connectByo()
 
       expect(await permissionRows()).toContain('google__gmail_search:allow')
+    })
+
+    it('clears the picked-file Drive tools\' Always allow that a failed '
+      + 'clear left at disconnect when Besidka\'s client connects again',
+    async () => {
+      await seedPermissionRows()
+
+      const failingDb = createPermissionDeleteFailingDb()
+
+      vi.stubGlobal('useDb', () => failingDb)
+      await call('disconnect')
+      vi.stubGlobal('useDb', () => testDb.db)
+
+      expect(await connectionRow('besidka')).toBeNull()
+      expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
+
+      const location = await connectBesidka()
+      const kept = ALL_PERMISSION_ROWS.filter((row) => {
+        return row !== 'google__drive_read_file:allow'
+      })
+
+      expect(location).toContain('=connected')
+      expect(await permissionRows()).toEqual(kept)
+    })
+
+    it('refuses a new Besidka connection when that clear fails, saves '
+      + 'nothing and revokes the fresh grant', async () => {
+      await call('disconnect')
+      await seedPermissionRows()
+
+      const revokedBefore = revokedTokens().length
+      const failingDb = createPermissionDeleteFailingDb()
+
+      vi.stubGlobal('useDb', () => failingDb)
+
+      const location = await connectBesidka()
+
+      vi.stubGlobal('useDb', () => testDb.db)
+
+      expect(location).toContain('=error')
+      expect(await connectionRow('besidka')).toBeNull()
+      expect(revokedTokens().slice(revokedBefore)).toHaveLength(1)
+      expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
+      expect(JSON.stringify(mocks.logged))
+        .toContain('GOOGLE_PERMISSION_RESET_FAILED')
+    })
+
+    it('keeps the picked-file Drive tools\' Always allow when Besidka\'s '
+      + 'active connection of the same account reconnects', async () => {
+      await seedPermissionRows()
+
+      await connectBesidka()
+
+      expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
     })
 
     it('refuses a connect when the clear fails, saves nothing, revokes the '

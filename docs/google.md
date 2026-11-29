@@ -1153,10 +1153,23 @@ summary route (`GET /api/v1/profiles/keys`) leaves it out.
   account purge revokes every stored Google grant first (revoking needs only
   the token, not the client secret).
 - Deleted when the owner turns off Your own Google client (`google.byo`) or
-  Google Drive (`google.drive`) in Labs (BES-486): the opt-out route removes
-  the stored client server-side (`removeGoogleByoClient`: revoke at Google,
-  clear every Google Always allow, delete the row), idempotent, and answers
-  503 asking to turn it off again when the cleanup fails. Labs asks for
+  Google Drive (`google.drive`) in Labs (BES-486): the opt-out route first
+  removes the stored client server-side (`removeGoogleByoClient`: revoke at
+  Google, clear every Google Always allow, delete the row, then a fail-closed
+  clear of the Always allow again), idempotent, and only when that finished
+  stores the opt-out. When the cleanup fails it answers 503 asking to turn
+  it off again and stores nothing, so the Labs switch stays on and the next
+  try repeats the whole removal. A connect callback that saves after the
+  client row is deleted, or after the client changed, is refused, because a
+  bring-your-own connect re-reads the stored client right before saving
+  (`GOOGLE_CLIENT_CHANGED`, fresh grant revoked) and saves only when it is
+  still the client that made the grant (one that saves in the short window
+  between the removal's disconnect and its delete is an open item, 10.9).
+  The
+  `DELETE` of the client fails the same way when the last clear fails; a
+  retry then answers 404 (nothing left to delete) after clearing again.
+  Saving a client also ends an own-client connection row that has no client
+  stored. Labs asks for
   confirmation before turning either off while a client is saved. Turning a
   flag off through the admin area or MCP deletes nothing: the call-time gate
   refuses the client, and the hourly sweep ends its connection (section
@@ -1362,6 +1375,16 @@ bring-your-own one.
   they delete it from the reduced card or the account is deleted. On
   Cloudflare Previews crons do not run, so there only the next use of the
   token refuses it.
+- A bring-your-own connect callback that saves in the window between
+  `removeGoogleByoClient`'s disconnect and its delete of the client passes
+  the client re-check and leaves an active connection without a client. Its
+  cached access token works until it expires (at most an hour) wherever the
+  gate still allows the user, it cannot be refreshed (no client), the
+  removal's last clear still
+  turns its Always allow back to ask, the next save of a client ends it, and
+  the account purge revokes it; until then its refresh token stays live at
+  Google. Closing it needs the removal to delete the client before the
+  disconnect, which is still to decide.
 - The breach runbook line for the bring-your-own secret is still to be
   added with the Google legal text (G-10); legal files are owner-owned.
   Wording to add, as a note:
@@ -2123,13 +2146,29 @@ a definition hash or the pending record. Logs carry
 `not-admin`, `flag-off`, `none`, `revoked`, `needs_reauth`, `no-scope`,
 `besidka-not-active`, `other-account`), never an id or an email.
 
-No fallback inside a call: a read or a save bound to the own client that
-finds it gone at execute (`not_connected`, `needs_reauth`, `missing_scope`,
-or the gate refusing with a 404) fails with the usual model-readable error
-("reconnect Google Drive") and never retries on Besidka's token. A gate
-refusal is mapped to `reauthorize`, not to the transient `failed` code, so
-the read does not fall back to the last stored copy either. The next send
-resolves again and runs on Besidka's client, which asks.
+The token spec of a tool bound to the own client also carries the Google
+account the send resolved (`expectedGoogleSubject`, the own connection's
+`googleSubject`). `getGoogleAccessToken` answers `needs_reauth` with no
+token, and changes nothing, when the own connection is now on another
+Google account, and a row read again during a refresh must stay on the
+account of the first read. So a reconnect of the own client to another
+account during a send never lets an Always-allowed save or first-page read
+run on that account's Drive. The Gmail, Calendar, Drive search and Drive
+write tools carry the same account from the own connection row the send
+read (`buildByoCandidates`).
+
+No fallback to Besidka's token inside a call: a read or a save bound to the
+own client that finds it gone at execute (`not_connected`, `needs_reauth`,
+`missing_scope`, another account, or the gate refusing with a 404) fails
+with the usual model-readable error ("reconnect Google Drive") and never
+retries on Besidka's token. A gate refusal and every token answer that is
+not `ok` are mapped to `reauthorize`, not to the transient `failed` code, so
+the read does not fall back to the last stored copy either. A token refresh
+that throws for another reason (a Google 5xx, a timeout, a busy refresh
+lock) is mapped to `failed` as on Besidka's client, so a read may then
+answer from the user's last stored Besidka copy, as before: no Google
+access happens and no other account is touched. The next send resolves
+again and runs on Besidka's client, which asks.
 
 Not every call bound to the own client touches a token: the list (a D1
 query), a read past its first page (it reads the copy the model names) and a
@@ -4416,7 +4455,9 @@ group change, one slot of the budget) with `mode` `blocked`, `ask` or
 that cannot be always allowed on its client is a 400 before the rate limit
 counts (for a picked-file Drive tool on Besidka's client the 400 says "Always
 allow needs your own Google client on the same Google account with Drive
-access"); the 409 for an own-client tool without an active own connection
+access", but only to a user the own client's gate allows; everyone else gets
+the generic "Always allow is not available for this Google tool", so the
+admin-only own client is never named to them); the 409 for an own-client tool without an active own connection
 stays; in a group
 request `allow` applies to the members that can take it and `unchanged` names
 the rest (a 400 when none can). An unknown mode, an unknown or Besidka tool
@@ -4594,8 +4635,11 @@ Besidka tool stay. When Besidka's own Drive connection ends or changes account
 (disconnect, `invalid_grant`, a different account replacing it),
 `clearGoogleDriveToolAlwaysAllow` clears the `allow` rows of only the three
 picked-file Drive tools (BES-486; non-blocking at the end paths, fail-closed
-through `clearGoogleDriveToolAlwaysAllowOrThrow` before a different account is
-saved). At
+through `clearGoogleDriveToolAlwaysAllowOrThrow` at every Besidka connect
+that is not an update of an active connection of the same Google account: a
+new row, a revoked or `needs_reauth` row, or a different account; so an
+`allow` a failed clear left at the end of the old connection never comes
+back). At
 disconnect and on `invalid_grant` a failure is logged and never stops the
 connection from ending (those paths must finish). At every own-client connect
 that is not an update of an active connection of the same Google account (a
@@ -4700,8 +4744,11 @@ may reverse (BES-486).**
    the connection. Only the user's own Labs opt-out deletes the client.
 7. Besidka's Drive connection ending or changing account clears only the
    three tools' Always allow (`clearGoogleDriveToolAlwaysAllow`).
-8. No fallback inside a call: a call bound to the own client that finds it
-   gone fails, and the next send resolves again on Besidka's client.
+8. No fallback to Besidka's token inside a call: a call bound to the own
+   client that finds it gone, or on another Google account than the send
+   resolved, fails, and the next send resolves again on Besidka's client. A
+   refresh that throws a transient error may still serve the user's stored
+   copy (13.2).
 
 **Legal records** (engineer-drafted): `docs/legal/prechecks/google.md` rows
 14 and 19 (the research finding, the verdict "go with changes", and what to

@@ -72,11 +72,12 @@ function describeTarget(
  * always allowed on the client that runs it now (`isGoogleToolAlwaysAllowable`
  * with the clients `resolveGoogleToolClients` gives): for one other tool it
  * is a 400 (for a picked-file Drive tool while Besidka's client runs it, a
- * 400 that names the own client), and a group request applies it to the
- * members that take it and leaves the rest unchanged (a 400 when none takes
- * it). A name outside the catalog is a 400; a tool the user may not reach is
- * a 404. "ask" is the default and deletes the row. The answer has the same
- * shape as the `GET`.
+ * 400 that names the own client, but only to a user the own client's gate
+ * allows; everyone else gets the generic 400), and a group request applies
+ * it to the members that take it and leaves the rest unchanged (a 400 when
+ * none takes it). A name outside the catalog is a 400; a tool the user may
+ * not reach is a 404. "ask" is the default and deletes the row. The answer
+ * has the same shape as the `GET`.
  */
 export default defineEventHandler(async (event) => {
   const {
@@ -130,14 +131,15 @@ export default defineEventHandler(async (event) => {
   )
 
   if (!applied.length) {
-    const isPickedDriveTool = targetTools.some((tool) => {
-      return GOOGLE_PICKED_DRIVE_TOOL_NAMES.includes(tool.name)
-    })
+    const namesOwnClient = byoVerdict === 'allowed'
+      && targetTools.some((tool) => {
+        return GOOGLE_PICKED_DRIVE_TOOL_NAMES.includes(tool.name)
+      })
 
     throw createError({
       message: 'Invalid permission',
       status: 400,
-      why: isPickedDriveTool
+      why: namesOwnClient
         ? 'Always allow needs your own Google client on the same Google '
         + 'account with Drive access'
         : 'Always allow is not available for this Google tool',

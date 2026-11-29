@@ -99,10 +99,12 @@ describe('resolveGoogleToolClients', () => {
     expect(clients.tokenOf(READ)).toEqual({
       clientMode: 'byo',
       requiredScopes: [GOOGLE_SCOPES.driveReadonly],
+      expectedGoogleSubject: SUBJECT,
     })
     expect(clients.tokenOf(SAVE)).toEqual({
       clientMode: 'byo',
       requiredScopes: [GOOGLE_SCOPES.drive],
+      expectedGoogleSubject: SUBJECT,
     })
   })
 
@@ -135,6 +137,7 @@ describe('resolveGoogleToolClients', () => {
     expect(clients.tokenOf(READ)).toEqual({
       clientMode: 'byo',
       requiredScopes: [GOOGLE_SCOPES.drive],
+      expectedGoogleSubject: SUBJECT,
     })
   })
 

@@ -584,6 +584,30 @@ describe('Google tool permission routes', () => {
         expect(await rows()).toHaveLength(0)
       })
 
+      it.each([
+        ['a non-admin', false, ['google.drive']],
+        ['an admin without google.byo', true, ['google.drive']],
+      ])('answers %s the generic 400 that does not name the own client',
+        async (_label, isAdmin, flags) => {
+          mocks.isAdmin = isAdmin
+          mocks.flags = new Set(flags)
+          await seedConnection('besidka')
+
+          for (const tool of PICKED) {
+            const failure = await failureOf(put({ tool, mode: 'allow' })) as {
+              status: number
+              why?: string
+            }
+
+            expect(failure.status).toBe(400)
+            expect(failure.why)
+              .toBe('Always allow is not available for this Google tool')
+            expect(failure.why).not.toContain('own Google client')
+          }
+
+          expect(await rows()).toHaveLength(0)
+        })
+
       it('leaves them unchanged in a group while Besidka\'s client runs '
         + 'them', async () => {
         await seedConnection('besidka', { googleSubject: 'subject-2' })

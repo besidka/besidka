@@ -239,6 +239,9 @@ async function buildByoCandidates(input: {
   }
 
   const chatGrantHashes = await input.readChatGrantHashes()
+  const boundAccount = connection.googleSubject
+    ? { expectedGoogleSubject: connection.googleSubject }
+    : {}
   const index = await buildGoogleReferenceIndex({
     db: input.db,
     userId: input.userId,
@@ -259,6 +262,7 @@ async function buildByoCandidates(input: {
     chatGrantHashes,
     guard: input.guard,
     logger: input.logger,
+    ...boundAccount,
   })
   const driveWrite = await buildGoogleDriveWriteTools({
     db: input.db,
@@ -269,6 +273,7 @@ async function buildByoCandidates(input: {
     index,
     guard: input.guard,
     logger: input.logger,
+    ...boundAccount,
   })
   const calendar = input.calendarActive
     ? await buildGoogleCalendarTools({
@@ -279,6 +284,7 @@ async function buildByoCandidates(input: {
       chatGrantHashes,
       guard: input.guard,
       logger: input.logger,
+      ...boundAccount,
     })
     : noGoogleSendTools()
   const allowed = [...byo.entries.keys()].filter((toolName) => {
