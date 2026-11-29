@@ -20,6 +20,7 @@ export type GooglePickerFailure
     | 'script-blocked'
     | 'blocked'
     | 'not-signed-in'
+    | 'installed-app'
     | 'timeout'
     | 'drive-error'
     | 'failed'
@@ -543,6 +544,25 @@ const GOOGLE_PICKER_CLOSE_CLASSES = [
   'top-[max(0.75rem,env(safe-area-inset-top))]',
   'z-[2147483647]',
 ].join(' ')
+const GOOGLE_PICKER_INSTALLED_APP_HINT_CLASSES = [
+  'js-google-picker-installed-app-hint fixed rounded-box border',
+  'border-base-300 bg-base-100 p-3 text-xs leading-snug text-base-content',
+  'shadow-lg',
+  'left-[max(0.75rem,env(safe-area-inset-left))]',
+  'right-[max(0.75rem,env(safe-area-inset-right))]',
+  'bottom-[max(0.75rem,env(safe-area-inset-bottom))]',
+  'z-[2147483647]',
+].join(' ')
+const GOOGLE_PICKER_INSTALLED_APP_HINT = 'Google says it can\'t access your '
+  + 'account? The installed app can\'t share your Google sign-in. Close '
+  + 'this, pick the files in Safari at besidka.com, and attach them here '
+  + 'from Files.'
+const GOOGLE_PICKER_INSTALLED_APP_MESSAGE
+  = 'Google Drive\'s picker may not work in the installed app'
+const GOOGLE_PICKER_INSTALLED_APP_WHY = 'If Google said it can\'t access '
+  + 'your Google Account, open besidka.com in Safari and pick the files '
+  + 'there. They are saved to your Besidka files, so you can attach them '
+  + 'here from Files.'
 const GOOGLE_PICKER_LEFTOVER_SELECTOR = '.picker-dialog-bg, .picker-dialog'
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 
@@ -591,6 +611,28 @@ function mountCloseButton(onClose: () => void): () => void {
     button.removeEventListener('click', onClose)
     button.remove()
   }
+}
+
+function mountInstalledAppHint(): () => void {
+  const hint = document.createElement('div')
+
+  hint.className = GOOGLE_PICKER_INSTALLED_APP_HINT_CLASSES
+  hint.setAttribute('role', 'note')
+  hint.dataset.testid = 'google-picker-installed-app-hint'
+  hint.textContent = GOOGLE_PICKER_INSTALLED_APP_HINT
+  document.body.appendChild(hint)
+
+  return () => {
+    hint.remove()
+  }
+}
+
+function toInstalledAppFailure(): GooglePickerResult {
+  return toFailure(
+    'installed-app',
+    GOOGLE_PICKER_INSTALLED_APP_MESSAGE,
+    GOOGLE_PICKER_INSTALLED_APP_WHY,
+  )
 }
 
 function listenForEscape(onEscape: () => void): () => void {
@@ -642,6 +684,7 @@ function showPicker(
   }
 
   return new Promise<GooglePickerResult>((resolve) => {
+    const isInstalledApp = isIosInstalledApp()
     let isDisposed = false
     let instance: PickerLike | null = null
     let timer: ReturnType<typeof setTimeout> | null = null
@@ -793,12 +836,14 @@ function showPicker(
 
     startTimer(
       GOOGLE_PICKER_LOAD_TIMEOUT_MS,
-      toFailure(
-        'not-signed-in',
-        'The Google Drive picker did not open',
-        'Check that you are signed in to Google in this browser and that '
-        + 'it allows content embedded from Google.',
-      ),
+      isInstalledApp
+        ? toInstalledAppFailure()
+        : toFailure(
+          'not-signed-in',
+          'The Google Drive picker did not open',
+          'Check that you are signed in to Google in this browser and that '
+          + 'it allows content embedded from Google.',
+        ),
     )
     pickerNodesBeforeOpen = new Set(listPickerNodes())
 
@@ -819,14 +864,18 @@ function showPicker(
     }
 
     const removeCloseButton = mountCloseButton(() => {
-      finish({ status: 'canceled' })
+      finish(isInstalledApp ? toInstalledAppFailure() : { status: 'canceled' })
     })
+    const removeInstalledAppHint = isInstalledApp
+      ? mountInstalledAppHint()
+      : null
     const removeEscapeListener = listenForEscape(() => {
       finish({ status: 'canceled' })
     })
 
     removeCloseControls = () => {
       removeCloseButton()
+      removeInstalledAppHint?.()
       removeEscapeListener()
     }
   })
@@ -846,7 +895,13 @@ function showPicker(
  * returns a value (script blocked or timed out, not connected, needs
  * reauthorization, Picker not configured, the Picker never opening, which
  * is how a missing Google sign-in in this browser shows, a Drive refusal,
- * an idle timeout) so the caller decides what to tell the user.
+ * an idle timeout) so the caller decides what to tell the user. In the
+ * installed iPhone app, where WebKit gives Google's frame no Google session
+ * (inferred, not documented), a hint bar stays on screen with the close
+ * button, and both the close button and the 20 s load timer answer
+ * `installed-app` instead of a plain cancel or `not-signed-in`; the caller
+ * shows it as information, because the user may only have closed a working
+ * picker. Escape and Google's own Cancel stay a cancel.
  */
 export function useGooglePicker() {
   const isPicking = shallowRef<boolean>(false)

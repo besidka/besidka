@@ -251,6 +251,28 @@ describe('useGoogleDriveLibrary', () => {
       expect(mocks.fetch).not.toHaveBeenCalled()
     })
 
+    it('shows the installed app result as information, not an error',
+      async () => {
+        mocks.pick.mockResolvedValue({
+          status: 'error',
+          code: 'installed-app',
+          message: 'Google Drive\'s picker may not work in the installed app',
+          why: 'Open besidka.com in Safari.',
+        })
+
+        const library = await mountLibrary()
+
+        await library.pickMore()
+
+        expect(mocks.info).toHaveBeenCalledWith(
+          'Google Drive\'s picker may not work in the installed app',
+          'Open besidka.com in Safari.',
+        )
+        expect(mocks.error).not.toHaveBeenCalled()
+        expect(mocks.onConnectionIssue).not.toHaveBeenCalled()
+        expect(mocks.resume).toHaveBeenCalledOnce()
+      })
+
     it('warns about each file Google did not share', async () => {
       mocks.pick.mockResolvedValue({
         status: 'picked',

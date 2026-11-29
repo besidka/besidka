@@ -1444,6 +1444,216 @@ describe('useGooglePicker', () => {
       })
   })
 
+  describe('the installed iPhone app', () => {
+    const HINT_SELECTOR = '[data-testid="google-picker-installed-app-hint"]'
+    const IPHONE_USER_AGENT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like'
+      + ' Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0'
+      + ' Mobile/15E148 Safari/604.1'
+
+    function findHint() {
+      return document.body.querySelector<HTMLElement>(HINT_SELECTOR)
+    }
+
+    function findClose() {
+      return document.body.querySelector<HTMLButtonElement>(
+        '[data-testid="google-picker-close"]',
+      )
+    }
+
+    function pressEscape() {
+      document.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }))
+    }
+
+    function stubInstalledApp() {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE_USER_AGENT)
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+    }
+
+    function stubIphoneSafariTab() {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE_USER_AGENT)
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      findHint()?.remove()
+      findClose()?.remove()
+    })
+
+    it('mounts a hint bar next to the close button', async () => {
+      stubInstalledApp()
+
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+
+      const hint = findHint()
+
+      expect(hint).not.toBeNull()
+      expect(hint!.parentElement).toBe(document.body)
+      expect(hint!.getAttribute('role')).toBe('note')
+      expect(hint!.classList.contains('js-google-picker-installed-app-hint'))
+        .toBe(true)
+      expect(hint!.textContent).toContain('Safari')
+      expect(hint!.textContent).toContain('besidka.com')
+      expect(findClose()).not.toBeNull()
+      expect(document.body.querySelectorAll(HINT_SELECTOR)).toHaveLength(1)
+
+      pickerCallback({ action: 'cancel' })
+      await pending
+    })
+
+    it('answers installed-app and removes the hint when the close button '
+      + 'is clicked', async () => {
+      stubInstalledApp()
+
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+      findClose()!.click()
+
+      expect(await pending).toMatchObject({
+        status: 'error',
+        code: 'installed-app',
+        message: 'Google Drive\'s picker may not work in the installed app',
+      })
+      expect(findHint()).toBeNull()
+      expect(findClose()).toBeNull()
+      expect(picker.dispose).toHaveBeenCalled()
+    })
+
+    it('answers installed-app instead of not-signed-in when the picker '
+      + 'never opens', async () => {
+      stubInstalledApp()
+      vi.useFakeTimers()
+
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await vi.advanceTimersByTimeAsync(0)
+      await finishScriptLoad()
+
+      expect(findHint()).not.toBeNull()
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+
+      const result = await pending
+
+      expect(result).toMatchObject({ status: 'error', code: 'installed-app' })
+      expect(JSON.stringify(result)).toContain('open besidka.com in Safari')
+      expect(findHint()).toBeNull()
+    })
+
+    it('keeps Escape a plain cancel and removes the hint', async () => {
+      stubInstalledApp()
+
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+      pressEscape()
+
+      expect(await pending).toEqual({ status: 'canceled' })
+      expect(findHint()).toBeNull()
+    })
+
+    it('keeps Google\'s own Cancel a plain cancel and removes the hint',
+      async () => {
+        stubInstalledApp()
+
+        const { pick } = await loadComposable()
+        const pending = pick()
+
+        await finishScriptLoad()
+        pickerCallback({ action: 'cancel' })
+
+        expect(await pending).toEqual({ status: 'canceled' })
+        expect(findHint()).toBeNull()
+      })
+
+    it('removes the hint after a picked result and after a Google error',
+      async () => {
+        stubInstalledApp()
+
+        const { pick } = await loadComposable()
+        const picked = pick()
+
+        await finishScriptLoad()
+        pickerCallback({
+          action: 'picked',
+          docs: [{
+            id: 'file-1-aaaaaaaaaaaa',
+            name: 'a',
+            mimeType: 'text/plain',
+          }],
+        })
+
+        expect(await picked).toMatchObject({ status: 'picked' })
+        expect(findHint()).toBeNull()
+
+        const failed = pick()
+
+        await settle()
+        pickerCallback({ action: 'error' })
+
+        expect(await failed).toMatchObject({ code: 'failed' })
+        expect(findHint()).toBeNull()
+      })
+
+    it('removes the hint when the owning scope is disposed', async () => {
+      stubInstalledApp()
+
+      const scope = effectScope()
+      const { pick } = await loadComposable(scope)
+      const pending = pick()
+
+      await finishScriptLoad()
+
+      expect(findHint()).not.toBeNull()
+
+      scope.stop()
+
+      expect(await pending).toEqual({ status: 'canceled' })
+      expect(findHint()).toBeNull()
+    })
+
+    it('shows no hint and keeps the old results in an iPhone Safari tab',
+      async () => {
+        stubIphoneSafariTab()
+        vi.useFakeTimers()
+
+        const { pick } = await loadComposable()
+        const closed = pick()
+
+        await vi.advanceTimersByTimeAsync(0)
+        await finishScriptLoad()
+
+        expect(findHint()).toBeNull()
+
+        findClose()!.click()
+
+        expect(await closed).toEqual({ status: 'canceled' })
+
+        const idle = pick()
+
+        await vi.advanceTimersByTimeAsync(0)
+        await settle()
+        await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+
+        expect(await idle).toMatchObject({
+          status: 'error',
+          code: 'not-signed-in',
+        })
+        expect(findHint()).toBeNull()
+      })
+  })
+
   describe('the idle timeout', () => {
     it('never outlives the access token', async () => {
       vi.useFakeTimers()

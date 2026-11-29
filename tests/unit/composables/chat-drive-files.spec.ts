@@ -329,6 +329,28 @@ describe('useChatDriveFiles', () => {
       expect(mocks.navigateTo).not.toHaveBeenCalled()
     })
 
+  it('shows the installed app result as information, not an error',
+    async () => {
+      mocks.pick.mockResolvedValue({
+        status: 'error',
+        code: 'installed-app',
+        message: 'Google Drive\'s picker may not work in the installed app',
+        why: 'Open besidka.com in Safari.',
+      })
+
+      const { subject } = createSubject()
+
+      await subject.attachFromDrive()
+
+      expect(mocks.info).toHaveBeenCalledWith(
+        'Google Drive\'s picker may not work in the installed app',
+        'Open besidka.com in Safari.',
+      )
+      expect(mocks.error).not.toHaveBeenCalled()
+      expect(mocks.confirm).not.toHaveBeenCalled()
+      expect(mocks.navigateTo).not.toHaveBeenCalled()
+    })
+
   it('warns about a file Drive refused to share', async () => {
     mocks.pick.mockResolvedValue({
       status: 'picked',

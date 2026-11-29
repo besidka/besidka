@@ -48,9 +48,11 @@ note (section 21). Still open:
   cap in `docs/seo.md` does not apply to it, owner decision of 2026-11-28),
   and BES-478 (the own client opening to users through rollout).
 - iOS Safari and installed PWA checks (sections 3 and 12.9). BES-483: the
-  Picker after a reconnect in the iOS PWA; the likely cause (a token without
-  `userinfo.profile`) is fixed and waits for the owner's check on production
-  (section 12.17).
+  Picker after a reconnect in the iOS PWA. The profile-scope cause was
+  refuted by the owner's check on 2026-11-29 (BES-495): the installed app
+  now shows a hint and an `installed-app` message instead of leaving the user
+  on Google's error page, and whether the installed app can work at all is
+  NOT VERIFIED (section 12.17).
 - DECIDED (owner, 2026-11-28): no stricter injection mitigation for Always
   allow. The grant wins and users carry the risk (section 17.7).
 - A live check that Word, Excel and CSV exports work for created files
@@ -3125,7 +3127,8 @@ those 20 s either.
 So the owner's token was accepted (no 403), and the frame then fell back to a
 Google cookie session it could not have.
 
-**Cause, as far as it is known.** A Picker token without `userinfo.profile`
+**Cause, as far as it was known (REFUTED on 2026-11-29, see "Result of the
+owner's check" below).** A Picker token without `userinfo.profile`
 makes Google's frame fall back to the Google cookie session, which an iOS
 standalone web app never gives a third-party frame; with the profile scope the
 token alone is enough. This fits every observation above, but it is **NOT
@@ -3164,6 +3167,89 @@ message instead of the Picker on iOS, or Google's redirect picker, which
 Google documents only for desktop and mobile apps), and state that WebKit
 keeps for the frame across the revoke. The next step is a run in the iOS
 Simulator with Web Inspector on the frame.
+
+#### Result of the owner's check (2026-11-29, BES-495)
+
+**The hypothesis above is REFUTED.** Production Axiom (`besidka-prod`,
+read-only), after the owner's reconnect at 09:16:19Z on 2026-11-29 with four
+granted scopes, `userinfo.profile` among them:
+
+- three Picker tokens were issued (09:17:31, 09:19:33 and 09:21:44Z), and no
+  `POST /api/v1/google/drive/files` followed any of them: nothing was picked;
+- on 2026-11-28 two imports did succeed from an iPhone (21:58 and 21:59Z).
+  The user agent cannot tell Safari from the installed app, so it is unknown
+  whether those were in the installed app.
+
+So a token that carries `userinfo.profile` does not make the Picker work in
+the installed app. The `userinfo.profile` change of BES-483 stays (it is
+harmless and keeps the token independent of inherited scopes), but it is not
+the fix.
+
+**What Google documents** (read 2026-11-29):
+
+- Picker overview
+  (`developers.google.com/workspace/drive/picker/guides/overview`): says the
+  user must be signed in while accessing the Google Picker.
+- Web Picker guide
+  (`developers.google.com/workspace/drive/picker/guides/web-picker`): says
+  nothing about third-party cookies, Safari, Intelligent Tracking Prevention
+  or the Storage Access API.
+- Desktop and mobile Picker guide
+  (`developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker`):
+  describes the redirect Picker (`trigger_onepick=true`), a top-level page
+  navigation instead of an iframe. It is documented for desktop and mobile
+  apps only.
+
+**Working inference (not documented).** WebKit blocks third-party cookies in
+frames, and the home-screen app has its own cookie jar, so Google's frame has
+no Google session there and Google shows its own "Can't access your Google
+Account" page. This fits the owner's report and the Chromium reproduction
+above, and Google's error page still posts no callback, so the page cannot
+detect it.
+
+**What Besidka does now.** The Picker is not blocked in the installed app,
+because it may work for some sessions. Inside the installed iPhone app only
+(`isIosInstalledApp()` in `app/composables/ios-in-app-browser.ts`: an iOS
+device in standalone display mode), `showPicker` does two extra things:
+
+- It mounts a hint bar with the close button and the same lifetime: fixed at
+  the bottom, above Google's nodes (`z-[2147483647]`), clear of the safe
+  areas and of the close button at the top, `role="note"`,
+  `js-google-picker-installed-app-hint`, built with `createElement` and
+  `textContent`. Text: "Google says it can't access your account? The
+  installed app can't share your Google sign-in. Close this, pick the files in
+  Safari at besidka.com, and attach them here from Files." Every way out of
+  the Picker removes it.
+- Two results change. The Besidka close button and the 20 s load timer answer
+  the new `GooglePickerFailure` code `installed-app` (message "Google Drive's
+  picker may not work in the installed app"; reason "If Google said it can't
+  access your Google Account, open besidka.com in Safari and pick the files
+  there. They are saved to your Besidka files, so you can attach them here
+  from Files.") instead of a cancel and `not-signed-in`. Escape, Google's own
+  Cancel, a pick, a Google error and the idle timer stay as before.
+
+The callers (`useGoogleDriveLibrary`, `useChatDriveFiles`) show `installed-app`
+with `useInfoMessage`, not `useErrorMessage`, because the user may only have
+closed a working Picker. Outside the installed app nothing changes. Files
+picked in Safari are copied into the user's Besidka files, so they show up in
+the file manager of the installed app (section 12.12).
+
+**NOT VERIFIED:**
+
+- whether the Picker ever works in the installed app (the 2026-11-28 imports
+  may have come from Safari);
+- whether the Picker in Safari works when the browser holds a Google session;
+- whether `requestStorageAccess` called in Google's frame could succeed in a
+  standalone app (the frame is Google's, so Besidka cannot call it, and
+  WebKit may refuse it there).
+
+**Open option: Google's redirect Picker.** `trigger_onepick=true` is a
+top-level navigation to Google and back, so it would round-trip inside the
+installed app the way the OAuth connect flow does (`docs/chats/ios-keyboard.md`,
+BES-481) and would not need a third-party frame at all. Google documents it
+for desktop and mobile clients only, so it needs a live test with a web
+client (redirect URI, what comes back, whether the picked files are granted
+to Besidka's `drive.file` scope) before anything is built.
 
 ## 14. Gmail tools and Drive search (Gmail tools child, G-8)
 
@@ -4528,15 +4614,27 @@ made from other content can carry that text into your Drive."
 
 For an admin who sees the Always allow note on the Drive panel, the note adds
 one line naming the missing condition for the picked-file tools
-(`GOOGLE_OWN_DRIVE_CLIENT_LINES`, from `ownDriveClient`): "Connect your own
-Google client with Drive access to always allow the tools for files you
-picked.", "Reconnect your own Google client to always allow the tools for
-files you picked.", "Give your own Google client Drive access to always allow
-the tools for files you picked.", "Your own Google client is on a different
-Google account than Besidka's Google Drive connection. Reconnect one of them
-with the same account.", or "Reconnect Google Drive to use your own Google
-client for the tools for files you picked." Non-admins see nothing new. The
-permissions are fetched again after a Google disconnect and after the own
+(`GOOGLE_OWN_DRIVE_CLIENT_LINES`, from `ownDriveClient`). Each line states
+the condition, its effect and the fix, in plain short sentences (BES-495):
+`no-own-client` "Your own Google client is not connected, so List the files
+you picked and Read a file you picked run on Besidka's Google app and ask
+every time. Connect your own client with Google Drive read access in API Keys
+→ Google."; `own-client-needs-reconnect` "Your own Google client lost its
+access, so the tools for files you picked run on Besidka's Google app and ask
+every time. Reconnect it in API Keys → Google."; `no-drive-access` "Your own
+Google client is connected without Google Drive read access, so List the files
+you picked and Read a file you picked run on Besidka's Google app and ask
+every time. Use Add access below to give it Drive read access." (the state
+means the own connection is active without a Drive scope, and the panel's own
+client section, `google-detail-own-client-add-access`, then shows its Add
+access button for the admin who sees the line); `other-account` "Your own
+Google client and Besidka's Google Drive connection use different Google
+accounts, so the tools for files you picked run on Besidka's Google app and
+ask every time. Both connections must use the same Google account: reconnect
+one of them."; `besidka-needs-reconnect` "Besidka's Google Drive connection is
+not active, so the tools for files you picked are not offered on your own
+client. Connect Google Drive again on this page." Non-admins see nothing
+new. The permissions are fetched again after a Google disconnect and after the own
 client is saved, deleted, connected or disconnected
 (`refreshGoogleToolPermissions`).
 `useGoogleToolPermissions`
@@ -6010,7 +6108,12 @@ unchanged.
   last project used and enabling an API in the wrong project produces the "API
   is not turned on" error. Then the "Google hasn't verified this app" warning,
   the 7-day expiry for a user who stayed in Testing and what to do (connect
-  again), and six failures. Links go only to `console.cloud.google.com` pages.
+  again), how to continue past the warning (check that the developer email is
+  the one set on the consent screen, tap Advanced, then "Go to your app name
+  (unsafe)", tick the access Besidka asks for on Google's next screen and press
+  Continue; Back to Safety cancels and connects nothing; test id
+  `google-byo-guide-unverified-steps`), and six failures. Links go only to
+  `console.cloud.google.com` pages.
 - **Testing or Publish app (agrees with section 6 step 2).** The guide does
   not leave Testing as the silent default. Step 3 gives the user two options.
   Recommended: press Publish app on the Audience page, so the status is "In

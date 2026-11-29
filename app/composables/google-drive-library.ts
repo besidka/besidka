@@ -186,6 +186,12 @@ export function useGoogleDriveLibrary(options: {
         return
       }
 
+      if (result.code === 'installed-app') {
+        useInfoMessage(result.message, result.why)
+
+        return
+      }
+
       useErrorMessage(result.message, result.why)
 
       return
