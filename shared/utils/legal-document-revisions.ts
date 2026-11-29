@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'f5ad5c7eb9a9f905a0c1489a393c14467193f6e43b2cb940e6e0d7d6c703afd1',
+    hash: '9bd1c713a5cc05c5439bc353af9ce9737dafc4a779b6aa0a35206e23e55ca6d1',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -79,7 +79,8 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'the Gmail and Calendar permissions; part of the same change. '
       + 'The picked-files bullet names Google\'s file picker without '
       + 'describing how it is shown, so it stays true if the picker moves '
-      + 'to Google\'s own page (BES-495).',
+      + 'to Google\'s own page (BES-495). The own-client record also '
+      + 'keeps when the user confirmed the project is theirs (BES-478).',
   },
   'terms-of-use': {
     hash: 'd86ba9d47e8e248e6c963a5c2f7e0aa1b76f4fc825fb2d16293d08bbadec730d',
