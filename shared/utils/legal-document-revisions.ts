@@ -159,7 +159,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + '2026-11-support-requests.',
   },
   'cookie-policy': {
-    hash: 'fa1a96ff3f89155e41cda070dc03312fd9d06630f8729b9c8d9fd93104ec034c',
+    hash: '33fa6f3d64c993f163861f1dfbb99eed15dba37b8d7e0888b1993d88094a81fa',
     classification: 'minor',
     note: 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
@@ -170,7 +170,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'American English), with no change of meaning, so it adds no '
       + 'new classification. BES-506 (2026-11-29): the artifacts:share-return '
       + 'sessionStorage row is removed because the sign-in return flow it '
-      + 'served is gone; a narrowing, no LEGAL_NOTICES entry. '
+      + 'served is gone; a narrowing, no LEGAL_NOTICES entry.'
+      + ' BES-495 (2026-11-29): a necessary google-drive-pick-draft '
+      + 'session storage row that keeps an unsent message and its '
+      + 'attached files for at most about 15 minutes during the Google '
+      + 'Drive redirect picker, removed on return, sign-out or tab close, '
+      + 'browser only; same purpose as chat_input_backup, no new cookie '
+      + 'category, purpose or recipient. '
       + 'GOOGLE (G-10, BES-299, 2026-11-29): one bullet under things that '
       + 'happen off this site says that files from Google Drive are chosen '
       + 'in Google\'s file picker, which Google runs under its own privacy '

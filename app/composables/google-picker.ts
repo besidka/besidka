@@ -4,6 +4,13 @@ import {
   GOOGLE_DRIVE_PICK_MAX,
   isDriveFileId,
 } from '#shared/utils/google-drive'
+import {
+  buildGoogleDrivePickReturnPath,
+  isGoogleDrivePickReturnPath,
+  resolveGooglePickerMode,
+} from '#shared/utils/google-drive-pick'
+import type { ResolvedGooglePickerMode } from '#shared/utils/google-drive-pick'
+import { isIosDevice } from '~/composables/ios-in-app-browser'
 
 export const GOOGLE_API_SCRIPT_URL = 'https://apis.google.com/js/api.js'
 export const GOOGLE_PICKER_SCRIPT_TIMEOUT_MS = 15_000
@@ -20,8 +27,10 @@ export type GooglePickerFailure
     | 'script-blocked'
     | 'blocked'
     | 'not-signed-in'
+    | 'installed-app'
     | 'timeout'
     | 'drive-error'
+    | 'reply-streaming'
     | 'failed'
 
 export interface PickedDriveItem {
@@ -44,6 +53,7 @@ export type GooglePickerResult
     rejected: RejectedDriveItem[]
   }
   | { status: 'canceled' }
+  | { status: 'redirecting' }
   | {
     status: 'error'
     code: GooglePickerFailure
@@ -324,6 +334,69 @@ async function checkDriveConnection(): Promise<DriveConnectionCheck> {
   }
 }
 
+export const GOOGLE_PICKER_REPLY_STREAMING_MESSAGE
+  = 'Wait until the reply finishes, then pick from Google Drive.'
+
+export interface GooglePickOptions {
+  maxItems?: number
+  fileIds?: readonly string[]
+  isReplyStreaming?: boolean
+  onBeforeRedirect?: () => void
+}
+
+/**
+ * The Picker this browser gets: the owner's `googlePickerMode` switch,
+ * with `auto` resolved from the user agent (`resolveGooglePickerMode`).
+ */
+export function readGooglePickerMode(): ResolvedGooglePickerMode {
+  if (!import.meta.client) {
+    return 'iframe'
+  }
+
+  const userAgent = navigator.userAgent
+
+  return resolveGooglePickerMode(
+    useRuntimeConfig().public.googlePickerMode,
+    { userAgent, isIosDevice: isIosDevice(userAgent) },
+  )
+}
+
+async function startRedirectPick(
+  returnTo: string,
+  maxItems: number,
+  fileIds: readonly string[],
+): Promise<string | GooglePickerResult> {
+  try {
+    const response = await $fetch('/api/v1/google/drive/pick/start', {
+      method: 'POST',
+      body: {
+        returnTo,
+        maxItems,
+        ...(fileIds.length > 0 ? { fileIds: [...fileIds] } : {}),
+      },
+    })
+
+    return response.url
+  } catch (exception) {
+    const parsed = parseError(exception)
+    const status = readHttpStatus(exception)
+
+    if (status === 404) {
+      return toFailure('not-connected', parsed.message, parsed.why)
+    }
+
+    if (status === 409) {
+      return toFailure('reauthorize', parsed.message, parsed.why)
+    }
+
+    return toFailure(
+      'failed',
+      parsed.message || 'Google Drive could not be opened',
+      parsed.why,
+    )
+  }
+}
+
 function isPickerToken(
   value: PickerToken | GooglePickerResult,
 ): value is PickerToken {
@@ -543,6 +616,17 @@ const GOOGLE_PICKER_CLOSE_CLASSES = [
   'top-[max(0.75rem,env(safe-area-inset-top))]',
   'z-[2147483647]',
 ].join(' ')
+const GOOGLE_PICKER_GUIDANCE_MESSAGE = 'Google Drive needs one more step'
+const GOOGLE_PICKER_COOKIES_GUIDANCE
+  = 'Google asks to allow cookies? Tap Allow cookies.'
+const GOOGLE_PICKER_INSTALLED_APP_GUIDANCE
+  = `${GOOGLE_PICKER_COOKIES_GUIDANCE} Google says it can't access your `
+    + 'account? Disconnect Google Drive on the Connectors page, then Connect '
+    + 'it again in this app.'
+const GOOGLE_PICKER_BROWSER_GUIDANCE
+  = `${GOOGLE_PICKER_COOKIES_GUIDANCE} Google says it can't access your `
+    + 'account? Sign in to Google in this browser, then try again.'
+const GOOGLE_PICKER_OPEN_CLASS = 'js-google-picker-open'
 const GOOGLE_PICKER_LEFTOVER_SELECTOR = '.picker-dialog-bg, .picker-dialog'
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 
@@ -591,6 +675,33 @@ function mountCloseButton(onClose: () => void): () => void {
     button.removeEventListener('click', onClose)
     button.remove()
   }
+}
+
+function readGuidance(isInstalledApp: boolean): string {
+  return isInstalledApp
+    ? GOOGLE_PICKER_INSTALLED_APP_GUIDANCE
+    : GOOGLE_PICKER_BROWSER_GUIDANCE
+}
+
+function toGuidanceFailure(isInstalledApp: boolean): GooglePickerResult {
+  return toFailure(
+    isInstalledApp ? 'installed-app' : 'not-signed-in',
+    GOOGLE_PICKER_GUIDANCE_MESSAGE,
+    readGuidance(isInstalledApp),
+  )
+}
+
+function showGuidanceMessage(guidance: string) {
+  useInfoMessage(GOOGLE_PICKER_GUIDANCE_MESSAGE, guidance)
+}
+
+function dismissGuidanceMessage(guidance: string) {
+  const messages = useMessages()
+
+  messages.value = messages.value.filter((message) => {
+    return message.title !== GOOGLE_PICKER_GUIDANCE_MESSAGE
+      || message.description !== guidance
+  })
 }
 
 function listenForEscape(onEscape: () => void): () => void {
@@ -642,11 +753,14 @@ function showPicker(
   }
 
   return new Promise<GooglePickerResult>((resolve) => {
+    const isInstalledApp = isIosInstalledApp()
     let isDisposed = false
     let instance: PickerLike | null = null
     let timer: ReturnType<typeof setTimeout> | null = null
     let isSettled = false
     let removeCloseControls: (() => void) | null = null
+    let isGuidanceShown = false
+    let isLoaded = false
     let pickerNodesBeforeOpen: Set<Element> | null = null
 
     function finish(result: GooglePickerResult) {
@@ -671,6 +785,8 @@ function showPicker(
 
       instance = null
 
+      dismissGuidance()
+      document.documentElement.classList.remove(GOOGLE_PICKER_OPEN_CLASS)
       removeCloseControls?.()
       removeCloseControls = null
 
@@ -710,14 +826,30 @@ function showPicker(
 
     document.addEventListener('securitypolicyviolation', onViolation)
 
-    function startTimer(milliseconds: number, result: GooglePickerResult) {
+    function startTimer(milliseconds: number, onElapsed: () => void) {
       if (timer) {
         clearTimeout(timer)
       }
 
-      timer = setTimeout(() => {
-        finish(result)
-      }, milliseconds)
+      timer = setTimeout(onElapsed, milliseconds)
+    }
+
+    function showGuidance() {
+      if (isSettled || isLoaded || isGuidanceShown) {
+        return
+      }
+
+      isGuidanceShown = true
+      showGuidanceMessage(readGuidance(isInstalledApp))
+    }
+
+    function dismissGuidance() {
+      if (!isGuidanceShown) {
+        return
+      }
+
+      isGuidanceShown = false
+      dismissGuidanceMessage(readGuidance(isInstalledApp))
     }
 
     let builder: PickerBuilderLike
@@ -751,15 +883,19 @@ function showPicker(
         }
 
         if (response.action === picker.Action.LOADED) {
+          isLoaded = true
+          dismissGuidance()
           startTimer(
             Math.min(
               GOOGLE_PICKER_IDLE_TIMEOUT_MS,
               Math.max(token.expiresInSeconds, 1) * 1000,
             ),
-            toFailure(
-              'timeout',
-              'The Google Drive picker was left open too long',
-            ),
+            () => {
+              finish(toFailure(
+                'timeout',
+                'The Google Drive picker was left open too long',
+              ))
+            },
           )
 
           return
@@ -791,16 +927,9 @@ function showPicker(
       })
       .build()
 
-    startTimer(
-      GOOGLE_PICKER_LOAD_TIMEOUT_MS,
-      toFailure(
-        'not-signed-in',
-        'The Google Drive picker did not open',
-        'Check that you are signed in to Google in this browser and that '
-        + 'it allows content embedded from Google.',
-      ),
-    )
+    startTimer(GOOGLE_PICKER_LOAD_TIMEOUT_MS, showGuidance)
     pickerNodesBeforeOpen = new Set(listPickerNodes())
+    document.documentElement.classList.add(GOOGLE_PICKER_OPEN_CLASS)
 
     try {
       instance.setVisible(true)
@@ -819,7 +948,9 @@ function showPicker(
     }
 
     const removeCloseButton = mountCloseButton(() => {
-      finish({ status: 'canceled' })
+      finish(
+        isLoaded ? { status: 'canceled' } : toGuidanceFailure(isInstalledApp),
+      )
     })
     const removeEscapeListener = listenForEscape(() => {
       finish({ status: 'canceled' })
@@ -844,11 +975,32 @@ function showPicker(
  * `POST /api/v1/google/drive/picker-token`, lives only inside this call and
  * is never stored; no Google Identity Services is used. Every failure path
  * returns a value (script blocked or timed out, not connected, needs
- * reauthorization, Picker not configured, the Picker never opening, which
- * is how a missing Google sign-in in this browser shows, a Drive refusal,
- * an idle timeout) so the caller decides what to tell the user.
+ * reauthorization, Picker not configured, a Drive refusal, an idle timeout)
+ * so the caller decides what to tell the user. Google's frame sends no
+ * `LOADED` callback while it shows its own "Allow cookies" screen (the
+ * Storage Access prompt) or "Can't access your Google Account", so the 20 s
+ * load timer never closes the Picker: it shows the standard info message
+ * (`useInfoMessage`) with the cookie and sign-in steps and leaves the Picker
+ * open for the user to close with Besidka's close button, Escape or Google's
+ * Cancel. While the Picker is open `<html>` carries `js-google-picker-open`,
+ * which lifts the message layer above Google's nodes (see `main.css`). Once
+ * `LOADED` arrives the message is dismissed and a close is a plain cancel.
+ * Closing with the button before `LOADED` answers the same guidance:
+ * `installed-app` in the installed iPhone app, `not-signed-in` in a browser;
+ * callers show `installed-app` as information, because the user may only
+ * have closed a working picker. Escape and Google's own Cancel stay a cancel.
+ * In redirect mode (`readGooglePickerMode`, BES-495) nothing from Google
+ * loads here: after the same status check, `pick()` refuses while a reply
+ * is streaming (`reply-streaming`), asks
+ * `POST /api/v1/google/drive/pick/start` for Google's full-page Picker,
+ * with the current chat path and its plain query parameters as the return
+ * path, calls `onBeforeRedirect` so the caller can save its draft,
+ * navigates the whole page there and answers `redirecting`, which callers
+ * ignore. The page that Google returns to finishes the pick
+ * (`useGoogleDrivePickReturn`).
  */
 export function useGooglePicker() {
+  const route = useRoute()
   const isPicking = shallowRef<boolean>(false)
   const isCheckingConnection = shallowRef<boolean>(false)
   let cancelOpenPicker: (() => void) | null = null
@@ -869,11 +1021,48 @@ export function useGooglePicker() {
     }
   }
 
+  async function redirectToPicker(
+    maxItems: number,
+    fileIds: readonly string[],
+    onBeforeRedirect: (() => void) | undefined,
+  ): Promise<GooglePickerResult> {
+    const returnTo = buildGoogleDrivePickReturnPath(route.path, route.query)
+
+    if (!isGoogleDrivePickReturnPath(returnTo)) {
+      return toFailure(
+        'failed',
+        'Google Drive could not be opened',
+        'Open a chat, then pick from Google Drive.',
+      )
+    }
+
+    const started = await startRedirectPick(returnTo, maxItems, fileIds)
+
+    if (typeof started !== 'string') {
+      return started
+    }
+
+    if (isScopeDisposed) {
+      return { status: 'canceled' }
+    }
+
+    onBeforeRedirect?.()
+    await navigateTo(started, { external: true })
+
+    return { status: 'redirecting' }
+  }
+
   async function pick(
-    options: { maxItems?: number, fileIds?: readonly string[] } = {},
+    options: GooglePickOptions = {},
   ): Promise<GooglePickerResult> {
     if (isPicking.value || isScopeDisposed) {
       return { status: 'canceled' }
+    }
+
+    const mode = readGooglePickerMode()
+
+    if (mode === 'redirect' && options.isReplyStreaming) {
+      return toFailure('reply-streaming', GOOGLE_PICKER_REPLY_STREAMING_MESSAGE)
     }
 
     isPicking.value = true
@@ -883,6 +1072,20 @@ export function useGooglePicker() {
 
       if (connection.failure || isScopeDisposed) {
         return connection.failure ?? { status: 'canceled' }
+      }
+
+      const maxItems = Math.min(
+        options.maxItems ?? GOOGLE_DRIVE_PICK_MAX,
+        GOOGLE_DRIVE_PICK_MAX,
+      )
+      const fileIds = (options.fileIds ?? []).filter(isDriveFileId)
+
+      if (mode === 'redirect') {
+        return await redirectToPicker(
+          maxItems,
+          fileIds,
+          options.onBeforeRedirect,
+        )
       }
 
       try {
@@ -908,13 +1111,6 @@ export function useGooglePicker() {
       if (!isPickerToken(token)) {
         return token
       }
-
-      const maxItems = Math.min(
-        options.maxItems ?? GOOGLE_DRIVE_PICK_MAX,
-        GOOGLE_DRIVE_PICK_MAX,
-      )
-
-      const fileIds = (options.fileIds ?? []).filter(isDriveFileId)
 
       return await showPicker(
         token,

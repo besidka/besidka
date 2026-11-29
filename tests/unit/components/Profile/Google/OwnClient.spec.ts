@@ -1080,6 +1080,20 @@ describe('Profile/Google/OwnClient', () => {
         .toContain('The Gmail API is not turned on')
     })
 
+    it('explains how to continue past the unverified app screen', async () => {
+      const wrapper = await mountOwnClient()
+      const steps = wrapper
+        .get('[data-testid="google-byo-guide-unverified-steps"]')
+        .text()
+
+      expect(steps).toContain('developer email')
+      expect(steps).toContain('consent screen')
+      expect(steps).toContain('Advanced')
+      expect(steps).toContain('(unsafe)')
+      expect(steps).toContain('Continue')
+      expect(steps).toContain('Back to Safety cancels')
+    })
+
     it('names redirect_uri_mismatch as its own failure entry', async () => {
       const wrapper = await mountOwnClient()
       const entry = wrapper

@@ -100,13 +100,30 @@ describe('Ui/ToolPermissions', () => {
       .exists()).toBe(false)
   })
 
-  it('insets the group warning to clear the alert icon', async () => {
+  it('renders the group warning as a soft warning alert', async () => {
     const wrapper = await mountGroups()
     const warning = wrapper
       .get(testId('tool-permissions-group-warning-always-asks'))
 
-    expect(warning.classes()).toEqual(expect.arrayContaining(['pl-4', 'pr-9']))
-    expect(warning.classes()).not.toContain('px-4')
+    expect(warning.classes()).toEqual(expect.arrayContaining([
+      'alert',
+      'alert-warning',
+      'alert-soft',
+    ]))
+    expect(warning.attributes('role')).toBeUndefined()
+  })
+
+  it('wraps the description and the warning with a gap and no negative '
+    + 'margin', async () => {
+    const wrapper = await mountGroups()
+    const wrapperClasses = wrapper
+      .get(testId('tool-permissions-group-warning-always-asks'))
+      .element.parentElement?.className ?? ''
+
+    expect(wrapperClasses).toContain('grid')
+    expect(wrapperClasses).toContain('gap-2')
+    expect(wrapperClasses).toContain('pb-3')
+    expect(wrapperClasses).not.toMatch(/-mt-/)
   })
 
   it('offers only the modes the group\'s tools allow', async () => {

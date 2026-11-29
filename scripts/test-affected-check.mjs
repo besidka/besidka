@@ -2159,6 +2159,24 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Chat/ContextPanel.spec.ts',
   ]
 
+  const googleDrivePickRedirectTests = [
+    'tests/unit/utils/google-drive-pick.spec.ts',
+    'tests/unit/server/utils/google/drive-pick.spec.ts',
+    'tests/unit/server/utils/google/oauth-state.spec.ts',
+    'tests/unit/server/plugins/evlog-request-observability.spec.ts',
+    'tests/integration/api/google-drive-pick.spec.ts',
+    'tests/integration/api/google-connections.spec.ts',
+    'tests/integration/api/google-byo.spec.ts',
+    'tests/unit/composables/google-drive-pick-return.spec.ts',
+    'tests/unit/plugins/google-drive-pick-draft-cleanup.client.spec.ts',
+    'tests/unit/composables/auth.spec.ts',
+    'tests/unit/composables/google-picker.spec.ts',
+    'tests/unit/composables/chat-drive-files.spec.ts',
+    'tests/unit/composables/google-drive-library.spec.ts',
+    'tests/unit/components/ChatInput.spec.ts',
+    ...SPACER_SUITES,
+  ]
+
   const googleDrivePickerTests = [
     'tests/unit/utils/google-drive.spec.ts',
     'tests/unit/utils/google-drive-links.spec.ts',
@@ -4543,6 +4561,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(shared\/utils\/(google-drive|google-drive-links|google-brand-icons|artifact-frame-policy)\.ts|shared\/types\/(chat-context|files)\.d\.ts|server\/utils\/google\/(download|drive|drive-import|drive-parts|picker-token|picker-frame|http|route)\.ts|server\/api\/v1\/google\/drive\/.*\.ts|server\/utils\/files\/(persist-file|file-governance|rewrite-share-file-urls)\.ts|server\/utils\/storage\/categories\.ts|app\/pages\/profile\/storage\.vue|server\/utils\/chats\/(share-public-parts|request-schema)\.ts|server\/utils\/chats\/context\/sections\.ts|server\/plugins\/artifacts-frame-src\.ts|server\/api\/v1\/files\/index\.get\.ts|server\/api\/v1\/chats\/(\[slug\]\/index\.post|new\/index\.put)\.ts|app\/composables\/(google-picker|chat-drive-files|chat)\.ts|app\/utils\/(storage-categories|artifact-frame-policy|chat-input-tiles|composer-mirror-ranges)\.ts|app\/types\/(chat-input-tools|file-manager)\.d\.ts|app\/components\/Chat\/(DriveFiles|ContextPanelItem)\.vue|app\/components\/Chat\/Artifact\/Frame\.client\.vue|app\/components\/ChatInput\.client\.vue|app\/components\/ChatInput\/(ToolsMenu\.client|SettingTile|CommandMirror|Files\/Attached\/(Preview\.client|ChipShell|ChipPreviewBox|DriveImport|DriveImportNote|GoogleLinkAnnouncement))\.vue|app\/components\/ChatInput\/ToolsMenu\/(Content|ActionRowWithInfo)\.vue|app\/pages\/(chats\/(\[slug\]|new)|shared\/\[slug\])\.vue|tests\/setup\/helpers\/(knowledge-db|knowledge-send-db)\.ts)$/,
       tests: googleDrivePickerTests,
+    },
+    {
+      pattern:
+        /^(shared\/utils\/google-drive-pick\.ts|server\/utils\/google\/(drive-pick|oauth-state|callback|oauth|client|route|drive-import|picker-token)\.ts|server\/api\/v1\/google\/(drive\/pick\/.*|oauth\/callback\.get|byo\/callback\.get)\.ts|server\/plugins\/evlog-request-observability\.ts|app\/composables\/(google-drive-pick-return|google-drive-pick-context|google-picker|chat-drive-files|google-drive-library|ios-in-app-browser)\.ts|app\/plugins\/google-drive-pick-draft-cleanup\.client\.ts|app\/components\/ChatInput\.client\.vue|tests\/setup\/helpers\/google-connections\.ts)$/,
+      tests: googleDrivePickRedirectTests,
     },
     {
       pattern:

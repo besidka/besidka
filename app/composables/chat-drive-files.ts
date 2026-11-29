@@ -25,9 +25,13 @@ import type { GoogleConnectionStatusResponse } from '#shared/utils/google-connec
 import type { AttachedFile } from '~/types/file-manager'
 import { GOOGLE_CONNECTION_FETCH_KEY } from '~/composables/google-connection'
 import type { PickedDriveItem } from '~/composables/google-picker'
+import { noopGoogleDrivePickContext } from '~/composables/google-drive-pick-context'
+import type { GoogleDrivePickContext } from '~/composables/google-drive-pick-context'
 
 export const GOOGLE_DRIVE_BUSY_REASON
   = 'Google Drive files are still being copied. Wait a moment, then send.'
+
+export const GOOGLE_DRIVE_UNNAMED_FILE = 'Google Drive file'
 
 export const GOOGLE_LINK_REQUEST_TIMEOUT_MS = 15_000
 export const GOOGLE_LINK_RUN_BUDGET_MS = 15_000
@@ -100,11 +104,15 @@ interface QueuedLink {
 export function useChatDriveFiles(
   attachedFiles: ModelRef<FileMetadata[]>,
   attach: (files: AttachedFile[]) => number,
-  options: { isAvailable?: () => boolean } = {},
+  options: {
+    isAvailable?: () => boolean
+    pickContext?: GoogleDrivePickContext
+  } = {},
 ) {
   const nuxtApp = useNuxtApp()
   const { ensureSendConsent } = useLegalConsent()
   const { pick, isCheckingConnection } = useGooglePicker()
+  const pickContext = options.pickContext ?? noopGoogleDrivePickContext
   const { routeSlug } = useChatRoute()
   const { rememberChatGoogleData } = useChatGoogleData()
   const googleDriveFeature = useFeature('google.drive')
@@ -216,6 +224,13 @@ export function useChatDriveFiles(
     })
   }
 
+  function requestPickResult(pickId: string) {
+    return $fetch('/api/v1/google/drive/pick/result', {
+      method: 'POST',
+      body: { pickId },
+    })
+  }
+
   function attachCopies(copies: AttachedFile[]) {
     if (copies.length === 0) {
       return
@@ -276,9 +291,15 @@ export function useChatDriveFiles(
       return
     }
 
+    applyImportResults(response.results)
+  }
+
+  function applyImportResults(
+    results: Awaited<ReturnType<typeof requestImport>>['results'],
+  ) {
     const copies: AttachedFile[] = []
 
-    for (const result of response.results) {
+    for (const result of results) {
       if (result.status === 'failed') {
         failProgress(result.id, result.reason, {
           code: result.code,
@@ -324,15 +345,29 @@ export function useChatDriveFiles(
     const result = await pick({
       maxItems: Math.min(remainingSlots, GOOGLE_DRIVE_PICK_MAX),
       ...(options.fileIds ? { fileIds: options.fileIds } : {}),
+      isReplyStreaming: pickContext.isReplyStreaming(),
+      onBeforeRedirect: () => {
+        pickContext.saveDraft('composer')
+      },
     })
 
-    if (generation !== startedGeneration || result.status === 'canceled') {
+    if (
+      generation !== startedGeneration
+      || result.status === 'canceled'
+      || result.status === 'redirecting'
+    ) {
       return
     }
 
     if (result.status === 'error') {
       if (result.code === 'not-connected' || result.code === 'reauthorize') {
         await offerConnection()
+
+        return
+      }
+
+      if (result.code === 'installed-app') {
+        useInfoMessage(result.message, result.why)
 
         return
       }
@@ -366,6 +401,58 @@ export function useChatDriveFiles(
     } finally {
       isPicking.value = false
     }
+  }
+
+  /**
+   * Copies the files of a finished redirect Picker run (BES-495) and
+   * attaches them like a frame Picker pick: the progress chips use the
+   * names the result route read from Drive, and a file whose metadata could
+   * not be read shows as a generic Google Drive file.
+   */
+  async function importPickResult(pickId: string) {
+    if (isDriveBusy.value) {
+      return
+    }
+
+    const startedGeneration = generation
+
+    isPicking.value = true
+
+    let response: Awaited<ReturnType<typeof requestPickResult>>
+
+    try {
+      response = await requestPickResult(pickId)
+    } catch (exception) {
+      if (generation !== startedGeneration) {
+        return
+      }
+
+      const parsedException = parseError(exception)
+
+      useErrorMessage(
+        parsedException.message || 'Google Drive files could not be copied',
+        parsedException.why,
+      )
+
+      return
+    } finally {
+      isPicking.value = false
+    }
+
+    if (generation !== startedGeneration) {
+      return
+    }
+
+    setProgress(response.results.map((result): PickedDriveItem => {
+      const item = response.items.find(candidate => candidate.id === result.id)
+
+      return {
+        id: result.id,
+        name: item?.name ?? GOOGLE_DRIVE_UNNAMED_FILE,
+        mimeType: item?.mimeType ?? '',
+      }
+    }))
+    applyImportResults(response.results)
   }
 
   async function pickAgain(id: string) {
@@ -792,6 +879,7 @@ export function useChatDriveFiles(
     importingCount,
     isDriveBusy,
     isCheckingGoogleConnection: isCheckingConnection,
+    importPickResult,
     attachFromDrive,
     pickAgain,
     detectLinks,

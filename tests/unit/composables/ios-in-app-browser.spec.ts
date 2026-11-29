@@ -3,6 +3,7 @@ import {
   isExternalBrowserContext,
   isIosExternalBrowser,
   isIosInAppBrowser,
+  isIosInstalledApp,
 } from '../../../app/composables/ios-in-app-browser'
 
 const IPHONE_SAFARI_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like'
@@ -124,5 +125,40 @@ describe('ios-in-app-browser', () => {
     })
 
     expect(isExternalBrowserContext()).toBe(false)
+  })
+
+  it('detects the installed iPhone app by display mode', () => {
+    stubBrowser({
+      userAgent: IPHONE_SAFARI_UA,
+      displayModeStandalone: true,
+    })
+
+    expect(isIosInstalledApp()).toBe(true)
+  })
+
+  it('detects the installed iPhone app by the legacy standalone flag', () => {
+    stubBrowser({
+      userAgent: IPHONE_IN_APP_UA,
+      navigatorStandalone: true,
+    })
+
+    expect(isIosInstalledApp()).toBe(true)
+  })
+
+  it('is false in iPhone Safari outside the installed app', () => {
+    stubBrowser({ userAgent: IPHONE_SAFARI_UA })
+
+    expect(isIosInstalledApp()).toBe(false)
+  })
+
+  it('is false for an installed app on a non-iOS device', () => {
+    stubBrowser({
+      userAgent: DESKTOP_CHROME_UA,
+      platform: 'MacIntel',
+      maxTouchPoints: 0,
+      displayModeStandalone: true,
+    })
+
+    expect(isIosInstalledApp()).toBe(false)
   })
 })

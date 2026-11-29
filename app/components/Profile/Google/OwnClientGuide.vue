@@ -219,6 +219,15 @@
           Publishing the app on the Audience page (step 3) ends the 7-day
           expiry. The app stays unverified.
         </p>
+        <p data-testid="google-byo-guide-unverified-steps">
+          To continue past that screen, check that the developer email it
+          shows is the one you set on your consent screen. Then tap
+          <strong>Advanced</strong>, then
+          <strong>Go to your app name (unsafe)</strong>. On Google's next
+          screen, tick the access Besidka asks for and press
+          <strong>Continue</strong>. Back to Safety cancels and connects
+          nothing.
+        </p>
         <h4>If something fails</h4>
         <ul data-testid="google-byo-guide-failures">
           <li>
