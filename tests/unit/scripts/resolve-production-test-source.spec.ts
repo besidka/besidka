@@ -532,11 +532,11 @@ describe('preview-build.yml contract', () => {
     expectRunStep(
       'e2e',
       'Run all E2E tests',
-      'pnpm exec playwright test '
-      + '--shard=${{ matrix.shard }}/${{ strategy.job-total }}',
+      'node scripts/ci/e2e-shards.mjs '
+      + '${{ matrix.shard }}/${{ strategy.job-total }}',
     )
     expect(readJob('e2e').map(line => line.trim()))
-      .toContain('shard: [1, 2, 3, 4, 5, 6]')
+      .toContain('shard: [1, 2, 3, 4, 5, 6, 7, 8]')
   })
 
   it('never masks a failing test job', () => {

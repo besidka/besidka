@@ -3666,6 +3666,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/resolve-production-test-source.spec.ts'],
     },
     {
+      pattern: /^(scripts\/ci\/e2e-shards?(-weights)?\.mjs|tests\/e2e\/shard-weights\.json|tests\/unit\/scripts\/e2e-shards\.spec\.ts|\.github\/workflows\/(production|preview-build)\.yml)$/,
+      tests: ['tests/unit/scripts/e2e-shards.spec.ts'],
+    },
+    {
       pattern: /^(tests\/unit\/workflows\/preview-deploy\.spec\.ts|\.github\/workflows\/(preview-deploy|preview-cleanup|production|claude|claude-code-review|update|linear-docs-sync)\.yml|\.github\/actions\/[^/]+\/action\.yml)$/,
       tests: ['tests/unit/workflows/preview-deploy.spec.ts'],
     },
