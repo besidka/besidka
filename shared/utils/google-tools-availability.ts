@@ -49,7 +49,7 @@ export interface GoogleToolsAvailabilityInput {
  *    first;
  * 2. a model without tool calling;
  * 3. a provider tool that cannot be removed between steps (web search or Run
- *    code on direct Anthropic, search on Qwen) in a chat without Google
+ *    code on direct Anthropic) in a chat without Google
  *    data;
  * 4. a recipient that may not receive Google data. `recipientAllowed` is the
  *    send's own verdict (the server reads the user's keys for it); without

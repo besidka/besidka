@@ -636,7 +636,6 @@ describe('Google Drive tools', () => {
       const decide = async (input: {
         isAnthropicRoute: boolean
         tools?: never
-        providerOptions?: Record<string, unknown>
         holdsGoogleData?: boolean
       }) => {
         const google = await getGoogleSendTools({
@@ -646,7 +645,6 @@ describe('Google Drive tools', () => {
           providerToolsStayCallable: hasUnremovableProviderTool({
             isAnthropicRoute: input.isAnthropicRoute,
             tools: input.tools,
-            providerOptions: input.providerOptions,
           }),
           logger: { set: vi.fn() },
         })
@@ -656,10 +654,6 @@ describe('Google Drive tools', () => {
 
       expect(await decide({ isAnthropicRoute: true, tools: webSearch }))
         .toBe(0)
-      expect(await decide({
-        isAnthropicRoute: false,
-        providerOptions: { qwen: { enable_search: true } },
-      })).toBe(0)
       expect(await decide({ isAnthropicRoute: true })).toBe(3)
       expect(await decide({ isAnthropicRoute: false, tools: webSearch }))
         .toBe(3)

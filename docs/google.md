@@ -562,7 +562,7 @@ unknown and refused. Unknown, unverifiable or refused means no.
 | Model switch mid-chat | The same check, on the model of each send | The same error; the picker already marks the model |
 | Models that search the web by themselves | `decideGoogleDataRecipient` refuses a model id that searches on its own whatever tools the send declares, with the reason `searches-by-itself`, before the provider or gateway rule: a trailing `:online` (OpenRouter's web plugin on any model), `-search-preview` or `-search-api` in the id (OpenAI's search models, also through a gateway) and `sonar` as a word of the id (Perplexity: `sonar`, `perplexity/sonar-pro`, `sonar-reasoning-pro`; `claude-sonnet` is left alone). The catalogs have no flag for this (`supportsWebSearch` only says a search tool can be switched on, and a flagged chat removes those tools), so `SELF_SEARCHING_MODEL_PATTERNS` in `shared/utils/google-data-recipient.ts` is the check, tested per pattern. Not covered: a self-searching model under another name, a provider that turns search on by a request flag the catalog does not show, and a search backend a gateway adds behind a model id without one of these markers | The picker marks the model ("This model searches the web by itself, so your Google data could reach a search service."), and a send is refused with the fix "Pick the same model without its online or search variant, or a model from Anthropic, OpenAI or xAI that does not search by itself, or start a new chat." |
 | Gateway sends | `useGateway(..., { googleDataSafeguards: plan.gatewaySafeguards })`: true exactly in a flagged chat, false otherwise, so a user who only turned on `google.drive` or connected Drive keeps the request options of before | Nothing; the gateway applies its own setting. A Vercel 403 or `zdr_not_attested` on such a call becomes a Google-specific chat error in the stream (`googleSafeguardGatewayErrorOverride`: Hobby teams cannot request zero data retention, or the upstream key is not ZDR-attested). Title, the artifact bridge and deep research never send the safeguards on a gateway call (title skips gateways in a flagged chat; the bridge and research use direct keys only), so they cannot receive that error |
-| Google tools (`getGoogleSendTools`) | No candidate unless tool approvals and `google.drive` are active, and on a gateway only when the chat already holds Google data; with a candidate, no tool when the send would register no other function tool either (`toolCallingAllowed` of the send route, the predicate that already gates memory, Besidka and connector tools: false for a model without tool calling, a forced tool choice, exclusive native web search or image generation; logged as `googleTools: 'tool-calling-off'`); no tool when the chat holds no Google data yet and the send declares a provider-run tool that stays callable after a Google read (direct Anthropic with any provider tool, whose route keeps every declaration; a Qwen send with `enable_search`, a request flag for the whole send: `hasUnremovableProviderTool`); then `mayReceiveGoogleData` (the guard with the plan's gateway condition, and the Gemini key read only for a direct Gemini model), because a Google result would reach the model in the next step of the same send | No Google tool is offered; the "+" menu says in one sentence where the Drive tools work (section 13.2) |
+| Google tools (`getGoogleSendTools`) | No candidate unless tool approvals and `google.drive` are active, and on a gateway only when the chat already holds Google data; with a candidate, no tool when the send would register no other function tool either (`toolCallingAllowed` of the send route, the predicate that already gates memory, Besidka and connector tools: false for a model without tool calling, a forced tool choice, exclusive native web search or image generation; logged as `googleTools: 'tool-calling-off'`); no tool when the chat holds no Google data yet and the send declares a provider-run tool that stays callable after a Google read (direct Anthropic with any provider tool, whose route keeps every declaration; `hasUnremovableProviderTool`; Qwen is no longer covered, it may not receive Google data at all); then `mayReceiveGoogleData` (the guard with the plan's gateway condition, and the Gemini key read only for a direct Gemini model), because a Google result would reach the model in the next step of the same send | No Google tool is offered; the "+" menu says in one sentence where the Drive tools work (section 13.2) |
 | Title (`title.patch.ts`) | A refused direct provider, or any gateway, when `chatHoldsGoogleData` (flag, or a Google result in the loaded first message) | The fallback title built from the first message, with no model call |
 | Deep research (`chats/[slug]/research/index.post.ts`) | `chatHoldsGoogleData` over the loaded messages plus the send-start lookup of the new message; the research provider, before the user message is stored | The same 403 |
 | Artifact LLM bridge (`artifacts/[id]/complete.post.ts`) | The bridge model, when the artifact carries the derived mark (`artifacts.google_derived_at`), so a deleted origin chat changes nothing | The same 403, before the key and caps are used |
@@ -636,8 +636,7 @@ unknown and refused. Unknown, unverifiable or refused means no.
 - CLOSED by not offering the tools (13.2, built option (b)): provider-run
   tools that cannot be removed between the steps of a send. Direct Anthropic
   keeps every declaration (Anthropic rejects tool history without them, so
-  the step guard is skipped there) and Qwen's `enable_search` is a request
-  flag for the whole send, so a search or a code run could follow a Drive
+  the step guard is skipped there), so a search or a code run could follow a Drive
   read in the same send, with the file's text in the query and nobody asked
   (a read under a chat grant does not pause). A send that declares such a
   tool and whose chat holds no Google data registers no Google tool
@@ -2221,17 +2220,16 @@ register no other function tool (`toolCallingAllowed`, the route's predicate
 for memory, Besidka and connector tools: a model without tool calling, a
 forced tool choice, exclusive native web search or image generation),
 nothing when the chat holds no Google data and the send declares a provider-run tool that stays callable
-after a read (direct Anthropic with any provider tool, a Qwen send with
-`enable_search`; section 5.3, built option (b)), withholds all of them from a
+after a read (direct Anthropic with any provider tool; section 5.3, built option (b)), withholds all of them from a
 model that may not receive Google data, and `withGoogleSendTools` removes any
 other `google__` tool. The "+" menu says it in one sentence behind an info
 button on the Google Drive row (`GOOGLE_DRIVE_TOOLS_HINT`, a click-to-open
 note like Web search and Use memory, never an always-visible paragraph): the
 model can list and read the Drive files you picked, and save a Besidka file to
-Drive, each time you allow it; with Anthropic web search or Run code, with
-Qwen search, or in a gateway chat, attach a Drive file first. The wording
+Drive, each time you allow it; with Anthropic web search or Run code
+or in a gateway chat, attach a Drive file first. The wording
 follows the code: the save tool saves a Besidka file (it refuses a Drive
-copy), and the Anthropic and Qwen block applies only while the chat holds no
+copy), and the Anthropic block applies only while the chat holds no
 Google data yet (`hasUnremovableProviderTool` with `holdsGoogleData`), after
 which the send withholds those provider tools instead. The chat route also counts them as
 approval-gated tools (`isApprovalGatedToolName`), so a paused Google tool
@@ -3555,7 +3553,7 @@ server's `hasMeaningfulAssistantParts` in
 `server/utils/chats/persist-user-message.ts` is a whitelist and the part does
 not count, which matches the other notices. The second reason fires for the
 provider tools that cannot be removed between steps: Anthropic web search,
-Anthropic Run code and Qwen search (`hasUnremovableProviderTool`).
+and Anthropic Run code (`hasUnremovableProviderTool`).
 
 The model is told nothing: the part is dropped by the history sanitizer
 (`buildModelContextMessages` keeps text only), no reason text enters the
@@ -4964,7 +4962,7 @@ pure) is the one place that says why a send offers no Google tool. Inputs:
 2. `tool_calling_off`: no text; a model without tool calling gets no tools of
    any kind and the picker does not exist.
 3. `provider_tool_not_removable`: web search or Run code on direct Anthropic,
-   search on Qwen, in a chat without Google data.
+   in a chat without Google data.
 4. `model_may_not_receive_google_data`: the recipient is not on the data
    list.
 

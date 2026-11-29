@@ -302,9 +302,8 @@ export function useComposerGoogleTools(
       const tools = toValue(context.enabledTools)
       const hasNativeSearch = tools.includes('web_search')
       const providerToolsStayCallable
-        = (providerId === 'anthropic'
-          && (hasNativeSearch || tools.includes('code_execution')))
-        || (providerId === 'qwen' && hasNativeSearch)
+        = providerId === 'anthropic'
+          && (hasNativeSearch || tools.includes('code_execution'))
 
       return getGoogleToolsUnavailableReason({
         toolCalling: toValue(context.isToolCallingSupported),
