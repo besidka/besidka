@@ -432,8 +432,8 @@ Deleting sits on the existing `data:delete`.
   keys of an AI SDK `ToolSet` and these are `defineMcpTool` files, so the two
   registries never meet.
 - **`share_artifact`** takes `id`, a required `expiresInDays` (whole number,
-  1 to 30) and an optional `pinnedVersion`. It forces `storageAllowed` and
-  `bridgeAllowed` to false (neither is an input), sets `createdVia: 'mcp'`
+  1 to 30) and an optional `pinnedVersion`. It forces `bridgeAllowed` to
+  false (not an input; links never allow saved progress), sets `createdVia: 'mcp'`
   and the OAuth client id, so the owner's link list says the link was
   created by that connected app (`clientName`). It runs the deterministic
   `detectSharePii` over the shared version and returns the kinds as
@@ -1521,8 +1521,8 @@ and the design is in `docs/connectors.md` and `docs/skills.md` (section 11).
      is required, 1 to 30), is always `noindex` (the `/artifacts` route
      rule, no switch), returns the link as `https://<host>/artifacts/<token>`, and has the viewer storage and the LLM bridge switched off
      (neither is an input);
-   - at most 10 links a day per user can be created over MCP, on top of the
-     10 active links per artifact;
+   - the account share caps apply (10 new links in 24 hours across the app
+     and MCP together, 25 active, and 10 active per artifact);
    - the deterministic personal-data detectors run on the shared version and
      their kinds are returned as `warnings` (the model-based check would spend
      the key, so it is skipped), and the tool description says that anyone

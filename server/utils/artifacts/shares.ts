@@ -591,9 +591,8 @@ export async function createArtifactShare(
       }),
       now,
     ) ?? createError({
-      message: 'Too many public links were created at once',
-      status: 429,
-      code: ARTIFACT_SHARE_DAILY_LIMIT_CODE,
+      message: 'The link could not be created right now',
+      status: 409,
       why: 'Another link was created at the same time',
       fix: 'Try again in a moment',
     })
