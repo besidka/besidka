@@ -226,6 +226,7 @@
 import type { LabsFeature } from '#shared/types/features.d'
 import type { FeatureKeyKind } from '#shared/utils/features/registry'
 import { parseError } from 'evlog'
+import { GOOGLE_BYO_CLIENT_REMOVING_FLAGS } from '#shared/utils/google-byo'
 import { GOOGLE_KEYS_TAB_PATH } from '#shared/utils/google-connectors'
 import BesidkaToolPermissions from '~/components/Profile/BesidkaTools/Permissions.vue'
 import {
@@ -395,6 +396,29 @@ function setOverride(flag: string, value: boolean | null) {
   optInOverrides.value = next
 }
 
+async function confirmOwnClientRemoval(
+  feature: LabsFeature,
+): Promise<boolean> {
+  if (
+    !GOOGLE_BYO_CLIENT_REMOVING_FLAGS.includes(feature.key)
+    || googleConnection.value?.byo?.hasClient !== true
+  ) {
+    return true
+  }
+
+  const result = await useConfirm({
+    text: `Turn off ${feature.title}?`,
+    subtitle: 'Your saved Google OAuth client will be deleted and Besidka '
+      + 'removes its access at Google. To use it again, you will enter the '
+      + 'client ID and secret again.',
+    alert: true,
+    actions: ['Turn off'],
+    labelDecline: 'Cancel',
+  })
+
+  return !!result
+}
+
 async function toggleOptIn(feature: LabsFeature, event: Event) {
   if (isSaving(feature.key) || getOffAncestors(feature).length > 0) {
     restoreCheckbox(event, isChecked(feature))
@@ -403,6 +427,12 @@ async function toggleOptIn(feature: LabsFeature, event: Event) {
   }
 
   const optedIn = !isChecked(feature)
+
+  if (!optedIn && !await confirmOwnClientRemoval(feature)) {
+    restoreCheckbox(event, true)
+
+    return
+  }
 
   savingFlags.value = [...savingFlags.value, feature.key]
   setOverride(feature.key, optedIn)

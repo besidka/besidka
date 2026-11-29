@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { and, eq } from 'drizzle-orm'
+import { GOOGLE_DRIVE_LIST_TOOL_NAME, GOOGLE_DRIVE_READ_TOOL_NAME, GOOGLE_DRIVE_SAVE_TOOL_NAME } from '#shared/utils/google-drive-tools'
+import { GOOGLE_TOOL_CATALOG } from '#shared/utils/google-tool-catalog'
 import * as schema from '~~/server/db/schema'
+import { loadGoogleToolPermissionModes } from '~~/server/utils/google/tool-permissions'
 import {
   createMemoryExtractionTestDb,
   seedUser,
@@ -635,17 +638,38 @@ describe('Google bring-your-own client routes', () => {
       expect(await storedClientRows()).toEqual([])
     })
 
-    it('keeps the connection when only the secret is rotated', async () => {
+    it('ends the connection and clears the grants when only the secret '
+      + 'changes', async () => {
       await saveClient()
       await connectByo()
-      await saveClient(BYO_CLIENT_ID, 'test-rotated-secret-value-0123456')
+      await seedPermissionRows()
 
+      const result = await saveClient(
+        BYO_CLIENT_ID,
+        'test-rotated-secret-value-0123456',
+      )
       const [row] = await storedClientRows()
 
+      expect(result.connectionEnded).toBe(true)
       expect(JSON.parse(fakeDecrypt(row!.apiKey)).clientSecret)
         .toBe('test-rotated-secret-value-0123456')
+      expect(await connectionRow('byo')).toBeNull()
+      expect(revokedTokens()).toEqual([`refresh-${BYO_CLIENT_ID}`])
+      expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
+    })
+
+    it('keeps the connection and the grants when the same pair is saved '
+      + 'again', async () => {
+      await saveClient()
+      await connectByo()
+      await seedPermissionRows()
+
+      const result = await saveClient()
+
+      expect(result.connectionEnded).toBe(false)
       expect((await connectionRow('byo'))!.status).toBe('active')
       expect(google.revokeRequests()).toHaveLength(0)
+      expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
     })
 
     it('ends the connection first when another client replaces it',
@@ -695,6 +719,115 @@ describe('Google bring-your-own client routes', () => {
       expect(revokedTokens()).toEqual([`refresh-${BYO_CLIENT_ID}`])
       expect(await connectionRow('byo')).toBeNull()
       expect(await storedClientRows()).toEqual([])
+    })
+
+    it('turns every Google Always allow back to ask when a client is '
+      + 'deleted with no connection', async () => {
+      await saveClient()
+      const toolNames = new Set<string>([
+        ...GOOGLE_TOOL_CATALOG.map(tool => tool.name),
+        GOOGLE_DRIVE_LIST_TOOL_NAME,
+        GOOGLE_DRIVE_READ_TOOL_NAME,
+        GOOGLE_DRIVE_SAVE_TOOL_NAME,
+        'list_files',
+      ])
+
+      await testDb.db.insert(schema.besidkaToolPermissions).values(
+        [...toolNames].map((toolName) => {
+          return { userId, toolName, mode: 'allow' as const }
+        }),
+      )
+
+      const { result } = await call('remove')
+
+      expect(result).toMatchObject({ deleted: true, connectionEnded: false })
+      expect(await connectionRow('byo')).toBeNull()
+      expect(await storedClientRows()).toEqual([])
+      expect(await permissionRows()).toEqual(['list_files:allow'])
+      expect((await loadGoogleToolPermissionModes(userId, testDb.db)).size)
+        .toBe(0)
+    })
+
+    it('turns the grants back to ask when a client with a connection is '
+      + 'deleted', async () => {
+      await saveClient()
+      await connectByo()
+      await seedPermissionRows()
+
+      await call('remove')
+
+      expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
+    })
+
+    it('still clears leftover grants when there is no client and no '
+      + 'connection, and answers 404', async () => {
+      await seedPermissionRows()
+
+      expect((await failureOf(call('remove'))).status).toBe(404)
+      expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
+    })
+
+    describe('removing the client as a whole', () => {
+      async function removeClient() {
+        const { removeGoogleByoClient } = await import(
+          '~~/server/utils/google/connection'
+        )
+
+        return removeGoogleByoClient({
+          db: testDb.db,
+          userId,
+          logger: { set: () => {} },
+        })
+      }
+
+      it('ends the connection, deletes the client and clears the grants',
+        async () => {
+          await saveClient()
+          await connectByo()
+          await seedPermissionRows()
+
+          expect(await removeClient()).toEqual({
+            deleted: true,
+            connectionEnded: true,
+            revoked: true,
+          })
+          expect(revokedTokens()).toEqual([`refresh-${BYO_CLIENT_ID}`])
+          expect(await connectionRow('byo')).toBeNull()
+          expect(await storedClientRows()).toEqual([])
+          expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
+        })
+
+      it('is a no-op that still clears grants when repeated', async () => {
+        await saveClient()
+        await connectByo()
+        await removeClient()
+        await seedPermissionRows()
+
+        expect(await removeClient()).toEqual({
+          deleted: false,
+          connectionEnded: false,
+          revoked: false,
+        })
+        expect(google.revokeRequests()).toHaveLength(1)
+        expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
+      })
+
+      it('keeps the client when the connection cannot be read', async () => {
+        await saveClient()
+        await connectByo()
+
+        const select = vi.spyOn(testDb.db, 'select')
+
+        select.mockImplementationOnce(() => {
+          throw new Error('D1 unavailable')
+        })
+
+        await expect(removeClient()).rejects.toThrow('D1 unavailable')
+        select.mockRestore()
+
+        expect(await storedClientRows()).toHaveLength(1)
+        expect((await connectionRow('byo'))!.status).toBe('active')
+      })
     })
 
     it('answers 404 when nothing is saved', async () => {

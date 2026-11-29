@@ -1,3 +1,4 @@
+import { getFeatureDefinition } from '#shared/utils/features/registry'
 import {
   getCapabilityScopes,
   isCapabilityAllowedForClient,
@@ -7,6 +8,28 @@ import type { GoogleCapability, GoogleScope } from '#shared/utils/google-scopes'
 export const GOOGLE_BYO_FEATURE_FLAG = 'google.byo'
 export const GOOGLE_GMAIL_FEATURE_FLAG = 'google.gmail'
 export const GOOGLE_CALENDAR_FEATURE_FLAG = 'google.calendar'
+
+function collectFeatureChain(flag: string): string[] {
+  const chain: string[] = []
+  let definition = getFeatureDefinition(flag)
+
+  while (definition) {
+    chain.unshift(definition.key)
+    definition = definition.parent
+      ? getFeatureDefinition(definition.parent)
+      : undefined
+  }
+
+  return chain
+}
+
+/**
+ * The flags whose opt-out removes the user's own Google client: the own
+ * client flag and every ancestor of it in the feature registry. Turning
+ * any of them off ends the connection and deletes the stored client.
+ */
+export const GOOGLE_BYO_CLIENT_REMOVING_FLAGS: readonly string[]
+  = collectFeatureChain(GOOGLE_BYO_FEATURE_FLAG)
 
 export const GOOGLE_BYO_KEY_PROVIDER = 'google-oauth-client'
 

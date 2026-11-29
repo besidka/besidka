@@ -122,16 +122,18 @@ export async function hasStoredGoogleByoClient(
 }
 
 /**
- * Whether saving `clientId` replaces a stored client with another one: a
- * different client id, or a stored value that can no longer be read. The
- * caller then ends the connection made with the old client before saving,
- * because its refresh token belongs to that client. A secret-only rotation
- * of the same client keeps the connection.
+ * Whether saving these credentials changes the stored client: a different
+ * client id, a different client secret, or a stored value that can no
+ * longer be read. The caller then ends the connection made with the old
+ * client and clears its Always allow grants before saving, because the
+ * refresh token belongs to that client and a new secret is a new trust
+ * decision. Saving the same pair again changes nothing. Nothing is logged
+ * from the compared values.
  */
-export async function isGoogleByoClientReplacement(
+export async function isGoogleByoClientChange(
   db: DbClient,
   userId: number,
-  clientId: string,
+  credentials: GoogleByoClientCredentials,
 ): Promise<boolean> {
   if (!await hasStoredGoogleByoClient(db, userId)) {
     return false
@@ -139,7 +141,8 @@ export async function isGoogleByoClientReplacement(
 
   const previous = await readGoogleByoClient(db, userId)
 
-  return previous?.clientId !== clientId
+  return previous?.clientId !== credentials.clientId
+    || previous?.clientSecret !== credentials.clientSecret
 }
 
 /**

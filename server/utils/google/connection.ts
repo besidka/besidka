@@ -8,6 +8,7 @@ import {
 } from '~~/server/utils/connectors/oauth-client'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { deleteGoogleByoClient } from '~~/server/utils/google/byo-client'
 import { deleteGoogleDerivedFiles } from '~~/server/utils/google/access-ended'
 import {
   clearGoogleAlwaysAllow,
@@ -442,6 +443,10 @@ export async function disconnectGoogleConnection(input: {
   )
 
   if (!revocation.connectionId) {
+    if (clientMode === 'byo') {
+      await clearGoogleAlwaysAllow(userId, logger, db)
+    }
+
     return {
       disconnected: false,
       revoked: false,
@@ -501,5 +506,48 @@ export async function disconnectGoogleConnection(input: {
     revoked,
     filesDeleted,
     filesPending: !complete,
+  }
+}
+
+export interface GoogleByoClientRemovalResult {
+  deleted: boolean
+  connectionEnded: boolean
+  revoked: boolean
+}
+
+/**
+ * Removes everything the own Google client left: the connection ends
+ * first (revoked at Google on a best-effort basis, tokens cleared, Always
+ * allow grants back to Needs approval, Google copies cleaned up), then the
+ * stored client is deleted, then the grants are cleared once more so none
+ * survives a connect that raced the removal. Safe to repeat: with no
+ * client and no connection it only clears leftover grants. If the
+ * connection cannot be read, it throws and the client stays, so no live
+ * token is ever left without its client.
+ */
+export async function removeGoogleByoClient(input: {
+  db: DbClient
+  userId: number
+  logger: LoggerLike
+  storage?: FileStorage
+  fetchOptions?: GoogleFetchOptions
+}): Promise<GoogleByoClientRemovalResult> {
+  const { db, userId, logger } = input
+  const disconnection = await disconnectGoogleConnection({
+    db,
+    userId,
+    clientMode: 'byo',
+    logger,
+    storage: input.storage,
+    fetchOptions: input.fetchOptions,
+  })
+  const deleted = await deleteGoogleByoClient(db, userId)
+
+  await clearGoogleAlwaysAllow(userId, logger, db)
+
+  return {
+    deleted,
+    connectionEnded: disconnection.disconnected,
+    revoked: disconnection.revoked,
   }
 }

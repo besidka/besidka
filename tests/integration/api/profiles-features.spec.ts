@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   headers: {} as Record<string, string>,
   body: {} as unknown,
   db: null as unknown,
+  removeGoogleByoClient: vi.fn(),
 }))
 
 vi.mock('nuxt/server', () => ({
@@ -47,6 +48,10 @@ vi.mock('~~/server/utils/features/evaluate', async (importOriginal) => {
     loadUserFeatureState: mocks.loadUserFeatureState,
   }
 })
+
+vi.mock('~~/server/utils/google/connection', () => ({
+  removeGoogleByoClient: mocks.removeGoogleByoClient,
+}))
 
 vi.mock('~~/server/utils/logging/request-logger', () => ({
   useRequestLogger: () => mocks.logger,
@@ -159,6 +164,11 @@ describe('profile features routes', () => {
     })
     mocks.loadUserFeatureState.mockReset().mockResolvedValue(createUserState())
     mocks.logger.set.mockReset()
+    mocks.removeGoogleByoClient.mockReset().mockResolvedValue({
+      deleted: true,
+      connectionEnded: true,
+      revoked: true,
+    })
     mocks.assertNotCrossSiteRequest.mockReset()
     mocks.routerParams = { flag: 'artifacts.llm-bridge' }
     mocks.headers = {}
@@ -499,6 +509,87 @@ describe('profile features routes', () => {
           optedInAt: Math.floor(optedInAt.getTime() / 1000),
           optedOutAt: null,
         })
+      })
+  })
+
+  describe('own Google client removal on opt-out', () => {
+    function batchCount(): number {
+      return (mocks.db as ReturnType<typeof createFakeDb>).batch.mock.calls
+        .length
+    }
+
+    it.each(['google.byo', 'google.drive'])(
+      'removes the own client after stamping the opt-out of %s',
+      async (flag) => {
+        let batchesWhenRemoved = 0
+
+        mocks.routerParams = { flag }
+        mocks.body = { optedIn: false }
+        mocks.removeGoogleByoClient.mockImplementation(async () => {
+          batchesWhenRemoved = batchCount()
+
+          return { deleted: true, connectionEnded: true, revoked: true }
+        })
+
+        const result = await callRoute('[flag]/opt-in.post.ts')
+
+        expect(result).toMatchObject({ flag, optedIn: false })
+        expect(batchesWhenRemoved).toBe(1)
+        expect(mocks.removeGoogleByoClient).toHaveBeenCalledTimes(1)
+        expect(mocks.removeGoogleByoClient).toHaveBeenCalledWith({
+          db: mocks.db,
+          userId: 7,
+          logger: mocks.logger,
+        })
+      },
+    )
+
+    it('is safe to repeat when the client is already gone', async () => {
+      mocks.routerParams = { flag: 'google.byo' }
+      mocks.body = { optedIn: false }
+      mocks.removeGoogleByoClient.mockResolvedValue({
+        deleted: false,
+        connectionEnded: false,
+        revoked: false,
+      })
+
+      await callRoute('[flag]/opt-in.post.ts')
+      await callRoute('[flag]/opt-in.post.ts')
+
+      expect(mocks.removeGoogleByoClient).toHaveBeenCalledTimes(2)
+      expect(batchCount()).toBe(2)
+    })
+
+    it.each([
+      ['google.gmail', false],
+      ['google.calendar', false],
+      ['google.byo', true],
+      ['google.drive', true],
+    ])('does nothing to the client for %s with optedIn %s', async (
+      flag,
+      optedIn,
+    ) => {
+      mocks.routerParams = { flag }
+      mocks.body = { optedIn }
+
+      await callRoute('[flag]/opt-in.post.ts')
+
+      expect(mocks.removeGoogleByoClient).not.toHaveBeenCalled()
+    })
+
+    it('answers 503 and keeps the stored opt-out when removal fails',
+      async () => {
+        mocks.routerParams = { flag: 'google.byo' }
+        mocks.body = { optedIn: false }
+        mocks.removeGoogleByoClient.mockRejectedValue(new Error('D1 down'))
+
+        await expect(callRoute('[flag]/opt-in.post.ts')).rejects.toMatchObject({
+          status: 503,
+          fix: 'Turn it off again to finish removing your own Google client',
+        })
+
+        expect(batchCount()).toBe(1)
+        expect(mocks.loadUserFeatureState).not.toHaveBeenCalled()
       })
   })
 

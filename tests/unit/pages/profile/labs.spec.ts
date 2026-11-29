@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   openPanel: vi.fn(),
   navigateTo: vi.fn(),
   refreshGoogle: vi.fn(),
+  confirm: vi.fn(),
 }))
 
 const connectorsActive = ref<boolean>(false)
@@ -29,6 +30,7 @@ mockNuxtImport('useFeature', () => {
   }))
 })
 mockNuxtImport('$fetch', () => mocks.fetch)
+mockNuxtImport('useConfirm', () => mocks.confirm)
 mockNuxtImport('useErrorMessage', () => mocks.error)
 mockNuxtImport('navigateTo', () => mocks.navigateTo)
 mockNuxtImport('useGoogleConnection', () => {
@@ -120,6 +122,7 @@ describe('profile labs page', () => {
     mocks.openPanel.mockReset()
     mocks.navigateTo.mockReset().mockResolvedValue(undefined)
     mocks.refreshGoogle.mockReset().mockResolvedValue(undefined)
+    mocks.confirm.mockReset().mockResolvedValue({ label: 'Turn off', index: 0 })
     googleConnection.value = null
     connectorsActive.value = false
   })
@@ -493,6 +496,110 @@ describe('profile labs page', () => {
 
           expect(withoutData.find(missingClient).exists()).toBe(false)
         })
+
+      describe('removal confirmation', () => {
+        const driveToggle = '[data-testid="labs-toggle-google.drive"]'
+        const byoToggle = '[data-testid="labs-toggle-google.byo"]'
+        const enabledFeatures = [
+          { ...drive, optedIn: true, active: true },
+          { ...ownClient, optedIn: true, active: true },
+          { ...gmail, optedIn: true, active: true },
+        ]
+
+        beforeEach(() => {
+          googleConnection.value = { byo: { hasClient: true } }
+        })
+
+        it.each([
+          ['google.byo', byoToggle, 'Your own Google client'],
+          ['google.drive', driveToggle, 'Google Drive'],
+        ])('asks before turning off %s with a saved client', async (
+          flag,
+          selector,
+          title,
+        ) => {
+          const wrapper = await mountPage({ features: enabledFeatures })
+
+          await wrapper.get(selector).setValue(false)
+          await flushPromises()
+
+          expect(mocks.confirm).toHaveBeenCalledTimes(1)
+          expect(mocks.confirm).toHaveBeenCalledWith({
+            text: `Turn off ${title}?`,
+            subtitle: 'Your saved Google OAuth client will be deleted and '
+              + 'Besidka removes its access at Google. To use it again, you '
+              + 'will enter the client ID and secret again.',
+            alert: true,
+            actions: ['Turn off'],
+            labelDecline: 'Cancel',
+          })
+          expect(savedKeys()).toEqual([
+            `/api/v1/profiles/features/${flag}/opt-in`,
+          ])
+          expect(mocks.fetch.mock.calls[0]?.[1]).toMatchObject({
+            body: { optedIn: false },
+          })
+        })
+
+        it('sends nothing and restores the checkbox when declined',
+          async () => {
+            mocks.confirm.mockResolvedValue(null)
+
+            const wrapper = await mountPage({ features: enabledFeatures })
+
+            await wrapper.get(byoToggle).setValue(false)
+            await flushPromises()
+
+            expect(mocks.confirm).toHaveBeenCalledTimes(1)
+            expect(mocks.fetch).not.toHaveBeenCalled()
+            expect(
+              (wrapper.get(byoToggle).element as HTMLInputElement).checked,
+            ).toBe(true)
+          })
+
+        it('does not ask without a saved client', async () => {
+          googleConnection.value = { byo: { hasClient: false } }
+
+          const wrapper = await mountPage({ features: enabledFeatures })
+
+          await wrapper.get(byoToggle).setValue(false)
+          await flushPromises()
+
+          expect(mocks.confirm).not.toHaveBeenCalled()
+          expect(savedKeys()).toEqual([
+            '/api/v1/profiles/features/google.byo/opt-in',
+          ])
+        })
+
+        it('does not ask when turning on', async () => {
+          const wrapper = await mountPage({
+            features: [
+              { ...drive, optedIn: true, active: true },
+              { ...ownClient, optedIn: false, active: false },
+            ],
+          })
+
+          await wrapper.get(byoToggle).setValue(true)
+          await flushPromises()
+
+          expect(mocks.confirm).not.toHaveBeenCalled()
+          expect(savedKeys()).toEqual([
+            '/api/v1/profiles/features/google.byo/opt-in',
+          ])
+        })
+
+        it('does not ask for a feature below the own client', async () => {
+          const wrapper = await mountPage({ features: enabledFeatures })
+
+          await wrapper.get(gmailToggle).setValue(false)
+          await flushPromises()
+
+          expect(mocks.confirm).not.toHaveBeenCalled()
+          expect(savedKeys()).toEqual([
+            '/api/v1/profiles/features/google.gmail/opt-in',
+          ])
+        })
+      })
 
       it('hides while the own client opt-in is off', async () => {
         googleConnection.value = { byo: { hasClient: false } }
