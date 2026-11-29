@@ -49,10 +49,13 @@ note (section 21). Still open:
   and BES-478 (the own client opening to users through rollout).
 - iOS Safari and installed PWA checks (sections 3 and 12.9). BES-483: the
   Picker after a reconnect in the iOS PWA. The profile-scope cause was
-  refuted by the owner's check on 2026-11-29 (BES-495): the installed app
-  now shows a hint and an `installed-app` message instead of leaving the user
-  on Google's error page, and whether the installed app can work at all is
-  NOT VERIFIED (section 12.17).
+  refuted by the owner's check on 2026-11-29 (BES-495). Verified in the iOS
+  Simulator the same day: Google's frame first shows "Allow Google access to
+  your necessary cookies" in Safari and in the installed app, and after the
+  user taps Allow cookies the Picker lists files and a pick imports, also in
+  the installed app. The 20 s load timer used to close the Picker on that
+  screen; it now only shows the standard info message and leaves the Picker
+  open (section 12.17).
 - DECIDED (owner, 2026-11-28): no stricter injection mitigation for Always
   allow. The grant wins and users carry the risk (section 17.7).
 - A live check that Word, Excel and CSV exports work for created files
@@ -3153,8 +3156,8 @@ by disconnecting, connecting again and opening the Picker in the iOS PWA.
   (z-index 1000 and 1001 in the Chromium run above), clear of the status bar
   and the right safe area; Escape on the document (ignored while an input
   method is composing, and not passed on to other Escape handlers); Google's
-  documented `Action.ERROR`; a failure of `setVisible`; and the existing 20 s
-  load and idle timers. Every way out also removes any `.picker-dialog-bg` or
+  documented `Action.ERROR`; a failure of `setVisible`; and the idle timer
+  (since 2026-11-29 the 20 s load timer no longer closes it, see below). Every way out also removes any `.picker-dialog-bg` or
   `.picker-dialog` node this pick added that `dispose()` left in the body
   (nodes that were there before the pick are kept); that WebKit's `dispose()`
   can leave nodes is NOT VERIFIED, the sweep is a safeguard. Escape pressed
@@ -3200,54 +3203,76 @@ the fix.
   navigation instead of an iframe. It is documented for desktop and mobile
   apps only.
 
-**Working inference (not documented).** WebKit blocks third-party cookies in
-frames, and the home-screen app has its own cookie jar, so Google's frame has
-no Google session there and Google shows its own "Can't access your Google
-Account" page. This fits the owner's report and the Chromium reproduction
-above, and Google's error page still posts no callback, so the page cannot
-detect it.
+**Simulator verification (2026-11-29).** Run in the iOS Simulator against the
+preview `pr-1171`, in the installed home-screen app and in Safari:
 
-**What Besidka does now.** The Picker is not blocked in the installed app,
-because it may work for some sessions. Inside the installed iPhone app only
-(`isIosInstalledApp()` in `app/composables/ios-in-app-browser.ts`: an iOS
-device in standalone display mode), `showPicker` does two extra things:
+- Google's frame first shows its own screen "Allow Google access to your
+  necessary cookies" with an "Allow cookies" button (the Storage Access API
+  prompt), in Safari and in the installed app.
+- After the user taps Allow cookies the Picker lists files, and a pick
+  imports, also in the installed app.
+- While that screen shows, Google's frame sends no `LOADED` callback. The old
+  20 s load timer therefore closed the Picker on the Allow screen, before most
+  users could tap the button.
+- "Can't access your Google Account", with no Allow button, means the frame
+  has storage access but there is no Google sign-in in that browser or app
+  (cookie jar). It also sends no callback.
+- Safari and the installed app have separate cookie jars. iOS copies Safari's
+  cookies once, when the app is added to the home screen.
 
-- It mounts a hint bar with the close button and the same lifetime: fixed at
-  the bottom, above Google's nodes (`z-[2147483647]`), clear of the safe
-  areas and of the close button at the top, `role="status"` so screen readers
-  announce it,
-  `js-google-picker-installed-app-hint`, built with `createElement` and
-  `textContent`. It is dismissible with Hide so it never blocks Google's own
-  buttons; Hide removes only the bar, and the picker and the close button
-  stay. Text: "Google says it can't access your account? The
-  installed app can't share your Google sign-in. Close this, pick the files in
-  Safari at <host>, and attach them here from Files." `<host>` is
-  `window.location.host` when the Picker opens (`buildInstalledAppHint`), so a
-  preview or self-hosted instance never sends the user to production, which is
-  a different deployment and account. Every way out of the Picker removes it.
-- Two results change. The Besidka close button and the 20 s load timer answer
-  the new `GooglePickerFailure` code `installed-app` (message "Google Drive's
-  picker may not work in the installed app"; reason "If Google said it can't
-  access your Google Account, open <host> in Safari and pick the files
-  there. They are saved to your Besidka files, so you can attach them here
-  from Files.", built by `buildInstalledAppWhy` with the same host) instead of a
-  cancel and `not-signed-in`. Escape, Google's own
-  Cancel, a pick, a Google error and the idle timer stay as before.
+The earlier working inference in this section, that the installed app
+cannot share the Google sign-in and the Picker therefore cannot work there,
+was WRONG: the Picker works in the installed app once the user allows
+cookies and the app's own jar holds a Google sign-in. The fix for a missing
+sign-in is to sign in to Google inside the app, which the connect flow does
+(Disconnect, then Connect again in the app).
+
+**What Besidka does now.** `showPicker` never closes the Picker on its own
+because of a missing callback, in every context (installed iPhone app, per
+`isIosInstalledApp()` in `app/composables/ios-in-app-browser.ts`, and normal
+browsers):
+
+- When the 20 s load timer fires without `LOADED`, it shows the standard info
+  message (`useInfoMessage`, the same layer as every other message, at the
+  top) and leaves the Picker open. Only the user closes it: Besidka's close
+  button, Escape or Google's Cancel. Title: "Google Drive needs one more
+  step". Description in the installed app: "Google asks to allow cookies? Tap
+  Allow cookies. Google says it can't access your account? Disconnect Google
+  Drive on the Connectors page, then Connect it again in this app." In other
+  browsers: "Google asks to allow cookies? Tap Allow cookies. Google says it
+  can't access your account? Sign in to Google in this browser, then try
+  again." The message auto-dismisses after 10 s like every standard message
+  (the API offers no longer or sticky duration) and has its own close X.
+  It is dismissed on `LOADED` and on every exit of the Picker.
+- While the Picker is open `<html>` carries `js-google-picker-open`
+  (added before `setVisible`, removed in `finish` on every exit). One rule in
+  `main.css` raises `.js-messages` to `z-index: 1002` in that state, because
+  the message layer is `z-[70]` and Google's nodes sit at 1000
+  (`.picker-dialog-bg`) and 1001 (`.picker-dialog`), so the message would
+  otherwise render behind the Picker. Below `sm` the rule also moves the
+  message below the close button (`top` = the close button's safe-area top
+  plus 2.75rem), because the close button uses `z-[2147483647]` and would
+  cover the message's X on a full-width message. The layer is unchanged when
+  no Picker is open.
+- Besidka's close button before `LOADED` answers the same guidance:
+  `installed-app` in the installed app, `not-signed-in` in a browser, both
+  with message "Google Drive needs one more step" and the description above
+  as `why`. After `LOADED` a close is a plain `{ status: 'canceled' }` in
+  every context, which also removes the false "may not work" toast after a
+  working pick. Escape, Google's own Cancel, a pick, a Google error and the
+  15 minute idle timer (started on `LOADED`) are unchanged.
 
 The callers (`useGoogleDriveLibrary`, `useChatDriveFiles`) show `installed-app`
-with `useInfoMessage`, not `useErrorMessage`, because the user may only have
-closed a working Picker. Outside the installed app nothing changes. Files
-picked in Safari are copied into the user's Besidka files, so they show up in
+with `useInfoMessage` and `not-signed-in` with `useErrorMessage`. Files picked
+in Safari are still copied into the user's Besidka files, so they show up in
 the file manager of the installed app (section 12.12).
 
 **NOT VERIFIED:**
 
-- whether the Picker ever works in the installed app (the 2026-11-28 imports
-  may have come from Safari);
-- whether the Picker in Safari works when the browser holds a Google session;
-- whether `requestStorageAccess` called in Google's frame could succeed in a
-  standalone app (the frame is Google's, so Besidka cannot call it, and
-  WebKit may refuse it there).
+- whether `LOADED` arrives after the user taps Allow cookies (the Picker
+  listed files in the Simulator; the callback itself was not logged);
+- whether the user remembers the one-time Allow cookies choice across app
+  launches.
 
 **Open option: Google's redirect Picker.** `trigger_onepick=true` is a
 top-level navigation to Google and back, so it would round-trip inside the

@@ -1332,3 +1332,13 @@ div:focus-visible:not([role="region"]) {
     display: none;
   }
 }
+
+html.js-google-picker-open .js-messages {
+  z-index: 1002;
+}
+
+@media (width < 40rem) {
+  html.js-google-picker-open .js-messages {
+    top: calc(max(0.75rem, env(safe-area-inset-top)) + 2.75rem);
+  }
+}

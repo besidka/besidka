@@ -544,32 +544,17 @@ const GOOGLE_PICKER_CLOSE_CLASSES = [
   'top-[max(0.75rem,env(safe-area-inset-top))]',
   'z-[2147483647]',
 ].join(' ')
-const GOOGLE_PICKER_INSTALLED_APP_HINT_CLASSES = [
-  'js-google-picker-installed-app-hint fixed flex items-center gap-2',
-  'rounded-box border border-base-300 bg-base-100 p-3 text-xs',
-  'leading-snug text-base-content',
-  'shadow-lg',
-  'left-[max(0.75rem,env(safe-area-inset-left))]',
-  'right-[max(0.75rem,env(safe-area-inset-right))]',
-  'bottom-[max(0.75rem,env(safe-area-inset-bottom))]',
-  'z-[2147483647]',
-].join(' ')
-const GOOGLE_PICKER_INSTALLED_APP_HINT_TEXT_CLASSES = 'min-w-0 flex-1'
-const GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_CLASSES
-  = 'btn btn-ghost btn-sm min-h-11 shrink-0'
-const GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_LABEL = 'Hide'
-function buildInstalledAppHint(host: string): string {
-  return 'Google says it can\'t access your account? The installed app '
-    + 'can\'t share your Google sign-in. Close this, pick the files in '
-    + `Safari at ${host}, and attach them here from Files.`
-}
-const GOOGLE_PICKER_INSTALLED_APP_MESSAGE
-  = 'Google Drive\'s picker may not work in the installed app'
-function buildInstalledAppWhy(host: string): string {
-  return 'If Google said it can\'t access your Google Account, open '
-    + `${host} in Safari and pick the files there. They are saved to your `
-    + 'Besidka files, so you can attach them here from Files.'
-}
+const GOOGLE_PICKER_GUIDANCE_MESSAGE = 'Google Drive needs one more step'
+const GOOGLE_PICKER_COOKIES_GUIDANCE
+  = 'Google asks to allow cookies? Tap Allow cookies.'
+const GOOGLE_PICKER_INSTALLED_APP_GUIDANCE
+  = `${GOOGLE_PICKER_COOKIES_GUIDANCE} Google says it can't access your `
+    + 'account? Disconnect Google Drive on the Connectors page, then Connect '
+    + 'it again in this app.'
+const GOOGLE_PICKER_BROWSER_GUIDANCE
+  = `${GOOGLE_PICKER_COOKIES_GUIDANCE} Google says it can't access your `
+    + 'account? Sign in to Google in this browser, then try again.'
+const GOOGLE_PICKER_OPEN_CLASS = 'js-google-picker-open'
 const GOOGLE_PICKER_LEFTOVER_SELECTOR = '.picker-dialog-bg, .picker-dialog'
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 
@@ -620,40 +605,31 @@ function mountCloseButton(onClose: () => void): () => void {
   }
 }
 
-function mountInstalledAppHint(): () => void {
-  const hint = document.createElement('div')
-  const text = document.createElement('p')
-  const hideButton = document.createElement('button')
-
-  hint.className = GOOGLE_PICKER_INSTALLED_APP_HINT_CLASSES
-  hint.setAttribute('role', 'status')
-  hint.dataset.testid = 'google-picker-installed-app-hint'
-  text.className = GOOGLE_PICKER_INSTALLED_APP_HINT_TEXT_CLASSES
-  text.textContent = buildInstalledAppHint(window.location.host)
-  hideButton.type = 'button'
-  hideButton.className = GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_CLASSES
-  hideButton.textContent = GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_LABEL
-  hideButton.dataset.testid = 'google-picker-installed-app-hint-hide'
-  hint.appendChild(text)
-  hint.appendChild(hideButton)
-
-  function hide() {
-    hideButton.removeEventListener('click', hide)
-    hint.remove()
-  }
-
-  hideButton.addEventListener('click', hide)
-  document.body.appendChild(hint)
-
-  return hide
+function readGuidance(isInstalledApp: boolean): string {
+  return isInstalledApp
+    ? GOOGLE_PICKER_INSTALLED_APP_GUIDANCE
+    : GOOGLE_PICKER_BROWSER_GUIDANCE
 }
 
-function toInstalledAppFailure(): GooglePickerResult {
+function toGuidanceFailure(isInstalledApp: boolean): GooglePickerResult {
   return toFailure(
-    'installed-app',
-    GOOGLE_PICKER_INSTALLED_APP_MESSAGE,
-    buildInstalledAppWhy(window.location.host),
+    isInstalledApp ? 'installed-app' : 'not-signed-in',
+    GOOGLE_PICKER_GUIDANCE_MESSAGE,
+    readGuidance(isInstalledApp),
   )
+}
+
+function showGuidanceMessage(guidance: string) {
+  useInfoMessage(GOOGLE_PICKER_GUIDANCE_MESSAGE, guidance)
+}
+
+function dismissGuidanceMessage(guidance: string) {
+  const messages = useMessages()
+
+  messages.value = messages.value.filter((message) => {
+    return message.title !== GOOGLE_PICKER_GUIDANCE_MESSAGE
+      || message.description !== guidance
+  })
 }
 
 function listenForEscape(onEscape: () => void): () => void {
@@ -711,6 +687,8 @@ function showPicker(
     let timer: ReturnType<typeof setTimeout> | null = null
     let isSettled = false
     let removeCloseControls: (() => void) | null = null
+    let isGuidanceShown = false
+    let isLoaded = false
     let pickerNodesBeforeOpen: Set<Element> | null = null
 
     function finish(result: GooglePickerResult) {
@@ -735,6 +713,8 @@ function showPicker(
 
       instance = null
 
+      dismissGuidance()
+      document.documentElement.classList.remove(GOOGLE_PICKER_OPEN_CLASS)
       removeCloseControls?.()
       removeCloseControls = null
 
@@ -774,14 +754,30 @@ function showPicker(
 
     document.addEventListener('securitypolicyviolation', onViolation)
 
-    function startTimer(milliseconds: number, result: GooglePickerResult) {
+    function startTimer(milliseconds: number, onElapsed: () => void) {
       if (timer) {
         clearTimeout(timer)
       }
 
-      timer = setTimeout(() => {
-        finish(result)
-      }, milliseconds)
+      timer = setTimeout(onElapsed, milliseconds)
+    }
+
+    function showGuidance() {
+      if (isSettled || isLoaded || isGuidanceShown) {
+        return
+      }
+
+      isGuidanceShown = true
+      showGuidanceMessage(readGuidance(isInstalledApp))
+    }
+
+    function dismissGuidance() {
+      if (!isGuidanceShown) {
+        return
+      }
+
+      isGuidanceShown = false
+      dismissGuidanceMessage(readGuidance(isInstalledApp))
     }
 
     let builder: PickerBuilderLike
@@ -815,15 +811,19 @@ function showPicker(
         }
 
         if (response.action === picker.Action.LOADED) {
+          isLoaded = true
+          dismissGuidance()
           startTimer(
             Math.min(
               GOOGLE_PICKER_IDLE_TIMEOUT_MS,
               Math.max(token.expiresInSeconds, 1) * 1000,
             ),
-            toFailure(
-              'timeout',
-              'The Google Drive picker was left open too long',
-            ),
+            () => {
+              finish(toFailure(
+                'timeout',
+                'The Google Drive picker was left open too long',
+              ))
+            },
           )
 
           return
@@ -855,18 +855,9 @@ function showPicker(
       })
       .build()
 
-    startTimer(
-      GOOGLE_PICKER_LOAD_TIMEOUT_MS,
-      isInstalledApp
-        ? toInstalledAppFailure()
-        : toFailure(
-          'not-signed-in',
-          'The Google Drive picker did not open',
-          'Check that you are signed in to Google in this browser and that '
-          + 'it allows content embedded from Google.',
-        ),
-    )
+    startTimer(GOOGLE_PICKER_LOAD_TIMEOUT_MS, showGuidance)
     pickerNodesBeforeOpen = new Set(listPickerNodes())
+    document.documentElement.classList.add(GOOGLE_PICKER_OPEN_CLASS)
 
     try {
       instance.setVisible(true)
@@ -885,18 +876,16 @@ function showPicker(
     }
 
     const removeCloseButton = mountCloseButton(() => {
-      finish(isInstalledApp ? toInstalledAppFailure() : { status: 'canceled' })
+      finish(
+        isLoaded ? { status: 'canceled' } : toGuidanceFailure(isInstalledApp),
+      )
     })
-    const removeInstalledAppHint = isInstalledApp
-      ? mountInstalledAppHint()
-      : null
     const removeEscapeListener = listenForEscape(() => {
       finish({ status: 'canceled' })
     })
 
     removeCloseControls = () => {
       removeCloseButton()
-      removeInstalledAppHint?.()
       removeEscapeListener()
     }
   })
@@ -914,15 +903,20 @@ function showPicker(
  * `POST /api/v1/google/drive/picker-token`, lives only inside this call and
  * is never stored; no Google Identity Services is used. Every failure path
  * returns a value (script blocked or timed out, not connected, needs
- * reauthorization, Picker not configured, the Picker never opening, which
- * is how a missing Google sign-in in this browser shows, a Drive refusal,
- * an idle timeout) so the caller decides what to tell the user. In the
- * installed iPhone app, where WebKit gives Google's frame no Google session
- * (inferred, not documented), a hint bar the user can hide stays on screen
- * with the close button, and both the close button and the 20 s load timer
- * answer `installed-app` instead of a plain cancel or `not-signed-in`; the
- * caller shows it as information, because the user may only have closed a
- * working picker. Escape and Google's own Cancel stay a cancel.
+ * reauthorization, Picker not configured, a Drive refusal, an idle timeout)
+ * so the caller decides what to tell the user. Google's frame sends no
+ * `LOADED` callback while it shows its own "Allow cookies" screen (the
+ * Storage Access prompt) or "Can't access your Google Account", so the 20 s
+ * load timer never closes the Picker: it shows the standard info message
+ * (`useInfoMessage`) with the cookie and sign-in steps and leaves the Picker
+ * open for the user to close with Besidka's close button, Escape or Google's
+ * Cancel. While the Picker is open `<html>` carries `js-google-picker-open`,
+ * which lifts the message layer above Google's nodes (see `main.css`). Once
+ * `LOADED` arrives the message is dismissed and a close is a plain cancel.
+ * Closing with the button before `LOADED` answers the same guidance:
+ * `installed-app` in the installed iPhone app, `not-signed-in` in a browser;
+ * callers show `installed-app` as information, because the user may only
+ * have closed a working picker. Escape and Google's own Cancel stay a cancel.
  */
 export function useGooglePicker() {
   const isPicking = shallowRef<boolean>(false)
