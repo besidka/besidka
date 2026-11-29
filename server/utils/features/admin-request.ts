@@ -2,10 +2,11 @@ import type { RequestEvent } from 'nuxt/server'
 import type { FeatureRequestContext } from '~~/server/utils/features/context'
 import type { FeatureAdminContext } from '~~/server/utils/features/admin'
 import { createError } from 'evlog'
-import { getRequestHeader, getRequestURL } from 'nuxt/server'
+import { getRequestHeader } from 'nuxt/server'
 import { z } from 'zod'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestOrigin } from '~~/server/utils/request-public-origin'
 
 const SAME_ORIGIN_FETCH_SITES = new Set(['same-origin', 'none'])
 
@@ -36,7 +37,7 @@ export function assertSameOriginAdminRequest(event: RequestEvent): void {
 
   const origin = getRequestHeader(event, 'origin')
 
-  if (origin && origin !== getRequestURL(event).origin) {
+  if (origin && origin !== resolveRequestOrigin(event)) {
     throwForeignOrigin('origin does not match the request host')
   }
 }

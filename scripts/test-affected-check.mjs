@@ -1559,6 +1559,9 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/auth-hosts.spec.ts',
     'tests/unit/utils/auth-secondary-storage.spec.ts',
     'tests/unit/server/auth/session-database-fallback.spec.ts',
+    'tests/unit/server/auth/google-callback-exchange.spec.ts',
+    'tests/unit/server/utils/auth-logging.spec.ts',
+    'tests/integration/api/profiles-connected-apps-consent.spec.ts',
     'tests/unit/db/accounts-provider-account-id.spec.ts',
   ]
 
@@ -3319,6 +3322,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^server\/utils\/(email|auth|auth-instance|auth-rate-limit|auth-captcha|auth-hosts|auth-secondary-storage|keys-rate-limit)\.ts$/,
       tests: [...emailTests, ...authSecurityTests],
+    },
+    {
+      pattern:
+        /^(server\/utils\/(auth-logging|auth-request|request-public-origin)\.ts|server\/api\/auth\/\[\.\.\.all\]\.ts|server\/routes\/\.well-known\/(oauth-authorization-server|openid-configuration)\.get\.ts|server\/routes\/\.well-known\/oauth-protected-resource\/.*\.ts)$/,
+      tests: authSecurityTests,
     },
     {
       pattern: /^server\/db\/schemas\/auth\.ts$/,
