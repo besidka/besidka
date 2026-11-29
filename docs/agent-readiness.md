@@ -432,9 +432,11 @@ Cloudflare Search for Agents (`docs/ai-search-for-agents.md`) serves
 `/.well-known/search` at the edge, and the clause from step 1c answered `403`.
 On 2026-11-29 the exact path `"/.well-known/search"` was added to the first
 set of the clause, with no prefix, by the orchestrating agent session on the
-owner's explicit approval (rule version 18 to 19). The owner turned the feature
-off the same day, so the entry is removed again. With the zone switch off the
-entry alone exposes nothing: the path falls through to the Worker's `404`.
+owner's explicit approval (rule version 18 to 19). It was reverted the same
+day, when Search for Agents was turned off: the orchestrating session restored
+the original expression (rule version 20; only `"/.well-known/search"`
+removed, the other rules of the ruleset identical). `/.well-known/search`
+answers `403` again.
 
 How a single path is added or removed, for the next one. Save the live rule,
 edit that one set in its expression, and send the rule's `action`,

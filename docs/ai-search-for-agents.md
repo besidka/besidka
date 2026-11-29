@@ -102,10 +102,10 @@ redirected by our own Markdown negotiation to `/raw/index.md`
 
 | Item | State |
 | --- | --- |
-| Zone setting `search_for_agents` | `off` since 2026-11-29 11:54 UTC. `/.well-known/search` now falls through to the Worker's `404`, and the `agent:*` meta tags are gone |
+| Zone setting `search_for_agents` | `off` since 2026-11-29 11:54 UTC. The `agent:*` meta tags are gone |
 | Instance `search-for-agents-<ZONE_ID>` | Kept. Turning the switch off did not delete it. The owner decides whether to delete it |
 | The instance's public endpoint `<ID>.search.ai.cloudflare.com` | Enabled with every path off: `/search` `401` (`60008`), `/mcp` `401` (`60007`), `/chat/completions` `401` (`60009`) |
-| WAF "URL attackers" | `"/.well-known/search"` was added on 2026-11-29 (rule version 19); revert it, see runbook step 1d |
+| WAF "URL attackers" | `"/.well-known/search"` was added on 2026-11-29 (rule version 19) and removed the same day (version 20), see runbook step 1d. `/.well-known/search` answers `403` |
 | Budget alert "AI Search budget watch ($5)" | Kept. It watches all usage-based spend on the account, not only AI Search |
 
 **The idle instance costs nothing that we know of.** With every query path off,
