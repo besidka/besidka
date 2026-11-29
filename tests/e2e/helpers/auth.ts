@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test'
 
 const DEFAULT_PASSWORD = 'Password123!'
 const BODY_SNIPPET_MAX_LENGTH = 400
+const CONSENT_COOKIE_NAME = 'cookies_consent'
+const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365
 const SIGN_UP_ENDPOINTS = [
   '/api/auth/sign-up/email',
   '/api/auth/sign-up',
@@ -335,6 +337,38 @@ export async function signUp(
 
 export async function signOut(page: Page): Promise<void> {
   await page.click('button[aria-label="Sign out"]')
+  await page.waitForURL('/signin')
+}
+
+export async function seedCookieConsent(page: Page): Promise<void> {
+  await page.context().addCookies([{
+    name: CONSENT_COOKIE_NAME,
+    value: encodeURIComponent(JSON.stringify({
+      v: 2,
+      granted: ['necessary', 'preferences'],
+      id: 'e2e-auth-matrix',
+      date: '2026-01-01T00:00:00.000Z',
+    })),
+    domain: 'localhost',
+    path: '/',
+    expires: Math.floor(Date.now() / 1000) + ONE_YEAR_IN_SECONDS,
+    httpOnly: false,
+    secure: false,
+    sameSite: 'Lax',
+  }])
+}
+
+export async function signOutByUi(page: Page): Promise<void> {
+  await page.getByTestId('sidebar').hover()
+  await page.locator('summary[aria-label="User Menu"]').hover()
+
+  const signOutButton = page.getByRole('button', {
+    name: 'Sign out',
+    exact: true,
+  })
+
+  await expect(signOutButton).toBeVisible()
+  await signOutButton.click()
   await page.waitForURL('/signin')
 }
 

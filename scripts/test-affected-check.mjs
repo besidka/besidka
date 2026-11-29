@@ -1403,7 +1403,18 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/profile/password.spec.ts',
   ]
 
+  const authSignInMatrixTests = [
+    'tests/e2e/auth/signin.spec.ts',
+    'tests/e2e/auth/signin-two-factor.spec.ts',
+    'tests/e2e/auth/signin-backup-code.spec.ts',
+    'tests/e2e/auth/signin-passkey.spec.ts',
+    'tests/e2e/auth/signup.spec.ts',
+    'tests/e2e/auth/signout.spec.ts',
+    'tests/e2e/auth/session-restore.spec.ts',
+  ]
+
   const twoFactorTests = [
+    ...authSignInMatrixTests,
     'tests/unit/components/ui/Form/Otp.spec.ts',
     'tests/unit/pages/(auth)/2fa.spec.ts',
     'tests/unit/pages/(auth)/signin.spec.ts',
@@ -1548,6 +1559,7 @@ export function getAffectedTests(changedFiles) {
   ]
 
   const authSecurityTests = [
+    ...authSignInMatrixTests,
     'tests/unit/utils/auth-rate-limit.spec.ts',
     'tests/unit/utils/auth-rate-limit-kv-errors.spec.ts',
     'tests/unit/utils/auth-init.spec.ts',
@@ -1624,6 +1636,7 @@ export function getAffectedTests(changedFiles) {
   ]
 
   const postAuthRedirectTests = [
+    ...authSignInMatrixTests,
     'tests/unit/utils/auth-redirect.spec.ts',
     'tests/unit/middleware/00.auth.global.spec.ts',
     'tests/unit/composables/social-oauth.spec.ts',
@@ -4661,6 +4674,11 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^app\/components\/Sidebar\/AuthCta\.vue$/,
       tests: ['tests/unit/components/Sidebar/AuthCta.spec.ts'],
+    },
+    {
+      pattern:
+        /^(server\/api\/auth\/\[\.\.\.all\]\.ts|lib\/auth\.ts|server\/utils\/session\.ts|app\/components\/Sidebar\/(AuthCta|Submenu\.client)\.vue|app\/layouts\/auth\.vue|app\/composables\/(auth|captcha|turnstile)\.ts|app\/components\/Auth\/Turnstile\.client\.vue|app\/pages\/\(auth\)\/(signin|signup|2fa)\.vue|app\/pages\/profile\/security\.vue|app\/components\/Profile\/Security\/(TwoFactor|BackupCodes|Passkeys)\.vue|app\/components\/ui\/Form\/Otp\.vue|app\/utils\/webauthn\.ts)$/,
+      tests: authSignInMatrixTests,
     },
     {
       pattern:
