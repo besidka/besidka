@@ -1177,6 +1177,108 @@ residual items 33 to 36.
   `sessionStorage`, the VueUse storage helpers and `usePreferenceStorage`
   keys).
 
+## 2026-11-29 Google user data (G-10, BES-299): decisions
+
+Engineer-drafted, not lawyer-reviewed. The Privacy Policy and the Terms of
+Use each gained a section "Google Drive, Gmail and Calendar", from the input
+list of `docs/legal/prechecks/google.md` and the shipped behavior in
+`docs/google.md` (merged into `main` on 2026-11-28). Records: Art. 30 rows 33
+and 34 and a section 6.1 Google row (`docs/legal/art30-record.md`), DPIA
+section 3.17, risk rows 103 to 110 and residual items 37 to 42
+(`docs/legal/dpia.md`).
+
+- **WP260 result: material.** Against the checklist above:
+  - *New purpose and data source:* yes. Google Drive files the user picks,
+    and Drive, Gmail and Calendar read and written by tools on the user's
+    request, are a new source and new purposes.
+  - *New recipient:* Google as the source of the data and as the receiver of
+    the writes the user approves (drafts, events, files and folders). No new
+    recipient for the Google content itself: it goes only to the chat's
+    provider or gateway under the allow-list, or to a connector after the
+    Google egress ask, both already described.
+  - *Longer retention:* new stores (connections and encrypted tokens, the
+    own client secret, Drive copies under the file retention setting, the
+    24-hour store for a paused reply, references in chats).
+  - *Change of basis, rights, controller:* no.
+  - *Terms:* yes, new obligations for own-client users (the project, its
+    consent screen and its compliance with Google's terms are theirs; the
+    naming rule; the revocable license to point the client at besidka.com).
+- **No `LEGAL_NOTICES` entry was added.** The owner decides the notice
+  (`CLAUDE.md`, "Legal notices and consent versions: owner only"). Both
+  revision records keep `classification: 'material'` and the existing
+  provisional `noticeId` (`2026-11-support-requests`), with a note that the
+  Google text is **not** described by it. Read the note, not the id. The
+  features stay `internal` with a required Labs opt-in, and the own client
+  stays admin-only until BES-478, so nothing the text describes reaches
+  users before the owner decides.
+- **Merging publishes the text.** The pages go live with the next deploy
+  and content import, before any notice. The Privacy Policy promises a notice
+  at least 30 days before a material change takes effect, so the owner
+  decides on the notice before merging the `content/legal/` files, or
+  accepts that the text is published first while the `google.*` flags stay
+  `internal`, as for connectors and skills.
+- **`CURRENT_CONSENT_VERSION` is unchanged (`2026-11-a`).** No consent-modal
+  text changed. The Google consent is Google's own consent screen plus
+  Besidka's pre-consent text on the Connectors page and the per-call
+  approvals.
+- **The Limited Use sentence was fetched verbatim on 2026-11-29** from
+  Google's two pages: the Workspace user data and developer policy (page
+  "Last updated 2026-09-03"), which gives the sample sentence "The use of
+  information received from Google Workspace scopes will adhere to the Google
+  User Data Policy, including the Limited Use requirements.", and the Google
+  API Services User Data Policy (last updated 2024-02-15), which has no
+  mandatory sentence. The Privacy Policy uses the Workspace sample verbatim,
+  adds a second sentence for the other Google APIs, and lists Google's
+  Limited Use items in plain words (use only for prominent user-facing
+  features; transfers only for those features with consent, for security, to
+  comply with law, or in a merger after explicit consent; no human reading
+  except with the user's agreement for specific data, for security or by law;
+  no aggregation; no ads, no sale to advertising platforms, data brokers or
+  information resellers, no creditworthiness or lending; no model training,
+  not even a personalized model). Restricted-scope verification requires the
+  privacy policy to "disclose the manner in which your application accesses,
+  uses, stores, or shares Google user data"; the section is written to meet
+  that. The Workspace policy also asks for "user help documentation that
+  explains how users can manage and delete their data"; until a help page
+  exists, the subsection "Managing and deleting your Google data" is that
+  documentation.
+- **MCP snapshot question: keep the exclusion** (pre-check row 5). A
+  user-authorized MCP app is a third party with unknown training terms, so
+  Google copies, Google-derived items and the text of flagged chats stay out
+  of MCP. Only `list_google_connections` (status, never email or content)
+  and `disconnect_google` exist; the Privacy Policy list of connected-app
+  permissions now names both.
+- **Third parties: Art. 6(1)(f) with Art. 14(5)(b).** Senders, recipients,
+  guests and people named in documents get the paragraph "Other people in
+  your mail, files and calendar", on the same reading as connector results
+  and skill authors. No Art. 9(2) condition covers their special categories,
+  and the text says so (DPIA item 39).
+- **Shipped behavior that differs from the ticket**, written as shipped:
+  the user's own chat search still finds flagged chats (only the assistant's
+  lookups of other chats skip them, `docs/google.md` 5.3 "Decisions"); a
+  connector can receive Google content after the egress ask; deep research
+  is a disclosed gap; an opted-in share shows the assistant's replies and
+  files made in the chat; an admin or MCP switch-off of the Google flags
+  ends the own-client connection but keeps the stored client (only the
+  user's Labs opt-out deletes it, BES-486); the revoke page is
+  myaccount.google.com/connections.
+- **Cookie Policy: unchanged.** `app/` was searched on 2026-11-29 for
+  `localStorage`, `sessionStorage`, `useStorage`, `useLocalStorage`,
+  `useSessionStorage`, `usePreferenceStorage`, `indexedDB` and
+  `document.cookie` in every file that mentions Google, Drive or the Picker.
+  The Google composables and components use none; the save state of "Save
+  to Google Drive" lives in `useState` (memory only), and the hits in shared
+  files (`chat.ts`, `chat-input.ts`, `auth.ts`, `user-setting.ts`) are
+  existing keys unrelated to Google. The Picker loads
+  `https://apis.google.com/js/api.js` and Google's own iframe only when the
+  user opens it; whether Google sets cookies there is **unverified** (Google's
+  own window, under Google's terms), and the Privacy Policy says only that
+  the browser loads Google's script and window.
+- **Still open, outside this change:** the breach runbook's Google lines
+  (`docs/google.md` section 10.9 has the wording), the help page, the Limited
+  Use statement on the Google connection page itself, and the BES-478
+  acknowledgement checkbox and kill-switch wording.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

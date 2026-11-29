@@ -175,6 +175,10 @@ flagged as carrying Google data (row 2).
   never sends email; drafts and events only after the user approves.
 - Materiality: material; `LEGAL_NOTICES` 30-day entry before public launch;
   `CURRENT_CONSENT_VERSION` unchanged.
+- Done in the G-10 change (BES-299, 2026-11-29): Privacy Policy and Terms
+  sections "Google Drive, Gmail and Calendar", DPIA section 3.17 and risks
+  103 to 110, Art. 30 row 34; decisions in `docs/legal.md`, "2026-11-29
+  Google user data". No `LEGAL_NOTICES` entry (owner's decision).
 
 ## Owner items
 

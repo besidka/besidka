@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '4537382805d6b504370911914291bfa92f3ddbc965ea965d112716f0e97e7828',
+    hash: '8feadae599d3b97047e604b5c2952bb758c775c8d9c839cce72bb7d9e02bac43',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -60,10 +60,22 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'provisional. TIME ZONE (2026-11-28): one sentence says the '
       + 'browser\'s time zone goes with every message inside the instructions '
       + 'sent to the provider and is not stored; a minor clarification '
-      + '(owner, 2026-11-28).',
+      + '(owner, 2026-11-28). '
+      + 'GOOGLE (G-10, BES-299, 2026-11-29): the section Google Drive, '
+      + 'Gmail and Calendar (two ways to connect, picked-file copies under '
+      + 'the file retention setting, references-only tool results, the '
+      + '24-hour paused-reply store, the provider allow-list, the Limited '
+      + 'Use statement, other people in mail and calendars under Art. '
+      + '6(1)(f) and 14(5)(b), the own client, managing and deleting), with '
+      + 'the matching store, basis, recipient, transfer, logging, '
+      + 'retention, connected-app and account-deletion edits. Judged '
+      + 'MATERIAL under WP260 (new data source and purposes, Google as a '
+      + 'source and as recipient of writes, new stores and retention) and '
+      + 'NOT described by the notice id on this record. Announcing it is '
+      + 'the owner\'s decision in /admin/legal.',
   },
   'terms-of-use': {
-    hash: '9094d1ce24d1692ce6b6ae1935fdfd121a222b685b5c9be31ba90b5f290c226d',
+    hash: 'ab42365b416b61884df2b8982ee1f17c46437eff13cae4e9ae0c74117adac048',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Contact: support@besidka.com for help with the app, with a link '
@@ -94,7 +106,17 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'record, which is provisional. After review, Who I am and Contact '
       + 'say the privacy address covers everything except help with the '
       + 'app, which has the support address (a clarification of the '
-      + 'support text).',
+      + 'support text). '
+      + 'GOOGLE (G-10, BES-299, 2026-11-29): a new section Google Drive, '
+      + 'Gmail and Calendar (Google\'s terms apply, the own Google client '
+      + 'and its consent screen are the user\'s responsibility, a revocable '
+      + 'permission to point it at besidka.com, no sending, no guests, no '
+      + 'delete or share, a call the user approved is the user\'s action, '
+      + 'no backup, the power to switch it off, trademarks), and edits to '
+      + 'the API key and other-people\'s-data sections. Judged MATERIAL '
+      + '(new obligations for own-client users) and NOT described by the '
+      + 'notice id on this record. Announcing it is the owner\'s decision '
+      + 'in /admin/legal.',
   },
   'cookie-policy': {
     hash: '23698e9dfcd63b36e96015181acd14ee63db8d28cf75e09ea09993897450f58c',
