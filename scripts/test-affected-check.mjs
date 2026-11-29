@@ -4736,6 +4736,11 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
+        /^(server\/utils\/(auth-smoke-bypass|turnstile)\.ts|app\/plugins\/(00\.auth\.(client|server)|session-revalidate\.client)\.ts|app\/components\/(Sidebar\.client|Legal\/ConsentModal\.client)\.vue|modules\/cookie-consent\/src\/constants\.ts)$/,
+      tests: authSignInMatrixTests,
+    },
+    {
+      pattern:
         /^(app\/pages\/profile\/memory\.vue|app\/components\/Profile\/Memory\/.*\.vue|app\/components\/Projects\/MemoryCard\.vue|app\/composables\/(memory-settings|memory-projects|memory-backfill)\.ts|app\/utils\/(memory-backfill|memory-legacy-about-me|memory-model-filter)\.ts|shared\/utils\/(prompt-cache-estimate|memory-index-estimate|memory-recommended-models|memory-about-me|memory-import-limits)\.ts|app\/utils\/memory-entry-labels\.ts|app\/types\/(memory-settings|memory-entries)\.d\.ts|app\/utils\/memory-model-filter\.ts|shared\/utils\/memory-policy\.ts|shared\/types\/memory\.d\.ts)$/,
       tests: memoryTabTests,
     },

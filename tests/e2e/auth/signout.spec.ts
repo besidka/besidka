@@ -1,3 +1,4 @@
+import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
   createUniqueUser,
@@ -7,7 +8,13 @@ import {
   signUpByApi,
   waitForHydration,
 } from '../helpers/auth'
-import { expectNoSession, expectSessionUser } from '../helpers/two-factor'
+import {
+  expectNoSession,
+  expectSessionUser,
+  SERVER_SESSION_PATH,
+} from '../helpers/two-factor'
+
+const SESSION_TOKEN_COOKIE_SUFFIX = 'better-auth.session_token'
 
 test.use({
   storageState: {
@@ -16,9 +23,36 @@ test.use({
   },
 })
 
+async function readSessionTokenCookie(page: Page): Promise<string> {
+  const cookies = await page.context().cookies()
+  const sessionTokenCookie = cookies.find((cookie) => {
+    return cookie.name.endsWith(SESSION_TOKEN_COOKIE_SUFFIX)
+  })
+
+  expect(sessionTokenCookie, 'session token cookie').toBeDefined()
+
+  return `${sessionTokenCookie!.name}=${sessionTokenCookie!.value}`
+}
+
+async function readServerSessionEmail(
+  request: APIRequestContext,
+  sessionTokenCookie: string,
+): Promise<string | null> {
+  const response = await request.get(SERVER_SESSION_PATH, {
+    headers: { cookie: sessionTokenCookie },
+  })
+
+  expect(response.ok()).toBe(true)
+
+  const session = await response.json() as { user?: { email?: string } } | null
+
+  return session?.user?.email ?? null
+}
+
 test.describe('Sign Out', () => {
-  test('ends the session and sends protected routes back to signin', async ({
+  test('revokes the session on the server and sends protected routes back to signin', async ({
     page,
+    request,
   }) => {
     test.setTimeout(30_000)
 
@@ -32,8 +66,16 @@ test.describe('Sign Out', () => {
     await waitForHydration(page)
     await expectSessionUser(page, user.email)
 
+    const sessionTokenCookie = await readSessionTokenCookie(page)
+
+    expect(await readServerSessionEmail(request, sessionTokenCookie))
+      .toBe(user.email)
+
     await signOutByUi(page)
     await expectNoSession(page)
+
+    expect(await readServerSessionEmail(request, sessionTokenCookie))
+      .toBeNull()
 
     await page.goto('/chats/new')
     await page.waitForURL(/\/signin/)

@@ -4,6 +4,7 @@ import { generateTotp } from '../helpers/totp'
 import {
   enableTwoFactorByApi,
   enterTwoFactorCode,
+  expectNoSession,
   expectSessionUser,
 } from '../helpers/two-factor'
 
@@ -31,23 +32,32 @@ test.describe('Sign In with two-factor authentication', () => {
     await expectSessionUser(page, user.email)
   })
 
-  test('rejects a wrong TOTP code and stays on the challenge', async ({
+  test('refuses a wrong TOTP code on the server and stays signed out', async ({
     page,
   }) => {
     test.setTimeout(30_000)
 
+    const wrongCode = '000000'
     const user = createUniqueUser('auth-2fa-wrong')
     const { secret } = await enableTwoFactorByApi(page, user)
-    const acceptedCodes = [-1, 0, 1].map((windowOffset) => {
-      return generateTotp(secret, Date.now() + windowOffset * 30_000)
-    })
-    const wrongCode = acceptedCodes.includes('000000') ? '000001' : '000000'
+
+    expect(generateTotp(secret)).not.toBe(wrongCode)
 
     await signIn(page, user.email, user.password, { expectedUrl: '/2fa' })
+
+    const verifyResponsePromise = page.waitForResponse((response) => {
+      return response.url().includes('/api/auth/two-factor/verify-totp')
+    })
+
     await enterTwoFactorCode(page, wrongCode)
 
-    await expect(page.getByTestId('two-factor-code').locator('input'))
-      .toHaveValue('')
+    const verifyResponse = await verifyResponsePromise
+    const verifyBody = await verifyResponse.json() as { code?: string }
+
+    expect(verifyResponse.ok()).toBe(false)
+    expect(verifyResponse.status()).toBe(401)
+    expect(verifyBody.code).toBe('INVALID_CODE')
     await expect(page).toHaveURL('/2fa')
+    await expectNoSession(page)
   })
 })

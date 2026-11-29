@@ -3,6 +3,7 @@ import { createUniqueUser, signIn } from '../helpers/auth'
 import {
   enableTwoFactorByApi,
   enterTwoFactorCode,
+  expectNoSession,
   expectSessionUser,
 } from '../helpers/two-factor'
 
@@ -30,10 +31,20 @@ test.describe('Sign In with a backup code', () => {
 
     await page.context().clearCookies()
     await signIn(page, user.email, user.password, { expectedUrl: '/2fa' })
+
+    const verifyResponsePromise = page.waitForResponse((response) => {
+      return response.url().includes('/api/auth/two-factor/verify-backup-code')
+    })
+
     await enterTwoFactorCode(page, usedCode!, { backupCode: true })
 
-    await expect(page.getByTestId('two-factor-code').locator('input'))
-      .toHaveValue('')
+    const verifyResponse = await verifyResponsePromise
+    const verifyBody = await verifyResponse.json() as { code?: string }
+
+    expect(verifyResponse.ok()).toBe(false)
+    expect(verifyResponse.status()).toBe(401)
+    expect(verifyBody.code).toBe('INVALID_BACKUP_CODE')
     await expect(page).toHaveURL('/2fa')
+    await expectNoSession(page)
   })
 })

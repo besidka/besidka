@@ -14,11 +14,18 @@ interface EnableTwoFactorResponse {
   backupCodes: string[]
 }
 
-async function postAuthJson<Response>(
+interface SessionResponse {
+  user?: { email?: string }
+}
+
+export const SERVER_SESSION_PATH
+  = '/api/auth/get-session?disableCookieCache=true'
+
+async function postAuthJson<ResponseBody>(
   page: Page,
   path: string,
   payload: Record<string, unknown>,
-): Promise<Response> {
+): Promise<ResponseBody> {
   const baseUrl = test.info().project.use.baseURL
   const headers: Record<string, string> = {
     'x-captcha-response': 'XXXX.DUMMY.TOKEN.XXXX',
@@ -36,7 +43,7 @@ async function postAuthJson<Response>(
 
   expect(response.ok(), `${path} answered ${response.status()}`).toBe(true)
 
-  return await response.json() as Response
+  return await response.json() as ResponseBody
 }
 
 export async function enableTwoFactorByApi(
@@ -80,17 +87,17 @@ export async function expectSessionUser(
   page: Page,
   email: string,
 ): Promise<void> {
-  const response = await page.request.get('/api/auth/get-session')
+  const response = await page.request.get(SERVER_SESSION_PATH)
 
   expect(response.ok()).toBe(true)
 
-  const session = await response.json() as { user?: { email?: string } }
+  const session = await response.json() as SessionResponse | null
 
   expect(session?.user?.email).toBe(email)
 }
 
 export async function expectNoSession(page: Page): Promise<void> {
-  const response = await page.request.get('/api/auth/get-session')
+  const response = await page.request.get(SERVER_SESSION_PATH)
 
   expect(response.ok()).toBe(true)
   expect(await response.json()).toBeNull()
