@@ -48,10 +48,10 @@ appears.
 
 | Endpoint | Status | Notes |
 | --- | --- | --- |
-| `GET https://besidka.com/.well-known/search?q=<query>` | Blocked by the WAF (`403`) until step 1d is applied | Markdown results |
-| `QUERY https://besidka.com/.well-known/search` with `Content-Type: text/plain` | Blocked by the WAF (`403`) until step 1d is applied | Body is the query text. `QUERY` is RFC 10008 |
-| `QUERY https://besidka.com/.well-known/search` with `Content-Type: application/json` | Blocked by the WAF (`403`) until step 1d is applied | Body is `{"q":"<query>"}` |
-| `<ID>.search.ai.cloudflare.com/search` and `/mcp` | Off, waiting for an owner decision on cost | See [The separate public endpoint](#the-separate-public-endpoint) |
+| `GET https://besidka.com/.well-known/search?q=<query>` | Live, not capped (see [Limits, cost and abuse](#limits-cost-and-abuse)) | Markdown results |
+| `QUERY https://besidka.com/.well-known/search` with `Content-Type: text/plain` | Live, not capped (see [Limits, cost and abuse](#limits-cost-and-abuse)) | Body is the query text. `QUERY` is RFC 10008 |
+| `QUERY https://besidka.com/.well-known/search` with `Content-Type: application/json` | Live, not capped (see [Limits, cost and abuse](#limits-cost-and-abuse)) | Body is `{"q":"<query>"}` |
+| `<ID>.search.ai.cloudflare.com/search` and `/mcp` | Off (the public endpoint is enabled only to hold the cap settings) | See [The separate public endpoint](#the-separate-public-endpoint) |
 | `<ID>.search.ai.cloudflare.com/chat/completions` | Off, closed owner decision | Never turn it on, see below |
 
 ### The separate public endpoint
@@ -62,8 +62,19 @@ generated host on `search.ai.cloudflare.com` with `/search`,
 model) and `/mcp` (one `search` tool). It is a different feature from Search
 for Agents, and Search for Agents does not need it.
 
-It is off on both the instance and the `default` namespace
-(`public_endpoint_params` is `null`).
+The namespace has no public endpoint. The instance has one, with every path
+disabled, so that its settings are in place if the owner turns a path on:
+
+| Setting | Value |
+| --- | --- |
+| `enabled` | `true` |
+| `search_endpoint.disabled` | `true` (`401`, code `60008`) |
+| `mcp.disabled` | `true` (`401`, code `60007`) |
+| `chat_completions_endpoint.disabled` | `true` (`401`, code `60009`) |
+| `rate_limit` | 18 requests per 3,600,000 ms, `fixed` |
+
+`GET` on the instance may show `search_endpoint` as `null` while the update
+response shows `{"disabled": true}`; trust a real request, not the `GET`.
 
 **`/chat/completions` stays off: closed owner decision (2026-11-29).** The
 owner's reason: "I am not going to pay for other people's requests. It does
@@ -75,39 +86,51 @@ the public endpoint is ever enabled, every update must keep
 is replaced in full on each update and an omitted field falls back to the
 default.
 
-**`/search` and `/mcp`: open, waiting for the owner.** Both are index lookups
-with no generation: `/mcp` exposes one tool, `search`, that returns the same
-chunks. Each call still runs the query-embedding model and counts as one
-hybrid query, billed to the owner's account: the first 1,000 a month (shared
-with every other AI Search query on the account) are free, then $0.75 per
-1,000. The embedding is included in that price. Unverified: whether a public
-caller can switch on query rewriting or reranking per request through
-`ai_search_options`. If it can, that adds Workers AI model calls billed to the
-owner. Test it right after enabling, and turn the endpoint off if the
-override works.
+**`/search` and `/mcp`: off, because they cannot share a budget with
+`/.well-known/search`.** The owner's budget (2026-11-29) is at most $10 a
+month on top of the free amount, across every search path together: 1,000 free
+queries plus $10 / $0.75 per 1,000, about 14,300 queries a month. Tested on
+2026-11-29:
 
-The public endpoint's only cap is its rate limit, which is per instance and
-shared by all of its paths (default 120 requests a minute). Worst case per
-month at a sliding 60 a minute: about 2.6 million queries, roughly $1,940. At
-10 a minute: about 432,000 queries, roughly $320.
+- Both are index lookups with no generation. `/mcp` exposes one tool,
+  `search`, that returns the same chunks. Each call runs the query-embedding
+  model (included in the AI Search price) and counts as one hybrid query.
+- Public callers cannot add billed options. A request to the public `/search`
+  with `ai_search_options.query_rewrite` and `reranking` enabled (and the cache
+  off, on a fresh query) came back with the query text unchanged and no
+  `reranking_score`. The same query through the authenticated API came back
+  rewritten (`"Where do you keep the API keys and are they safe?"`) with a
+  `reranking_score`. So the public endpoint ignores those overrides.
+- The rate limit is per instance and covers every public path, enabled or not:
+  the 18th request of the hour, counting two refused `/mcp` and
+  `/chat/completions` probes, returned `429` with code `60005`. The longest
+  period the API accepts is one hour (`period_ms` at most 3,600,000; a day is
+  refused). At 18 an hour the worst case is 13,392 queries in a 31-day month,
+  12,392 above the free 1,000, about $9.29.
+- It does **not** cover `/.well-known/search`. About 21 requests to that path
+  in the same hour all returned `200`, including one sent right after the
+  public host returned `429`.
 
-If the owner approves, this is the command. It keeps chat completions off and
-names the MCP tool's content:
+So the public `/search` and `/mcp` would add up to $9.29 a month on top of an
+uncapped `/.well-known/search`, which breaks the budget. They stay off. If
+`/.well-known/search` is ever turned off and the instance survives, they can
+serve agents instead, inside the budget. The command, which keeps chat
+completions off and describes the MCP tool:
 
 ```bash
 cf ai-search update search-for-agents-<ZONE_ID> --name default \
   --public-endpoint-params-enabled \
   --public-endpoint-params-chat-completions-endpoint-disabled \
-  --public-endpoint-params-rate-limit-requests 60 \
-  --public-endpoint-params-rate-limit-period-ms 60000 \
-  --public-endpoint-params-rate-limit-technique sliding \
+  --public-endpoint-params-rate-limit-requests 18 \
+  --public-endpoint-params-rate-limit-period-ms 3600000 \
+  --public-endpoint-params-rate-limit-technique fixed \
   --public-endpoint-params-mcp-description "Search the public pages of besidka.com: product overview, BYOK, memory, API key guides and legal pages. Returns Markdown chunks with source URLs." \
   --dry-run
 ```
 
-Drop `--dry-run` to apply. The response carries `public_endpoint_id`; the host
-is `<public_endpoint_id>.search.ai.cloudflare.com`. Then add the host to this
-doc and to the AI catalog.
+The host is `<public_endpoint_id>.search.ai.cloudflare.com` (the
+`public_endpoint_id` field of the instance). Add it to the AI catalog and this
+doc when a path is turned on.
 
 Our own MCP server at `https://besidka.com/mcp` (`docs/mcp-server.md`) is a
 separate server and is unchanged by any of this. It does not use AI Search.
@@ -193,10 +216,9 @@ this feature, so none is added. The API catalog (RFC 9727) stays anchored on
 The zone custom rule "URL attackers" blocks every `.well-known` path that is
 not on its allowlist. Cloudflare states that requests to `/.well-known/search`
 stay subject to the zone's WAF and AI Crawl Control. So the endpoint answers
-`403` in production, while the meta tags on every page point agents at it,
-until `/.well-known/search` is added to the allowlist. The change is
-`docs/agent-readiness.md`, runbook step 1d. It is approved but not applied
-yet.
+`403` in production, while the meta tags on every page pointed agents at it,
+until `/.well-known/search` was added to the allowlist on 2026-11-29 (rule
+version 19, `docs/agent-readiness.md`, runbook step 1d).
 
 The crawler itself is not blocked: the zone's bot settings (Bot Fight Mode,
 AI bots protection, crawler protection, AI Crawl Control) are all off, and the
@@ -235,14 +257,21 @@ Every `key` must be a URL from the allowlist.
 
 | Check | Result |
 | --- | --- |
-| `GET /.well-known/search?q=byok` on production | `403`, Cloudflare "Attention Required" page from the WAF rule. Expected until step 1d is applied |
+| `GET /.well-known/search?q=byok` before step 1d | `403`, Cloudflare "Attention Required" page from the WAF rule |
+| After step 1d, while the first index was building | `503`, `Search index is being built. Please try again later.` |
+| `GET /.well-known/search?q=how do I get a Gemini API key` | `200`, `content-type: text/markdown; charset=utf-8`, sources `/`, `/byok`, `/guides/gemini-api-key`, `/guides/kimi-api-key` |
+| `QUERY` with `text/plain` "does Besidka store my API keys" | `200`, sources `/` and `/guides/openai-api-key` first |
+| `QUERY` with JSON `{"q":"what does memory remember"}` | `200`, sources `/memory` first |
+| `/.well-known/search-x`, `/.well-known/zzz` | `403` |
+| `/.well-known/api-catalog`, `/.well-known/ai-catalog.json`, `/.well-known/oauth-authorization-server`, `/.well-known/mcp/server-card.json` | `200` |
 | `agent:*` meta tags on `https://besidka.com/` | All four present, `agent:endpoint` is `https://besidka.com/.well-known/search?q={query}` |
 | `robots.txt` | `Content-Signal: search=yes, ai-input=yes, ai-train=no`; private prefixes disallowed |
 | Zone bot settings (`cf bot-management get`) | Bot Fight Mode, AI bots, crawler and content bot protection all off |
-| Index scope after the allowlist resync | 22 items: 19 public pages indexed or queued, `/signin`, `/signup` and `/reset-password` `skipped` by the include rule, no other URL. `/llms.txt` was not discovered by the crawl (no page links to it), which is acceptable: it repeats the indexed pages |
-| Indexing errors | `vectorize_rate_limited` on some pages during the first crawls, a Cloudflare-side indexing throttle. They are retried on the next sync |
-| Search through the API (`cf ai-search search`, "how do I get a gemini api key") | Chunks from `/`, `/byok` (its "How to get a free Gemini API key" section) and the key guides, scores 0.52 to 1.0 |
-| `*.search.ai.cloudflare.com` public endpoint | Not enabled, not tested |
+| Index after the allowlist and a retry sync | Exactly the 19 sitemap URLs, all `completed`. `/signin`, `/signup` and `/reset-password` were `skipped` by the include rule and then dropped. `/llms.txt` was not discovered (no page links to it), which is acceptable: it repeats the indexed pages |
+| Indexing errors | `vectorize_rate_limited` on 7 pages during the first crawl, a Cloudflare-side throttle; a manual sync indexed them |
+| Public `/search` (enabled for the tests, then turned off) | `200` with chunks; overrides ignored; `429` code `60005` at the hourly cap |
+| Public `/chat/completions`, `/mcp` | `401`, codes `60009` and `60007` |
+| Preview host (PR preview) | `/llms.txt` lists "Site search"; the AI catalog leaves the entry out (host is not `besidka.com`); `/.well-known/search` is `404` there, as expected |
 
 ## Limits, cost and abuse
 
@@ -264,25 +293,99 @@ and the instance runs hybrid search, so each query counts as a hybrid query.
 Repeated queries are served from the similarity cache. Generation is off, so
 no Workers AI text generation runs for a search.
 
-What limits abuse today:
+What limits `/.well-known/search` today:
 
-- The WAF and bot rules of the zone apply to the endpoint.
+- The zone's WAF and bot rules apply to it.
 - Cloudflare's own handling of the endpoint. It documents no rate limit for
-  `/.well-known/search`. The `rate_limit` of the separate public endpoint does
-  not apply here.
-- The zone's single rate-limiting rule (Free plan), "API flood limit", allows
-  100 requests per 10 seconds per IP and does not cover `/.well-known/search`.
+  this path, and none showed up in testing.
+- **Not** the AI Search public endpoint `rate_limit`. Tested: it does not
+  count `/.well-known/search` requests.
+- **Not** the zone's single rate-limiting rule (Free plan), "API flood limit":
+  it does not match this path, and even if it did, it counts per IP in
+  10-second windows, so it cannot cap the total.
+- A Cloudflare budget alert, "AI Search budget watch ($5)", emails the
+  existing billing recipients when the account's usage-based spend for the
+  billing period reaches $5. Usage is processed daily, so it fires a day late,
+  and it is account-wide, not AI Search only. Per-product usage alerts need a
+  Pro plan or higher.
 
-So today nothing in the zone caps the query rate. Even with the path added to
-that rule, one IP could still send 600 queries a minute; at $0.75 per 1,000,
-a full day of that would cost about $650. Open owner decisions, in order of
-effect:
+So the owner's $10 budget is not enforced for `/.well-known/search`; it is
+only watched. The worst case is open: a client could send queries as fast as
+Cloudflare serves them, at $0.75 per 1,000 after the free 1,000.
 
-1. Add `starts_with(http.request.uri.path, "/.well-known/search")` to the
-   "API flood limit" expression. It caps each IP, not the total.
-2. Set a Cloudflare billing notification for AI Search usage.
-3. If abuse shows up, turn the zone switch off. That stops the endpoint and
-   the meta tags at once; the instance and its index stay.
+**How fast the budget alert fires.** Cloudflare processes usage once a day,
+for the previous day, so a budget alert fires the day after spend crosses the
+threshold, not in real time. It fires once per billing period and resets at
+the start of the next one. It only informs: it does not stop usage.
+
+### Owner decision: what to do about the uncapped path
+
+Decision for 2026-11-29 (orchestrator, owner asleep): leave
+`/.well-known/search` live as it is, so the first month shows real numbers,
+with the $5 alert as the tripwire. The options below are for the owner.
+
+**(a) Keep it and watch the alert.** No work. The cost is open-ended until the
+alert arrives, a day late. Real agent traffic is near zero today.
+
+**(b) Turn Search for Agents off.** Dashboard: zone `besidka.com`, Overview,
+Quick Actions, Search for Agents. That stops `/.well-known/search` and the
+injected meta tags at once. The `cf` CLI has no zone toggle for it. Cloudflare
+does not document whether turning it off keeps or deletes the
+`search-for-agents-<ZONE_ID>` instance and its index; this was not tested,
+because testing means toggling. Assume the instance may go, and if it does,
+the capped public `/search` and `/mcp` go with it.
+
+**(c) Remove `"/.well-known/search"` from the WAF set.** Runbook step 1d in
+`docs/agent-readiness.md`, in reverse. The path is `403` at once, the instance
+stays, but the meta tags keep pointing agents at a dead endpoint. Only useful
+as an emergency stop.
+
+**(d) Turn Search for Agents off and serve our own `/.well-known/search` from
+the Worker.** The Worker answers `GET ?q=` and `QUERY` (text or JSON) the same
+way, calls an AI Search instance through a Workers binding (the
+`ai_search` or `ai_search_namespaces` binding in `wrangler.jsonc`), counts
+every query against a hard monthly budget, and returns `429` once it is spent.
+We publish our own discovery: a `<meta name="agent:endpoint">` tag, a `Link`
+header, the AI catalog entry and `llms.txt` (the last two already exist).
+
+- **Requires (b) first.** While the zone switch is on, Cloudflare answers
+  `/.well-known/search` before the Worker, so a route there never runs. That
+  is why `waf-blocked-paths.spec.ts` currently forbids such a route; (d)
+  changes that test.
+- **Instance.** If (b) deletes the auto-created instance, create our own in
+  the `default` namespace with the same settings (website source,
+  `discover`, the same include allowlist). Its name goes in `wrangler.jsonc`,
+  so pick a plain name such as `besidka-public`, not the zone-id name.
+- **Counter.** A hard cap needs an atomic counter. KV is eventually consistent
+  and allows about one write per second per key, so a KV counter undercounts
+  under bursts. A D1 single-row `UPDATE ... SET count = count + 1 WHERE month
+  = ? AND count < ? RETURNING count` is atomic and fits the existing D1; it is
+  a new additive table (no rebuild). A Durable Object would also work but adds
+  a new binding and class. Stop at 14,000 a month, about $9.75 above the free
+  amount, leaving room for our own test queries.
+- **Effort.** About one to two days: the route with both methods and input
+  limits, the binding, the counter table and migration, the discovery tags,
+  unit tests for the counter and the route, an e2e check on a preview, this
+  doc and the runbook. Plus the owner's (b) toggle and, if needed, recreating
+  the instance and its include allowlist.
+- **Risks.** When the budget is spent, every agent gets `429` until the month
+  resets: the cap turns cost abuse into a denial of the feature, not of the
+  app. Each query adds one D1 write. The Worker path runs our code on every
+  search, so input bounds (query length) and the evlog wide event must not log
+  query text. Preview hosts can then test the endpoint, which is a gain.
+  Privacy stays the same: the same public index, Cloudflare as processor.
+
+### Reading the first month
+
+Review date: 2026-12-29. Check the query count and the cost:
+
+```bash
+cf ai-search stats search-for-agents-<ZONE_ID> --name default
+```
+
+In the dashboard: AI Search, the instance, Metrics (queries over time), and
+Manage Account, Billing, Billable Usage (AI Search row, cost so far this
+period). Compare the month's queries with the budget of about 14,300.
 
 ## Privacy
 

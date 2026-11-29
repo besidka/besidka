@@ -57,7 +57,7 @@ ready, a manual step is open), **not done** (deliberate, reason given).
 | WebMCP | `app/plugins/webmcp.client.ts`, tools in `app/utils/webmcp.ts` | done; the origin-trial token is optional for the scanner, see runbook step 3 | Chrome origin trial |
 | ARD catalog | `/.well-known/ai-catalog.json` from `server/routes/.well-known/ai-catalog.json.get.ts` | done | ARD `ai-catalog` |
 | Poppy | `/.well-known/poppy.json`, web-only declaration | done in production; fails on preview hosts by design, see [Preview scan](#preview-scan-2026-10-29) | Informational |
-| Site search for agents | `/.well-known/search`, served at the edge by Cloudflare Search for Agents, plus the `agent:*` meta tags it injects; listed in the AI catalog and `llms.txt`. See `docs/ai-search-for-agents.md` | owner action (WAF step 1d) | Cloudflare Search for Agents, beta; `QUERY` method RFC 10008 |
+| Site search for agents | `/.well-known/search`, served at the edge by Cloudflare Search for Agents, plus the `agent:*` meta tags it injects; listed in the AI catalog and `llms.txt`. See `docs/ai-search-for-agents.md` | done (WAF step 1d) | Cloudflare Search for Agents, beta; `QUERY` method RFC 10008 |
 | A2A Agent Card (`/.well-known/agent-card.json`) | Nothing | not applicable | Besidka is not an A2A agent: it exposes no agent that other agents delegate tasks to |
 | Commerce: x402, MPP, UCP, ACP | Nothing | not applicable | Besidka sells nothing; see `docs/legal/monetization-readiness.md` |
 
@@ -426,29 +426,26 @@ curl -s -o /dev/null -w '%{http_code}\n' https://besidka.com/.well-known/zzz
 Google Connected Apps will need `/.well-known/google-connected-apps` the same
 way once Google grants access (see `docs/mcp-marketplaces.md`).
 
-### 1d. Allow Cloudflare Search for Agents (approved, not applied)
+### 1d. Allow Cloudflare Search for Agents (done)
 
 Cloudflare serves `/.well-known/search` at the edge for Search for Agents
 (`docs/ai-search-for-agents.md`) and injects meta tags that point every agent
-at it, but the clause from step 1c answers `403`. The change adds the exact
-path to the first set, with no prefix, so `/.well-known/search-x` and
-`/.well-known/search/x` stay blocked. It was approved on 2026-11-29. The
-agent's own permission settings refused the API call, so the owner applies
-it. The live rule was version 18. Before:
-
-```
-... "/.well-known/mcp-registry-auth" "/.well-known/openai-apps-challenge"} ...
-```
-
-After (the full clause):
+at it, but the clause from step 1c answered `403`. The exact path was added to
+the first set, with no prefix, so `/.well-known/search-x` and
+`/.well-known/search/x` stay blocked. Applied on 2026-11-29 with the `cf` CLI
+by the orchestrating agent session, on the owner's explicit approval; the rule
+went from version 18 to 19. A word diff of the expression showed only
+`"/.well-known/search"` added, and the other two rules of the ruleset were
+unchanged. The clause is now:
 
 ```
 (http.request.uri.path contains ".well-known" and not (http.request.uri.path in {"/.well-known/api-catalog" "/.well-known/ai-catalog.json" "/.well-known/poppy.json" "/.well-known/mcp-registry-auth" "/.well-known/openai-apps-challenge" "/.well-known/search"} or starts_with(http.request.uri.path, "/.well-known/mcp/") or starts_with(http.request.uri.path, "/.well-known/agent-skills/") or starts_with(http.request.uri.path, "/.well-known/skills/") or http.request.uri.path in {"/.well-known/oauth-authorization-server" "/.well-known/openid-configuration" "/.well-known/oauth-protected-resource"} or starts_with(http.request.uri.path, "/.well-known/oauth-protected-resource/")))
 ```
 
-To apply it, save the live rule, replace that one set in its expression, and
-send the rule's `action`, `description`, `enabled` and the new `expression`.
-The PATCH changes only that rule:
+How it was applied, for the next path that needs the same change. Save the
+live rule, replace that one set in its expression, and send the rule's
+`action`, `description`, `enabled` and the new `expression`. The PATCH changes
+only that rule:
 
 ```bash
 cf rulesets account-rulesets phases get http_request_firewall_custom -z besidka.com > waf-before.json
@@ -462,6 +459,13 @@ cf rulesets account-rulesets rules update 2589606d444141329b90fe0d8a14778b \
 
 Then compare the rule before and after: the word diff of the expression must
 show only `"/.well-known/search"`, and every other rule must be identical.
+
+After the change: `/.well-known/search-x` and `/.well-known/zzz` returned
+`403`; `/.well-known/api-catalog`, `/.well-known/ai-catalog.json`,
+`/.well-known/oauth-authorization-server` and
+`/.well-known/mcp/server-card.json` returned `200`; `/.well-known/search`
+returned Cloudflare's own `503` "Search index is being built" until the first
+index was ready, which shows the WAF no longer blocks it.
 
 The path matches no other clause of the rule. To re-check, the first two must
 print `200` and the last two `403`:

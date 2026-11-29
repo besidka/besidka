@@ -1005,10 +1005,12 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   `/.well-known/search` (GET, `QUERY` with text or JSON) and the `agent:*`
   meta tags Cloudflare injects, the AI Search instance
   `search-for-agents-<ZONE_ID>` and its include allowlist (public pages only,
-  never `/shared`), why the separate `*.search.ai.cloudflare.com` public
-  endpoint stays off, the AI catalog and `llms.txt` entries, the WAF
-  allowlist (runbook step 1d in `docs/agent-readiness.md`), verification
-  commands, cost and abuse exposure, and the drafted privacy wording
+  never `/shared`), the instance public endpoint with every path off and an
+  18-per-hour cap that does not cover `/.well-known/search` (tested), the
+  closed owner decision to never enable `/chat/completions`, the AI catalog
+  and `llms.txt` entries, the WAF allowlist (runbook step 1d in
+  `docs/agent-readiness.md`), verification results, the owner's $10 budget,
+  the $5 budget alert, the 2026-12-29 review, and the drafted privacy wording
 - `docs/pnpm-to-bun-evaluation.md` - Why the project stays on pnpm: the CI
   trial (#489) and local benchmarks measured no speed gain, because every
   tool runs on Node under both package managers; warm Bun install ~= pnpm,
