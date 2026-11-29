@@ -57,8 +57,8 @@ note (section 21). Still open:
   screen; it now only shows the standard info message and leaves the Picker
   open (section 12.17). A relaunch of the installed app took that access
   away again, so iOS, iPadOS and Safari's WebKit now use Google's redirect
-  Picker, verified in the Simulator across a relaunch with no reconnect;
-  still open: the owner's real iPhone and macOS web app (section 12.18).
+  Picker, verified in the Simulator across a relaunch with no reconnect and
+  by the owner on his iPhone and macOS web app (section 12.18).
 - DECIDED (owner, 2026-11-28): no stricter injection mitigation for Always
   allow. The grant wins and users carry the risk (section 17.7).
 - A live check that Word, Excel and CSV exports work for created files
@@ -3482,9 +3482,12 @@ the relaunch. After a deploy, the installed app may run the previous bundle
 first and show "The app has been updated"; until Refresh it still opens the
 frame Picker.
 
-**Rollout.** `auto` is safe to ship once the owner's own iPhone and macOS
-web app pass the same runs on the preview. Until then production can stay
-on `iframe` through `NUXT_PUBLIC_GOOGLE_PICKER_MODE`.
+**Rollout.** The owner checked the redirect Picker on his own iPhone and
+macOS web app on the preview, and approved `auto` for production
+(2026-11-29): picking works across his accounts, and the full-page round
+trip is an accepted trade-off. Production sets no
+`NUXT_PUBLIC_GOOGLE_PICKER_MODE`, so the `auto` default in `nuxt.config.ts`
+applies; setting it to `iframe` rolls back without a code change.
 
 **Not carried across the round trip:** pasted-text chips, attached
 artifacts and tool settings (the draft holds the text and the attached
@@ -3500,8 +3503,6 @@ state, leaves it unused until it expires.
   `other-account`;
 - the exact `error` value Google sends on cancel (every `error` is treated
   as a cancel);
-- a real iPhone and a macOS Safari web app (the Simulator runs above
-  passed); the owner's checklist is in the PR;
 - `resourceKey`: the redirect gives none, so a link-shared file that needs a
   resource key may fail to import through the redirect Picker.
 
