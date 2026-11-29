@@ -13,7 +13,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
     hash: '54663d83f6477595c65b5f08ac7b76a989341625d4f5860efe6b2f87f528ad64',
     classification: 'material',
-    noticeId: '2026-11-support-requests',
+    noticeId: '2026-12-google-connectors-skills',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
       + 'block from get_debug_info and Copy debug info, lookup by ids in D1 '
       + 'and Axiom, the chat itself only on request or with agreement, '
@@ -94,12 +94,18 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'to Google\'s own page (BES-495). The own-client record also '
       + 'keeps when the user confirmed the project is theirs (BES-478). '
       + 'Qwen removed from the Google allow-list, owner decision '
-      + '2026-11-29.',
+      + '2026-11-29.'
+      + ' NOTICE (2026-11-29): the connectors, skills, Besidka tools and '
+      + 'Google text above is described by 2026-12-google-connectors-skills, '
+      + 'approved by the owner in chat on 2026-11-29 (banner and change '
+      + 'history only, emails stay off); the earlier phrases "NOT described '
+      + 'by the notice id on this record" refer to the previous id '
+      + '2026-11-support-requests.',
   },
   'terms-of-use': {
     hash: '72890ad7dec791582dc858af29c3a70c516541c6cc746f2551f46653f5618ec2',
     classification: 'material',
-    noticeId: '2026-11-support-requests',
+    noticeId: '2026-12-google-connectors-skills',
     note: 'Contact: support@besidka.com for help with the app, with a link '
       + 'to the Privacy Policy support section; the privacy address stays '
       + 'the single address for everything else. Body still includes the '
@@ -144,7 +150,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'in /admin/legal. After independent review: an explicit license '
       + 'for redirect URIs, JavaScript origins, the authorized domain and '
       + 'the consent-screen links, the action proviso and a liability '
-      + 'item; part of the same change.',
+      + 'item; part of the same change.'
+      + ' NOTICE (2026-11-29): the connectors, skills, Besidka tools and '
+      + 'Google text above is described by 2026-12-google-connectors-skills, '
+      + 'approved by the owner in chat on 2026-11-29 (banner and change '
+      + 'history only, emails stay off); the earlier phrases "NOT described '
+      + 'by the notice id on this record" refer to the previous id '
+      + '2026-11-support-requests.',
   },
   'cookie-policy': {
     hash: 'fa1a96ff3f89155e41cda070dc03312fd9d06630f8729b9c8d9fd93104ec034c',
