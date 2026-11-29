@@ -89,6 +89,12 @@ export const FRESH_PICK_RETRY_BUDGET_MS = 6000
 
 const GATE_REFUSED_STATUS = 404
 
+export interface DrivePickedMetadata {
+  id: string
+  name: string
+  mimeType: string
+}
+
 export interface DriveImportInput {
   event: Pick<RequestEvent, 'context'>
   db: DbClient
@@ -102,6 +108,7 @@ export interface DriveImportInput {
   sheetsWallTimeMs?: number
   sheetsReserve?: SheetsRequestReserver
   token?: GoogleTokenSpec
+  onMetadata?: (metadata: DrivePickedMetadata) => void
 }
 
 interface ItemContext {
@@ -463,6 +470,12 @@ async function importOne(
   }
 
   const metadata = metadataResult.metadata
+
+  context.input.onMetadata?.({
+    id: context.item.id,
+    name: metadata.name,
+    mimeType: metadata.mimeType,
+  })
 
   if (metadata.trashed) {
     return failed(item.id, 'not_found')

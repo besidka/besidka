@@ -112,7 +112,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'requests is removed; narrowings, no LEGAL_NOTICES entry.',
   },
   'cookie-policy': {
-    hash: '8e1a4db8264d045a53141ab92ef48ea2e429754467f63b7800852f68e8a05809',
+    hash: 'edb5c547abde099c2bb023172e07c204df630c7537d7fd86f6b12543695ce2e2',
     classification: 'minor',
     note: 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
@@ -123,6 +123,12 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'American English), with no change of meaning, so it adds no '
       + 'new classification. BES-506 (2026-11-29): the artifacts:share-return '
       + 'sessionStorage row is removed because the sign-in return flow it '
-      + 'served is gone; a narrowing, no LEGAL_NOTICES entry.',
+      + 'served is gone; a narrowing, no LEGAL_NOTICES entry.'
+      + ' BES-495 (2026-11-29): a necessary google-drive-pick-draft '
+      + 'session storage row that keeps an unsent message and its '
+      + 'attached files for at most about 15 minutes during the Google '
+      + 'Drive redirect picker, removed on return, sign-out or tab close, '
+      + 'browser only; same purpose as chat_input_backup, no new cookie '
+      + 'category, purpose or recipient.',
   },
 } as const satisfies Record<LegalDocumentId, LegalDocumentRevision>

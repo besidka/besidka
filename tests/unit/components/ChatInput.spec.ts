@@ -74,6 +74,7 @@ mockNuxtImport('useErrorMessage', () => mocks.useErrorMessage)
 mockNuxtImport('requestPersistence', () => mocks.requestPersistence)
 mockNuxtImport('useLegalConsent', () => () => ({
   ensureSendConsent: mocks.ensureSendConsent,
+  bindUser: vi.fn(),
 }))
 
 mockNuxtImport('useMediaQuery', () => {
@@ -118,6 +119,8 @@ mockNuxtImport('useUserSetting', () => {
     setDefaultReasoningLevel: mocks.setDefaultReasoningLevel,
     setStepsExpanded: mocks.setStepsExpanded,
     setStepsAutoHide: mocks.setStepsAutoHide,
+    syncForUser: vi.fn(),
+    clearUserContext: vi.fn(),
   })
 })
 
@@ -590,6 +593,75 @@ describe('ChatInput.client', () => {
       expect(filesModalOpenMock).toHaveBeenCalledWith('upload', undefined)
       expect(useFilesModalHandoff().pendingOpen.value).toBeNull()
     })
+  })
+
+  describe('Google Drive redirect Picker return', () => {
+    const DRAFT_FILE = {
+      id: 'file-draft',
+      storageKey: 'draft-key',
+      name: 'Draft.pdf',
+      size: 1,
+      type: 'application/pdf',
+      source: 'upload',
+    }
+
+    function saveDraft(text: string) {
+      window.sessionStorage.setItem('google-drive-pick-draft', JSON.stringify({
+        path: '/chats/abc123',
+        userId: '42',
+        source: 'composer',
+        text,
+        files: [DRAFT_FILE],
+        savedAt: Date.now(),
+      }))
+    }
+
+    beforeEach(() => {
+      useState('auth:user').value = { id: 42 }
+      vi.spyOn(useRouter(), 'replace').mockResolvedValue(undefined)
+      Object.assign(mockRoute, {
+        query: { 'google-drive-pick': 'canceled' },
+        hash: '',
+      })
+    })
+
+    afterEach(() => {
+      Object.assign(mockRoute, { query: {}, hash: '' })
+      window.sessionStorage.removeItem('google-drive-pick-draft')
+      useState('auth:user').value = null
+    })
+
+    it('restores the saved text and files into an empty composer',
+      async () => {
+        saveDraft('Summarize this')
+
+        const wrapper = await mountChatInput({ message: '', files: [] })
+
+        await flushPromises()
+
+        expect(wrapper.emitted('update:message')).toContainEqual(
+          ['Summarize this'],
+        )
+        expect(wrapper.emitted('update:files')).toContainEqual([
+          [expect.objectContaining({ storageKey: 'draft-key' })],
+        ])
+      })
+
+    it('keeps text already typed and does not attach a file twice',
+      async () => {
+        saveDraft('Summarize this')
+
+        const wrapper = await mountChatInput({
+          message: 'Typed meanwhile',
+          files: [DRAFT_FILE],
+        })
+
+        await flushPromises()
+
+        expect(wrapper.emitted('update:message') ?? [])
+          .not.toContainEqual(['Summarize this'])
+        expect(wrapper.emitted('update:files') ?? []).toEqual([])
+      })
   })
 
   describe('paste-to-attach guard', () => {

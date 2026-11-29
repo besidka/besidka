@@ -340,6 +340,7 @@ export function useAuth() {
             // under the 'necessary' category (never auto-cleaned) and
             // chat_input persists whenever 'preferences' consent is granted.
             draftBackup.clear()
+            clearGoogleDrivePickDraft()
             preferenceStorage.removeItem('chat_input')
             usePastedTexts().value = []
             preferenceStorage.removeItem('settings_reasoning_level')
@@ -383,6 +384,7 @@ export function useAuth() {
       // dropped here instead — same shared-device reasoning as signOut. It is
       // an unsent draft belonging to a user who just asked to be erased.
       draftBackup.clear()
+      clearGoogleDrivePickDraft()
       preferenceStorage.removeItem('chat_input')
       usePastedTexts().value = []
       preferenceStorage.removeItem('settings_reasoning_level')

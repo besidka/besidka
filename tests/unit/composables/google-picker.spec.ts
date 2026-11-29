@@ -23,6 +23,18 @@ const { fetchMock, statusMock, routedFetch } = vi.hoisted(() => {
 
 mockNuxtImport('$fetch', () => routedFetch)
 
+const redirectMocks = vi.hoisted(() => ({
+  routePath: '/chats/new',
+  routeQuery: {} as Record<string, unknown>,
+  navigateTo: vi.fn(),
+}))
+
+mockNuxtImport('useRoute', () => () => ({
+  path: redirectMocks.routePath,
+  query: redirectMocks.routeQuery,
+}))
+mockNuxtImport('navigateTo', () => redirectMocks.navigateTo)
+
 function notConnected() {
   return { ...activeConnection(), connection: null }
 }
@@ -249,6 +261,7 @@ describe('useGooglePicker', () => {
   }
 
   beforeEach(() => {
+    useRuntimeConfig().public.googlePickerMode = 'iframe'
     appended = []
     gapiLoad = vi.fn((
       _library: string,
@@ -282,6 +295,7 @@ describe('useGooglePicker', () => {
   })
 
   afterEach(() => {
+    useRuntimeConfig().public.googlePickerMode = 'auto'
     vi.useRealTimers()
     vi.restoreAllMocks()
     delete (window as any).gapi
@@ -745,25 +759,27 @@ describe('useGooglePicker', () => {
     })
   })
 
-  it('asks the user to check the Google sign-in when the picker never opens',
+  it('keeps the picker open when no loaded callback arrives in 20 s',
     async () => {
       vi.useFakeTimers()
 
-      const { pick } = await loadComposable()
+      const { pick, isPicking } = await loadComposable()
       const pending = pick()
+      const onSettled = vi.fn()
 
+      pending.then(onSettled)
       await vi.advanceTimersByTimeAsync(0)
       await finishScriptLoad()
-      await vi.advanceTimersByTimeAsync(20_000)
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+      await vi.advanceTimersByTimeAsync(60_000)
 
-      const result = await pending
+      expect(onSettled).not.toHaveBeenCalled()
+      expect(isPicking.value).toBe(true)
+      expect(picker.dispose).not.toHaveBeenCalled()
 
-      expect(result).toMatchObject({
-        status: 'error',
-        code: 'not-signed-in',
-      })
-      expect(JSON.stringify(result)).toContain('signed in to Google')
-      expect(picker.dispose).toHaveBeenCalled()
+      pickerCallback({ action: 'cancel' })
+
+      expect(await pending).toEqual({ status: 'canceled' })
     })
 
   it('asks for a reload when the page policy blocks Google\'s frame, '
@@ -1181,11 +1197,12 @@ describe('useGooglePicker', () => {
       })
 
     it('cancels, disposes the picker and removes the button when the '
-      + 'button is clicked', async () => {
+      + 'button is clicked after the picker loaded', async () => {
       const { pick } = await loadComposable()
       const pending = pick()
 
       await finishScriptLoad()
+      pickerCallback({ action: 'loaded' })
       findCloseButton()!.click()
 
       expect(await pending).toEqual({ status: 'canceled' })
@@ -1245,8 +1262,8 @@ describe('useGooglePicker', () => {
       expect(findCloseButton()).toBeNull()
     })
 
-    it('removes the button when the picker never opens and the load '
-      + 'timeout fires', async () => {
+    it('keeps the button when the load timer fires and removes it when '
+      + 'the button is clicked', async () => {
       vi.useFakeTimers()
 
       const { pick } = await loadComposable()
@@ -1254,10 +1271,11 @@ describe('useGooglePicker', () => {
 
       await vi.advanceTimersByTimeAsync(0)
       await finishScriptLoad()
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
 
       expect(findCloseButton()).not.toBeNull()
 
-      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+      findCloseButton()!.click()
 
       expect(await pending).toMatchObject({ code: 'not-signed-in' })
       expect(findCloseButton()).toBeNull()
@@ -1444,6 +1462,471 @@ describe('useGooglePicker', () => {
       })
   })
 
+  describe('the load guidance', () => {
+    const IPHONE_USER_AGENT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like'
+      + ' Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0'
+      + ' Mobile/15E148 Safari/604.1'
+    const GUIDANCE_MESSAGE = 'Google Drive needs one more step'
+    const COOKIES_TEXT = 'Google asks to allow cookies? Tap Allow cookies.'
+    const BROWSER_TEXT = `${COOKIES_TEXT} Google says it can't access your `
+      + 'account? Sign in to Google in this browser, then try again.'
+    const INSTALLED_APP_TEXT = `${COOKIES_TEXT} Google says it can't access `
+      + 'your account? Disconnect Google Drive on the Connectors page, then '
+      + 'Connect it again in this app.'
+    const OPEN_CLASS = 'js-google-picker-open'
+
+    function findClose() {
+      return document.body.querySelector<HTMLButtonElement>(
+        '[data-testid="google-picker-close"]',
+      )
+    }
+
+    function findGuidance() {
+      return useMessages().value.filter((message) => {
+        return message.title === GUIDANCE_MESSAGE
+      })
+    }
+
+    function isOpenClassSet() {
+      return document.documentElement.classList.contains(OPEN_CLASS)
+    }
+
+    function pressEscape() {
+      document.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }))
+    }
+
+    function stubInstalledApp() {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE_USER_AGENT)
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+    }
+
+    function stubIphoneSafariTab() {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE_USER_AGENT)
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+    }
+
+    async function openWithTimers(scope?: EffectScope) {
+      vi.useFakeTimers()
+
+      const { pick, isPicking } = await loadComposable(scope)
+      const pending = pick()
+      const onSettled = vi.fn()
+
+      pending.then(onSettled)
+      await vi.advanceTimersByTimeAsync(0)
+      await finishScriptLoad()
+
+      return { pending, isPicking, onSettled }
+    }
+
+    beforeEach(() => {
+      useMessages().value = []
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      useMessages().value = []
+      findClose()?.remove()
+      document.documentElement.classList.remove(OPEN_CLASS)
+    })
+
+    it('shows no message before the load timer fires', async () => {
+      stubInstalledApp()
+
+      const { pending } = await openWithTimers()
+
+      expect(findClose()).not.toBeNull()
+      expect(findGuidance()).toHaveLength(0)
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS - 1)
+
+      expect(findGuidance()).toHaveLength(0)
+
+      pickerCallback({ action: 'cancel' })
+      await pending
+    })
+
+    it('raises the info message with the installed app text when the load '
+      + 'timer fires, and leaves the picker open', async () => {
+      stubInstalledApp()
+
+      const { pending, isPicking, onSettled } = await openWithTimers()
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+
+      expect(findGuidance()).toEqual([
+        expect.objectContaining({
+          type: 'info',
+          title: GUIDANCE_MESSAGE,
+          description: INSTALLED_APP_TEXT,
+        }),
+      ])
+      expect(findClose()).not.toBeNull()
+      expect(onSettled).not.toHaveBeenCalled()
+      expect(isPicking.value).toBe(true)
+      expect(picker.dispose).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      expect(onSettled).not.toHaveBeenCalled()
+
+      pickerCallback({ action: 'cancel' })
+      await pending
+    })
+
+    it('raises the info message with the browser text in a browser',
+      async () => {
+        const { pending, onSettled } = await openWithTimers()
+
+        await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+
+        expect(findGuidance()).toEqual([
+          expect.objectContaining({
+            type: 'info',
+            description: BROWSER_TEXT,
+          }),
+        ])
+        expect(onSettled).not.toHaveBeenCalled()
+        expect(picker.dispose).not.toHaveBeenCalled()
+
+        pickerCallback({ action: 'cancel' })
+        await pending
+      })
+
+    it('uses the browser text in an iPhone Safari tab', async () => {
+      stubIphoneSafariTab()
+
+      const { pending } = await openWithTimers()
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+
+      expect(findGuidance()[0]?.description).toBe(BROWSER_TEXT)
+
+      findClose()!.click()
+
+      expect(await pending).toMatchObject({
+        status: 'error',
+        code: 'not-signed-in',
+      })
+    })
+
+    it('shows no message when the picker loaded before the timer',
+      async () => {
+        const { pending } = await openWithTimers()
+
+        pickerCallback({ action: 'loaded' })
+        await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+
+        expect(findGuidance()).toHaveLength(0)
+
+        pickerCallback({ action: 'cancel' })
+        await pending
+      })
+
+    it('dismisses a shown message when the picker loads late', async () => {
+      const { pending, onSettled } = await openWithTimers()
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+
+      expect(findGuidance()).toHaveLength(1)
+
+      pickerCallback({ action: 'loaded' })
+
+      expect(findGuidance()).toHaveLength(0)
+      expect(onSettled).not.toHaveBeenCalled()
+
+      findClose()!.click()
+
+      expect(await pending).toEqual({ status: 'canceled' })
+    })
+
+    it('shows no message once the picker settled before the timer',
+      async () => {
+        const { pending } = await openWithTimers()
+
+        pickerCallback({ action: 'cancel' })
+        await pending
+        await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+
+        expect(findGuidance()).toHaveLength(0)
+      })
+
+    it('answers installed-app and dismisses the message when the close '
+      + 'button is clicked before the picker loaded', async () => {
+      stubInstalledApp()
+
+      const { pending } = await openWithTimers()
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+      findClose()!.click()
+
+      expect(await pending).toMatchObject({
+        status: 'error',
+        code: 'installed-app',
+        message: GUIDANCE_MESSAGE,
+        why: INSTALLED_APP_TEXT,
+      })
+      expect(findGuidance()).toHaveLength(0)
+      expect(findClose()).toBeNull()
+      expect(picker.dispose).toHaveBeenCalled()
+    })
+
+    it('answers installed-app when the close button is clicked before '
+      + 'the load timer fires', async () => {
+      stubInstalledApp()
+
+      const { pending } = await openWithTimers()
+
+      findClose()!.click()
+
+      expect(await pending).toMatchObject({
+        status: 'error',
+        code: 'installed-app',
+        why: INSTALLED_APP_TEXT,
+      })
+    })
+
+    it('answers not-signed-in with the browser text when the close '
+      + 'button is clicked before the picker loaded in a browser', async () => {
+      const { pending } = await openWithTimers()
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+      findClose()!.click()
+
+      expect(await pending).toMatchObject({
+        status: 'error',
+        code: 'not-signed-in',
+        message: GUIDANCE_MESSAGE,
+        why: BROWSER_TEXT,
+      })
+      expect(findGuidance()).toHaveLength(0)
+      expect(findClose()).toBeNull()
+      expect(picker.dispose).toHaveBeenCalled()
+    })
+
+    it('answers a plain cancel when the close button is clicked after '
+      + 'the picker loaded in the installed app', async () => {
+      stubInstalledApp()
+
+      const { pending } = await openWithTimers()
+
+      pickerCallback({ action: 'loaded' })
+      findClose()!.click()
+
+      expect(await pending).toEqual({ status: 'canceled' })
+    })
+
+    it('answers a plain cancel when the close button is clicked after '
+      + 'the picker loaded in a browser', async () => {
+      const { pending } = await openWithTimers()
+
+      pickerCallback({ action: 'loaded' })
+      findClose()!.click()
+
+      expect(await pending).toEqual({ status: 'canceled' })
+    })
+
+    it('keeps Escape a plain cancel and dismisses the message', async () => {
+      stubInstalledApp()
+
+      const { pending } = await openWithTimers()
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+      pressEscape()
+
+      expect(await pending).toEqual({ status: 'canceled' })
+      expect(findGuidance()).toHaveLength(0)
+    })
+
+    it('keeps Google\'s own Cancel a plain cancel and dismisses the '
+      + 'message', async () => {
+      stubInstalledApp()
+
+      const { pending } = await openWithTimers()
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+      pickerCallback({ action: 'cancel' })
+
+      expect(await pending).toEqual({ status: 'canceled' })
+      expect(findGuidance()).toHaveLength(0)
+    })
+
+    it('dismisses the message after a picked result', async () => {
+      const { pending } = await openWithTimers()
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+
+      expect(findGuidance()).toHaveLength(1)
+
+      pickerCallback({
+        action: 'picked',
+        docs: [{
+          id: 'file-1-aaaaaaaaaaaa',
+          name: 'a',
+          mimeType: 'text/plain',
+        }],
+      })
+
+      expect(await pending).toMatchObject({ status: 'picked' })
+      expect(findGuidance()).toHaveLength(0)
+    })
+
+    it('dismisses the message after a Google error', async () => {
+      const { pending } = await openWithTimers()
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+      pickerCallback({ action: 'error' })
+
+      expect(await pending).toMatchObject({ code: 'failed' })
+      expect(findGuidance()).toHaveLength(0)
+    })
+
+    it('dismisses the message when the owning scope is disposed', async () => {
+      const scope = effectScope()
+      const { pending } = await openWithTimers(scope)
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+
+      expect(findGuidance()).toHaveLength(1)
+
+      scope.stop()
+
+      expect(await pending).toEqual({ status: 'canceled' })
+      expect(findGuidance()).toHaveLength(0)
+    })
+
+    it('keeps messages that are not the guidance', async () => {
+      const { pending } = await openWithTimers()
+
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+      useInfoMessage('Something else')
+      pickerCallback({ action: 'cancel' })
+      await pending
+
+      expect(useMessages().value.map(message => message.title))
+        .toEqual(['Something else'])
+    })
+
+    describe('the open class on the root element', () => {
+      it('is set while the picker is open and removed on a cancel',
+        async () => {
+          const { pending } = await openWithTimers()
+
+          expect(isOpenClassSet()).toBe(true)
+
+          pickerCallback({ action: 'cancel' })
+          await pending
+
+          expect(isOpenClassSet()).toBe(false)
+        })
+
+      it('is removed after a pick', async () => {
+        const { pending } = await openWithTimers()
+
+        pickerCallback({
+          action: 'picked',
+          docs: [{
+            id: 'file-1-aaaaaaaaaaaa',
+            name: 'a',
+            mimeType: 'text/plain',
+          }],
+        })
+        await pending
+
+        expect(isOpenClassSet()).toBe(false)
+      })
+
+      it('is removed after the close button', async () => {
+        const { pending } = await openWithTimers()
+
+        findClose()!.click()
+        await pending
+
+        expect(isOpenClassSet()).toBe(false)
+      })
+
+      it('is removed after Escape', async () => {
+        const { pending } = await openWithTimers()
+
+        pressEscape()
+        await pending
+
+        expect(isOpenClassSet()).toBe(false)
+      })
+
+      it('is removed after a Google error', async () => {
+        const { pending } = await openWithTimers()
+
+        pickerCallback({ action: 'error' })
+        await pending
+
+        expect(isOpenClassSet()).toBe(false)
+      })
+
+      it('is removed after the idle timeout', async () => {
+        const { pending } = await openWithTimers()
+
+        pickerCallback({ action: 'loaded' })
+        await vi.advanceTimersByTimeAsync(15 * 60 * 1000 + 1)
+        await pending
+
+        expect(isOpenClassSet()).toBe(false)
+      })
+
+      it('is removed when the owning scope is disposed', async () => {
+        const scope = effectScope()
+        const { pending } = await openWithTimers(scope)
+
+        expect(isOpenClassSet()).toBe(true)
+
+        scope.stop()
+        await pending
+
+        expect(isOpenClassSet()).toBe(false)
+      })
+
+      it('is never left behind when the picker cannot be opened', async () => {
+        vi.useFakeTimers()
+        gapiLoad.mockImplementation((
+          _library: string,
+          options: { callback: () => void },
+        ) => {
+          installPickerNamespace()
+          picker.setVisible.mockImplementation((visible: boolean) => {
+            if (visible) {
+              throw new Error('cannot show')
+            }
+          })
+          options.callback()
+        })
+
+        const { pick } = await loadComposable()
+        const pending = pick()
+
+        await vi.advanceTimersByTimeAsync(0)
+        await finishScriptLoad()
+
+        expect(await pending).toMatchObject({ code: 'failed' })
+        expect(isOpenClassSet()).toBe(false)
+      })
+
+      it('is not set before the picker opens', async () => {
+        const { pick } = await loadComposable()
+        const pending = pick()
+
+        expect(isOpenClassSet()).toBe(false)
+
+        await finishScriptLoad()
+        pickerCallback({ action: 'cancel' })
+        await pending
+      })
+    })
+  })
+
   describe('the idle timeout', () => {
     it('never outlives the access token', async () => {
       vi.useFakeTimers()
@@ -1464,5 +1947,150 @@ describe('useGooglePicker', () => {
 
       expect(await pending).toMatchObject({ status: 'error', code: 'timeout' })
     })
+  })
+})
+
+describe('useGooglePicker in redirect mode', () => {
+  const PICK_URL = 'https://accounts.google.com/o/oauth2/v2/auth?state=s'
+  const LINKED_FILE = '1LinkLinkLinkLinkLinkLinkLink01'
+  let appendSpy: ReturnType<typeof vi.spyOn>
+
+  async function loadRedirectComposable() {
+    vi.resetModules()
+
+    const module = await import('../../../app/composables/google-picker')
+
+    return module.useGooglePicker()
+  }
+
+  beforeEach(() => {
+    useRuntimeConfig().public.googlePickerMode = 'redirect'
+    redirectMocks.routePath = '/chats/new'
+    redirectMocks.routeQuery = {}
+    redirectMocks.navigateTo.mockReset()
+    redirectMocks.navigateTo.mockResolvedValue(undefined)
+    statusMock.mockReset()
+    statusMock.mockResolvedValue(activeConnection())
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue({ url: PICK_URL })
+    appendSpy = vi.spyOn(document.head, 'appendChild')
+  })
+
+  afterEach(() => {
+    useRuntimeConfig().public.googlePickerMode = 'auto'
+    vi.restoreAllMocks()
+  })
+
+  it('refuses while a reply is streaming, before asking anything', async () => {
+    const { pick } = await loadRedirectComposable()
+    const result = await pick({ isReplyStreaming: true })
+
+    expect(result).toMatchObject({
+      status: 'error',
+      code: 'reply-streaming',
+      message: 'Wait until the reply finishes, then pick from Google Drive.',
+    })
+    expect(statusMock).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('saves the draft, then sends the whole page to Google', async () => {
+    const order: string[] = []
+    const onBeforeRedirect = vi.fn(() => {
+      order.push('draft')
+    })
+
+    redirectMocks.navigateTo.mockImplementation(async () => {
+      order.push('navigate')
+    })
+
+    const { pick } = await loadRedirectComposable()
+    const result = await pick({
+      maxItems: 2,
+      fileIds: [LINKED_FILE, 'not a drive id'],
+      onBeforeRedirect,
+    })
+
+    expect(result).toEqual({ status: 'redirecting' })
+    expect(statusMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/google/drive/pick/start',
+      {
+        method: 'POST',
+        body: { returnTo: '/chats/new', maxItems: 2, fileIds: [LINKED_FILE] },
+      },
+    )
+    expect(redirectMocks.navigateTo)
+      .toHaveBeenCalledWith(PICK_URL, { external: true })
+    expect(order).toEqual(['draft', 'navigate'])
+    expect(appendSpy).not.toHaveBeenCalledWith(
+      expect.any(HTMLScriptElement),
+    )
+  })
+
+  it('keeps the plain query of the chat page in the return path',
+    async () => {
+      redirectMocks.routeQuery = {
+        'projectId': 'project_1',
+        'google-drive-pick': 'canceled',
+        'note': 'two words',
+        'list': ['a', 'b'],
+      }
+
+      const { pick } = await loadRedirectComposable()
+
+      await pick()
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/google/drive/pick/start',
+        expect.objectContaining({
+          body: expect.objectContaining({
+            returnTo: '/chats/new?projectId=project_1',
+          }),
+        }),
+      )
+    })
+
+  it('opens nothing when Drive is not connected', async () => {
+    statusMock.mockResolvedValue(notConnected())
+
+    const { pick } = await loadRedirectComposable()
+    const result = await pick()
+
+    expect(result).toMatchObject({ status: 'error', code: 'not-connected' })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(redirectMocks.navigateTo).not.toHaveBeenCalled()
+  })
+
+  it('maps a refused start to the frame Picker failures', async () => {
+    fetchMock.mockRejectedValue(httpError(409, 'Reconnect Google Drive'))
+
+    const onBeforeRedirect = vi.fn()
+    const { pick } = await loadRedirectComposable()
+    const result = await pick({ onBeforeRedirect })
+
+    expect(result).toMatchObject({ status: 'error', code: 'reauthorize' })
+    expect(onBeforeRedirect).not.toHaveBeenCalled()
+    expect(redirectMocks.navigateTo).not.toHaveBeenCalled()
+  })
+
+  it('refuses a page that is not a chat', async () => {
+    redirectMocks.routePath = '/profile/keys'
+
+    const { pick } = await loadRedirectComposable()
+    const result = await pick()
+
+    expect(result).toMatchObject({ status: 'error', code: 'failed' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('lets the frame Picker open while a reply streams', async () => {
+    useRuntimeConfig().public.googlePickerMode = 'iframe'
+    statusMock.mockResolvedValue(notConnected())
+
+    const { pick } = await loadRedirectComposable()
+    const result = await pick({ isReplyStreaming: true })
+
+    expect(result).toMatchObject({ status: 'error', code: 'not-connected' })
   })
 })

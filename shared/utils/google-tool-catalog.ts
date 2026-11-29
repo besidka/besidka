@@ -490,15 +490,22 @@ export type GoogleOwnDriveClientReason
 export const GOOGLE_OWN_DRIVE_CLIENT_LINES: Readonly<
   Partial<Record<GoogleOwnDriveClientReason, string>>
 > = {
-  'no-own-client': 'Connect your own Google client with Drive access to '
-    + 'always allow the tools for files you picked.',
-  'own-client-needs-reconnect': 'Reconnect your own Google client to always '
-    + 'allow the tools for files you picked.',
-  'no-drive-access': 'Give your own Google client Drive access to always '
-    + 'allow the tools for files you picked.',
-  'other-account': 'Your own Google client is on a different Google account '
-    + 'than Besidka\'s Google Drive connection. Reconnect one of them with the '
-    + 'same account.',
-  'besidka-needs-reconnect': 'Reconnect Google Drive to use your own Google '
-    + 'client for the tools for files you picked.',
+  'no-own-client': 'Your own Google client is not connected, so List the '
+    + 'files you picked and Read a file you picked run on Besidka\'s Google '
+    + 'app and ask every time. Connect your own client with Google Drive '
+    + 'read access in API Keys → Google.',
+  'own-client-needs-reconnect': 'Your own Google client lost its access, so '
+    + 'the tools for files you picked run on Besidka\'s Google app and ask '
+    + 'every time. Reconnect it in API Keys → Google.',
+  'no-drive-access': 'Your own Google client is connected without Google '
+    + 'Drive read access, so List the files you picked and Read a file you '
+    + 'picked run on Besidka\'s Google app and ask every time. Use Add '
+    + 'access below to give it Drive read access.',
+  'other-account': 'Your own Google client and Besidka\'s Google Drive '
+    + 'connection use different Google accounts, so the tools for files you '
+    + 'picked run on Besidka\'s Google app and ask every time. Both '
+    + 'connections must use the same Google account: reconnect one of them.',
+  'besidka-needs-reconnect': 'Besidka\'s Google Drive connection is not '
+    + 'active, so the tools for files you picked are not offered on your own '
+    + 'client. Connect Google Drive again on this page.',
 }
