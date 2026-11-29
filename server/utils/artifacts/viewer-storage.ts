@@ -13,12 +13,16 @@ import {
 } from '#shared/utils/artifacts'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
+// @ts-ignore
+import { env } from 'cloudflare:workers'
 import * as schema from '~~/server/db/schema'
-import { createAuthRateLimitStorage } from '~~/server/utils/auth-rate-limit'
 
 type DbClient = ReturnType<typeof useDb>
 
-const ARTIFACT_STORAGE_RATE_LIMIT_PREFIX = 'artifact-storage'
+interface RateLimitBinding {
+  limit: (options: { key: string }) => Promise<{ success: boolean }>
+}
+
 const STORAGE_FULL_FIX = 'Delete keys or reset saved progress.'
 
 export interface ArtifactStorageScope {
@@ -229,35 +233,45 @@ export async function resetArtifactStorage(
 }
 
 /**
- * 120 writes per minute per viewer and artifact, on the same KV limiter as
- * the key routes, so a busy artifact cannot use the parent as a write
- * amplifier. Workers KV takes at most one write per second per key, so two
- * quick saves can make the counter update fail; the save then goes ahead
- * (fail open, noted on the wide event), because the byte and key caps in D1
- * still bound what one viewer can store.
+ * 120 writes per minute per viewer and artifact, on the Workers Rate Limiting
+ * binding `ARTIFACT_STORAGE_RATE_LIMITER` (BES-506). The binding costs no KV
+ * write per save, where the KV counter it replaced cost one write (at $5 per
+ * million) on top of the D1 row. It is per location and eventually
+ * consistent, so it is a flood guard, not exact accounting; the byte and key
+ * caps in D1 still bound what one viewer stores. Like the consents and
+ * skills limiters it lets the save go ahead, noted on the wide event, when
+ * the binding is missing (unit tests, self-hosts) or throws.
  */
 export async function enforceArtifactStorageWriteLimit(
   event: Pick<RequestEvent, 'res'>,
   scope: Pick<ArtifactStorageScope, 'artifactInternalId' | 'viewerUserId'>,
   logger?: { set: (fields: Record<string, unknown>) => void },
 ): Promise<void> {
-  const storage = createAuthRateLimitStorage(
-    useKV(),
-    ARTIFACT_STORAGE_RATE_LIMIT_PREFIX,
-  )
-  let result: Awaited<ReturnType<typeof storage.consume>>
+  const limiter = env.ARTIFACT_STORAGE_RATE_LIMITER as
+    RateLimitBinding | undefined
+
+  if (!limiter) {
+    logger?.set({
+      attributes: {
+        artifacts: { storageRateLimit: { skipped: 'binding-unavailable' } },
+      },
+    })
+
+    return
+  }
+
+  let success: boolean
 
   try {
-    result = await storage.consume(
-      `${scope.viewerUserId}:${scope.artifactInternalId}`,
-      ARTIFACT_STORAGE_WRITE_LIMIT,
-    )
+    success = (await limiter.limit({
+      key: `${scope.viewerUserId}:${scope.artifactInternalId}`,
+    })).success
   } catch (exception) {
     logger?.set({
       attributes: {
         artifacts: {
           storageRateLimit: {
-            skipped: 'kv-error',
+            skipped: 'limiter-error',
             error: exception instanceof Error ? exception.name : 'unknown',
           },
         },
@@ -267,13 +281,11 @@ export async function enforceArtifactStorageWriteLimit(
     return
   }
 
-  if (result.allowed) {
+  if (success) {
     return
   }
 
-  if (result.retryAfter !== null) {
-    event.res.headers.set('Retry-After', String(result.retryAfter))
-  }
+  event.res.headers.set('Retry-After', String(ARTIFACT_STORAGE_WRITE_LIMIT.window))
 
   throw createError({
     message: 'Too many saves',

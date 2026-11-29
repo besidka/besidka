@@ -169,6 +169,14 @@
 				"limit": 10,
 				"period": 60
 			}
+		},
+		{
+			"name": "ARTIFACT_STORAGE_RATE_LIMITER",
+			"namespace_id": "730105",
+			"simple": {
+				"limit": 120,
+				"period": 60
+			}
 		}
 	],
 	"send_email": [
@@ -382,6 +390,14 @@
 						"limit": 10,
 						"period": 60
 					}
+				},
+				{
+					"name": "ARTIFACT_STORAGE_RATE_LIMITER",
+					"namespace_id": "730106",
+					"simple": {
+						"limit": 120,
+						"period": 60
+					}
 				}
 			],
 			"send_email": [
@@ -506,6 +522,14 @@
 						"namespace_id": "730103",
 						"simple": {
 							"limit": 10,
+							"period": 60
+						}
+					},
+					{
+						"name": "ARTIFACT_STORAGE_RATE_LIMITER",
+						"namespace_id": "730105",
+						"simple": {
+							"limit": 120,
 							"period": 60
 						}
 					}

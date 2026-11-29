@@ -47,7 +47,18 @@ const props = defineProps<{
   document?: LegalDocumentId
 }>()
 
+const renderedAt = useState<string>('legal-change-history-rendered-at', () => {
+  return new Date().toISOString()
+})
+
+onMounted(() => {
+  renderedAt.value = new Date().toISOString()
+})
+
 const items = computed(() => {
-  return buildLegalChangeHistoryItems(props.document)
+  return buildLegalChangeHistoryItems(
+    props.document,
+    new Date(renderedAt.value),
+  )
 })
 </script>

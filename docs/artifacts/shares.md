@@ -30,8 +30,8 @@ a report about an artifact inside a shared chat uses the same report helper.
   (see Log redaction). The page sends `Referrer-Policy: no-referrer` and
   `Cache-Control: private, no-store`, so the token does not leave through
   `Referer` or a shared cache. The page reads the token from the route
-  param and its API calls (`GET /api/v1/artifact-shares/current`, report,
-  storage, bridge, complete) keep sending it in the
+  param and its API calls (`GET /api/v1/artifact-shares/current` and the
+  report) keep sending it in the
   `x-besidka-artifact-share` header (`ARTIFACT_SHARE_HEADER` in
   `shared/utils/artifacts.ts`), so no API URL carries it and no API route
   changed. The link is built by `buildArtifactShareUrl`
@@ -57,16 +57,19 @@ sibling host or a foreign `Origin`).
 
 | Route | Body | Response |
 | --- | --- | --- |
-| `POST /api/v1/artifacts/[id]/shares` | `{ duration: 'hour' \| 'day' \| 'week' \| 'month' \| 'year' \| 'never', pinnedVersion: number \| null, storageAllowed: boolean, bridgeAllowed: boolean }` | `{ share: ArtifactShareSummary, url }` |
+| `POST /api/v1/artifacts/[id]/shares` | `{ duration: 'hour' \| 'day' \| 'week' \| 'month' \| 'year' \| 'never', pinnedVersion: number \| null }` (`storageAllowed` and `bridgeAllowed` are no longer part of the body and are dropped if sent: links are view only) | `{ share: ArtifactShareSummary, url }` |
 | `POST /api/v1/artifacts/[id]/shares/check` | `{ pinnedVersion: number \| null }` | `{ warnings: string[] }` (detector kinds: `email`, `phone`, `payment-card`, `iban`, `national-id`, `tax-id`, `passport`) |
 | `GET /api/v1/artifacts/[id]/shares` | | `{ shares: ArtifactShareSummary[] }`, active first, then links that ended in the last 30 days |
 | `POST /api/v1/artifacts/[id]/shares/[shareId]/revoke` | | `{ revoked: number }` |
 
 Errors: 404 for an unknown or foreign artifact or share (and when the flag is
 off), 451 `artifact_taken_down` when creating a link to a taken-down artifact,
-400 for a pinned version that does not exist, 409 `artifact_share_limit` for
-an eleventh active link (taken-down, revoked and expired links do not count;
-the cap is read-then-write, so two concurrent creates can overshoot by one).
+400 for a pinned version that does not exist, and the three share caps
+(BES-506, see "Limits and host cost"): 429 `artifact_share_daily_limit` for an
+eleventh new link in 24 hours, 409 `artifact_share_user_limit` for a 26th
+active link on the account, and 409 `artifact_share_limit` for an eleventh
+active link on one artifact (taken-down, revoked and expired links do not
+count as active; all three are checked atomically in the insert).
 The check route runs the deterministic `detectSharePii` on the title and the
 chosen version's text only: no model, no key spend.
 
@@ -83,8 +86,8 @@ flag that is off) until an admin removes the grant.
 `ArtifactShareSummary` (`shared/utils/artifacts.ts`): `shareId`, `url`
 (decrypted, `null` once the link ended), `createdVia` (`ui` or `mcp`),
 `clientName` (OAuth client name for MCP links), `pinnedVersion`, `expiresAt`,
-`revokedAt`, `takedownAt` (the link's, else the artifact's), `storageAllowed`,
-`bridgeAllowed`, `createdAt`, `status` (`active`, `expired`, `revoked`,
+`revokedAt`, `takedownAt` (the link's, else the artifact's),
+`createdAt`, `status` (`active`, `expired`, `revoked`,
 `taken-down`).
 
 The helpers are shared with the MCP layer (A-8): `createArtifactShare`,
@@ -97,13 +100,13 @@ ownership by a subquery on `artifacts`, returns `{ revoked, notFound }`),
 
 | Route | Response |
 | --- | --- |
-| `GET /api/v1/artifact-shares/current` | `ArtifactSharePublicView`: `{ shareId, artifactId, title, kind, version, pinned, content, createdAt, expiresAt, capabilities: { storageAllowed, bridgeAllowed } }` |
+| `GET /api/v1/artifact-shares/current` | `ArtifactSharePublicView`: `{ shareId, artifactId, title, kind, version, pinned, content, createdAt, expiresAt }` |
 | `POST /api/v1/artifact-shares/current/report` | `{ ok: true }` |
 
 Both read the token from the header. Every response, errors included, carries
 `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer` and
-`X-Robots-Tag: noindex, nofollow`. `artifactId` is the public id the viewer
-sends to the storage and bridge routes together with the header.
+`X-Robots-Tag: noindex, nofollow`. `artifactId` is the public id of the
+artifact.
 
 States:
 
@@ -119,15 +122,15 @@ A link that is revoked or expired answers 404 even if it was also taken down.
 
 ### Viewer features through a link
 
-`resolveArtifactViewerAccess` (`server/utils/artifacts/access.ts`) resolves
-the owner first (full access, 451 when taken down). Anyone else needs the
-header token of an active link to exactly that artifact; `storageAllowed` and
-`bridgeAllowed` then come from the link. Any failure is the same 404 as an
-unknown id. The storage routes and the bridge routes keep their own
-`requireFeature(event, 'artifacts.storage' | 'artifacts.llm-bridge')` first,
-so the viewer's own flag stays required, and they answer **403** when the link
-does not allow the feature (unchanged from A-5 and A-6). Anonymous viewers
-never reach those routes (they need a session).
+There are none (BES-506, owner decision of 2026-11-29: a shared artifact is
+for showing, not for working in). `resolveArtifactViewerAccess`
+(`server/utils/artifacts/access.ts`) resolves the owner only, and neither the
+storage routes nor the bridge routes read a share token, so a link viewer who
+calls them gets the 404 of an unknown id. Saved progress and the AI bridge
+exist only for the owner on their own artifacts, with their flags as before.
+Signed-out viewers never reach those routes (they need a session). The
+`artifact_shares.storage_allowed` and `bridge_allowed` columns stay, are always
+written false and are read by nothing.
 
 ## Pages and headers
 
@@ -428,30 +431,21 @@ condensed by the Vue compiler, so they render as before (checked in
   `execute()`). A change of the param clears the data and fetches again, and
   the Frame is keyed by the token, so moving from one link to another never
   shows the previous artifact. Banner region with the AI line, "Never enter
-  passwords or payment details here.", the Report button and, only when the
-  link allows saving and the viewer is signed out, "Sign in to save your
-  progress". A visually hidden "Skip to report" link precedes the frame. 404
+  passwords or payment details here." and the Report button. A visually hidden "Skip to report" link precedes the frame. 404
   and 410 states render inside the page, so a dead token never raises a
   Nuxt error that prints the raw path. The token is never in the title or
   any head tag.
-- Sign in from a link: the caption goes to
-  `/signin?next=/artifacts/return` and, on click, writes the token to
-  `sessionStorage` under `artifacts:share-return`
-  (`ARTIFACT_SHARE_RETURN_STORAGE_KEY`, wrapped in try/catch), so the token
-  is never in a sign-in query string. `resolveSafeNextPath`
-  (`shared/utils/auth-redirect.ts`) accepts `/artifacts/return` (exactly,
-  query and hash dropped) for sign-in, sign-up, 2FA, OAuth `callbackURL` and
-  the signed-in guest redirect. `return` is a reserved segment, never a valid
-  token (a token has 43 characters). On `/artifacts/return` the page reads
-  the key once, removes it, and, when it is a valid token, calls
-  `router.replace({ path: '/artifacts/<token>' })`, a client-side navigation
-  that makes no server request, then loads the link; otherwise it shows
-  "This link is not available". The key is listed in the cookie dialog
-  (necessary) and in the Cookie Policy.
-- The Frame takes the source `public-share` with the token and the link's
-  capabilities: storage and the bridge turn on only for a signed-in viewer
-  with their own flag and a link that allows it; anonymous viewers get
-  memory storage and no handlers, so nothing reaches the server.
+- The Frame takes the source `public-share` and the link page passes it
+  nothing else: no token and no capabilities. Storage is `memory` and
+  `complete` is off for a link viewer, so no storage or bridge request is
+  made (owner decision of 2026-11-29: a viewer who wants to interact would
+  copy the artifact into their own account, and no such copy flow exists
+  yet). The owner who opens their own link is in `owner` mode and keeps
+  persistent storage and the bridge. The "Sign in to save your progress"
+  caption, the `/artifacts/return` sign-in return and the
+  `artifacts:share-return` sessionStorage key were removed with it
+  (`/artifacts/return` is now a plain "not available" page, and
+  `resolveSafeNextPath` rejects it).
 - `app/components/Artifact/ReportModal.client.vue` serves the link
   page and the shared-chat Report button; Turnstile (action `report`) only when signed
   out and a site key is set. Its optional `version` prop goes into the body;
@@ -479,5 +473,122 @@ condensed by the Vue compiler, so they render as before (checked in
 `revoke_artifact_shares` use the same helpers. MCP links always expire within
 30 days, never allow storage or the bridge, carry `createdVia: 'mcp'` and the
 OAuth client id (the owner's list shows "Created by connected app <name>"),
-return the deterministic PII warnings, and are capped at 10 per user per day.
-See `docs/mcp-server.md`, "The artifacts scopes".
+return the deterministic PII warnings, and count toward the same account caps
+as links made in the app (10 new in 24 hours, 25 active). The separate KV
+counter that capped MCP at 10 a day was removed in BES-506: the D1 cap always
+fires first, and a KV counter is not atomic. `assertArtifactShareable` runs
+before the version is read, so a refused call spends nothing. See
+`docs/mcp-server.md`, "The artifacts scopes".
+
+## Limits and host cost (BES-506)
+
+Public links are meant to be open to every user, with the host's Cloudflare
+bill kept within +$10 a month and ideally +$0. The values live in one policy
+file, `shared/utils/artifact-share-policy.ts` (the per-artifact cap stays in
+`shared/utils/artifacts.ts`):
+
+| Cap | Value | Scope | Refusal |
+| --- | --- | --- | --- |
+| New links | 10 per rolling 24 hours (`ARTIFACT_SHARE_CREATE_LIMIT`) | User, revoked and expired links included | 429 `artifact_share_daily_limit`, `data.retryAfter` seconds |
+| Active links | 25 (`ARTIFACT_SHARE_USER_MAX_ACTIVE`) | User | 409 `artifact_share_user_limit` |
+| Active links | 10 (`ARTIFACT_SHARE_MAX_ACTIVE`) | Artifact | 409 `artifact_share_limit` |
+
+The three counts sit in the `WHERE` of the one `INSERT ... SELECT` that writes
+the row (`createArtifactShare`), over the existing `artifact_shares` rows and
+the `idx_artifact_shares_user` and `_artifact` indexes: no KV, no new table,
+no migration. D1 runs a statement atomically, so parallel creates cannot
+overshoot (the unit test fires 30 at once and exactly 10 get through). A
+statement that writes no row means a cap refused it, and a follow-up read
+only picks the message. The error text is shown as is by the share dialog
+(`message`, then `why` with the wait).
+
+Known gap: `deleteArtifacts` removes an artifact's link rows, so deleting an
+artifact gives back its part of the 24 hour count (the active caps still
+hold). A loop of create, share and delete is then limited only by what
+creating an artifact costs, not by this cap. Closing it would need a counter
+that outlives the row, which means a table.
+
+### What a viewer of a public link can make the host pay for
+
+A "viewer" is anyone with the link. Links are view only, so a viewer reaches
+no storage or bridge route that does any work: an account is free to make,
+but the routes answer it 404 before any write.
+
+| Action | Who | What the host pays | Bound |
+| --- | --- | --- | --- |
+| `GET /artifacts/<token>` (page, SSR, no cache) | Anyone | One Worker request and about 139 ms CPU (the audit figure); no D1, no R2 | None in the app; per-IP WAF only if the proposal below is applied |
+| `GET /api/v1/artifact-shares/current` | Anyone | One Worker request; the global-flag read (KV), one D1 token lookup joined to `artifacts`, one R2 read of the version | Same |
+| The sandbox frame at the artifacts origin | Anyone | Static assets Worker, no bindings | Not metered per request |
+| `POST /api/v1/artifact-shares/current/report` | Anyone | A Turnstile check, one KV write (limiter), one D1 row, a mailbox email, at most 3 receipts per address a day | 5 an hour per IP hash, so per IP, not global |
+| `/api/v1/artifacts/<id>/storage*` and `/complete`, `/bridge` | Signed in | Session and consent reads, one owner lookup, then a 404: **no D1 write and no KV write** (the limiters run after the 404) | Zero writes by construction |
+
+The owner's AI bridge keeps its KV counters because the Workers Rate Limiting
+binding only counts over 10 or 60 seconds, and the bridge caps are per hour
+and per day. They are bounded by the owner's own account and key (at most 400
+KV writes a day), and are not a link-viewer cost.
+
+Before BES-506 a link could also allow saved progress and AI requests, and a
+signed-in viewer could then write 120 times a minute: one D1 row (plus the KV limiter write)
+each, about 5.2M D1 rows a month from one account, and the KV limiter writes
+were the dearer meter at $5 per million. That path is closed: the storage
+and bridge routes are owner-only whatever the stored columns hold (they stay,
+are always written false and are read by nothing), and the client never offers
+them.
+
+### Worst-case monthly host cost
+
+Prices checked on the Cloudflare pricing pages on 2026-11-29: Workers Paid
+includes 30M CPU ms a month, then $0.02 per million CPU ms; D1 includes 50M
+rows written, then $1 per million; KV includes 1M writes, then $5 per million.
+Requests (10M included, then $0.30 per million) and R2 Class B reads (10M
+included, then $0.36 per million) are the figures from the BES-506 audit and
+were not re-read.
+
+Let `V` be page views of public links in a month, in millions. A view is two
+requests (page and `current`), one R2 read and about 3 D1 rows read.
+
+```
+cpu    = 0.02 * max(0, 139 * V - 30)
+req    = 0.30 * max(0, 2 * V - 10)
+r2     = 0.36 * max(0, V - 10)
+reads  = 0                        (D1 includes 25B rows read)
+writes = 0 from viewers           (storage is memory-only)
+total  = cpu + req + r2
+```
+
+At `V = 3.6` (3.6M views) `cpu` is about $9.4 and `req` and `r2` are $0, so
+the monthly total is about $9.4, the +$10 ceiling. CPU decides it: 215k views
+a month fit in the included 30M CPU ms, if nothing else spends it. Creation
+adds at most 300 links per user-month, about 4 D1 rows written each (the row
+and three indexes), so about 1,200 rows per user-month against 50M included.
+Reports are bounded per IP, not globally; a
+coordinated attacker with many IPs or accounts is the case this does not
+cover. The only global bound is the views term, which has no cap in the app.
+The per-IP WAF rule below lowers the rate one address can drive; it is not a
+spend cap. Cloudflare has no spend cap, so keep a billing notification on the
+account.
+
+### Proposed WAF change (not applied)
+
+The zone is on the Free plan with one rate-limiting rule, "API flood limit"
+(100 requests per 10 seconds per IP, then block for 10 seconds). Its
+expression today is `http.request.uri.path eq "/api/_evlog/ingest"` or a path
+that starts with `/__nuxt_content/`, `/api/v1/chats/`, `/api/v1/files/`,
+`/api/v1/shared/`, `/mcp` or `/raw/`. Neither the link page nor its API is in
+it. Proposal, for the owner to approve: append two clauses to the same rule
+(they share its counter per IP):
+
+```
+or starts_with(http.request.uri.path, "/artifacts/") or starts_with(http.request.uri.path, "/api/v1/artifact-shares/")
+```
+
+Apply it like the earlier changes (read the live rule from the `http_ratelimit`
+phase with the `cf` CLI, add the clauses, keep the rule id, record the new
+version in `docs/security-audit-2026-10.md`). A normal view makes 2 requests
+and a report 1, far under 100 in 10 seconds, so real visitors are not
+affected; people on one shared IP (an office) count together. The effect is a
+ceiling of about 5 requests a second sustained per IP (100 per 20 second
+block cycle), which is about 13M requests a month, so one address can still
+reach the ceiling above; the rule stops a single noisy script, not a botnet.
+Not proposed: `/api/v1/artifacts/`, because its routes need a session and
+read-only owner traffic is heavy there. To revert, remove the two clauses.

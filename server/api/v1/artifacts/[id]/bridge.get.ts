@@ -2,10 +2,9 @@ import type { ArtifactBridgeInfo } from '#shared/utils/artifacts'
 import {
   ARTIFACT_BRIDGE_DAILY_LIMIT,
   ARTIFACT_BRIDGE_HOURLY_LIMIT,
-  ARTIFACT_SHARE_HEADER,
 } from '#shared/utils/artifacts'
 import { createError } from 'evlog'
-import { defineEventHandler, getRequestHeader } from 'nuxt/server'
+import { defineEventHandler } from 'nuxt/server'
 import { z } from 'zod'
 import {
   readAvailableKeys,
@@ -64,16 +63,7 @@ export default defineEventHandler(async (
     db,
     viewerUserId,
     artifactId: params.data.id,
-    shareToken: getRequestHeader(event, ARTIFACT_SHARE_HEADER) ?? null,
   })
-
-  if (!access.bridgeAllowed) {
-    throw createError({
-      message: 'AI requests are off for this artifact',
-      status: 403,
-      why: 'The share link does not allow AI requests',
-    })
-  }
 
   const legalConsent = await readLegalConsent(viewerUserId, db)
 

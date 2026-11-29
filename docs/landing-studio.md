@@ -347,7 +347,10 @@ visually, and **Publish** — which commits the change to the `main` branch. You
 deploy pipeline rebuilds and ships it.
 
 > Studio publishes by committing to Git, so a content change goes live the same
-> way a code change does: commit → build → deploy.
+> way a code change does: commit → build → deploy. The deploy also changes the
+> `buildId` that keys the route cache of `/`, `/byok`, `/memory`, the legal pages
+> and the guides, so no page keeps serving the previous text
+> (`docs/static-page-cache.md`).
 
 > **Alternative**: the nuxt.studio cloud editor can also connect to this repo
 > (it's the same module). Self-hosting `/_studio` keeps everything on your own

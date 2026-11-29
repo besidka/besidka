@@ -17,7 +17,7 @@ all of these hold; otherwise `'memory'`:
 | --- | --- |
 | The viewer is signed in | The sandbox has an opaque origin and no identity |
 | `useFeature('artifacts.storage').active` | Per-viewer flag (includes the global `artifacts` rule) |
-| The panel was opened from the viewer's own chat (`source === 'owner'`), or from an `/artifacts/<token>` link whose `storageAllowed` is on | The server resolves the owner, or a viewer holding an active link token (A-7) |
+| The panel was opened from the viewer's own chat (`source === 'owner'`) | The server resolves the owner. A public link never gives persistent storage (BES-506, below) |
 | The artifact is saved (has an id) | A streaming preview has nothing to key rows on |
 
 In memory mode the host passes no storage handler, so the runtime keeps
@@ -27,21 +27,30 @@ mode or the artifact id changes (for example when a streamed artifact is
 saved, or the flag changes).
 
 Shared chats stay in memory mode in this layer: a chat share is not an
-artifact share, and the resolver answers 404 to every non-owner. The planned
-"Sign in to save your progress" caption is not shown yet, because signing in
-on a shared chat would not enable storage; it belongs with A-7, where a share
-link with `storageAllowed` makes sign-in meaningful.
+artifact share, and the resolver answers 404 to every non-owner.
+
+Public links are memory-only too (BES-506, owner decision of 2026-11-29: a
+shared artifact is for showing, not for working in; a viewer who wants to
+interact would copy it into their own account, and no copy flow exists yet).
+Until then a link could allow saved progress, and a signed-in non-owner could
+write 120 times a minute for as long as they liked, one D1 row plus a KV
+limiter write each, paid by the host. Now the storage routes resolve the
+artifact for its owner only (`shareToken: null`), so anyone else gets the 404
+of an unknown id and no write is reached; `resolveArtifactStorageMode`
+returns `memory` for `public-share`; the share dialog, the create route, the
+MCP share tool and the public view carry no `storageAllowed` at all; and the
+"Sign in to save your progress" caption and its sign-in return flow are
+gone. The `artifact_shares.storage_allowed` column stays (no column is
+dropped), is always written false and is read by nothing. The owner who opens
+their own link is in owner mode and keeps persistent storage.
 
 ## Server
 
 `resolveArtifactViewerAccess()` (`server/utils/artifacts/access.ts`) returns
-`{ mode, artifactInternalId, ownerUserId, viewerUserId, storageAllowed,
-bridgeAllowed, shareId? }`. The owner resolves first (a taken-down artifact
-answers 451). Anyone else needs the share token header
-`x-besidka-artifact-share` of an active link to that artifact (share mode,
-A-7); `storageAllowed` comes from the link and a link without it answers 403.
-Unknown, forged or foreign ids, and dead links, answer 404. The token is
-never a query string. See `docs/artifacts/shares.md`.
+`{ artifactId, artifactInternalId, ownerUserId, viewerUserId,
+googleDerived }` for the owner only (a taken-down artifact answers 451).
+Unknown, forged or foreign ids answer 404, and a link token is never read, by
+the storage routes or the bridge routes (`docs/artifacts/shares.md`).
 
 Routes (session, `requireFeature('artifacts.storage')`, current legal
 consent per the A-12 pre-check, then the resolver; every route acts on the
@@ -68,13 +77,22 @@ Limits per (artifact, viewer), `shared/utils/artifacts.ts`:
 | One value | 32 KB | 413 |
 | Key | `^(?!\.{1,2}$)[A-Za-z0-9._:-]{1,128}$` (`.` and `..` are refused: the URL parser would turn `storage/.` into `storage/`, the reset route) | 400 |
 | Request body | 40 KB by `Content-Length`, checked before the body is read | 413 |
-| Writes (`PUT`, `DELETE`, reset) | 120 per minute, KV prefix `artifact-storage`, keyed `viewer:artifact` | 429 with `Retry-After` |
+| Writes (`PUT`, `DELETE`, reset) | 120 per minute, Workers Rate Limiting binding `ARTIFACT_STORAGE_RATE_LIMITER`, keyed `viewer:artifact` | 429, `Retry-After: 60` |
 
-The write limiter runs before the body is read. Workers KV accepts one
-write per second per key, so two quick saves can make the counter update
-fail; the save then goes ahead (fail open, noted as
-`storageRateLimit.skipped: 'kv-error'`), because the D1 caps still bound
-what a viewer stores. A value too deeply nested for `JSON.stringify` is a
+The write limiter runs before the body is read. Until BES-506 it was a KV
+counter, which cost one KV write ($5 per million) per save on top of the D1
+row ($1 per million rows), and KV takes one write per second per key. It is
+now the Workers Rate Limiting binding `ARTIFACT_STORAGE_RATE_LIMITER`
+(`wrangler.jsonc` `ratelimits`, 120 per 60 s, namespace ids 730105 top level
+and previews, 730106 production), the same kind of binding as
+`CONSENTS_RATE_LIMITER` and `SKILLS_RATE_LIMITER`: no KV write, no extra
+charge. It is per location and eventually consistent, so it is a flood guard,
+not exact accounting, and it only reports success or failure, so the 429
+answers `Retry-After: 60`. When the binding is missing or throws the save goes
+ahead (fail open, noted as `storageRateLimit.skipped: 'binding-unavailable'`
+or `'limiter-error'`), because the D1 caps still bound what a viewer stores.
+What this leaves for an owner is D1 only: at the cap, 120 rows a minute from
+one account, which is about 5.2M rows a month and inside the 50M included. A value too deeply nested for `JSON.stringify` is a
 400.
 
 The caps are enforced atomically in the statement that writes the row:
@@ -147,13 +165,15 @@ Per the Privacy Policy row "Progress you saved in artifacts" (A-9):
   within the hour.
 - Revoking a share does not delete rows by itself, so re-sharing within the
   30 days keeps progress.
+- Rows that link viewers saved before BES-506 stay readable by no one (the
+  routes answer 404 to them) and are removed by the same sweep 30 days after
+  the last link ended. Deleting the artifact or the viewer's account removes them
+  sooner.
 
 Restored `artifact_storage` rows after a D1 Time Travel restore are harmless
 (no security state).
 
 ## Not in this layer
 
-- The "Sign in to save your progress" caption on the `/artifacts/<token>` page: the A-7
-  client layer.
 - Owner-visible aggregates (leaderboards): never.
 - MCP access to storage: never.

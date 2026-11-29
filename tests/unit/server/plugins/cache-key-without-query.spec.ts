@@ -65,6 +65,27 @@ describe('cache key without query plugin', () => {
     expect([...keys]).toEqual(['/raw/index.md', '/raw/guides/byok.md'])
   })
 
+  it('gives every cached public page one cache key for every query string',
+    () => {
+      for (const path of [
+        '/byok',
+        '/memory',
+        '/privacy-policy',
+        '/terms-of-use',
+        '/cookie-policy',
+        '/guides',
+        '/guides/openai-api-key',
+      ]) {
+        const keys = new Set([
+          cacheKeyUrl(runHook(`${path}?x=abc`)),
+          cacheKeyUrl(runHook(`${path}?x=def&t=30`)),
+          cacheKeyUrl(runHook(`${path}?utm_source=reddit`)),
+        ])
+
+        expect([...keys]).toEqual([path])
+      }
+    })
+
   it('keeps the request path so routing and rendering are unchanged', () => {
     const event = runHook('/?utm_source=reddit')
 
@@ -74,8 +95,18 @@ describe('cache key without query plugin', () => {
 
   it('leaves every other path and its query string alone', () => {
     for (const url of [
-      '/byok?x=1',
       '/signin?next=%2Fchats',
+      '/signup?utm_source=x',
+      '/reset-password?x=1',
+      '/new-password?token=abc',
+      '/2fa?x=1',
+      '/chats/new?x=1',
+      '/profile/keys?provider=openai',
+      '/shared/abc?x=1',
+      '/artifacts/abc?x=1',
+      '/oauth/consent?x=1',
+      '/privacy?x=1',
+      '/byokx?x=1',
       '/api/v1/stats?x=1',
       '/rawx?x=1',
       '/mcp?x=1',

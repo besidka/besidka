@@ -282,7 +282,9 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/artifacts/shares.spec.ts',
     'tests/unit/server/utils/artifacts/access.spec.ts',
     'tests/integration/api/artifact-shares.spec.ts',
+    'tests/integration/api/artifact-storage.spec.ts',
     'tests/integration/api/shared-artifacts.spec.ts',
+    'tests/unit/server/utils/mcp/private/artifacts.spec.ts',
   ]
   const artifactsSharedChatTests = [
     'tests/integration/api/shared-artifacts.spec.ts',
@@ -2636,6 +2638,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/api/v1/skills/update-check.spec.ts',
     'tests/unit/workers/skill-import.spec.ts',
     'tests/unit/config/wrangler-skills-rate-limit.spec.ts',
+    'tests/unit/config/wrangler-artifact-storage-rate-limit.spec.ts',
     'tests/unit/server/utils/artifacts/viewer-storage-request.spec.ts',
     'tests/integration/api/artifact-complete.spec.ts',
     'tests/integration/api/artifact-storage.spec.ts',
@@ -4023,6 +4026,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/config/wrangler-search-rates.spec.ts',
         'tests/unit/config/wrangler-skills-rate-limit.spec.ts',
+        'tests/unit/config/wrangler-artifact-storage-rate-limit.spec.ts',
         'tests/unit/config/wrangler-previews.spec.ts',
         'tests/unit/config/wrangler-legal-notice-sweep.spec.ts',
         'tests/unit/utils/consents-rate-limit.spec.ts',
@@ -5348,7 +5352,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/utils\/artifacts\/|server\/api\/v1\/(artifact-shares|artifacts\/\[id\]\/shares|admin\/(artifact-reports|artifact-takedowns|artifacts))\/|server\/api\/v1\/shared\/\[slug\]\/artifacts\/|server\/utils\/(turnstile|email|email-template)\.ts$|server\/utils\/features\/(admin|admin-request|global|guards)\.ts$|server\/utils\/chats\/(share|share-pii-check)\.ts$|server\/db\/schemas\/artifacts\.ts$|shared\/utils\/artifacts\.ts$|tests\/setup\/helpers\/(artifacts-store|memory-extraction-db|public-id-mock)\.ts$)/,
+        /^(server\/utils\/artifacts\/|server\/api\/v1\/(artifact-shares|artifacts\/\[id\]\/shares|admin\/(artifact-reports|artifact-takedowns|artifacts))\/|server\/api\/v1\/shared\/\[slug\]\/artifacts\/|server\/utils\/(turnstile|email|email-template)\.ts$|server\/utils\/features\/(admin|admin-request|global|guards)\.ts$|server\/utils\/chats\/(share|share-pii-check)\.ts$|server\/db\/schemas\/artifacts\.ts$|shared\/utils\/(artifacts|artifact-share-policy)\.ts$|tests\/setup\/helpers\/(artifacts-store|memory-extraction-db|public-id-mock)\.ts$)/,
       tests: artifactsSharesTests,
     },
     {
@@ -5361,7 +5365,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/utils\/(artifacts\/(store|shares|queries|blob-store)|ai\/artifact-tools|chats\/share-pii-check|features\/evaluate|mcp\/private\/(artifacts|artifact-context))\.ts$/,
+      pattern: /^(shared\/utils\/artifact-share-policy|server\/utils\/(artifacts\/(store|shares|queries|blob-store|access)|ai\/artifact-tools|chats\/share-pii-check|features\/evaluate|mcp\/private\/(artifacts|artifact-context)|besidka-tools\/tools\/share-artifact))\.ts$/,
       tests: mcpArtifactTests,
     },
     {
@@ -5401,7 +5405,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/pages\/artifacts\/\[token\]\.vue|app\/layouts\/artifact-share\.vue|app\/components\/Artifact\/.*\.vue|app\/components\/Chat\/Artifact\/(ShareModal|ReportButton|Detail|Frame)\.client\.vue|app\/composables\/(artifacts|artifact-storage|artifact-bridge|has-sidebar)\.ts|app\/utils\/(artifact-share-(page|location)|scroll-within)\.ts|app\/plugins\/cloudflare-web-analytics\.client\.ts|app\/app\.vue|shared\/utils\/artifacts\.ts)$/,
+        /^(app\/pages\/artifacts\/\[token\]\.vue|app\/layouts\/artifact-share\.vue|app\/components\/Artifact\/.*\.vue|app\/components\/Chat\/Artifact\/(ShareModal|ReportButton|Detail|Frame)\.client\.vue|app\/composables\/(artifacts|artifact-storage|artifact-bridge|has-sidebar)\.ts|app\/utils\/(artifact-share-(page|location)|scroll-within)\.ts|app\/plugins\/cloudflare-web-analytics\.client\.ts|app\/app\.vue|shared\/utils\/(artifacts|artifact-share-policy)\.ts)$/,
       tests: artifactsShareUiTests,
     },
     {
@@ -5580,7 +5584,22 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern: /^server\/plugins\/landing-cache-control\.ts$/,
-      tests: ['tests/unit/server/plugins/landing-cache-control.spec.ts'],
+      tests: [
+        'tests/unit/server/plugins/landing-cache-control.spec.ts',
+        'tests/unit/config/static-page-cache.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(public\/.*|app\/pages\/.*\.vue|content\/(key-guides|legal)\/.*\.md|docs\/static-page-cache\.md)$/,
+      tests: ['tests/unit/server/routes/waf-blocked-paths.spec.ts'],
+    },
+    {
+      pattern: /^config\/static-page-cache\.ts$/,
+      tests: [
+        'tests/unit/config/static-page-cache.spec.ts',
+        'tests/unit/server/plugins/cache-key-without-query.spec.ts',
+        'tests/unit/server/plugins/landing-cache-control.spec.ts',
+      ],
     },
     {
       pattern: /^(server\/(mcp\/.*|utils\/(mcp|besidka-tools)\/.*)|shared\/utils\/provider-meta|providers\/.*)\.ts$/,
@@ -5843,7 +5862,10 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern: /^server\/plugins\/cache-key-without-query\.ts$/,
-      tests: ['tests/unit/server/plugins/cache-key-without-query.spec.ts'],
+      tests: [
+        'tests/unit/server/plugins/cache-key-without-query.spec.ts',
+        'tests/unit/config/static-page-cache.spec.ts',
+      ],
     },
     {
       pattern: /^server\/plugins\/markdown-negotiation-cache-control\.ts$/,

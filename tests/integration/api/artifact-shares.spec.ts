@@ -295,8 +295,6 @@ describe('artifact shares API', () => {
       body: {
         duration: 'never',
         pinnedVersion: null,
-        storageAllowed: false,
-        bridgeAllowed: false,
         ...body,
       },
     })
@@ -354,7 +352,6 @@ describe('artifact shares API', () => {
     it('creates a link and returns its summary and URL', async () => {
       const created = await createShare({
         duration: 'day',
-        storageAllowed: true,
       })
 
       expect(created.url).toBe(`${BASE_URL}/artifacts/${created.token}`)
@@ -368,13 +365,51 @@ describe('artifact shares API', () => {
         expiresAt: expect.any(String),
         revokedAt: null,
         takedownAt: null,
-        storageAllowed: true,
-        bridgeAllowed: false,
         status: 'active',
       })
+      expect(created.share).not.toHaveProperty('bridgeAllowed')
       expect(JSON.stringify(mocks.logger.set.mock.calls))
         .not.toContain(created.token)
     })
+
+    it('ignores storageAllowed and bridgeAllowed fields and stores both off',
+      async () => {
+        const created = await createShare({
+          storageAllowed: true,
+          bridgeAllowed: true,
+        })
+        const [row] = await testDb.db.select().from(schema.artifactShares)
+
+        expect(row!.storageAllowed).toBe(false)
+        expect(row!.bridgeAllowed).toBe(false)
+        expect(created.share).not.toHaveProperty('storageAllowed')
+        expect(created.share).not.toHaveProperty('bridgeAllowed')
+      })
+
+    it('answers 429 with a code on the eleventh link in 24 hours',
+      async () => {
+        for (let index = 0; index < 10; index++) {
+          await createShare()
+        }
+
+        mocks.sessionUserId = ownerId
+
+        const response = await call(handlers.createShare, {
+          params: { id: artifactId },
+          body: {
+            duration: 'never',
+            pinnedVersion: null,
+          },
+        })
+
+        expect(response.error).toMatchObject({
+          status: 429,
+          data: { code: 'artifact_share_daily_limit' },
+        })
+        expect(response.error.message).toContain('10 public links in 24 hours')
+        expect(await testDb.db.select().from(schema.artifactShares))
+          .toHaveLength(10)
+      })
 
     it('refuses owner writes from a sibling site', async () => {
       const created = await createShare()
@@ -389,8 +424,6 @@ describe('artifact shares API', () => {
         body: {
           duration: 'never',
           pinnedVersion: null,
-          storageAllowed: false,
-          bridgeAllowed: false,
         },
       })).resolves.toMatchObject({ error: { status: 403 } })
       await expect(call(handlers.checkShare, {
@@ -464,8 +497,6 @@ describe('artifact shares API', () => {
         body: {
           duration: 'never',
           pinnedVersion: null,
-          storageAllowed: false,
-          bridgeAllowed: false,
         },
       })).resolves.toMatchObject({ error: { status: 404 } })
     })
@@ -482,8 +513,6 @@ describe('artifact shares API', () => {
         body: {
           duration: 'never',
           pinnedVersion: null,
-          storageAllowed: false,
-          bridgeAllowed: false,
         },
       })).resolves.toMatchObject({ error: { status: 404 } })
       await expect(call(handlers.checkShare, {
@@ -546,7 +575,7 @@ describe('artifact shares API', () => {
 
   describe('public read', () => {
     it('serves an active link with private, no-referrer headers', async () => {
-      const created = await createShare({ bridgeAllowed: true })
+      const created = await createShare()
       const response = await readShare(created.token)
 
       expect(response.result).toEqual({
@@ -559,8 +588,8 @@ describe('artifact shares API', () => {
         content: '<p>v1</p>',
         createdAt: expect.any(String),
         expiresAt: null,
-        capabilities: { storageAllowed: false, bridgeAllowed: true },
       })
+      expect(response.result).not.toHaveProperty('capabilities')
       expect(response.event.res.headers.get('Cache-Control'))
         .toBe('private, no-store')
       expect(response.event.res.headers.get('Referrer-Policy'))
