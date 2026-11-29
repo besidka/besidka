@@ -69,13 +69,22 @@ Limits per (artifact, viewer), `shared/utils/artifacts.ts`:
 | One value | 32 KB | 413 |
 | Key | `^(?!\.{1,2}$)[A-Za-z0-9._:-]{1,128}$` (`.` and `..` are refused: the URL parser would turn `storage/.` into `storage/`, the reset route) | 400 |
 | Request body | 40 KB by `Content-Length`, checked before the body is read | 413 |
-| Writes (`PUT`, `DELETE`, reset) | 120 per minute, KV prefix `artifact-storage`, keyed `viewer:artifact` | 429 with `Retry-After` |
+| Writes (`PUT`, `DELETE`, reset) | 120 per minute, Workers Rate Limiting binding `ARTIFACT_STORAGE_RATE_LIMITER`, keyed `viewer:artifact` | 429, `Retry-After: 60` |
 
-The write limiter runs before the body is read. Workers KV accepts one
-write per second per key, so two quick saves can make the counter update
-fail; the save then goes ahead (fail open, noted as
-`storageRateLimit.skipped: 'kv-error'`), because the D1 caps still bound
-what a viewer stores. A value too deeply nested for `JSON.stringify` is a
+The write limiter runs before the body is read. Until BES-506 it was a KV
+counter, which cost one KV write ($5 per million) per save on top of the D1
+row ($1 per million rows), and KV takes one write per second per key. It is
+now the Workers Rate Limiting binding `ARTIFACT_STORAGE_RATE_LIMITER`
+(`wrangler.jsonc` `ratelimits`, 120 per 60 s, namespace ids 730105 top level
+and previews, 730106 production), the same kind of binding as
+`CONSENTS_RATE_LIMITER` and `SKILLS_RATE_LIMITER`: no KV write, no extra
+charge. It is per location and eventually consistent, so it is a flood guard,
+not exact accounting, and it only reports success or failure, so the 429
+answers `Retry-After: 60`. When the binding is missing or throws the save goes
+ahead (fail open, noted as `storageRateLimit.skipped: 'binding-unavailable'`
+or `'limiter-error'`), because the D1 caps still bound what a viewer stores.
+What this leaves for an owner is D1 only: at the cap, 120 rows a minute from
+one account, which is about 5.2M rows a month and inside the 50M included. A value too deeply nested for `JSON.stringify` is a
 400.
 
 The caps are enforced atomically in the statement that writes the row:

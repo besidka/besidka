@@ -204,7 +204,7 @@ An artifact is a page, component, diagram or document that the assistant, or an 
 - **Anyone with the link can open the artifact, without an account.** It is never offered to search engines for indexing, and there is no switch to change that.
 - Every public artifact page says that the artifact was made by AI for a Besidka user and was not reviewed by me, and has a **Report** button that anyone can use.
 - You choose an expiry (1 hour, 1 day, 1 week, 1 month, 1 year, or never) and whether the link shows the latest version or a fixed one, and you can revoke a link at any time.
-- Two switches let signed-in visitors **save their progress** and use **AI features** in the artifact with their own API key, after they confirm each request. Both start off.
+- One switch lets signed-in visitors use **AI features** in the artifact with their own API key, after they confirm each request. It starts off. Visitors cannot save progress through a link.
 - A link that an AI app created through your account expires within 30 days and never allows saved progress or AI features. You remain responsible for it as if you had created it.
 - If you share a chat, the artifacts in it can be opened by anyone who has the chat link.
 

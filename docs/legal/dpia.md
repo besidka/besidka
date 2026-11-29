@@ -933,8 +933,8 @@ below as `planned` unless it says `built`.
 - **(c) Viewer storage (A-5).** Per artifact and signed-in viewer
   (`artifact_storage`): opaque JSON written by the artifact's code, at most
   32 KB a value, 100 KB and 64 keys; 120 writes a minute. Only on the owner's
-  own artifacts and on links with `storageAllowed`; signed-out viewers get page
-  memory only. Every storage route requires `getLegalConsentStatus ===
+  own artifacts only (since BES-506, 2026-11-29, links no longer allow it);
+  link viewers and signed-out viewers get page memory only. Every storage route requires `getLegalConsentStatus ===
   'current'` (P8). Never shown to the owner, the controller's UI, any model or
   MCP; logs hold ids and byte counts. **Not end-to-end private:** the
   artifact's code receives the values in the viewer's browser and can send
@@ -969,7 +969,8 @@ below as `planned` unless it says `built`.
   the request and the logs; revoking or expiring a link makes a logged URL
   useless at once.
   At most 10 active links an artifact; expiry from 1 hour to never; latest or
-  pinned version; `storageAllowed` and `bridgeAllowed` start off.
+  pinned version; `bridgeAllowed` starts off (`storageAllowed` is always off
+  since BES-506).
   `X-Robots-Tag: noindex, nofollow`, robots meta, not in the sitemap and not
   in `robots.disallow` (so the `noindex` is read); `Cache-Control: private,
   no-store`; `Referrer-Policy: no-referrer`; no Web Analytics beacon; logs

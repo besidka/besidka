@@ -535,8 +535,12 @@ is free to make: treat "anonymous" as "anonymous plus a free account".
 | `GET /api/v1/artifact-shares/current` | Anyone | One Worker request; the global-flag read (KV), one D1 token lookup joined to `artifacts`, one R2 read of the version | Same |
 | The sandbox frame at the artifacts origin | Anyone | Static assets Worker, no bindings | Not metered per request |
 | `POST /api/v1/artifact-shares/current/report` | Anyone | A Turnstile check, one KV write (limiter), one D1 row, a mailbox email, at most 3 receipts per address a day | 5 an hour per IP hash, so per IP, not global |
-| `/api/v1/artifacts/<id>/storage*` | Signed in | Session and consent reads, the share lookup, then a 403: **no D1 write and no KV write** | Zero writes by construction |
+| `/api/v1/artifacts/<id>/storage*` | Signed in | Session and consent reads, the share lookup, then a 403: **no D1 write and no KV write** (the limiter runs after the 403) | Zero writes by construction |
 | `/api/v1/artifacts/<id>/complete` (AI bridge), only when the link allows it | Signed in, own flag and own provider key | Two KV writes per call (day and hour counters), reads, one Worker request; the provider bills the viewer | 200 calls a day per viewer: at most 400 KV writes a day per account |
+
+The AI bridge keeps its KV counters because the Workers Rate Limiting binding
+only counts over 10 or 60 seconds, and the bridge caps are per hour and per
+day. They are bounded by the viewer's own account and key, so they stay.
 
 Before BES-506 a link could also allow saved progress, and a signed-in viewer
 could then write 120 times a minute: one D1 row (plus the KV limiter write)

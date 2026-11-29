@@ -2620,6 +2620,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/api/v1/skills/update-check.spec.ts',
     'tests/unit/workers/skill-import.spec.ts',
     'tests/unit/config/wrangler-skills-rate-limit.spec.ts',
+    'tests/unit/config/wrangler-artifact-storage-rate-limit.spec.ts',
     'tests/unit/server/utils/artifacts/viewer-storage-request.spec.ts',
     'tests/integration/api/artifact-complete.spec.ts',
     'tests/integration/api/artifact-storage.spec.ts',
@@ -4007,6 +4008,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/config/wrangler-search-rates.spec.ts',
         'tests/unit/config/wrangler-skills-rate-limit.spec.ts',
+        'tests/unit/config/wrangler-artifact-storage-rate-limit.spec.ts',
         'tests/unit/config/wrangler-previews.spec.ts',
         'tests/unit/config/wrangler-legal-notice-sweep.spec.ts',
         'tests/unit/utils/consents-rate-limit.spec.ts',

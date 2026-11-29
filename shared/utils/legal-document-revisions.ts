@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '4537382805d6b504370911914291bfa92f3ddbc965ea965d112716f0e97e7828',
+    hash: '02f8f2647485e8e59e3bc7fe29ac2d99c23beeb93a7df3c588922b93931e0a31',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -60,10 +60,16 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'provisional. TIME ZONE (2026-11-28): one sentence says the '
       + 'browser\'s time zone goes with every message inside the instructions '
       + 'sent to the provider and is not stored; a minor clarification '
-      + '(owner, 2026-11-28).',
+      + '(owner, 2026-11-28). SAVED PROGRESS THROUGH LINKS (BES-506, '
+      + '2026-11-29): saving progress is no longer offered through a public '
+      + 'link, so the text now says progress is saved only in your own '
+      + 'artifacts and a link viewer keeps state in page memory; a narrowing '
+      + 'of processing (no new purpose, recipient, transfer or retention), '
+      + 'drafted for the owner\'s review, with no LEGAL_NOTICES entry and no '
+      + 'consent version bump.',
   },
   'terms-of-use': {
-    hash: '9094d1ce24d1692ce6b6ae1935fdfd121a222b685b5c9be31ba90b5f290c226d',
+    hash: '1f85d90db7637637314b181013ba48a6bd45f307cf5c5b2be1745399f13280fe',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Contact: support@besidka.com for help with the app, with a link '
@@ -94,7 +100,9 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'record, which is provisional. After review, Who I am and Contact '
       + 'say the privacy address covers everything except help with the '
       + 'app, which has the support address (a clarification of the '
-      + 'support text).',
+      + 'support text). BES-506 (2026-11-29): one switch instead of two for '
+      + 'link viewers, because saving progress through a link is gone; a '
+      + 'narrowing, no LEGAL_NOTICES entry.',
   },
   'cookie-policy': {
     hash: '23698e9dfcd63b36e96015181acd14ee63db8d28cf75e09ea09993897450f58c',
