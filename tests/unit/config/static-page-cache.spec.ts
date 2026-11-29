@@ -22,6 +22,8 @@ const CACHED_HTML_PATHS = [
   '/privacy-policy',
   '/terms-of-use',
   '/cookie-policy',
+  '/guides',
+  '/guides/',
   '/guides/openai-api-key',
   '/guides/anthropic-api-key',
 ]
@@ -96,7 +98,11 @@ describe('static page cache route rules', () => {
 
   it('caches the landing page, the guides, the legal pages and the raw twins',
     () => {
-      for (const path of [...CACHED_HTML_PATHS, '/raw/guides/byok.md']) {
+      for (const path of [
+        ...CACHED_HTML_PATHS,
+        '/raw',
+        '/raw/guides/byok.md',
+      ]) {
         expect(isCoveredByCacheRule(path), path).toBe(true)
       }
     })
@@ -157,8 +163,22 @@ describe('static page path helpers', () => {
   it('treats a trailing slash like the bare path', () => {
     expect(isStaticHtmlPagePath('/privacy-policy/')).toBe(true)
     expect(isStaticHtmlPagePath('/guides/openai-api-key/')).toBe(true)
-    expect(isStaticHtmlPagePath('/guides/')).toBe(false)
   })
+
+  it('covers the bare guides and raw paths that the wildcard rules match',
+    () => {
+      for (const path of ['/guides', '/guides/']) {
+        expect(isStaticHtmlPagePath(path), path).toBe(true)
+      }
+
+      for (const path of ['/raw', '/raw/']) {
+        expect(isStaticHtmlPagePath(path), path).toBe(false)
+        expect(isStaticPageCachePath(path), path).toBe(true)
+      }
+
+      expect(isStaticHtmlPagePath('/guidesx')).toBe(false)
+      expect(isStaticPageCachePath('/rawx')).toBe(false)
+    })
 
   it('keeps the raw twins out of the HTML set but inside the cache set', () => {
     expect(isStaticHtmlPagePath('/raw/guides/byok.md')).toBe(false)

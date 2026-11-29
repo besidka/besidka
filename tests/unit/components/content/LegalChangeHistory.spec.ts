@@ -95,6 +95,8 @@ describe('LegalChangeHistory.vue', () => {
           return (now as Date).toISOString()
         })
 
+      expect(vi.mocked(buildLegalChangeHistoryItems).mock.results[0].value)
+        .toEqual([])
       expect(renderTimes[0]).toBe(seededAt)
       expect(renderTimes.at(-1)).toBe(clockAt)
       expect(

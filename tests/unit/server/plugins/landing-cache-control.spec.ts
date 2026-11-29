@@ -183,7 +183,10 @@ describe('landing cache control plugin', () => {
     '/privacy-policy',
     '/terms-of-use',
     '/cookie-policy',
+    '/guides',
+    '/guides/',
     '/guides/openai-api-key',
+    '/guides/does-not-exist',
     '/privacy-policy/',
     '/privacy-policy?x=1',
   ])('sends no-cache for the cached public page %s', async (path) => {
@@ -198,7 +201,6 @@ describe('landing cache control plugin', () => {
     '/signin',
     '/signup',
     '/chats/new',
-    '/guides',
     '/shared/abc',
   ])('leaves %s on the nitro cache headers', async (path) => {
     const { server } = createLandingServer()

@@ -34,12 +34,14 @@ export function isStaticHtmlPagePath(pathname: string): boolean {
     return path === normalizedPathname
   }) || STATIC_HTML_PAGE_PREFIXES.some((prefix) => {
     return normalizedPathname.startsWith(prefix)
+      || normalizedPathname === withoutTrailingSlash(prefix)
   })
 }
 
 export function isStaticPageCachePath(pathname: string): boolean {
   return isStaticHtmlPagePath(pathname)
     || pathname.startsWith(RAW_TWIN_PREFIX)
+    || withoutTrailingSlash(pathname) === withoutTrailingSlash(RAW_TWIN_PREFIX)
 }
 
 export function buildStaticPageCacheRouteRules(buildId: string) {

@@ -73,6 +73,7 @@ describe('cache key without query plugin', () => {
         '/privacy-policy',
         '/terms-of-use',
         '/cookie-policy',
+        '/guides',
         '/guides/openai-api-key',
       ]) {
         const keys = new Set([
@@ -104,7 +105,6 @@ describe('cache key without query plugin', () => {
       '/shared/abc?x=1',
       '/artifacts/abc?x=1',
       '/oauth/consent?x=1',
-      '/guides?x=1',
       '/privacy?x=1',
       '/byokx?x=1',
       '/api/v1/stats?x=1',

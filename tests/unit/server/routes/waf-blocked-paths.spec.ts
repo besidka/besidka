@@ -145,76 +145,53 @@ const PROBE_RULE_START = '(starts_with(http.request.uri.path, "/_nuxt/")'
 
 const STUDIO_ASSET_PREFIX = '/_studio-app/1.7.0/'
 
-interface ProbeRule {
-  tokens: string[]
-  extensions: string[]
-  exactPaths: string[]
-}
-
-function readProbeRule(): ProbeRule {
+function readProbeExpression(): string {
   const document = readFileSync(PROBE_RULE_DOCUMENT, 'utf8')
   const start = document.indexOf(PROBE_RULE_START)
   const end = document.indexOf('\n```', start)
-  const expression = document.slice(start, end)
-  const tokens = [...expression.matchAll(
-    /lower\(http\.request\.uri\.path\) contains "([^"]+)"/g,
-  )].map((match) => {
-    return match[1]
-  })
-  const extensions = (expression.match(
-    /\.extension in \{([^}]*)\}/,
-  )?.[1] ?? '').match(/"([^"]+)"/g)?.map((quoted) => {
-    return quoted.slice(1, -1)
-  }) ?? []
-  const exactPaths = (expression.match(
-    /uri\.path in \{([^}]*)\}\)\)$/,
-  )?.[1] ?? '').match(/"([^"]+)"/g)?.map((quoted) => {
-    return quoted.slice(1, -1)
-  }) ?? []
 
-  return { tokens, extensions, exactPaths }
+  return document.slice(start, end)
 }
 
-function findProbeRuleMatch(path: string, rule: ProbeRule): string | null {
-  if (path.startsWith('/_nuxt/') && path.endsWith('.map')) {
-    return 'source map'
+/**
+ * Translates the Cloudflare expression into JavaScript with the few
+ * operators it uses, so the test runs the documented text and not a copy.
+ */
+function compileProbeExpression(expression: string): (path: string) => boolean {
+  const javaScript = expression
+    .replace(/http\.request\.uri\.path\.extension/g, 'extension')
+    .replace(/http\.request\.uri\.path/g, 'path')
+    .replace(/starts_with\(path, ("[^"]*")\)/g, 'path.startsWith($1)')
+    .replace(/ends_with\(path, ("[^"]*")\)/g, 'path.endsWith($1)')
+    .replace(/lower\(path\)/g, 'path.toLowerCase()')
+    .replace(
+      /(path\.toLowerCase\(\)|path) contains ("[^"]*")/g,
+      '$1.includes($2)',
+    )
+    .replace(/(extension|path) in \{([^}]*)\}/g, (_match, operand, list) => {
+      const items = String(list).trim().split(/\s+/).join(', ')
+
+      return `[${items}].includes(${operand})`
+    })
+    .replace(/ ne /g, ' !== ')
+    .replace(/\bnot /g, '!')
+    .replace(/ and /g, ' && ')
+    .replace(/ or /g, ' || ')
+
+  const evaluate = new Function(
+    'path',
+    'extension',
+    `return Boolean(${javaScript})`,
+  ) as (path: string, extension: string) => boolean
+
+  return (path: string) => {
+    const fileName = path.split('/').at(-1) ?? ''
+    const extension = fileName.includes('.')
+      ? fileName.split('.').at(-1)?.toLowerCase() ?? ''
+      : ''
+
+    return evaluate(path, extension)
   }
-
-  if (
-    path.startsWith('/_nuxt/')
-    || path.startsWith('/_studio-app/')
-    || path === '/sw.js'
-  ) {
-    return null
-  }
-
-  if (path.includes('/.') && !path.startsWith('/.well-known/')) {
-    return 'dot path'
-  }
-
-  if (path.endsWith('.js')) {
-    return 'js file'
-  }
-
-  const fileName = path.split('/').at(-1) ?? ''
-  const extension = fileName.includes('.')
-    ? fileName.split('.').at(-1)?.toLowerCase() ?? ''
-    : ''
-
-  if (rule.extensions.includes(extension)) {
-    return `extension ${extension}`
-  }
-
-  const lowerCasePath = path.toLowerCase()
-  const token = rule.tokens.find((candidate) => {
-    return lowerCasePath.includes(candidate)
-  })
-
-  if (token) {
-    return `contains "${token}"`
-  }
-
-  return rule.exactPaths.includes(path) ? 'exact path' : null
 }
 
 function listPublicFiles(): string[] {
@@ -302,12 +279,13 @@ function listStudioAssetPaths(): string[] {
 }
 
 describe('the prepared "Probe paths" WAF rule (docs/static-page-cache.md)', () => {
-  const rule = readProbeRule()
+  const expression = readProbeExpression()
+  const isBlocked = compileProbeExpression(expression)
 
-  it('reads the lists out of the documented expression', () => {
-    expect(rule.tokens.length).toBeGreaterThan(10)
-    expect(rule.extensions).toContain('toml')
-    expect(rule.exactPaths).toContain('/console')
+  it('reads the documented expression and fits the Free plan limit', () => {
+    expect(expression.length).toBeGreaterThan(1000)
+    expect(expression.length).toBeLessThan(4096)
+    expect(expression).not.toContain(' matches ')
   })
 
   it('matches none of the routes, pages, public files, guides or assets', () => {
@@ -328,10 +306,10 @@ describe('the prepared "Probe paths" WAF rule (docs/static-page-cache.md)', () =
     ]
     const violations = paths
       .map((path) => {
-        return { path, reason: findProbeRuleMatch(path, rule) }
+        return { path, blocked: isBlocked(path) }
       })
-      .filter(({ reason }) => {
-        return reason
+      .filter(({ blocked }) => {
+        return blocked
       })
 
     expect(
@@ -360,7 +338,7 @@ describe('the prepared "Probe paths" WAF rule (docs/static-page-cache.md)', () =
       '/console',
       '/actuator/env',
     ]) {
-      expect(findProbeRuleMatch(path, rule), path).not.toBeNull()
+      expect(isBlocked(path), path).toBe(true)
     }
   })
 
@@ -371,8 +349,10 @@ describe('the prepared "Probe paths" WAF rule (docs/static-page-cache.md)', () =
       '/_studio-app/1.7.0/prisma-CLoN-gBj.js',
       '/.well-known/ai-catalog.json',
       '/api/v1/connectors/abc/credentials',
+      '/files/0b9a7c52-3f1d-4a52-9c3e-0d1a2b3c4d5e.toml',
+      '/cdn-cgi/challenge-platform/scripts/jsd/main.js',
     ]) {
-      expect(findProbeRuleMatch(path, rule), path).toBeNull()
+      expect(isBlocked(path), path).toBe(false)
     }
   })
 })
