@@ -10,7 +10,6 @@ import type {
 import {
   ARTIFACT_BRIDGE_DEFAULT_OUTPUT_TOKENS,
   ARTIFACT_BRIDGE_NO_KEY_CODE,
-  ARTIFACT_SHARE_HEADER,
 } from '#shared/utils/artifacts'
 import { parseError } from 'evlog'
 import type { ArtifactPanelSource } from '~/composables/artifacts'
@@ -20,7 +19,6 @@ export interface ArtifactBridgeModeInput {
   featureActive: boolean
   source: ArtifactPanelSource
   artifactId: string | null | undefined
-  shareAllowed?: boolean
 }
 
 export interface ArtifactBridgeError {
@@ -48,7 +46,6 @@ interface ArtifactBridgeOptions {
   artifactId: () => string | null | undefined
   title: () => string
   source: () => ArtifactPanelSource
-  shareToken?: () => string | null | undefined
 }
 
 interface PendingHandle {
@@ -59,8 +56,8 @@ interface PendingHandle {
 /**
  * `complete()` is offered only to a signed-in viewer with their own
  * `artifacts.llm-bridge` flag (and its Labs opt-in), for a saved artifact
- * opened from their own chat or through a public link whose owner allowed
- * AI features. Shared chats and anonymous link viewers get no bridge.
+ * opened from their own chat. Shared artifacts are view only (BES-506), so
+ * shared chats and public links get no bridge.
  */
 export function resolveArtifactBridgeEnabled(
   input: ArtifactBridgeModeInput,
@@ -69,11 +66,7 @@ export function resolveArtifactBridgeEnabled(
     return false
   }
 
-  if (input.source === 'owner') {
-    return true
-  }
-
-  return input.source === 'public-share' && input.shareAllowed === true
+  return input.source === 'owner'
 }
 
 function readStatus(exception: unknown): number {
@@ -154,12 +147,6 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
   let isBusy = false
   let generation = 0
 
-  function headers(): Record<string, string> {
-    const token = options.shareToken?.()
-
-    return token ? { [ARTIFACT_SHARE_HEADER]: token } : {}
-  }
-
   function patchPending(changes: Partial<PendingArtifactCompletion>) {
     if (pending.value) {
       pending.value = { ...pending.value, ...changes }
@@ -175,7 +162,6 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
       `/api/v1/artifacts/${encodeURIComponent(artifactId)}/complete`,
       {
         method: 'POST',
-        headers: headers(),
         body: {
           prompt: params.prompt,
           ...(params.system ? { system: params.system } : {}),
@@ -191,7 +177,6 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
     try {
       const info = await $fetch(
         `/api/v1/artifacts/${encodeURIComponent(artifactId)}/bridge`,
-        { headers: headers() },
       ) as ArtifactBridgeInfo
 
       patchPending({ info, isLoadingInfo: false })

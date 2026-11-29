@@ -47,11 +47,10 @@ their own link is in owner mode and keeps persistent storage.
 ## Server
 
 `resolveArtifactViewerAccess()` (`server/utils/artifacts/access.ts`) returns
-`{ mode, artifactInternalId, ownerUserId, viewerUserId, bridgeAllowed,
-shareId? }`. The owner resolves first (a taken-down artifact answers 451).
-The storage routes pass no share token, so only the owner resolves: unknown,
-forged or foreign ids answer 404, and a link token is never read (the bridge
-routes still accept one, `docs/artifacts/shares.md`).
+`{ artifactId, artifactInternalId, ownerUserId, viewerUserId,
+googleDerived }` for the owner only (a taken-down artifact answers 451).
+Unknown, forged or foreign ids answer 404, and a link token is never read, by
+the storage routes or the bridge routes (`docs/artifacts/shares.md`).
 
 Routes (session, `requireFeature('artifacts.storage')`, current legal
 consent per the A-12 pre-check, then the resolver; every route acts on the

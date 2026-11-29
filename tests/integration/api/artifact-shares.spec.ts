@@ -295,7 +295,6 @@ describe('artifact shares API', () => {
       body: {
         duration: 'never',
         pinnedVersion: null,
-        bridgeAllowed: false,
         ...body,
       },
     })
@@ -366,20 +365,25 @@ describe('artifact shares API', () => {
         expiresAt: expect.any(String),
         revokedAt: null,
         takedownAt: null,
-        bridgeAllowed: false,
         status: 'active',
       })
+      expect(created.share).not.toHaveProperty('bridgeAllowed')
       expect(JSON.stringify(mocks.logger.set.mock.calls))
         .not.toContain(created.token)
     })
 
-    it('ignores a storageAllowed field and never stores it as allowed',
+    it('ignores storageAllowed and bridgeAllowed fields and stores both off',
       async () => {
-        const created = await createShare({ storageAllowed: true })
+        const created = await createShare({
+          storageAllowed: true,
+          bridgeAllowed: true,
+        })
         const [row] = await testDb.db.select().from(schema.artifactShares)
 
         expect(row!.storageAllowed).toBe(false)
+        expect(row!.bridgeAllowed).toBe(false)
         expect(created.share).not.toHaveProperty('storageAllowed')
+        expect(created.share).not.toHaveProperty('bridgeAllowed')
       })
 
     it('answers 429 with a code on the eleventh link in 24 hours',
@@ -395,7 +399,6 @@ describe('artifact shares API', () => {
           body: {
             duration: 'never',
             pinnedVersion: null,
-            bridgeAllowed: false,
           },
         })
 
@@ -421,7 +424,6 @@ describe('artifact shares API', () => {
         body: {
           duration: 'never',
           pinnedVersion: null,
-          bridgeAllowed: false,
         },
       })).resolves.toMatchObject({ error: { status: 403 } })
       await expect(call(handlers.checkShare, {
@@ -495,7 +497,6 @@ describe('artifact shares API', () => {
         body: {
           duration: 'never',
           pinnedVersion: null,
-          bridgeAllowed: false,
         },
       })).resolves.toMatchObject({ error: { status: 404 } })
     })
@@ -512,7 +513,6 @@ describe('artifact shares API', () => {
         body: {
           duration: 'never',
           pinnedVersion: null,
-          bridgeAllowed: false,
         },
       })).resolves.toMatchObject({ error: { status: 404 } })
       await expect(call(handlers.checkShare, {
@@ -575,7 +575,7 @@ describe('artifact shares API', () => {
 
   describe('public read', () => {
     it('serves an active link with private, no-referrer headers', async () => {
-      const created = await createShare({ bridgeAllowed: true })
+      const created = await createShare()
       const response = await readShare(created.token)
 
       expect(response.result).toEqual({
@@ -588,8 +588,8 @@ describe('artifact shares API', () => {
         content: '<p>v1</p>',
         createdAt: expect.any(String),
         expiresAt: null,
-        capabilities: { bridgeAllowed: true },
       })
+      expect(response.result).not.toHaveProperty('capabilities')
       expect(response.event.res.headers.get('Cache-Control'))
         .toBe('private, no-store')
       expect(response.event.res.headers.get('Referrer-Policy'))

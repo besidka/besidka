@@ -257,7 +257,6 @@ export async function listMcpArtifactShares(
       createdByApp: share.clientName,
       pinnedVersion: share.pinnedVersion,
       expiresAt: share.expiresAt,
-      bridgeAllowed: share.bridgeAllowed,
     }
   })
 }
@@ -510,7 +509,6 @@ export async function shareMcpArtifact(
       artifactId: input.id,
       expiresAt: new Date(Date.now() + input.expiresInDays * DAY_MILLISECONDS),
       pinnedVersion: input.pinnedVersion ?? null,
-      bridgeAllowed: false,
       createdVia: 'mcp',
       clientId: context.clientId,
       baseUrl: context.siteUrl,

@@ -204,8 +204,8 @@ An artifact is a page, component, diagram or document that the assistant, or an 
 - **Anyone with the link can open the artifact, without an account.** It is never offered to search engines for indexing, and there is no switch to change that.
 - Every public artifact page says that the artifact was made by AI for a Besidka user and was not reviewed by me, and has a **Report** button that anyone can use.
 - You choose an expiry (1 hour, 1 day, 1 week, 1 month, 1 year, or never) and whether the link shows the latest version or a fixed one, and you can revoke a link at any time.
-- One switch lets signed-in visitors use **AI features** in the artifact with their own API key, after they confirm each request. It starts off. Visitors cannot save progress through a link.
-- A link that an AI app created through your account expires within 30 days and never allows saved progress or AI features. You remain responsible for it as if you had created it.
+- A public link is view only: visitors cannot save progress or use AI features through it.
+- A link that an AI app created through your account expires within 30 days. You remain responsible for it as if you had created it.
 - If you share a chat, the artifacts in it can be opened by anyone who has the chat link.
 
 ### What you promise when you publish an artifact
@@ -214,8 +214,7 @@ By creating an artifact link, or by sharing a chat that contains an artifact, yo
 
 - you have the right to publish everything in the artifact, including what the model produced from material you supplied;
 - you have a lawful basis to publish **any third party's personal data** in it;
-- the artifact does none of the things listed under [What you may not do](#what-you-may-not-do); and
-- if you switch AI features on, you allow the artifact to send the text it contains to the AI provider of each visitor who confirms the request, with that visitor's key.
+- the artifact does none of the things listed under [What you may not do](#what-you-may-not-do).
 
 ### Revoking is not undoing
 

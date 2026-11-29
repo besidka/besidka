@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '02f8f2647485e8e59e3bc7fe29ac2d99c23beeb93a7df3c588922b93931e0a31',
+    hash: '254fbfac5000f3cf9db7323c45ebb4591c5553f4b3829e7cb4a6305cdc244c94',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -67,10 +67,15 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'viewer keeps state in page memory; a narrowing '
       + 'of processing (no new purpose, recipient, transfer or retention), '
       + 'drafted for the owner\'s review, with no LEGAL_NOTICES entry and no '
-      + 'consent version bump.',
+      + 'consent version bump. VIEW-ONLY LINKS (BES-506, 2026-11-29, owner '
+      + 'decision): AI features are no longer offered through a public link '
+      + 'either, so the switch text is replaced by one line saying a public '
+      + 'link is view only; AI features run only in your own artifacts. The '
+      + 'link limits are stated (10 active per artifact, 25 per account, 10 '
+      + 'new in 24 hours). Narrowings, no LEGAL_NOTICES entry.',
   },
   'terms-of-use': {
-    hash: '1f85d90db7637637314b181013ba48a6bd45f307cf5c5b2be1745399f13280fe',
+    hash: 'd58ed1c59e5e4e5a9c70216661c547d54d8b8e36bb9a2350e6c25051bcc2f81d',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Contact: support@besidka.com for help with the app, with a link '
@@ -101,9 +106,10 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'record, which is provisional. After review, Who I am and Contact '
       + 'say the privacy address covers everything except help with the '
       + 'app, which has the support address (a clarification of the '
-      + 'support text). BES-506 (2026-11-29): one switch instead of two for '
-      + 'link viewers, because saving progress through a link is gone; a '
-      + 'narrowing, no LEGAL_NOTICES entry.',
+      + 'support text). BES-506 (2026-11-29): the two switches for link '
+      + 'viewers (saved progress, AI features) are gone, so the text says a '
+      + 'public link is view only and the promise about visitors\' AI '
+      + 'requests is removed; narrowings, no LEGAL_NOTICES entry.',
   },
   'cookie-policy': {
     hash: '8e1a4db8264d045a53141ab92ef48ea2e429754467f63b7800852f68e8a05809',

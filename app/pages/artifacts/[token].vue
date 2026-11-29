@@ -69,8 +69,6 @@
           :artifact-id="share.artifactId"
           :version="share.version"
           source="public-share"
-          :share-token="token"
-          :share-capabilities="share.capabilities"
           display-mode-override="fullscreen"
         />
       </div>

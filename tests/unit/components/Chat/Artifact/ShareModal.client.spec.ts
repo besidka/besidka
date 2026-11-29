@@ -35,7 +35,6 @@ function createShare(
     expiresAt: '2026-11-16T10:00:00.000Z',
     revokedAt: null,
     takedownAt: null,
-    bridgeAllowed: false,
     createdAt: '2026-11-09T10:00:00.000Z',
     status: 'active',
     ...overrides,
@@ -70,7 +69,6 @@ function routeFetch(options: RouteOptions = {}) {
         shareId: 'sh_new',
         url: LINK,
         pinnedVersion: (init.body?.pinnedVersion as number | null) ?? null,
-        bridgeAllowed: init.body?.bridgeAllowed as boolean,
       })
 
       return { share, url: LINK }
@@ -147,8 +145,8 @@ describe('Chat/Artifact/ShareModal.client', () => {
       ]))
       expect(wrapper.find(byTestId('artifact-share-storage')).exists())
         .toBe(false)
-      expect((wrapper.get(byTestId('artifact-share-bridge'))
-        .element as HTMLInputElement).checked).toBe(false)
+      expect(wrapper.find(byTestId('artifact-share-bridge')).exists())
+        .toBe(false)
       expect((wrapper.get(byTestId('artifact-share-version-latest'))
         .element as HTMLInputElement).checked).toBe(true)
       expect(wrapper.get(byTestId('artifact-share-version-pinned')).element
@@ -163,9 +161,7 @@ describe('Chat/Artifact/ShareModal.client', () => {
           + 'it, and search engines never show it.')
       expect(wrapper.find('input[data-testid*="index"]').exists()).toBe(false)
       expect(wrapper.text()).not.toContain('save progress')
-      expect(wrapper.text()).toContain(
-        'Let signed-in viewers use AI features on their own key',
-      )
+      expect(wrapper.text()).not.toContain('AI features')
     })
 
   it('warns about personal data before creating', async () => {
@@ -202,7 +198,6 @@ describe('Chat/Artifact/ShareModal.client', () => {
     expect(requestsTo(BASE, 'POST')[0]![1].body).toEqual({
       duration: 'month',
       pinnedVersion: 4,
-      bridgeAllowed: false,
     })
     expect((wrapper.get(byTestId('artifact-share-link-input'))
       .element as HTMLInputElement).value).toBe(LINK)

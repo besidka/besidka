@@ -190,7 +190,6 @@ function shareSummary(baseUrl: string, state: ShareState) {
     expiresAt: '2026-11-16T10:00:00.000Z',
     revokedAt: state.revoked ? CREATED_AT : null,
     takedownAt: null,
-    bridgeAllowed: false,
     createdAt: CREATED_AT,
     status: state.revoked ? 'revoked' : 'active',
   }
@@ -313,7 +312,6 @@ async function mockViewerRoutes(
       content: ARTIFACT_CONTENT,
       createdAt: CREATED_AT,
       expiresAt: '2026-11-16T10:00:00.000Z',
-      capabilities: { bridgeAllowed: true },
     })
   })
   await context.route(

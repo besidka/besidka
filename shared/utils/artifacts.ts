@@ -189,19 +189,13 @@ export interface ArtifactShareSummary {
   expiresAt: string | null
   revokedAt: string | null
   takedownAt: string | null
-  bridgeAllowed: boolean
   createdAt: string
   status: ArtifactShareStatus
 }
 
-export interface ArtifactShareCapabilities {
-  bridgeAllowed: boolean
-}
-
 /**
  * What `GET /api/v1/artifact-shares/current` returns for an active link.
- * `artifactId` is the public id the viewer sends to the storage and bridge
- * routes together with the `x-besidka-artifact-share` header.
+ * `artifactId` is the public id of the artifact.
  */
 export interface ArtifactSharePublicView {
   shareId: string
@@ -213,7 +207,6 @@ export interface ArtifactSharePublicView {
   content: string
   createdAt: string
   expiresAt: string | null
-  capabilities: ArtifactShareCapabilities
 }
 
 export interface ArtifactReportCopyrightNotice {

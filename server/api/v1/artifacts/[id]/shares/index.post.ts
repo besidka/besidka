@@ -16,7 +16,6 @@ import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origi
 const bodySchema = z.object({
   duration: z.enum(ARTIFACT_SHARE_DURATIONS),
   pinnedVersion: z.number().int().min(1).max(ARTIFACT_MAX_VERSIONS).nullable(),
-  bridgeAllowed: z.boolean(),
 })
 
 export default defineEventHandler(async (
@@ -44,7 +43,6 @@ export default defineEventHandler(async (
     artifactId: request.artifactId,
     expiresAt: durationToExpiresAt(body.data.duration),
     pinnedVersion: body.data.pinnedVersion,
-    bridgeAllowed: body.data.bridgeAllowed,
     createdVia: 'ui',
     baseUrl: resolveRequestPublicOrigin(event),
   })
@@ -55,7 +53,6 @@ export default defineEventHandler(async (
         shareId: created.share.shareId,
         duration: body.data.duration,
         pinned: body.data.pinnedVersion !== null,
-        bridgeAllowed: body.data.bridgeAllowed,
       },
     },
   })

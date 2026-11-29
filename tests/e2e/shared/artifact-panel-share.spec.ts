@@ -268,5 +268,5 @@ test('the share dialog says the link is hidden from search engines',
     await expect(note).toHaveClass(/alert-info/)
     await expect(note).toContainText('search engines never show it')
     await expect(page.getByTestId('artifact-share-modal')
-      .locator('input[type="checkbox"]')).toHaveCount(1)
+      .locator('input[type="checkbox"]')).toHaveCount(0)
   })

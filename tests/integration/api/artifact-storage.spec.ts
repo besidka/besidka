@@ -1151,7 +1151,6 @@ describe('artifact viewer storage API', () => {
         artifactId,
         expiresAt: null,
         pinnedVersion: null,
-        bridgeAllowed: false,
         createdVia: 'ui',
         baseUrl: 'https://besidka.test',
       })

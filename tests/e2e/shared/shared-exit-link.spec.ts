@@ -83,7 +83,6 @@ async function mockArtifactShare(page: Page) {
         content: ARTIFACT_CONTENT,
         createdAt: '2026-11-09T10:00:00.000Z',
         expiresAt: '2026-11-16T10:00:00.000Z',
-        capabilities: { bridgeAllowed: false },
       }),
     })
   })

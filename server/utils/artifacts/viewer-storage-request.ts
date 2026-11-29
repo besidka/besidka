@@ -120,7 +120,6 @@ export async function resolveArtifactStorageRequest(
     db,
     viewerUserId,
     artifactId: params.data.id,
-    shareToken: null,
   })
 
   return {

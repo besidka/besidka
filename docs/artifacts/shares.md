@@ -30,8 +30,8 @@ a report about an artifact inside a shared chat uses the same report helper.
   (see Log redaction). The page sends `Referrer-Policy: no-referrer` and
   `Cache-Control: private, no-store`, so the token does not leave through
   `Referer` or a shared cache. The page reads the token from the route
-  param and its API calls (`GET /api/v1/artifact-shares/current`, report,
-  storage, bridge, complete) keep sending it in the
+  param and its API calls (`GET /api/v1/artifact-shares/current` and the
+  report) keep sending it in the
   `x-besidka-artifact-share` header (`ARTIFACT_SHARE_HEADER` in
   `shared/utils/artifacts.ts`), so no API URL carries it and no API route
   changed. The link is built by `buildArtifactShareUrl`
@@ -57,7 +57,7 @@ sibling host or a foreign `Origin`).
 
 | Route | Body | Response |
 | --- | --- | --- |
-| `POST /api/v1/artifacts/[id]/shares` | `{ duration: 'hour' \| 'day' \| 'week' \| 'month' \| 'year' \| 'never', pinnedVersion: number \| null, bridgeAllowed: boolean }` (a `storageAllowed` field is no longer part of the body and is dropped if sent: links never save progress) | `{ share: ArtifactShareSummary, url }` |
+| `POST /api/v1/artifacts/[id]/shares` | `{ duration: 'hour' \| 'day' \| 'week' \| 'month' \| 'year' \| 'never', pinnedVersion: number \| null }` (`storageAllowed` and `bridgeAllowed` are no longer part of the body and are dropped if sent: links are view only) | `{ share: ArtifactShareSummary, url }` |
 | `POST /api/v1/artifacts/[id]/shares/check` | `{ pinnedVersion: number \| null }` | `{ warnings: string[] }` (detector kinds: `email`, `phone`, `payment-card`, `iban`, `national-id`, `tax-id`, `passport`) |
 | `GET /api/v1/artifacts/[id]/shares` | | `{ shares: ArtifactShareSummary[] }`, active first, then links that ended in the last 30 days |
 | `POST /api/v1/artifacts/[id]/shares/[shareId]/revoke` | | `{ revoked: number }` |
@@ -87,7 +87,7 @@ flag that is off) until an admin removes the grant.
 (decrypted, `null` once the link ended), `createdVia` (`ui` or `mcp`),
 `clientName` (OAuth client name for MCP links), `pinnedVersion`, `expiresAt`,
 `revokedAt`, `takedownAt` (the link's, else the artifact's),
-`bridgeAllowed`, `createdAt`, `status` (`active`, `expired`, `revoked`,
+`createdAt`, `status` (`active`, `expired`, `revoked`,
 `taken-down`).
 
 The helpers are shared with the MCP layer (A-8): `createArtifactShare`,
@@ -100,14 +100,13 @@ ownership by a subquery on `artifacts`, returns `{ revoked, notFound }`),
 
 | Route | Response |
 | --- | --- |
-| `GET /api/v1/artifact-shares/current` | `ArtifactSharePublicView`: `{ shareId, artifactId, title, kind, version, pinned, content, createdAt, expiresAt, capabilities: { bridgeAllowed } }` |
+| `GET /api/v1/artifact-shares/current` | `ArtifactSharePublicView`: `{ shareId, artifactId, title, kind, version, pinned, content, createdAt, expiresAt }` |
 | `POST /api/v1/artifact-shares/current/report` | `{ ok: true }` |
 
 Both read the token from the header. Every response, errors included, carries
 `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer` and
-`X-Robots-Tag: noindex, nofollow`. `artifactId` is the public id the viewer
-sends to the bridge routes together with the header (the storage routes
-never read the header).
+`X-Robots-Tag: noindex, nofollow`. `artifactId` is the public id of the
+artifact.
 
 States:
 
@@ -123,16 +122,15 @@ A link that is revoked or expired answers 404 even if it was also taken down.
 
 ### Viewer features through a link
 
-`resolveArtifactViewerAccess` (`server/utils/artifacts/access.ts`) resolves
-the owner first (full access, 451 when taken down). Anyone else needs the
-header token of an active link to exactly that artifact; `bridgeAllowed` then
-comes from the link. Any failure is the same 404 as an unknown id. The bridge
-routes keep their own `requireFeature(event, 'artifacts.llm-bridge')` first,
-so the viewer's own flag stays required, and they answer **403** when the link
-does not allow the feature (unchanged from A-6). Saved progress is owner-only
-since BES-506: the storage routes resolve the artifact for its owner and never
-read a share token, so anyone else gets the 404 of an unknown id. Signed-out
-viewers never reach either route (they need a session).
+There are none (BES-506, owner decision of 2026-11-29: a shared artifact is
+for showing, not for working in). `resolveArtifactViewerAccess`
+(`server/utils/artifacts/access.ts`) resolves the owner only, and neither the
+storage routes nor the bridge routes read a share token, so a link viewer who
+calls them gets the 404 of an unknown id. Saved progress and the AI bridge
+exist only for the owner on their own artifacts, with their flags as before.
+Signed-out viewers never reach those routes (they need a session). The
+`artifact_shares.storage_allowed` and `bridge_allowed` columns stay, are always
+written false and are read by nothing.
 
 ## Pages and headers
 
@@ -437,18 +435,17 @@ condensed by the Vue compiler, so they render as before (checked in
   and 410 states render inside the page, so a dead token never raises a
   Nuxt error that prints the raw path. The token is never in the title or
   any head tag.
-- The Frame takes the source `public-share` with the token and the link's
-  capabilities (`bridgeAllowed` only): storage is always `memory` for a link
-  viewer (BES-506, owner decision of 2026-11-29: a shared artifact is for
-  showing, not for working in; a viewer who wants to interact would copy it
-  into their own account, and no such copy flow exists yet), and the bridge
-  turns on only for a signed-in viewer with their own flag and a link that
-  allows it; signed-out viewers get no handlers, so nothing reaches the
-  server. The owner who opens their own link is in `owner` mode and keeps
-  persistent storage. The "Sign in to save your progress" caption, the
-  `/artifacts/return` sign-in return and the `artifacts:share-return`
-  sessionStorage key were removed with it (`/artifacts/return` is now a
-  plain "not available" page, and `resolveSafeNextPath` rejects it).
+- The Frame takes the source `public-share` and the link page passes it
+  nothing else: no token and no capabilities. Storage is `memory` and
+  `complete` is off for a link viewer, so no storage or bridge request is
+  made (owner decision of 2026-11-29: a viewer who wants to interact would
+  copy the artifact into their own account, and no such copy flow exists
+  yet). The owner who opens their own link is in `owner` mode and keeps
+  persistent storage and the bridge. The "Sign in to save your progress"
+  caption, the `/artifacts/return` sign-in return and the
+  `artifacts:share-return` sessionStorage key were removed with it
+  (`/artifacts/return` is now a plain "not available" page, and
+  `resolveSafeNextPath` rejects it).
 - `app/components/Artifact/ReportModal.client.vue` serves the link
   page and the shared-chat Report button; Turnstile (action `report`) only when signed
   out and a site key is set. Its optional `version` prop goes into the body;
@@ -513,9 +510,9 @@ that outlives the row, which means a table.
 
 ### What a viewer of a public link can make the host pay for
 
-A "viewer" is anyone with the link. Saved progress and the AI bridge need a
-session, so those two are reached only by signed-in viewers, and an account
-is free to make: treat "anonymous" as "anonymous plus a free account".
+A "viewer" is anyone with the link. Links are view only, so a viewer reaches
+no storage or bridge route that does any work: an account is free to make,
+but the routes answer it 404 before any write.
 
 | Action | Who | What the host pays | Bound |
 | --- | --- | --- | --- |
@@ -523,19 +520,20 @@ is free to make: treat "anonymous" as "anonymous plus a free account".
 | `GET /api/v1/artifact-shares/current` | Anyone | One Worker request; the global-flag read (KV), one D1 token lookup joined to `artifacts`, one R2 read of the version | Same |
 | The sandbox frame at the artifacts origin | Anyone | Static assets Worker, no bindings | Not metered per request |
 | `POST /api/v1/artifact-shares/current/report` | Anyone | A Turnstile check, one KV write (limiter), one D1 row, a mailbox email, at most 3 receipts per address a day | 5 an hour per IP hash, so per IP, not global |
-| `/api/v1/artifacts/<id>/storage*` | Signed in | Session and consent reads, the share lookup, then a 403: **no D1 write and no KV write** (the limiter runs after the 403) | Zero writes by construction |
-| `/api/v1/artifacts/<id>/complete` (AI bridge), only when the link allows it | Signed in, own flag and own provider key | Two KV writes per call (day and hour counters), reads, one Worker request; the provider bills the viewer | 200 calls a day per viewer: at most 400 KV writes a day per account |
+| `/api/v1/artifacts/<id>/storage*` and `/complete`, `/bridge` | Signed in | Session and consent reads, one owner lookup, then a 404: **no D1 write and no KV write** (the limiters run after the 404) | Zero writes by construction |
 
-The AI bridge keeps its KV counters because the Workers Rate Limiting binding
-only counts over 10 or 60 seconds, and the bridge caps are per hour and per
-day. They are bounded by the viewer's own account and key, so they stay.
+The owner's AI bridge keeps its KV counters because the Workers Rate Limiting
+binding only counts over 10 or 60 seconds, and the bridge caps are per hour
+and per day. They are bounded by the owner's own account and key (at most 400
+KV writes a day), and are not a link-viewer cost.
 
-Before BES-506 a link could also allow saved progress, and a signed-in viewer
-could then write 120 times a minute: one D1 row (plus the KV limiter write)
+Before BES-506 a link could also allow saved progress and AI requests, and a
+signed-in viewer could then write 120 times a minute: one D1 row (plus the KV limiter write)
 each, about 5.2M D1 rows a month from one account, and the KV limiter writes
 were the dearer meter at $5 per million. That path is closed: the storage
-routes are owner-only whatever `storage_allowed` holds (the column stays, is
-always written false and is read by nothing), and the client never offers it.
+and bridge routes are owner-only whatever the stored columns hold (they stay,
+are always written false and are read by nothing), and the client never offers
+them.
 
 ### Worst-case monthly host cost
 
@@ -563,7 +561,7 @@ the monthly total is about $9.4, the +$10 ceiling. CPU decides it: 215k views
 a month fit in the included 30M CPU ms, if nothing else spends it. Creation
 adds at most 300 links per user-month, about 4 D1 rows written each (the row
 and three indexes), so about 1,200 rows per user-month against 50M included.
-Reports and the AI bridge are bounded per IP and per account, not globally; a
+Reports are bounded per IP, not globally; a
 coordinated attacker with many IPs or accounts is the case this does not
 cover. The only global bound is the views term, which has no cap in the app.
 The per-IP WAF rule below lowers the rate one address can drive; it is not a

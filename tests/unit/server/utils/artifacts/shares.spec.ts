@@ -100,7 +100,6 @@ describe('artifact shares', () => {
       artifactId,
       expiresAt: null,
       pinnedVersion: null,
-      bridgeAllowed: false,
       createdVia: 'ui',
       baseUrl: BASE_URL,
       now: NOW,
@@ -257,12 +256,13 @@ describe('artifact shares', () => {
         .resolves.toBeTruthy()
     })
 
-    it('never stores saved progress as allowed on a link', async () => {
+    it('never stores saved progress or AI as allowed on a link', async () => {
       await share()
 
       const [row] = await testDb.db.select().from(schema.artifactShares)
 
       expect(row!.storageAllowed).toBe(false)
+      expect(row!.bridgeAllowed).toBe(false)
     })
   })
 
@@ -675,7 +675,6 @@ describe('artifact shares', () => {
         artifactId,
         expiresAt: null,
         pinnedVersion: null,
-        bridgeAllowed: false,
         createdVia: 'mcp',
         clientId: 'client-1',
         baseUrl: BASE_URL,

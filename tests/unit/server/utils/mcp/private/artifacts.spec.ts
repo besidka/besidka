@@ -985,7 +985,6 @@ describe('MCP artifact logic', () => {
         createdByApp: 'Claude',
         pinnedVersion: null,
         expiresAt: shared.expiresAt,
-        bridgeAllowed: false,
       }])
       await expect(listMcpArtifactShares(context(strangerId), {
         id: artifact.artifactId,

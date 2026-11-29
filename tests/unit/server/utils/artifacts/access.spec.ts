@@ -68,7 +68,6 @@ describe('resolveArtifactViewerAccess', () => {
   function resolve(overrides: {
     viewerUserId?: number
     artifactId?: string
-    shareToken?: string | null
   } = {}) {
     return resolveArtifactViewerAccess({
       db: testDb.db,
@@ -78,14 +77,12 @@ describe('resolveArtifactViewerAccess', () => {
     })
   }
 
-  it('grants the owner bridge access', async () => {
+  it('resolves the owner', async () => {
     await expect(resolve()).resolves.toEqual({
-      mode: 'owner',
       artifactId,
       artifactInternalId: decodeArtifactId(artifactId),
       ownerUserId: ownerId,
       viewerUserId: ownerId,
-      bridgeAllowed: true,
       googleDerived: false,
     })
   })
@@ -93,13 +90,6 @@ describe('resolveArtifactViewerAccess', () => {
   it('answers 404 for a signed-in viewer who is not the owner', async () => {
     await expect(resolve({ viewerUserId: strangerId }))
       .rejects.toMatchObject({ status: 404, code: 'artifact_not_found' })
-  })
-
-  it('answers 404 for a non-owner with an unknown share token', async () => {
-    await expect(resolve({
-      viewerUserId: strangerId,
-      shareToken: 'share-token',
-    })).rejects.toMatchObject({ status: 404 })
   })
 
   it('answers 404 for an id that cannot be decoded', async () => {
@@ -145,122 +135,53 @@ describe('resolveArtifactViewerAccess', () => {
       .rejects.toMatchObject({ status: 404 })
   })
 
-  describe('share mode', () => {
+  describe('with a public link', () => {
     async function share(overrides: {
-      bridgeAllowed?: boolean
       expiresAt?: Date | null
-      forArtifactId?: string
     } = {}) {
       return await createArtifactShare({
         db: testDb.db,
         userId: ownerId,
-        artifactId: overrides.forArtifactId ?? artifactId,
+        artifactId,
         expiresAt: overrides.expiresAt ?? null,
         pinnedVersion: null,
-        bridgeAllowed: overrides.bridgeAllowed ?? false,
         createdVia: 'ui',
         baseUrl: BASE_URL,
       })
     }
 
-    for (const bridgeAllowed of [false, true]) {
-      it(`takes bridge ${bridgeAllowed} from the link`, async () => {
-        const created = await share({ bridgeAllowed })
+    it('answers 404 to a non-owner while an active link exists',
+      async () => {
+        await share()
 
-        await expect(resolve({
-          viewerUserId: strangerId,
-          shareToken: created.token,
-        })).resolves.toEqual({
-          mode: 'share',
-          artifactId,
-          artifactInternalId: decodeArtifactId(artifactId),
-          ownerUserId: ownerId,
-          viewerUserId: strangerId,
-          shareId: expect.any(Number),
-          googleDerived: false,
-          bridgeAllowed,
-        })
+        await expect(resolve({ viewerUserId: strangerId }))
+          .rejects.toMatchObject({ status: 404, code: 'artifact_not_found' })
       })
-    }
 
-    it('keeps owner mode for the owner who opens their own link',
+    it('answers 404 to a non-owner even when they hold the link token',
       async () => {
         const created = await share()
 
-        await expect(resolve({ shareToken: created.token }))
-          .resolves.toMatchObject({
-            mode: 'owner',
-            bridgeAllowed: true,
-          })
+        await expect(resolveArtifactViewerAccess({
+          db: testDb.db,
+          viewerUserId: strangerId,
+          artifactId,
+          shareToken: created.token,
+        } as Parameters<typeof resolveArtifactViewerAccess>[0]))
+          .rejects.toMatchObject({ status: 404 })
       })
 
-    it('answers 404 for a revoked link', async () => {
-      const created = await share()
+    it('resolves the owner the same way with or without a link',
+      async () => {
+        await share()
 
-      testDb.sqlite.prepare('update artifact_shares set revoked_at = 1')
-        .run()
-
-      await expect(resolve({
-        viewerUserId: strangerId,
-        shareToken: created.token,
-      })).rejects.toMatchObject({ status: 404 })
-    })
-
-    it('answers 404 for an expired link', async () => {
-      const created = await share({
-        expiresAt: new Date(Date.now() + 60_000),
+        await expect(resolve()).resolves.toEqual({
+          artifactId,
+          artifactInternalId: decodeArtifactId(artifactId),
+          ownerUserId: ownerId,
+          viewerUserId: ownerId,
+          googleDerived: false,
+        })
       })
-
-      await expect(resolveArtifactViewerAccess({
-        db: testDb.db,
-        viewerUserId: strangerId,
-        artifactId,
-        shareToken: created.token,
-        now: new Date(Date.now() + 120_000),
-      })).rejects.toMatchObject({ status: 404 })
-    })
-
-    it('answers 404 for a taken-down link or artifact', async () => {
-      const created = await share()
-
-      testDb.sqlite.prepare('update artifact_shares set takedown_at = 1')
-        .run()
-
-      await expect(resolve({
-        viewerUserId: strangerId,
-        shareToken: created.token,
-      })).rejects.toMatchObject({ status: 404 })
-
-      testDb.sqlite.prepare(
-        'update artifact_shares set takedown_at = null',
-      ).run()
-      testDb.sqlite.prepare('update artifacts set takedown_at = 1').run()
-
-      await expect(resolve({
-        viewerUserId: strangerId,
-        shareToken: created.token,
-      })).rejects.toMatchObject({ status: 404 })
-    })
-
-    it('answers 404 when the link belongs to another artifact', async () => {
-      const other = await createArtifact({
-        db: testDb.db,
-        storage,
-        userId: ownerId,
-        kind: 'html',
-        title: 'Other',
-        content: '<p>Other</p>',
-        createdVia: 'chat',
-        createdBy: 'model',
-      })
-      const created = await share({
-        forArtifactId: other.artifactId,
-      })
-
-      await expect(resolve({
-        viewerUserId: strangerId,
-        shareToken: created.token,
-      })).rejects.toMatchObject({ status: 404 })
-    })
   })
 })

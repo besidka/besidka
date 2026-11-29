@@ -88,7 +88,6 @@ function createShare(
     content: '<p>Quiz</p>',
     createdAt: '2026-11-09T10:00:00.000Z',
     expiresAt: null,
-    capabilities: { bridgeAllowed: false },
     ...overrides,
   }
 }
@@ -260,12 +259,12 @@ describe('pages/artifacts/[token]', () => {
     async () => {
       await mountPage()
 
-      expect(mocks.frameProps.at(-1)!['share-token']).toBe(TOKEN)
+      expect(mocks.frameProps).toHaveLength(1)
 
       await changeRouteToken(OTHER_TOKEN)
 
       expect(readSentTokens()).toEqual([TOKEN, OTHER_TOKEN])
-      expect(mocks.frameProps.at(-1)!['share-token']).toBe(OTHER_TOKEN)
+      expect(mocks.frameProps).toHaveLength(2)
     })
 
   it('shows "not available" when the path token changes to an invalid one',
@@ -351,24 +350,20 @@ describe('pages/artifacts/[token]', () => {
       .toBe('artifact-share-report')
   })
 
-  it('renders the frame in full-screen mode with the share token',
+  it('renders the frame in full-screen mode without share credentials',
     async () => {
-      response.data = createShare({
-        capabilities: { bridgeAllowed: false },
-      })
-
       await mountPage()
 
       const props = mocks.frameProps.at(-1)!
 
       expect(props).toMatchObject({
         'source': 'public-share',
-        'share-token': TOKEN,
         'artifact-id': 'ArtifactPublicId1',
         'version': 3,
         'display-mode-override': 'fullscreen',
-        'share-capabilities': { bridgeAllowed: false },
       })
+      expect(props).not.toHaveProperty('share-token')
+      expect(props).not.toHaveProperty('share-capabilities')
       expect(props.result).toEqual({
         kind: 'html',
         title: 'Capitals quiz',

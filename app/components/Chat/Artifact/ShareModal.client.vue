@@ -141,24 +141,6 @@
               </label>
             </fieldset>
 
-            <label class="flex cursor-pointer items-start justify-between gap-3">
-              <span class="min-w-0 text-sm">
-                <span class="block">
-                  Let signed-in viewers use AI features on their own key
-                </span>
-                <span class="block text-xs text-base-content/70">
-                  Viewers confirm every AI request, and it runs on their key,
-                  never on yours.
-                </span>
-              </span>
-              <input
-                v-model="bridgeAllowed"
-                type="checkbox"
-                class="toggle toggle-sm mt-0.5 shrink-0"
-                data-testid="artifact-share-bridge"
-              >
-            </label>
-
             <p
               class="alert alert-info alert-soft text-sm"
               role="note"
@@ -334,12 +316,6 @@
                     >
                       Hidden from search engines
                     </span>
-                    <span
-                      v-if="share.bridgeAllowed"
-                      class="badge badge-soft badge-sm"
-                    >
-                      AI on viewer's key
-                    </span>
                   </div>
                   <p class="text-xs text-base-content/70">
                     <template v-if="share.status === 'active'">
@@ -480,7 +456,6 @@ const modal = useTemplateRef<HTMLDialogElement>('modal')
 
 const duration = shallowRef<ArtifactShareDuration>('week')
 const versionMode = shallowRef<VersionMode>('latest')
-const bridgeAllowed = shallowRef<boolean>(false)
 const shares = shallowRef<ArtifactShareSummary[]>([])
 const createdShare = shallowRef<ArtifactShareSummary | null>(null)
 const isLoadingList = shallowRef<boolean>(false)
@@ -534,7 +509,6 @@ const piiLabels = computed<string>(() => {
 function resetForm() {
   duration.value = 'week'
   versionMode.value = 'latest'
-  bridgeAllowed.value = false
   createdShare.value = null
   copiedShareId.value = ''
 }
@@ -635,7 +609,6 @@ async function onCreate() {
       body: {
         duration: duration.value,
         pinnedVersion: pinnedVersion.value,
-        bridgeAllowed: bridgeAllowed.value,
       },
     })
 
