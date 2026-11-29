@@ -8,7 +8,10 @@
       class="avatar shrink-0"
       aria-hidden="true"
     >
-      <div class="grid w-8 place-items-center rounded-full bg-base-200">
+      <div
+        class="bubble grid w-8 place-items-center rounded-full bg-base-100 dark:bg-base-content/50 text-text dark:text-base-100 shadow-none"
+        data-testid="besidka-connector-row-logo"
+      >
         <Logo
           short
           class="size-5"

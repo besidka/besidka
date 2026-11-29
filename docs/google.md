@@ -47,7 +47,10 @@ note (section 21). Still open:
   client, preferably a key-guide document under `/guides/<slug>`; the route
   cap in `docs/seo.md` does not apply to it, owner decision of 2026-11-28),
   and BES-478 (the own client opening to users through rollout).
-- iOS Safari and installed PWA checks (sections 3 and 12.9).
+- iOS Safari and installed PWA checks (sections 3 and 12.9). BES-483: the
+  Picker after a reconnect in the iOS PWA; the likely cause (a token without
+  `userinfo.profile`) is fixed and waits for the owner's check on production
+  (section 12.17).
 - DECIDED (owner, 2026-11-28): no stricter injection mitigation for Always
   allow. The grant wins and users carry the risk (section 17.7).
 - A live check that Word, Excel and CSV exports work for created files
@@ -864,7 +867,8 @@ callback's query from the wide event.
 2. The consent URL carries `access_type=offline`,
    `include_granted_scopes=true` (incremental authorization, as BES-273
    decided), the scopes `openid`, `userinfo.email` (the email is shown on the
-   card) and `drive.file`, never `userinfo.profile`, Calendar or a BYO scope;
+   card), `userinfo.profile` (since BES-483, section 12.17: Google's Picker
+   needs it on the token) and `drive.file`, never Calendar or a BYO scope;
    `prompt=consent` when no refresh token is stored for the mode or consent is
    forced, `select_account` when there is no `login_hint`, and on a reconnect
    the stored Google subject (`sub`) as `login_hint`, which Google's OAuth
@@ -3027,6 +3031,100 @@ not from a live answer), that `ranges` with a mask returns only the requested
 tab's data (the reader selects by `properties.sheetId` and tolerates the
 others), 429 behavior at the quotas (300 reads a minute per project, 60 per
 user), and the look of the chip and the toast on the preview.
+
+### 12.17 The Picker after a reconnect (BES-483)
+
+**Symptom.** Production, iPhone, installed PWA, 2026-11-28. The Picker worked
+after the first connect. After a disconnect and a second connect it showed
+Google's page "Can't access your Google Account … allowing cookie access to
+proceed" inside its frame, and nothing on screen closed it.
+
+**What the logs and the database showed** (read-only, Axiom `besidka-prod`
+and the production `google_connections` row, scope names only):
+
+| Time (UTC) | Event |
+|---|---|
+| 21:55 | Connect: callback `connected`, 4 granted scopes |
+| 21:57 to 22:07 | Three Picker tokens issued, two imports succeed |
+| 22:11 | Disconnect: the grant is revoked at Google |
+| 22:12 | Connect: `missing_scope` with 2 scopes (`drive.file` unticked), then `connected` with 3 scopes |
+| 22:15 | Two Picker tokens issued (200), no import follows |
+
+The row after the reconnect held `openid`, `userinfo.email` and `drive.file`.
+Besidka's client asked for exactly those three (section 9.2 before this
+change); the first grant's fourth scope, `userinfo.profile`, came in through
+`include_granted_scopes=true` from an earlier grant to the same client, and
+the revoke removed it. Every token the Picker had been tested with until then,
+including the previews', carried an inherited `userinfo.profile`, because the
+previews connect on the sign-in client, whose sign-in grant includes it.
+
+**What a browser with no Google cookies shows** (headless Chromium on the
+long-lived preview, the classic Picker built by hand, no Google session in the
+browser, which is the state of the Picker frame in an iOS PWA that blocks
+third-party cookies):
+
+- an invalid token: Google's "403. That's an error." page;
+- no token: "Sign in to your Google Account", in the same layout as the
+  owner's screenshot (Safari, which offers the Storage Access API, words the
+  same state as "allowing cookie access");
+- neither page posts a callback: no `loaded`, no `cancel`, no `error`. Only
+  Besidka's own timer or controls can end it. In the same run, Escape on the
+  page closed the dialog on `main` (observed in Chromium; most likely Google's
+  host-page script), and an iPhone has no Escape key. Google's nodes had
+  z-index 1000 (`.picker-dialog-bg`) and 1001 (`.picker-dialog`), and
+  `dispose()` removed all of them (observed in Chromium only).
+
+Why "nothing closed it" when `main` already had the 20 s load timer: in the
+Chromium run the timer did close the error page after 20 s. On the owner's
+iPhone the page was reloaded about 30 s after the token request, so either
+the timer had not visibly helped or Google's frame reported `loaded` before
+it showed the error page, which swaps the 20 s timer for the idle timer of up
+to 15 minutes. Which one is NOT VERIFIED (it needs Web Inspector on the
+device); the close button covers both, and nothing could be tapped during
+those 20 s either.
+
+So the owner's token was accepted (no 403), and the frame then fell back to a
+Google cookie session it could not have.
+
+**Cause, as far as it is known.** A Picker token without `userinfo.profile`
+makes Google's frame fall back to the Google cookie session, which an iOS
+standalone web app never gives a third-party frame; with the profile scope the
+token alone is enough. This fits every observation above, but it is **NOT
+VERIFIED** with a valid token in a cookieless browser: the preview test
+account's Besidka connection had an expired Testing refresh token, and the
+iOS Simulator runtime was not installed. The owner verifies it on production
+by disconnecting, connecting again and opening the Picker in the iOS PWA.
+
+**The fix.**
+
+- Besidka's client asks for `userinfo.profile` itself
+  (`GOOGLE_CONNECTION_SCOPES.besidka` in `server/utils/google/client.ts`), so
+  the Picker token never depends on an inherited scope. It is non-sensitive and
+  has been on the consent screen's Data access list since 2026-11-28 (section
+  4.5); Besidka does not read the name or picture. The required set stays
+  `drive.file` only. A connection made before this change, with three scopes,
+  keeps them until the user disconnects and connects again (one production
+  row on 2026-11-28, the owner's).
+- The Picker can always be closed (`showPicker` in
+  `app/composables/google-picker.ts`): a Besidka close button
+  (`js-google-picker-close`, "Close Google Drive") above Google's nodes
+  (z-index 1000 and 1001 in the Chromium run above), clear of the status bar
+  and the right safe area; Escape on the document (ignored while an input
+  method is composing, and not passed on to other Escape handlers); Google's
+  documented `Action.ERROR`; a failure of `setVisible`; and the existing 20 s
+  load and idle timers. Every way out also removes any `.picker-dialog-bg` or
+  `.picker-dialog` node this pick added that `dispose()` left in the body
+  (nodes that were there before the pick are kept); that WebKit's `dispose()`
+  can leave nodes is NOT VERIFIED, the sweep is a safeguard. Escape pressed
+  while focus is inside Google's frame never reaches the page, so the button
+  is the one path that always works.
+
+**If the owner's check fails.** The remaining candidates are the Picker frame
+needing the cookie session whatever the token holds (then the fallback is a
+message instead of the Picker on iOS, or Google's redirect picker, which
+Google documents only for desktop and mobile apps), and state that WebKit
+keeps for the frame across the revoke. The next step is a run in the iOS
+Simulator with Web Inspector on the frame.
 
 ## 14. Gmail tools and Drive search (Gmail tools child, G-8)
 

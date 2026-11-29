@@ -6,6 +6,7 @@ import {
   matchesHostnamePattern,
   parseAdditionalHosts,
   resolvePublicOrigin,
+  withPlatformScheme,
 } from '../../../server/utils/auth-hosts'
 
 describe('getAllowedHosts', () => {
@@ -284,5 +285,54 @@ describe('resolvePublicOrigin', () => {
       longLivedPreview,
       previewHosts,
     )).toBe(longLivedPreview)
+  })
+})
+
+describe('withPlatformScheme', () => {
+  const platformUrl = new URL('https://besidka.com/api/auth/callback/google')
+
+  it('returns the request unchanged without a platform URL', () => {
+    const request = new Request('http://localhost:3000/api/auth/ok')
+
+    expect(withPlatformScheme(request, undefined)).toBe(request)
+  })
+
+  it('returns the request unchanged when the scheme already matches', () => {
+    const request = new Request('https://besidka.com/api/auth/ok')
+
+    expect(withPlatformScheme(request, platformUrl)).toBe(request)
+  })
+
+  it('returns the request unchanged for another host', () => {
+    const request = new Request('http://evil.example/api/auth/ok')
+
+    expect(withPlatformScheme(request, platformUrl)).toBe(request)
+  })
+
+  it('restores the platform scheme and keeps path and query', () => {
+    const request = new Request(
+      'http://besidka.com/api/auth/callback/google?code=abc&state=xyz',
+      { headers: { cookie: 'a=b' } },
+    )
+    const corrected = withPlatformScheme(request, platformUrl)
+
+    expect(corrected.url).toBe(
+      'https://besidka.com/api/auth/callback/google?code=abc&state=xyz',
+    )
+    expect(corrected.method).toBe('GET')
+    expect(corrected.headers.get('cookie')).toBe('a=b')
+  })
+
+  it('keeps the method and body of a POST', async () => {
+    const request = new Request('http://besidka.com/api/auth/sign-in/social', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: 'google' }),
+    })
+    const corrected = withPlatformScheme(request, platformUrl)
+
+    expect(corrected.url).toBe('https://besidka.com/api/auth/sign-in/social')
+    expect(corrected.method).toBe('POST')
+    expect(await corrected.json()).toEqual({ provider: 'google' })
   })
 })

@@ -282,6 +282,21 @@ describe('ChatInput/ConnectorPicker', () => {
     expect(wrapper.emitted('toggle')).toBeUndefined()
   })
 
+  it('gives the Besidka logo the same avatar colors as the chat message',
+    async () => {
+      await mountPicker({
+        besidka: { enabled: true, isSaving: false },
+      })
+
+      expect(Array.from(get('connector-picker-besidka-logo').classList))
+        .toEqual(expect.arrayContaining([
+          'text-text',
+          'dark:text-base-100',
+          'bg-base-100',
+          'dark:bg-base-content/50',
+        ]))
+    })
+
   describe('the Google rows', () => {
     function googleRow(
       overrides: Partial<ComposerGoogleRow> = {},
