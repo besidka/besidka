@@ -354,7 +354,10 @@ Numbering follows BES-281 section 4.
   rendered pages and Markdown are not clearly covered), and whether a
   `<meta name="ai-generated">` tag meets "effective, interoperable, robust".
   Settles it: Commission or market-surveillance guidance on text marking, and
-  any standard under Art. 50(7) or Art. 40.
+  any standard under Art. 50(7) or Art. 40. Decided 2026-11-29: option 1, keep
+  image generation for every provider and accept the residual risk, no code
+  change; the decision covers text and artifacts too, but does not settle this
+  scope question; see `docs/legal/compliance-review-2026-10.md` section 3.2.
 - Whether a feature added after 2.8.2026 to a system placed on the market
   before it keeps the Art. 111(4) grace to 2.12.2026. Settles it: Commission
   guidance on Art. 111(4).

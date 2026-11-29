@@ -147,6 +147,7 @@
             :entry="entry"
             :is-busy="isGoogleBusy"
             :is-selected="selectedGoogleId === entry.id"
+            :redirect-uri="googleConnectionStatus?.byo?.redirectUri ?? null"
             @open="googlePanel.open"
             @action="runGoogleAction"
           />
@@ -366,6 +367,7 @@ const { setFeatureOptIn } = useFeatureOptIn()
 const detailPanel = useConnectorDetailPanel()
 const { connectors, hasLoaded, error, refresh } = useConnectorsPage()
 const {
+  data: googleConnectionStatus,
   entries: googleEntries,
   status: googleStatus,
   refresh: refreshGoogle,

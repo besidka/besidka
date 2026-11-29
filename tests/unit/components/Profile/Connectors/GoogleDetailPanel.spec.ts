@@ -50,12 +50,8 @@ const permissionError = ref<unknown>(null)
 const permissionUnavailable = ref<boolean>(false)
 const permissionAnnouncement = ref<string>('')
 const ownDriveClient = ref<GoogleOwnDriveClientReason>('not-available')
-const isAdmin = ref<boolean>(false)
 const ownClientFeature = ref({ enabled: false, active: false, variant: null })
 
-mockNuxtImport('useIsAdmin', () => {
-  return () => computed(() => isAdmin.value)
-})
 mockNuxtImport('useFeature', () => {
   return () => computed(() => ownClientFeature.value)
 })
@@ -192,8 +188,11 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
   beforeEach(() => {
     statusData.value = null
     loadStatus.value = 'success'
-    isAdmin.value = false
-    ownClientFeature.value = { enabled: false, active: false, variant: null }
+    ownClientFeature.value = {
+      enabled: false,
+      active: false,
+      variant: null,
+    }
     announcement.value = ''
     isBusy.value = false
 
@@ -295,6 +294,32 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
 
       expect(
         gmailWrapper.find('[data-testid="google-detail-drive-trademark"]')
+          .exists(),
+      ).toBe(false)
+    })
+
+    it('says the sensitive information consent covers Google data before '
+      + 'Connect and not once connected', async () => {
+      setStatus()
+
+      const wrapper = await mountPanel('google-drive')
+      const html = wrapper.html()
+
+      expect(wrapper.get('[data-testid="google-detail-sensitive-note"]').text())
+        .toBe(
+          'The consent you gave for sensitive information in your chats also '
+          + 'covers sensitive information that comes from your Google '
+          + 'account.',
+        )
+      expect(html.indexOf('google-detail-sensitive-note'))
+        .toBeLessThan(html.indexOf('google-detail-action'))
+
+      setStatus({ connection: summary() })
+
+      const connectedWrapper = await mountPanel('google-drive')
+
+      expect(
+        connectedWrapper.find('[data-testid="google-detail-sensitive-note"]')
           .exists(),
       ).toBe(false)
     })
@@ -471,8 +496,7 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         return link.attributes('href') ?? link.attributes('to')
       }
 
-      it('points an admin to Labs while the own client is off', async () => {
-        isAdmin.value = true
+      it('points a user to Labs while the own client is off', async () => {
         ownClientFeature.value = { enabled: true, active: false, variant: null }
         setStatus()
 
@@ -486,8 +510,7 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         expect(wrapper.find(keysLink).exists()).toBe(false)
       })
 
-      it('points an admin to API Keys once the own client is on', async () => {
-        isAdmin.value = true
+      it('points a user to API Keys once the own client is on', async () => {
         ownClientFeature.value = { enabled: true, active: true, variant: null }
         setStatus({}, {})
 
@@ -501,18 +524,22 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         expect(wrapper.find(labsLink).exists()).toBe(false)
       })
 
-      it('is hidden from a user who is not an admin', async () => {
-        ownClientFeature.value = { enabled: true, active: false, variant: null }
-        setStatus()
+      it('is hidden from a user who does not have the own client flag',
+        async () => {
+          ownClientFeature.value = {
+            enabled: false,
+            active: false,
+            variant: null,
+          }
+          setStatus()
 
-        const wrapper = await mountPanel('google-drive')
+          const wrapper = await mountPanel('google-drive')
 
-        expect(wrapper.find(note).exists()).toBe(false)
-        expect(wrapper.find(labsLink).exists()).toBe(false)
-      })
+          expect(wrapper.find(note).exists()).toBe(false)
+          expect(wrapper.find(labsLink).exists()).toBe(false)
+        })
 
       it('is hidden while the own client flag is not enabled', async () => {
-        isAdmin.value = true
         setStatus()
 
         const wrapper = await mountPanel('google-drive')
@@ -521,7 +548,6 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
       })
 
       it('names the missing condition for the picked-file tools', async () => {
-        isAdmin.value = true
         ownClientFeature.value = { enabled: true, active: true, variant: null }
         setStatus({}, {})
 
@@ -543,8 +569,9 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
           ['besidka-needs-reconnect', 'Besidka\'s Google Drive connection is '
           + 'not active, so the tools for files you picked are not offered on '
           + 'your own client. Connect Google Drive again on this page.'],
-          ['own-client-needs-reconnect', 'Your own Google client lost its '
-          + 'access, so the tools for files you picked run on Besidka\'s '
+          ['own-client-needs-reconnect', 'Your own Google client needs to '
+          + 'be connected again, so the tools for files you picked run on '
+          + 'Besidka\'s '
           + 'Google app and ask every time. Reconnect it in API Keys → '
           + 'Google.'],
         ]
@@ -568,7 +595,6 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
 
       it('shows no reason line when the own client runs the tools or is not '
         + 'available', async () => {
-        isAdmin.value = true
         ownClientFeature.value = { enabled: true, active: true, variant: null }
         setStatus({}, {})
 
@@ -584,21 +610,25 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         }
       })
 
-      it('shows no reason line to a user who is not an admin', async () => {
-        ownClientFeature.value = { enabled: true, active: false, variant: null }
-        ownDriveClient.value = 'other-account'
-        setStatus()
+      it('shows no reason line to a user who does not have the own client flag',
+        async () => {
+          ownClientFeature.value = {
+            enabled: false,
+            active: false,
+            variant: null,
+          }
+          ownDriveClient.value = 'other-account'
+          setStatus()
 
-        const wrapper = await mountPanel('google-drive')
+          const wrapper = await mountPanel('google-drive')
 
-        expect(wrapper.find(
-          '[data-testid="google-detail-always-allow-reason"]',
-        ).exists()).toBe(false)
-      })
+          expect(wrapper.find(
+            '[data-testid="google-detail-always-allow-reason"]',
+          ).exists()).toBe(false)
+        })
 
       it('is hidden when every listed tool can be set to Always allow',
         async () => {
-          isAdmin.value = true
           ownClientFeature.value = {
             enabled: true,
             active: true,
@@ -929,9 +959,8 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         .toBe('/profile/keys?tab=google')
     })
 
-    it('tells an admin to turn on the own client in Labs for the Drive '
+    it('tells a user to turn on the own client in Labs for the Drive '
       + 'search', async () => {
-      isAdmin.value = true
       ownClientFeature.value = { enabled: true, active: false, variant: null }
       setStatus()
 
@@ -948,7 +977,7 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         .toBe('/profile/labs')
     })
 
-    it('keeps the Add client label when the owner can manage the client',
+    it('keeps the Add client label when the user can manage the client',
       async () => {
         setStatus({}, { hasClient: false })
 
@@ -958,15 +987,20 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
           .text()).toBe('Add client')
       })
 
-    it('has no Labs hint for a user who is not an admin', async () => {
-      ownClientFeature.value = { enabled: true, active: false, variant: null }
-      setStatus()
+    it('has no Labs hint for a user who does not have the own client flag',
+      async () => {
+        ownClientFeature.value = {
+          enabled: false,
+          active: false,
+          variant: null,
+        }
+        setStatus()
 
-      const wrapper = await mountPanel('google-drive')
+        const wrapper = await mountPanel('google-drive')
 
-      expect(wrapper.find('[data-testid="google-detail-own-client"]').exists())
-        .toBe(false)
-    })
+        expect(wrapper.find('[data-testid="google-detail-own-client"]').exists())
+          .toBe(false)
+      })
 
     it('says in the info note that Besidka never changes a Google file '
       + 'without Change files access', async () => {
@@ -1306,6 +1340,205 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         + 'Always allow.',
       )
     })
+  })
+
+  describe('a connection that needs reconnecting', () => {
+    const REDIRECT_URI = 'https://besidka.example/api/v1/google/byo/callback'
+    const OWN_NOTICE = 'Your own Google connection needs to be set up again. '
+      + 'Reconnect to use Gmail, Google Calendar and whole-Drive search.'
+
+    function needsReauth() {
+      return summary({
+        clientMode: 'byo',
+        status: 'needs_reauth',
+        capabilities: [],
+      })
+    }
+
+    it.each([
+      ['google-gmail'],
+      ['google-calendar'],
+    ])('puts Reconnect, the notice and the redirect address on %s, '
+      + 'above the description', async (entryId) => {
+      setStatus({}, { connection: needsReauth() })
+
+      const wrapper = await mountPanel(entryId)
+      const action = wrapper.get('[data-testid="google-detail-action"]')
+      const html = wrapper.html()
+
+      expect(wrapper.get('[data-testid="google-detail-state"]').text())
+        .toBe('Needs reconnect')
+      expect(wrapper.get('[data-testid="google-detail-notice"]').text())
+        .toBe(OWN_NOTICE)
+      expect(action.text()).toBe('Reconnect')
+      expect(wrapper.get('[data-testid="google-redirect-note-uri"]').text())
+        .toBe(REDIRECT_URI)
+      expect(html.indexOf('google-detail-notice'))
+        .toBeLessThan(html.indexOf('google-detail-action'))
+      expect(html.indexOf('google-detail-action'))
+        .toBeLessThan(html.indexOf('google-redirect-note"'))
+      expect(html.indexOf('google-redirect-note"'))
+        .toBeLessThan(html.indexOf('google-detail-description'))
+
+      await action.trigger('click')
+
+      expect(mocks.run).toHaveBeenCalledWith(
+        expect.objectContaining({ id: entryId, action: 'reconnect' }),
+      )
+    })
+
+    it('puts Reconnect for the whole-Drive search in the own-client note',
+      async () => {
+        setStatus({}, { connection: needsReauth() })
+
+        const wrapper = await mountPanel('google-drive')
+        const button = wrapper
+          .get('[data-testid="google-detail-own-client-add-access"]')
+
+        expect(wrapper.get('[data-testid="google-detail-own-client-hint"]')
+          .text()).toBe(
+          'Your own Google connection needs to be set up again to search '
+          + 'your whole Google Drive.',
+        )
+        expect(button.text()).toBe('Reconnect')
+        expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+          .toBe(true)
+
+        await button.trigger('click')
+
+        expect(mocks.addDriveSearchAccess).toHaveBeenCalled()
+      })
+
+    it('shows Reconnect and a Besidka notice for Besidka\'s Drive '
+      + 'connection, with no redirect note', async () => {
+      setStatus({ connection: summary({ status: 'needs_reauth' }) })
+
+      const wrapper = await mountPanel('google-drive')
+
+      expect(wrapper.get('[data-testid="google-detail-notice"]').text())
+        .toBe(
+          'Besidka\'s Google Drive connection needs to be set up again. '
+          + 'Reconnect to pick Drive files.',
+        )
+      expect(wrapper.get('[data-testid="google-detail-action"]').text())
+        .toBe('Reconnect')
+      expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+        .toBe(false)
+    })
+
+    it('shows no notice while the connection works', async () => {
+      setStatus({}, {
+        connection: summary({
+          clientMode: 'byo',
+          capabilities: ['identity', 'gmail-read', 'gmail-compose'],
+        }),
+      })
+
+      const wrapper = await mountPanel('google-gmail')
+
+      expect(wrapper.find('[data-testid="google-detail-notice"]').exists())
+        .toBe(false)
+      expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+        .toBe(false)
+    })
+  })
+
+  describe('the redirect address note', () => {
+    it('sits next to Connect on an own-client entry and copies the address',
+      async () => {
+        const writeText = vi.fn(async () => {})
+
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+        setStatus({}, {})
+
+        const wrapper = await mountPanel('google-gmail')
+
+        expect(wrapper.get('[data-testid="google-redirect-note-text"]').text()
+          .replace(/\s+/g, ' ')).toBe(
+          'Google must know this address. If Google shows '
+          + 'redirect_uri_mismatch, add it to your own Google client\'s '
+          + 'Authorized redirect URIs.',
+        )
+
+        await wrapper.get('[data-testid="google-redirect-note-copy"]')
+          .trigger('click')
+        await flushPromises()
+
+        expect(writeText).toHaveBeenCalledWith(
+          'https://besidka.example/api/v1/google/byo/callback',
+        )
+        vi.unstubAllGlobals()
+      })
+
+    it('is not shown for Besidka\'s own Connect button', async () => {
+      setStatus()
+
+      const wrapper = await mountPanel('google-drive')
+
+      expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+        .toBe(false)
+    })
+  })
+
+  describe('where Add access sits', () => {
+    it('puts both Drive Add access buttons before the description, the '
+      + 'info toggle and the tools', async () => {
+      setStatus({}, {
+        connection: summary({
+          clientMode: 'byo',
+          capabilities: ['identity', 'drive-read'],
+        }),
+      })
+
+      const wrapper = await mountPanel('google-drive')
+      const html = wrapper.html()
+      const writeAccess = html.indexOf('google-detail-drive-write-add-access')
+
+      expect(writeAccess).toBeGreaterThan(-1)
+
+      for (const later of [
+        'google-detail-description',
+        'google-detail-info-toggle',
+        'google-detail-tools"',
+      ]) {
+        expect(writeAccess).toBeLessThan(html.indexOf(later))
+      }
+    })
+
+    it('puts the Drive search Add access before the description and tools',
+      async () => {
+        setStatus({}, {})
+
+        const wrapper = await mountPanel('google-drive')
+        const html = wrapper.html()
+        const access = html.indexOf('google-detail-own-client-add-access')
+
+        expect(access).toBeGreaterThan(-1)
+        expect(access).toBeLessThan(html.indexOf('google-detail-description'))
+        expect(access).toBeLessThan(html.indexOf('google-detail-tools"'))
+        expect(html.indexOf('google-detail-action'))
+          .toBeLessThan(access)
+      })
+
+    it('puts the Gmail Add access button above the description',
+      async () => {
+        setStatus({}, {
+          connection: summary({
+            clientMode: 'byo',
+            capabilities: ['identity', 'gmail-read'],
+          }),
+        })
+
+        const wrapper = await mountPanel('google-gmail')
+        const html = wrapper.html()
+
+        expect(wrapper.get('[data-testid="google-detail-action"]').text())
+          .toBe('Add access')
+        expect(html.indexOf('google-detail-action'))
+          .toBeLessThan(html.indexOf('google-detail-description'))
+        expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+          .toBe(true)
+      })
   })
 
   it('announces a change in a polite live region', async () => {

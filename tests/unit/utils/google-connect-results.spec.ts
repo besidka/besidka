@@ -31,4 +31,16 @@ describe('google-connect-results', () => {
     expect(getGoogleConnectResultMessage('byo', 'connected').title)
       .toBe('Google connected with your client')
   })
+
+  it('sends an own-client error to the redirect address next to Connect',
+    () => {
+      const message = getGoogleConnectResultMessage('byo', 'error')
+
+      expect(message.type).toBe('error')
+      expect(message.description).toBe(
+        'Check the client id and secret, and that the redirect address '
+        + 'shown next to Connect is in your client\'s Authorized redirect '
+        + 'URIs, then try again.',
+      )
+    })
 })

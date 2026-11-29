@@ -103,6 +103,12 @@ function setByo(byo: Partial<GoogleByoConnectionStatus> | null) {
   }
 }
 
+function linkTarget(link: {
+  attributes: (name: string) => string | undefined
+}) {
+  return link.attributes('href') ?? link.attributes('to')
+}
+
 async function mountOwnClient() {
   const wrapper = await mountSuspended(OwnClient, { attachTo: document.body })
 
@@ -139,29 +145,249 @@ describe('Profile/Google/OwnClient', () => {
     expect(wrapper.find('[data-testid="google-byo"]').exists()).toBe(false)
   })
 
-  it('says it is for the owner and shows the redirect URI to copy',
-    async () => {
-      const writeText = vi.fn(async () => {})
+  it('says the project is the user\'s own, links the legal sections and '
+    + 'shows the redirect URI to copy', async () => {
+    const writeText = vi.fn(async () => {})
 
-      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+
+    const wrapper = await mountOwnClient()
+    const explainer = wrapper.get('[data-testid="google-byo-explainer"]')
+
+    expect(explainer.text()).not.toContain('owner of this Besidka')
+    expect(explainer.text()).toContain('your own Google Cloud')
+    expect(explainer.text()).toContain('Google\'s terms apply to you')
+    expect(explainer.text()).toContain('verification status')
+    expect(linkTarget(wrapper.get('[data-testid="google-byo-privacy-link"]')))
+      .toBe('/privacy-policy#google-drive-gmail-and-calendar')
+    expect(linkTarget(wrapper.get('[data-testid="google-byo-terms-link"]')))
+      .toBe('/terms-of-use#google-drive-gmail-and-calendar')
+    expect(wrapper.get('[data-testid="google-byo-redirect-uri"]').text())
+      .toBe(REDIRECT_URI)
+
+    await wrapper.get('[data-testid="google-byo-copy-redirect"]')
+      .trigger('click')
+    await flushPromises()
+
+    expect(writeText).toHaveBeenCalledWith(REDIRECT_URI)
+    expect(wrapper.get('[data-testid="google-byo-announcement"]').text())
+      .toBe('Redirect URI copied.')
+    vi.unstubAllGlobals()
+  })
+
+  describe('saving over a stored client', () => {
+    const REPLACE_SUBTITLE = 'Saving a new client disconnects Gmail, '
+      + 'Calendar and Drive on your own client and resets Always allow. You '
+      + 'will need to reconnect them. If this is the same client you saved '
+      + 'before, nothing changes.'
+
+    async function submitClient(
+      wrapper: Awaited<ReturnType<typeof mountOwnClient>>,
+    ) {
+      await wrapper.get('[data-testid="google-byo-client-id"]')
+        .setValue(CLIENT_ID)
+      await wrapper.get('[data-testid="google-byo-client-secret"]')
+        .setValue(CLIENT_SECRET)
+      await wrapper.get('[data-testid="google-byo-acknowledge"]')
+        .setValue(true)
+      await wrapper.get('[data-testid="google-byo-client-form"]')
+        .trigger('submit')
+      await flushPromises()
+    }
+
+    it('asks first when a client is already stored', async () => {
+      setByo({ hasClient: true })
+      confirmMock.mockResolvedValue(null)
 
       const wrapper = await mountOwnClient()
-      const explainer = wrapper.get('[data-testid="google-byo-explainer"]')
 
-      expect(explainer.text()).toContain('owner of this Besidka instance')
-      expect(explainer.text()).toContain('verification status')
-      expect(wrapper.get('[data-testid="google-byo-redirect-uri"]').text())
-        .toBe(REDIRECT_URI)
+      await submitClient(wrapper)
 
-      await wrapper.get('[data-testid="google-byo-copy-redirect"]')
-        .trigger('click')
-      await flushPromises()
-
-      expect(writeText).toHaveBeenCalledWith(REDIRECT_URI)
-      expect(wrapper.get('[data-testid="google-byo-announcement"]').text())
-        .toBe('Redirect URI copied.')
-      vi.unstubAllGlobals()
+      expect(confirmMock).toHaveBeenCalledTimes(1)
+      expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({
+        subtitle: REPLACE_SUBTITLE,
+        actions: ['Save and disconnect'],
+        labelDecline: 'Cancel',
+      }))
     })
+
+    it('does not call the save route when the user cancels', async () => {
+      setByo({ hasClient: true })
+      confirmMock.mockResolvedValue(null)
+
+      const wrapper = await mountOwnClient()
+
+      await submitClient(wrapper)
+
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect((wrapper.get('[data-testid="google-byo-client-id"]')
+        .element as HTMLInputElement).value).toBe(CLIENT_ID)
+    })
+
+    it('saves after the user confirms', async () => {
+      setByo({ hasClient: true })
+      confirmMock.mockResolvedValue({
+        label: 'Save and disconnect',
+        index: 0,
+      })
+      fetchMock.mockResolvedValue({ saved: true, connectionEnded: false })
+
+      const wrapper = await mountOwnClient()
+
+      await submitClient(wrapper)
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/profiles/keys/google-oauth-client',
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+
+    it('asks nothing on the first save', async () => {
+      setByo({ hasClient: false })
+      fetchMock.mockResolvedValue({ saved: true, connectionEnded: false })
+
+      const wrapper = await mountOwnClient()
+
+      await submitClient(wrapper)
+
+      expect(confirmMock).not.toHaveBeenCalled()
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('says to reconnect on the Connectors page after a save that ended '
+      + 'the connection', async () => {
+      setByo({
+        hasClient: true,
+        connection: connection({ status: 'active' }),
+      })
+      confirmMock.mockResolvedValue({
+        label: 'Save and disconnect',
+        index: 0,
+      })
+      fetchMock.mockImplementation(async () => {
+        setByo({ hasClient: true, connection: null })
+
+        return { saved: true, connectionEnded: true }
+      })
+
+      const wrapper = await mountOwnClient()
+
+      expect(wrapper.find('[data-testid="google-byo-next-step"]').exists())
+        .toBe(false)
+
+      await submitClient(wrapper)
+
+      expect(refreshMock).toHaveBeenCalled()
+      expect(wrapper.get('[data-testid="google-byo-next-step"]')
+        .text().replace(/\s+/g, ' '))
+        .toBe(
+          'Saved. Reconnect Gmail, Calendar and Drive on the Connectors page.',
+        )
+      expect(linkTarget(wrapper.get(
+        '[data-testid="google-byo-next-step-link"]',
+      ))).toBe(GOOGLE_CONNECTORS_PATH)
+    })
+  })
+
+  describe('the connection badge', () => {
+    const STATUS = '[data-testid="google-byo-status"]'
+
+    it('shows nothing before a client is saved', async () => {
+      setByo({ hasClient: false })
+
+      const wrapper = await mountOwnClient()
+
+      expect(wrapper.find(STATUS).exists()).toBe(false)
+    })
+
+    it('says Not connected when a client is stored without a connection',
+      async () => {
+        setByo({ hasClient: true })
+
+        const wrapper = await mountOwnClient()
+
+        expect(wrapper.get(STATUS).text()).toBe('Not connected')
+        expect(wrapper.get('[data-testid="google-byo-next-step"]')
+          .text().replace(/\s+/g, ' '))
+          .toBe(
+            'Saved. Connect Gmail, Calendar and Drive on the Connectors page.',
+          )
+      })
+
+    it('says the connections need reconnecting, not the client',
+      async () => {
+        setByo({
+          hasClient: true,
+          connection: connection({ status: 'needs_reauth' }),
+        })
+
+        const wrapper = await mountOwnClient()
+
+        expect(wrapper.get(STATUS).text())
+          .toBe('Connections need reconnecting')
+        expect(wrapper.get('[data-testid="google-byo-next-step"]')
+          .text().replace(/\s+/g, ' '))
+          .toBe(
+            'Saved. Reconnect Gmail, Calendar and Drive on the Connectors '
+            + 'page.',
+          )
+      })
+
+    it('says Connected and shows no next step while the connection is '
+      + 'active', async () => {
+      setByo({ hasClient: true, connection: connection() })
+
+      const wrapper = await mountOwnClient()
+
+      expect(wrapper.get(STATUS).text()).toBe('Connected')
+      expect(wrapper.find('[data-testid="google-byo-next-step"]').exists())
+        .toBe(false)
+    })
+  })
+
+  describe('the redirect address note', () => {
+    it('sits above Connect with the exact address and a copy button',
+      async () => {
+        const writeText = vi.fn(async () => {})
+
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+        setByo({ hasClient: true })
+
+        const wrapper = await mountOwnClient()
+        const note = wrapper.get('[data-testid="google-redirect-note"]')
+
+        expect(note.get('[data-testid="google-redirect-note-text"]').text()
+          .replace(/\s+/g, ' '))
+          .toBe(
+            'Google must know this address. If Google shows '
+            + 'redirect_uri_mismatch, add it to your own Google client\'s '
+            + 'Authorized redirect URIs.',
+          )
+        expect(note.get('[data-testid="google-redirect-note-uri"]').text())
+          .toBe(REDIRECT_URI)
+
+        const html = wrapper.html()
+
+        expect(html.indexOf('google-redirect-note"'))
+          .toBeLessThan(html.indexOf('data-testid="google-byo-connect"'))
+
+        await note.get('[data-testid="google-redirect-note-copy"]')
+          .trigger('click')
+        await flushPromises()
+
+        expect(writeText).toHaveBeenCalledWith(REDIRECT_URI)
+        vi.unstubAllGlobals()
+      })
+
+    it('is not shown without a saved client', async () => {
+      setByo({ hasClient: false })
+
+      const wrapper = await mountOwnClient()
+
+      expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+        .toBe(false)
+    })
+  })
 
   it('offers no capabilities until a client is saved', async () => {
     const wrapper = await mountOwnClient()
@@ -185,6 +411,7 @@ describe('Profile/Google/OwnClient', () => {
     await wrapper.get('[data-testid="google-byo-client-id"]')
       .setValue(CLIENT_ID)
     await secret.setValue(CLIENT_SECRET)
+    await wrapper.get('[data-testid="google-byo-acknowledge"]').setValue(true)
     await wrapper.get('[data-testid="google-byo-client-form"]')
       .trigger('submit')
     await flushPromises()
@@ -193,15 +420,68 @@ describe('Profile/Google/OwnClient', () => {
       '/api/v1/profiles/keys/google-oauth-client',
       {
         method: 'POST',
-        body: { clientId: CLIENT_ID, clientSecret: CLIENT_SECRET },
+        body: {
+          clientId: CLIENT_ID,
+          clientSecret: CLIENT_SECRET,
+          acknowledged: true,
+        },
       },
     )
     expect(refreshMock).toHaveBeenCalled()
     expect((secret.element as HTMLInputElement).value).toBe('')
+    expect((wrapper.get('[data-testid="google-byo-acknowledge"]')
+      .element as HTMLInputElement).checked).toBe(false)
     expect(successMock).toHaveBeenCalledWith(
       'Google OAuth client saved',
       undefined,
     )
+  })
+
+  it('asks the user to confirm the project is theirs before Save', async () => {
+    const wrapper = await mountOwnClient()
+    const label = wrapper.get('[data-testid="google-byo-acknowledge-label"]')
+    const checkbox = wrapper.get('[data-testid="google-byo-acknowledge"]')
+
+    expect(label.text()).toContain(
+      'This Google Cloud project is mine. Only I use it (and at most a few '
+      + 'people I know), and I accepted Google\'s',
+    )
+    const termsLink = wrapper
+      .get('[data-testid="google-byo-acknowledge-terms-link"]')
+    const policyLink = wrapper
+      .get('[data-testid="google-byo-acknowledge-policy-link"]')
+
+    expect(linkTarget(termsLink)).toBe('https://developers.google.com/terms')
+    expect(linkTarget(policyLink)).toBe(
+      'https://developers.google.com/terms/api-services-user-data-policy',
+    )
+
+    for (const link of [termsLink, policyLink]) {
+      expect(link.attributes('target')).toBe('_blank')
+      expect(link.attributes('rel')).toBe('noopener noreferrer')
+    }
+    expect((checkbox.element as HTMLInputElement).checked).toBe(false)
+
+    await wrapper.get('[data-testid="google-byo-client-id"]')
+      .setValue(CLIENT_ID)
+    await wrapper.get('[data-testid="google-byo-client-secret"]')
+      .setValue(CLIENT_SECRET)
+
+    expect(wrapper.get('[data-testid="google-byo-save"]').classes())
+      .toContain('btn-disabled')
+
+    await wrapper.get('[data-testid="google-byo-client-form"]')
+      .trigger('submit')
+    await flushPromises()
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="google-byo-save-error"]').text())
+      .toContain('confirm that the project is yours')
+
+    await checkbox.setValue(true)
+
+    expect(wrapper.get('[data-testid="google-byo-save"]').classes())
+      .not.toContain('btn-disabled')
   })
 
   it('keeps Save disabled for an invalid client id', async () => {
@@ -230,6 +510,7 @@ describe('Profile/Google/OwnClient', () => {
       .setValue(CLIENT_ID)
     await wrapper.get('[data-testid="google-byo-client-secret"]')
       .setValue(CLIENT_SECRET)
+    await wrapper.get('[data-testid="google-byo-acknowledge"]').setValue(true)
     await wrapper.get('[data-testid="google-byo-client-form"]')
       .trigger('submit')
     await flushPromises()
@@ -288,6 +569,22 @@ describe('Profile/Google/OwnClient', () => {
       'https://accounts.google.com/o/oauth2/v2/auth?x=1',
       { external: true },
     )
+  })
+
+  it('says the sensitive information consent covers Google data before '
+    + 'Connect', async () => {
+    setByo({ hasClient: true })
+
+    const wrapper = await mountOwnClient()
+    const html = wrapper.html()
+
+    expect(wrapper.get('[data-testid="google-byo-sensitive-note"]').text())
+      .toBe(
+        'The consent you gave for sensitive information in your chats also '
+        + 'covers sensitive information that comes from your Google account.',
+      )
+    expect(html.indexOf('google-byo-sensitive-note'))
+      .toBeLessThan(html.indexOf('google-byo-connect'))
   })
 
   it('says what each access is for and what gmail.compose allows', async () => {
@@ -852,31 +1149,34 @@ describe('Profile/Google/OwnClient', () => {
     expect(errorMock).not.toHaveBeenCalled()
   })
 
-  it('keeps only Disconnect for a user who can no longer manage it',
-    async () => {
-      setByo({
-        canManage: false,
-        redirectUri: null,
-        connection: connection(),
-      })
-
-      const wrapper = await mountOwnClient()
-
-      expect(wrapper.find('[data-testid="google-byo-not-owner"]').exists())
-        .toBe(true)
-      expect(wrapper.find('[data-testid="google-byo-client-form"]').exists())
-        .toBe(false)
-      expect(wrapper.find('[data-testid="google-byo-redirect-uri"]').exists())
-        .toBe(false)
-      expect(wrapper.find('[data-testid="google-byo-disconnect"]').exists())
-        .toBe(true)
-      expect(wrapper.find('[data-testid="google-byo-delete"]').exists())
-        .toBe(false)
-      expect(wrapper.find('[data-testid="google-byo-connect"]').exists())
-        .toBe(false)
+  it('says the own client is not available for the account and keeps only '
+    + 'Disconnect for a user who can no longer manage it',
+  async () => {
+    setByo({
+      canManage: false,
+      redirectUri: null,
+      connection: connection(),
     })
 
-  it('lets a former owner delete the client they left behind', async () => {
+    const wrapper = await mountOwnClient()
+
+    expect(wrapper.get('[data-testid="google-byo-not-available"]').text())
+      .toContain('not available for your account')
+    expect(wrapper.get('[data-testid="google-byo-not-available"]').text())
+      .not.toContain('instance owner')
+    expect(wrapper.find('[data-testid="google-byo-client-form"]').exists())
+      .toBe(false)
+    expect(wrapper.find('[data-testid="google-byo-redirect-uri"]').exists())
+      .toBe(false)
+    expect(wrapper.find('[data-testid="google-byo-disconnect"]').exists())
+      .toBe(true)
+    expect(wrapper.find('[data-testid="google-byo-delete"]').exists())
+      .toBe(false)
+    expect(wrapper.find('[data-testid="google-byo-connect"]').exists())
+      .toBe(false)
+  })
+
+  it('lets a user who lost access delete the client they left behind', async () => {
     setByo({ canManage: false, redirectUri: null, hasClient: true })
     confirmMock.mockResolvedValue({ label: 'Delete', index: 0 })
     fetchMock.mockResolvedValue({
@@ -948,17 +1248,34 @@ describe('Profile/Google/OwnClient', () => {
         .toBe(true)
       expect(wrapper.find('[data-testid="google-byo-delete"]').exists())
         .toBe(true)
-      expect(wrapper.get('[data-testid="google-byo-connectors-line"]')
+      expect(wrapper.find('[data-testid="google-byo-connectors-line"]')
+        .exists()).toBe(false)
+      expect(wrapper.get('[data-testid="google-byo-next-step"]')
         .text().replace(/\s+/g, ' '))
         .toBe(
-          'Connect Gmail, Google Calendar and whole-Drive search on the '
-          + 'Connectors page.',
+          'Saved. Connect Gmail, Calendar and Drive on the Connectors page.',
         )
-      const link = wrapper.get('[data-testid="google-byo-connectors-link"]')
-
-      expect(link.attributes('href') ?? link.attributes('to'))
-        .toBe('/chats/connectors')
     })
+
+    it('keeps the plain Connectors line while the own client is connected',
+      async () => {
+        setByo({ hasClient: true, connection: connection() })
+
+        const wrapper = await mountReduced()
+
+        expect(wrapper.find('[data-testid="google-byo-next-step"]').exists())
+          .toBe(false)
+        expect(wrapper.get('[data-testid="google-byo-connectors-line"]')
+          .text().replace(/\s+/g, ' '))
+          .toBe(
+            'Connect Gmail, Google Calendar and whole-Drive search on the '
+            + 'Connectors page.',
+          )
+        const link = wrapper.get('[data-testid="google-byo-connectors-link"]')
+
+        expect(link.attributes('href') ?? link.attributes('to'))
+          .toBe('/chats/connectors')
+      })
 
     it('moves the capability boxes, Connect and Disconnect to the entries',
       async () => {
@@ -979,7 +1296,7 @@ describe('Profile/Google/OwnClient', () => {
           .toBe(false)
       })
 
-    it('keeps Delete client and Disconnect for a former owner', async () => {
+    it('keeps Delete client and Disconnect for a user who lost access', async () => {
       setByo({
         canManage: false,
         redirectUri: null,
@@ -1111,6 +1428,77 @@ describe('Profile/Google/OwnClient', () => {
       expect(failures).toContain('Google could not be connected')
     })
 
+    it('recommends Personal mode and keeps the External path as an '
+      + 'alternative', async () => {
+      const wrapper = await mountOwnClient()
+      const personal = wrapper
+        .get('[data-testid="google-byo-guide-personal"]')
+        .text()
+      const project = wrapper
+        .get('[data-testid="google-byo-guide-project"]')
+        .text()
+      const personalLink = wrapper
+        .get('[data-testid="google-byo-guide-personal-link"]')
+      const helpLink = wrapper
+        .get('[data-testid="google-byo-guide-personal-help-link"]')
+      const warning = wrapper
+        .get('[data-testid="google-byo-guide-warning"]')
+        .text()
+
+      expect(project).toContain('Recommended: a project in Personal mode')
+      expect(project).toContain('do not require OAuth app verification')
+      expect(project).toContain('cannot be switched to External or Internal')
+      expect(linkTarget(personalLink))
+        .toBe('https://console.cloud.google.com/auth/overview/personal')
+      expect(linkTarget(helpLink))
+        .toBe('https://support.google.com/cloud/answer/15544987')
+      expect(personal).toContain('Recommended: Personal mode')
+      expect(personal).toContain('client_user_mismatch')
+      expect(warning).toContain('In Personal mode Google shows no unverified')
+    })
+
+    it('shows the preview host and no authorized domain on a workers.dev '
+      + 'preview', async () => {
+      setByo({
+        redirectUri: 'https://pr-12-besidka.chernenko.workers.dev'
+          + '/api/v1/google/byo/callback',
+      })
+
+      const wrapper = await mountOwnClient()
+      const links = wrapper
+        .get('[data-testid="google-byo-guide-branding-links"]')
+        .text()
+      const domain = wrapper
+        .get('[data-testid="google-byo-guide-authorized-domain"]')
+        .text()
+
+      expect(links).toContain('https://pr-12-besidka.chernenko.workers.dev')
+      expect(domain).toContain('cannot be registered as an authorized domain')
+      expect(domain).toContain('https://besidka.com')
+    })
+
+    it('does not break the guide when the redirect URI is not a URL',
+      async () => {
+        setByo({ redirectUri: 'not a url' })
+
+        const wrapper = await mountOwnClient()
+
+        expect(wrapper.get('[data-testid="google-byo-guide-branding-links"]')
+          .text()).toContain('https://besidka.com/privacy-policy')
+      })
+
+    it('tells the user to add the host as an authorized domain without '
+      + 'Search Console verification', async () => {
+      const wrapper = await mountOwnClient()
+      const domain = wrapper
+        .get('[data-testid="google-byo-guide-authorized-domain"]')
+        .text()
+
+      expect(domain).toContain('Authorized domains: add')
+      expect(domain).toContain('registered as an authorized domain')
+      expect(domain).toContain('Search Console unless you submit the app')
+    })
+
     it('presents Publish app and Testing as an honest choice', async () => {
       const wrapper = await mountOwnClient()
       const publish = wrapper
@@ -1123,17 +1511,34 @@ describe('Profile/Google/OwnClient', () => {
         .get('[data-testid="google-byo-guide-steps"]')
         .text()
 
-      expect(publish).toContain('Recommended: publish the app')
+      expect(publish).toContain('Alternative: External, publish the app')
       expect(publish).toContain('Publish app')
       expect(publish).toContain('"In production"')
-      expect(publish).toContain('ends the 7-day expiry')
+      expect(publish).toContain('ends the 7-day expiry of Testing')
       expect(publish).toContain('Google hasn\'t verified this app')
-      expect(testing).toContain('Alternative: stay in Testing')
+      expect(testing).toContain('Alternative: External, stay in Testing')
       expect(testing).toContain('test user')
       expect(testing).toContain('every 7 days')
-      expect(steps).toContain('application home page and a privacy policy')
-      expect(steps).toContain('a link to any page you control is enough')
+      expect(steps).toContain('application home page, a privacy policy link')
+      expect(steps).toContain('terms of service link')
       expect(steps).toContain('developer contact email')
+    })
+
+    it('tells the user to name the app as theirs and for Besidka, with '
+      + 'Besidka\'s home page, privacy policy and terms addresses', async () => {
+      const wrapper = await mountOwnClient()
+      const step = wrapper
+        .findAll('[data-testid="google-byo-guide-steps"] > li')[2]!
+      const links = wrapper
+        .get('[data-testid="google-byo-guide-branding-links"]')
+        .text()
+
+      expect(step.text()).toContain('shows that it is yours')
+      expect(step.text()).toContain('for Besidka')
+      expect(step.text()).toContain('"Your name\'s client for Besidka"')
+      expect(links).toContain('Application home page:')
+      expect(links).toMatch(/\/privacy-policy/)
+      expect(links).toMatch(/\/terms-of-use/)
     })
 
     it('tells the user to check the project picker in steps 1 and 2',
@@ -1159,7 +1564,7 @@ describe('Profile/Google/OwnClient', () => {
       expect(entry).toContain('only in Testing')
     })
 
-    it('links only to the Google Cloud console', async () => {
+    it('links only to the Google Cloud console and its help page', async () => {
       const wrapper = await mountOwnClient()
       const links = wrapper.findAll(
         '[data-testid="google-byo-guide"] a[target="_blank"]',
@@ -1168,8 +1573,9 @@ describe('Profile/Google/OwnClient', () => {
       expect(links.length).toBeGreaterThan(0)
 
       for (const link of links) {
-        expect(link.attributes('href') ?? link.attributes('to'))
-          .toMatch(/^https:\/\/console\.cloud\.google\.com\//)
+        expect(link.attributes('href') ?? link.attributes('to')).toMatch(
+          /^https:\/\/(console\.cloud\.google\.com|support\.google\.com\/cloud)\//,
+        )
         expect(link.attributes('rel')).toContain('noopener')
       }
     })
@@ -1190,7 +1596,7 @@ describe('Profile/Google/OwnClient', () => {
       expect(listed).not.toContain(GOOGLE_SCOPES.profile)
     })
 
-    it('shows the redirect path without a host and never the client',
+    it('shows the redirect path without a host in it and never the client',
       async () => {
         setByo({ hasClient: true })
 
@@ -1198,7 +1604,7 @@ describe('Profile/Google/OwnClient', () => {
         const guide = wrapper.get('[data-testid="google-byo-guide"]')
 
         expect(guide.text()).toContain('/api/v1/google/byo/callback')
-        expect(guide.text()).not.toContain('https://besidka.com')
+        expect(guide.text()).not.toContain(REDIRECT_URI)
         expect(guide.text()).not.toContain(CLIENT_ID)
         expect(guide.text()).not.toContain(CLIENT_SECRET)
       })

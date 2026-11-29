@@ -78,6 +78,13 @@
           account is connected.
         </li>
       </ul>
+      <p
+        v-if="canConnect"
+        class="text-sm text-base-content/70"
+        data-testid="google-drive-sensitive-note"
+      >
+        {{ GOOGLE_CONNECT_SENSITIVE_DATA_NOTE }}
+      </p>
       <div v-if="canConnect">
         <button
           ref="connectButton"
@@ -170,6 +177,7 @@ import { parseError } from 'evlog'
 import { GOOGLE_DRIVE_ICON } from '#shared/utils/google-brand-icons'
 import {
   GOOGLE_CONNECT_KEYS_RETURN_PATH,
+  GOOGLE_CONNECT_SENSITIVE_DATA_NOTE,
   GOOGLE_CONNECT_RESULT_QUERY_KEY,
   GOOGLE_THIRD_PARTY_ACCESS_URL,
   isGoogleConnectResult,

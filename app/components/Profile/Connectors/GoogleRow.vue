@@ -44,6 +44,11 @@
       >
         {{ entry.description }}
       </p>
+      <ProfileGoogleRedirectNote
+        v-if="showsRedirectNote && redirectUri"
+        :redirect-uri="redirectUri"
+        class="relative z-10 mt-2"
+      />
     </div>
     <NuxtLink
       v-if="entry.action === 'link' && entry.linkPath"
@@ -82,9 +87,11 @@ const props = withDefaults(defineProps<{
   entry: GoogleEntry
   isBusy?: boolean
   isSelected?: boolean
+  redirectUri?: string | null
 }>(), {
   isBusy: false,
   isSelected: false,
+  redirectUri: null,
 })
 
 const emit = defineEmits<{
@@ -96,6 +103,10 @@ const isPrimaryAction = computed<boolean>(() => {
   return props.entry.action === 'connect'
     || props.entry.action === 'reconnect'
     || props.entry.action === 'add-access'
+})
+
+const showsRedirectNote = computed<boolean>(() => {
+  return props.entry.clientMode === 'byo' && isPrimaryAction.value
 })
 
 const actionAriaLabel = computed<string>(() => {

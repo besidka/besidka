@@ -6,9 +6,9 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
 /**
  * Deletes the stored own Google OAuth client. Removal only, so it needs the
- * session and the same-origin guard but neither the admin role nor
- * `google.byo`, like Disconnect: a former admin can always remove the
- * secret they left behind. A connection made with the client ends first,
+ * session and the same-origin guard but not
+ * `google.byo`, like Disconnect: a user who lost the flag can always remove
+ * the secret they left behind. A connection made with the client ends first,
  * exactly like Disconnect: the grant is revoked at Google (best effort;
  * revoking needs no client secret), the tokens are cleared, Always
  * allow grants go back to Needs approval and the access-ended cleanup

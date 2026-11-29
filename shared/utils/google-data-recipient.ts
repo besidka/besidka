@@ -1,6 +1,7 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import {
   GOOGLE_DATA_GATEWAY_RULES,
+  GOOGLE_DATA_PROVIDER_RULES,
   GOOGLE_DATA_WORKERS_AI_UPSTREAM_ID,
   evaluateGoogleDataRoute,
 } from '#shared/utils/google-data-policy'
@@ -11,10 +12,12 @@ import type {
 } from '#shared/utils/google-data-policy'
 
 const WORKERS_AI_MODEL_PREFIXES = ['@cf/', '@hf/'] as const
-const ALIBABA_SERVED_MODEL_PATTERN = /^(?:qwen|qwq|qvq)/i
 
 export const GOOGLE_DATA_REFUSED_REASON = 'This provider may train on your '
   + 'Google data.'
+
+export const GOOGLE_DATA_NOT_ALLOWED_REASON = 'This provider is not allowed '
+  + 'to receive your Google data.'
 
 export const GOOGLE_DATA_PAID_TIER_REASON = 'Confirm that your Gemini key is '
   + 'on a paid Google Cloud project to use it with Google data.'
@@ -126,34 +129,28 @@ export function googleDataUpstreamOf(modelId: string): string | null {
   return modelId.slice(0, separatorIndex).toLowerCase()
 }
 
-/**
- * Whether a direct Qwen model is one Alibaba serves itself: every model in
- * the curated Qwen catalog is a Qwen, QwQ or QvQ model.
- */
-export function isAlibabaServedQwenModel(modelId: string): boolean {
-  return ALIBABA_SERVED_MODEL_PATTERN.test(modelId)
-}
-
 function directConditionsOf(
   providerId: string,
-  modelId: string,
   facts: GoogleDataRecipientFacts,
 ): GoogleDataCondition[] {
   if (providerId === 'google' && facts.geminiPaidTierConfirmed === true) {
     return ['gemini-paid-tier-confirmed']
   }
 
-  if (providerId === 'qwen' && isAlibabaServedQwenModel(modelId)) {
-    return ['alibaba-served-model']
-  }
-
   return []
+}
+
+function isRefusedByOwnerDecision(recipientId: string): boolean {
+  return Object.hasOwn(GOOGLE_DATA_PROVIDER_RULES, recipientId)
+    && GOOGLE_DATA_PROVIDER_RULES[
+      recipientId as keyof typeof GOOGLE_DATA_PROVIDER_RULES
+    ].refusalKind === 'owner-decision'
 }
 
 /**
  * The route the allow-list judges. A gateway route never carries the direct
- * Gemini paid-tier confirmation or the Alibaba condition: neither can be
- * verified for a model a gateway serves.
+ * Gemini paid-tier confirmation: it cannot be verified for a model a gateway
+ * serves.
  */
 export function googleDataRouteOf(
   recipient: GoogleDataRecipient,
@@ -177,11 +174,7 @@ export function googleDataRouteOf(
 
   return {
     providerId,
-    satisfiedConditions: directConditionsOf(
-      providerId,
-      recipient.modelId,
-      facts,
-    ),
+    satisfiedConditions: directConditionsOf(providerId, facts),
   }
 }
 
@@ -214,7 +207,9 @@ export function googleDataRefusalReason(
   }
 
   if (decision.reason === 'refused') {
-    return GOOGLE_DATA_REFUSED_REASON
+    return isRefusedByOwnerDecision(decision.recipientId)
+      ? GOOGLE_DATA_NOT_ALLOWED_REASON
+      : GOOGLE_DATA_REFUSED_REASON
   }
 
   if (decision.reason === 'searches-by-itself') {

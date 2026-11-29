@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   GOOGLE_DATA_GATEWAY_CONDITION_REASON,
+  GOOGLE_DATA_NOT_ALLOWED_REASON,
   GOOGLE_DATA_PAID_TIER_REASON,
   GOOGLE_DATA_REFUSED_REASON,
   GOOGLE_DATA_SELF_SEARCH_REASON,
@@ -10,7 +11,6 @@ import {
   googleDataRefusalReason,
   googleDataRouteOf,
   googleDataUpstreamOf,
-  isAlibabaServedQwenModel,
   isSelfSearchingModel,
 } from '#shared/utils/google-data-recipient'
 import type { GoogleDataRecipient } from '#shared/utils/google-data-recipient'
@@ -42,19 +42,6 @@ describe('googleDataUpstreamOf', () => {
   })
 })
 
-describe('isAlibabaServedQwenModel', () => {
-  it('accepts the Qwen family Alibaba serves', () => {
-    expect(isAlibabaServedQwenModel('qwen3-max')).toBe(true)
-    expect(isAlibabaServedQwenModel('qwq-plus')).toBe(true)
-    expect(isAlibabaServedQwenModel('qvq-max')).toBe(true)
-  })
-
-  it('refuses a third-party vendor model', () => {
-    expect(isAlibabaServedQwenModel('deepseek-v3')).toBe(false)
-    expect(isAlibabaServedQwenModel('kimi-k2')).toBe(false)
-  })
-})
-
 describe('decideGoogleDataRecipient', () => {
   it('allows a provider whose API terms exclude training', () => {
     for (const providerId of ['anthropic', 'openai', 'xai']) {
@@ -79,19 +66,17 @@ describe('decideGoogleDataRecipient', () => {
     expect(reasonOf(recipient)).toBe(GOOGLE_DATA_PAID_TIER_REASON)
   })
 
-  it('allows a direct Qwen model Alibaba serves itself', () => {
-    expect(decideGoogleDataRecipient({
-      providerId: 'qwen',
-      modelId: 'qwen3-max',
-    }).allowed).toBe(true)
-    expect(decideGoogleDataRecipient({
-      providerId: 'qwen',
-      modelId: 'vendor-model',
-    })).toMatchObject({
-      allowed: false,
-      reason: 'condition-unmet',
-      unmetConditions: ['alibaba-served-model'],
-    })
+  it('refuses every direct Qwen model with the not-allowed reason', () => {
+    for (const modelId of ['qwen3-max', 'qwq-plus', 'qvq-max', 'vendor']) {
+      const recipient = { providerId: 'qwen', modelId }
+
+      expect(decideGoogleDataRecipient(recipient)).toMatchObject({
+        allowed: false,
+        reason: 'refused',
+        recipientId: 'qwen',
+      })
+      expect(reasonOf(recipient)).toBe(GOOGLE_DATA_NOT_ALLOWED_REASON)
+    }
   })
 
   it('refuses DeepSeek and Moonshot AI', () => {
@@ -165,7 +150,31 @@ describe('decideGoogleDataRecipient', () => {
       })
     })
 
-    it('never carries the Gemini or Alibaba condition onto a gateway', () => {
+    it('refuses a Qwen model behind any gateway', () => {
+      for (const [gatewayId, modelId] of [
+        ['openrouter', 'qwen/qwen3-max'],
+        ['vercel', 'alibaba/qwen3-max'],
+        ['cloudflare', 'qwen/qwen3-max'],
+      ]) {
+        const recipient = { gatewayId, modelId }
+
+        expect(decideGoogleDataRecipient(recipient, {
+          gatewaySafeguardsSent: true,
+        })).toMatchObject({ allowed: false, reason: 'refused' })
+        expect(reasonOf(recipient, { gatewaySafeguardsSent: true }))
+          .toBe(GOOGLE_DATA_NOT_ALLOWED_REASON)
+      }
+    })
+
+    it('keeps a Workers AI Qwen model allowed through the Cloudflare '
+      + 'gateway', () => {
+      expect(decideGoogleDataRecipient({
+        gatewayId: 'cloudflare',
+        modelId: '@cf/qwen/qwen2.5-coder-32b-instruct',
+      }, { gatewaySafeguardsSent: true }).allowed).toBe(true)
+    })
+
+    it('never carries the Gemini condition onto a gateway', () => {
       const gemini = { gatewayId: 'vercel', modelId: 'google/gemini-3-pro' }
 
       expect(decideGoogleDataRecipient(gemini, {
@@ -177,10 +186,6 @@ describe('decideGoogleDataRecipient', () => {
       })
       expect(reasonOf(gemini, { gatewaySafeguardsSent: true }))
         .toBe(GOOGLE_DATA_GATEWAY_CONDITION_REASON)
-      expect(decideGoogleDataRecipient({
-        gatewayId: 'openrouter',
-        modelId: 'qwen/qwen3-max',
-      }, { gatewaySafeguardsSent: true }).allowed).toBe(false)
     })
 
     it('refuses an unknown gateway or an id without a vendor', () => {

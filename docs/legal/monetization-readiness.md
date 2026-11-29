@@ -346,8 +346,13 @@ Sources: [PKE](https://api.sejm.gov.pl/eli/acts/DU/2024/1221/text.html);
   "non-commercial" argument. Whether a BYOK app that relays third-party model
   output is the art. 50(2) provider is **unsettled**. The visible AI-generated
   badge is not the art. 50(2) marking; Besidka serves generated images without
-  re-encoding, so provider-embedded markings (C2PA, SynthID) pass through. This
-  stays an open item with the 2.12.2026 date.
+  re-encoding, so provider-embedded markings (C2PA, SynthID) pass through. The
+  owner decided on 2026-11-29 (option 1 of 3, delegated): keep image generation
+  for every provider and accept the residual risk, for images, documents and
+  chat text, with no code change (`compliance-review-2026-10.md`, section 3.2,
+  has the verification, the residual risk and the revisit conditions). Treating
+  Besidka as the provider is a conservative reading. Revisit this before any
+  monetization, which removes the "non-commercial" argument.
 - **GDPR:** billing is a new purpose (contract, art. 6(1)(b)); keeping invoices
   is a legal obligation (art. 6(1)(c)) for 5 years from the end of the tax
   year; the payment provider is a new recipient (MoR: independent controller;

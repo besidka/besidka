@@ -201,7 +201,10 @@ No row is a license veto. D-1 keeps the technical choice.
   residual gaps, no use of the Art. 111(4) grace for documents, open-source
   point settled by para 23, provider-made file gap, guidelines citation fix. Also
   record, for the owner decision before 2 Dec 2026, that assistant text in chat
-  is not covered by §3.2 at all (owner item 4). No DSA change.
+  is not covered by §3.2 at all (owner item 4). No DSA change. Decided
+  2026-11-29: option 1, keep image generation for every provider and accept the
+  residual risk, no code change; the decision also covers documents and chat
+  text; see `docs/legal/compliance-review-2026-10.md` section 3.2.
 - Materiality, `LEGAL_NOTICES`, `CURRENT_CONSENT_VERSION` expectation: documents
   and code-execution privacy text `minor` (opt-in features inside existing
   purposes and recipients); no notice; no consent bump. Exception: Terms user
@@ -245,7 +248,10 @@ No row is a license veto. D-1 keeps the technical choice.
    (Q2). Options: record text and document marking in the open decision due
    before 2 Dec 2026 with the image decision; or leave chat text out and accept
    the exposure. Recommendation: put both on the same decision and say so in
-   D-9; this track's documents carry the metadata mark either way.
+   D-9; this track's documents carry the metadata mark either way. Decided
+   2026-11-29: option 1, keep image generation for every provider and accept the
+   residual risk, no code change; the same decision covers documents and chat
+   text; see `docs/legal/compliance-review-2026-10.md` section 3.2.
 5. **Visible mark in generated documents.** Options: none (metadata only, as
    images); or a short "Created with AI" line in document properties text.
    Para 71 lets perceptible marks complement the machine-readable one.

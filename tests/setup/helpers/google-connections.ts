@@ -135,10 +135,13 @@ export async function useGoogleRuntimeConfig(
   const runtimeConfig = (await import('#app/nuxt')).useRuntimeConfig() as
     unknown as Record<string, unknown>
   const keys = [
-    'googleClientId',
-    'googleClientSecret',
-    'googleDriveClientId',
-    'googleDriveClientSecret',
+    ...new Set([
+      'googleClientId',
+      'googleClientSecret',
+      'googleDriveClientId',
+      'googleDriveClientSecret',
+      ...Object.keys(overrides),
+    ]),
   ]
   const previous = Object.fromEntries(keys.map((key) => {
     return [key, runtimeConfig[key]]
@@ -171,8 +174,8 @@ interface ByoAccessSeedDb {
  * Seeds what the real feature evaluator needs for the bring-your-own gate:
  * `admin` gives the `admin` role with 2FA on (the user is already
  * verified), `grant` gives allow grants for `google.drive` and
- * `google.byo` without any role (a flag grant to a non-admin), and
- * `optIn` the Labs opt-in for both flags.
+ * `google.byo` without any role (a flag grant to a non-admin, enough for the
+ * gate), and `optIn` the Labs opt-in for both flags.
  */
 export async function seedGoogleByoAccess(
   db: ByoAccessSeedDb,

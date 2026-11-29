@@ -126,6 +126,113 @@ describe('Profile/Connectors/GoogleRow', () => {
       .toEqual(expect.arrayContaining(['relative', 'z-10']))
   })
 
+  describe('a connection that needs reconnecting', () => {
+    const REDIRECT_URI = 'https://besidka.example/api/v1/google/byo/callback'
+
+    function needsReauth(): GoogleConnectionSummary {
+      return {
+        clientMode: 'byo',
+        status: 'needs_reauth',
+        email: 'owner@example.test',
+        isWorkspaceAccount: false,
+        capabilities: [],
+        connectedAt: '2026-11-22T12:00:00.000Z',
+      }
+    }
+
+    it.each([
+      ['google-gmail', 'Gmail'],
+      ['google-calendar', 'Google Calendar'],
+    ] as const)('shows %s with Needs reconnect and a Reconnect button',
+      async (entryId, title) => {
+        const entry = buildEntry(entryId, needsReauth())
+        const wrapper = await mountRow(entry)
+        const action = wrapper.get(ACTION)
+
+        expect(entry.title).toBe(title)
+        expect(wrapper.get(STATE).text()).toBe('Needs reconnect')
+        expect(action.text()).toBe('Reconnect')
+        expect(action.classes())
+          .toEqual(expect.arrayContaining(['btn-primary', 'z-10']))
+        expect(action.attributes('aria-label')).toBe(`Reconnect, ${title}`)
+
+        await action.trigger('click')
+
+        expect(wrapper.emitted('action')).toEqual([[entry]])
+      })
+
+    it('shows Reconnect on the Drive row of Besidka\'s own connection',
+      async () => {
+        const wrapper = await mountRow(buildEntry('google-drive', {
+          ...needsReauth(),
+          clientMode: 'besidka',
+        }))
+
+        expect(wrapper.get(STATE).text()).toBe('Needs reconnect')
+        expect(wrapper.get(ACTION).text()).toBe('Reconnect')
+      })
+
+    it('shows the redirect address under an own-client Reconnect, above '
+      + 'the stretched title', async () => {
+      const wrapper = await mountRow(
+        buildEntry('google-gmail', needsReauth()),
+        { redirectUri: REDIRECT_URI },
+      )
+
+      expect(wrapper.get('[data-testid="google-redirect-note-uri"]').text())
+        .toBe(REDIRECT_URI)
+      expect(wrapper.get('[data-testid="google-redirect-note"]').classes())
+        .toEqual(expect.arrayContaining(['relative', 'z-10']))
+      expect(wrapper.find('[data-testid="google-redirect-note-copy"]')
+        .exists()).toBe(true)
+    })
+  })
+
+  describe('the redirect address note', () => {
+    const REDIRECT_URI = 'https://besidka.example/api/v1/google/byo/callback'
+
+    it('shows next to Connect on an own-client row', async () => {
+      const wrapper = await mountRow(
+        buildEntry('google-calendar'),
+        { redirectUri: REDIRECT_URI },
+      )
+
+      expect(wrapper.get('[data-testid="google-redirect-note-uri"]').text())
+        .toBe(REDIRECT_URI)
+    })
+
+    it('is left out of Besidka\'s own Drive row and without an address',
+      async () => {
+        const drive = await mountRow(
+          buildEntry('google-drive'),
+          { redirectUri: REDIRECT_URI },
+        )
+        const gmail = await mountRow(buildEntry('google-gmail'))
+
+        expect(drive.find('[data-testid="google-redirect-note"]').exists())
+          .toBe(false)
+        expect(gmail.find('[data-testid="google-redirect-note"]').exists())
+          .toBe(false)
+      })
+
+    it('is left out once the connection works', async () => {
+      const wrapper = await mountRow(
+        buildEntry('google-gmail', {
+          clientMode: 'byo',
+          status: 'active',
+          email: 'owner@example.test',
+          isWorkspaceAccount: false,
+          capabilities: ['gmail-read', 'gmail-compose'],
+          connectedAt: '2026-11-22T12:00:00.000Z',
+        }),
+        { redirectUri: REDIRECT_URI },
+      )
+
+      expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+        .toBe(false)
+    })
+  })
+
   it('shows a hover state until the row is selected', async () => {
     const idle = await mountRow(buildEntry('google-gmail'))
     const selected = await mountRow(

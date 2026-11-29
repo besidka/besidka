@@ -15,6 +15,57 @@ export interface GoogleByoClientCredentials {
   clientSecret: string
 }
 
+export interface GoogleByoStoredClient extends GoogleByoClientCredentials {
+  acknowledgedAt?: string
+}
+
+function toBytes(value: string): Uint8Array {
+  return new TextEncoder().encode(value)
+}
+
+/**
+ * Compares two texts without stopping at the first differing byte: every
+ * byte of the longer one is visited, and a length difference counts as a
+ * mismatch.
+ */
+function areTextsEqualInConstantTime(left: string, right: string): boolean {
+  const leftBytes = toBytes(left)
+  const rightBytes = toBytes(right)
+  const longest = Math.max(leftBytes.length, rightBytes.length)
+  let mismatch = leftBytes.length ^ rightBytes.length
+
+  for (let index = 0; index < longest; index++) {
+    mismatch |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0)
+  }
+
+  return mismatch === 0
+}
+
+/**
+ * Whether the stored client and these credentials are the same pair. Id and
+ * secret are both always compared, in constant time, and a client that is
+ * missing or unreadable is never the same.
+ */
+export function isSameGoogleByoClient(
+  stored: GoogleByoClientCredentials | null,
+  credentials: GoogleByoClientCredentials,
+): boolean {
+  if (!stored) {
+    return false
+  }
+
+  const isSameId = areTextsEqualInConstantTime(
+    stored.clientId,
+    credentials.clientId,
+  )
+  const isSameSecret = areTextsEqualInConstantTime(
+    stored.clientSecret,
+    credentials.clientSecret,
+  )
+
+  return isSameId && isSameSecret
+}
+
 function isOwnKeyRow(userId: number) {
   return and(
     eq(schema.keys.userId, userId),
@@ -33,10 +84,16 @@ function logUnreadable(logger: LoggerLike | undefined, exception: unknown) {
   })
 }
 
+function parseAcknowledgedAt(value: unknown): string | undefined {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
+    ? value
+    : undefined
+}
+
 function parseStoredClient(
   plain: string,
   logger?: LoggerLike,
-): GoogleByoClientCredentials | null {
+): GoogleByoStoredClient | null {
   let value: unknown
 
   try {
@@ -62,24 +119,29 @@ function parseStoredClient(
     return null
   }
 
+  const acknowledgedAt = parseAcknowledgedAt(candidate.acknowledgedAt)
+
   return {
     clientId: candidate.clientId,
     clientSecret: candidate.clientSecret,
+    ...acknowledgedAt ? { acknowledgedAt } : {},
   }
 }
 
 /**
- * The owner's own OAuth client, decrypted. The only place that decrypts
+ * The user's own OAuth client, decrypted. The only place that decrypts
  * the stored client: it lives in one `keys` row of the
  * `google-oauth-client` kind as one encrypted JSON value holding the
- * client id and secret. `null` when nothing is stored or the value cannot
- * be decrypted or read. The secret never leaves the server.
+ * client id and secret, and the time the user acknowledged that the project
+ * is theirs (absent on a client saved before the acknowledgement existed).
+ * `null` when nothing is stored or the value cannot be decrypted or read.
+ * The secret never leaves the server.
  */
 export async function readGoogleByoClient(
   db: DbClient,
   userId: number,
   logger?: LoggerLike,
-): Promise<GoogleByoClientCredentials | null> {
+): Promise<GoogleByoStoredClient | null> {
   const [row] = await db
     .select({ apiKey: schema.keys.apiKey })
     .from(schema.keys)
@@ -141,8 +203,7 @@ export async function isGoogleByoClientChange(
 
   const previous = await readGoogleByoClient(db, userId)
 
-  return previous?.clientId !== credentials.clientId
-    || previous?.clientSecret !== credentials.clientSecret
+  return !isSameGoogleByoClient(previous, credentials)
 }
 
 /**
@@ -159,23 +220,48 @@ export async function isStoredGoogleByoClient(
 ): Promise<boolean> {
   const stored = await readGoogleByoClient(db, userId)
 
-  return stored?.clientId === credentials.clientId
-    && stored.clientSecret === credentials.clientSecret
+  return isSameGoogleByoClient(stored, credentials)
 }
 
 /**
- * Creates or replaces the stored client as one encrypted JSON value, in a
- * single upsert on the unique `(user_id, provider)` index, so two saves at
- * the same moment cannot collide.
+ * The acknowledgement time to store with these credentials: the stored one
+ * when the same client id and secret are saved again (the user acknowledged
+ * that exact client once), otherwise `now`, because a new pair or a client
+ * stored before the acknowledgement existed needs the user's confirmation
+ * now.
+ */
+export async function resolveGoogleByoAcknowledgedAt(
+  db: DbClient,
+  userId: number,
+  credentials: GoogleByoClientCredentials,
+  now: string,
+): Promise<string> {
+  const previous = await readGoogleByoClient(db, userId)
+
+  return previous?.acknowledgedAt
+    && isSameGoogleByoClient(previous, credentials)
+    ? previous.acknowledgedAt
+    : now
+}
+
+/**
+ * Creates or replaces the stored client as one encrypted JSON value (client
+ * id, secret and the ISO time the user acknowledged that the project is
+ * theirs; values stored before the acknowledgement existed have no
+ * `acknowledgedAt` and are read as before), in a single upsert on the unique
+ * `(user_id, provider)` index, so two saves at the same moment cannot
+ * collide.
  */
 export async function saveGoogleByoClient(
   db: DbClient,
   userId: number,
   credentials: GoogleByoClientCredentials,
+  acknowledgedAt: string,
 ): Promise<void> {
   const apiKey = await useEncryptText(JSON.stringify({
     clientId: credentials.clientId,
     clientSecret: credentials.clientSecret,
+    acknowledgedAt,
   }))
   const now = new Date()
 

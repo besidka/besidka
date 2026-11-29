@@ -7,7 +7,7 @@ Status: **merged into `main` on 2026-11-28 as the umbrella PR #1015
 `optIn: 'required'`. Built: the schema child's single migration (section 8);
 the chat runtime, approvals, taint and data guard (sections 5.2 and 5.3);
 connecting Google and Besidka's client with `drive.file` (section 9); the
-owner-only own client (section 10); the MCP status and disconnect tools
+own client, open to users who have the flags (BES-478, section 10); the MCP status and disconnect tools
 (section 11); the Drive Picker, the Drive tab and Sheets as a workbook map
 (section 12); Drive tools for chat models (section 13); Gmail, Drive search
 and Calendar tools on the own client (sections 14 and 15); the Google entries
@@ -34,10 +34,16 @@ note (section 21). Still open:
   Permissions") shows once, in small muted text, in the Google Drive panel on
   the Connectors page (BES-479, section 12.9, `docs/legal/prechecks/google.md`,
   row 9).
-- DECIDED (owner, 2026-11-28): the own client is not a public-risk call.
-  Users decide (open source, bring your own key); the own client opens to
-  users through rollout, a code change in BES-478. Until then it stays
-  admin-only (`docs/legal/prechecks/google.md`, row 1, section 10).
+- DECIDED (owner, 2026-11-28 and 2026-11-29): the own client is not a
+  public-risk call. Users decide (open source, bring your own key). BES-478
+  built it: the own client (`google.byo`, `google.gmail`, `google.calendar`)
+  is open to every user who has the flags through grants or rollout, with a
+  verified email and the Labs opt-in. Nothing opens by itself: the flags stay
+  `internal`, off by default, opt-in required. The row 1 conditions are
+  built: the consent-screen naming guidance, the user's acknowledgement
+  stored with the client, the kill switch `NUXT_FEATURES_DISABLED=google.byo`
+  and the separate redirect paths (`docs/legal/prechecks/google.md`, row 1,
+  section 10).
 - DECIDED (owner, 2026-11-28, BES-479): the Partner Marketing Hub request for
   the Gmail, Calendar, Docs, Sheets and Slides icons is knowingly not made
   (section 12.9). The Gmail and Calendar logos, which come from `logos:*` and
@@ -46,7 +52,8 @@ note (section 21). Still open:
   section 5), BES-477 (a public guide page for setting up your own Google
   client, preferably a key-guide document under `/guides/<slug>`; the route
   cap in `docs/seo.md` does not apply to it, owner decision of 2026-11-28),
-  and BES-478 (the own client opening to users through rollout).
+  and BES-478 (the own client opening to users, built; the rollout in the
+  admin area is the owner's decision).
 - iOS Safari and installed PWA checks (sections 3 and 12.9). BES-483: the
   Picker after a reconnect in the iOS PWA. The profile-scope cause was
   refuted by the owner's check on 2026-11-29 (BES-495). Verified in the iOS
@@ -83,9 +90,9 @@ only, work with mail and calendar:
 | Capability | Flag | Client | Scopes | State |
 |---|---|---|---|---|
 | Pick Drive files, read them, save one file back | `google.drive` | Besidka's client | `drive.file` and identity | Connection (section 9), Picker (section 12) and the list, read and save tools (section 13) built |
-| Calendar: list events, check free and busy time, create one event | `google.calendar` (a child of `google.byo`) | Owner's own client only | `calendar.events.owned` and `calendar.events.freebusy` | Built (section 15), owner-only |
-| Connect Google with the owner's own OAuth client | `google.byo` plus the admin role | Owner's own client | Identity plus what the owner ticks: `drive.readonly`, `gmail.readonly`, `gmail.compose`, `calendar.events.owned` with `calendar.events.freebusy` | Built (section 10), owner-only; the tools of sections 14 and 15 use it |
-| Gmail: search, read a thread, create a draft; Drive search | `google.gmail` (Drive search needs only `google.byo`) | Owner's own client | `gmail.readonly`, `gmail.compose`, `drive.readonly` | Built (section 14), owner-only |
+| Calendar: list events, check free and busy time, create one event | `google.calendar` (a child of `google.byo`) | The user's own client only | `calendar.events.owned` and `calendar.events.freebusy` | Built (section 15), open to users with the flags (BES-478) |
+| Connect Google with the user's own OAuth client | `google.byo` plus a verified email | The user's own client | Identity plus what the user ticks: `drive.readonly`, `gmail.readonly`, `gmail.compose`, `calendar.events.owned` with `calendar.events.freebusy` | Built (section 10), open to users with the flags (BES-478); the tools of sections 14 and 15 use it |
+| Gmail: search, read a thread, create a draft; Drive search | `google.gmail` (Drive search needs only `google.byo`) | The user's own client | `gmail.readonly`, `gmail.compose`, `drive.readonly` | Built (section 14), open to users with the flags (BES-478) |
 
 `google.gmail` and `google.calendar` are children of `google.byo`, which is a
 child of `google.drive`:
@@ -102,19 +109,25 @@ in the agentic program starts until Phase 4b is finished.
 
 | | Besidka's client (`besidka`) | Bring your own client (`byo`) |
 |---|---|---|
-| Who | Every user the flag reaches | Admins only (role checked on the server, never the flag alone), behind `internal` |
-| OAuth client | The Google Cloud project `chernenko-chat` | A project the owner creates and publishes "In production" |
+| Who | Every user the flag reaches | Every user who has `google.byo` (a grant, a role or a rollout), a verified email and the Labs opt-in; the flags stay `internal` and off by default (BES-478) |
+| OAuth client | The Google Cloud project `chernenko-chat` | A project the user creates and publishes "In production" |
 | Scopes | `drive.file` and identity, never a Calendar scope | `drive.readonly`, `gmail.readonly`, `gmail.compose`, `calendar.events.owned`, `calendar.events.freebusy`, identity |
 | Picker | Yes: the Picker needs the API key and project number of the project that owns the client | No |
-| Restricted scopes | Never | Yes, on the owner's own project |
+| Restricted scopes | Never | Yes, on the user's own project |
 | Callback | `/api/v1/google/oauth/callback` | `/api/v1/google/byo/callback`, a separate path so a block of one does not take down the other |
 
-Why BYO stays owner-only: no Google text permits or forbids a hosted service
-that runs many users' personal OAuth clients, and the pre-check recommends
-NO-GO for the public (question row 1 and "Owner items"). Public Gmail waits
-for Google's official Workspace MCP servers to leave Developer Preview. Use of
-the owner's own project by the owner is personal use. Hard rule for every BYO
-and Gmail route: check the admin role, not only the flag stage.
+Why BYO is "users decide" and not public by default: no Google text permits
+or forbids a hosted service that runs many users' personal OAuth clients, and
+the pre-check recommended NO-GO for a public launch (question row 1 and
+"Owner items"). The owner decided on 2026-11-28 and 2026-11-29 that users
+decide (BES-478): each user brings their own Google Cloud project, accepts
+Google's terms for it (the acknowledgement stored with the client, section
+10) and the client opens only to users who have the flags. Nothing opens by
+itself. Public Gmail without a user's own project still waits for Google's
+official Workspace MCP servers to leave Developer Preview. Hard rule for every
+BYO and Gmail route: run `checkGoogleByoAccess` (verified email, `google.byo`
+and its Labs opt-in), not only the flag stage; the kill switch is
+`NUXT_FEATURES_DISABLED=google.byo` (section 10).
 
 `shared/utils/google-scopes.ts` is the single map of scope strings. It lists
 which client may request each capability, normalizes the short identity names
@@ -208,7 +221,7 @@ adds no Google frame source.
 |---|---|---|
 | Add `drive.file`, `openid`, `userinfo.email` and `userinfo.profile` under Data access and confirm `drive.file` is non-sensitive | Connections child | Done 2026-11-28: exactly these four, all non-sensitive (section 4.5) |
 | Brand verification with Search Console proof of the authorized domain | Leaving test users with `drive.file` | Submitted 2026-11-28 with a logo, pending at Google; the domain is already verified in Search Console (section 4.5) |
-| Calendar scope verification (now `calendar.events.owned` and `calendar.events.freebusy`; the tier of each is shown only in the console): Limited Use statement live, demo video in English with a test account, consent screen app name and client id visible | Calendar for the public (Calendar runs on the owner's own client only for now, so it needs no verification for the owner's own use) | After the legal child is live |
+| Calendar scope verification (now `calendar.events.owned` and `calendar.events.freebusy`; the tier of each is shown only in the console): Limited Use statement live, demo video in English with a test account, consent screen app name and client id visible | Calendar for the public (Calendar runs on each user's own client only, so it needs no verification by Besidka; each user's own project carries its own consent screen) | After the legal child is live |
 | Check the Calendar scope table for a narrower scope | Calendar child | Done in section 15.2 (the two narrow scopes replace `calendar.events`); the console tier is still to be read |
 
 ### 4.4 Branding
@@ -267,8 +280,8 @@ allow-list. The pre-check's table is data in
 |---|---|---|
 | Anthropic, OpenAI, xAI | Allowed | None (xAI: which terms bind a self-serve key is unverified) |
 | Google (Gemini API) | Conditional | The user confirmed the key is on a project with billing enabled |
-| Qwen | Conditional | Only models Alibaba serves itself |
 | DeepSeek, Moonshot AI | Refused | Blocked, shown unavailable with the reason |
+| Qwen (Alibaba Model Studio) | Refused | Owner decision of 2026-11-29: blocked on every model, direct or through a gateway, even those Alibaba serves itself |
 | Vercel AI Gateway | Conditional | Zero data retention sent, and the upstream provider is allowed |
 | OpenRouter | Conditional | Zero-data-retention endpoints requested, and the upstream provider is allowed |
 | Cloudflare AI Gateway | Conditional | Payload logging off, and the upstream provider is allowed |
@@ -277,6 +290,14 @@ allow-list. The pre-check's table is data in
 
 Anything not in the table is refused. The evaluator takes the conditions the
 caller has verified; it never assumes one.
+
+Qwen was conditional until 2026-11-29 (Alibaba does not train on inputs for
+models it serves itself). The owner then removed it from the list: its rule
+is `refused` with `refusalKind: 'owner-decision'`, the `alibaba-served-model`
+condition and `isAlibabaServedQwenModel` are gone, and the alias `alibaba`
+maps to `qwen` so `alibaba/...` ids on Vercel are judged by the same rule. A
+Qwen-named model that runs on Cloudflare Workers AI (`@cf/qwen/...`) is
+judged as Workers AI and stays allowed through the Cloudflare gateway.
 
 DeepSeek, checked 2026-11-28 (BES-476): the DeepSeek platform dashboard has no
 API training toggle (its settings are General, Account and Service
@@ -294,7 +315,7 @@ Rules that go with the table:
   fetched it.
 - Google tools ask before they run ("Allow once" or "Allow in this chat").
   Writes ask once only. "Always allow" exists only as a per-tool setting on
-  the Connectors page for the tools of the owner-only own client (section
+  the Connectors page for the tools of the own client (section
   17.7); no prompt offers it. There is no tool that sends mail.
 - Copies of Google files live in the user's files with
   `external_source = 'google'` (`GOOGLE_EXTERNAL_SOURCES`, one value, as the
@@ -538,8 +559,7 @@ unknown and refused. Unknown, unverifiable or refused means no.
 | Condition | How it is established |
 |---|---|
 | `gemini-paid-tier-confirmed` | `keys.paid_tier_confirmed_at` of the user's Gemini key, set by the user with the pre-check's sentence "This key is on a Google Cloud project with billing enabled". Read from D1 only for a direct Gemini model in a flagged chat. Never carried onto a gateway route: a gateway model has no Gemini key to confirm, so Gemini through a gateway is refused |
-| `alibaba-served-model` | A direct Qwen model whose id starts with `qwen`, `qwq` or `qvq`: the whole curated Qwen catalog. Never carried onto a gateway route, so Qwen through a gateway is refused |
-| `zero-data-retention` | Sent by Besidka on every gateway call of a flagged chat, and on no other gateway call (`planGoogleSendTools` in `server/utils/tool-approval/google-send-tools.ts` decides the candidates and the safeguards together: on a gateway, Google tools are candidates only when the chat already holds Google data, so a candidate never exists on a gateway call without the safeguards, and an ordinary gateway chat of a connected user sends the request options it always did; on a direct provider candidates need no safeguards; the candidates come from `buildGoogleSendToolCandidates`: the Drive tools for a user with an active Besidka-client connection that holds `drive.file`, the Gmail and Drive search tools of section 14 and the Calendar tools of section 15 for the admin owner with an active `byo` connection): Vercel `providerOptions.gateway.zeroDataRetention: true`, OpenRouter chat setting `provider: { zdr: true }` (the field confirmed in the installed `@openrouter/ai-sdk-provider` types, which the pre-check left to confirm). The condition counts as met only on that path (`gatewaySafeguardsSent`) |
+| `zero-data-retention` | Sent by Besidka on every gateway call of a flagged chat, and on no other gateway call (`planGoogleSendTools` in `server/utils/tool-approval/google-send-tools.ts` decides the candidates and the safeguards together: on a gateway, Google tools are candidates only when the chat already holds Google data, so a candidate never exists on a gateway call without the safeguards, and an ordinary gateway chat of a connected user sends the request options it always did; on a direct provider candidates need no safeguards; the candidates come from `buildGoogleSendToolCandidates`: the Drive tools for a user with an active Besidka-client connection that holds `drive.file`, the Gmail and Drive search tools of section 14 and the Calendar tools of section 15 for a user who passes the own-client gate (BES-478) with an active `byo` connection): Vercel `providerOptions.gateway.zeroDataRetention: true`, OpenRouter chat setting `provider: { zdr: true }` (the field confirmed in the installed `@openrouter/ai-sdk-provider` types, which the pre-check left to confirm). The condition counts as met only on that path (`gatewaySafeguardsSent`) |
 | `payload-logging-disabled` | Sent on the same calls: the header `cf-aig-collect-log-payload: false` on the Cloudflare client |
 
 **Enforcement points.**
@@ -553,7 +573,7 @@ unknown and refused. Unknown, unverifiable or refused means no.
 | Model switch mid-chat | The same check, on the model of each send | The same error; the picker already marks the model |
 | Models that search the web by themselves | `decideGoogleDataRecipient` refuses a model id that searches on its own whatever tools the send declares, with the reason `searches-by-itself`, before the provider or gateway rule: a trailing `:online` (OpenRouter's web plugin on any model), `-search-preview` or `-search-api` in the id (OpenAI's search models, also through a gateway) and `sonar` as a word of the id (Perplexity: `sonar`, `perplexity/sonar-pro`, `sonar-reasoning-pro`; `claude-sonnet` is left alone). The catalogs have no flag for this (`supportsWebSearch` only says a search tool can be switched on, and a flagged chat removes those tools), so `SELF_SEARCHING_MODEL_PATTERNS` in `shared/utils/google-data-recipient.ts` is the check, tested per pattern. Not covered: a self-searching model under another name, a provider that turns search on by a request flag the catalog does not show, and a search backend a gateway adds behind a model id without one of these markers | The picker marks the model ("This model searches the web by itself, so your Google data could reach a search service."), and a send is refused with the fix "Pick the same model without its online or search variant, or a model from Anthropic, OpenAI or xAI that does not search by itself, or start a new chat." |
 | Gateway sends | `useGateway(..., { googleDataSafeguards: plan.gatewaySafeguards })`: true exactly in a flagged chat, false otherwise, so a user who only turned on `google.drive` or connected Drive keeps the request options of before | Nothing; the gateway applies its own setting. A Vercel 403 or `zdr_not_attested` on such a call becomes a Google-specific chat error in the stream (`googleSafeguardGatewayErrorOverride`: Hobby teams cannot request zero data retention, or the upstream key is not ZDR-attested). Title, the artifact bridge and deep research never send the safeguards on a gateway call (title skips gateways in a flagged chat; the bridge and research use direct keys only), so they cannot receive that error |
-| Google tools (`getGoogleSendTools`) | No candidate unless tool approvals and `google.drive` are active, and on a gateway only when the chat already holds Google data; with a candidate, no tool when the send would register no other function tool either (`toolCallingAllowed` of the send route, the predicate that already gates memory, Besidka and connector tools: false for a model without tool calling, a forced tool choice, exclusive native web search or image generation; logged as `googleTools: 'tool-calling-off'`); no tool when the chat holds no Google data yet and the send declares a provider-run tool that stays callable after a Google read (direct Anthropic with any provider tool, whose route keeps every declaration; a Qwen send with `enable_search`, a request flag for the whole send: `hasUnremovableProviderTool`); then `mayReceiveGoogleData` (the guard with the plan's gateway condition, and the Gemini key read only for a direct Gemini model), because a Google result would reach the model in the next step of the same send | No Google tool is offered; the "+" menu says in one sentence where the Drive tools work (section 13.2) |
+| Google tools (`getGoogleSendTools`) | No candidate unless tool approvals and `google.drive` are active, and on a gateway only when the chat already holds Google data; with a candidate, no tool when the send would register no other function tool either (`toolCallingAllowed` of the send route, the predicate that already gates memory, Besidka and connector tools: false for a model without tool calling, a forced tool choice, exclusive native web search or image generation; logged as `googleTools: 'tool-calling-off'`); no tool when the chat holds no Google data yet and the send declares a provider-run tool that stays callable after a Google read (direct Anthropic with any provider tool, whose route keeps every declaration; `hasUnremovableProviderTool`; Qwen is no longer covered, it may not receive Google data at all); then `mayReceiveGoogleData` (the guard with the plan's gateway condition, and the Gemini key read only for a direct Gemini model), because a Google result would reach the model in the next step of the same send | No Google tool is offered; the "+" menu says in one sentence where the Drive tools work (section 13.2) |
 | Title (`title.patch.ts`) | A refused direct provider, or any gateway, when `chatHoldsGoogleData` (flag, or a Google result in the loaded first message) | The fallback title built from the first message, with no model call |
 | Deep research (`chats/[slug]/research/index.post.ts`) | `chatHoldsGoogleData` over the loaded messages plus the send-start lookup of the new message; the research provider, before the user message is stored | The same 403 |
 | Artifact LLM bridge (`artifacts/[id]/complete.post.ts`) | The bridge model, when the artifact carries the derived mark (`artifacts.google_derived_at`), so a deleted origin chat changes nothing | The same 403, before the key and caps are used |
@@ -627,8 +647,7 @@ unknown and refused. Unknown, unverifiable or refused means no.
 - CLOSED by not offering the tools (13.2, built option (b)): provider-run
   tools that cannot be removed between the steps of a send. Direct Anthropic
   keeps every declaration (Anthropic rejects tool history without them, so
-  the step guard is skipped there) and Qwen's `enable_search` is a request
-  flag for the whole send, so a search or a code run could follow a Drive
+  the step guard is skipped there), so a search or a code run could follow a Drive
   read in the same send, with the file's text in the query and nobody asked
   (a read under a chat grant does not pause). A send that declares such a
   tool and whose chat holds no Google data registers no Google tool
@@ -679,29 +698,38 @@ unknown and refused. Unknown, unverifiable or refused means no.
   sees the save error and retries; the tool-level write has already failed
   the call that would have brought the data in.
 
-## 6. Owner runbook: bring your own client
+## 6. Runbook: bring your own client
 
-For the owner only, in a Google Cloud project of the owner's own (never
-`chernenko-chat`, which carries Besidka's sign-in and the Picker). The client
-id and secret are pasted into the app and never into chat, files, tickets or
-a terminal.
+For a user who has the own-client flags (BES-478), in a Google Cloud project
+of the user's own (never `chernenko-chat`, which carries Besidka's sign-in
+and the Picker). The client id and secret are pasted into the app and never
+into chat, files, tickets or a terminal.
 
-Before you start: your Besidka account is an admin right now (verified
-email, two-factor authentication on, the `admin` role or your email in
-`NUXT_ADMIN_EMAILS`), and you turned on "Google Drive" and "Your own Google
-client" under Labs. Without all of that the card does not appear and every
-bring-your-own route answers 404.
+Before you start: your Besidka email is verified, the owner gave you the
+flags (a grant, a role or the rollout in the admin area), and you turned on
+"Google Drive" and "Your own Google client" under Labs. Without all of that
+the card does not appear and every bring-your-own route answers 404.
 
-1. **Project.** In the Google Cloud console create a new project (or pick
-   one you own). Under APIs and services, Library, enable the APIs for what
+1. **Project.** Recommended: create a project in Personal mode through
+   https://console.cloud.google.com/auth/overview/personal (Google's help
+   page: https://support.google.com/cloud/answer/15544987). Google states that
+   Personal mode apps do not require OAuth app verification, are not subject
+   to the OAuth user cap or the 7-day test user token expiration, and do not
+   display the unverified app screen, and that only the Google account that
+   created the app can sign in or authorize scopes; the user type cannot be
+   changed afterwards. For a client that a few people you know also use,
+   create an External project instead (step 2). In either case create a new
+   project (or pick one you own). Under APIs and services, Library, enable the APIs for what
    you will tick: Google Drive API, Gmail API, Google Calendar API. The
    OpenID and email scopes need no API.
 2. **Consent screen** (Google Auth Platform, Branding and Audience). User
    type External (a personal Google account cannot pick Internal). App name
    that shows both you and Besidka, for example "<your name>'s client for
    Besidka", never a name that suggests Google or Besidka itself made it.
-   Support and developer email: yours. Homepage `https://besidka.com` and
-   privacy policy `https://besidka.com/privacy-policy`. Then **Publish app**
+   Support and developer email: yours. Homepage `https://besidka.com`, privacy policy
+   `https://besidka.com/privacy-policy` and terms of service
+   `https://besidka.com/terms-of-use` (the guide on the card shows the
+   address of the host you are on). Then **Publish app**
    so the status is "In production": in "Testing" Google expires refresh
    tokens after seven days, and every expiry ends the connection. Leave the
    app unverified; it is for your personal use, and Google shows its
@@ -713,7 +741,9 @@ bring-your-own route answers 404.
    `.../auth/calendar.events.owned` and `.../auth/calendar.events.freebusy`
    (add both: the tools need each). The Gmail and full Drive scopes are
    restricted; that is why this client stays yours and never serves other
-   users. If an earlier connection holds the old broad
+   users: Besidka asks you to confirm that the project is yours, that only
+   you (and at most a few people you know) use it, and that you accepted
+   Google's API terms. If an earlier connection holds the old broad
    `.../auth/calendar.events` scope, Besidka no longer asks for it and does
    not use it; the grant stays at Google until you Disconnect, which revokes
    the whole grant.
@@ -724,7 +754,7 @@ bring-your-own route answers 404.
    `http://localhost:3000/api/v1/google/byo/callback`,
    `https://pr-<n>-besidka.chernenko.workers.dev/api/v1/google/byo/callback`,
    `https://preview-besidka.chernenko.workers.dev/api/v1/google/byo/callback`,
-   `https://besidka.com/api/v1/google/byo/callback`. (The owner's client has
+   `https://besidka.com/api/v1/google/byo/callback`. (The owner's own client has
    the production and the long-lived preview URIs since 2026-11-28.) No
    JavaScript origins are needed. Create, then copy the client id and the client secret from
    the dialog (Google shows the secret in full only there).
@@ -847,7 +877,7 @@ Built on `feat/google-connections`. Code: `server/utils/google/`
 | `POST /api/v1/google/oauth/start` | Body `{ returnTo? }`; answers `{ authorizationUrl }` for the browser to open | Same-origin write guard, session, `google.drive` active, 10 per minute |
 | `GET /api/v1/google/oauth/callback` | Google's redirect target; redirects to the return path with `?google=<result>`, or once back to Google with `prompt=consent` | Session, `google.drive` active, 20 failed callbacks per 10 minutes per IP; no `Sec-Fetch-Site` check (Google's redirect is a cross-site navigation) |
 | `GET /api/v1/google/connections` | `{ connection, canConnect, dedicatedClient, byo }`: status, Google email, granted capabilities, connected date, whether `google.drive` is active, whether Drive runs on its own client, and the bring-your-own part (section 10.2); never a token, a client secret or a full client id | Cross-site `Sec-Fetch-Site` refused, session, 60 per minute; no flag |
-| `POST /api/v1/google/connections/disconnect` | Body `{ clientMode? }` (`besidka` by default, or `byo`). Revokes, deletes the copies, deletes the row; `{ disconnected, revoked, filesDeleted, filesPending }` | Same-origin write guard, session, 10 per minute; no flag, no admin role |
+| `POST /api/v1/google/connections/disconnect` | Body `{ clientMode? }` (`besidka` by default, or `byo`). Revokes, deletes the copies, deletes the row; `{ disconnected, revoked, filesDeleted, filesPending }` | Same-origin write guard, session, 10 per minute; no flag, no gate |
 
 Start and callback answer 404 unless `google.drive` is active (enabled for
 the user and opted in). The two callbacks skip the cross-site read guard:
@@ -868,7 +898,7 @@ callback's query from the wide event.
 
 1. Start resolves the client (`resolveGoogleClient`: the dedicated Drive
    client when configured, otherwise the sign-in client; the BYO mode reads
-   the owner's stored client, section 10), builds the redirect URI from
+   the user's stored client, section 10), builds the redirect URI from
    `resolveRequestPublicOrigin` plus `/api/v1/google/oauth/callback`, creates
    a 32-byte state and an S256 PKCE pair, and stores
    `{ userId, clientMode, codeVerifier, redirectUri, returnTo, forcedConsent,
@@ -1046,8 +1076,14 @@ again after a connect or disconnect. States:
   button.
 - Not connected: three plain lines (Besidka gets access only to the Google
   Drive files you pick; picked files are copied into your Besidka files;
-  the account's email is read to show which account is connected) and
-  Connect Google Drive while the flag is active.
+  the account's email is read to show which account is connected), one
+  sentence before the button (`GOOGLE_CONNECT_SENSITIVE_DATA_NOTE` in
+  `shared/utils/google-connections.ts`: "The consent you gave for sensitive
+  information in your chats also covers sensitive information that comes from
+  your Google account.", added 2026-11-29 with no consent version bump) and
+  Connect Google Drive while the flag is active. The same sentence shows
+  before the own-client Connect and in the connector detail panel while its
+  action is Connect, Reconnect or Add access.
 - Connected: the Google account's email, what Besidka can access, and
   Disconnect behind a confirmation that says the copies will be deleted,
   also whenever Google access ends, and, while the sign-in client is shared,
@@ -1078,7 +1114,7 @@ Add `http://localhost:3000/api/v1/google/oauth/callback` as a redirect URI on
 the client in use (the dedicated Drive client in `.dev.vars` as
 `NUXT_GOOGLE_DRIVE_CLIENT_ID` and `_SECRET`, or the sign-in client), add the
 scopes of section 4.3 and your account as a test user, give yourself the
-`google.drive` flag (admin role or a grant) and opt in under Labs, then use
+`google.drive` flag (a role or a grant) and opt in under Labs, then use
 the Google tab on `/profile/keys`. Specs mock Google entirely
 (`tests/setup/helpers/google-connections.ts`); no test calls Google.
 
@@ -1116,17 +1152,24 @@ connections unusable (their refresh tokens belong to the old client): the
 next refresh answers `invalid_grant` or `invalid_client`; wipe the tokens and
 have users reconnect when switching.
 
-## 10. The owner's own OAuth client (BYO child, G-7)
+## 10. The user's own OAuth client (BYO child, G-7)
 
-Built on `feat/google-byo-client`. Owner-only, as the pre-check requires
-(`docs/legal/prechecks/google.md`, row 1: a public bring-your-own client is
-an owner risk call, recommended NO-GO; owner-only use is personal use; the owner
-decided on 2026-11-28 that users decide, so the own client opens to users
-through rollout in BES-478 and stays admin-only until then). Code:
+Built on `feat/google-byo-client`, opened to users by BES-478. It began
+owner-only, as the pre-check recommended (`docs/legal/prechecks/google.md`,
+row 1: a public bring-your-own client is an owner risk call, recommended
+NO-GO). The owner decided on 2026-11-28 and 2026-11-29 that users decide, and
+BES-478 removed the admin requirement: every user who has `google.byo` (and
+`google.gmail` or `google.calendar` for those tools) through a grant, a role
+or the rollout in the admin area, with a verified email and the Labs opt-in,
+can use their own client. Nothing opens by itself: the flags stay `internal`,
+off by default, opt-in required. The row 1 conditions are built:
+consent-screen naming guidance in the setup guide (10.7), the user's
+acknowledgement stored with the client (10.1), the kill switch (10.3) and the
+separate redirect paths (section 2). Code:
 `shared/utils/google-byo.ts`, `server/utils/google/byo-access.ts`,
 `server/utils/google/byo-client.ts`, `server/utils/google/callback.ts`, the
 `byo` branches of `client.ts`, `connection.ts` and `tokens.ts`, the routes
-below, and `app/components/Profile/Google/OwnClient.vue`. The owner steps are
+below, and `app/components/Profile/Google/OwnClient.vue`. The user steps are
 section 6.
 
 ### 10.1 Where the client lives
@@ -1134,8 +1177,11 @@ section 6.
 One `keys` row per user with provider `google-oauth-client`
 (`GOOGLE_BYO_KEY_PROVIDER`). Its `api_key` is one value encrypted with
 `useEncryptText` (`NUXT_ENCRYPTION_KEY`, as every BYOK key): the JSON
-`{ clientId, clientSecret }`, the same shape the Cloudflare gateway key uses
-for its three values. No migration: `keys.provider` is a plain `text`
+`{ clientId, clientSecret, acknowledgedAt }` (`acknowledgedAt` is the ISO time
+the user confirmed that the Google Cloud project is theirs, written by the save
+route; a value stored before BES-478 has no `acknowledgedAt` and still works,
+so no re-acknowledgement is forced; `readGoogleByoClient` returns it as an optional field and ignores a malformed one; saving the same client id and secret again keeps the original `acknowledgedAt`, a new pair or a client stored before the acknowledgement gets a new one). The acknowledgement is the user's own attestation (the project is theirs, only they and at most a few people they know use it, and they accepted Google's API Terms of Service and API Services User Data Policy for it). The save route requires it (`acknowledged: true`), it is stored with the client, and it is not re-asked for clients saved before it existed. The same shape idea the Cloudflare gateway
+key uses for its three values. No migration: `keys.provider` is a plain `text`
 column in D1 (the Drizzle enum is a TypeScript list, not a CHECK and not in
 the migration snapshot, so `db:generate` produces nothing), and the unique
 `(user_id, provider)` index allows one client per user. The new kind stays
@@ -1163,7 +1209,7 @@ summary route (`GET /api/v1/profiles/keys`) leaves it out.
 - Deleted with the account: the `keys` row cascades with `users`, and the
   account purge revokes every stored Google grant first (revoking needs only
   the token, not the client secret).
-- Deleted when the owner turns off Your own Google client (`google.byo`) or
+- Deleted when the user turns off Your own Google client (`google.byo`) or
   Google Drive (`google.drive`) in Labs (BES-486): the opt-out route first
   removes the stored client server-side (`removeGoogleByoClient`: revoke at
   Google, clear every Google Always allow, delete the row, then a fail-closed
@@ -1190,31 +1236,33 @@ summary route (`GET /api/v1/profiles/keys`) leaves it out.
 
 | Method and path | What it does | Gate |
 |---|---|---|
-| `POST /api/v1/profiles/keys/google-oauth-client` | Body `{ clientId, clientSecret }`; saves or replaces the client; `{ saved, connectionEnded }` | Same-origin write guard, session, admin and `google.byo`, 10 writes per minute |
-| `DELETE /api/v1/profiles/keys/google-oauth-client` | Removal only: ends the bring-your-own connection (as Disconnect), then deletes the client; `{ deleted, connectionEnded, revoked }`, 404 when there was neither; every Google Always allow is cleared even when there was no connection (BES-486); a failure to read the connection fails the request and deletes nothing | Same-origin write guard, session, 10 writes per minute; no flag and no admin role, so a former admin can remove the secret |
+| `POST /api/v1/profiles/keys/google-oauth-client` | Body `{ clientId, clientSecret, acknowledged }`; `acknowledged` must be `true` (400 "Confirm that the Google Cloud project is yours" otherwise); saves or replaces the client and stores `acknowledgedAt` inside the encrypted value; `{ saved, connectionEnded }` | Same-origin write guard, session, `google.byo` and a verified email, 10 writes per minute |
+| `DELETE /api/v1/profiles/keys/google-oauth-client` | Removal only: ends the bring-your-own connection (as Disconnect), then deletes the client; `{ deleted, connectionEnded, revoked }`, 404 when there was neither; every Google Always allow is cleared even when there was no connection (BES-486); a failure to read the connection fails the request and deletes nothing | Same-origin write guard, session, 10 writes per minute; no flag and no gate, so a user who lost the flag can remove the secret |
 | `POST /api/v1/google/byo/start` | Body `{ capabilities, returnTo? }` with capability names only (`drive-read`, `gmail-read`, `gmail-compose`, `calendar`, at least one); answers `{ authorizationUrl }`; 409 when no client is saved | Same as the save route |
-| `GET /api/v1/google/byo/callback` | Google's redirect target for the owner's client; redirects with `?google-byo=<result>`; a refused gate (signed out, not admin, flag off) redirects to the Google tab with `?google-byo=error` instead of an error page | Session, admin and `google.byo`, the callback failure budget; no `Sec-Fetch-Site` check |
+| `GET /api/v1/google/byo/callback` | Google's redirect target for the owner's client; redirects with `?google-byo=<result>`; a refused gate (signed out, unverified email, flag off or killed) redirects to the Google tab with `?google-byo=error` instead of an error page | Session, a per-user counter (20 callbacks in 10 minutes, KV prefix `google-callback-rate-limit`) that runs before the gate so the gate's D1 reads cannot be driven without bound (a caller over it is redirected with the same `?google-byo=error`, logged as `reason: 'rate-limited'`), then `google.byo` and a verified email, the callback failure budget; no `Sec-Fetch-Site` check |
 | `GET /api/v1/google/connections` | Adds `byo`: `null` for a user with nothing; `{ canManage: true, redirectUri, hasClient, connection }` for a user who passes the gate; `{ canManage: false, redirectUri: null, hasClient, connection }` for a user who no longer passes it but still holds a client or a connection | Section 9.1 |
-| `POST /api/v1/google/connections/disconnect` | `{ clientMode: 'byo' }` ends the bring-your-own connection. A JSON body is always parsed (411 without `Content-Length`); only a clearly bodyless request means Besidka's client; any other body is refused (400), so the destructive direction is never guessed | Section 9.1: no flag and no admin role, so access can always be ended |
+| `POST /api/v1/google/connections/disconnect` | `{ clientMode: 'byo' }` ends the bring-your-own connection. A JSON body is always parsed (411 without `Content-Length`); only a clearly bodyless request means Besidka's client; any other body is refused (400), so the destructive direction is never guessed | Section 9.1: no flag and no gate, so access can always be ended |
 
-The callback path is separate from Besidka's, so the owner's client
+The callback path is separate from Besidka's, so the user's client
 registers its own redirect URI, a block of one path never takes down the
 other, and the state check refuses a code from one flow on the other path.
 
-### 10.3 The admin gate
+### 10.3 The own-client gate and the kill switch
 
 `checkGoogleByoAccess({ db, userId })` in
 `server/utils/google/byo-access.ts` is the one gate. It answers `allowed`
-only when the user is an admin right now (`isAdminUser`: verified email, 2FA
-outside dev and CI, the `admin` role or an env admin email) and `google.byo`
-is active for the user through the real evaluator (the flag and its parent
-`google.drive` resolved, and both Labs opt-ins on). A flag grant or the
-tester role alone is never enough, because stage `internal` still allows
-grants. It needs no request, so it runs:
+only when the user's email is verified and `google.byo` is active for the
+user through the real evaluator (the flag and its parent `google.drive`
+resolved through a grant, a role or the rollout, and both Labs opt-ins on).
+Otherwise it answers `not-eligible` (no verified email) or `flag-off`. A flag
+grant without the Labs opt-in is never enough. Since BES-478 there is no admin
+requirement, so the two-factor rule that came with the admin check (2FA
+outside dev and CI) no longer applies to this gate. It needs no request, so
+it runs:
 
 - in the save, start and callback routes (`requireGoogleByoAccess`, an
-  early 404; the callback redirects instead); removal (Delete client,
-  Disconnect) never needs it;
+  early 404; the callback redirects instead) and in the created-file
+  download; removal (Delete client, Disconnect) never needs it;
 - in the hourly sweep (`endUngatedGoogleByoConnections`,
   `server/utils/google/byo-sweep.ts`, section 10.6), which ends the
   connection of a user who no longer passes it;
@@ -1222,20 +1270,99 @@ grants. It needs no request, so it runs:
   callback and every token refresh (including the hourly stale check) pass
   it again;
 - at the top of `getGoogleAccessToken` for the `byo` mode, so even a cached
-  token is never handed to a later tool for a user who no longer passes it.
+  token is never handed to a later tool for a user who no longer passes it;
+- when the tools of a send are offered (`resolveGoogleToolClients`,
+  `buildGoogleSendToolCandidates`), in the tool permissions routes and in
+  the MCP status.
 
 A refusal is the same 404 as an unavailable feature and logs
-`attributes.google.byoGate` (`not-admin` or `flag-off`) only.
+`attributes.google.byoGate` (`not-eligible` or `flag-off`) only.
 `tests/integration/api/google-byo.spec.ts` proves it with a non-admin whose
-flag grants make `google.byo` active (the evaluator says active, save and
-start answer 404, the callback redirects with an error) and with an admin
-who did not opt in; the callback test removes the admin role between start
-and callback. `google.byo` also carries `adminOnly: true` in the registry,
-so Labs lists its toggle only for an admin.
+flag grants make `google.byo` active (save, start and the callback work),
+with a non-admin without a grant, with a user whose email is not verified and
+with a user who did not opt in. The registry no longer carries `adminOnly` on
+`google.byo`, `google.gmail` and `google.calendar`, so Labs lists their
+toggles for anyone who has the flags; the `adminOnly` field and its handling
+in `GET /api/v1/profiles/features` stay for later flags.
+
+**Kill switch (owner runbook).** `NUXT_FEATURES_DISABLED=google.byo` (a
+comma-separated list; `google.byo` alone is enough because `google.gmail` and
+`google.calendar` are its children) turns the flag off for every user,
+admins included. Set it as a variable on the production Worker and redeploy.
+What it stops at once: saving a client, starting a connection, the callback
+(it redirects with `?google-byo=error` and exchanges no code), every token
+hand-out and refresh for the `byo` mode (even a cached token), the Gmail,
+Drive search, Drive write and Calendar tools in a send, the own-client rows of
+the tool permissions routes, the created-file download, and the own mode in
+the MCP status and in the Google tab status. Within the hour the sweep
+(section 10.6) then ends every own-client connection exactly like Disconnect
+(revoke at Google, tokens cleared, access-ended cleanup); on Cloudflare
+Previews crons do not run, so there only the gate itself refuses. What it does
+not do: stored clients stay encrypted in `keys` until the user deletes them
+(Delete client always works, because removal needs no gate) or turns off
+"Your own Google client" in Labs, which deletes the client (10.1), or the
+account is deleted. Removing the variable reopens the flag for users who
+still have the grant and the opt-in; connections the sweep ended need a
+reconnect. `tests/integration/api/google-byo-kill-switch.spec.ts` covers
+every path above.
+
+**Personal mode (finding of 2026-11-29).** Google now offers a "Personal"
+user type. Per https://support.google.com/cloud/answer/15544987: Personal mode
+apps "do not require OAuth app verification", are "not subject to the OAuth
+user cap or 7-day test user token expiration" and "do not display the
+unverified app screen"; "only the Google Account that created the Personal
+mode application can sign in or authorize scopes for its OAuth clients"
+(another account fails with `client_user_mismatch`); a Personal project cannot
+be switched to External or Internal, and the project and client are created
+through the Personal mode onboarding page
+(`https://console.cloud.google.com/auth/overview/personal`).
+https://support.google.com/cloud/answer/13464323 says that if you are the only
+user of your app you can create the project and client in Personal mode, with
+no verification and no unverified-app warning. This is Google's own documented
+path for a client used only by its creator, which supports the "users decide"
+reading of pre-check row 1. The setup guide shows the home page, privacy and
+terms addresses and the authorized domain from the origin of the server-resolved
+redirect URI of the card (`getGoogleByoGuideSite` in
+`shared/utils/google-byo-guide.ts`), so SSR and the client agree and a preview
+shows its own host; the authorized domain is the registrable domain, and on a
+`workers.dev` preview (a public suffix) or an IP address the guide says to use
+the production host `besidka.com` instead; a bad value falls back to
+`https://besidka.com`. The setup guide on the card recommends Personal
+mode (a new Personal project, then the same API, scope and client steps) and
+keeps the External path (publish to "In production", unverified, the
+unverified-app screen, the unverified-app user cap, Testing's 7-day expiry) as
+the alternative for a few known people. The guide does not claim that
+External in production keeps refresh tokens forever (Google does not state
+it) and does not quote UI labels as Google's words. For the External path it
+tells the user to register the host (`besidka.com` in production, the shown
+host elsewhere) under Authorized domains, because Google's Branding page says
+every domain used in the project must be registered; Search Console ownership
+verification is needed only to submit the app for Google's verification.
+Whether Personal mode asks for an authorized domain is not documented, so the
+guide says nothing about it beyond the generic instruction.
+
+**Security position after BES-478.** The audit of the diff found:
+
+- 2FA is no longer required for the own client. It only came from the admin
+  gate, and passkey and OAuth sign-ins never had a 2FA challenge anyway. A
+  stolen session of a connected user can therefore use the own-client tools
+  within their caps (5 reads a tool and 10 writes a message, 30 writes an
+  hour, approvals, the data guard).
+- The audit's recommendation is an OPEN owner decision, not built: a fresh
+  re-authentication before saving the client, starting with `gmail-read`,
+  `gmail-compose` and `drive-write`, and before setting Always allow on a
+  write tool, plus a nudge to turn on 2FA.
+- Known limits: (L2) there is no per-user daily cap on failed token
+  exchanges; (L3) the KV rate limiter is read-then-write, a flood guard and
+  not exact accounting; (L4) the check that a pasted client is not Besidka's
+  own covers only the client ids Besidka has configured, not every Google
+  project of the operator.
+- Added by the review: the callback counter before the gate (10.2), and the
+  paged gate sweep (10.6).
 
 ### 10.4 Scopes and capabilities
 
-The owner ticks capabilities; nothing is ticked by default, and the browser
+The user ticks capabilities; nothing is ticked by default, and the browser
 never sends scope strings. `getGoogleByoScopes` maps them through the scope
 map (`shared/utils/google-scopes.ts`), and `filterByoCapabilityScopes` drops
 anything the map does not allow for the `byo` client, also when it reads the
@@ -1249,11 +1376,11 @@ the card), never `drive.file` or `userinfo.profile`.
 | `drive-write` | `drive` (restricted; Google's scope for everything in Drive, which includes deleting and sharing, a limit of the permission, not of Besidka: it has no code that deletes or shares). Needs `drive-read` in the union of the requested and the already granted capabilities, or the start route answers 400 | `google__drive_list_folder`, `google__drive_create_folder`, `google__drive_create_file`, `google__drive_rename`, `google__drive_move` (section 19); not part of the Drive entry's capabilities on Connectors, so a read-only owner never shows as "partial" |
 | `gmail-read` | `gmail.readonly` (restricted) | `google__gmail_search`, `google__gmail_read_thread` (section 14) |
 | `gmail-compose` | `gmail.compose` (restricted; Google's scope for managing drafts and sending mail) | `google__gmail_create_draft` (section 14); Besidka has no send tool and creates drafts only, a limit of the product, not of the permission |
-| `calendar` | `calendar.events.owned` and `calendar.events.freebusy` (both, or the capability is not granted; each tool needs only its own, section 15.2) | `google__calendar_list_events`, `google__calendar_free_busy`, `google__calendar_create_event` (section 15); offered on the card and accepted by the start route only while `google.calendar` is active for the owner |
+| `calendar` | `calendar.events.owned` and `calendar.events.freebusy` (both, or the capability is not granted; each tool needs only its own, section 15.2) | `google__calendar_list_events`, `google__calendar_free_busy`, `google__calendar_create_event` (section 15); offered on the card and accepted by the start route only while `google.calendar` is active for the user |
 
 Scope minimization (pre-check row 10, "smallest set of scopes"): the card
 offers every capability that has a tool, unticked (Calendar only while
-`google.calendar` is active for the owner), and says what each one allows.
+`google.calendar` is active for the user), and says what each one allows.
 
 Adding and narrowing (choice for the stored set): the request keeps
 `include_granted_scopes=true`, so adding a capability later works without
@@ -1264,7 +1391,7 @@ connection to the request as well. What is stored is only the granted
 scopes that were requested plus identity (`scopesToStore`): Google's answer
 can list earlier grants of the same client that this flow never asked for,
 and those are not recorded. A refresh may narrow the stored set but never
-widen it (`refreshedScopes`). To narrow a grant the owner disconnects
+widen it (`refreshedScopes`). To narrow a grant the user disconnects
 (which revokes the whole grant) and connects with fewer boxes.
 
 After the exchange the granted set is compared with the requested
@@ -1281,7 +1408,7 @@ The same code as Besidka's client (section 9.2): `startGoogleConnection` and
 (`handleGoogleOAuthCallback`) parameterized by the mode. The KV state also
 holds `requestedScopes`; a state whose mode differs from the callback path
 is refused (`state-mode-mismatch`) before any token request, in both
-directions. The ID token's audience must be the owner's client id.
+directions. The ID token's audience must be the user's client id.
 
 ### 10.6 Ending access, and two connections
 
@@ -1297,12 +1424,14 @@ client and a grant given under one client is not kept for another (BES-486;
 only saving the identical pair again keeps the connection).
 
 Losing the gate also ends access. Every hour, before the stale check, the
-sweep reads up to 25 active bring-your-own rows (least recently updated
-first) and runs `checkGoogleByoAccess` for each owner; a refusal (not admin
-any more, 2FA off, the flag off or killed, the Labs opt-in withdrawn) ends
-that connection exactly like Disconnect. A gate check that cannot run
-(KV or D1 down) leaves the row for the next hour. The former admin then
-sees the reduced card and can delete the stored client.
+sweep reads up to 25 active bring-your-own rows in id order from a KV cursor
+(`google:byo-gate-sweep-cursor`, wrapping to the start after the last page, so
+rows that pass the gate never starve the ones behind them; the cursor is the
+raw row id, compared with SQL because `id` is a public-id column) and runs `checkGoogleByoAccess` for each user; a refusal (the email not
+verified any more, the flag off or killed, a grant or role removed, the Labs
+opt-in withdrawn) ends that connection exactly like Disconnect. A gate check
+that cannot run (KV or D1 down) leaves the row for the next hour. The user
+then sees the reduced card and can delete the stored client.
 
 A user can hold both connections (unique `(user_id, client_mode)`). Files
 carry no client mode, and no schema change was allowed, so the rule is
@@ -1337,12 +1466,19 @@ its own value and a rule here.
 On the Google tab of API Keys, inside the same bubble as the Google Drive
 card, below a divider, only when the status carries `byo`:
 
-- For a user who passes the gate: one paragraph (this is for the instance
-  owner; the Google project, its consent screen and its verification status
-  are the owner's responsibility), the redirect URI to register with a copy
-  button, the client id and secret fields (the secret is a password field,
-  never prefilled, `autocomplete="new-password"`, both with the page's
-  Paste button), Save client and, once saved, "A client is saved" and
+- For a user who passes the gate: one paragraph (the own client uses the
+  user's own Google Cloud project; they set it up, Google's terms apply to
+  them, the consent screen and its verification status are their
+  responsibility, and the sections "Google Drive, Gmail and Calendar" of the
+  Privacy Policy and the Terms describe what Besidka does), the redirect URI
+  to register with a copy button, the client id and secret fields (the secret
+  is a password field, never prefilled, `autocomplete="new-password"`, both
+  with the page's Paste button), a required checkbox (`data-testid=
+  "google-byo-acknowledge"`: "This Google Cloud project is mine. Only I use it
+  (and at most a few people I know), and I accepted Google's API Terms of
+  Service and the API Services User Data Policy for it", with both Google
+  policy names as links) that keeps Save disabled until it is ticked, Save
+  client and, once saved, "A client is saved" and
   Delete client behind a confirmation. With a client saved and no active
   connection: the capability checkboxes (three always, Calendar only while
   `google.calendar` is active), unticked, a sentence about what each allows
@@ -1351,7 +1487,8 @@ card, below a divider, only when the status carries `byo`:
   behind a confirmation, and "Add access" with only the capabilities not
   granted yet.
 - A user who no longer passes the gate but still holds a client or a
-  connection: one line, Delete client (when a client is saved) and the
+  connection (the flag, the opt-in or the verified email is gone): one line
+  ("not available for your account"), Delete client (when a client is saved) and the
   connection with Disconnect; no fields, no Connect.
 
 A save failure shows in an alert with `role="alert"`; changes are announced
@@ -1363,7 +1500,8 @@ bring-your-own one.
 
 ### 10.8 What is not offered
 
-- No public bring-your-own client, no guide page under
+- No bring-your-own client that Besidka runs for users (each user's client
+  is their own Google Cloud project), no guide page under
   `content/key-guides` (it would be public on `/guides`, in the sitemap and
   in `llms.txt`), no video, no entry in `providerMeta` or any provider list.
   The text guide that exists lives inside the card, not in content
@@ -1381,8 +1519,8 @@ bring-your-own one.
   screens of an unverified client, whether Google returns the expanded
   `userinfo.email` scope, the scope list on a partial grant, and the
   `invalid_client` answer after a secret rotation.
-- An admin who loses the role (for example turns off 2FA) loses the
-  connection within the hour (section 10.6); the stored client stays until
+- A user who loses the flag (a grant or role removed, the opt-in withdrawn,
+  the kill switch set) loses the connection within the hour (section 10.6); the stored client stays until
   they delete it from the reduced card or the account is deleted. On
   Cloudflare Previews crons do not run, so there only the next use of the
   token refuses it.
@@ -1400,13 +1538,13 @@ bring-your-own one.
   added with the Google legal text (G-10); legal files are owner-owned.
   Wording to add, as a note:
 
-  > **To add (Google, bring-your-own client):** if the owner's own Google
+  > **To add (Google, bring-your-own client):** if a user's own Google
   > OAuth client secret may have leaked, delete the stored client on the
   > Google tab of API Keys (this revokes the bring-your-own grant at Google
   > and clears its tokens), then delete or rotate the client secret in the
-  > owner's own Google Cloud project, and check
-  > myaccount.google.com/connections. While the client is owner-only, the
-  > owner is the only affected Google account.
+  > user's own Google Cloud project, and check
+  > myaccount.google.com/connections. The user who owns the client is the
+  > only affected Google account.
 
 ## 11. MCP and the Besidka tools (status and disconnect, child 11)
 
@@ -1426,17 +1564,18 @@ design, the scope choice and the guard rails are in `docs/mcp-server.md`,
   `drive-picked`, never scope URLs) and `connectedAt`. Never the Google
   account's email or subject, the connection id, a token, the client id or
   secret, a file name or any Google content. Besidka's mode is always listed;
-  the owner's own client only for a caller who passes `isGoogleByoAllowed`
+  the user's own client only for a caller who passes `isGoogleByoAllowed`
   (section 10.3), so no other caller learns that the mode exists. Unlike the
-  Google tab, a former admin does not see a leftover connection over MCP.
+  Google tab, a user who lost the flag does not see a leftover connection
+  over MCP.
 - **Disconnect.** `{ clientMode, confirm: true }` calls
   `disconnectGoogleConnection`, the function behind the disconnect route
   (section 9.6), so revoke, cleanup and logging are the same. It needs no flag
-  and no admin role, so a former admin can still end the owner's connection
-  (section 10.6). The description says the copies of Drive files are deleted
+  and no gate, so a user who lost the flag can still end their own client's
+  connection (section 10.6). The description says the copies of Drive files are deleted
   and that the user connects again in the app.
 - **What MCP does not do.** It cannot connect Google (OAuth needs the browser
-  and a consent screen) and cannot store, replace or delete the owner's
+  and a consent screen) and cannot store, replace or delete the user's
   client secret.
 - **Chat.** The status read is a Besidka read in the read tier: no Google
   taint, not a Google read, not in the tools withheld for a Google-derived
@@ -1531,7 +1670,7 @@ and a directory for the files route, as the layout rule says.
 place a Google token leaves the server. It:
 
 - refuses any client mode but `besidka` in code (403
-  `google_picker_client_refused`), so the owner's own client, whose grant can
+  `google_picker_client_refused`), so the user's own client, whose grant can
   carry restricted scopes, never reaches a browser; the route also hard-codes
   `besidka`;
 - hands out the access token only, never the refresh token, minted through
@@ -2092,17 +2231,16 @@ register no other function tool (`toolCallingAllowed`, the route's predicate
 for memory, Besidka and connector tools: a model without tool calling, a
 forced tool choice, exclusive native web search or image generation),
 nothing when the chat holds no Google data and the send declares a provider-run tool that stays callable
-after a read (direct Anthropic with any provider tool, a Qwen send with
-`enable_search`; section 5.3, built option (b)), withholds all of them from a
+after a read (direct Anthropic with any provider tool; section 5.3, built option (b)), withholds all of them from a
 model that may not receive Google data, and `withGoogleSendTools` removes any
 other `google__` tool. The "+" menu says it in one sentence behind an info
 button on the Google Drive row (`GOOGLE_DRIVE_TOOLS_HINT`, a click-to-open
 note like Web search and Use memory, never an always-visible paragraph): the
 model can list and read the Drive files you picked, and save a Besidka file to
-Drive, each time you allow it; with Anthropic web search or Run code, with
-Qwen search, or in a gateway chat, attach a Drive file first. The wording
+Drive, each time you allow it; with Anthropic web search or Run code
+or in a gateway chat, attach a Drive file first. The wording
 follows the code: the save tool saves a Besidka file (it refuses a Drive
-copy), and the Anthropic and Qwen block applies only while the chat holds no
+copy), and the Anthropic block applies only while the chat holds no
 Google data yet (`hasUnremovableProviderTool` with `holdsGoogleData`), after
 which the send withholds those provider tools instead. The chat route also counts them as
 approval-gated tools (`isApprovalGatedToolName`), so a paused Google tool
@@ -2140,7 +2278,7 @@ run on the owner's own client. They do only when all of these hold:
 3. both connections are on the same Google account (`googleSubject` equal
    and not empty), so a grant given for one account never reads or writes
    another account's Drive;
-4. `checkGoogleByoAccess` answers `allowed` (admin, `google.byo`);
+4. `checkGoogleByoAccess` answers `allowed` (verified email, `google.byo`);
 5. the own connection grants the scope the tool needs: the list and the read
    take `drive.readonly`, else `drive` (any of them, `drive.readonly`
    preferred); the save needs `drive`. With `drive.readonly` alone the list
@@ -2154,7 +2292,7 @@ tab Refresh and the "Save to Google Drive" button (13.4) keep Besidka's
 client. Each entry carries the client as `googleClient`, which never enters
 a definition hash or the pending record. Logs carry
 `attributes.google.driveToolClient` (the state: `usable`, `no-flag`,
-`not-admin`, `flag-off`, `none`, `revoked`, `needs_reauth`, `no-scope`,
+`not-eligible`, `flag-off`, `none`, `revoked`, `needs_reauth`, `no-scope`,
 `besidka-not-active`, `other-account`), never an id or an email.
 
 The token spec of a tool bound to the own client also carries the Google
@@ -3508,7 +3646,7 @@ state, leaves it unused until it expires.
 
 ## 14. Gmail tools and Drive search (Gmail tools child, G-8)
 
-Built on `feat/google-gmail-tools`. Five `google__` tools for the owner's own
+Built on `feat/google-gmail-tools`. Five `google__` tools for the user's own
 Google client ("BYO", section 10): `google__gmail_search`,
 `google__gmail_read_thread`, `google__gmail_create_draft`,
 `google__drive_search` and `google__drive_read_found_file`. Mail and shared
@@ -3672,8 +3810,8 @@ only when the chat already holds Google data (the gateway safeguards go out
 exactly then, unchanged). `buildGoogleSendToolCandidates` then builds the BYO
 branch only when: `google.byo` is active; the `byo` connection is `active`
 (read first, so a user without one costs that one read);
-`checkGoogleByoAccess` allows the user (an admin with 2FA, the flag and its
-Labs opt-in; a flag grant to a non-admin never passes; section 10.3), judged on
+`checkGoogleByoAccess` allows the user (a verified email, the flag and its
+Labs opt-in; a flag grant without the opt-in never passes; section 10.3), judged on
 the send's own memoized feature context (`featureState`, from
 `useFeatureContext`), so the gate costs no further read; and its granted
 scopes hold what each tool needs. `google.gmail` adds the three Gmail tools;
@@ -3684,14 +3822,14 @@ model without function tools (`toolCallingAllowed`), for a send that declares a
 provider-run tool that stays callable (`hasUnremovableProviderTool`) while the
 chat holds no Google data, and withholds all of them from a model that may not
 receive Google data. `getGoogleAccessToken({ clientMode: 'byo' })` runs the
-admin gate again before every call on fresh state (one user-state read serves
-every flag checked), so a tool built before the owner lost the role answers
+own-client gate again before every call on fresh state (one user-state read serves
+every flag checked), so a tool built before the user lost the flag answers
 "not available for this account"; a Gmail tool passes
 `requiredFeatureFlags: ['google.gmail']`, so turning Gmail off in Labs in the
 middle of a send stops the next Gmail call the same way while the Drive tools
 keep working (tested). `google.gmail` is
-`available: true` with `adminOnly: true` (Labs lists it only for an admin),
-stage `internal`, `optIn: 'required'`, `spend: 'none'`, still a child of
+`available: true` (Labs lists it for anyone who has the flag since BES-478,
+no `adminOnly`), stage `internal`, `optIn: 'required'`, `spend: 'none'`, still a child of
 `google.byo`.
 
 ### 14.2a When no tool is offered: the note (BES-459)
@@ -3741,9 +3879,10 @@ usage arrives when the answer finishes, so a message shows the neutral text
 until then): only a direct Gemini message gets the paid-tier wording and the
 link to `/profile/keys?provider=google`, because that confirmation lifts the
 refusal for Gemini and for nothing else; DeepSeek and Moonshot AI name the
-provider and say it may use API inputs for training, Qwen says it is allowed
-only on models Alibaba serves itself, and a gateway or unknown model gets the
-neutral text. None of those has a link. All of this is
+provider and say it may use API inputs for training, Qwen (a rule with
+`refusalKind: 'owner-decision'`) says Besidka does not send Google data to it,
+and a gateway or unknown model gets the neutral text. None of those has a
+link. All of this is
 `getGoogleToolsWithheldNote` in `shared/utils/google-tools-withheld.ts`,
 driven by `GOOGLE_DATA_PROVIDER_RULES` (the verdict and conditions of the
 rule, never provider names). The assistant bubble stays hidden until it
@@ -3755,7 +3894,7 @@ server's `hasMeaningfulAssistantParts` in
 `server/utils/chats/persist-user-message.ts` is a whitelist and the part does
 not count, which matches the other notices. The second reason fires for the
 provider tools that cannot be removed between steps: Anthropic web search,
-Anthropic Run code and Qwen search (`hasUnremovableProviderTool`).
+and Anthropic Run code (`hasUnremovableProviderTool`).
 
 The model is told nothing: the part is dropped by the history sanitizer
 (`buildModelContextMessages` keeps text only), no reason text enters the
@@ -4047,7 +4186,7 @@ would be swept as an orphan or outlive the BYO grant), so it was not built.
   sees on the first call, a resume and a "Continue" round, like every Google
   reference; the result taints the send and flags the chat, generated outputs
   get the derived mark, and a paused turn keeps the body 24 hours in KV;
-- needs `drive.readonly` on the BYO connection and runs the admin gate and the
+- needs `drive.readonly` on the BYO connection and runs the own-client gate and the
   scope check again on every call; logs hold counts and failure codes only.
 
 The existing picked-file read (`google__drive_read_file`) reads the stored copy
@@ -4066,7 +4205,7 @@ through an MCP tool call).
 
 Known limits: the refresh of an expired `byo` access token is not exercised
 by these tests (they cover a connection that needs re-authorization, a 401, a
-missing scope and a lost admin gate); thread reads that need an approval each
+missing scope and a lost gate); thread reads that need an approval each
 are bounded by the 5 approval rounds per message (section 5.2); assistant text
 that summarizes mail is not redacted (section 5.2); a draft's input, which may
 quote mail, stays in D1 like every Google write input; no Snyk scan was run
@@ -4101,7 +4240,7 @@ client that is "In production" or the owner as a test user; "Testing" gives
 6. Turn the Gmail API off in the Google Cloud project and search: the answer
    says the API is not turned on (the `accessNotConfigured` reason is NOT
    VERIFIED).
-7. Remove the admin role or 2FA and send again: no Gmail tools are offered.
+7. Remove the user's grant or role, or turn the kill switch on, and send again: no Gmail tools are offered.
 8. Open a paused draft card on an iPhone (Safari and the installed PWA): the
    long body scrolls inside the card and the buttons stay reachable.
 9. On a thread read card and a reply card, press "Open in Gmail": it opens the
@@ -4122,10 +4261,10 @@ client that is "In production" or the owner as a test user; "Testing" gives
 
 ## 15. Calendar tools (Calendar tools child, G-9)
 
-Built on `feat/google-calendar-tools`. Three `google__` tools for the owner's
+Built on `feat/google-calendar-tools`. Three `google__` tools for the user's
 own Google client ("BYO", section 10) and its primary calendar:
 `google__calendar_list_events`, `google__calendar_free_busy` and
-`google__calendar_create_event`. Calendar runs only on the owner's own client
+`google__calendar_create_event`. Calendar runs only on the user's own client
 in this child: Besidka's client never asks for a Calendar scope, so the Drive
 Picker token never carries one. Event titles, descriptions, locations and
 organizer names are written by other people (an invitation from a stranger
@@ -4282,7 +4421,7 @@ offer the Calendar box otherwise, drops `calendar` from the capabilities of a
 reconnect, and `POST /api/v1/google/byo/start` answers 403 "Google Calendar
 is not turned on" for a body that names `calendar` while the flag is off
 (`checkGoogleByoAccess` with `requiredFlags: ['google.calendar']`; the
-existing admin gate runs first). The route also leaves the two Calendar
+existing own-client gate runs first). The route also leaves the two Calendar
 scopes out of the request while the flag is off even when the stored grant
 holds them (the start route normally adds the scopes of an active connection,
 section 10.4; `excludedScopes` of `startGoogleConnection` removes them), so
@@ -4299,21 +4438,21 @@ scope.
 
 ### 15.3 When the tools are offered
 
-`google.calendar` is `available: true`, `adminOnly: true`, stage `internal`,
+`google.calendar` is `available: true` (no `adminOnly` since BES-478), stage `internal`,
 `optIn: 'required'`, `spend: 'none'`, and a child of `google.byo` (the same
 level as `google.gmail`). The send reads it with the other Google flags
 (`'google.calendar'` in the feature list of the chat route,
 `googleCalendarActive` through `planGoogleSendTools`), and
 `buildGoogleSendToolCandidates` builds the Calendar tools in the BYO branch
 under the unchanged conditions of section 14.2 (an active `byo` connection,
-the admin gate, tool calling, no unremovable provider tool in a chat without
+the own-client gate, tool calling, no unremovable provider tool in a chat without
 Google data, a model that may receive Google data, gateways only in a chat
 that already holds Google data) when `google.calendar` is active and the
 stored scopes hold what the tool needs. Every call runs the gate again
 (`getGoogleAccessToken` with `clientMode: 'byo'` and
 `requiredFeatureFlags: ['google.calendar']` in one fresh feature read), so
 turning Calendar off in Labs in the middle of a send stops the next Calendar
-call while Gmail and Drive keep working (tested), and a lost admin role,
+call while Gmail and Drive keep working (tested), and a lost gate,
 ended connection or missing scope answers with a fixed sentence and no
 request to Google.
 
@@ -4561,7 +4700,7 @@ every call, a failed one included, is in `attributes.googleToolCalls`
 ### 15.7 Where the ticket (BES-297) and the pre-check differ
 
 - Scope: the narrow pair of section 15.2 instead of `calendar.events`, and the
-  owner's own client only: Besidka's client and the Picker are not widened, so
+  user's own client only: Besidka's client and the Picker are not widened, so
   the pre-check's "Besidka client ... later `calendar.events`" is not done.
 - Branding: the pre-check says Calendar appears as text with no logo until its
   brand page is checked (row 9). The brief for this child asked for Google's
@@ -4676,7 +4815,7 @@ group, like the Besidka row.
 | Entry | Listed when | States |
 | --- | --- | --- |
 | Google Drive | `google.drive` is available to the user (`enabled`), or a connection is left over | Not connected, connected (email), needs reconnect, Off in Labs |
-| Gmail, Google Calendar | `byo.canManage` (the server's admin, 2FA and `google.byo` gate), or a leftover own-client connection that holds that service | Needs your own Google client, Off in Labs, not connected, connected, partial ("Drafts access not granted", "Event access not granted" ...), needs reconnect, "Not available for this account" with Disconnect only |
+| Gmail, Google Calendar | `byo.canManage` (the server's verified email and `google.byo` gate), or a leftover own-client connection that holds that service | Needs your own Google client, Off in Labs, not connected, connected, partial ("Drafts access not granted", "Event access not granted" ...), needs reconnect, "Not available for this account" with Disconnect only |
 
 Disconnect on Gmail or Calendar ends the one own-client grant that Gmail,
 Calendar and whole-Drive search share, because Google cannot revoke one
@@ -4738,7 +4877,7 @@ a version bump (not part of this child).
 `blocked`, `ask` and `allow` exist for a Google tool
 (`GOOGLE_TOOL_PERMISSION_MODES` in `shared/utils/google-tool-catalog.ts`), in
 every chat. `allow` (Always allow, BES-465) counts only for a call that the
-owner-only own client actually runs (BES-486); section 17.7 has the rule. No
+own client actually runs (BES-486); section 17.7 has the rule. No
 row means Needs approval. `readGoogleToolPermissionMode(toolName, stored,
 client)` reads a stored `allow` as `allow` for a tool that can be always
 allowed on `client` (the client that runs it now, from
@@ -4779,17 +4918,17 @@ for a `PUT` the write limit.
 | Tool | Reachable when |
 | --- | --- |
 | Drive tools of Besidka's client | `google.drive` active |
-| Drive search and the read of a found file | the admin gate with `google.byo` (`checkGoogleByoAccess`) |
-| Drive tools of section 19 (`google__drive_list_folder`, `google__drive_create_folder`, `google__drive_create_file`, `google__drive_rename`, `google__drive_move`) | the same: the admin gate with `google.byo`; the catalog entries name `neededCapability: 'drive-write'` and flag `google.byo`, so the routes, the panel rows, the per-chat Drive switch and the Blocked rows cover them through the existing mechanisms with no code of their own |
-| Gmail tools | the admin gate plus `google.gmail` |
-| Calendar tools | the admin gate plus `google.calendar` |
+| Drive search and the read of a found file | the own-client gate with `google.byo` (`checkGoogleByoAccess`) |
+| Drive tools of section 19 (`google__drive_list_folder`, `google__drive_create_folder`, `google__drive_create_file`, `google__drive_rename`, `google__drive_move`) | the same: the own-client gate with `google.byo`; the catalog entries name `neededCapability: 'drive-write'` and flag `google.byo`, so the routes, the panel rows, the per-chat Drive switch and the Blocked rows cover them through the existing mechanisms with no code of their own |
+| Gmail tools | the own-client gate plus `google.gmail` |
+| Calendar tools | the own-client gate plus `google.calendar` |
 
 A user who reaches none gets 404 on both routes. `GET` answers
 `{ tools: [{ name, service, mode, alwaysAllowable, client }], ownDriveClient }`
 for the reachable tools: `client` is the client that runs the tool now and
 `alwaysAllowable` is true only when Always allow counts there.
 `ownDriveClient` says why the picked-file Drive tools do or do not run on the
-own client: `usable`, `not-available` (no admin gate or flag), `no-own-client`,
+own client: `usable`, `not-available` (no own-client gate or flag), `no-own-client`,
 `own-client-needs-reconnect`, `no-drive-access`, `besidka-needs-reconnect` or
 `other-account`. `PUT` takes `{ tool, mode }`, `{ service, mode }` (every reachable tool
 of the service) or `{ service, kind, mode }` (its reachable read or write
@@ -4801,7 +4940,7 @@ counts (for a picked-file Drive tool on Besidka's client the 400 says "Always
 allow needs your own Google client on the same Google account with Drive
 access", but only to a user the own client's gate allows; everyone else gets
 the generic "Always allow is not available for this Google tool", so the
-admin-only own client is never named to them); the 409 for an own-client tool without an active own connection
+own client is never named to them); the 409 for an own-client tool without an active own connection
 stays; in a group
 request `allow` applies to the members that can take it and `unchanged` names
 the rest (a 400 when none can). An unknown mode, an unknown or Besidka tool
@@ -4817,7 +4956,7 @@ unchanged tools, nothing else.
 ### 17.4 Send path and replay
 
 `buildGoogleSendToolCandidates` runs its gates as before (approvals and
-flags, connection and scope, the own-client admin gate), reads the user's
+flags, connection and scope, the own-client gate), reads the user's
 Google modes once (only when some tool survived; a D1 error fails closed and
 treats every tool as Blocked), then `dropBlockedGoogleTools` removes the
 Blocked tools. Each dropped tool keeps an entry-only record from
@@ -4867,29 +5006,29 @@ differ. The save's warning: "Always allow lets the model save Besidka files
 to your Google Drive without asking. Each save creates a new file, and a file
 made from other content can carry that text into your Drive."
 
-For an admin who sees the Always allow note on the Drive panel, the note adds
+For a user who sees the Always allow note on the Drive panel, the note adds
 one line naming the missing condition for the picked-file tools
 (`GOOGLE_OWN_DRIVE_CLIENT_LINES`, from `ownDriveClient`). Each line states
 the condition, its effect and the fix, in plain short sentences (BES-495):
 `no-own-client` "Your own Google client is not connected, so List the files
 you picked and Read a file you picked run on Besidka's Google app and ask
 every time. Connect your own client with Google Drive read access in API Keys
-→ Google."; `own-client-needs-reconnect` "Your own Google client lost its
-access, so the tools for files you picked run on Besidka's Google app and ask
+→ Google."; `own-client-needs-reconnect` "Your own Google client needs to be
+connected again, so the tools for files you picked run on Besidka's Google app and ask
 every time. Reconnect it in API Keys → Google."; `no-drive-access` "Your own
 Google client is connected without Google Drive read access, so List the files
 you picked and Read a file you picked run on Besidka's Google app and ask
 every time. Use Add access below to give it Drive read access." (the state
 means the own connection is active without a Drive scope, and the panel's own
 client section, `google-detail-own-client-add-access`, then shows its Add
-access button for the admin who sees the line); `other-account` "Your own
+access button for the user who sees the line); `other-account` "Your own
 Google client and Besidka's Google Drive connection use different Google
 accounts, so the tools for files you picked run on Besidka's Google app and
 ask every time. Both connections must use the same Google account: reconnect
 one of them."; `besidka-needs-reconnect` "Besidka's Google Drive connection is
 not active, so the tools for files you picked are not offered on your own
-client. Connect Google Drive again on this page." Non-admins see nothing
-new. The permissions are fetched again after a Google disconnect and after the own
+client. Connect Google Drive again on this page." Users without the own-client flags see
+nothing new. The permissions are fetched again after a Google disconnect and after the own
 client is saved, deleted, connected or disconnected
 (`refreshGoogleToolPermissions`).
 `useGoogleToolPermissions`
@@ -4917,7 +5056,7 @@ item 8). A restore: `docs/d1-restore-reconciliation.md`, "Tool approvals".
 The user can set a Google tool to Always allow on the Connectors page. It
 turns "ask" into "run" and nothing else: the per-chat service switches
 (`google_services_off`, which win over it), Blocked, the replay denial after
-an approval, the admin, 2FA and `google.byo` gate at call time, the data guard
+an approval, the verified email and `google.byo` gate at call time, the data guard
 and the recipient check, taint, withholding and the boundary specs are exactly
 as before.
 
@@ -5108,7 +5247,7 @@ may reverse (BES-486).**
 
 **Legal records** (engineer-drafted): `docs/legal/prechecks/google.md` rows
 14 and 19 (the research finding, the verdict "go with changes", and what to
-re-check if the owner verifies the own client or opens it to other users),
+re-check if the own client is verified; the own client opened to users in BES-478),
 `docs/legal/dpia.md` risks 101 and 102, `docs/legal/art30-record.md` row 33.
 No notice, no consent version and no public legal text changed: whether the
 Privacy Policy needs a word about it is the owner's decision.
@@ -5176,7 +5315,7 @@ pure) is the one place that says why a send offers no Google tool. Inputs:
 2. `tool_calling_off`: no text; a model without tool calling gets no tools of
    any kind and the picker does not exist.
 3. `provider_tool_not_removable`: web search or Run code on direct Anthropic,
-   search on Qwen, in a chat without Google data.
+   in a chat without Google data.
 4. `model_may_not_receive_google_data`: the recipient is not on the data
    list.
 
@@ -5266,7 +5405,7 @@ changed no row re-reads and retries, three times at most, and then answers 409
 switching different services at once both stick. The log holds the service id
 and the boolean, never the chat id.
 
-Known limit: the gate is `google.drive`, as planned, so an admin who has the
+Known limit: the gate is `google.drive`, as planned, so a user who has the
 own-client flags but not `google.drive` gets no switches (the picker rows need
 the same flag). Their chats keep every service on.
 
@@ -5287,7 +5426,7 @@ no request.
 | connected, partial grant | switch (`role="switch"`, aria-label "Use Gmail in this chat"); sub-line is the account, or "Off in this chat" |
 | not connected | "Not connected" and a Connect link to `/chats/connectors?panel=...` |
 | needs reconnect | "Needs reconnect" and a Reconnect link |
-| needs your own client (admin only) | "Needs your own Google client" and a link to the Google tab |
+| needs your own client (flag required) | "Needs your own Google client" and a link to the Google tab |
 | off in Labs | "Off in Labs" and a link to Labs |
 | leftover connection the account may not use | no row |
 
@@ -5307,7 +5446,7 @@ changes only what is shown, the stored per-chat choice is untouched and no
 | `model_may_not_receive_google_data`, direct Gemini with a saved key that is not confirmed | "Open API Keys" (`/profile/keys?provider=google`, the Google card) and the API Keys page's own paid-tier confirmation (`ProfileKeysGeminiPaidTier`: the same statement "This key is on a Google Cloud project with billing enabled", the same note and the same `POST /api/v1/profiles/keys/google/paid-tier`, so no new legal text; once ticked the reason lifts and the row becomes a normal switch) |
 | `model_may_not_receive_google_data`, direct Gemini without a saved key | "Open API Keys" |
 | `model_may_not_receive_google_data`, a Gemini model that is refused although its key is confirmed (the confirmation can no longer help and is never shown again), or a gateway model | "Open API Keys" and "Choose another model" |
-| `model_may_not_receive_google_data`, DeepSeek or Moonshot AI (verdict `refused`), Qwen (allowed only on models Alibaba serves itself) or an unknown direct model | "Choose another model" only: nothing on the API Keys page can unlock them, so a link there would mislead |
+| `model_may_not_receive_google_data`, DeepSeek, Moonshot AI or Qwen (verdict `refused`) or an unknown direct model | "Choose another model" only: nothing on the API Keys page can unlock them, so a link there would mislead |
 
 The note text differs by provider for the same reason, and comes from
 `getGoogleToolsWithheldNote` (`shared/utils/google-tools-withheld.ts`) through
@@ -5320,9 +5459,11 @@ allow-list, not from a hard-coded list). Besidka refuses those two because
 their API terms allow training on inputs, and Google's Limited Use policy
 forbids using Google user data to train models; the allow-list source is
 `docs/legal/prechecks/google.md`, "Provider allow-list for Google data".
-Qwen reads "Qwen is allowed for Google data only on models Alibaba serves
-itself ..." because the recipient check passes a direct model whose id is a
-Qwen, QwQ or QvQ model and refuses any other.
+Qwen reads "Besidka does not send Google data to Qwen. Pick ..." because the
+owner decided on 2026-11-29 that no Qwen model receives Google data (not a
+training finding). The picker and send-error reason for it is "This provider
+is not allowed to receive your Google data." (`GOOGLE_DATA_NOT_ALLOWED_REASON`),
+chosen by `googleDataRefusalReason` from the rule's `refusalKind`.
 | `provider_tool_not_removable`, `gateway_needs_google_data`, `tool_calling_off` | none (text only. The web search and Run code toggles live in the "+" menu and their state in `ChatInput.client.vue`, but the picker has no one-call control to turn the provider tool off for one message, so no link was built) |
 
 "Choose another model" emits `choose-model` up through
@@ -5513,7 +5654,7 @@ order, `execute` of a folder create:
    the user set to Always allow (section 17.7), and refuses without a token or
    a request when neither is present: "Nothing was created in Google Drive.";
 3. checks that a non-root parent is in `folders`;
-4. takes a fresh token (`getGoogleAccessToken`, which runs the admin gate and
+4. takes a fresh token (`getGoogleAccessToken`, which runs the own-client gate and
    the scope check again);
 5. derives the digest (base64url SHA-256 of `drive-create`, the user id and the
    approval id) and reads or creates the KV record `google-drive-create:<digest>`
@@ -6205,7 +6346,7 @@ closes the menu through `onClickOutside`, because iOS Safari does not move
 focus on a tap and so never fires `focusout`.
 
 Order on the server: `requireGoogleByoAccess` (same-origin read guard,
-session, admin plus `google.byo`, whose parent flag `google.drive` is
+session, verified email plus `google.byo`, whose parent flag `google.drive` is
 implied; a 404 for anyone else), the hourly rate limit (30 downloads an
 hour for a user, KV bucket `google-file-download-rate-limit`, fail closed with
 `Retry-After`; it counts every request that passes the gate, so a refused
@@ -6369,22 +6510,33 @@ unchanged.
   Continue; Back to Safety cancels and connects nothing; test id
   `google-byo-guide-unverified-steps`), and six failures. Links go only to
   `console.cloud.google.com` pages.
-- **Testing or Publish app (agrees with section 6 step 2).** The guide does
+- **Personal mode first (2026-11-29).** Step 1 recommends a Personal mode
+  project (links to the Personal mode console page and Google's help page);
+  step 3 lists "Recommended: Personal mode" before the two External
+  alternatives (`google-byo-guide-personal`, `-publish`, `-testing`), and the
+  Branding list carries an Authorized domains line
+  (`google-byo-guide-authorized-domain`). Section 10.3 has the finding and its
+  sources.
+- **Testing or Publish app (External path, agrees with section 6 step 2).** The guide does
   not leave Testing as the silent default. Step 3 gives the user two options.
   Recommended: press Publish app on the Audience page, so the status is "In
   production" and the 7-day expiry of refresh tokens ends; the app stays
   unverified, so Google still shows the "Google hasn't verified this app"
   warning, which is expected for your own client. Alternative: stay in
   Testing, add your own Google account as a test user, and connect again every
-  7 days. For an external app in production the guide says that Google asks
-  for an application home page and a privacy policy link on the Branding page,
-  and that a link to any page the user controls is enough for a personal setup;
-  it names no URL (the owner's runbook uses besidka.com pages, which the guide
-  must not give to other users). Step 3 also names the developer contact email
-  that the Branding page asks for next to the support email. Section 6 step 2
-  and the guide now agree: publish is the recommendation, the 7-day expiry is
-  the cost of Testing. The runbook and the guide differ only in the home page
-  and privacy links, by design.
+  7 days. Step 3 tells the user to name the app so the consent screen shows
+  that it is theirs and for Besidka ("Your name's client for Besidka"), and,
+  for an external app in production, to enter Besidka's application home page,
+  privacy policy link and terms of service link
+  (`data-testid="google-byo-guide-branding-links"`). Since BES-478 (pre-check
+  row 1 condition 1) the guide gives these addresses from the runtime base
+  URL (`useRuntimeConfig().public.baseUrl`, else the request origin, like
+  `app/app.vue`), so production shows `https://besidka.com`,
+  `https://besidka.com/privacy-policy` and `https://besidka.com/terms-of-use`
+  and a preview shows its own host; the Terms of Use grant the license. Step 3
+  also names the developer contact email that the Branding page asks for next
+  to the support email. Section 6 step 2 and the guide agree: publish is the
+  recommendation, the 7-day expiry is the cost of Testing.
 - **How the scope list stays in sync.** The guide holds no scope strings. The
   always-asked scopes (`openid` and the email scope) are
   `GOOGLE_BYO_GUIDE_SIGN_IN_SCOPES` in `shared/utils/google-byo-guide.ts`; the
@@ -6418,7 +6570,7 @@ unchanged.
   console layout and were not opened in a browser for this change. Nothing was
   run against a real Google project (section 10.9).
 - **Decisions.** No video: launch media comes at the end of the program. No
-  public `/guides/` page: the card is admin-only today, and a new indexable
+  public `/guides/` page: the card is behind the flags today, and a new indexable
   route needs the owner's decision about the route cap in `docs/seo.md`.
 - **Scroll spacer.** The guide is in a profile page, not in a chat message or
   the composer, so `docs/chat-scroll-spacer.md` does not apply to it.
@@ -6452,10 +6604,10 @@ OAuth client, never against a Besidka account.
   no cost line for them (unlike the provider-native web search of
   `docs/web-search-cost-accounting.md`).
 - **Whose project that is.** With Besidka's client (`drive.file`, the Picker)
-  the quota is Besidka's own Cloud project. With the owner-only own client
-  (section 10) the project is the owner's, so the limits and any future
-  charge sit with the owner. A user who is not the owner has no own client
-  today.
+  the quota is Besidka's own Cloud project. With the own client
+  (section 10) the project is the user's, so the limits and any future
+  charge sit with that user. Since BES-478 every user who has the flags can
+  bring their own client.
 - **When a quota is hit.** The user sees the fixed "slow down, try again in a
   minute" sentences of each service; nothing is retried in the background.
 

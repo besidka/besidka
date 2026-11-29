@@ -83,20 +83,27 @@
         </div>
       </div>
 
-      <p
-        class="break-words text-sm"
-        data-testid="google-detail-description"
+      <div
+        v-if="stateNotice"
+        role="status"
+        class="alert alert-soft alert-warning text-sm"
+        data-testid="google-detail-notice"
       >
-        {{ entry.description }}
-      </p>
+        <Icon
+          name="lucide:triangle-alert"
+          size="16"
+          class="shrink-0"
+          aria-hidden="true"
+        />
+        <p>{{ stateNotice }}</p>
+      </div>
 
       <p
-        v-if="entry.id === 'google-drive'"
-        class="break-words text-xs text-base-content/70"
-        data-testid="google-detail-drive-trademark"
+        v-if="startsConnection"
+        class="break-words text-sm text-base-content/70"
+        data-testid="google-detail-sensitive-note"
       >
-        Google Drive is a trademark of Google Inc. Use of this trademark is
-        subject to Google Permissions.
+        {{ GOOGLE_CONNECT_SENSITIVE_DATA_NOTE }}
       </p>
 
       <div class="flex flex-wrap gap-2">
@@ -134,6 +141,111 @@
           Disconnect
         </button>
       </div>
+
+      <section
+        v-if="ownClientNote"
+        class="grid gap-2 rounded-box border border-base-content/10 p-3"
+        data-testid="google-detail-own-client"
+      >
+        <p
+          class="text-sm"
+          data-testid="google-detail-own-client-hint"
+        >
+          {{ ownClientNote.text }}
+        </p>
+        <div>
+          <NuxtLink
+            v-if="ownClientNote.linkPath"
+            :to="ownClientNote.linkPath"
+            class="btn btn-sm min-h-11 sm:min-h-8"
+            data-testid="google-detail-own-client-link"
+          >
+            {{ ownClientNote.linkLabel }}
+          </NuxtLink>
+          <button
+            v-else
+            type="button"
+            class="btn btn-primary btn-sm min-h-11 sm:min-h-8"
+            :disabled="isBusy"
+            data-testid="google-detail-own-client-add-access"
+            @click="actions.addDriveSearchAccess(entry)"
+          >
+            {{ ownClientNote.buttonLabel }}
+          </button>
+        </div>
+      </section>
+
+      <section
+        v-if="driveWriteAccess !== 'hidden' && entry.id === 'google-drive'"
+        class="grid gap-2 rounded-box border border-base-content/10 p-3"
+        data-testid="google-detail-drive-write"
+      >
+        <p
+          v-if="driveWriteAccess === 'granted'"
+          class="text-sm"
+          data-testid="google-detail-drive-write-granted"
+        >
+          {{ GOOGLE_DRIVE_WRITE_GRANTED_LINE }}
+        </p>
+        <template v-else>
+          <label class="flex items-start gap-2 text-sm">
+            <input
+              v-model="isDriveWriteSelected"
+              type="checkbox"
+              class="checkbox checkbox-sm"
+              :disabled="isBusy || driveWriteAccess === 'needs-read'"
+              data-testid="google-detail-drive-write-checkbox"
+            >
+            <span>
+              {{ GOOGLE_DRIVE_WRITE_LABEL }}
+              <span
+                class="block text-xs text-base-content/60"
+                data-testid="google-detail-drive-write-note"
+              >{{ GOOGLE_DRIVE_WRITE_ACCESS_NOTE }}
+                {{ GOOGLE_DRIVE_WRITE_SCOPE_NOTE }}</span>
+              <span
+                v-if="driveWriteAccess === 'needs-read'"
+                class="block text-xs text-base-content/60"
+                data-testid="google-detail-drive-write-needs-read"
+              >{{ GOOGLE_DRIVE_WRITE_NEEDS_READ_FIRST_HINT }}</span>
+            </span>
+          </label>
+          <div>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm min-h-11 sm:min-h-8"
+              :disabled="isBusy
+                || driveWriteAccess !== 'available'
+                || !isDriveWriteSelected"
+              data-testid="google-detail-drive-write-add-access"
+              @click="actions.addDriveWriteAccess(entry)"
+            >
+              Add access
+            </button>
+          </div>
+        </template>
+      </section>
+
+      <ProfileGoogleRedirectNote
+        v-if="showsRedirectNote && redirectUri"
+        :redirect-uri="redirectUri"
+      />
+
+      <p
+        class="break-words text-sm"
+        data-testid="google-detail-description"
+      >
+        {{ entry.description }}
+      </p>
+
+      <p
+        v-if="entry.id === 'google-drive'"
+        class="break-words text-xs text-base-content/70"
+        data-testid="google-detail-drive-trademark"
+      >
+        Google Drive is a trademark of Google Inc. Use of this trademark is
+        subject to Google Permissions.
+      </p>
 
       <div>
         <button
@@ -255,90 +367,6 @@
           {{ permissions.announcement.value }}
         </p>
       </section>
-
-      <section
-        v-if="ownClientNote"
-        class="grid gap-2 rounded-box border border-base-content/10 p-3"
-        data-testid="google-detail-own-client"
-      >
-        <p
-          class="text-sm"
-          data-testid="google-detail-own-client-hint"
-        >
-          {{ ownClientNote.text }}
-        </p>
-        <div>
-          <NuxtLink
-            v-if="ownClientNote.linkPath"
-            :to="ownClientNote.linkPath"
-            class="btn btn-sm min-h-11 sm:min-h-8"
-            data-testid="google-detail-own-client-link"
-          >
-            {{ ownClientNote.linkLabel }}
-          </NuxtLink>
-          <button
-            v-else
-            type="button"
-            class="btn btn-primary btn-sm min-h-11 sm:min-h-8"
-            :disabled="isBusy"
-            data-testid="google-detail-own-client-add-access"
-            @click="actions.addDriveSearchAccess(entry)"
-          >
-            Add access
-          </button>
-        </div>
-      </section>
-
-      <section
-        v-if="driveWriteAccess !== 'hidden' && entry.id === 'google-drive'"
-        class="grid gap-2 rounded-box border border-base-content/10 p-3"
-        data-testid="google-detail-drive-write"
-      >
-        <p
-          v-if="driveWriteAccess === 'granted'"
-          class="text-sm"
-          data-testid="google-detail-drive-write-granted"
-        >
-          {{ GOOGLE_DRIVE_WRITE_GRANTED_LINE }}
-        </p>
-        <template v-else>
-          <label class="flex items-start gap-2 text-sm">
-            <input
-              v-model="isDriveWriteSelected"
-              type="checkbox"
-              class="checkbox checkbox-sm"
-              :disabled="isBusy || driveWriteAccess === 'needs-read'"
-              data-testid="google-detail-drive-write-checkbox"
-            >
-            <span>
-              {{ GOOGLE_DRIVE_WRITE_LABEL }}
-              <span
-                class="block text-xs text-base-content/60"
-                data-testid="google-detail-drive-write-note"
-              >{{ GOOGLE_DRIVE_WRITE_ACCESS_NOTE }}
-                {{ GOOGLE_DRIVE_WRITE_SCOPE_NOTE }}</span>
-              <span
-                v-if="driveWriteAccess === 'needs-read'"
-                class="block text-xs text-base-content/60"
-                data-testid="google-detail-drive-write-needs-read"
-              >{{ GOOGLE_DRIVE_WRITE_NEEDS_READ_FIRST_HINT }}</span>
-            </span>
-          </label>
-          <div>
-            <button
-              type="button"
-              class="btn btn-primary btn-sm min-h-11 sm:min-h-8"
-              :disabled="isBusy
-                || driveWriteAccess !== 'available'
-                || !isDriveWriteSelected"
-              data-testid="google-detail-drive-write-add-access"
-              @click="actions.addDriveWriteAccess(entry)"
-            >
-              Add access
-            </button>
-          </div>
-        </template>
-      </section>
     </template>
   </div>
 </template>
@@ -354,6 +382,7 @@ import {
   GOOGLE_LABS_PATH,
 } from '#shared/utils/google-connectors'
 import type { GoogleEntryId } from '#shared/utils/google-connectors'
+import { GOOGLE_CONNECT_SENSITIVE_DATA_NOTE } from '#shared/utils/google-connections'
 import { GOOGLE_TOOL_KINDS } from '#shared/utils/google-tool-approvals'
 import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
@@ -387,6 +416,7 @@ interface OwnClientNote {
   text: string
   linkPath: string | null
   linkLabel: string | null
+  buttonLabel?: string
 }
 
 const INFO_TEXTS: Readonly<Record<GoogleEntryId, string>> = {
@@ -418,7 +448,6 @@ const { data, status, refresh, entries } = useGoogleEntries()
 const actions = useGoogleEntryActions()
 const { isBusy, announcement } = actions
 const permissions = useGoogleToolPermissions()
-const isAdmin = useIsAdmin()
 const ownClientFeature = useFeature('google.byo')
 const isInfoOpen = shallowRef<boolean>(false)
 const isDriveWriteSelected = shallowRef<boolean>(false)
@@ -429,6 +458,46 @@ const entry = computed<GoogleEntry | null>(() => {
     : null
 })
 
+const startsConnection = computed<boolean>(() => {
+  const action = entry.value?.action
+
+  return action === 'connect'
+    || action === 'reconnect'
+    || action === 'add-access'
+})
+
+const redirectUri = computed<string | null>(() => {
+  return data.value?.byo?.redirectUri ?? null
+})
+
+const stateNotice = computed<string | null>(() => {
+  if (entry.value?.state !== 'needs-reauth') {
+    return null
+  }
+
+  return entry.value.clientMode === 'byo'
+    ? 'Your own Google connection needs to be set up again. Reconnect to use '
+    + 'Gmail, Google Calendar and whole-Drive search.'
+    : 'Besidka\'s Google Drive connection needs to be set up again. '
+      + 'Reconnect to pick Drive files.'
+})
+
+const showsRedirectNote = computed<boolean>(() => {
+  if (!entry.value) {
+    return false
+  }
+
+  const isOwnClientAction = entry.value.clientMode === 'byo'
+    && startsConnection.value
+  const isDriveAccessShown = entry.value.id === 'google-drive'
+    && (
+      ownClientNote.value?.linkPath === null
+      || driveWriteAccess.value === 'available'
+    )
+
+  return isOwnClientAction || isDriveAccessShown
+})
+
 const infoText = computed<string>(() => {
   const base = INFO_TEXTS[props.entryId]
 
@@ -437,12 +506,12 @@ const infoText = computed<string>(() => {
     : base
 })
 
-const isOwnClientOwner = computed<boolean>(() => {
+const canManageOwnClient = computed<boolean>(() => {
   return data.value?.byo?.canManage === true
 })
 
 const isOwnClientAvailable = computed<boolean>(() => {
-  return isAdmin.value && ownClientFeature.value.enabled
+  return ownClientFeature.value.enabled
 })
 
 const isOwnClientActive = computed<boolean>(() => {
@@ -455,7 +524,7 @@ const toolGroups = computed<ToolGroup[]>(() => {
   }
 
   const tools = getGoogleServiceTools(entry.value.service).filter((tool) => {
-    return tool.client === 'besidka' || isOwnClientOwner.value
+    return tool.client === 'besidka' || canManageOwnClient.value
   })
 
   return [
@@ -647,13 +716,24 @@ const ownClientNote = computed<OwnClientNote | null>(() => {
   const hasDriveRead = byo.connection?.status === 'active'
     && byo.connection.capabilities.includes('drive-read')
 
-  return hasDriveRead
-    ? null
+  if (hasDriveRead) {
+    return null
+  }
+
+  return byo.connection?.status === 'needs_reauth'
+    ? {
+      text: 'Your own Google connection needs to be set up again to search '
+        + 'your whole Google Drive.',
+      linkPath: null,
+      linkLabel: null,
+      buttonLabel: 'Reconnect',
+    }
     : {
       text: 'Searching your whole Google Drive needs Google Drive read '
         + 'access.',
       linkPath: null,
       linkLabel: null,
+      buttonLabel: 'Add access',
     }
 })
 

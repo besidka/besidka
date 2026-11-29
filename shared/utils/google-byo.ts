@@ -37,6 +37,11 @@ export const GOOGLE_BYO_CALLBACK_PATH = '/api/v1/google/byo/callback'
 
 export const GOOGLE_BYO_RESULT_QUERY_KEY = 'google-byo'
 
+export const GOOGLE_API_TERMS_URL = 'https://developers.google.com/terms'
+
+export const GOOGLE_API_USER_DATA_POLICY_URL
+  = 'https://developers.google.com/terms/api-services-user-data-policy'
+
 export const GOOGLE_BYO_CAPABILITIES = [
   'drive-read',
   'drive-write',
@@ -57,7 +62,7 @@ const GOOGLE_CLIENT_SECRET_PATTERN = /^[\x21-\x7E]+$/
 
 /**
  * The bring-your-own part of the Google status. `canManage` is true only
- * for a user who passes the admin and `google.byo` gate; everyone else who
+ * for a user who passes the `google.byo` gate; everyone else who
  * still holds a stored client or a connection gets `canManage: false` and
  * may only remove them. `hasClient` says whether a client is saved, never
  * which one.

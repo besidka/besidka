@@ -494,9 +494,10 @@ export const GOOGLE_OWN_DRIVE_CLIENT_LINES: Readonly<
     + 'files you picked and Read a file you picked run on Besidka\'s Google '
     + 'app and ask every time. Connect your own client with Google Drive '
     + 'read access in API Keys → Google.',
-  'own-client-needs-reconnect': 'Your own Google client lost its access, so '
-    + 'the tools for files you picked run on Besidka\'s Google app and ask '
-    + 'every time. Reconnect it in API Keys → Google.',
+  'own-client-needs-reconnect': 'Your own Google client needs to be '
+    + 'connected again, so the tools for files you picked run on '
+    + 'Besidka\'s Google app and ask every time. Reconnect it in API Keys '
+    + '→ Google.',
   'no-drive-access': 'Your own Google client is connected without Google '
     + 'Drive read access, so List the files you picked and Read a file you '
     + 'picked run on Besidka\'s Google app and ask every time. Use Add '

@@ -196,13 +196,17 @@ jobs:
           fi
 
   unit:
-    name: Unit tests
+    name: Unit tests (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: gate
     if: needs.gate.outputs.should-skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout PR code
         uses: actions/checkout@v7
@@ -213,7 +217,7 @@ jobs:
         uses: ./.github/actions/setup
 
       - name: Run all unit tests
-        run: pnpm run test:unit
+        run: pnpm run test:unit --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Run cookie-consent module tests
         run: pnpm run test:cookie-consent
@@ -414,7 +418,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       CI: true
       NUXT_PUBLIC_BASE_URL: http://localhost:3000
@@ -440,7 +444,7 @@ jobs:
 
       - name: Run all E2E tests
         timeout-minutes: 15
-        run: pnpm exec playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        run: node scripts/ci/e2e-shards.mjs ${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v7
@@ -648,7 +652,7 @@ jobs:
             |----------|-------|
             | **Author** | [@${{ github.event.pull_request.user.login }}](https://github.com/${{ github.event.pull_request.user.login }}) |
             | **Checks** | Lint & typecheck: ${{ steps.durations.outputs.static }} |
-            | **Tests** | Unit: ${{ steps.durations.outputs.unit }} \| Integration: ${{ steps.durations.outputs.integration }} \| E2E: ${{ format('{0} (slowest shard)', steps.durations.outputs.e2e) }} |
+            | **Tests** | Unit: ${{ format('{0} (slowest shard)', steps.durations.outputs.unit) }} \| Integration: ${{ steps.durations.outputs.integration }} \| E2E: ${{ format('{0} (slowest shard)', steps.durations.outputs.e2e) }} |
             | **Build** | Nuxt: ${{ needs.build.outputs.build-duration }} \| Bundle: ${{ needs.build.outputs.bundle-size }} |
             | **Total time** | ${{ steps.durations.outputs.total }} |
             | **Latest commit** | [`${{ steps.pr.outputs.sha-short }}`](https://github.com/${{ github.repository }}/pull/${{ github.event.pull_request.number }}/commits/${{ steps.pr.outputs.sha }}) |

@@ -216,10 +216,10 @@ async function resolveByoClient(
 /**
  * The OAuth client for a mode. Besidka's mode uses the dedicated Drive
  * client when it is configured, otherwise the sign-in client from the
- * private runtime config. The bring-your-own mode first passes the admin
- * and `google.byo` gate (`assertGoogleByoAllowed`) for the user in
- * `context`, then reads the owner's stored client; it never falls back to
- * Besidka's client. Never logs or returns the secret to a browser.
+ * private runtime config. The bring-your-own mode first passes the
+ * verified email and `google.byo` gate (`assertGoogleByoAllowed`) for the
+ * user in `context`, then reads the user's stored client; it never falls
+ * back to Besidka's client. Never logs or returns the secret to a browser.
  */
 export async function resolveGoogleClient(
   clientMode: GoogleClientMode,

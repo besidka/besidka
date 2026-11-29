@@ -474,22 +474,45 @@ describe('Google Calendar tools on the owner\'s own client', () => {
       expect(Object.keys(built.tools)).toEqual([])
     })
 
-    it('never offers them to a non-admin whose flags were granted',
-      async () => {
-        await seedGoogleByoAccess(testDb.db, otherUserId, {
-          admin: false,
-          grant: true,
-          calendar: true,
-        })
-        await seedConnection({ owner: otherUserId })
-
-        const built = await candidates({ owner: otherUserId })
-
-        expect(built.entries.size).toBe(0)
-        expect(apis.fetch).not.toHaveBeenCalled()
+    it('offers them to a non-admin whose flags were granted', async () => {
+      await seedGoogleByoAccess(testDb.db, otherUserId, {
+        admin: false,
+        grant: true,
+        calendar: true,
       })
+      await seedConnection({ owner: otherUserId })
+
+      const built = await candidates({ owner: otherUserId })
+
+      expect([...built.entries.keys()].sort()).toEqual(
+        [...GOOGLE_CALENDAR_TOOL_NAMES].sort(),
+      )
+      expect(Object.keys(built.tools).sort()).toEqual(
+        [...GOOGLE_CALENDAR_TOOL_NAMES].sort(),
+      )
+    })
+
+    it('never offers them to a non-admin without the flags', async () => {
+      await seedGoogleByoAccess(testDb.db, otherUserId, {
+        admin: false,
+        calendar: true,
+      })
+      await seedConnection({ owner: otherUserId })
+
+      const built = await candidates({ owner: otherUserId })
+
+      expect(built.entries.size).toBe(0)
+      expect(apis.fetch).not.toHaveBeenCalled()
+    })
 
     it('plans them only when the send has the Calendar flag', async () => {
+      await seedGoogleByoAccess(testDb.db, otherUserId, {
+        admin: false,
+        grant: true,
+        calendar: true,
+      })
+      await seedConnection({ owner: otherUserId })
+
       const { planGoogleSendTools } = await import(
         '~~/server/utils/tool-approval/google-send-tools'
       )
@@ -497,7 +520,7 @@ describe('Google Calendar tools on the owner\'s own client', () => {
         toolApprovalsActive: true,
         googleDriveActive: false,
         googleByoActive: true,
-        userId,
+        userId: otherUserId,
         chatPublicId: 'chat-1',
         gatewayId: undefined,
         holdsGoogleData: false,

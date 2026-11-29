@@ -181,14 +181,15 @@ describe('getGoogleToolsUnavailableNote', () => {
     }
   })
 
-  it('explains the Qwen condition without a keys link', () => {
+  it('names Qwen as not allowed and offers no keys link', () => {
     const note = getGoogleToolsUnavailableNote(
       'model_may_not_receive_google_data',
       { providerId: 'qwen' },
     )
 
-    expect(note?.detail).toContain(
-      'Qwen is allowed for Google data only on models Alibaba serves itself',
+    expect(note?.detail).toBe(
+      'Besidka does not send Google data to Qwen. Pick Anthropic, OpenAI, '
+      + 'xAI or Gemini on a paid key.',
     )
     expect(note?.linkLabel).toBeNull()
   })

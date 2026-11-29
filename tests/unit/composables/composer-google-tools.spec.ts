@@ -1004,20 +1004,18 @@ describe('useComposerGoogleTools', () => {
         expect(composable.unavailableReason.value).toBeNull()
       })
 
-    it('says a provider tool stays callable for Qwen search only',
+    it('refuses Qwen for Google data with or without its search',
       async () => {
         modelSelection.value = { source: 'provider', modelId: 'qwen3.7-plus' }
 
         const { composable, tools } = await rowsFor()
 
-        tools.value = ['code_execution']
+        for (const enabledTools of [['code_execution'], ['web_search']]) {
+          tools.value = enabledTools
 
-        expect(composable.unavailableReason.value).toBeNull()
-
-        tools.value = ['web_search']
-
-        expect(composable.unavailableReason.value)
-          .toBe('provider_tool_not_removable')
+          expect(composable.unavailableReason.value)
+            .toBe('model_may_not_receive_google_data')
+        }
       })
 
     it('says a gateway chat needs a Google file first, and lifts it once '

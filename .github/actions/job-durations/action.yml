@@ -11,7 +11,7 @@ outputs:
     description: Duration of the Lint & typecheck job
     value: ${{ steps.durations.outputs.static }}
   unit:
-    description: Duration of the Unit tests job
+    description: Duration of the slowest successful Unit tests shard
     value: ${{ steps.durations.outputs.unit }}
   integration:
     description: Duration of the Integration tests job
@@ -76,7 +76,7 @@ runs:
 
         {
           echo "static=$(job_duration exact 'Lint & typecheck')"
-          echo "unit=$(job_duration exact 'Unit tests')"
+          echo "unit=$(job_duration prefix 'Unit tests')"
           echo "integration=$(job_duration exact 'Integration tests')"
           echo "build=$(job_duration exact 'Build')"
           echo "e2e=$(job_duration prefix 'E2E tests')"

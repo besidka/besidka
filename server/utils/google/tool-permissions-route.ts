@@ -45,8 +45,8 @@ export interface ReachableGoogleTools {
 /**
  * The catalog tools this user may reach, by the same flags that offer them
  * in a chat: the Drive tools of Besidka's client need `google.drive` active,
- * every tool of the owner's own client needs the admin gate with
- * `google.byo` (and `google.gmail` or `google.calendar` for those services).
+ * every tool of the user's own client needs the `google.byo` gate
+ * (and `google.gmail` or `google.calendar` for those services).
  * A user who reaches none gets the 404 of an unavailable feature, so a
  * setting for a tool they cannot use is never stored or shown. Also answers
  * the own client's gate verdict, so the routes resolve the tools' clients
@@ -126,7 +126,7 @@ const OWN_DRIVE_CLIENT_REASONS: Readonly<
 > = {
   'usable': 'usable',
   'no-flag': 'not-available',
-  'not-admin': 'not-available',
+  'not-eligible': 'not-available',
   'flag-off': 'not-available',
   'none': 'no-own-client',
   'revoked': 'no-own-client',
@@ -179,7 +179,10 @@ export async function requireGoogleToolPermissionsAccess(
   reachable: GoogleToolCatalogEntry[]
   byoVerdict: GoogleByoAccessVerdict
 }> {
-  let reachable: ReachableGoogleTools = { tools: [], byoVerdict: 'not-admin' }
+  let reachable: ReachableGoogleTools = {
+    tools: [],
+    byoVerdict: 'not-eligible',
+  }
   const userId = await requireGoogleAccess(event, {
     write: options.write,
     rateLimit: 'none',

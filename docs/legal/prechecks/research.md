@@ -175,7 +175,9 @@ launch waits for one of the two.
 3. **Chat-text AI marking (app-wide).** Assistant text carries no
    machine-readable Art. 50(2) mark. The owner decision is already open in
    `compliance-review-2026-10.md` §3.2; research adds volume, not a new
-   question.
+   question. Decided 2026-11-29: option 1, keep image generation for every
+   provider and accept the residual risk, no code change, including for chat
+   text; see `docs/legal/compliance-review-2026-10.md` section 3.2.
 
 ## Sources
 

@@ -549,8 +549,8 @@ async function refreshUnderLock(
  * cleared, Google copies deleted). Network failures, timeouts and other
  * Google errors throw and never end the connection. A token is never
  * logged or returned to a browser by this function. A bring-your-own
- * token, cached or refreshed, is handed out only after the admin and
- * `google.byo` gate (`assertGoogleByoAllowed`, plus the
+ * token, cached or refreshed, is handed out only after the verified
+ * email and `google.byo` gate (`assertGoogleByoAllowed`, plus the
  * `requiredFeatureFlags`, such as `google.gmail` for a Gmail tool, in the
  * same fresh feature read), which throws a 404. With
  * `expectedGoogleSubject`, a connection that is now on another Google

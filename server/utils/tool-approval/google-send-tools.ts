@@ -125,24 +125,15 @@ export async function planGoogleSendTools(input: {
  * between its steps, so a Drive read in the same send could be followed by
  * a search or a code run that no approval stops: direct Anthropic with any
  * provider tool declared (that route keeps every declaration, because
- * Anthropic rejects tool history without them), and a Qwen send with
- * `enable_search` (a request flag for the whole send). Only a chat that does
- * not hold Google data yet can be in this state; in a flagged chat the
- * send withholds those tools before its first step.
+ * Anthropic rejects tool history without them). Qwen is not covered: it may
+ * not receive Google data at all. Only a chat that does not hold Google data
+ * yet can be in this state; in a flagged chat the send withholds those tools
+ * before its first step.
  */
 export function hasUnremovableProviderTool(input: {
   isAnthropicRoute: boolean
   tools: ToolSet | undefined
-  providerOptions: Record<string, unknown> | undefined
 }): boolean {
-  const qwenOptions = input.providerOptions?.qwen as
-    | { enable_search?: unknown }
-    | undefined
-
-  if (qwenOptions?.enable_search === true) {
-    return true
-  }
-
   return input.isAnthropicRoute
     && Object.values(input.tools ?? {}).some((declared) => {
       return (declared as { type?: unknown } | null)?.type === 'provider'

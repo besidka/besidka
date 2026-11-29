@@ -143,6 +143,22 @@ describe('Profile/Google/Connection', () => {
 
     expect(wrapper.find('[data-testid="google-drive-connect"]').exists())
       .toBe(false)
+    expect(wrapper.find('[data-testid="google-drive-sensitive-note"]').exists())
+      .toBe(false)
+  })
+
+  it('says the sensitive information consent covers Google data before '
+    + 'Connect', async () => {
+    const wrapper = await mountConnection()
+    const html = wrapper.html()
+
+    expect(wrapper.get('[data-testid="google-drive-sensitive-note"]').text())
+      .toBe(
+        'The consent you gave for sensitive information in your chats also '
+        + 'covers sensitive information that comes from your Google account.',
+      )
+    expect(html.indexOf('"google-drive-sensitive-note"'))
+      .toBeLessThan(html.indexOf('"google-drive-connect"'))
   })
 
   it('opens Google\'s consent page on connect', async () => {

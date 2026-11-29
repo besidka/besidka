@@ -7,7 +7,6 @@ import type {
 import {
   evaluateFeature,
   getFeatureEvaluationConfig,
-  isAdminUser,
   isFeatureActive,
   loadFeatureRules,
   loadUserFeatureState,
@@ -36,7 +35,7 @@ export interface GoogleByoAccessInput {
   requiredFlags?: readonly string[]
 }
 
-export type GoogleByoAccessVerdict = 'allowed' | 'not-admin' | 'flag-off'
+export type GoogleByoAccessVerdict = 'allowed' | 'not-eligible' | 'flag-off'
 
 function sendFeatureStateOf(
   input: GoogleByoAccessInput,
@@ -48,21 +47,22 @@ function sendFeatureStateOf(
 
 /**
  * The one gate of the bring-your-own Google client. It needs both: the
- * user is an admin right now (verified email, 2FA outside dev and CI, the
- * `admin` role or an env admin email), and `google.byo` is active for the
- * user (the flag and its parents resolved, and the Labs opt-in on), plus
- * every flag in `requiredFlags` (`google.gmail` for a Gmail tool call). A
- * flag grant or a tester role alone is never enough. It runs without a
- * request, so the start and callback routes, the code exchange, every token
- * refresh and every later tool share it. `featureState` lets a send reuse
- * the rules and user state it already loaded for this user (no extra D1
- * read); without it, one fresh load serves every flag checked.
+ * user has a verified email right now, and `google.byo` is active for the
+ * user (the flag and its parents resolved through a grant, a role or a
+ * rollout, and the Labs opt-in on), plus every flag in `requiredFlags`
+ * (`google.gmail` for a Gmail tool call). A flag grant without the Labs
+ * opt-in is never enough, and `NUXT_FEATURES_DISABLED=google.byo` refuses
+ * every user, admins included. It runs without a request, so the start
+ * and callback routes, the code exchange, every token refresh and every
+ * later tool share it. `featureState` lets a send reuse the rules and user
+ * state it already loaded for this user (no extra D1 read); without it, one
+ * fresh load serves every flag checked.
  */
 export async function checkGoogleByoAccess(
   input: GoogleByoAccessInput,
 ): Promise<GoogleByoAccessVerdict> {
   if (!Number.isSafeInteger(input.userId) || input.userId <= 0) {
-    return 'not-admin'
+    return 'not-eligible'
   }
 
   const config = getFeatureEvaluationConfig()
@@ -71,8 +71,8 @@ export async function checkGoogleByoAccess(
     ? sendState.userState
     : await loadUserFeatureState(input.db, input.userId)
 
-  if (!isAdminUser(userState, config)) {
-    return 'not-admin'
+  if (!userState || userState.emailVerified !== true) {
+    return 'not-eligible'
   }
 
   const rules = sendState?.rules
@@ -118,9 +118,9 @@ export async function assertGoogleByoAllowed(
 
 /**
  * The route gate of every bring-your-own route: `requireGoogleAccess`
- * (same-origin guard, session, rate limit) with the admin and
- * `google.byo` check in place of the `google.drive` flag. Returns the
- * user id.
+ * (same-origin guard, session, rate limit) with the verified email and
+ * `google.byo` check in place of the `google.drive` flag. Returns the user
+ * id.
  */
 export async function requireGoogleByoAccess(
   event: RequestEvent,
@@ -128,6 +128,7 @@ export async function requireGoogleByoAccess(
     write: boolean
     rateLimit: GoogleRateLimitBucket
     navigation?: boolean
+    rateLimitFirst?: boolean
   },
 ): Promise<number> {
   const logger = useRequestLogger(event)

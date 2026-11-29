@@ -2406,29 +2406,20 @@ describe('tool approval requests in the chat send', () => {
         .toEqual([])
     })
 
-    it('offers no Google tool on Qwen while enable_search is on and the '
-      + 'chat holds no Google data, and offers them when it is off',
-    async () => {
+    it('offers no Google tool on Qwen whether enable_search is on or off, '
+      + 'because Qwen may not receive Google data', async () => {
       await useRealDriveTools()
 
-      const withSearch = await offeredOnAnthropic({
-        qwen: true,
-        tools: ['web_search'],
-        providerTools: {},
-      })
+      for (const tools of [['web_search'], []]) {
+        const offered = await offeredOnAnthropic({
+          qwen: true,
+          tools,
+          providerTools: {},
+        })
 
-      expect(withSearch.filter(name => name.startsWith('google__')))
-        .toEqual([])
-
-      const withoutSearch = await offeredOnAnthropic({
-        qwen: true,
-        tools: [],
-        providerTools: {},
-      })
-
-      expect(withoutSearch).toEqual(expect.arrayContaining([
-        'google__drive_list_picked',
-      ]))
+        expect(offered.filter(name => name.startsWith('google__')))
+          .toEqual([])
+      }
     })
 
     it('offers no Google tool to a model without tool calling, like every '

@@ -100,11 +100,10 @@ function describeAllowedAlternatives(): string {
  * the Google data allow-list (`GOOGLE_DATA_PROVIDER_RULES`). Only a Gemini
  * model keeps the paid-tier wording and the API Keys link, because the
  * confirmation on that page lifts the refusal for Gemini and for nothing
- * else. A provider the list refuses (its API terms allow training on inputs)
- * has no route, so it gets no link. A provider the list allows only on
- * models its vendor serves itself says so. A gateway keeps the generic
- * wording, and anything unresolved (a past message whose model is unknown)
- * gets a neutral text without a link.
+ * else. A provider the list refuses (its API terms allow training on inputs,
+ * or the owner decided against it) has no route, so it gets no link. A
+ * gateway keeps the generic wording, and anything unresolved (a past message
+ * whose model is unknown) gets a neutral text without a link.
  */
 export function getGoogleToolsWithheldNote(
   reason: GoogleToolsWithheldReason,
@@ -137,23 +136,14 @@ export function getGoogleToolsWithheldNote(
   const providerName = getProviderDisplayName(rule.id)
 
   if (rule.verdict === 'refused') {
-    return {
-      summary: note.summary,
-      detail: `${providerName} may use API inputs for training, so Besidka `
-        + 'does not send Google data to it. Pick '
-        + `${describeAllowedAlternatives()}.`,
-      linkLabel: null,
-    }
-  }
+    const refusalCause = rule.refusalKind === 'owner-decision'
+      ? `Besidka does not send Google data to ${providerName}.`
+      : `${providerName} may use API inputs for training, so Besidka does `
+        + 'not send Google data to it.'
 
-  if (rule.conditions.includes('alibaba-served-model')) {
     return {
       summary: note.summary,
-      detail: `${providerName} is allowed for Google data only on models `
-        + 'Alibaba serves itself, because Alibaba does not train on inputs '
-        + 'for those. This model is served by another vendor, whose terms '
-        + 'apply, so Besidka does not send Google data to it. Pick another '
-        + 'model.',
+      detail: `${refusalCause} Pick ${describeAllowedAlternatives()}.`,
       linkLabel: null,
     }
   }

@@ -11,9 +11,10 @@ export type GoogleDataVerdict = 'allowed' | 'conditional' | 'refused'
 
 export type GoogleDataCondition
   = | 'gemini-paid-tier-confirmed'
-    | 'alibaba-served-model'
     | 'zero-data-retention'
     | 'payload-logging-disabled'
+
+export type GoogleDataRefusalKind = 'training' | 'owner-decision'
 
 export type GoogleDataRecipientKind
   = 'provider' | 'gateway' | 'upstream' | 'search' | 'memory-check'
@@ -23,6 +24,7 @@ export interface GoogleDataRule {
   kind: GoogleDataRecipientKind
   verdict: GoogleDataVerdict
   conditions: readonly GoogleDataCondition[]
+  refusalKind: GoogleDataRefusalKind
   reason: string
   source: string
   sourceDate: string
@@ -32,11 +34,15 @@ const PROVIDER_SOURCE
   = 'docs/legal/prechecks/google.md, "Provider allow-list for Google data"'
 
 function rule(
-  input: Omit<GoogleDataRule, 'conditions' | 'source' | 'sourceDate'>
-    & Partial<Pick<GoogleDataRule, 'conditions' | 'source'>>,
+  input: Omit<
+    GoogleDataRule,
+    'conditions' | 'refusalKind' | 'source' | 'sourceDate'
+  >
+  & Partial<Pick<GoogleDataRule, 'conditions' | 'refusalKind' | 'source'>>,
 ): GoogleDataRule {
   return {
     conditions: [],
+    refusalKind: 'training',
     source: PROVIDER_SOURCE,
     ...input,
     sourceDate: GOOGLE_DATA_POLICY_SOURCE_DATE,
@@ -90,11 +96,10 @@ export const GOOGLE_DATA_PROVIDER_RULES: Readonly<
   qwen: rule({
     id: 'qwen',
     kind: 'provider',
-    verdict: 'conditional',
-    conditions: ['alibaba-served-model'],
-    reason: 'Alibaba Model Studio (international) does not train on inputs '
-      + 'for models Alibaba serves itself. Third-party vendor models follow '
-      + 'the vendor\'s terms.',
+    verdict: 'refused',
+    refusalKind: 'owner-decision',
+    reason: 'Not sent Google data by owner decision of 2026-11-29, even on '
+      + 'models Alibaba serves itself.',
   }),
 }
 
@@ -172,6 +177,7 @@ export const GOOGLE_DATA_REFUSED_TOOL_RULES: readonly GoogleDataRule[] = [
 export const GOOGLE_DATA_UPSTREAM_ALIASES: Readonly<Record<string, string>> = {
   'x-ai': 'xai',
   'deepseek-ai': 'deepseek',
+  'alibaba': 'qwen',
 }
 
 export interface GoogleDataRoute {

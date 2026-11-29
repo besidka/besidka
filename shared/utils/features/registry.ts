@@ -243,7 +243,6 @@ const featureList = [
     parent: 'google.drive',
     optIn: 'required',
     available: true,
-    adminOnly: true,
   }),
   internalFeature({
     key: 'google.calendar',
@@ -254,7 +253,6 @@ const featureList = [
     parent: 'google.byo',
     optIn: 'required',
     available: true,
-    adminOnly: true,
   }),
   internalFeature({
     key: 'google.gmail',
@@ -264,7 +262,6 @@ const featureList = [
     parent: 'google.byo',
     optIn: 'required',
     available: true,
-    adminOnly: true,
   }),
   internalFeature({
     key: 'skills',
