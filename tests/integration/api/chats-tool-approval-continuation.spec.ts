@@ -2708,6 +2708,87 @@ describe('tool approval continuation', () => {
       })
     })
 
+    it('asks again for a picked-file read in the continued send once the '
+      + 'own client no longer runs it', async () => {
+      const { buildGoogleApprovalEntry } = await import(
+        '~~/server/utils/tool-approval/send'
+      )
+      const PICKED_READ = 'google__drive_read_file'
+      const SAVE = 'google__drive_save_file'
+      const pickedRead = vi.fn(async () => ({
+        references: [{ id: 'file-1', title: 'Budget' }],
+        text: 'PICKED BODY',
+      }))
+      const save = vi.fn(async () => ({ references: [{ id: 'drive-1' }] }))
+
+      function offerPicked(googleClient: 'besidka' | 'byo') {
+        mocks.googleSend = {
+          tools: {
+            [PICKED_READ]: tool({
+              description: 'Read a picked file.',
+              inputSchema: z.object({ fileId: z.string() }),
+              execute: pickedRead,
+            }),
+            [SAVE]: tool({
+              description: 'Save a file.',
+              inputSchema: z.object({ fileId: z.string() }),
+              execute: save,
+            }),
+          },
+          entries: new Map([
+            [PICKED_READ, buildGoogleApprovalEntry({
+              toolName: PICKED_READ,
+              kind: 'read',
+              definitionHash: GOOGLE_HASH,
+              summary: 'Read a file you picked from Google Drive',
+              toolApprovalsActive: true,
+              googleClient,
+            })],
+            [SAVE, buildGoogleApprovalEntry({
+              toolName: SAVE,
+              kind: 'write',
+              definitionHash: GOOGLE_HASH,
+              summary: 'Save a file to your Google Drive',
+              toolApprovalsActive: true,
+              googleClient,
+            })],
+          ]),
+        }
+      }
+
+      offerPicked('byo')
+      mocks.googleAllowedNames = [PICKED_READ]
+
+      const paused = await pauseTurn({
+        servers: [linear],
+        connectorIds: [],
+        steps: [
+          toolCallChunks('call-r1', PICKED_READ, { fileId: 'file-1' }),
+          toolCallChunks('call-s', SAVE, { fileId: 'file-2' }),
+        ],
+      })
+      const [approvalId] = paused.approvalIds
+
+      expect(pickedRead).toHaveBeenCalledTimes(1)
+      expect(paused.approvalIds).toHaveLength(1)
+
+      offerPicked('besidka')
+
+      await answer(paused, [{ approvalId, approved: true }], [
+        toolCallChunks('call-r2', PICKED_READ, { fileId: 'file-1' }),
+      ])
+
+      const update = mocks.updates.at(-1)!
+      const asked = update.parts.filter((part: Record<string, any>) => {
+        return part.type === 'data-tool-approval'
+          && part.data?.toolName === PICKED_READ
+      })
+
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(pickedRead).toHaveBeenCalledTimes(1)
+      expect(asked).toHaveLength(1)
+    })
+
     it('tells the model the content is unavailable when the stash is gone',
       async () => {
         const paused = await pauseAfterGoogleRead()

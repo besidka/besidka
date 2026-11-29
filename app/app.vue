@@ -5,7 +5,7 @@
   <NuxtPwaManifest />
   <NuxtRouteAnnouncer />
   <NuxtLoadingIndicator />
-  <div class="side-panel-inset flex flex-col h-svh overflow-hidden">
+  <div class="side-panel-inset flex flex-col h-[max(100svh,100%)] overflow-hidden">
     <div
       class="js-page-content"
       :class="{

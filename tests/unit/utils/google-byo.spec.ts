@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   GOOGLE_BYO_CALLBACK_PATH,
   GOOGLE_BYO_CAPABILITIES,
+  GOOGLE_BYO_CLIENT_REMOVING_FLAGS,
   getGoogleByoScopes,
   isGoogleByoCapability,
   isGoogleOAuthClientId,
@@ -13,6 +14,15 @@ import {
 } from '#shared/utils/google-scopes'
 
 describe('google-byo contracts', () => {
+  it('removes the own client when its flag or an ancestor is turned off',
+    () => {
+      expect(GOOGLE_BYO_CLIENT_REMOVING_FLAGS)
+        .toEqual(['google.drive', 'google.byo'])
+      expect(GOOGLE_BYO_CLIENT_REMOVING_FLAGS).not.toContain('google.gmail')
+      expect(GOOGLE_BYO_CLIENT_REMOVING_FLAGS)
+        .not.toContain('google.calendar')
+    })
+
   it('offers only capabilities the scope map allows for the own client',
     () => {
       for (const capability of GOOGLE_BYO_CAPABILITIES) {

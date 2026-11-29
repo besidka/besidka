@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream } from 'ai'
 import { CONNECTOR_CONSENT_VERSION } from '#shared/utils/connectors-policy'
@@ -528,6 +536,12 @@ function connectorLogs(): Array<Record<string, any>> {
     .map(fields => fields.attributes?.connectors)
     .filter(Boolean)
 }
+
+beforeAll(async () => {
+  await import(
+    '../../../server/api/v1/chats/[slug]/index.post'
+  )
+}, 60_000)
 
 describe('connector tools in the chat send', () => {
   let server: MockMcpServer

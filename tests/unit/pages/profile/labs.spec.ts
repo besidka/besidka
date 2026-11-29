@@ -14,9 +14,12 @@ const mocks = vi.hoisted(() => ({
   keyStatus: vi.fn(),
   openPanel: vi.fn(),
   navigateTo: vi.fn(),
+  refreshGoogle: vi.fn(),
+  confirm: vi.fn(),
 }))
 
 const connectorsActive = ref<boolean>(false)
+const googleConnection = ref<Record<string, unknown> | null>(null)
 
 mockNuxtImport('useFetch', () => mocks.fetchData)
 mockNuxtImport('useFeature', () => {
@@ -27,8 +30,12 @@ mockNuxtImport('useFeature', () => {
   }))
 })
 mockNuxtImport('$fetch', () => mocks.fetch)
+mockNuxtImport('useConfirm', () => mocks.confirm)
 mockNuxtImport('useErrorMessage', () => mocks.error)
 mockNuxtImport('navigateTo', () => mocks.navigateTo)
+mockNuxtImport('useGoogleConnection', () => {
+  return () => ({ data: googleConnection, refresh: mocks.refreshGoogle })
+})
 mockNuxtImport('useSidePanel', () => {
   return () => ({ open: mocks.openPanel })
 })
@@ -114,6 +121,9 @@ describe('profile labs page', () => {
     mocks.keyStatus.mockReset().mockReturnValue('saved')
     mocks.openPanel.mockReset()
     mocks.navigateTo.mockReset().mockResolvedValue(undefined)
+    mocks.refreshGoogle.mockReset().mockResolvedValue(undefined)
+    mocks.confirm.mockReset().mockResolvedValue({ label: 'Turn off', index: 0 })
+    googleConnection.value = null
     connectorsActive.value = false
   })
 
@@ -235,7 +245,7 @@ describe('profile labs page', () => {
         .toBe(true)
     })
 
-  it('hints that a child works only once its switched-off parent is on',
+  it('hints that a child needs its switched-off parent turned on first',
     async () => {
       const wrapper = await mountPage({
         features: [
@@ -250,10 +260,10 @@ describe('profile labs page', () => {
       })
 
       expect(wrapper.get('[data-testid="labs-parent-hint-artifacts.react"]')
-        .text()).toContain('Works once Artifacts is on')
+        .text()).toContain('Turn on Artifacts first')
     })
 
-  it('hints that a child works only once its opt-in parent is on',
+  it('hints that a child needs its opt-in parent turned on first',
     async () => {
       const wrapper = await mountPage({
         features: [
@@ -276,8 +286,335 @@ describe('profile labs page', () => {
 
       expect(wrapper.get(
         '[data-testid="labs-parent-hint-research.custom.max"]',
-      ).text()).toContain('Works once Custom research is on')
+      ).text()).toContain('Turn on Custom research first')
     })
+
+  it('describes a child toggle by its parent hint only while the parent is off',
+    async () => {
+      const childKey = 'artifacts.react'
+      const hintId = `labs-parent-hint-${childKey}`
+      const childToggle = `[data-testid="labs-toggle-${childKey}"]`
+
+      const off = await mountPage({
+        features: [
+          createFeature({ optedIn: false, active: false }),
+          createFeature({
+            key: childKey,
+            title: 'React artifacts',
+            parent: 'artifacts',
+            active: false,
+          }),
+        ],
+      })
+
+      expect(off.get(childToggle).attributes('aria-describedby'))
+        .toContain(hintId)
+      expect(off.get(`[id="${hintId}"]`).text())
+        .toContain('Turn on Artifacts first')
+
+      const on = await mountPage({
+        features: [
+          createFeature(),
+          createFeature({
+            key: childKey,
+            title: 'React artifacts',
+            parent: 'artifacts',
+            active: true,
+          }),
+        ],
+      })
+
+      expect(on.get(childToggle).attributes('aria-describedby'))
+        .not.toContain(hintId)
+    })
+
+  describe('parent and child dependency', () => {
+    const drive = createFeature({
+      key: 'google.drive',
+      title: 'Google Drive',
+      description: 'Attach files from your Google Drive.',
+      optIn: 'required',
+      optedIn: false,
+      active: false,
+    })
+    const ownClient = createFeature({
+      key: 'google.byo',
+      title: 'Your own Google client',
+      description: 'Connect Google with your own OAuth client.',
+      optIn: 'required',
+      parent: 'google.drive',
+      optedIn: true,
+      active: false,
+    })
+    const gmail = createFeature({
+      key: 'google.gmail',
+      title: 'Gmail',
+      description: 'Search and read your mail.',
+      optIn: 'required',
+      parent: 'google.byo',
+      optedIn: true,
+      active: false,
+    })
+    const gmailToggle = '[data-testid="labs-toggle-google.gmail"]'
+    const missingClient = '[data-testid="labs-google-byo-missing-client"]'
+
+    function savedKeys(): string[] {
+      return mocks.fetch.mock.calls.map((call) => {
+        return String(call[0])
+      })
+    }
+
+    it('shows a child off, disabled and dimmed while an ancestor is off',
+      async () => {
+        const wrapper = await mountPage({ features: [drive, ownClient, gmail] })
+        const toggle = wrapper.get(gmailToggle)
+
+        expect((toggle.element as HTMLInputElement).checked).toBe(false)
+        expect(toggle.attributes('disabled')).toBeDefined()
+        expect(wrapper.get('[data-testid="labs-row-google.gmail"]').classes())
+          .toContain('opacity-60')
+        expect(wrapper.get('[data-testid="labs-row-google.drive"]').classes())
+          .not.toContain('opacity-60')
+      })
+
+    it('lists every switched-off ancestor in the hint, root first',
+      async () => {
+        const wrapper = await mountPage({ features: [drive, ownClient, gmail] })
+        const hint = wrapper.get('[data-testid="labs-parent-hint-google.gmail"]')
+
+        expect(hint.text()).toBe('Turn on Google Drive first')
+
+        const withTwoOff = await mountPage({
+          features: [drive, { ...ownClient, optedIn: false }, gmail],
+        })
+
+        expect(withTwoOff.get(
+          '[data-testid="labs-parent-hint-google.gmail"]',
+        ).text()).toBe('Turn on Google Drive and Your own Google client first')
+      })
+
+    it('enables the child again, with its own choice, once ancestors are on',
+      async () => {
+        const wrapper = await mountPage({
+          features: [{ ...drive, optedIn: true }, ownClient, gmail],
+        })
+        const toggle = wrapper.get(gmailToggle)
+
+        expect((toggle.element as HTMLInputElement).checked).toBe(true)
+        expect(toggle.attributes('disabled')).toBeUndefined()
+        expect(wrapper.find('[data-testid="labs-parent-hint-google.gmail"]')
+          .exists()).toBe(false)
+        expect(wrapper.get('[data-testid="labs-row-google.gmail"]').classes())
+          .not.toContain('opacity-60')
+      })
+
+    it('ignores a change on a disabled child and saves nothing', async () => {
+      const wrapper = await mountPage({ features: [drive, ownClient, gmail] })
+
+      await wrapper.get(gmailToggle).trigger('change')
+      await flushPromises()
+
+      expect(mocks.fetch).not.toHaveBeenCalled()
+      expect((wrapper.get(gmailToggle).element as HTMLInputElement).checked)
+        .toBe(false)
+    })
+
+    it('saves only the parent when the parent is toggled on', async () => {
+      const wrapper = await mountPage({ features: [drive, ownClient, gmail] })
+
+      await wrapper.get('[data-testid="labs-toggle-google.drive"]')
+        .setValue(true)
+      await flushPromises()
+
+      expect(savedKeys()).toEqual([
+        '/api/v1/profiles/features/google.drive/opt-in',
+      ])
+    })
+
+    it('refreshes the Google status after a google flag is saved', async () => {
+      const wrapper = await mountPage({ features: [drive, ownClient, gmail] })
+
+      await wrapper.get('[data-testid="labs-toggle-google.drive"]')
+        .setValue(true)
+      await flushPromises()
+
+      expect(mocks.refreshGoogle).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not refresh the Google status for another flag', async () => {
+      const wrapper = await mountPage()
+
+      await wrapper.get('[data-testid="labs-toggle-artifacts"]').setValue(false)
+      await flushPromises()
+
+      expect(mocks.refreshGoogle).not.toHaveBeenCalled()
+    })
+
+    describe('own Google client warning', () => {
+      const activeFeatures = [
+        { ...drive, optedIn: true },
+        { ...ownClient, optedIn: true, active: true },
+      ]
+
+      it('shows when the client is on and no own client is saved',
+        async () => {
+          googleConnection.value = { byo: { hasClient: false } }
+
+          const wrapper = await mountPage({ features: activeFeatures })
+          const alert = wrapper.get(missingClient)
+
+          expect(alert.attributes('role')).toBe('alert')
+          expect(alert.text()).toContain(
+            'Your own Google client is not saved yet.',
+          )
+          expect(alert.text()).toContain('Add it in API Keys → Google')
+          const link = alert.get('a, [to]')
+
+          expect(link.attributes('href') ?? link.attributes('to'))
+            .toBe('/profile/keys?tab=google')
+          expect(wrapper.get('[data-testid="labs-row-google.byo"]')
+            .find(missingClient).exists()).toBe(true)
+        })
+
+      it('hides when a client is saved, there is no byo part or no data',
+        async () => {
+          googleConnection.value = { byo: { hasClient: true } }
+
+          const saved = await mountPage({ features: activeFeatures })
+
+          expect(saved.find(missingClient).exists()).toBe(false)
+
+          googleConnection.value = { connection: null }
+
+          const withoutByo = await mountPage({ features: activeFeatures })
+
+          expect(withoutByo.find(missingClient).exists()).toBe(false)
+
+          googleConnection.value = null
+
+          const withoutData = await mountPage({ features: activeFeatures })
+
+          expect(withoutData.find(missingClient).exists()).toBe(false)
+        })
+
+      describe('removal confirmation', () => {
+        const driveToggle = '[data-testid="labs-toggle-google.drive"]'
+        const byoToggle = '[data-testid="labs-toggle-google.byo"]'
+        const enabledFeatures = [
+          { ...drive, optedIn: true, active: true },
+          { ...ownClient, optedIn: true, active: true },
+          { ...gmail, optedIn: true, active: true },
+        ]
+
+        beforeEach(() => {
+          googleConnection.value = { byo: { hasClient: true } }
+        })
+
+        it.each([
+          ['google.byo', byoToggle, 'Your own Google client'],
+          ['google.drive', driveToggle, 'Google Drive'],
+        ])('asks before turning off %s with a saved client', async (
+          flag,
+          selector,
+          title,
+        ) => {
+          const wrapper = await mountPage({ features: enabledFeatures })
+
+          await wrapper.get(selector).setValue(false)
+          await flushPromises()
+
+          expect(mocks.confirm).toHaveBeenCalledTimes(1)
+          expect(mocks.confirm).toHaveBeenCalledWith({
+            text: `Turn off ${title}?`,
+            subtitle: 'Your saved Google OAuth client will be deleted and '
+              + 'Besidka removes its access at Google. To use it again, you '
+              + 'will enter the client ID and secret again.',
+            alert: true,
+            actions: ['Turn off'],
+            labelDecline: 'Cancel',
+          })
+          expect(savedKeys()).toEqual([
+            `/api/v1/profiles/features/${flag}/opt-in`,
+          ])
+          expect(mocks.fetch.mock.calls[0]?.[1]).toMatchObject({
+            body: { optedIn: false },
+          })
+        })
+
+        it('sends nothing and restores the checkbox when declined',
+          async () => {
+            mocks.confirm.mockResolvedValue(null)
+
+            const wrapper = await mountPage({ features: enabledFeatures })
+
+            await wrapper.get(byoToggle).setValue(false)
+            await flushPromises()
+
+            expect(mocks.confirm).toHaveBeenCalledTimes(1)
+            expect(mocks.fetch).not.toHaveBeenCalled()
+            expect(
+              (wrapper.get(byoToggle).element as HTMLInputElement).checked,
+            ).toBe(true)
+          })
+
+        it('does not ask without a saved client', async () => {
+          googleConnection.value = { byo: { hasClient: false } }
+
+          const wrapper = await mountPage({ features: enabledFeatures })
+
+          await wrapper.get(byoToggle).setValue(false)
+          await flushPromises()
+
+          expect(mocks.confirm).not.toHaveBeenCalled()
+          expect(savedKeys()).toEqual([
+            '/api/v1/profiles/features/google.byo/opt-in',
+          ])
+        })
+
+        it('does not ask when turning on', async () => {
+          const wrapper = await mountPage({
+            features: [
+              { ...drive, optedIn: true, active: true },
+              { ...ownClient, optedIn: false, active: false },
+            ],
+          })
+
+          await wrapper.get(byoToggle).setValue(true)
+          await flushPromises()
+
+          expect(mocks.confirm).not.toHaveBeenCalled()
+          expect(savedKeys()).toEqual([
+            '/api/v1/profiles/features/google.byo/opt-in',
+          ])
+        })
+
+        it('does not ask for a feature below the own client', async () => {
+          const wrapper = await mountPage({ features: enabledFeatures })
+
+          await wrapper.get(gmailToggle).setValue(false)
+          await flushPromises()
+
+          expect(mocks.confirm).not.toHaveBeenCalled()
+          expect(savedKeys()).toEqual([
+            '/api/v1/profiles/features/google.gmail/opt-in',
+          ])
+        })
+      })
+
+      it('hides while the own client opt-in is off', async () => {
+        googleConnection.value = { byo: { hasClient: false } }
+
+        const wrapper = await mountPage({
+          features: [
+            { ...drive, optedIn: true },
+            { ...ownClient, optedIn: false },
+          ],
+        })
+
+        expect(wrapper.find(missingClient).exists()).toBe(false)
+      })
+    })
+  })
 
   it('rolls the toggle back and shows the error when saving fails',
     async () => {

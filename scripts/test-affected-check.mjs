@@ -1294,6 +1294,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/features/registry.spec.ts',
     'tests/unit/layouts/profile.spec.ts',
     'tests/unit/components/Search/Modal.spec.ts',
+    'tests/integration/api/google-byo.spec.ts',
+    'tests/unit/utils/google-byo.spec.ts',
   ]
 
   const featureAdminTests = [
@@ -1571,7 +1573,13 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/auth-hosts.spec.ts',
     'tests/unit/utils/auth-secondary-storage.spec.ts',
     'tests/unit/server/auth/session-database-fallback.spec.ts',
+    'tests/unit/server/auth/google-callback-exchange.spec.ts',
+    'tests/unit/server/utils/auth-logging.spec.ts',
+    'tests/integration/api/profiles-connected-apps-consent.spec.ts',
     'tests/unit/db/accounts-provider-account-id.spec.ts',
+    'tests/integration/api/auth-social-sign-in.spec.ts',
+    'tests/integration/api/auth-email-sign-in.spec.ts',
+    'tests/unit/server/utils/auth-smoke-bypass.spec.ts',
   ]
 
   const keysApiTests = [
@@ -1884,6 +1892,12 @@ export function getAffectedTests(changedFiles) {
 
   const googleToolPermissionsTests = [
     'tests/unit/server/utils/google/tool-permissions.spec.ts',
+    'tests/unit/server/utils/google/tool-client.spec.ts',
+    'tests/integration/server/google-drive-tools.spec.ts',
+    'tests/integration/server/google-tokens.spec.ts',
+    'tests/integration/api/chats-tool-approval-grants.spec.ts',
+    'tests/integration/api/google-byo.spec.ts',
+    'tests/integration/api/google-connections.spec.ts',
     'tests/unit/server/utils/google/execution-id.spec.ts',
     'tests/unit/server/utils/tool-approval/google-always-allow.spec.ts',
     'tests/unit/server/utils/tool-approval/google-run-gate.spec.ts',
@@ -2855,12 +2869,15 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/composables/chat-pin.spec.ts',
     'tests/unit/composables/history.spec.ts',
     'tests/unit/components/Chat/ContextPanel.spec.ts',
+    'tests/unit/components/Chat/ContextPanelApprovals.spec.ts',
+    'tests/unit/composables/chat-context-sections.spec.ts',
     'tests/unit/components/Sidebar/ChatContextButton.spec.ts',
     'tests/unit/components/Sidebar/AuthCta.spec.ts',
     'tests/unit/components/Sidebar/Development.spec.ts',
     'tests/unit/components/Sidebar.spec.ts',
     'tests/e2e/chat-context-panel.spec.ts',
     'tests/e2e/chat-context-pin.spec.ts',
+    'tests/e2e/chat/artifact-attach.spec.ts',
   ]
 
   const googleFileCardsTests = [
@@ -3313,8 +3330,22 @@ export function getAffectedTests(changedFiles) {
       tests: [...emailTests, ...authSecurityTests],
     },
     {
+      pattern:
+        /^(server\/utils\/(auth-logging|auth-request|request-public-origin)\.ts|server\/api\/auth\/\[\.\.\.all\]\.ts|server\/routes\/\.well-known\/(oauth-authorization-server|openid-configuration)\.get\.ts|server\/routes\/\.well-known\/oauth-protected-resource\/.*\.ts)$/,
+      tests: authSecurityTests,
+    },
+    {
       pattern: /^server\/db\/schemas\/auth\.ts$/,
       tests: ['tests/unit/db/accounts-provider-account-id.spec.ts'],
+    },
+    {
+      pattern:
+        /^(server\/api\/auth\/.*\.ts|server\/utils\/(auth-[a-z-]+|request-public-origin|evlog-attributes)\.ts|server\/utils\/files\/logger\.ts|server\/utils\/account\/security-emails\.ts|server\/utils\/analytics\/activation\.ts|server\/db\/schemas\/auth\.ts|tests\/setup\/helpers\/(auth-harness|memory-extraction-db)\.ts|package\.json|pnpm-lock\.yaml)$/,
+      tests: [
+        'tests/integration/api/auth-social-sign-in.spec.ts',
+        'tests/integration/api/auth-email-sign-in.spec.ts',
+        'tests/unit/server/utils/auth-smoke-bypass.spec.ts',
+      ],
     },
     {
       pattern:
@@ -3565,6 +3596,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(scripts\/artifact-evals\.mjs|tests\/evals\/artifacts\/prompts\.json|tests\/e2e\/artifacts\/evals-render\.spec\.ts|playwright\.evals\.config\.ts)$/,
       tests: ['tests/unit/scripts/artifact-evals.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/ci\/auth-smoke\.mjs|\.github\/workflows\/auth-smoke\.yml)$/,
+      tests: ['tests/unit/scripts/auth-smoke.spec.ts'],
     },
     {
       pattern: /^scripts\/artifact-rollout-report\.mjs$/,
@@ -4015,7 +4050,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/utils\/chats\/context\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/(context|support-info)\.get\.ts|server\/api\/v1\/shared\/\[slug\]\/context\.get\.ts|shared\/types\/chat-context\.d\.ts|app\/components\/Chat\/ContextPanel(Item)?\.vue|app\/components\/Sidebar\/.*\.vue|app\/components\/Sidebar\.client\.vue|app\/composables\/(chat-context|chat-pin|chat-route|chat-debug-info|sidebar-pin-toggle)\.ts|app\/utils\/chat-context\.ts|tests\/setup\/helpers\/chat-context-db\.ts)$/,
+        /^(server\/utils\/chats\/context\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/(context|support-info)\.get\.ts|server\/api\/v1\/shared\/\[slug\]\/context\.get\.ts|shared\/types\/chat-context\.d\.ts|app\/components\/Chat\/ContextPanel(Item|Section)?\.vue|app\/components\/Sidebar\/.*\.vue|app\/components\/Sidebar\.client\.vue|app\/composables\/(chat-context|chat-context-sections|chat-pin|chat-route|chat-debug-info|sidebar-pin-toggle)\.ts|app\/utils\/chat-context\.ts|tests\/setup\/helpers\/chat-context-db\.ts)$/,
       tests: chatContextTests,
     },
     {
@@ -4113,6 +4148,25 @@ export function getAffectedTests(changedFiles) {
     {
       pattern:
         /^app\/components\/ChatInput\/(?!(Files\/Modal|Files\/DropZone\.client\.vue|ModelsTrigger\/|ToolsMenu\/|(Artifact|Connector|Project|Skill)Picker\.client\.vue)).+\.vue$/,
+      tests: SPACER_SUITES,
+    },
+    {
+      pattern:
+        /^(app\/utils\/standalone-viewport\.ts|app\/plugins\/standalone-viewport-heal\.client\.ts)$/,
+      tests: [
+        'tests/unit/utils/standalone-viewport.spec.ts',
+        'tests/unit/plugins/standalone-viewport-heal.client.spec.ts',
+      ],
+    },
+    {
+      pattern:
+        /^(app\/app\.vue|app\/assets\/css\/main\.css)$/,
+      tests: [
+        'tests/unit/config/app-shell-height.spec.ts',
+      ],
+    },
+    {
+      pattern: /^app\/app\.vue$/,
       tests: SPACER_SUITES,
     },
     {
@@ -4382,7 +4436,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(google-byo|google-byo-guide|google-connections|google-scopes|features\/registry)\.ts|server\/utils\/google\/(byo-access|byo-client|byo-sweep|callback|client|connection|oauth-state|route|tokens|access-ended)\.ts|server\/api\/v1\/google\/.*\.ts|server\/api\/v1\/profiles\/keys\/(index\.get|google-oauth-client\/.*)\.ts|server\/api\/v1\/profiles\/features\/index\.get\.ts|server\/db\/schemas\/keys\.ts|server\/utils\/features\/(evaluate|guards)\.ts|server\/plugins\/(evlog-request-observability|google-access-sweep)\.ts|app\/components\/Profile\/Google\/.*\.vue|app\/pages\/profile\/keys\.vue|tests\/setup\/helpers\/google-connections\.ts)$/,
+        /^(shared\/utils\/(google-byo|google-byo-guide|google-connections|google-scopes|features\/registry)\.ts|server\/utils\/google\/(byo-access|byo-client|byo-sweep|callback|client|connection|oauth-state|route|tokens|access-ended)\.ts|server\/api\/v1\/google\/.*\.ts|server\/api\/v1\/profiles\/keys\/(index\.get|google-oauth-client\/.*)\.ts|server\/api\/v1\/profiles\/features\/(index\.get|\[flag\]\/opt-in\.post)\.ts|server\/db\/schemas\/keys\.ts|server\/utils\/features\/(evaluate|guards)\.ts|server\/plugins\/(evlog-request-observability|google-access-sweep)\.ts|app\/components\/Profile\/Google\/.*\.vue|app\/pages\/profile\/keys\.vue|tests\/setup\/helpers\/google-connections\.ts)$/,
       tests: googleByoClientTests,
     },
     {
@@ -4427,7 +4481,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(google-tools-availability|google-tools-withheld|google-drive-tools)\.ts|server\/utils\/google\/(chat-tools-route|route)\.ts|server\/api\/v1\/chats\/\[slug\]\/(google-tools\/.*|index\.post)\.ts|server\/utils\/besidka-tools\/chat-settings\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools|grants)\.ts|server\/db\/schemas\/tool-approvals\.ts|\.drizzle\/migrations\/[^/]+_hesitant_inhumans\/.*|app\/composables\/(composer-google-tools|chat)\.ts|app\/utils\/spaced-keyed-queue\.ts|app\/components\/ChatInput\/ConnectorPicker(GoogleRow)?(\.client)?\.vue|app\/components\/ChatInput\.client\.vue|app\/pages\/chats\/new\.vue)$/,
+        /^(shared\/utils\/(google-tools-availability|google-tools-withheld|google-drive-tools)\.ts|server\/utils\/google\/(chat-tools-route|route|tool-client)\.ts|server\/api\/v1\/chats\/\[slug\]\/(google-tools\/.*|index\.post)\.ts|server\/utils\/besidka-tools\/chat-settings\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools|grants)\.ts|server\/db\/schemas\/tool-approvals\.ts|\.drizzle\/migrations\/[^/]+_hesitant_inhumans\/.*|app\/composables\/(composer-google-tools|chat)\.ts|app\/utils\/spaced-keyed-queue\.ts|app\/components\/ChatInput\/ConnectorPicker(GoogleRow)?(\.client)?\.vue|app\/components\/ChatInput\.client\.vue|app\/pages\/chats\/new\.vue)$/,
       tests: googleChatSwitchesTests,
     },
     {
@@ -4447,7 +4501,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/api\/v1\/chats\/\[slug\]\/tool-approvals\/.*\.ts|server\/utils\/tool-approval\/(grants|send|policy|continuation)\.ts|server\/utils\/connectors\/(send-tools|store|route|body)\.ts|shared\/types\/tool-approval-grants\.d\.ts|app\/composables\/tool-approval-grants\.ts|app\/components\/Chat\/(ContextPanel|ContextPanelApprovals|Reasoning)\.vue|app\/components\/Chat\/Reasoning\/ApprovalStep\.vue|app\/utils\/tool-approval-step\.ts|shared\/utils\/tool-approval-parts\.ts|server\/utils\/chats\/(branch|share-public-parts)\.ts|server\/utils\/memory\/tools\/memory-tools\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts)$/,
+        /^(server\/api\/v1\/chats\/\[slug\]\/tool-approvals\/.*\.ts|server\/utils\/tool-approval\/(grants|send|policy|continuation)\.ts|server\/utils\/connectors\/(send-tools|store|route|body)\.ts|shared\/types\/tool-approval-grants\.d\.ts|app\/composables\/tool-approval-grants\.ts|app\/components\/Chat\/(ContextPanel|ContextPanelApprovals|ContextPanelSection|Reasoning)\.vue|app\/components\/Chat\/Reasoning\/ApprovalStep\.vue|app\/utils\/tool-approval-step\.ts|shared\/utils\/tool-approval-parts\.ts|server\/utils\/chats\/(branch|share-public-parts)\.ts|server\/utils\/memory\/tools\/memory-tools\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts)$/,
       tests: toolApprovalGrantsTests,
     },
     {
@@ -4457,7 +4511,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/google-data-(policy|recipient)\.ts|server\/utils\/google\/(data-guard|send-flag)\.ts|server\/utils\/gateways\/(index|vercel|openrouter|cloudflare)\.ts|server\/utils\/tool-approval\/google(-send-tools|-send-candidates)?\.ts|server\/api\/v1\/chats\/\[slug\]\/(index\.(post|get)|title\.patch)\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/index\.post\.ts|server\/api\/v1\/chats\/\[slug\]\/share\/(index\.(get|post)|check\.post)\.ts|server\/api\/v1\/artifacts\/\[id\]\/complete\.post\.ts|server\/api\/v1\/profiles\/keys\/(index\.get|google\/(index|paid-tier)\.post)\.ts|server\/utils\/chats\/(share|share-pii-check)\.ts|server\/utils\/files\/(file-governance|file-share-access)\.ts|server\/utils\/mcp\/private\/(chats|files|artifacts)\.ts|server\/utils\/besidka-tools\/(chat-adapter|tools\/rename-file)\.ts|server\/utils\/documents\/(images|create-document-tool)\.ts|server\/api\/v1\/documents\/\[id\]\/render\.post\.ts|server\/utils\/knowledge\/ingest\.ts|server\/utils\/memory\/(chat-memory-filters|backfill-queue|entries|extract|extract-apply|extract-sweep)\.ts|server\/utils\/memory\/tools\/(memory-tools|read-chat|search-chats)\.ts|server\/utils\/projects\/(memory-refresh|memory-sweep-settle)\.ts|app\/composables\/(chat-google-data|user-keys|chat-share)\.ts|app\/types\/chat-share\.d\.ts|shared\/types\/chats\.d\.ts|app\/components\/Profile\/Keys\/(GeminiPaidTier|ProviderKeyCard)\.vue|app\/components\/ChatInput\/ModelsTrigger\/(ModelItem|GatewayModelItem|GatewayModelList|Panel)\.vue|app\/components\/Chat\/(ShareModal\.client|ContextPanel)\.vue|app\/pages\/chats\/\[slug\]\.vue|tests\/setup\/helpers\/(chat-context-db|search-index-db|knowledge-db)\.ts)$/,
+        /^(shared\/utils\/google-data-(policy|recipient)\.ts|server\/utils\/google\/(data-guard|send-flag)\.ts|server\/utils\/gateways\/(index|vercel|openrouter|cloudflare)\.ts|server\/utils\/tool-approval\/google(-send-tools|-send-candidates)?\.ts|server\/api\/v1\/chats\/\[slug\]\/(index\.(post|get)|title\.patch)\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/index\.post\.ts|server\/api\/v1\/chats\/\[slug\]\/share\/(index\.(get|post)|check\.post)\.ts|server\/api\/v1\/artifacts\/\[id\]\/complete\.post\.ts|server\/api\/v1\/profiles\/keys\/(index\.get|google\/(index|paid-tier)\.post)\.ts|server\/utils\/chats\/(share|share-pii-check)\.ts|server\/utils\/files\/(file-governance|file-share-access)\.ts|server\/utils\/mcp\/private\/(chats|files|artifacts)\.ts|server\/utils\/besidka-tools\/(chat-adapter|tools\/rename-file)\.ts|server\/utils\/documents\/(images|create-document-tool)\.ts|server\/api\/v1\/documents\/\[id\]\/render\.post\.ts|server\/utils\/knowledge\/ingest\.ts|server\/utils\/memory\/(chat-memory-filters|backfill-queue|entries|extract|extract-apply|extract-sweep)\.ts|server\/utils\/memory\/tools\/(memory-tools|read-chat|search-chats)\.ts|server\/utils\/projects\/(memory-refresh|memory-sweep-settle)\.ts|app\/composables\/(chat-google-data|user-keys|chat-share)\.ts|app\/types\/chat-share\.d\.ts|shared\/types\/chats\.d\.ts|app\/components\/Profile\/Keys\/(GeminiPaidTier|ProviderKeyCard)\.vue|app\/components\/ChatInput\/ModelsTrigger\/(ModelItem|GatewayModelItem|GatewayModelList|Panel)\.vue|app\/components\/Chat\/(ShareModal\.client|ContextPanel|ContextPanelSection)\.vue|app\/pages\/chats\/\[slug\]\.vue|tests\/setup\/helpers\/(chat-context-db|search-index-db|knowledge-db)\.ts)$/,
       tests: googleDataGuardTests,
     },
     {
@@ -4467,7 +4521,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/google-drive-tools\.ts|server\/utils\/google\/(drive-tools|drive-picked|drive-save|drive-upload|drive-import|tool-output|drive|http|route|access-ended|send-flag)\.ts|shared\/utils\/google-tool-approvals\.ts|server\/api\/v1\/google\/drive\/saved-files\/.*\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools|send|round-state)\.ts|app\/utils\/tool-approval-step\.ts|app\/components\/Chat\/Reasoning\/ApprovalStep\.vue|app\/components\/ChatInput\/ToolsMenu\/Content\.vue|app\/composables\/auth\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/composables\/google-drive-save\.ts|app\/utils\/(google-step|reasoning|reasoning-step-icons)\.ts|app\/types\/(google-step|reasoning-step)\.d\.ts|app\/components\/Chat\/(SaveToGoogleDrive|Files|Document|GeneratedImage|Reasoning)\.vue|app\/components\/Chat\/Reasoning\/(GoogleStep|Step)\.vue|app\/pages\/chats\/\[slug\]\.vue)$/,
+        /^(shared\/utils\/google-drive-tools\.ts|server\/utils\/google\/(drive-tools|drive-picked|drive-save|drive-upload|drive-import|tool-output|tool-client|drive|http|route|access-ended|send-flag)\.ts|shared\/utils\/google-tool-approvals\.ts|server\/api\/v1\/google\/drive\/saved-files\/.*\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools|send|round-state)\.ts|app\/utils\/tool-approval-step\.ts|app\/components\/Chat\/Reasoning\/ApprovalStep\.vue|app\/components\/ChatInput\/ToolsMenu\/Content\.vue|app\/composables\/auth\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/composables\/google-drive-save\.ts|app\/utils\/(google-step|reasoning|reasoning-step-icons)\.ts|app\/types\/(google-step|reasoning-step)\.d\.ts|app\/components\/Chat\/(SaveToGoogleDrive|Files|Document|GeneratedImage|Reasoning)\.vue|app\/components\/Chat\/Reasoning\/(GoogleStep|Step)\.vue|app\/pages\/chats\/\[slug\]\.vue)$/,
       tests: googleDriveToolsTests,
     },
     {
@@ -4477,7 +4531,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(mail-address|google-gmail-tools|google-gmail-draft-view|google-drive-tools|google-tool-approvals|google-byo|tool-approval-parts|features\/registry)\.ts|server\/utils\/google\/(gmail-message|gmail-text|gmail-api|html-entities|chat-references|drive-found-read|drive-search|byo-tools|byo-access|tokens|send-guard|drive-tools|tool-output|http|data-guard)\.ts|server\/utils\/tool-approval\/(policy|send|google-run-gate|google-send-candidates|google-send-tools)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/components\/Chat\/Reasoning\/(ApprovalStep|GmailDraft|GoogleStep)\.vue|app\/components\/Profile\/Google\/OwnClient\.vue|app\/utils\/(google-step|reasoning|reasoning-step-icons|tool-approval-step)\.ts|app\/types\/google-step\.d\.ts|tests\/setup\/helpers\/google-connections\.ts)$/,
+        /^(shared\/utils\/(mail-address|google-gmail-tools|google-gmail-draft-view|google-drive-tools|google-tool-approvals|google-byo|tool-approval-parts|features\/registry)\.ts|server\/utils\/google\/(gmail-message|gmail-text|gmail-api|html-entities|chat-references|drive-found-read|drive-search|byo-tools|byo-access|tokens|send-guard|drive-tools|tool-client|tool-output|http|data-guard)\.ts|server\/utils\/tool-approval\/(policy|send|google-run-gate|google-send-candidates|google-send-tools)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/components\/Chat\/Reasoning\/(ApprovalStep|GmailDraft|GoogleStep)\.vue|app\/components\/Profile\/Google\/OwnClient\.vue|app\/utils\/(google-step|reasoning|reasoning-step-icons|tool-approval-step)\.ts|app\/types\/google-step\.d\.ts|tests\/setup\/helpers\/google-connections\.ts)$/,
       tests: googleGmailToolsTests,
     },
     {
@@ -4502,7 +4556,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(connectors-policy|connectors-parts|connectors-errors|connector-image-parts)\.ts|app\/components\/Chat\/Reasoning\/ConnectorThumbnail\.vue|app\/composables\/(composer-connectors|chat|chat-share)\.ts|app\/components\/Chat\/ShareModal\.client\.vue|app\/utils\/(connector-step|chat-input-tiles|connector-mention)\.ts|app\/types\/chat-input-tools\.d\.ts|app\/components\/ChatInput\.client\.vue|app\/components\/ChatInput\/(ConnectorPicker\.client|ToolsMenu\.client|ConnectorSuggestion)\.vue|app\/components\/ChatInput\/ToolsMenu\/Content\.vue|app\/components\/Chat\/(Reasoning|ContextPanel|ContextPanelItem|ConnectorsNotice)\.vue|app\/components\/Chat\/Reasoning\/ConnectorStep\.vue|app\/pages\/chats\/(\[slug\]|new)\.vue)$/,
+        /^(shared\/utils\/(connectors-policy|connectors-parts|connectors-errors|connector-image-parts)\.ts|app\/components\/Chat\/Reasoning\/ConnectorThumbnail\.vue|app\/composables\/(composer-connectors|chat|chat-share)\.ts|app\/components\/Chat\/ShareModal\.client\.vue|app\/utils\/(connector-step|chat-input-tiles|connector-mention)\.ts|app\/types\/chat-input-tools\.d\.ts|app\/components\/ChatInput\.client\.vue|app\/components\/ChatInput\/(ConnectorPicker\.client|ToolsMenu\.client|ConnectorSuggestion)\.vue|app\/components\/ChatInput\/ToolsMenu\/Content\.vue|app\/components\/Chat\/(Reasoning|ContextPanel|ContextPanelItem|ContextPanelSection|ConnectorsNotice)\.vue|app\/components\/Chat\/Reasoning\/ConnectorStep\.vue|app\/pages\/chats\/(\[slug\]|new)\.vue)$/,
       tests: connectorsChatToolsUiTests,
     },
     {
@@ -4532,7 +4586,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(google-tool-catalog|google-connectors)\.ts|server\/utils\/google\/(tool-permissions|tool-permissions-route|execution-id|route|picker-token|tokens|drive-picked|drive-found-read|drive-search|gmail-api|byo-tools|calendar-tools|calendar-api)\.ts|server\/api\/v1\/google\/tool-permissions\/.*\.ts|server\/api\/v1\/google\/drive\/picker-token\.post\.ts|server\/utils\/tool-approval\/(google-run-gate|google-send-candidates|google-send-tools|send|policy|continuation)\.ts|app\/composables\/google-tool-permissions\.ts|app\/utils\/spaced-keyed-queue\.ts|app\/components\/Profile\/Connectors\/GoogleDetailPanel\.vue)$/,
+        /^(shared\/utils\/(google-tool-catalog|google-connectors|google-scopes)\.ts|server\/utils\/google\/(tool-permissions|tool-permissions-route|tool-client|execution-id|route|picker-token|tokens|connection|store|byo-access|drive-picked|drive-import|drive-save|drive-tools|drive-found-read|drive-search|gmail-api|byo-tools|calendar-tools|calendar-api)\.ts|server\/api\/v1\/google\/tool-permissions\/.*\.ts|server\/api\/v1\/google\/drive\/picker-token\.post\.ts|server\/utils\/tool-approval\/(google-run-gate|google-send-candidates|google-send-tools|send|policy|continuation|grants)\.ts|app\/composables\/(google-tool-permissions|google-entries)\.ts|app\/utils\/spaced-keyed-queue\.ts|app\/components\/Profile\/Connectors\/GoogleDetailPanel\.vue|app\/components\/Profile\/Google\/OwnClient\.vue)$/,
       tests: googleToolPermissionsTests,
     },
     {
@@ -4597,7 +4651,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/pages\/profile\/labs\.vue|app\/utils\/labs\.ts|app\/layouts\/profile\.vue|app\/composables\/(user-keys|feature-opt-in)\.ts|server\/api\/v1\/profiles\/features\/.*\.ts|server\/utils\/features\/(opt-ins|evaluate)\.ts|shared\/types\/features\.d\.ts|shared\/utils\/provider-meta\.ts|app\/components\/Search\/Modal\.client\.vue)$/,
+        /^(app\/pages\/profile\/labs\.vue|app\/utils\/labs\.ts|app\/layouts\/profile\.vue|app\/composables\/(user-keys|feature-opt-in|google-connection)\.ts|shared\/utils\/(google-connectors|google-byo)\.ts|server\/api\/v1\/profiles\/features\/.*\.ts|server\/utils\/features\/(opt-ins|evaluate)\.ts|shared\/types\/features\.d\.ts|shared\/utils\/provider-meta\.ts|app\/components\/Search\/Modal\.client\.vue)$/,
       tests: featureLabsTests,
     },
     {
@@ -5279,7 +5333,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/Chat\/Artifact\/(Card|Detail\.client|Frame\.client|BridgeConfirm\.client|CodeView\.client)\.vue|app\/components\/Chat\/ContextPanel(Item)?\.vue|app\/components\/prose\/(PreStream|MermaidViewer\.client)\.vue|app\/composables\/(artifact(s|-host-actions|-storage|-bridge|-delete|-fix)|chat-input-prefill|chunked-code-highlight|code-stream)\.ts|app\/utils\/artifact-(export|parts|bridge)\.ts|shared\/utils\/artifacts\.ts|playwright\.config\.ts)$|^packages\/artifacts-protocol\//,
+        /^(app\/components\/Chat\/Artifact\/(Card|Detail\.client|Frame\.client|BridgeConfirm\.client|CodeView\.client)\.vue|app\/components\/Chat\/ContextPanel(Item|Section)?\.vue|app\/components\/prose\/(PreStream|MermaidViewer\.client)\.vue|app\/composables\/(artifact(s|-host-actions|-storage|-bridge|-delete|-fix)|chat-input-prefill|chunked-code-highlight|code-stream)\.ts|app\/utils\/artifact-(export|parts|bridge)\.ts|shared\/utils\/artifacts\.ts|playwright\.config\.ts)$|^packages\/artifacts-protocol\//,
       tests: artifactsUiTests,
     },
     {
@@ -5303,7 +5357,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/pages\/chats\/artifacts\/index\.vue|app\/components\/Artifact\/KindFilter\.vue|app\/composables\/artifacts-library\.ts|app\/components\/History\/(ArtifactRow|FilterButtons|PageShell|ActionsToolbar)\.vue|app\/components\/Search\/Modal\.client\.vue|app\/components\/Chat\/ContextPanel\.vue|server\/api\/v1\/artifacts\/index\.get\.ts|server\/utils\/artifacts\/queries\.ts|shared\/utils\/artifacts\.ts)$/,
+        /^(app\/pages\/chats\/artifacts\/index\.vue|app\/components\/Artifact\/KindFilter\.vue|app\/composables\/artifacts-library\.ts|app\/components\/History\/(ArtifactRow|FilterButtons|PageShell|ActionsToolbar)\.vue|app\/components\/Search\/Modal\.client\.vue|app\/components\/Chat\/ContextPanel(Section)?\.vue|server\/api\/v1\/artifacts\/index\.get\.ts|server\/utils\/artifacts\/queries\.ts|shared\/utils\/artifacts\.ts)$/,
       tests: artifactsLibraryTests,
     },
     {

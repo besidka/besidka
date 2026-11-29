@@ -100,11 +100,33 @@ async function seedChat(page: Page): Promise<string> {
   return slug
 }
 
-async function openChatWithContext(page: Page): Promise<string> {
+function createManySourcesFixture(slug: string, count: number) {
+  const fixture = createContextFixture(slug)
+  const used = Array.from({ length: count }, (_value, index) => {
+    return {
+      id: `source:https://example.com/${index}`,
+      sectionId: 'web-sources',
+      kind: 'web-source',
+      title: index === 0
+        ? 'A very long source title '.repeat(12).trim()
+        : `Example article ${index}`,
+      messageId: 'message-2',
+      href: `https://example.com/${index}`,
+      meta: { domain: 'example.com' },
+    }
+  })
+
+  return { ...fixture, used, counts: { ...fixture.counts, used: count } }
+}
+
+async function openChatWithContext(
+  page: Page,
+  createFixture: (slug: string) => object = createContextFixture,
+): Promise<string> {
   const slug = await seedChat(page)
 
   await page.route(`**/api/v1/chats/${slug}/context`, async (route) => {
-    await route.fulfill({ json: createContextFixture(slug) })
+    await route.fulfill({ json: createFixture(slug) })
   })
   await page.goto(`/chats/${slug}`)
   await waitForHydration(page)
@@ -151,6 +173,19 @@ test.describe('chat context panel', () => {
         .toBeVisible()
       await expect(page.getByTestId('chat-context-section-used'))
         .toBeVisible()
+
+      for (const id of ['outputs', 'inputs', 'used']) {
+        await expect(page.getByTestId(`chat-context-section-${id}-toggle`))
+          .toHaveAttribute('aria-expanded', 'false')
+      }
+
+      await expect(page.getByTestId('chat-context-item-file')).toBeHidden()
+
+      await page.getByTestId('chat-context-section-inputs-toggle').click()
+      await page.getByTestId('chat-context-section-used-toggle').click()
+
+      await expect(page.getByTestId('chat-context-item-file'))
+        .toBeVisible()
       await expect(page.getByTestId('chat-context-item-file'))
         .toContainText('report.pdf')
 
@@ -159,6 +194,56 @@ test.describe('chat context panel', () => {
       await expect(source).toHaveAttribute('href', 'https://example.com/a')
       await expect(source).toHaveAttribute('target', '_blank')
       await expect(source).toHaveAttribute('rel', 'noopener noreferrer')
+    })
+
+  test('caps an open section at a third of the viewport when docked',
+    async ({ page }) => {
+      await openChatWithContext(page, (slug) => {
+        return createManySourcesFixture(slug, 60)
+      })
+      await openContextPanel(page)
+
+      const toggle = page.getByTestId('chat-context-section-used-toggle')
+
+      await expect(toggle).toContainText('60')
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+
+      const measured = await page.getByTestId('chat-context-section-used-body')
+        .evaluate((body) => {
+          const list = body.querySelector('ul')!
+
+          return {
+            bodyHeight: body.getBoundingClientRect().height,
+            viewportHeight: window.innerHeight,
+            listScrolls: list.scrollHeight > list.clientHeight,
+            listScrollWidth: list.scrollWidth,
+            listClientWidth: list.clientWidth,
+          }
+        })
+      const cap = Math.max(measured.viewportHeight * 0.33, 192)
+
+      expect(measured.bodyHeight).toBeLessThanOrEqual(cap + 1)
+      expect(measured.listScrolls).toBe(true)
+      expect(measured.listScrollWidth)
+        .toBeLessThanOrEqual(measured.listClientWidth)
+      await expect(page.getByTestId('chat-context-branch')).toBeInViewport()
+
+      const widths = await page.locator(CONTEXT_PANEL).evaluate((panel) => {
+        const debugButton = panel.querySelector(
+          '[data-testid="chat-context-debug-info"]',
+        )!
+
+        return {
+          scrollWidth: panel.scrollWidth,
+          clientWidth: panel.clientWidth,
+          panelRight: panel.getBoundingClientRect().right,
+          debugRight: debugButton.getBoundingClientRect().right,
+        }
+      })
+
+      expect(widths.scrollWidth).toBeLessThanOrEqual(widths.clientWidth)
+      expect(widths.debugRight).toBeLessThanOrEqual(widths.panelRight + 1)
     })
 
   test('shows Branch and Share in the panel header, and Share opens the '

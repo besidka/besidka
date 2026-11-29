@@ -370,6 +370,7 @@ export interface GoogleByoToolsInput {
   guard?: GoogleSendGuard
   logger: LoggerLike
   fetchImpl?: GmailRequestContext['fetchImpl']
+  expectedGoogleSubject?: string
 }
 
 function toolFailure(message: string, status: number) {
@@ -979,6 +980,9 @@ export async function buildGoogleByoTools(
           requiredScopes,
           ...(isGmailTool
             ? { requiredFeatureFlags: [GOOGLE_GMAIL_FEATURE_FLAG] }
+            : {}),
+          ...(input.expectedGoogleSubject
+            ? { expectedGoogleSubject: input.expectedGoogleSubject }
             : {}),
         },
         { db, kv, logger },

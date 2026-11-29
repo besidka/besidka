@@ -57,7 +57,10 @@
             v-for="feature in [group.feature, ...group.children]"
             :key="feature.key"
             class="flex items-start justify-between gap-4"
-            :class="{ 'border-t border-base-content/10 pt-4': feature.parent }"
+            :class="{
+              'border-t border-base-content/10 pt-4': feature.parent,
+              'opacity-60': getOffAncestors(feature).length > 0,
+            }"
             :data-testid="`labs-row-${feature.key}`"
           >
             <span class="grid min-w-0 gap-1">
@@ -90,7 +93,8 @@
                 {{ getLabsSpendNote(feature.spend) }}
               </span>
               <span
-                v-if="findBlockingParentTitle(feature)"
+                v-if="getOffAncestors(feature).length"
+                :id="`labs-parent-hint-${feature.key}`"
                 class="inline-flex items-center gap-1 text-xs text-base-content/60"
                 :data-testid="`labs-parent-hint-${feature.key}`"
               >
@@ -100,8 +104,28 @@
                   class="shrink-0"
                   aria-hidden="true"
                 />
-                Works once {{ findBlockingParentTitle(feature) }} is on
+                Turn on {{ describeOffAncestors(feature) }} first
               </span>
+              <div
+                v-if="isMissingOwnGoogleClient(feature)"
+                role="alert"
+                class="alert alert-warning alert-soft mt-2 text-sm"
+                data-testid="labs-google-byo-missing-client"
+              >
+                <Icon
+                  name="lucide:triangle-alert"
+                  size="16"
+                  class="shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  Your own Google client is not saved yet.
+                  <NuxtLink
+                    :to="GOOGLE_KEYS_TAB_PATH"
+                    class="link"
+                  >Add it in API Keys → Google</NuxtLink>
+                </span>
+              </div>
               <button
                 v-if="hasToolPermissions(feature)"
                 type="button"
@@ -137,8 +161,9 @@
               type="checkbox"
               class="toggle mt-1 shrink-0"
               :aria-labelledby="`labs-title-${feature.key}`"
-              :aria-describedby="`labs-description-${feature.key}`"
-              :checked="isOptedIn(feature)"
+              :aria-describedby="describedBy(feature)"
+              :checked="isChecked(feature)"
+              :disabled="getOffAncestors(feature).length > 0"
               :aria-busy="isSaving(feature.key)"
               :data-testid="`labs-toggle-${feature.key}`"
               @change="toggleOptIn(feature, $event)"
@@ -201,6 +226,8 @@
 import type { LabsFeature } from '#shared/types/features.d'
 import type { FeatureKeyKind } from '#shared/utils/features/registry'
 import { parseError } from 'evlog'
+import { GOOGLE_BYO_CLIENT_REMOVING_FLAGS } from '#shared/utils/google-byo'
+import { GOOGLE_KEYS_TAB_PATH } from '#shared/utils/google-connectors'
 import BesidkaToolPermissions from '~/components/Profile/BesidkaTools/Permissions.vue'
 import {
   BESIDKA_TOOL_PERMISSIONS_CONNECTORS_PATH,
@@ -209,6 +236,8 @@ import {
 } from '~/utils/besidka-tool-permissions'
 
 const BESIDKA_TOOLS_FEATURE_KEY = 'besidka-tools'
+const GOOGLE_BYO_FEATURE_KEY = 'google.byo'
+const GOOGLE_FEATURE_KEY_PREFIX = 'google.'
 
 definePageMeta({
   layout: 'profile',
@@ -226,6 +255,10 @@ const { data, status, refresh } = await useFetch(
   '/api/v1/profiles/features',
   { key: 'labs-features' },
 )
+const {
+  data: googleConnection,
+  refresh: refreshGoogleConnection,
+} = await useGoogleConnection()
 const { keyStatusForProvider } = useUserKeys()
 const { refreshFeatures } = useFeatures()
 const { setFeatureOptIn } = useFeatureOptIn()
@@ -258,20 +291,38 @@ function isSaving(flag: string): boolean {
   return savingFlags.value.includes(flag)
 }
 
-function findBlockingParentTitle(feature: LabsFeature): string | null {
-  if (!feature.parent) {
-    return null
+function getOffAncestors(feature: LabsFeature): LabsFeature[] {
+  return findOffAncestors(
+    feature,
+    data.value?.features ?? [],
+    isOptedIn,
+  )
+}
+
+function isChecked(feature: LabsFeature): boolean {
+  return isOptedIn(feature) && getOffAncestors(feature).length === 0
+}
+
+function describeOffAncestors(feature: LabsFeature): string {
+  return joinLabsTitles(getOffAncestors(feature).map((ancestor) => {
+    return ancestor.title
+  }))
+}
+
+function describedBy(feature: LabsFeature): string {
+  const descriptionId = `labs-description-${feature.key}`
+
+  if (!getOffAncestors(feature).length) {
+    return descriptionId
   }
 
-  const parent = data.value?.features.find((candidate) => {
-    return candidate.key === feature.parent
-  })
+  return `${descriptionId} labs-parent-hint-${feature.key}`
+}
 
-  if (!parent || isOptedIn(parent)) {
-    return null
-  }
-
-  return parent.title
+function isMissingOwnGoogleClient(feature: LabsFeature): boolean {
+  return feature.key === GOOGLE_BYO_FEATURE_KEY
+    && isChecked(feature)
+    && googleConnection.value?.byo?.hasClient === false
 }
 
 function hasToolPermissions(feature: LabsFeature): boolean {
@@ -345,14 +396,43 @@ function setOverride(flag: string, value: boolean | null) {
   optInOverrides.value = next
 }
 
+async function confirmOwnClientRemoval(
+  feature: LabsFeature,
+): Promise<boolean> {
+  if (
+    !GOOGLE_BYO_CLIENT_REMOVING_FLAGS.includes(feature.key)
+    || googleConnection.value?.byo?.hasClient !== true
+  ) {
+    return true
+  }
+
+  const result = await useConfirm({
+    text: `Turn off ${feature.title}?`,
+    subtitle: 'Your saved Google OAuth client will be deleted and Besidka '
+      + 'removes its access at Google. To use it again, you will enter the '
+      + 'client ID and secret again.',
+    alert: true,
+    actions: ['Turn off'],
+    labelDecline: 'Cancel',
+  })
+
+  return !!result
+}
+
 async function toggleOptIn(feature: LabsFeature, event: Event) {
-  if (isSaving(feature.key)) {
-    restoreCheckbox(event, isOptedIn(feature))
+  if (isSaving(feature.key) || getOffAncestors(feature).length > 0) {
+    restoreCheckbox(event, isChecked(feature))
 
     return
   }
 
-  const optedIn = !isOptedIn(feature)
+  const optedIn = !isChecked(feature)
+
+  if (!optedIn && !await confirmOwnClientRemoval(feature)) {
+    restoreCheckbox(event, true)
+
+    return
+  }
 
   savingFlags.value = [...savingFlags.value, feature.key]
   setOverride(feature.key, optedIn)
@@ -360,6 +440,10 @@ async function toggleOptIn(feature: LabsFeature, event: Event) {
   try {
     await setFeatureOptIn(feature.key, optedIn)
     await refresh()
+
+    if (feature.key.startsWith(GOOGLE_FEATURE_KEY_PREFIX)) {
+      await refreshGoogleConnection()
+    }
   } catch (exception) {
     const parsedException = parseError(exception)
 

@@ -254,6 +254,7 @@ export interface GoogleCalendarToolsInput {
   guard?: GoogleSendGuard
   logger: LoggerLike
   fetchImpl?: CalendarRequestContext['fetchImpl']
+  expectedGoogleSubject?: string
 }
 
 function toolFailure(message: string, status: number) {
@@ -703,6 +704,9 @@ export async function buildGoogleCalendarTools(
           clientMode: 'byo',
           requiredScopes,
           requiredFeatureFlags: [GOOGLE_CALENDAR_FEATURE_FLAG],
+          ...(input.expectedGoogleSubject
+            ? { expectedGoogleSubject: input.expectedGoogleSubject }
+            : {}),
         },
         { db, kv, logger },
       )

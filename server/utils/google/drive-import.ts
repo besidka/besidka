@@ -26,7 +26,6 @@ import type {
   DriveRequestStage,
 } from '#shared/utils/google-drive'
 import { GOOGLE_EXTERNAL_SOURCES } from '#shared/utils/google-data-policy'
-import { GOOGLE_SCOPES } from '#shared/utils/google-scopes'
 import {
   GOOGLE_FIRST_TAB_NOTE,
   GOOGLE_FIRST_TAB_UNKNOWN_COUNT_NOTE,
@@ -72,7 +71,11 @@ import type {
   SheetsRequestReserver,
 } from '~~/server/utils/google/sheets-rate-limit'
 import { readSpreadsheetMap } from '~~/server/utils/google/sheets-read'
-import { getGoogleAccessToken } from '~~/server/utils/google/tokens'
+import {
+  GOOGLE_DRIVE_PICKED_TOKEN,
+  getGoogleAccessToken,
+} from '~~/server/utils/google/tokens'
+import type { GoogleTokenSpec } from '~~/server/utils/google/tokens'
 import { isStorageFullError } from '~~/server/utils/storage/errors'
 
 type DbClient = ReturnType<typeof useDb>
@@ -83,6 +86,8 @@ const FAILURE_DETAILS_LOGGED_MAX = 5
 
 export const FRESH_PICK_RETRY_DELAYS_MS: readonly number[] = [500, 1000, 2000]
 export const FRESH_PICK_RETRY_BUDGET_MS = 6000
+
+const GATE_REFUSED_STATUS = 404
 
 export interface DriveImportInput {
   event: Pick<RequestEvent, 'context'>
@@ -96,6 +101,7 @@ export interface DriveImportInput {
   wait?: (milliseconds: number) => Promise<void>
   sheetsWallTimeMs?: number
   sheetsReserve?: SheetsRequestReserver
+  token?: GoogleTokenSpec
 }
 
 interface ItemContext {
@@ -766,18 +772,22 @@ type ItemToken
     | { status: 'unavailable' | 'reauthorize' }
 
 /**
- * A token for one item. A refresh that fails with a Google 5xx or a busy
- * lock (the token module throws, and changes nothing) fails only this item,
- * so copies already stored are still reported to the user.
+ * A token for one item, for `token` (Besidka's `drive.file` client unless a
+ * caller binds the own client). A refresh that fails with a Google 5xx or a
+ * busy lock (the token module throws, and changes nothing) fails only this
+ * item, so copies already stored are still reported to the user. The own
+ * client's gate refusing (a 404) asks for a reconnect instead, so a read
+ * bound to the own client never falls back to the stored copy.
  */
 async function readItemToken(
-  input: Pick<DriveImportInput, 'db' | 'kv' | 'userId' | 'logger'>,
+  input: Pick<DriveImportInput, 'db' | 'kv' | 'userId' | 'logger' | 'token'>,
 ): Promise<ItemToken> {
+  const spec = input.token ?? GOOGLE_DRIVE_PICKED_TOKEN
+
   try {
     const token = await getGoogleAccessToken({
+      ...spec,
       userId: input.userId,
-      clientMode: 'besidka',
-      requiredScopes: [GOOGLE_SCOPES.driveFile],
     }, { db: input.db, kv: input.kv, logger: input.logger })
 
     return token.status === 'ok'
@@ -793,7 +803,11 @@ async function readItemToken(
       },
     })
 
-    return { status: 'unavailable' }
+    const status = (exception as { status?: unknown }).status
+
+    return spec.clientMode === 'byo' && status === GATE_REFUSED_STATUS
+      ? { status: 'reauthorize' }
+      : { status: 'unavailable' }
   }
 }
 

@@ -71,7 +71,7 @@
       </p>
       <p
         v-if="group.warning"
-        class="-mt-2 flex items-start gap-1.5 px-4 pb-3 text-xs text-base-content/80"
+        class="-mt-2 flex items-start gap-1.5 pl-4 pr-9 pb-3 text-xs text-base-content/80"
         :data-testid="`tool-permissions-group-warning-${group.id}`"
       >
         <Icon

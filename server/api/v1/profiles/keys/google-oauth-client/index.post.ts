@@ -10,11 +10,13 @@ import {
 import { readConnectorBody } from '~~/server/utils/connectors/body'
 import { requireGoogleByoAccess } from '~~/server/utils/google/byo-access'
 import {
-  isGoogleByoClientReplacement,
+  hasStoredGoogleByoClient,
+  isGoogleByoClientChange,
   saveGoogleByoClient,
 } from '~~/server/utils/google/byo-client'
 import { isBesidkaGoogleClientId } from '~~/server/utils/google/client'
 import { disconnectGoogleConnection } from '~~/server/utils/google/connection'
+import { readGoogleConnection } from '~~/server/utils/google/store'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
 const bodySchema = z.object({
@@ -57,10 +59,11 @@ function besidkaClientRefused() {
  * `google.byo` only) as one encrypted `keys` row of the
  * `google-oauth-client` kind. Besidka's own sign-in or Drive client is
  * refused. The secret is write-only: the answer only says it was saved.
- * Saving a different client id first ends the connection made with the old
- * client (revoke, tokens cleared), because its refresh token belongs to
- * that client; a new secret for the same client keeps the connection.
- * Neither value is logged or echoed in an error.
+ * Saving a different client id or a different secret first ends the
+ * connection made with the old client (revoke, tokens cleared, Always allow
+ * grants back to Needs approval); so does saving a client while no client
+ * is stored but an own-client connection row is left; saving the same pair
+ * again changes nothing. Neither value is logged or echoed in an error.
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireGoogleByoAccess(event, {
@@ -83,14 +86,17 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const logger = useRequestLogger(event)
-  const isReplacement = await isGoogleByoClientReplacement(
-    db,
-    userId,
-    body.clientId,
-  )
+  const credentials = {
+    clientId: body.clientId,
+    clientSecret: body.clientSecret,
+  }
+  const isChange = await isGoogleByoClientChange(db, userId, credentials)
+  const hasConnectionWithoutClient = !isChange
+    && !await hasStoredGoogleByoClient(db, userId)
+    && !!await readGoogleConnection(db, userId, 'byo')
   let connectionEnded = false
 
-  if (isReplacement) {
+  if (isChange || hasConnectionWithoutClient) {
     const disconnection = await disconnectGoogleConnection({
       db,
       userId,
@@ -101,16 +107,13 @@ export default defineEventHandler(async (event) => {
     connectionEnded = disconnection.disconnected
   }
 
-  await saveGoogleByoClient(db, userId, {
-    clientId: body.clientId,
-    clientSecret: body.clientSecret,
-  })
+  await saveGoogleByoClient(db, userId, credentials)
 
   logger.set({
     attributes: {
       google: {
         byoClient: 'saved',
-        clientReplaced: isReplacement,
+        clientReplaced: isChange,
         connectionEnded,
       },
     },

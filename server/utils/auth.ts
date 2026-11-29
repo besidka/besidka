@@ -17,7 +17,7 @@ import {
 import { mcp } from '@better-auth/mcp'
 import { passkey } from '@better-auth/passkey'
 import { jwtVerify } from 'jose'
-import { log } from 'evlog'
+import { log, useLogger } from 'evlog'
 import type {
   ModuleOptions,
 } from '~~/modules/cookie-consent/src/runtime/types/module'
@@ -63,7 +63,12 @@ import {
   getRelyingPartyId,
   isSecureBaseUrl,
 } from './auth-hosts'
+import {
+  appendBetterAuthLog,
+  sanitizeBetterAuthLog,
+} from '~~/server/utils/auth-logging'
 import { createSettledInstanceCache } from '~~/server/utils/auth-instance'
+import { withAuthSmokeBypass } from '~~/server/utils/auth-smoke-bypass'
 import { buildAuthRateLimitCustomRules } from '~~/server/utils/auth-rate-limit'
 
 type ServerAuth = ReturnType<typeof createAuth>
@@ -312,6 +317,14 @@ function isPreferencesConsentGranted(
   )
 }
 
+function findRequestLogger() {
+  try {
+    return useLogger(useEvent())
+  } catch {
+    return null
+  }
+}
+
 function createAuth() {
   const config = useRuntimeConfig()
   const db = useDb()
@@ -382,7 +395,7 @@ function createAuth() {
   ]
 
   if (captchaOptions) {
-    plugins.push(captcha(captchaOptions))
+    plugins.push(withAuthSmokeBypass(captcha(captchaOptions), config))
   }
 
   return betterAuth({
@@ -393,6 +406,20 @@ function createAuth() {
       usePlural: true,
     }),
     disabledPaths: DISABLED_AUTH_PATHS,
+    logger: {
+      log(level, message, ...args) {
+        const entry = sanitizeBetterAuthLog(level, message, args)
+        const requestLogger = findRequestLogger()
+
+        if (!requestLogger) {
+          log.warn({ attributes: { betterAuth: [entry] } })
+
+          return
+        }
+
+        appendBetterAuthLog(requestLogger, entry)
+      },
+    },
     secondaryStorage: createAuthSecondaryStorage(kv, dataKey),
     baseURL: {
       allowedHosts,

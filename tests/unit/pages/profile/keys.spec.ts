@@ -1,6 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount } from '@vue/test-utils'
-import { computed, reactive } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import KeysPage from '../../../../app/pages/profile/keys.vue'
 
@@ -43,6 +43,8 @@ class FakeResizeObserver {
     this.record.disconnected = true
   }
 }
+
+const lateGoogleByo = ref<boolean>(false)
 
 const keyState = reactive<{
   hasAnyKey: boolean
@@ -95,7 +97,7 @@ mockNuxtImport('useGoogleConnection', () => {
       connection: mocks.googleConnected ? { status: 'active' } : null,
       canConnect: mocks.googleDriveActive,
       dedicatedClient: false,
-      byo: mocks.googleByo
+      byo: mocks.googleByo || lateGoogleByo.value
         ? {
           canManage: false,
           redirectUri: null,
@@ -204,6 +206,7 @@ describe('profile keys page', () => {
     mocks.connectorsActive = false
     mocks.googleConnected = false
     mocks.googleByo = false
+    lateGoogleByo.value = false
     mocks.expandCard = {}
     mocks.openAtMount = {}
     mocks.resizeObservers = []
@@ -441,6 +444,53 @@ describe('profile keys page', () => {
       expect(wrapper.get('[data-testid="key-tab-google"]').classes())
         .toContain('tab-active')
     })
+
+  describe('a Google tab that appears after the page is set up', () => {
+    it('opens the requested tab once the status brings it', async () => {
+      mockRoute.query = { tab: 'google' }
+
+      const wrapper = await mountPage()
+
+      expect(wrapper.find('[data-testid="key-tab-google"]').exists())
+        .toBe(false)
+      expect(wrapper.get('[data-testid="key-tab-providers"]').classes())
+        .toContain('tab-active')
+
+      lateGoogleByo.value = true
+      await nextTick()
+
+      expect(wrapper.get('[data-testid="key-tab-google"]').classes())
+        .toContain('tab-active')
+      expect(wrapper.get('[data-testid="key-tab-providers"]').classes())
+        .not.toContain('tab-active')
+    })
+
+    it('leaves the tab alone when the user picked another one first',
+      async () => {
+        mockRoute.query = { tab: 'google' }
+
+        const wrapper = await mountPage()
+
+        await wrapper.get('[data-testid="key-tab-search"]').trigger('click')
+        lateGoogleByo.value = true
+        await nextTick()
+
+        expect(wrapper.get('[data-testid="key-tab-search"]').classes())
+          .toContain('tab-active')
+        expect(wrapper.get('[data-testid="key-tab-google"]').classes())
+          .not.toContain('tab-active')
+      })
+
+    it('does not switch tabs when none is requested', async () => {
+      const wrapper = await mountPage()
+
+      lateGoogleByo.value = true
+      await nextTick()
+
+      expect(wrapper.get('[data-testid="key-tab-providers"]').classes())
+        .toContain('tab-active')
+    })
+  })
 
   it('adds the Google tab last and opens it for tab=google', async () => {
     mocks.googleDriveActive = true

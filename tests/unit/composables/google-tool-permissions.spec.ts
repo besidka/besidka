@@ -17,9 +17,10 @@ interface Row {
   name: string
   service: 'drive' | 'gmail' | 'calendar'
   mode: 'blocked' | 'ask' | 'allow'
+  alwaysAllowable: boolean
 }
 
-const data = ref<{ tools: Row[] } | null>(null)
+const data = ref<{ tools: Row[], ownDriveClient?: string } | null>(null)
 const status = ref<string>('success')
 const fetchError = ref<unknown>(null)
 
@@ -41,9 +42,19 @@ const LIST_EVENTS = 'google__calendar_list_events'
 function seed() {
   data.value = {
     tools: [
-      { name: SEARCH, service: 'gmail', mode: 'ask' },
-      { name: READ_THREAD, service: 'gmail', mode: 'ask' },
-      { name: LIST_EVENTS, service: 'calendar', mode: 'ask' },
+      { name: SEARCH, service: 'gmail', mode: 'ask', alwaysAllowable: true },
+      {
+        name: READ_THREAD,
+        service: 'gmail',
+        mode: 'ask',
+        alwaysAllowable: true,
+      },
+      {
+        name: LIST_EVENTS,
+        service: 'calendar',
+        mode: 'ask',
+        alwaysAllowable: true,
+      },
     ],
   }
 }
@@ -106,9 +117,24 @@ describe('useGoogleToolPermissions', () => {
 
       pending.resolve({
         tools: [
-          { name: SEARCH, service: 'gmail', mode: 'blocked' },
-          { name: READ_THREAD, service: 'gmail', mode: 'ask' },
-          { name: LIST_EVENTS, service: 'calendar', mode: 'ask' },
+          {
+            name: SEARCH,
+            service: 'gmail',
+            mode: 'blocked',
+            alwaysAllowable: true,
+          },
+          {
+            name: READ_THREAD,
+            service: 'gmail',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
+          {
+            name: LIST_EVENTS,
+            service: 'calendar',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
         ],
       })
       await saving
@@ -165,7 +191,12 @@ describe('useGoogleToolPermissions', () => {
   it('announces a saved change with the tool title and the mode label',
     async () => {
       mocks.fetch.mockResolvedValueOnce({
-        tools: [{ name: SEARCH, service: 'gmail', mode: 'blocked' }],
+        tools: [{
+          name: SEARCH,
+          service: 'gmail',
+          mode: 'blocked',
+          alwaysAllowable: true,
+        }],
       })
 
       const { save, announcement } = useGoogleToolPermissions()
@@ -175,7 +206,12 @@ describe('useGoogleToolPermissions', () => {
       expect(announcement.value).toBe('Search your Gmail: Blocked.')
 
       mocks.fetch.mockResolvedValueOnce({
-        tools: [{ name: SEARCH, service: 'gmail', mode: 'ask' }],
+        tools: [{
+          name: SEARCH,
+          service: 'gmail',
+          mode: 'ask',
+          alwaysAllowable: true,
+        }],
       })
       await save({ tool: SEARCH }, 'ask')
 
@@ -219,18 +255,43 @@ describe('useGoogleToolPermissions', () => {
 
     second.resolve({
       tools: [
-        { name: SEARCH, service: 'gmail', mode: 'ask' },
-        { name: READ_THREAD, service: 'gmail', mode: 'ask' },
-        { name: LIST_EVENTS, service: 'calendar', mode: 'ask' },
+        { name: SEARCH, service: 'gmail', mode: 'ask', alwaysAllowable: true },
+        {
+          name: READ_THREAD,
+          service: 'gmail',
+          mode: 'ask',
+          alwaysAllowable: true,
+        },
+        {
+          name: LIST_EVENTS,
+          service: 'calendar',
+          mode: 'ask',
+          alwaysAllowable: true,
+        },
       ],
     })
     await savingSecond
 
     first.resolve({
       tools: [
-        { name: SEARCH, service: 'gmail', mode: 'blocked' },
-        { name: READ_THREAD, service: 'gmail', mode: 'ask' },
-        { name: LIST_EVENTS, service: 'calendar', mode: 'ask' },
+        {
+          name: SEARCH,
+          service: 'gmail',
+          mode: 'blocked',
+          alwaysAllowable: true,
+        },
+        {
+          name: READ_THREAD,
+          service: 'gmail',
+          mode: 'ask',
+          alwaysAllowable: true,
+        },
+        {
+          name: LIST_EVENTS,
+          service: 'calendar',
+          mode: 'ask',
+          alwaysAllowable: true,
+        },
       ],
     })
     await savingFirst
@@ -254,9 +315,24 @@ describe('useGoogleToolPermissions', () => {
 
     first.resolve({
       tools: [
-        { name: SEARCH, service: 'gmail', mode: 'blocked' },
-        { name: READ_THREAD, service: 'gmail', mode: 'ask' },
-        { name: LIST_EVENTS, service: 'calendar', mode: 'ask' },
+        {
+          name: SEARCH,
+          service: 'gmail',
+          mode: 'blocked',
+          alwaysAllowable: true,
+        },
+        {
+          name: READ_THREAD,
+          service: 'gmail',
+          mode: 'ask',
+          alwaysAllowable: true,
+        },
+        {
+          name: LIST_EVENTS,
+          service: 'calendar',
+          mode: 'ask',
+          alwaysAllowable: true,
+        },
       ],
     })
     await savingFirst
@@ -265,9 +341,19 @@ describe('useGoogleToolPermissions', () => {
 
     second.resolve({
       tools: [
-        { name: SEARCH, service: 'gmail', mode: 'ask' },
-        { name: READ_THREAD, service: 'gmail', mode: 'ask' },
-        { name: LIST_EVENTS, service: 'calendar', mode: 'ask' },
+        { name: SEARCH, service: 'gmail', mode: 'ask', alwaysAllowable: true },
+        {
+          name: READ_THREAD,
+          service: 'gmail',
+          mode: 'ask',
+          alwaysAllowable: true,
+        },
+        {
+          name: LIST_EVENTS,
+          service: 'calendar',
+          mode: 'ask',
+          alwaysAllowable: true,
+        },
       ],
     })
     await savingSecond
@@ -289,9 +375,24 @@ describe('useGoogleToolPermissions', () => {
 
       first.resolve({
         tools: [
-          { name: SEARCH, service: 'gmail', mode: 'blocked' },
-          { name: READ_THREAD, service: 'gmail', mode: 'ask' },
-          { name: LIST_EVENTS, service: 'calendar', mode: 'ask' },
+          {
+            name: SEARCH,
+            service: 'gmail',
+            mode: 'blocked',
+            alwaysAllowable: true,
+          },
+          {
+            name: READ_THREAD,
+            service: 'gmail',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
+          {
+            name: LIST_EVENTS,
+            service: 'calendar',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
         ],
       })
       await savingFirst
@@ -309,10 +410,30 @@ describe('useGoogleToolPermissions', () => {
     async () => {
       data.value = {
         tools: [
-          { name: SEARCH, service: 'gmail', mode: 'ask' },
-          { name: READ_THREAD, service: 'gmail', mode: 'ask' },
-          { name: 'google__gmail_create_draft', service: 'gmail', mode: 'ask' },
-          { name: LIST_EVENTS, service: 'calendar', mode: 'ask' },
+          {
+            name: SEARCH,
+            service: 'gmail',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
+          {
+            name: READ_THREAD,
+            service: 'gmail',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
+          {
+            name: 'google__gmail_create_draft',
+            service: 'gmail',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
+          {
+            name: LIST_EVENTS,
+            service: 'calendar',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
         ],
       }
 
@@ -343,10 +464,30 @@ describe('useGoogleToolPermissions', () => {
 
       pending.resolve({
         tools: [
-          { name: SEARCH, service: 'gmail', mode: 'blocked' },
-          { name: READ_THREAD, service: 'gmail', mode: 'blocked' },
-          { name: 'google__gmail_create_draft', service: 'gmail', mode: 'ask' },
-          { name: LIST_EVENTS, service: 'calendar', mode: 'ask' },
+          {
+            name: SEARCH,
+            service: 'gmail',
+            mode: 'blocked',
+            alwaysAllowable: true,
+          },
+          {
+            name: READ_THREAD,
+            service: 'gmail',
+            mode: 'blocked',
+            alwaysAllowable: true,
+          },
+          {
+            name: 'google__gmail_create_draft',
+            service: 'gmail',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
+          {
+            name: LIST_EVENTS,
+            service: 'calendar',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
         ],
       })
       await saving
@@ -374,9 +515,24 @@ describe('useGoogleToolPermissions', () => {
 
       pending.resolve({
         tools: [
-          { name: SEARCH, service: 'gmail', mode: 'allow' },
-          { name: READ_THREAD, service: 'gmail', mode: 'ask' },
-          { name: LIST_EVENTS, service: 'calendar', mode: 'ask' },
+          {
+            name: SEARCH,
+            service: 'gmail',
+            mode: 'allow',
+            alwaysAllowable: true,
+          },
+          {
+            name: READ_THREAD,
+            service: 'gmail',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
+          {
+            name: LIST_EVENTS,
+            service: 'calendar',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
         ],
         unchanged: [],
       })
@@ -391,10 +547,30 @@ describe('useGoogleToolPermissions', () => {
     + 'take it, and says how many stayed as they were', async () => {
     data.value = {
       tools: [
-        { name: 'google__drive_list_picked', service: 'drive', mode: 'ask' },
-        { name: 'google__drive_read_file', service: 'drive', mode: 'ask' },
-        { name: 'google__drive_search', service: 'drive', mode: 'ask' },
-        { name: 'google__drive_list_folder', service: 'drive', mode: 'ask' },
+        {
+          name: 'google__drive_list_picked',
+          service: 'drive',
+          mode: 'ask',
+          alwaysAllowable: false,
+        },
+        {
+          name: 'google__drive_read_file',
+          service: 'drive',
+          mode: 'ask',
+          alwaysAllowable: false,
+        },
+        {
+          name: 'google__drive_search',
+          service: 'drive',
+          mode: 'ask',
+          alwaysAllowable: true,
+        },
+        {
+          name: 'google__drive_list_folder',
+          service: 'drive',
+          mode: 'ask',
+          alwaysAllowable: true,
+        },
       ],
     }
 
@@ -414,10 +590,30 @@ describe('useGoogleToolPermissions', () => {
 
     pending.resolve({
       tools: [
-        { name: 'google__drive_list_picked', service: 'drive', mode: 'ask' },
-        { name: 'google__drive_read_file', service: 'drive', mode: 'ask' },
-        { name: 'google__drive_search', service: 'drive', mode: 'allow' },
-        { name: 'google__drive_list_folder', service: 'drive', mode: 'allow' },
+        {
+          name: 'google__drive_list_picked',
+          service: 'drive',
+          mode: 'ask',
+          alwaysAllowable: false,
+        },
+        {
+          name: 'google__drive_read_file',
+          service: 'drive',
+          mode: 'ask',
+          alwaysAllowable: false,
+        },
+        {
+          name: 'google__drive_search',
+          service: 'drive',
+          mode: 'allow',
+          alwaysAllowable: true,
+        },
+        {
+          name: 'google__drive_list_folder',
+          service: 'drive',
+          mode: 'allow',
+          alwaysAllowable: true,
+        },
       ],
       unchanged: ['google__drive_list_picked', 'google__drive_read_file'],
     })
@@ -425,6 +621,86 @@ describe('useGoogleToolPermissions', () => {
 
     expect(announcement.value)
       .toBe('Drive read tools: Always allow. 2 stayed as they were.')
+  })
+
+  it('takes Always allow for a picked-file tool only when the server says '
+    + 'the own client runs it', async () => {
+    data.value = {
+      tools: [
+        {
+          name: 'google__drive_list_picked',
+          service: 'drive',
+          mode: 'ask',
+          alwaysAllowable: true,
+        },
+        {
+          name: 'google__drive_save_file',
+          service: 'drive',
+          mode: 'ask',
+          alwaysAllowable: false,
+        },
+      ],
+      ownDriveClient: 'usable',
+    }
+
+    const pending = deferred<{
+      tools: Row[]
+      ownDriveClient: string
+      unchanged: string[]
+    }>()
+
+    mocks.fetch.mockReturnValueOnce(pending.promise)
+
+    const { tools, save, ownDriveClient } = useGoogleToolPermissions()
+    const saving = save({ service: 'drive' }, 'allow')
+
+    expect(modesOf(tools.value)).toEqual({
+      google__drive_list_picked: 'allow',
+      google__drive_save_file: 'ask',
+    })
+
+    pending.resolve({
+      tools: [
+        {
+          name: 'google__drive_list_picked',
+          service: 'drive',
+          mode: 'allow',
+          alwaysAllowable: true,
+        },
+        {
+          name: 'google__drive_save_file',
+          service: 'drive',
+          mode: 'ask',
+          alwaysAllowable: false,
+        },
+      ],
+      ownDriveClient: 'usable',
+      unchanged: ['google__drive_save_file'],
+    })
+    await saving
+
+    expect(ownDriveClient.value).toBe('usable')
+  })
+
+  it('keeps the reason the server gives after a save', async () => {
+    data.value = { ...data.value!, ownDriveClient: 'other-account' }
+    mocks.fetch.mockResolvedValueOnce({
+      tools: data.value.tools,
+      ownDriveClient: 'other-account',
+      unchanged: [],
+    })
+
+    const { save, ownDriveClient } = useGoogleToolPermissions()
+
+    await save({ tool: SEARCH }, 'blocked')
+
+    expect(ownDriveClient.value).toBe('other-account')
+  })
+
+  it('reads a missing reason as not available', () => {
+    const { ownDriveClient } = useGoogleToolPermissions()
+
+    expect(ownDriveClient.value).toBe('not-available')
   })
 
   it('rolls every tool of a failed group back together', async () => {
@@ -457,8 +733,18 @@ describe('useGoogleToolPermissions', () => {
       ) => ({
         tools: [
           { name: SEARCH, service: 'gmail', mode: init.body.mode },
-          { name: READ_THREAD, service: 'gmail', mode: 'ask' },
-          { name: LIST_EVENTS, service: 'calendar', mode: 'ask' },
+          {
+            name: READ_THREAD,
+            service: 'gmail',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
+          {
+            name: LIST_EVENTS,
+            service: 'calendar',
+            mode: 'ask',
+            alwaysAllowable: true,
+          },
         ],
       }))
 

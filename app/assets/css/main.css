@@ -172,9 +172,13 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   }
 
   body {
-    @apply overflow-hidden w-full h-screen font-display;
+    @apply overflow-hidden w-full font-display;
     position: relative;
     width: 100%;
+    height: 100%;
+  }
+
+  #__nuxt {
     height: 100%;
   }
 
@@ -206,6 +210,12 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
 
   :where(.textarea) {
     border-radius: var(--radius-box);
+  }
+
+  :where(.tabs-box) {
+    border-radius: calc(
+      var(--radius-field) + min(.25rem, var(--tabs-box-radius))
+    );
   }
 
   .tooltip::before {

@@ -1,7 +1,6 @@
 import { createError } from 'evlog'
 import { defineEventHandler } from 'nuxt/server'
-import { deleteGoogleByoClient } from '~~/server/utils/google/byo-client'
-import { disconnectGoogleConnection } from '~~/server/utils/google/connection'
+import { removeGoogleByoClient } from '~~/server/utils/google/connection'
 import { requireGoogleAccess } from '~~/server/utils/google/route'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
@@ -11,10 +10,13 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
  * `google.byo`, like Disconnect: a former admin can always remove the
  * secret they left behind. A connection made with the client ends first,
  * exactly like Disconnect: the grant is revoked at Google (best effort;
- * revoking needs no client secret), the tokens are cleared and the
- * access-ended cleanup runs. If the connection cannot even be read, the
- * request fails and nothing is deleted, so no live token is ever left
- * without its client.
+ * revoking needs no client secret), the tokens are cleared, Always
+ * allow grants go back to Needs approval and the access-ended cleanup
+ * runs, even when no connection row exists. If the connection cannot
+ * even be read, the request fails and nothing is deleted, so no live
+ * token is ever left without its client. If the last Always allow clear
+ * fails, the request fails too, after the client is already deleted; a
+ * retry clears again and answers 404.
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireGoogleAccess(event, {
@@ -24,26 +26,20 @@ export default defineEventHandler(async (event) => {
   })
   const db = useDb()
   const logger = useRequestLogger(event)
-  const disconnection = await disconnectGoogleConnection({
-    db,
-    userId,
-    clientMode: 'byo',
-    logger,
-  })
-  const deleted = await deleteGoogleByoClient(db, userId)
+  const removal = await removeGoogleByoClient({ db, userId, logger })
 
   logger.set({
     attributes: {
       google: {
-        byoClient: deleted ? 'deleted' : 'missing',
-        connectionEnded: disconnection.disconnected,
+        byoClient: removal.deleted ? 'deleted' : 'missing',
+        connectionEnded: removal.connectionEnded,
       },
     },
   })
 
   event.res.headers.set('cache-control', 'no-store')
 
-  if (!deleted && !disconnection.disconnected) {
+  if (!removal.deleted && !removal.connectionEnded) {
     throw createError({
       message: 'No Google OAuth client is saved',
       status: 404,
@@ -53,8 +49,8 @@ export default defineEventHandler(async (event) => {
   }
 
   return {
-    deleted,
-    connectionEnded: disconnection.disconnected,
-    revoked: disconnection.revoked,
+    deleted: removal.deleted,
+    connectionEnded: removal.connectionEnded,
+    revoked: removal.revoked,
   }
 })

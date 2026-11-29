@@ -38,6 +38,16 @@ updates for `bun`. Do not propose or start a Bun migration, and do not add
 reopen it only when a "Revisit when" condition in
 `docs/pnpm-to-bun-evaluation.md` is met, and say which one.
 
+## Sign-in critical dependencies
+
+`better-auth` and `@better-auth/*`, and the request layer (`nuxt` with
+`@nuxt/kit`, `nitropack`, `h3`, `wrangler`), are never upgraded in a batch with
+unrelated packages. A hand-made batch splits: `pnpm update` with these
+excluded for the rest, a separate PR for these. Their PR shows the auth tests green and a manual
+Google, GitHub and email sign-in on the PR preview. Nuxt 4.6.4 broke OAuth
+sign-in for a week (2026-11-21 to 2026-11-28) behind a green CI. See
+`docs/auth-dependency-policy.md`.
+
 ## Commands
 
 ```bash
@@ -313,7 +323,10 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   the iOS 26 drift, pinch-zoom guard), the inline `bottom` lift and the
   keyboard-open class matrix, the scroll spacer inset, why not
   `interactive-widget` or the VirtualKeyboard API, the deferred focus-pan
-  suppression, and the iOS Simulator verification recipe
+  suppression, the out-of-scope round trip strip in the installed web app
+  (BES-481: `svh` frozen after OAuth, the `max(100svh, 100%)` shell, the
+  iOS-only `viewport-fit` meta nudge for a stale bfcache restore), and the
+  iOS Simulator verification recipe
 - `docs/chats/documents-spec-package.md` - `@besidka/doc-renderer` (D-2,
   BES-282): the versioned JSON spec, `render()`, `validate()` and the
   provenance stamp for PDF, DOCX, PPTX and XLSX; subpath exports and weights,
@@ -527,6 +540,13 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   curated-id-driven join can't pull in junk/legacy/open-weights models;
   the `EXEMPT_IDS` hard-fail behavior; DB-persisted cross-device favorites;
   owner action items and known trade-offs
+- `docs/postmortems/2026-11-21-postmortem-social-sign-in-redirect-uri.md` -
+  Google and GitHub sign-in broken for a week (BES-489): Nuxt 4.6.4 reports
+  every `event.req.url` on Workers as http, so Better Auth built an http
+  `redirect_uri` for the code exchange (`redirect_uri_mismatch`, shown as
+  `invalid_code`); give Better Auth `resolveAuthRequest(event)`, never the raw
+  `event.req`; why `baseURL.protocol` must stay `auto` (an https pin renames
+  every cookie); the callback outcome logging and the Axiom monitor
 - `docs/auth-security.md` - Turnstile captcha (Better Auth's `captcha`
   plugin), hardened per-endpoint rate limits (including the inert
   `/revoke-session` row), two-factor authentication (TOTP + encrypted
@@ -1014,6 +1034,16 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   version held, the version blocked, the concrete error or upstream issue, what
   unblocks each, the matching `ignore` entries in `.github/dependabot.yml`, and
   the rule to remove the ignore entry in the same PR that does the upgrade
+- `docs/auth-dependency-policy.md` - Sign-in critical dependencies (BES-490,
+  after the BES-489 incident of 2026-11-21 to 2026-11-28, when a hand-made
+  batch that bumped Nuxt 4.6.4 and `better-auth` together broke Google and
+  GitHub sign-in behind a green CI): which packages are critical (the Better
+  Auth family, the request layer `nuxt`, `nitropack`, `h3`, and `wrangler`),
+  the rule that they never share a PR with unrelated packages, the evidence a
+  PR must show (the auth test suite and a manual Google, GitHub and email
+  sign-in on the PR preview), how a hand-made batch splits, and the matching
+  `better-auth` and `request-layer` groups with `exclude-patterns` in
+  `.github/dependabot.yml`
 - `docs/security-audit-2026-10.md` - The 2026-10-24 security-audit skill run
   (source-only, standard profile, 21 leads + 2 rejected): the table of fixes
   (Better Auth rate limit and reset revocation, MDC directive-prop stripping,
@@ -1352,6 +1382,7 @@ Files are stored in Cloudflare R2 with metadata in D1. Key components:
 - ESLint with `@stylistic` plugin enforces 2-space indentation, no semicolons, single quotes
 - Max line length: 80 characters (imports, URLs, strings exempt)
 - Textareas get the box radius globally from `main.css` (`:where(.textarea)`), because the theme's `--radius-field: 2rem` would make them pills; do not add `rounded-*` to a `.textarea` to undo the pill shape.
+- Box tabs (`tabs tabs-box`) get a pill radius globally from `main.css` (`:where(.tabs-box)`): daisyUI derives the box radius from `--tab-height`, which is wrong when a tab is taller (`min-h-11` touch targets), so the rule lets the browser clamp the radius to half the real box height. Keep every `tabs-box` on one row (`flex-nowrap` when it can overflow) and do not set a `rounded-*` on it to fix the curve.
 - When line length limit requires breaking single-line statements, use explicit braces:
   ```typescript
   // Correct - explicit braces when breaking lines

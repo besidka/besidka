@@ -331,6 +331,7 @@ test('attaches an artifact from the picker, shows a tile, sends it and '
 
   const inputs = page.getByTestId('chat-context-section-inputs')
 
+  await inputs.getByTestId('chat-context-section-inputs-toggle').click()
   await expect(inputs.getByTestId('chat-context-item-artifact'))
     .toContainText(QUIZ_TITLE)
 })

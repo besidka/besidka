@@ -26,7 +26,7 @@
       :aria-label="tab.label"
       :title="tab.label"
       :data-testid="`key-tab-${tab.id}`"
-      @click="activeTab = tab.id"
+      @click="selectTab(tab.id)"
     >
       <Icon
         :name="tab.icon"
@@ -355,12 +355,35 @@ function resolveRequestedTab(): string | null {
 const requestedProviderTarget = resolveRequestedProviderTarget()
 const requestedProviderId = requestedProviderTarget?.id ?? null
 const requestedTab = resolveRequestedTab()
-const hasExplicitTarget = !!requestedProviderTarget || !!requestedTab
+const hasExplicitTarget = !!requestedProviderTarget
+  || !!requestedTab
+  || route.query.tab === googleTabId
 
 const activeTab = shallowRef<string>(
   requestedProviderTarget?.tab ?? requestedTab ?? providersTabId,
 )
 const expandedProviderId = shallowRef<string | null>(requestedProviderId)
+const hasPickedTab = shallowRef<boolean>(false)
+
+function selectTab(tabId: string) {
+  hasPickedTab.value = true
+  activeTab.value = tabId
+}
+
+watch(tabIds, (ids) => {
+  const tabParam = route.query.tab
+
+  if (
+    hasPickedTab.value
+    || requestedProviderTarget
+    || typeof tabParam !== 'string'
+    || !ids.includes(tabParam)
+  ) {
+    return
+  }
+
+  activeTab.value = tabParam
+})
 
 const itemElements = new Map<string, HTMLElement>()
 

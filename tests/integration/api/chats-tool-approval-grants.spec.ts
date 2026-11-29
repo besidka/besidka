@@ -21,7 +21,17 @@ const ORIGIN = 'https://besidka.com'
 
 const mocks = vi.hoisted(() => ({
   flags: new Set<string>(['connectors', 'tool-approvals']),
+  byoVerdict: 'allowed' as string,
 }))
+
+vi.mock('~~/server/utils/google/byo-access', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/google/byo-access')
+    >(),
+    checkGoogleByoAccess: async () => mocks.byoVerdict,
+  }
+})
 
 vi.mock('~~/server/utils/custom-db-types', async () => {
   const { skillPublicIdMockFactory } = await import(
@@ -78,6 +88,10 @@ describe('chat tool approval grant routes', () => {
   let userId: number
   let chat: { id: string, slug: string }
   let sessionUserId: number
+
+  beforeEach(() => {
+    mocks.byoVerdict = 'allowed'
+  })
   let connectorId: string
 
   const listPath = '~~/server/api/v1/chats/[slug]/tool-approvals/index.get'
@@ -303,6 +317,45 @@ describe('chat tool approval grant routes', () => {
 
     expect(always(await call(listPath)))
       .toEqual(['google__calendar_create_event'])
+  })
+
+  it('lists a picked-file Drive tool set to Always allow only while the own '
+    + 'client runs it', async () => {
+    const pickedAlways = async () => {
+      return (await call(listPath)).grants
+        .filter((grant: Record<string, unknown>) => {
+          return grant.source === 'google' && grant.scope === 'always'
+        })
+        .map((grant: Record<string, unknown>) => grant.toolName)
+    }
+
+    await testDb.db.insert(schema.besidkaToolPermissions).values({
+      userId,
+      toolName: 'google__drive_read_file',
+      mode: 'allow',
+    })
+    await testDb.db.insert(schema.googleConnections).values([
+      {
+        userId,
+        clientMode: 'besidka',
+        grantedScopes: ['https://www.googleapis.com/auth/drive.file'],
+        googleSubject: 'subject-1',
+        status: 'active',
+      },
+      {
+        userId,
+        clientMode: 'byo',
+        grantedScopes: ['https://www.googleapis.com/auth/drive.readonly'],
+        googleSubject: 'subject-1',
+        status: 'active',
+      },
+    ])
+
+    expect(await pickedAlways()).toEqual(['google__drive_read_file'])
+
+    mocks.byoVerdict = 'flag-off'
+
+    expect(await pickedAlways()).toEqual([])
   })
 
   it('resets only the chat grants and keeps the connector on', async () => {

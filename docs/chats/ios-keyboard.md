@@ -334,6 +334,139 @@ grounds that a `scrollY` correction would break scrolled pages. It does not:
 only the part of `offsetTop` beyond `scrollY` is treated as a pan, and a
 scrolled window with an `offsetTop` of 0 adds nothing.
 
+## Out-of-scope round trip in the installed web app (BES-481)
+
+### Symptom
+
+After Google or GitHub sign-in, or after any external link opened from the
+installed app, the bottom of the screen shows an empty dark strip. The
+composer is cut off, and a band of bare `body` sits between it and the nav
+pill. Safari tabs are not affected.
+
+### Mechanism
+
+Navigating the top-level page to a URL outside the manifest scope (OAuth
+through `navigateTo(url, { external: true })`, or `window.open`) makes iOS
+show its out-of-scope chrome inside the web app: a top bar with a close
+button, the host and a menu, and a bottom toolbar with back, share, reload
+and open in Safari. The chrome takes space, so the web view gets shorter.
+When it goes away again, WebKit's layout size bookkeeping lags one transition
+behind. This is WebKit bug 244264.
+
+Measured in the iOS 27.2 Simulator (iPhone 18 Pro Max, screen 440 x 956 pt,
+standalone web view 894 pt tall under a 62 pt status bar, chrome-time value
+764 pt):
+
+| Probe | Before | Variant A (redirect back) | Variant B (history back) |
+| --- | --- | --- | --- |
+| `innerHeight` | 894 | 894 | 764 |
+| `100%` of the fixed `html` | 894 | 894 | 764 |
+| `dvh` | 894 | 894 | 764 |
+| fixed elements | 894 | 894 | 764 |
+| `svh` | 894 | 764 | 764 |
+| `lvh`, `vh` | 894 | 869 | 869 |
+| app shell (`h-svh`, before the fix) | 894 | 764 | 764 |
+
+Variant A is the OAuth callback case: the redirect lands in scope, the layout
+viewport is right again, but `svh` stays frozen at the chrome-time value.
+Rotation heals it. A reflow or a background and foreground cycle does not.
+
+Variant B is the chrome's back button: the page is restored from the
+back/forward cache (`pageshow.persisted === true`) and sometimes the whole
+layout viewport stays at 764. No CSS can fix that, because every unit and
+fixed element is wrong together.
+
+### Why the composer was cut
+
+The app shell was `h-svh overflow-hidden`, so in variant A it ended 130 pt
+early (764 instead of 894). The fixed composer sits at the real bottom of the
+layout viewport, below the shell's edge, and the shell's `overflow: hidden`
+clipped it. The fixed nav pill is not clipped, so it showed at the real
+bottom with bare `body` between it and the cut composer.
+
+### The fix
+
+The shell is `h-[max(100svh,100%)]` (`app/app.vue`). `100%` resolves through
+the chain the fixed elements use: `html` (fixed, 100%) then `body` (100%) then
+`#__nuxt` (100%, added to `main.css`, which also no longer puts the dead
+`h-screen` on the body) then the shell.
+
+Why `max()` and not plain `100%`: the shell must equal the old `svh` shell in
+every state where `svh` is right. In the iOS "layout viewport shrunk" keyboard
+state the layout viewport is 416 pt while `svh` stays 812 pt. A plain `100%`
+shell would shrink to 416 and the window could no longer scroll; `max()`
+keeps 812. When WebKit leaves `svh` frozen too small after an out-of-scope
+round trip (variant A), `100%` of the layout viewport is the larger value
+(measured `max(764, 894) = 894`), so the shell fills the real window again.
+
+`tests/unit/config/app-shell-height.spec.ts` guards the shell class, the
+`#__nuxt` height and the body.
+
+The remaining `svh` users are caps or centering, where a stale small `svh` is
+harmless and was left alone on purpose: `Legal/ConsentModal.client.vue`
+(`max-h-[90svh]`), `pages/artifacts/[token].vue` (`min-h-[60svh]`),
+`components/prose/Table.vue` (`max-h-[40svh]`), the auth layout and the error
+page (`min-h-svh`, only the centering shifts). Do not size full-height layout
+with `svh`, `dvh`, `lvh`, `vh` or `h-screen` without the `max(..., 100%)`
+guard.
+
+### The heal for variant B
+
+`app/plugins/standalone-viewport-heal.client.ts` (pure parts in
+`app/utils/standalone-viewport.ts`) nudges the viewport meta. It sets the
+content to `<original>, viewport-fit=cover`, waits for WebKit to answer with
+a `visualViewport` `resize` (it fired about 100 ms later), then restores the
+exact original string. That brought everything back to 894, twice in a row.
+A `resize` that arrives less than 50 ms after the nudge started
+(`VIEWPORT_HEAL_MIN_RESTORE_DELAY_MS`) is ignored, because one already
+pending from the bfcache restore could undo the nudge before WebKit acts on
+it. The timeout still restores.
+
+Only a real change that waits for WebKit's resize works. Measured as not
+working: rewriting identical content, toggling within the same task, restoring
+on the next animation frame, and toggling `viewport-fit=contain`.
+
+The plugin runs only in the iOS installed web app: `isIosStandaloneWebApp()`
+requires `navigator.standalone === true` and `(display-mode: standalone)`.
+`navigator.standalone` exists only in iOS and iPadOS WebKit, so desktop and
+Android installed apps never nudge. The nudge itself runs only when the event
+is a `pageshow` with `persisted === true`, no text field has focus, the width
+equals the recorded tallest width (a rotation changes it), and the height is
+at least 80 px below the recorded tallest height. The tallest size is recorded
+on start, on `resize` and on `pageshow`, and never while a text field has
+focus. A boolean prevents overlapping nudges. While `cover` is active
+`env(safe-area-inset-bottom)` jumps from 0 to 34 pt, so the nudge must stay
+rare and short. The restore timeout is 600 ms.
+
+### Reproduce it
+
+1. Use the iOS 27.2 Simulator. Build for production and serve it locally with
+   `wrangler dev` on a free port, passing
+   `--var NUXT_PUBLIC_BASE_URL:http://localhost:<port>`.
+2. In Safari open the page and use Share, Add to Home Screen. Open Besidka
+   from the icon.
+3. Run a bounce page on another origin, for example
+   `http://127.0.0.1:<port2>/`, that redirects back to the app.
+4. Variant A: from the installed app navigate to the bounce page, which
+   redirects back. Check the shell height.
+5. Variant B: redirect back, leave again, then tap the chrome's back button.
+6. Rotation resets both variants.
+
+Use a temporary measurement overlay (never committed) that prints
+`innerHeight`, `visualViewport`, probes for `100svh`, `100lvh`, `100dvh`,
+`100vh` and `100%`, the safe-area insets and the shell's rect.
+
+### Other findings
+
+- `window.open` from the web app shows the same chrome. Its close button
+  returned a healthy layout in our runs.
+- The `Pwa/Refresher` banner is sticky in normal flow before the shell, so
+  while an update is pending it pushes the shell down by its own height. This
+  was already so and is not changed here.
+- The remaining `dvh` users (`SidePanel`, `ImagePreview`, `MermaidViewer`,
+  Skills `WorkspaceDialog`) measured correct in variant A and follow the
+  layout viewport like everything else in variant B.
+
 ## WebKit bugs
 
 - [237851](https://bugs.webkit.org/show_bug.cgi?id=237851): in standalone web
@@ -346,6 +479,10 @@ scrolled window with an `offsetTop` of 0 adds nothing.
 - [191204](https://bugs.webkit.org/show_bug.cgi?id=191204): cited in the
   2026-11-05 research on fixed elements and the keyboard. Read it before
   changing this approach.
+- [244264](https://bugs.webkit.org/show_bug.cgi?id=244264): viewport units
+  are wrong after an out-of-scope link in a Web App, open since 2022. The
+  `max(100svh, 100%)` shell and the viewport-fit nudge work around it
+  (BES-481).
 
 ## Rejected options
 
