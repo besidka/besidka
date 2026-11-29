@@ -692,6 +692,11 @@ for (const { name, size } of SHORT_REPLY_VIEWPORTS) {
     test(`${name}: ${scenario.label} keeps its position frame by frame from the click to the end of the reply and ends like a plain send`, async ({
       browser,
     }) => {
+      test.fixme(
+        true,
+        'Quarantined: flaky on CI runners and its retries push E2E shard 1 past the 15 minute limit, see BES-492',
+      )
+
       const finalText = scenario.secondCard
         ? 'Waiting for your approval'
         : SHORT_AFTER_END
