@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import type { E2EAuthUser } from '../helpers/auth'
 import {
   createUniqueUser,
   recordLegalConsentByApi,
@@ -32,6 +33,37 @@ async function addVirtualAuthenticator(page: Page): Promise<void> {
   })
 }
 
+async function disableConditionalMediation(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    PublicKeyCredential.isConditionalMediationAvailable = async () => false
+  })
+}
+
+async function registerPasskeyAndSignOut(
+  page: Page,
+): Promise<E2EAuthUser> {
+  const user = createUniqueUser('auth-passkey')
+
+  await seedCookieConsent(page)
+  await signUpByApi(page, user)
+  await recordLegalConsentByApi(page)
+  await addVirtualAuthenticator(page)
+
+  await page.goto('/profile/security')
+  await waitForHydration(page)
+  await expect(page.getByTestId('passkeys-add')).toBeVisible()
+  await page.getByTestId('passkeys-add').click()
+  await page.getByTestId('passkeys-add-submit').click()
+  await expect(page.getByTestId('passkey-row')).toHaveCount(1)
+
+  await page.goto('/chats/new')
+  await waitForHydration(page)
+  await signOutByUi(page)
+  await waitForHydration(page)
+
+  return user
+}
+
 test.describe('Sign In with a passkey', () => {
   test.beforeEach(({ browserName }) => {
     test.skip(
@@ -45,27 +77,23 @@ test.describe('Sign In with a passkey', () => {
   }) => {
     test.setTimeout(45_000)
 
-    const user = createUniqueUser('auth-passkey')
+    await disableConditionalMediation(page)
 
-    await seedCookieConsent(page)
-    await signUpByApi(page, user)
-    await recordLegalConsentByApi(page)
-    await addVirtualAuthenticator(page)
-
-    await page.goto('/profile/security')
-    await waitForHydration(page)
-    await expect(page.getByTestId('passkeys-add')).toBeVisible()
-    await page.getByTestId('passkeys-add').click()
-    await page.getByTestId('passkeys-add-submit').click()
-    await expect(page.getByTestId('passkey-row')).toHaveCount(1)
-
-    await page.goto('/chats/new')
-    await waitForHydration(page)
-    await signOutByUi(page)
-    await waitForHydration(page)
+    const user = await registerPasskeyAndSignOut(page)
 
     await expect(page.getByTestId('signin-passkey')).toBeEnabled()
     await page.getByTestId('signin-passkey').click()
+    await page.waitForURL('/chats/new')
+    await expectSessionUser(page, user.email)
+  })
+
+  test('signs in with a registered passkey through autofill', async ({
+    page,
+  }) => {
+    test.setTimeout(45_000)
+
+    const user = await registerPasskeyAndSignOut(page)
+
     await page.waitForURL('/chats/new')
     await expectSessionUser(page, user.email)
   })
