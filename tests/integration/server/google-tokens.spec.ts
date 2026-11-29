@@ -455,12 +455,17 @@ describe('Google tokens', () => {
         .not.toContain('example.com')
     })
 
-    it('keeps them when only Besidka\'s client loses access', async () => {
+    it('clears only the picked-file Drive tools when Besidka\'s client '
+      + 'loses access', async () => {
       useGoogle({
         token: () => ({ status: 400, body: { error: 'invalid_grant' } }),
       })
       await seedConnection({ expiresInMs: 0 })
       await seedPermissionRows()
+      await testDb.db.insert(schema.besidkaToolPermissions).values([
+        { userId, toolName: 'google__drive_list_picked', mode: 'allow' },
+        { userId, toolName: 'google__drive_save_file', mode: 'blocked' },
+      ])
 
       const { getGoogleAccessToken } = await tokensModule()
 
@@ -470,7 +475,7 @@ describe('Google tokens', () => {
       )
 
       expect(await permissionRows()).toEqual([
-        'google__drive_read_file:allow',
+        'google__drive_save_file:blocked',
         'google__gmail_read_thread:blocked',
         'google__gmail_search:allow',
       ])
@@ -551,6 +556,91 @@ describe('Google tokens', () => {
 
       expect(failure.status).toBe(404)
       expect(google.requests).toHaveLength(0)
+    })
+
+    it('refuses a token when the connection moved to another Google '
+      + 'account', async () => {
+      await seedGoogleByoAccess(testDb.db, userId)
+      await seedGoogleByoClient()
+      await seedConnection({ clientMode: 'byo' })
+
+      const { getGoogleAccessToken } = await tokensModule()
+      const result = await getGoogleAccessToken(
+        {
+          userId,
+          clientMode: 'byo',
+          expectedGoogleSubject: 'google-subject-other',
+        },
+        dependencies(),
+      )
+      const row = await connectionRow('byo')
+
+      expect(result).toEqual({ status: 'needs_reauth' })
+      expect(google.requests).toHaveLength(0)
+      expect(row!.status).toBe('active')
+      expect(fakeDecrypt(row!.refreshToken!)).toBe('refresh-stored')
+      expect(JSON.stringify(logger.set.mock.calls))
+        .not.toContain(GOOGLE_SUBJECT)
+    })
+
+    it('hands out the token for the expected Google account', async () => {
+      await seedGoogleByoAccess(testDb.db, userId)
+      await seedGoogleByoClient()
+      await seedConnection({ clientMode: 'byo' })
+
+      const { getGoogleAccessToken } = await tokensModule()
+      const result = await getGoogleAccessToken(
+        {
+          userId,
+          clientMode: 'byo',
+          expectedGoogleSubject: GOOGLE_SUBJECT,
+        },
+        dependencies(),
+      )
+
+      expect(result).toEqual(expect.objectContaining({
+        status: 'ok',
+        accessToken: 'access-stored',
+      }))
+    })
+
+    it('refuses the token of a reconnect to another account that landed '
+      + 'during the refresh wait', async () => {
+      await seedGoogleByoAccess(testDb.db, userId)
+      await seedGoogleByoClient()
+
+      const connectionId = await seedConnection({
+        clientMode: 'byo',
+        expiresInMs: 0,
+      })
+
+      kv.values.set(
+        `google:refresh:${connectionId}`,
+        JSON.stringify({ owner: 'other', acquiredAt: NOW }),
+      )
+      wait.mockImplementationOnce(async () => {
+        await testDb.db
+          .update(schema.googleConnections)
+          .set({
+            googleSubject: 'google-subject-other',
+            accessToken: fakeEncrypt('access-of-other-account'),
+            accessTokenExpiresAt: new Date(NOW + 3_600_000),
+          })
+          .where(eq(schema.googleConnections.id, connectionId))
+      })
+
+      const { getGoogleAccessToken } = await tokensModule()
+      const result = await getGoogleAccessToken(
+        {
+          userId,
+          clientMode: 'byo',
+          expectedGoogleSubject: GOOGLE_SUBJECT,
+        },
+        dependencies(),
+      )
+
+      expect(result).toEqual({ status: 'needs_reauth' })
+      expect(google.fetch).not.toHaveBeenCalled()
     })
 
     it('answers 409 when the own client is no longer stored', async () => {
@@ -694,6 +784,34 @@ describe('Google tokens', () => {
       }))
       expect(google.fetch).not.toHaveBeenCalled()
     })
+
+  it('refuses to refresh a row that moved to another Google account while '
+    + 'the lock was taken, and changes nothing', async () => {
+    await seedConnection({ expiresInMs: 0 })
+
+    const put = kv.put.getMockImplementation()!
+
+    kv.put.mockImplementationOnce(async (key, value, putOptions) => {
+      await setRow({
+        googleSubject: 'google-subject-other',
+        refreshToken: fakeEncrypt('refresh-of-other-account'),
+      })
+
+      return await put(key, value, putOptions)
+    })
+
+    const { getGoogleAccessToken } = await tokensModule()
+    const result = await getGoogleAccessToken(
+      { userId, clientMode: 'besidka' },
+      dependencies(),
+    )
+    const row = await connectionRow()
+
+    expect(result).toEqual({ status: 'needs_reauth' })
+    expect(google.fetch).not.toHaveBeenCalled()
+    expect(row!.status).toBe('active')
+    expect(fakeDecrypt(row!.refreshToken!)).toBe('refresh-of-other-account')
+  })
 
   it('returns the winner\'s token when it loses the compare-and-set',
     async () => {

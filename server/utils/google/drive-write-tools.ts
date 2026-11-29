@@ -494,6 +494,7 @@ export interface GoogleDriveWriteToolsInput {
   guard?: GoogleSendGuard
   logger: LoggerLike
   fetchImpl?: DriveWriteContext['fetchImpl']
+  expectedGoogleSubject?: string
 }
 
 function toolFailure(message: string, status: number) {
@@ -781,6 +782,9 @@ export async function buildGoogleDriveWriteTools(
           userId,
           clientMode: 'byo',
           requiredScopes: GOOGLE_DRIVE_WRITE_TOOL_SCOPES,
+          ...(input.expectedGoogleSubject
+            ? { expectedGoogleSubject: input.expectedGoogleSubject }
+            : {}),
         },
         { db, kv, logger },
       )

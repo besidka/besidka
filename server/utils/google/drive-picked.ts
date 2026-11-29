@@ -12,6 +12,7 @@ import {
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { importDriveFiles } from '~~/server/utils/google/drive-import'
+import type { GoogleTokenSpec } from '~~/server/utils/google/tokens'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -203,7 +204,9 @@ export function createPickedDriveSendState(): PickedDriveSendState {
  * (`offset` above 0) reads exactly the copy whose id the model passes, with
  * no call to Google, so the pages of one read come from one version. When
  * Google is busy, unreachable or the user's storage is full, the last copy
- * is read and the answer names the cause.
+ * is read and the answer names the cause. `token` is the token the refresh
+ * asks for (Besidka's `drive.file` client unless the send bound the own
+ * client); the copy it makes is a Google copy either way.
  */
 export async function readPickedDriveFile(input: {
   event: Pick<RequestEvent, 'context'>
@@ -214,6 +217,7 @@ export async function readPickedDriveFile(input: {
   offset: number
   sendState: PickedDriveSendState
   logger: LoggerLike
+  token?: GoogleTokenSpec
 }): Promise<PickedDriveRead> {
   const row = await readOwnedPickedRow(input.db, input.userId, input.fileId)
   const picked = row ? toPickedFile(row) : null
@@ -245,6 +249,7 @@ export async function readPickedDriveFile(input: {
         items: [{ id: picked.driveFileId }],
         maxBytes: GOOGLE_DRIVE_READ_SOURCE_MAX_BYTES,
         logger: input.logger,
+        ...(input.token ? { token: input.token } : {}),
       })
 
       if (result?.status === 'failed') {

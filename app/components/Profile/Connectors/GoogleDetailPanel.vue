@@ -207,6 +207,13 @@
               data-testid="google-detail-always-allow-labs-link"
             >Labs</NuxtLink>.
           </template>
+          <span
+            v-if="ownDriveClientLine"
+            class="mt-1 block"
+            data-testid="google-detail-always-allow-reason"
+          >
+            {{ ownDriveClientLine }}
+          </span>
         </ChatInputToolsMenuInfoNote>
         <UiSidePanelSkeleton
           v-if="permissions.status.value === 'pending' && !hasPermissionData"
@@ -348,7 +355,9 @@ import {
 } from '#shared/utils/google-connectors'
 import type { GoogleEntryId } from '#shared/utils/google-connectors'
 import { GOOGLE_TOOL_KINDS } from '#shared/utils/google-tool-approvals'
+import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
+  GOOGLE_OWN_DRIVE_CLIENT_LINES,
   getGoogleServiceTools,
   getGoogleToolAlwaysAllowHint,
   getGoogleToolAlwaysAllowWarning,
@@ -474,9 +483,30 @@ const isDriveWriteGranted = computed<boolean>(() => {
     && connection.capabilities.includes('drive-write')
 })
 
+const permissionByName = computed(() => {
+  return new Map(permissions.tools.value.map(tool => [tool.name, tool]))
+})
+
+function clientOf(tool: GoogleToolCatalogEntry): GoogleClientMode {
+  return permissionByName.value.get(tool.name)?.client ?? tool.client
+}
+
+function isToolAlwaysAllowable(tool: GoogleToolCatalogEntry): boolean {
+  return permissionByName.value.get(tool.name)?.alwaysAllowable
+    ?? isGoogleToolAlwaysAllowable(tool)
+}
+
+function getUnavailableHint(tool: GoogleToolCatalogEntry): string {
+  return tool.ownClientScopes?.length
+    && permissions.ownDriveClient.value === 'usable'
+    ? getGoogleToolAlwaysAllowHint('ownClientNeedsWrite')
+    : getGoogleToolAlwaysAllowHint()
+}
+
 function getGroupWarning(tools: readonly GoogleToolCatalogEntry[]): string {
   const warnings = tools
-    .map(tool => getGoogleToolAlwaysAllowWarning(tool))
+    .filter(tool => isToolAlwaysAllowable(tool))
+    .map(tool => getGoogleToolAlwaysAllowWarning(tool, clientOf(tool)))
     .filter(warning => warning !== null)
 
   return [...new Set(warnings)].join(' ')
@@ -504,10 +534,10 @@ const permissionGroups = computed<ToolPermissionGroup[]>(() => {
           name: tool.name,
           title: tool.title,
           mode: modesByName.get(tool.name) ?? 'ask',
-          modes: getGoogleToolModes(tool),
-          ...(isGoogleToolAlwaysAllowable(tool)
+          modes: getGoogleToolModes(tool, clientOf(tool)),
+          ...(isToolAlwaysAllowable(tool)
             ? {}
-            : { unavailableHint: getGoogleToolAlwaysAllowHint() }),
+            : { unavailableHint: getUnavailableHint(tool) }),
         }
       }),
     }
@@ -555,10 +585,10 @@ async function onSetGroup(
 const toolsIntro = computed<string>(() => {
   const listedTools = toolGroups.value.flatMap(group => group.tools)
   const canAlwaysAllow = listedTools.some((tool) => {
-    return isGoogleToolAlwaysAllowable(tool)
+    return isToolAlwaysAllowable(tool)
   })
   const hasAppReviewTool = listedTools.some((tool) => {
-    return !isGoogleToolAlwaysAllowable(tool)
+    return !isToolAlwaysAllowable(tool)
   })
   const intro = canAlwaysAllow
     ? 'Besidka asks before a Google tool runs, unless you set it to Always '
@@ -574,10 +604,18 @@ const toolsIntro = computed<string>(() => {
 
 const isAlwaysAllowNoteShown = computed<boolean>(() => {
   const hasAppReviewTool = toolGroups.value.some((group) => {
-    return group.tools.some(tool => !isGoogleToolAlwaysAllowable(tool))
+    return group.tools.some(tool => !isToolAlwaysAllowable(tool))
   })
 
   return hasAppReviewTool && isOwnClientAvailable.value
+})
+
+const ownDriveClientLine = computed<string | null>(() => {
+  if (entry.value?.id !== 'google-drive') {
+    return null
+  }
+
+  return GOOGLE_OWN_DRIVE_CLIENT_LINES[permissions.ownDriveClient.value] ?? null
 })
 
 const ownClientNote = computed<OwnClientNote | null>(() => {

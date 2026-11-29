@@ -11,7 +11,10 @@ import type {
 } from '#shared/utils/google-tool-catalog'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { checkGoogleByoAccess } from '~~/server/utils/google/byo-access'
-import type { GoogleByoFeatureState } from '~~/server/utils/google/byo-access'
+import type {
+  GoogleByoAccessVerdict,
+  GoogleByoFeatureState,
+} from '~~/server/utils/google/byo-access'
 import { buildGoogleByoTools } from '~~/server/utils/google/byo-tools'
 import { buildGoogleCalendarTools } from '~~/server/utils/google/calendar-tools'
 import { buildGoogleReferenceIndex } from '~~/server/utils/google/chat-references'
@@ -19,11 +22,20 @@ import { buildGoogleDriveTools } from '~~/server/utils/google/drive-tools'
 import { buildGoogleDriveWriteTools } from '~~/server/utils/google/drive-write-tools'
 import { createGoogleSendGuard } from '~~/server/utils/google/send-guard'
 import { readGoogleConnection } from '~~/server/utils/google/store'
+import type { GoogleConnectionRecord } from '~~/server/utils/google/store'
+import {
+  catalogGoogleToolClients,
+  resolveGoogleToolClients,
+} from '~~/server/utils/google/tool-client'
+import type { GoogleToolClients } from '~~/server/utils/google/tool-client'
 import {
   loadGoogleToolPermissionModes,
   pickGoogleToolPermissionMode,
 } from '~~/server/utils/google/tool-permissions'
-import type { GoogleToolPermissionModes } from '~~/server/utils/google/tool-permissions'
+import type {
+  GoogleToolClientOf,
+  GoogleToolPermissionModes,
+} from '~~/server/utils/google/tool-permissions'
 import { readGoogleChatSettings } from '~~/server/utils/tool-approval/google'
 import type { GoogleChatSettings } from '~~/server/utils/tool-approval/google'
 import { buildBlockedGoogleEntry } from '~~/server/utils/tool-approval/send'
@@ -37,7 +49,10 @@ import type { SendToolEntry } from '~~/server/utils/tool-approval/send'
  * `permissionModes` are the stored Google modes the send resolved (a tool
  * with no entry means "ask"), which the continuation reads. A tool the user
  * set to Always allow keeps its entry with `permissionMode: 'allow'`, which
- * the policy honors only for a tool that can be always allowed.
+ * the policy honors only for a tool that can be always allowed on the client
+ * it was built for. The modes are read for that same client, so a stored
+ * "allow" of a picked-file Drive tool that runs on Besidka's client is
+ * "ask" here, in the continuation and in the policy alike.
  */
 export interface GoogleSendTools {
   tools: ToolSet
@@ -53,10 +68,11 @@ async function readGooglePermissionModes(
   db: ReturnType<typeof useDb>,
   userId: number,
   toolNames: readonly string[],
+  clients: GoogleToolClientOf,
   logger: LoggerLike,
 ): Promise<GoogleToolPermissionModes> {
   try {
-    return await loadGoogleToolPermissionModes(userId, db)
+    return await loadGoogleToolPermissionModes(userId, db, clients)
   } catch {
     logger.set({
       attributes: { googleDataGuard: { googleToolPermissions: 'unavailable' } },
@@ -165,25 +181,26 @@ function logCandidates(
 
 type DbClient = ReturnType<typeof useDb>
 
-async function buildByoCandidates(input: {
+interface ByoSendState {
+  connection: GoogleConnectionRecord | null
+  verdict: GoogleByoAccessVerdict | null
+}
+
+/**
+ * The own client's row and, only for an active row, the gate verdict on the
+ * send's own feature state, read once per send: the own-client tools and the
+ * client of the picked-file Drive tools both use them.
+ */
+async function readByoSendState(input: {
   db: DbClient
   userId: number
-  chatPublicId: string
-  gmailActive: boolean
-  calendarActive: boolean
   featureState?: GoogleByoFeatureState
-  priorParts: readonly unknown[]
-  readChatGrantHashes: () => Promise<Readonly<Record<string, string>>>
-  guard: ReturnType<typeof createGoogleSendGuard>
   logger: LoggerLike
-}): Promise<{ tools: GoogleSendTools, reason?: string }> {
+}): Promise<ByoSendState> {
   const connection = await readGoogleConnection(input.db, input.userId, 'byo')
 
   if (!connection || connection.status !== 'active') {
-    return {
-      tools: noGoogleSendTools(),
-      reason: connection ? connection.status : 'none',
-    }
+    return { connection, verdict: null }
   }
 
   const verdict = await checkGoogleByoAccess({
@@ -193,11 +210,38 @@ async function buildByoCandidates(input: {
     ...(input.featureState ? { featureState: input.featureState } : {}),
   })
 
+  return { connection, verdict }
+}
+
+async function buildByoCandidates(input: {
+  db: DbClient
+  userId: number
+  chatPublicId: string
+  gmailActive: boolean
+  calendarActive: boolean
+  byo: ByoSendState
+  priorParts: readonly unknown[]
+  readChatGrantHashes: () => Promise<Readonly<Record<string, string>>>
+  guard: ReturnType<typeof createGoogleSendGuard>
+  logger: LoggerLike
+}): Promise<{ tools: GoogleSendTools, reason?: string }> {
+  const { connection, verdict } = input.byo
+
+  if (!connection || connection.status !== 'active' || !verdict) {
+    return {
+      tools: noGoogleSendTools(),
+      reason: connection ? connection.status : 'none',
+    }
+  }
+
   if (verdict !== 'allowed') {
     return { tools: noGoogleSendTools(), reason: verdict }
   }
 
   const chatGrantHashes = await input.readChatGrantHashes()
+  const boundAccount = connection.googleSubject
+    ? { expectedGoogleSubject: connection.googleSubject }
+    : {}
   const index = await buildGoogleReferenceIndex({
     db: input.db,
     userId: input.userId,
@@ -218,6 +262,7 @@ async function buildByoCandidates(input: {
     chatGrantHashes,
     guard: input.guard,
     logger: input.logger,
+    ...boundAccount,
   })
   const driveWrite = await buildGoogleDriveWriteTools({
     db: input.db,
@@ -228,6 +273,7 @@ async function buildByoCandidates(input: {
     index,
     guard: input.guard,
     logger: input.logger,
+    ...boundAccount,
   })
   const calendar = input.calendarActive
     ? await buildGoogleCalendarTools({
@@ -238,6 +284,7 @@ async function buildByoCandidates(input: {
       chatGrantHashes,
       guard: input.guard,
       logger: input.logger,
+      ...boundAccount,
     })
     : noGoogleSendTools()
   const allowed = [...byo.entries.keys()].filter((toolName) => {
@@ -286,6 +333,11 @@ async function buildByoCandidates(input: {
  * A switch only removes tools: it never changes the gateway safeguards, the
  * recipient check or the chat's Google-data flag. Only
  * `planGoogleSendTools` calls it, and only when tool approvals are active.
+ *
+ * The picked-file Drive tools run on the owner's own client when
+ * `resolveGoogleToolClients` says so for this send (from the rows and the
+ * gate verdict read here, so no extra query), else on Besidka's client; the
+ * permission modes are read for the client each tool was built for.
  */
 export async function buildGoogleSendToolCandidates(input: {
   userId: number
@@ -321,6 +373,15 @@ export async function buildGoogleSendToolCandidates(input: {
   }
   const reasons: { drive?: string, byo?: string } = {}
   let combined = noGoogleSendTools()
+  let clients: GoogleToolClients = catalogGoogleToolClients()
+  const byoState = input.byoActive
+    ? await readByoSendState({
+      db,
+      userId: input.userId,
+      ...(input.featureState ? { featureState: input.featureState } : {}),
+      logger: input.logger,
+    })
+    : null
 
   if (input.driveActive !== false) {
     const connection = await readGoogleConnection(db, input.userId, 'besidka')
@@ -330,6 +391,19 @@ export async function buildGoogleSendToolCandidates(input: {
       && connection.status === 'active'
       && hasScopes(connection.grantedScopes, [GOOGLE_SCOPES.driveFile])
     ) {
+      clients = await resolveGoogleToolClients({
+        db,
+        userId: input.userId,
+        logger: input.logger,
+        byoActive: byoState !== null,
+        besidka: connection,
+        ...(byoState
+          ? {
+            byo: byoState.connection,
+            ...(byoState.verdict ? { verdict: byoState.verdict } : {}),
+          }
+          : {}),
+      })
       combined = await buildGoogleDriveTools({
         db,
         kv: useKV(),
@@ -338,6 +412,7 @@ export async function buildGoogleSendToolCandidates(input: {
         priorCalls: input.priorCalls ?? 0,
         chatGrantHashes: await readChatGrantHashes(),
         guard,
+        clients,
         logger: input.logger,
       })
     } else {
@@ -345,14 +420,14 @@ export async function buildGoogleSendToolCandidates(input: {
     }
   }
 
-  if (input.byoActive) {
+  if (byoState) {
     const byo = await buildByoCandidates({
       db,
       userId: input.userId,
       chatPublicId: input.chatPublicId,
       gmailActive: input.gmailActive === true,
       calendarActive: input.calendarActive === true,
-      ...(input.featureState ? { featureState: input.featureState } : {}),
+      byo: byoState,
       priorParts: input.priorParts ?? [],
       readChatGrantHashes,
       guard,
@@ -384,6 +459,7 @@ export async function buildGoogleSendToolCandidates(input: {
           db,
           input.userId,
           toolNames,
+          clients,
           input.logger,
         ),
         servicesOff,

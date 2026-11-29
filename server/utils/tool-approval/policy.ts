@@ -1,4 +1,5 @@
 import { isGoogleOnceOnlyReadTool } from '#shared/utils/google-gmail-tools'
+import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import { isGoogleToolAlwaysAllowable } from '#shared/utils/google-tool-catalog'
 import {
   TOOL_ACCESS_LEVELS,
@@ -41,6 +42,10 @@ import type { ApprovalState } from '~~/server/utils/tool-approval/state'
  * action the provider then runs (the skill scripts gate): it asks until a
  * chat grant for its exact definition hash exists, whatever the taint, and
  * offers `once` and `chat` only.
+ * `googleClient` is the Google client a built-in Google tool was built to run
+ * on in this send (the picked-file Drive tools set it); rule 11 honors
+ * Always allow only when it is the own client, and a missing value counts as
+ * the tool's catalog client.
  */
 export interface ToolApprovalDescriptor {
   family: ToolFamily
@@ -52,6 +57,7 @@ export interface ToolApprovalDescriptor {
   writesMemory?: boolean
   onlyConnectorOrSkillTaint?: boolean
   consentGate?: boolean
+  googleClient?: GoogleClientMode
 }
 
 export interface DestructiveHintAnnotations {
@@ -432,9 +438,11 @@ export function isGoogleRead(descriptor: ToolApprovalDescriptor): boolean {
 
 /**
  * Rule 11, the whole decision for a built-in Google tool (Drive, Calendar,
- * Gmail). A tool the user set to Always allow runs without asking when it
- * exists only on the owner-only own client (`isGoogleToolAlwaysAllowable`,
- * checked here again by name, so a mode on any other tool never counts): the
+ * Gmail). A tool the user set to Always allow runs without asking when the
+ * client that runs it in this send is the owner-only own client
+ * (`isGoogleToolAlwaysAllowable` on the name and `googleClient`, checked here
+ * again, so a mode on any other tool, or on a picked-file Drive tool that
+ * runs on Besidka's client, never counts): the
  * user's grant wins over once-only reads, taint and the always-ask tier, and
  * the decision carries `grant: 'always'` for the "Ran without asking"
  * marker. Otherwise a read runs under an "Allow in this chat" grant whose
@@ -453,7 +461,10 @@ function resolveGoogleApproval(
 ): ToolApprovalDecision {
   if (
     permissionMode === 'allow'
-    && isGoogleToolAlwaysAllowable(descriptor.toolName)
+    && isGoogleToolAlwaysAllowable(
+      descriptor.toolName,
+      descriptor.googleClient,
+    )
   ) {
     return { ...allowed(11), grant: 'always' }
   }

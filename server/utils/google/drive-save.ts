@@ -16,13 +16,16 @@ import {
   buildDriveFileLink,
   sanitizeDriveFileName,
 } from '#shared/utils/google-drive'
-import { GOOGLE_SCOPES } from '#shared/utils/google-scopes'
 import * as schema from '~~/server/db/schema'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { classifyDriveFailure } from '~~/server/utils/google/drive'
 import { createDriveFile } from '~~/server/utils/google/drive-upload'
-import { getGoogleAccessToken } from '~~/server/utils/google/tokens'
+import {
+  GOOGLE_DRIVE_PICKED_TOKEN,
+  getGoogleAccessToken,
+} from '~~/server/utils/google/tokens'
+import type { GoogleTokenSpec } from '~~/server/utils/google/tokens'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -37,7 +40,10 @@ export interface SaveFileToDriveInput {
   target: DriveSaveTarget
   name?: string
   logger: LoggerLike
+  token?: GoogleTokenSpec
 }
+
+const GATE_REFUSED_STATUS = 404
 
 interface OwnedFileRow {
   id: string
@@ -129,11 +135,12 @@ async function readAccessToken(
   | { ok: true, accessToken: string }
   | { ok: false, code: DriveSaveFailureCode }
 > {
+  const spec = input.token ?? GOOGLE_DRIVE_PICKED_TOKEN
+
   try {
     const token = await getGoogleAccessToken({
+      ...spec,
       userId: input.userId,
-      clientMode: 'besidka',
-      requiredScopes: [GOOGLE_SCOPES.driveFile],
     }, { db: input.db, kv: input.kv, logger: input.logger })
 
     if (token.status === 'ok') {
@@ -156,7 +163,14 @@ async function readAccessToken(
       },
     })
 
-    return { ok: false, code: 'failed' }
+    const status = (exception as { status?: unknown }).status
+
+    return {
+      ok: false,
+      code: spec.clientMode === 'byo' && status === GATE_REFUSED_STATUS
+        ? 'reauthorize'
+        : 'failed',
+    }
   }
 }
 
@@ -307,9 +321,12 @@ async function recordDriveCopy(
 /**
  * Saves ONE of the user's Besidka files to their Google Drive as a new file
  * created by the app (`drive.file`), the single function behind the model
- * tool and the "Save to Google Drive" button. It never overwrites: a file
- * that already has a Drive copy (`files.drive_copy_id`) answers with that
- * copy and makes no request to Google; the Drive id is written back with a
+ * tool and the "Save to Google Drive" button. `token` is the token it asks
+ * for: Besidka's `drive.file` client unless the model tool's send bound the
+ * own client (`drive`); the button always uses Besidka's. It never
+ * overwrites: a file that already has a Drive copy (`files.drive_copy_id`)
+ * answers with that copy and makes no request to Google; the Drive id is
+ * written back with a
  * compare-and-set on the empty column, so two parallel saves leave one
  * recorded copy. A copy of a Drive file (`external_source`) is refused, it
  * already lives in Drive. The checks that need no Google run before the
