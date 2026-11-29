@@ -5,9 +5,9 @@
     "sha256": "888bbe8ac8779ab422e15b30309f86b7a9e14b1e201710f796306ca7e72959f9"
   },
   "daisyui": {
-    "version": "5.8.1",
+    "version": "5.8.3",
     "files": 153,
-    "sha256": "4a48bee7ec1f51af024614173ec3208c2654924b5ec9c7c0203d3275b29469eb"
+    "sha256": "746432b2b8d86d15cea9005657d3f2fe4ded3dbe66b96bc862490364bf662356"
   },
   "@fontsource/nunito": {
     "version": "5.3.0",
