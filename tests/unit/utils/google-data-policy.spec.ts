@@ -87,9 +87,13 @@ describe('Google data rule table', () => {
     }
   })
 
-  it('refuses DeepSeek and Moonshot AI and allows the unconditional ones', () => {
+  it('refuses DeepSeek, Moonshot AI and Qwen and allows the unconditional '
+    + 'ones', () => {
     expect(GOOGLE_DATA_PROVIDER_RULES.deepseek.verdict).toBe('refused')
     expect(GOOGLE_DATA_PROVIDER_RULES.moonshotai.verdict).toBe('refused')
+    expect(GOOGLE_DATA_PROVIDER_RULES.qwen.verdict).toBe('refused')
+    expect(GOOGLE_DATA_PROVIDER_RULES.qwen.refusalKind)
+      .toBe('owner-decision')
     expect(GOOGLE_DATA_PROVIDER_RULES.anthropic.verdict).toBe('allowed')
     expect(GOOGLE_DATA_PROVIDER_RULES.openai.verdict).toBe('allowed')
     expect(GOOGLE_DATA_PROVIDER_RULES.xai.verdict).toBe('allowed')
@@ -103,15 +107,14 @@ describe('evaluateGoogleDataRoute', () => {
     }
   })
 
-  it('refuses DeepSeek and Moonshot AI even with every condition met', () => {
+  it('refuses DeepSeek, Moonshot AI and Qwen whatever is met', () => {
     const satisfiedConditions = [
       'gemini-paid-tier-confirmed',
-      'alibaba-served-model',
       'zero-data-retention',
       'payload-logging-disabled',
     ] as const
 
-    for (const providerId of ['deepseek', 'moonshotai']) {
+    for (const providerId of ['deepseek', 'moonshotai', 'qwen']) {
       expect(evaluateGoogleDataRoute({ providerId, satisfiedConditions }))
         .toMatchObject({ allowed: false, reason: 'refused' })
     }
@@ -130,11 +133,34 @@ describe('evaluateGoogleDataRoute', () => {
     })).toBe(true)
   })
 
-  it('allows Qwen only for models Alibaba serves itself', () => {
-    expect(mayReceiveGoogleData({ providerId: 'qwen' })).toBe(false)
+  it('refuses Qwen directly and through every gateway', () => {
+    expect(evaluateGoogleDataRoute({ providerId: 'qwen' }))
+      .toMatchObject({ allowed: false, reason: 'refused', recipientId: 'qwen' })
+
+    for (const [gatewayId, condition] of [
+      ['vercel', 'zero-data-retention'],
+      ['openrouter', 'zero-data-retention'],
+      ['cloudflare', 'payload-logging-disabled'],
+    ] as const) {
+      for (const providerId of ['qwen', 'alibaba']) {
+        expect(evaluateGoogleDataRoute({
+          providerId,
+          gatewayId,
+          satisfiedConditions: [condition],
+        })).toMatchObject({
+          allowed: false,
+          reason: 'refused',
+          recipientId: 'qwen',
+        })
+      }
+    }
+  })
+
+  it('keeps Workers AI allowed through the Cloudflare gateway', () => {
     expect(mayReceiveGoogleData({
-      providerId: 'qwen',
-      satisfiedConditions: ['alibaba-served-model'],
+      providerId: 'workers-ai',
+      gatewayId: 'cloudflare',
+      satisfiedConditions: ['payload-logging-disabled'],
     })).toBe(true)
   })
 

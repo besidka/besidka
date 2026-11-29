@@ -139,10 +139,9 @@ export interface GoogleToolsNoteActionContext {
  * exist only for a direct Gemini model (the one refusal the API Keys page can
  * lift; the confirmation shows only while the saved key is not yet
  * confirmed, so one tap cannot withdraw the statement). A provider the list
- * refuses outright (DeepSeek, Moonshot AI) or allows only on models its
- * vendor serves (Qwen) gets just a way to another model, because nothing on
- * the API Keys page unlocks it. A gateway keeps the link and the way to
- * another model.
+ * refuses outright (DeepSeek, Moonshot AI, Qwen) gets just a way to another
+ * model, because nothing on the API Keys page unlocks it. A gateway keeps the
+ * link and the way to another model.
  */
 export function getGoogleToolsUnavailableActions(
   reason: GoogleToolsUnavailableReason,

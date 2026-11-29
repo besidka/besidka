@@ -1004,7 +1004,7 @@ describe('useComposerGoogleTools', () => {
         expect(composable.unavailableReason.value).toBeNull()
       })
 
-    it('says a provider tool stays callable for Qwen search only',
+    it('refuses Qwen for Google data, and names its search first',
       async () => {
         modelSelection.value = { source: 'provider', modelId: 'qwen3.7-plus' }
 
@@ -1012,7 +1012,8 @@ describe('useComposerGoogleTools', () => {
 
         tools.value = ['code_execution']
 
-        expect(composable.unavailableReason.value).toBeNull()
+        expect(composable.unavailableReason.value)
+          .toBe('model_may_not_receive_google_data')
 
         tools.value = ['web_search']
 

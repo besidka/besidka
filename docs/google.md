@@ -269,8 +269,8 @@ allow-list. The pre-check's table is data in
 |---|---|---|
 | Anthropic, OpenAI, xAI | Allowed | None (xAI: which terms bind a self-serve key is unverified) |
 | Google (Gemini API) | Conditional | The user confirmed the key is on a project with billing enabled |
-| Qwen | Conditional | Only models Alibaba serves itself |
 | DeepSeek, Moonshot AI | Refused | Blocked, shown unavailable with the reason |
+| Qwen (Alibaba Model Studio) | Refused | Owner decision of 2026-11-29: blocked on every model, direct or through a gateway, even those Alibaba serves itself |
 | Vercel AI Gateway | Conditional | Zero data retention sent, and the upstream provider is allowed |
 | OpenRouter | Conditional | Zero-data-retention endpoints requested, and the upstream provider is allowed |
 | Cloudflare AI Gateway | Conditional | Payload logging off, and the upstream provider is allowed |
@@ -279,6 +279,14 @@ allow-list. The pre-check's table is data in
 
 Anything not in the table is refused. The evaluator takes the conditions the
 caller has verified; it never assumes one.
+
+Qwen was conditional until 2026-11-29 (Alibaba does not train on inputs for
+models it serves itself). The owner then removed it from the list: its rule
+is `refused` with `refusalKind: 'owner-decision'`, the `alibaba-served-model`
+condition and `isAlibabaServedQwenModel` are gone, and the alias `alibaba`
+maps to `qwen` so `alibaba/...` ids on Vercel are judged by the same rule. A
+Qwen-named model that runs on Cloudflare Workers AI (`@cf/qwen/...`) is
+judged as Workers AI and stays allowed through the Cloudflare gateway.
 
 DeepSeek, checked 2026-11-28 (BES-476): the DeepSeek platform dashboard has no
 API training toggle (its settings are General, Account and Service
@@ -540,7 +548,6 @@ unknown and refused. Unknown, unverifiable or refused means no.
 | Condition | How it is established |
 |---|---|
 | `gemini-paid-tier-confirmed` | `keys.paid_tier_confirmed_at` of the user's Gemini key, set by the user with the pre-check's sentence "This key is on a Google Cloud project with billing enabled". Read from D1 only for a direct Gemini model in a flagged chat. Never carried onto a gateway route: a gateway model has no Gemini key to confirm, so Gemini through a gateway is refused |
-| `alibaba-served-model` | A direct Qwen model whose id starts with `qwen`, `qwq` or `qvq`: the whole curated Qwen catalog. Never carried onto a gateway route, so Qwen through a gateway is refused |
 | `zero-data-retention` | Sent by Besidka on every gateway call of a flagged chat, and on no other gateway call (`planGoogleSendTools` in `server/utils/tool-approval/google-send-tools.ts` decides the candidates and the safeguards together: on a gateway, Google tools are candidates only when the chat already holds Google data, so a candidate never exists on a gateway call without the safeguards, and an ordinary gateway chat of a connected user sends the request options it always did; on a direct provider candidates need no safeguards; the candidates come from `buildGoogleSendToolCandidates`: the Drive tools for a user with an active Besidka-client connection that holds `drive.file`, the Gmail and Drive search tools of section 14 and the Calendar tools of section 15 for a user who passes the own-client gate (BES-478) with an active `byo` connection): Vercel `providerOptions.gateway.zeroDataRetention: true`, OpenRouter chat setting `provider: { zdr: true }` (the field confirmed in the installed `@openrouter/ai-sdk-provider` types, which the pre-check left to confirm). The condition counts as met only on that path (`gatewaySafeguardsSent`) |
 | `payload-logging-disabled` | Sent on the same calls: the header `cf-aig-collect-log-payload: false` on the Cloudflare client |
 
@@ -1059,8 +1066,14 @@ again after a connect or disconnect. States:
   button.
 - Not connected: three plain lines (Besidka gets access only to the Google
   Drive files you pick; picked files are copied into your Besidka files;
-  the account's email is read to show which account is connected) and
-  Connect Google Drive while the flag is active.
+  the account's email is read to show which account is connected), one
+  sentence before the button (`GOOGLE_CONNECT_SENSITIVE_DATA_NOTE` in
+  `shared/utils/google-connections.ts`: "The consent you gave for sensitive
+  information in your chats also covers sensitive information that comes from
+  your Google account.", added 2026-11-29 with no consent version bump) and
+  Connect Google Drive while the flag is active. The same sentence shows
+  before the own-client Connect and in the connector detail panel while its
+  action is Connect, Reconnect or Add access.
 - Connected: the Google account's email, what Besidka can access, and
   Disconnect behind a confirmation that says the copies will be deleted,
   also whenever Google access ends, and, while the sign-in client is shared,
@@ -3527,9 +3540,10 @@ usage arrives when the answer finishes, so a message shows the neutral text
 until then): only a direct Gemini message gets the paid-tier wording and the
 link to `/profile/keys?provider=google`, because that confirmation lifts the
 refusal for Gemini and for nothing else; DeepSeek and Moonshot AI name the
-provider and say it may use API inputs for training, Qwen says it is allowed
-only on models Alibaba serves itself, and a gateway or unknown model gets the
-neutral text. None of those has a link. All of this is
+provider and say it may use API inputs for training, Qwen (a rule with
+`refusalKind: 'owner-decision'`) says Besidka does not send Google data to it,
+and a gateway or unknown model gets the neutral text. None of those has a
+link. All of this is
 `getGoogleToolsWithheldNote` in `shared/utils/google-tools-withheld.ts`,
 driven by `GOOGLE_DATA_PROVIDER_RULES` (the verdict and conditions of the
 rule, never provider names). The assistant bubble stays hidden until it
@@ -5081,7 +5095,7 @@ changes only what is shown, the stored per-chat choice is untouched and no
 | `model_may_not_receive_google_data`, direct Gemini with a saved key that is not confirmed | "Open API Keys" (`/profile/keys?provider=google`, the Google card) and the API Keys page's own paid-tier confirmation (`ProfileKeysGeminiPaidTier`: the same statement "This key is on a Google Cloud project with billing enabled", the same note and the same `POST /api/v1/profiles/keys/google/paid-tier`, so no new legal text; once ticked the reason lifts and the row becomes a normal switch) |
 | `model_may_not_receive_google_data`, direct Gemini without a saved key | "Open API Keys" |
 | `model_may_not_receive_google_data`, a Gemini model that is refused although its key is confirmed (the confirmation can no longer help and is never shown again), or a gateway model | "Open API Keys" and "Choose another model" |
-| `model_may_not_receive_google_data`, DeepSeek or Moonshot AI (verdict `refused`), Qwen (allowed only on models Alibaba serves itself) or an unknown direct model | "Choose another model" only: nothing on the API Keys page can unlock them, so a link there would mislead |
+| `model_may_not_receive_google_data`, DeepSeek, Moonshot AI or Qwen (verdict `refused`) or an unknown direct model | "Choose another model" only: nothing on the API Keys page can unlock them, so a link there would mislead |
 
 The note text differs by provider for the same reason, and comes from
 `getGoogleToolsWithheldNote` (`shared/utils/google-tools-withheld.ts`) through
@@ -5094,9 +5108,11 @@ allow-list, not from a hard-coded list). Besidka refuses those two because
 their API terms allow training on inputs, and Google's Limited Use policy
 forbids using Google user data to train models; the allow-list source is
 `docs/legal/prechecks/google.md`, "Provider allow-list for Google data".
-Qwen reads "Qwen is allowed for Google data only on models Alibaba serves
-itself ..." because the recipient check passes a direct model whose id is a
-Qwen, QwQ or QvQ model and refuses any other.
+Qwen reads "Besidka does not send Google data to Qwen. Pick ..." because the
+owner decided on 2026-11-29 that no Qwen model receives Google data (not a
+training finding). The picker and send-error reason for it is "This provider
+is not allowed to receive your Google data." (`GOOGLE_DATA_NOT_ALLOWED_REASON`),
+chosen by `googleDataRefusalReason` from the rule's `refusalKind`.
 | `provider_tool_not_removable`, `gateway_needs_google_data`, `tool_calling_off` | none (text only. The web search and Run code toggles live in the "+" menu and their state in `ChatInput.client.vue`, but the picker has no one-call control to turn the provider tool off for one message, so no link was built) |
 
 "Choose another model" emits `choose-model` up through

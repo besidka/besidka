@@ -92,6 +92,10 @@ export function isWorkspaceAccountEmail(email: string | null): boolean {
   return !!domain && !PERSONAL_GOOGLE_DOMAINS.includes(domain)
 }
 
+export const GOOGLE_CONNECT_SENSITIVE_DATA_NOTE = 'The consent you gave for '
+  + 'sensitive information in your chats also covers sensitive information '
+  + 'that comes from your Google account.'
+
 export const GOOGLE_THIRD_PARTY_ACCESS_URL
   = 'https://myaccount.google.com/connections'
 

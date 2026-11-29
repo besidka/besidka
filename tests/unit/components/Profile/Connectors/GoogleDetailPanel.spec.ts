@@ -298,6 +298,32 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
       ).toBe(false)
     })
 
+    it('says the sensitive information consent covers Google data before '
+      + 'Connect and not once connected', async () => {
+      setStatus()
+
+      const wrapper = await mountPanel('google-drive')
+      const html = wrapper.html()
+
+      expect(wrapper.get('[data-testid="google-detail-sensitive-note"]').text())
+        .toBe(
+          'The consent you gave for sensitive information in your chats also '
+          + 'covers sensitive information that comes from your Google '
+          + 'account.',
+        )
+      expect(html.indexOf('google-detail-sensitive-note'))
+        .toBeLessThan(html.indexOf('google-detail-action'))
+
+      setStatus({ connection: summary() })
+
+      const connectedWrapper = await mountPanel('google-drive')
+
+      expect(
+        connectedWrapper.find('[data-testid="google-detail-sensitive-note"]')
+          .exists(),
+      ).toBe(false)
+    })
+
     it('shows the email and Disconnect when connected', async () => {
       setStatus({ connection: summary() })
 

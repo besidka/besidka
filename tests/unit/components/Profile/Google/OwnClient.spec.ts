@@ -357,6 +357,22 @@ describe('Profile/Google/OwnClient', () => {
     )
   })
 
+  it('says the sensitive information consent covers Google data before '
+    + 'Connect', async () => {
+    setByo({ hasClient: true })
+
+    const wrapper = await mountOwnClient()
+    const html = wrapper.html()
+
+    expect(wrapper.get('[data-testid="google-byo-sensitive-note"]').text())
+      .toBe(
+        'The consent you gave for sensitive information in your chats also '
+        + 'covers sensitive information that comes from your Google account.',
+      )
+    expect(html.indexOf('google-byo-sensitive-note'))
+      .toBeLessThan(html.indexOf('google-byo-connect'))
+  })
+
   it('says what each access is for and what gmail.compose allows', async () => {
     calendarFeature.value = { active: true }
     setByo({ hasClient: true })

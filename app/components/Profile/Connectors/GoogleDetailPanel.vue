@@ -99,6 +99,14 @@
         subject to Google Permissions.
       </p>
 
+      <p
+        v-if="startsConnection"
+        class="break-words text-sm text-base-content/70"
+        data-testid="google-detail-sensitive-note"
+      >
+        {{ GOOGLE_CONNECT_SENSITIVE_DATA_NOTE }}
+      </p>
+
       <div class="flex flex-wrap gap-2">
         <NuxtLink
           v-if="entry.action === 'link' && entry.linkPath"
@@ -354,6 +362,7 @@ import {
   GOOGLE_LABS_PATH,
 } from '#shared/utils/google-connectors'
 import type { GoogleEntryId } from '#shared/utils/google-connectors'
+import { GOOGLE_CONNECT_SENSITIVE_DATA_NOTE } from '#shared/utils/google-connections'
 import { GOOGLE_TOOL_KINDS } from '#shared/utils/google-tool-approvals'
 import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
@@ -426,6 +435,14 @@ const entry = computed<GoogleEntry | null>(() => {
   return GOOGLE_ENTRY_IDS.includes(props.entryId)
     ? entries.value.find(candidate => candidate.id === props.entryId) ?? null
     : null
+})
+
+const startsConnection = computed<boolean>(() => {
+  const action = entry.value?.action
+
+  return action === 'connect'
+    || action === 'reconnect'
+    || action === 'add-access'
 })
 
 const infoText = computed<string>(() => {

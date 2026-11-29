@@ -341,6 +341,12 @@
           >{{ GOOGLE_DRIVE_WRITE_NEEDS_READ_HINT }}</span>
         </span>
       </label>
+      <p
+        class="text-sm text-base-content/70"
+        data-testid="google-byo-sensitive-note"
+      >
+        {{ GOOGLE_CONNECT_SENSITIVE_DATA_NOTE }}
+      </p>
       <div class="max-md:grid md:flex md:place-content-end gap-2">
         <UiButton
           :text="connectButtonLabel"
@@ -482,6 +488,7 @@ import { getGoogleByoToolsHint } from '#shared/utils/google-gmail-tools'
 import { GOOGLE_CONNECTORS_PATH } from '#shared/utils/google-connectors'
 import {
   GOOGLE_CONNECT_KEYS_RETURN_PATH,
+  GOOGLE_CONNECT_SENSITIVE_DATA_NOTE,
   GOOGLE_THIRD_PARTY_ACCESS_URL,
   isGoogleConnectResult,
 } from '#shared/utils/google-connections'
