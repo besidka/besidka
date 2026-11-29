@@ -527,6 +527,15 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   Exa §4.2(a)); a public BYO Google OAuth client is an owner risk call,
   recommended owner-only; Google data only to providers that do not train on
   API input. Read the track's file before building that track
+- `docs/static-page-cache.md` - The build-keyed route cache for `/`, `/byok`,
+  `/memory`, the legal pages, `/guides/**` and `/raw/**` (BES-507): the one
+  path list in `config/static-page-cache.ts` behind the route rules and the two
+  plugins (cache key without the query string, browser `no-cache`), why a
+  cached render is always the signed-out page, the date-gated change history
+  that now refreshes after mount, revalidation on every deploy (Studio is a
+  git commit; no other path writes `CONTENT_DB`), the markdown 307, the pages
+  that stay uncached, how to add a page, and the prepared (not applied) WAF
+  "Probe paths" rule with the 30-day 404 analysis behind it
 - `docs/seo.md` - Canonical/`og:url` derivation, the indexable surface and why
   auth routes are noindex-but-crawlable, the "besidka"/"бесідка" brand-entity
   collision the schema and copy are shaped around, deliberate non-actions

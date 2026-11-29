@@ -17,6 +17,7 @@ import {
   MCP_SERVER_VERSION,
 } from './config/mcp-server.ts'
 import { assertSecureSiteUrl, resolveSiteUrl } from './config/site-url.ts'
+import { buildStaticPageCacheRouteRules } from './config/static-page-cache.ts'
 import {
   ACCOUNT_EMAIL_REGISTRY_PATH,
   createGitDependencies,
@@ -405,22 +406,7 @@ export default defineNuxtConfig({
   },
   $production: {
     routeRules: {
-      // The landing page is runtime SSR on the cloudflare_module preset: each
-      // request queries CONTENT_DB via Nuxt Content. Nitro caches the rendered
-      // response in the KV-backed Nitro cache with a 1 hour KV TTL — so
-      // CONTENT_DB is queried at most once per hour per edge datacenter
-      // rather than on every hit. `swr` is off because Nitro writes swr
-      // entries to KV with no TTL. The cache key ignores the query string
-      // (`server/plugins/cache-key-without-query.ts`), so attacker-chosen
-      // `?x=<random>` URLs share one entry.
-      //
-      // `cache.name` is pinned to the per-build `buildId` so each deploy uses a
-      // fresh cache key: a previous build's cached HTML (which inlines that
-      // build's now-deleted app-manifest id) can never be served after a
-      // redeploy. This scopes the build-busting to '/' only — the stats and
-      // github-stars caches keep their own keys and still survive deploys.
-      '/': { cache: { swr: false, maxAge: 3600, name: buildId } },
-      '/raw/**': { cache: { swr: false, maxAge: 3600, name: buildId } },
+      ...buildStaticPageCacheRouteRules(buildId),
     },
   },
   runtimeConfig: {

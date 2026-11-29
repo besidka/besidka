@@ -762,10 +762,10 @@ manual step. Every link of the chain is in the repo:
    `CONTENT_DB` (`checksum_legal`) with the one in the new build. If they
    differ it deletes the rows that left the dump, runs the new statements, and
    drops and recreates the table only when the collection structure changed. No
-   migration command is involved. There is no `routeRules` cache on
-   `/privacy-policy`, `/terms-of-use` or `/cookie-policy` (only the `/privacy`
-   and `/terms` redirects), so the new text is served as soon as the import
-   finishes.
+   migration command is involved. The three pages are route-cached for one hour
+   under a key that contains the build id (`docs/static-page-cache.md`), so a
+   deploy starts with an empty cache and the new text is served as soon as the
+   import finishes.
 
 Consequences and hazards:
 

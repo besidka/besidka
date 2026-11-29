@@ -185,8 +185,10 @@ the others applies.
 
 Each allowlisted page has a twin. Static pages use `/<page>.md`. Content
 pages use `/raw/<collection>/<name>.md` (set per route with the `raw` option).
-`Accept: text/markdown` on a page returns the twin. Responses carry
-`Vary: Accept, User-Agent`.
+`Accept: text/markdown` on a page returns the twin, directly, or through a 307
+on a route-cached page. Responses carry `Vary: Accept, User-Agent`. The module
+also negotiates by user agent, so the AI crawlers it recognizes get the same
+307 on those pages and follow it to the twin.
 
 The twins under `/raw/**` are route-cached for an hour. The cache key ignores
 the query string: `server/plugins/cache-key-without-query.ts` sets
@@ -199,15 +201,17 @@ landing page never reads the query on the server, and UTM values are read from
 `/?utm_source=x` is unaffected. The request path still carries the query, so
 routing and rendering do not change.
 
-A negotiated response at an HTML URL (`GET /byok` with
-`Accept: text/markdown`) copies `Cache-Control: max-age=3600` from the raw twin
-while the HTML page is `no-cache`.
-`server/plugins/markdown-negotiation-cache-control.ts` resets it to `no-cache`
-in `beforeResponse` for markdown that is not served from a `.md` or `/raw/`
-URL.
+A negotiated response at an HTML URL that is not route-cached copies
+`Cache-Control: max-age=3600` from the raw twin while the HTML page is
+`no-cache`. `server/plugins/markdown-negotiation-cache-control.ts` resets it to
+`no-cache` in `beforeResponse` for markdown that is not served from a `.md` or
+`/raw/` URL. Every page in `config/agent-discovery-routes.ts` is route-cached
+since BES-507 and gets the 307 instead, so this plugin only matters for a
+negotiated page that is not cached.
 
-`/` is route-cached, so `Accept: text/markdown` on `/` gets a 307 to
-`/raw/index.md` instead of a negotiated body.
+`/`, `/byok`, `/memory`, the three legal pages and `/guides/**` are
+route-cached (`docs/static-page-cache.md`), so `Accept: text/markdown` on them
+gets a 307 to the `/raw/` twin instead of a negotiated body.
 
 The landing page is built from MDC components, so the module's automatic twin
 came out empty. `server/plugins/agent-discovery-landing.ts` hooks

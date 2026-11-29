@@ -1,10 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { LEGAL_CHANGE_HISTORY_EMPTY_TEXT } from '#shared/utils/legal-change-history'
+import { flushPromises } from '@vue/test-utils'
+import {
+  LEGAL_CHANGE_HISTORY_EMPTY_TEXT,
+  buildLegalChangeHistoryItems,
+} from '#shared/utils/legal-change-history'
 import LegalChangeHistory from '../../../../app/components/content/LegalChangeHistory.vue'
+
+vi.mock('#shared/utils/legal-change-history', async (importOriginal) => {
+  const original = await importOriginal<
+    typeof import('#shared/utils/legal-change-history')
+  >()
+
+  return {
+    ...original,
+    buildLegalChangeHistoryItems: vi.fn(original.buildLegalChangeHistoryItems),
+  }
+})
 
 describe('LegalChangeHistory.vue', () => {
   beforeEach(() => {
+    clearNuxtState('legal-change-history-rendered-at')
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-05T00:00:00Z'))
   })
@@ -58,4 +74,35 @@ describe('LegalChangeHistory.vue', () => {
     expect(wrapper.find('[data-testid="legal-change-history-empty"]').exists())
       .toBe(true)
   })
+
+  it('renders with the time kept from the cached render, then the clock',
+    async () => {
+      const seededAt = '2026-10-30T23:30:00.000Z'
+      const clockAt = '2026-10-31T07:00:00.000Z'
+
+      vi.mocked(buildLegalChangeHistoryItems).mockClear()
+      useState<string>('legal-change-history-rendered-at').value = seededAt
+      vi.setSystemTime(new Date(clockAt))
+
+      const wrapper = await mountSuspended(LegalChangeHistory, {
+        props: { document: 'privacy-policy' },
+      })
+
+      await flushPromises()
+
+      const renderTimes = vi.mocked(buildLegalChangeHistoryItems).mock.calls
+        .map(([, now]) => {
+          return (now as Date).toISOString()
+        })
+
+      expect(vi.mocked(buildLegalChangeHistoryItems).mock.results[0].value)
+        .toEqual([])
+      expect(renderTimes[0]).toBe(seededAt)
+      expect(renderTimes.at(-1)).toBe(clockAt)
+      expect(
+        wrapper.find(
+          '[data-testid="legal-change-history-2026-11-legal-notices"]',
+        ).exists(),
+      ).toBe(true)
+    })
 })

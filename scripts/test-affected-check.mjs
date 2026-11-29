@@ -5561,7 +5561,22 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern: /^server\/plugins\/landing-cache-control\.ts$/,
-      tests: ['tests/unit/server/plugins/landing-cache-control.spec.ts'],
+      tests: [
+        'tests/unit/server/plugins/landing-cache-control.spec.ts',
+        'tests/unit/config/static-page-cache.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(public\/.*|app\/pages\/.*\.vue|content\/(key-guides|legal)\/.*\.md|docs\/static-page-cache\.md)$/,
+      tests: ['tests/unit/server/routes/waf-blocked-paths.spec.ts'],
+    },
+    {
+      pattern: /^config\/static-page-cache\.ts$/,
+      tests: [
+        'tests/unit/config/static-page-cache.spec.ts',
+        'tests/unit/server/plugins/cache-key-without-query.spec.ts',
+        'tests/unit/server/plugins/landing-cache-control.spec.ts',
+      ],
     },
     {
       pattern: /^(server\/(mcp\/.*|utils\/(mcp|besidka-tools)\/.*)|shared\/utils\/provider-meta|providers\/.*)\.ts$/,
@@ -5824,7 +5839,10 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern: /^server\/plugins\/cache-key-without-query\.ts$/,
-      tests: ['tests/unit/server/plugins/cache-key-without-query.spec.ts'],
+      tests: [
+        'tests/unit/server/plugins/cache-key-without-query.spec.ts',
+        'tests/unit/config/static-page-cache.spec.ts',
+      ],
     },
     {
       pattern: /^server\/plugins\/markdown-negotiation-cache-control\.ts$/,
