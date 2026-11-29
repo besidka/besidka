@@ -1,6 +1,29 @@
 import { defineEventHandler } from 'nuxt/server'
 import { MCP_SERVER_CARD_PATH } from '~~/config/mcp-server'
+import { DEFAULT_SITE_URL } from '~~/config/site-url'
 import { applyResponseHeaders } from '~~/server/utils/http/apply-response-headers'
+
+const SITE_SEARCH_HOSTNAME = new URL(DEFAULT_SITE_URL).hostname
+
+function buildSiteSearchEntries(origin: string, hostname: string) {
+  if (hostname !== SITE_SEARCH_HOSTNAME) {
+    return []
+  }
+
+  return [
+    {
+      identifier: `urn:air:${hostname}:search:site`,
+      displayName: 'Besidka site search (Cloudflare Search for Agents)',
+      type: 'text/markdown',
+      url: `${origin}/.well-known/search`,
+      representativeQueries: [
+        'How do I get a Gemini API key for Besidka?',
+        'Does Besidka store my API keys?',
+        'What does Besidka remember about me?',
+      ],
+    },
+  ]
+}
 
 export default defineEventHandler((event) => {
   const origin = getSiteOrigin(event)
@@ -54,6 +77,7 @@ export default defineEventHandler((event) => {
           'How do I sign in with OAuth to use my own chats through MCP?',
         ],
       },
+      ...buildSiteSearchEntries(origin, hostname),
     ],
   }, null, 2)
 })

@@ -1000,6 +1000,15 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   applied 2026-10-29; steps 1b and 1c, the OAuth discovery paths and the MCP
   Registry and ChatGPT verification files, both applied; the Anthropic egress range against the per-IP limit; the optional
   WebMCP origin-trial token; DNSSEC and the DNS-AID records per draft -02)
+- `docs/ai-search-for-agents.md` - Cloudflare Search for Agents on
+  `besidka.com` (BES-491): the zone switch, the edge-served
+  `/.well-known/search` (GET, `QUERY` with text or JSON) and the `agent:*`
+  meta tags Cloudflare injects, the AI Search instance
+  `search-for-agents-<ZONE_ID>` and its include allowlist (public pages only,
+  never `/shared`), why the separate `*.search.ai.cloudflare.com` public
+  endpoint stays off, the AI catalog and `llms.txt` entries, the WAF
+  allowlist (runbook step 1d in `docs/agent-readiness.md`), verification
+  commands, cost and abuse exposure, and the drafted privacy wording
 - `docs/pnpm-to-bun-evaluation.md` - Why the project stays on pnpm: the CI
   trial (#489) and local benchmarks measured no speed gain, because every
   tool runs on Node under both package managers; warm Bun install ~= pnpm,

@@ -7,7 +7,8 @@ on their own: agents and agent tooling fetch these files whether or not a
 scanner exists.
 
 Related docs: `docs/seo.md` (canonical host, robots, sitemap),
-`docs/mcp-server.md` (the `/mcp` server), `docs/security-audit-2026-10.md`
+`docs/mcp-server.md` (the `/mcp` server), `docs/ai-search-for-agents.md`
+(Cloudflare Search for Agents at `/.well-known/search`), `docs/security-audit-2026-10.md`
 (the single rate-limit rule). The OAuth authorization server behind the
 per-user MCP tools is implemented in `server/utils/auth.ts`.
 
@@ -56,6 +57,7 @@ ready, a manual step is open), **not done** (deliberate, reason given).
 | WebMCP | `app/plugins/webmcp.client.ts`, tools in `app/utils/webmcp.ts` | done; the origin-trial token is optional for the scanner, see runbook step 3 | Chrome origin trial |
 | ARD catalog | `/.well-known/ai-catalog.json` from `server/routes/.well-known/ai-catalog.json.get.ts` | done | ARD `ai-catalog` |
 | Poppy | `/.well-known/poppy.json`, web-only declaration | done in production; fails on preview hosts by design, see [Preview scan](#preview-scan-2026-10-29) | Informational |
+| Site search for agents | `/.well-known/search`, served at the edge by Cloudflare Search for Agents, plus the `agent:*` meta tags it injects; listed in the AI catalog and `llms.txt`. See `docs/ai-search-for-agents.md` | done (WAF step 1d) | Cloudflare Search for Agents, beta; `QUERY` method RFC 10008 |
 | A2A Agent Card (`/.well-known/agent-card.json`) | Nothing | not applicable | Besidka is not an A2A agent: it exposes no agent that other agents delegate tasks to |
 | Commerce: x402, MPP, UCP, ACP | Nothing | not applicable | Besidka sells nothing; see `docs/legal/monetization-readiness.md` |
 
@@ -423,6 +425,33 @@ curl -s -o /dev/null -w '%{http_code}\n' https://besidka.com/.well-known/zzz
 
 Google Connected Apps will need `/.well-known/google-connected-apps` the same
 way once Google grants access (see `docs/mcp-marketplaces.md`).
+
+### 1d. Allow Cloudflare Search for Agents (done)
+
+Cloudflare serves `/.well-known/search` at the edge for Search for Agents
+(`docs/ai-search-for-agents.md`) and injects meta tags that point every agent
+at it, but the clause from step 1c answered `403`. The exact path was added to
+the first set, with no prefix: `/.well-known/search-x` and
+`/.well-known/search/x` stay blocked. Applied on 2026-11-29 with the `cf` CLI;
+the rule went from version 18 to 19. The clause is now:
+
+```
+(http.request.uri.path contains ".well-known" and not (http.request.uri.path in {"/.well-known/api-catalog" "/.well-known/ai-catalog.json" "/.well-known/poppy.json" "/.well-known/mcp-registry-auth" "/.well-known/openai-apps-challenge" "/.well-known/search"} or starts_with(http.request.uri.path, "/.well-known/mcp/") or starts_with(http.request.uri.path, "/.well-known/agent-skills/") or starts_with(http.request.uri.path, "/.well-known/skills/") or http.request.uri.path in {"/.well-known/oauth-authorization-server" "/.well-known/openid-configuration" "/.well-known/oauth-protected-resource"} or starts_with(http.request.uri.path, "/.well-known/oauth-protected-resource/")))
+```
+
+The path matches no other clause of the rule. To re-check, the first two must
+print `200` and the last two `403`:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' --get https://besidka.com/.well-known/search --data-urlencode 'q=byok'
+curl -s -o /dev/null -w '%{http_code}\n' -X QUERY -H 'Content-Type: text/plain' --data 'byok' https://besidka.com/.well-known/search
+curl -s -o /dev/null -w '%{http_code}\n' https://besidka.com/.well-known/search-x
+curl -s -o /dev/null -w '%{http_code}\n' https://besidka.com/.well-known/zzz
+```
+
+To revert, remove `"/.well-known/search"` from the set. Turning the zone
+switch off also stops the endpoint, so the allowlist entry alone exposes
+nothing.
 
 ### 2. Cover `/mcp` and `/raw/` in the rate-limit rule (done)
 
