@@ -221,6 +221,28 @@ export function hasStreamingReasoningPart(
   })
 }
 
+/**
+ * True while the newest content part of the message is a reasoning part that
+ * has started but not ended, with or without text. OpenAI often streams
+ * reasoning with an empty summary, so the part carries no text for the whole
+ * time the model thinks. A part left in `streaming` before later content is
+ * stale and never counts.
+ */
+export function hasInFlightReasoningPart(
+  parts: UIMessage['parts'] | undefined,
+): boolean {
+  if (!parts) {
+    return false
+  }
+
+  const newestContentPart = parts.findLast((part) => {
+    return part.type !== 'step-start'
+  })
+
+  return newestContentPart?.type === 'reasoning'
+    && newestContentPart.state === 'streaming'
+}
+
 export function hasAnyTextPart(
   parts: UIMessage['parts'] | undefined,
 ): boolean {
@@ -293,7 +315,9 @@ export function hasPendingToolPart(
 export function isThinkingActive(
   parts: UIMessage['parts'] | undefined,
 ): boolean {
-  return hasStreamingReasoningPart(parts) || hasPendingToolPart(parts)
+  return hasInFlightReasoningPart(parts)
+    || hasStreamingReasoningPart(parts)
+    || hasPendingToolPart(parts)
 }
 
 function humanizeToolName(name: string): string {

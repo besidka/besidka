@@ -296,7 +296,15 @@ web searches Besidka runs itself (Brave, Exa, any function tool the send
 classifies as a web read) are withheld the same way, and their `execute`
 refuses with "Web search is off for the rest of this message because it read
 the user's private data." on every route, Anthropic included, once a tool
-call of the turn read a connector or Besidka data. A send whose chat already
+call of the turn read a connector or Besidka data. Only a read in an earlier
+model step counts: a search decided in the same step as the read (the model
+wrote its query before the read's result existed) is not refused, since 2026-11-29
+(BES-517). The guard compares the `toolReadSources` of the step's start, kept
+per `messages` array of that step, and falls back to the live set when
+`execute` gets no `messages`. A tool error the search throws keeps its own
+message in the chat (`normalizeToolExecutionError`) and is not logged as a
+stream error, so a rejected Brave or Exa key no longer reads as a rejected
+provider credential. A send whose chat already
 holds a Besidka result (`hasBesidkaToolResult`) starts with `besidka` taint;
 that taint alone no longer makes a Besidka read or write ask, and the
 ask-every-time tier asks anyway. Preset taint is the usual reason a fresh

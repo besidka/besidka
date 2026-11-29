@@ -5008,6 +5008,23 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern:
+        /^(server\/utils\/chats\/(errors|replay-persisted-assistant)\.ts|server\/utils\/tool-approval\/send\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts)$/,
+      tests: [
+        'tests/unit/server/utils/chats/replay-persisted-assistant.spec.ts',
+        'tests/unit/utils/chats/errors.spec.ts',
+        'tests/unit/server/utils/tool-approval/send.spec.ts',
+        'tests/unit/server/utils/besidka-tools/chat-adapter.spec.ts',
+        'tests/integration/api/chats-duplicate-message.spec.ts',
+        'tests/integration/api/chats-chat-search-tools.spec.ts',
+        'tests/integration/api/chats-tool-approval-continuation.spec.ts',
+      ],
+    },
+    {
+      pattern: /^tests\/unit\/server\/utils\/chats\/replay-persisted-assistant\.spec\.ts$/,
+      tests: ['tests/unit/server/utils/chats/replay-persisted-assistant.spec.ts'],
+    },
+    {
       pattern: /^shared\/utils\/chat-test-errors\.ts$/,
       tests: chatTestEndpointTests,
     },

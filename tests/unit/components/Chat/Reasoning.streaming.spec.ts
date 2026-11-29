@@ -73,7 +73,129 @@ async function mountStreaming(parts: Array<Record<string, unknown>>) {
   return wrapper
 }
 
+function knowledgeToolPart(): Record<string, unknown> {
+  return {
+    type: 'tool-read_project_knowledge',
+    toolCallId: 'call-knowledge',
+    state: 'output-available',
+    input: { id: 'item-1' },
+    output: 'result',
+  }
+}
+
+function stepsOf(wrapper: Awaited<ReturnType<typeof mountStreaming>>) {
+  return wrapper.findAllComponents(Step).map((component) => {
+    return component.props('step')
+  })
+}
+
 describe('Chat/Reasoning while streaming', () => {
+  describe('thinking placeholder', () => {
+    function buildParts(
+      reasoning: Record<string, unknown>,
+    ): Array<Record<string, unknown>> {
+      return [
+        { type: 'step-start' },
+        knowledgeToolPart(),
+        { type: 'step-start' },
+        reasoning,
+      ]
+    }
+
+    it('appends a pending Thinking step for an empty in-flight reasoning part',
+      async () => {
+        const wrapper = await mountStreaming(
+          buildParts({ type: 'reasoning', text: '', state: 'streaming' }),
+        )
+        const steps = stepsOf(wrapper)
+
+        expect(steps).toHaveLength(2)
+        expect(steps.at(-1)).toMatchObject({
+          id: 'thinking-3',
+          title: 'Thinking',
+          body: '',
+          kind: 'tool',
+          pending: true,
+        })
+
+        wrapper.unmount()
+      })
+
+    it('removes the placeholder once the reasoning part is done', async () => {
+      const parts = buildParts({
+        type: 'reasoning',
+        text: '',
+        state: 'streaming',
+      })
+      const wrapper = await mountStreaming(parts)
+
+      parts[3] = { type: 'reasoning', text: '', state: 'done' }
+      await wrapper.setProps({ message: publish(parts) })
+
+      expect(stepsOf(wrapper)).toHaveLength(1)
+
+      wrapper.unmount()
+    })
+
+    it('removes the placeholder when the status leaves streaming',
+      async () => {
+        const wrapper = await mountStreaming(
+          buildParts({ type: 'reasoning', text: '', state: 'streaming' }),
+        )
+
+        await wrapper.setProps({ status: 'ready', isTurnThinkingHeld: false })
+        await expandReasoningSteps(wrapper)
+
+        const titles = stepsOf(wrapper).map(step => step.title)
+
+        expect(titles).not.toContain('Thinking')
+
+        wrapper.unmount()
+      })
+
+    it('replaces the placeholder with the reasoning step once text arrives',
+      async () => {
+        const parts = buildParts({
+          type: 'reasoning',
+          text: '',
+          state: 'streaming',
+        })
+        const wrapper = await mountStreaming(parts)
+
+        parts[3] = {
+          type: 'reasoning',
+          text: '**Plan**\n\nFirst',
+          state: 'streaming',
+        }
+        await wrapper.setProps({ message: publish(parts) })
+
+        const steps = stepsOf(wrapper)
+
+        expect(steps).toHaveLength(2)
+        expect(steps.at(-1)).toMatchObject({
+          id: '0-0',
+          title: 'Plan',
+          kind: 'reasoning',
+        })
+        expect(steps.map(step => step.title)).not.toContain('Thinking')
+
+        wrapper.unmount()
+      })
+
+    it('adds no placeholder when a later part follows the empty reasoning',
+      async () => {
+        const wrapper = await mountStreaming([
+          ...buildParts({ type: 'reasoning', text: '', state: 'streaming' }),
+          { type: 'text', text: 'Answer', state: 'streaming' },
+        ])
+
+        expect(stepsOf(wrapper).map(step => step.title))
+          .not.toContain('Thinking')
+
+        wrapper.unmount()
+      })
+  })
+
   it('keeps the step objects of unchanged steps on a streamed chunk',
     async () => {
       const parts: Array<Record<string, unknown>> = [

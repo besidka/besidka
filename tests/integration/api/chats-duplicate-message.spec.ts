@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { streamText } from 'ai'
+import { readUIMessageStream, streamText } from 'ai'
 
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
@@ -491,6 +491,7 @@ describe('chat duplicate message detection', () => {
     expect(chunks[0]).toEqual({
       type: 'start',
       messageId: 'assistant-public-1',
+      messageMetadata: { createdAt: '2026-06-22T14:14:43.000Z' },
     })
     expect(chunks).toContainEqual(expect.objectContaining({
       type: 'text-delta',
@@ -665,10 +666,10 @@ describe('chat duplicate message detection', () => {
     const chunks = await collectStreamChunks(stream)
 
     expect(streamText).not.toHaveBeenCalled()
-    expect(chunks[0]).toEqual({
+    expect(chunks[0]).toEqual(expect.objectContaining({
       type: 'start',
       messageId: 'assistant-public-1',
-    })
+    }))
   })
 
   it('replays the assistant adjacent to the matched user message, not a later turn', async () => {
@@ -732,10 +733,10 @@ describe('chat duplicate message detection', () => {
     const chunks = await collectStreamChunks(stream)
 
     expect(insertValues).not.toHaveBeenCalled()
-    expect(chunks[0]).toEqual({
+    expect(chunks[0]).toEqual(expect.objectContaining({
       type: 'start',
       messageId: 'assistant-public-1',
-    })
+    }))
     expect(chunks).toContainEqual(expect.objectContaining({
       type: 'text-delta',
       delta: 'First answer',
@@ -744,6 +745,133 @@ describe('chat duplicate message detection', () => {
       type: 'text-delta',
       delta: 'Second answer',
     }))
+  })
+
+  it('replays every stored part of a finished turn, steps and tool calls '
+    + 'included, with its usage', async () => {
+    vi.stubGlobal('useChatProvider', vi.fn(() => ({
+      provider: { id: 'qwen' },
+      model: {
+        id: 'qwq-plus',
+        tools: [],
+        reasoningAlwaysOn: true,
+        modalities: { input: ['text'], output: ['text'] },
+      },
+    })))
+
+    const handler = await getHandler()
+    const usage = {
+      model: 'gpt-5-mini',
+      providerId: 'openai',
+      inputTokens: 120,
+      outputTokens: 80,
+      totalTokens: 200,
+    }
+    const storedParts = [
+      { type: 'step-start' },
+      { type: 'reasoning', text: 'Checking the project notes.', state: 'done' },
+      { type: 'reasoning', text: '', state: 'done' },
+      {
+        type: 'tool-read_project_knowledge',
+        toolCallId: 'call-read',
+        state: 'output-available',
+        input: { query: 'release plan' },
+        output: { notice: 'Quoted notes.', results: [] },
+      },
+      {
+        type: 'tool-web_search_brave',
+        toolCallId: 'call-search',
+        state: 'output-error',
+        input: { query: 'release plan' },
+        errorText: '{"code":"unknown","message":"Search is unavailable."}',
+      },
+      { type: 'step-start' },
+      {
+        type: 'source-url',
+        sourceId: 'source-1',
+        url: 'https://example.com/plan',
+        title: 'Plan',
+      },
+      {
+        type: 'data-tool-budget',
+        id: 'budget-1',
+        data: { round: 1 },
+      },
+      { type: 'text', text: 'The plan is ready.', state: 'done' },
+    ]
+    const userMessage = {
+      id: 'db-user-1',
+      publicId: 'user-public-1',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Question' }],
+      tools: [] as string[],
+      reasoning: 'off',
+      createdAt: new Date('2026-06-22T14:14:31Z'),
+    }
+    const assistantMessage = {
+      id: 'db-assistant-1',
+      publicId: 'assistant-public-1',
+      role: 'assistant',
+      parts: storedParts,
+      tools: [] as string[],
+      reasoning: 'off',
+      usage,
+      createdAt: new Date('2026-06-22T14:14:43Z'),
+    }
+    const { db } = createDb({
+      messages: [userMessage, assistantMessage],
+    })
+
+    vi.stubGlobal('useDb', () => db)
+
+    const stream = await handler({
+      params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
+      body: {
+        model: 'gpt-5-mini',
+        tools: [],
+        reasoning: 'off',
+        messages: [{
+          id: 'user-public-1',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Question' }],
+        }],
+      },
+    } as any)
+    const chunks = await collectStreamChunks(stream)
+    let rebuiltMessage: any
+
+    for await (const message of readUIMessageStream({
+      stream: new ReadableStream({
+        start(controller) {
+          for (const chunk of chunks) {
+            controller.enqueue(chunk)
+          }
+
+          controller.close()
+        },
+      }),
+    })) {
+      rebuiltMessage = message
+    }
+
+    expect(streamText).not.toHaveBeenCalled()
+    const rebuiltParts = rebuiltMessage.parts.map((part: any) => {
+      if (part.type !== 'reasoning') {
+        return part
+      }
+
+      const { id: _replayId, ...reasoningPart } = part
+
+      return reasoningPart
+    })
+
+    expect(rebuiltParts).toEqual(storedParts.filter((part: any) => {
+      return !(part.type === 'reasoning' && part.text === '')
+    }))
+    expect(rebuiltMessage.metadata).toEqual({
+      usage,
+      createdAt: '2026-06-22T14:14:43.000Z',
+    })
   })
 
   it('does not replay reasoning parts when reasoning is off', async () => {

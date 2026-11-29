@@ -5,6 +5,7 @@ import {
   TOOL_GRANT_DATA_PART_TYPE,
 } from '#shared/utils/tool-approval-parts'
 import {
+  WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
   buildConnectorApprovalEntry,
   buildGoogleApprovalEntry,
   buildMemoryApprovalEntries,
@@ -903,6 +904,103 @@ describe('createSendToolApproval', () => {
         .toBe(false)
       expect(createApproval(['create_artifact']).canAsk()).toBe(true)
     })
+})
+
+describe('the Besidka-run web search guard across steps', () => {
+  function guardedSearch() {
+    const search = vi.fn(async () => 'results')
+    const approval = createSendToolApproval({ state: createApprovalState() })
+    const tools = {
+      read_project_knowledge: {},
+      web_search_brave: { execute: search },
+    } as never
+
+    approval.registerTools(tools)
+
+    const guarded = approval.guardNativeWrites(tools) as unknown as Record<
+      string,
+      {
+        execute: (
+          input: unknown,
+          options?: { messages?: unknown },
+        ) => Promise<unknown>
+      }
+    >
+
+    return { approval, guarded, search }
+  }
+
+  it('lets a search run in the same step as a knowledge read', async () => {
+    const { approval, guarded, search } = guardedSearch()
+    const step: unknown[] = []
+
+    approval.toolApproval(
+      stepCall(step, 'call-1', 'read_project_knowledge'),
+    )
+    approval.toolApproval(stepCall(step, 'call-2', 'web_search_brave'))
+
+    expect(approval.state.toolReadSources.size).toBe(1)
+    expect(await guarded.web_search_brave!.execute(
+      { query: 'x' },
+      { messages: step },
+    )).toBe('results')
+    expect(search).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a search in a later step than the knowledge read', () => {
+    const { approval, guarded, search } = guardedSearch()
+    const firstStep: unknown[] = []
+    const secondStep: unknown[] = []
+
+    approval.toolApproval(
+      stepCall(firstStep, 'call-1', 'read_project_knowledge'),
+    )
+    approval.toolApproval(stepCall(secondStep, 'call-2', 'web_search_brave'))
+
+    expect(() => guarded.web_search_brave!.execute(
+      { query: 'x' },
+      { messages: secondStep },
+    )).toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('refuses a search in the same step as a provider-run read', () => {
+    const { approval, guarded, search } = guardedSearch()
+    const step: unknown[] = []
+
+    approval.toolApproval({
+      toolCall: {
+        toolCallId: 'call-1',
+        toolName: 'read_project_knowledge',
+        input: {},
+        providerExecuted: true,
+      },
+      messages: step,
+    })
+
+    expect(() => guarded.web_search_brave!.execute(
+      { query: 'x' },
+      { messages: step },
+    )).toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('refuses a search without the step messages after a read', () => {
+    const { approval, guarded, search } = guardedSearch()
+    const step: unknown[] = []
+
+    approval.toolApproval(
+      stepCall(step, 'call-1', 'read_project_knowledge'),
+    )
+
+    expect(() => guarded.web_search_brave!.execute({ query: 'x' }))
+      .toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+    expect(() => guarded.web_search_brave!.execute(
+      { query: 'x' },
+      { messages: [] },
+    )).toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+    expect(search).not.toHaveBeenCalled()
+  })
 })
 
 describe('presetApprovalTaint', () => {

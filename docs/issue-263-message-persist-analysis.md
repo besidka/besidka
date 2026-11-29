@@ -164,3 +164,19 @@ parts, all preserving the intentional `message-persist-failed` behavior for
 - Reasoning gating → reasoning parts are not replayed when `reasoning='off'`.
 - The three pre-existing duplicate tests remain green (the trailing-user
   re-stamp path is untouched).
+
+### Lossless replay (BES-517, 2026-11-29)
+
+The first replay sent only text, reasoning with text, sources, files and
+the approval parts. A client that replaced its message with that replay lost
+every step marker, every finished tool call (their reasoning steps are built
+from them), every other `data-*` part and the usage. The replay now emits
+`start-step` and `finish-step` for each stored `step-start`, a
+`tool-input-available` plus `tool-output-available`, `tool-output-error` or
+`tool-output-denied` for each finished tool part, each other `data-*` part,
+and the usage and creation time as the `start` chunk's `messageMetadata` (the
+shape `hydrateMessageUsage` gives a loaded chat). Reasoning with no text
+stays out. The builders live in `server/utils/chats/replay-persisted-assistant.ts`;
+the integration test replays a synthetic message and compares the parts the
+client rebuilds with the stored ones. A tool part that carried an approval
+loses its `approval` field on replay.

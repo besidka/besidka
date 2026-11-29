@@ -844,6 +844,11 @@ function exceededPauseCap(
     : null
 }
 
+interface SearchExecuteOptions {
+  toolCallId?: string
+  messages?: unknown
+}
+
 interface ClearedCall {
   toolName: string
   inputJson: string
@@ -980,6 +985,7 @@ export function createSendToolApproval(input: {
 
   let stepMessages: unknown
   let stepState: ApprovalState | null = null
+  const toolReadSourcesAtStepStart = new WeakMap<object, Set<string>>()
 
   /**
    * The state the calls of the current model step are judged against: the
@@ -987,11 +993,17 @@ export function createSendToolApproval(input: {
    * SDK hands every call of one step the same `messages` array and runs the
    * step's own calls only after it decided all of them, so no call can see
    * a sibling's result. A call that arrives without `messages` is judged
-   * against the live state.
+   * against the live state. The read sources of the step's start are also
+   * kept per `messages` array for the web search guard.
    */
   function decisionStateFor(messages: unknown): ApprovalState {
     if (messages === undefined || messages !== stepMessages || !stepState) {
       stepMessages = messages
+
+      if (typeof messages === 'object' && messages !== null) {
+        toolReadSourcesAtStepStart.set(messages, new Set(state.toolReadSources))
+      }
+
       stepState = {
         taint: new Set(state.taint),
         readSources: new Set(state.readSources),
@@ -1001,6 +1013,16 @@ export function createSendToolApproval(input: {
     }
 
     return stepState
+  }
+
+  function toolReadSourcesBeforeStepOf(
+    messages: unknown,
+  ): ReadonlySet<string> {
+    if (typeof messages === 'object' && messages !== null) {
+      return toolReadSourcesAtStepStart.get(messages) ?? state.toolReadSources
+    }
+
+    return state.toolReadSources
   }
 
   function recordInto(target: ApprovalState, entry: SendToolEntry): void {
@@ -1034,6 +1056,11 @@ export function createSendToolApproval(input: {
 
     if (options.isSeenInStep && stepState) {
       recordInto(stepState, entry)
+
+      if (entry.readSource && typeof stepMessages === 'object') {
+        toolReadSourcesAtStepStart.get(stepMessages as object)
+          ?.add(entry.readSource)
+      }
     }
 
     if (entry.descriptor.family === 'connector') {
@@ -1409,17 +1436,20 @@ export function createSendToolApproval(input: {
    * function tool that searches the web) once a tool call of the turn read
    * a connector or the user's Besidka data, so the query cannot carry that
    * data out. The send also leaves such a tool out of later steps; this is
-   * the line that holds where it cannot (Anthropic routes).
+   * the line that holds where it cannot (Anthropic routes). A search the
+   * model issued in the same step as the read is allowed: its query was
+   * written before the read's result existed. Without the step's `messages`
+   * the live read sources decide.
    */
   function guardWebSearch(tool: {
-    execute: (input: unknown, options?: { toolCallId?: string }) => unknown
+    execute: (input: unknown, options?: SearchExecuteOptions) => unknown
   }): ToolSet[string] {
     const execute = tool.execute.bind(tool)
 
     return {
       ...tool,
-      execute: (input: unknown, options?: { toolCallId?: string }) => {
-        if (state.toolReadSources.size > 0) {
+      execute: (input: unknown, options?: SearchExecuteOptions) => {
+        if (toolReadSourcesBeforeStepOf(options?.messages).size > 0) {
           throw createError({
             message: WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
             status: 403,
