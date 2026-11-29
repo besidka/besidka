@@ -74,6 +74,7 @@ mockNuxtImport('useErrorMessage', () => mocks.useErrorMessage)
 mockNuxtImport('requestPersistence', () => mocks.requestPersistence)
 mockNuxtImport('useLegalConsent', () => () => ({
   ensureSendConsent: mocks.ensureSendConsent,
+  bindUser: vi.fn(),
 }))
 
 mockNuxtImport('useMediaQuery', () => {
@@ -118,6 +119,8 @@ mockNuxtImport('useUserSetting', () => {
     setDefaultReasoningLevel: mocks.setDefaultReasoningLevel,
     setStepsExpanded: mocks.setStepsExpanded,
     setStepsAutoHide: mocks.setStepsAutoHide,
+    syncForUser: vi.fn(),
+    clearUserContext: vi.fn(),
   })
 })
 
