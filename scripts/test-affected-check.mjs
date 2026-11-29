@@ -2282,6 +2282,27 @@ export function getAffectedTests(changedFiles) {
     ...SPACER_SUITES,
   ]
 
+  const googleToolCallLogTests = [
+    'tests/unit/server/utils/google/tool-call-log.spec.ts',
+    'tests/unit/server/utils/google/calendar-api.spec.ts',
+    'tests/unit/server/utils/google/calendar-boundary.spec.ts',
+    'tests/unit/server/utils/google/http.spec.ts',
+    'tests/unit/utils/google-calendar-event.spec.ts',
+    'tests/unit/utils/chats/errors.spec.ts',
+    'tests/unit/server/utils/google/chat-references.spec.ts',
+    'tests/unit/server/utils/tool-approval/google.spec.ts',
+    'tests/unit/server/utils/tool-approval/google-calendar.spec.ts',
+    'tests/unit/server/utils/tool-approval/google-gmail.spec.ts',
+    'tests/unit/server/utils/tool-approval/google-drive-write.spec.ts',
+    'tests/unit/server/utils/tool-approval/google-send-candidates.spec.ts',
+    'tests/unit/server/utils/tool-approval/google-send-tools.spec.ts',
+    'tests/integration/server/google-calendar-tools.spec.ts',
+    'tests/integration/server/google-byo-tools.spec.ts',
+    'tests/integration/server/google-drive-tools.spec.ts',
+    'tests/integration/api/chats-tool-approval-continuation.spec.ts',
+    'tests/integration/api/chats-google-data-guard.spec.ts',
+  ]
+
   const googleCalendarToolsTests = [
     'tests/unit/server/utils/google/execution-id.spec.ts',
     'tests/unit/server/utils/tool-approval/google-always-allow.spec.ts',
@@ -4525,6 +4546,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(shared\/utils\/(google-calendar-event|google-calendar-tools|google-connections|google-gmail-draft-view|google-scopes|google-byo|google-gmail-tools|google-tool-approvals|tool-approval-parts|features\/registry)\.ts|server\/utils\/google\/(calendar-api|calendar-tools|execution-id|store|gmail-text|byo-access|tokens|send-guard|tool-output|http|data-guard)\.ts|server\/utils\/tool-approval\/(policy|send|google-run-gate|google-send-candidates|google-send-tools)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|server\/api\/v1\/google\/byo\/start\.post\.ts|app\/components\/Chat\/Reasoning\/(ApprovalStep|ApprovalDetails|CalendarEvent|GmailDraft|GoogleStep)\.vue|app\/components\/Profile\/Google\/OwnClient\.vue|app\/utils\/(google-step|reasoning|reasoning-step-icons|tool-approval-step)\.ts|app\/types\/google-step\.d\.ts|tests\/setup\/helpers\/google-connections\.ts)$/,
       tests: googleCalendarToolsTests,
+    },
+    {
+      pattern:
+        /^(server\/utils\/google\/(tool-call-log|calendar-api|calendar-tools|send-guard|http)\.ts|shared\/utils\/google-calendar-event\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools)\.ts|server\/utils\/chats\/errors\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts)$/,
+      tests: googleToolCallLogTests,
     },
     {
       pattern:

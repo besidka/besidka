@@ -1,6 +1,7 @@
 import { createError } from 'evlog'
 import { GOOGLE_DRIVE_CALLS_PER_MESSAGE } from '#shared/utils/google-drive-tools'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { markGoogleToolFailure } from '~~/server/utils/google/tool-call-log'
 
 /**
  * The pacing of every Google tool call of one send: calls run one at a
@@ -37,15 +38,18 @@ export function createGoogleSendGuard(input: {
           attributes: { googleTools: { callCapReached: true } },
         })
 
-        throw createError({
-          message: 'The limit of Google tool calls for this message was '
-            + `reached (${GOOGLE_DRIVE_CALLS_PER_MESSAGE}). Tell the user `
-            + 'what you have done so far and that they can send a new '
-            + 'message to go on.',
-          status: 429,
-          why: 'The Google tool call cap of one message was reached.',
-          fix: 'Tell the user what happened in plain words.',
-        })
+        throw markGoogleToolFailure(
+          createError({
+            message: 'The limit of Google tool calls for this message was '
+              + `reached (${GOOGLE_DRIVE_CALLS_PER_MESSAGE}). Tell the user `
+              + 'what you have done so far and that they can send a new '
+              + 'message to go on.',
+            status: 429,
+            why: 'The Google tool call cap of one message was reached.',
+            fix: 'Tell the user what happened in plain words.',
+          }),
+          { outcome: 'call_cap' },
+        )
       }
 
       callsThisSend += 1

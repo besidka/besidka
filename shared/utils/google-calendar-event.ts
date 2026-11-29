@@ -696,7 +696,8 @@ export function validateCalendarWindow(
     return {
       ok: false,
       message: `The window must be at most ${
-        GOOGLE_CALENDAR_WINDOW_MAX_DAYS} days long.`,
+        GOOGLE_CALENDAR_WINDOW_MAX_DAYS} days long. Start it later or end it `
+        + 'earlier, for example start the day after the same date last month.',
     }
   }
 
