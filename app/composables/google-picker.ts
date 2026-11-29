@@ -5,6 +5,7 @@ import {
   isDriveFileId,
 } from '#shared/utils/google-drive'
 import {
+  buildGoogleDrivePickReturnPath,
   isGoogleDrivePickReturnPath,
   resolveGooglePickerMode,
 } from '#shared/utils/google-drive-pick'
@@ -992,9 +993,10 @@ function showPicker(
  * loads here: after the same status check, `pick()` refuses while a reply
  * is streaming (`reply-streaming`), asks
  * `POST /api/v1/google/drive/pick/start` for Google's full-page Picker,
- * calls `onBeforeRedirect` so the caller can save its draft, navigates the
- * whole page there and answers `redirecting`, which callers ignore. The
- * page that Google returns to finishes the pick
+ * with the current chat path and its plain query parameters as the return
+ * path, calls `onBeforeRedirect` so the caller can save its draft,
+ * navigates the whole page there and answers `redirecting`, which callers
+ * ignore. The page that Google returns to finishes the pick
  * (`useGoogleDrivePickReturn`).
  */
 export function useGooglePicker() {
@@ -1024,7 +1026,7 @@ export function useGooglePicker() {
     fileIds: readonly string[],
     onBeforeRedirect: (() => void) | undefined,
   ): Promise<GooglePickerResult> {
-    const returnTo = route.path
+    const returnTo = buildGoogleDrivePickReturnPath(route.path, route.query)
 
     if (!isGoogleDrivePickReturnPath(returnTo)) {
       return toFailure(

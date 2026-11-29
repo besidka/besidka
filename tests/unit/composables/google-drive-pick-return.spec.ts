@@ -173,6 +173,20 @@ describe('google-drive-pick-return', () => {
         expect(mocks.importComposerPick).toHaveBeenCalledWith(PICK_ID)
         expect(mocks.replace.mock.invocationCallOrder[0]!)
           .toBeLessThan(mocks.importComposerPick.mock.invocationCallOrder[0]!)
+        expect(mocks.importComposerPick.mock.invocationCallOrder[0]!)
+          .toBeLessThan(mocks.restoreDraft.mock.invocationCallOrder[0]!)
+      })
+
+    it('still restores the draft when the composer import throws',
+      async () => {
+        saveGoogleDrivePickDraft(draft())
+        mocks.importComposerPick.mockRejectedValue(new Error('boom'))
+
+        await mountReturn({ 'google-drive-pick': PICK_ID })
+
+        expect(mocks.restoreDraft).toHaveBeenCalledTimes(1)
+        expect(mocks.error)
+          .toHaveBeenCalledWith('Google Drive files could not be copied')
       })
 
     it('imports into the composer even without a saved draft', async () => {

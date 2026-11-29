@@ -22,7 +22,10 @@ export type GooglePickerMode = typeof GOOGLE_PICKER_MODES[number]
 
 export type ResolvedGooglePickerMode = Exclude<GooglePickerMode, 'auto'>
 
-const RETURN_PATH_PATTERN = /^\/chats(?:\/[A-Za-z0-9_-]+)+$/
+const RETURN_PATH_PATTERN
+  = /^\/chats(?:\/[A-Za-z0-9_-]+)+(?:\?[A-Za-z0-9_-]+=[A-Za-z0-9_-]*(?:&[A-Za-z0-9_-]+=[A-Za-z0-9_-]*){0,4})?$/
+const SAFE_QUERY_PART_PATTERN = /^[A-Za-z0-9_-]*$/
+const RETURN_QUERY_MAX_PARAMS = 5
 const WEBKIT_TOKEN_PATTERN = /\bAppleWebKit\//
 const NON_SAFARI_ENGINE_PATTERN
   = /\b(?:Chrome|Chromium|CriOS|Edg|EdgiOS|EdgA|Firefox|FxiOS|Android)\b/
@@ -30,13 +33,43 @@ const NON_SAFARI_ENGINE_PATTERN
 /**
  * Whether `path` may be the page the redirect Picker returns to: a
  * same-origin path under `/chats/` made only of path segments with
- * letters, digits, `_` and `-`, at most 200 characters. That rules out a
- * scheme, a host (`//`), a backslash, dot segments, a query and a fragment.
+ * letters, digits, `_` and `-`, optionally followed by up to five query
+ * parameters whose names and values use the same characters, at most 200
+ * characters in all. That rules out a scheme, a host (`//`), a backslash,
+ * dot segments, encoded characters and a fragment.
  */
 export function isGoogleDrivePickReturnPath(path: unknown): path is string {
   return typeof path === 'string'
     && path.length <= GOOGLE_DRIVE_PICK_RETURN_PATH_MAX
     && RETURN_PATH_PATTERN.test(path)
+}
+
+/**
+ * The return path for the current page: the route path plus the query
+ * parameters that `isGoogleDrivePickReturnPath` accepts (a project id on a
+ * new chat, for example), without the redirect Picker's own parameter.
+ * Parameters with other characters, repeated values and anything past the
+ * fifth are left out.
+ */
+export function buildGoogleDrivePickReturnPath(
+  path: string,
+  query: Record<string, unknown> | undefined,
+): string {
+  const params = Object.entries(query ?? {}).filter(([key, value]) => {
+    return key !== GOOGLE_DRIVE_PICK_QUERY_KEY
+      && key.length > 0
+      && SAFE_QUERY_PART_PATTERN.test(key)
+      && typeof value === 'string'
+      && SAFE_QUERY_PART_PATTERN.test(value)
+  }).slice(0, RETURN_QUERY_MAX_PARAMS)
+
+  if (params.length === 0) {
+    return path
+  }
+
+  const search = params.map(([key, value]) => `${key}=${value}`).join('&')
+
+  return `${path}?${search}`
 }
 
 export function isGoogleDrivePickId(value: unknown): value is string {

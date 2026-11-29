@@ -49,11 +49,25 @@ export interface StoredGoogleDrivePick {
   createdAt: number
 }
 
-export type GoogleDrivePickCallbackResult
-  = | { kind: 'picked', pickId: string, count: number }
-    | { kind: GoogleDrivePickOutcome, reason: string }
+type AccountOutcome = 'match' | 'mismatch' | 'unavailable'
 
-type AccountCheck = 'match' | 'mismatch' | 'unavailable'
+export interface AccountCheck {
+  outcome: AccountOutcome
+  via: 'tokeninfo' | 'about'
+}
+
+export type GoogleDrivePickCallbackResult
+  = | {
+    kind: 'picked'
+    pickId: string
+    count: number
+    accountCheck: AccountCheck['via']
+  }
+  | {
+    kind: GoogleDrivePickOutcome
+    reason: string
+    accountCheck?: AccountCheck['via']
+  }
 
 function pickKey(pickId: string): string {
   return `${GOOGLE_DRIVE_PICK_KEY_PREFIX}${pickId}`
@@ -237,12 +251,18 @@ async function checkWithTokenInfo(
   clientId: string,
   expectedSubject: string | null,
   fetchOptions?: GoogleFetchOptions,
-): Promise<AccountCheck | null> {
-  const response = await googleFetchJson(
-    GOOGLE_TOKENINFO_ENDPOINT,
-    { method: 'POST', form: { access_token: accessToken } },
-    fetchOptions,
-  )
+): Promise<AccountOutcome | null> {
+  let response: Awaited<ReturnType<typeof googleFetchJson>>
+
+  try {
+    response = await googleFetchJson(
+      GOOGLE_TOKENINFO_ENDPOINT,
+      { method: 'POST', form: { access_token: accessToken } },
+      fetchOptions,
+    )
+  } catch {
+    return null
+  }
 
   if (!response.ok || !response.body) {
     return null
@@ -268,7 +288,7 @@ async function checkWithDriveAbout(
   accessToken: string,
   expectedEmail: string | null,
   fetchOptions?: GoogleFetchOptions,
-): Promise<AccountCheck> {
+): Promise<AccountOutcome> {
   const response = await googleFetchJson(
     GOOGLE_DRIVE_ABOUT_ENDPOINT,
     {
@@ -301,6 +321,7 @@ async function checkWithDriveAbout(
  * `drive.file`-only token carries no identity scope), Drive's `about.get`
  * email is compared with the stored email, ignoring case. Fails closed:
  * nothing comparable is a mismatch; only a failed request is `unavailable`.
+ * `via` names the request that decided, for the log.
  */
 export async function checkGoogleDrivePickAccount(input: {
   accessToken: string
@@ -309,25 +330,28 @@ export async function checkGoogleDrivePickAccount(input: {
   googleEmail: string | null
   fetchOptions?: GoogleFetchOptions
 }): Promise<AccountCheck> {
+  const fromTokenInfo = await checkWithTokenInfo(
+    input.accessToken,
+    input.clientId,
+    input.googleSubject,
+    input.fetchOptions,
+  )
+
+  if (fromTokenInfo) {
+    return { outcome: fromTokenInfo, via: 'tokeninfo' }
+  }
+
   try {
-    const fromTokenInfo = await checkWithTokenInfo(
-      input.accessToken,
-      input.clientId,
-      input.googleSubject,
-      input.fetchOptions,
-    )
-
-    if (fromTokenInfo) {
-      return fromTokenInfo
+    return {
+      outcome: await checkWithDriveAbout(
+        input.accessToken,
+        input.googleEmail,
+        input.fetchOptions,
+      ),
+      via: 'about',
     }
-
-    return await checkWithDriveAbout(
-      input.accessToken,
-      input.googleEmail,
-      input.fetchOptions,
-    )
   } catch {
-    return 'unavailable'
+    return { outcome: 'unavailable', via: 'about' }
   }
 }
 
@@ -412,18 +436,30 @@ export async function completeGoogleDrivePick(input: {
     fetchOptions: input.fetchOptions,
   })
 
-  if (account === 'unavailable') {
-    return { kind: 'error', reason: 'account-check-failed' }
+  if (account.outcome === 'unavailable') {
+    return {
+      kind: 'error',
+      reason: 'account-check-failed',
+      accountCheck: account.via,
+    }
   }
 
-  if (account === 'mismatch') {
-    return { kind: 'other-account', reason: 'other-account' }
+  if (account.outcome === 'mismatch') {
+    return {
+      kind: 'other-account',
+      reason: 'other-account',
+      accountCheck: account.via,
+    }
   }
 
   const fileIds = parsePickedFileIds(query.pickedFileIds)
 
   if (fileIds.length === 0) {
-    return { kind: 'canceled', reason: 'nothing-picked' }
+    return {
+      kind: 'canceled',
+      reason: 'nothing-picked',
+      accountCheck: account.via,
+    }
   }
 
   const pickId = createOAuthState()
@@ -437,7 +473,12 @@ export async function completeGoogleDrivePick(input: {
     expirationTtl: GOOGLE_DRIVE_PICK_TTL_SECONDS,
   })
 
-  return { kind: 'picked', pickId, count: fileIds.length }
+  return {
+    kind: 'picked',
+    pickId,
+    count: fileIds.length,
+    accountCheck: account.via,
+  }
 }
 
 function isStoredGoogleDrivePick(

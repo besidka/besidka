@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
+import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import {
   createMemoryExtractionTestDb,
   seedUser,
@@ -371,7 +372,7 @@ describe('Google redirect Picker routes', () => {
       '//evil.example/chats/new',
       'https://evil.example/chats/new',
       '/profile/keys',
-      '/chats/new?x=1',
+      '/chats/new?x=a%2Fb',
       '/chats\\new',
     ])('refuses the return path %s', async (returnTo) => {
       await connect()
@@ -404,6 +405,30 @@ describe('Google redirect Picker routes', () => {
         expect(params.has('include_granted_scopes')).toBe(false)
         expect(url.toString()).not.toContain(GOOGLE_EMAIL)
       })
+
+    it('refuses without the legal consent', async () => {
+      await connect()
+      vi.mocked(requireLegalConsent).mockRejectedValueOnce(
+        Object.assign(new Error('Consent required'), { status: 403 }),
+      )
+
+      expect((await failureOf(startPick())).status).toBe(403)
+    })
+
+    it.each([
+      ['needs_reauth', [DRIVE_FILE_SCOPE]],
+      ['active', ['openid']],
+    ] as const)(
+      'answers 409 for a %s connection with %j',
+      async (status, grantedScopes) => {
+        await connect()
+        await testDb.db.update(schema.googleConnections)
+          .set({ status, grantedScopes: [...grantedScopes] })
+          .where(eq(schema.googleConnections.userId, userId))
+
+        expect((await failureOf(startPick())).status).toBe(409)
+      },
+    )
 
     it('asks for one file only when one slot is left', async () => {
       await connect()
@@ -453,6 +478,36 @@ describe('Google redirect Picker routes', () => {
         expect(JSON.stringify(mocks.logged)).not.toContain(pickId)
         expect(JSON.stringify(mocks.logged)).not.toContain(PICK_CODE)
       })
+
+    it('returns to the chat page with its plain query', async () => {
+      const url = await startPick({ returnTo: '/chats/new?projectId=p_1' })
+      const location = new URL(await callback({
+        state: url.searchParams.get('state')!,
+        code: PICK_CODE,
+        picked_file_ids: FILE_A,
+      }), ORIGIN)
+
+      expect(location.pathname).toBe('/chats/new')
+      expect(location.searchParams.get('projectId')).toBe('p_1')
+      expect(location.searchParams.get('google-drive-pick'))
+        .toMatch(/^[\w-]{43}$/)
+    })
+
+    it('logs which request decided the account check', async () => {
+      await pick({ code: PICK_CODE, picked_file_ids: FILE_A })
+
+      expect(mocks.logged).toContainEqual({
+        attributes: {
+          googleDrivePick: {
+            step: 'callback',
+            outcome: 'picked',
+            reason: 'picked',
+            count: 1,
+            accountCheck: 'tokeninfo',
+          },
+        },
+      })
+    })
 
     it('answers canceled when Google reports an error', async () => {
       const before = await connectionRows()
@@ -657,6 +712,20 @@ describe('Google redirect Picker routes', () => {
 
         expect(result.results).toHaveLength(2)
       })
+
+    it('refuses without the legal consent and keeps the pick', async () => {
+      const id = await pickId()
+
+      vi.mocked(requireLegalConsent).mockRejectedValueOnce(
+        Object.assign(new Error('Consent required'), { status: 403 }),
+      )
+
+      expect((await failureOf(call('pickResult', {
+        body: { pickId: id },
+      }))).status).toBe(403)
+      expect(pickKeys()).toHaveLength(1)
+      expect(mocks.importCalls).toHaveLength(0)
+    })
 
     it('refuses a malformed pick id', async () => {
       await connect()

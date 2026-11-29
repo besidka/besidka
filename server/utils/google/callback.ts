@@ -179,6 +179,7 @@ export async function handleGoogleOAuthCallback(
           outcome: pickResult.kind,
           reason: pickResult.kind === 'picked' ? 'picked' : pickResult.reason,
           count: pickResult.kind === 'picked' ? pickResult.count : 0,
+          accountCheck: pickResult.accountCheck ?? null,
         },
       },
     })

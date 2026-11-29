@@ -3324,11 +3324,14 @@ switch and the user agent. The owner sets the value per environment.
    finishes, then pick from Google Drive."), runs the same status check as
    the frame Picker, and calls
    `POST /api/v1/google/drive/pick/start` with `{ returnTo, maxItems,
-   fileIds }`. `returnTo` is the current route path and must be a plain chat
-   path (`isGoogleDrivePickReturnPath`: `/chats/` plus segments of letters,
-   digits, `_` and `-`, at most 200 characters, so no scheme, host, `//`,
-   backslash, dot segment, query or fragment). The link suggestions and
-   "pick again" pass their file ids, which become `file_ids`.
+   fileIds }`. `returnTo` is the current route path plus its plain query
+   parameters (`buildGoogleDrivePickReturnPath`, so a new chat keeps its
+   `projectId`) and must pass `isGoogleDrivePickReturnPath`: `/chats/` plus
+   segments of letters, digits, `_` and `-`, then at most five query
+   parameters with names and values of the same characters, at most 200
+   characters in all, so no scheme, host, `//`, backslash, dot segment,
+   encoded character or fragment. The link suggestions and "pick again"
+   pass their file ids, which become `file_ids`.
 2. The start route runs the gates of the Picker token route: the same-origin
    write guard, a session, `google.drive`, the legal consent, an active
    Besidka connection with `drive.file` (404 `google_not_connected`, 409
@@ -3372,13 +3375,15 @@ switch and the user agent. The owner sets the value per environment.
    | Otherwise | a fresh pick id (43 base64url characters) |
 
 5. On return, `useGoogleDrivePickReturn` (called once, in `ChatInput`) is the
-   only reader of the parameter: it removes it with `router.replace`,
+   only reader of the parameter: it removes it with `router.replace` and
    restores the draft for that path (text only when the composer is empty,
-   files merged by storage key), and then: a pick id from the composer goes
-   to `useChatDriveFiles().importPickResult`, which calls the result route
-   and feeds the results into the same attach path and progress chips as a
+   files merged by storage key). A pick id from the composer goes first to
+   `useChatDriveFiles().importPickResult`, which calls the result route and
+   feeds the results into the same attach path and progress chips as a
    frame Picker pick (a file whose metadata could not be read shows as
-   "Google Drive file"); a pick id from the Drive tab is copied into the
+   "Google Drive file"), and the draft is restored after it: a Drive link
+   in the restored text then finds its file attached and is not probed by
+   the link detection again. A pick id from the Drive tab is copied into the
    library with the tab's own messages (`reportDriveLibraryImport`) and the
    file manager opens on the Google list (`useFilesModalHandoff`);
    `canceled` shows nothing; `other-account` shows the warning "Pick the
@@ -3425,7 +3430,10 @@ switch and the user agent. The owner sets the value per environment.
   `picked_file_ids` never reach the wide event), and on every other path the
   value of `google-drive-pick` is replaced with `redacted` (`toLoggedPath`),
   so the page Google returns to never logs a pick id. The routes log only
-  `attributes.googleDrivePick: { step, outcome, reason, count }`.
+  `attributes.googleDrivePick: { step, outcome, reason, count }`, and the
+  callback adds `accountCheck` (`tokeninfo` or `about`, the request that
+  decided the account check), so the first live pick shows which leg
+  works.
 - A pick id is single use, bound to the user, and kept ten minutes
   (`google:drive-pick:<pick id>` in KV, ids only).
 
@@ -3437,6 +3445,19 @@ accounts are signed in and the hint does not settle it.
 **Cookie Policy.** The draft key `google-drive-pick-draft` has its own row
 (localStorage, about 15 minutes, never sent to the server). The revision is
 classified minor (no new purpose or recipient).
+
+**Rollout.** The account check has only run against fakes. Keep production
+on `iframe` until one live pick on a preview has passed (look for
+`googleDrivePick.outcome: picked` and its `accountCheck` in Axiom); with
+`auto`, a live answer that differs from the fakes would turn every WebKit
+pick into `other-account`, including macOS Safari, where the frame Picker
+works today.
+
+**Not carried across the round trip:** pasted-text chips, attached
+artifacts and tool settings (the draft holds the text and the attached
+files only); and the draft is restored only when Google sends the user back
+with the parameter, so Back from Google followed by a reload, or an expired
+state, leaves it unused until it expires.
 
 **NOT VERIFIED:**
 

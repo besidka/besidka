@@ -4558,7 +4558,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/google-drive-pick\.ts|server\/utils\/google\/(drive-pick|oauth-state|callback|oauth|client|route|drive-import|picker-token)\.ts|server\/api\/v1\/google\/(drive\/pick\/.*|oauth\/callback\.get|byo\/callback\.get)\.ts|server\/plugins\/evlog-request-observability\.ts|app\/composables\/(google-drive-pick-return|google-drive-pick-context|google-picker|chat-drive-files|google-drive-library|ios-in-app-browser)\.ts|app\/components\/ChatInput\.client\.vue|nuxt\.config\.ts|tests\/setup\/helpers\/google-connections\.ts)$/,
+        /^(shared\/utils\/google-drive-pick\.ts|server\/utils\/google\/(drive-pick|oauth-state|callback|oauth|client|route|drive-import|picker-token)\.ts|server\/api\/v1\/google\/(drive\/pick\/.*|oauth\/callback\.get|byo\/callback\.get)\.ts|server\/plugins\/evlog-request-observability\.ts|app\/composables\/(google-drive-pick-return|google-drive-pick-context|google-picker|chat-drive-files|google-drive-library|ios-in-app-browser)\.ts|app\/components\/ChatInput\.client\.vue|tests\/setup\/helpers\/google-connections\.ts)$/,
       tests: googleDrivePickRedirectTests,
     },
     {

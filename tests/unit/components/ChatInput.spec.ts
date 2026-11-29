@@ -592,6 +592,72 @@ describe('ChatInput.client', () => {
     })
   })
 
+  describe('Google Drive redirect Picker return', () => {
+    const DRAFT_FILE = {
+      id: 'file-draft',
+      storageKey: 'draft-key',
+      name: 'Draft.pdf',
+      size: 1,
+      type: 'application/pdf',
+      source: 'upload',
+    }
+
+    function saveDraft(text: string) {
+      window.localStorage.setItem('google-drive-pick-draft', JSON.stringify({
+        path: '/chats/abc123',
+        source: 'composer',
+        text,
+        files: [DRAFT_FILE],
+        savedAt: Date.now(),
+      }))
+    }
+
+    beforeEach(() => {
+      vi.spyOn(useRouter(), 'replace').mockResolvedValue(undefined)
+      Object.assign(mockRoute, {
+        query: { 'google-drive-pick': 'canceled' },
+        hash: '',
+      })
+    })
+
+    afterEach(() => {
+      Object.assign(mockRoute, { query: {}, hash: '' })
+      window.localStorage.removeItem('google-drive-pick-draft')
+    })
+
+    it('restores the saved text and files into an empty composer',
+      async () => {
+        saveDraft('Summarize this')
+
+        const wrapper = await mountChatInput({ message: '', files: [] })
+
+        await flushPromises()
+
+        expect(wrapper.emitted('update:message')).toContainEqual(
+          ['Summarize this'],
+        )
+        expect(wrapper.emitted('update:files')).toContainEqual([
+          [expect.objectContaining({ storageKey: 'draft-key' })],
+        ])
+      })
+
+    it('keeps text already typed and does not attach a file twice',
+      async () => {
+        saveDraft('Summarize this')
+
+        const wrapper = await mountChatInput({
+          message: 'Typed meanwhile',
+          files: [DRAFT_FILE],
+        })
+
+        await flushPromises()
+
+        expect(wrapper.emitted('update:message') ?? [])
+          .not.toContainEqual(['Summarize this'])
+        expect(wrapper.emitted('update:files') ?? []).toEqual([])
+      })
+  })
+
   describe('paste-to-attach guard', () => {
     it('uploads a pasted image when no blocking dialog is open', async () => {
       await mountChatInput()

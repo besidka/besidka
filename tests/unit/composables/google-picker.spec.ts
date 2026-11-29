@@ -25,10 +25,14 @@ mockNuxtImport('$fetch', () => routedFetch)
 
 const redirectMocks = vi.hoisted(() => ({
   routePath: '/chats/new',
+  routeQuery: {} as Record<string, unknown>,
   navigateTo: vi.fn(),
 }))
 
-mockNuxtImport('useRoute', () => () => ({ path: redirectMocks.routePath }))
+mockNuxtImport('useRoute', () => () => ({
+  path: redirectMocks.routePath,
+  query: redirectMocks.routeQuery,
+}))
 mockNuxtImport('navigateTo', () => redirectMocks.navigateTo)
 
 function notConnected() {
@@ -1962,6 +1966,7 @@ describe('useGooglePicker in redirect mode', () => {
   beforeEach(() => {
     useRuntimeConfig().public.googlePickerMode = 'redirect'
     redirectMocks.routePath = '/chats/new'
+    redirectMocks.routeQuery = {}
     redirectMocks.navigateTo.mockReset()
     redirectMocks.navigateTo.mockResolvedValue(undefined)
     statusMock.mockReset()
@@ -2022,6 +2027,29 @@ describe('useGooglePicker in redirect mode', () => {
       expect.any(HTMLScriptElement),
     )
   })
+
+  it('keeps the plain query of the chat page in the return path',
+    async () => {
+      redirectMocks.routeQuery = {
+        'projectId': 'project_1',
+        'google-drive-pick': 'canceled',
+        'note': 'two words',
+        'list': ['a', 'b'],
+      }
+
+      const { pick } = await loadRedirectComposable()
+
+      await pick()
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/google/drive/pick/start',
+        expect.objectContaining({
+          body: expect.objectContaining({
+            returnTo: '/chats/new?projectId=project_1',
+          }),
+        }),
+      )
+    })
 
   it('opens nothing when Drive is not connected', async () => {
     statusMock.mockResolvedValue(notConnected())

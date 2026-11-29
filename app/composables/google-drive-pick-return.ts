@@ -158,13 +158,14 @@ async function importLibraryPick(pickId: string): Promise<boolean> {
 /**
  * Finishes a redirect Picker run on the page Google sent the user back to
  * (BES-495). The only reader of `?google-drive-pick=`, because a pick id
- * works once: on mount it removes the parameter with `router.replace`,
- * restores the saved draft for this path, and then, for a pick id, either
- * copies the files into the composer (`importComposerPick`, the same
- * attach path as the frame Picker) or, when the pick started in the file
- * manager's Drive tab, copies them into the library with the tab's
- * messages and calls `onLibraryImported`. A cancel shows nothing; another
- * Google account and a failure show a message.
+ * works once: on mount it removes the parameter with `router.replace` and
+ * restores the saved draft for this path. A pick id from the composer is
+ * copied first (`importComposerPick`, the same attach path as the frame
+ * Picker) and the draft is restored after it, so a Drive link in the
+ * restored text finds its file attached and is not probed again. A pick id
+ * from the file manager's Drive tab is copied into the library with the
+ * tab's messages, then `onLibraryImported` runs. A cancel shows nothing;
+ * another Google account and a failure show a message.
  */
 export function useGoogleDrivePickReturn(options: {
   restoreDraft: (draft: GoogleDrivePickDraft) => void
@@ -191,14 +192,27 @@ export function useGoogleDrivePickReturn(options: {
     await router.replace({ path, query, hash: route.hash })
 
     const draft = takeGoogleDrivePickDraft(path)
+    const pickReturn = readGoogleDrivePickReturn(
+      Array.isArray(rawValue) ? rawValue[0] : rawValue,
+    )
+
+    if (pickReturn?.kind === 'picked' && draft?.source !== 'library') {
+      try {
+        await options.importComposerPick(pickReturn.pickId)
+      } catch {
+        useErrorMessage('Google Drive files could not be copied')
+      } finally {
+        if (draft) {
+          options.restoreDraft(draft)
+        }
+      }
+
+      return
+    }
 
     if (draft) {
       options.restoreDraft(draft)
     }
-
-    const pickReturn = readGoogleDrivePickReturn(
-      Array.isArray(rawValue) ? rawValue[0] : rawValue,
-    )
 
     if (!pickReturn || pickReturn.kind === 'canceled') {
       return
@@ -222,15 +236,9 @@ export function useGoogleDrivePickReturn(options: {
       return
     }
 
-    if (draft?.source === 'library') {
-      if (await importLibraryPick(pickReturn.pickId)) {
-        options.onLibraryImported()
-      }
-
-      return
+    if (await importLibraryPick(pickReturn.pickId)) {
+      options.onLibraryImported()
     }
-
-    await options.importComposerPick(pickReturn.pickId)
   }
 
   onMounted(handleReturn)

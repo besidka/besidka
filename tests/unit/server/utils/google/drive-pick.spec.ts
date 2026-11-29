@@ -140,7 +140,8 @@ describe('drive-pick', () => {
           tokenInfo: { status: 200, body: { aud: CLIENT_ID, sub: SUBJECT } },
         })
 
-        expect(await accountCheck(google.fetchImpl)).toBe('match')
+        expect(await accountCheck(google.fetchImpl))
+          .toEqual({ outcome: 'match', via: 'tokeninfo' })
         expect(google.calls).toHaveLength(1)
         expect(google.calls[0]!.url).not.toContain('fresh-access')
         expect(String(google.calls[0]!.init.body)).toContain('fresh-access')
@@ -151,7 +152,8 @@ describe('drive-pick', () => {
         tokenInfo: { status: 200, body: { aud: CLIENT_ID, sub: 'someone' } },
       })
 
-      expect(await accountCheck(google.fetchImpl)).toBe('mismatch')
+      expect(await accountCheck(google.fetchImpl))
+        .toEqual({ outcome: 'mismatch', via: 'tokeninfo' })
     })
 
     it('refuses a token of another client', async () => {
@@ -159,7 +161,8 @@ describe('drive-pick', () => {
         tokenInfo: { status: 200, body: { aud: 'other-client', sub: SUBJECT } },
       })
 
-      expect(await accountCheck(google.fetchImpl)).toBe('mismatch')
+      expect(await accountCheck(google.fetchImpl))
+        .toEqual({ outcome: 'mismatch', via: 'tokeninfo' })
     })
 
     it('falls back to the Drive email when tokeninfo has no subject',
@@ -172,7 +175,8 @@ describe('drive-pick', () => {
           },
         })
 
-        expect(await accountCheck(google.fetchImpl)).toBe('match')
+        expect(await accountCheck(google.fetchImpl))
+          .toEqual({ outcome: 'match', via: 'about' })
         expect(google.calls[1]!.url)
           .toContain('/drive/v3/about?fields=user(permissionId,emailAddress)')
         expect(google.calls[1]!.url).not.toContain('fresh-access')
@@ -184,7 +188,8 @@ describe('drive-pick', () => {
         about: { status: 200, body: { user: { emailAddress: 'x@y.test' } } },
       })
 
-      expect(await accountCheck(google.fetchImpl)).toBe('mismatch')
+      expect(await accountCheck(google.fetchImpl))
+        .toEqual({ outcome: 'mismatch', via: 'about' })
     })
 
     it('fails closed when nothing can be compared', async () => {
@@ -196,7 +201,7 @@ describe('drive-pick', () => {
       expect(await accountCheck(google.fetchImpl, {
         googleSubject: null,
         googleEmail: null,
-      })).toBe('mismatch')
+      })).toEqual({ outcome: 'mismatch', via: 'about' })
     })
 
     it('answers unavailable when Drive cannot be asked', async () => {
@@ -205,7 +210,8 @@ describe('drive-pick', () => {
         about: { status: 500, body: {} },
       })
 
-      expect(await accountCheck(google.fetchImpl)).toBe('unavailable')
+      expect(await accountCheck(google.fetchImpl))
+        .toEqual({ outcome: 'unavailable', via: 'about' })
     })
   })
 
