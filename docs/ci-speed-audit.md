@@ -48,6 +48,43 @@ and the E2E job limit from 15 to 20. The shard count and the shard command are
 unchanged. The next lever is to shrink what #1112 added (5 scenarios times 3
 viewports, each with two members), not more shards.
 
+**2026-11-29: unit tests in 3 shards, and what the critical path is now.**
+The unit job had grown to 409 to 685 s (1,360 spec files, about 28,500 tests,
+4m35s on 2026-10-26). Measured locally with the CI worker count (3, vitest's
+default `cpus - 1` on 4 vCPUs): 265 s wall at about 340% CPU, so the suite is
+CPU-bound and the cores are used. The pool (`threads`), `isolate` and
+`maxWorkers` are the defaults and nothing is wrong with them. Per-file time
+sums to 404 s, the median file takes 0.17 s and the slowest 14 s
+(`scripts/shiki-token-parity.spec.ts`), so no file dominates and only more
+machines shorten the job; the rest of the CPU is vite transforms on the main
+thread and worker start.
+
+`Unit tests` in `preview-build.yml` and `production.yml` is now a matrix of
+three, `Unit tests (i/3)`, running `pnpm run test:unit --shard=i/3` and the
+cookie-consent module tests (about 4 s) in every shard. Vitest splits by the
+sha1 of the spec path across the node and nuxt projects, which gave 453, 453
+and 454 files in CI (1,360 in all, matching an unsharded run). Each shard took
+202 to 214 s on the PR run, against 409 to 685 s for the single job.
+`resolve-production-test-source.mjs` checks the unit shards the way it checks
+the E2E shards, and the `job-durations` action reports the slowest one.
+Integration tests stay one job: they take 198 to 263 s next to `Build` (204 to
+263 s), and E2E waits for `Build`.
+
+The critical path was not the unit job in most runs. In four Preview Build runs
+on 2026-11-29 it was `Gate` (10 s) + `Build` (204 to 223 s) + the slowest E2E
+shard (319 to 406 s), 9.2 to 10.7 min; unit ended last in one of the four.
+After sharding, a run took 10.6 min (`Build` 263 s, E2E shard 1 339 s). Step
+timings of run 46266029747: `Build` is 6 s checkout, 37 s setup, 145 s build,
+22 s `Check Worker startup` and 4 s upload; E2E shard 1 is 32 s setup, 32 s
+`Prepare E2E` and 311 s of tests against 119 s of tests in shard 5. Even a
+perfectly balanced E2E split would need about 11 + 223 + 275 s, or 8.5 min, so
+about 6 minutes is out of reach without changing the E2E suite. Levers left,
+largest first: split the `approval-scroll` block so Playwright's contiguous
+shard cut (it has no shard weights in 1.65) no longer puts about 250 s in one
+shard, move `Check Worker startup` out of `Build` into a job of its own (E2E
+starts 22 s earlier), and more E2E shards (each costs about 64 s of fixed
+setup, and the free plan allows 20 concurrent jobs).
+
 **Observed on PR #499 (GitHub-hosted, 2026-10-25):**
 
 | Run | Wall time | Longest legs |
