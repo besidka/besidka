@@ -144,3 +144,44 @@ export function resolvePublicOrigin(
 
   return isAdditionalHost ? requestUrl.origin : configuredOrigin
 }
+
+/**
+ * Returns the request with the scheme the platform received it on. On
+ * Workers, Nitro rebuilds the request from its h3 v1 node shim and reports
+ * every URL as http, while the Worker itself was called on https. Better Auth
+ * derives OAuth redirect URIs and the OAuth proxy decision from this URL, so
+ * a wrong scheme breaks every social sign-in. Only the scheme of the same
+ * host is corrected; anything else returns the request unchanged.
+ */
+export function withPlatformScheme(
+  request: Request,
+  platformUrl: URL | undefined,
+): Request {
+  if (!platformUrl) {
+    return request
+  }
+
+  const requestUrl = new URL(request.url)
+
+  if (
+    requestUrl.host !== platformUrl.host
+    || requestUrl.protocol === platformUrl.protocol
+  ) {
+    return request
+  }
+
+  requestUrl.protocol = platformUrl.protocol
+
+  const init: RequestInit & { duplex?: 'half' } = {
+    method: request.method,
+    headers: request.headers,
+    signal: request.signal,
+  }
+
+  if (request.body) {
+    init.body = request.body
+    init.duplex = 'half'
+  }
+
+  return new Request(requestUrl, init)
+}
