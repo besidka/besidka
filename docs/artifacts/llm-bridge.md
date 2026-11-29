@@ -66,9 +66,9 @@ differs; it does.
 ## Server
 
 `complete.post.ts` order: `requireFeature('artifacts.llm-bridge')` →
-session → params and body (zod) → `resolveArtifactViewerAccess` (owner, or
-a viewer with an active share link token, A-7; `bridgeAllowed`, 403 when the
-link does not allow it) → `readLegalConsent` + `assertLegalConsent` →
+session → params and body (zod) → `resolveArtifactViewerAccess` (the owner
+only since BES-506: shared artifacts are view only, the route never reads a
+share token, and anyone else gets 404) → `readLegalConsent` + `assertLegalConsent` →
 model must be a direct provider (`getModel`; gateways and unknown ids fail)
 → `assertProviderTransferConsent` (DeepSeek, Moonshot AI, Qwen) → saved key
 for that provider (`readAvailableKeys`, `findArtifactBridgeModel`) else 400
@@ -134,8 +134,8 @@ use the codes above.
 
 ## Not in this layer
 
-Share links resolve on the server since A-7 (`bridgeAllowed` per link, see
-`docs/artifacts/shares.md`); the client side of a shared bridge, with no
-"Don't ask again", ships with the A-7 client layer.
+Public links never get the bridge (BES-506, owner decision of 2026-11-29: a
+shared artifact is for showing, not for working in; see
+`docs/artifacts/shares.md`). Until then `bridgeAllowed` per link allowed it.
 Streaming, tools, images, gateways, a host-paid model and MCP access are out
 of scope (MCP never spends keys).

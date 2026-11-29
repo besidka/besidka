@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'edcbb65f98530f2bc7609ee6f134c049ff65c606b8899d5fe0ae5557a8cda937',
+    hash: '54663d83f6477595c65b5f08ac7b76a989341625d4f5860efe6b2f87f528ad64',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -60,7 +60,19 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'provisional. TIME ZONE (2026-11-28): one sentence says the '
       + 'browser\'s time zone goes with every message inside the instructions '
       + 'sent to the provider and is not stored; a minor clarification '
-      + '(owner, 2026-11-28). '
+      + '(owner, 2026-11-28). SAVED PROGRESS THROUGH LINKS (BES-506, '
+      + '2026-11-29): saving progress is no longer offered through a public '
+      + 'link (owner decision: shared artifacts are for showing), so the text '
+      + 'now says progress is saved only in your own artifacts and a link '
+      + 'viewer keeps state in page memory; a narrowing '
+      + 'of processing (no new purpose, recipient, transfer or retention), '
+      + 'drafted for the owner\'s review, with no LEGAL_NOTICES entry and no '
+      + 'consent version bump. VIEW-ONLY LINKS (BES-506, 2026-11-29, owner '
+      + 'decision): AI features are no longer offered through a public link '
+      + 'either, so the switch text is replaced by one line saying a public '
+      + 'link is view only; AI features run only in your own artifacts. The '
+      + 'link limits are stated (10 active per artifact, 25 per account, 10 '
+      + 'new in 24 hours). Narrowings, no LEGAL_NOTICES entry. '
       + 'GOOGLE (G-10, BES-299, 2026-11-29): the section Google Drive, '
       + 'Gmail and Calendar (two ways to connect, picked-file copies under '
       + 'the file retention setting, references-only tool results, the '
@@ -85,7 +97,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + '2026-11-29.',
   },
   'terms-of-use': {
-    hash: 'd86ba9d47e8e248e6c963a5c2f7e0aa1b76f4fc825fb2d16293d08bbadec730d',
+    hash: '72890ad7dec791582dc858af29c3a70c516541c6cc746f2551f46653f5618ec2',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Contact: support@besidka.com for help with the app, with a link '
@@ -116,7 +128,10 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'record, which is provisional. After review, Who I am and Contact '
       + 'say the privacy address covers everything except help with the '
       + 'app, which has the support address (a clarification of the '
-      + 'support text). '
+      + 'support text). BES-506 (2026-11-29): the two switches for link '
+      + 'viewers (saved progress, AI features) are gone, so the text says a '
+      + 'public link is view only and the promise about visitors\' AI '
+      + 'requests is removed; narrowings, no LEGAL_NOTICES entry. '
       + 'GOOGLE (G-10, BES-299, 2026-11-29): a new section Google Drive, '
       + 'Gmail and Calendar (Google\'s terms apply, the own Google client '
       + 'and its consent screen are the user\'s responsibility, a revocable '
@@ -132,7 +147,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'item; part of the same change.',
   },
   'cookie-policy': {
-    hash: '3ab157a632df7208636335480a007305e1733e885201cf12a4cbccacacf52a22',
+    hash: 'fa1a96ff3f89155e41cda070dc03312fd9d06630f8729b9c8d9fd93104ec034c',
     classification: 'minor',
     note: 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
@@ -141,7 +156,9 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'cookie, purpose or recipient.'
       + ' Latest edit is spelling only (British variants changed to '
       + 'American English), with no change of meaning, so it adds no '
-      + 'new classification. '
+      + 'new classification. BES-506 (2026-11-29): the artifacts:share-return '
+      + 'sessionStorage row is removed because the sign-in return flow it '
+      + 'served is gone; a narrowing, no LEGAL_NOTICES entry. '
       + 'GOOGLE (G-10, BES-299, 2026-11-29): one bullet under things that '
       + 'happen off this site says that files from Google Drive are chosen '
       + 'in Google\'s file picker, which Google runs under its own privacy '

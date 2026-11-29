@@ -117,6 +117,10 @@ canonical too.
 
 ## Indexable surface
 
+Most of these pages are route-cached for an hour per build
+(`docs/static-page-cache.md`): which ones, why a cached render holds nothing
+per user, and the WAF rule for 404 probes.
+
 Indexable: `/`, `/byok`, `/memory`, `/privacy-policy`, `/terms-of-use`,
 `/cookie-policy`, every `/guides/<slug>` key guide, and any `/shared/<publicId>` whose share row has `indexable = true`. The old
 `/privacy` and `/terms` URLs 301 to the `-policy`/`-of-use` routes

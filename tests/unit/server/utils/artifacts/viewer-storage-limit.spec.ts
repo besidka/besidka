@@ -1,5 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ARTIFACT_STORAGE_WRITE_LIMIT } from '#shared/utils/artifacts'
+
+const mocks = vi.hoisted(() => ({
+  env: {} as Record<string, unknown>,
+}))
+
+vi.mock('cloudflare:workers', () => ({ env: mocks.env }))
 
 const {
   enforceArtifactStorageWriteLimit,
@@ -8,34 +14,17 @@ const {
 
 const SCOPE = { artifactInternalId: 7, viewerUserId: 3 }
 
-function createKv() {
-  const entries = new Map<string, string>()
-
-  return {
-    entries,
-    get: vi.fn(async (key: string) => {
-      return entries.get(key) ?? null
-    }),
-    put: vi.fn(async (key: string, value: string) => {
-      entries.set(key, value)
-    }),
-  }
-}
-
 describe('enforceArtifactStorageWriteLimit', () => {
-  let kv: ReturnType<typeof createKv>
   let headers: Headers
   let logger: { set: ReturnType<typeof vi.fn> }
 
   beforeEach(() => {
-    kv = createKv()
     headers = new Headers()
     logger = { set: vi.fn() }
-    vi.stubGlobal('useKV', () => kv)
-  })
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
+    for (const key of Object.keys(mocks.env)) {
+      Reflect.deleteProperty(mocks.env, key)
+    }
   })
 
   function enforce(withLogger = true) {
@@ -46,37 +35,67 @@ describe('enforceArtifactStorageWriteLimit', () => {
     )
   }
 
-  it('counts a save under the viewer and artifact key', async () => {
-    await enforce()
+  it('asks the binding under the viewer and artifact key', async () => {
+    const limit = vi.fn(async () => ({ success: true }))
 
-    const stored = JSON.parse(kv.entries.get('artifact-storage:3:7')!)
+    mocks.env.ARTIFACT_STORAGE_RATE_LIMITER = { limit }
 
-    expect(stored.count).toBe(1)
+    await expect(enforce()).resolves.toBeUndefined()
+    expect(limit).toHaveBeenCalledWith({ key: '3:7' })
     expect(logger.set).not.toHaveBeenCalled()
   })
 
-  it('answers 429 with Retry-After once the minute is used up', async () => {
-    const now = Date.now()
+  it('answers 429 with a Retry-After of the window when refused',
+    async () => {
+      mocks.env.ARTIFACT_STORAGE_RATE_LIMITER = {
+        limit: async () => ({ success: false }),
+      }
 
-    kv.entries.set('artifact-storage:3:7', JSON.stringify({
-      key: '3:7',
-      count: ARTIFACT_STORAGE_WRITE_LIMIT.max,
-      lastRequest: now,
-      windowStart: now,
-    }))
+      await expect(enforce()).rejects.toMatchObject({
+        status: 429,
+        message: 'Too many saves',
+      })
+      expect(headers.get('Retry-After'))
+        .toBe(String(ARTIFACT_STORAGE_WRITE_LIMIT.window))
+    })
 
-    await expect(enforce()).rejects.toMatchObject({ status: 429 })
-    expect(Number(headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+  it('never touches KV', async () => {
+    const useKV = vi.fn()
+
+    vi.stubGlobal('useKV', useKV)
+    mocks.env.ARTIFACT_STORAGE_RATE_LIMITER = {
+      limit: async () => ({ success: true }),
+    }
+
+    await enforce()
+
+    expect(useKV).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 
-  it('fails open and notes it when the counter write throws', async () => {
-    kv.put.mockRejectedValue(new Error('KV PUT failed: 429'))
+  it('lets the save go ahead and notes it when the binding is missing',
+    async () => {
+      await expect(enforce()).resolves.toBeUndefined()
+      expect(logger.set).toHaveBeenCalledWith({
+        attributes: {
+          artifacts: { storageRateLimit: { skipped: 'binding-unavailable' } },
+        },
+      })
+      expect(headers.has('Retry-After')).toBe(false)
+    })
+
+  it('fails open and notes it when the binding throws', async () => {
+    mocks.env.ARTIFACT_STORAGE_RATE_LIMITER = {
+      limit: async () => {
+        throw new TypeError('binding failed')
+      },
+    }
 
     await expect(enforce()).resolves.toBeUndefined()
     expect(logger.set).toHaveBeenCalledWith({
       attributes: {
         artifacts: {
-          storageRateLimit: { skipped: 'kv-error', error: 'Error' },
+          storageRateLimit: { skipped: 'limiter-error', error: 'TypeError' },
         },
       },
     })
@@ -84,15 +103,15 @@ describe('enforceArtifactStorageWriteLimit', () => {
   })
 
   it('fails open without a logger as well', async () => {
-    kv.get.mockRejectedValue(new Error('KV GET failed'))
-
     await expect(enforce(false)).resolves.toBeUndefined()
   })
 
   it('logs only the error name, never the message', async () => {
-    kv.put.mockRejectedValue(
-      new RangeError('secret detail about the namespace'),
-    )
+    mocks.env.ARTIFACT_STORAGE_RATE_LIMITER = {
+      limit: async () => {
+        throw new RangeError('secret detail about the namespace')
+      },
+    }
 
     await enforce()
 
