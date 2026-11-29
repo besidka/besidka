@@ -70,7 +70,7 @@ describe('GET /.well-known/ai-catalog.json', () => {
     })
   })
 
-  it('lists the skills index, llms.txt, the MCP card and site search',
+  it('lists the skills index, llms.txt and the MCP card as absolute URLs',
     async () => {
       const catalog = await callRoute(createEvent())
       const urls = catalog.entries.map((entry: { url: string }) => {
@@ -81,30 +81,8 @@ describe('GET /.well-known/ai-catalog.json', () => {
         'https://besidka.com/.well-known/agent-skills/index.json',
         'https://besidka.com/llms.txt',
         'https://besidka.com/.well-known/mcp/server-card.json',
-        'https://besidka.com/.well-known/search',
       ])
     })
-
-  it('describes the site search entry as Markdown results', async () => {
-    const catalog = await callRoute(createEvent())
-    const entry = catalog.entries[3]
-
-    expect(entry.identifier).toBe('urn:air:besidka.com:search:site')
-    expect(entry.type).toBe('text/markdown')
-    expect(entry.displayName).toContain('Search for Agents')
-  })
-
-  it('omits site search on hosts other than besidka.com', async () => {
-    mocks.runtimeConfig = { public: { baseUrl: '' } }
-
-    const catalog = await callRoute(createEvent('https://preview.besidka.dev'))
-    const urls = catalog.entries.map((entry: { url: string }) => {
-      return entry.url
-    })
-
-    expect(urls).not.toContain('https://preview.besidka.dev/.well-known/search')
-    expect(catalog.entries).toHaveLength(3)
-  })
 
   it('describes the MCP server entry', async () => {
     const catalog = await callRoute(createEvent())

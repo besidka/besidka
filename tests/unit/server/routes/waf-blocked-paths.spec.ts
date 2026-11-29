@@ -22,7 +22,6 @@ const WELL_KNOWN_EXACT_PATHS = new Set([
   '/.well-known/oauth-authorization-server',
   '/.well-known/openid-configuration',
   '/.well-known/oauth-protected-resource',
-  '/.well-known/search',
 ])
 
 const WELL_KNOWN_PREFIXES = [
@@ -101,14 +100,6 @@ describe('server route paths against the zone WAF rule', () => {
     expect(routePaths.length).toBeGreaterThan(100)
     expect(routePaths).toContain('/api/v1/chats/:param/context')
     expect(routePaths).toContain('/.well-known/ai-catalog.json')
-  })
-
-  it('leaves /.well-known/search to Cloudflare Search for Agents', () => {
-    expect(routePaths).not.toContain('/.well-known/search')
-    expect(findViolation('/.well-known/search')).toBeNull()
-    expect(findViolation('/.well-known/search-x')).toBe(
-      '.well-known outside the allowlist',
-    )
   })
 
   it('names no route with a path the "URL attackers" rule blocks', () => {

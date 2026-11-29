@@ -635,11 +635,6 @@ export default defineNuxtConfig({
             description: 'Server card of the MCP server at /mcp: public read-only tools and OAuth-protected per-user tools.',
             href: `${siteUrl}${MCP_SERVER_CARD_PATH}`,
           },
-          {
-            title: 'Site search',
-            description: 'Cloudflare Search for Agents over the public pages listed here. Send GET with ?q=<query>, or the QUERY method with a text/plain or {"q": "..."} JSON body. Returns Markdown chunks with source URLs, no generated answer.',
-            href: `${siteUrl}/.well-known/search`,
-          },
         ],
       },
     ],

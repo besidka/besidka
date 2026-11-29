@@ -1000,17 +1000,16 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   applied 2026-10-29; steps 1b and 1c, the OAuth discovery paths and the MCP
   Registry and ChatGPT verification files, both applied; the Anthropic egress range against the per-IP limit; the optional
   WebMCP origin-trial token; DNSSEC and the DNS-AID records per draft -02)
-- `docs/ai-search-for-agents.md` - Cloudflare Search for Agents on
-  `besidka.com` (BES-491): the zone switch, the edge-served
-  `/.well-known/search` (GET, `QUERY` with text or JSON) and the `agent:*`
-  meta tags Cloudflare injects, the AI Search instance
-  `search-for-agents-<ZONE_ID>` and its include allowlist (public pages only,
-  never `/shared`), the instance public endpoint with every path off and an
-  18-per-hour cap that does not cover `/.well-known/search` (tested), the
-  closed owner decision to never enable `/chat/completions`, the AI catalog
-  and `llms.txt` entries, the WAF allowlist (runbook step 1d in
-  `docs/agent-readiness.md`), verification results, the owner's $10 budget,
-  the $5 budget alert, the 2026-12-29 review, and the drafted privacy wording
+- `docs/ai-search-for-agents.md` - Cloudflare Search for Agents (BES-491),
+  tried and turned off on 2026-11-29 by owner decision because Cloudflare
+  offers no hard spend cap for AI Search (an alert is not a cap): what the
+  zone switch `search_for_agents` did, the one-night measurement (11 to 13
+  outside searches, none from AI agents) and the analytics SQL query behind
+  it, why no available limit capped `/.well-known/search`, the state left
+  behind (switch off, instance kept for the owner to decide, public endpoint
+  with every path off, the closed decision to never enable
+  `/chat/completions`, the WAF revert in `docs/agent-readiness.md` step 1d),
+  and the revisit condition: Cloudflare adds a hard spend cap
 - `docs/pnpm-to-bun-evaluation.md` - Why the project stays on pnpm: the CI
   trial (#489) and local benchmarks measured no speed gain, because every
   tool runs on Node under both package managers; warm Bun install ~= pnpm,

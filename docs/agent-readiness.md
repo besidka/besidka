@@ -8,7 +8,7 @@ scanner exists.
 
 Related docs: `docs/seo.md` (canonical host, robots, sitemap),
 `docs/mcp-server.md` (the `/mcp` server), `docs/ai-search-for-agents.md`
-(Cloudflare Search for Agents at `/.well-known/search`), `docs/security-audit-2026-10.md`
+(Cloudflare Search for Agents, tried and turned off), `docs/security-audit-2026-10.md`
 (the single rate-limit rule). The OAuth authorization server behind the
 per-user MCP tools is implemented in `server/utils/auth.ts`.
 
@@ -57,7 +57,7 @@ ready, a manual step is open), **not done** (deliberate, reason given).
 | WebMCP | `app/plugins/webmcp.client.ts`, tools in `app/utils/webmcp.ts` | done; the origin-trial token is optional for the scanner, see runbook step 3 | Chrome origin trial |
 | ARD catalog | `/.well-known/ai-catalog.json` from `server/routes/.well-known/ai-catalog.json.get.ts` | done | ARD `ai-catalog` |
 | Poppy | `/.well-known/poppy.json`, web-only declaration | done in production; fails on preview hosts by design, see [Preview scan](#preview-scan-2026-10-29) | Informational |
-| Site search for agents | `/.well-known/search`, served at the edge by Cloudflare Search for Agents, plus the `agent:*` meta tags it injects; listed in the AI catalog and `llms.txt`. See `docs/ai-search-for-agents.md` | done (WAF step 1d) | Cloudflare Search for Agents, beta; `QUERY` method RFC 10008 |
+| Site search for agents | Nothing. Cloudflare Search for Agents served `/.well-known/search` at the edge for one night | not done: turned off on 2026-11-29 because Cloudflare offers no spend cap for it, see `docs/ai-search-for-agents.md` | Cloudflare Search for Agents, beta |
 | A2A Agent Card (`/.well-known/agent-card.json`) | Nothing | not applicable | Besidka is not an A2A agent: it exposes no agent that other agents delegate tasks to |
 | Commerce: x402, MPP, UCP, ACP | Nothing | not applicable | Besidka sells nothing; see `docs/legal/monetization-readiness.md` |
 
@@ -426,31 +426,25 @@ curl -s -o /dev/null -w '%{http_code}\n' https://besidka.com/.well-known/zzz
 Google Connected Apps will need `/.well-known/google-connected-apps` the same
 way once Google grants access (see `docs/mcp-marketplaces.md`).
 
-### 1d. Allow Cloudflare Search for Agents (done)
+### 1d. Allow Cloudflare Search for Agents (applied, then reverted)
 
-Cloudflare serves `/.well-known/search` at the edge for Search for Agents
-(`docs/ai-search-for-agents.md`) and injects meta tags that point every agent
-at it, but the clause from step 1c answered `403`. The exact path was added to
-the first set, with no prefix, so `/.well-known/search-x` and
-`/.well-known/search/x` stay blocked. Applied on 2026-11-29 with the `cf` CLI
-by the orchestrating agent session, on the owner's explicit approval; the rule
-went from version 18 to 19. A word diff of the expression showed only
-`"/.well-known/search"` added, and the other two rules of the ruleset were
-unchanged. The clause is now:
+Cloudflare Search for Agents (`docs/ai-search-for-agents.md`) serves
+`/.well-known/search` at the edge, and the clause from step 1c answered `403`.
+On 2026-11-29 the exact path `"/.well-known/search"` was added to the first
+set of the clause, with no prefix, by the orchestrating agent session on the
+owner's explicit approval (rule version 18 to 19). The owner turned the feature
+off the same day, so the entry is removed again. With the zone switch off the
+entry alone exposes nothing: the path falls through to the Worker's `404`.
 
-```
-(http.request.uri.path contains ".well-known" and not (http.request.uri.path in {"/.well-known/api-catalog" "/.well-known/ai-catalog.json" "/.well-known/poppy.json" "/.well-known/mcp-registry-auth" "/.well-known/openai-apps-challenge" "/.well-known/search"} or starts_with(http.request.uri.path, "/.well-known/mcp/") or starts_with(http.request.uri.path, "/.well-known/agent-skills/") or starts_with(http.request.uri.path, "/.well-known/skills/") or http.request.uri.path in {"/.well-known/oauth-authorization-server" "/.well-known/openid-configuration" "/.well-known/oauth-protected-resource"} or starts_with(http.request.uri.path, "/.well-known/oauth-protected-resource/")))
-```
-
-How it was applied, for the next path that needs the same change. Save the
-live rule, replace that one set in its expression, and send the rule's
-`action`, `description`, `enabled` and the new `expression`. The PATCH changes
-only that rule:
+How a single path is added or removed, for the next one. Save the live rule,
+edit that one set in its expression, and send the rule's `action`,
+`description`, `enabled` and the new `expression`. The update changes only
+that rule:
 
 ```bash
 cf rulesets account-rulesets phases get http_request_firewall_custom -z besidka.com > waf-before.json
 jq -r '.rules[] | select(.description=="URL attackers") | .expression' waf-before.json \
-  | sed 's#"/.well-known/openai-apps-challenge"}#"/.well-known/openai-apps-challenge" "/.well-known/search"}#' > expression.txt
+  | sed 's# "/.well-known/search"}#}#' > expression.txt
 jq -n --rawfile expression expression.txt \
   '{action: "block", description: "URL attackers", enabled: true, expression: ($expression | rtrimstr("\n"))}' > body.json
 cf rulesets account-rulesets rules update 2589606d444141329b90fe0d8a14778b \
@@ -458,28 +452,10 @@ cf rulesets account-rulesets rules update 2589606d444141329b90fe0d8a14778b \
 ```
 
 Then compare the rule before and after: the word diff of the expression must
-show only `"/.well-known/search"`, and every other rule must be identical.
-
-After the change: `/.well-known/search-x` and `/.well-known/zzz` returned
-`403`; `/.well-known/api-catalog`, `/.well-known/ai-catalog.json`,
-`/.well-known/oauth-authorization-server` and
-`/.well-known/mcp/server-card.json` returned `200`; `/.well-known/search`
-returned Cloudflare's own `503` "Search index is being built" until the first
-index was ready, which shows the WAF no longer blocks it.
-
-The path matches no other clause of the rule. To re-check, the first two must
-print `200` and the last two `403`:
-
-```bash
-curl -s -o /dev/null -w '%{http_code}\n' --get https://besidka.com/.well-known/search --data-urlencode 'q=byok'
-curl -s -o /dev/null -w '%{http_code}\n' -X QUERY -H 'Content-Type: text/plain' --data 'byok' https://besidka.com/.well-known/search
-curl -s -o /dev/null -w '%{http_code}\n' https://besidka.com/.well-known/search-x
-curl -s -o /dev/null -w '%{http_code}\n' https://besidka.com/.well-known/zzz
-```
-
-To revert, remove `"/.well-known/search"` from the set. Turning the zone
-switch off also stops the endpoint, so the allowlist entry alone exposes
-nothing.
+show only that one path, and every other rule must be identical. Check with
+`curl` that `/.well-known/zzz` still returns `403` and the allowed files
+(`/.well-known/api-catalog`, `/.well-known/ai-catalog.json`) still return
+`200`.
 
 ### 2. Cover `/mcp` and `/raw/` in the rate-limit rule (done)
 
@@ -614,18 +590,19 @@ Poppy passes in production because the runtime `baseUrl` is the scanned host.
 
 ## Production scan (2026-11-29)
 
-Run after Search for Agents and runbook step 1d. Level 5, "Agent-Native".
+Run while Search for Agents was on, after runbook step 1d. Level 5,
+"Agent-Native".
 
 | Result | Checks |
 | --- | --- |
-| Passing | robots, sitemap, Link headers, DNS-AID, markdown negotiation, Search for Agents (new, `docs/ai-search-for-agents.md`), AI bot rules, Content Signals, API catalog, OAuth discovery, OAuth Protected Resource, MCP Server Card, Agent Skills, WebMCP, ARD, Personal Agent Protocol |
+| Passing | robots, sitemap, Link headers, DNS-AID, markdown negotiation, Search for Agents, AI bot rules, Content Signals, API catalog, OAuth discovery, OAuth Protected Resource, MCP Server Card, Agent Skills, WebMCP, ARD, Personal Agent Protocol |
 | Failing by design | `auth.md` (no `agent_auth` block, see [Auth metadata](#auth-metadata)), A2A (not applicable) |
 | Neutral | Web Bot Auth, commerce |
 
-The Search for Agents check notes that the home page does not advertise the
-endpoint in `<meta>` tags or Markdown front matter: the scanner is redirected
-to the Markdown twin like other agents (see `docs/ai-search-for-agents.md`,
-"Discovery"). It passes because the endpoint itself answers.
+Search for Agents was turned off the same day (`docs/ai-search-for-agents.md`),
+so that check now fails by decision. The scanner noted that the home page did
+not advertise the endpoint: it is redirected to the Markdown twin like other
+agents, so it never saw Cloudflare's meta tags.
 
 ## Validation
 
