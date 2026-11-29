@@ -49,7 +49,7 @@ export interface GoogleToolsAvailabilityInput {
  *    first;
  * 2. a model without tool calling;
  * 3. a provider tool that cannot be removed between steps (web search or Run
- *    code on direct Anthropic, search on Qwen) in a chat without Google
+ *    code on direct Anthropic) in a chat without Google
  *    data;
  * 4. a recipient that may not receive Google data. `recipientAllowed` is the
  *    send's own verdict (the server reads the user's keys for it); without
@@ -139,10 +139,9 @@ export interface GoogleToolsNoteActionContext {
  * exist only for a direct Gemini model (the one refusal the API Keys page can
  * lift; the confirmation shows only while the saved key is not yet
  * confirmed, so one tap cannot withdraw the statement). A provider the list
- * refuses outright (DeepSeek, Moonshot AI) or allows only on models its
- * vendor serves (Qwen) gets just a way to another model, because nothing on
- * the API Keys page unlocks it. A gateway keeps the link and the way to
- * another model.
+ * refuses outright (DeepSeek, Moonshot AI, Qwen) gets just a way to another
+ * model, because nothing on the API Keys page unlocks it. A gateway keeps the
+ * link and the way to another model.
  */
 export function getGoogleToolsUnavailableActions(
   reason: GoogleToolsUnavailableReason,

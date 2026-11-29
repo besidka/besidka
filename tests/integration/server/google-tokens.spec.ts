@@ -540,9 +540,27 @@ describe('Google tokens', () => {
       expect(refresh!.form.get('client_secret')).toBe(BYO_CLIENT_SECRET)
     })
 
+    it('hands a token to a non-admin with flag grants and a verified email',
+      async () => {
+        await seedGoogleByoAccess(testDb.db, userId, {
+          admin: false,
+          grant: true,
+        })
+        await seedGoogleByoClient()
+        await seedConnection({ clientMode: 'byo' })
+
+        const { getGoogleAccessToken } = await tokensModule()
+        const result = await getGoogleAccessToken(
+          { userId, clientMode: 'byo' },
+          dependencies(),
+        )
+
+        expect(result.status).toBe('ok')
+      })
+
     it.each([
-      ['a non-admin with flag grants', { admin: false, grant: true }],
-      ['an admin without the opt-in', { admin: true, optIn: false }],
+      ['a non-admin without flag grants', { admin: false }],
+      ['a user without the opt-in', { admin: true, optIn: false }],
     ])('refuses %s, even a cached token', async (_label, access) => {
       await seedGoogleByoAccess(testDb.db, userId, access)
       await seedGoogleByoClient()

@@ -45,7 +45,7 @@ const mocks = vi.hoisted(() => ({
   useDbCalls: 0,
   tokenCalls: 0,
   logged: [] as unknown[],
-  byoGate: 'allowed' as 'allowed' | 'not-admin' | 'flag-off',
+  byoGate: 'allowed' as 'allowed' | 'not-eligible' | 'flag-off',
 }))
 
 vi.mock('~~/server/utils/google/byo-access', async (importOriginal) => {
@@ -636,7 +636,6 @@ describe('Google Drive tools', () => {
       const decide = async (input: {
         isAnthropicRoute: boolean
         tools?: never
-        providerOptions?: Record<string, unknown>
         holdsGoogleData?: boolean
       }) => {
         const google = await getGoogleSendTools({
@@ -646,7 +645,6 @@ describe('Google Drive tools', () => {
           providerToolsStayCallable: hasUnremovableProviderTool({
             isAnthropicRoute: input.isAnthropicRoute,
             tools: input.tools,
-            providerOptions: input.providerOptions,
           }),
           logger: { set: vi.fn() },
         })
@@ -656,10 +654,6 @@ describe('Google Drive tools', () => {
 
       expect(await decide({ isAnthropicRoute: true, tools: webSearch }))
         .toBe(0)
-      expect(await decide({
-        isAnthropicRoute: false,
-        providerOptions: { qwen: { enable_search: true } },
-      })).toBe(0)
       expect(await decide({ isAnthropicRoute: true })).toBe(3)
       expect(await decide({ isAnthropicRoute: false, tools: webSearch }))
         .toBe(3)
@@ -2284,7 +2278,7 @@ describe('Google Drive tools', () => {
       const file = await seedFile({ externalId: null, text: 'Hello Drive' })
       const tools = await buildOwnClientTools()
 
-      mocks.byoGate = 'not-admin'
+      mocks.byoGate = 'not-eligible'
 
       expect(await rejectionOf(
         runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { fileId: file.id }, tools),

@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm'
 import { GOOGLE_DRIVE_LIST_TOOL_NAME, GOOGLE_DRIVE_READ_TOOL_NAME, GOOGLE_DRIVE_SAVE_TOOL_NAME } from '#shared/utils/google-drive-tools'
 import { GOOGLE_TOOL_CATALOG } from '#shared/utils/google-tool-catalog'
 import * as schema from '~~/server/db/schema'
+import { GOOGLE_CALLBACKS_PER_WINDOW } from '~~/server/utils/google/route'
 import { loadGoogleToolPermissionModes } from '~~/server/utils/google/tool-permissions'
 import {
   createMemoryExtractionTestDb,
@@ -38,6 +39,7 @@ import type {
 } from '../../setup/helpers/google-connections'
 
 const ORIGIN = 'https://pr-12-besidka.chernenko.workers.dev'
+const CALLBACK_LIMIT = GOOGLE_CALLBACKS_PER_WINDOW
 const AUTH = 'https://www.googleapis.com/auth/'
 const DRIVE_READONLY = `${AUTH}drive.readonly`
 const GMAIL_READONLY = `${AUTH}gmail.readonly`
@@ -243,7 +245,9 @@ describe('Google bring-your-own client routes', () => {
     clientId = BYO_CLIENT_ID,
     clientSecret = BYO_CLIENT_SECRET,
   ) {
-    return (await call('save', { body: { clientId, clientSecret } })).result
+    return (await call('save', {
+      body: { clientId, clientSecret, acknowledged: true },
+    })).result
   }
 
   async function startByo(capabilities: string[] = ['drive-read']) {
@@ -407,7 +411,7 @@ describe('Google bring-your-own client routes', () => {
     vi.unstubAllGlobals()
   })
 
-  describe('admin gate', () => {
+  describe('access gate', () => {
     it.each(GATED_ROUTES)('%s refuses a signed-out request', async (route) => {
       sessionUserId = 0
 
@@ -421,34 +425,103 @@ describe('Google bring-your-own client routes', () => {
         .toBe('/chats/connectors?google-byo=error')
     })
 
+    it('counts callbacks per user before the gate and redirects over the '
+      + 'limit', async () => {
+      const gateReasons = () => mocks.logged.flatMap((entry) => {
+        const google = (entry as {
+          attributes?: { google?: { reason?: string } }
+        }).attributes?.google
+
+        return google?.reason ? [google.reason] : []
+      })
+
+      for (let attempt = 0; attempt < CALLBACK_LIMIT; attempt += 1) {
+        expect(await callbackLocation())
+          .toBe('/chats/connectors?google-byo=error')
+      }
+
+      expect(gateReasons()).toEqual(
+        Array(GOOGLE_CALLBACKS_PER_WINDOW).fill('gate-refused'),
+      )
+
+      expect(await callbackLocation())
+        .toBe('/chats/connectors?google-byo=error')
+      expect(gateReasons().at(-1)).toBe('rate-limited')
+      expect(gateReasons()).toHaveLength(GOOGLE_CALLBACKS_PER_WINDOW + 1)
+      expect(google.tokenRequests()).toHaveLength(0)
+    })
+
+    it('keeps the callback counter per user', async () => {
+      const otherUserId = await seedUser(testDb.db)
+
+      for (let attempt = 0; attempt <= CALLBACK_LIMIT; attempt += 1) {
+        await callbackLocation()
+      }
+
+      sessionUserId = otherUserId
+      mocks.logged = []
+
+      expect(await callbackLocation())
+        .toBe('/chats/connectors?google-byo=error')
+      expect(JSON.stringify(mocks.logged)).toContain('gate-refused')
+      expect(JSON.stringify(mocks.logged)).not.toContain('rate-limited')
+    })
+
     it('refuses a signed-out delete', async () => {
       sessionUserId = 0
 
       expect((await failureOf(call('remove'))).status).toBe(401)
     })
 
-    it.each(GATED_ROUTES)(
-      '%s refuses a non-admin whose flag grants make google.byo active',
-      async (route) => {
+    it('lets a non-admin whose flag grants make google.byo active save a '
+      + 'client', async () => {
+      await seedGoogleByoAccess(testDb.db, userId, {
+        admin: false,
+        grant: true,
+      })
+
+      const { createBackgroundFeatureCheck } = await import(
+        '~~/server/utils/features/background'
+      )
+      const flagCheck = createBackgroundFeatureCheck({
+        flag: 'google.byo',
+        db: testDb.db,
+        kv: kv as never,
+      })
+
+      expect(await flagCheck.isActiveForUser(userId)).toBe(true)
+      expect(await saveClient()).toEqual({
+        saved: true,
+        connectionEnded: false,
+      })
+      expect(await storedClientRows()).toHaveLength(1)
+    })
+
+    it('lets a non-admin with the flags connect through the own client',
+      async () => {
         await seedGoogleByoAccess(testDb.db, userId, {
           admin: false,
           grant: true,
         })
+        await saveClient()
 
-        const { createBackgroundFeatureCheck } = await import(
-          '~~/server/utils/features/background'
-        )
-        const flagCheck = createBackgroundFeatureCheck({
-          flag: 'google.byo',
-          db: testDb.db,
-          kv: kv as never,
-        })
+        expect(await connectByo())
+          .toBe('/chats/connectors?google-byo=connected')
+        expect((await connectionRow('byo'))!.status).toBe('active')
+      })
 
-        expect(await flagCheck.isActiveForUser(userId)).toBe(true)
+    it.each(GATED_ROUTES)(
+      '%s refuses a non-admin who has no google.byo grant',
+      async (route) => {
+        await seedGoogleByoAccess(testDb.db, userId, { admin: false })
 
         const failure = await failureOf(call(route, {
           body: route === 'save'
-            ? { clientId: BYO_CLIENT_ID, clientSecret: BYO_CLIENT_SECRET }
+            ? {
+              clientId: BYO_CLIENT_ID,
+              clientSecret: BYO_CLIENT_SECRET,
+              acknowledged: true,
+            }
             : { capabilities: ['drive-read'] },
         }))
 
@@ -458,24 +531,68 @@ describe('Google bring-your-own client routes', () => {
       },
     )
 
-    it('sends the callback of a flag-granted non-admin back with an error',
+    it.each(GATED_ROUTES)(
+      '%s refuses a flag-granted user whose email is not verified',
+      async (route) => {
+        await seedGoogleByoAccess(testDb.db, userId, {
+          admin: false,
+          grant: true,
+        })
+        await testDb.db
+          .update(schema.users)
+          .set({ emailVerified: false })
+          .where(eq(schema.users.id, userId))
+
+        const failure = await failureOf(call(route, {
+          body: route === 'save'
+            ? {
+              clientId: BYO_CLIENT_ID,
+              clientSecret: BYO_CLIENT_SECRET,
+              acknowledged: true,
+            }
+            : { capabilities: ['drive-read'] },
+        }))
+
+        expect(failure.status).toBe(404)
+        expect(failure.why).toBe('feature_unavailable')
+        expect(await storedClientRows()).toEqual([])
+      },
+    )
+
+    it('sends the callback of an unverified user back with an error',
       async () => {
         await seedGoogleByoAccess(testDb.db, userId, {
           admin: false,
           grant: true,
         })
+        await saveClient()
 
-        expect(await callbackLocation())
+        const url = await startByo()
+
+        await testDb.db
+          .update(schema.users)
+          .set({ emailVerified: false })
+          .where(eq(schema.users.id, userId))
+
+        expect(await finish('callback', url))
           .toBe('/chats/connectors?google-byo=error')
         expect(google.tokenRequests()).toHaveLength(0)
       })
 
     it.each(GATED_ROUTES)(
-      '%s refuses an admin who did not opt in to google.byo',
+      '%s refuses a user who did not opt in to google.byo',
       async (route) => {
         await seedGoogleByoAccess(testDb.db, userId, { optIn: false })
 
-        const failure = await failureOf(call(route))
+        const failure = await failureOf(call(route, {
+          body: route === 'save'
+            ? {
+              clientId: BYO_CLIENT_ID,
+              clientSecret: BYO_CLIENT_SECRET,
+              acknowledged: true,
+            }
+            : { capabilities: ['drive-read'] },
+        }))
 
         expect(failure.status).toBe(404)
         expect(failure.why).toBe('feature_unavailable')
@@ -543,11 +660,22 @@ describe('Google bring-your-own client routes', () => {
       expect(await connectionRow('byo')).toBeNull()
     })
 
-    it('hides the own client from the status of a non-admin', async () => {
+    it('shows the own client to a non-admin with the flags', async () => {
       await seedGoogleByoAccess(testDb.db, userId, {
         admin: false,
         grant: true,
       })
+
+      expect((await call('status')).result.byo).toEqual({
+        canManage: true,
+        redirectUri: `${ORIGIN}/api/v1/google/byo/callback`,
+        hasClient: false,
+        connection: null,
+      })
+    })
+
+    it('hides the own client from a user without the flags', async () => {
+      await seedGoogleByoAccess(testDb.db, userId, { admin: false })
 
       expect((await call('status')).result.byo).toBeNull()
     })
@@ -568,12 +696,103 @@ describe('Google bring-your-own client routes', () => {
         expect(JSON.parse(fakeDecrypt(row!.apiKey))).toEqual({
           clientId: BYO_CLIENT_ID,
           clientSecret: BYO_CLIENT_SECRET,
+          acknowledgedAt: expect.stringMatching(
+            /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+          ),
         })
 
         const logged = JSON.stringify(mocks.logged)
 
         expect(logged).not.toContain(BYO_CLIENT_SECRET)
         expect(logged).not.toContain(BYO_CLIENT_ID)
+      })
+
+    it.each([
+      ['no acknowledgement', {}],
+      ['acknowledged false', { acknowledged: false }],
+    ])('refuses a save with %s', async (_label, extra) => {
+      const failure = await failureOf(call('save', {
+        body: {
+          clientId: BYO_CLIENT_ID,
+          clientSecret: BYO_CLIENT_SECRET,
+          ...extra,
+        },
+      }))
+
+      expect(failure.status).toBe(400)
+      expect(failure.message)
+        .toBe('Confirm that the Google Cloud project is yours')
+      expect(await storedClientRows()).toEqual([])
+    })
+
+    async function storedAcknowledgedAt() {
+      const [row] = await storedClientRows()
+
+      return JSON.parse(fakeDecrypt(row!.apiKey)).acknowledgedAt as string
+    }
+
+    it('keeps the original acknowledgement time when the same pair is '
+      + 'saved again and stamps a new pair', async () => {
+      await saveClient()
+
+      const first = await storedAcknowledgedAt()
+
+      await new Promise(resolve => setTimeout(resolve, 5))
+      await saveClient()
+
+      expect(await storedAcknowledgedAt()).toBe(first)
+
+      await new Promise(resolve => setTimeout(resolve, 5))
+      await saveClient(BYO_CLIENT_ID, 'test-rotated-secret-value-0123456')
+
+      expect(await storedAcknowledgedAt()).not.toBe(first)
+    })
+
+    it('stamps a client stored before the acknowledgement existed when it '
+      + 'is saved again', async () => {
+      await seedStoredClient()
+      await saveClient()
+
+      expect(await storedAcknowledgedAt()).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    })
+
+    it('reads the acknowledgement time back and ignores a malformed one',
+      async () => {
+        await saveClient()
+
+        const { readGoogleByoClient } = await import(
+          '~~/server/utils/google/byo-client'
+        )
+
+        expect((await readGoogleByoClient(testDb.db, userId))!.acknowledgedAt)
+          .toBe(await storedAcknowledgedAt())
+
+        await testDb.db.update(schema.keys).set({
+          apiKey: fakeEncrypt(JSON.stringify({
+            clientId: BYO_CLIENT_ID,
+            clientSecret: BYO_CLIENT_SECRET,
+            acknowledgedAt: 'not a date',
+          })),
+        })
+
+        expect(await readGoogleByoClient(testDb.db, userId)).toEqual({
+          clientId: BYO_CLIENT_ID,
+          clientSecret: BYO_CLIENT_SECRET,
+        })
+      })
+
+    it('still reads a client stored before the acknowledgement existed',
+      async () => {
+        await seedStoredClient()
+
+        const { readGoogleByoClient } = await import(
+          '~~/server/utils/google/byo-client'
+        )
+
+        expect(await readGoogleByoClient(testDb.db, userId)).toEqual({
+          clientId: BYO_CLIENT_ID,
+          clientSecret: BYO_CLIENT_SECRET,
+        })
       })
 
     it('shows the redirect URI and "saved" without decrypting', async () => {
@@ -688,6 +907,91 @@ describe('Google bring-your-own client routes', () => {
       expect((await connectionRow('byo'))!.status).toBe('active')
       expect(google.revokeRequests()).toHaveLength(0)
       expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
+    })
+
+    it('logs a repeated same pair as no replacement and keeps the '
+      + 'acknowledgement time', async () => {
+      await saveClient()
+      await connectByo()
+      await seedPermissionRows()
+
+      const [stored] = await storedClientRows()
+      const storedAcknowledgedAt = JSON.parse(fakeDecrypt(stored!.apiKey))
+        .acknowledgedAt
+
+      mocks.logged = []
+      await saveClient()
+      await saveClient()
+
+      const [restored] = await storedClientRows()
+
+      expect(JSON.parse(fakeDecrypt(restored!.apiKey)).acknowledgedAt)
+        .toBe(storedAcknowledgedAt)
+      expect(JSON.stringify(mocks.logged)).toContain('"clientReplaced":false')
+      expect(JSON.stringify(mocks.logged))
+        .not.toContain('"clientReplaced":true')
+      expect(google.revokeRequests()).toHaveLength(0)
+      expect((await connectionRow('byo'))!.status).toBe('active')
+      expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
+    })
+
+    it('treats a pair that differs in one character or in length as a '
+      + 'replacement', async () => {
+      await saveClient()
+      await connectByo()
+
+      const longer = await saveClient(
+        BYO_CLIENT_ID,
+        `${BYO_CLIENT_SECRET}x`,
+      )
+
+      expect(longer.connectionEnded).toBe(true)
+    })
+
+    it.each([['needs_reauth'], ['revoked']] as const)('shows no own-client '
+      + 'connection in the status after the client was removed and the same '
+      + 'pair is saved again over a %s row with cleared tokens',
+    async (status) => {
+      await saveClient()
+      await connectByo()
+      await testDb.db.update(schema.googleConnections)
+        .set({
+          status,
+          accessToken: null,
+          refreshToken: null,
+          accessTokenExpiresAt: null,
+        })
+        .where(eq(schema.googleConnections.userId, userId))
+      await call('remove')
+
+      const result = await saveClient()
+      const { result: afterSave } = await call('status')
+
+      expect(result.connectionEnded).toBe(false)
+      expect(afterSave.byo.hasClient).toBe(true)
+      expect(afterSave.byo.connection).toBeNull()
+      expect(await connectionRow('byo')).toBeNull()
+    })
+
+    it('shows a needs_reauth row as needing a reconnect and hides a '
+      + 'revoked one', async () => {
+      await saveClient()
+      await connectByo()
+      await testDb.db.update(schema.googleConnections)
+        .set({ status: 'needs_reauth' })
+        .where(eq(schema.googleConnections.userId, userId))
+
+      const { result: needsReauth } = await call('status')
+
+      expect(needsReauth.byo.connection.status).toBe('needs_reauth')
+
+      await testDb.db.update(schema.googleConnections)
+        .set({ status: 'revoked' })
+        .where(eq(schema.googleConnections.userId, userId))
+
+      const { result: revoked } = await call('status')
+
+      expect(revoked.byo.connection).toBeNull()
     })
 
     it('ends the connection first when another client replaces it',
@@ -1535,7 +1839,7 @@ describe('Google bring-your-own client routes', () => {
       expect(await fileCount()).toBe(0)
     })
 
-    it('lets a user who lost the admin role still disconnect', async () => {
+    it('lets a user who lost access to google.byo still disconnect', async () => {
       await testDb.db
         .delete(schema.userRoles)
         .where(eq(schema.userRoles.userId, userId))
@@ -1600,7 +1904,7 @@ describe('Google bring-your-own client routes', () => {
         expect(google.revokeRequests()).toHaveLength(0)
       })
 
-      it('ends the connection of a user who lost the admin role', async () => {
+      it('ends the connection of a user who lost access to google.byo', async () => {
         await testDb.db
           .delete(schema.userRoles)
           .where(eq(schema.userRoles.userId, userId))

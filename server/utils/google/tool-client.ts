@@ -186,13 +186,13 @@ async function resolveOwnDriveClient(input: {
 
 /**
  * Decides which client runs the picked-file Drive tools (list, read, save)
- * for one user. They run on the owner's own client only when all hold: the
- * own client's connection is active, the admin and `google.byo` gate
- * answers `allowed`, the own connection grants `drive.readonly` or `drive`,
- * Besidka's Drive connection is active with `drive.file` (still needed to
- * offer the tools at all), and both connections are on the same Google
- * account (`googleSubject`). Each tool then needs its own scope: list and
- * read take `drive.readonly`, else `drive`; save needs `drive`, so with
+ * for one user. They run on the user's own client only when all hold: the
+ * own client's connection is active, the verified email and `google.byo`
+ * gate answers `allowed`, the own connection grants `drive.readonly` or
+ * `drive`, Besidka's Drive connection is active with `drive.file` (still
+ * needed to offer the tools at all), and both connections are on the same
+ * Google account (`googleSubject`). Each tool then needs its own scope: list
+ * and read take `drive.readonly`, else `drive`; save needs `drive`, so with
  * `drive.readonly` alone the reads run on the own client and the save on
  * Besidka's. Otherwise every tool stays on its catalog client. A token
  * spec for the own client carries that account as `expectedGoogleSubject`,

@@ -31,7 +31,7 @@ const querySchema = z.object({
  * The file id counts only when that chat's stored tool parts say the tool
  * created it (the kind and the name come from the stored part, never from the
  * query), the chat is the signed-in user's, and the user holds an active own
- * Google client connection behind the admin and `google.byo` gate. Drive's
+ * Google client connection behind the `google.byo` gate. Drive's
  * answer goes to the browser through the Worker and is stored nowhere: no R2,
  * D1 or KV copy, no model. At most 30 downloads an hour a user.
  */

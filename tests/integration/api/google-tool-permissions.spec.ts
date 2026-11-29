@@ -22,7 +22,7 @@ const ORIGIN = 'https://besidka.com'
 
 const mocks = vi.hoisted(() => ({
   flags: new Set<string>(['google.drive']),
-  isAdmin: false,
+  isEligible: false,
   logged: [] as unknown[],
 }))
 
@@ -52,8 +52,8 @@ vi.mock('~~/server/utils/features/context', () => ({
 
 vi.mock('~~/server/utils/google/byo-access', () => ({
   checkGoogleByoAccess: async (input: { requiredFlags?: string[] }) => {
-    if (!mocks.isAdmin) {
-      return 'not-admin'
+    if (!mocks.isEligible) {
+      return 'not-eligible'
     }
 
     const flags = ['google.byo', ...input.requiredFlags ?? []]
@@ -130,7 +130,7 @@ describe('Google tool permission routes', () => {
 
   beforeEach(async () => {
     mocks.flags = new Set(['google.drive'])
-    mocks.isAdmin = false
+    mocks.isEligible = false
     mocks.logged = []
     testDb = createMemoryExtractionTestDb()
     userId = await seedUser(testDb.db, null)
@@ -175,7 +175,7 @@ describe('Google tool permission routes', () => {
 
     it('says for each own-client tool that it can be always allowed',
       async () => {
-        mocks.isAdmin = true
+        mocks.isEligible = true
         mocks.flags = new Set([
           'google.drive',
           'google.byo',
@@ -196,9 +196,9 @@ describe('Google tool permission routes', () => {
         expect(flags.google__drive_save_file).toBe(false)
       })
 
-    it('adds the own-client tools for an admin with their flags',
+    it('adds the own-client tools for a user with their flags',
       async () => {
-        mocks.isAdmin = true
+        mocks.isEligible = true
         mocks.flags = new Set([
           'google.drive',
           'google.byo',
@@ -213,7 +213,7 @@ describe('Google tool permission routes', () => {
       })
 
     it('leaves out a service whose flag is off', async () => {
-      mocks.isAdmin = true
+      mocks.isEligible = true
       mocks.flags = new Set(['google.byo', 'google.gmail'])
 
       const result = await call(getPath)
@@ -242,7 +242,7 @@ describe('Google tool permission routes', () => {
 
     it('reads a stored "allow" on an own-client tool as "allow"',
       async () => {
-        mocks.isAdmin = true
+        mocks.isEligible = true
         mocks.flags = new Set(['google.drive', 'google.byo', 'google.gmail'])
         await testDb.db.insert(schema.besidkaToolPermissions).values({
           userId,
@@ -277,7 +277,7 @@ describe('Google tool permission routes', () => {
         expect((await failureOf(call(getPath))).status).toBe(401)
       })
 
-    it('answers 404 to a non-admin when only own-client flags are on',
+    it('answers 404 to a user the gate refuses when only own-client flags are on',
       async () => {
         mocks.flags = new Set(['google.byo', 'google.gmail'])
 
@@ -395,9 +395,9 @@ describe('Google tool permission routes', () => {
       expect(await rows()).toHaveLength(0)
     })
 
-    it('sets the own-client Drive tools of an admin with the service',
+    it('sets the own-client Drive tools of a user with the service',
       async () => {
-        mocks.isAdmin = true
+        mocks.isEligible = true
         mocks.flags = new Set(['google.drive', 'google.byo'])
 
         await put({ service: 'drive', mode: 'blocked' })
@@ -456,7 +456,7 @@ describe('Google tool permission routes', () => {
       }
 
       beforeEach(() => {
-        mocks.isAdmin = true
+        mocks.isEligible = true
         mocks.flags = new Set(ownClientFlags)
       })
 
@@ -585,11 +585,11 @@ describe('Google tool permission routes', () => {
       })
 
       it.each([
-        ['a non-admin', false, ['google.drive']],
-        ['an admin without google.byo', true, ['google.drive']],
+        ['a user the gate refuses', false, ['google.drive']],
+        ['a user without google.byo', true, ['google.drive']],
       ])('answers %s the generic 400 that does not name the own client',
-        async (_label, isAdmin, flags) => {
-          mocks.isAdmin = isAdmin
+        async (_label, isEligible, flags) => {
+          mocks.isEligible = isEligible
           mocks.flags = new Set(flags)
           await seedConnection('besidka')
 
@@ -636,9 +636,9 @@ describe('Google tool permission routes', () => {
         expect(modeOf(result).google__drive_save_file).toBe('ask')
       })
 
-      it('costs a non-admin one read, the stored modes, and says not '
+      it('costs a user without the own client one read, the stored modes, and says not '
         + 'available', async () => {
-        mocks.isAdmin = false
+        mocks.isEligible = false
         mocks.flags = new Set(['google.drive'])
 
         const select = vi.spyOn(testDb.db, 'select')
@@ -670,7 +670,7 @@ describe('Google tool permission routes', () => {
       }
 
       beforeEach(async () => {
-        mocks.isAdmin = true
+        mocks.isEligible = true
         mocks.flags = new Set(ownClientFlags)
         await seedByoConnection()
       })
@@ -813,7 +813,7 @@ describe('Google tool permission routes', () => {
       it('answers 400 for a group with no tool that can be always allowed',
         async () => {
           mocks.flags = new Set(['google.drive'])
-          mocks.isAdmin = false
+          mocks.isEligible = false
 
           for (const body of [
             { service: 'drive', mode: 'allow' },
@@ -848,8 +848,8 @@ describe('Google tool permission routes', () => {
         expect(await rows()).toHaveLength(0)
       })
 
-      it('answers 404 to a non-admin even with the flags on', async () => {
-        mocks.isAdmin = false
+      it('answers 404 to a user the gate refuses even with the flags on', async () => {
+        mocks.isEligible = false
 
         expect((await failureOf(put({
           tool: GOOGLE_GMAIL_SEARCH_TOOL_NAME,
@@ -944,7 +944,7 @@ describe('Google tool permission routes', () => {
         mode: 'blocked',
       }))).status).toBe(404)
 
-      mocks.isAdmin = true
+      mocks.isEligible = true
       mocks.flags = new Set(['google.drive', 'google.byo'])
 
       expect((await failureOf(put({
@@ -963,7 +963,7 @@ describe('Google tool permission routes', () => {
       }))).status).toBe(404)
     })
 
-    it('answers 404 to a non-admin for an own-client tool even with flags on',
+    it('answers 404 to a user the gate refuses for an own-client tool',
       async () => {
         mocks.flags = new Set(['google.drive', 'google.byo', 'google.gmail'])
 

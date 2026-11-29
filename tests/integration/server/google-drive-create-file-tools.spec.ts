@@ -438,10 +438,28 @@ describe('Google Drive file creation on the owner\'s own client', () => {
         .not.toContain(GOOGLE_DRIVE_CREATE_FILE_TOOL_NAME)
     })
 
-    it('never offers it to a non-admin whose flags were granted', async () => {
+    it('offers it to a non-admin whose flags were granted', async () => {
       await seedGoogleByoAccess(testDb.db, otherUserId, {
         admin: false,
         grant: true,
+        gmail: false,
+      })
+      await seedConnection({ owner: otherUserId })
+
+      const built = await candidates({ owner: otherUserId })
+      const adminBuilt = await candidates()
+
+      expect(built.entries.has(GOOGLE_DRIVE_CREATE_FILE_TOOL_NAME)).toBe(true)
+      expect([...built.entries.keys()].sort())
+        .toEqual([...adminBuilt.entries.keys()].sort())
+      expect(Object.keys(built.tools)).toContain(
+        GOOGLE_DRIVE_CREATE_FILE_TOOL_NAME,
+      )
+    })
+
+    it('never offers it to a non-admin without the flags', async () => {
+      await seedGoogleByoAccess(testDb.db, otherUserId, {
+        admin: false,
         gmail: false,
       })
       await seedConnection({ owner: otherUserId })

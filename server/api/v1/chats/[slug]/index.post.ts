@@ -2773,7 +2773,6 @@ export default defineEventHandler(async (event) => {
       providerToolsStayCallable: hasUnremovableProviderTool({
         isAnthropicRoute,
         tools: parsedTools.tools,
-        providerOptions: providerOptions as Record<string, unknown>,
       }),
       mayReceiveGoogleData: async () => {
         const decision = await decideGoogleDataGuard({

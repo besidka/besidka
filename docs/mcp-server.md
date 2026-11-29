@@ -1127,8 +1127,8 @@ text only and capped.
 | `add_connector` | `connectors:write` | no | Add a connector by `url` or `presetId`, with an optional `title`. Created switched off, `needs-auth`, `createdVia: 'mcp'`, with the OAuth client id; returns `manageUrl` | `addConnector` (`server/utils/connectors/add.ts`, shared with `POST /api/v1/connectors`): `parseSafeOutboundUrl`, no network call, no credentials input. At most 5 MCP-added connectors may wait switched off (`CONNECTORS_MCP_DISABLED_MAX`), checked in the insert batch; 20 per user |
 | `update_connector_tools` | `connectors:write` | no | Turn tools off (`enabled: false`) or end their "Always allow" (`approval: 'ask'`; chat grants are not touched); returns the tool list | `reduceConnectorToolSettings`: an update of existing rows only, all names checked first, nothing changes when one is unknown. Up to 100 tools (`CONNECTOR_MCP_TOOLS_BATCH`) |
 | `delete_connectors` | `connectors:write` | yes | Delete connectors with their credentials, tool settings and per-chat settings; revokes the tokens best effort first. Needs `confirm: true`; reports `deleted` and `notFound` | `deleteConnectorsWithRevocation` (`server/utils/connectors/delete.ts`, shared with `POST /api/v1/connectors/delete/bulk`): 10 s revoke deadline, four at a time, the consent-withdrawn log, audit rows kept. Up to 20 ids (`CONNECTOR_MCP_DELETE_BATCH`), the 30 per minute write limit |
-| `list_google_connections` | `connectors:read` | no | Since 5.5.0. `{ connections }`: one entry per Google client mode, `clientMode` (`besidka` always, `byo` only for an admin who passes the owner gate), `connected`, `status` (`active`, `needs_reauth` or `null`), `capabilities` (names from `shared/utils/google-scopes.ts`, empty unless `active`) and `connectedAt`. No email, subject, connection id, token, client id, secret or Google content. No feature flag | `listMcpGoogleConnections`: `readGoogleConnection`, `isGoogleByoAllowed` (fails closed) |
-| `disconnect_google` | `connectors:write` | yes | Since 5.5.0. `clientMode` (`besidka` or `byo`, required, no default) and `confirm: true`; revokes the grant at Google, clears the tokens and deletes the copies of Google files; reports `disconnected`, `revoked`, `filesDeleted` and `filesPending`. 404 when that mode is not connected. No flag and no admin check, as in the app | `disconnectMcpGoogle` over `disconnectGoogleConnection`, the function the app route calls. Its own hourly cap of 10 (`MCP_PRIVATE_DISCONNECT_GOOGLE_RATE_LIMIT`), on top of the write limit |
+| `list_google_connections` | `connectors:read` | no | Since 5.5.0. `{ connections }`: one entry per Google client mode, `clientMode` (`besidka` always, `byo` only for a user who passes the own-client gate), `connected`, `status` (`active`, `needs_reauth` or `null`), `capabilities` (names from `shared/utils/google-scopes.ts`, empty unless `active`) and `connectedAt`. No email, subject, connection id, token, client id, secret or Google content. No feature flag | `listMcpGoogleConnections`: `readGoogleConnection`, `isGoogleByoAllowed` (fails closed) |
+| `disconnect_google` | `connectors:write` | yes | Since 5.5.0. `clientMode` (`besidka` or `byo`, required, no default) and `confirm: true`; revokes the grant at Google, clears the tokens and deletes the copies of Google files; reports `disconnected`, `revoked`, `filesDeleted` and `filesPending`. 404 when that mode is not connected. No flag and no gate, as in the app | `disconnectMcpGoogle` over `disconnectGoogleConnection`, the function the app route calls. Its own hourly cap of 10 (`MCP_PRIVATE_DISCONNECT_GOOGLE_RATE_LIMIT`), on top of the write limit |
 | `list_skills` | `skills:read` | no | The caller's skills and commands, most recently changed first: `id`, `name`, `description`, `enabled`, `status`, `licenseClass`, `sourceKind`, `sourceUrl`, `sourceRef`, `version`, `pendingVersion`, `filesCount`, `bytes`, `createdVia`, `modelInvocable`, `slashCommand`, `command`, `argumentHint`, `updatedAt`; `kind` `skill` or `command` filters on the command; `nextCursor` | `listMcpSkills`. No text. `limit` up to 50 |
 | `get_skill` | `skills:read` | no | One skill: the list fields plus the file list of a version (`version`, default current); with `path`, that file's text up to 200,000 characters and `truncated` | `getMcpSkill`, `loadOwnedSkill`, `readBlobText`. The same 404 for an unknown id and another user's |
 | `create_skill` | `skills:write` | no | 1 to 50 text files, 400 KiB in all, with a `SKILL.md`; optional `argumentHint` (no command, no mode). Saved disabled with `needs-review`; returns `id`, `name`, `licenseClass`, `findings`, `reviewUrl` | `createSkillForMcpClient` (`server/utils/skills/versions/mcp.ts`): `validateSkillEditPath`, `analyzeSkillFiles` (license gate, scanner), `insertSkillWithinLimits`, `buildVersionStatements` |
@@ -1287,16 +1287,19 @@ third party).
   serialized output). A `revoked` row (a disconnect whose cleanup still
   runs) reads as not connected. `needs_reauth` is `connected: true` with no
   capabilities: the user must connect again in the app.
-- **The owner's own client stays hidden.** The `byo` entry exists only for a
-  caller who passes `isGoogleByoAllowed`, the gate the app uses (admin and
-  `google.byo`). A gate that cannot be checked hides it. This is narrower
-  than the app, which still shows a former admin a leftover connection with a
-  reduced card: over MCP that user sees no `byo` entry.
-- **Disconnect needs no flag and no admin check.** It calls
+- **The own client stays hidden from users without it.** The `byo` entry
+  exists only for a caller who passes `isGoogleByoAllowed`, the gate the app
+  uses (a verified email and `google.byo`, open to any user who has the flags
+  since BES-478; the owner decision of 2026-11-28 and 2026-11-29). A gate that
+  cannot be checked hides it, and so does `NUXT_FEATURES_DISABLED=google.byo`
+  for every user, admins included. This is narrower than the app, which
+  still shows a user who lost the flag a leftover connection with a reduced
+  card: over MCP that user sees no `byo` entry.
+- **Disconnect needs no flag and no gate.** It calls
   `disconnectGoogleConnection`, the function behind
   `POST /api/v1/google/connections/disconnect`, so the revoke at Google, the
-  deletion of the copies and the logging are identical, and a former admin
-  can still end the owner's connection with `clientMode: 'byo'`.
+  deletion of the copies and the logging are identical, and a user who lost
+  the flag can still end their own client's connection with `clientMode: 'byo'`.
   `clientMode` is required with no default, so the destructive direction is
   never guessed. A mode with nothing to disconnect, for a caller who never
   had it as well, answers the same 404. Guard rails: `confirm: true`,

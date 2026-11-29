@@ -119,8 +119,7 @@ export const GOOGLE_DRIVE_SEARCH_TRUST_NOTE = 'The result is wrapped in '
   + 'say so.'
 
 const GOOGLE_BYO_TOOLS_LIMITS = 'when you allow it, but not while web search '
-  + 'or Run code is on with an Anthropic model or Qwen search is on, and in '
-  + 'a gateway chat only after Google content is already in the chat.'
+  + 'or Run code is on with an Anthropic model, and in a gateway chat only after Google content is already in the chat.'
 
 export const GOOGLE_BYO_TOOLS_HINT = 'With your own Google client, the model '
   + 'can search and read your Gmail, write drafts (never send) and search '

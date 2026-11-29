@@ -166,21 +166,24 @@ The four `google.*` flags (Phase 4b, `docs/google.md`) stay at stage
 `google.drive` is `available: true` since the connections child (the
 connection flow, the Google tab on API Keys and the routes under
 `/api/v1/google/`), and `google.byo` since the bring-your-own child (the
-owner's own OAuth client, `docs/google.md` section 10), and `google.gmail`
-since the Gmail tools child (`docs/google.md` section 14; also
-`adminOnly: true`, so Labs lists it only for an admin, and the Gmail tools
-still need the admin gate on the server), and `google.calendar` since the
-Calendar tools child (`docs/google.md` section 15; also `adminOnly: true` and
-a child of `google.byo`, not of `google.drive`: Calendar runs only on the
-owner's own client, so its tools, its Calendar box on the owner card and the
-`calendar` capability of `POST /api/v1/google/byo/start` all need it, and
-Labs lists its toggle only for an admin).
-`google.byo` is never enough on its own: every bring-your-own route and
-every use of a bring-your-own token also requires the admin role on the
-server (`checkGoogleByoAccess` in `server/utils/google/byo-access.ts`), so
-a flag grant or the tester role does not reach it. Its registry entry
-carries `adminOnly: true`, so Labs lists it only for an admin (a
-flag-granted tester would otherwise see a toggle with no card behind it).
+user's own OAuth client, `docs/google.md` section 10), and `google.gmail`
+since the Gmail tools child (`docs/google.md` section 14), and
+`google.calendar` since the Calendar tools child (`docs/google.md` section
+15; a child of `google.byo`, not of `google.drive`: Calendar runs only on the
+user's own client, so its tools, its Calendar box on the own-client card and
+the `calendar` capability of `POST /api/v1/google/byo/start` all need it).
+The three own-client flags were `adminOnly: true` until BES-478 (owner
+decision of 2026-11-28 and 2026-11-29: users decide). They no longer carry
+it: any user who has a flag through a grant, a role or a rollout sees its Labs
+toggle, and every bring-your-own route and every use of a bring-your-own token
+requires a verified email, the flag and its Labs opt-in on the server
+(`checkGoogleByoAccess` in `server/utils/google/byo-access.ts`); a flag grant
+without the opt-in does not reach it. Nothing opens by itself: the flags stay
+`internal`, off by default, opt-in required. `NUXT_FEATURES_DISABLED=google.byo`
+refuses the whole chain for every user, admins included (`docs/google.md`,
+section 10.3). The `adminOnly` field and its handling in
+`GET /api/v1/profiles/features` (Labs hides an `adminOnly` flag from a
+non-admin) stay for later flags.
 Each one sends the user's Google data to Google or, through a chat, to a
 model provider, so the user opts in before any of it runs
 (`docs/legal/prechecks/google.md`). `google.byo` is a child of

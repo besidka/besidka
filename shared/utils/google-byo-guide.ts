@@ -15,7 +15,14 @@ export interface GoogleByoGuideLink {
   url: string
 }
 
+export const GOOGLE_PERSONAL_MODE_HELP_URL
+  = 'https://support.google.com/cloud/answer/15544987'
+
 export const GOOGLE_CLOUD_CONSOLE_LINKS = {
+  personalMode: {
+    label: 'Personal mode page',
+    url: `${GOOGLE_CLOUD_CONSOLE_ORIGIN}/auth/overview/personal`,
+  },
   createProject: {
     label: 'Create a project',
     url: `${GOOGLE_CLOUD_CONSOLE_ORIGIN}/projectcreate`,
@@ -73,6 +80,65 @@ const GOOGLE_BYO_GUIDE_CAPABILITY_LABELS: Readonly<
   'gmail-read': 'Gmail, read only',
   'gmail-compose': 'Gmail drafts',
   'calendar': 'Google Calendar (both scopes)',
+}
+
+export const GOOGLE_BYO_GUIDE_DEFAULT_ORIGIN = 'https://besidka.com'
+
+const PREVIEW_HOST_SUFFIX = '.workers.dev'
+
+export interface GoogleByoGuideSite {
+  origin: string
+  authorizedDomain: string | null
+}
+
+function isIpAddress(host: string): boolean {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':')
+}
+
+/**
+ * The host the guide shows for the home page, the policy links and the
+ * authorized domain, taken from a validated origin (the server-resolved
+ * redirect URI of the card). A bad or missing value falls back to the
+ * production host, so the guide never throws. The authorized domain is the
+ * registrable domain (the last two labels, which is right for `besidka.com`
+ * and every host of it); `null` on a `workers.dev` preview, whose suffix is
+ * a public suffix that Google does not accept as an authorized domain, and
+ * for an IP address.
+ */
+export function getGoogleByoGuideSite(
+  origin: string | null | undefined,
+): GoogleByoGuideSite {
+  let host = ''
+  let resolvedOrigin = GOOGLE_BYO_GUIDE_DEFAULT_ORIGIN
+
+  try {
+    const url = new URL(origin ?? '')
+
+    if (url.protocol === 'https:' || url.protocol === 'http:') {
+      host = url.hostname.toLowerCase()
+      resolvedOrigin = url.origin
+    }
+  } catch {
+    host = ''
+  }
+
+  if (!host) {
+    return {
+      origin: GOOGLE_BYO_GUIDE_DEFAULT_ORIGIN,
+      authorizedDomain: new URL(GOOGLE_BYO_GUIDE_DEFAULT_ORIGIN).hostname,
+    }
+  }
+
+  if (host.endsWith(PREVIEW_HOST_SUFFIX) || isIpAddress(host)) {
+    return { origin: resolvedOrigin, authorizedDomain: null }
+  }
+
+  const labels = host.split('.')
+
+  return {
+    origin: resolvedOrigin,
+    authorizedDomain: labels.length > 2 ? labels.slice(-2).join('.') : host,
+  }
 }
 
 export interface GoogleByoGuideScopeGroup {

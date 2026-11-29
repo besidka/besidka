@@ -320,7 +320,7 @@ async function buildByoCandidates(input: {
  * (Gmail, Drive search and the read of a found file) only when
  * `google.byo` is active (and `google.gmail` for the Gmail ones), the stored
  * `byo` connection is active (read first, so a user without one costs one
- * read), the owner's admin gate passes (`checkGoogleByoAccess` on the send's
+ * read), the own-client gate passes (`checkGoogleByoAccess` on the send's
  * own feature state, `featureState`, so no extra read) and the connection
  * grants the scope each tool needs; a missing scope removes only the tools
  * that need it. Every call of those tools runs the gate again on fresh

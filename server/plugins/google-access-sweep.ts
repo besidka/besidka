@@ -40,7 +40,7 @@ export default defineNitroPlugin((nitroApp) => {
 /**
  * The hourly backup for Google access that ended without a finished
  * cleanup (docs/google.md, section 9.6): first ends the bring-your-own
- * connections of users who no longer pass the admin and `google.byo` gate
+ * connections of users who no longer pass the `google.byo` gate
  * (section 10.6), then refreshes up to ten active
  * connections idle for more than a day, so a revoke made at Google is
  * detected and ends access through the normal `invalid_grant` path, then

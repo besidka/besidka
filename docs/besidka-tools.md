@@ -55,7 +55,7 @@ whole-database restore resets every `allow` to `ask`
 
 The Google tools (`google__drive_*`, `google__gmail_*`, `google__calendar_*`)
 share the table: a row keyed by the exposed `google__` name, with `blocked`,
-`ask`, or `allow` only for a tool of the owner-only own client (BES-465,
+`ask`, or `allow` only for a tool of the user's own client (BES-465, open to users with the flags since BES-478,
 `docs/google.md`, section 17.7), read and written by
 `/api/v1/google/tool-permissions`, not by the routes below (see
 `docs/google.md`, section 17). Besidka rows use bare registry names, so the
@@ -241,8 +241,8 @@ one definition the client and the server share), with the entry's
 Google connection status is the one Google-related Besidka tool in the read
 tier: `list_google_connections` returns whether Google is connected per client
 mode, its status, the granted capability names and when it was connected, and
-never the Google account, a token or Google content (the owner's own client is
-listed only for an admin who passes `isGoogleByoAllowed`). It is a plain
+never the Google account, a token or Google content (the user's own client is
+listed only for a user who passes `isGoogleByoAllowed`, a verified email and `google.byo`). It is a plain
 Besidka read: family `besidka`, `besidka` taint, no `google` taint, no Google
 read source, and not in `GOOGLE_SPREADING_BESIDKA_TOOLS`, so it is offered and
 runs in a chat that holds Google data. Its sibling `disconnect_google` is

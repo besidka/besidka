@@ -66,8 +66,9 @@ export const GOOGLE_CONNECT_RESULT_MESSAGES: Readonly<
     error: {
       type: 'error',
       title: 'Google could not be connected',
-      description: 'Check the client id, secret and redirect URI, then try '
-        + 'again.',
+      description: 'Check the client id and secret, and that the redirect '
+        + 'address shown next to Connect is in your client\'s Authorized '
+        + 'redirect URIs, then try again.',
     },
   },
 }

@@ -703,9 +703,9 @@ function summarizeCreate(callInput: unknown): string {
  * tools whose scope the stored `byo` connection grants are built:
  * `calendar.events.owned` for listing and creating, `calendar.events.freebusy`
  * for free and busy. Every call takes a fresh token from
- * `getGoogleAccessToken` for the `byo` mode, which runs the admin gate again
- * together with `google.calendar`, and shares one chain and one count with
- * the other Google tools through the send guard.
+ * `getGoogleAccessToken` for the `byo` mode, which runs the `google.byo` gate
+ * again together with `google.calendar`, and shares one chain and one count
+ * with the other Google tools through the send guard.
  *
  * Event text is written by other people, so it is cleaned and put only
  * inside the untrusted frame; guest addresses and names never leave Google
