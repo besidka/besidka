@@ -18,7 +18,7 @@ CI/CD workflows for building, testing, and deploying Besidka to Cloudflare Worke
 │  ├─ preview-build.yml (pull_request, unprivileged)               │
 │  │   ├─ gate (PR open? build or reuse?)                          │
 │  │   ├─ static | unit | integration | build (full suite)         │
-│  │   ├─ e2e x6 shards (after build)                              │
+│  │   ├─ e2e x8 shards (after build)                              │
 │  │   └─ summary (PR comment + pending deploy status)             │
 │  │                                                               │
 │  ├─ scripts-check.yml (only when scripts/ or their tests change) │
@@ -40,7 +40,7 @@ CI/CD workflows for building, testing, and deploying Besidka to Cloudflare Worke
 │  └─ production.yml                                               │
 │      ├─ gate (reuse the merged PR's full-suite result?)          │
 │      ├─ static | unit | integration (skipped when reused)        │
-│      ├─ build (always) → e2e x6 shards (skipped when reused)     │
+│      ├─ build (always) → e2e x8 shards (skipped when reused)     │
 │      ├─ deploy job (main only, after all of the above)           │
 │      │   Migrates the DBs and deploys main's own build           │
 │      │                                                           │
@@ -109,7 +109,7 @@ The jobs form a parallel graph instead of one long serial job:
 gate ─┬─ static ───────────────────────────────┐
       ├─ unit ─────────────────────────────────┤
       ├─ integration ──────────────────────────┼─ summary
-      └─ build ─── e2e (shards 1/6 to 6/6) ───┘
+      └─ build ─── e2e (shards 1/8 to 8/8) ───┘
 ```
 
 1. `gate` checks the PR is still open, then runs
@@ -130,8 +130,9 @@ gate ─┬─ static ───────────────────�
 4. `build` builds the application and uploads the `preview-build` and
    `preview-drizzle` artifacts. The `preview-drizzle` artifact holds the
    committed `.drizzle` directory; nothing generates migrations in CI
-5. `e2e` runs after `build` as six parallel shards of the full suite
-   (`playwright test --shard=i/6`). Each shard downloads the
+5. `e2e` runs after `build` as eight parallel shards of the full suite
+   (`node scripts/ci/e2e-shards.mjs i/8`, which runs the spec files of shard
+   `i` and nothing else; see "E2E shards" below). Each shard downloads the
    `preview-build` artifact and has its own `wrangler dev`, local D1 and
    `auth.setup` user, so shards never share state. `workers` stays at 1 inside
    a shard because most specs share the single `auth.setup` user. Every shard
@@ -242,7 +243,7 @@ form a parallel graph:
 gate ─┬─ static ───────────────────┐
       ├─ unit ─────────────────────┤
       ├─ integration ──────────────┼─ deploy ─┬─ indexnow
-      ├─ build ─── e2e (6 shards) ─┘          └─ deploy-preview ─┐
+      ├─ build ─── e2e (8 shards) ─┘          └─ deploy-preview ─┐
       └─ playwright-cache                                       └─ cleanup
 ```
 
@@ -297,8 +298,8 @@ Playwright version, and a new PR branch can only restore the cache that `main`
 saved. It is `continue-on-error`, so a failed install never reddens the run.
 
 **e2e**: After a successful `build`, and skipped with the other test jobs when
-`gate` outputs `skip-tests=true`, six parallel shards of the full Playwright
-suite (`playwright test --shard=i/6`), each with its own `wrangler dev`, local
+`gate` outputs `skip-tests=true`, eight parallel shards of the full Playwright
+suite (`node scripts/ci/e2e-shards.mjs i/8`), each with its own `wrangler dev`, local
 D1 and `auth.setup` user. Each shard downloads the `preview-build` artifact, so
 E2E tests the exact bundle that `deploy` ships. Shards upload
 `playwright-report-<i>` and, on failure, `wrangler-logs-<i>`.
@@ -408,6 +409,21 @@ action is read from the checked-out workspace.
   `skipped` when no job with that name succeeded. `e2e` is the slowest
   successful shard (jobs whose name starts with `E2E tests`). The calling job
   needs `actions: read`.
+
+**E2E shards.** Playwright's `--shard` cuts contiguous blocks with the same
+number of tests, which left one shard 2 to 3 times longer than the fastest.
+`scripts/ci/e2e-shards.mjs` lists the spec files with `playwright test --list`,
+weighs each with `tests/e2e/shard-weights.json` (seconds per spec file; a file
+that is not in the table counts 4 s for each of its tests, so a new spec is
+never skipped), spreads them over the shards with the longest-processing-time
+rule and runs the files of its shard through `playwright test <file
+patterns>`. Every shard computes the same assignment, so each test runs exactly
+once. The `auth.setup` project still runs in every shard. After tests are added
+or get much slower, refresh the table from a green run's reports:
+`gh run download <run id> -p 'playwright-report-*' -D /tmp/e2e-reports`, then
+`node scripts/ci/e2e-shard-weights.mjs /tmp/e2e-reports`. A stale table only
+makes the shards less even; it never drops a test. Changing the shard count
+means changing the `shard:` matrix in both workflows and the contract spec.
 
 **Playwright cache.** `playwright` caches `~/.cache/ms-playwright` under the
 key `{os}-{arch}-playwright-{Playwright version}-chromium-headless-shell`. The

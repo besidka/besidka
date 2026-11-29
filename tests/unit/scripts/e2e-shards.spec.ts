@@ -1,0 +1,187 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_SECONDS_PER_TEST,
+  assignShards,
+  collectSpecEntries,
+  parseShardArgument,
+  toFilePattern,
+  weightOfFile,
+} from '../../../scripts/ci/e2e-shards.mjs'
+import {
+  extractReportArchive,
+  sumFileSeconds,
+} from '../../../scripts/ci/e2e-shard-weights.mjs'
+
+function createEntries(count: number) {
+  return Array.from({ length: count }, (_item, index) => {
+    return { file: `area/spec-${String(index).padStart(2, '0')}.spec.ts`, tests: 3 }
+  })
+}
+
+function createWeights(entries: Array<{ file: string }>) {
+  return Object.fromEntries(entries.map((entry, index) => {
+    return [entry.file, (index % 7) * 9 + 5]
+  }))
+}
+
+describe('parseShardArgument', () => {
+  it('reads index and count', () => {
+    expect(parseShardArgument('3/8')).toEqual({ index: 3, count: 8 })
+  })
+
+  it('rejects malformed and out of range values', () => {
+    expect(() => parseShardArgument(undefined)).toThrow()
+    expect(() => parseShardArgument('3')).toThrow()
+    expect(() => parseShardArgument('0/8')).toThrow()
+    expect(() => parseShardArgument('9/8')).toThrow()
+    expect(() => parseShardArgument('1/0')).toThrow()
+  })
+})
+
+describe('weightOfFile', () => {
+  it('uses the table when the file is in it', () => {
+    expect(weightOfFile({ file: 'a.spec.ts', tests: 9 }, { 'a.spec.ts': 12 }))
+      .toBe(12)
+  })
+
+  it('counts the default per test for a file that is not in the table', () => {
+    expect(weightOfFile({ file: 'new.spec.ts', tests: 5 }, {}))
+      .toBe(5 * DEFAULT_SECONDS_PER_TEST)
+  })
+
+  it('ignores a table entry that is not a number', () => {
+    expect(weightOfFile({ file: 'a.spec.ts', tests: 2 }, { 'a.spec.ts': 'x' }))
+      .toBe(2 * DEFAULT_SECONDS_PER_TEST)
+  })
+})
+
+describe('assignShards', () => {
+  it('puts every file in exactly one shard', () => {
+    const entries = createEntries(41)
+    const shards = assignShards(entries, createWeights(entries), 8)
+    const assigned = shards.flatMap(shard => shard.files)
+
+    expect(assigned).toHaveLength(entries.length)
+    expect(new Set(assigned)).toEqual(new Set(entries.map(entry => entry.file)))
+  })
+
+  it('gives the same assignment for the same input in any order', () => {
+    const entries = createEntries(30)
+    const weights = createWeights(entries)
+    const forward = assignShards(entries, weights, 6)
+    const backward = assignShards([...entries].reverse(), weights, 6)
+
+    expect(backward.map(shard => [...shard.files].sort()))
+      .toEqual(forward.map(shard => [...shard.files].sort()))
+  })
+
+  it('keeps the heaviest and lightest shard close together', () => {
+    const entries = createEntries(60)
+    const shards = assignShards(entries, createWeights(entries), 8)
+    const seconds = shards.map(shard => shard.seconds)
+    const heaviestFile = Math.max(...Object.values(createWeights(entries)))
+
+    expect(Math.max(...seconds) - Math.min(...seconds))
+      .toBeLessThanOrEqual(heaviestFile)
+  })
+
+  it('never splits one file across shards and tolerates empty shards', () => {
+    const entries = createEntries(2)
+    const shards = assignShards(entries, {}, 5)
+
+    expect(shards.filter(shard => shard.files.length === 0)).toHaveLength(3)
+  })
+
+  it('runs a spec file that is missing from the table', () => {
+    const entries = [...createEntries(10), { file: 'brand-new.spec.ts', tests: 4 }]
+    const shards = assignShards(entries, createWeights(entries.slice(0, 10)), 4)
+
+    expect(shards.flatMap(shard => shard.files)).toContain('brand-new.spec.ts')
+  })
+})
+
+describe('toFilePattern', () => {
+  it('matches only the exact spec file', () => {
+    const pattern = new RegExp(toFilePattern('chat/files.spec.ts'))
+
+    expect(pattern.test('/repo/tests/e2e/chat/files.spec.ts')).toBe(true)
+    expect(pattern.test('/repo/tests/e2e/chat/profile-files.spec.ts'))
+      .toBe(false)
+    expect(pattern.test('/repo/tests/e2e/other/chat/files.spec.ts.bak'))
+      .toBe(false)
+    expect(pattern.test('/repo/tests/e2e/chat/filesXspec.ts')).toBe(false)
+  })
+})
+
+describe('collectSpecEntries', () => {
+  it('counts the specs of every file across nested suites', () => {
+    const report = {
+      suites: [
+        {
+          file: 'a.spec.ts',
+          specs: [{ file: 'a.spec.ts' }],
+          suites: [{ file: 'a.spec.ts', specs: [{ file: 'a.spec.ts' }] }],
+        },
+        { file: 'b.spec.ts', specs: [{ file: 'b.spec.ts' }] },
+      ],
+    }
+
+    expect(collectSpecEntries(report)).toEqual([
+      { file: 'a.spec.ts', tests: 2 },
+      { file: 'b.spec.ts', tests: 1 },
+    ])
+  })
+})
+
+describe('sumFileSeconds', () => {
+  it('sums chromium test durations per file, rounded up to seconds', () => {
+    const reports = [
+      {
+        fileName: 'b.spec.ts',
+        tests: [
+          { projectName: 'chromium', duration: 1200 },
+          { projectName: 'chromium', duration: 1000 },
+          { projectName: 'webkit', duration: 99000 },
+        ],
+      },
+      {
+        fileName: 'a.spec.ts',
+        tests: [{ projectName: 'chromium', duration: 400 }],
+      },
+      { fileName: 'auth.setup.ts', tests: [{ projectName: 'setup', duration: 5 }] },
+    ]
+
+    expect(sumFileSeconds(reports)).toEqual({
+      'a.spec.ts': 1,
+      'b.spec.ts': 3,
+    })
+  })
+})
+
+describe('extractReportArchive', () => {
+  it('decodes the embedded report and rejects a page without one', () => {
+    const html = '<template id="playwrightReportBase64">'
+      + `data:application/zip;base64,${Buffer.from('zip-bytes').toString('base64')}`
+      + '</template>'
+
+    expect(extractReportArchive(html).toString()).toBe('zip-bytes')
+    expect(() => extractReportArchive('<html></html>')).toThrow()
+  })
+})
+
+describe('tests/e2e/shard-weights.json', () => {
+  const table = JSON.parse(
+    readFileSync('tests/e2e/shard-weights.json', 'utf8'),
+  )
+
+  it('holds positive whole seconds for spec files only', () => {
+    expect(table.unit).toBe('seconds')
+
+    for (const [file, seconds] of Object.entries(table.files)) {
+      expect(file.endsWith('.spec.ts'), file).toBe(true)
+      expect(Number.isInteger(seconds) && (seconds as number) > 0, file)
+        .toBe(true)
+    }
+  })
+})

@@ -36,6 +36,23 @@ almost nothing for now: the unit-test job (7 to 9 min) is the next bound on
 the critical path. The analysis below is the original 3-shard analysis, kept
 as written.
 
+**2026-11-29: 8 time-balanced E2E shards.** Per-test durations from the six
+`playwright-report-<i>` artifacts of one green run (277 tests, 1,052 s of test
+time) showed that Playwright 1.65's `--shard` cuts contiguous blocks by test
+count: the shards' test time was 243, 163, 228, 178, 104 and 143 s, so shard 1
+ended the run at 339 s of job time while shard 5 took 183 s. `approval-scroll`
+is no longer the cause (19 tests, 44 s in total); `artifacts-panel` alone is 85
+s. A step in the shard job adds about 18 s (`wrangler dev`, auth setup) and
+about 75 s of checkout, setup and `Prepare E2E`. The simulation on the real
+timings: contiguous 6 shards 312 s, contiguous 8 shards 278 s, time-balanced
+(longest-processing-time by spec file) 6 shards 270 s and 8 shards 227 s. The
+E2E matrix is now eight shards and each runs `node scripts/ci/e2e-shards.mjs
+i/8`, which assigns whole spec files from `tests/e2e/shard-weights.json` (see
+`.github/workflows/README.md`, "E2E shards"). The balanced split is 133 to 137
+s of tests in every shard. Playwright has no documented shard weights (only an
+internal `PWTEST_SHARD_WEIGHTS` variable, still a cut by count), which is why
+the assignment is done here.
+
 **2026-11-28: longer E2E limits, not more shards.** Shard 1 of 6 holds all 19
 `approval-scroll.spec.ts` tests (`--list`: shard 1/6 is 19 of 48 tests, shard
 1/8 is 19 of 45), because Playwright 1.65.1 `filterForShard` cuts contiguous

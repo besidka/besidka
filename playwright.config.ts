@@ -63,12 +63,13 @@ export default defineConfig({
   // (a re-run hits now-warm deps); it only masks non-determinism, not real
   // regressions, which fail both attempts. CI keeps 2 retries.
   retries: process.env.CI ? 2 : 1,
-  // CI splits E2E across 3 parallel jobs with `--shard`; each job has its own
-  // `wrangler dev`, local D1 and `auth.setup` user. Inside a job workers stays
-  // 1: most specs share that single user, so parallel workers would see each
-  // other's chats and history. Locally, the Vite dev server also broadcasts an
-  // HMR full-reload to every page when it pre-bundles a new dependency, which
-  // parallel workers would turn into mid-interaction reloads.
+  // CI splits E2E across parallel jobs (scripts/ci/e2e-shards.mjs); each job
+  // has its own `wrangler dev`, local D1 and `auth.setup` user. Inside a job
+  // workers stays 1: most specs share that single user, so parallel workers
+  // would see each other's chats and history. Locally, the Vite dev server
+  // also broadcasts an HMR full-reload to every page when it pre-bundles a
+  // new dependency, which parallel workers would turn into mid-interaction
+  // reloads.
   workers: 1,
   // Reporter to use.
   // See https://playwright.dev/docs/test-reporters
