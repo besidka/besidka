@@ -28,6 +28,13 @@ const mocks = vi.hoisted(() => ({
     servicesOff: [] as string[],
   },
   chatSettingsReads: 0,
+  connectionReads: [] as string[],
+  gateCalls: 0,
+  driveClients: null as null | {
+    ownClient: string
+    clientOf: (toolName: string) => string
+    tokenOf: (toolName: string) => unknown
+  },
 }))
 
 vi.mock('~~/server/utils/google/store', async (importOriginal) => {
@@ -37,12 +44,20 @@ vi.mock('~~/server/utils/google/store', async (importOriginal) => {
       _db: unknown,
       _userId: number,
       clientMode: string,
-    ) => mocks.connections[clientMode] ?? null,
+    ) => {
+      mocks.connectionReads.push(clientMode)
+
+      return mocks.connections[clientMode] ?? null
+    },
   }
 })
 
 vi.mock('~~/server/utils/google/byo-access', () => ({
-  checkGoogleByoAccess: async () => mocks.byoVerdict,
+  checkGoogleByoAccess: async () => {
+    mocks.gateCalls += 1
+
+    return mocks.byoVerdict
+  },
 }))
 
 vi.mock('~~/server/utils/tool-approval/google', async (importOriginal) => {
@@ -60,6 +75,7 @@ vi.mock('~~/server/utils/tool-approval/google', async (importOriginal) => {
 
 function fakeBuilt(
   predicate: (tool: typeof GOOGLE_TOOL_CATALOG[number]) => boolean,
+  clientOf?: (toolName: string) => 'besidka' | 'byo',
 ) {
   const catalogTools = GOOGLE_TOOL_CATALOG.filter(predicate)
 
@@ -74,14 +90,22 @@ function fakeBuilt(
         definitionHash: 'h'.repeat(64),
         summary: tool.title,
         toolApprovalsActive: true,
+        ...(clientOf ? { googleClient: clientOf(tool.name) } : {}),
       })]
     })),
   }
 }
 
 vi.mock('~~/server/utils/google/drive-tools', () => ({
-  buildGoogleDriveTools: async () => {
-    return fakeBuilt(tool => tool.client === 'besidka')
+  buildGoogleDriveTools: async (input: {
+    clients: NonNullable<typeof mocks.driveClients>
+  }) => {
+    mocks.driveClients = input.clients
+
+    return fakeBuilt(
+      tool => tool.client === 'besidka',
+      toolName => input.clients.clientOf(toolName) as 'besidka' | 'byo',
+    )
   },
 }))
 
@@ -155,6 +179,9 @@ describe('Google send candidates and Blocked tools', () => {
     mocks.byoVerdict = 'allowed'
     mocks.chatSettings = { grantHashes: {}, servicesOff: [] }
     mocks.chatSettingsReads = 0
+    mocks.connectionReads = []
+    mocks.gateCalls = 0
+    mocks.driveClients = null
     mocks.connections = {
       besidka: {
         status: 'active',
@@ -261,6 +288,136 @@ describe('Google send candidates and Blocked tools', () => {
     expect(google.entries.get('google__drive_read_file')?.permissionMode)
       .toBeUndefined()
     expect(google.permissionModes?.get('google__drive_read_file')).toBe('ask')
+  })
+
+  describe('the picked-file Drive tools on the own client', () => {
+    const PICKED = [
+      'google__drive_list_picked',
+      'google__drive_read_file',
+      'google__drive_save_file',
+    ]
+
+    async function allowPicked() {
+      for (const toolName of PICKED) {
+        await testDb.db.insert(schema.besidkaToolPermissions).values({
+          userId,
+          toolName,
+          mode: 'allow',
+        })
+      }
+    }
+
+    function sameAccount(byoPatch: Record<string, unknown> = {}) {
+      mocks.connections = {
+        besidka: {
+          status: 'active',
+          grantedScopes: [GOOGLE_SCOPES.driveFile],
+          googleSubject: 'subject-1',
+          googleEmail: null,
+        },
+        byo: {
+          status: 'active',
+          grantedScopes: ALL_BYO_SCOPES,
+          googleSubject: 'subject-1',
+          googleEmail: null,
+          ...byoPatch,
+        },
+      }
+    }
+
+    it('stamps Always allow and builds the tools on the own client when '
+      + 'both connections are on one account', async () => {
+      sameAccount()
+      await allowPicked()
+
+      const google = await candidates()
+
+      for (const toolName of PICKED) {
+        expect(google.entries.get(toolName)?.permissionMode, toolName)
+          .toBe('allow')
+        expect(google.entries.get(toolName)?.descriptor.googleClient)
+          .toBe('byo')
+        expect(google.permissionModes?.get(toolName)).toBe('allow')
+      }
+
+      expect(mocks.driveClients?.ownClient).toBe('usable')
+      expect(mocks.driveClients?.tokenOf('google__drive_read_file'))
+        .toEqual({
+          clientMode: 'byo',
+          requiredScopes: [GOOGLE_SCOPES.driveReadonly],
+        })
+    })
+
+    it('stamps the reads but not the save with drive.readonly only',
+      async () => {
+        sameAccount({
+          grantedScopes: [GOOGLE_SCOPES.driveReadonly],
+        })
+        await allowPicked()
+
+        const google = await candidates()
+
+        expect(google.entries.get('google__drive_read_file')?.permissionMode)
+          .toBe('allow')
+        expect(google.entries.get('google__drive_save_file')?.permissionMode)
+          .toBeUndefined()
+        expect(google.permissionModes?.get('google__drive_save_file'))
+          .toBe('ask')
+        expect(google.entries.get('google__drive_save_file')?.descriptor
+          .googleClient).toBe('besidka')
+      })
+
+    it.each([
+      ['the own connection needs a reconnect', () => {
+        sameAccount({ status: 'needs_reauth' })
+      }],
+      ['the accounts differ', () => {
+        sameAccount({ googleSubject: 'subject-2' })
+      }],
+      ['the gate refuses', () => {
+        sameAccount()
+        mocks.byoVerdict = 'flag-off'
+      }],
+    ])('ignores a stored allow when %s', async (_label, arrange) => {
+      arrange()
+      await allowPicked()
+
+      const google = await candidates()
+
+      for (const toolName of PICKED) {
+        expect(google.entries.get(toolName)?.permissionMode, toolName)
+          .toBeUndefined()
+        expect(google.entries.get(toolName)?.descriptor.googleClient)
+          .toBe('besidka')
+        expect(google.permissionModes?.get(toolName)).toBe('ask')
+      }
+
+      expect(await testDb.db.select().from(schema.besidkaToolPermissions))
+        .toHaveLength(3)
+    })
+
+    it('reads the own row and runs the gate once for the whole send',
+      async () => {
+        sameAccount()
+
+        await candidates()
+
+        expect(mocks.connectionReads.filter(mode => mode === 'byo'))
+          .toHaveLength(1)
+        expect(mocks.gateCalls).toBe(1)
+      })
+
+    it('costs no own-client query for a user without the flag', async () => {
+      sameAccount()
+      await allowPicked()
+
+      const google = await candidates({ byoActive: false })
+
+      expect(mocks.connectionReads).toEqual(['besidka'])
+      expect(mocks.gateCalls).toBe(0)
+      expect(google.entries.get('google__drive_read_file')?.permissionMode)
+        .toBeUndefined()
+    })
   })
 
   it('lets a switch that is off in this chat win over Always allow',

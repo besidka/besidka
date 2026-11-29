@@ -2,6 +2,7 @@ import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { z } from 'zod'
 import {
+  GOOGLE_PICKED_DRIVE_TOOL_NAMES,
   GOOGLE_SERVICES,
   GOOGLE_TOOL_PERMISSION_MODES,
 } from '#shared/utils/google-tool-catalog'
@@ -20,6 +21,8 @@ import type {
 } from '~~/server/utils/google/tool-permissions'
 import {
   requireGoogleToolPermissionsAccess,
+  resolveGoogleToolPermissionClients,
+  toGoogleOwnDriveClientReason,
   toGoogleToolPermissionEntries,
 } from '~~/server/utils/google/tool-permissions-route'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
@@ -66,17 +69,22 @@ function describeTarget(
  * the read or write tools of a service (`{ service, kind, mode }`), and
  * answers with the full list and `unchanged`, the names a group request left
  * as they were. "allow" (Always allow) applies only to a tool that can be
- * always allowed (`isGoogleToolAlwaysAllowable`): for one other tool it is a
- * 400, and a group request applies it to the members that take it and
- * leaves the rest unchanged (a 400 when none takes it). A name outside the
- * catalog is a 400; a tool the user may not reach is a 404. "ask" is the
- * default and deletes the row.
+ * always allowed on the client that runs it now (`isGoogleToolAlwaysAllowable`
+ * with the clients `resolveGoogleToolClients` gives): for one other tool it
+ * is a 400 (for a picked-file Drive tool while Besidka's client runs it, a
+ * 400 that names the own client), and a group request applies it to the
+ * members that take it and leaves the rest unchanged (a 400 when none takes
+ * it). A name outside the catalog is a 400; a tool the user may not reach is
+ * a 404. "ask" is the default and deletes the row. The answer has the same
+ * shape as the `GET`.
  */
 export default defineEventHandler(async (event) => {
-  const { userId, reachable } = await requireGoogleToolPermissionsAccess(
-    event,
-    { write: true },
-  )
+  const {
+    userId,
+    reachable,
+    byoVerdict,
+  } = await requireGoogleToolPermissionsAccess(event, { write: true })
+  const logger = useRequestLogger(event)
 
   assertRequestBodyLength(event, BODY_MAX_BYTES)
 
@@ -110,16 +118,29 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  const clients = await resolveGoogleToolPermissionClients(
+    userId,
+    byoVerdict,
+    logger,
+  )
   const { applied, unchanged } = partitionGoogleToolsForMode(
     targetTools,
     body.data.mode,
+    clients,
   )
 
   if (!applied.length) {
+    const isPickedDriveTool = targetTools.some((tool) => {
+      return GOOGLE_PICKED_DRIVE_TOOL_NAMES.includes(tool.name)
+    })
+
     throw createError({
       message: 'Invalid permission',
       status: 400,
-      why: 'Always allow is not available for this Google tool',
+      why: isPickedDriveTool
+        ? 'Always allow needs your own Google client on the same Google '
+        + 'account with Drive access'
+        : 'Always allow is not available for this Google tool',
       fix: 'Pick Needs approval or Blocked',
     })
   }
@@ -144,9 +165,11 @@ export default defineEventHandler(async (event) => {
     userId,
     applied,
     body.data.mode,
+    useDb(),
+    clients,
   )
 
-  useRequestLogger(event).set({
+  logger.set({
     attributes: {
       google: {
         toolPermission: {
@@ -164,8 +187,10 @@ export default defineEventHandler(async (event) => {
   return {
     tools: toGoogleToolPermissionEntries(
       reachable,
-      await loadGoogleToolPermissionModes(userId),
+      await loadGoogleToolPermissionModes(userId, useDb(), clients),
+      clients,
     ),
+    ownDriveClient: toGoogleOwnDriveClientReason(clients.ownClient),
     unchanged: unchanged.map(tool => tool.name),
   }
 })

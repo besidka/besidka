@@ -2,10 +2,10 @@ import { parseError } from 'evlog'
 import {
   GOOGLE_TOOL_MODE_LABELS,
   findGoogleCatalogTool,
-  isGoogleToolAlwaysAllowable,
 } from '#shared/utils/google-tool-catalog'
 import type { GoogleToolKind } from '#shared/utils/google-tool-approvals'
 import type {
+  GoogleOwnDriveClientReason,
   GoogleService,
   GoogleToolPermissionMode,
 } from '#shared/utils/google-tool-catalog'
@@ -18,6 +18,15 @@ export type GoogleToolPermissionTarget
 export const GOOGLE_TOOL_PERMISSIONS_KEY = 'google-tool-permissions'
 
 export const googleToolPermissionPutQueue = createSpacedKeyedQueue()
+
+/**
+ * Reloads the tool permissions after a Google connection or the own client
+ * changed, because the client that runs the picked-file Drive tools, and so
+ * their Always allow, depends on both.
+ */
+export async function refreshGoogleToolPermissions() {
+  await refreshNuxtData(GOOGLE_TOOL_PERMISSIONS_KEY)
+}
 
 function describeTargetKey(target: GoogleToolPermissionTarget): string {
   if ('tool' in target) {
@@ -50,7 +59,10 @@ const SERVICE_LABELS: Readonly<Record<GoogleService, string>> = {
  * matches what the server kept. `isUnavailable` is true when the account
  * reaches no Google tool (a 404), which is not an error to show.
  * `announcement` is the text of the last saved change for a polite live
- * region.
+ * region. Whether a tool can be set to Always allow comes from the server
+ * (`alwaysAllowable` on each tool, for the client that runs it now), and
+ * `ownDriveClient` says why the picked-file Drive tools do or do not run on
+ * the own client.
  */
 export function useGoogleToolPermissions() {
   const { data, status, error, refresh } = useLazyFetch(
@@ -74,6 +86,10 @@ export function useGoogleToolPermissions() {
 
   const isSaving = computed<boolean>(() => savingCount.value > 0)
 
+  const ownDriveClient = computed<GoogleOwnDriveClientReason>(() => {
+    return data.value?.ownDriveClient ?? 'not-available'
+  })
+
   const isUnavailable = computed<boolean>(() => {
     const failure = error.value as { statusCode?: number } | null
 
@@ -86,7 +102,7 @@ export function useGoogleToolPermissions() {
   ): string[] {
     return (data.value?.tools ?? [])
       .filter((tool) => {
-        if (mode === 'allow' && !isGoogleToolAlwaysAllowable(tool.name)) {
+        if (mode === 'allow' && !tool.alwaysAllowable) {
           return false
         }
 
@@ -199,7 +215,7 @@ export function useGoogleToolPermissions() {
       )
 
       data.value = mergeSupersededTools(
-        { tools: response.tools },
+        { tools: response.tools, ownDriveClient: response.ownDriveClient },
         seq,
       )
 
@@ -238,6 +254,7 @@ export function useGoogleToolPermissions() {
     isSaving,
     isUnavailable,
     announcement,
+    ownDriveClient,
     save,
   }
 }

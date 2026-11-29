@@ -212,6 +212,7 @@ export function useGoogleEntryActions() {
       })
 
       await refresh()
+      await refreshGoogleToolPermissions()
 
       if (isOwnClient) {
         useSuccessMessage('Google disconnected')

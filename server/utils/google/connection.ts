@@ -13,6 +13,8 @@ import { deleteGoogleDerivedFiles } from '~~/server/utils/google/access-ended'
 import {
   clearGoogleAlwaysAllow,
   clearGoogleAlwaysAllowOrThrow,
+  clearGoogleDriveToolAlwaysAllow,
+  clearGoogleDriveToolAlwaysAllowOrThrow,
 } from '~~/server/utils/google/tool-permissions'
 import {
   buildGoogleRedirectUri,
@@ -192,6 +194,9 @@ async function revokeFreshTokens(
  * grant: nothing is saved while an `allow` given for another connection could
  * still apply to the new one. Disconnect and `invalid_grant` keep the
  * non-blocking `clearGoogleAlwaysAllow`, because they must always finish.
+ * `clear` is `clearGoogleDriveToolAlwaysAllowOrThrow` when a different
+ * account replaces Besidka's Drive connection, which clears only the
+ * picked-file Drive tools.
  */
 async function clearAlwaysAllowBeforeSaving(
   input: {
@@ -201,9 +206,10 @@ async function clearAlwaysAllowBeforeSaving(
     fetchOptions?: GoogleFetchOptions
   },
   freshTokens: GoogleTokenSet,
+  clear: typeof clearGoogleAlwaysAllowOrThrow = clearGoogleAlwaysAllowOrThrow,
 ): Promise<void> {
   try {
-    await clearGoogleAlwaysAllowOrThrow(
+    await clear(
       input.oauthState.userId,
       input.logger,
       input.db,
@@ -330,6 +336,14 @@ export async function completeGoogleConnection(input: {
     await clearAlwaysAllowBeforeSaving(input, tokens)
   }
 
+  if (oauthState.clientMode === 'besidka' && existing && !isSameAccount) {
+    await clearAlwaysAllowBeforeSaving(
+      input,
+      tokens,
+      clearGoogleDriveToolAlwaysAllowOrThrow,
+    )
+  }
+
   if (existing && !isSameAccount) {
     await replaceDifferentAccount(input, existing.id, tokens, now)
   }
@@ -410,6 +424,26 @@ async function replaceDifferentAccount(
   }
 }
 
+/**
+ * The Always allow a connection takes with it when it ends: every Google
+ * tool for the own client, only the picked-file Drive tools for Besidka's
+ * client. Never throws: a disconnect must always finish.
+ */
+async function clearAlwaysAllowOnEnd(
+  userId: number,
+  clientMode: GoogleClientMode,
+  logger: LoggerLike,
+  db: DbClient,
+): Promise<void> {
+  if (clientMode === 'byo') {
+    await clearGoogleAlwaysAllow(userId, logger, db)
+
+    return
+  }
+
+  await clearGoogleDriveToolAlwaysAllow(userId, logger, db)
+}
+
 export interface GoogleDisconnectResult {
   disconnected: boolean
   revoked: boolean
@@ -443,9 +477,7 @@ export async function disconnectGoogleConnection(input: {
   )
 
   if (!revocation.connectionId) {
-    if (clientMode === 'byo') {
-      await clearGoogleAlwaysAllow(userId, logger, db)
-    }
+    await clearAlwaysAllowOnEnd(userId, clientMode, logger, db)
 
     return {
       disconnected: false,
@@ -459,10 +491,7 @@ export async function disconnectGoogleConnection(input: {
   const endedAt = new Date(input.now ?? Date.now())
 
   await markGoogleConnectionRevoked(db, connectionId)
-
-  if (clientMode === 'byo') {
-    await clearGoogleAlwaysAllow(userId, logger, db)
-  }
+  await clearAlwaysAllowOnEnd(userId, clientMode, logger, db)
 
   let filesDeleted = 0
   let complete = false

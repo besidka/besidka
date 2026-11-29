@@ -2,7 +2,9 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { createError } from 'evlog'
 import { GOOGLE_TOOL_NAME_PREFIX } from '#shared/utils/google-tool-approvals'
 import type { GoogleToolKind } from '#shared/utils/google-tool-approvals'
+import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
+  GOOGLE_PICKED_DRIVE_TOOL_NAMES,
   GOOGLE_TOOL_CATALOG,
   GOOGLE_TOOL_DEFAULT_MODE,
   isGoogleToolAlwaysAllowable,
@@ -28,35 +30,85 @@ export type GoogleToolPermissionTarget
     | { service: GoogleService, kind: GoogleToolKind }
 
 /**
- * The stored mode of each Google tool that has a row, from one read of the
- * user's `besidka_tool_permissions` rows, keeping only names that start with
- * `google__`. A stored "allow" reads as "allow" only for a tool that can be
- * always allowed and as "ask" for any other; an unknown value reads as
- * "blocked", because an unreadable setting must not let a tool run or be
- * offered. A tool with no row is not in the map and means "ask".
+ * The client that runs each Google tool, from `resolveGoogleToolClients`.
+ * Code that has none passes nothing, and the catalog client counts.
  */
-export async function loadGoogleToolPermissionModes(
+export interface GoogleToolClientOf {
+  clientOf: (toolName: string) => GoogleClientMode
+}
+
+/**
+ * The raw stored value of each Google tool that has a row, from one read of
+ * the user's `besidka_tool_permissions` rows, keeping only names that start
+ * with `google__`.
+ */
+export async function readStoredGoogleToolModes(
   userId: number,
   db: DbClient = useDb(),
-): Promise<Map<string, GoogleToolPermissionMode>> {
+): Promise<Map<string, string>> {
   const rows = await db.select({
     toolName: schema.besidkaToolPermissions.toolName,
     mode: schema.besidkaToolPermissions.mode,
   })
     .from(schema.besidkaToolPermissions)
     .where(eq(schema.besidkaToolPermissions.userId, userId))
+
+  return new Map(rows
+    .filter(row => row.toolName.startsWith(GOOGLE_TOOL_NAME_PREFIX))
+    .map(row => [row.toolName, row.mode]))
+}
+
+/**
+ * Whether a stored "allow" exists for a picked-file Drive tool, the only
+ * case where the client that runs a tool changes what a row means. Callers
+ * resolve the clients only then, so a user without one costs no query.
+ */
+export function hasStoredPickedDriveAllow(
+  stored: ReadonlyMap<string, string>,
+): boolean {
+  return GOOGLE_PICKED_DRIVE_TOOL_NAMES.some((toolName) => {
+    return stored.get(toolName) === 'allow'
+  })
+}
+
+/**
+ * The modes the stored values mean (`readGoogleToolPermissionMode`), with
+ * each "allow" read for the client that runs the tool (`clients`, else the
+ * catalog client). A stored "allow" for a tool that cannot be always allowed
+ * on that client reads as "ask" and its row stays; an unknown value reads as
+ * "blocked", because an unreadable setting must not let a tool run or be
+ * offered. A tool with no row is not in the map and means "ask".
+ */
+export function toGoogleToolPermissionModes(
+  stored: ReadonlyMap<string, string>,
+  clients?: GoogleToolClientOf,
+): Map<string, GoogleToolPermissionMode> {
   const modes = new Map<string, GoogleToolPermissionMode>()
 
-  for (const row of rows) {
-    if (row.toolName.startsWith(GOOGLE_TOOL_NAME_PREFIX)) {
-      modes.set(
-        row.toolName,
-        readGoogleToolPermissionMode(row.toolName, row.mode),
-      )
-    }
+  for (const [toolName, mode] of stored) {
+    modes.set(
+      toolName,
+      readGoogleToolPermissionMode(toolName, mode, clients?.clientOf(toolName)),
+    )
   }
 
   return modes
+}
+
+/**
+ * The mode of each Google tool that has a row, from one read
+ * (`readStoredGoogleToolModes`, then `toGoogleToolPermissionModes` with the
+ * clients the caller resolved, else the catalog clients).
+ */
+export async function loadGoogleToolPermissionModes(
+  userId: number,
+  db: DbClient = useDb(),
+  clients?: GoogleToolClientOf,
+): Promise<Map<string, GoogleToolPermissionMode>> {
+  return toGoogleToolPermissionModes(
+    await readStoredGoogleToolModes(userId, db),
+    clients,
+  )
 }
 
 /**
@@ -131,18 +183,82 @@ export async function clearGoogleAlwaysAllowOrThrow(
   }
 }
 
+/**
+ * Turns the Always allow of the picked-file Drive tools (list, read, save)
+ * back to Needs approval, and nothing else. Called when Besidka's own
+ * Google Drive connection ends or changes account (disconnect,
+ * `invalid_grant`, a different account replacing it): those tools run on
+ * the own client only while both connections are on the same Google
+ * account, so a grant given for that pair is not kept for the next one. A
+ * failure is logged and never stops the connection from ending; the
+ * same-account rule of `resolveGoogleToolClients` still applies.
+ */
+export async function clearGoogleDriveToolAlwaysAllow(
+  userId: number,
+  logger: LoggerLike,
+  db: DbClient = useDb(),
+): Promise<number> {
+  try {
+    return await deleteGoogleAlwaysAllowRows(
+      userId,
+      db,
+      GOOGLE_PICKED_DRIVE_TOOL_NAMES,
+    )
+  } catch (exception) {
+    logger.set({
+      attributes: {
+        google: {
+          driveToolAlwaysAllowCleared: 'failed',
+          ...exceptionSummary(exception),
+        },
+      },
+    })
+
+    return 0
+  }
+}
+
+/**
+ * The fail-closed variant of `clearGoogleDriveToolAlwaysAllow` for a
+ * different Google account replacing Besidka's Drive connection: a failed
+ * delete is logged with the error name only and rethrown, so the connect is
+ * refused before the new account is saved.
+ */
+export async function clearGoogleDriveToolAlwaysAllowOrThrow(
+  userId: number,
+  logger: LoggerLike,
+  db: DbClient = useDb(),
+): Promise<number> {
+  try {
+    return await deleteGoogleAlwaysAllowRows(
+      userId,
+      db,
+      GOOGLE_PICKED_DRIVE_TOOL_NAMES,
+    )
+  } catch (exception) {
+    logger.set({
+      attributes: {
+        google: {
+          driveToolAlwaysAllowCleared: 'failed',
+          ...exceptionSummary(exception),
+        },
+      },
+    })
+
+    throw exception
+  }
+}
+
 async function deleteGoogleAlwaysAllowRows(
   userId: number,
   db: DbClient,
+  toolNames: readonly string[] = GOOGLE_TOOL_CATALOG.map(tool => tool.name),
 ): Promise<number> {
   const cleared = await db.delete(schema.besidkaToolPermissions)
     .where(and(
       eq(schema.besidkaToolPermissions.userId, userId),
       eq(schema.besidkaToolPermissions.mode, 'allow'),
-      inArray(
-        schema.besidkaToolPermissions.toolName,
-        GOOGLE_TOOL_CATALOG.map(tool => tool.name),
-      ),
+      inArray(schema.besidkaToolPermissions.toolName, [...toolNames]),
     ))
     .returning({ id: schema.besidkaToolPermissions.id })
 
@@ -182,21 +298,27 @@ function invalidPermission(why: string) {
 
 /**
  * Splits the tools a request names into those that take the mode and those
- * that stay as they are. Only Always allow narrows: a tool the app cannot
- * always allow (`isGoogleToolAlwaysAllowable`) is left unchanged, while
- * Blocked and Needs approval apply to every tool.
+ * that stay as they are. Only Always allow narrows: a tool that cannot be
+ * always allowed on the client that runs it (`isGoogleToolAlwaysAllowable`
+ * with `clients`, else the catalog client) is left unchanged, while Blocked
+ * and Needs approval apply to every tool.
  */
 export function partitionGoogleToolsForMode(
   tools: readonly GoogleToolCatalogEntry[],
   mode: GoogleToolPermissionMode,
+  clients?: GoogleToolClientOf,
 ): { applied: GoogleToolCatalogEntry[], unchanged: GoogleToolCatalogEntry[] } {
   if (mode !== 'allow') {
     return { applied: [...tools], unchanged: [] }
   }
 
+  const isAllowable = (tool: GoogleToolCatalogEntry) => {
+    return isGoogleToolAlwaysAllowable(tool, clients?.clientOf(tool.name))
+  }
+
   return {
-    applied: tools.filter(tool => isGoogleToolAlwaysAllowable(tool)),
-    unchanged: tools.filter(tool => !isGoogleToolAlwaysAllowable(tool)),
+    applied: tools.filter(tool => isAllowable(tool)),
+    unchanged: tools.filter(tool => !isAllowable(tool)),
   }
 }
 
@@ -227,16 +349,18 @@ export function resolveGoogleTargetTools(
  * per tool, in a single batch. The tools must come from
  * `resolveGoogleTargetTools` (further narrowed to what the user may reach),
  * so a name that is not in the catalog is never written; "allow" is also
- * narrowed here to the tools that can be always allowed, so no caller can
- * store it for another. Returns how many tools were set.
+ * narrowed here to the tools that can be always allowed on the client that
+ * runs them (`clients`, else the catalog client), so no caller can store it
+ * for another. Returns how many tools were set.
  */
 export async function setGoogleToolPermissions(
   userId: number,
   tools: readonly GoogleToolCatalogEntry[],
   mode: GoogleToolPermissionMode,
   db: DbClient = useDb(),
+  clients?: GoogleToolClientOf,
 ): Promise<number> {
-  const storable = partitionGoogleToolsForMode(tools, mode).applied
+  const storable = partitionGoogleToolsForMode(tools, mode, clients).applied
 
   if (!storable.length) {
     return 0

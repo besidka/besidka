@@ -45,7 +45,24 @@ const mocks = vi.hoisted(() => ({
   useDbCalls: 0,
   tokenCalls: 0,
   logged: [] as unknown[],
+  byoGate: 'allowed' as 'allowed' | 'not-admin' | 'flag-off',
 }))
+
+vi.mock('~~/server/utils/google/byo-access', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('~~/server/utils/google/byo-access')
+  >()
+
+  return {
+    ...actual,
+    checkGoogleByoAccess: vi.fn(async () => mocks.byoGate),
+    assertGoogleByoAllowed: vi.fn(async () => {
+      if (mocks.byoGate !== 'allowed') {
+        throw Object.assign(new Error('Not found'), { status: 404 })
+      }
+    }),
+  }
+})
 
 vi.mock('~~/server/utils/google/tokens', async (importOriginal) => {
   const actual = await importOriginal<
@@ -347,6 +364,7 @@ describe('Google Drive tools', () => {
     mocks.useDbCalls = 0
     mocks.tokenCalls = 0
     mocks.logged = []
+    mocks.byoGate = 'allowed'
     objects = new Map()
     testDb = createMemoryExtractionTestDb()
     kv = createFakeConnectorKv()
@@ -2021,6 +2039,220 @@ describe('Google Drive tools', () => {
       expect(logged).not.toContain('Private diary')
       expect(logged).not.toContain('dear diary')
       expect(logged).not.toContain('access-stored')
+    })
+  })
+
+  describe('on the own client', () => {
+    const DRIVE_READONLY = 'https://www.googleapis.com/auth/drive.readonly'
+    const DRIVE = 'https://www.googleapis.com/auth/drive'
+
+    async function seedOwnClient(scopes: string[] = [DRIVE_READONLY, DRIVE]) {
+      const { saveGoogleConnection } = await import(
+        '~~/server/utils/google/tokens'
+      )
+
+      await saveGoogleConnection(testDb.db, {
+        userId,
+        clientMode: 'byo',
+        subject: GOOGLE_SUBJECT,
+        email: 'person@example.test',
+        scopes: ['openid', ...scopes],
+        accessToken: 'access-own',
+        accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
+        refreshToken: 'refresh-own',
+      })
+    }
+
+    async function buildOwnClientTools() {
+      const { buildGoogleDriveTools } = await import(
+        '~~/server/utils/google/drive-tools'
+      )
+      const { resolveGoogleToolClients } = await import(
+        '~~/server/utils/google/tool-client'
+      )
+      const clients = await resolveGoogleToolClients({
+        db: testDb.db,
+        userId,
+      })
+
+      return await buildGoogleDriveTools({
+        db: testDb.db,
+        kv: kv as never,
+        event: { context: {} } as never,
+        userId,
+        chatGrantHashes: {},
+        clients,
+        logger: { set: (values: unknown) => mocks.logged.push(values) },
+      })
+    }
+
+    async function tokenRequests() {
+      const tokens = await import('~~/server/utils/google/tokens')
+
+      return vi.mocked(tokens.getGoogleAccessToken).mock.calls.map((call) => {
+        return {
+          clientMode: call[0].clientMode,
+          requiredScopes: call[0].requiredScopes,
+        }
+      })
+    }
+
+    function bearersSent() {
+      return drive.fetch.mock.calls.map((call) => {
+        return readHeaders(call[1] as RequestInit | undefined).authorization
+      })
+    }
+
+    beforeEach(async () => {
+      const tokens = await import('~~/server/utils/google/tokens')
+
+      vi.mocked(tokens.getGoogleAccessToken).mockClear()
+    })
+
+    it('stamps every entry with the own client when both connections share '
+      + 'one account', async () => {
+      await seedOwnClient()
+
+      const tools = await buildOwnClientTools()
+
+      for (const name of [
+        GOOGLE_DRIVE_LIST_TOOL_NAME,
+        GOOGLE_DRIVE_READ_TOOL_NAME,
+        GOOGLE_DRIVE_SAVE_TOOL_NAME,
+      ]) {
+        expect(tools.entries.get(name)?.descriptor.googleClient, name)
+          .toBe('byo')
+      }
+    })
+
+    it('refreshes a read with the own client\'s drive.readonly token and '
+      + 'keeps a Google copy', async () => {
+      await seedOwnClient([DRIVE_READONLY])
+
+      const copy = await seedFile({ text: 'OLD TEXT' })
+
+      useDrive({
+        [DOC_ID]: {
+          metadata: metadataOf(DOC_ID, LATER),
+          exports: { 'text/markdown': `# New\n\n${SECRET_BODY} v2` },
+        },
+      })
+
+      const tools = await buildOwnClientTools()
+      const output = await runTool(
+        GOOGLE_DRIVE_READ_TOOL_NAME,
+        { fileId: copy.id },
+        tools,
+      )
+      const [fresh] = await testDb.db.select().from(schema.files)
+        .where(eq(schema.files.id, output.file.fileId))
+
+      expect(output.content).toContain(`${SECRET_BODY} v2`)
+      expect(await tokenRequests()).toEqual([
+        { clientMode: 'byo', requiredScopes: [DRIVE_READONLY] },
+      ])
+      expect(new Set(bearersSent())).toEqual(new Set(['Bearer access-own']))
+      expect(fresh!.externalSource).toBe('google')
+      expect(fresh!.externalId).toBe(DOC_ID)
+    })
+
+    it('refuses an id that is not a picked copy before any token read',
+      async () => {
+        await seedOwnClient()
+
+        const upload = await seedFile({ externalId: null })
+        const tools = await buildOwnClientTools()
+        const message = await rejectionOf(runTool(
+          GOOGLE_DRIVE_READ_TOOL_NAME,
+          { fileId: upload.id },
+          tools,
+        ))
+
+        expect(message).toContain('not one of the files the user picked')
+        expect(await tokenRequests()).toEqual([])
+        expect(drive.fetch).not.toHaveBeenCalled()
+      })
+
+    it.each([
+      ['needs a reconnect', async () => {
+        await testDb.db.update(schema.googleConnections)
+          .set({ status: 'needs_reauth' })
+          .where(eq(schema.googleConnections.clientMode, 'byo'))
+      }],
+      ['is refused by the gate', async () => {
+        mocks.byoGate = 'flag-off'
+      }],
+    ])('fails a read bound to the own client when it %s, with no Besidka '
+      + 'token and no stale copy', async (_label, endOwnClient) => {
+      await seedOwnClient()
+
+      const copy = await seedFile({ text: 'OLD TEXT' })
+      const tools = await buildOwnClientTools()
+
+      await endOwnClient()
+
+      const message = await rejectionOf(runTool(
+        GOOGLE_DRIVE_READ_TOOL_NAME,
+        { fileId: copy.id },
+        tools,
+      ))
+
+      expect(message).toContain('reconnect Google Drive')
+      expect(message).not.toContain('OLD TEXT')
+      expect((await tokenRequests()).map(request => request.clientMode))
+        .toEqual(['byo'])
+      expect(drive.fetch).not.toHaveBeenCalled()
+    })
+
+    it('saves with the own client\'s drive token', async () => {
+      await seedOwnClient()
+
+      const file = await seedFile({ externalId: null, text: 'Hello Drive' })
+      const tools = await buildOwnClientTools()
+
+      await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { fileId: file.id }, tools)
+
+      expect(await tokenRequests()).toEqual([
+        { clientMode: 'byo', requiredScopes: [DRIVE] },
+      ])
+      expect(drive.uploads[0]!.headers.authorization)
+        .toBe('Bearer access-own')
+    })
+
+    it('saves with Besidka\'s drive.file token when the own client has no '
+      + 'drive scope', async () => {
+      await seedOwnClient([DRIVE_READONLY])
+
+      const file = await seedFile({ externalId: null, text: 'Hello Drive' })
+      const tools = await buildOwnClientTools()
+
+      expect(tools.entries.get(GOOGLE_DRIVE_SAVE_TOOL_NAME)?.descriptor
+        .googleClient).toBe('besidka')
+
+      await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { fileId: file.id }, tools)
+
+      expect(await tokenRequests()).toEqual([
+        { clientMode: 'besidka', requiredScopes: [DRIVE_FILE_SCOPE] },
+      ])
+      expect(drive.uploads[0]!.headers.authorization)
+        .toBe('Bearer access-stored')
+    })
+
+    it('fails a save bound to the own client when the gate refuses, with no '
+      + 'Besidka token', async () => {
+      await seedOwnClient()
+
+      const file = await seedFile({ externalId: null, text: 'Hello Drive' })
+      const tools = await buildOwnClientTools()
+
+      mocks.byoGate = 'not-admin'
+
+      expect(await rejectionOf(
+        runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { fileId: file.id }, tools),
+      )).toContain('Reconnect Google Drive')
+      expect((await tokenRequests()).map(request => request.clientMode))
+        .toEqual(['byo'])
+      expect(drive.uploads).toEqual([])
     })
   })
 })

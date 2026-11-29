@@ -497,11 +497,16 @@ B. None has a foreign key, so nothing cascades. KV keeps its current state.
   filter on the tool name, so a Google tool that runs without asking stops
   doing so until the user sets it again. This includes a row the app deleted
   in the window when the own client's connection ended, was lost or changed
-  Google account (`clearGoogleAlwaysAllow`, `docs/google.md`, section 17.7):
-  the restore brings it back, and the same reset removes it again. Until that
-  reset has run, a restored
-  `allow` on a tool of Besidka's own Google client reads as `ask`
-  (`readGoogleToolPermissionMode`), never as `allow`.
+  Google account (`clearGoogleAlwaysAllow`, `docs/google.md`, section 17.7),
+  or when Besidka's Drive connection did (`clearGoogleDriveToolAlwaysAllow`,
+  the three picked-file Drive tools only): the restore brings it back, and
+  the same reset removes it again. Until that reset has run, a restored
+  `allow` on one of the picked-file Drive tools (list picked, read file, save
+  file) applies only while the own client is the client that runs it (same
+  Google account as Besidka's Drive connection, the gate, the Drive scope;
+  `docs/google.md`, section 13.2) and reads as `ask`
+  (`readGoogleToolPermissionMode` with the client) whenever Besidka's client
+  runs it.
 - **Per-chat Google switches follow `besidka_chat_settings`.** The column
   `google_services_off` (nullable `text`, a JSON list of `drive`, `gmail` and
   `calendar`; null means every service on, `docs/google.md`, section 18)

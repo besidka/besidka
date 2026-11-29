@@ -31,6 +31,8 @@ import {
 } from '~~/server/utils/google/drive-picked'
 import type { PickedDriveFile } from '~~/server/utils/google/drive-picked'
 import { saveFileToGoogleDrive } from '~~/server/utils/google/drive-save'
+import { catalogGoogleToolClients } from '~~/server/utils/google/tool-client'
+import type { GoogleToolClients } from '~~/server/utils/google/tool-client'
 import { createGoogleSendGuard } from '~~/server/utils/google/send-guard'
 import type { GoogleSendGuard } from '~~/server/utils/google/send-guard'
 import {
@@ -88,8 +90,8 @@ const SAVE_DESCRIPTION = 'Save ONE of the user\'s Besidka files to their '
   + 'Google Drive as a new file. The fileId is the id of a Besidka file: the '
   + 'one besidka__create_file or besidka__create_document returned, or a file '
   + 'generated in this chat. It always creates a new Drive file and never '
-  + 'overwrites one, saves one file per call, handles files up to 5 MB, and '
-  + 'the user is asked to approve every call. Optionally pass the name to '
+  + 'overwrites one, saves one file per call and handles files up to 5 MB. '
+  + 'The user may be asked to approve a call. Optionally pass the name to '
   + 'give the Drive file. It answers with the Drive link. A file that was '
   + 'saved before answers with its existing link.'
 
@@ -133,6 +135,7 @@ export interface GoogleDriveToolsInput {
   chatGrantHashes: Readonly<Record<string, string>>
   priorCalls?: number
   guard?: GoogleSendGuard
+  clients?: GoogleToolClients
   logger: LoggerLike
 }
 
@@ -370,11 +373,22 @@ function describeEntry(
  * the model sees the output without its references (`toModelOutput`). A
  * refusal or a Google failure is a thrown, model-readable error, so only
  * real Drive data or a finished save is ever a result.
+ *
+ * `clients` (from `resolveGoogleToolClients`, else every tool on Besidka's
+ * client) decides once, at build time, which client each tool runs on: the
+ * read and the save bind that client's token, and each entry carries that
+ * client as `googleClient`, which is what lets rule 11 honor Always allow.
+ * A call bound to the own client that finds it gone fails with the usual
+ * model-readable error and never retries on Besidka's token; the next send
+ * resolves again.
  */
 export async function buildGoogleDriveTools(
   input: GoogleDriveToolsInput,
 ): Promise<GoogleSendTools> {
   const { db, kv, event, userId, logger } = input
+  const clients = input.clients ?? catalogGoogleToolClients()
+  const readToken = clients.tokenOf(GOOGLE_DRIVE_READ_TOOL_NAME)
+  const saveToken = clients.tokenOf(GOOGLE_DRIVE_SAVE_TOOL_NAME)
   const priorCalls = input.priorCalls ?? 0
   const sendState = createPickedDriveSendState()
   const hashes = {
@@ -437,6 +451,7 @@ export async function buildGoogleDriveTools(
         offset,
         sendState,
         logger,
+        token: readToken,
       })
 
       if (read.status === 'not_picked') {
@@ -524,6 +539,7 @@ export async function buildGoogleDriveTools(
         target: { fileId: callInput.fileId },
         ...(callInput.name ? { name: callInput.name } : {}),
         logger,
+        token: saveToken,
       })
 
       if (result.status === 'failed') {
@@ -564,6 +580,7 @@ export async function buildGoogleDriveTools(
     definitionHash,
     summary,
     chatGrantHash: input.chatGrantHashes[toolName] ?? null,
+    googleClient: clients.clientOf(toolName),
     ...approvalInput,
   })
 
@@ -595,6 +612,7 @@ export async function buildGoogleDriveTools(
       kind: 'write',
       definitionHash: hashes.save,
       summary: 'Save a file to your Google Drive',
+      googleClient: clients.clientOf(GOOGLE_DRIVE_SAVE_TOOL_NAME),
       taintsRun: async (callInput) => {
         const fileId = asFileId(callInput)
         const info = fileId

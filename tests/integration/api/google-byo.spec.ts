@@ -759,6 +759,29 @@ describe('Google bring-your-own client routes', () => {
       expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
     })
 
+    it('turns Always allow on every Drive tool, the picked-file tools '
+      + 'included, back to ask when the client is deleted', async () => {
+      const { getGoogleServiceTools } = await import(
+        '#shared/utils/google-tool-catalog'
+      )
+      const driveTools = getGoogleServiceTools('drive').map(tool => tool.name)
+
+      await saveClient()
+      await connectByo()
+      await testDb.db.insert(schema.besidkaToolPermissions).values(
+        driveTools.map(toolName => ({ userId, toolName, mode: 'allow' as const })),
+      )
+
+      await call('remove')
+
+      expect(driveTools).toEqual(expect.arrayContaining([
+        'google__drive_list_picked',
+        'google__drive_read_file',
+        'google__drive_save_file',
+      ]))
+      expect(await permissionRows()).toEqual([])
+    })
+
     it('still clears leftover grants when there is no client and no '
       + 'connection, and answers 404', async () => {
       await seedPermissionRows()
@@ -1207,13 +1230,17 @@ describe('Google bring-your-own client routes', () => {
       expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
     })
 
-    it('keeps the Google Always allow settings when only Besidka\'s client '
-      + 'disconnects', async () => {
+    it('clears only the picked-file Drive tools\' Always allow when '
+      + 'Besidka\'s client disconnects', async () => {
       await seedPermissionRows()
 
       await call('disconnect')
 
-      expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
+      const kept = ALL_PERMISSION_ROWS.filter((row) => {
+        return row !== 'google__drive_read_file:allow'
+      })
+
+      expect(await permissionRows()).toEqual(kept)
     })
 
     it('clears them at the next fresh connect when the clear failed at '

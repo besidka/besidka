@@ -4,6 +4,8 @@ import {
   GOOGLE_DRIVE_SEARCH_TOOL_NAME,
 } from '#shared/utils/google-drive-tools'
 import { GOOGLE_GMAIL_SEARCH_TOOL_NAME } from '#shared/utils/google-gmail-tools'
+import { eq } from 'drizzle-orm'
+import { GOOGLE_SCOPES } from '#shared/utils/google-scopes'
 import * as schema from '~~/server/db/schema'
 import {
   createMemoryExtractionTestDb,
@@ -166,7 +168,9 @@ describe('Google tool permission routes', () => {
           service: 'drive',
           mode: 'ask',
           alwaysAllowable: false,
+          client: 'besidka',
         })
+        expect(result.ownDriveClient).toBe('not-available')
       })
 
     it('says for each own-client tool that it can be always allowed',
@@ -412,6 +416,213 @@ describe('Google tool permission routes', () => {
       }
 
       expect(await rows()).toHaveLength(0)
+    })
+
+    describe('Always allow on the picked-file Drive tools', () => {
+      const PICKED = [
+        GOOGLE_DRIVE_LIST_TOOL_NAME,
+        'google__drive_read_file',
+        'google__drive_save_file',
+      ]
+      const ownClientFlags = [
+        'google.drive',
+        'google.byo',
+        'google.gmail',
+        'google.calendar',
+      ]
+
+      async function seedConnection(
+        clientMode: 'byo' | 'besidka',
+        patch: Partial<typeof schema.googleConnections.$inferInsert> = {},
+      ) {
+        await testDb.db.insert(schema.googleConnections).values({
+          userId,
+          clientMode,
+          grantedScopes: clientMode === 'besidka'
+            ? [GOOGLE_SCOPES.driveFile]
+            : [GOOGLE_SCOPES.driveReadonly, GOOGLE_SCOPES.drive],
+          googleSubject: 'subject-1',
+          status: 'active',
+          ...patch,
+        })
+      }
+
+      function entriesOf(result: {
+        tools: Array<{ name: string, alwaysAllowable: boolean, client: string }>
+      }) {
+        return Object.fromEntries(result.tools
+          .filter(tool => PICKED.includes(tool.name))
+          .map(tool => [tool.name, `${tool.client}:${tool.alwaysAllowable}`]))
+      }
+
+      beforeEach(() => {
+        mocks.isAdmin = true
+        mocks.flags = new Set(ownClientFlags)
+      })
+
+      it('says the own client runs them when both connections share one '
+        + 'account', async () => {
+        await seedConnection('besidka')
+        await seedConnection('byo')
+
+        const result = await call(getPath)
+
+        expect(entriesOf(result)).toEqual({
+          [GOOGLE_DRIVE_LIST_TOOL_NAME]: 'byo:true',
+          google__drive_read_file: 'byo:true',
+          google__drive_save_file: 'byo:true',
+        })
+        expect(result.ownDriveClient).toBe('usable')
+      })
+
+      it('keeps save on Besidka\'s client with drive.readonly only',
+        async () => {
+          await seedConnection('besidka')
+          await seedConnection('byo', {
+            grantedScopes: [GOOGLE_SCOPES.driveReadonly],
+          })
+
+          const result = await call(getPath)
+
+          expect(entriesOf(result)).toEqual({
+            [GOOGLE_DRIVE_LIST_TOOL_NAME]: 'byo:true',
+            google__drive_read_file: 'byo:true',
+            google__drive_save_file: 'besidka:false',
+          })
+        })
+
+      it.each([
+        ['no-own-client', async () => {
+          await seedConnection('besidka')
+        }],
+        ['own-client-needs-reconnect', async () => {
+          await seedConnection('besidka')
+          await seedConnection('byo', { status: 'needs_reauth' })
+        }],
+        ['no-drive-access', async () => {
+          await seedConnection('besidka')
+          await seedConnection('byo', {
+            grantedScopes: [GOOGLE_SCOPES.gmailReadonly],
+          })
+        }],
+        ['besidka-needs-reconnect', async () => {
+          await seedConnection('besidka', { status: 'needs_reauth' })
+          await seedConnection('byo')
+        }],
+        ['other-account', async () => {
+          await seedConnection('besidka', { googleSubject: 'subject-2' })
+          await seedConnection('byo')
+        }],
+      ] as const)('names %s and keeps them on Besidka\'s client', async (
+        reason,
+        arrange,
+      ) => {
+        await arrange()
+
+        const result = await call(getPath)
+
+        expect(result.ownDriveClient).toBe(reason)
+        expect(Object.values(entriesOf(result)))
+          .toEqual(['besidka:false', 'besidka:false', 'besidka:false'])
+      })
+
+      it('reads a stored allow as allow only while the own client runs them',
+        async () => {
+          await seedConnection('besidka')
+          await seedConnection('byo')
+          await testDb.db.insert(schema.besidkaToolPermissions).values(
+            PICKED.map(toolName => ({ userId, toolName, mode: 'allow' as const })),
+          )
+
+          const allowed = await call(getPath)
+
+          expect(PICKED.map(name => modeOf(allowed)[name]))
+            .toEqual(['allow', 'allow', 'allow'])
+
+          await testDb.db.update(schema.googleConnections)
+            .set({ googleSubject: 'subject-2' })
+            .where(eq(schema.googleConnections.clientMode, 'besidka'))
+
+          const asked = await call(getPath)
+
+          expect(PICKED.map(name => modeOf(asked)[name]))
+            .toEqual(['ask', 'ask', 'ask'])
+          expect(await rows()).toHaveLength(3)
+        })
+
+      it('stores allow while the own client runs them', async () => {
+        await seedConnection('besidka')
+        await seedConnection('byo')
+
+        const result = await put({
+          tool: 'google__drive_read_file',
+          mode: 'allow',
+        })
+
+        expect(modeOf(result).google__drive_read_file).toBe('allow')
+        expect(result.ownDriveClient).toBe('usable')
+        expect((await rows()).map(row => `${row.toolName}:${row.mode}`))
+          .toEqual(['google__drive_read_file:allow'])
+      })
+
+      it('answers 400 naming the own client while Besidka\'s client runs '
+        + 'them, and stores nothing', async () => {
+        await seedConnection('besidka', { googleSubject: 'subject-2' })
+        await seedConnection('byo')
+
+        for (const tool of PICKED) {
+          const failure = await failureOf(put({ tool, mode: 'allow' })) as {
+            status: number
+            why?: string
+          }
+
+          expect(failure.status).toBe(400)
+          expect(failure.why).toBe('Always allow needs your own Google client '
+            + 'on the same Google account with Drive access')
+        }
+
+        expect(await rows()).toHaveLength(0)
+      })
+
+      it('leaves them unchanged in a group while Besidka\'s client runs '
+        + 'them', async () => {
+        await seedConnection('besidka', { googleSubject: 'subject-2' })
+        await seedConnection('byo')
+
+        const result = await put({ service: 'drive', kind: 'read', mode: 'allow' })
+
+        expect([...result.unchanged].sort()).toEqual([
+          GOOGLE_DRIVE_LIST_TOOL_NAME,
+          'google__drive_read_file',
+        ])
+        expect(modeOf(result)[GOOGLE_DRIVE_SEARCH_TOOL_NAME]).toBe('allow')
+      })
+
+      it('takes them in a group while the own client runs them', async () => {
+        await seedConnection('besidka')
+        await seedConnection('byo', {
+          grantedScopes: [GOOGLE_SCOPES.driveReadonly],
+        })
+
+        const result = await put({ service: 'drive', mode: 'allow' })
+
+        expect(result.unchanged).toContain('google__drive_save_file')
+        expect(result.unchanged).not.toContain('google__drive_read_file')
+        expect(modeOf(result).google__drive_read_file).toBe('allow')
+        expect(modeOf(result).google__drive_save_file).toBe('ask')
+      })
+
+      it('costs a non-admin one read, the stored modes, and says not '
+        + 'available', async () => {
+        mocks.isAdmin = false
+        mocks.flags = new Set(['google.drive'])
+
+        const select = vi.spyOn(testDb.db, 'select')
+        const result = await call(getPath)
+
+        expect(result.ownDriveClient).toBe('not-available')
+        expect(select).toHaveBeenCalledTimes(1)
+      })
     })
 
     describe('Always allow', () => {

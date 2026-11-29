@@ -15,6 +15,9 @@ import {
   hasScopes,
 } from '#shared/utils/google-scopes'
 import {
+  GOOGLE_OWN_DRIVE_CLIENT_LINES,
+  GOOGLE_OWN_DRIVE_CLIENT_REASONS,
+  GOOGLE_PICKED_DRIVE_TOOL_NAMES,
   GOOGLE_ALWAYS_ALLOW_READS_PER_MESSAGE,
   GOOGLE_ALWAYS_ALLOW_WRITES_PER_HOUR,
   GOOGLE_ALWAYS_ALLOW_WRITES_PER_MESSAGE,
@@ -33,6 +36,7 @@ import {
   isGoogleToolAlwaysAllowable,
   isGoogleToolPermissionMode,
   readGoogleToolPermissionMode,
+  resolveGoogleToolClient,
 } from '#shared/utils/google-tool-catalog'
 import { FEATURE_REGISTRY } from '#shared/utils/features/registry'
 import { buildGoogleByoTools } from '~~/server/utils/google/byo-tools'
@@ -363,6 +367,60 @@ describe('google tool catalog', () => {
       })
     })
 
+    it('names exactly the three picked-file Drive tools', () => {
+      expect([...GOOGLE_PICKED_DRIVE_TOOL_NAMES]).toEqual([
+        'google__drive_list_picked',
+        'google__drive_read_file',
+        'google__drive_save_file',
+      ])
+    })
+
+    it('says why Always allow is off on save while the own client runs the '
+      + 'reads', () => {
+      expect(getGoogleToolAlwaysAllowHint('ownClientNeedsWrite')).toBe(
+        'Needs approval: Always allow needs Change files access on your own '
+        + 'Google client.',
+      )
+    })
+
+    it('warns about saves and reads once the own client runs the picked-file '
+      + 'tools', () => {
+      const list = findGoogleCatalogTool('google__drive_list_picked')!
+      const read = findGoogleCatalogTool('google__drive_read_file')!
+      const save = findGoogleCatalogTool('google__drive_save_file')!
+
+      expect(getGoogleToolAlwaysAllowWarning(list, 'byo')).toBe(
+        'Always allow lets the model read this without asking, including '
+        + 'text written by other people.',
+      )
+      expect(getGoogleToolAlwaysAllowWarning(read, 'byo')).toBe(
+        'Always allow lets the model read this without asking, including '
+        + 'text written by other people.',
+      )
+      expect(getGoogleToolAlwaysAllowWarning(save, 'byo')).toBe(
+        'Always allow lets the model save Besidka files to your Google Drive '
+        + 'without asking. Each save creates a new file, and a file made from '
+        + 'other content can carry that text into your Drive.',
+      )
+      expect(getGoogleToolAlwaysAllowWarning(save, 'besidka')).toBeNull()
+      expect(getGoogleToolAlwaysAllowWarning(save)).toBeNull()
+    })
+
+    it('has a line for every reason that leaves the picked-file tools on '
+      + 'Besidka\'s client', () => {
+      const withLines = GOOGLE_OWN_DRIVE_CLIENT_REASONS.filter((reason) => {
+        return GOOGLE_OWN_DRIVE_CLIENT_LINES[reason] !== undefined
+      })
+
+      expect(withLines).toEqual([
+        'no-own-client',
+        'own-client-needs-reconnect',
+        'no-drive-access',
+        'besidka-needs-reconnect',
+        'other-account',
+      ])
+    })
+
     it('has a label for every mode and the three caps', () => {
       expect(GOOGLE_TOOL_MODE_LABELS).toEqual({
         blocked: 'Blocked',
@@ -378,6 +436,109 @@ describe('google tool catalog', () => {
       expect(findGoogleCatalogTool('google__gmail_search')?.service)
         .toBe('gmail')
       expect(findGoogleCatalogTool('gmail_search')).toBeNull()
+    })
+  })
+
+  describe('the client that runs a tool', () => {
+    const list = findGoogleCatalogTool('google__drive_list_picked')!
+    const read = findGoogleCatalogTool('google__drive_read_file')!
+    const save = findGoogleCatalogTool('google__drive_save_file')!
+    const search = findGoogleCatalogTool('google__drive_search')!
+    const readonlyOnly = { grantedScopes: [GOOGLE_SCOPES.driveReadonly] }
+    const driveOnly = { grantedScopes: [GOOGLE_SCOPES.drive] }
+    const both = {
+      grantedScopes: [GOOGLE_SCOPES.driveReadonly, GOOGLE_SCOPES.drive],
+    }
+    const neither = { grantedScopes: [GOOGLE_SCOPES.gmailReadonly] }
+
+    it('runs list and read on the own client with drive.readonly or drive, '
+      + 'preferring drive.readonly', () => {
+      for (const tool of [list, read]) {
+        expect(resolveGoogleToolClient(tool, readonlyOnly)).toEqual({
+          client: 'byo',
+          requiredScopes: [GOOGLE_SCOPES.driveReadonly],
+        })
+        expect(resolveGoogleToolClient(tool, driveOnly)).toEqual({
+          client: 'byo',
+          requiredScopes: [GOOGLE_SCOPES.drive],
+        })
+        expect(resolveGoogleToolClient(tool, both)).toEqual({
+          client: 'byo',
+          requiredScopes: [GOOGLE_SCOPES.driveReadonly],
+        })
+        expect(resolveGoogleToolClient(tool, neither)).toEqual({
+          client: 'besidka',
+          requiredScopes: [GOOGLE_SCOPES.driveFile],
+        })
+      }
+    })
+
+    it('runs save on the own client only with drive', () => {
+      expect(resolveGoogleToolClient(save, readonlyOnly)).toEqual({
+        client: 'besidka',
+        requiredScopes: [GOOGLE_SCOPES.driveFile],
+      })
+      expect(resolveGoogleToolClient(save, driveOnly)).toEqual({
+        client: 'byo',
+        requiredScopes: [GOOGLE_SCOPES.drive],
+      })
+      expect(resolveGoogleToolClient(save, both)).toEqual({
+        client: 'byo',
+        requiredScopes: [GOOGLE_SCOPES.drive],
+      })
+    })
+
+    it('keeps the picked-file tools on Besidka\'s client without a usable '
+      + 'own client', () => {
+      for (const tool of [list, read, save]) {
+        expect(resolveGoogleToolClient(tool, null)).toEqual({
+          client: 'besidka',
+          requiredScopes: [GOOGLE_SCOPES.driveFile],
+        })
+      }
+    })
+
+    it('always runs an own-client tool on the own client', () => {
+      expect(resolveGoogleToolClient(search, null)).toEqual({
+        client: 'byo',
+        requiredScopes: [GOOGLE_SCOPES.driveReadonly],
+      })
+    })
+
+    it('allows Always allow on a picked-file tool only for the own client, '
+      + 'and fails closed without a client', () => {
+      for (const tool of [list, read, save]) {
+        expect(isGoogleToolAlwaysAllowable(tool, 'byo'), tool.name)
+          .toBe(true)
+        expect(isGoogleToolAlwaysAllowable(tool, 'besidka'), tool.name)
+          .toBe(false)
+        expect(isGoogleToolAlwaysAllowable(tool), tool.name).toBe(false)
+        expect(isGoogleToolAlwaysAllowable(tool.name, 'byo')).toBe(true)
+        expect([...getGoogleToolModes(tool, 'byo')])
+          .toEqual(['blocked', 'ask', 'allow'])
+        expect([...getGoogleToolModes(tool, 'besidka')])
+          .toEqual(['blocked', 'ask'])
+      }
+    })
+
+    it('never allows a tool on a client it cannot run on', () => {
+      expect(isGoogleToolAlwaysAllowable(search, 'besidka')).toBe(false)
+      expect(isGoogleToolAlwaysAllowable({ client: 'besidka' }, 'byo'))
+        .toBe(false)
+      expect(isGoogleToolAlwaysAllowable('google__unknown', 'byo'))
+        .toBe(false)
+    })
+
+    it('reads a stored allow of a picked-file tool for the client that runs '
+      + 'it', () => {
+      expect(readGoogleToolPermissionMode('google__drive_read_file', 'allow',
+        'byo')).toBe('allow')
+      expect(readGoogleToolPermissionMode('google__drive_read_file', 'allow',
+        'besidka')).toBe('ask')
+      expect(readGoogleToolPermissionMode('google__drive_save_file', 'allow'))
+        .toBe('ask')
+      expect(readGoogleToolPermissionMode('google__drive_save_file', 'x',
+        'byo')).toBe('blocked')
     })
   })
 })

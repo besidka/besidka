@@ -700,6 +700,7 @@ async function handleConnectResult() {
 
   if (result === 'connected' || result === 'partial') {
     await refresh()
+    await refreshGoogleToolPermissions()
   }
 
   const query = Object.fromEntries(
@@ -759,6 +760,7 @@ async function saveClient() {
     clientId.value = ''
     clientSecret.value = ''
     await refresh()
+    await refreshGoogleToolPermissions()
     useSuccessMessage(
       'Google OAuth client saved',
       result.connectionEnded
@@ -800,6 +802,7 @@ async function deleteClient() {
     })
 
     await refresh()
+    await refreshGoogleToolPermissions()
     useSuccessMessage('Google OAuth client deleted')
     reportRevoke(result.connectionEnded, result.revoked)
     announcement.value = 'Google OAuth client deleted.'
@@ -879,6 +882,7 @@ async function disconnect() {
     })
 
     await refresh()
+    await refreshGoogleToolPermissions()
     useSuccessMessage('Google disconnected')
     reportRevoke(true, result.revoked)
     announcement.value = 'Google disconnected.'

@@ -455,12 +455,17 @@ describe('Google tokens', () => {
         .not.toContain('example.com')
     })
 
-    it('keeps them when only Besidka\'s client loses access', async () => {
+    it('clears only the picked-file Drive tools when Besidka\'s client '
+      + 'loses access', async () => {
       useGoogle({
         token: () => ({ status: 400, body: { error: 'invalid_grant' } }),
       })
       await seedConnection({ expiresInMs: 0 })
       await seedPermissionRows()
+      await testDb.db.insert(schema.besidkaToolPermissions).values([
+        { userId, toolName: 'google__drive_list_picked', mode: 'allow' },
+        { userId, toolName: 'google__drive_save_file', mode: 'blocked' },
+      ])
 
       const { getGoogleAccessToken } = await tokensModule()
 
@@ -470,7 +475,7 @@ describe('Google tokens', () => {
       )
 
       expect(await permissionRows()).toEqual([
-        'google__drive_read_file:allow',
+        'google__drive_save_file:blocked',
         'google__gmail_read_thread:blocked',
         'google__gmail_search:allow',
       ])

@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, lt, or } from 'drizzle-orm'
 import type { KVNamespace, R2Bucket } from '@cloudflare/workers-types'
 import { createError } from 'evlog'
-import { hasScopes } from '#shared/utils/google-scopes'
+import { GOOGLE_SCOPES, hasScopes } from '#shared/utils/google-scopes'
 import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import * as schema from '~~/server/db/schema'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
@@ -24,7 +24,10 @@ import {
   releaseGoogleRefreshLock,
 } from '~~/server/utils/google/refresh-lock'
 import { googleConnectionRecordColumns } from '~~/server/utils/google/store'
-import { clearGoogleAlwaysAllow } from '~~/server/utils/google/tool-permissions'
+import {
+  clearGoogleAlwaysAllow,
+  clearGoogleDriveToolAlwaysAllow,
+} from '~~/server/utils/google/tool-permissions'
 import type { GoogleConnectionRecord } from '~~/server/utils/google/store'
 
 type DbClient = ReturnType<typeof useDb>
@@ -47,6 +50,18 @@ export interface GoogleAccessTokenRequest {
   clientMode: GoogleClientMode
   requiredScopes?: readonly string[]
   requiredFeatureFlags?: readonly string[]
+}
+
+/**
+ * Which token a Google call asks for, without the user: the client mode and
+ * the scopes it must hold (all of them), plus any extra feature flags the
+ * own client's gate checks.
+ */
+export type GoogleTokenSpec = Omit<GoogleAccessTokenRequest, 'userId'>
+
+export const GOOGLE_DRIVE_PICKED_TOKEN: GoogleTokenSpec = {
+  clientMode: 'besidka',
+  requiredScopes: [GOOGLE_SCOPES.driveFile],
 }
 
 export type GoogleAccessTokenResult
@@ -209,6 +224,8 @@ async function endAccessAfterInvalidGrant(
 
   if (row.clientMode === 'byo') {
     await clearGoogleAlwaysAllow(row.userId, logger, dependencies.db)
+  } else {
+    await clearGoogleDriveToolAlwaysAllow(row.userId, logger, dependencies.db)
   }
 
   const now = (dependencies.now ?? Date.now)()
