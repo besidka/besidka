@@ -30,17 +30,24 @@ export interface GoogleClientContext {
 
 /**
  * What each client mode always asks for when it connects. Besidka's client
- * asks for `drive.file`, `openid` and the email scope (the email is shown
- * on the connection card); `userinfo.profile` is not needed, and it never
- * asks for a Calendar scope (Calendar runs on the bring-your-own client
- * only). The bring-your-own client asks
+ * asks for `drive.file`, `openid`, the email scope (the email is shown on
+ * the connection card) and `userinfo.profile`, which Google's Picker needs
+ * to run on the access token alone where the browser blocks Google's
+ * cookies in the Picker frame (BES-483); it never asks for a Calendar scope
+ * (Calendar runs on the bring-your-own client only). The bring-your-own
+ * client asks
  * for `openid` and the email scope plus the capabilities the owner ticks at
  * connect time (`getConnectionScopes`).
  */
 export const GOOGLE_CONNECTION_SCOPES: Readonly<
   Record<GoogleClientMode, readonly GoogleScope[]>
 > = {
-  besidka: [GOOGLE_SCOPES.openid, GOOGLE_SCOPES.email, GOOGLE_SCOPES.driveFile],
+  besidka: [
+    GOOGLE_SCOPES.openid,
+    GOOGLE_SCOPES.email,
+    GOOGLE_SCOPES.profile,
+    GOOGLE_SCOPES.driveFile,
+  ],
   byo: [GOOGLE_SCOPES.openid, GOOGLE_SCOPES.email],
 }
 
