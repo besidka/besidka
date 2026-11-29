@@ -2,6 +2,10 @@
 
 <!-- Please ensure there is an open issue and mention its number. For example, "resolves #123" -->
 
+### 🔐 Sign-in critical dependencies
+
+- [ ] This PR does not upgrade `better-auth`, `@better-auth/*`, `nuxt`, `nitropack`, `h3` or `wrangler`, or it follows `docs/auth-dependency-policy.md` (alone in its PR, auth tests green, manual Google, GitHub and email sign-in on the preview).
+
 ### 📚 Description
 
 <!-- Describe your changes in detail. Why is this change required? What problem does it solve? -->

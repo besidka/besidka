@@ -38,6 +38,16 @@ updates for `bun`. Do not propose or start a Bun migration, and do not add
 reopen it only when a "Revisit when" condition in
 `docs/pnpm-to-bun-evaluation.md` is met, and say which one.
 
+## Sign-in critical dependencies
+
+`better-auth` and `@better-auth/*`, and the request layer (`nuxt` with
+`@nuxt/kit`, `nitropack`, `h3`, `wrangler`), are never upgraded in a batch with
+unrelated packages. A hand-made batch splits: `pnpm update` with these
+excluded for the rest, a separate PR for these. Their PR shows the auth tests green and a manual
+Google, GitHub and email sign-in on the PR preview. Nuxt 4.6.4 broke OAuth
+sign-in for a week (2026-11-21 to 2026-11-28) behind a green CI. See
+`docs/auth-dependency-policy.md`.
+
 ## Commands
 
 ```bash
@@ -1021,6 +1031,16 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   version held, the version blocked, the concrete error or upstream issue, what
   unblocks each, the matching `ignore` entries in `.github/dependabot.yml`, and
   the rule to remove the ignore entry in the same PR that does the upgrade
+- `docs/auth-dependency-policy.md` - Sign-in critical dependencies (BES-490,
+  after the BES-489 incident of 2026-11-21 to 2026-11-28, when a hand-made
+  batch that bumped Nuxt 4.6.4 and `better-auth` together broke Google and
+  GitHub sign-in behind a green CI): which packages are critical (the Better
+  Auth family, the request layer `nuxt`, `nitropack`, `h3`, and `wrangler`),
+  the rule that they never share a PR with unrelated packages, the evidence a
+  PR must show (the auth test suite and a manual Google, GitHub and email
+  sign-in on the PR preview), how a hand-made batch splits, and the matching
+  `better-auth` and `request-layer` groups with `exclude-patterns` in
+  `.github/dependabot.yml`
 - `docs/security-audit-2026-10.md` - The 2026-10-24 security-audit skill run
   (source-only, standard profile, 21 leads + 2 rejected): the table of fixes
   (Better Auth rate limit and reset revocation, MDC directive-prop stripping,
