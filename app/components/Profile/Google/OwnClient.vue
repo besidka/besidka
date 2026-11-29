@@ -39,7 +39,18 @@
           name="lucide:circle-alert"
           size="12"
         />
-        <span class="max-xs:sr-only">Reconnect needed</span>
+        <span class="max-xs:sr-only">Connections need reconnecting</span>
+      </span>
+      <span
+        v-else-if="byo?.hasClient"
+        class="badge badge-soft badge-sm gap-1"
+        data-testid="google-byo-status"
+      >
+        <Icon
+          name="lucide:unplug"
+          size="12"
+        />
+        <span class="max-xs:sr-only">Not connected</span>
       </span>
     </div>
     <p
@@ -74,7 +85,20 @@
     </p>
     <template v-if="byo.canManage">
       <p
-        v-if="reduced"
+        v-if="nextStepVerb"
+        class="text-sm"
+        data-testid="google-byo-next-step"
+      >
+        Saved. {{ nextStepVerb }} Gmail, Calendar and Drive on the
+        <NuxtLink
+          :to="GOOGLE_CONNECTORS_PATH"
+          class="link"
+          data-testid="google-byo-next-step-link"
+        >
+          Connectors page</NuxtLink>.
+      </p>
+      <p
+        v-else-if="reduced"
         class="text-sm"
         data-testid="google-byo-connectors-line"
       >
@@ -347,6 +371,10 @@
       >
         {{ GOOGLE_CONNECT_SENSITIVE_DATA_NOTE }}
       </p>
+      <ProfileGoogleRedirectNote
+        v-if="byo.redirectUri"
+        :redirect-uri="byo.redirectUri"
+      />
       <div class="max-md:grid md:flex md:place-content-end gap-2">
         <UiButton
           :text="connectButtonLabel"
@@ -597,6 +625,7 @@ const saveError = shallowRef<string>('')
 const clientId = shallowRef<string>('')
 const clientSecret = shallowRef<string>('')
 const isAcknowledged = shallowRef<boolean>(false)
+const wasConnectionEnded = shallowRef<boolean>(false)
 const selectedCapabilities = ref<GoogleByoCapability[]>([])
 const heading = useTemplateRef<HTMLElement>('heading')
 
@@ -753,6 +782,20 @@ const connectButtonLabel = computed<string>(() => {
   return connectionState.value === 'needs_reauth' ? 'Reconnect' : 'Connect'
 })
 
+const nextStepVerb = computed<'Connect' | 'Reconnect' | null>(() => {
+  if (
+    !byo.value?.canManage
+    || !byo.value.hasClient
+    || connectionState.value === 'connected'
+  ) {
+    return null
+  }
+
+  return wasConnectionEnded.value || connectionState.value === 'needs_reauth'
+    ? 'Reconnect'
+    : 'Connect'
+})
+
 const canSaveClient = computed<boolean>(() => {
   return isGoogleOAuthClientId(clientId.value.trim())
     && isGoogleOAuthClientSecret(clientSecret.value.trim())
@@ -811,12 +854,31 @@ async function copyRedirectUri() {
   }
 }
 
+async function confirmReplacement(): Promise<boolean> {
+  const confirmation = await useConfirm({
+    text: 'Save this Google client?',
+    subtitle: 'Saving a new client disconnects Gmail, Calendar and Drive on '
+      + 'your own client and resets Always allow. You will need to '
+      + 'reconnect them. If this is the same client you saved before, '
+      + 'nothing changes.',
+    alert: true,
+    actions: ['Save and disconnect'],
+    labelDecline: 'Cancel',
+  })
+
+  return !!confirmation
+}
+
 async function saveClient() {
   if (!canSaveClient.value) {
     saveError.value = 'Enter a client id ending in '
       + '.apps.googleusercontent.com, its client secret, and confirm that '
       + 'the project is yours.'
 
+    return
+  }
+
+  if (byo.value?.hasClient && !await confirmReplacement()) {
     return
   }
 
@@ -836,6 +898,7 @@ async function saveClient() {
     clientId.value = ''
     clientSecret.value = ''
     isAcknowledged.value = false
+    wasConnectionEnded.value = result.connectionEnded
     await refresh()
     await refreshGoogleToolPermissions()
     useSuccessMessage(

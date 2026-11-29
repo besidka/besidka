@@ -77,11 +77,11 @@
               v-else
               type="button"
               class="btn btn-primary btn-sm relative z-10 shrink-0 min-h-11 sm:min-h-8"
-              :aria-label="`Connect ${entry.title}`"
+              :aria-label="`${connectLabel(entry)} ${entry.title}`"
               data-testid="google-entry-card-connect"
               @click="emit('open', entry.id)"
             >
-              Connect
+              {{ connectLabel(entry) }}
             </button>
           </div>
           <p class="line-clamp-2 break-words text-sm text-base-content/80">
@@ -107,6 +107,10 @@ const emit = defineEmits<{
 
 function isConnected(entry: GoogleEntry): boolean {
   return entry.state === 'connected' || entry.state === 'partial'
+}
+
+function connectLabel(entry: GoogleEntry): string {
+  return entry.action === 'reconnect' ? 'Reconnect' : 'Connect'
 }
 
 function isConnectable(entry: GoogleEntry): boolean {

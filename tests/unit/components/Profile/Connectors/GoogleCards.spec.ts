@@ -126,13 +126,14 @@ describe('Profile/Connectors/GoogleCards', () => {
       .classes()).toContain('min-h-11')
   })
 
-  it('shows Connect only for a connect or reconnect action', async () => {
+  it('shows Connect for a connect action and Reconnect for a reconnect '
+    + 'action', async () => {
     const wrapper = await mountCards(connectableEntries)
     const buttons = wrapper.findAll('[data-testid="google-entry-card-connect"]')
 
     expect(buttons).toHaveLength(3)
     expect(buttons.map(button => button.text()))
-      .toEqual(['Connect', 'Connect', 'Connect'])
+      .toEqual(['Connect', 'Reconnect', 'Reconnect'])
     expect(wrapper.find('[data-testid="google-entry-card-details"]').exists())
       .toBe(false)
     expect(buttons[0]!.classes()).toContain('min-h-11')

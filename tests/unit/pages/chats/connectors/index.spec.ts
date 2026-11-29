@@ -36,6 +36,9 @@ const mocks = vi.hoisted(() => ({
 const googleEntries = ref<GoogleEntry[]>([])
 const googleAnnouncement = ref<string>('')
 const googleStatus = ref<string>('success')
+const googleStatusData = ref<{
+  byo: { redirectUri: string | null } | null
+} | null>(null)
 
 const queryRef = ref<Record<string, unknown>>({})
 const connectorsActive = ref<boolean>(true)
@@ -116,7 +119,7 @@ mockNuxtImport('useGoogleEntries', () => {
     entries: googleEntries,
     refresh: mocks.refreshGoogle,
     status: googleStatus,
-    data: ref(null),
+    data: googleStatusData,
     isCalendarActive: ref(false),
   })
 })
@@ -209,6 +212,7 @@ describe('chats connectors page', () => {
     googleEntries.value = []
     googleAnnouncement.value = ''
     googleStatus.value = 'success'
+    googleStatusData.value = null
     mocks.query = {}
     for (const mock of Object.values(mocks)) {
       if (typeof mock === 'function') {
@@ -1046,6 +1050,24 @@ describe('chats connectors page', () => {
       expect(wrapper.get('[data-testid="connectors-live"]').text())
         .toBe('Google Drive disconnected.')
     })
+
+    it('gives the own-client rows the redirect address of this host',
+      async () => {
+        setGoogleEntries()
+        googleStatusData.value = {
+          byo: { redirectUri: 'https://besidka.example/cb' },
+        }
+
+        const wrapper = await mountPage()
+        const gmailRow = wrapper.get(
+          '[data-testid="google-entry-row-google-gmail"]',
+        )
+
+        expect(gmailRow.get('[data-testid="google-redirect-note-uri"]')
+          .text()).toBe('https://besidka.example/cb')
+        expect(wrapper.get('[data-testid="google-entry-row-google-drive"]')
+          .find('[data-testid="google-redirect-note"]').exists()).toBe(false)
+      })
 
     it('marks the row whose panel is open', async () => {
       setGoogleEntries()

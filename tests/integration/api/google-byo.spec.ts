@@ -909,6 +909,91 @@ describe('Google bring-your-own client routes', () => {
       expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
     })
 
+    it('logs a repeated same pair as no replacement and keeps the '
+      + 'acknowledgement time', async () => {
+      await saveClient()
+      await connectByo()
+      await seedPermissionRows()
+
+      const [stored] = await storedClientRows()
+      const storedAcknowledgedAt = JSON.parse(fakeDecrypt(stored!.apiKey))
+        .acknowledgedAt
+
+      mocks.logged = []
+      await saveClient()
+      await saveClient()
+
+      const [restored] = await storedClientRows()
+
+      expect(JSON.parse(fakeDecrypt(restored!.apiKey)).acknowledgedAt)
+        .toBe(storedAcknowledgedAt)
+      expect(JSON.stringify(mocks.logged)).toContain('"clientReplaced":false')
+      expect(JSON.stringify(mocks.logged))
+        .not.toContain('"clientReplaced":true')
+      expect(google.revokeRequests()).toHaveLength(0)
+      expect((await connectionRow('byo'))!.status).toBe('active')
+      expect(await permissionRows()).toEqual(ALL_PERMISSION_ROWS)
+    })
+
+    it('treats a pair that differs in one character or in length as a '
+      + 'replacement', async () => {
+      await saveClient()
+      await connectByo()
+
+      const longer = await saveClient(
+        BYO_CLIENT_ID,
+        `${BYO_CLIENT_SECRET}x`,
+      )
+
+      expect(longer.connectionEnded).toBe(true)
+    })
+
+    it.each([['needs_reauth'], ['revoked']] as const)('shows no own-client '
+      + 'connection in the status after the client was removed and the same '
+      + 'pair is saved again over a %s row with cleared tokens',
+    async (status) => {
+      await saveClient()
+      await connectByo()
+      await testDb.db.update(schema.googleConnections)
+        .set({
+          status,
+          accessToken: null,
+          refreshToken: null,
+          accessTokenExpiresAt: null,
+        })
+        .where(eq(schema.googleConnections.userId, userId))
+      await call('remove')
+
+      const result = await saveClient()
+      const { result: afterSave } = await call('status')
+
+      expect(result.connectionEnded).toBe(false)
+      expect(afterSave.byo.hasClient).toBe(true)
+      expect(afterSave.byo.connection).toBeNull()
+      expect(await connectionRow('byo')).toBeNull()
+    })
+
+    it('shows a needs_reauth row as needing a reconnect and hides a '
+      + 'revoked one', async () => {
+      await saveClient()
+      await connectByo()
+      await testDb.db.update(schema.googleConnections)
+        .set({ status: 'needs_reauth' })
+        .where(eq(schema.googleConnections.userId, userId))
+
+      const { result: needsReauth } = await call('status')
+
+      expect(needsReauth.byo.connection.status).toBe('needs_reauth')
+
+      await testDb.db.update(schema.googleConnections)
+        .set({ status: 'revoked' })
+        .where(eq(schema.googleConnections.userId, userId))
+
+      const { result: revoked } = await call('status')
+
+      expect(revoked.byo.connection).toBeNull()
+    })
+
     it('ends the connection first when another client replaces it',
       async () => {
         await saveClient()

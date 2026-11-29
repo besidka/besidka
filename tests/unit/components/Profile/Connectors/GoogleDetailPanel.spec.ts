@@ -1325,6 +1325,205 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
     })
   })
 
+  describe('a connection that needs reconnecting', () => {
+    const REDIRECT_URI = 'https://besidka.example/api/v1/google/byo/callback'
+    const OWN_NOTICE = 'Your own Google connection needs to be set up again. '
+      + 'Reconnect to use Gmail, Google Calendar and whole-Drive search.'
+
+    function needsReauth() {
+      return summary({
+        clientMode: 'byo',
+        status: 'needs_reauth',
+        capabilities: [],
+      })
+    }
+
+    it.each([
+      ['google-gmail'],
+      ['google-calendar'],
+    ])('puts Reconnect, the notice and the redirect address on %s, '
+      + 'above the description', async (entryId) => {
+      setStatus({}, { connection: needsReauth() })
+
+      const wrapper = await mountPanel(entryId)
+      const action = wrapper.get('[data-testid="google-detail-action"]')
+      const html = wrapper.html()
+
+      expect(wrapper.get('[data-testid="google-detail-state"]').text())
+        .toBe('Needs reconnect')
+      expect(wrapper.get('[data-testid="google-detail-notice"]').text())
+        .toBe(OWN_NOTICE)
+      expect(action.text()).toBe('Reconnect')
+      expect(wrapper.get('[data-testid="google-redirect-note-uri"]').text())
+        .toBe(REDIRECT_URI)
+      expect(html.indexOf('google-detail-notice'))
+        .toBeLessThan(html.indexOf('google-detail-action'))
+      expect(html.indexOf('google-detail-action'))
+        .toBeLessThan(html.indexOf('google-redirect-note"'))
+      expect(html.indexOf('google-redirect-note"'))
+        .toBeLessThan(html.indexOf('google-detail-description'))
+
+      await action.trigger('click')
+
+      expect(mocks.run).toHaveBeenCalledWith(
+        expect.objectContaining({ id: entryId, action: 'reconnect' }),
+      )
+    })
+
+    it('puts Reconnect for the whole-Drive search in the own-client note',
+      async () => {
+        setStatus({}, { connection: needsReauth() })
+
+        const wrapper = await mountPanel('google-drive')
+        const button = wrapper
+          .get('[data-testid="google-detail-own-client-add-access"]')
+
+        expect(wrapper.get('[data-testid="google-detail-own-client-hint"]')
+          .text()).toBe(
+          'Your own Google connection needs to be set up again to search '
+          + 'your whole Google Drive.',
+        )
+        expect(button.text()).toBe('Reconnect')
+        expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+          .toBe(true)
+
+        await button.trigger('click')
+
+        expect(mocks.addDriveSearchAccess).toHaveBeenCalled()
+      })
+
+    it('shows Reconnect and a Besidka notice for Besidka\'s Drive '
+      + 'connection, with no redirect note', async () => {
+      setStatus({ connection: summary({ status: 'needs_reauth' }) })
+
+      const wrapper = await mountPanel('google-drive')
+
+      expect(wrapper.get('[data-testid="google-detail-notice"]').text())
+        .toBe(
+          'Besidka\'s Google Drive connection needs to be set up again. '
+          + 'Reconnect to pick Drive files.',
+        )
+      expect(wrapper.get('[data-testid="google-detail-action"]').text())
+        .toBe('Reconnect')
+      expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+        .toBe(false)
+    })
+
+    it('shows no notice while the connection works', async () => {
+      setStatus({}, {
+        connection: summary({
+          clientMode: 'byo',
+          capabilities: ['identity', 'gmail-read', 'gmail-compose'],
+        }),
+      })
+
+      const wrapper = await mountPanel('google-gmail')
+
+      expect(wrapper.find('[data-testid="google-detail-notice"]').exists())
+        .toBe(false)
+      expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+        .toBe(false)
+    })
+  })
+
+  describe('the redirect address note', () => {
+    it('sits next to Connect on an own-client entry and copies the address',
+      async () => {
+        const writeText = vi.fn(async () => {})
+
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+        setStatus({}, {})
+
+        const wrapper = await mountPanel('google-gmail')
+
+        expect(wrapper.get('[data-testid="google-redirect-note-text"]').text()
+          .replace(/\s+/g, ' ')).toBe(
+          'Google must know this address. If Google shows '
+          + 'redirect_uri_mismatch, add it to your own Google client\'s '
+          + 'Authorized redirect URIs.',
+        )
+
+        await wrapper.get('[data-testid="google-redirect-note-copy"]')
+          .trigger('click')
+        await flushPromises()
+
+        expect(writeText).toHaveBeenCalledWith(
+          'https://besidka.example/api/v1/google/byo/callback',
+        )
+        vi.unstubAllGlobals()
+      })
+
+    it('is not shown for Besidka\'s own Connect button', async () => {
+      setStatus()
+
+      const wrapper = await mountPanel('google-drive')
+
+      expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+        .toBe(false)
+    })
+  })
+
+  describe('where Add access sits', () => {
+    it('puts both Drive Add access buttons before the description, the '
+      + 'info toggle and the tools', async () => {
+      setStatus({}, {
+        connection: summary({
+          clientMode: 'byo',
+          capabilities: ['identity', 'drive-read'],
+        }),
+      })
+
+      const wrapper = await mountPanel('google-drive')
+      const html = wrapper.html()
+      const writeAccess = html.indexOf('google-detail-drive-write-add-access')
+
+      expect(writeAccess).toBeGreaterThan(-1)
+
+      for (const later of [
+        'google-detail-description',
+        'google-detail-info-toggle',
+        'google-detail-tools"',
+      ]) {
+        expect(writeAccess).toBeLessThan(html.indexOf(later))
+      }
+    })
+
+    it('puts the Drive search Add access before the description and tools',
+      async () => {
+        setStatus({}, {})
+
+        const wrapper = await mountPanel('google-drive')
+        const html = wrapper.html()
+        const access = html.indexOf('google-detail-own-client-add-access')
+
+        expect(access).toBeGreaterThan(-1)
+        expect(access).toBeLessThan(html.indexOf('google-detail-description'))
+        expect(access).toBeLessThan(html.indexOf('google-detail-tools"'))
+        expect(html.indexOf('google-detail-action'))
+          .toBeLessThan(access)
+      })
+
+    it('puts the Gmail Add access button above the description',
+      async () => {
+        setStatus({}, {
+          connection: summary({
+            clientMode: 'byo',
+            capabilities: ['identity', 'gmail-read'],
+          }),
+        })
+
+        const wrapper = await mountPanel('google-gmail')
+        const html = wrapper.html()
+
+        expect(wrapper.get('[data-testid="google-detail-action"]').text())
+          .toBe('Add access')
+        expect(html.indexOf('google-detail-action'))
+          .toBeLessThan(html.indexOf('google-detail-description'))
+        expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+          .toBe(true)
+      })
+  })
+
   it('announces a change in a polite live region', async () => {
     setStatus({ connection: summary() })
     announcement.value = 'Google Drive disconnected.'
