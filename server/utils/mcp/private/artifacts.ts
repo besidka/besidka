@@ -257,7 +257,6 @@ export async function listMcpArtifactShares(
       createdByApp: share.clientName,
       pinnedVersion: share.pinnedVersion,
       expiresAt: share.expiresAt,
-      storageAllowed: share.storageAllowed,
       bridgeAllowed: share.bridgeAllowed,
     }
   })

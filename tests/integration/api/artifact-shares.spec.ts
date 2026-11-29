@@ -366,7 +366,6 @@ describe('artifact shares API', () => {
         expiresAt: expect.any(String),
         revokedAt: null,
         takedownAt: null,
-        storageAllowed: false,
         bridgeAllowed: false,
         status: 'active',
       })
@@ -374,13 +373,13 @@ describe('artifact shares API', () => {
         .not.toContain(created.token)
     })
 
-    it('ignores a storageAllowed request and keeps saved progress off',
+    it('ignores a storageAllowed field and never stores it as allowed',
       async () => {
         const created = await createShare({ storageAllowed: true })
         const [row] = await testDb.db.select().from(schema.artifactShares)
 
         expect(row!.storageAllowed).toBe(false)
-        expect(created.share.storageAllowed).toBe(false)
+        expect(created.share).not.toHaveProperty('storageAllowed')
       })
 
     it('answers 429 with a code on the eleventh link in 24 hours',
@@ -407,18 +406,6 @@ describe('artifact shares API', () => {
         expect(response.error.message).toContain('10 public links in 24 hours')
         expect(await testDb.db.select().from(schema.artifactShares))
           .toHaveLength(10)
-      })
-
-    it('reports saved progress as off on the public view of an old link',
-      async () => {
-        const created = await createShare()
-
-        testDb.sqlite.prepare('update artifact_shares set storage_allowed = 1')
-          .run()
-
-        await expect(readShare(created.token)).resolves.toMatchObject({
-          result: { capabilities: { storageAllowed: false } },
-        })
       })
 
     it('refuses owner writes from a sibling site', async () => {
@@ -601,7 +588,7 @@ describe('artifact shares API', () => {
         content: '<p>v1</p>',
         createdAt: expect.any(String),
         expiresAt: null,
-        capabilities: { storageAllowed: false, bridgeAllowed: true },
+        capabilities: { bridgeAllowed: true },
       })
       expect(response.event.res.headers.get('Cache-Control'))
         .toBe('private, no-store')

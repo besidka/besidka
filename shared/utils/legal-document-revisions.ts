@@ -62,8 +62,9 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'sent to the provider and is not stored; a minor clarification '
       + '(owner, 2026-11-28). SAVED PROGRESS THROUGH LINKS (BES-506, '
       + '2026-11-29): saving progress is no longer offered through a public '
-      + 'link, so the text now says progress is saved only in your own '
-      + 'artifacts and a link viewer keeps state in page memory; a narrowing '
+      + 'link (owner decision: shared artifacts are for showing), so the text '
+      + 'now says progress is saved only in your own artifacts and a link '
+      + 'viewer keeps state in page memory; a narrowing '
       + 'of processing (no new purpose, recipient, transfer or retention), '
       + 'drafted for the owner\'s review, with no LEGAL_NOTICES entry and no '
       + 'consent version bump.',
@@ -105,7 +106,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'narrowing, no LEGAL_NOTICES entry.',
   },
   'cookie-policy': {
-    hash: '23698e9dfcd63b36e96015181acd14ee63db8d28cf75e09ea09993897450f58c',
+    hash: '8e1a4db8264d045a53141ab92ef48ea2e429754467f63b7800852f68e8a05809',
     classification: 'minor',
     note: 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
@@ -114,6 +115,8 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'cookie, purpose or recipient.'
       + ' Latest edit is spelling only (British variants changed to '
       + 'American English), with no change of meaning, so it adds no '
-      + 'new classification.',
+      + 'new classification. BES-506 (2026-11-29): the artifacts:share-return '
+      + 'sessionStorage row is removed because the sign-in return flow it '
+      + 'served is gone; a narrowing, no LEGAL_NOTICES entry.',
   },
 } as const satisfies Record<LegalDocumentId, LegalDocumentRevision>

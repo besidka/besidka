@@ -1,8 +1,5 @@
 import type { RequestEvent } from 'nuxt/server'
-import {
-  ARTIFACT_SHARE_HEADER,
-  ARTIFACT_STORAGE_KEY_PATTERN,
-} from '#shared/utils/artifacts'
+import { ARTIFACT_STORAGE_KEY_PATTERN } from '#shared/utils/artifacts'
 import { createError } from 'evlog'
 import { getRequestHeader } from 'nuxt/server'
 import { z } from 'zod'
@@ -78,7 +75,9 @@ export interface ArtifactStorageRequest {
  * The common preamble of the saved-progress routes, which each check the
  * viewer's own `artifacts.storage` flag first (it includes the global
  * `artifacts` rule): a session, current legal consent (A-12), valid params
- * and viewer access that allows storage. Every route acts only on the
+ * and ownership of the artifact. Only the owner has saved progress (BES-506):
+ * a share token is never read here, and anyone else gets the 404 of an
+ * unknown id. Every route acts only on the
  * caller's own rows, so no route can return another viewer's values, the
  * owner's included.
  */
@@ -121,18 +120,8 @@ export async function resolveArtifactStorageRequest(
     db,
     viewerUserId,
     artifactId: params.data.id,
-    shareToken: getRequestHeader(event, ARTIFACT_SHARE_HEADER) ?? null,
+    shareToken: null,
   })
-
-  if (!access.storageAllowed) {
-    throw createError({
-      message: 'Saving progress is off for this artifact',
-      status: 403,
-      why: 'Public links keep progress in the page only',
-    })
-  }
-
-  logger.set({ attributes: { artifacts: { viewerMode: access.mode } } })
 
   return {
     access,

@@ -1417,7 +1417,7 @@ describe('ChatArtifactFrame storage capability', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/v1/artifacts/art_1/storage',
-        { headers: {} },
+        {},
       )
       expect(wrapper.emitted('storage-change')).toEqual([
         [{ persistent: true, keys: 1, bytes: 1 }],
@@ -1493,7 +1493,7 @@ describe('ChatArtifactFrame storage capability', () => {
       expect(captured).toHaveLength(2)
       expect(fetchMock).toHaveBeenLastCalledWith(
         '/api/v1/artifacts/art_2/storage',
-        { headers: {} },
+        {},
       )
     })
 
@@ -1899,7 +1899,7 @@ describe('ChatArtifactFrame bridge capability', () => {
 
 describe('ChatArtifactFrame through a public link', () => {
   const SHARE_TOKEN = 'share-token-1'
-  const ALL_ALLOWED = { storageAllowed: true, bridgeAllowed: true }
+  const ALL_ALLOWED = { bridgeAllowed: true }
 
   function mountPublicShare(props: Record<string, unknown> = {}) {
     return mountFrame({
@@ -1986,7 +1986,7 @@ describe('ChatArtifactFrame through a public link', () => {
       bridgeFeature.value = { enabled: true, active: true, variant: null }
 
       const { connection } = await mountPublicShare({
-        shareCapabilities: { storageAllowed: false, bridgeAllowed: false },
+        shareCapabilities: { bridgeAllowed: false },
       })
       const { hostContext } = await hostContextOf(connection)
 
@@ -2014,7 +2014,7 @@ describe('ChatArtifactFrame through a public link', () => {
       bridgeFeature.value = { enabled: true, active: true, variant: null }
 
       const { connection } = await mountPublicShare({
-        shareCapabilities: { storageAllowed: false, bridgeAllowed: true },
+        shareCapabilities: { bridgeAllowed: true },
       })
       const { hostContext } = await hostContextOf(connection)
 

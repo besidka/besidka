@@ -40,7 +40,6 @@ export default defineEventHandler(async (
     createdAt: content.createdAt,
     expiresAt: resolved.share.expiresAt?.toISOString() ?? null,
     capabilities: {
-      storageAllowed: false,
       bridgeAllowed: resolved.share.bridgeAllowed,
     },
   }

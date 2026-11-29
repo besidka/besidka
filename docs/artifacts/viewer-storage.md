@@ -27,22 +27,31 @@ mode or the artifact id changes (for example when a streamed artifact is
 saved, or the flag changes).
 
 Shared chats stay in memory mode in this layer: a chat share is not an
-artifact share, and the resolver answers 404 to every non-owner. The planned
-"Sign in to save your progress" caption is not shown yet, because signing in
-on a shared chat would not enable storage; it belongs with A-7, where a share
-link with `storageAllowed` makes sign-in meaningful.
+artifact share, and the resolver answers 404 to every non-owner.
+
+Public links are memory-only too (BES-506, owner decision of 2026-11-29: a
+shared artifact is for showing, not for working in; a viewer who wants to
+interact would copy it into their own account, and no copy flow exists yet).
+Until then a link could allow saved progress, and a signed-in non-owner could
+write 120 times a minute for as long as they liked, one D1 row plus a KV
+limiter write each, paid by the host. Now the storage routes resolve the
+artifact for its owner only (`shareToken: null`), so anyone else gets the 404
+of an unknown id and no write is reached; `resolveArtifactStorageMode`
+returns `memory` for `public-share`; the share dialog, the create route, the
+MCP share tool and the public view carry no `storageAllowed` at all; and the
+"Sign in to save your progress" caption and its sign-in return flow are
+gone. The `artifact_shares.storage_allowed` column stays (no column is
+dropped), is always written false and is read by nothing. The owner who opens
+their own link is in owner mode and keeps persistent storage.
 
 ## Server
 
 `resolveArtifactViewerAccess()` (`server/utils/artifacts/access.ts`) returns
-`{ mode, artifactInternalId, ownerUserId, viewerUserId, storageAllowed,
-bridgeAllowed, shareId? }`. The owner resolves first (a taken-down artifact
-answers 451). Anyone else needs the share token header
-`x-besidka-artifact-share` of an active link to that artifact (share mode,
-A-7); `storageAllowed` is always false there, so the storage routes answer
-403.
-Unknown, forged or foreign ids, and dead links, answer 404. The token is
-never a query string. See `docs/artifacts/shares.md`.
+`{ mode, artifactInternalId, ownerUserId, viewerUserId, bridgeAllowed,
+shareId? }`. The owner resolves first (a taken-down artifact answers 451).
+The storage routes pass no share token, so only the owner resolves: unknown,
+forged or foreign ids answer 404, and a link token is never read (the bridge
+routes still accept one, `docs/artifacts/shares.md`).
 
 Routes (session, `requireFeature('artifacts.storage')`, current legal
 consent per the A-12 pre-check, then the resolver; every route acts on the
@@ -158,8 +167,8 @@ Per the Privacy Policy row "Progress you saved in artifacts" (A-9):
 - Revoking a share does not delete rows by itself, so re-sharing within the
   30 days keeps progress.
 - Rows that link viewers saved before BES-506 stay readable by no one (the
-  routes refuse them) and are removed by the same sweep 30 days after the last
-  link ended. Deleting the artifact or the viewer's account removes them
+  routes answer 404 to them) and are removed by the same sweep 30 days after
+  the last link ended. Deleting the artifact or the viewer's account removes them
   sooner.
 
 Restored `artifact_storage` rows after a D1 Time Travel restore are harmless
@@ -167,7 +176,5 @@ Restored `artifact_storage` rows after a D1 Time Travel restore are harmless
 
 ## Not in this layer
 
-- The "Sign in to save your progress" caption on the `/artifacts/<token>` page: the A-7
-  client layer.
 - Owner-visible aggregates (leaderboards): never.
 - MCP access to storage: never.

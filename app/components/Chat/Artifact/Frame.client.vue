@@ -652,7 +652,6 @@ function createStorageHandlers(): HostStorageHandlers | undefined {
 
   const session = createArtifactStorageSession({
     artifactId: props.artifactId,
-    shareToken: viewerShareToken.value,
     onChange: (state) => {
       emit('storage-change', state)
     },

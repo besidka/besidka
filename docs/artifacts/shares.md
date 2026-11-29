@@ -57,7 +57,7 @@ sibling host or a foreign `Origin`).
 
 | Route | Body | Response |
 | --- | --- | --- |
-| `POST /api/v1/artifacts/[id]/shares` | `{ duration: 'hour' \| 'day' \| 'week' \| 'month' \| 'year' \| 'never', pinnedVersion: number \| null, bridgeAllowed: boolean }` (a `storageAllowed` field is ignored: links never save progress) | `{ share: ArtifactShareSummary, url }` |
+| `POST /api/v1/artifacts/[id]/shares` | `{ duration: 'hour' \| 'day' \| 'week' \| 'month' \| 'year' \| 'never', pinnedVersion: number \| null, bridgeAllowed: boolean }` (a `storageAllowed` field is no longer part of the body and is dropped if sent: links never save progress) | `{ share: ArtifactShareSummary, url }` |
 | `POST /api/v1/artifacts/[id]/shares/check` | `{ pinnedVersion: number \| null }` | `{ warnings: string[] }` (detector kinds: `email`, `phone`, `payment-card`, `iban`, `national-id`, `tax-id`, `passport`) |
 | `GET /api/v1/artifacts/[id]/shares` | | `{ shares: ArtifactShareSummary[] }`, active first, then links that ended in the last 30 days |
 | `POST /api/v1/artifacts/[id]/shares/[shareId]/revoke` | | `{ revoked: number }` |
@@ -86,7 +86,7 @@ flag that is off) until an admin removes the grant.
 `ArtifactShareSummary` (`shared/utils/artifacts.ts`): `shareId`, `url`
 (decrypted, `null` once the link ended), `createdVia` (`ui` or `mcp`),
 `clientName` (OAuth client name for MCP links), `pinnedVersion`, `expiresAt`,
-`revokedAt`, `takedownAt` (the link's, else the artifact's), `storageAllowed`,
+`revokedAt`, `takedownAt` (the link's, else the artifact's),
 `bridgeAllowed`, `createdAt`, `status` (`active`, `expired`, `revoked`,
 `taken-down`).
 
@@ -100,13 +100,14 @@ ownership by a subquery on `artifacts`, returns `{ revoked, notFound }`),
 
 | Route | Response |
 | --- | --- |
-| `GET /api/v1/artifact-shares/current` | `ArtifactSharePublicView`: `{ shareId, artifactId, title, kind, version, pinned, content, createdAt, expiresAt, capabilities: { storageAllowed, bridgeAllowed } }` |
+| `GET /api/v1/artifact-shares/current` | `ArtifactSharePublicView`: `{ shareId, artifactId, title, kind, version, pinned, content, createdAt, expiresAt, capabilities: { bridgeAllowed } }` |
 | `POST /api/v1/artifact-shares/current/report` | `{ ok: true }` |
 
 Both read the token from the header. Every response, errors included, carries
 `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer` and
 `X-Robots-Tag: noindex, nofollow`. `artifactId` is the public id the viewer
-sends to the storage and bridge routes together with the header.
+sends to the bridge routes together with the header (the storage routes
+never read the header).
 
 States:
 
@@ -124,13 +125,14 @@ A link that is revoked or expired answers 404 even if it was also taken down.
 
 `resolveArtifactViewerAccess` (`server/utils/artifacts/access.ts`) resolves
 the owner first (full access, 451 when taken down). Anyone else needs the
-header token of an active link to exactly that artifact; `storageAllowed` and
-`bridgeAllowed` then come from the link. Any failure is the same 404 as an
-unknown id. The storage routes and the bridge routes keep their own
-`requireFeature(event, 'artifacts.storage' | 'artifacts.llm-bridge')` first,
+header token of an active link to exactly that artifact; `bridgeAllowed` then
+comes from the link. Any failure is the same 404 as an unknown id. The bridge
+routes keep their own `requireFeature(event, 'artifacts.llm-bridge')` first,
 so the viewer's own flag stays required, and they answer **403** when the link
-does not allow the feature (unchanged from A-5 and A-6). Anonymous viewers
-never reach those routes (they need a session).
+does not allow the feature (unchanged from A-6). Saved progress is owner-only
+since BES-506: the storage routes resolve the artifact for its owner and never
+read a share token, so anyone else gets the 404 of an unknown id. Signed-out
+viewers never reach either route (they need a session).
 
 ## Pages and headers
 
@@ -431,36 +433,22 @@ condensed by the Vue compiler, so they render as before (checked in
   `execute()`). A change of the param clears the data and fetches again, and
   the Frame is keyed by the token, so moving from one link to another never
   shows the previous artifact. Banner region with the AI line, "Never enter
-  passwords or payment details here.", the Report button and, only when the
-  link allows saving and the viewer is signed out, "Sign in to save your
-  progress". A visually hidden "Skip to report" link precedes the frame. 404
+  passwords or payment details here." and the Report button. A visually hidden "Skip to report" link precedes the frame. 404
   and 410 states render inside the page, so a dead token never raises a
   Nuxt error that prints the raw path. The token is never in the title or
   any head tag.
-- Sign in from a link: the caption goes to
-  `/signin?next=/artifacts/return` and, on click, writes the token to
-  `sessionStorage` under `artifacts:share-return`
-  (`ARTIFACT_SHARE_RETURN_STORAGE_KEY`, wrapped in try/catch), so the token
-  is never in a sign-in query string. `resolveSafeNextPath`
-  (`shared/utils/auth-redirect.ts`) accepts `/artifacts/return` (exactly,
-  query and hash dropped) for sign-in, sign-up, 2FA, OAuth `callbackURL` and
-  the signed-in guest redirect. `return` is a reserved segment, never a valid
-  token (a token has 43 characters). On `/artifacts/return` the page reads
-  the key once, removes it, and, when it is a valid token, calls
-  `router.replace({ path: '/artifacts/<token>' })`, a client-side navigation
-  that makes no server request, then loads the link; otherwise it shows
-  "This link is not available". The key is listed in the cookie dialog
-  (necessary) and in the Cookie Policy.
 - The Frame takes the source `public-share` with the token and the link's
-  capabilities: storage is always `memory` for a link viewer (BES-506), and
-  the bridge turns on only for a signed-in viewer with their own flag and a
-  link that allows it; signed-out viewers get no handlers, so nothing reaches
-  the server. The owner who opens their own link is in `owner` mode and keeps
-  persistent storage. The "Sign in to save your progress" caption and the
-  `/artifacts/return` sign-in return are now dormant: the public view reports
-  `storageAllowed: false`, so the caption never shows. They are left in place
-  until the owner decides whether to remove them (the key
-  `artifacts:share-return` is in the Cookie Policy).
+  capabilities (`bridgeAllowed` only): storage is always `memory` for a link
+  viewer (BES-506, owner decision of 2026-11-29: a shared artifact is for
+  showing, not for working in; a viewer who wants to interact would copy it
+  into their own account, and no such copy flow exists yet), and the bridge
+  turns on only for a signed-in viewer with their own flag and a link that
+  allows it; signed-out viewers get no handlers, so nothing reaches the
+  server. The owner who opens their own link is in `owner` mode and keeps
+  persistent storage. The "Sign in to save your progress" caption, the
+  `/artifacts/return` sign-in return and the `artifacts:share-return`
+  sessionStorage key were removed with it (`/artifacts/return` is now a
+  plain "not available" page, and `resolveSafeNextPath` rejects it).
 - `app/components/Artifact/ReportModal.client.vue` serves the link
   page and the shared-chat Report button; Turnstile (action `report`) only when signed
   out and a site key is set. Its optional `version` prop goes into the body;
@@ -545,9 +533,9 @@ day. They are bounded by the viewer's own account and key, so they stay.
 Before BES-506 a link could also allow saved progress, and a signed-in viewer
 could then write 120 times a minute: one D1 row (plus the KV limiter write)
 each, about 5.2M D1 rows a month from one account, and the KV limiter writes
-were the dearer meter at $5 per million. That path is closed: share mode
-refuses storage on the server whatever the stored flag says, and the client
-never offers it.
+were the dearer meter at $5 per million. That path is closed: the storage
+routes are owner-only whatever `storage_allowed` holds (the column stays, is
+always written false and is read by nothing), and the client never offers it.
 
 ### Worst-case monthly host cost
 

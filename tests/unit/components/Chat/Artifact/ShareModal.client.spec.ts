@@ -35,7 +35,6 @@ function createShare(
     expiresAt: '2026-11-16T10:00:00.000Z',
     revokedAt: null,
     takedownAt: null,
-    storageAllowed: false,
     bridgeAllowed: false,
     createdAt: '2026-11-09T10:00:00.000Z',
     status: 'active',

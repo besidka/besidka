@@ -236,7 +236,6 @@ async function mockLibraryRoutes(page: Page): Promise<LibraryState> {
       expiresAt: null,
       revokedAt: null,
       takedownAt: null,
-      storageAllowed: false,
       bridgeAllowed: false,
       createdAt: UPDATED_AT,
       status: 'active',

@@ -1072,11 +1072,6 @@ export default defineNuxtConfig({
             name: 'pwa:auto-refresh-applied-until',
             type: 'sessionStorage',
           },
-          {
-            id: 'artifact-share-return',
-            name: 'artifacts:share-return',
-            type: 'sessionStorage',
-          },
         ],
       },
       {

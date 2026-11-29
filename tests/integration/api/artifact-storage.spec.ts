@@ -1128,7 +1128,7 @@ describe('artifact viewer storage API', () => {
         }
       })
 
-    it('does not read the share header for an owner', async () => {
+    it('never reads the share header on a storage route', async () => {
       const readHeader = vi.fn((_event: unknown, name: string) => {
         return name === 'content-length' ? '100' : 'some-token'
       })
@@ -1136,7 +1136,7 @@ describe('artifact viewer storage API', () => {
       vi.stubGlobal('getRequestHeader', readHeader)
 
       await expect(put('score', 1)).resolves.toBeDefined()
-      expect(readHeader).toHaveBeenCalledWith(
+      expect(readHeader).not.toHaveBeenCalledWith(
         expect.anything(),
         'x-besidka-artifact-share',
       )
@@ -1168,7 +1168,7 @@ describe('artifact viewer storage API', () => {
       })
     }
 
-    it('refuses every storage route for a link viewer and writes no row',
+    it('answers 404 on every storage route for a link viewer and writes no row',
       async () => {
         await openLinkAsStranger()
 
@@ -1176,7 +1176,7 @@ describe('artifact viewer storage API', () => {
           await expect(call(name, {
             key: 'score',
             body: { value: 1 },
-          })).rejects.toMatchObject({ status: 403 })
+          })).rejects.toMatchObject({ status: 404 })
         }
 
         const rows = await testDb.db.select().from(schema.artifactStorage)

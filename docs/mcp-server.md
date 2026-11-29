@@ -458,8 +458,8 @@ Deleting sits on the existing `data:delete`.
   that follows the latest version shows later versions that were not.
 - **`list_artifact_shares`** returns the active links with `shareId`,
   `status` (`active`, `expired`, `revoked` or `taken-down`), `createdVia`,
-  `createdByApp`, `pinnedVersion`, `expiresAt`, `storageAllowed` and
-  `bridgeAllowed`. A link is a bearer capability, so `url` is filled only
+  `createdByApp`, `pinnedVersion`, `expiresAt` and `bridgeAllowed`
+  (`storageAllowed` was removed in BES-506: links never save progress). A link is a bearer capability, so `url` is filled only
   when the token also carries `artifacts:share` (the effective scopes of the
   private tool context) and is `null` for a read-only client.
   `revoke_artifact_shares` takes exactly one of `shareIds` or `artifactIds`
@@ -1144,7 +1144,7 @@ text only and capped.
 | `update_settings` | `settings:write` | yes | Set `reasoningExpanded`, `reasoningAutoHide`, `defaultReasoningLevel` (`null` clears it), `favoriteModels`, `favoriteGatewayModels`, `sidebarPinned`, `memoryEnabled`, `chatSearchEnabled`. Keys that are not listed are dropped by the tool input schema before the handler runs, not refused (the strict schema in `updateMcpSettings` is a second guard for direct callers). `favoriteModels` and `favoriteGatewayModels` are replaced as a whole, so a client reads `get_settings` first and sends the full list or map. `memoryEnabled: true` is refused while it is off and automatic extraction is on, or any of the user's projects has automatic updates set to `on`, because turning it on would resume that background extraction | `applyUserSettingsUpdate`, the same schemas as `PATCH /profiles/settings` (`shared/utils/user-settings-schemas.ts`) |
 | `list_artifacts` | `artifacts:read` | no | Artifacts by recent change with `id`, `title`, `kind`, `version`, `updatedAt`, `originChatSlug` (null when the chat is gone), `activeShares` and `takenDown`; optional `query` (title), `kind`, `limit` and an opaque `cursor` | `listArtifacts` (the library query). `limit` up to 50; the cursor is a base64 offset, so a page can shift when artifacts change between calls |
 | `get_artifact` | `artifacts:read` | no | One version's full content (latest by default), `title`, `kind` and the list of version numbers | `readArtifactVersion`, `getArtifactDetail`. Content up to 512 KB; a taken-down artifact is refused (451) |
-| `list_artifact_shares` | `artifacts:read` | no | Active public links of one artifact: URL, `createdVia`, `createdByApp`, `pinnedVersion`, `expiresAt`, `storageAllowed`, `bridgeAllowed` | `listArtifactShares` (active only) |
+| `list_artifact_shares` | `artifacts:read` | no | Active public links of one artifact: URL, `createdVia`, `createdByApp`, `pinnedVersion`, `expiresAt`, `bridgeAllowed` | `listArtifactShares` (active only) |
 | `create_artifact` | `artifacts:write` | no | Create an artifact from a `kind`, a `title` (120 characters) and `content`; returns `id`, `version: 1` and `url_in_app` (`/chats/artifacts?artifact=<id>`) | `createArtifact` with `createdVia: 'mcp'`. Content up to 200,000 characters, then the store's 512 KiB version limit and the shared storage allowance (413 `Storage is full`, folded into the message). `react` needs `artifacts.react` |
 | `update_artifact` | `artifacts:write` | no | New version from exactly one of `edits` (1 to 20 pairs) or `content`; optional `title`. Older versions are kept | `applyArtifactEdits`, `appendArtifactVersion` with `expectedVersion`. At most 50 versions |
 | `revoke_artifact_shares` | `artifacts:write` | yes | Revoke links by `shareIds` or by `artifactIds` (exactly one, 1 to 50); `{ revoked, notFound }` | `revokeArtifactShares` (soft revoke; the artifacts stay) |

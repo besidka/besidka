@@ -36,19 +36,6 @@
           <p class="text-base-content/70">
             {{ ARTIFACT_SHARE_BANNER_WARNING }}
           </p>
-          <p
-            v-if="isSignInCaptionShown"
-            class="text-base-content/70"
-            data-testid="artifact-share-sign-in"
-          >
-            <NuxtLink
-              :to="SIGN_IN_LOCATION"
-              class="link"
-              @click="rememberShareForSignIn"
-            >
-              Sign in to save your progress
-            </NuxtLink>
-          </p>
         </div>
         <div class="flex shrink-0 items-center gap-1">
           <SharedExitLink />
@@ -154,9 +141,6 @@
 import type { ToolResultContent } from '@besidka/artifacts-protocol'
 import {
   ARTIFACT_SHARE_HEADER,
-  ARTIFACT_SHARE_PATH,
-  ARTIFACT_SHARE_RETURN_SEGMENT,
-  ARTIFACT_SHARE_RETURN_STORAGE_KEY,
   isArtifactShareToken,
 } from '#shared/utils/artifacts'
 import {
@@ -173,14 +157,8 @@ definePageMeta({
 })
 
 const REPORT_ENDPOINT = '/api/v1/artifact-shares/current/report'
-const SIGN_IN_LOCATION = {
-  path: '/signin',
-  query: { next: `${ARTIFACT_SHARE_PATH}/${ARTIFACT_SHARE_RETURN_SEGMENT}` },
-}
 
 const route = useRoute()
-const router = useRouter()
-const { loggedIn } = useAuth()
 const reportButton = useTemplateRef<HTMLButtonElement>('reportButton')
 const isReportOpen = shallowRef<boolean>(false)
 const hasOpenedReport = shallowRef<boolean>(false)
@@ -257,10 +235,6 @@ const frameResult = computed<ToolResultContent | null>(() => {
   }
 })
 
-const isSignInCaptionShown = computed<boolean>(() => {
-  return !loggedIn.value && share.value?.capabilities.storageAllowed === true
-})
-
 useSeoMeta({
   title: () => share.value?.title || 'Shared artifact',
   robots: 'noindex, nofollow',
@@ -270,30 +244,6 @@ useHead({
   meta: [{ name: 'ai-generated', content: 'true' }],
 })
 
-function takeReturnToken(): string {
-  try {
-    const value = window.sessionStorage.getItem(
-      ARTIFACT_SHARE_RETURN_STORAGE_KEY,
-    )
-
-    window.sessionStorage.removeItem(ARTIFACT_SHARE_RETURN_STORAGE_KEY)
-
-    return value ?? ''
-  } catch {
-    return ''
-  }
-}
-
-async function restoreReturnToken() {
-  const returnToken = takeReturnToken()
-
-  if (!isArtifactShareToken(returnToken)) {
-    return
-  }
-
-  await router.replace({ path: `${ARTIFACT_SHARE_PATH}/${returnToken}` })
-}
-
 async function loadShare() {
   clear()
 
@@ -302,17 +252,6 @@ async function loadShare() {
   }
 
   await execute()
-}
-
-function rememberShareForSignIn() {
-  try {
-    window.sessionStorage.setItem(
-      ARTIFACT_SHARE_RETURN_STORAGE_KEY,
-      token.value,
-    )
-  } catch {
-    return
-  }
 }
 
 function focusReportButton() {
@@ -331,12 +270,6 @@ async function retry() {
 watch(token, loadShare)
 
 onMounted(async () => {
-  if (routeToken.value === ARTIFACT_SHARE_RETURN_SEGMENT) {
-    await restoreReturnToken()
-
-    return
-  }
-
   await loadShare()
 })
 </script>

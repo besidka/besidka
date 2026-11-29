@@ -426,7 +426,6 @@ async function toShareSummary(input: {
     expiresAt: toIso(input.share.expiresAt),
     revokedAt: toIso(input.share.revokedAt),
     takedownAt: toIso(input.share.takedownAt ?? input.artifactTakedownAt),
-    storageAllowed: false,
     bridgeAllowed: input.share.bridgeAllowed,
     createdAt: input.share.createdAt.toISOString(),
     status,
@@ -529,9 +528,10 @@ export async function assertArtifactShareable(input: {
  * `INSERT ... SELECT ... WHERE` that writes the row, and D1 runs one
  * statement atomically, so parallel creates cannot overshoot them (BES-506);
  * the read in `assertArtifactShareable` only picks a readable refusal first.
- * A link never allows saved progress: `storage_allowed` is always written
- * false. The title is copied onto the link, so a later rename never reaches
- * visitors. The token is returned to the caller and must never be logged.
+ * The unused `storage_allowed` column is always written false (BES-506:
+ * links never allow saved progress, and no code reads it). The title is
+ * copied onto the link, so a later rename never reaches visitors. The
+ * token is returned to the caller and must never be logged.
  */
 export async function createArtifactShare(
   input: CreateArtifactShareInput,

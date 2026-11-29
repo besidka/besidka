@@ -78,14 +78,13 @@ describe('resolveArtifactViewerAccess', () => {
     })
   }
 
-  it('grants the owner storage and bridge access', async () => {
+  it('grants the owner bridge access', async () => {
     await expect(resolve()).resolves.toEqual({
       mode: 'owner',
       artifactId,
       artifactInternalId: decodeArtifactId(artifactId),
       ownerUserId: ownerId,
       viewerUserId: ownerId,
-      storageAllowed: true,
       bridgeAllowed: true,
       googleDerived: false,
     })
@@ -165,8 +164,7 @@ describe('resolveArtifactViewerAccess', () => {
     }
 
     for (const bridgeAllowed of [false, true]) {
-      it(`never allows storage and takes bridge ${bridgeAllowed} from the `
-        + 'link', async () => {
+      it(`takes bridge ${bridgeAllowed} from the link`, async () => {
         const created = await share({ bridgeAllowed })
 
         await expect(resolve({
@@ -180,23 +178,10 @@ describe('resolveArtifactViewerAccess', () => {
           viewerUserId: strangerId,
           shareId: expect.any(Number),
           googleDerived: false,
-          storageAllowed: false,
           bridgeAllowed,
         })
       })
     }
-
-    it('ignores storage_allowed on a link made before BES-506', async () => {
-      const created = await share()
-
-      testDb.sqlite.prepare('update artifact_shares set storage_allowed = 1')
-        .run()
-
-      await expect(resolve({
-        viewerUserId: strangerId,
-        shareToken: created.token,
-      })).resolves.toMatchObject({ mode: 'share', storageAllowed: false })
-    })
 
     it('keeps owner mode for the owner who opens their own link',
       async () => {
@@ -205,7 +190,6 @@ describe('resolveArtifactViewerAccess', () => {
         await expect(resolve({ shareToken: created.token }))
           .resolves.toMatchObject({
             mode: 'owner',
-            storageAllowed: true,
             bridgeAllowed: true,
           })
       })

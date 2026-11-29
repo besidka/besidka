@@ -9,7 +9,6 @@ import type {
   ArtifactStorageTotals,
 } from '#shared/utils/artifacts'
 import {
-  ARTIFACT_SHARE_HEADER,
   ARTIFACT_STORAGE_MAX_VALUE_BYTES,
   getUtf8ByteLength,
   isArtifactStorageKey,
@@ -29,7 +28,6 @@ export interface ArtifactStorageModeInput {
 
 export interface ArtifactStorageSessionInput {
   artifactId: string
-  shareToken?: string | null
   onChange?: (state: ArtifactStorageState) => void
 }
 
@@ -160,13 +158,9 @@ function storagePath(artifactId: string, key?: string): string {
   return key === undefined ? base : `${base}/${encodeURIComponent(key)}`
 }
 
-function createRequest(shareToken?: string | null): StorageRequest {
-  const headers: Record<string, string> = shareToken
-    ? { [ARTIFACT_SHARE_HEADER]: shareToken }
-    : {}
-
+function createRequest(): StorageRequest {
   return (path, options = {}) => {
-    return $fetch(path, { ...options, headers }) as never
+    return $fetch(path, options) as never
   }
 }
 
@@ -181,7 +175,7 @@ function createRequest(shareToken?: string | null): StorageRequest {
 export function createArtifactStorageSession(
   input: ArtifactStorageSessionInput,
 ): ArtifactStorageSession {
-  const request = createRequest(input.shareToken)
+  const request = createRequest()
   const values = new Map<string, JsonValue>()
   const totals: ArtifactStorageTotals = { keys: 0, bytes: 0 }
   let snapshot: Promise<void> | null = null
@@ -297,9 +291,8 @@ export function createArtifactStorageSession(
  */
 export async function resetArtifactStorage(
   artifactId: string,
-  shareToken?: string | null,
 ): Promise<void> {
-  const request = createRequest(shareToken)
+  const request = createRequest()
 
   await enqueueWrite(artifactId, async () => {
     await request(storagePath(artifactId), { method: 'DELETE' })

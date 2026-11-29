@@ -121,7 +121,6 @@ describe('shared artifacts owner API', () => {
       artifactId,
       expiresAt,
       pinnedVersion: null,
-      storageAllowed: false,
       bridgeAllowed: false,
       createdVia: 'ui',
       baseUrl: 'https://besidka.test',

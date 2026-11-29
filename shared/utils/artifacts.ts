@@ -64,9 +64,7 @@ export const ARTIFACT_REPORT_DECISIONS = [
 export const ARTIFACT_SHARE_HEADER = 'x-besidka-artifact-share'
 export const ARTIFACT_SHARE_PATH = '/artifacts'
 export const ARTIFACT_SHARE_LINK_PREFIX = '/artifacts/'
-export const ARTIFACT_SHARE_RETURN_SEGMENT = 'return'
 export const ARTIFACT_SHARE_TOKEN_PATTERN = /^[\w-]{43}$/
-export const ARTIFACT_SHARE_RETURN_STORAGE_KEY = 'artifacts:share-return'
 export const ARTIFACT_SHARE_DURATIONS = [
   'hour',
   'day',
@@ -191,14 +189,12 @@ export interface ArtifactShareSummary {
   expiresAt: string | null
   revokedAt: string | null
   takedownAt: string | null
-  storageAllowed: boolean
   bridgeAllowed: boolean
   createdAt: string
   status: ArtifactShareStatus
 }
 
 export interface ArtifactShareCapabilities {
-  storageAllowed: boolean
   bridgeAllowed: boolean
 }
 
