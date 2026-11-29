@@ -39,9 +39,5 @@ export default defineEventHandler(async (
     content: content.content,
     createdAt: content.createdAt,
     expiresAt: resolved.share.expiresAt?.toISOString() ?? null,
-    capabilities: {
-      storageAllowed: resolved.share.storageAllowed,
-      bridgeAllowed: resolved.share.bridgeAllowed,
-    },
   }
 })

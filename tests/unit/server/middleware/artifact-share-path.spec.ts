@@ -43,7 +43,6 @@ describe('artifact share path guard', () => {
     ['/artifacts/token-1/_payload.json', true],
     ['/artifacts/token-1', false],
     ['/artifacts/token-1?utm_source=x', false],
-    ['/artifacts/return', false],
     ['/a', false],
     ['/a/token-1', false],
     ['/api/v1/artifact-shares/current', false],

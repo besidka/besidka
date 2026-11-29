@@ -7,17 +7,12 @@ import {
   ARTIFACT_BRIDGE_PROMPT_MAX,
   ARTIFACT_BRIDGE_SYSTEM_MAX,
   ARTIFACT_BRIDGE_TIMEOUT_MS,
-  ARTIFACT_SHARE_HEADER,
   buildArtifactBridgeSystem,
 } from '#shared/utils/artifacts'
 import { getModel } from '#shared/utils/model'
 import { generateText } from 'ai'
 import { createError } from 'evlog'
-import {
-  defineEventHandler,
-  getRequestHeader,
-  readValidatedBody,
-} from 'nuxt/server'
+import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { z } from 'zod'
 import { buildMessageUsage } from '~~/server/utils/ai/message-usage'
 import {
@@ -142,19 +137,7 @@ export default defineEventHandler(async (
     db,
     viewerUserId,
     artifactId: params.data.id,
-    shareToken: getRequestHeader(event, ARTIFACT_SHARE_HEADER) ?? null,
   })
-
-  bridgeLog.mode = access.mode
-  logger.set({ attributes: { artifactBridge: bridgeLog } })
-
-  if (!access.bridgeAllowed) {
-    throw createError({
-      message: 'AI requests are off for this artifact',
-      status: 403,
-      why: 'The share link does not allow AI requests',
-    })
-  }
 
   const legalConsent = await readLegalConsent(viewerUserId, db)
 

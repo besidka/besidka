@@ -64,9 +64,7 @@ export const ARTIFACT_REPORT_DECISIONS = [
 export const ARTIFACT_SHARE_HEADER = 'x-besidka-artifact-share'
 export const ARTIFACT_SHARE_PATH = '/artifacts'
 export const ARTIFACT_SHARE_LINK_PREFIX = '/artifacts/'
-export const ARTIFACT_SHARE_RETURN_SEGMENT = 'return'
 export const ARTIFACT_SHARE_TOKEN_PATTERN = /^[\w-]{43}$/
-export const ARTIFACT_SHARE_RETURN_STORAGE_KEY = 'artifacts:share-return'
 export const ARTIFACT_SHARE_DURATIONS = [
   'hour',
   'day',
@@ -191,21 +189,13 @@ export interface ArtifactShareSummary {
   expiresAt: string | null
   revokedAt: string | null
   takedownAt: string | null
-  storageAllowed: boolean
-  bridgeAllowed: boolean
   createdAt: string
   status: ArtifactShareStatus
 }
 
-export interface ArtifactShareCapabilities {
-  storageAllowed: boolean
-  bridgeAllowed: boolean
-}
-
 /**
  * What `GET /api/v1/artifact-shares/current` returns for an active link.
- * `artifactId` is the public id the viewer sends to the storage and bridge
- * routes together with the `x-besidka-artifact-share` header.
+ * `artifactId` is the public id of the artifact.
  */
 export interface ArtifactSharePublicView {
   shareId: string
@@ -217,7 +207,6 @@ export interface ArtifactSharePublicView {
   content: string
   createdAt: string
   expiresAt: string | null
-  capabilities: ArtifactShareCapabilities
 }
 
 export interface ArtifactReportCopyrightNotice {

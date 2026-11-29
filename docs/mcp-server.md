@@ -432,24 +432,26 @@ Deleting sits on the existing `data:delete`.
   keys of an AI SDK `ToolSet` and these are `defineMcpTool` files, so the two
   registries never meet.
 - **`share_artifact`** takes `id`, a required `expiresInDays` (whole number,
-  1 to 30) and an optional `pinnedVersion`. It forces `storageAllowed` and
-  `bridgeAllowed` to false (neither is an input), sets `createdVia: 'mcp'`
-  and the OAuth client id, so the owner's link list says the link was
+  1 to 30) and an optional `pinnedVersion`. Every
+  link is view only (BES-506: no saved progress and no AI features, so
+  `storageAllowed` and `bridgeAllowed` are gone from the list output too).
+  It sets `createdVia: 'mcp'` and the OAuth client id, so the owner's link list says the link was
   created by that connected app (`clientName`). It runs the deterministic
   `detectSharePii` over the shared version and returns the kinds as
   `warnings`; the model-based check is skipped because it would spend the
-  key. Creation is capped at **10 links a day per user** over MCP (fixed
-  24-hour window on the KV limiter, key
-  `mcp:rate-limit:artifact-share:<userId>`, `MCP_ARTIFACT_SHARE_DAILY_LIMIT`),
-  answered as a 429 tool error, on top of the 10 active links per artifact.
-  The order is flags, then `assertArtifactShareable` (404 for an unknown id,
+  key. Creation counts toward the same account caps as links made in the app
+  (BES-506): **10 new links in 24 hours** (429 `artifact_share_daily_limit`),
+  25 active links per account (409 `artifact_share_user_limit`) and 10 active
+  links per artifact, all checked atomically in the D1 insert of
+  `createArtifactShare` (`shared/utils/artifact-share-policy.ts`). The KV
+  counter that used to cap MCP alone (`MCP_ARTIFACT_SHARE_DAILY_LIMIT`) was
+  removed: the D1 cap fires first, and the counter cost a KV write per call.
+  The tool description still says "at most 10 links a day", which holds. The
+  order is flags, then `assertArtifactShareable` (404 for an unknown id,
   451 for a taken-down artifact, 400 "Version N does not exist" for a pinned
-  version above the latest, the same wording as the UI route, and 409 for the
-  10-active-links cap of one artifact), then reading the shared version for
-  the personal-data check, then the daily counter, then the insert, so a call
-  refused for any of those reasons never spends the allowance. A KV write
-  failure on the counter (Workers KV allows one write per second per key) is
-  answered as a 429 with a retry-after of one second instead of a 500. MCP
+  version above the latest, the same wording as the UI route, then the three
+  caps), then reading the shared version for the personal-data check, then
+  the insert, so a call refused for any of those reasons writes nothing. MCP
   shares are always `noindex`: the `/artifacts` route rule applies to every
   artifact link and there is no switch. The link and its token are never
   logged (`share_id` only); the token is the last path segment of the link
@@ -457,8 +459,7 @@ Deleting sits on the existing `data:delete`.
   that follows the latest version shows later versions that were not.
 - **`list_artifact_shares`** returns the active links with `shareId`,
   `status` (`active`, `expired`, `revoked` or `taken-down`), `createdVia`,
-  `createdByApp`, `pinnedVersion`, `expiresAt`, `storageAllowed` and
-  `bridgeAllowed`. A link is a bearer capability, so `url` is filled only
+  `createdByApp`, `pinnedVersion` and `expiresAt`. A link is a bearer capability, so `url` is filled only
   when the token also carries `artifacts:share` (the effective scopes of the
   private tool context) and is `null` for a read-only client.
   `revoke_artifact_shares` takes exactly one of `shareIds` or `artifactIds`
@@ -1143,11 +1144,11 @@ text only and capped.
 | `update_settings` | `settings:write` | yes | Set `reasoningExpanded`, `reasoningAutoHide`, `defaultReasoningLevel` (`null` clears it), `favoriteModels`, `favoriteGatewayModels`, `sidebarPinned`, `memoryEnabled`, `chatSearchEnabled`. Keys that are not listed are dropped by the tool input schema before the handler runs, not refused (the strict schema in `updateMcpSettings` is a second guard for direct callers). `favoriteModels` and `favoriteGatewayModels` are replaced as a whole, so a client reads `get_settings` first and sends the full list or map. `memoryEnabled: true` is refused while it is off and automatic extraction is on, or any of the user's projects has automatic updates set to `on`, because turning it on would resume that background extraction | `applyUserSettingsUpdate`, the same schemas as `PATCH /profiles/settings` (`shared/utils/user-settings-schemas.ts`) |
 | `list_artifacts` | `artifacts:read` | no | Artifacts by recent change with `id`, `title`, `kind`, `version`, `updatedAt`, `originChatSlug` (null when the chat is gone), `activeShares` and `takenDown`; optional `query` (title), `kind`, `limit` and an opaque `cursor` | `listArtifacts` (the library query). `limit` up to 50; the cursor is a base64 offset, so a page can shift when artifacts change between calls |
 | `get_artifact` | `artifacts:read` | no | One version's full content (latest by default), `title`, `kind` and the list of version numbers | `readArtifactVersion`, `getArtifactDetail`. Content up to 512 KB; a taken-down artifact is refused (451) |
-| `list_artifact_shares` | `artifacts:read` | no | Active public links of one artifact: URL, `createdVia`, `createdByApp`, `pinnedVersion`, `expiresAt`, `storageAllowed`, `bridgeAllowed` | `listArtifactShares` (active only) |
+| `list_artifact_shares` | `artifacts:read` | no | Active public links of one artifact: URL, `createdVia`, `createdByApp`, `pinnedVersion`, `expiresAt` | `listArtifactShares` (active only) |
 | `create_artifact` | `artifacts:write` | no | Create an artifact from a `kind`, a `title` (120 characters) and `content`; returns `id`, `version: 1` and `url_in_app` (`/chats/artifacts?artifact=<id>`) | `createArtifact` with `createdVia: 'mcp'`. Content up to 200,000 characters, then the store's 512 KiB version limit and the shared storage allowance (413 `Storage is full`, folded into the message). `react` needs `artifacts.react` |
 | `update_artifact` | `artifacts:write` | no | New version from exactly one of `edits` (1 to 20 pairs) or `content`; optional `title`. Older versions are kept | `applyArtifactEdits`, `appendArtifactVersion` with `expectedVersion`. At most 50 versions |
 | `revoke_artifact_shares` | `artifacts:write` | yes | Revoke links by `shareIds` or by `artifactIds` (exactly one, 1 to 50); `{ revoked, notFound }` | `revokeArtifactShares` (soft revoke; the artifacts stay) |
-| `share_artifact` | `artifacts:share` | no | Public link for one artifact: `expiresInDays` 1 to 30 (required), optional `pinnedVersion`; returns `shareId`, `url`, `expiresAt`, `warnings`. Storage and bridge forced off, never indexed | `createArtifactShare` with `createdVia: 'mcp'`, `detectSharePii`, 10 creations a day per user (`MCP_ARTIFACT_SHARE_DAILY_LIMIT`), `artifacts.share` flag |
+| `share_artifact` | `artifacts:share` | no | Public link for one artifact: `expiresInDays` 1 to 30 (required), optional `pinnedVersion`; returns `shareId`, `url`, `expiresAt`, `warnings`. Storage and bridge forced off, never indexed | `createArtifactShare` with `createdVia: 'mcp'`, `detectSharePii`, the account share caps (10 new links in 24 hours, 25 active, `shared/utils/artifact-share-policy.ts`), `artifacts.share` flag |
 | `delete_artifacts` | `data:delete` | yes | Delete 1 to 20 artifacts with versions, links and viewer storage; `confirm: true` required; `{ deleted, held, notFound }`. Report rows survive, legal-hold artifacts are `held` | `deleteArtifacts` (`MCP_ARTIFACT_DELETE_MAX_IDS`), the delete limiter |
 
 Notes:
@@ -1520,8 +1521,8 @@ and the design is in `docs/connectors.md` and `docs/skills.md` (section 11).
      is required, 1 to 30), is always `noindex` (the `/artifacts` route
      rule, no switch), returns the link as `https://<host>/artifacts/<token>`, and has the viewer storage and the LLM bridge switched off
      (neither is an input);
-   - at most 10 links a day per user can be created over MCP, on top of the
-     10 active links per artifact;
+   - the account share caps apply (10 new links in 24 hours across the app
+     and MCP together, 25 active, and 10 active per artifact);
    - the deterministic personal-data detectors run on the shared version and
      their kinds are returned as `warnings` (the model-based check would spend
      the key, so it is skipped), and the tool description says that anyone

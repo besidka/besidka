@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '4537382805d6b504370911914291bfa92f3ddbc965ea965d112716f0e97e7828',
+    hash: '254fbfac5000f3cf9db7323c45ebb4591c5553f4b3829e7cb4a6305cdc244c94',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -60,10 +60,22 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'provisional. TIME ZONE (2026-11-28): one sentence says the '
       + 'browser\'s time zone goes with every message inside the instructions '
       + 'sent to the provider and is not stored; a minor clarification '
-      + '(owner, 2026-11-28).',
+      + '(owner, 2026-11-28). SAVED PROGRESS THROUGH LINKS (BES-506, '
+      + '2026-11-29): saving progress is no longer offered through a public '
+      + 'link (owner decision: shared artifacts are for showing), so the text '
+      + 'now says progress is saved only in your own artifacts and a link '
+      + 'viewer keeps state in page memory; a narrowing '
+      + 'of processing (no new purpose, recipient, transfer or retention), '
+      + 'drafted for the owner\'s review, with no LEGAL_NOTICES entry and no '
+      + 'consent version bump. VIEW-ONLY LINKS (BES-506, 2026-11-29, owner '
+      + 'decision): AI features are no longer offered through a public link '
+      + 'either, so the switch text is replaced by one line saying a public '
+      + 'link is view only; AI features run only in your own artifacts. The '
+      + 'link limits are stated (10 active per artifact, 25 per account, 10 '
+      + 'new in 24 hours). Narrowings, no LEGAL_NOTICES entry.',
   },
   'terms-of-use': {
-    hash: '9094d1ce24d1692ce6b6ae1935fdfd121a222b685b5c9be31ba90b5f290c226d',
+    hash: 'd58ed1c59e5e4e5a9c70216661c547d54d8b8e36bb9a2350e6c25051bcc2f81d',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Contact: support@besidka.com for help with the app, with a link '
@@ -94,10 +106,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'record, which is provisional. After review, Who I am and Contact '
       + 'say the privacy address covers everything except help with the '
       + 'app, which has the support address (a clarification of the '
-      + 'support text).',
+      + 'support text). BES-506 (2026-11-29): the two switches for link '
+      + 'viewers (saved progress, AI features) are gone, so the text says a '
+      + 'public link is view only and the promise about visitors\' AI '
+      + 'requests is removed; narrowings, no LEGAL_NOTICES entry.',
   },
   'cookie-policy': {
-    hash: '23698e9dfcd63b36e96015181acd14ee63db8d28cf75e09ea09993897450f58c',
+    hash: '8e1a4db8264d045a53141ab92ef48ea2e429754467f63b7800852f68e8a05809',
     classification: 'minor',
     note: 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
@@ -106,6 +121,8 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'cookie, purpose or recipient.'
       + ' Latest edit is spelling only (British variants changed to '
       + 'American English), with no change of meaning, so it adds no '
-      + 'new classification.',
+      + 'new classification. BES-506 (2026-11-29): the artifacts:share-return '
+      + 'sessionStorage row is removed because the sign-in return flow it '
+      + 'served is gone; a narrowing, no LEGAL_NOTICES entry.',
   },
 } as const satisfies Record<LegalDocumentId, LegalDocumentRevision>
