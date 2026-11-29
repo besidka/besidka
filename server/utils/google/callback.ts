@@ -1,6 +1,7 @@
 import { getQuery, getRequestHeader, sendRedirect } from 'nuxt/server'
 import type { RequestEvent } from 'nuxt/server'
 import { GOOGLE_BYO_RESULT_QUERY_KEY } from '#shared/utils/google-byo'
+import { GOOGLE_DRIVE_PICK_QUERY_KEY } from '#shared/utils/google-drive-pick'
 import {
   GOOGLE_CONNECT_DEFAULT_RETURN_PATH,
   GOOGLE_CONNECT_RESULT_QUERY_KEY,
@@ -17,7 +18,12 @@ import {
   GoogleConnectionError,
   startGoogleConnection,
 } from '~~/server/utils/google/connection'
-import { consumeGoogleOAuthState } from '~~/server/utils/google/oauth-state'
+import { completeGoogleDrivePick } from '~~/server/utils/google/drive-pick'
+import type { GoogleDrivePickCallbackResult } from '~~/server/utils/google/drive-pick'
+import {
+  consumeGoogleOAuthState,
+  isDrivePickState,
+} from '~~/server/utils/google/oauth-state'
 import { googleCallbackClientKey } from '~~/server/utils/google/route'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
@@ -46,6 +52,20 @@ function withResult(
   return `${url.pathname}${url.search}${url.hash}`
 }
 
+function withDrivePickResult(
+  returnTo: string,
+  result: GoogleDrivePickCallbackResult,
+): string {
+  const url = new URL(returnTo, URL_PARSE_BASE)
+
+  url.searchParams.set(
+    GOOGLE_DRIVE_PICK_QUERY_KEY,
+    result.kind === 'picked' ? result.pickId : result.kind,
+  )
+
+  return `${url.pathname}${url.search}`
+}
+
 /**
  * Google's redirect target for one client mode, after the route's own
  * gate. Always answers with a redirect to the checked return path plus
@@ -60,6 +80,10 @@ function withResult(
  * `prompt=consent` (a new state) instead of changing anything. Failures
  * count against a per-IP budget (a SHA-256 of the IP). The request path is
  * logged without its query (`server/plugins/evlog-request-observability.ts`).
+ * A redirect Picker state (`drive-pick`, BES-495) leaves for
+ * `completeGoogleDrivePick` right after the user and mode checks, before
+ * any connection logic, and answers `?google-drive-pick=<pick id>` or a
+ * fixed outcome (`canceled`, `other-account`, `error`) on its return path.
  */
 export async function handleGoogleOAuthCallback(
   event: RequestEvent,
@@ -123,6 +147,48 @@ export async function handleGoogleOAuthCallback(
     await recordCallbackFailure(kv, clientKey)
 
     return finish(defaultReturn, 'error', 'state-mode-mismatch')
+  }
+
+  if (isDrivePickState(oauthState)) {
+    let pickResult: GoogleDrivePickCallbackResult
+
+    try {
+      pickResult = await completeGoogleDrivePick({
+        db: useDb(),
+        kv,
+        oauthState,
+        query: {
+          code: queryString(query.code),
+          error: queryString(query.error),
+          pickedFileIds: query.picked_file_ids,
+        },
+        logger,
+      })
+    } catch {
+      pickResult = { kind: 'error', reason: 'pick-failed' }
+    }
+
+    if (pickResult.kind === 'error') {
+      await recordCallbackFailure(kv, clientKey)
+    }
+
+    logger.set({
+      attributes: {
+        googleDrivePick: {
+          step: 'callback',
+          outcome: pickResult.kind,
+          reason: pickResult.kind === 'picked' ? 'picked' : pickResult.reason,
+          count: pickResult.kind === 'picked' ? pickResult.count : 0,
+          accountCheck: pickResult.accountCheck ?? null,
+        },
+      },
+    })
+
+    return sendRedirect(
+      event,
+      withDrivePickResult(oauthState.returnTo, pickResult),
+      FOUND,
+    )
   }
 
   const googleError = queryString(query.error)

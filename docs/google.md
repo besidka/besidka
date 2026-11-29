@@ -55,9 +55,17 @@ note (section 21). Still open:
   and BES-478 (the own client opening to users, built; the rollout in the
   admin area is the owner's decision).
 - iOS Safari and installed PWA checks (sections 3 and 12.9). BES-483: the
-  Picker after a reconnect in the iOS PWA; the likely cause (a token without
-  `userinfo.profile`) is fixed and waits for the owner's check on production
-  (section 12.17).
+  Picker after a reconnect in the iOS PWA. The profile-scope cause was
+  refuted by the owner's check on 2026-11-29 (BES-495). Verified in the iOS
+  Simulator the same day: Google's frame first shows "Allow Google access to
+  your necessary cookies" in Safari and in the installed app, and after the
+  user taps Allow cookies the Picker lists files and a pick imports, also in
+  the installed app. The 20 s load timer used to close the Picker on that
+  screen; it now only shows the standard info message and leaves the Picker
+  open (section 12.17). A relaunch of the installed app took that access
+  away again, so iOS, iPadOS and Safari's WebKit now use Google's redirect
+  Picker, verified in the Simulator across a relaunch with no reconnect and
+  by the owner on his iPhone and macOS web app (section 12.18).
 - DECIDED (owner, 2026-11-28): no stricter injection mitigation for Always
   allow. The grant wins and users carry the risk (section 17.7).
 - A live check that Word, Excel and CSV exports work for created files
@@ -179,6 +187,9 @@ because on a preview the base URL points at the long-lived preview, which runs
 
 JavaScript origins are added only if question 2 above says the Picker needs
 Google Identity Services. After the merge the `pr-<n>` URI is removed.
+
+The redirect Picker (section 12.18) returns to the same
+`/api/v1/google/oauth/callback`, so it needs no new redirect URI.
 
 These URIs go on the client Drive actually uses: the dedicated Drive client
 (`NUXT_GOOGLE_DRIVE_CLIENT_ID`, `NUXT_GOOGLE_DRIVE_CLIENT_SECRET`) when it is
@@ -3211,6 +3222,9 @@ user), and the look of the chip and the toast on the preview.
 
 ### 12.17 The Picker after a reconnect (BES-483)
 
+On WebKit the frame Picker described here is replaced by Google's redirect
+Picker (section 12.18).
+
 **Symptom.** Production, iPhone, installed PWA, 2026-11-28. The Picker worked
 after the first connect. After a disconnect and a second connect it showed
 Google's page "Can't access your Google Account … allowing cookie access to
@@ -3263,7 +3277,8 @@ those 20 s either.
 So the owner's token was accepted (no 403), and the frame then fell back to a
 Google cookie session it could not have.
 
-**Cause, as far as it is known.** A Picker token without `userinfo.profile`
+**Cause, as far as it was known (REFUTED on 2026-11-29, see "Result of the
+owner's check" below).** A Picker token without `userinfo.profile`
 makes Google's frame fall back to the Google cookie session, which an iOS
 standalone web app never gives a third-party frame; with the profile scope the
 token alone is enough. This fits every observation above, but it is **NOT
@@ -3288,8 +3303,8 @@ by disconnecting, connecting again and opening the Picker in the iOS PWA.
   (z-index 1000 and 1001 in the Chromium run above), clear of the status bar
   and the right safe area; Escape on the document (ignored while an input
   method is composing, and not passed on to other Escape handlers); Google's
-  documented `Action.ERROR`; a failure of `setVisible`; and the existing 20 s
-  load and idle timers. Every way out also removes any `.picker-dialog-bg` or
+  documented `Action.ERROR`; a failure of `setVisible`; and the idle timer
+  (since 2026-11-29 the 20 s load timer no longer closes it, see below). Every way out also removes any `.picker-dialog-bg` or
   `.picker-dialog` node this pick added that `dispose()` left in the body
   (nodes that were there before the pick are kept); that WebKit's `dispose()`
   can leave nodes is NOT VERIFIED, the sweep is a safeguard. Escape pressed
@@ -3302,6 +3317,332 @@ message instead of the Picker on iOS, or Google's redirect picker, which
 Google documents only for desktop and mobile apps), and state that WebKit
 keeps for the frame across the revoke. The next step is a run in the iOS
 Simulator with Web Inspector on the frame.
+
+#### Result of the owner's check (2026-11-29, BES-495)
+
+**The hypothesis above is REFUTED.** Production Axiom (`besidka-prod`,
+read-only), after the owner's reconnect at 09:16:19Z on 2026-11-29 with four
+granted scopes, `userinfo.profile` among them:
+
+- three Picker tokens were issued (09:17:31, 09:19:33 and 09:21:44Z), and no
+  `POST /api/v1/google/drive/files` followed any of them: nothing was picked;
+- on 2026-11-28 two imports did succeed from an iPhone (21:58 and 21:59Z).
+  The user agent cannot tell Safari from the installed app, so it is unknown
+  whether those were in the installed app.
+
+So a token that carries `userinfo.profile` does not make the Picker work in
+the installed app. The `userinfo.profile` change of BES-483 stays (it is
+harmless and keeps the token independent of inherited scopes), but it is not
+the fix.
+
+**What Google documents** (read 2026-11-29):
+
+- Picker overview
+  (`developers.google.com/workspace/drive/picker/guides/overview`): says the
+  user must be signed in while accessing the Google Picker.
+- Web Picker guide
+  (`developers.google.com/workspace/drive/picker/guides/web-picker`): says
+  nothing about third-party cookies, Safari, Intelligent Tracking Prevention
+  or the Storage Access API.
+- Desktop and mobile Picker guide
+  (`developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker`):
+  describes the redirect Picker (`trigger_onepick=true`), a top-level page
+  navigation instead of an iframe. It is documented for desktop and mobile
+  apps only.
+
+**Simulator verification (2026-11-29).** Run in the iOS Simulator against the
+preview `pr-1171`, in the installed home-screen app and in Safari:
+
+- Google's frame first shows its own screen "Allow Google access to your
+  necessary cookies" with an "Allow cookies" button (the Storage Access API
+  prompt), in Safari and in the installed app.
+- After the user taps Allow cookies the Picker lists files, and a pick
+  imports, also in the installed app.
+- While that screen shows, Google's frame sends no `LOADED` callback. The old
+  20 s load timer therefore closed the Picker on the Allow screen, before most
+  users could tap the button.
+- "Can't access your Google Account", with no Allow button, means the frame
+  has storage access but there is no Google sign-in in that browser or app
+  (cookie jar). It also sends no callback.
+- Safari and the installed app have separate cookie jars. iOS copies Safari's
+  cookies once, when the app is added to the home screen.
+
+The earlier working inference in this section, that the installed app
+cannot share the Google sign-in and the Picker therefore cannot work there,
+was WRONG: the Picker works in the installed app once the user allows
+cookies and the app's own jar holds a Google sign-in. The fix for a missing
+sign-in is to sign in to Google inside the app, which the connect flow does
+(Disconnect, then Connect again in the app).
+
+**What Besidka does now.** `showPicker` never closes the Picker on its own
+because of a missing callback, in every context (installed iPhone app, per
+`isIosInstalledApp()` in `app/composables/ios-in-app-browser.ts`, and normal
+browsers):
+
+- When the 20 s load timer fires without `LOADED`, it shows the standard info
+  message (`useInfoMessage`, the same layer as every other message, at the
+  top) and leaves the Picker open. Only the user closes it: Besidka's close
+  button, Escape or Google's Cancel. Title: "Google Drive needs one more
+  step". Description in the installed app: "Google asks to allow cookies? Tap
+  Allow cookies. Google says it can't access your account? Disconnect Google
+  Drive on the Connectors page, then Connect it again in this app." In other
+  browsers: "Google asks to allow cookies? Tap Allow cookies. Google says it
+  can't access your account? Sign in to Google in this browser, then try
+  again." The message auto-dismisses after 10 s like every standard message
+  (the API offers no longer or sticky duration) and has its own close X.
+  It is dismissed on `LOADED` and on every exit of the Picker.
+- While the Picker is open `<html>` carries `js-google-picker-open`
+  (added before `setVisible`, removed in `finish` on every exit). One rule in
+  `main.css` raises `.js-messages` to `z-index: 1002` in that state, because
+  the message layer is `z-[70]` and Google's nodes sit at 1000
+  (`.picker-dialog-bg`) and 1001 (`.picker-dialog`), so the message would
+  otherwise render behind the Picker. Below `sm` the rule also moves the
+  message below the close button (`top` = the close button's safe-area top
+  plus 2.75rem), because the close button uses `z-[2147483647]` and would
+  cover the message's X on a full-width message. The layer is unchanged when
+  no Picker is open.
+- Besidka's close button before `LOADED` answers the same guidance:
+  `installed-app` in the installed app, `not-signed-in` in a browser, both
+  with message "Google Drive needs one more step" and the description above
+  as `why`. After `LOADED` a close is a plain `{ status: 'canceled' }` in
+  every context, which also removes the false "may not work" toast after a
+  working pick. Escape, Google's own Cancel, a pick, a Google error and the
+  15 minute idle timer (started on `LOADED`) are unchanged.
+
+The callers (`useGoogleDriveLibrary`, `useChatDriveFiles`) show `installed-app`
+with `useInfoMessage` and `not-signed-in` with `useErrorMessage`. Files picked
+in Safari are still copied into the user's Besidka files, so they show up in
+the file manager of the installed app (section 12.12).
+
+**NOT VERIFIED:**
+
+- whether `LOADED` arrives after the user taps Allow cookies (the Picker
+  listed files in the Simulator; the callback itself was not logged);
+- whether the user remembers the one-time Allow cookies choice across app
+  launches.
+
+**Google's redirect Picker is now built** behind a switch: see section
+12.18. The frame Picker described above stays for every browser outside
+WebKit and as the fallback when the owner sets the switch to `iframe`.
+
+### 12.18 Redirect Picker for WebKit (BES-495)
+
+**Why.** The frame Picker needs Google's cookies inside a third-party frame,
+which WebKit gives only through the Storage Access API. In the iOS
+Simulator on 2026-11-29 the installed home-screen app showed Google's "Allow
+cookies" screen, the Picker worked after the tap, and after the app was
+killed and opened again the frame showed "Can't access your Google Account"
+with no Allow button: WebKit grants storage access per page, and Google's
+frame does not ask again. It also failed on the owner's real iPhone and in a
+macOS Safari web app. Google's redirect Picker
+(`developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker`)
+is a top-level page on `drive.google.com` and needs no frame: an
+authorization URL with `scope=drive.file` only, `prompt=consent` and
+`trigger_onepick=true` opens it, and Google then redirects to the redirect
+URI with `code`, `scope` and `picked_file_ids` (comma-separated), or with
+`error` when the user cancels. It was verified on the preview with
+Besidka's web OAuth client, but Google documents it for desktop and mobile
+clients only, so the frame Picker is kept.
+
+**The switch.** Public runtime config `googlePickerMode`
+(`NUXT_PUBLIC_GOOGLE_PICKER_MODE`, default `auto`):
+
+| Value | Picker |
+|---|---|
+| `auto` | Redirect on every iOS and iPadOS browser and installed app (`isIosDevice`) and on Safari's WebKit elsewhere (`AppleWebKit/` without a `Chrome`, `Chromium`, `CriOS`, `Edg`, `EdgiOS`, `EdgA`, `Firefox`, `FxiOS` or `Android` token, so macOS Safari and Safari web apps), the frame Picker everywhere else |
+| `redirect` | Redirect everywhere |
+| `iframe` | The frame Picker everywhere (the state before BES-495) |
+
+`resolveGooglePickerMode` in `shared/utils/google-drive-pick.ts` decides;
+`readGooglePickerMode` in `app/composables/google-picker.ts` reads the
+switch and the user agent. The owner sets the value per environment.
+
+**The flow.**
+
+1. `useGooglePicker().pick()` keeps its signature and options and adds
+   `isReplyStreaming` and `onBeforeRedirect`. In redirect mode it refuses
+   while a reply is streaming (`reply-streaming`, "Wait until the reply
+   finishes, then pick from Google Drive."), runs the same status check as
+   the frame Picker, and calls
+   `POST /api/v1/google/drive/pick/start` with `{ returnTo, maxItems,
+   fileIds }`. `returnTo` is the current route path plus its plain query
+   parameters (`buildGoogleDrivePickReturnPath`, so a new chat keeps its
+   `projectId`) and must pass `isGoogleDrivePickReturnPath`: `/chats/` plus
+   segments of letters, digits, `_` and `-`, then at most five query
+   parameters with names and values of the same characters, at most 200
+   characters in all, so no scheme, host, `//`, backslash, dot segment,
+   encoded character or fragment. The link suggestions and "pick again"
+   pass their file ids, which become `file_ids`.
+2. The start route runs the gates of the Picker token route: the same-origin
+   write guard, a session, `google.drive`, the legal consent, an active
+   Besidka connection with `drive.file` (404 `google_not_connected`, 409
+   `google_reauthorize`), and a rate bucket of its own
+   (`google-drive-pick-rate-limit`, 10 a minute). It stores a single-use
+   state through `saveGoogleOAuthState` with `purpose: 'drive-pick'`, the
+   user, the PKCE verifier, the redirect URI, the return path, the
+   connection's row id, Google subject and email (encrypted, ten minutes,
+   like the connect flow) and answers `{ url }`. The URL
+   (`buildGoogleDrivePickUrl` in `server/utils/google/drive-pick.ts`) holds
+   `client_id`, `redirect_uri` (the existing
+   `/api/v1/google/oauth/callback` built from the request's public origin,
+   exactly like connect), `response_type=code`, `scope` = `drive.file` only,
+   `access_type=online`, `prompt=consent`, `trigger_onepick=true`, `state`,
+   PKCE S256, `login_hint` (the stored Google subject; never the email, like
+   every reconnect), `allow_multiple=true` when more than one file fits, and
+   `file_ids` when given. It never sends `include_granted_scopes` or
+   `access_type=offline`.
+3. Before the page leaves, the caller saves its draft (`onBeforeRedirect`):
+   `ChatInput` writes the composer's text and attached files under the
+   sessionStorage key `google-drive-pick-draft` for that chat path and the
+   signed-in user id, kept 15 minutes (`saveGoogleDrivePickDraft` in
+   `app/composables/google-drive-pick-return.ts`; sessionStorage because the
+   round trip is a top-level navigation in the same tab, like the OAuth
+   connect flow, so a shared browser or another tab never sees it; the draft
+   is restored only to the same user, and removed on sign-out, on account
+   deletion and on every app start without `?google-drive-pick=` through
+   the `google-drive-pick-draft-cleanup.client` plugin, which also removes
+   the localStorage entry earlier builds wrote), with `source` `composer`
+   or `library` (the file manager's Drive tab, which gets the context
+   through `GOOGLE_DRIVE_PICK_CONTEXT_KEY`). Then the whole page navigates to
+   Google (`navigateTo(url, { external: true })`) and `pick()` answers
+   `redirecting`, which callers ignore.
+4. Google redirects to Besidka's callback. `handleGoogleOAuthCallback`
+   checks the state as before (well formed, the per-IP failure budget,
+   unused, under ten minutes, the signed-in user, the client mode of the
+   path), and a `drive-pick` state then leaves for `completeGoogleDrivePick`
+   before any connection logic. The callback answers a redirect to the
+   return path with `?google-drive-pick=<value>`:
+
+   | Case | Value |
+   |---|---|
+   | Google sent `error` (a cancel) | `canceled` |
+   | No valid id left after the Drive id pattern, de-duplication and the cap of five | `canceled` |
+   | The account that picked is not the connected one | `other-account` |
+   | No code, the connection changed since the start (another row id or subject, or not active), the code exchange failed, the account check could not reach Google, an exception | `error` (counts against the failure budget) |
+   | Otherwise | a fresh pick id (43 base64url characters) |
+
+5. On return, `useGoogleDrivePickReturn` (called once, in `ChatInput`) is the
+   only reader of the parameter: it removes it with `router.replace` and
+   restores the draft for that path (text only when the composer is empty,
+   files merged by storage key). A pick id from the composer goes first to
+   `useChatDriveFiles().importPickResult`, which calls the result route and
+   feeds the results into the same attach path and progress chips as a
+   frame Picker pick (a file whose metadata could not be read shows as
+   "Google Drive file"), and the draft is restored after it: a Drive link
+   in the restored text then finds its file attached and is not probed by
+   the link detection again. A pick id from the Drive tab is copied into the
+   library with the tab's own messages (`reportDriveLibraryImport`) and the
+   file manager opens on the Google list (`useFilesModalHandoff`);
+   `canceled` shows nothing; `other-account` shows the warning "Pick the
+   files with the connected Google account" / "Google Drive is connected to
+   another Google account than the one you picked with."; `error` shows
+   "Google Drive files could not be picked".
+6. `POST /api/v1/google/drive/pick/result` with `{ pickId }` runs the gates
+   of the files import route (write guard, session, `google.drive`, the
+   import rate bucket, legal consent, `requireGoogleAccessToken`), reads the
+   pick (another user's pick is refused before it is deleted, the owner's
+   read deletes it, an entry older than ten minutes is refused), and imports
+   through `importDriveFiles` with `retryFreshPick: true` and the stored
+   Besidka connection's token: the `drive.file` grant belongs to the user
+   and the client, so it does not matter which device picked. It answers the
+   files route's `{ results }` plus `items` (id, name and type from the
+   Drive metadata the import already reads, through its `onMetadata`
+   option). An unknown, used or expired pick answers 404 "This Google Drive
+   pick has expired".
+
+   Single use is best effort: `consumeGoogleDrivePick` reads the KV entry and
+   then deletes it, and KV has no atomic get-and-delete, so the same user
+   submitting one pick id twice at the same moment could import its files
+   twice. Accepted: the files are the user's own, the import rate bucket
+   limits the repeats, and the storage allowance and file dedupe still
+   apply.
+
+**Guarantees.**
+
+- The stored connection is never created, updated or replaced by a pick: no
+  tokens, scopes, subject or status change, and nothing is revoked (a revoke
+  of the fresh token would end the whole grant of Besidka's client for the
+  user, connection included). The fresh access token from the code exchange
+  is used only for the account check and then dropped; it is never stored or
+  logged.
+- The account check (`checkGoogleDrivePickAccount`): first Google's
+  `tokeninfo` with the token in a POST form body (never in a URL). An
+  audience (`aud`, else `azp`) other than Besidka's client id is a mismatch,
+  and a `sub` is compared with the stored subject. When `tokeninfo` fails or
+  names no subject, Drive's `about.get?fields=user(permissionId,emailAddress)`
+  (bearer header) gives the email, compared with the stored email ignoring
+  case. Fails closed: when nothing can be compared the answer is
+  `other-account`; only a request that fails is `error`.
+- Purpose isolation: states saved before BES-495 have no `purpose` and are
+  read as a connection; an unknown purpose is refused; a pick state can only
+  be finished by Besidka's callback (its client mode is `besidka`, so the
+  bring-your-own callback refuses it), and a connect state never produces a
+  pick.
+- Logging: the callback path is logged without its query
+  (`QUERY_FREE_PATH_PREFIXES` in `server/plugins/evlog-request-observability.ts`
+  already covers `/api/v1/google/oauth/callback`, so `code`, `state` and
+  `picked_file_ids` never reach the wide event), and on every other path the
+  value of `google-drive-pick` is replaced with `redacted` (`toLoggedPath`),
+  so the page Google returns to never logs a pick id. The routes log only
+  `attributes.googleDrivePick: { step, outcome, reason, count }`, and the
+  callback adds `accountCheck` (`tokeninfo` or `about`, the request that
+  decided the account check), so the first live pick shows which leg
+  works.
+- A pick id is single use, bound to the user, and kept ten minutes
+  (`google:drive-pick:<pick id>` in KV, ids only).
+
+**Taps per pick.** Because `trigger_onepick` requires `prompt=consent`,
+Google shows its access screen on every pick: Allow access, then the file,
+then Insert (Select), plus Google's account chooser when several Google
+accounts are signed in and the hint does not settle it.
+
+**Cookie Policy.** The draft key `google-drive-pick-draft` has its own row
+(session storage, removed on return, sign-out or tab close, at most about 15
+minutes, never sent to the server). The revision is
+classified minor (no new purpose or recipient).
+
+**Verified on the preview (2026-11-29, iOS Simulator, iOS 27.2, pr-1171,
+the owner's Google account connected to the preview test account):**
+
+| Run | Result |
+|---|---|
+| Safari: Google Drive, Allow access, a Doc, Insert | back on `/chats/new`, Doc attached with the Drive badge |
+| Installed app: the same | Google opens in the app's in-app browser sheet, already signed in; back full screen, draft kept, Sheet attached after the import finished (the send button stays disabled until then) |
+| Installed app: quit, relaunch, pick again, no reconnect | consent screen again with no sign-in, picker, Insert, Doc attached, draft kept |
+| Installed app: close Google's sheet with its X | back on the composer, draft kept, nothing attached |
+| The same Doc picked in Safari, then in the installed app | one Besidka copy, reused (unchanged file) |
+| The copy read from a separate signed-in session | 200, same size; no Google call |
+
+So the live account check passed for a `drive.file`-only token, and a
+relaunch of the installed app no longer breaks picking: the Picker no
+longer depends on Storage Access, and the app's own Google cookie survives
+the relaunch. After a deploy, the installed app may run the previous bundle
+first and show "The app has been updated"; until Refresh it still opens the
+frame Picker.
+
+**Rollout.** The owner checked the redirect Picker on his own iPhone and
+macOS web app on the preview, and approved `auto` for production
+(2026-11-29): picking works across his accounts, and the full-page round
+trip is an accepted trade-off. Production sets no
+`NUXT_PUBLIC_GOOGLE_PICKER_MODE`, so the `auto` default in `nuxt.config.ts`
+applies; setting it to `iframe` rolls back without a code change.
+
+**Not carried across the round trip:** pasted-text chips, attached
+artifacts and tool settings (the draft holds the text and the attached
+files only); and the draft is restored only when Google sends the user back
+with the parameter, so Back from Google followed by a reload, or an expired
+state, leaves it unused until it expires.
+
+**NOT VERIFIED:**
+
+- which branch of the account check decided the live picks (`tokeninfo`
+  `sub` or the Drive email): preview logs are not in Axiom; if `tokeninfo`
+  gives no `sub`, a connection without a stored email answers
+  `other-account`;
+- the exact `error` value Google sends on cancel (every `error` is treated
+  as a cancel);
+- `resourceKey`: the redirect gives none, so a link-shared file that needs a
+  resource key may fail to import through the redirect Picker.
 
 ## 14. Gmail tools and Drive search (Gmail tools child, G-8)
 
@@ -4667,15 +5008,27 @@ made from other content can carry that text into your Drive."
 
 For a user who sees the Always allow note on the Drive panel, the note adds
 one line naming the missing condition for the picked-file tools
-(`GOOGLE_OWN_DRIVE_CLIENT_LINES`, from `ownDriveClient`): "Connect your own
-Google client with Drive access to always allow the tools for files you
-picked.", "Reconnect your own Google client to always allow the tools for
-files you picked.", "Give your own Google client Drive access to always allow
-the tools for files you picked.", "Your own Google client is on a different
-Google account than Besidka's Google Drive connection. Reconnect one of them
-with the same account.", or "Reconnect Google Drive to use your own Google
-client for the tools for files you picked." Users without the own-client flags see nothing new. The
-permissions are fetched again after a Google disconnect and after the own
+(`GOOGLE_OWN_DRIVE_CLIENT_LINES`, from `ownDriveClient`). Each line states
+the condition, its effect and the fix, in plain short sentences (BES-495):
+`no-own-client` "Your own Google client is not connected, so List the files
+you picked and Read a file you picked run on Besidka's Google app and ask
+every time. Connect your own client with Google Drive read access in API Keys
+→ Google."; `own-client-needs-reconnect` "Your own Google client needs to be
+connected again, so the tools for files you picked run on Besidka's Google app and ask
+every time. Reconnect it in API Keys → Google."; `no-drive-access` "Your own
+Google client is connected without Google Drive read access, so List the files
+you picked and Read a file you picked run on Besidka's Google app and ask
+every time. Use Add access below to give it Drive read access." (the state
+means the own connection is active without a Drive scope, and the panel's own
+client section, `google-detail-own-client-add-access`, then shows its Add
+access button for the user who sees the line); `other-account` "Your own
+Google client and Besidka's Google Drive connection use different Google
+accounts, so the tools for files you picked run on Besidka's Google app and
+ask every time. Both connections must use the same Google account: reconnect
+one of them."; `besidka-needs-reconnect` "Besidka's Google Drive connection is
+not active, so the tools for files you picked are not offered on your own
+client. Connect Google Drive again on this page." Users without the own-client flags see
+nothing new. The permissions are fetched again after a Google disconnect and after the own
 client is saved, deleted, connected or disconnected
 (`refreshGoogleToolPermissions`).
 `useGoogleToolPermissions`
@@ -6151,7 +6504,12 @@ unchanged.
   last project used and enabling an API in the wrong project produces the "API
   is not turned on" error. Then the "Google hasn't verified this app" warning,
   the 7-day expiry for a user who stayed in Testing and what to do (connect
-  again), and six failures. Links go only to `console.cloud.google.com` pages.
+  again), how to continue past the warning (check that the developer email is
+  the one set on the consent screen, tap Advanced, then "Go to your app name
+  (unsafe)", tick the access Besidka asks for on Google's next screen and press
+  Continue; Back to Safety cancels and connects nothing; test id
+  `google-byo-guide-unverified-steps`), and six failures. Links go only to
+  `console.cloud.google.com` pages.
 - **Personal mode first (2026-11-29).** Step 1 recommends a Personal mode
   project (links to the Personal mode console page and Google's help page);
   step 3 lists "Recommended: Personal mode" before the two External

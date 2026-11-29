@@ -35,8 +35,6 @@ function createShare(
     expiresAt: '2026-11-16T10:00:00.000Z',
     revokedAt: null,
     takedownAt: null,
-    storageAllowed: false,
-    bridgeAllowed: false,
     createdAt: '2026-11-09T10:00:00.000Z',
     status: 'active',
     ...overrides,
@@ -71,8 +69,6 @@ function routeFetch(options: RouteOptions = {}) {
         shareId: 'sh_new',
         url: LINK,
         pinnedVersion: (init.body?.pinnedVersion as number | null) ?? null,
-        storageAllowed: init.body?.storageAllowed as boolean,
-        bridgeAllowed: init.body?.bridgeAllowed as boolean,
       })
 
       return { share, url: LINK }
@@ -147,10 +143,10 @@ describe('Chat/Artifact/ShareModal.client', () => {
         'modal-bottom',
         'sm:modal-middle',
       ]))
-      expect((wrapper.get(byTestId('artifact-share-storage'))
-        .element as HTMLInputElement).checked).toBe(false)
-      expect((wrapper.get(byTestId('artifact-share-bridge'))
-        .element as HTMLInputElement).checked).toBe(false)
+      expect(wrapper.find(byTestId('artifact-share-storage')).exists())
+        .toBe(false)
+      expect(wrapper.find(byTestId('artifact-share-bridge')).exists())
+        .toBe(false)
       expect((wrapper.get(byTestId('artifact-share-version-latest'))
         .element as HTMLInputElement).checked).toBe(true)
       expect(wrapper.get(byTestId('artifact-share-version-pinned')).element
@@ -164,10 +160,8 @@ describe('Chat/Artifact/ShareModal.client', () => {
         .toBe('Private by default: only people who have the link can open '
           + 'it, and search engines never show it.')
       expect(wrapper.find('input[data-testid*="index"]').exists()).toBe(false)
-      expect(wrapper.text()).toContain('Let signed-in viewers save progress')
-      expect(wrapper.text()).toContain(
-        'Let signed-in viewers use AI features on their own key',
-      )
+      expect(wrapper.text()).not.toContain('save progress')
+      expect(wrapper.text()).not.toContain('AI features')
     })
 
   it('warns about personal data before creating', async () => {
@@ -198,15 +192,12 @@ describe('Chat/Artifact/ShareModal.client', () => {
     await wrapper.get(byTestId('artifact-share-duration')).setValue('month')
     await wrapper.get(byTestId('artifact-share-version-pinned'))
       .setValue(true)
-    await wrapper.get(byTestId('artifact-share-storage')).setValue(true)
     await wrapper.get(byTestId('artifact-share-form')).trigger('submit')
     await flushPromises()
 
     expect(requestsTo(BASE, 'POST')[0]![1].body).toEqual({
       duration: 'month',
       pinnedVersion: 4,
-      storageAllowed: true,
-      bridgeAllowed: false,
     })
     expect((wrapper.get(byTestId('artifact-share-link-input'))
       .element as HTMLInputElement).value).toBe(LINK)

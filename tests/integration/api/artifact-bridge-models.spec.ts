@@ -29,6 +29,11 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
   return await publicIdMockFactory()
 })
 
+vi.mock('~~/server/utils/encryption', () => ({
+  useEncryptText: async (plain: string) => `enc:${plain}`,
+  useDecryptText: async (encrypted: string) => encrypted.slice(4),
+}))
+
 vi.mock('~~/server/utils/features/guards', () => ({
   requireFeature: mocks.requireFeature,
 }))
@@ -39,6 +44,9 @@ vi.mock('~~/server/utils/logging/request-logger', () => ({
 
 const { createArtifact, decodeArtifactId } = await import(
   '~~/server/utils/artifacts/store'
+)
+const { createArtifactShare } = await import(
+  '~~/server/utils/artifacts/shares'
 )
 
 const GRANTED_TRANSFERS = createGrantedLegalConsentRecord()
@@ -194,6 +202,39 @@ describe('artifact bridge models API', () => {
 
         await seedKey(testDb.db, strangerId, 'openai')
         mocks.sessionUserId = strangerId
+
+        await expect(read()).rejects.toMatchObject({ status: 404 })
+      })
+
+    it('answers 404 for a stranger holding a valid public link token',
+      async () => {
+        await startAs({}, ['openai'])
+
+        const created = await createArtifactShare({
+          db: testDb.db,
+          userId: ownerId,
+          artifactId,
+          expiresAt: null,
+          pinnedVersion: null,
+          createdVia: 'ui',
+          baseUrl: 'https://besidka.test',
+        })
+        const strangerId = await seedUser(testDb.db)
+
+        await seedKey(testDb.db, strangerId, 'openai')
+        mocks.sessionUserId = strangerId
+        vi.stubGlobal('getRequestHeader', (
+          _event: unknown,
+          name: string,
+        ) => {
+          if (name === 'content-length') {
+            return '100'
+          }
+
+          return name === 'x-besidka-artifact-share'
+            ? created.token
+            : undefined
+        })
 
         await expect(read()).rejects.toMatchObject({ status: 404 })
       })

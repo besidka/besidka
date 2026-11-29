@@ -101,7 +101,7 @@ function importedFile(storageKey = 'copy-1.md') {
 function createSubject(
   attached: unknown[] = [],
   scope?: EffectScope,
-  options: { isAvailable?: () => boolean } = {},
+  options: Parameters<typeof useChatDriveFiles>[2] = {},
 ) {
   const attachedFiles = shallowRef(attached) as never
   const attach = vi.fn((files: unknown[]) => files.length)
@@ -171,6 +171,110 @@ describe('useChatDriveFiles', () => {
       checkingConnection.value = false
     })
 
+  describe('redirect Picker', () => {
+    const PICK_ID = 'q'.repeat(43)
+
+    it('passes the reply state and saves the composer draft on redirect',
+      async () => {
+        const saveDraft = vi.fn()
+
+        mocks.pick.mockImplementation(async (pickOptions: {
+          onBeforeRedirect?: () => void
+        }) => {
+          pickOptions.onBeforeRedirect?.()
+
+          return { status: 'redirecting' }
+        })
+
+        const { subject, attach } = createSubject([], undefined, {
+          pickContext: { isReplyStreaming: () => true, saveDraft },
+        })
+
+        await subject.attachFromDrive()
+
+        expect(mocks.pick).toHaveBeenCalledWith(
+          expect.objectContaining({ isReplyStreaming: true }),
+        )
+        expect(saveDraft).toHaveBeenCalledWith('composer')
+        expect(attach).not.toHaveBeenCalled()
+        expect(mocks.error).not.toHaveBeenCalled()
+        expect(mocks.fetch).not.toHaveBeenCalledWith(
+          '/api/v1/google/drive/files',
+          expect.anything(),
+        )
+      })
+
+    it('shows the streaming refusal like any other failure', async () => {
+      mocks.pick.mockResolvedValue({
+        status: 'error',
+        code: 'reply-streaming',
+        message: 'Wait until the reply finishes, then pick from Google Drive.',
+      })
+
+      const { subject } = createSubject()
+
+      await subject.attachFromDrive()
+
+      expect(mocks.error).toHaveBeenCalledWith(
+        'Wait until the reply finishes, then pick from Google Drive.',
+        undefined,
+      )
+    })
+
+    it('copies a finished pick and attaches the copies', async () => {
+      mocks.fetch.mockResolvedValue({
+        results: [
+          { id: PICKED.id, status: 'imported', file: importedFile() },
+          {
+            id: 'drive-file-2-bbbbbbbbbbbb',
+            status: 'failed',
+            code: 'too_large',
+            reason: 'The file is too large',
+          },
+        ],
+        items: [
+          { id: PICKED.id, name: 'Plan', mimeType: PICKED.mimeType },
+        ],
+      })
+
+      const { subject, attach } = createSubject()
+
+      await subject.importPickResult(PICK_ID)
+
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        '/api/v1/google/drive/pick/result',
+        { method: 'POST', body: { pickId: PICK_ID } },
+      )
+      expect(attach).toHaveBeenCalledWith([
+        expect.objectContaining({ storageKey: 'copy-1.md' }),
+      ])
+      expect(subject.driveImports.value).toEqual([
+        expect.objectContaining({
+          id: 'drive-file-2-bbbbbbbbbbbb',
+          name: 'Google Drive file',
+          status: 'failed',
+          error: 'The file is too large',
+        }),
+      ])
+      expect(subject.isDriveBusy.value).toBe(false)
+    })
+
+    it('reports an expired pick', async () => {
+      mocks.fetch.mockRejectedValue(Object.assign(new Error('Expired'), {
+        status: 404,
+        data: { message: 'This Google Drive pick has expired' },
+      }))
+
+      const { subject, attach } = createSubject()
+
+      await subject.importPickResult(PICK_ID)
+
+      expect(mocks.error).toHaveBeenCalledTimes(1)
+      expect(attach).not.toHaveBeenCalled()
+      expect(subject.isDriveBusy.value).toBe(false)
+    })
+  })
+
   it('copies the picked file and attaches it like an upload', async () => {
     const { subject, attach } = createSubject()
 
@@ -205,7 +309,9 @@ describe('useChatDriveFiles', () => {
 
       await subject.attachFromDrive()
 
-      expect(mocks.pick).toHaveBeenCalledWith({ maxItems: 2 })
+      expect(mocks.pick).toHaveBeenCalledWith(
+        expect.objectContaining({ maxItems: 2 }),
+      )
     })
 
   it('refuses to open the picker when the message is full', async () => {
@@ -329,6 +435,28 @@ describe('useChatDriveFiles', () => {
       expect(mocks.navigateTo).not.toHaveBeenCalled()
     })
 
+  it('shows the installed app result as information, not an error',
+    async () => {
+      mocks.pick.mockResolvedValue({
+        status: 'error',
+        code: 'installed-app',
+        message: 'Google Drive\'s picker may not work in the installed app',
+        why: 'Open besidka.com in Safari.',
+      })
+
+      const { subject } = createSubject()
+
+      await subject.attachFromDrive()
+
+      expect(mocks.info).toHaveBeenCalledWith(
+        'Google Drive\'s picker may not work in the installed app',
+        'Open besidka.com in Safari.',
+      )
+      expect(mocks.error).not.toHaveBeenCalled()
+      expect(mocks.confirm).not.toHaveBeenCalled()
+      expect(mocks.navigateTo).not.toHaveBeenCalled()
+    })
+
   it('warns about a file Drive refused to share', async () => {
     mocks.pick.mockResolvedValue({
       status: 'picked',
@@ -425,10 +553,10 @@ describe('useChatDriveFiles', () => {
 
       await subject.pickAgain(PICKED.id)
 
-      expect(mocks.pick).toHaveBeenCalledWith({
+      expect(mocks.pick).toHaveBeenCalledWith(expect.objectContaining({
         maxItems: 5,
         fileIds: [PICKED.id],
-      })
+      }))
       expect(attach).toHaveBeenCalledWith([
         expect.objectContaining({ storageKey: 'copy-1.md' }),
       ])
@@ -1255,10 +1383,10 @@ describe('useChatDriveFiles', () => {
 
       await subject.acceptAllLinkSuggestions()
 
-      expect(mocks.pick).toHaveBeenCalledWith({
+      expect(mocks.pick).toHaveBeenCalledWith(expect.objectContaining({
         maxItems: 5,
         fileIds: [LINK_ID, SECOND_ID],
-      })
+      }))
 
       subject.dismissAllLinkSuggestions()
 
@@ -1332,10 +1460,10 @@ describe('useChatDriveFiles', () => {
       })
       await subject.acceptLinkSuggestion(LINK_ID)
 
-      expect(mocks.pick).toHaveBeenCalledWith({
+      expect(mocks.pick).toHaveBeenCalledWith(expect.objectContaining({
         maxItems: 5,
         fileIds: [LINK_ID],
-      })
+      }))
       expect(subject.linkSuggestions.value).toEqual([])
     })
 

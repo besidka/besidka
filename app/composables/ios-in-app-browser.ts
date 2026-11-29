@@ -62,3 +62,11 @@ export function isExternalBrowserContext(): boolean {
 
   return !isStandaloneDisplay()
 }
+
+export function isIosInstalledApp(): boolean {
+  if (!import.meta.client) {
+    return false
+  }
+
+  return isIosDevice(navigator.userAgent) && isStandaloneDisplay()
+}

@@ -22,7 +22,6 @@ const ARTIFACT_CONTENT = [
 const SHARE_TOKEN = 'e2eShareToken_0123456789abcdefghijklmnopqrs'
 const SHARE_ID = 'sh_e2e1'
 const SHARE_PATH = `/artifacts/${SHARE_TOKEN}`
-const SHARE_RETURN_STORAGE_KEY = 'artifacts:share-return'
 const SHARE_HEADER = 'x-besidka-artifact-share'
 const TURNSTILE_TOKEN = 'e2e-turnstile-token'
 const CREATED_AT = '2026-11-09T10:00:00.000Z'
@@ -191,8 +190,6 @@ function shareSummary(baseUrl: string, state: ShareState) {
     expiresAt: '2026-11-16T10:00:00.000Z',
     revokedAt: state.revoked ? CREATED_AT : null,
     takedownAt: null,
-    storageAllowed: false,
-    bridgeAllowed: false,
     createdAt: CREATED_AT,
     status: state.revoked ? 'revoked' : 'active',
   }
@@ -315,7 +312,6 @@ async function mockViewerRoutes(
       content: ARTIFACT_CONTENT,
       createdAt: CREATED_AT,
       expiresAt: '2026-11-16T10:00:00.000Z',
-      capabilities: { storageAllowed: true, bridgeAllowed: true },
     })
   })
   await context.route(
@@ -390,7 +386,7 @@ test('owner shares an artifact, a signed-out viewer reports it, and a '
     .toHaveText('Anyone with the link can see this artifact. Viewers can '
       + 'report it.')
   await expect(page.getByTestId('artifact-share-pii-reminder')).toBeVisible()
-  await page.getByTestId('artifact-share-storage').check()
+  await expect(page.getByTestId('artifact-share-storage')).toHaveCount(0)
   await page.getByTestId('artifact-share-create').click()
 
   const linkInput = page.getByTestId('artifact-share-link-input')
@@ -426,7 +422,7 @@ test('owner shares an artifact, a signed-out viewer reports it, and a '
   await expect(banner).toContainText(
     'Never enter passwords or payment details here.',
   )
-  await expect(viewer.getByTestId('artifact-share-sign-in')).toBeVisible()
+  await expect(viewer.getByTestId('artifact-share-sign-in')).toHaveCount(0)
   await expect(viewer.locator('meta[name="robots"]'))
     .toHaveAttribute('content', 'noindex, nofollow')
   await expect(viewer.locator('meta[name="ai-generated"]'))
@@ -465,21 +461,12 @@ test('owner shares an artifact, a signed-out viewer reports it, and a '
   await expect(viewer.getByTestId('artifact-share-report')).toBeFocused()
   expect(viewerRequests.storageOrBridge).toEqual([])
 
-  await viewer.getByTestId('artifact-share-sign-in').locator('a').click()
-  await expect(viewer).toHaveURL(
-    /\/signin\?next=(%2F|\/)artifacts(%2F|\/)return$/,
-  )
-  expect(await viewer.evaluate((key) => {
-    return window.sessionStorage.getItem(key)
-  }, SHARE_RETURN_STORAGE_KEY)).toBe(SHARE_TOKEN)
-
   await viewer.goto('/artifacts/return')
   await waitForHydration(viewer)
-  await expect(viewer).toHaveURL(new RegExp(`/artifacts/${SHARE_TOKEN}$`))
+  await expect(viewer.getByTestId('artifact-share-not-found')).toBeVisible()
+  await viewer.goto(SHARE_PATH)
+  await waitForHydration(viewer)
   await expect(viewer.getByTestId('artifact-share-banner')).toBeVisible()
-  expect(await viewer.evaluate((key) => {
-    return window.sessionStorage.getItem(key)
-  }, SHARE_RETURN_STORAGE_KEY)).toBeNull()
 
   await page.getByTestId('artifact-share-revoke').click()
   await page.getByTestId('confirmation-action-0').click()

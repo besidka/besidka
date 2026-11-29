@@ -251,6 +251,21 @@ describe('useAuth shared-device cleanup', () => {
     expect(localStorage.getItem('settings_reasoning_level')).toBeNull()
   })
 
+  it('clears the Google Drive pick draft on sign-out', async () => {
+    sessionStorage.setItem('google-drive-pick-draft', '{}')
+    localStorage.setItem('google-drive-pick-draft', '{}')
+    signOutMock.mockImplementation(async (options: {
+      fetchOptions: { onSuccess: () => Promise<void> }
+    }) => {
+      await options.fetchOptions.onSuccess()
+    })
+
+    await useAuth().signOut()
+
+    expect(sessionStorage.getItem('google-drive-pick-draft')).toBeNull()
+    expect(localStorage.getItem('google-drive-pick-draft')).toBeNull()
+  })
+
   it('drops the cached Besidka tool permissions on sign-out', async () => {
     const cached = useNuxtData(BESIDKA_TOOL_PERMISSIONS_KEY)
 

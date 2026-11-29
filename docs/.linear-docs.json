@@ -4,6 +4,7 @@
   "documents": {
     "agent-readiness.md": "51163c1c-a500-4674-84a9-dfcb18a41000",
     "agentic-capabilities-roadmap.md": "2a199bc4-50da-40d7-befa-d42ec44d34b2",
+    "ai-search-for-agents.md": "a5771512-a3e7-40aa-8717-ce991bd23e3c",
     "analytics-utm.md": "72fee1a4-c50b-4466-a192-c58196bd14a2",
     "artifacts-runtime.md": "12fd96c3-d554-4176-8864-e5419c088693",
     "artifacts.md": "b5d844cb-f323-4591-b39f-0d8ba84dad1c",
@@ -62,7 +63,8 @@
     "gateway-restoration-and-search-providers-plan.md": "fd92ef14-2352-4532-9870-f35932bae6f3",
     "google.md": [
       "8a582459-bc08-4c63-891e-19e98da18fda",
-      "ad395e08-0e1b-4005-94d9-a6be78246260"
+      "ad395e08-0e1b-4005-94d9-a6be78246260",
+      "342f723f-274e-4eb5-bbb0-2bc45d5ab5b1"
     ],
     "history/chats.md": "b3b7b14d-5210-462b-89c3-048c425ae79a",
     "history/content-search.md": "349e3b83-0e89-4507-a473-756df188c02e",
@@ -125,6 +127,7 @@
     "session-401-recovery.md": "db21fd0b-1b22-4fff-8589-273960650a2e",
     "skills.md": "3f2a672f-e47d-4475-aad0-2d6f615f2c59",
     "stacked-prs.md": "d8759281-2101-467f-a3fe-08c6e7c60fed",
+    "static-page-cache.md": "d5007a5b-1dc5-44aa-8d04-ca7521a2f453",
     "storage.md": "e21f3575-4920-4c58-a9d6-5b9ad9f39f56",
     "test-optimization.md": "3cd2bdf5-633a-4626-9831-d312002d663f",
     "ui/semantic-colors.md": "64fabd30-3465-4d75-b756-a0737f4f7137",

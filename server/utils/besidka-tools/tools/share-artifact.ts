@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ARTIFACT_MAX_VERSIONS } from '#shared/utils/artifacts'
-import { MCP_ARTIFACT_SHARE_DAILY_LIMIT } from '~~/config/mcp-server'
+import { ARTIFACT_SHARE_CREATE_LIMIT } from '#shared/utils/artifact-share-policy'
 import { buildMcpArtifactContext } from '~~/server/utils/mcp/private/artifact-context'
 import {
   MCP_ARTIFACT_ID_MAX_CHARS,
@@ -45,7 +45,7 @@ export const shareArtifactBesidkaTool = defineBesidkaTool({
     + 'expires after the days you give (at most 30), is never indexed by '
     + 'search engines, does not let visitors save progress or use AI '
     + 'features, and shows in your link list as created by this app. At '
-    + `most ${MCP_ARTIFACT_SHARE_DAILY_LIMIT.max} links a day can be `
+    + `most ${ARTIFACT_SHARE_CREATE_LIMIT.max} links a day can be `
     + 'created through connected apps, and an artifact can have 10 active '
     + 'links. The result lists warnings when the shared version seems to '
     + 'contain emails, phone numbers or similar identifiers. Only share '

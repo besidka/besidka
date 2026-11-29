@@ -19,11 +19,14 @@ import { createMemoryBlobStore } from '../../setup/helpers/artifacts-store'
 import type { MemoryBlobStore } from '../../setup/helpers/artifacts-store'
 
 const mocks = vi.hoisted(() => ({
+  env: {} as Record<string, unknown>,
   featureActive: true,
   requireFeature: vi.fn(),
   logger: { set: vi.fn() },
   sessionUserId: 0,
 }))
+
+vi.mock('cloudflare:workers', () => ({ env: mocks.env }))
 
 vi.mock('~~/server/utils/custom-db-types', async () => {
   const { publicIdMockFactory } = await import(
@@ -32,6 +35,11 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
 
   return await publicIdMockFactory()
 })
+
+vi.mock('~~/server/utils/encryption', () => ({
+  useEncryptText: async (plain: string) => `enc:${plain}`,
+  useDecryptText: async (encrypted: string) => encrypted.slice(4),
+}))
 
 vi.mock('~~/server/utils/features/guards', () => ({
   requireFeature: mocks.requireFeature,
@@ -43,6 +51,9 @@ vi.mock('~~/server/utils/logging/request-logger', () => ({
 
 const { createArtifact, decodeArtifactId } = await import(
   '~~/server/utils/artifacts/store'
+)
+const { createArtifactShare } = await import(
+  '~~/server/utils/artifacts/shares'
 )
 const { serializeArtifactStorageValue } = await import(
   '~~/server/utils/artifacts/viewer-storage'
@@ -105,10 +116,26 @@ const SERIALIZED_QUOTES_BYTES = 2
 const MAX_VALUE_STRING_BYTES
   = ARTIFACT_STORAGE_MAX_VALUE_BYTES - SERIALIZED_QUOTES_BYTES
 
+function createCountingLimiter(max: number = ARTIFACT_STORAGE_WRITE_LIMIT.max) {
+  const counts = new Map<string, number>()
+
+  return {
+    counts,
+    limit: vi.fn(async ({ key }: { key: string }) => {
+      const count = (counts.get(key) ?? 0) + 1
+
+      counts.set(key, count)
+
+      return { success: count <= max }
+    }),
+  }
+}
+
 describe('artifact viewer storage API', () => {
   let testDb: MemoryExtractionTestDb
   let blobStore: MemoryBlobStore
   let kv: ReturnType<typeof createMemoryKv>
+  let limiter: ReturnType<typeof createCountingLimiter>
   let ownerId: number
   let strangerId: number
   let artifactId: string
@@ -133,6 +160,8 @@ describe('artifact viewer storage API', () => {
 
     vi.stubGlobal('useDb', () => testDb.db)
     vi.stubGlobal('useKV', () => kv)
+    limiter = createCountingLimiter()
+    mocks.env.ARTIFACT_STORAGE_RATE_LIMITER = limiter
     vi.stubGlobal('useUserSession', async () => {
       return mocks.sessionUserId
         ? { user: { id: String(mocks.sessionUserId) } }
@@ -699,17 +728,7 @@ describe('artifact viewer storage API', () => {
       artifact: number = internalId,
       count: number = ARTIFACT_STORAGE_WRITE_LIMIT.max,
     ) {
-      const now = Date.now()
-
-      kv.entries.set(
-        `artifact-storage:${viewerUserId}:${artifact}`,
-        JSON.stringify({
-          key: `${viewerUserId}:${artifact}`,
-          count,
-          lastRequest: now,
-          windowStart: now,
-        }),
-      )
+      limiter.counts.set(`${viewerUserId}:${artifact}`, count)
     }
 
     it('answers 429 with Retry-After on the 121st save in a minute',
@@ -726,13 +745,8 @@ describe('artifact viewer storage API', () => {
           status: 429,
           message: 'Too many saves',
         })
-
-        const retryAfter = Number(event.res.headers.get('Retry-After'))
-
-        expect(retryAfter).toBeGreaterThanOrEqual(1)
-        expect(retryAfter).toBeLessThanOrEqual(
-          ARTIFACT_STORAGE_WRITE_LIMIT.window,
-        )
+        expect(Number(event.res.headers.get('Retry-After')))
+          .toBe(ARTIFACT_STORAGE_WRITE_LIMIT.window)
         await expect(readRows(ownerId)).resolves.toHaveLength(0)
       })
 
@@ -744,16 +758,15 @@ describe('artifact viewer storage API', () => {
       await expect(put('score', 2)).rejects.toMatchObject({ status: 429 })
     })
 
-    it('counts every save through the shared KV limiter', async () => {
-      await put('first', 1)
-      await put('second', 2)
+    it('counts every save through the binding and never writes KV',
+      async () => {
+        await put('first', 1)
+        await put('second', 2)
 
-      const stored = JSON.parse(
-        kv.entries.get(`artifact-storage:${ownerId}:${internalId}`)!,
-      )
-
-      expect(stored.count).toBe(2)
-    })
+        expect(limiter.counts.get(`${ownerId}:${internalId}`)).toBe(2)
+        expect(kv.put).not.toHaveBeenCalled()
+        expect(kv.entries.size).toBe(0)
+      })
 
     it('limits delete and reset too', async () => {
       exhaustLimit()
@@ -767,6 +780,7 @@ describe('artifact viewer storage API', () => {
       exhaustLimit()
 
       await expect(call('list')).resolves.toBeDefined()
+      expect(limiter.limit).not.toHaveBeenCalled()
     })
 
     it('limits each viewer and artifact on their own', async () => {
@@ -836,28 +850,18 @@ describe('artifact viewer storage API', () => {
 
       await put('score', 1)
 
-      const stored = JSON.parse(
-        kv.entries.get(`artifact-storage:${ownerId}:${internalId}`)!,
-      )
-
-      expect(stored.count).toBe(1)
-      expect(kv.put.mock.invocationCallOrder[0])
+      expect(limiter.counts.get(`${ownerId}:${internalId}`)).toBe(1)
+      expect(limiter.limit.mock.invocationCallOrder[0])
         .toBeLessThan(readBody.mock.invocationCallOrder[0]!)
     })
 
     it('answers 429 without reading the body when the limit is used up',
       async () => {
-        const now = Date.now()
         const readBody = vi.fn()
 
-        kv.entries.set(
-          `artifact-storage:${ownerId}:${internalId}`,
-          JSON.stringify({
-            key: `${ownerId}:${internalId}`,
-            count: ARTIFACT_STORAGE_WRITE_LIMIT.max,
-            lastRequest: now,
-            windowStart: now,
-          }),
+        limiter.counts.set(
+          `${ownerId}:${internalId}`,
+          ARTIFACT_STORAGE_WRITE_LIMIT.max,
         )
         vi.stubGlobal('readValidatedBody', readBody)
 
@@ -871,83 +875,78 @@ describe('artifact viewer storage API', () => {
 
         await expect(put('score', 1)).rejects.toMatchObject({ status: 413 })
 
-        expect(kv.put).not.toHaveBeenCalled()
+        expect(limiter.limit).not.toHaveBeenCalled()
       })
   })
 
   describe('write limiter failure', () => {
-    it('saves the value when the KV counter write fails', async () => {
-      kv.put.mockRejectedValue(new Error('KV PUT failed: 429 Too Many'))
+    function breakLimiter(exception: unknown) {
+      mocks.env.ARTIFACT_STORAGE_RATE_LIMITER = {
+        limit: async () => {
+          throw exception
+        },
+      }
+    }
+
+    it('saves the value when the binding throws', async () => {
+      breakLimiter(new Error('binding failed'))
 
       const { result } = await put('score', 3)
 
       expect(result).toEqual({ keys: 1, bytes: 1 })
       await expect(readRows(ownerId)).resolves.toHaveLength(1)
-    })
-
-    it('notes the skipped limit on the request logger', async () => {
-      kv.put.mockRejectedValue(new Error('KV PUT failed: 429 Too Many'))
-
-      await put('score', 3)
-
       expect(mocks.logger.set).toHaveBeenCalledWith({
         attributes: {
           artifacts: {
-            storageRateLimit: { skipped: 'kv-error', error: 'Error' },
-          },
-        },
-      })
-    })
-
-    it('saves the value when the KV counter read fails', async () => {
-      kv.get.mockRejectedValue(new TypeError('KV GET failed'))
-
-      const { result } = await put('score', 3)
-
-      expect(result.keys).toBe(1)
-      expect(mocks.logger.set).toHaveBeenCalledWith({
-        attributes: {
-          artifacts: {
-            storageRateLimit: { skipped: 'kv-error', error: 'TypeError' },
+            storageRateLimit: { skipped: 'limiter-error', error: 'Error' },
           },
         },
       })
     })
 
     it('names an unknown thrown value as unknown', async () => {
-      kv.put.mockRejectedValue('boom')
+      breakLimiter('boom')
 
       await put('score', 3)
 
       expect(mocks.logger.set).toHaveBeenCalledWith({
         attributes: {
           artifacts: {
-            storageRateLimit: { skipped: 'kv-error', error: 'unknown' },
+            storageRateLimit: { skipped: 'limiter-error', error: 'unknown' },
           },
         },
       })
     })
 
-    it('lets delete and reset go ahead when the KV counter fails',
+    it('saves the value and notes it when the binding is missing',
       async () => {
-        await put('score', 1)
-        kv.put.mockRejectedValue(new Error('KV PUT failed'))
+        Reflect.deleteProperty(mocks.env, 'ARTIFACT_STORAGE_RATE_LIMITER')
 
-        await expect(call('remove', { key: 'score' }))
-          .resolves.toMatchObject({ result: { keys: 0, bytes: 0 } })
-        await expect(call('reset')).resolves.toBeDefined()
+        const { result } = await put('score', 3)
+
+        expect(result.keys).toBe(1)
         expect(mocks.logger.set).toHaveBeenCalledWith({
           attributes: {
             artifacts: {
-              storageRateLimit: { skipped: 'kv-error', error: 'Error' },
+              storageRateLimit: { skipped: 'binding-unavailable' },
             },
           },
         })
       })
 
+    it('lets delete and reset go ahead when the binding fails',
+      async () => {
+        await put('score', 1)
+        breakLimiter(new Error('binding failed'))
+
+        await expect(call('remove', { key: 'score' }))
+          .resolves.toMatchObject({ result: { keys: 0, bytes: 0 } })
+        await expect(call('reset')).resolves.toBeDefined()
+      })
+
     it('still enforces the byte and key caps while the limiter is down',
       async () => {
-        kv.put.mockRejectedValue(new Error('KV PUT failed'))
+        breakLimiter(new Error('binding failed'))
         await seedRows(ownerId, ARTIFACT_STORAGE_MAX_KEYS)
 
         await expect(put('one-more', 1)).rejects.toMatchObject({
@@ -1129,7 +1128,7 @@ describe('artifact viewer storage API', () => {
         }
       })
 
-    it('does not read the share header for an owner', async () => {
+    it('never reads the share header on a storage route', async () => {
       const readHeader = vi.fn((_event: unknown, name: string) => {
         return name === 'content-length' ? '100' : 'some-token'
       })
@@ -1137,10 +1136,60 @@ describe('artifact viewer storage API', () => {
       vi.stubGlobal('getRequestHeader', readHeader)
 
       await expect(put('score', 1)).resolves.toBeDefined()
-      expect(readHeader).toHaveBeenCalledWith(
+      expect(readHeader).not.toHaveBeenCalledWith(
         expect.anything(),
         'x-besidka-artifact-share',
       )
+    })
+  })
+
+  describe('through a public link (BES-506)', () => {
+    async function openLinkAsStranger(): Promise<void> {
+      const created = await createArtifactShare({
+        db: testDb.db,
+        userId: ownerId,
+        artifactId,
+        expiresAt: null,
+        pinnedVersion: null,
+        createdVia: 'ui',
+        baseUrl: 'https://besidka.test',
+      })
+
+      testDb.sqlite.prepare('update artifact_shares set storage_allowed = 1')
+        .run()
+      mocks.sessionUserId = strangerId
+      vi.stubGlobal('getRequestHeader', (_event: unknown, name: string) => {
+        if (name === 'content-length') {
+          return '100'
+        }
+
+        return name === 'x-besidka-artifact-share' ? created.token : undefined
+      })
+    }
+
+    it('answers 404 on every storage route for a link viewer and writes no row',
+      async () => {
+        await openLinkAsStranger()
+
+        for (const name of ['list', 'put', 'remove', 'reset'] as const) {
+          await expect(call(name, {
+            key: 'score',
+            body: { value: 1 },
+          })).rejects.toMatchObject({ status: 404 })
+        }
+
+        const rows = await testDb.db.select().from(schema.artifactStorage)
+
+        expect(rows).toHaveLength(0)
+        expect(limiter.limit).not.toHaveBeenCalled()
+        expect(kv.entries.size).toBe(0)
+      })
+
+    it('keeps the owner persistent through their own link', async () => {
+      await openLinkAsStranger()
+      mocks.sessionUserId = ownerId
+
+      await expect(put('score', 1)).resolves.toBeDefined()
     })
   })
 })

@@ -490,12 +490,12 @@ describe('cloudflare-web-analytics plugin', () => {
     })
 
     it('never loads the beacon on sign-in that returns to a link', () => {
-      stubLocation('/signin?next=/artifacts/return')
+      stubLocation('/signin?next=/artifacts/token-2')
       mocks.isAnalyticsAllowed = true
 
       install()
       emitConsentChange(grantAnalytics)
-      finishNavigation('/signup?next=/artifacts/return')
+      finishNavigation('/signup?next=/artifacts/token-2')
 
       expect(mocks.load).not.toHaveBeenCalled()
     })
@@ -536,7 +536,7 @@ describe('cloudflare-web-analytics plugin', () => {
       expect(resolveNavigation('/artifacts/secret-token')).toBe(false)
       expect(assign).toHaveBeenCalledWith('/artifacts/secret-token')
       expect(resolveNavigation('/Artifacts/x')).toBe(false)
-      expect(resolveNavigation('/signin?next=/artifacts/return')).toBe(false)
+      expect(resolveNavigation('/signin?next=/artifacts/token-2')).toBe(false)
       expect(resolveNavigation('/about')).toBe(true)
       expect(resolveNavigation('/profile')).toBe(true)
     })

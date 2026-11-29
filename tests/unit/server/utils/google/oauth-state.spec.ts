@@ -82,4 +82,54 @@ describe('Google OAuth state', () => {
     expect(await consumeGoogleOAuthState(kv as never, STATE, NOW))
       .toBeNull()
   })
+
+  it('reads a redirect Picker state back with its purpose', async () => {
+    const pickState = {
+      purpose: 'drive-pick' as const,
+      userId: 7,
+      clientMode: 'besidka' as const,
+      codeVerifier: 'verifier',
+      redirectUri: 'https://besidka.com/api/v1/google/oauth/callback',
+      returnTo: '/chats/new',
+      connectionId: 'connection-1',
+      googleSubject: '108000000000000000001',
+      googleEmail: 'person@example.test',
+      createdAt: NOW,
+    }
+
+    await saveGoogleOAuthState(kv as never, STATE, pickState)
+
+    expect(await consumeGoogleOAuthState(kv as never, STATE, NOW))
+      .toEqual(pickState)
+  })
+
+  it('reads a state saved before purposes existed as a connection',
+    async () => {
+      await saveGoogleOAuthState(kv as never, STATE, stateValue())
+
+      const value = await consumeGoogleOAuthState(kv as never, STATE, NOW)
+
+      expect(value?.purpose).toBeUndefined()
+      expect(value).toMatchObject({ forcedConsent: false })
+    })
+
+  it('refuses a state with an unknown purpose', async () => {
+    kv.values.set(
+      `google:oauth:${STATE}`,
+      fakeEncrypt(JSON.stringify({ ...stateValue(), purpose: 'other' })),
+    )
+
+    expect(await consumeGoogleOAuthState(kv as never, STATE, NOW))
+      .toBeNull()
+  })
+
+  it('refuses a redirect Picker state without its connection', async () => {
+    kv.values.set(
+      `google:oauth:${STATE}`,
+      fakeEncrypt(JSON.stringify({ ...stateValue(), purpose: 'drive-pick' })),
+    )
+
+    expect(await consumeGoogleOAuthState(kv as never, STATE, NOW))
+      .toBeNull()
+  })
 })

@@ -59,7 +59,8 @@ const ALLOWED_DATA_IMAGE_PATTERN
 
 const { openResearchLink } = useResearchLink()
 const appBaseUrl = useRuntimeConfig().app.baseURL
-const appOrigin = useRequestURL().origin
+const appOrigin = (useRuntimeConfig().public.baseUrl as string)
+  || useRequestURL().origin
 
 interface ClassifiedImage {
   allowedSrc: string

@@ -63,25 +63,30 @@
           </option>
         </select>
       </header>
-      <p
-        v-if="group.description"
-        class="-mt-1 px-4 pb-3 text-xs text-base-content/60"
+      <div
+        v-if="group.description || group.warning"
+        class="grid gap-2 px-3 pb-3"
       >
-        {{ group.description }}
-      </p>
-      <p
-        v-if="group.warning"
-        class="-mt-2 flex items-start gap-1.5 pl-4 pr-9 pb-3 text-xs text-base-content/80"
-        :data-testid="`tool-permissions-group-warning-${group.id}`"
-      >
-        <Icon
-          name="lucide:triangle-alert"
-          size="14"
-          class="mt-px shrink-0 text-warning"
-          aria-hidden="true"
-        />
-        <span>{{ group.warning }}</span>
-      </p>
+        <p
+          v-if="group.description"
+          class="text-xs text-base-content/60"
+        >
+          {{ group.description }}
+        </p>
+        <div
+          v-if="group.warning"
+          class="alert alert-warning alert-soft items-start gap-2 text-xs"
+          :data-testid="`tool-permissions-group-warning-${group.id}`"
+        >
+          <Icon
+            name="lucide:triangle-alert"
+            size="16"
+            class="mt-px shrink-0"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 break-words">{{ group.warning }}</span>
+        </div>
+      </div>
       <ul
         v-show="group.isOpen"
         :id="`${idPrefix}-${group.id}-tools`"

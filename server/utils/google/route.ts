@@ -14,6 +14,7 @@ export const GOOGLE_WRITES_PER_MINUTE = 10
 export const GOOGLE_READS_PER_MINUTE = 60
 export const GOOGLE_PICKER_TOKENS_PER_MINUTE = 30
 export const GOOGLE_DRIVE_IMPORTS_PER_MINUTE = 10
+export const GOOGLE_DRIVE_PICK_STARTS_PER_MINUTE = 10
 export const GOOGLE_DRIVE_SAVES_PER_MINUTE = 10
 export const GOOGLE_DRIVE_LINKS_PER_MINUTE = 20
 export const GOOGLE_CALLBACK_FAILURE_KEY_PREFIX = 'google:callback-failures:'
@@ -28,6 +29,7 @@ export type GoogleRateLimitBucket
   = | 'write'
     | 'read'
     | 'picker'
+    | 'pick'
     | 'import'
     | 'link'
     | 'save'
@@ -52,6 +54,10 @@ const RATE_LIMIT_BUCKETS: Readonly<Record<
   'picker': {
     prefix: 'google-picker-rate-limit',
     max: GOOGLE_PICKER_TOKENS_PER_MINUTE,
+  },
+  'pick': {
+    prefix: 'google-drive-pick-rate-limit',
+    max: GOOGLE_DRIVE_PICK_STARTS_PER_MINUTE,
   },
   'import': {
     prefix: 'google-drive-import-rate-limit',

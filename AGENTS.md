@@ -527,6 +527,15 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   Exa §4.2(a)); a public BYO Google OAuth client is an owner risk call,
   recommended owner-only; Google data only to providers that do not train on
   API input. Read the track's file before building that track
+- `docs/static-page-cache.md` - The build-keyed route cache for `/`, `/byok`,
+  `/memory`, the legal pages, `/guides/**` and `/raw/**` (BES-507): the one
+  path list in `config/static-page-cache.ts` behind the route rules and the two
+  plugins (cache key without the query string, browser `no-cache`), why a
+  cached render is always the signed-out page, the date-gated change history
+  that now refreshes after mount, revalidation on every deploy (Studio is a
+  git commit; no other path writes `CONTENT_DB`), the markdown 307, the pages
+  that stay uncached, how to add a page, and the prepared (not applied) WAF
+  "Probe paths" rule with the 30-day 404 analysis behind it
 - `docs/seo.md` - Canonical/`og:url` derivation, the indexable surface and why
   auth routes are noindex-but-crawlable, the "besidka"/"бесідка" brand-entity
   collision the schema and copy are shaped around, deliberate non-actions
@@ -1020,6 +1029,16 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   applied 2026-10-29; steps 1b and 1c, the OAuth discovery paths and the MCP
   Registry and ChatGPT verification files, both applied; the Anthropic egress range against the per-IP limit; the optional
   WebMCP origin-trial token; DNSSEC and the DNS-AID records per draft -02)
+- `docs/ai-search-for-agents.md` - Cloudflare Search for Agents (BES-491),
+  tried and turned off on 2026-11-29 by owner decision because Cloudflare
+  offers no hard spend cap for AI Search (an alert is not a cap): what the
+  zone switch `search_for_agents` did, the one-night measurement (11 to 13
+  outside searches, none from AI agents) and the analytics SQL query behind
+  it, why no available limit capped `/.well-known/search`, the state left
+  behind (switch off, instance kept for the owner to decide, public endpoint
+  with every path off, the closed decision to never enable
+  `/chat/completions`, the WAF revert in `docs/agent-readiness.md` step 1d),
+  and the revisit condition: Cloudflare adds a hard spend cap
 - `docs/pnpm-to-bun-evaluation.md` - Why the project stays on pnpm: the CI
   trial (#489) and local benchmarks measured no speed gain, because every
   tool runs on Node under both package managers; warm Bun install ~= pnpm,

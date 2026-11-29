@@ -5,7 +5,6 @@ import { ERROR_CODES, RpcError } from '@besidka/artifacts-protocol'
 import type { ArtifactBridgeInfo } from '#shared/utils/artifacts'
 import { ARTIFACT_BRIDGE_DEFAULT_OUTPUT_TOKENS } from '#shared/utils/artifacts'
 import type { ArtifactPanelSource } from '../../../app/composables/artifacts'
-import { ARTIFACT_SHARE_HEADER } from '../../../shared/utils/artifacts'
 import {
   resolveArtifactBridgeEnabled,
   toBridgeRpcError,
@@ -102,7 +101,6 @@ async function rejectionOf(promise: Promise<unknown>) {
 interface BridgeSetup {
   artifactId?: string | null
   source?: ArtifactPanelSource
-  shareToken?: string | null
 }
 
 function createBridge(setup: BridgeSetup = {}) {
@@ -114,7 +112,6 @@ function createBridge(setup: BridgeSetup = {}) {
     artifactId: () => artifactId,
     title: () => 'Photosynthesis quiz',
     source: () => setup.source ?? 'owner',
-    shareToken: () => setup.shareToken,
   })
 }
 
@@ -176,15 +173,13 @@ describe('resolveArtifactBridgeEnabled', () => {
     const publicShare = {
       ...allowed,
       source: 'public-share' as ArtifactPanelSource,
-      shareAllowed: true,
     }
 
-    it('is on when the link allows AI and the viewer has the flag', () => {
-      expect(resolveArtifactBridgeEnabled(publicShare)).toBe(true)
+    it('is off even when the viewer is signed in with the flag', () => {
+      expect(resolveArtifactBridgeEnabled(publicShare)).toBe(false)
     })
 
     it.each([
-      ['the link does not allow AI', { shareAllowed: false }],
       ['the viewer is signed out', { loggedIn: false }],
       ['the viewer has no bridge flag', { featureActive: false }],
     ])('is off when %s', (_label, override) => {
@@ -296,7 +291,7 @@ describe('useArtifactBridge', () => {
 
       await flushPromises()
 
-      expect(fetchMock).toHaveBeenCalledWith(BRIDGE_URL, { headers: {} })
+      expect(fetchMock).toHaveBeenCalledWith(BRIDGE_URL)
       expect(bridge.pending.value).toMatchObject({
         info: INFO,
         infoError: null,
@@ -332,22 +327,18 @@ describe('useArtifactBridge', () => {
       await rejectionOf(promise)
     })
 
-    it('sends the share token header when there is a token', async () => {
-      const bridge = createBridge({ shareToken: 'tok_1' })
+    it('sends no share header on either request', async () => {
+      const bridge = createBridge()
       const promise = bridge.complete({ prompt: 'Explain' })
 
       await flushPromises()
       bridge.allow('gpt-6-luna', false)
       await promise
 
-      expect(fetchMock).toHaveBeenCalledWith(BRIDGE_URL, {
-        headers: { [ARTIFACT_SHARE_HEADER]: 'tok_1' },
-      })
+      expect(fetchMock).toHaveBeenCalledWith(BRIDGE_URL)
       expect(fetchMock).toHaveBeenCalledWith(
         COMPLETE_URL,
-        expect.objectContaining({
-          headers: { [ARTIFACT_SHARE_HEADER]: 'tok_1' },
-        }),
+        expect.not.objectContaining({ headers: expect.anything() }),
       )
     })
 
@@ -874,7 +865,7 @@ describe('useArtifactBridge', () => {
       _label,
       source,
     ) => {
-      const bridge = createBridge({ source, shareToken: 'tok_1' })
+      const bridge = createBridge({ source })
       const first = bridge.complete({ prompt: 'First' })
 
       expect(bridge.pending.value?.allowRemember).toBe(false)
