@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '81cb0ac12e735565673ffbd736101bf07d89828c13ea8e70351a8c5b7e169523',
+    hash: 'f5ad5c7eb9a9f905a0c1489a393c14467193f6e43b2cb940e6e0d7d6c703afd1',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -76,7 +76,10 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'Workers AI models through Cloudflare AI Gateway on the list, '
       + 'replies and approved writes stay in the chat, the transfer gap '
       + 'for third parties, Google Ireland or Google LLC, and the reach of '
-      + 'the Gmail and Calendar permissions; part of the same change.',
+      + 'the Gmail and Calendar permissions; part of the same change. '
+      + 'The picked-files bullet names Google\'s file picker without '
+      + 'describing how it is shown, so it stays true if the picker moves '
+      + 'to Google\'s own page (BES-495).',
   },
   'terms-of-use': {
     hash: 'd86ba9d47e8e248e6c963a5c2f7e0aa1b76f4fc825fb2d16293d08bbadec730d',
@@ -126,7 +129,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'item; part of the same change.',
   },
   'cookie-policy': {
-    hash: '6e99b31e26f784744631ac0ce94ce1eabb95cd97174df2d312a25a40f6fb223a',
+    hash: '3ab157a632df7208636335480a007305e1733e885201cf12a4cbccacacf52a22',
     classification: 'minor',
     note: 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
@@ -137,10 +140,10 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'American English), with no change of meaning, so it adds no '
       + 'new classification. '
       + 'GOOGLE (G-10, BES-299, 2026-11-29): one bullet under things that '
-      + 'happen off this site says that opening the Google Drive picker '
-      + 'loads Google\'s script and window, where Google may use its own '
-      + 'cookies under its own policy. Judged MINOR: it describes an '
-      + 'existing opt-in third-party frame, like the Google sign-in line; '
+      + 'happen off this site says that files from Google Drive are chosen '
+      + 'in Google\'s file picker, which Google runs under its own privacy '
+      + 'and cookie policies. Judged MINOR: it describes an existing '
+      + 'opt-in Google feature, like the Google sign-in line; '
       + 'Besidka sets no new cookie or storage, and the purpose and the '
       + 'recipient (Google) are described in the Privacy Policy, whose '
       + 'record carries the material classification.',
