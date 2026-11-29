@@ -66,6 +66,7 @@ describe('Chat/ContextPanelApprovals', () => {
     mocks.refresh.mockClear()
     mocks.resetChatGrants.mockClear()
     mocks.revokeAlwaysGrant.mockClear()
+    clearNuxtState('chat-context-open-sections')
   })
 
   it('renders nothing without grants and refreshes on mount', async () => {
@@ -74,6 +75,40 @@ describe('Chat/ContextPanelApprovals', () => {
     expect(wrapper.find('[data-testid="chat-context-approvals"]').exists())
       .toBe(false)
     expect(mocks.refresh).toHaveBeenCalled()
+  })
+
+  it('starts collapsed with its count and opens from its header',
+    async () => {
+      mocks.grants = [CHAT_GRANT, ALWAYS_GRANT]
+
+      const wrapper = await mountSuspended(ContextPanelApprovals)
+      const toggle = wrapper.get('[data-testid="chat-context-approvals-toggle"]')
+      const body = wrapper.get('[data-testid="chat-context-approvals-body"]')
+
+      expect(toggle.element.tagName).toBe('BUTTON')
+      expect(toggle.text()).toContain('Approvals')
+      expect(toggle.text()).toContain('2')
+      expect(toggle.attributes('aria-expanded')).toBe('false')
+      expect(toggle.attributes('aria-controls')).toBe(body.attributes('id'))
+      expect(body.attributes('style')).toContain('display: none')
+
+      await toggle.trigger('click')
+
+      expect(toggle.attributes('aria-expanded')).toBe('true')
+      expect(body.attributes('style') ?? '').not.toContain('display: none')
+    })
+
+  it('keeps Reset approvals below the scrolled list', async () => {
+    mocks.grants = [CHAT_GRANT, ALWAYS_GRANT]
+
+    const wrapper = await mountSuspended(ContextPanelApprovals)
+    const list = wrapper.get('[data-testid="chat-context-approvals-list"]')
+    const reset = wrapper.get('[data-testid="chat-context-approvals-reset"]')
+
+    expect(list.attributes('role')).toBe('list')
+    expect(list.attributes('tabindex')).toBeUndefined()
+    expect(list.attributes('aria-label')).toBe('Approvals')
+    expect(list.element.contains(reset.element)).toBe(false)
   })
 
   it('lists the chat and always grants with their scope', async () => {
