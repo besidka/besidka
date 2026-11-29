@@ -42,13 +42,13 @@ describe('Cookies/RememberPrompt.client', () => {
 
     expect(wrapper.get(PROMPT).classes()).not.toContain('!hidden')
     expect(wrapper.get(PROMPT).text()).toContain(
-      'cookieConsent.prompt.message',
+      'Remember your preferences on this device?',
     )
     expect(wrapper.get(REMEMBER).text()).toContain(
-      'cookieConsent.prompt.remember',
+      'Remember',
     )
     expect(wrapper.get(NOT_NOW).text()).toContain(
-      'cookieConsent.prompt.notNow',
+      'Not now',
     )
 
     wrapper.unmount()

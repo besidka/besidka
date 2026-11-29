@@ -125,7 +125,7 @@ describe('Cookies/Banner.client (sequential lifecycle)', () => {
 
       expect(
         wrapper.get('[data-testid="cookies-allow-all"]').text(),
-      ).toContain('cookieConsent.actions.acceptAll')
+      ).toContain('Accept all')
 
       ui.close()
       wrapper.unmount()
