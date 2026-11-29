@@ -16,9 +16,7 @@ enableAutoUnmount(afterEach)
 
 const TOKEN = 'pageShareToken_0123456789abcdefghijklmnopqr'
 const OTHER_TOKEN = 'otherShareToken_0123456789abcdefghijklmnopq'
-const RETURN_STORAGE_KEY = 'artifacts:share-return'
 const SHARE_HEADER = 'x-besidka-artifact-share'
-const RETURN_SEGMENT = 'return'
 
 const mocks = vi.hoisted(() => ({
   useFetch: vi.fn(),
@@ -28,7 +26,6 @@ const mocks = vi.hoisted(() => ({
   modalProps: [] as Array<Record<string, unknown>>,
 }))
 
-const loggedIn = ref<boolean>(false)
 const data = ref<ArtifactSharePublicView | null>(null) as Ref<
   ArtifactSharePublicView | null
 >
@@ -49,9 +46,6 @@ const routeState = reactive<{ params: { token: string } }>({
 mockNuxtImport('useFetch', () => mocks.useFetch)
 mockNuxtImport('useRoute', () => {
   return () => routeState
-})
-mockNuxtImport('useAuth', () => {
-  return () => ({ loggedIn })
 })
 
 mockComponent('ChatArtifactFrame', () => {
@@ -94,7 +88,6 @@ function createShare(
     content: '<p>Quiz</p>',
     createdAt: '2026-11-09T10:00:00.000Z',
     expiresAt: null,
-    capabilities: { storageAllowed: false, bridgeAllowed: false },
     ...overrides,
   }
 }
@@ -179,7 +172,6 @@ describe('pages/artifacts/[token]', () => {
     vi.stubGlobal('definePageMeta', vi.fn())
     setRouteToken(TOKEN)
     window.sessionStorage.clear()
-    loggedIn.value = false
     data.value = null
     error.value = null
     status.value = 'idle'
@@ -267,12 +259,12 @@ describe('pages/artifacts/[token]', () => {
     async () => {
       await mountPage()
 
-      expect(mocks.frameProps.at(-1)!['share-token']).toBe(TOKEN)
+      expect(mocks.frameProps).toHaveLength(1)
 
       await changeRouteToken(OTHER_TOKEN)
 
       expect(readSentTokens()).toEqual([TOKEN, OTHER_TOKEN])
-      expect(mocks.frameProps.at(-1)!['share-token']).toBe(OTHER_TOKEN)
+      expect(mocks.frameProps).toHaveLength(2)
     })
 
   it('shows "not available" when the path token changes to an invalid one',
@@ -358,24 +350,20 @@ describe('pages/artifacts/[token]', () => {
       .toBe('artifact-share-report')
   })
 
-  it('renders the frame in full-screen mode with the share token',
+  it('renders the frame in full-screen mode without share credentials',
     async () => {
-      response.data = createShare({
-        capabilities: { storageAllowed: true, bridgeAllowed: false },
-      })
-
       await mountPage()
 
       const props = mocks.frameProps.at(-1)!
 
       expect(props).toMatchObject({
         'source': 'public-share',
-        'share-token': TOKEN,
         'artifact-id': 'ArtifactPublicId1',
         'version': 3,
         'display-mode-override': 'fullscreen',
-        'share-capabilities': { storageAllowed: true, bridgeAllowed: false },
       })
+      expect(props).not.toHaveProperty('share-token')
+      expect(props).not.toHaveProperty('share-capabilities')
       expect(props.result).toEqual({
         kind: 'html',
         title: 'Capitals quiz',
@@ -399,120 +387,29 @@ describe('pages/artifacts/[token]', () => {
       expect(props.headers).toEqual({ [SHARE_HEADER]: TOKEN })
     })
 
-  describe('sign-in caption', () => {
-    it('signs in with next=/artifacts/return and keeps the token in '
-      + 'sessionStorage only',
+  it('shows no sign-in caption and never touches sessionStorage',
     async () => {
-      response.data = createShare({
-        capabilities: { storageAllowed: true, bridgeAllowed: false },
-      })
-
-      const wrapper = await mountPage()
-      const caption = wrapper.get(byTestId('artifact-share-sign-in'))
-      const link = caption.get('a')
-
-      expect(caption.text()).toBe('Sign in to save your progress')
-      expect(JSON.parse(link.attributes('data-to')!)).toEqual({
-        path: '/signin',
-        query: { next: '/artifacts/return' },
-      })
-      expect(link.attributes('data-to')).not.toContain(TOKEN)
-
-      await link.trigger('click')
-
-      expect(window.sessionStorage.getItem(RETURN_STORAGE_KEY))
-        .toBe(TOKEN)
-    })
-
-    it('still navigates when sessionStorage throws', async () => {
-      response.data = createShare({
-        capabilities: { storageAllowed: true, bridgeAllowed: false },
-      })
-
       const setItem = vi.spyOn(Storage.prototype, 'setItem')
-        .mockImplementation(() => {
-          throw new Error('blocked')
-        })
       const wrapper = await mountPage()
 
-      await expect(
-        wrapper.get(byTestId('artifact-share-sign-in')).get('a')
-          .trigger('click'),
-      ).resolves.toBeUndefined()
+      expect(wrapper.find(byTestId('artifact-share-sign-in')).exists())
+        .toBe(false)
+      expect(wrapper.text()).not.toContain('Sign in')
+      expect(setItem).not.toHaveBeenCalled()
 
       setItem.mockRestore()
     })
 
-    it('is hidden when the link does not save progress', async () => {
-      const wrapper = await mountPage()
-
-      expect(wrapper.find(byTestId('artifact-share-sign-in')).exists())
-        .toBe(false)
-    })
-
-    it('is hidden for a signed-in viewer', async () => {
-      loggedIn.value = true
-      response.data = createShare({
-        capabilities: { storageAllowed: true, bridgeAllowed: true },
-      })
+  it('shows "not available" for the retired /artifacts/return path',
+    async () => {
+      setRouteToken('return')
 
       const wrapper = await mountPage()
 
-      expect(wrapper.find(byTestId('artifact-share-sign-in')).exists())
-        .toBe(false)
-    })
-  })
-
-  describe('return from sign-in', () => {
-    it('restores the token once and moves it into the path', async () => {
-      setRouteToken(RETURN_SEGMENT)
-      window.sessionStorage.setItem(RETURN_STORAGE_KEY, TOKEN)
-
-      await mountPage()
-
-      expect(window.sessionStorage.getItem(RETURN_STORAGE_KEY)).toBeNull()
-      expect(readShareReplaceCalls()).toEqual([{
-        path: `/artifacts/${TOKEN}`,
-      }])
-    })
-
-    it('drops an invalid stored token and shows "not available"',
-      async () => {
-        setRouteToken(RETURN_SEGMENT)
-        window.sessionStorage.setItem(RETURN_STORAGE_KEY, 'not-a-token')
-
-        const wrapper = await mountPage()
-
-        expect(window.sessionStorage.getItem(RETURN_STORAGE_KEY)).toBeNull()
-        expect(readShareReplaceCalls()).toEqual([])
-        expect(mocks.execute).not.toHaveBeenCalled()
-        expect(wrapper.find(byTestId('artifact-share-not-found')).exists())
-          .toBe(true)
-      })
-
-    it('shows "not available" when nothing was stored', async () => {
-      setRouteToken(RETURN_SEGMENT)
-
-      const wrapper = await mountPage()
-
-      expect(readShareReplaceCalls()).toEqual([])
       expect(mocks.execute).not.toHaveBeenCalled()
       expect(wrapper.find(byTestId('artifact-share-not-found')).exists())
         .toBe(true)
     })
-
-    it('leaves a stored token alone when the path carries a token',
-      async () => {
-        window.sessionStorage.setItem(RETURN_STORAGE_KEY, OTHER_TOKEN)
-
-        await mountPage()
-
-        expect(window.sessionStorage.getItem(RETURN_STORAGE_KEY))
-          .toBe(OTHER_TOKEN)
-        expect(readShareReplaceCalls()).toEqual([])
-        expect(readSentTokens()).toEqual([TOKEN])
-      })
-  })
 
   describe('states', () => {
     it('shows a skeleton while loading', async () => {

@@ -177,9 +177,34 @@ describe('landing cache control plugin', () => {
       expect(response.headers.get('cache-control')).toBe('no-cache')
     })
 
-  it('leaves other paths on the nitro cache headers', async () => {
+  it.each([
+    '/byok',
+    '/memory',
+    '/privacy-policy',
+    '/terms-of-use',
+    '/cookie-policy',
+    '/guides',
+    '/guides/',
+    '/guides/openai-api-key',
+    '/guides/does-not-exist',
+    '/privacy-policy/',
+    '/privacy-policy?x=1',
+  ])('sends no-cache for the cached public page %s', async (path) => {
     const { server } = createLandingServer()
-    const response = await server(new Request('http://localhost/byok'))
+    const response = await server(new Request(`http://localhost${path}`))
+
+    expect(response.headers.get('cache-control')).toBe('no-cache')
+  })
+
+  it.each([
+    '/raw/guides/byok.md',
+    '/signin',
+    '/signup',
+    '/chats/new',
+    '/shared/abc',
+  ])('leaves %s on the nitro cache headers', async (path) => {
+    const { server } = createLandingServer()
+    const response = await server(new Request(`http://localhost${path}`))
 
     expect(response.headers.get('cache-control')).toBe(
       `max-age=${LANDING_MAX_AGE}`,

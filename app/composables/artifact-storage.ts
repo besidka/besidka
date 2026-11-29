@@ -9,7 +9,6 @@ import type {
   ArtifactStorageTotals,
 } from '#shared/utils/artifacts'
 import {
-  ARTIFACT_SHARE_HEADER,
   ARTIFACT_STORAGE_MAX_VALUE_BYTES,
   getUtf8ByteLength,
   isArtifactStorageKey,
@@ -25,12 +24,10 @@ export interface ArtifactStorageModeInput {
   featureActive: boolean
   source: ArtifactPanelSource
   artifactId: string | null | undefined
-  shareAllowed?: boolean
 }
 
 export interface ArtifactStorageSessionInput {
   artifactId: string
-  shareToken?: string | null
   onChange?: (state: ArtifactStorageState) => void
 }
 
@@ -51,10 +48,10 @@ const writeChains = new Map<string, Promise<unknown>>()
 
 /**
  * Persistent storage is offered only to a signed-in viewer with their own
- * `artifacts.storage` flag, for a saved artifact opened from their own chat
- * or through a public link whose owner allowed saving. Everyone else, shared
- * chats and anonymous link viewers included, gets `memory`, so the runtime
- * keeps values in the frame and no storage request reaches the server.
+ * `artifacts.storage` flag, for a saved artifact opened from their own chat.
+ * Everyone else, shared chats and public link viewers included, gets
+ * `memory`, so the runtime keeps values in the frame and no storage request
+ * reaches the server (BES-506).
  */
 export function resolveArtifactStorageMode(
   input: ArtifactStorageModeInput,
@@ -63,13 +60,7 @@ export function resolveArtifactStorageMode(
     return 'memory'
   }
 
-  if (input.source === 'owner') {
-    return 'persistent'
-  }
-
-  return input.source === 'public-share' && input.shareAllowed === true
-    ? 'persistent'
-    : 'memory'
+  return input.source === 'owner' ? 'persistent' : 'memory'
 }
 
 function readStatus(exception: unknown): number {
@@ -167,13 +158,9 @@ function storagePath(artifactId: string, key?: string): string {
   return key === undefined ? base : `${base}/${encodeURIComponent(key)}`
 }
 
-function createRequest(shareToken?: string | null): StorageRequest {
-  const headers: Record<string, string> = shareToken
-    ? { [ARTIFACT_SHARE_HEADER]: shareToken }
-    : {}
-
+function createRequest(): StorageRequest {
   return (path, options = {}) => {
-    return $fetch(path, { ...options, headers }) as never
+    return $fetch(path, options) as never
   }
 }
 
@@ -188,7 +175,7 @@ function createRequest(shareToken?: string | null): StorageRequest {
 export function createArtifactStorageSession(
   input: ArtifactStorageSessionInput,
 ): ArtifactStorageSession {
-  const request = createRequest(input.shareToken)
+  const request = createRequest()
   const values = new Map<string, JsonValue>()
   const totals: ArtifactStorageTotals = { keys: 0, bytes: 0 }
   let snapshot: Promise<void> | null = null
@@ -304,9 +291,8 @@ export function createArtifactStorageSession(
  */
 export async function resetArtifactStorage(
   artifactId: string,
-  shareToken?: string | null,
 ): Promise<void> {
-  const request = createRequest(shareToken)
+  const request = createRequest()
 
   await enqueueWrite(artifactId, async () => {
     await request(storagePath(artifactId), { method: 'DELETE' })

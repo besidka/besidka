@@ -1417,7 +1417,7 @@ describe('ChatArtifactFrame storage capability', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/v1/artifacts/art_1/storage',
-        { headers: {} },
+        {},
       )
       expect(wrapper.emitted('storage-change')).toEqual([
         [{ persistent: true, keys: 1, bytes: 1 }],
@@ -1493,7 +1493,7 @@ describe('ChatArtifactFrame storage capability', () => {
       expect(captured).toHaveLength(2)
       expect(fetchMock).toHaveBeenLastCalledWith(
         '/api/v1/artifacts/art_2/storage',
-        { headers: {} },
+        {},
       )
     })
 
@@ -1877,10 +1877,7 @@ describe('ChatArtifactFrame bridge capability', () => {
 
     await waitForBridgeModal()
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/artifacts/art_2/bridge',
-      { headers: {} },
-    )
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/artifacts/art_2/bridge')
 
     pressPointerClick(findBridgeElement('artifact-bridge-cancel'))
     await expect(pending).rejects.toBeDefined()
@@ -1898,14 +1895,9 @@ describe('ChatArtifactFrame bridge capability', () => {
 })
 
 describe('ChatArtifactFrame through a public link', () => {
-  const SHARE_TOKEN = 'share-token-1'
-  const ALL_ALLOWED = { storageAllowed: true, bridgeAllowed: true }
-
   function mountPublicShare(props: Record<string, unknown> = {}) {
     return mountFrame({
       source: 'public-share',
-      shareToken: SHARE_TOKEN,
-      shareCapabilities: ALL_ALLOWED,
       displayModeOverride: 'fullscreen',
       ...props,
     })
@@ -1928,8 +1920,7 @@ describe('ChatArtifactFrame through a public link', () => {
     fetchMock.mockResolvedValue({ items: [], keys: 0, bytes: 0 })
   })
 
-  it('never reaches the server for an anonymous viewer, even when the '
-    + 'link allows everything', async () => {
+  it('never reaches the server for an anonymous viewer', async () => {
     storageFeature.value = { enabled: true, active: true, variant: null }
     bridgeFeature.value = { enabled: true, active: true, variant: null }
 
@@ -1964,73 +1955,33 @@ describe('ChatArtifactFrame through a public link', () => {
     expect(hostContext.displayMode).toBe('fullscreen')
   })
 
-  it('saves progress through the link for a signed-in viewer with the '
-    + 'flag', async () => {
+  it('keeps memory storage and no completions for a signed-in viewer '
+    + 'with both flags on', async () => {
     loggedIn.value = true
     storageFeature.value = { enabled: true, active: true, variant: null }
+    bridgeFeature.value = { enabled: true, active: true, variant: null }
 
     const { connection } = await mountPublicShare()
     const { hostContext } = await hostContextOf(connection)
 
-    expect(hostContext.capabilities.storage).toBe('persistent')
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/v1/artifacts/art_1/storage',
-      { headers: { 'x-besidka-artifact-share': SHARE_TOKEN } },
-    )
-  })
-
-  it('keeps memory storage when the link does not allow saving',
-    async () => {
-      loggedIn.value = true
-      storageFeature.value = { enabled: true, active: true, variant: null }
-      bridgeFeature.value = { enabled: true, active: true, variant: null }
-
-      const { connection } = await mountPublicShare({
-        shareCapabilities: { storageAllowed: false, bridgeAllowed: false },
-      })
-      const { hostContext } = await hostContextOf(connection)
-
-      expect(hostContext.capabilities).toEqual({
-        storage: 'memory',
-        complete: false,
-      })
-      expect(storageAndBridgeCalls()).toHaveLength(0)
+    expect(hostContext.capabilities).toEqual({
+      storage: 'memory',
+      complete: false,
     })
+    expect(connection.handlers.storage).toBeUndefined()
+    expect(connection.handlers.complete).toBeUndefined()
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      '/api/v1/artifacts/art_1/storage',
+      expect.anything(),
+    )
+    expect(storageAndBridgeCalls()).toHaveLength(0)
+  })
 
   it('keeps memory storage when the viewer lacks the storage flag',
     async () => {
       loggedIn.value = true
 
       const { connection } = await mountPublicShare()
-      const { hostContext } = await hostContextOf(connection)
-
-      expect(hostContext.capabilities.storage).toBe('memory')
-      expect(storageAndBridgeCalls()).toHaveLength(0)
-    })
-
-  it('offers completions only when the link and the viewer allow them',
-    async () => {
-      loggedIn.value = true
-      bridgeFeature.value = { enabled: true, active: true, variant: null }
-
-      const { connection } = await mountPublicShare({
-        shareCapabilities: { storageAllowed: false, bridgeAllowed: true },
-      })
-      const { hostContext } = await hostContextOf(connection)
-
-      expect(hostContext.capabilities).toEqual({
-        storage: 'memory',
-        complete: true,
-      })
-      expect(connection.handlers.complete).toBeTypeOf('function')
-    })
-
-  it('sends no share header for a shared chat even with a token',
-    async () => {
-      loggedIn.value = true
-      storageFeature.value = { enabled: true, active: true, variant: null }
-
-      const { connection } = await mountPublicShare({ source: 'shared' })
       const { hostContext } = await hostContextOf(connection)
 
       expect(hostContext.capabilities.storage).toBe('memory')

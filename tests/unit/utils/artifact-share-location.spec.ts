@@ -9,10 +9,10 @@ describe('isArtifactShareLocation', () => {
     [{ path: '/artifacts/' }, true],
     [{ path: '/artifacts/token-1' }, true],
     [{ path: '/Artifacts/token-1' }, true],
-    [{ path: '/signin', query: { next: '/artifacts/return' } }, true],
-    [{ path: '/signin', query: { next: '/Artifacts/return' } }, true],
+    [{ path: '/signin', query: { next: '/artifacts/token-2' } }, true],
+    [{ path: '/signin', query: { next: '/Artifacts/token-2' } }, true],
     [{ path: '/signin', query: { next: '/artifacts/token-1' } }, true],
-    [{ path: '/signup', query: { next: ['/artifacts/return'] } }, true],
+    [{ path: '/signup', query: { next: ['/artifacts/token-2'] } }, true],
     [{ path: '/signin', query: { next: '/chats/new' } }, false],
     [{ path: '/about' }, false],
     [{ path: '/admin' }, false],
@@ -30,7 +30,7 @@ describe('isArtifactShareLocation', () => {
 
   it('matches the sign-up link the sign-in page builds from `next`', () => {
     const url = new URL(
-      appendNextToPath('/signup', '/artifacts/return'),
+      appendNextToPath('/signup', '/artifacts/token-2'),
       'https://besidka.test',
     )
 

@@ -72,7 +72,7 @@ describe('SKILLS_RATE_LIMITER binding', () => {
       return binding.namespace_id
     })
 
-    expect(ids).toHaveLength(4)
+    expect(ids).toHaveLength(6)
     expect(new Set(namespaceIds).size).toBe(namespaceIds.length)
   })
 })

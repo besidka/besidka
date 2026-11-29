@@ -1379,27 +1379,48 @@ a missing secret into a failure. The script sends the credentials only to
 `https://besidka.com` and skips the sign-in check for any other `base-url`, so
 a manual run against a preview or an http URL cannot leak them.
 
-The monitors below ignore smoke traffic (callback paths containing
-`auth-smoke`, and sign-ins with `smokeBypass` true), so a smoke run can
-neither hide nor fake an outage.
-
 ### 4. Alerts
 
-Axiom monitors on `besidka-prod`, back-tested on 30 days (they fire only
-inside the incident), all sending to the notifier "Besidka owner: security@
-mailbox". Mail to `security@besidka.com` is forwarded to the owner's inbox and
-pushes to every admin's phone (`docs/mail-alerts.md`).
+Two Axiom monitors on `besidka-prod` send to the notifier "Besidka owner:
+security@ mailbox (email + admin push)". Mail to `security@besidka.com` is
+forwarded to the owner's inbox and pushes to every admin's phone
+(`docs/mail-alerts.md`), so every alert reaches a phone: keep the set small
+and quiet.
 
-| Monitor | Rule | Interval |
+| Monitor | Fires when | Window, interval |
 |---|---|---|
-| Every Google/GitHub sign-in failed in 3 hours | 2+ callbacks, every one ended on the Better Auth error page (user cancel excluded) | 30 min |
-| Burst of auth errors | 3+ in an hour of: 429 or 5xx on `/api/auth/*`, error page hits except a user cancel | 15 min |
-| Social sign-in: callbacks failing with no success (6h), from BES-489 | 1+ callback and none ended in a sign-in | 60 min |
-| A sign-in method had zero successes in 24 hours | per method (`social-google`, `social-github`, `email-password`, `passkey`, `two-factor`): 3+ attempts and no success; social uses `attributes.authCallback` | 60 min |
+| Google/GitHub sign-in is broken | a callback redirected to a non-https URL (`attributes.authCallback.redirectScheme`, the BES-489 signal), or 2+ callbacks failed with an error code other than `state_mismatch` or `access_denied` and none succeeded | 3 h, every 15 min |
+| Auth server errors | 10+ responses with status 5xx or 429 on `/api/auth/*` | 3 h, every 15 min |
+
+Both use Axiom's default notifications: one email when the alert opens and one
+when it closes, nothing while it stays open ("Repeat alerts" stays off). The
+3-hour window holds one outage as one open alert instead of a series of
+open and close pairs.
+
+What they ignore, and why:
+
+- `state_mismatch`. A callback with a made-up `state` ends there, which is
+  what the post-deploy smoke and any manual `curl` probe send. Probes cannot
+  be told apart by their query string, so the monitor ignores the error code
+  itself. A real outage shows up as an http redirect or as `invalid_code` and
+  other codes.
+- `access_denied`. The user canceled at Google or GitHub.
+- Wrong passwords, failed captchas and other 4xx answers below 429. They are
+  user mistakes, not outages.
+
+Email and password sign-in has no monitor of its own: at this traffic one user
+mistyping a password three times would page the owner. The smoke signs in with
+the smoke account after every deploy and daily, and fails red in GitHub when
+it cannot. Passkeys and two-factor sign-in are covered by the e2e sign-in
+matrix on every pull request.
 
 The callback outcome and the Better Auth error code are logged without PII by
 the BES-489 fix: `attributes.authCallback` (`provider`, `outcome`,
-`errorCode`) and `attributes.betterAuthError`.
+`errorCode`, `redirectScheme`) and `attributes.betterAuthError`.
+
+On 2026-11-29 the first set of four overlapping monitors paged the owner all
+night: they counted the smoke's and manual probes' `state_mismatch` callbacks
+as failed sign-ins. They were replaced by the two above.
 
 ### 5. Dependency policy
 

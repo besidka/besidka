@@ -3,7 +3,6 @@ import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ERROR_CODES, RpcError } from '@besidka/artifacts-protocol'
 import {
-  ARTIFACT_SHARE_HEADER,
   ARTIFACT_STORAGE_MAX_VALUE_BYTES,
 } from '#shared/utils/artifacts'
 import {
@@ -112,33 +111,17 @@ describe('resolveArtifactStorageMode', () => {
       .toBe('memory')
   })
 
-  describe('through a public link', () => {
-    const publicShare = {
-      ...allowed,
-      source: 'public-share' as const,
-      shareAllowed: true,
-    }
-
-    it('is persistent when the link allows saving and the viewer is a '
-      + 'signed-in user with the flag', () => {
-      expect(resolveArtifactStorageMode(publicShare)).toBe('persistent')
-    })
-
+  describe('through a public link (BES-506)', () => {
     it.each([
-      ['the link does not allow saving', { shareAllowed: false }],
-      ['the link permission is unknown', { shareAllowed: undefined }],
+      ['a signed-in viewer with the flag', {}],
       ['the viewer is signed out', { loggedIn: false }],
       ['the viewer has no storage flag', { featureActive: false }],
       ['there is no artifact id', { artifactId: null }],
-    ])('is memory when %s', (_label, override) => {
-      expect(resolveArtifactStorageMode({ ...publicShare, ...override }))
-        .toBe('memory')
-    })
-
-    it('ignores the link permission for a shared chat', () => {
+    ])('is memory for %s', (_label, override) => {
       expect(resolveArtifactStorageMode({
-        ...publicShare,
-        source: 'shared',
+        ...allowed,
+        source: 'public-share' as const,
+        ...override,
       })).toBe('memory')
     })
   })
@@ -224,7 +207,7 @@ describe('createArtifactStorageSession', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
       expect(fetchMock).toHaveBeenCalledWith(
         storageUrl(artifactId),
-        { headers: {} },
+        {},
       )
     })
 
@@ -325,23 +308,6 @@ describe('createArtifactStorageSession', () => {
         .resolves.toEqual({ value: { tries: [1] } })
     })
 
-    it('sends the share token header when one is given', async () => {
-      const artifactId = nextArtifactId()
-
-      fetchMock.mockResolvedValue(snapshotOf())
-
-      const { handlers } = createArtifactStorageSession({
-        artifactId,
-        shareToken: 'token-1',
-      })
-
-      await handlers.list({})
-
-      expect(fetchMock).toHaveBeenCalledWith(storageUrl(artifactId), {
-        headers: { [ARTIFACT_SHARE_HEADER]: 'token-1' },
-      })
-    })
-
     it('encodes the artifact id and key in the path', async () => {
       const artifactId = 'art/odd id'
 
@@ -355,12 +321,12 @@ describe('createArtifactStorageSession', () => {
       expect(fetchMock).toHaveBeenNthCalledWith(
         1,
         '/api/v1/artifacts/art%2Fodd%20id/storage',
-        { headers: {} },
+        {},
       )
       expect(fetchMock).toHaveBeenNthCalledWith(
         2,
         '/api/v1/artifacts/art%2Fodd%20id/storage/a%3Ab.c',
-        { method: 'PUT', body: { value: 1 }, headers: {} },
+        { method: 'PUT', body: { value: 1 } },
       )
     })
 
@@ -436,7 +402,7 @@ describe('createArtifactStorageSession', () => {
 
         expect(fetchMock).toHaveBeenLastCalledWith(
           storageUrl(artifactId, 'score'),
-          { method: 'PUT', body: { value: { points: 3 } }, headers: {} },
+          { method: 'PUT', body: { value: { points: 3 } } },
         )
         await expect(handlers.get({ key: 'score' }))
           .resolves.toEqual({ value: { points: 3 } })
@@ -485,7 +451,7 @@ describe('createArtifactStorageSession', () => {
 
       expect(fetchMock).toHaveBeenLastCalledWith(
         storageUrl(artifactId, 'a'),
-        { method: 'DELETE', headers: {} },
+        { method: 'DELETE' },
       )
       await expect(handlers.get({ key: 'a' }))
         .resolves.toEqual({ value: null })
@@ -865,21 +831,8 @@ describe('resetArtifactStorage', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith(
       storageUrl(artifactId),
-      { method: 'DELETE', headers: {} },
+      { method: 'DELETE' },
     )
-  })
-
-  it('sends the share token header when one is given', async () => {
-    const artifactId = nextArtifactId()
-
-    fetchMock.mockResolvedValue({ keys: 0, bytes: 0, deleted: 0 })
-
-    await resetArtifactStorage(artifactId, 'token-2')
-
-    expect(fetchMock).toHaveBeenCalledWith(storageUrl(artifactId), {
-      method: 'DELETE',
-      headers: { [ARTIFACT_SHARE_HEADER]: 'token-2' },
-    })
   })
 
   it('waits for a write still in flight', async () => {

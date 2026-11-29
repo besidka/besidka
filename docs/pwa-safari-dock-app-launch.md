@@ -176,7 +176,9 @@ WebKit refuses bfcache for any HTTPS main document served
 instead of restoring instantly. `/privacy-policy`, `/terms-of-use`,
 `/cookie-policy` and `/shared/<publicId>` are not the app shell and carry no
 per-user state, so the stale-restore concern above doesn't apply to them —
-`server/plugins/ssr-html-no-store.ts` gives them `no-cache` instead (stored,
+`server/plugins/ssr-html-no-store.ts` gives them `no-cache` instead (the three
+legal pages are also route-cached since BES-507; `landing-cache-control.ts` pins
+that cached replay to `no-cache` too, `docs/static-page-cache.md`) (stored,
 revalidated on normal navigation, same effective network behavior since
 they carry no validators, but bfcache-eligible). The build-freshness plugin
 (Bug 2 fix, above) still runs unconditionally on every route including

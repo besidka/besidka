@@ -7,7 +7,8 @@ on their own: agents and agent tooling fetch these files whether or not a
 scanner exists.
 
 Related docs: `docs/seo.md` (canonical host, robots, sitemap),
-`docs/mcp-server.md` (the `/mcp` server), `docs/security-audit-2026-10.md`
+`docs/mcp-server.md` (the `/mcp` server), `docs/ai-search-for-agents.md`
+(Cloudflare Search for Agents, tried and turned off), `docs/security-audit-2026-10.md`
 (the single rate-limit rule). The OAuth authorization server behind the
 per-user MCP tools is implemented in `server/utils/auth.ts`.
 
@@ -56,6 +57,7 @@ ready, a manual step is open), **not done** (deliberate, reason given).
 | WebMCP | `app/plugins/webmcp.client.ts`, tools in `app/utils/webmcp.ts` | done; the origin-trial token is optional for the scanner, see runbook step 3 | Chrome origin trial |
 | ARD catalog | `/.well-known/ai-catalog.json` from `server/routes/.well-known/ai-catalog.json.get.ts` | done | ARD `ai-catalog` |
 | Poppy | `/.well-known/poppy.json`, web-only declaration | done in production; fails on preview hosts by design, see [Preview scan](#preview-scan-2026-10-29) | Informational |
+| Site search for agents | Nothing. Cloudflare Search for Agents served `/.well-known/search` at the edge for one night | not done: turned off on 2026-11-29 because Cloudflare offers no spend cap for it, see `docs/ai-search-for-agents.md` | Cloudflare Search for Agents, beta |
 | A2A Agent Card (`/.well-known/agent-card.json`) | Nothing | not applicable | Besidka is not an A2A agent: it exposes no agent that other agents delegate tasks to |
 | Commerce: x402, MPP, UCP, ACP | Nothing | not applicable | Besidka sells nothing; see `docs/legal/monetization-readiness.md` |
 
@@ -183,8 +185,10 @@ the others applies.
 
 Each allowlisted page has a twin. Static pages use `/<page>.md`. Content
 pages use `/raw/<collection>/<name>.md` (set per route with the `raw` option).
-`Accept: text/markdown` on a page returns the twin. Responses carry
-`Vary: Accept, User-Agent`.
+`Accept: text/markdown` on a page returns the twin, directly, or through a 307
+on a route-cached page. Responses carry `Vary: Accept, User-Agent`. The module
+also negotiates by user agent, so the AI crawlers it recognizes get the same
+307 on those pages and follow it to the twin.
 
 The twins under `/raw/**` are route-cached for an hour. The cache key ignores
 the query string: `server/plugins/cache-key-without-query.ts` sets
@@ -197,15 +201,17 @@ landing page never reads the query on the server, and UTM values are read from
 `/?utm_source=x` is unaffected. The request path still carries the query, so
 routing and rendering do not change.
 
-A negotiated response at an HTML URL (`GET /byok` with
-`Accept: text/markdown`) copies `Cache-Control: max-age=3600` from the raw twin
-while the HTML page is `no-cache`.
-`server/plugins/markdown-negotiation-cache-control.ts` resets it to `no-cache`
-in `beforeResponse` for markdown that is not served from a `.md` or `/raw/`
-URL.
+A negotiated response at an HTML URL that is not route-cached copies
+`Cache-Control: max-age=3600` from the raw twin while the HTML page is
+`no-cache`. `server/plugins/markdown-negotiation-cache-control.ts` resets it to
+`no-cache` in `beforeResponse` for markdown that is not served from a `.md` or
+`/raw/` URL. Every page in `config/agent-discovery-routes.ts` is route-cached
+since BES-507 and gets the 307 instead, so this plugin only matters for a
+negotiated page that is not cached.
 
-`/` is route-cached, so `Accept: text/markdown` on `/` gets a 307 to
-`/raw/index.md` instead of a negotiated body.
+`/`, `/byok`, `/memory`, the three legal pages and `/guides/**` are
+route-cached (`docs/static-page-cache.md`), so `Accept: text/markdown` on them
+gets a 307 to the `/raw/` twin instead of a negotiated body.
 
 The landing page is built from MDC components, so the module's automatic twin
 came out empty. `server/plugins/agent-discovery-landing.ts` hooks
@@ -424,6 +430,39 @@ curl -s -o /dev/null -w '%{http_code}\n' https://besidka.com/.well-known/zzz
 Google Connected Apps will need `/.well-known/google-connected-apps` the same
 way once Google grants access (see `docs/mcp-marketplaces.md`).
 
+### 1d. Allow Cloudflare Search for Agents (applied, then reverted)
+
+Cloudflare Search for Agents (`docs/ai-search-for-agents.md`) serves
+`/.well-known/search` at the edge, and the clause from step 1c answered `403`.
+On 2026-11-29 the exact path `"/.well-known/search"` was added to the first
+set of the clause, with no prefix, by the orchestrating agent session on the
+owner's explicit approval (rule version 18 to 19). It was reverted the same
+day, when Search for Agents was turned off: the orchestrating session restored
+the original expression (rule version 20; only `"/.well-known/search"`
+removed, the other rules of the ruleset identical). `/.well-known/search`
+answers `403` again.
+
+How a single path is added or removed, for the next one. Save the live rule,
+edit that one set in its expression, and send the rule's `action`,
+`description`, `enabled` and the new `expression`. The update changes only
+that rule:
+
+```bash
+cf rulesets account-rulesets phases get http_request_firewall_custom -z besidka.com > waf-before.json
+jq -r '.rules[] | select(.description=="URL attackers") | .expression' waf-before.json \
+  | sed 's# "/.well-known/search"}#}#' > expression.txt
+jq -n --rawfile expression expression.txt \
+  '{action: "block", description: "URL attackers", enabled: true, expression: ($expression | rtrimstr("\n"))}' > body.json
+cf rulesets account-rulesets rules update 2589606d444141329b90fe0d8a14778b \
+  --ruleset-id a6a4141386324c0eb7e691ce5d4094cf -z besidka.com --body "$(cat body.json)"
+```
+
+Then compare the rule before and after: the word diff of the expression must
+show only that one path, and every other rule must be identical. Check with
+`curl` that `/.well-known/zzz` still returns `403` and the allowed files
+(`/.well-known/api-catalog`, `/.well-known/ai-catalog.json`) still return
+`200`.
+
 ### 2. Cover `/mcp` and `/raw/` in the rate-limit rule (done)
 
 Applied on 2026-10-29 with the `cf` CLI (rule version 4). Read the live rule
@@ -554,6 +593,22 @@ The scan of `https://besidka.com`, run after the WAF change, reached Level 4,
 | Owner action | DNS-AID (needs DNSSEC, runbook step 4) |
 
 Poppy passes in production because the runtime `baseUrl` is the scanned host.
+
+## Production scan (2026-11-29)
+
+Run while Search for Agents was on, after runbook step 1d. Level 5,
+"Agent-Native".
+
+| Result | Checks |
+| --- | --- |
+| Passing | robots, sitemap, Link headers, DNS-AID, markdown negotiation, Search for Agents, AI bot rules, Content Signals, API catalog, OAuth discovery, OAuth Protected Resource, MCP Server Card, Agent Skills, WebMCP, ARD, Personal Agent Protocol |
+| Failing by design | `auth.md` (no `agent_auth` block, see [Auth metadata](#auth-metadata)), A2A (not applicable) |
+| Neutral | Web Bot Auth, commerce |
+
+Search for Agents was turned off the same day (`docs/ai-search-for-agents.md`),
+so that check now fails by decision. The scanner noted that the home page did
+not advertise the endpoint: it is redirected to the Markdown twin like other
+agents, so it never saw Cloudflare's meta tags.
 
 ## Validation
 

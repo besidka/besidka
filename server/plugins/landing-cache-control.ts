@@ -1,8 +1,8 @@
 import type { NitroRuntimeHooks } from 'nitropack/types'
+import { isStaticHtmlPagePath } from '~~/config/static-page-cache'
 
 type RequestHookEvent = Parameters<NitroRuntimeHooks['request']>[0]
 
-const LANDING_PATH = '/'
 const REVALIDATE_ALWAYS = 'no-cache'
 const FRESHNESS_DIRECTIVE = /(?:^|,)\s*(?:s-)?max-age=\d/i
 
@@ -20,6 +20,9 @@ export default defineNitroPlugin((nitroApp) => {
 })
 
 /**
+ * Applies to the landing page and every other route-cached HTML page
+ * (`config/static-page-cache.ts`).
+ *
  * Nitro's cached event handler writes `max-age=<maxAge>` onto every replay
  * (miss, hit and 304 via `handleCacheHeaders`) after the render hooks have run,
  * so no render hook can override it. Wrapping `setHeader` on the real
@@ -30,7 +33,7 @@ export default defineNitroPlugin((nitroApp) => {
 export function pinLandingRevalidation(event: RequestHookEvent): void {
   const path = event.path.split('?')[0]
 
-  if (path !== LANDING_PATH) {
+  if (!isStaticHtmlPagePath(path)) {
     return
   }
 

@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  ARTIFACT_SHARE_CREATE_LIMIT,
+  ARTIFACT_SHARE_DAILY_LIMIT_CODE,
+  ARTIFACT_SHARE_USER_LIMIT_CODE,
+  ARTIFACT_SHARE_USER_MAX_ACTIVE,
+} from '#shared/utils/artifact-share-policy'
+import {
   ARTIFACT_SHARE_GOOGLE_DATA_CODE,
   ARTIFACT_SHARE_MAX_ACTIVE,
 } from '#shared/utils/artifacts'
@@ -48,6 +54,7 @@ const {
 const BASE_URL = 'https://besidka.test'
 const NOW = new Date('2026-11-09T12:00:00.000Z')
 const HOUR = 60 * 60 * 1000
+const DAY = 24 * HOUR
 
 describe('artifact shares', () => {
   let testDb: MemoryExtractionTestDb
@@ -93,8 +100,6 @@ describe('artifact shares', () => {
       artifactId,
       expiresAt: null,
       pinnedVersion: null,
-      storageAllowed: false,
-      bridgeAllowed: false,
       createdVia: 'ui',
       baseUrl: BASE_URL,
       now: NOW,
@@ -223,10 +228,11 @@ describe('artifact shares', () => {
         await share()
       }
 
-      await expect(share()).rejects.toMatchObject({
-        status: 409,
-        code: 'artifact_share_limit',
-      })
+      await expect(share({ now: new Date(NOW.getTime() + DAY + HOUR) }))
+        .rejects.toMatchObject({
+          status: 409,
+          code: 'artifact_share_limit',
+        })
 
       const [first] = await testDb.db.select().from(schema.artifactShares)
 
@@ -237,15 +243,215 @@ describe('artifact shares', () => {
         now: NOW,
       })
 
-      await expect(share()).resolves.toBeTruthy()
+      await expect(share({ now: new Date(NOW.getTime() + DAY + HOUR) }))
+        .resolves.toBeTruthy()
     })
 
-    it('does not count expired links against the cap', async () => {
+    it('does not count expired links against the per-artifact cap', async () => {
       for (let index = 0; index < ARTIFACT_SHARE_MAX_ACTIVE; index++) {
         await share({ expiresAt: new Date(NOW.getTime() - HOUR) })
       }
 
-      await expect(share()).resolves.toBeTruthy()
+      await expect(share({ now: new Date(NOW.getTime() + DAY + HOUR) }))
+        .resolves.toBeTruthy()
+    })
+
+    it('never stores saved progress or AI as allowed on a link', async () => {
+      await share()
+
+      const [row] = await testDb.db.select().from(schema.artifactShares)
+
+      expect(row!.storageAllowed).toBe(false)
+      expect(row!.bridgeAllowed).toBe(false)
+    })
+  })
+
+  describe('creation caps (BES-506)', () => {
+    async function createOtherArtifact(title: string) {
+      const created = await createArtifact({
+        db: testDb.db,
+        storage,
+        userId: ownerId,
+        kind: 'html',
+        title,
+        content: '<p>x</p>',
+        createdVia: 'chat',
+        createdBy: 'model',
+      })
+
+      return created.artifactId
+    }
+
+    async function countShares(userId = ownerId): Promise<number> {
+      const rows = await testDb.db.select().from(schema.artifactShares)
+
+      return rows.filter((row) => {
+        return row.userId === userId
+      }).length
+    }
+
+    async function fillDailyCap() {
+      const artifacts = await Promise.all(
+        Array.from({ length: 5 }, (_unused, index) => {
+          return createOtherArtifact(`Filler ${index}`)
+        }),
+      )
+
+      for (let index = 0; index < ARTIFACT_SHARE_CREATE_LIMIT.max; index++) {
+        await share({ artifactId: artifacts[index % artifacts.length]! })
+      }
+    }
+
+    it('refuses the eleventh new link in 24 hours with a 429 and a wait', async () => {
+      await fillDailyCap()
+
+      const exception = await share().catch((error) => {
+        return error
+      })
+
+      expect(exception).toMatchObject({
+        status: 429,
+        data: {
+          code: ARTIFACT_SHARE_DAILY_LIMIT_CODE,
+          retryAfter: 86_400,
+        },
+      })
+      expect(exception.message).toContain('10 public links in 24 hours')
+      expect(exception.data.why).toContain('24 hours')
+      expect(await countShares()).toBe(ARTIFACT_SHARE_CREATE_LIMIT.max)
+    })
+
+    it('counts revoked links toward the daily cap', async () => {
+      await fillDailyCap()
+
+      const rows = await testDb.db.select().from(schema.artifactShares)
+
+      await revokeArtifactShares({
+        db: testDb.db,
+        userId: ownerId,
+        shareIds: rows.map((row) => {
+          return encodeArtifactShareId(row.id)
+        }),
+        now: NOW,
+      })
+
+      await expect(share()).rejects.toMatchObject({
+        status: 429,
+        data: { code: ARTIFACT_SHARE_DAILY_LIMIT_CODE },
+      })
+    })
+
+    it('frees a slot when the oldest link leaves the 24 hour window', async () => {
+      await fillDailyCap()
+
+      await expect(share({ now: new Date(NOW.getTime() + DAY - 1000) }))
+        .rejects.toMatchObject({ status: 429 })
+      await expect(share({ now: new Date(NOW.getTime() + DAY + 1000) }))
+        .resolves.toBeTruthy()
+    })
+
+    it('counts per user, so another account is not blocked', async () => {
+      await fillDailyCap()
+
+      const strangerArtifact = await createArtifact({
+        db: testDb.db,
+        storage,
+        userId: strangerId,
+        kind: 'html',
+        title: 'Other',
+        content: '<p>x</p>',
+        createdVia: 'chat',
+        createdBy: 'model',
+      })
+
+      await expect(share({
+        userId: strangerId,
+        artifactId: strangerArtifact.artifactId,
+      })).resolves.toBeTruthy()
+    })
+
+    it('caps active links per user at 25', async () => {
+      const later = new Date(NOW.getTime() + 30 * DAY)
+      const artifacts = await Promise.all(
+        Array.from({ length: 4 }, (_unused, index) => {
+          return createOtherArtifact(`Spread ${index}`)
+        }),
+      )
+      let created = 0
+
+      for (let day = 0; created < ARTIFACT_SHARE_USER_MAX_ACTIVE; day++) {
+        for (let slot = 0; slot < 5; slot++) {
+          if (created === ARTIFACT_SHARE_USER_MAX_ACTIVE) {
+            break
+          }
+
+          await share({
+            artifactId: artifacts[created % artifacts.length]!,
+            now: new Date(NOW.getTime() + day * 2 * DAY),
+            expiresAt: new Date(later.getTime() + 60 * DAY),
+          })
+          created++
+        }
+      }
+
+      const exception = await share({
+        artifactId: artifacts[0]!,
+        now: new Date(NOW.getTime() + 20 * DAY),
+        expiresAt: new Date(later.getTime() + 60 * DAY),
+      }).catch((error) => {
+        return error
+      })
+
+      expect(exception).toMatchObject({
+        status: 409,
+        data: { code: ARTIFACT_SHARE_USER_LIMIT_CODE },
+      })
+    })
+
+    it('lets exactly ten of a burst of parallel creates through', async () => {
+      const artifacts = await Promise.all(
+        Array.from({ length: 5 }, (_unused, index) => {
+          return createOtherArtifact(`Burst ${index}`)
+        }),
+      )
+      const results = await Promise.allSettled(
+        Array.from({ length: 30 }, (_unused, index) => {
+          return share({ artifactId: artifacts[index % artifacts.length]! })
+        }),
+      )
+      const fulfilled = results.filter((result) => {
+        return result.status === 'fulfilled'
+      })
+      const rejected = results.filter((result) => {
+        return result.status === 'rejected'
+      })
+
+      expect(fulfilled).toHaveLength(ARTIFACT_SHARE_CREATE_LIMIT.max)
+      expect(rejected).toHaveLength(20)
+      expect(await countShares()).toBe(ARTIFACT_SHARE_CREATE_LIMIT.max)
+    })
+
+    it('holds the per-artifact cap too under parallel creates', async () => {
+      const results = await Promise.allSettled(
+        Array.from({ length: 12 }, () => {
+          return share()
+        }),
+      )
+
+      expect(results.filter((result) => {
+        return result.status === 'fulfilled'
+      })).toHaveLength(ARTIFACT_SHARE_MAX_ACTIVE)
+      expect(await countShares()).toBe(ARTIFACT_SHARE_MAX_ACTIVE)
+    })
+
+    it('answers a cap error before any row is written', async () => {
+      await fillDailyCap()
+
+      const before = await countShares()
+
+      await share().catch(() => {})
+
+      expect(await countShares()).toBe(before)
     })
   })
 
@@ -469,8 +675,6 @@ describe('artifact shares', () => {
         artifactId,
         expiresAt: null,
         pinnedVersion: null,
-        storageAllowed: false,
-        bridgeAllowed: false,
         createdVia: 'mcp',
         clientId: 'client-1',
         baseUrl: BASE_URL,
