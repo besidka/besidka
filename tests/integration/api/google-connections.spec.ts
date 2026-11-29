@@ -657,6 +657,58 @@ describe('Google connection routes', () => {
           .toBe('refresh-initial')
       })
 
+    it('clears only the picked-file Drive tools\' Always allow when a '
+      + 'different account replaces Besidka\'s connection', async () => {
+      await connect()
+      await testDb.db.insert(schema.besidkaToolPermissions).values([
+        { userId, toolName: 'google__drive_read_file', mode: 'allow' },
+        { userId, toolName: 'google__drive_save_file', mode: 'blocked' },
+        { userId, toolName: 'google__gmail_search', mode: 'allow' },
+      ])
+      useGoogle({
+        token: (form) => {
+          const reply = defaultTokenReply(form)
+
+          return {
+            ...reply,
+            body: {
+              ...(reply.body as object),
+              refresh_token: 'refresh-second',
+              id_token: makeIdToken({
+                sub: 'second-subject',
+                email: 'second@example.test',
+              }),
+            },
+          }
+        },
+      })
+
+      await connect()
+
+      const rows = await testDb.db.select()
+        .from(schema.besidkaToolPermissions)
+
+      expect(rows.map(row => `${row.toolName}:${row.mode}`).sort()).toEqual([
+        'google__drive_save_file:blocked',
+        'google__gmail_search:allow',
+      ])
+    })
+
+    it('keeps the picked-file Drive tools\' Always allow when the same '
+      + 'account reconnects', async () => {
+      await connect()
+      await testDb.db.insert(schema.besidkaToolPermissions).values({
+        userId,
+        toolName: 'google__drive_read_file',
+        mode: 'allow',
+      })
+
+      await connect()
+
+      expect(await testDb.db.select().from(schema.besidkaToolPermissions))
+        .toHaveLength(1)
+    })
+
     it('reconnects the same account with the subject as hint', async () => {
       await connect()
 

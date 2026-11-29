@@ -1657,7 +1657,10 @@ describe('tool approval requests in the chat send', () => {
     const WRITE = 'google__drive_create_folder'
     const executes = {} as Record<string, ReturnType<typeof vi.fn>>
 
-    async function offerTools(names: string[] = [READ, THREAD, WRITE]) {
+    async function offerTools(
+      names: string[] = [READ, THREAD, WRITE],
+      googleClient?: 'besidka' | 'byo',
+    ) {
       const { buildGoogleApprovalEntry } = await import(
         '~~/server/utils/tool-approval/send'
       )
@@ -1683,10 +1686,62 @@ describe('tool approval requests in the chat send', () => {
             definitionHash: 'g'.repeat(64),
             summary: 'A Google tool',
             toolApprovalsActive: true,
+            ...(googleClient ? { googleClient } : {}),
           })]
         })),
       }
     }
+
+    it('runs the picked-file list and read without a card when the own '
+      + 'client runs them', async () => {
+      const LIST = 'google__drive_list_picked'
+      const PICKED_READ = 'google__drive_read_file'
+
+      await offerTools([LIST, PICKED_READ], 'byo')
+
+      mocks.googleAllowedNames = [LIST, PICKED_READ]
+
+      const { assistantInsert } = await runSend({
+        servers: [linear],
+        steps: [
+          toolCallChunks('call-l', LIST, {}),
+          toolCallChunks('call-p', PICKED_READ, { query: 'plan' }),
+          textChunks('Read it.'),
+        ],
+      })
+      const parts = assistantInsert?.parts ?? []
+
+      expect(executes[LIST]).toHaveBeenCalledTimes(1)
+      expect(executes[PICKED_READ]).toHaveBeenCalledTimes(1)
+      expect(findPart(parts, TOOL_APPROVAL_DATA_PART_TYPE)).toBeUndefined()
+      expect(findPart(parts, 'data-tool-grant')).toMatchObject({
+        data: { toolName: LIST, scope: 'always' },
+      })
+    })
+
+    it('asks for a picked-file read with a stored allow while Besidka\'s '
+      + 'client runs it', async () => {
+      const PICKED_READ = 'google__drive_read_file'
+
+      await offerTools([PICKED_READ], 'besidka')
+
+      mocks.googleAllowedNames = [PICKED_READ]
+
+      const { assistantInsert } = await runSend({
+        servers: [linear],
+        steps: [
+          toolCallChunks('call-p', PICKED_READ, { query: 'plan' }),
+          textChunks('Waiting.'),
+        ],
+      })
+      const parts = assistantInsert?.parts ?? []
+
+      expect(executes[PICKED_READ]).not.toHaveBeenCalled()
+      expect(findPart(parts, TOOL_APPROVAL_DATA_PART_TYPE)).toMatchObject({
+        data: expect.objectContaining({ toolName: PICKED_READ }),
+      })
+      expect(findPart(parts, 'data-tool-grant')).toBeUndefined()
+    })
 
     it('runs a read without asking and marks it as always allowed',
       async () => {

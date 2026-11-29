@@ -1292,3 +1292,116 @@ clients the user owns (`oauth_client_resources` cascades from them).
 Clients registered without a session have no owner; the sweep removes
 them when they are unused.
 
+
+## Sign-in safety net
+
+Google and GitHub sign-in were broken in production from 2026-11-21 21:16 UTC
+to 2026-11-28 (BES-489, see `docs/postmortems/`). CI was green and nothing
+alerted: no test ran the OAuth callback, the e2e suite covered email and
+password only, and a failed callback answers 302 and logs no error. BES-490
+added five layers, each of which would have caught that incident.
+
+### 1. Integration tests through the real handler
+
+`tests/integration/api/auth-social-sign-in.spec.ts` runs on every pull
+request. `tests/setup/helpers/auth-harness.ts` builds the real Better Auth
+instance from `server/utils/auth.ts` (SQLite replayed from the committed
+migrations, a fake KV) and calls the real `server/api/auth/[...all].ts` route
+with an event shaped like Workers: `event.req` says `http://besidka.com`,
+`event.context.cloudflare.url` says `https://besidka.com`. Fake Google and
+GitHub endpoints answer a token request only when the code, the `redirect_uri`
+from the authorization request, the client id and secret, and the PKCE
+verifier (S256 against the challenge) all match, the way the real providers
+check them. Any other outbound request fails the test.
+
+For Google and for GitHub it checks the sign-in start (provider URL, client
+id, exact https `redirect_uri`, `state`, S256 challenge), the callback (user,
+`accounts` row, session, `get-session`), linking to an existing email and
+password user with a verified email, no linking to an unverified one,
+`invalid_code` when the provider rejects the code, and a forged `state`.
+
+Proven red, 2026-11-29: on `main` before the BES-489 fix, 6 of 12 fail with
+`invalid_code`, the production symptom; with the fix all 12 pass. A wrong
+client secret, an http base URL and account linking turned off each fail it.
+A Better Auth instance called directly with an https request passes on every
+version, so keep the route and the Workers-shaped event in the harness.
+
+### 2. E2E sign-in matrix
+
+`tests/e2e/auth/` covers email and password, TOTP 2FA (codes generated from
+the secret in the test), a backup code, a passkey with Chromium's virtual
+WebAuthn authenticator, sign-up, sign-out and session restore after a reload,
+against `wrangler dev` in CI.
+
+### 3. Post-deploy and daily smoke
+
+`.github/workflows/auth-smoke.yml` runs `scripts/ci/auth-smoke.mjs` after
+every production deploy (a failure marks the deploy run red) and every day at
+06:17 UTC. It checks:
+
+- the Google and GitHub sign-in start (provider URL, client id, exact https
+  `redirect_uri`, `state`, S256 challenge);
+- `/api/auth/callback/google` and `/github` with a made-up `state` and `code`
+  (`auth-smoke-made-up-…`): Better Auth must refuse and redirect to its error
+  page on `https://besidka.com/`. It builds that redirect from the request it
+  sees, and during the incident it said `http://besidka.com/...`. This is the
+  check that catches the incident itself; a sign-in start or an email sign-in
+  would not have;
+- that `/.well-known/oauth-authorization-server` and
+  `/.well-known/openid-configuration` list only https endpoints on the host
+  (they were http during the incident too);
+- with the smoke account secrets set, an email and password sign-in,
+  `get-session` and sign-out.
+
+The smoke run against production on 2026-11-29, before the BES-489 fix, failed
+on the callback redirect and the metadata checks.
+
+#### The smoke account and its Turnstile bypass
+
+Production enforces Turnstile on `/sign-in/email`, which no script can pass.
+`server/utils/auth-smoke-bypass.ts` wraps the captcha plugin: a request skips
+Turnstile only when the `x-besidka-auth-smoke` header equals the Worker secret
+`NUXT_AUTH_SMOKE_TOKEN` (compared as SHA-256 digests in constant time, at least
+32 characters) **and** the sign-in email equals `NUXT_AUTH_SMOKE_EMAIL`. It
+applies to `/sign-in/email` only; the password check, email verification and
+rate limits stay. Either secret unset turns it off. A request that carries the
+header logs `attributes.authSmoke.smokeBypass` (true or false) and nothing
+else. The account is a plain email and password user with a verified email
+and no role, created by the owner (owner decision 2026-11-29).
+
+The email, password and token exist only as secrets: Worker secrets
+`NUXT_AUTH_SMOKE_EMAIL` and `NUXT_AUTH_SMOKE_TOKEN`, GitHub Actions secrets
+`AUTH_SMOKE_EMAIL`, `AUTH_SMOKE_PASSWORD` and `AUTH_SMOKE_TOKEN`. Never put
+them in the repo, tests, logs, PRs or Linear. To rotate, set new values in
+both places. While the GitHub secrets are missing the sign-in check is skipped
+with a warning; the repository variable `AUTH_SMOKE_REQUIRE_SIGN_IN=true` turns
+a missing secret into a failure. The script sends the credentials only to
+`https://besidka.com` and skips the sign-in check for any other `base-url`, so
+a manual run against a preview or an http URL cannot leak them.
+
+The monitors below ignore smoke traffic (callback paths containing
+`auth-smoke`, and sign-ins with `smokeBypass` true), so a smoke run can
+neither hide nor fake an outage.
+
+### 4. Alerts
+
+Axiom monitors on `besidka-prod`, back-tested on 30 days (they fire only
+inside the incident), all sending to the notifier "Besidka owner: security@
+mailbox". Mail to `security@besidka.com` is forwarded to the owner's inbox and
+pushes to every admin's phone (`docs/mail-alerts.md`).
+
+| Monitor | Rule | Interval |
+|---|---|---|
+| Every Google/GitHub sign-in failed in 3 hours | 2+ callbacks, every one ended on the Better Auth error page (user cancel excluded) | 30 min |
+| Burst of auth errors | 3+ in an hour of: 429 or 5xx on `/api/auth/*`, error page hits except a user cancel | 15 min |
+| Social sign-in: callbacks failing with no success (6h), from BES-489 | 1+ callback and none ended in a sign-in | 60 min |
+| A sign-in method had zero successes in 24 hours | per method (`social-google`, `social-github`, `email-password`, `passkey`, `two-factor`): 3+ attempts and no success; social uses `attributes.authCallback` | 60 min |
+
+The callback outcome and the Better Auth error code are logged without PII by
+the BES-489 fix: `attributes.authCallback` (`provider`, `outcome`,
+`errorCode`) and `attributes.betterAuthError`.
+
+### 5. Dependency policy
+
+Sign-in critical packages are upgraded alone, with the auth suite green and a
+manual sign-in on the PR preview: `docs/auth-dependency-policy.md`.

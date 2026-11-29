@@ -13,7 +13,11 @@ import {
   GOOGLE_DRIVE_WRITE_ACCESS_NOTE,
   GOOGLE_DRIVE_WRITE_SCOPE_NOTE,
 } from '#shared/utils/google-drive-write'
-import { GOOGLE_TOOL_CATALOG } from '#shared/utils/google-tool-catalog'
+import {
+  GOOGLE_PICKED_DRIVE_TOOL_NAMES,
+  GOOGLE_TOOL_CATALOG,
+} from '#shared/utils/google-tool-catalog'
+import type { GoogleOwnDriveClientReason } from '#shared/utils/google-tool-catalog'
 
 enableAutoUnmount(afterEach)
 
@@ -36,6 +40,8 @@ interface PermissionRow {
   name: string
   service: string
   mode: 'blocked' | 'ask' | 'allow'
+  alwaysAllowable: boolean
+  client: 'besidka' | 'byo'
 }
 
 const permissionTools = ref<PermissionRow[]>([])
@@ -43,6 +49,16 @@ const permissionStatus = ref<string>('success')
 const permissionError = ref<unknown>(null)
 const permissionUnavailable = ref<boolean>(false)
 const permissionAnnouncement = ref<string>('')
+const ownDriveClient = ref<GoogleOwnDriveClientReason>('not-available')
+const isAdmin = ref<boolean>(false)
+const ownClientFeature = ref({ enabled: false, active: false, variant: null })
+
+mockNuxtImport('useIsAdmin', () => {
+  return () => computed(() => isAdmin.value)
+})
+mockNuxtImport('useFeature', () => {
+  return () => computed(() => ownClientFeature.value)
+})
 
 mockNuxtImport('useGoogleToolPermissions', () => {
   return () => ({
@@ -53,18 +69,26 @@ mockNuxtImport('useGoogleToolPermissions', () => {
     isSaving: ref(false),
     isUnavailable: permissionUnavailable,
     announcement: permissionAnnouncement,
+    ownDriveClient: computed(() => ownDriveClient.value),
     save: mocks.savePermission,
   })
 })
 
 function seedPermissions(
   modes: Partial<Record<string, 'blocked' | 'ask' | 'allow'>> = {},
+  ownClientTools: readonly string[] = [],
 ) {
   permissionTools.value = GOOGLE_TOOL_CATALOG.map((tool) => {
+    const client = tool.client === 'byo' || ownClientTools.includes(tool.name)
+      ? 'byo'
+      : 'besidka'
+
     return {
       name: tool.name,
       service: tool.service,
       mode: modes[tool.name] ?? 'ask',
+      alwaysAllowable: client === 'byo',
+      client,
     }
   })
 }
@@ -168,6 +192,8 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
   beforeEach(() => {
     statusData.value = null
     loadStatus.value = 'success'
+    isAdmin.value = false
+    ownClientFeature.value = { enabled: false, active: false, variant: null }
     announcement.value = ''
     isBusy.value = false
 
@@ -175,6 +201,7 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
     permissionError.value = null
     permissionUnavailable.value = false
     permissionAnnouncement.value = ''
+    ownDriveClient.value = 'not-available'
     seedPermissions()
 
     for (const mock of Object.values(mocks)) {
@@ -378,6 +405,46 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         .attributes('aria-disabled')).toBe('true')
     })
 
+    it('offers Always allow on the picked-file tools when the server says '
+      + 'the own client runs them', async () => {
+      ownDriveClient.value = 'usable'
+      seedPermissions({}, GOOGLE_PICKED_DRIVE_TOOL_NAMES)
+      setStatus({}, {})
+
+      const wrapper = await mountPanel('google-drive')
+
+      for (const name of GOOGLE_PICKED_DRIVE_TOOL_NAMES) {
+        expect(option(wrapper, name, 'allow').attributes('aria-disabled'))
+          .toBe('false')
+      }
+
+      expect(wrapper.get(
+        '[data-testid="tool-permissions-group-warning-write"]',
+      ).text()).toContain('Always allow lets the model save Besidka files to '
+        + 'your Google Drive without asking. Each save creates a new file')
+    })
+
+    it('names the missing Change files access on save while the own client '
+      + 'runs the reads', async () => {
+      ownDriveClient.value = 'usable'
+      seedPermissions({}, [
+        'google__drive_list_picked',
+        'google__drive_read_file',
+      ])
+      setStatus({}, {})
+
+      const wrapper = await mountPanel('google-drive')
+
+      expect(option(wrapper, 'google__drive_read_file', 'allow')
+        .attributes('aria-disabled')).toBe('false')
+      expect(option(wrapper, 'google__drive_save_file', 'allow')
+        .attributes('aria-disabled')).toBe('true')
+      expect(hintOf(wrapper, 'google__drive_save_file', 'allow')).toBe(
+        'Always allow — Needs approval: Always allow needs Change files '
+        + 'access on your own Google client.',
+      )
+    })
+
     it('saves Always allow from the control of an own-client tool',
       async () => {
         setStatus({}, {})
@@ -392,6 +459,142 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
           'allow',
         )
       })
+
+    describe('Always allow info note', () => {
+      const note = '[data-testid="google-detail-always-allow-note"]'
+      const labsLink = '[data-testid="google-detail-always-allow-labs-link"]'
+      const keysLink = '[data-testid="google-detail-always-allow-keys-link"]'
+
+      function hrefOf(link: {
+        attributes: (name: string) => string | undefined
+      }) {
+        return link.attributes('href') ?? link.attributes('to')
+      }
+
+      it('points an admin to Labs while the own client is off', async () => {
+        isAdmin.value = true
+        ownClientFeature.value = { enabled: true, active: false, variant: null }
+        setStatus()
+
+        const wrapper = await mountPanel('google-drive')
+
+        expect(wrapper.get(note).text()).toContain(
+          'Always allow is available for tools that run on your own Google '
+          + 'client. Turn on Your own Google client in Labs',
+        )
+        expect(hrefOf(wrapper.get(labsLink))).toBe('/profile/labs')
+        expect(wrapper.find(keysLink).exists()).toBe(false)
+      })
+
+      it('points an admin to API Keys once the own client is on', async () => {
+        isAdmin.value = true
+        ownClientFeature.value = { enabled: true, active: true, variant: null }
+        setStatus({}, {})
+
+        const wrapper = await mountPanel('google-drive')
+
+        expect(wrapper.get(note).text()).toContain(
+          'Always allow is available for tools that run on your own Google '
+          + 'client. Set it up in API Keys → Google',
+        )
+        expect(hrefOf(wrapper.get(keysLink))).toBe('/profile/keys?tab=google')
+        expect(wrapper.find(labsLink).exists()).toBe(false)
+      })
+
+      it('is hidden from a user who is not an admin', async () => {
+        ownClientFeature.value = { enabled: true, active: false, variant: null }
+        setStatus()
+
+        const wrapper = await mountPanel('google-drive')
+
+        expect(wrapper.find(note).exists()).toBe(false)
+        expect(wrapper.find(labsLink).exists()).toBe(false)
+      })
+
+      it('is hidden while the own client flag is not enabled', async () => {
+        isAdmin.value = true
+        setStatus()
+
+        const wrapper = await mountPanel('google-drive')
+
+        expect(wrapper.find(note).exists()).toBe(false)
+      })
+
+      it('names the missing condition for the picked-file tools', async () => {
+        isAdmin.value = true
+        ownClientFeature.value = { enabled: true, active: true, variant: null }
+        setStatus({}, {})
+
+        const reason = '[data-testid="google-detail-always-allow-reason"]'
+        const lines: Array<[GoogleOwnDriveClientReason, string]> = [
+          ['no-own-client', 'Connect your own Google client with Drive '
+          + 'access to always allow the tools for files you picked.'],
+          ['no-drive-access', 'Give your own Google client Drive access to '
+          + 'always allow the tools for files you picked.'],
+          ['other-account', 'Your own Google client is on a different Google '
+          + 'account than Besidka\'s Google Drive connection. Reconnect one '
+          + 'of them with the same account.'],
+          ['besidka-needs-reconnect', 'Reconnect Google Drive to use your own '
+          + 'Google client for the tools for files you picked.'],
+          ['own-client-needs-reconnect', 'Reconnect your own Google client to '
+          + 'always allow the tools for files you picked.'],
+        ]
+
+        for (const [state, line] of lines) {
+          ownDriveClient.value = state
+
+          const wrapper = await mountPanel('google-drive')
+
+          expect(wrapper.get(note).get(reason).text()).toBe(line)
+          wrapper.unmount()
+        }
+      })
+
+      it('shows no reason line when the own client runs the tools or is not '
+        + 'available', async () => {
+        isAdmin.value = true
+        ownClientFeature.value = { enabled: true, active: true, variant: null }
+        setStatus({}, {})
+
+        for (const state of ['usable', 'not-available'] as const) {
+          ownDriveClient.value = state
+
+          const wrapper = await mountPanel('google-drive')
+
+          expect(wrapper.find(
+            '[data-testid="google-detail-always-allow-reason"]',
+          ).exists()).toBe(false)
+          wrapper.unmount()
+        }
+      })
+
+      it('shows no reason line to a user who is not an admin', async () => {
+        ownClientFeature.value = { enabled: true, active: false, variant: null }
+        ownDriveClient.value = 'other-account'
+        setStatus()
+
+        const wrapper = await mountPanel('google-drive')
+
+        expect(wrapper.find(
+          '[data-testid="google-detail-always-allow-reason"]',
+        ).exists()).toBe(false)
+      })
+
+      it('is hidden when every listed tool can be set to Always allow',
+        async () => {
+          isAdmin.value = true
+          ownClientFeature.value = {
+            enabled: true,
+            active: true,
+            variant: null,
+          }
+          setStatus({}, {})
+
+          const wrapper = await mountPanel('google-gmail')
+
+          expect(wrapper.find(note).exists()).toBe(false)
+        })
+    })
 
     it('shows a stored Always allow as checked', async () => {
       seedPermissions({ google__calendar_create_event: 'allow' })
@@ -708,6 +911,45 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         .text()).toContain('needs your own Google client')
       expect(link.attributes('href') ?? link.attributes('to'))
         .toBe('/profile/keys?tab=google')
+    })
+
+    it('tells an admin to turn on the own client in Labs for the Drive '
+      + 'search', async () => {
+      isAdmin.value = true
+      ownClientFeature.value = { enabled: true, active: false, variant: null }
+      setStatus()
+
+      const wrapper = await mountPanel('google-drive')
+      const link = wrapper.get('[data-testid="google-detail-own-client-link"]')
+
+      expect(wrapper.get('[data-testid="google-detail-own-client-hint"]')
+        .text()).toBe(
+        'Searching your whole Google Drive needs your own Google client. '
+        + 'Turn it on in Labs.',
+      )
+      expect(link.text()).toBe('Open Labs')
+      expect(link.attributes('href') ?? link.attributes('to'))
+        .toBe('/profile/labs')
+    })
+
+    it('keeps the Add client label when the owner can manage the client',
+      async () => {
+        setStatus({}, { hasClient: false })
+
+        const wrapper = await mountPanel('google-drive')
+
+        expect(wrapper.get('[data-testid="google-detail-own-client-link"]')
+          .text()).toBe('Add client')
+      })
+
+    it('has no Labs hint for a user who is not an admin', async () => {
+      ownClientFeature.value = { enabled: true, active: false, variant: null }
+      setStatus()
+
+      const wrapper = await mountPanel('google-drive')
+
+      expect(wrapper.find('[data-testid="google-detail-own-client"]').exists())
+        .toBe(false)
     })
 
     it('says in the info note that Besidka never changes a Google file '

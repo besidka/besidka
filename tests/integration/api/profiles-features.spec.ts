@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   headers: {} as Record<string, string>,
   body: {} as unknown,
   db: null as unknown,
+  removeGoogleByoClient: vi.fn(),
 }))
 
 vi.mock('nuxt/server', () => ({
@@ -47,6 +48,10 @@ vi.mock('~~/server/utils/features/evaluate', async (importOriginal) => {
     loadUserFeatureState: mocks.loadUserFeatureState,
   }
 })
+
+vi.mock('~~/server/utils/google/connection', () => ({
+  removeGoogleByoClient: mocks.removeGoogleByoClient,
+}))
 
 vi.mock('~~/server/utils/logging/request-logger', () => ({
   useRequestLogger: () => mocks.logger,
@@ -159,6 +164,11 @@ describe('profile features routes', () => {
     })
     mocks.loadUserFeatureState.mockReset().mockResolvedValue(createUserState())
     mocks.logger.set.mockReset()
+    mocks.removeGoogleByoClient.mockReset().mockResolvedValue({
+      deleted: true,
+      connectionEnded: true,
+      revoked: true,
+    })
     mocks.assertNotCrossSiteRequest.mockReset()
     mocks.routerParams = { flag: 'artifacts.llm-bridge' }
     mocks.headers = {}
@@ -502,6 +512,97 @@ describe('profile features routes', () => {
       })
   })
 
+  describe('own Google client removal on opt-out', () => {
+    function batchCount(): number {
+      return (mocks.db as ReturnType<typeof createFakeDb>).batch.mock.calls
+        .length
+    }
+
+    it.each(['google.byo', 'google.drive'])(
+      'removes the own client before storing the opt-out of %s',
+      async (flag) => {
+        let batchesWhenRemoved = 0
+
+        mocks.routerParams = { flag }
+        mocks.body = { optedIn: false }
+        mocks.removeGoogleByoClient.mockImplementation(async () => {
+          batchesWhenRemoved = batchCount()
+
+          return { deleted: true, connectionEnded: true, revoked: true }
+        })
+
+        const result = await callRoute('[flag]/opt-in.post.ts')
+
+        expect(result).toMatchObject({ flag, optedIn: false })
+        expect(batchesWhenRemoved).toBe(0)
+        expect(batchCount()).toBe(1)
+        expect(mocks.removeGoogleByoClient).toHaveBeenCalledTimes(1)
+        expect(mocks.removeGoogleByoClient).toHaveBeenCalledWith({
+          db: mocks.db,
+          userId: 7,
+          logger: mocks.logger,
+        })
+      },
+    )
+
+    it('is safe to repeat when the client is already gone', async () => {
+      mocks.routerParams = { flag: 'google.byo' }
+      mocks.body = { optedIn: false }
+      mocks.removeGoogleByoClient.mockResolvedValue({
+        deleted: false,
+        connectionEnded: false,
+        revoked: false,
+      })
+
+      await callRoute('[flag]/opt-in.post.ts')
+      await callRoute('[flag]/opt-in.post.ts')
+
+      expect(mocks.removeGoogleByoClient).toHaveBeenCalledTimes(2)
+      expect(batchCount()).toBe(2)
+    })
+
+    it.each([
+      ['google.gmail', false],
+      ['google.calendar', false],
+      ['google.byo', true],
+      ['google.drive', true],
+    ])('does nothing to the client for %s with optedIn %s', async (
+      flag,
+      optedIn,
+    ) => {
+      mocks.routerParams = { flag }
+      mocks.body = { optedIn }
+
+      await callRoute('[flag]/opt-in.post.ts')
+
+      expect(mocks.removeGoogleByoClient).not.toHaveBeenCalled()
+    })
+
+    it.each(['google.byo', 'google.drive'])(
+      'answers 503 and stores no opt-out of %s when removal fails, so the '
+      + 'switch stays on and the next try repeats the removal',
+      async (flag) => {
+        mocks.routerParams = { flag }
+        mocks.body = { optedIn: false }
+        mocks.removeGoogleByoClient.mockRejectedValueOnce(new Error('D1 down'))
+
+        await expect(callRoute('[flag]/opt-in.post.ts')).rejects.toMatchObject({
+          status: 503,
+          fix: 'Turn it off again to finish removing your own Google client',
+        })
+
+        expect(batchCount()).toBe(0)
+        expect(mocks.loadUserFeatureState).not.toHaveBeenCalled()
+
+        const result = await callRoute('[flag]/opt-in.post.ts')
+
+        expect(result).toMatchObject({ flag, optedIn: false })
+        expect(mocks.removeGoogleByoClient).toHaveBeenCalledTimes(2)
+        expect(batchCount()).toBe(1)
+      },
+    )
+  })
+
   describe('POST /api/v1/profiles/features/experiments', () => {
     it('answers 401 when signed out', async () => {
       mocks.featureContext.mockResolvedValue(createFeatureContext({
@@ -562,5 +663,84 @@ describe('profile features routes', () => {
 
       expect(Object.keys(optInWrite?.conflictSet ?? {})).toEqual(['optedInAt'])
     })
+  })
+
+  describe('opt-in round trip for the own Google client', () => {
+    const allowGrant = { effect: 'allow', variant: null }
+    const optedInAt = new Date('2026-11-01T00:00:00Z')
+
+    function optInFor(...flags: string[]) {
+      return Object.fromEntries(flags.map((flag) => {
+        return [flag, { optedInAt, optedOutAt: null }]
+      }))
+    }
+
+    it('turns on a child opted in earlier once its parent is opted in',
+      async () => {
+        const grants = {
+          'google.drive': allowGrant,
+          'google.byo': allowGrant,
+          'google.gmail': allowGrant,
+        }
+        const before = createUserState({
+          grants,
+          optIns: optInFor('google.drive', 'google.gmail'),
+        })
+        const after = createUserState({
+          grants,
+          optIns: optInFor('google.drive', 'google.byo', 'google.gmail'),
+        })
+
+        mocks.featureContext.mockResolvedValue(createFeatureContext({
+          userState: before,
+          isAdmin: true,
+        }))
+        mocks.evaluateFeatureForEvent.mockImplementation(async (
+          _event: unknown,
+          flag: string,
+        ) => {
+          return {
+            value: true,
+            variant: null,
+            reason: 'ALLOW_GRANT',
+            flagMetadata: {},
+            active: flag === 'google.drive',
+          }
+        })
+
+        function findFeature(
+          payload: { features: Array<{ key: string }> },
+          key: string,
+        ) {
+          return payload.features.find(feature => feature.key === key)
+        }
+
+        const listedBefore = await callRoute('index.get.ts')
+
+        expect(findFeature(listedBefore, 'google.byo'))
+          .toMatchObject({ optedIn: false, active: false })
+        expect(findFeature(listedBefore, 'google.gmail'))
+          .toMatchObject({ optedIn: true, active: false })
+
+        mocks.routerParams = { flag: 'google.byo' }
+        mocks.body = { optedIn: true }
+        mocks.loadUserFeatureState.mockResolvedValue(after)
+
+        const saved = await callRoute('[flag]/opt-in.post.ts')
+
+        expect(saved).toMatchObject({ flag: 'google.byo', optedIn: true })
+
+        mocks.featureContext.mockResolvedValue(createFeatureContext({
+          userState: after,
+          isAdmin: true,
+        }))
+
+        const listedAfter = await callRoute('index.get.ts')
+
+        expect(findFeature(listedAfter, 'google.byo'))
+          .toMatchObject({ optedIn: true, active: true })
+        expect(findFeature(listedAfter, 'google.gmail'))
+          .toMatchObject({ optedIn: true, active: true })
+      })
   })
 })

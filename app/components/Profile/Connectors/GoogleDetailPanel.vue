@@ -185,6 +185,36 @@
         >
           A blocked tool is never offered to the model.
         </p>
+        <ChatInputToolsMenuInfoNote
+          v-if="isAlwaysAllowNoteShown"
+          data-testid="google-detail-always-allow-note"
+        >
+          <template v-if="isOwnClientActive">
+            Always allow is available for tools that run on your own Google
+            client. Set it up in
+            <NuxtLink
+              :to="GOOGLE_KEYS_TAB_PATH"
+              class="link"
+              data-testid="google-detail-always-allow-keys-link"
+            >API Keys → Google</NuxtLink>.
+          </template>
+          <template v-else>
+            Always allow is available for tools that run on your own Google
+            client. Turn on Your own Google client in
+            <NuxtLink
+              :to="GOOGLE_LABS_PATH"
+              class="link"
+              data-testid="google-detail-always-allow-labs-link"
+            >Labs</NuxtLink>.
+          </template>
+          <span
+            v-if="ownDriveClientLine"
+            class="mt-1 block"
+            data-testid="google-detail-always-allow-reason"
+          >
+            {{ ownDriveClientLine }}
+          </span>
+        </ChatInputToolsMenuInfoNote>
         <UiSidePanelSkeleton
           v-if="permissions.status.value === 'pending' && !hasPermissionData"
           :lines="3"
@@ -244,7 +274,7 @@
             class="btn btn-sm min-h-11 sm:min-h-8"
             data-testid="google-detail-own-client-link"
           >
-            Add client
+            {{ ownClientNote.linkLabel }}
           </NuxtLink>
           <button
             v-else
@@ -321,10 +351,13 @@ import { GOOGLE_DRIVE_WRITE_INFO_TEXT,
 import {
   GOOGLE_ENTRY_IDS,
   GOOGLE_KEYS_TAB_PATH,
+  GOOGLE_LABS_PATH,
 } from '#shared/utils/google-connectors'
 import type { GoogleEntryId } from '#shared/utils/google-connectors'
 import { GOOGLE_TOOL_KINDS } from '#shared/utils/google-tool-approvals'
+import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
+  GOOGLE_OWN_DRIVE_CLIENT_LINES,
   getGoogleServiceTools,
   getGoogleToolAlwaysAllowHint,
   getGoogleToolAlwaysAllowWarning,
@@ -353,6 +386,7 @@ interface ToolGroup {
 interface OwnClientNote {
   text: string
   linkPath: string | null
+  linkLabel: string | null
 }
 
 const INFO_TEXTS: Readonly<Record<GoogleEntryId, string>> = {
@@ -384,6 +418,8 @@ const { data, status, refresh, entries } = useGoogleEntries()
 const actions = useGoogleEntryActions()
 const { isBusy, announcement } = actions
 const permissions = useGoogleToolPermissions()
+const isAdmin = useIsAdmin()
+const ownClientFeature = useFeature('google.byo')
 const isInfoOpen = shallowRef<boolean>(false)
 const isDriveWriteSelected = shallowRef<boolean>(false)
 
@@ -403,6 +439,14 @@ const infoText = computed<string>(() => {
 
 const isOwnClientOwner = computed<boolean>(() => {
   return data.value?.byo?.canManage === true
+})
+
+const isOwnClientAvailable = computed<boolean>(() => {
+  return isAdmin.value && ownClientFeature.value.enabled
+})
+
+const isOwnClientActive = computed<boolean>(() => {
+  return ownClientFeature.value.active
 })
 
 const toolGroups = computed<ToolGroup[]>(() => {
@@ -439,9 +483,30 @@ const isDriveWriteGranted = computed<boolean>(() => {
     && connection.capabilities.includes('drive-write')
 })
 
+const permissionByName = computed(() => {
+  return new Map(permissions.tools.value.map(tool => [tool.name, tool]))
+})
+
+function clientOf(tool: GoogleToolCatalogEntry): GoogleClientMode {
+  return permissionByName.value.get(tool.name)?.client ?? tool.client
+}
+
+function isToolAlwaysAllowable(tool: GoogleToolCatalogEntry): boolean {
+  return permissionByName.value.get(tool.name)?.alwaysAllowable
+    ?? isGoogleToolAlwaysAllowable(tool)
+}
+
+function getUnavailableHint(tool: GoogleToolCatalogEntry): string {
+  return tool.ownClientScopes?.length
+    && permissions.ownDriveClient.value === 'usable'
+    ? getGoogleToolAlwaysAllowHint('ownClientNeedsWrite')
+    : getGoogleToolAlwaysAllowHint()
+}
+
 function getGroupWarning(tools: readonly GoogleToolCatalogEntry[]): string {
   const warnings = tools
-    .map(tool => getGoogleToolAlwaysAllowWarning(tool))
+    .filter(tool => isToolAlwaysAllowable(tool))
+    .map(tool => getGoogleToolAlwaysAllowWarning(tool, clientOf(tool)))
     .filter(warning => warning !== null)
 
   return [...new Set(warnings)].join(' ')
@@ -469,10 +534,10 @@ const permissionGroups = computed<ToolPermissionGroup[]>(() => {
           name: tool.name,
           title: tool.title,
           mode: modesByName.get(tool.name) ?? 'ask',
-          modes: getGoogleToolModes(tool),
-          ...(isGoogleToolAlwaysAllowable(tool)
+          modes: getGoogleToolModes(tool, clientOf(tool)),
+          ...(isToolAlwaysAllowable(tool)
             ? {}
-            : { unavailableHint: getGoogleToolAlwaysAllowHint() }),
+            : { unavailableHint: getUnavailableHint(tool) }),
         }
       }),
     }
@@ -520,10 +585,10 @@ async function onSetGroup(
 const toolsIntro = computed<string>(() => {
   const listedTools = toolGroups.value.flatMap(group => group.tools)
   const canAlwaysAllow = listedTools.some((tool) => {
-    return isGoogleToolAlwaysAllowable(tool)
+    return isToolAlwaysAllowable(tool)
   })
   const hasAppReviewTool = listedTools.some((tool) => {
-    return !isGoogleToolAlwaysAllowable(tool)
+    return !isToolAlwaysAllowable(tool)
   })
   const intro = canAlwaysAllow
     ? 'Besidka asks before a Google tool runs, unless you set it to Always '
@@ -537,17 +602,45 @@ const toolsIntro = computed<string>(() => {
     : intro
 })
 
+const isAlwaysAllowNoteShown = computed<boolean>(() => {
+  const hasAppReviewTool = toolGroups.value.some((group) => {
+    return group.tools.some(tool => !isToolAlwaysAllowable(tool))
+  })
+
+  return hasAppReviewTool && isOwnClientAvailable.value
+})
+
+const ownDriveClientLine = computed<string | null>(() => {
+  if (entry.value?.id !== 'google-drive') {
+    return null
+  }
+
+  return GOOGLE_OWN_DRIVE_CLIENT_LINES[permissions.ownDriveClient.value] ?? null
+})
+
 const ownClientNote = computed<OwnClientNote | null>(() => {
   const byo = data.value?.byo
 
-  if (entry.value?.id !== 'google-drive' || !byo?.canManage) {
+  if (entry.value?.id !== 'google-drive') {
     return null
+  }
+
+  if (!byo?.canManage) {
+    return isOwnClientAvailable.value && !isOwnClientActive.value
+      ? {
+        text: 'Searching your whole Google Drive needs your own Google '
+          + 'client. Turn it on in Labs.',
+        linkPath: GOOGLE_LABS_PATH,
+        linkLabel: 'Open Labs',
+      }
+      : null
   }
 
   if (!byo.hasClient) {
     return {
       text: 'Searching your whole Google Drive needs your own Google client.',
       linkPath: GOOGLE_KEYS_TAB_PATH,
+      linkLabel: 'Add client',
     }
   }
 
@@ -560,6 +653,7 @@ const ownClientNote = computed<OwnClientNote | null>(() => {
       text: 'Searching your whole Google Drive needs Google Drive read '
         + 'access.',
       linkPath: null,
+      linkLabel: null,
     }
 })
 

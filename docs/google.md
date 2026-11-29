@@ -346,7 +346,7 @@ the one place the chat route assembles Google tools, with entries built by
 
 | Call | Decision | Options | What lifts it |
 |---|---|---|---|
-| Google tool of the own client set to Always allow | Run, no prompt (rule 11, `grant: 'always'`, the step shows "Ran without asking (Always allowed)") | None | The user's per-tool setting, wins over once-only reads and taint; capped (section 17.7) |
+| Google tool set to Always allow whose call runs on the own client | Run, no prompt (rule 11, `grant: 'always'`, the step shows "Ran without asking (Always allowed)") | None | The user's per-tool setting, wins over once-only reads and taint; capped (section 17.7). "Runs on the own client" is the client the tool was built for in this send: always for an own-client tool, and for a picked-file Drive tool only when the entry's `googleClient` is `byo` (section 13.2) |
 | Google read | Ask (`default`, rule 11) | Allow once, Allow in this chat | A Google chat grant with the same name and definition hash |
 | Google write | Ask (`always-ask`, rule 11) | Allow once | Nothing: a chat grant and taint are ignored (only Always allow on an own-client tool lifts it) |
 | Connector call while the send holds `google` taint | Ask (`google-egress`, rule 13) | Allow once, Allow in this chat | The tool's Google egress grant in this chat; the call then goes through the ordinary connector rules |
@@ -379,7 +379,10 @@ through the two guards, so nothing is written, but the user sees a failed
 memory step instead of a clean denial.
 
 No Google prompt ever offers Always allow: it is set on the Connectors page,
-and only for the own-client tools (section 17.7). Blocked still denies. The
+and counts only for a call that the own client actually runs (section 17.7):
+rule 11 checks the name and the entry's `googleClient` together, so a stored
+Always allow of a picked-file Drive tool that runs on Besidka's client asks
+as before (BES-486). Blocked still denies. The
 egress prompt says "Content from Google in this chat may be sent to this
 connector". Its Allow in this chat stores only the egress grant, never the
 ordinary chat grant: an ungranted write can ask a second time, which keeps
@@ -1149,13 +1152,35 @@ summary route (`GET /api/v1/profiles/keys`) leaves it out.
 - Deleted with the account: the `keys` row cascades with `users`, and the
   account purge revokes every stored Google grant first (revoking needs only
   the token, not the client secret).
+- Deleted when the owner turns off Your own Google client (`google.byo`) or
+  Google Drive (`google.drive`) in Labs (BES-486): the opt-out route first
+  removes the stored client server-side (`removeGoogleByoClient`: revoke at
+  Google, clear every Google Always allow, delete the row, then a fail-closed
+  clear of the Always allow again), idempotent, and only when that finished
+  stores the opt-out. When the cleanup fails it answers 503 asking to turn
+  it off again and stores nothing, so the Labs switch stays on and the next
+  try repeats the whole removal. A connect callback that saves after the
+  client row is deleted, or after the client changed, is refused, because a
+  bring-your-own connect re-reads the stored client right before saving
+  (`GOOGLE_CLIENT_CHANGED`, fresh grant revoked) and saves only when it is
+  still the client that made the grant (one that saves in the short window
+  between the removal's disconnect and its delete is an open item, 10.9).
+  The
+  `DELETE` of the client fails the same way when the last clear fails; a
+  retry then answers 404 (nothing left to delete) after clearing again.
+  Saving a client also ends an own-client connection row that has no client
+  stored. Labs asks for
+  confirmation before turning either off while a client is saved. Turning a
+  flag off through the admin area or MCP deletes nothing: the call-time gate
+  refuses the client, and the hourly sweep ends its connection (section
+  10.6).
 
 ### 10.2 Routes
 
 | Method and path | What it does | Gate |
 |---|---|---|
 | `POST /api/v1/profiles/keys/google-oauth-client` | Body `{ clientId, clientSecret }`; saves or replaces the client; `{ saved, connectionEnded }` | Same-origin write guard, session, admin and `google.byo`, 10 writes per minute |
-| `DELETE /api/v1/profiles/keys/google-oauth-client` | Removal only: ends the bring-your-own connection (as Disconnect), then deletes the client; `{ deleted, connectionEnded, revoked }`, 404 when there was neither; a failure to read the connection fails the request and deletes nothing | Same-origin write guard, session, 10 writes per minute; no flag and no admin role, so a former admin can remove the secret |
+| `DELETE /api/v1/profiles/keys/google-oauth-client` | Removal only: ends the bring-your-own connection (as Disconnect), then deletes the client; `{ deleted, connectionEnded, revoked }`, 404 when there was neither; every Google Always allow is cleared even when there was no connection (BES-486); a failure to read the connection fails the request and deletes nothing | Same-origin write guard, session, 10 writes per minute; no flag and no admin role, so a former admin can remove the secret |
 | `POST /api/v1/google/byo/start` | Body `{ capabilities, returnTo? }` with capability names only (`drive-read`, `gmail-read`, `gmail-compose`, `calendar`, at least one); answers `{ authorizationUrl }`; 409 when no client is saved | Same as the save route |
 | `GET /api/v1/google/byo/callback` | Google's redirect target for the owner's client; redirects with `?google-byo=<result>`; a refused gate (signed out, not admin, flag off) redirects to the Google tab with `?google-byo=error` instead of an error page | Session, admin and `google.byo`, the callback failure budget; no `Sec-Fetch-Site` check |
 | `GET /api/v1/google/connections` | Adds `byo`: `null` for a user with nothing; `{ canManage: true, redirectUri, hasClient, connection }` for a user who passes the gate; `{ canManage: false, redirectUri: null, hasClient, connection }` for a user who no longer passes it but still holds a client or a connection | Section 9.1 |
@@ -1253,10 +1278,12 @@ Disconnect, `invalid_grant`, account deletion and deleting or replacing the
 stored client all end the bring-your-own connection through the same code
 as section 9.6: revoke at Google (no client secret needed), clear the
 tokens, run the access-ended cleanup. Deleting the client ends the
-connection first; saving a different client id (or over a stored value that
-can no longer be read) ends it before the new client is saved, because the
-refresh token belongs to the old client; a new secret for the same client
-id keeps it.
+connection first and always clears every Google Always allow; saving a
+different client id, a new secret for the same client id, or a client over
+a stored value that can no longer be read ends it (revoke, clear the grants)
+before the new client is saved, because the refresh token belongs to the old
+client and a grant given under one client is not kept for another (BES-486;
+only saving the identical pair again keeps the connection).
 
 Losing the gate also ends access. Every hour, before the stale check, the
 sweep reads up to 25 active bring-your-own rows (least recently updated
@@ -1268,9 +1295,13 @@ sees the reduced card and can delete the stored client.
 
 A user can hold both connections (unique `(user_id, client_mode)`). Files
 carry no client mode, and no schema change was allowed, so the rule is
-attribution by mode: only Besidka's client makes copies (the Picker needs
-the project of Besidka's client; bring-your-own tools keep references only),
-so copies belong to `GOOGLE_COPY_CLIENT_MODES = ['besidka']`.
+attribution by mode: copies belong to `GOOGLE_COPY_CLIENT_MODES =
+['besidka']`. The Picker needs the project of Besidka's client, and the
+bring-your-own tools of section 14 keep references only. Since BES-486 the
+read of a picked file can run on the own client (section 13.2); its refresh
+still makes an ordinary Google copy (`external_source = 'google'`) of a file
+Besidka's connection picked, with the same lifecycle and deletion rules, so
+it stays a copy of Besidka's mode.
 
 | Event | Besidka's copies |
 |---|---|
@@ -1280,9 +1311,15 @@ so copies belong to `GOOGLE_COPY_CLIENT_MODES = ['besidka']`.
 | A reconnect of Besidka's client during a cleanup | Stops the cleanup, as before |
 
 `deleteGoogleDerivedFiles`, the sweep's user selection and its revoked-row
-pass all read `hasActiveCopyConnection`. A later tool that saves copies
-under the bring-your-own client must first give them their own
-`external_source` value and a rule here.
+pass all read `hasActiveCopyConnection`. An earlier version of this section
+said a tool that saves copies under the bring-your-own client must first
+give them their own `external_source` value. That was reversed for the
+picked-file read (decided 2026-11-29, section 13.2): a read without a
+`google` copy would break paging (every later page reads the copy whose id
+the model passes) and the Refresh of a copy, and the file came from
+Besidka's Picker in the first place, so its copy keeps `external_source =
+'google'`. A tool that copies files the Picker never picked would still need
+its own value and a rule here.
 
 ### 10.7 The card
 
@@ -1338,6 +1375,16 @@ bring-your-own one.
   they delete it from the reduced card or the account is deleted. On
   Cloudflare Previews crons do not run, so there only the next use of the
   token refuses it.
+- A bring-your-own connect callback that saves in the window between
+  `removeGoogleByoClient`'s disconnect and its delete of the client passes
+  the client re-check and leaves an active connection without a client. Its
+  cached access token works until it expires (at most an hour) wherever the
+  gate still allows the user, it cannot be refreshed (no client), the
+  removal's last clear still
+  turns its Always allow back to ask, the next save of a client ends it, and
+  the account purge revokes it; until then its refresh token stays live at
+  Google. Closing it needs the removal to delete the client before the
+  disconnect, which is still to decide.
 - The breach runbook line for the bring-your-own secret is still to be
   added with the Google legal text (G-10); legal files are owner-owned.
   Wording to add, as a note:
@@ -1934,7 +1981,16 @@ user picked" sentence instead of a schema error. The model's file id is the
 |---|---|---|---|---|
 | `google__drive_list_picked` | read | none | `references` (for the card), `count`, `files` (one framed line per file: `file_id`, name, type, size, copied at, changed in Drive) | One D1 query, no call to Google; newest copy per Drive file, at most 50, the 64 KiB cap |
 | `google__drive_read_file` | read | `fileId` (the `file_id` the list returned, or the `fileId` of the previous page), optional `offset` | `references`, `readable`, `file` (`fileId`, type, size, `totalCharacters`), `content` (framed text), `isTruncated`, `nextOffset`, `truncationNote`, `note` | Text only: `text/*` (Docs as Markdown, Sheets as a workbook map of every tab, or the first tab in CSV when the Sheets API cannot be read (the first page makes an older first-tab copy of an unchanged Sheet into a map), Slides as text, plain text, Markdown, CSV), JSON, XML, YAML and `+json` and `+xml` types; 40 KiB of text per call and the whole JSON under 64 KiB (`fitGoogleToolOutput` halves the text budget until the serialized output fits), copy up to 8 MiB |
-| `google__drive_save_file` | write | `fileId` (a Besidka file id), optional `name` | `references`, `saved`, `alreadySaved`, `link`, `message` | One file per call, up to 5 MB, Allow once only |
+| `google__drive_save_file` | write | `fileId` (a Besidka file id), optional `name` | `references`, `saved`, `alreadySaved`, `link`, `message` | One file per call, up to 5 MB, Allow once only (Always allow only on the own client, 13.2) |
+
+Since BES-486 the save tool's description says "The user may be asked to
+approve a call" instead of "the user is asked to approve every call", because
+an Always allow on the own client runs it without a prompt. Only the save's
+description changed: its definition hash changes once, which drops nothing
+lasting (a write has no chat grant; only an approval pending across the
+deploy is denied as changed). The list and read descriptions still say the
+user is asked, and stay as they are on purpose: a new hash would drop every
+existing "Allow in this chat" grant of those two tools.
 
 A refusal or a Google failure is a thrown error with a sentence the model can
 read, never a result: only real Drive data or a finished save is an
@@ -2044,8 +2100,10 @@ count in the shared built-in cap (`TOOL_APPROVAL_BUILT_IN_CALLS_PER_TURN`, 12
 per turn) and in the per-message cap of 13.1.
 
 Approvals (section 5.2): the list and the read ask with Allow once or Allow in
-this chat; the save asks every time with Allow once only (an Always grant, a
-permission mode and a chat grant never run it). "Allow once" is first and the
+this chat; the save asks every time with Allow once only (a chat grant never
+runs it). Always allow runs one of the three without a prompt only while the
+owner's own client runs it (below and section 17.7); on Besidka's client a
+stored Always allow reads as Needs approval. "Allow once" is first and the
 only primary button. The chat option says what it covers for these two tools
 (`GOOGLE_TOOL_CHAT_GRANT_LABELS`, read by `getApprovalButtons`): "Allow
 reading any file you picked from Google Drive in this chat", and "Allow
@@ -2056,6 +2114,71 @@ call, not the one file the card names. The approval text names the file:
 size and date so two files with one name differ: `Save "Report.md" (12 KB,
 created 2026-11-22) to your Google Drive as "Final.md"` (one lookup at the
 pause, `describe`; the summary without a name when the file is gone).
+
+**Which client runs them (BES-486, decided 2026-11-29).**
+`resolveGoogleToolClients` (`server/utils/google/tool-client.ts`) decides
+once per send, from the rows and the gate verdict the send already read (no
+extra query; a user without `google.byo` costs none), whether the three tools
+run on the owner's own client. They do only when all of these hold:
+
+1. the own client's connection is `active`;
+2. Besidka's Drive connection is `active` with `drive.file`. It is still
+   needed to offer the tools at all: the files come from its Picker, and the
+   allow-list is the user's `files` rows with `external_source = 'google'`,
+   whichever client runs the call;
+3. both connections are on the same Google account (`googleSubject` equal
+   and not empty), so a grant given for one account never reads or writes
+   another account's Drive;
+4. `checkGoogleByoAccess` answers `allowed` (admin, `google.byo`);
+5. the own connection grants the scope the tool needs: the list and the read
+   take `drive.readonly`, else `drive` (any of them, `drive.readonly`
+   preferred); the save needs `drive`. With `drive.readonly` alone the list
+   and the read run on the own client and the save on Besidka's.
+
+Otherwise the tools run on Besidka's client exactly as before. The read binds
+the chosen token at build time (`readPickedDriveFile` and `importDriveFiles`
+take a `token` spec; the default stays Besidka's `drive.file`), and so does
+the save (`saveFileToGoogleDrive({ token })`). The Picker routes, the Drive
+tab Refresh and the "Save to Google Drive" button (13.4) keep Besidka's
+client. Each entry carries the client as `googleClient`, which never enters
+a definition hash or the pending record. Logs carry
+`attributes.google.driveToolClient` (the state: `usable`, `no-flag`,
+`not-admin`, `flag-off`, `none`, `revoked`, `needs_reauth`, `no-scope`,
+`besidka-not-active`, `other-account`), never an id or an email.
+
+The token spec of a tool bound to the own client also carries the Google
+account the send resolved (`expectedGoogleSubject`, the own connection's
+`googleSubject`). `getGoogleAccessToken` answers `needs_reauth` with no
+token, and changes nothing, when the own connection is now on another
+Google account, and a row read again during a refresh must stay on the
+account of the first read. So a reconnect of the own client to another
+account during a send never lets an Always-allowed save or first-page read
+run on that account's Drive. The Gmail, Calendar, Drive search and Drive
+write tools carry the same account from the own connection row the send
+read (`buildByoCandidates`).
+
+No fallback to Besidka's token inside a call: a read or a save bound to the
+own client that finds it gone at execute (`not_connected`, `needs_reauth`,
+`missing_scope`, another account, or the gate refusing with a 404) fails
+with the usual model-readable error ("reconnect Google Drive") and never
+retries on Besidka's token. A gate refusal and every token answer that is
+not `ok` are mapped to `reauthorize`, not to the transient `failed` code, so
+the read does not fall back to the last stored copy either. A token refresh
+that throws for another reason (a Google 5xx, a timeout, a busy refresh
+lock) is mapped to `failed` as on Besidka's client, so a read may then
+answer from the user's last stored Besidka copy, as before: no Google
+access happens and no other account is touched. The next send resolves
+again and runs on Besidka's client, which asks.
+
+Not every call bound to the own client touches a token: the list (a D1
+query), a read past its first page (it reads the copy the model names) and a
+`readable: false` answer never ask Google for a token, so their Always allow
+rests on the send-time resolution alone and is not re-gated at call time.
+They read only the user's own Besidka copies. Flagged for the owner.
+
+A read on the own client refreshes a changed original into an ordinary
+Google copy (`external_source = 'google'`, section 10.6), so paging, the
+Drive tab and the deletion rules work the same.
 
 Taint. A read and the list taint the send and record the Google read source
 as every Google tool did. The save returns no Google content, so it is
@@ -4090,6 +4213,9 @@ with the event, skipped, canceled and more-pages counts, `calendarFreeBusy`
 with the interval counts, `calendarCreateEvent` with four booleans, the last
 one saying that the id already existed), never titles, times, addresses or
 links.
+Each of those objects keeps only the last call of a send. The outcome of
+every call, a failed one included, is in `attributes.googleToolCalls`
+(section 22).
 
 ### 15.7 Where the ticket (BES-297) and the pre-check differ
 
@@ -4270,12 +4396,16 @@ a version bump (not part of this child).
 
 `blocked`, `ask` and `allow` exist for a Google tool
 (`GOOGLE_TOOL_PERMISSION_MODES` in `shared/utils/google-tool-catalog.ts`), in
-every chat. `allow` (Always allow, BES-465) is for the tools that exist only
-on the owner-only own client; section 17.7 has the rule. No row means Needs
-approval. `readGoogleToolPermissionMode(toolName, stored)` reads a stored
-`allow` as `allow` for an allowable tool and as `ask` for any other (a
-restored or hand-written row), and any unknown value as `blocked`, so an
-unreadable setting never lets a tool run. "Allow in this chat" is still the
+every chat. `allow` (Always allow, BES-465) counts only for a call that the
+owner-only own client actually runs (BES-486); section 17.7 has the rule. No
+row means Needs approval. `readGoogleToolPermissionMode(toolName, stored,
+client)` reads a stored `allow` as `allow` for a tool that can be always
+allowed on `client` (the client that runs it now, from
+`resolveGoogleToolClients`; without it the catalog client, which fails closed
+for the picked-file Drive tools) and as `ask` for any other (a picked-file
+tool on Besidka's client, a restored or hand-written row; the row stays), and
+any unknown value as `blocked`, so an unreadable setting never lets a tool
+run. "Allow in this chat" is still the
 approval card's chat grant (at most 5 granted runs per message); once-only
 reads (`google__gmail_read_thread`, `google__drive_read_found_file`) and the
 writes ask every time unless the user set the tool to Always allow. Rule 0
@@ -4291,10 +4421,14 @@ Besidka mode.
 ### 17.3 Resolver and routes
 
 `server/utils/google/tool-permissions.ts`: `loadGoogleToolPermissionModes`
-reads the user's rows once and keeps only `google__` names;
+reads the user's rows once and keeps only `google__` names, reading each
+`allow` for the client the caller resolved (`clients`);
 `setGoogleToolPermissions` upserts `blocked` and `allow` rows in one batch
-(`allow` only for the tools `isGoogleToolAlwaysAllowable` accepts) and, for
-`ask`, deletes the rows (the default needs no storage).
+(`allow` only for the tools `isGoogleToolAlwaysAllowable` accepts on the
+client that runs them) and, for `ask`, deletes the rows (the default needs no
+storage). Both routes resolve the clients once
+(`resolveGoogleToolPermissionClients`, from the gate verdict the reachability
+check already has, so a user the gate refuses costs no connection read).
 
 `GET` and `PUT /api/v1/google/tool-permissions` (directory form). Gate, in
 this order (`requireGoogleToolPermissionsAccess`): the same-origin guard (the
@@ -4310,13 +4444,24 @@ for a `PUT` the write limit.
 | Calendar tools | the admin gate plus `google.calendar` |
 
 A user who reaches none gets 404 on both routes. `GET` answers
-`{ tools: [{ name, service, mode, alwaysAllowable }] }` for the reachable
-tools. `PUT` takes `{ tool, mode }`, `{ service, mode }` (every reachable tool
+`{ tools: [{ name, service, mode, alwaysAllowable, client }], ownDriveClient }`
+for the reachable tools: `client` is the client that runs the tool now and
+`alwaysAllowable` is true only when Always allow counts there.
+`ownDriveClient` says why the picked-file Drive tools do or do not run on the
+own client: `usable`, `not-available` (no admin gate or flag), `no-own-client`,
+`own-client-needs-reconnect`, `no-drive-access`, `besidka-needs-reconnect` or
+`other-account`. `PUT` takes `{ tool, mode }`, `{ service, mode }` (every reachable tool
 of the service) or `{ service, kind, mode }` (its reachable read or write
 tools; the panel's Read and Write group selects send this, one request per
 group change, one slot of the budget) with `mode` `blocked`, `ask` or
-`allow`, and answers `{ tools, unchanged }`. `allow` for one tool that
-cannot be always allowed is a 400 before the rate limit counts; in a group
+`allow`, and answers the `GET` shape plus `unchanged`. `allow` for one tool
+that cannot be always allowed on its client is a 400 before the rate limit
+counts (for a picked-file Drive tool on Besidka's client the 400 says "Always
+allow needs your own Google client on the same Google account with Drive
+access", but only to a user the own client's gate allows; everyone else gets
+the generic "Always allow is not available for this Google tool", so the
+admin-only own client is never named to them); the 409 for an own-client tool without an active own connection
+stays; in a group
 request `allow` applies to the members that can take it and `unchanged` names
 the rest (a 400 when none can). An unknown mode, an unknown or Besidka tool
 name, a body with both fields, or a body over 1 KiB (413 by `Content-Length`)
@@ -4353,19 +4498,51 @@ settings, so the action did not run." instead of "no longer available".
 A stashed body is removed when the continuation finishes, like for any
 answer (the 24-hour expiry is the fallback when the delete fails).
 
+The modes are read for the clients `resolveGoogleToolClients` resolved for the
+send (BES-486), and `googlePermissionModes` carries those same modes. A
+continuation is a new run of the send route, so it resolves the clients again
+and rebuilds the tools, their bound tokens and their `googleClient` from that
+one resolution: a call the user approved replays on the tool the rebuild made
+(the replay itself never applies rule 11; it only denies Blocked, changed
+definitions and spent caps), and a later call in the continued stream meets
+rule 11 with the client its token actually uses. When the own client stopped
+running a picked-file tool between the pause and the answer, that later call
+asks.
+
 ### 17.5 The panel
 
 `ProfileConnectorsGoogleDetailPanel` replaces the read-only list with
-`UiToolPermissions` (Read and Write groups). Each tool has the modes
-`getGoogleToolModes` gives: all three for an own-client tool, and for a tool of
-Besidka's own client `['blocked', 'ask']`, so its Always allow shows disabled
-with the hint "Needs approval: this connection goes through Google's app
-review." (`getGoogleToolAlwaysAllowHint`). A group shows the warnings of its
-own-client tools (`getGoogleToolAlwaysAllowWarning`), the same markup as the
-Besidka "Delete and share" group, and "Custom" when its tools differ.
+`UiToolPermissions` (Read and Write groups). Whether a tool takes Always allow
+comes from the `GET` (`alwaysAllowable` and `client` of each tool, BES-486),
+not from the static catalog: all three modes for a tool the own client runs,
+and `['blocked', 'ask']` otherwise, so its Always allow shows disabled with
+the hint "Needs approval: this connection goes through Google's app review."
+(`getGoogleToolAlwaysAllowHint`), or, for the save while the own client runs
+only the reads, "Needs approval: Always allow needs Change files access on
+your own Google client." A group shows the warnings of its tools that take
+Always allow (`getGoogleToolAlwaysAllowWarning` with the client), the same
+markup as the Besidka "Delete and share" group, and "Custom" when its tools
+differ. The save's warning: "Always allow lets the model save Besidka files
+to your Google Drive without asking. Each save creates a new file, and a file
+made from other content can carry that text into your Drive."
+
+For an admin who sees the Always allow note on the Drive panel, the note adds
+one line naming the missing condition for the picked-file tools
+(`GOOGLE_OWN_DRIVE_CLIENT_LINES`, from `ownDriveClient`): "Connect your own
+Google client with Drive access to always allow the tools for files you
+picked.", "Reconnect your own Google client to always allow the tools for
+files you picked.", "Give your own Google client Drive access to always allow
+the tools for files you picked.", "Your own Google client is on a different
+Google account than Besidka's Google Drive connection. Reconnect one of them
+with the same account.", or "Reconnect Google Drive to use your own Google
+client for the tools for files you picked." Non-admins see nothing new. The
+permissions are fetched again after a Google disconnect and after the own
+client is saved, deleted, connected or disconnected
+(`refreshGoogleToolPermissions`).
 `useGoogleToolPermissions`
-saves optimistically and rolls back on an error, skips the tools that cannot
-take Always allow when it sets a group, and a polite live region
+saves optimistically and rolls back on an error, skips the tools whose
+`alwaysAllowable` is false when it sets a group, keeps `ownDriveClient` from
+each answer, and a polite live region
 names the saved change ("Search your Gmail: Blocked.", and "N stayed as they
 were." after a group request that left some). The tool list is the
 panel's catalog filter intersected with what `GET` returns. A user whose `GET`
@@ -4391,18 +4568,25 @@ an approval, the admin, 2FA and `google.byo` gate at call time, the data guard
 and the recipient check, taint, withholding and the boundary specs are exactly
 as before.
 
-**Which tools (the legal decision).** `isGoogleToolAlwaysAllowable` in
-`shared/utils/google-tool-catalog.ts` is the one rule: a catalog entry whose
-`client` is `byo`. That is Gmail (search, read thread, create draft), Calendar
-(list events, free/busy, create event) and the Drive tools of the own client
-(search, read found file, list folder, create folder, rename, move). The tools
-reachable through Besidka's own Google client (`drive.file` and the Picker:
-list picked, read file, save file) keep asking with Allow once or Allow in this
-chat, show Always allow disabled with "Needs approval: this connection goes
-through Google's app review.", and a stored `allow` for one reads as `ask`.
-The routes, the resolver, the policy and the panel all call that one function;
-the policy calls it by tool name again, so an `allow` on an entry that is not
-allowable never runs.
+**Which tools (the legal decision).** `isGoogleToolAlwaysAllowable(tool,
+client)` in `shared/utils/google-tool-catalog.ts` is the one rule: the client
+that actually runs the call is the own client (`byo`). That is always true for
+Gmail (search, read thread, create draft), Calendar (list events, free/busy,
+create event) and the Drive tools of the own client (search, read found file,
+list folder, create folder, rename, move). Since BES-486 it is also true for
+the picked-file Drive tools (list picked, read file, save file) while the own
+client runs them (section 13.2: same Google account as Besidka's Drive
+connection, the gate, the scope each needs). While Besidka's own Google client
+(`drive.file` and the Picker) runs them they keep asking with Allow once or
+Allow in this chat, show Always allow disabled with "Needs approval: this
+connection goes through Google's app review.", and a stored `allow` reads as
+`ask` everywhere (send, continuation replay, policy, `GET`, the chat panel
+list) and is never deleted on the send path. Without a client the catalog
+client counts, so a caller that resolved nothing fails closed. The routes,
+the resolver, the policy and the panel all call that one function; the policy
+calls it with the name and the entry's `googleClient` again, so an `allow` on
+an entry that is not allowable, or on a picked-file tool built for Besidka's
+client, never runs.
 
 **Policy.** Rule 0 stays first. Rule 11 (`resolveGoogleApproval`) has one new
 branch: `permissionMode === 'allow'` for an allowable tool returns the run
@@ -4450,7 +4634,15 @@ runs against another. It runs when the own (`byo`) connection is disconnected
 delete, the MCP `disconnect_google` and the own-client sweep all call), on
 `invalid_grant` (`endAccessAfterInvalidGrant`) and when a different Google
 account replaces it. Blocked rows and every row of another user or of a
-Besidka tool stay; Besidka's own client ending changes nothing here. At
+Besidka tool stay. When Besidka's own Drive connection ends or changes account
+(disconnect, `invalid_grant`, a different account replacing it),
+`clearGoogleDriveToolAlwaysAllow` clears the `allow` rows of only the three
+picked-file Drive tools (BES-486; non-blocking at the end paths, fail-closed
+through `clearGoogleDriveToolAlwaysAllowOrThrow` at every Besidka connect
+that is not an update of an active connection of the same Google account: a
+new row, a revoked or `needs_reauth` row, or a different account; so an
+`allow` a failed clear left at the end of the old connection never comes
+back). At
 disconnect and on `invalid_grant` a failure is logged and never stops the
 connection from ending (those paths must finish). At every own-client connect
 that is not an update of an active connection of the same Google account (a
@@ -4511,8 +4703,9 @@ covered; the card path has the same limit.
 **Differences from the Besidka precedent (`docs/besidka-tools.md`).** Kept on
 purpose, with the reason:
 
-- Always allow is per tool and only for the own-client tools, because the
-  legal decision limits it there; Besidka's tiers take it for every tool.
+- Always allow is per tool and only for a call the own client runs, because
+  the legal decision limits it there; Besidka's tiers take it for every
+  tool.
 - It lives only on the Connectors page. A Google approval card never offers
   it, where a connector or Besidka card offers it: the Google cards stay as
   the pre-check wrote them.
@@ -4534,6 +4727,31 @@ purpose, with the reason:
 wins, the risk is accepted by the owner, and users decide and carry it. The
 limits that stay are the caps, drafts that are never sent, no Calendar guests
 and memory writes refused after Google content.
+
+**Decided 2026-11-29 by the orchestrator under the owner's delegation, owner
+may reverse (BES-486).**
+
+1. The picked-file Drive tools run on the own client only while both
+   connections are on the same Google account (`googleSubject`).
+2. A read on the own client keeps making the ordinary Google copy
+   (`external_source = 'google'`, same lifecycle and deletion rules); section
+   10.6 was reversed for it (paging and Refresh need the copy).
+3. Besidka's Drive connection stays required to offer the three tools at all.
+4. The "Save to Google Drive" button route stays on Besidka's client; only
+   the model tool can run on the own client.
+5. Only the save tool's description changed (neutral about asking); the list
+   and read descriptions stay, because a new hash would drop their existing
+   chat grants.
+6. Turning `google.byo` or `google.drive` off through the admin area or MCP
+   deletes no client: the call-time gate refuses it and the hourly sweep ends
+   the connection. Only the user's own Labs opt-out deletes the client.
+7. Besidka's Drive connection ending or changing account clears only the
+   three tools' Always allow (`clearGoogleDriveToolAlwaysAllow`).
+8. No fallback to Besidka's token inside a call: a call bound to the own
+   client that finds it gone, or on another Google account than the send
+   resolved, fails, and the next send resolves again on Besidka's client. A
+   refresh that throws a transient error may still serve the user's stored
+   copy (13.2).
 
 **Legal records** (engineer-drafted): `docs/legal/prechecks/google.md` rows
 14 and 19 (the research finding, the verdict "go with changes", and what to
@@ -5928,3 +6146,118 @@ is a known limit, not an unknown:
   scan recursively, and the log-boundary spec is a regex scan of a fixed set
   of files, so a reviewer must still read the import graph and the log calls
   of a changed Google file.
+
+## 22. One log entry per Google tool call, and the stored error class (BES-487)
+
+Built 2026-11-29 after a production Calendar call failed and its cause was
+lost.
+
+### 22.1 What happened
+
+On 2026-11-28 the first `google__calendar_list_events` call of a production
+reply ended `output-error`, and the next two calls of the same reply
+succeeded. Neither D1 nor Axiom said why. `messages.parts` kept only the
+fixed sentence "The Google tool did not return a result.", and the wide
+event kept only `attributes.googleByoTools.calendarListEvents` of the last
+call, because `logger.set` deep-merges objects and so overwrote the first
+call with the third.
+
+The stored arguments gave the cause. The first call asked for
+`<date>T00:00:00+01:00` to the same date one month later at
+`T23:59:59+01:00`: 31 days and about 24 hours, over the 31 days and 1 hour
+that `validateCalendarWindow` allows (section 15.1). The AI SDK rejected it
+at input validation (the `superRefine` on the input schema), so
+nothing was sent to Google, and the model retried with a window one day
+shorter. It was not the fresh token, the scope, a refresh race, the time
+zone or the 64 KiB cap. A model asked for "the last month" asks for that
+window naturally, so the limit stays and the message now says how to fix
+the call ("Start it later or end it earlier, for example start the day
+after the same date last month."). No tool description or schema text
+changed, so `hashGoogleTool` gives the same hashes and no stored Always
+allow grant is lost.
+
+### 22.2 The per-call log
+
+`server/utils/google/tool-call-log.ts` builds one `GoogleToolCallLog` per
+send (`planGoogleSendTools` creates it and returns it on the plan as
+`callLog`). `buildGoogleSendToolCandidates` wraps the `execute` of every
+Google tool of the send with it, so Drive, Gmail, Calendar and the Drive
+writes are all covered. Each call appends one entry:
+
+```ts
+logger.set({ attributes: { googleToolCalls: [record] } })
+```
+
+evlog concatenates arrays in `logger.set` (`mergeInto`), so a send with three
+calls has three entries. The field is under the `attributes` map field
+(`docs/axiom-map-fields.md`), so it adds no schema field.
+
+| Field | Meaning |
+|---|---|
+| `tool` | The tool name, such as `google__calendar_list_events` |
+| `outcome` | `ok`, `invalid_input`, `call_cap`, `not_connected`, `needs_reauth`, `missing_scope`, `token_unavailable`, `http_error`, `too_large`, `timeout`, `unreachable` or `error` |
+| `code` | Besidka's own failure code, for example a `CalendarFailureCode` such as `no_access` |
+| `httpStatus` | Google's HTTP status, when Google answered |
+| `reason` | Google's error reason, only from a fixed allowlist (`forbidden`, `insufficientPermissions`, `accessNotConfigured`, `SERVICE_DISABLED`, the rate-limit reasons and a few more); any other value is logged as `other` |
+| `durationMs` | Time inside `execute` |
+| `items` | The number of references a successful call returned |
+
+No entry holds a title, an id, an address, the call's arguments, the window
+or any text from Google. A call that the AI SDK rejects before `execute`
+(invalid input) is recorded from the chat route's `messageMetadata` hook,
+which sees every `tool-error` part, with `isInvalidToolInputError` from
+`server/utils/chats/errors.ts` (the stream hands that hook the error as the
+string `AI_InvalidToolInputError: ...`, not the error object).
+
+The failure detail travels on the thrown error under a private `Symbol`
+(`markGoogleToolFailure`, `readGoogleToolFailure`). Calendar marks every
+failure: the token result of `getGoogleAccessToken`, Google's status and
+reason from `calendar-api.ts` (`httpStatus`, `reason`, and `transport` for a
+timeout or an unreachable host) and the window check. The send guard marks
+the call cap. Drive and Gmail tools are not marked yet and log `error` with
+their duration; marking them is a small follow-up when one of them needs a
+diagnosis.
+
+Find the calls of one chat in Axiom:
+
+```apl
+['besidka-prod']
+| where ['path'] == "/api/v1/chats/<chat public id>" and method == "POST"
+| project _time, calls = ['attributes']['googleToolCalls']
+```
+
+The old per-tool objects (`attributes.googleByoTools.calendarListEvents` and
+the others) stay as they were.
+
+### 22.3 The stored error class
+
+`redactGoogleToolPartsForPersistence` still never stores the error text: it
+can echo Google's words or the request. It now stores one sentence of a
+closed family, chosen from the outcome the call log recorded for that
+`toolCallId` (the route passes `callLog.outcomeOf` to
+`persistAssistantMessageFromStream`). Examples: "The Google tool did not
+return a result: the model's request was not valid, so nothing was sent to
+Google.", "... Google answered 403." (only for the statuses 400, 401, 403,
+404, 409, 410, 412, 413, 429, 500, 502, 503 and 504; any other status gives
+"Google answered with an error."), "... Google did not answer in time.". A
+write tool (`kind: 'write'` in `GOOGLE_TOOL_CATALOG`) that timed out, could
+not reach Google, failed without a code or got a 5xx stores "... Google did
+not confirm the change, so it may or may not have been made. Check before
+trying again." instead, so a later turn does not read it as "nothing
+happened" and create a duplicate. A call with no record keeps the old
+generic sentence. Any `errorText` that is not `undefined`, a non-string
+value included, is replaced, and an invalid-input record is kept only for a
+tool name the call log wrapped, so a made-up tool name never reaches the
+log. `isGooglePersistedErrorText`
+knows the whole family, so the redaction stays idempotent and
+`collectGoogleToolResultBodies` does not treat a stored sentence as a body to
+stash.
+
+The same change fixed a redaction bug: a key that existed with the value
+`undefined` was filled in, so successful parts were stored with the error
+sentence and failed parts with an empty references output. Now `errorText`
+is rewritten only when it is a string and `output` only when it is defined.
+
+The Google step in the chat shows only "failed" for a failed call and does
+not show the sentence; the sentence is for diagnosis in D1 and for the model
+when a paused reply resumes.

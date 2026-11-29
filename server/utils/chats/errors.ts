@@ -296,6 +296,10 @@ function readModelToolCallError(
   return undefined
 }
 
+export function isInvalidToolInputError(error: unknown): boolean {
+  return readModelToolCallError(error)?.kind === INVALID_TOOL_INPUT_ERROR_KIND
+}
+
 /**
  * `toUIMessageStream()` passes every tool part's error through the same
  * `onError` as a real stream failure, so a tool call the model itself got

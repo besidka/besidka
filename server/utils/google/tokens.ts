@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, lt, or } from 'drizzle-orm'
 import type { KVNamespace, R2Bucket } from '@cloudflare/workers-types'
 import { createError } from 'evlog'
-import { hasScopes } from '#shared/utils/google-scopes'
+import { GOOGLE_SCOPES, hasScopes } from '#shared/utils/google-scopes'
 import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import * as schema from '~~/server/db/schema'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
@@ -24,7 +24,10 @@ import {
   releaseGoogleRefreshLock,
 } from '~~/server/utils/google/refresh-lock'
 import { googleConnectionRecordColumns } from '~~/server/utils/google/store'
-import { clearGoogleAlwaysAllow } from '~~/server/utils/google/tool-permissions'
+import {
+  clearGoogleAlwaysAllow,
+  clearGoogleDriveToolAlwaysAllow,
+} from '~~/server/utils/google/tool-permissions'
 import type { GoogleConnectionRecord } from '~~/server/utils/google/store'
 
 type DbClient = ReturnType<typeof useDb>
@@ -47,6 +50,20 @@ export interface GoogleAccessTokenRequest {
   clientMode: GoogleClientMode
   requiredScopes?: readonly string[]
   requiredFeatureFlags?: readonly string[]
+  expectedGoogleSubject?: string
+}
+
+/**
+ * Which token a Google call asks for, without the user: the client mode and
+ * the scopes it must hold (all of them), plus any extra feature flags the
+ * own client's gate checks, and the Google account (`googleSubject`) the
+ * caller resolved the connection on, when it is bound to one.
+ */
+export type GoogleTokenSpec = Omit<GoogleAccessTokenRequest, 'userId'>
+
+export const GOOGLE_DRIVE_PICKED_TOKEN: GoogleTokenSpec = {
+  clientMode: 'besidka',
+  requiredScopes: [GOOGLE_SCOPES.driveFile],
 }
 
 export type GoogleAccessTokenResult
@@ -134,6 +151,26 @@ async function toOkResult(
   return { status: 'ok', accessToken, expiresAt: row.accessTokenExpiresAt }
 }
 
+function isSameGoogleAccount(latest: TokenRow, row: TokenRow): boolean {
+  return latest.googleSubject === row.googleSubject
+}
+
+/**
+ * `toOkResult` for a row read again during a refresh: `null` when the
+ * connection moved to another Google account meanwhile, so a token is only
+ * ever handed out for the account the request was checked against.
+ */
+async function toSameAccountOkResult(
+  latest: TokenRow,
+  row: TokenRow,
+): Promise<GoogleAccessTokenResult | null> {
+  if (!isSameGoogleAccount(latest, row)) {
+    return null
+  }
+
+  return await toOkResult(latest)
+}
+
 function refreshFailed() {
   return createError({
     message: 'Google did not refresh the connection',
@@ -199,7 +236,8 @@ async function endAccessAfterInvalidGrant(
     )
 
     if (latest?.status === 'active' && latest.accessToken) {
-      return await toOkResult(latest) ?? { status: 'needs_reauth' }
+      return await toSameAccountOkResult(latest, row)
+        ?? { status: 'needs_reauth' }
     }
 
     return { status: 'needs_reauth' }
@@ -209,6 +247,8 @@ async function endAccessAfterInvalidGrant(
 
   if (row.clientMode === 'byo') {
     await clearGoogleAlwaysAllow(row.userId, logger, dependencies.db)
+  } else {
+    await clearGoogleDriveToolAlwaysAllow(row.userId, logger, dependencies.db)
   }
 
   const now = (dependencies.now ?? Date.now)()
@@ -346,7 +386,8 @@ async function performRefresh(
         refresh: 'superseded',
       })
 
-      return await toOkResult(latest) ?? { status: 'needs_reauth' }
+      return await toSameAccountOkResult(latest, row)
+        ?? { status: 'needs_reauth' }
     }
 
     return await endAccessAfterInvalidGrant(row, dependencies)
@@ -378,7 +419,8 @@ async function performRefresh(
     return { status: latest ? 'needs_reauth' : 'not_connected' }
   }
 
-  return await toOkResult(latest) ?? { status: 'needs_reauth' }
+  return await toSameAccountOkResult(latest, row)
+    ?? { status: 'needs_reauth' }
 }
 
 /**
@@ -436,7 +478,8 @@ async function refreshUnderLock(
           refresh: 'waited',
         })
 
-        return await toOkResult(latest) ?? { status: 'needs_reauth' }
+        return await toSameAccountOkResult(latest, row)
+          ?? { status: 'needs_reauth' }
       }
     }
 
@@ -465,7 +508,11 @@ async function refreshUnderLock(
       return { status: 'not_connected' }
     }
 
-    if (latest.status !== 'active' || !latest.refreshToken) {
+    if (
+      latest.status !== 'active'
+      || !latest.refreshToken
+      || !isSameGoogleAccount(latest, row)
+    ) {
       return { status: 'needs_reauth' }
     }
 
@@ -478,7 +525,7 @@ async function refreshUnderLock(
         refresh: 'already-refreshed',
       })
 
-      const fresh = await toOkResult(latest)
+      const fresh = await toSameAccountOkResult(latest, row)
 
       if (fresh) {
         return fresh
@@ -505,7 +552,10 @@ async function refreshUnderLock(
  * token, cached or refreshed, is handed out only after the admin and
  * `google.byo` gate (`assertGoogleByoAllowed`, plus the
  * `requiredFeatureFlags`, such as `google.gmail` for a Gmail tool, in the
- * same fresh feature read), which throws a 404.
+ * same fresh feature read), which throws a 404. With
+ * `expectedGoogleSubject`, a connection that is now on another Google
+ * account answers `needs_reauth` with no token and changes nothing; a row
+ * read again during the refresh must stay on the account of the first read.
  */
 export async function getGoogleAccessToken(
   request: GoogleAccessTokenRequest,
@@ -535,6 +585,18 @@ export async function getGoogleAccessToken(
 
   if (row.status === 'revoked') {
     return { status: 'not_connected' }
+  }
+
+  if (
+    request.expectedGoogleSubject !== undefined
+    && row.googleSubject !== request.expectedGoogleSubject
+  ) {
+    logToken(dependencies.logger, {
+      connectionId: row.id,
+      account: 'changed',
+    })
+
+    return { status: 'needs_reauth' }
   }
 
   if (row.status !== 'active' || !row.refreshToken) {

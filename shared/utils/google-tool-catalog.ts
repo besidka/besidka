@@ -22,9 +22,15 @@ import {
   GOOGLE_GMAIL_SEARCH_TOOL_NAME,
   isGoogleOnceOnlyReadTool,
 } from '#shared/utils/google-gmail-tools'
+import {
+  GOOGLE_SCOPE_CAPABILITIES,
+  GOOGLE_SCOPES,
+  hasScopes,
+} from '#shared/utils/google-scopes'
 import type {
   GoogleCapability,
   GoogleClientMode,
+  GoogleScope,
 } from '#shared/utils/google-scopes'
 import type { GoogleToolKind } from '#shared/utils/google-tool-approvals'
 
@@ -40,12 +46,22 @@ export interface GoogleToolCatalogEntry {
   client: GoogleClientMode
   neededCapability: GoogleCapability
   flag: FeatureKey
+  ownClientScopes?: readonly GoogleScope[]
 }
 
 export const GOOGLE_TOOL_APPROVAL_LABELS = {
   needsApproval: 'Needs approval',
   asksEveryTime: 'Asks every time',
 } as const
+
+const OWN_CLIENT_DRIVE_READ_SCOPES: readonly GoogleScope[] = [
+  GOOGLE_SCOPES.driveReadonly,
+  GOOGLE_SCOPES.drive,
+]
+
+const OWN_CLIENT_DRIVE_WRITE_SCOPES: readonly GoogleScope[] = [
+  GOOGLE_SCOPES.drive,
+]
 
 export const GOOGLE_TOOL_CATALOG: readonly GoogleToolCatalogEntry[] = [
   {
@@ -56,6 +72,7 @@ export const GOOGLE_TOOL_CATALOG: readonly GoogleToolCatalogEntry[] = [
     client: 'besidka',
     neededCapability: 'drive-picked',
     flag: 'google.drive',
+    ownClientScopes: OWN_CLIENT_DRIVE_READ_SCOPES,
   },
   {
     name: GOOGLE_DRIVE_READ_TOOL_NAME,
@@ -65,6 +82,7 @@ export const GOOGLE_TOOL_CATALOG: readonly GoogleToolCatalogEntry[] = [
     client: 'besidka',
     neededCapability: 'drive-picked',
     flag: 'google.drive',
+    ownClientScopes: OWN_CLIENT_DRIVE_READ_SCOPES,
   },
   {
     name: GOOGLE_DRIVE_SAVE_TOOL_NAME,
@@ -74,6 +92,7 @@ export const GOOGLE_TOOL_CATALOG: readonly GoogleToolCatalogEntry[] = [
     client: 'besidka',
     neededCapability: 'drive-picked',
     flag: 'google.drive',
+    ownClientScopes: OWN_CLIENT_DRIVE_WRITE_SCOPES,
   },
   {
     name: GOOGLE_DRIVE_SEARCH_TOOL_NAME,
@@ -194,6 +213,13 @@ export const GOOGLE_TOOL_CATALOG: readonly GoogleToolCatalogEntry[] = [
   },
 ]
 
+export const GOOGLE_PICKED_DRIVE_TOOL_NAMES: readonly string[]
+  = GOOGLE_TOOL_CATALOG
+    .filter((tool) => {
+      return tool.client === 'besidka' && !!tool.ownClientScopes?.length
+    })
+    .map(tool => tool.name)
+
 export function getGoogleServiceTools(
   service: GoogleService,
 ): GoogleToolCatalogEntry[] {
@@ -213,6 +239,8 @@ export function getGoogleToolApprovalLabel(
 export const GOOGLE_TOOL_ALWAYS_ALLOW_HINTS = {
   appReview: 'Needs approval: this connection goes through Google\'s app '
     + 'review.',
+  ownClientNeedsWrite: 'Needs approval: Always allow needs Change files '
+    + 'access on your own Google client.',
 } as const
 
 export const GOOGLE_TOOL_PERMISSION_MODES = ['blocked', 'ask', 'allow'] as const
@@ -254,39 +282,93 @@ export function findGoogleCatalogTool(
   }) ?? null
 }
 
+export type GoogleToolClientSource = Pick<
+  GoogleToolCatalogEntry,
+  'client' | 'ownClientScopes'
+>
+
+export interface GoogleToolClient {
+  client: GoogleClientMode
+  requiredScopes: readonly GoogleScope[]
+}
+
 /**
- * Whether a Google tool may be set to Always allow: only a tool that exists
- * on the owner-only own (bring-your-own) client. A tool that is also
- * reachable through Besidka's own Google client (the Picker and `drive.file`
- * family) keeps asking, because that connection goes through Google's app
- * review. Takes a catalog entry or a tool name; an unknown name is never
- * allowable.
+ * The client that runs a Google tool, and the scopes its token must hold.
+ * A tool of the owner-only own client always runs there. A tool of
+ * Besidka's client that lists `ownClientScopes` (the picked-file Drive
+ * tools) runs on the own client when `ownClient` is the usable own client
+ * and grants one of those scopes, the first one granted being the one the
+ * token asks for; otherwise, and for every other tool, it runs on its
+ * catalog client with the scopes of its capability.
+ */
+export function resolveGoogleToolClient(
+  tool: GoogleToolClientSource & Pick<GoogleToolCatalogEntry, 'neededCapability'>,
+  ownClient: { grantedScopes: readonly string[] } | null,
+): GoogleToolClient {
+  const ownScope = ownClient
+    ? tool.ownClientScopes?.find((scope) => {
+      return hasScopes(ownClient.grantedScopes, [scope])
+    })
+    : undefined
+
+  if (ownScope) {
+    return { client: 'byo', requiredScopes: [ownScope] }
+  }
+
+  return {
+    client: tool.client,
+    requiredScopes: GOOGLE_SCOPE_CAPABILITIES[tool.neededCapability].scopes,
+  }
+}
+
+function canRunOnOwnClient(tool: GoogleToolClientSource): boolean {
+  return tool.client === 'byo' || (tool.ownClientScopes?.length ?? 0) > 0
+}
+
+/**
+ * Whether a Google tool may be set to Always allow: only when the client
+ * that actually runs it is the owner-only own (bring-your-own) client.
+ * `client` is that client, from `resolveGoogleToolClient`; without it the
+ * catalog client counts, so a picked-file Drive tool (Besidka's client,
+ * whose connection goes through Google's app review) keeps asking unless a
+ * caller resolved it to the own client. Takes a catalog entry or a tool
+ * name; an unknown name is never allowable.
  */
 export function isGoogleToolAlwaysAllowable(
-  tool: string | Pick<GoogleToolCatalogEntry, 'client'>,
+  tool: string | GoogleToolClientSource,
+  client?: GoogleClientMode,
 ): boolean {
   const entry = typeof tool === 'string' ? findGoogleCatalogTool(tool) : tool
 
-  return entry !== null && entry.client === 'byo'
+  if (entry === null) {
+    return false
+  }
+
+  return (client ?? entry.client) === 'byo' && canRunOnOwnClient(entry)
 }
 
 /**
  * The modes the user may pick for a Google tool: Always allow only for a
- * tool `isGoogleToolAlwaysAllowable` accepts.
+ * tool `isGoogleToolAlwaysAllowable` accepts on `client`.
  */
 export function getGoogleToolModes(
-  tool: Pick<GoogleToolCatalogEntry, 'client'>,
+  tool: GoogleToolClientSource,
+  client?: GoogleClientMode,
 ): readonly GoogleToolPermissionMode[] {
-  return isGoogleToolAlwaysAllowable(tool)
+  return isGoogleToolAlwaysAllowable(tool, client)
     ? GOOGLE_TOOL_PERMISSION_MODES
     : GOOGLE_TOOL_PERMISSION_MODES.filter(mode => mode !== 'allow')
 }
 
 /**
- * Why Always allow is off for a Google tool the user cannot always allow.
+ * Why Always allow is off for a Google tool the user cannot always allow:
+ * the own client lacks Change files access (`ownClientNeedsWrite`, a
+ * picked-file tool while the own client runs the reads), else app review.
  */
-export function getGoogleToolAlwaysAllowHint(): string {
-  return GOOGLE_TOOL_ALWAYS_ALLOW_HINTS.appReview
+export function getGoogleToolAlwaysAllowHint(
+  reason: keyof typeof GOOGLE_TOOL_ALWAYS_ALLOW_HINTS = 'appReview',
+): string {
+  return GOOGLE_TOOL_ALWAYS_ALLOW_HINTS[reason]
 }
 
 const GOOGLE_ALWAYS_ALLOW_READ_WARNING = 'Always allow lets the model read '
@@ -301,6 +383,15 @@ const GOOGLE_ALWAYS_ALLOW_ONCE_ONLY_READ_WARNINGS: Readonly<
   [GOOGLE_DRIVE_READ_FOUND_TOOL_NAME]: 'Always allow lets the model open '
     + 'the files a search found without asking, including everything other '
     + 'people wrote in them.',
+}
+
+const GOOGLE_ALWAYS_ALLOW_TOOL_WRITE_WARNINGS: Readonly<
+  Record<string, string>
+> = {
+  [GOOGLE_DRIVE_SAVE_TOOL_NAME]: 'Always allow lets the model save Besidka '
+    + 'files to your Google Drive without asking. Each save creates a new '
+    + 'file, and a file made from other content can carry that text into '
+    + 'your Drive.',
 }
 
 const GOOGLE_ALWAYS_ALLOW_WRITE_WARNINGS: Readonly<
@@ -323,21 +414,25 @@ const GOOGLE_ALWAYS_ALLOW_WRITE_WARNINGS: Readonly<
 }
 
 /**
- * The warning shown under a Google tool that can be set to Always allow, or
- * null for a tool that cannot. A once-only read (a whole email thread, a
+ * The warning shown under a Google tool that can be set to Always allow on
+ * `client` (the catalog client without it), or null for a tool that
+ * cannot. A once-only read (a whole email thread, a
  * found Drive file) names what it hands the model; a plain read says the
  * result can hold text written by other people; a write names what it
  * creates or changes.
  */
 export function getGoogleToolAlwaysAllowWarning(
-  tool: Pick<GoogleToolCatalogEntry, 'name' | 'kind' | 'service' | 'client'>,
+  tool: Pick<GoogleToolCatalogEntry, 'name' | 'kind' | 'service'>
+    & GoogleToolClientSource,
+  client?: GoogleClientMode,
 ): string | null {
-  if (!isGoogleToolAlwaysAllowable(tool)) {
+  if (!isGoogleToolAlwaysAllowable(tool, client)) {
     return null
   }
 
   if (tool.kind === 'write') {
-    return GOOGLE_ALWAYS_ALLOW_WRITE_WARNINGS[tool.service]
+    return GOOGLE_ALWAYS_ALLOW_TOOL_WRITE_WARNINGS[tool.name]
+      ?? GOOGLE_ALWAYS_ALLOW_WRITE_WARNINGS[tool.service]
   }
 
   return GOOGLE_ALWAYS_ALLOW_ONCE_ONLY_READ_WARNINGS[tool.name]
@@ -346,22 +441,64 @@ export function getGoogleToolAlwaysAllowWarning(
 
 /**
  * The mode a stored value means for a Google tool. No row means "ask". A
- * stored "allow" counts only for a tool that can be always allowed; for any
- * other tool (a restored or hand-written row) it reads as "ask", never as
- * "allow" and never as "blocked". Any other value reads as "blocked", so an
- * unreadable setting never lets a tool run.
+ * stored "allow" counts only for a tool that can be always allowed on
+ * `client`, the client that runs it (the catalog client without it); for
+ * any other tool, or a picked-file Drive tool while Besidka's client runs
+ * it, it reads as "ask", never as "allow" and never as "blocked", and the
+ * row stays. Any other value reads as "blocked", so an unreadable setting
+ * never lets a tool run.
  */
 export function readGoogleToolPermissionMode(
   toolName: string,
   stored: string | undefined,
+  client?: GoogleClientMode,
 ): GoogleToolPermissionMode {
   if (stored === undefined || stored === 'ask') {
     return GOOGLE_TOOL_DEFAULT_MODE
   }
 
   if (stored === 'allow') {
-    return isGoogleToolAlwaysAllowable(toolName) ? 'allow' : 'ask'
+    return isGoogleToolAlwaysAllowable(toolName, client) ? 'allow' : 'ask'
   }
 
   return 'blocked'
+}
+
+export const GOOGLE_OWN_DRIVE_CLIENT_REASONS = [
+  'usable',
+  'not-available',
+  'no-own-client',
+  'own-client-needs-reconnect',
+  'no-drive-access',
+  'besidka-needs-reconnect',
+  'other-account',
+] as const
+
+/**
+ * Why the picked-file Drive tools do or do not run on the own client, as
+ * the tool permissions route reports it: `usable` when they do (save still
+ * needs Change files access), `not-available` when the own client is not
+ * open to this account at all, else the one thing to fix.
+ */
+export type GoogleOwnDriveClientReason
+  = typeof GOOGLE_OWN_DRIVE_CLIENT_REASONS[number]
+
+/**
+ * The line the Drive tools panel shows under its Always allow note, naming
+ * the missing condition for the picked-file Drive tools.
+ */
+export const GOOGLE_OWN_DRIVE_CLIENT_LINES: Readonly<
+  Partial<Record<GoogleOwnDriveClientReason, string>>
+> = {
+  'no-own-client': 'Connect your own Google client with Drive access to '
+    + 'always allow the tools for files you picked.',
+  'own-client-needs-reconnect': 'Reconnect your own Google client to always '
+    + 'allow the tools for files you picked.',
+  'no-drive-access': 'Give your own Google client Drive access to always '
+    + 'allow the tools for files you picked.',
+  'other-account': 'Your own Google client is on a different Google account '
+    + 'than Besidka\'s Google Drive connection. Reconnect one of them with the '
+    + 'same account.',
+  'besidka-needs-reconnect': 'Reconnect Google Drive to use your own Google '
+    + 'client for the tools for files you picked.',
 }

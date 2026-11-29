@@ -79,9 +79,11 @@ export function timedOut(timeoutMs: number) {
   })
 }
 
+export const GOOGLE_UNREACHABLE_MESSAGE = 'Google could not be reached'
+
 export function unreachable() {
   return createError({
-    message: 'Google could not be reached',
+    message: GOOGLE_UNREACHABLE_MESSAGE,
     status: 502,
     why: 'The request to Google failed before an answer arrived',
     fix: 'Try again in a moment',

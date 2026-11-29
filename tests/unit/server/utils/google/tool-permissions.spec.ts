@@ -26,7 +26,11 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
 const {
   clearGoogleAlwaysAllow,
   clearGoogleAlwaysAllowOrThrow,
+  clearGoogleDriveToolAlwaysAllow,
+  clearGoogleDriveToolAlwaysAllowOrThrow,
+  hasStoredPickedDriveAllow,
   loadGoogleToolPermissionModes,
+  readStoredGoogleToolModes,
   partitionGoogleToolsForMode,
   pickGoogleToolPermissionMode,
   resolveGoogleTargetTools,
@@ -36,6 +40,24 @@ const {
   loadBesidkaToolPermissionModes,
   pickBesidkaPermissionMode,
 } = await import('~~/server/utils/besidka-tools/permissions')
+
+const PICKED_DRIVE_TOOLS = [
+  'google__drive_list_picked',
+  'google__drive_read_file',
+  'google__drive_save_file',
+]
+
+const ownClientRunsPickedDrive = {
+  clientOf: () => 'byo' as const,
+}
+
+const besidkaRunsPickedDrive = {
+  clientOf: (toolName: string) => {
+    return PICKED_DRIVE_TOOLS.includes(toolName)
+      ? 'besidka' as const
+      : 'byo' as const
+  },
+}
 
 async function failureOf(promise: Promise<unknown> | (() => unknown)) {
   try {
@@ -122,6 +144,46 @@ describe('Google tool permissions', () => {
         ['google__drive_save_file', 'ask'],
       ])
     })
+
+  it('reads a stored "allow" of a picked-file tool as "allow" only for the '
+    + 'own client, and keeps the row', async () => {
+    for (const toolName of PICKED_DRIVE_TOOLS) {
+      await insertRow(toolName, 'allow')
+    }
+
+    const onOwnClient = await loadGoogleToolPermissionModes(
+      userId,
+      testDb.db,
+      ownClientRunsPickedDrive,
+    )
+    const onBesidka = await loadGoogleToolPermissionModes(
+      userId,
+      testDb.db,
+      besidkaRunsPickedDrive,
+    )
+
+    expect(PICKED_DRIVE_TOOLS.map(name => onOwnClient.get(name)))
+      .toEqual(['allow', 'allow', 'allow'])
+    expect(PICKED_DRIVE_TOOLS.map(name => onBesidka.get(name)))
+      .toEqual(['ask', 'ask', 'ask'])
+    expect(await testDb.db.select().from(schema.besidkaToolPermissions))
+      .toHaveLength(3)
+  })
+
+  it('says whether a picked-file tool has a stored "allow"', async () => {
+    await insertRow(GOOGLE_GMAIL_SEARCH_TOOL_NAME, 'allow')
+    await insertRow('google__drive_read_file', 'blocked')
+
+    expect(hasStoredPickedDriveAllow(
+      await readStoredGoogleToolModes(userId, testDb.db),
+    )).toBe(false)
+
+    await insertRow('google__drive_save_file', 'allow')
+
+    expect(hasStoredPickedDriveAllow(
+      await readStoredGoogleToolModes(userId, testDb.db),
+    )).toBe(true)
+  })
 
   it('reads a stored "allow" as "ask" for a name outside the catalog',
     async () => {
@@ -237,6 +299,48 @@ describe('Google tool permissions', () => {
       expect(changed).toBe(0)
       expect(await testDb.db.select().from(schema.besidkaToolPermissions))
         .toHaveLength(0)
+    })
+
+    it('stores "allow" for a picked-file tool while the own client runs it',
+      async () => {
+        const changed = await setGoogleToolPermissions(
+          userId,
+          resolveGoogleTargetTools({ tool: 'google__drive_read_file' }),
+          'allow',
+          testDb.db,
+          ownClientRunsPickedDrive,
+        )
+
+        expect(changed).toBe(1)
+        expect((await testDb.db.select()
+          .from(schema.besidkaToolPermissions))[0]?.mode).toBe('allow')
+      })
+
+    it('never stores "allow" for a picked-file tool while Besidka\'s client '
+      + 'runs it', async () => {
+      const changed = await setGoogleToolPermissions(
+        userId,
+        resolveGoogleTargetTools({ tool: 'google__drive_save_file' }),
+        'allow',
+        testDb.db,
+        besidkaRunsPickedDrive,
+      )
+
+      expect(changed).toBe(0)
+      expect(await testDb.db.select().from(schema.besidkaToolPermissions))
+        .toHaveLength(0)
+    })
+
+    it('splits a request for the client that runs each tool', () => {
+      const tools = resolveGoogleTargetTools({ service: 'drive' })
+      const allowed = partitionGoogleToolsForMode(
+        tools,
+        'allow',
+        ownClientRunsPickedDrive,
+      )
+
+      expect(allowed.applied).toHaveLength(tools.length)
+      expect(allowed.unchanged).toHaveLength(0)
     })
 
     it('splits a request into the tools that take "allow" and the rest', () => {
@@ -394,6 +498,99 @@ describe('Google tool permissions', () => {
         },
       })
     })
+  })
+
+  describe('clearGoogleDriveToolAlwaysAllow', () => {
+    it('deletes only the picked-file Drive tools\' allow rows of this user',
+      async () => {
+        const otherUserId = await seedUser(testDb.db, null)
+
+        for (const toolName of PICKED_DRIVE_TOOLS) {
+          await insertRow(toolName, 'allow')
+          await insertRow(toolName, 'allow', otherUserId)
+        }
+
+        await insertRow(GOOGLE_GMAIL_SEARCH_TOOL_NAME, 'allow')
+        await insertRow('google__drive_search', 'allow')
+
+        const logger = { set: vi.fn() }
+        const cleared = await clearGoogleDriveToolAlwaysAllow(
+          userId,
+          logger,
+          testDb.db,
+        )
+        const rows = await testDb.db.select()
+          .from(schema.besidkaToolPermissions)
+
+        expect(cleared).toBe(3)
+        expect(rows.filter(row => row.userId === userId)
+          .map(row => row.toolName)
+          .sort()).toEqual([
+          GOOGLE_GMAIL_SEARCH_TOOL_NAME,
+          'google__drive_search',
+        ].sort())
+        expect(rows.filter(row => row.userId === otherUserId))
+          .toHaveLength(3)
+        expect(logger.set).not.toHaveBeenCalled()
+      })
+
+    it('keeps a Blocked picked-file tool', async () => {
+      await insertRow('google__drive_save_file', 'blocked')
+
+      expect(await clearGoogleDriveToolAlwaysAllow(
+        userId,
+        { set: vi.fn() },
+        testDb.db,
+      )).toBe(0)
+      expect(await testDb.db.select().from(schema.besidkaToolPermissions))
+        .toHaveLength(1)
+    })
+
+    it('logs a failure instead of throwing, and the strict variant rethrows',
+      async () => {
+        const logger = { set: vi.fn() }
+        const failingDb = {
+          delete: () => {
+            throw new Error('D1 down')
+          },
+        }
+
+        expect(await clearGoogleDriveToolAlwaysAllow(
+          userId,
+          logger,
+          failingDb as never,
+        )).toBe(0)
+        await expect(clearGoogleDriveToolAlwaysAllowOrThrow(
+          userId,
+          logger,
+          failingDb as never,
+        )).rejects.toThrow('D1 down')
+        expect(logger.set).toHaveBeenCalledWith({
+          attributes: {
+            google: {
+              driveToolAlwaysAllowCleared: 'failed',
+              errorName: 'Error',
+            },
+          },
+        })
+      })
+  })
+
+  describe('clearGoogleAlwaysAllow on the picked-file tools', () => {
+    it('deletes the allow rows of the three tools with every other one',
+      async () => {
+        for (const toolName of PICKED_DRIVE_TOOLS) {
+          await insertRow(toolName, 'allow')
+        }
+
+        await insertRow(GOOGLE_GMAIL_SEARCH_TOOL_NAME, 'allow')
+
+        expect(await clearGoogleAlwaysAllow(
+          userId,
+          { set: vi.fn() },
+          testDb.db,
+        )).toBe(4)
+      })
   })
 
   describe('resolveGoogleTargetTools', () => {

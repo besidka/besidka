@@ -292,6 +292,12 @@ describe('Google Calendar tools on the owner\'s own client', () => {
     throw new Error('Expected a rejection')
   }
 
+  function loggedToolCalls() {
+    return (mocks.logged as Array<{
+      attributes?: { googleToolCalls?: unknown[] }
+    }>).flatMap(values => values.attributes?.googleToolCalls ?? [])
+  }
+
   function requestUrls() {
     return apis.requests.map(request => new URL(request.url))
   }
@@ -326,6 +332,7 @@ describe('Google Calendar tools on the owner\'s own client', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     restoreGoogleConfig()
     testDb.close()
     vi.unstubAllGlobals()
@@ -1916,6 +1923,21 @@ describe('Google Calendar tools on the owner\'s own client', () => {
         expect(apis.fetch).not.toHaveBeenCalled()
       })
 
+    it('refuses a call once the own client is reconnected to another Google '
+      + 'account after the tools were built', async () => {
+      const built = await tools()
+
+      await testDb.db.update(schema.googleConnections)
+        .set({ googleSubject: 'google-subject-other-account' })
+
+      expect(await rejectionOf(run(
+        GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME,
+        WINDOW,
+        built,
+      ))).toContain('Reconnect it in your Besidka settings')
+      expect(apis.fetch).not.toHaveBeenCalled()
+    })
+
     it('answers a missing scope and a lost admin gate with fixed sentences',
       async () => {
         const built = await tools()
@@ -1994,6 +2016,156 @@ describe('Google Calendar tools on the owner\'s own client', () => {
 
         expect(output.count).toBe(0)
       })
+  })
+
+  describe('call outcomes', () => {
+    it('logs an ok call with its item count and no arguments', async () => {
+      apis.events.body = { items: [event('ev1')] }
+
+      await run(GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME, WINDOW)
+
+      expect(loggedToolCalls()).toEqual([{
+        tool: GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME,
+        outcome: 'ok',
+        durationMs: expect.any(Number),
+        items: 1,
+      }])
+      expect(JSON.stringify(loggedToolCalls())).not.toContain('2026-12-0')
+    })
+
+    it('logs the HTTP status and the reason of a Google error', async () => {
+      apis.failure = { status: 403, reason: 'forbidden' }
+
+      await rejectionOf(run(GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME, WINDOW))
+
+      expect(loggedToolCalls()).toEqual([{
+        tool: GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME,
+        outcome: 'http_error',
+        code: 'no_access',
+        httpStatus: 403,
+        reason: 'forbidden',
+        durationMs: expect.any(Number),
+      }])
+    })
+
+    it('logs a reason outside the allowlist as other', async () => {
+      apis.failure = { status: 400, reason: SECRET_TITLE }
+
+      await rejectionOf(run(GOOGLE_CALENDAR_FREE_BUSY_TOOL_NAME, WINDOW))
+
+      expect(loggedToolCalls()).toEqual([expect.objectContaining({
+        outcome: 'http_error',
+        httpStatus: 400,
+        reason: 'other',
+      })])
+      expect(JSON.stringify(mocks.logged)).not.toContain(SECRET_TITLE)
+    })
+
+    it('logs a network failure as unreachable', async () => {
+      apis.fetch.mockImplementation(async () => {
+        throw new Error('connection reset')
+      })
+
+      await rejectionOf(run(GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME, WINDOW))
+
+      expect(loggedToolCalls()).toEqual([expect.objectContaining({
+        outcome: 'unreachable',
+        code: 'failed',
+      })])
+    })
+
+    it('logs a request that got no answer in time as a timeout', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      apis.fetch.mockImplementation((_url: string, init?: RequestInit) => {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new Error('aborted'))
+          })
+        })
+      })
+
+      const built = await tools()
+      const rejection = rejectionOf(run(
+        GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME,
+        WINDOW,
+        built,
+      ))
+
+      await vi.advanceTimersByTimeAsync(15_000)
+      await rejection
+      vi.useRealTimers()
+
+      expect(loggedToolCalls()).toEqual([expect.objectContaining({
+        outcome: 'timeout',
+        code: 'failed',
+      })])
+    })
+
+    it('logs an answer over the size cap as too_large', async () => {
+      apis.oversizedEvents = true
+
+      await rejectionOf(run(GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME, WINDOW))
+
+      expect(loggedToolCalls()).toEqual([expect.objectContaining({
+        outcome: 'too_large',
+        code: 'too_large',
+      })])
+    })
+
+    it('logs the connection state when no token can be had', async () => {
+      const built = await tools()
+
+      await testDb.db.update(schema.googleConnections)
+        .set({ status: 'needs_reauth' })
+      await rejectionOf(run(
+        GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME,
+        WINDOW,
+        built,
+      ))
+      await testDb.db.update(schema.googleConnections)
+        .set({ status: 'active', grantedScopes: ['openid'] })
+      await rejectionOf(run(
+        GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME,
+        WINDOW,
+        built,
+      ))
+
+      expect(loggedToolCalls().map((call) => {
+        return (call as { outcome: string }).outcome
+      })).toEqual(['needs_reauth', 'missing_scope'])
+    })
+
+    it('logs a window that is too long as invalid input and says how to fix '
+      + 'it', async () => {
+      const message = await rejectionOf(run(
+        GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME,
+        {
+          from: '2026-10-28T00:00:00+01:00',
+          to: '2026-11-28T23:59:59+01:00',
+        },
+      ))
+
+      expect(message).toContain('at most 31 days long')
+      expect(message).toContain('Start it later or end it earlier')
+      expect(loggedToolCalls()).toEqual([expect.objectContaining({
+        outcome: 'invalid_input',
+      })])
+      expect(apis.fetch).not.toHaveBeenCalled()
+    })
+
+    it('logs the call cap', async () => {
+      const built = await tools({ priorCalls: 30 })
+
+      await rejectionOf(run(
+        GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME,
+        WINDOW,
+        built,
+      ))
+
+      expect(loggedToolCalls()).toEqual([expect.objectContaining({
+        outcome: 'call_cap',
+      })])
+    })
   })
 
   describe('pacing and logs', () => {

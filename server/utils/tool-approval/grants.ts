@@ -19,7 +19,12 @@ import {
 } from '#shared/utils/google-tool-catalog'
 import type { GoogleService } from '#shared/utils/google-tool-catalog'
 import * as schema from '~~/server/db/schema'
-import { loadGoogleToolPermissionModes } from '~~/server/utils/google/tool-permissions'
+import { resolveGoogleToolClients } from '~~/server/utils/google/tool-client'
+import {
+  hasStoredPickedDriveAllow,
+  readStoredGoogleToolModes,
+  toGoogleToolPermissionModes,
+} from '~~/server/utils/google/tool-permissions'
 import { buildExposedToolName } from '~~/server/utils/connectors/tool-definitions'
 import {
   getConnector,
@@ -231,15 +236,22 @@ async function listBesidkaGrantItems(
 /**
  * The Google tools the user set to Always allow (`google__` rows of
  * `besidka_tool_permissions` that read as `allow`), except those of a service
- * switched off in this chat, which never run here. The panel links each to
- * its Google entry on Connectors, where the setting lives.
+ * switched off in this chat, which never run here. A stored "allow" of a
+ * picked-file Drive tool counts only while the own client runs it
+ * (`resolveGoogleToolClients`, resolved only when such a row exists), so an
+ * allow the send ignores is not listed. The panel links each to its Google
+ * entry on Connectors, where the setting lives.
  */
 async function googleAlwaysGrantItems(
   db: DbClient,
   userId: number,
   servicesOff: readonly GoogleService[],
 ): Promise<ToolApprovalGrantItem[]> {
-  const modes = await loadGoogleToolPermissionModes(userId, db)
+  const stored = await readStoredGoogleToolModes(userId, db)
+  const clients = hasStoredPickedDriveAllow(stored)
+    ? await resolveGoogleToolClients({ db, userId })
+    : undefined
+  const modes = toGoogleToolPermissionModes(stored, clients)
 
   return GOOGLE_TOOL_CATALOG
     .filter((tool) => {

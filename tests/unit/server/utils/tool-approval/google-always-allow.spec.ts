@@ -74,6 +74,7 @@ function entryOf(
   kind: 'read' | 'write',
   mode: 'allow' | 'ask' = 'allow',
   hasChatGrant = false,
+  googleClient?: 'besidka' | 'byo',
 ): SendToolEntry {
   const entry = buildStrictGoogleApprovalEntry({
     toolName,
@@ -82,6 +83,7 @@ function entryOf(
     summary: `Run ${toolName}`,
     toolApprovalsActive: true,
     chatGrantHash: hasChatGrant ? HASH : null,
+    ...(googleClient ? { googleClient } : {}),
   })
 
   return { ...entry, permissionMode: mode }
@@ -142,6 +144,54 @@ describe('rule 11 for a tool set to Always allow', () => {
       expect(decision.rememberOptions).not.toContain('always')
     },
   )
+
+  it.each([
+    ['google__drive_list_picked', 'read'],
+    ['google__drive_read_file', 'read'],
+    ['google__drive_save_file', 'write'],
+  ] as const)('runs %s without asking only when the own client runs it',
+    (toolName, kind) => {
+      const onOwnClient = resolveToolApproval({
+        descriptor: { ...descriptor(toolName, kind), googleClient: 'byo' },
+        state: createApprovalState(),
+        permissionMode: 'allow',
+      })
+      const onBesidka = resolveToolApproval({
+        descriptor: { ...descriptor(toolName, kind), googleClient: 'besidka' },
+        state: createApprovalState(),
+        permissionMode: 'allow',
+      })
+      const withoutClient = resolveToolApproval({
+        descriptor: descriptor(toolName, kind),
+        state: createApprovalState(),
+        permissionMode: 'allow',
+      })
+
+      expect(onOwnClient.status.type).toBe('not-applicable')
+      expect(onOwnClient.grant).toBe('always')
+
+      for (const decision of [onBesidka, withoutClient]) {
+        expect(decision.status.type).toBe('user-approval')
+        expect(decision.rule).toBe(11)
+        expect(decision.grant).toBeUndefined()
+        expect(decision.rememberOptions).toEqual(
+          kind === 'read' ? ['once', 'chat'] : ['once'],
+        )
+      }
+    })
+
+  it('never lets an own-client stamp cover a tool outside the catalog', () => {
+    const decision = resolveToolApproval({
+      descriptor: {
+        ...descriptor('google__list_files', 'read'),
+        googleClient: 'byo',
+      },
+      state: createApprovalState(),
+      permissionMode: 'allow',
+    })
+
+    expect(decision.status.type).toBe('user-approval')
+  })
 
   it('never lets Always allow cover a name outside the catalog', () => {
     const decision = resolveToolApproval({
@@ -432,6 +482,40 @@ describe('Always allow in a send', () => {
       expect(approval.toolApproval(call('c2', 'google__drive_read_file')))
         .toEqual({ type: 'user-approval', reason: 'default' })
     })
+
+  it('runs a picked-file tool set to Always allow without asking only on '
+    + 'the own client', () => {
+    const onOwnClient = createApproval([
+      entryOf('google__drive_read_file', 'read', 'allow', false, 'byo'),
+      entryOf('google__drive_save_file', 'write', 'allow', false, 'byo'),
+    ])
+    const onBesidka = createApproval([
+      entryOf('google__drive_read_file', 'read', 'allow', false, 'besidka'),
+      entryOf('google__drive_save_file', 'write', 'allow', false, 'besidka'),
+    ])
+
+    expect(onOwnClient.toolApproval(call('c1', 'google__drive_read_file')))
+      .toBe('not-applicable')
+    expect(onOwnClient.getGrantScope('c1')).toBe('always')
+    expect(onOwnClient.toolApproval(call('c2', 'google__drive_save_file')))
+      .toBe('not-applicable')
+    expect(onBesidka.toolApproval(call('c3', 'google__drive_read_file')))
+      .toEqual({ type: 'user-approval', reason: 'default' })
+    expect(onBesidka.toolApproval(call('c4', 'google__drive_save_file')))
+      .toEqual({ type: 'user-approval', reason: 'always-ask' })
+  })
+
+  it('keeps the client stamp out of the entry\'s grants and hash', () => {
+    const entry = entryOf('google__drive_read_file', 'read', 'ask', true,
+      'byo')
+    const unstamped = entryOf('google__drive_read_file', 'read', 'ask', true)
+
+    expect(entry.descriptor.googleClient).toBe('byo')
+    expect(entry.descriptor.definitionHash)
+      .toBe(unstamped.descriptor.definitionHash)
+    expect(entry.userGrants).toEqual(unstamped.userGrants)
+    expect(unstamped.descriptor).not.toHaveProperty('googleClient')
+  })
 
   it('does not count a chat-grant run toward the always cap', () => {
     const approval = createApproval([entryOf(SEARCH, 'read', 'ask', true)])

@@ -998,6 +998,18 @@ describe('Google Drive folder tools on the owner\'s own client', () => {
 
         expect(drive.fetch).not.toHaveBeenCalled()
       })
+
+    it('stops when the own client is reconnected to another Google account '
+      + 'after the tools were built', async () => {
+      const built = await tools()
+
+      await testDb.db.update(schema.googleConnections)
+        .set({ googleSubject: 'google-subject-other-account' })
+
+      expect(await rejectionOf(create(built, { name: 'Reports' })))
+        .toContain('Reconnect')
+      expect(drive.fetch).not.toHaveBeenCalled()
+    })
   })
 
   describe('creating inside a folder', () => {

@@ -6,6 +6,7 @@ import {
 } from 'ai'
 import {
   MODEL_TOOL_CALL_ERROR_STATUS,
+  isInvalidToolInputError,
   normalizeChatError,
   normalizeModelToolCallError,
 } from '../../../../server/utils/chats/errors'
@@ -205,6 +206,24 @@ describe('normalizeModelToolCallError', () => {
     expect(normalizeModelToolCallError({
       error: 'Search limit for this message reached.',
     })).toBeUndefined()
+  })
+})
+
+describe('isInvalidToolInputError', () => {
+  it('recognizes the error object and the string form of the SDK', () => {
+    expect(isInvalidToolInputError(new InvalidToolInputError({
+      toolName: 'google__calendar_list_events',
+      toolInput: '{}',
+      cause: new Error('bad'),
+    }))).toBe(true)
+    expect(isInvalidToolInputError('AI_InvalidToolInputError: Invalid input '
+      + 'for tool google__calendar_list_events: bad')).toBe(true)
+  })
+
+  it('refuses any other error', () => {
+    expect(isInvalidToolInputError('The Google tool failed')).toBe(false)
+    expect(isInvalidToolInputError(new Error('Invalid input'))).toBe(false)
+    expect(isInvalidToolInputError(undefined)).toBe(false)
   })
 })
 

@@ -279,6 +279,7 @@ vi.mock('~~/server/utils/tool-approval/google-send-candidates', async (
     buildGoogleSendToolCandidates: async (input: {
       priorParts?: readonly unknown[]
       servicesOff?: readonly string[]
+      callLog?: { wrap: (tools: any) => any }
     }) => {
       mocks.candidateServicesOff.push(input.servicesOff)
 
@@ -288,7 +289,7 @@ vi.mock('~~/server/utils/tool-approval/google-send-candidates', async (
           : mocks.googleSend ?? actual.noGoogleSendTools()
       ) as never
 
-      return mocks.googleBlockedNames.length
+      const candidates = mocks.googleBlockedNames.length
         || mocks.googleAllowedNames.length
         || mocks.googleServicesOff.length
         ? actual.dropBlockedGoogleTools(
@@ -307,6 +308,10 @@ vi.mock('~~/server/utils/tool-approval/google-send-candidates', async (
           ),
         )
         : built
+
+      return input.callLog
+        ? { ...candidates, tools: input.callLog.wrap(candidates.tools) }
+        : candidates
     },
   }
 })
@@ -2708,6 +2713,87 @@ describe('tool approval continuation', () => {
       })
     })
 
+    it('asks again for a picked-file read in the continued send once the '
+      + 'own client no longer runs it', async () => {
+      const { buildGoogleApprovalEntry } = await import(
+        '~~/server/utils/tool-approval/send'
+      )
+      const PICKED_READ = 'google__drive_read_file'
+      const SAVE = 'google__drive_save_file'
+      const pickedRead = vi.fn(async () => ({
+        references: [{ id: 'file-1', title: 'Budget' }],
+        text: 'PICKED BODY',
+      }))
+      const save = vi.fn(async () => ({ references: [{ id: 'drive-1' }] }))
+
+      function offerPicked(googleClient: 'besidka' | 'byo') {
+        mocks.googleSend = {
+          tools: {
+            [PICKED_READ]: tool({
+              description: 'Read a picked file.',
+              inputSchema: z.object({ fileId: z.string() }),
+              execute: pickedRead,
+            }),
+            [SAVE]: tool({
+              description: 'Save a file.',
+              inputSchema: z.object({ fileId: z.string() }),
+              execute: save,
+            }),
+          },
+          entries: new Map([
+            [PICKED_READ, buildGoogleApprovalEntry({
+              toolName: PICKED_READ,
+              kind: 'read',
+              definitionHash: GOOGLE_HASH,
+              summary: 'Read a file you picked from Google Drive',
+              toolApprovalsActive: true,
+              googleClient,
+            })],
+            [SAVE, buildGoogleApprovalEntry({
+              toolName: SAVE,
+              kind: 'write',
+              definitionHash: GOOGLE_HASH,
+              summary: 'Save a file to your Google Drive',
+              toolApprovalsActive: true,
+              googleClient,
+            })],
+          ]),
+        }
+      }
+
+      offerPicked('byo')
+      mocks.googleAllowedNames = [PICKED_READ]
+
+      const paused = await pauseTurn({
+        servers: [linear],
+        connectorIds: [],
+        steps: [
+          toolCallChunks('call-r1', PICKED_READ, { fileId: 'file-1' }),
+          toolCallChunks('call-s', SAVE, { fileId: 'file-2' }),
+        ],
+      })
+      const [approvalId] = paused.approvalIds
+
+      expect(pickedRead).toHaveBeenCalledTimes(1)
+      expect(paused.approvalIds).toHaveLength(1)
+
+      offerPicked('besidka')
+
+      await answer(paused, [{ approvalId, approved: true }], [
+        toolCallChunks('call-r2', PICKED_READ, { fileId: 'file-1' }),
+      ])
+
+      const update = mocks.updates.at(-1)!
+      const asked = update.parts.filter((part: Record<string, any>) => {
+        return part.type === 'data-tool-approval'
+          && part.data?.toolName === PICKED_READ
+      })
+
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(pickedRead).toHaveBeenCalledTimes(1)
+      expect(asked).toHaveLength(1)
+    })
+
     it('tells the model the content is unavailable when the stash is gone',
       async () => {
         const paused = await pauseAfterGoogleRead()
@@ -4005,6 +4091,47 @@ describe('tool approval continuation', () => {
             },
           })
         expect(mocks.kv.has(key)).toBe(false)
+      })
+
+      it('stores the invalid-input class sentence and sends nothing to '
+        + 'Google when the first call has a window over 31 days', async () => {
+        const first = await request({
+          servers: [linear],
+          steps: [
+            toolCallChunks('call-long', 'google__calendar_list_events', {
+              from: '2026-10-28T00:00:00+01:00',
+              to: '2026-11-28T23:59:59+01:00',
+            }),
+            textChunks('Let me use a shorter window.'),
+          ],
+          body: {
+            model: MODEL_ID,
+            tools: [],
+            reasoning: 'off',
+            connectorIds: [],
+            messages: [{
+              id: USER_MESSAGE_ID,
+              role: 'user',
+              parts: [{ type: 'text', text: 'What is on my calendar?' }],
+            }],
+          },
+        })
+        const assistantInsert = first.inserts.find((value) => {
+          return value.role === 'assistant'
+        })
+        const part = assistantInsert.parts.find((candidate: any) => {
+          return candidate.toolName === 'google__calendar_list_events'
+        })
+
+        expect(calendarFetch).not.toHaveBeenCalled()
+        expect(part).toMatchObject({
+          toolCallId: 'call-long',
+          state: 'output-error',
+          errorText: 'The Google tool did not return a result: the model\'s '
+            + 'request was not valid, so nothing was sent to Google.',
+        })
+        expect(part.output).toBeUndefined()
+        expect(JSON.parse(JSON.stringify(part))).not.toHaveProperty('output')
       })
 
       it('gives the model no event text at all when the stash is gone',

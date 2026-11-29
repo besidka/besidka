@@ -54,6 +54,7 @@ import {
 import type {
   CalendarFailureCode,
   CalendarRequestContext,
+  CalendarResult,
 } from '~~/server/utils/google/calendar-api'
 import {
   cleanMailField,
@@ -62,6 +63,14 @@ import {
 import { readExecutionId } from '~~/server/utils/google/execution-id'
 import { createGoogleSendGuard } from '~~/server/utils/google/send-guard'
 import type { GoogleSendGuard } from '~~/server/utils/google/send-guard'
+import {
+  googleReasonForLog,
+  markGoogleToolFailure,
+} from '~~/server/utils/google/tool-call-log'
+import type {
+  GoogleToolCallOutcome,
+  GoogleToolFailureDetail,
+} from '~~/server/utils/google/tool-call-log'
 import {
   fitGoogleToolOutput,
   googleToolModelOutput,
@@ -254,19 +263,65 @@ export interface GoogleCalendarToolsInput {
   guard?: GoogleSendGuard
   logger: LoggerLike
   fetchImpl?: CalendarRequestContext['fetchImpl']
+  expectedGoogleSubject?: string
 }
 
-function toolFailure(message: string, status: number) {
-  return createError({
+function toolFailure(
+  message: string,
+  status: number,
+  detail: GoogleToolFailureDetail,
+) {
+  return markGoogleToolFailure(
+    createError({
+      message,
+      status,
+      why: 'The Google Calendar tool could not complete the call.',
+      fix: 'Tell the user what happened in plain words.',
+    }),
+    detail,
+  )
+}
+
+type FailedCalendarResult = Extract<CalendarResult<unknown>, { ok: false }>
+
+function outcomeOfFailedResult(
+  failed: FailedCalendarResult,
+): GoogleToolCallOutcome {
+  if (failed.code === 'too_large') {
+    return 'too_large'
+  }
+
+  if (failed.transport) {
+    return failed.transport
+  }
+
+  return failed.httpStatus !== undefined ? 'http_error' : 'error'
+}
+
+function failureDetailOf(
+  failed: FailedCalendarResult,
+): GoogleToolFailureDetail {
+  const reason = googleReasonForLog(failed.reason)
+
+  return {
+    outcome: outcomeOfFailedResult(failed),
+    code: failed.code,
+    ...(failed.httpStatus !== undefined
+      ? { httpStatus: failed.httpStatus }
+      : {}),
+    ...(reason !== undefined ? { reason } : {}),
+  }
+}
+
+function failureOf(
+  failed: FailedCalendarResult,
+  message: string = CALENDAR_FAILURE_TEXT[failed.code],
+) {
+  return toolFailure(
     message,
-    status,
-    why: 'The Google Calendar tool could not complete the call.',
-    fix: 'Tell the user what happened in plain words.',
-  })
-}
-
-function failureOf(code: CalendarFailureCode) {
-  return toolFailure(CALENDAR_FAILURE_TEXT[code], FAILURE_STATUS[code])
+    FAILURE_STATUS[failed.code],
+    failureDetailOf(failed),
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -703,6 +758,9 @@ export async function buildGoogleCalendarTools(
           clientMode: 'byo',
           requiredScopes,
           requiredFeatureFlags: [GOOGLE_CALENDAR_FEATURE_FLAG],
+          ...(input.expectedGoogleSubject
+            ? { expectedGoogleSubject: input.expectedGoogleSubject }
+            : {}),
         },
         { db, kv, logger },
       )
@@ -710,12 +768,17 @@ export async function buildGoogleCalendarTools(
       const status = (exception as { status?: unknown }).status
 
       throw status === 404
-        ? toolFailure(UNAVAILABLE_TEXT, 404)
-        : toolFailure(UNREACHABLE_TEXT, 502)
+        ? toolFailure(UNAVAILABLE_TEXT, 404, {
+          outcome: 'not_connected',
+          code: 'unavailable',
+        })
+        : toolFailure(UNREACHABLE_TEXT, 502, { outcome: 'token_unavailable' })
     }
 
     if (result.status !== 'ok') {
-      throw toolFailure(TOKEN_FAILURE_TEXT[result.status], 409)
+      throw toolFailure(TOKEN_FAILURE_TEXT[result.status], 409, {
+        outcome: result.status,
+      })
     }
 
     return {
@@ -728,7 +791,7 @@ export async function buildGoogleCalendarTools(
     const range = validateCalendarWindow(callInput.from, callInput.to)
 
     if (!range.ok) {
-      throw toolFailure(range.message, 400)
+      throw toolFailure(range.message, 400, { outcome: 'invalid_input' })
     }
 
     return range
@@ -748,7 +811,7 @@ export async function buildGoogleCalendarTools(
       const listed = await listCalendarEvents(range, context)
 
       if (!listed.ok) {
-        throw failureOf(listed.code)
+        throw failureOf(listed)
       }
 
       const described = listed.value.events.map(describeEvent)
@@ -801,7 +864,7 @@ export async function buildGoogleCalendarTools(
       const result = await getCalendarFreeBusy(range, context)
 
       if (!result.ok) {
-        throw failureOf(result.code)
+        throw failureOf(result)
       }
 
       const { intervals, skipped } = readBusyIntervals(result.value.busy, {
@@ -836,13 +899,15 @@ export async function buildGoogleCalendarTools(
       const event = validateCalendarEvent(callInput)
 
       if (!event.ok) {
-        throw toolFailure(event.message, 400)
+        throw toolFailure(event.message, 400, { outcome: 'invalid_input' })
       }
 
       const executionId = readExecutionId(options)
 
       if (executionId === null) {
-        throw toolFailure(CALENDAR_CREATE_NO_APPROVAL_TEXT, 400)
+        throw toolFailure(CALENDAR_CREATE_NO_APPROVAL_TEXT, 400, {
+          outcome: 'error',
+        })
       }
 
       const context = await readContext(
@@ -853,8 +918,8 @@ export async function buildGoogleCalendarTools(
 
       if (!created.ok) {
         throw created.code === 'failed'
-          ? toolFailure(CALENDAR_CREATE_UNCONFIRMED_TEXT, 502)
-          : failureOf(created.code)
+          ? failureOf(created, CALENDAR_CREATE_UNCONFIRMED_TEXT)
+          : failureOf(created)
       }
 
       const day = readCalendarDay(created.value.start)

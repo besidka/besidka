@@ -15,6 +15,12 @@ import * as schema from '~~/server/db/schema'
 import { readBesidkaChatSettings } from '~~/server/utils/besidka-tools/chat-settings'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import {
+  GOOGLE_TOOL_GENERIC_ERROR_TEXT,
+  googleToolPersistedErrorText,
+  isGooglePersistedErrorText,
+} from '~~/server/utils/google/tool-call-log'
+import type { GoogleToolCallRecord } from '~~/server/utils/google/tool-call-log'
 import type { StashedResult } from '~~/server/utils/tool-approval/continuation'
 import {
   deleteToolApprovalResult,
@@ -36,8 +42,7 @@ const REFERENCE_DATE_MAX_LENGTH = 64
 const REFERENCE_KIND_MAX_LENGTH = 32
 const REFERENCE_PARENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 
-export const GOOGLE_TOOL_ERROR_PERSISTED_TEXT = 'The Google tool did not '
-  + 'return a result.'
+export const GOOGLE_TOOL_ERROR_PERSISTED_TEXT = GOOGLE_TOOL_GENERIC_ERROR_TEXT
 
 export const GOOGLE_TOOL_BODY_NOT_KEPT_NOTE = 'The content of this Google '
   + 'result is kept only for the reply that fetched it. Run the tool again '
@@ -385,13 +390,16 @@ export function toGooglePersistedOutput(
 /**
  * Rewrites every Google tool part for `messages.parts` in place: a result
  * keeps only its references (`toGooglePersistedOutput`) and an error keeps
- * one fixed sentence, so no body or Google-written text reaches D1. The
- * part count, order, type, state and tool call id stay, so a resumed turn
- * never shrinks and `hasGoogleToolResult` still finds the call. Idempotent
- * and pure: the input is never mutated.
+ * one sentence of the fixed family in `tool-call-log.ts`, chosen from the
+ * outcome Besidka recorded for the call (`outcomeOf`) and never from the
+ * error text, so no body or Google-written text reaches D1. The part
+ * count, order, type, state and tool call id stay, so a resumed turn never
+ * shrinks and `hasGoogleToolResult` still finds the call. Idempotent and
+ * pure: the input is never mutated.
  */
 export function redactGoogleToolPartsForPersistence(
   parts: UIMessage['parts'],
+  outcomeOf?: (toolCallId: string) => GoogleToolCallRecord | undefined,
 ): UIMessage['parts'] {
   return parts.map((part) => {
     const record: unknown = part
@@ -402,14 +410,20 @@ export function redactGoogleToolPartsForPersistence(
 
     const redacted: Record<string, unknown> = { ...record }
 
-    if ('output' in record) {
+    if (record.output !== undefined) {
       redacted.output = isGooglePersistedOutput(record.output)
         ? toGooglePersistedOutput(record.output, record.output.note)
         : toGooglePersistedOutput(record.output)
     }
 
-    if ('errorText' in record) {
-      redacted.errorText = GOOGLE_TOOL_ERROR_PERSISTED_TEXT
+    if (record.errorText !== undefined) {
+      redacted.errorText = isGooglePersistedErrorText(record.errorText)
+        ? record.errorText
+        : googleToolPersistedErrorText(
+          typeof record.toolCallId === 'string'
+            ? outcomeOf?.(record.toolCallId)
+            : undefined,
+        )
     }
 
     return redacted as UiMessagePart
@@ -419,7 +433,7 @@ export function redactGoogleToolPartsForPersistence(
 /**
  * The bodies of the Google tool results in `parts` that still hold one: a
  * result whose output is not already the references-only form, or an error
- * whose text is not the fixed sentence.
+ * whose text is not a sentence of the fixed family.
  */
 export function collectGoogleToolResultBodies(
   parts: readonly unknown[],
@@ -444,7 +458,7 @@ export function collectGoogleToolResultBodies(
     if (
       part.state === 'output-error'
       && typeof part.errorText === 'string'
-      && part.errorText !== GOOGLE_TOOL_ERROR_PERSISTED_TEXT
+      && !isGooglePersistedErrorText(part.errorText)
     ) {
       return [{
         toolCallId: part.toolCallId,

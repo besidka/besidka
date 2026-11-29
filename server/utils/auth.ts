@@ -68,6 +68,7 @@ import {
   sanitizeBetterAuthLog,
 } from '~~/server/utils/auth-logging'
 import { createSettledInstanceCache } from '~~/server/utils/auth-instance'
+import { withAuthSmokeBypass } from '~~/server/utils/auth-smoke-bypass'
 import { buildAuthRateLimitCustomRules } from '~~/server/utils/auth-rate-limit'
 
 type ServerAuth = ReturnType<typeof createAuth>
@@ -394,7 +395,7 @@ function createAuth() {
   ]
 
   if (captchaOptions) {
-    plugins.push(captcha(captchaOptions))
+    plugins.push(withAuthSmokeBypass(captcha(captchaOptions), config))
   }
 
   return betterAuth({

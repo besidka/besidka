@@ -1413,6 +1413,21 @@ describe('Gmail and Drive search tools on the owner\'s own client', () => {
         expect(apis.fetch).not.toHaveBeenCalled()
       })
 
+    it('refuses a call once the own client is reconnected to another Google '
+      + 'account after the tools were built', async () => {
+      const built = await tools()
+
+      await testDb.db.update(schema.googleConnections)
+        .set({ googleSubject: 'google-subject-other-account' })
+
+      expect(await rejectionOf(run(
+        GOOGLE_GMAIL_SEARCH_TOOL_NAME,
+        { query: 'x' },
+        built,
+      ))).toContain('Reconnect it in your Besidka settings')
+      expect(apis.fetch).not.toHaveBeenCalled()
+    })
+
     it('answers a missing scope and a lost admin gate with fixed sentences',
       async () => {
         const built = await tools()

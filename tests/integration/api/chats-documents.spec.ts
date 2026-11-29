@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream, tool } from 'ai'
 import { z } from 'zod'
@@ -362,6 +370,12 @@ function readToolNames(callOptions: any): string[] {
 function readPromptText(callOptions: any): string {
   return JSON.stringify(callOptions?.prompt ?? [])
 }
+
+beforeAll(async () => {
+  await import(
+    '../../../server/api/v1/chats/[slug]/index.post'
+  )
+}, 60_000)
 
 describe('document tool on the chat send path', () => {
   let testDb: MemoryExtractionTestDb

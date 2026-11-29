@@ -15,6 +15,7 @@ import {
   googleToolReturnsContent,
   isGoogleToolName,
 } from '#shared/utils/google-tool-approvals'
+import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import type { GoogleToolKind } from '#shared/utils/google-tool-approvals'
 import {
   GOOGLE_ALWAYS_ALLOW_READS_PER_MESSAGE,
@@ -485,6 +486,9 @@ function buildUndescribedGoogleEntry(toolName: string): SendToolEntry {
  * `google` taint and the Google read source, which withholds web search for
  * the rest of the turn, makes native writes and connector calls ask and
  * locks memory writes. No `preview`: the approval part is stored in D1.
+ * `googleClient` is the client the tool was built to run on (the
+ * picked-file Drive tools pass it); rule 11 reads it, and it never enters a
+ * definition hash or the pending record.
  */
 export function buildGoogleApprovalEntry(input: {
   toolName: string
@@ -496,6 +500,7 @@ export function buildGoogleApprovalEntry(input: {
   chatGrantHash?: string | null
   chatGrantRunsMax?: number
   taintsRun?: (input: unknown) => Promise<boolean>
+  googleClient?: GoogleClientMode
 }): SendToolEntry {
   if (!canOfferGoogleTools(input)) {
     throw createError({
@@ -524,6 +529,7 @@ export function buildGoogleApprovalEntry(input: {
       toolName: input.toolName,
       definitionHash: input.definitionHash,
       destructiveHint: !isRead,
+      ...(input.googleClient ? { googleClient: input.googleClient } : {}),
     },
     summary: clampSummary(input.summary),
     ...(input.summarize ? { summarize: input.summarize } : {}),
