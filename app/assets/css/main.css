@@ -208,6 +208,12 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
     border-radius: var(--radius-box);
   }
 
+  :where(.tabs-box) {
+    border-radius: calc(
+      var(--radius-field) + min(.25rem, var(--tabs-box-radius))
+    );
+  }
+
   .tooltip::before {
     --radius-field: .25rem;
   }
