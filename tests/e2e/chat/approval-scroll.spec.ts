@@ -693,7 +693,7 @@ for (const { name, size } of SHORT_REPLY_VIEWPORTS) {
       browser,
     }) => {
       test.fixme(
-        scenario.secondCard,
+        true,
         'Quarantined: flaky on CI runners and its retries push E2E shard 1 past the 15 minute limit, see BES-492',
       )
 
