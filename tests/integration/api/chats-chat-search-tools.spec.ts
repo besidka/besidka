@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { log } from 'evlog'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream, tool } from 'ai'
 import { z } from 'zod'
@@ -38,6 +39,8 @@ const mocks = vi.hoisted(() => ({
   chatSearchToolsInputs: [] as Array<Record<string, any>>,
   isChatSearchToolEnabled: true,
   aiLoggerSet: vi.fn(),
+  requestLoggerSet: vi.fn(),
+  isToolApprovalsActive: false,
 }))
 
 vi.mock('ai', async (importOriginal) => {
@@ -62,7 +65,7 @@ vi.mock('ai', async (importOriginal) => {
 
 vi.mock('evlog', () => ({
   useLogger: () => ({
-    set: vi.fn(),
+    set: mocks.requestLoggerSet,
     getContext: () => ({ requestId: 'test-request-id' }),
   }),
   createRequestLogger: () => ({
@@ -79,10 +82,24 @@ vi.mock('evlog', () => ({
   createError: (input: { message?: string }) => {
     const exception = new Error(input.message || 'Error')
 
-    Object.assign(exception, input)
+    Object.assign(exception, input, {
+      [Symbol.for('evlog.error.brand')]: true,
+    })
 
     return exception
   },
+}))
+
+vi.mock('~~/server/utils/features/send-features', () => ({
+  resolveSendFeatures: async () => ({
+    isFeatureActive: (flag: string) => {
+      return flag === 'tool-approvals' && mocks.isToolApprovalsActive
+    },
+  }),
+}))
+
+vi.mock('~~/server/utils/tool-approval/secret', () => ({
+  useToolApprovalSecret: async () => 'test-tool-approval-secret',
 }))
 
 vi.mock('~~/server/utils/files/assistant-files', () => ({
@@ -153,6 +170,17 @@ vi.mock('~~/server/utils/memory/tools', async () => {
               return { notice: 'Quoted history.', chatId: 'chat-earlier' }
             },
           })),
+          ...(mocks.isToolApprovalsActive
+            ? {
+              create_artifact: tool({
+                description: 'Stub write tool that makes the send able to ask.',
+                inputSchema: z.object({ title: z.string() }),
+                async execute() {
+                  return { ok: true }
+                },
+              }),
+            }
+            : {}),
         },
       }
     },
@@ -195,6 +223,15 @@ function createToolCallChunks(
       },
       usage: createUsage(),
     },
+  ]
+}
+
+function combineToolCalls(
+  ...calls: Array<Array<Record<string, unknown>>>
+) {
+  return [
+    ...calls.flatMap(call => call.filter(chunk => chunk.type !== 'finish')),
+    ...(calls[0] ?? []).filter(chunk => chunk.type === 'finish'),
   ]
 }
 
@@ -360,6 +397,7 @@ async function runSend(input: {
   tools?: string[]
   providerTools?: Record<string, unknown>
   gateway?: { toolCall: boolean | undefined }
+  fetchStub?: typeof fetch
 }) {
   const { model, doStream } = createScriptedModel(input.steps)
 
@@ -375,7 +413,7 @@ async function runSend(input: {
     generateChatTitle: vi.fn(),
     toolCall: input.gateway?.toolCall,
   })))
-  vi.stubGlobal('fetch', braveFetch())
+  vi.stubGlobal('fetch', input.fetchStub ?? braveFetch())
 
   const handler = await getHandler()
   const created = createDb()
@@ -441,6 +479,7 @@ describe('chat search tools send-path wiring', () => {
     mocks.mergedStreams = []
     mocks.chatSearchToolsInputs = []
     mocks.isChatSearchToolEnabled = true
+    mocks.isToolApprovalsActive = false
 
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('getRequestURL', () => {
@@ -584,6 +623,21 @@ describe('chat search tools send-path wiring', () => {
       state: 'output-error',
     }))
     expect(budgetErrorPart?.errorText).toContain('limit')
+
+    const budgetError = JSON.parse(budgetErrorPart?.errorText)
+
+    expect(budgetError.code).toBe('unknown')
+    expect(budgetError.status).toBe(429)
+    expect(budgetError.providerId).toBeUndefined()
+    expect(mocks.aiLoggerSet.mock.calls.some(([fields]) => {
+      return fields.attributes?.streamError !== undefined
+    })).toBe(false)
+    expect(mocks.requestLoggerSet.mock.calls.some(([fields]) => {
+      return fields.stage === 'stream' || fields.errorCode !== undefined
+    })).toBe(false)
+    expect(mocks.requestLoggerSet.mock.calls.some(([fields]) => {
+      return fields.attributes?.toolExecutionError?.status === 429
+    })).toBe(true)
     expect(getChatSearchAttributes()).toEqual({
       registered: true,
       usedCalls: 3,
@@ -607,6 +661,121 @@ describe('chat search tools send-path wiring', () => {
       searchUnits: 2,
       searchBillingUnit: 'search',
     }))
+  })
+
+  describe('web search after a private read with tool approvals', () => {
+    beforeEach(() => {
+      mocks.isToolApprovalsActive = true
+    })
+
+    function findToolPart(parts: any[], toolCallId: string) {
+      return parts.find((part: any) => part.toolCallId === toolCallId)
+    }
+
+    it('runs a search issued in the same step as a private read', async () => {
+      const { assistantInsert } = await runSend({
+        tools: ['web_search_brave'],
+        steps: [
+          combineToolCalls(
+            searchChatsCall('call-read'),
+            braveCall('call-search'),
+          ),
+          createTextChunks('Answer with both.'),
+        ],
+      })
+      const parts = assistantInsert?.parts ?? []
+
+      expect(findToolPart(parts, 'call-read')).toEqual(
+        expect.objectContaining({ state: 'output-available' }),
+      )
+      expect(findToolPart(parts, 'call-search')).toEqual(
+        expect.objectContaining({ state: 'output-available' }),
+      )
+    })
+
+    it('withholds a search in a later step than the private read',
+      async () => {
+        const { assistantInsert } = await runSend({
+          tools: ['web_search_brave'],
+          steps: [
+            searchChatsCall('call-read'),
+            braveCall('call-search'),
+            createTextChunks('Answer without the search.'),
+          ],
+        })
+        const searchPart = findToolPart(
+          assistantInsert?.parts ?? [],
+          'call-search',
+        )
+
+        expect(searchPart?.state).toBe('output-error')
+        expect(JSON.parse(searchPart?.errorText)).toEqual(
+          expect.objectContaining({
+            kind: 'unavailable-tool',
+            why: 'The model called an unavailable tool: web_search_brave.',
+          }),
+        )
+        expect(assistantInsert?.usage?.searchUnits).toBeUndefined()
+      })
+  })
+
+  describe('search provider failures as tool errors', () => {
+    function failingBraveFetch(status: number) {
+      return vi.fn(async () => ({ ok: false, status })) as unknown as
+        typeof fetch
+    }
+
+    function findStageLogs() {
+      return vi.mocked(log.error).mock.calls.filter(([fields]) => {
+        return (fields as Record<string, unknown>).stage === 'tool'
+      })
+    }
+
+    it('logs a 5xx search failure at the tool stage and keeps its message',
+      async () => {
+        const { assistantInsert } = await runSend({
+          tools: ['web_search_brave'],
+          fetchStub: failingBraveFetch(500),
+          steps: [braveCall('call-search'), createTextChunks('No results.')],
+        })
+        const searchPart = (assistantInsert?.parts ?? []).find((part: any) => {
+          return part.toolCallId === 'call-search'
+        })
+        const payload = JSON.parse(searchPart?.errorText)
+
+        expect(payload).toEqual(expect.objectContaining({
+          code: 'unknown',
+          message: 'Brave Search is temporarily unavailable.',
+          status: 500,
+        }))
+        expect(findStageLogs()).toHaveLength(1)
+        expect(findStageLogs()[0]?.[0]).toEqual(expect.objectContaining({
+          errorCode: 'unknown',
+          status: 500,
+        }))
+        expect(mocks.aiLoggerSet.mock.calls.some(([fields]) => {
+          return fields.attributes?.streamError !== undefined
+        })).toBe(false)
+        expect(mocks.requestLoggerSet.mock.calls.some(([fields]) => {
+          return fields.attributes?.toolExecutionError?.why
+            === 'Brave Search responded with HTTP 500.'
+        })).toBe(true)
+      })
+
+    it('keeps a 4xx search refusal out of the error log', async () => {
+      const { assistantInsert } = await runSend({
+        tools: ['web_search_brave'],
+        fetchStub: failingBraveFetch(403),
+        steps: [braveCall('call-search'), createTextChunks('No results.')],
+      })
+      const searchPart = (assistantInsert?.parts ?? []).find((part: any) => {
+        return part.toolCallId === 'call-search'
+      })
+
+      expect(JSON.parse(searchPart?.errorText).message)
+        .toBe('Brave Search rejected the saved API key.')
+      expect(findStageLogs()).toHaveLength(0)
+    })
   })
 
   it('never counts chat tool calls as billable web searches', async () => {

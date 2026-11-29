@@ -1,7 +1,6 @@
 import type {
   LanguageModel,
   UIMessage,
-  InferUIMessageChunk,
   UIMessageChunk,
   LanguageModelUsage,
   ModelMessage,
@@ -108,6 +107,7 @@ import {
   isInvalidToolInputError,
   normalizeChatError,
   normalizeModelToolCallError,
+  normalizeToolExecutionError,
 } from '~~/server/utils/chats/errors'
 import { recordStreamError } from '~~/server/utils/chats/stream-error-telemetry'
 import {
@@ -473,11 +473,11 @@ import {
   listConnectors,
   settleConnectorToolCall,
 } from '~~/server/utils/connectors/store'
+import { hasAwaitingApprovalToolPart } from '#shared/utils/tool-approval-parts'
 import {
-  TOOL_APPROVAL_DATA_PART_TYPE,
-  hasAwaitingApprovalToolPart,
-  isAwaitingApprovalToolPart,
-} from '#shared/utils/tool-approval-parts'
+  buildContinuationReplayChunks,
+  buildPersistedAssistantReplayChunks,
+} from '~~/server/utils/chats/replay-persisted-assistant'
 import {
   deleteToolApprovalChatRecords,
   deleteToolApprovalTurn,
@@ -1194,6 +1194,7 @@ export default defineEventHandler(async (event) => {
       createdAt: message.createdAt,
       tools: message.tools,
       reasoning: message.reasoning,
+      usage: message.usage,
     }))
 
   // Idempotent-retry guard for issue #263. When the client never receives a
@@ -1238,6 +1239,8 @@ export default defineEventHandler(async (event) => {
           const replayChunks = buildPersistedAssistantReplayChunks({
             publicId: persistedAssistantMessage.id,
             parts: persistedAssistantMessage.parts as UIMessage['parts'],
+            usage: persistedAssistantMessage.usage,
+            createdAt: persistedAssistantMessage.createdAt,
             sendReasoning: shouldSendReasoning(
               getReplayReasoningLevel(
                 persistedAssistantMessage.reasoning,
@@ -3621,6 +3624,7 @@ export default defineEventHandler(async (event) => {
         // `StepResult.content`.
         const finishedSteps: SearchAnswerContinuationStep[] = []
         const pendingStepContent: unknown[] = []
+        let toolExecutionErrorCount = 0
 
         function buildLiveMessageMetadata(
           totalUsage: LanguageModelUsage,
@@ -3784,6 +3788,45 @@ export default defineEventHandler(async (event) => {
               })
 
               return JSON.stringify(toolCallError)
+            }
+
+            const toolExecutionError = normalizeToolExecutionError({
+              error,
+              event,
+            })
+
+            if (toolExecutionError) {
+              const isServerFailure = (toolExecutionError.status ?? 500) >= 500
+
+              toolExecutionErrorCount += 1
+              logger.set({
+                attributes: {
+                  toolExecutionError: {
+                    count: toolExecutionErrorCount,
+                    status: toolExecutionError.status,
+                    code: toolExecutionError.code,
+                    ...(isServerFailure
+                      ? { why: toolExecutionError.why }
+                      : {}),
+                  },
+                },
+              })
+
+              if (isServerFailure) {
+                emitChatErrorLog({
+                  chatError: toolExecutionError,
+                  event,
+                  stage: 'tool',
+                  userId,
+                  chatId: chat.id,
+                  projectId: chat.projectId,
+                  modelId,
+                  reasoning: reasoningLevel,
+                  tools: requestedTools,
+                })
+              }
+
+              return JSON.stringify(toolExecutionError)
             }
 
             const chatError = normalizeChatError({
@@ -6031,231 +6074,6 @@ function getReplayReasoningLevel(
   return resolveReasoningLevelForModel(model, persistedLevel)
 }
 
-// Rebuild a UI message stream from an already-persisted assistant message so a
-// disconnect retry (issue #263) replays the stored reply instead of erroring or
-// re-calling the model. Emits the same chunk vocabulary that
-// result.toUIMessageStream produces, so the client transport reconstructs a
-// normal assistant message with no client changes. The persisted parts already
-// passed through normalizeAssistantParts, so the part vocabulary is bounded; an
-// unmapped part degrades to "reload to see it", never to data loss (the row is
-// intact in D1).
-function buildPersistedAssistantReplayChunks(input: {
-  publicId: string
-  parts: UIMessage['parts']
-  sendReasoning: boolean
-}): InferUIMessageChunk<UIMessage>[] {
-  return [
-    { type: 'start', messageId: input.publicId },
-    ...buildReplayPartChunks(input.parts, input.sendReasoning, 0),
-    { type: 'finish' },
-  ]
-}
-
-function buildReplayPartChunks(
-  parts: UIMessage['parts'],
-  sendReasoning: boolean,
-  indexOffset: number,
-): InferUIMessageChunk<UIMessage>[] {
-  const chunks: InferUIMessageChunk<UIMessage>[] = []
-
-  for (const [partIndex, part] of parts.entries()) {
-    const index = partIndex + indexOffset
-
-    if (part.type === 'text') {
-      const id = `replay-text-${index}`
-
-      chunks.push(
-        { type: 'text-start', id },
-        { type: 'text-delta', id, delta: part.text },
-        { type: 'text-end', id },
-      )
-
-      continue
-    }
-
-    if (part.type === 'reasoning') {
-      if (!sendReasoning || !part.text) {
-        continue
-      }
-
-      const id = `replay-reasoning-${index}`
-
-      chunks.push(
-        { type: 'reasoning-start', id },
-        { type: 'reasoning-delta', id, delta: part.text },
-        { type: 'reasoning-end', id },
-      )
-
-      continue
-    }
-
-    if (part.type === 'source-url') {
-      chunks.push({
-        type: 'source-url',
-        sourceId: part.sourceId,
-        url: part.url,
-        title: part.title,
-      })
-
-      continue
-    }
-
-    if (part.type === 'source-document') {
-      chunks.push({
-        type: 'source-document',
-        sourceId: part.sourceId,
-        mediaType: part.mediaType,
-        title: part.title,
-        filename: part.filename,
-      })
-
-      continue
-    }
-
-    if (part.type === 'file') {
-      chunks.push({
-        type: 'file',
-        url: part.url,
-        mediaType: part.mediaType,
-      })
-
-      continue
-    }
-
-    if (part.type === TOOL_APPROVAL_DATA_PART_TYPE) {
-      chunks.push(part as InferUIMessageChunk<UIMessage>)
-
-      continue
-    }
-
-    if (isAwaitingApprovalToolPart(part)) {
-      chunks.push(...buildAwaitingApprovalReplayChunks(part))
-    }
-  }
-
-  return chunks
-}
-
-function readToolPartRecord(part: unknown): {
-  toolCallId: string
-  state: string
-  approvalId: string | null
-  output: unknown
-  errorText: unknown
-} | null {
-  if (typeof part !== 'object' || part === null) {
-    return null
-  }
-
-  const record = part as Record<string, unknown>
-  const isToolPart = typeof record.type === 'string'
-    && (record.type === 'dynamic-tool' || record.type.startsWith('tool-'))
-
-  if (
-    !isToolPart
-    || typeof record.toolCallId !== 'string'
-    || typeof record.state !== 'string'
-  ) {
-    return null
-  }
-
-  const approval = record.approval as { id?: unknown } | undefined
-
-  return {
-    toolCallId: record.toolCallId,
-    state: record.state,
-    approvalId: typeof approval?.id === 'string' ? approval.id : null,
-    output: record.output,
-    errorText: record.errorText,
-  }
-}
-
-function buildAnsweredToolChunk(
-  tool: NonNullable<ReturnType<typeof readToolPartRecord>>,
-): InferUIMessageChunk<UIMessage> | null {
-  if (tool.state === 'output-available') {
-    return {
-      type: 'tool-output-available',
-      toolCallId: tool.toolCallId,
-      output: tool.output,
-    }
-  }
-
-  if (tool.state === 'output-denied') {
-    return { type: 'tool-output-denied', toolCallId: tool.toolCallId }
-  }
-
-  if (tool.state === 'output-error') {
-    return {
-      type: 'tool-output-error',
-      toolCallId: tool.toolCallId,
-      errorText: typeof tool.errorText === 'string'
-        ? tool.errorText
-        : 'The tool call failed.',
-    }
-  }
-
-  return null
-}
-
-/**
- * The replay for a request whose approvals another request already ran: the
- * client still holds the paused message with its answers, so this sends the
- * outcome of each answered call and then only the parts stored after the
- * last of them (the reply the continuation wrote), never the whole message
- * again. Parts the stored copy no longer holds as tool parts (an artifact
- * call rewritten to its reference) send nothing; a reload shows them.
- */
-function buildContinuationReplayChunks(input: {
-  publicId: string
-  parts: UIMessage['parts']
-  answeredApprovalIds: ReadonlySet<string>
-}): InferUIMessageChunk<UIMessage>[] {
-  const chunks: InferUIMessageChunk<UIMessage>[] = [{
-    type: 'start',
-    messageId: input.publicId,
-  }]
-  let lastAnsweredIndex = -1
-
-  for (const [index, part] of input.parts.entries()) {
-    const tool = readToolPartRecord(part)
-    const answeredData = part.type === TOOL_APPROVAL_DATA_PART_TYPE
-      && input.answeredApprovalIds.has(
-        String((part as { data?: { approvalId?: unknown } }).data?.approvalId),
-      )
-
-    if (answeredData) {
-      lastAnsweredIndex = index
-
-      continue
-    }
-
-    if (!tool?.approvalId || !input.answeredApprovalIds.has(tool.approvalId)) {
-      continue
-    }
-
-    lastAnsweredIndex = index
-
-    const chunk = buildAnsweredToolChunk(tool)
-
-    if (chunk) {
-      chunks.push(chunk)
-    }
-  }
-
-  if (lastAnsweredIndex >= 0) {
-    chunks.push(...buildReplayPartChunks(
-      input.parts.slice(lastAnsweredIndex + 1),
-      false,
-      lastAnsweredIndex + 1,
-    ))
-  }
-
-  chunks.push({ type: 'finish' })
-
-  return chunks
-}
-
 async function updateResumedAssistantMessage(input: {
   db: ReturnType<typeof useDb>
   chatId: string
@@ -6321,52 +6139,6 @@ async function persistAssistantWithGoogleFlag(input: {
   ])
 
   return rows[0]
-}
-
-/**
- * The chunks that rebuild a stored tool part waiting for approval: its
- * input, then the approval request with the stored approval id and reason.
- * The stored part has no signature, and the replay adds none.
- */
-function buildAwaitingApprovalReplayChunks(
-  part: UIMessage['parts'][number],
-): InferUIMessageChunk<UIMessage>[] {
-  const record = part as unknown as {
-    type: string
-    toolCallId?: unknown
-    toolName?: unknown
-    input?: unknown
-    approval?: { id?: unknown, requestReason?: unknown }
-  }
-  const isDynamic = record.type === 'dynamic-tool'
-  const toolName = isDynamic ? record.toolName : record.type.slice(5)
-  const approvalId = record.approval?.id
-
-  if (
-    typeof record.toolCallId !== 'string'
-    || typeof toolName !== 'string'
-    || typeof approvalId !== 'string'
-  ) {
-    return []
-  }
-
-  const requestReason = record.approval?.requestReason
-
-  return [
-    {
-      type: 'tool-input-available',
-      toolCallId: record.toolCallId,
-      toolName,
-      input: record.input,
-      ...(isDynamic ? { dynamic: true } : {}),
-    },
-    {
-      type: 'tool-approval-request',
-      approvalId,
-      toolCallId: record.toolCallId,
-      ...(typeof requestReason === 'string' ? { reason: requestReason } : {}),
-    },
-  ]
 }
 
 type MultiConsumerStreamTextResult = Extract<
@@ -7064,6 +6836,8 @@ function findPersistedAssistantReply(
     parts: UIMessage['parts']
     tools: ModelTool[]
     reasoning: 'off' | 'low' | 'medium' | 'high'
+    usage: MessageUsage | null
+    createdAt: string | number | Date | null
   }>,
   userMessageIndex: number,
 ) {

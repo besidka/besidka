@@ -10,6 +10,7 @@ import type {
 import { OFFICE_MEDIA_TYPES } from '../../../../../../shared/utils/office-files'
 import { createFileDeliveryResolver } from '../../../../../../app/utils/file-delivery-hints'
 import Select from '../../../../../../app/components/ChatInput/Files/Modal/Select.client.vue'
+import '../../../../../../app/components/ui/LocalDate.vue'
 
 enableAutoUnmount(afterEach)
 

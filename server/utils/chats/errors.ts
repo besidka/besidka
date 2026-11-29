@@ -48,6 +48,15 @@ const chatErrorCodes: ChatErrorCode[] = [
   'unknown',
 ]
 
+const EVLOG_ERROR_BRAND = Symbol.for('evlog.error.brand')
+
+interface BesidkaToolError extends Error {
+  code?: string
+  status: number
+  why?: string
+  fix?: string
+}
+
 interface NormalizeChatErrorInput {
   error: unknown
   event?: RequestEvent
@@ -337,6 +346,42 @@ export function normalizeModelToolCallError(input: {
   })
 
   return { ...chatError, kind: details.kind }
+}
+
+/**
+ * A tool's `execute` throws Besidka's own `createError()` for a refusal or a
+ * failed call (a search key the provider rejected, the web search guard, an
+ * image that could not be generated). `toUIMessageStream()` hands that error
+ * to the same `onError` as a real stream failure, and a status of 401 or 403
+ * would be classified as a rejected provider credential. The payload keeps
+ * the error's own message, guidance and status; its code is the error's own
+ * chat error code when it carries one (image generation does) and `unknown`
+ * otherwise, so no status is turned into a provider failure. Returns
+ * `undefined` for any other error, and for one that already carries a
+ * structured chat error payload, so the caller keeps its normal handling.
+ */
+export function normalizeToolExecutionError(input: {
+  error: unknown
+  event?: RequestEvent
+}): ChatErrorPayload | undefined {
+  const { error } = input
+
+  if (!isBesidkaToolError(error)) {
+    return undefined
+  }
+
+  if (parseStructuredChatError(error.message)) {
+    return undefined
+  }
+
+  return {
+    code: isChatErrorCode(error.code) ? error.code : 'unknown',
+    message: error.message,
+    why: error.why,
+    fix: error.fix,
+    status: error.status,
+    requestId: input.event ? getRequestId(input.event) : undefined,
+  }
 }
 
 /**
@@ -944,6 +989,17 @@ function isChatErrorPayload(value: unknown): value is ChatErrorPayload {
 
   return isChatErrorCode(record.code)
     && typeof record.message === 'string'
+}
+
+/**
+ * The check `EvlogError.isEvlogError()` makes, on the brand evlog registers
+ * with `Symbol.for`. It is read here instead of importing `EvlogError` so
+ * the many specs that replace the `evlog` module with a factory do not need
+ * an `EvlogError` export for every route that reaches this file.
+ */
+function isBesidkaToolError(error: unknown): error is BesidkaToolError {
+  return error instanceof Error
+    && (error as unknown as Record<symbol, unknown>)[EVLOG_ERROR_BRAND] === true
 }
 
 function isChatErrorCode(value: unknown): value is ChatErrorCode {

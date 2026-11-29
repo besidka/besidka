@@ -1,4 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { createError } from 'evlog'
+import {
+  buildSearchProviderNetworkError,
+  buildSearchProviderStatusError,
+} from '~~/server/utils/search/search-error'
+import {
+  WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
+} from '~~/server/utils/tool-approval/send'
 import {
   InvalidToolInputError,
   NoSuchToolError,
@@ -9,6 +17,7 @@ import {
   isInvalidToolInputError,
   normalizeChatError,
   normalizeModelToolCallError,
+  normalizeToolExecutionError,
 } from '../../../../server/utils/chats/errors'
 
 describe('normalizeChatError status classification', () => {
@@ -283,5 +292,96 @@ describe('normalizeChatError PDF input rejection', () => {
     })
 
     expect(chatError.message).not.toBe(pdfRejectionMessage)
+  })
+})
+
+describe('normalizeToolExecutionError', () => {
+  it('keeps the message of a search key the provider rejected', () => {
+    const details = buildSearchProviderStatusError({
+      providerLabel: 'Brave Search',
+      status: 403,
+    })
+    const payload = normalizeToolExecutionError({
+      error: createError(details),
+    })
+
+    expect(payload).toEqual({
+      code: 'unknown',
+      message: 'Brave Search rejected the saved API key.',
+      why: details.why,
+      fix: details.fix,
+      status: 403,
+      requestId: undefined,
+    })
+  })
+
+  it('keeps the message of a failed search request', () => {
+    const payload = normalizeToolExecutionError({
+      error: createError(buildSearchProviderNetworkError({
+        providerLabel: 'Exa',
+        exception: new Error('socket closed'),
+      })),
+    })
+
+    expect(payload?.code).toBe('unknown')
+    expect(payload?.message).toBe('Exa is temporarily unavailable.')
+    expect(payload?.status).toBe(504)
+  })
+
+  it('keeps the message of the web search guard with code unknown', () => {
+    const payload = normalizeToolExecutionError({
+      error: createError({
+        message: WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
+        status: 403,
+        why: 'A tool call of this message read private data.',
+        fix: 'Answer without a web search.',
+      }),
+    })
+
+    expect(payload?.code).toBe('unknown')
+    expect(payload?.message).toBe(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+    expect(payload?.providerId).toBeUndefined()
+  })
+
+  it('keeps the chat error code of an image generation error', () => {
+    const payload = normalizeToolExecutionError({
+      error: createError({
+        code: 'provider-auth',
+        message: 'The provider rejected the API credentials.',
+        status: 401,
+        why: 'The image request was rejected.',
+        fix: 'Check the key.',
+      }),
+    })
+
+    expect(payload?.code).toBe('provider-auth')
+    expect(payload?.status).toBe(401)
+  })
+
+  it('ignores a provider error that is not a Besidka error', () => {
+    expect(normalizeToolExecutionError({
+      error: { statusCode: 403, message: 'Forbidden' },
+    })).toBeUndefined()
+    expect(normalizeToolExecutionError({
+      error: Object.assign(new Error('Forbidden'), { statusCode: 403 }),
+    })).toBeUndefined()
+  })
+
+  it('ignores a structured chat error payload', () => {
+    expect(normalizeToolExecutionError({
+      error: {
+        code: 'provider-rate-limit',
+        message: 'Slow down.',
+      },
+    })).toBeUndefined()
+    expect(normalizeToolExecutionError({
+      error: createError({
+        message: JSON.stringify({
+          code: 'provider-rate-limit',
+          message: 'Slow down.',
+        }),
+        status: 429,
+      }),
+    })).toBeUndefined()
   })
 })

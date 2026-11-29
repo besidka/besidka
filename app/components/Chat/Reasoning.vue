@@ -184,6 +184,7 @@ const HIDDEN_REASONING_TITLE = 'This model reasoned before answering, but '
   + 'tokens are billed as output tokens.'
 
 const STEPS_PIN_THRESHOLD_PX = 24
+const THINKING_PLACEHOLDER_TITLE = 'Thinking'
 
 const props = defineProps<{
   message: UIMessage
@@ -303,10 +304,19 @@ const reasoningSteps = computed<ReasoningStep[]>((previousSteps) => {
   const grantMarkersByToolCallId = getGrantMarkersByToolCallId(parts)
   let reasoningPartIndex = 0
   let lastReasoningStepIndex = -1
+  let thinkingPlaceholderPartIndex = -1
 
   for (const [partIndex, part] of parts.entries()) {
+    if (part.type !== 'step-start') {
+      thinkingPlaceholderPartIndex = -1
+    }
+
     if (part.type === 'reasoning') {
       if (!part.text?.length) {
+        if (part.state === 'streaming') {
+          thinkingPlaceholderPartIndex = partIndex
+        }
+
         continue
       }
 
@@ -483,6 +493,21 @@ const reasoningSteps = computed<ReasoningStep[]>((previousSteps) => {
   }
 
   reasoningSectionsCache.commit()
+
+  if (thinkingPlaceholderPartIndex >= 0 && props.status === 'streaming') {
+    steps.push({
+      id: `thinking-${thinkingPlaceholderPartIndex}`,
+      title: THINKING_PLACEHOLDER_TITLE,
+      body: '',
+      kind: 'tool',
+      pending: true,
+      failed: false,
+      search: null,
+      memory: null,
+      skill: null,
+      connector: null,
+    })
+  }
 
   if (lastReasoningStepIndex >= 0 && isReasoningTextStreaming.value) {
     const lastReasoningStep = steps[lastReasoningStepIndex]

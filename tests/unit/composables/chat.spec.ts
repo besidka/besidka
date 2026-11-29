@@ -1327,6 +1327,19 @@ describe('isReasoningActiveForTurn', () => {
     expect(isReasoningActiveForTurn('streaming', message)).toBe(false)
   })
 
+  it('is true for an empty streaming reasoning part after a text part', () => {
+    const message = {
+      id: 'assistant-1',
+      role: 'assistant',
+      parts: [
+        { type: 'text', text: 'Let me check.', state: 'done' },
+        { type: 'reasoning', text: '', state: 'streaming' },
+      ],
+    } as UIMessage
+
+    expect(isReasoningActiveForTurn('streaming', message)).toBe(true)
+  })
+
   it('is true while the last message has a streaming reasoning part', () => {
     expect(
       isReasoningActiveForTurn('streaming', reasoningMessage('streaming')),

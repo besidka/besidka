@@ -577,6 +577,41 @@ describe('isThinkingActive', () => {
     ] as UIMessage['parts'])).toBe(false)
   })
 
+  it('is true for an empty streaming reasoning part after a text part', () => {
+    expect(isThinkingActive([
+      { type: 'text', text: 'hi', state: 'done' },
+      { type: 'reasoning', text: '', state: 'streaming' },
+    ] as UIMessage['parts'])).toBe(true)
+  })
+
+  it('is false for an empty streaming reasoning part followed by text', () => {
+    expect(isThinkingActive([
+      { type: 'reasoning', text: '', state: 'streaming' },
+      { type: 'text', text: 'hi', state: 'streaming' },
+    ] as UIMessage['parts'])).toBe(false)
+  })
+
+  it('is true for an empty streaming reasoning part after step-start', () => {
+    expect(isThinkingActive([
+      { type: 'text', text: 'hi', state: 'done' },
+      { type: 'reasoning', text: '', state: 'streaming' },
+      { type: 'step-start' },
+    ] as UIMessage['parts'])).toBe(true)
+  })
+
+  it('is false for an empty reasoning part that is done', () => {
+    expect(isThinkingActive([
+      { type: 'text', text: 'hi', state: 'done' },
+      { type: 'reasoning', text: '', state: 'done' },
+    ] as UIMessage['parts'])).toBe(false)
+  })
+
+  it('keeps hasStreamingReasoningPart false for empty streaming text', () => {
+    expect(hasStreamingReasoningPart([
+      { type: 'reasoning', text: '', state: 'streaming' },
+    ] as UIMessage['parts'])).toBe(false)
+  })
+
   it('is false when only a pending generate_image part is present', () => {
     expect(isThinkingActive([
       { type: 'tool-generate_image', state: 'input-available' },
