@@ -13,12 +13,11 @@
  *    broke the social callback from 2026-11-21 to 2026-11-28 (BES-489).
  * 3. OAuth metadata (`/.well-known/oauth-authorization-server`,
  *    `/.well-known/openid-configuration`): every endpoint is https on the
- *    same origin. Better Auth builds these from the request it sees, so an
- *    http endpoint means it sees the wrong scheme, which is what broke the
- *    social callback from 2026-11-21 to 2026-11-28 (BES-489).
+ *    same origin, for the same reason as the callback check.
  * 4. Email and password sign-in with the synthetic smoke account, when
  *    `AUTH_SMOKE_EMAIL` and `AUTH_SMOKE_PASSWORD` are set: a session is
- *    created, `get-session` returns that account, and sign-out ends it.
+ *    created, `get-session` returns that account, and sign-out ends it. The
+ *    credentials are only ever sent to the production origin over https.
  *
  * Usage:
  *   node scripts/ci/auth-smoke.mjs [--base-url=https://besidka.com]
@@ -52,6 +51,12 @@ export const SOCIAL_PROVIDERS = {
 const METADATA_PATHS = [
   '/.well-known/oauth-authorization-server',
   '/.well-known/openid-configuration',
+]
+
+const REQUIRED_METADATA_FIELDS = [
+  'issuer',
+  'authorization_endpoint',
+  'token_endpoint',
 ]
 
 const METADATA_URL_FIELDS = [
@@ -140,7 +145,7 @@ export function checkCallbackRedirect(baseUrl, status, location) {
 
   const problems = []
 
-  if (!location?.startsWith(`${baseUrl}/`) && !location?.startsWith('/')) {
+  if (url.origin !== new URL(baseUrl).origin) {
     problems.push(`redirects to ${location}, expected ${baseUrl}/…`)
   }
 
@@ -162,23 +167,33 @@ export function checkMetadataUrls(baseUrl, metadata) {
     return ['not a JSON object']
   }
 
+  const baseOrigin = new URL(baseUrl).origin
+
   for (const field of METADATA_URL_FIELDS) {
     const value = metadata[field]
 
     if (value === undefined) {
+      if (REQUIRED_METADATA_FIELDS.includes(field)) {
+        problems.push(`${field} is missing`)
+      }
+
       continue
     }
 
-    if (typeof value !== 'string' || !value.startsWith(baseUrl)) {
+    if (typeof value !== 'string' || readOrigin(value) !== baseOrigin) {
       problems.push(`${field} is ${value}, expected ${baseUrl}/…`)
     }
   }
 
-  if (typeof metadata.issuer !== 'string') {
-    problems.push('issuer is missing')
-  }
-
   return problems
+}
+
+function readOrigin(value) {
+  try {
+    return new URL(value).origin
+  } catch {
+    return null
+  }
 }
 
 export function readCookieHeader(response) {
@@ -296,7 +311,9 @@ async function runEmailSignIn(baseUrl, account) {
   const sessionBody = await readJson(session)
   const problems = []
 
-  if (session.status !== 200 || sessionBody?.user?.email !== account.email) {
+  const sessionEmail = String(sessionBody?.user?.email ?? '').toLowerCase()
+
+  if (session.status !== 200 || sessionEmail !== account.email.toLowerCase()) {
     problems.push(
       `get-session after sign-in answered ${session.status} without the `
       + 'smoke account',
@@ -321,6 +338,10 @@ function readOption(argv, name) {
   const match = argv.find(argument => argument.startsWith(prefix))
 
   return match ? match.slice(prefix.length) : undefined
+}
+
+function isCredentialHost(baseUrl) {
+  return readOrigin(baseUrl) === new URL(DEFAULT_BASE_URL).origin
 }
 
 export async function runAuthSmoke({ baseUrl, account, requireSignIn }) {
@@ -355,7 +376,12 @@ export async function runAuthSmoke({ baseUrl, account, requireSignIn }) {
     await check(`OAuth metadata ${path}`, () => runMetadata(baseUrl, path))
   }
 
-  if (account.email && account.password) {
+  if (account.email && account.password && !isCredentialHost(baseUrl)) {
+    results.push({
+      name: 'email and password sign-in',
+      skipped: `credentials are only sent to ${DEFAULT_BASE_URL}`,
+    })
+  } else if (account.email && account.password) {
     await check('email and password sign-in', () => {
       return runEmailSignIn(baseUrl, account)
     })
@@ -365,7 +391,10 @@ export async function runAuthSmoke({ baseUrl, account, requireSignIn }) {
       problems: ['AUTH_SMOKE_EMAIL or AUTH_SMOKE_PASSWORD is not set'],
     })
   } else {
-    results.push({ name: 'email and password sign-in', skipped: true })
+    results.push({
+      name: 'email and password sign-in',
+      skipped: 'the smoke account secrets are not set',
+    })
   }
 
   return results
@@ -385,7 +414,7 @@ function writeSummary(baseUrl, results) {
     '|---|---|',
     ...results.map((result) => {
       if (result.skipped) {
-        return `| ${result.name} | skipped (account not configured) |`
+        return `| ${result.name} | skipped (${result.skipped}) |`
       }
 
       return result.problems.length
@@ -417,8 +446,7 @@ async function main() {
 
   for (const result of results) {
     if (result.skipped) {
-      console.log(`::warning::${result.name}: skipped, the smoke account `
-        + 'secrets are not set')
+      console.log(`::warning::${result.name}: skipped, ${result.skipped}`)
       continue
     }
 

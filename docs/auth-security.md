@@ -1375,7 +1375,9 @@ The email, password and token exist only as secrets: Worker secrets
 them in the repo, tests, logs, PRs or Linear. To rotate, set new values in
 both places. While the GitHub secrets are missing the sign-in check is skipped
 with a warning; the repository variable `AUTH_SMOKE_REQUIRE_SIGN_IN=true` turns
-a missing secret into a failure.
+a missing secret into a failure. The script sends the credentials only to
+`https://besidka.com` and skips the sign-in check for any other `base-url`, so
+a manual run against a preview or an http URL cannot leak them.
 
 The monitors below ignore smoke traffic (callback paths containing
 `auth-smoke`, and sign-ins with `smokeBypass` true), so a smoke run can

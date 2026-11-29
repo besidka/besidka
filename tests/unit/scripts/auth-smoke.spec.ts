@@ -109,6 +109,17 @@ describe('checkCallbackRedirect', () => {
     ])
   })
 
+  it('flags a protocol-relative redirect to another host', () => {
+    expect(checkCallbackRedirect(
+      BASE_URL,
+      302,
+      '//evil.test/api/auth/error?error=state_mismatch',
+    )).toEqual([
+      'redirects to //evil.test/api/auth/error?error=state_mismatch, '
+      + `expected ${BASE_URL}/…`,
+    ])
+  })
+
   it('flags a callback that does not redirect or does not fail', () => {
     expect(checkCallbackRedirect(BASE_URL, 500, null)).toEqual([
       'answered 500, expected a redirect',
@@ -126,6 +137,20 @@ describe('checkMetadataUrls', () => {
   it('flags every http endpoint, as served from 2026-11-21', () => {
     expect(checkMetadataUrls(BASE_URL, metadata('http://besidka.com')))
       .toHaveLength(3)
+  })
+
+  it('flags a lookalike host and a missing endpoint', () => {
+    const document = {
+      ...metadata(BASE_URL),
+      jwks_uri: 'https://besidka.com.evil.test/api/auth/jwks',
+      token_endpoint: undefined,
+    }
+
+    expect(checkMetadataUrls(BASE_URL, document)).toEqual([
+      'token_endpoint is missing',
+      'jwks_uri is https://besidka.com.evil.test/api/auth/jwks, '
+      + `expected ${BASE_URL}/…`,
+    ])
   })
 
   it('flags a document that is not JSON', () => {
@@ -228,8 +253,37 @@ describe('runAuthSmoke', () => {
 
     expect(results.at(-1)).toEqual({
       name: 'email and password sign-in',
-      skipped: true,
+      skipped: 'the smoke account secrets are not set',
     })
+  })
+
+  it('never sends the credentials to another host', async () => {
+    const requests = stubHost()
+    const results = await runAuthSmoke({
+      baseUrl: 'http://besidka.com',
+      requireSignIn: true,
+      account: { email: 'smoke@example.com', password: 'smoke-password' },
+    })
+
+    expect(results.at(-1)).toEqual({
+      name: 'email and password sign-in',
+      skipped: `credentials are only sent to ${BASE_URL}`,
+    })
+    expect(requests.some((request) => {
+      return request.url.endsWith('/api/auth/sign-in/email')
+    })).toBe(false)
+  })
+
+  it('matches the session email without regard to case', async () => {
+    stubHost()
+
+    const results = await runAuthSmoke({
+      baseUrl: BASE_URL,
+      requireSignIn: true,
+      account: { email: 'Smoke@Example.com', password: 'smoke-password' },
+    })
+
+    expect(results.at(-1)?.problems).toEqual([])
   })
 
   it('fails when the account is required but not configured', async () => {

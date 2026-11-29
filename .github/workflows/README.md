@@ -81,7 +81,8 @@ error page on the https host (an http redirect there is the BES-489 failure),
 that both OAuth metadata documents list only https endpoints on the host, and,
 once the `AUTH_SMOKE_EMAIL`, `AUTH_SMOKE_PASSWORD` and `AUTH_SMOKE_TOKEN`
 secrets exist, a full email and password sign-in, `get-session` and sign-out
-with the synthetic smoke account.
+with the synthetic smoke account. The credentials are only sent to
+`https://besidka.com`; a run with another `base-url` skips the sign-in check.
 Set the repository variable `AUTH_SMOKE_REQUIRE_SIGN_IN=true` once the
 secrets are in place, so a missing secret fails instead of skipping. See
 `docs/auth-security.md`, "Sign-in safety net".

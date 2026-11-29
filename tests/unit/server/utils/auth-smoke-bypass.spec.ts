@@ -27,8 +27,10 @@ const smokeConfig = {
 
 function signInRequest(options: {
   url?: string
+  method?: string
   token?: string
-  email?: string
+  email?: unknown
+  padding?: string
 } = {}): Request {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
@@ -39,11 +41,12 @@ function signInRequest(options: {
   }
 
   return new Request(options.url ?? SIGN_IN_URL, {
-    method: 'POST',
+    method: options.method ?? 'POST',
     headers,
     body: JSON.stringify({
       email: options.email ?? SMOKE_EMAIL,
       password: 'not-checked-here',
+      padding: options.padding,
     }),
   })
 }
@@ -145,6 +148,24 @@ describe('auth smoke bypass', () => {
 
     expect(response?.status).toBe(400)
   })
+
+  it('keeps Turnstile for requests that only look like the smoke sign-in',
+    async () => {
+      const lookalikes = [
+        signInRequest({ token: SMOKE_TOKEN, url: `${SIGN_IN_URL}/` }),
+        signInRequest({ token: SMOKE_TOKEN, method: 'PUT' }),
+        signInRequest({ token: SMOKE_TOKEN, email: [SMOKE_EMAIL] }),
+        signInRequest({ token: SMOKE_TOKEN, email: { value: SMOKE_EMAIL } }),
+        signInRequest({ token: SMOKE_TOKEN, padding: 'x'.repeat(5000) }),
+      ]
+
+      for (const request of lookalikes) {
+        expect(await isAuthSmokeSignIn(
+          request,
+          readAuthSmokeSecrets(smokeConfig),
+        )).toBe(false)
+      }
+    })
 
   it('is off when either secret is unset or the token is short',
     async () => {

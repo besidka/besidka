@@ -71,15 +71,27 @@ export async function secretsMatch(
   return difference === 0
 }
 
-async function readSignInEmail(request: Request): Promise<string | null> {
-  try {
-    const body = await request.clone().text()
+function declaresLargeBody(request: Request): boolean {
+  const contentLength = Number(request.headers.get('content-length') ?? 0)
 
-    if (body.length > MAX_SIGN_IN_BODY_BYTES) {
+  return contentLength > MAX_SIGN_IN_BODY_BYTES
+}
+
+async function readSignInEmail(request: Request): Promise<string | null> {
+  if (declaresLargeBody(request)) {
+    return null
+  }
+
+  try {
+    const bytes = await request.clone().arrayBuffer()
+
+    if (bytes.byteLength > MAX_SIGN_IN_BODY_BYTES) {
       return null
     }
 
-    const parsed = JSON.parse(body) as { email?: unknown }
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as {
+      email?: unknown
+    }
 
     return typeof parsed.email === 'string'
       ? normalizeEmail(parsed.email)
@@ -91,7 +103,9 @@ async function readSignInEmail(request: Request): Promise<string | null> {
 
 /**
  * True only for an email sign-in that carries the smoke token and is for the
- * smoke account. Both must match; anything else goes through Turnstile.
+ * smoke account. Both must match; anything else goes through Turnstile. The
+ * body is read only after the token matches, so an anonymous caller cannot
+ * make the Worker buffer it.
  */
 export async function isAuthSmokeSignIn(
   request: Request,
@@ -107,12 +121,11 @@ export async function isAuthSmokeSignIn(
     return false
   }
 
-  const [tokenMatches, email] = await Promise.all([
-    secretsMatch(token, secrets.token),
-    readSignInEmail(request),
-  ])
+  if (!await secretsMatch(token, secrets.token)) {
+    return false
+  }
 
-  return tokenMatches && email === secrets.email
+  return await readSignInEmail(request) === secrets.email
 }
 
 /**

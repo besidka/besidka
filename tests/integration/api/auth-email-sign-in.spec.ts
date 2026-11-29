@@ -55,13 +55,16 @@ describe('email and password sign-in through the real Better Auth handler',
       vi.unstubAllGlobals()
     })
 
-    async function createVerifiedUser(email: string): Promise<void> {
+    async function createUser(
+      email: string,
+      emailVerified: boolean,
+    ): Promise<void> {
       const { useServerAuth } = await import('~~/server/utils/auth')
       const context = await useServerAuth().$context
       const user = await context.internalAdapter.createUser({
         name: 'Email User',
         email,
-        emailVerified: true,
+        emailVerified,
       })
 
       await context.internalAdapter.linkAccount({
@@ -70,6 +73,10 @@ describe('email and password sign-in through the real Better Auth handler',
         accountId: user.id,
         password: await context.password.hash(PASSWORD),
       })
+    }
+
+    function createVerifiedUser(email: string): Promise<void> {
+      return createUser(email, true)
     }
 
     function signIn(
@@ -119,6 +126,18 @@ describe('email and password sign-in through the real Better Auth handler',
       })
 
       expect(response.status).toBe(401)
+    })
+
+    it('still requires a verified email for the smoke account', async () => {
+      await createUser(SMOKE_EMAIL, false)
+
+      const response = await signIn(SMOKE_EMAIL, PASSWORD, {
+        [AUTH_SMOKE_HEADER]: SMOKE_TOKEN,
+      })
+      const payload = await response.json() as { code?: string }
+
+      expect(response.status).toBe(403)
+      expect(payload.code).toBe('EMAIL_NOT_VERIFIED')
     })
 
     it('keeps Turnstile for any other account, even with the smoke token',
