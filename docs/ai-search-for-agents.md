@@ -48,10 +48,11 @@ appears.
 
 | Endpoint | Status | Notes |
 | --- | --- | --- |
-| `GET https://besidka.com/.well-known/search?q=<query>` | Live after WAF step 1d | Markdown results |
-| `QUERY https://besidka.com/.well-known/search` with `Content-Type: text/plain` | Live after WAF step 1d | Body is the query text. `QUERY` is RFC 10008 |
-| `QUERY https://besidka.com/.well-known/search` with `Content-Type: application/json` | Live after WAF step 1d | Body is `{"q":"<query>"}` |
-| `<ID>.search.ai.cloudflare.com/search`, `/chat/completions`, `/mcp` | Off, owner decision | See [The separate public endpoint](#the-separate-public-endpoint) |
+| `GET https://besidka.com/.well-known/search?q=<query>` | Blocked by the WAF (`403`) until step 1d is applied | Markdown results |
+| `QUERY https://besidka.com/.well-known/search` with `Content-Type: text/plain` | Blocked by the WAF (`403`) until step 1d is applied | Body is the query text. `QUERY` is RFC 10008 |
+| `QUERY https://besidka.com/.well-known/search` with `Content-Type: application/json` | Blocked by the WAF (`403`) until step 1d is applied | Body is `{"q":"<query>"}` |
+| `<ID>.search.ai.cloudflare.com/search` and `/mcp` | Off, waiting for an owner decision on cost | See [The separate public endpoint](#the-separate-public-endpoint) |
+| `<ID>.search.ai.cloudflare.com/chat/completions` | Off, closed owner decision | Never turn it on, see below |
 
 ### The separate public endpoint
 
@@ -62,32 +63,54 @@ model) and `/mcp` (one `search` tool). It is a different feature from Search
 for Agents, and Search for Agents does not need it.
 
 It is off on both the instance and the `default` namespace
-(`public_endpoint_params` is `null`). It was left off on purpose:
+(`public_endpoint_params` is `null`).
 
-- `/chat/completions` is unauthenticated text generation billed to the owner's
-  Cloudflare account. Anyone with the URL can spend on it up to the rate limit.
-- `/mcp` would be a second MCP server next to our own `/mcp`, which already
-  serves public product facts and the per-user tools.
-- `/search` returns the same chunks as `/.well-known/search`, on a host that
-  is not ours.
+**`/chat/completions` stays off: closed owner decision (2026-11-29).** The
+owner's reason: "I am not going to pay for other people's requests. It does
+not align with our app's logic: open source and BYOK." It is unauthenticated
+text generation billed to the owner's Cloudflare account. Do not turn it on,
+do not offer it as an option, and do not add caps to make it acceptable. If
+the public endpoint is ever enabled, every update must keep
+`chat_completions_endpoint.disabled: true`, because `public_endpoint_params`
+is replaced in full on each update and an omitted field falls back to the
+default.
 
-To turn it on later, the owner sets the instance's public endpoint in the
-dashboard (AI Search, the instance, Settings, Public Endpoints) or with the
-`cf` CLI. `public_endpoint_params` is replaced in full on every update, so
-resend every field. Example with chat completions off and a tight limit:
+**`/search` and `/mcp`: open, waiting for the owner.** Both are index lookups
+with no generation: `/mcp` exposes one tool, `search`, that returns the same
+chunks. Each call still runs the query-embedding model and counts as one
+hybrid query, billed to the owner's account: the first 1,000 a month (shared
+with every other AI Search query on the account) are free, then $0.75 per
+1,000. The embedding is included in that price. Unverified: whether a public
+caller can switch on query rewriting or reranking per request through
+`ai_search_options`. If it can, that adds Workers AI model calls billed to the
+owner. Test it right after enabling, and turn the endpoint off if the
+override works.
+
+The public endpoint's only cap is its rate limit, which is per instance and
+shared by all of its paths (default 120 requests a minute). Worst case per
+month at a sliding 60 a minute: about 2.6 million queries, roughly $1,940. At
+10 a minute: about 432,000 queries, roughly $320.
+
+If the owner approves, this is the command. It keeps chat completions off and
+names the MCP tool's content:
 
 ```bash
 cf ai-search update search-for-agents-<ZONE_ID> --name default \
   --public-endpoint-params-enabled \
   --public-endpoint-params-chat-completions-endpoint-disabled \
-  --public-endpoint-params-rate-limit-requests 30 \
+  --public-endpoint-params-rate-limit-requests 60 \
   --public-endpoint-params-rate-limit-period-ms 60000 \
   --public-endpoint-params-rate-limit-technique sliding \
+  --public-endpoint-params-mcp-description "Search the public pages of besidka.com: product overview, BYOK, memory, API key guides and legal pages. Returns Markdown chunks with source URLs." \
   --dry-run
 ```
 
-Check the flag names with `cf ai-search update --help` before you drop
-`--dry-run`. If it is turned on, add the host to the AI catalog and this doc.
+Drop `--dry-run` to apply. The response carries `public_endpoint_id`; the host
+is `<public_endpoint_id>.search.ai.cloudflare.com`. Then add the host to this
+doc and to the AI catalog.
+
+Our own MCP server at `https://besidka.com/mcp` (`docs/mcp-server.md`) is a
+separate server and is unchanged by any of this. It does not use AI Search.
 
 ## Instance configuration
 
@@ -169,9 +192,11 @@ this feature, so none is added. The API catalog (RFC 9727) stays anchored on
 
 The zone custom rule "URL attackers" blocks every `.well-known` path that is
 not on its allowlist. Cloudflare states that requests to `/.well-known/search`
-stay subject to the zone's WAF and AI Crawl Control. So the endpoint answered
-`403` in production until `/.well-known/search` was added to the allowlist.
-The change is `docs/agent-readiness.md`, runbook step 1d.
+stay subject to the zone's WAF and AI Crawl Control. So the endpoint answers
+`403` in production, while the meta tags on every page point agents at it,
+until `/.well-known/search` is added to the allowlist. The change is
+`docs/agent-readiness.md`, runbook step 1d. It is approved but not applied
+yet.
 
 The crawler itself is not blocked: the zone's bot settings (Bot Fight Mode,
 AI bots protection, crawler protection, AI Crawl Control) are all off, and the
@@ -208,7 +233,16 @@ Every `key` must be a URL from the allowlist.
 
 ### Results on 2026-11-29
 
-RESULTS_PLACEHOLDER
+| Check | Result |
+| --- | --- |
+| `GET /.well-known/search?q=byok` on production | `403`, Cloudflare "Attention Required" page from the WAF rule. Expected until step 1d is applied |
+| `agent:*` meta tags on `https://besidka.com/` | All four present, `agent:endpoint` is `https://besidka.com/.well-known/search?q={query}` |
+| `robots.txt` | `Content-Signal: search=yes, ai-input=yes, ai-train=no`; private prefixes disallowed |
+| Zone bot settings (`cf bot-management get`) | Bot Fight Mode, AI bots, crawler and content bot protection all off |
+| Index scope after the allowlist resync | 22 items: 19 public pages indexed or queued, `/signin`, `/signup` and `/reset-password` `skipped` by the include rule, no other URL. `/llms.txt` was not discovered by the crawl (no page links to it), which is acceptable: it repeats the indexed pages |
+| Indexing errors | `vectorize_rate_limited` on some pages during the first crawls, a Cloudflare-side indexing throttle. They are retried on the next sync |
+| Search through the API (`cf ai-search search`, "how do I get a gemini api key") | Chunks from `/`, `/byok` (its "How to get a free Gemini API key" section) and the key guides, scores 0.52 to 1.0 |
+| `*.search.ai.cloudflare.com` public endpoint | Not enabled, not tested |
 
 ## Limits, cost and abuse
 
