@@ -316,6 +316,8 @@ import type {
   ToolsSection,
 } from '~/types/chat-input-tools'
 import type { ArtifactSummary } from '#shared/utils/artifacts'
+import type { GoogleDrivePickContext } from '~/composables/google-drive-pick-context'
+import type { GoogleDrivePickDraft } from '~/composables/google-drive-pick-return'
 import { ARTIFACT_ATTACHMENTS_MAX } from '#shared/utils/artifacts'
 import { LazyChatInputFilesModal } from '#components'
 import {
@@ -679,6 +681,37 @@ const {
 } = useChatFiles(files, canAttachMediaType, resolveDelivery)
 
 const googleDriveFeature = useFeature('google.drive')
+const drivePickContext: GoogleDrivePickContext = {
+  isReplyStreaming: () => {
+    return props.status === 'submitted' || props.status === 'streaming'
+  },
+  saveDraft: (source) => {
+    saveGoogleDrivePickDraft({
+      path: route.path,
+      source,
+      text: message.value,
+      files: files.value,
+    })
+  },
+}
+
+provide(GOOGLE_DRIVE_PICK_CONTEXT_KEY, drivePickContext)
+
+function restoreDrivePickDraft(draft: GoogleDrivePickDraft) {
+  if (!message.value.trim() && draft.text) {
+    message.value = draft.text
+  }
+
+  const existingKeys = new Set(files.value.map(file => file.storageKey))
+  const restoredFiles = draft.files.filter((file) => {
+    return !existingKeys.has(file.storageKey)
+  })
+
+  if (restoredFiles.length > 0) {
+    files.value = [...files.value, ...restoredFiles]
+  }
+}
+
 const { routeSlug: chatRouteSlug } = useChatRoute()
 const { rememberChatGoogleData } = useChatGoogleData()
 const {
@@ -695,8 +728,20 @@ const {
   acceptAllLinkSuggestions,
   dismissAllLinkSuggestions,
   dismissDriveImport,
+  importPickResult,
 } = useChatDriveFiles(files, onFilesAttached, {
   isAvailable: () => !isDeepResearchModel.value,
+  pickContext: drivePickContext,
+})
+
+const { requestOpen: requestFilesModalOpen } = useFilesModalHandoff()
+
+useGoogleDrivePickReturn({
+  restoreDraft: restoreDrivePickDraft,
+  importComposerPick: importPickResult,
+  onLibraryImported: () => {
+    requestFilesModalOpen('select', route.path, 'google')
+  },
 })
 
 const GOOGLE_LINK_DETECTION_DELAY_MS = 800

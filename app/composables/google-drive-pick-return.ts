@@ -1,0 +1,239 @@
+import { parseError } from 'evlog'
+import type { FileMetadata } from '#shared/types/files.d'
+import {
+  GOOGLE_DRIVE_PICK_QUERY_KEY,
+  readGoogleDrivePickReturn,
+} from '#shared/utils/google-drive-pick'
+import { reportDriveLibraryImport } from '~/composables/google-drive-library'
+import type { GoogleDrivePickSource } from '~/composables/google-drive-pick-context'
+
+export const GOOGLE_DRIVE_PICK_DRAFT_KEY = 'google-drive-pick-draft'
+export const GOOGLE_DRIVE_PICK_DRAFT_TTL_MS = 15 * 60 * 1000
+
+export const GOOGLE_DRIVE_PICK_OTHER_ACCOUNT_TITLE
+  = 'Pick the files with the connected Google account'
+export const GOOGLE_DRIVE_PICK_OTHER_ACCOUNT_DESCRIPTION
+  = 'Google Drive is connected to another Google account than the one you '
+    + 'picked with.'
+export const GOOGLE_DRIVE_PICK_ERROR_TITLE
+  = 'Google Drive files could not be picked'
+export const GOOGLE_DRIVE_PICK_ERROR_DESCRIPTION
+  = 'Try again. If it keeps failing, reconnect Google Drive.'
+
+export interface GoogleDrivePickDraft {
+  path: string
+  source: GoogleDrivePickSource
+  text: string
+  files: FileMetadata[]
+  savedAt: number
+}
+
+function getStorage(): Storage | null {
+  try {
+    return window.localStorage ?? null
+  } catch {
+    return null
+  }
+}
+
+function isAttachedFile(value: unknown): value is FileMetadata {
+  if (!value || typeof value !== 'object') {
+    return false
+  }
+
+  const candidate = value as Record<string, unknown>
+
+  return typeof candidate.id === 'string'
+    && typeof candidate.storageKey === 'string'
+    && typeof candidate.name === 'string'
+}
+
+function isDraft(value: unknown): value is GoogleDrivePickDraft {
+  if (!value || typeof value !== 'object') {
+    return false
+  }
+
+  const candidate = value as Record<string, unknown>
+
+  return typeof candidate.path === 'string'
+    && (candidate.source === 'composer' || candidate.source === 'library')
+    && typeof candidate.text === 'string'
+    && Array.isArray(candidate.files)
+    && candidate.files.every(isAttachedFile)
+    && typeof candidate.savedAt === 'number'
+}
+
+/**
+ * Keeps the composer's text and attached files in localStorage while the
+ * whole page goes to Google's Picker and back (BES-495). One entry, for
+ * one chat path, kept 15 minutes; a newer pick replaces it.
+ */
+export function saveGoogleDrivePickDraft(
+  draft: Omit<GoogleDrivePickDraft, 'savedAt'>,
+  now: number = Date.now(),
+): void {
+  try {
+    getStorage()?.setItem(
+      GOOGLE_DRIVE_PICK_DRAFT_KEY,
+      JSON.stringify({ ...draft, savedAt: now }),
+    )
+  } catch {
+    return
+  }
+}
+
+function readAndRemoveDraft(): string | null {
+  const storage = getStorage()
+
+  try {
+    const raw = storage?.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY) ?? null
+
+    storage?.removeItem(GOOGLE_DRIVE_PICK_DRAFT_KEY)
+
+    return raw
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Reads and removes the saved draft. It is returned only for the chat path
+ * it was saved on and only within 15 minutes; anything else is dropped.
+ */
+export function takeGoogleDrivePickDraft(
+  path: string,
+  now: number = Date.now(),
+): GoogleDrivePickDraft | null {
+  const raw = readAndRemoveDraft()
+
+  if (!raw) {
+    return null
+  }
+
+  let value: unknown
+
+  try {
+    value = JSON.parse(raw)
+  } catch {
+    return null
+  }
+
+  if (!isDraft(value) || value.path !== path) {
+    return null
+  }
+
+  const ageMs = now - value.savedAt
+
+  if (ageMs < 0 || ageMs > GOOGLE_DRIVE_PICK_DRAFT_TTL_MS) {
+    return null
+  }
+
+  return value
+}
+
+async function importLibraryPick(pickId: string): Promise<boolean> {
+  try {
+    const response = await $fetch('/api/v1/google/drive/pick/result', {
+      method: 'POST',
+      body: { pickId },
+    })
+
+    reportDriveLibraryImport(response.results, (id) => {
+      return response.items.find(item => item.id === id)?.name
+    })
+
+    return true
+  } catch (exception) {
+    const parsedException = parseError(exception)
+
+    useErrorMessage(
+      parsedException.message || 'Google Drive files could not be copied',
+      parsedException.why,
+    )
+
+    return false
+  }
+}
+
+/**
+ * Finishes a redirect Picker run on the page Google sent the user back to
+ * (BES-495). The only reader of `?google-drive-pick=`, because a pick id
+ * works once: on mount it removes the parameter with `router.replace`,
+ * restores the saved draft for this path, and then, for a pick id, either
+ * copies the files into the composer (`importComposerPick`, the same
+ * attach path as the frame Picker) or, when the pick started in the file
+ * manager's Drive tab, copies them into the library with the tab's
+ * messages and calls `onLibraryImported`. A cancel shows nothing; another
+ * Google account and a failure show a message.
+ */
+export function useGoogleDrivePickReturn(options: {
+  restoreDraft: (draft: GoogleDrivePickDraft) => void
+  importComposerPick: (pickId: string) => Promise<void>
+  onLibraryImported: () => void
+}) {
+  const route = useRoute()
+  const router = useRouter()
+
+  async function handleReturn() {
+    const rawValue = route.query?.[GOOGLE_DRIVE_PICK_QUERY_KEY]
+
+    if (rawValue === undefined) {
+      return
+    }
+
+    const path = route.path
+    const query = Object.fromEntries(
+      Object.entries(route.query).filter(([key]) => {
+        return key !== GOOGLE_DRIVE_PICK_QUERY_KEY
+      }),
+    )
+
+    await router.replace({ path, query, hash: route.hash })
+
+    const draft = takeGoogleDrivePickDraft(path)
+
+    if (draft) {
+      options.restoreDraft(draft)
+    }
+
+    const pickReturn = readGoogleDrivePickReturn(
+      Array.isArray(rawValue) ? rawValue[0] : rawValue,
+    )
+
+    if (!pickReturn || pickReturn.kind === 'canceled') {
+      return
+    }
+
+    if (pickReturn.kind === 'other-account') {
+      useWarningMessage(
+        GOOGLE_DRIVE_PICK_OTHER_ACCOUNT_TITLE,
+        GOOGLE_DRIVE_PICK_OTHER_ACCOUNT_DESCRIPTION,
+      )
+
+      return
+    }
+
+    if (pickReturn.kind === 'error') {
+      useErrorMessage(
+        GOOGLE_DRIVE_PICK_ERROR_TITLE,
+        GOOGLE_DRIVE_PICK_ERROR_DESCRIPTION,
+      )
+
+      return
+    }
+
+    if (draft?.source === 'library') {
+      if (await importLibraryPick(pickReturn.pickId)) {
+        options.onLibraryImported()
+      }
+
+      return
+    }
+
+    await options.importComposerPick(pickReturn.pickId)
+  }
+
+  onMounted(handleReturn)
+
+  return { handleReturn }
+}

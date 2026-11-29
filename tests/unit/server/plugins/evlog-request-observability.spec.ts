@@ -123,6 +123,25 @@ describe('admin path query stripping', () => {
       .toBe('/api/v1/google/byo/callback')
   })
 
+  it('drops the picked file ids from the redirect Picker callback', () => {
+    const query = 'state=s&code=c&picked_file_ids=1FileFileFileFile01'
+
+    expect(toLoggedPath(`/api/v1/google/oauth/callback?${query}`))
+      .toBe('/api/v1/google/oauth/callback')
+  })
+
+  it('redacts the pick id on the page the redirect Picker returns to', () => {
+    const pickId = 'p'.repeat(43)
+
+    expect(toLoggedPath(`/chats/new?google-drive-pick=${pickId}`))
+      .toBe('/chats/new?google-drive-pick=redacted')
+    expect(toLoggedPath(
+      `/chats/abc?project=1&google-drive-pick=${pickId}&x=2`,
+    )).toBe('/chats/abc?project=1&google-drive-pick=redacted&x=2')
+    expect(toLoggedPath('/chats/new?google-drive-pick=canceled'))
+      .toBe('/chats/new?google-drive-pick=redacted')
+  })
+
   it('drops the chat, file and format from the created file download', () => {
     const query = 'chatSlug=01JABCDEFGHJKMNPQRSTVWXYZ0&fileId=abc&format=docx'
 

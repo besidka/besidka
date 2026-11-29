@@ -172,6 +172,9 @@ because on a preview the base URL points at the long-lived preview, which runs
 JavaScript origins are added only if question 2 above says the Picker needs
 Google Identity Services. After the merge the `pr-<n>` URI is removed.
 
+The redirect Picker (section 12.18) returns to the same
+`/api/v1/google/oauth/callback`, so it needs no new redirect URI.
+
 These URIs go on the client Drive actually uses: the dedicated Drive client
 (`NUXT_GOOGLE_DRIVE_CLIENT_ID`, `NUXT_GOOGLE_DRIVE_CLIENT_SECRET`) when it is
 set, otherwise the sign-in client (`NUXT_GOOGLE_CLIENT_ID`), which then keeps
@@ -3078,6 +3081,9 @@ user), and the look of the chip and the toast on the preview.
 
 ### 12.17 The Picker after a reconnect (BES-483)
 
+On WebKit the frame Picker described here is replaced by Google's redirect
+Picker (section 12.18).
+
 **Symptom.** Production, iPhone, installed PWA, 2026-11-28. The Picker worked
 after the first connect. After a disconnect and a second connect it showed
 Google's page "Can't access your Google Account … allowing cookie access to
@@ -3274,13 +3280,175 @@ the file manager of the installed app (section 12.12).
 - whether the user remembers the one-time Allow cookies choice across app
   launches.
 
-**Open option: Google's redirect Picker.** `trigger_onepick=true` is a
-top-level navigation to Google and back, so it would round-trip inside the
-installed app the way the OAuth connect flow does (`docs/chats/ios-keyboard.md`,
-BES-481) and would not need a third-party frame at all. Google documents it
-for desktop and mobile clients only, so it needs a live test with a web
-client (redirect URI, what comes back, whether the picked files are granted
-to Besidka's `drive.file` scope) before anything is built.
+**Google's redirect Picker is now built** behind a switch: see section
+12.18. The frame Picker described above stays for every browser outside
+WebKit and as the fallback when the owner sets the switch to `iframe`.
+
+### 12.18 Redirect Picker for WebKit (BES-495)
+
+**Why.** The frame Picker needs Google's cookies inside a third-party frame,
+which WebKit gives only through the Storage Access API. In the iOS
+Simulator on 2026-11-29 the installed home-screen app showed Google's "Allow
+cookies" screen, the Picker worked after the tap, and after the app was
+killed and opened again the frame showed "Can't access your Google Account"
+with no Allow button: WebKit grants storage access per page, and Google's
+frame does not ask again. It also failed on the owner's real iPhone and in a
+macOS Safari web app. Google's redirect Picker
+(`developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker`)
+is a top-level page on `drive.google.com` and needs no frame: an
+authorization URL with `scope=drive.file` only, `prompt=consent` and
+`trigger_onepick=true` opens it, and Google then redirects to the redirect
+URI with `code`, `scope` and `picked_file_ids` (comma-separated), or with
+`error` when the user cancels. It was verified on the preview with
+Besidka's web OAuth client, but Google documents it for desktop and mobile
+clients only, so the frame Picker is kept.
+
+**The switch.** Public runtime config `googlePickerMode`
+(`NUXT_PUBLIC_GOOGLE_PICKER_MODE`, default `auto`):
+
+| Value | Picker |
+|---|---|
+| `auto` | Redirect on every iOS and iPadOS browser and installed app (`isIosDevice`) and on Safari's WebKit elsewhere (`AppleWebKit/` without a `Chrome`, `Chromium`, `CriOS`, `Edg`, `EdgiOS`, `EdgA`, `Firefox`, `FxiOS` or `Android` token, so macOS Safari and Safari web apps), the frame Picker everywhere else |
+| `redirect` | Redirect everywhere |
+| `iframe` | The frame Picker everywhere (the state before BES-495) |
+
+`resolveGooglePickerMode` in `shared/utils/google-drive-pick.ts` decides;
+`readGooglePickerMode` in `app/composables/google-picker.ts` reads the
+switch and the user agent. The owner sets the value per environment.
+
+**The flow.**
+
+1. `useGooglePicker().pick()` keeps its signature and options and adds
+   `isReplyStreaming` and `onBeforeRedirect`. In redirect mode it refuses
+   while a reply is streaming (`reply-streaming`, "Wait until the reply
+   finishes, then pick from Google Drive."), runs the same status check as
+   the frame Picker, and calls
+   `POST /api/v1/google/drive/pick/start` with `{ returnTo, maxItems,
+   fileIds }`. `returnTo` is the current route path and must be a plain chat
+   path (`isGoogleDrivePickReturnPath`: `/chats/` plus segments of letters,
+   digits, `_` and `-`, at most 200 characters, so no scheme, host, `//`,
+   backslash, dot segment, query or fragment). The link suggestions and
+   "pick again" pass their file ids, which become `file_ids`.
+2. The start route runs the gates of the Picker token route: the same-origin
+   write guard, a session, `google.drive`, the legal consent, an active
+   Besidka connection with `drive.file` (404 `google_not_connected`, 409
+   `google_reauthorize`), and a rate bucket of its own
+   (`google-drive-pick-rate-limit`, 10 a minute). It stores a single-use
+   state through `saveGoogleOAuthState` with `purpose: 'drive-pick'`, the
+   user, the PKCE verifier, the redirect URI, the return path, the
+   connection's row id, Google subject and email (encrypted, ten minutes,
+   like the connect flow) and answers `{ url }`. The URL
+   (`buildGoogleDrivePickUrl` in `server/utils/google/drive-pick.ts`) holds
+   `client_id`, `redirect_uri` (the existing
+   `/api/v1/google/oauth/callback` built from the request's public origin,
+   exactly like connect), `response_type=code`, `scope` = `drive.file` only,
+   `access_type=online`, `prompt=consent`, `trigger_onepick=true`, `state`,
+   PKCE S256, `login_hint` (the stored Google subject; never the email, like
+   every reconnect), `allow_multiple=true` when more than one file fits, and
+   `file_ids` when given. It never sends `include_granted_scopes` or
+   `access_type=offline`.
+3. Before the page leaves, the caller saves its draft (`onBeforeRedirect`):
+   `ChatInput` writes the composer's text and attached files under the
+   localStorage key `google-drive-pick-draft` for that chat path, kept 15
+   minutes (`saveGoogleDrivePickDraft` in
+   `app/composables/google-drive-pick-return.ts`), with `source` `composer`
+   or `library` (the file manager's Drive tab, which gets the context
+   through `GOOGLE_DRIVE_PICK_CONTEXT_KEY`). Then the whole page navigates to
+   Google (`navigateTo(url, { external: true })`) and `pick()` answers
+   `redirecting`, which callers ignore.
+4. Google redirects to Besidka's callback. `handleGoogleOAuthCallback`
+   checks the state as before (well formed, the per-IP failure budget,
+   unused, under ten minutes, the signed-in user, the client mode of the
+   path), and a `drive-pick` state then leaves for `completeGoogleDrivePick`
+   before any connection logic. The callback answers a redirect to the
+   return path with `?google-drive-pick=<value>`:
+
+   | Case | Value |
+   |---|---|
+   | Google sent `error` (a cancel) | `canceled` |
+   | No valid id left after the Drive id pattern, de-duplication and the cap of five | `canceled` |
+   | The account that picked is not the connected one | `other-account` |
+   | No code, the connection changed since the start (another row id or subject, or not active), the code exchange failed, the account check could not reach Google, an exception | `error` (counts against the failure budget) |
+   | Otherwise | a fresh pick id (43 base64url characters) |
+
+5. On return, `useGoogleDrivePickReturn` (called once, in `ChatInput`) is the
+   only reader of the parameter: it removes it with `router.replace`,
+   restores the draft for that path (text only when the composer is empty,
+   files merged by storage key), and then: a pick id from the composer goes
+   to `useChatDriveFiles().importPickResult`, which calls the result route
+   and feeds the results into the same attach path and progress chips as a
+   frame Picker pick (a file whose metadata could not be read shows as
+   "Google Drive file"); a pick id from the Drive tab is copied into the
+   library with the tab's own messages (`reportDriveLibraryImport`) and the
+   file manager opens on the Google list (`useFilesModalHandoff`);
+   `canceled` shows nothing; `other-account` shows the warning "Pick the
+   files with the connected Google account" / "Google Drive is connected to
+   another Google account than the one you picked with."; `error` shows
+   "Google Drive files could not be picked".
+6. `POST /api/v1/google/drive/pick/result` with `{ pickId }` runs the gates
+   of the files import route (write guard, session, `google.drive`, the
+   import rate bucket, legal consent, `requireGoogleAccessToken`), reads the
+   pick (another user's pick is refused before it is deleted, the owner's
+   read deletes it, an entry older than ten minutes is refused), and imports
+   through `importDriveFiles` with `retryFreshPick: true` and the stored
+   Besidka connection's token: the `drive.file` grant belongs to the user
+   and the client, so it does not matter which device picked. It answers the
+   files route's `{ results }` plus `items` (id, name and type from the
+   Drive metadata the import already reads, through its `onMetadata`
+   option). An unknown, used or expired pick answers 404 "This Google Drive
+   pick has expired".
+
+**Guarantees.**
+
+- The stored connection is never created, updated or replaced by a pick: no
+  tokens, scopes, subject or status change, and nothing is revoked (a revoke
+  of the fresh token would end the whole grant of Besidka's client for the
+  user, connection included). The fresh access token from the code exchange
+  is used only for the account check and then dropped; it is never stored or
+  logged.
+- The account check (`checkGoogleDrivePickAccount`): first Google's
+  `tokeninfo` with the token in a POST form body (never in a URL). An
+  audience (`aud`, else `azp`) other than Besidka's client id is a mismatch,
+  and a `sub` is compared with the stored subject. When `tokeninfo` fails or
+  names no subject, Drive's `about.get?fields=user(permissionId,emailAddress)`
+  (bearer header) gives the email, compared with the stored email ignoring
+  case. Fails closed: when nothing can be compared the answer is
+  `other-account`; only a request that fails is `error`.
+- Purpose isolation: states saved before BES-495 have no `purpose` and are
+  read as a connection; an unknown purpose is refused; a pick state can only
+  be finished by Besidka's callback (its client mode is `besidka`, so the
+  bring-your-own callback refuses it), and a connect state never produces a
+  pick.
+- Logging: the callback path is logged without its query
+  (`QUERY_FREE_PATH_PREFIXES` in `server/plugins/evlog-request-observability.ts`
+  already covers `/api/v1/google/oauth/callback`, so `code`, `state` and
+  `picked_file_ids` never reach the wide event), and on every other path the
+  value of `google-drive-pick` is replaced with `redacted` (`toLoggedPath`),
+  so the page Google returns to never logs a pick id. The routes log only
+  `attributes.googleDrivePick: { step, outcome, reason, count }`.
+- A pick id is single use, bound to the user, and kept ten minutes
+  (`google:drive-pick:<pick id>` in KV, ids only).
+
+**Taps per pick.** Because `trigger_onepick` requires `prompt=consent`,
+Google shows its access screen on every pick: Allow access, then the file,
+then Insert (Select), plus Google's account chooser when several Google
+accounts are signed in and the hint does not settle it.
+
+**Cookie Policy.** The draft key `google-drive-pick-draft` has its own row
+(localStorage, about 15 minutes, never sent to the server). The revision is
+classified minor (no new purpose or recipient).
+
+**NOT VERIFIED:**
+
+- what `tokeninfo` returns for a `drive.file`-only access token from a live
+  Google; if it gives no `sub`, the Drive email path decides, and a
+  connection without a stored email then answers `other-account`;
+- the exact `error` value Google sends on cancel (every `error` is treated
+  as a cancel);
+- the redirect Picker with a web client in the installed iOS app after a
+  relaunch, and in a macOS Safari web app, end to end;
+- `resourceKey`: the redirect gives none, so a link-shared file that needs a
+  resource key may fail to import through the redirect Picker.
 
 ## 14. Gmail tools and Drive search (Gmail tools child, G-8)
 

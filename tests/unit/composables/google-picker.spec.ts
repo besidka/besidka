@@ -23,6 +23,14 @@ const { fetchMock, statusMock, routedFetch } = vi.hoisted(() => {
 
 mockNuxtImport('$fetch', () => routedFetch)
 
+const redirectMocks = vi.hoisted(() => ({
+  routePath: '/chats/new',
+  navigateTo: vi.fn(),
+}))
+
+mockNuxtImport('useRoute', () => () => ({ path: redirectMocks.routePath }))
+mockNuxtImport('navigateTo', () => redirectMocks.navigateTo)
+
 function notConnected() {
   return { ...activeConnection(), connection: null }
 }
@@ -249,6 +257,7 @@ describe('useGooglePicker', () => {
   }
 
   beforeEach(() => {
+    useRuntimeConfig().public.googlePickerMode = 'iframe'
     appended = []
     gapiLoad = vi.fn((
       _library: string,
@@ -282,6 +291,7 @@ describe('useGooglePicker', () => {
   })
 
   afterEach(() => {
+    useRuntimeConfig().public.googlePickerMode = 'auto'
     vi.useRealTimers()
     vi.restoreAllMocks()
     delete (window as any).gapi
@@ -1933,5 +1943,126 @@ describe('useGooglePicker', () => {
 
       expect(await pending).toMatchObject({ status: 'error', code: 'timeout' })
     })
+  })
+})
+
+describe('useGooglePicker in redirect mode', () => {
+  const PICK_URL = 'https://accounts.google.com/o/oauth2/v2/auth?state=s'
+  const LINKED_FILE = '1LinkLinkLinkLinkLinkLinkLink01'
+  let appendSpy: ReturnType<typeof vi.spyOn>
+
+  async function loadRedirectComposable() {
+    vi.resetModules()
+
+    const module = await import('../../../app/composables/google-picker')
+
+    return module.useGooglePicker()
+  }
+
+  beforeEach(() => {
+    useRuntimeConfig().public.googlePickerMode = 'redirect'
+    redirectMocks.routePath = '/chats/new'
+    redirectMocks.navigateTo.mockReset()
+    redirectMocks.navigateTo.mockResolvedValue(undefined)
+    statusMock.mockReset()
+    statusMock.mockResolvedValue(activeConnection())
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue({ url: PICK_URL })
+    appendSpy = vi.spyOn(document.head, 'appendChild')
+  })
+
+  afterEach(() => {
+    useRuntimeConfig().public.googlePickerMode = 'auto'
+    vi.restoreAllMocks()
+  })
+
+  it('refuses while a reply is streaming, before asking anything', async () => {
+    const { pick } = await loadRedirectComposable()
+    const result = await pick({ isReplyStreaming: true })
+
+    expect(result).toMatchObject({
+      status: 'error',
+      code: 'reply-streaming',
+      message: 'Wait until the reply finishes, then pick from Google Drive.',
+    })
+    expect(statusMock).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('saves the draft, then sends the whole page to Google', async () => {
+    const order: string[] = []
+    const onBeforeRedirect = vi.fn(() => {
+      order.push('draft')
+    })
+
+    redirectMocks.navigateTo.mockImplementation(async () => {
+      order.push('navigate')
+    })
+
+    const { pick } = await loadRedirectComposable()
+    const result = await pick({
+      maxItems: 2,
+      fileIds: [LINKED_FILE, 'not a drive id'],
+      onBeforeRedirect,
+    })
+
+    expect(result).toEqual({ status: 'redirecting' })
+    expect(statusMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/google/drive/pick/start',
+      {
+        method: 'POST',
+        body: { returnTo: '/chats/new', maxItems: 2, fileIds: [LINKED_FILE] },
+      },
+    )
+    expect(redirectMocks.navigateTo)
+      .toHaveBeenCalledWith(PICK_URL, { external: true })
+    expect(order).toEqual(['draft', 'navigate'])
+    expect(appendSpy).not.toHaveBeenCalledWith(
+      expect.any(HTMLScriptElement),
+    )
+  })
+
+  it('opens nothing when Drive is not connected', async () => {
+    statusMock.mockResolvedValue(notConnected())
+
+    const { pick } = await loadRedirectComposable()
+    const result = await pick()
+
+    expect(result).toMatchObject({ status: 'error', code: 'not-connected' })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(redirectMocks.navigateTo).not.toHaveBeenCalled()
+  })
+
+  it('maps a refused start to the frame Picker failures', async () => {
+    fetchMock.mockRejectedValue(httpError(409, 'Reconnect Google Drive'))
+
+    const onBeforeRedirect = vi.fn()
+    const { pick } = await loadRedirectComposable()
+    const result = await pick({ onBeforeRedirect })
+
+    expect(result).toMatchObject({ status: 'error', code: 'reauthorize' })
+    expect(onBeforeRedirect).not.toHaveBeenCalled()
+    expect(redirectMocks.navigateTo).not.toHaveBeenCalled()
+  })
+
+  it('refuses a page that is not a chat', async () => {
+    redirectMocks.routePath = '/profile/keys'
+
+    const { pick } = await loadRedirectComposable()
+    const result = await pick()
+
+    expect(result).toMatchObject({ status: 'error', code: 'failed' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('lets the frame Picker open while a reply streams', async () => {
+    useRuntimeConfig().public.googlePickerMode = 'iframe'
+    statusMock.mockResolvedValue(notConnected())
+
+    const { pick } = await loadRedirectComposable()
+    const result = await pick({ isReplyStreaming: true })
+
+    expect(result).toMatchObject({ status: 'error', code: 'not-connected' })
   })
 })

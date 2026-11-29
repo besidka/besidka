@@ -80,12 +80,17 @@ const QUERY_FREE_PATH_PREFIXES = [
   '/api/v1/google/drive/created-files/download',
 ]
 
+const DRIVE_PICK_QUERY_PATTERN = /([?&]google-drive-pick=)[^&#]*/g
+
 /**
  * Drops the query string from admin API paths, so an admin's user search
  * text (`?q=`) never reaches the wide event (compliance pre-check C15), and
  * from the connector and Google OAuth callbacks, whose query carries the
- * authorization code and the state, and from the created file download,
- * whose query names a chat and a Drive file.
+ * authorization code, the state and, for the redirect Picker, the picked
+ * file ids, and from the created file download, whose query names a chat
+ * and a Drive file. On every other path the value of `google-drive-pick`
+ * (a single-use pick id on the page the redirect Picker returns to) is
+ * replaced with `redacted`.
  */
 export function toLoggedPath(path: unknown): unknown {
   if (typeof path !== 'string' || !path.includes('?')) {
@@ -96,7 +101,11 @@ export function toLoggedPath(path: unknown): unknown {
     return path.startsWith(prefix)
   })
 
-  return isQueryFree ? path.slice(0, path.indexOf('?')) : path
+  if (isQueryFree) {
+    return path.slice(0, path.indexOf('?'))
+  }
+
+  return path.replace(DRIVE_PICK_QUERY_PATTERN, '$1redacted')
 }
 
 export default defineNitroPlugin((nitroApp) => {

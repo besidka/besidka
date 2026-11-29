@@ -4,6 +4,12 @@ import {
   GOOGLE_DRIVE_PICK_MAX,
   isDriveFileId,
 } from '#shared/utils/google-drive'
+import {
+  isGoogleDrivePickReturnPath,
+  resolveGooglePickerMode,
+} from '#shared/utils/google-drive-pick'
+import type { ResolvedGooglePickerMode } from '#shared/utils/google-drive-pick'
+import { isIosDevice } from '~/composables/ios-in-app-browser'
 
 export const GOOGLE_API_SCRIPT_URL = 'https://apis.google.com/js/api.js'
 export const GOOGLE_PICKER_SCRIPT_TIMEOUT_MS = 15_000
@@ -23,6 +29,7 @@ export type GooglePickerFailure
     | 'installed-app'
     | 'timeout'
     | 'drive-error'
+    | 'reply-streaming'
     | 'failed'
 
 export interface PickedDriveItem {
@@ -45,6 +52,7 @@ export type GooglePickerResult
     rejected: RejectedDriveItem[]
   }
   | { status: 'canceled' }
+  | { status: 'redirecting' }
   | {
     status: 'error'
     code: GooglePickerFailure
@@ -322,6 +330,69 @@ async function checkDriveConnection(): Promise<DriveConnectionCheck> {
       parsed.message || 'Google Drive could not be opened',
       parsed.why,
     ))
+  }
+}
+
+export const GOOGLE_PICKER_REPLY_STREAMING_MESSAGE
+  = 'Wait until the reply finishes, then pick from Google Drive.'
+
+export interface GooglePickOptions {
+  maxItems?: number
+  fileIds?: readonly string[]
+  isReplyStreaming?: boolean
+  onBeforeRedirect?: () => void
+}
+
+/**
+ * The Picker this browser gets: the owner's `googlePickerMode` switch,
+ * with `auto` resolved from the user agent (`resolveGooglePickerMode`).
+ */
+export function readGooglePickerMode(): ResolvedGooglePickerMode {
+  if (!import.meta.client) {
+    return 'iframe'
+  }
+
+  const userAgent = navigator.userAgent
+
+  return resolveGooglePickerMode(
+    useRuntimeConfig().public.googlePickerMode,
+    { userAgent, isIosDevice: isIosDevice(userAgent) },
+  )
+}
+
+async function startRedirectPick(
+  returnTo: string,
+  maxItems: number,
+  fileIds: readonly string[],
+): Promise<string | GooglePickerResult> {
+  try {
+    const response = await $fetch('/api/v1/google/drive/pick/start', {
+      method: 'POST',
+      body: {
+        returnTo,
+        maxItems,
+        ...(fileIds.length > 0 ? { fileIds: [...fileIds] } : {}),
+      },
+    })
+
+    return response.url
+  } catch (exception) {
+    const parsed = parseError(exception)
+    const status = readHttpStatus(exception)
+
+    if (status === 404) {
+      return toFailure('not-connected', parsed.message, parsed.why)
+    }
+
+    if (status === 409) {
+      return toFailure('reauthorize', parsed.message, parsed.why)
+    }
+
+    return toFailure(
+      'failed',
+      parsed.message || 'Google Drive could not be opened',
+      parsed.why,
+    )
   }
 }
 
@@ -917,8 +988,17 @@ function showPicker(
  * `installed-app` in the installed iPhone app, `not-signed-in` in a browser;
  * callers show `installed-app` as information, because the user may only
  * have closed a working picker. Escape and Google's own Cancel stay a cancel.
+ * In redirect mode (`readGooglePickerMode`, BES-495) nothing from Google
+ * loads here: after the same status check, `pick()` refuses while a reply
+ * is streaming (`reply-streaming`), asks
+ * `POST /api/v1/google/drive/pick/start` for Google's full-page Picker,
+ * calls `onBeforeRedirect` so the caller can save its draft, navigates the
+ * whole page there and answers `redirecting`, which callers ignore. The
+ * page that Google returns to finishes the pick
+ * (`useGoogleDrivePickReturn`).
  */
 export function useGooglePicker() {
+  const route = useRoute()
   const isPicking = shallowRef<boolean>(false)
   const isCheckingConnection = shallowRef<boolean>(false)
   let cancelOpenPicker: (() => void) | null = null
@@ -939,11 +1019,48 @@ export function useGooglePicker() {
     }
   }
 
+  async function redirectToPicker(
+    maxItems: number,
+    fileIds: readonly string[],
+    onBeforeRedirect: (() => void) | undefined,
+  ): Promise<GooglePickerResult> {
+    const returnTo = route.path
+
+    if (!isGoogleDrivePickReturnPath(returnTo)) {
+      return toFailure(
+        'failed',
+        'Google Drive could not be opened',
+        'Open a chat, then pick from Google Drive.',
+      )
+    }
+
+    const started = await startRedirectPick(returnTo, maxItems, fileIds)
+
+    if (typeof started !== 'string') {
+      return started
+    }
+
+    if (isScopeDisposed) {
+      return { status: 'canceled' }
+    }
+
+    onBeforeRedirect?.()
+    await navigateTo(started, { external: true })
+
+    return { status: 'redirecting' }
+  }
+
   async function pick(
-    options: { maxItems?: number, fileIds?: readonly string[] } = {},
+    options: GooglePickOptions = {},
   ): Promise<GooglePickerResult> {
     if (isPicking.value || isScopeDisposed) {
       return { status: 'canceled' }
+    }
+
+    const mode = readGooglePickerMode()
+
+    if (mode === 'redirect' && options.isReplyStreaming) {
+      return toFailure('reply-streaming', GOOGLE_PICKER_REPLY_STREAMING_MESSAGE)
     }
 
     isPicking.value = true
@@ -953,6 +1070,20 @@ export function useGooglePicker() {
 
       if (connection.failure || isScopeDisposed) {
         return connection.failure ?? { status: 'canceled' }
+      }
+
+      const maxItems = Math.min(
+        options.maxItems ?? GOOGLE_DRIVE_PICK_MAX,
+        GOOGLE_DRIVE_PICK_MAX,
+      )
+      const fileIds = (options.fileIds ?? []).filter(isDriveFileId)
+
+      if (mode === 'redirect') {
+        return await redirectToPicker(
+          maxItems,
+          fileIds,
+          options.onBeforeRedirect,
+        )
       }
 
       try {
@@ -978,13 +1109,6 @@ export function useGooglePicker() {
       if (!isPickerToken(token)) {
         return token
       }
-
-      const maxItems = Math.min(
-        options.maxItems ?? GOOGLE_DRIVE_PICK_MAX,
-        GOOGLE_DRIVE_PICK_MAX,
-      )
-
-      const fileIds = (options.fileIds ?? []).filter(isDriveFileId)
 
       return await showPicker(
         token,

@@ -6,6 +6,9 @@ import { useGoogleDriveLibrary } from '../../../app/composables/google-drive-lib
 import {
   FILE_MANAGER_DIALOG_KEY,
 } from '../../../app/utils/file-manager-dialog'
+import {
+  GOOGLE_DRIVE_PICK_CONTEXT_KEY,
+} from '../../../app/composables/google-drive-pick-context'
 
 enableAutoUnmount(afterEach)
 
@@ -24,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   onChanged: vi.fn(),
   onConnectionIssue: vi.fn(),
   onReplaceAttached: vi.fn(),
+  saveDraft: vi.fn(),
+  isReplyStreaming: vi.fn(),
   attachedIds: new Set<string>(),
 }))
 
@@ -68,6 +73,10 @@ const Provider = defineComponent({
       close: mocks.close,
       suspend: mocks.suspend,
       resume: mocks.resume,
+    })
+    provide(GOOGLE_DRIVE_PICK_CONTEXT_KEY, {
+      isReplyStreaming: mocks.isReplyStreaming,
+      saveDraft: mocks.saveDraft,
     })
 
     return () => h(Consumer)
@@ -141,7 +150,9 @@ describe('useGoogleDriveLibrary', () => {
           'resume',
           '/api/v1/google/drive/files',
         ])
-        expect(mocks.pick).toHaveBeenCalledWith({ maxItems: 5 })
+        expect(mocks.pick).toHaveBeenCalledWith(
+          expect.objectContaining({ maxItems: 5 }),
+        )
         expect(mocks.fetch).toHaveBeenCalledWith(
           '/api/v1/google/drive/files',
           {
@@ -149,6 +160,30 @@ describe('useGoogleDriveLibrary', () => {
             body: { items: [{ id: PICKED.id, resourceKey: 'key-1' }] },
           },
         )
+      })
+
+    it('passes the reply state and saves a library draft on redirect',
+      async () => {
+        mocks.isReplyStreaming.mockReturnValue(true)
+        mocks.pick.mockImplementation(async (pickOptions: {
+          onBeforeRedirect?: () => void
+        }) => {
+          pickOptions.onBeforeRedirect?.()
+
+          return { status: 'redirecting' }
+        })
+
+        const library = await mountLibrary()
+
+        await library.pickMore()
+
+        expect(mocks.pick).toHaveBeenCalledWith(
+          expect.objectContaining({ isReplyStreaming: true }),
+        )
+        expect(mocks.saveDraft).toHaveBeenCalledWith('library')
+        expect(mocks.fetch).not.toHaveBeenCalled()
+        expect(mocks.error).not.toHaveBeenCalled()
+        expect(mocks.onChanged).not.toHaveBeenCalled()
       })
 
     it('refreshes the list once and says how many files were copied',

@@ -3,12 +3,18 @@ import {
   GOOGLE_DRIVE_PICK_MAX,
   GOOGLE_DRIVE_REFRESH_MAX,
 } from '#shared/utils/google-drive'
+import type { DriveImportFailureCode } from '#shared/utils/google-drive'
+import type { DriveSheetsFallback } from '#shared/utils/google-sheets'
 import {
   describeImportNotice,
   withSheetsFallback,
 } from '#shared/utils/google-sheets'
 import type { AttachedFile } from '~/types/file-manager'
 import type { GooglePickerResult } from '~/composables/google-picker'
+import {
+  GOOGLE_DRIVE_PICK_CONTEXT_KEY,
+  noopGoogleDrivePickContext,
+} from '~/composables/google-drive-pick-context'
 
 interface RefreshOutcome {
   updated: string[]
@@ -43,6 +49,55 @@ function describeFiles(names: readonly string[]): string {
 }
 
 /**
+ * The messages after Drive files were copied into the library: a warning
+ * per failed file (named when `nameOf` knows it), a notice per copy that
+ * has one, and one success line with the count. Shared by the Drive tab
+ * and the redirect Picker's return (`useGoogleDrivePickReturn`).
+ */
+export type DriveLibraryImportResult
+  = | {
+    id: string
+    status: 'imported' | 'reused'
+    note?: string
+    sheets?: DriveSheetsFallback
+  }
+  | { id: string, status: 'failed', code: DriveImportFailureCode, reason: string }
+
+export function reportDriveLibraryImport(
+  results: readonly DriveLibraryImportResult[],
+  nameOf: (id: string) => string | undefined,
+) {
+  let copiedCount = 0
+
+  for (const result of results) {
+    if (result.status === 'failed') {
+      useWarningMessage(
+        `${nameOf(result.id) ?? 'A Google Drive file'} could not be copied`,
+        result.reason,
+      )
+
+      continue
+    }
+
+    copiedCount++
+
+    const notice = describeImportNotice(result)
+
+    if (notice) {
+      useInfoMessage(notice)
+    }
+  }
+
+  if (copiedCount > 0) {
+    useSuccessMessage(
+      copiedCount === 1
+        ? 'Copied 1 file from Google Drive'
+        : `Copied ${copiedCount} files from Google Drive`,
+    )
+  }
+}
+
+/**
  * The actions of the Google Drive tab that talk to Google or to the Drive
  * routes: picking more files, copying them in, and refreshing copies whose
  * original changed. The Picker opens above the file manager dialog by
@@ -61,6 +116,10 @@ export function useGoogleDriveLibrary(options: {
   const { ensureSendConsent } = useLegalConsent()
   const { pick } = useGooglePicker()
   const dialog = inject(FILE_MANAGER_DIALOG_KEY, noopFileManagerDialogControls)
+  const pickContext = inject(
+    GOOGLE_DRIVE_PICK_CONTEXT_KEY,
+    noopGoogleDrivePickContext,
+  )
   const isPicking = shallowRef<boolean>(false)
   const isImporting = shallowRef<boolean>(false)
   const isRefreshing = shallowRef<boolean>(false)
@@ -77,7 +136,13 @@ export function useGoogleDriveLibrary(options: {
     dialog.suspend()
 
     try {
-      return await pick({ maxItems: GOOGLE_DRIVE_PICK_MAX })
+      return await pick({
+        maxItems: GOOGLE_DRIVE_PICK_MAX,
+        isReplyStreaming: pickContext.isReplyStreaming(),
+        onBeforeRedirect: () => {
+          pickContext.saveDraft('library')
+        },
+      })
     } finally {
       dialog.resume()
     }
@@ -112,36 +177,10 @@ export function useGoogleDriveLibrary(options: {
           }),
         },
       })
-      let copiedCount = 0
 
-      for (const result of response.results) {
-        if (result.status === 'failed') {
-          const name = items.find(item => item.id === result.id)?.name
-
-          useWarningMessage(
-            `${name ?? 'A Google Drive file'} could not be copied`,
-            result.reason,
-          )
-
-          continue
-        }
-
-        copiedCount++
-
-        const notice = describeImportNotice(result)
-
-        if (notice) {
-          useInfoMessage(notice)
-        }
-      }
-
-      if (copiedCount > 0) {
-        useSuccessMessage(
-          copiedCount === 1
-            ? 'Copied 1 file from Google Drive'
-            : `Copied ${copiedCount} files from Google Drive`,
-        )
-      }
+      reportDriveLibraryImport(response.results, (id) => {
+        return items.find(item => item.id === id)?.name
+      })
     } catch (exception) {
       const parsedException = parseError(exception)
 
@@ -175,7 +214,11 @@ export function useGoogleDriveLibrary(options: {
       isPicking.value = false
     }
 
-    if (!result || result.status === 'canceled') {
+    if (
+      !result
+      || result.status === 'canceled'
+      || result.status === 'redirecting'
+    ) {
       return
     }
 

@@ -43,6 +43,7 @@ NUXT_GOOGLE_DRIVE_CLIENT_SECRET=
 # for users who have google.drive active (section 12.8).
 NUXT_PUBLIC_GOOGLE_PICKER_API_KEY=
 NUXT_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER=
+NUXT_PUBLIC_GOOGLE_PICKER_MODE=auto
 
 # GitHub OAuth API
 # https://github.com/settings/applications

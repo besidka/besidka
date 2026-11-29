@@ -510,6 +510,7 @@ export default defineNuxtConfig({
       turnstileSiteKey: '',
       googlePickerApiKey: '',
       googleCloudProjectNumber: '',
+      googlePickerMode: 'auto',
       cloudflareWebAnalyticsToken: '',
       webmcpOriginTrialToken: '',
       e2eTestHooksEnabled: false,
