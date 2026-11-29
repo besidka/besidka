@@ -17,7 +17,7 @@ all of these hold; otherwise `'memory'`:
 | --- | --- |
 | The viewer is signed in | The sandbox has an opaque origin and no identity |
 | `useFeature('artifacts.storage').active` | Per-viewer flag (includes the global `artifacts` rule) |
-| The panel was opened from the viewer's own chat (`source === 'owner'`), or from an `/artifacts/<token>` link whose `storageAllowed` is on | The server resolves the owner, or a viewer holding an active link token (A-7) |
+| The panel was opened from the viewer's own chat (`source === 'owner'`) | The server resolves the owner. A public link never gives persistent storage (BES-506, below) |
 | The artifact is saved (has an id) | A streaming preview has nothing to key rows on |
 
 In memory mode the host passes no storage handler, so the runtime keeps
@@ -39,7 +39,8 @@ link with `storageAllowed` makes sign-in meaningful.
 bridgeAllowed, shareId? }`. The owner resolves first (a taken-down artifact
 answers 451). Anyone else needs the share token header
 `x-besidka-artifact-share` of an active link to that artifact (share mode,
-A-7); `storageAllowed` comes from the link and a link without it answers 403.
+A-7); `storageAllowed` is always false there, so the storage routes answer
+403.
 Unknown, forged or foreign ids, and dead links, answer 404. The token is
 never a query string. See `docs/artifacts/shares.md`.
 
@@ -147,6 +148,10 @@ Per the Privacy Policy row "Progress you saved in artifacts" (A-9):
   within the hour.
 - Revoking a share does not delete rows by itself, so re-sharing within the
   30 days keeps progress.
+- Rows that link viewers saved before BES-506 stay readable by no one (the
+  routes refuse them) and are removed by the same sweep 30 days after the last
+  link ended. Deleting the artifact or the viewer's account removes them
+  sooner.
 
 Restored `artifact_storage` rows after a D1 Time Travel restore are harmless
 (no security state).

@@ -6,6 +6,12 @@ import type {
 import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import {
+  ARTIFACT_SHARE_CREATE_LIMIT,
+  ARTIFACT_SHARE_DAILY_LIMIT_CODE,
+  ARTIFACT_SHARE_USER_LIMIT_CODE,
+  ARTIFACT_SHARE_USER_MAX_ACTIVE,
+} from '#shared/utils/artifact-share-policy'
+import {
   ARTIFACT_SHARE_GOOGLE_DATA_CODE,
   ARTIFACT_SHARE_LIMIT_CODE,
   ARTIFACT_SHARE_MAX_ACTIVE,
@@ -43,7 +49,6 @@ export interface CreateArtifactShareInput {
   artifactId: string
   expiresAt: Date | null
   pinnedVersion: number | null
-  storageAllowed: boolean
   bridgeAllowed: boolean
   createdVia: ArtifactShareCreatedVia
   clientId?: string | null
@@ -272,20 +277,123 @@ function assertPinnedVersion(
   }
 }
 
-export async function countActiveArtifactShares(input: {
-  db: DbClient
-  artifactInternalId: number
-  now?: Date
-}): Promise<number> {
-  const [row] = await input.db
-    .select({ total: sql<number>`count(*)`.mapWith(Number) })
-    .from(schema.artifactShares)
-    .where(and(
-      eq(schema.artifactShares.artifactId, input.artifactInternalId),
-      buildActiveArtifactShareFilter(input.now),
-    ))
+interface ArtifactShareCapState {
+  createdInWindow: number
+  oldestInWindowAt: number | null
+  activeForUser: number
+  activeForArtifact: number
+}
 
-  return Number(row?.total ?? 0)
+function toEpochSeconds(date: Date): number {
+  return Math.floor(date.getTime() / 1000)
+}
+
+async function readArtifactShareCapState(input: {
+  db: DbClient
+  userId: number
+  artifactInternalId: number
+  now: Date
+}): Promise<ArtifactShareCapState> {
+  const nowSeconds = toEpochSeconds(input.now)
+  const windowStart = nowSeconds - ARTIFACT_SHARE_CREATE_LIMIT.window
+  const [row] = await input.db.all<{
+    createdInWindow: number
+    oldestInWindowAt: number | null
+    activeForUser: number
+    activeForArtifact: number
+  }>(sql`
+    select
+      (
+        select count(*) from artifact_shares
+        where user_id = ${input.userId} and created_at > ${windowStart}
+      ) as createdInWindow,
+      (
+        select min(created_at) from artifact_shares
+        where user_id = ${input.userId} and created_at > ${windowStart}
+      ) as oldestInWindowAt,
+      (
+        select count(*) from artifact_shares
+        where user_id = ${input.userId}
+          and revoked_at is null and takedown_at is null
+          and (expires_at is null or expires_at > ${nowSeconds})
+      ) as activeForUser,
+      (
+        select count(*) from artifact_shares
+        where artifact_id = ${input.artifactInternalId}
+          and revoked_at is null and takedown_at is null
+          and (expires_at is null or expires_at > ${nowSeconds})
+      ) as activeForArtifact
+  `)
+
+  return {
+    createdInWindow: Number(row?.createdInWindow ?? 0),
+    oldestInWindowAt: row?.oldestInWindowAt ?? null,
+    activeForUser: Number(row?.activeForUser ?? 0),
+    activeForArtifact: Number(row?.activeForArtifact ?? 0),
+  }
+}
+
+function formatRetryWait(seconds: number): string {
+  if (seconds < 3600) {
+    const minutes = Math.max(1, Math.ceil(seconds / 60))
+
+    return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+  }
+
+  const hours = Math.ceil(seconds / 3600)
+
+  return `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+}
+
+function describeArtifactShareCap(
+  state: ArtifactShareCapState,
+  now: Date,
+) {
+  if (state.createdInWindow >= ARTIFACT_SHARE_CREATE_LIMIT.max) {
+    const retryAfter = Math.max(
+      1,
+      (state.oldestInWindowAt ?? toEpochSeconds(now))
+      + ARTIFACT_SHARE_CREATE_LIMIT.window
+      - toEpochSeconds(now),
+    )
+
+    return createError({
+      message: `You can create ${ARTIFACT_SHARE_CREATE_LIMIT.max} public `
+        + 'links in 24 hours',
+      status: 429,
+      code: ARTIFACT_SHARE_DAILY_LIMIT_CODE,
+      why: 'Revoked links count too. Try again in about '
+        + `${formatRetryWait(retryAfter)}.`,
+      fix: 'Reuse a link you already have, or wait',
+      data: { retryAfter },
+    })
+  }
+
+  if (state.activeForUser >= ARTIFACT_SHARE_USER_MAX_ACTIVE) {
+    return createError({
+      message: `You already have ${ARTIFACT_SHARE_USER_MAX_ACTIVE} active `
+        + 'public links',
+      status: 409,
+      code: ARTIFACT_SHARE_USER_LIMIT_CODE,
+      why: `An account can have at most ${ARTIFACT_SHARE_USER_MAX_ACTIVE} `
+        + 'active public links at a time',
+      fix: 'Revoke a link you no longer need, then create a new one',
+    })
+  }
+
+  if (state.activeForArtifact >= ARTIFACT_SHARE_MAX_ACTIVE) {
+    return createError({
+      message: `This artifact already has ${ARTIFACT_SHARE_MAX_ACTIVE} `
+        + 'active links',
+      status: 409,
+      code: ARTIFACT_SHARE_LIMIT_CODE,
+      why: `An artifact can have at most ${ARTIFACT_SHARE_MAX_ACTIVE} `
+        + 'active share links at a time',
+      fix: 'Revoke a link you no longer need, then create a new one',
+    })
+  }
+
+  return null
 }
 
 function toIso(date: Date | null): string | null {
@@ -318,7 +426,7 @@ async function toShareSummary(input: {
     expiresAt: toIso(input.share.expiresAt),
     revokedAt: toIso(input.share.revokedAt),
     takedownAt: toIso(input.share.takedownAt ?? input.artifactTakedownAt),
-    storageAllowed: input.share.storageAllowed,
+    storageAllowed: false,
     bridgeAllowed: input.share.bridgeAllowed,
     createdAt: input.share.createdAt.toISOString(),
     status,
@@ -356,8 +464,12 @@ async function findOwnedArtifactOrThrow(
 /**
  * Runs every refusal a new link can meet before anything is written, in this
  * order: unknown artifact (404), taken-down artifact (451), a pinned version
- * that does not exist (400) and an eleventh active link (409
- * `artifact_share_limit`). Returns the owned artifact row.
+ * that does not exist (400), then the three share caps: ten new links in 24
+ * hours per user (429 `artifact_share_daily_limit`), 25 active links per
+ * user (409 `artifact_share_user_limit`) and ten active links per artifact
+ * (409 `artifact_share_limit`). Returns the owned artifact row. This read is
+ * a courtesy for callers that spend something before creating (MCP); the
+ * atomic check is the insert in `createArtifactShare`.
  */
 export async function assertArtifactShareable(input: {
   db: DbClient
@@ -387,22 +499,19 @@ export async function assertArtifactShareable(input: {
     })
   }
 
-  const activeCount = await countActiveArtifactShares({
-    db: input.db,
-    artifactInternalId: artifact.id,
-    now: input.now,
-  })
+  const now = input.now ?? new Date()
+  const refusal = describeArtifactShareCap(
+    await readArtifactShareCapState({
+      db: input.db,
+      userId: input.userId,
+      artifactInternalId: artifact.id,
+      now,
+    }),
+    now,
+  )
 
-  if (activeCount >= ARTIFACT_SHARE_MAX_ACTIVE) {
-    throw createError({
-      message: `This artifact already has ${ARTIFACT_SHARE_MAX_ACTIVE} `
-        + 'active links',
-      status: 409,
-      code: ARTIFACT_SHARE_LIMIT_CODE,
-      why: `An artifact can have at most ${ARTIFACT_SHARE_MAX_ACTIVE} `
-        + 'active share links at a time',
-      fix: 'Revoke a link you no longer need, then create a new one',
-    })
+  if (refusal) {
+    throw refusal
   }
 
   return artifact
@@ -412,10 +521,16 @@ export async function assertArtifactShareable(input: {
  * Creates a public link to an owned artifact: 32 random bytes as a base64url
  * token, looked up by its sha256 (`tokenHash`) and kept encrypted
  * (`tokenEncrypted`) only so the owner can copy the link again. Refuses a
- * taken-down artifact (451), a version that does not exist (400) and an
- * eleventh active link (409 `artifact_share_limit`). The cap is
- * read-then-write, so two concurrent creates can overshoot it by one.
- * The title is copied onto the link, so a later rename never reaches
+ * taken-down artifact (451), a version that does not exist (400) and, in this
+ * order, ten new links in 24 hours per user (429
+ * `artifact_share_daily_limit`), 25 active links per user (409
+ * `artifact_share_user_limit`) and ten active links per artifact (409
+ * `artifact_share_limit`). The three caps are checked inside the one
+ * `INSERT ... SELECT ... WHERE` that writes the row, and D1 runs one
+ * statement atomically, so parallel creates cannot overshoot them (BES-506);
+ * the read in `assertArtifactShareable` only picks a readable refusal first.
+ * A link never allows saved progress: `storage_allowed` is always written
+ * false. The title is copied onto the link, so a later rename never reaches
  * visitors. The token is returned to the caller and must never be logged.
  */
 export async function createArtifactShare(
@@ -431,24 +546,64 @@ export async function createArtifactShare(
   })
 
   const token = generateArtifactShareToken()
-  const [share] = await input.db
-    .insert(schema.artifactShares)
-    .values({
-      artifactId: artifact.id,
-      userId: input.userId,
-      tokenHash: await hashArtifactShareToken(token),
-      tokenEncrypted: await useEncryptText(token),
-      createdVia: input.createdVia,
-      title: artifact.title,
-      clientId: input.clientId ?? null,
-      pinnedVersion: input.pinnedVersion,
-      expiresAt: input.expiresAt,
-      storageAllowed: input.storageAllowed,
-      bridgeAllowed: input.bridgeAllowed,
-      createdAt: now,
-      updatedAt: now,
+  const nowSeconds = toEpochSeconds(now)
+  const windowStart = nowSeconds - ARTIFACT_SHARE_CREATE_LIMIT.window
+  const expiresAtSeconds = input.expiresAt
+    ? toEpochSeconds(input.expiresAt)
+    : null
+  const [inserted] = await input.db.all<{ id: number }>(sql`
+    insert into artifact_shares (
+      created_at, updated_at, artifact_id, user_id, token_hash,
+      token_encrypted, created_via, client_id, pinned_version, expires_at,
+      bridge_allowed, storage_allowed, title
+    )
+    select
+      ${nowSeconds}, ${nowSeconds}, ${artifact.id}, ${input.userId},
+      ${await hashArtifactShareToken(token)}, ${await useEncryptText(token)},
+      ${input.createdVia}, ${input.clientId ?? null}, ${input.pinnedVersion},
+      ${expiresAtSeconds}, ${input.bridgeAllowed ? 1 : 0}, 0, ${artifact.title}
+    where (
+      select count(*) from artifact_shares
+      where user_id = ${input.userId} and created_at > ${windowStart}
+    ) < ${ARTIFACT_SHARE_CREATE_LIMIT.max}
+    and (
+      select count(*) from artifact_shares
+      where user_id = ${input.userId}
+        and revoked_at is null and takedown_at is null
+        and (expires_at is null or expires_at > ${nowSeconds})
+    ) < ${ARTIFACT_SHARE_USER_MAX_ACTIVE}
+    and (
+      select count(*) from artifact_shares
+      where artifact_id = ${artifact.id}
+        and revoked_at is null and takedown_at is null
+        and (expires_at is null or expires_at > ${nowSeconds})
+    ) < ${ARTIFACT_SHARE_MAX_ACTIVE}
+    returning id
+  `)
+
+  if (!inserted) {
+    throw describeArtifactShareCap(
+      await readArtifactShareCapState({
+        db: input.db,
+        userId: input.userId,
+        artifactInternalId: artifact.id,
+        now,
+      }),
+      now,
+    ) ?? createError({
+      message: 'Too many public links were created at once',
+      status: 429,
+      code: ARTIFACT_SHARE_DAILY_LIMIT_CODE,
+      why: 'Another link was created at the same time',
+      fix: 'Try again in a moment',
     })
-    .returning()
+  }
+
+  const [share] = await input.db
+    .select()
+    .from(schema.artifactShares)
+    .where(eq(schema.artifactShares.id, inserted.id))
+    .limit(1)
 
   if (!share) {
     throw createError({

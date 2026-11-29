@@ -438,18 +438,19 @@ Deleting sits on the existing `data:delete`.
   created by that connected app (`clientName`). It runs the deterministic
   `detectSharePii` over the shared version and returns the kinds as
   `warnings`; the model-based check is skipped because it would spend the
-  key. Creation is capped at **10 links a day per user** over MCP (fixed
-  24-hour window on the KV limiter, key
-  `mcp:rate-limit:artifact-share:<userId>`, `MCP_ARTIFACT_SHARE_DAILY_LIMIT`),
-  answered as a 429 tool error, on top of the 10 active links per artifact.
-  The order is flags, then `assertArtifactShareable` (404 for an unknown id,
+  key. Creation counts toward the same account caps as links made in the app
+  (BES-506): **10 new links in 24 hours** (429 `artifact_share_daily_limit`),
+  25 active links per account (409 `artifact_share_user_limit`) and 10 active
+  links per artifact, all checked atomically in the D1 insert of
+  `createArtifactShare` (`shared/utils/artifact-share-policy.ts`). The KV
+  counter that used to cap MCP alone (`MCP_ARTIFACT_SHARE_DAILY_LIMIT`) was
+  removed: the D1 cap fires first, and the counter cost a KV write per call.
+  The tool description still says "at most 10 links a day", which holds. The
+  order is flags, then `assertArtifactShareable` (404 for an unknown id,
   451 for a taken-down artifact, 400 "Version N does not exist" for a pinned
-  version above the latest, the same wording as the UI route, and 409 for the
-  10-active-links cap of one artifact), then reading the shared version for
-  the personal-data check, then the daily counter, then the insert, so a call
-  refused for any of those reasons never spends the allowance. A KV write
-  failure on the counter (Workers KV allows one write per second per key) is
-  answered as a 429 with a retry-after of one second instead of a 500. MCP
+  version above the latest, the same wording as the UI route, then the three
+  caps), then reading the shared version for the personal-data check, then
+  the insert, so a call refused for any of those reasons writes nothing. MCP
   shares are always `noindex`: the `/artifacts` route rule applies to every
   artifact link and there is no switch. The link and its token are never
   logged (`share_id` only); the token is the last path segment of the link
@@ -1147,7 +1148,7 @@ text only and capped.
 | `create_artifact` | `artifacts:write` | no | Create an artifact from a `kind`, a `title` (120 characters) and `content`; returns `id`, `version: 1` and `url_in_app` (`/chats/artifacts?artifact=<id>`) | `createArtifact` with `createdVia: 'mcp'`. Content up to 200,000 characters, then the store's 512 KiB version limit and the shared storage allowance (413 `Storage is full`, folded into the message). `react` needs `artifacts.react` |
 | `update_artifact` | `artifacts:write` | no | New version from exactly one of `edits` (1 to 20 pairs) or `content`; optional `title`. Older versions are kept | `applyArtifactEdits`, `appendArtifactVersion` with `expectedVersion`. At most 50 versions |
 | `revoke_artifact_shares` | `artifacts:write` | yes | Revoke links by `shareIds` or by `artifactIds` (exactly one, 1 to 50); `{ revoked, notFound }` | `revokeArtifactShares` (soft revoke; the artifacts stay) |
-| `share_artifact` | `artifacts:share` | no | Public link for one artifact: `expiresInDays` 1 to 30 (required), optional `pinnedVersion`; returns `shareId`, `url`, `expiresAt`, `warnings`. Storage and bridge forced off, never indexed | `createArtifactShare` with `createdVia: 'mcp'`, `detectSharePii`, 10 creations a day per user (`MCP_ARTIFACT_SHARE_DAILY_LIMIT`), `artifacts.share` flag |
+| `share_artifact` | `artifacts:share` | no | Public link for one artifact: `expiresInDays` 1 to 30 (required), optional `pinnedVersion`; returns `shareId`, `url`, `expiresAt`, `warnings`. Storage and bridge forced off, never indexed | `createArtifactShare` with `createdVia: 'mcp'`, `detectSharePii`, the account share caps (10 new links in 24 hours, 25 active, `shared/utils/artifact-share-policy.ts`), `artifacts.share` flag |
 | `delete_artifacts` | `data:delete` | yes | Delete 1 to 20 artifacts with versions, links and viewer storage; `confirm: true` required; `{ deleted, held, notFound }`. Report rows survive, legal-hold artifacts are `held` | `deleteArtifacts` (`MCP_ARTIFACT_DELETE_MAX_IDS`), the delete limiter |
 
 Notes:

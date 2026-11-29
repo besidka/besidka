@@ -36,10 +36,11 @@ export interface ResolveArtifactViewerAccessInput {
  * access; a taken-down artifact answers 451 to the owner, like every other
  * owner route. Anyone else needs the token of an active share link to
  * exactly this artifact (sent by the client in the
- * `x-besidka-artifact-share` header); `storageAllowed` and `bridgeAllowed`
- * then come from that link. Every other case (no token, an unknown, revoked,
- * expired or taken-down link, a link to another artifact) is the same 404
- * as an unknown id.
+ * `x-besidka-artifact-share` header); `bridgeAllowed` then comes from that
+ * link. A link never allows saved progress, whatever its stored
+ * `storage_allowed` says (BES-506), so no viewer can write rows for it.
+ * Every other case (no token, an unknown, revoked, expired or taken-down
+ * link, a link to another artifact) is the same 404 as an unknown id.
  */
 export async function resolveArtifactViewerAccess(
   input: ResolveArtifactViewerAccessInput,
@@ -87,7 +88,7 @@ export async function resolveArtifactViewerAccess(
     artifactInternalId: resolved.artifact.id,
     ownerUserId: resolved.artifact.userId,
     viewerUserId: input.viewerUserId,
-    storageAllowed: resolved.share.storageAllowed,
+    storageAllowed: false,
     bridgeAllowed: resolved.share.bridgeAllowed,
     googleDerived: !!resolved.artifact.googleDerivedAt,
     shareId: resolved.share.id,

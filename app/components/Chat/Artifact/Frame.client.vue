@@ -409,8 +409,6 @@ const desiredStorageMode = computed<StorageMode>(() => {
     featureActive: storageFeature.value.active,
     source: props.source ?? 'owner',
     artifactId: props.artifactId,
-    shareAllowed: !!viewerShareToken.value
-      && props.shareCapabilities?.storageAllowed === true,
   })
 })
 

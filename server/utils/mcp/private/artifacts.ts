@@ -4,7 +4,6 @@ import type { BlobStore } from '~~/server/utils/platform/types'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { createError } from 'evlog'
 import { ARTIFACT_KINDS } from '#shared/utils/artifacts'
-import { MCP_ARTIFACT_SHARE_DAILY_LIMIT } from '~~/config/mcp-server'
 import { applyArtifactEdits } from '~~/server/utils/ai/artifact-tools'
 import type { ArtifactEdit } from '~~/server/utils/ai/artifact-tools'
 import {
@@ -27,7 +26,6 @@ import {
   findOwnedArtifact,
   readArtifactVersion,
 } from '~~/server/utils/artifacts/store'
-import { createAuthRateLimitStorage } from '~~/server/utils/auth-rate-limit'
 import { detectSharePii } from '~~/server/utils/chats/share-pii-check'
 import {
   evaluateFeature,
@@ -59,8 +57,6 @@ export const MCP_ARTIFACT_UNAVAILABLE_MESSAGE
   = 'Artifacts are not available for your account'
 
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000
-const ARTIFACT_SHARE_LIMIT_KEY_PREFIX = 'mcp:rate-limit:artifact-share'
-const SHARE_BUSY_RETRY_AFTER_SECONDS = 1
 const LIST_CURSOR_PREFIX = 'artifacts:'
 const MAX_LIST_OFFSET = 100_000
 
@@ -458,71 +454,14 @@ export async function revokeMcpArtifactShares(
   })
 }
 
-function formatShareRetryWait(retryAfter: number | null): string {
-  if (retryAfter === null) {
-    return 'a few hours'
-  }
-
-  if (retryAfter < 60) {
-    return `${retryAfter} ${retryAfter === 1 ? 'second' : 'seconds'}`
-  }
-
-  if (retryAfter < 3600) {
-    return `${Math.ceil(retryAfter / 60)} minutes`
-  }
-
-  return `${Math.ceil(retryAfter / 3600)} hours`
-}
-
-function createShareLimitError(retryAfter: number | null) {
-  return createError({
-    status: 429,
-    message: 'Connected apps can create at most '
-      + `${MCP_ARTIFACT_SHARE_DAILY_LIMIT.max} public artifact links a day. `
-      + `Try again in about ${formatShareRetryWait(retryAfter)}, or create `
-      + 'the link in Besidka.',
-  })
-}
-
-function createShareTooFastError() {
-  return createError({
-    status: 429,
-    message: 'Share requests came too close together. Try again in '
-      + `${formatShareRetryWait(SHARE_BUSY_RETRY_AFTER_SECONDS)}.`,
-    data: { retryAfter: SHARE_BUSY_RETRY_AFTER_SECONDS },
-  })
-}
-
-async function consumeDailyShareAllowance(
-  context: McpArtifactContext,
-): Promise<void> {
-  const limiter = createAuthRateLimitStorage(
-    context.kv as KVNamespace,
-    ARTIFACT_SHARE_LIMIT_KEY_PREFIX,
-  )
-  let result: Awaited<ReturnType<typeof limiter.consume>>
-
-  try {
-    result = await limiter.consume(
-      String(context.userId),
-      MCP_ARTIFACT_SHARE_DAILY_LIMIT,
-    )
-  } catch {
-    throw createShareTooFastError()
-  }
-
-  if (!result.allowed) {
-    throw createShareLimitError(result.retryAfter)
-  }
-}
-
 /**
  * Publishes an artifact for at most 30 days. The link never allows viewer
  * storage or the model bridge, is recorded as created by this OAuth client
- * and is limited to 10 a day per user. The deterministic personal-data
- * detectors run on the shared version and their kinds come back as
- * `warnings`; the model-based check is skipped because it would spend the
- * user's key.
+ * and counts toward the account's share caps (10 new links in 24 hours, 25
+ * active, enforced atomically in the insert of `createArtifactShare`). The
+ * deterministic personal-data detectors run on the shared version and their
+ * kinds come back as `warnings`; the model-based check is skipped because it
+ * would spend the user's key.
  */
 export async function shareMcpArtifact(
   context: McpArtifactContext,
@@ -565,8 +504,6 @@ export async function shareMcpArtifact(
   })
   const { kinds } = detectSharePii([`Title: ${shared.title}`, shared.content])
 
-  await consumeDailyShareAllowance(context)
-
   const created = await readable(() => {
     return createArtifactShare({
       db: context.db,
@@ -574,7 +511,6 @@ export async function shareMcpArtifact(
       artifactId: input.id,
       expiresAt: new Date(Date.now() + input.expiresInDays * DAY_MILLISECONDS),
       pinnedVersion: input.pinnedVersion ?? null,
-      storageAllowed: false,
       bridgeAllowed: false,
       createdVia: 'mcp',
       clientId: context.clientId,

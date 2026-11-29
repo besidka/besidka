@@ -128,7 +128,7 @@ export async function resolveArtifactStorageRequest(
     throw createError({
       message: 'Saving progress is off for this artifact',
       status: 403,
-      why: 'The share link does not allow saved progress',
+      why: 'Public links keep progress in the page only',
     })
   }
 

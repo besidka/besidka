@@ -390,7 +390,7 @@ test('owner shares an artifact, a signed-out viewer reports it, and a '
     .toHaveText('Anyone with the link can see this artifact. Viewers can '
       + 'report it.')
   await expect(page.getByTestId('artifact-share-pii-reminder')).toBeVisible()
-  await page.getByTestId('artifact-share-storage').check()
+  await expect(page.getByTestId('artifact-share-storage')).toHaveCount(0)
   await page.getByTestId('artifact-share-create').click()
 
   const linkInput = page.getByTestId('artifact-share-link-input')

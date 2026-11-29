@@ -112,33 +112,17 @@ describe('resolveArtifactStorageMode', () => {
       .toBe('memory')
   })
 
-  describe('through a public link', () => {
-    const publicShare = {
-      ...allowed,
-      source: 'public-share' as const,
-      shareAllowed: true,
-    }
-
-    it('is persistent when the link allows saving and the viewer is a '
-      + 'signed-in user with the flag', () => {
-      expect(resolveArtifactStorageMode(publicShare)).toBe('persistent')
-    })
-
+  describe('through a public link (BES-506)', () => {
     it.each([
-      ['the link does not allow saving', { shareAllowed: false }],
-      ['the link permission is unknown', { shareAllowed: undefined }],
+      ['a signed-in viewer with the flag', {}],
       ['the viewer is signed out', { loggedIn: false }],
       ['the viewer has no storage flag', { featureActive: false }],
       ['there is no artifact id', { artifactId: null }],
-    ])('is memory when %s', (_label, override) => {
-      expect(resolveArtifactStorageMode({ ...publicShare, ...override }))
-        .toBe('memory')
-    })
-
-    it('ignores the link permission for a shared chat', () => {
+    ])('is memory for %s', (_label, override) => {
       expect(resolveArtifactStorageMode({
-        ...publicShare,
-        source: 'shared',
+        ...allowed,
+        source: 'public-share' as const,
+        ...override,
       })).toBe('memory')
     })
   })

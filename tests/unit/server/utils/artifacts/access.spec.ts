@@ -148,7 +148,6 @@ describe('resolveArtifactViewerAccess', () => {
 
   describe('share mode', () => {
     async function share(overrides: {
-      storageAllowed?: boolean
       bridgeAllowed?: boolean
       expiresAt?: Date | null
       forArtifactId?: string
@@ -159,24 +158,16 @@ describe('resolveArtifactViewerAccess', () => {
         artifactId: overrides.forArtifactId ?? artifactId,
         expiresAt: overrides.expiresAt ?? null,
         pinnedVersion: null,
-        storageAllowed: overrides.storageAllowed ?? false,
         bridgeAllowed: overrides.bridgeAllowed ?? false,
         createdVia: 'ui',
         baseUrl: BASE_URL,
       })
     }
 
-    const matrix = [
-      { storageAllowed: false, bridgeAllowed: false },
-      { storageAllowed: true, bridgeAllowed: false },
-      { storageAllowed: false, bridgeAllowed: true },
-      { storageAllowed: true, bridgeAllowed: true },
-    ]
-
-    for (const permissions of matrix) {
-      it(`takes storage ${permissions.storageAllowed} and bridge `
-        + `${permissions.bridgeAllowed} from the link`, async () => {
-        const created = await share(permissions)
+    for (const bridgeAllowed of [false, true]) {
+      it(`never allows storage and takes bridge ${bridgeAllowed} from the `
+        + 'link', async () => {
+        const created = await share({ bridgeAllowed })
 
         await expect(resolve({
           viewerUserId: strangerId,
@@ -189,10 +180,23 @@ describe('resolveArtifactViewerAccess', () => {
           viewerUserId: strangerId,
           shareId: expect.any(Number),
           googleDerived: false,
-          ...permissions,
+          storageAllowed: false,
+          bridgeAllowed,
         })
       })
     }
+
+    it('ignores storage_allowed on a link made before BES-506', async () => {
+      const created = await share()
+
+      testDb.sqlite.prepare('update artifact_shares set storage_allowed = 1')
+        .run()
+
+      await expect(resolve({
+        viewerUserId: strangerId,
+        shareToken: created.token,
+      })).resolves.toMatchObject({ mode: 'share', storageAllowed: false })
+    })
 
     it('keeps owner mode for the owner who opens their own link',
       async () => {
@@ -207,7 +211,7 @@ describe('resolveArtifactViewerAccess', () => {
       })
 
     it('answers 404 for a revoked link', async () => {
-      const created = await share({ storageAllowed: true })
+      const created = await share()
 
       testDb.sqlite.prepare('update artifact_shares set revoked_at = 1')
         .run()
@@ -220,7 +224,6 @@ describe('resolveArtifactViewerAccess', () => {
 
     it('answers 404 for an expired link', async () => {
       const created = await share({
-        storageAllowed: true,
         expiresAt: new Date(Date.now() + 60_000),
       })
 
@@ -234,7 +237,7 @@ describe('resolveArtifactViewerAccess', () => {
     })
 
     it('answers 404 for a taken-down link or artifact', async () => {
-      const created = await share({ storageAllowed: true })
+      const created = await share()
 
       testDb.sqlite.prepare('update artifact_shares set takedown_at = 1')
         .run()
@@ -267,7 +270,6 @@ describe('resolveArtifactViewerAccess', () => {
         createdBy: 'model',
       })
       const created = await share({
-        storageAllowed: true,
         forArtifactId: other.artifactId,
       })
 

@@ -25,7 +25,6 @@ export interface ArtifactStorageModeInput {
   featureActive: boolean
   source: ArtifactPanelSource
   artifactId: string | null | undefined
-  shareAllowed?: boolean
 }
 
 export interface ArtifactStorageSessionInput {
@@ -51,10 +50,10 @@ const writeChains = new Map<string, Promise<unknown>>()
 
 /**
  * Persistent storage is offered only to a signed-in viewer with their own
- * `artifacts.storage` flag, for a saved artifact opened from their own chat
- * or through a public link whose owner allowed saving. Everyone else, shared
- * chats and anonymous link viewers included, gets `memory`, so the runtime
- * keeps values in the frame and no storage request reaches the server.
+ * `artifacts.storage` flag, for a saved artifact opened from their own chat.
+ * Everyone else, shared chats and public link viewers included, gets
+ * `memory`, so the runtime keeps values in the frame and no storage request
+ * reaches the server (BES-506).
  */
 export function resolveArtifactStorageMode(
   input: ArtifactStorageModeInput,
@@ -63,13 +62,7 @@ export function resolveArtifactStorageMode(
     return 'memory'
   }
 
-  if (input.source === 'owner') {
-    return 'persistent'
-  }
-
-  return input.source === 'public-share' && input.shareAllowed === true
-    ? 'persistent'
-    : 'memory'
+  return input.source === 'owner' ? 'persistent' : 'memory'
 }
 
 function readStatus(exception: unknown): number {

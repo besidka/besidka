@@ -821,7 +821,6 @@ describe('MCP artifact logic', () => {
       expect(share).toMatchObject({
         createdVia: 'mcp',
         clientId: CLIENT_ID,
-        storageAllowed: false,
         bridgeAllowed: false,
         pinnedVersion: null,
         userId: ownerId,
@@ -900,47 +899,6 @@ describe('MCP artifact logic', () => {
       expect(exception).toMatchObject({ status: 400 })
       expect(exception.message).toContain('Version 5 does not exist')
       expect(countRows('artifact_shares')).toBe(0)
-      expect(kv.put).not.toHaveBeenCalled()
-    })
-
-    it('does not spend the allowance when the artifact is full', async () => {
-      const artifact = await createOwned()
-
-      for (let index = 0; index < 10; index += 1) {
-        await shareMcpArtifact(context(), {
-          id: artifact.artifactId,
-          expiresInDays: 7,
-        })
-      }
-
-      kv.put.mockClear()
-
-      await expect(shareMcpArtifact(context(), {
-        id: artifact.artifactId,
-        expiresInDays: 7,
-      })).rejects.toMatchObject({ status: 409 })
-      expect(kv.put).not.toHaveBeenCalled()
-      expect(countRows('artifact_shares')).toBe(10)
-    })
-
-    it('answers a retry-after of one second when the counter write fails', async () => {
-      const artifact = await createOwned()
-
-      kv.put.mockRejectedValueOnce(new Error('KV PUT failed: 429'))
-
-      const exception = await shareMcpArtifact(context(), {
-        id: artifact.artifactId,
-        expiresInDays: 7,
-      }).catch((error) => {
-        return error
-      })
-
-      expect(exception).toMatchObject({
-        status: 429,
-        data: { retryAfter: 1 },
-      })
-      expect(exception.message).toContain('1 second')
-      expect(countRows('artifact_shares')).toBe(0)
     })
 
     it('refuses a taken-down artifact', async () => {
@@ -976,8 +934,11 @@ describe('MCP artifact logic', () => {
         return error
       })
 
-      expect(exception).toMatchObject({ status: 429 })
-      expect(exception.message).toContain('10 public artifact links a day')
+      expect(exception).toMatchObject({
+        status: 429,
+        data: { code: 'artifact_share_daily_limit' },
+      })
+      expect(exception.message).toContain('10 public links in 24 hours')
       expect(countRows('artifact_shares')).toBe(10)
 
       const strangerArtifact = await createArtifact({
@@ -995,14 +956,6 @@ describe('MCP artifact logic', () => {
         id: strangerArtifact.artifactId,
         expiresInDays: 7,
       })).resolves.toMatchObject({ shareId: expect.any(String) })
-    })
-
-    it('does not spend the daily allowance on a failed call', async () => {
-      await expect(shareMcpArtifact(context(), {
-        id: 'pub-9999',
-        expiresInDays: 7,
-      })).rejects.toMatchObject({ status: 404 })
-      expect(kv.put).not.toHaveBeenCalled()
     })
   })
 

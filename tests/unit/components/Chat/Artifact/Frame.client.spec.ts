@@ -1964,18 +1964,18 @@ describe('ChatArtifactFrame through a public link', () => {
     expect(hostContext.displayMode).toBe('fullscreen')
   })
 
-  it('saves progress through the link for a signed-in viewer with the '
-    + 'flag', async () => {
+  it('keeps memory storage through a link even when it reports saving '
+    + 'allowed', async () => {
     loggedIn.value = true
     storageFeature.value = { enabled: true, active: true, variant: null }
 
     const { connection } = await mountPublicShare()
     const { hostContext } = await hostContextOf(connection)
 
-    expect(hostContext.capabilities.storage).toBe('persistent')
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(hostContext.capabilities.storage).toBe('memory')
+    expect(fetchMock).not.toHaveBeenCalledWith(
       '/api/v1/artifacts/art_1/storage',
-      { headers: { 'x-besidka-artifact-share': SHARE_TOKEN } },
+      expect.anything(),
     )
   })
 

@@ -295,7 +295,6 @@ describe('artifact shares API', () => {
       body: {
         duration: 'never',
         pinnedVersion: null,
-        storageAllowed: false,
         bridgeAllowed: false,
         ...body,
       },
@@ -354,7 +353,6 @@ describe('artifact shares API', () => {
     it('creates a link and returns its summary and URL', async () => {
       const created = await createShare({
         duration: 'day',
-        storageAllowed: true,
       })
 
       expect(created.url).toBe(`${BASE_URL}/artifacts/${created.token}`)
@@ -368,13 +366,60 @@ describe('artifact shares API', () => {
         expiresAt: expect.any(String),
         revokedAt: null,
         takedownAt: null,
-        storageAllowed: true,
+        storageAllowed: false,
         bridgeAllowed: false,
         status: 'active',
       })
       expect(JSON.stringify(mocks.logger.set.mock.calls))
         .not.toContain(created.token)
     })
+
+    it('ignores a storageAllowed request and keeps saved progress off',
+      async () => {
+        const created = await createShare({ storageAllowed: true })
+        const [row] = await testDb.db.select().from(schema.artifactShares)
+
+        expect(row!.storageAllowed).toBe(false)
+        expect(created.share.storageAllowed).toBe(false)
+      })
+
+    it('answers 429 with a code on the eleventh link in 24 hours',
+      async () => {
+        for (let index = 0; index < 10; index++) {
+          await createShare()
+        }
+
+        mocks.sessionUserId = ownerId
+
+        const response = await call(handlers.createShare, {
+          params: { id: artifactId },
+          body: {
+            duration: 'never',
+            pinnedVersion: null,
+            bridgeAllowed: false,
+          },
+        })
+
+        expect(response.error).toMatchObject({
+          status: 429,
+          data: { code: 'artifact_share_daily_limit' },
+        })
+        expect(response.error.message).toContain('10 public links in 24 hours')
+        expect(await testDb.db.select().from(schema.artifactShares))
+          .toHaveLength(10)
+      })
+
+    it('reports saved progress as off on the public view of an old link',
+      async () => {
+        const created = await createShare()
+
+        testDb.sqlite.prepare('update artifact_shares set storage_allowed = 1')
+          .run()
+
+        await expect(readShare(created.token)).resolves.toMatchObject({
+          result: { capabilities: { storageAllowed: false } },
+        })
+      })
 
     it('refuses owner writes from a sibling site', async () => {
       const created = await createShare()
@@ -389,7 +434,6 @@ describe('artifact shares API', () => {
         body: {
           duration: 'never',
           pinnedVersion: null,
-          storageAllowed: false,
           bridgeAllowed: false,
         },
       })).resolves.toMatchObject({ error: { status: 403 } })
@@ -464,7 +508,6 @@ describe('artifact shares API', () => {
         body: {
           duration: 'never',
           pinnedVersion: null,
-          storageAllowed: false,
           bridgeAllowed: false,
         },
       })).resolves.toMatchObject({ error: { status: 404 } })
@@ -482,7 +525,6 @@ describe('artifact shares API', () => {
         body: {
           duration: 'never',
           pinnedVersion: null,
-          storageAllowed: false,
           bridgeAllowed: false,
         },
       })).resolves.toMatchObject({ error: { status: 404 } })
