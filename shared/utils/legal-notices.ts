@@ -191,6 +191,43 @@ export const LEGAL_NOTICES = [
       + 'statistics (models, tokens, estimated spend, active days).',
     ],
   },
+  {
+    id: '2026-12-google-connectors-skills',
+    documents: ['privacy-policy', 'terms-of-use'],
+    publishedAt: '2026-11-29T20:00:00Z',
+    sendFrom: '2026-11-29T20:00:00Z',
+    effectiveAt: '2027-01-02',
+    alreadyAvailable: true,
+    summary: [
+      'You can connect Google Drive to attach files you pick in Google\'s '
+      + 'file picker. With your own Google Cloud client you can also let the '
+      + 'assistant search and read your Gmail and Drive, write Gmail drafts, '
+      + 'add Calendar events without guests and create, rename and move '
+      + 'files in your Drive. Nothing is read before you connect, and '
+      + 'Besidka never sends email.',
+      'Google data goes only to the AI provider you chose for that chat, and '
+      + 'only to providers that do not train on it: DeepSeek\'s and Moonshot '
+      + 'AI\'s own services are blocked, and Gemini only on a paid key. A '
+      + 'chat keeps references to what the Google tools read, plus the '
+      + 'model\'s replies and the drafts, events and files you approved. I '
+      + 'follow Google\'s Limited Use requirements.',
+      'If you use your own Google client, the Google Cloud project, its '
+      + 'consent screen and Google\'s terms for it are your responsibility. '
+      + 'The Terms give you a license to point it at besidka.com.',
+      'When you disconnect Google, or Google stops accepting the connection, '
+      + 'I revoke it and delete the tokens and the copies of your Drive '
+      + 'files.',
+      'Connectors: you can add a remote server whose tools your chats can '
+      + 'use. I send it the tool calls your model writes only after you agree '
+      + 'on a screen that names the server, and I keep a log of the calls, '
+      + 'without their content, for 90 days.',
+      'Skills: instructions you write or import for the model to follow. '
+      + 'Their names and descriptions go to the provider of your chat, and a '
+      + 'skill\'s scripts are copied to your own Anthropic account only if '
+      + 'you allow them. Your chats can also use tools that read or change '
+      + 'your Besidka data, if you switch them on in Labs.',
+    ],
+  },
 ] as const satisfies readonly LegalNotice[]
 
 export function parseNoticeInstant(value: string): number {

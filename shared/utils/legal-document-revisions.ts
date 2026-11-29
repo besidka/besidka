@@ -11,9 +11,9 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '254fbfac5000f3cf9db7323c45ebb4591c5553f4b3829e7cb4a6305cdc244c94',
+    hash: '54663d83f6477595c65b5f08ac7b76a989341625d4f5860efe6b2f87f528ad64',
     classification: 'material',
-    noticeId: '2026-11-support-requests',
+    noticeId: '2026-12-google-connectors-skills',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
       + 'block from get_debug_info and Copy debug info, lookup by ids in D1 '
       + 'and Axiom, the chat itself only on request or with agreement, '
@@ -72,12 +72,40 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'either, so the switch text is replaced by one line saying a public '
       + 'link is view only; AI features run only in your own artifacts. The '
       + 'link limits are stated (10 active per artifact, 25 per account, 10 '
-      + 'new in 24 hours). Narrowings, no LEGAL_NOTICES entry.',
+      + 'new in 24 hours). Narrowings, no LEGAL_NOTICES entry. '
+      + 'GOOGLE (G-10, BES-299, 2026-11-29): the section Google Drive, '
+      + 'Gmail and Calendar (two ways to connect, picked-file copies under '
+      + 'the file retention setting, references-only tool results, the '
+      + '24-hour paused-reply store, the provider allow-list, the Limited '
+      + 'Use statement, other people in mail and calendars under Art. '
+      + '6(1)(f) and 14(5)(b), the own client, managing and deleting), with '
+      + 'the matching store, basis, recipient, transfer, logging, '
+      + 'retention, connected-app and account-deletion edits. Judged '
+      + 'MATERIAL under WP260 (new data source and purposes, Google as a '
+      + 'source and as recipient of writes, new stores and retention) and '
+      + 'NOT described by the notice id on this record. Announcing it is '
+      + 'the owner\'s decision in /admin/legal. After independent review: '
+      + 'Workers AI models through Cloudflare AI Gateway on the list, '
+      + 'replies and approved writes stay in the chat, the transfer gap '
+      + 'for third parties, Google Ireland or Google LLC, and the reach of '
+      + 'the Gmail and Calendar permissions; part of the same change. '
+      + 'The picked-files bullet names Google\'s file picker without '
+      + 'describing how it is shown, so it stays true if the picker moves '
+      + 'to Google\'s own page (BES-495). The own-client record also '
+      + 'keeps when the user confirmed the project is theirs (BES-478). '
+      + 'Qwen removed from the Google allow-list, owner decision '
+      + '2026-11-29.'
+      + ' NOTICE (2026-11-29): the connectors, skills, Besidka tools and '
+      + 'Google text above is described by 2026-12-google-connectors-skills, '
+      + 'approved by the owner in chat on 2026-11-29 (banner and change '
+      + 'history only, emails stay off); the earlier phrases "NOT described '
+      + 'by the notice id on this record" refer to the previous id '
+      + '2026-11-support-requests.',
   },
   'terms-of-use': {
-    hash: 'd58ed1c59e5e4e5a9c70216661c547d54d8b8e36bb9a2350e6c25051bcc2f81d',
+    hash: '72890ad7dec791582dc858af29c3a70c516541c6cc746f2551f46653f5618ec2',
     classification: 'material',
-    noticeId: '2026-11-support-requests',
+    noticeId: '2026-12-google-connectors-skills',
     note: 'Contact: support@besidka.com for help with the app, with a link '
       + 'to the Privacy Policy support section; the privacy address stays '
       + 'the single address for everything else. Body still includes the '
@@ -109,10 +137,29 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'support text). BES-506 (2026-11-29): the two switches for link '
       + 'viewers (saved progress, AI features) are gone, so the text says a '
       + 'public link is view only and the promise about visitors\' AI '
-      + 'requests is removed; narrowings, no LEGAL_NOTICES entry.',
+      + 'requests is removed; narrowings, no LEGAL_NOTICES entry. '
+      + 'GOOGLE (G-10, BES-299, 2026-11-29): a new section Google Drive, '
+      + 'Gmail and Calendar (Google\'s terms apply, the own Google client '
+      + 'and its consent screen are the user\'s responsibility, a revocable '
+      + 'permission to point it at besidka.com, no sending, no guests, no '
+      + 'delete or share, a call the user approved is the user\'s action, '
+      + 'no backup, the power to switch it off, trademarks), and edits to '
+      + 'the API key and other-people\'s-data sections. Judged MATERIAL '
+      + '(new obligations for own-client users) and NOT described by the '
+      + 'notice id on this record. Announcing it is the owner\'s decision '
+      + 'in /admin/legal. After independent review: an explicit license '
+      + 'for redirect URIs, JavaScript origins, the authorized domain and '
+      + 'the consent-screen links, the action proviso and a liability '
+      + 'item; part of the same change.'
+      + ' NOTICE (2026-11-29): the connectors, skills, Besidka tools and '
+      + 'Google text above is described by 2026-12-google-connectors-skills, '
+      + 'approved by the owner in chat on 2026-11-29 (banner and change '
+      + 'history only, emails stay off); the earlier phrases "NOT described '
+      + 'by the notice id on this record" refer to the previous id '
+      + '2026-11-support-requests.',
   },
   'cookie-policy': {
-    hash: 'edb5c547abde099c2bb023172e07c204df630c7537d7fd86f6b12543695ce2e2',
+    hash: '33fa6f3d64c993f163861f1dfbb99eed15dba37b8d7e0888b1993d88094a81fa',
     classification: 'minor',
     note: 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
@@ -129,6 +176,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'attached files for at most about 15 minutes during the Google '
       + 'Drive redirect picker, removed on return, sign-out or tab close, '
       + 'browser only; same purpose as chat_input_backup, no new cookie '
-      + 'category, purpose or recipient.',
+      + 'category, purpose or recipient. '
+      + 'GOOGLE (G-10, BES-299, 2026-11-29): one bullet under things that '
+      + 'happen off this site says that files from Google Drive are chosen '
+      + 'in Google\'s file picker, which Google runs under its own privacy '
+      + 'and cookie policies. Judged MINOR: it describes an existing '
+      + 'opt-in Google feature, like the Google sign-in line; '
+      + 'Besidka sets no new cookie or storage, and the purpose and the '
+      + 'recipient (Google) are described in the Privacy Policy, whose '
+      + 'record carries the material classification.',
   },
 } as const satisfies Record<LegalDocumentId, LegalDocumentRevision>

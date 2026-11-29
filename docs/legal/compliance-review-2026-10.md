@@ -23,7 +23,7 @@
 | 5 | Subscriptions and California ARL | Not applicable. Nothing is sold | Nothing | Revisit before any paid tier |
 | 6 | Uploads and the DMCA | Decided 2026-10-28: no agent; no safe harbor claimed; revisit only if a JDG is opened. Notice process published | New Terms section "Copyright complaints", Privacy Policy "Reports and notices about content", share defaults off, retention 12 and 24 months | None |
 | 7 | DSA | Untested argument that it does not apply. Followed voluntarily | Stopped self-labeling as an "online platform" | Counsel check |
-| 8 | AI Act Art. 50 | Partly done 2026-11-04: provider C2PA kept byte-identical, an IPTC XMP tag (model id only) added otherwise, visible badge stays; no own signature or watermark, so xAI, Qwen and unverified gateway images likely fall short (see 3.2) | Image marking module `server/utils/ai/image-provenance.ts`, called before both image paths save to R2; Terms sentences on the machine-readable mark | Decide before 2.12.2026 what to do for providers and gateway models with no C2PA or watermark (see 3.2) |
+| 8 | AI Act Art. 50 | Partly done 2026-11-04: provider C2PA kept byte-identical, an IPTC XMP tag (model id only) added otherwise, visible badge stays; no own signature or watermark, so xAI, Qwen and unverified gateway images likely fall short (see 3.2) | Image marking module `server/utils/ai/image-provenance.ts`, called before both image paths save to R2; Terms sentences on the machine-readable mark | Decided 2026-11-29 (owner delegated): keep image generation for every provider and accept the residual risk, for images, documents and chat text. No code change, no legal text change, no notice (see 3.2) |
 | 9 | TCO Regulation 2021/784 | Watch | Nothing | Keep the contact address monitored |
 | 10 | GDPR Art. 33 breach procedure | Done 2026-11-04: runbook written (`docs/legal/breach-runbook.md`) | Runbook: 72-hour clock, first-hour containment, risk table, UODO and user notices, processor notices, private breach record | Get a Profil Zaufany if not already held. Keep the breach record privately, not in this repository |
 | 11 | GDPR damages and fonts case law | Context | Nothing | None |
@@ -334,9 +334,38 @@ Nothing changes in this section.
   - Metadata can be stripped by anyone who re-saves or screenshots the image.
     User uploads are re-encoded through the IMAGES binding
     (`server/utils/images.ts`) but those are not AI output.
-- **Open owner decision before 2.12.2026.** For providers and gateway models
-  with no C2PA or watermark: keep image generation for them and accept the risk,
-  switch it off for them, or add a watermark.
+- **Decision, 2026-11-29 (option 1 of 3).** The question was what to do for
+  providers and gateway models with no C2PA or watermark: keep image generation
+  for them and accept the risk, switch it off for them, or add a watermark. The
+  owner delegated the choice under the rule "minimal effort, nothing clearly
+  violated". Chosen: keep image generation for every provider and accept the
+  residual risk above, for images, documents and chat text, with no code
+  change. Besidka's status as a "provider" under Art. 50(2) is a conservative
+  reading, not a settled one.
+  - *Verified in the code on 2026-11-29.* No path Besidka controls strips a
+    provider mark from AI output. R2 stores the marked bytes
+    (`persistFile` in `server/utils/files/persist-file.ts`) and
+    `server/routes/files/[key].get.ts` serves the raw object with
+    `Cache-Control: private, no-store`. The Drive save reads the stored object
+    and sends its bytes (`readStoredBytes` in
+    `server/utils/google/drive-save.ts`). `create_document` files are stamped
+    at render (`stampOoxml` and `stampPdf` in `packages/doc-renderer`).
+    Code-execution images go through the same marker
+    (`server/utils/code-execution/persist-container-files.ts`), as do chat
+    and generated images (`server/utils/ai/image-generation.ts`,
+    `server/utils/files/assistant-files.ts`). The only re-encode is the
+    `useImageTransform()` call in `server/api/v1/files/upload.put.ts` and
+    `server/api/v1/files/create.post.ts`, which handles user uploads, not
+    generated output.
+  - *Cloudflare edge, read-only check with the `cf` CLI on 2026-11-29.* Zone
+    `besidka.com`: Polish off, Mirage off, Image Resizing off, WebP off. With
+    `/files/*` answered `private, no-store`, no edge path strips metadata from
+    cached images.
+  - *Accepted residual risk.* xAI, Qwen and gateway images carry one unsigned
+    IPTC layer; there is no text watermark; provider PDF and Office files can
+    lack a mark; metadata is lost on re-save or screenshot.
+  - *No notice.* The Terms and the Privacy Policy already describe this
+    behavior, so there is no legal text change and no notice.
 - **Artifacts (2026-11-08, A-9; pre-check row 4).** Besidka stays the
   provider. The guidelines (para 68) put "source code" (programming, markup
   and configuration languages meant to be interpreted or executed) outside
@@ -368,8 +397,7 @@ Nothing changes in this section.
   (para 68). Rendering is format conversion (para 92; Art. 50(2) also exempts
   systems that "do not substantially alter the input data"), but the content
   is the model's output, so the file stays in scope.
-  - *What is marked.* D-2 (built on `feat/documents-spec-package`, PR #833,
-    not merged) writes the mark into every rendered file, mirroring the image
+  - *What is marked.* D-2 (merged on `main` in PR #833) writes the mark into every rendered file, mirroring the image
     tag: OOXML `docProps/custom.xml` with `Iptc4xmpExt:DigitalSourceType`
     (`trainedAlgorithmicMedia`, or the composite value) and
     `Iptc4xmpExt:AISystemUsed` (the model id only), and for PDF an
@@ -407,17 +435,24 @@ Nothing changes in this section.
   - *Art. 111(4).* Not relied on for documents: the grace plausibly covers a
     system that generated text before 2 August 2026, but no source says it
     reaches a new output type, so marking ships with the feature.
-  - *Open owner decision before 2 December 2026.* Extended to documents and
-    to chat text: assistant messages have a visible UI label but no
-    machine-readable mark, and this section covered images only. Put text and
-    documents on the same decision as the images (recommended). A visible
-    "created with AI" line in documents (para 71) is not planned.
+  - *Decision, 2026-11-29.* Extended to documents and to chat text:
+    assistant messages have a visible UI label but no machine-readable mark,
+    and this section first covered images only. Documents and chat text are on
+    the same decision as the images: accept the residual risk, no code change
+    (see "Decision, 2026-11-29" above). A visible "created with AI" line in
+    documents (para 71) is not planned.
 - **Revisit when.**
   - a provider starts or stops embedding C2PA (re-run the R2 check above);
-  - the Commission publishes further guidance, or a standard under Art. 50(7)
-    or Art. 40;
   - Besidka gains a signing certificate;
-  - a cheap Workers-compatible watermark library appears.
+  - a cheap Workers-compatible watermark library appears;
+  - the Commission publishes guidance, an Art. 50(7) code of practice appears,
+    or a standard under Art. 40 appears;
+  - anyone challenges the marking: then switch off image generation for xAI,
+    Qwen and gateway models first;
+  - a provider's code-execution PDF or Office file carries C2PA or a
+    signature (`stampPdf` and `stampOoxml` would break it);
+  - a new path re-encodes AI output;
+  - gateway passthrough is verified.
 - **What changed.** The marking module and its two call sites, the log
   attribute, the Terms sentences (recorded as `minor` in
   `shared/utils/legal-document-revisions.ts`: they describe service behavior
@@ -514,12 +549,13 @@ publish. Watch the appeal.
    the copyright-removal note.
 3. AI image marking (3.2). Partly done 2026-11-04: provider C2PA is kept
    byte-identical, otherwise Besidka adds an IPTC XMP tag (model id and
-   `trainedAlgorithmicMedia` only), and the visible badge stays. Open before
-   2.12.2026 (Regulation (EU) 2026/1744): xAI, Qwen and unverified gateway
+   `trainedAlgorithmicMedia` only), and the visible badge stays. Decided
+   2026-11-29 (owner delegated, option 1 of 3; the date that mattered was
+   2.12.2026, Regulation (EU) 2026/1744): xAI, Qwen and unverified gateway
    images carry only unsigned IPTC, likely below Art. 50(2). Keep image
-   generation for them and accept the risk, switch it off for them, or add a
-   watermark. Besidka is treated as a provider (guidelines para 11). Revisit
-   conditions are in 3.2.
+   generation for every provider and accept the risk, with no code change.
+   Besidka is treated as a provider (guidelines para 11), a conservative
+   reading. Revisit conditions are in 3.2.
 4. Art. 33 breach runbook (3.4): written 2026-11-04 (`docs/legal/breach-runbook.md`).
    Remaining: get a Profil Zaufany if not already held; keep the breach record
    privately.
@@ -531,9 +567,9 @@ publish. Watch the appeal.
 8. Extend the Cloudflare "API flood limit" rule with
    `or starts_with(http.request.uri.path, "/api/v1/shared/")` (2.2). Done
    2026-10-28 via the `cf` CLI (ruleset `http_ratelimit`, rule version 3).
-9. Documents and code execution (2026-11-11, D-9). Open: (a) Art. 50(2) for
-   documents and chat text, on the same decision as item 3 before 2.12.2026
-   (3.2); (b) decided 2026-11-11 ("Yes, add to Terms"): the Terms mirror
+9. Documents and code execution (2026-11-11, D-9). (a) Art. 50(2) for
+   documents and chat text: decided 2026-11-29 together with item 3, accept the
+   residual risk, no code change (3.2); (b) decided 2026-11-11 ("Yes, add to Terms"): the Terms mirror
    the providers' malware, denial-of-service and critical-infrastructure
    rules, with three more sentences (documents and code results are not
    reviewed by Besidka, the AI-mark paragraph extended to documents, Anthropic's
