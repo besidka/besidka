@@ -563,4 +563,83 @@ describe('profile features routes', () => {
       expect(Object.keys(optInWrite?.conflictSet ?? {})).toEqual(['optedInAt'])
     })
   })
+
+  describe('opt-in round trip for the own Google client', () => {
+    const allowGrant = { effect: 'allow', variant: null }
+    const optedInAt = new Date('2026-11-01T00:00:00Z')
+
+    function optInFor(...flags: string[]) {
+      return Object.fromEntries(flags.map((flag) => {
+        return [flag, { optedInAt, optedOutAt: null }]
+      }))
+    }
+
+    it('turns on a child opted in earlier once its parent is opted in',
+      async () => {
+        const grants = {
+          'google.drive': allowGrant,
+          'google.byo': allowGrant,
+          'google.gmail': allowGrant,
+        }
+        const before = createUserState({
+          grants,
+          optIns: optInFor('google.drive', 'google.gmail'),
+        })
+        const after = createUserState({
+          grants,
+          optIns: optInFor('google.drive', 'google.byo', 'google.gmail'),
+        })
+
+        mocks.featureContext.mockResolvedValue(createFeatureContext({
+          userState: before,
+          isAdmin: true,
+        }))
+        mocks.evaluateFeatureForEvent.mockImplementation(async (
+          _event: unknown,
+          flag: string,
+        ) => {
+          return {
+            value: true,
+            variant: null,
+            reason: 'ALLOW_GRANT',
+            flagMetadata: {},
+            active: flag === 'google.drive',
+          }
+        })
+
+        function findFeature(
+          payload: { features: Array<{ key: string }> },
+          key: string,
+        ) {
+          return payload.features.find(feature => feature.key === key)
+        }
+
+        const listedBefore = await callRoute('index.get.ts')
+
+        expect(findFeature(listedBefore, 'google.byo'))
+          .toMatchObject({ optedIn: false, active: false })
+        expect(findFeature(listedBefore, 'google.gmail'))
+          .toMatchObject({ optedIn: true, active: false })
+
+        mocks.routerParams = { flag: 'google.byo' }
+        mocks.body = { optedIn: true }
+        mocks.loadUserFeatureState.mockResolvedValue(after)
+
+        const saved = await callRoute('[flag]/opt-in.post.ts')
+
+        expect(saved).toMatchObject({ flag: 'google.byo', optedIn: true })
+
+        mocks.featureContext.mockResolvedValue(createFeatureContext({
+          userState: after,
+          isAdmin: true,
+        }))
+
+        const listedAfter = await callRoute('index.get.ts')
+
+        expect(findFeature(listedAfter, 'google.byo'))
+          .toMatchObject({ optedIn: true, active: true })
+        expect(findFeature(listedAfter, 'google.gmail'))
+          .toMatchObject({ optedIn: true, active: true })
+      })
+  })
 })

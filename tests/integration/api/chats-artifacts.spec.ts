@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream } from 'ai'
 import {
@@ -425,6 +433,12 @@ function readKindEnum(callOptions: any): string[] {
 
   return createTool?.inputSchema?.properties?.kind?.enum ?? []
 }
+
+beforeAll(async () => {
+  await import(
+    '../../../server/api/v1/chats/[slug]/index.post'
+  )
+}, 60_000)
 
 describe('artifact tools on the chat send path', () => {
   afterEach(() => {
