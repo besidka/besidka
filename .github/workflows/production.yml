@@ -103,13 +103,17 @@ jobs:
           fi
 
   unit:
-    name: Unit tests
+    name: Unit tests (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: gate
     if: ${{ !cancelled() && needs.gate.outputs.skip-tests != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -118,7 +122,7 @@ jobs:
         uses: ./.github/actions/setup
 
       - name: Run all unit tests
-        run: pnpm run test:unit
+        run: pnpm run test:unit --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Run cookie-consent module tests
         run: pnpm run test:cookie-consent
@@ -478,7 +482,7 @@ jobs:
             echo "|-------|--------|"
             echo "| Tests | $TESTS_RESULT |"
             echo "| Lint & typecheck | $STATIC_DURATION |"
-            echo "| Unit tests | $UNIT_DURATION |"
+            echo "| Unit tests (slowest shard) | $UNIT_DURATION |"
             echo "| Integration tests | $INTEGRATION_DURATION |"
             echo "| E2E tests (slowest shard) | $E2E_DURATION |"
             echo "| Nuxt build | $BUILD_DURATION |"
