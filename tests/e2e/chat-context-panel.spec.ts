@@ -217,12 +217,16 @@ test.describe('chat context panel', () => {
             bodyHeight: body.getBoundingClientRect().height,
             viewportHeight: window.innerHeight,
             listScrolls: list.scrollHeight > list.clientHeight,
+            listScrollWidth: list.scrollWidth,
+            listClientWidth: list.clientWidth,
           }
         })
       const cap = Math.max(measured.viewportHeight * 0.33, 192)
 
       expect(measured.bodyHeight).toBeLessThanOrEqual(cap + 1)
       expect(measured.listScrolls).toBe(true)
+      expect(measured.listScrollWidth)
+        .toBeLessThanOrEqual(measured.listClientWidth)
       await expect(page.getByTestId('chat-context-branch')).toBeInViewport()
 
       const widths = await page.locator(CONTEXT_PANEL).evaluate((panel) => {

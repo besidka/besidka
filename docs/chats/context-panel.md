@@ -137,6 +137,15 @@ slot 5.
     approvals; WCAG 2.1.1) without an extra tab stop on short lists. The
     body uses `v-show`, so `aria-controls` always points at a real element
     and Approvals keeps its count while collapsed.
+  - Long titles must not widen anything. The sections wrapper, section,
+    body and list all carry `min-w-0` (a flex or grid child defaults to
+    `min-width: auto`, so one `nowrap` title once made the whole panel
+    693 px wide in a 423 px column), and the list declares one
+    `minmax(0,1fr)` column: an implicit `auto` grid track sizes to its
+    longest row, and with `overflow-y: auto` (which forces `overflow-x`
+    to `auto`) the list then scrolled sideways and `truncate` never showed
+    an ellipsis. The docked e2e test checks both the panel and the open
+    list for horizontal overflow.
   - Why not daisyUI `collapse` (`<details>`, as in
     `Chat/ProjectInstructions.vue`): a `<summary>` cannot carry
     `aria-controls` the way a button can, and the panel already used the
