@@ -100,6 +100,15 @@ describe('Ui/ToolPermissions', () => {
       .exists()).toBe(false)
   })
 
+  it('insets the group warning to clear the alert icon', async () => {
+    const wrapper = await mountGroups()
+    const warning = wrapper
+      .get(testId('tool-permissions-group-warning-always-asks'))
+
+    expect(warning.classes()).toEqual(expect.arrayContaining(['pl-4', 'pr-9']))
+    expect(warning.classes()).not.toContain('px-4')
+  })
+
   it('offers only the modes the group\'s tools allow', async () => {
     const wrapper = await mountGroups()
 

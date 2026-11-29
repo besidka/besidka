@@ -4,11 +4,13 @@ import {
   LABS_DEFAULT_ICON,
   describeMissingKeyKind,
   findMissingKeyKinds,
+  findOffAncestors,
   getLabsFeatureIcon,
   getLabsSpendNote,
   getLabsStageLabel,
   getProviderIdsForKeyKind,
   groupLabsFeatures,
+  joinLabsTitles,
 } from '../../../app/utils/labs'
 
 function createFeature(overrides: Partial<LabsFeature>): LabsFeature {
@@ -93,5 +95,55 @@ describe('labs utils', () => {
     expect(findMissingKeyKinds(feature, () => 'unknown')).toEqual([])
     expect(findMissingKeyKinds(feature, () => 'missing'))
       .toEqual(['provider', 'search'])
+  })
+
+  describe('findOffAncestors', () => {
+    const chain = [
+      createFeature({ key: 'a', title: 'A' }),
+      createFeature({ key: 'b', title: 'B', parent: 'a' }),
+      createFeature({ key: 'c', title: 'C', parent: 'b' }),
+    ]
+    const [rootFeature, middleFeature, leafFeature] = chain as [
+      LabsFeature,
+      LabsFeature,
+      LabsFeature,
+    ]
+
+    it('returns the off ancestors of a multi-level chain, root first', () => {
+      const offKeys = findOffAncestors(leafFeature, chain, () => false)
+        .map(feature => feature.key)
+
+      expect(offKeys).toEqual(['a', 'b'])
+    })
+
+    it('skips ancestors that are on', () => {
+      const offKeys = findOffAncestors(leafFeature, chain, (feature) => {
+        return feature.key === 'a'
+      }).map(feature => feature.key)
+
+      expect(offKeys).toEqual(['b'])
+    })
+
+    it('stops when a parent is not in the list', () => {
+      expect(findOffAncestors(leafFeature, [leafFeature], () => false))
+        .toEqual([])
+      expect(findOffAncestors(
+        leafFeature,
+        [middleFeature, leafFeature],
+        () => false,
+      ).map(feature => feature.key)).toEqual(['b'])
+    })
+
+    it('returns nothing when every ancestor is on or there is none', () => {
+      expect(findOffAncestors(leafFeature, chain, () => true)).toEqual([])
+      expect(findOffAncestors(rootFeature, chain, () => false)).toEqual([])
+    })
+  })
+
+  it('joins titles with commas and a final and', () => {
+    expect(joinLabsTitles([])).toBe('')
+    expect(joinLabsTitles(['A'])).toBe('A')
+    expect(joinLabsTitles(['A', 'B'])).toBe('A and B')
+    expect(joinLabsTitles(['A', 'B', 'C'])).toBe('A, B and C')
   })
 })

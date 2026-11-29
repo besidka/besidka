@@ -106,6 +106,49 @@ export function groupLabsFeatures(
   return [...groups.values()]
 }
 
+/**
+ * The ancestors of a feature that are not opted in, root first. The walk
+ * stops at a parent that is not in the list.
+ */
+export function findOffAncestors(
+  feature: LabsFeature,
+  features: readonly LabsFeature[],
+  isOptedIn: (candidate: LabsFeature) => boolean,
+): LabsFeature[] {
+  const featuresByKey = new Map(features.map((candidate) => {
+    return [candidate.key, candidate]
+  }))
+  const offAncestors: LabsFeature[] = []
+  const visitedKeys = new Set<string>([feature.key])
+  let parentKey = feature.parent
+
+  while (parentKey && !visitedKeys.has(parentKey)) {
+    const parent = featuresByKey.get(parentKey)
+
+    if (!parent) {
+      break
+    }
+
+    visitedKeys.add(parentKey)
+
+    if (!isOptedIn(parent)) {
+      offAncestors.unshift(parent)
+    }
+
+    parentKey = parent.parent
+  }
+
+  return offAncestors
+}
+
+export function joinLabsTitles(titles: readonly string[]): string {
+  if (titles.length < 2) {
+    return titles[0] ?? ''
+  }
+
+  return `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}`
+}
+
 export function getProviderIdsForKeyKind(kind: FeatureKeyKind): string[] {
   const kinds = keyKindsSatisfiedBy[kind]
 
