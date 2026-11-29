@@ -55,7 +55,10 @@ note (section 21). Still open:
   user taps Allow cookies the Picker lists files and a pick imports, also in
   the installed app. The 20 s load timer used to close the Picker on that
   screen; it now only shows the standard info message and leaves the Picker
-  open (section 12.17).
+  open (section 12.17). A relaunch of the installed app took that access
+  away again, so iOS, iPadOS and Safari's WebKit now use Google's redirect
+  Picker, verified in the Simulator across a relaunch with no reconnect;
+  still open: the owner's real iPhone and macOS web app (section 12.18).
 - DECIDED (owner, 2026-11-28): no stricter injection mitigation for Always
   allow. The grant wins and users carry the risk (section 17.7).
 - A live check that Word, Excel and CSV exports work for created files
@@ -3460,12 +3463,28 @@ accounts are signed in and the hint does not settle it.
 minutes, never sent to the server). The revision is
 classified minor (no new purpose or recipient).
 
-**Rollout.** The account check has only run against fakes. Keep production
-on `iframe` until one live pick on a preview has passed (look for
-`googleDrivePick.outcome: picked` and its `accountCheck` in Axiom); with
-`auto`, a live answer that differs from the fakes would turn every WebKit
-pick into `other-account`, including macOS Safari, where the frame Picker
-works today.
+**Verified on the preview (2026-11-29, iOS Simulator, iOS 27.2, pr-1171,
+the owner's Google account connected to the preview test account):**
+
+| Run | Result |
+|---|---|
+| Safari: Google Drive, Allow access, a Doc, Insert | back on `/chats/new`, Doc attached with the Drive badge |
+| Installed app: the same | Google opens in the app's in-app browser sheet, already signed in; back full screen, draft kept, Sheet attached after the import finished (the send button stays disabled until then) |
+| Installed app: quit, relaunch, pick again, no reconnect | consent screen again with no sign-in, picker, Insert, Doc attached, draft kept |
+| Installed app: close Google's sheet with its X | back on the composer, draft kept, nothing attached |
+| The same Doc picked in Safari, then in the installed app | one Besidka copy, reused (unchanged file) |
+| The copy read from a separate signed-in session | 200, same size; no Google call |
+
+So the live account check passed for a `drive.file`-only token, and a
+relaunch of the installed app no longer breaks picking: the Picker no
+longer depends on Storage Access, and the app's own Google cookie survives
+the relaunch. After a deploy, the installed app may run the previous bundle
+first and show "The app has been updated"; until Refresh it still opens the
+frame Picker.
+
+**Rollout.** `auto` is safe to ship once the owner's own iPhone and macOS
+web app pass the same runs on the preview. Until then production can stay
+on `iframe` through `NUXT_PUBLIC_GOOGLE_PICKER_MODE`.
 
 **Not carried across the round trip:** pasted-text chips, attached
 artifacts and tool settings (the draft holds the text and the attached
@@ -3475,13 +3494,14 @@ state, leaves it unused until it expires.
 
 **NOT VERIFIED:**
 
-- what `tokeninfo` returns for a `drive.file`-only access token from a live
-  Google; if it gives no `sub`, the Drive email path decides, and a
-  connection without a stored email then answers `other-account`;
+- which branch of the account check decided the live picks (`tokeninfo`
+  `sub` or the Drive email): preview logs are not in Axiom; if `tokeninfo`
+  gives no `sub`, a connection without a stored email answers
+  `other-account`;
 - the exact `error` value Google sends on cancel (every `error` is treated
   as a cancel);
-- the redirect Picker with a web client in the installed iOS app after a
-  relaunch, and in a macOS Safari web app, end to end;
+- a real iPhone and a macOS Safari web app (the Simulator runs above
+  passed); the owner's checklist is in the PR;
 - `resourceKey`: the redirect gives none, so a link-shared file that needs a
   resource key may fail to import through the redirect Picker.
 
