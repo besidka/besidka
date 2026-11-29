@@ -344,6 +344,24 @@ describe('connected apps consent form API', () => {
       })
     })
 
+  it('accepts the https origin when Workers report the request as http',
+    async () => {
+      mocks.getRequestURL.mockReturnValue(
+        new URL(`${ORIGIN.replace('https:', 'http:')}/api/v1/x`),
+      )
+
+      const handler = await getHandler()
+      const event = createEvent(validBody())
+
+      event.context.cloudflare = { url: new URL(`${ORIGIN}/api/v1/x`) }
+
+      await handler(event)
+
+      const request = authHandler.mock.calls[0]![0] as Request
+
+      expect(new URL(request.url).origin).toBe(ORIGIN)
+    })
+
   it('strips admin:features from a crafted non-admin approval', async () => {
     const handler = await getHandler()
     const oauthQuery = signedQuery({

@@ -134,6 +134,18 @@ describe('Profile/Connectors/BesidkaRow', () => {
     expect(wrapper.get(TOGGLE).attributes('aria-busy')).toBe('false')
   })
 
+  it('gives the logo the same avatar colors as the chat message', async () => {
+    const wrapper = await mountRow()
+
+    expect(wrapper.get('[data-testid="besidka-connector-row-logo"]')
+      .classes()).toEqual(expect.arrayContaining([
+      'text-text',
+      'dark:text-base-100',
+      'bg-base-100',
+      'dark:bg-base-content/50',
+    ]))
+  })
+
   it('marks itself selected while its panel is open', async () => {
     const wrapper = await mountRow({ isSelected: true })
 

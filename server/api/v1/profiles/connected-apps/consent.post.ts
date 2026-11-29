@@ -4,7 +4,6 @@ import { verifyOAuthQueryParams } from '@better-auth/oauth-provider'
 import {
   defineEventHandler,
   getRequestHeader,
-  getRequestURL,
   readValidatedBody,
   sendRedirect,
 } from 'nuxt/server'
@@ -14,6 +13,7 @@ import type { OAuthConsentErrorCode } from '#shared/utils/oauth-consent-errors'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { keepMcpAdminScopesForAdmins } from '~~/server/utils/mcp/admin-scopes'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestOrigin } from '~~/server/utils/request-public-origin'
 
 const OAUTH_QUERY_MAX_LENGTH = 8192
 const FORM_BODY_MAX_BYTES = 16 * 1024
@@ -66,7 +66,7 @@ function assertFormBodyWithinLimit(event: RequestEvent): void {
 
 function assertSameOriginFormPost(event: RequestEvent): string {
   const origin = getRequestHeader(event, 'origin')
-  const requestOrigin = getRequestURL(event).origin
+  const requestOrigin = resolveRequestOrigin(event)
 
   if (origin !== requestOrigin) {
     throw createError({
@@ -100,7 +100,7 @@ function buildConsentRequest(
   }
 
   return new Request(
-    new URL('/api/auth/oauth2/consent', getRequestURL(event).origin),
+    new URL('/api/auth/oauth2/consent', resolveRequestOrigin(event)),
     {
       method: 'POST',
       headers,

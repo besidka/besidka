@@ -106,7 +106,12 @@ interface GooglePickerNamespace {
   DocsViewMode?: { LIST: string }
   ViewId: { DOCS: string }
   Feature: { MULTISELECT_ENABLED: string, SUPPORT_DRIVES: string }
-  Action: { PICKED: string, CANCEL: string, LOADED?: string }
+  Action: {
+    PICKED: string
+    CANCEL: string
+    LOADED?: string
+    ERROR?: string
+  }
 }
 
 interface GoogleGlobals {
@@ -531,6 +536,95 @@ export function buildPickerViews(
   return [new picker.DocsView(picker.ViewId.DOCS)]
 }
 
+const GOOGLE_PICKER_CLOSE_LABEL = 'Close Google Drive'
+const GOOGLE_PICKER_CLOSE_CLASSES = [
+  'js-google-picker-close btn btn-circle btn-sm fixed shadow-lg',
+  'right-[max(0.75rem,env(safe-area-inset-right))]',
+  'top-[max(0.75rem,env(safe-area-inset-top))]',
+  'z-[2147483647]',
+].join(' ')
+const GOOGLE_PICKER_LEFTOVER_SELECTOR = '.picker-dialog-bg, .picker-dialog'
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
+
+function buildCloseIcon(): SVGSVGElement {
+  const icon = document.createElementNS(SVG_NAMESPACE, 'svg')
+  const strokes = [
+    { x1: '3', y1: '3', x2: '13', y2: '13' },
+    { x1: '13', y1: '3', x2: '3', y2: '13' },
+  ]
+
+  icon.setAttribute('viewBox', '0 0 16 16')
+  icon.setAttribute('width', '16')
+  icon.setAttribute('height', '16')
+  icon.setAttribute('fill', 'none')
+  icon.setAttribute('stroke', 'currentColor')
+  icon.setAttribute('stroke-width', '2')
+  icon.setAttribute('stroke-linecap', 'round')
+  icon.setAttribute('aria-hidden', 'true')
+
+  for (const stroke of strokes) {
+    const line = document.createElementNS(SVG_NAMESPACE, 'line')
+
+    for (const [name, value] of Object.entries(stroke)) {
+      line.setAttribute(name, value)
+    }
+
+    icon.appendChild(line)
+  }
+
+  return icon
+}
+
+function mountCloseButton(onClose: () => void): () => void {
+  const button = document.createElement('button')
+
+  button.type = 'button'
+  button.className = GOOGLE_PICKER_CLOSE_CLASSES
+  button.setAttribute('aria-label', GOOGLE_PICKER_CLOSE_LABEL)
+  button.title = GOOGLE_PICKER_CLOSE_LABEL
+  button.dataset.testid = 'google-picker-close'
+  button.appendChild(buildCloseIcon())
+  button.addEventListener('click', onClose)
+  document.body.appendChild(button)
+
+  return () => {
+    button.removeEventListener('click', onClose)
+    button.remove()
+  }
+}
+
+function listenForEscape(onEscape: () => void): () => void {
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.isComposing) {
+      return
+    }
+
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    onEscape()
+  }
+
+  document.addEventListener('keydown', onKeydown, true)
+
+  return () => {
+    document.removeEventListener('keydown', onKeydown, true)
+  }
+}
+
+function listPickerNodes(): Element[] {
+  return Array.from(
+    document.body.querySelectorAll(GOOGLE_PICKER_LEFTOVER_SELECTOR),
+  )
+}
+
+function removeLeftoverPickerNodes(nodesBeforeOpen: ReadonlySet<Element>) {
+  for (const node of listPickerNodes()) {
+    if (!nodesBeforeOpen.has(node)) {
+      node.remove()
+    }
+  }
+}
+
 function showPicker(
   token: PickerToken,
   maxItems: number,
@@ -552,6 +646,8 @@ function showPicker(
     let instance: PickerLike | null = null
     let timer: ReturnType<typeof setTimeout> | null = null
     let isSettled = false
+    let removeCloseControls: (() => void) | null = null
+    let pickerNodesBeforeOpen: Set<Element> | null = null
 
     function finish(result: GooglePickerResult) {
       if (isSettled) {
@@ -574,6 +670,13 @@ function showPicker(
       }
 
       instance = null
+
+      removeCloseControls?.()
+      removeCloseControls = null
+
+      if (pickerNodesBeforeOpen) {
+        removeLeftoverPickerNodes(pickerNodesBeforeOpen)
+      }
 
       if (!isDisposed) {
         returnFocusToToolsButton()
@@ -668,6 +771,20 @@ function showPicker(
           return
         }
 
+        if (
+          picker.Action.ERROR !== undefined
+          && response.action === picker.Action.ERROR
+        ) {
+          finish(toFailure(
+            'failed',
+            'Google Drive could not be opened',
+            'Google\'s file picker reported an error. Try again, or '
+            + 'reconnect Google Drive on the Connectors page.',
+          ))
+
+          return
+        }
+
         if (response.action === picker.Action.PICKED) {
           finish(collectPickedItems(response))
         }
@@ -683,7 +800,35 @@ function showPicker(
         + 'it allows content embedded from Google.',
       ),
     )
-    instance.setVisible(true)
+    pickerNodesBeforeOpen = new Set(listPickerNodes())
+
+    try {
+      instance.setVisible(true)
+    } catch {
+      finish(toFailure(
+        'failed',
+        'Google\'s file picker could not be opened',
+        'Reload the page and try again.',
+      ))
+
+      return
+    }
+
+    if (isSettled) {
+      return
+    }
+
+    const removeCloseButton = mountCloseButton(() => {
+      finish({ status: 'canceled' })
+    })
+    const removeEscapeListener = listenForEscape(() => {
+      finish({ status: 'canceled' })
+    })
+
+    removeCloseControls = () => {
+      removeCloseButton()
+      removeEscapeListener()
+    }
   })
 }
 

@@ -38,6 +38,19 @@ describe('Chat/Reasoning/StepIcon', () => {
     }
   })
 
+  it('gives the Besidka mark the avatar colors so its eyes stay visible',
+    async () => {
+      const wrapper = await mountIcon({ kind: 'besidka' })
+      const mark = wrapper.get('[data-testid="reasoning-step-icon-besidka"]')
+
+      expect(mark.classes()).toEqual(expect.arrayContaining([
+        'text-text',
+        'dark:text-base-100',
+        'bg-base-100',
+        'dark:bg-base-content/50',
+      ]))
+    })
+
   it('loads a connector icon only from the Besidka route, never remote', async () => {
     const wrapper = await mountIcon({
       kind: 'connector',

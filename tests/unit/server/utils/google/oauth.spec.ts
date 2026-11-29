@@ -45,13 +45,25 @@ function authorizationUrl(overrides: {
 }
 
 describe('Google connection scopes', () => {
-  it('asks for drive.file, openid and email only on Besidka\'s client', () => {
+  it('asks for drive.file and the identity scopes, profile included, on '
+    + 'Besidka\'s client', () => {
     expect(getConnectionScopes('besidka').sort()).toEqual([
       GOOGLE_SCOPES.driveFile,
       GOOGLE_SCOPES.openid,
       GOOGLE_SCOPES.email,
+      GOOGLE_SCOPES.profile,
     ].sort())
-    expect(getConnectionScopes('besidka')).not.toContain(GOOGLE_SCOPES.profile)
+  })
+
+  it('asks for the profile scope itself, never relying on an earlier grant '
+    + 'that a revoke removes', () => {
+    expect(getConnectionScopes('besidka')).toContain(GOOGLE_SCOPES.profile)
+    expect(GOOGLE_CONNECTION_REQUIRED_SCOPES.besidka)
+      .toEqual([GOOGLE_SCOPES.driveFile])
+  })
+
+  it('keeps the profile scope off the own client', () => {
+    expect(getConnectionScopes('byo')).not.toContain(GOOGLE_SCOPES.profile)
   })
 
   it('refuses a grant without drive.file', () => {

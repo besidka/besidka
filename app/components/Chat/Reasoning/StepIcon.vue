@@ -11,10 +11,13 @@
       :provider-id="icon.providerId"
       class="size-full"
     />
-    <SvgoFavicon
+    <span
       v-else-if="icon.kind === 'besidka'"
-      class="size-full"
-    />
+      class="grid size-full place-items-center rounded-full bg-base-100 dark:bg-base-content/50 text-text dark:text-base-100"
+      data-testid="reasoning-step-icon-besidka"
+    >
+      <SvgoFavicon class="size-2.5" />
+    </span>
     <template v-else-if="icon.kind === 'connector'">
       <img
         v-if="!hasImageFailed"
