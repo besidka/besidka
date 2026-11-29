@@ -4131,6 +4131,25 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
+        /^(app\/utils\/standalone-viewport\.ts|app\/plugins\/standalone-viewport-heal\.client\.ts)$/,
+      tests: [
+        'tests/unit/utils/standalone-viewport.spec.ts',
+        'tests/unit/plugins/standalone-viewport-heal.client.spec.ts',
+      ],
+    },
+    {
+      pattern:
+        /^(app\/app\.vue|app\/assets\/css\/main\.css)$/,
+      tests: [
+        'tests/unit/config/app-shell-height.spec.ts',
+      ],
+    },
+    {
+      pattern: /^app\/app\.vue$/,
+      tests: SPACER_SUITES,
+    },
+    {
+      pattern:
         /^(app\/composables\/visual-viewport-inset\.ts|app\/composables\/keyboard-inset-root\.ts)$/,
       tests: [
         'tests/unit/composables/visual-viewport-inset.spec.ts',
