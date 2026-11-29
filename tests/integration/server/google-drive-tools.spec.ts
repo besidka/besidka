@@ -45,7 +45,7 @@ const mocks = vi.hoisted(() => ({
   useDbCalls: 0,
   tokenCalls: 0,
   logged: [] as unknown[],
-  byoGate: 'allowed' as 'allowed' | 'not-admin' | 'flag-off',
+  byoGate: 'allowed' as 'allowed' | 'not-eligible' | 'flag-off',
 }))
 
 vi.mock('~~/server/utils/google/byo-access', async (importOriginal) => {
@@ -2284,7 +2284,7 @@ describe('Google Drive tools', () => {
       const file = await seedFile({ externalId: null, text: 'Hello Drive' })
       const tools = await buildOwnClientTools()
 
-      mocks.byoGate = 'not-admin'
+      mocks.byoGate = 'not-eligible'
 
       expect(await rejectionOf(
         runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { fileId: file.id }, tools),

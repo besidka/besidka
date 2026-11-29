@@ -157,7 +157,7 @@ describe('resolveGoogleToolClients', () => {
       expect(mocks.checkGoogleByoAccess).not.toHaveBeenCalled()
     })
 
-  it.each(['not-admin', 'flag-off'] as const)(
+  it.each(['not-eligible', 'flag-off'] as const)(
     'keeps Besidka\'s client when the gate answers %s',
     async (verdict) => {
       mocks.checkGoogleByoAccess.mockResolvedValue(verdict)

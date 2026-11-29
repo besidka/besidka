@@ -90,9 +90,9 @@ async function canSeeByoMode(context: McpGoogleContext): Promise<boolean> {
  * The status of the user's Google connections, one entry per client mode,
  * built field by field so the Google account's email and subject, the
  * connection id and everything stored for tokens or the client can never
- * reach the result. Besidka's mode is always listed. The owner's own client
- * is listed only for a caller who passes the same admin and `google.byo`
- * gate as the app, and a gate that cannot be checked hides it; no other
+ * reach the result. Besidka's mode is always listed. The user's own client
+ * is listed only for a caller who passes the same `google.byo` gate as the
+ * app, and a gate that cannot be checked hides it; no other
  * caller can tell that the mode exists. A `revoked` row (a disconnect whose
  * cleanup is still running) reads as not connected.
  */
@@ -120,9 +120,9 @@ export async function listMcpGoogleConnections(
 /**
  * Disconnects one client mode through the function the app's disconnect
  * route calls, so the revoke at Google, the cleanup of the copies and the
- * logging are identical. Like the route it needs no flag and no admin role:
- * ending access only ever removes it, so a former admin can still end the
- * owner's own connection. A mode with nothing to disconnect, including the
+ * logging are identical. Like the route it needs no flag and no gate:
+ * ending access only ever removes it, so a user who lost the flag can still
+ * end their own connection. A mode with nothing to disconnect, including the
  * owner's mode for a caller who never had it, answers the same 404.
  */
 export async function disconnectMcpGoogle(

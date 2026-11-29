@@ -6,7 +6,9 @@ import {
   GOOGLE_DRIVE_CREATE_FOLDER_TOOL_NAME,
   GOOGLE_DRIVE_LIST_FOLDER_TOOL_NAME,
   GOOGLE_DRIVE_MOVE_TOOL_NAME,
+  GOOGLE_DRIVE_READ_FOUND_TOOL_NAME,
   GOOGLE_DRIVE_RENAME_TOOL_NAME,
+  GOOGLE_DRIVE_SEARCH_TOOL_NAME,
   GOOGLE_DRIVE_WRITE_TOOL_NAMES,
 } from '#shared/utils/google-drive-tools'
 import { readDriveWriteApprovalView } from '#shared/utils/google-drive-write'
@@ -408,20 +410,38 @@ describe('Google Drive folder tools on the owner\'s own client', () => {
       }
     })
 
-    it('never offers them to a non-admin whose flags were granted',
-      async () => {
-        await seedGoogleByoAccess(testDb.db, otherUserId, {
-          admin: false,
-          grant: true,
-          gmail: false,
-        })
-        await seedConnection({ owner: otherUserId })
-
-        const built = await candidates({ owner: otherUserId })
-
-        expect(built.entries.size).toBe(0)
-        expect(drive.fetch).not.toHaveBeenCalled()
+    it('offers them to a non-admin whose flags were granted', async () => {
+      await seedGoogleByoAccess(testDb.db, otherUserId, {
+        admin: false,
+        grant: true,
+        gmail: false,
       })
+      await seedConnection({ owner: otherUserId })
+
+      const built = await candidates({ owner: otherUserId })
+
+      const expected = [
+        ...GOOGLE_DRIVE_WRITE_TOOL_NAMES,
+        GOOGLE_DRIVE_SEARCH_TOOL_NAME,
+        GOOGLE_DRIVE_READ_FOUND_TOOL_NAME,
+      ].sort()
+
+      expect([...built.entries.keys()].sort()).toEqual(expected)
+      expect(Object.keys(built.tools).sort()).toEqual(expected)
+    })
+
+    it('never offers them to a non-admin without the flags', async () => {
+      await seedGoogleByoAccess(testDb.db, otherUserId, {
+        admin: false,
+        gmail: false,
+      })
+      await seedConnection({ owner: otherUserId })
+
+      const built = await candidates({ owner: otherUserId })
+
+      expect(built.entries.size).toBe(0)
+      expect(drive.fetch).not.toHaveBeenCalled()
+    })
 
     it('refuses a list input with both or neither of folderId and query',
       async () => {

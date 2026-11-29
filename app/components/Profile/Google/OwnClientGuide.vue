@@ -28,11 +28,40 @@
         data-testid="google-byo-guide-content"
       >
         <ol data-testid="google-byo-guide-steps">
-          <li>
-            <strong>Create or choose a Google Cloud project.</strong>
-            Use a project of your own. The console opens the project it
-            used last, so check that the project picker at the top shows
-            the project you created before you open the links below.
+          <li data-testid="google-byo-guide-project">
+            <strong>Create a Google Cloud project.</strong>
+            Recommended: a project in Personal mode, for a client only you
+            use. Google says Personal mode apps do not require OAuth app
+            verification, are not subject to the OAuth user cap or the 7-day
+            test user token expiration, and do not display the unverified
+            app screen. Only the Google account that created the app can sign
+            in, and a Personal project cannot be switched to External or
+            Internal later. Create the project and the client through the
+            Personal mode page.
+            <NuxtLink
+              :to="GOOGLE_CLOUD_CONSOLE_LINKS.personalMode.url"
+              class="link"
+              target="_blank"
+              rel="noopener"
+              data-testid="google-byo-guide-personal-link"
+            >
+              {{ GOOGLE_CLOUD_CONSOLE_LINKS.personalMode.label }}
+            </NuxtLink>
+            and
+            <NuxtLink
+              :to="GOOGLE_PERSONAL_MODE_HELP_URL"
+              class="link"
+              target="_blank"
+              rel="noopener"
+              data-testid="google-byo-guide-personal-help-link"
+            >
+              Google's help page
+            </NuxtLink>.
+            If a few people you know should use the client too, create an
+            External project instead and follow the External path in step 3.
+            The console opens the project it used last, so check that the
+            project picker at the top shows the project you created before
+            you open the links below.
             <NuxtLink
               :to="GOOGLE_CLOUD_CONSOLE_LINKS.createProject.url"
               class="link"
@@ -41,6 +70,7 @@
             >
               {{ GOOGLE_CLOUD_CONSOLE_LINKS.createProject.label }}
             </NuxtLink>
+            (External)
           </li>
           <li>
             <strong>Turn on the APIs you will use.</strong>
@@ -68,28 +98,80 @@
           </li>
           <li>
             <strong>Set up the consent screen.</strong>
-            Give the app a name that shows it is yours, for example
+            Name the app so the consent screen shows that it is yours and
+            that it is for Besidka, for example
             "Your name's client for Besidka". Use your own email as the
             support email. Google's Branding page also asks for a developer
-            contact email: use your own again. Set the audience to
-            External. For an external app in production, Google asks for an
-            application home page and a privacy policy link on the Branding
-            page. For a personal setup, a link to any page you control is
-            enough. Then choose how long the access lasts.
+            contact email: use your own again. Then choose how the access
+            works.
             <ul data-testid="google-byo-guide-audience-choice">
+              <li data-testid="google-byo-guide-personal">
+                <strong>Recommended: Personal mode.</strong>
+                The Personal mode page from step 1 creates the project and
+                the client for you and has no audience to choose, nothing to
+                publish and no test users. Only your own Google account can
+                authorize the client; any other account fails with
+                <code class="[overflow-wrap:anywhere]">client_user_mismatch</code>.
+                Skip the External details below and go on with step 4.
+              </li>
               <li data-testid="google-byo-guide-publish">
-                <strong>Recommended: publish the app.</strong>
-                On the Audience page press Publish app, so the status is
-                "In production". This ends the 7-day expiry of the access.
-                The app stays unverified, so Google still shows the "Google
-                hasn't verified this app" warning. That is expected for
-                your own client.
+                <strong>Alternative: External, publish the app.</strong>
+                For an External project, set the audience to External. On the
+                Audience page press Publish app, so the status is "In
+                production". This ends the 7-day expiry of Testing. The app
+                stays unverified, so Google still shows the "Google hasn't
+                verified this app" warning, and the cap for unverified apps
+                applies. That is expected for your own client.
               </li>
               <li data-testid="google-byo-guide-testing">
-                <strong>Alternative: stay in Testing.</strong>
+                <strong>Alternative: External, stay in Testing.</strong>
                 Add your own Google account as a test user on the Audience
                 page. In Testing, Google ends the access every 7 days, and
                 you connect again each time.
+              </li>
+            </ul>
+            For an External app in production, Google asks for an
+            application home page, a privacy policy link and a terms of
+            service link on the Branding page. Enter these addresses; the
+            Terms of Use grant the license that lets you point your own
+            client at Besidka.
+            <ul data-testid="google-byo-guide-branding-links">
+              <li>
+                Application home page:
+                <code class="[overflow-wrap:anywhere]">{{ site.origin }}</code>
+              </li>
+              <li>
+                Privacy policy link:
+                <code class="[overflow-wrap:anywhere]">{{
+                  site.origin
+                }}/privacy-policy</code>
+              </li>
+              <li>
+                Terms of service link:
+                <code class="[overflow-wrap:anywhere]">{{
+                  site.origin
+                }}/terms-of-use</code>
+              </li>
+              <li data-testid="google-byo-guide-authorized-domain">
+                <template v-if="site.authorizedDomain">
+                  Authorized domains: add
+                  <code class="[overflow-wrap:anywhere]">{{
+                    site.authorizedDomain
+                  }}</code>
+                  (Google requires every domain used in the project to be
+                  registered as an authorized domain). You do not need to
+                  verify it in Search Console unless you submit the app for
+                  Google's verification.
+                </template>
+                <template v-else>
+                  Authorized domains: a preview address cannot be registered
+                  as an authorized domain. Set up your client on the
+                  production host
+                  <code class="[overflow-wrap:anywhere]">{{
+                    GOOGLE_BYO_GUIDE_DEFAULT_ORIGIN
+                  }}</code>
+                  instead.
+                </template>
               </li>
             </ul>
             <ul>
@@ -102,8 +184,8 @@
                 >
                   {{ GOOGLE_CLOUD_CONSOLE_LINKS.branding.label }}
                 </NuxtLink>
-                for the name, the two emails, the home page and the privacy
-                policy link
+                for the name, the two emails, the home page, the privacy
+                policy and terms links and the authorized domain
               </li>
               <li>
                 <NuxtLink
@@ -171,7 +253,8 @@
             >
               {{ GOOGLE_CLOUD_CONSOLE_LINKS.clients.label }}
             </NuxtLink>
-            and create a client of type "Web application". Under
+            and create a client of type "Web application" (the Personal mode
+            page can create it for you). Under
             authorized redirect URIs, add the address shown below this
             guide, exactly as it is shown. Its path is
             <code class="[overflow-wrap:anywhere]">{{
@@ -206,18 +289,19 @@
           </li>
         </ol>
         <p data-testid="google-byo-guide-warning">
-          Google shows a "Google hasn't verified this app" warning. That is
-          expected for your own client. Continue only on your own account.
-          If you stayed in Testing, Google ends the access every 7 days.
-          When that happens, connect again:
+          In Personal mode Google shows no unverified app screen. On an
+          External project Google shows a "Google hasn't verified this app"
+          warning. That is expected for your own client. Continue only on
+          your own account. If you stayed in Testing, Google ends the access
+          every 7 days. When that happens, connect again:
           <template v-if="reduced">
             use the Connectors page.
           </template>
           <template v-else>
             press Reconnect on this card.
           </template>
-          Publishing the app on the Audience page (step 3) ends the 7-day
-          expiry. The app stays unverified.
+          Publishing an External app on the Audience page (step 3) ends the
+          7-day expiry. The app stays unverified.
         </p>
         <h4>If something fails</h4>
         <ul data-testid="google-byo-guide-failures">
@@ -276,18 +360,27 @@
 import { GOOGLE_BYO_CALLBACK_PATH } from '#shared/utils/google-byo'
 import {
   GOOGLE_BYO_GUIDE_APIS,
+  GOOGLE_BYO_GUIDE_DEFAULT_ORIGIN,
   GOOGLE_BYO_GUIDE_SIGN_IN_SCOPES,
   GOOGLE_BYO_GUIDE_SUMMARY,
   GOOGLE_CLOUD_CONSOLE_LINKS,
+  GOOGLE_PERSONAL_MODE_HELP_URL,
   getGoogleByoGuideScopeGroups,
+  getGoogleByoGuideSite,
 } from '#shared/utils/google-byo-guide'
+import type { GoogleByoGuideSite } from '#shared/utils/google-byo-guide'
 import { GOOGLE_CONNECTORS_PATH } from '#shared/utils/google-connectors'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   reduced?: boolean
+  siteOrigin?: string | null
 }>(), {
   reduced: false,
+  siteOrigin: null,
 })
 
+const site = computed<GoogleByoGuideSite>(() => {
+  return getGoogleByoGuideSite(props.siteOrigin)
+})
 const scopeGroups = getGoogleByoGuideScopeGroups()
 </script>

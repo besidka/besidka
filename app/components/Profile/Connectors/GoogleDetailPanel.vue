@@ -418,7 +418,6 @@ const { data, status, refresh, entries } = useGoogleEntries()
 const actions = useGoogleEntryActions()
 const { isBusy, announcement } = actions
 const permissions = useGoogleToolPermissions()
-const isAdmin = useIsAdmin()
 const ownClientFeature = useFeature('google.byo')
 const isInfoOpen = shallowRef<boolean>(false)
 const isDriveWriteSelected = shallowRef<boolean>(false)
@@ -437,12 +436,12 @@ const infoText = computed<string>(() => {
     : base
 })
 
-const isOwnClientOwner = computed<boolean>(() => {
+const canManageOwnClient = computed<boolean>(() => {
   return data.value?.byo?.canManage === true
 })
 
 const isOwnClientAvailable = computed<boolean>(() => {
-  return isAdmin.value && ownClientFeature.value.enabled
+  return ownClientFeature.value.enabled
 })
 
 const isOwnClientActive = computed<boolean>(() => {
@@ -455,7 +454,7 @@ const toolGroups = computed<ToolGroup[]>(() => {
   }
 
   const tools = getGoogleServiceTools(entry.value.service).filter((tool) => {
-    return tool.client === 'besidka' || isOwnClientOwner.value
+    return tool.client === 'besidka' || canManageOwnClient.value
   })
 
   return [

@@ -33,15 +33,15 @@ const bodySchema = z.object({
 })
 
 /**
- * Starts connecting Google with the owner's own OAuth client and returns
- * Google's consent URL. Admin and `google.byo` only. The body names
+ * Starts connecting Google with the user's own OAuth client and returns
+ * Google's consent URL. `google.byo` gate only. The body names
  * capabilities (`drive-read`, `drive-write`, `gmail-read`, `gmail-compose`,
  * `calendar`), never scope strings; the server maps them through the scope
  * map. `drive-write` is refused with a 400 unless `drive-read` is in the
  * union of the requested and the already granted capabilities. The
  * redirect URI is this request's public origin plus
  * `/api/v1/google/byo/callback`. The `calendar` capability is refused with a
- * 403 unless `google.calendar` is also active for the owner (the flag and
+ * 403 unless `google.calendar` is also active for the user (the flag and
  * its Labs opt-in), and while it is not active the two Calendar scopes are
  * left out of the request even when the stored grant holds them, so they are
  * never requested without it.

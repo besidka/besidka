@@ -134,7 +134,7 @@ describe('listMcpGoogleConnections', () => {
     }])
   })
 
-  it('lists both modes for an admin who passes the owner gate', async () => {
+  it('lists both modes for a user who passes the own-client gate', async () => {
     mocks.isGoogleByoAllowed.mockResolvedValue(true)
     mockRecords({
       besidka: buildRecord(),
@@ -163,7 +163,7 @@ describe('listMcpGoogleConnections', () => {
     })
   })
 
-  it('lists the owner mode as not connected for an admin without a row',
+  it('lists the own mode as not connected for a user without a row',
     async () => {
       mocks.isGoogleByoAllowed.mockResolvedValue(true)
       mockRecords({ besidka: buildRecord() })
@@ -179,7 +179,7 @@ describe('listMcpGoogleConnections', () => {
       })
     })
 
-  it('hides the owner mode from a caller who fails the gate, even with a '
+  it('hides the own mode from a caller who fails the gate, even with a '
     + 'stored connection, and never reads its row', async () => {
     mockRecords({
       besidka: buildRecord(),
@@ -198,7 +198,7 @@ describe('listMcpGoogleConnections', () => {
     )
   })
 
-  it('hides the owner mode when the gate cannot be checked', async () => {
+  it('hides the own mode when the gate cannot be checked', async () => {
     mocks.isGoogleByoAllowed.mockRejectedValue(new Error('kv down'))
     mockRecords({ byo: buildRecord({ clientMode: 'byo' }) })
 
@@ -301,8 +301,8 @@ describe('disconnectMcpGoogle', () => {
       })
     })
 
-  it('does not check the owner gate, so a former admin can disconnect the '
-    + 'owner\'s mode', async () => {
+  it('does not check the own-client gate, so a user who lost it can '
+    + 'disconnect the own mode', async () => {
     mocks.isGoogleByoAllowed.mockResolvedValue(false)
 
     await expect(disconnectMcpGoogle(context, { clientMode: 'byo' }))

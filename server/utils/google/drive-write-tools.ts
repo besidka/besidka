@@ -716,9 +716,9 @@ function summarizeFolderName(item: KnownGoogleItem | undefined): string | null {
  * ("BYO"), with their approval entries: list one folder or find folders by
  * name (a read) and create one folder (a write). Both need `drive` and
  * `drive.readonly` on the stored `byo` connection. Every call takes a fresh
- * token from `getGoogleAccessToken` for the `byo` mode, which runs the admin
- * gate again, and shares one chain and one count with the other Google tools
- * through the send guard.
+ * token from `getGoogleAccessToken` for the `byo` mode, which runs the
+ * `google.byo` gate again, and shares one chain and one count with the other
+ * Google tools through the send guard.
  *
  * Folder names are written by other people, so they are cleaned and put only
  * inside the untrusted frame; the references that reach D1 hold an id, a

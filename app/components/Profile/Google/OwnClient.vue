@@ -53,10 +53,24 @@
       class="text-sm text-base-content/70"
       data-testid="google-byo-explainer"
     >
-      This is for the owner of this Besidka instance. You connect Google
-      through an OAuth client from your own Google Cloud project. That
-      project, its consent screen and its verification status are your
-      responsibility.
+      You connect Google through an OAuth client from your own Google Cloud
+      project. You set that project up, and Google's terms apply to you for
+      it. The consent screen and its verification status are your
+      responsibility. The sections "Google Drive, Gmail and Calendar" of the
+      <NuxtLink
+        to="/privacy-policy#google-drive-gmail-and-calendar"
+        class="link"
+        data-testid="google-byo-privacy-link"
+      >
+        Privacy Policy</NuxtLink>
+      and the
+      <NuxtLink
+        to="/terms-of-use#google-drive-gmail-and-calendar"
+        class="link"
+        data-testid="google-byo-terms-link"
+      >
+        Terms of Use</NuxtLink>
+      describe what Besidka does with it.
     </p>
     <template v-if="byo.canManage">
       <p
@@ -163,6 +177,40 @@
               enter both values to replace them.
             </p>
           </UiFormLabel>
+          <label
+            class="flex items-start gap-2 text-sm"
+            data-testid="google-byo-acknowledge-label"
+          >
+            <input
+              v-model="isAcknowledged"
+              type="checkbox"
+              class="checkbox checkbox-sm mt-0.5"
+              :disabled="isBusy"
+              data-testid="google-byo-acknowledge"
+            >
+            <span>
+              This Google Cloud project is mine. Only I use it (and at most a
+              few people I know), and I accepted Google's
+              <NuxtLink
+                :to="GOOGLE_API_TERMS_URL"
+                class="link"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="google-byo-acknowledge-terms-link"
+              >
+                API Terms of Service</NuxtLink>
+              and the
+              <NuxtLink
+                :to="GOOGLE_API_USER_DATA_POLICY_URL"
+                class="link"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="google-byo-acknowledge-policy-link"
+              >
+                API Services User Data Policy</NuxtLink>
+              for it.
+            </span>
+          </label>
           <div
             v-if="saveError"
             role="alert"
@@ -205,10 +253,10 @@
     <template v-else>
       <p
         class="text-sm text-base-content/70"
-        data-testid="google-byo-not-owner"
+        data-testid="google-byo-not-available"
       >
-        Only the instance owner can use this client. You can still remove
-        what is left of it.
+        Your own Google client is not available for your account. You can
+        still remove what is left of it.
       </p>
       <div
         v-if="byo.hasClient"
@@ -406,6 +454,7 @@
     <ProfileGoogleOwnClientGuide
       v-if="byo.canManage"
       :reduced="reduced"
+      :site-origin="guideSiteOrigin"
     />
   </section>
 </template>
@@ -413,6 +462,8 @@
 <script setup lang="ts">
 import { parseError } from 'evlog'
 import {
+  GOOGLE_API_TERMS_URL,
+  GOOGLE_API_USER_DATA_POLICY_URL,
   GOOGLE_BYO_RESULT_QUERY_KEY,
   isGoogleOAuthClientId,
   isGoogleOAuthClientSecret,
@@ -538,6 +589,7 @@ const announcement = shallowRef<string>('')
 const saveError = shallowRef<string>('')
 const clientId = shallowRef<string>('')
 const clientSecret = shallowRef<string>('')
+const isAcknowledged = shallowRef<boolean>(false)
 const selectedCapabilities = ref<GoogleByoCapability[]>([])
 const heading = useTemplateRef<HTMLElement>('heading')
 
@@ -555,6 +607,20 @@ const isCalendarActive = computed<boolean>(() => {
 
 const byo = computed<GoogleByoConnectionStatus | null>(() => {
   return data.value?.byo ?? null
+})
+
+const guideSiteOrigin = computed<string | null>(() => {
+  const redirectUri = byo.value?.redirectUri
+
+  if (!redirectUri) {
+    return null
+  }
+
+  try {
+    return new URL(redirectUri).origin
+  } catch {
+    return null
+  }
 })
 
 const connection = computed<GoogleConnectionSummary | null>(() => {
@@ -683,6 +749,7 @@ const connectButtonLabel = computed<string>(() => {
 const canSaveClient = computed<boolean>(() => {
   return isGoogleOAuthClientId(clientId.value.trim())
     && isGoogleOAuthClientSecret(clientSecret.value.trim())
+    && isAcknowledged.value
 })
 
 const showsConnectionControls = computed<boolean>(() => {
@@ -740,7 +807,8 @@ async function copyRedirectUri() {
 async function saveClient() {
   if (!canSaveClient.value) {
     saveError.value = 'Enter a client id ending in '
-      + '.apps.googleusercontent.com and its client secret.'
+      + '.apps.googleusercontent.com, its client secret, and confirm that '
+      + 'the project is yours.'
 
     return
   }
@@ -754,11 +822,13 @@ async function saveClient() {
       body: {
         clientId: clientId.value.trim(),
         clientSecret: clientSecret.value.trim(),
+        acknowledged: true,
       },
     })
 
     clientId.value = ''
     clientSecret.value = ''
+    isAcknowledged.value = false
     await refresh()
     await refreshGoogleToolPermissions()
     useSuccessMessage(

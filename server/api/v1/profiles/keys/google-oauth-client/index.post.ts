@@ -12,6 +12,7 @@ import { requireGoogleByoAccess } from '~~/server/utils/google/byo-access'
 import {
   hasStoredGoogleByoClient,
   isGoogleByoClientChange,
+  resolveGoogleByoAcknowledgedAt,
   saveGoogleByoClient,
 } from '~~/server/utils/google/byo-client'
 import { isBesidkaGoogleClientId } from '~~/server/utils/google/client'
@@ -22,7 +23,20 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 const bodySchema = z.object({
   clientId: z.string().trim().max(GOOGLE_OAUTH_CLIENT_ID_MAX_LENGTH),
   clientSecret: z.string().trim().max(GOOGLE_OAUTH_CLIENT_SECRET_MAX_LENGTH),
+  acknowledged: z.boolean().optional(),
 })
+
+function acknowledgementRequired() {
+  return createError({
+    message: 'Confirm that the Google Cloud project is yours',
+    status: 400,
+    why: 'Saving your own client needs your confirmation that the project '
+      + 'is yours, that only you (and at most a few people you know) use it, '
+      + 'and that you accepted Google\'s API Terms of Service and API '
+      + 'Services User Data Policy for it',
+    fix: 'Tick the confirmation on the form and save again',
+  })
+}
 
 function invalidClientId() {
   return createError({
@@ -55,15 +69,19 @@ function besidkaClientRefused() {
 }
 
 /**
- * Saves or replaces the owner's own Google OAuth client (admin and
- * `google.byo` only) as one encrypted `keys` row of the
+ * Saves or replaces the user's own Google OAuth client (`google.byo`
+ * gate only) as one encrypted `keys` row of the
  * `google-oauth-client` kind. Besidka's own sign-in or Drive client is
  * refused. The secret is write-only: the answer only says it was saved.
  * Saving a different client id or a different secret first ends the
  * connection made with the old client (revoke, tokens cleared, Always allow
  * grants back to Needs approval); so does saving a client while no client
  * is stored but an own-client connection row is left; saving the same pair
- * again changes nothing. Neither value is logged or echoed in an error.
+ * again keeps the connection and the original acknowledgement time. The
+ * body must carry `acknowledged: true` (the user's confirmation that the
+ * Google Cloud project is theirs and that they accepted Google's API terms);
+ * the time of the confirmation is stored in the same encrypted value, and a
+ * new pair gets a new time. Neither value is logged or echoed in an error.
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireGoogleByoAccess(event, {
@@ -71,6 +89,10 @@ export default defineEventHandler(async (event) => {
     rateLimit: 'write',
   })
   const body = await readConnectorBody(event, bodySchema)
+
+  if (body.acknowledged !== true) {
+    throw acknowledgementRequired()
+  }
 
   if (!isGoogleOAuthClientId(body.clientId)) {
     throw invalidClientId()
@@ -90,6 +112,12 @@ export default defineEventHandler(async (event) => {
     clientId: body.clientId,
     clientSecret: body.clientSecret,
   }
+  const acknowledgedAt = await resolveGoogleByoAcknowledgedAt(
+    db,
+    userId,
+    credentials,
+    new Date().toISOString(),
+  )
   const isChange = await isGoogleByoClientChange(db, userId, credentials)
   const hasConnectionWithoutClient = !isChange
     && !await hasStoredGoogleByoClient(db, userId)
@@ -107,7 +135,7 @@ export default defineEventHandler(async (event) => {
     connectionEnded = disconnection.disconnected
   }
 
-  await saveGoogleByoClient(db, userId, credentials)
+  await saveGoogleByoClient(db, userId, credentials, acknowledgedAt)
 
   logger.set({
     attributes: {

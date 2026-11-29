@@ -573,6 +573,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/mcp/tools/list-google-connections.spec.ts',
     'tests/unit/server/mcp/tools/disconnect-google.spec.ts',
     'tests/unit/server/utils/mcp/private/google.spec.ts',
+    'tests/integration/api/google-byo-kill-switch.spec.ts',
     'tests/unit/server/utils/besidka-tools/google-connections.spec.ts',
     'tests/unit/server/utils/mcp/private-access.spec.ts',
     'tests/unit/server/utils/mcp/tool-scopes.spec.ts',
@@ -1704,6 +1705,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/google/oauth.spec.ts',
     'tests/unit/server/utils/google/token-boundary.spec.ts',
     'tests/integration/api/google-byo.spec.ts',
+    'tests/integration/api/google-byo-kill-switch.spec.ts',
+    'tests/integration/server/google-byo-sweep.spec.ts',
     'tests/integration/api/google-connections.spec.ts',
     'tests/integration/server/google-tokens.spec.ts',
     'tests/integration/server/google-access-ended.spec.ts',
@@ -1893,6 +1896,7 @@ export function getAffectedTests(changedFiles) {
   const googleToolPermissionsTests = [
     'tests/unit/server/utils/google/tool-permissions.spec.ts',
     'tests/unit/server/utils/google/tool-client.spec.ts',
+    'tests/integration/api/google-byo-kill-switch.spec.ts',
     'tests/integration/server/google-drive-tools.spec.ts',
     'tests/integration/server/google-tokens.spec.ts',
     'tests/integration/api/chats-tool-approval-grants.spec.ts',
@@ -2263,6 +2267,7 @@ export function getAffectedTests(changedFiles) {
 
   const googleGmailToolsTests = [
     'tests/unit/server/utils/google/execution-id.spec.ts',
+    'tests/integration/api/google-byo-kill-switch.spec.ts',
     'tests/unit/server/utils/tool-approval/google-always-allow.spec.ts',
     'tests/unit/server/utils/google/drive-found-read.spec.ts',
     'tests/unit/server/utils/google/gmail-message.spec.ts',
@@ -2318,6 +2323,7 @@ export function getAffectedTests(changedFiles) {
 
   const googleCalendarToolsTests = [
     'tests/unit/server/utils/google/execution-id.spec.ts',
+    'tests/integration/api/google-byo-kill-switch.spec.ts',
     'tests/unit/server/utils/tool-approval/google-always-allow.spec.ts',
     'tests/unit/utils/google-calendar-event.spec.ts',
     'tests/unit/utils/google-calendar-step.spec.ts',
@@ -2356,6 +2362,7 @@ export function getAffectedTests(changedFiles) {
 
   const googleDriveWriteTests = [
     'tests/unit/server/utils/google/execution-id.spec.ts',
+    'tests/integration/api/google-byo-kill-switch.spec.ts',
     'tests/unit/server/utils/tool-approval/google-always-allow.spec.ts',
     'tests/unit/server/utils/tool-approval/google-run-gate.spec.ts',
     'tests/unit/utils/google-drive-write.spec.ts',
@@ -2921,6 +2928,7 @@ export function getAffectedTests(changedFiles) {
 
   const googleFileDownloadTests = [
     'tests/integration/api/google-created-file-download.spec.ts',
+    'tests/integration/api/google-byo-kill-switch.spec.ts',
     'tests/unit/server/utils/google/created-file-download.spec.ts',
     'tests/unit/utils/google-file-download.spec.ts',
     'tests/unit/utils/google-created-file.spec.ts',

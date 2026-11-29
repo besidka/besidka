@@ -590,21 +590,34 @@ describe('Gmail and Drive search tools on the owner\'s own client', () => {
       expect(Object.keys(built.tools)).toEqual([])
     })
 
-    it('never offers them to a non-admin whose flags were granted',
-      async () => {
-        await seedGoogleByoAccess(testDb.db, otherUserId, {
-          admin: false,
-          grant: true,
-        })
-        await seedConnection({ owner: otherUserId })
-
-        const built = await candidates({ owner: otherUserId })
-
-        expect(built.entries.size).toBe(0)
-        expect(apis.fetch).not.toHaveBeenCalled()
+    it('offers them to a non-admin whose flags were granted', async () => {
+      await seedGoogleByoAccess(testDb.db, otherUserId, {
+        admin: false,
+        grant: true,
       })
+      await seedConnection({ owner: otherUserId })
 
-    it('never offers them to an admin who did not opt in', async () => {
+      const built = await candidates({ owner: otherUserId })
+
+      expect([...built.entries.keys()].sort()).toEqual(
+        [...GOOGLE_BYO_TOOL_NAMES].sort(),
+      )
+      expect(Object.keys(built.tools).sort()).toEqual(
+        [...GOOGLE_BYO_TOOL_NAMES].sort(),
+      )
+    })
+
+    it('never offers them to a non-admin without the flags', async () => {
+      await seedGoogleByoAccess(testDb.db, otherUserId, { admin: false })
+      await seedConnection({ owner: otherUserId })
+
+      const built = await candidates({ owner: otherUserId })
+
+      expect(built.entries.size).toBe(0)
+      expect(apis.fetch).not.toHaveBeenCalled()
+    })
+
+    it('never offers them to a user who did not opt in', async () => {
       await seedGoogleByoAccess(testDb.db, otherUserId, {
         admin: true,
         optIn: false,
@@ -1428,7 +1441,7 @@ describe('Gmail and Drive search tools on the owner\'s own client', () => {
       expect(apis.fetch).not.toHaveBeenCalled()
     })
 
-    it('answers a missing scope and a lost admin gate with fixed sentences',
+    it('answers a missing scope and a lost gate with fixed sentences',
       async () => {
         const built = await tools()
 

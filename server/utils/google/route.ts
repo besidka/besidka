@@ -17,9 +17,11 @@ export const GOOGLE_DRIVE_IMPORTS_PER_MINUTE = 10
 export const GOOGLE_DRIVE_SAVES_PER_MINUTE = 10
 export const GOOGLE_DRIVE_LINKS_PER_MINUTE = 20
 export const GOOGLE_CALLBACK_FAILURE_KEY_PREFIX = 'google:callback-failures:'
+export const GOOGLE_CALLBACKS_PER_WINDOW = 20
 
 const RATE_LIMIT_WINDOW_SECONDS = 60
 const HOUR_RATE_LIMIT_WINDOW_SECONDS = 60 * 60
+const CALLBACK_RATE_LIMIT_WINDOW_SECONDS = 10 * 60
 const RATE_LIMIT_UNAVAILABLE_RETRY_SECONDS = 60
 
 export type GoogleRateLimitBucket
@@ -30,6 +32,7 @@ export type GoogleRateLimitBucket
     | 'link'
     | 'save'
     | 'download'
+    | 'callback'
     | 'permission'
     | 'chat-service'
     | 'none'
@@ -75,6 +78,11 @@ const RATE_LIMIT_BUCKETS: Readonly<Record<
     max: GOOGLE_FILE_DOWNLOADS_PER_HOUR,
     windowSeconds: HOUR_RATE_LIMIT_WINDOW_SECONDS,
   },
+  'callback': {
+    prefix: 'google-callback-rate-limit',
+    max: GOOGLE_CALLBACKS_PER_WINDOW,
+    windowSeconds: CALLBACK_RATE_LIMIT_WINDOW_SECONDS,
+  },
 }
 
 function tooManyRequests(
@@ -86,14 +94,18 @@ function tooManyRequests(
   event.res.headers.set('Retry-After', String(retryAfterSeconds))
 
   const isHourly = windowSeconds === HOUR_RATE_LIMIT_WINDOW_SECONDS
+  const isLongWindow = windowSeconds > RATE_LIMIT_WINDOW_SECONDS
 
   return createError({
     message: 'Too many Google requests',
     status: 429,
     why: isHourly
       ? `At most ${max} Google downloads are allowed per hour`
-      : `At most ${max} Google connection requests are allowed per minute`,
-    fix: isHourly
+      : isLongWindow
+        ? `At most ${max} Google connection callbacks are allowed per `
+        + `${windowSeconds / 60} minutes`
+        : `At most ${max} Google connection requests are allowed per minute`,
+    fix: isLongWindow
       ? 'Try again later'
       : 'Wait a moment before retrying',
   })
@@ -173,10 +185,12 @@ function assertNotCrossSiteRead(event: RequestEvent): void {
  * single-use state bound to the user protects instead), a session, the
  * `google.drive` flag active for this user (enabled and opted in) unless
  * `feature: false`, the `authorize` check when given (the bring-your-own
- * routes pass the admin and `google.byo` gate), then the per-user rate
- * limit. Disconnect and the status read pass `feature: false`: a user who
- * is connected must always be able to see and end the connection, even
- * after the flag is turned off or they opt out. Returns the user id.
+ * routes pass the verified email and `google.byo` gate), then the per-user rate
+ * limit (before the `authorize` check with `rateLimitFirst`, so a route whose
+ * gate reads D1 counts a caller first). Disconnect and the status read pass
+ * `feature: false`: a user who is connected must always be able to see and
+ * end the connection, even after the flag is turned off or they opt out.
+ * Returns the user id.
  */
 export async function requireGoogleAccess(
   event: RequestEvent,
@@ -185,6 +199,7 @@ export async function requireGoogleAccess(
     rateLimit: GoogleRateLimitBucket
     feature?: boolean
     navigation?: boolean
+    rateLimitFirst?: boolean
     authorize?: (userId: number) => Promise<void>
   },
 ): Promise<number> {
@@ -206,12 +221,18 @@ export async function requireGoogleAccess(
 
   const userId = parseInt(session.user.id)
 
+  const bucket = options.rateLimit
+
+  if (bucket !== 'none' && options.rateLimitFirst) {
+    await enforceGoogleRateLimit(event, userId, bucket)
+  }
+
   if (options.authorize) {
     await options.authorize(userId)
   }
 
-  if (options.rateLimit !== 'none') {
-    await enforceGoogleRateLimit(event, userId, options.rateLimit)
+  if (bucket !== 'none' && !options.rateLimitFirst) {
+    await enforceGoogleRateLimit(event, userId, bucket)
   }
 
   useRequestLogger(event).set({ userId })

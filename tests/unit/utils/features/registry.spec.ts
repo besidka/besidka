@@ -137,12 +137,16 @@ describe('feature registry', () => {
     expect(FEATURE_REGISTRY['google.calendar'].available).toBe(true)
   })
 
-  it('lists the own-client, Gmail and Calendar flags in Labs for admins only',
+  it('lists the own-client flags for anyone who has them, off by default',
     () => {
-      expect(FEATURE_REGISTRY['google.byo'].adminOnly).toBe(true)
-      expect(FEATURE_REGISTRY['google.gmail'].adminOnly).toBe(true)
-      expect(FEATURE_REGISTRY['google.calendar'].adminOnly).toBe(true)
-      expect(FEATURE_REGISTRY['google.drive'].adminOnly).toBeUndefined()
+      const keys = ['google.byo', 'google.gmail', 'google.calendar'] as const
+
+      for (const key of keys) {
+        expect(FEATURE_REGISTRY[key].adminOnly, key).toBeUndefined()
+        expect(FEATURE_REGISTRY[key].stage, key).toBe('internal')
+        expect(FEATURE_REGISTRY[key].default, key).toBe(false)
+        expect(FEATURE_REGISTRY[key].optIn, key).toBe('required')
+      }
     })
 
   it('declares the Google flags after their parents', () => {

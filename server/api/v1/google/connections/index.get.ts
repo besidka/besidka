@@ -57,7 +57,7 @@ async function canManageByo(
 
 /**
  * The bring-your-own part of the status: `null` unless the user passes the
- * admin and `google.byo` gate or still holds a stored client or a
+ * `google.byo` gate or still holds a stored client or a
  * bring-your-own connection. Only a user who passes the gate gets the
  * redirect URI to register. Everyone else gets exactly enough to remove
  * what is left (`canManage: false`, whether a client is saved, the

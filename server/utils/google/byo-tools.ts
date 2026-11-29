@@ -907,9 +907,9 @@ function asRawText(value: unknown, key: string): string | null {
  * stored `byo` connection grants are built: `gmail.readonly` for the search
  * and the thread read, `gmail.compose` for the draft, `drive.readonly` for
  * Drive search and the read of a found file. Every call takes a fresh token
- * from `getGoogleAccessToken` for the `byo` mode, which runs the admin gate
- * again (with `google.gmail` for a Gmail tool), and shares one chain and
- * one count with the Drive tools through the send guard.
+ * from `getGoogleAccessToken` for the `byo` mode, which runs the
+ * `google.byo` gate again (with `google.gmail` for a Gmail tool), and shares
+ * one chain and one count with the Drive tools through the send guard.
  *
  * Mail and shared files are hostile input: every byte of them is cleaned
  * and put only inside the untrusted frame, the references that reach D1

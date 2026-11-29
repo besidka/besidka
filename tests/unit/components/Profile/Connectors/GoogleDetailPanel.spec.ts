@@ -50,12 +50,8 @@ const permissionError = ref<unknown>(null)
 const permissionUnavailable = ref<boolean>(false)
 const permissionAnnouncement = ref<string>('')
 const ownDriveClient = ref<GoogleOwnDriveClientReason>('not-available')
-const isAdmin = ref<boolean>(false)
 const ownClientFeature = ref({ enabled: false, active: false, variant: null })
 
-mockNuxtImport('useIsAdmin', () => {
-  return () => computed(() => isAdmin.value)
-})
 mockNuxtImport('useFeature', () => {
   return () => computed(() => ownClientFeature.value)
 })
@@ -192,8 +188,11 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
   beforeEach(() => {
     statusData.value = null
     loadStatus.value = 'success'
-    isAdmin.value = false
-    ownClientFeature.value = { enabled: false, active: false, variant: null }
+    ownClientFeature.value = {
+      enabled: false,
+      active: false,
+      variant: null,
+    }
     announcement.value = ''
     isBusy.value = false
 
@@ -471,8 +470,7 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         return link.attributes('href') ?? link.attributes('to')
       }
 
-      it('points an admin to Labs while the own client is off', async () => {
-        isAdmin.value = true
+      it('points a user to Labs while the own client is off', async () => {
         ownClientFeature.value = { enabled: true, active: false, variant: null }
         setStatus()
 
@@ -486,8 +484,7 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         expect(wrapper.find(keysLink).exists()).toBe(false)
       })
 
-      it('points an admin to API Keys once the own client is on', async () => {
-        isAdmin.value = true
+      it('points a user to API Keys once the own client is on', async () => {
         ownClientFeature.value = { enabled: true, active: true, variant: null }
         setStatus({}, {})
 
@@ -501,18 +498,22 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         expect(wrapper.find(labsLink).exists()).toBe(false)
       })
 
-      it('is hidden from a user who is not an admin', async () => {
-        ownClientFeature.value = { enabled: true, active: false, variant: null }
-        setStatus()
+      it('is hidden from a user who does not have the own client flag',
+        async () => {
+          ownClientFeature.value = {
+            enabled: false,
+            active: false,
+            variant: null,
+          }
+          setStatus()
 
-        const wrapper = await mountPanel('google-drive')
+          const wrapper = await mountPanel('google-drive')
 
-        expect(wrapper.find(note).exists()).toBe(false)
-        expect(wrapper.find(labsLink).exists()).toBe(false)
-      })
+          expect(wrapper.find(note).exists()).toBe(false)
+          expect(wrapper.find(labsLink).exists()).toBe(false)
+        })
 
       it('is hidden while the own client flag is not enabled', async () => {
-        isAdmin.value = true
         setStatus()
 
         const wrapper = await mountPanel('google-drive')
@@ -521,7 +522,6 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
       })
 
       it('names the missing condition for the picked-file tools', async () => {
-        isAdmin.value = true
         ownClientFeature.value = { enabled: true, active: true, variant: null }
         setStatus({}, {})
 
@@ -552,7 +552,6 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
 
       it('shows no reason line when the own client runs the tools or is not '
         + 'available', async () => {
-        isAdmin.value = true
         ownClientFeature.value = { enabled: true, active: true, variant: null }
         setStatus({}, {})
 
@@ -568,21 +567,25 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         }
       })
 
-      it('shows no reason line to a user who is not an admin', async () => {
-        ownClientFeature.value = { enabled: true, active: false, variant: null }
-        ownDriveClient.value = 'other-account'
-        setStatus()
+      it('shows no reason line to a user who does not have the own client flag',
+        async () => {
+          ownClientFeature.value = {
+            enabled: false,
+            active: false,
+            variant: null,
+          }
+          ownDriveClient.value = 'other-account'
+          setStatus()
 
-        const wrapper = await mountPanel('google-drive')
+          const wrapper = await mountPanel('google-drive')
 
-        expect(wrapper.find(
-          '[data-testid="google-detail-always-allow-reason"]',
-        ).exists()).toBe(false)
-      })
+          expect(wrapper.find(
+            '[data-testid="google-detail-always-allow-reason"]',
+          ).exists()).toBe(false)
+        })
 
       it('is hidden when every listed tool can be set to Always allow',
         async () => {
-          isAdmin.value = true
           ownClientFeature.value = {
             enabled: true,
             active: true,
@@ -913,9 +916,8 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         .toBe('/profile/keys?tab=google')
     })
 
-    it('tells an admin to turn on the own client in Labs for the Drive '
+    it('tells a user to turn on the own client in Labs for the Drive '
       + 'search', async () => {
-      isAdmin.value = true
       ownClientFeature.value = { enabled: true, active: false, variant: null }
       setStatus()
 
@@ -932,7 +934,7 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         .toBe('/profile/labs')
     })
 
-    it('keeps the Add client label when the owner can manage the client',
+    it('keeps the Add client label when the user can manage the client',
       async () => {
         setStatus({}, { hasClient: false })
 
@@ -942,15 +944,20 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
           .text()).toBe('Add client')
       })
 
-    it('has no Labs hint for a user who is not an admin', async () => {
-      ownClientFeature.value = { enabled: true, active: false, variant: null }
-      setStatus()
+    it('has no Labs hint for a user who does not have the own client flag',
+      async () => {
+        ownClientFeature.value = {
+          enabled: false,
+          active: false,
+          variant: null,
+        }
+        setStatus()
 
-      const wrapper = await mountPanel('google-drive')
+        const wrapper = await mountPanel('google-drive')
 
-      expect(wrapper.find('[data-testid="google-detail-own-client"]').exists())
-        .toBe(false)
-    })
+        expect(wrapper.find('[data-testid="google-detail-own-client"]').exists())
+          .toBe(false)
+      })
 
     it('says in the info note that Besidka never changes a Google file '
       + 'without Change files access', async () => {

@@ -57,7 +57,7 @@ async function readClientMode(event: RequestEvent): Promise<GoogleClientMode> {
  * owner's own client with `{ clientMode: 'byo' }`. Revokes the grant at
  * Google (best effort; revoking needs no client secret), clears the tokens
  * and runs the access-ended cleanup before answering. Needs a session and
- * the same-origin guard but no flag and no admin role: ending access only
+ * the same-origin guard but no flag and no gate: ending access only
  * ever removes it, so a user can always end a connection. `revoked` is
  * false when Google did not confirm the revoke; `filesPending` is true
  * when the deletion of Google file copies could not finish and the hourly

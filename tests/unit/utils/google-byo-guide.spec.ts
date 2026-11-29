@@ -6,11 +6,39 @@ import {
   GOOGLE_BYO_GUIDE_SUMMARY,
   GOOGLE_CLOUD_CONSOLE_LINKS,
   getGoogleByoGuideScopeGroups,
+  getGoogleByoGuideSite,
 } from '#shared/utils/google-byo-guide'
 import { GOOGLE_SCOPES } from '#shared/utils/google-scopes'
 import { GOOGLE_CONNECTION_SCOPES } from '~~/server/utils/google/client'
 
 describe('google-byo-guide', () => {
+  it.each([
+    ['https://besidka.com', 'https://besidka.com', 'besidka.com'],
+    ['https://www.besidka.com', 'https://www.besidka.com', 'besidka.com'],
+    ['http://localhost:3000', 'http://localhost:3000', 'localhost'],
+    [
+      'https://pr-12-besidka.chernenko.workers.dev',
+      'https://pr-12-besidka.chernenko.workers.dev',
+      null,
+    ],
+    ['http://127.0.0.1:3000', 'http://127.0.0.1:3000', null],
+  ])('derives the shown site from %s', (origin, expectedOrigin, domain) => {
+    expect(getGoogleByoGuideSite(origin)).toEqual({
+      origin: expectedOrigin,
+      authorizedDomain: domain,
+    })
+  })
+
+  it.each([null, undefined, '', 'not a url', 'javascript:alert(1)'])(
+    'falls back to the production host for %s without throwing',
+    (origin) => {
+      expect(getGoogleByoGuideSite(origin)).toEqual({
+        origin: 'https://besidka.com',
+        authorizedDomain: 'besidka.com',
+      })
+    },
+  )
+
   it('lists the sign-in scopes the own client always asks for', () => {
     expect([...GOOGLE_BYO_GUIDE_SIGN_IN_SCOPES].sort())
       .toEqual([...GOOGLE_CONNECTION_SCOPES.byo].sort())
