@@ -44,6 +44,9 @@ CI/CD workflows for building, testing, and deploying Besidka to Cloudflare Worke
 │      ├─ deploy job (main only, after all of the above)           │
 │      │   Migrates the DBs and deploys main's own build           │
 │      │                                                           │
+│      ├─ auth-smoke job (after deploy, auth-smoke.yml)            │
+│      │   Social start + callback, OAuth metadata, smoke sign-in  │
+│      │                                                           │
 │      ├─ indexnow job (after deploy)                              │
 │      │   No-op without INDEXNOW_KEY; else submits changed pages  │
 │      │                                                           │
@@ -66,6 +69,24 @@ CI/CD workflows for building, testing, and deploying Besidka to Cloudflare Worke
 ```
 
 ## Workflows
+
+### `auth-smoke.yml` - Sign-in smoke on a live host
+
+Runs `scripts/ci/auth-smoke.mjs` against `https://besidka.com`: after every
+production deploy (called from `production.yml`, a failure marks the deploy
+run red), every day at 06:17 UTC, and by hand with any `base-url`. It checks
+the Google and GitHub sign-in start (provider URL, exact https `redirect_uri`,
+`state`, S256 PKCE), that a callback with a made-up `state` redirects to the
+error page on the https host (an http redirect there is the BES-489 failure),
+that both OAuth metadata documents list only https endpoints on the host, and,
+once the `AUTH_SMOKE_EMAIL`, `AUTH_SMOKE_PASSWORD` and `AUTH_SMOKE_TOKEN`
+secrets exist, a full email and password sign-in, `get-session` and sign-out
+with the synthetic smoke account. The credentials are only sent to
+`https://besidka.com`; a run with another `base-url` skips the sign-in check.
+Set the repository variable `AUTH_SMOKE_REQUIRE_SIGN_IN=true` once the
+secrets are in place, so a missing secret fails instead of skipping. See
+`docs/auth-security.md`, "Sign-in safety net".
+
 
 ### `preview-build.yml` - PR Build & Test
 
