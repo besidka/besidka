@@ -1454,6 +1454,12 @@ describe('useGooglePicker', () => {
       return document.body.querySelector<HTMLElement>(HINT_SELECTOR)
     }
 
+    function findHide() {
+      return document.body.querySelector<HTMLButtonElement>(
+        '[data-testid="google-picker-installed-app-hint-hide"]',
+      )
+    }
+
     function findClose() {
       return document.body.querySelector<HTMLButtonElement>(
         '[data-testid="google-picker-close"]',
@@ -1496,16 +1502,82 @@ describe('useGooglePicker', () => {
 
       expect(hint).not.toBeNull()
       expect(hint!.parentElement).toBe(document.body)
-      expect(hint!.getAttribute('role')).toBe('note')
+      expect(hint!.getAttribute('role')).toBe('status')
       expect(hint!.classList.contains('js-google-picker-installed-app-hint'))
         .toBe(true)
       expect(hint!.textContent).toContain('Safari')
       expect(hint!.textContent).toContain('besidka.com')
       expect(findClose()).not.toBeNull()
+      expect(findHide()!.textContent).toBe('Hide')
+      expect(hint!.contains(findHide())).toBe(true)
       expect(document.body.querySelectorAll(HINT_SELECTOR)).toHaveLength(1)
 
       pickerCallback({ action: 'cancel' })
       await pending
+    })
+
+    it('hides only the hint with Hide and keeps the picker open', async () => {
+      stubInstalledApp()
+
+      const { pick, isPicking } = await loadComposable()
+      const pending = pick()
+      const onSettled = vi.fn()
+
+      pending.then(onSettled)
+      await finishScriptLoad()
+      findHide()!.click()
+      await settle()
+
+      expect(findHint()).toBeNull()
+      expect(findHide()).toBeNull()
+      expect(findClose()).not.toBeNull()
+      expect(onSettled).not.toHaveBeenCalled()
+      expect(isPicking.value).toBe(true)
+      expect(picker.dispose).not.toHaveBeenCalled()
+
+      pickerCallback({ action: 'cancel' })
+
+      expect(await pending).toEqual({ status: 'canceled' })
+      expect(findClose()).toBeNull()
+    })
+
+    it('still answers installed-app after Hide when the close button is '
+      + 'clicked', async () => {
+      stubInstalledApp()
+
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await finishScriptLoad()
+      findHide()!.click()
+      findClose()!.click()
+
+      expect(await pending).toMatchObject({
+        status: 'error',
+        code: 'installed-app',
+      })
+      expect(findHint()).toBeNull()
+      expect(findClose()).toBeNull()
+    })
+
+    it('still answers installed-app after Hide when the picker never '
+      + 'opens', async () => {
+      stubInstalledApp()
+      vi.useFakeTimers()
+
+      const { pick } = await loadComposable()
+      const pending = pick()
+
+      await vi.advanceTimersByTimeAsync(0)
+      await finishScriptLoad()
+      findHide()!.click()
+      await vi.advanceTimersByTimeAsync(GOOGLE_PICKER_LOAD_TIMEOUT_MS)
+
+      expect(await pending).toMatchObject({
+        status: 'error',
+        code: 'installed-app',
+      })
+      expect(findHint()).toBeNull()
     })
 
     it('answers installed-app and removes the hint when the close button '

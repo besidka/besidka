@@ -545,14 +545,19 @@ const GOOGLE_PICKER_CLOSE_CLASSES = [
   'z-[2147483647]',
 ].join(' ')
 const GOOGLE_PICKER_INSTALLED_APP_HINT_CLASSES = [
-  'js-google-picker-installed-app-hint fixed rounded-box border',
-  'border-base-300 bg-base-100 p-3 text-xs leading-snug text-base-content',
+  'js-google-picker-installed-app-hint fixed flex items-center gap-2',
+  'rounded-box border border-base-300 bg-base-100 p-3 text-xs',
+  'leading-snug text-base-content',
   'shadow-lg',
   'left-[max(0.75rem,env(safe-area-inset-left))]',
   'right-[max(0.75rem,env(safe-area-inset-right))]',
   'bottom-[max(0.75rem,env(safe-area-inset-bottom))]',
   'z-[2147483647]',
 ].join(' ')
+const GOOGLE_PICKER_INSTALLED_APP_HINT_TEXT_CLASSES = 'min-w-0 flex-1'
+const GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_CLASSES
+  = 'btn btn-ghost btn-sm min-h-11 shrink-0'
+const GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_LABEL = 'Hide'
 const GOOGLE_PICKER_INSTALLED_APP_HINT = 'Google says it can\'t access your '
   + 'account? The installed app can\'t share your Google sign-in. Close '
   + 'this, pick the files in Safari at besidka.com, and attach them here '
@@ -615,16 +620,30 @@ function mountCloseButton(onClose: () => void): () => void {
 
 function mountInstalledAppHint(): () => void {
   const hint = document.createElement('div')
+  const text = document.createElement('p')
+  const hideButton = document.createElement('button')
 
   hint.className = GOOGLE_PICKER_INSTALLED_APP_HINT_CLASSES
-  hint.setAttribute('role', 'note')
+  hint.setAttribute('role', 'status')
   hint.dataset.testid = 'google-picker-installed-app-hint'
-  hint.textContent = GOOGLE_PICKER_INSTALLED_APP_HINT
-  document.body.appendChild(hint)
+  text.className = GOOGLE_PICKER_INSTALLED_APP_HINT_TEXT_CLASSES
+  text.textContent = GOOGLE_PICKER_INSTALLED_APP_HINT
+  hideButton.type = 'button'
+  hideButton.className = GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_CLASSES
+  hideButton.textContent = GOOGLE_PICKER_INSTALLED_APP_HINT_HIDE_LABEL
+  hideButton.dataset.testid = 'google-picker-installed-app-hint-hide'
+  hint.appendChild(text)
+  hint.appendChild(hideButton)
 
-  return () => {
+  function hide() {
+    hideButton.removeEventListener('click', hide)
     hint.remove()
   }
+
+  hideButton.addEventListener('click', hide)
+  document.body.appendChild(hint)
+
+  return hide
 }
 
 function toInstalledAppFailure(): GooglePickerResult {
@@ -897,11 +916,11 @@ function showPicker(
  * is how a missing Google sign-in in this browser shows, a Drive refusal,
  * an idle timeout) so the caller decides what to tell the user. In the
  * installed iPhone app, where WebKit gives Google's frame no Google session
- * (inferred, not documented), a hint bar stays on screen with the close
- * button, and both the close button and the 20 s load timer answer
- * `installed-app` instead of a plain cancel or `not-signed-in`; the caller
- * shows it as information, because the user may only have closed a working
- * picker. Escape and Google's own Cancel stay a cancel.
+ * (inferred, not documented), a hint bar the user can hide stays on screen
+ * with the close button, and both the close button and the 20 s load timer
+ * answer `installed-app` instead of a plain cancel or `not-signed-in`; the
+ * caller shows it as information, because the user may only have closed a
+ * working picker. Escape and Google's own Cancel stay a cancel.
  */
 export function useGooglePicker() {
   const isPicking = shallowRef<boolean>(false)

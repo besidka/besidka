@@ -3214,9 +3214,12 @@ device in standalone display mode), `showPicker` does two extra things:
 
 - It mounts a hint bar with the close button and the same lifetime: fixed at
   the bottom, above Google's nodes (`z-[2147483647]`), clear of the safe
-  areas and of the close button at the top, `role="note"`,
+  areas and of the close button at the top, `role="status"` so screen readers
+  announce it,
   `js-google-picker-installed-app-hint`, built with `createElement` and
-  `textContent`. Text: "Google says it can't access your account? The
+  `textContent`. It is dismissible with Hide so it never blocks Google's own
+  buttons; Hide removes only the bar, and the picker and the close button
+  stay. Text: "Google says it can't access your account? The
   installed app can't share your Google sign-in. Close this, pick the files in
   Safari at besidka.com, and attach them here from Files." Every way out of
   the Picker removes it.
