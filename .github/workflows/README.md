@@ -107,7 +107,7 @@ The jobs form a parallel graph instead of one long serial job:
 
 ```
 gate ─┬─ static ───────────────────────────────┐
-      ├─ unit ─────────────────────────────────┤
+      ├─ unit (shards 1/3 to 3/3) ─────────────┤
       ├─ integration ──────────────────────────┼─ summary
       └─ build ─── e2e (shards 1/6 to 6/6) ───┘
 ```
@@ -123,10 +123,15 @@ gate ─┬─ static ───────────────────�
    --porcelain -- .drizzle` is not empty, that is, when the Drizzle schema
    changed without a committed migration. The error points at the D1 migration
    safety rules (review the SQL for `DROP TABLE`)
-3. `unit` and `integration` run the full suites on every PR (`pnpm run
-   test:unit`, `pnpm run test:cookie-consent`, `pnpm run test:integration`).
-   The affected-test selection (`scripts/test-affected*.mjs`) is no longer
-   part of CI; it only drives the local hooks and `pnpm run test:affected`
+3. `unit` and `integration` run the full suites on every PR. `unit` is three
+   parallel shards named `Unit tests (i/3)` (`pnpm run test:unit
+   --shard=i/3`, which vitest splits by a hash of the spec path across both
+   the node and the nuxt project; each shard also runs `pnpm run
+   test:cookie-consent`, which takes about 4 seconds). `integration` stays one
+   job (`pnpm run test:integration`): it runs next to `build` and finishes
+   about when `build` does, so sharding it would not shorten the run. The
+   affected-test selection (`scripts/test-affected*.mjs`) is no longer part of
+   CI; it only drives the local hooks and `pnpm run test:affected`
 4. `build` builds the application and uploads the `preview-build` and
    `preview-drizzle` artifacts. The `preview-drizzle` artifact holds the
    committed `.drizzle` directory; nothing generates migrations in CI
@@ -240,7 +245,7 @@ form a parallel graph:
 
 ```
 gate ─┬─ static ───────────────────┐
-      ├─ unit ─────────────────────┤
+      ├─ unit (3 shards) ──────────┤
       ├─ integration ──────────────┼─ deploy ─┬─ indexnow
       ├─ build ─── e2e (6 shards) ─┘          └─ deploy-preview ─┐
       └─ playwright-cache                                       └─ cleanup
@@ -262,9 +267,10 @@ both hold:
   `AGENTS.md` and the other workflows are skip-safe. The reason lists the
   blocking paths (the first five)
 - It was a full-suite run: `Lint & typecheck` (ESLint, type check, migration
-  check), `Unit tests` (all unit tests, cookie-consent module tests),
-  `Integration tests` and `Build` succeeded with those steps, and every
-  `E2E tests (i/N)` shard from 1 to N succeeded with `Run all E2E tests`
+  check), `Integration tests` and `Build` succeeded with those steps, and
+  every `Unit tests (i/N)` shard from 1 to N succeeded with `Run all unit
+  tests` and `Run cookie-consent module tests`, and every `E2E tests (i/N)`
+  shard from 1 to N succeeded with `Run all E2E tests`
 
 Runs made before PRs ran the full suite have different step names and never
 qualify. A reuse-only run ("Reuse previous build") never qualifies either, its
@@ -280,10 +286,10 @@ output) does not skip them: the test jobs and `build` still run and `deploy`
 still requires every test job to succeed. Only a canceled run stops them.
 
 **static**, **unit**, **integration**: Lint + typecheck and the "Check that
-migrations are committed" step, the full unit suite plus the cookie-consent
-module tests (`pnpm run test:cookie-consent`, which the single serial job never
-ran), and the full integration suite. They run in parallel, need only `gate`,
-and are skipped when `gate` outputs `skip-tests=true`.
+migrations are committed" step, the full unit suite as three shards (`Unit tests
+(i/3)`, each also running the cookie-consent module tests, `pnpm run
+test:cookie-consent`), and the full integration suite. They run in parallel,
+need only `gate`, and are skipped when `gate` outputs `skip-tests=true`.
 
 **build**: Builds the application, extracts the bundle size and uploads the
 `preview-build` artifact (retention one day). It always runs (unless the run
@@ -405,9 +411,9 @@ action is read from the checked-out workspace.
 - **`job-durations`** reads this run's jobs from the GitHub API
   (`actions/runs/{id}/attempts/{attempt}/jobs`) and outputs `static`, `unit`,
   `integration`, `build`, `e2e` and `total`. Each value is `Xm Ys`, or
-  `skipped` when no job with that name succeeded. `e2e` is the slowest
-  successful shard (jobs whose name starts with `E2E tests`). The calling job
-  needs `actions: read`.
+  `skipped` when no job with that name succeeded. `unit` and `e2e` are the
+  slowest successful shard (jobs whose name starts with `Unit tests` or
+  `E2E tests`). The calling job needs `actions: read`.
 
 **Playwright cache.** `playwright` caches `~/.cache/ms-playwright` under the
 key `{os}-{arch}-playwright-{Playwright version}-chromium-headless-shell`. The

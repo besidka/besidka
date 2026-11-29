@@ -5,6 +5,8 @@ import {
   E2E_REQUIRED_STEPS,
   REQUIRED_JOB_STEPS,
   SKIP_BLOCKING_PATTERNS,
+  UNIT_JOB_NAME_PATTERN,
+  UNIT_REQUIRED_STEPS,
   findFullSuiteGaps,
   findSkipBlockingPaths,
   isFullSuiteRun,
@@ -19,15 +21,18 @@ const fullSuiteJobSteps: Record<string, string[]> = {
     'Run TypeScript type checks',
     'Check that migrations are committed',
   ],
-  'Unit tests': [
-    'Run all unit tests',
-    'Run cookie-consent module tests',
-  ],
   'Integration tests': ['Run all integration tests'],
   'Build': ['Build application'],
 }
 
+const unitShardSteps = [
+  'Run all unit tests',
+  'Run cookie-consent module tests',
+]
+
 const e2eShardPrefix = /^E2E tests \(/
+
+const unitShardPrefix = /^Unit tests \(/
 
 const mainSha = 'f'.repeat(40)
 const prHeadSha = 'a'.repeat(40)
@@ -84,9 +89,18 @@ function createJob(
   }
 }
 
-function createFullSuiteJobs(shardCount = 3) {
+function createFullSuiteJobs(shardCount = 3, unitShardCount = 3) {
   const requiredJobs = Object.entries(fullSuiteJobSteps)
     .map(([name, stepNames]) => createJob(name, stepNames))
+  const unitShardJobs = Array.from(
+    { length: unitShardCount },
+    (_item, index) => {
+      return createJob(
+        `Unit tests (${index + 1}/${unitShardCount})`,
+        unitShardSteps,
+      )
+    },
+  )
   const shardJobs = Array.from({ length: shardCount }, (_item, index) => {
     return createJob(
       `E2E tests (${index + 1}/${shardCount})`,
@@ -97,6 +111,7 @@ function createFullSuiteJobs(shardCount = 3) {
   return [
     createJob('Gate', ['Resolve build source']),
     ...requiredJobs,
+    ...unitShardJobs,
     ...shardJobs,
     createJob('Summary', ['Comment build results on PR']),
   ]
@@ -194,14 +209,14 @@ describe('findFullSuiteGaps', () => {
     expect(findFullSuiteGaps(createFullSuiteJobs())).toEqual([])
     expect(isFullSuiteRun(createFullSuiteJobs(1))).toBe(true)
     expect(isFullSuiteRun(createFullSuiteJobs(4))).toBe(true)
+    expect(isFullSuiteRun(createFullSuiteJobs(3, 1))).toBe(true)
+    expect(isFullSuiteRun(createFullSuiteJobs(3, 4))).toBe(true)
   })
 
   it('rejects an affected-era run whose steps have other names', () => {
     const gaps = findFullSuiteGaps(createAffectedEraJobs())
 
-    expect(gaps).toContain(
-      'step "Run all unit tests" of "Unit tests" did not succeed',
-    )
+    expect(gaps).toContain('no unit shard job is present')
     expect(gaps).toContain(
       'step "Check that migrations are committed" of "Lint & typecheck" '
       + 'did not succeed',
@@ -237,10 +252,7 @@ describe('findFullSuiteGaps', () => {
   })
 
   it('rejects a required step that was skipped or failed', () => {
-    const skippedStep = createJob('Unit tests', [
-      'Run all unit tests',
-      'Run cookie-consent module tests',
-    ])
+    const skippedStep = createJob('Unit tests (2/3)', unitShardSteps)
 
     skippedStep.steps[2] = createStep(
       'Run cookie-consent module tests',
@@ -248,7 +260,7 @@ describe('findFullSuiteGaps', () => {
     )
 
     expect(isFullSuiteRun(
-      replaceJob(createFullSuiteJobs(), 'Unit tests', skippedStep),
+      replaceJob(createFullSuiteJobs(), 'Unit tests (2/3)', skippedStep),
     )).toBe(false)
 
     const failedStep = createJob('Build', ['Build application'], 'failure')
@@ -256,6 +268,36 @@ describe('findFullSuiteGaps', () => {
     expect(isFullSuiteRun(
       replaceJob(createFullSuiteJobs(), 'Build', failedStep),
     )).toBe(false)
+  })
+
+  it('rejects a failed, missing or inconsistent unit shard', () => {
+    const failed = replaceJob(
+      createFullSuiteJobs(),
+      'Unit tests (2/3)',
+      createJob('Unit tests (2/3)', unitShardSteps, 'failure'),
+    )
+
+    expect(findFullSuiteGaps(failed)).toContain(
+      'job "Unit tests (2/3)" concluded failure',
+    )
+
+    const missing = replaceJob(
+      createFullSuiteJobs(),
+      'Unit tests (2/3)',
+      null,
+    )
+
+    expect(findFullSuiteGaps(missing)).toEqual(['unit shard 2/3 is missing'])
+
+    const disagreeing = replaceJob(
+      createFullSuiteJobs(),
+      'Unit tests (3/3)',
+      createJob('Unit tests (3/4)', unitShardSteps),
+    )
+
+    expect(findFullSuiteGaps(disagreeing)).toContain(
+      'unit shard jobs disagree on the shard count',
+    )
   })
 
   it('rejects a failed E2E shard', () => {
@@ -294,6 +336,14 @@ describe('findFullSuiteGaps', () => {
     expect(findFullSuiteGaps(jobs)).toEqual(['no E2E shard job is present'])
   })
 
+  it('rejects a run with no unit shards at all', () => {
+    const jobs = createFullSuiteJobs().filter((job) => {
+      return !unitShardPrefix.test(job.name)
+    })
+
+    expect(findFullSuiteGaps(jobs)).toEqual(['no unit shard job is present'])
+  })
+
   it('rejects shard jobs that disagree on the shard count', () => {
     const jobs = replaceJob(
       createFullSuiteJobs(),
@@ -320,6 +370,18 @@ describe('required jobs and steps', () => {
   it('pins the required job and step names to literal values', () => {
     expect(REQUIRED_JOB_STEPS).toEqual(fullSuiteJobSteps)
     expect(E2E_REQUIRED_STEPS).toEqual(['Run all E2E tests'])
+    expect(UNIT_REQUIRED_STEPS).toEqual(unitShardSteps)
+  })
+
+  it('pins the unit shard job name pattern', () => {
+    expect(UNIT_JOB_NAME_PATTERN.source)
+      .toBe('^Unit tests \\((\\d+)\\/(\\d+)\\)$')
+    expect(UNIT_JOB_NAME_PATTERN.test('Unit tests (1/3)')).toBe(true)
+    expect(UNIT_JOB_NAME_PATTERN.test('Unit tests')).toBe(false)
+    expect(UNIT_JOB_NAME_PATTERN.test('Integration tests (1/3)')).toBe(false)
+    expect(UNIT_JOB_NAME_PATTERN.test(
+      'Unit tests (${{ matrix.shard }}/${{ strategy.job-total }})',
+    )).toBe(false)
   })
 
   it('pins the E2E shard job name pattern', () => {
@@ -398,7 +460,10 @@ describe('preview-build.yml contract', () => {
 
   it('maps every required job name to its job id', () => {
     expectJobName('static', 'Lint & typecheck')
-    expectJobName('unit', 'Unit tests')
+    expectJobName(
+      'unit',
+      'Unit tests (${{ matrix.shard }}/${{ strategy.job-total }})',
+    )
     expectJobName('integration', 'Integration tests')
     expectJobName('build', 'Build')
     expectJobName(
@@ -432,8 +497,15 @@ describe('preview-build.yml contract', () => {
     expectUnconditionalStep(stepLines)
   })
 
-  it('runs the full unit suites in unit', () => {
-    expectRunStep('unit', 'Run all unit tests', 'pnpm run test:unit')
+  it('runs every unit shard of the full suite', () => {
+    expectRunStep(
+      'unit',
+      'Run all unit tests',
+      'pnpm run test:unit '
+      + '--shard=${{ matrix.shard }}/${{ strategy.job-total }}',
+    )
+    expect(readJob('unit').map(line => line.trim()))
+      .toContain('shard: [1, 2, 3]')
     expectRunStep(
       'unit',
       'Run cookie-consent module tests',

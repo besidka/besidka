@@ -85,16 +85,18 @@ export const REQUIRED_JOB_STEPS = {
     'Run TypeScript type checks',
     'Check that migrations are committed',
   ],
-  'Unit tests': [
-    'Run all unit tests',
-    'Run cookie-consent module tests',
-  ],
   'Integration tests': ['Run all integration tests'],
   'Build': ['Build application'],
 }
 
 export const E2E_JOB_NAME_PATTERN = /^E2E tests \((\d+)\/(\d+)\)$/
 export const E2E_REQUIRED_STEPS = ['Run all E2E tests']
+
+export const UNIT_JOB_NAME_PATTERN = /^Unit tests \((\d+)\/(\d+)\)$/
+export const UNIT_REQUIRED_STEPS = [
+  'Run all unit tests',
+  'Run cookie-consent module tests',
+]
 
 function isSuccessful(entry) {
   return entry?.conclusion === 'success'
@@ -132,13 +134,13 @@ function findJobGaps(jobs, jobName, requiredStepNames) {
   })
 }
 
-function findShardGaps(jobs) {
+function findShardGaps(jobs, { label, namePattern, requiredSteps }) {
   const shardJobs = jobs.filter((job) => {
-    return E2E_JOB_NAME_PATTERN.test(job.name)
+    return namePattern.test(job.name)
   })
 
   if (shardJobs.length === 0) {
-    return ['no E2E shard job is present']
+    return [`no ${label} shard job is present`]
   }
 
   const gaps = []
@@ -146,7 +148,7 @@ function findShardGaps(jobs) {
   const shards = new Set()
 
   for (const job of shardJobs) {
-    const [, shard, total] = job.name.match(E2E_JOB_NAME_PATTERN)
+    const [, shard, total] = job.name.match(namePattern)
 
     shards.add(Number(shard))
     totals.add(Number(total))
@@ -156,11 +158,11 @@ function findShardGaps(jobs) {
       continue
     }
 
-    gaps.push(...findStepGaps(job, E2E_REQUIRED_STEPS))
+    gaps.push(...findStepGaps(job, requiredSteps))
   }
 
   if (totals.size !== 1) {
-    gaps.push('E2E shard jobs disagree on the shard count')
+    gaps.push(`${label} shard jobs disagree on the shard count`)
 
     return gaps
   }
@@ -168,14 +170,14 @@ function findShardGaps(jobs) {
   const [shardCount] = totals
 
   if (shardCount < 1) {
-    gaps.push('E2E shard count is below 1')
+    gaps.push(`${label} shard count is below 1`)
 
     return gaps
   }
 
   for (let shard = 1; shard <= shardCount; shard++) {
     if (!shards.has(shard)) {
-      gaps.push(`E2E shard ${shard}/${shardCount} is missing`)
+      gaps.push(`${label} shard ${shard}/${shardCount} is missing`)
     }
   }
 
@@ -188,7 +190,18 @@ export function findFullSuiteGaps(jobs) {
       return findJobGaps(jobs, jobName, requiredStepNames)
     })
 
-  return [...jobGaps, ...findShardGaps(jobs)]
+  const unitGaps = findShardGaps(jobs, {
+    label: 'unit',
+    namePattern: UNIT_JOB_NAME_PATTERN,
+    requiredSteps: UNIT_REQUIRED_STEPS,
+  })
+  const e2eGaps = findShardGaps(jobs, {
+    label: 'E2E',
+    namePattern: E2E_JOB_NAME_PATTERN,
+    requiredSteps: E2E_REQUIRED_STEPS,
+  })
+
+  return [...jobGaps, ...unitGaps, ...e2eGaps]
 }
 
 export function isFullSuiteRun(jobs) {
