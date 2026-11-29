@@ -2166,6 +2166,8 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/google-connections.spec.ts',
     'tests/integration/api/google-byo.spec.ts',
     'tests/unit/composables/google-drive-pick-return.spec.ts',
+    'tests/unit/plugins/google-drive-pick-draft-cleanup.client.spec.ts',
+    'tests/unit/composables/auth.spec.ts',
     'tests/unit/composables/google-picker.spec.ts',
     'tests/unit/composables/chat-drive-files.spec.ts',
     'tests/unit/composables/google-drive-library.spec.ts',
@@ -4558,7 +4560,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/google-drive-pick\.ts|server\/utils\/google\/(drive-pick|oauth-state|callback|oauth|client|route|drive-import|picker-token)\.ts|server\/api\/v1\/google\/(drive\/pick\/.*|oauth\/callback\.get|byo\/callback\.get)\.ts|server\/plugins\/evlog-request-observability\.ts|app\/composables\/(google-drive-pick-return|google-drive-pick-context|google-picker|chat-drive-files|google-drive-library|ios-in-app-browser)\.ts|app\/components\/ChatInput\.client\.vue|tests\/setup\/helpers\/google-connections\.ts)$/,
+        /^(shared\/utils\/google-drive-pick\.ts|server\/utils\/google\/(drive-pick|oauth-state|callback|oauth|client|route|drive-import|picker-token)\.ts|server\/api\/v1\/google\/(drive\/pick\/.*|oauth\/callback\.get|byo\/callback\.get)\.ts|server\/plugins\/evlog-request-observability\.ts|app\/composables\/(google-drive-pick-return|google-drive-pick-context|google-picker|chat-drive-files|google-drive-library|ios-in-app-browser)\.ts|app\/plugins\/google-drive-pick-draft-cleanup\.client\.ts|app\/components\/ChatInput\.client\.vue|tests\/setup\/helpers\/google-connections\.ts)$/,
       tests: googleDrivePickRedirectTests,
     },
     {

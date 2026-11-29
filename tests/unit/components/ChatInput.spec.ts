@@ -603,8 +603,9 @@ describe('ChatInput.client', () => {
     }
 
     function saveDraft(text: string) {
-      window.localStorage.setItem('google-drive-pick-draft', JSON.stringify({
+      window.sessionStorage.setItem('google-drive-pick-draft', JSON.stringify({
         path: '/chats/abc123',
+        userId: '42',
         source: 'composer',
         text,
         files: [DRAFT_FILE],
@@ -613,6 +614,7 @@ describe('ChatInput.client', () => {
     }
 
     beforeEach(() => {
+      useState('auth:user').value = { id: 42 }
       vi.spyOn(useRouter(), 'replace').mockResolvedValue(undefined)
       Object.assign(mockRoute, {
         query: { 'google-drive-pick': 'canceled' },
@@ -622,7 +624,8 @@ describe('ChatInput.client', () => {
 
     afterEach(() => {
       Object.assign(mockRoute, { query: {}, hash: '' })
-      window.localStorage.removeItem('google-drive-pick-draft')
+      window.sessionStorage.removeItem('google-drive-pick-draft')
+      useState('auth:user').value = null
     })
 
     it('restores the saved text and files into an empty composer',

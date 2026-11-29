@@ -3352,9 +3352,15 @@ switch and the user agent. The owner sets the value per environment.
    `access_type=offline`.
 3. Before the page leaves, the caller saves its draft (`onBeforeRedirect`):
    `ChatInput` writes the composer's text and attached files under the
-   localStorage key `google-drive-pick-draft` for that chat path, kept 15
-   minutes (`saveGoogleDrivePickDraft` in
-   `app/composables/google-drive-pick-return.ts`), with `source` `composer`
+   sessionStorage key `google-drive-pick-draft` for that chat path and the
+   signed-in user id, kept 15 minutes (`saveGoogleDrivePickDraft` in
+   `app/composables/google-drive-pick-return.ts`; sessionStorage because the
+   round trip is a top-level navigation in the same tab, like the OAuth
+   connect flow, so a shared browser or another tab never sees it; the draft
+   is restored only to the same user, and removed on sign-out, on account
+   deletion and on every app start without `?google-drive-pick=` through
+   the `google-drive-pick-draft-cleanup.client` plugin, which also removes
+   the localStorage entry earlier builds wrote), with `source` `composer`
    or `library` (the file manager's Drive tab, which gets the context
    through `GOOGLE_DRIVE_PICK_CONTEXT_KEY`). Then the whole page navigates to
    Google (`navigateTo(url, { external: true })`) and `pick()` answers
@@ -3403,6 +3409,13 @@ switch and the user agent. The owner sets the value per environment.
    option). An unknown, used or expired pick answers 404 "This Google Drive
    pick has expired".
 
+   Single use is best effort: `consumeGoogleDrivePick` reads the KV entry and
+   then deletes it, and KV has no atomic get-and-delete, so the same user
+   submitting one pick id twice at the same moment could import its files
+   twice. Accepted: the files are the user's own, the import rate bucket
+   limits the repeats, and the storage allowance and file dedupe still
+   apply.
+
 **Guarantees.**
 
 - The stored connection is never created, updated or replaced by a pick: no
@@ -3443,7 +3456,8 @@ then Insert (Select), plus Google's account chooser when several Google
 accounts are signed in and the hint does not settle it.
 
 **Cookie Policy.** The draft key `google-drive-pick-draft` has its own row
-(localStorage, about 15 minutes, never sent to the server). The revision is
+(session storage, removed on return, sign-out or tab close, at most about 15
+minutes, never sent to the server). The revision is
 classified minor (no new purpose or recipient).
 
 **Rollout.** The account check has only run against fakes. Keep production

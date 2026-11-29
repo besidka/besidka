@@ -681,13 +681,19 @@ const {
 } = useChatFiles(files, canAttachMediaType, resolveDelivery)
 
 const googleDriveFeature = useFeature('google.drive')
+const { user: sessionUser } = useAuth()
 const drivePickContext: GoogleDrivePickContext = {
   isReplyStreaming: () => {
     return props.status === 'submitted' || props.status === 'streaming'
   },
   saveDraft: (source) => {
+    if (!sessionUser.value) {
+      return
+    }
+
     saveGoogleDrivePickDraft({
       path: route.path,
+      userId: String(sessionUser.value.id),
       source,
       text: message.value,
       files: files.value,

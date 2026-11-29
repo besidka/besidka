@@ -97,7 +97,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'support text).',
   },
   'cookie-policy': {
-    hash: '82daaff2f382febfeed9ede5a66dbbe357f95016cf5895c738bbc478ef1841a7',
+    hash: 'd6d29c1aa738802327597e3fc0e2811b7fb97664c79aa4e22ba631fc92ddb4c0',
     classification: 'minor',
     note: 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
@@ -107,9 +107,10 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' A spelling-only edit (British variants changed to American '
       + 'English) changed no meaning.'
       + ' Latest edit (BES-495): a necessary google-drive-pick-draft '
-      + 'localStorage row that keeps an unsent message and its attached '
-      + 'files for about 15 minutes during the Google Drive redirect '
-      + 'picker, browser only; same purpose as chat_input_backup, no new '
-      + 'cookie category, purpose or recipient.',
+      + 'session storage row that keeps an unsent message and its '
+      + 'attached files for at most about 15 minutes during the Google '
+      + 'Drive redirect picker, removed on return, sign-out or tab close, '
+      + 'browser only; same purpose as chat_input_backup, no new cookie '
+      + 'category, purpose or recipient.',
   },
 } as const satisfies Record<LegalDocumentId, LegalDocumentRevision>

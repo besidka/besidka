@@ -22,6 +22,7 @@ export const GOOGLE_DRIVE_PICK_ERROR_DESCRIPTION
 
 export interface GoogleDrivePickDraft {
   path: string
+  userId: string
   source: GoogleDrivePickSource
   text: string
   files: FileMetadata[]
@@ -30,9 +31,32 @@ export interface GoogleDrivePickDraft {
 
 function getStorage(): Storage | null {
   try {
+    return window.sessionStorage ?? null
+  } catch {
+    return null
+  }
+}
+
+function getLegacyStorage(): Storage | null {
+  try {
     return window.localStorage ?? null
   } catch {
     return null
+  }
+}
+
+/**
+ * Removes any saved draft, including the localStorage entry earlier builds
+ * wrote. Called on sign-out, on account deletion and on every app start
+ * that is not a Google Picker return.
+ */
+export function clearGoogleDrivePickDraft(): void {
+  for (const storage of [getStorage(), getLegacyStorage()]) {
+    try {
+      storage?.removeItem(GOOGLE_DRIVE_PICK_DRAFT_KEY)
+    } catch {
+      continue
+    }
   }
 }
 
@@ -56,6 +80,7 @@ function isDraft(value: unknown): value is GoogleDrivePickDraft {
   const candidate = value as Record<string, unknown>
 
   return typeof candidate.path === 'string'
+    && typeof candidate.userId === 'string'
     && (candidate.source === 'composer' || candidate.source === 'library')
     && typeof candidate.text === 'string'
     && Array.isArray(candidate.files)
@@ -64,9 +89,10 @@ function isDraft(value: unknown): value is GoogleDrivePickDraft {
 }
 
 /**
- * Keeps the composer's text and attached files in localStorage while the
- * whole page goes to Google's Picker and back (BES-495). One entry, for
- * one chat path, kept 15 minutes; a newer pick replaces it.
+ * Keeps the composer's text and attached files in sessionStorage while the
+ * whole page goes to Google's Picker and back in the same tab (BES-495).
+ * One entry, for one signed-in user and one chat path, kept 15 minutes; a
+ * newer pick replaces it.
  */
 export function saveGoogleDrivePickDraft(
   draft: Omit<GoogleDrivePickDraft, 'savedAt'>,
@@ -82,31 +108,28 @@ export function saveGoogleDrivePickDraft(
   }
 }
 
-function readAndRemoveDraft(): string | null {
-  const storage = getStorage()
-
+function readDraft(): string | null {
   try {
-    const raw = storage?.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY) ?? null
-
-    storage?.removeItem(GOOGLE_DRIVE_PICK_DRAFT_KEY)
-
-    return raw
+    return getStorage()?.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY) ?? null
   } catch {
     return null
   }
 }
 
 /**
- * Reads and removes the saved draft. It is returned only for the chat path
- * it was saved on and only within 15 minutes; anything else is dropped.
+ * Reads and removes the saved draft. It is returned only to the user who
+ * saved it, for the chat path it was saved on and within 15 minutes;
+ * anything else is dropped.
  */
 export function takeGoogleDrivePickDraft(
   path: string,
+  userId: string | undefined,
   now: number = Date.now(),
 ): GoogleDrivePickDraft | null {
-  const raw = readAndRemoveDraft()
+  const raw = readDraft()
+  clearGoogleDrivePickDraft()
 
-  if (!raw) {
+  if (!raw || !userId) {
     return null
   }
 
@@ -118,7 +141,11 @@ export function takeGoogleDrivePickDraft(
     return null
   }
 
-  if (!isDraft(value) || value.path !== path) {
+  if (
+    !isDraft(value)
+    || value.path !== path
+    || value.userId !== userId
+  ) {
     return null
   }
 
@@ -174,6 +201,7 @@ export function useGoogleDrivePickReturn(options: {
 }) {
   const route = useRoute()
   const router = useRouter()
+  const { user } = useAuth()
 
   async function handleReturn() {
     const rawValue = route.query?.[GOOGLE_DRIVE_PICK_QUERY_KEY]
@@ -191,7 +219,10 @@ export function useGoogleDrivePickReturn(options: {
 
     await router.replace({ path, query, hash: route.hash })
 
-    const draft = takeGoogleDrivePickDraft(path)
+    const draft = takeGoogleDrivePickDraft(
+      path,
+      user.value ? String(user.value.id) : undefined,
+    )
     const pickReturn = readGoogleDrivePickReturn(
       Array.isArray(rawValue) ? rawValue[0] : rawValue,
     )

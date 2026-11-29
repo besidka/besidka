@@ -7,6 +7,7 @@ import {
   GOOGLE_DRIVE_PICK_DRAFT_TTL_MS,
   GOOGLE_DRIVE_PICK_OTHER_ACCOUNT_DESCRIPTION,
   GOOGLE_DRIVE_PICK_OTHER_ACCOUNT_TITLE,
+  clearGoogleDrivePickDraft,
   saveGoogleDrivePickDraft,
   takeGoogleDrivePickDraft,
   useGoogleDrivePickReturn,
@@ -17,8 +18,10 @@ enableAutoUnmount(afterEach)
 
 const PICK_ID = 'k'.repeat(43)
 const NOW = 1_700_000_000_000
+const USER_ID = '42'
 
 const mocks = vi.hoisted(() => ({
+  user: { value: { id: 42 } as { id: number } | null },
   route: {
     path: '/chats/new',
     query: {} as Record<string, string | string[]>,
@@ -36,6 +39,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 mockNuxtImport('useRoute', () => () => mocks.route)
+mockNuxtImport('useAuth', () => () => ({ user: mocks.user }))
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useWarningMessage', () => mocks.warning)
 mockNuxtImport('useErrorMessage', () => mocks.error)
@@ -67,6 +71,7 @@ function draft(
 ): Omit<GoogleDrivePickDraft, 'savedAt'> {
   return {
     path: '/chats/new',
+    userId: USER_ID,
     source: 'composer',
     text: 'Summarize the plan',
     files: [ATTACHED_FILE as never],
@@ -93,12 +98,14 @@ describe('google-drive-pick-return', () => {
       }
     })
     mocks.route = { path: '/chats/new', query: {}, hash: '' }
+    mocks.user.value = { id: 42 }
     vi.spyOn(useRouter(), 'replace').mockImplementation(async (target) => {
       if (typeof target === 'object' && 'hash' in target) {
         mocks.replace(target)
       }
     })
     mocks.importComposerPick.mockResolvedValue(undefined)
+    window.sessionStorage.clear()
     window.localStorage.clear()
   })
 
@@ -106,16 +113,16 @@ describe('google-drive-pick-return', () => {
     it('gives the draft back once, on the same chat path', () => {
       saveGoogleDrivePickDraft(draft(), NOW)
 
-      expect(takeGoogleDrivePickDraft('/chats/new', NOW + 1000))
+      expect(takeGoogleDrivePickDraft('/chats/new', USER_ID, NOW + 1000))
         .toEqual({ ...draft(), savedAt: NOW })
-      expect(takeGoogleDrivePickDraft('/chats/new', NOW + 1000)).toBeNull()
+      expect(takeGoogleDrivePickDraft('/chats/new', USER_ID, NOW + 1000)).toBeNull()
     })
 
     it('drops a draft of another chat', () => {
       saveGoogleDrivePickDraft(draft(), NOW)
 
-      expect(takeGoogleDrivePickDraft('/chats/other', NOW)).toBeNull()
-      expect(window.localStorage.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY))
+      expect(takeGoogleDrivePickDraft('/chats/other', USER_ID, NOW)).toBeNull()
+      expect(window.sessionStorage.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY))
         .toBeNull()
     })
 
@@ -124,20 +131,58 @@ describe('google-drive-pick-return', () => {
 
       const later = NOW + GOOGLE_DRIVE_PICK_DRAFT_TTL_MS + 1
 
-      expect(takeGoogleDrivePickDraft('/chats/new', later)).toBeNull()
+      expect(takeGoogleDrivePickDraft('/chats/new', USER_ID, later)).toBeNull()
+    })
+
+    it('keeps the draft in session storage, not local storage', () => {
+      saveGoogleDrivePickDraft(draft(), NOW)
+
+      expect(window.sessionStorage.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY))
+        .not.toBeNull()
+      expect(window.localStorage.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY))
+        .toBeNull()
+    })
+
+    it('drops a draft saved by another user', () => {
+      saveGoogleDrivePickDraft(draft(), NOW)
+
+      expect(takeGoogleDrivePickDraft('/chats/new', '7', NOW)).toBeNull()
+      expect(window.sessionStorage.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY))
+        .toBeNull()
+    })
+
+    it('drops the draft when nobody is signed in', () => {
+      saveGoogleDrivePickDraft(draft(), NOW)
+
+      expect(takeGoogleDrivePickDraft('/chats/new', undefined, NOW))
+        .toBeNull()
+      expect(window.sessionStorage.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY))
+        .toBeNull()
+    })
+
+    it('clears the draft and the legacy local storage entry', () => {
+      saveGoogleDrivePickDraft(draft(), NOW)
+      window.localStorage.setItem(GOOGLE_DRIVE_PICK_DRAFT_KEY, '{}')
+
+      clearGoogleDrivePickDraft()
+
+      expect(window.sessionStorage.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY))
+        .toBeNull()
+      expect(window.localStorage.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY))
+        .toBeNull()
     })
 
     it('drops a corrupt or foreign value', () => {
-      window.localStorage.setItem(GOOGLE_DRIVE_PICK_DRAFT_KEY, '{not json')
+      window.sessionStorage.setItem(GOOGLE_DRIVE_PICK_DRAFT_KEY, '{not json')
 
-      expect(takeGoogleDrivePickDraft('/chats/new', NOW)).toBeNull()
+      expect(takeGoogleDrivePickDraft('/chats/new', USER_ID, NOW)).toBeNull()
 
       window.localStorage.setItem(
         GOOGLE_DRIVE_PICK_DRAFT_KEY,
         JSON.stringify({ ...draft(), source: 'other', savedAt: NOW }),
       )
 
-      expect(takeGoogleDrivePickDraft('/chats/new', NOW)).toBeNull()
+      expect(takeGoogleDrivePickDraft('/chats/new', USER_ID, NOW)).toBeNull()
     })
   })
 
@@ -149,8 +194,18 @@ describe('google-drive-pick-return', () => {
 
       expect(mocks.replace).not.toHaveBeenCalled()
       expect(mocks.restoreDraft).not.toHaveBeenCalled()
-      expect(window.localStorage.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY))
+      expect(window.sessionStorage.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY))
         .not.toBeNull()
+    })
+
+    it('does not restore a draft for a different signed-in user', async () => {
+      saveGoogleDrivePickDraft(draft({ userId: '7' }))
+
+      await mountReturn({ 'google-drive-pick': 'canceled' })
+
+      expect(mocks.restoreDraft).not.toHaveBeenCalled()
+      expect(window.sessionStorage.getItem(GOOGLE_DRIVE_PICK_DRAFT_KEY))
+        .toBeNull()
     })
 
     it('removes the pick id from the URL, restores the draft and imports',
