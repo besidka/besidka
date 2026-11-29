@@ -1282,11 +1282,13 @@ section 3.17, risk rows 103 to 110 and residual items 37 to 43
   own window, under Google's terms), and the Privacy Policy says only that
   the browser loads Google's script and window.
 - **Owner and counsel items from the independent review:**
-  - *Third parties and transfer consent.* For a chat with Google data, Qwen
-    (Singapore) and connectors rest on the user's Art. 49(1)(a) consent,
-    which cannot cover other people in the Google content. The Privacy
-    Policy says so openly. Owner option: remove Qwen from the Google
-    allow-list in code (not done in this change). DPIA item 43.
+  - *Third parties and transfer consent.* For a chat with Google data,
+    connectors rest on the user's Art. 49(1)(a) consent, which cannot cover
+    other people in the Google content. The Privacy Policy says so openly.
+    Owner decision 2026-11-29: Qwen is removed from the Google allow-list
+    (code in #1178), so the gap now concerns connectors only. The owner
+    also approved a combined notice on 2026-11-29; its registry entry is
+    added separately. DPIA item 43.
   - *Art. 9(2)(a) consent version.* The chat consent `2026-11-a` predates
     Google as a source. Its text and version are not changed here. Options
     for the owner: a sentence in the Google connect pre-consent text that

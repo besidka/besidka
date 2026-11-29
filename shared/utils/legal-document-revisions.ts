@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '9bd1c713a5cc05c5439bc353af9ce9737dafc4a779b6aa0a35206e23e55ca6d1',
+    hash: 'edcbb65f98530f2bc7609ee6f134c049ff65c606b8899d5fe0ae5557a8cda937',
     classification: 'material',
     noticeId: '2026-11-support-requests',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -80,7 +80,9 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'The picked-files bullet names Google\'s file picker without '
       + 'describing how it is shown, so it stays true if the picker moves '
       + 'to Google\'s own page (BES-495). The own-client record also '
-      + 'keeps when the user confirmed the project is theirs (BES-478).',
+      + 'keeps when the user confirmed the project is theirs (BES-478). '
+      + 'Qwen removed from the Google allow-list, owner decision '
+      + '2026-11-29.',
   },
   'terms-of-use': {
     hash: 'd86ba9d47e8e248e6c963a5c2f7e0aa1b76f4fc825fb2d16293d08bbadec730d',
