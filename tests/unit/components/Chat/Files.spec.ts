@@ -50,6 +50,37 @@ describe('Chat/Files', () => {
     vi.restoreAllMocks()
   })
 
+  it('leaves the Office files of a reply to their output cards when asked',
+    async () => {
+      const parts = [
+        {
+          type: 'file',
+          url: '/files/k-budget?generated=1',
+          filename: 'budget.xlsx',
+          mediaType: 'application/vnd.openxmlformats-officedocument'
+            + '.spreadsheetml.sheet',
+        },
+        {
+          type: 'file',
+          url: '/files/k-data?generated=1',
+          filename: 'data.csv',
+          mediaType: 'text/csv',
+        },
+      ]
+      const message = { id: 'message-1', role: 'assistant', parts }
+      const withCards = await mountSuspended(Files, {
+        props: { message: message as never, excludeOfficeOutputs: true },
+      })
+      const withTiles = await mountSuspended(Files, {
+        props: { message: message as never },
+      })
+
+      expect(withCards.findAll('[aria-label^="File "]').map((tile) => {
+        return tile.attributes('aria-label')
+      })).toEqual(['File data.csv'])
+      expect(withTiles.findAll('[aria-label^="File "]')).toHaveLength(2)
+    })
+
   it('derives preview and action links from a safe tokenized file URL', async () => {
     const wrapper = await mountSuspended(Files, {
       props: {

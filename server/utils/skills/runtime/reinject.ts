@@ -1,6 +1,7 @@
 import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
 import { SKILL_ACTIVE_BLOCK_MAX_TOKENS } from '#shared/utils/skills-policy'
+import { isBuiltinSkillId } from '#shared/utils/skills/builtin'
 import {
   isDataSkillActivationPart,
   isTransientSkillActivationPart,
@@ -11,6 +12,7 @@ import {
   findRunnableSkills,
   loadSkillContent,
 } from '~~/server/utils/skills/runtime/load'
+import type { RuntimeSkillRow } from '~~/server/utils/skills/runtime/load'
 import {
   SKILL_ACTIVE_BLOCK_TAG,
   toSkillAttributeValue,
@@ -133,6 +135,11 @@ function buildUnavailableNotice(
  * of them (`skillNames`, from the stored activations), so the model is not
  * left following instructions that are gone. `null` when there is nothing to
  * say.
+ *
+ * A built-in skill is taken from `builtinSkills` (the ones the user may run
+ * now) and never looked up in D1. One that is not in that list, because the
+ * Google connection or a flag is gone, is skipped without a notice: nothing
+ * of the user's was lost, and the model gets no built-in text.
  */
 export async function buildActiveSkillsBlock(input: {
   db: DbClient
@@ -142,24 +149,38 @@ export async function buildActiveSkillsBlock(input: {
   skillNames?: ReadonlyMap<string, string>
   skipSkillIds?: ReadonlySet<string>
   pinnedSkillIds?: ReadonlySet<string>
+  builtinSkills?: readonly RuntimeSkillRow[]
   family: KnowledgeTokenFamily
   logger?: LoggerLike
 }): Promise<ActiveSkillsBlock | null> {
+  const builtinRowsById = new Map((input.builtinSkills ?? []).map((row) => {
+    return [row.id, row]
+  }))
   const wanted = input.skillIds.filter((skillId) => {
-    return !input.skipSkillIds?.has(skillId)
+    if (input.skipSkillIds?.has(skillId)) {
+      return false
+    }
+
+    return !isBuiltinSkillId(skillId) || builtinRowsById.has(skillId)
   })
 
   if (wanted.length === 0) {
     return null
   }
 
-  const rows = await findRunnableSkills(
-    input.db,
-    input.userId,
-    wanted,
-    input.pinnedSkillIds,
-  )
-  const rowsById = new Map(rows.map(row => [row.id, row]))
+  const storedIds = wanted.filter(skillId => !isBuiltinSkillId(skillId))
+  const rows = storedIds.length > 0
+    ? await findRunnableSkills(
+      input.db,
+      input.userId,
+      storedIds,
+      input.pinnedSkillIds,
+    )
+    : []
+  const rowsById = new Map<string, RuntimeSkillRow>([
+    ...rows.map(row => [row.id, row] as const),
+    ...builtinRowsById,
+  ])
   const unavailableNames: string[] = []
   const sections: string[] = []
   const activeSkillIds: string[] = []

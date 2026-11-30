@@ -3,6 +3,10 @@ import { createError } from 'evlog'
 import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import { SKILL_INVOCATIONS_PER_MESSAGE } from '#shared/utils/skills-policy'
 import {
+  getBuiltinSkill,
+  isBuiltinSkillId,
+} from '#shared/utils/skills/builtin'
+import {
   isDataSkillInvocationPart,
   toSkillInvocationPart,
 } from '#shared/utils/skills/runtime'
@@ -12,6 +16,8 @@ import type {
 } from '#shared/utils/skills/runtime'
 import { evaluateFeatureForEvent } from '~~/server/utils/features/context'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { findAvailableBuiltinSkill } from '~~/server/utils/skills/builtin-access'
+import { toBuiltinRuntimeRow } from '~~/server/utils/skills/runtime/builtin'
 import { formatSkillContent } from '~~/server/utils/skills/runtime/content'
 import {
   findRunnableSkill,
@@ -82,6 +88,22 @@ async function isSkillsFeatureActive(
   }
 }
 
+async function findInvokableSkill(input: {
+  event: Pick<RequestEvent, 'context'>
+  db: DbClient
+  userId: number
+  skillId: string
+  logger: LoggerLike
+}): Promise<RuntimeSkillRow | null> {
+  if (!isBuiltinSkillId(input.skillId)) {
+    return await findRunnableSkill(input.db, input.userId, input.skillId)
+  }
+
+  const builtin = await findAvailableBuiltinSkill(input)
+
+  return builtin ? toBuiltinRuntimeRow(builtin) : null
+}
+
 /**
  * Validates the skill a user message attaches and rewrites the part from the
  * stored row (the name from D1, the version the skill has now), so a client
@@ -94,6 +116,10 @@ async function isSkillsFeatureActive(
  * `onUnavailable: 'drop'` is for a message that is already stored (a resend,
  * a Regenerate, the first message of a new chat): a part that no longer
  * resolves is left out instead of failing the send.
+ *
+ * A built-in skill (`builtin:` id) is checked against the user's built-in
+ * list instead of D1 (both flags and the Google Drive connection), with the
+ * same generic 400 when it is not available.
  */
 export async function resolveSkillInvocationPart<
   TPart extends { type: string },
@@ -141,11 +167,13 @@ export async function resolveSkillInvocationPart<
     throw createSkillInvocationUnavailableError()
   }
 
-  const row = await findRunnableSkill(
-    input.db,
-    input.userId,
-    invocation.data.skillId,
-  )
+  const row = await findInvokableSkill({
+    event: input.event,
+    db: input.db,
+    userId: input.userId,
+    skillId: invocation.data.skillId,
+    logger: input.logger,
+  })
 
   if (!row) {
     if (isDropping) {
@@ -179,7 +207,9 @@ export interface LoadedSkillInvocation {
  * The attached skill's row and current version, read from D1 and R2 for this
  * user, or `null` when it cannot be run or read (the error cause goes to the
  * log, never to the caller). The chat route calls it before it stores a new
- * user message, so a skill that cannot be read stores nothing.
+ * user message, so a skill that cannot be read stores nothing. A built-in
+ * skill is read from the repository: `resolveSkillInvocationPart` already
+ * checked that the user may run it, and drops or refuses the part otherwise.
  */
 export async function loadSkillInvocationContent(input: {
   db: DbClient
@@ -188,11 +218,16 @@ export async function loadSkillInvocationContent(input: {
   invocation: SkillInvocationPartData
   logger?: LoggerLike
 }): Promise<LoadedSkillInvocation | null> {
-  const row = await findRunnableSkill(
-    input.db,
-    input.userId,
-    input.invocation.skillId,
-  )
+  const builtin = isBuiltinSkillId(input.invocation.skillId)
+    ? getBuiltinSkill(input.invocation.skillId)
+    : null
+  const row = builtin
+    ? toBuiltinRuntimeRow(builtin)
+    : await findRunnableSkill(
+      input.db,
+      input.userId,
+      input.invocation.skillId,
+    )
 
   if (!row) {
     return null

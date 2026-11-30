@@ -1,6 +1,7 @@
 import type { ToolSet } from 'ai'
 import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import { isAuthoredSkillSource } from '#shared/utils/skills-policy'
+import { isBuiltinSkillId } from '#shared/utils/skills/builtin'
 import {
   SKILL_ACTIVATION_SOURCE_JEV,
   findSkillInvocation,
@@ -12,6 +13,12 @@ import type {
 } from '#shared/utils/skills/runtime'
 import type { UntrustedContentGuard } from '~~/server/utils/ai/tool-loop'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import {
+  NO_BUILTIN_SKILL_ACCESS,
+  listAvailableBuiltinSkills,
+} from '~~/server/utils/skills/builtin-access'
+import type { BuiltinSkillAccess } from '~~/server/utils/skills/builtin-access'
+import { toBuiltinRuntimeRow } from '~~/server/utils/skills/runtime/builtin'
 import { buildSkillCatalog } from '~~/server/utils/skills/runtime/catalog'
 import {
   buildSkillInvocationBlock,
@@ -50,10 +57,15 @@ export interface SkillsSend {
   >
 }
 
+type CatalogSkillRow = RuntimeSkillRow & {
+  preferred: boolean
+  builtin?: boolean
+}
+
 function mergeCatalogSkills(
   autoSkills: readonly RuntimeSkillRow[],
   projectSkills: ProjectSkillsSend,
-): Array<RuntimeSkillRow & { preferred: boolean }> {
+): CatalogSkillRow[] {
   const loadedIds = new Set(projectSkills.loadedSkillIds)
   const preferredIds = new Set(
     projectSkills.preferredSkills.map(skill => skill.id),
@@ -109,7 +121,14 @@ const EMPTY_SKILLS_SEND: SkillsSend = {
  *   the catalog. The pick applies to this send only: its activation part
  *   (`source: 'jev'`) shows the step but is never read back as active;
  * - `preloadedCatalogSkills`, the Auto skills the send path already read for
- *   the skill selector, so the catalog is not read twice.
+ *   the skill selector, so the catalog is not read twice;
+ * - the built-in Google skills (`builtinAccess`), for a user with Google
+ *   Drive connected and Run code access: they keep an earlier activation
+ *   alive and run when attached, but join the catalog (and the tool enum)
+ *   only when Run code is on for this send (`isCodeExecutionActive`). They
+ *   are read from the repository, never from D1 or R2, and never go to the
+ *   project pins, the skill selector, the highlight notices or the provider
+ *   container.
  *
  * It never adds a tool other than the two skill tools, whatever a skill
  * says. A user who attached a skill that cannot be read gets the generic
@@ -130,6 +149,8 @@ export async function prepareSkillsForSend(input: {
   preloadedInvocation?: LoadedSkillInvocation | null
   jevSelection?: SkillInvocationPartData | null
   preloadedCatalogSkills?: readonly RuntimeSkillRow[] | null
+  builtinAccess?: BuiltinSkillAccess
+  isCodeExecutionActive?: boolean
   guard?: UntrustedContentGuard
   logger: LoggerLike
 }): Promise<SkillsSend> {
@@ -139,10 +160,25 @@ export async function prepareSkillsForSend(input: {
 
   const { db, userId, family, logger } = input
   const bucket = input.getBucket()
+  const builtinSkills = (await listAvailableBuiltinSkills({
+    db,
+    userId,
+    access: input.builtinAccess ?? NO_BUILTIN_SKILL_ACCESS,
+  })).map(toBuiltinRuntimeRow)
+  const catalogBuiltinSkills: CatalogSkillRow[] = input.isCodeExecutionActive
+    ? builtinSkills.map((skill) => {
+      return { ...skill, preferred: false, builtin: true }
+    })
+    : []
   const invocation = findSkillInvocation(input.newMessageParts)
   const jevInvocation = invocation ? null : input.jevSelection ?? null
   const attachedInvocation = invocation ?? jevInvocation
-  const invocationResult = attachedInvocation
+  const isAttachedBuiltinDenied = !!attachedInvocation
+    && isBuiltinSkillId(attachedInvocation.skillId)
+    && !builtinSkills.some((skill) => {
+      return skill.id === attachedInvocation.skillId
+    })
+  const invocationResult = attachedInvocation && !isAttachedBuiltinDenied
     ? await buildSkillInvocationBlock({
       db,
       bucket,
@@ -198,18 +234,22 @@ export async function prepareSkillsForSend(input: {
       ...projectSkills.loadedSkillIds,
     ]),
     pinnedSkillIds: projectSkills.pinnedSkillIds,
+    builtinSkills,
     family,
     logger,
   })
-  const catalogSkills: RuntimeSkillRow[] = input.isToolCallingAllowed
-    ? mergeCatalogSkills(
-      input.preloadedCatalogSkills
-      ?? await listCatalogSkills(db, userId),
-      projectSkills,
-    )
+  const catalogSkills: CatalogSkillRow[] = input.isToolCallingAllowed
+    ? [
+      ...mergeCatalogSkills(
+        input.preloadedCatalogSkills
+        ?? await listCatalogSkills(db, userId),
+        projectSkills,
+      ),
+      ...catalogBuiltinSkills,
+    ]
     : []
   const catalog = buildSkillCatalog({ skills: catalogSkills, family })
-  let toolSkills = catalogSkills
+  let toolSkills: RuntimeSkillRow[] = catalogSkills
   let toolsRun: ReturnType<typeof getSkillTools> | null = null
 
   if (catalog && projectSkills.loadedSkills.length > 0) {
@@ -221,7 +261,11 @@ export async function prepareSkillsForSend(input: {
       return skill.id === invocationResult.skillId
     })
       ? null
-      : await findRunnableSkill(db, userId, invocationResult.skillId)
+      : isBuiltinSkillId(invocationResult.skillId)
+        ? builtinSkills.find((skill) => {
+          return skill.id === invocationResult.skillId
+        }) ?? null
+        : await findRunnableSkill(db, userId, invocationResult.skillId)
 
     toolSkills = invokedRow ? [...toolSkills, invokedRow] : toolSkills
   }
@@ -245,7 +289,9 @@ export async function prepareSkillsForSend(input: {
   }
 
   const catalogHoldsImportedText = catalog !== null
-    && catalogSkills.some(skill => !isAuthoredSkillSource(skill.sourceKind))
+    && catalogSkills.some((skill) => {
+      return !skill.builtin && !isAuthoredSkillSource(skill.sourceKind)
+    })
   const instructionBlock = [
     projectSkills.block,
     catalog?.block,
@@ -272,6 +318,9 @@ export async function prepareSkillsForSend(input: {
         projectPreferred: projectSkills.preferredSkills.length,
         activeOmitted: active?.omitted ?? 0,
         catalogHoldsImportedText,
+        builtinAvailable: builtinSkills.length,
+        builtinInCatalog: catalogBuiltinSkills.length > 0
+          && catalog !== null,
       },
     },
   })
@@ -290,7 +339,7 @@ export async function prepareSkillsForSend(input: {
       ...(active?.activeSkillIds ?? []),
       ...projectSkills.loadedSkillIds,
       ...(invocationResult ? [invocationResult.skillId] : []),
-    ])],
+    ])].filter(skillId => !isBuiltinSkillId(skillId)),
     streamActivations: [...streamActivations, ...projectSkills.activations],
     getToolActivations: toolsRun?.getActivations ?? (() => []),
   }

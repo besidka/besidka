@@ -178,6 +178,9 @@ import {
   reuseStableReasoningSteps,
 } from '~/utils/reasoning-steps'
 import { formatPastChatPreRetrievalTitle } from '#shared/utils/past-chat-retrieval'
+import { readCodeExecutionView } from '#shared/utils/code-execution'
+import { isCodeExecutionStepFailed } from '~/utils/code-execution-ui'
+import { getCodeStepTitle } from '~/utils/code-step-title'
 
 const HIDDEN_REASONING_TITLE = 'This model reasoned before answering, but '
   + 'the reasoning text is not available for this response. Reasoning '
@@ -452,14 +455,23 @@ const reasoningSteps = computed<ReasoningStep[]>((previousSteps) => {
     }
 
     const isPending = props.status === 'streaming' && isPendingToolPart(part)
-    const isFailed = isFailedToolPart(part)
+    const codeExecution = readCodeExecutionView(part)
+    const isFailed = codeExecution
+      ? isCodeExecutionStepFailed(codeExecution, isPending)
+      : isFailedToolPart(part)
     const searchData = getSearchStepData(part)
     const isPreRetrievedStep = searchData?.preRetrieval === true
       && !isPending
       && !isFailed
     const toolStepTitle = isAwaitingApprovalToolPart(part)
       ? `Waiting for approval: ${getToolPartName(part)}`
-      : getToolStepTitle(getToolPartName(part), isPending, isFailed)
+      : codeExecution
+        ? getCodeStepTitle(
+          codeExecution.code,
+          codeExecution.language,
+          isPending,
+        )
+        : getToolStepTitle(getToolPartName(part), isPending, isFailed)
 
     const toolSource = resolveStepSource({
       toolName: getToolPartName(part),
@@ -485,6 +497,7 @@ const reasoningSteps = computed<ReasoningStep[]>((previousSteps) => {
       skill: null,
       connector: null,
       google: getGoogleStepData(part),
+      codeExecution,
       approvalOutcome,
       grantMarker: toolCallId
         ? grantMarkersByToolCallId.get(toolCallId) ?? ''

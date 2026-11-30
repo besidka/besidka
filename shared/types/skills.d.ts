@@ -7,6 +7,7 @@ import type {
   SkillVersionOrigin,
 } from '#shared/utils/skills-policy'
 import type { SkillFinding } from '#shared/utils/skills/findings'
+import type { BuiltinSkillSummary } from '#shared/utils/skills/builtin/types'
 import type { SkillChangedSetting } from '#shared/utils/skills/update-changes'
 import type {
   SkillFileDiff,
@@ -52,6 +53,7 @@ export interface SkillsListResponse {
   counts: {
     sources: { all: number, created: number, imported: number, apps: number }
   }
+  builtinSkills?: BuiltinSkillSummary[]
 }
 
 export interface SkillVersionSummary {

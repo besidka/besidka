@@ -54,14 +54,14 @@ describe('isCardMessagePart', () => {
     ['an artifact card', artifact],
     ['a document tool part', document],
     ['a document data part', documentData],
-    ['a code execution card', codeExecution],
   ])('treats %s as a card', (_name, part) => {
     expect(isCardMessagePart(messageOf([part]), part)).toBe(true)
   })
 
-  it('treats text, reasoning and skill parts as no card', () => {
+  it('treats text, reasoning, skill and Run code parts as no card', () => {
     for (const part of [
       text,
+      codeExecution,
       { type: 'reasoning', text: 'Thinking' },
       { type: 'data-skill-activation', data: {} },
       { type: 'tool-activate_skill' },
@@ -78,13 +78,12 @@ describe('hasGapBeforePart', () => {
     ['an artifact card', artifact],
     ['a document card', document],
     ['a document data part', documentData],
-    ['a code execution card', codeExecution],
   ])('gives text right after %s a gap', (_name, card) => {
     expect(gapFor([card, text], 1)).toBe(true)
   })
 
   it('gives a card right after text a gap, whatever kind of card it is', () => {
-    const cards = [imageTool, gatewayImage, artifact, document, codeExecution]
+    const cards = [imageTool, gatewayImage, artifact, document]
 
     for (const card of cards) {
       expect(gapFor([text, card], 1)).toBe(true)
@@ -94,6 +93,11 @@ describe('hasGapBeforePart', () => {
   it('leaves a card that opens the message, and the text before a card, alone', () => {
     expect(gapFor([document, text], 0)).toBe(false)
     expect(gapFor([text, document], 0)).toBe(false)
+  })
+
+  it('gives no gap around a Run code call, which is a reasoning step', () => {
+    expect(gapFor([codeExecution, text], 1)).toBe(false)
+    expect(gapFor([text, codeExecution, text], 2)).toBe(false)
   })
 
   it('leaves two texts and two cards alone', () => {

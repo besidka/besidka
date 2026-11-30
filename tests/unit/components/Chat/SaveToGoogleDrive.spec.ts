@@ -58,6 +58,22 @@ describe('Chat/SaveToGoogleDrive', () => {
       expect(button.text()).toBe('')
     })
 
+  it('names the Google app a saved Office file opens in', async () => {
+    mocks.savedRef.value = { link: LINK, driveFileId: '1NewDrive' }
+
+    const wrapper = await mountButton({
+      variant: 'button',
+      fileName: 'Budget.xlsx',
+      openAppName: 'Google Sheets',
+    })
+    const link = wrapper.get('[data-testid="save-to-google-drive-open"]')
+
+    expect(link.text()).toBe('Open in Google Sheets')
+    expect(link.attributes('aria-label'))
+      .toBe('Open Budget.xlsx in Google Sheets')
+    expect(link.attributes('href')).toBe(LINK)
+  })
+
   it('shows the label in the button variant', async () => {
     const wrapper = await mountButton({ variant: 'button' })
 

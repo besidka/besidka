@@ -1,5 +1,13 @@
 <template>
+  <a
+    v-if="isOfficeOutputAnchorHref(href)"
+    :href="href"
+    @click="onOfficeOutputClick"
+  >
+    <slot />
+  </a>
   <NuxtLink
+    v-else
     :href="href"
     :target="target"
     @click="onClick"
@@ -9,6 +17,8 @@
 </template>
 
 <script setup lang="ts">
+import { isOfficeOutputAnchorHref } from '~/utils/office-output-files'
+
 const props = withDefaults(defineProps<{
   href?: string
   target?: string
@@ -41,6 +51,19 @@ function resolveExternalUrl(href: string): string | null {
   }
 
   return url.toString()
+}
+
+function onOfficeOutputClick(event: MouseEvent) {
+  event.preventDefault()
+
+  const card = document.getElementById(props.href.slice(1))
+
+  if (!card) {
+    return
+  }
+
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  card.focus({ preventScroll: true })
 }
 
 function onClick(event: MouseEvent) {

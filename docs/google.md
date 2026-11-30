@@ -1855,6 +1855,11 @@ the Run code sandbox like any attachment; Run code stays off only once a
 Google tool returned content in the chat
 (`withholdCodeExecutionForGoogleToolContent`, section 5.2, Run code).
 
+For a user with Besidka's client connected (`drive.file`) and Run code
+access, three built-in skills (`google-sheets`, `google-docs`,
+`google-slides`) guide that edit and the save back to Drive; see
+`docs/skills.md`, section 5.10.
+
 Limits, each enforced twice (from the metadata when Drive reports a size, and
 while the body streams in):
 

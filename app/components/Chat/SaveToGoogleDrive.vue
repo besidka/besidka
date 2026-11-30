@@ -7,8 +7,8 @@
       target="_blank"
       rel="noopener noreferrer"
       :class="classes"
-      :aria-label="`Open ${fileName} in Google Drive`"
-      :title="`Open ${fileName} in Google Drive`"
+      :aria-label="`Open ${fileName} in ${openAppName}`"
+      :title="`Open ${fileName} in ${openAppName}`"
       data-testid="save-to-google-drive-open"
     >
       <Icon
@@ -16,7 +16,7 @@
         :size="iconSize"
         aria-hidden="true"
       />
-      <span v-if="variant === 'button'">Open in Google Drive</span>
+      <span v-if="variant === 'button'">Open in {{ openAppName }}</span>
     </a>
     <button
       v-else-if="isAvailable"
@@ -62,8 +62,10 @@ const props = withDefaults(defineProps<{
   storageKey: string
   fileName: string
   variant?: 'icon' | 'button'
+  openAppName?: string
 }>(), {
   variant: 'icon',
+  openAppName: 'Google Drive',
 })
 
 const { isAvailable, getSaved, save } = useGoogleDriveSave()

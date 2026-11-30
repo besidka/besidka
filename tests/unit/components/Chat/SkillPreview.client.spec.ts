@@ -39,9 +39,9 @@ function get(id: string): HTMLElement {
   return element
 }
 
-async function mountPreview() {
+async function mountPreview(skillId = 'S1') {
   const wrapper = await mountSuspended(SkillPreview, {
-    props: { skillId: 'S1' },
+    props: { skillId },
     attachTo: document.body,
     global: { stubs: { teleport: false } },
   })
@@ -153,5 +153,51 @@ describe('Chat/SkillPreview', () => {
 
     expect(get('skill-preview-text').textContent!.length).toBeLessThan(61_000)
     expect(find('skill-preview-truncated')).not.toBeNull()
+  })
+
+  describe('built-in skill', () => {
+    beforeEach(() => {
+      mocks.fetch.mockImplementation(async (url: string) => {
+        if (url === '/api/v1/builtin-skills/google-sheets') {
+          return {
+            skill: {
+              id: 'builtin:google-sheets',
+              name: 'google-sheets',
+              title: 'Google Sheets',
+              description: 'Use when the user attached a Google Sheet.',
+              command: 'google-sheets',
+              argumentHint: null,
+              version: 1,
+            },
+            text: '---\nname: google-sheets\n---\n# Editing a Google Sheet\n',
+          }
+        }
+
+        throw Object.assign(new Error('Unexpected'), { status: 404 })
+      })
+    })
+
+    it('reads it from the built-in route and offers no Edit', async () => {
+      await mountPreview('builtin:google-sheets')
+
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        '/api/v1/builtin-skills/google-sheets',
+      )
+      expect(get('skill-preview-name').textContent).toContain('google-sheets')
+      expect(get('skill-preview-text').textContent)
+        .toContain('# Editing a Google Sheet')
+      expect(find('skill-preview-builtin')).not.toBeNull()
+      expect(find('skill-preview-mode')).toBeNull()
+      expect(find('skill-preview-edit')).toBeNull()
+    })
+
+    it('says it is not available when the server refuses it', async () => {
+      mocks.fetch.mockRejectedValue({ data: { message: 'Skill not found' } })
+      await mountPreview('builtin:google-sheets')
+
+      expect(get('skill-preview-error').textContent)
+        .toContain('Skill not found')
+      expect(find('skill-preview-edit')).toBeNull()
+    })
   })
 })

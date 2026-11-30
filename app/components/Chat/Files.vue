@@ -151,6 +151,7 @@ import type { UIMessage, FileUIPart } from 'ai'
 import type { SafeFileLinks } from '~/utils/files'
 import { isHiddenFilePart } from '#shared/utils/files'
 import { isAssistantGeneratedImageFilePart } from '~/utils/generated-images'
+import { isOfficeOutputFilePart } from '~/utils/office-output-files'
 
 interface DisplayFile {
   displayKey: string
@@ -163,6 +164,7 @@ interface DisplayFile {
 const props = defineProps<{
   message: UIMessage
   canSaveToDrive?: boolean
+  excludeOfficeOutputs?: boolean
 }>()
 
 const { isSuppressed: isImagePreviewSuppressed } = useImagePreviewGuard()
@@ -198,6 +200,13 @@ const parts = computed<DisplayFile[]>(() => {
     }
 
     if (isAssistantGeneratedImageFilePart(props.message, part)) {
+      return []
+    }
+
+    if (
+      props.excludeOfficeOutputs
+      && isOfficeOutputFilePart(props.message, part)
+    ) {
       return []
     }
 

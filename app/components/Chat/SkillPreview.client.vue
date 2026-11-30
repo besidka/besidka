@@ -29,15 +29,15 @@
                 class="truncate"
                 data-testid="skill-preview-name"
               >
-                {{ skill?.name ?? 'Skill' }}
+                {{ heading?.name ?? 'Skill' }}
               </span>
             </h3>
             <p
-              v-if="skill"
+              v-if="heading"
               class="mt-1 text-sm text-base-content/70 break-words"
               data-testid="skill-preview-description"
             >
-              {{ skill.description }}
+              {{ heading.description }}
             </p>
           </div>
           <button
@@ -85,8 +85,23 @@
             All skills
           </NuxtLink>
         </div>
-        <template v-else-if="skill">
+        <template v-else-if="heading">
           <div
+            v-if="isBuiltin"
+            class="mb-3 flex shrink-0 flex-wrap items-center gap-2 text-xs"
+          >
+            <span
+              class="badge badge-soft badge-accent badge-sm"
+              data-testid="skill-preview-builtin"
+            >
+              Built-in
+            </span>
+            <span class="text-base-content/70">
+              Besidka wrote this skill. It cannot be edited.
+            </span>
+          </div>
+          <div
+            v-else
             class="mb-3 flex shrink-0 flex-wrap items-center gap-2 text-xs"
           >
             <span
@@ -133,6 +148,7 @@
               Close
             </button>
             <button
+              v-if="!isBuiltin"
               type="button"
               class="btn btn-sm btn-accent max-sm:min-h-11"
               :disabled="!skill"
@@ -170,6 +186,10 @@ import {
 } from '#shared/utils/skills/mode'
 import type { SkillMode } from '#shared/utils/skills/mode'
 import { SKILL_MD_FILE_NAME } from '#shared/utils/skills/path'
+import {
+  BUILTIN_SKILL_ID_PREFIX,
+  isBuiltinSkillId,
+} from '#shared/utils/skills/builtin/ids'
 import type { SkillSummary } from '#shared/types/skills.d'
 
 const PREVIEW_TEXT_MAX_CHARS = 60_000
@@ -187,9 +207,42 @@ const headingId = useId()
 const dialogRef = useTemplateRef<HTMLDialogElement>('dialogRef')
 const boxRef = useTemplateRef<HTMLDivElement>('boxRef')
 
+const isBuiltin = isBuiltinSkillId(props.skillId)
+
+function toPreviewText(fileText: string) {
+  const isFileTruncated = fileText.length > PREVIEW_TEXT_MAX_CHARS
+
+  return {
+    isTruncated: isFileTruncated,
+    text: isFileTruncated
+      ? fileText.slice(0, PREVIEW_TEXT_MAX_CHARS)
+      : fileText,
+  }
+}
+
+async function loadBuiltinPreview() {
+  const name = props.skillId.slice(BUILTIN_SKILL_ID_PREFIX.length)
+  const builtin = await $fetch(
+    `/api/v1/builtin-skills/${encodeURIComponent(name)}`,
+  )
+
+  return {
+    skill: null,
+    heading: {
+      name: builtin.skill.name,
+      description: builtin.skill.description,
+    },
+    ...toPreviewText(builtin.text),
+  }
+}
+
 const { data: preview, error: previewError } = useLazyAsyncData(
   `skill-preview:${props.skillId}`,
   async () => {
+    if (isBuiltin) {
+      return await loadBuiltinPreview()
+    }
+
     const [detail, file] = await Promise.all([
       $fetch(`/api/v1/skills/${props.skillId}`),
       $fetch(`/api/v1/skills/${props.skillId}/files`, {
@@ -199,14 +252,11 @@ const { data: preview, error: previewError } = useLazyAsyncData(
     const fileText = 'text' in file && typeof file.text === 'string'
       ? file.text
       : ''
-    const isFileTruncated = fileText.length > PREVIEW_TEXT_MAX_CHARS
 
     return {
       skill: detail,
-      isTruncated: isFileTruncated,
-      text: isFileTruncated
-        ? fileText.slice(0, PREVIEW_TEXT_MAX_CHARS)
-        : fileText,
+      heading: { name: detail.name, description: detail.description },
+      ...toPreviewText(fileText),
     }
   },
 )
@@ -224,6 +274,9 @@ const errorMessage = computed<string>(() => {
 })
 const skill = computed<SkillSummary | null>(() => {
   return preview.value?.skill ?? null
+})
+const heading = computed<{ name: string, description: string } | null>(() => {
+  return preview.value?.heading ?? null
 })
 const text = computed<string>(() => {
   return preview.value?.text ?? ''

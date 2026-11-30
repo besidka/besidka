@@ -1,3 +1,4 @@
+import type { CodeExecutionView } from '#shared/utils/code-execution'
 import type { ConnectorImagePartData } from '#shared/utils/connector-image-parts'
 import type { ConnectorToolCallModel } from '#shared/utils/connectors-parts'
 import type { GoogleStepData } from '~/types/google-step.d'
@@ -34,6 +35,7 @@ export interface ReasoningStep {
   skill: SkillStepModel | null
   connector: ConnectorToolCallModel | null
   google?: GoogleStepData | null
+  codeExecution?: CodeExecutionView | null
   icon?: ReasoningStepIcon | null
   approval?: ReasoningApprovalStep | null
   approvalOutcome?: string

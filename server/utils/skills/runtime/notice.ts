@@ -1,4 +1,5 @@
 import { JEV_SKILL_SCREENING } from '#shared/utils/jev-policy'
+import { isBuiltinSkillId } from '#shared/utils/skills/builtin'
 import {
   buildSkillHighlightNotice,
   scanHighRuleRanges,
@@ -113,9 +114,17 @@ async function computeSkillHighlightNotice(input: {
   }))
 }
 
+/**
+ * A built-in skill is Besidka's own text and was never reviewed or marked,
+ * so it has no notice and nothing is read for it.
+ */
 export async function findSkillHighlightNotice(
   input: Parameters<typeof computeSkillHighlightNotice>[0],
 ): Promise<string | null> {
+  if (isBuiltinSkillId(input.skillId)) {
+    return null
+  }
+
   try {
     return await computeSkillHighlightNotice(input)
   } catch {

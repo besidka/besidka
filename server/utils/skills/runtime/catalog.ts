@@ -14,9 +14,12 @@ export interface SkillCatalogInput {
   name: string
   description: string
   preferred?: boolean
+  builtin?: boolean
 }
 
 export const SKILL_CATALOG_PREFERRED_MARKER = '(project\'s choice)'
+
+export const SKILL_CATALOG_BUILTIN_MARKER = '(built into Besidka)'
 
 export interface SkillCatalog {
   block: string
@@ -41,6 +44,11 @@ export const SKILL_CATALOG_PREFERRED_INSTRUCTION = 'A line marked '
   + `${SKILL_CATALOG_PREFERRED_MARKER} is a skill the user picked for this `
   + 'project: choose it before the others when it fits.'
 
+export const SKILL_CATALOG_BUILTIN_INSTRUCTION = 'A line marked '
+  + `${SKILL_CATALOG_BUILTIN_MARKER} is not one the user saved: Besidka `
+  + 'wrote it for working on Google Sheets, Docs and Slides files with Run '
+  + 'code. Call it by the name alone, without the mark.'
+
 function firstSentence(description: string): string {
   const match = SENTENCE_END.exec(description)
 
@@ -50,16 +58,24 @@ function firstSentence(description: string): string {
 function toCatalogName(skill: SkillCatalogInput): string {
   const name = toSkillSingleLine(skill.name)
 
-  return skill.preferred
-    ? `${name} ${SKILL_CATALOG_PREFERRED_MARKER}`
-    : name
+  if (skill.preferred) {
+    return `${name} ${SKILL_CATALOG_PREFERRED_MARKER}`
+  }
+
+  return skill.builtin ? `${name} ${SKILL_CATALOG_BUILTIN_MARKER}` : name
 }
 
-function wrapCatalog(lines: string[], hasPreferred: boolean): string {
+interface CatalogMarks {
+  hasPreferred: boolean
+  hasBuiltin: boolean
+}
+
+function wrapCatalog(lines: string[], marks: CatalogMarks): string {
   return [
     `<${SKILL_CATALOG_TAG}>`,
     SKILL_CATALOG_INSTRUCTION,
-    ...(hasPreferred ? [SKILL_CATALOG_PREFERRED_INSTRUCTION] : []),
+    ...(marks.hasPreferred ? [SKILL_CATALOG_PREFERRED_INSTRUCTION] : []),
+    ...(marks.hasBuiltin ? [SKILL_CATALOG_BUILTIN_INSTRUCTION] : []),
     ...lines,
     `</${SKILL_CATALOG_TAG}>`,
   ].join('\n')
@@ -67,7 +83,10 @@ function wrapCatalog(lines: string[], hasPreferred: boolean): string {
 
 /**
  * The `<available_skills>` block: one `- name: description` line per skill,
- * the project's preferred skills first, then by name. Over the token budget
+ * the project's preferred skills first, then by name. A built-in skill is
+ * marked, with one line saying Besidka wrote it, and listed after the user's
+ * own skills, so it is the first to go when names are dropped; a catalog
+ * without one is unchanged. Over the token budget
  * (Cyrillic-aware, per model family) the descriptions shrink to their first
  * sentence, then to names only; names past the budget are dropped with a
  * count, and the model is told it can still call the tool with an exact
@@ -90,10 +109,17 @@ export function buildSkillCatalog(input: {
       return left.preferred ? -1 : 1
     }
 
+    if (Boolean(left.builtin) !== Boolean(right.builtin)) {
+      return left.builtin ? 1 : -1
+    }
+
     return left.name.localeCompare(right.name)
   })
   const names = sorted.map(skill => skill.name)
-  const hasPreferred = sorted.some(skill => skill.preferred)
+  const marks: CatalogMarks = {
+    hasPreferred: sorted.some(skill => skill.preferred),
+    hasBuiltin: sorted.some(skill => skill.builtin && !skill.preferred),
+  }
   const levels: Array<{ detail: SkillCatalogDetail, lines: string[] }> = [
     {
       detail: 'full',
@@ -116,7 +142,7 @@ export function buildSkillCatalog(input: {
   ]
 
   for (const level of levels) {
-    const block = wrapCatalog(level.lines, hasPreferred)
+    const block = wrapCatalog(level.lines, marks)
     const tokens = estimateMemoryTokens(block, input.family)
 
     if (tokens <= budgetTokens) {
@@ -135,7 +161,7 @@ export function buildSkillCatalog(input: {
         `(+${omitted} more; call ${SKILL_ACTIVATE_TOOL_NAME} with an exact name)`,
       ]
       : nameLines.slice(0, kept)
-    const block = wrapCatalog(lines, hasPreferred)
+    const block = wrapCatalog(lines, marks)
     const tokens = estimateMemoryTokens(block, input.family)
 
     if (tokens <= budgetTokens || kept === 1) {

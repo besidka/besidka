@@ -69,6 +69,7 @@
           <ChatFiles
             :message="m"
             can-save-to-drive
+            exclude-office-outputs
           />
           <ChatDriveFiles :message="m" />
           <ChatSkillInvocation
@@ -131,17 +132,6 @@
               source="owner"
               :chat-id="artifactChatId"
             />
-            <ChatCodeExecution
-              v-else-if="isCodeExecutionPart(part)"
-              :part="part"
-              :skipped-files="isLastCodeExecutionPart(
-                getRenderedMessageParts(m),
-                part,
-              )
-                ? getCodeExecutionSkippedFiles(m.parts)
-                : []"
-              :fallback-key="`${m.id}-${index}`"
-            />
             <ChatDocument
               v-else-if="isDocumentPart(part)"
               :part="part"
@@ -173,7 +163,7 @@
               :key="`mdc-${m.id}-part-${index}`"
               :source="m.role === 'user'
                 ? part.text
-                : stripModelCitationMarkers(part.text)
+                : getAssistantDisplayText(m, part.text)
               "
               :streaming="isLastAssistantMessage(messageIndex)
                 && ['submitted', 'streaming'].includes(chatSdk.status)
@@ -182,7 +172,7 @@
               <MDCCached
                 :value="m.role === 'user'
                   ? part.text
-                  : stripModelCitationMarkers(part.text)
+                  : getAssistantDisplayText(m, part.text)
                 "
                 :cache-key="isLastAssistantMessage(messageIndex)
                   ? `mdc-${m.id}-part-${index}-${chatSdk.status}`
@@ -208,6 +198,15 @@
             "
             message-role="assistant"
             :part="gatewayImageGenerationFailurePart"
+          />
+          <ChatOfficeOutputFiles
+            v-if="m.role === 'assistant'"
+            :message="m"
+            :is-streaming="['submitted', 'streaming'].includes(chatSdk.status)"
+          />
+          <ChatCodeExecutionSkippedFiles
+            v-if="m.role === 'assistant'"
+            :message="m"
           />
           <ChatUrlSources
             v-if="hasVisibleTextPart(m)"
@@ -354,6 +353,10 @@ import {
   isGoogleCreatedFilePart,
   orderOutputCardPartsLast,
 } from '~/utils/artifact-parts'
+import {
+  getOfficeOutputFiles,
+  resolveSandboxFileLinks,
+} from '~/utils/office-output-files'
 
 definePageMeta({
   layout: 'chat',
@@ -882,6 +885,13 @@ function getMessageRenderModel(message: UIMessage): MessageRenderModel {
   return model
 }
 
+function getAssistantDisplayText(message: UIMessage, text: string): string {
+  return resolveSandboxFileLinks(
+    stripModelCitationMarkers(text),
+    getOfficeOutputFiles(message),
+  )
+}
+
 function getRenderedMessageParts(message: UIMessage): UIMessage['parts'] {
   return getMessageRenderModel(message).parts
 }
@@ -919,7 +929,10 @@ const selectedMessageCopyText = computed<string | null>(() => {
 
   return textParts.map((part) => {
     return selectedMessage.role === 'assistant'
-      ? stripModelCitationMarkers(part.text)
+      ? resolveSandboxFileLinks(
+        stripModelCitationMarkers(part.text),
+        [],
+      )
       : part.text
   }).join('\n\n')
 })

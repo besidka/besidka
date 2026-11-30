@@ -1,18 +1,17 @@
 import type { Tools } from '#shared/types/chats.d'
 import {
   CODE_EXECUTION_CODE_MAX_BYTES,
-  CODE_EXECUTION_PART_TYPE,
   CODE_EXECUTION_STREAM_MAX_BYTES,
   isDataCodeExecutionFilesPart,
 } from '#shared/utils/code-execution'
 import type {
   CodeExecutionLanguage,
   CodeExecutionSkippedFile,
+  CodeExecutionView,
 } from '#shared/utils/code-execution'
 
 export const CODE_EXECUTION_TOOL_LABEL = 'Run code'
 export const CODE_EXECUTION_TOOL_ICON = 'lucide:square-terminal'
-export const CODE_EXECUTION_PREVIEW_LINES = 4
 
 const CONFIRMATION_KEY_PREFIX = 'besidka:code-execution-confirmed:'
 const PRICING_FALLBACK = 'see your provider\'s pricing'
@@ -48,12 +47,6 @@ export function stripCodeExecutionTool(tools: Tools): Tools {
   })
 }
 
-export function isCodeExecutionPart(part: unknown): boolean {
-  return typeof part === 'object'
-    && part !== null
-    && (part as { type?: unknown }).type === CODE_EXECUTION_PART_TYPE
-}
-
 export function getCodeExecutionSkippedFiles(
   parts: readonly unknown[],
 ): CodeExecutionSkippedFile[] {
@@ -62,29 +55,45 @@ export function getCodeExecutionSkippedFiles(
   })
 }
 
-export function isLastCodeExecutionPart(
-  parts: readonly unknown[],
-  part: unknown,
-): boolean {
-  const lastIndex = parts.findLastIndex(isCodeExecutionPart)
-
-  return lastIndex >= 0 && parts[lastIndex] === part
+function hasFailingReturnCode(view: CodeExecutionView): boolean {
+  return view.returnCode !== null && view.returnCode !== 0
 }
 
-export function getCodePreview(
-  code: string,
-  maxLines: number = CODE_EXECUTION_PREVIEW_LINES,
-): { text: string, hiddenLineCount: number } {
-  const lines = code.split('\n')
-
-  if (lines.length <= maxLines) {
-    return { text: code, hiddenLineCount: 0 }
+export function isCodeExecutionStepFailed(
+  view: CodeExecutionView,
+  isPending: boolean,
+): boolean {
+  if (isPending) {
+    return false
   }
 
-  return {
-    text: lines.slice(0, maxLines).join('\n'),
-    hiddenLineCount: lines.length - maxLines,
+  return view.state !== 'done' || hasFailingReturnCode(view)
+}
+
+/**
+ * The short reason under a failed Run code step: the provider's error, a
+ * run that never got a result (the reply stopped mid-run) or a non-zero
+ * exit code. Empty for a pending or successful run.
+ */
+export function getCodeExecutionStepReason(
+  view: CodeExecutionView,
+  isPending: boolean,
+): string {
+  if (isPending) {
+    return ''
   }
+
+  if (view.errorText) {
+    return view.errorText
+  }
+
+  if (view.state === 'running') {
+    return 'The run did not finish'
+  }
+
+  return hasFailingReturnCode(view)
+    ? `Exited with code ${view.returnCode}`
+    : ''
 }
 
 function readPositiveNumber(value: unknown): number | undefined {

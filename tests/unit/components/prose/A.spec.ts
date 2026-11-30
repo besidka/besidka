@@ -29,6 +29,34 @@ describe('prose/A.vue', () => {
     mocks.openResearchLink.mockClear()
   })
 
+  it('scrolls to and focuses an output file card instead of navigating',
+    async () => {
+      const card = document.createElement('article')
+
+      card.id = 'office-output-m1-3'
+      card.tabIndex = -1
+      card.scrollIntoView = vi.fn()
+      document.body.appendChild(card)
+
+      const wrapper = await mountSuspended(A, {
+        props: { href: '#office-output-m1-3' },
+      })
+      const event = new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+      })
+
+      wrapper.get('a').element.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(card.scrollIntoView).toHaveBeenCalled()
+      expect(document.activeElement).toBe(card)
+      expect(mocks.openResearchLink).not.toHaveBeenCalled()
+
+      card.remove()
+    })
+
   it('intercepts a plain left-click on an external link', async () => {
     const wrapper = await mountSuspended(A, {
       props: { href: 'https://example.com/x' },

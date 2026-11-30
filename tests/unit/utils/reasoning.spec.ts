@@ -447,23 +447,18 @@ describe('isThinkingToolPart / getToolPartName', () => {
     }
   })
 
-  it('never treats a code_execution tool part as a reasoning step', () => {
-    const states = [
-      'input-streaming',
-      'input-available',
-      'output-available',
-      'output-error',
-    ]
+  it('treats a code_execution tool part as a reasoning step', () => {
+    const pendingStates = ['input-streaming', 'input-available']
 
-    for (const state of states) {
+    for (const state of [...pendingStates, 'output-available']) {
       const part = {
         type: 'tool-code_execution',
         state,
       } as UIMessage['parts'][number]
 
       expect(getToolPartName(part)).toBe('code_execution')
-      expect(isThinkingToolPart(part)).toBe(false)
-      expect(isPendingToolPart(part)).toBe(false)
+      expect(isThinkingToolPart(part)).toBe(true)
+      expect(isPendingToolPart(part)).toBe(pendingStates.includes(state))
     }
   })
 

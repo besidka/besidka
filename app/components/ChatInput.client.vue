@@ -1212,7 +1212,10 @@ const availableBuiltinCommands = useAvailableBuiltinCommands()
 const commands = useComposerCommands({
   textarea,
   text: input,
-  items: () => composerSkills.items.value,
+  items: () => [
+    ...composerSkills.items.value,
+    ...composerSkills.builtinItems.value,
+  ],
   isAvailable: () => isSkillAttachEnabled.value,
   builtins: () => availableBuiltinCommands.value,
   insertText: insertTextAtSelection,

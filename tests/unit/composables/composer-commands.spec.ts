@@ -787,6 +787,37 @@ describe('useComposerCommands tile sync', () => {
     })
   })
 
+  it('sets an invocation of a built-in skill the server listed', () => {
+    const { type, invocation } = setup({
+      items: [...DEFAULT_ITEMS, {
+        id: 'builtin:google-sheets',
+        name: 'google-sheets',
+        description: 'Use when the user attached a Google Sheet.',
+        version: 1,
+        mode: 'auto',
+        command: 'google-sheets',
+      }],
+    })
+
+    type('/google-sheets')
+
+    expect(invocation.invocation.value).toEqual({
+      skillId: 'builtin:google-sheets',
+      name: 'google-sheets',
+      version: 1,
+      source: 'text',
+    })
+  })
+
+  it('offers no built-in command the server did not list', () => {
+    const { commands, type, invocation } = setup()
+
+    type('/google-sheets')
+
+    expect(invocation.invocation.value).toBeNull()
+    expect(commands.matches.value).toEqual([])
+  })
+
   it('does not set an invocation for a partial name', () => {
     const { type, invocation } = setup()
 

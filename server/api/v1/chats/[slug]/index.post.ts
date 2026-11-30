@@ -383,6 +383,7 @@ import {
   redactSkillToolPartsForPersistence,
 } from '~~/server/utils/skills/runtime/persist'
 import { prepareSkillsForSend } from '~~/server/utils/skills/runtime/send'
+import { resolveBuiltinSkillAccess } from '~~/server/utils/skills/builtin-access'
 import { SKILL_SCRIPTS_GATE_TOOL_NAME } from '#shared/utils/skills/scripts'
 import {
   buildSkillScriptsInstruction,
@@ -2360,6 +2361,11 @@ export default defineEventHandler(async (event) => {
     preloadedInvocation: preloadedSkillInvocation,
     jevSelection: await skillSelectionRun,
     preloadedCatalogSkills: skillSelectionPlan?.catalogSkills,
+    builtinAccess: sendFeatures.isFeatureActive('skills')
+      && sendFeatures.isFeatureActive('google.drive')
+      ? await resolveBuiltinSkillAccess(event, aiLogger)
+      : undefined,
+    isCodeExecutionActive: codeExecutionGate.active,
     guard: chatSearchBudget,
     logger: aiLogger,
   })

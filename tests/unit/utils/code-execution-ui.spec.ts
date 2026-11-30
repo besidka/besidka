@@ -5,13 +5,14 @@ import {
   getCodeExecutionLanguageLabel,
   getCodeExecutionNote,
   getCodeExecutionSkippedFiles,
-  getCodePreview,
-  isCodeExecutionPart,
-  isLastCodeExecutionPart,
+  getCodeExecutionStepReason,
+  isCodeExecutionStepFailed,
   readCodeExecutionConfirmed,
   stripCodeExecutionTool,
   writeCodeExecutionConfirmed,
 } from '../../../app/utils/code-execution-ui'
+
+import type { CodeExecutionView } from '#shared/utils/code-execution'
 
 const DISCLAIMER = 'The provider runs the code; Besidka never executes it.'
 
@@ -41,18 +42,6 @@ describe('code execution part helpers', () => {
   }
   const parts = [first, { type: 'text', text: 'hi' }, second, files]
 
-  it('detects code execution parts', () => {
-    expect(isCodeExecutionPart(first)).toBe(true)
-    expect(isCodeExecutionPart({ type: 'text' })).toBe(false)
-    expect(isCodeExecutionPart(null)).toBe(false)
-  })
-
-  it('marks only the last code execution part of a message', () => {
-    expect(isLastCodeExecutionPart(parts, first)).toBe(false)
-    expect(isLastCodeExecutionPart(parts, second)).toBe(true)
-    expect(isLastCodeExecutionPart([], second)).toBe(false)
-  })
-
   it('collects skipped files from the data part', () => {
     expect(getCodeExecutionSkippedFiles(parts)).toEqual([
       { filename: 'big.csv', reason: 'too-large' },
@@ -61,21 +50,59 @@ describe('code execution part helpers', () => {
   })
 })
 
-describe('getCodePreview', () => {
-  it('keeps short code whole', () => {
-    expect(getCodePreview('a\nb')).toEqual({
-      text: 'a\nb',
-      hiddenLineCount: 0,
-    })
+describe('code execution step state', () => {
+  const doneView: CodeExecutionView = {
+    state: 'done',
+    language: 'python',
+    code: 'print(1)',
+    codeTruncated: false,
+    stdout: '1',
+    stderr: '',
+    stdoutTruncated: false,
+    stderrTruncated: false,
+    returnCode: 0,
+    errorText: null,
+  }
+
+  it('treats a pending run as neither failed nor explained', () => {
+    const running = { ...doneView, state: 'running' as const }
+
+    expect(isCodeExecutionStepFailed(running, true)).toBe(false)
+    expect(getCodeExecutionStepReason(running, true)).toBe('')
   })
 
-  it('cuts after four lines and counts the rest', () => {
-    const code = ['1', '2', '3', '4', '5', '6'].join('\n')
+  it('treats a run with exit code 0 as done', () => {
+    expect(isCodeExecutionStepFailed(doneView, false)).toBe(false)
+    expect(getCodeExecutionStepReason(doneView, false)).toBe('')
+  })
 
-    expect(getCodePreview(code)).toEqual({
-      text: '1\n2\n3\n4',
-      hiddenLineCount: 2,
-    })
+  it('fails a non-zero exit code with that code as the reason', () => {
+    const failed = { ...doneView, returnCode: 2 }
+
+    expect(isCodeExecutionStepFailed(failed, false)).toBe(true)
+    expect(getCodeExecutionStepReason(failed, false))
+      .toBe('Exited with code 2')
+  })
+
+  it('fails a provider error with its error text as the reason', () => {
+    const failed = {
+      ...doneView,
+      state: 'error' as const,
+      returnCode: null,
+      errorText: 'Container expired',
+    }
+
+    expect(isCodeExecutionStepFailed(failed, false)).toBe(true)
+    expect(getCodeExecutionStepReason(failed, false))
+      .toBe('Container expired')
+  })
+
+  it('fails a run that never got a result once the reply ended', () => {
+    const stopped = { ...doneView, state: 'running' as const, returnCode: null }
+
+    expect(isCodeExecutionStepFailed(stopped, false)).toBe(true)
+    expect(getCodeExecutionStepReason(stopped, false))
+      .toBe('The run did not finish')
   })
 })
 
