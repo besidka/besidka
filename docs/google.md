@@ -1534,17 +1534,11 @@ bring-your-own one.
   the account purge revokes it; until then its refresh token stays live at
   Google. Closing it needs the removal to delete the client before the
   disconnect, which is still to decide.
-- The breach runbook line for the bring-your-own secret is still to be
-  added with the Google legal text (G-10); legal files are owner-owned.
-  Wording to add, as a note:
-
-  > **To add (Google, bring-your-own client):** if a user's own Google
-  > OAuth client secret may have leaked, delete the stored client on the
-  > Google tab of API Keys (this revokes the bring-your-own grant at Google
-  > and clears its tokens), then delete or rotate the client secret in the
-  > user's own Google Cloud project, and check
-  > myaccount.google.com/connections. The user who owns the client is the
-  > only affected Google account.
+- The breach runbook now has the Google lines (`docs/legal/breach-runbook.md`,
+  section 2.8, BES-513, 2026-11-30): revoke every grant, clear the tokens,
+  delete the stored own clients and tell their users to rotate the secret, the
+  `drive` steps for the owner of a stolen token, and the notice to Google
+  (its channel is unconfirmed).
 
 ## 11. MCP and the Besidka tools (status and disconnect, child 11)
 
