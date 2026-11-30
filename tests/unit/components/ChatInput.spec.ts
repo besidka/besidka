@@ -15,6 +15,7 @@ import { usePastedTexts } from '../../../app/composables/pasted-texts'
 import { LONG_PASTE_MIN_CHARACTERS } from '../../../app/composables/markdown-textarea'
 import { MAX_PASTED_TEXTS } from '../../../app/utils/pasted-text'
 import { REVEAL_GUARD_DURATION_MS } from '../../../app/composables/reveal-guard'
+import { withRouteDefaults } from '../../setup/helpers/mock-route'
 
 const mocks = vi.hoisted(() => ({
   useChatInput: vi.fn(),
@@ -155,7 +156,7 @@ mockNuxtImport('useDeviceSafeArea', () => {
 const mockRoute = reactive<{ path: string }>({ path: '/chats/abc123' })
 
 mockNuxtImport('useRoute', () => {
-  return () => mockRoute
+  return () => withRouteDefaults(mockRoute)
 })
 
 const composerSkillItems = shallowRef<ComposerSkillItem[]>([])

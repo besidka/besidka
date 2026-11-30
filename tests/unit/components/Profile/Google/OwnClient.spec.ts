@@ -16,6 +16,7 @@ import type {
   GoogleConnectionStatusResponse,
   GoogleConnectionSummary,
 } from '#shared/utils/google-connections'
+import { withRouteDefaults } from '../../../../setup/helpers/mock-route'
 
 enableAutoUnmount(afterEach)
 
@@ -64,7 +65,7 @@ mockNuxtImport('useGoogleConnection', () => {
 mockNuxtImport('$fetch', () => fetchMock)
 mockNuxtImport('useConfirm', () => confirmMock)
 mockNuxtImport('navigateTo', () => navigateToMock)
-mockNuxtImport('useRoute', () => () => mockRoute)
+mockNuxtImport('useRoute', () => () => withRouteDefaults(mockRoute))
 mockNuxtImport('useSuccessMessage', () => successMock)
 mockNuxtImport('useErrorMessage', () => errorMock)
 mockNuxtImport('useInfoMessage', () => infoMock)

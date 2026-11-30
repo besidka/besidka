@@ -135,7 +135,7 @@
 		"jose": "6.2.18",
 		"mammoth": "^1.13.0",
 		"minisearch": "^7.2.0",
-		"nuxt": "^4.6.4",
+		"nuxt": "^4.7.0",
 		"nuxt-agent-discovery": "^0.8.3",
 		"nuxt-email-renderer": "^2.11.2",
 		"nuxt-llms": "^0.3.2",
@@ -167,7 +167,7 @@
 		"@iconify-json/logos": "1.2.21",
 		"@iconify-json/streamline-logos": "^1.2.0",
 		"@iconify-json/thesvg": "^1.2.20",
-		"@nuxt/kit": "^4.6.4",
+		"@nuxt/kit": "^4.7.0",
 		"@nuxt/test-utils": "^4.4.0",
 		"@playwright/test": "^1.65.1",
 		"@stylistic/eslint-plugin": "^5.10.0",
@@ -192,7 +192,7 @@
 		"vitest-environment-nuxt": "^2.0.0",
 		"vue-tsc": "^3.3.14",
 		"whatwg-fetch": "^3.6.20",
-		"wrangler": "^4.166.0"
+		"wrangler": "^4.169.1"
 	},
 	"peerDependencies": {
 		"@react-email/render": "^2.0.4"

@@ -2,6 +2,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import FeaturePage from '../../../../../app/pages/admin/features/[flag].vue'
+import { withRouteDefaults } from '../../../../setup/helpers/mock-route'
 
 const mocks = vi.hoisted(() => ({
   lazyFetch: vi.fn(),
@@ -18,7 +19,10 @@ mockNuxtImport('useConfirm', () => mocks.confirm)
 mockNuxtImport('useSuccessMessage', () => mocks.success)
 mockNuxtImport('useErrorMessage', () => mocks.error)
 mockNuxtImport('useRoute', () => {
-  return () => ({ params: { flag: 'artifacts' }, path: '/admin/features' })
+  return () => withRouteDefaults({
+    params: { flag: 'artifacts' },
+    path: '/admin/features',
+  })
 })
 
 function createFeature(overrides: Record<string, unknown> = {}) {

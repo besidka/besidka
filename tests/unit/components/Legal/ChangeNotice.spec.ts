@@ -7,6 +7,7 @@ import {
 } from '../../../../app/composables/legal-notice-banner'
 import ChangeNotice from '../../../../app/components/Legal/ChangeNotice.client.vue'
 import type { LegalNotice } from '#shared/utils/legal-notices'
+import { withRouteDefaults } from '../../../setup/helpers/mock-route'
 
 vi.mock('#shared/utils/legal-notices', async (importOriginal) => {
   const actual = await importOriginal<
@@ -48,7 +49,7 @@ mockNuxtImport('useAuth', () => {
 })
 
 mockNuxtImport('useRoute', () => {
-  return () => route
+  return () => withRouteDefaults(route)
 })
 
 mockNuxtImport('useUserSetting', () => {
@@ -119,7 +120,8 @@ describe('Legal change notice', () => {
     const wrapper = await mountNotice()
     const link = wrapper.find('[data-testid="legal-change-notice-link"]')
 
-    expect(link.attributes('to')).toBe('/privacy-policy#change-history')
+    expect(link.attributes('href'))
+      .toBe('/privacy-policy#change-history')
   })
 
   it('gives the dismiss button an accessible label', async () => {

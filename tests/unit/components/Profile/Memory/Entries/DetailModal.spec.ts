@@ -781,9 +781,9 @@ describe('Profile/Memory/Entries/DetailModal', () => {
         )
 
         expect(links).toHaveLength(2)
-        expect(links[0]!.attributes('to')).toBe('/chats/first-chat')
+        expect(links[0]!.attributes('href')).toBe('/chats/first-chat')
         expect(links[0]!.text()).toBe('First chat')
-        expect(links[1]!.attributes('to')).toBe('/chats/second-chat')
+        expect(links[1]!.attributes('href')).toBe('/chats/second-chat')
         expect(links[1]!.text()).toBe('Untitled chat')
         expect(byTestId(wrapper, 'memory-entry-sources-missing').text())
           .toBe('1 source chat no longer exists.')

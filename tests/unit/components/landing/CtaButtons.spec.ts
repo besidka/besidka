@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountSuspended, mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useUtmAttribution } from '../../../../app/composables/utm-attribution'
 import CtaButtons from '../../../../app/components/landing/CtaButtons.vue'
@@ -13,46 +13,45 @@ mockNuxtImport('useLandingAnalytics', () => {
   }
 })
 
-// Stub NuxtLink so we can tell a router link apart from a plain <a>: both
-// otherwise render as <a href="...">, which would hide the bug being fixed.
-const mountOptions = {
-  global: {
-    stubs: {
-      NuxtLink: {
-        props: ['to'],
-        template: '<a class="js-nuxt-link" :href="to"><slot /></a>',
-      },
-    },
-  },
-}
+let pushSpy: ReturnType<typeof vi.spyOn>
 
 describe('CtaButtons.vue', () => {
   beforeEach(() => {
     clearNuxtState('utm-attribution')
+    pushSpy = vi.spyOn(useRouter(), 'push').mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    pushSpy.mockRestore()
   })
 
   it('renders a hash href as a plain anchor (native scroll, not NuxtLink)',
     async () => {
       const wrapper = await mountSuspended(CtaButtons, {
         props: { primary: { label: 'How it works', href: '#how-it-works' } },
-        ...mountOptions,
       })
 
       const link = wrapper.get('a')
 
       expect(link.attributes('href')).toBe('#how-it-works')
-      expect(link.classes()).not.toContain('js-nuxt-link')
       expect(link.attributes('target')).toBeUndefined()
+
+      await link.trigger('click')
+
+      expect(pushSpy).not.toHaveBeenCalled()
     })
 
-  it('renders an internal path as a NuxtLink', async () => {
+  it('renders an internal path as a router link', async () => {
     const wrapper = await mountSuspended(CtaButtons, {
       props: { primary: { label: 'Start', href: '/signup' } },
-      ...mountOptions,
     })
+    const link = wrapper.get('a')
 
-    expect(wrapper.find('.js-nuxt-link').exists()).toBe(true)
-    expect(wrapper.get('a').attributes('href')).toBe('/signup')
+    expect(link.attributes('href')).toBe('/signup')
+
+    await link.trigger('click')
+
+    expect(pushSpy).toHaveBeenCalledWith('/signup')
   })
 
   it('renders an external href as a new-tab anchor', async () => {
@@ -60,12 +59,10 @@ describe('CtaButtons.vue', () => {
       props: {
         primary: { label: 'GitHub', href: 'https://github.com/besidka/besidka' },
       },
-      ...mountOptions,
     })
 
     const link = wrapper.get('a')
 
-    expect(link.classes()).not.toContain('js-nuxt-link')
     expect(link.attributes('target')).toBe('_blank')
     expect(link.attributes('rel')).toBe('noopener noreferrer')
     expect(wrapper.text()).toContain('(opens in new tab)')
@@ -77,12 +74,10 @@ describe('CtaButtons.vue', () => {
         primary: { label: 'Start chatting', href: '/signup' },
         secondary: { label: 'How it works', href: '#how-it-works' },
       },
-      ...mountOptions,
     })
 
     const secondary = wrapper.get('a[href="#how-it-works"]')
 
-    expect(secondary.classes()).not.toContain('js-nuxt-link')
     expect(secondary.text()).toContain('How it works')
   })
 
@@ -91,7 +86,6 @@ describe('CtaButtons.vue', () => {
 
     const wrapper = await mountSuspended(CtaButtons, {
       props: { primary: { label: 'How it works', href: '#how-it-works' } },
-      ...mountOptions,
     })
 
     await wrapper.get('a').trigger('click')
@@ -113,7 +107,6 @@ describe('CtaButtons.vue', () => {
         primary: { label: 'Start', href: '/signup' },
         secondary: { label: 'Pricing', href: '/byok' },
       },
-      ...mountOptions,
     })
 
     expect(wrapper.get('a[href^="/signup"]').attributes('href')).toBe(
@@ -128,7 +121,6 @@ describe('CtaButtons.vue', () => {
 
     const wrapper = await mountSuspended(CtaButtons, {
       props: { primary: { label: 'Start', href: '/signup' } },
-      ...mountOptions,
     })
 
     await wrapper.get('a').trigger('click')

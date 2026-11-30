@@ -21,11 +21,6 @@ mockNuxtImport('useErrorMessage', () => mocks.error)
 
 enableAutoUnmount(afterEach)
 
-const nuxtLinkStub = {
-  props: ['to'],
-  template: '<a :data-to="JSON.stringify(to)"><slot /></a>',
-}
-
 const RESET_URL = '/api/v1/memory/entries/reset'
 
 function createEntry(id: string, category: MemoryCategory): MemoryEntry {
@@ -61,7 +56,6 @@ interface ProjectProps {
 async function mountProject(overrides: Partial<ProjectProps> = {}) {
   const wrapper = await mountSuspended(Project, {
     attachTo: document.body,
-    global: { stubs: { NuxtLink: nuxtLinkStub } },
     props: {
       id: 'project-1',
       name: 'Home lab',
@@ -238,7 +232,7 @@ describe('Profile/Memory/Entries/Project', () => {
       const wrapper = await mountExpanded()
       const link = wrapper.get('[data-testid="memory-project-open"]')
 
-      expect(JSON.parse(link.attributes('data-to')!))
+      expect(link.attributes('href'))
         .toBe('/chats/projects/project-1')
       expect(link.text()).toContain('Open project')
     })

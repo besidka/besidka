@@ -112,7 +112,7 @@ describe('Chat/Reasoning/Step', () => {
     const wrapper = await mountStep({ step: memoryStep, canManageGrants: true })
     const link = wrapper.get('[data-testid="reasoning-grant-manage-memory"]')
 
-    expect(link.attributes('to')).toBe('/profile/memory')
+    expect(link.attributes('href')).toBe('/profile/memory')
     expect(wrapper.find('[data-testid="reasoning-grant-manage"]').exists())
       .toBe(false)
   })

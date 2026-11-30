@@ -4017,6 +4017,24 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^tests\/setup\/helpers\/mock-route\.ts$/,
+      tests: [
+        'tests/unit/layouts/profile.spec.ts',
+        'tests/unit/components/Legal/ChangeNotice.spec.ts',
+        'tests/unit/components/ChatInput.spec.ts',
+        'tests/unit/components/Profile/Google/OwnClient.spec.ts',
+        'tests/unit/pages/(auth)/signin.spec.ts',
+        'tests/unit/pages/(auth)/signup.spec.ts',
+        'tests/unit/pages/admin/features/[flag].spec.ts',
+        'tests/unit/pages/artifacts/[token].spec.ts',
+        'tests/unit/pages/chats/artifacts/index.spec.ts',
+        'tests/unit/pages/chats/connectors/index.spec.ts',
+        'tests/unit/pages/chats/shared/index.spec.ts',
+        'tests/unit/pages/guides/[slug].spec.ts',
+        'tests/unit/pages/profile/keys.spec.ts',
+      ],
+    },
+    {
       pattern: /^tests\/setup\/helpers\/memory-db\.ts$/,
       tests: [
         ...memoryEntriesTests,

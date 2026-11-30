@@ -434,7 +434,7 @@ describe('Chat/ContextPanel', () => {
       const project = wrapper.get(testId('chat-context-project'))
 
       expect(project.text()).toContain('Vaimo')
-      expect(project.attributes('to')).toBe('/chats/projects/project-1')
+      expect(project.attributes('href')).toBe('/chats/projects/project-1')
       expect(wrapper.get(testId('chat-context-cost')).text())
         .toBe('~$0.0312')
       expect(wrapper.get(testId('chat-context-cost')).attributes('title'))
@@ -1403,7 +1403,7 @@ describe('Chat/ContextPanel', () => {
         const link = wrapper.get(testId('chat-context-all-artifacts'))
 
         expect(link.text()).toContain('All artifacts')
-        expect(link.attributes('to')).toBe('/chats/artifacts')
+        expect(link.attributes('href')).toBe('/chats/artifacts')
         expect(link.classes()).toContain('min-h-11')
         expect(link.element.parentElement?.classList.contains('border-t'))
           .toBe(true)
@@ -1664,7 +1664,7 @@ describe('Chat/ContextPanel', () => {
         const wrapper = await mountPanel()
         const link = wrapper.get(testId('chat-context-manage-connectors'))
 
-        expect(link.attributes('to'))
+        expect(link.attributes('href'))
           .toBe('/chats/connectors?connector=conn1')
       })
 
@@ -1682,7 +1682,7 @@ describe('Chat/ContextPanel', () => {
         const wrapper = await mountPanel()
 
         expect(wrapper.get(testId('chat-context-manage-connectors'))
-          .attributes('to')).toBe('/chats/connectors')
+          .attributes('href')).toBe('/chats/connectors')
       })
   })
 })

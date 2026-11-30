@@ -627,6 +627,15 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   Vapor mode (converted components, eligibility rules, the `@nuxtjs/mdc`
   `viteMDCSlot` guard, vitest compiling Vapor SFCs as VDOM), and known
   follow-ups
+- `docs/nuxt-4-7-upgrade.md` - Decision log for the Nuxt 4.6.4 -> 4.7.0
+  upgrade (#1160): the typed runtime config under compat 5 that crashed the
+  Worker at startup on JSON-typed `wrangler.jsonc` vars (every var is now a
+  string, guarded by `wrangler-vars.spec.ts`; string defaults stay strings,
+  type mismatches throw at startup), template `NuxtLink` rendered as a plain
+  anchor in non-dev builds and the unit test changes it forced, the
+  `@nuxt/content` components template typed by a local module, the unchanged
+  request URL path behind the BES-489 fix, the new flags table, the shared
+  `node_modules/.cache/nuxt/.nuxt` build directory, and revert criteria
 - `docs/nuxt-server-imports.md` - Server handlers on the portable
   `nuxt/server` API (Nuxt 5 / Nitro v3 / h3 v2 readiness): importing
   `defineEventHandler` and request helpers together, the `NUXT_E8012`

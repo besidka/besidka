@@ -128,10 +128,6 @@ async function mountCard(
     global: {
       stubs: {
         UiBubble: { template: '<div><slot /></div>' },
-        NuxtLink: {
-          props: ['to'],
-          template: '<a :data-to="JSON.stringify(to)"><slot /></a>',
-        },
         LazyProfileMemoryEntriesDetailModal: DetailModalStub,
         ProfileMemoryEntriesDetailModal: DetailModalStub,
       },
@@ -176,7 +172,7 @@ describe('Projects/MemoryCard', () => {
         + 'settings.',
       )
       expect(link.text()).toBe('Memory settings')
-      expect(link.attributes('data-to')).toBe(JSON.stringify('/profile/memory'))
+      expect(link.attributes('href')).toBe('/profile/memory')
     })
 
   describe('automatic updates control', () => {
@@ -688,8 +684,7 @@ describe('Projects/MemoryCard', () => {
         'Project memory can\'t be built right now. Add a supported API key '
         + 'in Profile > API Keys, then refresh.',
       )
-      expect(JSON.parse(note.get('a').attributes('data-to')!))
-        .toBe('/profile/keys')
+      expect(note.get('a').attributes('href')).toBe('/profile/keys')
       expect(wrapper.get('[data-testid="project-memory-meta"]').text())
         .toContain('No usable key')
       expect(wrapper.find('[data-testid="project-memory-empty"]').exists())
@@ -923,10 +918,8 @@ describe('Projects/MemoryCard', () => {
       const link = wrapper.get('[data-testid="manage-project-memory-entries"]')
 
       expect(link.text()).toBe('Open in Memory')
-      expect(JSON.parse(link.attributes('data-to')!)).toEqual({
-        path: '/profile/memory',
-        query: { scope: 'project', project: 'project-1' },
-      })
+      expect(link.attributes('href'))
+        .toBe('/profile/memory?scope=project&project=project-1')
     })
   })
 
@@ -973,7 +966,7 @@ describe('Projects/MemoryCard', () => {
       const link = wrapper.get('[data-testid="view-account-memory"]')
 
       expect(link.text()).toBe('View account memory')
-      expect(JSON.parse(link.attributes('data-to')!)).toBe('/profile/memory')
+      expect(link.attributes('href')).toBe('/profile/memory')
     })
 
     it('stacks under sm and sits above the footer buttons', async () => {

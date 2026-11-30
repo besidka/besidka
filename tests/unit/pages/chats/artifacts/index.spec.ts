@@ -10,6 +10,7 @@ import type { ArtifactSummary } from '../../../../../shared/utils/artifacts'
 import ArtifactsPage from '../../../../../app/pages/chats/artifacts/index.vue'
 import { useArtifactPanel } from '../../../../../app/composables/artifacts'
 import { useSidePanel } from '../../../../../app/composables/side-panel'
+import { withRouteDefaults } from '../../../../setup/helpers/mock-route'
 
 const mocks = vi.hoisted(() => ({
   useArtifactLibrary: vi.fn(),
@@ -52,7 +53,7 @@ mockNuxtImport('useSuccessMessage', () => mocks.successMessage)
 mockNuxtImport('useWarningMessage', () => mocks.warningMessage)
 
 mockNuxtImport('useRoute', () => {
-  return () => mockRoute
+  return () => withRouteDefaults(mockRoute)
 })
 
 mockNuxtImport('useRouter', (original) => {
