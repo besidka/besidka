@@ -6,6 +6,7 @@ import type {
   LandingEventData,
 } from '#shared/types/analytics.d'
 import { providerMeta } from '#shared/utils/provider-meta'
+import { isGuideOnlySubjectId } from '#shared/utils/key-guide-subjects'
 
 export const CLIENT_ALLOWED_EVENTS = new Set<ClientLandingEventName>([
   'landing_page_view',
@@ -129,8 +130,9 @@ export const videoSecondsSchema = z.number()
 
 export const completionPercentSchema = z.number().int().min(0).max(100)
 
-export function isProviderTarget(target: string | undefined): boolean {
-  return !!target && Object.hasOwn(providerMeta, target)
+export function isKeyGuideTarget(target: string | undefined): boolean {
+  return !!target
+    && (Object.hasOwn(providerMeta, target) || isGuideOnlySubjectId(target))
 }
 
 export function isExplainerVideoTarget(target: string | undefined): boolean {
@@ -141,8 +143,8 @@ export function validateClientEventTarget(
   name: ClientLandingEventName,
   target: string | undefined,
 ): string | undefined {
-  if (PROVIDER_TARGET_EVENTS.has(name) && !isProviderTarget(target)) {
-    return `Event "${name}" needs a known provider id as its target`
+  if (PROVIDER_TARGET_EVENTS.has(name) && !isKeyGuideTarget(target)) {
+    return `Event "${name}" needs a known key guide id as its target`
   }
 
   if (EXPLAINER_TARGET_EVENTS.has(name) && !isExplainerVideoTarget(target)) {
@@ -152,10 +154,10 @@ export function validateClientEventTarget(
   if (
     name === 'video_watch'
     && target !== DEMO_VIDEO_TARGET
-    && !isProviderTarget(target)
+    && !isKeyGuideTarget(target)
     && !isExplainerVideoTarget(target)
   ) {
-    return `Event "${name}" needs "${DEMO_VIDEO_TARGET}", a known provider id or a known explainer page as its target`
+    return `Event "${name}" needs "${DEMO_VIDEO_TARGET}", a known key guide id or a known explainer page as its target`
   }
 
   return undefined

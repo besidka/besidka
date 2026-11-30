@@ -75,6 +75,30 @@ describe('listProviders', () => {
   })
 })
 
+describe('a guide-only guide', () => {
+  const guideOnly: KeyGuideIndexEntry[] = [
+    ...guides,
+    {
+      path: '/guides/google-oauth-client',
+      provider: 'google-oauth-client',
+      title: 'How to create your own Google client for Besidka',
+    },
+  ]
+
+  it('is not listed as a provider and attaches to no provider row', () => {
+    const list = listProviders(providerMeta, guideOnly, ORIGIN)
+
+    expect(list).toHaveLength(Object.keys(providerMeta).length)
+    expect(list.map(entry => entry.id)).not.toContain('google-oauth-client')
+    expect(list.find(entry => entry.id === 'google')?.keyGuide).toBeNull()
+  })
+
+  it('is still readable by its slug', () => {
+    expect(findGuideEntry(guideOnly, 'google-oauth-client')?.path)
+      .toBe('/guides/google-oauth-client')
+  })
+})
+
 describe('findGuideEntry', () => {
   it('matches a provider id', () => {
     expect(findGuideEntry(guides, 'anthropic')?.path)

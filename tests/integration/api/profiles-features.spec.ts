@@ -190,11 +190,32 @@ describe('profile features routes', () => {
         .rejects.toMatchObject({ status: 401 })
     })
 
-    it('lists nothing for a user without grants', async () => {
-      const payload = await callRoute('index.get.ts')
+    it('lists only the released features for a user without grants',
+      async () => {
+        const payload = await callRoute('index.get.ts')
 
-      expect(payload).toEqual({ features: [], objectedToExperiments: false })
-    })
+        expect(payload.objectedToExperiments).toBe(false)
+        expect(payload.features.map((feature: { key: string }) => {
+          return feature.key
+        })).toEqual([
+          'artifacts',
+          'artifacts.react',
+          'code-execution',
+          'code-execution.files',
+          'connectors',
+          'connectors.oauth',
+          'connectors.registry',
+          'google.drive',
+          'google.byo',
+          'google.calendar',
+          'google.gmail',
+          'skills',
+          'skills.import-url',
+          'skills.commands',
+          'tool-approvals',
+          'besidka-tools',
+        ])
+      })
 
     it('lists only accessible client features with their metadata',
       async () => {
@@ -215,12 +236,21 @@ describe('profile features routes', () => {
         }))
 
         const payload = await callRoute('index.get.ts')
-        const keys = payload.features.map((feature: { key: string }) => {
+        const artifactFeatures = payload.features.filter(
+          (feature: { key: string }) => {
+            return feature.key.startsWith('artifacts')
+          },
+        )
+        const keys = artifactFeatures.map((feature: { key: string }) => {
           return feature.key
         })
 
-        expect(keys).toEqual(['artifacts', 'artifacts.llm-bridge'])
-        expect(payload.features[1]).toMatchObject({
+        expect(keys).toEqual([
+          'artifacts',
+          'artifacts.react',
+          'artifacts.llm-bridge',
+        ])
+        expect(artifactFeatures[2]).toMatchObject({
           key: 'artifacts.llm-bridge',
           title: 'Artifacts that call a model',
           spend: 'foreground',
@@ -233,27 +263,28 @@ describe('profile features routes', () => {
       })
 
     it('lists the own Google client for anyone who has the flag', async () => {
-      const grants = {
-        'google.drive': { effect: 'allow', variant: null },
-        'google.byo': { effect: 'allow', variant: null },
-      }
-
       function keysOf(payload: { features: Array<{ key: string }> }) {
         return payload.features.map((feature) => {
           return feature.key
+        }).filter((key) => {
+          return key.startsWith('google.')
         })
       }
 
       mocks.featureContext.mockResolvedValue(createFeatureContext({
-        userState: createUserState({ grants }),
+        userState: createUserState(),
       }))
 
-      expect(keysOf(await callRoute('index.get.ts')))
-        .toEqual(['google.drive', 'google.byo'])
+      expect(keysOf(await callRoute('index.get.ts'))).toEqual([
+        'google.drive',
+        'google.byo',
+        'google.calendar',
+        'google.gmail',
+      ])
 
       mocks.featureContext.mockResolvedValue(createFeatureContext({
         userState: createUserState({
-          grants: { 'google.drive': grants['google.drive'] },
+          grants: { 'google.byo': { effect: 'deny', variant: null } },
         }),
       }))
 

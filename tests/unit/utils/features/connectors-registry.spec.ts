@@ -14,19 +14,27 @@ describe('connectors feature flags', () => {
     expect(FEATURE_REGISTRY.connectors.parent).toBeUndefined()
   })
 
-  it('keeps every connectors flag internal, off and admin-only', () => {
+  it('releases connectors, oauth and the directory and keeps native '
+    + 'internal and off', () => {
     for (const key of [
       'connectors',
       'connectors.oauth',
       'connectors.registry',
-      'connectors.native',
     ] as const) {
       expect(FEATURE_REGISTRY[key]).toEqual(expect.objectContaining({
-        stage: 'internal',
-        default: false,
+        stage: 'ga',
+        default: true,
         allowRoles: ['admin'],
       }))
     }
+
+    expect(FEATURE_REGISTRY['connectors.native']).toEqual(
+      expect.objectContaining({
+        stage: 'internal',
+        default: false,
+        allowRoles: ['admin'],
+      }),
+    )
   })
 
   it('marks connectors, oauth and registry available, native not', () => {

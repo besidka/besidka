@@ -8,32 +8,32 @@ updatedAt: '2026-10-26'
 checkedAt: '2026-10-20'
 summary: Recharge a small balance, create a key on the Kimi platform, and chat with Kimi models.
 video:
-  src: /videos/key-guide-moonshotai.mp4?v=3
-  poster: /key-guides/moonshotai.webp?v=3
-  duration: PT34S
-  uploadDate: '2026-10-26'
+  src: /videos/key-guide-moonshotai.mp4?v=4
+  poster: /key-guides/moonshotai.webp?v=4
+  duration: PT41S
+  uploadDate: '2026-11-30'
   alt: Screen recording of the Kimi platform. The API Keys page, the Create API Key dialog with a name and a project, the new key shown once and masked, then the key pasted into Besidka and a first answer from Kimi.
   qualities:
-    - src: /videos/key-guide-moonshotai-1080.mp4?v=3
+    - src: /videos/key-guide-moonshotai-1080.mp4?v=4
       size: 1080
-    - src: /videos/key-guide-moonshotai.mp4?v=3
+    - src: /videos/key-guide-moonshotai.mp4?v=4
       size: 720
-    - src: /videos/key-guide-moonshotai-360.mp4?v=3
+    - src: /videos/key-guide-moonshotai-360.mp4?v=4
       size: 360
   markers:
     - time: "0:00"
-      label: Get a Kimi key
+      label: Get a Kimi API key
     - time: "0:03"
-      label: Create API Key
-    - time: "0:07"
-      label: Name and project
-    - time: "0:12"
+      label: Open the console
+    - time: "0:06"
+      label: Name the key
+    - time: "0:14"
       label: Copy your key
-    - time: "0:17"
+    - time: "0:20"
       label: Paste into Besidka
-    - time: "0:24"
+    - time: "0:29"
       label: First answer
-    - time: "0:30"
+    - time: "0:37"
       label: Done
 requirements:
   card: false

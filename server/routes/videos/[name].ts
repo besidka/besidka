@@ -8,6 +8,7 @@ import {
 import { env } from 'cloudflare:workers'
 import { defineEventHandler, setResponseStatus } from 'nuxt/server'
 import { providerMeta } from '#shared/utils/provider-meta'
+import { GUIDE_ONLY_SUBJECT_IDS } from '#shared/utils/key-guide-subjects'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { applyResponseHeaders } from '~~/server/utils/http/apply-response-headers'
 
@@ -25,11 +26,13 @@ const ALLOWED_FILES = new Set([
   'demo-360.mp4',
   'demo-1080.mp4',
   'demo.en.vtt',
-  ...Object.keys(providerMeta).flatMap((providerId) => {
-    return KEY_GUIDE_RENDITION_SUFFIXES.map((suffix) => {
-      return `key-guide-${providerId}${suffix}.mp4`
-    })
-  }),
+  ...[...Object.keys(providerMeta), ...GUIDE_ONLY_SUBJECT_IDS].flatMap(
+    (guideId) => {
+      return KEY_GUIDE_RENDITION_SUFFIXES.map((suffix) => {
+        return `key-guide-${guideId}${suffix}.mp4`
+      })
+    },
+  ),
   ...EXPLAINER_VIDEO_IDS.flatMap((explainerId) => {
     return KEY_GUIDE_RENDITION_SUFFIXES.map((suffix) => {
       return `${explainerId}${suffix}.mp4`

@@ -143,6 +143,28 @@ table too. The replay source is therefore Axiom, not the audit table
 | `exposeToClient` | Whether `GET /api/v1/features` and Labs may show it |
 | `parent?` | Parent flag key |
 
+**Released flags (2026-11-30).** A flag the owner opens to every user is
+declared with `releasedFeature()` in the registry: stage `ga`, `default: true`,
+`available: true`, still `allowRoles: ['admin']`. It resolves through step 10
+of the evaluation (`DEFAULT`), so it does **not** go through the rollout gate:
+no account is selected, no bucket is computed and no exposure is recorded, so
+the experiments notice has nothing to announce for it. What stays: the kill
+switch (`NUXT_FEATURES_DISABLED`), a rule row with `enabled = false`, a deny
+grant, a parent that is off, a missing binding, and the Labs opt-in. A flag with
+`optIn: 'required'` (every flag that spends, plus `google.*` and
+`besidka-tools`) is still off until the user opts in. A signed-out request
+resolves to the default too (`ANONYMOUS`), so a released flag must never guard a
+public route on its own. Released today: `connectors`, `connectors.oauth`,
+`connectors.registry`, `tool-approvals`, `google.drive`, `google.byo`,
+`google.gmail`, `google.calendar`, `skills`, `skills.import-url`,
+`skills.commands`, `besidka-tools`, `artifacts`, `artifacts.react`,
+`artifacts.mcp`, `documents` (and `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.mcp`),
+`files.office`, `code-execution` and `code-execution.files`. Not released:
+`artifacts.share`, `artifacts.storage`, `artifacts.llm-bridge` and
+`skills.scripts` (see `docs/artifacts.md` and `docs/skills.md`). `tests/unit/utils/features/registry.spec.ts`
+lists them and fails when the list and the registry differ. The other flags
+below are still seeded as internal and off.
+
 Seed flags at stage `internal`, `default: false`, `allowRoles: ['admin']`:
 `artifacts` (and `.react`, `.storage`, `.llm-bridge`, `.share`, `.mcp`),
 `documents` (and `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.mcp`), `files.office`,
@@ -178,7 +200,7 @@ it: any user who has a flag through a grant, a role or a rollout sees its Labs
 toggle, and every bring-your-own route and every use of a bring-your-own token
 requires a verified email, the flag and its Labs opt-in on the server
 (`checkGoogleByoAccess` in `server/utils/google/byo-access.ts`); a flag grant
-without the opt-in does not reach it. Nothing opens by itself: the flags stay
+without the opt-in does not reach it. Nothing opened by itself until the release of 2026-11-30 (see "Released flags" above): the flags stayed
 `internal`, off by default, opt-in required. `NUXT_FEATURES_DISABLED=google.byo`
 refuses the whole chain for every user, admins included (`docs/google.md`,
 section 10.3). The `adminOnly` field and its handling in

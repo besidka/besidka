@@ -455,6 +455,14 @@ per-provider table stays empty.
 
 ## Rollout
 
+> **Update 2026-11-30 (owner decision "Everything now").** `artifacts`,
+> `artifacts.react` and `artifacts.mcp` are released through the registry
+> default (`releasedFeature()`, `docs/feature-flags.md`), for every account at
+> once, ahead of the schedule below. `artifacts.share`, `artifacts.storage` and
+> `artifacts.llm-bridge` are not released: the table below still holds for
+> them, and the stages and percentages for the first three are superseded. The
+> notice `2026-12-artifacts` still takes effect on 2026-12-19.
+
 Legal gate: the Privacy notice `2026-12-artifacts` (A-9) takes effect on
 2026-12-19 at 00:00 UTC, the same instant as `2026-11-experimental-features`,
 the notice the rollout gate checks (`FEATURES_ROLLOUT_NOTICE_ID` in
