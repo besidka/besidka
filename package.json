@@ -149,7 +149,7 @@
 		"turndown": "^7.2.5",
 		"ulid": "^3.0.2",
 		"unpdf": "^2.2.3",
-		"vue": "3.6.0-rc.16",
+		"vue": "3.6.0-rc.17",
 		"vue-router": "5.4.0",
 		"web-haptics": "0.0.6",
 		"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
