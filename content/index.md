@@ -389,40 +389,50 @@ steps:
     title: 3. Start chatting
     body: Open a new chat, pick your model, and go. You pay your provider or gateway directly. Besidka adds nothing on top.
 video:
-  src: /videos/demo.mp4?v=3
-  poster: /promo/poster.webp?v=3
-  caption: A 54-second tour of Besidka
+  src: /videos/demo.mp4?v=4
+  poster: /promo/poster.webp?v=4
+  caption: A 67-second tour of Besidka
   qualities:
-    - src: /videos/demo-1080.mp4?v=3
+    - src: /videos/demo-1080.mp4?v=4
       size: 1080
       label: 1080p
-    - src: /videos/demo.mp4?v=3
+    - src: /videos/demo.mp4?v=4
       size: 720
       label: 720p
-    - src: /videos/demo-360.mp4?v=3
+    - src: /videos/demo-360.mp4?v=4
       size: 360
       label: 360p
   captions:
-    - src: /videos/demo.en.vtt?v=3
+    - src: /videos/demo.en.vtt?v=4
       label: English
       srclang: en
       default: true
   markers:
     - time: "0:00"
       label: Any model
-    - time: "0:10"
+    - time: "0:06"
       label: Desktop and phone
-    - time: "0:18"
+    - time: "0:10"
       label: Search and cost
-    - time: "0:28"
+    - time: "0:16"
       label: Images and files
-    - time: "0:35"
+    - time: "0:21"
       label: Projects
-    - time: "0:39"
+    - time: "0:24"
       label: Code and diagrams
-    - time: "0:42"
+    - time: "0:27"
       label: Reasoning
-    - time: "0:50"
+    - time: "0:33"
+      label: Artifacts
+    - time: "0:37"
+      label: Documents and code
+    - time: "0:45"
+      label: Connectors and approvals
+    - time: "0:51"
+      label: Google
+    - time: "0:57"
+      label: Skills and commands
+    - time: "1:03"
       label: Get started
   thumbnails: true
 ---
