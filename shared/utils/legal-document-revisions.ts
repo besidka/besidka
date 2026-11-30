@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'e0c152a60ef61d129b91020935f243d0ec5af8c60ae86373f25815d5648d60d8',
+    hash: 'a465ffd03813e1e230053ed56889e84b9066341fdee7229deac0059573a14103',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -115,7 +115,8 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + '"read or change" data, while the text also covers deleting, public '
       + 'artifact links and Always allow on them; whether the summary '
       + 'understates them is the owner\'s decision.'
-      + ' RELEASE TEXT SYNC (2026-11-30): the sentences saying connectors, Google, skills, artifacts and documents reach accounts step by step, starting with the owner and testers, are removed because those flags are released to every account (owner decision, 2026-11-30). Google is described as switched on in Labs. Public artifact links stay invite-only (artifacts.share is not released). No processing, recipient or retention changed, a limit on availability is lifted: judged minor. The notices 2026-12-artifacts and 2026-12-code-and-documents still carry the effective date 2026-12-19 for the rules.',
+      + ' RELEASE TEXT SYNC (2026-11-30): the sentences saying connectors, Google, skills, artifacts and documents reach accounts step by step, starting with the owner and testers, are removed because those flags are released to every account (owner decision, 2026-11-30). Google is described as switched on in Labs. Public artifact links stay invite-only (artifacts.share is not released). No processing, recipient or retention changed, a limit on availability is lifted: judged minor. The notices 2026-12-artifacts and 2026-12-code-and-documents still carry the effective date 2026-12-19 for the rules.'
+      + ' EXPERIMENTAL FEATURES SECTION (2026-11-30): a new bullet \'For everyone\' and the sentence after the gradual-rollout paragraph now say a feature can be turned on for every account at once, not only by hand for the owner and testers. This lifts a limit the owner had set on himself; no processing, recipient or retention changes and the legal basis and the right to object are unchanged, so judged minor, but the section is announced by 2026-11-experimental-features, so the owner should read it.',
   },
   'terms-of-use': {
     hash: '1e9482044f59f20a182c23a3bd7718fcb74cb8b4b11949b325e67a07417ff2cb',

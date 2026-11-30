@@ -691,11 +691,12 @@ New features often reach a few accounts before everyone. Experimental features m
 
 ### How a feature reaches your account
 
+- **For everyone.** When a feature is ready, I can turn it on for every account at once. Whatever uses your own API keys, and the Google features, still need your own switch on the Labs page.
 - **By hand.** I can turn an experimental feature on or off for one account, with an optional end date, give an account the tester role, or choose which version of a feature an account sees.
 - **Gradual rollout.** I can turn a feature on for a share of accounts, for example one in ten. Which accounts are in that share is decided at random: a fixed calculation over your account number and a random value kept for that feature, which gives the same answer every time, so a feature does not appear and disappear between visits. It looks at nothing about you. Your country, your email address, how you use Besidka and what you write play no part, and I do not choose accounts by any of them.
 - **Version tests.** For a feature in a gradual rollout I can show different versions to different accounts, chosen in the same random way, to learn which version works better. Only features that do not use your API keys are tested in versions, so a version test never changes what is spent on your keys.
 
-**Gradual rollouts and version tests start no earlier than 19 December 2026**, and not before the Labs page described below is available. Until then they are switched off for everyone, and I turn experimental features on by hand only for my own account and for testers whom I told beforehand what is recorded and how to object.
+**Gradual rollouts and version tests start no earlier than 19 December 2026**, and not before the Labs page described below is available. Until then they are switched off for everyone. Before then I turn an experimental feature on either for every account at once, when it is ready, or by hand for my own account and for testers whom I told beforehand what is recorded and how to object.
 
 A feature that uses your own API keys never switches on by itself. Even when your account may use it, you have to switch it on yourself on the Labs page (**Profile → Labs**), and you can switch it off there at any time. The Labs page is being added; it will be there before any such feature is offered and before any gradual rollout starts.
 
