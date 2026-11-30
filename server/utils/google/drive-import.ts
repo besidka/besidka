@@ -52,7 +52,10 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import { assertOfficeUploadBytes } from '~~/server/utils/files/office-upload-check'
 import { toWorkbookTextSummary } from '~~/server/utils/files/office-text'
 import { persistFile } from '~~/server/utils/files/persist-file'
-import { resolveUploadFileType } from '~~/server/utils/files/upload-file-type'
+import {
+  isOfficeAttachmentsEnabled,
+  resolveUploadFileType,
+} from '~~/server/utils/files/upload-file-type'
 import {
   classifyDriveFailure,
   downloadDriveFile,
@@ -121,6 +124,7 @@ interface ItemContext {
   retryBudget?: { remainingMs: number }
   sheetsLog?: string[]
   officeFallbackLog?: string[]
+  officeFlag?: { enabled?: boolean }
 }
 
 const SPREADSHEET_MIME_TYPE = 'application/vnd.google-apps.spreadsheet'
@@ -519,6 +523,22 @@ type OfficeExportCopy
   = | { result: DriveImportItemResult, fallbackReason?: undefined }
     | { result?: undefined, fallbackReason: string }
 
+async function isOfficeExportAllowed(context: ItemContext): Promise<boolean> {
+  const { officeFlag, input } = context
+
+  if (officeFlag?.enabled !== undefined) {
+    return officeFlag.enabled
+  }
+
+  const enabled = await isOfficeAttachmentsEnabled(input.event, input.logger)
+
+  if (officeFlag) {
+    officeFlag.enabled = enabled
+  }
+
+  return enabled
+}
+
 function logOfficeExportFallback(context: ItemContext, reason: string) {
   context.officeFallbackLog?.push(reason)
 }
@@ -650,7 +670,9 @@ async function copyFromMetadata(
   metadata: DriveFileMetadata,
 ): Promise<DriveImportItemResult> {
   const { input, item } = context
-  const officeChoice = GOOGLE_DRIVE_OFFICE_EXPORTS[metadata.mimeType]
+  const officeChoice = await isOfficeExportAllowed(context)
+    ? GOOGLE_DRIVE_OFFICE_EXPORTS[metadata.mimeType]
+    : undefined
 
   if (officeChoice) {
     const officeCopy = await copyOfficeExport(context, metadata, officeChoice)
@@ -1013,6 +1035,7 @@ export async function importDriveFiles(
   const retryBudget = { remainingMs: FRESH_PICK_RETRY_BUDGET_MS }
   const sheetsLog: string[] = []
   const officeFallbackLog: string[] = []
+  const officeFlag: { enabled?: boolean } = {}
 
   for (const item of input.items) {
     const token = await readItemToken(input)
@@ -1036,6 +1059,7 @@ export async function importDriveFiles(
       retryBudget,
       sheetsLog,
       officeFallbackLog,
+      officeFlag,
     }))
   }
 
@@ -1217,7 +1241,9 @@ async function refreshOne(
       return refreshFailed(target.fileId, 'unknown_version')
     }
 
-    const officeChoice = GOOGLE_DRIVE_OFFICE_EXPORTS[metadata.mimeType]
+    const officeChoice = await isOfficeExportAllowed(context)
+      ? GOOGLE_DRIVE_OFFICE_EXPORTS[metadata.mimeType]
+      : undefined
     const needsOfficeUpgrade = !!officeChoice
       && target.copiedType !== officeChoice.mimeType
 
@@ -1259,6 +1285,7 @@ export async function refreshDriveCopies(
   const results: DriveRefreshItemResult[] = []
   const sheetsLog: string[] = []
   const officeFallbackLog: string[] = []
+  const officeFlag: { enabled?: boolean } = {}
 
   for (const fileId of input.fileIds) {
     const target = targets.get(fileId)
@@ -1286,6 +1313,7 @@ export async function refreshDriveCopies(
       request: { accessToken: token.accessToken },
       sheetsLog,
       officeFallbackLog,
+      officeFlag,
     }, target))
   }
 

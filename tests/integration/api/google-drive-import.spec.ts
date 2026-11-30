@@ -572,7 +572,7 @@ describe('POST /api/v1/google/drive/files', () => {
   }
 
   beforeEach(async () => {
-    mocks.flags = new Set(['google.drive'])
+    mocks.flags = new Set(['google.drive', 'files.office'])
     mocks.logged = []
     mocks.usedBytes = 0
     mocks.itemTokenCalls = 0
@@ -821,6 +821,27 @@ describe('POST /api/v1/google/drive/files', () => {
         expect(second.file.id).not.toBe(first.file.id)
         expect(await fileRows()).toHaveLength(2)
       })
+
+    it('exports a Doc as Markdown with no Office request while files.office '
+      + 'is off', async () => {
+      mocks.flags.delete('files.office')
+      useDrive({
+        [DOC_ID]: {
+          ...standardFiles()[DOC_ID]!,
+          exports: {
+            ...googleOfficeExports(),
+            'text/markdown': '# Plan\n\nBody',
+          },
+        },
+      })
+
+      expect(await importOne(DOC_ID)).toMatchObject({
+        status: 'imported',
+        file: { name: `${SECRET_NAME}.md`, type: 'text/markdown' },
+      })
+      expect(drive.ofKind('officeExport')).toHaveLength(0)
+      expect(drive.ofKind('export')).toHaveLength(1)
+    })
 
     it('falls back to Markdown when the .docx export is too large',
       async () => {

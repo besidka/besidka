@@ -8,8 +8,9 @@ Status: **merged into `main` on 2026-11-28 as the umbrella PR #1015
 the chat runtime, approvals, taint and data guard (sections 5.2 and 5.3);
 connecting Google and Besidka's client with `drive.file` (section 9); the
 own client, open to users who have the flags (BES-478, section 10); the MCP status and disconnect tools
-(section 11); the Drive Picker, the Drive tab and Sheets as a workbook map
-(section 12); Drive tools for chat models (section 13); Gmail, Drive search
+(section 11); the Drive Picker, the Drive tab and Sheets, Docs and Slides
+attached as .xlsx, .docx and .pptx files, with the workbook map as the
+fallback (BES-519, section 12); Drive tools for chat models (section 13); Gmail, Drive search
 and Calendar tools on the own client (sections 14 and 15); the Google entries
 on Connectors, per-tool permissions with Always allow for own-client tools,
 per-chat service switches and the picker reasons (sections 16 to 18); Drive
@@ -158,7 +159,7 @@ NOT VERIFIED one behind a clear failure path.
 | 5 | Which fields does the Picker return, and is the modified time enough to detect a stale snapshot? | `id`, `name`, `mimeType`, `lastEditedUtc`, `sizeBytes`, `url`, `iconUrl`, `parentId`, `resourceKey`, plus `driveSuccess` and `driveError` to check before reading. Staleness is judged on the server from `files.get`: `modifiedTime` is stored (`files.external_modified_at`, whole seconds). `version` is read but not stored: no column was added. `md5Checksum` and `headRevisionId` exist for binary files only. The `resourceKey` goes into the `X-Goog-Drive-Resource-Keys: <fileId>/<key>` header. | Documented |
 | 6 | Does the Picker open and return correctly in iOS Safari and in the installed PWA? | The Picker is an iframe on `docs.google.com`, and the user must be signed in to Google in that browser; the token decides which account it shows. Everything about iOS Safari, the standalone PWA, third-party cookies and tracking prevention is not documented. Google documents a redirect picker in a new tab for apps (`trigger_onepick=true`), not verified for a web client, and not built here. | NOT VERIFIED |
 | 7 | Does the Picker set cookies the Cookie Policy must list? | Nothing documented. Do not claim zero storage on Besidka's origin; check Web Inspector Storage on a real run (for G-10). | NOT VERIFIED |
-| 8 | Can text be extracted from Google-native files through export, and what are the size limits? | Docs export to txt, md, html, docx and pdf; Sheets to csv and tsv (**first sheet only**), xlsx and pdf; Slides to txt, pdf and pptx; Drawings to pdf, png, jpeg and svg. `files.export` is capped at 10 MB. `alt=media` needs `capabilities.canDownload`; native files must use export. Quota: export and download count 200 units, a metadata read 5, 325,000 units a minute per user. That Docs accept `text/markdown` is documented in the export table; Besidka falls back to `text/plain` when Drive answers 400. | Documented |
+| 8 | Can text be extracted from Google-native files through export, and what are the size limits? | Docs export to txt, md, html, docx and pdf; Sheets to csv and tsv (**first sheet only**), xlsx and pdf; Slides to txt, pdf and pptx; Drawings to pdf, png, jpeg and svg. `files.export` is capped at 10 MB. `alt=media` needs `capabilities.canDownload`; native files must use export. Quota: export and download count 200 units, a metadata read 5, 325,000 units a minute per user. That Docs accept `text/markdown` is documented in the export table; Besidka falls back to `text/plain` when Drive answers 400. Since BES-519 the first export is the Office one (xlsx, docx, pptx; section 12.4), and the text exports in this answer are the fallback. | Documented |
 | 9 | Does the token endpoint return the expanded `userinfo.*` identity scopes? | `scope` is space-delimited with full URLs for API scopes, and granular consent lets the user untick `drive.file` (so the scope string is checked). Whether `email` or `userinfo.email` appears and whether `openid` is listed is not documented; `hasScopes` accepts both forms. | Documented; the identity forms NOT VERIFIED |
 | 10 | Is `calendar.events` sensitive or restricted, and is there a narrower scope? | `gmail.readonly`, `gmail.compose` and `drive.readonly` are restricted; `drive.file` is non-sensitive. Calendar tiers show only in the console. By the per-method scope lists the narrowest Calendar set is `calendar.events.owned` (list and create on the primary calendar) plus `calendar.events.freebusy`; the Calendar child replaced `calendar.events` with them in `shared/utils/google-scopes.ts` (section 15.2 has the method-by-method check, read from Google's reference on 2026-11-22). | Documented; Calendar tier NOT VERIFIED |
 | 11 | Does Google's official Workspace MCP work with `drive.file` alone? | Google's Drive MCP is a Developer Preview that needs a special OAuth client type. Not a dependency. | Documented |
@@ -1709,23 +1710,71 @@ token never reaches a log or a stored value.
 
 | Drive file | Stored as | Note |
 |---|---|---|
-| Google Doc | `<name>.md`, `text/markdown` (export `text/markdown`); on a 400 from Drive, `<name>.txt`, `text/plain` | |
-| Google Sheet | the workbook map of every tab, `<name> (workbook map).md`, `text/markdown`, read through the Sheets API (section 12.16); only when the Sheets API cannot be read: `<name> (first tab).csv`, `text/csv` | Google's CSV export is the first tab only; the notice "Only the first tab of this spreadsheet was imported." says so, and only then |
-| Google Slides | `<name>.txt`, `text/plain` | |
+| Google Sheet | `<name>.xlsx`, the Excel media type (`files.export` to `.xlsx`, `GOOGLE_DRIVE_OFFICE_EXPORTS`) | The first try since BES-519; an ordinary Office file, so its chip and kind are Office |
+| Google Doc | `<name>.docx`, the Word media type | Same |
+| Google Slides | `<name>.pptx`, the PowerPoint media type | Same |
 | Other Google-native types (Forms, Drawings, Sites, Maps) and folders | not copied | `unsupported_type` and `folder` |
 | PDF, PNG, JPEG, WebP, text, Markdown, CSV, TSV | as is, through `alt=media` | needs `capabilities.canDownload`; images are not transformed |
-| Word, Excel, PowerPoint (`.docx`, `.xlsx`, `.pptx`) | as is, through `alt=media` | only while `files.office` is active, and only after the same ZIP and main-part checks as an upload; legacy and macro files are `unsupported_type` |
+| Word, Excel, PowerPoint (`.docx`, `.xlsx`, `.pptx`) that already sit in Drive | as is, through `alt=media` | only while `files.office` is active, and only after the same ZIP and main-part checks as an upload; legacy and macro files are `unsupported_type` |
 
-Decision: Docs and Slides go out as text exports, not as Office binaries
-(Sheets as a workbook map read through the Sheets API since BES-448, with the
-CSV export as the fallback). A text export needs no `files.office` and no
-`DOC_RENDERER`; a Sheet export to XLSX would hold every tab but would need the
-renderer and lose the formulas that only Sheets can run, as Excel could not
-run them, so it was not chosen. The plan's "Office
-binaries link-only" default is therefore not what Office files do here:
-Office files that already sit in Drive are copied as bytes (when
+The Office export is stored through `persistFile` like an upload, after
+`assertOfficeUploadBytes`, with the Office media type. The text the model
+reads is extracted by the code an uploaded Office file uses
+(`extractAndStoreOfficeText`: the workbook map with formulas and number
+formats for every tab of an `.xlsx`, BES-370 and BES-448; Markdown for a
+`.docx`). The export is tried only while `files.office` is active for the
+user (`isOfficeAttachmentsEnabled`, evaluated once per import or refresh call
+and failing closed), the same flag that gates the Office files that already
+sit in Drive. With the flag off a Google file takes the text path below
+directly, and Refresh does not upgrade a text copy. As for an upload, the text comes from the renderer Worker: when
+it is down the text status stays empty and the next send retries.
+
+**The text fallback.** Only when the Office export is not possible does the
+import run the text copies that were the only path before BES-519
+(`GOOGLE_DRIVE_TEXT_EXPORTS`, renamed from `GOOGLE_DRIVE_EXPORTS`):
+
+| Drive file | Fallback copy |
+|---|---|
+| Google Sheet | the workbook map of every tab, `<name> (workbook map).md`, `text/markdown`, read through the Sheets API (section 12.16); only when the Sheets API cannot be read: `<name> (first tab).csv`, `text/csv` (Google's CSV export is the first tab only; the notice "Only the first tab of this spreadsheet was imported." says so, and only then) |
+| Google Doc | `<name>.md`, `text/markdown` (export `text/markdown`); on a 400 from Drive, `<name>.txt`, `text/plain` |
+| Google Slides | `<name>.txt`, `text/plain` |
+
+The fallback runs on exactly three reasons, logged as
+`attributes.googleDrive.officeExportFallback` (one code per fallback, at most
+five a request):
+
+| Code | When |
+|---|---|
+| `export_too_large` | Google answers 403 `exportSizeLimitExceeded`, or the export is over 10 MiB or over the cap of the request (the Drive tools read 8 MiB), and storage is not the smaller limit |
+| `export_unsupported` | HTTP 400: Google does not offer this export |
+| `export_invalid` | the bytes fail `assertOfficeUploadBytes` |
+
+Anything a text copy would hit as well is the item's result, not a fallback:
+no access, storage full, a rate limit, reauthorize, an empty export, a deleted
+file. When the allowance left is smaller than the export cap, an export over
+the allowance is `storage_full`, never a fallback.
+
+Decision (BES-519, 2026-11-30): Sheets, Docs and Slides are exported as Office
+files first. This reverses the choice recorded here under BES-448, which
+replaced the first-tab CSV with a Sheets API map because the CSV lost tabs
+and formulas. BES-448 never tried the `.xlsx` export. It was checked on
+2026-11-30 with a demo Sheet: Google's `.xlsx` export keeps every formula
+(VLOOKUP, a cross-tab SUMIF), the number formats and all tabs. The task that
+led here (fixing a timesheet with formulas and formatting) needs the real
+file: the model, and Run code where it is allowed, can open it with
+openpyxl, and a corrected `.xlsx` can be saved back to Drive. The workbook
+map stays as the text the model reads (now extracted from the `.xlsx` by the
+same code as an upload) and as the fallback for a file whose export is not
+possible, such as one over 10 MiB. The earlier note that an `.xlsx` export
+"would lose the formulas" is wrong: a formula comes through as written. The
+plan's "Office binaries link-only" default is still not what Office files do
+here: Office files that already sit in Drive are copied as bytes (when
 `files.office` is on), because the existing upload extraction handles them
 without a new dependency.
+
+Open (BES-519, owner decision pending, not decided here): a Google copy still
+never reaches the Run code sandbox while the chat holds Google data
+(`withholdCodeExecutionForGoogleData`, section 5.2).
 
 Limits, each enforced twice (from the metadata when Drive reports a size, and
 while the body streams in):
@@ -1734,7 +1783,7 @@ while the body streams in):
 |---|---|---|
 | Files per pick | 5 (`GOOGLE_DRIVE_PICK_MAX`), further capped by the message's free file slots | Picker `setMaxItems`, route schema |
 | One file | 20 MiB (`GOOGLE_DRIVE_FILE_MAX_BYTES`, the Office upload cap) | `too_large` |
-| One export | 10 MiB (`GOOGLE_DRIVE_EXPORT_MAX_BYTES`, Google's own `files.export` cap) | `export_too_large`; Drive's own `exportSizeLimitExceeded` maps to the same code |
+| One export | 10 MiB (`GOOGLE_DRIVE_EXPORT_MAX_BYTES`, Google's own `files.export` cap) | `export_too_large`; Drive's own `exportSizeLimitExceeded` maps to the same code. For an Office export it is the fallback reason above, and only a text export that is also too large fails the file |
 | The account's storage | what is left of the allowance, checked before the download and as the stream cap | `storage_full` (a refused write never deletes anything) |
 | A download | 60 s (`GOOGLE_DOWNLOAD_TIMEOUT_MS`), covering the body | 504 becomes `failed` |
 
@@ -1781,6 +1830,14 @@ second as an edit could not be told apart from a second edit in that second,
 so it is copied again once. Drive's `version` is read but not stored: no
 schema change was allowed.
 
+A Google-native file has up to three kinds of copy, and each reuse lookup
+(`findReusableCopy`) asks for its own: `office` matches only the Office media
+type of the export (`.xlsx`, `.docx` or `.pptx`), so an older `.md`, `.txt`,
+`.csv` or workbook map copy of an unchanged file is never reused while the
+Office export is possible; the file is exported again as an Office file.
+`map` and `csv` (a Sheet) and `any` (a Doc or Slides file) are looked up only
+on the text fallback.
+
 ### 12.5 What a copy is in storage
 
 A normal `files` row and R2 object, made by `persistFile` (the upload path:
@@ -1793,7 +1850,11 @@ attach-time label no longer names a number ("Saves a copy in your Besidka
 files"): the period is the account's own retention setting, and a fixed "30
 days" was wrong for an account with another one. Disconnect, `invalid_grant`
 and account deletion delete
-copies as section 9.6 describes; nothing new was needed.
+copies as section 9.6 describes; nothing new was needed. A Google Sheet, Doc or
+Slides file exported as `.xlsx`, `.docx` or `.pptx` (section 12.4) is the same
+kind of row with an Office `type`, its text columns filled by the Office
+extraction, and `external_source` `google`; it counts in the `googleDrive`
+category like any copy.
 
 The Storage page and `get_settings` show one extra category,
 `googleDrive` ("Google Drive copies"): `files.source = 'upload'` and
@@ -1953,8 +2014,10 @@ the API Keys page to attach files from it.", with Open API Keys (the Google
 tab) and Not now. A file being copied shows a chip with the Drive icon and an
 indeterminate progress bar; a failed file stays beside the chips with its
 plain reason and a dismiss button (also reported in a toast); a copy shows the
-Drive icon and can be detached like any attachment. A Google Sheet that could
-only be read as its first tab adds a toast that says so (section 12.16).
+Drive icon and can be detached like any attachment. A Sheet, Doc or Slides file
+that was exported as Office is an ordinary Office chip (`<name>.xlsx`,
+`.docx`, `.pptx`). Only a text fallback copy keeps the Sheets notes: a Google Sheet that could only be read as its first tab adds
+a toast that says so (section 12.16).
 Failures of the Picker itself (script
 blocked or timed out, the Picker not opening, which is how a missing Google
 sign-in in this browser shows, a Drive refusal, idle for 15 minutes) are
@@ -1996,8 +2059,10 @@ account with `drive.file` consent; the consent screen is "In production" since
 1. Connect, press "+", Google Drive: the Picker opens, and no
    "Refused to frame" message appears (section 12.8).
 2. Pick a Doc, a Sheet, a PDF, a PNG, a file someone shared with you, a file
-   from a shared drive: each becomes a chip; the Sheet is a chip with the
-   count of its tabs (or says "First tab only" with a technical code).
+   from a shared drive: each becomes a chip; the Sheet, the Doc and a Slides
+   file are Office chips named `.xlsx`, `.docx` and `.pptx` (BES-519), and only
+   a Sheet whose export is over 10 MB or refused shows the tab count of the
+   workbook map (or "First tab only" with a technical code).
 3. Pick a file you have no access to, or one the owner locked from download:
    a plain per-file reason, the others still attach.
 4. Ask about each file; check the Drive link under the message and in the
@@ -2130,7 +2195,7 @@ user picked" sentence instead of a schema error. The model's file id is the
 | Tool | Kind | Input | Output | Limits |
 |---|---|---|---|---|
 | `google__drive_list_picked` | read | none | `references` (for the card), `count`, `files` (one framed line per file: `file_id`, name, type, size, copied at, changed in Drive) | One D1 query, no call to Google; newest copy per Drive file, at most 50, the 64 KiB cap |
-| `google__drive_read_file` | read | `fileId` (the `file_id` the list returned, or the `fileId` of the previous page), optional `offset` | `references`, `readable`, `file` (`fileId`, type, size, `totalCharacters`), `content` (framed text), `isTruncated`, `nextOffset`, `truncationNote`, `note` | Text only: `text/*` (Docs as Markdown, Sheets as a workbook map of every tab, or the first tab in CSV when the Sheets API cannot be read (the first page makes an older first-tab copy of an unchanged Sheet into a map), Slides as text, plain text, Markdown, CSV), JSON, XML, YAML and `+json` and `+xml` types; 40 KiB of text per call and the whole JSON under 64 KiB (`fitGoogleToolOutput` halves the text budget until the serialized output fits), copy up to 8 MiB |
+| `google__drive_read_file` | read | `fileId` (the `file_id` the list returned, or the `fileId` of the previous page), optional `offset` | `references`, `readable`, `file` (`fileId`, type, size, `totalCharacters`), `content` (framed text), `isTruncated`, `nextOffset`, `truncationNote`, `note` | Text and Office files: the extracted text of an Office copy (`loadOfficeText`; since BES-519 a Google Sheet, Doc or Slides file is an `.xlsx`, `.docx` or `.pptx` copy, a spreadsheet read as the workbook map of every tab with values, formulas and number formats, a document as Markdown), and `text/*` (the text fallback copies: Docs as Markdown, Sheets as a workbook map or the first tab in CSV, Slides as text; plain text, Markdown, CSV), JSON, XML, YAML and `+json` and `+xml` types; 40 KiB of text per call and the whole JSON under 64 KiB (`fitGoogleToolOutput` halves the text budget until the serialized output fits), copy or extracted text up to 8 MiB; a PDF or image is not readable |
 | `google__drive_save_file` | write | `fileId` (a Besidka file id), optional `name` | `references`, `saved`, `alreadySaved`, `link`, `message` | One file per call, up to 5 MB, Allow once only (Always allow only on the own client, 13.2) |
 
 Since BES-486 the save tool's description says "The user may be asked to
@@ -2146,8 +2211,8 @@ A refusal or a Google failure is a thrown error with a sentence the model can
 read, never a result: only real Drive data or a finished save is an
 `output-available` part, so a failed call never sets the sticky chat flag
 (`holdsStickyGoogleFlagTrigger`, section 5.3), while the send keeps its
-transient taint. A binary file (PDF, image, Office) answers `readable: false`
-with no call to Google, its name framed.
+transient taint. A file that is neither text nor an Office file (a PDF or an
+image) answers `readable: false` with no call to Google, its name framed.
 
 **Cost and pacing.** Calls of one send run one at a time (a per-send chain), so
 a step that batches calls never runs them in parallel. At most 30 Google Drive
@@ -2171,7 +2236,17 @@ any call to Google (and before the token is read). The Drive id always comes
 from that row, never from the model. For text, the copy is made current
 through `importDriveFiles`, the code the Picker uses: an unchanged original
 (same `modifiedTime`) is one metadata call and the stored copy is read; a
-changed one is exported again as a new copy. When Google answers busy or is
+changed one is exported again as a new copy. Since BES-519 that import makes a
+Google Sheet, Doc or Slides file an Office copy, and an older text copy of an
+unchanged file is replaced by an Office one on the first page too (an Office
+export over 8 MiB, the tool's cap, falls back to the text copy, section 12.4).
+What is read is decided by the copy that is current after the refresh: for an
+Office copy, the text Besidka extracted from it (`loadOfficeText`), paged like
+stored text; a copy whose text could not be extracted, has none or is over
+8 MiB answers a plain sentence, never the raw file. The read description
+changed again with BES-519 (as it did with BES-448), so its definition hash
+changed and the chat grants for this tool lapse once and ask again. When
+Google answers busy or is
 unreachable, or the user's storage is full, the last copy is read and the
 answer says which of the two reasons it was and that the copy may be out of
 date. Other failures map to sentences (no longer returned, reconnect Google
@@ -2554,10 +2629,21 @@ metadata call and:
 
 | Result | When |
 |---|---|
-| `up_to_date` | The Drive `modifiedTime` equals the one stored with this copy, to the second. Nothing is downloaded. |
-| `updated` | It differs: the file is copied again through the import code (same limits, export choices, Office checks and storage rules). The answer carries the new file. |
+| `up_to_date` | The Drive `modifiedTime` equals the one stored with this copy, to the second, and the copy needs no upgrade (see the Office upgrade rule below). Nothing is downloaded. Also the answer when the copy attempt reuses the selected copy itself (for example when the Office export always falls back and the text copy is already current). |
+| `updated` | It differs, or the copy needs the Office upgrade: the file is copied again through the import code (same limits, export choices, Office checks and storage rules). The answer carries the new file. |
 | `newer_copy` | It differs, but a copy of the current version already exists (the reuse rule of section 12.4 found one), so nothing is copied and that copy is returned. This is what refreshing an older row again answers. |
 | `failed` | With `code` and `reason`: `deleted` (in the trash in Drive), `unknown_version`, `no_access`, `not_downloadable`, `too_large`, `export_too_large`, `storage_full`, `unsupported_type`, `rate_limited`, `reauthorize`, `empty`, `failed`, `not_a_copy` |
+
+**The Office upgrade rule (BES-519).** For a Google Sheet, Doc or Slides file,
+Refresh no longer answers `up_to_date` when the selected copy is not of the
+Office type the export would make (`.xlsx`, `.docx` or `.pptx`): an older
+`.md`, `.txt`, `.csv` or workbook map copy of an unchanged file is copied
+again, as a new row, even though its `modifiedTime` matches. This is how a
+copy made before BES-519 becomes an Office file; the earlier copy stays for
+the messages that used it, as for any refresh. If the copy attempt only finds
+the selected copy again (the Office export falls back to a text copy that is
+already current), the answer is `up_to_date`, so a file whose export is never
+possible does not get a new row on every Refresh.
 
 The two null cases of the time comparison. Drive gives no `modifiedTime`: the
 version is unknown, so nothing is copied (a copy could be a duplicate of up to
@@ -2571,7 +2657,7 @@ the new copy carries the time, so refreshing the older row again answers
 
 Decision: a refresh never rewrites a copy in place. The R2 object, the
 extracted Office text, the KV file cache, the storage statistics and a possible
-change of name or type on the export fallback all hang off a stored copy, and
+change of name or type (the Office upgrade, or the export fallback) all hang off a stored copy, and
 messages already sent point at its storage key. So a changed original becomes a
 new copy and the selected one stays: old messages keep showing (and sending
 to models) the earlier snapshot, as section 12.11 says, and new attachments use
@@ -2652,6 +2738,13 @@ NOT VERIFIED without a real Google account or a browser, for the owner:
    up to date" (or "A newer copy of <name> is already in your files" on the old
    row). With the old copy attached to the message before refreshing, its chip
    becomes the new copy in the same position.
+4a. BES-519, NOT VERIFIED on a real account beyond the 2026-11-30 demo Sheet:
+   pick a Sheet, a Doc and a Slides file: the chips are `.xlsx`, `.docx` and
+   `.pptx`, and the model answers from formulas and number formats. Refresh a
+   copy made before BES-519 (an `.md`, `.csv` or workbook map copy of an
+   unchanged file): a new Office copy appears. Pick a Sheet over 10 MB: the
+   workbook map or first-tab copy arrives, and the log has
+   `officeExportFallback: export_too_large`.
 5. Trash a file in Drive and refresh it; remove a file's sharing and refresh it
    (the "no access" wording either way); refresh a file that was shared only by
    a link (picked with a resource key).
@@ -2860,7 +2953,7 @@ is the import route for one file: same gate (same-origin write guard,
 session, `google.drive`, its own `link` bucket of 20 a minute so that probes
 ending in 404 never use up the Picker's `import` budget of 10, legal consent,
 a connection that is active with `drive.file`, 404 or 409 before any read), the
-same copy and reuse rules (an unchanged copy is `reused`), and a 400 for a
+same copy, export and reuse rules (an unchanged copy is `reused`; a Sheet, Doc or Slides file is exported as Office first, section 12.4), and a 400 for a
 link that is not a file. It never retries: a file that was not just picked
 has no grant on its way. `logger` gets `attributes.googleDrive.fromLink`.
 
@@ -3015,12 +3108,30 @@ alone would need a broader scope that Besidka does not ask for.
 
 ### 12.16 A Google Sheet as a workbook map (BES-448)
 
+**Since BES-519 (2026-11-30) the map is the fallback, not the first try.** A
+Google Sheet is now exported with Drive `files.export` as an `.xlsx` and
+stored as an ordinary Excel file (section 12.4); the text the model reads is
+the workbook map that the upload extraction makes from that file. This
+section describes the Sheets API map, which now runs only when the `.xlsx`
+export is not possible (over 10 MiB or over the request's cap, refused by
+Google, or invalid bytes; `officeExportFallback` in section 12.4) and then
+falls back again to the first-tab CSV. Why the choice was reversed: BES-448
+replaced the first-tab CSV because CSV lost tabs and formulas, and it never
+tried the `.xlsx` export. Checked on 2026-11-30 with a demo Sheet, Google's
+`.xlsx` keeps every formula, the number formats and all tabs, and a task such
+as fixing a timesheet needs the real file: the model, and Run code where
+allowed, can open it with openpyxl, and a corrected `.xlsx` can be saved back.
+Everything below (the fields, the request plan, the limits, the partial map
+rule, the fallback sentences) is unchanged for that fallback. Where it says a
+Sheet "is reused only as a map" or that "a new pick makes a map", read it as
+the fallback path.
+
 A Google Sheet picked from Drive used to arrive as the CSV export of its first
 tab, so a model never saw the other tabs, a formula, a dropdown or a rule. It
-now arrives as the workbook map of `@besidka/doc-renderer/workbook-map`
+arrived (BES-448) as the workbook map of `@besidka/doc-renderer/workbook-map`
 (`docs/chats/documents-renderer-worker.md`, "Workbook map"), the format an
 uploaded `.xlsx` already produces, filled by a second adapter: Sheets API JSON
-to `WorkbookModel`. The CSV export stays as the fallback.
+to `WorkbookModel`. The CSV export stays as the second fallback.
 
 **Verified against Google on 2026-11-22, with a real account:** a
 `drive.file` grant from the Picker works on `sheets.googleapis.com`
@@ -3136,7 +3247,7 @@ from then on. The partial copy stays where it is (messages that used it keep
 it) until it expires. The cost: a Sheet with a tab that can never be read is
 read, and counted by the limiter, at every pick.
 
-**How the stored copy is marked as a map**, with no schema change and never
+**How the stored fallback copy is marked as a map**, with no schema change and never
 from the text: `files.type` `text/markdown`, `external_source` `google`,
 `text_status` `ready` and `text_version` 2 (the workbook map version) and
 `text_bytes` the size. `isGoogleWorkbookMapFile` in
@@ -3152,16 +3263,18 @@ carried into a later turn is fitted with `fitWorkbookMap` to 64 KiB (structure
 first), the chip shows "5 tabs · formulas" and, when something was cut, what,
 and `google__drive_read_file` pages over the map text like any copy.
 
-**Reuse and refresh.** An unchanged Sheet is reused only as a map: the
-reuse query asks for `text/markdown` with `text_version` of at least 2, so a
-first-tab CSV copy of an unchanged Sheet is not reused once the map can be
-read, and a new pick makes a map. The CSV copy is reused only while the map
-cannot be read. Refresh is unchanged and answers "up to date" for an older CSV
-copy of an unchanged Sheet; picking the file again upgrades it, and so does
-the first page of `google__drive_read_file` (it runs the same import, so
-the Sheets read, up to 20 seconds, happens once inside that tool call and the
-map copy is reused afterwards; with the Sheets API unreadable the CSV copy is
-read as it is).
+**Reuse and refresh.** On this fallback path an unchanged Sheet is reused
+only as a map: the reuse query asks for `text/markdown` with `text_version` of
+at least 2, so a first-tab CSV copy of an unchanged Sheet is not reused once
+the map can be read, and a new pick makes a map. The CSV copy is reused only
+while the map cannot be read. Since BES-519 the Office lookup runs first and
+matches only the `.xlsx` media type, so a map or CSV copy is never reused while
+the export is possible, and Refresh no longer answers "up to date" for such a
+copy: it copies the Sheet again as `.xlsx` (section 12.12). Picking the file
+again upgrades it too, and so does the first page of `google__drive_read_file`
+(it runs the same import; when the export falls back, the Sheets read, up to
+20 seconds, happens once inside that tool call and the map copy is reused
+afterwards; with the Sheets API unreadable the CSV copy is read as it is).
 Storage accounting, the Google data flag on the chat, the 24 hour deletion
 when access ends and the new-copy-per-edit rule are the same, because the
 copy is an ordinary `files` row with `external_source` `google`.
@@ -3208,10 +3321,12 @@ per isolate with a best-effort shared count, not exact accounting.
 **Side effects.** Adding `sheets.googleapis.com` to `GOOGLE_FETCH_HOSTS` also
 lets a download redirect stay on that host. The wording of
 `google__drive_read_file` changed, so its definition hash changed and the
-chat grants for that tool lapse and ask again. `google__drive_read_found_file`
-(the owner's own client, `drive.readonly`) still exports a Sheet as the first
-tab in CSV and says "tab" only in this document; it was not given the Sheets
-API because that token's use of the Sheets API was not checked.
+chat grants for that tool lapse and ask again (and again with BES-519).
+`google__drive_read_found_file` (the owner's own client, `drive.readonly`)
+still exports a Sheet as the first tab in CSV and says "tab" only in this
+document; it was not given the Sheets API because that token's use of the
+Sheets API was not checked. BES-519 did not change it either: it still uses
+`GOOGLE_DRIVE_TEXT_EXPORTS` and stores nothing.
 
 **NOT VERIFIED** (needs a real account): the exact error bodies of a disabled
 API and of a refused file (the reasons above are from Google's error model,
@@ -4171,7 +4286,9 @@ would be swept as an orphan or outlive the BYO grant), so it was not built.
 - applies the rules of `importDriveFiles` without its copy: metadata on all
   drives first, a folder or trashed file refused, Docs exported to Markdown
   (plain text when Markdown is refused), Sheets to the first sheet in CSV,
-  Slides to text, any other file only when its type is text
+  Slides to text (`GOOGLE_DRIVE_TEXT_EXPORTS`; BES-519 did not give this read
+  the Office export, which stores a copy), any other file only when its type
+  is text
   (`isGoogleDriveTextMediaType`; a PDF, image or Office file answers "not
   readable here" without downloading), a refused download, a byte cap of 8 MB
   enforced while streaming, `redirect: 'manual'` and the exact-host allow-list

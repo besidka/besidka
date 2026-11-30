@@ -359,7 +359,7 @@ describe('POST /api/v1/google/drive/files/refresh', () => {
   }
 
   beforeEach(async () => {
-    mocks.flags = new Set(['google.drive'])
+    mocks.flags = new Set(['google.drive', 'files.office'])
     mocks.logged = []
     mocks.tokenCalls = 0
     mocks.usedBytes = 0
@@ -600,6 +600,31 @@ describe('POST /api/v1/google/drive/files/refresh', () => {
         expect(await fileRows()).toHaveLength(1)
       })
     })
+
+    it('keeps an unchanged Markdown copy up to date while files.office is off',
+      async () => {
+        const copy = await importCopy(DOC_ID)
+
+        expect(copy.file.type).toBe('text/markdown')
+
+        mocks.flags.delete('files.office')
+        useDrive({
+          ...standardFiles(),
+          [DOC_ID]: {
+            ...standardFiles()[DOC_ID]!,
+            exports: {
+              ...googleOfficeExports(),
+              'text/markdown': '# Plan\n\nBody',
+            },
+          },
+        })
+
+        expect(await refresh([copy.file.id])).toEqual([
+          { id: copy.file.id, status: 'up_to_date' },
+        ])
+        expect(drive.ofKind('officeExport')).toHaveLength(0)
+        expect(await fileRows()).toHaveLength(1)
+      })
 
     it('reports a newer copy that already exists instead of copying again',
       async () => {

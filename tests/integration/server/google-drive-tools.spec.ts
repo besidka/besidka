@@ -108,6 +108,10 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
   return await skillPublicIdMockFactory()
 })
 
+vi.mock('~~/server/utils/features/context', () => ({
+  evaluateFeatureForEvent: async () => ({ value: true, active: true }),
+}))
+
 vi.mock('~~/server/api/v1/storage/index.get', () => ({
   invalidateStorageCache: vi.fn(async () => undefined),
 }))
