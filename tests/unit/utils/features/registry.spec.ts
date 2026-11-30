@@ -11,6 +11,33 @@ import { FEATURE_ROLES as SCHEMA_FEATURE_ROLES } from '~~/server/db/schemas/feat
 
 const definitions = Object.values(FEATURE_REGISTRY)
 
+const RELEASED_FEATURE_KEYS = [
+  'artifacts',
+  'artifacts.react',
+  'artifacts.mcp',
+  'documents',
+  'documents.pdf',
+  'documents.docx',
+  'documents.xlsx',
+  'documents.pptx',
+  'documents.mcp',
+  'files.office',
+  'code-execution',
+  'code-execution.files',
+  'connectors',
+  'connectors.oauth',
+  'connectors.registry',
+  'tool-approvals',
+  'google.drive',
+  'google.byo',
+  'google.calendar',
+  'google.gmail',
+  'skills',
+  'skills.import-url',
+  'skills.commands',
+  'besidka-tools',
+] as const
+
 describe('feature registry', () => {
   it('keys every entry by its own key', () => {
     for (const key of FEATURE_KEYS) {
@@ -63,11 +90,71 @@ describe('feature registry', () => {
     }
   })
 
-  it('seeds every flag as internal, off, admin-only', () => {
-    for (const definition of definitions) {
+  it('keeps every flag that is not released internal, off, admin-only', () => {
+    const unreleased = definitions.filter((definition) => {
+      return !RELEASED_FEATURE_KEYS.includes(definition.key)
+    })
+
+    expect(unreleased.length).toBeGreaterThan(0)
+
+    for (const definition of unreleased) {
       expect(definition.stage, definition.key).toBe('internal')
       expect(definition.default, definition.key).toBe(false)
       expect(definition.allowRoles, definition.key).toEqual(['admin'])
+    }
+  })
+
+  it('releases exactly the listed flags, available and on by default', () => {
+    const released = definitions.filter((definition) => {
+      return definition.default
+    }).map((definition) => {
+      return definition.key
+    })
+
+    expect([...released].sort()).toEqual([...RELEASED_FEATURE_KEYS].sort())
+
+    for (const key of RELEASED_FEATURE_KEYS) {
+      expect(FEATURE_REGISTRY[key], key).toEqual(expect.objectContaining({
+        stage: 'ga',
+        available: true,
+        default: true,
+        allowRoles: ['admin'],
+      }))
+    }
+  })
+
+  it('keeps an opt-in on every released flag that spends or shares data', () => {
+    for (const key of RELEASED_FEATURE_KEYS) {
+      const definition = FEATURE_REGISTRY[key]
+
+      if (definition.spend !== 'none') {
+        expect(definition.optIn, key).toBe('required')
+      }
+    }
+
+    for (const key of [
+      'google.drive',
+      'google.byo',
+      'google.gmail',
+      'google.calendar',
+      'besidka-tools',
+      'code-execution',
+      'code-execution.files',
+    ] as const) {
+      expect(FEATURE_REGISTRY[key].optIn, key).toBe('required')
+    }
+  })
+
+  it('keeps sharing, saved progress, the artifact bridge and skill '
+    + 'scripts internal', () => {
+    for (const key of [
+      'artifacts.share',
+      'artifacts.storage',
+      'artifacts.llm-bridge',
+      'skills.scripts',
+    ] as const) {
+      expect(FEATURE_REGISTRY[key].stage, key).toBe('internal')
+      expect(FEATURE_REGISTRY[key].default, key).toBe(false)
     }
   })
 
@@ -102,8 +189,8 @@ describe('feature registry', () => {
     const definition = FEATURE_REGISTRY['files.office']
 
     expect(definition.available).toBe(true)
-    expect(definition.stage).toBe('internal')
-    expect(definition.default).toBe(false)
+    expect(definition.stage).toBe('ga')
+    expect(definition.default).toBe(true)
     expect(definition.spend).toBe('none')
     expect(definition.requires.bindings).toEqual(['DOC_RENDERER'])
   })
@@ -112,7 +199,7 @@ describe('feature registry', () => {
     expect(FEATURE_REGISTRY['documents.mcp'].available).toBe(true)
   })
 
-  it('requires an opt-in on every Google flag and keeps it internal', () => {
+  it('requires an opt-in on every Google flag and releases it', () => {
     for (const key of [
       'google.drive',
       'google.calendar',
@@ -120,8 +207,8 @@ describe('feature registry', () => {
       'google.gmail',
     ] as const) {
       expect(FEATURE_REGISTRY[key]).toEqual(expect.objectContaining({
-        stage: 'internal',
-        default: false,
+        stage: 'ga',
+        default: true,
         allowRoles: ['admin'],
         spend: 'none',
         optIn: 'required',
@@ -137,14 +224,14 @@ describe('feature registry', () => {
     expect(FEATURE_REGISTRY['google.calendar'].available).toBe(true)
   })
 
-  it('lists the own-client flags for anyone who has them, off by default',
+  it('lists the own-client flags for anyone who has them, opt-in required',
     () => {
       const keys = ['google.byo', 'google.gmail', 'google.calendar'] as const
 
       for (const key of keys) {
         expect(FEATURE_REGISTRY[key].adminOnly, key).toBeUndefined()
-        expect(FEATURE_REGISTRY[key].stage, key).toBe('internal')
-        expect(FEATURE_REGISTRY[key].default, key).toBe(false)
+        expect(FEATURE_REGISTRY[key].stage, key).toBe('ga')
+        expect(FEATURE_REGISTRY[key].default, key).toBe(true)
         expect(FEATURE_REGISTRY[key].optIn, key).toBe('required')
       }
     })

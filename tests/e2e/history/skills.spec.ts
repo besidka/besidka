@@ -50,9 +50,9 @@ test('a member uploads a skill, reviews it, installs it and turns it on', async 
 
   markEmailVerified(E2E_ADMIN_EMAIL)
 
-  const withoutFlag = await page.request.get('/api/v1/skills')
+  const withReleasedFlag = await page.request.get('/api/v1/skills')
 
-  expect(withoutFlag.status()).toBe(404)
+  expect(withReleasedFlag.status()).toBe(200)
 
   const grant = await adminPage.request.post(
     '/api/v1/admin/features/skills/grants',

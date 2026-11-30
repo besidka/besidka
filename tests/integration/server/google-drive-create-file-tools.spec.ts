@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { eq } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import {
   GOOGLE_DRIVE_CREATE_FILE_TOOL_NAME,
@@ -35,7 +34,7 @@ import type { FakeConnectorKv } from '../../setup/helpers/connectors-oauth'
 import {
   GOOGLE_SUBJECT,
   seedGoogleByoAccess,
-  useGoogleRuntimeConfig,
+  useGoogleRuntimeConfig, loseGoogleByoFlags,
 } from '../../setup/helpers/google-connections'
 
 const WRITE_SCOPES = [
@@ -1011,8 +1010,7 @@ describe('Google Drive file creation on the owner\'s own client', () => {
       async () => {
         const built = await tools()
 
-        await testDb.db.delete(schema.userRoles)
-          .where(eq(schema.userRoles.userId, userId))
+        await loseGoogleByoFlags(testDb.db, userId)
 
         await rejectionOf(createFile(built, input))
 

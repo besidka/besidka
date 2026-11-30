@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { eq } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import {
   GOOGLE_DRIVE_CREATE_FILE_TOOL_NAME,
@@ -38,7 +37,7 @@ import type { FakeConnectorKv } from '../../setup/helpers/connectors-oauth'
 import {
   GOOGLE_SUBJECT,
   seedGoogleByoAccess,
-  useGoogleRuntimeConfig,
+  useGoogleRuntimeConfig, loseGoogleByoFlags,
 } from '../../setup/helpers/google-connections'
 
 const WRITE_SCOPES = [
@@ -1011,8 +1010,7 @@ describe('Google Drive folder tools on the owner\'s own client', () => {
       async () => {
         const built = await tools()
 
-        await testDb.db.delete(schema.userRoles)
-          .where(eq(schema.userRoles.userId, userId))
+        await loseGoogleByoFlags(testDb.db, userId)
 
         await rejectionOf(create(built, { name: 'Reports' }))
 
@@ -1673,8 +1671,7 @@ describe('Google Drive folder tools on the owner\'s own client', () => {
         async () => {
           const { toolMap } = await known()
 
-          await testDb.db.delete(schema.userRoles)
-            .where(eq(schema.userRoles.userId, userId))
+          await loseGoogleByoFlags(testDb.db, userId)
           await rejectionOf(rename(toolMap, input))
 
           expect(drive.fetch).not.toHaveBeenCalled()

@@ -62,6 +62,7 @@ export async function openGrantedMember(
   browser: Browser,
   prefix: string,
   flags: readonly string[] = GRANTED_FLAGS,
+  effect: 'allow' | 'deny' = 'allow',
 ): Promise<Page> {
   const admin = {
     ...createUniqueUser('e2e-admin'),
@@ -82,7 +83,7 @@ export async function openGrantedMember(
       {
         data: {
           userId,
-          effect: 'allow',
+          effect,
           expiresInDays: 1,
         },
       },

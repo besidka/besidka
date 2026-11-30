@@ -18,9 +18,13 @@ import {
   loadFeatureRules,
   loadUserFeatureState,
 } from '~~/server/utils/features/evaluate'
-import { markAllFeaturesAvailable } from '../../../../setup/helpers/features-available'
+import {
+  holdAllFeaturesAtDefaultOff,
+  markAllFeaturesAvailable,
+} from '../../../../setup/helpers/features-available'
 
 await markAllFeaturesAvailable()
+await holdAllFeaturesAtDefaultOff()
 
 const baseConfig: FeatureEvaluationConfig = {
   featuresDisabled: '',
