@@ -46,6 +46,7 @@ Everything below lives in a Cloudflare D1 database, except files, which live in 
 - Your chats and messages. The full message content is stored, including text, attachments references and model output.
 - Your projects, including the project name, its instructions, its memory entries and its knowledge (see [Memory](#memory))
 - Metadata about your files (name, size, type, storage key, expiry). The file itself is stored in Cloudflare R2.
+- The text I read out of the Word, Excel and PowerPoint files that go to a chat, kept as a plain-text copy next to the file (see [Office files you attach](#office-files-you-attach))
 - Your settings, such as your file retention period, your default reasoning effort and whether reasoning is shown expanded, whether the sidebar is pinned, your favorite models, whether links in deep research reports open without a warning, whether you were asked about push notifications and what you answered, which notices about changes to these pages you dismissed in the app, and which TypeSafe AI checks you left on (all of them except Skill selection are on until you switch one off; Skill selection is off until you switch it on)
 - Deep research jobs, including the request and the resulting report
 - Your documents: the PDF, Word, PowerPoint and Excel files the assistant or a connected app made for you, the outline each was built from, and a short record about each (see [Documents](#documents)). The outline and the file are stored in Cloudflare R2
@@ -77,6 +78,10 @@ The campaign tags travel in the web address and in the page's memory only. I do 
 ### Connectors
 
 - The records for each connector you add: its name and address, how you signed in to it, your consent, which of its tools are on and which you allowed to run without asking, and a short log of its tool calls. The sign-in details, such as an access token, a refresh token or a key you paste, are stored encrypted in the same way as your API keys. What each one holds is under [Connectors you add](#connectors-you-add).
+
+### Besidka tools in chats
+
+- Your permission for each of Besidka's own tools, your switch for them in each chat and the tools you allowed for a chat, and a short record of each answer you gave to a request to run one. What each one holds is under [Besidka's own tools in your chats](#besidkas-own-tools-in-your-chats).
 
 ### Google connections
 
@@ -124,6 +129,7 @@ I record structured logs of requests and errors so I can keep the service workin
 | Give a connected AI app the chats, projects, files, memory and settings you approved when it asks with its token, and, if you allowed it, apply the changes it makes, including deletions | Contract — Art. 6(1)(b), on your instruction. For sensitive information in what it receives, also your explicit consent — Art. 9(2)(a), which the approval screen asks for separately for that app and those permissions |
 | Store the connectors you add and the details that sign me in to them, encrypted, and keep your consent for each | Contract — Art. 6(1)(b), at your request for each connector (see [Connectors you add](#connectors-you-add)) |
 | Send a connector server the tool calls your model writes, and the access token or key you gave, and keep the results in the chat | Contract — Art. 6(1)(b), on your instruction. A tool runs without asking you only if you allowed it, or if the server labels it read-only and you left it on that starting setting (see [Connectors you add](#connectors-you-add)); every other tool waits for your approval. For sensitive information in what is sent or comes back, also your explicit consent — Art. 9(2)(a), which the connect screen asks for separately for each connector |
+| Let the model use Besidka's own tools on your data in a chat, and keep your permission for each tool | Contract — Art. 6(1)(b), on your instruction: you switch the tools on in Labs and set a permission for each one (see [Besidka's own tools in your chats](#besidkas-own-tools-in-your-chats)). What they return goes to the chat's AI provider under the rules of [The AI provider you choose](#the-ai-provider-you-choose) |
 | Send those tool calls to a connector server outside the EU without an adequacy decision | Your explicit consent to the transfer — Art. 49(1)(a), asked for each connector on the connect screen |
 | Keep a short log of connector tool calls, with no content in it, for 90 days, so that I can investigate abuse and a stolen session | Legitimate interests — Art. 6(1)(f): finding out what ran in an account after a break-in. You can object, see [Your rights](#your-rights) |
 | Connect your Google account, copy the Google Drive files you pick, run the Google tools you approve or set to Always allow, create the drafts, events and Drive items you approve, and keep the connection and its encrypted tokens (see [Google Drive, Gmail and Calendar](#google-drive-gmail-and-calendar)) | Contract — Art. 6(1)(b), at your request, for your own data. For sensitive information of yours in it, also your explicit consent — Art. 9(2)(a), the one you give in [Sensitive information in your chats](#sensitive-information-in-your-chats) |
@@ -499,6 +505,35 @@ None of this erases what a server already received. I cannot delete that, becaus
 
 I limit how many connector calls a message can make, how many requests you can send per minute and how large a result can be. A long task can go on by itself in rounds, up to 10 for one message, each with its own limits, and only while the chat is open in your browser: closing it stops the task. I may refuse to add a server, and I may switch a connector off, if it looks unsafe or abusive, for example an address that points inside a network instead of to the public internet. I do not check, endorse or control any server, preset or registry entry. The names of the services on the preset and featured lists belong to their owners, and I am not affiliated with them.
 
+## Besidka's own tools in your chats
+
+Besidka has tools of its own that let the AI model in a chat use your Besidka data: find a file, rename a chat, create a project and, if you allow it, delete or publish something. They are off until you switch on **Besidka tools** in Labs, and they ask you under the same rules as a connector's tools (see [Asking before a tool runs](#when-anything-is-sent)).
+
+### What the tools can reach
+
+- **Read.** The cost and debug details of a chat, the list of your shared chats and public artifact links (without the links themselves), the text of your files and your projects and their knowledge, your artifacts, your settings and usage figures, your feature switches, and whether Google is connected (the status only, never the account, a token or Google content).
+- **Change.** Rename, pin or branch a chat, or move it to a project. Create or rename a file. Create or edit a project and edit a knowledge item.
+- **Delete, share or rewrite.** Delete chats, chat messages, files, projects, project knowledge and artifacts. Stop a share. Make a public link to an artifact. Change a setting: how reasoning is shown, the default reasoning level, favorite models, whether the sidebar is pinned, and whether memory and chat search are on. Add a note or text to a project, and rewrite its instructions, because the model reads that text later.
+- **Never.** API keys, sessions, passwords, two-factor, passkeys, deleting your account, your consents, spending and recipient settings, skills, connectors, disconnecting Google and memory entries (memory has its own tools, see [Memory](#memory)). No tool for them exists.
+
+### Your permission for each tool
+
+Each tool is Blocked, Needs approval (where every tool starts) or Always allow, in **Tool permissions** in Labs, for one tool or for a whole group (read, write, and delete, share and rewrite). A chat has its own switch for these tools, in the connector picker of the chat. When a tool asks, you see its real arguments and can allow it once, for that chat or always, or deny it. A tool that deletes, shares or rewrites asks unless you set it to Always allow or allowed it in the chat, and Labs warns that the model can then delete, share or rewrite instructions without asking you. After the model has read content from outside Besidka (a web result, a file, a skill, a connector or a shared chat), a tool that changes something asks again unless you set it to Always allow. A tool that changed since you allowed it asks again, and a tool you block after approving it is refused when the answer is used.
+
+### Where the results go
+
+A tool runs on my server as you, with the same checks as the app and no extra permissions. What it returns, cut at 64 KiB, goes to the AI provider or gateway of that chat in the same message, **with your own key**, and to nobody else. The arguments and the result are stored in the chat's message until you delete the chat. A later message does not send them again, memory does not use them, and a shared chat does not show them. A link a tool makes never reaches the model: it sees only that the link exists and when it expires. Once the model has read your Besidka data in a message, the provider's web search and my own web searches are switched off for the rest of that message, so that the data cannot leave in a search request. A tool cannot delete or move the chat it runs in, and the tools are limited to 30 calls a minute for your account.
+
+### What I keep
+
+- Your permission for each tool, until you change it or delete your account.
+- A chat's switch and the tools you allowed for it, with a fingerprint of each tool's definition, until you delete the chat or your account.
+- A short record of each answer you gave (ids, state and time), for 48 hours.
+- The exact call that waits for your answer and the state of the paused message, for up to 24 hours in short-term storage.
+- My logs hold the tool's name, whether it worked and counts or ids, never the arguments or the result.
+
+Switching off Besidka tools in Labs stops them being offered. Your permissions stay until you change them or delete your account.
+
 ## Google Drive, Gmail and Calendar
 
 You can connect your Google account so that you can attach files from Google Drive to a chat and, if you want, let the AI model in your chats use tools that read and write in your Google Drive, Gmail and Google Calendar. **Connecting Google is separate from signing in with Google.** Signing in gives me only what is listed under [Account and sign-in](#account-and-sign-in), and it never lets Besidka reach your files, mail or calendar.
@@ -643,6 +678,16 @@ Some skills include scripts. Besidka never runs them itself. If you allow script
 
 Deleting a skill removes all its versions and files, its chat and project settings and the TypeSafe AI marks on it. Deleting a chat removes that chat's skill settings, and deleting a project removes its skill list. What a provider already received with your messages stays with it under its own terms (see [The AI provider you choose](#the-ai-provider-you-choose)).
 
+### Built-in commands
+
+Besidka has three commands of its own: `/cost`, `/stats` and `/debug`. They are not skills, you cannot edit or delete them, and they run without a model, an API key or an AI provider. Besidka answers them itself, so neither what you type nor what they show is sent to your provider.
+
+- `/cost` shows what the current chat cost on your keys, by model: replies, tokens, estimated cost and web search charges, counted over its newest 1,000 messages.
+- `/stats` shows your own usage for a period: tokens, estimated cost, your favorite model, the days you were active, and how many chats, projects, artifacts, skills and connectors you have. It reads usage figures only, never message text.
+- `/debug` shows ids, statuses and counts for the current chat, to send to support. It never holds message text, tool input or output, file names, keys, tokens or share links (see [Support requests](#support-requests)).
+
+The command and its report are saved in the chat as two messages and are kept and deleted with it. Later messages do not send them to a model, memory and the assistant's search of your chats do not use them, and a shared chat does not show them. The figures are my estimates; your provider's bill is the authoritative one. I log the command name, whether it worked and how long it took, and nothing from the report.
+
 ## Experimental features
 
 New features often reach a few accounts before everyone. Experimental features may change or be removed (see the [Terms of Use](/terms-of-use)). This section explains how a feature reaches your account and what I record about it.
@@ -777,6 +822,22 @@ A document that a connected app asked me to make is marked as created by a conne
 - Deleting your account deletes all your documents. The database record (the title and ids) can stay for up to 30 days in backups (see [Backups](#backups)). The outline and the file are in R2, which those backups do not cover.
 - A shared chat shows the title of a document only, unless you choose to show files in that share.
 
+## Office files you attach
+
+You can attach Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) files to a chat. The model does not receive the file itself. It receives the text I read out of it. The one exception is Run code, below.
+
+### What I do with the file
+
+- **Checks.** Before a file is stored I check it. Old formats (.doc, .ppt) and files with macros or a password are refused, and so are files that would unpack to an unreasonable size. An .xls spreadsheet is converted to .xlsx in your browser first, so my server never receives the old format. A file can be up to 20 MB.
+- **Reading the text.** When you attach a file, and for older files the first time one goes to a model, my server reads the text out of it. A Word, Excel or PowerPoint file in your files that you did not attach, such as one the assistant made, is read the same way. The reading is done by a separate Cloudflare Worker that only Besidka can reach, that stores nothing and that logs sizes and error codes, never the text. Nobody else handles the file for this; Cloudflare already hosts Besidka (see [Who else receives your data](#who-else-receives-your-data)).
+- **What the text holds.** Text, tables, sheet cells and slide text, up to 1 MB. Images, charts, embedded objects and formatting are not read, and the chat tells you how many were left out. The text can contain personal data, including sensitive information and other people's data, as the file itself can.
+- **A copy of the text is stored.** So that the file is not read again with every message, the text is stored next to the file in Cloudflare R2, with a short record in the database: whether the reading worked, its size and how many images and charts were left out. The copy does not count against your storage limit.
+- **What your provider receives.** With the next message in the chat, the text goes to the AI provider or gateway of that chat, with your own key, like the rest of your message (see [The AI provider you choose](#the-ai-provider-you-choose)). It goes with the file name and a note that images, charts and formatting are not included, cut at 200 KB per file and 512 KB per message, with a marker where it was cut. If you use [Run code](#running-code) and give it your files, the Office file itself goes to your provider's sandbox.
+
+### How long the text is kept, and deleting it
+
+The text copy lives as long as its file, which is 30 days by default or what you set for your files, and it is deleted with the file: when you delete the file, when it expires, when you delete the chat it came from and the file is not used elsewhere, and when you delete your account. I log the format, whether the reading worked, sizes and error codes, never the text.
+
 ## Who else receives your data
 
 | Recipient | What they receive | Where | Safeguard |
@@ -876,6 +937,7 @@ My logs are deliberately narrow. Specifically:
 | Data | How long |
 | --- | --- |
 | Account, chats, messages, projects, settings, API keys | Until you delete them, or until you delete your account |
+| The text copy of an Office file you attached, and its record | As long as the file, and deleted with it; see [Office files you attach](#office-files-you-attach) |
 | Documents (the outline and the record about it) | As long as their file, and deleted with it. Deleting a chat deletes the documents made in it unless the file is used elsewhere; see [Documents](#documents). |
 | Files | **30 days by default.** You can change this in your settings, including setting files never to expire. Files linked to a project as knowledge do not expire while they are linked. An hourly job deletes the expired file from R2 and then its database row. |
 | Share links | Until you revoke the share, or until the expiry you chose (1 hour, 1 day, 1 week, 1 month, 1 year, or never). Revoking deletes the share record. |
@@ -916,7 +978,9 @@ My logs are deliberately narrow. Specifically:
 | A connector, its tool settings, its per-chat settings and your consent for it (the address, the host names the connect screen showed, the version of the text, when you agreed and when you withdrew) | Until you delete the connector or your account. Withdrawing a consent keeps the record with its withdrawal time. After you delete the connector, the only proof that you consented is a log line, kept 30 days |
 | Your sign-in details for a connector (tokens, header and key, encrypted) | Until you disconnect or delete the connector, or delete your account. I ask the server to revoke the token first where it supports that, but I cannot make it do so |
 | The tool-call log of connectors (user id, connector and host, chat id, tool name, keyed hash of the arguments, result size, outcome, approval, duration, time; no arguments or results) | **90 days**, deleted by an hourly job. It stays when you delete the connector or the chat, and goes with your account |
-| A pending connector approval (the exact arguments and the state of the paused message) | Up to 24 hours in short-term storage, then it expires |
+| A pending connector approval or Besidka tool approval (the exact arguments and the state of the paused message) | Up to 24 hours in short-term storage, then it expires |
+| Your permission for each Besidka tool, a chat's switch for them and the tools you allowed for that chat | The permissions until you change them or delete your account. A chat's switch and choices until you delete the chat or your account |
+| The record of each answer you gave to a request to run a connector or Besidka tool (ids, state, time) | 48 hours, deleted by an hourly job |
 | The icon of a connector, and the state of an unfinished connector sign-in | The icon up to 7 days (1 day when the server has none), and removed when you delete or disconnect the connector, withdraw your consent or delete your account. The sign-in state, which is encrypted, 10 minutes |
 | A connector's saved tool list | Up to 30 days after the last listing, and removed when you disconnect or delete the connector or delete your account |
 | Icons and tool lists of servers in the connector directory, which hold no user data | An icon up to 7 days, a tool list 1 day |
