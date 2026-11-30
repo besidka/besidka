@@ -52,8 +52,9 @@ note (section 21). Still open:
   may predate the 2026 redesign, are still not replaced (section 19.14).
 - Open tickets: BES-476 (the explanation UI for the DeepSeek refusal,
   section 5), BES-477 (a public guide page for setting up your own Google
-  client, preferably a key-guide document under `/guides/<slug>`; the route
-  cap in `docs/seo.md` does not apply to it, owner decision of 2026-11-28),
+  client, a key-guide document under `/guides/<slug>`; the route cap in
+  `docs/seo.md` does not apply to it, owner decision of 2026-11-28; built as
+  `/guides/google-oauth-client`, section 20),
   and BES-478 (the own client opening to users, built; the rollout in the
   admin area is the owner's decision).
 - iOS Safari and installed PWA checks (sections 3 and 12.9). BES-483: the
@@ -788,10 +789,9 @@ the card does not appear and every bring-your-own route answers 404.
     no Google line yet; it is to be added with the Google legal text
     (G-10), using the note at the end of section 10.9.
 
-There is no public BYO guide page and no video: a page under
-`content/key-guides` would be public on `/guides`, in the sitemap and in
-`llms.txt`. The same steps are written for the user as a collapsed guide
-inside the card (section 20).
+The same steps are written for the user as a collapsed guide inside the card
+(section 20) and as the public page `/guides/google-oauth-client` (section 20,
+"The public guide page"). There is no video yet.
 
 ## 7. Not in this phase
 
@@ -1503,11 +1503,9 @@ bring-your-own one.
 ### 10.8 What is not offered
 
 - No bring-your-own client that Besidka runs for users (each user's client
-  is their own Google Cloud project), no guide page under
-  `content/key-guides` (it would be public on `/guides`, in the sitemap and
-  in `llms.txt`), no video, no entry in `providerMeta` or any provider list.
-  The text guide that exists lives inside the card, not in content
-  (section 20).
+  is their own Google Cloud project), no video, no entry in `providerMeta` or
+  any provider list. The public guide page `/guides/google-oauth-client` is a
+  guide-only subject of the key guides (section 20), not a provider.
 - No Gmail, Calendar or full Drive tool in this child; nothing called those
   APIs then (the Gmail and Drive search tools came with section 14).
 - No KMS: the client secret and the tokens are encrypted with the Worker
@@ -6565,9 +6563,22 @@ unchanged.
   Audience, Data access, Clients) were written from section 6 and Google's
   console layout and were not opened in a browser for this change. Nothing was
   run against a real Google project (section 10.9).
-- **Decisions.** No video: launch media comes at the end of the program. No
-  public `/guides/` page: the card is behind the flags today, and a new indexable
-  route needs the owner's decision about the route cap in `docs/seo.md`.
+- **Decisions.** No video: launch media comes at the end of the program.
+- **The public guide page (BES-458).** The same seven steps, the two
+  warnings and the six failures (as a FAQ) are published at
+  `/guides/google-oauth-client` from
+  `content/key-guides/google-oauth-client.md`. The owner lifted the route cap
+  for key guides on 2026-11-28. It is a guide-only subject
+  (`docs/key-guides.md`, "Guide-only subjects"): `provider` is
+  `google-oauth-client`, which is not in `providerMeta`, and the closing
+  button opens `/profile/keys?tab=google`. The text holds no scope string and
+  names the redirect address by its path only, `/api/v1/google/byo/callback`;
+  it sends the reader to the card for the access list, so the page cannot
+  drift from `shared/utils/google-byo-guide.ts`. `checkedAt` is `2026-11-29`
+  and the page says that the console pages are written from Google's
+  documentation, because nothing was opened in a console (see "Not verified"
+  above). Its sources are the two Google help pages this document already
+  cites. When the card guide changes, change the page in the same PR.
 - **Scroll spacer.** The guide is in a profile page, not in a chat message or
   the composer, so `docs/chat-scroll-spacer.md` does not apply to it.
 - **Wrap rule.** The card is a one-column grid, so a grid item with the
