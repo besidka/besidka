@@ -498,11 +498,15 @@ import {
   withholdProviderTools,
   withProviderToolEgressGuard,
 } from '~~/server/utils/tool-approval/send'
-import { createApprovalState } from '~~/server/utils/tool-approval/state'
+import {
+  createApprovalState,
+  recordGoogleToolContent,
+} from '~~/server/utils/tool-approval/state'
 import { createToolRoundApprovalState } from '~~/server/utils/tool-approval/round-state'
 import {
   buildGoogleResultStash,
   chatHoldsGoogleData,
+  chatHoldsGoogleToolContent,
   chatMarkedOriginExtras,
   deleteGoogleToolResults,
   googleToolCallIdsOf,
@@ -511,7 +515,7 @@ import {
   isGoogleToolResultContent,
   loadGoogleToolResults,
   redactGoogleToolPartsForPersistence,
-  withholdCodeExecutionForGoogleData,
+  withholdCodeExecutionForGoogleToolContent,
 } from '~~/server/utils/tool-approval/google'
 import {
   getGoogleSendTools,
@@ -789,6 +793,10 @@ export default defineEventHandler(async (event) => {
   }
 
   const isResume = resume !== null
+  const holdsGoogleToolContent = chatHoldsGoogleToolContent([
+    ...chat.messages,
+    ...(resume ? [{ parts: resume.assistant.parts }] : []),
+  ])
   const exaSearchLevel = sendBody.exaSearchLevel
 
   let reasoningLevel: ReasoningLevel = sendBody.gateway
@@ -1165,11 +1173,11 @@ export default defineEventHandler(async (event) => {
     modelId: model?.id,
     logger,
   })
-  const codeExecutionGate = withholdCodeExecutionForGoogleData(
+  const codeExecutionGate = withholdCodeExecutionForGoogleToolContent(
     isResume
       ? { ...resolvedCodeExecutionGate, filesActive: false }
       : resolvedCodeExecutionGate,
-    holdsGoogleData,
+    holdsGoogleToolContent,
   )
   const requestedTools: ModelTool[] = isResume
     ? codeExecutionGate.tools.filter((requestedTool) => {
@@ -2458,7 +2466,10 @@ export default defineEventHandler(async (event) => {
         return hasBesidkaToolResult(message.parts)
       }),
       holdsGoogleData,
+      holdsGoogleToolContent,
     })
+  } else if (holdsGoogleToolContent) {
+    recordGoogleToolContent(toolApprovalSend.state)
   }
 
   const knowledgeSystemBlock = knowledgeContext?.systemBlock

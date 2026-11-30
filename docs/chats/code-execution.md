@@ -126,6 +126,20 @@ them: the `source-document` chunk, the text part's `annotations` metadata and
 its `citations` list (`stripContainerFileReferences`). The tool call id
 (`srvtoolu_…`, `ci_…`) and message id (`msg_…`) are kept; they give no access.
 
+### Google files
+
+A Drive copy the user attached (the Picker, a pasted Drive link, the file
+manager's Drive tab; `files.external_source = 'google'`) is uploaded to the
+sandbox like any attachment, on every provider that may receive Google data:
+the send checks the recipient (`assertGoogleDataRecipient`) before any upload.
+Its provider-side copy is deleted or kept exactly as described under "What
+Besidka deletes at the provider" (Anthropic's container copy is the provider's
+data). Files the code writes in such a chat get the derived mark
+(`googleDerived`, so `files.google_derived_at`). Run code is not offered once a
+Google tool returned content in the chat (Gmail, Drive search and reads,
+Calendar reads), and is withheld from the later steps of a send in which such
+a tool ran; see `docs/google.md`, section 5.2, "Run code" (BES-519).
+
 ## Cost
 
 Always recorded: `attributes.codeExecution { provider, calls, containers,

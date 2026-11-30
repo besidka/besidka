@@ -2066,6 +2066,20 @@ export function getAffectedTests(changedFiles) {
     ...SPACER_SUITES,
   ]
 
+  const googleRunCodeTests = [
+    'tests/unit/server/utils/tool-approval/google-run-code.spec.ts',
+    'tests/unit/server/utils/tool-approval/google-send-tools.spec.ts',
+    'tests/unit/server/utils/tool-approval/google.spec.ts',
+    'tests/unit/server/utils/tool-approval/round-state.spec.ts',
+    'tests/unit/server/utils/tool-approval/state.spec.ts',
+    'tests/unit/server/utils/tool-approval/send.spec.ts',
+    'tests/unit/server/utils/tool-approval/kv.spec.ts',
+    'tests/integration/api/chats-code-execution.spec.ts',
+    'tests/integration/api/chats-tool-approval-request.spec.ts',
+    'tests/integration/api/chats-tool-approval-continuation.spec.ts',
+    'tests/integration/api/chats-google-data-guard.spec.ts',
+  ]
+
   const googleChatSwitchesTests = [
     'tests/unit/utils/google-tools-availability.spec.ts',
     'tests/unit/utils/google-tools-withheld.spec.ts',
@@ -4548,6 +4562,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(shared\/utils\/(google-tools-availability|google-tools-withheld|google-drive-tools)\.ts|server\/utils\/google\/(chat-tools-route|route|tool-client)\.ts|server\/api\/v1\/chats\/\[slug\]\/(google-tools\/.*|index\.post)\.ts|server\/utils\/besidka-tools\/chat-settings\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools|grants)\.ts|server\/db\/schemas\/tool-approvals\.ts|\.drizzle\/migrations\/[^/]+_hesitant_inhumans\/.*|app\/composables\/(composer-google-tools|chat)\.ts|app\/utils\/spaced-keyed-queue\.ts|app\/components\/ChatInput\/ConnectorPicker(GoogleRow)?(\.client)?\.vue|app\/components\/ChatInput\.client\.vue|app\/pages\/chats\/new\.vue)$/,
       tests: googleChatSwitchesTests,
+    },
+    {
+      pattern:
+        /^(shared\/utils\/(google-tool-approvals|code-execution)\.ts|server\/utils\/tool-approval\/(google|google-send-tools|state|send|round-state|continuation|kv)\.ts|server\/utils\/code-execution\/(send|stream|persist-container-files)\.ts|server\/utils\/google\/data-guard\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts)$/,
+      tests: googleRunCodeTests,
     },
     {
       pattern:

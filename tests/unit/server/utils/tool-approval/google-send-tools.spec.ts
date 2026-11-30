@@ -37,6 +37,10 @@ function legacyOutcome(facts: {
     }
   }
 
+  if (facts.providerToolsStayCallable && facts.holdsGoogleData) {
+    return { offered: false, reason: null, guardCalled: true }
+  }
+
   return { offered: true, reason: null, guardCalled: true }
 }
 
@@ -51,7 +55,7 @@ function plan() {
 }
 
 describe('getGoogleSendTools against the order it had before the shared '
-  + 'predicate', () => {
+  + 'predicate, plus the Run code read filter of BES-519', () => {
   const toolCallingValues = [undefined, true, false]
   const booleans = [false, true]
 
@@ -117,5 +121,144 @@ describe('getGoogleSendTools against the order it had before the shared '
         attributes: { googleDataGuard: { googleTools: label } },
       })
     }
+  })
+})
+
+describe('getGoogleSendTools with Run code declared on direct Anthropic in a '
+  + 'chat that holds only attached Google copies (BES-519)', () => {
+  const offeredNames = [
+    'google__drive_list_picked',
+    'google__drive_read_file',
+    'google__drive_save_file',
+    'google__drive_search',
+    'google__drive_read_found_file',
+    'google__drive_list_folder',
+    'google__drive_create_file',
+    'google__gmail_search',
+    'google__gmail_read_thread',
+    'google__gmail_create_draft',
+    'google__calendar_list_events',
+    'google__calendar_free_busy',
+    'google__calendar_create_event',
+  ]
+
+  function fullPlan() {
+    return {
+      candidates: {
+        tools: Object.fromEntries(offeredNames.map((name) => {
+          return [name, { execute: vi.fn() }]
+        })),
+        entries: new Map<string, Record<string, unknown>>([
+          ...offeredNames.map((name) => {
+            return [name, { permissionMode: 'ask' }] as [
+              string,
+              Record<string, unknown>,
+            ]
+          }),
+          ['google__drive_move', { permissionMode: 'blocked' }],
+          ['google__gmail_search_blocked', { permissionMode: 'blocked' }],
+        ]),
+        permissionModes: new Map(),
+      } as never,
+      gatewaySafeguards: false,
+    }
+  }
+
+  it('offers only the tools that return no content and the picked list, '
+    + 'with no withheld note', async () => {
+    const logger = { set: vi.fn(), warn: vi.fn() }
+    const decision = await getGoogleSendTools({
+      plan: fullPlan(),
+      mayReceiveGoogleData: async () => true,
+      holdsGoogleData: true,
+      providerToolsStayCallable: true,
+      logger,
+    })
+
+    expect(Object.keys(decision.tools).sort()).toEqual([
+      'google__calendar_create_event',
+      'google__drive_create_file',
+      'google__drive_list_picked',
+      'google__drive_save_file',
+      'google__gmail_create_draft',
+    ])
+    expect(decision.withheldReason).toBeNull()
+    expect(logger.set).toHaveBeenCalledWith({
+      attributes: {
+        googleDataGuard: { googleTools: 'run-code-reads-withheld' },
+      },
+    })
+  })
+
+  it('keeps no entry of a withheld read, but keeps Blocked entries so a '
+    + 'replayed approval is denied as blocked', async () => {
+    const decision = await getGoogleSendTools({
+      plan: fullPlan(),
+      mayReceiveGoogleData: async () => true,
+      holdsGoogleData: true,
+      providerToolsStayCallable: true,
+      logger: { set: vi.fn(), warn: vi.fn() },
+    })
+    const entryNames = [...decision.entries.keys()]
+
+    expect(entryNames).toEqual(expect.arrayContaining([
+      'google__drive_list_picked',
+      'google__drive_save_file',
+      'google__drive_move',
+      'google__gmail_search_blocked',
+    ]))
+    expect(entryNames).not.toContain('google__gmail_search')
+    expect(entryNames).not.toContain('google__drive_read_file')
+    expect(entryNames).not.toContain('google__calendar_free_busy')
+  })
+
+  it('offers every Google tool when no provider tool stays callable, as in '
+    + 'a chat where a Google tool already returned content', async () => {
+    const logger = { set: vi.fn(), warn: vi.fn() }
+    const decision = await getGoogleSendTools({
+      plan: fullPlan(),
+      mayReceiveGoogleData: async () => true,
+      holdsGoogleData: true,
+      providerToolsStayCallable: false,
+      logger,
+    })
+
+    expect(Object.keys(decision.tools).sort())
+      .toEqual([...offeredNames].sort())
+    expect(logger.set).not.toHaveBeenCalled()
+  })
+
+  it('still withholds every Google tool with the note in a chat without '
+    + 'Google data', async () => {
+    const decision = await getGoogleSendTools({
+      plan: fullPlan(),
+      mayReceiveGoogleData: async () => true,
+      holdsGoogleData: false,
+      providerToolsStayCallable: true,
+      logger: { set: vi.fn(), warn: vi.fn() },
+    })
+
+    expect(decision.tools).toEqual({})
+    expect(decision.withheldReason).toBe('provider_tool_not_removable')
+  })
+
+  it('writes no log line when nothing is withheld', async () => {
+    const logger = { set: vi.fn(), warn: vi.fn() }
+    const decision = await getGoogleSendTools({
+      plan: {
+        candidates: {
+          tools: { google__drive_save_file: { execute: vi.fn() } },
+          entries: new Map([['google__drive_save_file', {}]]),
+        } as never,
+        gatewaySafeguards: false,
+      },
+      mayReceiveGoogleData: async () => true,
+      holdsGoogleData: true,
+      providerToolsStayCallable: true,
+      logger,
+    })
+
+    expect(Object.keys(decision.tools)).toEqual(['google__drive_save_file'])
+    expect(logger.set).not.toHaveBeenCalled()
   })
 })

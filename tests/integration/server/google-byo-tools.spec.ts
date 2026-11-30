@@ -678,10 +678,21 @@ describe('Gmail and Drive search tools on the owner\'s own client', () => {
         expect(await register({
           providerToolsStayCallable: true,
           holdsGoogleData: true,
-        })).toBe(5)
+        })).toBe(1)
         expect(await register({
           mayReceiveGoogleData: async () => false,
         })).toBe(0)
+
+        const withRunCode = await getGoogleSendTools({
+          plan,
+          mayReceiveGoogleData: async () => true,
+          providerToolsStayCallable: true,
+          holdsGoogleData: true,
+          logger: { set: vi.fn() },
+        })
+
+        expect(Object.keys(withRunCode.tools))
+          .toEqual(['google__gmail_create_draft'])
       })
 
     it('plans no candidate without tool approvals', async () => {

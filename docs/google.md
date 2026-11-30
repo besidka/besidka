@@ -387,7 +387,7 @@ the one place the chat route assembles Google tools, with entries built by
 | Besidka read after `google` taint | Its existing rules | As before | As before |
 | Native write after `google` taint | Ask (`untrusted-output`, rule 2) | Allow once | Nothing (artifact and document writes now count `google` taint too) |
 | Memory write (`memory_write`, `memory_forget`) after `google` taint | Denied (`google-data`, rule 15), in every mode: no card, no Allow once, no Always allow, no "Ran without asking" marker; the model gets one short instruction that names the cause, says nothing was saved or removed, and says not to call `memory_write` or `memory_forget` again in this chat | None | Nothing: rule 12 (Always allow for `memory_write`) does not apply while the send holds `google` taint, and the denial comes before rule 2 |
-| Run code (provider code execution) | Not offered in a chat that holds Google data; withheld from the steps after `google` taint appears in the same send | None | Nothing |
+| Run code (provider code execution) | Offered in a chat whose Google content is only Drive copies the user attached (BES-519). Not offered once a Google tool returned content in the chat (`chatHoldsGoogleToolContent`); withheld from the steps after such a Google tool is cleared to run in the same send (`googleToolContent` in the approval state). `drive_list_picked` does not count | None | Nothing yet: a user setting for the tool-read case follows in BES-519 step 3 |
 
 The final order inside `resolveToolApproval`: rule 0 (invalid, Blocked),
 rule 11 (Google tools), rule 10 (consent gate), the native rules (1, 15, 12,
@@ -422,15 +422,57 @@ ordinary chat grant: an ungranted write can ask a second time, which keeps
 a send or delete tool from running unprompted after one egress answer.
 
 **Run code.** Code execution runs in the provider's own sandbox, inside the
-provider's response, so no approval can stop one call, and its code,
-output and files are stored without any Google marking. In a chat that
-holds Google data, the send does not offer it at all
-(`withholdCodeExecutionForGoogleData`). Within one send, the step guard
-(`withProviderToolEgressGuard`) removes it from every step after `google`
-taint appears. Gap: on direct Anthropic routes the guard keeps every tool
-declaration (Anthropic rejects tool history without them), so there code
-execution stays available in the steps after a Google read of the same
-send; it is dropped from the next send of that chat.
+provider's response, so no approval can stop one call. Its sandbox has no
+network access, and the files it writes get the derived mark
+(`persistContainerFiles` with `googleDerived`, section 5.3). Since BES-519
+(owner decision of 2026-11-30) the rule depends on where the Google content
+came from:
+
+- Drive copies the user attached (the Picker, a pasted link, the file
+  manager's Drive tab: `files.external_source = 'google'`) are the user's own
+  choice of input. Run code is offered as in any chat, on every provider that
+  may receive Google data (the send has already passed the data guard,
+  `assertGoogleDataRecipient`, before it uploads a file to the sandbox), and
+  the attached copies are uploaded to the sandbox like any attachment
+  (`docs/chats/code-execution.md`). Everything else keyed on the chat flag
+  and on `google` taint stays: web search, URL tools, Brave and Exa
+  withheld, memory writes denied, connector egress asks, Besidka writes ask,
+  TypeSafe AI skipped, shares, MCP and the derived marks.
+- Once a Google tool returned content in the chat, Run code is not offered
+  (`withholdCodeExecutionForGoogleToolContent` over
+  `chatHoldsGoogleToolContent`: a stored static `tool-google__*` result with
+  content whose tool `googleToolWithholdsRunCode`; Gmail, Drive search, read,
+  read found file and list folder, Calendar reads). `drive_list_picked` does
+  not count: it only names the copies the user attached. `drive_read_file`
+  counts, although it reads a picked file. A marked artifact or document
+  (`holdsMarkedOrigin`) does not count either: it may come from attached
+  copies, and a stored tool read keeps its own tool part, which the check
+  finds. The check reads the chat's messages and, on a resume, the paused
+  reply. Known residual: Google tool content that left no stored part (a
+  send killed before its reply was stored, a deleted message whose later
+  replies quote it, a marked file from another chat attached here) no
+  longer keeps Run code off; a branch copies the parts, so it is covered. A
+  Drive save of a Google-derived file (`taintsRun`) taints the send but
+  brings no content back, so it keeps Run code.
+  A user setting for this case follows in BES-519 step 3; until then nothing
+  lifts it.
+- Within one send, a Google tool of that kind that is cleared to run sets
+  `googleToolContent` in the approval state (`recordRun`; also the replay of
+  an approved call on resume, and `createToolRoundApprovalState` for a new
+  round), and the step guard (`withProviderToolEgressGuard`) removes Run code
+  from every later step. The flag is serialized with a paused turn; a record
+  from before it reads it from its `google` taint, so it fails closed.
+- Direct Anthropic keeps every tool declaration (Anthropic rejects tool
+  history without them), so the step guard cannot remove Run code there. In
+  a chat that holds Google data and declares Run code on direct Anthropic,
+  `getGoogleSendTools` therefore offers only the Google tools that return no
+  content and `drive_list_picked` (`withoutRunCodeReads`; Gmail, Drive and
+  Calendar reads, `drive_read_file` included, are not offered, logged as
+  `googleTools: 'run-code-reads-withheld'`, with no withheld note), so no
+  Google read can feed a code run in the same send. Revert: drop the
+  `providerToolsStayCallable && holdsGoogleData` branch in
+  `getGoogleSendTools`. The composer's "+" menu still lists those reads as
+  available in that case.
 
 **Taint and the chat flag.** A Google call that runs records `google` taint
 and the `google` read source as a tool read, so web search, URL tools and
@@ -531,8 +573,10 @@ share, MCP, web search and model-recipient gaps):
 - Google content still leaves through artifact and document writes the
   user approves, an artifact public link, and the user's own copy actions
   (branch, copy, export), all inside the user's control.
-- Code execution on direct Anthropic routes within the send of the Google
-  read (see Run code above).
+- Code execution on direct Anthropic routes within the send of a Google
+  read: closed for flagged chats by not offering content reads next to Run
+  code (see Run code above); a reply that called Run code before the chat
+  came to hold Google data still keeps its declaration on a resume.
 - A user with more than 200 chats, or an id the index lost to its bound or
   a write race, keeps a stashed body until the 24 hour TTL.
 - A pending record with an unknown access or remember option still reads
@@ -653,8 +697,10 @@ unknown and refused. Unknown, unverifiable or refused means no.
   (a read under a chat grant does not pause). A send that declares such a
   tool and whose chat holds no Google data registers no Google tool
   (`hasUnremovableProviderTool` in `getGoogleSendTools`). In a chat that
-  holds Google data the send withholds search, URL fetch and code execution
-  before its first step, so a Google tool and a search tool are never
+  holds Google data the send withholds search and URL fetch before its first
+  step, and code execution once a Google tool returned content (since
+  BES-519 an attached copy alone keeps it; then the send offers no Google
+  content read with it, see Run code in 5.2), so a Google tool and a search tool are never
   callable in the same call; a route test shows both directions on direct
   Anthropic (`chats-tool-approval-request.spec.ts`). Why not option (a), a
   Google read ending the model call so that the answer continues with
@@ -1772,9 +1818,10 @@ here: Office files that already sit in Drive are copied as bytes (when
 `files.office` is on), because the existing upload extraction handles them
 without a new dependency.
 
-Open (BES-519, owner decision pending, not decided here): a Google copy still
-never reaches the Run code sandbox while the chat holds Google data
-(`withholdCodeExecutionForGoogleData`, section 5.2).
+Decided (BES-519, owner, 2026-11-30): a Google copy the user attached reaches
+the Run code sandbox like any attachment; Run code stays off only once a
+Google tool returned content in the chat
+(`withholdCodeExecutionForGoogleToolContent`, section 5.2, Run code).
 
 Limits, each enforced twice (from the metadata when Drive reports a size, and
 while the body streams in):
@@ -2348,7 +2395,9 @@ or in a gateway chat, attach a Drive file first. The wording
 follows the code: the save tool saves a Besidka file (it refuses a Drive
 copy), and the Anthropic block applies only while the chat holds no
 Google data yet (`hasUnremovableProviderTool` with `holdsGoogleData`), after
-which the send withholds those provider tools instead. The chat route also counts them as
+which the send withholds web search instead; Run code stays with attached
+copies only (BES-519), and then only the Google tools that return no content
+and the picked-file list are offered with it (section 5.2, Run code). The chat route also counts them as
 approval-gated tools (`isApprovalGatedToolName`), so a paused Google tool
 never starts the answer guarantee continuation that web search uses. Calls
 count in the shared built-in cap (`TOOL_APPROVAL_BUILT_IN_CALLS_PER_TURN`, 12
@@ -5463,7 +5512,10 @@ pure) is the one place that says why a send offers no Google tool. Inputs:
 2. `tool_calling_off`: no text; a model without tool calling gets no tools of
    any kind and the picker does not exist.
 3. `provider_tool_not_removable`: web search or Run code on direct Anthropic,
-   in a chat without Google data.
+   in a chat without Google data. In a chat with Google data and Run code on
+   direct Anthropic, the server offers only the Google tools that return no
+   content and no reason is shown (section 5.2, Run code); the menu does not
+   reflect that yet.
 4. `model_may_not_receive_google_data`: the recipient is not on the data
    list.
 

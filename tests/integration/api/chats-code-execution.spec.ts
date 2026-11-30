@@ -22,6 +22,9 @@ const mocks = vi.hoisted(() => ({
   uploadCalls: [] as string[],
   ownedFiles: vi.fn(),
   conversions: [] as Array<{ messages: any[] }>,
+  chatMessages: [] as Array<Record<string, unknown>>,
+  chatGoogleDataAt: null as Date | null,
+  sendGoogleContent: { holdsGoogleContent: false, newMessage: false },
 }))
 
 function createMockUIMessageStream(messageId: string) {
@@ -149,6 +152,17 @@ vi.mock('~~/server/utils/code-execution/persist-container-files', () => ({
   persistContainerFiles: mocks.persistContainerFiles,
 }))
 
+vi.mock('~~/server/utils/google/data-guard', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('~~/server/utils/google/data-guard')
+  >()
+
+  return {
+    ...actual,
+    resolveSendGoogleContent: vi.fn(async () => mocks.sendGoogleContent),
+  }
+})
+
 async function getHandler() {
   const module = await import(
     '../../../server/api/v1/chats/[slug]/index.post'
@@ -186,7 +200,8 @@ function createDb() {
             id: 'chat-1',
             projectId: null,
             project: null,
-            messages: [],
+            googleDataAt: mocks.chatGoogleDataAt,
+            messages: mocks.chatMessages,
           })),
         },
         keys: { findFirst: keysFindFirst },
@@ -196,6 +211,7 @@ function createDb() {
       update: vi.fn(() => ({
         set: vi.fn(() => ({ where: vi.fn(async () => undefined) })),
       })),
+      batch: vi.fn(async () => []),
     },
     insertValues,
     keysFindFirst,
@@ -278,6 +294,9 @@ describe('chat send pipeline: provider code execution', () => {
     mocks.activeFlags = new Set(['code-execution', 'code-execution.files'])
     mocks.deleteCalls = []
     mocks.uploadCalls = []
+    mocks.chatMessages = []
+    mocks.chatGoogleDataAt = null
+    mocks.sendGoogleContent = { holdsGoogleContent: false, newMessage: false }
     mocks.ownedFiles.mockResolvedValue(
       new Map([['key1.csv', {
         id: 'f1',
@@ -979,6 +998,187 @@ describe('chat send pipeline: provider code execution', () => {
       )
       expect(mocks.deleteCalls).toContain(
         'https://api.openai.com/v1/files/file_in_1',
+      )
+    })
+  })
+
+  describe('in a chat with Google content (BES-519)', () => {
+    const XLSX = 'application/vnd.openxmlformats-officedocument.'
+      + 'spreadsheetml.sheet'
+
+    function attachedGoogleCopyBody() {
+      mocks.ownedFiles.mockResolvedValue(new Map([['sheet.xlsx', {
+        id: 'f-google',
+        storageKey: 'sheet.xlsx',
+        size: 4,
+        type: XLSX,
+        textStatus: null,
+        textBytes: null,
+        textVersion: null,
+      }]]))
+      mocks.sendGoogleContent = { holdsGoogleContent: true, newMessage: true }
+
+      return baseBody({
+        model: 'gpt-6-luna',
+        messages: [{
+          id: 'user-public-1',
+          role: 'user',
+          parts: [
+            { type: 'text', text: 'Fix the totals' },
+            {
+              type: 'file',
+              mediaType: XLSX,
+              filename: 'Budget.xlsx',
+              url: '/files/sheet.xlsx',
+            },
+          ],
+        }],
+      })
+    }
+
+    function gmailReadHistory() {
+      return [
+        {
+          id: 10,
+          publicId: 'user-earlier',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Read the thread from Ann' }],
+          createdAt: new Date('2026-11-29T10:00:00Z'),
+        },
+        {
+          id: 11,
+          publicId: 'assistant-earlier',
+          role: 'assistant',
+          parts: [
+            {
+              type: 'tool-google__gmail_read_thread',
+              toolCallId: 'call-gmail',
+              state: 'output-available',
+              input: { threadId: 'thread-1' },
+              output: {
+                references: [{ id: 'thread-1', kind: 'gmail-thread' }],
+                bodyRemoved: true,
+              },
+            },
+            { type: 'text', text: 'Ann asked for the budget.' },
+          ],
+          createdAt: new Date('2026-11-29T10:00:05Z'),
+        },
+      ]
+    }
+
+    it('declares Run code and uploads an attached Google copy on direct '
+      + 'OpenAI, and marks the output files as Google-derived', async () => {
+      stubProvider('openai', ['code_execution'], 'gpt-6-luna')
+      mocks.uiChunks = withMessageId(openaiCsv)
+
+      await runHandler(attachedGoogleCopyBody())
+
+      expect(mocks.uploadCalls).toEqual(['https://api.openai.com/v1/files'])
+      expect(useOpenAI).toHaveBeenCalledWith(
+        '1',
+        'gpt-6-luna',
+        ['code_execution'],
+        'off',
+        expect.any(String),
+        ['file_in_1'],
+      )
+      expect(mocks.streamTextOptions[0]?.tools).toHaveProperty(
+        'code_execution',
+      )
+      expect(mocks.persistContainerFiles).toHaveBeenCalledWith(
+        expect.objectContaining({ googleDerived: true }),
+      )
+    })
+
+    it('declares Run code on Anthropic with only the sticky flag and no '
+      + 'Google tool result in the chat', async () => {
+      stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
+      mocks.chatGoogleDataAt = new Date('2026-11-29T09:00:00Z')
+
+      await runHandler(baseBody())
+
+      expect(useAnthropic).toHaveBeenCalledWith(
+        '1',
+        'claude-haiku-5-5',
+        ['code_execution'],
+        'off',
+      )
+    })
+
+    it('offers no Run code once a Gmail read returned content earlier in '
+      + 'the chat', async () => {
+      stubProvider('openai', ['code_execution'], 'gpt-6-luna')
+      useOpenAI.mockImplementation(async (
+        _userId: string,
+        _model: string,
+        tools: string[],
+      ) => ({
+        instance: {},
+        tools: tools.includes('code_execution')
+          ? { tools: { code_execution: { id: 'openai.code_interpreter' } } }
+          : {},
+        providerOptions: {},
+      }))
+      mocks.chatGoogleDataAt = new Date('2026-11-29T10:00:05Z')
+      mocks.chatMessages = gmailReadHistory()
+
+      await runHandler(baseBody({ model: 'gpt-6-luna' }))
+
+      expect(mocks.uploadCalls).toEqual([])
+      expect(useOpenAI).toHaveBeenCalledWith(
+        '1',
+        'gpt-6-luna',
+        [],
+        'off',
+        expect.any(String),
+      )
+      expect(mocks.streamTextOptions[0]?.tools ?? {})
+        .not.toHaveProperty('code_execution')
+    })
+
+    it('offers no Run code after a Gmail read even without the sticky flag, '
+      + 'in a chat from before it', async () => {
+      stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
+      mocks.chatMessages = gmailReadHistory()
+
+      await runHandler(baseBody())
+
+      expect(useAnthropic).toHaveBeenCalledWith(
+        '1',
+        'claude-haiku-5-5',
+        [],
+        'off',
+      )
+    })
+
+    it('keeps Run code when the only Google tool result is the picked-file '
+      + 'list', async () => {
+      stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
+      mocks.chatGoogleDataAt = new Date('2026-11-29T10:00:05Z')
+      mocks.chatMessages = [{
+        id: 11,
+        publicId: 'assistant-earlier',
+        role: 'assistant',
+        parts: [{
+          type: 'tool-google__drive_list_picked',
+          toolCallId: 'call-list',
+          state: 'output-available',
+          input: {},
+          output: {
+            references: [{ id: 'file-1', kind: 'drive-file' }],
+          },
+        }],
+        createdAt: new Date('2026-11-29T10:00:05Z'),
+      }]
+
+      await runHandler(baseBody())
+
+      expect(useAnthropic).toHaveBeenCalledWith(
+        '1',
+        'claude-haiku-5-5',
+        ['code_execution'],
+        'off',
       )
     })
   })

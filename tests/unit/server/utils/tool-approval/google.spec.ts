@@ -49,7 +49,7 @@ import {
   holdsStickyGoogleFlagTrigger,
   isGoogleToolResultContent,
   redactGoogleToolPartsForPersistence,
-  withholdCodeExecutionForGoogleData,
+  withholdCodeExecutionForGoogleToolContent,
 } from '~~/server/utils/tool-approval/google'
 import { createToolRoundApprovalState } from '~~/server/utils/tool-approval/round-state'
 import {
@@ -1401,8 +1401,8 @@ describe('Google tools in a send', () => {
       filesActive: true,
     }
 
-    expect(withholdCodeExecutionForGoogleData(gate, false)).toBe(gate)
-    expect(withholdCodeExecutionForGoogleData(gate, true)).toEqual({
+    expect(withholdCodeExecutionForGoogleToolContent(gate, false)).toBe(gate)
+    expect(withholdCodeExecutionForGoogleToolContent(gate, true)).toEqual({
       tools: ['web_search'],
       active: false,
       filesActive: false,

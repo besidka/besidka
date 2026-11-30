@@ -723,9 +723,22 @@ describe('Google Drive tools', () => {
         .toBe(3)
       expect(await decide({
         isAnthropicRoute: true,
-        tools: webSearch,
+        tools: { code_execution: { type: 'provider' } } as never,
         holdsGoogleData: true,
-      })).toBe(3)
+      })).toBe(2)
+
+      const withRunCode = await getGoogleSendTools({
+        plan,
+        mayReceiveGoogleData: async () => true,
+        holdsGoogleData: true,
+        providerToolsStayCallable: true,
+        logger: { set: vi.fn() },
+      })
+
+      expect(Object.keys(withRunCode.tools).sort()).toEqual([
+        'google__drive_list_picked',
+        'google__drive_save_file',
+      ])
     })
 
     it('registers no tool for a model that may not receive Google data',
