@@ -720,7 +720,7 @@ Only I hold the admin role. The admin area can be opened only from an account wi
 
 ## Artifacts
 
-An artifact is something the assistant makes for you in a chat, or an AI app you connected makes through your account: a web page, an interactive component, an image drawn as code (SVG), a diagram or a document. It opens in a panel next to the chat, and you can keep working on it in later messages. Artifacts are an [experimental feature](#experimental-features): they reach accounts step by step, starting with my own account and testers.
+An artifact is something the assistant makes for you in a chat, or an AI app you connected makes through your account: a web page, an interactive component, an image drawn as code (SVG), a diagram or a document. It opens in a panel next to the chat, and you can keep working on it in later messages.
 
 ### What an artifact holds
 
@@ -791,7 +791,7 @@ An artifact can ask an AI model a question, for example to explain an answer in 
 
 ## Documents
 
-A document is a PDF, Word, PowerPoint or Excel file that the assistant makes for you in a chat when you ask for one, or that an AI app you connected makes through your account. Documents are an [experimental feature](#experimental-features): they reach accounts step by step, starting with my own account and testers. They are not the same as [artifacts](#artifacts): deleting a chat deletes the documents made in it, but keeps its artifacts.
+A document is a PDF, Word, PowerPoint or Excel file that the assistant makes for you in a chat when you ask for one, or that an AI app you connected makes through your account. They are not the same as [artifacts](#artifacts): deleting a chat deletes the documents made in it, but keeps its artifacts.
 
 ### What a document holds
 

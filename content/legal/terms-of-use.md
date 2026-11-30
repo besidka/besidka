@@ -223,7 +223,7 @@ By turning a share on, you confirm that:
 
 ### Artifact links
 
-An artifact is a page, component, diagram or document that the assistant, or an AI app you connected, made for you. You can publish one with its own link. Artifacts are an experimental feature, and at first only accounts I invite can publish them. How an artifact runs and what is stored is in the [Privacy Policy](/privacy-policy#artifacts).
+An artifact is a page, component, diagram or document that the assistant, or an AI app you connected, made for you. You can publish one with its own link. At first, only accounts I invite can publish them. How an artifact runs and what is stored is in the [Privacy Policy](/privacy-policy#artifacts).
 
 - **Anyone with the link can open the artifact, without an account.** It is never offered to search engines for indexing, and there is no switch to change that.
 - Every public artifact page says that the artifact was made by AI for a Besidka user and was not reviewed by me, and has a **Report** button that anyone can use.
