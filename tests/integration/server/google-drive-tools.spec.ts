@@ -2043,7 +2043,7 @@ describe('Google Drive tools', () => {
       }, 'not found in your Besidka files'],
       ['a copy of a Drive file', async () => {
         return (await seedFile()).id
-      }, 'already lives in Google Drive'],
+      }, 'so it already is in Drive'],
       ['an empty file', async () => {
         return (await seedFile({
           externalId: null,
@@ -2660,6 +2660,7 @@ describe('Google Drive tools', () => {
         ['on a shared drive', { driveId: SHARED_DRIVE_ID }],
         ['closed to new files', { capabilities: { canAddChildren: false } }],
         ['silent about its owner', { ownedByMe: undefined }],
+        ['silent about whether it is shared', { shared: undefined }],
       ])('saves to My Drive when the folder is %s', async (_label, folder) => {
         const { original, output } = await seedOriginalAndOutput(
           { parents: [FOLDER_ID] },

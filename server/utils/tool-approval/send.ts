@@ -10,7 +10,6 @@ import { isWebSearchTool } from '#shared/utils/message-metadata'
 import { CODE_EXECUTION_TOOL_NAME } from '#shared/utils/code-execution'
 import {
   isBesidkaChatToolName,
-  isGoogleContentBesidkaRead,
 } from '#shared/utils/besidka-tool-permissions'
 import {
   GOOGLE_TOOL_NAME_PREFIX,
@@ -1042,38 +1041,27 @@ export function createSendToolApproval(input: {
   }
 
   /**
+   * Whether a call that runs brings Google tool content into the turn: a
+   * Google tool whose result keeps Run code off. A Besidka read of a file or
+   * artifact marked as made from Google content is recorded by the handler
+   * once it knows the item it returned (`onGoogleDerivedRead`), because the
+   * mark is on the item, not on the tool.
+   */
+  function bringsGoogleToolContent(entry: SendToolEntry): boolean {
+    return entry.descriptor.family === 'google'
+      && googleToolWithholdsRunCode(entry.descriptor.toolName)
+  }
+
+  /**
    * Records what a call that runs brings into the live state, which the
    * turn record, the egress guard and the next step read. A provider-run
    * call is also recorded into the current step's state: the provider ran
    * it while the model was still writing, so later calls of the same step
    * may already hold its result. A Google tool that returns content
    * (`googleToolWithholdsRunCode`) also withholds Run code from the steps
-   * after it, and so does a Besidka read of marked files or artifacts that
-   * runs while the send holds `google` taint (`bringsGoogleToolContent`).
-   * The `taintsRun` taint of a Drive save (a Google-derived file sent to
-   * Drive) brings no Google content back, so it does not.
+   * after it. The `taintsRun` taint of a Drive save (a Google-derived file
+   * sent to Drive) brings no Google content back, so it does not.
    */
-  /**
-   * Whether a call that runs brings Google tool content into the turn: a
-   * Google tool whose result keeps Run code off, or a Besidka read that
-   * returns marked files or artifacts (`isGoogleContentBesidkaRead`) while
-   * the send holds `google` taint. Such a read runs with Google content
-   * allowed (the Besidka tools see the send's Google flag), so it can return
-   * marked content from another chat, where it may have come from a Google
-   * tool read; Besidka tools never read the current chat. Other Besidka
-   * reads, writes and an attached Google-derived file do not count.
-   */
-  function bringsGoogleToolContent(entry: SendToolEntry): boolean {
-    if (entry.descriptor.family === 'google') {
-      return googleToolWithholdsRunCode(entry.descriptor.toolName)
-    }
-
-    return entry.descriptor.family === 'besidka'
-      && entry.descriptor.access === 'read'
-      && isGoogleContentBesidkaRead(entry.descriptor.toolName)
-      && state.taint.has('google')
-  }
-
   function recordRun(
     entry: SendToolEntry,
     options: { isSeenInStep?: boolean } = {},

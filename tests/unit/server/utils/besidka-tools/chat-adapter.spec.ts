@@ -104,6 +104,7 @@ async function build(input: {
   limitCalls?: () => Promise<boolean>
   maxTools?: number
   holdsGoogleData?: () => boolean
+  onGoogleDerivedRead?: () => void
 } = {}) {
   const logger = { set: vi.fn() }
   const guard = { untrustedResultSeen: false }
@@ -119,6 +120,7 @@ async function build(input: {
     limitCalls: input.limitCalls ?? (async () => true),
     guard,
     holdsGoogleData: input.holdsGoogleData,
+    onGoogleDerivedRead: input.onGoogleDerivedRead,
     logger,
   })
 
@@ -706,6 +708,68 @@ describe('Besidka tools in the send policy', () => {
       toolCall: { toolCallId, toolName, input },
     })
   }
+
+  describe('a read of an item marked as made from Google content', () => {
+    const PROVIDER_TOOLS = { code_execution: { type: 'provider' } }
+
+    async function runReadFile(marksGoogleContent: boolean) {
+      const state = createApprovalState()
+      const { run } = await build({
+        modes: modesWith({ read_file: 'allow' }),
+        holdsGoogleData: () => true,
+        onGoogleDerivedRead: () => {
+          state.googleToolContent = true
+        },
+      })
+      const approval = createSendToolApproval({ state })
+
+      approval.registerTools(
+        { ...run.tools, ...PROVIDER_TOOLS } as never,
+        run.approvalEntries,
+      )
+      mocks.readMcpFile.mockImplementation(async (
+        _db: unknown,
+        _userId: number,
+        input: { onGoogleDerivedRead?: () => void },
+      ) => {
+        if (marksGoogleContent) {
+          input.onGoogleDerivedRead?.()
+        }
+
+        return {
+          id: 'file-1',
+          name: 'a.txt',
+          type: 'text/plain',
+          text: 'x',
+          nextOffset: null,
+        }
+      })
+
+      expect(approval.toolApproval({
+        toolCall: {
+          toolCallId: 'c1',
+          toolName: 'besidka__read_file',
+          input: { fileId: 'file-1' },
+        },
+      })).toBe('not-applicable')
+      expect(approval.listWithheldProviderTools(PROVIDER_TOOLS as never))
+        .not.toContain('code_execution')
+
+      await execute(run, 'besidka__read_file', { fileId: 'file-1' })
+
+      return approval.listWithheldProviderTools(PROVIDER_TOOLS as never)
+    }
+
+    it('withholds Run code once the handler returned such an item',
+      async () => {
+        expect(await runReadFile(true)).toContain('code_execution')
+      })
+
+    it('keeps Run code when the item it returned is not marked',
+      async () => {
+        expect(await runReadFile(false)).not.toContain('code_execution')
+      })
+  })
 
   it('asks default with every answer for a read in Needs approval', async () => {
     const approval = await createApproval(modesWith())

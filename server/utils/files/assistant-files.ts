@@ -56,6 +56,16 @@ export interface ModelContextFileOptions {
   officeTextBytesByStorageKey?: ReadonlyMap<string, number>
   spreadsheetTextVersionsByStorageKey?: ReadonlyMap<string, number>
   canCarryMediaType?: (mediaType: string) => boolean
+  generatedFilesByStorageKey?: ReadonlyMap<string, ModelContextGeneratedFile>
+}
+
+/**
+ * A file an earlier assistant reply made, owned by the user and stored with
+ * `source: 'assistant'`: the id the model passes to tools that take a file.
+ */
+export interface ModelContextGeneratedFile {
+  id: string
+  name: string
 }
 
 /**
@@ -84,6 +94,9 @@ type FileMessagePart = Extract<MessagePart, { type: 'file' }>
 
 const omittedFilePrefix = 'Previously attached file omitted from model context'
 const generatedFilePrefix = 'Generated file saved in the user file library'
+const generatedFilesLinePrefix = 'Files made in this reply'
+const generatedFilesLineMax = 10
+const generatedFilesLineNameMax = 80
 const maxGeneratedImageBytes = 10 * 1024 * 1024
 const maxGeneratedImageFileNameLength = 120
 const safeGeneratedImageFileIdPattern = /^[A-Za-z0-9_-]{1,128}$/
@@ -131,6 +144,7 @@ export function buildModelContextMessages(
       message,
       message === latestUserMessage,
       carriedFileParts,
+      options.generatedFilesByStorageKey,
     )
 
     if (sanitizedParts.length === 0) {
@@ -464,8 +478,10 @@ function sanitizeMessageParts(
   message: UIMessage,
   isLatestUserMessage: boolean,
   carriedFileParts: ReadonlySet<MessagePart>,
+  generatedFilesByStorageKey?: ReadonlyMap<string, ModelContextGeneratedFile>,
 ): UIMessage['parts'] {
   const sanitizedParts: UIMessage['parts'] = []
+  const generatedFiles: ModelContextGeneratedFile[] = []
 
   for (const part of message.parts) {
     if (part.type === 'text') {
@@ -492,6 +508,16 @@ function sanitizeMessageParts(
         type: 'text',
         text: getGeneratedFileText(part),
       })
+
+      const storageKey = extractLocalFileStorageKey(part.url)
+      const generatedFile = storageKey
+        ? generatedFilesByStorageKey?.get(storageKey)
+        : undefined
+
+      if (generatedFile) {
+        generatedFiles.push(generatedFile)
+      }
+
       continue
     }
 
@@ -515,7 +541,40 @@ function sanitizeMessageParts(
     })
   }
 
+  if (generatedFiles.length > 0) {
+    sanitizedParts.push({
+      type: 'text',
+      text: getGeneratedFilesLine(generatedFiles),
+    })
+  }
+
   return sanitizedParts
+}
+
+/**
+ * The one line that tells the model the id of each file an earlier reply
+ * made, because the sanitizer drops the file parts and the ids with them.
+ * Model-bound only: stored parts, shares and MCP never see it.
+ */
+function getGeneratedFilesLine(files: ModelContextGeneratedFile[]): string {
+  const entries = files.slice(0, generatedFilesLineMax).map((file) => {
+    const name = [...file.name]
+      .map((character) => {
+        const code = character.charCodeAt(0)
+
+        return code < 32 || code === 127 || '()'.includes(character)
+          ? ' '
+          : character
+      })
+      .join('')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, generatedFilesLineNameMax)
+
+    return `${name || 'file'} (file_id: ${file.id})`
+  })
+
+  return `${generatedFilesLinePrefix}: ${entries.join(', ')}`
 }
 
 function getGeneratedFileText(part: UIMessage['parts'][number]): string {

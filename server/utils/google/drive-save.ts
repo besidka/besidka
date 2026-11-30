@@ -152,14 +152,14 @@ async function readNextToOriginal(
 /**
  * A folder Besidka may write a new file into: the user's own, not shared
  * with anyone, outside any shared drive, and open to new files. An unstated
- * owner or add capability counts as not allowed; `shared` is read as Drive
- * states it (Drive leaves it out for a folder that is not shared).
+ * owner, sharing state or add capability counts as not allowed: only an
+ * explicit `shared: false` passes.
  */
 function isOwnUnsharedFolder(
   folder: Extract<DriveFolderAccessResult, { ok: true }>,
 ): boolean {
   return folder.ownedByMe === true
-    && folder.shared !== true
+    && folder.shared === false
     && folder.driveId === null
     && folder.canAddChildren === true
 }

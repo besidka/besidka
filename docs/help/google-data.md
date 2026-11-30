@@ -60,12 +60,18 @@ copy also expires with your file retention setting, 30 days unless you chose
 another period in your settings.
 
 A Google Doc, Sheet or Slides file is copied as a Word, Excel or PowerPoint
-file that Google exports; only if that export is not possible (the file is
-over Google's 10 MB export limit, or Google refuses it) is it copied as text.
-If you turn on **Run code** for a message, the Drive files you attached go to
-the code sandbox of your chat's AI provider for that turn, and Run code is not
-offered once a Google tool has returned content in the chat (reading a Drive
-file you attached does not count). The
+file that Google exports; only if that export is not possible (it is too
+large, Google's 10 MB limit or the storage you have left; Google refuses it;
+it is not a valid Office file; or Office attachments are not available to your
+account) is it copied as text.
+If you turn on **Run code** for a message, only the Drive files attached to
+that message go to the code sandbox of your chat's AI provider (Anthropic and
+OpenAI receive an upload, Google receives them inline). Run code is not
+offered once a Google tool has returned content in the chat (listing or
+reading a Drive file you picked in Besidka, in this chat or another, does not
+count), and a Besidka read of a file or artifact marked as made from Google
+content turns it off for the later steps of that message (not with a direct
+Anthropic model, and not into a new round of a long task). The
 [Privacy Policy](/privacy-policy#running-code) says what is deleted afterwards
 and what stays at the provider.
 
@@ -81,10 +87,12 @@ Besidka. Deleting a chat does not delete its artifacts.
 
 Drafts, events, files and folders that Besidka created in your Google account
 stay there until you remove them in Google. Besidka cannot delete them for you.
-A file saved from Besidka can become a Google Sheet, Doc or Slides file, and
-it can be put in the same Drive folder as the original Google file you
-attached, but only when that folder is your own and not shared with anyone;
-otherwise it goes to My Drive. It is always a new file; Besidka does not
+A file the model saves with your approval can become a Google Sheet, Doc or
+Slides file (the **Save to Google Drive** button saves the file as it is), and
+it can be put in the same Drive folder as a Google file you picked in Besidka,
+but only when that folder is your own and not shared with anyone; otherwise it
+goes to My Drive. To decide that, Besidka reads that folder's owner and
+sharing state from Drive and stores nothing of it. It is always a new file; Besidka does not
 overwrite or share files in your Drive.
 
 ### Delete everything

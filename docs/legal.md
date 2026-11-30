@@ -1358,10 +1358,12 @@ page `docs/help/google-data.md`.
 - **What changed.** Google Docs, Sheets and Slides are copied as .docx, .xlsx
   and .pptx exports, with the earlier text copy only when the export is not
   possible. Run code is offered in a chat that holds Google data when that
-  data is only Drive files the user attached; those files go to the code
-  sandbox of the same provider, as any attachment. Run code is still not
-  offered once a Google tool returned content. A save to Drive can convert an
-  Office file to a Google file and place it in the original's folder.
+  data is only Drive files the user attached; the files attached to that
+  message go to the code sandbox of the same provider, as any attachment. Run
+  code is still not offered once a Google tool returned content. A save the
+  model makes with the user's approval can convert an Office file to a Google
+  file and place it in the folder of a picked original (the Save to Google
+  Drive button never converts).
 - **WP260 result: likely material, the owner decides.** It loosens a published
   protection (the policy said Run code is not offered in a chat that holds
   Google data) and adds a new place Google data goes: the provider's code
@@ -1381,9 +1383,18 @@ page `docs/help/google-data.md`.
   reads the folder before the write and otherwise uses My Drive. A first
   draft stated an exception for this placement (DPIA row 114); it was removed
   with the check, so the published line stands as before.
-- **Not verified against the code or the provider.** Whether the Save to Google
-  Drive button offers the conversion (only the route takes `convert`); the
-  OpenAI and Google sandbox network status.
+- **Checked after an independent review (2026-11-30).** The Save to Google
+  Drive button never converts: it posts only `{ storageKey }`
+  (`app/composables/google-drive-save.ts`), so only a save the model makes
+  with the user's approval can turn an Office file into a Google file, and
+  the Privacy Policy says so. Run code receives only the Drive files attached
+  to that message (an upload at Anthropic and OpenAI, inline at Google), and
+  listing or reading a Drive file the user picked in Besidka, in this chat or
+  another, does not turn it off. The sandbox network position, as checked on
+  2026-11-30: Anthropic documents its sandbox as having no internet access;
+  OpenAI's and Google's documentation do not say.
+- **Not verified against the provider.** The OpenAI and Google sandbox network
+  status.
 
 ## Not legal advice
 

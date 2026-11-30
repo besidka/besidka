@@ -618,6 +618,7 @@ export async function buildBesidkaChatTools(input: {
   limitCalls: BesidkaCallLimiter
   guard?: UntrustedContentGuard
   holdsGoogleData?: () => boolean
+  onGoogleDerivedRead?: () => void
   logger: LoggerLike
 }): Promise<BesidkaChatToolsRun> {
   const { db, userId, logger } = input
@@ -680,6 +681,7 @@ export async function buildBesidkaChatTools(input: {
       log,
       googleContent: sendHoldsGoogleData ? 'allowed' : 'withheld',
       isGoogleDerived: holdsGoogleData,
+      onGoogleDerivedRead: input.onGoogleDerivedRead,
     }
 
     try {

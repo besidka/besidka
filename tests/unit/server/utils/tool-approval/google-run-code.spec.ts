@@ -100,6 +100,9 @@ function presetState(input: {
 }
 
 const BESIDKA_READ = 'besidka__list_files'
+const BESIDKA_READ_FILE = 'besidka__read_file'
+const BESIDKA_GET_ARTIFACT = 'besidka__get_artifact'
+const BESIDKA_LIST_ARTIFACTS = 'besidka__list_artifacts'
 const BESIDKA_WRITE = 'besidka__create_file'
 const BESIDKA_LIST_CHATS = 'besidka__list_chats'
 
@@ -128,6 +131,9 @@ function besidkaApprovalFor(state: ApprovalState) {
 
   approval.registerTools(PROVIDER_TOOLS, new Map([
     [BESIDKA_READ, besidkaEntry(BESIDKA_READ, 'read')],
+    [BESIDKA_READ_FILE, besidkaEntry(BESIDKA_READ_FILE, 'read')],
+    [BESIDKA_GET_ARTIFACT, besidkaEntry(BESIDKA_GET_ARTIFACT, 'read')],
+    [BESIDKA_LIST_ARTIFACTS, besidkaEntry(BESIDKA_LIST_ARTIFACTS, 'read')],
     [BESIDKA_WRITE, besidkaEntry(BESIDKA_WRITE, 'write')],
     [BESIDKA_LIST_CHATS, besidkaEntry(BESIDKA_LIST_CHATS, 'read')],
   ]))
@@ -331,17 +337,25 @@ describe('the send step guard for Run code (BES-519)', () => {
       .toEqual(['web_search', 'web_search_brave'])
   })
 
-  it('withholds Run code after a Besidka read cleared to run while the send '
-    + 'holds google taint', () => {
+  it('keeps Run code after a Besidka file or artifact read cleared to run '
+    + 'under google taint: only the item the handler returned decides', () => {
     const state = presetState({ holdsGoogleData: true })
     const approval = besidkaApprovalFor(state)
 
-    expect(approval.toolApproval({
-      toolCall: { toolCallId: 'call-1', toolName: BESIDKA_READ, input: {} },
-    })).toBe('not-applicable')
-    expect(state.googleToolContent).toBe(true)
+    for (const toolName of [
+      BESIDKA_READ,
+      BESIDKA_READ_FILE,
+      BESIDKA_GET_ARTIFACT,
+      BESIDKA_LIST_ARTIFACTS,
+    ]) {
+      expect(approval.toolApproval({
+        toolCall: { toolCallId: `call-${toolName}`, toolName, input: {} },
+      })).toBe('not-applicable')
+    }
+
+    expect(state.googleToolContent).toBe(false)
     expect(approval.listWithheldProviderTools(PROVIDER_TOOLS))
-      .toContain('code_execution')
+      .not.toContain('code_execution')
   })
 
   it('keeps Run code after a Besidka read that leaves Google content out, '

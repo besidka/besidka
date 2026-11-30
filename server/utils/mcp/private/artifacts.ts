@@ -70,6 +70,7 @@ export interface McpArtifactContext {
   siteUrl: string
   googleContent?: GoogleContentAccess
   isGoogleDerived?: () => boolean
+  onGoogleDerivedRead?: () => void
 }
 
 interface FeatureCheck {
@@ -221,6 +222,8 @@ export async function getMcpArtifact(
     artifactId: input.id,
   })
 
+  await noteGoogleDerivedRead(context, input.id)
+
   return {
     id: input.id,
     title: detail.title,
@@ -326,6 +329,21 @@ async function assertArtifactReadable(
   const artifact = await requireOwnedArtifact(context, artifactId)
 
   assertOwnedArtifactReadable(context, artifact)
+}
+
+async function noteGoogleDerivedRead(
+  context: McpArtifactContext,
+  artifactId: string,
+): Promise<void> {
+  if (!context.onGoogleDerivedRead || context.googleContent !== 'allowed') {
+    return
+  }
+
+  const artifact = await requireOwnedArtifact(context, artifactId)
+
+  if (artifact.googleDerivedAt) {
+    context.onGoogleDerivedRead()
+  }
 }
 
 function assertOwnedArtifactReadable(

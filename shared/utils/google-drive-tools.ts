@@ -167,8 +167,10 @@ export const GOOGLE_DRIVE_SAVE_FAILURE_MESSAGES: Readonly<
     + 'create_document has finished and its card shows Ready, then call '
     + 'this tool again in a later step, alone; or tell the user to use Save '
     + 'to Google Drive on the document card.',
-  drive_copy: 'This file is a copy of a file that already lives in Google '
-    + 'Drive. Open the original there instead of saving it again.',
+  drive_copy: 'This file is a copy of a Google Drive file, so it already is '
+    + 'in Drive. To save a corrected version, pass the file Run code or '
+    + 'create_document made (see "Files made in this reply" in the chat), or '
+    + 'call besidka__list_files and use the newest output by its exact name.',
   not_convertible: 'Only an .xlsx, .docx or .pptx file can be converted '
     + 'into a Google Sheet, Doc or Slides file. Save this file again without '
     + 'convert.',

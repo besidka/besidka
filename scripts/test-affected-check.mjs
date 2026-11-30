@@ -4988,6 +4988,13 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^server\/utils\/files\/generated-files-context\.ts$/,
+      tests: [
+        'tests/integration/server/assistant-files.spec.ts',
+        'tests/integration/api/chats-carried-files.spec.ts',
+      ],
+    },
+    {
       pattern: /^server\/utils\/chats\/history\/.*\.ts$/,
       tests: [...historyProjectsTests, ...messageSearchTests],
     },

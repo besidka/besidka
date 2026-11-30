@@ -102,6 +102,120 @@ describe('checkOfficeConvertContent', () => {
     expect(checkOfficeConvertContent(bytes, 'xlsx')).toBe('external_content')
   })
 
+  it('finds a formula whatever chunk boundary its tag falls on', () => {
+    const filler = Array.from({ length: 9000 }, (_value, index) => {
+      return `<row r="${index + 2}"><c r="A${index + 2}"><v>${index}</v></c>`
+        + '</row>'
+    }).join('')
+
+    for (let padding = 0; padding < 24; padding += 1) {
+      const gap = ' '.repeat(padding)
+      const prefixed = padding % 2 === 0
+      const formula = prefixed
+        ? '<x:f xmlns:x="urn:x">IMAGE("x")</x:f>'
+        : '<f>IMAGE("x")</f>'
+      const bytes = sheetWith(
+        `${filler}${gap}<row r="20000"><c r="A20000">${formula}</c></row>`,
+      )
+
+      expect(checkOfficeConvertContent(bytes, 'xlsx'))
+        .toBe('external_content')
+    }
+  })
+
+  it.each([
+    ['a table calculated column formula',
+      'xl/tables/table1.xml',
+      '<table><tableColumns><tableColumn id="1" name="a">'
+      + '<calculatedColumnFormula>IMAGE("https://x/a.png")'
+      + '</calculatedColumnFormula></tableColumn></tableColumns></table>'],
+    ['a table totals row formula',
+      'xl/tables/table1.xml',
+      '<table><tableColumns><tableColumn id="1" name="a">'
+      + '<totalsRowFormula>IMPORTXML("https://x","//a")</totalsRowFormula>'
+      + '</tableColumn></tableColumns></table>'],
+    ['a conditional format formula value',
+      'xl/worksheets/sheet2.xml',
+      '<worksheet><conditionalFormatting sqref="A1"><cfRule type="dataBar">'
+      + '<dataBar><cfvo type="formula" val="IMAGE(&quot;https://x&quot;)"/>'
+      + '<cfvo type="max"/></dataBar></cfRule></conditionalFormatting>'
+      + '</worksheet>'],
+    ['a web query connection',
+      'xl/connections.xml',
+      '<connections><connection id="1" name="q" type="4"><webPr '
+      + 'url="https://example.com/data"/></connection></connections>'],
+    ['a connection with a url attribute',
+      'xl/connections.xml',
+      '<connections><connection id="1" name="q" url="https://x"/>'
+      + '</connections>'],
+  ])('refuses %s', (_label, path, xml) => {
+    const bytes = sheetWith(formulaCell('SUM(1)'), { [path]: xml })
+
+    expect(checkOfficeConvertContent(bytes, 'xlsx')).toBe('external_content')
+  })
+
+  it('lets a conditional format with a plain formula value and a '
+    + 'database connection through', () => {
+    const bytes = sheetWith(formulaCell('SUM(1)'), {
+      'xl/worksheets/sheet2.xml': '<worksheet><cfvo type="formula" '
+        + 'val="SUM(A1:A3)"/><cfvo type="num" val="IMAGE(1)"/>'
+        + '<cfvo type="formula" val="MYIMAGE(1)"/></worksheet>',
+      'xl/connections.xml': '<connections><connection id="1" name="q" '
+        + 'type="1"><dbPr connection="Provider=x" command="select 1"/>'
+        + '</connection></connections>',
+    })
+
+    expect(checkOfficeConvertContent(bytes, 'xlsx')).toBe('ok')
+  })
+
+  it('reads only the unprefixed Type and TargetMode of a relationship', () => {
+    const smuggled = relationships(
+      `<Relationship Id="rId9" Type="${OFFICE_RELATIONSHIP}/image" `
+      + 'Target="https://x/a.png" TargetMode="External" xmlns:a="urn:x" '
+      + `a:Type="${OFFICE_RELATIONSHIP}/hyperlink"/>`,
+    )
+    const prefixedMode = relationships(
+      `<Relationship Id="rId9" Type="${OFFICE_RELATIONSHIP}/hyperlink" `
+      + 'Target="https://x" xmlns:a="urn:x" a:TargetMode="External"/>',
+    )
+    const repeated = relationships(
+      `<Relationship Id="rId9" Type="${OFFICE_RELATIONSHIP}/image" `
+      + `Type="${OFFICE_RELATIONSHIP}/hyperlink" `
+      + 'Target="https://x" TargetMode="External"/>',
+    )
+    const verdictOf = (rels: string) => checkOfficeConvertContent(
+      sheetWith(formulaCell('SUM(1)'), {
+        'xl/worksheets/_rels/sheet1.xml.rels': rels,
+      }),
+      'xlsx',
+    )
+
+    expect(verdictOf(smuggled)).toBe('unreadable')
+    expect(verdictOf(prefixedMode)).toBe('unreadable')
+    expect(verdictOf(repeated)).toBe('unreadable')
+  })
+
+  it('answers unreadable when the parts it scans inflate to more than 50 MB '
+    + 'in all', () => {
+    const rows = Array.from({ length: 600_000 }, (_value, index) => {
+      return `<row r="${index + 1}"/>`
+    }).join('')
+    const part = `<worksheet><sheetData>${rows}</sheetData></worksheet>`
+    const partsOf = (count: number) => {
+      const extraFiles: Record<string, string> = {}
+
+      for (let index = 0; index < count; index += 1) {
+        extraFiles[`xl/worksheets/part${index}.xml`] = part
+      }
+
+      return sheetWith(formulaCell('SUM(1)'), extraFiles)
+    }
+
+    expect(part.length).toBeGreaterThan(8 * 1024 * 1024)
+    expect(checkOfficeConvertContent(partsOf(2), 'xlsx')).toBe('ok')
+    expect(checkOfficeConvertContent(partsOf(7), 'xlsx')).toBe('unreadable')
+  }, 60_000)
+
   it('refuses a package with external link parts', () => {
     const bytes = sheetWith(formulaCell('SUM(1)'), {
       'xl/externalLinks/externalLink1.xml': '<externalLink/>',

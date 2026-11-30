@@ -7,6 +7,7 @@ import { OFFICE_UPLOAD_ZIP_LIMITS } from '~~/server/utils/files/office-upload-ch
 export type ConvertContentVerdict = 'ok' | 'external_content' | 'unreadable'
 
 const INFLATE_SLICE_BYTES = 64 * 1024
+const SCAN_BYTES_MAX = 50 * 1024 * 1024
 const MARKUP_MAX_CHARS = 64 * 1024
 const DEFLATE_METHOD = 8
 const STORED_METHOD = 0
@@ -20,7 +21,25 @@ const FORMULA_ELEMENTS: ReadonlySet<string> = new Set([
   'formula1',
   'formula2',
   'definedname',
+  'calculatedcolumnformula',
+  'totalsrowformula',
 ])
+
+const INTEREST_PATTERN = new RegExp(
+  '<\\s*/?\\s*(?:[^\\s<>:/]+:)?(?:f|formula[12]?|definedname'
+  + '|calculatedcolumnformula|totalsrowformula|cfvo|relationship|webpr)'
+  + '(?=[\\s/>])|<[!?]',
+  'i',
+)
+
+const RELATIONSHIP_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'type',
+  'targetmode',
+])
+const CFVO_ATTRIBUTES: ReadonlySet<string> = new Set(['type', 'val'])
+const CONNECTIONS_PART = 'xl/connections.xml'
+const WEB_QUERY_ELEMENT = 'webpr'
+const WEB_QUERY_URL_ATTRIBUTE = 'url'
 
 const XML_DECLARATION_PATTERN = /^xml\s/i
 const UTF8_ENCODING_PATTERN = /\bencoding\s*=\s*["']\s*utf-?8\s*["']/i
@@ -72,33 +91,70 @@ function localNameOf(tagBody: string): string {
   return (separator >= 0 ? name.slice(separator + 1) : name).toLowerCase()
 }
 
-function readAttributes(tagBody: string): Map<string, string> {
+/**
+ * Reads the unprefixed attributes of a tag. A prefixed attribute whose local
+ * name is one this scanner decides on, or a name that repeats, is a tag a
+ * parser could read another way, so it fails closed as `unreadable`.
+ */
+function readUnprefixedAttributes(
+  tagBody: string,
+  decisive: ReadonlySet<string>,
+): Map<string, string> {
   const attributes = new Map<string, string>()
   const pattern = /([^\s=/]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
 
   for (const match of tagBody.matchAll(pattern)) {
-    const name = match[1]!
+    const name = match[1]!.toLowerCase()
     const separator = name.indexOf(':')
-    const localName = separator >= 0 ? name.slice(separator + 1) : name
 
-    attributes.set(
-      localName.toLowerCase(),
-      decodeXmlText(match[2] ?? match[3] ?? ''),
-    )
+    if (separator >= 0) {
+      if (decisive.has(name.slice(separator + 1))) {
+        throw new ScanStop('unreadable')
+      }
+
+      continue
+    }
+
+    if (attributes.has(name)) {
+      throw new ScanStop('unreadable')
+    }
+
+    attributes.set(name, decodeXmlText(match[2] ?? match[3] ?? ''))
   }
 
   return attributes
 }
 
 function isExternalNonHyperlink(tagBody: string): boolean {
-  const attributes = readAttributes(tagBody)
+  const attributes = readUnprefixedAttributes(tagBody, RELATIONSHIP_ATTRIBUTES)
   const targetMode = attributes.get('targetmode')?.trim().toLowerCase()
   const type = attributes.get('type')?.trim().toLowerCase() ?? ''
 
   return targetMode === 'external' && !type.endsWith(HYPERLINK_TYPE_SUFFIX)
 }
 
-type ScanMode = 'formulas' | 'relationships'
+function isNetworkConditionalFormat(tagBody: string): boolean {
+  const attributes = readUnprefixedAttributes(tagBody, CFVO_ATTRIBUTES)
+
+  return attributes.get('type')?.trim().toLowerCase() === 'formula'
+    && NETWORK_FUNCTION_PATTERN.test(attributes.get('val') ?? '')
+}
+
+function isWebQuery(tagBody: string, localName: string): boolean {
+  if (localName === WEB_QUERY_ELEMENT) {
+    return true
+  }
+
+  const pattern = /([^\s=/]+)\s*=\s*(?:"[^"]*"|'[^']*')/g
+
+  return [...tagBody.matchAll(pattern)].some((match) => {
+    const name = match[1]!.toLowerCase()
+
+    return name.slice(name.indexOf(':') + 1) === WEB_QUERY_URL_ATTRIBUTE
+  })
+}
+
+type ScanMode = 'formulas' | 'relationships' | 'connections'
 
 /**
  * Whether a processing instruction is anything but an XML declaration that
@@ -168,6 +224,18 @@ function createXmlScanner(mode: ScanMode) {
       return
     }
 
+    if (mode === 'connections' && !isEnd && isWebQuery(tagBody, localName)) {
+      throw new ScanStop('external_content')
+    }
+
+    if (
+      !isEnd
+      && localName === 'cfvo'
+      && isNetworkConditionalFormat(tagBody)
+    ) {
+      throw new ScanStop('external_content')
+    }
+
     if (!FORMULA_ELEMENTS.has(localName) || isSelfClosing) {
       return
     }
@@ -193,10 +261,26 @@ function createXmlScanner(mode: ScanMode) {
     }
   }
 
-  function push(text: string) {
-    if (text.includes('\u0000')) {
+  function isIdle(): boolean {
+    return state === 'text' && formulaDepth === 0
+  }
+
+  function skippableHead(text: string): number {
+    if (mode === 'connections' || !isIdle() || INTEREST_PATTERN.test(text)) {
+      return 0
+    }
+
+    const lastOpening = text.lastIndexOf('<')
+
+    return lastOpening < 0 ? text.length : lastOpening
+  }
+
+  function push(chunk: string) {
+    if (chunk.includes('\u0000')) {
       throw new ScanStop('unreadable')
     }
+
+    const text = chunk.slice(skippableHead(chunk))
 
     for (const character of text) {
       if (state === 'text') {
@@ -288,6 +372,10 @@ function scanModeOf(name: string, format: OfficeFormat): ScanMode | null {
     return 'relationships'
   }
 
+  if (format === 'xlsx' && name === CONNECTIONS_PART) {
+    return 'connections'
+  }
+
   if (format === 'xlsx' && name.endsWith('.xml')) {
     return 'formulas'
   }
@@ -361,19 +449,22 @@ function scanEntry(
  * Whether an Office file may be converted into a Google file without
  * bringing in content Google would fetch from the internet: a spreadsheet
  * formula that calls IMAGE, IMPORTXML, IMPORTHTML, IMPORTDATA, IMPORTFEED or
- * IMPORTRANGE (cell formulas, conditional and validation formulas, defined
- * names, in every `.xml` part of the package, wherever the workbook's
- * relationships place a sheet), an external link part
- * (`xl/externalLinks/`), or, in any format, a
- * relationship with `TargetMode="External"` that is not a hyperlink (an
- * image, an OLE object, an attached template, a frame). Reads the archive
- * through the same bounds as an Office upload (`OFFICE_UPLOAD_ZIP_LIMITS`),
- * inflates only the parts it scans with a cap on the declared size, never
- * holds a whole part as text, and answers `unreadable` for anything it
- * cannot check (invalid UTF-8, a NUL character as in UTF-16, an XML
- * declaration with another encoding, a document type declaration), so the
- * caller refuses. Known limit: a sheet stored under a name that does not end
- * in `.xml` is not scanned.
+ * IMPORTRANGE (cell formulas, conditional and validation formulas, table
+ * column and totals formulas, `cfvo` formula values, defined names, in every
+ * `.xml` part of the package, wherever the workbook's relationships place a
+ * sheet), an external link part (`xl/externalLinks/`), a web query in
+ * `xl/connections.xml`, or, in any format, a relationship with
+ * `TargetMode="External"` that is not a hyperlink (an image, an OLE object,
+ * an attached template, a frame). Reads the archive through the same bounds
+ * as an Office upload (`OFFICE_UPLOAD_ZIP_LIMITS`), inflates only the parts
+ * it scans with a cap on the declared size and 50 MB in all, never holds a
+ * whole part as text, skips the chunks of a part that hold no element it
+ * decides on, and answers `unreadable` for anything it cannot check
+ * (invalid UTF-8, a NUL character as in UTF-16, an XML declaration with
+ * another encoding, a document type declaration, a prefixed or repeated
+ * `Type`, `TargetMode` or `cfvo` attribute), so the caller refuses. Known
+ * limit: a sheet stored under a name that does not end in `.xml` is not
+ * scanned.
  */
 export function checkOfficeConvertContent(
   bytes: Uint8Array,
@@ -385,7 +476,7 @@ export function checkOfficeConvertContent(
     return 'unreadable'
   }
 
-  const budget = { remainingBytes: OFFICE_UPLOAD_ZIP_LIMITS.totalBytesMax }
+  const budget = { remainingBytes: SCAN_BYTES_MAX }
 
   try {
     for (const entry of directory.directory.entries) {

@@ -944,7 +944,7 @@ describe('POST /api/v1/google/drive/files', () => {
       expect(mocks.logged).toContainEqual({
         attributes: {
           googleDrive: expect.objectContaining({
-            officeExportFallback: ['export_too_large'],
+            officeExportFallback: ['export_over_storage'],
           }),
         },
       })

@@ -649,7 +649,11 @@ async function copyOfficeExport(
       throw exception
     }
 
-    return { fallbackReason: 'export_too_large' }
+    return {
+      fallbackReason: remainingBytes < maxBytes
+        ? 'export_over_storage'
+        : 'export_too_large',
+    }
   }
 
   if (!exported.ok) {

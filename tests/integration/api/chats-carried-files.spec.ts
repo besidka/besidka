@@ -358,6 +358,81 @@ describe('carried files in the chat route', () => {
     ])
   })
 
+  it('tells the model the file_id of a file an earlier reply made, and '
+    + 'only for the user\'s own assistant files', async () => {
+    const outputKey = 'timesheet-fixed.xlsx'
+    const foreignKey = 'someone-elses.xlsx'
+    const xlsxType = 'application/vnd.openxmlformats-officedocument.'
+      + 'spreadsheetml.sheet'
+
+    mocks.previousMessages = [
+      createEarlierUserMessageRow(),
+      {
+        id: 2,
+        publicId: 'assistant-public-1',
+        role: 'assistant',
+        parts: [
+          { type: 'text', text: 'Here is the corrected file.' },
+          {
+            type: 'file',
+            mediaType: xlsxType,
+            filename: 'Timesheet_fixed.xlsx',
+            url: `/files/${outputKey}`,
+          },
+          {
+            type: 'file',
+            mediaType: xlsxType,
+            filename: 'Other.xlsx',
+            url: `/files/${foreignKey}`,
+          },
+        ],
+        tools: [],
+        reasoning: 'off',
+        createdAt: new Date(),
+      },
+    ]
+    mocks.getOwnedFilesByStorageKeys.mockImplementation(
+      async (_userId: number, storageKeys: string[]) => {
+        const owned = new Map<string, Record<string, unknown>>()
+
+        if (storageKeys.includes(outputKey)) {
+          owned.set(outputKey, {
+            id: 'v3QjG1MnPqK0dVPA',
+            storageKey: outputKey,
+            size: 2048,
+            name: 'Timesheet_fixed.xlsx',
+            source: 'assistant',
+          })
+        }
+
+        if (storageKeys.includes(carriedStorageKey)) {
+          owned.set(carriedStorageKey, {
+            id: 'file-1',
+            storageKey: carriedStorageKey,
+            size: carriedFileSize,
+          })
+        }
+
+        return owned
+      },
+    )
+    stubDirectProvider(['text', 'image'])
+
+    await runHandler(createBody())
+
+    const [messages] = mocks.convertFilesForAI.mock.calls[0] ?? []
+    const reply = (messages as Array<Record<string, any>>)
+      .find(message => message.id === 'assistant-public-1')
+    const lines = (reply?.parts as Array<{ text: string }>)
+      .map(part => part.text)
+
+    expect(lines).toContain(
+      'Files made in this reply: Timesheet_fixed.xlsx '
+      + '(file_id: v3QjG1MnPqK0dVPA)',
+    )
+    expect(lines.join('\n')).not.toContain('Other.xlsx (file_id')
+  })
+
   it('never carries earlier files on a gateway send', async () => {
     vi.stubGlobal('useGateway', vi.fn(async () => ({
       instance: {},
