@@ -200,7 +200,7 @@ Gruber notice). A-9 links it from the `/a/` footer and the Privacy Policy.
 
 ## Protocol (`@besidka/artifacts-protocol`, version 1)
 
-JSON-RPC 2.0 over the port, shaped like MCP Apps `ui/*` so Phase 4 can render
+JSON-RPC 2.0 over the port, shaped like MCP Apps `ui/*` so Phase 3 can render
 MCP `ui://` resources here. Changing a method's shape needs a protocol bump.
 A new runtime → host request whose host hook is optional does not: a host
 without the hook answers `-32601` and the runtime shows "Not available

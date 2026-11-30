@@ -1,5 +1,7 @@
 # Data protection impact assessment (DPIA): Besidka
 
+> Phase numbers renumbered 2026-11-30: old Phase 4 (4a connectors, 4b Google, 4c skills) is now Phase 3 (3a, 3b, 3c); old Phase 3 (custom research) is now Phase 4. This record keeps the numbers used when it was written.
+
 > **Engineer-drafted. Not reviewed by a lawyer.** This is a reasoned position
 > by the person who built the service. It is not legal advice. The questions
 > most worth a Polish `radca prawny` are listed in section 7.

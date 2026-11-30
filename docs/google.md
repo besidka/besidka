@@ -1,4 +1,4 @@
-# Google: Drive, Calendar and Gmail (Phase 4b)
+# Google: Drive, Calendar and Gmail (Phase 3b)
 
 Status: **merged into `main` on 2026-11-28 as the umbrella PR #1015
 (`354285ea`); the Google Cloud project is in production (section 4.5)**
@@ -74,7 +74,7 @@ note (section 21). Still open:
   "Anyone with the link: Viewer" refuses a create, so "no writes into shared
   folders" holds for inherited sharing (section 19.6).
 
-Phase 3 (custom research) does not start until Phase 4b is finished (owner
+Phase 4 (custom research) does not start until Phase 3b is finished (owner
 decision of 2026-11-21). This file grows with every child of the umbrella;
 each child replaces a "design" marker below with what was built.
 
@@ -84,7 +84,7 @@ disagree, the pre-check wins until it is amended.
 
 ## 1. Overview and scope
 
-Phase 4b lets a user bring Google content into a chat and, for the owner
+Phase 3b lets a user bring Google content into a chat and, for the owner
 only, work with mail and calendar:
 
 | Capability | Flag | Client | Scopes | State |
@@ -103,7 +103,7 @@ to a model provider.
 Delivery: one parent PR into `main` with a preview, children opened with
 `--base feat/google-connectors` (`docs/stacked-prs.md`, "Umbrella pattern").
 Child one owns every D1 migration. Owner decision of 2026-11-21: nothing else
-in the agentic program starts until Phase 4b is finished.
+in the agentic program starts until Phase 3b is finished.
 
 ## 2. The two client modes
 
@@ -670,7 +670,7 @@ unknown and refused. Unknown, unverifiable or refused means no.
 - Deep research runs the provider's own agent, which searches the web with
   queries it writes from the conversation. The guard checks the research
   provider, but those searches leave the allow-list's scope. Acceptable
-  until the custom research track (Phase 3) replaces the provider agent with
+  until the custom research track (Phase 4) replaces the provider agent with
   Besidka's own search loop, where the web search skip applies.
 - Rows written before the migration carry no mark. Acceptable: no Google
   tool or Google copy existed in production before this child, so no

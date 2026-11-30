@@ -1,4 +1,4 @@
-# Connectors design (Phase 4a)
+# Connectors design (Phase 3a)
 
 Status: **design, 2026-11-08; C-2 to C-5 and C-8 built** (see the "As
 built" sections 5.5, 6.1 and 9.1). This document is the source of
@@ -3422,8 +3422,8 @@ owners. Besidka is not affiliated with them." No referral or affiliate
 parameters, no interpolation. `scripts/check-connector-presets.mjs` (C-2)
 probes each URL in a scheduled CI job and only warns. No Google Workspace MCP
 preset while those servers are in Developer Preview (G-11). The C-4 OAuth
-client code is reusable by Phase 4b (the BYO Google client path, G-7), but
-that path follows Phase 4b's own rules and pre-check (G-11) and never appears
+client code is reusable by Phase 3b (the BYO Google client path, G-7), but
+that path follows Phase 3b's own rules and pre-check (G-11) and never appears
 in this catalog.
 
 ## 9. Limits
@@ -4232,7 +4232,7 @@ asked for the same shape. This replaces the Browse tab of section 10.2.
   are not.
 - **Not in the registry.** Google Gmail, Calendar, Drive and Docs connectors
   in Claude are Anthropic-built integrations, not entries of the open MCP
-  Registry; Google comes with Phase 4b (Linear BES-230).
+  Registry; Google comes with Phase 3b (Linear BES-230).
 - **Specs.** `tests/unit/utils/connectors-directory.spec.ts`,
   `tests/unit/server/utils/connectors/{registry-probe,icon}.spec.ts`,
   `tests/integration/api/{connectors-registry,connectors-registry-directory,
@@ -4618,7 +4618,7 @@ term forbids third-party MCP clients or the preset text.
 | Anthropic native MCP | Not ZDR, token handling undocumented (section 12) |
 | Slack | No DCR; only directory or internal apps can connect |
 | Microsoft 365 | No verified public remote MCP server for third-party clients |
-| Google Workspace MCP preset | Developer Preview, membership required (G-11); Drive goes through Phase 4b |
+| Google Workspace MCP preset | Developer Preview, membership required (G-11); Drive goes through Phase 3b |
 | TypeSafe AI screening of connector results | Private third-party data to another processor needs its own consent and DPIA row |
 | Cascade foreign keys to `users` | Every cascade is a blast-radius multiplier on a `users` rebuild (CLAUDE.md); explicit purge with a coverage spec does the same job |
 | Storing the server URL in plain text | Paths and queries of many MCP URLs carry secrets |

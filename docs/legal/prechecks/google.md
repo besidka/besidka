@@ -1,5 +1,7 @@
 # Compliance pre-check: Google Drive, Gmail and Calendar (G-11, BES-313)
 
+> Phase numbers renumbered 2026-11-30: old Phase 4 (4a connectors, 4b Google, 4c skills) is now Phase 3 (3a, 3b, 3c); old Phase 3 (custom research) is now Phase 4. This record keeps the numbers used when it was written.
+
 > Engineer-drafted, not lawyer-reviewed. Sources checked on 2026-11-07 and
 > 2026-11-08. This is the Phase 4b section of the agentic-capabilities
 > pre-check record. The shared gate and the WCAG 2.2 AA decision will live in

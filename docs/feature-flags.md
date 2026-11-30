@@ -161,7 +161,7 @@ behaves exactly as before C-6 (`docs/connectors.md` section 7.6).
 and `spend: 'none'`: it spends nothing, and the opt-in is the user's consent
 to let a model use their Besidka tools, with a permission for each tool
 (`docs/besidka-tools.md`).
-The four `google.*` flags (Phase 4b, `docs/google.md`) stay at stage
+The four `google.*` flags (Phase 3b, `docs/google.md`) stay at stage
 `internal` and carry `optIn: 'required'` with `spend: 'none'`.
 `google.drive` is `available: true` since the connections child (the
 connection flow, the Google tab on API Keys and the routes under

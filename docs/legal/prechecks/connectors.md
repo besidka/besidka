@@ -1,5 +1,7 @@
 # Compliance pre-check: Phase 4a Connectors (C-12, BES-311)
 
+> Phase numbers renumbered 2026-11-30: old Phase 4 (4a connectors, 4b Google, 4c skills) is now Phase 3 (3a, 3b, 3c); old Phase 3 (custom research) is now Phase 4. This record keeps the numbers used when it was written.
+
 > Engineer-drafted, not lawyer-reviewed. Sources checked on 2026-11-07
 > (primary pages) and 2026-11-08 (the EDPB, EUR-Lex, MCP tools-page and code
 > checks added by this draft; each is marked below).

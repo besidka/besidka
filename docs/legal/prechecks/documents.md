@@ -1,5 +1,7 @@
 # Compliance pre-check: Documents and code execution (D-10, BES-307)
 
+> Phase numbers renumbered 2026-11-30: old Phase 4 (4a connectors, 4b Google, 4c skills) is now Phase 3 (3a, 3b, 3c); old Phase 3 (custom research) is now Phase 4. This record keeps the numbers used when it was written.
+
 > Engineer-drafted, not lawyer-reviewed. Sources checked on 2026-11-07;
 > additions on 2026-11-08 (Commission Art. 50 guidelines PDF, npm registry
 > metadata, OWASP page, Code of Practice page) are marked "2026-11-08".
