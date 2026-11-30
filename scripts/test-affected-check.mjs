@@ -4055,6 +4055,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/config/wrangler-artifact-storage-rate-limit.spec.ts',
         'tests/unit/config/wrangler-previews.spec.ts',
         'tests/unit/config/wrangler-legal-notice-sweep.spec.ts',
+        'tests/unit/config/wrangler-vars.spec.ts',
         'tests/unit/utils/consents-rate-limit.spec.ts',
       ],
     },
