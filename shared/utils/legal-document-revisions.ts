@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'dc819520454b25c6d212d3dedaed77e2d40dbe73ae33ed3e5f142a71e2915cc0',
+    hash: 'fb8c29f6fdbc73bb7786530f221d568aadee6caf466e1a52db3a94284118e290',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -109,10 +109,11 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'copy, text only to the provider) and the built-in commands /cost, '
       + '/stats and /debug describe features already live, in existing '
       + 'purposes and with no new recipient, so they are judged minor under '
-      + 'the checklist and are not named by a notice.',
+      + 'the checklist and are not named by a notice.'
+      + ' RELEASE TEXT SYNC (2026-11-30): the sentences saying connectors, Google and skills reach accounts step by step, starting with the owner and testers, are removed because those features are released to every account. Google and its own client are switched on in Labs. No processing changed; judged minor.',
   },
   'terms-of-use': {
-    hash: '272dc1fcc839747bfff7affea4b0b4ce00575e32569b39619e67b59996a2107a',
+    hash: '182c5b3b846d4ca3a438a3e879f96aa56ebee7c2b54a33fd32ec0033bbadb9aa',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Contact: support@besidka.com for help with the app, with a link '
@@ -169,7 +170,8 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' TEXT GAPS (2026-11-30): the section Besidka\'s own tools '
       + '(your action, the link is your link, the model can be wrong) is '
       + 'described by the last bullet of 2026-12-google-connectors-skills; '
-      + 'the built-in commands bullet (estimates only) is minor.',
+      + 'the built-in commands bullet (estimates only) is minor.'
+      + ' RELEASE TEXT SYNC (2026-11-30): the sentence saying the Google features reach accounts step by step, and the own client later, is replaced by \'You switch them on in Labs\'. No obligation changed; judged minor.',
   },
   'cookie-policy': {
     hash: '33fa6f3d64c993f163861f1dfbb99eed15dba37b8d7e0888b1993d88094a81fa',

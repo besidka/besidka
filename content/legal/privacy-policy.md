@@ -422,8 +422,6 @@ I limit how many requests an app can make, and I may disable an app, or refuse t
 
 A connector is a remote server that you add so that the AI model in your chats can use its tools: for example GitHub, Notion, Linear or Atlassian, or any other server that speaks the Model Context Protocol and whose address you give me. **Connected AI apps reach Besidka; connectors are services Besidka reaches for you.** The two are separate features with separate settings (see [Connected AI apps](#connected-ai-apps) for the first kind).
 
-Connectors reach accounts step by step, starting with my own account and testers, so you may not see them yet, and some of the screens named below arrive with them. The rest of this section is how they work from the day they do.
-
 ### When anything is sent
 
 No chat content and no token is sent to a server until you have added the connector, signed in to it and agreed to the connect screen. Two kinds of request before that carry neither: when you press Connect, I ask the server how it wants you to sign in, and my server may fetch the connector's icon (see [What I keep for a connector](#what-i-keep-for-a-connector)).
@@ -538,7 +536,7 @@ Switching off Besidka tools in Labs stops them being offered. Your permissions s
 
 You can connect your Google account so that you can attach files from Google Drive to a chat and, if you want, let the AI model in your chats use tools that read and write in your Google Drive, Gmail and Google Calendar. **Connecting Google is separate from signing in with Google.** Signing in gives me only what is listed under [Account and sign-in](#account-and-sign-in), and it never lets Besidka reach your files, mail or calendar.
 
-These features reach accounts step by step: they are switched on in Labs, and they start with my own account and testers, so you may not see them yet, and some of the screens named below arrive with them. Connecting through your own Google client (below) reaches accounts step by step too, and may arrive later than the rest. The rest of this section is how they work from the day they reach you.
+You switch these features on in Labs. Nothing is read from your Google account until you have done that and connected. Connecting through your own Google client is described below.
 
 ### Two ways to connect Google
 
@@ -630,8 +628,6 @@ I may switch the own-client way of connecting off for everyone or for one accoun
 ## Skills
 
 A skill is a set of instructions, with optional reference files and scripts, that the AI model in your chats can follow. Besidka uses the open Agent Skills format. A command is a skill you run yourself by typing `/` and its name.
-
-Skills reach accounts step by step, starting with my own account and testers, so you may not see them yet, and some of the screens named below arrive with them. The rest of this section is how they work from the day they do.
 
 ### Where a skill comes from
 
