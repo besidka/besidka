@@ -8,34 +8,34 @@ updatedAt: '2026-10-26'
 checkedAt: '2026-10-20'
 summary: Buy a small prepaid balance, create a key, and chat with Claude on your own bill.
 video:
-  src: /videos/key-guide-anthropic.mp4?v=3
-  poster: /key-guides/anthropic.webp?v=3
-  duration: PT38S
-  uploadDate: '2026-10-26'
+  src: /videos/key-guide-anthropic.mp4?v=4
+  poster: /key-guides/anthropic.webp?v=4
+  duration: PT42S
+  uploadDate: '2026-11-30'
   alt: Screen recording of Claude Console. The API keys page, the Continue with an API key screen, the dialog for naming the new key, the new key shown once, then the key pasted into Besidka and a first answer from Claude.
   qualities:
-    - src: /videos/key-guide-anthropic-1080.mp4?v=3
+    - src: /videos/key-guide-anthropic-1080.mp4?v=4
       size: 1080
-    - src: /videos/key-guide-anthropic.mp4?v=3
+    - src: /videos/key-guide-anthropic.mp4?v=4
       size: 720
-    - src: /videos/key-guide-anthropic-360.mp4?v=3
+    - src: /videos/key-guide-anthropic-360.mp4?v=4
       size: 360
   markers:
     - time: "0:00"
-      label: Get a Claude key
+      label: Get a Claude API key
     - time: "0:03"
-      label: Create key
-    - time: "0:07"
-      label: Continue with an API key
-    - time: "0:11"
+      label: Open the console
+    - time: "0:06"
+      label: Choose API key
+    - time: "0:10"
       label: Name the key
     - time: "0:16"
       label: Copy your key
-    - time: "0:21"
+    - time: "0:22"
       label: Paste into Besidka
-    - time: "0:28"
+    - time: "0:30"
       label: First answer
-    - time: "0:34"
+    - time: "0:38"
       label: Done
 requirements:
   card: true

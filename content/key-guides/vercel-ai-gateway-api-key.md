@@ -8,36 +8,34 @@ updatedAt: '2026-10-26'
 checkedAt: '2026-10-20'
 summary: One key for models from many providers, with a monthly spend budget you set yourself.
 video:
-  src: /videos/key-guide-vercel.mp4?v=4
-  poster: /key-guides/vercel.webp?v=4
-  duration: PT44S
-  uploadDate: '2026-10-26'
+  src: /videos/key-guide-vercel.mp4?v=5
+  poster: /key-guides/vercel.webp?v=5
+  duration: PT41S
+  uploadDate: '2026-11-30'
   alt: Screen recording of Vercel AI Gateway. The API Keys page, the Create API Key dialog with a name and a $5 monthly budget, the new key shown once and masked, then the key pasted into Besidka. In a new chat the model picker opens, Vercel AI Gateway is picked in the Gateways bar, a model is chosen and a first answer follows.
   qualities:
-    - src: /videos/key-guide-vercel-1080.mp4?v=4
+    - src: /videos/key-guide-vercel-1080.mp4?v=5
       size: 1080
-    - src: /videos/key-guide-vercel.mp4?v=4
+    - src: /videos/key-guide-vercel.mp4?v=5
       size: 720
-    - src: /videos/key-guide-vercel-360.mp4?v=4
+    - src: /videos/key-guide-vercel-360.mp4?v=5
       size: 360
   markers:
     - time: "0:00"
-      label: Intro
+      label: Get a Vercel AI Gateway key
     - time: "0:03"
-      label: Open AI Gateway
-    - time: "0:07"
-      label: Set a $5 budget
+      label: Open the console
+    - time: "0:06"
+      label: Name the key
     - time: "0:14"
       label: Copy your key
-    - time: "0:19"
+    - time: "0:20"
       label: Paste into Besidka
-    - time: "0:26"
+    - time: "0:25"
       label: Pick the gateway
-    - time: "0:31"
-      label: Choose a model
-    - time: "0:36"
+    - time: "0:29"
       label: First answer
-    - time: "0:41"
+    - time: "0:37"
       label: Done
 requirements:
   card: true

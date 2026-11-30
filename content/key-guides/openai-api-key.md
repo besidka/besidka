@@ -8,32 +8,32 @@ updatedAt: '2026-10-26'
 checkedAt: '2026-10-20'
 summary: Buy $5 of credits, create a secret key, and chat with GPT models on your own bill.
 video:
-  src: /videos/key-guide-openai.mp4?v=3
-  poster: /key-guides/openai.webp?v=3
-  duration: PT35S
-  uploadDate: '2026-10-26'
+  src: /videos/key-guide-openai.mp4?v=4
+  poster: /key-guides/openai.webp?v=4
+  duration: PT41S
+  uploadDate: '2026-11-30'
   alt: Screen recording of the OpenAI platform. The API keys page, the Create new secret key dialog with a name and an expiration, the new key shown once, then the key pasted into Besidka and a first answer.
   qualities:
-    - src: /videos/key-guide-openai-1080.mp4?v=3
+    - src: /videos/key-guide-openai-1080.mp4?v=4
       size: 1080
-    - src: /videos/key-guide-openai.mp4?v=3
+    - src: /videos/key-guide-openai.mp4?v=4
       size: 720
-    - src: /videos/key-guide-openai-360.mp4?v=3
+    - src: /videos/key-guide-openai-360.mp4?v=4
       size: 360
   markers:
     - time: "0:00"
-      label: Intro
+      label: Get an OpenAI API key
     - time: "0:03"
-      label: Open OpenAI
-    - time: "0:07"
+      label: Open the console
+    - time: "0:06"
       label: Name the key
-    - time: "0:13"
+    - time: "0:14"
       label: Copy your key
-    - time: "0:18"
+    - time: "0:20"
       label: Paste into Besidka
-    - time: "0:25"
+    - time: "0:29"
       label: First answer
-    - time: "0:31"
+    - time: "0:37"
       label: Done
 requirements:
   card: true

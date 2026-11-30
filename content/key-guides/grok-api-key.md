@@ -8,32 +8,32 @@ updatedAt: '2026-10-26'
 checkedAt: '2026-10-20'
 summary: Add a small prepaid balance, create a key in the xAI console, and chat with Grok.
 video:
-  src: /videos/key-guide-xai.mp4?v=3
-  poster: /key-guides/xai.webp?v=3
-  duration: PT34S
-  uploadDate: '2026-10-26'
+  src: /videos/key-guide-xai.mp4?v=4
+  poster: /key-guides/xai.webp?v=4
+  duration: PT39S
+  uploadDate: '2026-11-30'
   alt: Screen recording of the xAI console. The API Keys page, the Create API key dialog with a name, the new key shown once, then the key pasted into Besidka and a first answer from Grok.
   qualities:
-    - src: /videos/key-guide-xai-1080.mp4?v=3
+    - src: /videos/key-guide-xai-1080.mp4?v=4
       size: 1080
-    - src: /videos/key-guide-xai.mp4?v=3
+    - src: /videos/key-guide-xai.mp4?v=4
       size: 720
-    - src: /videos/key-guide-xai-360.mp4?v=3
+    - src: /videos/key-guide-xai-360.mp4?v=4
       size: 360
   markers:
     - time: "0:00"
-      label: Intro
+      label: Get a Grok API key
     - time: "0:03"
-      label: Create key
-    - time: "0:07"
+      label: Open the console
+    - time: "0:06"
       label: Name the key
     - time: "0:12"
       label: Copy your key
-    - time: "0:17"
+    - time: "0:18"
       label: Paste into Besidka
-    - time: "0:24"
+    - time: "0:27"
       label: First answer
-    - time: "0:30"
+    - time: "0:35"
       label: Done
 requirements:
   card: true
