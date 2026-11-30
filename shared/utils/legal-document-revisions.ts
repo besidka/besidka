@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '0cd6489ff2ce651fd315ebbd24f71f062b9a33ccc7b86bbcab52050b58051904',
+    hash: 'ca76942649fb868d6e99fb90ed43d2725b33f2d4470a1680d20c042f62500802',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
