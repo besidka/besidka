@@ -26,12 +26,12 @@ video:
     - time: "0:03"
       label: Open the console
     - time: "0:06"
-      label: Choose API key
+      label: Choose Somewhere else
     - time: "0:10"
       label: Name the key
-    - time: "0:16"
+    - time: "0:15"
       label: Copy your key
-    - time: "0:22"
+    - time: "0:21"
       label: Paste into Besidka
     - time: "0:30"
       label: First answer
