@@ -1,7 +1,7 @@
 <template>
   <div class="grid gap-6">
     <section
-      class="bubble rounded-box grid gap-4 p-6"
+      class="bubble rounded-box relative z-10 grid gap-4 p-6"
       data-testid="admin-add-tester"
     >
       <div class="grid gap-1">
