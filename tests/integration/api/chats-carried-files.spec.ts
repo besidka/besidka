@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   convertFilesForAI: vi.fn(),
   getOwnedFilesByStorageKeys: vi.fn(),
   previousMessages: [] as Array<Record<string, unknown>>,
+  googleDataAt: null as Date | null,
 }))
 
 function createMockUIMessageStream(messageId: string) {
@@ -141,6 +142,7 @@ function createChatsFindFirst() {
     id: 'chat-1',
     projectId: null,
     project: null,
+    googleDataAt: mocks.googleDataAt,
     messages: mocks.previousMessages,
   }))
 }
@@ -263,6 +265,7 @@ describe('carried files in the chat route', () => {
     vi.resetModules()
     vi.clearAllMocks()
     mocks.previousMessages = [createEarlierUserMessageRow()]
+    mocks.googleDataAt = null
     mocks.getOwnedFilesByStorageKeys.mockResolvedValue(new Map([[
       carriedStorageKey,
       { id: 'file-1', storageKey: carriedStorageKey, size: carriedFileSize },
@@ -431,6 +434,130 @@ describe('carried files in the chat route', () => {
       + '(file_id: v3QjG1MnPqK0dVPA)',
     )
     expect(lines.join('\n')).not.toContain('Other.xlsx (file_id')
+  })
+
+  it('names the file a reply with code runs made, kept marked as '
+    + 'generated, after later replies that made none', async () => {
+    const outputKey = '192f0032-31c9-4789-83bb-f3c497b10136.xlsx'
+    const xlsxType = 'application/vnd.openxmlformats-officedocument.'
+      + 'spreadsheetml.sheet'
+    const codeRun = {
+      type: 'tool-code_execution',
+      toolCallId: 'call-1',
+      state: 'output-available',
+      input: { code: 'print(1)' },
+      output: { stdout: '1' },
+    }
+
+    mocks.googleDataAt = new Date()
+    mocks.previousMessages = [
+      {
+        id: 1,
+        publicId: 'user-public-0',
+        role: 'user',
+        parts: [
+          { type: 'text', text: 'fix the timesheet' },
+          {
+            type: 'file',
+            mediaType: xlsxType,
+            filename: 'Demo_timesheet_2026-11.xlsx',
+            url: '/files/google-copy-1.xlsx',
+          },
+          { type: 'data-drive-file', data: { fileId: 'drive-1' } },
+          {
+            type: 'file',
+            mediaType: xlsxType,
+            filename: 'Demo_rates.xlsx',
+            url: '/files/google-copy-2.xlsx',
+          },
+          { type: 'data-drive-file', data: { fileId: 'drive-2' } },
+        ],
+        tools: [],
+        reasoning: 'off',
+        createdAt: new Date(),
+      },
+      {
+        id: 2,
+        publicId: 'assistant-public-1',
+        role: 'assistant',
+        parts: [
+          { type: 'step-start' },
+          codeRun,
+          codeRun,
+          { type: 'text', text: 'Here is the corrected file.' },
+          {
+            type: 'file',
+            url: `/files/${outputKey}?generated=1`,
+            filename: 'Demo_timesheet_2026-11_fixed.xlsx',
+            mediaType: xlsxType,
+          },
+        ],
+        tools: [],
+        reasoning: 'off',
+        createdAt: new Date(),
+      },
+      {
+        id: 3,
+        publicId: 'user-public-2',
+        role: 'user',
+        parts: [{ type: 'text', text: 'save it to Google Drive' }],
+        tools: [],
+        reasoning: 'off',
+        createdAt: new Date(),
+      },
+      {
+        id: 4,
+        publicId: 'assistant-public-3',
+        role: 'assistant',
+        parts: [
+          { type: 'step-start' },
+          {
+            type: 'tool-google__drive_save_file',
+            toolCallId: 'call-2',
+            state: 'output-error',
+            input: { file_id: 'google-copy-1' },
+            errorText: 'drive_copy',
+          },
+          { type: 'text', text: 'That file is a Drive copy.' },
+        ],
+        tools: [],
+        reasoning: 'off',
+        createdAt: new Date(),
+      },
+    ]
+    mocks.getOwnedFilesByStorageKeys.mockImplementation(
+      async (_userId: number, storageKeys: string[]) => {
+        const owned = new Map<string, Record<string, unknown>>()
+
+        if (storageKeys.includes(outputKey)) {
+          owned.set(outputKey, {
+            id: 'v3QjG1MnPqK0dVPA',
+            storageKey: outputKey,
+            size: 2048,
+            name: 'Demo_timesheet_2026-11_fixed.xlsx',
+            type: xlsxType,
+            source: 'assistant',
+            googleDerivedAt: new Date(),
+          })
+        }
+
+        return owned
+      },
+    )
+    stubDirectProvider(['text'])
+
+    await runHandler(createBody())
+
+    const [messages] = mocks.convertFilesForAI.mock.calls[0] ?? []
+    const reply = (messages as Array<Record<string, any>>)
+      .find(message => message.id === 'assistant-public-1')
+    const lines = (reply?.parts as Array<{ text: string }>)
+      .map(part => part.text)
+
+    expect(lines).toContain(
+      'Files made in this reply: Demo_timesheet_2026-11_fixed.xlsx '
+      + '(file_id: v3QjG1MnPqK0dVPA)',
+    )
   })
 
   it('never carries earlier files on a gateway send', async () => {

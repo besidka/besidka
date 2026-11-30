@@ -2193,7 +2193,9 @@ describe('Google Drive tools', () => {
         + 'ended')
       expect(description).toContain('Never save a different or older file')
       expect(description).toContain('besidka__list_files (newest first)')
-      expect(description.length).toBeLessThanOrEqual(1100)
+      expect(description).toContain('"Files made in this reply" line')
+      expect(description).toContain('goes only in nextTo, never in fileId')
+      expect(description.length).toBeLessThanOrEqual(1300)
     })
 
     it('refuses malformed ids as not found with no query', async () => {

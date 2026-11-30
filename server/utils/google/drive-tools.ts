@@ -113,9 +113,12 @@ const SAVE_DESCRIPTION = 'Save ONE of the user\'s Besidka files to their '
   + 'download, export or re-upload it by hand. A file Run code made in this '
   + 'reply can be saved only after the reply has ended. Never save a '
   + 'different or older file in its place: to save a file Run code made '
-  + 'earlier in this chat, find it by its exact name with '
-  + 'besidka__list_files (newest first). Optionally pass name. Answers with '
-  + 'the Drive link (the existing one for a file saved before).'
+  + 'earlier in this chat, pass the file_id from the "Files made in this '
+  + 'reply" line of that earlier reply, or find it by its exact name with '
+  + 'besidka__list_files (newest first). The file_id of an attached Google '
+  + 'copy goes only in nextTo, never in fileId. Optionally pass name. '
+  + 'Answers with the Drive link (the existing one for a file saved '
+  + 'before).'
 
 const listInputSchema = z.object({}).strict()
 
@@ -139,7 +142,10 @@ const saveInputSchema = z.object({
     .string()
     .max(FILE_ID_INPUT_MAX)
     .optional()
-    .describe('Besidka file id of the file to save. Never a documentId'),
+    .describe('Besidka file id of the file to save: for a corrected file, '
+      + 'the file_id in the "Files made in this reply" line; never the '
+      + 'file_id of an attached Google copy (that goes in nextTo). Never a '
+      + 'documentId'),
   documentId: z
     .string()
     .max(FILE_ID_INPUT_MAX)
