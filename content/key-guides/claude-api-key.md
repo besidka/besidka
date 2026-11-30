@@ -4,38 +4,38 @@ description: Create an Anthropic API key for Claude and add it to Besidka. Prepa
 provider: anthropic
 keyUrl: https://platform.claude.com/settings/keys
 keyUrlLabel: Open Anthropic Console keys page
-updatedAt: '2026-10-26'
+updatedAt: '2026-11-30'
 checkedAt: '2026-10-20'
 summary: Buy a small prepaid balance, create a key, and chat with Claude on your own bill.
 video:
-  src: /videos/key-guide-anthropic.mp4?v=3
-  poster: /key-guides/anthropic.webp?v=3
-  duration: PT38S
-  uploadDate: '2026-10-26'
-  alt: Screen recording of Claude Console. The API keys page, the Continue with an API key screen, the dialog for naming the new key, the new key shown once, then the key pasted into Besidka and a first answer from Claude.
+  src: /videos/key-guide-anthropic.mp4?v=4
+  poster: /key-guides/anthropic.webp?v=4
+  duration: PT42S
+  uploadDate: '2026-11-30'
+  alt: Screen recording of Claude Console. The API keys page, the Where does your code run screen with Somewhere else chosen, the dialog for naming the new key, the new key shown once, then the key pasted into Besidka and a first answer from Claude.
   qualities:
-    - src: /videos/key-guide-anthropic-1080.mp4?v=3
+    - src: /videos/key-guide-anthropic-1080.mp4?v=4
       size: 1080
-    - src: /videos/key-guide-anthropic.mp4?v=3
+    - src: /videos/key-guide-anthropic.mp4?v=4
       size: 720
-    - src: /videos/key-guide-anthropic-360.mp4?v=3
+    - src: /videos/key-guide-anthropic-360.mp4?v=4
       size: 360
   markers:
     - time: "0:00"
-      label: Get a Claude key
+      label: Get a Claude API key
     - time: "0:03"
-      label: Create key
-    - time: "0:07"
-      label: Continue with an API key
-    - time: "0:11"
+      label: Open the console
+    - time: "0:06"
+      label: Choose Somewhere else
+    - time: "0:10"
       label: Name the key
-    - time: "0:16"
+    - time: "0:15"
       label: Copy your key
     - time: "0:21"
       label: Paste into Besidka
-    - time: "0:28"
+    - time: "0:30"
       label: First answer
-    - time: "0:34"
+    - time: "0:38"
       label: Done
 requirements:
   card: true
@@ -57,7 +57,7 @@ requirements:
 
 1. Open the [Anthropic Console keys page](https://platform.claude.com/settings/keys) and sign in. New users verify a phone number first.
 2. Add credits before you create a key. In **Billing**, click **Buy credits**. Anthropic publishes no minimum, so start with $5.
-3. Back on the keys page, click **Create key**. If Anthropic shows a screen about identity federation, click **Continue with an API key**.
+3. Back on the keys page, click **Create key**. Anthropic asks where your code runs. Click **Somewhere else**, the option that uses an API key.
 4. Type a **Name** such as `Besidka` and pick **Expires**. The default is 30 days, so choose a later date if you do not want to create a new key next month. Leave **Linked account** and **Scope** as they are, then click **Create key**.
 5. In **Save your API key**, click **Copy key**, then **Done**. Anthropic shows the key only once, and it starts with `sk-ant-`.
 6. In Besidka, go to **Profile**, **API Keys**, then the **Anthropic** card. Paste the key into **API Key** and click **Save**.

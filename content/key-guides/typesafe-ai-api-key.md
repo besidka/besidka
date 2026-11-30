@@ -8,31 +8,31 @@ updatedAt: '2026-10-26'
 checkedAt: '2026-10-26'
 summary: A TypeSafe AI key adds optional smart checks to Besidka, such as memory checks. It adds no chat models, and chats keep using your own provider keys.
 video:
-  src: /videos/key-guide-typesafe.mp4?v=2
-  poster: /key-guides/typesafe.webp?v=2
+  src: /videos/key-guide-typesafe.mp4?v=3
+  poster: /key-guides/typesafe.webp?v=3
   duration: PT34S
-  uploadDate: '2026-10-26'
+  uploadDate: '2026-11-30'
   alt: Screen recording of the TypeSafe AI console. The API keys page, the Create API key dialog with a key name, the new key shown once and masked, then the key pasted into Besidka and saved on the Smart checks tab, which then lists the TypeSafe AI checks, each with its own toggle, such as Memory checks and Auto web search.
   qualities:
-    - src: /videos/key-guide-typesafe-1080.mp4?v=2
+    - src: /videos/key-guide-typesafe-1080.mp4?v=3
       size: 1080
-    - src: /videos/key-guide-typesafe.mp4?v=2
+    - src: /videos/key-guide-typesafe.mp4?v=3
       size: 720
-    - src: /videos/key-guide-typesafe-360.mp4?v=2
+    - src: /videos/key-guide-typesafe-360.mp4?v=3
       size: 360
   markers:
     - time: "0:00"
-      label: Intro
+      label: Get a TypeSafe AI key
     - time: "0:03"
-      label: Create key
-    - time: "0:07"
+      label: Open the console
+    - time: "0:06"
       label: Name the key
     - time: "0:12"
       label: Copy your key
-    - time: "0:17"
+    - time: "0:18"
       label: Paste into Besidka
     - time: "0:24"
-      label: Choose smart checks
+      label: Smart checks on
     - time: "0:30"
       label: Done
 requirements:

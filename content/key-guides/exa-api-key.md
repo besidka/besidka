@@ -8,36 +8,34 @@ updatedAt: '2026-10-26'
 checkedAt: '2026-10-20'
 summary: The free tier needs no card. Create a key and add web search to your chats.
 video:
-  src: /videos/key-guide-exa.mp4?v=4
-  poster: /key-guides/exa.webp?v=4
-  duration: PT44S
-  uploadDate: '2026-10-26'
+  src: /videos/key-guide-exa.mp4?v=5
+  poster: /key-guides/exa.webp?v=5
+  duration: PT39S
+  uploadDate: '2026-11-30'
   alt: Screen recording of the Exa dashboard. The API Keys page, the Create a Key dialog with a name, the new key, then the key pasted into Besidka. In a new chat the web search menu in the chat input is opened, Exa is chosen, and the answer is marked Searched with Exa.
   qualities:
-    - src: /videos/key-guide-exa-1080.mp4?v=4
+    - src: /videos/key-guide-exa-1080.mp4?v=5
       size: 1080
-    - src: /videos/key-guide-exa.mp4?v=4
+    - src: /videos/key-guide-exa.mp4?v=5
       size: 720
-    - src: /videos/key-guide-exa-360.mp4?v=4
+    - src: /videos/key-guide-exa-360.mp4?v=5
       size: 360
   markers:
     - time: "0:00"
-      label: Intro
+      label: Get an Exa API key
     - time: "0:03"
-      label: Create key
-    - time: "0:07"
+      label: Open the console
+    - time: "0:06"
       label: Name the key
     - time: "0:12"
       label: Copy your key
-    - time: "0:17"
+    - time: "0:18"
       label: Paste into Besidka
     - time: "0:24"
       label: Turn on web search
-    - time: "0:29"
-      label: Switch to Exa
-    - time: "0:34"
-      label: Search the web
-    - time: "0:40"
+    - time: "0:27"
+      label: First answer
+    - time: "0:35"
       label: Done
 requirements:
   card: false
