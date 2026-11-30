@@ -13,7 +13,7 @@ The chat panel opens beside a chat. It shows what the chat made, what went into 
 3. Open **Outputs** for the images, artifacts and documents the chat made. Click a row to open it.
 4. Open **Inputs** for attached artifacts, uploaded files and project knowledge.
 5. Open **Used** for memory, web sources, code runs, skills and connectors.
-6. Open **Approvals** to see tools you allowed in this chat. Press **Remove** to take back an "Always allow", or **Reset approvals in this chat**.
+6. Open **Approvals** to see tools you allowed in this chat. Press **Remove** or **Manage** next to a tool to take back an "Always allow", or press **Reset approvals in this chat**.
 
 **Good to know**
 

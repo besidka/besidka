@@ -29,7 +29,7 @@
         >
           <a
             :href="`#${section.id}`"
-            class="link link-hover"
+            class="link link-hover inline-flex min-h-6 items-center"
           >
             {{ section.title }}
           </a>
@@ -37,7 +37,7 @@
         <li>
           <a
             href="#more-help"
-            class="link link-hover"
+            class="link link-hover inline-flex min-h-6 items-center"
           >
             More help
           </a>
@@ -49,11 +49,15 @@
       v-for="section in sections"
       :id="section.id"
       :key="section.id"
+      :aria-labelledby="`${section.id}-title`"
       :data-testid="`help-section-${section.id}`"
       class="scroll-mt-24 flex flex-col gap-3"
     >
       <header class="flex flex-col gap-1">
-        <h2 class="text-2xl font-black text-base-content">
+        <h2
+          :id="`${section.id}-title`"
+          class="text-2xl font-black text-base-content"
+        >
           {{ section.title }}
         </h2>
         <p class="text-sm opacity-70">
@@ -65,6 +69,10 @@
         tag="div"
         class="prose prose-sm sm:prose-base max-w-none"
       />
+      <p class="text-xs opacity-70">
+        Updated
+        <time :datetime="section.updatedAt">{{ section.updatedLabel }}</time>
+      </p>
     </section>
 
     <section
@@ -169,13 +177,30 @@ const moreLinks = [
   },
 ]
 
+function formatUpdatedAt(value: string): string {
+  const parsed = new Date(value)
+
+  if (Number.isNaN(parsed.getTime())) {
+    return value
+  }
+
+  return new Intl.DateTimeFormat('en-GB', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(parsed)
+}
+
 const sections = computed(() => {
-  return documents.value.map((document) => {
+  return documents.value.map((helpDocument) => {
     return {
-      id: document.stem.split('/').pop() ?? document.stem,
-      title: document.title,
-      description: document.description,
-      document,
+      id: helpDocument.stem.split('/').pop() ?? helpDocument.stem,
+      title: helpDocument.title,
+      description: helpDocument.description,
+      updatedAt: helpDocument.updatedAt,
+      updatedLabel: formatUpdatedAt(helpDocument.updatedAt),
+      document: helpDocument,
     }
   })
 })

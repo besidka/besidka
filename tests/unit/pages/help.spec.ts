@@ -46,11 +46,13 @@ describe('help page', () => {
         stem: 'help/artifacts',
         title: 'Artifacts',
         description: 'Build small apps in a chat.',
+        updatedAt: '2026-11-30',
       },
       {
         stem: 'help/run-code',
         title: 'Run code',
         description: 'Run code in your provider sandbox.',
+        updatedAt: '2026-11-29',
       },
     ]
     mocks.keyGuides = [
@@ -73,6 +75,9 @@ describe('help page', () => {
       expect(wrapper.get('#run-code h2').text()).toBe('Run code')
       expect(wrapper.get('#artifacts [data-body]').attributes('data-body'))
         .toBe('Artifacts')
+      expect(wrapper.get('#artifacts time').text()).toBe('30 November 2026')
+      expect(wrapper.get('#run-code').attributes('aria-labelledby'))
+        .toBe('run-code-title')
 
       wrapper.unmount()
     })

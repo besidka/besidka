@@ -14,58 +14,50 @@
       </NuxtLink>
 
       <ul
+        v-if="isHomePage"
         class="hidden md:flex items-center gap-6 text-sm
           list-none m-0 p-0"
       >
-        <template v-if="isHomePage">
-          <li>
-            <a
-              href="#features"
-              class="link link-hover text-sm"
-            >
-              Features
-            </a>
-          </li>
-          <li>
-            <a
-              href="#how-it-works"
-              class="link link-hover text-sm"
-            >
-              How it works
-            </a>
-          </li>
-          <li>
-            <a
-              href="#faq"
-              class="link link-hover text-sm"
-            >
-              FAQ
-            </a>
-          </li>
-        </template>
         <li>
-          <NuxtLink
-            to="/help"
+          <a
+            href="#features"
             class="link link-hover text-sm"
-            data-testid="landing-header-help-link"
           >
-            Help
-          </NuxtLink>
+            Features
+          </a>
+        </li>
+        <li>
+          <a
+            href="#how-it-works"
+            class="link link-hover text-sm"
+          >
+            How it works
+          </a>
+        </li>
+        <li>
+          <a
+            href="#faq"
+            class="link link-hover text-sm"
+          >
+            FAQ
+          </a>
         </li>
       </ul>
 
       <div class="flex items-center gap-2 translate-x-2.5">
         <NuxtLink
           to="/help"
-          class="btn btn-ghost btn-circle btn-sm md:hidden"
+          class="btn btn-ghost btn-sm rounded-full max-md:btn-circle
+            max-[22rem]:hidden"
           aria-label="Help"
-          data-testid="landing-header-help-icon"
+          data-testid="landing-header-help-link"
         >
           <Icon
             name="lucide:circle-question-mark"
             size="16"
             aria-hidden="true"
           />
+          <span class="max-md:sr-only">Help</span>
         </NuxtLink>
         <SidebarThemeSwitcher tips tips-position="bottom" size="sm" />
         <NuxtLink

@@ -452,7 +452,8 @@ how-tos live on ONE shared page, `/help`, not on one page per feature.
   sections (`tests/unit/content/help.spec.ts` checks this, the links, and that
   no closed feature is named).
 - **A section is published only when its feature is rolled out** to users.
-  Remove or hold a file when a flag is switched off.
+  Remove or hold a file when a flag is switched off, and update the file list
+  in `tests/unit/content/help.spec.ts` in the same change.
 - **Links.** The landing header (md and up, plus a help icon below md) and the
   footer link `/help`. The page links on to the legal pages, `/byok`, `/memory`
   and the public key guides. Anchors such as `/help#connectors` are stable and

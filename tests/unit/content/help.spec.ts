@@ -23,12 +23,15 @@ const CLOSED_FEATURE_PATTERNS: Array<[string, RegExp]> = [
   ['artifact model bridge', /llm bridge|artifacts? that (call|ask) a model/i],
   ['skill scripts', /skill scripts?/i],
   ['deep research', /deep research/i],
-  ['saving to Google Drive', /save to google drive/i],
+  ['saving to Google Drive', /save (it |files? )?to (google )?drive/i],
+  ['Drive writes', /create (a )?(drive )?folder|\brenam(e|es|ing)\b.*\bdrive|\bmov(e|es|ing)\b.*\bdrive/i],
+  ['Besidka tools', /besidka tools/i],
+  ['built-in connectors', /built-in connectors?/i],
   ['British spelling', /\b(colour|behaviour|licence|organis|centre)/i],
   ['the word markup', /\bmarkup\b/i],
 ]
 
-const SITE_LINK_PATTERN = /\]\((\/[^)\s]*)\)/g
+const SITE_LINK_PATTERN = /\]\(((?:\/|#)[^)\s]*)\)/g
 
 function readHelpFile(name: string): string {
   return readFileSync(join(HELP_DIRECTORY, `${name}.md`), 'utf-8')
@@ -108,6 +111,13 @@ describe('content/help', () => {
     for (const name of EXPECTED_SECTIONS) {
       for (const match of readHelpFile(name).matchAll(SITE_LINK_PATTERN)) {
         const [path = '', anchor] = (match[1] ?? '').split('#')
+
+        if (path === '') {
+          expect(EXPECTED_SECTIONS, `${name} links ${match[1]}`)
+            .toContain(anchor)
+
+          continue
+        }
 
         if (legalHeadings.has(path)) {
           if (anchor) {

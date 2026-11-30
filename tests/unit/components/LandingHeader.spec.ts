@@ -30,17 +30,16 @@ describe('LandingHeader.vue', () => {
     mocks.path = '/'
   })
 
-  it('links the help page in the main navigation on the home page',
-    async () => {
-      const wrapper = await mountHeader()
-      const link = wrapper.get('[data-testid="landing-header-help-link"]')
+  it('links the help page from the header on the home page', async () => {
+    const wrapper = await mountHeader()
+    const link = wrapper.get('[data-testid="landing-header-help-link"]')
 
-      expect(link.attributes('href')).toBe('/help')
-      expect(link.text()).toBe('Help')
-      expect(wrapper.text()).toContain('Features')
+    expect(link.attributes('href')).toBe('/help')
+    expect(link.attributes('aria-label')).toBe('Help')
+    expect(wrapper.text()).toContain('Features')
 
-      wrapper.unmount()
-    })
+    wrapper.unmount()
+  })
 
   it('keeps the help link, without the section links, on other pages',
     async () => {
@@ -54,14 +53,4 @@ describe('LandingHeader.vue', () => {
 
       wrapper.unmount()
     })
-
-  it('shows a help icon button below the md breakpoint', async () => {
-    const wrapper = await mountHeader()
-    const icon = wrapper.get('[data-testid="landing-header-help-icon"]')
-
-    expect(icon.attributes('href')).toBe('/help')
-    expect(icon.attributes('aria-label')).toBe('Help')
-
-    wrapper.unmount()
-  })
 })
