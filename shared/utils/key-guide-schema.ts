@@ -2,14 +2,15 @@ import { z } from 'zod'
 import { providerMeta } from './provider-meta'
 import { toIsoDateTimeWithOffset } from './iso-datetime'
 import { parseTimecodeToSeconds } from './video'
+import { GUIDE_ONLY_SUBJECT_IDS } from './key-guide-subjects'
 
 const HTTPS_ONLY_MESSAGE = 'Must be an https:// URL'
 const SITE_RELATIVE_OR_HTTPS_MESSAGE
   = 'Must be a site-relative path starting with a single / or an https:// URL'
 
-const keyGuideProviderIds = Object.keys(providerMeta) as [
-  string,
-  ...string[],
+const keyGuideSubjectIds: [string, ...string[]] = [
+  ...GUIDE_ONLY_SUBJECT_IDS,
+  ...Object.keys(providerMeta),
 ]
 
 export const httpsUrl = z.url({
@@ -136,11 +137,14 @@ export const guideVideoSchema = z.object({
  */
 export const keyGuideSchema = z.object({
   provider: z
-    .enum(keyGuideProviderIds)
+    .enum(keyGuideSubjectIds)
     .describe(
       'Provider id from shared/utils/provider-meta, e.g. google or'
       + ' openrouter. Drives the "Add your key" deep link and the guide shown'
-      + ' on that provider\'s card on /profile/keys.',
+      + ' on that provider\'s card on /profile/keys. A guide-only subject id'
+      + ' (GUIDE_ONLY_SUBJECT_IDS, e.g. google-oauth-client) marks a guide'
+      + ' with no provider card; its own deep link is set in'
+      + ' shared/utils/key-guide-subjects.ts.',
     ),
   description: z
     .string()

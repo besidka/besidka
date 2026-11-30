@@ -110,6 +110,14 @@
                 class="flex flex-col gap-2 items-start max-sm:items-center"
               >
                 <NuxtLink
+                  to="/help"
+                  data-testid="landing-footer-help-link"
+                  class="link link-hover text-sm"
+                  @click="track('footer_link_click', { target: 'help' })"
+                >
+                  Help
+                </NuxtLink>
+                <NuxtLink
                   to="/byok"
                   data-testid="landing-footer-byok-link"
                   class="link link-hover text-sm"

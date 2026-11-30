@@ -38,6 +38,7 @@ export type AnalyticsSurface
     | 'guide'
     | 'byok'
     | 'memory'
+    | 'help'
     | 'legal'
 
 export interface LandingEventData {

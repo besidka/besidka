@@ -12,6 +12,7 @@ import { createConnectorItem } from '../../../../setup/helpers/connectors-ui'
 import { resolveGoogleEntries } from '../../../../../app/utils/google-entries'
 import type { GoogleEntry } from '../../../../../app/utils/google-entries'
 import type { GoogleConnectionStatusResponse } from '#shared/utils/google-connections'
+import { withRouteDefaults } from '../../../../setup/helpers/mock-route'
 
 enableAutoUnmount(afterEach)
 
@@ -140,7 +141,7 @@ mockNuxtImport('useSuccessMessage', () => mocks.success)
 mockNuxtImport('useErrorMessage', () => mocks.error)
 mockNuxtImport('navigateTo', () => mocks.navigateTo)
 mockNuxtImport('useRoute', () => {
-  return () => ({
+  return () => withRouteDefaults({
     path: '/chats/connectors',
     get query() {
       return queryRef.value
@@ -560,7 +561,7 @@ describe('chats connectors page', () => {
     const tab = wrapper.get('[data-testid="tab-connectors"]')
 
     expect(tab.attributes('aria-current')).toBe('page')
-    expect(tab.attributes('to')).toBe('/chats/connectors')
+    expect(tab.attributes('href')).toBe('/chats/connectors')
   })
 
   describe('Besidka row', () => {

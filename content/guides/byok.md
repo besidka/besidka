@@ -1,7 +1,7 @@
 ---
 title: "BYOK: use GPT, Claude and Gemini with your own API key"
 description: "How to use GPT, Claude and Gemini with your own API key in Besidka, a BYOK AI chat app: a free Gemini API key without a card, adding keys, cost and key storage."
-updatedAt: 2026-10-27
+updatedAt: 2026-11-30
 summary: 'Besidka is a BYOK AI chat app: you paste an API key from an AI provider such as OpenAI, Anthropic or Google into Besidka. Your chats run on that key, the provider bills you directly at its published API rates, and Besidka charges nothing on top. A free Gemini key from Google AI Studio needs no card.'
 ---
 
@@ -21,7 +21,7 @@ BYOK is an alternative to a flat monthly subscription such as ChatGPT Go or Chat
 
 The ChatGPT app itself does not accept an API key. A ChatGPT subscription and OpenAI API billing are two separate products with separate accounts and billing, so paying for one gives you nothing on the other.
 
-What does work: an OpenAI API key lets a BYOK app such as Besidka call the same GPT models that ChatGPT uses, and OpenAI bills you per use. You pay for credit in advance in the OpenAI developer console. As of 2026-10-20 the minimum purchase is $5 ([OpenAI help](https://help.openai.com/en/articles/8264778)), and there is no standing free credit.
+What does work: an OpenAI API key lets a BYOK app such as Besidka call the same GPT models that ChatGPT uses, and OpenAI bills you per use. You pay for credit in advance in the OpenAI developer console. As of 2026-11-30 the minimum purchase is $5 ([OpenAI help](https://help.openai.com/en/articles/8264778)), and there is no standing free credit.
 
 What does not carry over: features that belong to the ChatGPT app, such as its voice mode and its own apps. Besidka has its own chat features, listed on the [home page](/).
 

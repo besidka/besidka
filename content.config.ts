@@ -343,6 +343,21 @@ export default defineContentConfig({
           ),
       }),
     }),
+    help: defineCollection({
+      type: 'page',
+      source: 'help/*.md',
+      schema: z.object({
+        description: z
+          .string()
+          .describe('One plain sentence shown under the section title'),
+        order: z
+          .number()
+          .describe('Position of the section on /help, lowest first'),
+        updatedAt: z
+          .string()
+          .describe('ISO date this section last changed, e.g. 2026-11-30'),
+      }),
+    }),
     // Public "how to get an API key" pages (content/key-guides/*.md), served at
     // /guides/<slug> by app/pages/guides/[slug].vue. The `/guides` prefix makes
     // the content path equal the public URL, so the sitemap needs no rewrite.

@@ -426,14 +426,54 @@ public key guides (see [Public key guides](#public-key-guides)).
   third parties, which is the highest-risk content type here. Only with
   sourced, dated, verifiable figures.
 
+### The shared help page (`/help`)
+
+Decision of 2026-11-30 (BES-496 to BES-500, BES-13 and BES-514): feature
+how-tos live on ONE shared page, `/help`, not on one page per feature.
+
+- **`noindex, nofollow` and out of the sitemap.** `app/pages/help.vue` sets
+  `useSeoMeta({ robots: 'noindex, nofollow' })`, `/help` is in
+  `sitemap.exclude`, and it is not in `agentDiscoveryRoutes`, so it has no
+  Markdown negotiation and no `llms.txt` entry. The `/raw/help/<id>.md` files
+  exist like the raw file of every content page, and they are served with
+  `X-Robots-Tag: noindex`. It is deliberately NOT in
+  `robots.disallow`, for the reason in "Why most auth routes are noindex but
+  NOT robots-disallowed": a Disallow-ed URL is never fetched, so its noindex
+  would never be read. `tests/unit/config/seo.spec.ts` and `seo-pages.spec.ts`
+  guard all three.
+- **It does not use the last explainer slot.** The cap of two or three
+  explainer routes counts indexable pages. `/help` is help for existing users,
+  not a search page, so the one slot left in "Content roadmap" stays reserved
+  for the cost-comparison utility.
+- **One content file per feature.** `content/help/<id>.md` (the `help`
+  collection in `content.config.ts`) is rendered as a section with the anchor
+  `/help#<id>`: `artifacts`, `documents`, `run-code`, `connectors`, `google`,
+  `google-data`, `skills`, `context-panel`, `labs`. A file can later be
+  promoted to its own indexable page if Search Console shows real demand for
+  it. Bodies have no Markdown headings, so heading ids cannot clash across
+  sections (`tests/unit/content/help.spec.ts` checks this, the links, and that
+  no closed feature is named).
+- **A section is published only when its feature is rolled out** to users.
+  Remove or hold a file when a flag is switched off, and update the file list
+  in `tests/unit/content/help.spec.ts` in the same change.
+- **Links.** The landing header (md and up, plus a help icon below md) and the
+  footer link `/help`. The page links on to the legal pages, `/byok`, `/memory`
+  and the public key guides. Anchors such as `/help#connectors` are stable and
+  safe to use for in-app "Learn more" links.
+- **Google data.** `google-data` is the help text that Google's Workspace
+  user data policy asks for (how users manage and delete their data, BES-514).
+  It repeats, in plain words, the Privacy Policy section "Managing and
+  deleting your Google data" and must be kept in step with it.
+
 ### The comparison table is a dated factual claim
 
 The `comparison` block in `content/index.md` names six third-party plans
 (ChatGPT Go, ChatGPT Plus, Google AI Plus, Google AI Pro, Claude Pro, T3 Chat)
-and states their prices and features. Every cell was re-checked against the
-vendors' own pricing pages and help-center articles on 2026-10-20 and
-`priceDate` is the ISO date `2026-10-20`, rendered as "Prices checked 20
-October 2026". Changes in that pass:
+and states their prices and features. Every cell was last re-checked against
+the vendors' own pricing pages and help-center articles on 2026-11-30, and
+`priceDate` is the ISO date `2026-11-30`, rendered as "Prices checked 30
+November 2026" (see the 2026-11-30 pass below; the T3 Chat details in the
+2026-10-21 bullets are superseded by it). The pass of 2026-10-20 changed:
 
 - **Sources are rendered.** The optional `comparison.sources` list
   (`label` and `url`) shows as a "Sources" line of links under the note, in
@@ -484,6 +524,49 @@ October 2026". Changes in that pass:
   then. T3 cells are `Not listed by T3`: its public FAQ documents only a
   temporary-chat URL parameter. `priceDate` was not bumped, because the
   existing cells were not re-checked.
+
+- **Full re-check and six capability rows on 2026-11-30.** Every competitor
+  cell was fetched again from the vendors' own pages (four parallel Sonnet
+  verifiers, one per vendor family) and `priceDate` is now `2026-11-30`. New
+  rows: interactive apps built in a chat, PDF/Word/Excel/PowerPoint files,
+  running code in a sandbox, connecting your own MCP servers, Google Drive,
+  Gmail and Calendar in a chat, and skills. Every new cell cites a page added
+  to `comparison.sources`. What changed:
+  - **ChatGPT Go deep research** is `Limited` (the plan table on
+    chatgpt.com/pricing), no longer `Not listed by OpenAI`.
+  - **Google projects** is `Notebooks and skills with files`: Google made Gems
+    read-only on 2026-11-17 and removes them on 2026-12-17 (Gemini skills
+    help page), so the `Gemini Gems` source was dropped.
+  - **T3 Chat** cells that rested on the signed-in settings pages could not be
+    re-checked: T3's public `/pricing` and home page answered a bot checkpoint
+    (HTTP 429), and none of its other public pages (FAQ, terms, privacy
+    policy) states a price, image generation or which models take your own
+    key. The price and image generation cells now say `Not listed by T3`, and
+    bring-your-own-keys says
+    `Supported, limits not public` (the T3 FAQ confirms bringing your own
+    API key). The two signed-in-only sources were removed. Re-check the column
+    when T3 publishes a pricing page.
+  - **Vendor "no" cells for multi-provider models and bring-your-own keys**
+    are absence claims. No page of OpenAI, Google or Anthropic says they are
+    unsupported, and each vendor's own plan pages list only its own models, so
+    the table keeps `no`. A page that says otherwise would change them.
+  - **Cells left `Not listed by ...`** where the vendor pages conflict or do
+    not name the plan: ChatGPT Go and Plus custom MCP servers (the help
+    article names Business, Enterprise and Edu), Office files on ChatGPT Go
+    and Plus (the Work article mentions spreadsheets only), Google code
+    execution in chat (only Tasks is documented), and ChatGPT skills (the help article says Business, Enterprise, Edu and
+    Healthcare, the plan table says Free, Go and Plus).
+  - **Prose claims checked the same day:** ChatGPT Free's 3 uploads a day and
+    "unlimited everyday text messages", limited image creation, the $5
+    minimum OpenAI API credit purchase (the page states no date, so the home
+    FAQ now says "as of 30 November 2026"), and Google's free and paid data
+    terms. The free Gemini app gets "fewer" models by plan, but no Google
+    page says "smaller", so the copy says fewer only. The free Gemini app has
+    usage limits that refresh every 5 hours, so "free" is right and
+    "unlimited" would not be.
+  - **OpenAI retirements to watch:** custom GPTs retire on 2026-12-11 and
+    Canvas is being phased out of new models, so the ChatGPT interactive
+    apps cell names Sites, not Canvas.
 
 Rules for the next refresh:
 
@@ -557,6 +640,12 @@ explainers above:
   "Can I start for free?" FAQ answer and the subscriptions answer, and `/byok`
   links it from its free Gemini key section. `buildFaqPageLd()` strips
   markdown links so the FAQPage JSON-LD answer text stays plain.
+- **Guide-only subjects.** `/guides/google-oauth-client` (BES-458) is a guide
+  that belongs to no provider card: its `provider` is a guide-only subject id
+  and its closing call to action opens the Google tab. It is a normal
+  `keyGuides` file, so it is public, indexable and in the sitemap, the footer
+  and `llms.txt` with no code change; see "Guide-only subjects" in
+  `docs/key-guides.md`.
 - **Gateway guides.** A guide's `provider` may be a gateway id (for example
   `openrouter`). The "Add your key" deep link then opens the Gateways tab and
   that gateway's card; see [Sign-up redirect (`next`)](#sign-up-redirect-next).

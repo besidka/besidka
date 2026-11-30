@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ProfileLayout from '../../../app/layouts/profile.vue'
+import { withRouteDefaults } from '../../setup/helpers/mock-route'
 
 const mocks = vi.hoisted(() => ({
   routePath: '/profile/security',
@@ -29,7 +30,7 @@ mockNuxtImport('useAuth', () => {
 })
 
 mockNuxtImport('useRoute', () => {
-  return () => ({ path: mocks.routePath })
+  return () => withRouteDefaults({ path: mocks.routePath })
 })
 
 async function mountLayout() {
@@ -63,7 +64,7 @@ describe('profile layout', () => {
       'Connected apps',
       'Labs',
     ])
-    expect(tabs.map(tab => tab.attributes('to'))).toEqual([
+    expect(tabs.map(tab => tab.attributes('href'))).toEqual([
       '/profile/security',
       '/profile/keys',
       '/profile/memory',
@@ -84,7 +85,7 @@ describe('profile layout', () => {
       const tabs = wrapper.findAll('nav[aria-label="Account sections"] a')
 
       expect(tabs.map(tab => tab.text())).not.toContain('Skills')
-      expect(tabs.map(tab => tab.attributes('to')))
+      expect(tabs.map(tab => tab.attributes('href')))
         .not.toContain('/chats/skills')
     }
   })

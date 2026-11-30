@@ -131,6 +131,23 @@ describe('robots and sitemap configuration contract', () => {
   )
 
   it(
+    'keeps the shared help page out of the sitemap and out of the agent '
+    + 'discovery routes, and does not disallow it, so crawlers can read '
+    + 'its noindex meta',
+    () => {
+      expect(configuration.sitemap?.exclude).toContain('/help')
+      expect(configuration.robots?.disallow).not.toContain('/help')
+      expect(configuration.robots?.disallow).not.toContain('/help/')
+
+      const discoveryPaths = agentDiscoveryRoutes.map((route) => {
+        return typeof route === 'string' ? route : route.path
+      })
+
+      expect(discoveryPaths).not.toContain('/help')
+    },
+  )
+
+  it(
     'falls back the canonical site URL to the apex host when '
     + 'NUXT_PUBLIC_BASE_URL is unset',
     () => {

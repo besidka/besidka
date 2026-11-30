@@ -278,6 +278,29 @@ the bump. The failure was only observed on real Safari in production; real
 Safari was not driven from this repository. If the toast reappears, the
 `client-error-boundary` event carries the stack that was missing before.
 
+## 2026-11-30: Vue rc.16 to rc.17
+
+Dependabot (#1192) bumped only the `vue` pins in `package.json` and
+`modules/cookie-consent/package.json`. The twelve `overrides` in
+`pnpm-workspace.yaml` still said rc.16, so pnpm kept resolving rc.16, the
+lockfile did not change and the green CI tested rc.16. A Vue bump PR that does
+not touch `pnpm-workspace.yaml` and `pnpm-lock.yaml` is a no-op: move the
+twelve overrides with it and check that `pnpm-lock.yaml` has no `@vue/*@3.6.0-rc.16`
+entry left.
+
+rc.17 (published 2026-11-27, [compare](https://github.com/vuejs/core/compare/v3.6.0-rc.16...v3.6.0-rc.17))
+lists no breaking change. What matters here:
+
+- Hydration range markers are unified ([vuejs/core#16435](https://github.com/vuejs/core/pull/16435)),
+  which changes the SSR output. Server and client always come from one build,
+  and the static page cache is keyed by build (`docs/static-page-cache.md`), so
+  no rc.16 HTML meets rc.17 client code.
+- Several `useId`, Teleport and Vapor/VDOM slot hydration fixes, and two
+  Vapor KeepAlive fixes. Nothing touches `removeNode`, Transition or Suspense,
+  the area of the rc.11 WebKit incident above.
+- `useInstanceOption` (internal) is removed. Nothing in this repository or in
+  `nuxt` uses it.
+
 ## Known issues and follow-ups
 
 - **Dev dependency scan failed on every `nuxt dev` start (fixed locally,

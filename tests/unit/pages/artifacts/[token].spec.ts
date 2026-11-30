@@ -11,6 +11,7 @@ import { defineComponent, h, reactive, ref } from 'vue'
 import type { Ref } from 'vue'
 import type { ArtifactSharePublicView } from '#shared/utils/artifacts'
 import ArtifactSharePage from '../../../../app/pages/artifacts/[token].vue'
+import { withRouteDefaults } from '../../../setup/helpers/mock-route'
 
 enableAutoUnmount(afterEach)
 
@@ -45,7 +46,7 @@ const routeState = reactive<{ params: { token: string } }>({
 
 mockNuxtImport('useFetch', () => mocks.useFetch)
 mockNuxtImport('useRoute', () => {
-  return () => routeState
+  return () => withRouteDefaults(routeState)
 })
 
 mockComponent('ChatArtifactFrame', () => {
@@ -132,18 +133,6 @@ async function changeRouteToken(token: string) {
 async function mountPage() {
   const wrapper = await mountSuspended(ArtifactSharePage, {
     attachTo: document.body,
-    global: {
-      stubs: {
-        NuxtLink: defineComponent({
-          props: { to: { type: [String, Object], required: true } },
-          setup(props, { slots }) {
-            return () => h('a', {
-              'data-to': JSON.stringify(props.to),
-            }, slots.default?.())
-          },
-        }),
-      },
-    },
   })
 
   mountedWrappers.push(wrapper)
@@ -447,7 +436,7 @@ describe('pages/artifacts/[token]', () => {
       expect(state.text()).toContain('This artifact was removed after a report')
       const link = wrapper.get(byTestId('artifact-share-takedown-link'))
 
-      expect(JSON.parse(link.attributes('data-to')!))
+      expect(link.attributes('href'))
         .toBe('/privacy-policy#reports-and-notices-about-content')
       expect(link.text()).toBe('How reports and removals work')
     })

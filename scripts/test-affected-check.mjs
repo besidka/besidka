@@ -1497,10 +1497,21 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/guides/[slug].spec.ts',
   ]
 
+  const helpPageTests = [
+    'tests/unit/pages/help.spec.ts',
+    'tests/unit/content/help.spec.ts',
+    'tests/unit/components/LandingHeader.spec.ts',
+    'tests/unit/components/LandingFooter.spec.ts',
+    'tests/unit/config/seo-pages.spec.ts',
+    'tests/unit/config/seo.spec.ts',
+    'tests/unit/config/content-frontmatter.spec.ts',
+  ]
+
   const keyGuideTests = [
     'tests/unit/components/content/KeyGuideArticle.spec.ts',
     'tests/unit/utils/external-url.spec.ts',
     'tests/unit/utils/iso-datetime.spec.ts',
+    'tests/unit/utils/key-guide-subjects.spec.ts',
     'tests/unit/utils/video.spec.ts',
     'tests/unit/components/landing/VideoPlayer.client.spec.ts',
     'tests/unit/pages/guides/[slug].spec.ts',
@@ -1615,6 +1626,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/content/key-guides.spec.ts',
     'tests/unit/components/content/KeyGuideArticle.spec.ts',
     'tests/unit/utils/iso-datetime.spec.ts',
+    'tests/unit/utils/key-guide-subjects.spec.ts',
     'tests/unit/config/content-frontmatter.spec.ts',
     'tests/unit/pages/guides/[slug].spec.ts',
     'tests/unit/composables/key-guide-analytics.spec.ts',
@@ -3522,7 +3534,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/composables\/(key-guide-analytics|video-watch-analytics)\.ts|app\/utils\/(key-guide-video|key-guide-surface)\.ts|app\/components\/content\/KeyGuideArticle\.vue|shared\/utils\/(key-guide-schema|iso-datetime)\.ts|content\.config\.ts|content\/key-guides\/.*|public\/key-guides\/.*)$/,
+        /^(app\/composables\/(key-guide-analytics|video-watch-analytics)\.ts|app\/utils\/(key-guide-video|key-guide-surface)\.ts|app\/components\/content\/KeyGuideArticle\.vue|shared\/utils\/(key-guide-schema|key-guide-subjects|iso-datetime)\.ts|content\.config\.ts|content\/key-guides\/.*|public\/key-guides\/.*)$/,
       tests: profileKeyGuideTests,
     },
     {
@@ -3619,7 +3631,8 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/config/seo-pages.spec.ts'],
     },
     {
-      pattern: /^content\/(index|guides\/.*|legal\/.*|key-guides\/.*)\.md$/,
+      pattern:
+        /^content\/(index|guides\/.*|legal\/.*|help\/.*|key-guides\/.*)\.md$/,
       tests: ['tests/unit/config/content-frontmatter.spec.ts'],
     },
     {
@@ -3760,6 +3773,11 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern:
+        /^(app\/pages\/help\.vue|app\/components\/Landing(Header|Footer)\.vue|content\/help\/.*\.md|content\.config\.ts)$/,
+      tests: helpPageTests,
+    },
+    {
       pattern: /^app\/components\/landing\/.*\.vue$/,
       tests: landingTests,
     },
@@ -3783,7 +3801,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/pages\/guides\/.*\.vue|shared\/utils\/(external-url|iso-datetime|video)\.ts|app\/utils\/(landing-jsonld|utc-date)\.ts|content\/key-guides\/.*\.md)$/,
+        /^(app\/pages\/guides\/.*\.vue|shared\/utils\/(external-url|iso-datetime|key-guide-subjects|video)\.ts|app\/utils\/(landing-jsonld|utc-date)\.ts|content\/key-guides\/.*\.md)$/,
       tests: keyGuideTests,
     },
     {
@@ -4079,6 +4097,24 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^tests\/setup\/helpers\/mock-route\.ts$/,
+      tests: [
+        'tests/unit/layouts/profile.spec.ts',
+        'tests/unit/components/Legal/ChangeNotice.spec.ts',
+        'tests/unit/components/ChatInput.spec.ts',
+        'tests/unit/components/Profile/Google/OwnClient.spec.ts',
+        'tests/unit/pages/(auth)/signin.spec.ts',
+        'tests/unit/pages/(auth)/signup.spec.ts',
+        'tests/unit/pages/admin/features/[flag].spec.ts',
+        'tests/unit/pages/artifacts/[token].spec.ts',
+        'tests/unit/pages/chats/artifacts/index.spec.ts',
+        'tests/unit/pages/chats/connectors/index.spec.ts',
+        'tests/unit/pages/chats/shared/index.spec.ts',
+        'tests/unit/pages/guides/[slug].spec.ts',
+        'tests/unit/pages/profile/keys.spec.ts',
+      ],
+    },
+    {
       pattern: /^tests\/setup\/helpers\/memory-db\.ts$/,
       tests: [
         ...memoryEntriesTests,
@@ -4117,6 +4153,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/config/wrangler-artifact-storage-rate-limit.spec.ts',
         'tests/unit/config/wrangler-previews.spec.ts',
         'tests/unit/config/wrangler-legal-notice-sweep.spec.ts',
+        'tests/unit/config/wrangler-vars.spec.ts',
         'tests/unit/utils/consents-rate-limit.spec.ts',
       ],
     },

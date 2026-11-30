@@ -101,11 +101,6 @@ const DetailModalStub = defineComponent({
   },
 })
 
-const nuxtLinkStub = {
-  props: ['to'],
-  template: '<a :data-to="JSON.stringify(to)"><slot /></a>',
-}
-
 interface TestProject {
   id: string
   name: string
@@ -200,7 +195,6 @@ async function mountEntries(
     slots,
     global: {
       stubs: {
-        NuxtLink: nuxtLinkStub,
         LazyProfileMemoryEntriesDetailModal: DetailModalStub,
         ProfileMemoryEntriesDetailModal: DetailModalStub,
       },
@@ -698,8 +692,8 @@ describe('Profile/Memory/Entries', () => {
       await wrapper.get('[data-testid="memory-project-toggle"]')
         .trigger('click')
 
-      expect(JSON.parse(wrapper.get('[data-testid="memory-project-open"]')
-        .attributes('data-to')!)).toBe('/chats/projects/project-1')
+      expect(wrapper.get('[data-testid="memory-project-open"]')
+        .attributes('href')).toBe('/chats/projects/project-1')
     })
 
     it('shows projects even when the account has no entries', async () => {

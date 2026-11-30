@@ -8,36 +8,34 @@ updatedAt: '2026-10-26'
 checkedAt: '2026-10-20'
 summary: Activate the Search plan, create a key, and add web search to your chats.
 video:
-  src: /videos/key-guide-brave.mp4?v=4
-  poster: /key-guides/brave.webp?v=4
-  duration: PT43S
-  uploadDate: '2026-10-26'
+  src: /videos/key-guide-brave.mp4?v=5
+  poster: /key-guides/brave.webp?v=5
+  duration: PT41S
+  uploadDate: '2026-11-30'
   alt: Screen recording of the Brave Search API dashboard. The API keys page with its monthly usage limit, the Add API key dialog with a name and the Search plan, the new key in the list, then the key pasted into Besidka. In a new chat the web search menu in the chat input is opened, Brave Search is chosen, and the answer is marked Searched with Brave.
   qualities:
-    - src: /videos/key-guide-brave-1080.mp4?v=4
+    - src: /videos/key-guide-brave-1080.mp4?v=5
       size: 1080
-    - src: /videos/key-guide-brave.mp4?v=4
+    - src: /videos/key-guide-brave.mp4?v=5
       size: 720
-    - src: /videos/key-guide-brave-360.mp4?v=4
+    - src: /videos/key-guide-brave-360.mp4?v=5
       size: 360
   markers:
     - time: "0:00"
-      label: Intro
+      label: Get a Brave Search API key
     - time: "0:03"
-      label: Create key
-    - time: "0:07"
+      label: Open the console
+    - time: "0:06"
       label: Name the key
-    - time: "0:12"
+    - time: "0:14"
       label: Copy your key
-    - time: "0:17"
+    - time: "0:20"
       label: Paste into Besidka
-    - time: "0:24"
+    - time: "0:26"
       label: Turn on web search
     - time: "0:29"
-      label: Switch to Brave Search
-    - time: "0:33"
-      label: Search the web
-    - time: "0:39"
+      label: First answer
+    - time: "0:37"
       label: Done
 requirements:
   card: true

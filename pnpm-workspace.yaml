@@ -14,18 +14,18 @@ overrides:
   '@unhead/bundler': 3.4.3
   vite-plugin-checker: 0.14.5
   vue-router: 5.4.0
-  vue: 3.6.0-rc.16
-  '@vue/shared': 3.6.0-rc.16
-  '@vue/reactivity': 3.6.0-rc.16
-  '@vue/runtime-core': 3.6.0-rc.16
-  '@vue/runtime-dom': 3.6.0-rc.16
-  '@vue/runtime-vapor': 3.6.0-rc.16
-  '@vue/server-renderer': 3.6.0-rc.16
-  '@vue/compiler-core': 3.6.0-rc.16
-  '@vue/compiler-dom': 3.6.0-rc.16
-  '@vue/compiler-sfc': 3.6.0-rc.16
-  '@vue/compiler-ssr': 3.6.0-rc.16
-  '@vue/compiler-vapor': 3.6.0-rc.16
+  vue: 3.6.0-rc.17
+  '@vue/shared': 3.6.0-rc.17
+  '@vue/reactivity': 3.6.0-rc.17
+  '@vue/runtime-core': 3.6.0-rc.17
+  '@vue/runtime-dom': 3.6.0-rc.17
+  '@vue/runtime-vapor': 3.6.0-rc.17
+  '@vue/server-renderer': 3.6.0-rc.17
+  '@vue/compiler-core': 3.6.0-rc.17
+  '@vue/compiler-dom': 3.6.0-rc.17
+  '@vue/compiler-sfc': 3.6.0-rc.17
+  '@vue/compiler-ssr': 3.6.0-rc.17
+  '@vue/compiler-vapor': 3.6.0-rc.17
 
 allowBuilds:
   '@parcel/watcher': true

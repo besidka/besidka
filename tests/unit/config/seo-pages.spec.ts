@@ -71,6 +71,18 @@ describe('auth pages set a crawlable noindex meta', () => {
   )
 })
 
+describe('the shared help page stays out of search', () => {
+  it(
+    'sets robots: noindex, nofollow on help.vue, which is crawlable on '
+    + 'purpose so that this useSeoMeta line is the guard against indexing',
+    () => {
+      const source = readPageSource('app/pages/help.vue')
+
+      expect(source).toMatch(NOINDEX_NOFOLLOW_PATTERN)
+    },
+  )
+})
+
 const LEGAL_DOCUMENTS = [
   'privacy-policy',
   'terms-of-use',

@@ -15,6 +15,7 @@ describe('resolveSurface', () => {
     expect(resolveSurface('/guides/gemini-api-key')).toBe('guide')
     expect(resolveSurface('/byok')).toBe('byok')
     expect(resolveSurface('/memory')).toBe('memory')
+    expect(resolveSurface('/help')).toBe('help')
     expect(resolveSurface('/privacy-policy')).toBe('legal')
   })
 
@@ -30,6 +31,7 @@ describe('clientPathSchema', () => {
     expect(clientPathSchema.parse('/guides/x/')).toBe('/guides/x')
     expect(clientPathSchema.parse('/')).toBe('/')
     expect(clientPathSchema.parse('/memory/')).toBe('/memory')
+    expect(clientPathSchema.parse('/help')).toBe('/help')
   })
 
   it('rejects paths outside the allow list', () => {
@@ -45,6 +47,27 @@ describe('validateClientEventTarget', () => {
     expect(validateClientEventTarget('key_guide_open', 'demo'))
       .toBeDefined()
     expect(validateClientEventTarget('key_guide_video_play', undefined))
+      .toBeDefined()
+  })
+
+  it('accepts a guide-only subject id for key guide events and '
+    + 'video_watch', () => {
+    expect(validateClientEventTarget('key_guide_open', 'google-oauth-client'))
+      .toBeUndefined()
+    expect(validateClientEventTarget(
+      'key_guide_video_play',
+      'google-oauth-client',
+    )).toBeUndefined()
+    expect(validateClientEventTarget('video_watch', 'google-oauth-client'))
+      .toBeUndefined()
+  })
+
+  it('still rejects unknown ids and inherited property names', () => {
+    expect(validateClientEventTarget('key_guide_open', 'google-oauth'))
+      .toBeDefined()
+    expect(validateClientEventTarget('key_guide_open', 'constructor'))
+      .toBeDefined()
+    expect(validateClientEventTarget('video_watch', 'unknown-subject'))
       .toBeDefined()
   })
 
@@ -229,6 +252,9 @@ describe('buildClientEventAttributes', () => {
       .toEqual({ target: 'google' })
     expect(buildClientEventAttributes('video_watch', { target: 'demo' }))
       .toEqual({ target: 'demo' })
+    expect(buildClientEventAttributes('key_guide_open', {
+      target: 'google-oauth-client',
+    })).toEqual({ target: 'google-oauth-client' })
   })
 
   it('keeps zero-valued watch fields', () => {
