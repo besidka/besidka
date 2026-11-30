@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountSuspended, mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useUtmAttribution } from '../../../../app/composables/utm-attribution'
 import CtaButtons from '../../../../app/components/landing/CtaButtons.vue'
@@ -19,7 +19,10 @@ describe('CtaButtons.vue', () => {
   beforeEach(() => {
     clearNuxtState('utm-attribution')
     pushSpy = vi.spyOn(useRouter(), 'push').mockResolvedValue(undefined)
-    pushSpy.mockClear()
+  })
+
+  afterEach(() => {
+    pushSpy.mockRestore()
   })
 
   it('renders a hash href as a plain anchor (native scroll, not NuxtLink)',

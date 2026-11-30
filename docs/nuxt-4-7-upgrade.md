@@ -171,5 +171,7 @@ replaces those entries.
 
 Revert to 4.6.4 if sign-in breaks on the preview or in production, or if the
 Worker fails to start with a runtime config error that a var or secret type
-fix does not solve. Reverting also requires nothing else: the string vars and
-the content template module work on 4.6.4 too.
+fix does not solve. The string vars and the content template module work on
+4.6.4 too and can stay. The unit specs that now assert anchor `href` values
+were only run on 4.7; `landing/CtaButtons.spec.ts` in particular relies on the
+inline anchor, so re-run the unit suite after a revert.

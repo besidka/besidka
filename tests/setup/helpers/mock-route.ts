@@ -1,11 +1,13 @@
-const ROUTE_DEFAULTS: Record<string, unknown> = {
-  matched: [],
-  params: {},
-  query: {},
-  hash: '',
-  name: undefined,
-  meta: {},
-  redirectedFrom: undefined,
+function createRouteDefaults(): Record<string, unknown> {
+  return {
+    matched: [],
+    params: {},
+    query: {},
+    hash: '',
+    name: undefined,
+    meta: {},
+    redirectedFrom: undefined,
+  }
 }
 
 /**
@@ -15,6 +17,8 @@ const ROUTE_DEFAULTS: Record<string, unknown> = {
  * The wrapper keeps reactivity because it reads through the original object.
  */
 export function withRouteDefaults<T extends object>(route: T): T {
+  const routeDefaults = createRouteDefaults()
+
   return new Proxy(route, {
     get(target, property, receiver) {
       if (Reflect.has(target, property)) {
@@ -29,7 +33,7 @@ export function withRouteDefaults<T extends object>(route: T): T {
         return Reflect.get(target, 'path', receiver) ?? '/'
       }
 
-      return ROUTE_DEFAULTS[property as string]
+      return routeDefaults[property as string]
     },
   })
 }
