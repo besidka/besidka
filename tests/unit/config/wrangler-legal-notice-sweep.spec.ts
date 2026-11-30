@@ -33,17 +33,17 @@ describe('wrangler.jsonc legal notice sweep vars', () => {
 
   it('keeps legal notice emails off everywhere until the owner turns them on', () => {
     expect(config.env.production.vars.NUXT_LEGAL_NOTICE_SWEEP_ENABLED)
-      .toBe(false)
-    expect(config.vars.NUXT_LEGAL_NOTICE_SWEEP_ENABLED).toBe(false)
+      .toBe('false')
+    expect(config.vars.NUXT_LEGAL_NOTICE_SWEEP_ENABLED).toBe('false')
     expect(config.env.production.previews.vars.NUXT_LEGAL_NOTICE_SWEEP_ENABLED)
-      .toBe(false)
+      .toBe('false')
   })
 
   it('keeps the slow batch, runtime and daily cap in production', () => {
     const { vars } = config.env.production
 
-    expect(vars.NUXT_LEGAL_NOTICE_SWEEP_BATCH_SIZE).toBe(25)
-    expect(vars.NUXT_LEGAL_NOTICE_SWEEP_MAX_RUNTIME_MS).toBe(60000)
-    expect(vars.NUXT_LEGAL_NOTICE_DAILY_CAP).toBe(300)
+    expect(vars.NUXT_LEGAL_NOTICE_SWEEP_BATCH_SIZE).toBe('25')
+    expect(vars.NUXT_LEGAL_NOTICE_SWEEP_MAX_RUNTIME_MS).toBe('60000')
+    expect(vars.NUXT_LEGAL_NOTICE_DAILY_CAP).toBe('300')
   })
 })
