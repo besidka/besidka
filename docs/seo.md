@@ -485,6 +485,39 @@ October 2026". Changes in that pass:
   temporary-chat URL parameter. `priceDate` was not bumped, because the
   existing cells were not re-checked.
 
+- **Full re-check and six capability rows on 2026-11-30.** Every competitor
+  cell was fetched again from the vendors' own pages (four parallel Sonnet
+  verifiers, one per vendor family) and `priceDate` is now `2026-11-30`. New
+  rows: interactive apps built in a chat, PDF/Word/Excel/PowerPoint files,
+  running code in a sandbox, connecting your own MCP servers, Google Drive,
+  Gmail and Calendar in a chat, and skills. Every new cell cites a page added
+  to `comparison.sources`. What changed:
+  - **ChatGPT Go deep research** is `Limited` (the plan table on
+    chatgpt.com/pricing), no longer `Not listed by OpenAI`.
+  - **Google projects** is `Notebooks and skills with files`: Google made Gems
+    read-only on 2026-11-17 and removes them on 2026-12-17 (Gemini skills
+    help page), so the `Gemini Gems` source was dropped.
+  - **T3 Chat** cells that rested on the signed-in settings pages could not be
+    re-checked: T3's public `/pricing` and home page answer a bot checkpoint
+    (HTTP 429) and no public page lists a price, image generation or which
+    models take your own key. The price cell says `No public price`, image
+    generation says `Not listed by T3`, and bring-your-own-keys says
+    `Supported, limits not public` (the T3 FAQ confirms bringing your own
+    API key). The two signed-in-only sources were removed. Re-check the column
+    when T3 publishes a pricing page.
+  - **Vendor "no" cells for multi-provider models and bring-your-own keys**
+    are absence claims. No page of OpenAI, Google or Anthropic says they are
+    unsupported, and each vendor's own plan pages list only its own models, so
+    the table keeps `no`. A page that says otherwise would change them.
+  - **Cells left `Not listed by ...`** where the vendor pages conflict or do
+    not name the plan: ChatGPT Go and Plus custom MCP servers (the help
+    article names Business, Enterprise and Edu), Office files on ChatGPT Go,
+    and ChatGPT skills (the help article says Business, Enterprise, Edu and
+    Healthcare, the plan table says Free, Go and Plus).
+  - **OpenAI retirements to watch:** custom GPTs retire on 2026-12-11 and
+    Canvas is being phased out of new models, so the ChatGPT interactive
+    apps cell names Sites, not Canvas.
+
 Rules for the next refresh:
 
 - Re-verify **every** competitor cell, not only the prices, and bump
