@@ -3561,6 +3561,14 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/content/legal-pages.spec.ts'],
     },
     {
+      pattern: /^(docs|content)\/.*\.md$/,
+      tests: ['tests/unit/content/markdown-size.spec.ts'],
+    },
+    {
+      pattern: /^tests\/unit\/content\/markdown-size\.spec\.ts$/,
+      tests: ['tests/unit/content/markdown-size.spec.ts'],
+    },
+    {
       pattern: /^(server\/utils\/legal\/.*|server\/api\/v1\/profiles\/consent\/.*|server\/api\/v1\/profiles\/keys\/(deepseek|moonshotai|qwen)\/index\.delete|shared\/utils\/legal-consent|shared\/types\/legal-consent\.d|tests\/setup\/(fixtures|mocks)\/legal-consent)\.ts$/,
       tests: [
         'tests/unit/server/utils/legal/consent.spec.ts',
