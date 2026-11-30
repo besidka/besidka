@@ -4,6 +4,8 @@ import {
   downloadDriveFile,
   exportDriveFile,
   fetchDriveFileMetadata,
+  fetchDriveFileParents,
+  fetchDriveFolderAccess,
 } from '~~/server/utils/google/drive'
 
 const FILE_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz-_0123456789'
@@ -11,6 +13,105 @@ const FILE_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz-_0123456789'
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
 }
+
+describe('fetchDriveFolderAccess', () => {
+  it('asks only for the owner, sharing, shared drive and add capability',
+    async () => {
+      const fetchImpl = vi.fn(async () => jsonResponse({
+        ownedByMe: true,
+        shared: false,
+        capabilities: { canAddChildren: true },
+      }))
+      const result = await fetchDriveFolderAccess(FILE_ID, {
+        accessToken: 'token-1',
+        fetchImpl,
+      })
+      const [url] = fetchImpl.mock.calls[0] as unknown as [string]
+
+      expect(url).toContain(`fields=${encodeURIComponent(
+        'ownedByMe,shared,driveId,capabilities(canAddChildren)',
+      )}`)
+      expect(url).toContain('supportsAllDrives=true')
+      expect(result).toEqual({
+        ok: true,
+        ownedByMe: true,
+        shared: false,
+        driveId: null,
+        canAddChildren: true,
+      })
+    })
+
+  it('reads unstated fields as null and a shared drive id', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({
+      driveId: '0Shared',
+      ownedByMe: 'yes',
+      capabilities: null,
+    }))
+
+    expect(await fetchDriveFolderAccess(FILE_ID, {
+      accessToken: 'token-1',
+      fetchImpl,
+    })).toEqual({
+      ok: true,
+      ownedByMe: null,
+      shared: null,
+      driveId: '0Shared',
+      canAddChildren: null,
+    })
+  })
+
+  it('returns the status and reason of a refusal', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(
+      { error: { errors: [{ reason: 'notFound' }] } },
+      404,
+    ))
+
+    expect(await fetchDriveFolderAccess(FILE_ID, {
+      accessToken: 'token-1',
+      fetchImpl,
+    })).toEqual({ ok: false, status: 404, reason: 'notFound' })
+  })
+})
+
+describe('fetchDriveFileParents', () => {
+  it('asks only for the parents and the shared drive id', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ parents: ['folder-1'] }))
+    const result = await fetchDriveFileParents(FILE_ID, {
+      accessToken: 'token-1',
+      fetchImpl,
+    })
+    const [url] = fetchImpl.mock.calls[0] as unknown as [string]
+
+    expect(url).toContain(`fields=${encodeURIComponent('parents,driveId')}`)
+    expect(url).toContain('supportsAllDrives=true')
+    expect(result).toEqual({
+      ok: true,
+      parents: ['folder-1'],
+      isInSharedDrive: false,
+    })
+  })
+
+  it('reports a shared drive and tolerates a missing parents list', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ driveId: '0Shared' }))
+
+    expect(await fetchDriveFileParents(FILE_ID, {
+      accessToken: 'token-1',
+      fetchImpl,
+    })).toEqual({ ok: true, parents: [], isInSharedDrive: true })
+  })
+
+  it('returns the status and reason of a refusal', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(
+      { error: { errors: [{ reason: 'notFound' }] } },
+      404,
+    ))
+
+    expect(await fetchDriveFileParents(FILE_ID, {
+      accessToken: 'token-1',
+      fetchImpl,
+    })).toEqual({ ok: false, status: 404, reason: 'notFound' })
+  })
+})
 
 describe('Drive API calls', () => {
   it('asks for metadata with shared drives and the resource key header',

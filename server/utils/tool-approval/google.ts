@@ -5,6 +5,7 @@ import { createError } from 'evlog'
 import {
   GOOGLE_TOOL_OUTPUT_MAX_BYTES,
   googleToolResultHoldsContent,
+  googleToolWithholdsRunCode,
   isGoogleToolName,
   withoutReferenceNames,
 } from '#shared/utils/google-tool-approvals'
@@ -221,15 +222,50 @@ export function chatHoldsGoogleData(input: {
 }
 
 /**
- * The code execution gate of a send in a chat that holds Google data: Run
- * code is not offered at all, because its code, output and files are
- * stored without any Google marking and the provider runs it inside its
- * own response, where no approval can stop it.
+ * Whether a Google tool returned content in these messages: a stored
+ * result of a Google tool that keeps Run code off
+ * (`googleToolWithholdsRunCode`: every content read except
+ * `drive_list_picked` and `drive_read_file`, which name and read the copies
+ * the user attached), with content (`hasGoogleToolResult`). Narrower than
+ * `chatHoldsGoogleData` on purpose: a Drive copy the user attached (the
+ * Picker, a pasted link, the file manager's Drive tab) is the user's own
+ * choice of input and does not count. Neither does a marked artifact or
+ * document (`holdsMarkedOrigin`), which may come from attached copies: a
+ * stored tool read keeps its own part, which this check finds. Known
+ * residuals: Google tool content that left no stored part (a send killed
+ * before its reply was stored, a marked file from another chat) no longer
+ * keeps Run code off; deleting or regenerating the message that holds a
+ * Google read turns Run code back on, while the sticky chat flag still
+ * withholds everything else; a stored Besidka read that returned marked
+ * files or artifacts from another chat is not counted here (it keeps Run
+ * code off only for the rest of its own send, see `recordRun`).
  */
-export function withholdCodeExecutionForGoogleData<
+export function chatHoldsGoogleToolContent(
+  messages: ReadonlyArray<{ parts: unknown }> = [],
+): boolean {
+  return messages.some((message) => {
+    return Array.isArray(message.parts) && message.parts.some((part) => {
+      return hasGoogleToolResult([part])
+        && googleToolWithholdsRunCode(
+          toolNameOfPart(part as Record<string, unknown>),
+        )
+    })
+  })
+}
+
+/**
+ * The code execution gate of a send in a chat where a Google tool returned
+ * content (`chatHoldsGoogleToolContent`): Run code is not offered at all.
+ * The provider runs the code inside its own response, so no approval can
+ * stop one call; content a Google tool read keeps it off until a user
+ * setting allows it (BES-519). Drive copies the user attached are the
+ * user's own choice, so a chat that holds only those keeps Run code, and its
+ * output files still get the derived mark.
+ */
+export function withholdCodeExecutionForGoogleToolContent<
   Gate extends { tools: string[], active: boolean, filesActive: boolean },
->(gate: Gate, holdsGoogleData: boolean): Gate {
-  if (!holdsGoogleData) {
+>(gate: Gate, holdsGoogleToolContent: boolean): Gate {
+  if (!holdsGoogleToolContent) {
     return gate
   }
 

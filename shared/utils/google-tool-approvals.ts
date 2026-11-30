@@ -168,6 +168,31 @@ export function googleToolReturnsContent(toolName: unknown): boolean {
     : true
 }
 
+const GOOGLE_TOOLS_THAT_KEEP_RUN_CODE: ReadonlySet<string> = new Set([
+  `${GOOGLE_TOOL_NAME_PREFIX}drive_list_picked`,
+  `${GOOGLE_TOOL_NAME_PREFIX}drive_read_file`,
+])
+
+/**
+ * Whether a run of this Google tool keeps Run code (provider code
+ * execution) off for the rest of the chat: the tool returns Google content
+ * (`googleToolReturnsContent`, so an unlisted name counts) and it is not
+ * `drive_list_picked` or `drive_read_file`, which only name and read the
+ * Drive copies the user picked or attached (Besidka's `drive.file` copies,
+ * the same content as the attachments), and so count like the attachments
+ * themselves. The own-client reads (Drive search, read found file, list
+ * folder, Gmail, Calendar) count. The exact name decides, never the
+ * `emptyListHoldsNoContent` mark that the search tools share.
+ */
+export function googleToolWithholdsRunCode(toolName: unknown): boolean {
+  if (!googleToolReturnsContent(toolName)) {
+    return false
+  }
+
+  return typeof toolName !== 'string'
+    || !GOOGLE_TOOLS_THAT_KEEP_RUN_CODE.has(toolName)
+}
+
 /**
  * Whether one finished result of a Google tool holds Google content, the
  * test that flags a chat: the tool returns content (`googleToolReturnsContent`)

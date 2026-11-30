@@ -504,16 +504,37 @@ decision list are in BES-370.
   `aria-controls` on the button) with what the model gets, which sheets had
   values cut after which row, the row and sheet limits, whether formulas or
   rules were left out, and how many charts and images are not sent. A
-  spreadsheet still at version 1, or whose version is unknown (Drive copies,
-  whose columns come from `server/utils/google/drive-import.ts`), keeps the
+  spreadsheet still at version 1, or whose version is unknown (a Google
+  fallback map copy, whose columns come from
+  `server/utils/google/drive-import.ts`), keeps the
   loss-only note above, so no "Sent as text" label comes back. File manager
   rows and tiles keep the loss-only note for every Office file.
-- **A Google Sheet is the same map from another source (BES-448).** A Sheet
-  picked from Google Drive is read through the Sheets API into the same
-  `WorkbookModel` and stored as Markdown (`text/markdown`, `external_source`
-  `google`, `text_status` `ready`, `text_version` 2), not as an Office file:
-  there is no `.xlsx`, no `.text.md` sidecar and no renderer call
-  (`docs/google.md`, section 12.16). `isGoogleWorkbookMapFile` tells such a
+- **A Google Sheet, Doc or Slides file is an Office file (BES-519).** Since
+  2026-11-30 a Google Sheet, Doc or Slides file picked from Drive, pasted as a
+  link, added from the Drive tab, refreshed or read by the first page of
+  `google__drive_read_file` is exported by Drive `files.export` as `.xlsx`,
+  `.docx` or `.pptx`, checked like an upload and stored through `persistFile`
+  with the Office media type and the name `<name>.xlsx` (and so on), plus
+  `external_source` `google`. Its chip and kind are the ordinary Office ones,
+  and the model gets the text of the ordinary Office extraction
+  (`extractAndStoreOfficeText`: the workbook map of every tab with formulas and
+  number formats for an `.xlsx`, Markdown for a `.docx`), so a model or Run
+  code can also open the real file. Google's `.xlsx` export was checked to keep
+  every formula, number format and tab. The export falls back to the text
+  copies of the next item only when it is not possible (over 10 MB or the
+  request's cap, refused by Google, or invalid bytes), and a text copy of an
+  unchanged file is never reused while the export is possible; Refresh upgrades
+  it (`docs/google.md`, sections 12.4 and 12.12). A Google copy still does not
+  reach the Run code sandbox while the chat holds Google data (BES-519 tracks
+  it).
+- **A Google Sheet map is the fallback (BES-448).** When the `.xlsx` export is
+  not possible, a Sheet picked from Google Drive is read through the Sheets API
+  into the same `WorkbookModel` and stored as Markdown (`text/markdown`,
+  `external_source` `google`, `text_status` `ready`, `text_version` 2), not as
+  an Office file: there is no `.xlsx`, no `.text.md` sidecar and no renderer
+  call (`docs/google.md`, section 12.16). BES-448 chose this over the CSV
+  export because CSV lost tabs and formulas, and it never tried the `.xlsx`
+  export. `isGoogleWorkbookMapFile` tells such a
   row from a Google Doc copy and from the older first-tab CSV copy, from the
   columns only. `convertFilesForAI` gives it the Google Sheet wrapper and,
   for a map carried into a later turn, `fitWorkbookMap` to
@@ -595,7 +616,11 @@ WASM that needs COOP/COEP, or a Container with a patch treadmill).
     `modifiedTime` in whole seconds). Written in the same insert as the row by
     `persistFile`, so a copy is never a plain upload. The copy has
     `source = 'upload'`, counts in the `googleDrive` storage category and is
-    deleted when Google access ends. See `docs/google.md`, section 12.
+    deleted when Google access ends. A Google Sheet, Doc or Slides file is
+    stored as an Office file (`.xlsx`, `.docx`, `.pptx`, with the text columns
+    of an upload) and only falls back to a Markdown, plain text or CSV copy
+    when that export is not possible (BES-519). See `docs/google.md`, section
+    12.
   - `originMessageId`: nullable FK to `messages` for provenance.
   - `originProvider`: nullable provider id for provenance.
   - `textStatus`, `textBytes`, `textVersion`: nullable. The state of the text
@@ -660,8 +685,9 @@ WASM that needs COOP/COEP, or a Container with a patch treadmill).
 - `GET /api/v1/files/projects` the Projects tab groups (see below).
 - `PUT /api/v1/files/upload` upload one file.
 - `POST /api/v1/google/drive/files` copy up to 5 picked Google Drive files into
-  storage through `persistFile` (per-file results; `docs/google.md`,
-  section 12). A sent copy adds a `data-drive-file` reference part after its
+  storage through `persistFile` (per-file results; a Google Sheet, Doc or
+  Slides file arrives as `.xlsx`, `.docx` or `.pptx`, `docs/google.md`,
+  section 12.4). A sent copy adds a `data-drive-file` reference part after its
   `file` part, rebuilt on the server from the stored row.
 - `PATCH /api/v1/files/[id]/name` rename one file.
 - `DELETE /api/v1/files/[id]` delete one file.

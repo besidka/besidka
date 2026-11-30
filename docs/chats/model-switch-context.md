@@ -63,7 +63,7 @@ past message:
 | Part | Result |
 | --- | --- |
 | `text` | Kept. Persisted image-generation, empty-answer and oversized-response failure notices on assistant turns are dropped |
-| assistant `file` | Replaced by a one-line text note ("Generated file saved in the user file library: ...") |
+| assistant `file` | Replaced by a one-line text note ("Generated file saved in the user file library: ..."). When the file is one of the user's own `source: 'assistant'` files, one more text line closes that message: "Files made in this reply: <name> (file_id: <id>)", comma-separated, at most 10 names of 80 characters, for the last three replies that made files only (`getModelContextGeneratedFileStorageKeys`, `generatedFilesByStorageKey`). The model needs the id to pass a file Run code made to `google__drive_save_file`; it is model-bound only, never stored, shared or sent over MCP |
 | user `file` (newest user message) | Kept as a file part |
 | user `file` (earlier) | Kept only if selected for carry-over, otherwise replaced by the omitted-file text |
 | `reasoning`, `reasoning-file` | Dropped |

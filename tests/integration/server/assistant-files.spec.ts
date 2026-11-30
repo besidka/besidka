@@ -18,6 +18,7 @@ import {
   CARRIED_TEXT_FILE_MAX_BYTES,
   REQUEST_FILES_MAX_BYTES,
 } from '../../../server/utils/files/file-governance'
+import { getModelContextGeneratedFileStorageKeys } from '../../../server/utils/files/generated-files-context'
 import { createCarriedMediaTypePredicate } from '../../../server/utils/files/carried-media-types'
 
 const mocks = vi.hoisted(() => ({
@@ -2258,6 +2259,102 @@ describe('sanitizeMessagesForModelContext file carry-over', () => {
         text: 'Generated file saved in the user file library: chart.png (image/png).',
       },
     ])
+  })
+
+  describe('the line that names the files an earlier reply made', () => {
+    function replyWithFiles(id: string, storageKeys: string[]): UIMessage {
+      return {
+        id,
+        role: 'assistant',
+        parts: [
+          { type: 'text', text: 'Done.' },
+          ...storageKeys.map((storageKey) => {
+            return {
+              type: 'file' as const,
+              mediaType: 'application/vnd.openxmlformats-officedocument.'
+                + 'spreadsheetml.sheet',
+              filename: `${storageKey}.xlsx`,
+              url: `/files/${storageKey}`,
+            }
+          }),
+        ],
+      } as UIMessage
+    }
+
+    it('adds one line with the name and file_id of each owned assistant '
+      + 'file, after the existing notes', () => {
+      const messages = [
+        createUserMessage('earlier', []),
+        replyWithFiles('reply', ['fixed', 'chart']),
+        createUserMessage('latest', []),
+      ]
+      const sanitized = sanitizeMessagesForModelContext(messages, {
+        generatedFilesByStorageKey: new Map([
+          ['fixed', { id: 'v3QjG1MnPqK0dVPA', name: 'Timesheet_fixed.xlsx' }],
+          ['chart', { id: 'aB1cD2eF3gH4iJ5k', name: 'chart (1).xlsx' }],
+        ]),
+      })
+      const parts = findMessage(sanitized, 'reply')?.parts
+
+      expect(parts?.at(-1)).toEqual({
+        type: 'text',
+        text: 'Files made in this reply: Timesheet_fixed.xlsx '
+          + '(file_id: v3QjG1MnPqK0dVPA), chart 1 .xlsx '
+          + '(file_id: aB1cD2eF3gH4iJ5k)',
+      })
+      expect(parts).toHaveLength(4)
+    })
+
+    it('adds nothing for a file that is not in the owned assistant list, '
+      + 'and nothing without the option', () => {
+      const messages = [
+        replyWithFiles('reply', ['foreign']),
+        createUserMessage('latest', []),
+      ]
+      const withOption = sanitizeMessagesForModelContext(messages, {
+        generatedFilesByStorageKey: new Map(),
+      })
+      const withoutOption = sanitizeMessagesForModelContext(messages)
+
+      for (const sanitized of [withOption, withoutOption]) {
+        expect(JSON.stringify(findMessage(sanitized, 'reply')?.parts))
+          .not.toContain('Files made in this reply')
+      }
+    })
+
+    it('keeps the stored message untouched and caps the line', () => {
+      const keys = Array.from({ length: 12 }, (_value, index) => `f${index}`)
+      const reply = replyWithFiles('reply', keys)
+      const before = JSON.stringify(reply)
+      const sanitized = sanitizeMessagesForModelContext([
+        reply,
+        createUserMessage('latest', []),
+      ], {
+        generatedFilesByStorageKey: new Map(keys.map((key) => {
+          return [key, { id: `id-${key}`, name: `${key}.xlsx` }]
+        })),
+      })
+      const line = findMessage(sanitized, 'reply')?.parts.at(-1) as {
+        text: string
+      }
+
+      expect(JSON.stringify(reply)).toBe(before)
+      expect(line.text.match(/file_id:/g)).toHaveLength(10)
+    })
+
+    it('looks up only the last three replies that made files', () => {
+      const messages = [
+        replyWithFiles('r1', ['a']),
+        replyWithFiles('r2', ['b']),
+        { id: 'plain', role: 'assistant', parts: [{ type: 'text', text: 'x' }] },
+        replyWithFiles('r3', ['c']),
+        replyWithFiles('r4', ['d']),
+        createUserMessage('latest', []),
+      ] as UIMessage[]
+
+      expect(getModelContextGeneratedFileStorageKeys(messages).sort())
+        .toEqual(['b', 'c', 'd'])
+    })
   })
 
   it('omits earlier files whose media type the predicate rejects while '

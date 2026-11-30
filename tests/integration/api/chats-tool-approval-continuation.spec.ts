@@ -366,7 +366,10 @@ vi.mock('~~/server/utils/google/tokens', async (importOriginal) => {
   }
 })
 
-vi.mock('~~/server/utils/google/drive-save', () => ({
+vi.mock('~~/server/utils/google/drive-save', async importOriginal => ({
+  ...await importOriginal<
+    typeof import('~~/server/utils/google/drive-save')
+  >(),
   saveFileToGoogleDrive: (...args: unknown[]) => mocks.saveFile!(...args),
 }))
 
@@ -3341,8 +3344,14 @@ describe('tool approval continuation', () => {
 
     describe('with the real Drive tools', () => {
       const DRIVE_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz'
+      let saveFileId = ''
 
       beforeEach(async () => {
+        const { encodePublicId } = await import(
+          '~~/server/utils/custom-db-types'
+        )
+
+        saveFileId = encodePublicId(2)
         const { buildGoogleDriveTools } = await import(
           '~~/server/utils/google/drive-tools'
         )
@@ -3405,7 +3414,7 @@ describe('tool approval continuation', () => {
               fileId: 'file-1',
             }),
             toolCallChunks('call-w', 'google__drive_save_file', {
-              fileId: 'file-2',
+              fileId: saveFileId,
             }),
           ],
         })
@@ -3451,7 +3460,7 @@ describe('tool approval continuation', () => {
 
         expect(mocks.saveFile).toHaveBeenCalledTimes(1)
         expect(mocks.saveFile).toHaveBeenCalledWith(expect.objectContaining({
-          target: { fileId: 'file-2' },
+          target: { fileId: saveFileId },
         }))
         const prompt = JSON.stringify(
           (doStream.mock.calls[0]?.[0] as any)?.prompt,

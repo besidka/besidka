@@ -55,6 +55,7 @@ export const readFileBesidkaTool = defineBesidkaTool({
     const file = await readMcpFile(context.db, context.userId, {
       ...input,
       googleContent: context.googleContent ?? 'hidden',
+      onGoogleDerivedRead: context.onGoogleDerivedRead,
     })
 
     context.log({

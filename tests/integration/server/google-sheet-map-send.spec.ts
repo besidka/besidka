@@ -189,7 +189,7 @@ describe('a Google Sheet map in a send', () => {
     ])
     const text = textOf(messages[0])
 
-    expect(text).toContain('**g.md** (Google Sheet)')
+    expect(text).toContain('**g.md** (Google Sheet; file_id: g.md)')
     expect(text).toContain('Workbook map of a Google Sheet. Included: the '
       + 'values as displayed, formulas as written in the Sheet')
     expect(text).toContain('```md\n# Workbook map')

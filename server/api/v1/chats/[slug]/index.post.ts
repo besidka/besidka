@@ -163,6 +163,8 @@ import {
   getOwnedFilesByStorageKeys,
   validateMessageFilePolicy,
 } from '~~/server/utils/files/file-governance'
+import type { OwnedFile } from '~~/server/utils/files/file-governance'
+import { getModelContextGeneratedFileStorageKeys } from '~~/server/utils/files/generated-files-context'
 import {
   normalizeAssistantMessagePartsForPersistence as normalizeAssistantParts,
   buildModelContextMessages,
@@ -498,11 +500,15 @@ import {
   withholdProviderTools,
   withProviderToolEgressGuard,
 } from '~~/server/utils/tool-approval/send'
-import { createApprovalState } from '~~/server/utils/tool-approval/state'
+import {
+  createApprovalState,
+  recordGoogleToolContent,
+} from '~~/server/utils/tool-approval/state'
 import { createToolRoundApprovalState } from '~~/server/utils/tool-approval/round-state'
 import {
   buildGoogleResultStash,
   chatHoldsGoogleData,
+  chatHoldsGoogleToolContent,
   chatMarkedOriginExtras,
   deleteGoogleToolResults,
   googleToolCallIdsOf,
@@ -511,9 +517,10 @@ import {
   isGoogleToolResultContent,
   loadGoogleToolResults,
   redactGoogleToolPartsForPersistence,
-  withholdCodeExecutionForGoogleData,
+  withholdCodeExecutionForGoogleToolContent,
 } from '~~/server/utils/tool-approval/google'
 import {
+  declaresRunCode,
   getGoogleSendTools,
   hasUnremovableProviderTool,
   planGoogleSendTools,
@@ -789,6 +796,10 @@ export default defineEventHandler(async (event) => {
   }
 
   const isResume = resume !== null
+  const holdsGoogleToolContent = chatHoldsGoogleToolContent([
+    ...chat.messages,
+    ...(resume ? [{ parts: resume.assistant.parts }] : []),
+  ])
   const exaSearchLevel = sendBody.exaSearchLevel
 
   let reasoningLevel: ReasoningLevel = sendBody.gateway
@@ -1165,11 +1176,11 @@ export default defineEventHandler(async (event) => {
     modelId: model?.id,
     logger,
   })
-  const codeExecutionGate = withholdCodeExecutionForGoogleData(
+  const codeExecutionGate = withholdCodeExecutionForGoogleToolContent(
     isResume
       ? { ...resolvedCodeExecutionGate, filesActive: false }
       : resolvedCodeExecutionGate,
-    holdsGoogleData,
+    holdsGoogleToolContent,
   )
   const requestedTools: ModelTool[] = isResume
     ? codeExecutionGate.tools.filter((requestedTool) => {
@@ -1401,11 +1412,32 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const generatedFileStorageKeys = getModelContextGeneratedFileStorageKeys(
+    allMessages,
+  )
+  const ownedGeneratedFiles = generatedFileStorageKeys.length > 0
+    ? await getOwnedFilesByStorageKeys(userId, generatedFileStorageKeys)
+    : new Map<string, OwnedFile>()
+  const generatedFilesByStorageKey = new Map<
+    string,
+    { id: string, name: string }
+  >()
+
+  for (const [storageKey, file] of ownedGeneratedFiles) {
+    if (file.source === 'assistant' && file.name) {
+      generatedFilesByStorageKey.set(storageKey, {
+        id: file.id,
+        name: file.name,
+      })
+    }
+  }
+
   const {
     messages: modelContextMessages,
     omittedFiles,
     structureOnlyFiles,
   } = buildModelContextMessages(allMessages, {
+    generatedFilesByStorageKey,
     fileSizesByStorageKey,
     officeTextBytesByStorageKey,
     spreadsheetTextVersionsByStorageKey,
@@ -2458,7 +2490,10 @@ export default defineEventHandler(async (event) => {
         return hasBesidkaToolResult(message.parts)
       }),
       holdsGoogleData,
+      holdsGoogleToolContent,
     })
+  } else if (holdsGoogleToolContent) {
+    recordGoogleToolContent(toolApprovalSend.state)
   }
 
   const knowledgeSystemBlock = knowledgeContext?.systemBlock
@@ -2547,6 +2582,9 @@ export default defineEventHandler(async (event) => {
         consumeClearedCall: toolApprovalSend.consumeClearedCall,
         guard: chatSearchBudget,
         holdsGoogleData: isGoogleDerivedSend,
+        onGoogleDerivedRead: () => {
+          recordGoogleToolContent(toolApprovalSend.state)
+        },
         logger: aiLogger,
       })
 
@@ -2777,6 +2815,7 @@ export default defineEventHandler(async (event) => {
         isAnthropicRoute,
         tools: parsedTools.tools,
       }),
+      runCodeDeclared: declaresRunCode(parsedTools.tools),
       mayReceiveGoogleData: async () => {
         const decision = await decideGoogleDataGuard({
           db,
@@ -4572,6 +4611,7 @@ async function prepareBesidkaChatTools(input: {
   consumeClearedCall: (call: ClearedCallCheck) => boolean
   guard: UntrustedContentGuard | undefined
   holdsGoogleData: () => boolean
+  onGoogleDerivedRead: () => void
   logger: { set: (data: Record<string, unknown>) => void }
 }): Promise<PreparedBesidkaChatTools> {
   const { db, userId, logger } = input
@@ -4645,6 +4685,7 @@ async function prepareBesidkaChatTools(input: {
     limitCalls: adapter.createBesidkaCallLimiter(useKV()),
     ...(input.guard ? { guard: input.guard } : {}),
     holdsGoogleData: input.holdsGoogleData,
+    onGoogleDerivedRead: input.onGoogleDerivedRead,
     logger,
   })
 

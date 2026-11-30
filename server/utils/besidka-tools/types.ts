@@ -33,6 +33,7 @@ export interface BesidkaToolContext {
   log: (fields: Record<string, BesidkaToolLogValue>) => void
   googleContent?: GoogleContentAccess
   isGoogleDerived?: () => boolean
+  onGoogleDerivedRead?: () => void
 }
 
 export interface BesidkaToolDefinition {

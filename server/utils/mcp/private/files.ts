@@ -223,6 +223,7 @@ export async function readMcpFile(
     offset?: number
     maxChars?: number
     googleContent?: GoogleContentAccess
+    onGoogleDerivedRead?: () => void
   },
 ) {
   const file = await resolveOwnedMcpFile(
@@ -260,6 +261,10 @@ export async function readMcpFile(
     MCP_FILE_READ_DEFAULT_CHARS,
     MCP_FILE_READ_MAX_CHARS,
   )
+
+  if (file.googleDerivedAt) {
+    input.onGoogleDerivedRead?.()
+  }
 
   return {
     id: file.id,

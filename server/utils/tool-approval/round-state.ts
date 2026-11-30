@@ -3,10 +3,14 @@ import {
   parseConnectorToolName,
 } from '#shared/utils/connectors-parts'
 import { TOOL_APPROVAL_GOOGLE_READ_SOURCE } from '#shared/utils/tool-approval-policy'
-import { chatHoldsGoogleData } from '~~/server/utils/tool-approval/google'
+import {
+  chatHoldsGoogleData,
+  chatHoldsGoogleToolContent,
+} from '~~/server/utils/tool-approval/google'
 import { hasBesidkaToolResult } from '~~/server/utils/tool-approval/send'
 import {
   createApprovalState,
+  recordGoogleToolContent,
   recordTaint,
   recordToolRead,
 } from '~~/server/utils/tool-approval/state'
@@ -17,7 +21,8 @@ import type { ApprovalState } from '~~/server/utils/tool-approval/state'
  * counters (each round has its own call budget) and the taint of the
  * connector, Besidka and Google results the reply already holds, which the
  * model reads again. A Google result also counts as a tool read of the
- * turn, so web search stays withheld in the new round.
+ * turn, so web search stays withheld in the new round, and a Google tool
+ * result with content keeps Run code withheld (`chatHoldsGoogleToolContent`).
  */
 export function createToolRoundApprovalState(parts: unknown): ApprovalState {
   const state = createApprovalState()
@@ -41,6 +46,10 @@ export function createToolRoundApprovalState(parts: unknown): ApprovalState {
   if (chatHoldsGoogleData({ messages: [{ parts }] })) {
     recordTaint(state, 'google')
     recordToolRead(state, TOOL_APPROVAL_GOOGLE_READ_SOURCE)
+  }
+
+  if (chatHoldsGoogleToolContent([{ parts }])) {
+    recordGoogleToolContent(state)
   }
 
   return state

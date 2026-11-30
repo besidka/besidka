@@ -70,9 +70,10 @@ export const GOOGLE_DRIVE_READ_SOURCE_MAX_BYTES = 8 * 1024 * 1024
 export const GOOGLE_DRIVE_SAVE_MAX_BYTES = 5 * 1024 * 1024
 export const GOOGLE_DRIVE_TOOLS_HINT = 'The model can list and read the '
   + 'Drive files you picked, and save a Besidka file to Drive, each time you '
-  + 'allow it. A Google Sheet is attached as a map of every tab: values, '
-  + 'formulas, dropdowns and rules. With Anthropic web search or Run code '
-  + 'or in a gateway chat, attach a Drive file first. Turn '
+  + 'allow it. A Google Sheet, Doc or Slides file is attached as an Excel, '
+  + 'Word or PowerPoint file; a spreadsheet is read as a map of every tab: '
+  + 'values, formulas and number formats. With Anthropic web search or Run '
+  + 'code or in a gateway chat, attach a Drive file first. Turn '
   + 'Google Drive, Gmail or Google Calendar off for one chat in the '
   + 'connectors list.'
 export const GOOGLE_DRIVE_TOOLS_INFO_LABEL = 'About Google Drive in chats'
@@ -112,7 +113,12 @@ export const GOOGLE_DRIVE_TOOLS_TRUST_NOTE = 'The result is wrapped in '
 
 export type DriveSaveFailureCode
   = | 'not_found'
+    | 'invalid_target'
+    | 'document_not_ready'
     | 'drive_copy'
+    | 'not_convertible'
+    | 'convert_external_content'
+    | 'next_to_not_found'
     | 'too_large'
     | 'empty'
     | 'content_missing'
@@ -130,7 +136,12 @@ export const GOOGLE_DRIVE_SAVE_FAILURE_STATUS: Readonly<
   Record<DriveSaveFailureCode, number>
 > = {
   not_found: 404,
+  invalid_target: 400,
+  document_not_ready: 409,
   drive_copy: 409,
+  not_convertible: 400,
+  convert_external_content: 400,
+  next_to_not_found: 404,
   too_large: 413,
   empty: 400,
   content_missing: 404,
@@ -149,8 +160,26 @@ export const GOOGLE_DRIVE_SAVE_FAILURE_MESSAGES: Readonly<
   Record<DriveSaveFailureCode, string>
 > = {
   not_found: 'This file was not found in your Besidka files.',
-  drive_copy: 'This file is a copy of a file that already lives in Google '
-    + 'Drive. Open the original there instead of saving it again.',
+  invalid_target: 'Pass exactly one of fileId (a Besidka file id) or '
+    + 'documentId (an id create_document returned), not both and not '
+    + 'neither.',
+  document_not_ready: 'This document is still being built. Wait until '
+    + 'create_document has finished and its card shows Ready, then call '
+    + 'this tool again in a later step, alone; or tell the user to use Save '
+    + 'to Google Drive on the document card.',
+  drive_copy: 'This file is a copy of a Google Drive file, so it already is '
+    + 'in Drive. To save a corrected version, pass the file Run code or '
+    + 'create_document made (see "Files made in this reply" in the chat), or '
+    + 'call besidka__list_files and use the newest output by its exact name.',
+  not_convertible: 'Only an .xlsx, .docx or .pptx file can be converted '
+    + 'into a Google Sheet, Doc or Slides file. Save this file again without '
+    + 'convert.',
+  convert_external_content: 'This file has formulas or links that fetch '
+    + 'content from the internet, so Besidka will not turn it into a Google '
+    + 'file. Save it without convert, or remove them first.',
+  next_to_not_found: 'nextTo must be the file_id of a Google Drive file the '
+    + 'user picked, as google__drive_list_picked returns it. Save again '
+    + 'without nextTo to put the file in My Drive.',
   too_large: 'This file is larger than 5 MB, the most Besidka saves to '
     + 'Google Drive in one step. Download it and upload it in Google Drive.',
   empty: 'This file is empty, so there is nothing to save.',
@@ -182,6 +211,8 @@ export interface DriveSavedFile {
   name: string
   link: string
   isAlreadySaved: boolean
+  isConverted: boolean
+  isPlacedNextTo: boolean
 }
 
 export type DriveSaveResult

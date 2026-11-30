@@ -1,10 +1,12 @@
 import { and, desc, eq, gt, gte, inArray, isNull, or } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 import type { KVNamespace } from '@cloudflare/workers-types'
 import type { RequestEvent } from 'nuxt/server'
 import {
-  GOOGLE_DRIVE_EXPORTS,
   GOOGLE_DRIVE_EXPORT_MAX_BYTES,
   GOOGLE_DRIVE_FILE_MAX_BYTES,
+  GOOGLE_DRIVE_OFFICE_EXPORTS,
+  GOOGLE_DRIVE_TEXT_EXPORTS,
   buildDriveCopyName,
   describeDriveFailure,
   getDriveRefreshFailureReason,
@@ -21,6 +23,7 @@ import type {
   DriveImportItemResult,
   DriveImportRequestItem,
   DriveImportedFile,
+  DriveOfficeExportChoice,
   DriveRefreshFailureCode,
   DriveRefreshItemResult,
   DriveRequestStage,
@@ -35,6 +38,7 @@ import {
 } from '#shared/utils/google-sheets'
 import type { DriveSheetsFallback } from '#shared/utils/google-sheets'
 import {
+  OFFICE_UPLOAD_MAX_BYTES,
   WORKBOOK_MAP_TEXT_VERSION,
 } from '#shared/utils/office-files'
 import type { OfficeFormat } from '#shared/utils/office-files'
@@ -49,7 +53,10 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import { assertOfficeUploadBytes } from '~~/server/utils/files/office-upload-check'
 import { toWorkbookTextSummary } from '~~/server/utils/files/office-text'
 import { persistFile } from '~~/server/utils/files/persist-file'
-import { resolveUploadFileType } from '~~/server/utils/files/upload-file-type'
+import {
+  isOfficeAttachmentsEnabled,
+  resolveUploadFileType,
+} from '~~/server/utils/files/upload-file-type'
 import {
   classifyDriveFailure,
   downloadDriveFile,
@@ -117,9 +124,12 @@ interface ItemContext {
   request: DriveRequestContext
   retryBudget?: { remainingMs: number }
   sheetsLog?: string[]
+  officeFallbackLog?: string[]
+  officeFlag?: { enabled?: boolean }
 }
 
 const SPREADSHEET_MIME_TYPE = 'application/vnd.google-apps.spreadsheet'
+const OFFICE_ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04]
 const CSV_MEDIA_TYPE = 'text/csv'
 
 interface SheetsFallbackInfo {
@@ -183,7 +193,7 @@ async function planCopy(
   }
 
   if (isGoogleNativeMimeType(metadata.mimeType)) {
-    const exportChoice = GOOGLE_DRIVE_EXPORTS[metadata.mimeType]
+    const exportChoice = GOOGLE_DRIVE_TEXT_EXPORTS[metadata.mimeType]
 
     if (!exportChoice) {
       throw new DriveItemFailure('unsupported_type')
@@ -221,10 +231,45 @@ async function planCopy(
   }
 }
 
+type ReuseKind = 'any' | 'text' | 'office' | 'map' | 'csv'
+
 function isCopyNewerThanEdit(createdAt: Date, modifiedTime: Date): boolean {
   const editSecond = Math.floor(modifiedTime.getTime() / 1000)
 
   return createdAt.getTime() >= (editSecond + 1) * 1000
+}
+
+function buildReuseKindConditions(
+  kind: ReuseKind,
+  mediaType?: string,
+): SQL[] {
+  if (kind === 'office' && mediaType) {
+    return [eq(schema.files.type, mediaType)]
+  }
+
+  if (kind === 'map') {
+    return [
+      eq(schema.files.type, GOOGLE_WORKBOOK_MAP_MEDIA_TYPE),
+      gte(schema.files.textVersion, WORKBOOK_MAP_TEXT_VERSION),
+    ]
+  }
+
+  if (kind === 'csv') {
+    return [eq(schema.files.type, CSV_MEDIA_TYPE)]
+  }
+
+  const textChoice = kind === 'text' && mediaType
+    ? GOOGLE_DRIVE_TEXT_EXPORTS[mediaType]
+    : undefined
+
+  if (textChoice) {
+    return [inArray(schema.files.type, [
+      textChoice.mimeType,
+      ...(textChoice.fallback ? [textChoice.fallback.mimeType] : []),
+    ])]
+  }
+
+  return []
 }
 
 /**
@@ -233,28 +278,44 @@ function isCopyNewerThanEdit(createdAt: Date, modifiedTime: Date): boolean {
  * `files.external_modified_at`
  * keeps whole seconds, so a copy made in the same second as the edit it
  * carries is never reused: a second edit in that second could not be told
- * apart from it. A Sheet has two kinds of copy: the workbook map (Markdown
- * with the workbook map text version) and the older first-tab CSV. `map`
- * reuses only the first, `csv` only the second, so an unchanged Sheet that
- * was copied as CSV before the map existed is copied again as a map, and a
- * CSV copy is reused only when the map cannot be read. A partial map has no
- * `external_modified_at` and never matches (see `copySpreadsheetAsMap`).
+ * apart from it. A Google file has up to three kinds of copy, and each
+ * `kind` reuses only its own: `office` the Office export (`mediaType` is the
+ * .xlsx, .docx or .pptx media type), so a file that was copied as Markdown,
+ * text, CSV or a workbook map before the Office export existed is exported
+ * again as an Office file; `map` the workbook map of a Sheet (Markdown with
+ * the workbook map text version); `csv` the older first-tab CSV. The map and
+ * the CSV are looked up only when the Office export is not possible, and a
+ * CSV copy is reused only when the map cannot be read either. `text` is the
+ * text copy of a Doc or Slides file made when the Office export is not
+ * possible: only the media types of that file's text export choice
+ * (`GOOGLE_DRIVE_TEXT_EXPORTS`, Markdown or its plain-text fallback for a
+ * Doc), never an Office copy. `any` is a file that is not Google-native (a
+ * PDF, an image, an uploaded Office file), whose copy keeps its own type. A
+ * partial map has no `external_modified_at` and never matches (see
+ * `copySpreadsheetAsMap`).
  */
 async function findReusableCopy(
   context: ItemContext,
   metadata: DriveFileMetadata,
-  kind: 'any' | 'map' | 'csv' = 'any',
+  kind: ReuseKind = 'any',
+  mediaType?: string,
 ): Promise<DriveImportedFile | null> {
   if (!metadata.modifiedTime) {
     return null
   }
 
-  const kindConditions = kind === 'map'
-    ? [
-      eq(schema.files.type, GOOGLE_WORKBOOK_MAP_MEDIA_TYPE),
-      gte(schema.files.textVersion, WORKBOOK_MAP_TEXT_VERSION),
-    ]
-    : kind === 'csv' ? [eq(schema.files.type, CSV_MEDIA_TYPE)] : []
+  if (kind === 'office' && !mediaType) {
+    return null
+  }
+
+  if (kind === 'text' && !GOOGLE_DRIVE_TEXT_EXPORTS[metadata.mimeType]) {
+    return null
+  }
+
+  const kindConditions = buildReuseKindConditions(
+    kind,
+    kind === 'text' ? metadata.mimeType : mediaType,
+  )
 
   const rows = await context.input.db
     .select({
@@ -484,11 +545,210 @@ async function importOne(
   return await copyFromMetadata(context, metadata)
 }
 
+type OfficeExportCopy
+  = | { result: DriveImportItemResult, fallbackReason?: undefined }
+    | { result?: undefined, fallbackReason: string }
+
+async function isOfficeExportAllowed(context: ItemContext): Promise<boolean> {
+  const { officeFlag, input } = context
+
+  if (officeFlag?.enabled !== undefined) {
+    return officeFlag.enabled
+  }
+
+  const enabled = await isOfficeAttachmentsEnabled(input.event, input.logger)
+
+  if (officeFlag) {
+    officeFlag.enabled = enabled
+  }
+
+  return enabled
+}
+
+/**
+ * A fixed code for why an Office export failed the structural check, for the
+ * log: never the check's own text, which names the format and the part.
+ */
+function classifyOfficeExportRejection(
+  exception: unknown,
+  bytes: Uint8Array,
+): string {
+  if ((exception as { status?: unknown } | null)?.status !== 400) {
+    return 'error'
+  }
+
+  if (bytes.byteLength > OFFICE_UPLOAD_MAX_BYTES) {
+    return 'too_large'
+  }
+
+  const isZip = OFFICE_ZIP_SIGNATURE.every((byte, index) => {
+    return bytes[index] === byte
+  })
+
+  return isZip ? 'structure' : 'not_zip'
+}
+
+function logOfficeExportFallback(context: ItemContext, reason: string) {
+  context.officeFallbackLog?.push(reason)
+}
+
+/**
+ * The first try of a Google Sheet, Doc or Slides file: an unchanged Office
+ * copy is reused; otherwise the file is exported as .xlsx, .docx or .pptx and
+ * stored like an uploaded Office file, so the text the model reads is
+ * extracted by the same path. Only an export that is not possible falls back
+ * to the text copies (the export is larger than Google, this request or the
+ * storage left allows, Google refuses the format, or the bytes are not a
+ * valid Office file): a text copy is much smaller, so it decides the storage
+ * left on its own. Anything a text copy would hit too (no access, no storage
+ * left at all, a missing file, a rate limit) is the result of the item, not
+ * a fallback.
+ */
+async function copyOfficeExport(
+  context: ItemContext,
+  metadata: DriveFileMetadata,
+  choice: DriveOfficeExportChoice,
+): Promise<OfficeExportCopy> {
+  const { input, item } = context
+  const reusable = await findReusableCopy(
+    context,
+    metadata,
+    'office',
+    choice.mimeType,
+  )
+
+  if (reusable) {
+    return {
+      result: { id: item.id, status: 'reused', file: reusable },
+    }
+  }
+
+  const { policy, usedBytes } = await loadQuota(input)
+  const remainingBytes = Math.max(policy.maxStorageBytes - usedBytes, 0)
+  const maxBytes = Math.min(
+    GOOGLE_DRIVE_EXPORT_MAX_BYTES,
+    input.maxBytes ?? GOOGLE_DRIVE_EXPORT_MAX_BYTES,
+  )
+
+  if (remainingBytes <= 0) {
+    return { result: failed(item.id, 'storage_full') }
+  }
+
+  let exported: GoogleDownloadResult
+
+  try {
+    exported = await exportDriveFile(metadata.id, choice.mimeType, {
+      ...context.request,
+      maxBytes: Math.min(maxBytes, remainingBytes),
+    })
+  } catch (exception) {
+    const isOverCap = (exception as { code?: unknown }).code
+      === GOOGLE_DOWNLOAD_TOO_LARGE_CODE
+
+    if (!isOverCap) {
+      throw exception
+    }
+
+    return {
+      fallbackReason: remainingBytes < maxBytes
+        ? 'export_over_storage'
+        : 'export_too_large',
+    }
+  }
+
+  if (!exported.ok) {
+    const code = classifyDriveFailure(exported.status, exported.reason)
+
+    if (code === 'export_too_large') {
+      return { fallbackReason: 'export_too_large' }
+    }
+
+    if (isUnsupportedExportFailure(exported.status)) {
+      return { fallbackReason: 'export_unsupported' }
+    }
+
+    return {
+      result: failed(
+        item.id,
+        code,
+        toGoogleDetail('export', exported.status, exported.reason),
+      ),
+    }
+  }
+
+  if (exported.bytes.byteLength === 0) {
+    return { result: failed(item.id, 'empty') }
+  }
+
+  const fileName = buildDriveCopyName(metadata.name, {
+    extension: choice.extension,
+  })
+
+  try {
+    assertOfficeUploadBytes(fileName, choice.officeFormat, exported.bytes)
+  } catch (exception) {
+    return {
+      fallbackReason: `export_invalid:${
+        classifyOfficeExportRejection(exception, exported.bytes)
+      }`,
+    }
+  }
+
+  const stored = await persistFile({
+    userId: input.userId,
+    fileName,
+    mediaType: choice.mimeType,
+    fileData: exported.bytes,
+    source: 'upload',
+    externalSource: 'google',
+    externalId: metadata.id,
+    externalModifiedAt: metadata.modifiedTime,
+    logger: input.logger,
+    policy,
+    totalFilesSize: usedBytes,
+  })
+
+  return {
+    result: {
+      id: item.id,
+      status: 'imported',
+      file: {
+        ...stored,
+        externalSource: 'google',
+        externalId: metadata.id,
+        externalModifiedAt: metadata.modifiedTime,
+      },
+    },
+  }
+}
+
+function reuseKindOf(plan: CopyPlan, isSpreadsheet: boolean): ReuseKind {
+  if (isSpreadsheet) {
+    return 'csv'
+  }
+
+  return plan.exportChoice ? 'text' : 'any'
+}
+
 async function copyFromMetadata(
   context: ItemContext,
   metadata: DriveFileMetadata,
 ): Promise<DriveImportItemResult> {
   const { input, item } = context
+  const officeChoice = await isOfficeExportAllowed(context)
+    ? GOOGLE_DRIVE_OFFICE_EXPORTS[metadata.mimeType]
+    : undefined
+
+  if (officeChoice) {
+    const officeCopy = await copyOfficeExport(context, metadata, officeChoice)
+
+    if (officeCopy.result) {
+      return officeCopy.result
+    }
+
+    logOfficeExportFallback(context, officeCopy.fallbackReason)
+  }
+
   const plan = await planCopy(context, metadata)
   const isSpreadsheet = metadata.mimeType === SPREADSHEET_MIME_TYPE
   let fallback: SheetsFallbackInfo | null = null
@@ -506,7 +766,7 @@ async function copyFromMetadata(
   const reusable = await findReusableCopy(
     context,
     metadata,
-    isSpreadsheet ? 'csv' : 'any',
+    reuseKindOf(plan, isSpreadsheet),
   )
   const notice = copyNotice(plan, fallback)
 
@@ -636,7 +896,8 @@ function logSheetsRun(context: ItemContext, entry: string) {
 }
 
 /**
- * The first try of a Google Sheet: an unchanged map copy is reused; if
+ * The first fallback of a Google Sheet, used when the .xlsx export is not
+ * possible (see `copyOfficeExport`): an unchanged map copy is reused; if
  * there is none, the Sheets API is read into a workbook map and stored as
  * Markdown the row of which says, in its own columns, that it is a map. A
  * map that cannot be read at all (the structure request fails, or no tab's
@@ -838,6 +1099,8 @@ export async function importDriveFiles(
   const results: DriveImportItemResult[] = []
   const retryBudget = { remainingMs: FRESH_PICK_RETRY_BUDGET_MS }
   const sheetsLog: string[] = []
+  const officeFallbackLog: string[] = []
+  const officeFlag: { enabled?: boolean } = {}
 
   for (const item of input.items) {
     const token = await readItemToken(input)
@@ -860,6 +1123,8 @@ export async function importDriveFiles(
       },
       retryBudget,
       sheetsLog,
+      officeFallbackLog,
+      officeFlag,
     }))
   }
 
@@ -893,6 +1158,12 @@ export async function importDriveFiles(
         ...(sheetsLog.length > 0
           ? { sheetsDetails: sheetsLog.slice(0, FAILURE_DETAILS_LOGGED_MAX) }
           : {}),
+        ...(officeFallbackLog.length > 0
+          ? {
+            officeExportFallback: officeFallbackLog
+              .slice(0, FAILURE_DETAILS_LOGGED_MAX),
+          }
+          : {}),
       },
     },
   })
@@ -913,6 +1184,7 @@ interface RefreshTarget {
   fileId: string
   driveId: string
   copiedModifiedAt: Date | null
+  copiedType: string
 }
 
 function refreshFailed(
@@ -958,6 +1230,7 @@ async function findRefreshTargets(
   const rows = await input.db
     .select({
       id: schema.files.id,
+      type: schema.files.type,
       externalId: schema.files.externalId,
       externalModifiedAt: schema.files.externalModifiedAt,
     })
@@ -977,6 +1250,7 @@ async function findRefreshTargets(
       fileId: row.id,
       driveId: row.externalId,
       copiedModifiedAt: row.externalModifiedAt,
+      copiedType: row.type,
     })
   }
 
@@ -1032,14 +1306,26 @@ async function refreshOne(
       return refreshFailed(target.fileId, 'unknown_version')
     }
 
-    if (isSameModifiedSecond(target.copiedModifiedAt, metadata.modifiedTime)) {
+    const officeChoice = await isOfficeExportAllowed(context)
+      ? GOOGLE_DRIVE_OFFICE_EXPORTS[metadata.mimeType]
+      : undefined
+    const needsOfficeUpgrade = !!officeChoice
+      && target.copiedType !== officeChoice.mimeType
+
+    if (
+      !needsOfficeUpgrade
+      && isSameModifiedSecond(target.copiedModifiedAt, metadata.modifiedTime)
+    ) {
       return { id: target.fileId, status: 'up_to_date' }
     }
 
-    return toRefreshResult(
-      target.fileId,
-      await copyFromMetadata(context, metadata),
-    )
+    const copied = await copyFromMetadata(context, metadata)
+
+    if (copied.status === 'reused' && copied.file.id === target.fileId) {
+      return { id: target.fileId, status: 'up_to_date' }
+    }
+
+    return toRefreshResult(target.fileId, copied)
   } catch (exception) {
     return refreshFailed(
       target.fileId,
@@ -1063,6 +1349,8 @@ export async function refreshDriveCopies(
   const targets = await findRefreshTargets(input)
   const results: DriveRefreshItemResult[] = []
   const sheetsLog: string[] = []
+  const officeFallbackLog: string[] = []
+  const officeFlag: { enabled?: boolean } = {}
 
   for (const fileId of input.fileIds) {
     const target = targets.get(fileId)
@@ -1089,6 +1377,8 @@ export async function refreshDriveCopies(
       item: { id: target.driveId },
       request: { accessToken: token.accessToken },
       sheetsLog,
+      officeFallbackLog,
+      officeFlag,
     }, target))
   }
 
@@ -1114,6 +1404,12 @@ export async function refreshDriveCopies(
         refreshFailures: failures,
         ...(sheetsLog.length > 0
           ? { sheetsDetails: sheetsLog.slice(0, FAILURE_DETAILS_LOGGED_MAX) }
+          : {}),
+        ...(officeFallbackLog.length > 0
+          ? {
+            officeExportFallback: officeFallbackLog
+              .slice(0, FAILURE_DETAILS_LOGGED_MAX),
+          }
           : {}),
       },
     },

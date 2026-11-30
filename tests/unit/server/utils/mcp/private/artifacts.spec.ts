@@ -523,6 +523,30 @@ describe('MCP artifact logic', () => {
       expect(listed.items.map(item => item.title)).toEqual(['From Drive'])
     })
 
+    it('reports a marked artifact it read, and not an ordinary one or a '
+      + 'read of a send without Google data', async () => {
+      const marked = await createMarked()
+      const plain = await createOwned({ title: 'Plain' })
+      const onGoogleDerivedRead = vi.fn()
+      const allowed = {
+        ...context(),
+        googleContent: 'allowed' as const,
+        onGoogleDerivedRead,
+      }
+
+      await getMcpArtifact(allowed, { id: plain.artifactId })
+      expect(onGoogleDerivedRead).not.toHaveBeenCalled()
+
+      await getMcpArtifact(allowed, { id: marked.artifactId })
+      expect(onGoogleDerivedRead).toHaveBeenCalledTimes(1)
+
+      await expect(getMcpArtifact(
+        { ...allowed, googleContent: 'withheld' as const },
+        { id: marked.artifactId },
+      )).rejects.toMatchObject({ status: 403 })
+      expect(onGoogleDerivedRead).toHaveBeenCalledTimes(1)
+    })
+
     it('answers a marked artifact like a missing one on update: no edit '
       + 'probe, no write', async () => {
       const marked = await createMarked()

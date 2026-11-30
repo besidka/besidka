@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   DRIVE_FILE_PART_TYPE,
   GOOGLE_DRIVE_COPY_LABEL,
-  GOOGLE_DRIVE_EXPORTS,
+  GOOGLE_DRIVE_OFFICE_EXPORTS,
+  GOOGLE_DRIVE_TEXT_EXPORTS,
   GOOGLE_DRIVE_FAILURE_REASONS,
   GOOGLE_PICKER_FRAME_SOURCES,
   buildDriveCopyName,
@@ -11,6 +12,7 @@ import {
   describeDriveFailure,
   driveFilePartFromFile,
   formatDriveGoogleDetail,
+  getDriveConversionTarget,
   getDriveRefreshFailureReason,
   readDriveGoogleReason,
   isDriveFilePart,
@@ -19,10 +21,12 @@ import {
   isDriveResourceKey,
   isGooglePickerPagePath,
   sanitizeDriveFileName,
+  stripOfficeExtension,
   toDriveFilePart,
   withDriveFileParts,
 } from '#shared/utils/google-drive'
 import { GOOGLE_WORKBOOK_MAP_CHOICE } from '#shared/utils/google-sheets'
+import { OFFICE_MEDIA_TYPES } from '#shared/utils/office-files'
 
 const FILE_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz-_0123456789'
 
@@ -124,7 +128,9 @@ describe('the data-drive-file part', () => {
 describe('copy names and export choices', () => {
   it('names the first-tab CSV copy of a spreadsheet after its first tab, '
     + 'with no note of its own', () => {
-    const choice = GOOGLE_DRIVE_EXPORTS['application/vnd.google-apps.spreadsheet']!
+    const choice = GOOGLE_DRIVE_TEXT_EXPORTS[
+      'application/vnd.google-apps.spreadsheet'
+    ]!
 
     expect(buildDriveCopyName('Budget', choice)).toBe(
       'Budget (first tab).csv',
@@ -138,14 +144,45 @@ describe('copy names and export choices', () => {
   })
 
   it('exports Docs to Markdown with a plain text fallback', () => {
-    expect(GOOGLE_DRIVE_EXPORTS['application/vnd.google-apps.document'])
+    expect(GOOGLE_DRIVE_TEXT_EXPORTS['application/vnd.google-apps.document'])
       .toMatchObject({
         mimeType: 'text/markdown',
         extension: 'md',
         fallback: { mimeType: 'text/plain', extension: 'txt' },
       })
-    expect(GOOGLE_DRIVE_EXPORTS['application/vnd.google-apps.presentation']
+    expect(GOOGLE_DRIVE_TEXT_EXPORTS['application/vnd.google-apps.presentation']
       ?.mimeType).toBe('text/plain')
+  })
+
+  it('exports Sheets, Docs and Slides as .xlsx, .docx and .pptx', () => {
+    expect(GOOGLE_DRIVE_OFFICE_EXPORTS['application/vnd.google-apps.spreadsheet'])
+      .toEqual({
+        mimeType: OFFICE_MEDIA_TYPES.xlsx,
+        extension: 'xlsx',
+        officeFormat: 'xlsx',
+      })
+    expect(GOOGLE_DRIVE_OFFICE_EXPORTS['application/vnd.google-apps.document'])
+      .toEqual({
+        mimeType: OFFICE_MEDIA_TYPES.docx,
+        extension: 'docx',
+        officeFormat: 'docx',
+      })
+    expect(GOOGLE_DRIVE_OFFICE_EXPORTS[
+      'application/vnd.google-apps.presentation'
+    ]).toEqual({
+      mimeType: OFFICE_MEDIA_TYPES.pptx,
+      extension: 'pptx',
+      officeFormat: 'pptx',
+    })
+    expect(Object.keys(GOOGLE_DRIVE_OFFICE_EXPORTS).sort())
+      .toEqual(Object.keys(GOOGLE_DRIVE_TEXT_EXPORTS).sort())
+  })
+
+  it('names an Office copy after its Drive name and extension', () => {
+    expect(buildDriveCopyName(
+      'Budget',
+      GOOGLE_DRIVE_OFFICE_EXPORTS['application/vnd.google-apps.spreadsheet']!,
+    )).toBe('Budget.xlsx')
   })
 
   it('keeps a copy name within 255 characters', () => {
@@ -323,5 +360,43 @@ describe('Drive refresh failure reasons', () => {
       .toBe(GOOGLE_DRIVE_FAILURE_REASONS.too_large)
     expect(getDriveRefreshFailureReason('no_access'))
       .toBe(GOOGLE_DRIVE_FAILURE_REASONS.no_access)
+  })
+})
+
+describe('getDriveConversionTarget', () => {
+  it.each([
+    ['xlsx', 'application/vnd.google-apps.spreadsheet'],
+    ['docx', 'application/vnd.google-apps.document'],
+    ['pptx', 'application/vnd.google-apps.presentation'],
+  ] as const)('maps %s to its Google type', (format, mimeType) => {
+    expect(getDriveConversionTarget(OFFICE_MEDIA_TYPES[format])).toEqual({
+      mimeType,
+      officeFormat: format,
+    })
+  })
+
+  it.each([
+    'application/pdf',
+    'text/markdown',
+    'application/msword',
+    'image/png',
+  ])('has no Google type for %s', (mediaType) => {
+    expect(getDriveConversionTarget(mediaType)).toBeNull()
+  })
+})
+
+describe('stripOfficeExtension', () => {
+  it('drops the matching extension in any case', () => {
+    expect(stripOfficeExtension('Plan.xlsx', 'xlsx')).toBe('Plan')
+    expect(stripOfficeExtension('Plan v2.DOCX', 'docx')).toBe('Plan v2')
+  })
+
+  it('keeps a name with another or no extension', () => {
+    expect(stripOfficeExtension('Plan.docx', 'xlsx')).toBe('Plan.docx')
+    expect(stripOfficeExtension('Plan', 'xlsx')).toBe('Plan')
+  })
+
+  it('keeps a name that is only the extension', () => {
+    expect(stripOfficeExtension('.xlsx', 'xlsx')).toBe('.xlsx')
   })
 })

@@ -16,5 +16,6 @@ export function buildMcpArtifactContext(
     siteUrl: resolveMcpSiteUrl(),
     googleContent: context.googleContent,
     isGoogleDerived: context.isGoogleDerived,
+    onGoogleDerivedRead: context.onGoogleDerivedRead,
   }
 }

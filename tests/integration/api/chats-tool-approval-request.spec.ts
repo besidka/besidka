@@ -2325,10 +2325,19 @@ describe('tool approval requests in the chat send', () => {
 
     async function offeredOnAnthropic(input: {
       tools: string[]
-      providerTools: Record<string, unknown>
+      providerTools:
+        | Record<string, unknown>
+        | ((requested: string[]) => Record<string, unknown>)
       toolCall?: boolean
       qwen?: boolean
+      modelTools?: string[]
     }): Promise<string[]> {
+      const providerToolsFor = (requested: string[]) => {
+        return typeof input.providerTools === 'function'
+          ? input.providerTools(requested)
+          : input.providerTools
+      }
+
       mocks.mergedStreams = []
       mocks.writers = []
 
@@ -2342,21 +2351,29 @@ describe('tool approval requests in the chat send', () => {
         model: {
           id: modelId,
           name: 'Test model',
-          tools: ['web_search'],
+          tools: input.modelTools ?? ['web_search'],
           toolCall: input.toolCall ?? true,
           modalities: { input: ['text'], output: ['text'] },
         },
       })))
-      vi.stubGlobal('useAnthropic', vi.fn(async () => ({
+      vi.stubGlobal('useAnthropic', vi.fn(async (
+        _userId: string,
+        _modelId: string,
+        requested: string[],
+      ) => ({
         instance: model,
-        tools: input.providerTools,
+        tools: providerToolsFor(requested),
         providerOptions: {},
         reasoning: undefined,
         thinkingBinding: undefined,
       })))
-      vi.stubGlobal('useQwen', vi.fn(async () => ({
+      vi.stubGlobal('useQwen', vi.fn(async (
+        _userId: string,
+        _modelId: string,
+        requested: string[],
+      ) => ({
         instance: model,
-        tools: input.providerTools,
+        tools: providerToolsFor(requested),
         providerOptions: input.tools.includes('web_search')
           ? { enable_search: true }
           : {},
@@ -2461,7 +2478,11 @@ describe('tool approval requests in the chat send', () => {
 
       const offered = await offeredOnAnthropic({
         tools: ['web_search'],
-        providerTools: { tools: { web_search: providerWebSearch } },
+        providerTools: (requested) => {
+          return requested.includes('web_search')
+            ? { tools: { web_search: providerWebSearch } }
+            : {}
+        },
       })
 
       expect(offered).toEqual(expect.arrayContaining([
@@ -2470,6 +2491,111 @@ describe('tool approval requests in the chat send', () => {
       ]))
       expect(offered).not.toContain('web_search')
       expect(offered).not.toContain('code_execution')
+    })
+
+    describe('with Run code on (BES-519)', () => {
+      const providerCodeExecution = anthropic.tools.codeExecution_20260120()
+      const runCodeTools = (requested: string[]) => {
+        return requested.includes('code_execution')
+          ? { tools: { code_execution: providerCodeExecution } }
+          : {}
+      }
+      const gmailReadHistory = [
+        {
+          id: 'row-user-0',
+          publicId: 'user-public-0',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Read the thread from Ann' }],
+          tools: [],
+          reasoning: 'off',
+          usage: null,
+          createdAt: new Date('2026-11-29T10:00:00Z'),
+        },
+        {
+          id: 'row-assistant-0',
+          publicId: 'assistant-public-0',
+          role: 'assistant',
+          parts: [
+            {
+              type: 'tool-google__gmail_read_thread',
+              toolCallId: 'call-gmail',
+              state: 'output-available',
+              input: { threadId: 'thread-1' },
+              output: {
+                references: [{ id: 'thread-1', kind: 'gmail-thread' }],
+                bodyRemoved: true,
+              },
+            },
+            { type: 'text', text: 'Ann asked for the budget.' },
+          ],
+          tools: [],
+          reasoning: 'off',
+          usage: null,
+          createdAt: new Date('2026-11-29T10:00:05Z'),
+        },
+      ]
+
+      beforeEach(() => {
+        mocks.flags.add('code-execution')
+      })
+
+      it('declares Run code in a chat that holds only an attached Google '
+        + 'copy, and offers the picked-file list and read and the save',
+      async () => {
+        await useRealDriveTools()
+
+        mocks.chatGoogleDataAt = new Date('2026-11-29T09:00:00Z')
+
+        const offered = await offeredOnAnthropic({
+          tools: ['code_execution'],
+          providerTools: runCodeTools,
+          modelTools: ['web_search', 'code_execution'],
+        })
+
+        expect(offered).toEqual(expect.arrayContaining([
+          'code_execution',
+          'google__drive_list_picked',
+          'google__drive_read_file',
+          'google__drive_save_file',
+        ]))
+        expect(offered).not.toContain('web_search')
+      })
+
+      it('offers no Run code and every Google tool once a Gmail read '
+        + 'returned content in the chat', async () => {
+        await useRealDriveTools()
+
+        mocks.chatGoogleDataAt = new Date('2026-11-29T10:00:05Z')
+        mocks.chatMessages = gmailReadHistory
+
+        const offered = await offeredOnAnthropic({
+          tools: ['code_execution'],
+          providerTools: runCodeTools,
+          modelTools: ['web_search', 'code_execution'],
+        })
+
+        expect(offered).not.toContain('code_execution')
+        expect(offered).toEqual(expect.arrayContaining([
+          'google__drive_list_picked',
+          'google__drive_read_file',
+          'google__drive_save_file',
+        ]))
+      })
+
+      it('still offers no Google tool with Run code in a chat without '
+        + 'Google data', async () => {
+        await useRealDriveTools()
+
+        const offered = await offeredOnAnthropic({
+          tools: ['code_execution'],
+          providerTools: runCodeTools,
+          modelTools: ['web_search', 'code_execution'],
+        })
+
+        expect(offered).toContain('code_execution')
+        expect(offered.filter(name => name.startsWith('google__')))
+          .toEqual([])
+      })
     })
   })
 

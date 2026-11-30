@@ -12,6 +12,8 @@ export interface CreateDriveFileInput {
   name: string
   mediaType: string
   bytes: Uint8Array
+  targetMimeType?: string
+  parentId?: string
   fetchImpl?: GoogleFetchImplementation
 }
 
@@ -27,20 +29,28 @@ function safeMediaType(mediaType: string): string {
 
 /**
  * The `multipart/related` body of a Drive `files.create` upload: the JSON
- * metadata (only the name, so the file lands in My Drive as a new file that
- * keeps the media type it is sent with) and the bytes, in this order.
+ * metadata and the bytes, in this order. The metadata is the name alone by
+ * default, so the file lands in My Drive as a new file that keeps the media
+ * type it is sent with. `targetMimeType` (a Google-native type) makes Drive
+ * convert the upload, and `parentId` puts it in that folder.
  */
 export function buildDriveMultipartBody(input: {
   boundary: string
   name: string
   mediaType: string
   bytes: Uint8Array
+  targetMimeType?: string
+  parentId?: string
 }): Uint8Array<ArrayBuffer> {
   const encoder = new TextEncoder()
   const head = encoder.encode(
     `--${input.boundary}\r\n`
     + 'Content-Type: application/json; charset=UTF-8\r\n\r\n'
-    + `${JSON.stringify({ name: input.name })}\r\n`
+    + `${JSON.stringify({
+      name: input.name,
+      ...(input.targetMimeType ? { mimeType: input.targetMimeType } : {}),
+      ...(input.parentId ? { parents: [input.parentId] } : {}),
+    })}\r\n`
     + `--${input.boundary}\r\n`
     + `Content-Type: ${safeMediaType(input.mediaType)}\r\n\r\n`,
   )
@@ -78,6 +88,10 @@ export async function createDriveFile(
           name: input.name,
           mediaType: input.mediaType,
           bytes: input.bytes,
+          ...(input.targetMimeType
+            ? { targetMimeType: input.targetMimeType }
+            : {}),
+          ...(input.parentId ? { parentId: input.parentId } : {}),
         }),
       },
     },

@@ -1,9 +1,11 @@
 import type { ToolSet } from 'ai'
 import {
   canOfferGoogleTools,
+  googleToolWithholdsRunCode,
   isGoogleToolName,
 } from '#shared/utils/google-tool-approvals'
 import type { GoogleService } from '#shared/utils/google-tool-catalog'
+import { CODE_EXECUTION_TOOL_NAME } from '#shared/utils/code-execution'
 import { getGoogleToolsUnavailableReason } from '#shared/utils/google-tools-availability'
 import type { GoogleToolsUnavailableReason } from '#shared/utils/google-tools-availability'
 import { isGoogleToolsWithheldReason } from '#shared/utils/google-tools-withheld'
@@ -49,6 +51,27 @@ function blockedGoogleEntriesOnly(google: GoogleSendTools): GoogleSendTools {
     tools: {},
     entries: new Map([...google.entries].filter(([, entry]) => {
       return entry.permissionMode === 'blocked'
+    })),
+    permissionModes: google.permissionModes ?? new Map(),
+  }
+}
+
+/**
+ * The candidates without every Google tool whose result keeps Run code off
+ * (`googleToolWithholdsRunCode`): the writes that return nothing,
+ * `drive_list_picked` and `drive_read_file` stay. A withheld tool keeps no
+ * entry, except a Blocked one (`blockedGoogleEntriesOnly`), so a replayed
+ * approval of it is denied instead of running a tool the send does not
+ * declare.
+ */
+function withoutRunCodeReads(google: GoogleSendTools): GoogleSendTools {
+  return {
+    tools: Object.fromEntries(Object.entries(google.tools).filter(([name]) => {
+      return !googleToolWithholdsRunCode(name)
+    })),
+    entries: new Map([...google.entries].filter(([name, entry]) => {
+      return entry.permissionMode === 'blocked'
+        || !googleToolWithholdsRunCode(name)
     })),
     permissionModes: google.permissionModes ?? new Map(),
   }
@@ -126,9 +149,9 @@ export async function planGoogleSendTools(input: {
  * a search or a code run that no approval stops: direct Anthropic with any
  * provider tool declared (that route keeps every declaration, because
  * Anthropic rejects tool history without them). Qwen is not covered: it may
- * not receive Google data at all. Only a chat that does not hold Google data
- * yet can be in this state; in a flagged chat the send withholds those tools
- * before its first step.
+ * not receive Google data at all. In a flagged chat the send withholds
+ * search before its first step, so there only Run code can be left, and
+ * only while no Google tool returned content in the chat.
  */
 export function hasUnremovableProviderTool(input: {
   isAnthropicRoute: boolean
@@ -138,6 +161,19 @@ export function hasUnremovableProviderTool(input: {
     && Object.values(input.tools ?? {}).some((declared) => {
       return (declared as { type?: unknown } | null)?.type === 'provider'
     })
+}
+
+/**
+ * Whether the send declares the provider's Run code tool
+ * (`CODE_EXECUTION_TOOL_NAME` as a provider tool), as opposed to any other
+ * provider tool such as web search.
+ */
+export function declaresRunCode(tools: ToolSet | undefined): boolean {
+  const declared = tools?.[CODE_EXECUTION_TOOL_NAME] as
+    | { type?: unknown }
+    | undefined
+
+  return declared?.type === 'provider'
 }
 
 /**
@@ -184,13 +220,22 @@ function withheldFor(
  * same send. The guard (and its keys read) runs only when there is a
  * candidate. When candidates exist and the send withholds them for the
  * unremovable provider tool or the recipient, the decision carries the
- * reason code (`withheldReason`) so the chat can say why.
+ * reason code (`withheldReason`) so the chat can say why. In a chat that
+ * holds Google data, when the send declares Run code on direct Anthropic
+ * (`runCodeDeclared`), which a Google read cannot take out of the later
+ * steps, only the Google tools whose result keeps Run code on are offered
+ * (`withoutRunCodeReads`). No withheld reason fits that case (the
+ * `provider_tool_not_removable` text asks for a Google file the chat already
+ * holds), so it is logged only. Another provider tool (web search) does not
+ * narrow the tools: in a flagged chat the send withholds search before its
+ * first step.
  */
 export async function getGoogleSendTools(input: {
   plan: GoogleSendPlan
   mayReceiveGoogleData: () => Promise<boolean>
   holdsGoogleData?: boolean
   providerToolsStayCallable?: boolean
+  runCodeDeclared?: boolean
   toolCallingAllowed?: boolean
   logger: LoggerLike
 }): Promise<GoogleSendToolsDecision> {
@@ -224,6 +269,27 @@ export async function getGoogleSendTools(input: {
 
   if (reason) {
     return withheldFor(reason, input.logger)
+  }
+
+  if (
+    facts.providerToolsStayCallable
+    && facts.holdsGoogleData
+    && input.runCodeDeclared === true
+  ) {
+    const offered = withoutRunCodeReads(input.plan.candidates)
+
+    if (
+      Object.keys(offered.tools).length
+      < Object.keys(input.plan.candidates.tools).length
+    ) {
+      input.logger.set({
+        attributes: {
+          googleDataGuard: { googleTools: 'run-code-reads-withheld' },
+        },
+      })
+    }
+
+    return { ...offered, withheldReason: null }
   }
 
   return { ...input.plan.candidates, withheldReason: null }

@@ -1,5 +1,12 @@
 import type { FileMetadata } from '#shared/types/files.d'
-import type { WorkbookTextSummary } from '#shared/utils/office-files'
+import {
+  OFFICE_MEDIA_TYPES,
+  getOfficeFormatByMediaType,
+} from '#shared/utils/office-files'
+import type {
+  OfficeFormat,
+  WorkbookTextSummary,
+} from '#shared/utils/office-files'
 import type { DriveSheetsFallback } from '#shared/utils/google-sheets'
 
 export const DRIVE_FILE_PART_TYPE = 'data-drive-file'
@@ -37,23 +44,90 @@ export interface DriveExportChoice {
   fallback?: Pick<DriveExportChoice, 'mimeType' | 'extension'>
 }
 
-export const GOOGLE_DRIVE_EXPORTS: Readonly<Record<string, DriveExportChoice>>
-  = {
-    'application/vnd.google-apps.document': {
-      mimeType: 'text/markdown',
-      extension: 'md',
-      fallback: { mimeType: 'text/plain', extension: 'txt' },
-    },
-    'application/vnd.google-apps.spreadsheet': {
-      mimeType: 'text/csv',
-      extension: 'csv',
-      nameSuffix: ' (first tab)',
-    },
-    'application/vnd.google-apps.presentation': {
-      mimeType: 'text/plain',
-      extension: 'txt',
-    },
+export const GOOGLE_DRIVE_TEXT_EXPORTS: Readonly<
+  Record<string, DriveExportChoice>
+> = {
+  'application/vnd.google-apps.document': {
+    mimeType: 'text/markdown',
+    extension: 'md',
+    fallback: { mimeType: 'text/plain', extension: 'txt' },
+  },
+  'application/vnd.google-apps.spreadsheet': {
+    mimeType: 'text/csv',
+    extension: 'csv',
+    nameSuffix: ' (first tab)',
+  },
+  'application/vnd.google-apps.presentation': {
+    mimeType: 'text/plain',
+    extension: 'txt',
+  },
+}
+
+export const GOOGLE_DRIVE_OFFICE_CONVERSIONS: Readonly<
+  Record<OfficeFormat, string>
+> = {
+  xlsx: 'application/vnd.google-apps.spreadsheet',
+  docx: 'application/vnd.google-apps.document',
+  pptx: 'application/vnd.google-apps.presentation',
+}
+
+export interface DriveConversionTarget {
+  mimeType: string
+  officeFormat: OfficeFormat
+}
+
+/**
+ * The Google-native type Drive converts an Office upload into, or null for
+ * any other media type (a PDF, text, an image, a legacy Office type).
+ */
+export function getDriveConversionTarget(
+  mediaType: string,
+): DriveConversionTarget | null {
+  const officeFormat = getOfficeFormatByMediaType(mediaType)
+
+  return officeFormat
+    ? { mimeType: GOOGLE_DRIVE_OFFICE_CONVERSIONS[officeFormat], officeFormat }
+    : null
+}
+
+/**
+ * The name a converted Google file gets: the Office extension of the format
+ * is dropped (`Plan.xlsx` becomes `Plan`), any other name is kept as it is.
+ */
+export function stripOfficeExtension(
+  name: string,
+  officeFormat: OfficeFormat,
+): string {
+  const suffix = `.${officeFormat}`
+
+  if (!name.toLowerCase().endsWith(suffix)) {
+    return name
   }
+
+  return name.slice(0, -suffix.length).trimEnd() || name
+}
+
+export interface DriveOfficeExportChoice {
+  mimeType: string
+  extension: OfficeFormat
+  officeFormat: OfficeFormat
+}
+
+function toOfficeExportChoice(format: OfficeFormat): DriveOfficeExportChoice {
+  return {
+    mimeType: OFFICE_MEDIA_TYPES[format],
+    extension: format,
+    officeFormat: format,
+  }
+}
+
+export const GOOGLE_DRIVE_OFFICE_EXPORTS: Readonly<
+  Record<string, DriveOfficeExportChoice>
+> = {
+  'application/vnd.google-apps.spreadsheet': toOfficeExportChoice('xlsx'),
+  'application/vnd.google-apps.document': toOfficeExportChoice('docx'),
+  'application/vnd.google-apps.presentation': toOfficeExportChoice('pptx'),
+}
 
 export interface DriveFilePartData {
   driveFileId: string

@@ -8,11 +8,14 @@ import { createError } from 'evlog'
 import { CONNECTOR_UNAPPROVED_CALL_TEXT } from '#shared/utils/connectors-parts'
 import { isWebSearchTool } from '#shared/utils/message-metadata'
 import { CODE_EXECUTION_TOOL_NAME } from '#shared/utils/code-execution'
-import { isBesidkaChatToolName } from '#shared/utils/besidka-tool-permissions'
+import {
+  isBesidkaChatToolName,
+} from '#shared/utils/besidka-tool-permissions'
 import {
   GOOGLE_TOOL_NAME_PREFIX,
   canOfferGoogleTools,
   googleToolReturnsContent,
+  googleToolWithholdsRunCode,
   isGoogleToolName,
 } from '#shared/utils/google-tool-approvals'
 import type { GoogleClientMode } from '#shared/utils/google-scopes'
@@ -96,6 +99,7 @@ import type {
 import {
   connectorReadSource,
   incrementCounter,
+  recordGoogleToolContent,
   recordRead,
   recordTaint,
   recordToolRead,
@@ -1008,6 +1012,7 @@ export function createSendToolApproval(input: {
         taint: new Set(state.taint),
         readSources: new Set(state.readSources),
         toolReadSources: state.toolReadSources,
+        googleToolContent: state.googleToolContent,
         counters: state.counters,
       }
     }
@@ -1036,11 +1041,26 @@ export function createSendToolApproval(input: {
   }
 
   /**
+   * Whether a call that runs brings Google tool content into the turn: a
+   * Google tool whose result keeps Run code off. A Besidka read of a file or
+   * artifact marked as made from Google content is recorded by the handler
+   * once it knows the item it returned (`onGoogleDerivedRead`), because the
+   * mark is on the item, not on the tool.
+   */
+  function bringsGoogleToolContent(entry: SendToolEntry): boolean {
+    return entry.descriptor.family === 'google'
+      && googleToolWithholdsRunCode(entry.descriptor.toolName)
+  }
+
+  /**
    * Records what a call that runs brings into the live state, which the
    * turn record, the egress guard and the next step read. A provider-run
    * call is also recorded into the current step's state: the provider ran
    * it while the model was still writing, so later calls of the same step
-   * may already hold its result.
+   * may already hold its result. A Google tool that returns content
+   * (`googleToolWithholdsRunCode`) also withholds Run code from the steps
+   * after it. The `taintsRun` taint of a Drive save (a Google-derived file
+   * sent to Drive) brings no Google content back, so it does not.
    */
   function recordRun(
     entry: SendToolEntry,
@@ -1052,6 +1072,10 @@ export function createSendToolApproval(input: {
 
     if (entry.readSource) {
       recordToolRead(state, entry.readSource)
+    }
+
+    if (bringsGoogleToolContent(entry)) {
+      recordGoogleToolContent(state)
     }
 
     if (options.isSeenInStep && stepState) {
@@ -1473,7 +1497,7 @@ export function createSendToolApproval(input: {
 
   function shouldWithhold(entry: SendToolEntry): boolean {
     if (entry.descriptor.toolName === CODE_EXECUTION_TOOL_NAME) {
-      return state.taint.has('google')
+      return state.googleToolContent
     }
 
     if (entry.descriptor.access !== 'read') {
@@ -1549,9 +1573,10 @@ type StepPreparation = Awaited<ReturnType<PrepareStepFunction<ToolSet>>>
 /**
  * Keeps a provider-executed tool that is not a read (web fetch or any
  * unclassified provider tool; code execution is exempt because its sandbox
- * has no network access, so it cannot carry data out, until the send holds
- * `google` taint, because its code, output and files are stored without a
- * Google marking) out of
+ * has no network access, so it cannot carry data out, until a Google tool
+ * returned content into the turn (`googleToolContent`), which keeps Run code
+ * off until a user setting allows it; Drive copies the user attached and
+ * their `google` taint do not withhold it) out of
  * every step in which the policy would ask for it, and the provider's own
  * web search, grounding and URL context, and the web searches Besidka runs
  * itself (Brave, Exa), out of every step once a tool call of the turn read
@@ -1629,7 +1654,9 @@ export function hasGuardedProviderTool(
  * Google already in the chat (`google`, `chatHoldsGoogleData`), which makes
  * every connector call ask for the Google egress grant and also counts as
  * a tool read, so the provider's web search and URL tools and Brave and
- * Exa stay withheld for the whole send.
+ * Exa stay withheld for the whole send. A Google tool result with content
+ * already in the chat (`holdsGoogleToolContent`,
+ * `chatHoldsGoogleToolContent`) also withholds Run code.
  */
 export function presetApprovalTaint(
   state: ApprovalState,
@@ -1643,6 +1670,7 @@ export function presetApprovalTaint(
     holdsUserAttachments?: boolean
     holdsBesidkaToolHistory?: boolean
     holdsGoogleData?: boolean
+    holdsGoogleToolContent?: boolean
   },
 ): void {
   if (send.requestedTools.some(isWebSearchTool)) {
@@ -1673,6 +1701,10 @@ export function presetApprovalTaint(
   if (send.holdsGoogleData) {
     recordTaint(state, 'google')
     recordToolRead(state, TOOL_APPROVAL_GOOGLE_READ_SOURCE)
+  }
+
+  if (send.holdsGoogleToolContent) {
+    recordGoogleToolContent(state)
   }
 }
 

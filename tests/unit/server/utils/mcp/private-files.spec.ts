@@ -240,6 +240,59 @@ describe('mcp file tools', () => {
       })
   })
 
+  describe('reporting a Google-derived read', () => {
+    it('reports a file marked as made from Google content, once it is read',
+      async () => {
+        testDb.sqlite
+          .prepare('update files set google_derived_at = 1 where id = ?')
+          .run(1)
+        storeObject('derived text')
+
+        const { readMcpFile } = await load()
+        const onGoogleDerivedRead = vi.fn()
+
+        await readMcpFile(testDb.db, OWNER, {
+          fileId: fileId(1),
+          googleContent: 'allowed',
+          onGoogleDerivedRead,
+        })
+
+        expect(onGoogleDerivedRead).toHaveBeenCalledTimes(1)
+      })
+
+    it('does not report a Google Drive copy the user picked', async () => {
+      testDb.sqlite
+        .prepare('update files set external_source = ? where id = ?')
+        .run('google', 1)
+      storeObject('picked text')
+
+      const { readMcpFile } = await load()
+      const onGoogleDerivedRead = vi.fn()
+
+      await expect(readMcpFile(testDb.db, OWNER, {
+        fileId: fileId(1),
+        googleContent: 'allowed',
+        onGoogleDerivedRead,
+      })).resolves.toMatchObject({ text: 'picked text' })
+      expect(onGoogleDerivedRead).not.toHaveBeenCalled()
+    })
+
+    it('does not report an ordinary file', async () => {
+      storeObject('plain text')
+
+      const { readMcpFile } = await load()
+      const onGoogleDerivedRead = vi.fn()
+
+      await readMcpFile(testDb.db, OWNER, {
+        fileId: fileId(1),
+        googleContent: 'allowed',
+        onGoogleDerivedRead,
+      })
+
+      expect(onGoogleDerivedRead).not.toHaveBeenCalled()
+    })
+  })
+
   describe('listMcpFiles', () => {
     it('lists the files the web list shows, newest first', async () => {
       const { listMcpFiles } = await load()

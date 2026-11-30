@@ -101,7 +101,9 @@ container delete. The copy of an uploaded file inside the container is
 provider-side data, not a Files API object.
 
 OpenAI's `network_policy` is never set; a spec asserts the tool carries no
-network field. Anthropic and Gemini sandboxes have no internet access.
+network field. Anthropic documents its sandbox as having no internet access;
+OpenAI's and Google's documentation do not say whether theirs has it (checked
+2026-11-30).
 
 ## Input files (`code-execution.files`)
 
@@ -125,6 +127,26 @@ Provider ids stay out of the stored message in every place the AI SDK puts
 them: the `source-document` chunk, the text part's `annotations` metadata and
 its `citations` list (`stripContainerFileReferences`). The tool call id
 (`srvtoolu_…`, `ci_…`) and message id (`msg_…`) are kept; they give no access.
+
+### Google files
+
+A Drive copy attached to the message (the Picker, a pasted Drive link, the
+file manager's Drive tab; `files.external_source = 'google'`) goes to the
+sandbox like any attachment of that message (an upload at Anthropic and
+OpenAI, inline at Google), and only the files attached to that message do, on
+every provider that may receive Google data:
+the send checks the recipient (`assertGoogleDataRecipient`) before any upload.
+Its provider-side copy is deleted or kept exactly as described under "What
+Besidka deletes at the provider" (Anthropic's container copy is the provider's
+data). Files the code writes in such a chat get the derived mark
+(`googleDerived`, so `files.google_derived_at`). Run code is not offered once a
+Google tool returned content in the chat (Gmail, Drive search and the
+own-client Drive reads, Calendar reads; listing or reading a Drive file the
+user picked, in this chat or another, with `drive_list_picked` and
+`drive_read_file` does not count), and is withheld from the later steps of a
+send in which such a tool ran or in which a Besidka `read_file` or
+`get_artifact` returned an item with `google_derived_at` (not on direct
+Anthropic, which keeps its declarations, and not into a new tool round); see `docs/google.md`, section 5.2, "Run code" (BES-519).
 
 ## Cost
 

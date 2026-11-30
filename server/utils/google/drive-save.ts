@@ -14,12 +14,23 @@ import type {
 } from '#shared/utils/google-drive-tools'
 import {
   buildDriveFileLink,
+  getDriveConversionTarget,
+  isDriveFileId,
   sanitizeDriveFileName,
+  stripOfficeExtension,
 } from '#shared/utils/google-drive'
+import type { DriveConversionTarget } from '#shared/utils/google-drive'
 import * as schema from '~~/server/db/schema'
+import { decodePublicId } from '~~/server/utils/custom-db-types'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { classifyDriveFailure } from '~~/server/utils/google/drive'
+import {
+  classifyDriveFailure,
+  fetchDriveFileParents,
+  fetchDriveFolderAccess,
+} from '~~/server/utils/google/drive'
+import type { DriveFolderAccessResult } from '~~/server/utils/google/drive'
+import { checkOfficeConvertContent } from '~~/server/utils/google/drive-convert-check'
 import { createDriveFile } from '~~/server/utils/google/drive-upload'
 import {
   GOOGLE_DRIVE_PICKED_TOKEN,
@@ -29,9 +40,13 @@ import type { GoogleTokenSpec } from '~~/server/utils/google/tokens'
 
 type DbClient = ReturnType<typeof useDb>
 
-export type DriveSaveTarget
+type OwnedFileTarget
   = | { fileId: string }
     | { storageKey: string }
+
+export type DriveSaveTarget
+  = | OwnedFileTarget
+    | { documentId: string }
 
 export interface SaveFileToDriveInput {
   db: DbClient
@@ -39,6 +54,8 @@ export interface SaveFileToDriveInput {
   userId: number
   target: DriveSaveTarget
   name?: string
+  convert?: boolean
+  nextToFileId?: string
   logger: LoggerLike
   token?: GoogleTokenSpec
 }
@@ -63,10 +80,18 @@ function failed(code: DriveSaveFailureCode): DriveSaveResult {
   }
 }
 
+interface SavePlacement {
+  isConverted: boolean
+  isPlacedNextTo: boolean
+}
+
+const UNPLACED: SavePlacement = { isConverted: false, isPlacedNextTo: false }
+
 function toSaved(
   file: Pick<OwnedFileRow, 'id' | 'name'>,
   driveFileId: string,
   isAlreadySaved: boolean,
+  placement: SavePlacement = UNPLACED,
 ): DriveSavedFile {
   return {
     fileId: file.id,
@@ -74,14 +99,173 @@ function toSaved(
     name: file.name,
     link: buildDriveFileLink(driveFileId),
     isAlreadySaved,
+    ...placement,
   }
+}
+
+function buildDriveName(
+  name: string,
+  conversion: DriveConversionTarget | null,
+): string {
+  return conversion ? stripOfficeExtension(name, conversion.officeFormat) : name
+}
+
+const BESIDKA_PUBLIC_ID_PATTERN = /^[A-Za-z0-9]{1,64}$/
+
+/**
+ * Whether a Besidka public id from a model or a request decodes to a row id.
+ * One that does not would reach D1 as NaN, so it is refused like an unknown
+ * id before any query. The alphanumeric shape is checked first, because the
+ * decoder throws on a character outside its alphabet (`-`, `_`, a space).
+ */
+export function isDecodableBesidkaId(value: string): boolean {
+  if (!BESIDKA_PUBLIC_ID_PATTERN.test(value)) {
+    return false
+  }
+
+  const decoded = decodePublicId(value)
+
+  return Number.isSafeInteger(decoded) && decoded > 0
+}
+
+async function readNextToOriginal(
+  input: SaveFileToDriveInput,
+  nextToFileId: string,
+): Promise<string | null> {
+  if (!isDecodableBesidkaId(nextToFileId)) {
+    return null
+  }
+
+  const [row] = await input.db
+    .select({ externalId: schema.files.externalId })
+    .from(schema.files)
+    .where(and(
+      eq(schema.files.id, nextToFileId),
+      eq(schema.files.userId, input.userId),
+      eq(schema.files.externalSource, 'google'),
+    ))
+    .limit(1)
+
+  return isDriveFileId(row?.externalId) ? row.externalId : null
+}
+
+/**
+ * A folder Besidka may write a new file into: the user's own, not shared
+ * with anyone, outside any shared drive, and open to new files. An unstated
+ * owner, sharing state or add capability counts as not allowed: only an
+ * explicit `shared: false` passes.
+ */
+function isOwnUnsharedFolder(
+  folder: Extract<DriveFolderAccessResult, { ok: true }>,
+): boolean {
+  return folder.ownedByMe === true
+    && folder.shared === false
+    && folder.driveId === null
+    && folder.canAddChildren === true
+}
+
+async function readOriginalFolderId(
+  input: SaveFileToDriveInput,
+  accessToken: string,
+  originalDriveId: string,
+): Promise<string | null> {
+  try {
+    const original = await fetchDriveFileParents(
+      originalDriveId,
+      { accessToken },
+    )
+
+    if (!original.ok) {
+      input.logger.set({
+        attributes: {
+          googleDriveSave: { parentRead: 'refused', status: original.status },
+        },
+      })
+
+      return null
+    }
+
+    const [parentId] = original.parents
+    const isUsable = !original.isInSharedDrive
+      && original.parents.length === 1
+      && !!parentId
+
+    if (!isUsable) {
+      input.logger.set({
+        attributes: {
+          googleDriveSave: {
+            parentRead: original.isInSharedDrive ? 'shared_drive' : 'no_parent',
+          },
+        },
+      })
+
+      return null
+    }
+
+    const folder = await fetchDriveFolderAccess(parentId, { accessToken })
+
+    if (!folder.ok) {
+      input.logger.set({
+        attributes: {
+          googleDriveSave: { folderRead: 'refused', status: folder.status },
+        },
+      })
+
+      return null
+    }
+
+    if (!isOwnUnsharedFolder(folder)) {
+      input.logger.set({
+        attributes: { googleDriveSave: { folderRead: 'shared_or_not_own' } },
+      })
+
+      return null
+    }
+
+    return parentId
+  } catch (exception) {
+    input.logger.set({
+      attributes: {
+        googleDriveSave: {
+          parentRead: 'failed',
+          ...exceptionSummary(exception),
+        },
+      },
+    })
+
+    return null
+  }
+}
+
+function refuseConvertContent(
+  input: SaveFileToDriveInput,
+  bytes: Uint8Array,
+  conversion: DriveConversionTarget,
+): DriveSaveFailureCode | null {
+  const verdict = checkOfficeConvertContent(bytes, conversion.officeFormat)
+
+  if (verdict === 'ok') {
+    return null
+  }
+
+  input.logger.set({
+    attributes: { googleDriveSave: { convertCheck: verdict } },
+  })
+
+  return verdict === 'external_content'
+    ? 'convert_external_content'
+    : 'not_convertible'
 }
 
 async function readOwnedFile(
   db: DbClient,
   userId: number,
-  target: DriveSaveTarget,
+  target: OwnedFileTarget,
 ): Promise<OwnedFileRow | null> {
+  if ('fileId' in target && !isDecodableBesidkaId(target.fileId)) {
+    return null
+  }
+
   const [row] = await db
     .select({
       id: schema.files.id,
@@ -102,6 +286,65 @@ async function readOwnedFile(
     .limit(1)
 
   return row ?? null
+}
+
+export interface OwnedDocumentLink {
+  fileId: string | null
+  isGoogleDerived: boolean
+}
+
+export async function readOwnedDocumentLink(
+  db: DbClient,
+  userId: number,
+  documentId: string,
+): Promise<OwnedDocumentLink | null> {
+  if (!isDecodableBesidkaId(documentId)) {
+    return null
+  }
+
+  const [document] = await db
+    .select({
+      fileId: schema.documents.fileId,
+      googleDerivedAt: schema.documents.googleDerivedAt,
+    })
+    .from(schema.documents)
+    .where(and(
+      eq(schema.documents.id, documentId),
+      eq(schema.documents.userId, userId),
+    ))
+    .limit(1)
+
+  return document
+    ? {
+      fileId: document.fileId,
+      isGoogleDerived: !!document.googleDerivedAt,
+    }
+    : null
+}
+
+async function resolveFileTarget(
+  db: DbClient,
+  userId: number,
+  target: DriveSaveTarget,
+): Promise<
+  | { ok: true, target: OwnedFileTarget }
+  | { ok: false, code: DriveSaveFailureCode }
+> {
+  if (!('documentId' in target)) {
+    return { ok: true, target }
+  }
+
+  const document = await readOwnedDocumentLink(db, userId, target.documentId)
+
+  if (!document) {
+    return { ok: false, code: 'not_found' }
+  }
+
+  if (!document.fileId) {
+    return { ok: false, code: 'document_not_ready' }
+  }
+
+  return { ok: true, target: { fileId: document.fileId } }
 }
 
 function classifyUploadFailure(
@@ -289,6 +532,7 @@ async function recordDriveCopy(
   file: OwnedFileRow,
   claim: string,
   driveFile: { id: string, name: string },
+  placement: SavePlacement,
 ): Promise<DriveSaveResult> {
   const recorded = await input.db
     .update(schema.files)
@@ -314,6 +558,7 @@ async function recordDriveCopy(
       { id: file.id, name: driveFile.name },
       driveFile.id,
       false,
+      placement,
     ),
   }
 }
@@ -331,11 +576,43 @@ async function recordDriveCopy(
  * recorded copy. A copy of a Drive file (`external_source`) is refused, it
  * already lives in Drive. The checks that need no Google run before the
  * token is read. Logs ids and counts only, never a name, a token or bytes.
+ *
+ * A `documentId` target is a `create_document` id, not a file id: it is
+ * resolved through the user's own `documents` row to its file, and a
+ * document whose file does not exist yet (not rendered and finalized)
+ * answers `document_not_ready`. A document id is never read as a file id,
+ * because every public id is the same encoding and would decode to another
+ * row of `files`.
+ *
+ * `convert` uploads an .xlsx, .docx or .pptx with the Google-native target
+ * type, so Drive makes a Google Sheet, Doc or Slides file of it (the Office
+ * extension leaves the name); any other type is refused before Google is
+ * called, and so is an Office file that would make Google fetch content
+ * from the internet (`checkOfficeConvertContent`:
+ * `convert_external_content`; a package it cannot check is
+ * `not_convertible`). `nextToFileId` is the Besidka file id of one of the
+ * user's Google copies: the save reads the Drive original's folder, then the
+ * folder itself, and uploads into it only when the folder is the user's own,
+ * not shared, outside any shared drive and open to new files. When the
+ * original has no single folder, sits on a shared drive, cannot be read, its
+ * folder fails that check or cannot be read, or the upload into that folder
+ * is refused, it uploads to My Drive and says so (`isPlacedNextTo: false`).
+ * Never writes into a shared folder or a shared drive.
  */
 export async function saveFileToGoogleDrive(
   input: SaveFileToDriveInput,
 ): Promise<DriveSaveResult> {
-  const file = await readOwnedFile(input.db, input.userId, input.target)
+  const resolved = await resolveFileTarget(
+    input.db,
+    input.userId,
+    input.target,
+  )
+
+  if (!resolved.ok) {
+    return failed(resolved.code)
+  }
+
+  const file = await readOwnedFile(input.db, input.userId, resolved.target)
 
   if (!file) {
     return failed('not_found')
@@ -366,6 +643,22 @@ export async function saveFileToGoogleDrive(
     return failed('too_large')
   }
 
+  const conversion = input.convert ? getDriveConversionTarget(file.type) : null
+
+  if (input.convert && !conversion) {
+    return failed('not_convertible')
+  }
+
+  let originalDriveId: string | null = null
+
+  if (input.nextToFileId) {
+    originalDriveId = await readNextToOriginal(input, input.nextToFileId)
+
+    if (!originalDriveId) {
+      return failed('next_to_not_found')
+    }
+  }
+
   const claimed = await claimSave(input, file)
 
   if (!claimed.ok) {
@@ -391,16 +684,51 @@ export async function saveFileToGoogleDrive(
       return failed('too_large')
     }
 
-    const driveName = sanitizeDriveFileName(input.name?.trim() || file.name)
+    const contentRefusal = conversion
+      ? refuseConvertContent(input, bytes, conversion)
+      : null
 
-    keepsClaim = true
+    if (contentRefusal) {
+      return failed(contentRefusal)
+    }
 
-    const created = await createDriveFile({
+    const driveName = buildDriveName(
+      sanitizeDriveFileName(input.name?.trim() || file.name),
+      conversion,
+    )
+    const parentId = originalDriveId
+      ? await readOriginalFolderId(input, token.accessToken, originalDriveId)
+      : null
+    const upload = {
       accessToken: token.accessToken,
       name: driveName,
       mediaType: file.type,
       bytes,
+      ...(conversion ? { targetMimeType: conversion.mimeType } : {}),
+    }
+
+    keepsClaim = true
+
+    let created = await createDriveFile({
+      ...upload,
+      ...(parentId ? { parentId } : {}),
     })
+    let isPlacedNextTo = parentId !== null
+
+    if (
+      !created.ok
+      && parentId
+      && classifyUploadFailure(created.status, created.reason) === 'no_access'
+    ) {
+      input.logger.set({
+        attributes: {
+          googleDriveSave: { parentRefused: true, status: created.status },
+        },
+      })
+
+      created = await createDriveFile(upload)
+      isPlacedNextTo = false
+    }
 
     if (!created.ok) {
       keepsClaim = false
@@ -415,14 +743,23 @@ export async function saveFileToGoogleDrive(
       return failed(code)
     }
 
-    const result = await recordDriveCopy(input, file, claimed.claim, {
-      id: created.driveFileId,
-      name: driveName,
-    })
+    const result = await recordDriveCopy(
+      input,
+      file,
+      claimed.claim,
+      { id: created.driveFileId, name: driveName },
+      { isConverted: conversion !== null, isPlacedNextTo },
+    )
 
     input.logger.set({
       attributes: {
-        googleDriveSave: { outcome: result.status, bytes: bytes.byteLength },
+        googleDriveSave: {
+          outcome: result.status,
+          bytes: bytes.byteLength,
+          converted: conversion !== null,
+          nextToRequested: !!input.nextToFileId,
+          placedNextTo: isPlacedNextTo,
+        },
       },
     })
 

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
+import { OFFICE_MEDIA_TYPES } from '#shared/utils/office-files'
+import { googleOfficeExports } from '../../fixtures/google/office-exports'
 import {
   createMemoryExtractionTestDb,
   seedUser,
@@ -27,6 +29,10 @@ const MEBIBYTE = 1024 * 1024
 const DOC_ID = '1DocDocDocDocDocDocDocDocDocDoc01'
 const PDF_ID = '1PdfPdfPdfPdfPdfPdfPdfPdfPdfPdf04'
 const PNG_ID = '1PngPngPngPngPngPngPngPngPngPng05'
+const DOCX_TYPE = OFFICE_MEDIA_TYPES.docx
+const OFFICE_MIME_TYPES: ReadonlySet<string> = new Set(
+  Object.values(OFFICE_MEDIA_TYPES),
+)
 const FIRST_EDIT = '2026-11-20T10:00:00.000Z'
 const SECOND_EDIT = '2026-11-21T09:30:00.000Z'
 
@@ -36,6 +42,17 @@ const mocks = vi.hoisted(() => ({
   tokenCalls: 0,
   usedBytes: 0,
   maxStorageBytes: 100 * 1024 * 1024,
+}))
+
+vi.mock('~~/server/utils/documents/renderer', () => ({
+  WORKBOOK_MAP_EXTRACT_VERSION: 2,
+  extractOfficeText: vi.fn(async () => ({
+    status: 'ready',
+    text: '# Extracted',
+    truncated: false,
+    stats: { inputBytes: 1, entries: 1, textBytes: 11, truncations: [] },
+  })),
+  rendererOffersWorkbookMap: vi.fn().mockResolvedValue(false),
 }))
 
 vi.mock('~~/server/utils/google/tokens', async (importOriginal) => {
@@ -134,12 +151,15 @@ type Handler = (event: SkillsRouteEvent) => Promise<any>
 interface FakeDriveFile {
   metadata: Record<string, unknown>
   media?: Uint8Array
-  exports?: Record<string, string>
+  exports?: Record<string, string | Uint8Array | {
+    status: number
+    reason: string
+  }>
   metadataError?: { status: number, reason: string }
 }
 
 interface FakeDriveRequest {
-  kind: 'metadata' | 'export' | 'media'
+  kind: 'metadata' | 'export' | 'officeExport' | 'media'
   fileId: string
 }
 
@@ -159,13 +179,26 @@ function createFakeDrive(files: Record<string, FakeDriveFile>) {
     }
 
     if (match[2]) {
-      requests.push({ kind: 'export', fileId: match[1]! })
+      const exportMimeType = url.searchParams.get('mimeType') ?? ''
 
-      const exported = file.exports?.[url.searchParams.get('mimeType') ?? '']
+      requests.push({
+        kind: OFFICE_MIME_TYPES.has(exportMimeType) ? 'officeExport' : 'export',
+        fileId: match[1]!,
+      })
 
-      return exported === undefined
-        ? new Response('{}', { status: 400 })
-        : new Response(exported)
+      const exported = file.exports?.[exportMimeType]
+
+      if (exported === undefined) {
+        return new Response('{}', { status: 400 })
+      }
+
+      if (typeof exported === 'object' && 'reason' in exported) {
+        return new Response(JSON.stringify({
+          error: { errors: [{ reason: exported.reason }] },
+        }), { status: exported.status })
+      }
+
+      return new Response(exported as BodyInit)
     }
 
     if (url.searchParams.get('alt') === 'media') {
@@ -326,10 +359,11 @@ describe('POST /api/v1/google/drive/files/refresh', () => {
   }
 
   beforeEach(async () => {
-    mocks.flags = new Set(['google.drive'])
+    mocks.flags = new Set(['google.drive', 'files.office'])
     mocks.logged = []
     mocks.tokenCalls = 0
     mocks.usedBytes = 0
+    mocks.maxStorageBytes = 100 * 1024 * 1024
     stored = []
     testDb = createMemoryExtractionTestDb()
     kv = createFakeConnectorKv()
@@ -487,6 +521,149 @@ describe('POST /api/v1/google/drive/files/refresh', () => {
       expect(result).toMatchObject({ status: 'updated' })
       expect(drive.ofKind('export')).toHaveLength(2)
     })
+
+    describe('a Google file copied as an Office file', () => {
+      function officeDoc(
+        exports: FakeDriveFile['exports'] = {
+          ...googleOfficeExports(),
+          'text/markdown': '# Plan\n\nBody',
+        },
+      ): Record<string, FakeDriveFile> {
+        return {
+          ...standardFiles(),
+          [DOC_ID]: { ...standardFiles()[DOC_ID]!, exports },
+        }
+      }
+
+      it('copies a changed Doc again as .docx', async () => {
+        useDrive(officeDoc())
+
+        const copy = await importCopy(DOC_ID)
+
+        editInDrive(DOC_ID, SECOND_EDIT)
+
+        const [result] = await refresh([copy.file.id])
+
+        expect(copy.file.type).toBe(DOCX_TYPE)
+        expect(result).toMatchObject({
+          status: 'updated',
+          file: { type: DOCX_TYPE, name: 'Report.docx' },
+        })
+        expect(drive.ofKind('officeExport')).toHaveLength(2)
+        expect(drive.ofKind('export')).toHaveLength(0)
+      })
+
+      it('says up to date for an unchanged Office copy without an export',
+        async () => {
+          useDrive(officeDoc())
+
+          const copy = await importCopy(DOC_ID)
+
+          drive.requests.length = 0
+
+          expect(await refresh([copy.file.id])).toEqual([
+            { id: copy.file.id, status: 'up_to_date' },
+          ])
+          expect(drive.requests).toEqual([
+            { kind: 'metadata', fileId: DOC_ID },
+          ])
+        })
+
+      it('upgrades an unchanged Markdown copy of a Doc to .docx', async () => {
+        const copy = await importCopy(DOC_ID)
+
+        expect(copy.file.type).toBe('text/markdown')
+
+        useDrive(officeDoc())
+
+        const [result] = await refresh([copy.file.id])
+
+        expect(result).toMatchObject({
+          status: 'updated',
+          file: { type: DOCX_TYPE, name: 'Report.docx' },
+        })
+        expect(result!.file.id).not.toBe(copy.file.id)
+        expect(await fileRows()).toHaveLength(2)
+      })
+
+      it('says up to date when the Office export is too large and the '
+        + 'text copy is current', async () => {
+        const copy = await importCopy(DOC_ID)
+
+        useDrive(officeDoc({
+          [DOCX_TYPE]: { status: 403, reason: 'exportSizeLimitExceeded' },
+          'text/markdown': '# Plan\n\nBody',
+        }))
+
+        expect(await refresh([copy.file.id])).toEqual([
+          { id: copy.file.id, status: 'up_to_date' },
+        ])
+        expect(await fileRows()).toHaveLength(1)
+      })
+
+      it('makes one Office export call on each refresh of an unchanged Doc '
+        + 'whose Office export always falls back', async () => {
+        const copy = await importCopy(DOC_ID)
+
+        useDrive(officeDoc({
+          [DOCX_TYPE]: { status: 403, reason: 'exportSizeLimitExceeded' },
+          'text/markdown': '# Plan\n\nBody',
+        }))
+
+        await refresh([copy.file.id])
+        await refresh([copy.file.id])
+
+        expect(drive.ofKind('officeExport')).toHaveLength(2)
+        expect(drive.ofKind('export')).toHaveLength(0)
+        expect(await fileRows()).toHaveLength(1)
+      })
+
+      it('copies a changed Doc as text when its .docx is over the storage '
+        + 'left', async () => {
+        useDrive(officeDoc())
+
+        const copy = await importCopy(DOC_ID)
+        const docxBytes = googleOfficeExports()[DOCX_TYPE]!
+
+        editInDrive(DOC_ID, SECOND_EDIT)
+        mocks.usedBytes = copy.file.size
+        mocks.maxStorageBytes = copy.file.size + docxBytes.byteLength - 1
+
+        const [result] = await refresh([copy.file.id])
+
+        expect(result).toMatchObject({
+          status: 'updated',
+          file: { type: 'text/markdown' },
+        })
+        expect(drive.ofKind('officeExport')).toHaveLength(2)
+        expect(drive.ofKind('export')).toHaveLength(1)
+      })
+    })
+
+    it('keeps an unchanged Markdown copy up to date while files.office is off',
+      async () => {
+        const copy = await importCopy(DOC_ID)
+
+        expect(copy.file.type).toBe('text/markdown')
+
+        mocks.flags.delete('files.office')
+        useDrive({
+          ...standardFiles(),
+          [DOC_ID]: {
+            ...standardFiles()[DOC_ID]!,
+            exports: {
+              ...googleOfficeExports(),
+              'text/markdown': '# Plan\n\nBody',
+            },
+          },
+        })
+
+        expect(await refresh([copy.file.id])).toEqual([
+          { id: copy.file.id, status: 'up_to_date' },
+        ])
+        expect(drive.ofKind('officeExport')).toHaveLength(0)
+        expect(await fileRows()).toHaveLength(1)
+      })
 
     it('reports a newer copy that already exists instead of copying again',
       async () => {

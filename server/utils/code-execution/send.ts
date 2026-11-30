@@ -35,6 +35,12 @@ export const CODE_EXECUTION_INSTRUCTION = [
   '10 files; other types are not saved. On Anthropic copy each file into',
   '$OUTPUT_DIR (top level only); on OpenAI save it under /mnt/data.',
   'Do not paste a file\'s whole content into the reply when it is saved.',
+  'A file reaches the user only when your reply links it by the sandbox',
+  'path the provider uses (on OpenAI sandbox:/mnt/data/<name>). It is',
+  'stored after the reply ends, so it cannot be saved to Google Drive or',
+  'handed to another tool in the same reply: link it, and tell the user',
+  'they can click Save to Google Drive on the file or ask you in their next',
+  'message.',
 ].join(' ')
 
 /**

@@ -1,5 +1,5 @@
 import {
-  GOOGLE_DRIVE_EXPORTS,
+  GOOGLE_DRIVE_TEXT_EXPORTS,
   isDriveFolder,
   isGoogleNativeMimeType,
 } from '#shared/utils/google-drive'
@@ -129,7 +129,7 @@ async function readBytes(
   context: DriveRequestContext,
 ): Promise<FoundDriveFileRead> {
   if (isGoogleNativeMimeType(metadata.mimeType)) {
-    const choice = GOOGLE_DRIVE_EXPORTS[metadata.mimeType]
+    const choice = GOOGLE_DRIVE_TEXT_EXPORTS[metadata.mimeType]
 
     if (!choice) {
       return { status: 'not_text', file: infoOf(metadata, metadata.mimeType) }

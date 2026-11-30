@@ -3,6 +3,7 @@ import { and, desc, eq, isNotNull } from 'drizzle-orm'
 import type { RequestEvent } from 'nuxt/server'
 import { isDriveFileId } from '#shared/utils/google-drive'
 import type { DriveImportFailureCode } from '#shared/utils/google-drive'
+import { isOfficeMediaType } from '#shared/utils/office-files'
 import {
   GOOGLE_DRIVE_FILE_ID_SHAPE,
   GOOGLE_DRIVE_LIST_MAX,
@@ -11,6 +12,12 @@ import {
 } from '#shared/utils/google-drive-tools'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import {
+  ensureOfficeTextState,
+  loadOfficeText,
+} from '~~/server/utils/files/office-text'
+import type { OfficeTextState } from '~~/server/utils/files/office-text'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { importDriveFiles } from '~~/server/utils/google/drive-import'
 import type { GoogleTokenSpec } from '~~/server/utils/google/tokens'
 
@@ -68,8 +75,19 @@ export type PickedDriveRead
   | { status: 'not_picked' }
   | { status: 'failed', code: DriveImportFailureCode, message: string }
 
+const OFFICE_TEXT_NOT_READY_TEXT = 'The text of this file could not be '
+  + 'read yet. Try again in a moment, or ask the user to attach the file '
+  + 'again.'
+
+const OFFICE_TEXT_TOO_LARGE_TEXT = 'The text of this file is too large to '
+  + 'read here. Tell the user to open the file in Google Drive.'
+
+const OFFICE_NO_TEXT_FAILURE_TEXT = 'This file has no text to read (it may '
+  + 'hold only images or charts).'
+
 const pickedFileColumns = {
   id: schema.files.id,
+  userId: schema.files.userId,
   name: schema.files.name,
   type: schema.files.type,
   size: schema.files.size,
@@ -77,10 +95,16 @@ const pickedFileColumns = {
   externalId: schema.files.externalId,
   externalModifiedAt: schema.files.externalModifiedAt,
   createdAt: schema.files.createdAt,
+  textStatus: schema.files.textStatus,
+  textBytes: schema.files.textBytes,
+  textVersion: schema.files.textVersion,
+  textOmittedMedia: schema.files.textOmittedMedia,
+  textOmittedCharts: schema.files.textOmittedCharts,
 }
 
 type PickedRow = {
   id: string
+  userId: number
   name: string
   type: string
   size: number
@@ -88,6 +112,11 @@ type PickedRow = {
   externalId: string | null
   externalModifiedAt: Date | null
   createdAt: Date
+  textStatus: string | null
+  textBytes: number | null
+  textVersion: number | null
+  textOmittedMedia: number | null
+  textOmittedCharts: number | null
 }
 
 function toPickedFile(row: PickedRow): PickedDriveFile | null {
@@ -182,6 +211,75 @@ async function readStoredText(
   return stored ? await stored.text() : null
 }
 
+type StoredTextRead
+  = | { status: 'ok', text: string }
+    | { status: 'missing' }
+    | { status: 'failed', message: string }
+
+async function readOfficeTextState(
+  row: PickedRow,
+  logger: LoggerLike,
+): Promise<OfficeTextState | null> {
+  try {
+    return await ensureOfficeTextState(row, logger)
+  } catch (exception) {
+    logger.set({
+      attributes: {
+        googleDriveTools: {
+          officeTextState: 'failed',
+          ...exceptionSummary(exception),
+        },
+      },
+    })
+
+    return null
+  }
+}
+
+/**
+ * The extracted text of an Office copy. The status that decides the answer
+ * is the one after the lazy extraction ran (`ensureOfficeTextState`), not
+ * the row's stored one: a copy whose text is not extracted yet is extracted
+ * here first.
+ */
+async function readOfficeText(
+  row: PickedRow,
+  logger: LoggerLike,
+): Promise<StoredTextRead> {
+  const state = await readOfficeTextState(row, logger)
+
+  if (state?.textStatus === 'empty') {
+    return { status: 'failed', message: OFFICE_NO_TEXT_FAILURE_TEXT }
+  }
+
+  const loaded = state?.textStatus === 'ready'
+    ? await loadOfficeText({ ...row, ...state }, logger)
+    : null
+
+  if (!loaded) {
+    return { status: 'failed', message: OFFICE_TEXT_NOT_READY_TEXT }
+  }
+
+  if (loaded.textBytes > GOOGLE_DRIVE_READ_SOURCE_MAX_BYTES) {
+    return { status: 'failed', message: OFFICE_TEXT_TOO_LARGE_TEXT }
+  }
+
+  return { status: 'ok', text: loaded.text }
+}
+
+async function readCopyText(
+  row: PickedRow,
+  logger: LoggerLike,
+): Promise<StoredTextRead> {
+  if (isOfficeMediaType(row.type)) {
+    return await readOfficeText(row, logger)
+  }
+
+  const text = await readStoredText(row.storageKey, row.size)
+
+  return text === null ? { status: 'missing' } : { status: 'ok', text }
+}
+
 export interface PickedDriveSendState {
   refreshedCopyByDriveId: Map<string, string>
 }
@@ -194,7 +292,12 @@ export function createPickedDriveSendState(): PickedDriveSendState {
  * Reads one file the user picked, by the id of one of their own copies (the
  * id the list or an earlier read returned). An id that is not one of the
  * user's Google copies, or has the wrong shape, is refused before any call
- * to Google. A binary file answers `not_text` without a call.
+ * to Google. A file that is neither text nor an Office file answers
+ * `not_text` without a call. A Google Sheet, Doc or Slides file is copied as
+ * .xlsx, .docx or .pptx (a text copy when the export is not possible), and
+ * an Office copy is read as the text Besidka extracted from it, paged like
+ * stored text; which kind the page comes from is decided by the copy that is
+ * current after the refresh.
  *
  * The first page (`offset` 0) makes the copy current through the same
  * import the Picker uses (an unchanged original is one metadata call, a
@@ -226,7 +329,7 @@ export async function readPickedDriveFile(input: {
     return { status: 'not_picked' }
   }
 
-  if (!isGoogleDriveTextMediaType(row.type)) {
+  if (!isOfficeMediaType(row.type) && !isGoogleDriveTextMediaType(row.type)) {
     return { status: 'not_text', file: picked }
   }
 
@@ -281,9 +384,13 @@ export async function readPickedDriveFile(input: {
     }
   }
 
-  const text = await readStoredText(current.storageKey, current.size)
+  const read = await readCopyText(current, input.logger)
 
-  if (text === null) {
+  if (read.status === 'failed') {
+    return { status: 'failed', code: 'failed', message: read.message }
+  }
+
+  if (read.status === 'missing') {
     return {
       status: 'failed',
       code: 'failed',
@@ -297,7 +404,7 @@ export async function readPickedDriveFile(input: {
   return {
     status: 'ok',
     file: toPickedFile(current) ?? picked,
-    text,
+    text: read.text,
     staleCause,
   }
 }

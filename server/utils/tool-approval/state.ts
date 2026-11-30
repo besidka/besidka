@@ -30,11 +30,16 @@ export type ApprovalCounterName = keyof ApprovalCounters
  * and past-chat excerpts preset into the prompt (rule 3, cross-source);
  * `toolReadSources` holds only the sources a tool call read during the
  * turn, which is what withholds the provider's own web search.
+ * `googleToolContent` says a Google tool returned content into the turn
+ * (earlier in the chat, or a call cleared to run in it), which withholds
+ * Run code; `google` taint alone, from Drive copies the user attached, does
+ * not.
  */
 export interface ApprovalState {
   taint: Set<ToolApprovalTaintKind>
   readSources: Set<string>
   toolReadSources: Set<string>
+  googleToolContent: boolean
   counters: ApprovalCounters
 }
 
@@ -42,6 +47,7 @@ export interface SerializedApprovalState {
   taint: ToolApprovalTaintKind[]
   readSources: string[]
   toolReadSources: string[]
+  googleToolContent: boolean
   counters: ApprovalCounters
 }
 
@@ -78,6 +84,7 @@ export const serializedApprovalStateSchema = z.object({
   toolReadSources: z.array(
     z.string().min(1).max(TOOL_APPROVAL_READ_SOURCE_MAX_LENGTH),
   ).max(TOOL_APPROVAL_READ_SOURCES_MAX).default([]),
+  googleToolContent: z.boolean().optional(),
   counters: z.object({
     rounds: counterSchema,
     steps: counterSchema,
@@ -91,6 +98,7 @@ export function createApprovalState(): ApprovalState {
     taint: new Set(),
     readSources: new Set(),
     toolReadSources: new Set(),
+    googleToolContent: false,
     counters: {
       rounds: 0,
       steps: 0,
@@ -196,6 +204,16 @@ export function recordToolRead(
 }
 
 /**
+ * Records that a Google tool returned content into the turn, so Run code
+ * stays withheld for the rest of it. Sticky: nothing clears it.
+ */
+export function recordGoogleToolContent(state: ApprovalState): ApprovalState {
+  state.googleToolContent = true
+
+  return state
+}
+
+/**
  * Throws on an amount that is not a non-negative integer: a `NaN` counter
  * would make every `>=` cap check false. Counters stop at the cap, so a
  * serialized state always passes the schema again.
@@ -247,13 +265,16 @@ export function serializeApprovalState(
     }),
     readSources: [...state.readSources].sort(),
     toolReadSources: [...state.toolReadSources].sort(),
+    googleToolContent: state.googleToolContent,
     counters: { ...state.counters },
   }
 }
 
 /**
  * Restores a state written by `serializeApprovalState`. An unknown taint
- * kind is read as the strictest known kind (`toKnownTaintKind`). A value
+ * kind is read as the strictest known kind (`toKnownTaintKind`). A record
+ * from before `googleToolContent` existed reads it from its `google` taint,
+ * the rule it was written under, so it keeps Run code withheld. A value
  * that does not match the schema returns `{ ok: false }`. For a
  * continuation that is a hard refusal: it must never start from a fresh,
  * empty state, because that would drop the taint and the reads of the
@@ -274,6 +295,8 @@ export function deserializeApprovalState(
       taint: new Set(parsed.data.taint),
       readSources: new Set(parsed.data.readSources),
       toolReadSources: new Set(parsed.data.toolReadSources),
+      googleToolContent: parsed.data.googleToolContent
+        ?? parsed.data.taint.includes('google'),
       counters: { ...parsed.data.counters },
     },
   }
