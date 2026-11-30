@@ -51,6 +51,14 @@ not change. `tests/unit/config/wrangler-vars.spec.ts` fails on any non-string
 var. The legal notice sweep stays off: `"false"` resolves to `false` against
 its `false` default.
 
+PR previews always deploy with main's `wrangler.jsonc`
+(`preview-deploy.yml`), so the first #1160 preview failed Cloudflare's
+startup validation (error 10021, the same `trim` crash) although its own
+file was already fixed. The quoting therefore landed on main first, in its
+own PR (#1196), which changes nothing on 4.6.4: Nitro 2.13.6 reads env
+values through `destr`, which turns `"true"` and `"100"` into the same
+boolean and number the JSON vars gave.
+
 The upstream coercion has no `typeof` guard for non-string values. If Nuxt
 adds one, keep the vars as strings anyway: it is the form wrangler secrets,
 `.dev.vars` and preview base-config vars already use.
