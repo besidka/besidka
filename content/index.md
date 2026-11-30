@@ -309,7 +309,21 @@ faqs:
   - question: Can I choose how deep web search goes?
     answer: Yes, with your own Exa key. You pick a search level for each message in the web search menu of the chat input, and the price shows next to every level. Lite costs $4 per 1,000 searches and is the fastest, Auto costs $7 per 1,000 and is the default, and Deep costs $12 per 1,000, searches in several steps and is slower. Exa bills your own key, and the info menu of each answer shows what its search cost.
   - question: Can Besidka generate images and documents?
-    answer: Yes for images. Select Create image with a supported OpenAI, Google or xAI chat model, and Besidka generates one image per request. The image is stored privately in your file library, counts toward your storage quota, and remains available to download. Besidka does not generate PDF, PPTX, or XLSX files yet.
+    answer: Yes to both. For images, select Create image with a supported OpenAI, Google or xAI chat model, and Besidka generates one image per request. For documents, ask a chat for a report, a spreadsheet or a slide deck, and the model builds a PDF, Word, Excel or PowerPoint file that you can preview in the chat and download. Images and documents are stored privately in your file library, count toward your storage quota and stay available to download. You can also attach Word, Excel and PowerPoint files, and the model reads the text in them.
+  - question: What are artifacts?
+    answer: Artifacts are interactive pages and small apps that a model builds in a chat, such as a quiz, a chart, a calculator or a diagram. One opens in a side panel next to the chat, with a Preview tab and a Code tab, and every change is kept as a version. It runs in a sandbox that is separate from Besidka, and it works with any model you have a key for.
+  - question: Can a model run code?
+    answer: Yes, with Claude, GPT and Gemini models on your own key. Run code uses your AI provider's own sandbox, so the model can calculate, read a file or make a chart or a file. It is opt-in in Labs and stays off until you switch it on, because your provider may bill the sandbox time to your key. It is not offered in a chat that holds Google data.
+  - question: What are connectors?
+    answer: A connector links your chats to a remote MCP server, so the model can use that server's tools. You can add your own server or pick one from the directory, and servers that need a sign-in use OAuth. Every connector tool starts at ask. Besidka shows an approval card with what the tool will do before the call runs, and you can set a tool to always allow or to block.
+  - question: Can Besidka use my Google Drive, Gmail and Calendar?
+    answer: Only if you switch it on in Labs. With Besidka's own Google client you pick files in Google's file picker, and Besidka reads only those files, never the rest of your Drive. For Gmail, Calendar and a search of your whole Drive, you connect your own Google client, a free Google Cloud project that takes about ten minutes to set up ([video guide](/guides/google-oauth-client)). Besidka can then search and read your mail, create drafts, list your events and add an event without guests. It never sends an email and never invites anyone. Google content goes only to AI providers whose terms say they do not train on API data, and you can disconnect at any time. [The Privacy Policy](/privacy-policy#google-drive-gmail-and-calendar) lists everything.
+  - question: What are skills and slash commands?
+    answer: A skill is a set of instructions, with optional reference files, that a model loads when it needs them. It follows the open Agent Skills format and works on any model. Write one in Besidka, start from a template, or import an archive, pasted text or a GitHub link. An imported skill stays off until you review it. Type / in the chat input to run a skill as a command.
+  - question: Can I see what a chat made and used?
+    answer: Yes. In an open chat, the Chat button in the navigation pill opens a side panel with what the chat made (files, documents and artifacts), what you gave it, and which memory, web sources, connectors and skills it used. The same panel shows the chat's total cost and has the Branch and Share buttons.
+  - question: What is Labs?
+    answer: Labs is a tab in your profile where you switch on features that run on your own keys or are still being tested, such as Run code, Google Drive, Gmail and Calendar. They stay off until you turn them on, and you can turn them off again at any time. Labs features may change or be removed. Labs is not a paid plan, and Besidka stays free.
   - question: Do you store my API keys?
     answer: Your keys are stored encrypted in Cloudflare D1, isolated per account behind Better Auth session guards. They are never logged, and a key is sent to no one but the company that issued it, when Besidka calls it for you. You can delete them from your profile at any time.
   - question: Can I self-host this?
@@ -350,7 +364,7 @@ features:
     body: Generate one image at a time with supported OpenAI, Google and xAI models. Besidka saves each result privately in your file library so you can preview and download it.
   - icon: lucide:paperclip
     title: File attachments
-    body: Send images and PDFs. Files are stored in Besidka's Cloudflare R2 storage under your account's quota, or in your own bucket if you self-host, and can be reused across different chats.
+    body: Send images, PDFs and Word, Excel and PowerPoint files. Files are stored in Besidka's Cloudflare R2 storage under your account's quota, or in your own bucket if you self-host, and can be reused across different chats.
   - icon: lucide:git-branch
     title: Chat branching
     body: Fork any conversation mid-thread to explore a different direction without losing the original.
@@ -360,6 +374,33 @@ features:
   - icon: lucide:folder-kanban
     title: Projects
     body: Group related chats under a project with shared instructions, files, notes and memory so every conversation has context.
+  - icon: lucide:app-window
+    title: Artifacts
+    body: Ask for a quiz, a chart, a diagram or a small app and it opens next to the chat, with a Preview tab, the code and every version. It runs in a sandbox, on any model you have a key for.
+  - icon: lucide:file-text
+    title: PDF, Word, Excel and PowerPoint
+    body: Ask for a report, a spreadsheet or a slide deck and get a file you can preview in the chat and download. Attach Word, Excel and PowerPoint files too, and the model reads their text.
+  - icon: lucide:square-terminal
+    title: Run code
+    body: Let a Claude, GPT or Gemini model run code in your provider's own sandbox to calculate, read a file or make a chart. It uses your key, so your provider may bill the sandbox time. Opt-in in Labs.
+  - icon: lucide:plug
+    title: Connectors
+    body: Connect your own remote MCP servers, or pick one from the directory, and let the model use their tools in a chat. Servers that need a sign-in use OAuth.
+  - icon: lucide:shield-check
+    title: Approval for every change
+    body: Every connector tool starts at ask. You approve a call before it runs, and you choose which tools to always allow or block. The approval card shows what the tool will do.
+  - icon: google-brand:drive
+    title: Google Drive
+    body: Pick files from Google Drive in the + menu. Besidka reads only the files you pick, never the rest of your Drive, and keeps a copy in your file library. Opt-in in Labs.
+  - icon: lucide:mail-search
+    title: Gmail and Calendar
+    body: With your own Google client, the model can search and read Gmail, write drafts that Besidka never sends, check your calendar and add an event without guests. Opt-in in Labs.
+  - icon: lucide:wand-sparkles
+    title: Skills and slash commands
+    body: Save reusable instructions as Agent Skills, start from a template or import one, and any model loads them when it needs them. Type / in the chat input to run a skill as a command.
+  - icon: lucide:panel-right
+    title: Chat context panel
+    body: "One side panel shows what a chat made and used: its files and artifacts, what you gave it, and the memory, web sources, connectors and skills it used. Branch, share and see the chat's cost there too."
   - icon: lucide:telescope
     title: Deep research
     body: Kick off an autonomous agent that browses the web, cross-checks sources, and writes a cited report while you do something else. Runs on your own key for roughly $1 to $10 per task, with a push notification when it's done.
