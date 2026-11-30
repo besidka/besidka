@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import timesheetRuns from '../../fixtures/code-execution/openai-timesheet-runs.json'
 import {
   CODE_STEP_FILE_NAME_MAX_LENGTH,
   CODE_STEP_SCAN_LINE_MAX_CHARS,
@@ -87,8 +88,8 @@ describe('getCodeStepTitle', () => {
     [
       'a zip inspection of a workbook',
       'import zipfile\nz = zipfile.ZipFile("book.xlsx")\nprint(z.namelist())',
-      'Inspected the file structure',
-      'Inspecting the file structure',
+      'Inspected the spreadsheet\'s structure',
+      'Inspecting the spreadsheet\'s structure',
     ],
     [
       'a plain calculation',
@@ -162,6 +163,228 @@ describe('getCodeStepTitle', () => {
 
     expect(titles(code).done)
       .toBe('Read spreadsheet <img src=x onerror=alert(1)>.csv')
+  })
+})
+
+describe('getCodeStepTitle intent comment', () => {
+  function done(code: string, language: 'python' | 'bash' = 'python') {
+    return getCodeStepTitle(code, language, 'done')
+  }
+
+  it('uses a leading comment as the title in every tense', () => {
+    const code = '# patch the totals row\nimport zipfile\nz = zipfile.ZipFile(p)'
+
+    expect(titles(code)).toEqual({
+      done: 'Patch the totals row',
+      pending: 'Patch the totals row',
+    })
+    expect(getCodeStepTitle(code, 'python', 'failed'))
+      .toBe('Failed: Patch the totals row')
+  })
+
+  it('skips shebangs, encoding lines, noqa and separators', () => {
+    const code = [
+      '#!/usr/bin/env python3',
+      '# -*- coding: utf-8 -*-',
+      '# noqa: E501',
+      '# ==========',
+      '',
+      '# Total the hours per project.',
+      'print(1)',
+    ].join('\n')
+
+    expect(done(code)).toBe('Total the hours per project')
+  })
+
+  it('ignores a comment that is too short or has no letters', () => {
+    expect(done('# a\nimport math\nprint(math.pi)')).toBe('Calculated')
+    expect(done('# 12345\nimport math\nprint(math.pi)')).toBe('Calculated')
+  })
+
+  it('ignores a comment over 80 characters', () => {
+    const code = `# ${'word '.repeat(17)}\nimport math\nprint(math.pi)`
+
+    expect(done(code)).toBe('Calculated')
+  })
+
+  it('ignores a comment that is not at the top of the code', () => {
+    const code = 'import math\n# Add them up\nprint(math.pi)'
+
+    expect(done(code)).toBe('Calculated')
+  })
+
+  it('cuts a long comment at 60 characters', () => {
+    const title = done(`# ${'abcdefghi '.repeat(7)}\nprint(1)`)
+
+    expect(title.endsWith('…')).toBe(true)
+    expect(title.length).toBeLessThanOrEqual(61)
+  })
+
+  it('reads a bash comment but not text', () => {
+    expect(done('# list the inputs\nls $INPUT', 'bash'))
+      .toBe('List the inputs')
+    expect(getCodeStepTitle('# note\nx', 'text', 'done')).toBe('Ran code')
+  })
+})
+
+describe('getCodeStepTitle for the artifact tool', () => {
+  const openCode = [
+    'from artifact_tool import Blob, SpreadsheetFile',
+    'wb = SpreadsheetFile.import_xlsx(Blob.load("/mnt/data/plan.xlsx"))',
+  ].join('\n')
+
+  it('says opened for an import and read for an inspect', () => {
+    expect(titles(openCode)).toEqual({
+      done: 'Opened spreadsheet plan.xlsx',
+      pending: 'Opening spreadsheet plan.xlsx',
+    })
+    expect(titles('wb = SpreadsheetFile.load(p)\nwb.inspect({})\n'
+      + 'x = "/mnt/data/plan.xlsx"').done)
+      .toBe('Read spreadsheet plan.xlsx')
+  })
+
+  it('says saved for an export and edited for an import then export', () => {
+    const save = 'wb = SpreadsheetFile(new)\n'
+      + 'wb.export_xlsx("/mnt/data/out.xlsx")'
+
+    expect(titles(save).done).toBe('Saved spreadsheet out.xlsx')
+    expect(titles(`${openCode}\nwb.export_xlsx("/mnt/data/out.xlsx")`).done)
+      .toBe('Edited spreadsheet out.xlsx')
+  })
+
+  it('handles documents and presentations by family name', () => {
+    expect(titles('d = DocumentFile.import_docx(Blob.load("a.docx"))').done)
+      .toBe('Opened document a.docx')
+    expect(titles('p = PresentationFile(x)\np.to_pptx("deck.pptx")').done)
+      .toBe('Saved presentation deck.pptx')
+  })
+
+  it('names the failed tense', () => {
+    expect(getCodeStepTitle(openCode, 'python', 'failed'))
+      .toBe('Tried to open spreadsheet plan.xlsx')
+  })
+})
+
+describe('getCodeStepTitle for Office file internals', () => {
+  it.each([
+    ['a spreadsheet part', 'z.read(\'xl/workbook.xml\')', 'spreadsheet'],
+    ['a document part', 'z.read("word/document.xml")', 'document'],
+    ['a presentation part', 'z.read(\'ppt/slides/slide1.xml\')', 'presentation'],
+  ])('inspects the structure from %s', (_name, code, noun) => {
+    expect(titles(code)).toEqual({
+      done: `Inspected the ${noun}'s structure`,
+      pending: `Inspecting the ${noun}'s structure`,
+    })
+  })
+
+  it('inspects a zip of a named workbook and a bare zip listing', () => {
+    expect(titles('z = zipfile.ZipFile("/mnt/data/a.xlsx")').done)
+      .toBe('Inspected the spreadsheet\'s structure')
+    expect(titles('z = zipfile.ZipFile(path)\nz.namelist()').done)
+      .toBe('Inspected the file\'s structure')
+  })
+
+  it('keeps an ordinary zip out of the Office rules', () => {
+    expect(titles('import zipfile\nz = zipfile.ZipFile("backup.zip")').done)
+      .toBe('Ran Python')
+  })
+
+  it('says edited with the output file name when it writes', () => {
+    const code = [
+      'out = "/mnt/data/plan_fixed.xlsx"',
+      'files = {n: zin.read(n) for n in zin.namelist()}',
+      'files["xl/worksheets/sheet1.xml"] = b"<x/>"',
+      'with zipfile.ZipFile(out, "w") as zout:',
+      '    zout.writestr("a", b"b")',
+    ].join('\n')
+
+    expect(titles(code)).toEqual({
+      done: 'Edited spreadsheet plan_fixed.xlsx',
+      pending: 'Editing spreadsheet plan_fixed.xlsx',
+    })
+    expect(getCodeStepTitle(code, 'python', 'failed'))
+      .toBe('Tried to edit spreadsheet plan_fixed.xlsx')
+  })
+
+  it('says "a spreadsheet" when the output path is a variable', () => {
+    const code = 'x = z.read("xl/a.xml")\nzipfile.ZipFile(out, "w")'
+
+    expect(titles(code).done).toBe('Edited a spreadsheet')
+  })
+
+  it('does not show a wildcard as a file name', () => {
+    expect(titles('p = glob("/mnt/data/*2026.xlsx")[0]\n'
+      + 'z = zipfile.ZipFile(p)').done)
+      .toBe('Inspected the spreadsheet\'s structure')
+  })
+
+  it('checks the output with testzip or a re-read', () => {
+    const verify = 'with zipfile.ZipFile(out) as zf:\n'
+      + '    zf.testzip()\n    zf.read("xl/a.xml")'
+
+    expect(titles(verify)).toEqual({
+      done: 'Checked the spreadsheet',
+      pending: 'Checking the spreadsheet',
+    })
+    expect(titles('from openpyxl import load_workbook\n'
+      + 'out = "/mnt/data/final.xlsx"\nwb = load_workbook(out)').done)
+      .toBe('Checked spreadsheet final.xlsx')
+    expect(titles('zf.testzip()').done).toBe('Checked the file')
+    expect(getCodeStepTitle(verify, 'python', 'failed'))
+      .toBe('Tried to check the spreadsheet')
+  })
+})
+
+describe('getCodeStepTitle for the sandbox instructions', () => {
+  it('reads the skills directory listing and files', () => {
+    expect(titles('import os\nos.listdir(\'/home/oai/skills\')').done)
+      .toBe('Read the sandbox\'s instructions')
+    expect(titles('os.listdir("/home/oai/skills/spreadsheets")').done)
+      .toBe('Read the sandbox\'s instructions')
+  })
+})
+
+describe('getCodeStepTitle on a real OpenAI timesheet run', () => {
+  const expectedTitles = [
+    'Looked at the attached files',
+    'Read the sandbox\'s instructions',
+    'Read the sandbox\'s instructions',
+    'Read the sandbox\'s instructions',
+    'Read the sandbox\'s instructions',
+    'Read the sandbox\'s instructions',
+    'Opened spreadsheet Demo_timesheet_2026-11.xlsx',
+    'Inspected the file\'s structure',
+    'Inspected the spreadsheet\'s structure',
+    'Inspected the spreadsheet\'s structure',
+    'Inspected the spreadsheet\'s structure',
+    'Inspected the spreadsheet\'s structure',
+    'Inspected the spreadsheet\'s structure',
+    'Inspected the spreadsheet\'s structure',
+    'Edited spreadsheet Demo_timesheet_2026-11_fixed.xlsx',
+    'Patch summary formula cached values to the values implied by…',
+    'Checked the spreadsheet',
+  ]
+
+  it('has one expected title per run', () => {
+    expect(expectedTitles).toHaveLength(timesheetRuns.length)
+  })
+
+  it('names every run by what it does', () => {
+    const actual = timesheetRuns.map((code) => {
+      return getCodeStepTitle(code, 'python', 'done')
+    })
+
+    expect(actual).toEqual(expectedTitles)
+  })
+
+  it('leaves at most one run on a generic title', () => {
+    const generic = timesheetRuns.filter((code) => {
+      return /^(?:Ran Python|Calculated)$/.test(
+        getCodeStepTitle(code, 'python', 'done'),
+      )
+    })
+
+    expect(generic.length).toBeLessThanOrEqual(1)
   })
 })
 
