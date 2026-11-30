@@ -145,10 +145,10 @@ describe('wrangler.jsonc previews block', () => {
     const turnstileSiteKey = 'NUXT_PUBLIC_TURNSTILE_SITE_KEY'
     const turnstileEnforced = 'NUXT_TURNSTILE_ENFORCED'
 
-    expect(production.vars[turnstileEnforced]).toBe(true)
+    expect(production.vars[turnstileEnforced]).toBe('true')
     expect(production.vars[turnstileSiteKey]).toMatch(/^0x[\w-]+$/)
     expect(previews.vars[turnstileSiteKey]).toBe('')
-    expect(previews.vars[turnstileEnforced]).toBe(false)
+    expect(previews.vars[turnstileEnforced]).toBe('false')
   })
 
   it('keeps the Cloudflare Web Analytics beacon off outside production',

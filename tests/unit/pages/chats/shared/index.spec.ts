@@ -8,6 +8,7 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SharedArtifactSummary } from '../../../../../shared/utils/artifacts'
 import SharedPage from '../../../../../app/pages/chats/shared/index.vue'
+import { withRouteDefaults } from '../../../../setup/helpers/mock-route'
 
 const mocks = vi.hoisted(() => ({
   useSharedChats: vi.fn(),
@@ -27,7 +28,7 @@ mockNuxtImport('useSharedArtifacts', () => mocks.useSharedArtifacts)
 mockNuxtImport('useConfirm', () => mocks.confirm)
 
 mockNuxtImport('useRoute', () => {
-  return () => mockRoute
+  return () => withRouteDefaults(mockRoute)
 })
 
 mockNuxtImport('useRouter', (original) => {

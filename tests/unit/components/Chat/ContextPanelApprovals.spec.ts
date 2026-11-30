@@ -158,7 +158,7 @@ describe('Chat/ContextPanelApprovals', () => {
       )
 
       expect(row.text()).toContain('Besidka · Always allowed, in every chat')
-      expect(manage.attributes('to'))
+      expect(manage.attributes('href'))
         .toBe('/profile/labs?panel=besidka-tool-permissions')
       expect(row.find('[data-testid="chat-context-approval-remove"]')
         .exists()).toBe(false)
@@ -179,7 +179,7 @@ describe('Chat/ContextPanelApprovals', () => {
 
       expect(wrapper.get(
         '[data-testid="chat-context-approval-manage-besidka"]',
-      ).attributes('to'))
+      ).attributes('href'))
         .toBe('/chats/connectors?panel=besidka-tool-permissions')
     })
 
@@ -203,7 +203,7 @@ describe('Chat/ContextPanelApprovals', () => {
 
       expect(row.text()).toContain('Google · Always allowed, in every chat')
       expect(row.get('[data-testid="chat-context-approval-manage-google"]')
-        .attributes('to')).toBe(path)
+        .attributes('href')).toBe(path)
       expect(row.find('[data-testid="chat-context-approval-remove"]')
         .exists()).toBe(false)
       expect(row.find('[data-testid="chat-context-approval-manage-besidka"]')

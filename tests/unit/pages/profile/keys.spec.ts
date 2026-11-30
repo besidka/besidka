@@ -3,6 +3,7 @@ import { enableAutoUnmount } from '@vue/test-utils'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import KeysPage from '../../../../app/pages/profile/keys.vue'
+import { withRouteDefaults } from '../../../setup/helpers/mock-route'
 
 const mocks = vi.hoisted(() => ({
   providers: [] as Array<{ id: string, models: [] }>,
@@ -121,7 +122,7 @@ const mockRoute = reactive<{ query: Record<string, unknown> }>({
 })
 
 mockNuxtImport('useRoute', () => {
-  return () => mockRoute
+  return () => withRouteDefaults(mockRoute)
 })
 
 function stubs() {

@@ -206,6 +206,38 @@ const guardMdcSlotTransformForVapor = defineNuxtModule({
   },
 })
 
+const UNTYPED_CONTENT_PICK_EXPORT
+  = 'const pickExport = (mod, exportName, componentName, path) => {'
+const TYPED_CONTENT_PICK_EXPORT = 'const pickExport = ('
+  + 'mod: Record<string, unknown> | undefined, exportName: string, '
+  + 'componentName: string, path: string) => {'
+
+const typeNuxtContentComponentsTemplate = defineNuxtModule({
+  meta: { name: 'type-nuxt-content-components-template' },
+  setup(_options, nuxt) {
+    nuxt.hook('modules:done', () => {
+      const template = nuxt.options.build.templates.find((entry) => {
+        return entry.filename === 'content/components.ts'
+      })
+
+      if (!template?.getContents) {
+        return
+      }
+
+      const getContents = template.getContents
+
+      template.getContents = async (data) => {
+        const contents = await getContents(data)
+
+        return contents.replace(
+          UNTYPED_CONTENT_PICK_EXPORT,
+          TYPED_CONTENT_PICK_EXPORT,
+        )
+      }
+    })
+  },
+})
+
 const externalizeComponentsImportInDependencyScan = {
   name: 'externalize-components-import-in-dependency-scan',
   resolveId(id: string) {
@@ -272,6 +304,7 @@ const videoJsElements = new Set([
 
 const modules = [
   '@nuxt/content',
+  typeNuxtContentComponentsTemplate,
   '@nuxt/fonts',
   'nuxt-studio',
   '@nuxt/eslint',

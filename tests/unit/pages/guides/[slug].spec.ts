@@ -6,6 +6,7 @@ import {
 import { reactive } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GuidePage from '../../../../app/pages/guides/[slug].vue'
+import { withRouteDefaults } from '../../../setup/helpers/mock-route'
 
 const mocks = vi.hoisted(() => ({
   guide: null as Record<string, unknown> | null,
@@ -44,7 +45,7 @@ const mockRoute = reactive<{
 })
 
 mockNuxtImport('useRoute', () => {
-  return () => mockRoute
+  return () => withRouteDefaults(mockRoute)
 })
 
 const GUIDE = {

@@ -3,6 +3,7 @@ import { reactive } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as messagesComposable from '../../../../app/composables/messages'
 import SigninPage from '../../../../app/pages/(auth)/signin.vue'
+import { withRouteDefaults } from '../../../setup/helpers/mock-route'
 
 const mocks = vi.hoisted(() => ({
   turnstileSiteKey: '',
@@ -55,7 +56,7 @@ const mockRoute = reactive<{
 })
 
 mockNuxtImport('useRoute', () => {
-  return () => mockRoute
+  return () => withRouteDefaults(mockRoute)
 })
 
 mockNuxtImport('navigateTo', () => mocks.navigateTo)
