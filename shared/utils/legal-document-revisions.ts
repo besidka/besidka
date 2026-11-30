@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'dc819520454b25c6d212d3dedaed77e2d40dbe73ae33ed3e5f142a71e2915cc0',
+    hash: '0cd6489ff2ce651fd315ebbd24f71f062b9a33ccc7b86bbcab52050b58051904',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -107,12 +107,17 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'by the last bullet of 2026-12-google-connectors-skills. Office '
       + 'files you attach (text read by the document Worker, a stored text '
       + 'copy, text only to the provider) and the built-in commands /cost, '
-      + '/stats and /debug describe features already live, in existing '
-      + 'purposes and with no new recipient, so they are judged minor under '
-      + 'the checklist and are not named by a notice.',
+      + '/stats and /debug describe features whose code is shipped behind '
+      + 'flags, in existing purposes and with no new recipient or '
+      + 'retention beyond the file\'s own, so they are judged minor under '
+      + 'the checklist and are not named by a notice. REVIEW FLAG: the '
+      + 'summary of 2026-12-google-connectors-skills says the Besidka tools '
+      + '"read or change" data, while the text also covers deleting, public '
+      + 'artifact links and Always allow on them; whether the summary '
+      + 'understates them is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: '272dc1fcc839747bfff7affea4b0b4ce00575e32569b39619e67b59996a2107a',
+    hash: '1341ac22f9341d8d0cf056e79cdad93b7ae1630c0972c1fa0be17389a09e90a6',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Contact: support@besidka.com for help with the app, with a link '
