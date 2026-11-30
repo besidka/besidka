@@ -27,7 +27,10 @@ group and the fixes the upgrade forces.
 **Symptom.** Every e2e shard failed before the first test: `wrangler dev`
 logged `Uncaught TypeError: a61.trim is not a function at coerce ->
 applyObject -> applyRuntimeConfigSchema` and the Workers runtime did not
-start. A deploy would have taken production down the same way.
+start. A production deploy would most likely have been rejected by
+Cloudflare's startup validation (error 10021, as the first #1160 preview
+was), leaving the previous version live. Whether that validation runs with
+the production secrets in place was not verified.
 
 **Cause.** Nuxt 4.7 validates and coerces runtime config at runtime
 ([nuxt/nuxt#36905](https://github.com/nuxt/nuxt/pull/36905)). With
@@ -78,8 +81,13 @@ adds one, keep the vars as strings anyway: it is the form wrangler secrets,
   even when the preview starts. When adding a secret or var for a number or
   boolean key, set a value that parses as that type.
 - The runtime config is resolved again for every request that calls
-  `useRuntimeConfig(event)` (a clone plus the schema pass). No measurable
-  effect was seen, but keep it in mind for hot paths.
+  `useRuntimeConfig(event)` (a clone plus the schema pass). The per-request
+  cost was not measured; keep it in mind for hot paths.
+- Worker startup is unaffected: `wrangler check startup` on the final build
+  (Nuxt 4.7.0 with Vue rc.17) gave 297, 238 and 215 ms of active time
+  (median 238 ms; total minus idle), in line with the 225 to 279 ms in
+  `docs/worker-startup.md`. The schema functions do not show up in the
+  profile.
 
 ## Template `NuxtLink` renders without a component instance
 
