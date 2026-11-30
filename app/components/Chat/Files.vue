@@ -68,7 +68,7 @@
           >
         </button>
         <div
-          v-if="file.links && !failedUrls[file.links.openUrl]"
+          v-if="isActionsVisible(file)"
           class="absolute z-30 top-2 right-2 flex gap-1"
           :class="{
             [
@@ -77,47 +77,61 @@
             ]: $device.isDesktop,
           }"
         >
-          <button
-            v-if="isImageFile(file.mediaType)"
-            type="button"
-            data-testid="chat-file-open"
-            class="btn btn-circle btn-xs btn-soft"
-            :aria-label="`Preview ${file.filename || 'file'}`"
-            title="Preview"
-            @click="openImagePreview(file)"
-          >
-            <Icon name="lucide:maximize-2" size="12" />
-          </button>
+          <template v-if="file.links && !failedUrls[file.links.openUrl]">
+            <button
+              v-if="isImageFile(file.mediaType)"
+              type="button"
+              data-testid="chat-file-open"
+              class="btn btn-circle btn-xs btn-soft"
+              :aria-label="`Preview ${file.filename || 'file'}`"
+              title="Preview"
+              @click="openImagePreview(file)"
+            >
+              <Icon name="lucide:maximize-2" size="12" />
+            </button>
+            <a
+              v-else
+              :href="file.links.openUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="chat-file-open"
+              class="btn btn-circle btn-xs btn-soft"
+              :aria-label="`Open ${file.filename || 'file'}`"
+              title="Open"
+            >
+              <Icon name="lucide:external-link" size="12" />
+            </a>
+            <a
+              :href="file.links.downloadUrl"
+              data-testid="chat-file-download"
+              class="btn btn-circle btn-xs btn-soft"
+              :aria-label="`Download ${file.filename || 'file'}`"
+              title="Download"
+              @click="onDownloadClick($event, {
+                url: file.links.downloadUrl,
+                fileName: file.filename || 'file',
+              })"
+            >
+              <Icon name="lucide:download" size="12" />
+            </a>
+            <ChatSaveToGoogleDrive
+              v-if="canSaveToDrive && message.role === 'assistant'"
+              :storage-key="file.links.storageKey"
+              :file-name="file.filename || 'file'"
+            />
+          </template>
           <a
-            v-else
-            :href="file.links.openUrl"
+            v-if="file.driveLink"
+            :href="file.driveLink"
             target="_blank"
             rel="noopener noreferrer"
-            data-testid="chat-file-open"
+            data-testid="chat-file-drive-link"
             class="btn btn-circle btn-xs btn-soft"
-            :aria-label="`Open ${file.filename || 'file'}`"
-            title="Open"
+            :aria-label="getDriveLinkLabel(file)"
+            :title="`Open in ${GOOGLE_DRIVE_BRAND_NAME}`"
           >
-            <Icon name="lucide:external-link" size="12" />
+            <Icon :name="GOOGLE_DRIVE_ICON" size="12" aria-hidden="true" />
           </a>
-          <a
-            :href="file.links.downloadUrl"
-            data-testid="chat-file-download"
-            class="btn btn-circle btn-xs btn-soft"
-            :aria-label="`Download ${file.filename || 'file'}`"
-            title="Download"
-            @click="onDownloadClick($event, {
-              url: file.links.downloadUrl,
-              fileName: file.filename || 'file',
-            })"
-          >
-            <Icon name="lucide:download" size="12" />
-          </a>
-          <ChatSaveToGoogleDrive
-            v-if="canSaveToDrive && message.role === 'assistant'"
-            :storage-key="file.links.storageKey"
-            :file-name="file.filename || 'file'"
-          />
         </div>
         <div
           v-if="file.filename"
@@ -151,6 +165,10 @@ import type { UIMessage, FileUIPart } from 'ai'
 import type { SafeFileLinks } from '~/utils/files'
 import { isHiddenFilePart } from '#shared/utils/files'
 import { isAssistantGeneratedImageFilePart } from '~/utils/generated-images'
+import { isOfficeOutputFilePart } from '~/utils/office-output-files'
+import { matchDriveFileTiles } from '~/utils/drive-file-tiles'
+import { GOOGLE_DRIVE_ICON } from '#shared/utils/google-brand-icons'
+import { GOOGLE_DRIVE_BRAND_NAME } from '#shared/utils/google-drive'
 
 interface DisplayFile {
   displayKey: string
@@ -158,11 +176,13 @@ interface DisplayFile {
   mediaType: FileUIPart['mediaType']
   links: SafeFileLinks | null
   isHidden: boolean
+  driveLink: string | null
 }
 
 const props = defineProps<{
   message: UIMessage
   canSaveToDrive?: boolean
+  excludeOfficeOutputs?: boolean
 }>()
 
 const { isSuppressed: isImagePreviewSuppressed } = useImagePreviewGuard()
@@ -181,6 +201,10 @@ function readStreamedFileName(part: {
   return typeof filename === 'string' ? filename : undefined
 }
 
+const driveLinksByPartIndex = computed<Map<number, string>>(() => {
+  return matchDriveFileTiles(props.message).linksByFilePartIndex
+})
+
 const parts = computed<DisplayFile[]>(() => {
   return props.message.parts.flatMap((part, index): DisplayFile[] => {
     if (part.type !== 'file') {
@@ -194,10 +218,18 @@ const parts = computed<DisplayFile[]>(() => {
         mediaType: part.mediaType,
         links: null,
         isHidden: true,
+        driveLink: null,
       }]
     }
 
     if (isAssistantGeneratedImageFilePart(props.message, part)) {
+      return []
+    }
+
+    if (
+      props.excludeOfficeOutputs
+      && isOfficeOutputFilePart(props.message, part)
+    ) {
       return []
     }
 
@@ -209,9 +241,22 @@ const parts = computed<DisplayFile[]>(() => {
       mediaType: part.mediaType,
       links: getSafeFileLinks(part.url),
       isHidden: false,
+      driveLink: driveLinksByPartIndex.value.get(index) ?? null,
     }]
   })
 })
+
+function getDriveLinkLabel(file: DisplayFile): string {
+  return `Open ${file.filename || 'file'} in ${GOOGLE_DRIVE_BRAND_NAME}`
+}
+
+function isActionsVisible(file: DisplayFile): boolean {
+  if (file.driveLink) {
+    return true
+  }
+
+  return !!file.links && !failedUrls[file.links.openUrl]
+}
 
 function onImageError(url: string) {
   failedUrls[url] = true

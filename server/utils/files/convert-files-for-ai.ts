@@ -30,6 +30,7 @@ import {
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import {
+  getOfficeTextMissingKey,
   getOfficeTextUpgradeFailedKey,
   loadOfficeText,
   truncateUtf8,
@@ -782,6 +783,7 @@ export async function invalidateFileCache(
 
     await kv.delete(cacheKey)
     await kv.delete(getOfficeTextUpgradeFailedKey(storageKey))
+    await kv.delete(getOfficeTextMissingKey(storageKey))
   } catch (exception) {
     activeLogger.set({
       fileCache: {

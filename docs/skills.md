@@ -1784,6 +1784,58 @@ key. A picked skill that cannot be read is skipped without an error.
 Auto web search step, `resolveSkillSelection` started after the replay
 guards and awaited before `prepareSkillsForSend`).
 
+### 5.10 Built-in skills (Google Sheets, Docs and Slides)
+
+Besidka ships three skills of its own, `google-sheets`, `google-docs` and
+`google-slides`, so the model edits an attached Google file with Run code
+(openpyxl, python-docx, python-pptx) instead of writing a skill on the fly.
+They tell the model to plan from the extracted text, edit the real Office
+copy in the sandbox, verify it, link the new file, and offer to save it back
+as a Google file next to the original (`google__drive_save_file` with the
+output's `fileId`, `convert: true` and `nextTo`), with `create_document` as the
+fallback without Run code.
+
+**Where.** The text lives in the repository, in
+`shared/utils/skills/builtin/` (one file per skill, the `SkillTemplate` shape
+plus a `version`, id `builtin:<name>`). Nothing is stored in D1 or R2.
+
+**Who sees them.** One helper, `listAvailableBuiltinSkills`
+(`server/utils/skills/builtin-access.ts`), decides for every path: the
+`skills`, `google.drive` and `code-execution` flags (the Labs opt-in
+included), then Besidka's Google client connected (`status = active` with
+`drive.file`). A skill of the user's own with the same name, in any state,
+hides the built-in; a skill that holds the command (or a reserved built-in
+command name) only takes the command away. The paths:
+
+- `GET /api/v1/skills` returns them as a separate `builtinSkills` list, so the
+  counts, filters, the "+" menu and the project pins never see them; the
+  manager shows them in a "Built-in skills" group (read-only, a View toggle),
+  and the `/` picker lists their commands.
+- `GET /api/v1/builtin-skills/[name]` returns one SKILL.md for the manager and
+  the preview dialog, and the same 404 for an unknown name and for a user who
+  may not see it.
+- An attached `/google-sheets` is checked in `resolveSkillInvocationPart`
+  (the generic 400, or dropped from a stored message) and again in
+  `prepareSkillsForSend`.
+- The send path (`prepareSkillsForSend`, `builtinAccess`) keeps an earlier
+  activation re-injected and runs an attached one, but lists them in the
+  catalog and the `activate_skill` enum only when Run code is on for that send
+  (`codeExecutionGate.active`). An activation whose access ended is skipped
+  without a notice.
+
+**Catalog.** A built-in line is marked `(built into Besidka)`, with one extra
+instruction line saying Besidka wrote it; a catalog without one is unchanged.
+Built-ins sort after the user's own skills, so they are the first names to go
+when the 1,500-token budget drops names, and they shrink to the first sentence
+or the name like any other line. Their names and descriptions go to the
+provider like every other catalog line.
+
+**Bypassed for built-ins.** D1 and R2 reads (the loaders branch on the
+`builtin:` prefix, and `isDecodableSkillPublicId` rejects the id), the
+highlight notices and TypeSafe AI marks, project pins, the TypeSafe AI skill
+selector, the provider-container upload (`scriptCandidateSkillIds`), the
+imported-text flag, versions, edit, rename, delete and MCP.
+
 ## 6. Threat model
 
 | # | Threat | Attacker | Mitigation | Ticket |

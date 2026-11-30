@@ -383,6 +383,7 @@ import {
   redactSkillToolPartsForPersistence,
 } from '~~/server/utils/skills/runtime/persist'
 import { prepareSkillsForSend } from '~~/server/utils/skills/runtime/send'
+import { listBuiltinSkillsForSend } from '~~/server/utils/skills/builtin-access'
 import { SKILL_SCRIPTS_GATE_TOOL_NAME } from '#shared/utils/skills/scripts'
 import {
   buildSkillScriptsInstruction,
@@ -876,12 +877,19 @@ export default defineEventHandler(async (event) => {
     parts: newMessage.parts,
   })
   const hadSkillInvocation = newMessage.parts.some(isDataSkillInvocationPart)
+  const builtinSkills = await listBuiltinSkillsForSend({
+    event,
+    db,
+    userId,
+    logger,
+  })
 
   newMessage.parts = await resolveSkillInvocationPart({
     event,
     db,
     userId,
     parts: newMessage.parts,
+    builtinSkills,
     logger,
     onUnavailable: isStoredUserMessage ? 'drop' : 'throw',
   })
@@ -897,6 +905,7 @@ export default defineEventHandler(async (event) => {
       bucket: useFileStorage(),
       userId,
       invocation: skillInvocation,
+      builtinSkills,
       logger,
     })
     : null
@@ -2360,6 +2369,8 @@ export default defineEventHandler(async (event) => {
     preloadedInvocation: preloadedSkillInvocation,
     jevSelection: await skillSelectionRun,
     preloadedCatalogSkills: skillSelectionPlan?.catalogSkills,
+    builtinSkills,
+    isCodeExecutionActive: codeExecutionGate.active,
     guard: chatSearchBudget,
     logger: aiLogger,
   })

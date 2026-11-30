@@ -232,7 +232,7 @@
               :key="`mdc-${m.id}-part-${index}`"
               :value="m.role === 'user'
                 ? part.text
-                : stripModelCitationMarkers(part.text)
+                : getSharedAssistantText(part.text)
               "
               :cache-key="`mdc-${m.id}-part-${index}`"
               :components="messageComponents"
@@ -292,6 +292,7 @@ import {
   isArtifactMessagePart,
   orderOutputCardPartsLast,
 } from '~/utils/artifact-parts'
+import { resolveSandboxFileLinks } from '~/utils/office-output-files'
 
 interface SharedChatMessage {
   id: string
@@ -431,6 +432,10 @@ const isSharedChatMessageSelected = useState<boolean>(
   () => false,
 )
 
+function getSharedAssistantText(text: string): string {
+  return resolveSandboxFileLinks(stripModelCitationMarkers(text), [])
+}
+
 function getRenderedMessageParts(
   message: Pick<UIMessage, 'role' | 'parts'>,
 ): UIMessage['parts'] {
@@ -474,7 +479,7 @@ const selectedMessageCopyText = computed<string | null>(() => {
 
   return textParts.map((part) => {
     return selectedMessage.role === 'assistant'
-      ? stripModelCitationMarkers(part.text)
+      ? getSharedAssistantText(part.text)
       : part.text
   }).join('\n\n')
 })

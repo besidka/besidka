@@ -11,6 +11,7 @@ import {
 import type { SkillMode } from '#shared/utils/skills/mode'
 import type { SkillSourceGroup } from '#shared/utils/skills/edit'
 import { SKILL_MD_FILE_NAME } from '#shared/utils/skills/path'
+import type { BuiltinSkillSummary } from '#shared/utils/skills/builtin/types'
 import type {
   SkillSummary,
   SkillsListResponse,
@@ -385,6 +386,10 @@ export function useSkillsLibrary(filters: {
     return data.value?.counts ?? null
   })
 
+  const builtinSkills = computed<BuiltinSkillSummary[]>(() => {
+    return data.value?.builtinSkills ?? []
+  })
+
   const visibleSkills = computed<SkillSummary[]>(() => {
     return filterSkills(skills.value, {
       source: filters.source.value,
@@ -436,6 +441,7 @@ export function useSkillsLibrary(filters: {
     visibleSkills,
     needsReviewSkills,
     counts,
+    builtinSkills,
     sourceOptions,
     isSearchVisible,
     hasLoaded,

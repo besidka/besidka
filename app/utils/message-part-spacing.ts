@@ -1,12 +1,11 @@
 import type { UIMessage } from 'ai'
 import { isOutputCardPart } from '~/utils/artifact-parts'
-import { isCodeExecutionPart } from '~/utils/code-execution-ui'
 import { isGeneratedImagePart } from '~/utils/generated-images'
 
 /**
  * True when `part` renders as a block card in the message body: a generated
- * image, an artifact, a document or a code execution. Text, reasoning and the
- * parts that render nothing are not cards.
+ * image, an artifact or a document. Text, reasoning and the parts that render
+ * nothing (a Run code call is a reasoning step) are not cards.
  */
 export function isCardMessagePart(
   message: UIMessage,
@@ -14,7 +13,6 @@ export function isCardMessagePart(
 ): boolean {
   return isGeneratedImagePart(message, part)
     || isOutputCardPart(part)
-    || isCodeExecutionPart(part)
 }
 
 function isTextMessagePart(part: unknown): boolean {
@@ -42,9 +40,10 @@ function rendersNothing(message: UIMessage, part: unknown): boolean {
  * True when `parts[index]` touches a part of the other kind: a text part
  * right after a card, or a card right after a text part. Parts that render
  * nothing in between (`step-start`, reasoning, source links, search and memory
- * tool parts, skill activation) are skipped, because a real answer has them
- * between a card and its text. The page gives that part `mt-4`, so text and
- * cards never touch. Two cards, two texts and a leading part are left alone.
+ * tool parts, skill activation, Run code calls) are skipped, because a real
+ * answer has them between a card and its text. The page gives that part
+ * `mt-4`, so text and cards never touch. Two cards, two texts and a leading
+ * part are left alone.
  */
 export function hasGapBeforePart(
   message: UIMessage,

@@ -70,6 +70,24 @@ describe('filterPublicParts', () => {
     ])
   })
 
+  it('never exposes a Run code call, its code or its output', () => {
+    const [message] = filterPublicParts([{
+      role: 'assistant',
+      parts: [
+        {
+          type: 'tool-code_execution',
+          toolCallId: 'call_1',
+          state: 'output-available',
+          input: { language: 'python', code: 'print(secret)' },
+          output: { stdout: 'secret', stderr: '', returnCode: 0 },
+        },
+        { type: 'text', text: 'Done' },
+      ],
+    }] as unknown as Array<{ role: string, parts: UIMessage['parts'] }>)
+
+    expect(message?.parts).toEqual([{ type: 'text', text: 'Done' }])
+  })
+
   it('keeps data-document references and drops create_document tool parts', () => {
     const parts = [
       {

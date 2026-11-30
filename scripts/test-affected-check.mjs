@@ -2240,6 +2240,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/composables/google-picker.spec.ts',
     'tests/unit/composables/chat-drive-files.spec.ts',
     'tests/unit/components/Chat/DriveFiles.spec.ts',
+    'tests/unit/utils/drive-file-tiles.spec.ts',
     'tests/unit/components/Chat/ContextPanel.spec.ts',
     'tests/unit/components/ChatInput/ToolsMenu/Content.spec.ts',
     'tests/unit/components/ChatInput/ToolsMenu.spec.ts',
@@ -2537,6 +2538,8 @@ export function getAffectedTests(changedFiles) {
   const reasoningStepsUiTests = [
     'tests/unit/utils/reasoning-steps.spec.ts',
     'tests/unit/components/Chat/Reasoning/Step.spec.ts',
+    'tests/unit/components/Chat/Reasoning/CodeStep.spec.ts',
+    'tests/unit/components/Chat/Reasoning.code-execution.spec.ts',
     'tests/unit/components/Chat/Reasoning.streaming.spec.ts',
     'tests/unit/components/Chat/Reasoning.spec.ts',
     'tests/unit/components/Chat/Reasoning.approvals.spec.ts',
@@ -2853,6 +2856,29 @@ export function getAffectedTests(changedFiles) {
     'tests/e2e/history/skills.spec.ts',
   ]
 
+  const googleBuiltinSkillsTests = [
+    'tests/unit/utils/skills/builtin.spec.ts',
+    'tests/unit/server/utils/skills/builtin-access.spec.ts',
+    'tests/unit/server/utils/skills/runtime/builtin-send.spec.ts',
+    'tests/unit/server/utils/skills/runtime/builtin-invocation.spec.ts',
+    'tests/unit/server/utils/skills/runtime/catalog.spec.ts',
+    'tests/unit/server/utils/skills/runtime/send.spec.ts',
+    'tests/unit/server/utils/skills/runtime/reinject.spec.ts',
+    'tests/unit/server/utils/skills/runtime/invocation.spec.ts',
+    'tests/unit/server/utils/skills/runtime/tools.spec.ts',
+    'tests/unit/server/utils/skills/runtime/tools-notice.spec.ts',
+    'tests/unit/server/api/v1/skills/builtin-skills.spec.ts',
+    'tests/unit/server/api/v1/skills/skills-crud.spec.ts',
+    'tests/unit/components/Profile/Skills/BuiltinSkillsList.spec.ts',
+    'tests/unit/components/Chat/SkillPreview.client.spec.ts',
+    'tests/unit/composables/composer-skills.spec.ts',
+    'tests/unit/composables/composer-commands.spec.ts',
+    'tests/unit/composables/skills-library.spec.ts',
+    'tests/unit/pages/chats/skills/index.spec.ts',
+    'tests/unit/components/ChatInput.spec.ts',
+    'tests/integration/api/chats-skills.spec.ts',
+  ]
+
   const commandUniquenessTests = [
     'tests/unit/utils/skills-policy.spec.ts',
     'tests/unit/server/utils/skills/versions/create.spec.ts',
@@ -2905,12 +2931,35 @@ export function getAffectedTests(changedFiles) {
   ]
 
   const codeExecutionTests = [
-    'tests/unit/components/Chat/CodeExecution.spec.ts',
     'tests/unit/components/Chat/CodeExecution/Detail.spec.ts',
+    'tests/unit/components/Chat/CodeExecution/SkippedFiles.spec.ts',
+    'tests/unit/components/Chat/Reasoning/CodeStep.spec.ts',
+    'tests/unit/components/Chat/Reasoning.code-execution.spec.ts',
     'tests/unit/utils/code-execution-ui.spec.ts',
+    'tests/unit/utils/code-step-title.spec.ts',
+    'tests/unit/utils/message-part-spacing.spec.ts',
     'tests/unit/utils/reasoning.spec.ts',
+    'tests/unit/server/utils/chats/share-public-parts.spec.ts',
     'tests/unit/composables/chat.spec.ts',
     'tests/unit/server/utils/chats/context/build-chat-context.spec.ts',
+    ...SPACER_SUITES,
+  ]
+
+  const officeOutputFilesTests = [
+    'tests/unit/utils/office-output-files.spec.ts',
+    'tests/unit/utils/drive-file-tiles.spec.ts',
+    'tests/unit/components/Chat/DriveFiles.spec.ts',
+    'tests/unit/components/Chat/OfficeOutputFiles.spec.ts',
+    'tests/unit/components/Chat/OfficeOutputFilePreview.spec.ts',
+    'tests/unit/components/Chat/OfficeOutputWorkbook.spec.ts',
+    'tests/unit/utils/workbook-map-view.spec.ts',
+    'tests/unit/components/Chat/Files.spec.ts',
+    'tests/unit/components/Chat/SaveToGoogleDrive.spec.ts',
+    'tests/unit/components/prose/A.spec.ts',
+    'tests/unit/server/api/v1/files/output-files.spec.ts',
+    'tests/unit/server/utils/files/office-text.spec.ts',
+    'tests/integration/server/reconstruct-generated-image-parts.spec.ts',
+    ...SPACER_SUITES,
   ]
 
   const codeExecutionServerTests = [
@@ -4151,8 +4200,13 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/Chat\/CodeExecution(\/.*)?\.vue|app\/utils\/code-execution-ui\.ts|shared\/utils\/code-execution\.ts)$/,
+        /^(app\/components\/Chat\/CodeExecution\/.*\.vue|app\/components\/Chat\/Reasoning\/CodeStep\.vue|app\/utils\/(code-execution-ui|code-step-title)\.ts|shared\/utils\/code-execution\.ts)$/,
       tests: [...codeExecutionTests, ...chatInputToolsTests],
+    },
+    {
+      pattern:
+        /^(app\/utils\/(office-output-files|workbook-map-view|drive-file-tiles)\.ts|app\/composables\/(office-output-files|google-drive-save)\.ts|app\/components\/Chat\/(OfficeOutputFiles?|OfficeOutputFilePreview|OfficeOutputWorkbook|Files|SaveToGoogleDrive)\.vue|app\/components\/prose\/A\.vue|app\/pages\/(chats|shared)\/\[slug\]\.vue|shared\/utils\/office-output-files\.ts|server\/api\/v1\/files\/output-(files\.post|text\.get)\.ts|server\/utils\/files\/(output-rate-limit|office-text)\.ts)$/,
+      tests: officeOutputFilesTests,
     },
     {
       pattern:
@@ -4354,7 +4408,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/Chat\/(ToolApprovalBubble|Reasoning|Scroll\.client|ToolRounds)\.vue|app\/components\/Chat\/Reasoning\/(Step|ApprovalStep|ApprovalDetails)\.vue|app\/components\/ChatInput\/ToolApprovalChip\.vue|app\/composables\/(chat|chat-scroll-spacer|message-approvals|tool-approvals|tool-rounds)\.ts|app\/pages\/chats\/\[slug\]\.vue|app\/utils\/(tool-approval-step|chat-reasoning-live|message-part-spacing)\.ts|tests\/e2e\/helpers\/composer-metrics\.ts)$/,
+        /^(app\/components\/Chat\/(ToolApprovalBubble|Reasoning|Scroll\.client|ToolRounds)\.vue|app\/components\/Chat\/Reasoning\/(Step|ApprovalStep|ApprovalDetails|CodeStep)\.vue|app\/components\/Chat\/CodeExecution\/SkippedFiles\.vue|app\/components\/ChatInput\/ToolApprovalChip\.vue|app\/composables\/(chat|chat-scroll-spacer|message-approvals|tool-approvals|tool-rounds)\.ts|app\/pages\/chats\/\[slug\]\.vue|app\/utils\/(tool-approval-step|chat-reasoning-live|message-part-spacing|code-step-title)\.ts|tests\/e2e\/helpers\/composer-metrics\.ts)$/,
       tests: () => {
         return approvalScrollTests.filter(test => existsSync(test))
       },
@@ -4640,7 +4694,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(google-drive|google-drive-links|google-brand-icons|artifact-frame-policy)\.ts|shared\/types\/(chat-context|files)\.d\.ts|server\/utils\/google\/(download|drive|drive-import|drive-parts|picker-token|picker-frame|http|route)\.ts|server\/api\/v1\/google\/drive\/.*\.ts|server\/utils\/files\/(persist-file|file-governance|rewrite-share-file-urls)\.ts|server\/utils\/storage\/categories\.ts|app\/pages\/profile\/storage\.vue|server\/utils\/chats\/(share-public-parts|request-schema)\.ts|server\/utils\/chats\/context\/sections\.ts|server\/plugins\/artifacts-frame-src\.ts|server\/api\/v1\/files\/index\.get\.ts|server\/api\/v1\/chats\/(\[slug\]\/index\.post|new\/index\.put)\.ts|app\/composables\/(google-picker|chat-drive-files|chat)\.ts|app\/utils\/(storage-categories|artifact-frame-policy|chat-input-tiles|composer-mirror-ranges)\.ts|app\/types\/(chat-input-tools|file-manager)\.d\.ts|app\/components\/Chat\/(DriveFiles|ContextPanelItem)\.vue|app\/components\/Chat\/Artifact\/Frame\.client\.vue|app\/components\/ChatInput\.client\.vue|app\/components\/ChatInput\/(ToolsMenu\.client|SettingTile|CommandMirror|Files\/Attached\/(Preview\.client|ChipShell|ChipPreviewBox|DriveImport|DriveImportNote|GoogleLinkAnnouncement))\.vue|app\/components\/ChatInput\/ToolsMenu\/(Content|ActionRowWithInfo)\.vue|app\/pages\/(chats\/(\[slug\]|new)|shared\/\[slug\])\.vue|tests\/setup\/helpers\/(knowledge-db|knowledge-send-db)\.ts)$/,
+        /^(shared\/utils\/(google-drive|google-drive-links|google-brand-icons|artifact-frame-policy)\.ts|shared\/types\/(chat-context|files)\.d\.ts|server\/utils\/google\/(download|drive|drive-import|drive-parts|picker-token|picker-frame|http|route)\.ts|server\/api\/v1\/google\/drive\/.*\.ts|server\/utils\/files\/(persist-file|file-governance|rewrite-share-file-urls)\.ts|server\/utils\/storage\/categories\.ts|app\/pages\/profile\/storage\.vue|server\/utils\/chats\/(share-public-parts|request-schema)\.ts|server\/utils\/chats\/context\/sections\.ts|server\/plugins\/artifacts-frame-src\.ts|server\/api\/v1\/files\/index\.get\.ts|server\/api\/v1\/chats\/(\[slug\]\/index\.post|new\/index\.put)\.ts|app\/composables\/(google-picker|chat-drive-files|chat)\.ts|app\/utils\/(storage-categories|artifact-frame-policy|chat-input-tiles|composer-mirror-ranges|drive-file-tiles)\.ts|app\/types\/(chat-input-tools|file-manager)\.d\.ts|app\/components\/Chat\/(DriveFiles|Files|ContextPanelItem)\.vue|app\/components\/Chat\/Artifact\/Frame\.client\.vue|app\/components\/ChatInput\.client\.vue|app\/components\/ChatInput\/(ToolsMenu\.client|SettingTile|CommandMirror|Files\/Attached\/(Preview\.client|ChipShell|ChipPreviewBox|DriveImport|DriveImportNote|GoogleLinkAnnouncement))\.vue|app\/components\/ChatInput\/ToolsMenu\/(Content|ActionRowWithInfo)\.vue|app\/pages\/(chats\/(\[slug\]|new)|shared\/\[slug\])\.vue|tests\/setup\/helpers\/(knowledge-db|knowledge-send-db)\.ts)$/,
       tests: googleDrivePickerTests,
     },
     {
@@ -4772,6 +4826,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(app\/components\/Profile\/Skills\/BuiltinList\.vue|app\/pages\/chats\/skills\/index\.vue|app\/composables\/composer-builtin-command\.ts|shared\/utils\/builtin-commands\.ts)$/,
       tests: builtinSkillsPageTests,
+    },
+    {
+      pattern:
+        /^(shared\/utils\/skills\/builtin\/.*\.ts|server\/utils\/skills\/builtin-access\.ts|server\/utils\/features\/send-features\.ts|server\/utils\/skills\/runtime\/(builtin|send|load|reinject|catalog|invocation|notice|tools)\.ts|server\/utils\/skills\/ids\.ts|server\/api\/v1\/skills\/index\.get\.ts|server\/api\/v1\/builtin-skills\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/components\/Profile\/Skills\/BuiltinSkillsList\.vue|app\/components\/Chat\/SkillPreview\.client\.vue|app\/composables\/(composer-skills|composer-commands|skills-library)\.ts|app\/components\/ChatInput\.client\.vue|app\/pages\/chats\/skills\/index\.vue|shared\/types\/skills\.d\.ts|shared\/utils\/google-scopes\.ts|server\/utils\/google\/store\.ts|shared\/utils\/builtin-commands\.ts)$/,
+      tests: googleBuiltinSkillsTests,
     },
     {
       pattern:

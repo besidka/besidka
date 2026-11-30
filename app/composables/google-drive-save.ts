@@ -1,6 +1,7 @@
 import { parseError } from 'evlog'
 import type { GoogleConnectionSummary } from '#shared/utils/google-connections'
 import { GOOGLE_DRIVE_SAVED_FILE_ROUTE } from '#shared/utils/google-drive-tools'
+import { buildDriveFileLink } from '#shared/utils/google-drive'
 
 export const GOOGLE_DRIVE_SAVE_STATE_KEYS = [
   'google-drive-saved-files',
@@ -112,5 +113,21 @@ export function useGoogleDriveSave() {
     }
   }
 
-  return { isAvailable, getSaved, save }
+  /**
+   * Records a Drive copy the server reported for a file, so its card offers
+   * "Open in" without a click. A copy the model's save tool made never
+   * reaches this state any other way.
+   */
+  function markSaved(storageKey: string, driveFileId: string) {
+    if (savedByStorageKey.value[storageKey]?.driveFileId === driveFileId) {
+      return
+    }
+
+    savedByStorageKey.value = {
+      ...savedByStorageKey.value,
+      [storageKey]: { link: buildDriveFileLink(driveFileId), driveFileId },
+    }
+  }
+
+  return { isAvailable, getSaved, save, markSaved }
 }

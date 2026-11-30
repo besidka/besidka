@@ -56,6 +56,87 @@ The stream transform sits between the AI SDK UI stream and its two readers
 - `finalizeCodeExecutionParts` runs again on the finished message before the
   insert, as a safety net.
 
+## In the chat
+
+Run code calls are not cards in the reply. Each call is one step in the
+reply's reasoning steps (`app/components/Chat/Reasoning/CodeStep.vue`), next
+to connector, Google and skill steps, so a reply with many runs stays short.
+A reply with runs and no reasoning text still shows the steps box ("Steps").
+
+- **Title:** what the run did, read from the code by
+  `app/utils/code-step-title.ts`: an ordered rule table (spreadsheet edited,
+  read or created with openpyxl or pandas, a `python-docx` document, a
+  `python-pptx` presentation, a chart, a listing of the attached files, the
+  provider's skill files, a zip or XML look inside an Office file, a plain
+  calculation). The first rule that matches wins; past tense once the run
+  finished, "…ing" while it runs; "Ran Python" or "Running Python" when no
+  rule matches. A file name is the base name of the first quoted string with
+  a matching extension, cut to 40 characters, never a path. The title is
+  built from model-written code, so it is rendered as text only.
+- **Failed state:** a provider error, a non-zero exit code or a run that never
+  got a result (the reply stopped) keeps its title, takes the failed dot and
+  color, and shows a short reason under it.
+- **Code and Output:** both are collapsed `<details>`, like a connector's
+  Arguments, in a box of `max-h-40` that scrolls. Output holds stdout, stderr
+  and the exit code, with the truncation notices.
+- **Highlighting:** plain text until the Code details is first opened. Then
+  the step calls `highlightCode()` (`app/composables/md-syntax-highlighter.ts`,
+  the browser-only shiki path in `docs/code-highlighting.md`) once per color
+  theme and keeps the tokens; a failure or `text` code stays plain.
+- **Open:** a finished step has an Open link that shows the whole code and
+  output in the side panel (`CodeExecution/Detail.vue`).
+- **Files:** an Office or PDF file a run saved (`.xlsx`, `.docx`, `.pptx`,
+  `.pdf`) is an output card after the text, with a gap
+  (`Chat/OfficeOutputFiles.vue`, `Chat/OfficeOutputFile.vue`), not a tile
+  above the steps; other files (images, CSV, text) stay tiles. The card is
+  built from the stored `file` part, not a `documents` row: file name, format
+  badge, size, Preview, Download and Save to Google Drive. Files that were not
+  saved are listed in a small collapsed note after the text
+  (`CodeExecution/SkippedFiles.vue`), on the owner's chat page only.
+- **Card facts:** `POST /api/v1/files/output-files` (owner only: the signed-in
+  user's own `assistant` files by storage key, at most 20) answers the size,
+  whether a text preview can be offered, and the Drive copy id read through
+  `readSavedDriveCopyId` (a pending save claim is not a copy) and checked
+  against the Drive id shape. One page-level loader
+  (`useOfficeOutputFilesLoader`, called from the chat page) asks for the keys
+  of every message in requests of at most 20: the unknown keys when the page
+  loads or a message is added, and the keys without a Drive copy each time a
+  turn stops streaming. A failed request leaves its keys unknown, so the next
+  turn end asks again, and the cards work without the facts meanwhile. The
+  cards only read the loaded facts. A copy fills `useGoogleDriveSave`'s
+  saved state, so a save the model made with `google__drive_save_file` turns
+  the button into "Open in Google Sheets", "Open in Google Docs", "Open in
+  Google Slides" (or "Open in Google Drive" for a PDF) without a reload. The
+  save reply gets no card of its own. Nothing is written into message parts,
+  so shares, branches and MCP never see the copy id.
+- **Preview:** `GET /api/v1/files/output-text?storageKey=` (owner only, same
+  checks) returns the extracted text, capped at 200 KB, shown as plain text in
+  the side panel. The route only reads (`readStoredOfficeText`): the text was
+  extracted when `persistFile` saved the file, so a file whose text is not
+  `ready` shows no Preview button, and a missing or oversized stored text
+  answers 404 and is remembered in KV for an hour
+  (`office-text-missing:<storageKey>`). Both routes are limited per user in
+  isolate memory (60 and 30 a minute) and send `Cache-Control: private,
+  no-store` before any error path. A PDF has no preview.
+- **Sandbox links:** a model that ran code writes links such as
+  `[Download](sandbox:/mnt/data/report.xlsx)`, which lead nowhere.
+  `resolveSandboxFileLinks` rewrites them when the text renders: a link whose
+  decoded file name matches a card of the same reply points at that card
+  (`#office-output-<message>-<part>`; `prose/A.vue` scrolls to and focuses it),
+  any other one becomes its plain label. The nth link to a name points at the
+  nth card of that name, `![x](sandbox:...)` loses its `!`, a path in angle
+  brackets may hold spaces, and links inside code are left alone. The stored
+  text is not changed. Generated files are rebuilt into `tool-generate_image`
+  parts on load for images only, so an Office file stays a `file` part, live
+  and after a reload. The
+  shared page and the copied text always get the plain label.
+- **Shares:** `filterPublicParts` drops every tool part, so a shared chat
+  never shows a Run code step, its code or its output. The shared page does
+  not mount the skipped-files note (it would show file names) or the output
+  cards: its Office files stay the download tiles they were.
+- **Timing:** a running call counts as thinking (`isThinkingToolPart`), so the
+  steps header shows "Working" and the timer runs while code runs.
+
 ## Output files
 
 Allowlist: `png jpg webp csv tsv txt md json pdf docx xlsx pptx`, by
@@ -147,6 +228,11 @@ user picked, in this chat or another, with `drive_list_picked` and
 send in which such a tool ran or in which a Besidka `read_file` or
 `get_artifact` returned an item with `google_derived_at` (not on direct
 Anthropic, which keeps its declarations, and not into a new tool round); see `docs/google.md`, section 5.2, "Run code" (BES-519).
+
+The built-in skills `google-sheets`, `google-docs` and `google-slides` tell
+the model how to edit such a copy with openpyxl, python-docx or python-pptx
+and save it back; they join the skill catalog only on a send with Run code on
+(`docs/skills.md`, section 5.10).
 
 ## Cost
 

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
 import {
   COMPOSER_SKILLS_SEARCH_MIN,
+  toBuiltinComposerSkillItem,
   toComposerSkillItem,
   useComposerSkills,
   useSkillPreview,
@@ -68,6 +69,75 @@ describe('useComposerSkills', () => {
     await mountComposable()
 
     expect(mocks.execute).not.toHaveBeenCalled()
+  })
+
+  it('keeps the built-in skills out of the attachable items', async () => {
+    data.value = {
+      skills: [createSkillSummary({ id: 'a', name: 'alpha', enabled: true })],
+      counts: {},
+      builtinSkills: [{
+        id: 'builtin:google-sheets',
+        name: 'google-sheets',
+        title: 'Google Sheets',
+        description: 'Use when the user attached a Google Sheet.',
+        command: 'google-sheets',
+        argumentHint: null,
+        version: 1,
+      }],
+    }
+
+    const composer = await mountComposable()
+
+    expect(composer.items.value.map(item => item.id)).toEqual(['a'])
+    expect(composer.builtinItems.value).toEqual([{
+      id: 'builtin:google-sheets',
+      name: 'google-sheets',
+      description: 'Use when the user attached a Google Sheet.',
+      version: 1,
+      mode: 'auto',
+      command: 'google-sheets',
+    }])
+  })
+
+  it('lists no built-in skills when the server sent none', async () => {
+    data.value = { skills: [], counts: {} }
+
+    const composer = await mountComposable()
+
+    expect(composer.builtinItems.value).toEqual([])
+  })
+
+  it('lists no built-in skills with the skills flag off', async () => {
+    skillsActive.value = false
+    data.value = {
+      skills: [],
+      counts: {},
+      builtinSkills: [{
+        id: 'builtin:google-docs',
+        name: 'google-docs',
+        title: 'Google Docs',
+        description: 'Use when.',
+        command: 'google-docs',
+        argumentHint: null,
+        version: 1,
+      }],
+    }
+
+    const composer = await mountComposable()
+
+    expect(composer.builtinItems.value).toEqual([])
+  })
+
+  it('maps a built-in skill without a command', () => {
+    expect(toBuiltinComposerSkillItem({
+      id: 'builtin:google-docs',
+      name: 'google-docs',
+      title: 'Google Docs',
+      description: 'Use when.',
+      command: null,
+      argumentHint: null,
+      version: 1,
+    }).command).toBeNull()
   })
 
   it('lists enabled skills that are not broken, by name, in any mode', async () => {

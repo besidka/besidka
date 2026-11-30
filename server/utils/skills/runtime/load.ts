@@ -1,9 +1,14 @@
 import { and, asc, eq, inArray, ne, or } from 'drizzle-orm'
 import type { ProjectSkillLevel } from '#shared/utils/skills-policy'
 import { splitSkillFrontmatter } from '#shared/utils/skills/frontmatter'
+import { isBuiltinSkillId } from '#shared/utils/skills/builtin'
 import { SKILL_MD_FILE_NAME } from '#shared/utils/skills/path'
 import * as schema from '~~/server/db/schema'
 import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
+import {
+  loadBuiltinSkillContent,
+  readBuiltinSkillFileText,
+} from '~~/server/utils/skills/runtime/builtin'
 import {
   loadVersionFiles,
   readBlobText,
@@ -163,7 +168,8 @@ export async function findRunnableSkills(
 /**
  * The current version of a skill: `SKILL.md` without its frontmatter plus the
  * file list. The blob is read from R2 only after the row was found for this
- * user in D1. A missing blob throws.
+ * user in D1. A missing blob throws. A built-in skill is read from the
+ * repository and never reaches D1 or R2.
  */
 export async function loadSkillContent(input: {
   db: DbClient
@@ -172,6 +178,11 @@ export async function loadSkillContent(input: {
   skill: RuntimeSkillRow
 }): Promise<LoadedSkillContent> {
   const { db, bucket, userId, skill } = input
+
+  if (isBuiltinSkillId(skill.id)) {
+    return loadBuiltinSkillContent(skill)
+  }
+
   const files = await loadVersionFiles(
     db,
     userId,
@@ -211,6 +222,10 @@ export async function readSkillFileText(input: {
   skill: RuntimeSkillRow
   path: string
 }): Promise<{ text: string, bytes: number } | null> {
+  if (isBuiltinSkillId(input.skill.id)) {
+    return readBuiltinSkillFileText(input.skill, input.path)
+  }
+
   const files = await loadVersionFiles(
     input.db,
     input.userId,

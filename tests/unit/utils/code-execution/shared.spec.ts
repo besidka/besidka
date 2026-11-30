@@ -64,6 +64,16 @@ describe('readCodeExecutionView', () => {
     } as never)).toMatchObject({ state: 'error', errorText: 'nope' })
   })
 
+  it('reads a denied run as a failed one with a reason', () => {
+    expect(readCodeExecutionView({
+      type: 'tool-code_execution',
+      state: 'output-denied',
+    } as never)).toMatchObject({
+      state: 'error',
+      errorText: 'The run was not approved',
+    })
+  })
+
   it('ignores other parts', () => {
     expect(readCodeExecutionView({ type: 'text', text: 'x' } as never))
       .toBeNull()

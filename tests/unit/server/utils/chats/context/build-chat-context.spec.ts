@@ -1634,6 +1634,29 @@ describe('skills in the used group', () => {
     expect(context.kindCounts.skill).toBe(2)
   })
 
+  it('lists a built-in skill by name with no link, like any other skill', () => {
+    const context = privateContext([
+      message('m1', 'user', [{
+        type: 'data-skill-invocation',
+        data: { skillId: 'builtin:google-sheets', name: 'google-sheets', version: 1 },
+      }]),
+      message('m2', 'assistant', [{
+        type: 'tool-activate_skill',
+        toolCallId: 'call-1',
+        state: 'output-available',
+        output: { skillId: 'builtin:google-docs', name: 'google-docs', version: 1 },
+      }]),
+    ])
+
+    expect(context.used.map((item) => {
+      return [item.id, item.kind, item.title, item.meta?.action]
+    })).toEqual([
+      ['skill:builtin:google-sheets', 'skill', 'google-sheets', 'Attached'],
+      ['skill:builtin:google-docs', 'skill', 'google-docs', 'Used'],
+    ])
+    expect(JSON.stringify(context.used)).not.toContain('href')
+  })
+
   it('labels a project skill activation as a project skill', () => {
     const context = privateContext([
       message('m1', 'assistant', [{

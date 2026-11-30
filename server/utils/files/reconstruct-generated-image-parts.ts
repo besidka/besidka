@@ -6,6 +6,12 @@ import {
   type OwnedGeneratedImageFile,
 } from '~~/server/utils/files/file-governance'
 
+const IMAGE_MEDIA_TYPE_PREFIX = 'image/'
+
+// Images only: a stored Office, PDF or other file a reply made (Run code)
+// stays a plain `file` part, which the output file cards read, live and
+// after a reload alike.
+//
 // Owner-chat use only. Never call this from the public shared-chat endpoint,
 // and never call it after hideFileParts() there: it turns a redacted `file`
 // placeholder back into a `tool-generate_image` part, which is not a `file`
@@ -40,6 +46,10 @@ export async function reconstructGeneratedImageParts<
         : undefined
 
       if (!generatedFile) {
+        return part
+      }
+
+      if (!generatedFile.type.startsWith(IMAGE_MEDIA_TYPE_PREFIX)) {
         return part
       }
 

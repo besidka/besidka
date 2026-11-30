@@ -54,6 +54,13 @@
       </button>
     </div>
 
+    <ProfileSkillsBuiltinSkillsList
+      v-if="isBuiltinSkillsVisible && isLibraryEmpty"
+      :skills="builtinSkills"
+      :query="appliedQuery"
+      class="mb-6"
+    />
+
     <ProfileSkillsBuiltinList
       v-if="isBuiltinVisible && isLibraryEmpty"
       :query="appliedQuery"
@@ -79,6 +86,13 @@
       @retry="refresh()"
       @clear="clearFilters"
       @new="onNew"
+    />
+
+    <ProfileSkillsBuiltinSkillsList
+      v-if="isBuiltinSkillsVisible && !isLibraryEmpty"
+      :skills="builtinSkills"
+      :query="appliedQuery"
+      class="mt-6"
     />
 
     <ProfileSkillsBuiltinList
@@ -162,6 +176,7 @@ const {
   skills,
   visibleSkills,
   needsReviewSkills,
+  builtinSkills,
   sourceOptions,
   isSearchVisible,
   hasLoaded,
@@ -198,6 +213,15 @@ const commandsFeature = useFeature('skills.commands')
  */
 const isBuiltinVisible = computed<boolean>(() => {
   return commandsFeature.value.active && appliedSource.value === 'all'
+})
+
+/**
+ * The built-in Google skills come from the server only for a user with
+ * Google Drive connected and Run code access; like the built-in commands,
+ * a source filter hides them and a search filters them.
+ */
+const isBuiltinSkillsVisible = computed<boolean>(() => {
+  return builtinSkills.value.length > 0 && appliedSource.value === 'all'
 })
 
 const isFiltered = computed<boolean>(() => {

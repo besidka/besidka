@@ -109,6 +109,16 @@
       :images="step.connectorImages ?? []"
       :connector-title="step.connectorTitle ?? ''"
     />
+    <ChatReasoningCodeStep
+      v-else-if="step.codeExecution"
+      :icon="step.icon"
+      :view="step.codeExecution"
+      :title="step.title"
+      :pending="step.pending"
+      :failed="step.failed"
+      :is-reply-finished="step.isReplyFinished"
+      :panel-view-key="`code-execution:${messageId}-${step.id}`"
+    />
     <details
       v-else
       :open="isExpanded"

@@ -467,4 +467,65 @@ describe('chats skills page', () => {
       expect(wrapper.find(testId('skills-builtin')).exists()).toBe(false)
     })
   })
+
+  describe('built-in skills', () => {
+    const builtinSkills = ['google-docs', 'google-sheets'].map((name) => {
+      return {
+        id: `builtin:${name}`,
+        name,
+        title: name,
+        description: `Use when the user attached a ${name} file.`,
+        command: name,
+        argumentHint: null,
+        version: 1,
+      }
+    })
+
+    function setListWithBuiltins(items = skills) {
+      setList(items)
+      list.value = { ...(list.value as object), builtinSkills }
+    }
+
+    it('shows the group below the user\'s skills when the server lists them', async () => {
+      setListWithBuiltins()
+
+      const wrapper = await mountPage()
+      const order = wrapper.findAll(
+        `${testId('skills-list')}, ${testId('skills-builtin-skills')}`,
+      ).map(element => element.attributes('data-testid'))
+
+      expect(order).toEqual(['skills-list', 'skills-builtin-skills'])
+      expect(wrapper.findAll(testId('skill-builtin-skill-row')))
+        .toHaveLength(2)
+    })
+
+    it('shows the group first while the user has no skills', async () => {
+      setListWithBuiltins([])
+
+      const wrapper = await mountPage()
+      const order = wrapper.findAll(
+        `${testId('skills-empty')}, ${testId('skills-builtin-skills')}`,
+      ).map(element => element.attributes('data-testid'))
+
+      expect(order).toEqual(['skills-builtin-skills', 'skills-empty'])
+    })
+
+    it('hides the group under a source filter', async () => {
+      setListWithBuiltins()
+
+      const wrapper = await mountPage('/chats/skills?source=imported')
+
+      expect(wrapper.find(testId('skills-builtin-skills')).exists())
+        .toBe(false)
+    })
+
+    it('has no group when the server lists none', async () => {
+      setList()
+
+      const wrapper = await mountPage()
+
+      expect(wrapper.find(testId('skills-builtin-skills')).exists())
+        .toBe(false)
+    })
+  })
 })
