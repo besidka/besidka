@@ -14,37 +14,59 @@
       </NuxtLink>
 
       <ul
-        v-if="isHomePage"
         class="hidden md:flex items-center gap-6 text-sm
           list-none m-0 p-0"
       >
+        <template v-if="isHomePage">
+          <li>
+            <a
+              href="#features"
+              class="link link-hover text-sm"
+            >
+              Features
+            </a>
+          </li>
+          <li>
+            <a
+              href="#how-it-works"
+              class="link link-hover text-sm"
+            >
+              How it works
+            </a>
+          </li>
+          <li>
+            <a
+              href="#faq"
+              class="link link-hover text-sm"
+            >
+              FAQ
+            </a>
+          </li>
+        </template>
         <li>
-          <a
-            href="#features"
+          <NuxtLink
+            to="/help"
             class="link link-hover text-sm"
+            data-testid="landing-header-help-link"
           >
-            Features
-          </a>
-        </li>
-        <li>
-          <a
-            href="#how-it-works"
-            class="link link-hover text-sm"
-          >
-            How it works
-          </a>
-        </li>
-        <li>
-          <a
-            href="#faq"
-            class="link link-hover text-sm"
-          >
-            FAQ
-          </a>
+            Help
+          </NuxtLink>
         </li>
       </ul>
 
       <div class="flex items-center gap-2 translate-x-2.5">
+        <NuxtLink
+          to="/help"
+          class="btn btn-ghost btn-circle btn-sm md:hidden"
+          aria-label="Help"
+          data-testid="landing-header-help-icon"
+        >
+          <Icon
+            name="lucide:circle-question-mark"
+            size="16"
+            aria-hidden="true"
+          />
+        </NuxtLink>
         <SidebarThemeSwitcher tips tips-position="bottom" size="sm" />
         <NuxtLink
           v-if="loggedIn"

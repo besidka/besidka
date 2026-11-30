@@ -408,6 +408,13 @@ is published in Studio, the rebuild + redeploy refreshes it.
 - **Adding a new widget**: create `app/components/content/HomeX.vue` (delegating
   to a real UI component), then use it as `::home-x` in the markdown.
 
+- **The help page is a second Content collection.** `content/help/*.md` (the
+  `help` collection, `app/pages/help.vue`) is plain how-to text, one file per
+  feature, shown on `/help` in `order` and anchored by file name
+  (`/help#connectors`). It is `noindex` and not in the sitemap (`docs/seo.md`,
+  "The shared help page"). Adding a collection needs the usual dev content DB
+  reset (see Troubleshooting).
+
 ### Demo video player
 
 - The player is `app/components/landing/VideoPlayer.client.vue` (client-only),

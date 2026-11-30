@@ -69,6 +69,26 @@ describe('LandingFooter.vue', () => {
       wrapper.unmount()
     })
 
+  it('links the shared help page from every landing-layout page',
+    async () => {
+      const wrapper = await mountSuspended(LandingFooter, {
+        global: {
+          stubs: {
+            NuxtLink: {
+              props: ['to'],
+              template: '<a :href="to"><slot /></a>',
+            },
+          },
+        },
+      })
+      const link = wrapper.get('[data-testid="landing-footer-help-link"]')
+
+      expect(link.attributes('href')).toBe('/help')
+      expect(link.text()).toBe('Help')
+
+      wrapper.unmount()
+    })
+
   it('links the BYOK guide from every landing-layout page', async () => {
     const wrapper = await mountSuspended(LandingFooter, {
       global: {
@@ -123,16 +143,18 @@ describe('LandingFooter.vue', () => {
       const guideLinks = wrapper.findAll('nav[aria-label="Guides"] a')
 
       expect(mocks.queryCollection).toHaveBeenCalledWith('keyGuides')
-      expect(guideLinks).toHaveLength(2)
+      expect(guideLinks).toHaveLength(3)
       expect(guideLinks[0]!.attributes('data-testid'))
-        .toBe('landing-footer-byok-link')
+        .toBe('landing-footer-help-link')
       expect(guideLinks[1]!.attributes('data-testid'))
+        .toBe('landing-footer-byok-link')
+      expect(guideLinks[2]!.attributes('data-testid'))
         .toBe('landing-footer-memory-link')
 
       wrapper.unmount()
     })
 
-    it('appends one link per key guide after the BYOK and memory links', async () => {
+    it('appends one link per key guide after the help, BYOK and memory links', async () => {
       mocks.keyGuides = [
         {
           path: '/guides/gemini-api-key',
@@ -153,6 +175,7 @@ describe('LandingFooter.vue', () => {
 
       expect(guideLinks.map((link: any) => link.attributes('href')))
         .toEqual([
+          '/help',
           '/byok',
           '/memory',
           '/guides/gemini-api-key',

@@ -1497,6 +1497,16 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/guides/[slug].spec.ts',
   ]
 
+  const helpPageTests = [
+    'tests/unit/pages/help.spec.ts',
+    'tests/unit/content/help.spec.ts',
+    'tests/unit/components/LandingHeader.spec.ts',
+    'tests/unit/components/LandingFooter.spec.ts',
+    'tests/unit/config/seo-pages.spec.ts',
+    'tests/unit/config/seo.spec.ts',
+    'tests/unit/config/content-frontmatter.spec.ts',
+  ]
+
   const keyGuideTests = [
     'tests/unit/components/content/KeyGuideArticle.spec.ts',
     'tests/unit/utils/external-url.spec.ts',
@@ -3557,7 +3567,8 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/config/seo-pages.spec.ts'],
     },
     {
-      pattern: /^content\/(index|guides\/.*|legal\/.*|key-guides\/.*)\.md$/,
+      pattern:
+        /^content\/(index|guides\/.*|legal\/.*|help\/.*|key-guides\/.*)\.md$/,
       tests: ['tests/unit/config/content-frontmatter.spec.ts'],
     },
     {
@@ -3696,6 +3707,11 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/utils/landing-jsonld.spec.ts',
         'tests/unit/config/seo-pages.spec.ts',
       ],
+    },
+    {
+      pattern:
+        /^(app\/pages\/help\.vue|app\/components\/Landing(Header|Footer)\.vue|content\/help\/.*\.md|content\.config\.ts)$/,
+      tests: helpPageTests,
     },
     {
       pattern: /^app\/components\/landing\/.*\.vue$/,
