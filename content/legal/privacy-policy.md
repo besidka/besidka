@@ -153,7 +153,7 @@ I record structured logs of requests and errors so I can keep the service workin
 | Make and store the documents you ask for, and the outline each was built from (see [Documents](#documents)) | Contract — Art. 6(1)(b). For sensitive information in them, also your explicit consent — Art. 9(2)(a), the one you give in [Sensitive information in your chats](#sensitive-information-in-your-chats) |
 | Run code at your AI provider, when you turn "Run code" on for a message, and save the files it makes (see [Running code](#running-code)) | Contract — Art. 6(1)(b) |
 | Store your artifacts and their versions, run them in a sealed frame and show them to you (see [Artifacts](#artifacts)) | Contract — Art. 6(1)(b). For sensitive information in them, also your explicit consent — Art. 9(2)(a), see [Sensitive information in your chats](#sensitive-information-in-your-chats) |
-| Publish an artifact behind a link | Your consent — Art. 6(1)(a), for each link |
+| Publish an artifact behind a link | Your consent — Art. 6(1)(a), for each link. For a link one of Besidka's own tools makes after you set it to Always allow or allowed it for a chat: your standing instruction — Art. 6(1)(b) (see [Public artifact links](#public-artifact-links)) |
 | Save the progress an artifact in your own account stores for you | Contract — Art. 6(1)(b), at your request. For sensitive information in it, also your explicit consent — Art. 9(2)(a), see [Saved progress in artifacts](#saved-progress-in-artifacts) |
 | Send a request an artifact makes to the AI provider whose key you use, after you confirm it | Contract — Art. 6(1)(b), at your request each time. For sensitive information, also your explicit consent — Art. 9(2)(a); for DeepSeek, Moonshot AI and Qwen, also your explicit consent to the transfer — Art. 49(1)(a). See [AI features inside artifacts](#ai-features-inside-artifacts) |
 | Close an artifact's frame when it tries to leave the page, and keep artifacts safe for the people who open them | Legitimate interests — Art. 6(1)(f): protecting visitors from phishing and data leaks |
@@ -519,7 +519,7 @@ Besidka has tools of its own that let the AI model in a chat use your Besidka da
 
 ### Your permission for each tool
 
-Each tool is Blocked, Needs approval (where every tool starts) or Always allow, in **Tool permissions** in Labs, for one tool or for a whole group (read, write, and delete, share and rewrite). A chat has its own switch for these tools, in the connector picker of the chat. When a tool asks, you see its real arguments and can allow it once, for that chat or always, or deny it. A tool that deletes, shares or rewrites asks unless you set it to Always allow or allowed it in the chat, and Labs warns that the model can then delete, share or rewrite instructions without asking you. A tool you set to Always allow runs without asking, also after the model has read content from outside Besidka. Otherwise, after the model has read a web result, a file, project knowledge, an earlier chat, a skill, a connector result or a shared chat, a tool that changes something asks again. A tool you allowed for a chat asks again if its definition changed, and a tool you block after approving it is refused when the answer is used.
+Each tool is Blocked, Needs approval (where every tool starts) or Always allow, in **Tool permissions** in Labs, for one tool or for a whole group (read, write, and delete, share and rewrite). A chat has its own switch for these tools, in the connector picker of the chat. When a tool asks, you see its real arguments and can allow it once, for that chat or always, or deny it. A tool that deletes, shares or rewrites asks unless you set it to Always allow or allowed it in the chat, and Labs warns that the model can then delete, share or rewrite instructions without asking you. A tool you set to Always allow, or allowed for a chat, runs without asking, also after the model has read content from outside Besidka. Otherwise, after the model has read a web result, a file, project knowledge, an earlier chat, a skill, a connector result or a shared chat, a tool that changes something asks again. A tool you allowed for a chat asks again if its definition changed, and a tool you block after approving it is refused when the answer is used.
 
 ### Where the results go
 
@@ -750,7 +750,7 @@ Only you, unless you share them, plus the AI provider of the chat they belong to
 
 ### Public artifact links
 
-Publishing an artifact is off unless you create a link for it. It is based on your consent, for each link, and you can revoke it.
+Publishing an artifact is off unless you create a link for it. It is based on your consent, for each link (with the exception for Besidka's own tools described below), and you can revoke it.
 
 - **Anyone with the link can open the artifact. No account is needed.** An unlisted address is not access control. Treat an artifact link like a public web page you have chosen not to advertise.
 - **Artifact links are never indexed.** The pages tell search engines not to index them, and they are not in the sitemap. There is no switch to change that.
@@ -763,7 +763,7 @@ Publishing an artifact is off unless you create a link for it. It is based on yo
 
 A link that a [connected AI app](#connected-ai-apps) created always expires within 30 days and is marked in your list of links as created by that app.
 
-A link that one of [Besidka's own tools](#besidkas-own-tools-in-your-chats) makes in a chat is treated the same way: it expires within 30 days and is marked as made by an app. Such a tool asks you first, but if you set it to Always allow, the link is made without asking you about that link, and the warning about personal data goes to the model, not to you. For such a link my basis is your standing instruction (Art. 6(1)(b)), not a consent for each link.
+A link that one of [Besidka's own tools](#besidkas-own-tools-in-your-chats) makes in a chat is treated the same way: it expires within 30 days and is marked as made by an app. Such a tool asks you first, but if you set it to Always allow or allowed it for the chat, the link is made without asking you about that link, and the warning about personal data goes to the model, not to you. For such a link my basis is your standing instruction (Art. 6(1)(b)), not a consent for each link.
 
 **Revoking a link** stops access through me immediately. I keep the record of a revoked or expired link with the artifact until you delete the artifact, so a link I took down cannot come back by itself. As with shared chats, I **cannot** recall copies, screenshots or downloads that visitors made while the link was live (see [Revoking a share](#revoking-a-share)).
 
