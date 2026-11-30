@@ -1267,7 +1267,7 @@ Notes:
 
 ### Google connections (5.5.0)
 
-`list_google_connections` and `disconnect_google` (child 11 of the Phase 4b
+`list_google_connections` and `disconnect_google` (child 11 of the Phase 3b
 stack, `docs/google.md`, section 11) make the user's Google connection
 visible and removable, and never expose Google data
 (`docs/legal/prechecks/google.md`, row 5: a user-authorized MCP app is a

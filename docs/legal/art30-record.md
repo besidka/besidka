@@ -1,5 +1,7 @@
 # Record of processing activities (GDPR Art. 30): Besidka
 
+> Phase numbers renumbered 2026-11-30: old Phase 4 (4a connectors, 4b Google, 4c skills) is now Phase 3 (3a, 3b, 3c); old Phase 3 (custom research) is now Phase 4. This record keeps the numbers used when it was written.
+
 > **Engineer-drafted. Not reviewed by a lawyer.** This is a working record
 > written by the person who built the service. It is not legal advice. Items
 > marked **[U]** are unverified and need a check before anyone relies on them.
