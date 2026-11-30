@@ -31,7 +31,7 @@ import {
   GOOGLE_EMAIL,
   makeIdToken,
   seedGoogleByoAccess,
-  useGoogleRuntimeConfig,
+  useGoogleRuntimeConfig, loseGoogleByoFlags,
 } from '../../setup/helpers/google-connections'
 import type {
   FakeBucket,
@@ -650,9 +650,7 @@ describe('Google bring-your-own client routes', () => {
 
       const url = await startByo()
 
-      await testDb.db
-        .delete(schema.userRoles)
-        .where(eq(schema.userRoles.userId, userId))
+      await loseGoogleByoFlags(testDb.db, userId)
 
       expect(await finish('callback', url))
         .toBe('/chats/connectors?google-byo=error')
@@ -1840,9 +1838,7 @@ describe('Google bring-your-own client routes', () => {
     })
 
     it('lets a user who lost access to google.byo still disconnect', async () => {
-      await testDb.db
-        .delete(schema.userRoles)
-        .where(eq(schema.userRoles.userId, userId))
+      await loseGoogleByoFlags(testDb.db, userId)
 
       const status = (await call('status')).result
 
@@ -1905,9 +1901,7 @@ describe('Google bring-your-own client routes', () => {
       })
 
       it('ends the connection of a user who lost access to google.byo', async () => {
-        await testDb.db
-          .delete(schema.userRoles)
-          .where(eq(schema.userRoles.userId, userId))
+        await loseGoogleByoFlags(testDb.db, userId)
 
         const result = await sweepByoGate()
 

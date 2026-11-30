@@ -15,6 +15,8 @@ import {
 } from '../../../../setup/helpers/skills-db'
 import type { FakeSkillKv } from '../../../../setup/helpers/skills-db'
 
+const UNRELEASED_FLAG = 'ui.side-panel-demo'
+
 describe('createBackgroundFeatureCheck', () => {
   let testDb: MemoryExtractionTestDb
   let kv: FakeSkillKv
@@ -22,9 +24,10 @@ describe('createBackgroundFeatureCheck', () => {
 
   function createCheck(
     config: FeatureEvaluationConfig = SKILLS_FEATURE_CONFIG,
+    flag: string = UNRELEASED_FLAG,
   ) {
     return createBackgroundFeatureCheck({
-      flag: 'skills',
+      flag,
       db: testDb.db,
       kv,
       config,
@@ -45,14 +48,20 @@ describe('createBackgroundFeatureCheck', () => {
     expect(await createCheck().isActiveForUser(userId)).toBe(false)
   })
 
+  it('is active for every account when the flag is released', async () => {
+    const check = createCheck(SKILLS_FEATURE_CONFIG, 'skills')
+
+    expect(await check.isActiveForUser(userId)).toBe(true)
+  })
+
   it('is active for an account with an allow grant', async () => {
-    await grantFeature(testDb.db, userId)
+    await grantFeature(testDb.db, userId, UNRELEASED_FLAG)
 
     expect(await createCheck().isActiveForUser(userId)).toBe(true)
   })
 
   it('is inactive for a deny grant', async () => {
-    await grantFeature(testDb.db, userId, 'skills', 'deny')
+    await grantFeature(testDb.db, userId, UNRELEASED_FLAG, 'deny')
 
     expect(await createCheck().isActiveForUser(userId)).toBe(false)
   })
@@ -75,7 +84,7 @@ describe('createBackgroundFeatureCheck', () => {
   it('reports a kill switch before evaluating anyone', () => {
     const check = createCheck({
       ...SKILLS_FEATURE_CONFIG,
-      featuresDisabled: 'Skills',
+      featuresDisabled: 'UI.Side-Panel-Demo',
     })
 
     expect(check.isKillSwitched).toBe(true)
@@ -89,16 +98,16 @@ describe('createBackgroundFeatureCheck', () => {
     }).isKillSwitched).toBe(true)
     expect(createCheck({
       ...SKILLS_FEATURE_CONFIG,
-      featuresDisabled: 'artifacts',
+      featuresDisabled: 'skills',
     }).isKillSwitched).toBe(false)
   })
 
   it('turns the flag off for everyone while a kill switch is on', async () => {
-    await grantFeature(testDb.db, userId)
+    await grantFeature(testDb.db, userId, UNRELEASED_FLAG)
 
     const check = createCheck({
       ...SKILLS_FEATURE_CONFIG,
-      featuresDisabled: 'skills',
+      featuresDisabled: UNRELEASED_FLAG,
     })
 
     expect(await check.isActiveForUser(userId)).toBe(false)
@@ -107,7 +116,7 @@ describe('createBackgroundFeatureCheck', () => {
   it('evaluates an account once and loads the rules once', async () => {
     const otherUserId = await seedUser(testDb.db, null)
 
-    await grantFeature(testDb.db, userId)
+    await grantFeature(testDb.db, userId, UNRELEASED_FLAG)
 
     const batchSpy = vi.spyOn(testDb.db, 'batch')
     const check = createCheck()

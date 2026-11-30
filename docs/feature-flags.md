@@ -143,6 +143,24 @@ table too. The replay source is therefore Axiom, not the audit table
 | `exposeToClient` | Whether `GET /api/v1/features` and Labs may show it |
 | `parent?` | Parent flag key |
 
+**Released flags (2026-11-30).** A flag the owner opens to every user is
+declared with `releasedFeature()` in the registry: stage `ga`, `default: true`,
+`available: true`, still `allowRoles: ['admin']`. It resolves through step 10
+of the evaluation (`DEFAULT`), so it does **not** go through the rollout gate:
+no account is selected, no bucket is computed and no exposure is recorded, so
+the experiments notice has nothing to announce for it. What stays: the kill
+switch (`NUXT_FEATURES_DISABLED`), a rule row with `enabled = false`, a deny
+grant, a parent that is off, a missing binding, and the Labs opt-in. A flag with
+`optIn: 'required'` (every flag that spends, plus `google.*` and
+`besidka-tools`) is still off until the user opts in. A signed-out request
+resolves to the default too (`ANONYMOUS`), so a released flag must never guard a
+public route on its own. Released today: `connectors`, `connectors.oauth`,
+`connectors.registry`, `tool-approvals`, `google.drive`, `google.byo`,
+`google.gmail`, `google.calendar`, `skills`, `skills.import-url`,
+`skills.commands` and `besidka-tools`. `tests/unit/utils/features/registry.spec.ts`
+lists them and fails when the list and the registry differ. The other flags
+below are still seeded as internal and off.
+
 Seed flags at stage `internal`, `default: false`, `allowRoles: ['admin']`:
 `artifacts` (and `.react`, `.storage`, `.llm-bridge`, `.share`, `.mcp`),
 `documents` (and `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.mcp`), `files.office`,
