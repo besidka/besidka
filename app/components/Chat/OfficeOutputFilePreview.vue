@@ -65,7 +65,28 @@
       No preview is available for this file.
     </p>
     <template v-else>
+      <ChatOfficeOutputWorkbook
+        v-if="workbook"
+        :workbook="workbook"
+      />
+      <div
+        v-else-if="isMarkdownFormat"
+        class="max-w-full overflow-auto rounded-box border border-base-300 p-3"
+        tabindex="0"
+        role="region"
+        aria-label="File content"
+        data-testid="office-output-preview-markdown"
+      >
+        <MDCCached
+          :value="data.text"
+          :cache-key="`office-output:${file.links.storageKey}`"
+          :components="messageComponents"
+          :parser-options="getParserOptions('user')"
+          class="chat-markdown"
+        />
+      </div>
       <pre
+        v-else
         tabindex="0"
         role="region"
         aria-label="File content"
@@ -87,16 +108,31 @@
 import { DOCUMENT_FORMAT_LABELS } from '#shared/utils/documents'
 import { getOfficeOutputAppName } from '~/utils/office-output-files'
 import type { OfficeOutputFile } from '~/utils/office-output-files'
+import { parseWorkbookMap } from '~/utils/workbook-map-view'
+import type { WorkbookView } from '~/utils/workbook-map-view'
 
 const props = defineProps<{
   file: OfficeOutputFile
 }>()
 
 const { onDownloadClick } = useFileDownload()
+const { messageComponents, getParserOptions } = useChatFormat()
 
 const { data, status } = await useLazyFetch('/api/v1/files/output-text', {
   key: `office-output-text:${props.file.links.storageKey}`,
   query: { storageKey: props.file.links.storageKey },
   server: false,
+})
+
+const workbook = computed<WorkbookView | null>(() => {
+  if (props.file.format !== 'xlsx' || !data.value?.text) {
+    return null
+  }
+
+  return parseWorkbookMap(data.value.text)
+})
+
+const isMarkdownFormat = computed<boolean>(() => {
+  return props.file.format === 'docx' || props.file.format === 'pptx'
 })
 </script>

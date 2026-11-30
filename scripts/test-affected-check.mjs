@@ -2936,6 +2936,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/office-output-files.spec.ts',
     'tests/unit/components/Chat/OfficeOutputFiles.spec.ts',
     'tests/unit/components/Chat/OfficeOutputFilePreview.spec.ts',
+    'tests/unit/components/Chat/OfficeOutputWorkbook.spec.ts',
+    'tests/unit/utils/workbook-map-view.spec.ts',
     'tests/unit/components/Chat/Files.spec.ts',
     'tests/unit/components/Chat/SaveToGoogleDrive.spec.ts',
     'tests/unit/components/prose/A.spec.ts',
@@ -4163,7 +4165,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/utils\/office-output-files\.ts|app\/composables\/(office-output-files|google-drive-save)\.ts|app\/components\/Chat\/(OfficeOutputFiles?|OfficeOutputFilePreview|Files|SaveToGoogleDrive)\.vue|app\/components\/prose\/A\.vue|app\/pages\/(chats|shared)\/\[slug\]\.vue|shared\/utils\/office-output-files\.ts|server\/api\/v1\/files\/output-(files\.post|text\.get)\.ts|server\/utils\/files\/(output-rate-limit|office-text)\.ts)$/,
+        /^(app\/utils\/(office-output-files|workbook-map-view)\.ts|app\/composables\/(office-output-files|google-drive-save)\.ts|app\/components\/Chat\/(OfficeOutputFiles?|OfficeOutputFilePreview|OfficeOutputWorkbook|Files|SaveToGoogleDrive)\.vue|app\/components\/prose\/A\.vue|app\/pages\/(chats|shared)\/\[slug\]\.vue|shared\/utils\/office-output-files\.ts|server\/api\/v1\/files\/output-(files\.post|text\.get)\.ts|server\/utils\/files\/(output-rate-limit|office-text)\.ts)$/,
       tests: officeOutputFilesTests,
     },
     {
