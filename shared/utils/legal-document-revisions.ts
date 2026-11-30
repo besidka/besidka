@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '54663d83f6477595c65b5f08ac7b76a989341625d4f5860efe6b2f87f528ad64',
+    hash: 'ca76942649fb868d6e99fb90ed43d2725b33f2d4470a1680d20c042f62500802',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -100,10 +100,24 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'approved by the owner in chat on 2026-11-29 (banner and change '
       + 'history only, emails stay off); the earlier phrases "NOT described '
       + 'by the notice id on this record" refer to the previous id '
-      + '2026-11-support-requests.',
+      + '2026-11-support-requests.'
+      + ' TEXT GAPS (2026-11-30): the section Besidka\'s own tools in your '
+      + 'chats (what they reach, the three permissions, where results go, '
+      + 'what is kept) and its legal-basis and retention rows are described '
+      + 'by the last bullet of 2026-12-google-connectors-skills. Office '
+      + 'files you attach (text read by the document Worker, a stored text '
+      + 'copy, text only to the provider) and the built-in commands /cost, '
+      + '/stats and /debug describe features whose code is shipped behind '
+      + 'flags, in existing purposes and with no new recipient or '
+      + 'retention beyond the file\'s own, so they are judged minor under '
+      + 'the checklist and are not named by a notice. REVIEW FLAG: the '
+      + 'summary of 2026-12-google-connectors-skills says the Besidka tools '
+      + '"read or change" data, while the text also covers deleting, public '
+      + 'artifact links and Always allow on them; whether the summary '
+      + 'understates them is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: '72890ad7dec791582dc858af29c3a70c516541c6cc746f2551f46653f5618ec2',
+    hash: '1341ac22f9341d8d0cf056e79cdad93b7ae1630c0972c1fa0be17389a09e90a6',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Contact: support@besidka.com for help with the app, with a link '
@@ -156,7 +170,11 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'approved by the owner in chat on 2026-11-29 (banner and change '
       + 'history only, emails stay off); the earlier phrases "NOT described '
       + 'by the notice id on this record" refer to the previous id '
-      + '2026-11-support-requests.',
+      + '2026-11-support-requests.'
+      + ' TEXT GAPS (2026-11-30): the section Besidka\'s own tools '
+      + '(your action, the link is your link, the model can be wrong) is '
+      + 'described by the last bullet of 2026-12-google-connectors-skills; '
+      + 'the built-in commands bullet (estimates only) is minor.',
   },
   'cookie-policy': {
     hash: '33fa6f3d64c993f163861f1dfbb99eed15dba37b8d7e0888b1993d88094a81fa',
