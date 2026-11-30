@@ -244,16 +244,26 @@ Google token and own client secret.
    `https://oauth2.googleapis.com/revoke`. It is a one-off admin task for
    every user who has a row; no script wraps it yet (same note as
    `docs/d1-restore-reconciliation.md`, "Google").
-2. **Then clear the stored tokens** for everyone, on `besidka-preview` and
-   then `besidka`, with the statement in `docs/d1-restore-reconciliation.md`
-   (step 2d): it empties the tokens, sets `status = 'needs_reauth'` and resets
-   `keys.paid_tier_confirmed_at`. Users reconnect.
-3. **Delete the stored own clients** of the affected users (`keys` rows with
-   provider `google-oauth-client`), which also ends their own-client
-   connections and resets their Always allow choices on Google tools. A user
-   can do this on the Google tab of API Keys. Then tell each affected own-client
+2. **Then clear the stored tokens**, on `besidka-preview` and then `besidka`,
+   with the statement in `docs/d1-restore-reconciliation.md` (step 2d): it
+   empties the tokens, sets `status = 'needs_reauth'` and resets
+   `keys.paid_tier_confirmed_at`, and users reconnect. As written it covers
+   everyone; for an incident that touches one or a few users add
+   `WHERE user_id IN (<ids>)` to both statements (the `keys` statement keeps
+   `provider = 'google'`). **Before you run it, record the ids of the affected
+   Drive copies** (`SELECT id, user_id, external_id FROM files WHERE
+   external_source IS NOT NULL`): `needs_reauth` ends the connection, and the
+   hourly access sweep then deletes those copies within 24 hours, so they are
+   evidence you lose, and step 6 is largely done by itself.
+3. **Delete the stored own clients** of the affected users through the app's
+   own route (`DELETE /api/v1/profiles/keys/google-oauth-client`, which a user
+   also reaches from the Google tab of API Keys). That route ends the
+   own-client connection, revokes its grant at Google and resets the Always
+   allow choices on Google tools; deleting the `keys` row directly does none of
+   that. Then tell each affected own-client
    user to rotate or delete the client secret in their own Google Cloud
-   project, and to check [myaccount.google.com/connections](https://myaccount.google.com/connections).
+   project, and to check [myaccount.google.com/connections](https://myaccount.google.com/connections),
+   because a slow answer from Google can leave a grant in place.
    The user who owns the client is the only affected Google account.
 4. **A stolen token with the `drive` scope** (own client with Drive writes):
    whoever held it could create, change, permanently delete, copy and share
@@ -261,7 +271,7 @@ Google token and own client secret.
    made. Tell the user to (a) check Drive activity and the "Shared with
    others" view for changes they did not make, (b) remove any links or
    permissions the thief created, (c) revoke the app at
-   [myaccount.google.com/permissions](https://myaccount.google.com/permissions),
+   [myaccount.google.com/connections](https://myaccount.google.com/connections),
    (d) rotate the client secret, and (e) for a Workspace account, ask the
    administrator to check the audit log. Files deleted with `files.delete`
    skip the trash.
@@ -270,20 +280,23 @@ Google token and own client secret.
    (2.3), reset the user's Google tool settings to Needs approval
    (the `besidka_tool_permissions` rows whose `tool_name` starts with
    `google__`, `docs/google.md` section 17: set `mode = 'ask'` where it is
-   `allow`; Always allow on a Google tool also ends with the connection) and go
-   to step 1 for that user.
+   `allow`; Always allow on a Google tool also ends with the connection), also
+   clear the tools the user allowed for single chats
+   (`besidka_chat_settings.always_allow_tools`), and go to step 1 for that
+   user.
 6. **Delete the copies** of Drive files for the affected users (the R2 object
    with its `files` row) if the copies were exposed.
 7. **Tell the affected users** with the template in 5.1, and say what Google
    data was at risk: Drive files they picked, and, for own-client users, mail,
    Drive and calendar access.
-8. **Notify Google.** Google's Workspace user data policy asks the app to
-   tell Google about any known or suspected unauthorized access to Google user
-   data. The exact channel is **unconfirmed** (not researched, like the Google
-   row in section 6): before the first use, check the contact in the Google
-   Cloud project's OAuth consent screen and the API Services User Data Policy
-   pages, write the time you notified them in the record (section 7) and keep
-   a copy of what you sent.
+8. **Notify Google.** Google's "Google Workspace API user data and developer
+   policy" asks the app to tell Google about any known or suspected
+   unauthorized access to Google user data. The exact channel is
+   **unconfirmed** (not researched, like the Google row in section 6): before
+   the first use, check the contact in the Google Cloud project's OAuth consent
+   screen and the API Services User Data Policy pages. Send the notice no
+   later than the user notice of step 7, write the time you notified them in
+   the record (section 7) and keep a copy of what you sent.
 9. **Record the key position** in the record (section 7): the token key is a
    Worker secret with no KMS, so a leaked `NUXT_ENCRYPTION_KEY` means every
    token and own client secret may be exposed.

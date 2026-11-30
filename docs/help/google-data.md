@@ -23,8 +23,8 @@ Drive. Nothing is read until you connect. Besidka never sends email.
 
 Open **Connectors** in Besidka. Each Google service shows how you connected
 it, what Google granted and which tools the assistant can use. Google tools
-have the same three settings as every other tool: Blocked, Needs approval and
-Always allow.
+have the settings Blocked and Needs approval. Always allow is offered only for
+tools that run on your own Google client.
 
 ### Disconnect
 
@@ -36,7 +36,7 @@ On the Connectors page, choose **Disconnect** on the Google service.
   your Google Drive files, because they came through it.
 - Disconnecting **only your own client** keeps those copies while Besidka's
   Google connection stays connected.
-- To delete your own client as well, use **Delete** on its card, or turn off
+- To delete your own client as well, use **Delete** on its card (API Keys, Google tab), or turn off
   **Your own Google client** or **Google Drive** in Labs. This revokes its
   access at Google and deletes the client id and secret Besidka stored. Saving
   a different client, or a new secret, ends the connection made with the old
@@ -75,7 +75,9 @@ stay there until you remove them in Google. Besidka cannot delete them for you.
 ### Delete everything
 
 Deleting your Besidka account revokes every Google grant, deletes the
-connections, your own client and the copies of your Drive files. See
+connections, your own client and the copies of your Drive files. If Google was
+slow to answer, check [myaccount.google.com/connections](https://myaccount.google.com/connections)
+and remove Besidka there yourself. See
 [Deleting your account](/privacy-policy#deleting-your-account).
 
 ### Get a copy of your data
