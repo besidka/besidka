@@ -2228,6 +2228,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/composables/google-picker.spec.ts',
     'tests/unit/composables/chat-drive-files.spec.ts',
     'tests/unit/components/Chat/DriveFiles.spec.ts',
+    'tests/unit/utils/drive-file-tiles.spec.ts',
     'tests/unit/components/Chat/ContextPanel.spec.ts',
     'tests/unit/components/ChatInput/ToolsMenu/Content.spec.ts',
     'tests/unit/components/ChatInput/ToolsMenu.spec.ts',
@@ -2934,6 +2935,8 @@ export function getAffectedTests(changedFiles) {
 
   const officeOutputFilesTests = [
     'tests/unit/utils/office-output-files.spec.ts',
+    'tests/unit/utils/drive-file-tiles.spec.ts',
+    'tests/unit/components/Chat/DriveFiles.spec.ts',
     'tests/unit/components/Chat/OfficeOutputFiles.spec.ts',
     'tests/unit/components/Chat/OfficeOutputFilePreview.spec.ts',
     'tests/unit/components/Chat/OfficeOutputWorkbook.spec.ts',
@@ -4165,7 +4168,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/utils\/(office-output-files|workbook-map-view)\.ts|app\/composables\/(office-output-files|google-drive-save)\.ts|app\/components\/Chat\/(OfficeOutputFiles?|OfficeOutputFilePreview|OfficeOutputWorkbook|Files|SaveToGoogleDrive)\.vue|app\/components\/prose\/A\.vue|app\/pages\/(chats|shared)\/\[slug\]\.vue|shared\/utils\/office-output-files\.ts|server\/api\/v1\/files\/output-(files\.post|text\.get)\.ts|server\/utils\/files\/(output-rate-limit|office-text)\.ts)$/,
+        /^(app\/utils\/(office-output-files|workbook-map-view|drive-file-tiles)\.ts|app\/composables\/(office-output-files|google-drive-save)\.ts|app\/components\/Chat\/(OfficeOutputFiles?|OfficeOutputFilePreview|OfficeOutputWorkbook|Files|SaveToGoogleDrive)\.vue|app\/components\/prose\/A\.vue|app\/pages\/(chats|shared)\/\[slug\]\.vue|shared\/utils\/office-output-files\.ts|server\/api\/v1\/files\/output-(files\.post|text\.get)\.ts|server\/utils\/files\/(output-rate-limit|office-text)\.ts)$/,
       tests: officeOutputFilesTests,
     },
     {
@@ -4654,7 +4657,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(google-drive|google-drive-links|google-brand-icons|artifact-frame-policy)\.ts|shared\/types\/(chat-context|files)\.d\.ts|server\/utils\/google\/(download|drive|drive-import|drive-parts|picker-token|picker-frame|http|route)\.ts|server\/api\/v1\/google\/drive\/.*\.ts|server\/utils\/files\/(persist-file|file-governance|rewrite-share-file-urls)\.ts|server\/utils\/storage\/categories\.ts|app\/pages\/profile\/storage\.vue|server\/utils\/chats\/(share-public-parts|request-schema)\.ts|server\/utils\/chats\/context\/sections\.ts|server\/plugins\/artifacts-frame-src\.ts|server\/api\/v1\/files\/index\.get\.ts|server\/api\/v1\/chats\/(\[slug\]\/index\.post|new\/index\.put)\.ts|app\/composables\/(google-picker|chat-drive-files|chat)\.ts|app\/utils\/(storage-categories|artifact-frame-policy|chat-input-tiles|composer-mirror-ranges)\.ts|app\/types\/(chat-input-tools|file-manager)\.d\.ts|app\/components\/Chat\/(DriveFiles|ContextPanelItem)\.vue|app\/components\/Chat\/Artifact\/Frame\.client\.vue|app\/components\/ChatInput\.client\.vue|app\/components\/ChatInput\/(ToolsMenu\.client|SettingTile|CommandMirror|Files\/Attached\/(Preview\.client|ChipShell|ChipPreviewBox|DriveImport|DriveImportNote|GoogleLinkAnnouncement))\.vue|app\/components\/ChatInput\/ToolsMenu\/(Content|ActionRowWithInfo)\.vue|app\/pages\/(chats\/(\[slug\]|new)|shared\/\[slug\])\.vue|tests\/setup\/helpers\/(knowledge-db|knowledge-send-db)\.ts)$/,
+        /^(shared\/utils\/(google-drive|google-drive-links|google-brand-icons|artifact-frame-policy)\.ts|shared\/types\/(chat-context|files)\.d\.ts|server\/utils\/google\/(download|drive|drive-import|drive-parts|picker-token|picker-frame|http|route)\.ts|server\/api\/v1\/google\/drive\/.*\.ts|server\/utils\/files\/(persist-file|file-governance|rewrite-share-file-urls)\.ts|server\/utils\/storage\/categories\.ts|app\/pages\/profile\/storage\.vue|server\/utils\/chats\/(share-public-parts|request-schema)\.ts|server\/utils\/chats\/context\/sections\.ts|server\/plugins\/artifacts-frame-src\.ts|server\/api\/v1\/files\/index\.get\.ts|server\/api\/v1\/chats\/(\[slug\]\/index\.post|new\/index\.put)\.ts|app\/composables\/(google-picker|chat-drive-files|chat)\.ts|app\/utils\/(storage-categories|artifact-frame-policy|chat-input-tiles|composer-mirror-ranges|drive-file-tiles)\.ts|app\/types\/(chat-input-tools|file-manager)\.d\.ts|app\/components\/Chat\/(DriveFiles|Files|ContextPanelItem)\.vue|app\/components\/Chat\/Artifact\/Frame\.client\.vue|app\/components\/ChatInput\.client\.vue|app\/components\/ChatInput\/(ToolsMenu\.client|SettingTile|CommandMirror|Files\/Attached\/(Preview\.client|ChipShell|ChipPreviewBox|DriveImport|DriveImportNote|GoogleLinkAnnouncement))\.vue|app\/components\/ChatInput\/ToolsMenu\/(Content|ActionRowWithInfo)\.vue|app\/pages\/(chats\/(\[slug\]|new)|shared\/\[slug\])\.vue|tests\/setup\/helpers\/(knowledge-db|knowledge-send-db)\.ts)$/,
       tests: googleDrivePickerTests,
     },
     {

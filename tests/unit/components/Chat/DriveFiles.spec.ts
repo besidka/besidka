@@ -84,4 +84,71 @@ describe('Chat/DriveFiles', () => {
       expect(plain.find('[data-testid="message-drive-files"]').exists())
         .toBe(false)
     })
+
+  describe('next to the file tiles', () => {
+    const OTHER_ID = '9ZyXwVuTsRqPoNmLkJiHgFeDcBa'
+
+    function filePart(storageKey: string) {
+      return {
+        type: 'file',
+        url: `/files/${storageKey}`,
+        filename: `${storageKey}.xlsx`,
+        mediaType: 'application/vnd.openxmlformats-officedocument'
+          + '.spreadsheetml.sheet',
+      }
+    }
+
+    it('hides the row when every reference has a tile', async () => {
+      const wrapper = await mountSuspended(DriveFiles, {
+        props: {
+          message: message('user', [
+            filePart('k-one'),
+            drivePart(),
+            filePart('k-two'),
+            drivePart({
+              driveFileId: OTHER_ID,
+              link: `https://drive.google.com/open?id=${OTHER_ID}`,
+            }),
+          ]),
+        },
+      })
+
+      expect(wrapper.find('[data-testid="message-drive-files"]').exists())
+        .toBe(false)
+    })
+
+    it('keeps the reference that has no tile', async () => {
+      const wrapper = await mountSuspended(DriveFiles, {
+        props: {
+          message: message('user', [
+            filePart('k-one'),
+            drivePart(),
+            drivePart({
+              driveFileId: OTHER_ID,
+              name: 'Deleted copy',
+              link: `https://drive.google.com/open?id=${OTHER_ID}`,
+            }),
+          ]),
+        },
+      })
+      const rows = wrapper.findAll('[data-testid="message-drive-file"]')
+
+      expect(rows).toHaveLength(1)
+      expect(rows[0]!.text()).toContain('Deleted copy')
+    })
+
+    it('keeps the name-only chip of a public share', async () => {
+      const wrapper = await mountSuspended(DriveFiles, {
+        props: {
+          message: message('user', [
+            filePart('k-one'),
+            drivePart({ driveFileId: '', mimeType: '', link: '' }),
+          ]),
+        },
+      })
+
+      expect(wrapper.findAll('[data-testid="message-drive-file"]'))
+        .toHaveLength(1)
+    })
+  })
 })

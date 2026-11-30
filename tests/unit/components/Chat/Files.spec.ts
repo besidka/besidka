@@ -81,6 +81,96 @@ describe('Chat/Files', () => {
       expect(withTiles.findAll('[aria-label^="File "]')).toHaveLength(2)
     })
 
+  describe('Google Drive copies', () => {
+    const DRIVE_FILE_ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz'
+    const DRIVE_LINK = `https://drive.google.com/open?id=${DRIVE_FILE_ID}`
+    const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument'
+      + '.spreadsheetml.sheet'
+
+    function filePart(storageKey: string, filename: string) {
+      return {
+        type: 'file',
+        url: `/files/${storageKey}`,
+        filename,
+        mediaType: XLSX_TYPE,
+      }
+    }
+
+    function drivePart(link: string = DRIVE_LINK) {
+      return {
+        type: 'data-drive-file',
+        data: {
+          driveFileId: DRIVE_FILE_ID,
+          name: 'Demo timesheet.xlsx',
+          mimeType: XLSX_TYPE,
+          link,
+        },
+      }
+    }
+
+    it('adds an Open in Google Drive button to the tile of a copy',
+      async () => {
+        const wrapper = await mountSuspended(Files, {
+          props: {
+            message: {
+              id: 'message-1',
+              role: 'user',
+              parts: [
+                filePart('k-copy', 'Demo timesheet.xlsx'),
+                drivePart(),
+                filePart('k-upload', 'notes.xlsx'),
+              ],
+            } as never,
+          },
+        })
+        const tiles = wrapper.findAll('.carousel-item')
+        const driveLink = tiles[0]!.get('[data-testid="chat-file-drive-link"]')
+
+        expect(driveLink.attributes('href')).toBe(DRIVE_LINK)
+        expect(driveLink.attributes('target')).toBe('_blank')
+        expect(driveLink.attributes('rel')).toBe('noopener noreferrer')
+        expect(driveLink.attributes('aria-label'))
+          .toBe('Open Demo timesheet.xlsx in Google Drive')
+        expect(driveLink.classes()).toContain('btn-circle')
+        expect(tiles[1]!.find('[data-testid="chat-file-drive-link"]').exists())
+          .toBe(false)
+      })
+
+    it('shows no Drive button for a name-only reference of a public share',
+      async () => {
+        const wrapper = await mountSuspended(Files, {
+          props: {
+            message: {
+              id: 'message-1',
+              role: 'user',
+              parts: [filePart('k-copy', 'Demo timesheet.xlsx'), drivePart('')],
+            } as never,
+          },
+        })
+
+        expect(wrapper.find('[data-testid="chat-file-drive-link"]').exists())
+          .toBe(false)
+      })
+
+    it('never links a reference that is not on the Drive host', async () => {
+      const wrapper = await mountSuspended(Files, {
+        props: {
+          message: {
+            id: 'message-1',
+            role: 'user',
+            parts: [
+              filePart('k-copy', 'Demo timesheet.xlsx'),
+              drivePart('https://evil.example/phish'),
+            ],
+          } as never,
+        },
+      })
+
+      expect(wrapper.find('[data-testid="chat-file-drive-link"]').exists())
+        .toBe(false)
+    })
+  })
+
   it('derives preview and action links from a safe tokenized file URL', async () => {
     const wrapper = await mountSuspended(Files, {
       props: {

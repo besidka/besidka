@@ -45,6 +45,17 @@ async function mountMap(text: string) {
 }
 
 describe('Chat/OfficeOutputWorkbook', () => {
+  it('keeps every header and cell on one line', async () => {
+    const wrapper = await mountMap(mapOf([salesSheet]))
+    const cells = wrapper.findAll('thead th:not(:first-child), tbody td')
+
+    expect(cells.length).toBeGreaterThan(0)
+
+    for (const cell of cells) {
+      expect(cell.classes()).toContain('whitespace-nowrap')
+    }
+  })
+
   it('shows a values table with row numbers and column letters', async () => {
     const wrapper = await mountMap(mapOf([salesSheet]))
     const table = wrapper.get('[data-testid="office-output-workbook-table"]')

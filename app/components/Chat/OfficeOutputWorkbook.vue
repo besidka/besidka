@@ -79,7 +79,7 @@
                 v-for="(column, columnIndex) in activeSheet.columns"
                 :key="`column-${columnIndex}`"
                 scope="col"
-                class="text-center"
+                class="text-center whitespace-nowrap"
               >
                 {{ column }}
               </th>
@@ -100,7 +100,7 @@
               <td
                 v-for="(_cell, columnIndex) in activeSheet.columns"
                 :key="`cell-${rowIndex}-${columnIndex}`"
-                class="max-w-72 break-words"
+                class="whitespace-nowrap"
               >
                 {{ row.cells[columnIndex] ?? '' }}
               </td>

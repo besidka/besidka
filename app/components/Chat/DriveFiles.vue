@@ -49,8 +49,10 @@ import {
   GOOGLE_DRIVE_BRAND_NAME,
   isDriveFileReference,
 } from '#shared/utils/google-drive'
-
-const DRIVE_LINK_PREFIX = 'https://drive.google.com/'
+import {
+  getDriveReferenceLink,
+  matchDriveFileTiles,
+} from '~/utils/drive-file-tiles'
 
 interface DriveFileReference {
   key: string
@@ -67,17 +69,21 @@ const references = computed<DriveFileReference[]>(() => {
     return []
   }
 
+  const { matchedReferenceIndexes } = matchDriveFileTiles(props.message)
+
   return props.message.parts.flatMap((part, index) => {
-    if (!isDriveFileReference(part) || !part.data.name) {
+    if (
+      !isDriveFileReference(part)
+      || !part.data.name
+      || matchedReferenceIndexes.has(index)
+    ) {
       return []
     }
 
     return [{
       key: `${part.data.driveFileId}:${index}`,
       name: part.data.name,
-      link: part.data.link.startsWith(DRIVE_LINK_PREFIX)
-        ? part.data.link
-        : null,
+      link: getDriveReferenceLink(part.data.link),
     }]
   })
 })
