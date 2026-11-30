@@ -228,6 +228,35 @@ export const LEGAL_NOTICES = [
       + 'your Besidka data, if you switch them on in Labs.',
     ],
   },
+  {
+    id: '2026-12-google-files-run-code',
+    documents: ['privacy-policy'],
+    publishedAt: '2026-12-01T09:00:00Z',
+    sendFrom: '2026-12-01T09:00:00Z',
+    effectiveAt: '2027-01-04',
+    alreadyAvailable: true,
+    summary: [
+      'Google Docs, Sheets and Slides you attach from Google Drive now '
+      + 'arrive as Word, Excel and PowerPoint files. The model reads the '
+      + 'text I extract from them, as for files you upload.',
+      'Run code now works in a chat whose Google content is only files you '
+      + 'attached yourself. Those files go to the code sandbox of the AI '
+      + 'provider of that chat (Anthropic, OpenAI or Google, and only '
+      + 'providers already allowed to receive Google data), with your own '
+      + 'key, for that message. Once a Google tool has read your Gmail, '
+      + 'searched your Drive or read your Calendar in the chat, Run code '
+      + 'stays off.',
+      'I delete the files I uploaded and the files the sandbox made when '
+      + 'the reply ends. Anthropic keeps container data for up to 30 days '
+      + 'with no way to delete it, OpenAI discards a container after 20 '
+      + 'minutes without use, and Google does not say how long its sandbox '
+      + 'keeps data.',
+      'The assistant can save a file to your Drive as a Google Sheet, Doc '
+      + 'or Slides file, in the same folder as the original when that folder '
+      + 'is yours and not shared. It never overwrites, deletes or shares '
+      + 'anything in your Drive.',
+    ],
+  },
 ] as const satisfies readonly LegalNotice[]
 
 export function parseNoticeInstant(value: string): number {
