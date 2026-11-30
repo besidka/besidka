@@ -1303,6 +1303,46 @@ section 3.17, risk rows 103 to 110 and residual items 37 to 43
   Use statement on the Google connection page itself, and the BES-478
   acknowledgement checkbox and kill-switch wording.
 
+## 2026-11-30 Text gaps, independent review and the release of phases 1 to 3: decisions
+
+Engineer-drafted, not lawyer-reviewed. Phase mapping: the program phases were
+renumbered on 2026-11-30 (old 4 = new 3, old 3 = new 4), so "Phase 4" and
+"4a/4b/4c" in the entries above mean new Phase 3 and 3a/3b/3c.
+
+- **Text gaps closed** (PR "legal: describe Besidka tools, Office attachments
+  and built-in commands"). The Privacy Policy gained "Besidka's own tools in
+  your chats", "Office files you attach" and a "Built-in commands" subsection;
+  the Terms gained "Besidka's own tools" and one bullet on estimates.
+- **Independent review.** A separate reviewer on the strongest model read the
+  drafts against the code and found statements the code does not deliver
+  ("nobody else", web search withheld on every route, per-link consent for
+  links a tool makes, the provider receiving results "with the rest of your
+  history"). They were corrected in the same series, together with the Office
+  section, a legal-basis row, DPIA row 87 (residual Medium) and the runbook
+  (2.8 scope and evidence, 2.9, new 2.10).
+- **Materiality (WP260).** Besidka tools: the existing notice
+  `2026-12-google-connectors-skills` announces them, but its summary says the
+  tools "read or change" data while the text also covers deleting, public
+  artifact links and Always allow; whether it understates them is the owner's
+  decision. Office attachments and the built-in commands: minor (existing
+  purposes, no new recipient or retention). The "step by step, first me and
+  testers" sentences removed for the release, and the "For everyone" bullet in
+  "Experimental features": minor (a limit on availability is lifted; no
+  processing, basis or right changed), flagged because that section is
+  announced by `2026-11-experimental-features`.
+- **Owner decision, 2026-11-30 ("Everything now").** Phases 1 to 3 open to
+  every account now, before the notice dates, quietly (banner only, no emails):
+  through the registry default (`releasedFeature()`), not the rollout gate,
+  because nobody is selected. Not released: `artifacts.share` (BES-429),
+  `artifacts.storage` and `artifacts.llm-bridge` (they need the consent bump,
+  owner only), `skills.scripts` (S-5 live check). The notices
+  `2026-12-artifacts` and `2026-12-code-and-documents` still carry the
+  effective date 2026-12-19 for their rules; the draft diff that marks them
+  `alreadyAvailable` and corrects two summary sentences is shown to the owner
+  and **not applied**. `CURRENT_CONSENT_VERSION` and
+  `CONNECTOR_CONSENT_VERSION` are unchanged; the BES-446 wording options are in
+  the shared notes, an owner decision.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

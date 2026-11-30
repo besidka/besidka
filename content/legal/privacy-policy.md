@@ -423,8 +423,6 @@ I limit how many requests an app can make, and I may disable an app, or refuse t
 
 A connector is a remote server that you add so that the AI model in your chats can use its tools: for example GitHub, Notion, Linear or Atlassian, or any other server that speaks the Model Context Protocol and whose address you give me. **Connected AI apps reach Besidka; connectors are services Besidka reaches for you.** The two are separate features with separate settings (see [Connected AI apps](#connected-ai-apps) for the first kind).
 
-Connectors reach accounts step by step, starting with my own account and testers, so you may not see them yet, and some of the screens named below arrive with them. The rest of this section is how they work from the day they do.
-
 ### When anything is sent
 
 No chat content and no token is sent to a server until you have added the connector, signed in to it and agreed to the connect screen. Two kinds of request before that carry neither: when you press Connect, I ask the server how it wants you to sign in, and my server may fetch the connector's icon (see [What I keep for a connector](#what-i-keep-for-a-connector)).
@@ -539,7 +537,7 @@ Switching off Besidka tools in Labs stops them being offered. Your permissions s
 
 You can connect your Google account so that you can attach files from Google Drive to a chat and, if you want, let the AI model in your chats use tools that read and write in your Google Drive, Gmail and Google Calendar. **Connecting Google is separate from signing in with Google.** Signing in gives me only what is listed under [Account and sign-in](#account-and-sign-in), and it never lets Besidka reach your files, mail or calendar.
 
-These features reach accounts step by step: they are switched on in Labs, and they start with my own account and testers, so you may not see them yet, and some of the screens named below arrive with them. Connecting through your own Google client (below) reaches accounts step by step too, and may arrive later than the rest. The rest of this section is how they work from the day they reach you.
+You switch these features on in Labs. Nothing is read from your Google account until you have done that and connected. Connecting through your own Google client is described below.
 
 ### Two ways to connect Google
 
@@ -632,8 +630,6 @@ I may switch the own-client way of connecting off for everyone or for one accoun
 
 A skill is a set of instructions, with optional reference files and scripts, that the AI model in your chats can follow. Besidka uses the open Agent Skills format. A command is a skill you run yourself by typing `/` and its name.
 
-Skills reach accounts step by step, starting with my own account and testers, so you may not see them yet, and some of the screens named below arrive with them. The rest of this section is how they work from the day they do.
-
 ### Where a skill comes from
 
 You can write a skill in Besidka, start one from a Besidka template, or add one from an archive (`.zip` or `.skill`), from pasted text, from a GitHub link, or through a connected AI app you allowed to add skills. A skill you write in Besidka is saved switched on. An imported skill, an update to one and anything a connected app saves stay switched off until you review them and switch them on.
@@ -695,11 +691,12 @@ New features often reach a few accounts before everyone. Experimental features m
 
 ### How a feature reaches your account
 
+- **For everyone.** When a feature is ready, I can turn it on for every account at once. Whatever uses your own API keys, the Google features and Besidka's own tools still need your own switch on the Labs page.
 - **By hand.** I can turn an experimental feature on or off for one account, with an optional end date, give an account the tester role, or choose which version of a feature an account sees.
 - **Gradual rollout.** I can turn a feature on for a share of accounts, for example one in ten. Which accounts are in that share is decided at random: a fixed calculation over your account number and a random value kept for that feature, which gives the same answer every time, so a feature does not appear and disappear between visits. It looks at nothing about you. Your country, your email address, how you use Besidka and what you write play no part, and I do not choose accounts by any of them.
 - **Version tests.** For a feature in a gradual rollout I can show different versions to different accounts, chosen in the same random way, to learn which version works better. Only features that do not use your API keys are tested in versions, so a version test never changes what is spent on your keys.
 
-**Gradual rollouts and version tests start no earlier than 19 December 2026**, and not before the Labs page described below is available. Until then they are switched off for everyone, and I turn experimental features on by hand only for my own account and for testers whom I told beforehand what is recorded and how to object.
+**Gradual rollouts and version tests start no earlier than 19 December 2026**, and not before the Labs page described below is available. Until then they are switched off for everyone. Before then I turn an experimental feature on either for every account at once, when it is ready, or by hand for my own account and for testers whom I told beforehand what is recorded and how to object.
 
 A feature that uses your own API keys never switches on by itself. Even when your account may use it, you have to switch it on yourself on the Labs page (**Profile → Labs**), and you can switch it off there at any time. The Labs page is being added; it will be there before any such feature is offered and before any gradual rollout starts.
 
@@ -725,7 +722,7 @@ Only I hold the admin role. The admin area can be opened only from an account wi
 
 ## Artifacts
 
-An artifact is something the assistant makes for you in a chat, or an AI app you connected makes through your account: a web page, an interactive component, an image drawn as code (SVG), a diagram or a document. It opens in a panel next to the chat, and you can keep working on it in later messages. Artifacts are an [experimental feature](#experimental-features): they reach accounts step by step, starting with my own account and testers.
+An artifact is something the assistant makes for you in a chat, or an AI app you connected makes through your account: a web page, an interactive component, an image drawn as code (SVG), a diagram or a document. It opens in a panel next to the chat, and you can keep working on it in later messages.
 
 ### What an artifact holds
 
@@ -798,7 +795,7 @@ An artifact can ask an AI model a question, for example to explain an answer in 
 
 ## Documents
 
-A document is a PDF, Word, PowerPoint or Excel file that the assistant makes for you in a chat when you ask for one, or that an AI app you connected makes through your account. Documents are an [experimental feature](#experimental-features): they reach accounts step by step, starting with my own account and testers. They are not the same as [artifacts](#artifacts): deleting a chat deletes the documents made in it, but keeps its artifacts.
+A document is a PDF, Word, PowerPoint or Excel file that the assistant makes for you in a chat when you ask for one, or that an AI app you connected makes through your account. They are not the same as [artifacts](#artifacts): deleting a chat deletes the documents made in it, but keeps its artifacts.
 
 ### What a document holds
 

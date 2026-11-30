@@ -39,8 +39,10 @@ note (section 21). Still open:
   public-risk call. Users decide (open source, bring your own key). BES-478
   built it: the own client (`google.byo`, `google.gmail`, `google.calendar`)
   is open to every user who has the flags through grants or rollout, with a
-  verified email and the Labs opt-in. Nothing opens by itself: the flags stay
-  `internal`, off by default, opt-in required. The row 1 conditions are
+  verified email and the Labs opt-in. Until the release of 2026-11-30 nothing
+  opened by itself: the flags were `internal` and off by default; since the
+  release they are on by default for every account, with the Labs opt-in still
+  required (`docs/feature-flags.md`, "Released flags"). The row 1 conditions are
   built: the consent-screen naming guidance, the user's acknowledgement
   stored with the client, the kill switch `NUXT_FEATURES_DISABLED=google.byo`
   and the separate redirect paths (`docs/legal/prechecks/google.md`, row 1,
@@ -1581,17 +1583,11 @@ bring-your-own one.
   the account purge revokes it; until then its refresh token stays live at
   Google. Closing it needs the removal to delete the client before the
   disconnect, which is still to decide.
-- The breach runbook line for the bring-your-own secret is still to be
-  added with the Google legal text (G-10); legal files are owner-owned.
-  Wording to add, as a note:
-
-  > **To add (Google, bring-your-own client):** if a user's own Google
-  > OAuth client secret may have leaked, delete the stored client on the
-  > Google tab of API Keys (this revokes the bring-your-own grant at Google
-  > and clears its tokens), then delete or rotate the client secret in the
-  > user's own Google Cloud project, and check
-  > myaccount.google.com/connections. The user who owns the client is the
-  > only affected Google account.
+- The breach runbook now has the Google lines (`docs/legal/breach-runbook.md`,
+  section 2.8, BES-513, 2026-11-30): revoke every grant, clear the tokens,
+  delete the stored own clients and tell their users to rotate the secret, the
+  `drive` steps for the owner of a stolen token, and the notice to Google
+  (its channel is unconfirmed).
 
 ## 11. MCP and the Besidka tools (status and disconnect, child 11)
 

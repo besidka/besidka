@@ -32,7 +32,7 @@ import type { FakeConnectorKv } from '../../setup/helpers/connectors-oauth'
 import {
   GOOGLE_SUBJECT,
   seedGoogleByoAccess,
-  useGoogleRuntimeConfig,
+  useGoogleRuntimeConfig, loseGoogleByoFlags,
 } from '../../setup/helpers/google-connections'
 
 const ALL_SCOPES = [
@@ -1465,7 +1465,7 @@ describe('Gmail and Drive search tools on the owner\'s own client', () => {
           built,
         ))).toContain('without the access this tool needs')
 
-        await testDb.db.delete(schema.userRoles)
+        await loseGoogleByoFlags(testDb.db, userId)
 
         expect(await rejectionOf(run(
           GOOGLE_DRIVE_SEARCH_TOOL_NAME,

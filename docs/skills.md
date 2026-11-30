@@ -543,9 +543,10 @@ The older rules keep their ids and severities: links and IP addresses, `curl`,
 and `.env` are low; `~/.ssh`, `rm -rf`, `bash -c`, `powershell -enc` and hidden
 characters are medium.
 
-Cisco's skill scanner signatures for concealment, unrestricted mode, system
-prompt reveal and environment dumps (Apache-2.0) inspired several rows; the
-attribution text lands with SS-10. No OWASP text is copied.
+Several rows were inspired by the signatures of the Cisco AI Defense skill
+scanner (https://github.com/cisco-ai-defense/skill-scanner, Apache-2.0) for
+concealment, unrestricted mode, system prompt reveal and environment dumps.
+The attribution is in `docs/third-party-notices.md`. No OWASP text is copied.
 
 - **Collector.** Keeps the most severe findings first (severity, then
   position), at most 200 per file and 500 per skill, and still at least one

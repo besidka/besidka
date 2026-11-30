@@ -31,7 +31,7 @@ import type { FakeConnectorKv } from '../../setup/helpers/connectors-oauth'
 import {
   GOOGLE_SUBJECT,
   seedGoogleByoAccess,
-  useGoogleRuntimeConfig,
+  useGoogleRuntimeConfig, loseGoogleByoFlags,
 } from '../../setup/helpers/google-connections'
 
 const CALENDAR_SCOPES = [
@@ -1974,7 +1974,7 @@ describe('Google Calendar tools on the owner\'s own client', () => {
           built,
         ))).toContain('without the Google Calendar access this tool needs')
 
-        await testDb.db.delete(schema.userRoles)
+        await loseGoogleByoFlags(testDb.db, userId)
 
         expect(await rejectionOf(run(
           GOOGLE_CALENDAR_FREE_BUSY_TOOL_NAME,
