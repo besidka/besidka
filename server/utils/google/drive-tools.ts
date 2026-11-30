@@ -16,6 +16,7 @@ import {
   GOOGLE_DRIVE_SAVE_TOOL_NAME,
   GOOGLE_DRIVE_TOOLS_TRUST_NOTE,
 } from '#shared/utils/google-drive-tools'
+import type { DriveSavedFile } from '#shared/utils/google-drive-tools'
 import * as schema from '~~/server/db/schema'
 import { quoteText } from '~~/server/utils/besidka-tools/summary'
 import { frameUntrustedResult } from '~~/server/utils/connectors/tool-definitions'
@@ -88,13 +89,19 @@ const READ_DESCRIPTION = 'Read the text of ONE file the user picked from '
   + GOOGLE_DRIVE_TOOLS_TRUST_NOTE
 
 const SAVE_DESCRIPTION = 'Save ONE of the user\'s Besidka files to their '
-  + 'Google Drive as a new file. The fileId is the id of a Besidka file: the '
-  + 'one besidka__create_file or besidka__create_document returned, or a file '
-  + 'generated in this chat. It always creates a new Drive file and never '
-  + 'overwrites one, saves one file per call and handles files up to 5 MB. '
-  + 'The user may be asked to approve a call. Optionally pass the name to '
-  + 'give the Drive file. It answers with the Drive link. A file that was '
-  + 'saved before answers with its existing link.'
+  + 'Google Drive as a NEW file, never overwriting one. The fileId is the id '
+  + 'of a Besidka file: the one besidka__create_file or '
+  + 'besidka__create_document returned, or a file generated in this chat, '
+  + 'for example an .xlsx, .docx or .pptx that Run code produced. One file '
+  + 'per call, up to 5 MB. Pass convert: true to turn an .xlsx, .docx or '
+  + '.pptx into a Google Sheet, Doc or Slides file. Pass nextTo, the file_id '
+  + 'of the Google copy it was made from (from '
+  + `${GOOGLE_DRIVE_LIST_TOOL_NAME}), to put it in the same Drive folder `
+  + 'when Besidka may write there; otherwise it lands in My Drive. Optionally '
+  + 'pass the name to give the Drive file. The user may be asked to approve '
+  + 'a call. It answers with the Drive link, and whether it was converted '
+  + 'and placed next to the original. A file that was saved before answers '
+  + 'with its existing link: a changed version is a new file.'
 
 const listInputSchema = z.object({}).strict()
 
@@ -126,6 +133,17 @@ const saveInputSchema = z.object({
     .optional()
     .describe('Name for the Drive file, with its extension. Defaults to '
       + 'the name of the Besidka file'),
+  convert: z
+    .boolean()
+    .optional()
+    .describe('true turns an .xlsx, .docx or .pptx into a Google Sheet, Doc '
+      + 'or Slides file. Default false'),
+  nextTo: z
+    .string()
+    .max(FILE_ID_INPUT_MAX)
+    .optional()
+    .describe('file_id of the Google copy this file was made from, to save '
+      + 'in the same Drive folder'),
 }).strict()
 
 export interface GoogleDriveToolsInput {
@@ -332,10 +350,44 @@ async function readOwnedFileInfo(
     : null
 }
 
+function describeSaveOutcome(
+  saved: DriveSavedFile,
+  isNextToRequested: boolean,
+): string {
+  if (saved.isAlreadySaved) {
+    return 'This file was already saved to Google Drive. Nothing new was '
+      + 'created, and convert and nextTo were not applied. A changed version '
+      + 'of the file must be a new file.'
+  }
+
+  const kind = saved.isConverted
+    ? 'The file was saved to Google Drive as a new Google file.'
+    : 'The file was saved to Google Drive as a new file.'
+
+  if (!isNextToRequested) {
+    return kind
+  }
+
+  return saved.isPlacedNextTo
+    ? `${kind} It is in the same Drive folder as the original.`
+    : `${kind} Saved to My Drive, not next to the original, because `
+      + 'Besidka cannot write to that folder.'
+}
+
 function asFileId(value: unknown): string | null {
   const fileId = (value as { fileId?: unknown } | null)?.fileId
 
   return typeof fileId === 'string' ? fileId : null
+}
+
+function asFlag(value: unknown, key: 'convert'): boolean {
+  return (value as Record<string, unknown> | null)?.[key] === true
+}
+
+function asNextTo(value: unknown): string | null {
+  const nextTo = (value as { nextTo?: unknown } | null)?.nextTo
+
+  return typeof nextTo === 'string' && nextTo ? nextTo : null
 }
 
 function asName(value: unknown): string | null {
@@ -539,6 +591,8 @@ export async function buildGoogleDriveTools(
         userId,
         target: { fileId: callInput.fileId },
         ...(callInput.name ? { name: callInput.name } : {}),
+        ...(callInput.convert ? { convert: true } : {}),
+        ...(callInput.nextTo ? { nextToFileId: callInput.nextTo } : {}),
         logger,
         token: saveToken,
       })
@@ -561,11 +615,10 @@ export async function buildGoogleDriveTools(
         }],
         saved: true,
         alreadySaved: saved.isAlreadySaved,
+        converted: saved.isConverted,
+        placedNextTo: saved.isPlacedNextTo,
         link: saved.link,
-        message: saved.isAlreadySaved
-          ? 'This file was already saved to Google Drive. Nothing new was '
-          + 'created.'
-          : 'The file was saved to Google Drive as a new file.',
+        message: describeSaveOutcome(saved, !!callInput.nextTo),
       } satisfies GoogleToolOutput
     }),
   })) as ToolSet[string]
@@ -646,8 +699,15 @@ export async function buildGoogleDriveTools(
         ? ` as ${quoteText(sanitizeDriveFileName(driveName))}`
         : ''
 
+      const convertClause = asFlag(callInput, 'convert')
+        ? ', converted into a Google file'
+        : ''
+      const nextToClause = asNextTo(callInput)
+        ? ', next to the original'
+        : ''
+
       return `Save ${quoteText(fileName)} (${details}) to your Google `
-        + `Drive${asClause}`
+        + `Drive${asClause}${convertClause}${nextToClause}`
     },
   )
 

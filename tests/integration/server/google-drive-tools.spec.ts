@@ -47,6 +47,8 @@ const MODIFIED = '2026-11-20T10:00:00.000Z'
 const LATER = '2026-11-21T10:00:00.000Z'
 const SECRET_BODY = 'SECRET QUARTERLY NUMBERS'
 const NEW_DRIVE_ID = '1NewDriveNewDriveNewDriveNew99'
+const FOLDER_ID = '1FolderFolderFolderFolderFold07'
+const SHARED_DRIVE_ID = '0SharedDriveSharedDrive08'
 
 const mocks = vi.hoisted(() => ({
   useDbCalls: 0,
@@ -175,6 +177,10 @@ function createFakeDrive(files: Record<string, FakeDriveFile>) {
     status: 200,
     body: { id: NEW_DRIVE_ID, kind: 'drive#file' },
   }
+  const queuedUploadReplies: Array<{
+    status: number
+    body: Record<string, unknown>
+  }> = []
   const fetch = vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input)
 
@@ -186,8 +192,10 @@ function createFakeDrive(files: Record<string, FakeDriveFile>) {
         body: Buffer.from(init?.body as Uint8Array).toString('latin1'),
       })
 
-      return new Response(JSON.stringify(uploadReply.body), {
-        status: uploadReply.status,
+      const reply = queuedUploadReplies.shift() ?? uploadReply
+
+      return new Response(JSON.stringify(reply.body), {
+        status: reply.status,
       })
     }
 
@@ -249,6 +257,12 @@ function createFakeDrive(files: Record<string, FakeDriveFile>) {
     officeExports,
     replyToUpload(reply: { status: number, body: Record<string, unknown> }) {
       uploadReply = reply
+    },
+    queueUploadReply(reply: {
+      status: number
+      body: Record<string, unknown>
+    }) {
+      queuedUploadReplies.push(reply)
     },
   }
 }
@@ -2084,6 +2098,341 @@ describe('Google Drive tools', () => {
         runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { fileId: file.id }),
       )).toContain('is not connected')
       expect(drive.uploads).toEqual([])
+    })
+
+    describe('convert', () => {
+      const SHEET_TARGET = 'application/vnd.google-apps.spreadsheet'
+
+      it('uploads an .xlsx with the Google Sheets type and drops the '
+        + 'extension from the name', async () => {
+        const file = await seedFile({
+          name: 'Budget.xlsx',
+          type: XLSX_TYPE,
+          externalId: null,
+        })
+        const output = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: file.id,
+          convert: true,
+        })
+        const [row] = await testDb.db.select().from(schema.files)
+          .where(eq(schema.files.id, file.id))
+
+        expect(drive.uploads).toHaveLength(1)
+        expect(drive.uploads[0]!.body).toContain(
+          `{"name":"Budget","mimeType":"${SHEET_TARGET}"}`,
+        )
+        expect(drive.uploads[0]!.body).toContain(`Content-Type: ${XLSX_TYPE}`)
+        expect(row!.driveCopyId).toBe(NEW_DRIVE_ID)
+        expect(output).toMatchObject({
+          saved: true,
+          converted: true,
+          placedNextTo: false,
+          references: [expect.objectContaining({ title: 'Budget' })],
+        })
+      })
+
+      it('converts a .docx under the name the model gave, minus the '
+        + 'extension', async () => {
+        const file = await seedFile({
+          name: 'Notes.docx',
+          type: DOCX_TYPE,
+          externalId: null,
+        })
+
+        await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: file.id,
+          name: 'Final notes.DOCX',
+          convert: true,
+        })
+
+        expect(drive.uploads[0]!.body).toContain(
+          '{"name":"Final notes","mimeType":'
+          + '"application/vnd.google-apps.document"}',
+        )
+      })
+
+      it('keeps the Office type and the name without convert', async () => {
+        const file = await seedFile({
+          name: 'Budget.xlsx',
+          type: XLSX_TYPE,
+          externalId: null,
+        })
+        const output = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: file.id,
+        })
+
+        expect(drive.uploads[0]!.body).toContain('{"name":"Budget.xlsx"}')
+        expect(output).toMatchObject({ converted: false })
+      })
+
+      it('refuses a file that is not an Office file, with no call to '
+        + 'Google and no claim', async () => {
+        const file = await seedFile({
+          name: 'Contract.pdf',
+          type: 'application/pdf',
+          externalId: null,
+        })
+        const message = await rejectionOf(runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: file.id,
+          convert: true,
+        }))
+        const [row] = await testDb.db.select().from(schema.files)
+          .where(eq(schema.files.id, file.id))
+
+        expect(message).toContain('Only an .xlsx, .docx or .pptx file')
+        expect(drive.fetch).not.toHaveBeenCalled()
+        expect(mocks.tokenCalls).toBe(0)
+        expect(row!.driveCopyId).toBeNull()
+      })
+
+      it('answers an already saved file with its link and applies nothing',
+        async () => {
+          const file = await seedFile({
+            name: 'Budget.xlsx',
+            type: XLSX_TYPE,
+            externalId: null,
+            driveCopyId: '1PreviousPreviousPrevious12',
+          })
+          const output = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+            fileId: file.id,
+            convert: true,
+          })
+
+          expect(output).toMatchObject({
+            alreadySaved: true,
+            converted: false,
+            placedNextTo: false,
+          })
+          expect(output.message).toContain('must be a new file')
+          expect(drive.fetch).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('nextTo', () => {
+      async function seedOriginalAndOutput(
+        metadata: Record<string, unknown>,
+        extra: Partial<FakeDriveFile> = {},
+      ) {
+        useDrive({
+          [DOC_ID]: {
+            metadata: { ...metadataOf(DOC_ID, MODIFIED), ...metadata },
+            ...extra,
+          },
+        })
+
+        const original = await seedFile({ externalId: DOC_ID })
+        const output = await seedFile({
+          name: 'Budget.xlsx',
+          type: XLSX_TYPE,
+          externalId: null,
+        })
+
+        return { original, output }
+      }
+
+      function parentReads() {
+        return drive.fetch.mock.calls.filter((call) => {
+          return String(call[0]).includes(`/drive/v3/files/${DOC_ID}`)
+        })
+      }
+
+      it('uploads into the folder of the Drive original', async () => {
+        const { original, output } = await seedOriginalAndOutput({
+          parents: [FOLDER_ID],
+        })
+        const result = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: original.id,
+        })
+
+        expect(parentReads()).toHaveLength(1)
+        expect(String(parentReads()[0]![0])).toContain(
+          `fields=${encodeURIComponent('parents,driveId')}`,
+        )
+        expect(drive.uploads).toHaveLength(1)
+        expect(drive.uploads[0]!.body).toContain(
+          `{"name":"Budget.xlsx","parents":["${FOLDER_ID}"]}`,
+        )
+        expect(result).toMatchObject({
+          saved: true,
+          placedNextTo: true,
+          converted: false,
+        })
+        expect(result.message).toContain('same Drive folder')
+      })
+
+      it('combines with convert', async () => {
+        const { original, output } = await seedOriginalAndOutput({
+          parents: [FOLDER_ID],
+        })
+
+        await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: original.id,
+          convert: true,
+        })
+
+        expect(drive.uploads[0]!.body).toContain(
+          '{"name":"Budget","mimeType":"application/vnd.google-apps.'
+          + `spreadsheet","parents":["${FOLDER_ID}"]}`,
+        )
+      })
+
+      it('retries once without the folder when Drive refuses it and says '
+        + 'so', async () => {
+        const { original, output } = await seedOriginalAndOutput({
+          parents: [FOLDER_ID],
+        })
+
+        drive.queueUploadReply({
+          status: 404,
+          body: { error: { errors: [{ reason: 'notFound' }] } },
+        })
+
+        const result = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: original.id,
+        })
+        const [row] = await testDb.db.select().from(schema.files)
+          .where(eq(schema.files.id, output.id))
+
+        expect(drive.uploads).toHaveLength(2)
+        expect(drive.uploads[0]!.body).toContain(`"parents":["${FOLDER_ID}"]`)
+        expect(drive.uploads[1]!.body).not.toContain('parents')
+        expect(row!.driveCopyId).toBe(NEW_DRIVE_ID)
+        expect(result).toMatchObject({ saved: true, placedNextTo: false })
+        expect(result.message).toContain(
+          'Saved to My Drive, not next to the original, because Besidka '
+          + 'cannot write to that folder.',
+        )
+      })
+
+      it('does not retry a refusal that is not about the folder', async () => {
+        const { original, output } = await seedOriginalAndOutput({
+          parents: [FOLDER_ID],
+        })
+
+        drive.replyToUpload({
+          status: 403,
+          body: { error: { errors: [{ reason: 'storageQuotaExceeded' }] } },
+        })
+
+        const message = await rejectionOf(runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: original.id,
+        }))
+
+        expect(message).toContain('storage is full')
+        expect(drive.uploads).toHaveLength(1)
+      })
+
+      it('never writes into a shared drive', async () => {
+        const { original, output } = await seedOriginalAndOutput({
+          parents: [FOLDER_ID],
+          driveId: SHARED_DRIVE_ID,
+        })
+        const result = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: original.id,
+        })
+
+        expect(drive.uploads).toHaveLength(1)
+        expect(drive.uploads[0]!.body).not.toContain('parents')
+        expect(result).toMatchObject({ saved: true, placedNextTo: false })
+      })
+
+      it('saves to My Drive when the original has no single folder',
+        async () => {
+          const { original, output } = await seedOriginalAndOutput({
+            parents: [FOLDER_ID, '1OtherFolderOtherFolderOther9'],
+          })
+          const result = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+            fileId: output.id,
+            nextTo: original.id,
+          })
+
+          expect(drive.uploads[0]!.body).not.toContain('parents')
+          expect(result).toMatchObject({ saved: true, placedNextTo: false })
+        })
+
+      it('saves to My Drive when the original cannot be read', async () => {
+        const { original, output } = await seedOriginalAndOutput({}, {
+          metadataStatus: 403,
+        })
+        const result = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: original.id,
+        })
+
+        expect(drive.uploads).toHaveLength(1)
+        expect(drive.uploads[0]!.body).not.toContain('parents')
+        expect(result).toMatchObject({ saved: true, placedNextTo: false })
+      })
+
+      it('refuses another user\'s copy before any call to Google', async () => {
+        const { output } = await seedOriginalAndOutput({
+          parents: [FOLDER_ID],
+        })
+        const foreign = await seedFile({
+          owner: otherUserId,
+          externalId: DOC_ID,
+        })
+        const message = await rejectionOf(runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: foreign.id,
+        }))
+        const [row] = await testDb.db.select().from(schema.files)
+          .where(eq(schema.files.id, output.id))
+
+        expect(message).toContain('nextTo must be the file_id')
+        expect(drive.fetch).not.toHaveBeenCalled()
+        expect(mocks.tokenCalls).toBe(0)
+        expect(row!.driveCopyId).toBeNull()
+      })
+
+      it('refuses a file that is not a Google copy before any call to '
+        + 'Google', async () => {
+        const { output } = await seedOriginalAndOutput({
+          parents: [FOLDER_ID],
+        })
+        const plain = await seedFile({ externalId: null })
+        const message = await rejectionOf(runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: plain.id,
+        }))
+
+        expect(message).toContain('nextTo must be the file_id')
+        expect(drive.fetch).not.toHaveBeenCalled()
+        expect(mocks.tokenCalls).toBe(0)
+      })
+
+      it('refuses a nextTo that is not an id at all', async () => {
+        const { output } = await seedOriginalAndOutput({})
+        const message = await rejectionOf(runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: 'not an id',
+        }))
+
+        expect(message).toContain('nextTo must be the file_id')
+        expect(drive.fetch).not.toHaveBeenCalled()
+      })
+
+      it('never logs the folder or the Drive id of the original', async () => {
+        const { original, output } = await seedOriginalAndOutput({
+          parents: [FOLDER_ID],
+        })
+
+        await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: original.id,
+        })
+
+        const logged = JSON.stringify(mocks.logged)
+
+        expect(logged).not.toContain(FOLDER_ID)
+        expect(logged).not.toContain(DOC_ID)
+        expect(logged).toContain('placedNextTo')
+      })
     })
 
     it('cleans an unsafe name before it reaches the upload', async () => {

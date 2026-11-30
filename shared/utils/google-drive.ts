@@ -1,5 +1,8 @@
 import type { FileMetadata } from '#shared/types/files.d'
-import { OFFICE_MEDIA_TYPES } from '#shared/utils/office-files'
+import {
+  OFFICE_MEDIA_TYPES,
+  getOfficeFormatByMediaType,
+} from '#shared/utils/office-files'
 import type {
   OfficeFormat,
   WorkbookTextSummary,
@@ -58,6 +61,50 @@ export const GOOGLE_DRIVE_TEXT_EXPORTS: Readonly<
     mimeType: 'text/plain',
     extension: 'txt',
   },
+}
+
+export const GOOGLE_DRIVE_OFFICE_CONVERSIONS: Readonly<
+  Record<OfficeFormat, string>
+> = {
+  xlsx: 'application/vnd.google-apps.spreadsheet',
+  docx: 'application/vnd.google-apps.document',
+  pptx: 'application/vnd.google-apps.presentation',
+}
+
+export interface DriveConversionTarget {
+  mimeType: string
+  officeFormat: OfficeFormat
+}
+
+/**
+ * The Google-native type Drive converts an Office upload into, or null for
+ * any other media type (a PDF, text, an image, a legacy Office type).
+ */
+export function getDriveConversionTarget(
+  mediaType: string,
+): DriveConversionTarget | null {
+  const officeFormat = getOfficeFormatByMediaType(mediaType)
+
+  return officeFormat
+    ? { mimeType: GOOGLE_DRIVE_OFFICE_CONVERSIONS[officeFormat], officeFormat }
+    : null
+}
+
+/**
+ * The name a converted Google file gets: the Office extension of the format
+ * is dropped (`Plan.xlsx` becomes `Plan`), any other name is kept as it is.
+ */
+export function stripOfficeExtension(
+  name: string,
+  officeFormat: OfficeFormat,
+): string {
+  const suffix = `.${officeFormat}`
+
+  if (!name.toLowerCase().endsWith(suffix)) {
+    return name
+  }
+
+  return name.slice(0, -suffix.length).trimEnd() || name
 }
 
 export interface DriveOfficeExportChoice {

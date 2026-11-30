@@ -114,6 +114,8 @@ export const GOOGLE_DRIVE_TOOLS_TRUST_NOTE = 'The result is wrapped in '
 export type DriveSaveFailureCode
   = | 'not_found'
     | 'drive_copy'
+    | 'not_convertible'
+    | 'next_to_not_found'
     | 'too_large'
     | 'empty'
     | 'content_missing'
@@ -132,6 +134,8 @@ export const GOOGLE_DRIVE_SAVE_FAILURE_STATUS: Readonly<
 > = {
   not_found: 404,
   drive_copy: 409,
+  not_convertible: 400,
+  next_to_not_found: 404,
   too_large: 413,
   empty: 400,
   content_missing: 404,
@@ -152,6 +156,12 @@ export const GOOGLE_DRIVE_SAVE_FAILURE_MESSAGES: Readonly<
   not_found: 'This file was not found in your Besidka files.',
   drive_copy: 'This file is a copy of a file that already lives in Google '
     + 'Drive. Open the original there instead of saving it again.',
+  not_convertible: 'Only an .xlsx, .docx or .pptx file can be converted '
+    + 'into a Google Sheet, Doc or Slides file. Save this file again without '
+    + 'convert.',
+  next_to_not_found: 'nextTo must be the file_id of a Google Drive file the '
+    + 'user picked, as google__drive_list_picked returns it. Save again '
+    + 'without nextTo to put the file in My Drive.',
   too_large: 'This file is larger than 5 MB, the most Besidka saves to '
     + 'Google Drive in one step. Download it and upload it in Google Drive.',
   empty: 'This file is empty, so there is nothing to save.',
@@ -183,6 +193,8 @@ export interface DriveSavedFile {
   name: string
   link: string
   isAlreadySaved: boolean
+  isConverted: boolean
+  isPlacedNextTo: boolean
 }
 
 export type DriveSaveResult

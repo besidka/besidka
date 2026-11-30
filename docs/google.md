@@ -2196,7 +2196,7 @@ user picked" sentence instead of a schema error. The model's file id is the
 |---|---|---|---|---|
 | `google__drive_list_picked` | read | none | `references` (for the card), `count`, `files` (one framed line per file: `file_id`, name, type, size, copied at, changed in Drive) | One D1 query, no call to Google; newest copy per Drive file, at most 50, the 64 KiB cap |
 | `google__drive_read_file` | read | `fileId` (the `file_id` the list returned, or the `fileId` of the previous page), optional `offset` | `references`, `readable`, `file` (`fileId`, type, size, `totalCharacters`), `content` (framed text), `isTruncated`, `nextOffset`, `truncationNote`, `note` | Text and Office files: the extracted text of an Office copy (`loadOfficeText`; since BES-519 a Google Sheet, Doc or Slides file is an `.xlsx`, `.docx` or `.pptx` copy, a spreadsheet read as the workbook map of every tab with values, formulas and number formats, a document as Markdown), and `text/*` (the text fallback copies: Docs as Markdown, Sheets as a workbook map or the first tab in CSV, Slides as text; plain text, Markdown, CSV), JSON, XML, YAML and `+json` and `+xml` types; 40 KiB of text per call and the whole JSON under 64 KiB (`fitGoogleToolOutput` halves the text budget until the serialized output fits), copy or extracted text up to 8 MiB; a PDF or image is not readable |
-| `google__drive_save_file` | write | `fileId` (a Besidka file id), optional `name` | `references`, `saved`, `alreadySaved`, `link`, `message` | One file per call, up to 5 MB, Allow once only (Always allow only on the own client, 13.2) |
+| `google__drive_save_file` | write | `fileId` (a Besidka file id), optional `name`, `convert`, `nextTo` | `references`, `saved`, `alreadySaved`, `converted`, `placedNextTo`, `link`, `message` | One file per call, up to 5 MB, Allow once only (Always allow only on the own client, 13.2) |
 
 Since BES-486 the save tool's description says "The user may be asked to
 approve a call" instead of "the user is asked to approve every call", because
@@ -2288,6 +2288,37 @@ for files of 5 MB or less, which is why saves stop at 5 MB). We add
 change; `googleFetchJson` got one new optional field, `rawBody`, with a 60 s
 timeout for the upload. Drive answers `storageQuotaExceeded` as "your Drive
 storage is full".
+
+**Saving an Office file back (BES-519).** Two optional inputs of the save
+(`convert` and `nextTo` on the tool and the function; the route takes only
+`convert`). `convert: true` on an `.xlsx`, `.docx` or `.pptx`
+(`getDriveConversionTarget`, `shared/utils/google-drive.ts`) adds the Google
+target type to the multipart metadata (`application/vnd.google-apps.`
+`spreadsheet`, `document` or `presentation`, the Office bytes stay the file
+part), so Drive makes a Google Sheet, Doc or Slides file, and the Drive name
+drops the Office extension (`stripOfficeExtension`). Any other type answers
+`not_convertible` (400) with no claim and no call to Google. `nextTo` is the
+Besidka file id of one of the user's Google copies (a `files` row of this
+user with `external_source = 'google'` and a Drive `external_id`; anything
+else answers `next_to_not_found`, 404, before the claim and the token). After
+the bytes are read, one `fetchDriveFileParents` call (`fields=parents,driveId`)
+reads the original: exactly one parent and no `driveId` puts `parents` in the
+metadata; an unreadable original, no or several parents, or a shared drive
+leaves it out (never a write into a shared drive). When the upload with a
+parent is refused as `no_access` (403 or 404, for example a folder the
+`drive.file` client was never granted), the save uploads once more without
+it, and the answer says `placedNextTo: false` with "Saved to My Drive, not
+next to the original, because Besidka cannot write to that folder." Quota,
+rate-limit and reauthorize failures are not retried. The one-save rule is
+unchanged: a row with a Drive copy answers `alreadySaved` (with `converted`
+and `placedNextTo` false, nothing applied), so a changed version is a new
+file. Logs carry booleans and status codes only, never a name or an id. Only
+the save's description and input schema changed: its definition hash changes
+once, which drops nothing lasting (a write has no chat grant; only an approval
+pending across the deploy is denied as changed). The approval text names the
+conversion and the folder choice. Not verified against the live Drive API:
+whether `drive.file` can read `parents` of a picked file and what status
+Google answers for an ungranted parent folder (the retry covers 403 and 404).
 
 ### 13.2 When the tools are offered
 

@@ -12,6 +12,7 @@ import {
   describeDriveFailure,
   driveFilePartFromFile,
   formatDriveGoogleDetail,
+  getDriveConversionTarget,
   getDriveRefreshFailureReason,
   readDriveGoogleReason,
   isDriveFilePart,
@@ -20,6 +21,7 @@ import {
   isDriveResourceKey,
   isGooglePickerPagePath,
   sanitizeDriveFileName,
+  stripOfficeExtension,
   toDriveFilePart,
   withDriveFileParts,
 } from '#shared/utils/google-drive'
@@ -358,5 +360,43 @@ describe('Drive refresh failure reasons', () => {
       .toBe(GOOGLE_DRIVE_FAILURE_REASONS.too_large)
     expect(getDriveRefreshFailureReason('no_access'))
       .toBe(GOOGLE_DRIVE_FAILURE_REASONS.no_access)
+  })
+})
+
+describe('getDriveConversionTarget', () => {
+  it.each([
+    ['xlsx', 'application/vnd.google-apps.spreadsheet'],
+    ['docx', 'application/vnd.google-apps.document'],
+    ['pptx', 'application/vnd.google-apps.presentation'],
+  ] as const)('maps %s to its Google type', (format, mimeType) => {
+    expect(getDriveConversionTarget(OFFICE_MEDIA_TYPES[format])).toEqual({
+      mimeType,
+      officeFormat: format,
+    })
+  })
+
+  it.each([
+    'application/pdf',
+    'text/markdown',
+    'application/msword',
+    'image/png',
+  ])('has no Google type for %s', (mediaType) => {
+    expect(getDriveConversionTarget(mediaType)).toBeNull()
+  })
+})
+
+describe('stripOfficeExtension', () => {
+  it('drops the matching extension in any case', () => {
+    expect(stripOfficeExtension('Plan.xlsx', 'xlsx')).toBe('Plan')
+    expect(stripOfficeExtension('Plan v2.DOCX', 'docx')).toBe('Plan v2')
+  })
+
+  it('keeps a name with another or no extension', () => {
+    expect(stripOfficeExtension('Plan.docx', 'xlsx')).toBe('Plan.docx')
+    expect(stripOfficeExtension('Plan', 'xlsx')).toBe('Plan')
+  })
+
+  it('keeps a name that is only the extension', () => {
+    expect(stripOfficeExtension('.xlsx', 'xlsx')).toBe('.xlsx')
   })
 })

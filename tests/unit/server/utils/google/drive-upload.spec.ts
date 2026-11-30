@@ -28,6 +28,25 @@ describe('buildDriveMultipartBody', () => {
     )
   })
 
+  it('adds the Google target type and the parent folder to the metadata',
+    () => {
+      const body = decode(buildDriveMultipartBody({
+        boundary: 'b0',
+        name: 'Budget',
+        mediaType: 'application/vnd.openxmlformats-officedocument'
+          + '.spreadsheetml.sheet',
+        bytes: new Uint8Array([1]),
+        targetMimeType: 'application/vnd.google-apps.spreadsheet',
+        parentId: 'folder-1',
+      }))
+
+      expect(body).toContain(
+        '{"name":"Budget","mimeType":"application/vnd.google-apps.'
+        + 'spreadsheet","parents":["folder-1"]}',
+      )
+      expect(body).toContain('Content-Type: application/vnd.openxmlformats')
+    })
+
   it('keeps binary bytes intact', () => {
     const bytes = new Uint8Array([0, 255, 13, 10, 45, 45])
     const body = buildDriveMultipartBody({

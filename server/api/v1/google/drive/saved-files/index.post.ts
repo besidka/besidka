@@ -11,6 +11,7 @@ import { requireLegalConsent } from '~~/server/utils/legal/consent'
 
 const bodySchema = z.object({
   storageKey: z.string().refine(isSafeFileStorageKey),
+  convert: z.boolean().optional(),
 }).strict()
 
 /**
@@ -18,10 +19,11 @@ const bodySchema = z.object({
  * chosen by the click, saved as a new Drive file through the same function
  * the model tool uses, with no model and no approval card (the click is the
  * consent, and Google's Drive API terms bar automatic or bulk saving, so
- * there is no body that names more than one file). Besidka's own client
- * only; a missing or ended connection answers 404 or 409, a file that is
- * not the user's answers 404, and a file that was saved before answers with
- * its existing Drive link and creates nothing.
+ * there is no body that names more than one file; the optional `convert`
+ * turns an Office file into a Google Sheet, Doc or Slides file). Besidka's
+ * own client only; a missing or ended connection answers 404 or 409, a file
+ * that is not the user's answers 404, and a file that was saved before
+ * answers with its existing Drive link and creates nothing.
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireGoogleAccess(event, {
@@ -40,6 +42,7 @@ export default defineEventHandler(async (event) => {
     kv: useKV(),
     userId,
     target: { storageKey: body.storageKey },
+    ...(body.convert ? { convert: true } : {}),
     logger,
   })
 
@@ -58,5 +61,6 @@ export default defineEventHandler(async (event) => {
     driveFileId: result.saved.driveFileId,
     name: result.saved.name,
     link: result.saved.link,
+    converted: result.saved.isConverted,
   }
 })

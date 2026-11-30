@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
+import { OFFICE_MEDIA_TYPES } from '#shared/utils/office-files'
 import * as schema from '~~/server/db/schema'
 import {
   createMemoryExtractionTestDb,
@@ -108,6 +109,8 @@ describe('POST /api/v1/google/drive/saved-files', () => {
     size?: number
     isDriveCopy?: boolean
     driveCopyId?: string | null
+    name?: string
+    type?: string
   } = {}) {
     const storageKey = input.storageKey
       ?? `key-${Math.random().toString(36).slice(2)}`
@@ -118,9 +121,9 @@ describe('POST /api/v1/google/drive/saved-files', () => {
     const [row] = await testDb.db.insert(schema.files).values({
       userId: input.owner ?? userId,
       storageKey,
-      name: 'Report.md',
+      name: input.name ?? 'Report.md',
       size: input.size ?? bytes.byteLength,
-      type: 'text/markdown',
+      type: input.type ?? 'text/markdown',
       source: 'assistant',
       ...(input.isDriveCopy
         ? { externalSource: 'google' as const, externalId: NEW_DRIVE_ID }
@@ -233,9 +236,52 @@ describe('POST /api/v1/google/drive/saved-files', () => {
       driveFileId: NEW_DRIVE_ID,
       name: 'Report.md',
       link: `https://drive.google.com/open?id=${NEW_DRIVE_ID}`,
+      converted: false,
     })
     expect(row!.driveCopyId).toBe(NEW_DRIVE_ID)
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('converts an Office file into a Google file when asked', async () => {
+    const file = await seedFile({
+      name: 'Budget.xlsx',
+      type: OFFICE_MEDIA_TYPES.xlsx,
+    })
+    const result = await save({ storageKey: file.storageKey, convert: true })
+    const body = Buffer.from(
+      (fetchMock.mock.calls[0]![1] as RequestInit).body as Uint8Array,
+    ).toString('latin1')
+
+    expect(result).toMatchObject({
+      status: 'saved',
+      name: 'Budget',
+      converted: true,
+    })
+    expect(body).toContain(
+      '{"name":"Budget","mimeType":"application/vnd.google-apps.spreadsheet"}',
+    )
+  })
+
+  it('answers 400 for convert on a file that is not an Office file',
+    async () => {
+      const file = await seedFile()
+      const failure = await failureOf(save({
+        storageKey: file.storageKey,
+        convert: true,
+      }))
+
+      expect(failure.status).toBe(400)
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+  it('does not accept nextTo, which only the model tool has', async () => {
+    const file = await seedFile()
+
+    expect((await failureOf(save({
+      storageKey: file.storageKey,
+      nextTo: file.id,
+    }))).status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('answers with the existing link and creates nothing the second time',
