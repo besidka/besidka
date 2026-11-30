@@ -45,6 +45,20 @@
       </ul>
 
       <div class="flex items-center gap-2 translate-x-2.5">
+        <NuxtLink
+          to="/help"
+          class="btn btn-ghost btn-sm rounded-full max-md:btn-circle
+            max-[22rem]:hidden"
+          aria-label="Help"
+          data-testid="landing-header-help-link"
+        >
+          <Icon
+            name="lucide:circle-question-mark"
+            size="16"
+            aria-hidden="true"
+          />
+          <span class="max-md:sr-only">Help</span>
+        </NuxtLink>
         <SidebarThemeSwitcher tips tips-position="bottom" size="sm" />
         <NuxtLink
           v-if="loggedIn"

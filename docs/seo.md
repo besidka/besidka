@@ -426,6 +426,45 @@ public key guides (see [Public key guides](#public-key-guides)).
   third parties, which is the highest-risk content type here. Only with
   sourced, dated, verifiable figures.
 
+### The shared help page (`/help`)
+
+Decision of 2026-11-30 (BES-496 to BES-500, BES-13 and BES-514): feature
+how-tos live on ONE shared page, `/help`, not on one page per feature.
+
+- **`noindex, nofollow` and out of the sitemap.** `app/pages/help.vue` sets
+  `useSeoMeta({ robots: 'noindex, nofollow' })`, `/help` is in
+  `sitemap.exclude`, and it is not in `agentDiscoveryRoutes`, so it has no
+  Markdown negotiation and no `llms.txt` entry. The `/raw/help/<id>.md` files
+  exist like the raw file of every content page, and they are served with
+  `X-Robots-Tag: noindex`. It is deliberately NOT in
+  `robots.disallow`, for the reason in "Why most auth routes are noindex but
+  NOT robots-disallowed": a Disallow-ed URL is never fetched, so its noindex
+  would never be read. `tests/unit/config/seo.spec.ts` and `seo-pages.spec.ts`
+  guard all three.
+- **It does not use the last explainer slot.** The cap of two or three
+  explainer routes counts indexable pages. `/help` is help for existing users,
+  not a search page, so the one slot left in "Content roadmap" stays reserved
+  for the cost-comparison utility.
+- **One content file per feature.** `content/help/<id>.md` (the `help`
+  collection in `content.config.ts`) is rendered as a section with the anchor
+  `/help#<id>`: `artifacts`, `documents`, `run-code`, `connectors`, `google`,
+  `google-data`, `skills`, `context-panel`, `labs`. A file can later be
+  promoted to its own indexable page if Search Console shows real demand for
+  it. Bodies have no Markdown headings, so heading ids cannot clash across
+  sections (`tests/unit/content/help.spec.ts` checks this, the links, and that
+  no closed feature is named).
+- **A section is published only when its feature is rolled out** to users.
+  Remove or hold a file when a flag is switched off, and update the file list
+  in `tests/unit/content/help.spec.ts` in the same change.
+- **Links.** The landing header (md and up, plus a help icon below md) and the
+  footer link `/help`. The page links on to the legal pages, `/byok`, `/memory`
+  and the public key guides. Anchors such as `/help#connectors` are stable and
+  safe to use for in-app "Learn more" links.
+- **Google data.** `google-data` is the help text that Google's Workspace
+  user data policy asks for (how users manage and delete their data, BES-514).
+  It repeats, in plain words, the Privacy Policy section "Managing and
+  deleting your Google data" and must be kept in step with it.
+
 ### The comparison table is a dated factual claim
 
 The `comparison` block in `content/index.md` names six third-party plans

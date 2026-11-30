@@ -55,6 +55,7 @@ const SURFACE_BY_PATH = new Map<string, AnalyticsSurface>([
   ['/', 'home'],
   ['/byok', 'byok'],
   ['/memory', 'memory'],
+  ['/help', 'help'],
   ['/profile/keys', 'keys'],
   ['/privacy-policy', 'legal'],
   ['/terms-of-use', 'legal'],

@@ -15,6 +15,7 @@ describe('resolveSurface', () => {
     expect(resolveSurface('/guides/gemini-api-key')).toBe('guide')
     expect(resolveSurface('/byok')).toBe('byok')
     expect(resolveSurface('/memory')).toBe('memory')
+    expect(resolveSurface('/help')).toBe('help')
     expect(resolveSurface('/privacy-policy')).toBe('legal')
   })
 
@@ -30,6 +31,7 @@ describe('clientPathSchema', () => {
     expect(clientPathSchema.parse('/guides/x/')).toBe('/guides/x')
     expect(clientPathSchema.parse('/')).toBe('/')
     expect(clientPathSchema.parse('/memory/')).toBe('/memory')
+    expect(clientPathSchema.parse('/help')).toBe('/help')
   })
 
   it('rejects paths outside the allow list', () => {

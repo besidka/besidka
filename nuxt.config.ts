@@ -725,6 +725,7 @@ export default defineNuxtConfig({
       '/new-password',
       '/reset-password',
       '/2fa',
+      '/help',
       '/oauth/**',
       '/artifacts',
       '/artifacts/**',
