@@ -324,7 +324,7 @@ user's own Anthropic workspace.
    key at Anthropic (2.2, "A provider API key leaked").
 4. **A leaked GitHub token.** There is none today: skill import by link uses
    Besidka's own request, with no per-user GitHub token and no Besidka-wide one
-   (`docs/skills.md`, "Import from GitHub"). If one is ever added, revoke it at GitHub and delete the
+   (`docs/skills.md`, section 3.1). If one is ever added, revoke it at GitHub and delete the
    `keys` row; it only reads public repositories, so the harm is low, but it
    identifies the user.
 5. **After a D1 restore**, skills come back as they were. Follow
