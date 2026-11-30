@@ -434,7 +434,9 @@ how-tos live on ONE shared page, `/help`, not on one page per feature.
 - **`noindex, nofollow` and out of the sitemap.** `app/pages/help.vue` sets
   `useSeoMeta({ robots: 'noindex, nofollow' })`, `/help` is in
   `sitemap.exclude`, and it is not in `agentDiscoveryRoutes`, so it has no
-  `/raw` twin and no `llms.txt` entry. It is deliberately NOT in
+  Markdown negotiation and no `llms.txt` entry. The `/raw/help/<id>.md` files
+  exist like the raw file of every content page, and they are served with
+  `X-Robots-Tag: noindex`. It is deliberately NOT in
   `robots.disallow`, for the reason in "Why most auth routes are noindex but
   NOT robots-disallowed": a Disallow-ed URL is never fetched, so its noindex
   would never be read. `tests/unit/config/seo.spec.ts` and `seo-pages.spec.ts`
