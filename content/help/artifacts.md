@@ -1,5 +1,5 @@
 ---
-title: Artifacts
+title: Using artifacts
 order: 1
 description: Ask the model for a page, diagram or small app and open it beside the chat, with versions and code.
 updatedAt: '2026-11-30'
@@ -12,8 +12,8 @@ An artifact is a web page, diagram or small app that the model builds for you. I
 2. Click the artifact card in the reply. On a wide screen, the first artifact in a chat opens by itself.
 3. Switch between the **Preview** and **Code** tabs.
 4. Ask for changes in the chat. Each change makes a new version.
-5. Pick an older version in the **Version** list if you want it back.
-6. Use **Artifact actions** to **Copy code** or **Download source**.
+5. Pick an older version in the version drop-down next to the tabs if you want it back.
+6. Press the **⋯** button (**Artifact actions**) to **Copy code** or **Download source**.
 
 **Good to know**
 

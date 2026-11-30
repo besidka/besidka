@@ -1,10 +1,10 @@
 ---
-title: Run code
+title: Run code in chats
 order: 3
 description: Let a Claude, OpenAI or Gemini model run code in its provider's sandbox, on your own API key.
 updatedAt: '2026-11-30'
 ---
-Run code lets the model write and run code, such as Python, to calculate, read your files or make a chart. The provider runs the code in its own sandbox. Besidka never runs it.
+Run code lets the model write and run code, such as Python, to calculate or make a chart. The provider runs it in its own sandbox, never Besidka.
 
 **Use it**
 
@@ -17,7 +17,7 @@ Run code lets the model write and run code, such as Python, to calculate, read y
 **Good to know**
 
 - **Run code** is off for every new message. Turn it on again when you need it.
-- It costs money on your key. Press the info button, **How Run code is billed**, for your provider's rate. Google adds no charge beyond tokens.
+- It costs money on your key. Press the info icon next to **Run code** (**How Run code is billed**) for your provider's rate. Google adds no charge beyond tokens.
 - The row is missing for gateway models and for xAI, DeepSeek, Moonshot AI and Qwen.
 - A reply keeps up to 10 files of 20 MB each.
 - More in [Running code](/privacy-policy#running-code).

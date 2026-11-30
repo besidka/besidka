@@ -1,5 +1,5 @@
 ---
-title: Documents
+title: Making documents
 order: 2
 description: Have the model make PDF, Word, Excel or PowerPoint files, and attach Office files for it to read.
 updatedAt: '2026-11-30'
