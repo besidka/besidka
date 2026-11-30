@@ -1,5 +1,9 @@
 import type { FileMetadata } from '#shared/types/files.d'
-import type { WorkbookTextSummary } from '#shared/utils/office-files'
+import { OFFICE_MEDIA_TYPES } from '#shared/utils/office-files'
+import type {
+  OfficeFormat,
+  WorkbookTextSummary,
+} from '#shared/utils/office-files'
 import type { DriveSheetsFallback } from '#shared/utils/google-sheets'
 
 export const DRIVE_FILE_PART_TYPE = 'data-drive-file'
@@ -37,23 +41,46 @@ export interface DriveExportChoice {
   fallback?: Pick<DriveExportChoice, 'mimeType' | 'extension'>
 }
 
-export const GOOGLE_DRIVE_EXPORTS: Readonly<Record<string, DriveExportChoice>>
-  = {
-    'application/vnd.google-apps.document': {
-      mimeType: 'text/markdown',
-      extension: 'md',
-      fallback: { mimeType: 'text/plain', extension: 'txt' },
-    },
-    'application/vnd.google-apps.spreadsheet': {
-      mimeType: 'text/csv',
-      extension: 'csv',
-      nameSuffix: ' (first tab)',
-    },
-    'application/vnd.google-apps.presentation': {
-      mimeType: 'text/plain',
-      extension: 'txt',
-    },
+export const GOOGLE_DRIVE_TEXT_EXPORTS: Readonly<
+  Record<string, DriveExportChoice>
+> = {
+  'application/vnd.google-apps.document': {
+    mimeType: 'text/markdown',
+    extension: 'md',
+    fallback: { mimeType: 'text/plain', extension: 'txt' },
+  },
+  'application/vnd.google-apps.spreadsheet': {
+    mimeType: 'text/csv',
+    extension: 'csv',
+    nameSuffix: ' (first tab)',
+  },
+  'application/vnd.google-apps.presentation': {
+    mimeType: 'text/plain',
+    extension: 'txt',
+  },
+}
+
+export interface DriveOfficeExportChoice {
+  mimeType: string
+  extension: OfficeFormat
+  officeFormat: OfficeFormat
+}
+
+function toOfficeExportChoice(format: OfficeFormat): DriveOfficeExportChoice {
+  return {
+    mimeType: OFFICE_MEDIA_TYPES[format],
+    extension: format,
+    officeFormat: format,
   }
+}
+
+export const GOOGLE_DRIVE_OFFICE_EXPORTS: Readonly<
+  Record<string, DriveOfficeExportChoice>
+> = {
+  'application/vnd.google-apps.spreadsheet': toOfficeExportChoice('xlsx'),
+  'application/vnd.google-apps.document': toOfficeExportChoice('docx'),
+  'application/vnd.google-apps.presentation': toOfficeExportChoice('pptx'),
+}
 
 export interface DriveFilePartData {
   driveFileId: string

@@ -77,13 +77,14 @@ const READ_DESCRIPTION = 'Read the text of ONE file the user picked from '
   + `Google Drive, by the file_id from ${GOOGLE_DRIVE_LIST_TOOL_NAME}. The `
   + 'user is asked before each read unless they allowed reading in this chat. '
   + 'Only picked files can be read. The first page refreshes the copy when '
-  + 'the Drive original changed. Text, Markdown, CSV and JSON are returned '
-  + '(Docs as Markdown, Sheets as a workbook map of every tab with its '
-  + 'values, formulas, dropdowns and rules, or as the first tab in CSV when '
-  + 'the Sheets API cannot be read, Slides as text), at most 40 KiB at a '
-  + 'time; to continue, call again with the fileId and the '
+  + 'the Drive original changed. Google Sheets, Docs and Slides are copied '
+  + 'as .xlsx, .docx and .pptx files, and this tool returns their extracted '
+  + 'text (a spreadsheet as a workbook map of every tab with its values, '
+  + 'formulas and number formats, a document as Markdown). Word, Excel and '
+  + 'PowerPoint files, text, Markdown, CSV and JSON are returned too, at '
+  + 'most 40 KiB at a time; to continue, call again with the fileId and the '
   + 'offset the answer names, so every page comes from the same version. A '
-  + 'PDF, image or Office file is not readable here. '
+  + 'PDF or image is not readable here. '
   + GOOGLE_DRIVE_TOOLS_TRUST_NOTE
 
 const SAVE_DESCRIPTION = 'Save ONE of the user\'s Besidka files to their '
@@ -477,9 +478,9 @@ export async function buildGoogleDriveTools(
             text: `name: ${read.file.name}\n`
               + `type: ${safeFileType(read.file.type)}`,
           }).text,
-          note: 'This file is not text (a PDF, image or Office file), so '
-            + 'it cannot be read here. Ask the user to attach it to a '
-            + 'message from the + menu: Add, Google Drive.',
+          note: 'This file is not text or an Office file (for example a PDF '
+            + 'or an image), so it cannot be read here. Ask the user to '
+            + 'attach it to a message from the + menu: Add, Google Drive.',
         } satisfies GoogleToolOutput
       }
 

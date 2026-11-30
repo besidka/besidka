@@ -70,9 +70,10 @@ export const GOOGLE_DRIVE_READ_SOURCE_MAX_BYTES = 8 * 1024 * 1024
 export const GOOGLE_DRIVE_SAVE_MAX_BYTES = 5 * 1024 * 1024
 export const GOOGLE_DRIVE_TOOLS_HINT = 'The model can list and read the '
   + 'Drive files you picked, and save a Besidka file to Drive, each time you '
-  + 'allow it. A Google Sheet is attached as a map of every tab: values, '
-  + 'formulas, dropdowns and rules. With Anthropic web search or Run code '
-  + 'or in a gateway chat, attach a Drive file first. Turn '
+  + 'allow it. A Google Sheet, Doc or Slides file is attached as an Excel, '
+  + 'Word or PowerPoint file; a spreadsheet is read as a map of every tab: '
+  + 'values, formulas and number formats. With Anthropic web search or Run '
+  + 'code or in a gateway chat, attach a Drive file first. Turn '
   + 'Google Drive, Gmail or Google Calendar off for one chat in the '
   + 'connectors list.'
 export const GOOGLE_DRIVE_TOOLS_INFO_LABEL = 'About Google Drive in chats'

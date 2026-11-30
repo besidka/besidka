@@ -6,6 +6,8 @@ import {
   GOOGLE_DRIVE_FILE_MAX_BYTES,
 } from '#shared/utils/google-drive'
 import { isGoogleWorkbookMapFile } from '#shared/utils/google-sheets'
+import { OFFICE_MEDIA_TYPES } from '#shared/utils/office-files'
+import { googleOfficeExports } from '../../fixtures/google/office-exports'
 import {
   SHEET_IDS,
   estimateGridAnswers,
@@ -47,6 +49,16 @@ const LOCKED_ID = '1LockedLockedLockedLockedLocked09'
 const BIG_ID = '1BigBigBigBigBigBigBigBigBigBig10'
 const MISSING_ID = '1MissingMissingMissingMissing1'
 const SECRET_NAME = 'Secret acquisition plan'
+const OFFICE_MIME_TYPES: ReadonlySet<string> = new Set(
+  Object.values(OFFICE_MEDIA_TYPES),
+)
+const DOCX_TYPE = OFFICE_MEDIA_TYPES.docx
+const XLSX_TYPE = OFFICE_MEDIA_TYPES.xlsx
+const PPTX_TYPE = OFFICE_MEDIA_TYPES.pptx
+const EXPORT_TOO_LARGE = {
+  status: 403,
+  reason: 'exportSizeLimitExceeded',
+}
 
 const mocks = vi.hoisted(() => ({
   flags: new Set<string>(['google.drive']),
@@ -55,6 +67,13 @@ const mocks = vi.hoisted(() => ({
   maxStorageBytes: 100 * 1024 * 1024,
   itemTokenCalls: 0,
   itemTokensAllowed: Number.POSITIVE_INFINITY,
+  extractOfficeText: vi.fn(),
+}))
+
+vi.mock('~~/server/utils/documents/renderer', () => ({
+  WORKBOOK_MAP_EXTRACT_VERSION: 2,
+  extractOfficeText: mocks.extractOfficeText,
+  rendererOffersWorkbookMap: vi.fn().mockResolvedValue(false),
 }))
 
 vi.mock('~~/server/utils/google/tokens', async (importOriginal) => {
@@ -170,7 +189,7 @@ interface FakeDriveFile {
 }
 
 interface FakeDriveRequest {
-  kind: 'metadata' | 'export' | 'media' | 'content' | 'sheets'
+  kind: 'metadata' | 'export' | 'officeExport' | 'media' | 'content' | 'sheets'
   url: string
   headers: Record<string, string>
 }
@@ -272,9 +291,15 @@ function createFakeDrive(files: Record<string, FakeDriveFile>) {
     }
 
     if (match[2]) {
-      requests.push({ kind: 'export', url: input, headers })
+      const exportMimeType = url.searchParams.get('mimeType') ?? ''
 
-      const exported = file.exports?.[url.searchParams.get('mimeType') ?? '']
+      requests.push({
+        kind: OFFICE_MIME_TYPES.has(exportMimeType) ? 'officeExport' : 'export',
+        url: input,
+        headers,
+      })
+
+      const exported = file.exports?.[exportMimeType]
 
       if (!exported) {
         return new Response(JSON.stringify({
@@ -345,7 +370,10 @@ function standardFiles(): Record<string, FakeDriveFile> {
   return {
     [DOC_ID]: {
       metadata: metadata(DOC_ID, 'application/vnd.google-apps.document'),
-      exports: { 'text/markdown': '# Plan\n\nBody' },
+      exports: {
+        ...googleOfficeExports(),
+        'text/markdown': '# Plan\n\nBody',
+      },
     },
     [SHEET_ID]: {
       metadata: metadata(
@@ -353,7 +381,7 @@ function standardFiles(): Record<string, FakeDriveFile> {
         'application/vnd.google-apps.spreadsheet',
         { name: 'Budget' },
       ),
-      exports: { 'text/csv': 'a,b\n1,2\n' },
+      exports: { [XLSX_TYPE]: EXPORT_TOO_LARGE, 'text/csv': 'a,b\n1,2\n' },
     },
     [SLIDES_ID]: {
       metadata: metadata(
@@ -361,7 +389,7 @@ function standardFiles(): Record<string, FakeDriveFile> {
         'application/vnd.google-apps.presentation',
         { name: 'Deck' },
       ),
-      exports: { 'text/plain': 'Slide one' },
+      exports: { ...googleOfficeExports(), 'text/plain': 'Slide one' },
     },
     [PDF_ID]: {
       metadata: metadata(PDF_ID, 'application/pdf', {
@@ -550,6 +578,13 @@ describe('POST /api/v1/google/drive/files', () => {
     mocks.itemTokenCalls = 0
     mocks.itemTokensAllowed = Number.POSITIVE_INFINITY
     mocks.maxStorageBytes = 100 * MEBIBYTE
+    mocks.extractOfficeText.mockReset()
+    mocks.extractOfficeText.mockResolvedValue({
+      status: 'ready',
+      text: '# Extracted',
+      truncated: false,
+      stats: { inputBytes: 1, entries: 1, textBytes: 11, truncations: [] },
+    })
     stored = []
     missingKeys = new Set()
     testDb = createMemoryExtractionTestDb()
@@ -681,40 +716,261 @@ describe('POST /api/v1/google/drive/files', () => {
   })
 
   describe('Google-native files', () => {
-    it('exports a Doc to Markdown and stores it as a Google copy',
+    it('exports a Doc as .docx and stores it like an uploaded Office file',
       async () => {
         const item = await importOne(DOC_ID)
         const [row] = await fileRows()
+        const bytes = googleOfficeExports()[DOCX_TYPE]!
 
         expect(item).toMatchObject({
           id: DOC_ID,
           status: 'imported',
           file: {
-            name: `${SECRET_NAME}.md`,
-            type: 'text/markdown',
+            name: `${SECRET_NAME}.docx`,
+            type: DOCX_TYPE,
             externalSource: 'google',
             externalId: DOC_ID,
+            textStatus: 'ready',
           },
         })
         expect(row).toMatchObject({
           source: 'upload',
           externalSource: 'google',
           externalId: DOC_ID,
-          type: 'text/markdown',
-          name: `${SECRET_NAME}.md`,
+          type: DOCX_TYPE,
+          name: `${SECRET_NAME}.docx`,
+          size: bytes.byteLength,
+          textStatus: 'ready',
         })
         expect(row!.externalModifiedAt?.toISOString())
           .toBe('2026-11-20T10:00:00.000Z')
-        expect(stored).toEqual([{
+        expect(stored[0]).toMatchObject({
           key: row!.storageKey,
-          size: '# Plan\n\nBody'.length,
-          contentType: 'text/markdown',
-          text: '# Plan\n\nBody',
-        }])
-        expect(row!.textVersion).toBeNull()
-        expect(drive.ofKind('export')[0]!.url)
-          .toContain('mimeType=text%2Fmarkdown')
+          size: bytes.byteLength,
+          contentType: DOCX_TYPE,
+        })
+        expect(mocks.extractOfficeText).toHaveBeenCalledWith(
+          expect.objectContaining({ format: 'docx' }),
+          expect.anything(),
+        )
+        expect(drive.ofKind('officeExport')[0]!.url)
+          .toContain(`mimeType=${encodeURIComponent(DOCX_TYPE)}`)
+        expect(drive.ofKind('export')).toHaveLength(0)
       })
+
+    it('exports a Sheet as .xlsx without reading the Sheets API', async () => {
+      useDrive({
+        [SHEET_ID]: {
+          ...standardFiles()[SHEET_ID]!,
+          exports: googleOfficeExports(),
+        },
+      })
+
+      expect(await importOne(SHEET_ID)).toMatchObject({
+        status: 'imported',
+        file: { name: 'Budget.xlsx', type: XLSX_TYPE },
+      })
+      expect(drive.ofKind('sheets')).toHaveLength(0)
+      expect(drive.ofKind('export')).toHaveLength(0)
+    })
+
+    it('exports Slides as .pptx', async () => {
+      expect(await importOne(SLIDES_ID)).toMatchObject({
+        status: 'imported',
+        file: { name: 'Deck.pptx', type: PPTX_TYPE },
+      })
+    })
+
+    it('reuses an unchanged Office copy without a second export', async () => {
+      const first = await importOne(DOC_ID)
+      const second = await importOne(DOC_ID)
+
+      expect(first.status).toBe('imported')
+      expect(second).toMatchObject({
+        status: 'reused',
+        file: { id: first.file.id, type: DOCX_TYPE },
+      })
+      expect(drive.ofKind('officeExport')).toHaveLength(1)
+      expect(await fileRows()).toHaveLength(1)
+    })
+
+    it('exports an unchanged Doc again as .docx when its copy is Markdown',
+      async () => {
+        useDrive({
+          [DOC_ID]: {
+            metadata: metadata(DOC_ID, 'application/vnd.google-apps.document'),
+            exports: { 'text/markdown': '# Plan\n\nBody' },
+          },
+        })
+
+        const first = await importOne(DOC_ID)
+
+        expect(first).toMatchObject({
+          status: 'imported',
+          file: { type: 'text/markdown' },
+        })
+
+        useDrive()
+
+        const second = await importOne(DOC_ID)
+
+        expect(second).toMatchObject({
+          status: 'imported',
+          file: { name: `${SECRET_NAME}.docx`, type: DOCX_TYPE },
+        })
+        expect(second.file.id).not.toBe(first.file.id)
+        expect(await fileRows()).toHaveLength(2)
+      })
+
+    it('falls back to Markdown when the .docx export is too large',
+      async () => {
+        useDrive({
+          [DOC_ID]: {
+            ...standardFiles()[DOC_ID]!,
+            exports: {
+              [DOCX_TYPE]: EXPORT_TOO_LARGE,
+              'text/markdown': '# Plan\n\nBody',
+            },
+          },
+        })
+
+        expect(await importOne(DOC_ID)).toMatchObject({
+          status: 'imported',
+          file: { name: `${SECRET_NAME}.md`, type: 'text/markdown' },
+        })
+        expect(drive.ofKind('officeExport')).toHaveLength(1)
+        expect(mocks.logged).toContainEqual({
+          attributes: {
+            googleDrive: expect.objectContaining({
+              officeExportFallback: ['export_too_large'],
+            }),
+          },
+        })
+      })
+
+    it('falls back to the text copy when Google refuses the Office format',
+      async () => {
+        useDrive({
+          [SLIDES_ID]: {
+            ...standardFiles()[SLIDES_ID]!,
+            exports: { 'text/plain': 'Slide one' },
+          },
+        })
+
+        expect(await importOne(SLIDES_ID)).toMatchObject({
+          status: 'imported',
+          file: { name: 'Deck.txt', type: 'text/plain' },
+        })
+        expect(mocks.logged).toContainEqual({
+          attributes: {
+            googleDrive: expect.objectContaining({
+              officeExportFallback: ['export_unsupported'],
+            }),
+          },
+        })
+      })
+
+    it('falls back when the exported bytes are not an Office file',
+      async () => {
+        useDrive({
+          [DOC_ID]: {
+            ...standardFiles()[DOC_ID]!,
+            exports: {
+              [DOCX_TYPE]: 'not a zip at all',
+              'text/markdown': '# Plan\n\nBody',
+            },
+          },
+        })
+
+        expect(await importOne(DOC_ID)).toMatchObject({
+          status: 'imported',
+          file: { type: 'text/markdown' },
+        })
+        expect(mocks.logged).toContainEqual({
+          attributes: {
+            googleDrive: expect.objectContaining({
+              officeExportFallback: ['export_invalid'],
+            }),
+          },
+        })
+      })
+
+    it('does not fall back when the storage is full', async () => {
+      mocks.usedBytes = mocks.maxStorageBytes
+
+      expect(await importOne(DOC_ID)).toMatchObject({
+        status: 'failed',
+        code: 'storage_full',
+      })
+      expect(drive.ofKind('officeExport')).toHaveLength(0)
+      expect(drive.ofKind('export')).toHaveLength(0)
+    })
+
+    it('does not fall back when the Office export hits the storage cap',
+      async () => {
+        const bytes = googleOfficeExports()[DOCX_TYPE]!
+
+        mocks.maxStorageBytes = bytes.byteLength - 1
+        mocks.usedBytes = 0
+
+        expect(await importOne(DOC_ID)).toMatchObject({
+          status: 'failed',
+          code: 'storage_full',
+        })
+        expect(drive.ofKind('export')).toHaveLength(0)
+        expect(await fileRows()).toHaveLength(0)
+      })
+
+    it('does not fall back when Besidka has no access to the file',
+      async () => {
+        useDrive({
+          [DOC_ID]: {
+            ...standardFiles()[DOC_ID]!,
+            exports: {
+              [DOCX_TYPE]: { status: 403, reason: 'appNotAuthorizedToFile' },
+              'text/markdown': '# Plan\n\nBody',
+            },
+          },
+        })
+
+        expect(await importOne(DOC_ID)).toMatchObject({
+          status: 'failed',
+          code: 'no_access',
+        })
+        expect(drive.ofKind('export')).toHaveLength(0)
+      })
+
+    it('exports a Doc to Markdown when it has no Office export', async () => {
+      useDrive({
+        [DOC_ID]: {
+          metadata: metadata(DOC_ID, 'application/vnd.google-apps.document'),
+          exports: { 'text/markdown': '# Plan\n\nBody' },
+        },
+      })
+
+      const item = await importOne(DOC_ID)
+      const [row] = await fileRows()
+
+      expect(item).toMatchObject({
+        id: DOC_ID,
+        status: 'imported',
+        file: {
+          name: `${SECRET_NAME}.md`,
+          type: 'text/markdown',
+          externalSource: 'google',
+          externalId: DOC_ID,
+        },
+      })
+      expect(row!.textVersion).toBeNull()
+      expect(stored).toEqual([{
+        key: row!.storageKey,
+        size: '# Plan\n\nBody'.length,
+        contentType: 'text/markdown',
+        text: '# Plan\n\nBody',
+      }])
+      expect(drive.ofKind('export')[0]!.url)
+        .toContain('mimeType=text%2Fmarkdown')
+    })
 
     it('falls back to plain text when Markdown is not accepted', async () => {
       useDrive({
@@ -749,13 +1005,6 @@ describe('POST /api/v1/google/drive/files', () => {
         },
       })
       expect(drive.ofKind('export')).toHaveLength(1)
-    })
-
-    it('exports Slides to plain text', async () => {
-      expect(await importOne(SLIDES_ID)).toMatchObject({
-        status: 'imported',
-        file: { name: 'Deck.txt', type: 'text/plain' },
-      })
     })
 
     it('fails an over-cap export with its own reason', async () => {
@@ -1699,6 +1948,26 @@ describe('POST /api/v1/google/drive/files', () => {
         return entry.attributes?.googleDrive?.sheetsDetails ?? []
       })
     }
+
+    it('falls back to the map when the .xlsx export is too large, and '
+      + 'exports .xlsx when it is not', async () => {
+      useDrive(sheetsFile())
+
+      expect(await importOne(SHEET_ID)).toMatchObject({
+        status: 'imported',
+        file: { type: 'text/markdown', textVersion: 2 },
+      })
+      expect(drive.ofKind('officeExport')).toHaveLength(1)
+      expect(drive.ofKind('sheets')).toHaveLength(6)
+
+      useDrive(sheetsFile({ exports: googleOfficeExports() }))
+
+      expect(await importOne(SHEET_ID)).toMatchObject({
+        status: 'imported',
+        file: { name: 'Budget.xlsx', type: XLSX_TYPE },
+      })
+      expect(drive.ofKind('sheets')).toHaveLength(0)
+    })
 
     it('stores the map of every tab as Markdown that the row itself calls a '
       + 'map', async () => {

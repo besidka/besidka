@@ -12,6 +12,8 @@ import {
   GOOGLE_DRIVE_SAVE_TOOL_NAME,
 } from '#shared/utils/google-drive-tools'
 import { GOOGLE_TOOL_OUTPUT_MAX_BYTES } from '#shared/utils/google-tool-approvals'
+import { OFFICE_MEDIA_TYPES } from '#shared/utils/office-files'
+import { googleOfficeExports } from '../../fixtures/google/office-exports'
 import {
   createMemoryExtractionTestDb,
   seedUser,
@@ -36,6 +38,11 @@ const OTHER_ID = '1OtherOtherOtherOtherOtherOth02'
 const PDF_ID = '1PdfPdfPdfPdfPdfPdfPdfPdfPdfPdf04'
 const GONE_ID = '1GoneGoneGoneGoneGoneGoneGone05'
 const SHEET_ID = '1SheetSheetSheetSheetSheetSheet06'
+const DOCX_TYPE = OFFICE_MEDIA_TYPES.docx
+const XLSX_TYPE = OFFICE_MEDIA_TYPES.xlsx
+const OFFICE_MIME_TYPES: ReadonlySet<string> = new Set(
+  Object.values(OFFICE_MEDIA_TYPES),
+)
 const MODIFIED = '2026-11-20T10:00:00.000Z'
 const LATER = '2026-11-21T10:00:00.000Z'
 const SECRET_BODY = 'SECRET QUARTERLY NUMBERS'
@@ -46,6 +53,18 @@ const mocks = vi.hoisted(() => ({
   tokenCalls: 0,
   logged: [] as unknown[],
   byoGate: 'allowed' as 'allowed' | 'not-eligible' | 'flag-off',
+  extractedText: '# Extracted from the export',
+}))
+
+vi.mock('~~/server/utils/documents/renderer', () => ({
+  WORKBOOK_MAP_EXTRACT_VERSION: 2,
+  extractOfficeText: vi.fn(async () => ({
+    status: 'ready',
+    text: mocks.extractedText,
+    truncated: false,
+    stats: { inputBytes: 1, entries: 1, textBytes: 1, truncations: [] },
+  })),
+  rendererOffersWorkbookMap: vi.fn().mockResolvedValue(false),
 }))
 
 vi.mock('~~/server/utils/google/byo-access', async (importOriginal) => {
@@ -115,7 +134,7 @@ vi.mock('~~/server/utils/files/file-governance', async (importOriginal) => {
 
 interface FakeDriveFile {
   metadata: Record<string, unknown>
-  exports?: Record<string, string>
+  exports?: Record<string, string | Uint8Array>
   metadataStatus?: number
   sheets?: { structure: object, grids: Record<string, object> }
 }
@@ -147,6 +166,7 @@ function metadataOf(id: string, modifiedTime: string, name = 'Plan') {
 function createFakeDrive(files: Record<string, FakeDriveFile>) {
   const uploads: UploadRequest[] = []
   const exports: string[] = []
+  const officeExports: string[] = []
   let uploadReply: { status: number, body: Record<string, unknown> } = {
     status: 200,
     body: { id: NEW_DRIVE_ID, kind: 'drive#file' },
@@ -194,13 +214,19 @@ function createFakeDrive(files: Record<string, FakeDriveFile>) {
     }
 
     if (match[2]) {
-      exports.push(input)
+      const exportMimeType = url.searchParams.get('mimeType') ?? ''
 
-      const exported = file.exports?.[url.searchParams.get('mimeType') ?? '']
+      if (OFFICE_MIME_TYPES.has(exportMimeType)) {
+        officeExports.push(input)
+      } else {
+        exports.push(input)
+      }
+
+      const exported = file.exports?.[exportMimeType]
 
       return exported === undefined
         ? new Response('{}', { status: 400 })
-        : new Response(exported)
+        : new Response(exported as BodyInit)
     }
 
     if (file.metadataStatus) {
@@ -216,6 +242,7 @@ function createFakeDrive(files: Record<string, FakeDriveFile>) {
     fetch,
     uploads,
     exports,
+    officeExports,
     replyToUpload(reply: { status: number, body: Record<string, unknown> }) {
       uploadReply = reply
     },
@@ -365,6 +392,7 @@ describe('Google Drive tools', () => {
     mocks.tokenCalls = 0
     mocks.logged = []
     mocks.byoGate = 'allowed'
+    mocks.extractedText = '# Extracted from the export'
     objects = new Map()
     testDb = createMemoryExtractionTestDb()
     kv = createFakeConnectorKv()
@@ -1105,8 +1133,11 @@ describe('Google Drive tools', () => {
       expect(output.content).toContain('# Workbook map')
       expect(output.isTruncated).toBe(true)
       expect(output.truncationNote).toContain(`fileId "${copy.id}"`)
-      expect(description).toContain('Sheets as a workbook map of every tab')
+      expect(description).toContain('.xlsx, .docx and .pptx')
+      expect(description).toContain('workbook map of every tab')
+      expect(description).toContain('A PDF or image is not readable here')
       expect(description).not.toContain('first sheet')
+      expect(description).not.toContain('Office file is not readable')
     })
 
     function pageTextOf(content: string): string {
@@ -1276,8 +1307,6 @@ describe('Google Drive tools', () => {
       ['text/markdown', true],
       ['application/pdf', false],
       ['image/png', false],
-      ['application/vnd.openxmlformats-officedocument.wordprocessingml'
-        + '.document', false],
     ])('treats %s as text: %s', async (type, isText) => {
       const copy = await seedFile({ type, text: '{"a":1}' })
       const output = await runTool(GOOGLE_DRIVE_READ_TOOL_NAME, {
@@ -1285,6 +1314,158 @@ describe('Google Drive tools', () => {
       })
 
       expect(output.readable).toBe(isText)
+    })
+
+    describe('an Office copy', () => {
+      async function seedOfficeCopy(input: {
+        type?: string
+        text?: string
+        textStatus?: string
+        textVersion?: number
+        modifiedTime?: string
+        name?: string
+      } = {}) {
+        const copy = await seedFile({
+          name: input.name ?? 'Plan.docx',
+          type: input.type ?? DOCX_TYPE,
+          text: 'PK stored zip bytes',
+          modifiedTime: input.modifiedTime,
+        })
+
+        await testDb.db.update(schema.files)
+          .set({
+            textStatus: (input.textStatus ?? 'ready') as 'ready',
+            textVersion: input.textVersion ?? 1,
+            textBytes: 10,
+          })
+          .where(eq(schema.files.id, copy.id))
+
+        if (input.text !== undefined) {
+          objects.set(
+            `${copy.storageKey}.text.md`,
+            new TextEncoder().encode(input.text),
+          )
+        }
+
+        return copy
+      }
+
+      it('is read as its extracted text, without a call to Google for an '
+        + 'unchanged original', async () => {
+        useDrive({
+          [DOC_ID]: {
+            metadata: metadataOf(DOC_ID, MODIFIED),
+            exports: googleOfficeExports(),
+          },
+        })
+
+        const copy = await seedOfficeCopy({ text: `# Plan\n\n${SECRET_BODY}` })
+        const output = await runTool(GOOGLE_DRIVE_READ_TOOL_NAME, {
+          fileId: copy.id,
+        })
+
+        expect(output.readable).toBe(true)
+        expect(output.content).toContain(SECRET_BODY)
+        expect(output.content).not.toContain('PK stored zip bytes')
+        expect(output.isTruncated).toBe(false)
+        expect(output.file).toMatchObject({
+          fileId: copy.id,
+          type: DOCX_TYPE,
+        })
+        expect(drive.officeExports).toEqual([])
+        expect(drive.exports).toEqual([])
+      })
+
+      it('pages over the extracted text exactly like stored text', async () => {
+        const text = `# Workbook map\n\n${'Row\n'.repeat(30_000)}`
+
+        useDrive({
+          [DOC_ID]: {
+            metadata: {
+              ...metadataOf(DOC_ID, MODIFIED),
+              mimeType: 'application/vnd.google-apps.spreadsheet',
+            },
+            exports: googleOfficeExports(),
+          },
+        })
+
+        const copy = await seedOfficeCopy({
+          type: XLSX_TYPE,
+          name: 'Budget.xlsx',
+          textVersion: 2,
+          text,
+        })
+        const first = await runTool(GOOGLE_DRIVE_READ_TOOL_NAME, {
+          fileId: copy.id,
+        })
+
+        expect(first.isTruncated).toBe(true)
+        expect(first.nextOffset).toBeGreaterThan(0)
+        expect(first.file.totalCharacters).toBe(text.length)
+
+        const second = await runTool(GOOGLE_DRIVE_READ_TOOL_NAME, {
+          fileId: copy.id,
+          offset: first.nextOffset,
+        })
+
+        expect(second.content).not.toContain('# Workbook map')
+        expect(drive.officeExports).toEqual([])
+      })
+
+      it('refreshes an older Markdown copy into an Office copy on the '
+        + 'first page', async () => {
+        const copy = await seedFile({ text: 'OLD MARKDOWN COPY' })
+
+        mocks.extractedText = `# From Office\n\n${SECRET_BODY}`
+        useDrive({
+          [DOC_ID]: {
+            metadata: metadataOf(DOC_ID, MODIFIED),
+            exports: {
+              ...googleOfficeExports(),
+              'text/markdown': 'NEVER USED',
+            },
+          },
+        })
+
+        const output = await runTool(GOOGLE_DRIVE_READ_TOOL_NAME, {
+          fileId: copy.id,
+        })
+        const rows = await testDb.db.select().from(schema.files)
+          .where(eq(schema.files.externalId, DOC_ID))
+
+        expect(drive.officeExports).toHaveLength(1)
+        expect(drive.exports).toEqual([])
+        expect(output.readable).toBe(true)
+        expect(output.content).toContain(SECRET_BODY)
+        expect(output.content).not.toContain('OLD MARKDOWN COPY')
+        expect(output.file.type).toBe(DOCX_TYPE)
+        expect(output.file.fileId).not.toBe(copy.id)
+        expect(rows.map(row => row.type).sort()).toEqual(
+          ['text/markdown', DOCX_TYPE].sort(),
+        )
+      })
+
+      it('says a file has no text when the extraction found none',
+        async () => {
+          const copy = await seedOfficeCopy({ textStatus: 'empty' })
+          const message = await rejectionOf(runTool(
+            GOOGLE_DRIVE_READ_TOOL_NAME,
+            { fileId: copy.id },
+          ))
+
+          expect(message).toContain('no text to read')
+        })
+
+      it('says so when the text could not be extracted', async () => {
+        const copy = await seedOfficeCopy({ textStatus: 'failed' })
+        const message = await rejectionOf(runTool(
+          GOOGLE_DRIVE_READ_TOOL_NAME,
+          { fileId: copy.id },
+        ))
+
+        expect(message).toContain('could not be read here')
+        expect(message).toContain('Add, Google Drive')
+      })
     })
 
     it('frames the name in a not-text answer', async () => {
