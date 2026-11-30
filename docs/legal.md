@@ -1343,6 +1343,46 @@ renumbered on 2026-11-30 (old 4 = new 3, old 3 = new 4), so "Phase 4" and
   `CONNECTOR_CONSENT_VERSION` are unchanged; the BES-446 wording options are in
   the shared notes, an owner decision.
 
+## 2026-11-30 Google files as Office copies and Run code (BES-519): decisions
+
+Engineer-drafted, not lawyer-reviewed. Owner decision of 2026-11-30, code on
+`feat/google-office-files-ec5ae6` (`docs/google.md` sections 5.2 and 12;
+`docs/chats/code-execution.md`, "Google files"). Privacy Policy text: "Files
+you pick", "Tools the model uses", "Where Google data goes", "Chats that hold
+Google data", "What Besidka never does in your Google account", "Running
+code", "Office files you attach" and the Running code transfer paragraph.
+Records: Art. 30 row 34, M14 and the code execution paragraph of section 6.1;
+DPIA 3.17, risk rows 64, 103 and 105, new rows 113 and 114, item 25; the help
+page `docs/help/google-data.md`.
+
+- **What changed.** Google Docs, Sheets and Slides are copied as .docx, .xlsx
+  and .pptx exports, with the earlier text copy only when the export is not
+  possible. Run code is offered in a chat that holds Google data when that
+  data is only Drive files the user attached; those files go to the code
+  sandbox of the same provider, as any attachment. Run code is still not
+  offered once a Google tool returned content. A save to Drive can convert an
+  Office file to a Google file and place it in the original's folder.
+- **WP260 result: likely material, the owner decides.** It loosens a published
+  protection (the policy said Run code is not offered in a chat that holds
+  Google data) and adds a new place Google data goes: the provider's code
+  sandbox, at the same provider, with that provider's retention (Anthropic
+  container data up to 30 days, no delete). No new recipient or country, no
+  new basis, and no longer retention in Besidka. The revision record says
+  "likely material". No `LEGAL_NOTICES` entry, no consent version change and
+  no approval were added: whether to announce it is the owner's decision in
+  `/admin/legal`.
+- **New residual risk (DPIA row 113).** Text in an attached file that someone
+  else shared can steer the model into writing code in the sandbox. Anthropic
+  says its sandbox is offline; OpenAI and Google do not state it; Besidka
+  never turns network on where it can choose.
+- **A gap the text states (DPIA row 114).** A file saved next to its original
+  goes into that folder without a check of whether it is shared, so it takes
+  the folder's sharing. The policy line "never writes into a shared folder"
+  now carries this exception. Checking the folder is an open owner decision.
+- **Not verified against the code or the provider.** Whether the Save to Google
+  Drive button offers the conversion (only the route takes `convert`); the
+  OpenAI and Google sandbox network status.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

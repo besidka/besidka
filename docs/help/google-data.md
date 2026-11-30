@@ -59,6 +59,15 @@ can see the copies on the **Google Drive** tab of the file manager and under
 copy also expires with your file retention setting, 30 days unless you chose
 another period in your settings.
 
+A Google Doc, Sheet or Slides file is copied as a Word, Excel or PowerPoint
+file that Google exports; only if that export is not possible (the file is
+over Google's 10 MB export limit, or Google refuses it) is it copied as text.
+If you turn on **Run code** for a message, the Drive files you attached go to
+the code sandbox of your chat's AI provider for that turn, and Run code is not
+offered once a Google tool has returned content in the chat. The
+[Privacy Policy](/privacy-policy#running-code) says what is deleted afterwards
+and what stays at the provider.
+
 ### What stays in your chats
 
 A chat keeps references to what the Google tools read, the requests you
@@ -71,6 +80,11 @@ Besidka. Deleting a chat does not delete its artifacts.
 
 Drafts, events, files and folders that Besidka created in your Google account
 stay there until you remove them in Google. Besidka cannot delete them for you.
+A file saved from Besidka can become a Google Sheet, Doc or Slides file, and
+it can be put in the same Drive folder as the original Google file you
+attached. It is always a new file; Besidka does not overwrite or share files
+in your Drive, but a new file in a folder that is shared with other people has
+that folder's sharing.
 
 ### Delete everything
 
