@@ -83,6 +83,7 @@
         Terms of Use</NuxtLink>
       describe what Besidka does with it.
     </p>
+    <ProfileGoogleLimitedUse />
     <template v-if="byo.canManage">
       <p
         v-if="nextStepVerb"
