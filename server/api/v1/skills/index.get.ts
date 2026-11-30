@@ -21,7 +21,9 @@ export default defineEventHandler(async (event) => {
   const builtinSkills = await listAvailableBuiltinSkills({
     db,
     userId,
-    access: await resolveBuiltinSkillAccess(event, logger),
+    access: await resolveBuiltinSkillAccess(event, logger, {
+      recordExposure: false,
+    }),
   })
 
   logger.set({

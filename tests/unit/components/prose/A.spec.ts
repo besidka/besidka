@@ -52,7 +52,12 @@ describe('prose/A.vue', () => {
       expect(event.defaultPrevented).toBe(true)
       expect(card.scrollIntoView).toHaveBeenCalled()
       expect(document.activeElement).toBe(card)
+      expect(card.dataset.focused).toBe('true')
       expect(mocks.openResearchLink).not.toHaveBeenCalled()
+
+      card.dispatchEvent(new FocusEvent('blur'))
+
+      expect(card.dataset.focused).toBeUndefined()
 
       card.remove()
     })

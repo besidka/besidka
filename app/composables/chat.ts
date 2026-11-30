@@ -541,7 +541,6 @@ export function hasVisibleAssistantContent(message: UIMessage | undefined) {
       || isArtifactToolPartType(part.type)
       || part.type === DOCUMENT_DATA_PART_TYPE
       || isDocumentToolPartType(part.type)
-      || part.type === CODE_EXECUTION_PART_TYPE
       || isVisibleGenerateImageToolPart(part)
     ) {
       return true

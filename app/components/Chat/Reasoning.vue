@@ -469,7 +469,7 @@ const reasoningSteps = computed<ReasoningStep[]>((previousSteps) => {
         ? getCodeStepTitle(
           codeExecution.code,
           codeExecution.language,
-          isPending,
+          isPending ? 'pending' : isFailed ? 'failed' : 'done',
         )
         : getToolStepTitle(getToolPartName(part), isPending, isFailed)
 
@@ -498,6 +498,7 @@ const reasoningSteps = computed<ReasoningStep[]>((previousSteps) => {
       connector: null,
       google: getGoogleStepData(part),
       codeExecution,
+      isReplyFinished: props.status === 'ready' || props.status === 'error',
       approvalOutcome,
       grantMarker: toolCallId
         ? grantMarkersByToolCallId.get(toolCallId) ?? ''

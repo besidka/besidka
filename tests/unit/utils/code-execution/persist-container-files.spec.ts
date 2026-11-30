@@ -185,6 +185,25 @@ describe('persistContainerFiles', () => {
     expect(mocks.persistFile.mock.calls[0]?.[0].fileData).toBe(stamped)
   })
 
+  it('stores PDF and Office files as assistant files, which the output card routes read', async () => {
+    mocks.checkContainerDocument.mockResolvedValue({
+      ok: true,
+      bytes: pdf,
+      provenance: 'present',
+    })
+
+    await run({
+      files: { file_pdf: { name: 'report.pdf', bytes: pdf } },
+    })
+
+    expect(mocks.persistFile).toHaveBeenCalledWith(expect.objectContaining({
+      fileName: 'report.pdf',
+      mediaType: 'application/pdf',
+      source: 'assistant',
+      originProvider: 'anthropic',
+    }))
+  })
+
   it('stops at the file limit and says so', async () => {
     const { result } = await run({
       files: {

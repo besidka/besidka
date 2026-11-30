@@ -104,6 +104,48 @@ describe('Profile/Skills/BuiltinSkillsList', () => {
     expect(mocks.fetch).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the loading state and the error of each row apart', async () => {
+    let resolveDocs: (value: unknown) => void = () => {}
+
+    mocks.fetch.mockImplementation((url: string) => {
+      if (url.endsWith('google-docs')) {
+        return new Promise((resolve) => {
+          resolveDocs = resolve
+        })
+      }
+
+      return Promise.reject({ data: { message: 'Skill not found' } })
+    })
+
+    const wrapper = await mountSuspended(BuiltinSkillsList, {
+      props: { skills: SKILLS },
+    })
+
+    await wrapper.get(testId('skill-builtin-skill-view-google-docs'))
+      .trigger('click')
+    await wrapper.get(testId('skill-builtin-skill-view-google-sheets'))
+      .trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get(testId('skill-builtin-skill-text-google-sheets'))
+      .text()).toContain('Skill not found')
+
+    await wrapper.get(testId('skill-builtin-skill-view-google-docs'))
+      .trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get(testId('skill-builtin-skill-text-google-docs'))
+      .find('[role="status"]').exists()).toBe(true)
+    expect(wrapper.get(testId('skill-builtin-skill-text-google-docs'))
+      .text()).not.toContain('Skill not found')
+
+    resolveDocs({ skill: summary('google-docs'), text: 'DOCS TEXT' })
+    await flushPromises()
+
+    expect(wrapper.get(testId('skill-builtin-skill-text-google-docs')).text())
+      .toContain('DOCS TEXT')
+  })
+
   it('shows the server error instead of the text', async () => {
     mocks.fetch.mockRejectedValue({ data: { message: 'Skill not found' } })
 

@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
   loggerSet: vi.fn(),
   findMany: vi.fn(),
   findFirst: vi.fn(),
-  loadOfficeText: vi.fn(),
+  readStoredOfficeText: vi.fn(),
+  applyResponseHeaders: vi.fn(),
   body: null as unknown,
   query: {} as Record<string, unknown>,
 }))
@@ -18,7 +19,7 @@ vi.mock('~~/server/utils/logging/request-logger', () => ({
 }))
 
 vi.mock('~~/server/utils/http/apply-response-headers', () => ({
-  applyResponseHeaders: vi.fn(),
+  applyResponseHeaders: mocks.applyResponseHeaders,
 }))
 
 vi.mock('~~/server/utils/files/office-text', async (importOriginal) => {
@@ -26,7 +27,7 @@ vi.mock('~~/server/utils/files/office-text', async (importOriginal) => {
     typeof import('~~/server/utils/files/office-text')
   >()
 
-  return { ...original, loadOfficeText: mocks.loadOfficeText }
+  return { ...original, readStoredOfficeText: mocks.readStoredOfficeText }
 })
 
 function stubServerGlobals(session: { user: { id: string } } | null) {
@@ -60,7 +61,8 @@ beforeEach(() => {
   mocks.loggerSet.mockReset()
   mocks.findMany.mockReset()
   mocks.findFirst.mockReset()
-  mocks.loadOfficeText.mockReset()
+  mocks.readStoredOfficeText.mockReset()
+  mocks.applyResponseHeaders.mockReset()
   mocks.body = null
   mocks.query = {}
 })
@@ -126,10 +128,38 @@ describe('POST /api/v1/files/output-files', () => {
           textState: 'ready',
           driveCopyId: DRIVE_ID,
         },
-        { storageKey: 'b', size: 10, textState: 'pending', driveCopyId: null },
+        { storageKey: 'b', size: 10, textState: 'none', driveCopyId: null },
         { storageKey: 'c', size: 10, textState: 'none', driveCopyId: null },
       ])
     })
+
+  it('sets private, no-store before any error path', async () => {
+    stubServerGlobals(null)
+
+    const handler = await loadHandler('output-files.post')
+
+    await expect(handler({})).rejects.toMatchObject({ status: 401 })
+    expect(mocks.applyResponseHeaders).toHaveBeenCalledWith(
+      {},
+      { 'Cache-Control': 'private, no-store' },
+    )
+  })
+
+  it('limits each user to 60 requests a minute', async () => {
+    stubServerGlobals({ user: { id: '7' } })
+    mocks.body = { storageKeys: ['a'] }
+    mocks.findMany.mockResolvedValue([])
+
+    const headers = { set: vi.fn() }
+    const handler = await loadHandler('output-files.post')
+
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      await handler({ res: { headers } })
+    }
+
+    await expect(handler({ res: { headers } }))
+      .rejects.toMatchObject({ status: 429 })
+  })
 
   it('refuses a signed-out request and a bad body', async () => {
     stubServerGlobals(null)
@@ -158,7 +188,7 @@ describe('GET /api/v1/files/output-text', () => {
       type: XLSX_TYPE,
       textStatus: 'ready',
     })
-    mocks.loadOfficeText.mockResolvedValue({
+    mocks.readStoredOfficeText.mockResolvedValue({
       text: 'Sheet1\nA1: 1',
       textBytes: 12,
       textVersion: 3,
@@ -171,6 +201,73 @@ describe('GET /api/v1/files/output-text', () => {
       where: { userId: 7, source: 'assistant', storageKey: 'a.xlsx' },
     }))
     expect(response).toEqual({ text: 'Sheet1\nA1: 1', isTruncated: false })
+    expect(mocks.readStoredOfficeText).toHaveBeenCalledWith(
+      expect.objectContaining({ storageKey: 'a.xlsx', textStatus: 'ready' }),
+      expect.anything(),
+    )
+  })
+
+  it.each([null, 'failed', 'too_large'])(
+    'never extracts a file whose text status is %s: it only reads',
+    async (textStatus) => {
+      stubServerGlobals({ user: { id: '7' } })
+      mocks.query = { storageKey: 'a.xlsx' }
+      mocks.findFirst.mockResolvedValue({
+        storageKey: 'a.xlsx',
+        type: XLSX_TYPE,
+        textStatus,
+      })
+
+      const handler = await loadHandler('output-text.get')
+
+      await expect(handler({})).rejects.toMatchObject({ status: 404 })
+      expect(mocks.readStoredOfficeText).not.toHaveBeenCalled()
+    },
+  )
+
+  it('answers 404 when the stored text is missing or too large', async () => {
+    stubServerGlobals({ user: { id: '7' } })
+    mocks.query = { storageKey: 'a.xlsx' }
+    mocks.findFirst.mockResolvedValue({
+      storageKey: 'a.xlsx',
+      type: XLSX_TYPE,
+      textStatus: 'ready',
+    })
+    mocks.readStoredOfficeText.mockResolvedValue(null)
+
+    const handler = await loadHandler('output-text.get')
+
+    await expect(handler({})).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('limits each user to 30 previews a minute with Retry-After', async () => {
+    stubServerGlobals({ user: { id: '7' } })
+    mocks.query = { storageKey: 'a.xlsx' }
+    mocks.findFirst.mockResolvedValue(undefined)
+
+    const headers = { set: vi.fn() }
+    const handler = await loadHandler('output-text.get')
+
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      await expect(handler({ res: { headers } }))
+        .rejects.toMatchObject({ status: 404 })
+    }
+
+    await expect(handler({ res: { headers } }))
+      .rejects.toMatchObject({ status: 429 })
+    expect(headers.set).toHaveBeenCalledWith('Retry-After', expect.any(String))
+  })
+
+  it('sets private, no-store before any error path', async () => {
+    stubServerGlobals(null)
+
+    const handler = await loadHandler('output-text.get')
+
+    await expect(handler({})).rejects.toMatchObject({ status: 401 })
+    expect(mocks.applyResponseHeaders).toHaveBeenCalledWith(
+      {},
+      { 'Cache-Control': 'private, no-store' },
+    )
   })
 
   it('answers 404 for another user\'s file or a file without text',
@@ -194,7 +291,7 @@ describe('GET /api/v1/files/output-text', () => {
       handler = await loadHandler('output-text.get')
 
       await expect(handler({})).rejects.toMatchObject({ status: 404 })
-      expect(mocks.loadOfficeText).not.toHaveBeenCalled()
+      expect(mocks.readStoredOfficeText).not.toHaveBeenCalled()
     })
 
   it('rejects an unknown query key', async () => {

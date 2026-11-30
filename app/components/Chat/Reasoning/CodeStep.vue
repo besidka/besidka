@@ -20,8 +20,8 @@
         v-if="!pending"
         type="button"
         class="btn btn-link btn-xs min-h-6 px-0 text-base-content/70"
-        :aria-current="isPanelOpen ? 'true' : undefined"
-        aria-label="Open code and output in the side panel"
+        :aria-expanded="isPanelOpen"
+        :aria-label="`Open code and output of ${title} in the side panel`"
         data-testid="reasoning-code-step-open"
         @click="onOpen"
       >
@@ -33,7 +33,7 @@
       class="mt-0.5 line-clamp-2 break-words text-xs text-base-content/60"
       data-testid="reasoning-code-step-reason"
     >
-      {{ reason }}.
+      {{ reasonText }}
     </p>
     <details
       v-if="view.code"
@@ -41,12 +41,16 @@
       data-testid="reasoning-code-step-code"
       @toggle="onCodeToggle"
     >
-      <summary class="cursor-pointer text-base-content/60">
+      <summary
+        class="cursor-pointer text-base-content/60"
+        :aria-label="`Code of ${title}`"
+      >
         Code
       </summary>
       <pre
         tabindex="0"
-        aria-label="Code"
+        role="region"
+        :aria-label="`${title}: code`"
         class="mt-1 max-h-40 overflow-auto whitespace-pre rounded-box bg-base-200 p-2 font-mono text-xs leading-relaxed"
         :data-highlighted="highlightedTokens ? 'true' : 'false'"
         data-testid="reasoning-code-step-code-text"
@@ -70,20 +74,25 @@
       class="mt-1 text-xs"
       data-testid="reasoning-code-step-output"
     >
-      <summary class="cursor-pointer text-base-content/60">
+      <summary
+        class="cursor-pointer text-base-content/60"
+        :aria-label="`Output of ${title}`"
+      >
         Output
       </summary>
       <pre
         v-if="view.stdout"
         tabindex="0"
-        aria-label="Output"
+        role="region"
+        :aria-label="`${title}: output`"
         class="mt-1 max-h-40 overflow-auto whitespace-pre rounded-box bg-base-200 p-2 font-mono text-xs leading-relaxed"
         data-testid="reasoning-code-step-stdout"
       >{{ view.stdout }}</pre>
       <pre
         v-if="view.stderr"
         tabindex="0"
-        aria-label="Errors"
+        role="region"
+        :aria-label="`${title}: errors`"
         class="mt-1 max-h-40 overflow-auto whitespace-pre rounded-box bg-base-200 p-2 font-mono text-xs leading-relaxed text-error"
         data-testid="reasoning-code-step-stderr"
       >{{ view.stderr }}</pre>
@@ -110,17 +119,22 @@ import { LazyChatCodeExecutionDetail } from '#components'
 import type { CodeExecutionView } from '#shared/utils/code-execution'
 import type { CodeBlockToken } from '~/composables/chunked-code-highlight'
 import type { ReasoningStepIcon } from '~/utils/reasoning-step-icons'
-import { getCodeExecutionStepReason } from '~/utils/code-execution-ui'
+import {
+  formatCodeExecutionStepReason,
+  getCodeExecutionStepReason,
+} from '~/utils/code-execution-ui'
 
 const props = withDefaults(defineProps<{
   view: CodeExecutionView
   title: string
   pending: boolean
   failed?: boolean
+  isReplyFinished?: boolean
   panelViewKey: string
   icon?: ReasoningStepIcon | null
 }>(), {
   failed: false,
+  isReplyFinished: false,
   icon: null,
 })
 
@@ -140,7 +154,15 @@ const highlightedTokens = computed<CodeBlockToken[] | null>(() => {
 })
 
 const reason = computed<string>(() => {
-  return getCodeExecutionStepReason(props.view, props.pending)
+  return getCodeExecutionStepReason(
+    props.view,
+    props.pending,
+    props.isReplyFinished,
+  )
+})
+
+const reasonText = computed<string>(() => {
+  return formatCodeExecutionStepReason(reason.value)
 })
 
 const hasOutput = computed<boolean>(() => {
@@ -221,6 +243,14 @@ async function onCodeToggle(event: Event) {
 
 watch(theme, async () => {
   if (!isCodeOpen.value) {
+    return
+  }
+
+  await highlight()
+})
+
+watch(() => props.pending, async (isPending) => {
+  if (isPending || !isCodeOpen.value) {
     return
   }
 

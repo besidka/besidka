@@ -6,8 +6,10 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { isOfficeMediaType } from '#shared/utils/office-files'
 import { readSavedDriveCopyId } from '#shared/utils/google-drive-tools'
 import { isDriveFileId } from '#shared/utils/google-drive'
+import { enforceOfficeOutputRateLimit } from '~~/server/utils/files/output-rate-limit'
 import {
   OFFICE_OUTPUT_FILES_MAX_KEYS,
+  OFFICE_OUTPUT_STORAGE_KEY_MAX_LENGTH,
   toOfficeOutputTextState,
 } from '#shared/utils/office-output-files'
 import type {
@@ -15,10 +17,10 @@ import type {
   OfficeOutputFilesResponse,
 } from '#shared/utils/office-output-files'
 
-const STORAGE_KEY_MAX_LENGTH = 256
-
 const bodySchema = z.object({
-  storageKeys: z.array(z.string().min(1).max(STORAGE_KEY_MAX_LENGTH))
+  storageKeys: z.array(
+    z.string().min(1).max(OFFICE_OUTPUT_STORAGE_KEY_MAX_LENGTH),
+  )
     .min(1)
     .max(OFFICE_OUTPUT_FILES_MAX_KEYS),
 })
@@ -32,6 +34,8 @@ const bodySchema = z.object({
 export default defineEventHandler(async (
   event,
 ): Promise<OfficeOutputFilesResponse> => {
+  applyResponseHeaders(event, { 'Cache-Control': 'private, no-store' })
+
   const logger = useRequestLogger(event)
   const session = await useUserSession()
 
@@ -52,7 +56,7 @@ export default defineEventHandler(async (
   const userId = parseInt(session.user.id)
   const storageKeys = [...new Set(body.data.storageKeys)]
 
-  applyResponseHeaders(event, { 'Cache-Control': 'no-store' })
+  enforceOfficeOutputRateLimit(event, userId, 'files')
 
   const rows = await useDb().query.files.findMany({
     where: {

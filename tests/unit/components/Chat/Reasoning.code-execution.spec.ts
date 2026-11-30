@@ -47,7 +47,7 @@ function codeRun(
 
 async function mountMessage(
   parts: unknown[],
-  status: 'ready' | 'streaming' = 'ready',
+  status: 'ready' | 'streaming' | 'submitted' = 'ready',
 ) {
   const wrapper = await mountSuspended(Reasoning, {
     props: {
@@ -123,7 +123,7 @@ describe('Chat/Reasoning Run code steps', () => {
       const step = wrapper.get('[data-testid="reasoning-code-step"]')
 
       expect(step.attributes('data-failed')).toBe('true')
-      expect(stepTitles(wrapper)).toEqual(['Calculated'])
+      expect(stepTitles(wrapper)).toEqual(['Calculation failed'])
       expect(wrapper.get('[data-testid="reasoning-code-step-reason"]').text())
         .toBe('Exited with code 1.')
     })
@@ -139,7 +139,41 @@ describe('Chat/Reasoning Run code steps', () => {
     expect(stepTitles(wrapper)).toEqual(['Calculating…'])
   })
 
-  it('says a run did not finish once the reply ended without a result',
+  it('names what a failed run tried and keeps a provider error as its reason',
+    async () => {
+      const wrapper = await mountMessage([
+        codeRun('call_1', [
+          'from openpyxl import load_workbook',
+          'wb = load_workbook("/mnt/data/budget.xlsx")',
+          'wb.save("/mnt/data/budget.xlsx")',
+        ].join('\n'), {
+          state: 'output-error',
+          output: undefined,
+          errorText: 'Container expired.',
+        }),
+      ])
+
+      expect(stepTitles(wrapper))
+        .toEqual(['Tried to edit spreadsheet budget.xlsx'])
+      expect(wrapper.get('[data-testid="reasoning-code-step-reason"]').text())
+        .toBe('Container expired.')
+    })
+
+  it('treats a denied run as failed', async () => {
+    const wrapper = await mountMessage([
+      codeRun('call_1', 'print(2 + 2)', {
+        state: 'output-denied',
+        output: undefined,
+      }),
+    ])
+
+    expect(wrapper.get('[data-testid="reasoning-code-step"]')
+      .attributes('data-failed')).toBe('true')
+    expect(wrapper.get('[data-testid="reasoning-code-step-reason"]').text())
+      .toBe('The run was not approved.')
+  })
+
+  it('shows a neutral note, not a failure, for a stored run without a result',
     async () => {
       const wrapper = await mountMessage([
         codeRun('call_1', 'print(2 + 2)', {
@@ -149,8 +183,24 @@ describe('Chat/Reasoning Run code steps', () => {
       ])
 
       expect(wrapper.get('[data-testid="reasoning-code-step"]')
-        .attributes('data-failed')).toBe('true')
+        .attributes('data-failed')).toBe('false')
+      expect(stepTitles(wrapper)).toEqual(['Calculated'])
       expect(wrapper.get('[data-testid="reasoning-code-step-reason"]').text())
-        .toBe('The run did not finish.')
+        .toBe('The run did not report a result.')
+    })
+
+  it('says nothing about a missing result while the reply resumes',
+    async () => {
+      const wrapper = await mountMessage([
+        codeRun('call_1', 'print(2 + 2)', {
+          state: 'input-available',
+          output: undefined,
+        }),
+      ], 'submitted')
+
+      expect(wrapper.get('[data-testid="reasoning-code-step"]')
+        .attributes('data-failed')).toBe('false')
+      expect(wrapper.find('[data-testid="reasoning-code-step-reason"]')
+        .exists()).toBe(false)
     })
 })

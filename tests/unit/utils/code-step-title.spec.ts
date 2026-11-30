@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   CODE_STEP_FILE_NAME_MAX_LENGTH,
+  CODE_STEP_SCAN_LINE_MAX_CHARS,
+  CODE_STEP_SCAN_MAX_CHARS,
   findCodeFileName,
   getCodeStepTitle,
 } from '../../../app/utils/code-step-title'
 
 function titles(code: string, language: 'python' | 'bash' = 'python') {
   return {
-    done: getCodeStepTitle(code, language, false),
-    pending: getCodeStepTitle(code, language, true),
+    done: getCodeStepTitle(code, language, 'done'),
+    pending: getCodeStepTitle(code, language, 'pending'),
   }
 }
 
@@ -146,8 +148,8 @@ describe('getCodeStepTitle', () => {
       done: 'Ran Bash',
       pending: 'Running Bash',
     })
-    expect(getCodeStepTitle('', 'python', true)).toBe('Running Python')
-    expect(getCodeStepTitle('x', 'text', false)).toBe('Ran code')
+    expect(getCodeStepTitle('', 'python', 'pending')).toBe('Running Python')
+    expect(getCodeStepTitle('x', 'text', 'done')).toBe('Ran code')
   })
 
   it('does not call file access a calculation', () => {
@@ -160,6 +162,63 @@ describe('getCodeStepTitle', () => {
 
     expect(titles(code).done)
       .toBe('Read spreadsheet <img src=x onerror=alert(1)>.csv')
+  })
+})
+
+describe('getCodeStepTitle for a failed run', () => {
+  function failed(code: string, language: 'python' | 'bash' = 'python') {
+    return getCodeStepTitle(code, language, 'failed')
+  }
+
+  it('says what the run tried instead of the done tense', () => {
+    const edit = [
+      'from openpyxl import load_workbook',
+      'wb = load_workbook("/mnt/data/budget.xlsx")',
+      'wb.save("/mnt/data/budget.xlsx")',
+    ].join('\n')
+
+    expect(failed(edit)).toBe('Tried to edit spreadsheet budget.xlsx')
+    expect(failed('import pandas as pd\npd.read_csv("a.csv")'))
+      .toBe('Tried to read spreadsheet a.csv')
+    expect(failed('from docx import Document\nDocument()'))
+      .toBe('Tried to create a document')
+    expect(failed('import matplotlib.pyplot as plt\nplt.plot([1])'))
+      .toBe('Tried to draw a chart')
+    expect(failed('print(1 + 1)')).toBe('Calculation failed')
+  })
+
+  it('falls back to a failed run of the language', () => {
+    expect(failed('import requests\nrequests.get(url)'))
+      .toBe('Python run failed')
+    expect(failed('echo hi', 'bash')).toBe('Bash run failed')
+    expect(failed('x', 'text')).toBe('code run failed')
+  })
+})
+
+describe('getCodeStepTitle on hostile code', () => {
+  it('reads only the first 20,000 characters', () => {
+    const code = `${' '.repeat(CODE_STEP_SCAN_MAX_CHARS)}`
+      + 'import pandas as pd\npd.read_csv("late.csv")'
+
+    expect(getCodeStepTitle(code, 'python', 'done')).toBe('Ran Python')
+  })
+
+  it('reads only the first 2,000 characters of a line', () => {
+    const code = `import pandas as pd\n${'x'.repeat(
+      CODE_STEP_SCAN_LINE_MAX_CHARS,
+    )}pd.read_csv("late.csv")`
+
+    expect(getCodeStepTitle(code, 'python', 'done'))
+      .not.toContain('late.csv')
+  })
+
+  it('answers quickly on a long run of blank lines and spaces', () => {
+    const code = `${'\n  '.repeat(9_000)}import${' '.repeat(9_000)}`
+    const startedAt = performance.now()
+
+    getCodeStepTitle(code, 'python', 'done')
+
+    expect(performance.now() - startedAt).toBeLessThan(500)
   })
 })
 

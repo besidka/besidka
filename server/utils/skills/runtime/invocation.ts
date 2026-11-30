@@ -2,10 +2,8 @@ import type { RequestEvent } from 'nuxt/server'
 import { createError } from 'evlog'
 import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import { SKILL_INVOCATIONS_PER_MESSAGE } from '#shared/utils/skills-policy'
-import {
-  getBuiltinSkill,
-  isBuiltinSkillId,
-} from '#shared/utils/skills/builtin'
+import { isBuiltinSkillId } from '#shared/utils/skills/builtin'
+import type { BuiltinSkill } from '#shared/utils/skills/builtin'
 import {
   isDataSkillInvocationPart,
   toSkillInvocationPart,
@@ -17,7 +15,10 @@ import type {
 import { evaluateFeatureForEvent } from '~~/server/utils/features/context'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { findAvailableBuiltinSkill } from '~~/server/utils/skills/builtin-access'
-import { toBuiltinRuntimeRow } from '~~/server/utils/skills/runtime/builtin'
+import {
+  toBuiltinRuntimeRow,
+  withBuiltinRunCodeNote,
+} from '~~/server/utils/skills/runtime/builtin'
 import { formatSkillContent } from '~~/server/utils/skills/runtime/content'
 import {
   findRunnableSkill,
@@ -93,13 +94,16 @@ async function findInvokableSkill(input: {
   db: DbClient
   userId: number
   skillId: string
+  builtinSkills?: readonly BuiltinSkill[]
   logger: LoggerLike
 }): Promise<RuntimeSkillRow | null> {
   if (!isBuiltinSkillId(input.skillId)) {
     return await findRunnableSkill(input.db, input.userId, input.skillId)
   }
 
-  const builtin = await findAvailableBuiltinSkill(input)
+  const builtin = input.builtinSkills
+    ? input.builtinSkills.find(skill => skill.id === input.skillId) ?? null
+    : await findAvailableBuiltinSkill(input)
 
   return builtin ? toBuiltinRuntimeRow(builtin) : null
 }
@@ -119,7 +123,8 @@ async function findInvokableSkill(input: {
  *
  * A built-in skill (`builtin:` id) is checked against the user's built-in
  * list instead of D1 (both flags and the Google Drive connection), with the
- * same generic 400 when it is not available.
+ * same generic 400 when it is not available. A caller that already read the
+ * list passes it as `builtinSkills`, so it is not read again.
  */
 export async function resolveSkillInvocationPart<
   TPart extends { type: string },
@@ -128,6 +133,7 @@ export async function resolveSkillInvocationPart<
   db: DbClient
   userId: number
   parts: readonly TPart[]
+  builtinSkills?: readonly BuiltinSkill[]
   logger: LoggerLike
   onUnavailable?: 'throw' | 'drop'
 }): Promise<TPart[]> {
@@ -172,6 +178,7 @@ export async function resolveSkillInvocationPart<
     db: input.db,
     userId: input.userId,
     skillId: invocation.data.skillId,
+    builtinSkills: input.builtinSkills,
     logger: input.logger,
   })
 
@@ -208,26 +215,26 @@ export interface LoadedSkillInvocation {
  * user, or `null` when it cannot be run or read (the error cause goes to the
  * log, never to the caller). The chat route calls it before it stores a new
  * user message, so a skill that cannot be read stores nothing. A built-in
- * skill is read from the repository: `resolveSkillInvocationPart` already
- * checked that the user may run it, and drops or refuses the part otherwise.
+ * skill is read from the repository and only when it is in `builtinSkills`,
+ * the list this user may run now, so access is checked here too and not only
+ * when the part was validated; without that list a built-in skill is never
+ * loaded.
  */
 export async function loadSkillInvocationContent(input: {
   db: DbClient
   bucket: SkillReadBucket
   userId: number
   invocation: SkillInvocationPartData
+  builtinSkills?: readonly BuiltinSkill[]
   logger?: LoggerLike
 }): Promise<LoadedSkillInvocation | null> {
-  const builtin = isBuiltinSkillId(input.invocation.skillId)
-    ? getBuiltinSkill(input.invocation.skillId)
+  const { skillId } = input.invocation
+  const builtin = isBuiltinSkillId(skillId)
+    ? input.builtinSkills?.find(skill => skill.id === skillId) ?? null
     : null
-  const row = builtin
-    ? toBuiltinRuntimeRow(builtin)
-    : await findRunnableSkill(
-      input.db,
-      input.userId,
-      input.invocation.skillId,
-    )
+  const row = isBuiltinSkillId(skillId)
+    ? builtin ? toBuiltinRuntimeRow(builtin) : null
+    : await findRunnableSkill(input.db, input.userId, skillId)
 
   if (!row) {
     return null
@@ -275,6 +282,8 @@ export async function buildSkillInvocationBlock(input: {
   argumentsText: string
   family: KnowledgeTokenFamily
   preloaded?: LoadedSkillInvocation | null
+  builtinSkills?: readonly BuiltinSkill[]
+  isCodeExecutionActive?: boolean
   invokedBy?: 'user' | 'jev'
   logger?: LoggerLike
 }): Promise<SkillInvocationBlock | null> {
@@ -301,7 +310,11 @@ export async function buildSkillInvocationBlock(input: {
       input.invokedBy === 'jev'
         ? SKILL_JEV_INVOCATION_INSTRUCTION
         : SKILL_INVOCATION_INSTRUCTION
-    }\n${formatted.text}`,
+    }\n${withBuiltinRunCodeNote(
+      formatted.text,
+      row.id,
+      input.isCodeExecutionActive,
+    )}`,
     skillId: row.id,
     name: row.name,
     version: row.currentVersion,

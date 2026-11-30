@@ -28,16 +28,20 @@ export const NO_BUILTIN_SKILL_ACCESS: BuiltinSkillAccess = {
 /**
  * The two flags the built-in Google skills need for this user: `google.drive`
  * and `code-execution` (the Labs opt-in included). Run code being on for one
- * send is a separate, later check that only the catalog makes.
+ * send is a separate, later check that only the catalog makes. The list and
+ * the view routes pass `recordExposure: false`, so opening the skills page
+ * records no exposure; the send path keeps it.
  */
 export async function resolveBuiltinSkillAccess(
   event: Pick<RequestEvent, 'context'>,
   logger: LoggerLike,
+  options: { recordExposure?: boolean } = {},
 ): Promise<BuiltinSkillAccess> {
   const features = await resolveSendFeatures(
     event,
     ['google.drive', 'code-execution'],
     logger,
+    options,
   )
 
   return {
@@ -109,6 +113,35 @@ export async function listAvailableBuiltinSkills(input: {
   return BUILTIN_SKILLS
     .filter(skill => !takenNames.has(skill.name))
     .map(skill => withFreeCommand(skill, takenCommands))
+}
+
+/**
+ * The built-in skills for one chat send, read once: empty unless the
+ * `skills` flag is on, then the same list the manager shows. The send path
+ * passes it to the attached-skill check, the skill loader and the skill
+ * runtime, so none of them reads the Google connection again.
+ */
+export async function listBuiltinSkillsForSend(input: {
+  event: Pick<RequestEvent, 'context'>
+  db: DbClient
+  userId: number
+  logger: LoggerLike
+}): Promise<BuiltinSkill[]> {
+  const features = await resolveSendFeatures(
+    input.event,
+    ['skills'],
+    input.logger,
+  )
+
+  if (!features.isFeatureActive('skills')) {
+    return []
+  }
+
+  return listAvailableBuiltinSkills({
+    db: input.db,
+    userId: input.userId,
+    access: await resolveBuiltinSkillAccess(input.event, input.logger),
+  })
 }
 
 /**

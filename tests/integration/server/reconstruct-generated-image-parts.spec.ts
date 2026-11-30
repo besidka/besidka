@@ -10,6 +10,9 @@ vi.mock('~~/server/utils/files/file-governance', () => ({
     mocks.getOwnedGeneratedImageFilesByStorageKeys,
 }))
 
+const { getOfficeOutputFiles, resolveSandboxFileLinks } = await import(
+  '../../../app/utils/office-output-files'
+)
 const { reconstructGeneratedImageParts } = await import(
   '../../../server/utils/files/reconstruct-generated-image-parts'
 )
@@ -63,6 +66,52 @@ describe('reconstructGeneratedImageParts', () => {
         model: 'gpt-image-2',
       }),
     })
+  })
+
+  it('keeps an Office or PDF file a reply made as a plain file part, so '
+    + 'the output card reads the same part after a reload', async () => {
+    const file = createFileRow({
+      storageKey: 'report.xlsx',
+      name: 'report.xlsx',
+      type: 'application/vnd.openxmlformats-officedocument'
+        + '.spreadsheetml.sheet',
+    })
+    const part = {
+      type: 'file',
+      mediaType: file.type,
+      filename: 'report.xlsx',
+      url: `/files/${file.storageKey}?generated=1`,
+    } as UIMessage['parts'][number]
+
+    mocks.getOwnedGeneratedImageFilesByStorageKeys.mockResolvedValue(
+      new Map([[file.storageKey, file]]),
+    )
+
+    const result = await reconstructGeneratedImageParts(
+      [{ parts: [part] }],
+      1,
+    )
+
+    expect(result[0]?.parts[0]).toEqual(part)
+
+    const message = {
+      id: 'm1',
+      role: 'assistant' as const,
+      parts: [
+        {
+          type: 'text',
+          text: '[Download](sandbox:/mnt/data/report.xlsx)',
+        },
+        ...result[0]!.parts,
+      ] as UIMessage['parts'],
+    }
+    const files = getOfficeOutputFiles(message)
+
+    expect(files).toHaveLength(1)
+    expect(resolveSandboxFileLinks(
+      '[Download](sandbox:/mnt/data/report.xlsx)',
+      files,
+    )).toBe('[Download](#office-output-m1-1)')
   })
 
   it('rewrites an xai-origin file into a tool-generate_image part',

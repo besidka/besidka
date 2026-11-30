@@ -2,6 +2,7 @@ import type { ToolSet } from 'ai'
 import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import { isAuthoredSkillSource } from '#shared/utils/skills-policy'
 import { isBuiltinSkillId } from '#shared/utils/skills/builtin'
+import type { BuiltinSkill } from '#shared/utils/skills/builtin'
 import {
   SKILL_ACTIVATION_SOURCE_JEV,
   findSkillInvocation,
@@ -13,11 +14,6 @@ import type {
 } from '#shared/utils/skills/runtime'
 import type { UntrustedContentGuard } from '~~/server/utils/ai/tool-loop'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import {
-  NO_BUILTIN_SKILL_ACCESS,
-  listAvailableBuiltinSkills,
-} from '~~/server/utils/skills/builtin-access'
-import type { BuiltinSkillAccess } from '~~/server/utils/skills/builtin-access'
 import { toBuiltinRuntimeRow } from '~~/server/utils/skills/runtime/builtin'
 import { buildSkillCatalog } from '~~/server/utils/skills/runtime/catalog'
 import {
@@ -122,13 +118,13 @@ const EMPTY_SKILLS_SEND: SkillsSend = {
  *   (`source: 'jev'`) shows the step but is never read back as active;
  * - `preloadedCatalogSkills`, the Auto skills the send path already read for
  *   the skill selector, so the catalog is not read twice;
- * - the built-in Google skills (`builtinAccess`), for a user with Google
- *   Drive connected and Run code access: they keep an earlier activation
- *   alive and run when attached, but join the catalog (and the tool enum)
- *   only when Run code is on for this send (`isCodeExecutionActive`). They
- *   are read from the repository, never from D1 or R2, and never go to the
- *   project pins, the skill selector, the highlight notices or the provider
- *   container.
+ * - the built-in Google skills (`builtinSkills`, read once by the route), for
+ *   a user with Google Drive connected and Run code access: they keep an
+ *   earlier activation alive and run when attached, but join the catalog
+ *   (and the tool enum) only when Run code is on for this send
+ *   (`isCodeExecutionActive`). They are read from the repository, never from
+ *   D1 or R2, and never go to the project pins, the skill selector, the
+ *   highlight notices or the provider container.
  *
  * It never adds a tool other than the two skill tools, whatever a skill
  * says. A user who attached a skill that cannot be read gets the generic
@@ -149,7 +145,7 @@ export async function prepareSkillsForSend(input: {
   preloadedInvocation?: LoadedSkillInvocation | null
   jevSelection?: SkillInvocationPartData | null
   preloadedCatalogSkills?: readonly RuntimeSkillRow[] | null
-  builtinAccess?: BuiltinSkillAccess
+  builtinSkills?: readonly BuiltinSkill[]
   isCodeExecutionActive?: boolean
   guard?: UntrustedContentGuard
   logger: LoggerLike
@@ -160,11 +156,7 @@ export async function prepareSkillsForSend(input: {
 
   const { db, userId, family, logger } = input
   const bucket = input.getBucket()
-  const builtinSkills = (await listAvailableBuiltinSkills({
-    db,
-    userId,
-    access: input.builtinAccess ?? NO_BUILTIN_SKILL_ACCESS,
-  })).map(toBuiltinRuntimeRow)
+  const builtinSkills = (input.builtinSkills ?? []).map(toBuiltinRuntimeRow)
   const catalogBuiltinSkills: CatalogSkillRow[] = input.isCodeExecutionActive
     ? builtinSkills.map((skill) => {
       return { ...skill, preferred: false, builtin: true }
@@ -187,6 +179,8 @@ export async function prepareSkillsForSend(input: {
       argumentsText: input.userMessageText ?? '',
       family,
       preloaded: invocation ? input.preloadedInvocation : null,
+      builtinSkills: input.builtinSkills,
+      isCodeExecutionActive: input.isCodeExecutionActive,
       invokedBy: jevInvocation ? 'jev' : 'user',
       logger,
     })
@@ -235,6 +229,7 @@ export async function prepareSkillsForSend(input: {
     ]),
     pinnedSkillIds: projectSkills.pinnedSkillIds,
     builtinSkills,
+    isCodeExecutionActive: input.isCodeExecutionActive,
     family,
     logger,
   })

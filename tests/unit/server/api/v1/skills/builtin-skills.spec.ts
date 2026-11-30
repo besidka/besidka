@@ -19,6 +19,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   activeFlags: new Set<string>(),
+  evaluate: vi.fn(),
   env: {} as Record<string, unknown>,
   logger: { set: vi.fn() },
 }))
@@ -52,7 +53,13 @@ vi.mock('~~/server/utils/features/guards', () => ({
 }))
 
 vi.mock('~~/server/utils/features/context', () => ({
-  evaluateFeatureForEvent: async (_event: unknown, flag: string) => {
+  evaluateFeatureForEvent: async (
+    _event: unknown,
+    flag: string,
+    options?: unknown,
+  ) => {
+    mocks.evaluate(flag, options)
+
     return { active: mocks.activeFlags.has(flag) }
   },
 }))
@@ -107,6 +114,7 @@ describe('built-in skills routes', () => {
   beforeEach(async () => {
     mocks.activeFlags = new Set(['skills', 'google.drive', 'code-execution'])
     mocks.logger.set.mockClear()
+    mocks.evaluate.mockClear()
     testDb = createMemoryExtractionTestDb()
     userId = await seedUser(testDb.db, null)
     stubSkillsRouteGlobals({
@@ -136,6 +144,21 @@ describe('built-in skills routes', () => {
       expect(result.builtinSkills[0]).not.toHaveProperty('files')
     })
 
+    it('records no feature exposure for the flags it reads', async () => {
+      await connectDrive()
+      await list()
+
+      const calls = mocks.evaluate.mock.calls.filter(([flag]) => {
+        return flag === 'google.drive' || flag === 'code-execution'
+      })
+
+      expect(calls.length).toBe(2)
+
+      for (const [, options] of calls) {
+        expect(options).toEqual({ recordExposure: false })
+      }
+    })
+
     it('lists none without a Drive connection', async () => {
       expect((await list()).builtinSkills).toEqual([])
     })
@@ -163,6 +186,21 @@ describe('built-in skills routes', () => {
 
       expect(result.skill.id).toBe('builtin:google-slides')
       expect(result.text).toContain('# Editing a Google Slides deck')
+    })
+
+    it('records no feature exposure for the flags it reads', async () => {
+      await connectDrive()
+      await view('google-docs')
+
+      const calls = mocks.evaluate.mock.calls.filter(([flag]) => {
+        return flag === 'google.drive' || flag === 'code-execution'
+      })
+
+      expect(calls.length).toBe(2)
+
+      for (const [, options] of calls) {
+        expect(options).toEqual({ recordExposure: false })
+      }
     })
 
     it.each([

@@ -2,6 +2,7 @@ import type { UIMessage } from 'ai'
 
 export const CODE_EXECUTION_TOOL_NAME = 'code_execution'
 export const CODE_EXECUTION_PART_TYPE = 'tool-code_execution'
+export const CODE_EXECUTION_DENIED_REASON = 'The run was not approved'
 export const CODE_EXECUTION_FILES_PART_TYPE = 'data-code-execution-files'
 
 export const CODE_EXECUTION_PROVIDERS = [
@@ -183,7 +184,8 @@ export function readCodeExecutionView(
   const input = readRecord(record.input)
   const output = readRecord(record.output)
   const state = record.state
-  const isError = state === 'output-error'
+  const isDenied = state === 'output-denied'
+  const isError = state === 'output-error' || isDenied
   const isDone = state === 'output-available'
   const returnCode = typeof output?.returnCode === 'number'
     ? output.returnCode
@@ -199,8 +201,10 @@ export function readCodeExecutionView(
     stdoutTruncated: output?.stdoutTruncated === true,
     stderrTruncated: output?.stderrTruncated === true,
     returnCode,
-    errorText: isError && typeof record.errorText === 'string'
-      ? record.errorText
-      : null,
+    errorText: isDenied
+      ? CODE_EXECUTION_DENIED_REASON
+      : isError && typeof record.errorText === 'string'
+        ? record.errorText
+        : null,
   }
 }

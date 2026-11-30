@@ -59,6 +59,11 @@ function hasFailingReturnCode(view: CodeExecutionView): boolean {
   return view.returnCode !== null && view.returnCode !== 0
 }
 
+/**
+ * A run failed when the provider reported an error, it was denied, or the
+ * code exited with a non-zero code. A run that is still waiting for a result
+ * is not a failure.
+ */
 export function isCodeExecutionStepFailed(
   view: CodeExecutionView,
   isPending: boolean,
@@ -67,17 +72,20 @@ export function isCodeExecutionStepFailed(
     return false
   }
 
-  return view.state !== 'done' || hasFailingReturnCode(view)
+  return view.state === 'error' || hasFailingReturnCode(view)
 }
 
 /**
- * The short reason under a failed Run code step: the provider's error, a
- * run that never got a result (the reply stopped mid-run) or a non-zero
- * exit code. Empty for a pending or successful run.
+ * The short reason under a failed Run code step: the provider's error or a
+ * non-zero exit code. A run with no result in a reply that has finished and
+ * is stored gets the neutral "did not report a result"; while a reply is
+ * streaming, resuming or recovering the missing result says nothing. Empty
+ * for a pending or successful run.
  */
 export function getCodeExecutionStepReason(
   view: CodeExecutionView,
   isPending: boolean,
+  isReplyFinished: boolean = false,
 ): string {
   if (isPending) {
     return ''
@@ -87,13 +95,21 @@ export function getCodeExecutionStepReason(
     return view.errorText
   }
 
-  if (view.state === 'running') {
-    return 'The run did not finish'
+  if (hasFailingReturnCode(view)) {
+    return `Exited with code ${view.returnCode}`
   }
 
-  return hasFailingReturnCode(view)
-    ? `Exited with code ${view.returnCode}`
+  return view.state === 'running' && isReplyFinished
+    ? 'The run did not report a result'
     : ''
+}
+
+/**
+ * The reason as one sentence: a reason that already ends in punctuation does
+ * not get a second period.
+ */
+export function formatCodeExecutionStepReason(reason: string): string {
+  return /[.!?…]$/.test(reason) ? reason : `${reason}.`
 }
 
 function readPositiveNumber(value: unknown): number | undefined {

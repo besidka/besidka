@@ -3,12 +3,16 @@ import {
   BUILTIN_SKILL_SOURCE_KIND,
   getBuiltinSkill,
   getBuiltinSkillMarkdown,
+  isBuiltinSkillId,
 } from '#shared/utils/skills/builtin'
 import type { BuiltinSkill } from '#shared/utils/skills/builtin'
 import type {
   LoadedSkillContent,
   RuntimeSkillRow,
 } from '~~/server/utils/skills/runtime/load'
+
+export const BUILTIN_SKILL_RUN_CODE_OFF_NOTE = 'Run code is off in this '
+  + 'message: do not call it, and follow the section "Without Run code".'
 
 function utf8ByteLength(text: string): number {
   return new TextEncoder().encode(text).byteLength
@@ -70,4 +74,21 @@ export function readBuiltinSkillFileText(
   }
 
   return { text: file.content, bytes: utf8ByteLength(file.content) }
+}
+
+/**
+ * A built-in skill is written for Run code. When Run code is off for this
+ * send, one line after its text tells the model to take the no-Run-code path
+ * instead of calling a tool it does not have.
+ */
+export function withBuiltinRunCodeNote(
+  text: string,
+  skillId: string,
+  isCodeExecutionActive: boolean | undefined,
+): string {
+  if (!isBuiltinSkillId(skillId) || isCodeExecutionActive) {
+    return text
+  }
+
+  return `${text}\n${BUILTIN_SKILL_RUN_CODE_OFF_NOTE}`
 }

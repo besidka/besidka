@@ -2,7 +2,7 @@
   <article
     :id="file.anchorId"
     tabindex="-1"
-    class="w-full max-w-md scroll-mt-24 rounded-box border border-base-300 bg-base-200 focus-visible:outline-2 focus-visible:outline-accent"
+    class="w-full max-w-md scroll-mt-24 rounded-box border border-base-300 bg-base-200 focus-visible:outline-2 focus-visible:outline-accent data-[focused=true]:outline-2 data-[focused=true]:outline-accent"
     :data-format="file.format"
     :aria-label="`${formatLabel} ${file.filename}`"
     data-testid="office-output-card"
@@ -116,7 +116,7 @@ const sizeLabel = computed<string>(() => {
 const canPreview = computed<boolean>(() => {
   return props.file.format !== 'pdf'
     && !!props.meta
-    && props.meta.textState !== 'none'
+    && props.meta.textState === 'ready'
 })
 
 const panelViewKey = computed<string>(() => {

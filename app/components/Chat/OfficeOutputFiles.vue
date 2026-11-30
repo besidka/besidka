@@ -18,19 +18,13 @@ import type { UIMessage } from 'ai'
 import { getOfficeOutputFiles } from '~/utils/office-output-files'
 import type { OfficeOutputFile } from '~/utils/office-output-files'
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   message: UIMessage
-  isStreaming?: boolean
-}>(), {
-  isStreaming: false,
-})
+}>()
 
 const files = computed<OfficeOutputFile[]>(() => {
   return getOfficeOutputFiles(props.message)
 })
 
-const { getMeta } = useOfficeOutputFileMeta(
-  () => files.value.map(file => file.links.storageKey),
-  () => props.isStreaming,
-)
+const { getMeta } = useOfficeOutputFileMeta()
 </script>

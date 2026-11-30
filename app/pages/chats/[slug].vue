@@ -163,7 +163,7 @@
               :key="`mdc-${m.id}-part-${index}`"
               :source="m.role === 'user'
                 ? part.text
-                : getAssistantDisplayText(m, part.text)
+                : getAssistantDisplayText(m, part)
               "
               :streaming="isLastAssistantMessage(messageIndex)
                 && ['submitted', 'streaming'].includes(chatSdk.status)
@@ -172,7 +172,7 @@
               <MDCCached
                 :value="m.role === 'user'
                   ? part.text
-                  : getAssistantDisplayText(m, part.text)
+                  : getAssistantDisplayText(m, part)
                 "
                 :cache-key="isLastAssistantMessage(messageIndex)
                   ? `mdc-${m.id}-part-${index}-${chatSdk.status}`
@@ -202,7 +202,6 @@
           <ChatOfficeOutputFiles
             v-if="m.role === 'assistant'"
             :message="m"
-            :is-streaming="['submitted', 'streaming'].includes(chatSdk.status)"
           />
           <ChatCodeExecutionSkippedFiles
             v-if="m.role === 'assistant'"
@@ -520,6 +519,11 @@ const {
   seedActiveResearchJob,
   dismissResearchJob,
 } = useChat(toValue(chat.value))
+
+useOfficeOutputFilesLoader(
+  () => chatSdk.messages,
+  () => ['submitted', 'streaming'].includes(chatSdk.status),
+)
 
 const { isImageGenerationRequired } = useChatInput()
 const { selection: userModelSelection } = useUserModel()
@@ -885,10 +889,29 @@ function getMessageRenderModel(message: UIMessage): MessageRenderModel {
   return model
 }
 
-function getAssistantDisplayText(message: UIMessage, text: string): string {
+function getAssistantDisplayText(
+  message: UIMessage,
+  part: TextUIPart,
+): string {
+  const text = stripModelCitationMarkers(part.text)
+
+  if (!text.includes('sandbox:')) {
+    return text
+  }
+
+  const partIndex = getRenderedMessageParts(message).indexOf(part)
+  const precedingTexts = getRenderedMessageParts(message)
+    .slice(0, Math.max(partIndex, 0))
+    .flatMap((candidate) => {
+      return candidate.type === 'text'
+        ? [stripModelCitationMarkers(candidate.text)]
+        : []
+    })
+
   return resolveSandboxFileLinks(
-    stripModelCitationMarkers(text),
+    text,
     getOfficeOutputFiles(message),
+    precedingTexts,
   )
 }
 

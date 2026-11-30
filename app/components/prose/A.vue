@@ -63,6 +63,10 @@ function onOfficeOutputClick(event: MouseEvent) {
   }
 
   card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  card.dataset.focused = 'true'
+  card.addEventListener('blur', () => {
+    delete card.dataset.focused
+  }, { once: true })
   card.focus({ preventScroll: true })
 }
 

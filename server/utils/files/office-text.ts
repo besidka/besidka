@@ -31,6 +31,8 @@ import { OFFICE_UPLOAD_ZIP_LIMITS } from '~~/server/utils/files/office-upload-ch
 const RENDERER_UNAVAILABLE_CODE = 'renderer_unavailable'
 const UPGRADE_FAILED_PREFIX = 'office-text-upgrade-failed:'
 const UPGRADE_FAILED_TTL_SECONDS = 7 * 24 * 60 * 60
+const TEXT_MISSING_PREFIX = 'office-text-missing:'
+const TEXT_MISSING_TTL_SECONDS = 60 * 60
 const SIDECAR_CONTENT_TYPE = 'text/markdown; charset=utf-8'
 const SIDECAR_SLACK_BYTES = 4 * 1024
 const SIDECAR_VERSION_KEY = 'textVersion'
@@ -101,6 +103,16 @@ export interface LoadedOfficeText {
  */
 export function getOfficeTextUpgradeFailedKey(storageKey: string): string {
   return `${UPGRADE_FAILED_PREFIX}${storageKey}`
+}
+
+/**
+ * The KV key that remembers for one hour that a ready file has no readable
+ * extracted text (its sidecar is missing or too large), so a preview does
+ * not read R2 again each time it is opened. Deleted with the file by
+ * `invalidateFileCache` and when a new sidecar is written.
+ */
+export function getOfficeTextMissingKey(storageKey: string): string {
+  return `${TEXT_MISSING_PREFIX}${storageKey}`
 }
 
 function logOfficeText(
@@ -250,6 +262,14 @@ function storedTextVersion(
     : OFFICE_TEXT_VERSION
 }
 
+async function forgetMissingText(storageKey: string): Promise<void> {
+  try {
+    await useKV().delete(getOfficeTextMissingKey(storageKey))
+  } catch {
+    return
+  }
+}
+
 async function writeSidecar(
   storageKey: string,
   text: string,
@@ -265,6 +285,7 @@ async function writeSidecar(
     httpMetadata: { contentType: SIDECAR_CONTENT_TYPE },
     customMetadata: { [SIDECAR_VERSION_KEY]: String(textVersion) },
   })
+  await forgetMissingText(storageKey)
 
   return encoded.byteLength
 }
@@ -523,7 +544,7 @@ async function discardSidecar(storageKey: string): Promise<void> {
 async function readSidecar(storageKey: string): Promise<StoredSidecar | null> {
   const object = await useFileStorage().get(getOfficeTextStorageKey(storageKey))
 
-  if (!object) {
+  if (!object || object.size > OFFICE_TEXT_MAX_BYTES + SIDECAR_SLACK_BYTES) {
     return null
   }
 
@@ -735,6 +756,69 @@ export async function loadOfficeText(
     logOfficeText(logger, {
       status: 'error',
       phase: 'load',
+      error: exceptionMessage(exception),
+    })
+
+    return null
+  }
+}
+
+async function rememberMissingText(
+  storageKey: string,
+  logger: LoggerLike,
+): Promise<void> {
+  try {
+    await useKV().put(getOfficeTextMissingKey(storageKey), '1', {
+      expirationTtl: TEXT_MISSING_TTL_SECONDS,
+    })
+  } catch (exception) {
+    logOfficeText(logger, {
+      phase: 'read',
+      status: 'remember-failed',
+      error: exceptionMessage(exception),
+    })
+  }
+}
+
+/**
+ * Reads the stored text of a file whose row says `ready`, and nothing else:
+ * it never reads the Office file, never calls the renderer and never writes
+ * the row or the sidecar (extraction happens when the file is saved, and at
+ * the first send that needs it). A missing or oversized sidecar is
+ * remembered in KV for an hour, so the answer is cheap the next time.
+ */
+export async function readStoredOfficeText(
+  file: Pick<OfficeTextFile, 'storageKey' | 'textStatus'>,
+  logger: LoggerLike,
+): Promise<LoadedOfficeText | null> {
+  if (file.textStatus !== 'ready') {
+    return null
+  }
+
+  try {
+    const marker = await useKV().get(getOfficeTextMissingKey(file.storageKey))
+
+    if (marker !== null) {
+      return null
+    }
+
+    const sidecar = await readSidecar(file.storageKey)
+
+    if (sidecar === null) {
+      await rememberMissingText(file.storageKey, logger)
+
+      return null
+    }
+
+    return {
+      text: sidecar.text,
+      textBytes: encoder.encode(sidecar.text).byteLength,
+      textVersion: sidecar.textVersion ?? OFFICE_TEXT_VERSION,
+    }
+  } catch (exception) {
+    logOfficeText(logger, {
+      status: 'error',
+      phase: 'read',
       error: exceptionMessage(exception),
     })
 

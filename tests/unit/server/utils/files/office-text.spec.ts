@@ -29,6 +29,7 @@ const {
   isOfficeTextUpgradable,
   loadOfficeText,
   needsOfficeTextExtraction,
+  readStoredOfficeText,
   toWorkbookTextSummary,
   truncateUtf8,
 } = await import('~~/server/utils/files/office-text')
@@ -1086,5 +1087,110 @@ describe('ensureOfficeTextState and loadOfficeText', () => {
       textBytes: 6,
       textVersion: 1,
     })
+  })
+})
+
+describe('readStoredOfficeText', () => {
+  const logger = { set: vi.fn() }
+  let kvGet: ReturnType<typeof vi.fn>
+  let kvPut: ReturnType<typeof vi.fn>
+  let get: ReturnType<typeof vi.fn>
+
+  function sidecar(text: string, size?: number) {
+    const bytes = new TextEncoder().encode(text)
+
+    return {
+      size: size ?? bytes.byteLength,
+      customMetadata: { textVersion: '2' },
+      arrayBuffer: vi.fn(async () => bytes.buffer),
+    }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    kvGet = vi.fn().mockResolvedValue(null)
+    kvPut = vi.fn().mockResolvedValue(undefined)
+    get = vi.fn()
+    vi.stubGlobal('useKV', () => ({ get: kvGet, put: kvPut }))
+    vi.stubGlobal('useFileStorage', () => ({ get }))
+    vi.stubGlobal('useDb', () => {
+      throw new Error('readStoredOfficeText never touches D1')
+    })
+    mocks.extractOfficeText.mockReset()
+  })
+
+  it('reads the stored sidecar and never calls the renderer', async () => {
+    get.mockResolvedValue(sidecar('## Sheet: A\n1,2'))
+
+    await expect(readStoredOfficeText({
+      storageKey: 'k.xlsx',
+      textStatus: 'ready',
+    }, logger)).resolves.toEqual({
+      text: '## Sheet: A\n1,2',
+      textBytes: 15,
+      textVersion: 2,
+    })
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(get).toHaveBeenCalledWith('k.xlsx.text.md')
+    expect(mocks.extractOfficeText).not.toHaveBeenCalled()
+  })
+
+  it.each([null, undefined, 'failed', 'empty', 'too_large'])(
+    'reads nothing for a file whose status is %s',
+    async (textStatus) => {
+      await expect(readStoredOfficeText({
+        storageKey: 'k.xlsx',
+        textStatus,
+      }, logger)).resolves.toBeNull()
+      expect(get).not.toHaveBeenCalled()
+      expect(kvGet).not.toHaveBeenCalled()
+    },
+  )
+
+  it('remembers a missing sidecar for an hour and skips R2 after that',
+    async () => {
+      get.mockResolvedValue(null)
+
+      await expect(readStoredOfficeText({
+        storageKey: 'k.xlsx',
+        textStatus: 'ready',
+      }, logger)).resolves.toBeNull()
+      expect(kvPut).toHaveBeenCalledWith(
+        'office-text-missing:k.xlsx',
+        '1',
+        { expirationTtl: 3600 },
+      )
+
+      kvGet.mockResolvedValue('1')
+      get.mockClear()
+
+      await expect(readStoredOfficeText({
+        storageKey: 'k.xlsx',
+        textStatus: 'ready',
+      }, logger)).resolves.toBeNull()
+      expect(get).not.toHaveBeenCalled()
+    })
+
+  it('checks the stored size before reading an oversized sidecar',
+    async () => {
+      const oversized = sidecar('x', OFFICE_TEXT_MAX_BYTES + 5 * 1024)
+
+      get.mockResolvedValue(oversized)
+
+      await expect(readStoredOfficeText({
+        storageKey: 'k.xlsx',
+        textStatus: 'ready',
+      }, logger)).resolves.toBeNull()
+      expect(oversized.arrayBuffer).not.toHaveBeenCalled()
+      expect(kvPut).toHaveBeenCalled()
+    })
+
+  it('answers null instead of throwing when R2 fails', async () => {
+    get.mockRejectedValue(new Error('R2 down'))
+
+    await expect(readStoredOfficeText({
+      storageKey: 'k.xlsx',
+      textStatus: 'ready',
+    }, logger)).resolves.toBeNull()
   })
 })

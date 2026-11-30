@@ -116,6 +116,7 @@
       :title="step.title"
       :pending="step.pending"
       :failed="step.failed"
+      :is-reply-finished="step.isReplyFinished"
       :panel-view-key="`code-execution:${messageId}-${step.id}`"
     />
     <details

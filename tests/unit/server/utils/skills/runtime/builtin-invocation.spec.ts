@@ -27,6 +27,7 @@ vi.mock('~~/server/utils/features/context', () => ({
 
 const schema = await import('~~/server/db/schema')
 const { GOOGLE_SCOPES } = await import('#shared/utils/google-scopes')
+const { BUILTIN_SKILLS } = await import('#shared/utils/skills/builtin')
 const {
   loadSkillInvocationContent,
   resolveSkillInvocationPart,
@@ -165,11 +166,65 @@ describe('built-in skill invocation', () => {
         name: 'google-docs',
         version: 1,
       },
+      builtinSkills: BUILTIN_SKILLS,
     })
 
     expect(loaded?.row.sourceKind).toBe('builtin')
     expect(loaded?.loaded.body).toContain('# Editing a Google Doc')
     expect(select).not.toHaveBeenCalled()
     expect(bucket.get).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['no list', undefined],
+    ['an empty list', []],
+    ['a list without that skill', BUILTIN_SKILLS.slice(1)],
+  ])('does not load a built-in that is not in the user\'s list: %s',
+    async (_label, builtinSkills) => {
+      const loaded = await loadSkillInvocationContent({
+        db: testDb.db,
+        bucket: createFakeSkillBucket(),
+        userId,
+        invocation: {
+          skillId: BUILTIN_SKILLS[0]!.id,
+          name: BUILTIN_SKILLS[0]!.name,
+          version: 1,
+        },
+        builtinSkills,
+      })
+
+      expect(loaded).toBeNull()
+    })
+
+  it('checks a given list instead of reading the connection again',
+    async () => {
+      const select = vi.spyOn(testDb.db, 'select')
+      const parts = await resolveSkillInvocationPart({
+        event,
+        db: testDb.db,
+        userId,
+        parts: [invocationPart()] as Array<{ type: string }>,
+        builtinSkills: BUILTIN_SKILLS,
+        logger,
+      })
+
+      expect(parts[0]).toMatchObject({
+        data: { skillId: 'builtin:google-sheets' },
+      })
+      expect(select).not.toHaveBeenCalled()
+      expect(mocks.evaluateFeatureForEvent).toHaveBeenCalledTimes(1)
+    })
+
+  it('refuses an attached built-in missing from a given list', async () => {
+    const failure = await failureOf(resolveSkillInvocationPart({
+      event,
+      db: testDb.db,
+      userId,
+      parts: [invocationPart()] as Array<{ type: string }>,
+      builtinSkills: [],
+      logger,
+    }))
+
+    expect(failure.status).toBe(400)
   })
 })

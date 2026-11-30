@@ -23,7 +23,9 @@ export default defineEventHandler(async (event) => {
   const available = await listAvailableBuiltinSkills({
     db: useDb(),
     userId,
-    access: await resolveBuiltinSkillAccess(event, logger),
+    access: await resolveBuiltinSkillAccess(event, logger, {
+      recordExposure: false,
+    }),
   })
   const skill = available.find(candidate => candidate.name === name)
 

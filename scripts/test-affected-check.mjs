@@ -2940,6 +2940,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Chat/SaveToGoogleDrive.spec.ts',
     'tests/unit/components/prose/A.spec.ts',
     'tests/unit/server/api/v1/files/output-files.spec.ts',
+    'tests/unit/server/utils/files/office-text.spec.ts',
+    'tests/integration/server/reconstruct-generated-image-parts.spec.ts',
     ...SPACER_SUITES,
   ]
 
@@ -4161,7 +4163,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/utils\/office-output-files\.ts|app\/composables\/(office-output-files|google-drive-save)\.ts|app\/components\/Chat\/(OfficeOutputFiles?|OfficeOutputFilePreview|Files|SaveToGoogleDrive)\.vue|app\/components\/prose\/A\.vue|app\/pages\/(chats|shared)\/\[slug\]\.vue|shared\/utils\/office-output-files\.ts|server\/api\/v1\/files\/output-(files\.post|text\.get)\.ts)$/,
+        /^(app\/utils\/office-output-files\.ts|app\/composables\/(office-output-files|google-drive-save)\.ts|app\/components\/Chat\/(OfficeOutputFiles?|OfficeOutputFilePreview|Files|SaveToGoogleDrive)\.vue|app\/components\/prose\/A\.vue|app\/pages\/(chats|shared)\/\[slug\]\.vue|shared\/utils\/office-output-files\.ts|server\/api\/v1\/files\/output-(files\.post|text\.get)\.ts|server\/utils\/files\/(output-rate-limit|office-text)\.ts)$/,
       tests: officeOutputFilesTests,
     },
     {
@@ -4785,7 +4787,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/skills\/builtin\/.*\.ts|server\/utils\/skills\/builtin-access\.ts|server\/utils\/skills\/runtime\/(builtin|send|load|reinject|catalog|invocation|notice|tools)\.ts|server\/utils\/skills\/ids\.ts|server\/api\/v1\/skills\/index\.get\.ts|server\/api\/v1\/builtin-skills\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/components\/Profile\/Skills\/BuiltinSkillsList\.vue|app\/components\/Chat\/SkillPreview\.client\.vue|app\/composables\/(composer-skills|composer-commands|skills-library)\.ts|app\/components\/ChatInput\.client\.vue|app\/pages\/chats\/skills\/index\.vue|shared\/types\/skills\.d\.ts|shared\/utils\/google-scopes\.ts|server\/utils\/google\/store\.ts|shared\/utils\/builtin-commands\.ts)$/,
+        /^(shared\/utils\/skills\/builtin\/.*\.ts|server\/utils\/skills\/builtin-access\.ts|server\/utils\/features\/send-features\.ts|server\/utils\/skills\/runtime\/(builtin|send|load|reinject|catalog|invocation|notice|tools)\.ts|server\/utils\/skills\/ids\.ts|server\/api\/v1\/skills\/index\.get\.ts|server\/api\/v1\/builtin-skills\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/components\/Profile\/Skills\/BuiltinSkillsList\.vue|app\/components\/Chat\/SkillPreview\.client\.vue|app\/composables\/(composer-skills|composer-commands|skills-library)\.ts|app\/components\/ChatInput\.client\.vue|app\/pages\/chats\/skills\/index\.vue|shared\/types\/skills\.d\.ts|shared\/utils\/google-scopes\.ts|server\/utils\/google\/store\.ts|shared\/utils\/builtin-commands\.ts)$/,
       tests: googleBuiltinSkillsTests,
     },
     {

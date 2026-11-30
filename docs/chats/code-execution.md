@@ -97,8 +97,13 @@ A reply with runs and no reasoning text still shows the steps box ("Steps").
   user's own `assistant` files by storage key, at most 20) answers the size,
   whether a text preview can be offered, and the Drive copy id read through
   `readSavedDriveCopyId` (a pending save claim is not a copy) and checked
-  against the Drive id shape. The cards ask when they mount and again each
-  time the reply stops streaming, and a copy fills `useGoogleDriveSave`'s
+  against the Drive id shape. One page-level loader
+  (`useOfficeOutputFilesLoader`, called from the chat page) asks for the keys
+  of every message in requests of at most 20: the unknown keys when the page
+  loads or a message is added, and the keys without a Drive copy each time a
+  turn stops streaming. A failed request leaves its keys unknown, so the next
+  turn end asks again, and the cards work without the facts meanwhile. The
+  cards only read the loaded facts. A copy fills `useGoogleDriveSave`'s
   saved state, so a save the model made with `google__drive_save_file` turns
   the button into "Open in Google Sheets", "Open in Google Docs", "Open in
   Google Slides" (or "Open in Google Drive" for a PDF) without a reload. The
@@ -106,16 +111,24 @@ A reply with runs and no reasoning text still shows the steps box ("Steps").
   so shares, branches and MCP never see the copy id.
 - **Preview:** `GET /api/v1/files/output-text?storageKey=` (owner only, same
   checks) returns the extracted text, capped at 200 KB, shown as plain text in
-  the side panel. A file whose text was never extracted is extracted once on
-  that request (`loadOfficeText`, the step a send takes); a file whose
-  extraction found nothing or failed shows no Preview button. A PDF has no
-  preview.
+  the side panel. The route only reads (`readStoredOfficeText`): the text was
+  extracted when `persistFile` saved the file, so a file whose text is not
+  `ready` shows no Preview button, and a missing or oversized stored text
+  answers 404 and is remembered in KV for an hour
+  (`office-text-missing:<storageKey>`). Both routes are limited per user in
+  isolate memory (60 and 30 a minute) and send `Cache-Control: private,
+  no-store` before any error path. A PDF has no preview.
 - **Sandbox links:** a model that ran code writes links such as
   `[Download](sandbox:/mnt/data/report.xlsx)`, which lead nowhere.
   `resolveSandboxFileLinks` rewrites them when the text renders: a link whose
   decoded file name matches a card of the same reply points at that card
   (`#office-output-<message>-<part>`; `prose/A.vue` scrolls to and focuses it),
-  any other one becomes its plain label. The stored text is not changed. The
+  any other one becomes its plain label. The nth link to a name points at the
+  nth card of that name, `![x](sandbox:...)` loses its `!`, a path in angle
+  brackets may hold spaces, and links inside code are left alone. The stored
+  text is not changed. Generated files are rebuilt into `tool-generate_image`
+  parts on load for images only, so an Office file stays a `file` part, live
+  and after a reload. The
   shared page and the copied text always get the plain label.
 - **Shares:** `filterPublicParts` drops every tool part, so a shared chat
   never shows a Run code step, its code or its output. The shared page does

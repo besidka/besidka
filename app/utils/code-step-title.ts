@@ -1,8 +1,17 @@
 import type { CodeExecutionLanguage } from '#shared/utils/code-execution'
 
+export type CodeStepState = 'pending' | 'done' | 'failed'
+
 interface StepTitle {
   done: string
   pending: string
+  failed: string
+}
+
+interface StepVerbs {
+  done: string
+  pending: string
+  infinitive: string
 }
 
 interface CodeStepRule {
@@ -11,6 +20,8 @@ interface CodeStepRule {
 }
 
 export const CODE_STEP_FILE_NAME_MAX_LENGTH = 40
+export const CODE_STEP_SCAN_MAX_CHARS = 20_000
+export const CODE_STEP_SCAN_LINE_MAX_CHARS = 2_000
 
 const SPREADSHEET_EXTENSIONS = ['.xlsx', '.xlsm', '.csv']
 const DOCUMENT_EXTENSIONS = ['.docx']
@@ -46,7 +57,8 @@ const FILE_STRUCTURE_TOOL
 const OFFICE_FILE = /\.(?:xlsx|xlsm|docx|pptx)\b/i
 const FILE_OR_PROCESS_ACCESS = /\bopen\s*\(|\/mnt\/|\$INPUT|\bsubprocess\b/
 const QUOTED_TEXT = /(['"])([^'"\n]+?)\1/g
-const IMPORT_LINE = /^\s*(?:from\s+([\w.]+)\s+import\b.*|import\s+(.+))$/gm
+const IMPORT_LINE
+  = /^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import\b.*|import[ \t]+(.+))$/gm
 
 const CALCULATION_MODULES = new Set<string>([
   'math',
@@ -70,6 +82,14 @@ const FALLBACK_SUBJECTS: Record<CodeExecutionLanguage, string> = {
   text: 'code',
 }
 
+function limitScannedCode(code: string): string {
+  return code
+    .slice(0, CODE_STEP_SCAN_MAX_CHARS)
+    .split('\n')
+    .map(line => line.slice(0, CODE_STEP_SCAN_LINE_MAX_CHARS))
+    .join('\n')
+}
+
 function shortenFileName(name: string): string {
   if (name.length <= CODE_STEP_FILE_NAME_MAX_LENGTH) {
     return name
@@ -91,7 +111,7 @@ export function findCodeFileName(
   code: string,
   extensions: readonly string[] = NAMED_FILE_EXTENSIONS,
 ): string {
-  for (const match of code.matchAll(QUOTED_TEXT)) {
+  for (const match of limitScannedCode(code).matchAll(QUOTED_TEXT)) {
     const text = match[2] ?? ''
     const lowerText = text.toLowerCase()
 
@@ -161,7 +181,7 @@ function savesSpreadsheet(code: string): boolean {
 }
 
 function fileTitle(
-  verbs: StepTitle,
+  verbs: StepVerbs,
   noun: string,
   extensions: readonly string[],
 ): (code: string) => StepTitle {
@@ -172,17 +192,22 @@ function fileTitle(
     return {
       done: `${verbs.done} ${object}`,
       pending: `${verbs.pending} ${object}`,
+      failed: `Tried to ${verbs.infinitive} ${object}`,
     }
   }
 }
 
-function fixedTitle(done: string, pending: string): () => StepTitle {
-  return () => ({ done, pending })
+function fixedTitle(
+  done: string,
+  pending: string,
+  failed: string,
+): () => StepTitle {
+  return () => ({ done, pending, failed })
 }
 
-const EDITED = { done: 'Edited', pending: 'Editing' }
-const READ = { done: 'Read', pending: 'Reading' }
-const CREATED = { done: 'Created', pending: 'Creating' }
+const EDITED = { done: 'Edited', pending: 'Editing', infinitive: 'edit' }
+const READ = { done: 'Read', pending: 'Reading', infinitive: 'read' }
+const CREATED = { done: 'Created', pending: 'Creating', infinitive: 'create' }
 
 /**
  * Ordered rules from the code a model ran to what the run did. The first
@@ -231,7 +256,11 @@ const CODE_STEP_RULES: CodeStepRule[] = [
   },
   {
     matches: code => CHART_LIBRARY.test(code),
-    title: fixedTitle('Drew a chart', 'Drawing a chart'),
+    title: fixedTitle(
+      'Drew a chart',
+      'Drawing a chart',
+      'Tried to draw a chart',
+    ),
   },
   {
     matches: (code, language) => {
@@ -244,6 +273,7 @@ const CODE_STEP_RULES: CodeStepRule[] = [
     title: fixedTitle(
       'Looked at the attached files',
       'Looking at the attached files',
+      'Tried to look at the attached files',
     ),
   },
   {
@@ -251,6 +281,7 @@ const CODE_STEP_RULES: CodeStepRule[] = [
     title: fixedTitle(
       'Read the sandbox\'s instructions',
       'Reading the sandbox\'s instructions',
+      'Tried to read the sandbox\'s instructions',
     ),
   },
   {
@@ -260,36 +291,42 @@ const CODE_STEP_RULES: CodeStepRule[] = [
     title: fixedTitle(
       'Inspected the file structure',
       'Inspecting the file structure',
+      'Tried to inspect the file structure',
     ),
   },
   {
     matches: isPlainCalculation,
-    title: fixedTitle('Calculated', 'Calculating'),
+    title: fixedTitle('Calculated', 'Calculating', 'Calculation failed'),
   },
 ]
 
 /**
- * What a Run code call did, read from the code the model wrote, in the past
- * tense once it finished and the present while it runs. The result is plain
- * text built from model-written code, so it is only ever rendered as text.
+ * What a Run code call did, read from the code the model wrote: the past
+ * tense once it finished, the present while it runs, and what it tried when
+ * it failed. Only the first 20,000 characters (2,000 per line) are read. The
+ * result is plain text built from model-written code, so it is only ever
+ * rendered as text.
  */
 export function getCodeStepTitle(
   code: string,
   language: CodeExecutionLanguage,
-  isPending: boolean,
+  state: CodeStepState,
 ): string {
+  const scannedCode = limitScannedCode(code)
   const rule = CODE_STEP_RULES.find(candidate => candidate.matches(
-    code,
+    scannedCode,
     language,
   ))
 
   if (rule) {
-    const title = rule.title(code)
-
-    return isPending ? title.pending : title.done
+    return rule.title(scannedCode)[state]
   }
 
   const subject = FALLBACK_SUBJECTS[language]
 
-  return isPending ? `Running ${subject}` : `Ran ${subject}`
+  if (state === 'pending') {
+    return `Running ${subject}`
+  }
+
+  return state === 'failed' ? `${subject} run failed` : `Ran ${subject}`
 }

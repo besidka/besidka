@@ -1,11 +1,20 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+import type { PropType } from 'vue'
 import type { UIMessage } from 'ai'
 import { DOCUMENT_MEDIA_TYPES } from '#shared/utils/documents'
 import OfficeOutputFiles from '../../../../app/components/Chat/OfficeOutputFiles.vue'
 import OfficeOutputFile from '../../../../app/components/Chat/OfficeOutputFile.vue'
-import { OFFICE_OUTPUT_META_STATE_KEY } from '../../../../app/composables/office-output-files'
+import {
+  OFFICE_OUTPUT_META_STATE_KEY,
+  useOfficeOutputFilesLoader,
+} from '../../../../app/composables/office-output-files'
+import {
+  getOfficeOutputFiles,
+  resolveSandboxFileLinks,
+} from '../../../../app/utils/office-output-files'
 import { useSidePanel } from '../../../../app/composables/side-panel'
 
 enableAutoUnmount(afterEach)
@@ -51,6 +60,23 @@ function filePart(filename: string, mediaType: string, key: string) {
 function messageOf(parts: unknown[]): UIMessage {
   return { id: 'm1', role: 'assistant', parts } as unknown as UIMessage
 }
+
+const PageHarness = defineComponent({
+  props: {
+    messages: { type: Array as PropType<UIMessage[]>, required: true },
+    isStreaming: { type: Boolean, default: false },
+  },
+  setup(props) {
+    useOfficeOutputFilesLoader(
+      () => props.messages,
+      () => props.isStreaming,
+    )
+
+    return () => h('div', props.messages.map((message) => {
+      return h(OfficeOutputFiles, { message, key: message.id })
+    }))
+  },
+})
 
 const workbook = filePart('budget.xlsx', DOCUMENT_MEDIA_TYPES.xlsx, 'k-budget')
 const chart = filePart('chart.png', 'image/png', 'k-chart')
@@ -125,8 +151,8 @@ describe('Chat/OfficeOutputFiles', () => {
         }],
       })
 
-      const wrapper = await mountSuspended(OfficeOutputFiles, {
-        props: { message: messageOf([workbook]), isStreaming: true },
+      const wrapper = await mountSuspended(PageHarness, {
+        props: { messages: [messageOf([workbook])], isStreaming: true },
       })
 
       await flushPromises()
@@ -145,30 +171,123 @@ describe('Chat/OfficeOutputFiles', () => {
       expect(wrapper.find('[data-testid="office-output-card-preview"]')
         .exists()).toBe(true)
     })
+
+  it('does not fetch by itself: a card only reads the loaded facts',
+    async () => {
+      await mountSuspended(OfficeOutputFiles, {
+        props: { message: messageOf([workbook]) },
+      })
+      await flushPromises()
+
+      expect(mocks.fetch).not.toHaveBeenCalled()
+    })
 })
 
-describe('useOfficeOutputFileMeta across turns', () => {
-  it('asks again after every turn until the file has a Drive copy',
+function metaOf(storageKey: string, driveCopyId: string | null = null) {
+  return { storageKey, size: 10, textState: 'ready', driveCopyId }
+}
+
+function workbookMessage(id: string, count: number) {
+  return {
+    id,
+    role: 'assistant',
+    parts: Array.from({ length: count }, (_value, index) => {
+      return filePart(
+        `book-${id}-${index}.xlsx`,
+        DOCUMENT_MEDIA_TYPES.xlsx,
+        `k-${id}-${index}`,
+      )
+    }),
+  } as unknown as UIMessage
+}
+
+describe('useOfficeOutputFilesLoader', () => {
+  it('sends one request for every message of the chat, not one per message',
     async () => {
-      mocks.fetch.mockResolvedValueOnce({
-        files: [{
-          storageKey: 'k-budget',
-          size: 10,
-          textState: 'ready',
-          driveCopyId: null,
-        }],
-      })
-      mocks.fetch.mockResolvedValueOnce({
-        files: [{
-          storageKey: 'k-budget',
-          size: 10,
-          textState: 'ready',
-          driveCopyId: DRIVE_ID,
-        }],
+      mocks.fetch.mockImplementation(async (_url, options) => {
+        return {
+          files: options.body.storageKeys.map((key: string) => metaOf(key)),
+        }
       })
 
-      const wrapper = await mountSuspended(OfficeOutputFiles, {
-        props: { message: messageOf([workbook]), isStreaming: false },
+      const wrapper = await mountSuspended(PageHarness, {
+        props: {
+          messages: [
+            workbookMessage('a', 1),
+            workbookMessage('b', 1),
+            workbookMessage('c', 1),
+          ],
+          isStreaming: false,
+        },
+      })
+
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledTimes(1)
+      expect(mocks.fetch.mock.calls[0]?.[1].body.storageKeys)
+        .toEqual(['k-a-0', 'k-b-0', 'k-c-0'])
+      expect(wrapper.findAll('[data-testid="office-output-card-meta"]'))
+        .toHaveLength(3)
+    })
+
+  it('splits more than 20 files into requests of at most 20 keys',
+    async () => {
+      mocks.fetch.mockImplementation(async (_url, options) => {
+        return {
+          files: options.body.storageKeys.map((key: string) => metaOf(key)),
+        }
+      })
+
+      const wrapper = await mountSuspended(PageHarness, {
+        props: { messages: [workbookMessage('a', 45)], isStreaming: false },
+      })
+
+      await flushPromises()
+
+      expect(mocks.fetch.mock.calls.map((call) => {
+        return call[1].body.storageKeys.length
+      })).toEqual([20, 20, 5])
+      expect(wrapper.findAll('[data-testid="office-output-card-meta"]'))
+        .toHaveLength(45)
+    })
+
+  it('keeps the cards usable after a failed request and asks again at the '
+    + 'next turn end', async () => {
+    mocks.fetch.mockRejectedValueOnce(new Error('offline'))
+    mocks.fetch.mockResolvedValueOnce({ files: [metaOf('k-a-0')] })
+
+    const wrapper = await mountSuspended(PageHarness, {
+      props: { messages: [workbookMessage('a', 1)], isStreaming: false },
+    })
+
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid="office-output-card"]'))
+      .toHaveLength(1)
+    expect(wrapper.find('[data-testid="office-output-card-meta"]').exists())
+      .toBe(false)
+
+    for (const isStreaming of [true, false]) {
+      await wrapper.setProps({ isStreaming })
+      await flushPromises()
+    }
+
+    expect(mocks.fetch).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="office-output-card-meta"]').exists())
+      .toBe(true)
+  })
+
+  it('asks again after every turn only for files without a Drive copy',
+    async () => {
+      mocks.fetch.mockResolvedValueOnce({
+        files: [metaOf('k-a-0'), metaOf('k-a-1', DRIVE_ID)],
+      })
+      mocks.fetch.mockResolvedValueOnce({
+        files: [metaOf('k-a-0', DRIVE_ID)],
+      })
+
+      const wrapper = await mountSuspended(PageHarness, {
+        props: { messages: [workbookMessage('a', 2)], isStreaming: false },
       })
 
       await flushPromises()
@@ -179,7 +298,80 @@ describe('useOfficeOutputFileMeta across turns', () => {
       }
 
       expect(mocks.fetch).toHaveBeenCalledTimes(2)
-      expect(mocks.markSaved).toHaveBeenCalledWith('k-budget', DRIVE_ID)
+      expect(mocks.fetch.mock.calls[1]?.[1].body.storageKeys)
+        .toEqual(['k-a-0'])
+      expect(mocks.markSaved).toHaveBeenCalledWith('k-a-0', DRIVE_ID)
+    })
+
+  it('does not ask again for a file the server does not know', async () => {
+    mocks.fetch.mockResolvedValue({ files: [] })
+
+    const wrapper = await mountSuspended(PageHarness, {
+      props: { messages: [workbookMessage('a', 1)], isStreaming: false },
+    })
+
+    await flushPromises()
+
+    for (const isStreaming of [true, false]) {
+      await wrapper.setProps({ isStreaming })
+      await flushPromises()
+    }
+
+    expect(mocks.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the files of a message added after the first load', async () => {
+    mocks.fetch.mockImplementation(async (_url, options) => {
+      return {
+        files: options.body.storageKeys.map((key: string) => metaOf(key)),
+      }
+    })
+
+    const wrapper = await mountSuspended(PageHarness, {
+      props: { messages: [workbookMessage('a', 1)], isStreaming: false },
+    })
+
+    await flushPromises()
+    await wrapper.setProps({
+      messages: [workbookMessage('a', 1), workbookMessage('b', 1)],
+    })
+    await flushPromises()
+
+    expect(mocks.fetch.mock.calls[1]?.[1].body.storageKeys)
+      .toEqual(['k-b-0'])
+  })
+})
+
+describe('the output card of a reloaded and of a streamed chat', () => {
+  it('reads the same file part in both and resolves the sandbox link',
+    async () => {
+      const reloaded = {
+        id: 'm1',
+        role: 'assistant',
+        parts: [
+          { type: 'text', text: '[Get it](sandbox:/mnt/data/budget.xlsx)' },
+          workbook,
+        ],
+      } as unknown as UIMessage
+      const streamed = {
+        id: 'm1',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'Done' }, { ...workbook }],
+      } as unknown as UIMessage
+
+      for (const message of [reloaded, streamed]) {
+        const wrapper = await mountSuspended(OfficeOutputFiles, {
+          props: { message },
+        })
+
+        expect(wrapper.findAll('[data-testid="office-output-card"]'))
+          .toHaveLength(1)
+      }
+
+      expect(resolveSandboxFileLinks(
+        '[Get it](sandbox:/mnt/data/budget.xlsx)',
+        getOfficeOutputFiles(reloaded),
+      )).toBe('[Get it](#office-output-m1-1)')
     })
 })
 
@@ -242,7 +434,7 @@ describe('Chat/OfficeOutputFile', () => {
         meta: {
           storageKey: 'k-budget',
           size: 10,
-          textState: 'pending',
+          textState: 'ready',
           driveCopyId: null,
         },
       },

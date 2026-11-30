@@ -84,17 +84,17 @@
           :data-testid="`skill-builtin-skill-text-${skill.name}`"
         >
           <div
-            v-if="isLoading"
+            v-if="loadingNames.has(skill.name)"
             class="skeleton skeleton--default h-32 w-full"
             role="status"
             aria-label="Loading the skill"
           />
           <p
-            v-else-if="loadError"
+            v-else-if="loadErrors[skill.name]"
             class="text-sm text-error"
             role="alert"
           >
-            {{ loadError }}
+            {{ loadErrors[skill.name] }}
           </p>
           <pre
             v-else
@@ -121,9 +121,9 @@ const props = withDefaults(defineProps<{
 
 const headingId = useId()
 const openName = shallowRef<string | null>(null)
-const isLoading = shallowRef<boolean>(false)
-const loadError = shallowRef<string>('')
-const texts = ref<Record<string, string>>({})
+const loadingNames = shallowRef<ReadonlySet<string>>(new Set())
+const loadErrors = shallowRef<Record<string, string>>({})
+const texts = shallowRef<Record<string, string>>({})
 
 const visibleSkills = computed<BuiltinSkillSummary[]>(() => {
   const query = props.query.trim().toLowerCase()
@@ -143,8 +143,8 @@ async function loadText(name: string) {
     return
   }
 
-  isLoading.value = true
-  loadError.value = ''
+  loadingNames.value = new Set([...loadingNames.value, name])
+  loadErrors.value = { ...loadErrors.value, [name]: '' }
 
   try {
     const result = await $fetch(
@@ -155,9 +155,14 @@ async function loadText(name: string) {
   } catch (exception) {
     const parsedException = parseError(exception)
 
-    loadError.value = parsedException.message || 'The skill could not load.'
+    loadErrors.value = {
+      ...loadErrors.value,
+      [name]: parsedException.message || 'The skill could not load.',
+    }
   } finally {
-    isLoading.value = false
+    loadingNames.value = new Set(
+      [...loadingNames.value].filter(loadingName => loadingName !== name),
+    )
   }
 }
 

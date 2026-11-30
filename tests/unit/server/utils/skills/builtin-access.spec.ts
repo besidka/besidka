@@ -33,6 +33,7 @@ const { GOOGLE_SCOPES } = await import('#shared/utils/google-scopes')
 const {
   findAvailableBuiltinSkill,
   listAvailableBuiltinSkills,
+  listBuiltinSkillsForSend,
   resolveBuiltinSkillAccess,
 } = await import('~~/server/utils/skills/builtin-access')
 const { isDecodableSkillPublicId } = await import(
@@ -182,6 +183,54 @@ describe('built-in skill access', () => {
     expect(await resolveBuiltinSkillAccess(event, logger)).toEqual({
       isGoogleDriveActive: true,
       isCodeExecutionAvailable: false,
+    })
+  })
+
+  it('records exposure by default and none when asked not to', async () => {
+    await resolveBuiltinSkillAccess(event, logger)
+
+    for (const call of mocks.evaluateFeatureForEvent.mock.calls) {
+      expect(call[2]).toEqual({})
+    }
+
+    mocks.evaluateFeatureForEvent.mockClear()
+    await resolveBuiltinSkillAccess(event, logger, { recordExposure: false })
+
+    expect(mocks.evaluateFeatureForEvent).toHaveBeenCalledTimes(2)
+
+    for (const call of mocks.evaluateFeatureForEvent.mock.calls) {
+      expect(call[2]).toEqual({ recordExposure: false })
+    }
+  })
+
+  describe('listBuiltinSkillsForSend', () => {
+    function forSend() {
+      return listBuiltinSkillsForSend({
+        event,
+        db: testDb.db,
+        userId,
+        logger,
+      })
+    }
+
+    it('lists the built-ins once for a user with access', async () => {
+      await connectDrive()
+      mocks.activeFlags.add('skills')
+
+      expect((await forSend()).map(skill => skill.name)).toEqual([
+        'google-docs',
+        'google-sheets',
+        'google-slides',
+      ])
+    })
+
+    it('lists none and reads nothing with the skills flag off', async () => {
+      await connectDrive()
+
+      const select = vi.spyOn(testDb.db, 'select')
+
+      expect(await forSend()).toEqual([])
+      expect(select).not.toHaveBeenCalled()
     })
   })
 

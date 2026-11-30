@@ -36,6 +36,7 @@ export interface ReasoningStep {
   connector: ConnectorToolCallModel | null
   google?: GoogleStepData | null
   codeExecution?: CodeExecutionView | null
+  isReplyFinished?: boolean
   icon?: ReasoningStepIcon | null
   approval?: ReasoningApprovalStep | null
   approvalOutcome?: string

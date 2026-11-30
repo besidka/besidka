@@ -4,32 +4,35 @@ import { defineEventHandler, getQuery } from 'nuxt/server'
 import { applyResponseHeaders } from '~~/server/utils/http/apply-response-headers'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import {
-  loadOfficeText,
+  readStoredOfficeText,
   truncateUtf8,
 } from '~~/server/utils/files/office-text'
+import { enforceOfficeOutputRateLimit } from '~~/server/utils/files/output-rate-limit'
 import { isOfficeMediaType } from '#shared/utils/office-files'
 import {
   OFFICE_OUTPUT_FILE_TEXT_MAX_BYTES,
-  toOfficeOutputTextState,
+  OFFICE_OUTPUT_STORAGE_KEY_MAX_LENGTH,
 } from '#shared/utils/office-output-files'
 import type { OfficeOutputFileTextResponse } from '#shared/utils/office-output-files'
 
-const STORAGE_KEY_MAX_LENGTH = 256
-
 const querySchema = z.object({
-  storageKey: z.string().min(1).max(STORAGE_KEY_MAX_LENGTH),
+  storageKey: z.string().min(1).max(OFFICE_OUTPUT_STORAGE_KEY_MAX_LENGTH),
 }).strict()
 
 /**
  * The extracted text of one of the signed-in user's own Office files that a
- * reply made, for the output card's preview. A file whose text was never
- * extracted is extracted once here, the same lazy step a send takes; a file
- * with no usable text answers 404. The text is capped and shown as plain
- * text only.
+ * reply made, for the output card's preview. It only reads: the text was
+ * extracted when the file was saved (or at the first send that needed it),
+ * so a file whose text is not ready, or whose stored text is missing or too
+ * large (remembered for an hour), answers 404. The route is rate limited
+ * per user, never caches, and the text is capped and shown as plain text
+ * only.
  */
 export default defineEventHandler(async (
   event,
 ): Promise<OfficeOutputFileTextResponse> => {
+  applyResponseHeaders(event, { 'Cache-Control': 'private, no-store' })
+
   const logger = useRequestLogger(event)
   const session = await useUserSession()
 
@@ -49,7 +52,7 @@ export default defineEventHandler(async (
 
   const userId = parseInt(session.user.id)
 
-  applyResponseHeaders(event, { 'Cache-Control': 'no-store' })
+  enforceOfficeOutputRateLimit(event, userId, 'text')
 
   const file = await useDb().query.files.findFirst({
     where: {
@@ -58,22 +61,17 @@ export default defineEventHandler(async (
       storageKey: query.data.storageKey,
     },
     columns: {
-      id: true,
       storageKey: true,
       type: true,
       textStatus: true,
-      textBytes: true,
-      textVersion: true,
-      textOmittedMedia: true,
-      textOmittedCharts: true,
     },
   })
 
-  const isPreviewable = file
+  const isPreviewable = !!file
     && isOfficeMediaType(file.type)
-    && toOfficeOutputTextState(file.textStatus) !== 'none'
+    && file.textStatus === 'ready'
   const loaded = isPreviewable
-    ? await loadOfficeText({ ...file, userId }, logger)
+    ? await readStoredOfficeText(file, logger)
     : null
 
   logger.set({
@@ -81,7 +79,7 @@ export default defineEventHandler(async (
     attributes: {
       officeOutputText: {
         found: !!file,
-        previewable: !!isPreviewable,
+        previewable: isPreviewable,
         loaded: !!loaded,
       },
     },

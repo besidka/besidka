@@ -103,6 +103,101 @@ describe('resolveSandboxFileLinks', () => {
     )).toBe('Get the zip now')
   })
 
+  it('drops the bang of an image-style link', () => {
+    expect(resolveSandboxFileLinks(
+      '![Chart](sandbox:/mnt/data/chart.png) and '
+      + '![Letter](sandbox:/mnt/data/letter.docx)',
+      files,
+    )).toBe('Chart and [Letter](#office-output-m1-1)')
+  })
+
+  it('leaves sandbox links in fenced and inline code alone', () => {
+    const text = [
+      'Use `[x](sandbox:/mnt/data/letter.docx)` as is.',
+      '',
+      '```md',
+      '[x](sandbox:/mnt/data/letter.docx)',
+      '```',
+      '',
+      '~~~',
+      '![x](sandbox:/mnt/data/letter.docx)',
+      '~~~',
+      '',
+      '[real](sandbox:/mnt/data/letter.docx)',
+    ].join('\n')
+
+    expect(resolveSandboxFileLinks(text, files)).toBe(
+      text.replace(
+        '[real](sandbox:/mnt/data/letter.docx)',
+        '[real](#office-output-m1-1)',
+      ),
+    )
+  })
+
+  it('treats an unclosed fence as code to the end', () => {
+    const text = '```\n[x](sandbox:/mnt/data/letter.docx)'
+
+    expect(resolveSandboxFileLinks(text, files)).toBe(text)
+  })
+
+  it('accepts angle-bracket paths with spaces and parentheses', () => {
+    const spaced = getOfficeOutputFiles(messageOf([
+      filePart('My Report (1).xlsx', DOCUMENT_MEDIA_TYPES.xlsx, 'k-spaced'),
+    ]))
+
+    expect(resolveSandboxFileLinks(
+      '[x](<sandbox:/mnt/data/My Report (1).xlsx>)',
+      spaced,
+    )).toBe('[x](#office-output-m1-0)')
+    expect(resolveSandboxFileLinks(
+      'Here: <sandbox:/mnt/data/My Report (1).xlsx>',
+      spaced,
+    )).toBe('Here: [My Report (1).xlsx](#office-output-m1-0)')
+    expect(resolveSandboxFileLinks(
+      '<sandbox:/mnt/data/other file.xlsx>',
+      spaced,
+    )).toBe('other file.xlsx')
+  })
+
+  it('matches a name in another Unicode form', () => {
+    const decomposed = getOfficeOutputFiles(messageOf([
+      filePart('Café.xlsx'.normalize('NFD'), DOCUMENT_MEDIA_TYPES.xlsx, 'k'),
+    ]))
+
+    expect(resolveSandboxFileLinks(
+      `[x](sandbox:/mnt/data/${encodeURIComponent('Café.xlsx')})`,
+      decomposed,
+    )).toBe('[x](#office-output-m1-0)')
+  })
+
+  it('maps duplicate names in order, across parts too', () => {
+    const duplicates = getOfficeOutputFiles(messageOf([
+      filePart('out.xlsx', DOCUMENT_MEDIA_TYPES.xlsx, 'k1'),
+      filePart('out.xlsx', DOCUMENT_MEDIA_TYPES.xlsx, 'k2'),
+    ]))
+    const text = '[a](sandbox:/mnt/data/out.xlsx) '
+      + '[b](sandbox:/mnt/data/out.xlsx)'
+
+    expect(resolveSandboxFileLinks(text, duplicates)).toBe(
+      '[a](#office-output-m1-0) [b](#office-output-m1-1)',
+    )
+    expect(resolveSandboxFileLinks(
+      '[c](sandbox:/mnt/data/out.xlsx)',
+      duplicates,
+      [text],
+    )).toBe('[c](#office-output-m1-1)')
+  })
+
+  it('reads the files of a reply once per parts array and count', () => {
+    const message = messageOf([workbook])
+
+    expect(getOfficeOutputFiles(message)).toBe(getOfficeOutputFiles(message))
+
+    message.parts.push(letter as never)
+
+    expect(getOfficeOutputFiles(message)).toHaveLength(2)
+  })
+
   it('leaves text without sandbox links unchanged', () => {
     const text = '[docs](https://example.com) and plain text'
 

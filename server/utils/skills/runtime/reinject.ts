@@ -13,6 +13,7 @@ import {
   loadSkillContent,
 } from '~~/server/utils/skills/runtime/load'
 import type { RuntimeSkillRow } from '~~/server/utils/skills/runtime/load'
+import { withBuiltinRunCodeNote } from '~~/server/utils/skills/runtime/builtin'
 import {
   SKILL_ACTIVE_BLOCK_TAG,
   toSkillAttributeValue,
@@ -139,7 +140,9 @@ function buildUnavailableNotice(
  * A built-in skill is taken from `builtinSkills` (the ones the user may run
  * now) and never looked up in D1. One that is not in that list, because the
  * Google connection or a flag is gone, is skipped without a notice: nothing
- * of the user's was lost, and the model gets no built-in text.
+ * of the user's was lost, and the model gets no built-in text. With Run code
+ * off for this send (`isCodeExecutionActive`), a built-in skill's text ends
+ * with a one-line note to take its no-Run-code path.
  */
 export async function buildActiveSkillsBlock(input: {
   db: DbClient
@@ -150,6 +153,7 @@ export async function buildActiveSkillsBlock(input: {
   skipSkillIds?: ReadonlySet<string>
   pinnedSkillIds?: ReadonlySet<string>
   builtinSkills?: readonly RuntimeSkillRow[]
+  isCodeExecutionActive?: boolean
   family: KnowledgeTokenFamily
   logger?: LoggerLike
 }): Promise<ActiveSkillsBlock | null> {
@@ -221,10 +225,14 @@ export async function buildActiveSkillsBlock(input: {
         userId: input.userId,
         skill: row,
       })
-      const section = formatSkillContent({
-        skill: loaded,
-        family: input.family,
-      }).text
+      const section = withBuiltinRunCodeNote(
+        formatSkillContent({
+          skill: loaded,
+          family: input.family,
+        }).text,
+        skillId,
+        input.isCodeExecutionActive,
+      )
       const sectionTokens = estimateMemoryTokens(section, input.family)
 
       if (tokens + sectionTokens > SKILL_ACTIVE_BLOCK_MAX_TOKENS) {

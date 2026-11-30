@@ -216,8 +216,82 @@ describe('Chat/Reasoning/CodeStep', () => {
 
     expect(sidePanel.isOpen.value).toBe(true)
     expect(sidePanel.viewKey.value).toBe('code-execution:m1-tool-call_1')
+    const openButton = wrapper.get('[data-testid="reasoning-code-step-open"]')
+
+    expect(openButton.attributes('aria-expanded')).toBe('true')
+    expect(openButton.attributes('aria-current')).toBeUndefined()
+    expect(openButton.attributes('aria-label'))
+      .toBe('Open code and output of Calculated in the side panel')
+  })
+
+  it('closes the Open button state with the side panel', async () => {
+    const wrapper = await mountStep()
+
     expect(wrapper.get('[data-testid="reasoning-code-step-open"]')
-      .attributes('aria-current')).toBe('true')
+      .attributes('aria-expanded')).toBe('false')
+  })
+
+  it('gives the regions unique names and the summaries a title', async () => {
+    const wrapper = await mountStep(viewOf({ stderr: 'Traceback' }))
+    const code = wrapper.get('[data-testid="reasoning-code-step-code"]')
+    const output = wrapper.get('[data-testid="reasoning-code-step-output"]')
+
+    expect(code.get('summary').attributes('aria-label'))
+      .toBe('Code of Calculated')
+    expect(output.get('summary').attributes('aria-label'))
+      .toBe('Output of Calculated')
+
+    const regions = wrapper.findAll('pre[role="region"]')
+
+    expect(regions.map(region => region.attributes('aria-label')))
+      .toEqual([
+        'Calculated: code',
+        'Calculated: output',
+        'Calculated: errors',
+      ])
+  })
+
+  it('highlights an open Code details once the run stops pending', async () => {
+    const wrapper = await mountStep(viewOf({ state: 'running' }), {
+      pending: true,
+    })
+
+    await openDetails(wrapper, 'reasoning-code-step-code')
+
+    expect(mocks.highlightCode).not.toHaveBeenCalled()
+
+    await wrapper.setProps({ pending: false })
+    await flushPromises()
+
+    expect(mocks.highlightCode).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-testid="reasoning-code-step-code-text"]')
+      .attributes('data-highlighted')).toBe('true')
+  })
+
+  it('does not double the period of a reason that ends with one', async () => {
+    const wrapper = await mountStep(viewOf({
+      state: 'error',
+      returnCode: null,
+      errorText: 'Container expired.',
+    }), { failed: true })
+
+    expect(wrapper.get('[data-testid="reasoning-code-step-reason"]').text())
+      .toBe('Container expired.')
+  })
+
+  it('shows the neutral note once the finished reply has no result', async () => {
+    const wrapper = await mountSuspended(CodeStep, {
+      props: {
+        view: viewOf({ state: 'running', stdout: '', returnCode: null }),
+        title: 'Calculated',
+        pending: false,
+        isReplyFinished: true,
+        panelViewKey: 'code-execution:m1-tool-call_1',
+      },
+    })
+
+    expect(wrapper.get('[data-testid="reasoning-code-step-reason"]').text())
+      .toBe('The run did not report a result.')
   })
 
   it('shows the truncation notices', async () => {

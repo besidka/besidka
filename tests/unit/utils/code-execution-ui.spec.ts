@@ -5,6 +5,7 @@ import {
   getCodeExecutionLanguageLabel,
   getCodeExecutionNote,
   getCodeExecutionSkippedFiles,
+  formatCodeExecutionStepReason,
   getCodeExecutionStepReason,
   isCodeExecutionStepFailed,
   readCodeExecutionConfirmed,
@@ -97,12 +98,37 @@ describe('code execution step state', () => {
       .toBe('Container expired')
   })
 
-  it('fails a run that never got a result once the reply ended', () => {
-    const stopped = { ...doneView, state: 'running' as const, returnCode: null }
+  it('does not fail a run without a result, whatever the reply state', () => {
+    const unreported = {
+      ...doneView,
+      state: 'running' as const,
+      returnCode: null,
+    }
 
-    expect(isCodeExecutionStepFailed(stopped, false)).toBe(true)
-    expect(getCodeExecutionStepReason(stopped, false))
-      .toBe('The run did not finish')
+    expect(isCodeExecutionStepFailed(unreported, false)).toBe(false)
+    expect(getCodeExecutionStepReason(unreported, false)).toBe('')
+    expect(getCodeExecutionStepReason(unreported, false, false)).toBe('')
+  })
+
+  it('says a run did not report a result only once the reply is finished',
+    () => {
+      const unreported = {
+        ...doneView,
+        state: 'running' as const,
+        returnCode: null,
+      }
+
+      expect(getCodeExecutionStepReason(unreported, false, true))
+        .toBe('The run did not report a result')
+      expect(getCodeExecutionStepReason(unreported, true, true)).toBe('')
+    })
+
+  it('formats a reason as one sentence without a second period', () => {
+    expect(formatCodeExecutionStepReason('Exited with code 2'))
+      .toBe('Exited with code 2.')
+    expect(formatCodeExecutionStepReason('Container expired.'))
+      .toBe('Container expired.')
+    expect(formatCodeExecutionStepReason('Quota hit!')).toBe('Quota hit!')
   })
 })
 

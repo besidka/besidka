@@ -49,6 +49,32 @@ export const SKILL_CATALOG_BUILTIN_INSTRUCTION = 'A line marked '
   + 'wrote it for working on Google Sheets, Docs and Slides files with Run '
   + 'code. Call it by the name alone, without the mark.'
 
+const CATALOG_MARKS = [
+  /\(\s*built\s+into\s+besidka\s*\)/gi,
+  /\(\s*project['\u2019]s\s+choice\s*\)/gi,
+]
+
+function stripCatalogMarks(value: string): string {
+  let current = value
+  let previous = ''
+
+  while (current !== previous) {
+    previous = current
+
+    for (const mark of CATALOG_MARKS) {
+      current = current.replace(mark, '')
+    }
+  }
+
+  return current.replace(/\s{2,}/g, ' ').trim()
+}
+
+function toCatalogText(skill: SkillCatalogInput, value: string): string {
+  const singleLine = toSkillSingleLine(value)
+
+  return skill.builtin ? singleLine : stripCatalogMarks(singleLine)
+}
+
 function firstSentence(description: string): string {
   const match = SENTENCE_END.exec(description)
 
@@ -56,7 +82,7 @@ function firstSentence(description: string): string {
 }
 
 function toCatalogName(skill: SkillCatalogInput): string {
-  const name = toSkillSingleLine(skill.name)
+  const name = toCatalogText(skill, skill.name)
 
   if (skill.preferred) {
     return `${name} ${SKILL_CATALOG_PREFERRED_MARKER}`
@@ -126,7 +152,7 @@ export function buildSkillCatalog(input: {
       lines: sorted.map((skill) => {
         return formatSkillCatalogLine(
           toCatalogName(skill),
-          toSkillSingleLine(skill.description),
+          toCatalogText(skill, skill.description),
         )
       }),
     },
@@ -135,7 +161,7 @@ export function buildSkillCatalog(input: {
       lines: sorted.map((skill) => {
         return formatSkillCatalogLine(
           toCatalogName(skill),
-          firstSentence(toSkillSingleLine(skill.description)),
+          firstSentence(toCatalogText(skill, skill.description)),
         )
       }),
     },

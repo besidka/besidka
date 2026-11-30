@@ -12,18 +12,21 @@ export interface SendFeatures {
  * Evaluates the flags a chat send needs once, through the request's
  * memoized feature context, and returns a synchronous lookup for the tool
  * factories. It fails closed: when the evaluation throws, every flag is off
- * and the send goes on without the gated tools.
+ * and the send goes on without the gated tools. `recordExposure: false` is
+ * for a route that only reads, such as a list, so loading a page records no
+ * exposure.
  */
 export async function resolveSendFeatures(
   event: Pick<RequestEvent, 'context'>,
   flags: readonly FeatureKey[],
   logger: LoggerLike,
+  options: { recordExposure?: boolean } = {},
 ): Promise<SendFeatures> {
   const active = new Set<FeatureKey>()
 
   try {
     for (const flag of flags) {
-      const resolution = await evaluateFeatureForEvent(event, flag)
+      const resolution = await evaluateFeatureForEvent(event, flag, options)
 
       if (resolution.active) {
         active.add(flag)

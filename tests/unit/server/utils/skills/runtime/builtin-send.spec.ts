@@ -26,6 +26,12 @@ const { SKILL_CATALOG_BUDGET_TOKENS } = await import(
   '#shared/utils/skills-policy'
 )
 const { estimateMemoryTokens } = await import('#shared/utils/memory-tokens')
+const { listAvailableBuiltinSkills } = await import(
+  '~~/server/utils/skills/builtin-access'
+)
+const { BUILTIN_SKILL_RUN_CODE_OFF_NOTE } = await import(
+  '~~/server/utils/skills/runtime/builtin'
+)
 const { prepareSkillsForSend } = await import(
   '~~/server/utils/skills/runtime/send'
 )
@@ -84,9 +90,17 @@ describe('built-in skills in a send', () => {
     })).skillId
   }
 
-  function prepare(
-    overrides: Partial<Parameters<typeof prepareSkillsForSend>[0]> = {},
+  async function prepare(
+    overrides: Partial<Parameters<typeof prepareSkillsForSend>[0]> & {
+      builtinAccess?: typeof FULL_ACCESS
+    } = {},
   ) {
+    const { builtinAccess, ...sendOverrides } = overrides
+    const access = 'builtinAccess' in overrides ? builtinAccess : FULL_ACCESS
+    const builtinSkills = access
+      ? await listAvailableBuiltinSkills({ db: testDb.db, userId, access })
+      : []
+
     return prepareSkillsForSend({
       db: testDb.db,
       getBucket: () => bucket,
@@ -98,10 +112,10 @@ describe('built-in skills in a send', () => {
       newMessageParts: [{ type: 'text', text: 'fix my sheet' }],
       userMessageText: 'fix my sheet',
       isStoredUserMessage: false,
-      builtinAccess: FULL_ACCESS,
+      builtinSkills,
       isCodeExecutionActive: true,
       logger,
-      ...overrides,
+      ...sendOverrides,
     })
   }
 
@@ -309,6 +323,17 @@ describe('built-in skills in a send', () => {
       expect(result.invocationBlock).toBeNull()
     })
 
+    it('notes that Run code is off in an attached built-in\'s text', async () => {
+      await connectDrive()
+
+      const result = await prepare({
+        isCodeExecutionActive: false,
+        newMessageParts: attached('builtin:google-sheets', 'google-sheets'),
+      })
+
+      expect(result.invocationBlock).toContain(BUILTIN_SKILL_RUN_CODE_OFF_NOTE)
+    })
+
     it('adds the attached built-in to the tool enum', async () => {
       await connectDrive()
       await seed('writing-style')
@@ -343,6 +368,22 @@ describe('built-in skills in a send', () => {
       expect(result.activeSkillsBlock).toContain('# Editing a Google Slides')
       expect(result.holdsSkillText).toBe(true)
       expect(bucket.get).not.toHaveBeenCalled()
+    })
+
+    it('ends a re-injected built-in with a Run code is off note when Run '
+      + 'code is off in this message', async () => {
+      await connectDrive()
+
+      const off = await prepare({
+        storedMessages,
+        isCodeExecutionActive: false,
+      })
+      const on = await prepare({ storedMessages })
+
+      expect(off.activeSkillsBlock).toContain(BUILTIN_SKILL_RUN_CODE_OFF_NOTE)
+      expect(on.activeSkillsBlock).not.toContain(
+        BUILTIN_SKILL_RUN_CODE_OFF_NOTE,
+      )
     })
 
     it('drops it without a notice once Drive is gone', async () => {
