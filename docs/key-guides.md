@@ -71,20 +71,25 @@ ids plus those ids and nothing else. The subject id never goes into
 - **Honest freshness.** `checkedAt` is the last date a person checked the facts.
   The console labels of this guide come from Google's documentation and
   `docs/google.md`, not from an opened console, and the page body says so.
-- **Video, later.** Omit `video` until a real recording exists. Name it like the
-  others, with the subject id instead of the provider id:
-  `key-guide-google-oauth-client.mp4` (720, also `video.src`),
+- **Video.** The guide has its video (2026-11-30, 42 seconds, seven chapter
+  markers). The files are named like the others, with the subject id instead of
+  the provider id: `key-guide-google-oauth-client.mp4` (720, also `video.src`),
   `key-guide-google-oauth-client-1080.mp4` and `-360.mp4`, poster
-  `public/key-guides/google-oauth-client.webp`. The content spec already pins
-  those names for a subject id. Three things still reject or skip it and need
-  a change in the same PR as the video: the allow-list in
-  `server/routes/videos/[name].ts` (built from `providerMeta` ids only, so the
-  route answers 404), the `key-guide-[a-z0-9]+` file pattern in
-  `scripts/cms-bucket-manager.mjs` (no hyphen in the id, so
-  `cms:files:upload` skips it) and the analytics target check
-  `isProviderTarget` in `server/utils/landing/client-events.ts` (the public
-  page sends `guide-provider` = the subject id with a video, and the events
-  endpoint rejects a target that is not a provider id).
+  `public/key-guides/google-oauth-client.webp`. The content spec pins those
+  names for a subject id. All three places that used to reject a subject id
+  now accept it: the allow-list in `server/routes/videos/[name].ts` is built
+  from the `providerMeta` ids plus `GUIDE_ONLY_SUBJECT_IDS`, the file pattern
+  in `scripts/cms-bucket-manager.mjs` takes a hyphenated subject id (the
+  script is plain `.mjs` and cannot import the TypeScript list, so it keeps its
+  own short `GUIDE_ONLY_SUBJECT_IDS` constant, which must be extended together
+  with `shared/utils/key-guide-subjects.ts`), and `isKeyGuideTarget` in
+  `server/utils/landing/client-events.ts` accepts a provider id or a
+  guide-only subject id for `key_guide_open`, `key_guide_video_play` and
+  `video_watch` (the public page sends `guide-provider` = the subject id).
+  Any other unknown id is still rejected. The renders are not committed: they
+  go to R2 with `pnpm run cms:files:upload` (the poster is committed). The
+  URLs carry no `?v=` because the files were uploaded once; add it only after
+  a replacement.
 
 The field schema lives in `shared/utils/key-guide-schema.ts` together with
 the `httpsUrl` and `siteRelativeOrHttpsUrl` helpers. `content.config.ts`
@@ -166,8 +171,8 @@ restart.
 - Videos are served from the `CMS_BUCKET` R2 bucket by
   `server/routes/videos/[name].ts` as `key-guide-<id>.mp4`,
   `key-guide-<id>-1080.mp4` and `key-guide-<id>-360.mp4`. The allow-list is
-  explicit and derived from the `providerMeta` ids (13 ids, 3 files each), so
-  any other name, such as `-720` or `-480`, is a 404. The same allow-list
+  explicit and derived from the `providerMeta` ids and the guide-only subject
+  ids (3 files each), so any other name, such as `-720` or `-480`, is a 404. The same allow-list
   also holds the memory explainer and the two MCP reviewer demos
   (`docs/mcp-marketplaces.md`). The route keeps its
   single-read, range and conditional-request behavior.

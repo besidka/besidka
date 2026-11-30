@@ -7,6 +7,34 @@ keyUrlLabel: Open the Google Cloud Clients page
 updatedAt: '2026-11-30'
 checkedAt: '2026-11-29'
 summary: Your own Google Cloud project, a Web application client and one redirect address. About ten minutes in the console.
+video:
+  src: /videos/key-guide-google-oauth-client.mp4
+  poster: /key-guides/google-oauth-client.webp
+  duration: PT42S
+  uploadDate: '2026-11-30'
+  alt: Screen recording of the Google Cloud console. The Gmail API page with the Enable button, the consent screen step shown as a text card, the Create OAuth client ID form for a Web application with the redirect address, the created-client dialog with a masked client ID and secret, then the client ID and secret pasted into the own-client card in Besidka and saved.
+  qualities:
+    - src: /videos/key-guide-google-oauth-client-1080.mp4
+      size: 1080
+    - src: /videos/key-guide-google-oauth-client.mp4
+      size: 720
+    - src: /videos/key-guide-google-oauth-client-360.mp4
+      size: 360
+  markers:
+    - time: "0:00"
+      label: Create your own Google client
+    - time: "0:03"
+      label: Turn on the APIs
+    - time: "0:06"
+      label: Consent screen
+    - time: "0:10"
+      label: Create the client
+    - time: "0:18"
+      label: Copy ID and secret
+    - time: "0:26"
+      label: Paste into Besidka
+    - time: "0:38"
+      label: Done
 requirements:
   card: false
   cardNote: No payment card is needed for the Personal mode project path.
