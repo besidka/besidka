@@ -247,6 +247,8 @@
         subject to Google Permissions.
       </p>
 
+      <ProfileGoogleLimitedUse v-if="entry.id === 'google-drive'" />
+
       <div>
         <button
           type="button"

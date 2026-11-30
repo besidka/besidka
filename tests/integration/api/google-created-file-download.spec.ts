@@ -26,7 +26,7 @@ import type { FakeConnectorKv } from '../../setup/helpers/connectors-oauth'
 import {
   GOOGLE_SUBJECT,
   seedGoogleByoAccess,
-  useGoogleRuntimeConfig,
+  useGoogleRuntimeConfig, loseGoogleByoFlags,
 } from '../../setup/helpers/google-connections'
 
 const ACCESS_TOKEN = 'byo-access-token-secret'
@@ -654,7 +654,7 @@ describe('GET /api/v1/google/drive/created-files/download', () => {
     })
 
     it('answers 404 for a user who is not an admin', async () => {
-      await testDb.db.delete(schema.userRoles)
+      await loseGoogleByoFlags(testDb.db, userId)
 
       expect((await failureOf(download(query(DOC_ID, 'docx')))).status)
         .toBe(404)

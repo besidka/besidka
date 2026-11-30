@@ -5,9 +5,13 @@ import {
   FEATURE_KEYS,
   FEATURE_REGISTRY,
 } from '#shared/utils/features/registry'
-import { markAllFeaturesAvailable } from '../../../../../setup/helpers/features-available'
+import {
+  holdAllFeaturesAtDefaultOff,
+  markAllFeaturesAvailable,
+} from '../../../../../setup/helpers/features-available'
 
 await markAllFeaturesAvailable()
+await holdAllFeaturesAtDefaultOff()
 
 const mocks = vi.hoisted(() => ({
   context: null as FeatureRequestContext | null,

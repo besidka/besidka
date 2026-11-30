@@ -16,3 +16,20 @@ export async function markAllFeaturesAvailable() {
 
   return FEATURE_REGISTRY
 }
+
+/**
+ * The generic evaluator specs use real flags such as `artifacts` as examples
+ * and expect the registry default to be off. A released flag is on by
+ * default, so those specs hold every flag at default off for their own module
+ * instance; `tests/unit/utils/features/registry.spec.ts` covers which flags
+ * are released.
+ */
+export async function holdAllFeaturesAtDefaultOff() {
+  const { FEATURE_REGISTRY } = await import('#shared/utils/features/registry')
+
+  for (const definition of Object.values(FEATURE_REGISTRY)) {
+    (definition as FeatureDefinition).default = false
+  }
+
+  return FEATURE_REGISTRY
+}

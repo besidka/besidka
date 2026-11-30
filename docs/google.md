@@ -38,8 +38,10 @@ note (section 21). Still open:
   public-risk call. Users decide (open source, bring your own key). BES-478
   built it: the own client (`google.byo`, `google.gmail`, `google.calendar`)
   is open to every user who has the flags through grants or rollout, with a
-  verified email and the Labs opt-in. Nothing opens by itself: the flags stay
-  `internal`, off by default, opt-in required. The row 1 conditions are
+  verified email and the Labs opt-in. Until the release of 2026-11-30 nothing
+  opened by itself: the flags were `internal` and off by default; since the
+  release they are on by default for every account, with the Labs opt-in still
+  required (`docs/feature-flags.md`, "Released flags"). The row 1 conditions are
   built: the consent-screen naming guidance, the user's acknowledgement
   stored with the client, the kill switch `NUXT_FEATURES_DISABLED=google.byo`
   and the separate redirect paths (`docs/legal/prechecks/google.md`, row 1,

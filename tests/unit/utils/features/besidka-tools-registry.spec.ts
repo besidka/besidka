@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { FEATURE_REGISTRY } from '#shared/utils/features/registry'
 
 describe('besidka-tools feature flag', () => {
-  it('is an available internal opt-in flag with no spend and no parent', () => {
+  it('is an available, released opt-in flag with no spend and no parent', () => {
     expect(FEATURE_REGISTRY['besidka-tools']).toEqual(expect.objectContaining({
       key: 'besidka-tools',
-      stage: 'internal',
+      stage: 'ga',
       available: true,
-      default: false,
+      default: true,
       allowRoles: ['admin'],
       spend: 'none',
       optIn: 'required',
