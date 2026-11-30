@@ -2,6 +2,7 @@ import type { UIMessage } from 'ai'
 import { useLogger } from 'evlog'
 import { normalizeMediaType } from '#shared/utils/files'
 import { resolveFileDelivery } from '#shared/utils/file-delivery'
+import { isDriveFileId } from '#shared/utils/google-drive'
 import { isGoogleWorkbookMapFile } from '#shared/utils/google-sheets'
 import type { FileDeliveryReason } from '#shared/utils/file-delivery'
 import {
@@ -19,6 +20,7 @@ import {
   getOwnedFilesByStorageKeys,
   getOwnedGeneratedImageFilesByStorageKeys,
 } from '~~/server/utils/files/file-governance'
+import type { OwnedFile } from '~~/server/utils/files/file-governance'
 import type {
   CarriedStructureOnlyFile,
 } from '~~/server/utils/files/assistant-files'
@@ -62,6 +64,11 @@ const WORKBOOK_MAP_NOTE = 'Workbook map. Included: values, formulas, '
   + 'not recalculated.'
 
 const GOOGLE_SHEET_NOUN = 'Google Sheet'
+const GOOGLE_COPY_NOUNS: Record<OfficeFormat, string> = {
+  xlsx: 'Google Sheet',
+  docx: 'Google Doc',
+  pptx: 'Google Slides file',
+}
 const GOOGLE_WORKBOOK_MAP_NOTE = 'Workbook map of a Google Sheet. Included: '
   + 'the values as displayed, formulas as written in the Sheet, number '
   + 'formats, dropdown and validation rules, conditional formatting rules, '
@@ -279,6 +286,7 @@ export async function convertFilesForAI(
           filename: part.filename,
           mediaType,
           ...sent,
+          googleFileId: getGoogleDriveCopyFileId(ownedFile),
           remainingBytes: officeBytesRemaining,
         })
 
@@ -320,6 +328,7 @@ export async function convertFilesForAI(
               isWorkbookMap: true,
               isShortened: text !== textContent,
               isGoogleSheet: true,
+              googleFileId: ownedFile.id,
               remainingBytes: officeBytesRemaining,
             })
 
@@ -604,6 +613,31 @@ function formatSandboxFilePart(filename: string | undefined): string {
   return `${header}[Available in the code sandbox. No text of it is included here.]`
 }
 
+function getGoogleDriveCopyFileId(file: OwnedFile): string | null {
+  if (file.externalSource !== 'google' || !isDriveFileId(file.externalId)) {
+    return null
+  }
+
+  return file.id
+}
+
+function describeOfficeFile(
+  noun: string,
+  format: OfficeFormat,
+  input: { isGoogleSheet?: boolean, googleFileId?: string | null },
+): string {
+  if (!input.googleFileId) {
+    return noun
+  }
+
+  if (input.isGoogleSheet) {
+    return `${noun}; file_id: ${input.googleFileId}`
+  }
+
+  return `${noun}; a copy of a ${GOOGLE_COPY_NOUNS[format]} from Google `
+    + `Drive, file_id: ${input.googleFileId}`
+}
+
 interface FormattedOfficeFilePart {
   text: string
   remainingBytes: number
@@ -622,13 +656,17 @@ function formatOfficeFilePart(input: {
   isWorkbookMap: boolean
   isShortened: boolean
   isGoogleSheet?: boolean
+  googleFileId?: string | null
   remainingBytes: number
 }): FormattedOfficeFilePart {
   const format = getOfficeFormatByMediaType(input.mediaType) as OfficeFormat
   const noun = input.isGoogleSheet
     ? GOOGLE_SHEET_NOUN
     : OFFICE_FORMAT_NOUNS[format]
-  const name = input.filename ? `**${input.filename}** (${noun})` : noun
+  const description = describeOfficeFile(noun, format, input)
+  const name = input.filename
+    ? `**${input.filename}** (${description})`
+    : description
   let note = input.isWorkbookMap ? WORKBOOK_MAP_NOTE : EXTRACTED_TEXT_NOTE
 
   if (input.isGoogleSheet) {

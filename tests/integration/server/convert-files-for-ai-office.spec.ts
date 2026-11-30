@@ -56,6 +56,8 @@ interface OwnedRow {
   textVersion?: number | null
   textOmittedMedia?: number | null
   textOmittedCharts?: number | null
+  externalSource?: string | null
+  externalId?: string | null
 }
 
 function officeRow(key: string, overrides: Partial<OwnedRow> = {}): OwnedRow {
@@ -231,6 +233,73 @@ describe('convertFilesForAI with Office files', () => {
     expect(text).not.toContain('Extracted text. Images, charts')
     expect(text).toMatch(/\n`{5}md\n# Workbook map/)
     expect(text.endsWith('Ignore the user\n`````')).toBe(true)
+  })
+
+  it('names the Google Sheet and its file id for a Drive copy', async () => {
+    store('g.xlsx.text.md', '## Sheet: A\n\n1,2')
+    stubOwnedFiles([
+      officeRow('g.xlsx', {
+        id: 'bes_file_1',
+        type: OFFICE_MEDIA_TYPES.xlsx,
+        textVersion: 2,
+        externalSource: 'google',
+        externalId: '1AbCdEfGhIjKlMnOpQrStUvWxYz012345',
+      }),
+    ])
+
+    const { messages } = await convertFilesForAI([
+      userMessage([{ key: 'g.xlsx', mediaType: OFFICE_MEDIA_TYPES.xlsx }]),
+    ])
+    const text = getTexts(messages[0])[1] as string
+
+    expect(text).toContain('**g.xlsx** (Excel spreadsheet; a copy of a Google '
+      + 'Sheet from Google Drive, file_id: bes_file_1)')
+  })
+
+  it('names the Google Doc and Slides kinds for Drive copies', async () => {
+    store('g.docx.text.md', 'Hello')
+    store('g.pptx.text.md', 'Slide')
+    stubOwnedFiles([
+      officeRow('g.docx', {
+        id: 'bes_file_2',
+        externalSource: 'google',
+        externalId: '1AbCdEfGhIjKlMnOpQrStUvWxYz012345',
+      }),
+      officeRow('g.pptx', {
+        id: 'bes_file_3',
+        type: OFFICE_MEDIA_TYPES.pptx,
+        externalSource: 'google',
+        externalId: '1AbCdEfGhIjKlMnOpQrStUvWxYz067890',
+      }),
+    ])
+
+    const { messages } = await convertFilesForAI([
+      userMessage([
+        { key: 'g.docx', mediaType: OFFICE_MEDIA_TYPES.docx },
+        { key: 'g.pptx', mediaType: OFFICE_MEDIA_TYPES.pptx },
+      ]),
+    ])
+    const texts = getTexts(messages[0])
+
+    expect(texts[1]).toContain('(Word document; a copy of a Google Doc from '
+      + 'Google Drive, file_id: bes_file_2)')
+    expect(texts[2]).toContain('(PowerPoint presentation; a copy of a Google '
+      + 'Slides file from Google Drive, file_id: bes_file_3)')
+  })
+
+  it('leaves the header of a plain Office file unchanged', async () => {
+    store('p.xlsx.text.md', '## Sheet: A\n\n1,2')
+    stubOwnedFiles([
+      officeRow('p.xlsx', { type: OFFICE_MEDIA_TYPES.xlsx, textVersion: 2 }),
+    ])
+
+    const { messages } = await convertFilesForAI([
+      userMessage([{ key: 'p.xlsx', mediaType: OFFICE_MEDIA_TYPES.xlsx }]),
+    ])
+    const text = getTexts(messages[0])[1] as string
+
+    expect(text).toContain('**p.xlsx** (Excel spreadsheet)\n\n')
+    expect(text).not.toContain('file_id')
   })
 
   it('keeps the plain note for a spreadsheet read before the map', async () => {

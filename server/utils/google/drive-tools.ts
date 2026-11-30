@@ -89,19 +89,19 @@ const READ_DESCRIPTION = 'Read the text of ONE file the user picked from '
   + GOOGLE_DRIVE_TOOLS_TRUST_NOTE
 
 const SAVE_DESCRIPTION = 'Save ONE of the user\'s Besidka files to their '
-  + 'Google Drive as a NEW file, never overwriting one. The fileId is the id '
-  + 'of a Besidka file: the one besidka__create_file or '
-  + 'besidka__create_document returned, or a file generated in this chat, '
-  + 'for example an .xlsx, .docx or .pptx that Run code produced. One file '
-  + 'per call, up to 5 MB. Pass convert: true to turn an .xlsx, .docx or '
-  + '.pptx into a Google Sheet, Doc or Slides file. Pass nextTo, the file_id '
-  + 'of the Google copy it was made from (from '
-  + `${GOOGLE_DRIVE_LIST_TOOL_NAME}), to put it in the same Drive folder `
-  + 'when Besidka may write there; otherwise it lands in My Drive. Optionally '
-  + 'pass the name to give the Drive file. The user may be asked to approve '
-  + 'a call. It answers with the Drive link, and whether it was converted '
-  + 'and placed next to the original. A file that was saved before answers '
-  + 'with its existing link: a changed version is a new file.'
+  + 'Google Drive as a NEW file, never overwriting one, up to 5 MB. The user '
+  + 'may be asked to approve a call. The fileId is a Besidka file id: the '
+  + 'one besidka__create_file or besidka__create_document returned, or a '
+  + 'file generated in this chat. To give the user a corrected version of a '
+  + 'Google Sheet, Doc or Slides file they attached, make a new .xlsx, '
+  + '.docx or .pptx (with Run code if it is available in this chat, '
+  + 'otherwise with besidka__create_document) and save it here with '
+  + 'convert: true, to keep it a Google file, and nextTo set to the '
+  + 'attached copy\'s file_id, to put it in the same Drive folder when '
+  + 'Besidka may write there (otherwise My Drive). Never tell the user to '
+  + 'download, export or re-upload the file by hand. Optionally pass name. '
+  + 'It answers with the Drive link; a file saved before answers with its '
+  + 'existing link.'
 
 const listInputSchema = z.object({}).strict()
 
