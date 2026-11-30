@@ -225,15 +225,20 @@ export function chatHoldsGoogleData(input: {
  * Whether a Google tool returned content in these messages: a stored
  * result of a Google tool that keeps Run code off
  * (`googleToolWithholdsRunCode`: every content read except
- * `drive_list_picked`), with content (`hasGoogleToolResult`). Narrower than
+ * `drive_list_picked` and `drive_read_file`, which name and read the copies
+ * the user attached), with content (`hasGoogleToolResult`). Narrower than
  * `chatHoldsGoogleData` on purpose: a Drive copy the user attached (the
  * Picker, a pasted link, the file manager's Drive tab) is the user's own
  * choice of input and does not count. Neither does a marked artifact or
  * document (`holdsMarkedOrigin`), which may come from attached copies: a
  * stored tool read keeps its own part, which this check finds. Known
- * residual: Google tool content that left no stored part (a send killed
- * before its reply was stored, a deleted message, a marked file from
- * another chat) no longer keeps Run code off.
+ * residuals: Google tool content that left no stored part (a send killed
+ * before its reply was stored, a marked file from another chat) no longer
+ * keeps Run code off; deleting or regenerating the message that holds a
+ * Google read turns Run code back on, while the sticky chat flag still
+ * withholds everything else; a stored Besidka read that returned marked
+ * files or artifacts from another chat is not counted here (it keeps Run
+ * code off only for the rest of its own send, see `recordRun`).
  */
 export function chatHoldsGoogleToolContent(
   messages: ReadonlyArray<{ parts: unknown }> = [],

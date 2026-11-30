@@ -27,7 +27,10 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
   classifyDriveFailure,
   fetchDriveFileParents,
+  fetchDriveFolderAccess,
 } from '~~/server/utils/google/drive'
+import type { DriveFolderAccessResult } from '~~/server/utils/google/drive'
+import { checkOfficeConvertContent } from '~~/server/utils/google/drive-convert-check'
 import { createDriveFile } from '~~/server/utils/google/drive-upload'
 import {
   GOOGLE_DRIVE_PICKED_TOKEN,
@@ -107,10 +110,32 @@ function buildDriveName(
   return conversion ? stripOfficeExtension(name, conversion.officeFormat) : name
 }
 
+const BESIDKA_PUBLIC_ID_PATTERN = /^[A-Za-z0-9]{1,64}$/
+
+/**
+ * Whether a Besidka public id from a model or a request decodes to a row id.
+ * One that does not would reach D1 as NaN, so it is refused like an unknown
+ * id before any query. The alphanumeric shape is checked first, because the
+ * decoder throws on a character outside its alphabet (`-`, `_`, a space).
+ */
+export function isDecodableBesidkaId(value: string): boolean {
+  if (!BESIDKA_PUBLIC_ID_PATTERN.test(value)) {
+    return false
+  }
+
+  const decoded = decodePublicId(value)
+
+  return Number.isSafeInteger(decoded) && decoded > 0
+}
+
 async function readNextToOriginal(
   input: SaveFileToDriveInput,
   nextToFileId: string,
 ): Promise<string | null> {
+  if (!isDecodableBesidkaId(nextToFileId)) {
+    return null
+  }
+
   const [row] = await input.db
     .select({ externalId: schema.files.externalId })
     .from(schema.files)
@@ -122,6 +147,21 @@ async function readNextToOriginal(
     .limit(1)
 
   return isDriveFileId(row?.externalId) ? row.externalId : null
+}
+
+/**
+ * A folder Besidka may write a new file into: the user's own, not shared
+ * with anyone, outside any shared drive, and open to new files. An unstated
+ * owner or add capability counts as not allowed; `shared` is read as Drive
+ * states it (Drive leaves it out for a folder that is not shared).
+ */
+function isOwnUnsharedFolder(
+  folder: Extract<DriveFolderAccessResult, { ok: true }>,
+): boolean {
+  return folder.ownedByMe === true
+    && folder.shared !== true
+    && folder.driveId === null
+    && folder.canAddChildren === true
 }
 
 async function readOriginalFolderId(
@@ -162,6 +202,26 @@ async function readOriginalFolderId(
       return null
     }
 
+    const folder = await fetchDriveFolderAccess(parentId, { accessToken })
+
+    if (!folder.ok) {
+      input.logger.set({
+        attributes: {
+          googleDriveSave: { folderRead: 'refused', status: folder.status },
+        },
+      })
+
+      return null
+    }
+
+    if (!isOwnUnsharedFolder(folder)) {
+      input.logger.set({
+        attributes: { googleDriveSave: { folderRead: 'shared_or_not_own' } },
+      })
+
+      return null
+    }
+
     return parentId
   } catch (exception) {
     input.logger.set({
@@ -177,11 +237,35 @@ async function readOriginalFolderId(
   }
 }
 
+function refuseConvertContent(
+  input: SaveFileToDriveInput,
+  bytes: Uint8Array,
+  conversion: DriveConversionTarget,
+): DriveSaveFailureCode | null {
+  const verdict = checkOfficeConvertContent(bytes, conversion.officeFormat)
+
+  if (verdict === 'ok') {
+    return null
+  }
+
+  input.logger.set({
+    attributes: { googleDriveSave: { convertCheck: verdict } },
+  })
+
+  return verdict === 'external_content'
+    ? 'convert_external_content'
+    : 'not_convertible'
+}
+
 async function readOwnedFile(
   db: DbClient,
   userId: number,
   target: OwnedFileTarget,
 ): Promise<OwnedFileRow | null> {
+  if ('fileId' in target && !isDecodableBesidkaId(target.fileId)) {
+    return null
+  }
+
   const [row] = await db
     .select({
       id: schema.files.id,
@@ -214,7 +298,7 @@ export async function readOwnedDocumentLink(
   userId: number,
   documentId: string,
 ): Promise<OwnedDocumentLink | null> {
-  if (!Number.isInteger(decodePublicId(documentId))) {
+  if (!isDecodableBesidkaId(documentId)) {
     return null
   }
 
@@ -503,12 +587,17 @@ async function recordDriveCopy(
  * `convert` uploads an .xlsx, .docx or .pptx with the Google-native target
  * type, so Drive makes a Google Sheet, Doc or Slides file of it (the Office
  * extension leaves the name); any other type is refused before Google is
- * called. `nextToFileId` is the Besidka file id of one of the user's Google
- * copies: the save reads the Drive original's folder and uploads into it,
- * and when the original has no single folder, sits on a shared drive, cannot
- * be read, or the upload into that folder is refused, it uploads once more
- * to My Drive and says so (`isPlacedNextTo: false`). Never writes into a
- * shared drive.
+ * called, and so is an Office file that would make Google fetch content
+ * from the internet (`checkOfficeConvertContent`:
+ * `convert_external_content`; a package it cannot check is
+ * `not_convertible`). `nextToFileId` is the Besidka file id of one of the
+ * user's Google copies: the save reads the Drive original's folder, then the
+ * folder itself, and uploads into it only when the folder is the user's own,
+ * not shared, outside any shared drive and open to new files. When the
+ * original has no single folder, sits on a shared drive, cannot be read, its
+ * folder fails that check or cannot be read, or the upload into that folder
+ * is refused, it uploads to My Drive and says so (`isPlacedNextTo: false`).
+ * Never writes into a shared folder or a shared drive.
  */
 export async function saveFileToGoogleDrive(
   input: SaveFileToDriveInput,
@@ -593,6 +682,14 @@ export async function saveFileToGoogleDrive(
 
     if (bytes.byteLength > GOOGLE_DRIVE_SAVE_MAX_BYTES) {
       return failed('too_large')
+    }
+
+    const contentRefusal = conversion
+      ? refuseConvertContent(input, bytes, conversion)
+      : null
+
+    if (contentRefusal) {
+      return failed(contentRefusal)
     }
 
     const driveName = buildDriveName(

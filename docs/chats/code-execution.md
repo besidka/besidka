@@ -136,8 +136,9 @@ Its provider-side copy is deleted or kept exactly as described under "What
 Besidka deletes at the provider" (Anthropic's container copy is the provider's
 data). Files the code writes in such a chat get the derived mark
 (`googleDerived`, so `files.google_derived_at`). Run code is not offered once a
-Google tool returned content in the chat (Gmail, Drive search and reads,
-Calendar reads), and is withheld from the later steps of a send in which such
+Google tool returned content in the chat (Gmail, Drive search and the
+own-client Drive reads, Calendar reads; reading a picked file with
+`drive_read_file` does not count, it is the attached copy), and is withheld from the later steps of a send in which such
 a tool ran; see `docs/google.md`, section 5.2, "Run code" (BES-519).
 
 ## Cost

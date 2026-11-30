@@ -36,6 +36,7 @@ import {
 } from '~~/server/utils/google/drive-picked'
 import type { PickedDriveFile } from '~~/server/utils/google/drive-picked'
 import {
+  isDecodableBesidkaId,
   readOwnedDocumentLink,
   saveFileToGoogleDrive,
 } from '~~/server/utils/google/drive-save'
@@ -99,20 +100,21 @@ const READ_DESCRIPTION = 'Read the text of ONE file the user picked from '
   + GOOGLE_DRIVE_TOOLS_TRUST_NOTE
 
 const SAVE_DESCRIPTION = 'Save ONE of the user\'s Besidka files to their '
-  + 'Google Drive as a NEW file, never overwriting one, up to 5 MB. The user '
-  + 'may be asked to approve a call. Pass exactly one of: fileId, a Besidka '
-  + 'file id (an attachment\'s file_id, a file Run code made, or one '
+  + 'Google Drive as a NEW file (never an overwrite), up to 5 MB. Pass '
+  + 'exactly one of: fileId, a Besidka file id (an attachment\'s file_id, a file Run code made, or one '
   + 'besidka__create_file returned); or documentId, the id create_document '
-  + 'returned. Call this tool only after create_document has returned, in a '
-  + 'later step, never in the same step. To give the user a corrected '
-  + 'version of a Google Sheet, Doc or Slides file they attached, make a new '
-  + '.xlsx, .docx or .pptx (with Run code if it is available in this chat, '
-  + 'otherwise with create_document) and save it here with convert: true '
-  + 'and nextTo set to the attached copy\'s file_id (same Drive folder when '
+  + 'returned, only after create_document has returned, in a later step. To '
+  + 'give the user a corrected Google Sheet, Doc or Slides file they '
+  + 'attached, make a new .xlsx, .docx or .pptx (with Run code if available '
+  + 'here, otherwise create_document) and save it with convert: true and '
+  + 'nextTo set to the attached copy\'s file_id (same Drive folder when '
   + 'Besidka may write there, otherwise My Drive). Never tell the user to '
-  + 'download, export or re-upload the file by hand. Optionally pass name. '
-  + 'It answers with the Drive link, the existing one for a file saved '
-  + 'before.'
+  + 'download, export or re-upload it by hand. A file Run code made in this '
+  + 'reply can be saved only after the reply has ended. Never save a '
+  + 'different or older file in its place: to save a file Run code made '
+  + 'earlier in this chat, find it by its exact name with '
+  + 'besidka__list_files (newest first). Optionally pass name. Answers with '
+  + 'the Drive link (the existing one for a file saved before).'
 
 const listInputSchema = z.object({}).strict()
 
@@ -193,6 +195,7 @@ const REFUSED_BEFORE_GOOGLE_OUTCOME: Readonly<
   document_not_ready: 'invalid_input',
   drive_copy: 'invalid_input',
   not_convertible: 'invalid_input',
+  convert_external_content: 'invalid_input',
   next_to_not_found: 'invalid_input',
   empty: 'invalid_input',
   not_connected: 'not_connected',
@@ -361,7 +364,10 @@ async function readOwnedFileInfo(
   fileId: string,
   onlyDriveCopies: boolean,
 ): Promise<OwnedFileInfo | null> {
-  if (!GOOGLE_DRIVE_FILE_ID_SHAPE.test(fileId)) {
+  if (
+    !GOOGLE_DRIVE_FILE_ID_SHAPE.test(fileId)
+    || !isDecodableBesidkaId(fileId)
+  ) {
     return null
   }
 
@@ -411,7 +417,7 @@ function describeSaveOutcome(
   return saved.isPlacedNextTo
     ? `${kind} It is in the same Drive folder as the original.`
     : `${kind} Saved to My Drive, not next to the original, because `
-      + 'Besidka cannot write to that folder.'
+      + 'that folder is shared or not yours.'
 }
 
 function asFileId(value: unknown): string | null {
@@ -453,6 +459,11 @@ async function readSaveFileId(
   return target && 'fileId' in target ? target.fileId : null
 }
 
+/**
+ * Whether a save names Google-derived data: a marked document or a marked
+ * file. A `documentId` is resolved with one read of its `documents` row,
+ * which gives both its mark and its file.
+ */
 async function readSaveTaint(
   db: DbClient,
   userId: number,
@@ -460,15 +471,24 @@ async function readSaveTaint(
 ): Promise<boolean> {
   const target = readSaveTarget(callInput)
 
-  if (target && 'documentId' in target) {
+  if (!target) {
+    return false
+  }
+
+  let fileId: string | null = null
+
+  if ('documentId' in target) {
     const document = await readOwnedDocumentLink(db, userId, target.documentId)
 
     if (document?.isGoogleDerived) {
       return true
     }
+
+    fileId = document?.fileId ?? null
+  } else if ('fileId' in target) {
+    fileId = target.fileId
   }
 
-  const fileId = await readSaveFileId(db, userId, callInput)
   const info = fileId
     ? await readOwnedFileInfo(db, userId, fileId, false)
     : null

@@ -5,6 +5,7 @@ import {
   isGoogleToolName,
 } from '#shared/utils/google-tool-approvals'
 import type { GoogleService } from '#shared/utils/google-tool-catalog'
+import { CODE_EXECUTION_TOOL_NAME } from '#shared/utils/code-execution'
 import { getGoogleToolsUnavailableReason } from '#shared/utils/google-tools-availability'
 import type { GoogleToolsUnavailableReason } from '#shared/utils/google-tools-availability'
 import { isGoogleToolsWithheldReason } from '#shared/utils/google-tools-withheld'
@@ -57,10 +58,11 @@ function blockedGoogleEntriesOnly(google: GoogleSendTools): GoogleSendTools {
 
 /**
  * The candidates without every Google tool whose result keeps Run code off
- * (`googleToolWithholdsRunCode`): the writes that return nothing and
- * `drive_list_picked` stay. A withheld tool keeps no entry, except a Blocked
- * one (`blockedGoogleEntriesOnly`), so a replayed approval of it is denied
- * instead of running a tool the send does not declare.
+ * (`googleToolWithholdsRunCode`): the writes that return nothing,
+ * `drive_list_picked` and `drive_read_file` stay. A withheld tool keeps no
+ * entry, except a Blocked one (`blockedGoogleEntriesOnly`), so a replayed
+ * approval of it is denied instead of running a tool the send does not
+ * declare.
  */
 function withoutRunCodeReads(google: GoogleSendTools): GoogleSendTools {
   return {
@@ -162,6 +164,19 @@ export function hasUnremovableProviderTool(input: {
 }
 
 /**
+ * Whether the send declares the provider's Run code tool
+ * (`CODE_EXECUTION_TOOL_NAME` as a provider tool), as opposed to any other
+ * provider tool such as web search.
+ */
+export function declaresRunCode(tools: ToolSet | undefined): boolean {
+  const declared = tools?.[CODE_EXECUTION_TOOL_NAME] as
+    | { type?: unknown }
+    | undefined
+
+  return declared?.type === 'provider'
+}
+
+/**
  * What `getGoogleSendTools` decided: the tools to register and, when there
  * were candidates but none is offered for a reason the user can act on, the
  * reason code the chat shows. No reason for a user without candidates and
@@ -206,17 +221,21 @@ function withheldFor(
  * candidate. When candidates exist and the send withholds them for the
  * unremovable provider tool or the recipient, the decision carries the
  * reason code (`withheldReason`) so the chat can say why. In a chat that
- * holds Google data such a tool can only be Run code on direct Anthropic
- * (search is withheld before), which a Google read cannot take out of the
- * later steps, so only the Google tools that return no content and
- * `drive_list_picked` are offered there (`withoutRunCodeReads`), with no
- * reason code: Run code stays off after a Google tool read either way.
+ * holds Google data, when the send declares Run code on direct Anthropic
+ * (`runCodeDeclared`), which a Google read cannot take out of the later
+ * steps, only the Google tools whose result keeps Run code on are offered
+ * (`withoutRunCodeReads`). No withheld reason fits that case (the
+ * `provider_tool_not_removable` text asks for a Google file the chat already
+ * holds), so it is logged only. Another provider tool (web search) does not
+ * narrow the tools: in a flagged chat the send withholds search before its
+ * first step.
  */
 export async function getGoogleSendTools(input: {
   plan: GoogleSendPlan
   mayReceiveGoogleData: () => Promise<boolean>
   holdsGoogleData?: boolean
   providerToolsStayCallable?: boolean
+  runCodeDeclared?: boolean
   toolCallingAllowed?: boolean
   logger: LoggerLike
 }): Promise<GoogleSendToolsDecision> {
@@ -252,7 +271,11 @@ export async function getGoogleSendTools(input: {
     return withheldFor(reason, input.logger)
   }
 
-  if (facts.providerToolsStayCallable && facts.holdsGoogleData) {
+  if (
+    facts.providerToolsStayCallable
+    && facts.holdsGoogleData
+    && input.runCodeDeclared === true
+  ) {
     const offered = withoutRunCodeReads(input.plan.candidates)
 
     if (

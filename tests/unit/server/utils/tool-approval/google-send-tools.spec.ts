@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { getGoogleSendTools } from '~~/server/utils/tool-approval/google-send-tools'
+import type { ToolSet } from 'ai'
+import {
+  declaresRunCode,
+  getGoogleSendTools,
+} from '~~/server/utils/tool-approval/google-send-tools'
 
 type Reason = 'provider_tool_not_removable'
   | 'model_may_not_receive_google_data'
@@ -14,6 +18,7 @@ interface Outcome {
 function legacyOutcome(facts: {
   toolCallingAllowed: boolean | undefined
   providerToolsStayCallable: boolean
+  runCodeDeclared: boolean
   holdsGoogleData: boolean
   recipientAllowed: boolean
 }): Outcome {
@@ -37,7 +42,11 @@ function legacyOutcome(facts: {
     }
   }
 
-  if (facts.providerToolsStayCallable && facts.holdsGoogleData) {
+  if (
+    facts.providerToolsStayCallable
+    && facts.holdsGoogleData
+    && facts.runCodeDeclared
+  ) {
     return { offered: false, reason: null, guardCalled: true }
   }
 
@@ -61,37 +70,42 @@ describe('getGoogleSendTools against the order it had before the shared '
 
   for (const toolCallingAllowed of toolCallingValues) {
     for (const providerToolsStayCallable of booleans) {
-      for (const holdsGoogleData of booleans) {
-        for (const recipientAllowed of booleans) {
-          const label = `toolCalling=${String(toolCallingAllowed)} `
-            + `providerTool=${providerToolsStayCallable} `
-            + `holds=${holdsGoogleData} recipientAllowed=${recipientAllowed}`
+      for (const runCodeDeclared of booleans) {
+        for (const holdsGoogleData of booleans) {
+          for (const recipientAllowed of booleans) {
+            const label = `toolCalling=${String(toolCallingAllowed)} `
+              + `providerTool=${providerToolsStayCallable} `
+              + `runCode=${runCodeDeclared} `
+              + `holds=${holdsGoogleData} recipientAllowed=${recipientAllowed}`
 
-          it(`answers like before for ${label}`, async () => {
-            const mayReceiveGoogleData = vi.fn(async () => recipientAllowed)
-            const decision = await getGoogleSendTools({
-              plan: plan(),
-              mayReceiveGoogleData,
-              holdsGoogleData,
-              providerToolsStayCallable,
-              ...(toolCallingAllowed === undefined
-                ? {}
-                : { toolCallingAllowed }),
-              logger: { set: vi.fn(), warn: vi.fn() },
-            })
-            const expected = legacyOutcome({
-              toolCallingAllowed,
-              providerToolsStayCallable,
-              holdsGoogleData,
-              recipientAllowed,
-            })
+            it(`answers like before for ${label}`, async () => {
+              const mayReceiveGoogleData = vi.fn(async () => recipientAllowed)
+              const decision = await getGoogleSendTools({
+                plan: plan(),
+                mayReceiveGoogleData,
+                holdsGoogleData,
+                providerToolsStayCallable,
+                runCodeDeclared,
+                ...(toolCallingAllowed === undefined
+                  ? {}
+                  : { toolCallingAllowed }),
+                logger: { set: vi.fn(), warn: vi.fn() },
+              })
+              const expected = legacyOutcome({
+                toolCallingAllowed,
+                providerToolsStayCallable,
+                runCodeDeclared,
+                holdsGoogleData,
+                recipientAllowed,
+              })
 
-            expect(Object.keys(decision.tools).length > 0)
-              .toBe(expected.offered)
-            expect(decision.withheldReason).toBe(expected.reason)
-            expect(mayReceiveGoogleData.mock.calls.length > 0)
-              .toBe(expected.guardCalled)
-          })
+              expect(Object.keys(decision.tools).length > 0)
+                .toBe(expected.offered)
+              expect(decision.withheldReason).toBe(expected.reason)
+              expect(mayReceiveGoogleData.mock.calls.length > 0)
+                .toBe(expected.guardCalled)
+            })
+          }
         }
       }
     }
@@ -164,14 +178,15 @@ describe('getGoogleSendTools with Run code declared on direct Anthropic in a '
     }
   }
 
-  it('offers only the tools that return no content and the picked list, '
-    + 'with no withheld note', async () => {
+  it('offers only the tools that return no content and the picked list and '
+    + 'read, with no withheld note', async () => {
     const logger = { set: vi.fn(), warn: vi.fn() }
     const decision = await getGoogleSendTools({
       plan: fullPlan(),
       mayReceiveGoogleData: async () => true,
       holdsGoogleData: true,
       providerToolsStayCallable: true,
+      runCodeDeclared: true,
       logger,
     })
 
@@ -179,6 +194,7 @@ describe('getGoogleSendTools with Run code declared on direct Anthropic in a '
       'google__calendar_create_event',
       'google__drive_create_file',
       'google__drive_list_picked',
+      'google__drive_read_file',
       'google__drive_save_file',
       'google__gmail_create_draft',
     ])
@@ -197,6 +213,7 @@ describe('getGoogleSendTools with Run code declared on direct Anthropic in a '
       mayReceiveGoogleData: async () => true,
       holdsGoogleData: true,
       providerToolsStayCallable: true,
+      runCodeDeclared: true,
       logger: { set: vi.fn(), warn: vi.fn() },
     })
     const entryNames = [...decision.entries.keys()]
@@ -208,8 +225,27 @@ describe('getGoogleSendTools with Run code declared on direct Anthropic in a '
       'google__gmail_search_blocked',
     ]))
     expect(entryNames).not.toContain('google__gmail_search')
-    expect(entryNames).not.toContain('google__drive_read_file')
+    expect(entryNames).toContain('google__drive_read_file')
+    expect(entryNames).not.toContain('google__drive_search')
     expect(entryNames).not.toContain('google__calendar_free_busy')
+  })
+
+  it('offers every Google tool when the provider tool that stays callable is '
+    + 'not Run code, such as web search', async () => {
+    const logger = { set: vi.fn(), warn: vi.fn() }
+    const decision = await getGoogleSendTools({
+      plan: fullPlan(),
+      mayReceiveGoogleData: async () => true,
+      holdsGoogleData: true,
+      providerToolsStayCallable: true,
+      runCodeDeclared: false,
+      logger,
+    })
+
+    expect(Object.keys(decision.tools).sort())
+      .toEqual([...offeredNames].sort())
+    expect(decision.withheldReason).toBeNull()
+    expect(logger.set).not.toHaveBeenCalled()
   })
 
   it('offers every Google tool when no provider tool stays callable, as in '
@@ -255,10 +291,26 @@ describe('getGoogleSendTools with Run code declared on direct Anthropic in a '
       mayReceiveGoogleData: async () => true,
       holdsGoogleData: true,
       providerToolsStayCallable: true,
+      runCodeDeclared: true,
       logger,
     })
 
     expect(Object.keys(decision.tools)).toEqual(['google__drive_save_file'])
     expect(logger.set).not.toHaveBeenCalled()
+  })
+})
+
+describe('declaresRunCode', () => {
+  it('is true only for the provider Run code tool', () => {
+    expect(declaresRunCode({
+      code_execution: { type: 'provider' },
+    } as unknown as ToolSet)).toBe(true)
+    expect(declaresRunCode({
+      web_search_preview: { type: 'provider' },
+    } as unknown as ToolSet)).toBe(false)
+    expect(declaresRunCode({
+      code_execution: { execute: vi.fn() },
+    } as unknown as ToolSet)).toBe(false)
+    expect(declaresRunCode(undefined)).toBe(false)
   })
 })

@@ -38,6 +38,7 @@ import {
 } from '#shared/utils/google-sheets'
 import type { DriveSheetsFallback } from '#shared/utils/google-sheets'
 import {
+  OFFICE_UPLOAD_MAX_BYTES,
   WORKBOOK_MAP_TEXT_VERSION,
 } from '#shared/utils/office-files'
 import type { OfficeFormat } from '#shared/utils/office-files'
@@ -128,6 +129,7 @@ interface ItemContext {
 }
 
 const SPREADSHEET_MIME_TYPE = 'application/vnd.google-apps.spreadsheet'
+const OFFICE_ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04]
 const CSV_MEDIA_TYPE = 'text/csv'
 
 interface SheetsFallbackInfo {
@@ -229,6 +231,8 @@ async function planCopy(
   }
 }
 
+type ReuseKind = 'any' | 'text' | 'office' | 'map' | 'csv'
+
 function isCopyNewerThanEdit(createdAt: Date, modifiedTime: Date): boolean {
   const editSecond = Math.floor(modifiedTime.getTime() / 1000)
 
@@ -236,7 +240,7 @@ function isCopyNewerThanEdit(createdAt: Date, modifiedTime: Date): boolean {
 }
 
 function buildReuseKindConditions(
-  kind: 'any' | 'office' | 'map' | 'csv',
+  kind: ReuseKind,
   mediaType?: string,
 ): SQL[] {
   if (kind === 'office' && mediaType) {
@@ -252,6 +256,17 @@ function buildReuseKindConditions(
 
   if (kind === 'csv') {
     return [eq(schema.files.type, CSV_MEDIA_TYPE)]
+  }
+
+  const textChoice = kind === 'text' && mediaType
+    ? GOOGLE_DRIVE_TEXT_EXPORTS[mediaType]
+    : undefined
+
+  if (textChoice) {
+    return [inArray(schema.files.type, [
+      textChoice.mimeType,
+      ...(textChoice.fallback ? [textChoice.fallback.mimeType] : []),
+    ])]
   }
 
   return []
@@ -270,15 +285,19 @@ function buildReuseKindConditions(
  * again as an Office file; `map` the workbook map of a Sheet (Markdown with
  * the workbook map text version); `csv` the older first-tab CSV. The map and
  * the CSV are looked up only when the Office export is not possible, and a
- * CSV copy is reused only when the map cannot be read either. `any` is the
+ * CSV copy is reused only when the map cannot be read either. `text` is the
  * text copy of a Doc or Slides file made when the Office export is not
- * possible. A partial map has no `external_modified_at` and never matches
- * (see `copySpreadsheetAsMap`).
+ * possible: only the media types of that file's text export choice
+ * (`GOOGLE_DRIVE_TEXT_EXPORTS`, Markdown or its plain-text fallback for a
+ * Doc), never an Office copy. `any` is a file that is not Google-native (a
+ * PDF, an image, an uploaded Office file), whose copy keeps its own type. A
+ * partial map has no `external_modified_at` and never matches (see
+ * `copySpreadsheetAsMap`).
  */
 async function findReusableCopy(
   context: ItemContext,
   metadata: DriveFileMetadata,
-  kind: 'any' | 'office' | 'map' | 'csv' = 'any',
+  kind: ReuseKind = 'any',
   mediaType?: string,
 ): Promise<DriveImportedFile | null> {
   if (!metadata.modifiedTime) {
@@ -289,7 +308,14 @@ async function findReusableCopy(
     return null
   }
 
-  const kindConditions = buildReuseKindConditions(kind, mediaType)
+  if (kind === 'text' && !GOOGLE_DRIVE_TEXT_EXPORTS[metadata.mimeType]) {
+    return null
+  }
+
+  const kindConditions = buildReuseKindConditions(
+    kind,
+    kind === 'text' ? metadata.mimeType : mediaType,
+  )
 
   const rows = await context.input.db
     .select({
@@ -539,6 +565,29 @@ async function isOfficeExportAllowed(context: ItemContext): Promise<boolean> {
   return enabled
 }
 
+/**
+ * A fixed code for why an Office export failed the structural check, for the
+ * log: never the check's own text, which names the format and the part.
+ */
+function classifyOfficeExportRejection(
+  exception: unknown,
+  bytes: Uint8Array,
+): string {
+  if ((exception as { status?: unknown } | null)?.status !== 400) {
+    return 'error'
+  }
+
+  if (bytes.byteLength > OFFICE_UPLOAD_MAX_BYTES) {
+    return 'too_large'
+  }
+
+  const isZip = OFFICE_ZIP_SIGNATURE.every((byte, index) => {
+    return bytes[index] === byte
+  })
+
+  return isZip ? 'structure' : 'not_zip'
+}
+
 function logOfficeExportFallback(context: ItemContext, reason: string) {
   context.officeFallbackLog?.push(reason)
 }
@@ -548,10 +597,12 @@ function logOfficeExportFallback(context: ItemContext, reason: string) {
  * copy is reused; otherwise the file is exported as .xlsx, .docx or .pptx and
  * stored like an uploaded Office file, so the text the model reads is
  * extracted by the same path. Only an export that is not possible falls back
- * to the text copies (the export is larger than Google or this request
- * allows, Google refuses the format, or the bytes are not a valid Office
- * file). Anything a text copy would hit too (no access, no storage, a
- * missing file, a rate limit) is the result of the item, not a fallback.
+ * to the text copies (the export is larger than Google, this request or the
+ * storage left allows, Google refuses the format, or the bytes are not a
+ * valid Office file): a text copy is much smaller, so it decides the storage
+ * left on its own. Anything a text copy would hit too (no access, no storage
+ * left at all, a missing file, a rate limit) is the result of the item, not
+ * a fallback.
  */
 async function copyOfficeExport(
   context: ItemContext,
@@ -598,9 +649,7 @@ async function copyOfficeExport(
       throw exception
     }
 
-    return remainingBytes < maxBytes
-      ? { result: failed(item.id, 'storage_full') }
-      : { fallbackReason: 'export_too_large' }
+    return { fallbackReason: 'export_too_large' }
   }
 
   if (!exported.ok) {
@@ -633,8 +682,12 @@ async function copyOfficeExport(
 
   try {
     assertOfficeUploadBytes(fileName, choice.officeFormat, exported.bytes)
-  } catch {
-    return { fallbackReason: 'export_invalid' }
+  } catch (exception) {
+    return {
+      fallbackReason: `export_invalid:${
+        classifyOfficeExportRejection(exception, exported.bytes)
+      }`,
+    }
   }
 
   const stored = await persistFile({
@@ -663,6 +716,14 @@ async function copyOfficeExport(
       },
     },
   }
+}
+
+function reuseKindOf(plan: CopyPlan, isSpreadsheet: boolean): ReuseKind {
+  if (isSpreadsheet) {
+    return 'csv'
+  }
+
+  return plan.exportChoice ? 'text' : 'any'
 }
 
 async function copyFromMetadata(
@@ -701,7 +762,7 @@ async function copyFromMetadata(
   const reusable = await findReusableCopy(
     context,
     metadata,
-    isSpreadsheet ? 'csv' : 'any',
+    reuseKindOf(plan, isSpreadsheet),
   )
   const notice = copyNotice(plan, fallback)
 

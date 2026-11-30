@@ -117,6 +117,7 @@ export type DriveSaveFailureCode
     | 'document_not_ready'
     | 'drive_copy'
     | 'not_convertible'
+    | 'convert_external_content'
     | 'next_to_not_found'
     | 'too_large'
     | 'empty'
@@ -139,6 +140,7 @@ export const GOOGLE_DRIVE_SAVE_FAILURE_STATUS: Readonly<
   document_not_ready: 409,
   drive_copy: 409,
   not_convertible: 400,
+  convert_external_content: 400,
   next_to_not_found: 404,
   too_large: 413,
   empty: 400,
@@ -170,6 +172,9 @@ export const GOOGLE_DRIVE_SAVE_FAILURE_MESSAGES: Readonly<
   not_convertible: 'Only an .xlsx, .docx or .pptx file can be converted '
     + 'into a Google Sheet, Doc or Slides file. Save this file again without '
     + 'convert.',
+  convert_external_content: 'This file has formulas or links that fetch '
+    + 'content from the internet, so Besidka will not turn it into a Google '
+    + 'file. Save it without convert, or remove them first.',
   next_to_not_found: 'nextTo must be the file_id of a Google Drive file the '
     + 'user picked, as google__drive_list_picked returns it. Save again '
     + 'without nextTo to put the file in My Drive.',

@@ -389,7 +389,7 @@ the one place the chat route assembles Google tools, with entries built by
 | Besidka read after `google` taint | Its existing rules | As before | As before |
 | Native write after `google` taint | Ask (`untrusted-output`, rule 2) | Allow once | Nothing (artifact and document writes now count `google` taint too) |
 | Memory write (`memory_write`, `memory_forget`) after `google` taint | Denied (`google-data`, rule 15), in every mode: no card, no Allow once, no Always allow, no "Ran without asking" marker; the model gets one short instruction that names the cause, says nothing was saved or removed, and says not to call `memory_write` or `memory_forget` again in this chat | None | Nothing: rule 12 (Always allow for `memory_write`) does not apply while the send holds `google` taint, and the denial comes before rule 2 |
-| Run code (provider code execution) | Offered in a chat whose Google content is only Drive copies the user attached (BES-519). Not offered once a Google tool returned content in the chat (`chatHoldsGoogleToolContent`); withheld from the steps after such a Google tool is cleared to run in the same send (`googleToolContent` in the approval state). `drive_list_picked` does not count | None | Nothing yet: a user setting for the tool-read case follows in BES-519 step 3 |
+| Run code (provider code execution) | Offered in a chat whose Google content is only Drive copies the user attached (BES-519). Not offered once a Google tool returned content in the chat (`chatHoldsGoogleToolContent`); withheld from the steps after such a Google tool is cleared to run in the same send (`googleToolContent` in the approval state). `drive_list_picked` and `drive_read_file` do not count | None | Nothing yet: a user setting for the tool-read case follows in BES-519 step 3 |
 
 The final order inside `resolveToolApproval`: rule 0 (invalid, Blocked),
 rule 11 (Google tools), rule 10 (consent gate), the native rules (1, 15, 12,
@@ -443,10 +443,11 @@ came from:
 - Once a Google tool returned content in the chat, Run code is not offered
   (`withholdCodeExecutionForGoogleToolContent` over
   `chatHoldsGoogleToolContent`: a stored static `tool-google__*` result with
-  content whose tool `googleToolWithholdsRunCode`; Gmail, Drive search, read,
-  read found file and list folder, Calendar reads). `drive_list_picked` does
-  not count: it only names the copies the user attached. `drive_read_file`
-  counts, although it reads a picked file. A marked artifact or document
+  content whose tool `googleToolWithholdsRunCode`; Gmail, Drive search,
+  read found file and list folder, Calendar reads). `drive_list_picked` and
+  `drive_read_file` do not count: they only name and read the copies the
+  user picked or attached (Besidka's `drive.file` copies, the same content as
+  the attachments). A marked artifact or document
   (`holdsMarkedOrigin`) does not count either: it may come from attached
   copies, and a stored tool read keeps its own tool part, which the check
   finds. The check reads the chat's messages and, on a resume, the paused
@@ -455,7 +456,17 @@ came from:
   replies quote it, a marked file from another chat attached here) no
   longer keeps Run code off; a branch copies the parts, so it is covered. A
   Drive save of a Google-derived file (`taintsRun`) taints the send but
-  brings no content back, so it keeps Run code.
+  brings no content back, so it keeps Run code. A Besidka read of marked
+  files or artifacts (`read_file`, `list_files`, `get_artifact`,
+  `list_artifacts`: `isGoogleContentBesidkaRead`, the handlers that take
+  `googleContent`) cleared to run while the send holds `google` taint sets
+  `googleToolContent` (`bringsGoogleToolContent` in `recordRun`): it runs
+  with Google content allowed and can return marked content from another
+  chat (Besidka tools never read the current chat). Other Besidka reads
+  (`get_chat` replaces a flagged chat's text with a notice), Besidka writes
+  and attached files with `google_derived_at` do not. On direct Anthropic
+  this cannot take Run code out of the rest of that send (the declarations
+  stay); there it only keeps the flag for a pause.
   A user setting for this case follows in BES-519 step 3; until then nothing
   lifts it.
 - Within one send, a Google tool of that kind that is cleared to run sets
@@ -468,12 +479,15 @@ came from:
   history without them), so the step guard cannot remove Run code there. In
   a chat that holds Google data and declares Run code on direct Anthropic,
   `getGoogleSendTools` therefore offers only the Google tools that return no
-  content and `drive_list_picked` (`withoutRunCodeReads`; Gmail, Drive and
-  Calendar reads, `drive_read_file` included, are not offered, logged as
-  `googleTools: 'run-code-reads-withheld'`, with no withheld note), so no
-  Google read can feed a code run in the same send. Revert: drop the
-  `providerToolsStayCallable && holdsGoogleData` branch in
-  `getGoogleSendTools`. The composer's "+" menu still lists those reads as
+  content, `drive_list_picked` and `drive_read_file` (`withoutRunCodeReads`;
+  Gmail, Calendar and the own-client Drive reads are not offered, logged as
+  `googleTools: 'run-code-reads-withheld'`, with no withheld note: the
+  `provider_tool_not_removable` text asks for a Google file the chat already
+  holds), so no such Google read can feed a code run in the same send. The
+  branch applies only when Run code itself is declared (`declaresRunCode`),
+  not for another provider tool such as web search. Revert: drop the
+  `providerToolsStayCallable && holdsGoogleData && runCodeDeclared` branch
+  in `getGoogleSendTools`. The composer's "+" menu still lists those reads as
   available in that case.
 
 **Taint and the chat flag.** A Google call that runs records `google` taint
@@ -579,6 +593,15 @@ share, MCP, web search and model-recipient gaps):
   read: closed for flagged chats by not offering content reads next to Run
   code (see Run code above); a reply that called Run code before the chat
   came to hold Google data still keeps its declaration on a resume.
+- Deleting or regenerating the message that holds a Google read turns Run
+  code back on (`chatHoldsGoogleToolContent` reads the stored parts), while
+  the sticky chat flag still withholds web search, memory writes, connector
+  egress and the rest. A stored Besidka read that returned marked content
+  from another chat keeps Run code off only for the rest of its own send.
+- Each manual Refresh of an unchanged Google file whose Office export always
+  falls back (for example a Doc over Google's 10 MB export limit) makes one
+  export call: the copy is a text copy, so `refreshOne` sees an Office
+  upgrade to try every time.
 - A user with more than 200 chats, or an id the index lost to its bound or
   a write race, keeps a stashed body until the 24 hour TTL.
 - A pending record with an unknown access or remember option still reads
@@ -2340,18 +2363,42 @@ target type to the multipart metadata (`application/vnd.google-apps.`
 `spreadsheet`, `document` or `presentation`, the Office bytes stay the file
 part), so Drive makes a Google Sheet, Doc or Slides file, and the Drive name
 drops the Office extension (`stripOfficeExtension`). Any other type answers
-`not_convertible` (400) with no claim and no call to Google. `nextTo` is the
+`not_convertible` (400) with no claim and no call to Google. After the bytes
+are read and before any upload, a converting save runs
+`checkOfficeConvertContent` (`server/utils/google/drive-convert-check.ts`):
+it reads the ZIP with `OFFICE_UPLOAD_ZIP_LIMITS`, inflates only the parts it
+scans through `fflate`'s streaming `Inflate` with the declared size as a cap
+and streams them through a small XML scanner (comments, processing
+instructions and CDATA handled, tags and formulas over 64K characters fail
+closed). It refuses with `convert_external_content` (400, `invalid_input` in
+the tool-call log, the claim released) when a spreadsheet formula (cell
+`<f>`, conditional or validation formulas, defined names in
+`xl/workbook.xml`) calls IMAGE, IMPORTXML, IMPORTHTML, IMPORTDATA,
+IMPORTFEED or IMPORTRANGE, when the package has `xl/externalLinks/` parts,
+or when any `.rels` part, in any of the three formats, has a
+`TargetMode="External"` relationship whose type does not end in
+`/hyperlink` (an image, an OLE object, an attached template, a frame). A
+package it cannot check answers `not_convertible`. A save without
+`convert` is not checked. `nextTo` is the
 Besidka file id of one of the user's Google copies (a `files` row of this
 user with `external_source = 'google'` and a Drive `external_id`; anything
 else answers `next_to_not_found`, 404, before the claim and the token). After
 the bytes are read, one `fetchDriveFileParents` call (`fields=parents,driveId`)
-reads the original: exactly one parent and no `driveId` puts `parents` in the
-metadata; an unreadable original, no or several parents, or a shared drive
-leaves it out (never a write into a shared drive). When the upload with a
-parent is refused as `no_access` (403 or 404, for example a folder the
-`drive.file` client was never granted), the save uploads once more without
-it, and the answer says `placedNextTo: false` with "Saved to My Drive, not
-next to the original, because Besidka cannot write to that folder." Quota,
+reads the original: exactly one parent and no `driveId` names the folder; an
+unreadable original, no or several parents, or a shared drive leaves it out.
+Then one `fetchDriveFolderAccess` call (`fields=ownedByMe,shared,driveId,`
+`capabilities(canAddChildren)`, `server/utils/google/drive.ts`) reads the
+folder, and only a folder that is readable, `ownedByMe: true`, not
+`shared`, with no `driveId` and `canAddChildren: true` goes into `parents`
+(logged as `folderRead: 'refused'` or `'shared_or_not_own'` otherwise), so
+the save never writes into a shared folder or a shared drive, as the
+Privacy Policy says. When the upload with a parent is still refused as
+`no_access` (403 or 404), the save uploads once more without it. Every
+fallback answers `placedNextTo: false` with "Saved to My Drive, not next to
+the original, because that folder is shared or not yours." On Besidka's
+`drive.file` client the folder is most likely not readable (the app was
+never granted it), so `nextTo` probably always lands in My Drive there; NOT
+VERIFIED against the live API. Quota,
 rate-limit and reauthorize failures are not retried. The one-save rule is
 unchanged: a row with a Drive copy answers `alreadySaved` (with `converted`
 and `placedNextTo` false, nothing applied), so a changed version is a new
@@ -2362,6 +2409,22 @@ pending across the deploy is denied as changed). The approval text names the
 conversion and the folder choice. Not verified against the live Drive API:
 whether `drive.file` can read `parents` of a picked file and what status
 Google answers for an ungranted parent folder (the retry covers 403 and 404).
+
+**Run code files and the save (BES-519 preview run).** A file Run code makes
+is stored only at the end of a step, and on OpenAI only when the reply cites
+it (`container_file_citation`), so the model cannot save it to Drive in the
+same reply; a model that tried saved an older file with a similar name from
+another chat instead. The fix is guidance only, no stream change: the Run
+code instruction (`CODE_EXECUTION_INSTRUCTION`,
+`server/utils/code-execution/send.ts`) says a file reaches the user only when
+the reply links it by its sandbox path, that it is stored after the reply
+ends, and to point the user to Save to Google Drive on the file or a next
+message; the save's description says a file Run code made in this reply
+cannot be saved until the reply has ended, never to save a different or older
+file in its place, and to find an earlier one by its exact name with
+`besidka__list_files` (newest first). The description changed again, so the
+save's definition hash changes once more, with the same effect as above (only
+an approval pending across the deploy is denied as changed).
 
 ### 13.2 When the tools are offered
 

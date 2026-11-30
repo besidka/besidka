@@ -13,7 +13,14 @@ import {
 } from '#shared/utils/google-drive-tools'
 import { GOOGLE_TOOL_OUTPUT_MAX_BYTES } from '#shared/utils/google-tool-approvals'
 import { OFFICE_MEDIA_TYPES } from '#shared/utils/office-files'
-import { googleOfficeExports } from '../../fixtures/google/office-exports'
+import {
+  googleOfficeExportBytes,
+  googleOfficeExports,
+} from '../../fixtures/google/office-exports'
+import {
+  worksheetXml,
+  xlsxPackage,
+} from '../../fixtures/documents/extract/builders'
 import {
   createMemoryExtractionTestDb,
   seedUser,
@@ -333,6 +340,7 @@ describe('Google Drive tools', () => {
     name?: string
     type?: string
     text?: string
+    bytes?: Uint8Array
     size?: number
     externalId?: string | null
     modifiedTime?: string
@@ -343,7 +351,8 @@ describe('Google Drive tools', () => {
   } = {}): Promise<{ id: string, storageKey: string }> {
     const storageKey = input.storageKey
       ?? `key-${Math.random().toString(36).slice(2)}`
-    const bytes = new TextEncoder().encode(input.text ?? '# Plan\n\nBody')
+    const bytes = input.bytes
+      ?? new TextEncoder().encode(input.text ?? '# Plan\n\nBody')
 
     objects.set(storageKey, bytes)
 
@@ -683,6 +692,7 @@ describe('Google Drive tools', () => {
       + 'that stays callable after a read, in a chat without Google data',
     async () => {
       const {
+        declaresRunCode,
         getGoogleSendTools,
         hasUnremovableProviderTool,
         planGoogleSendTools,
@@ -710,6 +720,7 @@ describe('Google Drive tools', () => {
             isAnthropicRoute: input.isAnthropicRoute,
             tools: input.tools,
           }),
+          runCodeDeclared: declaresRunCode(input.tools),
           logger: { set: vi.fn() },
         })
 
@@ -725,18 +736,25 @@ describe('Google Drive tools', () => {
         isAnthropicRoute: true,
         tools: { code_execution: { type: 'provider' } } as never,
         holdsGoogleData: true,
-      })).toBe(2)
+      })).toBe(3)
+      expect(await decide({
+        isAnthropicRoute: true,
+        tools: webSearch,
+        holdsGoogleData: true,
+      })).toBe(3)
 
       const withRunCode = await getGoogleSendTools({
         plan,
         mayReceiveGoogleData: async () => true,
         holdsGoogleData: true,
         providerToolsStayCallable: true,
+        runCodeDeclared: true,
         logger: { set: vi.fn() },
       })
 
       expect(Object.keys(withRunCode.tools).sort()).toEqual([
         'google__drive_list_picked',
+        'google__drive_read_file',
         'google__drive_save_file',
       ])
     })
@@ -1512,9 +1530,21 @@ describe('Google Drive tools', () => {
           { fileId: copy.id },
         ))
 
-        expect(message).toContain('could not be read here')
-        expect(message).toContain('Add, Google Drive')
+        expect(message).toContain('could not be read yet')
+        expect(message).toContain('attach the file again')
+        expect(message).not.toContain('+ menu')
       })
+
+      it('says the text is not ready while its extraction is pending',
+        async () => {
+          const copy = await seedOfficeCopy({ textStatus: 'pending' })
+          const message = await rejectionOf(runTool(
+            GOOGLE_DRIVE_READ_TOOL_NAME,
+            { fileId: copy.id },
+          ))
+
+          expect(message).toContain('could not be read yet')
+        })
     })
 
     it('frames the name in a not-text answer', async () => {
@@ -2152,6 +2182,77 @@ describe('Google Drive tools', () => {
         expect(drive.fetch).not.toHaveBeenCalled()
       })
 
+    it('tells the model to wait for a Run code file and never to save '
+      + 'another file in its place', async () => {
+      const { tools } = await buildTools()
+      const description = (tools[GOOGLE_DRIVE_SAVE_TOOL_NAME] as {
+        description: string
+      }).description
+
+      expect(description).toContain('can be saved only after the reply has '
+        + 'ended')
+      expect(description).toContain('Never save a different or older file')
+      expect(description).toContain('besidka__list_files (newest first)')
+      expect(description.length).toBeLessThanOrEqual(1100)
+    })
+
+    it('refuses malformed ids as not found with no query', async () => {
+      const file = await seedFile({ externalId: null })
+      const { entries } = await buildTools()
+      const save = entries.get(GOOGLE_DRIVE_SAVE_TOOL_NAME)!
+      const select = vi.spyOn(testDb.db, 'select')
+      const malformed = ['garbage', 'skl0', 'skl-4', 'sklabc', 'skl1.5']
+
+      for (const id of malformed) {
+        expect(await rejectionOf(
+          runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { fileId: id }),
+        )).toContain('not found')
+        expect(await rejectionOf(
+          runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { documentId: id }),
+        )).toContain('not found')
+        expect(await rejectionOf(
+          runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { fileId: file.id, nextTo: id }),
+        )).toContain('nextTo must be the file_id')
+        expect(await save.taintsRun!({ fileId: id })).toBe(false)
+        expect(await save.describe!({ documentId: id })).toBeNull()
+      }
+
+      const queries = select.mock.calls.length
+
+      select.mockRestore()
+
+      expect(queries).toBe(malformed.length)
+      expect(drive.fetch).not.toHaveBeenCalled()
+      expect(mocks.tokenCalls).toBe(0)
+    })
+
+    it('reads a document once per hook, the file it names once more',
+      async () => {
+        const derived = await seedFile({
+          externalId: null,
+          name: 'Budget.xlsx',
+          isGoogleDerived: true,
+        })
+        const document = await seedDocument({ fileId: derived.id })
+        const { entries } = await buildTools()
+        const save = entries.get(GOOGLE_DRIVE_SAVE_TOOL_NAME)!
+        const select = vi.spyOn(testDb.db, 'select')
+
+        expect(await save.taintsRun!({ documentId: document.id })).toBe(true)
+
+        const afterTaint = select.mock.calls.length
+
+        expect(await save.describe!({ documentId: document.id }))
+          .toContain('Save "Budget.xlsx"')
+
+        const afterDescribe = select.mock.calls.length
+
+        select.mockRestore()
+
+        expect(afterTaint).toBe(2)
+        expect(afterDescribe - afterTaint).toBe(2)
+      })
+
     it('refuses a call with both ids or with neither, before Google',
       async () => {
         const file = await seedFile({ externalId: null })
@@ -2265,6 +2366,7 @@ describe('Google Drive tools', () => {
         const file = await seedFile({
           name: 'Budget.xlsx',
           type: XLSX_TYPE,
+          bytes: googleOfficeExportBytes('xlsx'),
           externalId: null,
         })
         const output = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
@@ -2293,6 +2395,7 @@ describe('Google Drive tools', () => {
         const file = await seedFile({
           name: 'Notes.docx',
           type: DOCX_TYPE,
+          bytes: googleOfficeExportBytes('docx'),
           externalId: null,
         })
 
@@ -2342,6 +2445,73 @@ describe('Google Drive tools', () => {
         expect(row!.driveCopyId).toBeNull()
       })
 
+      it('refuses a spreadsheet whose formulas fetch from the internet, '
+        + 'records a refusal and keeps no claim', async () => {
+        const fetching = xlsxPackage([{
+          name: 'Budget',
+          xml: worksheetXml('<row r="1"><c r="A1"><f>IMPORTXML('
+            + '"https://example.com","//a")</f></c></row>'),
+        }])
+        const file = await seedFile({
+          name: 'Budget.xlsx',
+          type: XLSX_TYPE,
+          bytes: fetching,
+          externalId: null,
+        })
+        const {
+          createGoogleToolCallLog,
+        } = await import('~~/server/utils/google/tool-call-log')
+        const callLog = createGoogleToolCallLog({ set: () => undefined })
+        const tools = callLog.wrap((await buildTools()).tools) as unknown as
+          ToolMap
+        const message = await rejectionOf(
+          tools[GOOGLE_DRIVE_SAVE_TOOL_NAME]!.execute(
+            { fileId: file.id, convert: true },
+            { toolCallId: 'call-1' },
+          ),
+        )
+        const [row] = await testDb.db.select().from(schema.files)
+          .where(eq(schema.files.id, file.id))
+
+        expect(message).toBe('This file has formulas or links that fetch '
+          + 'content from the internet, so Besidka will not turn it into a '
+          + 'Google file. Save it without convert, or remove them first.')
+        expect(callLog.outcomeOf('call-1')).toMatchObject({
+          outcome: 'invalid_input',
+          code: 'convert_external_content',
+        })
+        expect(drive.uploads).toEqual([])
+        expect(row!.driveCopyId).toBeNull()
+        expect(mocks.logged).toContainEqual({
+          attributes: {
+            googleDriveSave: { convertCheck: 'external_content' },
+          },
+        })
+
+        const output = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: file.id,
+        })
+
+        expect(output).toMatchObject({ saved: true, converted: false })
+        expect(drive.uploads).toHaveLength(1)
+      })
+
+      it('refuses to convert an Office file it cannot read', async () => {
+        const file = await seedFile({
+          name: 'Budget.xlsx',
+          type: XLSX_TYPE,
+          text: 'not a zip',
+          externalId: null,
+        })
+        const message = await rejectionOf(runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: file.id,
+          convert: true,
+        }))
+
+        expect(message).toContain('Only an .xlsx, .docx or .pptx file')
+        expect(drive.uploads).toEqual([])
+      })
+
       it('answers an already saved file with its link and applies nothing',
         async () => {
           const file = await seedFile({
@@ -2366,25 +2536,42 @@ describe('Google Drive tools', () => {
     })
 
     describe('nextTo', () => {
+      const OWN_FOLDER = {
+        ownedByMe: true,
+        shared: false,
+        capabilities: { canAddChildren: true },
+      }
+      const NOT_YOURS = 'Saved to My Drive, not next to the original, '
+        + 'because that folder is shared or not yours.'
+
       async function seedOriginalAndOutput(
         metadata: Record<string, unknown>,
         extra: Partial<FakeDriveFile> = {},
+        folder: Record<string, unknown> = {},
       ) {
         useDrive({
           [DOC_ID]: {
             metadata: { ...metadataOf(DOC_ID, MODIFIED), ...metadata },
             ...extra,
           },
+          [FOLDER_ID]: { metadata: { ...OWN_FOLDER, ...folder } },
         })
 
         const original = await seedFile({ externalId: DOC_ID })
         const output = await seedFile({
           name: 'Budget.xlsx',
           type: XLSX_TYPE,
+          bytes: googleOfficeExportBytes('xlsx'),
           externalId: null,
         })
 
         return { original, output }
+      }
+
+      function folderReads() {
+        return drive.fetch.mock.calls.filter((call) => {
+          return String(call[0]).includes(`/drive/v3/files/${FOLDER_ID}`)
+        })
       }
 
       function parentReads() {
@@ -2405,6 +2592,12 @@ describe('Google Drive tools', () => {
         expect(parentReads()).toHaveLength(1)
         expect(String(parentReads()[0]![0])).toContain(
           `fields=${encodeURIComponent('parents,driveId')}`,
+        )
+        expect(folderReads()).toHaveLength(1)
+        expect(String(folderReads()[0]![0])).toContain(
+          `fields=${encodeURIComponent(
+            'ownedByMe,shared,driveId,capabilities(canAddChildren)',
+          )}`,
         )
         expect(drive.uploads).toHaveLength(1)
         expect(drive.uploads[0]!.body).toContain(
@@ -2458,10 +2651,60 @@ describe('Google Drive tools', () => {
         expect(drive.uploads[1]!.body).not.toContain('parents')
         expect(row!.driveCopyId).toBe(NEW_DRIVE_ID)
         expect(result).toMatchObject({ saved: true, placedNextTo: false })
-        expect(result.message).toContain(
-          'Saved to My Drive, not next to the original, because Besidka '
-          + 'cannot write to that folder.',
+        expect(result.message).toContain(NOT_YOURS)
+      })
+
+      it.each([
+        ['shared with other people', { shared: true }],
+        ['owned by someone else', { ownedByMe: false }],
+        ['on a shared drive', { driveId: SHARED_DRIVE_ID }],
+        ['closed to new files', { capabilities: { canAddChildren: false } }],
+        ['silent about its owner', { ownedByMe: undefined }],
+      ])('saves to My Drive when the folder is %s', async (_label, folder) => {
+        const { original, output } = await seedOriginalAndOutput(
+          { parents: [FOLDER_ID] },
+          {},
+          folder,
         )
+        const result = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: original.id,
+        })
+
+        expect(folderReads()).toHaveLength(1)
+        expect(drive.uploads).toHaveLength(1)
+        expect(drive.uploads[0]!.body).not.toContain('parents')
+        expect(result).toMatchObject({ saved: true, placedNextTo: false })
+        expect(result.message).toContain(NOT_YOURS)
+        expect(mocks.logged).toContainEqual({
+          attributes: { googleDriveSave: { folderRead: 'shared_or_not_own' } },
+        })
+      })
+
+      it('saves to My Drive when the folder cannot be read', async () => {
+        const { original, output } = await seedOriginalAndOutput({
+          parents: [FOLDER_ID],
+        })
+
+        useDrive({
+          [DOC_ID]: {
+            metadata: { ...metadataOf(DOC_ID, MODIFIED), parents: [FOLDER_ID] },
+          },
+        })
+
+        const result = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+          fileId: output.id,
+          nextTo: original.id,
+        })
+
+        expect(drive.uploads).toHaveLength(1)
+        expect(drive.uploads[0]!.body).not.toContain('parents')
+        expect(result).toMatchObject({ saved: true, placedNextTo: false })
+        expect(mocks.logged).toContainEqual({
+          attributes: {
+            googleDriveSave: { folderRead: 'refused', status: 404 },
+          },
+        })
       })
 
       it('does not retry a refusal that is not about the folder', async () => {

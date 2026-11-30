@@ -192,6 +192,64 @@ export async function fetchDriveFileParents(
   }
 }
 
+export type DriveFolderAccessResult
+  = | {
+    ok: true
+    ownedByMe: boolean | null
+    shared: boolean | null
+    driveId: string | null
+    canAddChildren: boolean | null
+  }
+  | { ok: false, status: number, reason: string | null }
+
+function readBoolean(value: unknown): boolean | null {
+  return typeof value === 'boolean' ? value : null
+}
+
+/**
+ * `files.get` of a folder with only who owns it, whether it is shared, its
+ * shared drive and whether the caller may add files to it: what a save
+ * needs to decide whether it may write next to an original.
+ */
+export async function fetchDriveFolderAccess(
+  folderId: string,
+  context: DriveRequestContext,
+): Promise<DriveFolderAccessResult> {
+  assertSafeIds(folderId, context.resourceKey)
+
+  const url = `${DRIVE_FILES_URL}/${folderId}?supportsAllDrives=true`
+    + `&fields=${encodeURIComponent(
+      'ownedByMe,shared,driveId,capabilities(canAddChildren)',
+    )}`
+  const response = await googleFetchJson(
+    url,
+    { method: 'GET', headers: buildHeaders(folderId, context) },
+    toFetchOptions(context),
+  )
+
+  if (!response.ok || !response.body) {
+    return {
+      ok: false,
+      status: response.status,
+      reason: readReason(response.body),
+    }
+  }
+
+  const { ownedByMe, shared, driveId, capabilities } = response.body
+  const canAddChildren = typeof capabilities === 'object'
+    && capabilities !== null
+    ? readBoolean((capabilities as Record<string, unknown>).canAddChildren)
+    : null
+
+  return {
+    ok: true,
+    ownedByMe: readBoolean(ownedByMe),
+    shared: readBoolean(shared),
+    driveId: typeof driveId === 'string' && driveId ? driveId : null,
+    canAddChildren,
+  }
+}
+
 /**
  * `files.export` of a Google-native file. Google caps exports at 10 MB;
  * `maxBytes` is enforced while the body streams in.

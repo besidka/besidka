@@ -1352,7 +1352,7 @@ you pick", "Tools the model uses", "Where Google data goes", "Chats that hold
 Google data", "What Besidka never does in your Google account", "Running
 code", "Office files you attach" and the Running code transfer paragraph.
 Records: Art. 30 row 34, M14 and the code execution paragraph of section 6.1;
-DPIA 3.17, risk rows 64, 103 and 105, new rows 113 and 114, item 25; the help
+DPIA 3.17, risk rows 64, 103 and 105, new row 113, item 25; the help
 page `docs/help/google-data.md`.
 
 - **What changed.** Google Docs, Sheets and Slides are copied as .docx, .xlsx
@@ -1375,10 +1375,12 @@ page `docs/help/google-data.md`.
   else shared can steer the model into writing code in the sandbox. Anthropic
   says its sandbox is offline; OpenAI and Google do not state it; Besidka
   never turns network on where it can choose.
-- **A gap the text states (DPIA row 114).** A file saved next to its original
-  goes into that folder without a check of whether it is shared, so it takes
-  the folder's sharing. The policy line "never writes into a shared folder"
-  now carries this exception. Checking the folder is an open owner decision.
+- **No exception to "never writes into a shared folder".** A file saved next
+  to its original goes into that folder only when Drive says the user owns
+  it, it is not shared, not on a shared drive and open to new files; the save
+  reads the folder before the write and otherwise uses My Drive. A first
+  draft stated an exception for this placement (DPIA row 114); it was removed
+  with the check, so the published line stands as before.
 - **Not verified against the code or the provider.** Whether the Save to Google
   Drive button offers the conversion (only the route takes `convert`); the
   OpenAI and Google sandbox network status.

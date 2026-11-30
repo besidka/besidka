@@ -178,6 +178,16 @@ describe('buildCodeExecutionInstruction', () => {
     expect(buildCodeExecutionInstruction()).toBe(CODE_EXECUTION_INSTRUCTION)
   })
 
+  it('says a file reaches the user only through a link and cannot be saved '
+    + 'to Drive in the same reply', async () => {
+    const { CODE_EXECUTION_INSTRUCTION } = await loadSend()
+
+    expect(CODE_EXECUTION_INSTRUCTION).toContain('only when your reply links')
+    expect(CODE_EXECUTION_INSTRUCTION).toContain('sandbox:/mnt/data/<name>')
+    expect(CODE_EXECUTION_INSTRUCTION).toContain('stored after the reply ends')
+    expect(CODE_EXECUTION_INSTRUCTION).toContain('Save to Google Drive')
+  })
+
   it('names the attached files and tells the model to read them, not retype them', async () => {
     const { buildCodeExecutionInstruction } = await loadSend()
     const instruction = buildCodeExecutionInstruction([

@@ -12,7 +12,12 @@ import {
 } from '#shared/utils/google-drive-tools'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { loadOfficeText } from '~~/server/utils/files/office-text'
+import {
+  ensureOfficeTextState,
+  loadOfficeText,
+} from '~~/server/utils/files/office-text'
+import type { OfficeTextState } from '~~/server/utils/files/office-text'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { importDriveFiles } from '~~/server/utils/google/drive-import'
 import type { GoogleTokenSpec } from '~~/server/utils/google/tokens'
 
@@ -70,9 +75,12 @@ export type PickedDriveRead
   | { status: 'not_picked' }
   | { status: 'failed', code: DriveImportFailureCode, message: string }
 
-const OFFICE_TEXT_FAILURE_TEXT = 'The text of this file could not be '
-  + 'read here (it could not be extracted, or it is too large). Ask the '
-  + 'user to attach it to a message from the + menu: Add, Google Drive.'
+const OFFICE_TEXT_NOT_READY_TEXT = 'The text of this file could not be '
+  + 'read yet. Try again in a moment, or ask the user to attach the file '
+  + 'again.'
+
+const OFFICE_TEXT_TOO_LARGE_TEXT = 'The text of this file is too large to '
+  + 'read here. Tell the user to open the file in Google Drive.'
 
 const OFFICE_NO_TEXT_FAILURE_TEXT = 'This file has no text to read (it may '
   + 'hold only images or charts).'
@@ -208,23 +216,52 @@ type StoredTextRead
     | { status: 'missing' }
     | { status: 'failed', message: string }
 
+async function readOfficeTextState(
+  row: PickedRow,
+  logger: LoggerLike,
+): Promise<OfficeTextState | null> {
+  try {
+    return await ensureOfficeTextState(row, logger)
+  } catch (exception) {
+    logger.set({
+      attributes: {
+        googleDriveTools: {
+          officeTextState: 'failed',
+          ...exceptionSummary(exception),
+        },
+      },
+    })
+
+    return null
+  }
+}
+
+/**
+ * The extracted text of an Office copy. The status that decides the answer
+ * is the one after the lazy extraction ran (`ensureOfficeTextState`), not
+ * the row's stored one: a copy whose text is not extracted yet is extracted
+ * here first.
+ */
 async function readOfficeText(
   row: PickedRow,
   logger: LoggerLike,
 ): Promise<StoredTextRead> {
-  const loaded = await loadOfficeText(row, logger)
+  const state = await readOfficeTextState(row, logger)
+
+  if (state?.textStatus === 'empty') {
+    return { status: 'failed', message: OFFICE_NO_TEXT_FAILURE_TEXT }
+  }
+
+  const loaded = state?.textStatus === 'ready'
+    ? await loadOfficeText({ ...row, ...state }, logger)
+    : null
 
   if (!loaded) {
-    return {
-      status: 'failed',
-      message: row.textStatus === 'empty'
-        ? OFFICE_NO_TEXT_FAILURE_TEXT
-        : OFFICE_TEXT_FAILURE_TEXT,
-    }
+    return { status: 'failed', message: OFFICE_TEXT_NOT_READY_TEXT }
   }
 
   if (loaded.textBytes > GOOGLE_DRIVE_READ_SOURCE_MAX_BYTES) {
-    return { status: 'failed', message: OFFICE_TEXT_FAILURE_TEXT }
+    return { status: 'failed', message: OFFICE_TEXT_TOO_LARGE_TEXT }
   }
 
   return { status: 'ok', text: loaded.text }

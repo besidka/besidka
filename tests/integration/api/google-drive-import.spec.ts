@@ -910,7 +910,7 @@ describe('POST /api/v1/google/drive/files', () => {
         expect(mocks.logged).toContainEqual({
           attributes: {
             googleDrive: expect.objectContaining({
-              officeExportFallback: ['export_invalid'],
+              officeExportFallback: ['export_invalid:not_zip'],
             }),
           },
         })
@@ -927,19 +927,93 @@ describe('POST /api/v1/google/drive/files', () => {
       expect(drive.ofKind('export')).toHaveLength(0)
     })
 
-    it('does not fall back when the Office export hits the storage cap',
+    it('falls back to the smaller text copy when the Office export is over '
+      + 'the storage left', async () => {
+      const bytes = googleOfficeExports()[DOCX_TYPE]!
+
+      mocks.maxStorageBytes = bytes.byteLength - 1
+      mocks.usedBytes = 0
+
+      expect(await importOne(DOC_ID)).toMatchObject({
+        status: 'imported',
+        file: { name: `${SECRET_NAME}.md`, type: 'text/markdown' },
+      })
+      expect(drive.ofKind('officeExport')).toHaveLength(1)
+      expect(drive.ofKind('export')).toHaveLength(1)
+      expect(await fileRows()).toHaveLength(1)
+      expect(mocks.logged).toContainEqual({
+        attributes: {
+          googleDrive: expect.objectContaining({
+            officeExportFallback: ['export_too_large'],
+          }),
+        },
+      })
+    })
+
+    it('answers storage_full when the text copy does not fit either',
       async () => {
         const bytes = googleOfficeExports()[DOCX_TYPE]!
 
-        mocks.maxStorageBytes = bytes.byteLength - 1
+        mocks.maxStorageBytes = 4
         mocks.usedBytes = 0
 
+        expect(bytes.byteLength).toBeGreaterThan(4)
         expect(await importOne(DOC_ID)).toMatchObject({
           status: 'failed',
           code: 'storage_full',
         })
-        expect(drive.ofKind('export')).toHaveLength(0)
         expect(await fileRows()).toHaveLength(0)
+      })
+
+    it('logs a fixed code when the export is a damaged Office file',
+      async () => {
+        const zipStart = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0])
+
+        useDrive({
+          [DOC_ID]: {
+            ...standardFiles()[DOC_ID]!,
+            exports: {
+              [DOCX_TYPE]: zipStart,
+              'text/markdown': '# Plan\n\nBody',
+            },
+          },
+        })
+
+        expect(await importOne(DOC_ID)).toMatchObject({
+          status: 'imported',
+          file: { type: 'text/markdown' },
+        })
+        expect(mocks.logged).toContainEqual({
+          attributes: {
+            googleDrive: expect.objectContaining({
+              officeExportFallback: ['export_invalid:structure'],
+            }),
+          },
+        })
+      })
+
+    it('reuses only a text copy for the text fallback, never an Office copy',
+      async () => {
+        const first = await importOne(DOC_ID)
+
+        expect(first.file.type).toBe(DOCX_TYPE)
+
+        mocks.flags.delete('files.office')
+
+        const second = await importOne(DOC_ID)
+
+        expect(second).toMatchObject({
+          status: 'imported',
+          file: { type: 'text/markdown' },
+        })
+        expect(second.file.id).not.toBe(first.file.id)
+
+        const third = await importOne(DOC_ID)
+
+        expect(third).toMatchObject({
+          status: 'reused',
+          file: { id: second.file.id, type: 'text/markdown' },
+        })
       })
 
     it('does not fall back when Besidka has no access to the file',

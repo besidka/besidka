@@ -363,6 +363,7 @@ describe('POST /api/v1/google/drive/files/refresh', () => {
     mocks.logged = []
     mocks.tokenCalls = 0
     mocks.usedBytes = 0
+    mocks.maxStorageBytes = 100 * 1024 * 1024
     stored = []
     testDb = createMemoryExtractionTestDb()
     kv = createFakeConnectorKv()
@@ -598,6 +599,44 @@ describe('POST /api/v1/google/drive/files/refresh', () => {
           { id: copy.file.id, status: 'up_to_date' },
         ])
         expect(await fileRows()).toHaveLength(1)
+      })
+
+      it('makes one Office export call on each refresh of an unchanged Doc '
+        + 'whose Office export always falls back', async () => {
+        const copy = await importCopy(DOC_ID)
+
+        useDrive(officeDoc({
+          [DOCX_TYPE]: { status: 403, reason: 'exportSizeLimitExceeded' },
+          'text/markdown': '# Plan\n\nBody',
+        }))
+
+        await refresh([copy.file.id])
+        await refresh([copy.file.id])
+
+        expect(drive.ofKind('officeExport')).toHaveLength(2)
+        expect(drive.ofKind('export')).toHaveLength(0)
+        expect(await fileRows()).toHaveLength(1)
+      })
+
+      it('copies a changed Doc as text when its .docx is over the storage '
+        + 'left', async () => {
+        useDrive(officeDoc())
+
+        const copy = await importCopy(DOC_ID)
+        const docxBytes = googleOfficeExports()[DOCX_TYPE]!
+
+        editInDrive(DOC_ID, SECOND_EDIT)
+        mocks.usedBytes = copy.file.size
+        mocks.maxStorageBytes = copy.file.size + docxBytes.byteLength - 1
+
+        const [result] = await refresh([copy.file.id])
+
+        expect(result).toMatchObject({
+          status: 'updated',
+          file: { type: 'text/markdown' },
+        })
+        expect(drive.ofKind('officeExport')).toHaveLength(2)
+        expect(drive.ofKind('export')).toHaveLength(1)
       })
     })
 

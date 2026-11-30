@@ -678,7 +678,12 @@ describe('Gmail and Drive search tools on the owner\'s own client', () => {
         expect(await register({
           providerToolsStayCallable: true,
           holdsGoogleData: true,
+          runCodeDeclared: true,
         })).toBe(1)
+        expect(await register({
+          providerToolsStayCallable: true,
+          holdsGoogleData: true,
+        })).toBe(5)
         expect(await register({
           mayReceiveGoogleData: async () => false,
         })).toBe(0)
@@ -687,6 +692,7 @@ describe('Gmail and Drive search tools on the owner\'s own client', () => {
           plan,
           mayReceiveGoogleData: async () => true,
           providerToolsStayCallable: true,
+          runCodeDeclared: true,
           holdsGoogleData: true,
           logger: { set: vi.fn() },
         })

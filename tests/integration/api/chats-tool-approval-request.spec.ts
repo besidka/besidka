@@ -2540,8 +2540,8 @@ describe('tool approval requests in the chat send', () => {
       })
 
       it('declares Run code in a chat that holds only an attached Google '
-        + 'copy, and offers only the Google tools that return no content '
-        + 'and the picked-file list', async () => {
+        + 'copy, and offers the picked-file list and read and the save',
+      async () => {
         await useRealDriveTools()
 
         mocks.chatGoogleDataAt = new Date('2026-11-29T09:00:00Z')
@@ -2555,9 +2555,9 @@ describe('tool approval requests in the chat send', () => {
         expect(offered).toEqual(expect.arrayContaining([
           'code_execution',
           'google__drive_list_picked',
+          'google__drive_read_file',
           'google__drive_save_file',
         ]))
-        expect(offered).not.toContain('google__drive_read_file')
         expect(offered).not.toContain('web_search')
       })
 

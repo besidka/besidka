@@ -15,6 +15,8 @@ import {
   createSendToolApproval,
   presetApprovalTaint,
 } from '~~/server/utils/tool-approval/send'
+import type { SendToolEntry } from '~~/server/utils/tool-approval/send'
+import { TOOL_APPROVAL_BESIDKA_READ_SOURCE } from '#shared/utils/tool-approval-policy'
 import {
   createApprovalState,
   deserializeApprovalState,
@@ -97,6 +99,42 @@ function presetState(input: {
   return state
 }
 
+const BESIDKA_READ = 'besidka__list_files'
+const BESIDKA_WRITE = 'besidka__create_file'
+const BESIDKA_LIST_CHATS = 'besidka__list_chats'
+
+function besidkaEntry(
+  toolName: string,
+  access: 'read' | 'write',
+): SendToolEntry {
+  return {
+    descriptor: {
+      family: 'besidka',
+      access,
+      toolName,
+      definitionHash: HASH,
+      destructiveHint: false,
+    },
+    summary: `Besidka wants to run ${toolName}`,
+    permissionMode: 'allow',
+    taint: 'besidka',
+    readSource: TOOL_APPROVAL_BESIDKA_READ_SOURCE,
+    connector: null,
+  }
+}
+
+function besidkaApprovalFor(state: ApprovalState) {
+  const approval = createSendToolApproval({ state })
+
+  approval.registerTools(PROVIDER_TOOLS, new Map([
+    [BESIDKA_READ, besidkaEntry(BESIDKA_READ, 'read')],
+    [BESIDKA_WRITE, besidkaEntry(BESIDKA_WRITE, 'write')],
+    [BESIDKA_LIST_CHATS, besidkaEntry(BESIDKA_LIST_CHATS, 'read')],
+  ]))
+
+  return approval
+}
+
 function approvalFor(state: ApprovalState, toolNames: string[]) {
   const approval = createSendToolApproval({ state })
 
@@ -110,9 +148,10 @@ function approvalFor(state: ApprovalState, toolNames: string[]) {
 }
 
 describe('googleToolWithholdsRunCode', () => {
-  it('lets the picked-file list and the tools without content keep Run '
-    + 'code', () => {
+  it('lets the picked-file list and read and the tools without content keep '
+    + 'Run code', () => {
     expect(googleToolWithholdsRunCode(LIST_PICKED)).toBe(false)
+    expect(googleToolWithholdsRunCode(READ_PICKED)).toBe(false)
     expect(googleToolWithholdsRunCode(SAVE_FILE)).toBe(false)
     expect(googleToolWithholdsRunCode('google__gmail_create_draft'))
       .toBe(false)
@@ -120,10 +159,8 @@ describe('googleToolWithholdsRunCode', () => {
       .toBe(false)
   })
 
-  it('withholds Run code after every content read, the picked-file read '
-    + 'included', () => {
+  it('withholds Run code after every own-client content read', () => {
     for (const toolName of [
-      READ_PICKED,
       GMAIL_SEARCH,
       GMAIL_READ,
       CALENDAR_LIST,
@@ -141,6 +178,8 @@ describe('googleToolWithholdsRunCode', () => {
     expect(googleToolWithholdsRunCode('google__docs_lookup')).toBe(true)
     expect(googleToolWithholdsRunCode('google__Drive_List_Picked'))
       .toBe(true)
+    expect(googleToolWithholdsRunCode('google__Drive_Read_File'))
+      .toBe(true)
     expect(googleToolWithholdsRunCode(undefined)).toBe(true)
   })
 })
@@ -152,13 +191,25 @@ describe('chatHoldsGoogleToolContent', () => {
     expect(chatHoldsGoogleToolContent()).toBe(false)
   })
 
-  it('is true after a Gmail or Drive read returned content', () => {
-    for (const toolName of [GMAIL_READ, READ_PICKED, CALENDAR_LIST]) {
-      expect(chatHoldsGoogleToolContent([
-        attachedCopyMessage(),
-        { parts: [{ type: 'text', text: 'Done.' }, toolPart(toolName)] },
-      ])).toBe(true)
-    }
+  it('is true after a Gmail, Drive search or Calendar read returned content',
+    () => {
+      for (const toolName of [
+        GMAIL_READ,
+        'google__drive_read_found_file',
+        CALENDAR_LIST,
+      ]) {
+        expect(chatHoldsGoogleToolContent([
+          attachedCopyMessage(),
+          { parts: [{ type: 'text', text: 'Done.' }, toolPart(toolName)] },
+        ])).toBe(true)
+      }
+    })
+
+  it('is false for a picked-file read, which reads the attached copy', () => {
+    const messages = [{ parts: [toolPart(READ_PICKED)] }]
+
+    expect(chatHoldsGoogleToolContent(messages)).toBe(false)
+    expect(chatHoldsGoogleData({ messages })).toBe(true)
   })
 
   it('is false for a search that found nothing', () => {
@@ -266,16 +317,75 @@ describe('the send step guard for Run code (BES-519)', () => {
       .toContain('code_execution')
   })
 
-  it('withholds Run code after the picked-file read, which counts', () => {
+  it('keeps Run code after the picked-file read, which still taints the '
+    + 'send', () => {
     const state = createApprovalState()
     const approval = approvalFor(state, [READ_PICKED])
 
-    approval.toolApproval({
+    expect(approval.toolApproval({
       toolCall: { toolCallId: 'call-1', toolName: READ_PICKED, input: {} },
-    })
+    })).toBe('not-applicable')
+    expect(state.taint.has('google')).toBe(true)
+    expect(state.googleToolContent).toBe(false)
+    expect(approval.listWithheldProviderTools(PROVIDER_TOOLS))
+      .toEqual(['web_search', 'web_search_brave'])
+  })
 
+  it('withholds Run code after a Besidka read cleared to run while the send '
+    + 'holds google taint', () => {
+    const state = presetState({ holdsGoogleData: true })
+    const approval = besidkaApprovalFor(state)
+
+    expect(approval.toolApproval({
+      toolCall: { toolCallId: 'call-1', toolName: BESIDKA_READ, input: {} },
+    })).toBe('not-applicable')
+    expect(state.googleToolContent).toBe(true)
     expect(approval.listWithheldProviderTools(PROVIDER_TOOLS))
       .toContain('code_execution')
+  })
+
+  it('keeps Run code after a Besidka read that leaves Google content out, '
+    + 'under google taint', () => {
+    const state = presetState({ holdsGoogleData: true })
+    const approval = besidkaApprovalFor(state)
+
+    expect(approval.toolApproval({
+      toolCall: { toolCallId: 'call-1', toolName: BESIDKA_LIST_CHATS, input: {} },
+    })).toBe('not-applicable')
+    expect(state.googleToolContent).toBe(false)
+    expect(approval.listWithheldProviderTools(PROVIDER_TOOLS))
+      .not.toContain('code_execution')
+  })
+
+  it('keeps Run code after a Besidka read without google taint', () => {
+    const state = createApprovalState()
+    const approval = besidkaApprovalFor(state)
+
+    expect(approval.toolApproval({
+      toolCall: { toolCallId: 'call-1', toolName: BESIDKA_READ, input: {} },
+    })).toBe('not-applicable')
+    expect(state.googleToolContent).toBe(false)
+    expect(approval.listWithheldProviderTools(PROVIDER_TOOLS))
+      .not.toContain('code_execution')
+  })
+
+  it('keeps Run code after an approved Besidka write replays under google '
+    + 'taint', () => {
+    const state = presetState({ holdsGoogleData: true })
+    const approval = besidkaApprovalFor(state)
+
+    approval.markApprovedByUser({
+      toolCallId: 'call-1',
+      toolName: BESIDKA_WRITE,
+      input: {},
+    })
+
+    expect(approval.toolApproval({
+      toolCall: { toolCallId: 'call-1', toolName: BESIDKA_WRITE, input: {} },
+    })).toBe('not-applicable')
+    expect(state.googleToolContent).toBe(false)
+    expect(approval.listWithheldProviderTools(PROVIDER_TOOLS))
+      .not.toContain('code_execution')
   })
 
   it('keeps Run code after the picked-file list, which still taints the '

@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { OFFICE_MEDIA_TYPES } from '#shared/utils/office-files'
+import { googleOfficeExportBytes } from '../../fixtures/google/office-exports'
+import {
+  worksheetXml,
+  xlsxPackage,
+} from '../../fixtures/documents/extract/builders'
 import * as schema from '~~/server/db/schema'
 import {
   createMemoryExtractionTestDb,
@@ -111,10 +116,11 @@ describe('POST /api/v1/google/drive/saved-files', () => {
     driveCopyId?: string | null
     name?: string
     type?: string
+    bytes?: Uint8Array
   } = {}) {
     const storageKey = input.storageKey
       ?? `key-${Math.random().toString(36).slice(2)}`
-    const bytes = new TextEncoder().encode('# Report')
+    const bytes = input.bytes ?? new TextEncoder().encode('# Report')
 
     objects.set(storageKey, bytes)
 
@@ -246,6 +252,7 @@ describe('POST /api/v1/google/drive/saved-files', () => {
     const file = await seedFile({
       name: 'Budget.xlsx',
       type: OFFICE_MEDIA_TYPES.xlsx,
+      bytes: googleOfficeExportBytes('xlsx'),
     })
     const result = await save({ storageKey: file.storageKey, convert: true })
     const body = Buffer.from(
@@ -260,6 +267,29 @@ describe('POST /api/v1/google/drive/saved-files', () => {
     expect(body).toContain(
       '{"name":"Budget","mimeType":"application/vnd.google-apps.spreadsheet"}',
     )
+  })
+
+  it('answers 400 for convert on a spreadsheet that fetches from the '
+    + 'internet, with no call to Google', async () => {
+    const file = await seedFile({
+      name: 'Budget.xlsx',
+      type: OFFICE_MEDIA_TYPES.xlsx,
+      bytes: xlsxPackage([{
+        name: 'Budget',
+        xml: worksheetXml('<row r="1"><c r="A1"><f>IMAGE('
+          + '"https://example.com/a.png")</f></c></row>'),
+      }]),
+    })
+    const failure = await failureOf(save({
+      storageKey: file.storageKey,
+      convert: true,
+    }))
+    const [row] = await testDb.db.select().from(schema.files)
+      .where(eq(schema.files.id, file.id))
+
+    expect(failure.status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(row!.driveCopyId).toBeNull()
   })
 
   it('answers 400 for convert on a file that is not an Office file',

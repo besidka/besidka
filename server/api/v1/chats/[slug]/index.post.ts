@@ -518,6 +518,7 @@ import {
   withholdCodeExecutionForGoogleToolContent,
 } from '~~/server/utils/tool-approval/google'
 import {
+  declaresRunCode,
   getGoogleSendTools,
   hasUnremovableProviderTool,
   planGoogleSendTools,
@@ -2788,6 +2789,7 @@ export default defineEventHandler(async (event) => {
         isAnthropicRoute,
         tools: parsedTools.tools,
       }),
+      runCodeDeclared: declaresRunCode(parsedTools.tools),
       mayReceiveGoogleData: async () => {
         const decision = await decideGoogleDataGuard({
           db,

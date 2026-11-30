@@ -152,3 +152,20 @@ describe('createDriveFile', () => {
       .toMatchObject({ status: 502 })
   })
 })
+
+describe('isDecodableBesidkaId with the real public id decoder', () => {
+  it('accepts an encoded id and refuses malformed ones without throwing',
+    async () => {
+      const { encodePublicId } = await import('~~/server/utils/custom-db-types')
+      const { isDecodableBesidkaId } = await import(
+        '~~/server/utils/google/drive-save'
+      )
+
+      expect(isDecodableBesidkaId(encodePublicId(42))).toBe(true)
+
+      for (const malformed of ['a-b', 'a_b', 'a b', '---', '', 'garbage']) {
+        expect(() => isDecodableBesidkaId(malformed)).not.toThrow()
+        expect(isDecodableBesidkaId(malformed)).toBe(false)
+      }
+    })
+})
