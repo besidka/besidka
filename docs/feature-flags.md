@@ -200,7 +200,7 @@ it: any user who has a flag through a grant, a role or a rollout sees its Labs
 toggle, and every bring-your-own route and every use of a bring-your-own token
 requires a verified email, the flag and its Labs opt-in on the server
 (`checkGoogleByoAccess` in `server/utils/google/byo-access.ts`); a flag grant
-without the opt-in does not reach it. Nothing opens by itself: the flags stay
+without the opt-in does not reach it. Nothing opened by itself until the release of 2026-11-30 (see "Released flags" above): the flags stayed
 `internal`, off by default, opt-in required. `NUXT_FEATURES_DISABLED=google.byo`
 refuses the whole chain for every user, admins included (`docs/google.md`,
 section 10.3). The `adminOnly` field and its handling in
