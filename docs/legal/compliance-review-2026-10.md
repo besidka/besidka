@@ -251,6 +251,15 @@ was found. Nothing a connector holds is hosted for the public, the registry copy
 is shown only to the signed-in user, and a connector result is not a share.
 Nothing changes in this section.
 
+**Skills (added 2026-11-30, S-7, BES-294).** No skill-specific DSA duty was
+found. A skill is text the user wrote or imported, stored privately for that
+user and shown only to them, so it is hosting at most (Art. 3(g)(iii)), not
+dissemination to the public, and Besidka does not review skills. A report about
+a skill, for example an imported skill that copies someone's text, goes through
+the voluntary notice route of the Terms ("Reporting illegal content" and
+"Copyright complaints"), like the Artifacts paragraph above. Nothing changes
+in the rest of this section.
+
 ### 3.2 AI Act Article 50
 
 - **Timing.** Art. 50 applies from 2 August 2026. Art. 50(2) (machine-readable
