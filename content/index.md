@@ -96,7 +96,7 @@ comparison:
         - $4.99/mo
         - $19.99/mo
         - $17–20/mo
-        - No public price
+        - Not listed by T3
     - label: Pay only for what you use
       values:
         - yes
@@ -235,7 +235,7 @@ comparison:
     - label: Interactive apps built in a chat
       values:
         - yes
-        - Sites need Plus or higher
+        - Sites need Plus or Pro
         - ChatGPT Sites
         - Canvas with app preview
         - Canvas with app preview
@@ -245,7 +245,7 @@ comparison:
       values:
         - yes
         - Not listed by OpenAI
-        - Excel only; others not listed
+        - Not listed by OpenAI
         - PDF, Word and Excel; PowerPoint only in Tasks
         - PDF, Word and Excel; PowerPoint only in Tasks
         - yes
@@ -255,8 +255,8 @@ comparison:
         - Opt-in, on your provider key
         - yes
         - yes
-        - Tasks only
-        - Tasks only
+        - Not listed by Google
+        - Not listed by Google
         - yes
         - Not listed by T3
     - label: Connect your own MCP servers
@@ -273,8 +273,8 @@ comparison:
         - Drive files you pick; Gmail and Calendar need your own Google client
         - Not listed by OpenAI
         - yes
-        - Connected apps
-        - Connected apps
+        - Yes, via Connected apps
+        - Yes, via Connected apps
         - yes
         - Not listed by T3
     - label: Skills loaded on demand
@@ -308,10 +308,14 @@ comparison:
       url: https://chatgpt.com/pricing
     - label: ChatGPT Free
       url: https://help.openai.com/en/articles/9275245-chatgpt-free-tier-faq
+    - label: ChatGPT images
+      url: https://help.openai.com/en/articles/11084440-images-in-chatgpt
     - label: ChatGPT uploads
       url: https://help.openai.com/en/articles/8555545-file-uploads-faq
     - label: ChatGPT sharing
       url: https://help.openai.com/en/articles/7925741-chatgpt-shared-links-faq
+    - label: ChatGPT chat history and branching
+      url: https://help.openai.com/en/articles/10056348-how-do-i-search-my-chat-history-in-chatgpt
     - label: ChatGPT memory
       url: https://help.openai.com/en/articles/8590148-memory-in-chatgpt
     - label: ChatGPT projects
@@ -324,6 +328,10 @@ comparison:
       url: https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt
     - label: ChatGPT Sites
       url: https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites
+    - label: ChatGPT release notes
+      url: https://help.openai.com/en/articles/6825453-chatgpt-release-notes
+    - label: ChatGPT Library
+      url: https://help.openai.com/en/articles/20001052-using-library-to-manage-files-in-chatgpt
     - label: ChatGPT Work files
       url: https://help.openai.com/en/articles/20001278-creating-and-editing-documents-spreadsheets-and-presentations-with-chatgpt-work
     - label: ChatGPT custom MCP servers
@@ -334,6 +342,8 @@ comparison:
       url: https://gemini.google/us/subscriptions/?hl=en
     - label: Gemini feature availability
       url: https://support.google.com/gemini/answer/16275805
+    - label: Gemini deep research
+      url: https://support.google.com/gemini/answer/15719111
     - label: Gemini models by plan
       url: https://support.google.com/gemini/answer/18648722
     - label: Gemini shared links
@@ -352,7 +362,7 @@ comparison:
       url: https://support.google.com/gemini/answer/16047321
     - label: Gemini file generation
       url: https://support.google.com/gemini/answer/17094507
-    - label: Gemini custom apps
+    - label: Gemini custom MCP apps
       url: https://support.google.com/gemini/answer/17209137
     - label: Gemini connected apps
       url: https://support.google.com/gemini/answer/15229592

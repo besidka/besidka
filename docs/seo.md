@@ -430,10 +430,11 @@ public key guides (see [Public key guides](#public-key-guides)).
 
 The `comparison` block in `content/index.md` names six third-party plans
 (ChatGPT Go, ChatGPT Plus, Google AI Plus, Google AI Pro, Claude Pro, T3 Chat)
-and states their prices and features. Every cell was re-checked against the
-vendors' own pricing pages and help-center articles on 2026-10-20 and
-`priceDate` is the ISO date `2026-10-20`, rendered as "Prices checked 20
-October 2026". Changes in that pass:
+and states their prices and features. Every cell was last re-checked against
+the vendors' own pricing pages and help-center articles on 2026-11-30, and
+`priceDate` is the ISO date `2026-11-30`, rendered as "Prices checked 30
+November 2026" (see the 2026-11-30 pass below; the T3 Chat details in the
+2026-10-21 bullets are superseded by it). The pass of 2026-10-20 changed:
 
 - **Sources are rendered.** The optional `comparison.sources` list
   (`label` and `url`) shows as a "Sources" line of links under the note, in
@@ -498,10 +499,11 @@ October 2026". Changes in that pass:
     read-only on 2026-11-17 and removes them on 2026-12-17 (Gemini skills
     help page), so the `Gemini Gems` source was dropped.
   - **T3 Chat** cells that rested on the signed-in settings pages could not be
-    re-checked: T3's public `/pricing` and home page answer a bot checkpoint
-    (HTTP 429) and no public page lists a price, image generation or which
-    models take your own key. The price cell says `No public price`, image
-    generation says `Not listed by T3`, and bring-your-own-keys says
+    re-checked: T3's public `/pricing` and home page answered a bot checkpoint
+    (HTTP 429), and none of its other public pages (FAQ, terms, privacy
+    policy) states a price, image generation or which models take your own
+    key. The price and image generation cells now say `Not listed by T3`, and
+    bring-your-own-keys says
     `Supported, limits not public` (the T3 FAQ confirms bringing your own
     API key). The two signed-in-only sources were removed. Re-check the column
     when T3 publishes a pricing page.
@@ -511,8 +513,9 @@ October 2026". Changes in that pass:
     the table keeps `no`. A page that says otherwise would change them.
   - **Cells left `Not listed by ...`** where the vendor pages conflict or do
     not name the plan: ChatGPT Go and Plus custom MCP servers (the help
-    article names Business, Enterprise and Edu), Office files on ChatGPT Go,
-    and ChatGPT skills (the help article says Business, Enterprise, Edu and
+    article names Business, Enterprise and Edu), Office files on ChatGPT Go
+    and Plus (the Work article mentions spreadsheets only), Google code
+    execution in chat (only Tasks is documented), and ChatGPT skills (the help article says Business, Enterprise, Edu and
     Healthcare, the plan table says Free, Go and Plus).
   - **Prose claims checked the same day:** ChatGPT Free's 3 uploads a day and
     "unlimited everyday text messages", limited image creation, the $5
