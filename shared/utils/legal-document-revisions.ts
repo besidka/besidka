@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '9ffdf95ccc08563a80adb56f049c9640a4b97295db1cebffda3dfcdb67ad8a5c',
+    hash: 'e0c152a60ef61d129b91020935f243d0ec5af8c60ae86373f25815d5648d60d8',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -107,14 +107,18 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'by the last bullet of 2026-12-google-connectors-skills. Office '
       + 'files you attach (text read by the document Worker, a stored text '
       + 'copy, text only to the provider) and the built-in commands /cost, '
-      + '/stats and /debug describe features already live, in existing '
-      + 'purposes and with no new recipient, so they are judged minor under '
-      + 'the checklist and are not named by a notice.'
-      + ' RELEASE TEXT SYNC (2026-11-30): the sentences saying connectors, Google and skills reach accounts step by step, starting with the owner and testers, are removed because those features are released to every account. Google and its own client are switched on in Labs. No processing changed; judged minor.'
-      + ' RELEASE TEXT SYNC, ARTIFACTS AND DOCUMENTS (2026-11-30): the sentences saying artifacts and documents are an experimental feature that reaches accounts step by step are removed because the flags are released. Public artifact links stay invite-only (artifacts.share is not released). The notices 2026-12-artifacts and 2026-12-code-and-documents still carry the effective date 2026-12-19 for the rules; this change is part of the draft owner decision to release those flags.',
+      + '/stats and /debug describe features whose code is shipped behind '
+      + 'flags, in existing purposes and with no new recipient or '
+      + 'retention beyond the file\'s own, so they are judged minor under '
+      + 'the checklist and are not named by a notice. REVIEW FLAG: the '
+      + 'summary of 2026-12-google-connectors-skills says the Besidka tools '
+      + '"read or change" data, while the text also covers deleting, public '
+      + 'artifact links and Always allow on them; whether the summary '
+      + 'understates them is the owner\'s decision.'
+      + ' RELEASE TEXT SYNC (2026-11-30): the sentences saying connectors, Google, skills, artifacts and documents reach accounts step by step, starting with the owner and testers, are removed because those flags are released to every account (owner decision, 2026-11-30). Google is described as switched on in Labs. Public artifact links stay invite-only (artifacts.share is not released). No processing, recipient or retention changed, a limit on availability is lifted: judged minor. The notices 2026-12-artifacts and 2026-12-code-and-documents still carry the effective date 2026-12-19 for the rules.',
   },
   'terms-of-use': {
-    hash: '93247700e30e8ac72ebe919aed091898c4a45c486f9df8ab105dccd6011e97c2',
+    hash: '1e9482044f59f20a182c23a3bd7718fcb74cb8b4b11949b325e67a07417ff2cb',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Contact: support@besidka.com for help with the app, with a link '
@@ -172,8 +176,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + '(your action, the link is your link, the model can be wrong) is '
       + 'described by the last bullet of 2026-12-google-connectors-skills; '
       + 'the built-in commands bullet (estimates only) is minor.'
-      + ' RELEASE TEXT SYNC (2026-11-30): the sentence saying the Google features reach accounts step by step, and the own client later, is replaced by \'You switch them on in Labs\'. No obligation changed; judged minor.'
-      + ' RELEASE TEXT SYNC, ARTIFACTS (2026-11-30): \'Artifacts are an experimental feature, and at first only accounts I invite can publish them\' becomes \'At first, only accounts I invite can publish them\', because publishing stays invite-only.',
+      + ' RELEASE TEXT SYNC (2026-11-30): the sentence saying the Google features reach accounts step by step, and the own client later, is replaced by \'You switch them on in Labs\', and \'Artifacts are an experimental feature, and at first only accounts I invite can publish them\' becomes \'At first, only accounts I invite can publish them\'. No obligation changed; judged minor.',
   },
   'cookie-policy': {
     hash: '33fa6f3d64c993f163861f1dfbb99eed15dba37b8d7e0888b1993d88094a81fa',

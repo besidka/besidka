@@ -100,6 +100,7 @@ is not a breach. Record it anyway (section 7).
 | Public or misconfigured R2 object or bucket (including the `artifacts/` and `documents/` prefixes) | Remove public access in Cloudflare R2, then delete or replace the object |
 | A provider API key leaked, and with it the files Besidka uploaded for code execution (planned, D-7; the Anthropic Files API is visible to every key in the workspace) | Tell the user to rotate the key at the provider (Besidka cannot rotate it) and, if the user wants, delete the key in Besidka. Besidka's per-turn deletion and the one-hour expiry on Anthropic uploads limit what sits there; check the user's Axiom `attributes.codeExecution` lines (ids and counts only) for how many files a turn used |
 | A generated document carries active content or is misused (planned, D-3, D-4) | Disable the `documents` flag in `/admin`, which stops new documents, then delete the affected files with the user's file delete path. The renderer Worker `besidka-doc-renderer` has no public route, so no Worker route needs closing |
+| A stolen session that set Besidka tools to Always allow, or that used them to delete, change or publish (Art. 30 record row 10e) | Follow 2.10: reset the tool permissions and the chat grants, revoke the public artifact links the tools made, and read the logs |
 | R2 `user-skills/` or `skills-staging/` exposed, or a stolen session that installed, imported or switched on a skill (row 10d of the Art. 30 record) | Follow 2.9: disable the user's skills, delete the copies in the user's Anthropic workspace where a key is held, then the session steps |
 | Google tokens or a user's own Google client secret leaked, or a stolen session that connected Google or switched Google tools on (row 34 of the Art. 30 record) | Follow 2.8: revoke every Google grant, delete the tokens and the stored own clients, tell the affected users, and notify Google |
 | Vulnerable or abused route, or a flood | Disable the route or block traffic (2.7) |
@@ -245,16 +246,26 @@ Google token and own client secret.
    `https://oauth2.googleapis.com/revoke`. It is a one-off admin task for
    every user who has a row; no script wraps it yet (same note as
    `docs/d1-restore-reconciliation.md`, "Google").
-2. **Then clear the stored tokens** for everyone, on `besidka-preview` and
-   then `besidka`, with the statement in `docs/d1-restore-reconciliation.md`
-   (step 2d): it empties the tokens, sets `status = 'needs_reauth'` and resets
-   `keys.paid_tier_confirmed_at`. Users reconnect.
-3. **Delete the stored own clients** of the affected users (`keys` rows with
-   provider `google-oauth-client`), which also ends their own-client
-   connections and resets their Always allow choices on Google tools. A user
-   can do this on the Google tab of API Keys. Then tell each affected own-client
+2. **Then clear the stored tokens**, on `besidka-preview` and then `besidka`,
+   with the statement in `docs/d1-restore-reconciliation.md` (step 2d): it
+   empties the tokens, sets `status = 'needs_reauth'` and resets
+   `keys.paid_tier_confirmed_at`, and users reconnect. As written it covers
+   everyone; for an incident that touches one or a few users add
+   `WHERE user_id IN (<ids>)` to both statements (the `keys` statement keeps
+   `provider = 'google'`). **Before you run it, record the ids of the affected
+   Drive copies** (`SELECT id, user_id, external_id FROM files WHERE
+   external_source IS NOT NULL`): `needs_reauth` ends the connection, and the
+   hourly access sweep then deletes those copies within 24 hours, so they are
+   evidence you lose, and step 6 is largely done by itself.
+3. **Delete the stored own clients** of the affected users through the app's
+   own route (`DELETE /api/v1/profiles/keys/google-oauth-client`, which a user
+   also reaches from the Google tab of API Keys). That route ends the
+   own-client connection, revokes its grant at Google and resets the Always
+   allow choices on Google tools; deleting the `keys` row directly does none of
+   that. Then tell each affected own-client
    user to rotate or delete the client secret in their own Google Cloud
-   project, and to check [myaccount.google.com/connections](https://myaccount.google.com/connections).
+   project, and to check [myaccount.google.com/connections](https://myaccount.google.com/connections),
+   because a slow answer from Google can leave a grant in place.
    The user who owns the client is the only affected Google account.
 4. **A stolen token with the `drive` scope** (own client with Drive writes):
    whoever held it could create, change, permanently delete, copy and share
@@ -262,7 +273,7 @@ Google token and own client secret.
    made. Tell the user to (a) check Drive activity and the "Shared with
    others" view for changes they did not make, (b) remove any links or
    permissions the thief created, (c) revoke the app at
-   [myaccount.google.com/permissions](https://myaccount.google.com/permissions),
+   [myaccount.google.com/connections](https://myaccount.google.com/connections),
    (d) rotate the client secret, and (e) for a Workspace account, ask the
    administrator to check the audit log. Files deleted with `files.delete`
    skip the trash.
@@ -271,20 +282,23 @@ Google token and own client secret.
    (2.3), reset the user's Google tool settings to Needs approval
    (the `besidka_tool_permissions` rows whose `tool_name` starts with
    `google__`, `docs/google.md` section 17: set `mode = 'ask'` where it is
-   `allow`; Always allow on a Google tool also ends with the connection) and go
-   to step 1 for that user.
+   `allow`; Always allow on a Google tool also ends with the connection), also
+   clear the tools the user allowed for single chats
+   (`besidka_chat_settings.always_allow_tools`), and go to step 1 for that
+   user.
 6. **Delete the copies** of Drive files for the affected users (the R2 object
    with its `files` row) if the copies were exposed.
 7. **Tell the affected users** with the template in 5.1, and say what Google
    data was at risk: Drive files they picked, and, for own-client users, mail,
    Drive and calendar access.
-8. **Notify Google.** Google's Workspace user data policy asks the app to
-   tell Google about any known or suspected unauthorized access to Google user
-   data. The exact channel is **unconfirmed** (not researched, like the Google
-   row in section 6): before the first use, check the contact in the Google
-   Cloud project's OAuth consent screen and the API Services User Data Policy
-   pages, write the time you notified them in the record (section 7) and keep
-   a copy of what you sent.
+8. **Notify Google.** Google's "Google Workspace API user data and developer
+   policy" asks the app to tell Google about any known or suspected
+   unauthorized access to Google user data. The exact channel is
+   **unconfirmed** (not researched, like the Google row in section 6): before
+   the first use, check the contact in the Google Cloud project's OAuth consent
+   screen and the API Services User Data Policy pages. Send the notice no
+   later than the user notice of step 7, write the time you notified them in
+   the record (section 7) and keep a copy of what you sent.
 9. **Record the key position** in the record (section 7): the token key is a
    Worker secret with no KMS, so a leaked `NUXT_ENCRYPTION_KEY` means every
    token and own client secret may be exposed.
@@ -304,9 +318,14 @@ Skills live in four D1 tables with no foreign key (`skills`, `skill_versions`,
 user's own Anthropic workspace.
 
 1. **A stolen session that installed or enabled a skill.** Revoke the sessions
-   first (2.3). Then disable every skill of the user:
-   `UPDATE skills SET enabled = 0 WHERE user_id = <id>;` (the skill stays, the
-   model never sees it and no command runs). If the user allowed scripts and
+   first (2.3). Before you change anything, save the evidence in the record
+   (section 7): `SELECT id, name, enabled, allow_scripts, created_via,
+   created_by_client_id, updated_at FROM skills WHERE user_id = <id>;`, because
+   the update below overwrites what was switched on. Then disable every skill
+   of the user and withdraw their script permission:
+   `UPDATE skills SET enabled = 0, allow_scripts = 0 WHERE user_id = <id>;`
+   (the skill stays, the model never sees it, no command runs and a skill
+   switched on again does not keep its script permission). If the user allowed scripts and
    Besidka still holds their Anthropic key, delete the provider copies with
    `removeAllProviderCopies` (`server/utils/skills/provider-upload.ts`)
    before the key is removed. Tell the user to review each skill on the Skills
@@ -331,6 +350,32 @@ user's own Anthropic workspace.
    `docs/d1-restore-reconciliation.md` ("Skills"): `UPDATE skills SET enabled
    = 0` for rows touched in the window, replay deletions, mark rows whose R2
    blob is gone as broken.
+
+### 2.10 Besidka's own tools
+
+With Besidka tools switched on, a stolen session can set delete, share and
+rewrite tools to Always allow and then run them from a chat, or make public
+artifact links (DPIA risk row 87). The tools run as the user with no scopes,
+so the damage is limited to that user's own data.
+
+1. Revoke the sessions (2.3).
+2. Reset the user's permissions to the default:
+   `UPDATE besidka_tool_permissions SET mode = 'ask' WHERE user_id = <id> AND
+   mode = 'allow';` (a `blocked` row stays blocked). This also covers the
+   `google__` rows (2.8, step 5) and the memory write tools.
+3. Clear what the user allowed for single chats: set
+   `besidka_chat_settings.always_allow_tools` to empty for the user's chats.
+4. Revoke the public artifact links the tools made. They are rows of
+   `artifact_shares` with `created_via = 'mcp'` for the user's artifacts;
+   revoke them through the app's revoke path (2.6), which keeps the record of a
+   revoked link. They expire within 30 days anyway.
+5. Read the logs for `attributes.besidkaTools` and the tool names in the
+   Axiom `besidka-prod` lines for the window (arguments and results are not
+   logged). What a tool deleted is gone from D1 until a Time Travel restore
+   (`docs/d1-restore-reconciliation.md`); the chat message that held the call
+   shows the arguments the user or the stolen session approved.
+6. Tell the user what was deleted, changed or published, with the template
+   in 5.1.
 
 ## 3. Decide: risk assessment
 
