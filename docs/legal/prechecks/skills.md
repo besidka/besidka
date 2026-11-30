@@ -1,5 +1,7 @@
 # Compliance pre-check: Skills (S-8, BES-315)
 
+> Phase numbers renumbered 2026-11-30: old Phase 4 (4a connectors, 4b Google, 4c skills) is now Phase 3 (3a, 3b, 3c); old Phase 3 (custom research) is now Phase 4. This record keeps the numbers used when it was written.
+
 > Engineer-drafted, not lawyer-reviewed. Sources checked on 2026-11-07
 > (primary pages) and 2026-11-08 (own checks, marked "own check"). An
 > independent review on 2026-11-08 re-checked the relicense, the GitHub
@@ -510,9 +512,15 @@ runs in parallel with the stack. Add these to the input list above.
 - **The daily update check rests on Art. 6(1)(f)**, not the contract: it runs
   for skills on a branch or release tag, without a request each time, and
   never for a commit-pinned skill.
-- **Not written:** the breach-runbook rows of `docs/skills.md` section 13
-  and the DSA sentence in `compliance-review-2026-10.md`. They are open items for the owner
-  (`docs/legal.md`, "2026-11-16 Phase 4 legal batch").
+- **Written on 2026-11-30 (S-7 close-out, BES-294):** the breach-runbook rows
+  (`docs/legal/breach-runbook.md` section 2.9) and the DSA sentence
+  (`compliance-review-2026-10.md` section 3.1). Phase mapping: since
+  2026-11-30 this track is Phase 3c (old 4c).
+- **TypeSafe AI as an optional recipient (BES-392, row 10d):** when the user
+  saved a TypeSafe AI key and left "Prompt-injection screening" on, skill text
+  goes to TypeSafe AI for the check, and with "Skill selection" on the message
+  and the skill descriptions do; both are in row 11a of the Art. 30 record and
+  in DPIA section 3.7a.
 - **Notice: superseded by the owner decision of 2026-11-16.** The texts are
   updated without notice emails; no `LEGAL_NOTICES` entry and no consent
   version bump. The materiality result (material) is recorded in

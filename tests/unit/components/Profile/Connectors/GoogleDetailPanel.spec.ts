@@ -275,6 +275,20 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
       )
     })
 
+    it('shows the Limited Use statement once and only for Drive', async () => {
+      setStatus()
+
+      const driveWrapper = await mountPanel('google-drive')
+
+      expect(driveWrapper.findAll('[data-testid="google-limited-use"]'))
+        .toHaveLength(1)
+
+      const gmailWrapper = await mountPanel('google-gmail')
+
+      expect(gmailWrapper.find('[data-testid="google-limited-use"]').exists())
+        .toBe(false)
+    })
+
     it('shows the Google Drive trademark sentence once and only for '
       + 'Drive', async () => {
       setStatus()

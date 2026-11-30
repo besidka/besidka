@@ -124,8 +124,11 @@ describe('MCP feature tools logic', () => {
         optedIn: true,
         variant: null,
       })
-      expect(result.features.map(feature => feature.key))
-        .toEqual(['research.custom'])
+      const keys = result.features.map(feature => feature.key)
+
+      expect(keys).toContain('research.custom')
+      expect(keys).toContain('connectors')
+      expect(keys).not.toContain('artifacts.share')
       expect(JSON.stringify(result)).not.toContain('u@example.com')
     })
 

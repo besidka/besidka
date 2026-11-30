@@ -115,8 +115,12 @@ const ASSETS = [
   },
 ]
 
-const KEY_GUIDE_VIDEO_PATTERN
-  = /^(key-guide-[a-z0-9]+|memory)(-1080|-360)?\.mp4$/
+const GUIDE_ONLY_SUBJECT_IDS = ['google-oauth-client']
+
+const KEY_GUIDE_VIDEO_PATTERN = new RegExp(
+  `^(key-guide-([a-z0-9]+|${GUIDE_ONLY_SUBJECT_IDS.join('|')})|memory)`
+  + '(-1080|-360)?\\.mp4$',
+)
 
 const MCP_DEMO_VIDEO_FILES = [
   'mcp-demo-claude-1080.mp4',

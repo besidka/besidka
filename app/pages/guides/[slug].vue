@@ -154,10 +154,9 @@
         flex flex-col gap-3"
       data-testid="key-guide-cta"
     >
-      <h2 class="text-xl font-black">Got your key? Use it in Besidka</h2>
+      <h2 class="text-xl font-black">{{ callToAction.heading }}</h2>
       <p class="text-sm opacity-80">
-        Paste the key once and chat with every model it unlocks. You pay the
-        provider directly for what you use.
+        {{ callToAction.description }}
       </p>
       <div class="flex flex-wrap gap-3">
         <NuxtLink
@@ -165,7 +164,7 @@
           class="btn btn-primary"
           data-testid="key-guide-signup-link"
         >
-          Add your key to Besidka
+          {{ callToAction.label }}
         </NuxtLink>
         <NuxtLink
           to="/byok"
@@ -183,6 +182,7 @@
 import { buildKeyGuidePageLd } from '~/utils/landing-jsonld'
 import { formatUtcDate } from '~/utils/utc-date'
 import { isSafeExternalUrl } from '#shared/utils/external-url'
+import { getGuideOnlySubject } from '#shared/utils/key-guide-subjects'
 import {
   parseIsoDurationToSeconds,
   parseVideoStartOffset,
@@ -249,9 +249,25 @@ const videoStartAt = computed<number | undefined>(() => {
   ) ?? undefined
 })
 
+const guideOnlySubject = computed(() => {
+  return getGuideOnlySubject(guide.value?.provider)
+})
+
+const callToAction = computed(() => {
+  return {
+    heading: guideOnlySubject.value?.ctaHeading
+      ?? 'Got your key? Use it in Besidka',
+    description: guideOnlySubject.value?.ctaDescription
+      ?? 'Paste the key once and chat with every model it unlocks. You pay '
+      + 'the provider directly for what you use.',
+    label: guideOnlySubject.value?.ctaLabel ?? 'Add your key to Besidka',
+  }
+})
+
 const signupLink = computed<string>(() => {
   const keysPath = resolveSafeNextPath(
-    `/profile/keys?provider=${guide.value?.provider ?? ''}`,
+    guideOnlySubject.value?.keysPath
+    ?? `/profile/keys?provider=${guide.value?.provider ?? ''}`,
   )
 
   return withUtm(appendNextToPath('/signup', keysPath))

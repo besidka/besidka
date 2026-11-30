@@ -797,8 +797,8 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
 - `docs/agentic-capabilities-roadmap.md` - The Agentic capabilities program
   (Linear P-BES-3), the repo source of truth that the Linear roadmap document
   mirrors: phases 0 to 7 with a status table every merged ticket updates
-  (0 foundation, 1 artifacts, 2 documents and code execution, 3 custom
-  research, 4a connectors, 4b Google, 4c skills; 5 voice, 6 scheduled
+  (0 foundation, 1 artifacts, 2 documents and code execution, 3a connectors,
+  3b Google, 3c skills, 4 custom research; 5 voice, 6 scheduled
   routines, 7 browser agent as roadmap only; computer use deferred), the
   per-track compliance pre-check and launch-content tickets, execution
   order, the owner decisions of 2026-11-07 (Flagship later, artifacts
@@ -846,7 +846,7 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   there is no `send_message` tool (decided 2026-10-30: no per-call approval
   guarantee, Art. 49 consent path; revisit criteria and the zero-spend
   `create_chat_draft` alternative)
-- `docs/connectors.md` - Connectors design (Phase 4a, C-1, not built yet):
+- `docs/connectors.md` - Connectors design (Phase 3a, C-1, not built yet):
   user-brought remote MCP servers that Besidka calls as an MCP client
   (outbound, unlike Connected apps); the threat model with the mitigating
   ticket per row (SSRF, DNS rebinding and the Workers limits of section 4.5,
@@ -894,7 +894,7 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   grant wins over taint, another source and the always-ask tier, the
   Delete and share group takes Always allow, MCP stays reduce-only, and the
   accepted cross-connector exfiltration risk
-- `docs/skills.md` - Skills and commands design (Phase 4c, not built yet,
+- `docs/skills.md` - Skills and commands design (Phase 3c, not built yet,
   amended 2026-11-13): Agent Skills (agentskills.io) written in the app, started
   from templates, or added by archive (zip, `.skill`), pasted text, GitHub link
   or MCP; commands as skills with two user-set columns (`model_invocable`,
@@ -918,8 +918,8 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   `delete_skills`, `set_project_skills`; MCP 5.1.0; the name `skills:share` reserved in the docs only), the never-public
   invariant and the optional S-13 sharing design, and the ticket changes it
   imposes on S-1 to S-14
-- `docs/google.md` - Google Drive, Calendar and Gmail (Phase 4b, 2026-11-23):
-  the umbrella `feat/google-connectors` is feature-complete for 4b and not
+- `docs/google.md` - Google Drive, Calendar and Gmail (Phase 3b, 2026-11-23):
+  the umbrella `feat/google-connectors` is feature-complete for 3b and not
   merged into `main` (the owner decides), with the status block listing what
   is still open, and what exists on it (the four `google.*` flags with `optIn: 'required'`,
   `google.gmail` and `google.calendar` under `google.byo`;

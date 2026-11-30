@@ -146,6 +146,13 @@ describe('Profile/Google/OwnClient', () => {
     expect(wrapper.find('[data-testid="google-byo"]').exists()).toBe(false)
   })
 
+  it('shows the Google Limited Use statement', async () => {
+    const wrapper = await mountOwnClient()
+
+    expect(wrapper.findAll('[data-testid="google-limited-use"]'))
+      .toHaveLength(1)
+  })
+
   it('says the project is the user\'s own, links the legal sections and '
     + 'shows the redirect URI to copy', async () => {
     const writeText = vi.fn(async () => {})

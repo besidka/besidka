@@ -347,7 +347,8 @@ describe('sweepSkillUpdates', () => {
       return otherUserId
     }
 
-    it('skips an account that does not have the skills feature', async () => {
+    it('checks an account that has the released skills feature without a '
+      + 'grant', async () => {
       const ungrantedUserId = await seedOtherUserSkill(null)
 
       await seedGithubSkill()
@@ -355,12 +356,12 @@ describe('sweepSkillUpdates', () => {
       const result = await sweep()
 
       expect(result).toMatchObject({
-        skillsConsidered: 1,
-        skillsChecked: 1,
-        usersSkipped: 1,
+        skillsConsidered: 2,
+        usersSkipped: 0,
         killSwitched: false,
       })
-      expect(await readSkillUpdateState(kv, ungrantedUserId)).toEqual({})
+      expect(await readSkillUpdateState(kv, ungrantedUserId))
+        .not.toEqual({})
     })
 
     it('skips an account with a deny grant', async () => {
@@ -375,8 +376,10 @@ describe('sweepSkillUpdates', () => {
     })
 
     it('makes no GitHub request when nobody has the feature', async () => {
-      await seedOtherUserSkill(null)
-      testDb.sqlite.prepare('delete from feature_grants').run()
+      await seedOtherUserSkill('deny')
+      testDb.sqlite
+        .prepare('update feature_grants set effect = \'deny\'')
+        .run()
       await seedGithubSkill()
 
       const result = await sweep()

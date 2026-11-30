@@ -97,6 +97,7 @@ describe('key guide page', () => {
     vi.stubGlobal('useSeoMeta', vi.fn())
     clearNuxtData()
     mockRoute.params = { slug: 'gemini-api-key' }
+    mockRoute.path = '/guides/gemini-api-key'
     mockRoute.query = {}
     mocks.scrollIntoView.mockReset()
     Element.prototype.scrollIntoView = mocks.scrollIntoView
@@ -277,6 +278,57 @@ describe('key guide page', () => {
     const parsedHref = new URL(href, 'http://localhost')
 
     expect(parsedHref.searchParams.get('next')).toBe('/profile/keys')
+  })
+
+  it('keeps the key CTA copy for a provider guide', async () => {
+    const wrapper = await mountPage()
+    const cta = wrapper.get('[data-testid="key-guide-cta"]')
+
+    expect(cta.get('h2').text()).toBe('Got your key? Use it in Besidka')
+    expect(wrapper.get('[data-testid="key-guide-signup-link"]').text())
+      .toBe('Add your key to Besidka')
+  })
+
+  describe('a guide-only subject', () => {
+    beforeEach(() => {
+      mockRoute.params = { slug: 'google-oauth-client' }
+      mockRoute.path = '/guides/google-oauth-client'
+      mocks.guide = {
+        ...GUIDE,
+        path: '/guides/google-oauth-client',
+        title: 'How to create your own Google client for Besidka',
+        provider: 'google-oauth-client',
+        keyUrl: 'https://console.cloud.google.com/auth/clients',
+        keyUrlLabel: 'Open the Google Cloud Clients page',
+      }
+    })
+
+    it('deep-links the CTA to the Google tab with its own copy', async () => {
+      const wrapper = await mountPage()
+      const link = wrapper.get('[data-testid="key-guide-signup-link"]')
+      const parsedHref = new URL(link.attributes('href')!, 'http://localhost')
+
+      expect(link.text()).toBe('Open the Google tab')
+      expect(parsedHref.pathname).toBe('/signup')
+      expect(parsedHref.searchParams.get('next'))
+        .toBe('/profile/keys?tab=google')
+      expect(wrapper.get('[data-testid="key-guide-cta"] h2').text())
+        .toBe('Got your client? Connect it in Besidka')
+    })
+
+    it('keeps the key button, facts and BYOK link', async () => {
+      const wrapper = await mountPage()
+
+      expect(wrapper.get('[data-testid="key-guide-key-link"]').text())
+        .toContain('Open the Google Cloud Clients page')
+      expect(wrapper.get('[data-testid="key-guide-key-link"]')
+        .attributes('href'))
+        .toBe('https://console.cloud.google.com/auth/clients')
+      expect(wrapper.find('[data-testid="key-guide-facts"]').exists())
+        .toBe(true)
+      expect(wrapper.get('[data-testid="key-guide-byok-link"]')
+        .attributes('href')).toBe('/byok')
+    })
   })
 
   it('renders no video block without video frontmatter', async () => {

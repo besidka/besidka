@@ -1,15 +1,18 @@
 # Agentic capabilities roadmap
 
+Renumbered 2026-11-30: old 4 (connectors, Google, skills) is now 3; old 3 (research) is now 4.
+Older dated notes in this file and in other docs use the new numbers.
+
 Status: **approved plan, Phase 0 in progress** (written 2026-11-08). This
 file is the source of truth for the program. The Linear project
 "Agentic capabilities" (P-BES-3) holds the tickets, and the Linear document of
 the same name points here once the docs sync has mirrored this file. Every
 ticket that merges updates the status table in section 2. **Order amended on
-2026-11-13 (S-0):** 4c (skills and commands) moves ahead of Phase 3, because
+2026-11-13 (S-0):** 3c (skills and commands) moves ahead of Phase 4, because
 the owner deferred deep research on 2026-11-12. **Order amended again on
-2026-11-21:** Phase 4b (Google) now runs before Phase 3 (custom research), and
-nothing else starts until 4b is finished. The status table in section 2 was
-refreshed on 2026-11-22 against `main`; the 4b row was updated on 2026-11-23
+2026-11-21:** Phase 3b (Google) now runs before Phase 4 (custom research), and
+nothing else starts until 3b is finished. The status table in section 2 was
+refreshed on 2026-11-22 against `main`; the 3b row was updated on 2026-11-23
 against the umbrella branch and on 2026-11-28 after the merge.
 
 ## 1. Goal
@@ -36,10 +39,10 @@ research run or anything else that spends a key does not
 | 0 Foundation | Per-user feature access, admin, rollout and A/B, Labs, shared side panel, chat context panel, larger file manager | BES-224 | On `main`: feature access tables (#741), Labs page (#755), shared side panel (#748), chat context panel (#749), larger file manager (#733), scheduled rollouts and the notice-gated rollout switch (#762), the pre-check and records (#731, #754) and the owner approval for legal notices (#911). P0-10 (Flagship adapter) waits on Flagship GA. Not verified: P0-15 (launch content) |
 | 1 Artifacts | Sandboxed HTML/React/SVG/Mermaid/Markdown artifacts, versions, per-viewer storage, LLM bridge on the viewer's key, public shares | BES-225 | On `main` behind `internal` flags, all `available`: runtime (#751), store (#764), chat tools (#765), panel (#767), code blocks (#768), viewer storage (#769), LLM bridge (#770), public links and reports (#771), MCP tools (#772), History tab (#773), evals and rollout plan (#778, `docs/artifacts.md`), the Besidka look (#784), legal (#763). Percentage rollout is planned from 2027-01-04 after the 2026-12-19 notices and is not started. Not verified: A-13 (launch content) |
 | 2 Documents | PDF, DOCX, XLSX, PPTX from a validated JSON spec (hybrid renderer); provider-native code execution | BES-226 | On `main` behind `internal` flags: spec package (#833), renderer Worker (#836), `create_document` (#846), documents over MCP (#847), Office text extraction and attachments (#851, #852), provider-native code execution (#840), legal (#835). `documents.*`, `files.office` and `code-execution` and `.files` are `available`; `code-execution.skills` is not. Not verified: D-11 (launch content) |
-| 3 Research | Custom deep research on any tool-calling model with Brave/Exa, 5 to 10 minutes, about 200 sources, Workflows orchestration | BES-227 | Ticketed, **later**: deferred by the owner on 2026-11-12, now after 4b. Only the pre-check is on `main` (#734); the `research.*` flags are not `available` |
-| 4a Connectors | User-brought remote MCP servers (OAuth client, approvals, registry search) | BES-229 | On `main` behind `internal` flags: tables and catalog (#893), SSRF-safe fetch (#894), OAuth client (#896), chat tools (#897), approvals and grants (#904, #912), official registry mirror and search (#917), audit pruning (#918), MCP management tools (#920), Connectors page (#923), battle-test fixes (#987). `connectors`, `connectors.oauth` and `connectors.registry` are `available`; `connectors.native` is not. `tool-approvals` and `besidka-tools` (#915, #919) are `available`. Not verified: C-10, C-11, C-13, C-15 and any rollout date |
-| 4b Google | Drive Picker with `drive.file`, built-in Drive tools, BYO Google OAuth client for Gmail and full Drive, Calendar | BES-230 | **Merged into `main` on 2026-11-28 (umbrella PR #1015, `354285ea`); the Google Cloud project is in production (consent screen published, dedicated Drive client, production Picker key and Worker secrets, `docs/google.md` section 4.5).** Runs before Phase 3. The four `google.*` flags are `available` and `internal`, each behind the user's opt-in. Built: the Drive Picker with `drive.file` on Besidka's client; the owner-only own client with Gmail search, read and draft (a draft is never sent), Calendar list, free and busy and create event without guests, and Drive search, folder and file tools (list, create folder, create a file as text, a Doc from Markdown or a Sheet from CSV, rename, move); per-chat service switches, per-tool Blocked, Always allow for own-client tools only, the data guard by model provider and the picker reasons; created-file cards, a preview, an Outputs entry and Download as Word, Excel, CSV or text; the Worker startup budget in Preview Build (`docs/worker-startup.md`). Verified on 2026-11-28: inherited sharing refuses a create (BES-475). Decided 2026-11-28: the Partner Marketing Hub request for the product icons is knowingly not made (BES-479), the key stays a Worker secret with no KMS, and no stricter injection mitigation for Always allow. Not done: Drive writes stay off in production until the rollout is enabled; the public Privacy Policy and Terms text (G-10) and #922; Google brand verification of the consent screen (pending, so the screen shows the domain, not the app name); BES-476 (explanation UI for the DeepSeek refusal; the DeepSeek dashboard has no training toggle), BES-477 (a public guide page for setting up your own Google client, preferably a key-guide document under `/guides/<slug>`, outside the `docs/seo.md` route cap by owner decision of 2026-11-28) and BES-478 (the own client opening to users through rollout); iOS Safari and PWA checks; a live Word and Excel export check. Phase 3 does not start until 4b is finished (owner decision of 2026-11-21). Design: `docs/google.md`. One parent PR into `main` with a preview, children `--base` the parent branch (`docs/stacked-prs.md`) |
-| 4c Skills and commands | Agent Skills for any model: write one in the app, start from a template, or add one by archive (zip, `.skill`), pasted text, GitHub link or MCP; versions (20 kept), slash commands, MCP tools to create, edit, rename and delete; scripts in provider containers (Anthropic only, behind `skills.scripts`) and sharing by link (S-13, later) | BES-231 | On `main` behind `internal` flags, all four `skills*` flags `available`: tables (#864), import and review (#865, #867, #869), editor and versions (#868, #870), runtime with Auto mode (#871), commands and the `/` picker (#888), MCP tools (#924), execution and intent (#925), review copy and corpus guard (#927), project skills (#929), TypeSafe AI screening and selector (#930, #934), scripts in Anthropic containers (#933); design in `docs/skills.md`. The live check of S-5 with a real key was deferred (the owner's Anthropic key is capped until 2026-12-01). Not verified: S-7 (legal), S-9 (launch content); S-13 and S-2U are later |
+| 3a Connectors | User-brought remote MCP servers (OAuth client, approvals, registry search) | BES-229 | On `main` behind `internal` flags: tables and catalog (#893), SSRF-safe fetch (#894), OAuth client (#896), chat tools (#897), approvals and grants (#904, #912), official registry mirror and search (#917), audit pruning (#918), MCP management tools (#920), Connectors page (#923), battle-test fixes (#987). `connectors`, `connectors.oauth` and `connectors.registry` are `available`; `connectors.native` is not. `tool-approvals` and `besidka-tools` (#915, #919) are `available`. Not verified: C-10, C-11, C-13, C-15 and any rollout date |
+| 3b Google | Drive Picker with `drive.file`, built-in Drive tools, BYO Google OAuth client for Gmail and full Drive, Calendar | BES-230 | **Merged into `main` on 2026-11-28 (umbrella PR #1015, `354285ea`); the Google Cloud project is in production (consent screen published, dedicated Drive client, production Picker key and Worker secrets, `docs/google.md` section 4.5).** Runs before Phase 4. The four `google.*` flags are `available` and `internal`, each behind the user's opt-in. Built: the Drive Picker with `drive.file` on Besidka's client; the owner-only own client with Gmail search, read and draft (a draft is never sent), Calendar list, free and busy and create event without guests, and Drive search, folder and file tools (list, create folder, create a file as text, a Doc from Markdown or a Sheet from CSV, rename, move); per-chat service switches, per-tool Blocked, Always allow for own-client tools only, the data guard by model provider and the picker reasons; created-file cards, a preview, an Outputs entry and Download as Word, Excel, CSV or text; the Worker startup budget in Preview Build (`docs/worker-startup.md`). Verified on 2026-11-28: inherited sharing refuses a create (BES-475). Decided 2026-11-28: the Partner Marketing Hub request for the product icons is knowingly not made (BES-479), the key stays a Worker secret with no KMS, and no stricter injection mitigation for Always allow. Not done: Drive writes stay off in production until the rollout is enabled; the public Privacy Policy and Terms text (G-10) and #922; Google brand verification of the consent screen (pending, so the screen shows the domain, not the app name); BES-476 (explanation UI for the DeepSeek refusal; the DeepSeek dashboard has no training toggle), BES-477 (a public guide page for setting up your own Google client, preferably a key-guide document under `/guides/<slug>`, outside the `docs/seo.md` route cap by owner decision of 2026-11-28) and BES-478 (the own client opening to users through rollout); iOS Safari and PWA checks; a live Word and Excel export check. Phase 4 does not start until 3b is finished (owner decision of 2026-11-21). Design: `docs/google.md`. One parent PR into `main` with a preview, children `--base` the parent branch (`docs/stacked-prs.md`) |
+| 3c Skills and commands | Agent Skills for any model: write one in the app, start from a template, or add one by archive (zip, `.skill`), pasted text, GitHub link or MCP; versions (20 kept), slash commands, MCP tools to create, edit, rename and delete; scripts in provider containers (Anthropic only, behind `skills.scripts`) and sharing by link (S-13, later) | BES-231 | On `main` behind `internal` flags, all four `skills*` flags `available`: tables (#864), import and review (#865, #867, #869), editor and versions (#868, #870), runtime with Auto mode (#871), commands and the `/` picker (#888), MCP tools (#924), execution and intent (#925), review copy and corpus guard (#927), project skills (#929), TypeSafe AI screening and selector (#930, #934), scripts in Anthropic containers (#933); design in `docs/skills.md`. The live check of S-5 with a real key was deferred (the owner's Anthropic key is capped until 2026-12-01). Not verified: S-7 (legal), S-9 (launch content); S-13 and S-2U are later |
+| 4 Research | Custom deep research on any tool-calling model with Brave/Exa, 5 to 10 minutes, about 200 sources, Workflows orchestration | BES-227 | Ticketed, **later**: deferred by the owner on 2026-11-12, now after 3b. Only the pre-check is on `main` (#734); the `research.*` flags are not `available` |
 | 5 Voice | Voice input and output | not ticketed | Roadmap only |
 | 6 Scheduled routines | Scheduled tasks that reuse artifacts, research, documents and connectors; background spend behind Labs opt-in | not ticketed | Roadmap only |
 | 7 Browser agent | An agent that drives a browser, shown in the side panel | not ticketed | Roadmap only |
@@ -58,10 +61,10 @@ implementation ticket, and a **launch content** ticket at the end:
 | Phase 0 | P0-14 BES-303 | P0-15 BES-304 |
 | Phase 1 | A-12 BES-305 | A-13 BES-306 |
 | Phase 2 | D-10 BES-307 | D-11 BES-308 |
-| Phase 3 | R-11 BES-309 | R-12 BES-310 |
-| 4a | C-12 BES-311 | C-13 BES-312 |
-| 4b | G-11 BES-313 | G-12 BES-314 |
-| 4c | S-8 BES-315 | S-9 BES-316 |
+| 3a | C-12 BES-311 | C-13 BES-312 |
+| 3b | G-11 BES-313 | G-12 BES-314 |
+| 3c | S-8 BES-315 | S-9 BES-316 |
+| Phase 4 | R-11 BES-309 | R-12 BES-310 |
 
 Pre-checks record their verdict in `docs/legal/agentic-capabilities-precheck.md`.
 Phase 0's verdict is **GO with changes** (PR #731). The changes are already
@@ -72,13 +75,13 @@ in `docs/feature-flags.md` and the Phase 0 tickets.
 1. Phase 0. P0-1 first; P0-9 and P0-12 in parallel; P0-11 side panel, then
    P0-13 chat context, before A-4 and any other panel consumer.
 2. Two tracks in parallel: Phase 1 (A-1, A-2 and A-9 start together) and
-   Phase 4a/4b (G-1 spike and G-2 owner tasks start at once).
-3. Phase 2 (D-1 spike and D-7 code execution in parallel), then **4c**
+   Phase 3a/3b (G-1 spike and G-2 owner tasks start at once).
+3. Phase 2 (D-1 spike and D-7 code execution in parallel), then **3c**
    (S-0 first, then the stack "skills"; nothing in the first release waits for
-   C-3 or C-6), then **4b (Google)**, then Phase 3 (R-1, R-2, R-3 and R-6 can
+   C-3 or C-6), then **3b (Google)**, then Phase 4 (R-1, R-2, R-3 and R-6 can
    start once Phase 0 lands; deferred by the owner on 2026-11-12). Phases 0
-   to 2, 4a, 4b and 4c are on `main` (4b merged on 2026-11-28, section 2).
-   **Owner decision of 2026-11-21: nothing else starts until 4b is
+   to 2, 3a, 3b and 3c are on `main` (3b merged on 2026-11-28, section 2).
+   **Owner decision of 2026-11-21: nothing else starts until 3b is
    finished.**
 4. Cross-phase joins: R-7 needs A-3 and D-3; G-5 save-to-Drive needs D-4;
    S-5 needs D-7. Phase 6 later reuses `DOC_RENDERER`, the orchestrator
@@ -107,7 +110,7 @@ in `docs/feature-flags.md` and the Phase 0 tickets.
    (`docs/deep-research-failed-attempt.md`). R-2 rewrites that rule.
 6. **Gmail and full Drive only through a BYO Google OAuth client.** Drive
    uses the Picker with `drive.file` on Besidka's own client.
-7. **Phase 4 connectors and Google run in parallel with Phase 1** after
+7. **Phase 3 connectors and Google run in parallel with Phase 1** after
    Phase 0.
 8. **Side panel on the right.** The nav pill docks on the seam and keeps 5
    symmetric slots. Slot 5 is contextual: Chat context on chat pages, ⋯ More
@@ -130,7 +133,7 @@ in `docs/feature-flags.md` and the Phase 0 tickets.
 Recorded by S-0. The full design is `docs/skills.md`, and the legal addendum is
 in `docs/legal/prechecks/skills.md`.
 
-1. **Order:** 4c (skills and commands) comes ahead of Phase 3. Deep research
+1. **Order:** 3c (skills and commands) comes ahead of Phase 4. Deep research
    was deferred by the owner on 2026-11-12.
 2. **Sharing (S-13):** built later as the last optional stack. Authored and
    open skills only, signed-in viewers, 7 days by default and 30 at most, with
@@ -172,7 +175,7 @@ in `docs/legal/prechecks/skills.md`.
   The default of 5 retries would bill the user's key repeatedly.
 - **`DOC-001` (durable jobs) in `docs/chats/files-generation-tickets.md` is
   superseded** by a lightweight `documents` status row and the service
-  binding. Durable orchestration comes from the Phase 3 Workflows when
+  binding. Durable orchestration comes from the Phase 4 Workflows when
   needed (D-6 updates that file).
 - **New scopes instead of reusing old ones:** `artifacts:read`,
   `artifacts:write`, `connectors:read`, `connectors:write`, `skills:read`,
@@ -395,7 +398,7 @@ Per `docs/stacked-prs.md` ("Native stack"):
   - Phase 0 has two stacks: **0a** P0-2, P0-3, P0-4, P0-5, P0-6, P0-7, P0-8
     (flags, admin, MCP), and **0b** P0-11, P0-13 (UI shell).
   - Then one stack each for Phase 1, Phase 2 (with D-7 and D-8 code
-    execution as their own stack), Phase 3, 4a, 4b and 4c.
+    execution as their own stack), Phase 4, 3a, 3b and 3c.
 - **Each Linear sub-issue is one stack layer:** one small PR with a
   conventional-commit title, because `gh stack merge --squash` puts one
   commit per layer on `main`.
@@ -407,7 +410,7 @@ Per `docs/stacked-prs.md` ("Native stack"):
 - **Short-lived stacks.** Run `gh stack sync` after `main` moves. A D1
   migration lands in the lowest layer that needs it.
 - **Merges are done by the owner** (`gh stack merge --squash`).
-- **Amended 2026-11-22 for 4b (Google): an umbrella, not a native stack.**
+- **Amended 2026-11-22 for 3b (Google): an umbrella, not a native stack.**
   The parent branch `feat/google-connectors` has one long-lived PR into
   `main` with the preview `pr-<n>`. Children branch from the parent and are
   opened with `--base feat/google-connectors`; they get no CI, and the parent

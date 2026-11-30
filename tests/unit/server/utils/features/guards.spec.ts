@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { markAllFeaturesAvailable } from '../../../../setup/helpers/features-available'
+import {
+  holdAllFeaturesAtDefaultOff,
+  markAllFeaturesAvailable,
+} from '../../../../setup/helpers/features-available'
 
 await markAllFeaturesAvailable()
+await holdAllFeaturesAtDefaultOff()
 
 const mocks = vi.hoisted(() => ({
   logger: { set: vi.fn() },

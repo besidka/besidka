@@ -173,9 +173,11 @@ interface ByoAccessSeedDb {
 /**
  * Seeds what the real feature evaluator needs for the bring-your-own gate:
  * `admin` gives the `admin` role with 2FA on (the user is already
- * verified), `grant` gives allow grants for `google.drive` and
- * `google.byo` without any role (a flag grant to a non-admin, enough for the
- * gate), and `optIn` the Labs opt-in for both flags.
+ * verified), a non-admin without `grant` gets deny grants (the flags are
+ * released, so "without the flags" means a user who lost them), `grant`
+ * gives allow grants for `google.drive` and `google.byo` without any role
+ * (a flag grant to a non-admin, enough for the gate), and `optIn` the Labs
+ * opt-in for both flags.
  */
 export async function seedGoogleByoAccess(
   db: ByoAccessSeedDb,
@@ -205,12 +207,14 @@ export async function seedGoogleByoAccess(
     await db.insert(schema.userRoles).values({ userId, role: 'admin' })
   }
 
-  if (input.grant) {
+  const hasNoFlags = input.admin === false && !input.grant
+
+  if (input.grant || hasNoFlags) {
     for (const flag of flags) {
       await db.insert(schema.featureGrants).values({
         userId,
         flag,
-        effect: 'allow',
+        effect: input.grant ? 'allow' : 'deny',
       })
     }
   }
@@ -223,6 +227,43 @@ export async function seedGoogleByoAccess(
         optedInAt: new Date('2026-11-01T00:00:00.000Z'),
       })
     }
+  }
+}
+
+/**
+ * Takes the bring-your-own flags away from a user who had them: the admin
+ * role goes and a deny grant replaces any allow grant, because the flags are
+ * released and an absent grant would leave them on.
+ */
+interface ByoRevokeDb extends ByoAccessSeedDb {
+  delete: (table: any) => { where: (condition: any) => Promise<unknown> }
+}
+
+export async function loseGoogleByoFlags(
+  db: ByoRevokeDb,
+  userId: number,
+): Promise<void> {
+  const schema = await import('~~/server/db/schema')
+  const { and, eq, inArray } = await import('drizzle-orm')
+  const flags = [
+    'google.drive',
+    'google.byo',
+    'google.gmail',
+    'google.calendar',
+  ]
+
+  await db.delete(schema.userRoles).where(eq(schema.userRoles.userId, userId))
+  await db.delete(schema.featureGrants).where(and(
+    eq(schema.featureGrants.userId, userId),
+    inArray(schema.featureGrants.flag, flags),
+  ))
+
+  for (const flag of flags) {
+    await db.insert(schema.featureGrants).values({
+      userId,
+      flag,
+      effect: 'deny',
+    })
   }
 }
 

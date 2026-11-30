@@ -140,9 +140,18 @@ A connector is a remote server that you add so that the AI model in your chats c
 - **Names belong to their owners.** GitHub, Notion, Linear, Atlassian and every other name are the marks of their owners, and I am not affiliated with them.
 - **Your other responsibilities stay.** What a connector reads or writes through your account is your use of Besidka, so [Other people's data](#other-peoples-data) and [What you may not do](#what-you-may-not-do) apply.
 
+## Besidka's own tools
+
+If you switch on Besidka tools in Labs, the AI model in your chats can use tools that read or change your own Besidka data. How they work and what happens to your data is in the [Privacy Policy](/privacy-policy#besidkas-own-tools-in-your-chats).
+
+- **What a tool does to your data is your action.** When a call you approved, or set to Always allow, or allowed for a chat, deletes, changes or publishes something in your chats, files, projects or artifacts, you did it. Check the arguments in an approval before you allow it. A tool you set to Always allow, including one that deletes, shares or rewrites instructions, runs without asking again, so allow only what you are comfortable with. This does not apply where a tool did something other than what the request showed, or failed because of a fault in Besidka. I do not restore individual items that a tool deleted (see [Liability](#liability)).
+- **A link a tool makes is your link.** A public link to an artifact that a tool made follows the rules in [Artifact links](#artifact-links), and so do you.
+- **The model can be wrong or steered.** It can misread what you asked, and text it read from the web, a file, a skill or a connector can steer it. That is why changes ask you by default.
+- **No guarantee.** I may change or remove these tools as I may any part of the free service (see [Availability and changes to the service](#availability-and-changes-to-the-service)).
+
 ## Google Drive, Gmail and Calendar
 
-You can connect your Google account so that you can attach files from Google Drive and, if you want, let the AI model in your chats use tools in your Google Drive, Gmail and Google Calendar, either through Besidka's Google client or through a Google client of your own. These features reach accounts step by step, and connecting through your own client may arrive later than the rest. How they work and what happens to your data is in the [Privacy Policy](/privacy-policy#google-drive-gmail-and-calendar).
+You can connect your Google account so that you can attach files from Google Drive and, if you want, let the AI model in your chats use tools in your Google Drive, Gmail and Google Calendar, either through Besidka's Google client or through a Google client of your own. You switch them on in Labs. How they work and what happens to your data is in the [Privacy Policy](/privacy-policy#google-drive-gmail-and-calendar).
 
 - **Google's terms apply to your use of Google.** Your Google account, and everything Besidka does in it on your behalf, is also governed by your terms with Google. Breaking them is between you and Google, but it can also mean Besidka stops working for you.
 - **Your own Google client is your responsibility.** If you connect through your own client, the Google Cloud project, its sign-in client, its consent screen and its compliance with Google's API terms and policies are yours, not mine. Name the consent screen so that it shows that the client is yours and is used for Besidka, for example "Anna's client for Besidka" with your own name, and never so that it looks as if Google or I made it. Keep the client secret safe, grant only the access you need, and rotate or delete the secret if you have any doubt.
@@ -159,6 +168,7 @@ You can connect your Google account so that you can attach files from Google Dri
 A skill is a set of instructions, with optional files and scripts, that the AI model in your chats can follow. A command is a skill you run yourself by typing `/` and its name. How skills work and what happens to your data is in the [Privacy Policy](/privacy-policy#skills).
 
 - **You need the right to use what you add.** Create, paste or import only skills you have the right to use and to store. Besidka refuses a skill whose license forbids copying it or using it outside a named service, and asks you to confirm your right when a skill states no license, but it cannot judge every license, so the choice and the responsibility stay yours.
+- **The built-in commands show estimates.** `/cost` and `/stats` are my estimates from the prices I know. Your provider's bill is the authoritative one, and I do not guarantee that the figures are right.
 - **I do not review skills.** Besidka's checks point at passages worth a second look. They do not tell you that a skill is safe, legal or correct. A skill can steer the model, and what the model then does in your chats is your use of Besidka. Read a skill before you switch it on.
 - **Scripts run in your own provider account.** If you allow a skill's scripts, they run in the code sandbox of your own Anthropic account, under Anthropic's terms and usage policy, like any other code you run there (see [You need your own API key](#you-need-your-own-api-key)), and [What you may not do](#what-you-may-not-do) applies to them.
 - **Skills are private.** I do not publish, share or list your skills, and there is no marketplace.
@@ -213,7 +223,7 @@ By turning a share on, you confirm that:
 
 ### Artifact links
 
-An artifact is a page, component, diagram or document that the assistant, or an AI app you connected, made for you. You can publish one with its own link. Artifacts are an experimental feature, and at first only accounts I invite can publish them. How an artifact runs and what is stored is in the [Privacy Policy](/privacy-policy#artifacts).
+An artifact is a page, component, diagram or document that the assistant, or an AI app you connected, made for you. You can publish one with its own link. At first, only accounts I invite can publish them. How an artifact runs and what is stored is in the [Privacy Policy](/privacy-policy#artifacts).
 
 - **Anyone with the link can open the artifact, without an account.** It is never offered to search engines for indexing, and there is no switch to change that.
 - Every public artifact page says that the artifact was made by AI for a Besidka user and was not reviewed by me, and has a **Report** button that anyone can use.

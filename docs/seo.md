@@ -557,6 +557,12 @@ explainers above:
   "Can I start for free?" FAQ answer and the subscriptions answer, and `/byok`
   links it from its free Gemini key section. `buildFaqPageLd()` strips
   markdown links so the FAQPage JSON-LD answer text stays plain.
+- **Guide-only subjects.** `/guides/google-oauth-client` (BES-458) is a guide
+  that belongs to no provider card: its `provider` is a guide-only subject id
+  and its closing call to action opens the Google tab. It is a normal
+  `keyGuides` file, so it is public, indexable and in the sitemap, the footer
+  and `llms.txt` with no code change; see "Guide-only subjects" in
+  `docs/key-guides.md`.
 - **Gateway guides.** A guide's `provider` may be a gateway id (for example
   `openrouter`). The "Add your key" deep link then opens the Gateways tab and
   that gateway's card; see [Sign-up redirect (`next`)](#sign-up-redirect-next).

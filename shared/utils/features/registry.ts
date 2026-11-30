@@ -57,14 +57,25 @@ function internalFeature<const Key extends string>(
   }
 }
 
+function releasedFeature<const Key extends string>(
+  input: FeatureDefinitionInput & { key: Key },
+): FeatureDefinition & { key: Key } {
+  return internalFeature({
+    stage: 'ga',
+    default: true,
+    available: true,
+    ...input,
+  })
+}
+
 const featureList = [
-  internalFeature({
+  releasedFeature({
     key: 'artifacts',
     title: 'Artifacts',
     description: 'Interactive documents and apps rendered next to the chat.',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'artifacts.react',
     title: 'React artifacts',
     description: 'Artifacts written as React components.',
@@ -94,7 +105,7 @@ const featureList = [
     parent: 'artifacts',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'artifacts.mcp',
     title: 'Artifacts over MCP',
     description: 'Artifact tools on the MCP server.',
@@ -102,42 +113,42 @@ const featureList = [
     parent: 'artifacts',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents',
     title: 'Documents',
     description: 'Generate downloadable documents from a chat.',
     requires: { bindings: ['DOC_RENDERER'], keyKinds: [] },
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents.pdf',
     title: 'PDF documents',
     description: 'Generate PDF files.',
     parent: 'documents',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents.docx',
     title: 'Word documents',
     description: 'Generate DOCX files.',
     parent: 'documents',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents.xlsx',
     title: 'Spreadsheets',
     description: 'Generate XLSX files.',
     parent: 'documents',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents.pptx',
     title: 'Presentations',
     description: 'Generate PPTX files.',
     parent: 'documents',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents.mcp',
     title: 'Documents over MCP',
     description: 'Document tools on the MCP server.',
@@ -146,14 +157,14 @@ const featureList = [
     available: true,
     requires: { bindings: ['DOC_RENDERER'], keyKinds: [] },
   }),
-  internalFeature({
+  releasedFeature({
     key: 'files.office',
     title: 'Office attachments',
     description: 'Attach Word, Excel and PowerPoint files to a chat.',
     requires: { bindings: ['DOC_RENDERER'], keyKinds: [] },
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'code-execution',
     title: 'Code execution',
     description: 'Run code in your AI provider\'s sandbox from a chat.',
@@ -161,7 +172,7 @@ const featureList = [
     requires: { bindings: [], keyKinds: ['provider'] },
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'code-execution.files',
     title: 'Code execution with files',
     description: 'Give the sandbox your chat files and save the files it makes.',
@@ -202,20 +213,20 @@ const featureList = [
     description: 'Research tools on the MCP server.',
     exposeToClient: false,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'connectors',
     title: 'Connectors',
     description: 'Connect remote MCP servers and apps to your chats.',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'connectors.oauth',
     title: 'Connectors with sign-in',
     description: 'Connectors that sign in with OAuth.',
     parent: 'connectors',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'connectors.registry',
     title: 'Connector directory',
     description: 'Pick connectors from a directory.',
@@ -229,14 +240,14 @@ const featureList = [
     spend: 'foreground',
     parent: 'connectors',
   }),
-  internalFeature({
+  releasedFeature({
     key: 'google.drive',
     title: 'Google Drive',
     description: 'Attach files from Google Drive.',
     optIn: 'required',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'google.byo',
     title: 'Your own Google client',
     description: 'Connect Google with your own OAuth client.',
@@ -244,7 +255,7 @@ const featureList = [
     optIn: 'required',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'google.calendar',
     title: 'Google Calendar',
     description: 'List events, check free and busy time and create an event '
@@ -254,7 +265,7 @@ const featureList = [
     optIn: 'required',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'google.gmail',
     title: 'Gmail',
     description: 'Search and read Gmail and write drafts in a chat through '
@@ -263,20 +274,20 @@ const featureList = [
     optIn: 'required',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'skills',
     title: 'Skills',
     description: 'Reusable instructions the model loads when it needs them.',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'skills.import-url',
     title: 'Import skills from a link',
     description: 'Add a skill from a URL.',
     parent: 'skills',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'skills.commands',
     title: 'Skill commands',
     description: 'Run a skill as a slash command from the chat input.',
@@ -295,14 +306,14 @@ const featureList = [
     requires: { bindings: [], keyKinds: ['provider'] },
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'tool-approvals',
     title: 'Tool approvals',
     description: 'Ask before a chat runs connector tools or writes after '
       + 'untrusted content.',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'besidka-tools',
     title: 'Besidka tools',
     description: 'Let the model use your Besidka data and tools in chats, '

@@ -1501,6 +1501,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/content/KeyGuideArticle.spec.ts',
     'tests/unit/utils/external-url.spec.ts',
     'tests/unit/utils/iso-datetime.spec.ts',
+    'tests/unit/utils/key-guide-subjects.spec.ts',
     'tests/unit/utils/video.spec.ts',
     'tests/unit/components/landing/VideoPlayer.client.spec.ts',
     'tests/unit/pages/guides/[slug].spec.ts',
@@ -1615,6 +1616,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/content/key-guides.spec.ts',
     'tests/unit/components/content/KeyGuideArticle.spec.ts',
     'tests/unit/utils/iso-datetime.spec.ts',
+    'tests/unit/utils/key-guide-subjects.spec.ts',
     'tests/unit/config/content-frontmatter.spec.ts',
     'tests/unit/pages/guides/[slug].spec.ts',
     'tests/unit/composables/key-guide-analytics.spec.ts',
@@ -1714,6 +1716,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/server/google-access-ended.spec.ts',
     'tests/unit/components/Profile/Google/OwnClient.spec.ts',
     'tests/unit/components/Profile/Google/RedirectNote.spec.ts',
+    'tests/unit/components/Profile/Google/LimitedUse.spec.ts',
     'tests/unit/components/Profile/Google/Connection.spec.ts',
     'tests/unit/pages/profile/keys.spec.ts',
     'tests/unit/utils/features/registry.spec.ts',
@@ -1889,6 +1892,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Profile/Google/Connection.spec.ts',
     'tests/unit/components/Profile/Google/OwnClient.spec.ts',
     'tests/unit/components/Profile/Google/RedirectNote.spec.ts',
+    'tests/unit/components/Profile/Google/LimitedUse.spec.ts',
     'tests/unit/components/ChatInput/Files/Modal/Select/Drive.client.spec.ts',
     'tests/unit/pages/chats/connectors/index.spec.ts',
     'tests/unit/pages/profile/keys.spec.ts',
@@ -3456,7 +3460,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/composables\/(key-guide-analytics|video-watch-analytics)\.ts|app\/utils\/(key-guide-video|key-guide-surface)\.ts|app\/components\/content\/KeyGuideArticle\.vue|shared\/utils\/(key-guide-schema|iso-datetime)\.ts|content\.config\.ts|content\/key-guides\/.*|public\/key-guides\/.*)$/,
+        /^(app\/composables\/(key-guide-analytics|video-watch-analytics)\.ts|app\/utils\/(key-guide-video|key-guide-surface)\.ts|app\/components\/content\/KeyGuideArticle\.vue|shared\/utils\/(key-guide-schema|key-guide-subjects|iso-datetime)\.ts|content\.config\.ts|content\/key-guides\/.*|public\/key-guides\/.*)$/,
       tests: profileKeyGuideTests,
     },
     {
@@ -3559,6 +3563,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^content\/legal\/.*\.md$/,
       tests: ['tests/unit/content/legal-pages.spec.ts'],
+    },
+    {
+      pattern: /^(docs|content)\/.*\.md$/,
+      tests: ['tests/unit/content/markdown-size.spec.ts'],
+    },
+    {
+      pattern: /^tests\/unit\/content\/markdown-size\.spec\.ts$/,
+      tests: ['tests/unit/content/markdown-size.spec.ts'],
     },
     {
       pattern: /^(server\/utils\/legal\/.*|server\/api\/v1\/profiles\/consent\/.*|server\/api\/v1\/profiles\/keys\/(deepseek|moonshotai|qwen)\/index\.delete|shared\/utils\/legal-consent|shared\/types\/legal-consent\.d|tests\/setup\/(fixtures|mocks)\/legal-consent)\.ts$/,
@@ -3709,7 +3721,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/pages\/guides\/.*\.vue|shared\/utils\/(external-url|iso-datetime|video)\.ts|app\/utils\/(landing-jsonld|utc-date)\.ts|content\/key-guides\/.*\.md)$/,
+        /^(app\/pages\/guides\/.*\.vue|shared\/utils\/(external-url|iso-datetime|key-guide-subjects|video)\.ts|app\/utils\/(landing-jsonld|utc-date)\.ts|content\/key-guides\/.*\.md)$/,
       tests: keyGuideTests,
     },
     {

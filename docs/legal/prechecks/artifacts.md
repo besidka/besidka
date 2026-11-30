@@ -1,5 +1,7 @@
 # Compliance pre-check: Artifacts (A-12, BES-305)
 
+> Phase numbers renumbered 2026-11-30: old Phase 4 (4a connectors, 4b Google, 4c skills) is now Phase 3 (3a, 3b, 3c); old Phase 3 (custom research) is now Phase 4. This record keeps the numbers used when it was written.
+
 > Engineer-drafted, not lawyer-reviewed. Sources checked on 2026-11-07 and
 > 2026-11-08 (the per-source dates are in the Sources table).
 > This is the Phase 1 (Artifacts) section of the agentic-capabilities

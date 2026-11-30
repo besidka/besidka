@@ -6,6 +6,7 @@ import {
   createUniqueUser,
   waitForHydration,
 } from '../helpers/auth'
+import { openGrantedMember } from '../helpers/skills'
 
 const E2E_ADMIN_EMAIL = 'e2e-admin@example.com'
 const QUIZ_ID = 'E2eAttachQuiz0001'
@@ -385,11 +386,14 @@ test('picker searches, filters by kind and loads more on demand',
     await expect(dialog).toBeHidden()
   })
 
-test('a user without access sees the unchanged + Add menu and no picker '
-  + 'request', async ({ page }) => {
-  const user = createUniqueUser('e2e-no-artifacts')
-
-  await authenticateUserByApi(page, user)
+test('a user denied access sees the unchanged + Add menu and no picker '
+  + 'request', async ({ browser }) => {
+  const page = await openGrantedMember(
+    browser,
+    'e2e-no-artifacts',
+    ['artifacts'],
+    'deny',
+  )
 
   const features = await page.request.get('/api/v1/features')
 
