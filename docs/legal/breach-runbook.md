@@ -100,6 +100,7 @@ is not a breach. Record it anyway (section 7).
 | Public or misconfigured R2 object or bucket (including the `artifacts/` and `documents/` prefixes) | Remove public access in Cloudflare R2, then delete or replace the object |
 | A provider API key leaked, and with it the files Besidka uploaded for code execution (planned, D-7; the Anthropic Files API is visible to every key in the workspace) | Tell the user to rotate the key at the provider (Besidka cannot rotate it) and, if the user wants, delete the key in Besidka. Besidka's per-turn deletion and the one-hour expiry on Anthropic uploads limit what sits there; check the user's Axiom `attributes.codeExecution` lines (ids and counts only) for how many files a turn used |
 | A generated document carries active content or is misused (planned, D-3, D-4) | Disable the `documents` flag in `/admin`, which stops new documents, then delete the affected files with the user's file delete path. The renderer Worker `besidka-doc-renderer` has no public route, so no Worker route needs closing |
+| Google tokens or a user's own Google client secret leaked, or a stolen session that connected Google or switched Google tools on (row 34 of the Art. 30 record) | Follow 2.8: revoke every Google grant, delete the tokens and the stored own clients, tell the affected users, and notify Google |
 | Vulnerable or abused route, or a flood | Disable the route or block traffic (2.7) |
 | A connected AI app is abused | Delete the grants: tables `oauth_access_tokens`, `oauth_refresh_tokens`, `oauth_consents` (row 10a of the Art. 30 record). Every `/mcp` call checks for a live consent row, so it stops at the next call (`docs/legal/dpia.md`, risk row 33) |
 | Connector credentials leaked, a connector abused, or a stolen session that could have added or switched on a connector (row 10b of the Art. 30 record) | For the user, delete the rows of `connector_credentials`, then set the user's `connectors` to `enabled = 0`, `status = 'needs-auth'` delete their `connector_chat_settings` grants and reset the standing ones with `UPDATE connector_tool_settings SET approval = 'ask', approved_definition_hash = NULL WHERE user_id = <id>`. That removes the user's own Always allow grants only: `ask` brings back the default Always allow of a plain read (a tool the server labels read-only), so it does not make every tool ask. What stops every call is the switched-off connector with no credentials, until the user signs in and switches it on again; tell the user to review each tool's mode then. Before deleting, call the authorization server's revocation endpoint where it advertises one (best effort, through `safeFetch`, as account deletion does). The audit rows in `connector_tool_calls` are evidence: keep them. Tell the user which services to revoke at (the connector list names the host). A stolen session can also switch on a connector that sends the user's data to an address the attacker chose, so list the user's connectors by host before you decide who to tell |
@@ -224,6 +225,72 @@ privacy mailbox (report emails); Axiom `attributes.artifacts` and
   existing rules first (`docs/agent-readiness.md`). The free zone has one
   rate-limit slot and it is used (`docs/security-audit-2026-10.md`). The custom
   rule quota of the plan is unconfirmed.
+
+### 2.8 Google tokens and own Google clients
+
+Google data is the user's mail, Drive files and calendar, so a Google
+incident is usually a high-risk one for the people involved (section 3). Row 34
+of the Art. 30 record and DPIA risk row 106 describe the data: the encrypted
+access and refresh tokens in `google_connections`, the user's own OAuth client
+id and secret in `keys` (provider `google-oauth-client`), the copies of picked
+Drive files in `files` (`external_source` set), and references to what Google
+tools read in chats. `NUXT_ENCRYPTION_KEY` stays a Worker secret with no KMS
+(owner decision, 2026-11-28); a leak of it is 2.5 and also exposes every
+Google token and own client secret.
+
+1. **Revoke every grant at Google first**, before deleting rows, because the
+   revoke needs the stored refresh token. `revokeAllGoogleConnectionsOfUser`
+   (`server/utils/google/tokens.ts`) does it for one user and calls
+   `https://oauth2.googleapis.com/revoke`. It is a one-off admin task for
+   every user who has a row; no script wraps it yet (same note as
+   `docs/d1-restore-reconciliation.md`, "Google").
+2. **Then clear the stored tokens** for everyone, on `besidka-preview` and
+   then `besidka`, with the statement in `docs/d1-restore-reconciliation.md`
+   (step 2d): it empties the tokens, sets `status = 'needs_reauth'` and resets
+   `keys.paid_tier_confirmed_at`. Users reconnect.
+3. **Delete the stored own clients** of the affected users (`keys` rows with
+   provider `google-oauth-client`), which also ends their own-client
+   connections and resets their Always allow choices on Google tools. A user
+   can do this on the Google tab of API Keys. Then tell each affected own-client
+   user to rotate or delete the client secret in their own Google Cloud
+   project, and to check [myaccount.google.com/connections](https://myaccount.google.com/connections).
+   The user who owns the client is the only affected Google account.
+4. **A stolen token with the `drive` scope** (own client with Drive writes):
+   whoever held it could create, change, permanently delete, copy and share
+   files in that Drive, and revoking the token does not undo shares already
+   made. Tell the user to (a) check Drive activity and the "Shared with
+   others" view for changes they did not make, (b) remove any links or
+   permissions the thief created, (c) revoke the app at
+   [myaccount.google.com/permissions](https://myaccount.google.com/permissions),
+   (d) rotate the client secret, and (e) for a Workspace account, ask the
+   administrator to check the audit log. Files deleted with `files.delete`
+   skip the trash.
+5. **A stolen Besidka session of a connected user** can use the Google tools
+   within their caps and the user's per-tool settings. Revoke the sessions
+   (2.3), reset the user's Google tool settings to Needs approval
+   (the `besidka_tool_permissions` rows whose `tool_name` starts with
+   `google__`, `docs/google.md` section 17: set `mode = 'ask'` where it is
+   `allow`; Always allow on a Google tool also ends with the connection) and go
+   to step 1 for that user.
+6. **Delete the copies** of Drive files for the affected users (the R2 object
+   with its `files` row) if the copies were exposed.
+7. **Tell the affected users** with the template in 5.1, and say what Google
+   data was at risk: Drive files they picked, and, for own-client users, mail,
+   Drive and calendar access.
+8. **Notify Google.** Google's Workspace user data policy asks the app to
+   tell Google about any known or suspected unauthorized access to Google user
+   data. The exact channel is **unconfirmed** (not researched, like the Google
+   row in section 6): before the first use, check the contact in the Google
+   Cloud project's OAuth consent screen and the API Services User Data Policy
+   pages, write the time you notified them in the record (section 7) and keep
+   a copy of what you sent.
+9. **Record the key position** in the record (section 7): the token key is a
+   Worker secret with no KMS, so a leaked `NUXT_ENCRYPTION_KEY` means every
+   token and own client secret may be exposed.
+
+What Besidka created in a user's Google account (drafts, events, files and
+folders) stays in Google. Besidka cannot delete it for the user (Privacy Policy,
+"Managing and deleting your Google data").
 
 ## 3. Decide: risk assessment
 
@@ -403,6 +470,7 @@ breach. **Your own 72 hours start when you receive its notice.**
 | Cloudflare | Customer DPA clause 3.1(e): "without undue delay" (https://www.cloudflare.com/cloudflare-customer-dpa/) | **Unconfirmed.** The channel is not stated. Watch the Cloudflare account email and its status page |
 | Axiom | DPA section 5.3, to the registered account email (https://axiom.co/docs/legal/data-processing) | The registered account email. Unconfirmed that the DPA is accepted on the plan in use (Art. 30 record, row 15) |
 | Google and GitHub sign-in | Not researched | Not researched |
+| Google, as the owner of the data Besidka reads for the user | The Workspace user data policy asks the app to tell Google of unauthorized access to Google user data. Besidka's side is 2.8 step 8 | **Unconfirmed.** The channel is not researched |
 
 When a processor reports a breach, write the time you got the notice in the
 record. Ask what of yours it touched and what it did. The AI providers and
