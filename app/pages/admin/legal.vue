@@ -261,7 +261,7 @@
       </section>
 
       <section
-        class="bubble rounded-box grid gap-4 p-6"
+        class="bubble rounded-box relative z-10 grid gap-4 p-6"
         data-testid="admin-legal-opt-outs"
       >
         <div class="grid gap-1">
