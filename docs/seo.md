@@ -514,6 +514,14 @@ October 2026". Changes in that pass:
     article names Business, Enterprise and Edu), Office files on ChatGPT Go,
     and ChatGPT skills (the help article says Business, Enterprise, Edu and
     Healthcare, the plan table says Free, Go and Plus).
+  - **Prose claims checked the same day:** ChatGPT Free's 3 uploads a day and
+    "unlimited everyday text messages", limited image creation, the $5
+    minimum OpenAI API credit purchase (the page states no date, so the home
+    FAQ now says "as of 30 November 2026"), and Google's free and paid data
+    terms. The free Gemini app gets "fewer" models by plan, but no Google
+    page says "smaller", so the copy says fewer only. The free Gemini app has
+    usage limits that refresh every 5 hours, so "free" is right and
+    "unlimited" would not be.
   - **OpenAI retirements to watch:** custom GPTs retire on 2026-12-11 and
     Canvas is being phased out of new models, so the ChatGPT interactive
     apps cell names Sites, not Canvas.
