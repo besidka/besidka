@@ -96,7 +96,7 @@ comparison:
         - $4.99/mo
         - $19.99/mo
         - $17–20/mo
-        - Shown at checkout
+        - Not listed by T3
     - label: Pay only for what you use
       values:
         - yes
@@ -141,7 +141,7 @@ comparison:
         - yes
         - yes
         - no
-        - Paid plans
+        - Not listed by T3
     - label: Shareable chat links
       values:
         - yes
@@ -159,7 +159,7 @@ comparison:
         - no
         - no
         - no
-        - Paid plans, only Claude Opus 4.1, GPT-5.2 Pro, GPT-5.5 Pro and o3 Pro
+        - Supported, limits not public
     - label: Bring your own search key (Brave / Exa)
       values:
         - yes
@@ -181,7 +181,7 @@ comparison:
     - label: Deep research
       values:
         - yes
-        - Not listed by OpenAI
+        - Limited
         - yes
         - yes
         - yes
@@ -219,8 +219,8 @@ comparison:
         - yes
         - yes
         - yes
-        - Notebooks and Gems with files
-        - Notebooks and Gems with files
+        - Notebooks and skills with files
+        - Notebooks and skills with files
         - yes
         - Not listed by T3
     - label: Keep one chat out of memory but in your history
@@ -230,6 +230,60 @@ comparison:
         - Temporary Chat, left out of history
         - Temporary chat, left out of history
         - Temporary chat, left out of history
+        - yes
+        - Not listed by T3
+    - label: Interactive apps built in a chat
+      values:
+        - yes
+        - Sites need Plus or Pro
+        - ChatGPT Sites
+        - Canvas with app preview
+        - Canvas with app preview
+        - Artifacts
+        - Not listed by T3
+    - label: PDF, Word, Excel and PowerPoint files from a chat
+      values:
+        - yes
+        - Not listed by OpenAI
+        - Not listed by OpenAI
+        - PDF, Word and Excel; PowerPoint only in Tasks
+        - PDF, Word and Excel; PowerPoint only in Tasks
+        - yes
+        - Not listed by T3
+    - label: Run code in a sandbox
+      values:
+        - Opt-in, on your provider key
+        - yes
+        - yes
+        - Not listed by Google
+        - Not listed by Google
+        - yes
+        - Not listed by T3
+    - label: Connect your own MCP servers
+      values:
+        - yes
+        - Not listed by OpenAI
+        - Not listed by OpenAI
+        - US only, personal accounts, web
+        - US only, personal accounts, web
+        - yes
+        - Not listed by T3
+    - label: Google Drive, Gmail and Calendar in a chat
+      values:
+        - Drive files you pick; Gmail and Calendar need your own Google client
+        - Not listed by OpenAI
+        - yes
+        - Yes, via Connected apps
+        - Yes, via Connected apps
+        - yes
+        - Not listed by T3
+    - label: Skills loaded on demand
+      values:
+        - yes
+        - Not listed by OpenAI
+        - Not listed by OpenAI
+        - yes
+        - yes
         - yes
         - Not listed by T3
     - label: Optional extra checks on your own key (TypeSafe AI)
@@ -242,26 +296,54 @@ comparison:
         - no
         - Not listed by T3
   note: Besidka is free; you pay the AI provider for what you use. A casual user sending around 100 messages a month uses roughly 50 k input and 50 k output tokens. At Claude Sonnet 5.5's API rates ($2 input / $10 output per million tokens) that is about $0.60; on Claude Opus 5.5 ($4 / $20) about $1.20. Sending 1,000 messages a month lands near $6 on Sonnet 5.5 or $12 on Opus 5.5. Long chats resend earlier messages as input, so real input counts run higher, and prompt caching bills those repeated tokens at a discount. Web search, image generation and deep research are billed separately at the provider's published rates. There is no Besidka markup. Subscription prices are US list prices. The subscription apps bundle features and limits Besidka does not copy, and the free tiers of ChatGPT and Gemini cover plain text chat at no cost.
-  priceDate: "2026-10-20"
+  priceDate: "2026-11-30"
   sources:
     - label: ChatGPT Go
       url: https://help.openai.com/en/articles/11989085-what-is-chatgpt-go
+    - label: ChatGPT Go launch
+      url: https://openai.com/index/introducing-chatgpt-go/
     - label: ChatGPT Plus
       url: https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus
+    - label: ChatGPT plan features
+      url: https://chatgpt.com/pricing
     - label: ChatGPT Free
       url: https://help.openai.com/en/articles/9275245-chatgpt-free-tier-faq
+    - label: ChatGPT images
+      url: https://help.openai.com/en/articles/11084440-images-in-chatgpt
     - label: ChatGPT uploads
       url: https://help.openai.com/en/articles/8555545-file-uploads-faq
     - label: ChatGPT sharing
-      url: https://help.openai.com/en/articles/7925741-sharing-conversations-and-scheduled-tasks-in-chatgpt
+      url: https://help.openai.com/en/articles/7925741-chatgpt-shared-links-faq
+    - label: ChatGPT chat history and branching
+      url: https://help.openai.com/en/articles/10056348-how-do-i-search-my-chat-history-in-chatgpt
     - label: ChatGPT memory
       url: https://help.openai.com/en/articles/8590148-memory-in-chatgpt
     - label: ChatGPT projects
-      url: https://help.openai.com/en/articles/10169521-projects-in-chatgpt
+      url: https://help.openai.com/en/articles/10169521-using-projects-in-chatgpt
     - label: ChatGPT Temporary Chat
       url: https://help.openai.com/en/articles/8914046-temporary-chat-in-chatgpt
+    - label: ChatGPT deep research
+      url: https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt
+    - label: ChatGPT data analysis
+      url: https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt
+    - label: ChatGPT Sites
+      url: https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites
+    - label: ChatGPT release notes
+      url: https://help.openai.com/en/articles/6825453-chatgpt-release-notes
+    - label: ChatGPT Library
+      url: https://help.openai.com/en/articles/20001052-using-library-to-manage-files-in-chatgpt
+    - label: ChatGPT Work files
+      url: https://help.openai.com/en/articles/20001278-creating-and-editing-documents-spreadsheets-and-presentations-with-chatgpt-work
+    - label: ChatGPT custom MCP servers
+      url: https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
+    - label: ChatGPT Skills
+      url: https://help.openai.com/en/articles/20001066-skills-in-chatgpt
     - label: Google AI plans
-      url: https://gemini.google/us/subscriptions/
+      url: https://gemini.google/us/subscriptions/?hl=en
+    - label: Gemini feature availability
+      url: https://support.google.com/gemini/answer/16275805
+    - label: Gemini deep research
+      url: https://support.google.com/gemini/answer/15719111
     - label: Gemini models by plan
       url: https://support.google.com/gemini/answer/18648722
     - label: Gemini shared links
@@ -270,14 +352,24 @@ comparison:
       url: https://support.google.com/gemini/answer/16598625
     - label: Gemini past chats
       url: https://support.google.com/gemini/answer/16598469
-    - label: Gemini Gems
-      url: https://support.google.com/gemini/answer/15146780
     - label: Gemini notebooks
       url: https://support.google.com/gemini/answer/16972047
+    - label: Gemini skills
+      url: https://support.google.com/gemini/answer/17094296
     - label: Gemini temporary chats
       url: https://support.google.com/gemini/answer/13275745
+    - label: Gemini Canvas
+      url: https://support.google.com/gemini/answer/16047321
+    - label: Gemini file generation
+      url: https://support.google.com/gemini/answer/17094507
+    - label: Gemini custom MCP apps
+      url: https://support.google.com/gemini/answer/17209137
+    - label: Gemini connected apps
+      url: https://support.google.com/gemini/answer/15229592
     - label: Claude pricing
       url: https://claude.com/pricing
+    - label: Claude Pro plan
+      url: https://support.claude.com/en/articles/8325606
     - label: Claude images
       url: https://support.claude.com/en/articles/9002504-can-claude-produce-images
     - label: Claude public links
@@ -288,20 +380,32 @@ comparison:
       url: https://support.claude.com/en/articles/11088861-use-research-on-claude
     - label: Claude memory and chat search
       url: https://support.claude.com/en/articles/11817273
+    - label: Claude projects
+      url: https://support.claude.com/en/articles/9519177
+    - label: Claude incognito and memory off
+      url: https://support.claude.com/en/articles/12260368
+    - label: Claude artifacts
+      url: https://support.claude.com/en/articles/17153992
+    - label: Claude file creation and code execution
+      url: https://support.claude.com/en/articles/12111783
+    - label: Claude custom connectors
+      url: https://support.claude.com/en/articles/11175166
+    - label: Claude Google integrations
+      url: https://support.claude.com/en/articles/10166901
+    - label: Claude skills
+      url: https://support.claude.com/en/articles/12512176
     - label: T3 Chat FAQ
       url: https://t3.chat/faq
     - label: T3 Chat terms
       url: https://t3.chat/terms-of-service
-    - label: T3 Chat keys and images (Theo, 2025)
-      url: https://x.com/theo/status/1924951096684118118
-    - label: T3 Chat models (signed in)
-      url: https://t3.chat/settings/models
+    - label: T3 Chat privacy policy
+      url: https://t3.chat/privacy-policy
 description: Open-source BYOK AI chat app. Use GPT, Claude and Gemini with your own API key, see the price of every message, no subscription. Start free with Gemini.
 faqs:
   - question: What does BYOK mean?
     answer: BYOK stands for "Bring Your Own Key." Instead of paying Besidka a monthly subscription, you connect your own API key from an AI provider (Anthropic, OpenAI, Google AI Studio, xAI, DeepSeek, Moonshot AI or Qwen) or from an AI gateway such as Vercel AI Gateway, Cloudflare AI Gateway or OpenRouter. You pay the provider or gateway at its published rates. Besidka adds no markup.
   - question: Can I use ChatGPT with my own API key?
-    answer: The ChatGPT app itself does not accept an API key, and a ChatGPT subscription and OpenAI API billing are separate products. With an OpenAI API key you can use the same GPT models in a BYOK app such as Besidka and pay OpenAI per use. OpenAI sells API credit in advance, with a minimum purchase of $5 as of 20 October 2026. The ChatGPT app has features that an API key does not give you, such as its own apps and voice mode. The BYOK guide has the steps.
+    answer: The ChatGPT app itself does not accept an API key, and a ChatGPT subscription and OpenAI API billing are separate products. With an OpenAI API key you can use the same GPT models in a BYOK app such as Besidka and pay OpenAI per use. OpenAI sells API credit in advance, with a minimum purchase of $5 as of 30 November 2026. The ChatGPT app has features that an API key does not give you, such as its own apps and voice mode. The BYOK guide has the steps.
   - question: Can I start for free?
     answer: Yes, with a Gemini API key from Google AI Studio. Creating one needs a Google account but no card or billing account, and Besidka itself is free. [How to get a free Gemini API key](/guides/gemini-api-key) has the steps and a short video. The free tier has rate limits. Outside the EEA, Switzerland and the UK, Google may use your prompts and responses on the free tier to improve its products, so do not send anything sensitive; inside them, Google applies its paid-tier data terms to all use, including the free quota. Moving to the paid tier (a billing account; new accounts start on prepaid credit) stops Google using your prompts to improve its products. Other providers need prepaid credit or a card before their API accepts requests.
   - question: Which AI providers are supported?
@@ -513,7 +617,7 @@ A flat fee costs the same whether you send ten messages or ten thousand. That is
 
 With your own API key you pay the provider for each message instead, at its published rates, and Besidka shows the price of every one. There is no subscription and no Besidka markup. The quickest way to try it is a free Gemini key, which needs no card: see [how to get a free Gemini API key](/guides/gemini-api-key).
 
-Free tiers are fine for plain text chat. They limit other things: ChatGPT Free allows [3 file uploads a day](https://help.openai.com/en/articles/8555545-file-uploads-faq) and [limited image generation](https://help.openai.com/en/articles/9275245-chatgpt-free-tier-faq), and the free Gemini app gives access to fewer and smaller models than the paid plans ([Gemini models by plan](https://support.google.com/gemini/answer/18648722)). Whether paying per use is cheaper for you depends on how much you use AI, so check the comparison below.
+Free tiers are fine for plain text chat. They limit other things: ChatGPT Free allows [3 file uploads a day](https://help.openai.com/en/articles/8555545-file-uploads-faq) and [limited image generation](https://help.openai.com/en/articles/9275245-chatgpt-free-tier-faq), and the free Gemini app gives access to fewer models than the paid plans ([Gemini models by plan](https://support.google.com/gemini/answer/18648722)). Whether paying per use is cheaper for you depends on how much you use AI, so check the comparison below.
 ::
 
 ::home-bubble
