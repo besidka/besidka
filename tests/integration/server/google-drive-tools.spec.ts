@@ -367,6 +367,24 @@ describe('Google Drive tools', () => {
     return { id: row!.id, storageKey }
   }
 
+  async function seedDocument(input: {
+    owner?: number
+    fileId?: string | null
+    isGoogleDerived?: boolean
+  } = {}): Promise<{ id: string }> {
+    const [row] = await testDb.db.insert(schema.documents).values({
+      userId: input.owner ?? userId,
+      format: 'xlsx',
+      title: 'Corrected budget',
+      status: input.fileId ? 'ready' : 'spec_ready',
+      createdVia: 'chat',
+      fileId: input.fileId ?? null,
+      googleDerivedAt: input.isGoogleDerived ? new Date() : null,
+    }).returning({ id: schema.documents.id })
+
+    return { id: row!.id }
+  }
+
   async function buildTools(chatGrantHashes: Record<string, string> = {}) {
     const { buildGoogleDriveTools } = await import(
       '~~/server/utils/google/drive-tools'
@@ -2055,6 +2073,132 @@ describe('Google Drive tools', () => {
         runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { fileId: file.id }),
       )).toContain('stored content')
       expect(drive.uploads).toEqual([])
+    })
+
+    it('saves the file of a rendered document by its documentId', async () => {
+      const file = await seedFile({
+        externalId: null,
+        name: 'Budget.xlsx',
+        type: XLSX_TYPE,
+      })
+      const document = await seedDocument({ fileId: file.id })
+      const output = await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, {
+        documentId: document.id,
+      })
+      const [row] = await testDb.db.select().from(schema.files)
+        .where(eq(schema.files.id, file.id))
+
+      expect(drive.uploads).toHaveLength(1)
+      expect(output).toMatchObject({ saved: true, alreadySaved: false })
+      expect(row!.driveCopyId).toBe(NEW_DRIVE_ID)
+    })
+
+    it('refuses a document that has no file yet and records a refusal, '
+      + 'not an unconfirmed write', async () => {
+      const document = await seedDocument()
+      const {
+        createGoogleToolCallLog,
+        googleToolPersistedErrorText,
+      } = await import('~~/server/utils/google/tool-call-log')
+      const callLog = createGoogleToolCallLog({ set: () => undefined })
+      const built = await buildTools()
+      const tools = callLog.wrap(built.tools) as unknown as ToolMap
+      const message = await rejectionOf(
+        tools[GOOGLE_DRIVE_SAVE_TOOL_NAME]!.execute(
+          { documentId: document.id },
+          { toolCallId: 'call-1' },
+        ),
+      )
+      const record = callLog.outcomeOf('call-1')
+
+      expect(message).toContain('still being built')
+      expect(message).toContain('later step')
+      expect(record).toMatchObject({
+        outcome: 'invalid_input',
+        code: 'document_not_ready',
+      })
+      expect(googleToolPersistedErrorText(record)).toContain('nothing was sent')
+      expect(drive.fetch).not.toHaveBeenCalled()
+      expect(mocks.tokenCalls).toBe(0)
+    })
+
+    it('answers an unknown or another user\'s document as not found',
+      async () => {
+        const file = await seedFile({ owner: otherUserId, externalId: null })
+        const foreign = await seedDocument({
+          owner: otherUserId,
+          fileId: file.id,
+        })
+
+        for (const documentId of [foreign.id, 'skl99999', 'garbage']) {
+          expect(await rejectionOf(
+            runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { documentId }),
+          )).toContain('not found')
+        }
+
+        expect(drive.fetch).not.toHaveBeenCalled()
+      })
+
+    it('refuses a call with both ids or with neither, before Google',
+      async () => {
+        const file = await seedFile({ externalId: null })
+        const document = await seedDocument({ fileId: file.id })
+
+        for (const input of [
+          { fileId: file.id, documentId: document.id },
+          {},
+        ]) {
+          expect(await rejectionOf(
+            runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, input),
+          )).toContain('exactly one of fileId')
+        }
+
+        expect(drive.fetch).not.toHaveBeenCalled()
+        expect(mocks.tokenCalls).toBe(0)
+      })
+
+    it('still reads a documentId passed as fileId as a file id', async () => {
+      const unrelated = await seedFile({
+        externalId: null,
+        name: 'Unrelated.md',
+        text: 'UNRELATED BODY',
+      })
+      const rendered = await seedFile({
+        externalId: null,
+        name: 'Budget.xlsx',
+        type: XLSX_TYPE,
+        text: 'RENDERED BODY',
+      })
+      const document = await seedDocument({ fileId: rendered.id })
+
+      expect(document.id).toBe(unrelated.id)
+
+      await runTool(GOOGLE_DRIVE_SAVE_TOOL_NAME, { fileId: document.id })
+
+      expect(drive.uploads).toHaveLength(1)
+      expect(drive.uploads[0]!.body).toContain('UNRELATED BODY')
+      expect(drive.uploads[0]!.body).not.toContain('RENDERED BODY')
+    })
+
+    it('describes and taints a documentId call through its file', async () => {
+      const derived = await seedFile({
+        externalId: null,
+        name: 'Budget.xlsx',
+        isGoogleDerived: true,
+      })
+      const document = await seedDocument({ fileId: derived.id })
+      const derivedDocument = await seedDocument({ isGoogleDerived: true })
+      const { entries } = await buildTools()
+      const save = entries.get(GOOGLE_DRIVE_SAVE_TOOL_NAME)!
+
+      expect(await save.taintsRun!({ documentId: document.id })).toBe(true)
+      expect(await save.taintsRun!({ documentId: derivedDocument.id }))
+        .toBe(true)
+      expect(await save.taintsRun!({ documentId: 'skl99999' })).toBe(false)
+      expect(await save.describe!({ documentId: document.id }))
+        .toContain('Save "Budget.xlsx"')
+      expect(await save.describe!({ documentId: derivedDocument.id }))
+        .toBeNull()
     })
 
     it.each([

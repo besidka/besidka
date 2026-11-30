@@ -12,11 +12,15 @@ import {
   GOOGLE_DRIVE_LIST_TOOL_NAME,
   GOOGLE_DRIVE_READ_TEXT_MAX_BYTES,
   GOOGLE_DRIVE_READ_TOOL_NAME,
+  GOOGLE_DRIVE_SAVE_FAILURE_MESSAGES,
   GOOGLE_DRIVE_SAVE_FAILURE_STATUS,
   GOOGLE_DRIVE_SAVE_TOOL_NAME,
   GOOGLE_DRIVE_TOOLS_TRUST_NOTE,
 } from '#shared/utils/google-drive-tools'
-import type { DriveSavedFile } from '#shared/utils/google-drive-tools'
+import type {
+  DriveSaveFailureCode,
+  DriveSavedFile,
+} from '#shared/utils/google-drive-tools'
 import * as schema from '~~/server/db/schema'
 import { quoteText } from '~~/server/utils/besidka-tools/summary'
 import { frameUntrustedResult } from '~~/server/utils/connectors/tool-definitions'
@@ -31,11 +35,17 @@ import {
   readPickedDriveFile,
 } from '~~/server/utils/google/drive-picked'
 import type { PickedDriveFile } from '~~/server/utils/google/drive-picked'
-import { saveFileToGoogleDrive } from '~~/server/utils/google/drive-save'
+import {
+  readOwnedDocumentLink,
+  saveFileToGoogleDrive,
+} from '~~/server/utils/google/drive-save'
+import type { DriveSaveTarget } from '~~/server/utils/google/drive-save'
 import { catalogGoogleToolClients } from '~~/server/utils/google/tool-client'
 import type { GoogleToolClients } from '~~/server/utils/google/tool-client'
 import { createGoogleSendGuard } from '~~/server/utils/google/send-guard'
 import type { GoogleSendGuard } from '~~/server/utils/google/send-guard'
+import { markGoogleToolFailure } from '~~/server/utils/google/tool-call-log'
+import type { GoogleToolCallOutcome } from '~~/server/utils/google/tool-call-log'
 import {
   fitGoogleToolOutput,
   googleToolModelOutput as toModelOutput,
@@ -90,18 +100,19 @@ const READ_DESCRIPTION = 'Read the text of ONE file the user picked from '
 
 const SAVE_DESCRIPTION = 'Save ONE of the user\'s Besidka files to their '
   + 'Google Drive as a NEW file, never overwriting one, up to 5 MB. The user '
-  + 'may be asked to approve a call. The fileId is a Besidka file id: the '
-  + 'one besidka__create_file or besidka__create_document returned, or a '
-  + 'file generated in this chat. To give the user a corrected version of a '
-  + 'Google Sheet, Doc or Slides file they attached, make a new .xlsx, '
-  + '.docx or .pptx (with Run code if it is available in this chat, '
-  + 'otherwise with besidka__create_document) and save it here with '
-  + 'convert: true, to keep it a Google file, and nextTo set to the '
-  + 'attached copy\'s file_id, to put it in the same Drive folder when '
-  + 'Besidka may write there (otherwise My Drive). Never tell the user to '
+  + 'may be asked to approve a call. Pass exactly one of: fileId, a Besidka '
+  + 'file id (an attachment\'s file_id, a file Run code made, or one '
+  + 'besidka__create_file returned); or documentId, the id create_document '
+  + 'returned. Call this tool only after create_document has returned, in a '
+  + 'later step, never in the same step. To give the user a corrected '
+  + 'version of a Google Sheet, Doc or Slides file they attached, make a new '
+  + '.xlsx, .docx or .pptx (with Run code if it is available in this chat, '
+  + 'otherwise with create_document) and save it here with convert: true '
+  + 'and nextTo set to the attached copy\'s file_id (same Drive folder when '
+  + 'Besidka may write there, otherwise My Drive). Never tell the user to '
   + 'download, export or re-upload the file by hand. Optionally pass name. '
-  + 'It answers with the Drive link; a file saved before answers with its '
-  + 'existing link.'
+  + 'It answers with the Drive link, the existing one for a file saved '
+  + 'before.'
 
 const listInputSchema = z.object({}).strict()
 
@@ -124,7 +135,14 @@ const saveInputSchema = z.object({
   fileId: z
     .string()
     .max(FILE_ID_INPUT_MAX)
-    .describe('Besidka file id of the file to save'),
+    .optional()
+    .describe('Besidka file id of the file to save. Never a documentId'),
+  documentId: z
+    .string()
+    .max(FILE_ID_INPUT_MAX)
+    .optional()
+    .describe('The documentId create_document returned, once that call has '
+      + 'finished. Use instead of fileId'),
   name: z
     .string()
     .trim()
@@ -165,6 +183,28 @@ function toolFailure(message: string, status: number) {
     why: 'The Google Drive tool could not complete the call.',
     fix: 'Tell the user what happened in plain words.',
   })
+}
+
+const REFUSED_BEFORE_GOOGLE_OUTCOME: Readonly<
+  Partial<Record<DriveSaveFailureCode, GoogleToolCallOutcome>>
+> = {
+  not_found: 'invalid_input',
+  invalid_target: 'invalid_input',
+  document_not_ready: 'invalid_input',
+  drive_copy: 'invalid_input',
+  not_convertible: 'invalid_input',
+  next_to_not_found: 'invalid_input',
+  empty: 'invalid_input',
+  not_connected: 'not_connected',
+  reauthorize: 'needs_reauth',
+}
+
+function saveToolFailure(code: DriveSaveFailureCode, message: string) {
+  const status = GOOGLE_DRIVE_SAVE_FAILURE_STATUS[code]
+  const outcome = REFUSED_BEFORE_GOOGLE_OUTCOME[code]
+  const failure = toolFailure(message, status)
+
+  return outcome ? markGoogleToolFailure(failure, { outcome, code }) : failure
 }
 
 function referenceOf(file: PickedDriveFile): GoogleToolReference {
@@ -380,6 +420,62 @@ function asFileId(value: unknown): string | null {
   return typeof fileId === 'string' ? fileId : null
 }
 
+function asDocumentId(value: unknown): string | null {
+  const documentId = (value as { documentId?: unknown } | null)?.documentId
+
+  return typeof documentId === 'string' && documentId ? documentId : null
+}
+
+function readSaveTarget(value: unknown): DriveSaveTarget | null {
+  const fileId = asFileId(value)
+  const documentId = asDocumentId(value)
+
+  if (!!fileId === !!documentId) {
+    return null
+  }
+
+  return documentId ? { documentId } : { fileId: fileId ?? '' }
+}
+
+async function readSaveFileId(
+  db: DbClient,
+  userId: number,
+  callInput: unknown,
+): Promise<string | null> {
+  const target = readSaveTarget(callInput)
+
+  if (target && 'documentId' in target) {
+    const document = await readOwnedDocumentLink(db, userId, target.documentId)
+
+    return document?.fileId ?? null
+  }
+
+  return target && 'fileId' in target ? target.fileId : null
+}
+
+async function readSaveTaint(
+  db: DbClient,
+  userId: number,
+  callInput: unknown,
+): Promise<boolean> {
+  const target = readSaveTarget(callInput)
+
+  if (target && 'documentId' in target) {
+    const document = await readOwnedDocumentLink(db, userId, target.documentId)
+
+    if (document?.isGoogleDerived) {
+      return true
+    }
+  }
+
+  const fileId = await readSaveFileId(db, userId, callInput)
+  const info = fileId
+    ? await readOwnedFileInfo(db, userId, fileId, false)
+    : null
+
+  return info === null ? false : info.isGoogleDerived
+}
+
 function asFlag(value: unknown, key: 'convert'): boolean {
   return (value as Record<string, unknown> | null)?.[key] === true
 }
@@ -585,11 +681,20 @@ export async function buildGoogleDriveTools(
     execute: callInput => serialized(async () => {
       consumeCall()
 
+      const target = readSaveTarget(callInput)
+
+      if (!target) {
+        throw saveToolFailure(
+          'invalid_target',
+          GOOGLE_DRIVE_SAVE_FAILURE_MESSAGES.invalid_target,
+        )
+      }
+
       const result = await saveFileToGoogleDrive({
         db,
         kv,
         userId,
-        target: { fileId: callInput.fileId },
+        target,
         ...(callInput.name ? { name: callInput.name } : {}),
         ...(callInput.convert ? { convert: true } : {}),
         ...(callInput.nextTo ? { nextToFileId: callInput.nextTo } : {}),
@@ -598,10 +703,7 @@ export async function buildGoogleDriveTools(
       })
 
       if (result.status === 'failed') {
-        throw toolFailure(
-          result.message,
-          GOOGLE_DRIVE_SAVE_FAILURE_STATUS[result.code],
-        )
+        throw saveToolFailure(result.code, result.message)
       }
 
       const { saved } = result
@@ -667,18 +769,11 @@ export async function buildGoogleDriveTools(
       definitionHash: hashes.save,
       summary: 'Save a file to your Google Drive',
       googleClient: clients.clientOf(GOOGLE_DRIVE_SAVE_TOOL_NAME),
-      taintsRun: async (callInput) => {
-        const fileId = asFileId(callInput)
-        const info = fileId
-          ? await readOwnedFileInfo(db, userId, fileId, false)
-          : null
-
-        return info === null ? false : info.isGoogleDerived
-      },
+      taintsRun: callInput => readSaveTaint(db, userId, callInput),
       ...approvalInput,
     }),
     async (callInput) => {
-      const fileId = asFileId(callInput)
+      const fileId = await readSaveFileId(db, userId, callInput)
       const info = fileId
         ? await readOwnedFileInfo(db, userId, fileId, false)
         : null

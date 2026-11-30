@@ -21,6 +21,7 @@ import {
 } from '#shared/utils/google-drive'
 import type { DriveConversionTarget } from '#shared/utils/google-drive'
 import * as schema from '~~/server/db/schema'
+import { decodePublicId } from '~~/server/utils/custom-db-types'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
@@ -36,9 +37,13 @@ import type { GoogleTokenSpec } from '~~/server/utils/google/tokens'
 
 type DbClient = ReturnType<typeof useDb>
 
-export type DriveSaveTarget
+type OwnedFileTarget
   = | { fileId: string }
     | { storageKey: string }
+
+export type DriveSaveTarget
+  = | OwnedFileTarget
+    | { documentId: string }
 
 export interface SaveFileToDriveInput {
   db: DbClient
@@ -175,7 +180,7 @@ async function readOriginalFolderId(
 async function readOwnedFile(
   db: DbClient,
   userId: number,
-  target: DriveSaveTarget,
+  target: OwnedFileTarget,
 ): Promise<OwnedFileRow | null> {
   const [row] = await db
     .select({
@@ -197,6 +202,65 @@ async function readOwnedFile(
     .limit(1)
 
   return row ?? null
+}
+
+export interface OwnedDocumentLink {
+  fileId: string | null
+  isGoogleDerived: boolean
+}
+
+export async function readOwnedDocumentLink(
+  db: DbClient,
+  userId: number,
+  documentId: string,
+): Promise<OwnedDocumentLink | null> {
+  if (!Number.isInteger(decodePublicId(documentId))) {
+    return null
+  }
+
+  const [document] = await db
+    .select({
+      fileId: schema.documents.fileId,
+      googleDerivedAt: schema.documents.googleDerivedAt,
+    })
+    .from(schema.documents)
+    .where(and(
+      eq(schema.documents.id, documentId),
+      eq(schema.documents.userId, userId),
+    ))
+    .limit(1)
+
+  return document
+    ? {
+      fileId: document.fileId,
+      isGoogleDerived: !!document.googleDerivedAt,
+    }
+    : null
+}
+
+async function resolveFileTarget(
+  db: DbClient,
+  userId: number,
+  target: DriveSaveTarget,
+): Promise<
+  | { ok: true, target: OwnedFileTarget }
+  | { ok: false, code: DriveSaveFailureCode }
+> {
+  if (!('documentId' in target)) {
+    return { ok: true, target }
+  }
+
+  const document = await readOwnedDocumentLink(db, userId, target.documentId)
+
+  if (!document) {
+    return { ok: false, code: 'not_found' }
+  }
+
+  if (!document.fileId) {
+    return { ok: false, code: 'document_not_ready' }
+  }
+
+  return { ok: true, target: { fileId: document.fileId } }
 }
 
 function classifyUploadFailure(
@@ -429,6 +493,13 @@ async function recordDriveCopy(
  * already lives in Drive. The checks that need no Google run before the
  * token is read. Logs ids and counts only, never a name, a token or bytes.
  *
+ * A `documentId` target is a `create_document` id, not a file id: it is
+ * resolved through the user's own `documents` row to its file, and a
+ * document whose file does not exist yet (not rendered and finalized)
+ * answers `document_not_ready`. A document id is never read as a file id,
+ * because every public id is the same encoding and would decode to another
+ * row of `files`.
+ *
  * `convert` uploads an .xlsx, .docx or .pptx with the Google-native target
  * type, so Drive makes a Google Sheet, Doc or Slides file of it (the Office
  * extension leaves the name); any other type is refused before Google is
@@ -442,7 +513,17 @@ async function recordDriveCopy(
 export async function saveFileToGoogleDrive(
   input: SaveFileToDriveInput,
 ): Promise<DriveSaveResult> {
-  const file = await readOwnedFile(input.db, input.userId, input.target)
+  const resolved = await resolveFileTarget(
+    input.db,
+    input.userId,
+    input.target,
+  )
+
+  if (!resolved.ok) {
+    return failed(resolved.code)
+  }
+
+  const file = await readOwnedFile(input.db, input.userId, resolved.target)
 
   if (!file) {
     return failed('not_found')

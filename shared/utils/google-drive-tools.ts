@@ -113,6 +113,8 @@ export const GOOGLE_DRIVE_TOOLS_TRUST_NOTE = 'The result is wrapped in '
 
 export type DriveSaveFailureCode
   = | 'not_found'
+    | 'invalid_target'
+    | 'document_not_ready'
     | 'drive_copy'
     | 'not_convertible'
     | 'next_to_not_found'
@@ -133,6 +135,8 @@ export const GOOGLE_DRIVE_SAVE_FAILURE_STATUS: Readonly<
   Record<DriveSaveFailureCode, number>
 > = {
   not_found: 404,
+  invalid_target: 400,
+  document_not_ready: 409,
   drive_copy: 409,
   not_convertible: 400,
   next_to_not_found: 404,
@@ -154,6 +158,13 @@ export const GOOGLE_DRIVE_SAVE_FAILURE_MESSAGES: Readonly<
   Record<DriveSaveFailureCode, string>
 > = {
   not_found: 'This file was not found in your Besidka files.',
+  invalid_target: 'Pass exactly one of fileId (a Besidka file id) or '
+    + 'documentId (an id create_document returned), not both and not '
+    + 'neither.',
+  document_not_ready: 'This document is still being built. Wait until '
+    + 'create_document has finished and its card shows Ready, then call '
+    + 'this tool again in a later step, alone; or tell the user to use Save '
+    + 'to Google Drive on the document card.',
   drive_copy: 'This file is a copy of a file that already lives in Google '
     + 'Drive. Open the original there instead of saving it again.',
   not_convertible: 'Only an .xlsx, .docx or .pptx file can be converted '
