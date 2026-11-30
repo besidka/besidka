@@ -69,13 +69,13 @@ function releasedFeature<const Key extends string>(
 }
 
 const featureList = [
-  internalFeature({
+  releasedFeature({
     key: 'artifacts',
     title: 'Artifacts',
     description: 'Interactive documents and apps rendered next to the chat.',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'artifacts.react',
     title: 'React artifacts',
     description: 'Artifacts written as React components.',
@@ -105,7 +105,7 @@ const featureList = [
     parent: 'artifacts',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'artifacts.mcp',
     title: 'Artifacts over MCP',
     description: 'Artifact tools on the MCP server.',
@@ -113,42 +113,42 @@ const featureList = [
     parent: 'artifacts',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents',
     title: 'Documents',
     description: 'Generate downloadable documents from a chat.',
     requires: { bindings: ['DOC_RENDERER'], keyKinds: [] },
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents.pdf',
     title: 'PDF documents',
     description: 'Generate PDF files.',
     parent: 'documents',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents.docx',
     title: 'Word documents',
     description: 'Generate DOCX files.',
     parent: 'documents',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents.xlsx',
     title: 'Spreadsheets',
     description: 'Generate XLSX files.',
     parent: 'documents',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents.pptx',
     title: 'Presentations',
     description: 'Generate PPTX files.',
     parent: 'documents',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'documents.mcp',
     title: 'Documents over MCP',
     description: 'Document tools on the MCP server.',
@@ -157,14 +157,14 @@ const featureList = [
     available: true,
     requires: { bindings: ['DOC_RENDERER'], keyKinds: [] },
   }),
-  internalFeature({
+  releasedFeature({
     key: 'files.office',
     title: 'Office attachments',
     description: 'Attach Word, Excel and PowerPoint files to a chat.',
     requires: { bindings: ['DOC_RENDERER'], keyKinds: [] },
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'code-execution',
     title: 'Code execution',
     description: 'Run code in your AI provider\'s sandbox from a chat.',
@@ -172,7 +172,7 @@ const featureList = [
     requires: { bindings: [], keyKinds: ['provider'] },
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'code-execution.files',
     title: 'Code execution with files',
     description: 'Give the sandbox your chat files and save the files it makes.',

@@ -198,6 +198,10 @@ describe('profile features routes', () => {
         expect(payload.features.map((feature: { key: string }) => {
           return feature.key
         })).toEqual([
+          'artifacts',
+          'artifacts.react',
+          'code-execution',
+          'code-execution.files',
           'connectors',
           'connectors.oauth',
           'connectors.registry',
@@ -241,8 +245,12 @@ describe('profile features routes', () => {
           return feature.key
         })
 
-        expect(keys).toEqual(['artifacts', 'artifacts.llm-bridge'])
-        expect(artifactFeatures[1]).toMatchObject({
+        expect(keys).toEqual([
+          'artifacts',
+          'artifacts.react',
+          'artifacts.llm-bridge',
+        ])
+        expect(artifactFeatures[2]).toMatchObject({
           key: 'artifacts.llm-bridge',
           title: 'Artifacts that call a model',
           spend: 'foreground',

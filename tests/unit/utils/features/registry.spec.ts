@@ -12,6 +12,18 @@ import { FEATURE_ROLES as SCHEMA_FEATURE_ROLES } from '~~/server/db/schemas/feat
 const definitions = Object.values(FEATURE_REGISTRY)
 
 const RELEASED_FEATURE_KEYS = [
+  'artifacts',
+  'artifacts.react',
+  'artifacts.mcp',
+  'documents',
+  'documents.pdf',
+  'documents.docx',
+  'documents.xlsx',
+  'documents.pptx',
+  'documents.mcp',
+  'files.office',
+  'code-execution',
+  'code-execution.files',
   'connectors',
   'connectors.oauth',
   'connectors.registry',
@@ -126,6 +138,8 @@ describe('feature registry', () => {
       'google.gmail',
       'google.calendar',
       'besidka-tools',
+      'code-execution',
+      'code-execution.files',
     ] as const) {
       expect(FEATURE_REGISTRY[key].optIn, key).toBe('required')
     }
@@ -175,8 +189,8 @@ describe('feature registry', () => {
     const definition = FEATURE_REGISTRY['files.office']
 
     expect(definition.available).toBe(true)
-    expect(definition.stage).toBe('internal')
-    expect(definition.default).toBe(false)
+    expect(definition.stage).toBe('ga')
+    expect(definition.default).toBe(true)
     expect(definition.spend).toBe('none')
     expect(definition.requires.bindings).toEqual(['DOC_RENDERER'])
   })
