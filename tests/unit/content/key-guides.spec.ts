@@ -3,10 +3,12 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
 import { keyGuideSchema } from '../../../shared/utils/key-guide-schema'
+import { GUIDE_ONLY_SUBJECT_IDS } from '../../../shared/utils/key-guide-subjects'
 import { providerMeta } from '../../../shared/utils/provider-meta'
 
 const guidesDirectory = join(process.cwd(), 'content/key-guides')
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*-api-key\.md$/
+const guideOnlySubjectIds: readonly string[] = GUIDE_ONLY_SUBJECT_IDS
 
 const guideFiles = readdirSync(guidesDirectory).filter((fileName) => {
   return fileName.endsWith('.md')
@@ -60,15 +62,28 @@ describe('content/key-guides', () => {
 
   for (const fileName of guideFiles) {
     describe(fileName, () => {
-      it('uses a query-shaped <name>-api-key slug', () => {
+      it('uses a query-shaped <name>-api-key slug, or the subject id for '
+        + 'a guide-only subject', async () => {
+        const frontmatter = await readFrontmatter(fileName)
+        const provider = String(frontmatter.provider)
+
+        if (guideOnlySubjectIds.includes(provider)) {
+          expect(fileName).toBe(`${provider}.md`)
+
+          return
+        }
+
         expect(fileName).toMatch(SLUG_PATTERN)
       })
 
-      it('names a known provider id', async () => {
+      it('names a known provider id or a guide-only subject id', async () => {
         const frontmatter = await readFrontmatter(fileName)
+        const provider = String(frontmatter.provider)
 
-        expect(Object.hasOwn(providerMeta, String(frontmatter.provider)))
-          .toBe(true)
+        expect(
+          Object.hasOwn(providerMeta, provider)
+          || guideOnlySubjectIds.includes(provider),
+        ).toBe(true)
       })
 
       it('points the video and poster at the provider files, with an '
@@ -331,10 +346,41 @@ describe('keyGuideSchema', () => {
     expect(result.success).toBe(false)
   })
 
+  it.each(GUIDE_ONLY_SUBJECT_IDS)(
+    'accepts the guide-only subject id %s',
+    (provider) => {
+      const result = keyGuideSchema.safeParse({ ...validGuide(), provider })
+
+      expect(result.success).toBe(true)
+    },
+  )
+
+  it('accepts a guide-only subject with a video named after its id', () => {
+    const result = keyGuideSchema.safeParse({
+      ...validGuide(),
+      provider: 'google-oauth-client',
+      video: validVideo({
+        src: '/videos/key-guide-google-oauth-client.mp4',
+        poster: '/key-guides/google-oauth-client.webp',
+      }),
+    })
+
+    expect(result.success).toBe(true)
+  })
+
   it('rejects an unknown provider id', () => {
     const result = keyGuideSchema.safeParse({
       ...validGuide(),
       provider: 'not-a-provider',
+    })
+
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects a near-miss of a guide-only subject id', () => {
+    const result = keyGuideSchema.safeParse({
+      ...validGuide(),
+      provider: 'google-oauth',
     })
 
     expect(result.success).toBe(false)

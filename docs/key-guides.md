@@ -37,13 +37,62 @@ Besidka labels the video shows (the **Create key** button and dialog, the
 tab under its earlier name, **Memory checks**; the text uses the current
 **Smart checks**. Re-check those labels when the console or the tab changes.
 
+### Guide-only subjects
+
+A guide can be about something that is not a provider card: today
+`google-oauth-client` (`content/key-guides/google-oauth-client.md`, public at
+`/guides/google-oauth-client`, how to create your own Google Cloud OAuth client
+for the own-client card in `docs/google.md` section 20). Its `provider`
+frontmatter holds a guide-only subject id from `GUIDE_ONLY_SUBJECT_IDS` in
+`shared/utils/key-guide-subjects.ts`; `keyGuideSchema` accepts the provider
+ids plus those ids and nothing else. The subject id never goes into
+`providerMeta`, so no card, key, route or analytics target exists for it.
+
+- **File name.** A provider guide ends in `-api-key`; a guide-only guide is
+  named exactly after its subject id (`google-oauth-client.md`), because there
+  is no API key in the title. `tests/unit/content/key-guides.spec.ts` pins both
+  rules.
+- **What changes on `/guides/<slug>`.** Only the closing call to action, from
+  `getGuideOnlySubject()` in the same file: the heading, the text and the
+  button (for the Google client: "Got your client? Connect it in Besidka" and
+  "Open the Google tab") and the sign-up `next` path, which is the subject's
+  `keysPath` (`/profile/keys?tab=google`, accepted by `resolveSafeNextPath`)
+  instead of `/profile/keys?provider=<id>`. The steps, the "What you need"
+  block, the key button (`keyUrl`, `keyUrlLabel`), the FAQ and the sources use
+  the same template as every guide. To add a subject, add its id and its
+  `GuideOnlySubject` entry there and its test.
+- **Everything else ignores it.** `/profile/keys` keys guides by provider id, so
+  a guide-only guide matches no card. `list_providers` walks `providerMeta`, so
+  it lists no row for it. `get_key_guide` takes a free string and still finds
+  the guide by its slug or subject id, which is harmless because the page is
+  public. The footer, the sitemap, `llms.txt`, the landing markdown twin and
+  WebMCP `list_key_guides` read the whole `keyGuides` collection, so the guide
+  appears there like the others.
+- **Honest freshness.** `checkedAt` is the last date a person checked the facts.
+  The console labels of this guide come from Google's documentation and
+  `docs/google.md`, not from an opened console, and the page body says so.
+- **Video, later.** Omit `video` until a real recording exists. Name it like the
+  others, with the subject id instead of the provider id:
+  `key-guide-google-oauth-client.mp4` (720, also `video.src`),
+  `key-guide-google-oauth-client-1080.mp4` and `-360.mp4`, poster
+  `public/key-guides/google-oauth-client.webp`. The content spec already pins
+  those names for a subject id. Three things still reject or skip it and need
+  a change in the same PR as the video: the allow-list in
+  `server/routes/videos/[name].ts` (built from `providerMeta` ids only, so the
+  route answers 404), the `key-guide-[a-z0-9]+` file pattern in
+  `scripts/cms-bucket-manager.mjs` (no hyphen in the id, so
+  `cms:files:upload` skips it) and the analytics target check
+  `isProviderTarget` in `server/utils/landing/client-events.ts` (the public
+  page sends `guide-provider` = the subject id with a video, and the events
+  endpoint rejects a target that is not a provider id).
+
 The field schema lives in `shared/utils/key-guide-schema.ts` together with
 the `httpsUrl` and `siteRelativeOrHttpsUrl` helpers. `content.config.ts`
 imports it and adds only `sitemap: defineSitemapSchema()`. It is not inline in
 `content.config.ts` so `tests/unit/content/key-guides.spec.ts` can validate
 the same schema: importing `content.config.ts` itself fails under Vitest. That
 spec checks every `content/key-guides/*.md` file: the `-api-key` slug, a known
-`provider`, at most one guide per provider, and that the frontmatter parses
+`provider` (or a guide-only subject id, see above), at most one guide per provider, and that the frontmatter parses
 against the schema. `tests/unit/config/content-frontmatter.spec.ts` also
 covers these files (title, description and summary stay strings).
 
@@ -51,7 +100,7 @@ covers these files (title, description and summary stay strings).
 | --- | --- | --- |
 | `title` | string | Page title and H1 on `/guides/<slug>` |
 | `description` | string | Meta description and social text |
-| `provider` | enum | Provider id from `providerMeta`. One guide per id |
+| `provider` | enum | Provider id from `providerMeta`, or a guide-only subject id. One guide per id |
 | `summary` | string, optional | One line above the steps on the keys page |
 | `updatedAt` | string | ISO date the guide last changed. `dateModified` and sitemap `lastmod` |
 | `checkedAt` | string | ISO date the facts were verified. Shown as "Checked <date>" |
