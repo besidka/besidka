@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'ca76942649fb868d6e99fb90ed43d2725b33f2d4470a1680d20c042f62500802',
+    hash: '21f9f8f060c49100be19bcbaed917c13b1eece628568b752a09ffe3dba5e45d8',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Support requests (new purpose): support@besidka.com, the debug '
@@ -114,10 +114,11 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'summary of 2026-12-google-connectors-skills says the Besidka tools '
       + '"read or change" data, while the text also covers deleting, public '
       + 'artifact links and Always allow on them; whether the summary '
-      + 'understates them is the owner\'s decision.',
+      + 'understates them is the owner\'s decision.'
+      + ' RELEASE TEXT SYNC (2026-11-30): the sentences saying connectors, Google, skills, artifacts and documents reach accounts step by step, starting with the owner and testers, are removed because those flags are released to every account (owner decision, 2026-11-30). Google is described as switched on in Labs. Public artifact links stay invite-only (artifacts.share is not released). The Experimental features section gets a bullet For everyone and a rewritten sentence: a ready feature can be turned on for every account at once, while keys, Google and Besidka tools still need the user\'s own Labs switch. No processing, recipient, basis or right changed, a limit on availability is lifted: judged minor, but that section is announced by 2026-11-experimental-features, so the owner should read it. The notices 2026-12-artifacts and 2026-12-code-and-documents still carry the effective date 2026-12-19 for the rules.',
   },
   'terms-of-use': {
-    hash: '1341ac22f9341d8d0cf056e79cdad93b7ae1630c0972c1fa0be17389a09e90a6',
+    hash: '1e9482044f59f20a182c23a3bd7718fcb74cb8b4b11949b325e67a07417ff2cb',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Contact: support@besidka.com for help with the app, with a link '
@@ -174,7 +175,8 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' TEXT GAPS (2026-11-30): the section Besidka\'s own tools '
       + '(your action, the link is your link, the model can be wrong) is '
       + 'described by the last bullet of 2026-12-google-connectors-skills; '
-      + 'the built-in commands bullet (estimates only) is minor.',
+      + 'the built-in commands bullet (estimates only) is minor.'
+      + ' RELEASE TEXT SYNC (2026-11-30): the sentence saying the Google features reach accounts step by step, and the own client later, is replaced by \'You switch them on in Labs\', and \'Artifacts are an experimental feature, and at first only accounts I invite can publish them\' becomes \'At first, only accounts I invite can publish them\'. No obligation changed; judged minor.',
   },
   'cookie-policy': {
     hash: '33fa6f3d64c993f163861f1dfbb99eed15dba37b8d7e0888b1993d88094a81fa',
