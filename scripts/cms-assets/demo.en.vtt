@@ -54,7 +54,7 @@ A Word document appears as a card with Preview, Download and Save to Google Driv
 
 14
 00:00:41.000 --> 00:00:45.000
-Python runs in the provider's sandbox. The card shows the code and the exit status, and the chart is saved as a file.
+Python runs in the provider's sandbox. The step shows the code and its output, and the chart is saved as a file.
 
 15
 00:00:45.000 --> 00:00:51.000
