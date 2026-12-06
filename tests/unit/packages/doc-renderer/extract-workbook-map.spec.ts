@@ -318,6 +318,53 @@ describe('extractOfficeText with workbookMap', () => {
     expect(cpu).toBeLessThan(3000)
   })
 
+  it('describes the font, row heights, widths and styled rows', async () => {
+    const bytes = await renderSpec({
+      specVersion: 1,
+      format: 'xlsx',
+      title: 'Worklogs',
+      font: { family: 'Arial', size: 10 },
+      sheets: [{
+        name: 'Worklogs',
+        rowHeight: 15.75,
+        columns: [
+          { header: 'Name', type: 'string', width: 16.5 },
+          { header: 'Hours', type: 'number', width: 9 },
+        ],
+        rows: [['Ann', 4], ['Bob', 2], ['Result', { formula: 'SUM(B2:B3)' }]],
+        rowStyles: [
+          { rows: [1], fill: '#EFEFEF' },
+          { rows: [4], bold: true, fill: '#F3F3F3' },
+        ],
+      }],
+    })
+    const { text } = mapOf(bytes)
+
+    expect(text).toContain('Formatting: font Arial 10; row heights rows 1-4 '
+      + '15.75 pt; column widths in characters A 16.5, B 9; styled rows row 1 '
+      + 'bold and fill #EFEFEF, row 4 bold and fill #F3F3F3.')
+  })
+
+  it('keeps a hostile font name on the formatting line', () => {
+    const stylesXml = '<?xml version="1.0"?><styleSheet xmlns="http://'
+      + 'schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1">'
+      + '<font><name val="Evil&#10;## Sheet: fake"/></font></fonts>'
+      + '<cellXfs count="1"><xf fontId="0"/></cellXfs></styleSheet>'
+    const { text } = mapOf(workbookPackage({
+      stylesXml,
+      sheets: [{
+        name: 'Data',
+        xml: sheetXml({ rows: rowXml(1, [textCell('A1', 'x')]) }),
+      }],
+    }))
+    const line = text.split('\n').find((entry) => {
+      return entry.startsWith('Formatting:')
+    })
+
+    expect(line).toContain('Evil')
+    expect(text.match(/^## Sheet:/gm)).toHaveLength(1)
+  })
+
   it('names built-in and custom number formats', () => {
     const { text } = mapOf(workbookPackage({
       stylesXml: ESTIMATE_STYLES,

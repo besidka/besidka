@@ -125,6 +125,34 @@ export type SheetCut
     | 'part'
     | 'not_read'
 
+export interface WorkbookRowHeight {
+  from: number
+  to: number
+  height: number
+}
+
+export interface WorkbookRowStyle {
+  from: number
+  to: number
+  bold: boolean
+  fill?: string
+}
+
+/**
+ * Layout and look of a sheet that a copy needs to match the original: the
+ * font most cells use ("Arial 10"), row heights and column widths in the
+ * workbook's own units (points and characters), and rows whose cells are
+ * all bold or all share one fill (`#RRGGBB`).
+ */
+export interface WorkbookSheetFormatting {
+  font?: string
+  defaultRowHeight?: number
+  rowHeights: WorkbookRowHeight[]
+  columnWidths: { column: number, width: number }[]
+  rowStyles: WorkbookRowStyle[]
+  isRowStylesCut: boolean
+}
+
 export interface WorkbookSheet {
   name: string
   visibility: SheetVisibility
@@ -139,6 +167,7 @@ export interface WorkbookSheet {
   notRead: SheetNotRead
   cuts: SheetCut[]
   rowsRead?: number
+  formatting?: WorkbookSheetFormatting
 }
 
 export interface WorkbookName {

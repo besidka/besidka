@@ -94,6 +94,46 @@ describe('parseDocumentSpec', () => {
     })
   })
 
+  describe('xlsx look (BES-528)', () => {
+    it('accepts a workbook font, a row height and row styles', () => {
+      const result = parseDocumentSpec({
+        ...sheetSpec([{
+          ...sheet([['Total', 3]]),
+          rowHeight: 15.75,
+          rowStyles: [{ rows: [1, 2], bold: true, fill: '#F3F3F3' }],
+        }]),
+        font: { family: 'Times New Roman', size: 10 },
+      })
+
+      expect(result.ok).toBe(true)
+    })
+
+    it('rejects a row style for a row the sheet does not have', () => {
+      expect(issuePaths(sheetSpec([{
+        ...sheet([['Total', 3]]),
+        rowStyles: [{ rows: [3], bold: true }],
+      }]))).toEqual(['$.sheets[0].rowStyles[0].rows[0]'])
+    })
+
+    it('rejects colors that are not #RRGGBB and odd font names', () => {
+      expect(issuePaths(sheetSpec([{
+        ...sheet([]),
+        rowStyles: [{ rows: [1], fill: 'red' }],
+      }]))).toEqual(['$.sheets[0].rowStyles[0].fill'])
+      expect(issuePaths({
+        ...sheetSpec([sheet([])]),
+        font: { family: 'Arial"/><x' },
+      })).toEqual(['$.font.family'])
+    })
+
+    it('bounds the row height and font size', () => {
+      expect(issuePaths({
+        ...sheetSpec([{ ...sheet([]), rowHeight: 500 }]),
+        font: { size: 2 },
+      }).sort()).toEqual(['$.font.size', '$.sheets[0].rowHeight'])
+    })
+  })
+
   it('rejects unknown keys so models cannot smuggle fields', () => {
     expect(issuePaths(docx([{ ...paragraph(), onclick: 'x' }])).length)
       .toBeGreaterThan(0)

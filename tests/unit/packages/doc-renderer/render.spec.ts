@@ -252,6 +252,83 @@ describe('structure: title, language and headings in every format', () => {
     expect(sheet).not.toContain('_xlfn.XLOOKUP(')
   })
 
+  it('XLSX: every cell format inherits the Normal style (BES-528)', async () => {
+    const spec = parseSpec({
+      specVersion: 1,
+      format: 'xlsx',
+      title: 'Font',
+      sheets: [{
+        name: 'S',
+        columns: [{ header: 'Name', type: 'string' }],
+        rows: [['Ann']],
+      }],
+    })
+    const styles = parts(await renderSpec(spec))['xl/styles.xml'] as string
+    const formats = styles.match(/<cellXfs[\s\S]*<\/cellXfs>/)?.[0] ?? ''
+
+    expect(styles).toContain('<cellStyleXfs count="1">')
+    expect(styles).toContain('<cellStyle name="Normal" xfId="0" builtinId="0"/>')
+    expect(styles).toMatch(/<font><name val="Arial"\/><sz val="10"\/>/)
+    expect(formats.match(/<xf /g)?.length).toBe(
+      formats.match(/<xf xfId="0"/g)?.length,
+    )
+  })
+
+  it('XLSX: applies the workbook font, row heights and row styles', async () => {
+    const spec = parseSpec({
+      specVersion: 1,
+      format: 'xlsx',
+      title: 'Styled',
+      font: { family: 'Roboto', size: 11 },
+      sheets: [{
+        name: 'S',
+        rowHeight: 15.75,
+        columns: [
+          { header: 'Name', type: 'string', width: 20 },
+          { header: 'Hours', type: 'number' },
+        ],
+        rows: [['Ann', 4], ['Result', { formula: 'SUM(B2:B2)' }]],
+        rowStyles: [
+          { rows: [1], fill: '#efefef', color: '#000000' },
+          { rows: [3], bold: true, fill: '#F3F3F3', height: 18 },
+        ],
+      }],
+    })
+    const result = await renderSpec(spec)
+    const files = parts(result)
+    const sheet = files['xl/worksheets/sheet1.xml'] as string
+    const styles = files['xl/styles.xml'] as string
+
+    expect(styles).toContain('<name val="Roboto"/><sz val="11"/>')
+    expect(styles).toContain('FFEFEFEF')
+    expect(styles).toContain('FFF3F3F3')
+    expect(sheet).toContain('<row r="1" ht="15.75" customHeight="1">')
+    expect(sheet).toContain('<row r="2" ht="15.75" customHeight="1">')
+    expect(sheet).toContain('<row r="3" ht="18" customHeight="1">')
+    expect(sheet).toMatch(/<col min="1" max="1" width="20"/)
+    expect(validate('xlsx', result.bytes, { spec }).ok).toBe(true)
+  })
+
+  it('XLSX: a row style fills the empty cells of its row too', async () => {
+    const spec = parseSpec({
+      specVersion: 1,
+      format: 'xlsx',
+      title: 'Fill',
+      sheets: [{
+        name: 'S',
+        columns: [
+          { header: 'A', type: 'string' },
+          { header: 'B', type: 'string' },
+        ],
+        rows: [['Total']],
+        rowStyles: [{ rows: [2], fill: '#F3F3F3' }],
+      }],
+    })
+    const sheet = parts(await renderSpec(spec))['xl/worksheets/sheet1.xml']
+
+    expect(sheet).toMatch(/<c r="B2" s="\d+"\/>/)
+  })
+
   it('PDF: title, language, text and XMP survive a round trip', async () => {
     const spec = parseSpec({
       ...(loadReferenceSpec('showcase') as object),

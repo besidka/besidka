@@ -102,7 +102,12 @@ export const FORMAT_RULES: Record<DocumentFormat, string> = {
     + 'plain functions such as SUM, AVERAGE, MIN, MAX, COUNT, ROUND, IF, '
     + 'VLOOKUP, no other workbooks and no 3D ranges. A row may be '
     + 'shorter than the columns. Sheet names: at most 31 characters, '
-    + 'unique, none of [ ] : * ? / \\, not "History".',
+    + 'unique, none of [ ] : * ? / \\, not "History". Optional look: '
+    + 'workbook font {"family":"Arial","size":10}; column width in '
+    + 'characters; sheet rowHeight in points; sheet rowStyles [{"rows":[1,'
+    + '88],"bold":true,"fill":"#F3F3F3","color?","italic?","height?"}] with '
+    + 'sheet row numbers (row 1 is the header). To match an attached '
+    + 'workbook, copy its Formatting line into these fields.',
 }
 
 export const BLOCKS_DESCRIPTION = 'Blocks for pdf and docx: {"type":"heading",'
