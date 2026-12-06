@@ -642,6 +642,25 @@ describe('files upload API', () => {
       expect(output).not.toHaveBeenCalled()
     })
 
+    it('keeps the original when the result grows past the attachment limit', async () => {
+      const handler = await getHandler()
+
+      mocks.getEffectiveUserFilePolicy.mockResolvedValue(createFilePolicy({
+        tier: 'vip',
+        imageTransformLimitTotal: 100,
+        maxMessageFilesBytes: 10,
+      }))
+
+      const { put } = stubUploadStorage({ imageUploadFormat: 'png' })
+
+      stubImageTransform('x'.repeat(64))
+
+      await handler(imageEvent('photo.jpg'))
+
+      expect(mocks.releaseImageTransformSlots).toHaveBeenCalledTimes(1)
+      expect(put.mock.calls[0]?.[0]).toMatch(/\.jpg$/)
+    })
+
     it.each([
       ['x-image-format', 'gif'],
       ['x-image-max-width', '1000'],

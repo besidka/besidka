@@ -174,8 +174,10 @@ async function runUploadTransform(
  * and saves it in the chosen format and quality, taking one of the user's
  * transform slots and one of the shared monthly pool. `original`, a
  * non-image, or no slot left keeps the file as it is; a failed transform
- * gives the slots back and keeps it too. A
- * transformed file gets the extension of its new format.
+ * gives the slots back and keeps it too, and so does a result that grew
+ * past the per-message attachment limit (a PNG at 2400 px can be several
+ * times its JPEG source). A transformed file gets the extension of its new
+ * format.
  */
 export async function transformUploadImage(
   input: UploadImageTransformInput,
@@ -229,6 +231,13 @@ export async function transformUploadImage(
       format,
       input.preferences,
     )
+
+    if (
+      fileData.byteLength > fileSize
+      && fileData.byteLength > input.policy.maxMessageFilesBytes
+    ) {
+      throw new Error('Transformed image is over the attachment limit')
+    }
 
     input.logger.set({
       upload: {

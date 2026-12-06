@@ -142,7 +142,7 @@
             v-for="width in IMAGE_UPLOAD_MAX_WIDTHS"
             :key="width"
             type="radio"
-            class="join-item btn btn-sm flex-1"
+            class="join-item btn btn-sm btn-ghost flex-1 border-base-content/15 checked:bg-accent! checked:text-accent-content! checked:border-accent!"
             :name="`${groupName}-width`"
             :value="width"
             :aria-label="`${width} px`"
