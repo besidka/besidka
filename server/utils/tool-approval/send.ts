@@ -123,6 +123,7 @@ const NATIVE_TOOL_SUMMARIES: Record<string, string> = {
   create_artifact: 'Besidka wants to create an artifact',
   update_artifact: 'Besidka wants to update an artifact',
   create_document: 'Besidka wants to create a document',
+  request_run_code: 'Besidka wants to turn on Run code',
 }
 
 const PROVIDER_READ_TOOL_NAMES = new Set<string>([
@@ -821,7 +822,9 @@ function userGrantScopeOf(
     return 'chat'
   }
 
-  return decision.rule === 6 || decision.rule === 12 ? 'always' : null
+  return decision.rule === 6 || decision.rule === 12 || decision.rule === 16
+    ? 'always'
+    : null
 }
 
 function policyDenialKind(

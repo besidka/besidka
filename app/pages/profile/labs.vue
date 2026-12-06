@@ -141,6 +141,9 @@
                 />
                 Tool permissions
               </button>
+              <ProfileCodeExecutionRunCodePermission
+                v-if="hasRunCodePermission(feature)"
+              />
               <NuxtLink
                 v-for="kind in missingKeyKinds(feature)"
                 :key="kind"
@@ -236,6 +239,7 @@ import {
 } from '~/utils/besidka-tool-permissions'
 
 const BESIDKA_TOOLS_FEATURE_KEY = 'besidka-tools'
+const CODE_EXECUTION_FEATURE_KEY = 'code-execution'
 const GOOGLE_BYO_FEATURE_KEY = 'google.byo'
 const GOOGLE_FEATURE_KEY_PREFIX = 'google.'
 
@@ -262,6 +266,7 @@ const {
 const { keyStatusForProvider } = useUserKeys()
 const { refreshFeatures } = useFeatures()
 const { setFeatureOptIn } = useFeatureOptIn()
+const toolApprovalsFeature = useFeature('tool-approvals')
 const connectorsFeature = useFeature('connectors')
 const route = useRoute()
 const { open: openSidePanel } = useSidePanel()
@@ -323,6 +328,12 @@ function isMissingOwnGoogleClient(feature: LabsFeature): boolean {
   return feature.key === GOOGLE_BYO_FEATURE_KEY
     && isChecked(feature)
     && googleConnection.value?.byo?.hasClient === false
+}
+
+function hasRunCodePermission(feature: LabsFeature): boolean {
+  return feature.key === CODE_EXECUTION_FEATURE_KEY
+    && isOptedIn(feature)
+    && toolApprovalsFeature.value.active
 }
 
 function hasToolPermissions(feature: LabsFeature): boolean {

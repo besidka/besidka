@@ -1,0 +1,221 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { ModelTool } from '#shared/types/providers.d'
+import { RUN_CODE_REQUEST_TOOL_NAME } from '#shared/utils/run-code-request'
+import { isToolBudgetDataPart } from '#shared/utils/tool-rounds'
+import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
+import {
+  RUN_CODE_REQUEST_PENDING_TEXT,
+  RUN_CODE_REQUEST_RESULT_TEXT,
+  buildRunCodeRequestApprovalEntry,
+  canOfferRunCodeRequest,
+  createRunCodeRequestTool,
+} from '~~/server/utils/code-execution/run-code-request'
+import { resolveToolApproval } from '~~/server/utils/tool-approval/policy'
+import { createSendToolApproval } from '~~/server/utils/tool-approval/send'
+import { createApprovalState } from '~~/server/utils/tool-approval/state'
+import { applyRememberGrants } from '~~/server/utils/tool-approval/continuation'
+
+const runCodeMocks = vi.hoisted(() => ({
+  setRunCodeRequestMode: vi.fn(async () => {}),
+}))
+
+vi.mock(
+  '~~/server/utils/code-execution/run-code-request',
+  async (importOriginal) => {
+    const actual = await importOriginal<
+      typeof import('~~/server/utils/code-execution/run-code-request')
+    >()
+
+    return {
+      ...actual,
+      setRunCodeRequestMode: runCodeMocks.setRunCodeRequestMode,
+    }
+  },
+)
+
+type OfferInput = Parameters<typeof canOfferRunCodeRequest>[0]
+
+function offerInput(overrides: Partial<OfferInput> = {}): OfferInput {
+  return {
+    isCodeExecutionActive: true,
+    isToolApprovalsActive: true,
+    isToolCallingAllowed: true,
+    gatewayId: undefined,
+    providerId: 'anthropic',
+    modelId: 'claude-haiku-4-5',
+    modelTools: ['web_search', 'code_execution'],
+    requestedTools: [] as ModelTool[],
+    holdsGoogleToolContent: false,
+    mode: 'ask',
+    ...overrides,
+  }
+}
+
+function entry(mode: ToolPermissionMode = 'ask') {
+  return buildRunCodeRequestApprovalEntry({
+    mode,
+    providerId: 'openai',
+    publicConfig: {},
+  })
+}
+
+describe('canOfferRunCodeRequest', () => {
+  it('offers the request when Run code is available but off', () => {
+    expect(canOfferRunCodeRequest(offerInput())).toBe(true)
+    expect(canOfferRunCodeRequest(offerInput({ mode: 'allow' }))).toBe(true)
+    expect(canOfferRunCodeRequest(offerInput({
+      providerId: 'google',
+      modelId: 'gemini-3-flash',
+    }))).toBe(true)
+  })
+
+  it.each<[string, Partial<OfferInput>]>([
+    ['the feature is off', { isCodeExecutionActive: false }],
+    ['approvals are off', { isToolApprovalsActive: false }],
+    ['tools cannot be called', { isToolCallingAllowed: false }],
+    ['a gateway routes the model', { gatewayId: 'openrouter' }],
+    ['the provider has no sandbox', { providerId: 'xai' }],
+    ['the model has no Run code', { modelTools: ['web_search'] }],
+    ['the model is Gemini 2.5', {
+      providerId: 'google',
+      modelId: 'gemini-2.5-flash',
+    }],
+    ['Run code is already on', {
+      requestedTools: ['code_execution'] as ModelTool[],
+    }],
+    ['the chat holds Google tool content', { holdsGoogleToolContent: true }],
+    ['the user set it to Never', { mode: 'blocked' }],
+  ])('does not offer it when %s', (_label, overrides) => {
+    expect(canOfferRunCodeRequest(offerInput(overrides))).toBe(false)
+  })
+})
+
+describe('request_run_code tool', () => {
+  it('records the run and tells the model to stop until Run code is on',
+    async () => {
+      const onRun = vi.fn(async () => {})
+      const tools = createRunCodeRequestTool({ isRunCodeOn: false, onRun })
+      const requestTool = tools[RUN_CODE_REQUEST_TOOL_NAME] as unknown as {
+        execute: (input: unknown, options: unknown) => Promise<unknown>
+      }
+
+      await expect(requestTool.execute({ reason: 'Edit the sheet' }, {}))
+        .resolves.toEqual({
+          status: 'on',
+          message: RUN_CODE_REQUEST_PENDING_TEXT,
+        })
+      expect(onRun).toHaveBeenCalledOnce()
+    })
+
+  it('tells the model to write code when the send already runs it',
+    async () => {
+      const tools = createRunCodeRequestTool({
+        isRunCodeOn: true,
+        onRun: async () => {},
+      })
+      const requestTool = tools[RUN_CODE_REQUEST_TOOL_NAME] as unknown as {
+        execute: (input: unknown, options: unknown) => Promise<unknown>
+      }
+
+      await expect(requestTool.execute({ reason: 'Chart it' }, {}))
+        .resolves.toMatchObject({ message: RUN_CODE_REQUEST_RESULT_TEXT })
+    })
+})
+
+describe('the approval of request_run_code', () => {
+  it('shows the model\'s reason and the provider\'s cost note', () => {
+    const requestEntry = entry()
+
+    expect(requestEntry.descriptor).toMatchObject({
+      family: 'native',
+      toolName: RUN_CODE_REQUEST_TOOL_NAME,
+    })
+    expect(requestEntry.summarize?.({ reason: 'Read the CSV' }))
+      .toBe('Read the CSV')
+    expect(requestEntry.summarize?.({})).toBe(
+      'Besidka wants to turn on Run code',
+    )
+    expect(requestEntry.preview?.({})).toContain('OpenAI\'s sandbox')
+  })
+
+  it('asks every time with Allow once and Always allow, whatever the taint',
+    () => {
+      const state = createApprovalState()
+
+      expect(resolveToolApproval({
+        descriptor: entry().descriptor,
+        state,
+        permissionMode: 'ask',
+      })).toMatchObject({
+        status: { type: 'user-approval', reason: 'always-ask' },
+        rememberOptions: ['once', 'always'],
+        rule: 16,
+      })
+
+      state.taint.add('web')
+
+      expect(resolveToolApproval({
+        descriptor: entry().descriptor,
+        state,
+        permissionMode: 'ask',
+      }).rule).toBe(16)
+    })
+
+  it('runs without asking under Always allow and marks the grant', () => {
+    const approval = createSendToolApproval({ state: createApprovalState() })
+
+    approval.registerTools(
+      { [RUN_CODE_REQUEST_TOOL_NAME]: {} } as never,
+      new Map([[RUN_CODE_REQUEST_TOOL_NAME, entry('allow')]]),
+    )
+
+    expect(approval.toolApproval({
+      toolCall: {
+        toolCallId: 'call-1',
+        toolName: RUN_CODE_REQUEST_TOOL_NAME,
+        input: { reason: 'Edit the sheet' },
+      },
+    })).toBe('not-applicable')
+    expect(approval.getGrantScope('call-1')).toBe('always')
+  })
+
+  it('stores Always allow when the card is answered that way', async () => {
+    runCodeMocks.setRunCodeRequestMode.mockClear()
+
+    await applyRememberGrants({
+      db: {} as never,
+      userId: 7,
+      chatPublicId: 'chat-1',
+      decisions: [{
+        approvalId: 'approval-1',
+        toolCallId: 'call-1',
+        toolName: RUN_CODE_REQUEST_TOOL_NAME,
+        approved: true,
+        remember: 'always',
+      } as never],
+      entries: new Map([[RUN_CODE_REQUEST_TOOL_NAME, entry()]]),
+      logger: { set: vi.fn() },
+    })
+
+    expect(runCodeMocks.setRunCodeRequestMode)
+      .toHaveBeenCalledWith(7, 'allow', {})
+  })
+})
+
+describe('the run-code round', () => {
+  it('accepts a budget part that continues because Run code turned on',
+    () => {
+      expect(isToolBudgetDataPart({
+        type: 'data-tool-budget',
+        data: {
+          round: 1,
+          maxRounds: 10,
+          reason: 'run-code',
+          model: 'claude-haiku-4-5',
+          gateway: null,
+          reasoning: 'off',
+          connectorIds: [],
+        },
+      })).toBe(true)
+    })
+})

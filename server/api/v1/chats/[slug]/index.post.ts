@@ -81,6 +81,7 @@ import {
   createUIMessageStreamResponse,
   streamText,
   smoothStream,
+  hasToolCall,
   convertToModelMessages,
   readUIMessageStream,
   toUIMessageStream,
@@ -590,6 +591,18 @@ import {
   withAnthropicContainerForwarding,
 } from '~~/server/utils/code-execution/send'
 import type { CodeExecutionSession } from '~~/server/utils/code-execution/send'
+import {
+  addRunCodeToUserMessage,
+  buildRunCodeRequestApprovalEntry,
+  canOfferRunCodeRequest,
+  createRunCodeRequestTool,
+  loadRunCodeRequestMode,
+} from '~~/server/utils/code-execution/run-code-request'
+import {
+  RUN_CODE_REQUEST_DEFAULT_MODE,
+  RUN_CODE_REQUEST_TOOL_NAME,
+  isRunCodeRequestToolName,
+} from '#shared/utils/run-code-request'
 import { createCodeExecutionStream } from '~~/server/utils/code-execution/stream'
 import { finalizeCodeExecutionParts } from '~~/server/utils/code-execution/message-parts'
 import {
@@ -643,6 +656,7 @@ interface ToolApprovalResume {
   loaded: Pick<LoadedContinuation, 'state' | 'answers'>
   stashedResults?: ReadonlyMap<string, StashedResult>
   round?: number
+  runCode?: boolean
 }
 
 export default defineEventHandler(async (event) => {
@@ -1185,8 +1199,9 @@ export default defineEventHandler(async (event) => {
     modelId: model?.id,
     logger,
   })
+  const isRunCodeResume = resume?.runCode === true
   const codeExecutionGate = withholdCodeExecutionForGoogleToolContent(
-    isResume
+    isResume && !isRunCodeResume
       ? { ...resolvedCodeExecutionGate, filesActive: false }
       : resolvedCodeExecutionGate,
     holdsGoogleToolContent,
@@ -1625,6 +1640,7 @@ export default defineEventHandler(async (event) => {
       'connectors',
       'tool-approvals',
       'besidka-tools',
+      'code-execution',
       'google.drive',
       'google.byo',
       'google.gmail',
@@ -2547,6 +2563,64 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const resumeAnswersRunCodeRequest = resume?.loaded.answers.some((answer) => {
+    return isRunCodeRequestToolName(answer.record.toolName)
+  }) === true
+  const canRunCodeRequestBeOffered = !isResume
+    && !codeExecutionGate.active
+    && canOfferRunCodeRequest({
+      isCodeExecutionActive: sendFeatures.isFeatureActive('code-execution'),
+      isToolApprovalsActive: toolApprovalsActive,
+      isToolCallingAllowed: toolCallingAllowed,
+      gatewayId,
+      providerId: provider?.id,
+      modelId: model?.id,
+      modelTools: model?.tools,
+      requestedTools,
+      holdsGoogleToolContent,
+      mode: RUN_CODE_REQUEST_DEFAULT_MODE,
+    })
+  const runCodeRequestMode = canRunCodeRequestBeOffered
+    ? await loadRunCodeRequestMode(userId, db)
+    : null
+  const isRunCodeRequestOffered = runCodeRequestMode !== null
+    && runCodeRequestMode !== 'blocked'
+  const isRunCodeRequestRegistered = isRunCodeRequestOffered
+    || (toolApprovalsActive && resumeAnswersRunCodeRequest)
+  let didRequestRunCode = false
+
+  if (isRunCodeRequestRegistered) {
+    parsedTools = {
+      ...parsedTools,
+      tools: {
+        ...parsedTools.tools,
+        ...createRunCodeRequestTool({
+          isRunCodeOn: codeExecutionGate.active,
+          onRun: async () => {
+            if (!codeExecutionGate.active) {
+              didRequestRunCode = true
+            }
+
+            await addRunCodeToUserMessage(db, {
+              chatId: chat.id,
+              messagePublicId: newMessage.id,
+            })
+          },
+        }),
+      },
+    }
+  }
+
+  aiLogger.set({
+    attributes: {
+      runCodeRequest: {
+        offered: isRunCodeRequestOffered,
+        mode: runCodeRequestMode,
+        resume: isRunCodeResume,
+      },
+    },
+  })
+
   const connectorNotices: string[] = []
   let googleToolsWithheldReason: GoogleToolsWithheldReason | null = null
   const hashConnectorArgs = createConnectorArgsHasher(
@@ -2864,6 +2938,16 @@ export default defineEventHandler(async (event) => {
             .filter(([toolName]) => {
               return Object.hasOwn(parsedTools.tools ?? {}, toolName)
             }),
+          ...(isRunCodeRequestRegistered
+            ? [[
+              RUN_CODE_REQUEST_TOOL_NAME,
+              buildRunCodeRequestApprovalEntry({
+                mode: runCodeRequestMode ?? 'ask',
+                providerId: provider?.id,
+                publicConfig: useRuntimeConfig().public,
+              }),
+            ] as const]
+            : []),
         ]),
       )
       parsedTools = {
@@ -3004,7 +3088,11 @@ export default defineEventHandler(async (event) => {
   const toolRound = resume?.round
     ?? readLastToolRound(resume?.assistant.parts ?? []) + 1
   const areToolRoundsActive = toolApprovalsActive
-    && (!!connectorToolsInstructionBlock || hasBesidkaTools)
+    && (
+      !!connectorToolsInstructionBlock
+      || hasBesidkaTools
+      || isRunCodeRequestOffered
+    )
   const toolLoop = resolveToolLoop(parsedTools.tools, {
     ...(areToolRoundsActive
       ? {
@@ -3553,7 +3641,10 @@ export default defineEventHandler(async (event) => {
             modelMessages = await convertToModelMessages(messagesForModel)
           }
 
-          if (!isResume && codeExecutionSession?.provider === 'anthropic') {
+          if (
+            (!isResume || isRunCodeResume)
+            && codeExecutionSession?.provider === 'anthropic'
+          ) {
             modelMessages = appendAnthropicContainerUploads(
               modelMessages,
               codeExecutionSession.uploadedFileIds,
@@ -3626,7 +3717,17 @@ export default defineEventHandler(async (event) => {
             ...(parsedTools.toolChoice && !isResume
               ? { toolChoice: parsedTools.toolChoice }
               : {}),
-            ...(toolLoopOptions ?? {}),
+            ...(toolLoopOptions && isRunCodeRequestOffered
+              ? {
+                ...toolLoopOptions,
+                stopWhen: toolLoopOptions.stopWhen
+                  ? [
+                    toolLoopOptions.stopWhen,
+                    hasToolCall(RUN_CODE_REQUEST_TOOL_NAME),
+                  ]
+                  : hasToolCall(RUN_CODE_REQUEST_TOOL_NAME),
+              }
+              : toolLoopOptions ?? {}),
             ...(streamTimeout ? { timeout: streamTimeout } : {}),
             abortSignal: generationAbort.signal,
             providerOptions,
@@ -4054,6 +4155,7 @@ export default defineEventHandler(async (event) => {
                 outcome: searchAnswerGuarantee?.getOutcome(),
                 approval: toolApprovalSend,
                 isPaused: toolApprovalCollector.isPaused(),
+                didRequestRunCode,
                 snapshot: {
                   model: modelId,
                   gateway: gatewayId ?? null,
@@ -4949,6 +5051,7 @@ async function prepareToolRoundContinuation(input: {
         answers: [],
       },
       round: request.round,
+      ...(budget.reason === 'run-code' ? { runCode: true } : {}),
     },
     sendBody: {
       model: budget.model,
@@ -4980,20 +5083,26 @@ function decideToolBudgetPart(input: {
   outcome: { stepsCount: number } | undefined
   approval: ReturnType<typeof createSendToolApproval>
   isPaused: boolean
+  didRequestRunCode: boolean
   snapshot: Omit<ToolBudgetPartData, 'round' | 'maxRounds' | 'reason'>
   logger: LoggerLike
 }): ToolBudgetPartData | null {
   const denials = input.approval.getDenials()
   const { counters } = input.approval.state
-  const reason = resolveToolBudgetReason({
-    isPaused: input.isPaused,
-    hadError: input.hadError,
-    reachedStepLimit: input.toolLoopMaxSteps !== undefined
-      && (input.outcome?.stepsCount ?? 0) >= input.toolLoopMaxSteps,
-    reachedCallLimit: (denials['connector-calls'] ?? 0) > 0
-      || (denials['built-in-calls'] ?? 0) > 0,
-    ranTaskTools: counters.connectorCalls + counters.builtInCalls > 0,
-  })
+  const turnsOnRunCode = input.didRequestRunCode
+    && !input.isPaused
+    && !input.hadError
+  const reason = turnsOnRunCode
+    ? 'run-code'
+    : resolveToolBudgetReason({
+      isPaused: input.isPaused,
+      hadError: input.hadError,
+      reachedStepLimit: input.toolLoopMaxSteps !== undefined
+        && (input.outcome?.stepsCount ?? 0) >= input.toolLoopMaxSteps,
+      reachedCallLimit: (denials['connector-calls'] ?? 0) > 0
+        || (denials['built-in-calls'] ?? 0) > 0,
+      ranTaskTools: counters.connectorCalls + counters.builtInCalls > 0,
+    })
 
   if (!reason) {
     return null
@@ -5140,6 +5249,11 @@ async function prepareToolApprovalContinuation(input: {
     parts: turn.assistant.parts as UIMessage['parts'],
     logger,
   })
+  const turnsOnRunCode = loaded.answers.some((answer) => {
+    return answer.response.approved
+      && isRunCodeRequestToolName(answer.record.toolName)
+  })
+  const resumeTools = readResumeTools(turn.user.tools)
 
   return {
     resume: {
@@ -5152,11 +5266,14 @@ async function prepareToolApprovalContinuation(input: {
       },
       loaded,
       ...(stashedResults.size > 0 ? { stashedResults } : {}),
+      ...(turnsOnRunCode ? { runCode: true } : {}),
     },
     sendBody: {
       model: snapshot.model,
       gateway: gateway?.data,
-      tools: readResumeTools(turn.user.tools),
+      tools: turnsOnRunCode && !resumeTools.includes('code_execution')
+        ? [...resumeTools, 'code_execution']
+        : resumeTools,
       reasoning: snapshot.reasoning,
       exaSearchLevel: DEFAULT_EXA_SEARCH_LEVEL,
       webSearchMode: 'always',

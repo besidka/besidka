@@ -1,6 +1,7 @@
 import { isGoogleOnceOnlyReadTool } from '#shared/utils/google-gmail-tools'
 import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import { isGoogleToolAlwaysAllowable } from '#shared/utils/google-tool-catalog'
+import { isRunCodeRequestToolName } from '#shared/utils/run-code-request'
 import {
   TOOL_ACCESS_LEVELS,
   TOOL_APPROVAL_BESIDKA_READ_SOURCE,
@@ -144,6 +145,7 @@ export interface ToolApprovalGrant {
 
 export type ToolApprovalRule
   = | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+    | 16
 
 export type ToolApprovalOutcome
   = | { type: 'not-applicable' }
@@ -220,6 +222,11 @@ const REMEMBER_OPTIONS_BY_REASON: Record<
 const NATIVE_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once']
 
 const MEMORY_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once', 'always']
+
+const RUN_CODE_REQUEST_REMEMBER_OPTIONS: ToolApprovalRemember[] = [
+  'once',
+  'always',
+]
 
 const GOOGLE_READ_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once', 'chat']
 
@@ -515,11 +522,29 @@ function needsGoogleBesidkaWriteApproval(
     && state.taint.has('google')
 }
 
+/**
+ * Rule 16: `request_run_code` turns on a sandbox the provider bills on the
+ * user's key, so it asks every time, whatever the taint, and its prompt
+ * offers Allow once and Always allow. Always allow is the user's stored mode
+ * (`besidka_tool_permissions`), and the call then runs without asking; it
+ * counts as a user grant like rule 12.
+ */
+function isRunCodeRequest(descriptor: ToolApprovalDescriptor): boolean {
+  return descriptor.family === 'native'
+    && isRunCodeRequestToolName(descriptor.toolName)
+}
+
 function resolveNativeApproval(
   descriptor: ToolApprovalDescriptor,
   state: ApprovalState,
   permissionMode: ToolPermissionMode,
 ): ToolApprovalDecision {
+  if (isRunCodeRequest(descriptor)) {
+    return permissionMode === 'allow'
+      ? allowed(16)
+      : ask(16, 'always-ask', RUN_CODE_REQUEST_REMEMBER_OPTIONS)
+  }
+
   if (descriptor.access === 'read') {
     return allowed(1)
   }
@@ -573,6 +598,9 @@ function resolveNativeApproval(
  *    and rule 2: no card, no Allow once, no Always allow, because the write
  *    could never run. The memory tools' own write guard and a Google check
  *    in their write path stay behind it (docs/google.md, section 5.3).
+ * 16. `request_run_code` (BES-527) asks `always-ask` every time with
+ *    `once` and `always`, whatever the taint; set to Allow it runs and
+ *    counts as the user's grant.
  *
  * Connector and Besidka tools (owner decision of 2026-11-20, which replaces
  * the order of 2026-11-15; modeled on Claude's connector settings):

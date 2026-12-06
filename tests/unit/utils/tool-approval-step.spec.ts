@@ -389,6 +389,20 @@ describe('approval copy', () => {
     expect(isMemoryAlwaysAllowToolName('memory_write')).toBe(true)
   })
 
+  it('words the request to turn on Run code', () => {
+    const model = getApprovalStepModel(connectorPart(), dataMap())!
+
+    expect(getApprovalStepTitle({
+      ...model,
+      connectorSlug: null,
+      tool: 'request_run_code',
+    }, undefined)).toBe('Turn on Run code')
+    expect(getApprovalReasonText('always-ask', '', 'request_run_code'))
+      .toBe('Runs code in your provider\'s sandbox on your API key')
+    expect(getAlwaysAllowHint(false, 'request_run_code'))
+      .toContain('Change it in Labs')
+  })
+
   it('gives every other tool the generic hint, a connector tool named '
     + 'memory_write and memory_forget included', () => {
     for (const toolName of [

@@ -53,6 +53,11 @@ const TOOL_STEP_TITLES = new Map<string, {
     done: 'Opened a connector',
     failed: 'Opening a connector failed',
   }],
+  ['request_run_code', {
+    pending: 'Turning on Run code',
+    done: 'Turned on Run code',
+    failed: 'Run code stayed off',
+  }],
   ['create_document', {
     pending: 'Creating a document',
     done: 'Created a document',

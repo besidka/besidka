@@ -29,6 +29,45 @@ active for the user. The flag must stay at `internal` until the owner decides
 whether the Terms mirror the provider rules on malware, DoS and critical
 infrastructure (pre-check D-10, `docs/legal/prechecks/documents.md`).
 
+## Run code on request (BES-527)
+
+The composer row stays off by default, so a task that needs Run code (edit an
+attached spreadsheet, exact math, a chart) used to fail until the user found
+the toggle. Now the model can ask for it with `request_run_code`
+(`server/utils/code-execution/run-code-request.ts`). New simple PDF, DOCX,
+PPTX and XLSX files still go through `create_document`; the tool description
+says so.
+
+When it is offered (`canOfferRunCodeRequest`): `code-execution` is active for
+the user (flag plus Labs opt-in) and `tool-approvals` is active, the model is
+a direct Anthropic, OpenAI or Google model whose catalog lists
+`code_execution`, it is not Gemini 2.5 (Run code there takes no other tools),
+the user did not turn Run code on for this message, the chat holds no Google
+tool content (which keeps Run code off anyway), and the user's mode is not
+Never. Nothing else changes in a send that does not offer it.
+
+The call never starts a sandbox. It only records the user's yes; Run code
+starts in the continuation, with the same gate as a send where the user
+turned it on:
+
+| Mode (`besidka_tool_permissions` row `request_run_code`) | What happens |
+|---|---|
+| Ask each time (default, no row) | Approval card (policy rule 16, `always-ask`, Allow once or Always allow). The card shows the model's reason and the provider's cost note (`shared/utils/code-execution-notes.ts`, the same text as the composer), so it replaces the composer's first-use confirmation. Approving resumes the reply with `code_execution` added to the turn's tools (`prepareToolApprovalContinuation`) and with input files on for that resume, so the attachments of the message reach the sandbox. |
+| Always allow (from the card or Labs) | The call runs without a card and is marked "Ran without asking". The send stops after that step (`hasToolCall`), adds `code_execution` to the stored user message (`addRunCodeToUserMessage`) and ends with a `data-tool-budget` part of reason `run-code`. The client continues the reply as an ordinary round (`{ continue }`), which reads its tools from that message, so Run code is on. Like every round, it waits while the tab is hidden. |
+| Never | The tool is not offered. |
+
+The mode is set in Labs under Run code (`GET` and `PUT
+/api/v1/code-execution/run-code-permission`, both behind `code-execution` and
+`tool-approvals`, writes limited to 30 a minute and fail closed). It lives in
+`besidka_tool_permissions` with no migration: the account purge already deletes
+the table, and a D1 restore resets "allow" to "ask" like every other row
+(`docs/d1-restore-reconciliation.md`). The send logs
+`attributes.runCodeRequest` (`offered`, `mode`, `resume`).
+
+Not in this version: the model cannot name files from earlier messages to send
+to the sandbox; only the attachments of the current message go, as when the
+user turns Run code on.
+
 ## Send path
 
 | Step | Code |

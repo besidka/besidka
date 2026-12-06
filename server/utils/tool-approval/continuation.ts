@@ -71,6 +71,7 @@ import { isGoogleOnceOnlyReadTool } from '#shared/utils/google-gmail-tools'
 import { SKILL_SCRIPTS_GRANT_KEY } from '#shared/utils/skills/scripts'
 import { addBesidkaChatGrant } from '~~/server/utils/besidka-tools/chat-settings'
 import { isMemoryPermissionToolName } from '#shared/utils/memory-tool-permissions'
+import { isRunCodeRequestToolName } from '#shared/utils/run-code-request'
 import { setMemoryToolPermission } from '~~/server/utils/memory/tools/permissions'
 import {
   createApprovalState,
@@ -941,6 +942,39 @@ async function applyBesidkaRememberGrant(input: {
   )
 }
 
+/**
+ * "Always allow" on a `request_run_code` card stores Always allow for the
+ * request (BES-527), so later messages turn Run code on without a card. A
+ * failure is logged; the answer itself still counts.
+ */
+async function applyRunCodeRequestRememberGrant(input: {
+  db: DbClient
+  userId: number
+  logger: LoggerLike
+}): Promise<void> {
+  try {
+    const { setRunCodeRequestMode } = await import(
+      '~~/server/utils/code-execution/run-code-request'
+    )
+
+    await setRunCodeRequestMode(input.userId, 'allow', input.db)
+    input.logger.set({
+      attributes: {
+        runCodeRequest: { action: 'permission-set', mode: 'allow' },
+      },
+    })
+  } catch (exception) {
+    input.logger.set({
+      attributes: {
+        toolApproval: {
+          grant: 'failed',
+          error: exceptionMessage(exception),
+        },
+      },
+    })
+  }
+}
+
 async function applyMemoryRememberGrant(input: {
   db: DbClient
   userId: number
@@ -1016,6 +1050,21 @@ export async function applyRememberGrants(input: {
         db: input.db,
         userId: input.userId,
         decision,
+        logger: input.logger,
+      })
+
+      continue
+    }
+
+    if (
+      decision.approved
+      && decision.remember === 'always'
+      && entry?.descriptor.family === 'native'
+      && isRunCodeRequestToolName(decision.toolName)
+    ) {
+      await applyRunCodeRequestRememberGrant({
+        db: input.db,
+        userId: input.userId,
         logger: input.logger,
       })
 

@@ -35,6 +35,8 @@ const CHAT_PUBLIC_ID = 'chat-1'
 const USER_MESSAGE_ID = 'user-public-1'
 
 const mocks = vi.hoisted(() => ({
+  runCodeRequestMode: 'ask' as 'blocked' | 'ask' | 'allow',
+  addRunCodeToUserMessage: vi.fn(async () => undefined),
   mergedStreams: [] as ReadableStream[],
   writers: [] as Array<{ write: ReturnType<typeof vi.fn> }>,
   flags: new Set<string>(),
@@ -376,6 +378,20 @@ vi.mock('~~/server/utils/google/drive-save', async importOriginal => ({
 vi.mock('~~/server/utils/tool-approval/secret', () => ({
   useToolApprovalSecret: async () => 'test-tool-approval-secret',
 }))
+
+vi.mock('~~/server/utils/code-execution/run-code-request', async (
+  importOriginal,
+) => {
+  const actual = await importOriginal<
+    typeof import('~~/server/utils/code-execution/run-code-request')
+  >()
+
+  return {
+    ...actual,
+    loadRunCodeRequestMode: vi.fn(async () => mocks.runCodeRequestMode),
+    addRunCodeToUserMessage: mocks.addRunCodeToUserMessage,
+  }
+})
 
 vi.mock('ai', async (importOriginal) => {
   const actual = await importOriginal<typeof import('ai')>()
@@ -1026,6 +1042,7 @@ describe('tool approval continuation', () => {
     mocks.mergedStreams = []
     mocks.writers = []
     mocks.flags = new Set(['connectors', 'tool-approvals', 'google.drive'])
+    mocks.runCodeRequestMode = 'ask'
     mocks.holdsSkillText = false
     mocks.memoryToolsEnabled = false
     mocks.providerTools = {}
@@ -1391,6 +1408,201 @@ describe('tool approval continuation', () => {
     expect(mocks.store.settlements).toEqual([
       expect.objectContaining({ callId: 1, outcome: 'ok', approval: 'once' }),
     ])
+  })
+
+  describe('Run code on request (BES-527)', () => {
+    const REQUEST = 'request_run_code'
+
+    function useRunCodeModel() {
+      mocks.flags.add('code-execution')
+      vi.stubGlobal('useChatProvider', vi.fn(() => ({
+        provider: { id: 'openai' },
+        model: {
+          id: MODEL_ID,
+          name: 'GPT-5 mini',
+          tools: ['web_search', 'code_execution'],
+          toolCall: true,
+          modalities: { input: ['text'], output: ['text'] },
+        },
+      })))
+    }
+
+    function requestedToolsOf(call: unknown[] | undefined): unknown {
+      return call?.[2]
+    }
+
+    it('pauses on the request, and the approval resumes with Run code on',
+      async () => {
+        useRunCodeModel()
+        mocks.runCodeRequestMode = 'ask'
+
+        const paused = await pauseTurn({
+          servers: [linear],
+          steps: [toolCallChunks('call-run', REQUEST, {
+            reason: 'Edit the attached sheet',
+          })],
+        })
+        const pausedPart = findPart(paused.assistantParts, `tool-${REQUEST}`)
+
+        expect(pausedPart).toMatchObject({ state: 'approval-requested' })
+        expect(paused.approvalIds).toHaveLength(1)
+
+        await request({
+          servers: [linear],
+          steps: [textChunks('Done.')],
+          body: answerBody(paused.messagePublicId, [{
+            approvalId: paused.approvalIds[0],
+            approved: true,
+          }]),
+        })
+
+        const update = mocks.updates.at(-1)!
+
+        expect(findPart(update.parts, `tool-${REQUEST}`)).toMatchObject({
+          state: 'output-available',
+        })
+        expect(mocks.addRunCodeToUserMessage).toHaveBeenCalled()
+
+        const openAiCalls = (globalThis as unknown as {
+          useOpenAI: ReturnType<typeof vi.fn>
+        }).useOpenAI.mock.calls
+
+        expect(requestedToolsOf(openAiCalls.at(-1)))
+          .toEqual(expect.arrayContaining(['code_execution']))
+      })
+
+    it('runs the request under Always allow and ends with a run-code round',
+      async () => {
+        useRunCodeModel()
+        mocks.runCodeRequestMode = 'allow'
+
+        const result = await request({
+          servers: [linear],
+          steps: [
+            toolCallChunks('call-run', REQUEST, { reason: 'Chart the data' }),
+            textChunks('Unused.'),
+          ],
+          body: {
+            model: MODEL_ID,
+            tools: [],
+            reasoning: 'off',
+            messages: [{
+              id: USER_MESSAGE_ID,
+              role: 'user',
+              parts: [{ type: 'text', text: 'Chart this CSV' }],
+            }],
+          },
+        })
+        const chunks = await readClientChunks()
+
+        expect(result.doStream).toHaveBeenCalledTimes(1)
+        expect(chunks).toEqual(expect.arrayContaining([
+          expect.objectContaining({
+            type: 'tool-output-available',
+            toolCallId: 'call-run',
+          }),
+          expect.objectContaining({
+            type: 'data-tool-grant',
+            data: expect.objectContaining({ scope: 'always' }),
+          }),
+        ]))
+        expect(chunks.filter((chunk) => {
+          return chunk.type === 'data-tool-budget'
+        })).toEqual([expect.objectContaining({
+          data: expect.objectContaining({ reason: 'run-code', round: 1 }),
+        })])
+        expect(mocks.addRunCodeToUserMessage).toHaveBeenCalledWith(
+          expect.anything(),
+          { chatId: CHAT_PUBLIC_ID, messagePublicId: USER_MESSAGE_ID },
+        )
+      })
+
+    it('continues the run-code round with Run code on', async () => {
+      useRunCodeModel()
+      mocks.runCodeRequestMode = 'allow'
+      mocks.chatMessages.push(
+        {
+          id: 'row-user',
+          publicId: USER_MESSAGE_ID,
+          role: 'user',
+          parts: [{ type: 'text', text: 'Chart this CSV' }],
+          tools: ['code_execution'],
+          reasoning: 'off',
+          usage: null,
+          createdAt: new Date(),
+        },
+        {
+          id: 'row-assistant',
+          publicId: 'assistant-1',
+          role: 'assistant',
+          parts: [
+            { type: 'step-start' },
+            {
+              type: `tool-${REQUEST}`,
+              toolCallId: 'call-run',
+              state: 'output-available',
+              input: { reason: 'Chart the data' },
+              output: { status: 'on', message: 'Run code turns on now.' },
+            },
+            {
+              type: 'data-tool-budget',
+              id: 'tool-budget-1',
+              data: {
+                round: 1,
+                maxRounds: 10,
+                reason: 'run-code',
+                model: MODEL_ID,
+                gateway: null,
+                reasoning: 'off',
+                connectorIds: [],
+              },
+            },
+          ],
+          tools: [],
+          reasoning: 'off',
+          usage: null,
+          createdAt: new Date(),
+        },
+      )
+
+      await request({
+        servers: [linear],
+        steps: [textChunks('Here is the chart.')],
+        body: { continue: { messageId: 'assistant-1', round: 2 } },
+      })
+
+      const openAiCalls = (globalThis as unknown as {
+        useOpenAI: ReturnType<typeof vi.fn>
+      }).useOpenAI.mock.calls
+
+      expect(requestedToolsOf(openAiCalls.at(-1)))
+        .toEqual(expect.arrayContaining(['code_execution']))
+    })
+
+    it('does not offer the request when Run code is off for the user',
+      async () => {
+        useRunCodeModel()
+        mocks.flags.delete('code-execution')
+
+        const { doStream } = await request({
+          servers: [linear],
+          steps: [textChunks('Hi.')],
+          body: {
+            model: MODEL_ID,
+            tools: [],
+            reasoning: 'off',
+            messages: [{
+              id: USER_MESSAGE_ID,
+              role: 'user',
+              parts: [{ type: 'text', text: 'Hi' }],
+            }],
+          },
+        })
+        const tools = (doStream.mock.calls[0]?.[0] as any)?.tools ?? []
+
+        expect(tools.map((tool: { name: string }) => tool.name))
+          .not.toContain(REQUEST)
+      })
   })
 
   it('ends the claim lease of a continuation the user stopped, and stores '
