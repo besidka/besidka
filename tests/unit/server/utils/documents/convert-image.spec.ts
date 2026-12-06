@@ -145,7 +145,7 @@ describe('convertImageForDocument', () => {
     })
 
     expect(await convertImageForDocument(new Uint8Array([1]), 'image/webp'))
-      .toEqual({ ok: false, reason: 'pool-exhausted' })
+      .toEqual({ ok: false, reason: 'pool-exhausted', transforms: 0 })
     expect(output).not.toHaveBeenCalled()
   })
 
@@ -153,7 +153,25 @@ describe('convertImageForDocument', () => {
     stubTransform([new Error('bad image')])
 
     expect(await convertImageForDocument(new Uint8Array([1]), 'image/webp'))
-      .toEqual({ ok: false, reason: 'failed' })
+      .toEqual({ ok: false, reason: 'failed', transforms: 0 })
     expect(mocks.release).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops before the JPEG fallback when only one transform is allowed', async () => {
+    const output = stubTransform([pngBytes(3000, 3000, 6 * 1024 * 1024)])
+
+    expect(await convertImageForDocument(new Uint8Array([1]), 'image/webp', 1))
+      .toEqual({ ok: false, reason: 'cap-reached', transforms: 1 })
+    expect(output).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts both transforms when the JPEG fallback is still too large', async () => {
+    stubTransform([
+      pngBytes(3000, 3000, 6 * 1024 * 1024),
+      jpegBytes(5000, 4000),
+    ])
+
+    expect(await convertImageForDocument(new Uint8Array([1]), 'image/webp'))
+      .toEqual({ ok: false, reason: 'too-large', transforms: 2 })
   })
 })

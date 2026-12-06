@@ -19,7 +19,8 @@ vi.mock('~~/server/utils/files/logger', () => ({
 }))
 
 const {
-  DOCUMENT_IMAGE_CONVERSIONS_PER_DAY,
+  DOCUMENT_IMAGE_TRANSFORMS_PER_DAY,
+  DOCUMENT_IMAGE_TRANSFORMS_PER_MONTH,
   loadDocumentImageAssets,
   resolveOwnedImageFiles,
 } = await import('~~/server/utils/documents/images')
@@ -96,7 +97,13 @@ function stubKv(initial: Record<string, string> = {}) {
 function counterKey(): string {
   const day = new Date().toISOString().slice(0, 10)
 
-  return `documents-image-conversions:${USER_ID}:${day}`
+  return `documents-image-transforms:${USER_ID}:${day}`
+}
+
+function monthCounterKey(): string {
+  const month = new Date().toISOString().slice(0, 7)
+
+  return `documents-image-transforms:${USER_ID}:${month}`
 }
 
 describe('resolveOwnedImageFiles', () => {
@@ -174,9 +181,31 @@ describe('loadDocumentImageAssets', () => {
     expect(mocks.convert).toHaveBeenCalledWith(
       new Uint8Array([1, 2, 3]),
       'image/webp',
+      2,
     )
-    expect(kv.put).toHaveBeenCalledTimes(1)
+    expect(kv.put).toHaveBeenCalledTimes(2)
     expect(kv.store.get(counterKey())).toBe('1')
+    expect(kv.store.get(monthCounterKey())).toBe('1')
+  })
+
+  it('allows only the transforms left today', async () => {
+    const row = createRow(1, 'image/webp')
+
+    stubStorage({ 'key-1': new Uint8Array([1]) })
+    stubKv({ [counterKey()]: String(DOCUMENT_IMAGE_TRANSFORMS_PER_DAY - 1) })
+    mocks.convert.mockResolvedValue({
+      ok: false,
+      reason: 'cap-reached',
+      transforms: 1,
+    })
+
+    await loadDocumentImageAssets(createDb([row]), USER_ID, [row.id])
+
+    expect(mocks.convert).toHaveBeenCalledWith(
+      expect.any(Uint8Array),
+      'image/webp',
+      1,
+    )
   })
 
   it('converts a PNG over the pixel limit', async () => {
@@ -204,7 +233,28 @@ describe('loadDocumentImageAssets', () => {
     const row = createRow(1, 'image/webp')
 
     stubStorage({ 'key-1': new Uint8Array([1]) })
-    stubKv({ [counterKey()]: String(DOCUMENT_IMAGE_CONVERSIONS_PER_DAY) })
+    stubKv({ [counterKey()]: String(DOCUMENT_IMAGE_TRANSFORMS_PER_DAY) })
+
+    const result = await loadDocumentImageAssets(
+      createDb([row]),
+      USER_ID,
+      [row.id],
+    )
+
+    expect(result).toEqual({
+      ok: false,
+      code: 'image_conversion_unavailable',
+    })
+    expect(mocks.convert).not.toHaveBeenCalled()
+  })
+
+  it('fails once the monthly cap is spent', async () => {
+    const row = createRow(1, 'image/webp')
+
+    stubStorage({ 'key-1': new Uint8Array([1]) })
+    stubKv({
+      [monthCounterKey()]: String(DOCUMENT_IMAGE_TRANSFORMS_PER_MONTH),
+    })
 
     const result = await loadDocumentImageAssets(
       createDb([row]),
@@ -231,7 +281,11 @@ describe('loadDocumentImageAssets', () => {
         image: { bytes: pngBytes(10, 10), mediaType: 'image/png' },
         transforms: 1,
       })
-      .mockResolvedValueOnce({ ok: false, reason: 'pool-exhausted' })
+      .mockResolvedValueOnce({
+        ok: false,
+        reason: 'too-large',
+        transforms: 2,
+      })
 
     const result = await loadDocumentImageAssets(
       createDb(rows),
@@ -243,7 +297,8 @@ describe('loadDocumentImageAssets', () => {
       ok: false,
       code: 'image_conversion_unavailable',
     })
-    expect(kv.store.get(counterKey())).toBe('1')
+    expect(kv.store.get(counterKey())).toBe('3')
+    expect(kv.store.get(monthCounterKey())).toBe('3')
   })
 
   it('rejects a source over 20 MB before any read', async () => {

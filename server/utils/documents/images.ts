@@ -20,10 +20,17 @@ export const DOCUMENT_IMAGE_MEDIA_TYPES = [
 
 export const DOCUMENT_IMAGES_MAX_TOTAL_BYTES = 20 * 1024 * 1024
 export const DOCUMENT_IMAGE_SOURCE_MAX_BYTES = 20 * 1024 * 1024
-export const DOCUMENT_IMAGE_CONVERSIONS_PER_DAY = 100
+export const DOCUMENT_IMAGE_TRANSFORMS_PER_DAY = 20
+export const DOCUMENT_IMAGE_TRANSFORMS_PER_MONTH = 100
 
-const CONVERSION_COUNTER_PREFIX = 'documents-image-conversions'
-const CONVERSION_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60
+const CONVERSION_COUNTER_PREFIX = 'documents-image-transforms'
+const DAY_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60
+const MONTH_COUNTER_TTL_SECONDS = 32 * 24 * 60 * 60
+
+interface ConversionCounters {
+  day: number
+  month: number
+}
 
 type DocumentImageMediaType = typeof DOCUMENT_IMAGE_MEDIA_TYPES[number]
 
@@ -128,18 +135,33 @@ export async function resolveOwnedImageFiles(
   }
 }
 
-function getConversionCounterKey(userId: number): string {
-  const day = new Date().toISOString().slice(0, 10)
+function getConversionCounterKeys(userId: number) {
+  const today = new Date().toISOString()
 
-  return `${CONVERSION_COUNTER_PREFIX}:${userId}:${day}`
+  return {
+    day: `${CONVERSION_COUNTER_PREFIX}:${userId}:${today.slice(0, 10)}`,
+    month: `${CONVERSION_COUNTER_PREFIX}:${userId}:${today.slice(0, 7)}`,
+  }
 }
 
-async function readConversionsToday(userId: number): Promise<number> {
-  try {
-    const stored = await useKV().get(getConversionCounterKey(userId))
-    const count = Number(stored ?? 0)
+function toCount(stored: string | null): number {
+  const count = Number(stored ?? 0)
 
-    return Number.isFinite(count) && count > 0 ? count : 0
+  return Number.isFinite(count) && count > 0 ? count : 0
+}
+
+async function readConversionCounters(
+  userId: number,
+): Promise<ConversionCounters> {
+  const keys = getConversionCounterKeys(userId)
+
+  try {
+    const kv = useKV()
+
+    return {
+      day: toCount(await kv.get(keys.day)),
+      month: toCount(await kv.get(keys.month)),
+    }
   } catch (exception) {
     resolveServerLogger().set({
       attributes: {
@@ -150,25 +172,30 @@ async function readConversionsToday(userId: number): Promise<number> {
       },
     })
 
-    return 0
+    return { day: 0, month: 0 }
   }
 }
 
-async function addConversionsToday(
+async function addConversionTransforms(
   userId: number,
-  previous: number,
+  previous: ConversionCounters,
   added: number,
 ): Promise<void> {
   if (added === 0) {
     return
   }
 
+  const keys = getConversionCounterKeys(userId)
+
   try {
-    await useKV().put(
-      getConversionCounterKey(userId),
-      String(previous + added),
-      { expirationTtl: CONVERSION_COUNTER_TTL_SECONDS },
-    )
+    const kv = useKV()
+
+    await kv.put(keys.day, String(previous.day + added), {
+      expirationTtl: DAY_COUNTER_TTL_SECONDS,
+    })
+    await kv.put(keys.month, String(previous.month + added), {
+      expirationTtl: MONTH_COUNTER_TTL_SECONDS,
+    })
   } catch (exception) {
     resolveServerLogger().set({
       attributes: {
@@ -181,15 +208,28 @@ async function addConversionsToday(
   }
 }
 
+function getTransformsLeft(
+  counters: ConversionCounters,
+  used: number,
+): number {
+  return Math.min(
+    DOCUMENT_IMAGE_TRANSFORMS_PER_DAY - counters.day,
+    DOCUMENT_IMAGE_TRANSFORMS_PER_MONTH - counters.month,
+  ) - used
+}
+
 /**
  * Reads the bytes of owned images for a server render, one R2 read after
  * another. A PNG or JPEG within the renderer's limits goes as it is; a WebP,
  * or a PNG or JPEG over 5 MB or 10 megapixels, is converted first
  * (`convertImageForDocument`), one image at a time so only one source is in
- * memory. Conversions per user are capped per day with one KV read and one
- * KV write per load (the global monthly pool is the hard cap). A missing
+ * memory. Image transforms per user (not images: a PNG fallback is two) are
+ * capped at 20 a day and 100 a month, with two KV reads and two KV writes
+ * per load, so one user cannot drain the shared monthly pool, which stays
+ * the hard cap. A transform that ran counts even when its result is
+ * unusable. A missing
  * file, a source over 20 MB, or a total over 20 MB after conversion fails as
- * `asset_invalid`; a conversion that cannot run (pool or daily cap spent,
+ * `asset_invalid`; a conversion that cannot run (pool or a per-user cap spent,
  * binding error, still too large) fails as `image_conversion_unavailable`.
  */
 export async function loadDocumentImageAssets(
@@ -220,8 +260,9 @@ export async function loadDocumentImageAssets(
   const storage = useFileStorage()
   const assets: RenderAssetInput[] = []
   let totalBytes = 0
-  let conversionsToday: number | null = null
+  let counters: ConversionCounters | null = null
   let converted = 0
+  let transformsUsed = 0
 
   const fail = (
     code: 'asset_invalid' | 'image_conversion_unavailable',
@@ -230,7 +271,12 @@ export async function loadDocumentImageAssets(
     logger.set({
       attributes: {
         documents: {
-          images: { count: resolved.files.length, converted, failed: reason },
+          images: {
+            count: resolved.files.length,
+            converted,
+            transforms: transformsUsed,
+            failed: reason,
+          },
         },
       },
     })
@@ -249,22 +295,28 @@ export async function loadDocumentImageAssets(
     let mediaType: RenderAssetInput['mediaType'] = file.type
 
     if (!fitsDocumentRenderLimits(bytes, file.type)) {
-      if (conversionsToday === null) {
-        conversionsToday = await readConversionsToday(userId)
+      if (counters === null) {
+        counters = await readConversionCounters(userId)
       }
 
-      if (
-        conversionsToday + converted >= DOCUMENT_IMAGE_CONVERSIONS_PER_DAY
-      ) {
-        await addConversionsToday(userId, conversionsToday, converted)
+      const transformsLeft = getTransformsLeft(counters, transformsUsed)
 
-        return fail('image_conversion_unavailable', 'daily-cap')
+      if (transformsLeft < 1) {
+        await addConversionTransforms(userId, counters, transformsUsed)
+
+        return fail('image_conversion_unavailable', 'user-cap')
       }
 
-      const conversion = await convertImageForDocument(bytes, file.type)
+      const conversion = await convertImageForDocument(
+        bytes,
+        file.type,
+        Math.min(transformsLeft, 2),
+      )
+
+      transformsUsed += conversion.transforms
 
       if (!conversion.ok) {
-        await addConversionsToday(userId, conversionsToday, converted)
+        await addConversionTransforms(userId, counters, transformsUsed)
 
         return fail('image_conversion_unavailable', conversion.reason)
       }
@@ -277,8 +329,8 @@ export async function loadDocumentImageAssets(
     totalBytes += bytes.length
 
     if (totalBytes > DOCUMENT_IMAGES_MAX_TOTAL_BYTES) {
-      if (conversionsToday !== null) {
-        await addConversionsToday(userId, conversionsToday, converted)
+      if (counters !== null) {
+        await addConversionTransforms(userId, counters, transformsUsed)
       }
 
       return fail('asset_invalid', 'total-bytes')
@@ -287,15 +339,19 @@ export async function loadDocumentImageAssets(
     assets.push({ fileId: file.id, mediaType, bytes })
   }
 
-  if (conversionsToday !== null) {
-    await addConversionsToday(userId, conversionsToday, converted)
+  if (counters !== null) {
+    await addConversionTransforms(userId, counters, transformsUsed)
   }
 
   if (converted > 0) {
     logger.set({
       attributes: {
         documents: {
-          images: { count: resolved.files.length, converted },
+          images: {
+            count: resolved.files.length,
+            converted,
+            transforms: transformsUsed,
+          },
         },
       },
     })

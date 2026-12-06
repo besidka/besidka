@@ -20,7 +20,11 @@ export interface ConvertedDocumentImage {
 
 export type ConvertDocumentImageResult
   = | { ok: true, image: ConvertedDocumentImage, transforms: number }
-    | { ok: false, reason: 'pool-exhausted' | 'failed' | 'too-large' }
+    | {
+      ok: false
+      reason: 'pool-exhausted' | 'failed' | 'too-large' | 'cap-reached'
+      transforms: number
+    }
 
 /**
  * True when PNG or JPEG bytes can go to the renderer as they are: within the
@@ -87,12 +91,12 @@ async function transformWithSlot(
   format: DocumentRenderImageMediaType,
 ): Promise<
   | { ok: true, bytes: Uint8Array }
-  | { ok: false, reason: 'pool-exhausted' | 'failed' }
+  | { ok: false, reason: 'pool-exhausted' | 'failed', transforms: 0 }
 > {
   const reservation = await reserveGlobalTransformSlot()
 
   if (!reservation.reserved) {
-    return { ok: false, reason: 'pool-exhausted' }
+    return { ok: false, reason: 'pool-exhausted', transforms: 0 }
   }
 
   try {
@@ -100,7 +104,7 @@ async function transformWithSlot(
   } catch {
     await releaseGlobalTransformSlot()
 
-    return { ok: false, reason: 'failed' }
+    return { ok: false, reason: 'failed', transforms: 0 }
   }
 }
 
@@ -112,11 +116,20 @@ async function transformWithSlot(
  * slot of the global monthly transform pool, which guards the Cloudflare
  * Images spend; a call that throws gives its slot back. The user's own
  * lifetime transform slots are never used. Nothing is stored.
+ * `maxTransforms` is what the caller's per-user cap still allows: with only
+ * one left, a PNG that is still too large after the first pass fails as
+ * `cap-reached` instead of taking a second slot. Every result says how many
+ * transforms ran, failures included, so the caller can count them.
  */
 export async function convertImageForDocument(
   bytes: Uint8Array,
   sourceMediaType: string,
+  maxTransforms = 2,
 ): Promise<ConvertDocumentImageResult> {
+  if (maxTransforms < 1) {
+    return { ok: false, reason: 'cap-reached', transforms: 0 }
+  }
+
   const firstFormat: DocumentRenderImageMediaType
     = sourceMediaType === 'image/jpeg' ? 'image/jpeg' : 'image/png'
   const first = await transformWithSlot(bytes, firstFormat)
@@ -134,17 +147,21 @@ export async function convertImageForDocument(
   }
 
   if (firstFormat === 'image/jpeg') {
-    return { ok: false, reason: 'too-large' }
+    return { ok: false, reason: 'too-large', transforms: 1 }
+  }
+
+  if (maxTransforms < 2) {
+    return { ok: false, reason: 'cap-reached', transforms: 1 }
   }
 
   const second = await transformWithSlot(bytes, 'image/jpeg')
 
   if (!second.ok) {
-    return second
+    return { ...second, transforms: 1 }
   }
 
   if (!fitsDocumentRenderLimits(second.bytes, 'image/jpeg')) {
-    return { ok: false, reason: 'too-large' }
+    return { ok: false, reason: 'too-large', transforms: 2 }
   }
 
   return {

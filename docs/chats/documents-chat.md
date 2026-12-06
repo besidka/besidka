@@ -194,11 +194,16 @@ so the conversion lives in one place, `loadDocumentImageAssets`
 - Each binding call takes one slot of the global monthly transform pool
   (`reserveGlobalTransformSlot`), the guard on Cloudflare Images spend, and
   gives it back when the call throws. The user's lifetime transform slots are
-  not used. A per-user cap of 100 conversions a day is kept in KV
-  (`documents-image-conversions:<userId>:<day>`, one read and one write per
-  render, not atomic; the pool is the hard cap).
+  not used. The pool is only 1000 transforms a month for the whole site, so
+  each user is capped at 20 transforms a day and 100 a month, counting
+  transforms, not images (a PNG fallback is two, and a transform whose result
+  is unusable still counts). The counters live in KV
+  (`documents-image-transforms:<userId>:<YYYY-MM-DD>` and `:<YYYY-MM>`, two
+  reads and two writes per render, not atomic; the pool is the hard cap).
+  With one transform left, a PNG that needs the JPEG fallback fails instead
+  of taking a second.
 - A conversion that cannot run fails the render as
-  `image_conversion_unavailable` (pool or daily cap spent, binding error,
+  `image_conversion_unavailable` (pool or a per-user cap spent, binding error,
   still too large); the card says so. The 20 MB total is checked after
   conversion and still fails as `asset_invalid`.
 - Nothing converted is stored, and only counts are logged
