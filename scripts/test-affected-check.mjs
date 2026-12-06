@@ -389,6 +389,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/ChatInput/Files/Modal/Select/KindFilter.spec.ts',
     'tests/unit/composables/document-flow.spec.ts',
     'tests/unit/composables/document-render.spec.ts',
+    'tests/unit/composables/document-versions.spec.ts',
     'tests/unit/server/capabilities/documents.spec.ts',
     'tests/unit/server/utils/documents/claim.spec.ts',
     'tests/unit/server/utils/documents/cleanup.spec.ts',

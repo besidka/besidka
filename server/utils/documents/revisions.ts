@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, or, sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { DOCUMENT_DATA_PART_TYPE } from '#shared/utils/documents'
 import { getOwnedDocument } from '~~/server/utils/documents/store'
@@ -28,6 +28,29 @@ function isRootOrVersionOf(rootDocumentId: string) {
     eq(schema.documents.id, rootDocumentId),
     eq(schema.documents.rootDocumentId, rootDocumentId),
   )
+}
+
+/**
+ * The ids of the documents that persisted messages of a chat show in a
+ * `data-document` part. The ids are compared in code: `documents.id` is
+ * stored as a number (`publicId`) and the part holds the public string.
+ */
+async function getDocumentIdsShownInChat(
+  db: DbClient,
+  chatId: string,
+): Promise<Set<string>> {
+  const rows = await db.select({
+    documentId: sql<string | null>`json_extract(part.value, '$.data.documentId')`,
+  })
+    .from(sql`${schema.messages}, json_each(${schema.messages.parts}) as part`)
+    .where(and(
+      eq(schema.messages.chatId, chatId),
+      sql`json_extract(part.value, '$.type') = ${DOCUMENT_DATA_PART_TYPE}`,
+    ))
+
+  return new Set(rows.flatMap((row) => {
+    return typeof row.documentId === 'string' ? [row.documentId] : []
+  }))
 }
 
 /**
@@ -65,28 +88,48 @@ export async function getChatScopedDocument(
   return referenced ? row : null
 }
 
+export interface ChatDocumentRevisions {
+  /** The newest version this chat shows that still has a spec to read. */
+  latestReadable: DocumentRow | null
+  /** The highest version number this chat shows, readable or not. */
+  newestRevision: number
+}
+
 /**
- * The newest version of a document that still has a spec to read, or null
- * when every version lost its spec (deleted file, expired render).
+ * The versions of a document that this chat shows (made in it, or shown by
+ * a `data-document` part of one of its messages), so a
+ * chat never reads or continues a version made in one of its branches: the
+ * newest one that still has a spec (null when every shown version lost its
+ * spec: deleted file, expired render), and the highest version number shown,
+ * which tells the caller when the newest version could not be read.
  */
-export async function getLatestReadableRevision(
+export async function getChatDocumentRevisions(
   db: DbClient,
-  input: { userId: number, rootDocumentId: string },
-): Promise<DocumentRow | null> {
-  const [row] = await db.select()
+  input: { userId: number, chatId: string, rootDocumentId: string },
+): Promise<ChatDocumentRevisions> {
+  const versions = await db.select()
     .from(schema.documents)
     .where(and(
       eq(schema.documents.userId, input.userId),
       isRootOrVersionOf(input.rootDocumentId),
-      isNotNull(schema.documents.specR2Key),
     ))
     .orderBy(
       desc(sql`coalesce(${schema.documents.revision}, 1)`),
       desc(schema.documents.id),
     )
-    .limit(1)
+  const shownIds = versions.every((row) => {
+    return row.originChatId === input.chatId
+  })
+    ? new Set<string>()
+    : await getDocumentIdsShownInChat(db, input.chatId)
+  const rows = versions.filter((row) => {
+    return row.originChatId === input.chatId || shownIds.has(row.id)
+  })
 
-  return row ?? null
+  return {
+    latestReadable: rows.find(row => row.specR2Key !== null) ?? null,
+    newestRevision: rows[0] ? getDocumentRevision(rows[0]) : 0,
+  }
 }
 
 /**

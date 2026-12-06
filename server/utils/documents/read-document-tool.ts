@@ -11,10 +11,10 @@ import type { DocumentFormat } from '#shared/utils/documents'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
+  getChatDocumentRevisions,
   getChatScopedDocument,
   getDocumentRevision,
   getDocumentRootId,
-  getLatestReadableRevision,
 } from '~~/server/utils/documents/revisions'
 import { readDocumentSpec } from '~~/server/utils/documents/store'
 
@@ -44,6 +44,7 @@ export interface ReadDocumentToolOutput {
   title: string | null
   revision: number
   spec: unknown
+  note?: string
 }
 
 function readError(code: string, message: string) {
@@ -53,10 +54,12 @@ function readError(code: string, message: string) {
 /**
  * Builds the `read_document` chat tool: the current spec of a document this
  * chat made or shows, so the model edits it instead of rewriting it from the
- * chat text, which loses content. It always answers the newest version that
- * still has a spec. A document with Google content is read only in a chat
- * that already holds Google data. The spec is capped so one read never fills
- * the context; past the cap the model makes a new document.
+ * chat text, which loses content. It answers the newest version this chat
+ * shows that still has a spec (a version made in a branch of the chat is not
+ * shown here), with a note when a newer shown version lost its spec. A
+ * document with Google content is read only in a chat that already holds
+ * Google data. The spec is capped so one read never fills the context; past
+ * the cap the model makes a new document.
  */
 export function createReadDocumentTool(
   input: ReadDocumentToolInput,
@@ -101,10 +104,12 @@ export function createReadDocumentTool(
           )
         }
 
-        const latest = await getLatestReadableRevision(input.db, {
-          userId: input.userId,
-          rootDocumentId: getDocumentRootId(scoped),
-        })
+        const { latestReadable: latest, newestRevision }
+          = await getChatDocumentRevisions(input.db, {
+            userId: input.userId,
+            chatId: input.chatId,
+            rootDocumentId: getDocumentRootId(scoped),
+          })
 
         if (!latest?.specR2Key) {
           fail(
@@ -160,12 +165,23 @@ export function createReadDocumentTool(
           attributes: { documents: { read: { reads, failures } } },
         })
 
+        const revision = getDocumentRevision(latest)
+
         return {
           documentId: latest.id,
           format: latest.format,
           title: latest.title,
-          revision: getDocumentRevision(latest),
+          revision,
           spec: JSON.parse(specText),
+          ...(newestRevision > revision
+            ? {
+              note: `Version ${newestRevision} of this document can no `
+                + `longer be read, so this is version ${revision}. Tell the `
+                + `user that a new version starts from version ${revision} `
+                + `and that changes made in version ${newestRevision} are `
+                + 'not in it.',
+            }
+            : {}),
         }
       },
     }),

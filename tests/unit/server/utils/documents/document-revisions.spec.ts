@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { eq } from 'drizzle-orm'
 import {
   createMemoryExtractionTestDb,
   seedChat,
@@ -255,6 +256,73 @@ describe('document versions', () => {
       revision: 2,
       spec: withText('Leave on Saturday'),
     })
+  })
+
+  it('keeps a version made in a branch out of the chat it came from',
+    async () => {
+      const first = await create(PDF_SPEC)
+
+      await testDb.db.insert(schema.messages).values({
+        chatId: otherChatId,
+        role: 'assistant',
+        parts: [{
+          type: DOCUMENT_DATA_PART_TYPE,
+          data: {
+            documentId: first.documentId,
+            format: 'pdf',
+            title: 'Trip plan',
+            specVersion: 1,
+            status: 'ready',
+          },
+        }],
+      } as typeof schema.messages.$inferInsert)
+
+      const inBranch = await create({
+        ...withText('Branch edit'),
+        revisionOf: first.documentId,
+      }, otherChatId)
+
+      expect(inBranch.revision).toBe(2)
+
+      const read = await readTool().execute({
+        documentId: first.documentId,
+      }, {}) as Record<string, unknown>
+
+      expect(read).toMatchObject({
+        documentId: first.documentId,
+        revision: 1,
+        spec: PDF_SPEC,
+      })
+      expect(read.note).toBeUndefined()
+
+      const edited = await create({
+        ...withText('Edit in the first chat'),
+        revisionOf: read.documentId,
+      })
+
+      expect(edited).toMatchObject({
+        rootDocumentId: first.documentId,
+        revision: 3,
+      })
+    })
+
+  it('says so when the newest version can no longer be read', async () => {
+    const first = await create(PDF_SPEC)
+    const second = await create({
+      ...withText('Leave on Saturday'),
+      revisionOf: first.documentId,
+    })
+
+    await testDb.db.update(schema.documents)
+      .set({ specR2Key: null })
+      .where(eq(schema.documents.id, second.documentId))
+
+    const read = await readTool().execute({
+      documentId: second.documentId,
+    }, {}) as Record<string, unknown>
+
+    expect(read).toMatchObject({ documentId: first.documentId, revision: 1 })
+    expect(read.note).toContain('Version 2 of this document')
   })
 
   it('withholds a Google-marked document outside a Google chat',

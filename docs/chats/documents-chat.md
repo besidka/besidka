@@ -57,7 +57,9 @@ never saw the spec again).
   unique index on `(root_document_id, revision)`.
 - **Tools:** `read_document { documentId }` (`read-document-tool.ts`, a read
   tier tool with no approval) returns the newest version of that document
-  that still has a spec: id, format, title, revision and the spec, at most
+  that this chat shows and that still has a spec: id, format, title, revision
+  and the spec, plus a `note` when a newer shown version lost its spec (the
+  model tells the user the edit starts from the older one), at most
   `DOCUMENT_READ_MAX_SPEC_BYTES` (32 KB, about 8k tokens). `create_document`
   takes an optional `revisionOf`, split off before the strict spec
   validation (`splitRevisionOf`); the new row gets the base's root, revision
@@ -67,7 +69,13 @@ never saw the spec again).
   it or the send is Google-derived.
 - **Scope:** a chat reads or versions only a document made in it or shown by
   a `data-document` part of its persisted messages, so an own-chat branch can
-  edit what it carried over (`getChatScopedDocument` in `revisions.ts`). A
+  edit what it carried over (`getChatScopedDocument` in `revisions.ts`).
+  Versions follow the same rule (`getChatDocumentRevisions`): a version made
+  in a branch is not shown in the chat the branch came from, so that chat
+  keeps reading and versioning its own newest version, and the version
+  numbers stay unique across both (max + 1 of the root). The cards' "Version
+  N is newer" registry (`useDocumentVersions`) is keyed by page path for the
+  same reason. A
   document with Google content is read only in a chat that already holds
   Google data.
 - **Stored parts:** a finished `read_document` part keeps only id, format,
