@@ -55,6 +55,12 @@
           Open in a new tab
           <span class="sr-only">(opens in a new tab)</span>
         </a>
+        <ChatSaveToGoogleDrive
+          v-if="driveStorageKey"
+          variant="button"
+          :storage-key="driveStorageKey"
+          :file-name="title"
+        />
         <slot name="header-actions" />
       </div>
     </header>
@@ -155,6 +161,7 @@
 
 <script setup lang="ts">
 import { parseError } from 'evlog'
+import { collectImageIds } from '@besidka/doc-renderer/spec'
 import type { DocumentSpec } from '@besidka/doc-renderer/spec'
 import {
   DOCUMENT_FORMAT_LIBRARY_LABELS,
@@ -171,6 +178,7 @@ const props = defineProps<{
   title: string
   viewUrl?: string
   downloadUrl?: string
+  driveStorageKey?: string
 }>()
 
 const { onDownloadClick } = useFileDownload()
@@ -239,6 +247,42 @@ const spec = computed<DocumentSpec | null>(() => {
   return candidate.format === props.format
     ? candidate as DocumentSpec
     : null
+})
+
+const hasImages = computed<boolean>(() => {
+  return spec.value ? collectImageIds(spec.value).length > 0 : false
+})
+
+const { data: imagesData, execute: loadImages } = await useLazyFetch(
+  () => `/api/v1/documents/${encodeURIComponent(props.documentId)}/images`,
+  {
+    key: `document-preview-images:${props.documentId}`,
+    server: false,
+    immediate: false,
+    watch: false,
+  },
+)
+
+watch(hasImages, async (current) => {
+  if (current && !imagesData.value) {
+    await loadImages()
+  }
+}, { immediate: true })
+
+const imageUrls = computed<Record<string, string>>(() => {
+  const images = (imagesData.value as { images?: unknown } | null)?.images
+
+  return typeof images === 'object' && images !== null
+    ? images as Record<string, string>
+    : {}
+})
+
+provideDocumentImageUrls(imageUrls)
+
+const driveStorageKey = computed<string>(() => {
+  const file = (statusData.value as DocumentStatusResponse | null)?.file
+
+  return props.driveStorageKey || file?.storageKey || ''
 })
 
 const isLoading = computed<boolean>(() => {

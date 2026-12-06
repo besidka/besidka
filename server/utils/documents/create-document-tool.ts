@@ -151,6 +151,20 @@ function readFormat(value: unknown): unknown {
  * rules the model most often breaks and one compact example per enabled
  * format, and stays well under the 1,500 token budget of the ticket.
  */
+/**
+ * Which format a document gets when the user names none, so the same request
+ * never gives a PDF once and a DOCX the next time (BES-529). DOCX stays
+ * editable and saves as a PDF in any word processor; a PDF cannot go back.
+ */
+const DEFAULT_FORMAT_RULE = [
+  'Format: use the one the user names. When they name none, a text',
+  'document (with or without images) is docx, a table of data to work with',
+  'is xlsx and slides are pptx. Use pdf only when the user asks for a PDF',
+  'or says the document is final as it is (to print, sign or send',
+  'unchanged). Do not ask which format; pick by this rule and name the',
+  'format in your reply.',
+].join(' ')
+
 export function buildDocumentToolDescription(
   enabledFormats: readonly DocumentFormat[],
 ): string {
@@ -167,6 +181,7 @@ export function buildDocumentToolDescription(
     'downloads the file from it, so never paste links, file ids or the',
     'content again: add one or two sentences. Call it at most',
     `${DOCUMENT_MAX_CALLS_PER_TURN} times per reply.`,
+    formats.includes('docx') ? DEFAULT_FORMAT_RULE : '',
     'Keep it concise: only what was asked, no filler. Write in the user\'s',
     'language (Cyrillic and Latin both work) and set `language` as a BCP 47',
     'tag such as "en" or "uk". Every spec has a format and a title of at',

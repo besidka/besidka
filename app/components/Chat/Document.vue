@@ -398,6 +398,7 @@ function onPreview() {
       title: titleText.value,
       viewUrl: fileUrls.value.viewUrl,
       downloadUrl: fileUrls.value.downloadUrl,
+      driveStorageKey: driveSaveStorageKey.value ?? undefined,
     },
   })
 }
