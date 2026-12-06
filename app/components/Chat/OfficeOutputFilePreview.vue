@@ -40,6 +40,7 @@
           :storage-key="file.links.storageKey"
           :file-name="file.filename"
           :open-app-name="getOfficeOutputAppName(file.format)"
+          :convert-format="getDriveConvertFormat(file.format)"
         />
       </div>
     </header>
@@ -106,7 +107,10 @@
 
 <script setup lang="ts">
 import { DOCUMENT_FORMAT_LABELS } from '#shared/utils/documents'
-import { getOfficeOutputAppName } from '~/utils/office-output-files'
+import {
+  getDriveConvertFormat,
+  getOfficeOutputAppName,
+} from '~/utils/office-output-files'
 import type { OfficeOutputFile } from '~/utils/office-output-files'
 import { parseWorkbookMap } from '~/utils/workbook-map-view'
 import type { WorkbookView } from '~/utils/workbook-map-view'

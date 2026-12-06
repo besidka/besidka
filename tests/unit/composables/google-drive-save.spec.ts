@@ -164,6 +164,30 @@ describe('useGoogleDriveSave', () => {
       expect(subject.getSaved('other.md')).toBeNull()
     })
 
+    it('asks for a conversion and remembers that the copy is converted',
+      async () => {
+        mocks.fetch.mockResolvedValueOnce({ connection: null })
+        mocks.fetch.mockResolvedValueOnce({
+          status: 'saved',
+          link: LINK,
+          driveFileId: 'drive-2',
+          converted: true,
+        })
+
+        const subject = useGoogleDriveSave()
+        const saved = await subject.save(KEY, { convert: true })
+
+        expect(mocks.fetch).toHaveBeenCalledWith(
+          '/api/v1/google/drive/saved-files',
+          { method: 'POST', body: { storageKey: KEY, convert: true } },
+        )
+        expect(saved).toEqual({
+          link: LINK,
+          driveFileId: 'drive-2',
+          isConverted: true,
+        })
+      })
+
     it('does nothing when the user declines the consent', async () => {
       mocks.ensureSendConsent.mockResolvedValueOnce(false)
 

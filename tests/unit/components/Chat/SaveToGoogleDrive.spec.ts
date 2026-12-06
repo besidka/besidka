@@ -2,7 +2,11 @@ import { mountSuspended, mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SaveToGoogleDrive from '../../../../app/components/Chat/SaveToGoogleDrive.vue'
 
-type SavedState = null | { link: string, driveFileId: string }
+type SavedState = null | {
+  link: string
+  driveFileId: string
+  isConverted?: boolean
+}
 
 const mocks = vi.hoisted(() => ({
   isAvailable: true,
@@ -96,7 +100,7 @@ describe('Chat/SaveToGoogleDrive', () => {
       await button.trigger('click')
 
       expect(mocks.save).toHaveBeenCalledTimes(1)
-      expect(mocks.save).toHaveBeenCalledWith('key-1')
+      expect(mocks.save).toHaveBeenCalledWith('key-1', {})
       expect(button.attributes('disabled')).toBeDefined()
       expect(button.attributes('aria-busy')).toBe('true')
       expect(button.text()).toBe('Saving to Google Drive')
@@ -160,6 +164,77 @@ describe('Chat/SaveToGoogleDrive', () => {
 
       wrapper.unmount()
     })
+
+  describe('Save as a Google file', () => {
+    it.each([
+      ['docx', 'Save as Google Doc'],
+      ['xlsx', 'Save as Google Sheet'],
+      ['pptx', 'Save as Google Slides'],
+    ])('offers %s as "%s" beside the plain save', async (format, label) => {
+      const wrapper = await mountButton({
+        variant: 'button',
+        convertFormat: format,
+      })
+
+      expect(wrapper.find('[data-testid="save-to-google-drive"]').exists())
+        .toBe(true)
+      expect(wrapper.get('[data-testid="save-to-google-drive-convert"]')
+        .text()).toBe(label)
+    })
+
+    it('offers no conversion for a PDF or in the icon variant', async () => {
+      const pdf = await mountButton({ variant: 'button' })
+      const icon = await mountButton({ convertFormat: 'docx' })
+
+      for (const wrapper of [pdf, icon]) {
+        expect(wrapper.find('[data-testid="save-to-google-drive-convert"]')
+          .exists()).toBe(false)
+      }
+    })
+
+    it('saves with convert and opens the converted copy in its app',
+      async () => {
+        mocks.save.mockImplementation(async () => {
+          mocks.savedRef.value = {
+            link: LINK,
+            driveFileId: '1New',
+            isConverted: true,
+          }
+
+          return mocks.savedRef.value
+        })
+
+        const wrapper = await mountButton({
+          variant: 'button',
+          fileName: 'Plan',
+          convertFormat: 'docx',
+        })
+
+        await wrapper.get('[data-testid="save-to-google-drive-convert"]')
+          .trigger('click')
+
+        expect(mocks.save).toHaveBeenCalledWith('key-1', { convert: true })
+
+        await vi.waitFor(() => {
+          expect(wrapper.get('[data-testid="save-to-google-drive-open"]')
+            .text()).toBe('Open in Google Docs')
+        })
+      })
+
+    it('keeps the plain save unconverted', async () => {
+      mocks.save.mockResolvedValue(null)
+
+      const wrapper = await mountButton({
+        variant: 'button',
+        convertFormat: 'docx',
+      })
+
+      await wrapper.get('[data-testid="save-to-google-drive"]')
+        .trigger('click')
+
+      expect(mocks.save).toHaveBeenCalledWith('key-1', {})
+    })
+  })
 
   it('shows Open in Google Drive once the file is saved', async () => {
     mocks.savedRef.value = { link: LINK, driveFileId: 'drive-1' }

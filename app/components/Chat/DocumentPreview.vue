@@ -60,6 +60,7 @@
           variant="button"
           :storage-key="driveStorageKey"
           :file-name="title"
+          :convert-format="getDriveConvertFormat(format)"
         />
         <slot name="header-actions" />
       </div>

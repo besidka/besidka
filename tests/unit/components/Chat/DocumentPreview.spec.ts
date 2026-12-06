@@ -549,6 +549,7 @@ describe('ChatDocumentPreview', () => {
         storageKey: 'key-1',
         variant: 'button',
         fileName: 'Plan',
+        convertFormat: 'docx',
       })
     })
 
@@ -559,8 +560,10 @@ describe('ChatDocumentPreview', () => {
 
       const wrapper = await mountWithStubs({ format: 'pdf' })
 
-      expect(wrapper.findComponent({ name: 'ChatSaveToGoogleDrive' })
-        .props('storageKey')).toBe('k9')
+      const action = wrapper.findComponent({ name: 'ChatSaveToGoogleDrive' })
+
+      expect(action.props('storageKey')).toBe('k9')
+      expect(action.props('convertFormat')).toBeNull()
     })
 
     it('shows no Drive button before the file exists', async () => {

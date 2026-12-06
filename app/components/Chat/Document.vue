@@ -132,6 +132,7 @@
         variant="button"
         :storage-key="driveSaveStorageKey"
         :file-name="titleText"
+        :convert-format="getDriveConvertFormat(format)"
       />
       <slot name="extraActions" />
     </div>
