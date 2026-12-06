@@ -42,6 +42,50 @@ Renderer Worker: `docs/chats/documents-renderer-worker.md`.
 6. The card polls `GET /api/v1/documents/:id` every 3 s while `rendering`
    and stops after 120 s with a Try again button.
 
+## Versions (BES-526)
+
+An edit is a new version of the same document, not an unrelated copy, and
+the model edits the current spec instead of rewriting the document from the
+chat text (the history sanitizer drops `data-*` and `tool-*` parts, so it
+never saw the spec again).
+
+- **Data:** every version is its own `documents` row, R2 spec and file, so
+  render, file, share, retention, delete and storage paths are unchanged. Two
+  nullable columns link them: `root_document_id` (the first version's id,
+  `publicId()`, null on the first version) and `revision` (null read as 1).
+  The migration is `ALTER TABLE ADD COLUMN` and `CREATE INDEX` only, with a
+  unique index on `(root_document_id, revision)`.
+- **Tools:** `read_document { documentId }` (`read-document-tool.ts`, a read
+  tier tool with no approval) returns the newest version of that document
+  that still has a spec: id, format, title, revision and the spec, at most
+  `DOCUMENT_READ_MAX_SPEC_BYTES` (32 KB, about 8k tokens). `create_document`
+  takes an optional `revisionOf`, split off before the strict spec
+  validation (`splitRevisionOf`); the new row gets the base's root, revision
+  max + 1 of that root (an edit from an older version never collides; a
+  unique-index conflict from two edits in one reply retries once), the same
+  format (another format is refused), and the Google mark when the base has
+  it or the send is Google-derived.
+- **Scope:** a chat reads or versions only a document made in it or shown by
+  a `data-document` part of its persisted messages, so an own-chat branch can
+  edit what it carried over (`getChatScopedDocument` in `revisions.ts`). A
+  document with Google content is read only in a chat that already holds
+  Google data.
+- **Stored parts:** a finished `read_document` part keeps only id, format,
+  title and revision, never the spec; a failed one a fixed error text
+  (`rewriteDocumentToolParts`). The `data-document` part of a new version
+  carries `rootDocumentId` and `revision`.
+- **Context line:** lists the newest version of each document only, with its
+  version number, and tells the model to read then version on an edit.
+- **UI:** a card shows a `vN` badge once a document has more than one
+  version, and an older card says "Version N is newer" (page-wide state in
+  `useDocumentVersions`, filled from each card's status and part, so no extra
+  request). The chat panel Outputs keeps one row per document, the newest
+  version, at its place (`accumulator.replace`). The status route answers
+  `rootDocumentId` and `revision`.
+- **Not grouped:** the documents library and the file manager still show each
+  version as its own file, and each counts toward storage. Deleting a chat
+  keeps the rows whose file survives, as before.
+
 ## Tool input schema
 
 The advertised JSON schema is one plain `type: "object"` with a required

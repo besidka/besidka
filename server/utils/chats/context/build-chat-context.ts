@@ -47,6 +47,10 @@ function createAccumulator() {
         groups[group].set(item.id, item)
       }
     },
+    replace(group, item) {
+      groups[group].delete(item.id)
+      groups[group].set(item.id, item)
+    },
     increment(group, item) {
       const existing = groups[group].get(item.id)
 

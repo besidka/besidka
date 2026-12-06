@@ -24,6 +24,13 @@ import type {
 import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
 import { resolveOwnedImageFiles } from '~~/server/utils/documents/images'
 import { createDocument } from '~~/server/utils/documents/store'
+import {
+  getChatScopedDocument,
+  getDocumentRootId,
+  getNextDocumentRevision,
+  isRevisionConflictError,
+} from '~~/server/utils/documents/revisions'
+import type { DocumentRow } from '~~/server/utils/documents/store'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
@@ -41,8 +48,14 @@ export const DOCUMENT_TOOL_ERROR_CODES = {
   turnLimit: 'document-turn-limit',
   storageFull: 'document-storage-full',
   unknownImage: 'document-unknown-image',
+  unknownDocument: 'document-unknown-document',
+  formatMismatch: 'document-format-mismatch',
   writeFailed: 'document-write-failed',
 } as const
+
+const REVISION_OF_MAX_CHARACTERS = 40
+
+type DocumentToolInput = DocumentSpec & { revisionOf?: string }
 
 export const DOCUMENT_TOOL_DESCRIPTION_MAX_CHARACTERS = 5500
 
@@ -178,6 +191,10 @@ export function buildDocumentToolDescription(
     'Optional `theme`: {"font"?:"sans"|"serif","accent"?:"neutral"|"blue"|'
     + '"green"|"orange"|"violet"}; both fields are optional and a missing one',
     'falls back to "sans" or "neutral".',
+    'To change a document already made in this chat, call read_document',
+    'with its id, then call this tool with the whole changed spec and',
+    '`revisionOf` set to that id: it saves a new version of the same',
+    'document. Leave `revisionOf` out only for a new document.',
     hasBlockFormat ? BLOCKS_DESCRIPTION : '',
     ...formats.map(format => FORMAT_RULES[format]),
     'Examples:',
@@ -384,6 +401,34 @@ export function checkDocumentSpecInput(
   }
 }
 
+/**
+ * Takes `revisionOf` off the tool input before the strict spec validation,
+ * which rejects unknown keys. A null or empty value means a new document.
+ */
+export function splitRevisionOf(rawInput: unknown): {
+  revisionOf: string | null
+  specInput: unknown
+} {
+  if (
+    typeof rawInput !== 'object'
+    || rawInput === null
+    || Array.isArray(rawInput)
+    || !('revisionOf' in rawInput)
+  ) {
+    return { revisionOf: null, specInput: rawInput }
+  }
+
+  const { revisionOf, ...specInput } = rawInput as Record<string, unknown>
+  const trimmed = typeof revisionOf === 'string' ? revisionOf.trim() : ''
+
+  return {
+    revisionOf: trimmed
+      ? trimmed.slice(0, REVISION_OF_MAX_CHARACTERS)
+      : null,
+    specInput,
+  }
+}
+
 export function toDocumentStats(spec: DocumentSpec): DocumentStats {
   const summary = summarizeSpec(spec)
 
@@ -439,19 +484,62 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
     throw createToolError(code, message)
   }
 
-  const inputSchema = buildDocumentToolInputSchema(enabledFormats)
+  const inputSchema = (
+    buildDocumentToolInputSchema(enabledFormats) as z.ZodObject<z.ZodRawShape>
+  ).extend({
+    revisionOf: z.string().max(REVISION_OF_MAX_CHARACTERS).optional()
+      .describe('Id of a document from this chat to save a new version of'),
+  })
+
+  async function resolveRevisionBase(
+    revisionOf: string,
+    format: DocumentFormat,
+  ): Promise<DocumentRow> {
+    const base = await getChatScopedDocument(input.db, {
+      userId: input.userId,
+      chatId: input.chatId,
+      documentId: revisionOf,
+    })
+
+    if (!base) {
+      reject(
+        DOCUMENT_TOOL_ERROR_CODES.unknownDocument,
+        `Unknown document id in revisionOf: ${revisionOf}. No document was `
+        + 'created. Use the id of a document from this chat, or leave '
+        + 'revisionOf out to create a new document.',
+      )
+    }
+
+    if (base.format !== format) {
+      reject(
+        DOCUMENT_TOOL_ERROR_CODES.formatMismatch,
+        `The document ${revisionOf} is a ${DOCUMENT_FORMAT_LABELS[base.format]}`
+        + ` and a new version must keep that format. No document was created. `
+        + 'Keep the format, or leave revisionOf out to create a new document '
+        + 'in another format.',
+      )
+    }
+
+    return base
+  }
 
   return {
     [DOCUMENT_TOOL_NAME]: withFollowUpTurn(tool({
       description: buildDocumentToolDescription(enabledFormats),
-      inputSchema: jsonSchema<DocumentSpec>(
+      inputSchema: jsonSchema<DocumentToolInput>(
         toProviderSafeJsonSchema(zodSchema(inputSchema).jsonSchema),
         {
           validate(value) {
-            const checked = checkDocumentSpecInput(value, enabledFormats)
+            const { revisionOf, specInput } = splitRevisionOf(value)
+            const checked = checkDocumentSpecInput(specInput, enabledFormats)
 
             if (checked.ok) {
-              return { success: true, value: checked.spec }
+              return {
+                success: true,
+                value: revisionOf
+                  ? { ...checked.spec, revisionOf }
+                  : checked.spec,
+              }
             }
 
             rejected += 1
@@ -461,7 +549,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
           },
         },
       ),
-      async execute(spec) {
+      async execute(toolInput) {
         if (calls >= DOCUMENT_MAX_CALLS_PER_TURN) {
           reject(
             DOCUMENT_TOOL_ERROR_CODES.turnLimit,
@@ -472,13 +560,17 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
 
         calls += 1
 
-        const checked = checkDocumentSpecInput(spec, enabledFormats)
+        const { revisionOf, specInput } = splitRevisionOf(toolInput)
+        const checked = checkDocumentSpecInput(specInput, enabledFormats)
 
         if (!checked.ok) {
           reject(checked.code, checked.message)
         }
 
         const validSpec = checked.spec
+        const base = revisionOf
+          ? await resolveRevisionBase(revisionOf, validSpec.format)
+          : null
         const imageIds = collectImageIds(validSpec)
 
         if (imageIds.length > 0) {
@@ -509,24 +601,54 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             db: input.db,
           })
 
-          const row = await createDocument(input.db, {
-            userId: input.userId,
-            format: validSpec.format,
-            title: validSpec.title,
-            createdVia: 'chat',
-            aiGenerated: true,
-            originChatId: input.chatId,
-            originMessagePublicId: input.assistantMessageId,
-            originProvider: input.provider ?? null,
-            originModel: input.modelId ?? null,
-            specVersion: validSpec.specVersion,
-            stats,
-            specJson: JSON.stringify(validSpec),
-            googleDerivedAt: input.isGoogleDerived?.() ? new Date() : null,
-          })
+          const isGoogleDerived = input.isGoogleDerived?.() === true
+            || Boolean(base?.googleDerivedAt)
+          const rootDocumentId = base ? getDocumentRootId(base) : null
+
+          async function insertVersion(): Promise<DocumentRow> {
+            const revision = rootDocumentId
+              ? await getNextDocumentRevision(input.db, {
+                userId: input.userId,
+                rootDocumentId,
+              })
+              : null
+
+            return createDocument(input.db, {
+              userId: input.userId,
+              format: validSpec.format,
+              title: validSpec.title,
+              createdVia: 'chat',
+              aiGenerated: true,
+              originChatId: input.chatId,
+              originMessagePublicId: input.assistantMessageId,
+              originProvider: input.provider ?? null,
+              originModel: input.modelId ?? null,
+              specVersion: validSpec.specVersion,
+              stats,
+              specJson: JSON.stringify(validSpec),
+              googleDerivedAt: isGoogleDerived ? new Date() : null,
+              rootDocumentId: rootDocumentId ?? undefined,
+              revision,
+            })
+          }
+
+          let row: DocumentRow
+
+          try {
+            row = await insertVersion()
+          } catch (exception) {
+            if (!rootDocumentId || !isRevisionConflictError(exception)) {
+              throw exception
+            }
+
+            row = await insertVersion()
+          }
 
           created += 1
-          logCounts({ format: validSpec.format })
+          logCounts({
+            format: validSpec.format,
+            ...(row.revision ? { revision: row.revision } : {}),
+          })
 
           return {
             documentId: row.id,
@@ -534,6 +656,9 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             title: validSpec.title,
             specVersion: validSpec.specVersion,
             stats,
+            ...(row.rootDocumentId && row.revision
+              ? { rootDocumentId: row.rootDocumentId, revision: row.revision }
+              : {}),
           } satisfies DocumentToolOutput
         } catch (exception) {
           rejected += 1

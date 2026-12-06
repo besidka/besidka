@@ -64,6 +64,7 @@ import { isProjectKnowledgeToolName } from '~~/server/utils/ai/knowledge-tools'
 import { isMemoryToolName } from '~~/server/utils/ai/memory-tools'
 import { isArtifactToolName } from '~~/server/utils/artifacts/message-parts'
 import { isDocumentToolName } from '~~/server/utils/documents/message-parts'
+import { DOCUMENT_READ_TOOL_NAME } from '#shared/utils/documents'
 import { canonicalJson } from '~~/server/utils/connectors/tool-definitions'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -662,7 +663,11 @@ export function classifyNativeTool(toolName: string): NativeToolClass {
     return { ...NATIVE_READ, taint: 'skill' }
   }
 
-  if (toolName === 'generate_image' || isToolIndexLoadToolName(toolName)) {
+  if (
+    toolName === 'generate_image'
+    || toolName === DOCUMENT_READ_TOOL_NAME
+    || isToolIndexLoadToolName(toolName)
+  ) {
     return NATIVE_READ
   }
 

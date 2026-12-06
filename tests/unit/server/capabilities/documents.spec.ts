@@ -78,7 +78,7 @@ describe('documents capability', () => {
   it('registers create_document when the reply has a message id', async () => {
     const tools = await documentsCapability.aiTools!(createContext())
 
-    expect(Object.keys(tools)).toEqual(['create_document'])
+    expect(Object.keys(tools)).toEqual(['create_document', 'read_document'])
   })
 
   it('registers no tool without an assistant message id', async () => {
@@ -102,7 +102,7 @@ describe('documents capability', () => {
       createContext({ model: undefined }),
     )
 
-    expect(Object.keys(tools)).toEqual(['create_document'])
+    expect(Object.keys(tools)).toEqual(['create_document', 'read_document'])
   })
 
   it('registers no tool when no format is active', async () => {
@@ -130,7 +130,7 @@ describe('documents capability', () => {
       [documentsCapability],
     )
 
-    expect(Object.keys(tools)).toEqual(['create_document'])
+    expect(Object.keys(tools)).toEqual(['create_document', 'read_document'])
 
     const gated = await getCapabilityTools(
       createContext({ isFeatureActive: () => false }),

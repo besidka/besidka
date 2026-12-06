@@ -1348,6 +1348,8 @@ describe('documents API', () => {
           cells: null,
           images: 0,
         },
+        rootDocumentId: documentId,
+        revision: 1,
       })
     })
 

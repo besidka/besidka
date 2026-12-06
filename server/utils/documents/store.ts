@@ -47,6 +47,8 @@ export interface ChatDocumentSummary {
   fileId: string | null
   originMessagePublicId: string | null
   createdAt: Date
+  rootDocumentId: string | null
+  revision: number | null
 }
 
 function assertPositiveInteger(value: number, label: string): void {
@@ -468,12 +470,16 @@ export function toDocumentStatusResponse(
     renderedBy: row.renderedBy,
     errorCode: row.errorCode,
     stats: row.stats,
+    rootDocumentId: row.rootDocumentId ?? row.id,
+    revision: row.revision ?? 1,
   }
 }
 
 /**
  * Newest documents of a chat, for the model context line and the context
- * panel. Only the owner's rows are returned.
+ * panel. Only the owner's rows are returned, and only the newest version of
+ * each document made in this chat, so ten versions of one document never
+ * push the other documents out of the list.
  */
 export async function listChatDocuments(
   db: DbClient,
@@ -489,11 +495,23 @@ export async function listChatDocuments(
     fileId: schema.documents.fileId,
     originMessagePublicId: schema.documents.originMessagePublicId,
     createdAt: schema.documents.createdAt,
+    rootDocumentId: schema.documents.rootDocumentId,
+    revision: schema.documents.revision,
   })
     .from(schema.documents)
     .where(and(
       eq(schema.documents.userId, input.userId),
       eq(schema.documents.originChatId, input.chatId),
+      sql`not exists (
+        select 1 from documents as newer
+        where newer.user_id = documents.user_id
+          and newer.origin_chat_id = documents.origin_chat_id
+          and newer.root_document_id = coalesce(
+            documents.root_document_id,
+            documents.id
+          )
+          and coalesce(newer.revision, 1) > coalesce(documents.revision, 1)
+      )`,
     ))
     .orderBy(desc(schema.documents.createdAt), desc(schema.documents.id))
     .limit(Math.max(input.limit, 1))
