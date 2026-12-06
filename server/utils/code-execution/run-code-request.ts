@@ -9,6 +9,7 @@ import {
   RUN_CODE_REQUEST_DEFAULT_MODE,
   RUN_CODE_REQUEST_REASON_MAX_LENGTH,
   RUN_CODE_REQUEST_TOOL_NAME,
+  RUN_CODE_REQUEST_TOOL_PART_TYPE,
 } from '#shared/utils/run-code-request'
 import {
   TOOL_APPROVAL_PREVIEW_MAX_LENGTH,
@@ -92,8 +93,9 @@ export function canOfferRunCodeRequest(input: {
 
 /**
  * The `request_run_code` tool. Its call only records that the user turned
- * Run code on (`onRun`): the sandbox starts in the continuation that the
- * approval or the Always allow round runs, never inside this call.
+ * Run code on (`onRun`, and its `on` output, which `hasTurnedOnRunCode`
+ * reads): the sandbox starts in the continuation that the approval or the
+ * Always allow round runs, never inside this call.
  * `isRunCodeOn` says whether the current send already runs with Run code,
  * which changes what the model is told to do next. `isUnavailable` is read
  * when the call runs: once a Google tool returned content into the chat or
@@ -208,32 +210,28 @@ export async function setRunCodeRequestMode(
 }
 
 /**
- * Adds `code_execution` to the stored tools of the user message a reply
- * answers, so the continuation that follows a run of `request_run_code`
- * (an approval or an Always allow round) starts with Run code on: both read
- * their tools from that row, never from the request.
+ * Whether a reply already turned Run code on: one of its parts is a
+ * `request_run_code` call that answered `on`. Every later continuation of
+ * that reply (the next tool round, another approval) keeps Run code on,
+ * while the stored user message keeps the tools the user chose, so a
+ * regenerate, an edit or a resend starts with Run code off again.
  */
-export async function addRunCodeToUserMessage(
-  db: DbClient,
-  input: { chatId: string, messagePublicId: string },
-): Promise<void> {
-  const [row] = await db.select({
-    id: schema.messages.id,
-    tools: schema.messages.tools,
+export function hasTurnedOnRunCode(parts: readonly unknown[]): boolean {
+  return parts.some((part) => {
+    if (typeof part !== 'object' || part === null) {
+      return false
+    }
+
+    const { type, state, output } = part as {
+      type?: unknown
+      state?: unknown
+      output?: unknown
+    }
+
+    return type === RUN_CODE_REQUEST_TOOL_PART_TYPE
+      && state === 'output-available'
+      && typeof output === 'object'
+      && output !== null
+      && (output as { status?: unknown }).status === 'on'
   })
-    .from(schema.messages)
-    .where(and(
-      eq(schema.messages.chatId, input.chatId),
-      eq(schema.messages.publicId, input.messagePublicId),
-      eq(schema.messages.role, 'user'),
-    ))
-    .limit(1)
-
-  if (!row || (row.tools ?? []).includes('code_execution')) {
-    return
-  }
-
-  await db.update(schema.messages)
-    .set({ tools: [...(row.tools ?? []), 'code_execution'] })
-    .where(eq(schema.messages.id, row.id))
 }

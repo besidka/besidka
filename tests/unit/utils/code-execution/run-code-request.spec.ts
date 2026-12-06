@@ -10,6 +10,7 @@ import {
   buildRunCodeRequestApprovalEntry,
   canOfferRunCodeRequest,
   createRunCodeRequestTool,
+  hasTurnedOnRunCode,
 } from '~~/server/utils/code-execution/run-code-request'
 import { resolveToolApproval } from '~~/server/utils/tool-approval/policy'
 import { createSendToolApproval } from '~~/server/utils/tool-approval/send'
@@ -144,6 +145,32 @@ describe('request_run_code tool', () => {
         message: RUN_CODE_REQUEST_UNAVAILABLE_TEXT,
       })
     expect(onRun).not.toHaveBeenCalled()
+  })
+})
+
+describe('hasTurnedOnRunCode', () => {
+  const part = (output: unknown, state = 'output-available') => {
+    return {
+      type: `tool-${RUN_CODE_REQUEST_TOOL_NAME}`,
+      toolCallId: 'call-run',
+      state,
+      output,
+    }
+  }
+
+  it('reads a request that answered on', () => {
+    expect(hasTurnedOnRunCode([{ type: 'step-start' }, part({
+      status: 'on',
+      message: 'On',
+    })])).toBe(true)
+  })
+
+  it('ignores an unavailable, pending or missing request', () => {
+    expect(hasTurnedOnRunCode([part({ status: 'unavailable' })])).toBe(false)
+    expect(hasTurnedOnRunCode([part(undefined, 'approval-requested')]))
+      .toBe(false)
+    expect(hasTurnedOnRunCode([{ type: 'text', text: 'Hi' }, null]))
+      .toBe(false)
   })
 })
 

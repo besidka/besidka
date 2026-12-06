@@ -36,7 +36,6 @@ const USER_MESSAGE_ID = 'user-public-1'
 
 const mocks = vi.hoisted(() => ({
   runCodeRequestMode: 'ask' as 'blocked' | 'ask' | 'allow',
-  addRunCodeToUserMessage: vi.fn(async () => undefined),
   mergedStreams: [] as ReadableStream[],
   writers: [] as Array<{ write: ReturnType<typeof vi.fn> }>,
   flags: new Set<string>(),
@@ -389,7 +388,6 @@ vi.mock('~~/server/utils/code-execution/run-code-request', async (
   return {
     ...actual,
     loadRunCodeRequestMode: vi.fn(async () => mocks.runCodeRequestMode),
-    addRunCodeToUserMessage: mocks.addRunCodeToUserMessage,
   }
 })
 
@@ -1461,8 +1459,6 @@ describe('tool approval continuation', () => {
         expect(findPart(update.parts, `tool-${REQUEST}`)).toMatchObject({
           state: 'output-available',
         })
-        expect(mocks.addRunCodeToUserMessage).toHaveBeenCalled()
-
         const openAiCalls = (globalThis as unknown as {
           useOpenAI: ReturnType<typeof vi.fn>
         }).useOpenAI.mock.calls
@@ -1484,7 +1480,6 @@ describe('tool approval continuation', () => {
         })
 
         mocks.flags.delete('code-execution')
-        mocks.addRunCodeToUserMessage.mockClear()
 
         await request({
           servers: [linear],
@@ -1501,7 +1496,6 @@ describe('tool approval continuation', () => {
           state: 'output-available',
           output: { status: 'unavailable' },
         })
-        expect(mocks.addRunCodeToUserMessage).not.toHaveBeenCalled()
       })
 
     it('runs the request under Always allow and ends with a run-code round',
@@ -1544,13 +1538,12 @@ describe('tool approval continuation', () => {
         })).toEqual([expect.objectContaining({
           data: expect.objectContaining({ reason: 'run-code', round: 1 }),
         })])
-        expect(mocks.addRunCodeToUserMessage).toHaveBeenCalledWith(
-          expect.anything(),
-          { chatId: CHAT_PUBLIC_ID, messagePublicId: USER_MESSAGE_ID },
-        )
       })
 
-    it('continues the run-code round with Run code on', async () => {
+    it.each([
+      ['the run-code round', 'run-code'],
+      ['a later round of the same reply', 'steps'],
+    ])('keeps Run code on in %s', async (_label, reason) => {
       useRunCodeModel()
       mocks.runCodeRequestMode = 'allow'
       mocks.chatMessages.push(
@@ -1559,7 +1552,7 @@ describe('tool approval continuation', () => {
           publicId: USER_MESSAGE_ID,
           role: 'user',
           parts: [{ type: 'text', text: 'Chart this CSV' }],
-          tools: ['code_execution'],
+          tools: [],
           reasoning: 'off',
           usage: null,
           createdAt: new Date(),
@@ -1583,7 +1576,7 @@ describe('tool approval continuation', () => {
               data: {
                 round: 1,
                 maxRounds: 10,
-                reason: 'run-code',
+                reason,
                 model: MODEL_ID,
                 gateway: null,
                 reasoning: 'off',

@@ -592,10 +592,10 @@ import {
 } from '~~/server/utils/code-execution/send'
 import type { CodeExecutionSession } from '~~/server/utils/code-execution/send'
 import {
-  addRunCodeToUserMessage,
   buildRunCodeRequestApprovalEntry,
   canOfferRunCodeRequest,
   createRunCodeRequestTool,
+  hasTurnedOnRunCode,
   loadRunCodeRequestMode,
 } from '~~/server/utils/code-execution/run-code-request'
 import {
@@ -2605,11 +2605,6 @@ export default defineEventHandler(async (event) => {
             if (!codeExecutionGate.active) {
               didRequestRunCode = true
             }
-
-            await addRunCodeToUserMessage(db, {
-              chatId: chat.id,
-              messagePublicId: newMessage.id,
-            })
           },
         }),
       },
@@ -4900,6 +4895,20 @@ function readResumeTools(tools: string[] | null): ChatSendBody['tools'] {
 }
 
 /**
+ * The tools of a continuation, with Run code added when the reply turned it
+ * on (`request_run_code`): the stored user message keeps the tools the user
+ * chose, so Run code lives only in this reply's continuations.
+ */
+function withRunCodeTool(
+  tools: ChatSendBody['tools'],
+  keepsRunCode: boolean,
+): ChatSendBody['tools'] {
+  return keepsRunCode && !tools.includes('code_execution')
+    ? [...tools, 'code_execution']
+    : tools
+}
+
+/**
  * A continuation the user stopped (or a retry took over) records no
  * result, so its claims would read as "still working" for the full claim
  * lease. Their lease ends now, and a retry of the same answers is told the
@@ -5042,6 +5051,9 @@ async function prepareToolRoundContinuation(input: {
     })
   }
 
+  const keepsRunCode = budget.reason === 'run-code'
+    || hasTurnedOnRunCode(turn.assistant.parts as unknown[])
+
   return {
     resume: {
       owner,
@@ -5061,7 +5073,7 @@ async function prepareToolRoundContinuation(input: {
     sendBody: {
       model: budget.model,
       gateway: gateway?.data,
-      tools: readResumeTools(turn.user.tools),
+      tools: withRunCodeTool(readResumeTools(turn.user.tools), keepsRunCode),
       reasoning: reasoning.data,
       exaSearchLevel: DEFAULT_EXA_SEARCH_LEVEL,
       webSearchMode: 'always',
@@ -5258,7 +5270,8 @@ async function prepareToolApprovalContinuation(input: {
     return answer.response.approved
       && isRunCodeRequestToolName(answer.record.toolName)
   })
-  const resumeTools = readResumeTools(turn.user.tools)
+  const keepsRunCode = turnsOnRunCode
+    || hasTurnedOnRunCode(turn.assistant.parts as unknown[])
 
   return {
     resume: {
@@ -5276,9 +5289,7 @@ async function prepareToolApprovalContinuation(input: {
     sendBody: {
       model: snapshot.model,
       gateway: gateway?.data,
-      tools: turnsOnRunCode && !resumeTools.includes('code_execution')
-        ? [...resumeTools, 'code_execution']
-        : resumeTools,
+      tools: withRunCodeTool(readResumeTools(turn.user.tools), keepsRunCode),
       reasoning: snapshot.reasoning,
       exaSearchLevel: DEFAULT_EXA_SEARCH_LEVEL,
       webSearchMode: 'always',

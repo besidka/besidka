@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createMemoryExtractionTestDb,
-  seedChat,
   seedUser,
 } from '../../setup/helpers/memory-extraction-db'
 import type {
@@ -10,9 +9,7 @@ import type {
 import { createSkillsRouteEvent } from '../../setup/helpers/skills-route'
 import type { SkillsRouteEvent } from '../../setup/helpers/skills-route'
 import { createFakeConnectorKv } from '../../setup/helpers/connectors-oauth'
-import * as schema from '~~/server/db/schema'
 import {
-  addRunCodeToUserMessage,
   loadRunCodeRequestMode,
 } from '~~/server/utils/code-execution/run-code-request'
 
@@ -169,33 +166,4 @@ describe('Run code request permission routes', () => {
 
     expect(await loadRunCodeRequestMode(userId, testDb.db)).toBe('blocked')
   })
-
-  it('adds code_execution once to the user message a reply answers',
-    async () => {
-      const chat = await seedChat(testDb.db, userId)
-
-      await testDb.db.insert(schema.messages).values({
-        chatId: chat.id,
-        role: 'user',
-        parts: [{ type: 'text', text: 'Edit the sheet' }],
-        tools: ['web_search'],
-        publicId: 'USER-MESSAGE',
-      } as typeof schema.messages.$inferInsert)
-
-      await addRunCodeToUserMessage(testDb.db, {
-        chatId: chat.id,
-        messagePublicId: 'USER-MESSAGE',
-      })
-      await addRunCodeToUserMessage(testDb.db, {
-        chatId: chat.id,
-        messagePublicId: 'USER-MESSAGE',
-      })
-
-      const row = await testDb.db.query.messages.findFirst({
-        where: { publicId: 'USER-MESSAGE' },
-        columns: { tools: true },
-      })
-
-      expect(row?.tools).toEqual(['web_search', 'code_execution'])
-    })
 })
