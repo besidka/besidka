@@ -404,6 +404,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/documents/rate-limit.spec.ts',
     'tests/unit/server/utils/documents/link-message.spec.ts',
     'tests/unit/server/utils/documents/stored-spec.spec.ts',
+    'tests/unit/server/utils/documents/images.spec.ts',
+    'tests/unit/server/utils/documents/convert-image.spec.ts',
     'tests/unit/utils/documents/file-name.spec.ts',
     'tests/unit/utils/documents/library-helpers.spec.ts',
     'tests/unit/utils/documents/ai-generated.spec.ts',

@@ -90,6 +90,9 @@ const errorMessages: Record<string, string> = {
     'There is not enough storage left for this document.',
   [DOCUMENT_ERROR_CODES.rendererUnavailable]:
     'Document rendering is unavailable right now.',
+  [DOCUMENT_ERROR_CODES.imageConversionUnavailable]:
+    'An image could not be converted for this document. Try again later, '
+    + 'or use a PNG or JPEG under 5 MB.',
 }
 
 export function getDocumentErrorMessage(code: string | null): string {

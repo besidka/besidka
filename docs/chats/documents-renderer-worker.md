@@ -777,7 +777,8 @@ bindings".
   in D-2. An optional `aiGenerated` mirrors the package, so MCP content the
   caller wrote can be marked `channel-only`.
 - Asset media types follow the package (`image/webp` is in the type and rejected
-  as `asset_invalid`, D-2 does not embed WebP).
+  as `asset_invalid`, D-2 does not embed WebP). Since BES-525 the app converts
+  WebP before it calls the renderer, so this is only a safety net.
 - The ticket's `limits.cpu_ms: 30000` example is 15000, the D-1 value.
 - No per-PR renderer Worker, no change to `preview-deploy.yml` or
   `preview-cleanup.yml`.

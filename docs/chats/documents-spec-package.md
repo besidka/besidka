@@ -177,7 +177,10 @@ them there and compares the bytes with a Node render.
   200,000 characters too, so 200 pages are reachable only with page breaks,
   tables or images.
 - WebP is not accepted: `docx`, `pdf-lib` and `pptxgenjs` cannot embed it.
-  Callers convert to PNG or JPEG.
+  Callers convert to PNG or JPEG: the app does it in
+  `loadDocumentImageAssets` (`docs/chats/documents-chat.md`, "Image
+  conversion"). The header size readers are exported as the dependency-free
+  subpath `./image-size` for that check.
 - XLSX provenance, title and dates use the shared OOXML stamp, not a
   `write-excel-file` `features` hook; DOCX does not use `customProperties`.
   One code path, byte-stable output.

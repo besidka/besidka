@@ -107,7 +107,10 @@ const PDF_SPEC = {
   blocks: [{ type: 'heading', level: 1, text: 'Trip plan' }],
 }
 
-const PNG_BYTES = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+const PNG_BYTES = new Uint8Array([
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
+  0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0,
+])
 const RENDERED_BYTES = new Uint8Array([1, 2, 3, 4, 5])
 const MINUTE_BUCKET_PREFIX = 'mcp:rate-limit:document-minute'
 const DAILY_BUCKET_PREFIX = 'mcp:rate-limit:document-day'

@@ -3,13 +3,27 @@ import * as schema from '~~/server/db/schema'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
 import { isGoogleContentFile } from '~~/server/utils/google/data-guard'
 import type { RenderAssetInput } from '~~/workers/doc-renderer/src/contract'
+import {
+  convertImageForDocument,
+  fitsDocumentRenderLimits,
+} from '~~/server/utils/documents/convert-image'
+import { resolveServerLogger } from '~~/server/utils/files/logger'
+import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 
 type DbClient = ReturnType<typeof useDb>
 
-export const DOCUMENT_IMAGE_MEDIA_TYPES = ['image/png', 'image/jpeg'] as const
+export const DOCUMENT_IMAGE_MEDIA_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+] as const
 
-export const DOCUMENT_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 export const DOCUMENT_IMAGES_MAX_TOTAL_BYTES = 20 * 1024 * 1024
+export const DOCUMENT_IMAGE_SOURCE_MAX_BYTES = 20 * 1024 * 1024
+export const DOCUMENT_IMAGE_CONVERSIONS_PER_DAY = 100
+
+const CONVERSION_COUNTER_PREFIX = 'documents-image-conversions'
+const CONVERSION_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60
 
 type DocumentImageMediaType = typeof DOCUMENT_IMAGE_MEDIA_TYPES[number]
 
@@ -29,7 +43,7 @@ export interface ResolvedImageFiles {
 
 export type LoadImageAssetsResult
   = | { ok: true, assets: RenderAssetInput[] }
-    | { ok: false, code: 'asset_invalid' }
+    | { ok: false, code: 'asset_invalid' | 'image_conversion_unavailable' }
 
 function isDocumentImageMediaType(
   value: string,
@@ -57,8 +71,9 @@ export interface DocumentImageOptions {
 
 /**
  * Looks up the image files a spec points at. Only files of `userId` with a
- * PNG or JPEG media type count; everything else, including a file of another
- * user, is reported as missing so the caller cannot tell the cases apart.
+ * PNG, JPEG or WebP media type count (WebP is converted before a render);
+ * everything else, including a file of another user, is reported as
+ * missing so the caller cannot tell the cases apart.
  * A Google copy or a file with the derived mark counts only when
  * `allowGoogleContent` is true (a send that already holds Google data, or a
  * document that carries the mark itself), so a document made outside such a
@@ -113,10 +128,69 @@ export async function resolveOwnedImageFiles(
   }
 }
 
+function getConversionCounterKey(userId: number): string {
+  const day = new Date().toISOString().slice(0, 10)
+
+  return `${CONVERSION_COUNTER_PREFIX}:${userId}:${day}`
+}
+
+async function readConversionsToday(userId: number): Promise<number> {
+  try {
+    const stored = await useKV().get(getConversionCounterKey(userId))
+    const count = Number(stored ?? 0)
+
+    return Number.isFinite(count) && count > 0 ? count : 0
+  } catch (exception) {
+    resolveServerLogger().set({
+      attributes: {
+        documents: {
+          imageConversions: { counterReadFailed: true },
+          imageConversionsError: exceptionMessage(exception),
+        },
+      },
+    })
+
+    return 0
+  }
+}
+
+async function addConversionsToday(
+  userId: number,
+  previous: number,
+  added: number,
+): Promise<void> {
+  if (added === 0) {
+    return
+  }
+
+  try {
+    await useKV().put(
+      getConversionCounterKey(userId),
+      String(previous + added),
+      { expirationTtl: CONVERSION_COUNTER_TTL_SECONDS },
+    )
+  } catch (exception) {
+    resolveServerLogger().set({
+      attributes: {
+        documents: {
+          imageConversions: { counterWriteFailed: true },
+          imageConversionsError: exceptionMessage(exception),
+        },
+      },
+    })
+  }
+}
+
 /**
  * Reads the bytes of owned images for a server render, one R2 read after
- * another. Images over the per-image or total cap, and objects that no longer
- * exist, fail the whole load before any further read.
+ * another. A PNG or JPEG within the renderer's limits goes as it is; a WebP,
+ * or a PNG or JPEG over 5 MB or 10 megapixels, is converted first
+ * (`convertImageForDocument`), one image at a time so only one source is in
+ * memory. Conversions per user are capped per day with one KV read and one
+ * KV write per load (the global monthly pool is the hard cap). A missing
+ * file, a source over 20 MB, or a total over 20 MB after conversion fails as
+ * `asset_invalid`; a conversion that cannot run (pool or daily cap spent,
+ * binding error, still too large) fails as `image_conversion_unavailable`.
  */
 export async function loadDocumentImageAssets(
   db: DbClient,
@@ -134,29 +208,96 @@ export async function loadDocumentImageAssets(
     fileIds,
     options,
   )
-  const totalBytes = resolved.files.reduce((sum, file) => sum + file.size, 0)
-  const exceedsCaps = resolved.files.some((file) => {
-    return file.size > DOCUMENT_IMAGE_MAX_BYTES
-  }) || totalBytes > DOCUMENT_IMAGES_MAX_TOTAL_BYTES
+  const exceedsSourceCap = resolved.files.some((file) => {
+    return file.size > DOCUMENT_IMAGE_SOURCE_MAX_BYTES
+  })
 
-  if (resolved.missingIds.length > 0 || exceedsCaps) {
+  if (resolved.missingIds.length > 0 || exceedsSourceCap) {
     return { ok: false, code: 'asset_invalid' }
   }
 
+  const logger = resolveServerLogger()
   const storage = useFileStorage()
   const assets: RenderAssetInput[] = []
+  let totalBytes = 0
+  let conversionsToday: number | null = null
+  let converted = 0
+
+  const fail = (
+    code: 'asset_invalid' | 'image_conversion_unavailable',
+    reason?: string,
+  ): LoadImageAssetsResult => {
+    logger.set({
+      attributes: {
+        documents: {
+          images: { count: resolved.files.length, converted, failed: reason },
+        },
+      },
+    })
+
+    return { ok: false, code }
+  }
 
   for (const file of resolved.files) {
     const object = await storage.get(file.storageKey)
 
     if (!object) {
-      return { ok: false, code: 'asset_invalid' }
+      return fail('asset_invalid', 'missing-object')
     }
 
-    assets.push({
-      fileId: file.id,
-      mediaType: file.type,
-      bytes: new Uint8Array(await object.arrayBuffer()),
+    let bytes: Uint8Array = new Uint8Array(await object.arrayBuffer())
+    let mediaType: RenderAssetInput['mediaType'] = file.type
+
+    if (!fitsDocumentRenderLimits(bytes, file.type)) {
+      if (conversionsToday === null) {
+        conversionsToday = await readConversionsToday(userId)
+      }
+
+      if (
+        conversionsToday + converted >= DOCUMENT_IMAGE_CONVERSIONS_PER_DAY
+      ) {
+        await addConversionsToday(userId, conversionsToday, converted)
+
+        return fail('image_conversion_unavailable', 'daily-cap')
+      }
+
+      const conversion = await convertImageForDocument(bytes, file.type)
+
+      if (!conversion.ok) {
+        await addConversionsToday(userId, conversionsToday, converted)
+
+        return fail('image_conversion_unavailable', conversion.reason)
+      }
+
+      converted += 1
+      bytes = conversion.image.bytes
+      mediaType = conversion.image.mediaType
+    }
+
+    totalBytes += bytes.length
+
+    if (totalBytes > DOCUMENT_IMAGES_MAX_TOTAL_BYTES) {
+      if (conversionsToday !== null) {
+        await addConversionsToday(userId, conversionsToday, converted)
+      }
+
+      return fail('asset_invalid', 'total-bytes')
+    }
+
+    assets.push({ fileId: file.id, mediaType, bytes })
+  }
+
+  if (conversionsToday !== null) {
+    await addConversionsToday(userId, conversionsToday, converted)
+  }
+
+  if (converted > 0) {
+    logger.set({
+      attributes: {
+        documents: {
+          images: { count: resolved.files.length, converted },
+        },
+      },
     })
   }
 
