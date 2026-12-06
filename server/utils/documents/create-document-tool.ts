@@ -147,11 +147,6 @@ function readFormat(value: unknown): unknown {
 }
 
 /**
- * The tool description for the formats the user may create. It carries the
- * rules the model most often breaks and one compact example per enabled
- * format, and stays well under the 1,500 token budget of the ticket.
- */
-/**
  * Which format a document gets when the user names none, so the same request
  * never gives a PDF once and a DOCX the next time (BES-529). DOCX stays
  * editable and saves as a PDF in any word processor; a PDF cannot go back.
@@ -165,6 +160,11 @@ const DEFAULT_FORMAT_RULE = [
   'format in your reply.',
 ].join(' ')
 
+/**
+ * The tool description for the formats the user may create. It carries the
+ * rules the model most often breaks and one compact example per enabled
+ * format, and stays well under the 1,500 token budget of the ticket.
+ */
 export function buildDocumentToolDescription(
   enabledFormats: readonly DocumentFormat[],
 ): string {
