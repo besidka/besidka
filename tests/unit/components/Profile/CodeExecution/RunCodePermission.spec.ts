@@ -53,6 +53,19 @@ describe('Profile/CodeExecution/RunCodePermission', () => {
     ).text()).toBe(RUN_CODE_REQUEST_MODE_DESCRIPTIONS.ask)
   })
 
+  it('names the modes Off, Ask first and Automatic', async () => {
+    const wrapper = await mountSuspended(RunCodePermission)
+    const labels = wrapper.findAll('[role="radio"]').map((option) => {
+      return [option.attributes('data-mode'), option.attributes('aria-label')]
+    })
+
+    expect(Object.fromEntries(labels)).toEqual({
+      blocked: 'Off',
+      ask: 'Ask first',
+      allow: 'Automatic',
+    })
+  })
+
   it('saves a new mode and shows what the server stored', async () => {
     mocks.fetch.mockResolvedValue({ mode: 'allow' })
 

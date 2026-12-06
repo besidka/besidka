@@ -10,6 +10,8 @@
         :label="RUN_CODE_REQUEST_TITLE"
         :mode="mode"
         :modes="TOOL_PERMISSION_MODES"
+        :mode-labels="RUN_CODE_REQUEST_MODE_LABELS"
+        :mode-hints="RUN_CODE_REQUEST_MODE_LABELS"
         :is-busy="isSaving"
         @select="save"
       />
@@ -27,6 +29,7 @@
 import { parseError } from 'evlog'
 import {
   RUN_CODE_REQUEST_MODE_DESCRIPTIONS,
+  RUN_CODE_REQUEST_MODE_LABELS,
   RUN_CODE_REQUEST_TITLE,
 } from '#shared/utils/run-code-request'
 import { TOOL_PERMISSION_MODES } from '#shared/utils/tool-approval-policy'

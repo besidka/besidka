@@ -2596,6 +2596,11 @@ export default defineEventHandler(async (event) => {
         ...parsedTools.tools,
         ...createRunCodeRequestTool({
           isRunCodeOn: codeExecutionGate.active,
+          isUnavailable: () => {
+            return holdsGoogleToolContent
+              || toolApprovalSend.state.googleToolContent
+              || (isRunCodeResume && !codeExecutionGate.active)
+          },
           onRun: async () => {
             if (!codeExecutionGate.active) {
               didRequestRunCode = true

@@ -527,7 +527,9 @@ function needsGoogleBesidkaWriteApproval(
  * user's key, so it asks every time, whatever the taint, and its prompt
  * offers Allow once and Always allow. Always allow is the user's stored mode
  * (`besidka_tool_permissions`), and the call then runs without asking; it
- * counts as a user grant like rule 12.
+ * counts as a user grant like rule 12. Once a Google tool returned content
+ * into the send (`googleToolContent`), Run code stays off (BES-519), so the
+ * request is denied `google-run-code` in every mode instead of asking.
  */
 function isRunCodeRequest(descriptor: ToolApprovalDescriptor): boolean {
   return descriptor.family === 'native'
@@ -540,6 +542,10 @@ function resolveNativeApproval(
   permissionMode: ToolPermissionMode,
 ): ToolApprovalDecision {
   if (isRunCodeRequest(descriptor)) {
+    if (state.googleToolContent) {
+      return denied(16, 'google-run-code')
+    }
+
     return permissionMode === 'allow'
       ? allowed(16)
       : ask(16, 'always-ask', RUN_CODE_REQUEST_REMEMBER_OPTIONS)

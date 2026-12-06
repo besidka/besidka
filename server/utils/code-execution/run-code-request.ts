@@ -36,6 +36,11 @@ export const RUN_CODE_REQUEST_TOOL_DESCRIPTION = [
 export const RUN_CODE_REQUEST_RESULT_TEXT = 'Run code is on for the rest '
   + 'of this reply. Write and run the code now.'
 
+export const RUN_CODE_REQUEST_UNAVAILABLE_TEXT = 'Run code cannot turn on '
+  + 'for this message: a Google tool returned content into the chat, or Run '
+  + 'code is no longer available to the user. Do not call request_run_code '
+  + 'again. Finish the task without Run code and do not claim any code ran.'
+
 export const RUN_CODE_REQUEST_PENDING_TEXT = 'Run code turns on now. Stop '
   + 'here; the reply continues with Run code in a moment.'
 
@@ -57,7 +62,7 @@ function isPermissionMode(value: string): value is ToolPermissionMode {
  * Anthropic, OpenAI or Google model that runs it, the user did not turn it
  * on for this message, tool approvals are on (the request is answered on an
  * approval card, or by the user's Always allow), the user did not set the
- * request to Never, and the chat holds no Google tool content, which keeps
+ * request to Off, and the chat holds no Google tool content, which keeps
  * Run code off. Gemini 2.5 runs Run code only without other tools, so it is
  * never offered there.
  */
@@ -90,10 +95,16 @@ export function canOfferRunCodeRequest(input: {
  * Run code on (`onRun`): the sandbox starts in the continuation that the
  * approval or the Always allow round runs, never inside this call.
  * `isRunCodeOn` says whether the current send already runs with Run code,
- * which changes what the model is told to do next.
+ * which changes what the model is told to do next. `isUnavailable` is read
+ * when the call runs: once a Google tool returned content into the chat or
+ * the send, the next send would withhold Run code (BES-519), and a resume
+ * after an approval whose gate came out off (the user left the Labs opt-in
+ * meanwhile) has no Run code either, so the call turns nothing on and tells
+ * the model so.
  */
 export function createRunCodeRequestTool(input: {
   isRunCodeOn: boolean
+  isUnavailable: () => boolean
   onRun: () => Promise<void>
 }): ToolSet {
   return {
@@ -101,6 +112,13 @@ export function createRunCodeRequestTool(input: {
       description: RUN_CODE_REQUEST_TOOL_DESCRIPTION,
       inputSchema: zodSchema(runCodeRequestInputSchema),
       async execute() {
+        if (input.isUnavailable()) {
+          return {
+            status: 'unavailable',
+            message: RUN_CODE_REQUEST_UNAVAILABLE_TEXT,
+          }
+        }
+
         await input.onRun()
 
         return {

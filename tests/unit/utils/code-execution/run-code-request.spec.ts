@@ -6,6 +6,7 @@ import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
 import {
   RUN_CODE_REQUEST_PENDING_TEXT,
   RUN_CODE_REQUEST_RESULT_TEXT,
+  RUN_CODE_REQUEST_UNAVAILABLE_TEXT,
   buildRunCodeRequestApprovalEntry,
   canOfferRunCodeRequest,
   createRunCodeRequestTool,
@@ -94,7 +95,11 @@ describe('request_run_code tool', () => {
   it('records the run and tells the model to stop until Run code is on',
     async () => {
       const onRun = vi.fn(async () => {})
-      const tools = createRunCodeRequestTool({ isRunCodeOn: false, onRun })
+      const tools = createRunCodeRequestTool({
+        isRunCodeOn: false,
+        isUnavailable: () => false,
+        onRun,
+      })
       const requestTool = tools[RUN_CODE_REQUEST_TOOL_NAME] as unknown as {
         execute: (input: unknown, options: unknown) => Promise<unknown>
       }
@@ -111,6 +116,7 @@ describe('request_run_code tool', () => {
     async () => {
       const tools = createRunCodeRequestTool({
         isRunCodeOn: true,
+        isUnavailable: () => false,
         onRun: async () => {},
       })
       const requestTool = tools[RUN_CODE_REQUEST_TOOL_NAME] as unknown as {
@@ -120,6 +126,25 @@ describe('request_run_code tool', () => {
       await expect(requestTool.execute({ reason: 'Chart it' }, {}))
         .resolves.toMatchObject({ message: RUN_CODE_REQUEST_RESULT_TEXT })
     })
+
+  it('turns nothing on once a Google tool returned content', async () => {
+    const onRun = vi.fn(async () => {})
+    const tools = createRunCodeRequestTool({
+      isRunCodeOn: false,
+      isUnavailable: () => true,
+      onRun,
+    })
+    const requestTool = tools[RUN_CODE_REQUEST_TOOL_NAME] as unknown as {
+      execute: (input: unknown, options: unknown) => Promise<unknown>
+    }
+
+    await expect(requestTool.execute({ reason: 'Edit the sheet' }, {}))
+      .resolves.toEqual({
+        status: 'unavailable',
+        message: RUN_CODE_REQUEST_UNAVAILABLE_TEXT,
+      })
+    expect(onRun).not.toHaveBeenCalled()
+  })
 })
 
 describe('the approval of request_run_code', () => {
@@ -160,6 +185,23 @@ describe('the approval of request_run_code', () => {
         permissionMode: 'ask',
       }).rule).toBe(16)
     })
+
+  it('is denied in every mode once a Google tool returned content', () => {
+    const state = createApprovalState()
+
+    state.googleToolContent = true
+
+    for (const permissionMode of ['ask', 'allow'] as const) {
+      expect(resolveToolApproval({
+        descriptor: entry(permissionMode).descriptor,
+        state,
+        permissionMode,
+      })).toMatchObject({
+        status: { type: 'denied', reason: 'google-run-code' },
+        rule: 16,
+      })
+    }
+  })
 
   it('runs without asking under Always allow and marks the grant', () => {
     const approval = createSendToolApproval({ state: createApprovalState() })

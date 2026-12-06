@@ -1471,6 +1471,39 @@ describe('tool approval continuation', () => {
           .toEqual(expect.arrayContaining(['code_execution']))
       })
 
+    it('turns nothing on when Run code left the user before the approval',
+      async () => {
+        useRunCodeModel()
+        mocks.runCodeRequestMode = 'ask'
+
+        const paused = await pauseTurn({
+          servers: [linear],
+          steps: [toolCallChunks('call-run', REQUEST, {
+            reason: 'Edit the attached sheet',
+          })],
+        })
+
+        mocks.flags.delete('code-execution')
+        mocks.addRunCodeToUserMessage.mockClear()
+
+        await request({
+          servers: [linear],
+          steps: [textChunks('Done without code.')],
+          body: answerBody(paused.messagePublicId, [{
+            approvalId: paused.approvalIds[0],
+            approved: true,
+          }]),
+        })
+
+        const update = mocks.updates.at(-1)!
+
+        expect(findPart(update.parts, `tool-${REQUEST}`)).toMatchObject({
+          state: 'output-available',
+          output: { status: 'unavailable' },
+        })
+        expect(mocks.addRunCodeToUserMessage).not.toHaveBeenCalled()
+      })
+
     it('runs the request under Always allow and ends with a run-code round',
       async () => {
         useRunCodeModel()

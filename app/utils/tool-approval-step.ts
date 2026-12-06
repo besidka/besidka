@@ -348,8 +348,8 @@ export function getAlwaysAllowHint(
   toolName = '',
 ): string {
   if (!isBesidka && toolName === RUN_CODE_REQUEST_TOOL_NAME) {
-    return 'Turns on Run code without asking when a task needs it. Change '
-      + 'it in Labs.'
+    return 'Sets Run code to Automatic: it turns on without asking, only '
+      + 'when a task needs it. Change it in Labs.'
   }
 
   if (!isBesidka && isMemoryAlwaysAllowToolName(toolName)) {
