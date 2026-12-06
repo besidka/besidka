@@ -31,7 +31,7 @@ export type LoadImageAssetsResult
   = | { ok: true, assets: RenderAssetInput[] }
     | { ok: false, code: 'asset_invalid' }
 
-function isDocumentImageMediaType(
+export function isDocumentImageMediaType(
   value: string,
 ): value is DocumentImageMediaType {
   return (DOCUMENT_IMAGE_MEDIA_TYPES as readonly string[]).includes(value)

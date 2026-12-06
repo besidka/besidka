@@ -42,6 +42,23 @@ Renderer Worker: `docs/chats/documents-renderer-worker.md`.
 6. The card polls `GET /api/v1/documents/:id` every 3 s while `rendering`
    and stops after 120 s with a Try again button.
 
+## Images and the choice of tool (BES-527)
+
+The model can only name an image by its file id. An owned PNG or JPEG the
+user attached carries a model-bound "Attached image ... (file_id: ...)" line
+after it, and images made in the chat are named in the "Files made in this
+reply" line (last 20 replies that made files); see
+`docs/chats/model-switch-context.md`, "The whitelist sanitizer". Before this,
+the description promised attached-image ids the model never received, and a
+request to put an attached photo in a document failed. WebP is handled by
+BES-525.
+
+The tool description tells the model that `create_document` makes new files
+with text, tables, lists, images and formulas on any model, so it is preferred
+for a new document and a new spreadsheet or PDF never "needs Run code". The
+Run code instruction (`CODE_EXECUTION_INSTRUCTION`) says the same from the
+other side: code is for charts, editing an attached file or exact formatting.
+
 ## Tool input schema
 
 The advertised JSON schema is one plain `type: "object"` with a required

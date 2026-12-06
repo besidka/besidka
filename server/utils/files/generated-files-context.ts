@@ -1,13 +1,16 @@
 import type { UIMessage } from 'ai'
 import { extractLocalFileStorageKey } from '#shared/utils/files'
 
-const generatedFilesWindowMessages = 3
+const generatedFilesWindowMessages = 20
+const generatedFilesMaxStorageKeys = 100
 
 /**
  * Storage keys of the files the latest assistant replies made, for the
  * lookup that tells which of them are the user's own `assistant` files
- * (`generatedFilesByStorageKey`): only the last few replies that made files
- * count, so a long chat never grows the lookup.
+ * (`generatedFilesByStorageKey`). The model needs those ids to put an image
+ * it made earlier into a document, so the window is the last 20 replies that
+ * made files, at most 100 keys, which keeps the lookup bounded in a long
+ * chat.
  */
 export function getModelContextGeneratedFileStorageKeys(
   messages: UIMessage[],
@@ -22,6 +25,7 @@ export function getModelContextGeneratedFileStorageKeys(
       message?.role !== 'assistant'
       || !Array.isArray(message.parts)
       || repliesWithFiles >= generatedFilesWindowMessages
+      || storageKeys.size >= generatedFilesMaxStorageKeys
     ) {
       continue
     }
@@ -36,7 +40,14 @@ export function getModelContextGeneratedFileStorageKeys(
 
     if (messageKeys.length > 0) {
       repliesWithFiles += 1
-      messageKeys.forEach(storageKey => storageKeys.add(storageKey))
+
+      for (const storageKey of messageKeys) {
+        if (storageKeys.size >= generatedFilesMaxStorageKeys) {
+          break
+        }
+
+        storageKeys.add(storageKey)
+      }
     }
   }
 

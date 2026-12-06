@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UIMessage } from 'ai'
 import {
   convertFilesForAI,
+  formatAttachedImageIdLine,
   loadOwnedGeneratedImageDataUrl,
 } from '../../../server/utils/files/convert-files-for-ai'
 
@@ -87,6 +88,41 @@ describe('convertFilesForAI', () => {
     expect(convertedUrl).toMatch(/^data:image\/png;base64,/)
     expect(result.missingFiles).toHaveLength(0)
     expect(storageGet).toHaveBeenCalledWith('file-1.png')
+  })
+
+  it('adds the file id of an attached PNG after the image', async () => {
+    vi.stubGlobal('useFileStorage', () => ({
+      get: vi.fn().mockResolvedValue({
+        arrayBuffer: async () => new TextEncoder().encode('abc').buffer,
+      }),
+    }))
+    mocks.getOwnedFilesByStorageKeys.mockResolvedValue(new Map([
+      ['file-1.png', {
+        id: 'file-1',
+        storageKey: 'file-1.png',
+        size: 3,
+        type: 'image/png',
+      }],
+    ]))
+
+    const result = await convertFilesForAI([{
+      id: 'm1',
+      role: 'user',
+      parts: [{
+        type: 'file',
+        url: '/files/file-1.png',
+        mediaType: 'image/png',
+        filename: 'logo (final).png',
+      }],
+    } as any])
+    const parts = (result.messages[0] as any).parts
+
+    expect(parts).toHaveLength(2)
+    expect(parts[1]).toEqual({
+      type: 'text',
+      text: 'Attached image logo final .png (file_id: file-1); use this '
+        + 'file_id to put the image in a document.',
+    })
   })
 
   it('inlines text files as a markdown text part', async () => {
@@ -307,5 +343,44 @@ describe('loadOwnedGeneratedImageDataUrl', () => {
         imageGeneration: { previousImageMissing: 'missing-object' },
       },
     })
+  })
+})
+
+describe('formatAttachedImageIdLine', () => {
+  const file = {
+    id: 'file-1',
+    externalSource: null,
+    googleDerivedAt: null,
+  }
+
+  it('labels PNG and JPEG images', () => {
+    expect(formatAttachedImageIdLine(file, 'image/jpeg', 'photo.jpg'))
+      .toContain('(file_id: file-1)')
+  })
+
+  it('skips formats the document renderer cannot read', () => {
+    expect(formatAttachedImageIdLine(file, 'image/webp', 'photo.webp'))
+      .toBeNull()
+    expect(formatAttachedImageIdLine(file, 'application/pdf', 'a.pdf'))
+      .toBeNull()
+  })
+
+  it('skips Google files and files with Google content', () => {
+    expect(formatAttachedImageIdLine(
+      { ...file, externalSource: 'google' },
+      'image/png',
+      'a.png',
+    )).toBeNull()
+    expect(formatAttachedImageIdLine(
+      { ...file, googleDerivedAt: new Date() },
+      'image/png',
+      'a.png',
+    )).toBeNull()
+  })
+
+  it('falls back to a generic name and strips control characters', () => {
+    expect(formatAttachedImageIdLine(file, 'image/png', '\u0007'))
+      .toBe('Attached image image (file_id: file-1); use this file_id to '
+        + 'put the image in a document.')
   })
 })
