@@ -63,5 +63,6 @@ export interface StorageStats extends FilePolicy {
   total: number
   percentage: number
   globalTransformRemainingMonth: number
+  globalTransformLimitMonth: number
   breakdown: StorageBreakdown
 }

@@ -960,4 +960,32 @@ describe('ChatInput/ToolsMenu/Content steps section', () => {
     expect(autoHideReveal()?.getAttribute('data-open')).toBe('true')
     expect(autoHideReveal()?.hasAttribute('inert')).toBe(false)
   })
+
+  it('shows the Image uploads section last only while it is visible', async () => {
+    const preferences = {
+      format: 'webp',
+      maxWidth: 800,
+      quality: 85,
+    } as const
+    const hidden = await mountContent({
+      ...createState({ files: true }),
+      imageUploads: {
+        visible: false,
+        selected: preferences,
+        defaults: preferences,
+      },
+    })
+    const shown = await mountContent({
+      ...createState({ files: true }),
+      imageUploads: {
+        visible: true,
+        selected: preferences,
+        defaults: preferences,
+      },
+    })
+
+    expect(layout(hidden)).not.toContain('image-uploads')
+    expect(layout(shown).at(-1)).toBe('image-uploads')
+    expect(layout(shown).at(-2)).toBe('---')
+  })
 })

@@ -5,6 +5,10 @@ import {
 } from '#shared/utils/exa-search-level'
 import { GOOGLE_DRIVE_ICON } from '#shared/utils/google-brand-icons'
 import { resolveSupportedReasoningLevel } from '#shared/utils/reasoning'
+import {
+  formatImageUploadPreferences,
+  isSameImageUploadPreferences,
+} from '#shared/utils/image-upload-format'
 import type {
   ChatInputTile,
   ChatInputToolsState,
@@ -302,6 +306,41 @@ function buildReasoningTile(
   }
 }
 
+function buildImageUploadsTile(
+  state: ChatInputToolsState,
+): ChatInputTile | null {
+  const imageUploads = state.imageUploads
+
+  if (
+    !imageUploads?.visible
+    || isSameImageUploadPreferences(
+      imageUploads.selected,
+      imageUploads.defaults,
+    )
+  ) {
+    return null
+  }
+
+  const label = formatImageUploadPreferences(imageUploads.selected)
+  const defaultLabel = formatImageUploadPreferences(imageUploads.defaults)
+
+  return {
+    id: 'image-uploads',
+    section: 'image-uploads',
+    icon: { kind: 'icon', name: 'lucide:image-up' },
+    caption: 'Image uploads',
+    value: label,
+    chipLabel: `Image uploads: ${label}`,
+    ariaLabel: `Image uploads are saved as ${label}. `
+      + `Your default is ${defaultLabel}.`,
+    removeLabel: null,
+    isNeutral: false,
+    isAuto: false,
+    isLocked: false,
+    isDisabled: false,
+  }
+}
+
 function buildSkillTile(
   state: ChatInputToolsState,
 ): ChatInputTile | null {
@@ -479,6 +518,7 @@ export function buildChatInputTiles(
       buildCodeExecutionTile,
       buildReasoningTile,
       buildConnectorsTile,
+      buildImageUploadsTile,
     ]
 
   const settingTiles = builders

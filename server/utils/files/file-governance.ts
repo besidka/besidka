@@ -330,8 +330,8 @@ export async function recomputeUserFileExpiry(
 }
 
 export async function getGlobalMonthlyTransformStats(
+  db: ReturnType<typeof useDb> = useDb(),
 ): Promise<GlobalTransformStats> {
-  const db = useDb()
   const monthKey = getCurrentMonthKey()
   const limit = getGlobalMonthlyTransformLimit()
   const existingRow = await db.query.imageTransformUsageMonthly.findFirst({

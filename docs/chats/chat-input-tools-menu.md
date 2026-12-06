@@ -144,6 +144,7 @@ button already marks that edge. Order and rules:
 | Image (caption "Mode", value "Image generation", like Deep research) | image generation is on or required | turns it off, none when required; a required tile (image-only models) shows a small lock badge (`isLocked`, `chat-input-tile-lock-badge`) on the icon and the title "Image generation is always on for this model", never the word "Required" |
 | Web search | a provider is selected; the icon is the provider, "Auto search" plus a sparkle badge while Auto is active | turns search off (and saves Off as the new-chat default, as before) |
 | Reasoning | the level differs from the effective default (below) | none, tapping opens the Reasoning section |
+| Image uploads (`lucide:image-up`, caption "Image uploads", value such as "PNG · 2400 px" or "WebP · 1600 px · 90%") | the composer's image upload choice differs from the saved default (below) | none, tapping opens the Image uploads section |
 | Attached artifact (one per artifact, up to 3, after the settings; the kind icon, the kind as caption, the title as value, id `artifact-<id>`) | the user attached it from "Add artifact" | detaches it, tapping opens the Add section |
 
 No tile renders until `isModelCapabilityResolved` is true, and the search and
@@ -269,6 +270,28 @@ resolves to the product default, Off.
   saved Brave or Exa choice). The ChatInput unit tests rebuild equal options
   in the same flush as a preference write and as a provider pick, and both
   keep the selection.
+
+## Image uploads section (BES-525)
+
+`ChatInput/ToolsMenu/ImageUploadSection.vue`, the last section, after a
+divider. It shows only while `useImageUploadFormat().isAvailable`: settings
+are loaded, the saved format is not Original, and transforms can run (slots
+left in the plan and in the shared monthly pool, from
+`/api/v1/files/policy`, reloaded on mount and after each upload). It is
+hidden for deep research models.
+
+- A format segment (WebP, PNG, JPEG), a width segment (800, 1600, 2400 px)
+  and a quality slider (10 to 100%, step 5; disabled and "Lossless" for PNG,
+  applied when the slider is released).
+- A choice holds for this browser session (`useState`), like a reasoning
+  level. While it differs from the saved default, the caption reads "Your
+  default is WebP · 800 px · 85% · Save as default" and a tile shows the
+  choice; saving PATCHes all three settings at once.
+- `useChatFiles` adds `X-Image-Format`, `X-Image-Max-Width` and
+  `X-Image-Quality` to an image upload only while a session choice exists;
+  otherwise the server uses the saved default (`docs/files.md`).
+- Original (no transform) is offered only on the Storage page, because it
+  hides the picker.
 
 ## Steps section
 

@@ -378,6 +378,27 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/ai/search-answer-continuation.spec.ts',
     'tests/unit/composables/chat.spec.ts',
   ]
+  const imageUploadSettingsTests = [
+    'tests/unit/utils/image-upload-format.spec.ts',
+    'tests/unit/composables/image-upload-format.spec.ts',
+    'tests/unit/composables/user-setting.spec.ts',
+    'tests/unit/composables/chat-files.spec.ts',
+    'tests/unit/components/ChatInput/ToolsMenu/ImageUploadSection.spec.ts',
+    'tests/unit/components/ChatInput/ToolsMenu/Content.spec.ts',
+    'tests/unit/components/ChatInput.spec.ts',
+    'tests/unit/components/Profile/Storage/PolicySection.spec.ts',
+    'tests/unit/pages/profile/storage.spec.ts',
+    'tests/unit/utils/chat-input-tiles.spec.ts',
+    'tests/unit/utils/storage-categories.spec.ts',
+    'tests/integration/api/files-upload.spec.ts',
+    'tests/integration/api/profile-settings.spec.ts',
+    'tests/integration/api/storage.spec.ts',
+    'tests/unit/server/utils/mcp/private-settings.spec.ts',
+    'tests/unit/server/utils/mcp/private-settings-storage.spec.ts',
+    'tests/unit/server/mcp/tools/update-settings.spec.ts',
+    'tests/unit/server/utils/besidka-tools/parity.spec.ts',
+    'tests/unit/config/mcp-surface.spec.ts',
+  ]
   const documentsChatTests = [
     'tests/integration/api/chats-documents.spec.ts',
     'tests/integration/api/documents.spec.ts',
@@ -4266,6 +4287,16 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(app\/(components\/Chat\/(Document|DocumentPreview|Document\/.*)\.vue|composables\/(document-(flow|render)|chat)\.ts|workers\/document-render\.ts|utils\/document-(parts|ui)\.ts|types\/document-render\.d\.ts)|server\/(api\/v1\/documents\/.*|capabilities\/(documents|index)\.ts|db\/schemas\/documents\.ts|utils\/documents\/(?!renderer\.ts$).*|utils\/chats\/(persist-user-message|share|share-public-parts|branch|lifecycle)\.ts|utils\/files\/(chat-deletion-cleanup|cleanup-expired-files|delete-files)\.ts|utils\/ai\/tool-loop\.ts|utils\/account\/purge-user-data\.ts|api\/v1\/shared\/\[slug\]\/index\.get\.ts|api\/v1\/chats\/shares\/\[slug\]\/branch\.post\.ts|api\/v1\/chats\/history\/delete\/bulk\.post\.ts)|shared\/utils\/(documents|message-metadata)\.ts|tests\/setup\/helpers\/documents-db\.ts)$/,
       tests: documentsChatTests,
+    },
+    {
+      pattern:
+        /^(shared\/utils\/(image-upload-format|user-settings-schemas)\.ts|app\/composables\/(image-upload-format|user-setting|chat-files)\.ts|app\/components\/Profile\/Storage\/PolicySection\.vue|app\/utils\/storage-categories\.ts|app\/pages\/profile\/storage\.vue|server\/utils\/files\/(upload-image-transform|file-governance)\.ts|server\/api\/v1\/files\/(upload\.put|create\.post)\.ts|server\/api\/v1\/profiles\/settings\/index\.(get|patch)\.ts|server\/api\/v1\/storage\/index\.get\.ts|server\/utils\/settings\/apply-user-settings\.ts|server\/utils\/mcp\/private\/settings\.ts|server\/utils\/besidka-tools\/tools\/(get|update)-settings\.ts|server\/db\/schemas\/user-settings\.ts)$/,
+      tests: imageUploadSettingsTests,
+    },
+    {
+      pattern:
+        /^(app\/components\/ChatInput\/ToolsMenu\/(ImageUploadSection|Content)\.vue|app\/components\/ChatInput\.client\.vue|app\/composables\/image-upload-format\.ts|app\/utils\/chat-input-tiles\.ts|app\/types\/chat-input-tools\.d\.ts)$/,
+      tests: [...imageUploadSettingsTests, ...SPACER_SUITES],
     },
     {
       pattern:

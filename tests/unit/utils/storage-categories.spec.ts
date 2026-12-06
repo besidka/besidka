@@ -3,6 +3,8 @@ import { GOOGLE_DRIVE_ICON } from '#shared/utils/google-brand-icons'
 import {
   STORAGE_CATEGORY_META,
   formatStorageCount,
+  getStorageBadgeClass,
+  getStorageProgressClass,
   getStorageProgressTone,
   isKnownStorageCategory,
 } from '~/utils/storage-categories'
@@ -46,5 +48,14 @@ describe('storage categories', () => {
     expect(getStorageProgressTone(99)).toBe('warning')
     expect(getStorageProgressTone(100)).toBe('error')
     expect(getStorageProgressTone(250)).toBe('error')
+  })
+
+  it('maps the tone to the daisyUI progress and badge classes', () => {
+    expect(getStorageProgressClass(10)).toBe('')
+    expect(getStorageProgressClass(85)).toBe('progress-warning')
+    expect(getStorageProgressClass(100)).toBe('progress-error')
+    expect(getStorageBadgeClass(10)).toBe('')
+    expect(getStorageBadgeClass(85)).toBe('badge-warning')
+    expect(getStorageBadgeClass(120)).toBe('badge-error')
   })
 })

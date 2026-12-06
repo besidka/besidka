@@ -3,11 +3,22 @@ import { z } from 'zod'
 import { MEMORY_SETTING_DEFAULTS } from '#shared/utils/memory-policy'
 import { parseReasoningLevel } from '#shared/utils/reasoning'
 import {
+  parseImageUploadFormat,
+  parseImageUploadMaxWidth,
+  parseImageUploadQuality,
+} from '#shared/utils/image-upload-format'
+import {
   defaultReasoningLevelSchema,
   favoriteGatewayModelsSchema,
   favoriteModelIdsSchema,
+  imageUploadFormatSchema,
+  imageUploadMaxWidthSchema,
+  imageUploadQualitySchema,
 } from '#shared/utils/user-settings-schemas'
-import { getEffectiveUserFilePolicy } from '~~/server/utils/files/file-governance'
+import {
+  getEffectiveUserFilePolicy,
+  getGlobalMonthlyTransformStats,
+} from '~~/server/utils/files/file-governance'
 import { getUserStorageBreakdown } from '~~/server/utils/storage/usage'
 import {
   applyUserSettingsUpdate,
@@ -24,6 +35,9 @@ export const mcpSettingsPatchShape = {
   reasoningExpanded: z.boolean().optional(),
   reasoningAutoHide: z.boolean().optional(),
   defaultReasoningLevel: defaultReasoningLevelSchema.optional(),
+  imageUploadFormat: imageUploadFormatSchema.optional(),
+  imageUploadMaxWidth: imageUploadMaxWidthSchema.optional(),
+  imageUploadQuality: imageUploadQualitySchema.optional(),
   favoriteModels: favoriteModelIdsSchema.optional(),
   favoriteGatewayModels: favoriteGatewayModelsSchema.strict().optional(),
   sidebarPinned: z.boolean().optional(),
@@ -44,6 +58,9 @@ export async function getMcpSettings(db: DbClient, userId: number) {
       stepsExpanded: true,
       stepsAutoHide: true,
       defaultReasoningLevel: true,
+      imageUploadFormat: true,
+      imageUploadMaxWidth: true,
+      imageUploadQuality: true,
       sidebarPinned: true,
       favoriteModels: true,
       favoriteGatewayModels: true,
@@ -61,6 +78,13 @@ export async function getMcpSettings(db: DbClient, userId: number) {
     defaultReasoningLevel: parseReasoningLevel(
       settings?.defaultReasoningLevel,
     ),
+    imageUploadFormat: parseImageUploadFormat(settings?.imageUploadFormat),
+    imageUploadMaxWidth: parseImageUploadMaxWidth(
+      settings?.imageUploadMaxWidth,
+    ),
+    imageUploadQuality: parseImageUploadQuality(
+      settings?.imageUploadQuality,
+    ),
     favoriteModels: settings?.favoriteModels ?? [],
     favoriteGatewayModels: settings?.favoriteGatewayModels ?? {},
     sidebarPinned: settings?.sidebarPinned ?? false,
@@ -77,18 +101,30 @@ export async function getMcpSettings(db: DbClient, userId: number) {
 
 /**
  * The one storage allowance and what fills it, in the same categories as the
- * Storage page. Read-only: space is freed with the existing delete tools.
+ * Storage page, plus the plan and limits the Storage page shows. Read-only:
+ * space is freed with the existing delete tools, and limits are set by the
+ * admin.
  */
 export async function getMcpStorage(db: DbClient, userId: number) {
-  const [policy, breakdown] = await Promise.all([
+  const [policy, breakdown, globalTransforms] = await Promise.all([
     getEffectiveUserFilePolicy(userId, db),
     getUserStorageBreakdown(userId, db),
+    getGlobalMonthlyTransformStats(db),
   ])
 
   return {
     usedBytes: breakdown.totalBytes,
     totalBytes: policy.maxStorageBytes,
     categories: breakdown.categories,
+    plan: {
+      tier: policy.tier,
+      maxFilesPerMessage: policy.maxFilesPerMessage,
+      maxMessageFilesBytes: policy.maxMessageFilesBytes,
+      fileRetentionDays: policy.fileRetentionDays,
+      imageTransformLimitTotal: policy.imageTransformLimitTotal,
+      imageTransformUsedTotal: policy.imageTransformUsedTotal,
+      sharedTransformsLeftThisMonth: globalTransforms.remaining,
+    },
   }
 }
 
@@ -105,6 +141,18 @@ function buildFieldUpdates(patch: McpSettingsPatch): UserSettingsFieldUpdates {
 
   if (patch.defaultReasoningLevel !== undefined) {
     fieldUpdates.defaultReasoningLevel = patch.defaultReasoningLevel
+  }
+
+  if (patch.imageUploadFormat !== undefined) {
+    fieldUpdates.imageUploadFormat = patch.imageUploadFormat
+  }
+
+  if (patch.imageUploadMaxWidth !== undefined) {
+    fieldUpdates.imageUploadMaxWidth = patch.imageUploadMaxWidth
+  }
+
+  if (patch.imageUploadQuality !== undefined) {
+    fieldUpdates.imageUploadQuality = patch.imageUploadQuality
   }
 
   if (patch.favoriteModels !== undefined) {

@@ -87,7 +87,7 @@ describe('update_settings tool', () => {
       .toBe(true)
   })
 
-  it('exposes only the eight allowed settings', async () => {
+  it('exposes only the eleven allowed settings', async () => {
     const { inputSchema } = await loadTool({ mcpAuth: AUTH })
 
     expect(Object.keys(inputSchema!).sort()).toEqual([
@@ -95,6 +95,9 @@ describe('update_settings tool', () => {
       'defaultReasoningLevel',
       'favoriteGatewayModels',
       'favoriteModels',
+      'imageUploadFormat',
+      'imageUploadMaxWidth',
+      'imageUploadQuality',
       'memoryEnabled',
       'reasoningAutoHide',
       'reasoningExpanded',

@@ -13,7 +13,11 @@ export const updateSettingsBesidkaTool = defineBesidkaTool({
   title: 'Change my settings',
   description: 'Change one or more of your Besidka preferences: '
     + 'reasoningExpanded, reasoningAutoHide, defaultReasoningLevel (null '
-    + 'clears it), favoriteModels, favoriteGatewayModels, sidebarPinned, '
+    + 'clears it), imageUploadFormat (what uploaded images are saved as '
+    + 'while image transforms are on: webp, png, jpeg or original; null '
+    + 'means webp), imageUploadMaxWidth (800, 1600 or 2400 px; null means '
+    + '800), imageUploadQuality (10 to 100 for WebP and JPEG; null means 85), '
+    + 'favoriteModels, favoriteGatewayModels, sidebarPinned, '
     + 'memoryEnabled and chatSearchEnabled. Each value replaces the '
     + 'previous one: favoriteModels and favoriteGatewayModels are replaced '
     + 'as a whole, so read get_settings first and send the full list or map. '
@@ -30,7 +34,7 @@ export const updateSettingsBesidkaTool = defineBesidkaTool({
   access: 'write',
   chat: { expose: true, tier: 'ask-every-time' },
   chatDescription: 'Change preferences: reasoning display and default level, '
-    + 'favorite models, sidebar pinning, memory and chat search '
+    + 'the format uploaded images are saved as, favorite models, sidebar pinning, memory and chat search '
     + 'switches. Each value replaces the previous one.',
   summarize: (input: UpdateSettingsInput) => {
     const changedFields = Object.entries(input)

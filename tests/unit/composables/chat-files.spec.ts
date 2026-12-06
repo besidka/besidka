@@ -13,7 +13,9 @@ const {
   useWarningMessageMock,
   ensureSendConsentMock,
   convertXlsFileMock,
+  getUploadHeadersMock,
 } = vi.hoisted(() => ({
+  getUploadHeadersMock: vi.fn(() => ({})),
   uploadWithProgressMock: vi.fn(),
   fetchMock: vi.fn(),
   useWarningMessageMock: vi.fn(),
@@ -29,6 +31,10 @@ mockNuxtImport('useLegalConsent', () => () => ({
 mockNuxtImport('useXlsConversion', () => () => ({
   convertXlsFile: convertXlsFileMock,
   dispose: vi.fn(),
+}))
+
+mockNuxtImport('useImageUploadFormat', () => () => ({
+  getUploadHeaders: getUploadHeadersMock,
 }))
 
 vi.mock('~/utils/upload-with-progress', () => ({
@@ -393,6 +399,44 @@ describe('useChatFiles', () => {
     await waitFor(() => attachedFiles.value.length === 1)
 
     expect(useWarningMessageMock).not.toHaveBeenCalled()
+  })
+
+  it('adds the image upload headers the composer chose', async () => {
+    getUploadHeadersMock.mockImplementation((mediaType: string) => {
+      return mediaType.startsWith('image/')
+        ? { 'x-image-format': 'png', 'x-image-max-width': '2400' }
+        : {}
+    })
+
+    const attachedFiles = ref([]) as any
+    const { uploadFiles } = useChatFiles(attachedFiles, ref(() => true))
+
+    uploadWithProgressMock.mockImplementation(async ({ file }) => {
+      return {
+        data: {
+          id: file.name,
+          storageKey: file.name,
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          source: 'upload',
+          expiresAt: null,
+        },
+      }
+    })
+
+    await uploadFiles([
+      new File(['x'], 'shot.png', { type: 'image/png' }),
+    ])
+    await waitFor(() => attachedFiles.value.length === 1)
+
+    expect(getUploadHeadersMock).toHaveBeenCalledWith('image/png')
+    expect(uploadWithProgressMock.mock.calls[0]![0].headers).toMatchObject({
+      'x-image-format': 'png',
+      'x-image-max-width': '2400',
+    })
+
+    getUploadHeadersMock.mockImplementation(() => ({}))
   })
 
   it('uploads an untyped markdown file as text/markdown', async () => {

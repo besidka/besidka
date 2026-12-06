@@ -390,6 +390,7 @@ const {
   defaultReasoningLevel,
   setDefaultReasoningLevel,
 } = useUserSetting()
+const imageUploadFormat = useImageUploadFormat()
 const { hasSafeAreaBottom } = useDeviceSafeArea()
 const { visible } = useAnimateAppear()
 const nuxtApp = useNuxtApp()
@@ -973,11 +974,17 @@ const pendingArtifact = shallowRef<AttachedArtifact | null>(
 )
 
 onMounted(async () => {
+  imageUploadFormat.loadPolicy()
+
   const pendingText = chatInputPrefill.take()
 
   if (pendingText) {
     await prefillMessage(pendingText)
   }
+})
+
+nuxtApp.hook('files:uploaded', () => {
+  imageUploadFormat.loadPolicy()
 })
 
 nuxtApp.hook('chat-input:attach-artifact', (artifact) => {
@@ -1276,6 +1283,12 @@ const toolsState = computed<ChatInputToolsState>(() => {
     files: {
       visible: !isDeepResearchModel.value,
       count: files.value.length,
+    },
+    imageUploads: {
+      visible: !isDeepResearchModel.value
+        && imageUploadFormat.isAvailable.value,
+      selected: imageUploadFormat.selectedPreferences.value,
+      defaults: imageUploadFormat.defaultPreferences.value,
     },
     artifacts: {
       visible: isArtifactAttachEnabled.value,

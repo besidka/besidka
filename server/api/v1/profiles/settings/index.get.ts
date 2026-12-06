@@ -2,6 +2,11 @@ import { defineEventHandler } from 'nuxt/server'
 import type { AboutMeNotMigratedReason } from '#shared/types/memory.d'
 import { MEMORY_SETTING_DEFAULTS } from '#shared/utils/memory-policy'
 import { parseReasoningLevel } from '#shared/utils/reasoning'
+import {
+  parseImageUploadFormat,
+  parseImageUploadMaxWidth,
+  parseImageUploadQuality,
+} from '#shared/utils/image-upload-format'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { migrateAboutMeToProfileEntry } from '~~/server/utils/memory/about-me-migration'
@@ -66,6 +71,9 @@ export default defineEventHandler(async (event) => {
       stepsExpanded: true,
       stepsAutoHide: true,
       defaultReasoningLevel: true,
+      imageUploadFormat: true,
+      imageUploadMaxWidth: true,
+      imageUploadQuality: true,
       allowExternalLinks: true,
       notificationPromptState: true,
       sidebarPinned: true,
@@ -98,6 +106,13 @@ export default defineEventHandler(async (event) => {
     reasoningAutoHide: settings?.stepsAutoHide ?? true,
     defaultReasoningLevel: parseReasoningLevel(
       settings?.defaultReasoningLevel,
+    ),
+    imageUploadFormat: parseImageUploadFormat(settings?.imageUploadFormat),
+    imageUploadMaxWidth: parseImageUploadMaxWidth(
+      settings?.imageUploadMaxWidth,
+    ),
+    imageUploadQuality: parseImageUploadQuality(
+      settings?.imageUploadQuality,
     ),
     allowExternalLinks: settings?.allowExternalLinks ?? null,
     notificationPromptState: settings?.notificationPromptState ?? null,

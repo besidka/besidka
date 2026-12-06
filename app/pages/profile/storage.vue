@@ -157,6 +157,11 @@
           Data that people store inside an artifact you shared is not counted
           against your allowance.
         </p>
+        <div
+          class="h-px bg-base-content/10"
+          aria-hidden="true"
+        />
+        <ProfileStoragePolicySection :stats="stats" />
       </template>
     </div>
   </UiBubble>
@@ -207,28 +212,12 @@ const isFull = computed<boolean>(() => {
     && stats.value.total > 0
 })
 
-const progressTone = computed(() => {
-  return getStorageProgressTone(stats.value?.percentage ?? 0)
-})
-
 const progressClass = computed<string>(() => {
-  const classes = {
-    default: '',
-    warning: 'progress-warning',
-    error: 'progress-error',
-  } as const
-
-  return classes[progressTone.value]
+  return getStorageProgressClass(stats.value?.percentage ?? 0)
 })
 
 const percentageBadgeClass = computed<string>(() => {
-  const tones = {
-    default: '',
-    warning: 'badge-warning',
-    error: 'badge-error',
-  } as const
-
-  return tones[progressTone.value]
+  return getStorageBadgeClass(stats.value?.percentage ?? 0)
 })
 
 const usageText = computed<string>(() => {

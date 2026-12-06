@@ -1547,4 +1547,95 @@ describe('useUserSetting just-in-time consent request', () => {
       expect(isSettingsLoaded.value).toBe(false)
     })
   })
+
+  describe('imageUploadPreferences', () => {
+    const baseResponse = {
+      reasoningExpanded: false,
+      reasoningAutoHide: true,
+    }
+
+    it('reads the saved values and fills the rest with defaults', async () => {
+      fetchMock.mockReset().mockResolvedValueOnce({
+        ...baseResponse,
+        imageUploadFormat: 'png',
+        imageUploadMaxWidth: 1600,
+        imageUploadQuality: null,
+      })
+      const { imageUploadPreferences, syncForUser } = useUserSetting()
+
+      await syncForUser('user-1')
+
+      expect(imageUploadPreferences.value).toEqual({
+        format: 'png',
+        maxWidth: 1600,
+        quality: 85,
+      })
+    })
+
+    it('saves all three in one PATCH', async () => {
+      fetchMock.mockReset()
+        .mockResolvedValueOnce({ ...baseResponse })
+        .mockResolvedValueOnce({})
+      const {
+        imageUploadPreferences,
+        setImageUploadPreferences,
+        syncForUser,
+      } = useUserSetting()
+
+      await syncForUser('user-1')
+
+      const isSaved = await setImageUploadPreferences({
+        format: 'jpeg',
+        maxWidth: 2400,
+        quality: 90,
+      })
+
+      expect(isSaved).toBe(true)
+      expect(imageUploadPreferences.value).toEqual({
+        format: 'jpeg',
+        maxWidth: 2400,
+        quality: 90,
+      })
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        '/api/v1/profiles/settings',
+        {
+          method: 'PATCH',
+          body: {
+            imageUploadFormat: 'jpeg',
+            imageUploadMaxWidth: 2400,
+            imageUploadQuality: 90,
+          },
+        },
+      )
+    })
+
+    it('puts every value back when the save fails', async () => {
+      fetchMock.mockReset()
+        .mockResolvedValueOnce({
+          ...baseResponse,
+          imageUploadFormat: 'png',
+        })
+        .mockRejectedValueOnce(new Error('Save failed'))
+      const {
+        imageUploadPreferences,
+        setImageUploadPreferences,
+        syncForUser,
+      } = useUserSetting()
+
+      await syncForUser('user-1')
+
+      const isSaved = await setImageUploadPreferences({
+        format: 'webp',
+        quality: 40,
+      })
+
+      expect(isSaved).toBe(false)
+      expect(imageUploadPreferences.value).toEqual({
+        format: 'png',
+        maxWidth: 800,
+        quality: 85,
+      })
+      expect(errorMessageMock).toHaveBeenCalledTimes(1)
+    })
+  })
 })

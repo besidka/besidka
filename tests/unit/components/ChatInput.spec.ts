@@ -117,6 +117,13 @@ mockNuxtImport('useUserSetting', () => {
     stepsExpanded: computed(() => false),
     stepsAutoHide: computed(() => true),
     defaultReasoningLevel: computed(() => defaultReasoningLevel.value),
+    imageUploadPreferences: computed(() => ({
+      format: 'webp',
+      maxWidth: 800,
+      quality: 85,
+    })),
+    isSettingsLoaded: computed(() => true),
+    setImageUploadPreferences: vi.fn(async () => true),
     setDefaultReasoningLevel: mocks.setDefaultReasoningLevel,
     setStepsExpanded: mocks.setStepsExpanded,
     setStepsAutoHide: mocks.setStepsAutoHide,

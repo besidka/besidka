@@ -155,7 +155,11 @@ describe('storage API', () => {
   })
 
   it('serves a cached entry that has a breakdown', async () => {
-    const cached = { used: 1, breakdown: { categories: [], totalBytes: 1 } }
+    const cached = {
+      used: 1,
+      globalTransformLimitMonth: 1000,
+      breakdown: { categories: [], totalBytes: 1 },
+    }
 
     mocks.kvGet.mockResolvedValue(cached)
 

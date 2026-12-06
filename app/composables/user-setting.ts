@@ -4,6 +4,18 @@ import type {
 } from '#shared/types/gateways.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import { parseReasoningLevel } from '#shared/utils/reasoning'
+import type {
+  ImageUploadFormat,
+  ImageUploadMaxWidth,
+  ImageUploadPreferences,
+} from '#shared/utils/image-upload-format'
+import {
+  DEFAULT_IMAGE_UPLOAD_FORMAT,
+  DEFAULT_IMAGE_UPLOAD_PREFERENCES,
+  parseImageUploadFormat,
+  parseImageUploadMaxWidth,
+  parseImageUploadQuality,
+} from '#shared/utils/image-upload-format'
 import { parseError } from 'evlog'
 
 function toGatewayFavoriteModels(parsed: unknown): GatewayFavoriteModels {
@@ -45,6 +57,18 @@ export function useUserSetting() {
   )
   const serverDefaultReasoningLevel = useState<ReasoningLevel | null>(
     'user-settings:default-reasoning-level',
+    () => null,
+  )
+  const serverImageUploadFormat = useState<ImageUploadFormat | null>(
+    'user-settings:image-upload-format',
+    () => null,
+  )
+  const serverImageUploadMaxWidth = useState<ImageUploadMaxWidth | null>(
+    'user-settings:image-upload-max-width',
+    () => null,
+  )
+  const serverImageUploadQuality = useState<number | null>(
+    'user-settings:image-upload-quality',
     () => null,
   )
   const serverAllowExternalLinks = useState<boolean | null>(
@@ -89,6 +113,10 @@ export function useUserSetting() {
   )
   const lastDefaultReasoningLevelRequestToken = useState<number>(
     'user-settings:default-reasoning-level-request-token',
+    () => 0,
+  )
+  const lastImageUploadFormatRequestToken = useState<number>(
+    'user-settings:image-upload-format-request-token',
     () => 0,
   )
   const lastFavoriteModelsRequestToken = useState<number>(
@@ -232,6 +260,28 @@ export function useUserSetting() {
     }
 
     return serverDefaultReasoningLevel.value
+  })
+
+  const imageUploadFormat = computed<ImageUploadFormat>(() => {
+    if (!isSettingsLoaded.value) {
+      return DEFAULT_IMAGE_UPLOAD_FORMAT
+    }
+
+    return serverImageUploadFormat.value ?? DEFAULT_IMAGE_UPLOAD_FORMAT
+  })
+
+  const imageUploadPreferences = computed<ImageUploadPreferences>(() => {
+    if (!isSettingsLoaded.value) {
+      return DEFAULT_IMAGE_UPLOAD_PREFERENCES
+    }
+
+    return {
+      format: imageUploadFormat.value,
+      maxWidth: serverImageUploadMaxWidth.value
+        ?? DEFAULT_IMAGE_UPLOAD_PREFERENCES.maxWidth,
+      quality: serverImageUploadQuality.value
+        ?? DEFAULT_IMAGE_UPLOAD_PREFERENCES.quality,
+    }
   })
 
   const allowExternalLinks = computed<boolean>(() => {
@@ -404,6 +454,15 @@ export function useUserSetting() {
 
       serverDefaultReasoningLevel.value = savedDefaultReasoningLevel
         ?? legacyDefaultReasoningLevel
+      serverImageUploadFormat.value = parseImageUploadFormat(
+        response.imageUploadFormat,
+      )
+      serverImageUploadMaxWidth.value = parseImageUploadMaxWidth(
+        response.imageUploadMaxWidth,
+      )
+      serverImageUploadQuality.value = parseImageUploadQuality(
+        response.imageUploadQuality,
+      )
       serverAllowExternalLinks.value = response.allowExternalLinks ?? null
       serverNotificationPromptState.value
         = response.notificationPromptState ?? null
@@ -443,6 +502,9 @@ export function useUserSetting() {
       serverStepsExpanded.value = null
       serverStepsAutoHide.value = null
       serverDefaultReasoningLevel.value = null
+      serverImageUploadFormat.value = null
+      serverImageUploadMaxWidth.value = null
+      serverImageUploadQuality.value = null
       serverAllowExternalLinks.value = null
       serverNotificationPromptState.value = null
       serverSidebarPinned.value = null
@@ -621,6 +683,97 @@ export function useUserSetting() {
       )
     } finally {
       if (lastDefaultReasoningLevelRequestToken.value === requestToken) {
+        isSavingSettings.value = false
+      }
+    }
+  }
+
+  /**
+   * Saves how uploaded images are stored while image transforms are on:
+   * format, maximum width and quality, any of them in one PATCH.
+   * Optimistic, like the default reasoning level: the values show at once
+   * and are put back when the save fails. Returns whether they were saved.
+   */
+  async function setImageUploadPreferences(
+    preferences: Partial<ImageUploadPreferences>,
+  ): Promise<boolean> {
+    settingsError.value = null
+
+    if (!activeUserId.value) {
+      return false
+    }
+
+    const currentUserId = activeUserId.value as string
+    const previousFormat = serverImageUploadFormat.value
+    const previousMaxWidth = serverImageUploadMaxWidth.value
+    const previousQuality = serverImageUploadQuality.value
+    const body: {
+      imageUploadFormat?: ImageUploadFormat
+      imageUploadMaxWidth?: ImageUploadMaxWidth
+      imageUploadQuality?: number
+    } = {}
+
+    if (preferences.format !== undefined) {
+      body.imageUploadFormat = preferences.format
+      serverImageUploadFormat.value = preferences.format
+    }
+
+    if (preferences.maxWidth !== undefined) {
+      body.imageUploadMaxWidth = preferences.maxWidth
+      serverImageUploadMaxWidth.value = preferences.maxWidth
+    }
+
+    if (preferences.quality !== undefined) {
+      body.imageUploadQuality = preferences.quality
+      serverImageUploadQuality.value = preferences.quality
+    }
+
+    isSavingSettings.value = true
+
+    const requestToken = lastImageUploadFormatRequestToken.value + 1
+    lastImageUploadFormatRequestToken.value = requestToken
+
+    try {
+      await $fetch('/api/v1/profiles/settings', {
+        method: 'PATCH',
+        body,
+      })
+
+      if (
+        activeUserId.value !== currentUserId
+        || lastImageUploadFormatRequestToken.value !== requestToken
+      ) {
+        return false
+      }
+
+      loadedUserId.value = currentUserId
+
+      return true
+    } catch (exception) {
+      if (
+        activeUserId.value !== currentUserId
+        || lastImageUploadFormatRequestToken.value !== requestToken
+      ) {
+        return false
+      }
+
+      serverImageUploadFormat.value = previousFormat
+      serverImageUploadMaxWidth.value = previousMaxWidth
+      serverImageUploadQuality.value = previousQuality
+
+      const parsedException = parseError(exception)
+
+      settingsError.value = parsedException.message
+        || 'Failed to save profile settings'
+
+      useErrorMessage(
+        parsedException.message || 'Failed to save the image settings.',
+        parsedException.why,
+      )
+
+      return false
+    } finally {
+      if (lastImageUploadFormatRequestToken.value === requestToken) {
         isSavingSettings.value = false
       }
     }
@@ -970,6 +1123,9 @@ export function useUserSetting() {
     serverStepsExpanded.value = null
     serverStepsAutoHide.value = null
     serverDefaultReasoningLevel.value = null
+    serverImageUploadFormat.value = null
+    serverImageUploadMaxWidth.value = null
+    serverImageUploadQuality.value = null
     serverAllowExternalLinks.value = null
     serverNotificationPromptState.value = null
     serverSidebarPinned.value = null
@@ -986,6 +1142,8 @@ export function useUserSetting() {
     stepsExpanded,
     stepsAutoHide,
     defaultReasoningLevel,
+    imageUploadFormat,
+    imageUploadPreferences,
     isSettingsLoaded,
     allowExternalLinks,
     notificationPromptState,
@@ -1000,6 +1158,7 @@ export function useUserSetting() {
     setStepsExpanded,
     setStepsAutoHide,
     setDefaultReasoningLevel,
+    setImageUploadPreferences,
     setAllowExternalLinks,
     setNotificationPromptState,
     setSidebarPinned,

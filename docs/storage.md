@@ -133,11 +133,28 @@ Retry and an empty state. Labels, icons and links live in
 `app/layouts/profile.vue` and the `search-option-storage` row in the Search
 modal; it is deliberately not in the sidebar user dropdown.
 
+Below the categories, "Plan and limits"
+(`app/components/Profile/Storage/PolicySection.vue`, BES-525) shows what the
+admin set in `storages`, read-only, for every user: the plan badge (Free or
+VIP), image transforms used as "X of Y used" with a bar (or "Unlimited"), the
+shared monthly pool as "X of Y left" with a bar (`globalTransformLimitMonth`
+was added to `StorageStats`; a cached entry without it is a miss), files and
+attachment bytes per message, retention, and whether transforms are in the
+plan. Every bar uses `getStorageProgressClass` (`progress-warning` from 80%,
+`progress-error` at 100%), the same as the usage bar, so both themes use the
+daisyUI semantic pairs. With transforms in the plan it also saves the upload
+defaults: the format (WebP, PNG, JPEG, or Off, which keeps the original and
+uses no transform), the maximum width (800, 1600 or 2400 px) and the quality
+(10 to 100%, off for lossless PNG). Each change saves at once through
+`setImageUploadPreferences` and says so in a `role="status"` line.
+
 ## MCP
 
 `get_settings` (`settings:read`, since 3.2.0) returns a `storage` block:
 `usedBytes`, `totalBytes` and `categories` (`id`, `bytes`, `count`, with
-`skills` and `connectorImages` among them). `delete_connector_images`
+`skills` and `connectorImages` among them) and, since 5.6.0, a `plan` block
+(`tier`, the per-message limits, retention, the lifetime transforms and
+`sharedTransformsLeftThisMonth`). `delete_connector_images`
 (`data:delete`, since 5.2.0) deletes the connector images. See
 `docs/mcp-server.md`.
 

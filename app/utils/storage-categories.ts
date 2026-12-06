@@ -113,3 +113,23 @@ export function getStorageProgressTone(
 
   return percentage >= 80 ? 'warning' : 'default'
 }
+
+const STORAGE_PROGRESS_CLASSES = {
+  default: '',
+  warning: 'progress-warning',
+  error: 'progress-error',
+} as const
+
+const STORAGE_BADGE_CLASSES = {
+  default: '',
+  warning: 'badge-warning',
+  error: 'badge-error',
+} as const
+
+export function getStorageProgressClass(percentage: number): string {
+  return STORAGE_PROGRESS_CLASSES[getStorageProgressTone(percentage)]
+}
+
+export function getStorageBadgeClass(percentage: number): string {
+  return STORAGE_BADGE_CLASSES[getStorageProgressTone(percentage)]
+}
