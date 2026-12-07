@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "@nuxt/kit": "^4.7.0",
-    "@nuxtjs/i18n": "^10.7.0"
+    "@nuxtjs/i18n": "^10.8.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
