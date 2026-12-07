@@ -24,6 +24,10 @@ import {
 } from './xlsx.ts'
 import type { SheetCollector, SheetData } from './xlsx.ts'
 import { emptyNotRead, readSheetStructure } from './xlsx-structure.ts'
+import {
+  createFormattingCollector,
+  summarizeFormatting,
+} from './xlsx-formatting.ts'
 
 const FORMULA_STORED_CHARACTERS_MAX = 8 * 1024 * 1024
 
@@ -179,7 +183,7 @@ function skippedSheet(
 export function extractXlsxMap(officePackage: OfficePackage): ExtractionOutput {
   const { limits, stats } = officePackage
   const workbook = readWorkbook(officePackage)
-  const { serialFormats, formatCodes } = readCellFormats(
+  const { serialFormats, formatCodes, styleFacts } = readCellFormats(
     officePackage,
     workbook.stylesPart,
   )
@@ -213,6 +217,7 @@ export function extractXlsxMap(officePackage: OfficePackage): ExtractionOutput {
       frozenRows: 0,
       frozenColumns: 0,
       isFormulaLimit: false,
+      formatting: createFormattingCollector(styleFacts),
     }
     const { data, isCut } = readSheet(
       officePackage,
@@ -248,6 +253,9 @@ export function extractXlsxMap(officePackage: OfficePackage): ExtractionOutput {
       notRead: structure.notRead,
       cuts: sheetCuts(data, isCut, collector, structure, stats),
       rowsRead: limits.rowsMax,
+      formatting: collector.formatting
+        ? summarizeFormatting(collector.formatting)
+        : undefined,
     })
   }
 

@@ -28,6 +28,13 @@ export const SPEC_LIMITS = {
   columnWidthMax: 80,
   cellStringMax: 32767,
   formulaMax: 2000,
+  fontFamilyMax: 40,
+  fontSizeMin: 6,
+  fontSizeMax: 36,
+  rowHeightMin: 8,
+  rowHeightMax: 200,
+  rowStylesMax: 200,
+  rowStyleRowsMax: 1000,
   totalCellsMax: 100000,
   estimatedPagesMax: 200,
   imagesMax: 20,
@@ -37,6 +44,8 @@ export const SPEC_LIMITS = {
 
 export const HYPERLINK_PROTOCOLS = ['https:', 'mailto:'] as const
 
+const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/
+const FONT_FAMILY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 -]*$/
 const FORBIDDEN_SHEET_NAME_CHARACTERS = /[[\]:*?/\\]/
 const BCP47_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,4}$/
 const ISO_8601_PATTERN
@@ -342,11 +351,46 @@ const sheetColumnSchema = z.strictObject({
     .max(SPEC_LIMITS.columnWidthMax).optional(),
 })
 
+const hexColorSchema = z.string().regex(HEX_COLOR_PATTERN, {
+  message: 'Expected a color such as #EFEFEF',
+})
+
+const rowHeightSchema = z.number()
+  .min(SPEC_LIMITS.rowHeightMin)
+  .max(SPEC_LIMITS.rowHeightMax)
+
+const workbookFontSchema = z.strictObject({
+  family: z.string()
+    .min(1)
+    .max(SPEC_LIMITS.fontFamilyMax)
+    .regex(FONT_FAMILY_PATTERN, {
+      message: 'Font names use letters, digits, spaces and hyphens only',
+    })
+    .optional(),
+  size: z.number()
+    .min(SPEC_LIMITS.fontSizeMin)
+    .max(SPEC_LIMITS.fontSizeMax)
+    .optional(),
+})
+
+const rowStyleSchema = z.strictObject({
+  rows: z.array(z.number().int().min(1).max(SPEC_LIMITS.sheetRowsMax + 1))
+    .min(1)
+    .max(SPEC_LIMITS.rowStyleRowsMax),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  fill: hexColorSchema.optional(),
+  color: hexColorSchema.optional(),
+  height: rowHeightSchema.optional(),
+})
+
 const sheetSchema = z.strictObject({
   name: sheetNameSchema,
   columns: z.array(sheetColumnSchema).min(1).max(SPEC_LIMITS.sheetColumnsMax),
   rows: z.array(z.array(cellSchema)).max(SPEC_LIMITS.sheetRowsMax),
   freezeHeader: z.boolean().optional(),
+  rowHeight: rowHeightSchema.optional(),
+  rowStyles: z.array(rowStyleSchema).max(SPEC_LIMITS.rowStylesMax).optional(),
 }).superRefine((sheet, context) => {
   sheet.rows.forEach((row, rowIndex) => {
     if (row.length > sheet.columns.length) {
@@ -357,11 +401,26 @@ const sheetSchema = z.strictObject({
       })
     }
   })
+
+  const lastRow = sheet.rows.length + 1
+
+  sheet.rowStyles?.forEach((style, styleIndex) => {
+    style.rows.forEach((row, rowIndex) => {
+      if (row > lastRow) {
+        context.addIssue({
+          code: 'custom',
+          path: ['rowStyles', styleIndex, 'rows', rowIndex],
+          message: `Row ${row} does not exist: the sheet has rows 1-${lastRow} (row 1 is the header)`,
+        })
+      }
+    })
+  })
 })
 
 export const xlsxSpecSchema = z.strictObject({
   ...commonShape,
   format: z.literal('xlsx'),
+  font: workbookFontSchema.optional(),
   sheets: z.array(sheetSchema).min(1).max(SPEC_LIMITS.sheetsMax),
 }).superRefine((workbook, context) => {
   const seen = new Set<string>()
@@ -401,6 +460,8 @@ export type CodeBlock = z.infer<typeof codeBlockSchema>
 export type Slide = z.infer<typeof slideSchema>
 export type Cell = z.infer<typeof cellSchema>
 export type Sheet = z.infer<typeof sheetSchema>
+export type RowStyle = z.infer<typeof rowStyleSchema>
+export type WorkbookFont = z.infer<typeof workbookFontSchema>
 export type Theme = z.infer<typeof themeSchema>
 export type ResolvedTheme = Required<Theme>
 
