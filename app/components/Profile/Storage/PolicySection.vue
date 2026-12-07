@@ -92,119 +92,24 @@
         </dd>
       </template>
     </dl>
-    <fieldset
+    <section
       v-if="hasTransformsInPlan"
       class="grid gap-2"
+      aria-labelledby="storage-plan-images-heading"
       data-testid="storage-plan-format"
     >
-      <legend class="mb-1 text-sm font-semibold">
-        Save uploaded images as
-      </legend>
-      <div
-        class="rounded-box border border-base-content/15 divide-y
-          divide-base-content/10"
+      <h4
+        id="storage-plan-images-heading"
+        class="text-sm font-semibold"
       >
-        <label
-          v-for="option in FORMAT_OPTIONS"
-          :key="option.format"
-          class="flex cursor-pointer items-start gap-3 p-3"
-          :class="{ 'cursor-not-allowed opacity-60': !isSettingsLoaded }"
-        >
-          <input
-            type="radio"
-            class="radio radio-sm mt-1"
-            :name="groupName"
-            :value="option.format"
-            :checked="imageUploadPreferences.format === option.format"
-            :disabled="!isSettingsLoaded"
-            :data-testid="`storage-plan-format-${option.format}`"
-            @change="selectFormat(option.format)"
-          >
-          <span class="grid min-w-0 gap-1">
-            <span class="font-bold">{{ option.label }}</span>
-            <span class="text-sm text-base-content/70">
-              {{ option.description }}
-            </span>
-          </span>
-        </label>
-      </div>
-    </fieldset>
-    <template v-if="hasTransformsInPlan && isConvertedFormat">
-      <fieldset
-        class="grid gap-2"
-        data-testid="storage-plan-width"
-      >
-        <legend class="mb-1 text-sm font-semibold">
-          Maximum width
-        </legend>
-        <div class="join w-full">
-          <input
-            v-for="width in IMAGE_UPLOAD_MAX_WIDTHS"
-            :key="width"
-            type="radio"
-            class="join-item btn btn-sm btn-ghost flex-1 border-base-content/15 checked:bg-accent! checked:text-accent-content! checked:border-accent!"
-            :name="`${groupName}-width`"
-            :value="width"
-            :aria-label="`${width} px`"
-            :checked="imageUploadPreferences.maxWidth === width"
-            :disabled="!isSettingsLoaded"
-            :data-testid="`storage-plan-width-${width}`"
-            @change="saveMaxWidth(width)"
-          >
-        </div>
-        <p class="text-xs text-base-content/60">
-          Larger images keep small text readable, for example in
-          screenshots, and take more storage.
-        </p>
-      </fieldset>
-      <div
-        class="grid gap-2"
-        data-testid="storage-plan-quality"
-      >
-        <div class="flex items-center justify-between gap-3">
-          <label
-            :for="`${groupName}-quality`"
-            class="text-sm font-semibold"
-          >
-            Quality
-          </label>
-          <output
-            :for="`${groupName}-quality`"
-            class="text-sm font-medium tabular-nums"
-            data-testid="storage-plan-quality-value"
-          >
-            {{ isQualityDisabled ? 'Lossless' : `${qualityDraft}%` }}
-          </output>
-        </div>
-        <input
-          :id="`${groupName}-quality`"
-          type="range"
-          class="range range-sm range-accent w-full"
-          :min="IMAGE_UPLOAD_QUALITY_MIN"
-          :max="IMAGE_UPLOAD_QUALITY_MAX"
-          :step="IMAGE_UPLOAD_QUALITY_STEP"
-          :value="qualityDraft"
-          :disabled="!isSettingsLoaded || isQualityDisabled"
-          :aria-valuetext="isQualityDisabled
-            ? 'PNG is lossless'
-            : `${qualityDraft} percent`"
-          data-testid="storage-plan-quality-input"
-          @input="onQualityInput"
-          @change="onQualityChange"
-        >
-        <p class="text-xs text-base-content/60">
-          {{ qualityHint }}
-        </p>
-      </div>
-    </template>
-    <p
-      v-if="hasTransformsInPlan"
-      class="min-h-4 -mt-2 text-xs text-base-content/60"
-      role="status"
-      data-testid="storage-plan-format-status"
-    >
-      {{ formatStatus }}
-    </p>
+        Image uploads
+      </h4>
+      <SettingsImageUploads
+        :preferences="imageUploadPreferences"
+        :can-transform="canTransform"
+        :disabled="!isSettingsLoaded"
+      />
+    </section>
     <p class="text-xs text-base-content/60">
       Your plan and its limits are set by the admin. Usage can take a minute
       to update here.
@@ -214,27 +119,11 @@
 
 <script setup lang="ts">
 import type { StorageStats } from '#shared/types/files.d'
-import type {
-  ImageUploadFormat,
-  ImageUploadMaxWidth,
-  ImageUploadPreferences,
-} from '#shared/utils/image-upload-format'
 import {
-  IMAGE_UPLOAD_MAX_WIDTHS,
-  IMAGE_UPLOAD_QUALITY_MAX,
-  IMAGE_UPLOAD_QUALITY_MIN,
-  IMAGE_UPLOAD_QUALITY_STEP,
-  formatImageUploadPreferences,
+  canTransformImages,
   hasImageTransformsInPlan,
-  parseImageUploadQuality,
 } from '#shared/utils/image-upload-format'
 import { formatFileSize } from '#shared/utils/files'
-
-interface FormatOption {
-  format: ImageUploadFormat
-  label: string
-  description: string
-}
 
 interface LimitRow {
   id: string
@@ -246,66 +135,17 @@ const props = defineProps<{
   stats: StorageStats
 }>()
 
-const FORMAT_OPTIONS: readonly FormatOption[] = [
-  {
-    format: 'webp',
-    label: 'WebP (default)',
-    description: 'Smallest files. Converted to PNG when a document needs '
-      + 'it.',
-  },
-  {
-    format: 'png',
-    label: 'PNG',
-    description: 'Lossless and keeps transparency. Larger files.',
-  },
-  {
-    format: 'jpeg',
-    label: 'JPEG',
-    description: 'Widely compatible. Transparent areas turn white.',
-  },
-  {
-    format: 'original',
-    label: 'Off',
-    description: 'Keep images as you upload them and use no transform. '
-      + 'Large photos take more storage and may be scaled down when a '
-      + 'document uses them.',
-  },
-]
-
-const groupName = `storage-image-format-${useId()}`
-const {
-  imageUploadPreferences,
-  isSettingsLoaded,
-  setImageUploadPreferences,
-} = useUserSetting()
-const formatStatus = shallowRef<string>('')
-const qualityDraft = shallowRef<number>(
-  imageUploadPreferences.value.quality,
-)
-
-const isConvertedFormat = computed<boolean>(() => {
-  return imageUploadPreferences.value.format !== 'original'
-})
-
-const isQualityDisabled = computed<boolean>(() => {
-  return imageUploadPreferences.value.format === 'png'
-})
-
-const qualityHint = computed<string>(() => {
-  if (isQualityDisabled.value) {
-    return 'PNG is lossless, so quality does not apply.'
-  }
-
-  return 'Applies to WebP and JPEG. Lower quality makes smaller files; '
-    + 'small text needs 80% or more.'
-})
-
-watch(() => imageUploadPreferences.value.quality, (quality) => {
-  qualityDraft.value = quality
-})
+const { imageUploadPreferences, isSettingsLoaded } = useUserSetting()
 
 const hasTransformsInPlan = computed<boolean>(() => {
   return hasImageTransformsInPlan(props.stats)
+})
+
+const canTransform = computed<boolean>(() => {
+  return canTransformImages(
+    props.stats,
+    props.stats.globalTransformRemainingMonth,
+  )
 })
 
 const transformsPercentage = computed<number | null>(() => {
@@ -385,62 +225,4 @@ const limitRows = computed<LimitRow[]>(() => {
     },
   ]
 })
-
-async function savePreferences(
-  preferences: Partial<ImageUploadPreferences>,
-) {
-  formatStatus.value = 'Saving…'
-
-  const isSaved = await setImageUploadPreferences(preferences)
-
-  if (!isSaved) {
-    formatStatus.value = ''
-
-    return
-  }
-
-  formatStatus.value = imageUploadPreferences.value.format === 'original'
-    ? 'Saved. New images are kept as you upload them.'
-    : `Saved. New images are saved as ${
-      formatImageUploadPreferences(imageUploadPreferences.value)
-    }.`
-}
-
-async function selectFormat(format: ImageUploadFormat) {
-  if (format === imageUploadPreferences.value.format) {
-    return
-  }
-
-  await savePreferences({ format })
-}
-
-async function saveMaxWidth(maxWidth: ImageUploadMaxWidth) {
-  if (maxWidth === imageUploadPreferences.value.maxWidth) {
-    return
-  }
-
-  await savePreferences({ maxWidth })
-}
-
-function readQuality(event: Event): number | null {
-  return parseImageUploadQuality((event.target as HTMLInputElement).value)
-}
-
-function onQualityInput(event: Event) {
-  const quality = readQuality(event)
-
-  if (quality !== null) {
-    qualityDraft.value = quality
-  }
-}
-
-async function onQualityChange(event: Event) {
-  const quality = readQuality(event)
-
-  if (quality === null || quality === imageUploadPreferences.value.quality) {
-    return
-  }
-
-  await savePreferences({ quality })
-}
 </script>

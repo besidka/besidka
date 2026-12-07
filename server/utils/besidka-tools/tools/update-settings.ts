@@ -16,7 +16,7 @@ export const updateSettingsBesidkaTool = defineBesidkaTool({
     + 'clears it), imageUploadFormat (what uploaded images are saved as '
     + 'while image transforms are on: webp, png, jpeg or original; null '
     + 'means webp), imageUploadMaxWidth (800, 1600 or 2400 px; null means '
-    + '800), imageUploadQuality (10 to 100 for WebP and JPEG; null means 85), '
+    + '1600), imageUploadQuality (10 to 100 for WebP and JPEG; null means 85), '
     + 'favoriteModels, favoriteGatewayModels, sidebarPinned, '
     + 'memoryEnabled and chatSearchEnabled. Each value replaces the '
     + 'previous one: favoriteModels and favoriteGatewayModels are replaced '

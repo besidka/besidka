@@ -44,7 +44,6 @@ export function useChatFiles(
   const officeFeature = useFeature('files.office')
   const { ensureSendConsent } = useLegalConsent()
   const { convertXlsFile } = useXlsConversion()
-  const { getUploadHeaders } = useImageUploadFormat()
   const uploadingFiles = ref<Map<string, UploadingFile>>(new Map())
   const uploadQueue = ref<string[]>([])
   const convertedFromXlsKeys = ref<Set<string>>(new Set())
@@ -400,7 +399,6 @@ export function useChatFiles(
           'Content-Type': uploadFile.file.type,
           'X-Filename': encodeURIComponent(uploadFile.file.name),
           'X-Filesize': uploadFile.file.size.toString(),
-          ...getUploadHeaders(uploadFile.file.type),
         },
         onProgress: (percent) => {
           uploadFile.progress = percent

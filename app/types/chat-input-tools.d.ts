@@ -6,8 +6,6 @@ import type {
 import type { ModelResearchConfig } from '#shared/types/research.d'
 import type { DataArtifactPartData } from '#shared/utils/artifacts'
 import type { ExaSearchLevel } from '#shared/utils/exa-search-level'
-import type { ImageUploadPreferences } from '#shared/utils/image-upload-format'
-import type { ChatImageUploadPreferences } from '~/composables/image-upload-format'
 import type { ComposerConnectorItem } from '~/composables/composer-connectors'
 import type { ComposerSkillInvocation } from '~/composables/composer-skill-invocation'
 import type { ComposerSkillItem } from '~/composables/composer-skills'
@@ -25,7 +23,6 @@ export type ToolsSection
     | 'reasoning'
     | 'code'
     | 'image'
-    | 'image-uploads'
     | 'memory'
 
 export type ChatInputArtifactTileId = `artifact-${string}`
@@ -39,7 +36,6 @@ export type ChatInputTileId
     | 'search'
     | 'code'
     | 'reasoning'
-    | 'image-uploads'
     | 'skill'
     | 'connectors'
     | ChatInputArtifactTileId
@@ -116,11 +112,6 @@ export interface ChatInputToolsState {
   files: {
     visible: boolean
     count: number
-  }
-  imageUploads?: {
-    visible: boolean
-    selected: ChatImageUploadPreferences
-    defaults: ImageUploadPreferences
   }
   artifacts: {
     visible: boolean

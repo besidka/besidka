@@ -861,10 +861,12 @@ excluded from the Uploaded and Generated tabs.
 - Image flow (`server/utils/files/upload-image-transform.ts`, shared by
   `upload.put.ts` and `create.post.ts`, BES-525):
   - resolves the format, maximum width and quality: each `X-Image-Format`,
-    `X-Image-Max-Width` and `X-Image-Quality` header (the composer's choice
-    for this upload) wins over the saved default in `user_settings`
-    (`image_upload_format`, `image_upload_max_width`,
-    `image_upload_quality`), which wins over WebP, 800 px and 85. A header
+    `X-Image-Max-Width` and `X-Image-Quality` header (for API clients; the
+    web composer sends none since BES-530) wins over the saved setting in
+    `user_settings` (`image_upload_format`, `image_upload_max_width`,
+    `image_upload_quality`, chosen in Quick settings or on the Storage
+    page), which wins over the built-in default, the Balanced preset: WebP,
+    1600 px and 85. A header
     that is present but invalid is a `400` "Invalid image upload setting".
     Without transforms in the plan (limit `0`) the headers are ignored and
     the file is kept as uploaded;

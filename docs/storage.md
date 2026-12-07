@@ -142,11 +142,14 @@ was added to `StorageStats`; a cached entry without it is a miss), files and
 attachment bytes per message, retention, and whether transforms are in the
 plan. Every bar uses `getStorageProgressClass` (`progress-warning` from 80%,
 `progress-error` at 100%), the same as the usage bar, so both themes use the
-daisyUI semantic pairs. With transforms in the plan it also saves the upload
-defaults: the format (WebP, PNG, JPEG, or Off, which keeps the original and
-uses no transform), the maximum width (800, 1600 or 2400 px) and the quality
-(10 to 100%, off for lossless PNG). Each change saves at once through
-`setImageUploadPreferences` and says so in a `role="status"` line.
+daisyUI semantic pairs. With transforms in the plan it also shows the
+Image uploads settings, the same `Settings/ImageUploads.vue` as the chat's
+Quick settings: the presets Small, Balanced (the default) and Sharp, and
+Custom with file type (WebP, PNG, JPEG or Original, which keeps the file and
+uses no transform), size (800, 1600 or 2400 px) and quality (10 to 100%,
+WebP and JPEG only). Each change saves at once through
+`setImageUploadPreferences` and says so in a `role="status"` line. See
+`docs/chats/chat-input-tools-menu.md`, "Quick settings".
 
 ## MCP
 

@@ -36,6 +36,7 @@
     <UiMessages />
     <LazyChatShareModal />
     <LazySearchModal />
+    <LazyQuickSettingsModal />
     <LazyNotificationPrompt />
     <UiSidePanel />
     <Sidebar v-if="hasSidebar" />

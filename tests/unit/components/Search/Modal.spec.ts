@@ -238,7 +238,7 @@ describe('Search/Modal.client', () => {
       .toBe('')
   })
 
-  it('renders the twelve documented command rows in order for an empty query', async () => {
+  it('renders the thirteen documented command rows in order for an empty query', async () => {
     useSearchModal().isModalOpen.value = true
 
     const wrapper = await mountModal()
@@ -258,6 +258,7 @@ describe('Search/Modal.client', () => {
       'search-option-storage',
       'search-option-connected-apps',
       'search-option-labs',
+      'search-option-quick-settings',
       'search-option-theme',
       'search-option-cookies',
     ])
@@ -474,9 +475,10 @@ describe('Search/Modal.client', () => {
     const ids = wrapper.findAll('[role="option"]')
       .map(option => option.attributes('id'))
 
-    expect(ids.slice(-4)).toEqual([
+    expect(ids.slice(-5)).toEqual([
       'search-option-admin',
       'search-option-admin-reports',
+      'search-option-quick-settings',
       'search-option-theme',
       'search-option-cookies',
     ])
@@ -532,7 +534,7 @@ describe('Search/Modal.client', () => {
       return wrapper.get(`#${id} .iconify`).classes()
     }
 
-    expect(rows).toHaveLength(12)
+    expect(rows).toHaveLength(13)
     expect(labelOf('search-option-projects')).toBe('Projects')
     expect(iconOf('search-option-projects')).toContain('i-lucide:folder')
     expect(labelOf('search-option-memory')).toBe('Memory')
@@ -678,6 +680,7 @@ describe('Search/Modal.client', () => {
     await wrapper.find('input').trigger('keydown', { key: 'ArrowUp' })
     await wrapper.find('input').trigger('keydown', { key: 'ArrowUp' })
     await wrapper.find('input').trigger('keydown', { key: 'ArrowUp' })
+    await wrapper.find('input').trigger('keydown', { key: 'ArrowUp' })
     await wrapper.find('input').trigger('keydown', { key: 'Enter' })
 
     expect(mocks.navigateToMock)
@@ -717,6 +720,7 @@ describe('Search/Modal.client', () => {
       'search-option-labs',
     ])
     expect(groupRows('Interface')).toEqual([
+      'search-option-quick-settings',
       'search-option-theme',
       'search-option-pin-sidebar',
       'search-option-cookies',

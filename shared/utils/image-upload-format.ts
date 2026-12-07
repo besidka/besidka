@@ -109,13 +109,14 @@ export function replaceImageExtension(
 
 /**
  * How wide a transformed upload may be. 800 px was the only size before
- * BES-525; text in screenshots needs more.
+ * BES-525; text in screenshots needs more, so the default is 1600 px (the
+ * Balanced preset). Narrower images are never enlarged.
  */
 export const IMAGE_UPLOAD_MAX_WIDTHS = [800, 1600, 2400] as const
 
 export type ImageUploadMaxWidth = typeof IMAGE_UPLOAD_MAX_WIDTHS[number]
 
-export const DEFAULT_IMAGE_UPLOAD_MAX_WIDTH: ImageUploadMaxWidth = 800
+export const DEFAULT_IMAGE_UPLOAD_MAX_WIDTH: ImageUploadMaxWidth = 1600
 
 export const IMAGE_UPLOAD_QUALITY_MIN = 10
 export const IMAGE_UPLOAD_QUALITY_MAX = 100
@@ -209,4 +210,60 @@ export function formatImageUploadPreferences(
   }
 
   return parts.join(' · ')
+}
+
+/**
+ * Named sets of the three values, shown before the raw controls (BES-530).
+ * They need no storage of their own: a saved set that matches one of them
+ * shows as that preset, anything else as Custom. Balanced is the default.
+ */
+export const IMAGE_UPLOAD_PRESETS = ['small', 'balanced', 'sharp'] as const
+
+export type ImageUploadPreset = typeof IMAGE_UPLOAD_PRESETS[number]
+
+export const IMAGE_UPLOAD_PRESET_PREFERENCES: Record<
+  ImageUploadPreset,
+  ImageUploadPreferences
+> = {
+  small: { format: 'webp', maxWidth: 800, quality: 80 },
+  balanced: { format: 'webp', maxWidth: 1600, quality: 85 },
+  sharp: { format: 'webp', maxWidth: 2400, quality: 90 },
+}
+
+export const IMAGE_UPLOAD_PRESET_LABELS: Record<ImageUploadPreset, string> = {
+  small: 'Small',
+  balanced: 'Balanced',
+  sharp: 'Sharp',
+}
+
+export function getImageUploadPreset(
+  preferences: ImageUploadPreferences,
+): ImageUploadPreset | null {
+  return IMAGE_UPLOAD_PRESETS.find((preset) => {
+    return isSameImageUploadPreferences(
+      IMAGE_UPLOAD_PRESET_PREFERENCES[preset],
+      preferences,
+    )
+  }) ?? null
+}
+
+/**
+ * One sentence on what happens to the next uploaded image, such as
+ * `Up to 1600 px wide, WebP at 85% quality.`
+ */
+export function describeImageUploadPreferences(
+  preferences: ImageUploadPreferences,
+): string {
+  if (preferences.format === 'original') {
+    return 'Kept exactly as you upload them.'
+  }
+
+  const size = `Up to ${preferences.maxWidth} px wide`
+  const label = IMAGE_UPLOAD_FORMAT_LABELS[preferences.format]
+
+  if (preferences.format === 'png') {
+    return `${size}, ${label}.`
+  }
+
+  return `${size}, ${label} at ${preferences.quality}% quality.`
 }

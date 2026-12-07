@@ -383,7 +383,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/composables/image-upload-format.spec.ts',
     'tests/unit/composables/user-setting.spec.ts',
     'tests/unit/composables/chat-files.spec.ts',
-    'tests/unit/components/ChatInput/ToolsMenu/ImageUploadSection.spec.ts',
+    'tests/unit/components/Settings/ImageUploads.spec.ts',
+    'tests/unit/components/QuickSettings/Modal.spec.ts',
     'tests/unit/components/ChatInput/ToolsMenu/Content.spec.ts',
     'tests/unit/components/ChatInput.spec.ts',
     'tests/unit/components/Profile/Storage/PolicySection.spec.ts',
@@ -4295,8 +4296,20 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/ChatInput\/ToolsMenu\/(ImageUploadSection|Content)\.vue|app\/components\/ChatInput\.client\.vue|app\/composables\/image-upload-format\.ts|app\/utils\/chat-input-tiles\.ts|app\/types\/chat-input-tools\.d\.ts)$/,
+        /^(app\/components\/ChatInput\/ToolsMenu\/Content\.vue|app\/components\/ChatInput\.client\.vue|app\/composables\/image-upload-format\.ts|app\/utils\/chat-input-tiles\.ts|app\/types\/chat-input-tools\.d\.ts)$/,
       tests: [...imageUploadSettingsTests, ...SPACER_SUITES],
+    },
+    {
+      pattern:
+        /^(app\/components\/(QuickSettings\/Modal\.client|Settings\/ImageUploads|ChatInput\/ToolsMenu\.client|ChatInput\/ToolsMenu\/(Content|Section|StepsSection))\.vue|app\/composables\/(quick-settings-modal|image-upload-format)\.ts|app\/app\.vue|app\/components\/Search\/Modal\.client\.vue)$/,
+      tests: [
+        ...imageUploadSettingsTests,
+        ...SPACER_SUITES,
+        'tests/unit/components/ChatInput/ToolsMenu.spec.ts',
+        'tests/unit/components/ChatInput/ToolsMenu/StepsSection.spec.ts',
+        'tests/unit/components/Search/Modal.spec.ts',
+        'tests/e2e/chat/tools-menu.spec.ts',
+      ],
     },
     {
       pattern:

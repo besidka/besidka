@@ -298,3 +298,44 @@ test.describe('mobile', () => {
         .toHaveClass(/bg-accent\/10/)
     })
 })
+
+test.describe('quick settings', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('the Settings button opens Quick settings and Escape returns to "+"',
+    async ({ page }) => {
+      await openNewChat(page)
+      await page.locator(TOOLS_TRIGGER).click()
+      await page.locator(
+        `${TOOLS_PANEL} [data-testid="chat-input-tools-quick-settings"]`,
+      ).click()
+
+      const modal = page.locator('[data-testid="quick-settings-modal"]')
+
+      await expect(modal).toBeVisible()
+      await expect(page.locator(TOOLS_PANEL)).toBeHidden()
+      await expect(modal.locator('[data-section="steps"]')).toBeVisible()
+
+      await page.keyboard.press('Escape')
+
+      await expect(modal).toBeHidden()
+      await expect(page.locator(TOOLS_TRIGGER)).toBeFocused()
+    })
+})
+
+test.describe('small phone', () => {
+  test.use({ viewport: { width: 390, height: 667 }, hasTouch: true })
+
+  test('the sheet opens scrolled to Add, the last section', async ({ page }) => {
+    await openNewChat(page)
+    await page.locator(TOOLS_TRIGGER).click()
+
+    const sheet = page.locator(`dialog[open]${TOOLS_PANEL}`)
+
+    await expect(sheet).toBeVisible()
+    await expect(sheet.locator('[data-section]').last())
+      .toHaveAttribute('data-section', 'add')
+    await expect(sheet.locator('[data-testid="tools-action-attach"]'))
+      .toBeInViewport()
+  })
+})

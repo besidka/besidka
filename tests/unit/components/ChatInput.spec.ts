@@ -117,13 +117,6 @@ mockNuxtImport('useUserSetting', () => {
     stepsExpanded: computed(() => false),
     stepsAutoHide: computed(() => true),
     defaultReasoningLevel: computed(() => defaultReasoningLevel.value),
-    imageUploadPreferences: computed(() => ({
-      format: 'webp',
-      maxWidth: 800,
-      quality: 85,
-    })),
-    isSettingsLoaded: computed(() => true),
-    setImageUploadPreferences: vi.fn(async () => true),
     setDefaultReasoningLevel: mocks.setDefaultReasoningLevel,
     setStepsExpanded: mocks.setStepsExpanded,
     setStepsAutoHide: mocks.setStepsAutoHide,
@@ -3464,18 +3457,7 @@ describe('ChatInput.client', () => {
 
       expect(hasTestId(wrapper, 'reasoning-level-low')).toBe(true)
       expect(hasTestId(wrapper, 'reasoning-always-on-menu-item')).toBe(false)
-      expect(isTestIdRevealed(wrapper, 'steps-expanded-toggle'))
-        .toBe(true)
-      expect(isTestIdRevealed(wrapper, 'steps-auto-hide-toggle'))
-        .toBe(false)
-
-      await pickTestId(wrapper, 'reasoning-level-low')
-      await flushPromises()
-
-      expect(isTestIdRevealed(wrapper, 'steps-expanded-toggle'))
-        .toBe(true)
-      expect(isTestIdRevealed(wrapper, 'steps-auto-hide-toggle'))
-        .toBe(false)
+      expect(hasTestId(wrapper, 'steps-expanded-toggle')).toBe(false)
     })
 
     it('renders a checked and disabled reasoning row for an always-on '

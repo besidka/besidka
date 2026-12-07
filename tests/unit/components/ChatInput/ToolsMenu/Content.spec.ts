@@ -1,6 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { nextTick, shallowRef } from 'vue'
+import { describe, expect, it } from 'vitest'
+import { shallowRef } from 'vue'
 import { GOOGLE_DRIVE_TOOLS_HINT } from '#shared/utils/google-drive-tools'
 import type { ChatInputToolsState } from '../../../../../app/types/chat-input-tools'
 import Content from '../../../../../app/components/ChatInput/ToolsMenu/Content.vue'
@@ -155,19 +155,7 @@ function fullLayout(wrapper: ContentWrapper): string[] {
 }
 
 function layout(wrapper: ContentWrapper): string[] {
-  const sections = fullLayout(wrapper)
-  const stepsIndex = sections.indexOf('steps')
-
-  if (stepsIndex === -1) {
-    return sections
-  }
-
-  const hasDividerAfterSteps = sections[stepsIndex + 1] === '---'
-
-  return sections.filter((_section, index) => {
-    return index !== stepsIndex
-      && !(hasDividerAfterSteps && index === stepsIndex + 1)
-  })
+  return fullLayout(wrapper)
 }
 
 describe('ChatInput/ToolsMenu/Content skills', () => {
@@ -590,7 +578,7 @@ describe('ChatInput/ToolsMenu/Content dividers', () => {
     const wrapper = await mountContent(createState())
     const dividers = wrapper.findAll('[data-testid="tools-menu-divider"]')
 
-    expect(dividers).toHaveLength(4)
+    expect(dividers).toHaveLength(3)
 
     for (const divider of dividers) {
       expect(divider.classes()).toEqual(
@@ -741,11 +729,11 @@ describe('ChatInput/ToolsMenu/Content section titles', () => {
     }
   })
 
-  it('titles the sections Steps, Reasoning, Web search and Add, top to bottom', async () => {
+  it('titles the sections Reasoning, Web search and Add, top to bottom', async () => {
     const wrapper = await mountContent(createState())
     const titles = wrapper.findAll('h3').map(heading => heading.text())
 
-    expect(titles).toEqual(['Steps', 'Reasoning', 'Web search', 'Add'])
+    expect(titles).toEqual(['Reasoning', 'Web search', 'Add'])
   })
 })
 
@@ -896,96 +884,24 @@ describe('ChatInput/ToolsMenu/Content memory row', () => {
   })
 })
 
-describe('ChatInput/ToolsMenu/Content steps section', () => {
-  beforeEach(() => {
-    stepsExpanded.value = false
+describe('ChatInput/ToolsMenu/Content order', () => {
+  it('has no Steps section, which lives in Quick settings', async () => {
+    const wrapper = await mountContent({
+      ...createState(),
+      memory: { excluded: false },
+    })
+
+    expect(fullLayout(wrapper)).not.toContain('steps')
+    expect(wrapper.find('[data-testid="steps-expanded-toggle"]').exists())
+      .toBe(false)
   })
 
-  function withMemory(excluded: boolean): ChatInputToolsState {
-    return { ...createState(), memory: { excluded } }
-  }
-
-  function withReasoningOff(): ChatInputToolsState {
-    const state = withMemory(false)
-
-    return {
-      ...state,
-      reasoning: { ...state.reasoning, level: 'off' },
-    }
-  }
-
-  it('sits directly above the memory section', async () => {
-    const wrapper = await mountContent(withMemory(false))
-    const sections = fullLayout(wrapper)
-
-    expect(sections.slice(0, 3)).toEqual(['steps', '---', 'memory'])
-  })
-
-  it('shows Show steps expanded with reasoning Off and a Steps title',
-    async () => {
-      const wrapper = await mountContent(withReasoningOff())
-      const section = wrapper.get('[data-section="steps"]')
-
-      expect(section.get('h3').text()).toBe('Steps')
-      expect(section.get('[data-testid="steps-expanded-toggle"]').exists())
-        .toBe(true)
-      expect(wrapper.get('[data-section="reasoning"]')
-        .find('[data-testid="steps-expanded-toggle"]').exists()).toBe(false)
+  it('always ends with Add, the most used group', async () => {
+    const wrapper = await mountContent({
+      ...createState(),
+      memory: { excluded: false },
     })
 
-  it('renders the Steps section even when reasoning is unavailable',
-    async () => {
-      const state = createState({ reasoning: false })
-      const wrapper = await mountContent(state)
-
-      expect(fullLayout(wrapper)).toContain('steps')
-      expect(wrapper.find('[data-section="reasoning"]').exists())
-        .toBe(false)
-    })
-
-  it('reveals Auto-hide only while steps are expanded', async () => {
-    const wrapper = await mountContent(withReasoningOff())
-    const autoHideReveal = () => {
-      return wrapper.get('[data-testid="steps-auto-hide-toggle"]')
-        .element
-        .closest('[data-open]')
-    }
-
-    expect(autoHideReveal()?.getAttribute('data-open')).toBe('false')
-    expect(autoHideReveal()?.hasAttribute('inert')).toBe(true)
-
-    stepsExpanded.value = true
-    await nextTick()
-
-    expect(autoHideReveal()?.getAttribute('data-open')).toBe('true')
-    expect(autoHideReveal()?.hasAttribute('inert')).toBe(false)
-  })
-
-  it('shows the Image uploads section last only while it is visible', async () => {
-    const preferences = {
-      format: 'webp',
-      maxWidth: 800,
-      quality: 85,
-    } as const
-    const hidden = await mountContent({
-      ...createState({ files: true }),
-      imageUploads: {
-        visible: false,
-        selected: preferences,
-        defaults: preferences,
-      },
-    })
-    const shown = await mountContent({
-      ...createState({ files: true }),
-      imageUploads: {
-        visible: true,
-        selected: preferences,
-        defaults: preferences,
-      },
-    })
-
-    expect(layout(hidden)).not.toContain('image-uploads')
-    expect(layout(shown).at(-1)).toBe('image-uploads')
-    expect(layout(shown).at(-2)).toBe('---')
+    expect(fullLayout(wrapper).at(-1)).toBe('add')
   })
 })

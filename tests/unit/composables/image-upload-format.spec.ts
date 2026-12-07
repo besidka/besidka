@@ -11,7 +11,7 @@ const { fetchMock, setImageUploadPreferences } = vi.hoisted(() => ({
 
 const saved = shallowRef<ImageUploadPreferences>({
   format: 'webp',
-  maxWidth: 800,
+  maxWidth: 1600,
   quality: 85,
 })
 const isSettingsLoaded = shallowRef<boolean>(true)
@@ -28,6 +28,7 @@ mockNuxtImport('useUserSetting', () => {
 
 function policyResponse(
   imageTransformLimitTotal: number | null,
+  imageTransformUsedTotal = 0,
   globalTransformRemainingMonth = 500,
 ) {
   return {
@@ -38,14 +39,18 @@ function policyResponse(
       maxMessageFilesBytes: 1,
       fileRetentionDays: 30,
       imageTransformLimitTotal,
-      imageTransformUsedTotal: 0,
+      imageTransformUsedTotal,
     },
     globalTransformRemainingMonth,
   }
 }
 
-async function setup(limit: number | null = 100, remaining = 500) {
-  fetchMock.mockResolvedValue(policyResponse(limit, remaining))
+async function setup(
+  limit: number | null = 100,
+  used = 0,
+  remaining = 500,
+) {
+  fetchMock.mockResolvedValue(policyResponse(limit, used, remaining))
 
   const composable = useImageUploadFormat()
 
@@ -58,86 +63,48 @@ describe('useImageUploadFormat', () => {
   beforeEach(() => {
     fetchMock.mockReset()
     setImageUploadPreferences.mockReset()
-    saved.value = { format: 'webp', maxWidth: 800, quality: 85 }
+    saved.value = { format: 'webp', maxWidth: 1600, quality: 85 }
     isSettingsLoaded.value = true
-    useState('chat-input:image-upload-preferences').value = null
-    useState('chat-input:image-upload-policy').value = null
+    useState('image-uploads:policy').value = null
   })
 
-  it('is available only while transforms can run', async () => {
+  it('is available while transforms are in the plan', async () => {
     expect((await setup(100)).isAvailable.value).toBe(true)
+    expect((await setup(null)).isAvailable.value).toBe(true)
     expect((await setup(0)).isAvailable.value).toBe(false)
-    expect((await setup(100, 0)).isAvailable.value).toBe(false)
   })
 
-  it('is hidden while the saved default is Original', async () => {
+  it('stays available with no slots left, but cannot transform', async () => {
+    const composable = await setup(100, 100)
+
+    expect(composable.isAvailable.value).toBe(true)
+    expect(composable.canTransform.value).toBe(false)
+    expect((await setup(100, 0, 0)).canTransform.value).toBe(false)
+  })
+
+  it('stays available while the default is Original', async () => {
     saved.value = { ...saved.value, format: 'original' }
 
-    const composable = await setup()
-
-    expect(composable.isAvailable.value).toBe(false)
-    expect(composable.selectedPreferences.value.format).toBe('webp')
+    expect((await setup()).isAvailable.value).toBe(true)
   })
 
-  it('sends no headers while the choice is the saved default', async () => {
-    const composable = await setup()
+  it('waits for the settings before it shows', async () => {
+    isSettingsLoaded.value = false
 
-    expect(composable.getUploadHeaders('image/png')).toEqual({})
+    expect((await setup()).isAvailable.value).toBe(false)
   })
 
-  it('sends all three headers for a session choice on images only', async () => {
-    const composable = await setup()
-
-    composable.selectMaxWidth(2400)
-    composable.selectQuality(95)
-
-    expect(composable.isSessionChoice.value).toBe(true)
-    expect(composable.getUploadHeaders('image/jpeg')).toEqual({
-      'x-image-format': 'webp',
-      'x-image-max-width': '2400',
-      'x-image-quality': '95',
-    })
-    expect(composable.getUploadHeaders('application/pdf')).toEqual({})
-  })
-
-  it('clears the session choice once it matches the default again', async () => {
-    const composable = await setup()
-
-    composable.selectFormat('png')
-    composable.selectFormat('webp')
-
-    expect(composable.isSessionChoice.value).toBe(false)
-  })
-
-  it('saves the whole choice as the default and clears the session', async () => {
+  it('saves through the user settings', async () => {
     setImageUploadPreferences.mockResolvedValue(true)
 
     const composable = await setup()
 
-    composable.selectFormat('jpeg')
-    composable.selectQuality(60)
-    await composable.saveAsDefault()
-
-    expect(setImageUploadPreferences).toHaveBeenCalledWith({
-      format: 'jpeg',
-      maxWidth: 800,
-      quality: 60,
-    })
-    expect(composable.isSessionChoice.value).toBe(false)
+    await expect(composable.savePreferences({ quality: 60 }))
+      .resolves.toBe(true)
+    expect(setImageUploadPreferences).toHaveBeenCalledWith({ quality: 60 })
   })
 
-  it('keeps the session choice when the save fails', async () => {
-    setImageUploadPreferences.mockResolvedValue(false)
-
-    const composable = await setup()
-
-    composable.selectFormat('png')
-    await composable.saveAsDefault()
-
-    expect(composable.isSessionChoice.value).toBe(true)
-  })
-
-  it('hides the picker when the policy cannot be read', async () => {
+  it('hides the settings when the policy cannot be read', async () => {
     fetchMock.mockRejectedValue(new Error('offline'))
 
     const composable = useImageUploadFormat()

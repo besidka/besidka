@@ -1632,7 +1632,7 @@ describe('useUserSetting just-in-time consent request', () => {
       expect(isSaved).toBe(false)
       expect(imageUploadPreferences.value).toEqual({
         format: 'png',
-        maxWidth: 800,
+        maxWidth: 1600,
         quality: 85,
       })
       expect(errorMessageMock).toHaveBeenCalledTimes(1)

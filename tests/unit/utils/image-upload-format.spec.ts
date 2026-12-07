@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_IMAGE_UPLOAD_PREFERENCES,
+  IMAGE_UPLOAD_PRESET_PREFERENCES,
   canTransformImages,
+  describeImageUploadPreferences,
+  getImageUploadPreset,
   formatImageUploadPreferences,
   hasImageTransformsInPlan,
   isSameImageUploadPreferences,
@@ -43,7 +46,7 @@ describe('image upload format', () => {
       imageUploadFormat: 'jpeg',
       imageUploadMaxWidth: 999,
       imageUploadQuality: 60,
-    })).toEqual({ format: 'jpeg', maxWidth: 800, quality: 60 })
+    })).toEqual({ format: 'jpeg', maxWidth: 1600, quality: 60 })
   })
 
   it('compares every field', () => {
@@ -108,5 +111,48 @@ describe('image upload format', () => {
       .toBe(true)
     expect(hasImageTransformsInPlan({ imageTransformLimitTotal: 1 }))
       .toBe(true)
+  })
+
+  it('defaults to the Balanced preset', () => {
+    expect(DEFAULT_IMAGE_UPLOAD_PREFERENCES)
+      .toEqual(IMAGE_UPLOAD_PRESET_PREFERENCES.balanced)
+    expect(getImageUploadPreset(DEFAULT_IMAGE_UPLOAD_PREFERENCES))
+      .toBe('balanced')
+  })
+
+  it('matches a preset only when all three values match', () => {
+    expect(getImageUploadPreset({
+      format: 'webp',
+      maxWidth: 2400,
+      quality: 90,
+    })).toBe('sharp')
+    expect(getImageUploadPreset({
+      format: 'webp',
+      maxWidth: 800,
+      quality: 85,
+    })).toBeNull()
+    expect(getImageUploadPreset({
+      format: 'png',
+      maxWidth: 1600,
+      quality: 85,
+    })).toBeNull()
+  })
+
+  it('describes what the next upload becomes', () => {
+    expect(describeImageUploadPreferences({
+      format: 'webp',
+      maxWidth: 1600,
+      quality: 85,
+    })).toBe('Up to 1600 px wide, WebP at 85% quality.')
+    expect(describeImageUploadPreferences({
+      format: 'png',
+      maxWidth: 2400,
+      quality: 85,
+    })).toBe('Up to 2400 px wide, PNG.')
+    expect(describeImageUploadPreferences({
+      format: 'original',
+      maxWidth: 800,
+      quality: 85,
+    })).toBe('Kept exactly as you upload them.')
   })
 })

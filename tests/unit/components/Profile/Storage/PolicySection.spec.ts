@@ -12,7 +12,7 @@ const { setImageUploadPreferences } = vi.hoisted(() => ({
 const saved = shallowRef<ImageUploadPreferences>({
   format: 'webp',
   maxWidth: 800,
-  quality: 85,
+  quality: 80,
 })
 
 mockNuxtImport('useUserSetting', () => {
@@ -52,7 +52,7 @@ async function mountSection(overrides: Record<string, unknown> = {}) {
 
 describe('Profile/Storage/PolicySection', () => {
   beforeEach(() => {
-    saved.value = { format: 'webp', maxWidth: 800, quality: 85 }
+    saved.value = { format: 'webp', maxWidth: 800, quality: 80 }
     setImageUploadPreferences.mockReset()
     setImageUploadPreferences.mockImplementation(async (preferences) => {
       saved.value = { ...saved.value, ...preferences }
@@ -103,66 +103,26 @@ describe('Profile/Storage/PolicySection', () => {
       .toContain('Not in your plan')
   })
 
-  it('saves the format and says what new images become', async () => {
+  it('shows the image upload settings with the saved preset', async () => {
     const wrapper = await mountSection()
 
-    await wrapper.get('[data-testid="storage-plan-format-png"]')
+    expect(wrapper.find('[data-testid="image-upload-settings"]').exists())
+      .toBe(true)
+    expect((wrapper.get('[data-testid="image-upload-preset-small"]')
+      .element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('saves a preset from the Storage page', async () => {
+    const wrapper = await mountSection()
+
+    await wrapper.get('[data-testid="image-upload-preset-sharp"]')
       .setValue(true)
     await flushPromises()
 
-    expect(setImageUploadPreferences).toHaveBeenCalledWith({ format: 'png' })
-    expect(wrapper.get('[data-testid="storage-plan-format-status"]').text())
-      .toBe('Saved. New images are saved as PNG · 800 px.')
-  })
-
-  it('saves the width', async () => {
-    const wrapper = await mountSection()
-
-    await wrapper.get('[data-testid="storage-plan-width-1600"]')
-      .setValue(true)
-    await flushPromises()
-
-    expect(setImageUploadPreferences)
-      .toHaveBeenCalledWith({ maxWidth: 1600 })
-  })
-
-  it('saves the quality when the slider is released', async () => {
-    const wrapper = await mountSection()
-    const slider = wrapper.get('[data-testid="storage-plan-quality-input"]')
-
-    const sliderElement = slider.element as HTMLInputElement
-
-    sliderElement.value = '95'
-    await slider.trigger('input')
-
-    expect(wrapper.get('[data-testid="storage-plan-quality-value"]').text())
-      .toBe('95%')
-
-    await slider.trigger('change')
-    await flushPromises()
-
-    expect(setImageUploadPreferences).toHaveBeenCalledWith({ quality: 95 })
-  })
-
-  it('disables quality for PNG, which is lossless', async () => {
-    saved.value = { format: 'png', maxWidth: 800, quality: 85 }
-
-    const wrapper = await mountSection()
-
-    expect((wrapper.get('[data-testid="storage-plan-quality-input"]')
-      .element as HTMLInputElement).disabled).toBe(true)
-    expect(wrapper.get('[data-testid="storage-plan-quality-value"]').text())
-      .toBe('Lossless')
-  })
-
-  it('hides width and quality when transforms are off', async () => {
-    saved.value = { format: 'original', maxWidth: 800, quality: 85 }
-
-    const wrapper = await mountSection()
-
-    expect(wrapper.find('[data-testid="storage-plan-width"]').exists())
-      .toBe(false)
-    expect(wrapper.find('[data-testid="storage-plan-quality"]').exists())
-      .toBe(false)
+    expect(setImageUploadPreferences).toHaveBeenCalledWith({
+      format: 'webp',
+      maxWidth: 2400,
+      quality: 90,
+    })
   })
 })
