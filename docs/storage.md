@@ -155,7 +155,7 @@ WebP and JPEG only). Each change saves at once through
 
 `get_settings` (`settings:read`, since 3.2.0) returns a `storage` block:
 `usedBytes`, `totalBytes` and `categories` (`id`, `bytes`, `count`, with
-`skills` and `connectorImages` among them) and, since 5.6.0, a `plan` block
+`skills` and `connectorImages` among them) and, since 5.7.0, a `plan` block
 (`tier`, the per-message limits, retention, the lifetime transforms and
 `sharedTransformsLeftThisMonth`). `delete_connector_images`
 (`data:delete`, since 5.2.0) deletes the connector images. See
