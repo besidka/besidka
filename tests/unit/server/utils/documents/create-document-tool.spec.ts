@@ -186,6 +186,15 @@ describe('create_document tool', () => {
       }
     })
 
+    it('names docx as the default only when docx is offered', () => {
+      expect(buildDocumentToolDescription(DOCUMENT_FORMATS)).toContain(
+        'When they name none, a text document',
+      )
+      expect(buildDocumentToolDescription(['pdf'])).not.toContain(
+        'When they name none',
+      )
+    })
+
     it('tells the model that a new version is how it edits', () => {
       const description = buildDocumentToolDescription(['docx'])
 
@@ -569,11 +578,11 @@ describe('create_document tool', () => {
       expect(await countDocuments()).toBe(0)
     })
 
-    it('refuses a file that is not a PNG or JPEG image', async () => {
+    it('refuses a file that is not a PNG, JPEG or WebP image', async () => {
       const pdfFile = await seedFile(userId, 'application/pdf', 'a.pdf')
-      const webp = await seedFile(userId, 'image/webp', 'a.webp')
+      const gif = await seedFile(userId, 'image/gif', 'a.gif')
 
-      for (const fileId of [pdfFile, webp, 'not-a-file-id', 'pub-99999']) {
+      for (const fileId of [pdfFile, gif, 'not-a-file-id', 'pub-99999']) {
         await expect(createTool().execute(createImageSpec(fileId), {}))
           .rejects.toMatchObject({
             code: DOCUMENT_TOOL_ERROR_CODES.unknownImage,
@@ -581,6 +590,13 @@ describe('create_document tool', () => {
       }
 
       expect(await countDocuments()).toBe(0)
+    })
+
+    it('accepts a WebP image, which the render converts', async () => {
+      const webp = await seedFile(userId, 'image/webp', 'a.webp')
+
+      await expect(createTool().execute(createImageSpec(webp), {}))
+        .resolves.toMatchObject({ documentId: expect.any(String) })
     })
 
     describe('images that hold Google content', () => {

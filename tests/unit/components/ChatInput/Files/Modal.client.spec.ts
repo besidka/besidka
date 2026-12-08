@@ -478,6 +478,7 @@ describe('ChatInput/Files/Modal.client', () => {
           title: 'Plan',
           viewUrl: '/files/plan-1.docx',
           downloadUrl: '/files/plan-1.docx?download=1',
+          driveStorageKey: 'plan-1.docx',
         })
       })
 

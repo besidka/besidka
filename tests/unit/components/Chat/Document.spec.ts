@@ -262,6 +262,7 @@ describe('ChatDocument', () => {
           storageKey: 'key',
           variant: 'button',
           fileName: 'Quarterly plan',
+          convertFormat: 'docx',
         })
       })
 

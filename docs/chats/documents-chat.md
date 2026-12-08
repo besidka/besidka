@@ -16,7 +16,9 @@ Renderer Worker: `docs/chats/documents-renderer-worker.md`.
    the model supports tool calling and no forced `toolChoice`, exclusive
    native search or `image_generation` is requested.
 2. `execute` (`server/utils/documents/create-document-tool.ts`) validates the
-   spec, resolves image `fileId`s to the user's own PNG and JPEG files, writes
+   spec, resolves image `fileId`s to the user's own PNG, JPEG and WebP files
+   (WebP and oversized images are converted at render time, see "Image
+   conversion" below), writes
    the spec to R2 (`documents/<userId>/<documentId>/spec.v<n>.json`), inserts a
    `documents` row with `status: 'spec_ready'` and returns
    `{ documentId, format, title, specVersion, stats }`. At most three calls per
@@ -41,6 +43,36 @@ Renderer Worker: `docs/chats/documents-renderer-worker.md`.
    once; 413, 429 and 507 do not, because the server would fail the same way.
 6. The card polls `GET /api/v1/documents/:id` every 3 s while `rendering`
    and stops after 120 s with a Try again button.
+
+## Images and the choice of tool (BES-527)
+
+The model can only name an image by its file id. An owned PNG, JPEG or WebP the
+user attached carries a model-bound "Attached image ... (file_id: ...)" line
+after it, and images made in the chat are named in the "Files made in this
+reply" line (last 20 replies that made files); see
+`docs/chats/model-switch-context.md`, "The whitelist sanitizer". Before this,
+the description promised attached-image ids the model never received, and a
+request to put an attached photo in a document failed. WebP is handled by
+BES-525.
+
+The tool description tells the model that `create_document` makes new files
+with text, tables, lists, images and formulas on any model, so it is preferred
+for a new document and a new spreadsheet or PDF never "needs Run code". The
+Run code instruction (`CODE_EXECUTION_INSTRUCTION`) says the same from the
+other side: code is for charts, editing an attached file or exact formatting.
+
+## Default format (BES-529)
+
+The same request gave a PDF in one chat and a DOCX in another, and the model
+never asked. When docx is enabled, the description now carries one rule
+(`DEFAULT_FORMAT_RULE`): use the format the user names; otherwise a text
+document, with or without images, is docx, a table of data is xlsx and slides
+are pptx. PDF only when the user asks for one or says the document is final
+(to print, sign or send unchanged). The model does not ask and names the
+format in its reply. DOCX is the default because it can be edited outside
+Besidka; every format, PDF included, can still get a new version through
+`read_document` and `create_document` with `revisionOf`. There is no user
+setting for a preferred format yet.
 
 ## Versions (BES-526)
 
@@ -209,9 +241,19 @@ All / Images / Documents filter (`kind` query on `GET /api/v1/files`) and
 disables files the current model cannot take (existing image and PDF
 checks only; there is no helper for Office input yet).
 
-"Open in Google" is G-5 and is not built: the card has an `extraActions`
-slot and the preview a `header-actions` slot for it. There is no
-`google.drive` flag yet and none was added.
+The outline preview shows the document's images (BES-529).
+`GET /api/v1/documents/<id>/images` reads the stored spec and maps each image
+`fileId` to `/files/<storageKey>`, with the same ownership and Google rule as
+a render (`resolveOwnedImageFiles`, marked files only for a marked document);
+a file that is gone is left out. The preview fetches it only when the spec
+has an image and provides the map (`provideDocumentImageUrls`) to
+`ChatDocumentImage`, which falls back to the "Image: alt" placeholder without
+a URL or when the image fails to load.
+
+The preview header repeats the card's Save to Google Drive button
+(`ChatSaveToGoogleDrive`, `variant="button"`) once the file exists: the card
+passes its file key, and a preview opened without one takes it from the
+document status. The preview still has a `header-actions` slot.
 
 The card trusts the server, not the client feature payload: a stale
 `useFeature('documents')` (grant added after page load) no longer turns a
@@ -258,3 +300,40 @@ config starts the renderer as a third web server. Specs are registered in
 Snyk scan, the e2e spec `tests/e2e/chat/create-document.spec.ts` in CI,
 iOS Safari and PWA, the PDF iframe in a real browser viewer, production
 `DOC_RENDERER` CPU, the preview-database migration.
+
+## Image conversion (BES-525)
+
+The renderer embeds only PNG and JPEG, but uploads with image transforms,
+generated images and many connector images are WebP. A spec with image blocks
+is always rendered on the server (`document-flow.ts` skips the client Worker),
+so the conversion lives in one place, `loadDocumentImageAssets`
+(`server/utils/documents/images.ts`), which both the chat render route and MCP
+`create_document` use:
+
+- A PNG or JPEG within the renderer limits (5 MB, 10 megapixels, 16384 px a
+  side, read from the header with `@besidka/doc-renderer/image-size`) goes as
+  it is.
+- Anything else (WebP, or a larger PNG or JPEG, up to a 20 MB source) goes
+  through `convertImageForDocument` (`convert-image.ts`): the Images binding
+  scales it down to fit 3000 x 3000 and outputs PNG (JPEG for a JPEG source),
+  and retries as JPEG at quality 85 on a white background when the PNG is
+  still over 5 MB. `anim: false` keeps the first frame of an animated WebP.
+- Each binding call takes one slot of the global monthly transform pool
+  (`reserveGlobalTransformSlot`), the guard on Cloudflare Images spend, and
+  gives it back when the call throws. The user's lifetime transform slots are
+  not used. The pool is only 1000 transforms a month for the whole site, so
+  each user is capped at 20 transforms a day and 100 a month, counting
+  transforms, not images (a PNG fallback is two, and a transform whose result
+  is unusable still counts). The counters live in KV
+  (`documents-image-transforms:<userId>:<YYYY-MM-DD>` and `:<YYYY-MM>`, two
+  reads and two writes per render, not atomic; the pool is the hard cap).
+  With one transform left, a PNG that needs the JPEG fallback fails instead
+  of taking a second.
+- A conversion that cannot run fails the render as
+  `image_conversion_unavailable` (pool or a per-user cap spent, binding error,
+  still too large); the card says so. The 20 MB total is checked after
+  conversion and still fails as `asset_invalid`.
+- Nothing converted is stored, and only counts are logged
+  (`attributes.documents.images`), never file ids. The Privacy Policy says so
+  under Documents, "Where a document is made".
+

@@ -59,7 +59,7 @@ const storagePolicyRowColumns = {
   imageTransformUsedTotal: true,
 } as const
 
-interface TransformSlotReservation {
+export interface TransformSlotReservation {
   reserved: boolean
   used: number
   limit: number | null
@@ -676,7 +676,7 @@ async function releaseUserTransformSlot(userId: number): Promise<void> {
     .run()
 }
 
-async function reserveGlobalTransformSlot(
+export async function reserveGlobalTransformSlot(
 ): Promise<TransformSlotReservation> {
   const db = useDb()
   const monthKey = getCurrentMonthKey()
@@ -734,7 +734,7 @@ async function reserveGlobalTransformSlot(
   }
 }
 
-async function releaseGlobalTransformSlot(): Promise<void> {
+export async function releaseGlobalTransformSlot(): Promise<void> {
   const monthKey = getCurrentMonthKey()
   const limit = getGlobalMonthlyTransformLimit()
 

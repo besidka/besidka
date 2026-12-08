@@ -8,14 +8,15 @@ import ChatDocumentPreview from '../../../../app/components/Chat/DocumentPreview
 enableAutoUnmount(afterEach)
 
 const state = vi.hoisted(() => ({
+  versions: { value: null as unknown },
+  openPreview: vi.fn(),
   spec: { value: null as unknown },
   specStatus: { value: 'success' as string },
   specError: { value: null as unknown },
   statusData: { value: null as unknown },
   statusRequest: { value: 'success' as string },
   statusError: { value: null as unknown },
-  versions: { value: null as unknown },
-  openPreview: vi.fn(),
+  images: { value: null as unknown },
   requests: [] as string[],
   refreshSpec: vi.fn(),
   refreshStatus: vi.fn(),
@@ -26,6 +27,15 @@ mockNuxtImport('useLazyFetch', () => {
     const resolved = url()
 
     state.requests.push(resolved)
+
+    if (resolved.endsWith('/images')) {
+      return {
+        data: { get value() {
+          return state.images.value
+        } },
+        execute: vi.fn(),
+      }
+    }
 
     if (resolved.endsWith('/versions')) {
       return {
@@ -177,6 +187,7 @@ beforeEach(() => {
   state.statusData.value = null
   state.statusRequest.value = 'success'
   state.statusError.value = null
+  state.images.value = null
   state.versions.value = null
   state.openPreview.mockReset()
   state.requests.length = 0
@@ -502,6 +513,80 @@ describe('ChatDocumentPreview', () => {
 
       expect(wrapper.get(testId('document-sheet-table')).classes())
         .toEqual(expect.arrayContaining(['max-w-full', 'overflow-auto']))
+    })
+  })
+
+  describe('images and Google Drive', () => {
+    const IMAGE_SPEC = {
+      specVersion: 1,
+      format: 'docx',
+      title: 'Plan',
+      blocks: [
+        { type: 'image', fileId: 'img_1', alt: 'Coffee machine' },
+        { type: 'image', fileId: 'img_2', alt: 'Missing picture' },
+      ],
+    }
+
+    function mountWithStubs(props: Record<string, unknown>) {
+      return mountSuspended(ChatDocumentPreview, {
+        props: { documentId: 'doc_1', title: 'Plan', ...props },
+        global: {
+          stubs: { ChatSaveToGoogleDrive: true },
+        },
+      })
+    }
+
+    it('shows a resolved image and keeps the placeholder for the rest',
+      async () => {
+        state.spec.value = IMAGE_SPEC
+        state.images.value = { images: { img_1: '/files/picture.png' } }
+
+        const wrapper = await mountWithStubs({ format: 'docx' })
+        const images = wrapper.findAll(testId('document-image'))
+
+        expect(state.requests).toContain('/api/v1/documents/doc_1/images')
+        expect(images).toHaveLength(1)
+        expect(images[0]!.attributes('src')).toBe('/files/picture.png')
+        expect(images[0]!.attributes('alt')).toBe('Coffee machine')
+        expect(wrapper.text()).toContain('Image: Missing picture')
+      })
+
+    it('offers Save to Google Drive with the passed file key', async () => {
+      state.spec.value = DOCX_SPEC
+
+      const wrapper = await mountWithStubs({
+        format: 'docx',
+        driveStorageKey: 'key-1',
+      })
+      const action = wrapper.findComponent({ name: 'ChatSaveToGoogleDrive' })
+
+      expect(action.exists()).toBe(true)
+      expect(action.props()).toMatchObject({
+        storageKey: 'key-1',
+        variant: 'button',
+        fileName: 'Plan',
+        convertFormat: 'docx',
+      })
+    })
+
+    it('takes the Drive file key from the status of a ready row', async () => {
+      state.statusData.value = {
+        file: { id: 'f9', name: 'x.pdf', size: 1, type: 'a', storageKey: 'k9' },
+      }
+
+      const wrapper = await mountWithStubs({ format: 'pdf' })
+
+      const action = wrapper.findComponent({ name: 'ChatSaveToGoogleDrive' })
+
+      expect(action.props('storageKey')).toBe('k9')
+      expect(action.props('convertFormat')).toBeNull()
+    })
+
+    it('shows no Drive button before the file exists', async () => {
+      const wrapper = await mountWithStubs({ format: 'pdf' })
+
+      expect(wrapper.findComponent({ name: 'ChatSaveToGoogleDrive' })
+        .exists()).toBe(false)
     })
   })
 

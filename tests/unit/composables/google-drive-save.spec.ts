@@ -7,12 +7,14 @@ import { useGoogleDriveSave } from '../../../app/composables/google-drive-save'
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   error: vi.fn(),
+  info: vi.fn(),
   ensureSendConsent: vi.fn(),
   featureActive: null as unknown as { value: { active: boolean } },
 }))
 
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useErrorMessage', () => mocks.error)
+mockNuxtImport('useInfoMessage', () => mocks.info)
 mockNuxtImport('useLegalConsent', () => () => ({
   ensureSendConsent: mocks.ensureSendConsent,
 }))
@@ -163,6 +165,49 @@ describe('useGoogleDriveSave', () => {
       expect(subject.getSaved(KEY)).toEqual(saved)
       expect(subject.getSaved('other.md')).toBeNull()
     })
+
+    it('asks for a conversion and remembers that the copy is converted',
+      async () => {
+        mocks.fetch.mockResolvedValueOnce({ connection: null })
+        mocks.fetch.mockResolvedValueOnce({
+          status: 'saved',
+          link: LINK,
+          driveFileId: 'drive-2',
+          converted: true,
+        })
+
+        const subject = useGoogleDriveSave()
+        const saved = await subject.save(KEY, { convert: true })
+
+        expect(mocks.fetch).toHaveBeenCalledWith(
+          '/api/v1/google/drive/saved-files',
+          { method: 'POST', body: { storageKey: KEY, convert: true } },
+        )
+        expect(saved).toEqual({
+          link: LINK,
+          driveFileId: 'drive-2',
+          isConverted: true,
+        })
+      })
+
+    it('explains that a file saved before opens its earlier copy',
+      async () => {
+        mocks.info.mockReset()
+        mocks.fetch.mockResolvedValueOnce({ connection: null })
+        mocks.fetch.mockResolvedValueOnce({
+          status: 'already_saved',
+          link: LINK,
+          driveFileId: 'drive-1',
+          converted: false,
+        })
+
+        await useGoogleDriveSave().save(KEY, { convert: true })
+
+        expect(mocks.info).toHaveBeenCalledWith(
+          'Already in Google Drive',
+          expect.stringContaining('saved to Google Drive before'),
+        )
+      })
 
     it('does nothing when the user declines the consent', async () => {
       mocks.ensureSendConsent.mockResolvedValueOnce(false)

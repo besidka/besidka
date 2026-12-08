@@ -115,7 +115,12 @@ export const FORMAT_RULES: Record<DocumentFormat, string> = {
     + 'plain functions such as SUM, AVERAGE, MIN, MAX, COUNT, ROUND, IF, '
     + 'VLOOKUP, no other workbooks and no 3D ranges. A row may be '
     + 'shorter than the columns. Sheet names: at most 31 characters, '
-    + 'unique, none of [ ] : * ? / \\, not "History".',
+    + 'unique, none of [ ] : * ? / \\, not "History". Optional look: '
+    + 'workbook font {"family":"Arial","size":10}; column width in '
+    + 'characters; sheet rowHeight in points; sheet rowStyles [{"rows":[1,'
+    + '88],"bold":true,"fill":"#F3F3F3","color?","italic?","height?"}] with '
+    + 'sheet row numbers (row 1 is the header). To match an attached '
+    + 'workbook, copy its Formatting line into these fields.',
 }
 
 export const BLOCKS_DESCRIPTION = 'Blocks for pdf and docx: {"type":"heading",'
@@ -160,6 +165,20 @@ function readFormat(value: unknown): unknown {
 }
 
 /**
+ * Which format a document gets when the user names none, so the same request
+ * never gives a PDF once and a DOCX the next time (BES-529). DOCX stays
+ * editable and saves as a PDF in any word processor; a PDF cannot go back.
+ */
+const DEFAULT_FORMAT_RULE = [
+  'Format: use the one the user names. When they name none, a text',
+  'document (with or without images) is docx, a table of data to work with',
+  'is xlsx and slides are pptx. Use pdf only when the user asks for a PDF',
+  'or says the document is final as it is (to print, sign or send',
+  'unchanged). Do not ask which format; pick by this rule and name the',
+  'format in your reply.',
+].join(' ')
+
+/**
  * The tool description for the formats the user may create. It carries the
  * rules the model most often breaks and one compact example per enabled
  * format, and stays well under the 1,500 token budget of the ticket.
@@ -180,14 +199,22 @@ export function buildDocumentToolDescription(
     'downloads the file from it, so never paste links, file ids or the',
     'content again: add one or two sentences. Call it at most',
     `${DOCUMENT_MAX_CALLS_PER_TURN} times per reply.`,
+    formats.includes('docx') ? DEFAULT_FORMAT_RULE : '',
     'Keep it concise: only what was asked, no filler. Write in the user\'s',
     'language (Cyrillic and Latin both work) and set `language` as a BCP 47',
     'tag such as "en" or "uk". Every spec has a format and a title of at',
     'most 200 characters; specVersion is optional and defaults to 1. Text',
     'is plain: no HTML or Markdown inside it, no control characters; use',
     'runs for bold, italic, underline, code and links. Links are https: or',
-    'mailto: only. Images only by the `fileId` of a PNG or JPEG file the user attached or that',
-    'was generated in this chat, at most 20; never URLs or data URIs.',
+    'mailto: only. Images only by the `fileId` of a PNG, JPEG or WebP file,',
+    'at most 20: take it from an "Attached image ... (file_id: ...)" line for',
+    'an image the user attached, or from a "Files made in this reply" line',
+    'for one made in this chat; never URLs or data URIs. WebP and very large',
+    'images are converted to PNG or JPEG automatically.',
+    'This tool makes new files with text, tables, lists, images and',
+    'formulas on any model, so prefer it for a new document and never tell',
+    'the user a new spreadsheet or PDF needs Run code. Run code, when it is',
+    'on, is for editing or reading an attached file, charts and data work.',
     'Optional `theme`: {"font"?:"sans"|"serif","accent"?:"neutral"|"blue"|'
     + '"green"|"orange"|"violet"}; both fields are optional and a missing one',
     'falls back to "sans" or "neutral".',
@@ -461,9 +488,9 @@ export function withSpecStats(
  * a `documents` row) and returns the document id and stats; the browser
  * renders the file afterwards. At most `DOCUMENT_MAX_CALLS_PER_TURN` calls
  * count per send: the counter is taken before the first `await`, so calls
- * that run in parallel cannot exceed it. Images must be PNG or JPEG files of
- * the user. Errors are thrown as tool errors with a message the model can
- * act on.
+ * that run in parallel cannot exceed it. Images must be PNG, JPEG or WebP
+ * files of the user; the render converts WebP. Errors are thrown as tool
+ * errors with a message the model can act on.
  */
 export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
   const enabledFormats = DOCUMENT_FORMATS.filter((format) => {
@@ -589,7 +616,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             reject(
               DOCUMENT_TOOL_ERROR_CODES.unknownImage,
               `Unknown image fileId: ${resolved.missingIds.join(', ')}. No `
-              + 'document was created. Use only ids of PNG or JPEG files '
+              + 'document was created. Use only ids of PNG, JPEG or WebP files '
               + 'the user attached or that were generated in this chat, or '
               + 'leave the image out.',
             )
