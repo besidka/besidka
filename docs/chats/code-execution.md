@@ -36,7 +36,11 @@ attached spreadsheet, exact math, a chart) used to fail until the user found
 the toggle. Now the model can ask for it with `request_run_code`
 (`server/utils/code-execution/run-code-request.ts`). New simple PDF, DOCX,
 PPTX and XLSX files still go through `create_document`; the tool description
-says so.
+says so. Editing a file the user attached (add a column, fix values, give it
+back) always goes through Run code, in any format, and the description tells
+the model never to rebuild it with `create_document` and never to claim it
+saved or edited a file no tool made: on a preview, Claude Haiku answered a
+CSV edit in text and said it had saved the file.
 
 When it is offered (`canOfferRunCodeRequest`): `code-execution` is active for
 the user (flag plus Labs opt-in) and `tool-approvals` is active, the model is

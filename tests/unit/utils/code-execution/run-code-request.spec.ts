@@ -97,6 +97,10 @@ describe('request_run_code tool', () => {
   it('tells the model to ask before giving back an edited attached file',
     () => {
       expect(RUN_CODE_REQUEST_TOOL_DESCRIPTION)
+        .toContain('always needs Run code')
+      expect(RUN_CODE_REQUEST_TOOL_DESCRIPTION)
+        .toContain('never rebuild the file with')
+      expect(RUN_CODE_REQUEST_TOOL_DESCRIPTION)
         .toContain('cannot change an attached file')
       expect(RUN_CODE_REQUEST_TOOL_DESCRIPTION)
         .toContain('never say you saved, edited or attached a file')
