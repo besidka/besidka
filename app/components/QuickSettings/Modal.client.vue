@@ -34,7 +34,7 @@
         </div>
         <div
           ref="body"
-          class="js-tools-content flex flex-col gap-0.5 min-h-0 overflow-y-auto overscroll-contain px-2 pb-[var(--sheet-bottom-padding)] md:pb-3 scroll-pt-2 scroll-pb-[var(--sheet-bottom-padding)]"
+          class="js-tools-content flex flex-col gap-0.5 min-h-0 overflow-y-auto overscroll-contain px-2 md:px-1.5 pb-[var(--sheet-bottom-padding)] md:pb-1.5 scroll-pt-2 scroll-pb-[var(--sheet-bottom-padding)]"
           data-testid="quick-settings-body"
         >
           <ChatInputToolsMenuSection

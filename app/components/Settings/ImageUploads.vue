@@ -1,7 +1,7 @@
 <template>
   <div
-    class="grid gap-2"
-    :class="{ 'px-2 pb-1.5': inset }"
+    class="grid"
+    :class="inset ? 'gap-1.5 px-2 pt-1 pb-1.5' : 'gap-2'"
     data-testid="image-upload-settings"
   >
     <ChatInputToolsMenuSegmented
@@ -13,7 +13,7 @@
       @update:model-value="onSelectPreset"
     />
     <p
-      class="text-xs leading-4 text-base-content/70"
+      class="text-xs leading-4 text-base-content/60"
       aria-live="polite"
       data-testid="image-upload-summary"
     >
@@ -116,7 +116,8 @@
       </div>
     </ChatInputToolsMenuReveal>
     <p
-      class="min-h-4 text-xs leading-4 text-base-content/60"
+      class="text-xs leading-4 text-base-content/60"
+      :class="{ 'sr-only': !status }"
       role="status"
       data-testid="image-upload-status"
     >

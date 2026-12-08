@@ -23,11 +23,12 @@ mockNuxtImport('useUserSetting', () => {
   })
 })
 
-async function mountSettings(canTransform = true) {
+async function mountSettings(canTransform = true, inset = false) {
   const wrapper = await mountSuspended(ImageUploads, {
     props: {
       preferences: saved.value,
       canTransform,
+      inset,
     },
   })
 
@@ -57,6 +58,20 @@ describe('Settings/ImageUploads', () => {
     expect(wrapper.get('[data-testid="image-upload-custom"]')
       .element.closest('[data-open]')?.getAttribute('data-open'))
       .toBe('false')
+  })
+
+  it('spaces the inset picker like the tools menu sections', async () => {
+    const wrapper = await mountSettings(true, true)
+    const root = wrapper.get('[data-testid="image-upload-settings"]')
+
+    expect(root.classes()).toEqual(expect.arrayContaining([
+      'gap-1.5',
+      'px-2',
+      'pt-1',
+      'pb-1.5',
+    ]))
+    expect(wrapper.get('[data-testid="image-upload-status"]').classes())
+      .toContain('sr-only')
   })
 
   it('saves all three values of a preset at once', async () => {
