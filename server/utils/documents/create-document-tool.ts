@@ -558,7 +558,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
   const pendingByInput = new Map<string, Promise<DocumentToolOutput>>()
 
   /**
-   * A model sometimes sends the very same call twice in one reply (BES-540).
+   * A model sometimes sends the very same call twice in one reply (BES-546).
    * An identical input returns the first call's result, so the user gets one
    * document and the call does not count against the turn limit. A failed
    * call is forgotten, so the model can retry it.

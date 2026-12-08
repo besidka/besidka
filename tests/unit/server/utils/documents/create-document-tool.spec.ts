@@ -563,7 +563,7 @@ describe('create_document tool', () => {
       await expect(createTool().execute(PDF_SPEC, {})).resolves.toBeDefined()
     })
 
-    it('makes one document for the same call sent twice (BES-540)', async () => {
+    it('makes one document for the same call sent twice (BES-546)', async () => {
       const documentTool = createTool()
       const first = await documentTool.execute(PDF_SPEC, {})
       const second = await documentTool.execute({ ...PDF_SPEC }, {})
