@@ -247,6 +247,13 @@ const featureList = [
     optIn: 'required',
     available: true,
   }),
+  internalFeature({
+    key: 'google.docs-edit',
+    title: 'Edit Google Docs in place',
+    description: 'Suggest changes in, or replace the content of, a Google '
+      + 'Doc you picked and own, that is not shared with anyone.',
+    parent: 'google.drive',
+  }),
   releasedFeature({
     key: 'google.byo',
     title: 'Your own Google client',

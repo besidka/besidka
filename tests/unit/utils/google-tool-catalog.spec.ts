@@ -71,6 +71,7 @@ async function buildAllTools(): Promise<GoogleSendTools[]> {
     await buildGoogleDriveTools({
       ...stubStores,
       event: { context: {} } as never,
+      docsEditActive: true,
     }),
     await buildGoogleByoTools({
       ...stubStores,
@@ -212,6 +213,8 @@ describe('google tool catalog', () => {
         google__drive_list_picked: GOOGLE_TOOL_APPROVAL_LABELS.needsApproval,
         google__drive_read_file: GOOGLE_TOOL_APPROVAL_LABELS.needsApproval,
         google__drive_save_file: GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
+        google__docs_edit: GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
+        google__docs_replace: GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
         google__drive_search: GOOGLE_TOOL_APPROVAL_LABELS.needsApproval,
         google__drive_read_found_file:
           GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
@@ -336,6 +339,8 @@ describe('google tool catalog', () => {
         google__drive_list_picked: null,
         google__drive_read_file: null,
         google__drive_save_file: null,
+        google__docs_edit: null,
+        google__docs_replace: null,
         google__drive_search: 'Always allow lets the model read this '
           + 'without asking, including text written by other people.',
         google__drive_read_found_file: 'Always allow lets the model open the '

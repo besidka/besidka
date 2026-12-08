@@ -43,6 +43,7 @@ import {
 import type { DriveSaveTarget } from '~~/server/utils/google/drive-save'
 import { catalogGoogleToolClients } from '~~/server/utils/google/tool-client'
 import type { GoogleToolClients } from '~~/server/utils/google/tool-client'
+import { buildGoogleDocsTools } from '~~/server/utils/google/docs-tools'
 import { createGoogleSendGuard } from '~~/server/utils/google/send-guard'
 import type { GoogleSendGuard } from '~~/server/utils/google/send-guard'
 import { markGoogleToolFailure } from '~~/server/utils/google/tool-call-log'
@@ -182,6 +183,7 @@ export interface GoogleDriveToolsInput {
   priorCalls?: number
   guard?: GoogleSendGuard
   clients?: GoogleToolClients
+  docsEditActive?: boolean
   logger: LoggerLike
 }
 
@@ -587,8 +589,8 @@ export async function buildGoogleDriveTools(
       'write',
     ),
   }
-  const { serialized, consumeCall } = input.guard
-    ?? createGoogleSendGuard({ priorCalls, logger })
+  const guard = input.guard ?? createGoogleSendGuard({ priorCalls, logger })
+  const { serialized, consumeCall } = guard
 
   const listTool = withFollowUpTurn(tool({
     description: LIST_DESCRIPTION,
@@ -833,16 +835,22 @@ export async function buildGoogleDriveTools(
     },
   )
 
+  const docs = input.docsEditActive
+    ? await buildGoogleDocsTools({ db, kv, userId, guard, clients, logger })
+    : null
+
   return {
     tools: {
       [GOOGLE_DRIVE_LIST_TOOL_NAME]: listTool,
       [GOOGLE_DRIVE_READ_TOOL_NAME]: readTool,
       [GOOGLE_DRIVE_SAVE_TOOL_NAME]: saveTool,
+      ...docs?.tools,
     },
     entries: new Map([
       [GOOGLE_DRIVE_LIST_TOOL_NAME, listEntry],
       [GOOGLE_DRIVE_READ_TOOL_NAME, readFileEntry],
       [GOOGLE_DRIVE_SAVE_TOOL_NAME, saveEntry],
+      ...(docs?.entries ?? []),
     ]),
   }
 }

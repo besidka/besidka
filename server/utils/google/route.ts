@@ -256,6 +256,20 @@ export async function isGoogleFeatureActive(
   }
 }
 
+/**
+ * Whether the in-place Google Docs tools (BES-538) are on for this user:
+ * `google.docs-edit`, a child of `google.drive`.
+ */
+export async function isGoogleDocsEditFeatureActive(
+  event: RequestEvent,
+): Promise<boolean> {
+  try {
+    return (await evaluateFeatureForEvent(event, 'google.docs-edit')).active
+  } catch {
+    return false
+  }
+}
+
 export async function isConnectorsFeatureActive(
   event: RequestEvent,
 ): Promise<boolean> {

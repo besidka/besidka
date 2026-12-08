@@ -349,6 +349,7 @@ export async function buildGoogleSendToolCandidates(input: {
   byoActive?: boolean
   gmailActive?: boolean
   calendarActive?: boolean
+  docsEditActive?: boolean
   servicesOff?: readonly GoogleService[]
   featureState?: GoogleByoFeatureState
   priorParts?: readonly unknown[]
@@ -417,6 +418,7 @@ export async function buildGoogleSendToolCandidates(input: {
         chatGrantHashes: await readChatGrantHashes(),
         guard,
         clients,
+        docsEditActive: input.docsEditActive === true,
         logger: input.logger,
       })
     } else {

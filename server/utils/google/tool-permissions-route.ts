@@ -17,6 +17,7 @@ import { checkGoogleByoAccess } from '~~/server/utils/google/byo-access'
 import type { GoogleByoAccessVerdict } from '~~/server/utils/google/byo-access'
 import {
   GOOGLE_FEATURE_FLAG,
+  isGoogleDocsEditFeatureActive,
   isGoogleFeatureActive,
   requireGoogleAccess,
 } from '~~/server/utils/google/route'
@@ -44,7 +45,8 @@ export interface ReachableGoogleTools {
 
 /**
  * The catalog tools this user may reach, by the same flags that offer them
- * in a chat: the Drive tools of Besidka's client need `google.drive` active,
+ * in a chat: the Drive tools of Besidka's client need `google.drive` active
+ * (and `google.docs-edit` for the in-place Google Docs tools),
  * every tool of the user's own client needs the `google.byo` gate
  * (and `google.gmail` or `google.calendar` for those services).
  * A user who reaches none gets the 404 of an unavailable feature, so a
@@ -61,6 +63,10 @@ export async function listReachableGoogleTools(
 
   if (await isGoogleFeatureActive(event)) {
     reachableFlags.add(GOOGLE_FEATURE_FLAG)
+
+    if (await isGoogleDocsEditFeatureActive(event)) {
+      reachableFlags.add('google.docs-edit')
+    }
   }
 
   const db = useDb()
