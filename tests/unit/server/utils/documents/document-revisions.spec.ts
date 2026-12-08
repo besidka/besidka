@@ -371,6 +371,51 @@ describe('document versions', () => {
     })
   })
 
+  it('lists a document a branch shows, and the branch\'s own version',
+    async () => {
+      const parent = await create(PDF_SPEC, otherChatId)
+
+      await testDb.db.insert(schema.messages).values({
+        chatId,
+        role: 'assistant',
+        parts: [{
+          type: DOCUMENT_DATA_PART_TYPE,
+          data: {
+            documentId: parent.documentId,
+            format: 'pdf',
+            title: 'Trip plan',
+            specVersion: 1,
+            status: 'ready',
+          },
+        }],
+      } as typeof schema.messages.$inferInsert)
+
+      const shown = await buildDocumentsContextLine(testDb.db, {
+        userId,
+        chatId,
+      })
+
+      expect(shown).toContain(parent.documentId)
+
+      const inBranch = await create({
+        ...withText('Branch edit'),
+        revisionOf: parent.documentId,
+      })
+      const listed = await listChatDocuments(testDb.db, {
+        userId,
+        chatId,
+        limit: 10,
+      })
+
+      expect(listed.map(document => document.id))
+        .toEqual([inBranch.documentId])
+      expect(await listChatDocuments(testDb.db, {
+        userId,
+        chatId: otherChatId,
+        limit: 10,
+      })).toEqual([expect.objectContaining({ id: parent.documentId })])
+    })
+
   it('lists only the newest version of each document', async () => {
     const first = await create(PDF_SPEC)
     const second = await create({

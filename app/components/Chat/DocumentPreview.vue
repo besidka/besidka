@@ -18,23 +18,6 @@
         >
           {{ title }}
         </h3>
-        <select
-          v-if="versionOptions.length"
-          class="select select-sm w-auto"
-          aria-label="Version"
-          data-testid="document-preview-version-select"
-          :value="documentId"
-          :disabled="versionOptions.length < 2"
-          @change="onVersionChange"
-        >
-          <option
-            v-for="version in versionOptions"
-            :key="version.id"
-            :value="version.id"
-          >
-            v{{ version.revision }}
-          </option>
-        </select>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <a
@@ -73,6 +56,24 @@
           <span class="sr-only">(opens in a new tab)</span>
         </a>
         <slot name="header-actions" />
+        <span class="grow" />
+        <select
+          v-if="versionOptions.length"
+          class="select select-sm w-auto"
+          aria-label="Version"
+          data-testid="document-preview-version-select"
+          :value="documentId"
+          :disabled="versionOptions.length < 2"
+          @change="onVersionChange"
+        >
+          <option
+            v-for="version in versionOptions"
+            :key="version.id"
+            :value="version.id"
+          >
+            v{{ version.revision }}
+          </option>
+        </select>
       </div>
     </header>
     <p

@@ -1,7 +1,10 @@
 import { and, desc, eq, or, sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { DOCUMENT_DATA_PART_TYPE } from '#shared/utils/documents'
-import { getOwnedDocument } from '~~/server/utils/documents/store'
+import {
+  getDocumentIdsShownInChat,
+  getOwnedDocument,
+} from '~~/server/utils/documents/store'
 import type { DocumentRow } from '~~/server/utils/documents/store'
 
 type DbClient = ReturnType<typeof useDb>
@@ -28,29 +31,6 @@ function isRootOrVersionOf(rootDocumentId: string) {
     eq(schema.documents.id, rootDocumentId),
     eq(schema.documents.rootDocumentId, rootDocumentId),
   )
-}
-
-/**
- * The ids of the documents that persisted messages of a chat show in a
- * `data-document` part. The ids are compared in code: `documents.id` is
- * stored as a number (`publicId`) and the part holds the public string.
- */
-async function getDocumentIdsShownInChat(
-  db: DbClient,
-  chatId: string,
-): Promise<Set<string>> {
-  const rows = await db.select({
-    documentId: sql<string | null>`json_extract(part.value, '$.data.documentId')`,
-  })
-    .from(sql`${schema.messages}, json_each(${schema.messages.parts}) as part`)
-    .where(and(
-      eq(schema.messages.chatId, chatId),
-      sql`json_extract(part.value, '$.type') = ${DOCUMENT_DATA_PART_TYPE}`,
-    ))
-
-  return new Set(rows.flatMap((row) => {
-    return typeof row.documentId === 'string' ? [row.documentId] : []
-  }))
 }
 
 /**

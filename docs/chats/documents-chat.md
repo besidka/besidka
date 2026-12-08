@@ -98,6 +98,19 @@ never saw the spec again).
   format, title, status, oldest first; owner only, not scoped to a chat,
   since it is the owner's own view). Only ready versions are offered;
   picking one opens it in the panel through `useDocumentPreview().open`.
+- **Memory after a read (deliberate):** a `read_document` result counts as
+  untrusted tool output (`isUntrustedToolResultPart` in
+  `server/utils/ai/tool-loop.ts` trusts only memory, artifact and
+  `create_document` results), so memory writes stay locked for the rest of
+  that request, as after any other read. A spec can carry text that came
+  from a web page, an email, a Drive file or a connector in an earlier turn,
+  and reading it back must not let that text steer a memory write. The user
+  can ask again in the next message.
+- **Context line in a branch:** `listChatDocuments` lists the documents made
+  in the chat and the ones its messages show (`getDocumentIdsShownInChat`,
+  moved to `store.ts`), newest shown version of each, so a branch can name
+  and version a document made before it was branched; the sanitizer drops
+  `data-document` parts, so without this the model never learned the id.
 - **Tool wording (BES-533):** the `create_document` and `read_document`
   descriptions say a new version is how a document is edited: on any
   requested change to a document made in the chat the model reads it and

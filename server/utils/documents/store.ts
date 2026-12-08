@@ -1,8 +1,9 @@
-import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, lt, or, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
 import {
+  DOCUMENT_DATA_PART_TYPE,
   DOCUMENT_ERROR_CODES,
   DOCUMENT_RENDER_LEASE_SECONDS,
 } from '#shared/utils/documents'
@@ -476,16 +477,48 @@ export function toDocumentStatusResponse(
 }
 
 /**
- * Newest documents of a chat, for the model context line and the context
- * panel. Only the owner's rows are returned, and only the newest version of
- * each document made in this chat, so ten versions of one document never
- * push the other documents out of the list.
+ * The ids of the documents that persisted messages of a chat show in a
+ * `data-document` part. The ids are compared in code: `documents.id` is
+ * stored as a number (`publicId`) and the part holds the public string.
+ */
+export async function getDocumentIdsShownInChat(
+  db: DbClient,
+  chatId: string,
+): Promise<Set<string>> {
+  const rows = await db.select({
+    documentId: sql<string | null>`json_extract(part.value, '$.data.documentId')`,
+  })
+    .from(sql`${schema.messages}, json_each(${schema.messages.parts}) as part`)
+    .where(and(
+      eq(schema.messages.chatId, chatId),
+      sql`json_extract(part.value, '$.type') = ${DOCUMENT_DATA_PART_TYPE}`,
+    ))
+
+  return new Set(rows.flatMap((row) => {
+    return typeof row.documentId === 'string' ? [row.documentId] : []
+  }))
+}
+
+/**
+ * Newest documents of a chat, for the model context line. Only the owner's
+ * rows, made in this chat or shown by one of its messages (a branch keeps
+ * the cards of the chat it came from, so the model can version them there),
+ * and only the newest of those versions of each document, so ten versions
+ * of one document never push the other documents out of the list.
  */
 export async function listChatDocuments(
   db: DbClient,
   input: { userId: number, chatId: string, limit: number },
 ): Promise<ChatDocumentSummary[]> {
-  return db.select({
+  const shownIds = [...await getDocumentIdsShownInChat(db, input.chatId)]
+    .filter(documentId => decodeDocumentId(documentId) !== null)
+  const scope = shownIds.length > 0
+    ? or(
+      eq(schema.documents.originChatId, input.chatId),
+      inArray(schema.documents.id, shownIds),
+    )
+    : eq(schema.documents.originChatId, input.chatId)
+  const rows = await db.select({
     id: schema.documents.id,
     format: schema.documents.format,
     title: schema.documents.title,
@@ -499,20 +532,20 @@ export async function listChatDocuments(
     revision: schema.documents.revision,
   })
     .from(schema.documents)
-    .where(and(
-      eq(schema.documents.userId, input.userId),
-      eq(schema.documents.originChatId, input.chatId),
-      sql`not exists (
-        select 1 from documents as newer
-        where newer.user_id = documents.user_id
-          and newer.origin_chat_id = documents.origin_chat_id
-          and newer.root_document_id = coalesce(
-            documents.root_document_id,
-            documents.id
-          )
-          and coalesce(newer.revision, 1) > coalesce(documents.revision, 1)
-      )`,
-    ))
-    .orderBy(desc(schema.documents.createdAt), desc(schema.documents.id))
-    .limit(Math.max(input.limit, 1))
+    .where(and(eq(schema.documents.userId, input.userId), scope))
+  const newestByRoot = new Map<string, ChatDocumentSummary>()
+
+  for (const row of rows) {
+    const rootId = row.rootDocumentId ?? row.id
+    const current = newestByRoot.get(rootId)
+
+    if (!current || (row.revision ?? 1) > (current.revision ?? 1)) {
+      newestByRoot.set(rootId, row)
+    }
+  }
+
+  return [...newestByRoot.values()].sort((left, right) => {
+    return right.createdAt.getTime() - left.createdAt.getTime()
+      || right.id.localeCompare(left.id)
+  }).slice(0, Math.max(input.limit, 1))
 }
