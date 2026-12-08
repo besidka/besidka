@@ -138,8 +138,9 @@ export function buildMcpDocumentDescription(): string {
     `file at most ${DOCUMENT_MAX_FILE_BYTES / BYTES_PER_MEBIBYTE} MB, at most`,
     `${MCP_DOCUMENT_RENDER_MINUTE_LIMIT.max} documents a minute and`,
     `${MCP_DOCUMENT_RENDER_DAILY_LIMIT.max} a day. Images only by the`,
-    '`fileId` of a PNG or JPEG file already in your library (find ids with',
-    'list_files), at most 20, never URLs or data URIs. If you wrote the',
+    '`fileId` of a PNG, JPEG or WebP file already in your library (find ids',
+    'with list_files), at most 20, never URLs or data URIs; WebP and very',
+    'large images are converted to PNG or JPEG automatically. If you wrote the',
     'content with an AI model, set `aiGenerated` to true so the file is',
     'marked as AI-generated; otherwise it is marked only as created by a',
     'connected app. Pass `spec` as a JSON object, not a string: the',
@@ -318,8 +319,17 @@ function describeRenderFailure(
       return {
         status: 422,
         message: 'An image of the document is unusable. Use only the ids of '
-          + 'PNG or JPEG files in your library that are at most 5 MB each '
-          + '(20 MB in total). No document was created.',
+          + 'PNG, JPEG or WebP files in your library that are at most 20 MB '
+          + 'each, and at most 20 MB in total once converted. No document '
+          + 'was created.',
+      }
+    case 'image_conversion_unavailable':
+      return {
+        status: 422,
+        message: 'An image of the document could not be converted to PNG or '
+          + 'JPEG right now (the daily or monthly conversion limit is used '
+          + 'up, or the image is too large). No document was created. Leave '
+          + 'the image out, use a PNG or JPEG under 5 MB, or try later.',
       }
     case 'spec_version_unsupported':
       return {
@@ -476,7 +486,7 @@ async function assertOwnedImages(
   throw createRejectedError(
     422,
     `Unknown image fileId: ${resolved.missingIds.join(', ')}. No document `
-    + 'was created. Use only ids of PNG or JPEG image files in your own '
+    + 'was created. Use only ids of PNG, JPEG or WebP image files in your own '
     + 'library (find them with list_files), or leave the image out.',
   )
 }

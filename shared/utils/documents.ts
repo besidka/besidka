@@ -85,6 +85,7 @@ export const DOCUMENT_ERROR_CODES = {
   specMissing: 'spec_missing',
   specExpired: 'spec_expired',
   quotaExceeded: 'quota_exceeded',
+  imageConversionUnavailable: 'image_conversion_unavailable',
 } as const
 
 export interface DocumentStats {

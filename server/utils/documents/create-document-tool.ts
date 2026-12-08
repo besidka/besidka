@@ -178,8 +178,9 @@ export function buildDocumentToolDescription(
     'most 200 characters; specVersion is optional and defaults to 1. Text',
     'is plain: no HTML or Markdown inside it, no control characters; use',
     'runs for bold, italic, underline, code and links. Links are https: or',
-    'mailto: only. Images only by the `fileId` of a PNG or JPEG file the user attached or that',
-    'was generated in this chat, at most 20; never URLs or data URIs.',
+    'mailto: only. Images only by the `fileId` of a PNG, JPEG or WebP file the user attached or',
+    'that was generated in this chat, at most 20; never URLs or data URIs.',
+    'WebP and very large images are converted to PNG or JPEG automatically.',
     'Optional `theme`: {"font"?:"sans"|"serif","accent"?:"neutral"|"blue"|'
     + '"green"|"orange"|"violet"}; both fields are optional and a missing one',
     'falls back to "sans" or "neutral".',
@@ -417,9 +418,9 @@ export function withSpecStats(
  * a `documents` row) and returns the document id and stats; the browser
  * renders the file afterwards. At most `DOCUMENT_MAX_CALLS_PER_TURN` calls
  * count per send: the counter is taken before the first `await`, so calls
- * that run in parallel cannot exceed it. Images must be PNG or JPEG files of
- * the user. Errors are thrown as tool errors with a message the model can
- * act on.
+ * that run in parallel cannot exceed it. Images must be PNG, JPEG or WebP
+ * files of the user; the render converts WebP. Errors are thrown as tool
+ * errors with a message the model can act on.
  */
 export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
   const enabledFormats = DOCUMENT_FORMATS.filter((format) => {
@@ -498,7 +499,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             reject(
               DOCUMENT_TOOL_ERROR_CODES.unknownImage,
               `Unknown image fileId: ${resolved.missingIds.join(', ')}. No `
-              + 'document was created. Use only ids of PNG or JPEG files '
+              + 'document was created. Use only ids of PNG, JPEG or WebP files '
               + 'the user attached or that were generated in this chat, or '
               + 'leave the image out.',
             )
