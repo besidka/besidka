@@ -65,13 +65,19 @@ describe('Settings/ImageUploads', () => {
     const root = wrapper.get('[data-testid="image-upload-settings"]')
 
     expect(root.classes()).toEqual(expect.arrayContaining([
-      'gap-1.5',
       'px-2',
       'pt-1',
       'pb-1.5',
     ]))
+    expect(root.classes().some((name) => {
+      return name.startsWith('gap-')
+    })).toBe(false)
+    expect(wrapper.get('[data-testid="image-upload-summary"]').classes())
+      .toContain('mt-1.5')
     expect(wrapper.get('[data-testid="image-upload-status"]').classes())
       .toContain('sr-only')
+    expect(wrapper.get('[data-testid="image-upload-custom"]').classes())
+      .toContain('pt-3')
   })
 
   it('saves all three values of a preset at once', async () => {

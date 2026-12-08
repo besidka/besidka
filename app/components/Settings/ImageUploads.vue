@@ -1,7 +1,7 @@
 <template>
   <div
-    class="grid"
-    :class="inset ? 'gap-1.5 px-2 pt-1 pb-1.5' : 'gap-2'"
+    class="flex flex-col"
+    :class="{ 'px-2 pt-1 pb-1.5': inset }"
     data-testid="image-upload-settings"
   >
     <ChatInputToolsMenuSegmented
@@ -14,6 +14,7 @@
     />
     <p
       class="text-xs leading-4 text-base-content/60"
+      :class="captionGap"
       aria-live="polite"
       data-testid="image-upload-summary"
     >
@@ -22,6 +23,7 @@
     <p
       v-if="!canTransform && preferences.format !== 'original'"
       class="text-xs leading-4 text-warning"
+      :class="captionGap"
       data-testid="image-upload-no-transforms"
     >
       No image transforms are left right now, so new images are kept as you
@@ -29,7 +31,7 @@
     </p>
     <ChatInputToolsMenuReveal :is-open="isCustom">
       <div
-        class="grid gap-3 pt-1"
+        class="grid gap-3 pt-3"
         data-testid="image-upload-custom"
       >
         <div class="grid gap-1.5">
@@ -117,7 +119,7 @@
     </ChatInputToolsMenuReveal>
     <p
       class="text-xs leading-4 text-base-content/60"
-      :class="{ 'sr-only': !status }"
+      :class="status ? captionGap : 'sr-only'"
       role="status"
       data-testid="image-upload-status"
     >
@@ -157,6 +159,10 @@ const props = defineProps<{
   disabled?: boolean
   inset?: boolean
 }>()
+
+const captionGap = computed<string>(() => {
+  return props.inset ? 'mt-1.5' : 'mt-2'
+})
 
 const PRESET_HINTS: Record<ImageUploadPreset, string> = {
   small: 'Smallest files. Best for photos; small text may be hard to read.',
