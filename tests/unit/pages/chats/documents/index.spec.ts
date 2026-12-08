@@ -349,6 +349,7 @@ describe('pages/chats/documents/index', () => {
       title: 'Quarterly report',
       viewUrl: '/files/quarterly-report.pdf',
       downloadUrl: '/files/quarterly-report.pdf?download=1',
+      driveStorageKey: 'quarterly-report.pdf',
     })
   })
 
