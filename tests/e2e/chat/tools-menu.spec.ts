@@ -212,7 +212,7 @@ test.describe('desktop', () => {
 test.describe('short desktop window', () => {
   test.use({ viewport: { width: 1280, height: 520 } })
 
-  test('the panel stays on screen and fades the rows it cannot show',
+  test('the panel stays on screen, opens at Add and fades the rows above',
     async ({ page }) => {
       await openNewChat(page)
       await page.locator(TOOLS_TRIGGER).click()
@@ -232,17 +232,17 @@ test.describe('short desktop window', () => {
         return scroll.evaluate((element) => {
           return getComputedStyle(element).maskImage
         })
-      }).toMatch(/rgba\(0, 0, 0, 0\) 100%\)$/)
+      }).toMatch(/^linear-gradient\(rgba\(0, 0, 0, 0\) 0px/)
 
       await scroll.evaluate((element) => {
-        element.scrollTop = element.scrollHeight
+        element.scrollTop = 0
       })
 
       await expect.poll(async () => {
         return scroll.evaluate((element) => {
           return getComputedStyle(element).maskImage
         })
-      }).toMatch(/^linear-gradient\(rgba\(0, 0, 0, 0\) 0px/)
+      }).toMatch(/rgba\(0, 0, 0, 0\) 100%\)$/)
     })
 })
 
