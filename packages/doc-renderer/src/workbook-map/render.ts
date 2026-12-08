@@ -27,6 +27,7 @@ import type {
   WorkbookMapSummary,
   WorkbookModel,
   WorkbookSheet,
+  WorkbookSheetFormatting,
 } from './types.ts'
 
 export const WORKBOOK_MAP_DEFAULTS: WorkbookMapOptions = {
@@ -492,6 +493,63 @@ function frozenText(sheet: WorkbookSheet): string | null {
   return parts.length > 0 ? `Frozen: ${parts.join(' and ')}.` : null
 }
 
+function rowsLabel(from: number, to: number): string {
+  return from === to ? `row ${from}` : `rows ${from}-${to}`
+}
+
+/**
+ * One line with what a copy of the sheet needs to look the same: the font,
+ * row heights in points, column widths in characters and the rows whose
+ * cells are all bold or share one fill.
+ */
+function formattingLine(
+  formatting: WorkbookSheetFormatting | undefined,
+): string | null {
+  if (!formatting) {
+    return null
+  }
+
+  const parts: string[] = []
+
+  if (formatting.font) {
+    parts.push(`font ${cleanLine(formatting.font, 60)}`)
+  }
+
+  if (formatting.defaultRowHeight !== undefined) {
+    parts.push(`default row height ${formatting.defaultRowHeight} pt`)
+  }
+
+  if (formatting.rowHeights.length > 0) {
+    parts.push(`row heights ${formatting.rowHeights.map((run) => {
+      return `${rowsLabel(run.from, run.to)} ${run.height} pt`
+    }).join(', ')}`)
+  }
+
+  if (formatting.columnWidths.length > 0) {
+    parts.push(`column widths in characters ${formatting.columnWidths.map((
+      entry,
+    ) => {
+      return `${columnLetters(entry.column + 1)} ${entry.width}`
+    }).join(', ')}`)
+  }
+
+  if (formatting.rowStyles.length > 0) {
+    const styles = formatting.rowStyles.map((style) => {
+      const looks = [
+        style.bold ? 'bold' : null,
+        style.fill ? `fill ${style.fill}` : null,
+      ].filter(Boolean).join(' and ')
+
+      return `${rowsLabel(style.from, style.to)} ${looks}`
+    })
+
+    parts.push(`styled rows ${styles.join(', ')}${
+      formatting.isRowStylesCut ? ' and more' : ''}`)
+  }
+
+  return parts.length > 0 ? `Formatting: ${parts.join('; ')}.` : null
+}
+
 function headingLines(
   sheet: WorkbookSheet,
   options: WorkbookMapOptions,
@@ -521,6 +579,12 @@ function headingLines(
 
   if (facts.length > 0) {
     lines.push(facts.join(' '))
+  }
+
+  const formatting = formattingLine(sheet.formatting)
+
+  if (formatting) {
+    lines.push(formatting)
   }
 
   const notRead = notReadLine(sheet.notRead)
