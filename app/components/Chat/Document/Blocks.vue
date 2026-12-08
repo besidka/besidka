@@ -80,19 +80,12 @@
         aria-label="Code"
         data-testid="document-block-code"
       ><code>{{ block.text }}</code></pre>
-      <p
+      <ChatDocumentImage
         v-else-if="block.type === 'image'"
-        class="flex items-center gap-2 rounded-box border border-dashed border-base-300 bg-base-100 p-3 text-xs text-base-content/70"
-        data-testid="document-block-image"
-      >
-        <Icon
-          name="lucide:image"
-          size="16"
-          class="shrink-0"
-          aria-hidden="true"
-        />
-        <span class="break-words">Image: {{ block.alt }}</span>
-      </p>
+        :file-id="block.fileId"
+        :alt="block.alt"
+        test-id="document-block-image"
+      />
       <hr
         v-else-if="block.type === 'pageBreak'"
         class="border-base-300"

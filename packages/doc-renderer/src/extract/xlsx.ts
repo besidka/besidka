@@ -16,6 +16,12 @@ import {
 } from './common.ts'
 import type { ExtractionOutput, OfficePackage } from './common.ts'
 import { BUILT_IN_FORMAT_CODES } from './xlsx-structure.ts'
+import {
+  readFormattingStart,
+  readRowHeight,
+  recordCellStyle,
+} from './xlsx-formatting.ts'
+import type { FormattingCollector, StyleFact } from './xlsx-formatting.ts'
 import { cellAddress, parseRange, rangeAddress } from '../workbook-map/address.ts'
 import {
   FORMULA_CHARACTERS_MAX,
@@ -54,6 +60,7 @@ interface Workbook {
 export interface CellFormats {
   serialFormats: Map<number, SerialFormat>
   formatCodes: Map<number, string>
+  styleFacts: Map<number, StyleFact>
 }
 
 type SerialFormat
@@ -82,6 +89,7 @@ export interface SheetCollector {
   frozenRows: number
   frozenColumns: number
   isFormulaLimit: boolean
+  formatting?: FormattingCollector
 }
 
 interface SheetRow {
@@ -474,21 +482,122 @@ export function readWorkbook(officePackage: OfficePackage): Workbook {
   }
 }
 
+const STYLE_TABLE_MAX = 4096
+const RGB_PATTERN = /^(?:[0-9A-Fa-f]{2})?([0-9A-Fa-f]{6})$/
+
+interface FontFact {
+  bold: boolean
+  font?: string
+}
+
+function isOn(value: string | undefined): boolean {
+  return value === undefined || (value !== '0' && value !== 'false')
+}
+
+/**
+ * Reads the `fonts` and `fills` tables of the styles part so a cell format
+ * can be told apart by its bold font, font name and size, and solid fill.
+ * Theme and indexed colors are not resolved: only an explicit RGB fill
+ * counts.
+ */
+class StyleTableReader {
+  private readonly fonts: FontFact[] = []
+  private readonly fills: (string | undefined)[] = []
+  private section: 'fonts' | 'fills' | null = null
+  private font: { name?: string, size?: string, bold: boolean } | null = null
+  private fill: { solid: boolean, color?: string } | null = null
+
+  read(event: XmlEvent): void {
+    if (event.type === 'start') {
+      this.readStart(event.name, event.attributes)
+    } else if (event.type === 'end') {
+      this.readEnd(event.name)
+    }
+  }
+
+  factOf(attributes: Record<string, string>): StyleFact {
+    const font = this.fonts[Number(attributes.fontId ?? 0)]
+    const fill = this.fills[Number(attributes.fillId ?? 0)]
+
+    return {
+      bold: font?.bold ?? false,
+      ...(font?.font ? { font: font.font } : {}),
+      ...(fill ? { fill } : {}),
+    }
+  }
+
+  private readStart(name: string, attributes: Record<string, string>): void {
+    if (name === 'fonts' || name === 'fills') {
+      this.section = name
+    } else if (this.section === 'fonts') {
+      if (name === 'font') {
+        this.font = { bold: false }
+      } else if (this.font && name === 'name') {
+        this.font.name = attributes.val
+      } else if (this.font && name === 'sz') {
+        this.font.size = attributes.val
+      } else if (this.font && name === 'b') {
+        this.font.bold = isOn(attributes.val)
+      }
+    } else if (this.section === 'fills') {
+      if (name === 'fill') {
+        this.fill = { solid: false }
+      } else if (this.fill && name === 'patternFill') {
+        this.fill.solid = attributes.patternType === 'solid'
+      } else if (this.fill && name === 'fgColor') {
+        const match = RGB_PATTERN.exec(attributes.rgb ?? '')
+
+        this.fill.color = match ? `#${match[1]?.toUpperCase()}` : undefined
+      }
+    }
+  }
+
+  private readEnd(name: string): void {
+    if (name === 'fonts' || name === 'fills') {
+      this.section = null
+    } else if (name === 'font' && this.font) {
+      if (this.fonts.length < STYLE_TABLE_MAX) {
+        const label = [this.font.name, this.font.size]
+          .filter(Boolean)
+          .join(' ')
+          .slice(0, 60)
+
+        this.fonts.push({
+          bold: this.font.bold,
+          ...(label ? { font: label } : {}),
+        })
+      }
+
+      this.font = null
+    } else if (name === 'fill' && this.fill) {
+      if (this.fills.length < STYLE_TABLE_MAX) {
+        this.fills.push(this.fill.solid ? this.fill.color : undefined)
+      }
+
+      this.fill = null
+    }
+  }
+}
+
 export function readCellFormats(
   officePackage: OfficePackage,
   partName: string,
 ): CellFormats {
   const serialFormats = new Map<number, SerialFormat>()
   const formatCodes = new Map<number, string>()
+  const styleFacts = new Map<number, StyleFact>()
   const entry = findEntry(officePackage, partName)
 
   if (!entry) {
-    return { serialFormats, formatCodes }
+    return { serialFormats, formatCodes, styleFacts }
   }
 
   scanPart(officePackage, entry, (events) => {
     serialFormats.clear()
     formatCodes.clear()
+    styleFacts.clear()
+
+    const fonts = new StyleTableReader()
 
     const customFormats = new Map<number, SerialFormat | null>()
     const customCodes = new Map<number, string>()
@@ -496,6 +605,8 @@ export function readCellFormats(
     let styleIndex = 0
 
     for (const event of events) {
+      fonts.read(event)
+
       if (event.type === 'start') {
         if (event.name === 'numFmt' && customFormats.size < FORMATS_MAX) {
           const code = event.attributes.formatCode ?? ''
@@ -527,6 +638,7 @@ export function readCellFormats(
             formatCodes.set(styleIndex, code)
           }
 
+          styleFacts.set(styleIndex, fonts.factOf(event.attributes))
           styleIndex += 1
 
           if (styleIndex >= STYLES_MAX) {
@@ -541,7 +653,7 @@ export function readCellFormats(
     return false
   })
 
-  return { serialFormats, formatCodes }
+  return { serialFormats, formatCodes, styleFacts }
 }
 
 export class SharedStrings {
@@ -932,6 +1044,14 @@ export function readSheet(
             readSheetView(event.name, event.attributes, collector, viewState)
           }
 
+          if (collector?.formatting) {
+            readFormattingStart(
+              event.name,
+              event.attributes,
+              collector.formatting,
+            )
+          }
+
           continue
         } else if (event.name === 'row') {
           const declared = Number.parseInt(event.attributes.r ?? '', 10)
@@ -941,6 +1061,10 @@ export function readSheet(
             : lastRowNumber + 1
           rowCells = []
           nextColumn = 0
+
+          if (collector?.formatting) {
+            readRowHeight(rowNumber, event.attributes, collector.formatting)
+          }
         } else if (event.name === 'c') {
           column = columnIndexOf(event.attributes.r) ?? nextColumn
           type = event.attributes.t ?? 'n'
@@ -993,6 +1117,15 @@ export function readSheet(
           serialFormats,
           date1904,
         )
+
+        if (collector?.formatting) {
+          recordCellStyle(
+            rowNumber,
+            styleIndex,
+            cell !== null,
+            collector.formatting,
+          )
+        }
 
         if (formulas && collector) {
           if (formulaAttributes) {

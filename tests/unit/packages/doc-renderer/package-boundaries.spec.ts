@@ -208,6 +208,15 @@ describe('package boundaries', () => {
     expect([...transitiveExternals('src/extract/index.ts')]).toEqual(['fflate'])
   })
 
+  it('keeps ./image-size free of every library and exports it', () => {
+    const manifest = JSON.parse(
+      readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+    ) as { exports: Record<string, string> }
+
+    expect(manifest.exports['./image-size']).toBe('./src/image-size.ts')
+    expect([...transitiveExternals('src/image-size.ts')]).toEqual([])
+  })
+
   it('keeps the ZIP summary subpath dependency free', () => {
     expect([...transitiveExternals('src/validate/zip.ts')]).toEqual([])
   })

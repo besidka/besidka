@@ -13,6 +13,14 @@ import {
 } from './common.ts'
 import type { RenderOptions, RenderResult } from './common.ts'
 import { RenderError } from './errors.ts'
+import {
+  addNormalCellStyle,
+  DEFAULT_FONT_SIZE,
+  resolveRowStyles,
+  STYLES_PART,
+  withoutEmptyStyle,
+} from './xlsx-styles.ts'
+import type { ResolvedRowStyle } from './xlsx-styles.ts'
 
 const COLUMN_FORMATS: Record<string, string | undefined> = {
   string: undefined,
@@ -95,6 +103,38 @@ function buildCell(
   }
 }
 
+function styleCell(
+  cell: ExcelCell,
+  style: ResolvedRowStyle | undefined,
+): ExcelCell {
+  if (!style) {
+    return cell
+  }
+
+  const cleaned = withoutEmptyStyle(style)
+
+  if (Object.keys(cleaned).length === 0) {
+    return cell
+  }
+
+  if (cell === null || cell === undefined) {
+    return { value: undefined, ...cleaned }
+  }
+
+  return { ...cell, ...cleaned } as ExcelCell
+}
+
+function rowStyleWithHeight(
+  style: ResolvedRowStyle | undefined,
+  rowHeight: number | undefined,
+): ResolvedRowStyle | undefined {
+  if (rowHeight === undefined || style?.height !== undefined) {
+    return style
+  }
+
+  return { ...style, height: rowHeight }
+}
+
 function columnLetters(index: number): string {
   let letters = ''
   let value = index + 1
@@ -125,17 +165,32 @@ export async function renderXlsx(
   let cells = 0
 
   const sheets = spec.sheets.map((sheet) => {
+    const rowStyles = resolveRowStyles(sheet)
+    const headerRowStyle = rowStyleWithHeight(
+      rowStyles.get(1),
+      sheet.rowHeight,
+    )
     const header: ExcelCell[] = sheet.columns.map((column) => {
-      return { type: String, value: column.header, ...headerStyle }
+      return styleCell(
+        { type: String, value: column.header, ...headerStyle },
+        headerRowStyle,
+      )
     })
     const rows = sheet.rows.map((row, rowIndex) => {
+      const rowStyle = rowStyleWithHeight(
+        rowStyles.get(rowIndex + 2),
+        sheet.rowHeight,
+      )
+
       return sheet.columns.map((column, columnIndex) => {
-        return buildCell(
+        const cell = buildCell(
           row[columnIndex],
           column.type,
           COLUMN_FORMATS[column.type],
           `${sheet.name}!${columnLetters(columnIndex)}${rowIndex + 2}`,
         )
+
+        return styleCell(cell, rowStyle)
       })
     })
     const data: SheetData = [header, ...rows]
@@ -156,7 +211,9 @@ export async function renderXlsx(
 
   try {
     const blob = await writeExcelFile(sheets, {
-      fontFamily: theme.font === 'serif' ? 'Times New Roman' : 'Arial',
+      fontFamily: spec.font?.family
+        ?? (theme.font === 'serif' ? 'Times New Roman' : 'Arial'),
+      fontSize: spec.font?.size ?? DEFAULT_FONT_SIZE,
     }).toBlob()
 
     packed = new Uint8Array(await blob.arrayBuffer())
@@ -176,6 +233,15 @@ export async function renderXlsx(
     title: spec.title,
     language: spec.language,
     createdAt: options.createdAt ?? PINNED_DOCUMENT_DATE,
+    normalizeParts: (parts) => {
+      const styles = parts.get(STYLES_PART)
+
+      if (styles) {
+        parts.set(STYLES_PART, new TextEncoder().encode(
+          addNormalCellStyle(new TextDecoder().decode(styles)),
+        ))
+      }
+    },
   })
 
   if (!stamped.ok) {

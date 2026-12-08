@@ -141,10 +141,14 @@ export default defineEventHandler(async (event) => {
     )
 
     if (!images.ok) {
+      const isConversion = images.code === 'image_conversion_unavailable'
+
       return await rejectWith(
         images.code,
         422,
-        'An image of the document is unavailable',
+        isConversion
+          ? 'An image of the document could not be converted'
+          : 'An image of the document is unavailable',
       )
     }
 

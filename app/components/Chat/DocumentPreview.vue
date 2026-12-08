@@ -55,7 +55,32 @@
           Open in a new tab
           <span class="sr-only">(opens in a new tab)</span>
         </a>
+        <ChatSaveToGoogleDrive
+          v-if="driveStorageKey"
+          variant="button"
+          :storage-key="driveStorageKey"
+          :file-name="title"
+          :convert-format="getDriveConvertFormat(format)"
+        />
         <slot name="header-actions" />
+        <span class="grow" />
+        <select
+          v-if="versionOptions.length"
+          class="select select-sm w-auto"
+          aria-label="Version"
+          data-testid="document-preview-version-select"
+          :value="documentId"
+          :disabled="versionOptions.length < 2"
+          @change="onVersionChange"
+        >
+          <option
+            v-for="version in versionOptions"
+            :key="version.id"
+            :value="version.id"
+          >
+            v{{ version.revision }}
+          </option>
+        </select>
       </div>
     </header>
     <p
@@ -155,6 +180,7 @@
 
 <script setup lang="ts">
 import { parseError } from 'evlog'
+import { collectImageIds } from '@besidka/doc-renderer/spec'
 import type { DocumentSpec } from '@besidka/doc-renderer/spec'
 import {
   DOCUMENT_FORMAT_LIBRARY_LABELS,
@@ -162,8 +188,17 @@ import {
 } from '#shared/utils/documents'
 import type {
   DocumentFormat,
+  DocumentStatus,
   DocumentStatusResponse,
 } from '#shared/utils/documents'
+
+interface DocumentVersionOption {
+  id: string
+  revision: number
+  format: DocumentFormat
+  title: string | null
+  status: DocumentStatus
+}
 
 const props = defineProps<{
   documentId: string
@@ -171,6 +206,7 @@ const props = defineProps<{
   title: string
   viewUrl?: string
   downloadUrl?: string
+  driveStorageKey?: string
 }>()
 
 const { onDownloadClick } = useFileDownload()
@@ -211,6 +247,47 @@ const {
   },
 )
 
+const { data: versionsData } = await useLazyFetch(
+  () => `/api/v1/documents/${encodeURIComponent(props.documentId)}/versions`,
+  {
+    key: `document-preview-versions:${props.documentId}`,
+    server: false,
+  },
+)
+
+const preview = useDocumentPreview()
+
+const versionOptions = computed<DocumentVersionOption[]>(() => {
+  const versions = (versionsData.value as {
+    versions?: DocumentVersionOption[]
+  } | null)?.versions
+
+  if (!Array.isArray(versions)) {
+    return []
+  }
+
+  return versions.filter((version) => {
+    return version.id === props.documentId || version.status === 'ready'
+  }).sort((left, right) => right.revision - left.revision)
+})
+
+function onVersionChange(event: Event) {
+  const versionId = (event.target as HTMLSelectElement).value
+  const version = versionOptions.value.find((option) => {
+    return option.id === versionId
+  })
+
+  if (!version || version.id === props.documentId) {
+    return
+  }
+
+  preview.open({
+    documentId: version.id,
+    format: version.format,
+    title: version.title || props.title,
+  })
+}
+
 const formatLabel = computed<string>(() => {
   return DOCUMENT_FORMAT_LIBRARY_LABELS[props.format]
 })
@@ -239,6 +316,42 @@ const spec = computed<DocumentSpec | null>(() => {
   return candidate.format === props.format
     ? candidate as DocumentSpec
     : null
+})
+
+const hasImages = computed<boolean>(() => {
+  return spec.value ? collectImageIds(spec.value).length > 0 : false
+})
+
+const { data: imagesData, execute: loadImages } = await useLazyFetch(
+  () => `/api/v1/documents/${encodeURIComponent(props.documentId)}/images`,
+  {
+    key: `document-preview-images:${props.documentId}`,
+    server: false,
+    immediate: false,
+    watch: false,
+  },
+)
+
+watch(hasImages, async (current) => {
+  if (current && !imagesData.value) {
+    await loadImages()
+  }
+}, { immediate: true })
+
+const imageUrls = computed<Record<string, string>>(() => {
+  const images = (imagesData.value as { images?: unknown } | null)?.images
+
+  return typeof images === 'object' && images !== null
+    ? images as Record<string, string>
+    : {}
+})
+
+provideDocumentImageUrls(imageUrls)
+
+const driveStorageKey = computed<string>(() => {
+  const file = (statusData.value as DocumentStatusResponse | null)?.file
+
+  return props.driveStorageKey || file?.storageKey || ''
 })
 
 const isLoading = computed<boolean>(() => {

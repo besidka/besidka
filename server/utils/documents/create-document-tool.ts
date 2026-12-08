@@ -24,6 +24,13 @@ import type {
 import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
 import { resolveOwnedImageFiles } from '~~/server/utils/documents/images'
 import { createDocument } from '~~/server/utils/documents/store'
+import {
+  getChatScopedDocument,
+  getDocumentRootId,
+  getNextDocumentRevision,
+  isRevisionConflictError,
+} from '~~/server/utils/documents/revisions'
+import type { DocumentRow } from '~~/server/utils/documents/store'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
@@ -41,8 +48,14 @@ export const DOCUMENT_TOOL_ERROR_CODES = {
   turnLimit: 'document-turn-limit',
   storageFull: 'document-storage-full',
   unknownImage: 'document-unknown-image',
+  unknownDocument: 'document-unknown-document',
+  formatMismatch: 'document-format-mismatch',
   writeFailed: 'document-write-failed',
 } as const
+
+const REVISION_OF_MAX_CHARACTERS = 40
+
+type DocumentToolInput = DocumentSpec & { revisionOf?: string }
 
 export const DOCUMENT_TOOL_DESCRIPTION_MAX_CHARACTERS = 5500
 
@@ -102,7 +115,12 @@ export const FORMAT_RULES: Record<DocumentFormat, string> = {
     + 'plain functions such as SUM, AVERAGE, MIN, MAX, COUNT, ROUND, IF, '
     + 'VLOOKUP, no other workbooks and no 3D ranges. A row may be '
     + 'shorter than the columns. Sheet names: at most 31 characters, '
-    + 'unique, none of [ ] : * ? / \\, not "History".',
+    + 'unique, none of [ ] : * ? / \\, not "History". Optional look: '
+    + 'workbook font {"family":"Arial","size":10}; column width in '
+    + 'characters; sheet rowHeight in points; sheet rowStyles [{"rows":[1,'
+    + '88],"bold":true,"fill":"#F3F3F3","color?","italic?","height?"}] with '
+    + 'sheet row numbers (row 1 is the header). To match an attached '
+    + 'workbook, copy its Formatting line into these fields.',
 }
 
 export const BLOCKS_DESCRIPTION = 'Blocks for pdf and docx: {"type":"heading",'
@@ -147,6 +165,20 @@ function readFormat(value: unknown): unknown {
 }
 
 /**
+ * Which format a document gets when the user names none, so the same request
+ * never gives a PDF once and a DOCX the next time (BES-529). DOCX stays
+ * editable and saves as a PDF in any word processor; a PDF cannot go back.
+ */
+const DEFAULT_FORMAT_RULE = [
+  'Format: use the one the user names. When they name none, a text',
+  'document (with or without images) is docx, a table of data to work with',
+  'is xlsx and slides are pptx. Use pdf only when the user asks for a PDF',
+  'or says the document is final as it is (to print, sign or send',
+  'unchanged). Do not ask which format; pick by this rule and name the',
+  'format in your reply.',
+].join(' ')
+
+/**
  * The tool description for the formats the user may create. It carries the
  * rules the model most often breaks and one compact example per enabled
  * format, and stays well under the 1,500 token budget of the ticket.
@@ -167,17 +199,33 @@ export function buildDocumentToolDescription(
     'downloads the file from it, so never paste links, file ids or the',
     'content again: add one or two sentences. Call it at most',
     `${DOCUMENT_MAX_CALLS_PER_TURN} times per reply.`,
+    formats.includes('docx') ? DEFAULT_FORMAT_RULE : '',
     'Keep it concise: only what was asked, no filler. Write in the user\'s',
     'language (Cyrillic and Latin both work) and set `language` as a BCP 47',
     'tag such as "en" or "uk". Every spec has a format and a title of at',
     'most 200 characters; specVersion is optional and defaults to 1. Text',
     'is plain: no HTML or Markdown inside it, no control characters; use',
     'runs for bold, italic, underline, code and links. Links are https: or',
-    'mailto: only. Images only by the `fileId` of a PNG or JPEG file the user attached or that',
-    'was generated in this chat, at most 20; never URLs or data URIs.',
+    'mailto: only. Images only by the `fileId` of a PNG, JPEG or WebP file,',
+    'at most 20: take it from an "Attached image ... (file_id: ...)" line for',
+    'an image the user attached, or from a "Files made in this reply" line',
+    'for one made in this chat; never URLs or data URIs. WebP and very large',
+    'images are converted to PNG or JPEG automatically.',
+    'This tool makes new files with text, tables, lists, images and',
+    'formulas on any model, so prefer it for a new document and never tell',
+    'the user a new spreadsheet or PDF needs Run code. Run code, when it is',
+    'on, is for editing or reading an attached file, charts and data work.',
     'Optional `theme`: {"font"?:"sans"|"serif","accent"?:"neutral"|"blue"|'
     + '"green"|"orange"|"violet"}; both fields are optional and a missing one',
     'falls back to "sans" or "neutral".',
+    'Editing: a new version is how you edit a document. When the user',
+    'asks to change, fix, add to, remove from or put something into a',
+    'document made in this chat, even without saying "version", never make',
+    'a separate document and never say you cannot edit it: call',
+    'read_document with its id, then call this tool with the whole changed',
+    'spec and `revisionOf` set to that id. It saves the next version of the',
+    'same document, which the user can switch between. Leave `revisionOf`',
+    'out only when the user asks for a new, separate document.',
     hasBlockFormat ? BLOCKS_DESCRIPTION : '',
     ...formats.map(format => FORMAT_RULES[format]),
     'Examples:',
@@ -384,6 +432,34 @@ export function checkDocumentSpecInput(
   }
 }
 
+/**
+ * Takes `revisionOf` off the tool input before the strict spec validation,
+ * which rejects unknown keys. A null or empty value means a new document.
+ */
+export function splitRevisionOf(rawInput: unknown): {
+  revisionOf: string | null
+  specInput: unknown
+} {
+  if (
+    typeof rawInput !== 'object'
+    || rawInput === null
+    || Array.isArray(rawInput)
+    || !('revisionOf' in rawInput)
+  ) {
+    return { revisionOf: null, specInput: rawInput }
+  }
+
+  const { revisionOf, ...specInput } = rawInput as Record<string, unknown>
+  const trimmed = typeof revisionOf === 'string' ? revisionOf.trim() : ''
+
+  return {
+    revisionOf: trimmed
+      ? trimmed.slice(0, REVISION_OF_MAX_CHARACTERS)
+      : null,
+    specInput,
+  }
+}
+
 export function toDocumentStats(spec: DocumentSpec): DocumentStats {
   const summary = summarizeSpec(spec)
 
@@ -412,9 +488,9 @@ export function withSpecStats(
  * a `documents` row) and returns the document id and stats; the browser
  * renders the file afterwards. At most `DOCUMENT_MAX_CALLS_PER_TURN` calls
  * count per send: the counter is taken before the first `await`, so calls
- * that run in parallel cannot exceed it. Images must be PNG or JPEG files of
- * the user. Errors are thrown as tool errors with a message the model can
- * act on.
+ * that run in parallel cannot exceed it. Images must be PNG, JPEG or WebP
+ * files of the user; the render converts WebP. Errors are thrown as tool
+ * errors with a message the model can act on.
  */
 export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
   const enabledFormats = DOCUMENT_FORMATS.filter((format) => {
@@ -439,19 +515,62 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
     throw createToolError(code, message)
   }
 
-  const inputSchema = buildDocumentToolInputSchema(enabledFormats)
+  const inputSchema = (
+    buildDocumentToolInputSchema(enabledFormats) as z.ZodObject<z.ZodRawShape>
+  ).extend({
+    revisionOf: z.string().max(REVISION_OF_MAX_CHARACTERS).optional()
+      .describe('Id of a document from this chat to save a new version of'),
+  })
+
+  async function resolveRevisionBase(
+    revisionOf: string,
+    format: DocumentFormat,
+  ): Promise<DocumentRow> {
+    const base = await getChatScopedDocument(input.db, {
+      userId: input.userId,
+      chatId: input.chatId,
+      documentId: revisionOf,
+    })
+
+    if (!base) {
+      reject(
+        DOCUMENT_TOOL_ERROR_CODES.unknownDocument,
+        `Unknown document id in revisionOf: ${revisionOf}. No document was `
+        + 'created. Use the id of a document from this chat, or leave '
+        + 'revisionOf out to create a new document.',
+      )
+    }
+
+    if (base.format !== format) {
+      reject(
+        DOCUMENT_TOOL_ERROR_CODES.formatMismatch,
+        `The document ${revisionOf} is a ${DOCUMENT_FORMAT_LABELS[base.format]}`
+        + ` and a new version must keep that format. No document was created. `
+        + 'Keep the format, or leave revisionOf out to create a new document '
+        + 'in another format.',
+      )
+    }
+
+    return base
+  }
 
   return {
     [DOCUMENT_TOOL_NAME]: withFollowUpTurn(tool({
       description: buildDocumentToolDescription(enabledFormats),
-      inputSchema: jsonSchema<DocumentSpec>(
+      inputSchema: jsonSchema<DocumentToolInput>(
         toProviderSafeJsonSchema(zodSchema(inputSchema).jsonSchema),
         {
           validate(value) {
-            const checked = checkDocumentSpecInput(value, enabledFormats)
+            const { revisionOf, specInput } = splitRevisionOf(value)
+            const checked = checkDocumentSpecInput(specInput, enabledFormats)
 
             if (checked.ok) {
-              return { success: true, value: checked.spec }
+              return {
+                success: true,
+                value: revisionOf
+                  ? { ...checked.spec, revisionOf }
+                  : checked.spec,
+              }
             }
 
             rejected += 1
@@ -461,7 +580,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
           },
         },
       ),
-      async execute(spec) {
+      async execute(toolInput) {
         if (calls >= DOCUMENT_MAX_CALLS_PER_TURN) {
           reject(
             DOCUMENT_TOOL_ERROR_CODES.turnLimit,
@@ -472,13 +591,17 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
 
         calls += 1
 
-        const checked = checkDocumentSpecInput(spec, enabledFormats)
+        const { revisionOf, specInput } = splitRevisionOf(toolInput)
+        const checked = checkDocumentSpecInput(specInput, enabledFormats)
 
         if (!checked.ok) {
           reject(checked.code, checked.message)
         }
 
         const validSpec = checked.spec
+        const base = revisionOf
+          ? await resolveRevisionBase(revisionOf, validSpec.format)
+          : null
         const imageIds = collectImageIds(validSpec)
 
         if (imageIds.length > 0) {
@@ -493,7 +616,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             reject(
               DOCUMENT_TOOL_ERROR_CODES.unknownImage,
               `Unknown image fileId: ${resolved.missingIds.join(', ')}. No `
-              + 'document was created. Use only ids of PNG or JPEG files '
+              + 'document was created. Use only ids of PNG, JPEG or WebP files '
               + 'the user attached or that were generated in this chat, or '
               + 'leave the image out.',
             )
@@ -509,24 +632,54 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             db: input.db,
           })
 
-          const row = await createDocument(input.db, {
-            userId: input.userId,
-            format: validSpec.format,
-            title: validSpec.title,
-            createdVia: 'chat',
-            aiGenerated: true,
-            originChatId: input.chatId,
-            originMessagePublicId: input.assistantMessageId,
-            originProvider: input.provider ?? null,
-            originModel: input.modelId ?? null,
-            specVersion: validSpec.specVersion,
-            stats,
-            specJson: JSON.stringify(validSpec),
-            googleDerivedAt: input.isGoogleDerived?.() ? new Date() : null,
-          })
+          const isGoogleDerived = input.isGoogleDerived?.() === true
+            || Boolean(base?.googleDerivedAt)
+          const rootDocumentId = base ? getDocumentRootId(base) : null
+
+          async function insertVersion(): Promise<DocumentRow> {
+            const revision = rootDocumentId
+              ? await getNextDocumentRevision(input.db, {
+                userId: input.userId,
+                rootDocumentId,
+              })
+              : null
+
+            return createDocument(input.db, {
+              userId: input.userId,
+              format: validSpec.format,
+              title: validSpec.title,
+              createdVia: 'chat',
+              aiGenerated: true,
+              originChatId: input.chatId,
+              originMessagePublicId: input.assistantMessageId,
+              originProvider: input.provider ?? null,
+              originModel: input.modelId ?? null,
+              specVersion: validSpec.specVersion,
+              stats,
+              specJson: JSON.stringify(validSpec),
+              googleDerivedAt: isGoogleDerived ? new Date() : null,
+              rootDocumentId: rootDocumentId ?? undefined,
+              revision,
+            })
+          }
+
+          let row: DocumentRow
+
+          try {
+            row = await insertVersion()
+          } catch (exception) {
+            if (!rootDocumentId || !isRevisionConflictError(exception)) {
+              throw exception
+            }
+
+            row = await insertVersion()
+          }
 
           created += 1
-          logCounts({ format: validSpec.format })
+          logCounts({
+            format: validSpec.format,
+            ...(row.revision ? { revision: row.revision } : {}),
+          })
 
           return {
             documentId: row.id,
@@ -534,6 +687,9 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             title: validSpec.title,
             specVersion: validSpec.specVersion,
             stats,
+            ...(row.rootDocumentId && row.revision
+              ? { rootDocumentId: row.rootDocumentId, revision: row.revision }
+              : {}),
           } satisfies DocumentToolOutput
         } catch (exception) {
           rejected += 1

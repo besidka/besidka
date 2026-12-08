@@ -220,6 +220,38 @@ describe('ChatDocument', () => {
       expect(wrapper.get(testId('document-card-status')).text()).toBe('Ready')
     })
 
+    it('shows no version badge for a document with one version',
+      async () => {
+        flowDocument.value = {
+          ...READY_DOCUMENT,
+          rootDocumentId: 'doc_solo',
+          revision: 1,
+        }
+
+        const wrapper = await mountCard({ part: OWNER_PART })
+
+        expect(wrapper.find(testId('document-card-revision')).exists())
+          .toBe(false)
+      })
+
+    it('marks an older version once a newer one is on the page',
+      async () => {
+        flowDocument.value = {
+          ...READY_DOCUMENT,
+          rootDocumentId: 'doc_root',
+          revision: 1,
+        }
+
+        const older = await mountCard({ part: OWNER_PART })
+
+        useDocumentVersions().registerRevision('doc_root', 3)
+        await nextTick()
+
+        expect(older.get(testId('document-card-revision')).text()).toBe('v1')
+        expect(older.get(testId('document-card-newer')).text())
+          .toBe('Version 3 is newer')
+      })
+
     it('offers Save to Google Drive beside Download, with the file key',
       async () => {
         const wrapper = await mountCard({ part: OWNER_PART })
@@ -230,6 +262,7 @@ describe('ChatDocument', () => {
           storageKey: 'key',
           variant: 'button',
           fileName: 'Quarterly plan',
+          convertFormat: 'docx',
         })
       })
 

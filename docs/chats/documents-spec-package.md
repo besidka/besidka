@@ -60,6 +60,34 @@ unknown keys are errors. Text rejects control characters except line breaks.
 Links accept `https:` and `mailto:` only, with no whitespace, backslash or
 angle brackets.
 
+## XLSX look (BES-528)
+
+An XLSX spec can match a reference workbook. All fields are optional:
+
+- `font` on the workbook: `{ family, size }`. The family is letters, digits,
+  spaces and hyphens (at most 40); the size is 6 to 36 points. Without it the
+  font is Arial (Times New Roman for the serif theme) at 10 points.
+- `rowHeight` on a sheet: 8 to 200 points, for every row, header included.
+- `rowStyles` on a sheet: up to 200 entries of `{ rows, bold?, italic?,
+  fill?, color?, height? }`. `rows` are sheet row numbers where row 1 is the
+  header, the same numbering as formulas; a row the sheet does not have is an
+  error with its path. Colors are `#RRGGBB`. A later entry wins for the same
+  property, and a fill covers the empty cells of the row too.
+
+The renderer also gives `styles.xml` the built-in "Normal" cell style and
+points every cell format at it (`addNormalCellStyle` in
+`render/xlsx-styles.ts`). Without it Google Sheets imported the cells of the
+default format, the plain text cells, in Calibri instead of the workbook
+font, while numbers and headers kept Arial.
+
+The workbook map tells the model the same facts about an attached XLSX: a
+`Formatting:` line under each sheet heading with the most common font of
+cells with a value, the default and custom row heights in points, column
+widths in characters, and the rows whose cells are all bold or all share one
+explicit RGB fill (`extract/xlsx-formatting.ts`). Theme and indexed colors
+are not resolved. The Sheets API fallback map of a Google Sheet does not
+carry this line yet.
+
 ## Validation codes
 
 Stable strings, one table in `src/validate/rules.ts` for every denylist and
@@ -177,7 +205,10 @@ them there and compares the bytes with a Node render.
   200,000 characters too, so 200 pages are reachable only with page breaks,
   tables or images.
 - WebP is not accepted: `docx`, `pdf-lib` and `pptxgenjs` cannot embed it.
-  Callers convert to PNG or JPEG.
+  Callers convert to PNG or JPEG: the app does it in
+  `loadDocumentImageAssets` (`docs/chats/documents-chat.md`, "Image
+  conversion"). The header size readers are exported as the dependency-free
+  subpath `./image-size` for that check.
 - XLSX provenance, title and dates use the shared OOXML stamp, not a
   `write-excel-file` `features` hook; DOCX does not use `customProperties`.
   One code path, byte-stable output.
