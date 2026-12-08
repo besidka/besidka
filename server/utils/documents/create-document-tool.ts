@@ -198,7 +198,8 @@ export function buildDocumentToolDescription(
     'in the reply. The user sees a document card under your reply and',
     'downloads the file from it, so never paste links, file ids or the',
     'content again: add one or two sentences. Call it at most',
-    `${DOCUMENT_MAX_CALLS_PER_TURN} times per reply.`,
+    `${DOCUMENT_MAX_CALLS_PER_TURN} times per reply, and never twice for the`,
+    'same file: one call makes one document.',
     formats.includes('docx') ? DEFAULT_FORMAT_RULE : '',
     'Keep it concise: only what was asked, no filler. Write in the user\'s',
     'language (Cyrillic and Latin both work) and set `language` as a BCP 47',
@@ -554,6 +555,36 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
     return base
   }
 
+  const pendingByInput = new Map<string, Promise<DocumentToolOutput>>()
+
+  /**
+   * A model sometimes sends the very same call twice in one reply (BES-540).
+   * An identical input returns the first call's result, so the user gets one
+   * document and the call does not count against the turn limit. A failed
+   * call is forgotten, so the model can retry it.
+   */
+  function runOncePerInput(
+    run: (toolInput: DocumentToolInput) => Promise<DocumentToolOutput>,
+  ) {
+    return (toolInput: DocumentToolInput): Promise<DocumentToolOutput> => {
+      const key = JSON.stringify(toolInput)
+      const existing = pendingByInput.get(key)
+
+      if (existing) {
+        return existing
+      }
+
+      const pending = run(toolInput)
+
+      pendingByInput.set(key, pending)
+      pending.catch(() => {
+        pendingByInput.delete(key)
+      })
+
+      return pending
+    }
+  }
+
   return {
     [DOCUMENT_TOOL_NAME]: withFollowUpTurn(tool({
       description: buildDocumentToolDescription(enabledFormats),
@@ -580,7 +611,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
           },
         },
       ),
-      async execute(toolInput) {
+      execute: runOncePerInput(async (toolInput) => {
         if (calls >= DOCUMENT_MAX_CALLS_PER_TURN) {
           reject(
             DOCUMENT_TOOL_ERROR_CODES.turnLimit,
@@ -715,7 +746,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             + 'later.',
           )
         }
-      },
+      }),
     })),
   }
 }

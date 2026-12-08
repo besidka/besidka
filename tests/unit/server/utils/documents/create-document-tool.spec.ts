@@ -67,6 +67,10 @@ function hasTupleItems(node: unknown): boolean {
   })
 }
 
+function titled(call: number) {
+  return { ...PDF_SPEC, title: `Trip plan ${call}` }
+}
+
 type ToolExecute = (input: unknown, options: unknown) => Promise<unknown>
 
 const SECRET_TEXT = 'CONFIDENTIAL-QUARTERLY-FIGURES'
@@ -518,10 +522,10 @@ describe('create_document tool', () => {
       const documentTool = createTool()
 
       for (let call = 0; call < 3; call += 1) {
-        await documentTool.execute(PDF_SPEC, {})
+        await documentTool.execute(titled(call), {})
       }
 
-      await expect(documentTool.execute(PDF_SPEC, {})).rejects.toMatchObject({
+      await expect(documentTool.execute(titled(3), {})).rejects.toMatchObject({
         code: DOCUMENT_TOOL_ERROR_CODES.turnLimit,
       })
       expect(await countDocuments()).toBe(3)
@@ -530,7 +534,9 @@ describe('create_document tool', () => {
     it('counts calls that run at the same time', async () => {
       const documentTool = createTool()
       const results = await Promise.allSettled(
-        Array.from({ length: 6 }, () => documentTool.execute(PDF_SPEC, {})),
+        Array.from({ length: 6 }, (_, call) => {
+          return documentTool.execute(titled(call), {})
+        }),
       )
       const fulfilled = results.filter(result => result.status === 'fulfilled')
       const rejected = results.filter(result => result.status === 'rejected')
@@ -551,10 +557,50 @@ describe('create_document tool', () => {
       const first = createTool()
 
       for (let call = 0; call < 3; call += 1) {
-        await first.execute(PDF_SPEC, {})
+        await first.execute(titled(call), {})
       }
 
       await expect(createTool().execute(PDF_SPEC, {})).resolves.toBeDefined()
+    })
+
+    it('makes one document for the same call sent twice (BES-540)', async () => {
+      const documentTool = createTool()
+      const first = await documentTool.execute(PDF_SPEC, {})
+      const second = await documentTool.execute({ ...PDF_SPEC }, {})
+
+      expect(second).toEqual(first)
+      expect(await countDocuments()).toBe(1)
+    })
+
+    it('makes one document for the same call sent at the same time', async () => {
+      const documentTool = createTool()
+      const results = await Promise.all([
+        documentTool.execute(PDF_SPEC, {}),
+        documentTool.execute(PDF_SPEC, {}),
+      ])
+
+      expect(results[1]).toEqual(results[0])
+      expect(await countDocuments()).toBe(1)
+    })
+
+    it('does not count a repeated call against the turn limit', async () => {
+      const documentTool = createTool()
+
+      for (let call = 0; call < 5; call += 1) {
+        await documentTool.execute(PDF_SPEC, {})
+      }
+
+      await expect(documentTool.execute(titled(1), {})).resolves.toBeDefined()
+      expect(await countDocuments()).toBe(2)
+    })
+
+    it('lets the model retry a call that failed', async () => {
+      const documentTool = createTool()
+      const failing = { ...PDF_SPEC, format: 'unknown' }
+
+      await expect(documentTool.execute(failing, {})).rejects.toBeDefined()
+      await expect(documentTool.execute(failing, {})).rejects.toBeDefined()
+      expect(await countDocuments()).toBe(0)
     })
 
     it('accepts images that are the user\'s PNG or JPEG files', async () => {
