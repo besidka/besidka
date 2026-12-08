@@ -133,6 +133,11 @@ describe('classifyNativeTool', () => {
       taint: 'knowledge',
       readsPrivateData: true,
     })
+    expect(classifyNativeTool('read_document')).toMatchObject({
+      access: 'read',
+      taint: 'knowledge',
+      readsPrivateData: true,
+    })
     expect(classifyNativeTool('activate_skill').taint).toBe('skill')
     expect(classifyNativeTool('memory_read')).toMatchObject({
       access: 'read',
@@ -149,6 +154,22 @@ describe('classifyNativeTool', () => {
 })
 
 describe('createSendToolApproval', () => {
+  it('asks before a memory write after read_document and still runs a new '
+    + 'document version', () => {
+    const approval = createApproval([
+      'read_document',
+      'memory_write',
+      'create_document',
+    ])
+
+    expect(approval.toolApproval(call('call-1', 'read_document')))
+      .toBe('not-applicable')
+    expect(approval.toolApproval(call('call-2', 'create_document')))
+      .toBe('not-applicable')
+    expect(approval.toolApproval(call('call-3', 'memory_write')))
+      .toEqual({ type: 'user-approval', reason: 'untrusted-output' })
+  })
+
   it('asks before a memory write once the send requested web search', () => {
     const approval = createApproval(['memory_write', 'web_search'])
 

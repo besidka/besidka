@@ -1341,6 +1341,26 @@ describe('documents section', () => {
     }
   }
 
+  it('lists only the newest version of a document, at its place', () => {
+    const versionTwo = documentPart('doc-2', 'Quarterly report v2')
+
+    Object.assign(versionTwo.data, { rootDocumentId: 'doc-1', revision: 2 })
+
+    const context = privateContext([
+      message('m1', 'assistant', [documentPart('doc-1')]),
+      message('m2', 'assistant', [documentPart('doc-9', 'Other')]),
+      message('m3', 'assistant', [versionTwo]),
+    ])
+
+    expect(context.outputs.map(item => item.meta?.documentId))
+      .toEqual(['doc-9', 'doc-2'])
+    expect(context.outputs[1]).toMatchObject({
+      id: 'document:doc-1',
+      title: 'Quarterly report v2',
+      messageId: 'm3',
+    })
+  })
+
   it('lists each document of an owner chat with its id and format', () => {
     const context = privateContext([
       message('m1', 'assistant', [documentPart('doc-1', '  Q3\n report  ')]),

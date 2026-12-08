@@ -1,6 +1,7 @@
 import {
   DOCUMENT_FORMAT_LABELS,
   DOCUMENT_FORMATS,
+  DOCUMENT_READ_TOOL_NAME,
   DOCUMENT_TOOL_NAME,
 } from '#shared/utils/documents'
 import type { DocumentFormat } from '#shared/utils/documents'
@@ -229,6 +230,13 @@ export function resolveReasoningStepSource(
   ) {
     return {
       icon: getSearchIcon(toolName, input.searchProvider),
+      label: input.title,
+    }
+  }
+
+  if (toolName === DOCUMENT_READ_TOOL_NAME) {
+    return {
+      icon: { kind: 'iconify', name: REASONING_STEP_DOCUMENT_ICON },
       label: input.title,
     }
   }

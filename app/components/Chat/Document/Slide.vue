@@ -45,19 +45,12 @@
           :blocks="column"
         />
       </div>
-      <p
+      <ChatDocumentImage
         v-if="slide.image"
-        class="flex items-center gap-2 rounded-box border border-dashed border-base-300 bg-base-100 p-3 text-xs text-base-content/70"
-        data-testid="document-slide-image"
-      >
-        <Icon
-          name="lucide:image"
-          size="16"
-          class="shrink-0"
-          aria-hidden="true"
-        />
-        <span class="break-words">Image: {{ slide.image.alt }}</span>
-      </p>
+        :file-id="slide.image.fileId"
+        :alt="slide.image.alt"
+        test-id="document-slide-image"
+      />
     </div>
     <div
       v-if="slide.notes"

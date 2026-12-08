@@ -36,6 +36,7 @@ import {
   truncateUtf8,
 } from '~~/server/utils/files/office-text'
 import type { LoadedOfficeText } from '~~/server/utils/files/office-text'
+import { isDocumentImageMediaType } from '~~/server/utils/documents/images'
 
 export interface MissingFile {
   storageKey: string
@@ -373,11 +374,22 @@ export async function convertFilesForAI(
           logger,
         )
 
+        const imageIdLine = formatAttachedImageIdLine(
+          ownedFile,
+          mediaType,
+          part.filename,
+        )
+
         if (cachedDataUrl) {
           convertedParts.push({
             ...part,
             url: cachedDataUrl,
           })
+
+          if (imageIdLine) {
+            convertedParts.push({ type: 'text', text: imageIdLine })
+          }
+
           continue
         }
 
@@ -394,6 +406,11 @@ export async function convertFilesForAI(
             ...part,
             url: dataUrl,
           })
+
+          if (imageIdLine) {
+            convertedParts.push({ type: 'text', text: imageIdLine })
+          }
+
           continue
         }
 
@@ -606,6 +623,46 @@ function formatUnsupportedFilePart(
     || 'this file type cannot be sent to the model'
 
   return `${header}[File not included: ${note}.]`
+}
+
+const IMAGE_ID_LABEL_NAME_MAX = 80
+
+/**
+ * A model-bound line after an image the user attached, so the model can put
+ * that image in a document: `create_document` only takes images by file id.
+ * Only PNG and JPEG files the user owns get it (the formats the document
+ * renderer reads), never a Google file or a file with Google content. The
+ * line depends on the message alone, so it never shifts the prompt-cache
+ * prefix of earlier turns.
+ */
+export function formatAttachedImageIdLine(
+  file: Pick<OwnedFile, 'id' | 'externalSource' | 'googleDerivedAt'>,
+  mediaType: string,
+  filename: string | undefined,
+): string | null {
+  if (!isDocumentImageMediaType(mediaType)) {
+    return null
+  }
+
+  if (file.externalSource || file.googleDerivedAt) {
+    return null
+  }
+
+  const name = [...(filename ?? '')]
+    .map((character) => {
+      const code = character.charCodeAt(0)
+
+      return code < 32 || code === 127 || '()'.includes(character)
+        ? ' '
+        : character
+    })
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, IMAGE_ID_LABEL_NAME_MAX)
+
+  return `Attached image ${name || 'image'} (file_id: ${file.id}); `
+    + 'use this file_id to put the image in a document.'
 }
 
 function formatSandboxFilePart(filename: string | undefined): string {

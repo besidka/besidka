@@ -186,6 +186,23 @@ describe('create_document tool', () => {
       }
     })
 
+    it('names docx as the default only when docx is offered', () => {
+      expect(buildDocumentToolDescription(DOCUMENT_FORMATS)).toContain(
+        'When they name none, a text document',
+      )
+      expect(buildDocumentToolDescription(['pdf'])).not.toContain(
+        'When they name none',
+      )
+    })
+
+    it('tells the model that a new version is how it edits', () => {
+      const description = buildDocumentToolDescription(['docx'])
+
+      expect(description).toContain('a new version is how you edit')
+      expect(description).toContain('never make')
+      expect(description).toContain('`revisionOf` set to that id')
+    })
+
     it('says that both theme fields are optional', () => {
       const description = buildDocumentToolDescription(['pdf'])
 

@@ -2,6 +2,8 @@ import type { FileUIPart, UIMessage } from 'ai'
 import { isHiddenFilePart } from '#shared/utils/files'
 import { getDocumentFormatFromMediaType } from '#shared/utils/documents'
 import type { DocumentFormat } from '#shared/utils/documents'
+import { isOfficeFormat } from '#shared/utils/office-files'
+import type { OfficeFormat } from '#shared/utils/office-files'
 import { getSafeFileLinks } from '~/utils/files'
 import type { SafeFileLinks } from '~/utils/files'
 
@@ -26,6 +28,16 @@ const INLINE_CODE_SPAN = /(`+)(?:(?!\1)[^\n]|\n(?!\n))*?\1/g
 
 export function getOfficeOutputAppName(format: DocumentFormat): string {
   return GOOGLE_APP_NAMES[format]
+}
+
+/**
+ * The Office format a "Save as Google Doc, Sheet or Slides" action converts,
+ * or null for a PDF (and an unknown format), which Drive keeps as it is.
+ */
+export function getDriveConvertFormat(
+  format: DocumentFormat | null | undefined,
+): OfficeFormat | null {
+  return format && isOfficeFormat(format) ? format : null
 }
 
 export function getOfficeOutputAnchorId(

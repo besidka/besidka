@@ -6,7 +6,7 @@ import {
   DOCUMENT_STATUSES,
 } from '#shared/utils/documents'
 import {
-  snakeCase, text, integer, index,
+  snakeCase, text, integer, index, uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import { defaultSchemaWithPublicId } from '../../utils/schema'
 import { publicId } from '../../utils/custom-db-types'
@@ -38,10 +38,15 @@ export const documents = snakeCase.table(
     originProvider: text(),
     originModel: text(),
     googleDerivedAt: integer({ mode: 'timestamp' }),
+    rootDocumentId: publicId(),
+    revision: integer({ mode: 'number' }),
   },
   table => [
     index('idx_documents_user_updated').on(table.userId, table.updatedAt),
     index('idx_documents_chat').on(table.originChatId),
     index('idx_documents_file').on(table.fileId),
+    index('idx_documents_user_root').on(table.userId, table.rootDocumentId),
+    uniqueIndex('uq_documents_root_revision')
+      .on(table.rootDocumentId, table.revision),
   ],
 )

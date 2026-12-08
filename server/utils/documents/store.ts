@@ -1,8 +1,9 @@
-import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, lt, or, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
 import {
+  DOCUMENT_DATA_PART_TYPE,
   DOCUMENT_ERROR_CODES,
   DOCUMENT_RENDER_LEASE_SECONDS,
 } from '#shared/utils/documents'
@@ -20,6 +21,7 @@ export const DOCUMENT_STORAGE_PREFIX = 'documents'
 
 const R2_BATCH_DELETE_LIMIT = 1000
 const SAFE_KEY_SEGMENT_PATTERN = /^[A-Za-z0-9_-]+$/
+const DOCUMENT_ID_LOOKUP_CHUNK_SIZE = 90
 
 export interface InsertDocumentValues extends Omit<
   NewDocumentRow,
@@ -47,6 +49,8 @@ export interface ChatDocumentSummary {
   fileId: string | null
   originMessagePublicId: string | null
   createdAt: Date
+  rootDocumentId: string | null
+  revision: number | null
 }
 
 function assertPositiveInteger(value: number, label: string): void {
@@ -468,18 +472,48 @@ export function toDocumentStatusResponse(
     renderedBy: row.renderedBy,
     errorCode: row.errorCode,
     stats: row.stats,
+    rootDocumentId: row.rootDocumentId ?? row.id,
+    revision: row.revision ?? 1,
   }
 }
 
 /**
- * Newest documents of a chat, for the model context line and the context
- * panel. Only the owner's rows are returned.
+ * The ids of the documents that persisted messages of a chat show in a
+ * `data-document` part. The ids are compared in code: `documents.id` is
+ * stored as a number (`publicId`) and the part holds the public string.
+ */
+export async function getDocumentIdsShownInChat(
+  db: DbClient,
+  chatId: string,
+): Promise<Set<string>> {
+  const rows = await db.select({
+    documentId: sql<string | null>`json_extract(part.value, '$.data.documentId')`,
+  })
+    .from(sql`${schema.messages}, json_each(${schema.messages.parts}) as part`)
+    .where(and(
+      eq(schema.messages.chatId, chatId),
+      sql`json_extract(part.value, '$.type') = ${DOCUMENT_DATA_PART_TYPE}`,
+    ))
+
+  return new Set(rows.flatMap((row) => {
+    return typeof row.documentId === 'string' ? [row.documentId] : []
+  }))
+}
+
+/**
+ * Newest documents of a chat, for the model context line. Only the owner's
+ * rows, made in this chat or shown by one of its messages (a branch keeps
+ * the cards of the chat it came from, so the model can version them there),
+ * and only the newest of those versions of each document, so ten versions
+ * of one document never push the other documents out of the list.
  */
 export async function listChatDocuments(
   db: DbClient,
   input: { userId: number, chatId: string, limit: number },
 ): Promise<ChatDocumentSummary[]> {
-  return db.select({
+  const shownIds = [...await getDocumentIdsShownInChat(db, input.chatId)]
+    .filter(documentId => decodeDocumentId(documentId) !== null)
+  const columns = {
     id: schema.documents.id,
     format: schema.documents.format,
     title: schema.documents.title,
@@ -489,12 +523,50 @@ export async function listChatDocuments(
     fileId: schema.documents.fileId,
     originMessagePublicId: schema.documents.originMessagePublicId,
     createdAt: schema.documents.createdAt,
-  })
+    rootDocumentId: schema.documents.rootDocumentId,
+    revision: schema.documents.revision,
+  }
+  const rows = await db.select(columns)
     .from(schema.documents)
     .where(and(
       eq(schema.documents.userId, input.userId),
       eq(schema.documents.originChatId, input.chatId),
     ))
-    .orderBy(desc(schema.documents.createdAt), desc(schema.documents.id))
-    .limit(Math.max(input.limit, 1))
+  const seenIds = new Set(rows.map(row => row.id))
+  const missingIds = shownIds.filter(documentId => !seenIds.has(documentId))
+
+  for (
+    let offset = 0;
+    offset < missingIds.length;
+    offset += DOCUMENT_ID_LOOKUP_CHUNK_SIZE
+  ) {
+    const chunk = missingIds.slice(
+      offset,
+      offset + DOCUMENT_ID_LOOKUP_CHUNK_SIZE,
+    )
+    const chunkRows = await db.select(columns)
+      .from(schema.documents)
+      .where(and(
+        eq(schema.documents.userId, input.userId),
+        inArray(schema.documents.id, chunk),
+      ))
+
+    rows.push(...chunkRows)
+  }
+
+  const newestByRoot = new Map<string, ChatDocumentSummary>()
+
+  for (const row of rows) {
+    const rootId = row.rootDocumentId ?? row.id
+    const current = newestByRoot.get(rootId)
+
+    if (!current || (row.revision ?? 1) > (current.revision ?? 1)) {
+      newestByRoot.set(rootId, row)
+    }
+  }
+
+  return [...newestByRoot.values()].sort((left, right) => {
+    return right.createdAt.getTime() - left.createdAt.getTime()
+      || right.id.localeCompare(left.id)
+  }).slice(0, Math.max(input.limit, 1))
 }

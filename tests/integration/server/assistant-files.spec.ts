@@ -2342,18 +2342,37 @@ describe('sanitizeMessagesForModelContext file carry-over', () => {
       expect(line.text.match(/file_id:/g)).toHaveLength(10)
     })
 
-    it('looks up only the last three replies that made files', () => {
+    it('looks up only the last 20 replies that made files', () => {
       const messages = [
-        replyWithFiles('r1', ['a']),
-        replyWithFiles('r2', ['b']),
+        ...Array.from({ length: 22 }, (_value, index) => {
+          return replyWithFiles(`r${index}`, [`k${index}`])
+        }),
         { id: 'plain', role: 'assistant', parts: [{ type: 'text', text: 'x' }] },
-        replyWithFiles('r3', ['c']),
-        replyWithFiles('r4', ['d']),
+        createUserMessage('latest', []),
+      ] as UIMessage[]
+      const keys = getModelContextGeneratedFileStorageKeys(messages)
+
+      expect(keys).toHaveLength(20)
+      expect(keys).not.toContain('k0')
+      expect(keys).not.toContain('k1')
+      expect(keys).toContain('k21')
+    })
+
+    it('caps the lookup at 100 storage keys', () => {
+      const messages = [
+        ...Array.from({ length: 15 }, (_value, replyIndex) => {
+          return replyWithFiles(
+            `r${replyIndex}`,
+            Array.from({ length: 10 }, (_item, fileIndex) => {
+              return `k${replyIndex}-${fileIndex}`
+            }),
+          )
+        }),
         createUserMessage('latest', []),
       ] as UIMessage[]
 
-      expect(getModelContextGeneratedFileStorageKeys(messages).sort())
-        .toEqual(['b', 'c', 'd'])
+      expect(getModelContextGeneratedFileStorageKeys(messages))
+        .toHaveLength(100)
     })
   })
 
