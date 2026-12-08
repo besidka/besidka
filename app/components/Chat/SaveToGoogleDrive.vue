@@ -22,7 +22,9 @@
       v-else-if="isAvailable && convertLabel"
       ref="saveMenu"
       class="dropdown dropdown-end"
+      :class="isFlippedUp ? 'dropdown-top' : 'dropdown-bottom'"
       data-testid="save-to-google-drive-menu"
+      @toggle="updatePlacement"
       @keydown.esc="onMenuEscape"
       @focusout="onMenuFocusOut"
     >
@@ -56,10 +58,11 @@
         />
       </summary>
       <div
-        class="dropdown-content z-50 w-60 pt-2"
+        class="dropdown-content z-50 w-64"
+        :class="isFlippedUp ? 'pb-2' : 'pt-2'"
         @mousedown.prevent
       >
-        <ul class="menu menu-sm w-full rounded-box bg-base-100 p-1 shadow-lg">
+        <ul class="menu menu-sm w-64 rounded-box bg-base-100 p-1 shadow-lg">
           <li>
             <button
               type="button"
@@ -169,6 +172,9 @@ const statusText = shallowRef<string>('')
 const saveButton = useTemplateRef<HTMLButtonElement>('saveButton')
 const openLink = useTemplateRef<HTMLAnchorElement>('openLink')
 const saveMenu = useTemplateRef<HTMLDetailsElement>('saveMenu')
+const { isFlippedUp, updatePlacement } = useDropdownPlacement(saveMenu)
+
+onClickOutside(saveMenu, closeMenu)
 
 const saved = computed(() => {
   return getSaved(props.storageKey)

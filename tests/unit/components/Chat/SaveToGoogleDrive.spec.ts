@@ -187,6 +187,30 @@ describe('Chat/SaveToGoogleDrive', () => {
           .text()).toBe(originalLabel)
       })
 
+    it('closes the menu on a click outside it', async () => {
+      const wrapper = await mountSuspended(SaveToGoogleDrive, {
+        props: {
+          storageKey: 'key-1',
+          fileName: 'Plan',
+          variant: 'button',
+          convertFormat: 'docx',
+        },
+        attachTo: document.body,
+      })
+      const menu = wrapper.get('[data-testid="save-to-google-drive-menu"]')
+        .element as HTMLDetailsElement
+
+      menu.open = true
+      document.body.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true,
+      }))
+      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+
+      await vi.waitFor(() => {
+        expect(menu.open).toBe(false)
+      })
+    })
+
     it('keeps a plain button for a PDF and in the icon variant', async () => {
       const pdf = await mountButton({ variant: 'button' })
       const icon = await mountButton({ convertFormat: 'docx' })

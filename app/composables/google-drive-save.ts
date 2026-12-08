@@ -100,6 +100,14 @@ export function useGoogleDriveSave() {
         method: 'POST',
         body: options.convert ? { storageKey, convert: true } : { storageKey },
       })
+      if (response.status === 'already_saved' && options.convert) {
+        useInfoMessage(
+          'Already in Google Drive',
+          'This file was saved to Google Drive before, so that copy opens. '
+          + 'A file is saved to Drive once.',
+        )
+      }
+
       const saved: DriveSavedState = {
         link: response.link,
         driveFileId: response.driveFileId,

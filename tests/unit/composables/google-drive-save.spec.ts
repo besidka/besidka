@@ -7,12 +7,14 @@ import { useGoogleDriveSave } from '../../../app/composables/google-drive-save'
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   error: vi.fn(),
+  info: vi.fn(),
   ensureSendConsent: vi.fn(),
   featureActive: null as unknown as { value: { active: boolean } },
 }))
 
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useErrorMessage', () => mocks.error)
+mockNuxtImport('useInfoMessage', () => mocks.info)
 mockNuxtImport('useLegalConsent', () => () => ({
   ensureSendConsent: mocks.ensureSendConsent,
 }))
@@ -186,6 +188,25 @@ describe('useGoogleDriveSave', () => {
           driveFileId: 'drive-2',
           isConverted: true,
         })
+      })
+
+    it('explains that a file saved before opens its earlier copy',
+      async () => {
+        mocks.info.mockReset()
+        mocks.fetch.mockResolvedValueOnce({ connection: null })
+        mocks.fetch.mockResolvedValueOnce({
+          status: 'already_saved',
+          link: LINK,
+          driveFileId: 'drive-1',
+          converted: false,
+        })
+
+        await useGoogleDriveSave().save(KEY, { convert: true })
+
+        expect(mocks.info).toHaveBeenCalledWith(
+          'Already in Google Drive',
+          expect.stringContaining('saved to Google Drive before'),
+        )
       })
 
     it('does nothing when the user declines the consent', async () => {
