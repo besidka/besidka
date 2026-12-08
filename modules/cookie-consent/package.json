@@ -31,7 +31,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@nuxt/module-builder": "^1.0.4",
-    "@nuxt/schema": "^4.7.0",
+    "@nuxt/schema": "^4.7.1",
     "@nuxt/test-utils": "^4.4.0",
     "@stylistic/eslint-plugin": "^5.10.0",
     "@typescript-eslint/parser": "^8.74.0",
