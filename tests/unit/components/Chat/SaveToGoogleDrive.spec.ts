@@ -165,30 +165,37 @@ describe('Chat/SaveToGoogleDrive', () => {
       wrapper.unmount()
     })
 
-  describe('Save as a Google file', () => {
+  describe('one Drive action with a format choice', () => {
     it.each([
-      ['docx', 'Save as Google Doc'],
-      ['xlsx', 'Save as Google Sheet'],
-      ['pptx', 'Save as Google Slides'],
-    ])('offers %s as "%s" beside the plain save', async (format, label) => {
-      const wrapper = await mountButton({
-        variant: 'button',
-        convertFormat: format,
+      ['docx', 'Google Doc', 'Word file (.docx)'],
+      ['xlsx', 'Google Sheet', 'Excel file (.xlsx)'],
+      ['pptx', 'Google Slides', 'PowerPoint file (.pptx)'],
+    ])('offers %s as one button with "%s" and "%s" inside',
+      async (format, convertLabel, originalLabel) => {
+        const wrapper = await mountButton({
+          variant: 'button',
+          convertFormat: format,
+        })
+
+        expect(wrapper.findAll('[data-testid="save-to-google-drive"]'))
+          .toHaveLength(1)
+        expect(wrapper.get('[data-testid="save-to-google-drive"]').text())
+          .toBe('Save to Google Drive')
+        expect(wrapper.get('[data-testid="save-to-google-drive-convert"]')
+          .text()).toBe(convertLabel)
+        expect(wrapper.get('[data-testid="save-to-google-drive-original"]')
+          .text()).toBe(originalLabel)
       })
 
-      expect(wrapper.find('[data-testid="save-to-google-drive"]').exists())
-        .toBe(true)
-      expect(wrapper.get('[data-testid="save-to-google-drive-convert"]')
-        .text()).toBe(label)
-    })
-
-    it('offers no conversion for a PDF or in the icon variant', async () => {
+    it('keeps a plain button for a PDF and in the icon variant', async () => {
       const pdf = await mountButton({ variant: 'button' })
       const icon = await mountButton({ convertFormat: 'docx' })
 
       for (const wrapper of [pdf, icon]) {
-        expect(wrapper.find('[data-testid="save-to-google-drive-convert"]')
+        expect(wrapper.find('[data-testid="save-to-google-drive-menu"]')
           .exists()).toBe(false)
+        expect(wrapper.get('[data-testid="save-to-google-drive"]')
+          .element.tagName).toBe('BUTTON')
       }
     })
 
@@ -221,7 +228,7 @@ describe('Chat/SaveToGoogleDrive', () => {
         })
       })
 
-    it('keeps the plain save unconverted', async () => {
+    it('saves the Office file as it is from the second choice', async () => {
       mocks.save.mockResolvedValue(null)
 
       const wrapper = await mountButton({
@@ -229,7 +236,7 @@ describe('Chat/SaveToGoogleDrive', () => {
         convertFormat: 'docx',
       })
 
-      await wrapper.get('[data-testid="save-to-google-drive"]')
+      await wrapper.get('[data-testid="save-to-google-drive-original"]')
         .trigger('click')
 
       expect(mocks.save).toHaveBeenCalledWith('key-1', {})

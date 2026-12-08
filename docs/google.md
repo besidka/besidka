@@ -2375,10 +2375,10 @@ storage is full".
 (`convert` and `nextTo` on the tool and the function; the route takes only
 `convert`). The "Save to Google Drive" button posts only `{ storageKey }`.
 Since BES-531 the button variant on a DOCX, XLSX or PPTX (document cards,
-the document preview, Office output files) also offers "Save as Google Doc",
-"Save as Google Sheet" or "Save as Google Slides", which posts
-`{ storageKey, convert: true }`; the click is the consent, as for a plain
-save, and the same content check below applies. A file keeps one Drive
+the document preview, Office output files) is one "Save to Google Drive"
+menu with two choices, the Google file (Doc, Sheet or Slides), which posts
+`{ storageKey, convert: true }`, and the Office file as it is; the click is
+the consent, as for a plain save, and the same content check below applies. A file keeps one Drive
 copy, so after either save the button shows "Open in", naming Google Docs,
 Sheets or Slides for a converted copy. A PDF and the icon variant offer no
 conversion. `convert: true` on an `.xlsx`, `.docx` or `.pptx`

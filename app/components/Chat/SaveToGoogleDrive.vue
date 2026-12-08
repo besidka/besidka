@@ -18,50 +18,25 @@
       />
       <span v-if="variant === 'button'">Open in {{ openLabel }}</span>
     </a>
-    <template v-else-if="isAvailable">
-      <button
-        ref="saveButton"
-        type="button"
+    <details
+      v-else-if="isAvailable && convertLabel"
+      ref="saveMenu"
+      class="dropdown dropdown-end"
+      data-testid="save-to-google-drive-menu"
+      @keydown.esc="onMenuEscape"
+      @focusout="onMenuFocusOut"
+    >
+      <summary
         :class="classes"
-        :disabled="isSaving"
         :aria-busy="isSaving"
+        :aria-disabled="isSaving"
         :aria-label="`Save ${fileName} to Google Drive`"
-        :title="isSaving ? 'Saving to Google Drive' : 'Save to Google Drive'"
+        title="Save to Google Drive"
         data-testid="save-to-google-drive"
-        @click="onSave(false)"
+        @click="onMenuToggle"
       >
         <span
-          v-if="isSaving && !isConverting"
-          class="loading loading-spinner"
-          :class="variant === 'button' ? 'size-4' : 'size-3'"
-          aria-hidden="true"
-        />
-        <Icon
-          v-else
-          :name="GOOGLE_DRIVE_ICON"
-          :size="iconSize"
-          aria-hidden="true"
-        />
-        <span v-if="variant === 'button'">
-          {{ isSaving && !isConverting
-            ? 'Saving to Google Drive'
-            : 'Save to Google Drive' }}
-        </span>
-      </button>
-      <button
-        v-if="convertLabel"
-        ref="convertButton"
-        type="button"
-        :class="classes"
-        :disabled="isSaving"
-        :aria-busy="isSaving"
-        :aria-label="`Save ${fileName} as ${convertLabel}`"
-        :title="`Save as ${convertLabel} in Google Drive`"
-        data-testid="save-to-google-drive-convert"
-        @click="onSave(true)"
-      >
-        <span
-          v-if="isConverting"
+          v-if="isSaving"
           class="loading loading-spinner size-4"
           aria-hidden="true"
         />
@@ -71,9 +46,79 @@
           :size="iconSize"
           aria-hidden="true"
         />
-        <span>Save as {{ convertLabel }}</span>
-      </button>
-    </template>
+        <span>
+          {{ isSaving ? 'Saving to Google Drive' : 'Save to Google Drive' }}
+        </span>
+        <Icon
+          name="lucide:chevron-down"
+          size="14"
+          aria-hidden="true"
+        />
+      </summary>
+      <div
+        class="dropdown-content z-50 w-60 pt-2"
+        @mousedown.prevent
+      >
+        <ul class="menu menu-sm w-full rounded-box bg-base-100 p-1 shadow-lg">
+          <li>
+            <button
+              type="button"
+              data-testid="save-to-google-drive-convert"
+              @click="onSave(true)"
+            >
+              <Icon
+                :name="GOOGLE_DRIVE_ICON"
+                size="14"
+                aria-hidden="true"
+              />
+              {{ convertLabel }}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              data-testid="save-to-google-drive-original"
+              @click="onSave(false)"
+            >
+              <Icon
+                name="lucide:file"
+                size="14"
+                aria-hidden="true"
+              />
+              {{ officeLabel }}
+            </button>
+          </li>
+        </ul>
+      </div>
+    </details>
+    <button
+      v-else-if="isAvailable"
+      ref="saveButton"
+      type="button"
+      :class="classes"
+      :disabled="isSaving"
+      :aria-busy="isSaving"
+      :aria-label="`Save ${fileName} to Google Drive`"
+      :title="isSaving ? 'Saving to Google Drive' : 'Save to Google Drive'"
+      data-testid="save-to-google-drive"
+      @click="onSave(false)"
+    >
+      <span
+        v-if="isSaving"
+        class="loading loading-spinner"
+        :class="variant === 'button' ? 'size-4' : 'size-3'"
+        aria-hidden="true"
+      />
+      <Icon
+        v-else
+        :name="GOOGLE_DRIVE_ICON"
+        :size="iconSize"
+        aria-hidden="true"
+      />
+      <span v-if="variant === 'button'">
+        {{ isSaving ? 'Saving to Google Drive' : 'Save to Google Drive' }}
+      </span>
+    </button>
     <span
       class="sr-only"
       role="status"
@@ -91,6 +136,12 @@ const CONVERT_LABELS: Record<OfficeFormat, string> = {
   docx: 'Google Doc',
   xlsx: 'Google Sheet',
   pptx: 'Google Slides',
+}
+
+const OFFICE_LABELS: Record<OfficeFormat, string> = {
+  docx: 'Word file (.docx)',
+  xlsx: 'Excel file (.xlsx)',
+  pptx: 'PowerPoint file (.pptx)',
 }
 
 const CONVERTED_APP_NAMES: Record<OfficeFormat, string> = {
@@ -114,11 +165,10 @@ const props = withDefaults(defineProps<{
 const { isAvailable, getSaved, save } = useGoogleDriveSave()
 
 const isSaving = shallowRef<boolean>(false)
-const isConverting = shallowRef<boolean>(false)
 const statusText = shallowRef<string>('')
 const saveButton = useTemplateRef<HTMLButtonElement>('saveButton')
 const openLink = useTemplateRef<HTMLAnchorElement>('openLink')
-const convertButton = useTemplateRef<HTMLButtonElement>('convertButton')
+const saveMenu = useTemplateRef<HTMLDetailsElement>('saveMenu')
 
 const saved = computed(() => {
   return getSaved(props.storageKey)
@@ -130,6 +180,10 @@ const convertLabel = computed<string | null>(() => {
   }
 
   return CONVERT_LABELS[props.convertFormat]
+})
+
+const officeLabel = computed<string>(() => {
+  return props.convertFormat ? OFFICE_LABELS[props.convertFormat] : ''
 })
 
 const openLabel = computed<string>(() => {
@@ -150,16 +204,48 @@ const iconSize = computed<number>(() => {
   return props.variant === 'button' ? 16 : 12
 })
 
+function onMenuToggle(event: MouseEvent) {
+  if (isSaving.value) {
+    event.preventDefault()
+  }
+}
+
+function closeMenu() {
+  if (saveMenu.value) {
+    saveMenu.value.open = false
+  }
+}
+
+function onMenuEscape(event: KeyboardEvent) {
+  if (!saveMenu.value?.open) {
+    return
+  }
+
+  event.preventDefault()
+  closeMenu()
+  saveMenu.value.querySelector<HTMLElement>('summary')?.focus()
+}
+
+function onMenuFocusOut(event: FocusEvent) {
+  const nextTarget = event.relatedTarget
+
+  if (!(nextTarget instanceof Node) || saveMenu.value?.contains(nextTarget)) {
+    return
+  }
+
+  closeMenu()
+}
+
 async function onSave(convert: boolean) {
   if (isSaving.value) {
     return
   }
 
   const hadFocus = document.activeElement === saveButton.value
-    || document.activeElement === convertButton.value
+    || !!saveMenu.value?.contains(document.activeElement)
 
+  closeMenu()
   isSaving.value = true
-  isConverting.value = convert
   statusText.value = 'Saving to Google Drive'
 
   try {
@@ -173,13 +259,14 @@ async function onSave(convert: boolean) {
       : `${props.fileName} could not be saved to Google Drive`
   } finally {
     isSaving.value = false
-    isConverting.value = false
   }
 
   if (hadFocus) {
     await nextTick()
 
-    const focusTarget = openLink.value ?? saveButton.value
+    const focusTarget = openLink.value
+      ?? saveButton.value
+      ?? saveMenu.value?.querySelector<HTMLElement>('summary')
 
     focusTarget?.focus()
   }
