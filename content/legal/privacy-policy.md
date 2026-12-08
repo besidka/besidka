@@ -808,7 +808,7 @@ A document is a PDF, Word, PowerPoint or Excel file that the assistant makes for
 
 ### Where a document is made
 
-Your browser builds the file on your device. If it cannot, my server builds it, in a separate Cloudflare Worker that only Besidka can reach, that stores nothing and that does not log the text, titles or images of your documents. Every file is checked before it is saved: macros, embedded objects, external links other than web and email links, and other active content are refused. A file that fails the check is not stored.
+Your browser builds the file on your device. If it cannot, my server builds it, in a separate Cloudflare Worker that only Besidka can reach, that stores nothing and that does not log the text, titles or images of your documents. A document with images is always built by my server. If one of those images is a WebP file or is too large to embed, it is first converted to PNG or JPEG and scaled down with Cloudflare Images (see [Who else receives your data](#who-else-receives-your-data)); this happens in memory and the converted copy is not stored. Every file is checked before it is saved: macros, embedded objects, external links other than web and email links, and other active content are refused. A file that fails the check is not stored.
 
 ### Marking and labels
 

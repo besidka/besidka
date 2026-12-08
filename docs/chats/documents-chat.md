@@ -16,7 +16,9 @@ Renderer Worker: `docs/chats/documents-renderer-worker.md`.
    the model supports tool calling and no forced `toolChoice`, exclusive
    native search or `image_generation` is requested.
 2. `execute` (`server/utils/documents/create-document-tool.ts`) validates the
-   spec, resolves image `fileId`s to the user's own PNG and JPEG files, writes
+   spec, resolves image `fileId`s to the user's own PNG, JPEG and WebP files
+   (WebP and oversized images are converted at render time, see "Image
+   conversion" below), writes
    the spec to R2 (`documents/<userId>/<documentId>/spec.v<n>.json`), inserts a
    `documents` row with `status: 'spec_ready'` and returns
    `{ documentId, format, title, specVersion, stats }`. At most three calls per
@@ -211,3 +213,40 @@ config starts the renderer as a third web server. Specs are registered in
 Snyk scan, the e2e spec `tests/e2e/chat/create-document.spec.ts` in CI,
 iOS Safari and PWA, the PDF iframe in a real browser viewer, production
 `DOC_RENDERER` CPU, the preview-database migration.
+
+## Image conversion (BES-525)
+
+The renderer embeds only PNG and JPEG, but uploads with image transforms,
+generated images and many connector images are WebP. A spec with image blocks
+is always rendered on the server (`document-flow.ts` skips the client Worker),
+so the conversion lives in one place, `loadDocumentImageAssets`
+(`server/utils/documents/images.ts`), which both the chat render route and MCP
+`create_document` use:
+
+- A PNG or JPEG within the renderer limits (5 MB, 10 megapixels, 16384 px a
+  side, read from the header with `@besidka/doc-renderer/image-size`) goes as
+  it is.
+- Anything else (WebP, or a larger PNG or JPEG, up to a 20 MB source) goes
+  through `convertImageForDocument` (`convert-image.ts`): the Images binding
+  scales it down to fit 3000 x 3000 and outputs PNG (JPEG for a JPEG source),
+  and retries as JPEG at quality 85 on a white background when the PNG is
+  still over 5 MB. `anim: false` keeps the first frame of an animated WebP.
+- Each binding call takes one slot of the global monthly transform pool
+  (`reserveGlobalTransformSlot`), the guard on Cloudflare Images spend, and
+  gives it back when the call throws. The user's lifetime transform slots are
+  not used. The pool is only 1000 transforms a month for the whole site, so
+  each user is capped at 20 transforms a day and 100 a month, counting
+  transforms, not images (a PNG fallback is two, and a transform whose result
+  is unusable still counts). The counters live in KV
+  (`documents-image-transforms:<userId>:<YYYY-MM-DD>` and `:<YYYY-MM>`, two
+  reads and two writes per render, not atomic; the pool is the hard cap).
+  With one transform left, a PNG that needs the JPEG fallback fails instead
+  of taking a second.
+- A conversion that cannot run fails the render as
+  `image_conversion_unavailable` (pool or a per-user cap spent, binding error,
+  still too large); the card says so. The 20 MB total is checked after
+  conversion and still fails as `asset_invalid`.
+- Nothing converted is stored, and only counts are logged
+  (`attributes.documents.images`), never file ids. The Privacy Policy says so
+  under Documents, "Where a document is made".
+

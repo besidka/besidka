@@ -102,7 +102,12 @@ export const FORMAT_RULES: Record<DocumentFormat, string> = {
     + 'plain functions such as SUM, AVERAGE, MIN, MAX, COUNT, ROUND, IF, '
     + 'VLOOKUP, no other workbooks and no 3D ranges. A row may be '
     + 'shorter than the columns. Sheet names: at most 31 characters, '
-    + 'unique, none of [ ] : * ? / \\, not "History".',
+    + 'unique, none of [ ] : * ? / \\, not "History". Optional look: '
+    + 'workbook font {"family":"Arial","size":10}; column width in '
+    + 'characters; sheet rowHeight in points; sheet rowStyles [{"rows":[1,'
+    + '88],"bold":true,"fill":"#F3F3F3","color?","italic?","height?"}] with '
+    + 'sheet row numbers (row 1 is the header). To match an attached '
+    + 'workbook, copy its Formatting line into these fields.',
 }
 
 export const BLOCKS_DESCRIPTION = 'Blocks for pdf and docx: {"type":"heading",'
@@ -188,10 +193,11 @@ export function buildDocumentToolDescription(
     'most 200 characters; specVersion is optional and defaults to 1. Text',
     'is plain: no HTML or Markdown inside it, no control characters; use',
     'runs for bold, italic, underline, code and links. Links are https: or',
-    'mailto: only. Images only by the `fileId` of a PNG or JPEG file, at',
-    'most 20: take it from an "Attached image ... (file_id: ...)" line for',
+    'mailto: only. Images only by the `fileId` of a PNG, JPEG or WebP file,',
+    'at most 20: take it from an "Attached image ... (file_id: ...)" line for',
     'an image the user attached, or from a "Files made in this reply" line',
-    'for one made in this chat; never URLs or data URIs.',
+    'for one made in this chat; never URLs or data URIs. WebP and very large',
+    'images are converted to PNG or JPEG automatically.',
     'This tool makes new files with text, tables, lists, images and',
     'formulas on any model, so prefer it for a new document and never tell',
     'the user a new spreadsheet or PDF needs Run code. Run code, when it is',
@@ -433,9 +439,9 @@ export function withSpecStats(
  * a `documents` row) and returns the document id and stats; the browser
  * renders the file afterwards. At most `DOCUMENT_MAX_CALLS_PER_TURN` calls
  * count per send: the counter is taken before the first `await`, so calls
- * that run in parallel cannot exceed it. Images must be PNG or JPEG files of
- * the user. Errors are thrown as tool errors with a message the model can
- * act on.
+ * that run in parallel cannot exceed it. Images must be PNG, JPEG or WebP
+ * files of the user; the render converts WebP. Errors are thrown as tool
+ * errors with a message the model can act on.
  */
 export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
   const enabledFormats = DOCUMENT_FORMATS.filter((format) => {
@@ -514,7 +520,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             reject(
               DOCUMENT_TOOL_ERROR_CODES.unknownImage,
               `Unknown image fileId: ${resolved.missingIds.join(', ')}. No `
-              + 'document was created. Use only ids of PNG or JPEG files '
+              + 'document was created. Use only ids of PNG, JPEG or WebP files '
               + 'the user attached or that were generated in this chat, or '
               + 'leave the image out.',
             )
