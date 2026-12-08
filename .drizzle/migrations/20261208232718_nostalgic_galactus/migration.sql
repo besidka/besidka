@@ -1,0 +1,1 @@
+ALTER TABLE `user_activation_events` ADD `detail` text;

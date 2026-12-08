@@ -101,7 +101,11 @@ import {
   resolveSearchUsage,
 } from '~~/server/utils/ai/search-usage'
 import { getImageGenerationCost } from '~~/server/utils/ai/image-generation-cost'
-import { trackFirstChatMessage } from '~~/server/utils/analytics/chat-activation'
+import {
+  trackFirstChatMessage,
+  trackFirstSendAttempt,
+  trackFirstSendFailure,
+} from '~~/server/utils/analytics/chat-activation'
 import {
   getRequestId,
   isInvalidToolInputError,
@@ -1580,6 +1584,16 @@ export default defineEventHandler(async (event) => {
 
   const cfCtx = (event.context as WaitUntilCtx | undefined)?.cloudflare?.context
   const aiStreamPath = getRequestURL(event).pathname
+
+  if (!isResume && cfCtx?.waitUntil) {
+    cfCtx.waitUntil(trackFirstSendAttempt({
+      userId,
+      providerId: telemetryProviderId,
+      path: aiStreamPath,
+      parentRequestId,
+      waitUntil: cfCtx.waitUntil.bind(cfCtx),
+    }))
+  }
   const aiLogger = createRequestLogger({
     method: 'POST',
     path: aiStreamPath,
@@ -6967,4 +6981,28 @@ function emitChatErrorLog(input: {
     method: 'POST',
     path: getRequestURL(input.event).pathname,
   })
+
+  if (input.stage === 'tool') {
+    return
+  }
+
+  const waitUntilContext = (input.event.context as {
+    cloudflare?: {
+      context?: { waitUntil?: (promise: Promise<unknown>) => void }
+    }
+  } | undefined)?.cloudflare?.context
+  const waitUntil = waitUntilContext?.waitUntil?.bind(waitUntilContext)
+
+  if (!waitUntil) {
+    return
+  }
+
+  waitUntil(trackFirstSendFailure({
+    userId: input.userId,
+    providerId: input.chatError.providerId ?? 'unknown',
+    errorCode: input.chatError.code,
+    path: getRequestURL(input.event).pathname,
+    parentRequestId: input.chatError.requestId,
+    waitUntil,
+  }))
 }
