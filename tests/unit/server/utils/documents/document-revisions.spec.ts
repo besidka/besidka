@@ -416,6 +416,46 @@ describe('document versions', () => {
       })).toEqual([expect.objectContaining({ id: parent.documentId })])
     })
 
+  it('looks shown documents up in chunks under the D1 parameter limit',
+    async () => {
+      const shownElsewhere = await create(PDF_SPEC, otherChatId)
+      const shownIds = [
+        ...Array.from({ length: 119 }, (_value, index) => {
+          return `pub-${100000 + index}`
+        }),
+        shownElsewhere.documentId,
+      ]
+
+      await testDb.db.insert(schema.messages).values({
+        chatId,
+        role: 'assistant',
+        parts: shownIds.map((documentId) => {
+          return {
+            type: DOCUMENT_DATA_PART_TYPE,
+            data: {
+              documentId,
+              format: 'pdf',
+              title: 'Trip plan',
+              specVersion: 1,
+              status: 'ready',
+            },
+          }
+        }),
+      } as typeof schema.messages.$inferInsert)
+
+      const selectSpy = vi.spyOn(testDb.db, 'select')
+      const listed = await listChatDocuments(testDb.db, {
+        userId,
+        chatId,
+        limit: 10,
+      })
+
+      expect(listed.map(document => document.id))
+        .toEqual([shownElsewhere.documentId])
+      expect(selectSpy).toHaveBeenCalledTimes(4)
+      selectSpy.mockRestore()
+    })
+
   it('lists only the newest version of each document', async () => {
     const first = await create(PDF_SPEC)
     const second = await create({

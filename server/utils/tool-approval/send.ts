@@ -627,13 +627,13 @@ function countsAsBuiltInCall(entry: SendToolEntry): boolean {
  * How a native tool counts for the approval policy. Memory writes are writes
  * that count every taint; artifact and document writes are writes that count
  * only connector and skill taint. The lookups are reads, and each records the
- * taint its result brings (web pages, other chats or project knowledge,
- * skill text); the ones that read the user's own data (chats, memory,
- * project knowledge) also record the Besidka read source, so a later
- * connector call asks `cross-source`. Provider tools other than the web
- * search, grounding and URL context family, and any tool this list does not
- * know, are writes that count every taint: they fail closed until they are
- * classified here.
+ * taint its result brings (web pages, other chats, project knowledge or a
+ * stored document, skill text); the ones that read the user's own data
+ * (chats, memory, project knowledge, documents) also record the Besidka
+ * read source, so a later connector call asks `cross-source`. Provider
+ * tools other than the web search, grounding and URL context family, and any
+ * tool this list does not know, are writes that count every taint: they fail
+ * closed until they are classified here.
  */
 export function classifyNativeTool(toolName: string): NativeToolClass {
   if (
@@ -655,7 +655,11 @@ export function classifyNativeTool(toolName: string): NativeToolClass {
     return { ...NATIVE_READ, readsPrivateData: true }
   }
 
-  if (isChatSearchToolName(toolName) || isProjectKnowledgeToolName(toolName)) {
+  if (
+    isChatSearchToolName(toolName)
+    || isProjectKnowledgeToolName(toolName)
+    || toolName === DOCUMENT_READ_TOOL_NAME
+  ) {
     return { ...NATIVE_READ, readsPrivateData: true, taint: 'knowledge' }
   }
 
@@ -665,7 +669,6 @@ export function classifyNativeTool(toolName: string): NativeToolClass {
 
   if (
     toolName === 'generate_image'
-    || toolName === DOCUMENT_READ_TOOL_NAME
     || isToolIndexLoadToolName(toolName)
   ) {
     return NATIVE_READ

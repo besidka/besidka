@@ -21,6 +21,7 @@ export const DOCUMENT_STORAGE_PREFIX = 'documents'
 
 const R2_BATCH_DELETE_LIMIT = 1000
 const SAFE_KEY_SEGMENT_PATTERN = /^[A-Za-z0-9_-]+$/
+const DOCUMENT_ID_LOOKUP_CHUNK_SIZE = 90
 
 export interface InsertDocumentValues extends Omit<
   NewDocumentRow,
@@ -512,13 +513,7 @@ export async function listChatDocuments(
 ): Promise<ChatDocumentSummary[]> {
   const shownIds = [...await getDocumentIdsShownInChat(db, input.chatId)]
     .filter(documentId => decodeDocumentId(documentId) !== null)
-  const scope = shownIds.length > 0
-    ? or(
-      eq(schema.documents.originChatId, input.chatId),
-      inArray(schema.documents.id, shownIds),
-    )
-    : eq(schema.documents.originChatId, input.chatId)
-  const rows = await db.select({
+  const columns = {
     id: schema.documents.id,
     format: schema.documents.format,
     title: schema.documents.title,
@@ -530,9 +525,35 @@ export async function listChatDocuments(
     createdAt: schema.documents.createdAt,
     rootDocumentId: schema.documents.rootDocumentId,
     revision: schema.documents.revision,
-  })
+  }
+  const rows = await db.select(columns)
     .from(schema.documents)
-    .where(and(eq(schema.documents.userId, input.userId), scope))
+    .where(and(
+      eq(schema.documents.userId, input.userId),
+      eq(schema.documents.originChatId, input.chatId),
+    ))
+  const seenIds = new Set(rows.map(row => row.id))
+  const missingIds = shownIds.filter(documentId => !seenIds.has(documentId))
+
+  for (
+    let offset = 0;
+    offset < missingIds.length;
+    offset += DOCUMENT_ID_LOOKUP_CHUNK_SIZE
+  ) {
+    const chunk = missingIds.slice(
+      offset,
+      offset + DOCUMENT_ID_LOOKUP_CHUNK_SIZE,
+    )
+    const chunkRows = await db.select(columns)
+      .from(schema.documents)
+      .where(and(
+        eq(schema.documents.userId, input.userId),
+        inArray(schema.documents.id, chunk),
+      ))
+
+    rows.push(...chunkRows)
+  }
+
   const newestByRoot = new Map<string, ChatDocumentSummary>()
 
   for (const row of rows) {

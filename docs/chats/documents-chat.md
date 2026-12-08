@@ -104,13 +104,22 @@ never saw the spec again).
   `create_document` results), so memory writes stay locked for the rest of
   that request, as after any other read. A spec can carry text that came
   from a web page, an email, a Drive file or a connector in an earlier turn,
-  and reading it back must not let that text steer a memory write. The user
-  can ask again in the next message.
+  and reading it back must not let that text steer a memory write. With
+  tool approvals on, the approval policy counts `read_document` like
+  `read_chat` (`classifyNativeTool` in `server/utils/tool-approval/send.ts`:
+  `knowledge` taint and the Besidka read source), so a memory write after a
+  read shows the approval card instead of a refusal, and a later connector
+  call asks `cross-source`. A new version (`create_document`) counts only
+  connector and skill taint, so it still runs without asking. Without tool
+  approvals the write is refused and the user can ask again in the next
+  message.
 - **Context line in a branch:** `listChatDocuments` lists the documents made
   in the chat and the ones its messages show (`getDocumentIdsShownInChat`,
   moved to `store.ts`), newest shown version of each, so a branch can name
   and version a document made before it was branched; the sanitizer drops
   `data-document` parts, so without this the model never learned the id.
+  The shown ids are looked up in chunks of 90 (`DOCUMENT_ID_LOOKUP_CHUNK_SIZE`),
+  under D1's limit of about 100 bound parameters per statement.
 - **Tool wording (BES-533):** the `create_document` and `read_document`
   descriptions say a new version is how a document is edited: on any
   requested change to a document made in the chat the model reads it and
