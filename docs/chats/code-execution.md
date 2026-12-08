@@ -357,3 +357,11 @@ forwarded container id on later steps (a spec runs a two-step `streamText`).
 - Container CSV files are stored as produced; the CSV formula-injection
   residual of `docs/legal/prechecks/documents.md` (item 5) applies when a user
   opens one in a spreadsheet.
+- Automatic Run code next to an approval: when the model turns Run code on
+  under Automatic and, in the same step, another tool waits for the user's
+  approval, the continuation after that approval keeps Run code on
+  (`hasTurnedOnRunCode`) but is not a `runCode` resume, so `filesActive`
+  stays false and the message's attachments do not reach the sandbox. The
+  model can ask again, or the user can resend with Run code on. Rare; left
+  as is because sending files on every later continuation would upload them
+  twice after a run-code round.

@@ -53,6 +53,21 @@ describe('Profile/CodeExecution/RunCodePermission', () => {
     ).text()).toBe(RUN_CODE_REQUEST_MODE_DESCRIPTIONS.ask)
   })
 
+  it('lays out like the memory permissions: text left, control right',
+    async () => {
+      const wrapper = await mountSuspended(RunCodePermission)
+      const root = wrapper.get('[data-testid="labs-run-code-permission"]')
+
+      expect(root.classes()).toEqual(expect.arrayContaining([
+        'flex',
+        'items-start',
+        'justify-between',
+        'gap-3',
+      ]))
+      expect(root.element.children[0]?.classList.contains('min-w-0'))
+        .toBe(true)
+    })
+
   it('names the modes Off, Ask first and Automatic', async () => {
     const wrapper = await mountSuspended(RunCodePermission)
     const labels = wrapper.findAll('[role="radio"]').map((option) => {

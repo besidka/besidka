@@ -53,125 +53,132 @@
           />
         </template>
         <ul class="grid gap-4">
-          <li
+          <template
             v-for="feature in [group.feature, ...group.children]"
             :key="feature.key"
-            class="flex items-start justify-between gap-4"
-            :class="{
-              'border-t border-base-content/10 pt-4': feature.parent,
-              'opacity-60': getOffAncestors(feature).length > 0,
-            }"
-            :data-testid="`labs-row-${feature.key}`"
           >
-            <span class="grid min-w-0 gap-1">
-              <span class="inline-flex flex-wrap items-center gap-2">
-                <span
-                  :id="`labs-title-${feature.key}`"
-                  class="font-bold"
-                >{{ feature.title }}</span>
-                <span class="badge badge-soft badge-sm">
-                  {{ getLabsStageLabel(feature.stage) }}
-                </span>
-              </span>
-              <span
-                :id="`labs-description-${feature.key}`"
-                class="text-sm text-base-content/70"
-              >
-                {{ feature.description }}
-              </span>
-              <span
-                v-if="getLabsSpendNote(feature.spend)"
-                class="inline-flex items-center gap-1 text-xs text-base-content/60"
-                :data-testid="`labs-spend-${feature.key}`"
-              >
-                <Icon
-                  name="lucide:wallet"
-                  size="14"
-                  class="shrink-0"
-                  aria-hidden="true"
-                />
-                {{ getLabsSpendNote(feature.spend) }}
-              </span>
-              <span
-                v-if="getOffAncestors(feature).length"
-                :id="`labs-parent-hint-${feature.key}`"
-                class="inline-flex items-center gap-1 text-xs text-base-content/60"
-                :data-testid="`labs-parent-hint-${feature.key}`"
-              >
-                <Icon
-                  name="lucide:corner-left-up"
-                  size="14"
-                  class="shrink-0"
-                  aria-hidden="true"
-                />
-                Turn on {{ describeOffAncestors(feature) }} first
-              </span>
-              <div
-                v-if="isMissingOwnGoogleClient(feature)"
-                role="alert"
-                class="alert alert-warning alert-soft mt-2 text-sm"
-                data-testid="labs-google-byo-missing-client"
-              >
-                <Icon
-                  name="lucide:triangle-alert"
-                  size="16"
-                  class="shrink-0"
-                  aria-hidden="true"
-                />
-                <span>
-                  Your own Google client is not saved yet.
-                  <NuxtLink
-                    :to="GOOGLE_KEYS_TAB_PATH"
-                    class="link"
-                  >Add it in API Keys → Google</NuxtLink>
-                </span>
-              </div>
-              <button
-                v-if="hasToolPermissions(feature)"
-                type="button"
-                class="btn btn-sm btn-soft mt-2 w-fit"
-                data-testid="labs-besidka-tool-permissions-open"
-                @click="openToolPermissions"
-              >
-                <Icon
-                  name="lucide:sliders-horizontal"
-                  size="16"
-                  class="shrink-0"
-                  aria-hidden="true"
-                />
-                Tool permissions
-              </button>
-              <ProfileCodeExecutionRunCodePermission
-                v-if="hasRunCodePermission(feature)"
-              />
-              <NuxtLink
-                v-for="kind in missingKeyKinds(feature)"
-                :key="kind"
-                to="/profile/keys"
-                class="link link-hover inline-flex items-center gap-1 text-xs"
-                :data-testid="`labs-readiness-${feature.key}-${kind}`"
-              >
-                <Icon
-                  name="lucide:key-round"
-                  size="14"
-                  class="shrink-0"
-                  aria-hidden="true"
-                />
-                {{ describeMissingKeyKind(kind) }}
-              </NuxtLink>
-            </span>
-            <input
-              type="checkbox"
-              class="toggle mt-1 shrink-0"
-              :aria-labelledby="`labs-title-${feature.key}`"
-              :aria-describedby="describedBy(feature)"
-              :checked="isChecked(feature)"
-              :disabled="getOffAncestors(feature).length > 0"
-              :aria-busy="isSaving(feature.key)"
-              :data-testid="`labs-toggle-${feature.key}`"
-              @change="toggleOptIn(feature, $event)"
+            <li
+              class="flex items-start justify-between gap-4"
+              :class="{
+                'border-t border-base-content/10 pt-4': feature.parent,
+                'opacity-60': getOffAncestors(feature).length > 0,
+              }"
+              :data-testid="`labs-row-${feature.key}`"
             >
-          </li>
+              <span class="grid min-w-0 gap-1">
+                <span class="inline-flex flex-wrap items-center gap-2">
+                  <span
+                    :id="`labs-title-${feature.key}`"
+                    class="font-bold"
+                  >{{ feature.title }}</span>
+                  <span class="badge badge-soft badge-sm">
+                    {{ getLabsStageLabel(feature.stage) }}
+                  </span>
+                </span>
+                <span
+                  :id="`labs-description-${feature.key}`"
+                  class="text-sm text-base-content/70"
+                >
+                  {{ feature.description }}
+                </span>
+                <span
+                  v-if="getLabsSpendNote(feature.spend)"
+                  class="inline-flex items-center gap-1 text-xs text-base-content/60"
+                  :data-testid="`labs-spend-${feature.key}`"
+                >
+                  <Icon
+                    name="lucide:wallet"
+                    size="14"
+                    class="shrink-0"
+                    aria-hidden="true"
+                  />
+                  {{ getLabsSpendNote(feature.spend) }}
+                </span>
+                <span
+                  v-if="getOffAncestors(feature).length"
+                  :id="`labs-parent-hint-${feature.key}`"
+                  class="inline-flex items-center gap-1 text-xs text-base-content/60"
+                  :data-testid="`labs-parent-hint-${feature.key}`"
+                >
+                  <Icon
+                    name="lucide:corner-left-up"
+                    size="14"
+                    class="shrink-0"
+                    aria-hidden="true"
+                  />
+                  Turn on {{ describeOffAncestors(feature) }} first
+                </span>
+                <div
+                  v-if="isMissingOwnGoogleClient(feature)"
+                  role="alert"
+                  class="alert alert-warning alert-soft mt-2 text-sm"
+                  data-testid="labs-google-byo-missing-client"
+                >
+                  <Icon
+                    name="lucide:triangle-alert"
+                    size="16"
+                    class="shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Your own Google client is not saved yet.
+                    <NuxtLink
+                      :to="GOOGLE_KEYS_TAB_PATH"
+                      class="link"
+                    >Add it in API Keys → Google</NuxtLink>
+                  </span>
+                </div>
+                <button
+                  v-if="hasToolPermissions(feature)"
+                  type="button"
+                  class="btn btn-sm btn-soft mt-2 w-fit"
+                  data-testid="labs-besidka-tool-permissions-open"
+                  @click="openToolPermissions"
+                >
+                  <Icon
+                    name="lucide:sliders-horizontal"
+                    size="16"
+                    class="shrink-0"
+                    aria-hidden="true"
+                  />
+                  Tool permissions
+                </button>
+                <NuxtLink
+                  v-for="kind in missingKeyKinds(feature)"
+                  :key="kind"
+                  to="/profile/keys"
+                  class="link link-hover inline-flex items-center gap-1 text-xs"
+                  :data-testid="`labs-readiness-${feature.key}-${kind}`"
+                >
+                  <Icon
+                    name="lucide:key-round"
+                    size="14"
+                    class="shrink-0"
+                    aria-hidden="true"
+                  />
+                  {{ describeMissingKeyKind(kind) }}
+                </NuxtLink>
+              </span>
+              <input
+                type="checkbox"
+                class="toggle mt-1 shrink-0"
+                :aria-labelledby="`labs-title-${feature.key}`"
+                :aria-describedby="describedBy(feature)"
+                :checked="isChecked(feature)"
+                :disabled="getOffAncestors(feature).length > 0"
+                :aria-busy="isSaving(feature.key)"
+                :data-testid="`labs-toggle-${feature.key}`"
+                @change="toggleOptIn(feature, $event)"
+              >
+            </li>
+            <li
+              v-if="hasRunCodePermission(feature)"
+              class="border-t border-base-content/10 pt-4"
+              data-testid="labs-run-code-permission-row"
+            >
+              <ProfileCodeExecutionRunCodePermission />
+            </li>
+          </template>
         </ul>
       </ProfileSecuritySectionCard>
       <div
@@ -332,7 +339,8 @@ function isMissingOwnGoogleClient(feature: LabsFeature): boolean {
 
 function hasRunCodePermission(feature: LabsFeature): boolean {
   return feature.key === CODE_EXECUTION_FEATURE_KEY
-    && isOptedIn(feature)
+    && feature.optedIn
+    && !isSaving(feature.key)
     && toolApprovalsFeature.value.active
 }
 
