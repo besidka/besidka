@@ -180,6 +180,37 @@ export function getDocumentPartView(part: unknown): DocumentPartView | null {
   return getToolPartView(record)
 }
 
+/**
+ * Keeps one card for a document that a message references twice, which
+ * happens when the model repeats a `create_document` call (BES-546): the
+ * repeat returns the same `documentId`. Returns the same array when nothing
+ * is dropped.
+ */
+export function dropRepeatedDocumentParts<Part>(
+  parts: Part[],
+): Part[] {
+  const seenDocumentIds = new Set<string>()
+  const kept = parts.filter((part) => {
+    const documentId = isDocumentPart(part)
+      ? getDocumentPartView(part)?.documentId
+      : null
+
+    if (!documentId) {
+      return true
+    }
+
+    if (seenDocumentIds.has(documentId)) {
+      return false
+    }
+
+    seenDocumentIds.add(documentId)
+
+    return true
+  })
+
+  return kept.length === parts.length ? parts : kept
+}
+
 export function findLastDocumentPartIndex(parts: readonly unknown[]): number {
   for (let partIndex = parts.length - 1; partIndex >= 0; partIndex--) {
     if (isDocumentPart(parts[partIndex])) {
