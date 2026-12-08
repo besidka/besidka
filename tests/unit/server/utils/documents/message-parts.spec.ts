@@ -257,3 +257,64 @@ describe('rewriteDocumentToolParts', () => {
       expect(JSON.stringify(parts)).not.toContain(SECRET_MARKER)
     })
 })
+
+describe('rewriteDocumentToolParts with versions and reads', () => {
+  it('keeps the version of a new document version on its data part', () => {
+    const parts = rewriteDocumentToolParts([toolPart('output-available', {
+      output: { ...output, rootDocumentId: 'doc-0', revision: 2 },
+    })] as unknown as Parts)
+
+    expect(parts[0]).toMatchObject({
+      type: 'data-document',
+      data: { documentId: 'doc-1', rootDocumentId: 'doc-0', revision: 2 },
+    })
+  })
+
+  it('stores a finished read_document call without the spec', () => {
+    const parts = rewriteDocumentToolParts([{
+      type: 'tool-read_document',
+      toolCallId: 'call-2',
+      state: 'output-available',
+      input: { documentId: 'doc-1' },
+      output: {
+        documentId: 'doc-2',
+        format: 'pdf',
+        title: 'Trip plan',
+        revision: 2,
+        spec: { blocks: [{ text: SECRET_MARKER }] },
+      },
+    }] as unknown as Parts)
+
+    expect(JSON.stringify(parts)).not.toContain(SECRET_MARKER)
+    expect(parts[0]).toMatchObject({
+      type: 'tool-read_document',
+      state: 'output-available',
+      output: { documentId: 'doc-2', format: 'pdf', revision: 2 },
+    })
+  })
+
+  it('keeps a fixed error and drops an unfinished read', () => {
+    const parts = rewriteDocumentToolParts([
+      {
+        type: 'tool-read_document',
+        toolCallId: 'call-3',
+        state: 'output-error',
+        input: { documentId: 'doc-1' },
+        errorText: SECRET_MARKER,
+      },
+      {
+        type: 'dynamic-tool',
+        toolName: 'read_document',
+        toolCallId: 'call-4',
+        state: 'input-available',
+        input: { documentId: 'doc-1' },
+      },
+    ] as unknown as Parts)
+
+    expect(parts).toHaveLength(1)
+    expect(parts[0]).toMatchObject({
+      state: 'output-error',
+      errorText: 'The document could not be read.',
+    })
+  })
+})

@@ -45,6 +45,7 @@ export interface ChatContextMessage {
 
 export interface ChatContextAccumulator {
   add: (group: ChatContextGroup, item: ChatContextItem) => void
+  replace: (group: ChatContextGroup, item: ChatContextItem) => void
   increment: (
     group: ChatContextGroup,
     item: Omit<ChatContextItem, 'meta'> & { meta?: ChatContextItem['meta'] },
@@ -302,8 +303,8 @@ const documentsSection: ChatContextSection = {
         continue
       }
 
-      accumulator.add('outputs', {
-        id: `document:${part.data.documentId}`,
+      accumulator.replace('outputs', {
+        id: `document:${part.data.rootDocumentId ?? part.data.documentId}`,
         sectionId: 'documents',
         kind: 'document',
         title: toTitle(part.data.title) || 'Document',

@@ -1,6 +1,8 @@
 import type { FeatureKey } from '#shared/utils/features/registry'
 
 export const DOCUMENT_TOOL_NAME = 'create_document'
+export const DOCUMENT_READ_TOOL_NAME = 'read_document'
+export const DOCUMENT_READ_TOOL_PART_TYPE = `tool-${DOCUMENT_READ_TOOL_NAME}`
 export const DOCUMENT_TOOL_PART_TYPE = `tool-${DOCUMENT_TOOL_NAME}`
 export const DOCUMENT_DATA_PART_TYPE = 'data-document'
 
@@ -36,6 +38,7 @@ export const DOCUMENT_PREVIEW_ROW_LIMIT = 1000
 export const DOCUMENT_RENDER_RATE_LIMIT_PER_MINUTE = 10
 export const DOCUMENT_FILE_RATE_LIMIT_PER_MINUTE = 20
 export const DOCUMENT_CHAT_CONTEXT_LIMIT = 10
+export const DOCUMENT_READ_MAX_SPEC_BYTES = 32 * 1024
 export const DOCUMENT_SPEC_RETENTION_DAYS = 7
 export const DOCUMENT_FORMAT_HEADER = 'x-document-format'
 
@@ -113,6 +116,8 @@ export interface DocumentStatusResponse {
   renderedBy: DocumentRenderedBy | null
   errorCode: string | null
   stats: DocumentStats | null
+  rootDocumentId: string
+  revision: number
 }
 
 export interface DocumentToolOutput {
@@ -121,6 +126,8 @@ export interface DocumentToolOutput {
   title: string
   specVersion: number
   stats: DocumentStats
+  rootDocumentId?: string
+  revision?: number
 }
 
 export interface DataDocumentPartData {
@@ -129,6 +136,8 @@ export interface DataDocumentPartData {
   title: string
   specVersion: number
   status: DocumentStatus
+  rootDocumentId?: string
+  revision?: number
 }
 
 export interface SharedDocumentPartData {

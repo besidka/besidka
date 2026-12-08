@@ -74,6 +74,93 @@ Besidka; every format, PDF included, can still get a new version through
 `read_document` and `create_document` with `revisionOf`. There is no user
 setting for a preferred format yet.
 
+## Versions (BES-526)
+
+An edit is a new version of the same document, not an unrelated copy, and
+the model edits the current spec instead of rewriting the document from the
+chat text (the history sanitizer drops `data-*` and `tool-*` parts, so it
+never saw the spec again).
+
+- **Data:** every version is its own `documents` row, R2 spec and file, so
+  render, file, share, retention, delete and storage paths are unchanged. Two
+  nullable columns link them: `root_document_id` (the first version's id,
+  `publicId()`, null on the first version) and `revision` (null read as 1).
+  The migration is `ALTER TABLE ADD COLUMN` and `CREATE INDEX` only, with a
+  unique index on `(root_document_id, revision)`.
+- **Tools:** `read_document { documentId }` (`read-document-tool.ts`, a read
+  tier tool with no approval) returns the newest version of that document
+  that this chat shows and that still has a spec: id, format, title, revision
+  and the spec, plus a `note` when a newer shown version lost its spec (the
+  model tells the user the edit starts from the older one), at most
+  `DOCUMENT_READ_MAX_SPEC_BYTES` (32 KB, about 8k tokens). `create_document`
+  takes an optional `revisionOf`, split off before the strict spec
+  validation (`splitRevisionOf`); the new row gets the base's root, revision
+  max + 1 of that root (an edit from an older version never collides; a
+  unique-index conflict from two edits in one reply retries once), the same
+  format (another format is refused), and the Google mark when the base has
+  it or the send is Google-derived.
+- **Scope:** a chat reads or versions only a document made in it or shown by
+  a `data-document` part of its persisted messages, so an own-chat branch can
+  edit what it carried over (`getChatScopedDocument` in `revisions.ts`).
+  Versions follow the same rule (`getChatDocumentRevisions`): a version made
+  in a branch is not shown in the chat the branch came from, so that chat
+  keeps reading and versioning its own newest version, and the version
+  numbers stay unique across both (max + 1 of the root). The cards' "Version
+  N is newer" registry (`useDocumentVersions`) is keyed by page path for the
+  same reason. A
+  document with Google content is read only in a chat that already holds
+  Google data.
+- **Stored parts:** a finished `read_document` part keeps only id, format,
+  title and revision, never the spec; a failed one a fixed error text
+  (`rewriteDocumentToolParts`). The `data-document` part of a new version
+  carries `rootDocumentId` and `revision`.
+- **Context line:** lists the newest version of each document only, with its
+  version number, and tells the model to read then version on an edit.
+- **UI:** a card shows a `vN` badge once a document has more than one
+  version, and an older card says "Version N is newer" (page-wide state in
+  `useDocumentVersions`, filled from each card's status and part, so no extra
+  request). The chat panel Outputs keeps one row per document, the newest
+  version, at its place (`accumulator.replace`). The status route answers
+  `rootDocumentId` and `revision`.
+- **Version switcher (BES-534):** the preview panel, opened from a card or
+  from `/chats/documents`, has the same `select select-sm` as the artifact
+  panel: newest first, disabled with one version, the open version selected.
+  `GET /api/v1/documents/<id>/versions` lists every version of the owner's
+  document from any version id (`listDocumentVersions`: id, revision,
+  format, title, status, oldest first; owner only, not scoped to a chat,
+  since it is the owner's own view). Only ready versions are offered;
+  picking one opens it in the panel through `useDocumentPreview().open`.
+- **Memory after a read (deliberate):** a `read_document` result counts as
+  untrusted tool output (`isUntrustedToolResultPart` in
+  `server/utils/ai/tool-loop.ts` trusts only memory, artifact and
+  `create_document` results), so memory writes stay locked for the rest of
+  that request, as after any other read. A spec can carry text that came
+  from a web page, an email, a Drive file or a connector in an earlier turn,
+  and reading it back must not let that text steer a memory write. With
+  tool approvals on, the approval policy counts `read_document` like
+  `read_chat` (`classifyNativeTool` in `server/utils/tool-approval/send.ts`:
+  `knowledge` taint and the Besidka read source), so a memory write after a
+  read shows the approval card instead of a refusal, and a later connector
+  call asks `cross-source`. A new version (`create_document`) counts only
+  connector and skill taint, so it still runs without asking. Without tool
+  approvals the write is refused and the user can ask again in the next
+  message.
+- **Context line in a branch:** `listChatDocuments` lists the documents made
+  in the chat and the ones its messages show (`getDocumentIdsShownInChat`,
+  moved to `store.ts`), newest shown version of each, so a branch can name
+  and version a document made before it was branched; the sanitizer drops
+  `data-document` parts, so without this the model never learned the id.
+  The shown ids are looked up in chunks of 90 (`DOCUMENT_ID_LOOKUP_CHUNK_SIZE`),
+  under D1's limit of about 100 bound parameters per statement.
+- **Tool wording (BES-533):** the `create_document` and `read_document`
+  descriptions say a new version is how a document is edited: on any
+  requested change to a document made in the chat the model reads it and
+  saves a version, never a separate document, and never says it cannot
+  edit.
+- **Not grouped:** the documents library and the file manager still show each
+  version as its own file, and each counts toward storage. Deleting a chat
+  keeps the rows whose file survives, as before.
+
 ## Tool input schema
 
 The advertised JSON schema is one plain `type: "object"` with a required

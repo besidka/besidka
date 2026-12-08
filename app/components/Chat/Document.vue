@@ -31,10 +31,23 @@
             {{ formatLabel }}
           </span>
           <span
+            v-if="revisionLabel"
+            class="badge badge-ghost badge-sm"
+            data-testid="document-card-revision"
+          >
+            {{ revisionLabel }}
+          </span>
+          <span
             v-if="metaLabel"
             data-testid="document-card-meta"
           >
             {{ metaLabel }}
+          </span>
+          <span
+            v-if="newerRevision"
+            data-testid="document-card-newer"
+          >
+            Version {{ newerRevision }} is newer
           </span>
         </div>
       </div>
@@ -141,7 +154,10 @@
 
 <script setup lang="ts">
 import { LazyChatDocumentPreview } from '#components'
-import { DOCUMENT_FORMAT_LABELS } from '#shared/utils/documents'
+import {
+  DOCUMENT_FORMAT_LABELS,
+  isDataDocumentPart,
+} from '#shared/utils/documents'
 import type { DocumentFormat } from '#shared/utils/documents'
 
 type CardState
@@ -199,6 +215,62 @@ watch(() => flow.document.value, async (answeredDocument) => {
   hasRefreshedFeatures.value = true
   await refreshFeatures()
 }, { immediate: true })
+
+const { registerRevision, getLatestRevision } = useDocumentVersions()
+
+const ownRevision = computed<{
+  rootDocumentId: string
+  revision: number
+} | null>(() => {
+  const answered = flow.document.value
+
+  if (answered) {
+    return {
+      rootDocumentId: answered.rootDocumentId,
+      revision: answered.revision,
+    }
+  }
+
+  const part = props.part
+
+  if (!isDataDocumentPart(part) || part.data.documentId === null) {
+    return null
+  }
+
+  const { rootDocumentId, revision } = part.data
+
+  return rootDocumentId && revision ? { rootDocumentId, revision } : null
+})
+
+watch(ownRevision, (current) => {
+  if (current) {
+    registerRevision(current.rootDocumentId, current.revision)
+  }
+}, { immediate: true })
+
+const revisionLabel = computed<string>(() => {
+  const current = ownRevision.value
+
+  if (!current) {
+    return ''
+  }
+
+  const latest = getLatestRevision(current.rootDocumentId)
+
+  return current.revision > 1 || latest > 1 ? `v${current.revision}` : ''
+})
+
+const newerRevision = computed<number | null>(() => {
+  const current = ownRevision.value
+
+  if (!current) {
+    return null
+  }
+
+  const latest = getLatestRevision(current.rootDocumentId)
+
+  return latest > current.revision ? latest : null
+})
 
 const isOwnerDocument = computed<boolean>(() => {
   return flowDocumentId.value !== null

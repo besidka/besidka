@@ -279,6 +279,8 @@ describe('document store', () => {
         stats: {
           pages: 3, slides: null, sheets: null, cells: null, images: 1,
         },
+        rootDocumentId: row.id,
+        revision: 1,
       })
     })
 
@@ -299,6 +301,8 @@ describe('document store', () => {
         renderedBy: null,
         errorCode: 'file_deleted',
         stats: null,
+        rootDocumentId: row.id,
+        revision: 1,
       })
     })
 
@@ -315,6 +319,8 @@ describe('document store', () => {
           'format',
           'id',
           'renderedBy',
+          'revision',
+          'rootDocumentId',
           'stats',
           'status',
           'title',
@@ -376,6 +382,8 @@ describe('document store', () => {
         fileId: null,
         originMessagePublicId: null,
         createdAt: new Date('2026-11-11T10:00:00.000Z'),
+        rootDocumentId: null,
+        revision: null,
       })
     })
 
