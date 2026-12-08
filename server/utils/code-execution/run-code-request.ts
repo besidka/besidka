@@ -29,7 +29,11 @@ export const RUN_CODE_REQUEST_TOOL_DESCRIPTION = [
   'attached file (a spreadsheet, a CSV, a document), calculate exactly or',
   'draw a chart. Call it only when the task needs real code execution.',
   'Do not call it to make a new PDF, DOCX, PPTX or XLSX that',
-  'create_document can make. Give a short reason in the user\'s language.',
+  'create_document can make. Without Run code you cannot change an',
+  'attached file or give back an edited copy of it (a CSV, a spreadsheet,',
+  'a text file): when the user asks for that, call this tool first, and',
+  'never say you saved, edited or attached a file that no tool made.',
+  'Give a short reason in the user\'s language.',
   'After the call, stop: Besidka asks the user or turns Run code on, and',
   'the reply continues with Run code available.',
 ].join(' ')

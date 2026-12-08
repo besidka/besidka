@@ -6,6 +6,7 @@ import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
 import {
   RUN_CODE_REQUEST_PENDING_TEXT,
   RUN_CODE_REQUEST_RESULT_TEXT,
+  RUN_CODE_REQUEST_TOOL_DESCRIPTION,
   RUN_CODE_REQUEST_UNAVAILABLE_TEXT,
   buildRunCodeRequestApprovalEntry,
   canOfferRunCodeRequest,
@@ -93,6 +94,14 @@ describe('canOfferRunCodeRequest', () => {
 })
 
 describe('request_run_code tool', () => {
+  it('tells the model to ask before giving back an edited attached file',
+    () => {
+      expect(RUN_CODE_REQUEST_TOOL_DESCRIPTION)
+        .toContain('cannot change an attached file')
+      expect(RUN_CODE_REQUEST_TOOL_DESCRIPTION)
+        .toContain('never say you saved, edited or attached a file')
+    })
+
   it('records the run and tells the model to stop until Run code is on',
     async () => {
       const onRun = vi.fn(async () => {})
