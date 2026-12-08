@@ -104,6 +104,9 @@ const handlers = {
   spec: () => importHandler(
     '../../../server/api/v1/documents/[id]/spec.get',
   ),
+  versions: () => importHandler(
+    '../../../server/api/v1/documents/[id]/versions.get',
+  ),
   file: () => importHandler(
     '../../../server/api/v1/documents/[id]/file.post',
   ),
@@ -1511,8 +1514,65 @@ describe('documents API', () => {
     })
   })
 
+  describe('GET /documents/:id/versions', () => {
+    async function seedVersions() {
+      const root = await seedDocument(testDb.db, {
+        userId: ownerId,
+        originChatId: chatId,
+        status: 'ready',
+        title: 'Plan',
+      })
+      const second = await seedDocument(testDb.db, {
+        userId: ownerId,
+        originChatId: chatId,
+        status: 'ready',
+        title: 'Plan, edited',
+        rootDocumentId: root.id,
+        revision: 2,
+      })
+
+      await seedDocument(testDb.db, {
+        userId: ownerId,
+        originChatId: chatId,
+        status: 'ready',
+        title: 'Other',
+      })
+
+      return { root, second }
+    }
+
+    it('lists every version oldest first from any version id', async () => {
+      const { root, second } = await seedVersions()
+      const event = createEvent({ documentId: second.id })
+      const result = await (await handlers.versions())(event)
+
+      expect(result.versions.map((version: { id: string }) => version.id))
+        .toEqual([root.id, second.id])
+      expect(result.versions[0]).toMatchObject({
+        revision: 1,
+        format: 'pdf',
+        title: 'Plan',
+        status: 'ready',
+      })
+      expect(event.res.headers.get('cache-control'))
+        .toBe('private, no-store')
+    })
+
+    it('answers 404 for another user\'s document', async () => {
+      const foreign = await seedDocument(testDb.db, {
+        userId: strangerId,
+        originChatId: chatId,
+      })
+
+      await expectRejection(
+        (await handlers.versions())(createEvent({ documentId: foreign.id })),
+        { status: 404 },
+      )
+    })
+  })
+
   describe('feature flag and session', () => {
-    it.each(['status', 'spec', 'file', 'render'] as const)(
+    it.each(['status', 'spec', 'versions', 'file', 'render'] as const)(
       'answers 404 from the %s route when the flag is off',
       async (route) => {
         const documentId = await createRowWithTool()
@@ -1532,7 +1592,7 @@ describe('documents API', () => {
       },
     )
 
-    it.each(['status', 'spec', 'file', 'render'] as const)(
+    it.each(['status', 'spec', 'versions', 'file', 'render'] as const)(
       'answers 401 from the %s route without a session',
       async (route) => {
         mocks.sessionUserId = 0

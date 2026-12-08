@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   statusData: { value: null as unknown },
   statusRequest: { value: 'success' as string },
   statusError: { value: null as unknown },
+  versions: { value: null as unknown },
+  openPreview: vi.fn(),
   requests: [] as string[],
   refreshSpec: vi.fn(),
   refreshStatus: vi.fn(),
@@ -24,6 +26,14 @@ mockNuxtImport('useLazyFetch', () => {
     const resolved = url()
 
     state.requests.push(resolved)
+
+    if (resolved.endsWith('/versions')) {
+      return {
+        data: { get value() {
+          return state.versions.value
+        } },
+      }
+    }
 
     if (resolved.endsWith('/spec')) {
       return {
@@ -53,6 +63,10 @@ mockNuxtImport('useLazyFetch', () => {
       refresh: state.refreshStatus,
     }
   }
+})
+
+mockNuxtImport('useDocumentPreview', () => {
+  return () => ({ open: state.openPreview })
 })
 
 mockNuxtImport('getDocumentFileUrls', () => {
@@ -163,6 +177,8 @@ beforeEach(() => {
   state.statusData.value = null
   state.statusRequest.value = 'success'
   state.statusError.value = null
+  state.versions.value = null
+  state.openPreview.mockReset()
   state.requests.length = 0
   state.refreshSpec.mockReset()
   state.refreshStatus.mockReset()
@@ -486,6 +502,73 @@ describe('ChatDocumentPreview', () => {
 
       expect(wrapper.get(testId('document-sheet-table')).classes())
         .toEqual(expect.arrayContaining(['max-w-full', 'overflow-auto']))
+    })
+  })
+
+  describe('versions', () => {
+    const props = { format: 'pdf', viewUrl: '/v', downloadUrl: '/d' }
+
+    function version(id: string, revision: number, status = 'ready') {
+      return { id, revision, format: 'pdf', title: `Plan v${revision}`, status }
+    }
+
+    it('lists ready versions newest first with the open one selected',
+      async () => {
+        state.versions.value = {
+          versions: [
+            version('doc_0', 1),
+            version('doc_1', 2),
+            version('doc_2', 3, 'failed'),
+            version('doc_3', 4),
+          ],
+        }
+
+        const wrapper = await mountPreview({ ...props, documentId: 'doc_1' })
+        const select = wrapper.get(testId('document-preview-version-select'))
+        const options = select.findAll('option')
+
+        expect(state.requests).toContain('/api/v1/documents/doc_1/versions')
+        expect(options.map(option => option.text()))
+          .toEqual(['v4', 'v2', 'v1'])
+        expect((select.element as HTMLSelectElement).value).toBe('doc_1')
+        expect(select.classes()).toEqual(
+          expect.arrayContaining(['select', 'select-sm', 'w-auto']),
+        )
+        expect(select.attributes('disabled')).toBeUndefined()
+      })
+
+    it('opens the chosen version in the panel', async () => {
+      state.versions.value = {
+        versions: [version('doc_1', 1), version('doc_2', 2)],
+      }
+
+      const wrapper = await mountPreview({ ...props, documentId: 'doc_1' })
+
+      await wrapper.get(testId('document-preview-version-select'))
+        .setValue('doc_2')
+
+      expect(state.openPreview).toHaveBeenCalledWith({
+        documentId: 'doc_2',
+        format: 'pdf',
+        title: 'Plan v2',
+      })
+    })
+
+    it('shows a disabled v1 for a document with one version', async () => {
+      state.versions.value = { versions: [version('doc_1', 1)] }
+
+      const wrapper = await mountPreview({ ...props, documentId: 'doc_1' })
+      const select = wrapper.get(testId('document-preview-version-select'))
+
+      expect(select.text()).toBe('v1')
+      expect(select.attributes('disabled')).toBeDefined()
+    })
+
+    it('shows no switcher before the versions load', async () => {
+      const wrapper = await mountPreview(props)
+
+      expect(wrapper.find(testId('document-preview-version-select')).exists())
+        .toBe(false)
     })
   })
 

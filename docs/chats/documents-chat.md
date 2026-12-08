@@ -90,6 +90,19 @@ never saw the spec again).
   request). The chat panel Outputs keeps one row per document, the newest
   version, at its place (`accumulator.replace`). The status route answers
   `rootDocumentId` and `revision`.
+- **Version switcher (BES-534):** the preview panel, opened from a card or
+  from `/chats/documents`, has the same `select select-sm` as the artifact
+  panel: newest first, disabled with one version, the open version selected.
+  `GET /api/v1/documents/<id>/versions` lists every version of the owner's
+  document from any version id (`listDocumentVersions`: id, revision,
+  format, title, status, oldest first; owner only, not scoped to a chat,
+  since it is the owner's own view). Only ready versions are offered;
+  picking one opens it in the panel through `useDocumentPreview().open`.
+- **Tool wording (BES-533):** the `create_document` and `read_document`
+  descriptions say a new version is how a document is edited: on any
+  requested change to a document made in the chat the model reads it and
+  saves a version, never a separate document, and never says it cannot
+  edit.
 - **Not grouped:** the documents library and the file manager still show each
   version as its own file, and each counts toward storage. Deleting a chat
   keeps the rows whose file survives, as before.

@@ -132,6 +132,43 @@ export async function getChatDocumentRevisions(
   }
 }
 
+export interface DocumentVersionSummary {
+  id: string
+  revision: number
+  format: DocumentRow['format']
+  title: string | null
+  status: DocumentRow['status']
+}
+
+/**
+ * Every version of the user's document, oldest first, for the version
+ * switcher of the preview panel. The owner sees all of them, wherever each
+ * was made: the switcher is the owner's own view, not a chat's context.
+ */
+export async function listDocumentVersions(
+  db: DbClient,
+  input: { userId: number, rootDocumentId: string },
+): Promise<DocumentVersionSummary[]> {
+  const rows = await db.select({
+    id: schema.documents.id,
+    revision: schema.documents.revision,
+    format: schema.documents.format,
+    title: schema.documents.title,
+    status: schema.documents.status,
+  })
+    .from(schema.documents)
+    .where(and(
+      eq(schema.documents.userId, input.userId),
+      isRootOrVersionOf(input.rootDocumentId),
+    ))
+
+  return rows.map((row) => {
+    return { ...row, revision: getDocumentRevision(row) }
+  }).sort((left, right) => {
+    return left.revision - right.revision
+  })
+}
+
 /**
  * The revision the next version of a document gets: one past the highest
  * revision of any of its versions, so an edit made from an older version

@@ -18,6 +18,23 @@
         >
           {{ title }}
         </h3>
+        <select
+          v-if="versionOptions.length"
+          class="select select-sm w-auto"
+          aria-label="Version"
+          data-testid="document-preview-version-select"
+          :value="documentId"
+          :disabled="versionOptions.length < 2"
+          @change="onVersionChange"
+        >
+          <option
+            v-for="version in versionOptions"
+            :key="version.id"
+            :value="version.id"
+          >
+            v{{ version.revision }}
+          </option>
+        </select>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <a
@@ -162,8 +179,17 @@ import {
 } from '#shared/utils/documents'
 import type {
   DocumentFormat,
+  DocumentStatus,
   DocumentStatusResponse,
 } from '#shared/utils/documents'
+
+interface DocumentVersionOption {
+  id: string
+  revision: number
+  format: DocumentFormat
+  title: string | null
+  status: DocumentStatus
+}
 
 const props = defineProps<{
   documentId: string
@@ -210,6 +236,47 @@ const {
     immediate: needsSpec.value,
   },
 )
+
+const { data: versionsData } = await useLazyFetch(
+  () => `/api/v1/documents/${encodeURIComponent(props.documentId)}/versions`,
+  {
+    key: `document-preview-versions:${props.documentId}`,
+    server: false,
+  },
+)
+
+const preview = useDocumentPreview()
+
+const versionOptions = computed<DocumentVersionOption[]>(() => {
+  const versions = (versionsData.value as {
+    versions?: DocumentVersionOption[]
+  } | null)?.versions
+
+  if (!Array.isArray(versions)) {
+    return []
+  }
+
+  return versions.filter((version) => {
+    return version.id === props.documentId || version.status === 'ready'
+  }).sort((left, right) => right.revision - left.revision)
+})
+
+function onVersionChange(event: Event) {
+  const versionId = (event.target as HTMLSelectElement).value
+  const version = versionOptions.value.find((option) => {
+    return option.id === versionId
+  })
+
+  if (!version || version.id === props.documentId) {
+    return
+  }
+
+  preview.open({
+    documentId: version.id,
+    format: version.format,
+    title: version.title || props.title,
+  })
+}
 
 const formatLabel = computed<string>(() => {
   return DOCUMENT_FORMAT_LIBRARY_LABELS[props.format]
