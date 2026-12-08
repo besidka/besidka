@@ -100,6 +100,7 @@ export function useGoogleDriveSave() {
         method: 'POST',
         body: options.convert ? { storageKey, convert: true } : { storageKey },
       })
+
       if (response.status === 'already_saved' && options.convert) {
         useInfoMessage(
           'Already in Google Drive',
