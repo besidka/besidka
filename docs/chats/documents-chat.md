@@ -46,7 +46,7 @@ Renderer Worker: `docs/chats/documents-renderer-worker.md`.
 
 ## Images and the choice of tool (BES-527)
 
-The model can only name an image by its file id. An owned PNG or JPEG the
+The model can only name an image by its file id. An owned PNG, JPEG or WebP the
 user attached carries a model-bound "Attached image ... (file_id: ...)" line
 after it, and images made in the chat are named in the "Files made in this
 reply" line (last 20 replies that made files); see

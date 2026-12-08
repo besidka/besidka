@@ -353,13 +353,15 @@ describe('formatAttachedImageIdLine', () => {
     googleDerivedAt: null,
   }
 
-  it('labels PNG and JPEG images', () => {
+  it('labels PNG, JPEG and WebP images', () => {
     expect(formatAttachedImageIdLine(file, 'image/jpeg', 'photo.jpg'))
+      .toContain('(file_id: file-1)')
+    expect(formatAttachedImageIdLine(file, 'image/webp', 'photo.webp'))
       .toContain('(file_id: file-1)')
   })
 
   it('skips formats the document renderer cannot read', () => {
-    expect(formatAttachedImageIdLine(file, 'image/webp', 'photo.webp'))
+    expect(formatAttachedImageIdLine(file, 'image/gif', 'photo.gif'))
       .toBeNull()
     expect(formatAttachedImageIdLine(file, 'application/pdf', 'a.pdf'))
       .toBeNull()
