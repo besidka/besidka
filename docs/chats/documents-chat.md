@@ -44,6 +44,36 @@ Renderer Worker: `docs/chats/documents-renderer-worker.md`.
 6. The card polls `GET /api/v1/documents/:id` every 3 s while `rendering`
    and stops after 120 s with a Try again button.
 
+## Images and the choice of tool (BES-527)
+
+The model can only name an image by its file id. An owned PNG, JPEG or WebP the
+user attached carries a model-bound "Attached image ... (file_id: ...)" line
+after it, and images made in the chat are named in the "Files made in this
+reply" line (last 20 replies that made files); see
+`docs/chats/model-switch-context.md`, "The whitelist sanitizer". Before this,
+the description promised attached-image ids the model never received, and a
+request to put an attached photo in a document failed. WebP is handled by
+BES-525.
+
+The tool description tells the model that `create_document` makes new files
+with text, tables, lists, images and formulas on any model, so it is preferred
+for a new document and a new spreadsheet or PDF never "needs Run code". The
+Run code instruction (`CODE_EXECUTION_INSTRUCTION`) says the same from the
+other side: code is for charts, editing an attached file or exact formatting.
+
+## Default format (BES-529)
+
+The same request gave a PDF in one chat and a DOCX in another, and the model
+never asked. When docx is enabled, the description now carries one rule
+(`DEFAULT_FORMAT_RULE`): use the format the user names; otherwise a text
+document, with or without images, is docx, a table of data is xlsx and slides
+are pptx. PDF only when the user asks for one or says the document is final
+(to print, sign or send unchanged). The model does not ask and names the
+format in its reply. DOCX is the default because it can be edited outside
+Besidka; every format, PDF included, can still get a new version through
+`read_document` and `create_document` with `revisionOf`. There is no user
+setting for a preferred format yet.
+
 ## Tool input schema
 
 The advertised JSON schema is one plain `type: "object"` with a required
@@ -124,9 +154,19 @@ All / Images / Documents filter (`kind` query on `GET /api/v1/files`) and
 disables files the current model cannot take (existing image and PDF
 checks only; there is no helper for Office input yet).
 
-"Open in Google" is G-5 and is not built: the card has an `extraActions`
-slot and the preview a `header-actions` slot for it. There is no
-`google.drive` flag yet and none was added.
+The outline preview shows the document's images (BES-529).
+`GET /api/v1/documents/<id>/images` reads the stored spec and maps each image
+`fileId` to `/files/<storageKey>`, with the same ownership and Google rule as
+a render (`resolveOwnedImageFiles`, marked files only for a marked document);
+a file that is gone is left out. The preview fetches it only when the spec
+has an image and provides the map (`provideDocumentImageUrls`) to
+`ChatDocumentImage`, which falls back to the "Image: alt" placeholder without
+a URL or when the image fails to load.
+
+The preview header repeats the card's Save to Google Drive button
+(`ChatSaveToGoogleDrive`, `variant="button"`) once the file exists: the card
+passes its file key, and a preview opened without one takes it from the
+document status. The preview still has a `header-actions` slot.
 
 The card trusts the server, not the client feature payload: a stale
 `useFeature('documents')` (grant added after page load) no longer turns a

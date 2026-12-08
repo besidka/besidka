@@ -82,6 +82,7 @@
         :storage-key="file.links.storageKey"
         :file-name="file.filename"
         :open-app-name="getOfficeOutputAppName(file.format)"
+        :convert-format="getDriveConvertFormat(file.format)"
       />
     </div>
   </article>
@@ -92,7 +93,10 @@ import { LazyChatOfficeOutputFilePreview } from '#components'
 import { DOCUMENT_FORMAT_LABELS } from '#shared/utils/documents'
 import { formatFileSize } from '#shared/utils/files'
 import type { OfficeOutputFileMeta } from '#shared/utils/office-output-files'
-import { getOfficeOutputAppName } from '~/utils/office-output-files'
+import {
+  getDriveConvertFormat,
+  getOfficeOutputAppName,
+} from '~/utils/office-output-files'
 import type { OfficeOutputFile } from '~/utils/office-output-files'
 
 const props = withDefaults(defineProps<{

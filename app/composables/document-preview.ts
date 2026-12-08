@@ -50,6 +50,7 @@ export function useDocumentPreview() {
           ? {
             viewUrl: getFileUrl(target.storageKey),
             downloadUrl: getFileDownloadUrl(target.storageKey),
+            driveStorageKey: target.storageKey,
           }
           : {}),
       },

@@ -186,6 +186,15 @@ describe('create_document tool', () => {
       }
     })
 
+    it('names docx as the default only when docx is offered', () => {
+      expect(buildDocumentToolDescription(DOCUMENT_FORMATS)).toContain(
+        'When they name none, a text document',
+      )
+      expect(buildDocumentToolDescription(['pdf'])).not.toContain(
+        'When they name none',
+      )
+    })
+
     it('says that both theme fields are optional', () => {
       const description = buildDocumentToolDescription(['pdf'])
 

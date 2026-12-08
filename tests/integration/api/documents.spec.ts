@@ -104,6 +104,9 @@ const handlers = {
   spec: () => importHandler(
     '../../../server/api/v1/documents/[id]/spec.get',
   ),
+  images: () => importHandler(
+    '../../../server/api/v1/documents/[id]/images.get',
+  ),
   file: () => importHandler(
     '../../../server/api/v1/documents/[id]/file.post',
   ),
@@ -1512,8 +1515,83 @@ describe('documents API', () => {
     })
   })
 
+  describe('GET /documents/:id/images', () => {
+    function pictureSpec(imageIds: string[]) {
+      return {
+        specVersion: 1,
+        format: 'docx',
+        title: 'With pictures',
+        blocks: imageIds.map((fileId) => {
+          return { type: 'image', fileId, alt: 'Chart', widthPercent: 50 }
+        }),
+      }
+    }
+
+    it('maps the owner\'s images to file URLs, no-store', async () => {
+      const image = await seedOwnedImage()
+      const documentId = await createRowWithTool(pictureSpec([image.id]))
+      const event = createEvent({ documentId })
+      const result = await (await handlers.images())(event)
+
+      expect(result).toEqual({
+        images: { [image.id]: `/files/${image.storageKey}` },
+      })
+      expect(event.res.headers.get('cache-control'))
+        .toBe('private, no-store')
+    })
+
+    it('answers an empty map for a spec without images', async () => {
+      const documentId = await createRowWithTool()
+
+      expect(await (await handlers.images())(createEvent({ documentId })))
+        .toEqual({ images: {} })
+    })
+
+    it('leaves out a marked image when the document has no mark',
+      async () => {
+        const image = await seedOwnedImage()
+
+        await testDb.db.update(schema.files)
+          .set({ googleDerivedAt: new Date(1_000) })
+          .where(eq(schema.files.id, image.id))
+
+        const documentId = (await createDocument(testDb.db, {
+          userId: ownerId,
+          format: 'docx',
+          title: 'With pictures',
+          createdVia: 'chat',
+          originChatId: chatId,
+          specVersion: 1,
+          specJson: JSON.stringify(pictureSpec([image.id])),
+          googleDerivedAt: null,
+        })).id
+
+        expect(await (await handlers.images())(createEvent({ documentId })))
+          .toEqual({ images: {} })
+      })
+
+    it('answers 410 without a spec and 404 for another user', async () => {
+      const row = await seedDocument(testDb.db, {
+        userId: ownerId,
+        originChatId: chatId,
+        status: 'failed',
+        errorCode: 'spec_missing',
+      })
+      const foreignId = await createRowWithTool(PDF_SPEC, strangerId)
+
+      await expectRejection(
+        (await handlers.images())(createEvent({ documentId: row.id })),
+        { status: 410 },
+      )
+      await expectRejection(
+        (await handlers.images())(createEvent({ documentId: foreignId })),
+        { status: 404 },
+      )
+    })
+  })
+
   describe('feature flag and session', () => {
-    it.each(['status', 'spec', 'file', 'render'] as const)(
+    it.each(['status', 'spec', 'images', 'file', 'render'] as const)(
       'answers 404 from the %s route when the flag is off',
       async (route) => {
         const documentId = await createRowWithTool()
@@ -1533,7 +1611,7 @@ describe('documents API', () => {
       },
     )
 
-    it.each(['status', 'spec', 'file', 'render'] as const)(
+    it.each(['status', 'spec', 'images', 'file', 'render'] as const)(
       'answers 401 from the %s route without a session',
       async (route) => {
         mocks.sessionUserId = 0
@@ -1550,7 +1628,7 @@ describe('documents API', () => {
     it('asks the guard for the documents feature on every route', async () => {
       const documentId = await createRowWithTool()
 
-      for (const route of ['status', 'spec', 'render'] as const) {
+      for (const route of ['status', 'spec', 'images', 'render'] as const) {
         await (await handlers[route]())(createEvent({ documentId })).catch(
           () => undefined,
         )
@@ -1559,7 +1637,7 @@ describe('documents API', () => {
       await (await handlers.file())(createUploadEvent(documentId))
         .catch(() => undefined)
 
-      expect(mocks.requireFeature).toHaveBeenCalledTimes(4)
+      expect(mocks.requireFeature).toHaveBeenCalledTimes(5)
 
       for (const [, flag] of mocks.requireFeature.mock.calls) {
         expect(flag).toBe('documents')
