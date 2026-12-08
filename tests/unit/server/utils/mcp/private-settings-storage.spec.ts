@@ -38,6 +38,15 @@ describe('get_settings storage block', () => {
         { id: 'knowledge', bytes: 0, count: 0 },
         { id: 'skills', bytes: 0, count: 0 },
       ],
+      plan: {
+        tier: 'free',
+        maxFilesPerMessage: expect.any(Number),
+        maxMessageFilesBytes: expect.any(Number),
+        fileRetentionDays: expect.any(Number),
+        imageTransformLimitTotal: 0,
+        imageTransformUsedTotal: 0,
+        sharedTransformsLeftThisMonth: expect.any(Number),
+      },
     })
   })
 

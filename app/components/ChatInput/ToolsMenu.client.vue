@@ -43,12 +43,27 @@
         :style="{ maxHeight: `${popoverMaxHeight}px` }"
         @focusout="onPopoverFocusOut"
       >
-        <h2
-          :id="headingId"
-          class="sr-only"
-        >
-          Tools
-        </h2>
+        <div class="shrink-0 flex items-center justify-between gap-2 pt-1.5 pr-1.5 pl-3.5">
+          <h2
+            :id="headingId"
+            class="text-xs font-semibold text-base-content/60"
+          >
+            Tools
+          </h2>
+          <button
+            type="button"
+            class="btn btn-xs btn-soft btn-accent rounded-full gap-1"
+            aria-haspopup="dialog"
+            data-testid="chat-input-tools-quick-settings"
+            @click="openQuickSettings"
+          >
+            <Icon
+              name="lucide:sliders-horizontal"
+              size="14"
+            />
+            Settings
+          </button>
+        </div>
         <div
           ref="popoverScroll"
           class="min-h-0 overflow-y-auto overscroll-contain p-1.5"
@@ -87,18 +102,33 @@
             >
               Tools
             </h2>
-            <button
-              type="button"
-              class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy"
-              aria-label="Close tools"
-              data-testid="chat-input-tools-close"
-              @click="close(true)"
-            >
-              <Icon
-                name="lucide:x"
-                size="18"
-              />
-            </button>
+            <div class="flex items-center gap-1">
+              <button
+                type="button"
+                class="btn btn-sm btn-soft btn-accent rounded-full gap-1"
+                aria-haspopup="dialog"
+                data-testid="chat-input-tools-quick-settings"
+                @click="openQuickSettings"
+              >
+                <Icon
+                  name="lucide:sliders-horizontal"
+                  size="16"
+                />
+                Settings
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy"
+                aria-label="Close tools"
+                data-testid="chat-input-tools-close"
+                @click="close(true)"
+              >
+                <Icon
+                  name="lucide:x"
+                  size="18"
+                />
+              </button>
+            </div>
           </div>
           <div
             v-if="tiles.length"
@@ -228,6 +258,7 @@ const panelId = useId()
 const headingId = useId()
 
 const isPopoverLayout = useMediaQuery('(min-width: 48rem)')
+const { open: openQuickSettingsModal } = useQuickSettingsModal()
 const openPopover = useState<'models' | 'tools' | null>(
   'chat-input:open-popover',
   () => null,
@@ -357,6 +388,11 @@ function highlight(section: ToolsSection) {
   }, HIGHLIGHT_DURATION_MS)
 }
 
+/**
+ * With no section, the menu opens scrolled to the bottom so Add, the most
+ * used group, sits under the thumb even when the list is taller than the
+ * screen; a keyboard open focuses its first row, which is then in view.
+ */
 function focusSection(section: ToolsSection | null | undefined) {
   const container = getContainer()
 
@@ -367,10 +403,18 @@ function focusSection(section: ToolsSection | null | undefined) {
   const target = section
     ? container.querySelector<HTMLElement>(`[data-section="${section}"]`)
     : null
+  const addSection = container.querySelector<HTMLElement>(
+    '[data-section="add"]',
+  )
   const focusable = target
     ? target.querySelector<HTMLElement>(CHECKED_RADIO_SELECTOR)
     ?? target.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
-    : container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+    : addSection?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+      ?? container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+
+  if (!section) {
+    container.scrollTop = container.scrollHeight
+  }
 
   if (target && section) {
     target.scrollIntoView?.({ block: 'nearest' })
@@ -427,6 +471,13 @@ function close(restoreFocus: boolean) {
   if (restoreFocus) {
     opener.value?.focus()
   }
+}
+
+function openQuickSettings() {
+  close(false)
+  requestAnimationFrame(() => {
+    openQuickSettingsModal({ returnFocusTo: trigger.value })
+  })
 }
 
 function toggle() {

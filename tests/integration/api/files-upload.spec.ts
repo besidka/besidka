@@ -60,6 +60,11 @@ interface DbMockOptions {
     expiresAt: Date | null
   }
   insertError?: Error
+  settings?: {
+    imageUploadFormat?: string | null
+    imageUploadMaxWidth?: number | null
+    imageUploadQuality?: number | null
+  }
 }
 
 function createDbMock(options: DbMockOptions = {}) {
@@ -78,10 +83,37 @@ function createDbMock(options: DbMockOptions = {}) {
   const values = vi.fn(() => ({ returning }))
   const insert = vi.fn(() => ({ values }))
 
+  const findFirst = vi.fn().mockResolvedValue(options.settings)
+
   return {
-    db: { insert },
-    spies: { insert, values, returning, get },
+    db: { insert, query: { userSettings: { findFirst } } },
+    spies: { insert, values, returning, get, findFirst },
   }
+}
+
+function stubImageTransform(body = 'transformed') {
+  const transform = vi.fn()
+  const output = vi.fn()
+
+  vi.stubGlobal('useImageTransform', () => ({
+    input: () => ({
+      transform: (options: unknown) => {
+        transform(options)
+
+        return {
+          output: (outputOptions: unknown) => {
+            output(outputOptions)
+
+            return {
+              response: () => ({ body: new Blob([body]).stream() }),
+            }
+          },
+        }
+      },
+    }),
+  }))
+
+  return { transform, output }
 }
 
 function createEvent(
@@ -378,6 +410,11 @@ describe('files upload API', () => {
   it('transforms image when user and global budgets are available', async () => {
     const handler = await getHandler()
 
+    mocks.getEffectiveUserFilePolicy.mockResolvedValue(createFilePolicy({
+      tier: 'vip',
+      imageTransformLimitTotal: 100,
+    }))
+
     const { db } = createDbMock({
       insertResult: {
         id: 'file-1',
@@ -464,6 +501,187 @@ describe('files upload API', () => {
     expect(put.mock.calls[0]?.[0]).toMatch(/\.png$/)
     expect(put.mock.calls[0]?.[2]?.httpMetadata?.contentType)
       .toBe('image/png')
+  })
+
+  describe('image upload settings', () => {
+    function vipPolicy() {
+      return createFilePolicy({
+        tier: 'vip',
+        imageTransformLimitTotal: 100,
+      })
+    }
+
+    function stubUploadStorage(
+      settings?: DbMockOptions['settings'],
+    ) {
+      const { db, spies } = createDbMock({ settings })
+      const put = vi.fn().mockResolvedValue({ key: 'stored' })
+
+      vi.stubGlobal('useDb', () => db)
+      vi.stubGlobal('useFileStorage', () => ({ put, delete: vi.fn() }))
+      mocks.reserveImageTransformSlots.mockResolvedValue({
+        reserved: true,
+        used: 1,
+        limit: 100,
+      })
+
+      return { put, spies }
+    }
+
+    function imageEvent(
+      fileName: string,
+      headers: Record<string, string> = {},
+    ) {
+      return createEvent({
+        'content-type': 'image/jpeg',
+        'x-filename': encodeURIComponent(fileName),
+        'x-filesize': '8',
+        ...headers,
+      }) as any
+    }
+
+    it('applies the format, width and quality headers', async () => {
+      const handler = await getHandler()
+
+      mocks.getEffectiveUserFilePolicy.mockResolvedValue(vipPolicy())
+
+      const { put, spies } = stubUploadStorage()
+      const { transform, output } = stubImageTransform()
+
+      await handler(imageEvent('shot.jpg', {
+        'x-image-format': 'jpeg',
+        'x-image-max-width': '2400',
+        'x-image-quality': '95',
+      }))
+
+      expect(transform).toHaveBeenCalledWith({
+        width: 2400,
+        fit: 'scale-down',
+      })
+      expect(output).toHaveBeenCalledWith({
+        format: 'image/jpeg',
+        quality: 95,
+        background: '#FFFFFF',
+      })
+      expect(put.mock.calls[0]?.[0]).toMatch(/\.jpg$/)
+      expect(spies.values.mock.calls[0]?.[0]).toMatchObject({
+        name: 'shot.jpg',
+        type: 'image/jpeg',
+      })
+    })
+
+    it('uses the saved settings and renames to the new extension', async () => {
+      const handler = await getHandler()
+
+      mocks.getEffectiveUserFilePolicy.mockResolvedValue(vipPolicy())
+
+      const { put, spies } = stubUploadStorage({
+        imageUploadFormat: 'png',
+        imageUploadMaxWidth: 1600,
+        imageUploadQuality: 40,
+      })
+      const { transform, output } = stubImageTransform()
+
+      await handler(imageEvent('photo.jpeg'))
+
+      expect(transform).toHaveBeenCalledWith({
+        width: 1600,
+        fit: 'scale-down',
+      })
+      expect(output).toHaveBeenCalledWith({ format: 'image/png' })
+      expect(put.mock.calls[0]?.[0]).toMatch(/\.png$/)
+      expect(spies.values.mock.calls[0]?.[0]).toMatchObject({
+        name: 'photo.png',
+        type: 'image/png',
+      })
+    })
+
+    it('lets a header win over the saved setting', async () => {
+      const handler = await getHandler()
+
+      mocks.getEffectiveUserFilePolicy.mockResolvedValue(vipPolicy())
+      stubUploadStorage({ imageUploadFormat: 'png' })
+
+      const { output } = stubImageTransform()
+
+      await handler(imageEvent('photo.jpg', { 'x-image-format': 'webp' }))
+
+      expect(output).toHaveBeenCalledWith({
+        format: 'image/webp',
+        quality: 85,
+      })
+    })
+
+    it('keeps the original without a transform slot', async () => {
+      const handler = await getHandler()
+
+      mocks.getEffectiveUserFilePolicy.mockResolvedValue(vipPolicy())
+
+      const { put } = stubUploadStorage({ imageUploadFormat: 'original' })
+      const { output } = stubImageTransform()
+
+      await handler(imageEvent('photo.jpg'))
+
+      expect(mocks.reserveImageTransformSlots).not.toHaveBeenCalled()
+      expect(output).not.toHaveBeenCalled()
+      expect(put.mock.calls[0]?.[0]).toMatch(/\.jpg$/)
+    })
+
+    it('ignores the headers without transforms in the plan', async () => {
+      const handler = await getHandler()
+
+      mocks.getEffectiveUserFilePolicy.mockResolvedValue(createFilePolicy())
+
+      const { spies } = stubUploadStorage()
+      const { output } = stubImageTransform()
+
+      await handler(imageEvent('photo.jpg', { 'x-image-format': 'nope' }))
+
+      expect(spies.findFirst).not.toHaveBeenCalled()
+      expect(mocks.reserveImageTransformSlots).not.toHaveBeenCalled()
+      expect(output).not.toHaveBeenCalled()
+    })
+
+    it('keeps the original when the result grows past the attachment limit', async () => {
+      const handler = await getHandler()
+
+      mocks.getEffectiveUserFilePolicy.mockResolvedValue(createFilePolicy({
+        tier: 'vip',
+        imageTransformLimitTotal: 100,
+        maxMessageFilesBytes: 10,
+      }))
+
+      const { put } = stubUploadStorage({ imageUploadFormat: 'png' })
+
+      stubImageTransform('x'.repeat(64))
+
+      await handler(imageEvent('photo.jpg'))
+
+      expect(mocks.releaseImageTransformSlots).toHaveBeenCalledTimes(1)
+      expect(put.mock.calls[0]?.[0]).toMatch(/\.jpg$/)
+    })
+
+    it.each([
+      ['x-image-format', 'gif'],
+      ['x-image-max-width', '1000'],
+      ['x-image-quality', '101'],
+      ['x-image-quality', '5'],
+    ])('answers 400 for %s: %s', async (header, value) => {
+      const handler = await getHandler()
+
+      mocks.getEffectiveUserFilePolicy.mockResolvedValue(vipPolicy())
+
+      const { put } = stubUploadStorage()
+
+      stubImageTransform()
+
+      await expect(handler(imageEvent('photo.jpg', { [header]: value })))
+        .rejects.toMatchObject({
+          status: 400,
+          message: 'Invalid image upload setting',
+        })
+      expect(put).not.toHaveBeenCalled()
+    })
   })
 
   it('rolls back uploaded R2 object when DB insert fails', async () => {

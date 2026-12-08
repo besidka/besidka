@@ -2,6 +2,7 @@ import type { GatewayId } from '#shared/types/gateways.d'
 import type { ProviderTransferConsents } from '#shared/types/legal-consent.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
+import type { ImageUploadFormat } from '#shared/utils/image-upload-format'
 import { gatewayIds } from '#shared/utils/gateways'
 import { sql } from 'drizzle-orm'
 import {
@@ -29,6 +30,9 @@ export const userSettings = snakeCase.table(
       .notNull()
       .default(true),
     defaultReasoningLevel: text().$type<ReasoningLevel>(),
+    imageUploadFormat: text().$type<ImageUploadFormat>(),
+    imageUploadMaxWidth: integer({ mode: 'number' }),
+    imageUploadQuality: integer({ mode: 'number' }),
     allowExternalLinks: integer({ mode: 'boolean' }),
     notificationPromptState: integer({ mode: 'boolean' }),
     sidebarPinned: integer({ mode: 'boolean' }),

@@ -349,7 +349,7 @@
         "expose": true,
         "tier": "read"
       },
-      "chatDescription": "Read your preferences (reasoning display and default level, favorite models, sidebar pinning, memory and chat search switches) and your storage usage.",
+      "chatDescription": "Read your preferences (reasoning display and default level, image upload format, favorite models, sidebar pinning, memory and chat search switches) and your storage usage, plan and limits.",
       "hasSummary": false
     },
     {
@@ -777,7 +777,7 @@
         "expose": true,
         "tier": "ask-every-time"
       },
-      "chatDescription": "Change preferences: reasoning display and default level, favorite models, sidebar pinning, memory and chat search switches. Each value replaces the previous one.",
+      "chatDescription": "Change preferences: reasoning display and default level, the format uploaded images are saved as, favorite models, sidebar pinning, memory and chat search switches. Each value replaces the previous one.",
       "hasSummary": true
     },
     {

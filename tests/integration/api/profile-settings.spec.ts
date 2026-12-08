@@ -8,6 +8,9 @@ interface SettingsRecord {
   reasoningExpanded: boolean
   reasoningAutoHide: boolean
   defaultReasoningLevel: string | null
+  imageUploadFormat: string | null
+  imageUploadMaxWidth: number | null
+  imageUploadQuality: number | null
   allowExternalLinks: boolean | null
   notificationPromptState: boolean | null
   sidebarPinned: boolean
@@ -33,6 +36,9 @@ const columnDefaults: Omit<SettingsRecord, 'id'> = {
   reasoningExpanded: false,
   reasoningAutoHide: true,
   defaultReasoningLevel: null,
+  imageUploadFormat: null,
+  imageUploadMaxWidth: null,
+  imageUploadQuality: null,
   allowExternalLinks: null,
   notificationPromptState: null,
   sidebarPinned: false,
@@ -52,7 +58,14 @@ const columnDefaults: Omit<SettingsRecord, 'id'> = {
   dismissedLegalNoticeIds: null,
 }
 
+const imageUploadDefaults = {
+  imageUploadFormat: null,
+  imageUploadMaxWidth: null,
+  imageUploadQuality: null,
+}
+
 const memoryDefaults = {
+  ...imageUploadDefaults,
   memoryEnabled: true,
   memoryExtractionEnabled: false,
   chatSearchEnabled: true,
@@ -483,6 +496,63 @@ describe('profile settings API', () => {
       favoriteGatewayModels: {},
       defaultReasoningLevel: null,
       ...memoryDefaults,
+    })
+  })
+
+  it('saves and returns the image upload settings', async () => {
+    const getHandler = await getSettingsHandler()
+    const patchHandler = await patchSettingsHandler()
+    const dbMock = createDbMock()
+
+    vi.stubGlobal('useDb', () => dbMock.db)
+    vi.stubGlobal('useUserSession', vi.fn().mockResolvedValue({
+      user: {
+        id: '1',
+      },
+    }))
+
+    const patchResponse = await patchHandler({
+      body: {
+        imageUploadFormat: 'png',
+        imageUploadMaxWidth: 2400,
+        imageUploadQuality: 90,
+      },
+    } as any)
+
+    expect(patchResponse).toEqual({
+      imageUploadFormat: 'png',
+      imageUploadMaxWidth: 2400,
+      imageUploadQuality: 90,
+    })
+
+    const getResponse = await getHandler({} as any)
+
+    expect(getResponse).toMatchObject({
+      imageUploadFormat: 'png',
+      imageUploadMaxWidth: 2400,
+      imageUploadQuality: 90,
+    })
+  })
+
+  it.each([
+    { imageUploadFormat: 'gif' },
+    { imageUploadMaxWidth: 1000 },
+    { imageUploadQuality: 101 },
+    { imageUploadQuality: 9 },
+    { imageUploadQuality: 50.5 },
+  ])('refuses an invalid image upload setting %o', async (body) => {
+    const patchHandler = await patchSettingsHandler()
+    const dbMock = createDbMock()
+
+    vi.stubGlobal('useDb', () => dbMock.db)
+    vi.stubGlobal('useUserSession', vi.fn().mockResolvedValue({
+      user: {
+        id: '1',
+      },
+    }))
+
+    await expect(patchHandler({ body } as any)).rejects.toMatchObject({
+      status: 400,
     })
   })
 

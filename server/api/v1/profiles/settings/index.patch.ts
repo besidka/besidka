@@ -4,6 +4,9 @@ import { jevRoleSettingsPatchSchema } from '#shared/utils/jev-schemas'
 import {
   defaultReasoningLevelSchema,
   dismissLegalNoticeIdsSchema,
+  imageUploadFormatSchema,
+  imageUploadMaxWidthSchema,
+  imageUploadQualitySchema,
   favoriteGatewayModelsSchema,
   favoriteModelIdsSchema,
 } from '#shared/utils/user-settings-schemas'
@@ -55,6 +58,9 @@ export default defineEventHandler(async (event) => {
     reasoningExpanded: z.boolean().optional(),
     reasoningAutoHide: z.boolean().optional(),
     defaultReasoningLevel: defaultReasoningLevelSchema.optional(),
+    imageUploadFormat: imageUploadFormatSchema.optional(),
+    imageUploadMaxWidth: imageUploadMaxWidthSchema.optional(),
+    imageUploadQuality: imageUploadQualitySchema.optional(),
     allowExternalLinks: z.boolean().nullable().optional(),
     notificationPromptState: z.boolean().nullable().optional(),
     sidebarPinned: z.boolean().optional(),
@@ -90,6 +96,18 @@ export default defineEventHandler(async (event) => {
   if ('defaultReasoningLevel' in body.data) {
     fieldUpdates.defaultReasoningLevel
       = body.data.defaultReasoningLevel ?? null
+  }
+
+  if ('imageUploadFormat' in body.data) {
+    fieldUpdates.imageUploadFormat = body.data.imageUploadFormat ?? null
+  }
+
+  if ('imageUploadMaxWidth' in body.data) {
+    fieldUpdates.imageUploadMaxWidth = body.data.imageUploadMaxWidth ?? null
+  }
+
+  if ('imageUploadQuality' in body.data) {
+    fieldUpdates.imageUploadQuality = body.data.imageUploadQuality ?? null
   }
 
   if ('allowExternalLinks' in body.data) {

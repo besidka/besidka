@@ -162,7 +162,6 @@ describe('ChatInput/ToolsMenu', () => {
     await open(wrapper)
 
     expect(sectionIds(wrapper)).toEqual([
-      'steps',
       'memory',
       'image',
       'reasoning',
@@ -187,7 +186,7 @@ describe('ChatInput/ToolsMenu', () => {
 
     await open(wrapper)
 
-    expect(sectionIds(wrapper)).toEqual(['steps', 'add'])
+    expect(sectionIds(wrapper)).toEqual(['add'])
     expect(has(wrapper, 'tools-action-generated')).toBe(false)
     expect(has(wrapper, 'tools-action-library')).toBe(false)
   })
@@ -210,7 +209,7 @@ describe('ChatInput/ToolsMenu', () => {
     await open(wrapper)
 
     expect(has(wrapper, 'tools-deep-research-note')).toBe(true)
-    expect(sectionIds(wrapper)).toEqual(['steps', 'memory', 'add'])
+    expect(sectionIds(wrapper)).toEqual(['memory', 'add'])
   })
 
   it('marks Create image required and checked for an image-only model',
@@ -378,7 +377,7 @@ describe('ChatInput/ToolsMenu', () => {
       expect(sheet.emitted('open-artifact-picker')).toHaveLength(1)
     })
 
-  it('focuses the first control on open and returns focus on Escape',
+  it('focuses the first Add row on open and returns focus on Escape',
     async () => {
       const wrapper = await mountMenu()
       const trigger = wrapper.get('[data-testid="chat-input-tools-trigger"]')
@@ -386,7 +385,7 @@ describe('ChatInput/ToolsMenu', () => {
       await open(wrapper)
 
       expect(document.activeElement).toBe(
-        wrapper.get('[data-testid="steps-expanded-toggle"]').element,
+        wrapper.get('[data-testid="tools-action-attach"]').element,
       )
 
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))

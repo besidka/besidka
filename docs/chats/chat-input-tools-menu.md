@@ -54,12 +54,26 @@ and project pickers (`sheet-safe-padding`) and the text file sheet.
 The menu opens above the composer (a popover above "+", a bottom sheet below
 md), so the rows nearest the trigger are the cheapest to reach. The order is
 therefore, top to bottom: the deep-research note (research models only),
-**Steps** (always shown, see "Steps section"), **Use memory**, Create image and Run code (the rarely used toggles), then
+**Use memory**, Create image and Run code (the rarely used toggles), then
 **Reasoning**, **Web search**, and the **Add** section last (Attach files,
 Google Drive, Add artifact, Add skill, Project). It used to
 run the other way, with Add on top and memory at the bottom, which put the
-rows people use on every message farthest from the thumb. Dividers separate
-the groups (Steps, memory/image/code, Reasoning, Web search, Add) and render only
+rows people use on every message farthest from the thumb.
+
+**Owner rule (repeated 2026-12-06, BES-530): Add is always the last section.**
+Nothing goes below it. Settings a user changes rarely go higher, next to the
+picker-style sections, or out of the menu into Quick settings (below). Steps
+and Image uploads moved there because the menu no longer fit a phone screen.
+
+**The menu opens scrolled to the bottom.** With no section to show (a tap on
+"+"), `focusSection(null)` sets the scroll area's `scrollTop` to its
+`scrollHeight` in both shells, so Add sits under the thumb even when the list
+is taller than the screen (most accounts see 470 to 580 px of rows against 330
+to 390 px of room on a small phone). A keyboard open focuses the first Add row
+(Attach files), which is then in view, so focus is never hidden (WCAG 2.4.11).
+
+Dividers separate
+the groups (memory/image/code, Reasoning, Web search, Add) and render only
 when something visible sits on the other side, so a missing group never
 leaves a double divider.
 
@@ -71,8 +85,8 @@ toggle. The note says "Learns from this chat and finds it in chat search.", and
 when the chat is excluded from memory it says the excluded-memory helper
 instead ("Besidka won't learn from this chat or find it in chat search..."), so
 that text is still one tap away. Info buttons carry `aria-controls`, which the
-focus logic uses to skip them: opening the menu from the keyboard focuses the
-first real control (the memory toggle), never an info icon.
+focus logic uses to skip them, so a keyboard open on a section never lands on
+an info icon.
 
 ## Shells
 
@@ -106,7 +120,8 @@ first real control (the memory toggle), never an info icon.
 - Clicking a tile opens the menu at that tile's section, scrolls it into
   view and highlights it briefly.
 - Focus depends on how the menu was opened. From the keyboard it goes to the
-  first control, or to the section's checked radio. From a pointer or touch it
+  first Add row (Attach files), or to the section's checked radio when a tile
+  opened it. From a pointer or touch it
   goes to the panel or sheet container (`tabindex="-1"`, no outline), so no
   item looks focused after a tap.
 
@@ -270,6 +285,63 @@ resolves to the product default, Off.
   in the same flush as a preference write and as a provider pick, and both
   keep the selection.
 
+## Quick settings (BES-530)
+
+The user's rarely changed chat settings live in a modal, not in the "+" menu:
+`QuickSettings/Modal.client.vue`, opened through `useQuickSettingsModal()`
+(`app/composables/quick-settings-modal.ts`) and mounted once in `app.vue`
+next to the search modal.
+
+- **Entry points.** A **Settings** button (`lucide:sliders-horizontal`,
+  `chat-input-tools-quick-settings`) in the title row of the sheet and of the
+  popover, so it adds no height, and a "Quick settings" row in the search
+  modal's Interface group (signed in only; the Settings group stays exactly
+  the `/profile` pages).
+- **Opening.** The menu closes first, then one `requestAnimationFrame`
+  later the modal calls `showModal()`, so the two dialogs never animate at
+  once. `open({ returnFocusTo })` takes the element that gets focus back on
+  close ("+" from the menu), because the dialog would otherwise return focus
+  to the closed menu and drop it on the body.
+- **Shell.** `modal modal-bottom md:modal-middle`: a bottom sheet below md,
+  like the tools sheet, centered above. The body carries `js-tools-content`
+  and calls `provideRevealGuardRoot()`, so the Steps reveal and its focus
+  rescue work exactly as they did in the menu.
+- **Content.** Steps (below), then Image uploads (only with image
+  transforms in the plan), then an "All preferences" link to
+  `/profile/preferences`. Every change saves at once, like any setting.
+- **Policy.** The modal calls `useImageUploadFormat().loadPolicy()` on every
+  open, so Image uploads is right on any page, not only the chat page.
+
+### Image uploads (BES-525, BES-530)
+
+`Settings/ImageUploads.vue`, shared by Quick settings and the Storage page
+(`Profile/Storage/PolicySection.vue`), so the two never drift.
+
+- **Presets first:** Small (800 px, WebP 80%), Balanced (1600 px, WebP 85%,
+  the built-in default) and Sharp (2400 px, WebP 90%), plus Custom. A preset
+  is only a name for three saved values (`getImageUploadPreset`); nothing new
+  is stored, and values that match no preset show as Custom. One line says
+  what the next upload becomes, for example "Up to 1600 px wide, WebP at 85%
+  quality. Good for most screenshots."
+- **Custom** reveals the raw controls, each with a line on what it does, so
+  resizing and compression are never confused (the owner found "Maximum
+  width" next to "Quality: Lossless" contradictory):
+  - **File type**: WebP, PNG, JPEG or Original. PNG says "PNG adds no
+    compression loss. Scaling down still removes detail."; JPEG says
+    transparent areas turn white; Original keeps the file as uploaded and
+    hides the other two controls.
+  - **Size**: 800, 1600 or 2400 px. "Wider images are scaled down to this
+    width. Smaller images are never enlarged." (`fit: 'scale-down'`).
+  - **Quality** (WebP and JPEG only): 10 to 100%, step 5, saved when the
+    slider is released. "Lower quality saves space but blurs small text."
+- There is no per-session choice, no "Save as default" and no tile any more:
+  the composer sends no `X-Image-*` headers, and the server applies the
+  saved settings. The headers still work for API clients (`docs/files.md`).
+- With no transform slots left, a warning line says new images are kept as
+  uploaded.
+- MCP is unchanged: `get_settings` and `update_settings` keep the three raw
+  values; presets are UI only.
+
 ## Steps section
 
 The collapsible block in an assistant message started as "reasoning steps" and
@@ -277,8 +349,7 @@ now lists every progress step: reasoning, web searches, skills, connector calls
 and Besidka tools. It shows even when reasoning is Off, so its two settings no
 longer live in the Reasoning section, where they were hidden with reasoning
 Off. They have their own **Steps** section (`ToolsMenu/StepsSection.vue`),
-directly above Use memory and always rendered, whatever the model and the
-reasoning level:
+first in Quick settings (it sat at the top of the "+" menu until BES-530):
 
 - **Show steps expanded** is always visible.
 - **Auto-hide when done** reveals (the same `Reveal` animation) only while
@@ -433,7 +504,7 @@ later open are not guarded either.
   `SvgoThinkLow`); the icon inherits the segment's text color, so it follows
   the checked, hover and disabled states with no extra rules.
 - Every titled section header has an icon left of the title: Steps
-  `lucide:list-checks`, Add `lucide:plus`, Web search `lucide:search`, Reasoning `SvgoThinkHigh` (the
+  `lucide:list-checks` (in Quick settings), Add `lucide:plus`, Web search `lucide:search`, Reasoning `SvgoThinkHigh` (the
   icon the High level uses; it is an SVGO component, so `Section` takes both
   `icon` for an Iconify name and `iconComponent`). Only the allowed icon
   prefixes of `docs/nuxt-icon-collections.md` are used. The header is one
@@ -480,7 +551,7 @@ later open are not guarded either.
 - Reasoning level segments carry the per-level think icons
   (`SvgoThinkOff|Low|Medium|High`; a toggle-mode model gets Off and the one
   level's icon on "On").
-- The groups are separated by one divider each (Steps, memory and the other
+- The groups are separated by one divider each (memory and the other
   toggles, Reasoning, Web search, then Add; see "Row order"). A divider renders only
   when something above it and something below it is visible, so a missing
   group never leaves a double divider.

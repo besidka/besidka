@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import { getLegalNoticeById } from '#shared/utils/legal-notices'
 import { reasoningLevels } from '#shared/utils/reasoning'
+import {
+  IMAGE_UPLOAD_FORMATS,
+  IMAGE_UPLOAD_MAX_WIDTHS,
+  IMAGE_UPLOAD_QUALITY_MAX,
+  IMAGE_UPLOAD_QUALITY_MIN,
+} from '#shared/utils/image-upload-format'
 
 export const FAVORITE_MODELS_MAX_COUNT = 50
 export const FAVORITE_MODEL_ID_MAX_CHARS = 100
@@ -16,6 +22,18 @@ export const favoriteGatewayModelsSchema = z.object({
 })
 
 export const defaultReasoningLevelSchema = z.enum(reasoningLevels).nullable()
+
+export const imageUploadFormatSchema = z.enum(IMAGE_UPLOAD_FORMATS).nullable()
+
+export const imageUploadMaxWidthSchema = z
+  .literal(IMAGE_UPLOAD_MAX_WIDTHS)
+  .nullable()
+
+export const imageUploadQualitySchema = z.number()
+  .int()
+  .min(IMAGE_UPLOAD_QUALITY_MIN)
+  .max(IMAGE_UPLOAD_QUALITY_MAX)
+  .nullable()
 
 export const LEGAL_NOTICE_ID_MAX_CHARS = 100
 export const LEGAL_NOTICE_IDS_MAX_COUNT = 20

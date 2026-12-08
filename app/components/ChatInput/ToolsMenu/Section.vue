@@ -38,10 +38,11 @@
 </template>
 
 <script setup lang="ts">
+import type { QuickSettingsSection } from '~/composables/quick-settings-modal'
 import type { ToolsSection } from '~/types/chat-input-tools'
 
 defineProps<{
-  id?: ToolsSection
+  id?: ToolsSection | QuickSettingsSection
   title?: string
   icon?: string
   iconComponent?: string

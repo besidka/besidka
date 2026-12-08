@@ -858,10 +858,26 @@ excluded from the Uploaded and Generated tabs.
   browser first and is still rejected here as a raw `.xls`.
 - Uses real body size for quota checks (`X-Filesize` is not trusted).
 - Checks user storage usage against effective policy.
-- Image flow:
-  - reserves per-user lifetime slot;
-  - reserves global monthly slot;
-  - attempts transform to WebP.
+- Image flow (`server/utils/files/upload-image-transform.ts`, shared by
+  `upload.put.ts` and `create.post.ts`, BES-525):
+  - resolves the format, maximum width and quality: each `X-Image-Format`,
+    `X-Image-Max-Width` and `X-Image-Quality` header (for API clients; the
+    web composer sends none since BES-530) wins over the saved setting in
+    `user_settings` (`image_upload_format`, `image_upload_max_width`,
+    `image_upload_quality`, chosen in Quick settings or on the Storage
+    page), which wins over the built-in default, the Balanced preset: WebP,
+    1600 px and 85. A header
+    that is present but invalid is a `400` "Invalid image upload setting".
+    Without transforms in the plan (limit `0`) the headers are ignored and
+    the file is kept as uploaded;
+  - format `original` keeps the file as it is and takes no slot;
+  - otherwise reserves the per-user lifetime slot and the global monthly
+    slot, then scales down to the width (800, 1600 or 2400 px) and outputs
+    WebP or JPEG at the quality (10 to 100; JPEG on a white background) or
+    lossless PNG;
+  - a transformed file is renamed to its new extension (`photo.jpg` saved as
+    WebP is `photo.webp`), and the quota pre-check counts the larger of the
+    original and the stored size.
 - If transform is unavailable/denied/fails, falls back to original bytes.
 - If DB metadata insert fails after R2 put, R2 object is rolled back.
 

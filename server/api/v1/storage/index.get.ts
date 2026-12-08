@@ -34,7 +34,7 @@ export default defineEventHandler(async (event): Promise<StorageStats> => {
   try {
     const cached = await kv.get<StorageStats>(cacheKey, 'json')
 
-    if (cached?.breakdown) {
+    if (cached?.breakdown && cached.globalTransformLimitMonth !== undefined) {
       return cached
     }
   } catch (exception) {
@@ -73,6 +73,7 @@ export default defineEventHandler(async (event): Promise<StorageStats> => {
     imageTransformLimitTotal: policy.imageTransformLimitTotal,
     imageTransformUsedTotal: policy.imageTransformUsedTotal,
     globalTransformRemainingMonth: globalTransformStats.remaining,
+    globalTransformLimitMonth: globalTransformStats.limit,
     breakdown,
   }
 

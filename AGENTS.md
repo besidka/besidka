@@ -271,7 +271,10 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   before resolution, the effective default reasoning level and the inline
   "Save X as default" caption link, rows hidden until they can act (animated
   reveal plus the reveal guard), section header icons, the web search price
-  badge with its InfoNote, memory icons, the inline Exa mark
+  badge with its InfoNote, memory icons, the inline Exa mark, the owner rule
+  that Add stays the last section and the menu opens scrolled to it, and the
+  Quick settings modal (Steps, Image uploads presets shared with the Storage
+  page, the Settings button, focus return)
 - `docs/chats/chat-input-markdown.md` - The Markdown-aware chat textarea
   (`useMarkdownTextarea`, also on the project instructions card): HTML paste
   conversion from Apple Mail, Gmail and web pages (the `shouldConvertHtml` gate

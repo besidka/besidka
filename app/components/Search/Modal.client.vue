@@ -216,6 +216,8 @@ const themeIconName = computed<string>(() => {
   return 'lucide:sun-moon'
 })
 
+const { open: openQuickSettingsModal } = useQuickSettingsModal()
+
 function dismiss() {
   closeSearchModal()
   modal.value?.close()
@@ -235,6 +237,13 @@ async function toggleSidebarPin() {
   dismiss()
 
   await setSidebarPinned(!sidebarPinned.value)
+}
+
+function openQuickSettings() {
+  dismiss()
+  requestAnimationFrame(() => {
+    openQuickSettingsModal()
+  })
 }
 
 function openCookieSettings() {
@@ -363,6 +372,14 @@ function buildInterfaceGroup(): SearchModalGroup<SearchModalEntry> {
     id: 'interface',
     heading: 'Interface',
     items: [
+      ...(loggedIn.value
+        ? [{
+          id: 'search-option-quick-settings',
+          iconName: 'lucide:sliders-horizontal',
+          label: 'Quick settings',
+          run: openQuickSettings,
+        }]
+        : []),
       {
         id: 'search-option-theme',
         iconName: themeIconName.value,

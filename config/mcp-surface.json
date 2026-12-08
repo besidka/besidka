@@ -1129,7 +1129,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Read your Besidka preferences: reasoning display and default level, favorite models, sidebar pinning, memory and chat search switches. The memory extraction switch and the memory models are included for reference but cannot be changed through MCP. Also returns your storage: bytes used, the allowance and a breakdown by AI images, uploads, generated files, artifacts, project knowledge and skills. Requires signing in (settings:read).",
+      "description": "Read your Besidka preferences: reasoning display and default level, the format, width and quality uploaded images are saved with, favorite models, sidebar pinning, memory and chat search switches. The memory extraction switch and the memory models are included for reference but cannot be changed through MCP. Also returns your storage: bytes used, the allowance and a breakdown by AI images, uploads, generated files, artifacts, project knowledge and skills, plus your plan and limits (files per message, retention, image transforms used and allowed, shared transforms left this month). Requires signing in (settings:read).",
       "inputSchema": {
         "properties": {},
         "type": "object"
@@ -2641,7 +2641,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Change one or more of your Besidka preferences: reasoningExpanded, reasoningAutoHide, defaultReasoningLevel (null clears it), favoriteModels, favoriteGatewayModels, sidebarPinned, memoryEnabled and chatSearchEnabled. Each value replaces the previous one: favoriteModels and favoriteGatewayModels are replaced as a whole, so read get_settings first and send the full list or map. Automatic memory extraction, memory models, TypeSafe AI roles, the about-me text and consents cannot be changed through MCP. Requires signing in (settings:write).",
+      "description": "Change one or more of your Besidka preferences: reasoningExpanded, reasoningAutoHide, defaultReasoningLevel (null clears it), imageUploadFormat (what uploaded images are saved as while image transforms are on: webp, png, jpeg or original; null means webp), imageUploadMaxWidth (800, 1600 or 2400 px; null means 1600), imageUploadQuality (10 to 100 for WebP and JPEG; null means 85), favoriteModels, favoriteGatewayModels, sidebarPinned, memoryEnabled and chatSearchEnabled. Each value replaces the previous one: favoriteModels and favoriteGatewayModels are replaced as a whole, so read get_settings first and send the full list or map. Automatic memory extraction, memory models, TypeSafe AI roles, the about-me text and consents cannot be changed through MCP. Requires signing in (settings:write).",
       "inputSchema": {
         "properties": {
           "chatSearchEnabled": {
@@ -2700,6 +2700,49 @@
             },
             "maxItems": 50,
             "type": "array"
+          },
+          "imageUploadFormat": {
+            "anyOf": [
+              {
+                "enum": [
+                  "webp",
+                  "png",
+                  "jpeg",
+                  "original"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "imageUploadMaxWidth": {
+            "anyOf": [
+              {
+                "enum": [
+                  800,
+                  1600,
+                  2400
+                ],
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "imageUploadQuality": {
+            "anyOf": [
+              {
+                "maximum": 100,
+                "minimum": 10,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "memoryEnabled": {
             "type": "boolean"

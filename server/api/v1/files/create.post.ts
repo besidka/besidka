@@ -1,11 +1,16 @@
 import { createError } from 'evlog'
 import { OFFICE_UPLOAD_MAX_BYTES } from '#shared/utils/office-files'
 import {
+  DEFAULT_IMAGE_UPLOAD_PREFERENCES,
+} from '#shared/utils/image-upload-format'
+import {
   getEffectiveUserFilePolicy,
   getUserStorageUsageBytes,
-  releaseImageTransformSlots,
-  reserveImageTransformSlots,
 } from '~~/server/utils/files/file-governance'
+import {
+  resolveUploadImagePreferences,
+  transformUploadImage,
+} from '~~/server/utils/files/upload-image-transform'
 import { persistFile } from '~~/server/utils/files/persist-file'
 import { createStorageFullError } from '~~/server/utils/storage/errors'
 import {
@@ -22,7 +27,6 @@ import {
   assertOfficeUploadBytes,
   createOfficeFileTooLargeError,
 } from '~~/server/utils/files/office-upload-check'
-import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { defineEventHandler, getRequestHeader } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
@@ -150,99 +154,28 @@ export default defineEventHandler(async (event) => {
 
   view.set(fileBuffer)
 
-  const isFileImage = normalizedFileType.startsWith('image/')
-  let fileToStore = view
-  let transformed = false
-  let hasReservedTransformSlots = false
+  const preferences = normalizedFileType.startsWith('image/')
+    ? await resolveUploadImagePreferences(event, userId, policy)
+    : { ...DEFAULT_IMAGE_UPLOAD_PREFERENCES, format: 'original' as const }
+  const prepared = await transformUploadImage({
+    userId,
+    policy,
+    fileName,
+    mediaType: normalizedFileType,
+    fileData: view,
+    preferences,
+    logger,
+  })
 
-  if (isFileImage) {
-    const reservation = await reserveImageTransformSlots(userId)
-
-    if (reservation.reserved) {
-      hasReservedTransformSlots = true
-
-      try {
-        const transformedImage = (
-          await useImageTransform()
-            .input(view as unknown as ReadableStream<Uint8Array>)
-            .transform({
-              width: 800,
-              fit: 'scale-down',
-            })
-            .output({
-              format: 'image/webp',
-            })
-        ).response()
-
-        if (!transformedImage.body) {
-          throw createError({
-            message: 'Transform response body was empty',
-            status: 500,
-          })
-        }
-
-        const transformedArrayBuffer = await new Response(
-          transformedImage.body as unknown as ReadableStream<Uint8Array>,
-        ).arrayBuffer()
-        fileToStore = new Uint8Array(transformedArrayBuffer)
-        transformed = true
-      } catch (exception) {
-        await releaseImageTransformSlots(userId)
-        hasReservedTransformSlots = false
-        logger.set({
-          upload: {
-            operation: 'transform-fallback',
-            fileSize: parsedFileSize,
-          },
-          attributes: {
-            upload: {
-              fileName,
-              fileType,
-              error: exceptionMessage(exception),
-            },
-          },
-        })
-      }
-    } else {
-      logger.set({
-        upload: {
-          operation: 'transform-skipped',
-          fileSize: parsedFileSize,
-          reason: reservation.reason,
-        },
-        attributes: {
-          upload: {
-            fileName,
-            fileType,
-          },
-        },
-      })
-    }
-  }
-
-  const fileMime = transformed
-    ? 'image/webp'
-    : normalizedFileType
-
-  let storedFile
-
-  try {
-    storedFile = await persistFile({
-      userId,
-      fileName,
-      mediaType: fileMime,
-      fileData: fileToStore,
-      quotaSizeBytes: parsedFileSize,
-      source: 'upload',
-      logger,
-    })
-  } catch (exception) {
-    if (!transformed && hasReservedTransformSlots) {
-      await releaseImageTransformSlots(userId)
-    }
-
-    throw exception
-  }
+  const storedFile = await persistFile({
+    userId,
+    fileName: prepared.fileName,
+    mediaType: prepared.mediaType,
+    fileData: prepared.fileData,
+    quotaSizeBytes: Math.max(parsedFileSize, prepared.fileData.byteLength),
+    source: 'upload',
+    logger,
+  })
 
   return storedFile
 })

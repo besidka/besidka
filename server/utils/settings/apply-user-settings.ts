@@ -1,6 +1,10 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
+import type {
+  ImageUploadFormat,
+  ImageUploadMaxWidth,
+} from '#shared/utils/image-upload-format'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import * as schema from '~~/server/db/schema'
@@ -13,6 +17,9 @@ export interface UserSettingsFieldUpdates {
   stepsExpanded?: boolean
   stepsAutoHide?: boolean
   defaultReasoningLevel?: ReasoningLevel | null
+  imageUploadFormat?: ImageUploadFormat | null
+  imageUploadMaxWidth?: ImageUploadMaxWidth | null
+  imageUploadQuality?: number | null
   allowExternalLinks?: boolean | null
   notificationPromptState?: boolean | null
   sidebarPinned?: boolean
