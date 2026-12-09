@@ -39,6 +39,15 @@
       <ChatReasoningDriveChange :view="driveChange" />
     </section>
     <section
+      v-if="docsChange"
+      class="flex flex-col gap-1"
+    >
+      <h4 class="text-xs font-medium text-base-content/70">
+        {{ docsHeading }}
+      </h4>
+      <ChatReasoningDocsChange :view="docsChange" />
+    </section>
+    <section
       v-if="gmailDraft"
       class="flex flex-col gap-1"
     >
@@ -104,6 +113,8 @@ import {
   readDriveWriteApprovalView,
 } from '#shared/utils/google-drive-write'
 import type { DriveWriteApprovalView } from '#shared/utils/google-drive-write'
+import { readDocsApprovalView } from '#shared/utils/google-docs-edit'
+import type { GoogleDocsApprovalView } from '#shared/utils/google-docs-edit'
 import { readApprovalDriveNames } from '#shared/utils/tool-approval-parts'
 import type { DriveNames } from '#shared/utils/tool-approval-parts'
 import { getApprovalPreviewLabel } from '~/utils/tool-approval-step'
@@ -129,6 +140,16 @@ const driveChange = computed<DriveWriteApprovalView | null>(() => {
 
 const calendarEvent = computed<CalendarEventApprovalView | null>(() => {
   return readCreateEventApprovalView(props.toolName, props.input)
+})
+
+const docsChange = computed<GoogleDocsApprovalView | null>(() => {
+  return readDocsApprovalView(props.toolName, props.input)
+})
+
+const docsHeading = computed<string>(() => {
+  return docsChange.value?.kind === 'docs-edit'
+    ? 'Suggested changes'
+    : 'New content'
 })
 
 const gmailDraft = computed<GmailDraftApprovalView | null>(() => {

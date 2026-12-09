@@ -257,6 +257,24 @@ export const LEGAL_NOTICES = [
       + 'anything in your Drive.',
     ],
   },
+  {
+    id: '2026-12-google-docs-edit',
+    documents: ['privacy-policy'],
+    publishedAt: '2026-12-09T09:00:00Z',
+    sendFrom: '2026-12-09T09:00:00Z',
+    effectiveAt: '2027-01-12',
+    summary: [
+      'Besidka can now suggest changes in a Google Doc you own and picked, '
+      + 'with your approval each time. See the Privacy Policy.',
+      'This works only for Google Docs you own that are not shared with '
+      + 'anyone. Changes arrive as suggestions that you accept or reject in '
+      + 'Google Docs.',
+      'Only if you approve it separately, after a warning, Besidka can '
+      + 'replace the whole content of such a document. The old content stays '
+      + 'in the document\'s version history, and Besidka still never '
+      + 'deletes, trashes, copies or shares anything in your Drive.',
+    ],
+  },
 ] as const satisfies readonly LegalNotice[]
 
 export function parseNoticeInstant(value: string): number {

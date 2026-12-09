@@ -17,6 +17,10 @@ import {
   GOOGLE_DRIVE_SEARCH_TOOL_NAME,
 } from '#shared/utils/google-drive-tools'
 import {
+  GOOGLE_DOCS_EDIT_TOOL_NAME,
+  GOOGLE_DOCS_REPLACE_TOOL_NAME,
+} from '#shared/utils/google-docs-edit'
+import {
   GOOGLE_GMAIL_CREATE_DRAFT_TOOL_NAME,
   GOOGLE_GMAIL_READ_THREAD_TOOL_NAME,
   GOOGLE_GMAIL_SEARCH_TOOL_NAME,
@@ -93,6 +97,24 @@ export const GOOGLE_TOOL_CATALOG: readonly GoogleToolCatalogEntry[] = [
     neededCapability: 'drive-picked',
     flag: 'google.drive',
     ownClientScopes: OWN_CLIENT_DRIVE_WRITE_SCOPES,
+  },
+  {
+    name: GOOGLE_DOCS_EDIT_TOOL_NAME,
+    service: 'drive',
+    kind: 'write',
+    title: 'Suggest changes in a Google Doc you own',
+    client: 'besidka',
+    neededCapability: 'drive-picked',
+    flag: 'google.docs-edit',
+  },
+  {
+    name: GOOGLE_DOCS_REPLACE_TOOL_NAME,
+    service: 'drive',
+    kind: 'write',
+    title: 'Replace the content of a Google Doc you own',
+    client: 'besidka',
+    neededCapability: 'drive-picked',
+    flag: 'google.docs-edit',
   },
   {
     name: GOOGLE_DRIVE_SEARCH_TOOL_NAME,

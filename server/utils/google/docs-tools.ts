@@ -1,0 +1,405 @@
+import { tool } from 'ai'
+import type { ToolSet } from 'ai'
+import type { KVNamespace } from '@cloudflare/workers-types'
+import { createError } from 'evlog'
+import { z } from 'zod'
+import { buildDriveFileLink, sanitizeDriveFileName } from '#shared/utils/google-drive'
+import {
+  GOOGLE_DRIVE_FILE_REFERENCE_KIND,
+  GOOGLE_DRIVE_LIST_TOOL_NAME,
+  GOOGLE_DRIVE_READ_TOOL_NAME,
+  GOOGLE_DRIVE_SAVE_TOOL_NAME,
+} from '#shared/utils/google-drive-tools'
+import {
+  GOOGLE_DOCS_EDIT_MAX_CHANGES,
+  GOOGLE_DOCS_EDIT_TOOL_NAME,
+  GOOGLE_DOCS_EDIT_TRUST_NOTE,
+  GOOGLE_DOCS_FIND_MAX_UNITS,
+  GOOGLE_DOCS_REPLACE_MAX_UNITS,
+  GOOGLE_DOCS_REPLACE_TOOL_NAME,
+  GOOGLE_DOCS_TEXT_MAX_UNITS,
+  validateDocsEditChanges,
+  validateDocsReplaceContent,
+} from '#shared/utils/google-docs-edit'
+import { quoteText } from '~~/server/utils/besidka-tools/summary'
+import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
+import type { LoggerLike } from '~~/server/utils/files/logger'
+import {
+  editGoogleDoc,
+  readPickedDocsTarget,
+  replaceGoogleDocContent,
+} from '~~/server/utils/google/docs-edit'
+import type {
+  GoogleDocsEditFailureCode,
+  GoogleDocsTarget,
+} from '~~/server/utils/google/docs-edit'
+import type { GoogleToolClients } from '~~/server/utils/google/tool-client'
+import type { GoogleSendGuard } from '~~/server/utils/google/send-guard'
+import { markGoogleToolFailure } from '~~/server/utils/google/tool-call-log'
+import type { GoogleToolCallOutcome } from '~~/server/utils/google/tool-call-log'
+import {
+  googleToolModelOutput as toModelOutput,
+  hashGoogleTool as hashTool,
+} from '~~/server/utils/google/tool-output'
+import type {
+  GoogleToolOutput,
+  GoogleToolReference,
+} from '~~/server/utils/tool-approval/google'
+import type { GoogleSendTools } from '~~/server/utils/tool-approval/google-send-candidates'
+import { buildGoogleApprovalEntry } from '~~/server/utils/tool-approval/send'
+
+type DbClient = ReturnType<typeof useDb>
+
+const FILE_ID_INPUT_MAX = 200
+
+const EDIT_DESCRIPTION = 'Change ONE Google Doc the user picked from Google '
+  + 'Drive, in place, as suggestions the user accepts or rejects in Google '
+  + 'Docs. Only Google Docs the user owns that are not shared with anyone '
+  + 'and not on a shared drive can be changed. First read the document with '
+  + `${GOOGLE_DRIVE_READ_TOOL_NAME}, then send every change in one call (at `
+  + `most ${GOOGLE_DOCS_EDIT_MAX_CHANGES}), in any order: never compute `
+  + 'positions, Besidka finds each quoted text in the live document. Each '
+  + 'change quotes text exactly as it is now, inside one paragraph: replace '
+  + '(find, replaceWith, all for every match), insert_after (anchor: text '
+  + 'of the paragraph to insert a new paragraph after; text: the new '
+  + 'paragraph, line breaks make several) or delete (find: removes that '
+  + 'text; quoting a whole paragraph removes the paragraph). A quoted text '
+  + 'must appear exactly once unless all is true. The user is asked before '
+  + 'every call. When the changes cannot be expressed this way (a new '
+  + 'structure, most of the document rewritten), use '
+  + `${GOOGLE_DOCS_REPLACE_TOOL_NAME} instead, and only after telling the `
+  + 'user what a full replace loses. For any file that is not such a '
+  + `Google Doc, save a corrected copy with ${GOOGLE_DRIVE_SAVE_TOOL_NAME}. `
+  + GOOGLE_DOCS_EDIT_TRUST_NOTE
+
+const REPLACE_DESCRIPTION = 'Replace the WHOLE content of ONE Google Doc the '
+  + 'user picked from Google Drive with new content in Markdown. A fallback '
+  + `only: use ${GOOGLE_DOCS_EDIT_TOOL_NAME} whenever the change can be `
+  + 'written as quoted replacements, insertions or deletions. Only Google '
+  + 'Docs the user owns that are not shared with anyone and not on a shared '
+  + 'drive. A full replace loses things: comments lose the text they point '
+  + 'at, pending suggestions are removed, and smart chips, images, drawings '
+  + 'and some formatting become plain text; the old content stays in the '
+  + 'version history in Google Docs. Tell the user this in your reply '
+  + 'before calling. The user is asked before every call and sees the new '
+  + `content in full. At most ${GOOGLE_DOCS_REPLACE_MAX_UNITS} characters. `
+  + GOOGLE_DOCS_EDIT_TRUST_NOTE
+
+const fileIdSchema = z
+  .string()
+  .max(FILE_ID_INPUT_MAX)
+  .describe(`file_id of the picked Google Doc, from ${GOOGLE_DRIVE_LIST_TOOL_NAME}`)
+
+const findSchema = z.string().min(1).max(GOOGLE_DOCS_FIND_MAX_UNITS)
+const textSchema = z.string().max(GOOGLE_DOCS_TEXT_MAX_UNITS)
+
+const changeSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('replace'),
+    find: findSchema.describe('Text to replace, exactly as in the document'),
+    replaceWith: textSchema.describe('New text; empty removes the text'),
+    all: z
+      .boolean()
+      .optional()
+      .describe('true replaces every match. Default false'),
+  }).strict(),
+  z.object({
+    type: z.literal('insert_after'),
+    anchor: findSchema.describe('Text of the paragraph to insert after'),
+    text: textSchema.min(1).describe('The new paragraph or paragraphs'),
+  }).strict(),
+  z.object({
+    type: z.literal('delete'),
+    find: findSchema.describe('Text to remove; a whole paragraph removes '
+      + 'the paragraph'),
+  }).strict(),
+])
+
+const editInputSchema = z.object({
+  fileId: fileIdSchema,
+  changes: z.array(changeSchema).min(1).max(GOOGLE_DOCS_EDIT_MAX_CHANGES),
+}).strict()
+
+const replaceInputSchema = z.object({
+  fileId: fileIdSchema,
+  content: z
+    .string()
+    .min(1)
+    .max(GOOGLE_DOCS_REPLACE_MAX_UNITS)
+    .describe('The whole new content of the document, in Markdown'),
+}).strict()
+
+export interface GoogleDocsToolsInput {
+  db: DbClient
+  kv: KVNamespace
+  userId: number
+  guard: GoogleSendGuard
+  clients: GoogleToolClients
+  logger: LoggerLike
+}
+
+const REFUSED_BEFORE_GOOGLE_OUTCOME: Readonly<
+  Partial<Record<GoogleDocsEditFailureCode, GoogleToolCallOutcome>>
+> = {
+  not_connected: 'not_connected',
+  reauthorize: 'needs_reauth',
+}
+
+const INVALID_INPUT_STATUS = 400
+
+const FAILURE_STATUS: Readonly<Record<GoogleDocsEditFailureCode, number>> = {
+  not_found: 404,
+  not_google_doc: 400,
+  not_own_unshared: 403,
+  no_edit_access: 403,
+  not_connected: 409,
+  reauthorize: 409,
+  too_large: 413,
+  changed: 409,
+  rate_limited: 429,
+  failed: 502,
+  not_found_text: 422,
+  ambiguous: 422,
+  too_many_matches: 422,
+  overlap: 422,
+  unreadable: 502,
+}
+
+function toolFailure(
+  message: string,
+  status: number,
+  code?: GoogleDocsEditFailureCode,
+) {
+  const failure = createError({
+    message,
+    status,
+    why: 'The Google Docs tool could not complete the call.',
+    fix: 'Tell the user what happened in plain words.',
+  })
+  const outcome = code ? REFUSED_BEFORE_GOOGLE_OUTCOME[code] : undefined
+
+  if (outcome) {
+    return markGoogleToolFailure(failure, { outcome, code: code ?? 'failed' })
+  }
+
+  return status === INVALID_INPUT_STATUS
+    ? markGoogleToolFailure(failure, {
+      outcome: 'invalid_input',
+      code: 'invalid_input',
+    })
+    : failure
+}
+
+function referenceOf(target: GoogleDocsTarget): GoogleToolReference {
+  return {
+    id: target.driveFileId,
+    kind: GOOGLE_DRIVE_FILE_REFERENCE_KIND,
+    title: target.name,
+    link: buildDriveFileLink(target.driveFileId),
+  }
+}
+
+function asFileId(value: unknown): string | null {
+  const fileId = (value as { fileId?: unknown } | null)?.fileId
+
+  return typeof fileId === 'string' ? fileId : null
+}
+
+function countChanges(value: unknown): number {
+  const changes = (value as { changes?: unknown } | null)?.changes
+
+  return Array.isArray(changes) ? changes.length : 0
+}
+
+/**
+ * The two in-place Google Docs tools of a send (BES-538, part 1): targeted
+ * suggestions (`google__docs_edit`) and the full-replace fallback
+ * (`google__docs_replace`). Both are writes on Besidka's client with the
+ * `drive.file` grant of a picked file, so they ask every time: neither is
+ * in the own-client scope list, which keeps Always allow off. The Drive id
+ * comes from the user's picked `files` row, and a live Drive check before
+ * every write refuses a Doc that is not the user's own, unshared and
+ * outside a shared drive. Neither answer carries document text.
+ */
+export async function buildGoogleDocsTools(
+  input: GoogleDocsToolsInput,
+): Promise<GoogleSendTools> {
+  const { db, kv, userId, logger, clients, guard } = input
+  const { serialized, consumeCall } = guard
+  const hashes = {
+    edit: await hashTool(
+      GOOGLE_DOCS_EDIT_TOOL_NAME,
+      EDIT_DESCRIPTION,
+      editInputSchema,
+      'write',
+    ),
+    replace: await hashTool(
+      GOOGLE_DOCS_REPLACE_TOOL_NAME,
+      REPLACE_DESCRIPTION,
+      replaceInputSchema,
+      'write',
+    ),
+  }
+
+  const editTool = withFollowUpTurn(tool({
+    description: EDIT_DESCRIPTION,
+    inputSchema: editInputSchema,
+    toModelOutput,
+    execute: callInput => serialized(async () => {
+      consumeCall()
+
+      const changes = validateDocsEditChanges(callInput.changes)
+
+      if (!changes.ok) {
+        throw toolFailure(changes.message, INVALID_INPUT_STATUS)
+      }
+
+      const result = await editGoogleDoc({
+        db,
+        kv,
+        userId,
+        fileId: callInput.fileId,
+        changes: changes.value,
+        logger,
+        token: clients.tokenOf(GOOGLE_DOCS_EDIT_TOOL_NAME),
+      })
+
+      logger.set({
+        attributes: {
+          googleDocsEdit: {
+            changes: changes.value.length,
+            outcome: result.status === 'ok' ? 'ok' : result.code,
+            ...(result.status === 'ok' && result.replanned
+              ? { replanned: true }
+              : {}),
+          },
+        },
+      })
+
+      if (result.status === 'failed') {
+        throw toolFailure(
+          result.message,
+          FAILURE_STATUS[result.code],
+          result.code,
+        )
+      }
+
+      return {
+        references: [referenceOf(result.target)],
+        edited: true,
+        mode: 'suggestions',
+        suggestions: result.suggestions,
+        link: buildDriveFileLink(result.target.driveFileId),
+        message: `Added ${result.suggestions} suggested change`
+          + `${result.suggestions === 1 ? '' : 's'} to the Google Doc. `
+          + 'Nothing was overwritten: the user accepts or rejects each '
+          + 'suggestion in Google Docs.',
+      } satisfies GoogleToolOutput
+    }),
+  })) as ToolSet[string]
+
+  const replaceTool = withFollowUpTurn(tool({
+    description: REPLACE_DESCRIPTION,
+    inputSchema: replaceInputSchema,
+    toModelOutput,
+    execute: callInput => serialized(async () => {
+      consumeCall()
+
+      const content = validateDocsReplaceContent(callInput.content)
+
+      if (!content.ok) {
+        throw toolFailure(content.message, INVALID_INPUT_STATUS)
+      }
+
+      const result = await replaceGoogleDocContent({
+        db,
+        kv,
+        userId,
+        fileId: callInput.fileId,
+        content: content.value,
+        logger,
+        token: clients.tokenOf(GOOGLE_DOCS_REPLACE_TOOL_NAME),
+      })
+
+      logger.set({
+        attributes: {
+          googleDocsEdit: {
+            replace: 1,
+            outcome: result.status === 'ok' ? 'ok' : result.code,
+          },
+        },
+      })
+
+      if (result.status === 'failed') {
+        throw toolFailure(
+          result.message,
+          FAILURE_STATUS[result.code],
+          result.code,
+        )
+      }
+
+      return {
+        references: [referenceOf(result.target)],
+        replaced: true,
+        link: buildDriveFileLink(result.target.driveFileId),
+        message: 'The content of the Google Doc was replaced. The old '
+          + 'content is in its version history in Google Docs.',
+      } satisfies GoogleToolOutput
+    }),
+  })) as ToolSet[string]
+
+  const describeTarget = async (callInput: unknown) => {
+    const fileId = asFileId(callInput)
+
+    return fileId ? await readPickedDocsTarget(db, userId, fileId) : null
+  }
+
+  const editEntry = {
+    ...buildGoogleApprovalEntry({
+      toolName: GOOGLE_DOCS_EDIT_TOOL_NAME,
+      kind: 'write',
+      definitionHash: hashes.edit,
+      summary: 'Suggest changes in a Google Doc',
+      googleClient: clients.clientOf(GOOGLE_DOCS_EDIT_TOOL_NAME),
+      toolApprovalsActive: true,
+    }),
+    describe: async (callInput: unknown) => {
+      const target = await describeTarget(callInput)
+      const count = countChanges(callInput)
+
+      return target
+        ? `Suggest ${count} change${count === 1 ? '' : 's'} in `
+        + `${quoteText(sanitizeDriveFileName(target.name))} in Google Docs`
+        : null
+    },
+  }
+  const replaceEntry = {
+    ...buildGoogleApprovalEntry({
+      toolName: GOOGLE_DOCS_REPLACE_TOOL_NAME,
+      kind: 'write',
+      definitionHash: hashes.replace,
+      summary: 'Replace the whole content of a Google Doc',
+      googleClient: clients.clientOf(GOOGLE_DOCS_REPLACE_TOOL_NAME),
+      toolApprovalsActive: true,
+    }),
+    describe: async (callInput: unknown) => {
+      const target = await describeTarget(callInput)
+
+      return target
+        ? 'Replace the whole content of '
+        + `${quoteText(sanitizeDriveFileName(target.name))} in Google Docs`
+        : null
+    },
+  }
+
+  return {
+    tools: {
+      [GOOGLE_DOCS_EDIT_TOOL_NAME]: editTool,
+      [GOOGLE_DOCS_REPLACE_TOOL_NAME]: replaceTool,
+    },
+    entries: new Map([
+      [GOOGLE_DOCS_EDIT_TOOL_NAME, editEntry],
+      [GOOGLE_DOCS_REPLACE_TOOL_NAME, replaceEntry],
+    ]),
+  }
+}

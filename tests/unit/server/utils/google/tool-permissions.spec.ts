@@ -339,8 +339,11 @@ describe('Google tool permissions', () => {
         ownClientRunsPickedDrive,
       )
 
-      expect(allowed.applied).toHaveLength(tools.length)
-      expect(allowed.unchanged).toHaveLength(0)
+      expect(allowed.applied).toHaveLength(tools.length - 2)
+      expect(allowed.unchanged.map(tool => tool.name).sort()).toEqual([
+        'google__docs_edit',
+        'google__docs_replace',
+      ])
     })
 
     it('splits a request into the tools that take "allow" and the rest', () => {
@@ -350,6 +353,8 @@ describe('Google tool permissions', () => {
 
       expect(allowed.applied).toHaveLength(7)
       expect(allowed.unchanged.map(tool => tool.name).sort()).toEqual([
+        'google__docs_edit',
+        'google__docs_replace',
         'google__drive_list_picked',
         'google__drive_read_file',
         'google__drive_save_file',

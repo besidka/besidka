@@ -41,6 +41,12 @@ export const GOOGLE_TOOL_PROPERTIES: Readonly<
     returnsGoogleContent: true,
     emptyListHoldsNoContent: true,
   },
+  [`${GOOGLE_TOOL_NAME_PREFIX}docs_edit`]: {
+    returnsGoogleContent: false,
+  },
+  [`${GOOGLE_TOOL_NAME_PREFIX}docs_replace`]: {
+    returnsGoogleContent: false,
+  },
   [`${GOOGLE_TOOL_NAME_PREFIX}drive_search`]: {
     returnsGoogleContent: true,
     emptyListHoldsNoContent: true,
@@ -86,6 +92,8 @@ export const GOOGLE_TOOL_PROPERTIES: Readonly<
 
 const GOOGLE_WRITE_TOOL_NAMES: ReadonlySet<string> = new Set([
   `${GOOGLE_TOOL_NAME_PREFIX}drive_save_file`,
+  `${GOOGLE_TOOL_NAME_PREFIX}docs_edit`,
+  `${GOOGLE_TOOL_NAME_PREFIX}docs_replace`,
   `${GOOGLE_TOOL_NAME_PREFIX}drive_create_folder`,
   `${GOOGLE_TOOL_NAME_PREFIX}drive_create_file`,
   `${GOOGLE_TOOL_NAME_PREFIX}drive_rename`,

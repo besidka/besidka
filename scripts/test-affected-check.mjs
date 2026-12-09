@@ -4808,6 +4808,20 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
+        /^(shared\/utils\/(google-docs-edit|google-tool-approvals|google-tool-catalog|features\/registry)\.ts|server\/utils\/google\/(docs-edit|docs-edit-plan|docs-tools|drive-tools|drive-save|http|tokens)\.ts|server\/utils\/tool-approval\/(google-send-candidates|google-send-tools)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/components\/Chat\/Reasoning\/(ApprovalStep|ApprovalDetails|DocsChange)\.vue)$/,
+      tests: [
+        'tests/unit/server/utils/google/docs-edit-plan.spec.ts',
+        'tests/unit/server/utils/google/docs-edit.spec.ts',
+        'tests/unit/utils/google-docs-edit.spec.ts',
+        'tests/unit/components/Chat/Reasoning/DocsChange.spec.ts',
+        'tests/unit/server/utils/google/drive-write-boundary.spec.ts',
+        'tests/unit/server/utils/google/tool-permissions.spec.ts',
+        ...googleDriveToolsTests,
+        ...googleDriveWriteTests,
+      ],
+    },
+    {
+      pattern:
         /^(shared\/utils\/google-sheets\.ts|server\/utils\/google\/(sheets-[a-z-]+|file-type|drive-import|drive-picked|drive-tools|http)\.ts|server\/api\/v1\/google\/drive\/files\/(index|link|refresh)\.post\.ts|server\/utils\/files\/(persist-file|convert-files-for-ai|assistant-files)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/utils\/file-delivery-hints\.ts|app\/composables\/(chat-drive-files|google-drive-library)\.ts|app\/components\/ChatInput\/Files\/Attached\/(Preview\.client|ChipShell|ChipPreviewBox)\.vue|app\/types\/file-manager\.d\.ts|packages\/doc-renderer\/src\/workbook-map\/.*\.ts|packages\/doc-renderer\/src\/extract\/xlsx-(map|formatting)\.ts|tests\/fixtures\/google\/.*\.ts)$/,
       tests: googleSheetsMapTests,
     },

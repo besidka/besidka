@@ -451,6 +451,7 @@ const actions = useGoogleEntryActions()
 const { isBusy, announcement } = actions
 const permissions = useGoogleToolPermissions()
 const ownClientFeature = useFeature('google.byo')
+const docsEditFeature = useFeature('google.docs-edit')
 const isInfoOpen = shallowRef<boolean>(false)
 const isDriveWriteSelected = shallowRef<boolean>(false)
 
@@ -526,6 +527,10 @@ const toolGroups = computed<ToolGroup[]>(() => {
   }
 
   const tools = getGoogleServiceTools(entry.value.service).filter((tool) => {
+    if (tool.flag === 'google.docs-edit' && !docsEditFeature.value.active) {
+      return false
+    }
+
     return tool.client === 'besidka' || canManageOwnClient.value
   })
 

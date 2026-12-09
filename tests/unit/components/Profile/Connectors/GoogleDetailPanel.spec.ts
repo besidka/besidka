@@ -51,9 +51,14 @@ const permissionUnavailable = ref<boolean>(false)
 const permissionAnnouncement = ref<string>('')
 const ownDriveClient = ref<GoogleOwnDriveClientReason>('not-available')
 const ownClientFeature = ref({ enabled: false, active: false, variant: null })
+const docsEditFeature = ref({ enabled: false, active: false, variant: null })
 
 mockNuxtImport('useFeature', () => {
-  return () => computed(() => ownClientFeature.value)
+  return (key: string) => computed(() => {
+    return key === 'google.docs-edit'
+      ? docsEditFeature.value
+      : ownClientFeature.value
+  })
 })
 
 mockNuxtImport('useGoogleToolPermissions', () => {
@@ -374,6 +379,30 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
       expect(wrapper.find('[data-testid="google-detail-own-client"]').exists())
         .toBe(false)
     })
+
+    it('adds the in-place Google Docs tools only with their flag',
+      async () => {
+        setStatus()
+        docsEditFeature.value = { enabled: true, active: true, variant: null }
+
+        try {
+          const wrapper = await mountPanel('google-drive')
+
+          expect(toolNames(wrapper)).toEqual([
+            'google__drive_list_picked',
+            'google__drive_read_file',
+            'google__drive_save_file',
+            'google__docs_edit',
+            'google__docs_replace',
+          ])
+        } finally {
+          docsEditFeature.value = {
+            enabled: false,
+            active: false,
+            variant: null,
+          }
+        }
+      })
 
     it('gives each picked-file tool a radio group with Blocked and Needs '
       + 'approval and Always allow off', async () => {
