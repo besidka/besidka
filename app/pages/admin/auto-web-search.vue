@@ -228,12 +228,12 @@
                   />
                 </span>
               </span>
-              <span class="break-all text-base-content/80">
+              <span class="break-words text-base-content/80">
                 {{ item.provider ?? 'unknown' }} ·
                 {{ item.model ?? 'unknown' }} ·
                 {{ item.searchProvider ?? 'unknown search provider' }}
               </span>
-              <span class="text-xs break-all text-base-content/70">
+              <span class="text-xs break-words text-base-content/70">
                 account #{{ item.userId }} ·
                 <NuxtLink
                   v-if="item.chatSlug"

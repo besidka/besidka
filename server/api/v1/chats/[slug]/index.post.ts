@@ -1169,6 +1169,15 @@ export default defineEventHandler(async (event) => {
     })
   const autoWebSearchOutcome: AutoWebSearchOutcome | undefined
     = autoWebSearch.outcome ?? undefined
+  const autoWebSearchChosenTools = firstUserMessage
+    ? defaultTools
+    : sendBody.tools
+  const autoWebSearchProvider: MessageUsage['autoWebSearchProvider']
+    = autoWebSearchChosenTools.includes('web_search_brave')
+      ? 'brave'
+      : autoWebSearchChosenTools.includes('web_search_exa')
+        ? 'exa'
+        : 'native'
   const selectedTools = autoWebSearch.tools
   const selectedBraveSearch = selectedTools.includes('web_search_brave')
   const selectedExaSearch = selectedTools.includes('web_search_exa')
@@ -3874,7 +3883,7 @@ export default defineEventHandler(async (event) => {
             autoWebSearchOutcome,
             {
               score: autoWebSearch.score,
-              searchProvider: externalSearchProvider ?? 'native',
+              searchProvider: autoWebSearchProvider,
             },
           )
           const usage = resume
@@ -4249,6 +4258,7 @@ export default defineEventHandler(async (event) => {
           knowledgeMode: knowledgeContext?.decision.mode,
           autoWebSearch: autoWebSearchOutcome,
           autoWebSearchScore: autoWebSearch.score,
+          autoWebSearchProvider,
           pastChatChipPart: pastChatPreRetrieval
             ? buildPastChatChipPart(
               pastChatPreRetrieval,
@@ -6425,6 +6435,7 @@ async function persistAssistantMessageFromStream(input: {
   knowledgeMode?: KnowledgeDecisionMode
   autoWebSearch?: AutoWebSearchOutcome
   autoWebSearchScore?: number
+  autoWebSearchProvider?: MessageUsage['autoWebSearchProvider']
   getSearchAnswerContinuation?: () => SearchAnswerContinuationResult | undefined
   getCodeExecutionFileIds?: () => string[]
   getRunState?: () => Promise<GenerationRunState>
@@ -6686,7 +6697,7 @@ async function persistAssistantMessageFromStream(input: {
         input.autoWebSearch,
         {
           score: input.autoWebSearchScore,
-          searchProvider: input.externalSearchProvider ?? 'native',
+          searchProvider: input.autoWebSearchProvider,
         },
       )
     } catch (exception) {

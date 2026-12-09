@@ -483,6 +483,8 @@ describe('Auto web search on the chat send path', () => {
     expect(skipped.userInsert?.tools).toEqual([])
     expect(skipped.assistantInsert?.usage?.autoWebSearch).toBe('skipped')
     expect(skipped.finishMetadata?.usage?.autoWebSearch).toBe('skipped')
+    expect(skipped.assistantInsert?.usage?.autoWebSearchProvider)
+      .toBe('brave')
     expect(readAutoWebSearchLog()).toMatchObject({
       status: 'ok',
       calls: 1,

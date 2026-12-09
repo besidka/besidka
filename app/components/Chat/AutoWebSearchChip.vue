@@ -24,8 +24,10 @@
       <span>Should it have searched?</span>
       <button
         type="button"
-        class="btn btn-ghost btn-xs btn-square"
-        :class="verdict === 'should-search' ? 'text-primary' : 'text-base-content/70'"
+        class="btn btn-xs btn-square"
+        :class="verdict === 'should-search'
+          ? 'btn-soft btn-warning btn-soft-selected'
+          : 'btn-ghost text-base-content/70'"
         :aria-pressed="verdict === 'should-search'"
         aria-label="Yes, it should have searched"
         title="Yes, it should have searched"
@@ -39,8 +41,10 @@
       </button>
       <button
         type="button"
-        class="btn btn-ghost btn-xs btn-square"
-        :class="verdict === 'fine' ? 'text-primary' : 'text-base-content/70'"
+        class="btn btn-xs btn-square"
+        :class="verdict === 'fine'
+          ? 'btn-soft btn-success btn-soft-selected'
+          : 'btn-ghost text-base-content/70'"
         :aria-pressed="verdict === 'fine'"
         aria-label="No, the answer was fine without a search"
         title="No, the answer was fine without a search"
