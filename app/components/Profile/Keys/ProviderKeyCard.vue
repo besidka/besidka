@@ -102,6 +102,9 @@
     <ProfileKeysGeminiPaidTier
       v-if="providerId === 'google' && status === 'saved'"
     />
+    <ProfileKeysTypesafeChecks
+      v-if="providerId === 'typesafe' && status === 'saved'"
+    />
     <ProfileKeysGuide
       :provider="providerId"
       :doc="guide"

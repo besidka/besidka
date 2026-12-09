@@ -166,10 +166,6 @@
         </UiBubble>
       </li>
     </ul>
-    <ProfileKeysTypesafeChecks
-      v-if="hasTypesafeKey"
-      class="mt-4"
-    />
   </div>
   <div
     v-if="isGoogleTabShown"
@@ -388,10 +384,6 @@ watch(tabIds, (ids) => {
 const itemElements = new Map<string, HTMLElement>()
 
 const { hasAnyKey, keyStatusForProvider } = useUserKeys()
-
-const hasTypesafeKey = computed<boolean>(() => {
-  return keyStatusForProvider('typesafe') === 'saved'
-})
 
 const hasLoadedKeys = computed<boolean>(() => {
   return keyStatusForProvider(defaultProviderId) !== 'unknown'

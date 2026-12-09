@@ -285,7 +285,7 @@ describe('Profile/Skills/JevSection', () => {
       expect(note.text()).toContain('costs a fraction of a cent')
       expect(note.text()).toContain('Settings → Smart checks')
       expect(link.attributes('href') ?? link.attributes('to'))
-        .toBe('/profile/keys?tab=memory-checks')
+        .toBe('/profile/keys?provider=typesafe')
       expect(note.text()).not.toMatch(BANNED_COPY)
     })
 
