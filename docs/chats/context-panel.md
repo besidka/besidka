@@ -118,9 +118,9 @@ slot 5.
   - An open body is capped and only its list scrolls (the shared
     `scroll-list` utility, BES-558: inner padding so the `rounded-box` row
     highlight is never cut at an edge, the section title and the link rows
-    below a list inset by the same `p-1` so they line up with the list rows without pulling the list out, which would
-    make the panel scroll sideways, and a bottom fade while rows remain
-    below): `max(50dvh, 12rem)` below `md` (the bottom sheet)
+    below a list inset by the same `p-1` so they line up with the list
+    rows without pulling the list out, which would make the panel scroll
+    sideways, and a bottom fade while rows remain below): `max(50dvh, 12rem)` below `md` (the bottom sheet)
     and `max(33dvh, 12rem)` from `md` up (the overlay at 768 to 1127 px and
     the docked panel from 1128 px). `md` is the sheet boundary in
     `useSidePanelLayout()`, and overlay and docked share the cap, so it is
