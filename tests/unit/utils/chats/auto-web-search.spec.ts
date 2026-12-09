@@ -18,6 +18,7 @@ import {
   readAutoWebSearchAnswer,
   resolveAutoWebSearch,
   shouldForceAutoWebSearch,
+  startAutoWebSearch,
 } from '~~/server/utils/chats/auto-web-search'
 import type {
   ResolveAutoWebSearchInput,
@@ -542,6 +543,88 @@ describe('resolveAutoWebSearch', () => {
 
     expect(result).toEqual({ tools: BRAVE, outcome: null, forceSearch: false })
   })
+})
+
+describe('startAutoWebSearch', () => {
+  it('returns before the Jev call settles, with base tools without search',
+    async () => {
+      let settle: (value: unknown) => void = () => {}
+
+      mocks.decide.mockReturnValueOnce(new Promise((resolve) => {
+        settle = resolve
+      }))
+
+      const tools: Tools = ['web_search_brave', 'code_execution']
+      const run = await startAutoWebSearch(baseInput({
+        chosenTools: tools,
+        defaultTools: tools,
+      }))
+      let isSettled = false
+
+      run.resolution.then(() => {
+        isSettled = true
+      })
+      await Promise.resolve()
+
+      expect(run.baseTools).toEqual(['code_execution'])
+      expect(mocks.decide).toHaveBeenCalledTimes(1)
+      expect(isSettled).toBe(false)
+
+      settle(answer(0.86))
+
+      await expect(run.resolution).resolves.toMatchObject({
+        tools,
+        outcome: 'searched',
+      })
+    })
+
+  it('resolves to the base tools when Jev skips the search', async () => {
+    const tools: Tools = ['web_search_brave', 'code_execution']
+    const run = await startAutoWebSearch(baseInput({
+      chosenTools: tools,
+      defaultTools: tools,
+    }))
+    const resolution = await run.resolution
+
+    expect(resolution.outcome).toBe('skipped')
+    expect(resolution.tools).toEqual(run.baseTools)
+  })
+
+  it('settles at once when no Jev call is needed', async () => {
+    const forced = await startAutoWebSearch(baseInput({
+      messageText: 'Latest Nuxt release notes',
+    }))
+    const reused = await startAutoWebSearch(baseInput({
+      persistedTools: BRAVE,
+    }))
+
+    expect(forced.baseTools).toEqual(BRAVE)
+    await expect(forced.resolution).resolves.toEqual({
+      tools: BRAVE,
+      outcome: 'forced',
+      forceSearch: true,
+    })
+    expect(reused.baseTools).toEqual(BRAVE)
+    await expect(reused.resolution).resolves.toEqual({
+      tools: BRAVE,
+      outcome: 'searched',
+      forceSearch: false,
+    })
+    expect(mocks.decide).not.toHaveBeenCalled()
+  })
+
+  it('resolves to a fallback search instead of rejecting on a failure',
+    async () => {
+      mocks.decide.mockRejectedValueOnce(apiError(500))
+
+      const run = await startAutoWebSearch(baseInput())
+
+      expect(run.baseTools).toEqual([])
+      await expect(run.resolution).resolves.toMatchObject({
+        tools: BRAVE,
+        outcome: 'fallback',
+      })
+    })
 })
 
 describe('send-path state', () => {

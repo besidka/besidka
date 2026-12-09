@@ -161,6 +161,26 @@ function reusedOutcome(persistedTools: Tools): AutoWebSearchOutcome {
 }
 
 /**
+ * An Auto web search decision that may still be waiting on its Jev call.
+ * `baseTools` are known at once: they are the final tools, or the final
+ * tools without the web-search tools while the Jev call is in flight, since
+ * Jev only ever removes web-search tools. The send prepares everything that
+ * does not depend on web search from `baseTools` while `resolution` settles.
+ * `resolution` never rejects.
+ */
+export interface AutoWebSearchRun {
+  baseTools: Tools
+  resolution: Promise<AutoWebSearchResolution>
+}
+
+function settledRun(resolution: AutoWebSearchResolution): AutoWebSearchRun {
+  return {
+    baseTools: resolution.tools,
+    resolution: Promise.resolve(resolution),
+  }
+}
+
+/**
  * Resolves the web-search tools for one user message in the Auto mode.
  *
  * Auto applies only when the client asks for it and the user has a
@@ -187,6 +207,20 @@ function reusedOutcome(persistedTools: Tools): AutoWebSearchOutcome {
 export async function resolveAutoWebSearch(
   input: ResolveAutoWebSearchInput,
 ): Promise<AutoWebSearchResolution> {
+  const run = await startAutoWebSearch(input)
+
+  return await run.resolution
+}
+
+/**
+ * Does the quick part of `resolveAutoWebSearch` (the key read, a reused or
+ * forced decision) and starts the Jev call without waiting for it, so the
+ * send can read the database, convert files and prepare tools while the
+ * call runs (BES-553). Await `resolution` before the final tools are needed.
+ */
+export async function startAutoWebSearch(
+  input: ResolveAutoWebSearchInput,
+): Promise<AutoWebSearchRun> {
   const unchanged: AutoWebSearchResolution = {
     tools: input.defaultTools,
     outcome: null,
@@ -194,11 +228,11 @@ export async function resolveAutoWebSearch(
   }
 
   if (input.mode !== 'auto') {
-    return unchanged
+    return settledRun(unchanged)
   }
 
   if (!input.persistedTools && !hasWebSearchTool(input.chosenTools)) {
-    return unchanged
+    return settledRun(unchanged)
   }
 
   const apiKey = await resolveJevRoleApiKey({
@@ -209,7 +243,7 @@ export async function resolveAutoWebSearch(
   })
 
   if (!apiKey) {
-    return unchanged
+    return settledRun(unchanged)
   }
 
   if (input.persistedTools) {
@@ -220,11 +254,15 @@ export async function resolveAutoWebSearch(
       counts: { reused: 1, [outcome]: 1 },
     }, input.logger)
 
-    return { tools: input.persistedTools, outcome, forceSearch: false }
+    return settledRun({
+      tools: input.persistedTools,
+      outcome,
+      forceSearch: false,
+    })
   }
 
   if (!hasWebSearchTool(input.defaultTools)) {
-    return unchanged
+    return settledRun(unchanged)
   }
 
   if (shouldForceAutoWebSearch(input.messageText)) {
@@ -233,15 +271,29 @@ export async function resolveAutoWebSearch(
       counts: { forced: 1 },
     }, input.logger)
 
-    return { tools: input.defaultTools, outcome: 'forced', forceSearch: true }
+    return settledRun({
+      tools: input.defaultTools,
+      outcome: 'forced',
+      forceSearch: true,
+    })
   }
 
   const model = createJevDecisionModel(apiKey)
 
   if (!model) {
-    return unchanged
+    return settledRun(unchanged)
   }
 
+  return {
+    baseTools: withoutWebSearchTools(input.defaultTools),
+    resolution: decideAutoWebSearch(model, input),
+  }
+}
+
+async function decideAutoWebSearch(
+  model: NonNullable<ReturnType<typeof createJevDecisionModel>>,
+  input: ResolveAutoWebSearchInput,
+): Promise<AutoWebSearchResolution> {
   const result = await decideSendPathJev({
     model,
     state: buildSendPathJevState({

@@ -324,6 +324,7 @@ import {
   DEFAULT_WEB_SEARCH_MODE,
   WEB_SEARCH_MODES,
 } from '#shared/utils/auto-web-search'
+import type { Tools } from '#shared/types/chats.d'
 import type { AutoWebSearchOutcome } from '#shared/utils/auto-web-search'
 import { JEV_AUTO_WEB_SEARCH } from '#shared/utils/jev-policy'
 import {
@@ -331,9 +332,9 @@ import {
   buildAutoWebSearchResultLog,
   hasFirstMessageAutoWebSearchDecision,
   recordFirstMessageAutoWebSearchDecision,
-  resolveAutoWebSearch,
+  startAutoWebSearch,
 } from '~~/server/utils/chats/auto-web-search'
-import type { AutoWebSearchResolution } from '~~/server/utils/chats/auto-web-search'
+import type { AutoWebSearchRun } from '~~/server/utils/chats/auto-web-search'
 import { readSendPathTurns } from '~~/server/utils/jev/send-path'
 import type { ExternalSearchProviderId } from '~~/server/utils/search/types.d'
 import {
@@ -1144,13 +1145,16 @@ export default defineEventHandler(async (event) => {
       storedMessages: chat.messages,
       logger,
     })
-  const autoWebSearch: AutoWebSearchResolution = holdsGoogleData
+  const autoWebSearchRun: AutoWebSearchRun = holdsGoogleData
     ? {
-      tools: withoutWebSearchForGoogleData(defaultTools, true),
-      outcome: null,
-      forceSearch: false,
+      baseTools: withoutWebSearchForGoogleData(defaultTools, true),
+      resolution: Promise.resolve({
+        tools: withoutWebSearchForGoogleData(defaultTools, true),
+        outcome: null,
+        forceSearch: false,
+      }),
     }
-    : await resolveAutoWebSearch({
+    : await startAutoWebSearch({
       db,
       userId,
       mode: sendBody.webSearchMode,
@@ -1167,69 +1171,31 @@ export default defineEventHandler(async (event) => {
       extraJev: skillSelectionPlan?.extraJev ?? undefined,
       logger,
     })
-  const autoWebSearchOutcome: AutoWebSearchOutcome | undefined
-    = autoWebSearch.outcome ?? undefined
-  const autoWebSearchChosenTools = firstUserMessage
-    ? defaultTools
-    : sendBody.tools
-  const autoWebSearchProvider: MessageUsage['autoWebSearchProvider']
-    = autoWebSearchChosenTools.includes('web_search_brave')
-      ? 'brave'
-      : autoWebSearchChosenTools.includes('web_search_exa')
-        ? 'exa'
-        : 'native'
-  const selectedTools = autoWebSearch.tools
-  const selectedBraveSearch = selectedTools.includes('web_search_brave')
-  const selectedExaSearch = selectedTools.includes('web_search_exa')
-
-  if (!selectedBraveSearch) {
-    encryptedBraveApiKey = undefined
-  }
-
-  if (!selectedExaSearch) {
-    encryptedExaApiKey = undefined
-  }
-
-  if (
-    !holdsGoogleData
-    && firstUserMessage
-    && firstMessageDecisionKey
-    && !isFirstMessageDecided
-  ) {
-    await recordFirstMessageAutoWebSearchDecision({
-      db,
-      kv: autoWebSearchKv,
-      key: firstMessageDecisionKey,
-      messageRowId: firstUserMessage.id,
-      persistedTools: firstUserMessage.tools || [],
-      resolution: autoWebSearch,
-    })
-  }
-
-  const resolvedCodeExecutionGate = await resolveCodeExecutionGate({
-    event,
-    requestedTools: gatewayId
-      ? selectedTools
-      : [...new Set([...selectedTools, ...requiredTools])],
-    gatewayId,
-    providerId: provider?.id,
-    modelId: model?.id,
-    logger,
-  })
   const isRunCodeResume = resume?.runCode === true
-  const codeExecutionGate = withholdCodeExecutionForGoogleToolContent(
-    isResume && !isRunCodeResume
-      ? { ...resolvedCodeExecutionGate, filesActive: false }
-      : resolvedCodeExecutionGate,
-    holdsGoogleToolContent,
-  )
-  const requestedTools: ModelTool[] = isResume
-    ? codeExecutionGate.tools.filter((requestedTool) => {
-      return requestedTool !== 'image_generation'
-    })
-    : codeExecutionGate.tools
 
-  logger.set({ tools: requestedTools })
+  async function resolveSendCodeExecutionGate(tools: Tools) {
+    const resolvedCodeExecutionGate = await resolveCodeExecutionGate({
+      event,
+      requestedTools: gatewayId
+        ? tools
+        : [...new Set([...tools, ...requiredTools])],
+      gatewayId,
+      providerId: provider?.id,
+      modelId: model?.id,
+      logger,
+    })
+
+    return withholdCodeExecutionForGoogleToolContent(
+      isResume && !isRunCodeResume
+        ? { ...resolvedCodeExecutionGate, filesActive: false }
+        : resolvedCodeExecutionGate,
+      holdsGoogleToolContent,
+    )
+  }
+
+  const codeExecutionFilesGate = await resolveSendCodeExecutionGate(
+    autoWebSearchRun.baseTools,
+  )
 
   const previousMessages = chat.messages
     .filter((message) => {
@@ -1364,10 +1330,10 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const skillSelectionRun = resolveSkillSelection(
-    skillSelectionPlan,
-    autoWebSearch.jevResult,
-  )
+  const skillSelectionRun = autoWebSearchRun.resolution
+    .then((resolution) => {
+      return resolveSkillSelection(skillSelectionPlan, resolution.jevResult)
+    })
 
   const resumedAssistantId = resume?.owner.messagePublicId ?? null
   const stoppedReplyIds = new Set(
@@ -1407,7 +1373,7 @@ export default defineEventHandler(async (event) => {
     newMessage.parts as UIMessage['parts'],
   )
 
-  const isInlineContainerSend = codeExecutionGate.filesActive
+  const isInlineContainerSend = codeExecutionFilesGate.filesActive
     && !!provider
     && CODE_EXECUTION_FILE_DELIVERY[provider.id] === 'inline'
 
@@ -1418,7 +1384,7 @@ export default defineEventHandler(async (event) => {
     providerId: provider?.id,
     modalities: model ? getModelInputModalities(model) : undefined,
     modelName: model?.name ?? userModel,
-    codeExecutionFiles: codeExecutionGate.filesActive,
+    codeExecutionFiles: codeExecutionFilesGate.filesActive,
     logger,
   })
 
@@ -1492,7 +1458,7 @@ export default defineEventHandler(async (event) => {
     missingFiles,
     unsupportedFiles = [],
   } = await convertFilesForAI(modelContextMessages, {
-    container: codeExecutionGate.filesActive && provider
+    container: codeExecutionFilesGate.filesActive && provider
       ? { providerId: provider.id, messageId: newMessage.id }
       : undefined,
     structureOnlyFiles,
@@ -1511,6 +1477,55 @@ export default defineEventHandler(async (event) => {
       files: { unsupportedCount: unsupportedFiles.length },
     },
   })
+
+  const autoWebSearch = await autoWebSearchRun.resolution
+  const autoWebSearchOutcome: AutoWebSearchOutcome | undefined
+    = autoWebSearch.outcome ?? undefined
+  const autoWebSearchChosenTools = firstUserMessage
+    ? defaultTools
+    : sendBody.tools
+  const autoWebSearchProvider: MessageUsage['autoWebSearchProvider']
+    = autoWebSearchChosenTools.includes('web_search_brave')
+      ? 'brave'
+      : autoWebSearchChosenTools.includes('web_search_exa')
+        ? 'exa'
+        : 'native'
+  const selectedTools = autoWebSearch.tools
+  const selectedBraveSearch = selectedTools.includes('web_search_brave')
+  const selectedExaSearch = selectedTools.includes('web_search_exa')
+
+  if (!selectedBraveSearch) {
+    encryptedBraveApiKey = undefined
+  }
+
+  if (!selectedExaSearch) {
+    encryptedExaApiKey = undefined
+  }
+
+  if (
+    !holdsGoogleData
+    && firstUserMessage
+    && firstMessageDecisionKey
+    && !isFirstMessageDecided
+  ) {
+    await recordFirstMessageAutoWebSearchDecision({
+      db,
+      kv: autoWebSearchKv,
+      key: firstMessageDecisionKey,
+      messageRowId: firstUserMessage.id,
+      persistedTools: firstUserMessage.tools || [],
+      resolution: autoWebSearch,
+    })
+  }
+
+  const codeExecutionGate = await resolveSendCodeExecutionGate(selectedTools)
+  const requestedTools: ModelTool[] = isResume
+    ? codeExecutionGate.tools.filter((requestedTool) => {
+      return requestedTool !== 'image_generation'
+    })
+    : codeExecutionGate.tools
+
+  logger.set({ tools: requestedTools })
 
   if (
     !isResume
