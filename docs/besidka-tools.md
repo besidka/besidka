@@ -184,6 +184,47 @@ replay reads it as missing.
   `connectors` flag is off, `getBesidkaToolPermissionsPath`), and the page opens
   the panel, then clears the query.
 
+## Chat tool permissions panel (BES-537)
+
+One side panel collects the chat tool settings that already exist, so a user
+can find them from one place. It adds no new storage and no new enforcement.
+
+- **Panel**: `app/components/Profile/ChatTools/Permissions.vue`, opened with
+  `useChatToolPermissionsPanel().open()`
+  (`app/composables/chat-tool-permissions-panel.ts`) in the shared
+  `UiSidePanel` under the view key `chat-tool-permissions`. Copy and group ids
+  live in `app/utils/chat-tool-permissions.ts`.
+- **Groups**, rendered by the shared `ui/ToolPermissions.vue` (a group select
+  sets every tool of the group, only tool modes are stored):
+  - Memory: `memory_write` (all three modes) and `memory_forget` (Blocked or
+    Needs approval; Always allow is shown disabled). Stored in
+    `besidka_tool_permissions` through the memory tool permission routes.
+    Shown while `tool-approvals` is active.
+  - Run code: `request_run_code`, stored through
+    `PUT /api/v1/code-execution/run-code-permission`
+    (`app/composables/run-code-permission.ts`, shared with the Labs card).
+    Shown while `code-execution` and `tool-approvals` are active.
+- **More tools**: link cards to the Besidka tools panel (pushed onto the same
+  side panel, with the `besidka-tools` flag) and the Connectors page (with the
+  `connectors` flag), where Google and connector tools keep their own
+  per-tool settings.
+- **Entry points**: the Search popup Settings row "Chat tool permissions"
+  after Labs, a row in the Quick settings modal above "All preferences", and
+  an "All chat tool permissions" button under the Run code card in Labs and
+  the memory tool permissions on `/profile/memory`. No profile tab.
+- **Deferred**: a Documents and artifacts group and memory read Off/On need
+  new enforcement first.
+
+### Memory write lock and the approval policy
+
+The memory write lock (`untrustedResultSeen`,
+`docs/memory-architecture.md`) and the approval taint are tracked apart and
+can drift: a tool whose result raises the lock may not record a taint. The
+chat route passes `isMemoryWriteLocked` to `createSendToolApproval`, and
+`resolveNativeApproval` treats a set lock like a taint for memory writes
+(rule 2, `untrusted-output`). So a memory write after untrusted content asks
+for approval instead of failing with a 403, whatever the classifier says.
+
 ## MCP
 
 No MCP tool reads or writes these permissions. See `docs/mcp-server.md`,

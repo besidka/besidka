@@ -62,6 +62,18 @@
             </ChatInputToolsMenuSection>
           </template>
           <div class="h-px mx-2 my-1 bg-base-content/10" />
+          <button
+            type="button"
+            class="flex items-center justify-between gap-2 min-h-9 max-md:min-h-11 px-2 rounded-box text-sm text-accent hover:bg-base-content/5 focus-visible:outline-2 focus-visible:outline-accent"
+            data-testid="quick-settings-chat-tool-permissions"
+            @click="openChatToolPermissionsPanel"
+          >
+            Chat tool permissions
+            <Icon
+              name="lucide:arrow-right"
+              size="16"
+            />
+          </button>
           <NuxtLink
             to="/profile/preferences"
             class="flex items-center justify-between gap-2 min-h-9 max-md:min-h-11 px-2 rounded-box text-sm text-accent hover:bg-base-content/5 focus-visible:outline-2 focus-visible:outline-accent"
@@ -119,6 +131,7 @@ const {
 const highlightedSection = shallowRef<QuickSettingsSection | null>(null)
 const lastInteraction = shallowRef<'keyboard' | 'pointer'>('keyboard')
 let highlightTimer: ReturnType<typeof setTimeout> | null = null
+const { open: openChatToolPermissions } = useChatToolPermissionsPanel()
 
 provideRevealGuardRoot()
 
@@ -169,6 +182,11 @@ function focusInitial() {
     .querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
 
   focusable?.focus({ preventScroll: true })
+}
+
+function openChatToolPermissionsPanel() {
+  close()
+  openChatToolPermissions()
 }
 
 function onDialogClose() {

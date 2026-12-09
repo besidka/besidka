@@ -914,6 +914,7 @@ export function createSendToolApproval(input: {
   state: ApprovalState
   priorChatGrantRuns?: ReadonlyMap<string, number>
   priorAlwaysGrantRuns?: ReadonlyMap<string, number>
+  isMemoryWriteLocked?: () => boolean
 }): SendToolApproval {
   const { state } = input
   const chatGrantRuns = new Map(input.priorChatGrantRuns ?? [])
@@ -1155,6 +1156,7 @@ export function createSendToolApproval(input: {
         : chatGrantOf(toolCall.toolName, entry),
       isAlwaysGrantDefault: entry.userGrants?.isAlwaysDefault === true,
       googleEgressGrant: entry.userGrants?.googleEgress ?? null,
+      hasUntrustedMemoryLock: input.isMemoryWriteLocked?.() === true,
     })
     const grantScope = decision.rule === 6
       && entry.userGrants?.isAlwaysDefault

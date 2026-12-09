@@ -223,6 +223,13 @@ function dismiss() {
   modal.value?.close()
 }
 
+const { open: openChatToolPermissions } = useChatToolPermissionsPanel()
+
+function openChatToolPermissionsPanel() {
+  dismiss()
+  openChatToolPermissions()
+}
+
 async function goTo(path: string) {
   dismiss()
 
@@ -324,6 +331,12 @@ function buildSettingsGroup(): SearchModalGroup<SearchModalEntry> {
         iconName: 'lucide:flask-conical',
         label: 'Labs',
         run: () => goTo('/profile/labs'),
+      },
+      {
+        id: 'search-option-chat-tool-permissions',
+        iconName: 'lucide:sliders-horizontal',
+        label: 'Chat tool permissions',
+        run: openChatToolPermissionsPanel,
       },
       ...(besidkaToolsFeature.value.active
         ? [{
