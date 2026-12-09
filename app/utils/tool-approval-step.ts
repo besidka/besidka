@@ -1,3 +1,4 @@
+import { isRunCodeRequestToolName, RUN_CODE_REQUEST_TOOL_NAME } from '#shared/utils/run-code-request'
 import type { UIMessage } from 'ai'
 import type {
   ToolApprovalReason,
@@ -18,7 +19,6 @@ import {
   getConnectorToolCall,
   parseConnectorToolName,
 } from '#shared/utils/connectors-parts'
-import { RUN_CODE_REQUEST_TOOL_NAME } from '#shared/utils/run-code-request'
 import { TOOL_APPROVAL_REASONS } from '#shared/utils/tool-approval-policy'
 import {
   BESIDKA_TOOL_NAME_PREFIX,
@@ -609,4 +609,12 @@ export function getGrantMarkersByToolCallId(
   }
 
   return markers
+}
+
+/**
+ * The heading over an approval's preview text. Memory writes preview the
+ * entry to save; the Run code request previews what running code costs.
+ */
+export function getApprovalPreviewLabel(toolName: string): string {
+  return isRunCodeRequestToolName(toolName) ? 'What it costs' : 'Text to save'
 }

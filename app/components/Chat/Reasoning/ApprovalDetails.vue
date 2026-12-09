@@ -52,7 +52,7 @@
       class="flex flex-col gap-1"
     >
       <h4 class="text-xs font-medium text-base-content/70">
-        Text to save
+        {{ getApprovalPreviewLabel(toolName) }}
       </h4>
       <p
         class="overflow-auto whitespace-pre-wrap break-words rounded-box bg-base-200 p-3 text-xs"
@@ -106,6 +106,7 @@ import {
 import type { DriveWriteApprovalView } from '#shared/utils/google-drive-write'
 import { readApprovalDriveNames } from '#shared/utils/tool-approval-parts'
 import type { DriveNames } from '#shared/utils/tool-approval-parts'
+import { getApprovalPreviewLabel } from '~/utils/tool-approval-step'
 
 const props = defineProps<{
   title: string

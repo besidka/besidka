@@ -7,6 +7,7 @@ import {
   formatApprovalOutcome,
   formatApprovalProgress,
   getApprovalButtons,
+  getApprovalPreviewLabel,
   getApprovalDataByToolCallId,
   getApprovalReasonText,
   getApprovalSourceLabel,
@@ -628,5 +629,16 @@ describe('getGrantMarkersByToolCallId', () => {
     expect(markers.get('call-2'))
       .toBe('Ran without asking (Allowed in this chat)')
     expect(markers.has('call-3')).toBe(false)
+  })
+})
+
+describe('getApprovalPreviewLabel', () => {
+  it('labels the Run code request preview as its cost', () => {
+    expect(getApprovalPreviewLabel('request_run_code')).toBe('What it costs')
+  })
+
+  it('keeps the save label for other tools', () => {
+    expect(getApprovalPreviewLabel('besidka__save_memory'))
+      .toBe('Text to save')
   })
 })

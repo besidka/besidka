@@ -91,7 +91,7 @@
         data-testid="reasoning-approval-step-preview"
       >
         <summary class="min-h-6 cursor-pointer leading-6 text-base-content/60">
-          Text to save
+          {{ previewLabel }}
           <span
             v-if="clippedPreview.isClipped"
             class="ml-1"
@@ -256,6 +256,7 @@ import {
   formatApprovalArguments,
   getApprovalButtons,
   getAlwaysAllowHint,
+  getApprovalPreviewLabel,
   isApprovalInputShortened,
   isMemoryAlwaysAllowToolName,
 } from '~/utils/tool-approval-step'
@@ -395,6 +396,10 @@ const approvalLinkLabel = computed<string>(() => {
 
 const isEnterApprovalBlocked = computed<boolean>(() => {
   return isGoogleWriteToolName(props.model.toolName)
+})
+
+const previewLabel = computed<string>(() => {
+  return getApprovalPreviewLabel(props.model.toolName)
 })
 
 const clippedPreview = computed(() => {
