@@ -1987,6 +1987,7 @@ export function getAffectedTests(changedFiles) {
   ]
 
   const toolPermissionsUiTests = [
+    'tests/unit/components/Profile/ChatTools/Permissions.spec.ts',
     'tests/unit/components/ui/ToolPermissions.spec.ts',
     'tests/unit/components/ui/ToolPermissions/ModeControl.spec.ts',
     'tests/unit/utils/tool-permissions.spec.ts',
@@ -4880,6 +4881,18 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(app\/components\/ui\/ToolPermissions(\.vue|\/.*\.vue)|app\/utils\/(tool-permissions|besidka-tool-permissions)\.ts|app\/components\/Profile\/(BesidkaTools|Connectors)\/.*\.vue|shared\/utils\/besidka-tool-permissions\.ts)$/,
       tests: toolPermissionsUiTests,
+    },
+    {
+      pattern:
+        /^(app\/components\/Profile\/ChatTools\/.*\.vue|app\/composables\/(run-code-permission|chat-tool-permissions-panel)\.ts|app\/utils\/chat-tool-permissions\.ts)$/,
+      tests: [
+        'tests/unit/components/Profile/ChatTools/Permissions.spec.ts',
+        'tests/unit/components/Profile/CodeExecution/RunCodePermission.spec.ts',
+        'tests/unit/components/Profile/Memory/ToolPermissions.spec.ts',
+        'tests/unit/components/QuickSettings/Modal.spec.ts',
+        'tests/unit/components/Search/Modal.spec.ts',
+        'tests/unit/pages/profile/labs.spec.ts',
+      ],
     },
     {
       pattern:

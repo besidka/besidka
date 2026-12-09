@@ -170,6 +170,25 @@ describe('createSendToolApproval', () => {
       .toEqual({ type: 'user-approval', reason: 'untrusted-output' })
   })
 
+  it('asks before a memory write when the memory write lock is set but no '
+    + 'taint was recorded', () => {
+    let isLocked = false
+    const approval = createSendToolApproval({
+      state: createApprovalState(),
+      isMemoryWriteLocked: () => isLocked,
+    })
+
+    approval.registerTools({ memory_write: {} } as never, new Map())
+
+    expect(approval.toolApproval(call('call-1', 'memory_write')))
+      .toBe('not-applicable')
+
+    isLocked = true
+
+    expect(approval.toolApproval(call('call-2', 'memory_write')))
+      .toEqual({ type: 'user-approval', reason: 'untrusted-output' })
+  })
+
   it('asks before a memory write once the send requested web search', () => {
     const approval = createApproval(['memory_write', 'web_search'])
 

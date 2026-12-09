@@ -92,6 +92,20 @@
         >
           {{ MEMORY_TOOL_PERMISSION_READ_NOTE }}
         </p>
+        <button
+          type="button"
+          class="btn btn-sm btn-soft mt-2 w-fit"
+          data-testid="memory-tool-permissions-open-all"
+          @click="openChatToolPermissions"
+        >
+          <Icon
+            name="lucide:sliders-horizontal"
+            size="16"
+            class="shrink-0"
+            aria-hidden="true"
+          />
+          All chat tool permissions
+        </button>
       </template>
     </div>
   </ProfileSecuritySectionCard>
@@ -114,6 +128,7 @@ const SECTION_DESCRIPTION = 'Choose what the model may do with your memory '
 
 const { tools, status, error, refresh, isSaving, save }
   = useMemoryToolPermissions()
+const { open: openChatToolPermissions } = useChatToolPermissionsPanel()
 
 const errorMessage = computed<string>(() => {
   return error.value

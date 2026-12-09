@@ -166,6 +166,7 @@ export interface ResolveToolApprovalInput {
   alwaysGrant?: ToolApprovalGrant | null
   isAlwaysGrantDefault?: boolean
   googleEgressGrant?: ToolApprovalGrant | null
+  hasUntrustedMemoryLock?: boolean
 }
 
 export interface ToolApprovalDecision {
@@ -540,6 +541,7 @@ function resolveNativeApproval(
   descriptor: ToolApprovalDescriptor,
   state: ApprovalState,
   permissionMode: ToolPermissionMode,
+  hasUntrustedMemoryLock: boolean,
 ): ToolApprovalDecision {
   if (isRunCodeRequest(descriptor)) {
     if (state.googleToolContent) {
@@ -563,7 +565,10 @@ function resolveNativeApproval(
     return allowed(12)
   }
 
-  if (isTaintedFor(descriptor, state)) {
+  if (
+    isTaintedFor(descriptor, state)
+    || (hasUntrustedMemoryLock && isMemoryWrite(descriptor))
+  ) {
     return ask(2, 'untrusted-output', nativeRememberOptionsOf(descriptor))
   }
 
@@ -590,7 +595,12 @@ function resolveNativeApproval(
  * 2. Native write after untrusted content: ask `untrusted-output`. Artifact
  *    and document writes (`onlyConnectorOrSkillTaint`) count only connector
  *    and skill taint; every other native write, memory writes and
- *    unclassified tools included, counts every taint kind.
+ *    unclassified tools included, counts every taint kind. A memory write
+ *    also asks when the send's memory write lock is set
+ *    (`hasUntrustedMemoryLock`, the `untrustedResultSeen` flag of the chat
+ *    search budget) even though no taint kind was recorded, so a lock the
+ *    two classifiers disagree on shows a card instead of a refusal the user
+ *    cannot answer.
  * 8. Otherwise a native write runs.
  * 12. Always allow for memory: `memory_write` that the user set to Allow
  *    runs before the taint check of rule 2, also after web search, files or
@@ -689,7 +699,12 @@ export function resolveToolApproval(
   }
 
   if (descriptor.family === 'native') {
-    return resolveNativeApproval(descriptor, state, input.permissionMode)
+    return resolveNativeApproval(
+      descriptor,
+      state,
+      input.permissionMode,
+      input.hasUntrustedMemoryLock === true,
+    )
   }
 
   if (needsGoogleEgressApproval(input)) {

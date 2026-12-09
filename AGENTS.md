@@ -1016,7 +1016,10 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   ignore Besidka taint), the 24 tools offered up front with the rest in the
   tool index (C-15: loaded on demand, never cut, no notice or Labs line),
   the per-chat Besidka row in the connector picker, the approval step and
-  Besidka grants in the chat panel
+  Besidka grants in the chat panel, and the Chat tool permissions panel
+  (BES-537: Memory and Run code groups, links to Besidka and connector
+  tools, its entry points) with the memory write lock that asks for
+  approval instead of a 403
 - `docs/mcp-marketplaces.md` - Where the `/mcp` server is listed (official
   MCP Registry, Claude, ChatGPT, Cursor, Google Connected Apps) and why Grok,
   Meta Muse, Microsoft 365, Salesforce and AWS do not fit; `server.json`, the
