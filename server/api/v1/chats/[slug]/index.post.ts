@@ -2185,6 +2185,9 @@ export default defineEventHandler(async (event) => {
       resume?.assistant.parts ?? [],
       'always',
     ),
+    isMemoryWriteLocked: () => {
+      return chatSearchBudget?.untrustedResultSeen === true
+    },
   })
 
   sendHoldsGoogleTaint = () => toolApprovalSend.state.taint.has('google')
