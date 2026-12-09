@@ -54,89 +54,93 @@
           />
         </div>
 
-        <div
-          class="mt-3 min-h-0 flex-1 scroll-list rounded-box border border-base-200"
-          data-testid="skill-picker-list-scroll"
-        >
-          <ul
-            v-if="visibleItems.length"
-            class="grid grid-cols-[minmax(0,1fr)] gap-0.5"
-            data-testid="skill-picker-list"
+        <div class="mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-box border border-base-200">
+          <div
+            class="scroll-list min-h-0 flex-1"
+            data-testid="skill-picker-list-scroll"
           >
-            <li
-              v-for="item in visibleItems"
-              :key="item.id"
+            <ul
+              v-if="visibleItems.length"
+              class="grid grid-cols-[minmax(0,1fr)] gap-0.5"
+              data-testid="skill-picker-list"
             >
-              <button
-                type="button"
-                class="flex w-full items-center gap-3 rounded-box px-3 py-2 text-left cursor-pointer hover:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-sm:min-h-11"
-                :aria-pressed="selectedId === item.id"
-                :data-testid="`skill-picker-item-${item.name}`"
-                @click="onPick(item)"
+              <li
+                v-for="item in visibleItems"
+                :key="item.id"
               >
-                <Icon
-                  name="lucide:sparkles"
-                  size="16"
-                  class="shrink-0 opacity-75"
-                  aria-hidden="true"
-                />
-                <span class="flex min-w-0 grow flex-col">
-                  <span class="truncate text-sm font-medium">
-                    {{ item.name }}
-                  </span>
-                  <span class="truncate text-xs text-base-content/60">
-                    {{ item.description }}
+                <button
+                  type="button"
+                  class="flex w-full items-center gap-3 rounded-box px-3 py-2 text-left cursor-pointer hover:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-sm:min-h-11"
+                  :aria-pressed="selectedId === item.id"
+                  :data-testid="`skill-picker-item-${item.name}`"
+                  @click="onPick(item)"
+                >
+                  <Icon
+                    name="lucide:sparkles"
+                    size="16"
+                    class="shrink-0 opacity-75"
+                    aria-hidden="true"
+                  />
+                  <span class="flex min-w-0 grow flex-col">
+                    <span class="truncate text-sm font-medium">
+                      {{ item.name }}
+                    </span>
+                    <span class="truncate text-xs text-base-content/60">
+                      {{ item.description }}
+                    </span>
+                    <span
+                      v-if="item.hasScriptsAllowed && !canRunScripts"
+                      class="truncate text-xs text-base-content/60"
+                      data-testid="skill-picker-scripts-note"
+                    >
+                      Scripts need a Claude model with code execution
+                    </span>
                   </span>
                   <span
-                    v-if="item.hasScriptsAllowed && !canRunScripts"
-                    class="truncate text-xs text-base-content/60"
-                    data-testid="skill-picker-scripts-note"
+                    v-if="item.hasScriptsAllowed && canRunScripts"
+                    class="badge badge-soft badge-sm shrink-0"
+                    data-testid="skill-picker-scripts-badge"
                   >
-                    Scripts need a Claude model with code execution
+                    scripts
                   </span>
-                </span>
-                <span
-                  v-if="item.hasScriptsAllowed && canRunScripts"
-                  class="badge badge-soft badge-sm shrink-0"
-                  data-testid="skill-picker-scripts-badge"
-                >
-                  scripts
-                </span>
-                <span class="badge badge-soft badge-sm shrink-0">
-                  {{ SKILL_MODE_LABELS[item.mode] }}
-                </span>
-                <Icon
-                  v-if="selectedId === item.id"
-                  name="lucide:check"
-                  size="14"
-                  class="shrink-0 text-accent"
-                  aria-hidden="true"
-                />
-              </button>
-            </li>
-          </ul>
-          <div
-            v-else
-            class="px-6 py-10 text-center"
-            data-testid="skill-picker-empty"
-          >
-            <Icon
-              name="lucide:search-x"
-              size="36"
-              class="mx-auto mb-3 opacity-60"
-            />
-            <p class="font-medium">
-              {{ search ? `Nothing matches "${search.trim()}"` : 'No skills' }}
-            </p>
-            <button
-              v-if="search"
-              type="button"
-              class="btn btn-sm mt-4"
-              data-testid="skill-picker-clear"
-              @click="search = ''"
+                  <span class="badge badge-soft badge-sm shrink-0">
+                    {{ SKILL_MODE_LABELS[item.mode] }}
+                  </span>
+                  <Icon
+                    v-if="selectedId === item.id"
+                    name="lucide:check"
+                    size="14"
+                    class="shrink-0 text-accent"
+                    aria-hidden="true"
+                  />
+                </button>
+              </li>
+            </ul>
+            <div
+              v-else
+              class="px-6 py-10 text-center"
+              data-testid="skill-picker-empty"
             >
-              Clear
-            </button>
+              <Icon
+                name="lucide:search-x"
+                size="36"
+                class="mx-auto mb-3 opacity-60"
+              />
+              <p class="font-medium">
+                {{
+                  search ? `Nothing matches "${search.trim()}"` : 'No skills'
+                }}
+              </p>
+              <button
+                v-if="search"
+                type="button"
+                class="btn btn-sm mt-4"
+                data-testid="skill-picker-clear"
+                @click="search = ''"
+              >
+                Clear
+              </button>
+            </div>
           </div>
         </div>
         <div class="mt-3 flex shrink-0 justify-end">

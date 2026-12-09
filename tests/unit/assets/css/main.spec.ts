@@ -142,7 +142,17 @@ describe('scroll lists use the shared utility and box-radius rows', () => {
     'app/components/ChatInput/ArtifactPicker.client.vue',
     'app/components/ChatInput/ConnectorPicker.client.vue',
     'app/components/ChatInput/CommandPicker.vue',
-  ])('applies scroll-list to %s', (path) => {
-    expect(read(path)).toContain('scroll-list')
+  ])('applies scroll-list to %s inside a framed wrapper', (path) => {
+    const source = read(path)
+    const listClasses = [...source.matchAll(/class="([^"]*scroll-list[^"]*)"/g)]
+      .map((match) => {
+        return match[1]!
+      })
+
+    expect(listClasses.length).toBeGreaterThan(0)
+
+    for (const classes of listClasses) {
+      expect(classes).not.toMatch(/\b(border|shadow|bg-|rounded-)/)
+    }
   })
 })

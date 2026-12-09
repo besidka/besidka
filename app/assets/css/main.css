@@ -389,6 +389,11 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
  *   scroll-driven animation on the list itself: it is gone at the end of the
  *   list, and a list that does not scroll has no timeline and no fade.
  *   Browsers without scroll-driven animations show no fade.
+ * - The fade is a mask, and a mask also cuts the element's own border, shadow
+ *   and background. So never put `border`, `bg-*`, `shadow-*` or a
+ *   `rounded-*` frame on the `scroll-list` element itself: draw the frame on
+ *   a wrapper (`flex min-h-0 flex-col overflow-hidden rounded-box border`)
+ *   and give the list inside it `scroll-list min-h-0 flex-1`.
  */
 @property --scroll-list-fade {
   syntax: '<length>';
