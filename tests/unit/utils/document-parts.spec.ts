@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  dropRepeatedDocumentParts,
   findLastDocumentPartIndex,
   getDocumentPartView,
   hasStreamingDocumentPart,
@@ -337,5 +338,34 @@ describe('invalid document input attempts', () => {
       [dataPart(), attempt],
       1,
     )).toBe(false)
+  })
+})
+
+describe('dropRepeatedDocumentParts', () => {
+  it('keeps one card for a document that two parts reference (BES-546)', () => {
+    const parts = [
+      { type: 'text', text: 'Done.' },
+      toolPart('output-available', { output: TOOL_OUTPUT }),
+      toolPart('output-available', { output: TOOL_OUTPUT }),
+      dataPart({ documentId: 'doc2' }),
+    ]
+
+    expect(dropRepeatedDocumentParts(parts)).toEqual([
+      parts[0],
+      parts[1],
+      parts[3],
+    ])
+  })
+
+  it('keeps cards of different documents and returns the same array', () => {
+    const parts = [dataPart(), dataPart({ documentId: 'doc2' })]
+
+    expect(dropRepeatedDocumentParts(parts)).toBe(parts)
+  })
+
+  it('keeps document parts that have no id yet', () => {
+    const parts = [toolPart('input-available'), toolPart('input-available')]
+
+    expect(dropRepeatedDocumentParts(parts)).toBe(parts)
   })
 })

@@ -151,6 +151,7 @@ export function rewriteDocumentToolParts(
   parts: UIMessage['parts'],
 ): UIMessage['parts'] {
   const rewritten: UIMessage['parts'] = []
+  const savedDocumentIds = new Set<string>()
 
   for (const part of parts) {
     const record = part as unknown as Record<string, unknown>
@@ -185,7 +186,8 @@ export function rewriteDocumentToolParts(
     if (record.state === 'output-available') {
       const dataPart = toDataDocumentPart(record.output)
 
-      if (dataPart) {
+      if (dataPart && !savedDocumentIds.has(dataPart.data.documentId!)) {
+        savedDocumentIds.add(dataPart.data.documentId!)
         rewritten.push(dataPart as unknown as MessagePart)
       }
 

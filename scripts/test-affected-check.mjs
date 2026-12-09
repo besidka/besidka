@@ -3444,6 +3444,10 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/utils/generated-images.spec.ts',
         'tests/unit/utils/message-part-spacing.spec.ts',
+        'tests/unit/utils/document-parts.spec.ts',
+        'tests/unit/pages/chats/[slug].spec.ts',
+        'tests/unit/pages/chats/shared/index.spec.ts',
+        ...SPACER_SUITES,
       ],
     },
     {
