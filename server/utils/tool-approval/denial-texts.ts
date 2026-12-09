@@ -39,6 +39,10 @@ export const TOOL_APPROVAL_DENIAL_TEXT: Record<
     + 'call memory_write or memory_forget again in this chat. Tell the user '
     + 'nothing was saved or removed, and that memory changes can be made in '
     + 'a chat that holds no Google data.',
+  'google-run-code': 'A Google tool returned content in this message, so '
+    + 'Run code cannot turn on and this request did not run. Do not call '
+    + 'request_run_code again in this chat. Finish the task without Run '
+    + 'code, or tell the user it needs Run code in a new chat.',
 }
 
 const STOP_AND_SUMMARIZE = 'Stop calling tools now. Briefly say what is '
@@ -50,6 +54,7 @@ export const SEND_TOOL_DENIAL_TEXT: Record<SendToolDenialKind, string> = {
   'definition-drifted': TOOL_APPROVAL_DENIAL_TEXT['definition-drifted'],
   'invalid-input': TOOL_APPROVAL_DENIAL_TEXT['invalid-input'],
   'google-data': TOOL_APPROVAL_DENIAL_TEXT['google-data'],
+  'google-run-code': TOOL_APPROVAL_DENIAL_TEXT['google-run-code'],
   'connector-calls': 'This message already made '
     + `${TOOL_APPROVAL_CONNECTOR_CALLS_PER_TURN} connector calls, the most `
     + `one message may make, so this call did not run. ${STOP_AND_SUMMARIZE}`,

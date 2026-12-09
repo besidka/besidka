@@ -10,7 +10,12 @@ export const TOOL_BUDGET_PART_TYPE = 'data-tool-budget'
  */
 export const TOOL_ROUNDS_PER_MESSAGE = 10
 
-export const TOOL_BUDGET_REASONS = ['steps', 'calls'] as const
+/**
+ * Why a reply continues in another round: it ran out of steps or calls, or
+ * (`run-code`) the model turned on Run code under the user's Always allow,
+ * which takes effect in the next round (BES-527).
+ */
+export const TOOL_BUDGET_REASONS = ['steps', 'calls', 'run-code'] as const
 
 export type ToolBudgetReason = typeof TOOL_BUDGET_REASONS[number]
 

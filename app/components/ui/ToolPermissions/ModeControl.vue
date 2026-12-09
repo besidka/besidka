@@ -74,8 +74,12 @@ const props = withDefaults(defineProps<{
   unavailableHint?: string
   isBusy?: boolean
   isUnavailableHidden?: boolean
+  modeLabels?: Partial<Record<ToolPermissionMode, string>>
+  modeHints?: Partial<Record<ToolPermissionMode, string>>
 }>(), {
   unavailableHint: '',
+  modeLabels: () => ({}),
+  modeHints: () => ({}),
   isBusy: false,
   isUnavailableHidden: false,
 })
@@ -91,13 +95,14 @@ const options = computed<ModeOption[]>(() => {
     return !props.isUnavailableHidden || props.modes.includes(mode)
   }).map((mode) => {
     const isAvailable = props.modes.includes(mode)
+    const label = props.modeLabels[mode] ?? TOOL_PERMISSION_MODE_LABELS[mode]
 
     return {
       mode,
-      label: TOOL_PERMISSION_MODE_LABELS[mode],
+      label,
       hint: isAvailable || !props.unavailableHint
-        ? TOOL_PERMISSION_MODE_HINTS[mode]
-        : `${TOOL_PERMISSION_MODE_LABELS[mode]} — ${props.unavailableHint}`,
+        ? props.modeHints[mode] ?? TOOL_PERMISSION_MODE_HINTS[mode]
+        : `${label} — ${props.unavailableHint}`,
       isChecked: mode === props.mode,
       isAvailable,
     }

@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   chatMessages: [] as Array<Record<string, unknown>>,
   chatGoogleDataAt: null as Date | null,
   sendGoogleContent: { holdsGoogleContent: false, newMessage: false },
+  runCodeRequestMode: 'ask' as 'blocked' | 'ask' | 'allow',
 }))
 
 function createMockUIMessageStream(messageId: string) {
@@ -146,6 +147,23 @@ vi.mock('~~/server/utils/features/send-features', () => ({
   resolveSendFeatures: vi.fn(async () => ({
     isFeatureActive: (flag: string) => mocks.activeFlags.has(flag),
   })),
+}))
+
+vi.mock('~~/server/utils/code-execution/run-code-request', async (
+  importOriginal,
+) => {
+  const actual = await importOriginal<
+    typeof import('~~/server/utils/code-execution/run-code-request')
+  >()
+
+  return {
+    ...actual,
+    loadRunCodeRequestMode: vi.fn(async () => mocks.runCodeRequestMode),
+  }
+})
+
+vi.mock('~~/server/utils/tool-approval/secret', () => ({
+  useToolApprovalSecret: async () => 'test-tool-approval-secret',
 }))
 
 vi.mock('~~/server/utils/code-execution/persist-container-files', () => ({
@@ -297,6 +315,7 @@ describe('chat send pipeline: provider code execution', () => {
     mocks.chatMessages = []
     mocks.chatGoogleDataAt = null
     mocks.sendGoogleContent = { holdsGoogleContent: false, newMessage: false }
+    mocks.runCodeRequestMode = 'ask'
     mocks.ownedFiles.mockResolvedValue(
       new Map([['key1.csv', {
         id: 'f1',
@@ -1180,6 +1199,46 @@ describe('chat send pipeline: provider code execution', () => {
         ['code_execution'],
         'off',
       )
+    })
+  })
+  describe('Run code on request (BES-527)', () => {
+    it('offers request_run_code when Run code is available but off',
+      async () => {
+        stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
+        mocks.activeFlags = new Set(['code-execution', 'tool-approvals'])
+
+        await runHandler(baseBody({ tools: [] }))
+
+        const options = mocks.streamTextOptions.at(-1)!
+
+        expect(Object.keys(options.tools ?? {}))
+          .toContain('request_run_code')
+        expect(Object.keys(options.tools ?? {}))
+          .not.toContain('code_execution')
+      })
+
+    it('does not offer it when the user turned Run code on, set it to '
+      + 'Never, or approvals are off', async () => {
+      stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
+      mocks.activeFlags = new Set(['code-execution', 'tool-approvals'])
+
+      await runHandler(baseBody())
+
+      expect(Object.keys(mocks.streamTextOptions.at(-1)!.tools ?? {}))
+        .not.toContain('request_run_code')
+
+      mocks.runCodeRequestMode = 'blocked'
+      await runHandler(baseBody({ tools: [] }))
+
+      expect(Object.keys(mocks.streamTextOptions.at(-1)!.tools ?? {}))
+        .not.toContain('request_run_code')
+
+      mocks.runCodeRequestMode = 'ask'
+      mocks.activeFlags = new Set(['code-execution'])
+      await runHandler(baseBody({ tools: [] }))
+
+      expect(Object.keys(mocks.streamTextOptions.at(-1)!.tools ?? {}))
+        .not.toContain('request_run_code')
     })
   })
 })

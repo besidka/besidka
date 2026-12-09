@@ -1,3 +1,4 @@
+import { isRunCodeRequestToolName, RUN_CODE_REQUEST_TOOL_NAME } from '#shared/utils/run-code-request'
 import type { UIMessage } from 'ai'
 import type {
   ToolApprovalReason,
@@ -101,6 +102,7 @@ const NATIVE_APPROVAL_TITLES: Record<string, string> = {
   create_artifact: 'Create an artifact',
   update_artifact: 'Update an artifact',
   create_document: 'Create a document',
+  request_run_code: 'Turn on Run code',
   run_skill_scripts: 'Run skill scripts',
 }
 
@@ -345,6 +347,11 @@ export function getAlwaysAllowHint(
   isBesidka: boolean,
   toolName = '',
 ): string {
+  if (!isBesidka && toolName === RUN_CODE_REQUEST_TOOL_NAME) {
+    return 'Sets Run code to Automatic: it turns on without asking, only '
+      + 'when a task needs it. Change it in Labs.'
+  }
+
   if (!isBesidka && isMemoryAlwaysAllowToolName(toolName)) {
     return 'Runs without asking in every chat, also after web search or '
       + 'files. Change it in Memory settings.'
@@ -439,6 +446,10 @@ export function getApprovalReasonText(
 
   if (reason === 'cross-source') {
     return 'Because it would use a different connector'
+  }
+
+  if (toolName === RUN_CODE_REQUEST_TOOL_NAME) {
+    return 'Runs code in your provider\'s sandbox on your API key'
   }
 
   if (reason === 'always-ask') {
@@ -598,4 +609,12 @@ export function getGrantMarkersByToolCallId(
   }
 
   return markers
+}
+
+/**
+ * The heading over an approval's preview text. Memory writes preview the
+ * entry to save; the Run code request previews what running code costs.
+ */
+export function getApprovalPreviewLabel(toolName: string): string {
+  return isRunCodeRequestToolName(toolName) ? 'What it costs' : 'Text to save'
 }

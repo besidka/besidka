@@ -2996,6 +2996,22 @@ export function getAffectedTests(changedFiles) {
     ...SPACER_SUITES,
   ]
 
+  const runCodeRequestTests = [
+    'tests/unit/utils/code-execution/run-code-request.spec.ts',
+    'tests/integration/api/run-code-permission.spec.ts',
+    'tests/unit/components/Profile/CodeExecution/RunCodePermission.spec.ts',
+    'tests/unit/pages/profile/labs.spec.ts',
+    'tests/unit/utils/tool-approval-step.spec.ts',
+    'tests/unit/utils/reasoning.spec.ts',
+    'tests/unit/utils/reasoning-step-icons.spec.ts',
+    'tests/unit/server/utils/tool-approval/policy.spec.ts',
+    'tests/unit/server/utils/tool-approval/send.spec.ts',
+    'tests/unit/server/utils/tool-approval/continuation.spec.ts',
+    'tests/integration/api/chats-tool-approval-continuation.spec.ts',
+    'tests/integration/api/chats-code-execution.spec.ts',
+    'tests/unit/components/Chat/Reasoning/ApprovalStep.spec.ts',
+  ]
+
   const codeExecutionServerTests = [
     'tests/unit/utils/code-execution/compact.spec.ts',
     'tests/unit/utils/code-execution/container-files.spec.ts',
@@ -4256,7 +4272,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/Chat\/CodeExecution\/.*\.vue|app\/components\/Chat\/Reasoning\/CodeStep\.vue|app\/utils\/(code-execution-ui|code-step-title)\.ts|shared\/utils\/code-execution\.ts)$/,
+        /^(app\/components\/Chat\/CodeExecution\/.*\.vue|app\/components\/Chat\/Reasoning\/CodeStep\.vue|app\/utils\/(code-execution-ui|code-step-title)\.ts|shared\/utils\/code-execution(-notes)?\.ts)$/,
       tests: [...codeExecutionTests, ...chatInputToolsTests],
     },
     {
@@ -4268,6 +4284,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(server\/utils\/code-execution\/.*\.ts|server\/utils\/ai\/code-execution-cost\.ts|server\/utils\/providers\/(anthropic|openai|google)\.ts|server\/utils\/chats\/request-schema\.ts|providers\/(anthropic|openai|google)\.ts|shared\/utils\/code-execution\.ts|nuxt\.config\.ts|wrangler\.jsonc)$/,
       tests: codeExecutionServerTests,
+    },
+    {
+      pattern:
+        /^(shared\/utils\/(run-code-request|code-execution-notes|tool-rounds)\.ts|server\/utils\/code-execution\/(run-code-request|run-code-permission-route)\.ts|server\/api\/v1\/code-execution\/.*\.ts|server\/utils\/tool-approval\/(policy|send|continuation)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/components\/Profile\/CodeExecution\/.*\.vue|app\/pages\/profile\/labs\.vue|app\/utils\/(tool-approval-step|reasoning|reasoning-step-icons|code-execution-ui)\.ts)$/,
+      tests: runCodeRequestTests,
     },
     {
       pattern: /^server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts$/,

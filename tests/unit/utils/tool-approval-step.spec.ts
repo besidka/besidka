@@ -7,6 +7,7 @@ import {
   formatApprovalOutcome,
   formatApprovalProgress,
   getApprovalButtons,
+  getApprovalPreviewLabel,
   getApprovalDataByToolCallId,
   getApprovalReasonText,
   getApprovalSourceLabel,
@@ -389,6 +390,20 @@ describe('approval copy', () => {
     expect(isMemoryAlwaysAllowToolName('memory_write')).toBe(true)
   })
 
+  it('words the request to turn on Run code', () => {
+    const model = getApprovalStepModel(connectorPart(), dataMap())!
+
+    expect(getApprovalStepTitle({
+      ...model,
+      connectorSlug: null,
+      tool: 'request_run_code',
+    }, undefined)).toBe('Turn on Run code')
+    expect(getApprovalReasonText('always-ask', '', 'request_run_code'))
+      .toBe('Runs code in your provider\'s sandbox on your API key')
+    expect(getAlwaysAllowHint(false, 'request_run_code'))
+      .toContain('Change it in Labs')
+  })
+
   it('gives every other tool the generic hint, a connector tool named '
     + 'memory_write and memory_forget included', () => {
     for (const toolName of [
@@ -614,5 +629,16 @@ describe('getGrantMarkersByToolCallId', () => {
     expect(markers.get('call-2'))
       .toBe('Ran without asking (Allowed in this chat)')
     expect(markers.has('call-3')).toBe(false)
+  })
+})
+
+describe('getApprovalPreviewLabel', () => {
+  it('labels the Run code request preview as its cost', () => {
+    expect(getApprovalPreviewLabel('request_run_code')).toBe('What it costs')
+  })
+
+  it('keeps the save label for other tools', () => {
+    expect(getApprovalPreviewLabel('besidka__save_memory'))
+      .toBe('Text to save')
   })
 })
