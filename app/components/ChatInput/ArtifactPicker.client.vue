@@ -63,7 +63,7 @@
 
         <div
           ref="scrollRef"
-          class="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-box border border-base-200 p-1"
+          class="mt-3 min-h-0 flex-1 scroll-list rounded-box border border-base-200"
           data-testid="artifact-picker-list-scroll"
         >
           <div

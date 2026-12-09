@@ -708,7 +708,7 @@ async function onItemClick(item: ChatContextItem) {
 @reference "~/assets/css/main.css";
 
 .chat-context-row {
-  @apply flex w-full items-center gap-2 rounded-field px-2 py-1 text-left
+  @apply flex w-full items-center gap-2 rounded-box px-2 py-1 text-left
     cursor-pointer transition-colors duration-150 hover:bg-base-200
     focus-visible:outline-2 focus-visible:-outline-offset-2
     focus-visible:outline-accent;

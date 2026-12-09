@@ -114,7 +114,7 @@
         </div>
 
         <div
-          class="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-box border border-base-200 p-1"
+          class="min-h-0 flex-1 scroll-list rounded-box border border-base-200"
           data-testid="connector-picker-list-scroll"
         >
           <label

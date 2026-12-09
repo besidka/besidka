@@ -8,7 +8,7 @@
       :id="listId"
       role="listbox"
       aria-label="Commands"
-      class="max-h-72 overflow-y-auto overscroll-contain rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+      class="max-h-72 scroll-list rounded-box border border-base-300 bg-base-100 shadow-lg"
     >
       <li
         v-for="(command, index) in matches"

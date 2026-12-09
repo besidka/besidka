@@ -87,7 +87,7 @@ useResizeObserver(list, () => {
 @reference "~/assets/css/main.css";
 
 .chat-context-section-toggle {
-  @apply flex min-h-11 w-full items-center gap-1.5 rounded-field px-2 py-1
+  @apply flex min-h-11 w-full items-center gap-1.5 rounded-box px-2 py-1
     text-left text-xs font-semibold uppercase tracking-wide
     text-base-content/60 cursor-pointer transition-colors duration-150
     hover:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2
@@ -100,9 +100,9 @@ useResizeObserver(list, () => {
 }
 
 .chat-context-section-list {
-  @apply grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start
-    gap-0.5 overflow-y-auto
-    overscroll-contain rounded-field focus-visible:outline-2
-    focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  @apply scroll-list -mx-1 grid min-h-0 min-w-0 flex-1
+    grid-cols-[minmax(0,1fr)] content-start gap-0.5 rounded-box
+    focus-visible:outline-2 focus-visible:-outline-offset-2
+    focus-visible:outline-accent;
 }
 </style>

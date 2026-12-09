@@ -1419,6 +1419,7 @@ Files are stored in Cloudflare R2 with metadata in D1. Key components:
 - Max line length: 80 characters (imports, URLs, strings exempt)
 - Textareas get the box radius globally from `main.css` (`:where(.textarea)`), because the theme's `--radius-field: 2rem` would make them pills; do not add `rounded-*` to a `.textarea` to undo the pill shape.
 - Box tabs (`tabs tabs-box`) get a pill radius globally from `main.css` (`:where(.tabs-box)`): daisyUI derives the box radius from `--tab-height`, which is wrong when a tab is taller (`min-h-11` touch targets), so the rule lets the browser clamp the radius to half the real box height. Keep every `tabs-box` on one row (`flex-nowrap` when it can overflow) and do not set a `rounded-*` on it to fix the curve.
+- Every scrolled list of selectable rows (pickers, panel lists, any `max-h-* overflow-y-auto` list of buttons or links) uses the `scroll-list` utility from `main.css` instead of its own `overflow-y-auto`/padding mix: it keeps row highlights and focus rings off the edges and fades the bottom while more rows remain. Rows inside it use `rounded-box`, never the `rounded-field` pill. To keep the row text aligned with a heading above, pull the list out by the padding (`-mx-1`). Do not invent per-component padding hacks (BES-558).
 - When line length limit requires breaking single-line statements, use explicit braces:
   ```typescript
   // Correct - explicit braces when breaking lines

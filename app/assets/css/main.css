@@ -374,6 +374,56 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   @apply [scrollbar-width:none] [&::-webkit-scrollbar]:hidden;
 }
 
+/*
+ * Scrolled list of selectable rows (BES-558). Use it on every element that
+ * scrolls a list whose rows highlight on hover, focus or selection: pickers,
+ * the chat context panel, any `max-h-* overflow-y-auto` list of buttons or
+ * links. Rows inside it use `rounded-box`, never the `rounded-field` pill.
+ *
+ * - The inner padding keeps a row's highlight and focus ring off the scroll
+ *   edges, so no corner is cut by the container.
+ * - `scroll-padding` keeps a row scrolled into view (keyboard focus) clear of
+ *   the edge too.
+ * - While rows remain below, the bottom edge fades out, so a row cut by the
+ *   max height reads as "more below" instead of a clipped row. The fade is a
+ *   scroll-driven animation on the list itself: it is gone at the end of the
+ *   list, and a list that does not scroll has no timeline and no fade.
+ *   Browsers without scroll-driven animations show no fade.
+ */
+@property --scroll-list-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-list-fade {
+  from {
+    --scroll-list-fade: 1.5rem;
+  }
+
+  to {
+    --scroll-list-fade: 0px;
+  }
+}
+
+@utility scroll-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: --spacing(1);
+  scroll-padding-block: --spacing(1);
+
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(
+      to bottom,
+      #000 calc(100% - var(--scroll-list-fade)),
+      transparent
+    );
+    animation: scroll-list-fade linear both;
+    animation-timeline: scroll(self);
+    animation-range: calc(100% - 1.5rem) 100%;
+  }
+}
+
 @utility bottom-safe {
   bottom: calc(env(safe-area-inset-bottom, 0));
 }

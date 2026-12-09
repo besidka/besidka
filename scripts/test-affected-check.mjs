@@ -4289,6 +4289,11 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
+        /^app\/components\/(Chat\/ContextPanel(Section|Approvals)?\.vue|ChatInput\/(SkillPicker\.client|ArtifactPicker\.client|ConnectorPicker\.client|CommandPicker)\.vue)$/,
+      tests: ['tests/unit/assets/css/main.spec.ts'],
+    },
+    {
+      pattern:
         /^(app\/components\/Chat\/CodeExecution\/.*\.vue|app\/components\/Chat\/Reasoning\/CodeStep\.vue|app\/utils\/(code-execution-ui|code-step-title)\.ts|shared\/utils\/code-execution(-notes)?\.ts)$/,
       tests: [...codeExecutionTests, ...chatInputToolsTests],
     },
