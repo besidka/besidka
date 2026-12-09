@@ -53,6 +53,31 @@
             </span>
           </template>
         </UiFormInput>
+        <div
+          v-if="keyCheckStatus === 'rejected' && status === 'saved'"
+          role="alert"
+          class="alert alert-warning alert-soft items-start"
+          data-testid="api-key-check-rejected"
+        >
+          <Icon
+            name="lucide:key-square"
+            size="20"
+            class="shrink-0"
+            aria-hidden="true"
+          />
+          <span>
+            {{ meta.label }} did not accept this key. It may be mistyped,
+            revoked or from another account. Copy it again from
+            <NuxtLink
+              :to="meta.dashboardUrl"
+              class="link"
+              target="_blank"
+            >
+              {{ meta.dashboardLabel || meta.dashboardUrl }}
+            </NuxtLink>
+            and save it here.
+          </span>
+        </div>
         <div class="max-md:grid md:flex md:place-content-end gap-2">
           <UiButton
             v-if="status === 'saved'"
@@ -136,8 +161,11 @@ const {
 } = useUserKeys()
 const { ensureTransferConsent } = useLegalConsent()
 
+type KeyCheckStatus = 'idle' | 'valid' | 'rejected' | 'unknown'
+
 const apiKey = shallowRef<string>('')
 const pending = shallowRef<boolean>(false)
+const keyCheckStatus = shallowRef<KeyCheckStatus>('idle')
 
 const isCardExpanded = shallowRef<boolean>(props.open)
 const cardOpenTrigger = shallowRef<KeyGuideOpenTrigger>('auto')
@@ -196,6 +224,17 @@ async function updateKey() {
     apiKey.value = ''
     await nextTick()
     form.value?.resetValidation()
+    keyCheckStatus.value = await checkSavedKey()
+
+    if (keyCheckStatus.value === 'rejected') {
+      useWarningMessage(
+        `Saved, but ${meta.value.label} did not accept this key`,
+        'Copy the key again from your provider account and save it.',
+      )
+
+      return
+    }
+
     useSuccessMessage(`${meta.value.label} API key updated successfully`)
   } catch (exception) {
     const parsedException = parseError(exception)
@@ -210,8 +249,27 @@ async function updateKey() {
   }
 }
 
+/**
+ * Asks the server to try the saved key with one free provider request. Any
+ * failure of the check itself is `unknown`, so it never blocks or undoes a
+ * save.
+ */
+async function checkSavedKey(): Promise<KeyCheckStatus> {
+  try {
+    const result = await $fetch('/api/v1/profiles/keys/check', {
+      method: 'post',
+      body: { provider: meta.value.keyProviderId },
+    })
+
+    return result.status
+  } catch {
+    return 'unknown'
+  }
+}
+
 async function deleteKey() {
   pending.value = true
+  keyCheckStatus.value = 'idle'
 
   try {
     await $fetch(keyRoute.value, {

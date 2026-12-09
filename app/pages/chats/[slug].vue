@@ -148,7 +148,10 @@
               v-else-if="isChatErrorTextPart(part)"
               class="chat-markdown"
             >
-              <ChatErrorCard :error="part.error" />
+              <ChatErrorCard
+                :error="part.error"
+                :actionable="isLastAssistantMessage(messageIndex)"
+              />
             </div>
             <div
               v-else-if="isPersistedFailureTextPart(m, part)"
