@@ -64,3 +64,61 @@ describe('Chat/ErrorCard', () => {
     ])
   })
 })
+
+describe('Chat/ErrorCard action', () => {
+  it('shows no action on a card that is not actionable', async () => {
+    const wrapper = await mountSuspended(ErrorCard, {
+      props: {
+        error: {
+          code: 'provider-auth',
+          message: 'Anthropic did not accept your API key.',
+          providerId: 'anthropic',
+        },
+      },
+    })
+
+    expect(wrapper.find('[data-testid="chat-error-action"]').exists())
+      .toBe(false)
+  })
+
+  it('shows one action on the latest error', async () => {
+    const wrapper = await mountSuspended(ErrorCard, {
+      props: {
+        actionable: true,
+        error: {
+          code: 'provider-auth',
+          message: 'Anthropic did not accept your API key.',
+          providerId: 'anthropic',
+          requestId: 'req-action',
+        },
+      },
+    })
+
+    expect(wrapper.get('[data-testid="chat-error-action"]').text())
+      .toBe('Check Anthropic key')
+  })
+
+  it('opens the model picker for a model the account cannot use', async () => {
+    const nuxtApp = useNuxtApp()
+    let isPickerOpened = false
+
+    nuxtApp.hook('chat-input:open-model-picker', () => {
+      isPickerOpened = true
+    })
+
+    const wrapper = await mountSuspended(ErrorCard, {
+      props: {
+        actionable: true,
+        error: {
+          code: 'provider-model-not-found',
+          message: 'OpenAI does not offer this model to your account.',
+          providerId: 'openai',
+        },
+      },
+    })
+
+    await wrapper.get('[data-testid="chat-error-action"]').trigger('click')
+
+    expect(isPickerOpened).toBe(true)
+  })
+})

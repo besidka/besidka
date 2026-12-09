@@ -8,6 +8,7 @@ import type { SupportedProviderId } from '#shared/types/providers.d'
 import type { ResearchProviderId } from '#shared/types/research.d'
 import type { RequestEvent } from 'nuxt/server'
 import { getRequestHeader } from 'nuxt/server'
+import { providerMeta } from '#shared/utils/provider-meta'
 import {
   InvalidToolInputError,
   NoSuchToolError,
@@ -26,6 +27,7 @@ const chatErrorCodes: ChatErrorCode[] = [
   'provider-unavailable',
   'provider-auth',
   'provider-model-restricted',
+  'provider-model-not-found',
   'generation-busy',
   'storage-quota',
   'provider-safety',
@@ -115,7 +117,7 @@ export function normalizeChatError(
       errorMessage,
       status,
     })
-    || getDefaultChatMessage(code)
+    || getDefaultChatMessage(code, input.providerId)
 
   return {
     code,
@@ -128,7 +130,7 @@ export function normalizeChatError(
     ),
     fix: input.fix
       || getBillingLimitFix(billingLimit, input.providerId)
-      || getDefaultChatFix(code, errorMessage),
+      || getDefaultChatFix(code, errorMessage, input.providerId),
     status,
     requestId,
     providerId: input.providerId,
@@ -488,6 +490,7 @@ function getPreferredChatMessage(input: {
     !input.errorMessage
     || input.code === 'provider-auth'
     || input.code === 'provider-model-restricted'
+    || input.code === 'provider-model-not-found'
   ) {
     return undefined
   }
@@ -618,6 +621,28 @@ function getResearchAdapterErrorText(error: unknown): string {
 const MODEL_ACCESS_RESTRICTED_PATTERN
   = /do not have access to this model|upgrade to paid credits/i
 
+/**
+ * A provider answering that the requested model does not exist for this key:
+ * a 404 (Moonshot `resource_not_found_error`, Google `NOT_FOUND`, OpenRouter)
+ * or OpenAI's `model_not_found` wording.
+ */
+const MODEL_NOT_FOUND_PATTERN
+  = /model_not_found|resource_not_found|the model .{1,80} does not exist/i
+
+/**
+ * A 400 that is really a rejected key: xAI answers a wrong key with
+ * `400 invalid-argument: Incorrect API key provided`, Google with
+ * `API_KEY_INVALID`.
+ */
+const INVALID_KEY_BAD_REQUEST_PATTERN
+  = /incorrect api key provided|api_key_invalid|api key not valid/i
+
+function providerLabel(
+  providerId: SupportedProviderId | GatewayId | undefined,
+): string | undefined {
+  return providerId ? providerMeta[providerId]?.label : undefined
+}
+
 function resolveChatErrorCode(
   errorMessage: string | undefined,
   status: number | undefined,
@@ -653,6 +678,17 @@ function resolveChatErrorCode(
   }
 
   if (
+    status === 400
+    && INVALID_KEY_BAD_REQUEST_PATTERN.test(normalizedMessage)
+  ) {
+    return 'provider-auth'
+  }
+
+  if (status === 404 || MODEL_NOT_FOUND_PATTERN.test(normalizedMessage)) {
+    return 'provider-model-not-found'
+  }
+
+  if (
     status !== undefined
     && status >= 500
     && status < 600
@@ -671,18 +707,31 @@ function resolveChatErrorCode(
   return 'unknown'
 }
 
-function getDefaultChatMessage(code: ChatErrorCode): string {
+function getDefaultChatMessage(
+  code: ChatErrorCode,
+  providerId?: SupportedProviderId | GatewayId,
+): string {
+  const label = providerLabel(providerId)
+
   switch (code) {
     case 'provider-rate-limit':
       return 'The provider is rate limiting requests right now.'
     case 'provider-quota-exceeded':
-      return 'The provider quota has been exceeded.'
+      return label
+        ? `Your ${label} key has no quota left for this request.`
+        : 'The provider quota has been exceeded.'
     case 'provider-unavailable':
       return 'The provider failed to process this request.'
     case 'provider-auth':
-      return 'The provider rejected the API credentials.'
+      return label
+        ? `${label} did not accept your API key.`
+        : 'The provider rejected the API credentials.'
     case 'provider-model-restricted':
       return 'Your gateway account can\'t use this model.'
+    case 'provider-model-not-found':
+      return label
+        ? `${label} does not offer this model to your account.`
+        : 'The provider does not offer this model to your account.'
     case 'message-persist-failed':
       return 'The message could not be saved.'
     case 'chat-request-invalid':
@@ -726,11 +775,15 @@ function getDefaultChatWhy(
     case 'provider-unavailable':
       return 'The upstream model provider returned an internal error.'
     case 'provider-auth':
-      return 'The saved API key is missing, invalid, or does not allow this model.'
+      return 'The saved API key may be mistyped, revoked, from another'
+        + ' account, or not allowed to use this model.'
     case 'provider-model-restricted':
       return errorMessage && !looksLikeHeaderValueLeak(errorMessage)
         ? errorMessage
         : undefined
+    case 'provider-model-not-found':
+      return 'Some models need a paid tier, a newer account or a specific'
+        + ' region.'
     case 'message-persist-failed':
       return 'The response could not be stored in the database.'
     case 'chat-request-invalid':
@@ -774,16 +827,26 @@ function getDefaultChatWhy(
 function getDefaultChatFix(
   code: ChatErrorCode,
   errorMessage: string | undefined,
+  providerId?: SupportedProviderId | GatewayId,
 ): string | undefined {
+  const label = providerLabel(providerId)
+
   switch (code) {
     case 'provider-rate-limit':
       return 'Wait a moment and retry the message.'
     case 'provider-quota-exceeded':
-      return 'Check your provider billing or switch to a different saved key.'
+      return providerId === 'google'
+        ? 'Free Google keys have small limits per model. Try Gemini 2.5'
+        + ' Flash-Lite, or add billing in Google AI Studio.'
+        : 'Check your provider billing or switch to a different saved key.'
     case 'provider-unavailable':
       return 'Retry the message. If it keeps failing, try another model or provider.'
     case 'provider-auth':
-      return 'Update the provider API key in settings and try again.'
+      return label
+        ? `Check your ${label} key on the API Keys page and try again.`
+        : 'Update the provider API key in settings and try again.'
+    case 'provider-model-not-found':
+      return 'Pick another model and send the message again.'
     case 'provider-model-restricted':
       return 'Add paid credits to your gateway account, or choose a'
         + ' different model.'
@@ -1002,7 +1065,7 @@ function isBesidkaToolError(error: unknown): error is BesidkaToolError {
     && (error as unknown as Record<symbol, unknown>)[EVLOG_ERROR_BRAND] === true
 }
 
-function isChatErrorCode(value: unknown): value is ChatErrorCode {
+export function isChatErrorCode(value: unknown): value is ChatErrorCode {
   return typeof value === 'string'
     && chatErrorCodes.includes(value as ChatErrorCode)
 }

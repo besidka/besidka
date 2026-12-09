@@ -1,8 +1,14 @@
 import { createRequestLogger } from 'evlog'
-import { recordFirstChatMessageActivation } from '~~/server/utils/analytics/activation'
+import type { ActivationOutcome } from '~~/server/utils/analytics/activation'
+import {
+  recordFirstChatMessageActivation,
+  recordFirstSendAttemptActivation,
+  recordFirstSendFailedActivation,
+} from '~~/server/utils/analytics/activation'
+import type { LoggerLike } from '~~/server/utils/files/logger'
 import { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
 
-interface FirstChatMessageTrackingInput {
+interface ChatActivationTrackingInput {
   userId: number
   providerId: string
   path: string
@@ -10,13 +16,22 @@ interface FirstChatMessageTrackingInput {
   waitUntil?: (promise: Promise<unknown>) => void
 }
 
+interface FirstSendFailureTrackingInput extends ChatActivationTrackingInput {
+  errorCode: string
+}
+
+type ChatActivationRecorder = (
+  logger: LoggerLike,
+) => Promise<ActivationOutcome>
+
 /**
  * Runs on its own standalone wide event so the chat's AI cost event never
  * waits on activation D1 work, and ships that event only when the activation
  * actually fired or failed, never for the steady-state skip.
  */
-export async function trackFirstChatMessage(
-  input: FirstChatMessageTrackingInput,
+async function trackChatActivation(
+  input: ChatActivationTrackingInput,
+  record: ChatActivationRecorder,
 ): Promise<void> {
   try {
     const activationLogger = createRequestLogger({
@@ -33,11 +48,7 @@ export async function trackFirstChatMessage(
       userId: input.userId,
     })
 
-    const outcome = await recordFirstChatMessageActivation(
-      input.userId,
-      input.providerId,
-      activationLogger,
-    )
+    const outcome = await record(activationLogger)
 
     if (outcome === 'skipped') {
       return
@@ -56,4 +67,41 @@ export async function trackFirstChatMessage(
   } catch {
     return
   }
+}
+
+export async function trackFirstChatMessage(
+  input: ChatActivationTrackingInput,
+): Promise<void> {
+  await trackChatActivation(input, (logger) => {
+    return recordFirstChatMessageActivation(
+      input.userId,
+      input.providerId,
+      logger,
+    )
+  })
+}
+
+export async function trackFirstSendAttempt(
+  input: ChatActivationTrackingInput,
+): Promise<void> {
+  await trackChatActivation(input, (logger) => {
+    return recordFirstSendAttemptActivation(
+      input.userId,
+      input.providerId,
+      logger,
+    )
+  })
+}
+
+export async function trackFirstSendFailure(
+  input: FirstSendFailureTrackingInput,
+): Promise<void> {
+  await trackChatActivation(input, (logger) => {
+    return recordFirstSendFailedActivation(
+      input.userId,
+      input.providerId,
+      input.errorCode,
+      logger,
+    )
+  })
 }

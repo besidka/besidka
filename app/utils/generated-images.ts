@@ -4,6 +4,7 @@ import type {
   GeneratedImageFile,
   ImageGenerationToolOutput,
 } from '#shared/types/image-generation.d'
+import { dropRepeatedDocumentParts } from '~/utils/document-parts'
 import {
   getPreferredFileExtension,
   isHiddenFilePart,
@@ -363,6 +364,14 @@ export function isAssistantGeneratedImageFilePart(
  * with no reasoning-file image are returned unchanged.
  */
 export function getDisplayMessageParts(
+  message: Pick<UIMessage, 'role' | 'parts'>,
+): UIMessage['parts'] {
+  const parts = promoteReasoningFileImage(message)
+
+  return message.role === 'assistant' ? dropRepeatedDocumentParts(parts) : parts
+}
+
+function promoteReasoningFileImage(
   message: Pick<UIMessage, 'role' | 'parts'>,
 ): UIMessage['parts'] {
   if (message.role !== 'assistant') {

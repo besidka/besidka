@@ -134,7 +134,9 @@ describe('normalizeChatError with a provider body', () => {
     })
 
     expect(chatError.code).toBe('provider-quota-exceeded')
-    expect(chatError.message).toBe('The provider quota has been exceeded.')
+    expect(chatError.message).toBe(
+      'Your Google AI Studio key has no quota left for this request.',
+    )
     expect(chatError.why).toBe(
       'Google returned 429 RESOURCE_EXHAUSTED: Quota exceeded for this project.',
     )
@@ -173,7 +175,8 @@ describe('normalizeChatError with a provider body', () => {
       error: apiCallError(401, { error: { message: 'bad key' } }),
       providerId: 'openai',
     }).why).toBe(
-      'The saved API key is missing, invalid, or does not allow this model.',
+      'The saved API key may be mistyped, revoked, from another account,'
+      + ' or not allowed to use this model.',
     )
     expect(normalizeChatError({
       error: apiCallError(500, { error: { message: 'x' } }),
@@ -344,7 +347,7 @@ describe('billing limits', () => {
       providerId: 'openai',
     })).toMatchObject({
       code: 'provider-quota-exceeded',
-      message: 'The provider quota has been exceeded.',
+      message: 'Your OpenAI key has no quota left for this request.',
     })
     expect(normalizeChatError({
       error: apiCallError(429, { error: { message: 'Too many requests' } }),

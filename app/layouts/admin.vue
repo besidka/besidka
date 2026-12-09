@@ -36,7 +36,7 @@
             Admin
           </h1>
           <p class="mt-2">
-            Feature access, content reports and legal notices
+            Feature access, content reports, legal notices and new users
           </p>
         </div>
         <nav
@@ -95,6 +95,12 @@ const tabs = [
     to: '/admin/legal',
     label: 'Legal',
     icon: 'lucide:scale',
+  },
+  {
+    id: 'funnel',
+    to: '/admin/funnel',
+    label: 'Funnel',
+    icon: 'lucide:funnel',
   },
   {
     id: 'audit',

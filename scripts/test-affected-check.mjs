@@ -1335,6 +1335,7 @@ export function getAffectedTests(changedFiles) {
   const featureAdminTests = [
     'tests/unit/server/utils/features/admin.spec.ts',
     'tests/integration/api/admin-features.spec.ts',
+    'tests/integration/server/activation-funnel.spec.ts',
     'tests/integration/server/feature-audit-sweep-plugin.spec.ts',
     'tests/integration/server/feature-schedule-applier-plugin.spec.ts',
     'tests/unit/server/utils/features/schedules.spec.ts',
@@ -1343,6 +1344,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/features/rollout-gate.spec.ts',
     'tests/unit/components/Admin/FeatureSchedules.spec.ts',
     'tests/unit/pages/admin/features/[flag].spec.ts',
+    'tests/unit/pages/admin/funnel.spec.ts',
     'tests/unit/utils/admin-features.spec.ts',
     'tests/unit/components/Search/Modal.spec.ts',
     'tests/unit/config/seo.spec.ts',
@@ -1500,6 +1502,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/utm.spec.ts',
     'tests/unit/utils/analytics/activation.spec.ts',
     'tests/unit/utils/analytics/chat-activation.spec.ts',
+    'tests/integration/server/activation-funnel.spec.ts',
     'tests/unit/utils/landing/analytics-events.spec.ts',
     'tests/unit/utils/auth.spec.ts',
     'tests/unit/composables/utm-attribution.spec.ts',
@@ -1515,6 +1518,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/profile-keys-vercel-gateway.spec.ts',
     'tests/integration/api/profile-keys-openrouter.spec.ts',
     'tests/integration/api/profile-keys-key-events.spec.ts',
+    'tests/integration/api/profile-keys-check.spec.ts',
     'tests/e2e/attribution/utm-signup.spec.ts',
   ]
 
@@ -1629,6 +1633,9 @@ export function getAffectedTests(changedFiles) {
 
   const keysApiTests = [
     'tests/unit/server/utils/keys-rate-limit.spec.ts',
+    'tests/unit/server/utils/keys/check.spec.ts',
+    'tests/integration/api/profile-keys-check.spec.ts',
+    'tests/unit/server/utils/google/token-boundary.spec.ts',
     'tests/integration/api/profile-keys-qwen.spec.ts',
     'tests/integration/api/profile-keys-brave.spec.ts',
     'tests/integration/api/profile-keys-exa.spec.ts',
@@ -3448,6 +3455,10 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/utils/generated-images.spec.ts',
         'tests/unit/utils/message-part-spacing.spec.ts',
+        'tests/unit/utils/document-parts.spec.ts',
+        'tests/unit/pages/chats/[slug].spec.ts',
+        'tests/unit/pages/chats/shared/index.spec.ts',
+        ...SPACER_SUITES,
       ],
     },
     {
@@ -3464,7 +3475,25 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern: /^app\/components\/Chat\/ErrorCard\.vue$/,
-      tests: ['tests/unit/components/Chat/ErrorCard.spec.ts'],
+      tests: [
+        'tests/unit/components/Chat/ErrorCard.spec.ts',
+        'tests/unit/utils/chat-error-action.spec.ts',
+      ],
+    },
+    {
+      pattern: /^app\/utils\/chat-error-action\.ts$/,
+      tests: [
+        'tests/unit/utils/chat-error-action.spec.ts',
+        'tests/unit/components/Chat/ErrorCard.spec.ts',
+      ],
+    },
+    {
+      pattern: /^app\/(utils|composables)\/starter-model\.ts$/,
+      tests: [
+        'tests/unit/utils/starter-model.spec.ts',
+        'tests/unit/composables/user-keys.spec.ts',
+        'tests/unit/composables/model.spec.ts',
+      ],
     },
     {
       pattern: /^(app\/.+\.vue|pnpm-workspace\.yaml)$/,
@@ -3560,7 +3589,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/api\/v1\/profiles\/keys(\/.*)?\.ts|server\/utils\/keys-rate-limit\.ts|server\/db\/schemas\/keys\.ts|app\/pages\/profile\/keys\.vue|app\/components\/Profile\/Keys\/.*\.vue)$/,
+        /^(server\/api\/v1\/profiles\/keys(\/.*)?\.ts|server\/utils\/keys-rate-limit\.ts|server\/utils\/keys\/check\.ts|server\/db\/schemas\/keys\.ts|app\/pages\/profile\/keys\.vue|app\/components\/Profile\/Keys\/.*\.vue)$/,
       tests: [...keysApiTests, ...userKeysTests],
     },
     {
@@ -3822,7 +3851,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/utm\.ts|shared\/types\/analytics\.d\.ts|server\/utils\/analytics\/.*\.ts|server\/db\/schemas\/attribution\.ts|app\/composables\/(utm-attribution|landing-analytics|video-watch-analytics)\.ts|app\/plugins\/utm-attribution\.client\.ts)$/,
+        /^(shared\/utils\/utm\.ts|shared\/types\/analytics\.d\.ts|server\/utils\/analytics\/.*\.ts|server\/db\/schemas\/attribution\.ts|app\/composables\/(utm-attribution|landing-analytics|video-watch-analytics)\.ts|app\/plugins\/utm-attribution\.client\.ts|\.drizzle\/migrations\/[^/]+_nostalgic_galactus\/.*)$/,
       tests: utmAttributionTests,
     },
     {

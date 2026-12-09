@@ -43,7 +43,7 @@ events" below.
 | --- | --- | --- | --- |
 | Workers Analytics Engine | `besidka_cms_events` (production), `besidka_cms_events_preview` (previews) | Aggregate counters. No user id, email or IP. | Sampled |
 | Cloudflare D1 | `user_attribution` | One row per user who arrived through a campaign link: `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `created_at` | Exact |
-| Cloudflare D1 | `user_activation_events` | Idempotency ledger. One row per (`user_id`, `event`), plus `provider` and `created_at` | Exact |
+| Cloudflare D1 | `user_activation_events` | Idempotency ledger. One row per (`user_id`, `event`), plus `provider`, `detail` (the error code or key check reason of a failure event) and `created_at` | Exact |
 | Axiom | `besidka-prod` | Wide events with `analytics.event`, `attributes.utm.*`, `attributes.activation.provider`. The first-chat event is its own small wide event with a flat `userId`. | Exact within retention |
 
 Both D1 tables reference `users.id` with `ON DELETE CASCADE`. Deleting an
@@ -134,6 +134,19 @@ Each activation event fires at most once per user. The ledger enforces it.
   answer finished without an error. A failed or interrupted answer does not
   count and does not use up the once-per-user claim. `provider` is the
   provider that answered.
+- `first_send_attempted` fires on the first send that reaches the provider
+  step (not a tool approval or round continuation). It needs `waitUntil`, so
+  it only fires on Workers.
+- `first_send_failed` fires on the first send that fails before the user has
+  ever had a reply (`first_chat_message`), with the chat error code in
+  `detail` (`provider-auth`, `provider-quota-exceeded`, ...). A failure after
+  the first reply records nothing. Tool execution errors are not send
+  failures and do not count.
+- `key_check_failed` fires the first time a saved key is rejected by the
+  provider's free key check (`POST /api/v1/profiles/keys/check`, which the
+  key card calls after a save; `server/utils/keys/check.ts` lists the
+  endpoints), with the reason (`rejected` for 401, `forbidden` for 403) in
+  `detail`. The key itself is never logged.
 - Attribution for activation events comes from `user_attribution`, read by
   user id. A user without a row reports `none`.
 - No call in this path can fail a sign-up, a key save or a chat. Each one is
@@ -147,6 +160,16 @@ Each activation event fires at most once per user. The ledger enforces it.
 Every ledger row belongs to a tracked account, so any query over the ledger
 covers tracked accounts only. Users from before the feature appear in none of
 these numbers.
+
+### Admin funnel
+
+`/admin/funnel` (BES-544) shows the ledger as a funnel for everyone whose
+`signup_completed` row falls in the last 7 or 30 days: signed up, added a key,
+tried to send, got a reply, first send failed and key check failed, each at
+any time since, plus the top failure reasons by provider and `detail`. The
+route `GET /api/v1/admin/funnel?days=7|30` (`server/utils/analytics/funnel.ts`)
+returns counts only, never user ids. Send attempts, failed sends and key
+checks are recorded from 2026-12-09, so older cohorts show 0 for them.
 
 ## Analytics Engine blob layout
 
@@ -163,7 +186,7 @@ so `index1` and `blob1` hold the same value.
 | `blob3` | target | source (`none` if absent) |
 | `blob4` | country | medium (`none` if absent) |
 | `blob5` | device class | provider (`''` for `signup_completed`) |
-| `blob6` | campaign (`none` if absent) | not written |
+| `blob6` | campaign (`none` if absent) | `detail` of a failure event, not written otherwise |
 | `blob7` | source (`none` if absent) | not written |
 | `blob8` | medium (`none` if absent) | not written |
 | `blob9` | content (`none` if absent) | not written |
@@ -423,6 +446,25 @@ Open to play to watched, per provider (events, not people):
 | where ['analytics.event'] in ('key_guide_open', 'key_guide_video_play', 'video_watch')
 | summarize count() by tostring(attributes.analytics.target), tostring(['analytics.event'])
 ```
+
+### Chat error card events
+
+The chat error card on the latest assistant message sends two client events
+through `POST /api/v1/events`, with the path pinned to `/chats` (surface
+`chat`) so the chat slug never reaches the logs:
+
+- `chat_error_shown`, target `<error code>:<provider id>`, once per page
+  session for each error (deduped in memory by request id, no storage).
+- `chat_error_action`, target `<error code>:<provider id>:<action>`, when the
+  user presses the card's one action: `check-key` (opens the provider's key
+  card), `switch-model` (a Google quota error switches to the default model)
+  or `choose-model` (opens the model picker).
+
+`validateChatErrorTarget` in `server/utils/landing/client-events.ts` accepts
+only a known `ChatErrorCode`, a known provider id or `unknown`, and one of the
+three actions, so no message text, model or chat id can be sent. The actions
+come from `app/utils/chat-error-action.ts`. Like every client event these are
+aggregate counters with no user id.
 
 ### Key saves (server)
 

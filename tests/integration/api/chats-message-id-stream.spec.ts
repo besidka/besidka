@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => ({
   aiLoggerSet: vi.fn(),
   aiLoggerEmit: vi.fn(() => null),
   trackFirstChatMessage: vi.fn(async () => undefined),
+  trackFirstSendAttempt: vi.fn(async () => undefined),
+  trackFirstSendFailure: vi.fn(async () => undefined),
   stripUndeliveredInlineDataParts: vi.fn((parts: unknown) => parts),
   deleteChatMessage: vi.fn(async () => undefined),
 }))
@@ -186,6 +188,8 @@ vi.mock('~~/server/utils/files/assistant-files', () => ({
 
 vi.mock('~~/server/utils/analytics/chat-activation', () => ({
   trackFirstChatMessage: mocks.trackFirstChatMessage,
+  trackFirstSendAttempt: mocks.trackFirstSendAttempt,
+  trackFirstSendFailure: mocks.trackFirstSendFailure,
 }))
 
 vi.mock('~~/server/utils/chats/lifecycle', () => ({
@@ -1099,7 +1103,10 @@ describe('chat stream message ids', () => {
 
     await response.ready
 
-    expect(waitUntil).toHaveBeenCalledTimes(3)
+    expect(waitUntil).toHaveBeenCalledTimes(4)
+    expect(mocks.trackFirstSendAttempt).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ userId: 1, providerId: 'openai' }),
+    )
     await expect(Promise.all(
       waitUntil.mock.calls.map(([promise]) => promise),
     )).resolves.toBeDefined()
@@ -1232,6 +1239,39 @@ describe('chat stream message ids', () => {
 
     expect(sendPushNotificationToUserMock).toHaveBeenCalledOnce()
     expect(mocks.trackFirstChatMessage).not.toHaveBeenCalled()
+  })
+
+  it('tracks the first send failure with the chat error code', async () => {
+    const handler = await getHandler()
+    const { db } = createDb()
+    const { event } = createWaitUntilEvent({
+      params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
+      body: {
+        model: 'gpt-5-mini',
+        tools: [],
+        reasoning: 'off',
+        messages: [createMessage('Hello')],
+      },
+    })
+
+    vi.stubGlobal('useDb', () => db)
+
+    const response = await handler(event as any)
+
+    await response.ready
+
+    mocks.toUIMessageStreamOptions[0].onError({
+      message: 'Incorrect API key provided',
+      statusCode: 401,
+    })
+
+    expect(mocks.trackFirstSendFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        userId: 1,
+        providerId: 'openai',
+        errorCode: 'provider-auth',
+      }),
+    )
   })
 
   it('does not track the first chat message for a persisted image failure', async () => {
@@ -2036,7 +2076,7 @@ describe('chat stream message ids', () => {
     expect(response.status).toBe(401)
     await expect(response.json()).resolves.toEqual(expect.objectContaining({
       code: 'provider-auth',
-      message: 'The provider rejected the API credentials.',
+      message: 'OpenAI did not accept your API key.',
       providerRequestId: 'req_prestream_123',
       status: 401,
     }))

@@ -206,6 +206,47 @@ describe('Profile/Keys/ProviderKeyCard', () => {
       expect((apiKeyInput(wrapper).element as HTMLInputElement).value).toBe('')
     })
 
+  it('warns after saving when the provider rejects the key', async () => {
+    summaryFor([{ provider: 'anthropic', hasKey: false }])
+    mocks.fetch.mockImplementation((url: string) => {
+      if (url === '/api/v1/profiles/keys') {
+        return Promise.resolve({ keys: mocks.summaryRows })
+      }
+
+      if (url === '/api/v1/profiles/keys/check') {
+        return Promise.resolve({ status: 'rejected', reason: 'rejected' })
+      }
+
+      mocks.summaryRows = [{ provider: 'anthropic', hasKey: true }]
+
+      return Promise.resolve({})
+    })
+
+    const useWarningMessage = vi.spyOn(messagesComposable, 'useWarningMessage')
+    const useSuccessMessage = vi.spyOn(messagesComposable, 'useSuccessMessage')
+    const wrapper = await mountCard('anthropic')
+
+    await apiKeyInput(wrapper).setValue('sk-ant-typo')
+    await wrapper.get('form').trigger('submit')
+
+    await vi.waitFor(() => {
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        '/api/v1/profiles/keys/check',
+        expect.objectContaining({ body: { provider: 'anthropic' } }),
+      )
+      expect(useWarningMessage).toHaveBeenCalledWith(
+        'Saved, but Anthropic did not accept this key',
+        expect.any(String),
+      )
+    })
+
+    expect(useSuccessMessage).not.toHaveBeenCalledWith(
+      'Anthropic API key updated successfully',
+    )
+    expect(wrapper.find('[data-testid="api-key-check-rejected"]').exists())
+      .toBe(true)
+  })
+
   it('deletes the key behind a confirmation', async () => {
     summaryFor([{ provider: 'anthropic', hasKey: true }])
 
