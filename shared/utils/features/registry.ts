@@ -331,7 +331,7 @@ const featureList = [
   releasedFeature({
     key: 'auto-web-search.feedback',
     title: 'Auto web search feedback',
-    description: 'Ask "Should it have searched?" under replies where Auto '
+    description: 'Ask "Was skipping the search right?" under replies where Auto '
       + 'web search did not search, and keep the answers.',
     available: true,
   }),

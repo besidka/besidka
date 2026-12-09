@@ -6,7 +6,7 @@ import type {
 type Verdicts = Record<string, AutoWebSearchFeedbackVerdict>
 
 /**
- * The owner's answers to "Should it have searched?" in one chat (BES-548),
+ * The owner's answers to the skip question in one chat (BES-548),
  * shared by every Auto web search chip of the chat. The answers load once,
  * on the first chip that asks for them; clicking the chosen answer again
  * removes it. A failed save restores the previous answer.

@@ -21,18 +21,18 @@
       class="flex items-center gap-1 text-xs text-base-content/70"
       data-testid="auto-web-search-feedback"
     >
-      <span>Should it have searched?</span>
+      <span>Was skipping the search right?</span>
       <button
         type="button"
         class="btn btn-xs btn-square"
-        :class="verdict === 'should-search'
-          ? 'btn-soft btn-warning btn-soft-selected'
+        :class="verdict === 'fine'
+          ? 'btn-soft btn-success btn-soft-selected'
           : 'btn-ghost text-base-content/70'"
-        :aria-pressed="verdict === 'should-search'"
-        aria-label="Yes, it should have searched"
-        title="Yes, it should have searched"
-        data-testid="auto-web-search-feedback-yes"
-        @click="answer(message.id, 'should-search')"
+        :aria-pressed="verdict === 'fine'"
+        aria-label="Yes, no search was needed"
+        title="Yes, no search was needed"
+        data-testid="auto-web-search-feedback-right"
+        @click="answer(message.id, 'fine')"
       >
         <Icon
           name="lucide:thumbs-up"
@@ -42,14 +42,14 @@
       <button
         type="button"
         class="btn btn-xs btn-square"
-        :class="verdict === 'fine'
-          ? 'btn-soft btn-success btn-soft-selected'
+        :class="verdict === 'should-search'
+          ? 'btn-soft btn-warning btn-soft-selected'
           : 'btn-ghost text-base-content/70'"
-        :aria-pressed="verdict === 'fine'"
-        aria-label="No, the answer was fine without a search"
-        title="No, the answer was fine without a search"
-        data-testid="auto-web-search-feedback-no"
-        @click="answer(message.id, 'fine')"
+        :aria-pressed="verdict === 'should-search'"
+        aria-label="No, it should have searched"
+        title="No, it should have searched"
+        data-testid="auto-web-search-feedback-missed"
+        @click="answer(message.id, 'should-search')"
       >
         <Icon
           name="lucide:thumbs-down"

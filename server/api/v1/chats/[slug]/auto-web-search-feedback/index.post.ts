@@ -18,7 +18,7 @@ const bodySchema = z.object({
 /**
  * POST /chats/:slug/auto-web-search-feedback
  *
- * Saves the owner's answer to "Should it have searched?" for one assistant
+ * Saves the owner's answer to the skip question for one assistant
  * reply that has an Auto web search outcome (BES-548), or removes it when
  * `verdict` is null. The stored row is built on the server from the reply's
  * usage, never from the client.

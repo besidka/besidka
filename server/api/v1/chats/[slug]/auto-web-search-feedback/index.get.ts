@@ -11,7 +11,7 @@ import { requireFeature } from '~~/server/utils/features/guards'
 /**
  * GET /chats/:slug/auto-web-search-feedback
  *
- * The owner's answers to "Should it have searched?" in this chat, keyed by
+ * The owner's answers to the skip question in this chat, keyed by
  * assistant message id (BES-548).
  */
 export default defineEventHandler(async (event) => {

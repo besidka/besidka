@@ -79,7 +79,7 @@ function toCount(row: { shouldSearch: number | null, fine: number | null }) {
 }
 
 /**
- * Totals of every answer to "Should it have searched?" for the admin page
+ * Totals of every answer to "Was skipping the search right?" for the admin page
  * (BES-548): overall, by outcome and whether a search ran, by provider and
  * model, per day for `days` days, and the latest answers with a link to the
  * chat. Holds ids only, never text.

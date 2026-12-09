@@ -2464,8 +2464,9 @@ The Privacy Policy names this data under "Feedback on Auto web search"
 (owner approved, 2026-12-09, no notice).
 Under a chip whose search did not run
 (`data-searched="false"`: "no web search needed" or "search allowed, not
-used"), the owner sees "Should it have searched?" with a thumbs up
-(`should-search`) and down (`fine`); clicking the chosen one again removes the
+used"), the owner sees "Was skipping the search right?" with a thumbs up
+(`fine`: Auto made the right call) and down (`should-search`), BES-557;
+clicking the chosen one again removes the
 answer (`useAutoWebSearchFeedback`, one load per chat). `POST /api/v1/chats/
 :slug/auto-web-search-feedback` `{ messageId, verdict | null }` builds the
 row on the server from the reply's stored usage (`outcome`, whether a search

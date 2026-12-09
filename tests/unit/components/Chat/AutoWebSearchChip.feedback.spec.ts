@@ -103,9 +103,11 @@ describe('Chat/AutoWebSearchChip feedback', () => {
     const wrapper = await mountSuspended(AutoWebSearchChip, {
       props: { message: reply },
     })
-    const yes = wrapper.get('[data-testid="auto-web-search-feedback-yes"]')
+    const missed = wrapper.get(
+      '[data-testid="auto-web-search-feedback-missed"]',
+    )
 
-    await yes.trigger('click')
+    await missed.trigger('click')
     await flushPromises()
 
     expect(fetchMock).toHaveBeenCalledWith(
@@ -115,9 +117,9 @@ describe('Chat/AutoWebSearchChip feedback', () => {
         body: { messageId: reply.id, verdict: 'should-search' },
       },
     )
-    expect(yes.attributes('aria-pressed')).toBe('true')
+    expect(missed.attributes('aria-pressed')).toBe('true')
 
-    await yes.trigger('click')
+    await missed.trigger('click')
     await flushPromises()
 
     expect(fetchMock).toHaveBeenLastCalledWith(
@@ -127,7 +129,31 @@ describe('Chat/AutoWebSearchChip feedback', () => {
         body: { messageId: reply.id, verdict: null },
       },
     )
-    expect(yes.attributes('aria-pressed')).toBe('false')
+    expect(missed.attributes('aria-pressed')).toBe('false')
+  })
+
+  it('saves thumbs up as a right call and thumbs down as a miss', async () => {
+    const reply = message('skipped')
+    const wrapper = await mountSuspended(AutoWebSearchChip, {
+      props: { message: reply },
+    })
+    const right = wrapper.get(
+      '[data-testid="auto-web-search-feedback-right"]',
+    )
+
+    expect(right.find('[name="lucide:thumbs-up"]').exists()
+      || right.html().includes('thumbs-up')).toBe(true)
+
+    await right.trigger('click')
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      `/api/v1/chats/${CHAT_SLUG}/auto-web-search-feedback`,
+      {
+        method: 'POST',
+        body: { messageId: reply.id, verdict: 'fine' },
+      },
+    )
   })
 
   it('restores the previous answer when saving fails', async () => {
@@ -137,12 +163,14 @@ describe('Chat/AutoWebSearchChip feedback', () => {
 
     fetchMock.mockRejectedValueOnce(new Error('offline'))
 
-    const no = wrapper.get('[data-testid="auto-web-search-feedback-no"]')
+    const right = wrapper.get(
+      '[data-testid="auto-web-search-feedback-right"]',
+    )
 
-    await no.trigger('click')
+    await right.trigger('click')
     await flushPromises()
 
-    expect(no.attributes('aria-pressed')).toBe('false')
+    expect(right.attributes('aria-pressed')).toBe('false')
     expect(errorMock).toHaveBeenCalled()
   })
 })

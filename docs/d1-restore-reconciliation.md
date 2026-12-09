@@ -752,7 +752,7 @@ by the hourly garbage collection.
   research sweep. This has not been verified against a provider whose
   response already expired.
 - `user_settings`, `projects` and favorites revert to B.
-- `auto_web_search_feedback` (answers to "Should it have searched?",
+- `auto_web_search_feedback` (answers to "Was skipping the search right?",
   BES-548) has no FK and no cascade. Answers given in the window are lost,
   and answers of chats or accounts deleted in the window come back: they
   hold ids, a verdict and the Auto decision, no text. After the account and

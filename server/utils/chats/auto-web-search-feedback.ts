@@ -24,7 +24,7 @@ export type AutoWebSearchFeedbackRow
   = typeof schema.autoWebSearchFeedback.$inferInsert
 
 /**
- * The row for one answer to "Should it have searched?", built only from the
+ * The row for one answer to the skip question, built only from the
  * reply's stored usage and parts: the outcome, whether a search ran, the
  * score, provider, model and search provider. `null` when the reply has no
  * Auto outcome, so the button cannot be used on any other reply. Never

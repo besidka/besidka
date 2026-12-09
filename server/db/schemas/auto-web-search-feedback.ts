@@ -8,7 +8,7 @@ import {
 import { defaultSchema } from '../../utils/schema'
 
 /**
- * Answers to "Should it have searched?" under an Auto web search reply
+ * Answers to "Was skipping the search right?" under an Auto web search reply
  * (BES-548). One row per user and reply; `chatId` is the internal
  * `chats.id`. No FK to `users` or `chats`:
  * `purgeUserData` and the chat deletion hooks delete the rows. Never holds

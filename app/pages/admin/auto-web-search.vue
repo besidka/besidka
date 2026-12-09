@@ -1,7 +1,7 @@
 <template>
   <div class="grid gap-6">
     <p class="text-sm text-base-content/70">
-      Answers to "Should it have searched?" under replies where Auto web
+      Answers to "Was skipping the search right?" under replies where Auto web
       search did not search. Decisions and searches themselves are in Axiom
       (<code>autoWebSearchJev</code>, <code>autoWebSearchResult</code>).
     </p>
