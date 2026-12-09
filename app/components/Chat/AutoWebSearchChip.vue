@@ -43,7 +43,7 @@
         type="button"
         class="btn btn-xs btn-square"
         :class="verdict === 'should-search'
-          ? 'btn-soft btn-warning btn-soft-selected'
+          ? 'btn-soft btn-error btn-soft-selected'
           : 'btn-ghost text-base-content/70'"
         :aria-pressed="verdict === 'should-search'"
         aria-label="No, it should have searched"
