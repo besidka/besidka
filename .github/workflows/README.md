@@ -33,7 +33,7 @@ CI/CD workflows for building, testing, and deploying Besidka to Cloudflare Worke
 │      └─ Comment preview URLs + metrics on PR                     │
 │                                                                  │
 │  Pull Request closed (merged or not)                             │
-│  └─ preview-cleanup.yml (pull_request_target, any base branch)   │
+│  └─ preview-cleanup.yml (pull_request, any base branch)          │
 │      └─ wrangler preview delete --name pr-{number}               │
 │                                                                  │
 │  Push to Main (Production)                                       │
@@ -229,15 +229,28 @@ Triggers on `workflow_run` completion of Preview Build. Runs in the base repo's 
 
 ### `preview-cleanup.yml` - PR Preview Cleanup
 
-Triggers on `pull_request_target` `closed` (merged or abandoned) for a
+Triggers on `pull_request` `closed` (merged or abandoned) for a
 same-repository PR with any base branch; there is no `branches` filter, so
 umbrella children and stack layers also run it (a missing Preview counts as
 success, so they cost about one to two runner minutes each), and a PR
-retargeted after it deployed still gets its Preview deleted. It runs with
-secrets, which is safe here because the job checks out only the default branch
-and never PR code. It runs `wrangler preview delete --name pr-{number} --env
-production --skip-confirmation`; a preview that no longer exists is treated as
+retargeted after it deployed still gets its Preview deleted. Same-repository
+PRs get repository secrets under `pull_request`; the job checks out only the
+default branch and never PR code. It runs `wrangler preview delete --name
+pr-{number} --env production --skip-confirmation` (and the artifacts runtime
+preview of the same name); a preview that no longer exists is treated as
 success. Concurrency is per PR.
+
+A daily `schedule` run (03:17 UTC) and `workflow_dispatch` (input `days`,
+default 3) sweep the previews of every same-repository PR closed in the last
+`days` days. The sweep covers the closes the event run cannot: a PR closed by
+Dependabot (Dependabot-triggered runs get no repository secrets, so the event
+run skips them), a conflicting PR (GitHub starts no `pull_request` workflow
+for it), and a branch that still carries an older copy of this workflow.
+
+It used `pull_request_target` until 2026-12-09 (BES-555). GitHub blocks that
+event on public repositories by default since 2026-12-02 and the runs ended
+in "Startup failure", so previews were not deleted from 2026-12-06 until the
+sweep ran.
 
 ### `production.yml` - Production Deploy
 
@@ -567,9 +580,12 @@ Build and deploy are still split in two phases:
 1. **`preview-build.yml`** runs on `pull_request` - executes the PR code without secrets
 2. **`preview-deploy.yml`** runs on `workflow_run` - deploys with secrets after build succeeds
 
-`preview-cleanup.yml` is the one workflow that uses `pull_request_target`. It
-is safe because it only checks out the default branch, never PR code, and the
-only thing it does with the PR is read its number.
+No workflow uses `pull_request_target`: GitHub blocks it on public
+repositories by default since 2026-12-02, and `preview-cleanup.yml` and
+`update.yml` moved to `pull_request` (BES-555). Do not add it back; a
+workflow that needs secrets for a same-repository PR gets them under
+`pull_request`, and one that needs them for every PR follows the
+`workflow_run` split above.
 
 `preview-deploy.yml` follows the same rule. It never runs PR code or
 PR-selected tooling with the token: `pnpm`, `wrangler`, `wrangler.jsonc`,
