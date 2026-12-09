@@ -51,6 +51,11 @@ export interface DocsParagraph {
   startIndex: number
   endIndex: number
   namedStyleType: string | null
+  /**
+   * True for the last paragraph of a body, cell or tab, and for a
+   * paragraph right before a table: Docs refuses to delete the newline
+   * that ends either, so a whole-paragraph delete keeps it.
+   */
   isLastInSegment: boolean
 }
 
@@ -172,6 +177,7 @@ function collectParagraphs(
   }
 
   const segmentStart = into.length
+  let previousParagraph: DocsParagraph | null = null
 
   for (const element of content) {
     if (!isRecord(element)) {
@@ -185,10 +191,17 @@ function collectParagraphs(
         into.push(paragraph)
       }
 
+      previousParagraph = paragraph
       continue
     }
 
     const table = element.table
+
+    if (previousParagraph && isRecord(table)) {
+      previousParagraph.isLastInSegment = true
+    }
+
+    previousParagraph = null
 
     if (!isRecord(table) || !Array.isArray(table.tableRows)) {
       continue

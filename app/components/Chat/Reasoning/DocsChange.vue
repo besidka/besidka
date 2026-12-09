@@ -4,7 +4,13 @@
     data-testid="reasoning-approval-step-docs-change"
   >
     <template v-if="view.kind === 'docs-edit'">
-      <ol class="flex flex-col gap-2">
+      <ol
+        class="flex max-h-60 flex-col gap-2 overflow-auto rounded-box outline-offset-2 focus:outline-2 focus:outline-accent"
+        tabindex="0"
+        role="region"
+        aria-label="Suggested changes"
+        data-testid="reasoning-approval-step-docs-change-list"
+      >
         <li
           v-for="(change, index) in view.changes"
           :key="index"

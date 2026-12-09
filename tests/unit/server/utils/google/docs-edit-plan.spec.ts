@@ -337,4 +337,33 @@ describe('planDocsEdit', () => {
       { type: 'delete', find: 'x' },
     ])).toEqual({ ok: false, code: 'unreadable', changeIndex: null })
   })
+
+  it('keeps the newline before a table when a whole paragraph goes', () => {
+    const document = {
+      revisionId: 'rev-1',
+      body: {
+        content: [
+          { endIndex: 1, sectionBreak: {} },
+          {
+            startIndex: 1,
+            endIndex: 7,
+            paragraph: {
+              elements: [{
+                startIndex: 1,
+                endIndex: 7,
+                textRun: { content: 'Above\n' },
+              }],
+            },
+          },
+          { startIndex: 7, endIndex: 20, table: { tableRows: [] } },
+        ],
+      },
+    }
+
+    const plan = planDocsEdit(document, [{ type: 'delete', find: 'Above' }])
+
+    expect(plan.ok && plan.requests[0]).toMatchObject({
+      deleteContentRange: { range: { startIndex: 1, endIndex: 6 } },
+    })
+  })
 })

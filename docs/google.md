@@ -7138,7 +7138,17 @@ and new text, or the full new content with the loss list.
 test lists `server/utils/google/docs-edit.ts` as the one other module that
 sends `PATCH` to Google and uploads to `/upload/drive`.
 
-Not verified yet on a real account: `files.update` conversion of Markdown
-into a native Doc, whether a suggestion made through the API notifies
-anyone, and `SUGGEST` with comment-only access (part 2). Part 2 adds
+What is stored: the approved input of either tool stays in
+`messages.parts` like any tool input, as for `gmail_create_draft`. For
+`docs_edit` that is the quoted text of each change (verbatim from the
+document) and the new text; for `docs_replace` the full new content. The
+result holds only references (Drive id, cleaned name, link) and a count.
+
+Not verified yet on a real account, check before opening the flag wider:
+in `SUGGEST` mode a `deleteContentRange` does not shift indices, so a
+replace (delete, then insert at the same `startIndex`) and the
+`updateParagraphStyle` after an insert under a heading must land where
+planned; `files.update` conversion of Markdown into a native Doc; whether a
+suggestion made through the API notifies anyone; and `SUGGEST` with
+comment-only access (part 2). Part 2 adds
 suggestions in shared docs.

@@ -473,7 +473,7 @@ export async function editGoogleDoc(
       return {
         status: 'ok',
         target,
-        suggestions: input.changes.length,
+        suggestions: plan.matches.reduce((sum, count) => sum + count, 0),
         replanned: attempt > 0,
       }
     }
