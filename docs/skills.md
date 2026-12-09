@@ -1017,8 +1017,8 @@ Look closely group can therefore hold more rows than the tick counts.
   screening is on. Your key sends this skill's text to TypeSafe AI to look for
   passages that try to steer the assistant. It only adds highlights, never
   removes ours, and costs a fraction of a cent. Turn it off in Settings →
-  Smart checks." The link goes to `/profile/keys?tab=memory-checks`, the
-  Smart checks tab that holds the TypeSafe AI role toggles. The button shows
+  Smart checks." The link goes to `/profile/keys?provider=typesafe`, which
+  opens the TypeSafe AI key card that holds the role toggles. The button shows
   whenever the section shows (key saved and the role on) and in every state,
   and the note has no verdict words (no "clean" or "safe"). No legal text,
   notice or consent version changes with it.
@@ -1735,8 +1735,8 @@ on a model without tool calling. The role is `skillSelection`
 (`docs/memory-architecture.md` section 3.19, J7, and its SS-14 eval); this
 section is the skills side.
 
-**Opt-in.** The check is off until the user switches it on in Smart checks
-(`/profile/keys?tab=memory-checks`), because it spends the user's key: the one
+**Opt-in.** The check is off until the user switches it on in the TypeSafe AI key card
+(`/profile/keys?provider=typesafe`), because it spends the user's key: the one
 role that `null` settings do not turn on (`JEV_OPT_IN_ROLE_IDS`). No
 migration; MCP cannot change it.
 

@@ -57,6 +57,17 @@ beforeEach(() => {
 })
 
 describe('Profile/Keys/TypesafeChecks', () => {
+  it('is a collapsible block like the key guide, open by default',
+    async () => {
+      const wrapper = await mountSuspended(TypesafeChecks)
+      const block = wrapper.get('[data-testid="typesafe-checks"]')
+      const summary = wrapper.get('[data-testid="typesafe-checks-summary"]')
+
+      expect(block.element.tagName).toBe('DETAILS')
+      expect((block.element as HTMLDetailsElement).open).toBe(true)
+      expect(summary.text()).toBe('TypeSafe AI checks')
+    })
+
   it('opens with the data-handling alert and a Privacy Policy link',
     async () => {
       const wrapper = await mountSuspended(TypesafeChecks)

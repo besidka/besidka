@@ -148,7 +148,7 @@ import {
 import type { SkillJevScreenView } from '~/composables/skill-jev-screen'
 
 const MAX_LISTED_MARKS = 3
-const checksSettingsPath = '/profile/keys?tab=memory-checks'
+const checksSettingsPath = '/profile/keys?provider=typesafe'
 
 const props = defineProps<{
   view: SkillJevScreenView

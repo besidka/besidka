@@ -55,7 +55,7 @@ describe('Profile/Memory/ExtraChecks', () => {
 
       expect(link.text()).toBe('Choose which TypeSafe AI checks run')
       expect(link.attributes('href') ?? link.attributes('to'))
-        .toBe('/profile/keys?tab=memory-checks')
+        .toBe('/profile/keys?provider=typesafe')
     })
 
   it('shows memory checks as off when the user switched the role off',
