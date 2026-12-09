@@ -1,10 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "9624c3c3-ab45-42a4-a17c-0075f9630bdf",
+  "id": "e517624f-ac74-4085-bc15-f3b092eea2eb",
   "prevIds": [
-    "2f03a363-045d-4b93-8b76-5c27028a250e",
-    "de73724c-d80b-4d90-b68e-d6eed4becee4"
+    "5a756055-96fa-4f96-9f15-e34b75ee766b"
   ],
   "ddl": [
     {
@@ -3366,6 +3365,16 @@
     {
       "table": "user_activation_events",
       "name": "provider",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_activation_events",
+      "name": "detail",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
