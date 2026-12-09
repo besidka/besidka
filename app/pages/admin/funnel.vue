@@ -82,8 +82,8 @@
         </ul>
         <p class="text-xs text-base-content/70">
           People who signed up in this period, and how many of them reached
-          each step at any time since. Send attempts, failed sends and key
-          checks are recorded from December 9, 2026.
+          each step at any time since. Send attempts and failed sends are
+          recorded from December 9, 2026.
         </p>
       </section>
       <section
@@ -91,7 +91,7 @@
         data-testid="admin-funnel-failures"
       >
         <h2 class="text-lg font-bold">
-          Why first sends and key checks failed
+          Why first sends failed
         </h2>
         <p
           v-if="!data.failureReasons.length"
@@ -124,9 +124,7 @@
                 :key="`${reason.event}-${reason.provider}-${reason.reason}`"
               >
                 <td>
-                  {{ reason.event === 'key_check_failed'
-                    ? 'Key check'
-                    : 'First send' }}
+                  First send
                 </td>
                 <td>{{ reason.provider }}</td>
                 <td><code class="text-xs">{{ reason.reason }}</code></td>
@@ -195,11 +193,6 @@ const stepMeta: Record<string, Omit<FunnelStepView, 'id' | 'count' | 'percent'>>
   send_failed: {
     label: 'First send failed',
     icon: 'lucide:message-circle-x',
-    tone: 'progress-error',
-  },
-  key_check_failed: {
-    label: 'Key check failed',
-    icon: 'lucide:key-square',
     tone: 'progress-error',
   },
 }

@@ -13,12 +13,11 @@ export interface FunnelStep {
     | 'send_attempted'
     | 'replied'
     | 'send_failed'
-    | 'key_check_failed'
   count: number
 }
 
 export interface FunnelFailureReason {
-  event: 'first_send_failed' | 'key_check_failed'
+  event: 'first_send_failed'
   provider: string
   reason: string
   count: number
@@ -36,7 +35,6 @@ interface StepRow {
   sendAttempted: number | null
   replied: number | null
   sendFailed: number | null
-  keyCheckFailed: number | null
 }
 
 interface ReasonRow {
@@ -51,7 +49,7 @@ const MAX_FAILURE_REASONS = 10
 /**
  * The activation funnel for everyone whose `signup_completed` row falls in
  * the last `days` days: how many of that cohort reached each later step, at
- * any time, and the top reasons their first send or key check failed.
+ * any time, and the top reasons their first send failed.
  * Counts only; no user ids, emails or names leave this function.
  */
 export async function readActivationFunnel(
@@ -77,14 +75,13 @@ export async function readActivationFunnel(
       ${reached('first_provider_key_added')} AS keyAdded,
       ${reached('first_send_attempted')} AS sendAttempted,
       ${reached('first_chat_message')} AS replied,
-      ${reached('first_send_failed')} AS sendFailed,
-      ${reached('key_check_failed')} AS keyCheckFailed
+      ${reached('first_send_failed')} AS sendFailed
   `)
 
   const reasonRows = await db.all<ReasonRow>(sql`
     SELECT event, provider, detail AS reason, count(*) AS count
     FROM user_activation_events
-    WHERE event IN ('first_send_failed', 'key_check_failed')
+    WHERE event = 'first_send_failed'
       AND user_id IN (${cohort})
     GROUP BY event, provider, detail
     ORDER BY count DESC
@@ -99,7 +96,6 @@ export async function readActivationFunnel(
       { id: 'send_attempted', count: stepRow?.sendAttempted ?? 0 },
       { id: 'replied', count: stepRow?.replied ?? 0 },
       { id: 'send_failed', count: stepRow?.sendFailed ?? 0 },
-      { id: 'key_check_failed', count: stepRow?.keyCheckFailed ?? 0 },
     ],
     failureReasons: reasonRows.map((row) => {
       return {

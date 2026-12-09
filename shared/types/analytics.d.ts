@@ -63,4 +63,3 @@ export type ActivationEventName
     | 'first_send_attempted'
     | 'first_send_failed'
     | 'first_chat_message'
-    | 'key_check_failed'

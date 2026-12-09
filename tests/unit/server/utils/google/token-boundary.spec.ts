@@ -119,7 +119,6 @@ const REVIEWED_PROVIDER_EXPRESSIONS: ReadonlyMap<string, readonly string[]>
     ]],
     ['server/utils/jev/client.ts', ['JEV_KEY_PROVIDER']],
     ['server/utils/code-execution/send.ts', ['input.provider']],
-    ['server/api/v1/profiles/keys/check/index.post.ts', ['provider']],
   ])
 
 const KEYS_QUERY_PATTERN = /query\.keys\.find(?:First|Many)\(/g

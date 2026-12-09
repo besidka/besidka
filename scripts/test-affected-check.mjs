@@ -1514,7 +1514,6 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/profile-keys-vercel-gateway.spec.ts',
     'tests/integration/api/profile-keys-openrouter.spec.ts',
     'tests/integration/api/profile-keys-key-events.spec.ts',
-    'tests/integration/api/profile-keys-check.spec.ts',
     'tests/e2e/attribution/utm-signup.spec.ts',
   ]
 
@@ -1629,9 +1628,6 @@ export function getAffectedTests(changedFiles) {
 
   const keysApiTests = [
     'tests/unit/server/utils/keys-rate-limit.spec.ts',
-    'tests/unit/server/utils/keys/check.spec.ts',
-    'tests/integration/api/profile-keys-check.spec.ts',
-    'tests/unit/server/utils/google/token-boundary.spec.ts',
     'tests/integration/api/profile-keys-qwen.spec.ts',
     'tests/integration/api/profile-keys-brave.spec.ts',
     'tests/integration/api/profile-keys-exa.spec.ts',
@@ -3563,7 +3559,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/api\/v1\/profiles\/keys(\/.*)?\.ts|server\/utils\/keys-rate-limit\.ts|server\/utils\/keys\/check\.ts|server\/db\/schemas\/keys\.ts|app\/pages\/profile\/keys\.vue|app\/components\/Profile\/Keys\/.*\.vue)$/,
+        /^(server\/api\/v1\/profiles\/keys(\/.*)?\.ts|server\/utils\/keys-rate-limit\.ts|server\/db\/schemas\/keys\.ts|app\/pages\/profile\/keys\.vue|app\/components\/Profile\/Keys\/.*\.vue)$/,
       tests: [...keysApiTests, ...userKeysTests],
     },
     {

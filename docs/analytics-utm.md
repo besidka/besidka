@@ -43,7 +43,7 @@ events" below.
 | --- | --- | --- | --- |
 | Workers Analytics Engine | `besidka_cms_events` (production), `besidka_cms_events_preview` (previews) | Aggregate counters. No user id, email or IP. | Sampled |
 | Cloudflare D1 | `user_attribution` | One row per user who arrived through a campaign link: `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `created_at` | Exact |
-| Cloudflare D1 | `user_activation_events` | Idempotency ledger. One row per (`user_id`, `event`), plus `provider`, `detail` (the error code or key check reason of a failure event) and `created_at` | Exact |
+| Cloudflare D1 | `user_activation_events` | Idempotency ledger. One row per (`user_id`, `event`), plus `provider`, `detail` (the error code of a failed first send) and `created_at` | Exact |
 | Axiom | `besidka-prod` | Wide events with `analytics.event`, `attributes.utm.*`, `attributes.activation.provider`. The first-chat event is its own small wide event with a flat `userId`. | Exact within retention |
 
 Both D1 tables reference `users.id` with `ON DELETE CASCADE`. Deleting an
@@ -142,11 +142,6 @@ Each activation event fires at most once per user. The ledger enforces it.
   `detail` (`provider-auth`, `provider-quota-exceeded`, ...). A failure after
   the first reply records nothing. Tool execution errors are not send
   failures and do not count.
-- `key_check_failed` fires the first time a saved key is rejected by the
-  provider's free key check (`POST /api/v1/profiles/keys/check`, which the
-  key card calls after a save; `server/utils/keys/check.ts` lists the
-  endpoints), with the reason (`rejected` for 401, `forbidden` for 403) in
-  `detail`. The key itself is never logged.
 - Attribution for activation events comes from `user_attribution`, read by
   user id. A user without a row reports `none`.
 - No call in this path can fail a sign-up, a key save or a chat. Each one is
@@ -165,11 +160,11 @@ these numbers.
 
 `/admin/funnel` (BES-544) shows the ledger as a funnel for everyone whose
 `signup_completed` row falls in the last 7 or 30 days: signed up, added a key,
-tried to send, got a reply, first send failed and key check failed, each at
+tried to send, got a reply and first send failed, each at
 any time since, plus the top failure reasons by provider and `detail`. The
 route `GET /api/v1/admin/funnel?days=7|30` (`server/utils/analytics/funnel.ts`)
-returns counts only, never user ids. Send attempts, failed sends and key
-checks are recorded from 2026-12-09, so older cohorts show 0 for them.
+returns counts only, never user ids. Send attempts and failed sends are
+recorded from 2026-12-09, so older cohorts show 0 for them.
 
 ## Analytics Engine blob layout
 

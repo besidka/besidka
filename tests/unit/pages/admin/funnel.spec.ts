@@ -34,7 +34,6 @@ describe('admin funnel page', () => {
         { id: 'send_attempted', count: 5 },
         { id: 'replied', count: 2 },
         { id: 'send_failed', count: 3 },
-        { id: 'key_check_failed', count: 1 },
       ],
       failureReasons: [{
         event: 'first_send_failed',
