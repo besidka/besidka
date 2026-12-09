@@ -36,7 +36,7 @@ export function useLandingAnalytics() {
       method: 'POST',
       body: {
         event,
-        path: window.location.pathname,
+        path: options?.path ?? window.location.pathname,
         target: data?.target,
         value: data?.value,
         trigger: data?.trigger,

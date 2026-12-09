@@ -105,7 +105,7 @@ describe('mapResearchProviderError', () => {
 
     expect(result.code).toBe('provider-auth')
     expect(result.message).toBe(
-      'The provider rejected the API credentials.',
+      'OpenAI did not accept your API key.',
     )
     expect(result.message).not.toContain('sk-')
   })

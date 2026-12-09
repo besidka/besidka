@@ -360,3 +360,18 @@ export async function recordFirstSendFailedActivation(
     { detail: errorCode, skipWhenRecorded: 'first_chat_message' },
   )
 }
+
+export async function recordKeyCheckFailedActivation(
+  userId: number,
+  provider: string,
+  reason: string,
+  logger?: LoggerLike,
+): Promise<ActivationOutcome> {
+  return recordFirstActivation(
+    userId,
+    'key_check_failed',
+    provider,
+    resolveServerLogger(logger),
+    { detail: reason },
+  )
+}

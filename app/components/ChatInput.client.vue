@@ -376,6 +376,9 @@ const {
   selectedModelBillingProviderId,
   isCodeExecutionSupported,
 } = useChatInput()
+
+useStarterModel()
+
 const codeExecutionFeature = useFeature('code-execution')
 const codeExecutionFilesFeature = useFeature('code-execution.files')
 const skillScriptsFeature = useFeature('skills.scripts')
