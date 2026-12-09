@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { tool } from 'ai'
 import { z } from 'zod'
 import {
+  findForceableSearchToolName,
   getToolLoopMaxSteps,
   resolveToolLoop,
   resolveToolLoopOptions,
@@ -12,6 +13,7 @@ import {
   TOOL_LOOP_TOTAL_TIMEOUT_MS,
   toolRequiresFollowUpTurn,
   withFollowUpTurn,
+  withForcedFirstSearchStep,
 } from '../../../../server/utils/ai/tool-loop'
 import {
   CHAT_SEARCH_INSTRUCTION,
@@ -1132,5 +1134,73 @@ describe('untrusted tool results', () => {
 
       expect(guard.untrustedResultSeen).toBe(true)
     })
+  })
+})
+
+describe('forced first search step', () => {
+  const searchTool = withFollowUpTurn(tool({
+    description: 'Search',
+    inputSchema: z.object({ query: z.string() }),
+    execute: async () => ({ results: [] }),
+  }))
+  const openAiModel = { provider: 'openai.responses', modelId: 'gpt-5.4-mini' }
+
+  it('finds only follow-up search tools that run in the loop', () => {
+    expect(findForceableSearchToolName({ web_search_exa: searchTool }))
+      .toBe('web_search_exa')
+    expect(findForceableSearchToolName({ web_search: searchTool }))
+      .toBe('web_search')
+    expect(findForceableSearchToolName({
+      web_search_preview: searchTool,
+    })).toBeUndefined()
+    expect(findForceableSearchToolName({
+      web_search_brave: tool({
+        description: 'Plain',
+        inputSchema: z.object({}),
+      }),
+    })).toBeUndefined()
+    expect(findForceableSearchToolName(undefined)).toBeUndefined()
+  })
+
+  it('forces the tool on step 0 only and keeps the base step', async () => {
+    const prepareStep = withForcedFirstSearchStep({
+      base: async () => ({ activeTools: ['web_search_brave', 'other'] }),
+      toolName: 'web_search_brave',
+    })
+
+    await expect(prepareStep({
+      stepNumber: 0,
+      model: openAiModel,
+    } as any)).resolves.toEqual({
+      activeTools: ['web_search_brave', 'other'],
+      toolChoice: { type: 'tool', toolName: 'web_search_brave' },
+    })
+    await expect(prepareStep({
+      stepNumber: 1,
+      model: openAiModel,
+    } as any)).resolves.toEqual({
+      activeTools: ['web_search_brave', 'other'],
+    })
+  })
+
+  it('never forces for Anthropic or a withheld tool', async () => {
+    const plain = withForcedFirstSearchStep({ toolName: 'web_search_exa' })
+    const withheld = withForcedFirstSearchStep({
+      base: async () => ({ activeTools: ['other'] }),
+      toolName: 'web_search_exa',
+    })
+
+    await expect(plain({
+      stepNumber: 0,
+      model: { provider: 'anthropic.messages', modelId: 'claude-haiku' },
+    } as any)).resolves.toBeUndefined()
+    await expect(plain({
+      stepNumber: 0,
+      model: 'anthropic/claude-haiku',
+    } as any)).resolves.toBeUndefined()
+    await expect(withheld({
+      stepNumber: 0,
+      model: openAiModel,
+    } as any)).resolves.toEqual({ activeTools: ['other'] })
   })
 })

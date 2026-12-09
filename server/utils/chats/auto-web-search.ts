@@ -51,6 +51,7 @@ const AUTO_WEB_SEARCH_POLICIES = [
 export interface AutoWebSearchResolution {
   tools: Tools
   outcome: AutoWebSearchOutcome | null
+  forceSearch: boolean
   jevResult?: JevDecideResult
 }
 
@@ -58,6 +59,7 @@ export interface AutoWebSearchAnswer {
   outcome: Exclude<AutoWebSearchOutcome, 'forced'>
   score: number | null
   scores: number[]
+  confident: boolean
 }
 
 export interface ResolveAutoWebSearchInput {
@@ -113,7 +115,7 @@ export function readAutoWebSearchAnswer(
   result: JevDecideResult,
 ): AutoWebSearchAnswer {
   if (!result.ok) {
-    return { outcome: 'fallback', score: null, scores: [] }
+    return { outcome: 'fallback', score: null, scores: [], confident: false }
   }
 
   const scores: number[] = []
@@ -123,17 +125,26 @@ export function readAutoWebSearchAnswer(
     const score = result.probabilities[policy.questionId]
 
     if (typeof score !== 'number') {
-      return { outcome: 'fallback', score: null, scores: [] }
+      return {
+        outcome: 'fallback',
+        score: null,
+        scores: [],
+        confident: false,
+      }
     }
 
     scores.push(score)
     needsSearch = needsSearch || score >= policy.searchAtOrAbove
   }
 
+  const score = Math.max(...scores)
+
   return {
     outcome: needsSearch ? 'searched' : 'skipped',
-    score: Math.max(...scores),
+    score,
     scores,
+    confident: needsSearch
+      && score >= JEV_AUTO_WEB_SEARCH.forceAtOrAbove,
   }
 }
 
@@ -163,9 +174,14 @@ function reusedOutcome(persistedTools: Tools): AutoWebSearchOutcome {
  * A new message needs a chosen web-search provider. Otherwise a URL, a
  * domain or a recency phrase forces a search, then one Jev call decides,
  * and any Jev failure searches. Only a `skipped` outcome removes the
- * web-search tools. `extraJev` rides in that one call (the skill selector's
- * questions), and the raw result comes back as `jevResult` only when the
- * call was made, so the other role reads its answers without a second call.
+ * web-search tools. `forceSearch` is set for a forced message and for a
+ * search Jev is confident about (any score at or above
+ * `JEV_AUTO_WEB_SEARCH.forceAtOrAbove`): the send then makes the model's
+ * first step call the search tool where it can (BES-549); a fallback or a
+ * reused decision is never forced. `extraJev` rides in that one call (the
+ * skill selector's questions), and the raw result comes back as `jevResult`
+ * only when the call was made, so the other role reads its answers without
+ * a second call.
  */
 export async function resolveAutoWebSearch(
   input: ResolveAutoWebSearchInput,
@@ -173,6 +189,7 @@ export async function resolveAutoWebSearch(
   const unchanged: AutoWebSearchResolution = {
     tools: input.defaultTools,
     outcome: null,
+    forceSearch: false,
   }
 
   if (input.mode !== 'auto') {
@@ -202,7 +219,7 @@ export async function resolveAutoWebSearch(
       counts: { reused: 1, [outcome]: 1 },
     }, input.logger)
 
-    return { tools: input.persistedTools, outcome }
+    return { tools: input.persistedTools, outcome, forceSearch: false }
   }
 
   if (!hasWebSearchTool(input.defaultTools)) {
@@ -215,7 +232,7 @@ export async function resolveAutoWebSearch(
       counts: { forced: 1 },
     }, input.logger)
 
-    return { tools: input.defaultTools, outcome: 'forced' }
+    return { tools: input.defaultTools, outcome: 'forced', forceSearch: true }
   }
 
   const model = createJevDecisionModel(apiKey)
@@ -241,13 +258,17 @@ export async function resolveAutoWebSearch(
     questions: QUESTION_COUNT,
     inputTokens: result.ok ? result.inputTokens ?? undefined : undefined,
     latencyMs: result.latencyMs,
-    counts: { [answer.outcome]: 1 },
+    counts: {
+      [answer.outcome]: 1,
+      ...(answer.confident ? { forcedSearch: 1 } : {}),
+    },
     scores: answer.scores.length === 0 ? undefined : answer.scores,
   }, input.logger)
 
   return {
     tools: applyAutoWebSearchOutcome(input.defaultTools, answer.outcome),
     outcome: answer.outcome,
+    forceSearch: answer.confident,
     jevResult: result,
   }
 }

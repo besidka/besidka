@@ -217,10 +217,12 @@ import {
   isPersistedImageGenerationFailureText,
 } from '~~/server/utils/ai/image-generation-errors'
 import {
+  findForceableSearchToolName,
   isConnectorToolName,
   resolveToolLoop,
   TOOL_LOOP_CONTINUATION_TIMEOUT_MS,
   toolRequiresFollowUpTurn,
+  withForcedFirstSearchStep,
 } from '~~/server/utils/ai/tool-loop'
 import { buildChatInstructions } from '~~/server/utils/ai/chat-instructions'
 import { buildCurrentDateInstruction } from '~~/server/utils/ai/current-date-instruction'
@@ -1128,6 +1130,7 @@ export default defineEventHandler(async (event) => {
     ? {
       tools: withoutWebSearchForGoogleData(defaultTools, true),
       outcome: null,
+      forceSearch: false,
     }
     : await resolveAutoWebSearch({
       db,
@@ -3065,23 +3068,46 @@ export default defineEventHandler(async (event) => {
       }),
     }
     : containerToolLoopOptions
+  const forcedSearchToolName = autoWebSearch.forceSearch && !isResume
+    ? findForceableSearchToolName(parsedTools.tools)
+    : undefined
+  const searchToolLoopOptions = forcedSearchToolName && guardedToolLoopOptions
+    ? {
+      ...guardedToolLoopOptions,
+      prepareStep: withForcedFirstSearchStep({
+        base: guardedToolLoopOptions.prepareStep,
+        toolName: forcedSearchToolName,
+      }),
+    }
+    : guardedToolLoopOptions
+
+  if (autoWebSearch.forceSearch) {
+    logger.set({
+      attributes: {
+        autoWebSearchForce: {
+          tool: forcedSearchToolName ?? 'none',
+        },
+      },
+    })
+  }
+
   const resumeReplaysChangedTools = (toolIndex?.loadedNames().length ?? 0) > 0
     || (toolIndex?.openedConnectors().length ?? 0) > 0
   const bindThinkingFromStart = isResume
     && !!anthropicThinkingBinding
     && (!!reasoningEffort || resumeReplaysChangedTools)
-  const toolLoopOptions = anthropicThinkingBinding && guardedToolLoopOptions
+  const toolLoopOptions = anthropicThinkingBinding && searchToolLoopOptions
     ? {
-      ...guardedToolLoopOptions,
+      ...searchToolLoopOptions,
       prepareStep: withAnthropicThinkingBinding({
-        base: guardedToolLoopOptions.prepareStep,
+        base: searchToolLoopOptions.prepareStep,
         thinking: anthropicThinkingBinding,
         toolNames: Object.keys(parsedTools.tools ?? {}),
         bindFromStart: bindThinkingFromStart,
         logger,
       }),
     }
-    : guardedToolLoopOptions
+    : searchToolLoopOptions
 
   if (
     bindThinkingFromStart
@@ -3587,6 +3613,8 @@ export default defineEventHandler(async (event) => {
               connectorsInstructionBlock,
               googleToolsWithheldReason,
               toolIndexBlock: toolIndex?.instructions ?? null,
+              autoWebSearchNeedsSearch: autoWebSearch.forceSearch
+                && !isResume,
               codeExecutionInputNames:
                 codeExecutionSession?.uploadedFileNames,
               currentDateInstruction,

@@ -2429,6 +2429,28 @@ a search signal the chip says only "Auto: search allowed"
 (`true`, `false` or `unknown`). A turn whose usage capture failed has no
 chip. For a reused decision the chip follows the same rule.
 
+**Forcing the search (BES-549, owner decision 2026-12-09).** Production
+logs from 2026-11-09 to 2026-12-09 showed Jev said "search" for 18 of 21
+Auto sends, and the misses were the model not calling the offered tool, mostly
+Brave and Exa. So a `forced` message, and a `searched` message whose highest
+score is at or above `JEV_AUTO_WEB_SEARCH.forceAtOrAbove` (0.6), set
+`forceSearch`. The send then wraps the tool loop's `prepareStep` with
+`withForcedFirstSearchStep` (`server/utils/ai/tool-loop.ts`): step 0 gets
+`toolChoice` on the search tool and every later step is the base step, so the
+model reads the results and answers. Only follow-up function tools that run
+in the loop are forced (`findForceableSearchToolName`: `web_search_brave`,
+`web_search_exa`, DeepSeek's `web_search`); provider-native
+`web_search_preview` runs inside one provider step and is not forced. Nothing
+is forced for a direct or gateway Anthropic model (a forced tool clashes with
+extended thinking), when the step leaves the tool out of `activeTools`, or on
+an approval resume. Every `forceSearch` send also gets
+`AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION` ("This message needs a web
+search...") in its instructions, which is all a native tool or an Anthropic
+model gets. A middle score (0.2 to 0.6) only offers the tool, as before; a
+fallback or a reused decision is never forced. `attributes.autoWebSearchForce`
+logs the forced tool (`none` when only the instruction applied), and
+`autoWebSearchJev.counts.forcedSearch` counts Jev-confident sends.
+
 **Logging.** `attributes.autoWebSearchJev` via `recordJevRoleLog`: `status`,
 `calls`, `questions`, `inputTokens`, `latencyMs`, `scores` (the rounded
 probabilities, `w1` to `w4` in that order) and `counts` keyed by outcome plus `reused`. No text.

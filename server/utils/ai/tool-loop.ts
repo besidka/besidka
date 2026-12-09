@@ -329,6 +329,74 @@ export function resolveToolLoop(
   }
 }
 
+const FORCEABLE_SEARCH_TOOL_NAMES = [
+  'web_search_brave',
+  'web_search_exa',
+  'web_search',
+] as const
+
+/**
+ * The search tool an Auto web search send may force on its first step
+ * (BES-549): Brave, Exa or DeepSeek's `web_search`, the follow-up function
+ * tools that run inside the tool loop, so the model answers on a later
+ * step. Provider-native search tools (`web_search_preview`) are not here:
+ * they run inside one provider step and some providers cannot force them.
+ */
+export function findForceableSearchToolName(
+  tools: FormattedTools['tools'],
+): string | undefined {
+  if (!tools) {
+    return undefined
+  }
+
+  return FORCEABLE_SEARCH_TOOL_NAMES.find((toolName) => {
+    return toolRequiresFollowUpTurn(tools[toolName])
+  })
+}
+
+/**
+ * Makes the first step of the tool loop call `toolName`, for an Auto web
+ * search send that TypeSafe AI is confident needs a search (BES-549). Only
+ * step 0 is forced: later steps keep the base preparation, so the model
+ * reads the results and answers. Nothing is forced for a direct or gateway
+ * Anthropic model, whose API refuses a forced tool with extended thinking,
+ * or when the base step leaves the tool out of `activeTools`.
+ */
+export function withForcedFirstSearchStep(input: {
+  base?: PrepareStepFunction<ToolSet>
+  toolName: string
+}): PrepareStepFunction<ToolSet> {
+  return async (options) => {
+    const prepared = input.base ? await input.base(options) : undefined
+
+    if (options.stepNumber !== 0) {
+      return prepared
+    }
+
+    const { model } = options
+    const isAnthropic = typeof model === 'string'
+      ? isAnthropicGatewayModelId(model)
+      : model.provider.startsWith('anthropic')
+        || isAnthropicGatewayModelId(model.modelId)
+
+    if (isAnthropic) {
+      return prepared
+    }
+
+    if (
+      prepared?.activeTools
+      && !prepared.activeTools.includes(input.toolName)
+    ) {
+      return prepared
+    }
+
+    return {
+      ...prepared,
+      toolChoice: { type: 'tool' as const, toolName: input.toolName },
+    }
+  }
+}
+
 export function resolveToolLoopOptions(
   tools: FormattedTools['tools'],
   budget?: ToolLoopBudget,
