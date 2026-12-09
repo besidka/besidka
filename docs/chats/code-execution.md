@@ -29,6 +29,103 @@ active for the user. The flag must stay at `internal` until the owner decides
 whether the Terms mirror the provider rules on malware, DoS and critical
 infrastructure (pre-check D-10, `docs/legal/prechecks/documents.md`).
 
+## Run code on request (BES-527)
+
+The composer row stays off by default, so a task that needs Run code (edit an
+attached spreadsheet, exact math, a chart) used to fail until the user found
+the toggle. Now the model can ask for it with `request_run_code`
+(`server/utils/code-execution/run-code-request.ts`). New simple PDF, DOCX,
+PPTX and XLSX files still go through `create_document`; the tool description
+says so. Editing a file the user attached (add a column, fix values, give it
+back) always goes through Run code, in any format, and the description tells
+the model never to rebuild it with `create_document` and never to claim it
+saved or edited a file no tool made: on a preview, Claude Haiku answered a
+CSV edit in text and said it had saved the file.
+
+When it is offered (`canOfferRunCodeRequest`): `code-execution` is active for
+the user (flag plus Labs opt-in) and `tool-approvals` is active, the model is
+a direct Anthropic, OpenAI or Google model whose catalog lists
+`code_execution`, it is not Gemini 2.5 (Run code there takes no other tools),
+the user did not turn Run code on for this message, the chat holds no Google
+tool content (which keeps Run code off anyway), and the user's mode is not
+Off. Nothing else changes in a send that does not offer it.
+
+The call never starts a sandbox. It only records the user's yes; Run code
+starts in the continuation, with the same gate as a send where the user
+turned it on:
+
+| Mode (`besidka_tool_permissions` row `request_run_code`) | What happens |
+|---|---|
+| Ask first (`ask`, default, no row) | Approval card (policy rule 16, `always-ask`, Allow once or Always allow). The card shows the model's reason and the provider's cost note (`shared/utils/code-execution-notes.ts`, the same text as the composer), so it replaces the composer's first-use confirmation. Approving resumes the reply with `code_execution` added to the turn's tools (`prepareToolApprovalContinuation`) and with input files on for that resume, so the attachments of the message reach the sandbox. |
+| Automatic (`allow`; Always allow on the card, or Labs) | The call runs without a card and is marked "Ran without asking". The send stops after that step (`hasToolCall`), answers `status: 'on'` and ends with a `data-tool-budget` part of reason `run-code`. The client continues the reply as an ordinary round (`{ continue }`). Every continuation of that reply adds `code_execution` when the reply holds a request that answered `on` (`hasTurnedOnRunCode`), so Run code stays on for that reply only; the stored user message keeps the tools the user chose, so a regenerate, an edit or a resend starts with Run code off. Like every round, it waits while the tab is hidden. |
+| Off (`blocked`) | The tool is not offered. |
+
+The mode is set in Labs under Run code (`GET` and `PUT
+/api/v1/code-execution/run-code-permission`, both behind `code-execution` and
+`tool-approvals`, writes limited to 30 a minute and fail closed). It lives in
+`besidka_tool_permissions` with no migration: the account purge already deletes
+the table, and a D1 restore resets "allow" to "ask" like every other row
+(`docs/d1-restore-reconciliation.md`). The send logs
+`attributes.runCodeRequest` (`offered`, `mode`, `resume`).
+
+Labs names the modes Off, Ask first and Automatic
+(`RUN_CODE_REQUEST_MODE_LABELS`, passed to the shared mode control as
+`modeLabels`); the stored values stay `blocked`, `ask` and `allow`. The
+approval card keeps its Always allow button, which sets Automatic.
+
+### Why Automatic and not a pre-send classifier
+
+Owner question of 2026-12-06: should Run code get an Auto mode like Auto web
+search (rules plus the TypeSafe AI J1 question before the send)? No. Automatic
+already declares Run code only after the model asks, so a message that does
+not need it pays only for the `request_run_code` definition (about 150 input
+tokens a step) and starts no container. A classifier would declare
+`code_execution` up front on every hit, and each false positive costs:
+
+- Anthropic bills container time for attached files even when the tool is
+  never called (files are preloaded), with a 5-minute minimum, beyond the
+  monthly free hours (checked 2026-12-06 on the code execution tool page);
+- OpenAI creates an `auto` container with the request that declares the tool
+  (a session is $0.03 per 20 minutes, 5-minute minimum); whether a declared
+  but unused tool creates one is not documented, so count it as billed;
+- on direct Anthropic, a declared provider tool withholds every Google tool
+  for that send (`provider_tool_not_removable`, `docs/google.md` 5.2).
+
+Gemini charges nothing beyond tokens. Web search has none of these costs,
+which is why its Auto mode can guess up front.
+
+### Google tools and Run code together
+
+- Before the request, nothing is withheld: `request_run_code` is a function
+  tool, not a provider tool.
+- Once a Google tool returned content into the chat or the send
+  (`chatHoldsGoogleToolContent`, `googleToolContent`), Run code stays off
+  (BES-519). The tool is then not offered at all, and a call later in the same
+  send is denied in every mode (policy rule 16, denial `google-run-code`)
+  instead of showing a card that could not turn anything on.
+- The call itself also checks when it runs (`isUnavailable`): Google content in
+  the chat or the send, or an approval resume whose gate came out off (the user
+  left the Labs opt-in while the card waited), returns `status: 'unavailable'`
+  and turns nothing on, so the model is never told Run code is on when it is
+  not.
+- On direct Anthropic the Run code round withholds Google tools
+  (`provider_tool_not_removable`), so "read from Drive, then compute" and
+  "compute, then save to Drive" cannot happen in one reply there; OpenAI and
+  Gemini drop Run code from the steps after a Google read instead. The next
+  message can do the other half.
+- Memory tools are Besidka function tools and are not affected; the request's
+  result carries no outside text, so it does not set the memory write lock.
+
+### Not in this version
+
+- The model cannot name files from earlier messages to send to the sandbox;
+  only the attachments of the current message go, as when the user turns Run
+  code on.
+- The request is offered only on the first request of a message, never in an
+  approval resume or a later round, so a model that finds it needs code after
+  a connector result in round 2 cannot ask. This also keeps it clear of the
+  10-round limit.
+
 ## Send path
 
 | Step | Code |
@@ -264,3 +361,11 @@ forwarded container id on later steps (a spec runs a two-step `streamText`).
 - Container CSV files are stored as produced; the CSV formula-injection
   residual of `docs/legal/prechecks/documents.md` (item 5) applies when a user
   opens one in a spreadsheet.
+- Automatic Run code next to an approval: when the model turns Run code on
+  under Automatic and, in the same step, another tool waits for the user's
+  approval, the continuation after that approval keeps Run code on
+  (`hasTurnedOnRunCode`) but is not a `runCode` resume, so `filesActive`
+  stays false and the message's attachments do not reach the sandbox. The
+  model can ask again, or the user can resend with Run code on. Rare; left
+  as is because sending files on every later continuation would upload them
+  twice after a run-code round.

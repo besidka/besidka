@@ -58,6 +58,7 @@ export const TOOL_APPROVAL_DENIAL_REASONS = [
   'over-cap',
   'invalid-input',
   'google-data',
+  'google-run-code',
 ] as const
 
 export type ToolFamily = typeof TOOL_FAMILIES[number]

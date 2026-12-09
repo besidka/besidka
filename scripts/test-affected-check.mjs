@@ -3000,6 +3000,22 @@ export function getAffectedTests(changedFiles) {
     ...SPACER_SUITES,
   ]
 
+  const runCodeRequestTests = [
+    'tests/unit/utils/code-execution/run-code-request.spec.ts',
+    'tests/integration/api/run-code-permission.spec.ts',
+    'tests/unit/components/Profile/CodeExecution/RunCodePermission.spec.ts',
+    'tests/unit/pages/profile/labs.spec.ts',
+    'tests/unit/utils/tool-approval-step.spec.ts',
+    'tests/unit/utils/reasoning.spec.ts',
+    'tests/unit/utils/reasoning-step-icons.spec.ts',
+    'tests/unit/server/utils/tool-approval/policy.spec.ts',
+    'tests/unit/server/utils/tool-approval/send.spec.ts',
+    'tests/unit/server/utils/tool-approval/continuation.spec.ts',
+    'tests/integration/api/chats-tool-approval-continuation.spec.ts',
+    'tests/integration/api/chats-code-execution.spec.ts',
+    'tests/unit/components/Chat/Reasoning/ApprovalStep.spec.ts',
+  ]
+
   const codeExecutionServerTests = [
     'tests/unit/utils/code-execution/compact.spec.ts',
     'tests/unit/utils/code-execution/container-files.spec.ts',
@@ -4272,7 +4288,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/Chat\/CodeExecution\/.*\.vue|app\/components\/Chat\/Reasoning\/CodeStep\.vue|app\/utils\/(code-execution-ui|code-step-title)\.ts|shared\/utils\/code-execution\.ts)$/,
+        /^(app\/components\/Chat\/CodeExecution\/.*\.vue|app\/components\/Chat\/Reasoning\/CodeStep\.vue|app\/utils\/(code-execution-ui|code-step-title)\.ts|shared\/utils\/code-execution(-notes)?\.ts)$/,
       tests: [...codeExecutionTests, ...chatInputToolsTests],
     },
     {
@@ -4284,6 +4300,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(server\/utils\/code-execution\/.*\.ts|server\/utils\/ai\/code-execution-cost\.ts|server\/utils\/providers\/(anthropic|openai|google)\.ts|server\/utils\/chats\/request-schema\.ts|providers\/(anthropic|openai|google)\.ts|shared\/utils\/code-execution\.ts|nuxt\.config\.ts|wrangler\.jsonc)$/,
       tests: codeExecutionServerTests,
+    },
+    {
+      pattern:
+        /^(shared\/utils\/(run-code-request|code-execution-notes|tool-rounds)\.ts|server\/utils\/code-execution\/(run-code-request|run-code-permission-route)\.ts|server\/api\/v1\/code-execution\/.*\.ts|server\/utils\/tool-approval\/(policy|send|continuation)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/components\/Profile\/CodeExecution\/.*\.vue|app\/pages\/profile\/labs\.vue|app\/utils\/(tool-approval-step|reasoning|reasoning-step-icons|code-execution-ui)\.ts)$/,
+      tests: runCodeRequestTests,
     },
     {
       pattern: /^server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts$/,
@@ -4800,6 +4821,20 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(shared\/utils\/(google-drive-tools|google-drive)\.ts|server\/utils\/google\/(drive-tools|drive-picked|drive-save|drive-convert-check|drive-upload|drive-import|tool-output|tool-client|drive|http|route|access-ended|send-flag)\.ts|shared\/utils\/google-tool-approvals\.ts|server\/api\/v1\/google\/drive\/saved-files\/.*\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools|send|round-state)\.ts|app\/utils\/tool-approval-step\.ts|app\/components\/Chat\/Reasoning\/ApprovalStep\.vue|app\/components\/ChatInput\/ToolsMenu\/Content\.vue|app\/composables\/auth\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/composables\/google-drive-save\.ts|app\/utils\/(google-step|reasoning|reasoning-step-icons)\.ts|app\/types\/(google-step|reasoning-step)\.d\.ts|app\/components\/Chat\/(SaveToGoogleDrive|Files|Document|GeneratedImage|Reasoning)\.vue|app\/components\/Chat\/Reasoning\/(GoogleStep|Step)\.vue|app\/pages\/chats\/\[slug\]\.vue)$/,
       tests: googleDriveToolsTests,
+    },
+    {
+      pattern:
+        /^(shared\/utils\/(google-docs-edit|google-tool-approvals|google-tool-catalog|features\/registry)\.ts|server\/utils\/google\/(docs-edit|docs-edit-plan|docs-tools|drive-tools|drive-save|http|tokens)\.ts|server\/utils\/tool-approval\/(google-send-candidates|google-send-tools)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/components\/Chat\/Reasoning\/(ApprovalStep|ApprovalDetails|DocsChange)\.vue)$/,
+      tests: [
+        'tests/unit/server/utils/google/docs-edit-plan.spec.ts',
+        'tests/unit/server/utils/google/docs-edit.spec.ts',
+        'tests/unit/utils/google-docs-edit.spec.ts',
+        'tests/unit/components/Chat/Reasoning/DocsChange.spec.ts',
+        'tests/unit/server/utils/google/drive-write-boundary.spec.ts',
+        'tests/unit/server/utils/google/tool-permissions.spec.ts',
+        ...googleDriveToolsTests,
+        ...googleDriveWriteTests,
+      ],
     },
     {
       pattern:

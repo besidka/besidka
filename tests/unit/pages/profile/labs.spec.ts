@@ -42,6 +42,9 @@ mockNuxtImport('useSidePanel', () => {
 mockNuxtImport('useFeatures', () => {
   return () => ({ refreshFeatures: mocks.refreshFeatures })
 })
+mockNuxtImport('useLazyFetch', () => {
+  return () => ({ data: ref(null) })
+})
 mockNuxtImport('useUserKeys', () => {
   return () => ({ keyStatusForProvider: mocks.keyStatus })
 })
@@ -753,6 +756,58 @@ describe('profile labs page', () => {
 
     expect(tabs).toHaveLength(7)
     expect(tabs.at(-1)?.text()).toBe('Labs')
+  })
+
+  describe('Run code setting', () => {
+    const codeExecution = createFeature({
+      key: 'code-execution',
+      title: 'Run code',
+      description: 'Let the model run code in the provider sandbox.',
+      spend: 'foreground',
+      optIn: 'required',
+      optedIn: true,
+      active: true,
+    })
+    const settingRow = '[data-testid="labs-run-code-permission-row"]'
+
+    it('shows the setting in its own row below Run code', async () => {
+      connectorsActive.value = true
+
+      const wrapper = await mountPage({ features: [codeExecution] })
+      const rows = wrapper.findAll('li')
+
+      expect(rows.map(row => row.attributes('data-testid'))).toEqual([
+        'labs-row-code-execution',
+        'labs-run-code-permission-row',
+      ])
+    })
+
+    it('waits for the saved opt-in before it shows the setting', async () => {
+      connectorsActive.value = true
+      mocks.fetch.mockReturnValue(new Promise(() => {}))
+
+      const wrapper = await mountPage({
+        features: [createFeature({
+          ...codeExecution,
+          optedIn: false,
+          active: false,
+        })],
+      })
+
+      expect(wrapper.find(settingRow).exists()).toBe(false)
+
+      await wrapper.get('[data-testid="labs-toggle-code-execution"]')
+        .trigger('change')
+      await flushPromises()
+
+      expect(wrapper.find(settingRow).exists()).toBe(false)
+    })
+
+    it('hides the setting without tool approvals', async () => {
+      const wrapper = await mountPage({ features: [codeExecution] })
+
+      expect(wrapper.find(settingRow).exists()).toBe(false)
+    })
   })
 
   describe('Besidka tools', () => {

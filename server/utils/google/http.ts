@@ -10,15 +10,17 @@ export const GOOGLE_DOWNLOAD_TIMEOUT_MS = 60_000
  * `accounts.google.com` is opened by the browser, never fetched here, so it
  * is not listed. `www.googleapis.com` is the Drive API (metadata, export,
  * media download and search) and the Calendar API (`/calendar/v3/`);
- * `gmail.googleapis.com` is the Gmail API and `sheets.googleapis.com` the
- * Sheets API. A download redirect may stay on any of these hosts, so the
- * Sheets host is also a permitted redirect target.
+ * `gmail.googleapis.com` is the Gmail API, `sheets.googleapis.com` the
+ * Sheets API and `docs.googleapis.com` the Docs API (in-place edits of a
+ * picked Google Doc). A download redirect may stay on any of these hosts,
+ * so the Sheets host is also a permitted redirect target.
  */
 export const GOOGLE_FETCH_HOSTS: ReadonlySet<string> = new Set([
   'oauth2.googleapis.com',
   'www.googleapis.com',
   'gmail.googleapis.com',
   'sheets.googleapis.com',
+  'docs.googleapis.com',
 ])
 
 const FIRST_REDIRECT_STATUS = 300

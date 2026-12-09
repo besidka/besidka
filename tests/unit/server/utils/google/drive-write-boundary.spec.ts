@@ -56,8 +56,9 @@ describe('the Drive write boundary', () => {
     expect(source).not.toMatch(/'DELETE'|'PUT'/)
   })
 
-  it('sends PATCH from the Drive write module only, and no DELETE or PUT '
-    + 'from anywhere in the server', () => {
+  it('sends PATCH from the Drive write module and the in-place Docs '
+    + 'replace (BES-538) only, and no DELETE or PUT from anywhere in the '
+    + 'server', () => {
     const serverFiles = sourceFilesUnder('server')
     const patchers = serverFiles
       .filter((path) => {
@@ -69,6 +70,7 @@ describe('the Drive write boundary', () => {
       .sort()
 
     expect(patchers).toEqual([
+      'server/utils/google/docs-edit.ts',
       'server/utils/google/drive-write-api.ts',
       'server/utils/google/http.ts',
     ])
@@ -87,7 +89,7 @@ describe('the Drive write boundary', () => {
   })
 
   it('finds no PATCH to a Google host, raw fetch included, outside the '
-    + 'Drive write module and the client type', () => {
+    + 'Drive write module, the in-place Docs replace and the client type', () => {
     const files = [
       ...sourceFilesUnder('server'),
       ...sourceFilesUnder('app'),
@@ -103,6 +105,7 @@ describe('the Drive write boundary', () => {
       .sort()
 
     expect(patchersToGoogle).toEqual([
+      'server/utils/google/docs-edit.ts',
       'server/utils/google/drive-write-api.ts',
       'server/utils/google/http.ts',
     ])
@@ -467,8 +470,8 @@ describe('the Drive write boundary', () => {
   })
 
   it('has no other file in the server, app or shared code that posts to '
-    + 'the Drive upload endpoint except the older Besidka save and this '
-    + 'module', () => {
+    + 'the Drive upload endpoint except the older Besidka save, this module '
+    + 'and the in-place Docs replace', () => {
     const files = [
       ...sourceFilesUnder('server'),
       ...sourceFilesUnder('app'),
@@ -479,6 +482,7 @@ describe('the Drive write boundary', () => {
       .sort()
 
     expect(uploaders).toEqual([
+      'server/utils/google/docs-edit.ts',
       'server/utils/google/drive-upload.ts',
       'server/utils/google/drive-write-api.ts',
     ])

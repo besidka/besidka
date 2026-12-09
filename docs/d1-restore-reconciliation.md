@@ -58,7 +58,7 @@ command below is for the operator, preview first.
 | Connector credentials revoked in the window (`connector_credentials`) | Encrypted access and refresh tokens and header values return, usable again; the provider may or may not have revoked them | **High (a revoked credential works again)** | No |
 | `connector_tool_calls` audit rows | Rolled back, so the window's calls vanish from the audit trail; rows older than the retention that the sweep deleted return | Medium | Yes (the 90-day sweep) |
 | `mcp_registry_servers` | Rolled back to B | None | Yes (the next sync) |
-| Tool permissions set to Blocked in the window, or "Allow" set in the window to a Besidka tool or to `memory_write` (`besidka_tool_permissions`) | Rolled back: a Blocked tool is callable again (a Blocked memory tool is offered to the model again, with or without the `tool-approvals` flag), and rows are gone or back as they were at B | High (a switched-off or ask-first tool runs without a prompt) | No |
+| Tool permissions set to Blocked in the window, or "Allow" set in the window to a Besidka tool, to `memory_write` or to the Run code request (`request_run_code`) (`besidka_tool_permissions`) | Rolled back: a Blocked tool is callable again (a Blocked memory tool is offered to the model again, with or without the `tool-approvals` flag), and rows are gone or back as they were at B | High (a switched-off or ask-first tool runs without a prompt) | No |
 | "Always allow" grants (`connector_tool_settings.approval`, `approved_definition_hash`) and "Allow in this chat" grants (`connector_chat_settings.always_allow_tools`, `besidka_chat_settings.always_allow_tools`) revoked in the window | Return, with the hash they were given for | High (a revoked grant runs a tool without asking) | No |
 | `tool_approval_claims` and the `tool-approval:` KV records | Claims are rolled back while KV keeps its state, so a claim can be missing for a record that still exists, and an old approval can execute a second time | Medium | Yes (KV expires in 24 hours, claims are swept after 48) |
 | Google connections revoked or disconnected in the window (`google_connections`) | Encrypted access and refresh tokens return, usable again unless Google revoked them; a `revoked` or `needs_reauth` row can return as `active` | **High (a revoked Google authorization works again)** | No |
@@ -533,6 +533,16 @@ B. None has a foreign key, so nothing cascades. KV keeps its current state.
   no `tool_name` filter, so it covers the `memory_write` row. A `blocked`
   memory row stays Blocked, like any other. The account purge deletes them
   with the user's other rows (`purgeUserToolApprovals`).
+- **The Run code request mode is in the same table too.** The row
+  `request_run_code` holds the Labs mode Off, Ask first or Automatic
+  (`blocked`, `ask`, `allow`; no row is Ask first; see
+  `docs/chats/code-execution.md`, "Run code on request"). A restore can bring
+  back Automatic after the user chose Ask first or Off in the window, so the
+  model turns on a sandbox billed on the user's key without a card, or undo an
+  Off so the model asks again. Step 2b resets `allow` to `ask` (no
+  `tool_name` filter), which covers the first case; an Off set in the window
+  comes back as Ask first or Automatic as at B and is not detectable. The
+  account purge deletes it with the other rows.
 - **`tool-approval:` keys older than the restore point.** The pending
   records (`tool-approval:<approvalId>`), the turn records
   (`tool-approval:turn:<messagePublicId>`) and the result records

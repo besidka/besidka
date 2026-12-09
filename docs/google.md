@@ -7086,3 +7086,69 @@ is rewritten only when it is a string and `output` only when it is defined.
 The Google step in the chat shows only "failed" for a failed call and does
 not show the sentence; the sentence is for diagnosis in D1 and for the model
 when a paused reply resumes.
+
+## 23. Editing a picked Google Doc in place (BES-538, part 1)
+
+Two tools change the original of a Google Doc the user picked, on
+Besidka's client and its `drive.file` grant, so no new scope and no new
+verification. Both sit behind the internal flag `google.docs-edit` (admins
+only, a child of `google.drive`) until the Privacy Policy text and its
+banner notice are live.
+
+- `google__docs_edit` adds changes as **suggestions**
+  (`writeControl.writeMode: SUGGEST`). The model sends intents only:
+  `replace` (`find`, `replaceWith`, `all`), `insert_after` (`anchor`,
+  `text`) and `delete` (`find`), at most 20 per call, each quoted text
+  inside one paragraph. The server reads the live document
+  (`documents.get` with `includeTabsContent=true` and
+  `suggestionsViewMode=SUGGESTIONS_INLINE`, at most 2 MiB), finds each
+  quoted text and computes the UTF-16 ranges itself
+  (`server/utils/google/docs-edit-plan.ts`). Pending suggestions, smart
+  chips, images and other non-text elements are opaque: a quote never
+  matches or spans them. Curly quotes, no-break spaces and dashes match
+  their plain forms. A quote that is missing, appears more than once
+  without `all`, or overlaps another change is refused, and the refusal
+  names the change. Requests go from the end of the document to its start,
+  so none moves another. The batch carries `requiredRevisionId` from the
+  read; when the revision moved, the document is read and planned once
+  more, and a second move refuses with `changed`. The batch is atomic.
+- `google__docs_replace` is the fallback: it uploads Markdown over the Doc
+  with Drive `files.update` (`uploadType=media`, `text/markdown`), and
+  Drive converts it into the same Doc. Comments lose their anchors,
+  suggestions and smart chips are lost, and the old content stays in the
+  version history. The tool description tells the model to use it only
+  when the change cannot be written as quoted edits and to say what it
+  loses first; the card lists the losses and the full new content.
+
+Before every write, a live `files.get` check refuses anything that is not
+a Google Doc, not `ownedByMe: true`, not `shared: false`, on a shared drive,
+trashed or without `capabilities.canEdit`. Only an explicit value passes.
+The Drive id comes from the user's picked `files` row (`external_source =
+'google'`), never from the model.
+
+Both are writes (`isGoogleWriteToolName`) that ask every time: they are on
+Besidka's client and have no `ownClientScopes`, so
+`isGoogleToolAlwaysAllowable` is false on either client and Always allow is
+never offered (pre-check row 14). Neither returns document text
+(`returnsGoogleContent: false`). The approval card
+(`app/components/Chat/Reasoning/DocsChange.vue`) shows each change as old
+and new text, or the full new content with the loss list.
+
+`docs.googleapis.com` is in `GOOGLE_FETCH_HOSTS`. The Drive write boundary
+test lists `server/utils/google/docs-edit.ts` as the one other module that
+sends `PATCH` to Google and uploads to `/upload/drive`.
+
+What is stored: the approved input of either tool stays in
+`messages.parts` like any tool input, as for `gmail_create_draft`. For
+`docs_edit` that is the quoted text of each change (verbatim from the
+document) and the new text; for `docs_replace` the full new content. The
+result holds only references (Drive id, cleaned name, link) and a count.
+
+Not verified yet on a real account, check before opening the flag wider:
+in `SUGGEST` mode a `deleteContentRange` does not shift indices, so a
+replace (delete, then insert at the same `startIndex`) and the
+`updateParagraphStyle` after an insert under a heading must land where
+planned; `files.update` conversion of Markdown into a native Doc; whether a
+suggestion made through the API notifies anyone; and `SUGGEST` with
+comment-only access (part 2). Part 2 adds
+suggestions in shared docs.

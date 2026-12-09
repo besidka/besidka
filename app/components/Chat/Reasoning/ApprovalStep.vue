@@ -85,13 +85,18 @@
         :view="driveChange"
         class="mt-1.5"
       />
+      <ChatReasoningDocsChange
+        v-if="docsChange"
+        :view="docsChange"
+        class="mt-1.5"
+      />
       <details
         v-if="clippedPreview.text"
         class="mt-1 text-xs"
         data-testid="reasoning-approval-step-preview"
       >
         <summary class="min-h-6 cursor-pointer leading-6 text-base-content/60">
-          Text to save
+          {{ previewLabel }}
           <span
             v-if="clippedPreview.isClipped"
             class="ml-1"
@@ -245,6 +250,8 @@ import { readGmailDraftApprovalView } from '#shared/utils/google-gmail-draft-vie
 import type { GmailDraftApprovalView } from '#shared/utils/google-gmail-draft-view'
 import { GOOGLE_GMAIL_CREATE_DRAFT_TOOL_NAME } from '#shared/utils/google-gmail-tools'
 import { readDriveWriteApprovalView } from '#shared/utils/google-drive-write'
+import { readDocsApprovalView } from '#shared/utils/google-docs-edit'
+import type { GoogleDocsApprovalView } from '#shared/utils/google-docs-edit'
 import type { DriveWriteApprovalView } from '#shared/utils/google-drive-write'
 import { isGoogleWriteToolName } from '#shared/utils/google-tool-approvals'
 import type {
@@ -256,6 +263,7 @@ import {
   formatApprovalArguments,
   getApprovalButtons,
   getAlwaysAllowHint,
+  getApprovalPreviewLabel,
   isApprovalInputShortened,
   isMemoryAlwaysAllowToolName,
 } from '~/utils/tool-approval-step'
@@ -385,6 +393,10 @@ const driveChange = computed<DriveWriteApprovalView | null>(() => {
   )
 })
 
+const docsChange = computed<GoogleDocsApprovalView | null>(() => {
+  return readDocsApprovalView(props.model.toolName, props.model.input)
+})
+
 const approvalLinkLabel = computed<string>(() => {
   const link = props.model.link ?? ''
 
@@ -395,6 +407,10 @@ const approvalLinkLabel = computed<string>(() => {
 
 const isEnterApprovalBlocked = computed<boolean>(() => {
   return isGoogleWriteToolName(props.model.toolName)
+})
+
+const previewLabel = computed<string>(() => {
+  return getApprovalPreviewLabel(props.model.toolName)
 })
 
 const clippedPreview = computed(() => {
