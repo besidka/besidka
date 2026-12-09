@@ -54,14 +54,14 @@ describe('admin funnel page', () => {
       .toContain('provider-auth')
   })
 
-  it('asks for the 7-day window when that tab is picked', async () => {
+  it('asks for the 7-day window when that period is picked', async () => {
     mockFunnel({ days: 30, steps: [], failureReasons: [] })
 
     const wrapper = await mountSuspended(FunnelPage)
     const query = mocks.lazyFetch.mock.calls[0]?.[1]?.query
 
-    await wrapper.find('[data-testid="admin-funnel-window-7"]')
-      .trigger('click')
+    await wrapper.find('[data-testid="admin-funnel-window"] option[value="7"]')
+      .setSelected()
 
     expect(query.days.value).toBe(7)
     expect(wrapper.find('[data-testid="admin-funnel-reasons-empty"]').exists())

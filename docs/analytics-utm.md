@@ -143,7 +143,10 @@ Each activation event fires at most once per user. The ledger enforces it.
   the first reply records nothing. Tool execution errors are not send
   failures and do not count.
 - `key_check_failed` fires the first time a saved key is rejected by the
-  provider's free key check, with the reason in `detail`.
+  provider's free key check (`POST /api/v1/profiles/keys/check`, which the
+  key card calls after a save; `server/utils/keys/check.ts` lists the
+  endpoints), with the reason (`rejected` for 401, `forbidden` for 403) in
+  `detail`. The key itself is never logged.
 - Attribution for activation events comes from `user_attribution`, read by
   user id. A user without a row reports `none`.
 - No call in this path can fail a sign-up, a key save or a chat. Each one is

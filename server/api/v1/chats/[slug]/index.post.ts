@@ -6982,7 +6982,10 @@ function emitChatErrorLog(input: {
     path: getRequestURL(input.event).pathname,
   })
 
-  if (input.stage === 'tool') {
+  if (
+    input.stage === 'tool'
+    || input.stage === 'persist-assistant-message'
+  ) {
     return
   }
 

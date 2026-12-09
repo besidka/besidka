@@ -1,24 +1,21 @@
 <template>
   <div class="grid gap-6">
-    <div
-      role="tablist"
-      aria-label="Period"
-      class="tabs tabs-box tabs-sm flex-nowrap sm:max-w-xs"
-    >
-      <button
-        v-for="option in windowOptions"
-        :key="option.days"
-        type="button"
-        role="tab"
-        class="tab grow"
-        :class="{ 'tab-active': days === option.days }"
-        :aria-selected="days === option.days"
-        :data-testid="`admin-funnel-window-${option.days}`"
-        @click="days = option.days"
+    <label class="grid gap-1 sm:max-w-xs">
+      <span class="text-sm font-medium">Period</span>
+      <select
+        v-model="days"
+        class="select w-full"
+        data-testid="admin-funnel-window"
       >
-        {{ option.label }}
-      </button>
-    </div>
+        <option
+          v-for="option in windowOptions"
+          :key="option.days"
+          :value="option.days"
+        >
+          {{ option.label }}
+        </option>
+      </select>
+    </label>
     <div
       v-if="status === 'pending' && !data"
       class="grid gap-2"
@@ -45,18 +42,19 @@
       />
     </div>
     <template v-else>
-      <section class="grid gap-3">
-        <h2 class="text-lg font-semibold">
-          New users
-        </h2>
+      <section
+        class="bubble rounded-box grid gap-4 p-6"
+        data-testid="admin-funnel"
+      >
+        <h2 class="text-lg font-bold">New users</h2>
         <ul
-          class="grid gap-3"
+          class="grid gap-4"
           data-testid="admin-funnel-steps"
         >
           <li
             v-for="step in funnelSteps"
             :key="step.id"
-            class="bubble rounded-box grid gap-2 p-4"
+            class="grid gap-2"
             :data-testid="`admin-funnel-step-${step.id}`"
           >
             <div class="flex items-center gap-2 text-sm">
@@ -88,8 +86,11 @@
           checks are recorded from December 9, 2026.
         </p>
       </section>
-      <section class="grid gap-3">
-        <h2 class="text-lg font-semibold">
+      <section
+        class="bubble rounded-box grid gap-4 p-6"
+        data-testid="admin-funnel-failures"
+      >
+        <h2 class="text-lg font-bold">
           Why first sends and key checks failed
         </h2>
         <p
