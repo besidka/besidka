@@ -13,6 +13,14 @@ export const AUTO_WEB_SEARCH_OUTCOMES = [
 
 export type AutoWebSearchOutcome = typeof AUTO_WEB_SEARCH_OUTCOMES[number]
 
+export const AUTO_WEB_SEARCH_FEEDBACK_VERDICTS = [
+  'should-search',
+  'fine',
+] as const
+
+export type AutoWebSearchFeedbackVerdict
+  = typeof AUTO_WEB_SEARCH_FEEDBACK_VERDICTS[number]
+
 export const AUTO_WEB_SEARCH_PREFERENCE_KEY = 'settings_web_search_auto'
 
 export const AUTO_WEB_SEARCH_PREFERENCE_ON = 'on'

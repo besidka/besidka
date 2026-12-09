@@ -328,6 +328,13 @@ const featureList = [
     optIn: 'required',
     available: true,
   }),
+  releasedFeature({
+    key: 'auto-web-search.feedback',
+    title: 'Auto web search feedback',
+    description: 'Ask "Was skipping the search right?" under replies where Auto '
+      + 'web search did not search, and keep the answers.',
+    available: true,
+  }),
   internalFeature({
     key: 'ui.side-panel-demo',
     title: 'Side panel demo',

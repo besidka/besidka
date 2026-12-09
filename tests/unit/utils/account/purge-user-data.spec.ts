@@ -218,7 +218,7 @@ describe('purgeUserData', () => {
     expect(storage.list).toHaveBeenCalledTimes(1)
     expect(mocks.invalidateFileCache).toHaveBeenCalledTimes(3)
     expect(mocks.invalidateStorageCache).toHaveBeenCalledWith(1, logger)
-    expect(db.delete).toHaveBeenCalledTimes(4)
+    expect(db.delete).toHaveBeenCalledTimes(5)
     expect(result).toEqual({
       memoryEntriesDeleted: 3,
       memoryBackfillJobsDeleted: 1,

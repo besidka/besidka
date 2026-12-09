@@ -770,6 +770,10 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/chats-new-auto-web-search.spec.ts',
     'tests/unit/composables/auto-web-search.spec.ts',
     'tests/unit/components/Chat/AutoWebSearchChip.spec.ts',
+    'tests/unit/components/Chat/AutoWebSearchChip.feedback.spec.ts',
+    'tests/unit/server/api/v1/chats/auto-web-search-feedback.spec.ts',
+    'tests/unit/utils/chats/auto-web-search-feedback.spec.ts',
+    'tests/unit/utils/chats/auto-web-search-feedback-stats.spec.ts',
     'tests/unit/utils/auto-web-search.spec.ts',
     'tests/unit/components/ChatInput/ToolsMenu/WebSearchSection.spec.ts',
     'tests/unit/utils/chat-input-tiles.spec.ts',
@@ -1983,6 +1987,7 @@ export function getAffectedTests(changedFiles) {
   ]
 
   const toolPermissionsUiTests = [
+    'tests/unit/components/Profile/ChatTools/Permissions.spec.ts',
     'tests/unit/components/ui/ToolPermissions.spec.ts',
     'tests/unit/components/ui/ToolPermissions/ModeControl.spec.ts',
     'tests/unit/utils/tool-permissions.spec.ts',
@@ -4134,6 +4139,18 @@ export function getAffectedTests(changedFiles) {
       tests: autoWebSearchTests,
     },
     {
+      pattern: /^(server\/utils\/chats\/auto-web-search-feedback(-stats)?\.ts|server\/db\/schemas\/auto-web-search-feedback\.ts|server\/api\/v1\/chats\/\[slug\]\/auto-web-search-feedback\/index\.(get|post)\.ts|server\/api\/v1\/admin\/auto-web-search\/index\.get\.ts|app\/composables\/auto-web-search-feedback\.ts|app\/pages\/admin\/auto-web-search\.vue)$/,
+      tests: autoWebSearchTests,
+    },
+    {
+      pattern: /^(app\/components\/Chat\/AutoWebSearchChip\.vue|app\/composables\/auto-web-search-feedback\.ts)$/,
+      tests: [
+        'tests/e2e/chat/scroll-spacer.spec.ts',
+        'tests/e2e/chat/composer-overlays-spacer.spec.ts',
+        'tests/unit/composables/chat-scroll-spacer.spec.ts',
+      ],
+    },
+    {
       pattern: /^(app\/composables\/typesafe-roles\.ts|app\/utils\/typesafe-roles\.ts|app\/components\/Profile\/Keys\/(TypesafeChecks|MemoryChecksInfo)\.vue|app\/components\/Profile\/Memory\/ExtraChecks\.vue)$/,
       tests: typesafeRolesUiTests,
     },
@@ -4864,6 +4881,18 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(app\/components\/ui\/ToolPermissions(\.vue|\/.*\.vue)|app\/utils\/(tool-permissions|besidka-tool-permissions)\.ts|app\/components\/Profile\/(BesidkaTools|Connectors)\/.*\.vue|shared\/utils\/besidka-tool-permissions\.ts)$/,
       tests: toolPermissionsUiTests,
+    },
+    {
+      pattern:
+        /^(app\/components\/Profile\/ChatTools\/.*\.vue|app\/composables\/(run-code-permission|chat-tool-permissions-panel)\.ts|app\/utils\/chat-tool-permissions\.ts)$/,
+      tests: [
+        'tests/unit/components/Profile/ChatTools/Permissions.spec.ts',
+        'tests/unit/components/Profile/CodeExecution/RunCodePermission.spec.ts',
+        'tests/unit/components/Profile/Memory/ToolPermissions.spec.ts',
+        'tests/unit/components/QuickSettings/Modal.spec.ts',
+        'tests/unit/components/Search/Modal.spec.ts',
+        'tests/unit/pages/profile/labs.spec.ts',
+      ],
     },
     {
       pattern:

@@ -944,6 +944,22 @@ describe('resolveToolApproval rules', () => {
       expect(decision.rememberOptions).toEqual(['once', 'always'])
     })
 
+    it('asks memory_write when only the memory write lock is set', () => {
+      const decision = decide(memoryWriteTool(), {
+        hasUntrustedMemoryLock: true,
+      })
+
+      expect(decision.rule).toBe(2)
+      expect(decision.reason).toBe('untrusted-output')
+      expect(decision.rememberOptions).toEqual(['once', 'always'])
+      expect(decide(memoryWriteTool(), {
+        hasUntrustedMemoryLock: true,
+        permissionMode: 'allow',
+      }).rule).toBe(12)
+      expect(decide(nativeTool(), { hasUntrustedMemoryLock: true }).rule)
+        .toBe(8)
+    })
+
     it('lets memory_write through on a clean send under both modes', () => {
       expect(decide(memoryWriteTool()).rule).toBe(8)
       expect(decide(memoryWriteTool(), { permissionMode: 'allow' }).rule)

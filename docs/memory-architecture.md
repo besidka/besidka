@@ -2431,9 +2431,60 @@ a search signal the chip says only "Auto: search allowed"
 (`true`, `false` or `unknown`). A turn whose usage capture failed has no
 chip. For a reused decision the chip follows the same rule.
 
+**Forcing the search (BES-549, owner decision 2026-12-09).** Production
+logs from 2026-11-09 to 2026-12-09 showed Jev said "search" for 18 of 21
+Auto sends, and the misses were the model not calling the offered tool, mostly
+Brave and Exa. So a `forced` message, and a `searched` message whose highest
+score is at or above `JEV_AUTO_WEB_SEARCH.forceAtOrAbove` (0.6), set
+`forceSearch`. The send then wraps the tool loop's `prepareStep` with
+`withForcedFirstSearchStep` (`server/utils/ai/tool-loop.ts`): step 0 gets
+`toolChoice` on the search tool and every later step is the base step, so the
+model reads the results and answers. Only follow-up function tools that run
+in the loop are forced (`findForceableSearchToolName`: `web_search_brave`,
+`web_search_exa`, DeepSeek's `web_search`); provider-native
+`web_search_preview` runs inside one provider step and is not forced. Nothing
+is forced for a direct or gateway Anthropic model (a forced tool clashes with
+extended thinking), for Qwen, Kimi (Moonshot AI) or DeepSeek, direct or
+through a gateway, while the model thinks (reasoning on or
+`reasoningAlwaysOn`: Qwen then accepts only `auto` or `none` for
+`tool_choice`, Kimi answers 400 to a named function, DeepSeek is
+unverified), when the step leaves the tool out of `activeTools`, or on an
+approval resume. Every `forceSearch` send also gets
+`AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION` ("This message needs a web
+search...") in its instructions, which is all a native tool or an Anthropic
+model gets. A middle score (0.2 to 0.6) only offers the tool, as before; a
+fallback or a reused decision is never forced. `attributes.autoWebSearchForce`
+logs the forced tool (`none` when only the instruction applied), and
+`autoWebSearchJev.counts.forcedSearch` counts Jev-confident sends.
+
+**Feedback (BES-548).** Behind the released flag
+`auto-web-search.feedback`, on for every account and kept as a kill switch
+(the chip hides the question and both routes answer 404 while it is off).
+The Privacy Policy names this data under "Feedback on Auto web search"
+(owner approved, 2026-12-09, no notice).
+Under a chip whose search did not run
+(`data-searched="false"`: "no web search needed" or "search allowed, not
+used"), the owner sees "Was skipping the search right?" with a thumbs up
+(`fine`: Auto made the right call) and down (`should-search`), BES-557;
+clicking the chosen one again removes the
+answer (`useAutoWebSearchFeedback`, one load per chat). `POST /api/v1/chats/
+:slug/auto-web-search-feedback` `{ messageId, verdict | null }` builds the
+row on the server from the reply's stored usage (`outcome`, whether a search
+ran, `usage.autoWebSearchScore` (the highest Jev score, stored since
+BES-549), provider, model, search provider); `GET` returns the chat's answers.
+Table `auto_web_search_feedback`, one row per user and reply, no text, no FK
+(purged with the account and the chat). The admin page `/admin/auto-web-search`
+(`GET /api/v1/admin/auto-web-search?days=30`) shows totals, the miss rate by
+decision and by model, answers per day and the latest 50 with a chat link.
+
 **Logging.** `attributes.autoWebSearchJev` via `recordJevRoleLog`: `status`,
 `calls`, `questions`, `inputTokens`, `latencyMs`, `scores` (the rounded
 probabilities, `w1` to `w4` in that order) and `counts` keyed by outcome plus `reused`. No text.
+`attributes.autoWebSearchResult` (BES-548), set once the reply is saved:
+`outcome`, `searched` (`true`, `false`, or `unknown` where the provider hides
+its search), `provider`, `model` and `searchProvider` (`brave`, `exa` or
+`native`). `searched: false` with `searched` or `forced` is a search the model
+was offered and did not use. No text.
 
 **J6 seam.** `server/utils/jev/send-path.ts` holds the shared send-path
 pieces: `readSendPathTurns`, `buildSendPathJevState` and

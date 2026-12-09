@@ -222,10 +222,12 @@ import {
   isPersistedImageGenerationFailureText,
 } from '~~/server/utils/ai/image-generation-errors'
 import {
+  findForceableSearchToolName,
   isConnectorToolName,
   resolveToolLoop,
   TOOL_LOOP_CONTINUATION_TIMEOUT_MS,
   toolRequiresFollowUpTurn,
+  withForcedFirstSearchStep,
 } from '~~/server/utils/ai/tool-loop'
 import { buildChatInstructions } from '~~/server/utils/ai/chat-instructions'
 import { buildCurrentDateInstruction } from '~~/server/utils/ai/current-date-instruction'
@@ -327,6 +329,7 @@ import type { AutoWebSearchOutcome } from '#shared/utils/auto-web-search'
 import { JEV_AUTO_WEB_SEARCH } from '#shared/utils/jev-policy'
 import {
   collectAutoWebSearchCandidateTools,
+  buildAutoWebSearchResultLog,
   hasFirstMessageAutoWebSearchDecision,
   recordFirstMessageAutoWebSearchDecision,
   startAutoWebSearch,
@@ -1148,6 +1151,7 @@ export default defineEventHandler(async (event) => {
       resolution: Promise.resolve({
         tools: withoutWebSearchForGoogleData(defaultTools, true),
         outcome: null,
+        forceSearch: false,
       }),
     }
     : await startAutoWebSearch({
@@ -1477,6 +1481,15 @@ export default defineEventHandler(async (event) => {
   const autoWebSearch = await autoWebSearchRun.resolution
   const autoWebSearchOutcome: AutoWebSearchOutcome | undefined
     = autoWebSearch.outcome ?? undefined
+  const autoWebSearchChosenTools = firstUserMessage
+    ? defaultTools
+    : sendBody.tools
+  const autoWebSearchProvider: MessageUsage['autoWebSearchProvider']
+    = autoWebSearchChosenTools.includes('web_search_brave')
+      ? 'brave'
+      : autoWebSearchChosenTools.includes('web_search_exa')
+        ? 'exa'
+        : 'native'
   const selectedTools = autoWebSearch.tools
   const selectedBraveSearch = selectedTools.includes('web_search_brave')
   const selectedExaSearch = selectedTools.includes('web_search_exa')
@@ -2200,6 +2213,9 @@ export default defineEventHandler(async (event) => {
       resume?.assistant.parts ?? [],
       'always',
     ),
+    isMemoryWriteLocked: () => {
+      return chatSearchBudget?.untrustedResultSeen === true
+    },
   })
 
   sendHoldsGoogleTaint = () => toolApprovalSend.state.taint.has('google')
@@ -3183,23 +3199,48 @@ export default defineEventHandler(async (event) => {
       }),
     }
     : containerToolLoopOptions
+  const forcedSearchToolName = autoWebSearch.forceSearch && !isResume
+    ? findForceableSearchToolName(parsedTools.tools)
+    : undefined
+  const searchToolLoopOptions = forcedSearchToolName && guardedToolLoopOptions
+    ? {
+      ...guardedToolLoopOptions,
+      prepareStep: withForcedFirstSearchStep({
+        base: guardedToolLoopOptions.prepareStep,
+        toolName: forcedSearchToolName,
+        thinking: reasoningLevel !== 'off'
+          || model?.reasoningAlwaysOn === true,
+      }),
+    }
+    : guardedToolLoopOptions
+
+  if (autoWebSearch.forceSearch) {
+    logger.set({
+      attributes: {
+        autoWebSearchForce: {
+          tool: forcedSearchToolName ?? 'none',
+        },
+      },
+    })
+  }
+
   const resumeReplaysChangedTools = (toolIndex?.loadedNames().length ?? 0) > 0
     || (toolIndex?.openedConnectors().length ?? 0) > 0
   const bindThinkingFromStart = isResume
     && !!anthropicThinkingBinding
     && (!!reasoningEffort || resumeReplaysChangedTools)
-  const toolLoopOptions = anthropicThinkingBinding && guardedToolLoopOptions
+  const toolLoopOptions = anthropicThinkingBinding && searchToolLoopOptions
     ? {
-      ...guardedToolLoopOptions,
+      ...searchToolLoopOptions,
       prepareStep: withAnthropicThinkingBinding({
-        base: guardedToolLoopOptions.prepareStep,
+        base: searchToolLoopOptions.prepareStep,
         thinking: anthropicThinkingBinding,
         toolNames: Object.keys(parsedTools.tools ?? {}),
         bindFromStart: bindThinkingFromStart,
         logger,
       }),
     }
-    : guardedToolLoopOptions
+    : searchToolLoopOptions
 
   if (
     bindThinkingFromStart
@@ -3708,6 +3749,8 @@ export default defineEventHandler(async (event) => {
               connectorsInstructionBlock,
               googleToolsWithheldReason,
               toolIndexBlock: toolIndex?.instructions ?? null,
+              autoWebSearchNeedsSearch: autoWebSearch.forceSearch
+                && !isResume,
               codeExecutionInputNames:
                 codeExecutionSession?.uploadedFileNames,
               currentDateInstruction,
@@ -3856,6 +3899,10 @@ export default defineEventHandler(async (event) => {
           const requestUsage = addAutoWebSearchUsage(
             usageWithKnowledge,
             autoWebSearchOutcome,
+            {
+              score: autoWebSearch.score,
+              searchProvider: autoWebSearchProvider,
+            },
           )
           const usage = resume
             ? sumMessageUsages(resume.assistant.usage, requestUsage)
@@ -4228,6 +4275,8 @@ export default defineEventHandler(async (event) => {
           knowledgeTokens: knowledgeContext?.knowledgeTokens,
           knowledgeMode: knowledgeContext?.decision.mode,
           autoWebSearch: autoWebSearchOutcome,
+          autoWebSearchScore: autoWebSearch.score,
+          autoWebSearchProvider,
           pastChatChipPart: pastChatPreRetrieval
             ? buildPastChatChipPart(
               pastChatPreRetrieval,
@@ -6403,6 +6452,8 @@ async function persistAssistantMessageFromStream(input: {
   knowledgeTokens?: number
   knowledgeMode?: KnowledgeDecisionMode
   autoWebSearch?: AutoWebSearchOutcome
+  autoWebSearchScore?: number
+  autoWebSearchProvider?: MessageUsage['autoWebSearchProvider']
   getSearchAnswerContinuation?: () => SearchAnswerContinuationResult | undefined
   getCodeExecutionFileIds?: () => string[]
   getRunState?: () => Promise<GenerationRunState>
@@ -6659,13 +6710,35 @@ async function persistAssistantMessageFromStream(input: {
           knowledgeMode: input.knowledgeMode,
         })
 
-      usage = addAutoWebSearchUsage(usageWithKnowledge, input.autoWebSearch)
+      usage = addAutoWebSearchUsage(
+        usageWithKnowledge,
+        input.autoWebSearch,
+        {
+          score: input.autoWebSearchScore,
+          searchProvider: input.autoWebSearchProvider,
+        },
+      )
     } catch (exception) {
       input.logger.set({
         attributes: {
           usageCapture: {
             error: exceptionMessage(exception),
           },
+        },
+      })
+    }
+
+    if (input.autoWebSearch) {
+      input.logger.set({
+        attributes: {
+          autoWebSearchResult: buildAutoWebSearchResultLog({
+            outcome: input.autoWebSearch,
+            parts: responseParts,
+            searchUnits: usage?.searchUnits,
+            provider: usage?.provider ?? input.providerId,
+            model: input.modelId,
+            searchProvider: input.externalSearchProvider ?? 'native',
+          }),
         },
       })
     }

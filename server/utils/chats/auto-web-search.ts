@@ -5,6 +5,10 @@ import type {
   WebSearchMode,
 } from '#shared/utils/auto-web-search'
 import {
+  canObserveWebSearch,
+  didMessageSearchTheWeb,
+} from '#shared/utils/auto-web-search'
+import {
   JEV_AUTO_WEB_SEARCH,
   JEV_AUTO_WEB_SEARCH_FACTUAL,
   JEV_AUTO_WEB_SEARCH_PRACTICAL,
@@ -47,6 +51,8 @@ const AUTO_WEB_SEARCH_POLICIES = [
 export interface AutoWebSearchResolution {
   tools: Tools
   outcome: AutoWebSearchOutcome | null
+  forceSearch: boolean
+  score?: number
   jevResult?: JevDecideResult
 }
 
@@ -54,6 +60,7 @@ export interface AutoWebSearchAnswer {
   outcome: Exclude<AutoWebSearchOutcome, 'forced'>
   score: number | null
   scores: number[]
+  confident: boolean
 }
 
 export interface ResolveAutoWebSearchInput {
@@ -109,7 +116,7 @@ export function readAutoWebSearchAnswer(
   result: JevDecideResult,
 ): AutoWebSearchAnswer {
   if (!result.ok) {
-    return { outcome: 'fallback', score: null, scores: [] }
+    return { outcome: 'fallback', score: null, scores: [], confident: false }
   }
 
   const scores: number[] = []
@@ -119,17 +126,26 @@ export function readAutoWebSearchAnswer(
     const score = result.probabilities[policy.questionId]
 
     if (typeof score !== 'number') {
-      return { outcome: 'fallback', score: null, scores: [] }
+      return {
+        outcome: 'fallback',
+        score: null,
+        scores: [],
+        confident: false,
+      }
     }
 
     scores.push(score)
     needsSearch = needsSearch || score >= policy.searchAtOrAbove
   }
 
+  const score = Math.max(...scores)
+
   return {
     outcome: needsSearch ? 'searched' : 'skipped',
-    score: Math.max(...scores),
+    score,
     scores,
+    confident: needsSearch
+      && score >= JEV_AUTO_WEB_SEARCH.forceAtOrAbove,
   }
 }
 
@@ -179,9 +195,14 @@ function settledRun(resolution: AutoWebSearchResolution): AutoWebSearchRun {
  * A new message needs a chosen web-search provider. Otherwise a URL, a
  * domain or a recency phrase forces a search, then one Jev call decides,
  * and any Jev failure searches. Only a `skipped` outcome removes the
- * web-search tools. `extraJev` rides in that one call (the skill selector's
- * questions), and the raw result comes back as `jevResult` only when the
- * call was made, so the other role reads its answers without a second call.
+ * web-search tools. `forceSearch` is set for a forced message and for a
+ * search Jev is confident about (any score at or above
+ * `JEV_AUTO_WEB_SEARCH.forceAtOrAbove`): the send then makes the model's
+ * first step call the search tool where it can (BES-549); a fallback or a
+ * reused decision is never forced. `extraJev` rides in that one call (the
+ * skill selector's questions), and the raw result comes back as `jevResult`
+ * only when the call was made, so the other role reads its answers without
+ * a second call.
  */
 export async function resolveAutoWebSearch(
   input: ResolveAutoWebSearchInput,
@@ -203,6 +224,7 @@ export async function startAutoWebSearch(
   const unchanged: AutoWebSearchResolution = {
     tools: input.defaultTools,
     outcome: null,
+    forceSearch: false,
   }
 
   if (input.mode !== 'auto') {
@@ -232,7 +254,11 @@ export async function startAutoWebSearch(
       counts: { reused: 1, [outcome]: 1 },
     }, input.logger)
 
-    return settledRun({ tools: input.persistedTools, outcome })
+    return settledRun({
+      tools: input.persistedTools,
+      outcome,
+      forceSearch: false,
+    })
   }
 
   if (!hasWebSearchTool(input.defaultTools)) {
@@ -245,7 +271,11 @@ export async function startAutoWebSearch(
       counts: { forced: 1 },
     }, input.logger)
 
-    return settledRun({ tools: input.defaultTools, outcome: 'forced' })
+    return settledRun({
+      tools: input.defaultTools,
+      outcome: 'forced',
+      forceSearch: true,
+    })
   }
 
   const model = createJevDecisionModel(apiKey)
@@ -281,14 +311,54 @@ async function decideAutoWebSearch(
     questions: QUESTION_COUNT,
     inputTokens: result.ok ? result.inputTokens ?? undefined : undefined,
     latencyMs: result.latencyMs,
-    counts: { [answer.outcome]: 1 },
+    counts: {
+      [answer.outcome]: 1,
+      ...(answer.confident ? { forcedSearch: 1 } : {}),
+    },
     scores: answer.scores.length === 0 ? undefined : answer.scores,
   }, input.logger)
 
   return {
     tools: applyAutoWebSearchOutcome(input.defaultTools, answer.outcome),
     outcome: answer.outcome,
+    forceSearch: answer.confident,
+    ...(answer.score === null ? {} : { score: answer.score }),
     jevResult: result,
+  }
+}
+
+export interface AutoWebSearchResultLog {
+  outcome: AutoWebSearchOutcome
+  searched: 'true' | 'false' | 'unknown'
+  provider?: string
+  model?: string
+  searchProvider?: string
+}
+
+/**
+ * What an Auto send ended with, for the `autoWebSearchResult` log field:
+ * the outcome, whether a search really ran (`unknown` where the provider
+ * hides it), and the provider, model and search provider. Never the message
+ * text. Read with `autoWebSearchJev` on the same event for the scores.
+ */
+export function buildAutoWebSearchResultLog(input: {
+  outcome: AutoWebSearchOutcome
+  parts: unknown
+  searchUnits: unknown
+  provider?: string
+  model?: string
+  searchProvider?: string
+}): AutoWebSearchResultLog {
+  const searched = didMessageSearchTheWeb(input.parts, input.searchUnits)
+    ? 'true'
+    : canObserveWebSearch(input.provider) ? 'false' : 'unknown'
+
+  return {
+    outcome: input.outcome,
+    searched,
+    provider: input.provider,
+    model: input.model,
+    searchProvider: input.searchProvider,
   }
 }
 

@@ -53,6 +53,11 @@ export type MessageUsage = {
   knowledgeTokens?: number
   knowledgeMode?: KnowledgeDecisionMode
   autoWebSearch?: AutoWebSearchOutcome
+  // The highest TypeSafe AI score of the Auto decision, when Jev was asked.
+  autoWebSearchScore?: number
+  // The search tool an Auto web search send offered, whether or not it ran:
+  // the user's Brave or Exa key, or the model's own `native` search.
+  autoWebSearchProvider?: 'brave' | 'exa' | 'native'
   firstStepInputTokens?: number
   lastStepOutputTokens?: number
 }
