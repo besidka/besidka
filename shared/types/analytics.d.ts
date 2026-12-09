@@ -12,6 +12,8 @@ export type LandingEventName
     | 'key_guide_video_play'
     | 'guide_video_play'
     | 'video_watch'
+    | 'chat_error_shown'
+    | 'chat_error_action'
     | 'new_chat_created'
 
 export type ClientLandingEventName = Exclude<
@@ -40,6 +42,7 @@ export type AnalyticsSurface
     | 'memory'
     | 'help'
     | 'legal'
+    | 'chat'
 
 export interface LandingEventData {
   path?: string
@@ -55,6 +58,7 @@ export interface LandingEventData {
 
 export interface LandingTrackOptions {
   keepalive?: boolean
+  path?: string
 }
 
 export type ActivationEventName

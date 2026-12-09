@@ -7,6 +7,7 @@ export type ChatErrorCode
     | 'provider-unavailable'
     | 'provider-auth'
     | 'provider-model-restricted'
+    | 'provider-model-not-found'
     | 'generation-busy'
     | 'storage-quota'
     | 'provider-safety'

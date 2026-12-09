@@ -3467,7 +3467,25 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern: /^app\/components\/Chat\/ErrorCard\.vue$/,
-      tests: ['tests/unit/components/Chat/ErrorCard.spec.ts'],
+      tests: [
+        'tests/unit/components/Chat/ErrorCard.spec.ts',
+        'tests/unit/utils/chat-error-action.spec.ts',
+      ],
+    },
+    {
+      pattern: /^app\/utils\/chat-error-action\.ts$/,
+      tests: [
+        'tests/unit/utils/chat-error-action.spec.ts',
+        'tests/unit/components/Chat/ErrorCard.spec.ts',
+      ],
+    },
+    {
+      pattern: /^app\/(utils|composables)\/starter-model\.ts$/,
+      tests: [
+        'tests/unit/utils/starter-model.spec.ts',
+        'tests/unit/composables/user-keys.spec.ts',
+        'tests/unit/composables/model.spec.ts',
+      ],
     },
     {
       pattern: /^(app\/.+\.vue|pnpm-workspace\.yaml)$/,

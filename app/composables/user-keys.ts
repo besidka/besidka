@@ -142,6 +142,26 @@ export function useUserKeys() {
     return entry.hasKey ? 'saved' : 'missing'
   }
 
+  /**
+   * Key provider ids with a saved key, or null until the summary loads. Not
+   * fail-open, unlike `hasKey`: callers that act on it must wait for rows.
+   */
+  const savedKeyProviderIds = computed<string[] | null>(() => {
+    const rows = lastKnownKeys.value?.keys
+
+    if (!rows) {
+      return null
+    }
+
+    return rows
+      .filter((row) => {
+        return row.hasKey
+      })
+      .map((row) => {
+        return row.provider
+      })
+  })
+
   const hasAnyKey = computed<boolean>(() => {
     const rows = lastKnownKeys.value?.keys
 
@@ -177,6 +197,7 @@ export function useUserKeys() {
     hasKeyForProvider,
     keyStatusForProvider,
     hasAnyKey,
+    savedKeyProviderIds,
     isGeminiPaidTierConfirmed,
     refresh,
   }

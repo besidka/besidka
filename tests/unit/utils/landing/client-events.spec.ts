@@ -264,3 +264,46 @@ describe('buildClientEventAttributes', () => {
     })).toEqual({ watchedSeconds: 0, completionPercent: 0 })
   })
 })
+
+describe('chat error events', () => {
+  it('maps the chat events path to the chat surface', () => {
+    expect(resolveSurface('/chats')).toBe('chat')
+  })
+
+  it('accepts a code and provider for a shown card', () => {
+    expect(
+      validateClientEventTarget('chat_error_shown', 'provider-auth:anthropic'),
+    ).toBeUndefined()
+    expect(
+      validateClientEventTarget('chat_error_shown', 'unknown:unknown'),
+    ).toBeUndefined()
+  })
+
+  it('requires an action for a pressed action and refuses one when shown', () => {
+    expect(validateClientEventTarget(
+      'chat_error_action',
+      'provider-quota-exceeded:google:switch-model',
+    )).toBeUndefined()
+    expect(
+      validateClientEventTarget('chat_error_action', 'provider-auth:openai'),
+    ).toContain('needs an action')
+    expect(validateClientEventTarget(
+      'chat_error_shown',
+      'provider-auth:openai:check-key',
+    )).toContain('does not take an action')
+  })
+
+  it('refuses unknown codes, providers and free text', () => {
+    expect(
+      validateClientEventTarget('chat_error_shown', 'made-up:openai'),
+    ).toContain('known chat error code')
+    expect(
+      validateClientEventTarget('chat_error_shown', 'provider-auth:acme'),
+    ).toContain('known provider')
+    expect(
+      validateClientEventTarget('chat_error_shown', 'Your key sk-123 failed'),
+    ).toBeDefined()
+    expect(validateClientEventTarget('chat_error_shown', undefined))
+      .toBeDefined()
+  })
+})

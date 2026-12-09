@@ -64,8 +64,53 @@ describe('normalizeChatError why/message deduplication', () => {
 
     expect(chatError.message).not.toBe(chatError.why)
     expect(chatError.why).toBe(
-      'The saved API key is missing, invalid, or does not allow this model.',
+      'The saved API key may be mistyped, revoked, from another account,'
+      + ' or not allowed to use this model.',
     )
+  })
+
+  it('names the provider and the fix for a rejected key', () => {
+    const chatError = normalizeChatError({
+      error: { statusCode: 401, message: 'invalid x-api-key' },
+      providerId: 'anthropic',
+    })
+
+    expect(chatError.code).toBe('provider-auth')
+    expect(chatError.message).toBe('Anthropic did not accept your API key.')
+    expect(chatError.fix).toBe(
+      'Check your Anthropic key on the API Keys page and try again.',
+    )
+  })
+
+  it('tells a model the account cannot use apart from an unknown error', () => {
+    const chatError = normalizeChatError({
+      error: {
+        statusCode: 404,
+        message: 'The model `gpt-5.6-luna` does not exist or you do not have'
+          + ' access to it.',
+      },
+      providerId: 'openai',
+    })
+
+    expect(chatError.code).toBe('provider-model-not-found')
+    expect(chatError.message).toBe(
+      'OpenAI does not offer this model to your account.',
+    )
+    expect(chatError.fix).toBe('Pick another model and send the message again.')
+  })
+
+  it('points a Google quota error at the free-tier model', () => {
+    const chatError = normalizeChatError({
+      error: {
+        statusCode: 429,
+        message: 'You exceeded your current quota, please check your plan'
+          + ' and billing details.',
+      },
+      providerId: 'google',
+    })
+
+    expect(chatError.code).toBe('provider-quota-exceeded')
+    expect(chatError.fix).toContain('Gemini 2.5 Flash-Lite')
   })
 
   it('dedupes why on the structured-error path too', () => {

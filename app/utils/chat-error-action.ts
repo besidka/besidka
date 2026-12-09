@@ -1,0 +1,108 @@
+import type { ChatErrorPayload } from '#shared/types/chat-errors.d'
+import { providerMeta } from '#shared/utils/provider-meta'
+
+export type ChatErrorActionKind = 'check-key' | 'switch-model' | 'choose-model'
+
+export interface ChatErrorAction {
+  kind: ChatErrorActionKind
+  label: string
+  href?: string
+  modelId?: string
+}
+
+export interface ChatErrorActionContext {
+  currentModelId: string
+  fallbackModelId: string
+  fallbackModelName: string
+}
+
+const MODEL_CHOICE_CODES = new Set<ChatErrorPayload['code']>([
+  'provider-model-not-found',
+  'provider-model-restricted',
+  'provider-quota-exceeded',
+])
+
+export function resolveChatErrorProvider(
+  error: Pick<ChatErrorPayload, 'providerId'>,
+): string {
+  const providerId = error.providerId
+
+  if (providerId && Object.hasOwn(providerMeta, providerId)) {
+    return providerId
+  }
+
+  return 'unknown'
+}
+
+/**
+ * Picks the one thing a user can do about a failed send, or null when there
+ * is nothing better than reading the card. A rejected key leads to the key
+ * card of its provider; a Google quota error on any model other than the
+ * default offers the default, which has the largest free limits; a model the
+ * account cannot use, or another quota error, opens the model picker.
+ */
+export function resolveChatErrorAction(
+  error: ChatErrorPayload,
+  context: ChatErrorActionContext,
+): ChatErrorAction | null {
+  const providerId = resolveChatErrorProvider(error)
+  const meta = providerId === 'unknown' ? null : providerMeta[providerId]
+
+  if (error.code === 'provider-auth') {
+    if (!meta) {
+      return null
+    }
+
+    return {
+      kind: 'check-key',
+      label: `Check ${meta.label} key`,
+      href: `/profile/keys?provider=${meta.keyProviderId}`,
+    }
+  }
+
+  if (
+    error.code === 'provider-quota-exceeded'
+    && providerId === 'google'
+    && context.currentModelId !== context.fallbackModelId
+  ) {
+    return {
+      kind: 'switch-model',
+      label: `Switch to ${context.fallbackModelName}`,
+      modelId: context.fallbackModelId,
+    }
+  }
+
+  if (MODEL_CHOICE_CODES.has(error.code)) {
+    return {
+      kind: 'choose-model',
+      label: 'Choose another model',
+    }
+  }
+
+  return null
+}
+
+export function buildChatErrorEventTarget(
+  error: ChatErrorPayload,
+  action?: ChatErrorAction | null,
+): string {
+  const base = `${error.code}:${resolveChatErrorProvider(error)}`
+
+  return action ? `${base}:${action.kind}` : base
+}
+
+const shownChatErrors = new Set<string>()
+
+/**
+ * Returns true the first time a page session sees an error card, so a card
+ * that remounts (scrolling, a chat-to-chat round trip) counts once.
+ */
+export function markChatErrorShown(key: string): boolean {
+  if (shownChatErrors.has(key)) {
+    return false
+  }
+
+  shownChatErrors.add(key)
+
+  return true
+}

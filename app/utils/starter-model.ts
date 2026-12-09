@@ -1,0 +1,65 @@
+import { getModel } from '#shared/utils/model'
+import { providerMeta } from '#shared/utils/provider-meta'
+
+/**
+ * One cheap, widely available model per direct provider, in the order a new
+ * user with keys for several providers should be offered them. Gateways are
+ * left out on purpose: a send never defaults to a gateway.
+ */
+export const STARTER_MODELS: ReadonlyArray<{
+  providerId: string
+  modelId: string
+}> = [
+  { providerId: 'google', modelId: 'gemini-2.5-flash-lite' },
+  { providerId: 'deepseek', modelId: 'deepseek-flash' },
+  { providerId: 'anthropic', modelId: 'claude-haiku-5-5' },
+  { providerId: 'openai', modelId: 'gpt-5.6-luna' },
+  { providerId: 'qwen', modelId: 'qwen3.7-flash' },
+  { providerId: 'moonshotai', modelId: 'kimi-k2.6' },
+  { providerId: 'xai', modelId: 'grok-4.20-0309-non-reasoning' },
+]
+
+function keyProviderIdOf(providerId: string | undefined): string | undefined {
+  if (!providerId) {
+    return undefined
+  }
+
+  return providerMeta[providerId]?.keyProviderId
+}
+
+/**
+ * The model to preselect for a user who never picked one, or null to keep
+ * the default. The default stays when its provider has a saved key, or when
+ * no starter provider has one (the picker's own key warnings take over).
+ */
+export function pickStarterModelId(
+  defaultModelId: string,
+  savedKeyProviderIds: readonly string[],
+): string | null {
+  const saved = new Set(savedKeyProviderIds)
+  const defaultKeyProviderId = keyProviderIdOf(
+    getModel(defaultModelId).provider?.id,
+  )
+
+  if (defaultKeyProviderId && saved.has(defaultKeyProviderId)) {
+    return null
+  }
+
+  for (const starter of STARTER_MODELS) {
+    const keyProviderId = keyProviderIdOf(starter.providerId)
+
+    if (!keyProviderId || !saved.has(keyProviderId)) {
+      continue
+    }
+
+    const { model } = getModel(starter.modelId)
+
+    if (!model || model.status === 'deprecated') {
+      continue
+    }
+
+    return starter.modelId
+  }
+
+  return null
+}

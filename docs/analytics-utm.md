@@ -442,6 +442,25 @@ Open to play to watched, per provider (events, not people):
 | summarize count() by tostring(attributes.analytics.target), tostring(['analytics.event'])
 ```
 
+### Chat error card events
+
+The chat error card on the latest assistant message sends two client events
+through `POST /api/v1/events`, with the path pinned to `/chats` (surface
+`chat`) so the chat slug never reaches the logs:
+
+- `chat_error_shown`, target `<error code>:<provider id>`, once per page
+  session for each error (deduped in memory by request id, no storage).
+- `chat_error_action`, target `<error code>:<provider id>:<action>`, when the
+  user presses the card's one action: `check-key` (opens the provider's key
+  card), `switch-model` (a Google quota error switches to the default model)
+  or `choose-model` (opens the model picker).
+
+`validateChatErrorTarget` in `server/utils/landing/client-events.ts` accepts
+only a known `ChatErrorCode`, a known provider id or `unknown`, and one of the
+three actions, so no message text, model or chat id can be sent. The actions
+come from `app/utils/chat-error-action.ts`. Like every client event these are
+aggregate counters with no user id.
+
 ### Key saves (server)
 
 Every key `POST` and `DELETE` handler under `server/api/v1/profiles/keys/<provider>/`

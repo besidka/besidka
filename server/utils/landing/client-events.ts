@@ -7,6 +7,7 @@ import type {
 } from '#shared/types/analytics.d'
 import { providerMeta } from '#shared/utils/provider-meta'
 import { isGuideOnlySubjectId } from '#shared/utils/key-guide-subjects'
+import { isChatErrorCode } from '~~/server/utils/chats/errors'
 
 export const CLIENT_ALLOWED_EVENTS = new Set<ClientLandingEventName>([
   'landing_page_view',
@@ -20,6 +21,8 @@ export const CLIENT_ALLOWED_EVENTS = new Set<ClientLandingEventName>([
   'key_guide_video_play',
   'guide_video_play',
   'video_watch',
+  'chat_error_shown',
+  'chat_error_action',
 ])
 
 export const DEMO_VIDEO_TARGET = 'demo'
@@ -44,6 +47,13 @@ const VIDEO_TRIGGER_EVENTS = new Set<ClientLandingEventName>([
   'video_watch',
 ])
 
+const CHAT_ERROR_SHOWN_EVENT: ClientLandingEventName = 'chat_error_shown'
+
+const CHAT_ERROR_ACTION_EVENT: ClientLandingEventName = 'chat_error_action'
+
+const CHAT_ERROR_TARGET_PATTERN
+  = /^([a-z-]{1,40}):([a-z0-9-]{1,40})(?::(check-key|switch-model|choose-model))?$/
+
 const KEY_GUIDE_OPEN_EVENT: ClientLandingEventName = 'key_guide_open'
 
 const HAS_TRIGGER_EVENTS = new Set<ClientLandingEventName>([
@@ -60,6 +70,7 @@ const SURFACE_BY_PATH = new Map<string, AnalyticsSurface>([
   ['/privacy-policy', 'legal'],
   ['/terms-of-use', 'legal'],
   ['/cookie-policy', 'legal'],
+  ['/chats', 'chat'],
 ])
 
 const GUIDE_PATH_PATTERN = /^\/guides\/[a-z0-9-]{1,64}$/
@@ -76,6 +87,8 @@ const VALIDATED_TARGET_EVENTS = new Set<ClientLandingEventName>([
   ...PROVIDER_TARGET_EVENTS,
   ...EXPLAINER_TARGET_EVENTS,
   'video_watch',
+  CHAT_ERROR_SHOWN_EVENT,
+  CHAT_ERROR_ACTION_EVENT,
 ])
 
 function stripTrailingSlash(path: unknown): unknown {
@@ -140,10 +153,51 @@ export function isExplainerVideoTarget(target: string | undefined): boolean {
   return !!target && EXPLAINER_VIDEO_TARGETS.has(target)
 }
 
+/**
+ * A chat error target is `<error code>:<provider id>` for a shown card and
+ * `<error code>:<provider id>:<action>` for a pressed action, so the funnel
+ * can count which errors stop people and which fixes they try. Nothing else
+ * is accepted: no message text, model or chat id.
+ */
+export function validateChatErrorTarget(
+  name: ClientLandingEventName,
+  target: string | undefined,
+): string | undefined {
+  const match = target ? CHAT_ERROR_TARGET_PATTERN.exec(target) : null
+
+  if (!match) {
+    return `Event "${name}" needs a "<code>:<provider>" target`
+  }
+
+  const [, code, providerId, actionKind] = match
+
+  if (!isChatErrorCode(code)) {
+    return `Event "${name}" needs a known chat error code`
+  }
+
+  if (providerId !== 'unknown' && !Object.hasOwn(providerMeta, providerId!)) {
+    return `Event "${name}" needs a known provider or "unknown"`
+  }
+
+  if (name === CHAT_ERROR_ACTION_EVENT && !actionKind) {
+    return `Event "${name}" needs an action in its target`
+  }
+
+  if (name === CHAT_ERROR_SHOWN_EVENT && actionKind) {
+    return `Event "${name}" does not take an action in its target`
+  }
+
+  return undefined
+}
+
 export function validateClientEventTarget(
   name: ClientLandingEventName,
   target: string | undefined,
 ): string | undefined {
+  if (name === CHAT_ERROR_SHOWN_EVENT || name === CHAT_ERROR_ACTION_EVENT) {
+    return validateChatErrorTarget(name, target)
+  }
+
   if (PROVIDER_TARGET_EVENTS.has(name) && !isKeyGuideTarget(target)) {
     return `Event "${name}" needs a known key guide id as its target`
   }
