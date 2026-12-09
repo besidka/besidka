@@ -306,7 +306,7 @@
             v-if="group.id === 'outputs' && hasAllArtifactsLink"
             #after
           >
-            <div class="mt-1 shrink-0 border-t border-base-300 pt-2">
+            <div class="mt-1 shrink-0 border-t border-base-300 px-1 pt-2">
               <NuxtLink
                 to="/chats/artifacts"
                 class="chat-context-row min-h-11 text-sm"
@@ -331,7 +331,7 @@
             v-else-if="group.id === 'used' && hasManageConnectorsLink"
             #after
           >
-            <div class="mt-1 shrink-0 border-t border-base-300 pt-2">
+            <div class="mt-1 shrink-0 border-t border-base-300 px-1 pt-2">
               <NuxtLink
                 :to="manageConnectorsLink"
                 class="chat-context-row min-h-11 text-sm"

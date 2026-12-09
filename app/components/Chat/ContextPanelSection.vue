@@ -4,7 +4,10 @@
     :aria-labelledby="headingId"
     :data-testid="testId"
   >
-    <h4 :id="headingId">
+    <h4
+      :id="headingId"
+      class="px-1"
+    >
       <button
         type="button"
         class="chat-context-section-toggle"
@@ -87,7 +90,7 @@ useResizeObserver(list, () => {
 @reference "~/assets/css/main.css";
 
 .chat-context-section-toggle {
-  @apply flex min-h-11 w-full items-center gap-1.5 rounded-box px-3 py-1
+  @apply flex min-h-11 w-full items-center gap-1.5 rounded-box px-2 py-1
     text-left text-xs font-semibold uppercase tracking-wide
     text-base-content/60 cursor-pointer transition-colors duration-150
     hover:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2
