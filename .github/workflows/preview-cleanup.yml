@@ -1,22 +1,34 @@
 name: Preview Cleanup
-run-name: "Preview Cleanup · PR #${{ github.event.pull_request.number }}"
+run-name: "Preview Cleanup · ${{ github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || 'closed PRs sweep' }}"
 
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Delete previews of PRs closed in the last N days'
+        required: false
+        default: '3'
 
 concurrency:
-  group: preview-cleanup-${{ github.event.pull_request.number }}
+  group: preview-cleanup-${{ github.event.pull_request.number || 'sweep' }}
   cancel-in-progress: false
 
 jobs:
   delete-preview:
     name: Delete PR Preview
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event_name != 'pull_request'
+      || (github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
+      pull-requests: read
 
     steps:
       - name: Checkout default branch
@@ -39,55 +51,91 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Delete preview
+      - name: List PRs to clean up
+        id: prs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          DAYS: ${{ inputs.days || '3' }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            echo "numbers=${PR_NUMBER}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! [[ "$DAYS" =~ ^[0-9]+$ ]]; then
+            echo "::error::days must be a whole number"
+            exit 1
+          fi
+
+          CUTOFF=$(date -u -d "${DAYS} days ago" +%Y-%m-%dT%H:%M:%SZ)
+          NUMBERS=""
+
+          for page in 1 2 3 4 5; do
+            gh api "repos/${REPOSITORY}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${page}" \
+              > "$RUNNER_TEMP/pulls.json"
+
+            NUMBERS+=$(jq -r --arg cutoff "$CUTOFF" --arg repo "$REPOSITORY" \
+              '.[] | select(.closed_at >= $cutoff and .head.repo.full_name == $repo) | .number' \
+              "$RUNNER_TEMP/pulls.json")
+            NUMBERS+=$'\n'
+
+            OLDEST=$(jq -r 'if length < 100 then "" else .[-1].updated_at end' "$RUNNER_TEMP/pulls.json")
+
+            if [[ -z "$OLDEST" || "$OLDEST" < "$CUTOFF" ]]; then
+              break
+            fi
+          done
+
+          NUMBERS=$(printf '%s\n' "$NUMBERS" | grep -E '^[0-9]+$' | sort -un | tr '\n' ' ' || true)
+          echo "PRs closed since ${CUTOFF}: ${NUMBERS:-none}"
+          echo "numbers=${NUMBERS}" >> "$GITHUB_OUTPUT"
+
+      - name: Delete previews
+        if: steps.prs.outputs.numbers != ''
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBERS: ${{ steps.prs.outputs.numbers }}
+          HAS_RUNTIME: ${{ hashFiles('workers/artifacts-runtime/wrangler.jsonc') != '' }}
         run: |
-          PREVIEW_NAME="pr-${PR_NUMBER}"
+          has_failure=false
 
-          if pnpm exec wrangler preview delete \
-            --name "$PREVIEW_NAME" \
-            --env production \
-            --skip-confirmation > "$RUNNER_TEMP/delete.log" 2>&1; then
-            cat "$RUNNER_TEMP/delete.log"
-            echo "Deleted preview ${PREVIEW_NAME}"
-            exit 0
+          delete_preview() {
+            local label="$1"
+            local name="$2"
+            local directory="$3"
+            shift 3
+            local log="$RUNNER_TEMP/delete-${label}-${name}.log"
+
+            if (cd "$directory" && pnpm exec wrangler preview delete \
+              --name "$name" "$@" --skip-confirmation) > "$log" 2>&1; then
+              cat "$log"
+              echo "Deleted ${label} preview ${name}"
+              return 0
+            fi
+
+            cat "$log"
+
+            if grep -qiE "code: 10025|code: 10007|preview not found|not found|does not exist" "$log"; then
+              echo "${label} preview ${name} does not exist; nothing to delete"
+              return 0
+            fi
+
+            echo "::error::Failed to delete ${label} preview ${name}"
+            return 1
+          }
+
+          for number in $PR_NUMBERS; do
+            delete_preview app "pr-${number}" . --env production || has_failure=true
+
+            if [[ "$HAS_RUNTIME" == "true" ]]; then
+              delete_preview artifacts-runtime "pr-${number}" workers/artifacts-runtime || has_failure=true
+            fi
+          done
+
+          if [[ "$has_failure" == "true" ]]; then
+            exit 1
           fi
-
-          cat "$RUNNER_TEMP/delete.log"
-
-          if grep -qiE "code: 10025|preview not found" "$RUNNER_TEMP/delete.log"; then
-            echo "Preview ${PREVIEW_NAME} does not exist; nothing to delete"
-            exit 0
-          fi
-
-          exit 1
-
-      - name: Delete artifacts runtime preview
-        if: hashFiles('workers/artifacts-runtime/wrangler.jsonc') != ''
-        working-directory: workers/artifacts-runtime
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          PREVIEW_NAME="pr-${PR_NUMBER}"
-
-          if pnpm exec wrangler preview delete \
-            --name "$PREVIEW_NAME" \
-            --skip-confirmation > "$RUNNER_TEMP/delete-runtime.log" 2>&1; then
-            cat "$RUNNER_TEMP/delete-runtime.log"
-            echo "Deleted artifacts runtime preview ${PREVIEW_NAME}"
-            exit 0
-          fi
-
-          cat "$RUNNER_TEMP/delete-runtime.log"
-
-          if grep -qiE "code: 10025|code: 10007|preview not found|not found|does not exist" "$RUNNER_TEMP/delete-runtime.log"; then
-            echo "Artifacts runtime preview ${PREVIEW_NAME} does not exist; nothing to delete"
-            exit 0
-          fi
-
-          exit 1

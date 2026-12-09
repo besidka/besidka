@@ -303,9 +303,14 @@ warns). The workflow invariants are enforced by
 pre-push hook's affected-test mapping, not in CI, because `.github/**` is
 path-ignored by the build workflows.
 
-`preview-cleanup.yml` triggers on `pull_request_target` so it has secrets. This
-is safe because it checks out only the default branch and never PR code, and it
-runs only for same-repository PRs (`head.repo.full_name == github.repository`).
+`preview-cleanup.yml` triggers on `pull_request` `closed` and runs only for
+same-repository PRs (`head.repo.full_name == github.repository`), which get
+repository secrets under that event; it checks out only the default branch and
+never PR code. A daily sweep (and `workflow_dispatch` with `days`) deletes the
+previews of every same-repository PR closed in the last few days, for the
+closes the event run misses (Dependabot, conflicting PRs). It used
+`pull_request_target` until GitHub blocked that event on public repositories
+(BES-555).
 It has no `branches` filter, so it runs for every closed PR whatever its base:
 umbrella children and stack layers run it too and find no Preview to delete,
 and a PR retargeted after it deployed still gets its Preview removed. An

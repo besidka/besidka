@@ -198,8 +198,8 @@ traps it hit.
 
 - **A conflicting layer silently skips CI.** When a layer's branch conflicts
   with `main`, GitHub reports `mergeable: UNKNOWN` for that PR and does not
-  start any `pull_request` workflow. Only `pull_request_target` workflows
-  run. No error or banner says why, and the PR looks like it is waiting.
+  start any `pull_request` workflow. Since BES-555 the repository has no
+  `pull_request_target` workflow, so nothing runs at all. No error or banner says why, and the PR looks like it is waiting.
   The conflict can show only at the top of the stack.
 - **Diagnose with a temporary draft PR.** Open a draft PR from the same
   branch with base `main`. GitHub computes the real merge state there and
