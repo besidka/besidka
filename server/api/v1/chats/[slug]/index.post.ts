@@ -3755,7 +3755,10 @@ export default defineEventHandler(async (event) => {
           const requestUsage = addAutoWebSearchUsage(
             usageWithKnowledge,
             autoWebSearchOutcome,
-            autoWebSearch.score,
+            {
+              score: autoWebSearch.score,
+              searchProvider: externalSearchProvider ?? 'native',
+            },
           )
           const usage = resume
             ? sumMessageUsages(resume.assistant.usage, requestUsage)
@@ -6532,7 +6535,10 @@ async function persistAssistantMessageFromStream(input: {
       usage = addAutoWebSearchUsage(
         usageWithKnowledge,
         input.autoWebSearch,
-        input.autoWebSearchScore,
+        {
+          score: input.autoWebSearchScore,
+          searchProvider: input.externalSearchProvider ?? 'native',
+        },
       )
     } catch (exception) {
       input.logger.set({

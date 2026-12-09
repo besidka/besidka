@@ -61,7 +61,9 @@ export function buildAutoWebSearchFeedbackRow(input: {
     score: usage.autoWebSearchScore ?? null,
     provider: usage.provider ?? null,
     model: usage.model ?? null,
-    searchProvider: usage.searchProvider ?? null,
+    searchProvider: usage.searchProvider
+      ?? usage.autoWebSearchProvider
+      ?? null,
   }
 }
 

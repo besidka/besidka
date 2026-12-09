@@ -527,6 +527,8 @@ describe('Auto web search on the chat send path', () => {
 
     expect(offered.toolNames).toContain('web_search_brave')
     expect(offered.assistantInsert?.usage?.autoWebSearch).toBe('searched')
+    expect(offered.assistantInsert?.usage?.autoWebSearchProvider)
+      .toBe('brave')
     expect(offered.toolChoice).not.toEqual({
       type: 'tool',
       toolName: 'web_search_brave',

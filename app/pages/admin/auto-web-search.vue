@@ -66,15 +66,21 @@
           <h2 class="text-sm font-medium">
             By decision
           </h2>
-          <div class="overflow-x-auto">
+          <div class="bubble rounded-box overflow-x-auto">
             <table class="table table-sm">
               <thead>
                 <tr>
                   <th>Outcome</th>
-                  <th>Search ran</th>
-                  <th>Should have</th>
-                  <th>Fine</th>
-                  <th>Miss rate</th>
+                  <th>Ran</th>
+                  <th class="text-right">
+                    Missed
+                  </th>
+                  <th class="text-right">
+                    Fine
+                  </th>
+                  <th class="text-right">
+                    Rate
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -84,9 +90,15 @@
                 >
                   <td>{{ row.outcome }}</td>
                   <td>{{ row.searched }}</td>
-                  <td>{{ row.shouldSearch }}</td>
-                  <td>{{ row.fine }}</td>
-                  <td>{{ formatRate(row) }}</td>
+                  <td class="text-right">
+                    {{ row.shouldSearch }}
+                  </td>
+                  <td class="text-right">
+                    {{ row.fine }}
+                  </td>
+                  <td class="text-right">
+                    {{ formatRate(row) }}
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -97,15 +109,21 @@
           <h2 class="text-sm font-medium">
             By model
           </h2>
-          <div class="overflow-x-auto">
+          <div class="bubble rounded-box overflow-x-auto">
             <table class="table table-sm">
               <thead>
                 <tr>
                   <th>Model</th>
                   <th>Search</th>
-                  <th>Should have</th>
-                  <th>Fine</th>
-                  <th>Miss rate</th>
+                  <th class="text-right">
+                    Missed
+                  </th>
+                  <th class="text-right">
+                    Fine
+                  </th>
+                  <th class="text-right">
+                    Rate
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -113,13 +131,22 @@
                   v-for="row in data.byModel"
                   :key="`${row.provider}:${row.model}:${row.searchProvider}`"
                 >
-                  <td class="break-all">
-                    {{ row.provider }} · {{ row.model }}
+                  <td class="grid">
+                    <span class="whitespace-nowrap">{{ row.model }}</span>
+                    <span class="text-xs text-base-content/70">
+                      {{ row.provider }}
+                    </span>
                   </td>
-                  <td>{{ row.searchProvider || 'none' }}</td>
-                  <td>{{ row.shouldSearch }}</td>
-                  <td>{{ row.fine }}</td>
-                  <td>{{ formatRate(row) }}</td>
+                  <td>{{ row.searchProvider || 'unknown' }}</td>
+                  <td class="text-right">
+                    {{ row.shouldSearch }}
+                  </td>
+                  <td class="text-right">
+                    {{ row.fine }}
+                  </td>
+                  <td class="text-right">
+                    {{ formatRate(row) }}
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -130,13 +157,17 @@
           <h2 class="text-sm font-medium">
             Last 30 days
           </h2>
-          <div class="overflow-x-auto">
+          <div class="bubble rounded-box overflow-x-auto">
             <table class="table table-sm">
               <thead>
                 <tr>
                   <th>Day</th>
-                  <th>Should have</th>
-                  <th>Fine</th>
+                  <th class="text-right">
+                    Missed
+                  </th>
+                  <th class="text-right">
+                    Fine
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -145,8 +176,12 @@
                   :key="row.day"
                 >
                   <td>{{ row.day }}</td>
-                  <td>{{ row.shouldSearch }}</td>
-                  <td>{{ row.fine }}</td>
+                  <td class="text-right">
+                    {{ row.shouldSearch }}
+                  </td>
+                  <td class="text-right">
+                    {{ row.fine }}
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -196,7 +231,7 @@
               <span class="break-all text-base-content/80">
                 {{ item.provider ?? 'unknown' }} ·
                 {{ item.model ?? 'unknown' }} ·
-                {{ item.searchProvider ?? 'no search provider' }}
+                {{ item.searchProvider ?? 'unknown search provider' }}
               </span>
               <span class="text-xs break-all text-base-content/70">
                 account #{{ item.userId }} ·

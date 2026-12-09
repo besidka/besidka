@@ -57,6 +57,23 @@ describe('buildAutoWebSearchFeedbackRow', () => {
     })?.searched).toBe('unknown')
   })
 
+  it('falls back to the offered search tool when none ran', () => {
+    expect(buildAutoWebSearchFeedbackRow({
+      ...base,
+      message: {
+        parts: [],
+        usage: usage({
+          searchProvider: undefined,
+          autoWebSearchProvider: 'brave',
+        }),
+      },
+    })?.searchProvider).toBe('brave')
+    expect(buildAutoWebSearchFeedbackRow({
+      ...base,
+      message: { parts: [], usage: usage({ searchProvider: undefined }) },
+    })?.searchProvider).toBeNull()
+  })
+
   it('refuses a reply without an Auto outcome', () => {
     expect(buildAutoWebSearchFeedbackRow({
       ...base,

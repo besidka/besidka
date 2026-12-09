@@ -248,16 +248,24 @@ export function addKnowledgeContextUsage(
 export function addAutoWebSearchUsage(
   usage: MessageUsage | undefined,
   outcome: AutoWebSearchOutcome | undefined,
-  score?: number,
+  details: {
+    score?: number
+    searchProvider?: MessageUsage['autoWebSearchProvider']
+  } = {},
 ): MessageUsage | undefined {
   if (!usage || outcome === undefined) {
     return usage
   }
 
+  const { score, searchProvider } = details
+
   return {
     ...usage,
     autoWebSearch: outcome,
     ...(score === undefined ? {} : { autoWebSearchScore: score }),
+    ...(searchProvider === undefined
+      ? {}
+      : { autoWebSearchProvider: searchProvider }),
   }
 }
 
@@ -375,6 +383,7 @@ export function sumMessageUsages(
     knowledgeMode: previous.knowledgeMode,
     autoWebSearch: previous.autoWebSearch,
     autoWebSearchScore: previous.autoWebSearchScore,
+    autoWebSearchProvider: previous.autoWebSearchProvider,
     firstStepInputTokens: previous.firstStepInputTokens,
   }
 

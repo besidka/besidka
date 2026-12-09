@@ -25,7 +25,7 @@
       <button
         type="button"
         class="btn btn-ghost btn-xs btn-square"
-        :class="{ 'btn-active': verdict === 'should-search' }"
+        :class="verdict === 'should-search' ? 'text-primary' : 'text-base-content/70'"
         :aria-pressed="verdict === 'should-search'"
         aria-label="Yes, it should have searched"
         title="Yes, it should have searched"
@@ -40,7 +40,7 @@
       <button
         type="button"
         class="btn btn-ghost btn-xs btn-square"
-        :class="{ 'btn-active': verdict === 'fine' }"
+        :class="verdict === 'fine' ? 'text-primary' : 'text-base-content/70'"
         :aria-pressed="verdict === 'fine'"
         aria-label="No, the answer was fine without a search"
         title="No, the answer was fine without a search"

@@ -1,10 +1,36 @@
-import { desc, eq, gte, sql } from 'drizzle-orm'
+import { desc, gte, inArray, sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 
 type DbClient = ReturnType<typeof useDb>
 
 const RECENT_LIMIT = 50
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * `auto_web_search_feedback.chat_id` holds the encoded public chat id that
+ * `chats.id` reads as, so a SQL join on the integer column never matches.
+ * Looking the ids up through the column encodes them the same way.
+ */
+async function loadChatSlugs(
+  db: DbClient,
+  chatIds: string[],
+): Promise<Map<string, string>> {
+  const uniqueIds = [...new Set(chatIds)]
+
+  if (!uniqueIds.length) {
+    return new Map()
+  }
+
+  const rows = await db.select({
+    id: schema.chats.id,
+    slug: schema.chats.slug,
+  }).from(schema.chats)
+    .where(inArray(schema.chats.id, uniqueIds))
+
+  return new Map(rows.map((row) => {
+    return [String(row.id), row.slug]
+  }))
+}
 
 export interface AutoWebSearchFeedbackCount {
   shouldSearch: number
@@ -91,9 +117,9 @@ export async function loadAutoWebSearchFeedbackStats(
     .where(gte(table.createdAt, since))
     .groupBy(day)
     .orderBy(day)
-  const recent = await db.select({
+  const recentRows = await db.select({
     userId: table.userId,
-    chatSlug: schema.chats.slug,
+    chatId: table.chatId,
     messageId: table.messageId,
     verdict: table.verdict,
     outcome: table.outcome,
@@ -104,9 +130,14 @@ export async function loadAutoWebSearchFeedbackStats(
     searchProvider: table.searchProvider,
     createdAt: table.createdAt,
   }).from(table)
-    .leftJoin(schema.chats, eq(schema.chats.id, table.chatId))
     .orderBy(desc(table.updatedAt))
     .limit(RECENT_LIMIT)
+  const chatSlugs = await loadChatSlugs(db, recentRows.map((row) => {
+    return row.chatId
+  }))
+  const recent = recentRows.map(({ chatId, ...row }) => {
+    return { ...row, chatSlug: chatSlugs.get(chatId) ?? null }
+  })
 
   return {
     totals: toCount(totalsRow ?? { shouldSearch: 0, fine: 0 }),
