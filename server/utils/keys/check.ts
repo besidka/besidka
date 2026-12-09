@@ -20,10 +20,12 @@ export type KeyCheckProviderId
 interface KeyCheckRequest {
   url: string
   headers: (apiKey: string) => Record<string, string>
-  readsBadRequestBody?: boolean
+  invalidKeyBody?: RegExp
 }
 
 const GOOGLE_INVALID_KEY_PATTERN = /API_KEY_INVALID|API key not valid/
+
+const XAI_INVALID_KEY_PATTERN = /Incorrect API key provided/i
 
 const KEY_CHECK_TIMEOUT_MS = 8000
 
@@ -50,7 +52,7 @@ const KEY_CHECK_REQUESTS: Record<KeyCheckProviderId, KeyCheckRequest> = {
     headers: (apiKey) => {
       return { 'x-goog-api-key': apiKey }
     },
-    readsBadRequestBody: true,
+    invalidKeyBody: GOOGLE_INVALID_KEY_PATTERN,
   },
   openai: {
     url: 'https://api.openai.com/v1/models',
@@ -59,6 +61,7 @@ const KEY_CHECK_REQUESTS: Record<KeyCheckProviderId, KeyCheckRequest> = {
   xai: {
     url: 'https://api.x.ai/v1/models',
     headers: bearer,
+    invalidKeyBody: XAI_INVALID_KEY_PATTERN,
   },
   deepseek: {
     url: 'https://api.deepseek.com/models',
@@ -86,7 +89,8 @@ export function isKeyCheckSupported(
 
 /**
  * Asks the provider whether it accepts `apiKey`. Only a 401 or 403 (and
- * Google's 400 `API_KEY_INVALID`) counts as rejected; any other answer, a
+ * a 400 whose body says the key is invalid, as Google and xAI answer) counts
+ * as rejected; any other answer, a
  * timeout or a network error is `unknown`, so a provider outage never tells
  * a user their good key is wrong.
  */
@@ -120,10 +124,10 @@ export async function checkProviderKey(
       return { status: 'valid' }
     }
 
-    if (response.status === 400 && request.readsBadRequestBody) {
+    if (response.status === 400 && request.invalidKeyBody) {
       const body = await response.text()
 
-      if (GOOGLE_INVALID_KEY_PATTERN.test(body)) {
+      if (request.invalidKeyBody.test(body)) {
         return { status: 'rejected', reason: 'rejected' }
       }
     }

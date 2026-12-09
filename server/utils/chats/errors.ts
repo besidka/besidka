@@ -629,6 +629,14 @@ const MODEL_ACCESS_RESTRICTED_PATTERN
 const MODEL_NOT_FOUND_PATTERN
   = /model_not_found|resource_not_found|the model .{1,80} does not exist/i
 
+/**
+ * A 400 that is really a rejected key: xAI answers a wrong key with
+ * `400 invalid-argument: Incorrect API key provided`, Google with
+ * `API_KEY_INVALID`.
+ */
+const INVALID_KEY_BAD_REQUEST_PATTERN
+  = /incorrect api key provided|api_key_invalid|api key not valid/i
+
 function providerLabel(
   providerId: SupportedProviderId | GatewayId | undefined,
 ): string | undefined {
@@ -666,6 +674,13 @@ function resolveChatErrorCode(
   }
 
   if (status === 401 || status === 403) {
+    return 'provider-auth'
+  }
+
+  if (
+    status === 400
+    && INVALID_KEY_BAD_REQUEST_PATTERN.test(normalizedMessage)
+  ) {
     return 'provider-auth'
   }
 

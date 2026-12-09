@@ -44,6 +44,19 @@ describe('checkProviderKey', () => {
       .resolves.toEqual({ status: 'unknown' })
   })
 
+  it('reads xAI\'s 400 "Incorrect API key provided" as rejected', async () => {
+    const body = JSON.stringify({
+      code: 'invalid-argument',
+      error: 'Incorrect API key provided: sk***56. You can obtain an API key'
+        + ' from https://console.x.ai.',
+    })
+
+    await expect(checkProviderKey('xai', 'k', fetcherReturning(400, body)))
+      .resolves.toEqual({ status: 'rejected', reason: 'rejected' })
+    await expect(checkProviderKey('xai', 'k', fetcherReturning(400, '{}')))
+      .resolves.toEqual({ status: 'unknown' })
+  })
+
   it('never calls a rate limit, outage or network error rejected', async () => {
     const failing = vi.fn(async () => {
       throw new Error('network down')

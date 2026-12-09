@@ -82,6 +82,20 @@ describe('normalizeChatError why/message deduplication', () => {
     )
   })
 
+  it('reads xAI\'s 400 for a wrong key as a rejected key', () => {
+    const chatError = normalizeChatError({
+      error: {
+        statusCode: 400,
+        message: 'invalid-argument: Incorrect API key provided: sk***56.'
+          + ' You can obtain an API key from https://console.x.ai.',
+      },
+      providerId: 'xai',
+    })
+
+    expect(chatError.code).toBe('provider-auth')
+    expect(chatError.message).toBe('xAI did not accept your API key.')
+  })
+
   it('tells a model the account cannot use apart from an unknown error', () => {
     const chatError = normalizeChatError({
       error: {
