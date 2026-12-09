@@ -60,7 +60,7 @@
     >
       <h3
         :id="moreHeadingId"
-        class="text-sm font-bold"
+        class="font-medium"
       >
         More tools
       </h3>
