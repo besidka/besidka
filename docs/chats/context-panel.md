@@ -117,8 +117,9 @@ slot 5.
   not stored in the browser, so it needs no consent and no Cookie Policy row.
   - An open body is capped and only its list scrolls (the shared
     `scroll-list` utility, BES-558: inner padding so the `rounded-box` row
-    highlight is never cut at an edge, pulled out with `-mx-1` so row text
-    stays aligned with the section title, and a bottom fade while rows remain
+    highlight is never cut at an edge, the section title indented `px-3` so
+    it lines up with the row text without pulling the list out, which would
+    make the panel scroll sideways, and a bottom fade while rows remain
     below): `max(50dvh, 12rem)` below `md` (the bottom sheet)
     and `max(33dvh, 12rem)` from `md` up (the overlay at 768 to 1127 px and
     the docked panel from 1128 px). `md` is the sheet boundary in

@@ -267,7 +267,7 @@
             #before
           >
             <p
-              class="shrink-0 px-2 text-xs text-base-content/60"
+              class="shrink-0 px-3 text-xs text-base-content/60"
               :data-testid="`chat-context-section-${group.id}-capped`"
             >
               Showing the latest {{ group.items.length }}.

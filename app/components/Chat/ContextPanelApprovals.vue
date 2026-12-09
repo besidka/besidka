@@ -63,7 +63,7 @@
       v-if="hasChatGrants"
       #after
     >
-      <div class="mt-1 shrink-0 px-2">
+      <div class="mt-1 shrink-0 px-3">
         <button
           type="button"
           class="btn btn-soft btn-sm max-md:w-full"
