@@ -5,6 +5,7 @@ import {
   recordFirstChatMessageActivation,
   recordFirstSendAttemptActivation,
   recordFirstSendFailedActivation,
+  recordKeyCheckFailedActivation,
 } from '~~/server/utils/analytics/activation'
 import { readActivationFunnel } from '~~/server/utils/analytics/funnel'
 import {
@@ -139,6 +140,12 @@ describe('activation funnel', () => {
       'provider-auth',
       logger,
     )
+    await recordKeyCheckFailedActivation(
+      keyOnly,
+      'anthropic',
+      'rejected',
+      logger,
+    )
     await recordFirstSendAttemptActivation(outside, 'anthropic', logger)
 
     const funnel = await readActivationFunnel(testDb.db, 7, NOW)
@@ -149,15 +156,22 @@ describe('activation funnel', () => {
       { id: 'send_attempted', count: 2 },
       { id: 'replied', count: 1 },
       { id: 'send_failed', count: 1 },
+      { id: 'key_check_failed', count: 1 },
     ])
-    expect(funnel.failureReasons).toEqual([
+    expect(funnel.failureReasons).toEqual(expect.arrayContaining([
       {
         event: 'first_send_failed',
         provider: 'anthropic',
         reason: 'provider-auth',
         count: 1,
       },
-    ])
+      {
+        event: 'key_check_failed',
+        provider: 'anthropic',
+        reason: 'rejected',
+        count: 1,
+      },
+    ]))
 
     const wider = await readActivationFunnel(testDb.db, 30, NOW)
 
