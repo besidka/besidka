@@ -357,6 +357,7 @@ import {
 } from '~/utils/artifact-parts'
 import {
   getOfficeOutputFiles,
+  hasSandboxReference,
   resolveSandboxFileLinks,
 } from '~/utils/office-output-files'
 
@@ -898,7 +899,7 @@ function getAssistantDisplayText(
 ): string {
   const text = stripModelCitationMarkers(part.text)
 
-  if (!text.includes('sandbox:')) {
+  if (!hasSandboxReference(text)) {
     return text
   }
 

@@ -216,7 +216,9 @@ A reply with runs and no reasoning text still shows the steps box ("Steps").
   isolate memory (60 and 30 a minute) and send `Cache-Control: private,
   no-store` before any error path. A PDF has no preview.
 - **Sandbox links:** a model that ran code writes links such as
-  `[Download](sandbox:/mnt/data/report.xlsx)`, which lead nowhere.
+  `[Download](sandbox:/mnt/data/report.xlsx)` or, on Anthropic, a bare
+  `$OUTPUT_DIR` path such as `[PDF](/files/output/report.pdf)` (also a bare
+  `/mnt/data/` target), which lead nowhere.
   `resolveSandboxFileLinks` rewrites them when the text renders: a link whose
   decoded file name matches a card of the same reply points at that card
   (`#office-output-<message>-<part>`; `prose/A.vue` scrolls to and focuses it),
@@ -238,10 +240,33 @@ A reply with runs and no reasoning text still shows the steps box ("Steps").
 
 Allowlist: `png jpg webp csv tsv txt md json pdf docx xlsx pptx`, by
 extension and magic bytes. `gif` is not allowed (the AI marking cannot mark
-it), nor `svg`, `html`, archives or executables. At most 10 files and 20 MB
-each per reply, downloaded one at a time, 30 s each, `redirect: 'manual'`
-(a redirect is a failure), size checked from `Content-Length` and while
-streaming. Images go through `markAiGeneratedImage`; PDF and Office files go
+it), nor `svg`, `html`, archives or executables. At most 20 files per reply
+(`CODE_EXECUTION_MAX_OUTPUT_FILES`), 20 MB each and 50 MB together
+(`CODE_EXECUTION_MAX_OUTPUT_BYTES`, skip reason `reply-too-large`),
+downloaded one at a time, 30 s each, `redirect: 'manual'` (a redirect is a
+failure), size checked from `Content-Length` and while streaming.
+
+Order and names (BES-565): before anything is downloaded,
+`orderContainerFiles` reads every file's name (Anthropic's file metadata,
+OpenAI's citation; `readContainerFileName`, passed on to the download so the
+metadata is read once). A name the run wrote twice keeps only its newest
+file, then PDF and Office files are saved first, data files (`csv tsv json
+md txt`) next and images last, each group in the provider's order. Before
+this, the limit of 10 took the first files in the provider's order: in a run
+that cut 18 images and built a PDF, the PDF was dropped, and skipped
+Anthropic files were all named "file". A skipped file now shows its real
+name whenever the metadata answered.
+
+The model writes its final text in the same provider step that made the
+files, before they are stored, so it cannot know in that reply which were
+skipped. The instruction tells it to put only final files in the output
+folder and never to say a file is saved or a document updated before the
+reply ends; the next turn gets a model-bound line naming the skipped files
+(`docs/chats/model-switch-context.md`). A document made with
+`create_document` is edited only with `revisionOf`: Run code prepares what
+`create_document` cannot make (cropped images, charts) and the next version
+places them, so the edit stays a version instead of a loose PDF; the
+`request_run_code` description says the same. Images go through `markAiGeneratedImage`; PDF and Office files go
 through `checkContainerDocument`, a seam over `@besidka/doc-renderer`:
 `validate()` (structural parse) then `stampDocument()`. A file that validates
 but cannot be stamped is stored unchanged and counted as

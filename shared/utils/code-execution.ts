@@ -13,7 +13,8 @@ export const CODE_EXECUTION_PROVIDERS = [
 
 export const CODE_EXECUTION_CODE_MAX_BYTES = 32 * 1024
 export const CODE_EXECUTION_STREAM_MAX_BYTES = 32 * 1024
-export const CODE_EXECUTION_MAX_OUTPUT_FILES = 10
+export const CODE_EXECUTION_MAX_OUTPUT_FILES = 20
+export const CODE_EXECUTION_MAX_OUTPUT_BYTES = 50 * 1024 * 1024
 export const CODE_EXECUTION_MAX_FILE_BYTES = 20 * 1024 * 1024
 export const CODE_EXECUTION_MAX_INPUT_FILES = 10
 export const CODE_EXECUTION_MAX_INPUT_BYTES = 20 * 1024 * 1024
@@ -28,6 +29,7 @@ export type CodeExecutionSkipReason
   = | 'type-not-allowed'
     | 'too-large'
     | 'limit-reached'
+    | 'reply-too-large'
     | 'download-failed'
     | 'validation-failed'
     | 'storage-failed'
@@ -75,7 +77,8 @@ export interface CodeExecutionView {
 const SKIP_REASON_TEXT: Record<CodeExecutionSkipReason, string> = {
   'type-not-allowed': 'file not saved: type not allowed',
   'too-large': 'file not saved: larger than 20 MB',
-  'limit-reached': 'file not saved: more than 10 files in one reply',
+  'limit-reached': 'file not saved: more than 20 files in one reply',
+  'reply-too-large': 'file not saved: the files of one reply passed 50 MB',
   'download-failed': 'file not saved: download failed',
   'validation-failed': 'file not saved: it did not pass validation',
   'storage-failed': 'file not saved: storage failed',

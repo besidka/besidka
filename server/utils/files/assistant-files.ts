@@ -31,6 +31,14 @@ import {
   isOfficeMediaType,
 } from '#shared/utils/office-files'
 import { isBuiltinCommandMessage } from '#shared/utils/builtin-commands'
+import type {
+  CodeExecutionSkipReason,
+  DataCodeExecutionFilesPart,
+} from '#shared/utils/code-execution'
+import {
+  CODE_EXECUTION_FILES_PART_TYPE,
+  getCodeExecutionSkipReasonText,
+} from '#shared/utils/code-execution'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import {
   CARRIED_FILES_MAX_BYTES,
@@ -95,7 +103,10 @@ type FileMessagePart = Extract<MessagePart, { type: 'file' }>
 const omittedFilePrefix = 'Previously attached file omitted from model context'
 const generatedFilePrefix = 'Generated file saved in the user file library'
 const generatedFilesLinePrefix = 'Files made in this reply'
-const generatedFilesLineMax = 10
+const generatedFilesLineMax = 20
+const skippedRunCodeFilesLinePrefix = 'Files from Run code that were NOT '
+  + 'saved in this reply, so they are not in the user\'s library'
+const skippedRunCodeFilesLineMax = 20
 const generatedFilesLineNameMax = 80
 const maxGeneratedImageBytes = 10 * 1024 * 1024
 const maxGeneratedImageFileNameLength = 120
@@ -503,6 +514,19 @@ function sanitizeMessageParts(
       continue
     }
 
+    if (
+      part.type === CODE_EXECUTION_FILES_PART_TYPE
+      && message.role === 'assistant'
+    ) {
+      const line = getSkippedRunCodeFilesLine(part)
+
+      if (line) {
+        sanitizedParts.push({ type: 'text', text: line })
+      }
+
+      continue
+    }
+
     if (part.type === 'file' && message.role === 'assistant') {
       sanitizedParts.push({
         type: 'text',
@@ -551,6 +575,21 @@ function sanitizeMessageParts(
   return sanitizedParts
 }
 
+function toModelLineName(value: string): string {
+  return [...value]
+    .map((character) => {
+      const code = character.charCodeAt(0)
+
+      return code < 32 || code === 127 || '()'.includes(character)
+        ? ' '
+        : character
+    })
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, generatedFilesLineNameMax)
+}
+
 /**
  * The one line that tells the model the id of each file an earlier reply
  * made, because the sanitizer drops the file parts and the ids with them.
@@ -558,23 +597,47 @@ function sanitizeMessageParts(
  */
 function getGeneratedFilesLine(files: ModelContextGeneratedFile[]): string {
   const entries = files.slice(0, generatedFilesLineMax).map((file) => {
-    const name = [...file.name]
-      .map((character) => {
-        const code = character.charCodeAt(0)
-
-        return code < 32 || code === 127 || '()'.includes(character)
-          ? ' '
-          : character
-      })
-      .join('')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, generatedFilesLineNameMax)
+    const name = toModelLineName(file.name)
 
     return `${name || 'file'} (file_id: ${file.id})`
   })
 
   return `${generatedFilesLinePrefix}: ${entries.join(', ')}`
+}
+
+/**
+ * Tells a later turn which Run code files of a reply were not saved and
+ * why, so the model does not look for them or claim they exist. The text
+ * is built from the stored part only, so it never shifts the prompt cache.
+ */
+function getSkippedRunCodeFilesLine(part: MessagePart): string | null {
+  const data = (part as { data?: unknown }).data as
+    | Partial<DataCodeExecutionFilesPart['data']>
+    | undefined
+  const skipped = Array.isArray(data?.skipped) ? data.skipped : []
+
+  if (skipped.length === 0) {
+    return null
+  }
+
+  const entries = skipped
+    .slice(0, skippedRunCodeFilesLineMax)
+    .map((file) => {
+      const name = typeof file?.filename === 'string'
+        ? toModelLineName(file.filename)
+        : ''
+      const reason = getCodeExecutionSkipReasonText(
+        file?.reason as CodeExecutionSkipReason,
+      )
+        .replace(/^file not saved: /, '')
+
+      return `${name || 'file'} (${reason})`
+    })
+  const more = skipped.length > skippedRunCodeFilesLineMax
+    ? `, and ${skipped.length - skippedRunCodeFilesLineMax} more`
+    : ''
+
+  return `${skippedRunCodeFilesLinePrefix}: ${entries.join(', ')}${more}`
 }
 
 function getGeneratedFileText(part: UIMessage['parts'][number]): string {

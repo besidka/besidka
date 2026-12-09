@@ -203,4 +203,18 @@ describe('resolveSandboxFileLinks', () => {
 
     expect(resolveSandboxFileLinks(text, files)).toBe(text)
   })
+
+  it('treats bare Anthropic and OpenAI output paths as sandbox links', () => {
+    expect(resolveSandboxFileLinks(
+      '[Letter](/files/output/letter.docx), [PDF](/files/output/a.pdf) '
+      + 'and [Sheet](</mnt/data/Budget 2027.xlsx>)',
+      files,
+    )).toBe('[Letter](#office-output-m1-1), PDF and Sheet')
+  })
+
+  it('leaves real Besidka file links alone', () => {
+    const text = '[Chart](/files/0b7a.png?generated=1)'
+
+    expect(resolveSandboxFileLinks(text, files)).toBe(text)
+  })
 })

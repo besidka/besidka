@@ -140,8 +140,8 @@ describe('persistContainerFiles', () => {
 
     expect(result.saved.map(file => file.filename)).toEqual(['chart.png'])
     expect(result.skipped).toEqual([
-      { filename: 'logo.svg', reason: 'type-not-allowed' },
       { filename: 'fake.png', reason: 'type-not-allowed' },
+      { filename: 'logo.svg', reason: 'type-not-allowed' },
     ])
     expect(mocks.persistFile).toHaveBeenCalledTimes(1)
   })
@@ -215,8 +215,107 @@ describe('persistContainerFiles', () => {
 
     expect(result.saved.map(file => file.filename)).toEqual(['a.png'])
     expect(result.skipped).toEqual([
-      { filename: 'file', reason: 'limit-reached' },
+      { filename: 'b.png', reason: 'limit-reached' },
     ])
+  })
+
+  it('saves documents first, then data, then images, when the limit is hit', async () => {
+    const { result } = await run({
+      files: {
+        file_1: { name: 'crop_1.png', bytes: png },
+        file_2: { name: 'crop_2.png', bytes: png },
+        file_3: { name: 'table.csv', bytes: new TextEncoder().encode('a,b') },
+        file_4: { name: 'manual.pdf', bytes: pdf },
+      },
+      remainingFileSlots: 3,
+    })
+
+    expect(result.saved.map(file => file.filename)).toEqual([
+      'manual.pdf',
+      'table.csv',
+      'crop_1.png',
+    ])
+    expect(result.skipped).toEqual([
+      { filename: 'crop_2.png', reason: 'limit-reached' },
+    ])
+  })
+
+  it('keeps only the newest file of a name the run wrote twice', async () => {
+    const newer = new Uint8Array([...png, 1, 2, 3])
+    const { result } = await run({
+      files: {
+        file_old: { name: 'chart.png', bytes: png },
+        file_other: { name: 'notes.md', bytes: new TextEncoder().encode('#') },
+        file_new: { name: 'Chart.png', bytes: newer },
+      },
+    })
+
+    expect(result.saved.map(file => file.filename)).toEqual([
+      'notes.md',
+      'Chart.png',
+    ])
+    expect(result.saved[1]?.bytes).toBe(newer.byteLength)
+    expect(result.skipped).toEqual([])
+  })
+
+  it('stops at the reply byte budget and names the file', async () => {
+    const { persistContainerFiles } = await import(
+      '~~/server/utils/code-execution/persist-container-files'
+    )
+    const files: FetchedFiles = {
+      file_a: { name: 'a.png', bytes: png },
+      file_b: { name: 'b.png', bytes: png },
+    }
+    const result = await persistContainerFiles({
+      refs: Object.keys(files).map((fileId) => {
+        return { provider: 'anthropic' as const, fileId }
+      }),
+      provider: 'anthropic',
+      modelId: 'm',
+      userId: 1,
+      apiKey: 'k',
+      remainingFileSlots: 10,
+      remainingBytes: png.byteLength + 1,
+      tracker: createTracker(),
+      logger: { set: vi.fn() },
+      fetcher: createFetcher(files) as unknown as typeof fetch,
+    })
+
+    expect(result.saved.map(file => file.filename)).toEqual(['a.png'])
+    expect(result.skipped).toEqual([
+      { filename: 'b.png', reason: 'reply-too-large' },
+    ])
+  })
+
+  it('asks Anthropic for each file\'s name only once', async () => {
+    const files: FetchedFiles = {
+      file_a: { name: 'a.png', bytes: png },
+      file_b: { name: 'b.png', bytes: png },
+    }
+    const fetcher = createFetcher(files)
+    const { persistContainerFiles } = await import(
+      '~~/server/utils/code-execution/persist-container-files'
+    )
+
+    await persistContainerFiles({
+      refs: Object.keys(files).map((fileId) => {
+        return { provider: 'anthropic' as const, fileId }
+      }),
+      provider: 'anthropic',
+      modelId: 'm',
+      userId: 1,
+      apiKey: 'k',
+      remainingFileSlots: 10,
+      tracker: createTracker(),
+      logger: { set: vi.fn() },
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+
+    const metadataCalls = fetcher.mock.calls.filter(([url]) => {
+      return !String(url).endsWith('/content')
+    })
+
+    expect(metadataCalls).toHaveLength(2)
   })
 
   it('reports a storage failure per file and keeps going', async () => {
@@ -256,7 +355,7 @@ describe('persistContainerFiles', () => {
       'c.png',
     ])
     expect(result.skipped).toEqual([
-      { filename: 'file', reason: 'validation-failed' },
+      { filename: 'b.pdf', reason: 'validation-failed' },
     ])
   })
 
@@ -271,7 +370,10 @@ describe('persistContainerFiles', () => {
 
       return String(url).endsWith('/content')
         ? new Response(png)
-        : new Response(JSON.stringify({ filename: 'x.png', size_bytes: 9 }))
+        : new Response(JSON.stringify({
+          filename: `${String(url).split('/files/')[1]}.png`,
+          size_bytes: 9,
+        }))
     })
     const { persistContainerFiles } = await import(
       '~~/server/utils/code-execution/persist-container-files'

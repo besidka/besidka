@@ -35,7 +35,20 @@ export interface DownloadContainerFileInput {
   apiKey: string
   maxBytes?: number
   fetcher?: typeof fetch
+  /**
+   * The name `readContainerFileName` already read, so an Anthropic file is
+   * not asked for its metadata twice.
+   */
+  knownName?: ContainerFileName
 }
+
+export interface ContainerFileName {
+  filename: string | null
+}
+
+export type ContainerFileNameResult
+  = | ({ ok: true } & ContainerFileName)
+    | { ok: false, reason: ContainerFileDownloadFailure }
 
 function readRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -279,6 +292,47 @@ async function readAnthropicFileName(
 }
 
 /**
+ * The name of a container output file before it is downloaded, so the files
+ * of one reply can be ordered and named before any is skipped. OpenAI names
+ * the file in its citation; Anthropic answers it in the file's metadata,
+ * which also says when the file is over the size cap.
+ */
+export async function readContainerFileName(
+  input: Omit<DownloadContainerFileInput, 'knownName'>,
+  logger: LoggerLike,
+): Promise<ContainerFileNameResult> {
+  if (input.ref.provider === 'openai') {
+    return { ok: true, filename: input.ref.filename || null }
+  }
+
+  try {
+    const metadata = await readAnthropicFileName(
+      input.ref.fileId,
+      buildAuthHeaders('anthropic', input.apiKey),
+      input.maxBytes ?? CODE_EXECUTION_MAX_FILE_BYTES,
+      input.fetcher ?? fetch,
+    )
+
+    if (typeof metadata === 'string') {
+      return { ok: false, reason: metadata }
+    }
+
+    return { ok: true, filename: metadata.filename }
+  } catch (exception) {
+    logger.set({
+      attributes: {
+        codeExecutionDownload: {
+          provider: input.ref.provider,
+          error: exceptionMessage(exception),
+        },
+      },
+    })
+
+    return { ok: false, reason: 'download-failed' }
+  }
+}
+
+/**
  * Downloads one container output file with the user's own key. Sequential by
  * design (the Worker allows 6 simultaneous connections), size-capped by
  * `Content-Length` and again while streaming, 30 s timeout, and
@@ -298,7 +352,7 @@ export async function downloadContainerFile(
     let contentUrl: string
 
     if (input.ref.provider === 'anthropic') {
-      const metadata = await readAnthropicFileName(
+      const metadata = input.knownName ?? await readAnthropicFileName(
         input.ref.fileId,
         headers,
         maxBytes,
