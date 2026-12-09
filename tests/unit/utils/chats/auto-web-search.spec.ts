@@ -12,6 +12,7 @@ import {
 } from '#shared/utils/jev-policy'
 import {
   autoWebSearchJevQuestions,
+  buildAutoWebSearchResultLog,
   collectAutoWebSearchCandidateTools,
   hasFirstMessageAutoWebSearchDecision,
   readAutoWebSearchAnswer,
@@ -563,5 +564,42 @@ describe('Auto web search candidate tools and first-message decision', () => {
       chatId: 'chat-1',
       messageId: 'message-1',
     })).resolves.toBe(false)
+  })
+})
+
+describe('buildAutoWebSearchResultLog', () => {
+  it('reports a search that ran', () => {
+    expect(buildAutoWebSearchResultLog({
+      outcome: 'searched',
+      parts: [{ type: 'tool-web_search_exa', state: 'output-available' }],
+      searchUnits: undefined,
+      provider: 'anthropic',
+      model: 'claude-haiku',
+      searchProvider: 'exa',
+    })).toEqual({
+      outcome: 'searched',
+      searched: 'true',
+      provider: 'anthropic',
+      model: 'claude-haiku',
+      searchProvider: 'exa',
+    })
+  })
+
+  it('reports an offered search the model did not use', () => {
+    expect(buildAutoWebSearchResultLog({
+      outcome: 'forced',
+      parts: [{ type: 'text', text: 'answer' }],
+      searchUnits: 0,
+      provider: 'deepseek',
+    }).searched).toBe('false')
+  })
+
+  it('reports unknown where the provider hides the search', () => {
+    expect(buildAutoWebSearchResultLog({
+      outcome: 'searched',
+      parts: [],
+      searchUnits: undefined,
+      provider: 'openrouter',
+    }).searched).toBe('unknown')
   })
 })

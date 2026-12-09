@@ -2432,6 +2432,11 @@ chip. For a reused decision the chip follows the same rule.
 **Logging.** `attributes.autoWebSearchJev` via `recordJevRoleLog`: `status`,
 `calls`, `questions`, `inputTokens`, `latencyMs`, `scores` (the rounded
 probabilities, `w1` to `w4` in that order) and `counts` keyed by outcome plus `reused`. No text.
+`attributes.autoWebSearchResult` (BES-548), set once the reply is saved:
+`outcome`, `searched` (`true`, `false`, or `unknown` where the provider hides
+its search), `provider`, `model` and `searchProvider` (`brave`, `exa` or
+`native`). `searched: false` with `searched` or `forced` is a search the model
+was offered and did not use. No text.
 
 **J6 seam.** `server/utils/jev/send-path.ts` holds the shared send-path
 pieces: `readSendPathTurns`, `buildSendPathJevState` and

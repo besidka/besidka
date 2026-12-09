@@ -321,6 +321,7 @@ import type { AutoWebSearchOutcome } from '#shared/utils/auto-web-search'
 import { JEV_AUTO_WEB_SEARCH } from '#shared/utils/jev-policy'
 import {
   collectAutoWebSearchCandidateTools,
+  buildAutoWebSearchResultLog,
   hasFirstMessageAutoWebSearchDecision,
   recordFirstMessageAutoWebSearchDecision,
   resolveAutoWebSearch,
@@ -6502,6 +6503,21 @@ async function persistAssistantMessageFromStream(input: {
           usageCapture: {
             error: exceptionMessage(exception),
           },
+        },
+      })
+    }
+
+    if (input.autoWebSearch) {
+      input.logger.set({
+        attributes: {
+          autoWebSearchResult: buildAutoWebSearchResultLog({
+            outcome: input.autoWebSearch,
+            parts: responseParts,
+            searchUnits: usage?.searchUnits,
+            provider: usage?.provider ?? input.providerId,
+            model: input.modelId,
+            searchProvider: input.externalSearchProvider ?? 'native',
+          }),
         },
       })
     }

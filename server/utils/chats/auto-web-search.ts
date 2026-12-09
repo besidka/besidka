@@ -5,6 +5,10 @@ import type {
   WebSearchMode,
 } from '#shared/utils/auto-web-search'
 import {
+  canObserveWebSearch,
+  didMessageSearchTheWeb,
+} from '#shared/utils/auto-web-search'
+import {
   JEV_AUTO_WEB_SEARCH,
   JEV_AUTO_WEB_SEARCH_FACTUAL,
   JEV_AUTO_WEB_SEARCH_PRACTICAL,
@@ -245,6 +249,41 @@ export async function resolveAutoWebSearch(
     tools: applyAutoWebSearchOutcome(input.defaultTools, answer.outcome),
     outcome: answer.outcome,
     jevResult: result,
+  }
+}
+
+export interface AutoWebSearchResultLog {
+  outcome: AutoWebSearchOutcome
+  searched: 'true' | 'false' | 'unknown'
+  provider?: string
+  model?: string
+  searchProvider?: string
+}
+
+/**
+ * What an Auto send ended with, for the `autoWebSearchResult` log field:
+ * the outcome, whether a search really ran (`unknown` where the provider
+ * hides it), and the provider, model and search provider. Never the message
+ * text. Read with `autoWebSearchJev` on the same event for the scores.
+ */
+export function buildAutoWebSearchResultLog(input: {
+  outcome: AutoWebSearchOutcome
+  parts: unknown
+  searchUnits: unknown
+  provider?: string
+  model?: string
+  searchProvider?: string
+}): AutoWebSearchResultLog {
+  const searched = didMessageSearchTheWeb(input.parts, input.searchUnits)
+    ? 'true'
+    : canObserveWebSearch(input.provider) ? 'false' : 'unknown'
+
+  return {
+    outcome: input.outcome,
+    searched,
+    provider: input.provider,
+    model: input.model,
+    searchProvider: input.searchProvider,
   }
 }
 
