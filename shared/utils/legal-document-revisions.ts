@@ -11,10 +11,16 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '5447b5f1a82a8f6c06bc80782134813619e53b70f6ea07395b8f88273608c1f0',
+    hash: '98596ff993cfc03b43630297ef04df217c441ad8eda6f845dde970c7d605501e',
     classification: 'material',
     noticeId: '2026-12-google-files-run-code',
-    note: 'Support requests (new purpose): support@besidka.com, the debug '
+    note: 'GOOGLE DOCS IN-PLACE EDITS (BES-538, 2026-12-09): suggestions in, '
+      + 'or a separately approved full replace of, a picked Google Doc the '
+      + 'user owns and has not shared; the stored approved input; Google '
+      + 'as recipient of the change. Owner approved the exact text in chat '
+      + 'on 2026-12-09. Its in-app notice is the owner\'s decision and is '
+      + 'not described by the notice id on this record. '
+      + 'Support requests (new purpose): support@besidka.com, the debug '
       + 'block from get_debug_info and Copy debug info, lookup by ids in D1 '
       + 'and Axiom, the chat itself only on request or with agreement, '
       + 'basis 6(1)(b) or (f), closed plus 12 months. New recipient: Google '
