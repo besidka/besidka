@@ -25,8 +25,14 @@ export interface ChatInstructionsInput {
   googleToolsWithheldReason?: GoogleToolsWithheldReason | null
   toolIndexBlock?: string | null
   codeExecutionInputNames?: string[]
+  autoWebSearchNeedsSearch?: boolean
   currentDateInstruction: string
 }
+
+export const AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION = [
+  'This message needs a web search: search the web before you answer, even',
+  'if you think you already know the answer.',
+].join(' ')
 
 /**
  * Gateway image generation has no tool to call at all — OpenRouter's
@@ -66,6 +72,7 @@ export function buildChatInstructions(
     googleToolsWithheldReason,
     toolIndexBlock,
     codeExecutionInputNames,
+    autoWebSearchNeedsSearch,
     currentDateInstruction,
   } = input
   const instructions = [
@@ -152,6 +159,10 @@ export function buildChatInstructions(
       'you used.',
       CURRENT_DATE_SEARCH_HINT,
     ].join(' '))
+  }
+
+  if (autoWebSearchNeedsSearch) {
+    instructions.push(AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION)
   }
 
   instructions.push(currentDateInstruction)

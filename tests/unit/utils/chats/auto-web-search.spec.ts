@@ -12,6 +12,7 @@ import {
 } from '#shared/utils/jev-policy'
 import {
   autoWebSearchJevQuestions,
+  buildAutoWebSearchResultLog,
   collectAutoWebSearchCandidateTools,
   hasFirstMessageAutoWebSearchDecision,
   readAutoWebSearchAnswer,
@@ -230,6 +231,8 @@ describe('readAutoWebSearchAnswer', () => {
           outcome: 'searched',
           score: Math.max(...scores),
           scores,
+          confident: Math.max(...scores)
+            >= JEV_AUTO_WEB_SEARCH.forceAtOrAbove,
         })
     })
 
@@ -242,11 +245,21 @@ describe('readAutoWebSearchAnswer', () => {
     ]
 
     expect(readAutoWebSearchAnswer(jevResult(probabilitiesWith(scores))))
-      .toEqual({ outcome: 'skipped', score: threshold - 0.01, scores })
+      .toEqual({
+        outcome: 'skipped',
+        score: threshold - 0.01,
+        scores,
+        confident: false,
+      })
   })
 
   it('falls back to a search on a failure or a missing answer', () => {
-    const fallback = { outcome: 'fallback', score: null, scores: [] }
+    const fallback = {
+      outcome: 'fallback',
+      score: null,
+      scores: [],
+      confident: false,
+    }
 
     expect(readAutoWebSearchAnswer({
       ok: false,
@@ -278,7 +291,11 @@ describe('resolveAutoWebSearch', () => {
         mode: 'always',
       }))
 
-      expect(result).toEqual({ tools: BRAVE, outcome: null })
+      expect(result).toEqual({
+        tools: BRAVE,
+        outcome: null,
+        forceSearch: false,
+      })
       expect(keyFindFirst).not.toHaveBeenCalled()
       expect(mocks.decide).not.toHaveBeenCalled()
     })
@@ -292,7 +309,7 @@ describe('resolveAutoWebSearch', () => {
       defaultTools: [],
     }))
 
-    expect(result).toEqual({ tools: [], outcome: null })
+    expect(result).toEqual({ tools: [], outcome: null, forceSearch: false })
     expect(keyFindFirst).not.toHaveBeenCalled()
   })
 
@@ -302,7 +319,7 @@ describe('resolveAutoWebSearch', () => {
 
     const result = await resolveAutoWebSearch(baseInput({ db, logger }))
 
-    expect(result).toEqual({ tools: BRAVE, outcome: null })
+    expect(result).toEqual({ tools: BRAVE, outcome: null, forceSearch: false })
     expect(mocks.decide).not.toHaveBeenCalled()
     expect(attributes.autoWebSearchJev).toBeUndefined()
   })
@@ -312,7 +329,7 @@ describe('resolveAutoWebSearch', () => {
 
     const result = await resolveAutoWebSearch(baseInput({ db }))
 
-    expect(result).toEqual({ tools: BRAVE, outcome: null })
+    expect(result).toEqual({ tools: BRAVE, outcome: null, forceSearch: false })
     expect(mocks.decide).not.toHaveBeenCalled()
   })
 
@@ -327,7 +344,11 @@ describe('resolveAutoWebSearch', () => {
       logger,
     }))
 
-    expect(result).toEqual({ tools: BRAVE, outcome: 'forced' })
+    expect(result).toEqual({
+      tools: BRAVE,
+      outcome: 'forced',
+      forceSearch: true,
+    })
     expect(mocks.decide).not.toHaveBeenCalled()
     expect(attributes.autoWebSearchJev).toMatchObject({
       status: 'ok',
@@ -342,8 +363,26 @@ describe('resolveAutoWebSearch', () => {
       messageText: 'Who is the CEO of Intel?',
     }))
 
-    expect(result).toMatchObject({ tools: BRAVE, outcome: 'searched' })
+    expect(result).toMatchObject({
+      tools: BRAVE,
+      outcome: 'searched',
+      forceSearch: true,
+    })
     expect(result.jevResult).toMatchObject({ ok: true })
+  })
+
+  it('offers the search without forcing it on a middle score', async () => {
+    mocks.decide.mockResolvedValueOnce(answer(0.3))
+
+    const result = await resolveAutoWebSearch(baseInput({
+      messageText: 'Who is the CEO of Intel?',
+    }))
+
+    expect(result).toMatchObject({
+      tools: BRAVE,
+      outcome: 'searched',
+      forceSearch: false,
+    })
   })
 
   it('sends the extra state and questions in the same single call', async () => {
@@ -470,7 +509,11 @@ describe('resolveAutoWebSearch', () => {
       logger,
     }))
 
-    expect(result).toEqual({ tools: persistedTools, outcome })
+    expect(result).toEqual({
+      tools: persistedTools,
+      outcome,
+      forceSearch: false,
+    })
     expect(mocks.decide).not.toHaveBeenCalled()
     expect(attributes.autoWebSearchJev).toMatchObject({
       counts: { reused: 1, [outcome]: 1 },
@@ -484,7 +527,7 @@ describe('resolveAutoWebSearch', () => {
       persistedTools: [],
     }))
 
-    expect(result).toEqual({ tools: [], outcome: 'skipped' })
+    expect(result).toEqual({ tools: [], outcome: 'skipped', forceSearch: false })
     expect(mocks.decide).not.toHaveBeenCalled()
   })
 
@@ -497,7 +540,7 @@ describe('resolveAutoWebSearch', () => {
       persistedTools: [],
     }))
 
-    expect(result).toEqual({ tools: BRAVE, outcome: null })
+    expect(result).toEqual({ tools: BRAVE, outcome: null, forceSearch: false })
   })
 })
 
@@ -563,5 +606,42 @@ describe('Auto web search candidate tools and first-message decision', () => {
       chatId: 'chat-1',
       messageId: 'message-1',
     })).resolves.toBe(false)
+  })
+})
+
+describe('buildAutoWebSearchResultLog', () => {
+  it('reports a search that ran', () => {
+    expect(buildAutoWebSearchResultLog({
+      outcome: 'searched',
+      parts: [{ type: 'tool-web_search_exa', state: 'output-available' }],
+      searchUnits: undefined,
+      provider: 'anthropic',
+      model: 'claude-haiku',
+      searchProvider: 'exa',
+    })).toEqual({
+      outcome: 'searched',
+      searched: 'true',
+      provider: 'anthropic',
+      model: 'claude-haiku',
+      searchProvider: 'exa',
+    })
+  })
+
+  it('reports an offered search the model did not use', () => {
+    expect(buildAutoWebSearchResultLog({
+      outcome: 'forced',
+      parts: [{ type: 'text', text: 'answer' }],
+      searchUnits: 0,
+      provider: 'deepseek',
+    }).searched).toBe('false')
+  })
+
+  it('reports unknown where the provider hides the search', () => {
+    expect(buildAutoWebSearchResultLog({
+      outcome: 'searched',
+      parts: [],
+      searchUnits: undefined,
+      provider: 'openrouter',
+    }).searched).toBe('unknown')
   })
 })

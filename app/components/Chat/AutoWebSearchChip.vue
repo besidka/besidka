@@ -1,7 +1,7 @@
 <template>
-  <p
+  <div
     v-if="outcome && chipState"
-    class="mt-2 flex"
+    class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1"
   >
     <span
       class="badge badge-sm badge-ghost gap-1 text-base-content/70"
@@ -16,7 +16,48 @@
       />
       <span>{{ chipState.label }}</span>
     </span>
-  </p>
+    <span
+      v-if="canAnswer"
+      class="flex items-center gap-1 text-xs text-base-content/70"
+      data-testid="auto-web-search-feedback"
+    >
+      <span>Was skipping the search right?</span>
+      <button
+        type="button"
+        class="btn btn-xs btn-square"
+        :class="verdict === 'fine'
+          ? 'btn-soft btn-success btn-soft-selected'
+          : 'btn-ghost text-base-content/70'"
+        :aria-pressed="verdict === 'fine'"
+        aria-label="Yes, no search was needed"
+        title="Yes, no search was needed"
+        data-testid="auto-web-search-feedback-right"
+        @click="answer(message.id, 'fine')"
+      >
+        <Icon
+          name="lucide:thumbs-up"
+          size="12"
+        />
+      </button>
+      <button
+        type="button"
+        class="btn btn-xs btn-square"
+        :class="verdict === 'should-search'
+          ? 'btn-soft btn-error btn-soft-selected'
+          : 'btn-ghost text-base-content/70'"
+        :aria-pressed="verdict === 'should-search'"
+        aria-label="No, it should have searched"
+        title="No, it should have searched"
+        data-testid="auto-web-search-feedback-missed"
+        @click="answer(message.id, 'should-search')"
+      >
+        <Icon
+          name="lucide:thumbs-down"
+          size="12"
+        />
+      </button>
+    </span>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -36,6 +77,15 @@ import { getMessageMetadata } from '#shared/utils/message-metadata'
 const props = defineProps<{
   message: UIMessage
 }>()
+
+const route = useRoute()
+const chatSlug = computed<string>(() => {
+  const params = route.params as Record<string, unknown>
+
+  return typeof params.slug === 'string' ? params.slug : ''
+})
+const { verdicts, load, answer } = useAutoWebSearchFeedback(chatSlug.value)
+const feedbackFeature = useFeature('auto-web-search.feedback')
 
 const usage = computed(() => {
   return getMessageMetadata(props.message).usage
@@ -60,4 +110,20 @@ const chipState = computed<AutoWebSearchChipState | null>(() => {
     canObserve: canObserveWebSearch(usage.value?.provider),
   })
 })
+
+const canAnswer = computed<boolean>(() => {
+  return feedbackFeature.value.enabled
+    && !!chatSlug.value
+    && chipState.value?.searched === 'false'
+})
+
+const verdict = computed(() => {
+  return verdicts.value[props.message.id]
+})
+
+watch(canAnswer, async (isAnswerable) => {
+  if (isAnswerable) {
+    await load()
+  }
+}, { immediate: true })
 </script>

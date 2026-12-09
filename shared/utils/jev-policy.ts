@@ -58,6 +58,7 @@ export const JEV_AUTO_WEB_SEARCH_SELF_CONTAINED = 'The message is '
 export const JEV_AUTO_WEB_SEARCH = {
   questionId: 'w1_live',
   searchAtOrAbove: 0.2,
+  forceAtOrAbove: 0.6,
   recentTurns: 3,
   timeoutMs: JEV_SEND_PATH_TIMEOUT_MS,
   question: {

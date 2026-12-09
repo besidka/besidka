@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   cleanupConnectorsForDeletedChats: vi.fn(
     async (..._args: unknown[]) => ({}),
   ),
+  deleteAutoWebSearchFeedbackForChats: vi.fn(async () => {}),
   cleanupToolApprovalsForDeletedChats: vi.fn(
     async (..._args: unknown[]) => ({}),
   ),
@@ -90,6 +91,11 @@ vi.mock('~~/server/utils/skills/cleanup', () => ({
 
 vi.mock('~~/server/utils/connectors/cleanup', () => ({
   cleanupConnectorsForDeletedChats: mocks.cleanupConnectorsForDeletedChats,
+}))
+
+vi.mock('~~/server/utils/chats/auto-web-search-feedback', () => ({
+  deleteAutoWebSearchFeedbackForChats:
+    mocks.deleteAutoWebSearchFeedbackForChats,
 }))
 
 vi.mock('~~/server/utils/tool-approval/cleanup', () => ({

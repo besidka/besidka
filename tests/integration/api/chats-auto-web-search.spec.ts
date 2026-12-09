@@ -246,6 +246,14 @@ function readToolNames(doStream: ReturnType<typeof vi.fn>): string[] {
   return (options.tools ?? []).map(tool => tool.name).sort()
 }
 
+function readToolChoice(doStream: ReturnType<typeof vi.fn>): unknown {
+  const [options] = doStream.mock.calls[0] as unknown as [
+    { toolChoice?: unknown },
+  ]
+
+  return options.toolChoice
+}
+
 function readSystemPrompt(doStream: ReturnType<typeof vi.fn>): string {
   const [options] = doStream.mock.calls[0] as unknown as [
     { prompt: Array<{ role: string, content: unknown }> },
@@ -254,6 +262,15 @@ function readSystemPrompt(doStream: ReturnType<typeof vi.fn>): string {
   return String(options.prompt.find((message) => {
     return message.role === 'system'
   })?.content ?? '')
+}
+
+function readAttribute(key: string): Record<string, any> | undefined {
+  const calls = mocks.loggerSet.mock.calls as Array<[Record<string, any>]>
+
+  return calls
+    .map(([fields]) => fields.attributes?.[key])
+    .filter(Boolean)
+    .at(-1)
 }
 
 function readAutoWebSearchLog(): Record<string, any> | undefined {
@@ -312,6 +329,7 @@ async function runSend(input: SendInput) {
 
   return {
     toolNames: readToolNames(doStream),
+    toolChoice: readToolChoice(doStream),
     systemPrompt: readSystemPrompt(doStream),
     userInsert,
     assistantInsert,
@@ -465,6 +483,8 @@ describe('Auto web search on the chat send path', () => {
     expect(skipped.userInsert?.tools).toEqual([])
     expect(skipped.assistantInsert?.usage?.autoWebSearch).toBe('skipped')
     expect(skipped.finishMetadata?.usage?.autoWebSearch).toBe('skipped')
+    expect(skipped.assistantInsert?.usage?.autoWebSearchProvider)
+      .toBe('brave')
     expect(readAutoWebSearchLog()).toMatchObject({
       status: 'ok',
       calls: 1,
@@ -485,7 +505,39 @@ describe('Auto web search on the chat send path', () => {
       expect(searched.toolNames).toContain('web_search_brave')
       expect(searched.userInsert?.tools).toEqual(['web_search_brave'])
       expect(searched.assistantInsert?.usage?.autoWebSearch).toBe('searched')
+      expect(searched.toolChoice).toEqual({
+        type: 'tool',
+        toolName: 'web_search_brave',
+      })
+      expect(searched.systemPrompt)
+        .toContain('This message needs a web search')
+      expect(readAttribute('autoWebSearchResult')).toMatchObject({
+        outcome: 'searched',
+        searched: 'false',
+        searchProvider: 'brave',
+      })
     })
+
+  it('offers the search without forcing it on a middle score', async () => {
+    mocks.decide.mockResolvedValue(jevAnswer(0.3))
+
+    const offered = await runSend({
+      tools: ['web_search_brave'],
+      webSearchMode: 'auto',
+      hasTypesafeKey: true,
+    })
+
+    expect(offered.toolNames).toContain('web_search_brave')
+    expect(offered.assistantInsert?.usage?.autoWebSearch).toBe('searched')
+    expect(offered.assistantInsert?.usage?.autoWebSearchProvider)
+      .toBe('brave')
+    expect(offered.toolChoice).not.toEqual({
+      type: 'tool',
+      toolName: 'web_search_brave',
+    })
+    expect(offered.systemPrompt)
+      .not.toContain('This message needs a web search')
+  })
 
   it.each([
     ['a 401', () => new APICallError({

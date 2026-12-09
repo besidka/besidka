@@ -148,6 +148,33 @@ function buildToolLoopFinalStepInstructions(
   return `${instructions}\n\n${finalStepInstructions}`
 }
 
+const THINKING_TOOL_CHOICE_LIMITED_VENDORS = new Set([
+  'qwen',
+  'alibaba',
+  'moonshotai',
+  'deepseek',
+  'deepseek-ai',
+])
+
+function isThinkingToolChoiceLimitedModel(
+  model: Parameters<PrepareStepFunction<ToolSet>>[0]['model'],
+): boolean {
+  const gatewayVendor = (modelId: string) => {
+    return getGatewayModelProviderPrefix(modelId)
+      .replace(/^~/, '')
+      .toLowerCase()
+  }
+
+  if (typeof model === 'string') {
+    return THINKING_TOOL_CHOICE_LIMITED_VENDORS.has(gatewayVendor(model))
+  }
+
+  const providerVendor = model.provider.split('.')[0]?.toLowerCase() ?? ''
+
+  return THINKING_TOOL_CHOICE_LIMITED_VENDORS.has(providerVendor)
+    || THINKING_TOOL_CHOICE_LIMITED_VENDORS.has(gatewayVendor(model.modelId))
+}
+
 function isAnthropicGatewayModelId(modelId: string): boolean {
   return getGatewayModelProviderPrefix(modelId).replace(/^~/, '')
     === 'anthropic'
@@ -326,6 +353,83 @@ export function resolveToolLoop(
       ),
     },
     maxSteps,
+  }
+}
+
+const FORCEABLE_SEARCH_TOOL_NAMES = [
+  'web_search_brave',
+  'web_search_exa',
+  'web_search',
+] as const
+
+/**
+ * The search tool an Auto web search send may force on its first step
+ * (BES-549): Brave, Exa or DeepSeek's `web_search`, the follow-up function
+ * tools that run inside the tool loop, so the model answers on a later
+ * step. Provider-native search tools (`web_search_preview`) are not here:
+ * they run inside one provider step and some providers cannot force them.
+ */
+export function findForceableSearchToolName(
+  tools: FormattedTools['tools'],
+): string | undefined {
+  if (!tools) {
+    return undefined
+  }
+
+  return FORCEABLE_SEARCH_TOOL_NAMES.find((toolName) => {
+    return toolRequiresFollowUpTurn(tools[toolName])
+  })
+}
+
+/**
+ * Makes the first step of the tool loop call `toolName`, for an Auto web
+ * search send that TypeSafe AI is confident needs a search (BES-549). Only
+ * step 0 is forced: later steps keep the base preparation, so the model
+ * reads the results and answers. Nothing is forced for a direct or gateway
+ * Anthropic model, whose API refuses a forced tool with extended thinking,
+ * for Qwen, Kimi or DeepSeek while the model thinks (`thinking`): Qwen
+ * accepts only `auto` or `none` then, Kimi answers 400 to a named function,
+ * and DeepSeek is unverified. Nothing is forced either when the base step
+ * leaves the tool out of `activeTools`. The caller's instruction still asks
+ * these models to search.
+ */
+export function withForcedFirstSearchStep(input: {
+  base?: PrepareStepFunction<ToolSet>
+  toolName: string
+  thinking?: boolean
+}): PrepareStepFunction<ToolSet> {
+  return async (options) => {
+    const prepared = input.base ? await input.base(options) : undefined
+
+    if (options.stepNumber !== 0) {
+      return prepared
+    }
+
+    const { model } = options
+    const isAnthropic = typeof model === 'string'
+      ? isAnthropicGatewayModelId(model)
+      : model.provider.startsWith('anthropic')
+        || isAnthropicGatewayModelId(model.modelId)
+
+    if (isAnthropic) {
+      return prepared
+    }
+
+    if (input.thinking && isThinkingToolChoiceLimitedModel(model)) {
+      return prepared
+    }
+
+    if (
+      prepared?.activeTools
+      && !prepared.activeTools.includes(input.toolName)
+    ) {
+      return prepared
+    }
+
+    return {
+      ...prepared,
+      toolChoice: { type: 'tool' as const, toolName: input.toolName },
+    }
   }
 }
 
