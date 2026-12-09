@@ -85,6 +85,12 @@ const tabs = [
     icon: 'lucide:flag-triangle-right',
   },
   {
+    id: 'auto-search',
+    to: '/admin/auto-web-search',
+    label: 'Search',
+    icon: 'lucide:globe',
+  },
+  {
     id: 'legal',
     to: '/admin/legal',
     label: 'Legal',

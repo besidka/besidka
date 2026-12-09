@@ -2451,6 +2451,20 @@ fallback or a reused decision is never forced. `attributes.autoWebSearchForce`
 logs the forced tool (`none` when only the instruction applied), and
 `autoWebSearchJev.counts.forcedSearch` counts Jev-confident sends.
 
+**Feedback (BES-548).** Under a chip whose search did not run
+(`data-searched="false"`: "no web search needed" or "search allowed, not
+used"), the owner sees "Should it have searched?" with a thumbs up
+(`should-search`) and down (`fine`); clicking the chosen one again removes the
+answer (`useAutoWebSearchFeedback`, one load per chat). `POST /api/v1/chats/
+:slug/auto-web-search-feedback` `{ messageId, verdict | null }` builds the
+row on the server from the reply's stored usage (`outcome`, whether a search
+ran, `usage.autoWebSearchScore` (the highest Jev score, stored since
+BES-549), provider, model, search provider); `GET` returns the chat's answers.
+Table `auto_web_search_feedback`, one row per user and reply, no text, no FK
+(purged with the account and the chat). The admin page `/admin/auto-web-search`
+(`GET /api/v1/admin/auto-web-search?days=30`) shows totals, the miss rate by
+decision and by model, answers per day and the latest 50 with a chat link.
+
 **Logging.** `attributes.autoWebSearchJev` via `recordJevRoleLog`: `status`,
 `calls`, `questions`, `inputTokens`, `latencyMs`, `scores` (the rounded
 probabilities, `w1` to `w4` in that order) and `counts` keyed by outcome plus `reused`. No text.

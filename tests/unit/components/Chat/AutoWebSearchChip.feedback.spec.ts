@@ -1,0 +1,126 @@
+import type { UIMessage } from 'ai'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import AutoWebSearchChip from '../../../../app/components/Chat/AutoWebSearchChip.vue'
+
+const { fetchMock, errorMock } = vi.hoisted(() => ({
+  fetchMock: vi.fn(),
+  errorMock: vi.fn(),
+}))
+
+const CHAT_SLUG = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+
+mockNuxtImport('$fetch', () => fetchMock)
+mockNuxtImport('useErrorMessage', () => errorMock)
+mockNuxtImport('useRoute', () => () => ({ params: { slug: CHAT_SLUG } }))
+
+let messageCounter = 0
+
+function message(
+  autoWebSearch: string,
+  parts: Record<string, unknown>[] = [],
+): UIMessage {
+  messageCounter += 1
+
+  return {
+    id: `assistant-${messageCounter}`,
+    role: 'assistant',
+    parts: [{ type: 'text', text: 'Answer.' }, ...parts],
+    metadata: {
+      usage: {
+        model: 'gpt-5-mini',
+        provider: 'openai',
+        inputTokens: 1,
+        outputTokens: 1,
+        totalTokens: 2,
+        autoWebSearch,
+      },
+    },
+  } as UIMessage
+}
+
+describe('Chat/AutoWebSearchChip feedback', () => {
+  beforeEach(() => {
+    fetchMock.mockReset()
+    errorMock.mockReset()
+    fetchMock.mockImplementation(async (_url: string, options?: {
+      method?: string
+      body?: { verdict: string | null }
+    }) => {
+      if (options?.method === 'POST') {
+        return { verdict: options.body?.verdict ?? null }
+      }
+
+      return { verdicts: {} }
+    })
+  })
+
+  it('asks under a reply where Auto did not search', async () => {
+    const wrapper = await mountSuspended(AutoWebSearchChip, {
+      props: { message: message('skipped') },
+    })
+
+    expect(wrapper.find('[data-testid="auto-web-search-feedback"]').exists())
+      .toBe(true)
+  })
+
+  it('does not ask under a reply that searched', async () => {
+    const wrapper = await mountSuspended(AutoWebSearchChip, {
+      props: {
+        message: message('searched', [{ type: 'source-url', url: 'x' }]),
+      },
+    })
+
+    expect(wrapper.find('[data-testid="auto-web-search-feedback"]').exists())
+      .toBe(false)
+  })
+
+  it('saves an answer and removes it on a second click', async () => {
+    const reply = message('searched')
+    const wrapper = await mountSuspended(AutoWebSearchChip, {
+      props: { message: reply },
+    })
+    const yes = wrapper.get('[data-testid="auto-web-search-feedback-yes"]')
+
+    await yes.trigger('click')
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/v1/chats/${CHAT_SLUG}/auto-web-search-feedback`,
+      {
+        method: 'POST',
+        body: { messageId: reply.id, verdict: 'should-search' },
+      },
+    )
+    expect(yes.attributes('aria-pressed')).toBe('true')
+
+    await yes.trigger('click')
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      `/api/v1/chats/${CHAT_SLUG}/auto-web-search-feedback`,
+      {
+        method: 'POST',
+        body: { messageId: reply.id, verdict: null },
+      },
+    )
+    expect(yes.attributes('aria-pressed')).toBe('false')
+  })
+
+  it('restores the previous answer when saving fails', async () => {
+    const wrapper = await mountSuspended(AutoWebSearchChip, {
+      props: { message: message('skipped') },
+    })
+
+    fetchMock.mockRejectedValueOnce(new Error('offline'))
+
+    const no = wrapper.get('[data-testid="auto-web-search-feedback-no"]')
+
+    await no.trigger('click')
+    await flushPromises()
+
+    expect(no.attributes('aria-pressed')).toBe('false')
+    expect(errorMock).toHaveBeenCalled()
+  })
+})

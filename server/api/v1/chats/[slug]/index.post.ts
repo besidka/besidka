@@ -3753,6 +3753,7 @@ export default defineEventHandler(async (event) => {
           const requestUsage = addAutoWebSearchUsage(
             usageWithKnowledge,
             autoWebSearchOutcome,
+            autoWebSearch.score,
           )
           const usage = resume
             ? sumMessageUsages(resume.assistant.usage, requestUsage)
@@ -4124,6 +4125,7 @@ export default defineEventHandler(async (event) => {
           knowledgeTokens: knowledgeContext?.knowledgeTokens,
           knowledgeMode: knowledgeContext?.decision.mode,
           autoWebSearch: autoWebSearchOutcome,
+          autoWebSearchScore: autoWebSearch.score,
           pastChatChipPart: pastChatPreRetrieval
             ? buildPastChatChipPart(
               pastChatPreRetrieval,
@@ -6268,6 +6270,7 @@ async function persistAssistantMessageFromStream(input: {
   knowledgeTokens?: number
   knowledgeMode?: KnowledgeDecisionMode
   autoWebSearch?: AutoWebSearchOutcome
+  autoWebSearchScore?: number
   getSearchAnswerContinuation?: () => SearchAnswerContinuationResult | undefined
   getCodeExecutionFileIds?: () => string[]
   getRunState?: () => Promise<GenerationRunState>
@@ -6524,7 +6527,11 @@ async function persistAssistantMessageFromStream(input: {
           knowledgeMode: input.knowledgeMode,
         })
 
-      usage = addAutoWebSearchUsage(usageWithKnowledge, input.autoWebSearch)
+      usage = addAutoWebSearchUsage(
+        usageWithKnowledge,
+        input.autoWebSearch,
+        input.autoWebSearchScore,
+      )
     } catch (exception) {
       input.logger.set({
         attributes: {

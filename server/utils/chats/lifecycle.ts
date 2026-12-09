@@ -1,3 +1,4 @@
+import { deleteAutoWebSearchFeedbackForChats } from '~~/server/utils/chats/auto-web-search-feedback'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
@@ -323,6 +324,8 @@ export async function deleteChat(
     chatIds: [chat.id],
     logger,
   })
+
+  await deleteAutoWebSearchFeedbackForChats(db, userId, [chat.id])
 }
 
 /**

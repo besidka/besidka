@@ -53,6 +53,8 @@ export type MessageUsage = {
   knowledgeTokens?: number
   knowledgeMode?: KnowledgeDecisionMode
   autoWebSearch?: AutoWebSearchOutcome
+  // The highest TypeSafe AI score of the Auto decision, when Jev was asked.
+  autoWebSearchScore?: number
   firstStepInputTokens?: number
   lastStepOutputTokens?: number
 }

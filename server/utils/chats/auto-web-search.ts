@@ -52,6 +52,7 @@ export interface AutoWebSearchResolution {
   tools: Tools
   outcome: AutoWebSearchOutcome | null
   forceSearch: boolean
+  score?: number
   jevResult?: JevDecideResult
 }
 
@@ -269,6 +270,7 @@ export async function resolveAutoWebSearch(
     tools: applyAutoWebSearchOutcome(input.defaultTools, answer.outcome),
     outcome: answer.outcome,
     forceSearch: answer.confident,
+    ...(answer.score === null ? {} : { score: answer.score }),
     jevResult: result,
   }
 }
