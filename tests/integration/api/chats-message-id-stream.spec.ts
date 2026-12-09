@@ -2076,7 +2076,7 @@ describe('chat stream message ids', () => {
     expect(response.status).toBe(401)
     await expect(response.json()).resolves.toEqual(expect.objectContaining({
       code: 'provider-auth',
-      message: 'The provider rejected the API credentials.',
+      message: 'OpenAI did not accept your API key.',
       providerRequestId: 'req_prestream_123',
       status: 401,
     }))
