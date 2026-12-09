@@ -49,17 +49,24 @@ export async function resolveSignupUtm(
   return extractUtmFromUrl(await readOAuthStateCallbackUrl())
 }
 
+interface ActivationRecordOptions {
+  detail?: string
+  skipWhenRecorded?: ActivationEventName
+}
+
 async function claimActivationEvent(
   db: Db,
   userId: number,
   event: ActivationEventName,
   provider: string | undefined,
+  detail?: string,
 ): Promise<boolean> {
   const claimed = await db.insert(schema.userActivationEvents)
     .values({
       userId,
       event,
       provider: provider ?? null,
+      ...(detail && { detail }),
     })
     .onConflictDoNothing()
     .returning({ userId: schema.userActivationEvents.userId })
@@ -116,7 +123,7 @@ async function readUserAttribution(
 async function readRecordedEvents(
   db: Db,
   userId: number,
-  event: ActivationEventName,
+  events: ActivationEventName[],
 ): Promise<Set<ActivationEventName>> {
   const recordedEvents = await db.select({
     event: schema.userActivationEvents.event,
@@ -124,7 +131,7 @@ async function readRecordedEvents(
     .from(schema.userActivationEvents)
     .where(and(
       eq(schema.userActivationEvents.userId, userId),
-      inArray(schema.userActivationEvents.event, [SIGNUP_EVENT, event]),
+      inArray(schema.userActivationEvents.event, [SIGNUP_EVENT, ...events]),
     ))
 
   return new Set(recordedEvents.map((recordedEvent) => {
@@ -136,8 +143,17 @@ async function isEligibleForFirstEvent(
   db: Db,
   userId: number,
   event: ActivationEventName,
+  skipWhenRecorded?: ActivationEventName,
 ): Promise<boolean> {
-  const recordedEvents = await readRecordedEvents(db, userId, event)
+  const recordedEvents = await readRecordedEvents(
+    db,
+    userId,
+    skipWhenRecorded ? [event, skipWhenRecorded] : [event],
+  )
+
+  if (skipWhenRecorded && recordedEvents.has(skipWhenRecorded)) {
+    return false
+  }
 
   return recordedEvents.has(SIGNUP_EVENT) && !recordedEvents.has(event)
 }
@@ -146,6 +162,7 @@ function writeActivationDataPoint(
   event: ActivationEventName,
   utm: UtmParams,
   provider: string | undefined,
+  detail?: string,
 ): void {
   const analytics = useAnalytics()
 
@@ -156,7 +173,14 @@ function writeActivationDataPoint(
   const [campaign, source, medium] = toUtmBlobs(utm)
 
   analytics.writeDataPoint({
-    blobs: [event, campaign, source, medium, provider ?? ''],
+    blobs: [
+      event,
+      campaign,
+      source,
+      medium,
+      provider ?? '',
+      ...(detail ? [detail] : []),
+    ],
     doubles: [1],
     indexes: [event],
   })
@@ -167,12 +191,18 @@ function logActivation(
   utm: UtmParams,
   provider: string | undefined,
   logger: LoggerLike,
+  detail?: string,
 ): void {
   logger.set({
     analytics: { event },
     attributes: {
       ...(hasUtmParams(utm) && { utm }),
-      ...(provider && { activation: { provider } }),
+      ...((provider || detail) && {
+        activation: {
+          ...(provider && { provider }),
+          ...(detail && { detail }),
+        },
+      }),
     },
   })
 }
@@ -197,9 +227,10 @@ function emitActivation(
   utm: UtmParams,
   provider: string | undefined,
   logger: LoggerLike,
+  detail?: string,
 ): void {
-  writeActivationDataPoint(event, utm, provider)
-  logActivation(event, utm, provider, logger)
+  writeActivationDataPoint(event, utm, provider, detail)
+  logActivation(event, utm, provider, logger, detail)
 }
 
 async function recordFirstActivation(
@@ -207,21 +238,35 @@ async function recordFirstActivation(
   event: ActivationEventName,
   provider: string,
   logger: LoggerLike,
+  options: ActivationRecordOptions = {},
 ): Promise<ActivationOutcome> {
   try {
     const db = useDb()
+    const isEligible = await isEligibleForFirstEvent(
+      db,
+      userId,
+      event,
+      options.skipWhenRecorded,
+    )
 
-    if (!await isEligibleForFirstEvent(db, userId, event)) {
+    if (!isEligible) {
       return 'skipped'
     }
 
     const utm = await readUserAttribution(db, userId)
+    const claimed = await claimActivationEvent(
+      db,
+      userId,
+      event,
+      provider,
+      options.detail,
+    )
 
-    if (!await claimActivationEvent(db, userId, event, provider)) {
+    if (!claimed) {
       return 'skipped'
     }
 
-    emitActivation(event, utm, provider, logger)
+    emitActivation(event, utm, provider, logger, options.detail)
 
     return 'fired'
   } catch (exception) {
@@ -280,5 +325,38 @@ export async function recordFirstChatMessageActivation(
     'first_chat_message',
     provider,
     resolveServerLogger(logger),
+  )
+}
+
+export async function recordFirstSendAttemptActivation(
+  userId: number,
+  provider: string,
+  logger?: LoggerLike,
+): Promise<ActivationOutcome> {
+  return recordFirstActivation(
+    userId,
+    'first_send_attempted',
+    provider,
+    resolveServerLogger(logger),
+  )
+}
+
+/**
+ * Records why a user's send failed, once, and only while that user has never
+ * had a reply (`first_chat_message`), so the row answers "why did this new
+ * user not get a first reply" and never fills up with later failures.
+ */
+export async function recordFirstSendFailedActivation(
+  userId: number,
+  provider: string,
+  errorCode: string,
+  logger?: LoggerLike,
+): Promise<ActivationOutcome> {
+  return recordFirstActivation(
+    userId,
+    'first_send_failed',
+    provider,
+    resolveServerLogger(logger),
+    { detail: errorCode, skipWhenRecorded: 'first_chat_message' },
   )
 }

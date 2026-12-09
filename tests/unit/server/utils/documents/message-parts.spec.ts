@@ -61,6 +61,20 @@ describe('rewriteDocumentToolParts', () => {
     expect(JSON.stringify(parts)).not.toContain(SECRET_MARKER)
   })
 
+  it('keeps one reference when a repeated call returns the same document '
+    + '(BES-546)', () => {
+    const parts = rewriteDocumentToolParts([
+      toolPart('output-available', { output }),
+      toolPart('output-available', { output, toolCallId: 'call-2' }),
+    ] as Parts)
+
+    expect(parts).toHaveLength(1)
+    expect(parts[0]).toMatchObject({
+      type: 'data-document',
+      data: { documentId: 'doc-1' },
+    })
+  })
+
   it('turns a finished call into a data-document reference', () => {
     const parts = rewriteDocumentToolParts([
       { type: 'text', text: 'Here it is.' },

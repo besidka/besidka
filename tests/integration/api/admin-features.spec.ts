@@ -173,6 +173,7 @@ describe('admin API routes', () => {
       'features/grants/[id]/revoke.post.ts',
       'features/index.get.ts',
       'features/schedules/apply-due.post.ts',
+      'funnel/index.get.ts',
       'legal/consent-version/approve.post.ts',
       'legal/index.get.ts',
       'legal/notices/[id]/approve.post.ts',
