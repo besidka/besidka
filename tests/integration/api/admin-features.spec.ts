@@ -162,6 +162,7 @@ describe('admin API routes', () => {
       'artifact-takedowns/restore.post.ts',
       'artifacts/[id]/versions/[version].get.ts',
       'audit/index.get.ts',
+      'auto-web-search/index.get.ts',
       'connectors/registry/index.get.ts',
       'connectors/registry/sync.post.ts',
       'features/[flag]/grants/index.get.ts',
