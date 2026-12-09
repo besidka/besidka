@@ -1331,6 +1331,7 @@ export function getAffectedTests(changedFiles) {
   const featureAdminTests = [
     'tests/unit/server/utils/features/admin.spec.ts',
     'tests/integration/api/admin-features.spec.ts',
+    'tests/integration/server/activation-funnel.spec.ts',
     'tests/integration/server/feature-audit-sweep-plugin.spec.ts',
     'tests/integration/server/feature-schedule-applier-plugin.spec.ts',
     'tests/unit/server/utils/features/schedules.spec.ts',
@@ -1339,6 +1340,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/features/rollout-gate.spec.ts',
     'tests/unit/components/Admin/FeatureSchedules.spec.ts',
     'tests/unit/pages/admin/features/[flag].spec.ts',
+    'tests/unit/pages/admin/funnel.spec.ts',
     'tests/unit/utils/admin-features.spec.ts',
     'tests/unit/components/Search/Modal.spec.ts',
     'tests/unit/config/seo.spec.ts',
@@ -1496,6 +1498,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/utm.spec.ts',
     'tests/unit/utils/analytics/activation.spec.ts',
     'tests/unit/utils/analytics/chat-activation.spec.ts',
+    'tests/integration/server/activation-funnel.spec.ts',
     'tests/unit/utils/landing/analytics-events.spec.ts',
     'tests/unit/utils/auth.spec.ts',
     'tests/unit/composables/utm-attribution.spec.ts',
@@ -3822,7 +3825,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/utm\.ts|shared\/types\/analytics\.d\.ts|server\/utils\/analytics\/.*\.ts|server\/db\/schemas\/attribution\.ts|app\/composables\/(utm-attribution|landing-analytics|video-watch-analytics)\.ts|app\/plugins\/utm-attribution\.client\.ts)$/,
+        /^(shared\/utils\/utm\.ts|shared\/types\/analytics\.d\.ts|server\/utils\/analytics\/.*\.ts|server\/db\/schemas\/attribution\.ts|app\/composables\/(utm-attribution|landing-analytics|video-watch-analytics)\.ts|app\/plugins\/utm-attribution\.client\.ts|\.drizzle\/migrations\/[^/]+_nostalgic_galactus\/.*)$/,
       tests: utmAttributionTests,
     },
     {

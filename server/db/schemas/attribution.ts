@@ -30,6 +30,7 @@ export const userActivationEvents = snakeCase.table(
       .references(() => users.id, { onDelete: 'cascade' }),
     event: text().$type<ActivationEventName>().notNull(),
     provider: text(),
+    detail: text(),
     ...defaultSchemaCreatedAtOnly,
   },
   table => [

@@ -60,4 +60,6 @@ export interface LandingTrackOptions {
 export type ActivationEventName
   = | 'signup_completed'
     | 'first_provider_key_added'
+    | 'first_send_attempted'
+    | 'first_send_failed'
     | 'first_chat_message'
