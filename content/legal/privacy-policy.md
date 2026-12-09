@@ -98,6 +98,10 @@ The campaign tags travel in the web address and in the page's memory only. I do 
 - A log of the changes made to feature access
 - What each of these holds is under [Experimental features](#experimental-features)
 
+### Feedback on Auto web search
+
+- If you answer "Should it have searched?" under a reply in Auto web search mode: your answer, when you gave it, the chat and the reply it belongs to, and what Auto decided for that reply (whether a search ran, its TypeSafe AI scores, the model and the search provider). Never the text of your message or the reply. I use it to see where Auto misses a search and to tune it. Clicking your answer again removes it, and it is deleted with the chat or your account.
+
 ### Sharing and notifications
 
 - Share records, if you publish a chat with a share link, including the switches you chose for it (see [Public chat sharing](#public-chat-sharing))
@@ -145,6 +149,7 @@ I record structured logs of requests and errors so I can keep the service workin
 | Update memory when you ask: Refresh, Update now, Build memory from past chats, Import, or telling Besidka what to remember | Contract — Art. 6(1)(b), at your request each time |
 | Check text before it is saved to memory, and refuse never-stored items and sensitive topics | Legitimate interests — Art. 6(1)(f): keeping out of memory what should not be there. For sensitive information, also your explicit consent — Art. 9(2)(a) |
 | Send text to TypeSafe AI for the TypeSafe AI checks you leave on (see [TypeSafe AI checks](#typesafe-ai-checks)), only if you saved a TypeSafe AI key | Contract — Art. 6(1)(b), because you added the key and left the check on. For sensitive information, also your explicit consent — Art. 9(2)(a) |
+| Keep your answers to "Should it have searched?" in Auto web search mode, to find where Auto misses a search and improve it | Legitimate interests — Art. 6(1)(f): improving a feature you use, with only what you chose to send. You can object, see [Your rights](#your-rights) |
 | Keep a record of your consents, of when you accepted the Terms of Use and of your age confirmation | Legal obligation to be able to prove consent — Art. 6(1)(c) with Art. 7(1) for the consents; legitimate interests — Art. 6(1)(f) for the Terms and age record |
 | Send your messages to DeepSeek, Moonshot AI, Qwen, one of the other gateway vendors listed under [Transfers outside the EU](#transfers-outside-the-eu) (in China, Singapore, Malaysia or Indonesia), or to a router or preset model that can pick any provider, outside the EU without an adequacy decision | Your explicit consent to the transfer — Art. 49(1)(a) |
 | Send the account emails listed under [Email I send you](#email-i-send-you) | Contract — Art. 6(1)(b) for verification, password reset and confirmation emails, and, mainly, for notices of changes to the Privacy Policy, the Terms of Use or the Cookie Policy, because the Terms are the contract and a change to them binds you only once it has been delivered to you (Polish Civil Code art. 384¹); legal obligation — Art. 6(1)(c) where Art. 13(3) or 14(4) requires me to tell you before I use your data for a new purpose; legitimate interests — Art. 6(1)(f) for security notices that tell you something on your account changed and for the rest of a legal notice, and you can object to that (Art. 21) |

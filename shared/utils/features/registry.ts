@@ -321,7 +321,7 @@ const featureList = [
     optIn: 'required',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'auto-web-search.feedback',
     title: 'Auto web search feedback',
     description: 'Ask "Should it have searched?" under replies where Auto '

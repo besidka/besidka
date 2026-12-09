@@ -36,6 +36,7 @@ const RELEASED_FEATURE_KEYS = [
   'skills.import-url',
   'skills.commands',
   'besidka-tools',
+  'auto-web-search.feedback',
 ] as const
 
 describe('feature registry', () => {

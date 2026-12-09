@@ -2455,9 +2455,11 @@ fallback or a reused decision is never forced. `attributes.autoWebSearchForce`
 logs the forced tool (`none` when only the instruction applied), and
 `autoWebSearchJev.counts.forcedSearch` counts Jev-confident sends.
 
-**Feedback (BES-548).** Behind the internal admin-only flag
-`auto-web-search.feedback` (the chip hides the question and both routes
-answer 404 while it is off), until the Privacy Policy names this data.
+**Feedback (BES-548).** Behind the released flag
+`auto-web-search.feedback`, on for every account and kept as a kill switch
+(the chip hides the question and both routes answer 404 while it is off).
+The Privacy Policy names this data under "Feedback on Auto web search"
+(owner approved, 2026-12-09, no notice).
 Under a chip whose search did not run
 (`data-searched="false"`: "no web search needed" or "search allowed, not
 used"), the owner sees "Should it have searched?" with a thumbs up

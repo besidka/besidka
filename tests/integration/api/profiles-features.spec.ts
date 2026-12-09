@@ -214,6 +214,7 @@ describe('profile features routes', () => {
           'skills.commands',
           'tool-approvals',
           'besidka-tools',
+          'auto-web-search.feedback',
         ])
       })
 
