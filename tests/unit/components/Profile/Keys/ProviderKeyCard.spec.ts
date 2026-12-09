@@ -131,6 +131,48 @@ describe('Profile/Keys/ProviderKeyCard', () => {
         .toBe(false)
     })
 
+  it('shows the TypeSafe AI checks inside a saved TypeSafe AI card only',
+    async () => {
+      const checksStub = {
+        ProfileKeysTypesafeChecks: {
+          template: '<details data-testid="typesafe-checks" />',
+        },
+      }
+      const mountWithChecks = async (providerId: string) => {
+        const wrapper = await mountSuspended(ProviderKeyCard, {
+          props: { providerId },
+          global: { stubs: checksStub },
+        })
+
+        await flushPromises()
+
+        return wrapper
+      }
+
+      summaryFor([
+        { provider: 'typesafe', hasKey: true },
+        { provider: 'anthropic', hasKey: true },
+      ])
+
+      const typesafe = await mountWithChecks('typesafe')
+
+      expect(typesafe.find('[data-testid="typesafe-checks"]').exists())
+        .toBe(true)
+
+      const anthropic = await mountWithChecks('anthropic')
+
+      expect(anthropic.find('[data-testid="typesafe-checks"]').exists())
+        .toBe(false)
+
+      summaryFor([{ provider: 'typesafe', hasKey: false }])
+      clearNuxtData()
+
+      const keyless = await mountWithChecks('typesafe')
+
+      expect(keyless.find('[data-testid="typesafe-checks"]').exists())
+        .toBe(false)
+    })
+
   it('leaves the input empty and badges a stored key as saved', async () => {
     summaryFor([{ provider: 'anthropic', hasKey: true }])
 

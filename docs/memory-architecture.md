@@ -2083,7 +2083,9 @@ role is on only when it is explicitly `true`, so `null`, `{}` and a missing id
 all mean off for it (`isJevRoleSwitchedOn`, used by the server and by the
 Smart checks toggles). With no TypeSafe AI key every role is off, whatever
 the column says. The roles are
-toggled on the Smart checks tab under "TypeSafe AI checks". The column is
+toggled in the "TypeSafe AI checks" block inside the TypeSafe AI key card
+on the Smart checks tab (BES-550 moved it there from below the card). The
+column is
 nullable with no SQL default, so the migration is a plain `ADD COLUMN`.
 
 **Policy.** Thresholds, timeouts and size caps are constants in
@@ -2193,7 +2195,7 @@ why and a fix; a network error, a timeout or another status still saves,
 because memory checks fail open anyway. `/profile/memory` shows "Memory
 checks: TypeSafe AI Jev (on)" or a link to add the key. Saving the key is the
 user's opt-in to the spend and to the recipient. Each role has its own toggle
-in the "TypeSafe AI checks" section of the Smart checks tab (see "J0:
+in the "TypeSafe AI checks" block inside the TypeSafe AI key card (see "J0:
 foundation" above); deleting the key stops all of them. The key guide is
 `content/key-guides/typesafe-ai-api-key.md`, with its video since #556
 (`key-guide-typesafe*.mp4`, recorded when the tab was still called Memory
@@ -3105,8 +3107,8 @@ server (`isJevRoleEnabled`) and the toggles (`useTypesafeRoles`) read, so a
 of `null` ("reset") turns it off. No migration: the toggle lives in the
 existing nullable JSON column. MCP cannot change it (`update_settings` has no
 role field). The toggle sits with the others in the "TypeSafe AI checks"
-section of the Smart checks tab (`/profile/keys?tab=memory-checks`), with a
-short cost note. The row, and the sentence about it in the tab's intro, show
+block inside the TypeSafe AI key card (`/profile/keys?provider=typesafe`),
+with a short cost note. The row, and the sentence about it in the tab's intro, show
 only while the `skills` feature is active for the user (`feature: 'skills'` on
 the role copy), so nobody sees a setting for something they cannot use yet.
 

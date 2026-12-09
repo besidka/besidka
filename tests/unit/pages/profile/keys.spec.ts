@@ -135,9 +135,6 @@ function stubs() {
       template: '<section data-testid="google-byo" '
         + ':data-reduced="String(reduced)" />',
     },
-    ProfileKeysTypesafeChecks: {
-      template: '<section data-testid="typesafe-checks" />',
-    },
     ProfileKeysProviderKeyCard: {
       props: {
         providerId: { type: String, default: '' },
@@ -592,26 +589,14 @@ describe('profile keys page', () => {
     expect(tab.attributes('aria-label')).toBe('Smart checks')
   })
 
-  it.each(['missing', 'unknown'])(
-    'hides the TypeSafe AI checks section when the key is %s',
-    async (status) => {
-      keyState.typesafeStatus = status
-
-      const wrapper = await mountPage()
-
-      expect(wrapper.find('[data-testid="typesafe-checks"]').exists())
-        .toBe(false)
-    },
-  )
-
-  it('shows the TypeSafe AI checks section in the Smart checks tab once the '
-    + 'key is saved', async () => {
+  it('keeps the TypeSafe AI checks out of the page body, since they live '
+    + 'inside the TypeSafe AI key card', async () => {
     keyState.typesafeStatus = 'saved'
 
     const wrapper = await mountPage()
-    const panel = wrapper.get('[data-testid="key-panel-memory-checks"]')
 
-    expect(panel.find('[data-testid="typesafe-checks"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="typesafe-checks"]').exists())
+      .toBe(false)
   })
 
   it('opens the Smart checks tab for tab=memory-checks without expanding '

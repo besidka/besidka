@@ -68,7 +68,7 @@ const props = defineProps<{
 }>()
 
 const keysPath = '/profile/keys?provider=typesafe'
-const checksSettingsPath = '/profile/keys?tab=memory-checks'
+const checksSettingsPath = '/profile/keys?provider=typesafe'
 const description = 'An optional second opinion on every memory save, run '
   + 'on your own TypeSafe AI key. Memory works without it.'
 
