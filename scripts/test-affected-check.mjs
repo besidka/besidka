@@ -771,6 +771,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/composables/auto-web-search.spec.ts',
     'tests/unit/components/Chat/AutoWebSearchChip.spec.ts',
     'tests/unit/components/Chat/AutoWebSearchChip.feedback.spec.ts',
+    'tests/unit/server/api/v1/chats/auto-web-search-feedback.spec.ts',
     'tests/unit/utils/chats/auto-web-search-feedback.spec.ts',
     'tests/unit/utils/auto-web-search.spec.ts',
     'tests/unit/components/ChatInput/ToolsMenu/WebSearchSection.spec.ts',

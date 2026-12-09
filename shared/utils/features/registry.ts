@@ -322,6 +322,13 @@ const featureList = [
     available: true,
   }),
   internalFeature({
+    key: 'auto-web-search.feedback',
+    title: 'Auto web search feedback',
+    description: 'Ask "Should it have searched?" under replies where Auto '
+      + 'web search did not search, and keep the answers.',
+    available: true,
+  }),
+  internalFeature({
     key: 'ui.side-panel-demo',
     title: 'Side panel demo',
     description: 'A demo of the right-hand side panel.',

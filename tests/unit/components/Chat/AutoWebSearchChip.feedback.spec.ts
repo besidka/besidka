@@ -2,11 +2,13 @@ import type { UIMessage } from 'ai'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 import AutoWebSearchChip from '../../../../app/components/Chat/AutoWebSearchChip.vue'
 
-const { fetchMock, errorMock } = vi.hoisted(() => ({
+const { fetchMock, errorMock, featureState } = vi.hoisted(() => ({
   fetchMock: vi.fn(),
   errorMock: vi.fn(),
+  featureState: { enabled: true },
 }))
 
 const CHAT_SLUG = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
@@ -14,6 +16,11 @@ const CHAT_SLUG = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
 mockNuxtImport('$fetch', () => fetchMock)
 mockNuxtImport('useErrorMessage', () => errorMock)
 mockNuxtImport('useRoute', () => () => ({ params: { slug: CHAT_SLUG } }))
+mockNuxtImport('useFeature', () => () => computed(() => ({
+  enabled: featureState.enabled,
+  active: featureState.enabled,
+  variant: null,
+})))
 
 let messageCounter = 0
 
@@ -44,6 +51,7 @@ describe('Chat/AutoWebSearchChip feedback', () => {
   beforeEach(() => {
     fetchMock.mockReset()
     errorMock.mockReset()
+    featureState.enabled = true
     fetchMock.mockImplementation(async (_url: string, options?: {
       method?: string
       body?: { verdict: string | null }
@@ -63,6 +71,20 @@ describe('Chat/AutoWebSearchChip feedback', () => {
 
     expect(wrapper.find('[data-testid="auto-web-search-feedback"]').exists())
       .toBe(true)
+  })
+
+  it('does not ask while the feedback flag is off', async () => {
+    featureState.enabled = false
+
+    const wrapper = await mountSuspended(AutoWebSearchChip, {
+      props: { message: message('skipped') },
+    })
+
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="auto-web-search-feedback"]').exists())
+      .toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('does not ask under a reply that searched', async () => {

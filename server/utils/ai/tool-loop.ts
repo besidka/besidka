@@ -148,6 +148,33 @@ function buildToolLoopFinalStepInstructions(
   return `${instructions}\n\n${finalStepInstructions}`
 }
 
+const THINKING_TOOL_CHOICE_LIMITED_VENDORS = new Set([
+  'qwen',
+  'alibaba',
+  'moonshotai',
+  'deepseek',
+  'deepseek-ai',
+])
+
+function isThinkingToolChoiceLimitedModel(
+  model: Parameters<PrepareStepFunction<ToolSet>>[0]['model'],
+): boolean {
+  const gatewayVendor = (modelId: string) => {
+    return getGatewayModelProviderPrefix(modelId)
+      .replace(/^~/, '')
+      .toLowerCase()
+  }
+
+  if (typeof model === 'string') {
+    return THINKING_TOOL_CHOICE_LIMITED_VENDORS.has(gatewayVendor(model))
+  }
+
+  const providerVendor = model.provider.split('.')[0]?.toLowerCase() ?? ''
+
+  return THINKING_TOOL_CHOICE_LIMITED_VENDORS.has(providerVendor)
+    || THINKING_TOOL_CHOICE_LIMITED_VENDORS.has(gatewayVendor(model.modelId))
+}
+
 function isAnthropicGatewayModelId(modelId: string): boolean {
   return getGatewayModelProviderPrefix(modelId).replace(/^~/, '')
     === 'anthropic'
@@ -360,11 +387,16 @@ export function findForceableSearchToolName(
  * step 0 is forced: later steps keep the base preparation, so the model
  * reads the results and answers. Nothing is forced for a direct or gateway
  * Anthropic model, whose API refuses a forced tool with extended thinking,
- * or when the base step leaves the tool out of `activeTools`.
+ * for Qwen, Kimi or DeepSeek while the model thinks (`thinking`): Qwen
+ * accepts only `auto` or `none` then, Kimi answers 400 to a named function,
+ * and DeepSeek is unverified. Nothing is forced either when the base step
+ * leaves the tool out of `activeTools`. The caller's instruction still asks
+ * these models to search.
  */
 export function withForcedFirstSearchStep(input: {
   base?: PrepareStepFunction<ToolSet>
   toolName: string
+  thinking?: boolean
 }): PrepareStepFunction<ToolSet> {
   return async (options) => {
     const prepared = input.base ? await input.base(options) : undefined
@@ -380,6 +412,10 @@ export function withForcedFirstSearchStep(input: {
         || isAnthropicGatewayModelId(model.modelId)
 
     if (isAnthropic) {
+      return prepared
+    }
+
+    if (input.thinking && isThinkingToolChoiceLimitedModel(model)) {
       return prepared
     }
 

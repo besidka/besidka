@@ -3077,6 +3077,8 @@ export default defineEventHandler(async (event) => {
       prepareStep: withForcedFirstSearchStep({
         base: guardedToolLoopOptions.prepareStep,
         toolName: forcedSearchToolName,
+        thinking: reasoningLevel !== 'off'
+          || model?.reasoningAlwaysOn === true,
       }),
     }
     : guardedToolLoopOptions

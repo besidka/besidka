@@ -2442,8 +2442,12 @@ in the loop are forced (`findForceableSearchToolName`: `web_search_brave`,
 `web_search_exa`, DeepSeek's `web_search`); provider-native
 `web_search_preview` runs inside one provider step and is not forced. Nothing
 is forced for a direct or gateway Anthropic model (a forced tool clashes with
-extended thinking), when the step leaves the tool out of `activeTools`, or on
-an approval resume. Every `forceSearch` send also gets
+extended thinking), for Qwen, Kimi (Moonshot AI) or DeepSeek, direct or
+through a gateway, while the model thinks (reasoning on or
+`reasoningAlwaysOn`: Qwen then accepts only `auto` or `none` for
+`tool_choice`, Kimi answers 400 to a named function, DeepSeek is
+unverified), when the step leaves the tool out of `activeTools`, or on an
+approval resume. Every `forceSearch` send also gets
 `AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION` ("This message needs a web
 search...") in its instructions, which is all a native tool or an Anthropic
 model gets. A middle score (0.2 to 0.6) only offers the tool, as before; a
@@ -2451,7 +2455,10 @@ fallback or a reused decision is never forced. `attributes.autoWebSearchForce`
 logs the forced tool (`none` when only the instruction applied), and
 `autoWebSearchJev.counts.forcedSearch` counts Jev-confident sends.
 
-**Feedback (BES-548).** Under a chip whose search did not run
+**Feedback (BES-548).** Behind the internal admin-only flag
+`auto-web-search.feedback` (the chip hides the question and both routes
+answer 404 while it is off), until the Privacy Policy names this data.
+Under a chip whose search did not run
 (`data-searched="false"`: "no web search needed" or "search allowed, not
 used"), the owner sees "Should it have searched?" with a thumbs up
 (`should-search`) and down (`fine`); clicking the chosen one again removes the

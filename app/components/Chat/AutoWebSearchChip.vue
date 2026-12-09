@@ -81,6 +81,7 @@ const chatSlug = computed<string>(() => {
   return typeof params.slug === 'string' ? params.slug : ''
 })
 const { verdicts, load, answer } = useAutoWebSearchFeedback(chatSlug.value)
+const feedbackFeature = useFeature('auto-web-search.feedback')
 
 const usage = computed(() => {
   return getMessageMetadata(props.message).usage
@@ -107,7 +108,9 @@ const chipState = computed<AutoWebSearchChipState | null>(() => {
 })
 
 const canAnswer = computed<boolean>(() => {
-  return !!chatSlug.value && chipState.value?.searched === 'false'
+  return feedbackFeature.value.enabled
+    && !!chatSlug.value
+    && chipState.value?.searched === 'false'
 })
 
 const verdict = computed(() => {

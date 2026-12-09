@@ -1203,4 +1203,38 @@ describe('forced first search step', () => {
       model: openAiModel,
     } as any)).resolves.toEqual({ activeTools: ['other'] })
   })
+
+  it('skips Qwen, Kimi and DeepSeek only while they think', async () => {
+    const thinking = withForcedFirstSearchStep({
+      toolName: 'web_search_brave',
+      thinking: true,
+    })
+    const notThinking = withForcedFirstSearchStep({
+      toolName: 'web_search_brave',
+      thinking: false,
+    })
+    const limitedModels = [
+      { provider: 'qwen.chat', modelId: 'qwen3-max' },
+      { provider: 'moonshotai.chat', modelId: 'kimi-k2-thinking' },
+      { provider: 'deepseek.chat', modelId: 'deepseek-v4.1-flash' },
+      'alibaba/qwen3-max',
+      'moonshotai/kimi-k2',
+      'deepseek/deepseek-v4.1',
+      '@cf/deepseek-ai/deepseek-r1',
+    ]
+
+    for (const model of limitedModels) {
+      await expect(thinking({ stepNumber: 0, model } as any))
+        .resolves.toBeUndefined()
+      await expect(notThinking({ stepNumber: 0, model } as any))
+        .resolves.toEqual({
+          toolChoice: { type: 'tool', toolName: 'web_search_brave' },
+        })
+    }
+
+    await expect(thinking({ stepNumber: 0, model: openAiModel } as any))
+      .resolves.toEqual({
+        toolChoice: { type: 'tool', toolName: 'web_search_brave' },
+      })
+  })
 })

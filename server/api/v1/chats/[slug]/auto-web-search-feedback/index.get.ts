@@ -6,6 +6,7 @@ import type {
 } from '#shared/utils/auto-web-search'
 import * as schema from '~~/server/db/schema'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
+import { requireFeature } from '~~/server/utils/features/guards'
 
 /**
  * GET /chats/:slug/auto-web-search-feedback
@@ -14,6 +15,8 @@ import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-
  * assistant message id (BES-548).
  */
 export default defineEventHandler(async (event) => {
+  await requireFeature(event, 'auto-web-search.feedback')
+
   const params = z.object({
     slug: z.ulid(),
   }).safeParse(getDecodedRouterParams(event))

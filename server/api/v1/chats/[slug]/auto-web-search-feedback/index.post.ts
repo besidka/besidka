@@ -8,6 +8,7 @@ import {
 } from '~~/server/utils/chats/auto-web-search-feedback'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { requireFeature } from '~~/server/utils/features/guards'
 
 const bodySchema = z.object({
   messageId: z.string().min(1).max(64),
@@ -26,6 +27,8 @@ export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
 
   assertNotCrossSiteRequest(event)
+
+  await requireFeature(event, 'auto-web-search.feedback')
 
   const params = z.object({
     slug: z.ulid(),
