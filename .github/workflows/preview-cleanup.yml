@@ -107,7 +107,8 @@ jobs:
             local label="$1"
             local name="$2"
             local directory="$3"
-            shift 3
+            local missing_pattern="$4"
+            shift 4
             local log="$RUNNER_TEMP/delete-${label}-${name}.log"
 
             if (cd "$directory" && pnpm exec wrangler preview delete \
@@ -119,7 +120,7 @@ jobs:
 
             cat "$log"
 
-            if grep -qiE "code: 10025|code: 10007|preview not found|not found|does not exist" "$log"; then
+            if grep -qiE "$missing_pattern" "$log"; then
               echo "${label} preview ${name} does not exist; nothing to delete"
               return 0
             fi
@@ -129,10 +130,12 @@ jobs:
           }
 
           for number in $PR_NUMBERS; do
-            delete_preview app "pr-${number}" . --env production || has_failure=true
+            delete_preview app "pr-${number}" . \
+              "code: 10025|preview not found" --env production || has_failure=true
 
             if [[ "$HAS_RUNTIME" == "true" ]]; then
-              delete_preview artifacts-runtime "pr-${number}" workers/artifacts-runtime || has_failure=true
+              delete_preview artifacts-runtime "pr-${number}" workers/artifacts-runtime \
+                "code: 10025|code: 10007|preview not found|not found|does not exist" || has_failure=true
             fi
           done
 
