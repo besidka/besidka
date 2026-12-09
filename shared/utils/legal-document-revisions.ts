@@ -13,13 +13,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
     hash: '98596ff993cfc03b43630297ef04df217c441ad8eda6f845dde970c7d605501e',
     classification: 'material',
-    noticeId: '2026-12-google-files-run-code',
+    noticeId: '2026-12-google-docs-edit',
     note: 'GOOGLE DOCS IN-PLACE EDITS (BES-538, 2026-12-09): suggestions in, '
       + 'or a separately approved full replace of, a picked Google Doc the '
       + 'user owns and has not shared; the stored approved input; Google '
       + 'as recipient of the change. Owner approved the exact text in chat '
-      + 'on 2026-12-09. Its in-app notice is the owner\'s decision and is '
-      + 'not described by the notice id on this record. '
+      + 'on 2026-12-09, and the notice 2026-12-google-docs-edit with its '
+      + 'dates (banner from 2026-12-09, effective 2027-01-12, email only '
+      + 'if approved in /admin/legal). '
       + 'Support requests (new purpose): support@besidka.com, the debug '
       + 'block from get_debug_info and Copy debug info, lookup by ids in D1 '
       + 'and Axiom, the chat itself only on request or with agreement, '
