@@ -257,6 +257,13 @@ that cut 18 images and built a PDF, the PDF was dropped, and skipped
 Anthropic files were all named "file". A skipped file now shows its real
 name whenever the metadata answered.
 
+The order only works inside one provider step, since files are saved at
+each `finish-step`. A run that saves 20 images in one step and builds the
+PDF in a later step would lose the PDF to the count limit, so PDF and Office
+files get `CODE_EXECUTION_EXTRA_DOCUMENT_FILES` (5) slots past the limit
+(`remainingFileSlots` may be zero or less when they are checked). The 50 MB
+budget has no such allowance.
+
 The model writes its final text in the same provider step that made the
 files, before they are stored, so it cannot know in that reply which were
 skipped. The instruction tells it to put only final files in the output

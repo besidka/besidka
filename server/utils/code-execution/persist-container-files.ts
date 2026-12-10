@@ -10,7 +10,10 @@ import type {
 } from '~~/server/utils/code-execution/container-files'
 import type { ContainerDocumentFormat } from '~~/server/utils/code-execution/document-validation'
 import type { ProviderResourceTracker } from '~~/server/utils/code-execution/provider-cleanup'
-import { CODE_EXECUTION_MAX_FILE_BYTES } from '#shared/utils/code-execution'
+import {
+  CODE_EXECUTION_EXTRA_DOCUMENT_FILES,
+  CODE_EXECUTION_MAX_FILE_BYTES,
+} from '#shared/utils/code-execution'
 import { markUrlAsGeneratedFile } from '#shared/utils/files'
 import {
   downloadContainerFile,
@@ -40,6 +43,11 @@ export interface PersistContainerFilesInput {
   modelId: string
   userId: number
   apiKey: string
+  /**
+   * Files the reply may still save; zero or less once earlier steps used
+   * them. PDF and Office files get `CODE_EXECUTION_EXTRA_DOCUMENT_FILES`
+   * more, so a document built after many images is still kept.
+   */
   remainingFileSlots: number
   /** Bytes the reply may still save; no cap when left out. */
   remainingBytes?: number
@@ -194,7 +202,11 @@ export async function persistContainerFiles(
   let savedBytes = 0
 
   for (const { ref, name } of candidates) {
-    if (result.saved.length >= input.remainingFileSlots) {
+    const fileSlots = getSaveRank(name.filename) === 0
+      ? input.remainingFileSlots + CODE_EXECUTION_EXTRA_DOCUMENT_FILES
+      : input.remainingFileSlots
+
+    if (result.saved.length >= fileSlots) {
       skip(nameOrFallback(ref, name), 'limit-reached')
 
       continue

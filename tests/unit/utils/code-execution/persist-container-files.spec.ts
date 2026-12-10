@@ -240,6 +240,33 @@ describe('persistContainerFiles', () => {
     ])
   })
 
+  it('still keeps a document after an earlier step used every file slot', async () => {
+    const { result } = await run({
+      files: {
+        file_1: { name: 'crop_1.png', bytes: png },
+        file_2: { name: 'manual.pdf', bytes: pdf },
+      },
+      remainingFileSlots: 0,
+    })
+
+    expect(result.saved.map(file => file.filename)).toEqual(['manual.pdf'])
+    expect(result.skipped).toEqual([
+      { filename: 'crop_1.png', reason: 'limit-reached' },
+    ])
+  })
+
+  it('stops keeping documents past the extra document slots', async () => {
+    const { result } = await run({
+      files: { file_1: { name: 'manual.pdf', bytes: pdf } },
+      remainingFileSlots: -5,
+    })
+
+    expect(result.saved).toEqual([])
+    expect(result.skipped).toEqual([
+      { filename: 'manual.pdf', reason: 'limit-reached' },
+    ])
+  })
+
   it('keeps only the newest file of a name the run wrote twice', async () => {
     const newer = new Uint8Array([...png, 1, 2, 3])
     const { result } = await run({
