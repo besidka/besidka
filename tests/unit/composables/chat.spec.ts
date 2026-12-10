@@ -36,6 +36,8 @@ import {
   shouldSurfaceChatError,
   shouldSurfaceEmptyAssistantResponse,
   useChat,
+  INVALID_CHAT_REQUEST_MESSAGE,
+  isSendableUserMessage,
 } from '../../../app/composables/chat'
 
 const sdkMocks = vi.hoisted(() => ({
@@ -2023,6 +2025,61 @@ describe('useChat request body webSearchMode', () => {
   })
 })
 
+describe('useChat skips a send the server would reject (BES-566)', () => {
+  async function prepare(messages: unknown[]) {
+    sdkMocks.transportOptions.length = 0
+
+    const host = defineComponent({
+      setup() {
+        useChat({ id: 'chat-1', messages: [] } as never)
+
+        return () => null
+      },
+    })
+
+    await mountSuspended(host)
+
+    return () => {
+      return sdkMocks.transportOptions.at(-1)!.prepareSendMessagesRequest({
+        messages,
+      })
+    }
+  }
+
+  it('does not send a local error message as the last message', async () => {
+    const send = await prepare([
+      { id: 'user-1', role: 'user', parts: [{ type: 'text', text: 'Hi' }] },
+      {
+        id: 'error-1',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'Failed', error: { code: 'unknown' } }],
+      },
+    ])
+
+    expect(send).toThrow(INVALID_CHAT_REQUEST_MESSAGE)
+  })
+
+  it('does not send a user message without parts', async () => {
+    const send = await prepare([{ id: 'user-1', role: 'user', parts: [] }])
+
+    expect(send).toThrow(INVALID_CHAT_REQUEST_MESSAGE)
+  })
+
+  it('tells a sendable user message apart', () => {
+    expect(isSendableUserMessage({
+      id: 'user-1',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Hi' }],
+    } as never)).toBe(true)
+    expect(isSendableUserMessage({
+      id: 'assistant-1',
+      role: 'assistant',
+      parts: [{ type: 'text', text: 'Hi' }],
+    } as never)).toBe(false)
+    expect(isSendableUserMessage(undefined)).toBe(false)
+  })
+})
+
 describe('hasMeaningfulAssistantParts past-chat pre-retrieval chip', () => {
   const chipPart = {
     type: 'tool-search_chats',
@@ -2135,7 +2192,11 @@ describe('useChat request body exaSearchLevel', () => {
 
     const transportOptions = sdkMocks.transportOptions.at(-1)!
     const send = () => transportOptions.prepareSendMessagesRequest({
-      messages: [{ id: 'user-1', role: 'user', parts: [] }],
+      messages: [{
+        id: 'user-1',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Hello' }],
+      }],
     }).body.exaSearchLevel
 
     expect(send()).toBe('auto')
@@ -2512,7 +2573,11 @@ describe('useChat request body connectorIds', () => {
     await mountSuspended(host)
 
     return sdkMocks.transportOptions.at(-1)!.prepareSendMessagesRequest({
-      messages: [{ id: 'user-1', role: 'user', parts: [] }],
+      messages: [{
+        id: 'user-1',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Hello' }],
+      }],
     }).body
   }
 
