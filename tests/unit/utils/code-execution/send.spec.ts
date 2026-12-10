@@ -186,6 +186,7 @@ describe('buildCodeExecutionInstruction', () => {
     expect(CODE_EXECUTION_INSTRUCTION).toContain('sandbox:/mnt/data/<name>')
     expect(CODE_EXECUTION_INSTRUCTION).toContain('stored after the reply ends')
     expect(CODE_EXECUTION_INSTRUCTION).toContain('Save to Google Drive')
+    expect(CODE_EXECUTION_INSTRUCTION).toContain('never write other')
   })
 
   it('names the attached files and tells the model to read them, not retype them', async () => {

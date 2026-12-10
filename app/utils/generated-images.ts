@@ -432,6 +432,33 @@ export function isGeneratedImagePart(
   )
 }
 
+/**
+ * The file name of a `file` part. A Run code file streams its name in
+ * `providerMetadata.besidka.filename`, because the stream's `file` chunk has
+ * no `filename` field; the saved message gets the real `filename` back when
+ * the reply is stored. Reading both keeps the name the same before and after
+ * a reload.
+ */
+export function getFilePartName(part: {
+  filename?: string
+  providerMetadata?: unknown
+}): string | undefined {
+  const ownName = part.filename?.trim()
+
+  if (ownName) {
+    return ownName
+  }
+
+  const metadata = part.providerMetadata as
+    | Record<string, Record<string, unknown> | undefined>
+    | undefined
+  const streamedName = metadata?.besidka?.filename
+
+  return typeof streamedName === 'string' && streamedName.trim()
+    ? streamedName.trim()
+    : undefined
+}
+
 export interface AssistantGeneratedImageDisplay {
   imageUrl: string
   downloadUrl: string
@@ -452,7 +479,7 @@ const safeGeneratedImageDataUrlPattern
 export function resolveAssistantGeneratedImageDisplay(
   filePart: FileUIPart,
 ): AssistantGeneratedImageDisplay | null {
-  const name = filePart.filename?.trim()
+  const name = getFilePartName(filePart)
     || `generated-image.${getPreferredFileExtension(filePart.mediaType)}`
 
   if (safeGeneratedImageDataUrlPattern.test(filePart.url)) {
