@@ -2064,15 +2064,6 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       return
     }
 
-    waitingForPreviousReplySince.value = 0
-    isStopped.value = false
-    isAwaitingGeneration.value = false
-    hadInterruptionThisTurn = false
-    isToolRoundHalted.value = false
-    pendingRetryAttempts = 0
-    currentTurnStartedAt.value = Date.now()
-    reasoningSegmentTracker.reset()
-    clearScheduledGenerationRetry()
     wakeLock.acquire()
 
     const parts = await buildUserMessageParts(topic)
@@ -2082,6 +2073,16 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
       return
     }
+
+    waitingForPreviousReplySince.value = 0
+    isStopped.value = false
+    isAwaitingGeneration.value = false
+    hadInterruptionThisTurn = false
+    isToolRoundHalted.value = false
+    pendingRetryAttempts = 0
+    currentTurnStartedAt.value = Date.now()
+    reasoningSegmentTracker.reset()
+    clearScheduledGenerationRetry()
 
     await waitForPendingStop()
 
