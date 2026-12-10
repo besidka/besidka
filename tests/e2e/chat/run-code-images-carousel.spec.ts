@@ -32,6 +32,12 @@ test('many generated images show as one carousel with arrows', async ({
   }).toBeGreaterThan(0)
   await expect(page.getByTestId('generated-image-carousel-previous'))
     .toBeEnabled()
+  await expect(next).toBeEnabled()
+  await expect.poll(async () => {
+    return await track.evaluate((element) => {
+      return getComputedStyle(element).maskImage
+    })
+  }).toMatch(/rgba\(0, 0, 0, 0\)[\s\S]*rgba\(0, 0, 0, 0\)/)
 })
 
 test('the carousel scrolls inside the bubble at 390 px', async ({ page }) => {

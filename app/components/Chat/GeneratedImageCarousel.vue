@@ -44,8 +44,8 @@
     </div>
     <div
       ref="scrollerRef"
-      class="carousel w-full items-start gap-3 rounded-box pb-1"
-      :class="fadeClass"
+      class="carousel w-full items-start gap-2 rounded-box pb-1"
+      :style="fadeStyle"
       data-testid="generated-image-carousel-track"
     >
       <div
@@ -77,18 +77,15 @@ const { parts, messageRole, canSaveToDrive = false } = defineProps<{
   canSaveToDrive?: boolean
 }>()
 
-const SCROLL_EDGE_THRESHOLD_PX = 2
 const CAROUSEL_FRAME_ASPECT_RATIO = '4 / 3'
-const FADE_START_CLASS
-  = '[mask-image:linear-gradient(to_right,transparent,#000_1.75rem)]'
-const FADE_END_CLASS
-  = '[mask-image:linear-gradient(to_right,#000_calc(100%-1.75rem),transparent)]'
-const FADE_BOTH_CLASS = '[mask-image:linear-gradient(to_right,transparent,'
-  + '#000_1.75rem,#000_calc(100%-1.75rem),transparent)]'
 
 const scrollerRef = useTemplateRef<HTMLDivElement>('scrollerRef')
-const canScrollBack = shallowRef<boolean>(false)
-const canScrollForward = shallowRef<boolean>(false)
+const {
+  fadeStyle,
+  hasHiddenAbove: canScrollBack,
+  hasHiddenBelow: canScrollForward,
+  update: updateScrollEdges,
+} = useScrollEdgeFade(scrollerRef, 'x')
 
 const hasOverflow = computed<boolean>(() => {
   return canScrollBack.value || canScrollForward.value
@@ -98,39 +95,12 @@ const regionLabel = computed<string>(() => {
   return `${parts.length} images`
 })
 
-const fadeClass = computed<string>(() => {
-  if (canScrollBack.value && canScrollForward.value) {
-    return FADE_BOTH_CLASS
-  }
-
-  if (canScrollForward.value) {
-    return FADE_END_CLASS
-  }
-
-  return canScrollBack.value ? FADE_START_CLASS : ''
-})
-
-function updateScrollEdges() {
-  const scroller = scrollerRef.value
-
-  if (!scroller) {
-    canScrollBack.value = false
-    canScrollForward.value = false
-
-    return
-  }
-
-  const hiddenWidth = scroller.scrollWidth
-    - scroller.scrollLeft
-    - scroller.clientWidth
-
-  canScrollBack.value = scroller.scrollLeft > SCROLL_EDGE_THRESHOLD_PX
-  canScrollForward.value = hiddenWidth > SCROLL_EDGE_THRESHOLD_PX
-}
-
 /**
  * Moves the row by about one view, so the arrows give a one-tap way through
- * the images where a touch screen offers a swipe (WCAG 2.5.7).
+ * the images where a touch screen offers a swipe (WCAG 2.5.7). A mouse wheel
+ * is left to the page: the carousel sits in the message list, where turning
+ * the wheel sideways would trap the scroll (trackpads and Shift+wheel still
+ * scroll the row).
  */
 function scrollByPage(direction: 1 | -1) {
   const scroller = scrollerRef.value
@@ -148,36 +118,6 @@ function scrollByPage(direction: 1 | -1) {
     behavior: prefersReducedMotion ? 'auto' : 'smooth',
   })
 }
-
-/**
- * Lets a mouse wheel scroll the row sideways, like the attachments row of
- * the composer. Only a mostly vertical wheel on a row that can still move
- * is captured, so the page keeps scrolling once the row reaches either end.
- */
-function scrollWithWheel(event: WheelEvent) {
-  const scroller = scrollerRef.value
-
-  if (!scroller || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) {
-    return
-  }
-
-  const maxScrollLeft = scroller.scrollWidth - scroller.clientWidth
-  const nextScrollLeft = Math.min(
-    maxScrollLeft,
-    Math.max(0, scroller.scrollLeft + event.deltaY),
-  )
-
-  if (maxScrollLeft <= 0 || nextScrollLeft === scroller.scrollLeft) {
-    return
-  }
-
-  event.preventDefault()
-  scroller.scrollLeft = nextScrollLeft
-}
-
-useEventListener(scrollerRef, 'scroll', updateScrollEdges, { passive: true })
-useEventListener(scrollerRef, 'wheel', scrollWithWheel, { passive: false })
-useResizeObserver(scrollerRef, updateScrollEdges)
 
 watch(
   [() => parts.length, scrollerRef],

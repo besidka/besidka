@@ -3450,6 +3450,13 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^app\/composables\/scroll-edge-fade\.ts$/,
+      tests: [
+        'tests/unit/components/Chat/GeneratedImageCarousel.spec.ts',
+        'tests/e2e/chat/run-code-images-carousel.spec.ts',
+      ],
+    },
+    {
       pattern:
         /^(server\/utils\/chats\/test\/image-fixture\.ts|server\/api\/v1\/chats\/test\/index\.get\.ts|shared\/utils\/chat-test-errors\.ts|tests\/e2e\/chat\/run-code-images-carousel\.spec\.ts)$/,
       tests: ['tests/e2e/chat/run-code-images-carousel.spec.ts'],

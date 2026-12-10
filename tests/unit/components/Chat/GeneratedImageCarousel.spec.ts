@@ -135,7 +135,7 @@ describe('Chat/GeneratedImageCarousel', () => {
     )
   })
 
-  it('turns a vertical wheel into sideways scrolling until an end', async () => {
+  it('leaves a vertical mouse wheel to the page', async () => {
     const wrapper = await mountCarousel(6)
     const track = wrapper.get('[data-testid="generated-image-carousel-track"]')
     const element = track.element as HTMLElement
@@ -150,15 +150,25 @@ describe('Chat/GeneratedImageCarousel', () => {
 
     element.dispatchEvent(wheel)
 
-    expect(element.scrollLeft).toBe(120)
-    expect(wheel.defaultPrevented).toBe(true)
+    expect(element.scrollLeft).toBe(0)
+    expect(wheel.defaultPrevented).toBe(false)
+  })
 
-    element.scrollLeft = 1000
+  it('fades both edges in the middle of the row', async () => {
+    const wrapper = await mountCarousel(6)
+    const track = wrapper.get('[data-testid="generated-image-carousel-track"]')
 
-    const atEnd = new WheelEvent('wheel', { deltaY: 120, cancelable: true })
+    setScrollMetrics(track.element as HTMLElement, {
+      scrollWidth: 1500,
+      clientWidth: 500,
+      scrollLeft: 500,
+    })
+    await track.trigger('scroll')
+    await flushPromises()
 
-    element.dispatchEvent(atEnd)
-
-    expect(atEnd.defaultPrevented).toBe(false)
+    expect(track.attributes('style')).toContain(
+      'linear-gradient(to right, transparent 0, #000 1.75rem, '
+      + '#000 calc(100% - 1.75rem), transparent 100%)',
+    )
   })
 })
