@@ -64,7 +64,10 @@ import { isProjectKnowledgeToolName } from '~~/server/utils/ai/knowledge-tools'
 import { isMemoryToolName } from '~~/server/utils/ai/memory-tools'
 import { isArtifactToolName } from '~~/server/utils/artifacts/message-parts'
 import { isDocumentToolName } from '~~/server/utils/documents/message-parts'
-import { DOCUMENT_READ_TOOL_NAME } from '#shared/utils/documents'
+import {
+  DOCUMENT_READ_TOOL_NAME,
+  VIEW_IMAGES_TOOL_NAME,
+} from '#shared/utils/documents'
 import { canonicalJson } from '~~/server/utils/connectors/tool-definitions'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -660,6 +663,7 @@ export function classifyNativeTool(toolName: string): NativeToolClass {
     isChatSearchToolName(toolName)
     || isProjectKnowledgeToolName(toolName)
     || toolName === DOCUMENT_READ_TOOL_NAME
+    || toolName === VIEW_IMAGES_TOOL_NAME
   ) {
     return { ...NATIVE_READ, readsPrivateData: true, taint: 'knowledge' }
   }

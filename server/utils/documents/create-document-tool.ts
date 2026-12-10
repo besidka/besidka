@@ -15,6 +15,7 @@ import {
   DOCUMENT_FORMAT_LABELS,
   DOCUMENT_MAX_CALLS_PER_TURN,
   DOCUMENT_TOOL_NAME,
+  VIEW_IMAGES_TOOL_NAME,
 } from '#shared/utils/documents'
 import type {
   DocumentFormat,
@@ -69,6 +70,7 @@ export interface CreateDocumentToolInput {
   provider?: string | null
   assistantMessageId: string
   isGoogleDerived?: () => boolean
+  canViewImages?: boolean
 }
 
 export type DocumentSpecCheck
@@ -185,6 +187,7 @@ const DEFAULT_FORMAT_RULE = [
  */
 export function buildDocumentToolDescription(
   enabledFormats: readonly DocumentFormat[],
+  options: { canViewImages?: boolean } = {},
 ): string {
   const formats = DOCUMENT_FORMATS.filter((format) => {
     return enabledFormats.includes(format)
@@ -212,6 +215,12 @@ export function buildDocumentToolDescription(
     'an image the user attached, or from a "Files made in this reply" line',
     'for one made in this chat; never URLs or data URIs. WebP and very large',
     'images are converted to PNG or JPEG automatically.',
+    options.canViewImages
+      ? `Before you place images, call ${VIEW_IMAGES_TOOL_NAME} with their `
+      + 'file ids to '
+      + 'see what each one shows, so every image goes next to the text it '
+      + 'belongs to; never place images by their file names alone.'
+      : '',
     'This tool makes new files with text, tables, lists, images and',
     'formulas on any model, so prefer it for a new document and never tell',
     'the user a new spreadsheet or PDF needs Run code. Run code, when it is',
@@ -587,7 +596,9 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
 
   return {
     [DOCUMENT_TOOL_NAME]: withFollowUpTurn(tool({
-      description: buildDocumentToolDescription(enabledFormats),
+      description: buildDocumentToolDescription(enabledFormats, {
+        canViewImages: input.canViewImages,
+      }),
       inputSchema: jsonSchema<DocumentToolInput>(
         toProviderSafeJsonSchema(zodSchema(inputSchema).jsonSchema),
         {

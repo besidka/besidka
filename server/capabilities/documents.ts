@@ -9,6 +9,7 @@ import { defineCapability } from '~~/server/capabilities/types'
 import type { CapabilityToolContext } from '~~/server/capabilities/types'
 import { createDocumentTool } from '~~/server/utils/documents/create-document-tool'
 import { createReadDocumentTool } from '~~/server/utils/documents/read-document-tool'
+import { createViewImagesTool } from '~~/server/utils/documents/view-images-tool'
 import { listChatDocuments } from '~~/server/utils/documents/store'
 
 type DbClient = ReturnType<typeof useDb>
@@ -116,6 +117,7 @@ export const documentsCapability = defineCapability({
         modelId: context.modelId ?? context.model?.id ?? null,
         assistantMessageId: context.assistantMessageId,
         isGoogleDerived: context.isGoogleDerived,
+        canViewImages: context.forwardsImages === true,
       }),
       ...createReadDocumentTool({
         userId: context.userId,
@@ -124,6 +126,15 @@ export const documentsCapability = defineCapability({
         logger: context.logger,
         isGoogleDerived: context.isGoogleDerived,
       }),
+      ...(context.forwardsImages
+        ? createViewImagesTool({
+          userId: context.userId,
+          db: context.db,
+          logger: context.logger,
+          isGoogleDerived: context.isGoogleDerived,
+          reserved: context.reservedViewedImages,
+        })
+        : {}),
     }
   },
 })

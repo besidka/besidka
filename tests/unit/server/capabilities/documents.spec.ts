@@ -81,6 +81,27 @@ describe('documents capability', () => {
     expect(Object.keys(tools)).toEqual(['create_document', 'read_document'])
   })
 
+  it('adds view_images only when the send can show images to the model', async () => {
+    const tools = await documentsCapability.aiTools!(
+      createContext({ forwardsImages: true }),
+    )
+    const description = (tools.create_document as { description: string })
+      .description
+
+    expect(Object.keys(tools)).toEqual([
+      'create_document',
+      'read_document',
+      'view_images',
+    ])
+    expect(description).toContain('call view_images with their file ids')
+
+    const plain = await documentsCapability.aiTools!(createContext())
+    const plainDescription = (plain.create_document as { description: string })
+      .description
+
+    expect(plainDescription).not.toContain('view_images')
+  })
+
   it('registers no tool without an assistant message id', async () => {
     const tools = await documentsCapability.aiTools!(
       createContext({ assistantMessageId: undefined }),

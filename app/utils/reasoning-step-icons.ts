@@ -3,6 +3,7 @@ import {
   DOCUMENT_FORMATS,
   DOCUMENT_READ_TOOL_NAME,
   DOCUMENT_TOOL_NAME,
+  VIEW_IMAGES_TOOL_NAME,
 } from '#shared/utils/documents'
 import type { DocumentFormat } from '#shared/utils/documents'
 import { CONNECTOR_TOOL_NAME_PREFIX } from '#shared/utils/connectors-policy'
@@ -293,7 +294,7 @@ function getStaticIcon(toolName: string): ReasoningStepIcon {
     return { kind: 'iconify', name: CODE_EXECUTION_TOOL_ICON }
   }
 
-  if (toolName === 'generate_image') {
+  if (toolName === 'generate_image' || toolName === VIEW_IMAGES_TOOL_NAME) {
     return { kind: 'iconify', name: REASONING_STEP_IMAGE_ICON }
   }
 

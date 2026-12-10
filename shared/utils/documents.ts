@@ -3,6 +3,11 @@ import type { FeatureKey } from '#shared/utils/features/registry'
 export const DOCUMENT_TOOL_NAME = 'create_document'
 export const DOCUMENT_READ_TOOL_NAME = 'read_document'
 export const DOCUMENT_READ_TOOL_PART_TYPE = `tool-${DOCUMENT_READ_TOOL_NAME}`
+export const VIEW_IMAGES_TOOL_NAME = 'view_images'
+export const VIEW_IMAGES_TOOL_PART_TYPE = `tool-${VIEW_IMAGES_TOOL_NAME}`
+export const VIEW_IMAGES_PER_CALL = 8
+export const VIEW_IMAGES_PER_SEND = 20
+export const VIEW_IMAGES_MAX_BYTES_PER_SEND = 8 * 1024 * 1024
 export const DOCUMENT_TOOL_PART_TYPE = `tool-${DOCUMENT_TOOL_NAME}`
 export const DOCUMENT_DATA_PART_TYPE = 'data-document'
 

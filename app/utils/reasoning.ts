@@ -68,6 +68,11 @@ const TOOL_STEP_TITLES = new Map<string, {
     done: 'Read a document',
     failed: 'Reading a document failed',
   }],
+  ['view_images', {
+    pending: 'Looking at images',
+    done: 'Looked at images',
+    failed: 'Looking at images failed',
+  }],
   ['web_search_preview', {
     pending: 'Searching the web',
     done: 'Searched the web',

@@ -355,6 +355,10 @@ import {
   collectMessageDocumentIds,
   linkDocumentsToMessage,
 } from '~~/server/utils/documents/link-message'
+import {
+  attachKeptViewedImages,
+  loadKeptViewedImages,
+} from '~~/server/utils/documents/view-images-tool'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
 import {
   DOCUMENT_FEATURE_KEYS,
@@ -2359,6 +2363,22 @@ export default defineEventHandler(async (event) => {
   const documentsActive = sendFeatures.isFeatureActive('documents')
   const attachedArtifactIds = collectArtifactAttachments(allMessages)
     .map(attachment => attachment.artifactId)
+  const viewsImages = documentsActive
+    && toolCallingAllowed
+    && canForwardConnectorImages({
+      gatewayId,
+      providerId: provider?.id,
+      inputModalities: model ? getModelInputModalities(model) : null,
+    })
+  const keptViewedImages = viewsImages && resume
+    ? await loadKeptViewedImages({
+      db,
+      userId,
+      parts: resume.assistant.parts,
+      isGoogleDerived: isGoogleDerivedSend,
+      logger: aiLogger,
+    })
+    : null
   const artifactTools = (artifactsActive || documentsActive)
     && toolCallingAllowed
     ? await getCapabilityTools({
@@ -2373,6 +2393,10 @@ export default defineEventHandler(async (event) => {
       logger: aiLogger,
       isFeatureActive: sendFeatures.isFeatureActive,
       isGoogleDerived: isGoogleDerivedSend,
+      forwardsImages: viewsImages,
+      ...(keptViewedImages
+        ? { reservedViewedImages: keptViewedImages.usage }
+        : {}),
     })
     : {}
   const artifactToolsRegistered = Object.keys(artifactTools)
@@ -3096,6 +3120,13 @@ export default defineEventHandler(async (event) => {
         resumeModelMessages = attachKeptConnectorImages(
           resumeModelMessages,
           keptConnectorImages,
+        )
+      }
+
+      if (keptViewedImages) {
+        resumeModelMessages = attachKeptViewedImages(
+          resumeModelMessages,
+          keptViewedImages,
         )
       }
 
