@@ -1823,7 +1823,7 @@ export default defineEventHandler(async (event) => {
         && codeExecutionGate.filesActive
         ? await resolveRunCodeChatFiles(runCodeRequestFileIds)
         : null
-      const recentRunCodeFiles = !earlierRunCodeFiles
+      const recentRunCodeFiles = !isResume
         && codeExecutionGate.filesActive
         && canRunCodeTakeEarlierFiles({
           gatewayId,

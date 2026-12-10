@@ -402,9 +402,10 @@ model had to ask "send the photos again".
   what the replies made (images, Run code outputs, documents), newest first,
   with the same scope rules, after the current attachments and within the
   same caps. Only the newest 30 file parts and 30 messages are looked at
-  (`RECENT_CHAT_FILE_CANDIDATES`, inside D1's bound parameter limit). The
-  same applies to a Run code continuation whose request named no files. A
-  failed lookup is logged and the send goes on with the current attachments.
+  (`RECENT_CHAT_FILE_CANDIDATES`, inside D1's bound parameter limit). A
+  continuation never gets them: after `request_run_code` only the files the
+  approval card named reach the sandbox, so the card shows everything that
+  goes to the provider. A failed lookup is logged and the send goes on with the current attachments.
   Before this the model saw the photo inline but the sandbox had no copy, and
   it asked the user to send it again (preview check, 2026-12-10).
 
