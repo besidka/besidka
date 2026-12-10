@@ -25,6 +25,7 @@ export interface ChatInstructionsInput {
   googleToolsWithheldReason?: GoogleToolsWithheldReason | null
   toolIndexBlock?: string | null
   codeExecutionInputNames?: string[]
+  canSaveRunCodeFiles?: boolean
   imageRequestInstruction?: string | null
   autoWebSearchNeedsSearch?: boolean
   currentDateInstruction: string
@@ -73,6 +74,7 @@ export function buildChatInstructions(
     googleToolsWithheldReason,
     toolIndexBlock,
     codeExecutionInputNames,
+    canSaveRunCodeFiles,
     imageRequestInstruction,
     autoWebSearchNeedsSearch,
     currentDateInstruction,
@@ -113,7 +115,10 @@ export function buildChatInstructions(
   }
 
   if (requestedTools.includes('code_execution')) {
-    instructions.push(buildCodeExecutionInstruction(codeExecutionInputNames))
+    instructions.push(buildCodeExecutionInstruction(
+      codeExecutionInputNames,
+      { canSaveMidReply: canSaveRunCodeFiles === true },
+    ))
   }
 
   if (requestedTools.includes('image_generation')) {

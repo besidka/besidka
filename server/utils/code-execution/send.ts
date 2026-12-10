@@ -4,6 +4,7 @@ import type { ModelTool } from '#shared/types/providers.d'
 import type { CodeExecutionProvider } from '#shared/utils/code-execution'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { CodeExecutionInputFile } from '~~/server/utils/code-execution/input-files'
+import type { ChatInputFile } from '~~/server/utils/code-execution/chat-input-files'
 import type { ProviderResourceTracker } from '~~/server/utils/code-execution/provider-cleanup'
 import { forwardAnthropicContainerIdFromLastStep } from '@ai-sdk/anthropic'
 import { createError } from 'evlog'
@@ -52,8 +53,9 @@ export const CODE_EXECUTION_INSTRUCTION = [
   'edited images or a chart, and put those in the next version.',
   'Do not paste a file\'s whole content into the reply when it is saved.',
   'A file reaches the user only when your reply links it by the sandbox',
-  'path the provider uses (on OpenAI sandbox:/mnt/data/<name>). It is',
-  'stored after the reply ends, so it cannot be saved to Google Drive or',
+  'path the provider uses (on OpenAI sandbox:/mnt/data/<name>). Unless',
+  'save_run_code_files is offered, it is stored after the reply ends, so',
+  'it cannot be saved to Google Drive or',
   'handed to another tool in the same reply: link it, and tell the user',
   'they can click Save to Google Drive on the file or ask you in their next',
   'message. Never say a file is saved or a document updated before that:',
@@ -62,16 +64,36 @@ export const CODE_EXECUTION_INSTRUCTION = [
   'sandbox paths, such as /tmp or a working folder, in the reply.',
 ].join(' ')
 
+export const CODE_EXECUTION_SAVE_TOOL_INSTRUCTION = [
+  'In this reply you can save files before it ends: after the code wrote',
+  'the final files to $OUTPUT_DIR, call save_run_code_files. It returns',
+  'the file_ids of the saved files, so you can look at images with',
+  'view_images when it is offered and put them in a document with',
+  'create_document (revisionOf',
+  'for a document of this chat) in the same reply. Use only file_ids it',
+  'returned, and say a document is updated only after create_document',
+  'made the new version.',
+].join(' ')
+
 /**
- * The base instruction plus, when attachments were handed to the sandbox, the
+ * The base instruction plus, when files were handed to the sandbox, the
  * names of those files and how to find them. Without it a model tends to
  * retype the data it sees in the conversation instead of reading the file.
+ * With `canSaveMidReply` (the `save_run_code_files` tool is offered) it
+ * also says how to use the files Run code made in the same reply.
  */
 export function buildCodeExecutionInstruction(
   attachedFileNames: readonly string[] = [],
+  options: { canSaveMidReply?: boolean } = {},
 ): string {
+  const lines = [CODE_EXECUTION_INSTRUCTION]
+
+  if (options.canSaveMidReply) {
+    lines.push(CODE_EXECUTION_SAVE_TOOL_INSTRUCTION)
+  }
+
   if (attachedFileNames.length === 0) {
-    return CODE_EXECUTION_INSTRUCTION
+    return lines.join(' ')
   }
 
   const names = attachedFileNames
@@ -80,8 +102,8 @@ export function buildCodeExecutionInstruction(
     .join(', ')
 
   return [
-    CODE_EXECUTION_INSTRUCTION,
-    `The user's attached files are available inside the sandbox: ${names}.`,
+    ...lines,
+    `These files of the chat are available inside the sandbox: ${names}.`,
     'Find them with a directory listing (OpenAI mounts them under /mnt/data,',
     'Anthropic in the container, where the name may carry a provider id)',
     'and read them in code. Do not retype or guess their content.',
@@ -180,11 +202,16 @@ export async function resolveCodeExecutionGate(input: {
   }
 }
 
-async function loadCurrentMessageFiles(
+interface DescribedInputFile {
+  storageKey: string
+  name: string
+  mediaType: string
+  size: number
+}
+
+function describeCurrentMessageFiles(
   parts: MessagePartLike[],
-  userId: number,
-  logger: LoggerLike,
-): Promise<CodeExecutionInputFile[]> {
+): Map<string, { name: string, mediaType: string }> {
   const described = new Map<string, { name: string, mediaType: string }>()
 
   for (const part of parts) {
@@ -204,6 +231,14 @@ async function loadCurrentMessageFiles(
     }
   }
 
+  return described
+}
+
+async function selectCurrentMessageFiles(
+  parts: MessagePartLike[],
+  userId: number,
+): Promise<DescribedInputFile[]> {
+  const described = describeCurrentMessageFiles(parts)
   const storageKeys = [...described.keys()]
 
   if (storageKeys.length === 0) {
@@ -211,40 +246,138 @@ async function loadCurrentMessageFiles(
   }
 
   const owned = await getOwnedFilesByStorageKeys(userId, storageKeys)
-  const storage = useFileStorage()
-  const files: CodeExecutionInputFile[] = []
-
-  let selectedCount = 0
-  let selectedBytes = 0
+  const selected: DescribedInputFile[] = []
 
   for (const storageKey of storageKeys) {
     const record = described.get(storageKey)
     const ownedFile = owned.get(storageKey)
 
-    if (!record || !ownedFile) {
+    if (record && ownedFile) {
+      selected.push({ storageKey, ...record, size: ownedFile.size })
+    }
+  }
+
+  return selected
+}
+
+/**
+ * The attachments of the current message first, then the earlier files of
+ * the chat a model named in `request_run_code` (BES-560), within the caps
+ * both share: `CODE_EXECUTION_MAX_INPUT_FILES` files and
+ * `CODE_EXECUTION_MAX_INPUT_BYTES` in all. A file that is both is taken once.
+ */
+export function selectCodeExecutionInputs(
+  current: readonly DescribedInputFile[],
+  earlier: readonly ChatInputFile[],
+): DescribedInputFile[] {
+  const selected: DescribedInputFile[] = []
+  const storageKeys = new Set<string>()
+  let selectedBytes = 0
+
+  const candidates: DescribedInputFile[] = [
+    ...current,
+    ...earlier.map((file) => {
+      return {
+        storageKey: file.storageKey,
+        name: file.name,
+        mediaType: file.mediaType,
+        size: file.size,
+      }
+    }),
+  ]
+
+  for (const candidate of candidates) {
+    if (storageKeys.has(candidate.storageKey)) {
       continue
     }
 
     if (
-      selectedCount >= CODE_EXECUTION_MAX_INPUT_FILES
-      || selectedBytes + ownedFile.size > CODE_EXECUTION_MAX_INPUT_BYTES
+      selected.length >= CODE_EXECUTION_MAX_INPUT_FILES
+      || selectedBytes + candidate.size > CODE_EXECUTION_MAX_INPUT_BYTES
     ) {
       continue
     }
 
-    selectedCount += 1
-    selectedBytes += ownedFile.size
+    storageKeys.add(candidate.storageKey)
+    selectedBytes += candidate.size
+    selected.push(candidate)
+  }
 
+  return selected
+}
+
+/**
+ * Whether files from earlier in the chat can reach the sandbox once Run code
+ * turns on (BES-560): only direct Anthropic and OpenAI upload input files,
+ * and only while Run code files are on. Gemini takes input inline and gets
+ * none of them.
+ */
+export function canRunCodeTakeEarlierFiles(input: {
+  gatewayId: unknown
+  providerId: unknown
+  isFilesFeatureActive: boolean
+}): boolean {
+  return input.isFilesFeatureActive
+    && isProviderRoutedDirectly(input.gatewayId, input.providerId)
+    && (input.providerId === 'anthropic' || input.providerId === 'openai')
+}
+
+/**
+ * Splits earlier chat files into the ones that fit the sandbox caps after
+ * the current message's attachments (10 files, 20 MB, the current files
+ * first) and the ones left out, so the request result and the approval
+ * card name only what really reaches the sandbox.
+ */
+export async function fitEarlierRunCodeFiles(input: {
+  userId: number
+  newMessageParts: MessagePartLike[]
+  earlier: readonly ChatInputFile[]
+}): Promise<{ fitting: ChatInputFile[], leftOut: ChatInputFile[] }> {
+  if (input.earlier.length === 0) {
+    return { fitting: [], leftOut: [] }
+  }
+
+  const current = await selectCurrentMessageFiles(
+    input.newMessageParts,
+    input.userId,
+  )
+  const selectedKeys = new Set(
+    selectCodeExecutionInputs(current, input.earlier).map((file) => {
+      return file.storageKey
+    }),
+  )
+  const fitting: ChatInputFile[] = []
+  const leftOut: ChatInputFile[] = []
+
+  for (const file of input.earlier) {
+    if (selectedKeys.has(file.storageKey)) {
+      fitting.push(file)
+    } else {
+      leftOut.push(file)
+    }
+  }
+
+  return { fitting, leftOut }
+}
+
+async function readInputFiles(
+  selected: readonly DescribedInputFile[],
+  logger: LoggerLike,
+): Promise<CodeExecutionInputFile[]> {
+  const storage = useFileStorage()
+  const files: CodeExecutionInputFile[] = []
+
+  for (const file of selected) {
     try {
-      const object = await storage.get(storageKey)
+      const object = await storage.get(file.storageKey)
 
       if (!object) {
         continue
       }
 
       files.push({
-        name: record.name,
-        mediaType: record.mediaType,
+        name: file.name,
+        mediaType: file.mediaType,
         bytes: new Uint8Array(await object.arrayBuffer()),
       })
     } catch (exception) {
@@ -263,14 +396,16 @@ async function loadCurrentMessageFiles(
  * Opens the provider side of one "Run code" send: decrypts the user's key
  * (never logged), creates the tracker that deletes everything Besidka puts at
  * the provider, and, with `code-execution.files`, uploads the attachments of
- * the current message for Anthropic and OpenAI. Gemini takes attachments
- * inline.
+ * the current message for Anthropic and OpenAI, plus the earlier files of
+ * the chat a model asked for (`earlierFiles`, already scoped to the chat).
+ * Gemini takes attachments inline.
  */
 export async function startCodeExecutionSession(input: {
   userId: number
   provider: CodeExecutionProvider
   filesActive: boolean
   newMessageParts: MessagePartLike[]
+  earlierFiles?: readonly ChatInputFile[]
   logger: LoggerLike
   fetcher?: typeof fetch
 }): Promise<CodeExecutionSession> {
@@ -307,9 +442,12 @@ export async function startCodeExecutionSession(input: {
   }
 
   try {
-    const files = await loadCurrentMessageFiles(
+    const current = await selectCurrentMessageFiles(
       input.newMessageParts,
       input.userId,
+    )
+    const files = await readInputFiles(
+      selectCodeExecutionInputs(current, input.earlierFiles ?? []),
       input.logger,
     )
     const uploaded = await uploadInputFiles({

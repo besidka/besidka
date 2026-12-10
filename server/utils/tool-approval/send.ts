@@ -7,7 +7,7 @@ import type {
 import { createError } from 'evlog'
 import { CONNECTOR_UNAPPROVED_CALL_TEXT } from '#shared/utils/connectors-parts'
 import { isWebSearchTool } from '#shared/utils/message-metadata'
-import { CODE_EXECUTION_TOOL_NAME } from '#shared/utils/code-execution'
+import { CODE_EXECUTION_TOOL_NAME, SAVE_RUN_CODE_FILES_TOOL_NAME } from '#shared/utils/code-execution'
 import {
   isBesidkaChatToolName,
 } from '#shared/utils/besidka-tool-permissions'
@@ -674,6 +674,7 @@ export function classifyNativeTool(toolName: string): NativeToolClass {
 
   if (
     toolName === 'generate_image'
+    || toolName === SAVE_RUN_CODE_FILES_TOOL_NAME
     || isToolIndexLoadToolName(toolName)
   ) {
     return NATIVE_READ

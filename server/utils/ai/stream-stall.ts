@@ -4,6 +4,7 @@ import { GENERATION_STOPPED_REASON } from '~~/server/utils/chats/generation-leas
 
 export const DEEPSEEK_FIRST_CHUNK_TIMEOUT_MS = 120_000
 export const DEEPSEEK_CHUNK_TIMEOUT_MS = 90_000
+export const ANTHROPIC_RUN_CODE_CHUNK_TIMEOUT_MS = 120_000
 
 const FIRST_CHUNK_TIMEOUT_PATTERN = /^First chunk timeout\b/
 const CHUNK_TIMEOUT_PATTERN = /^Chunk timeout\b/
@@ -23,13 +24,26 @@ export interface StreamTimeout {
  * never started (its Rate Limit docs); the AI SDK drops comments, so without
  * `firstChunkMs` a send waited up to the 540 s total limit with nothing to
  * show (owner report, 2026-11-20). `chunkMs` ends a stream that stops
- * mid-answer. Other providers keep no output timeout: hidden reasoning
- * (OpenAI without summaries) can be silent for minutes.
+ * mid-answer. A direct Anthropic send with Run code on gets `chunkMs` too:
+ * Anthropic streams its thinking, so only a sandbox run can be silent, and a
+ * run that said nothing for two minutes held the reply on "Running" until
+ * the user left (BES-560 preview check, 2026-12-10); now the reply ends with
+ * an error the user sees and the stored message keeps the run's input.
+ * Other providers keep no output timeout: hidden reasoning (OpenAI without
+ * summaries) can be silent for minutes.
  */
 export function resolveStreamTimeout(input: {
   providerId: string | undefined
   base?: StreamTimeout
+  isRunCodeOn?: boolean
 }): StreamTimeout | undefined {
+  if (input.providerId === 'anthropic' && input.isRunCodeOn) {
+    return {
+      ...input.base,
+      chunkMs: ANTHROPIC_RUN_CODE_CHUNK_TIMEOUT_MS,
+    }
+  }
+
   if (input.providerId !== 'deepseek') {
     return input.base
   }
