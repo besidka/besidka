@@ -2279,9 +2279,9 @@ describe('sanitizeMessagesForModelContext file carry-over', () => {
           {
             type: 'tool-code_execution',
             toolCallId: 'srvtoolu_2',
-            state: 'output-available',
+            state: 'output-error',
             input: { code: 'print(2)' },
-            output: { stdout: '2' },
+            errorText: 'Timed out',
           },
           { type: 'text', text: 'Done.' },
         ],
@@ -2296,8 +2296,8 @@ describe('sanitizeMessagesForModelContext file carry-over', () => {
       {
         type: 'text',
         text: 'Run code ran in this reply (2 runs in the provider\'s '
-          + 'sandbox). Files it saved are listed in this reply with their '
-          + 'file_id.',
+          + 'sandbox, 1 failed). Files it saved are listed in this reply '
+          + 'with their file_id.',
       },
       { type: 'text', text: 'Done.' },
     ])

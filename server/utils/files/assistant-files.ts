@@ -602,17 +602,27 @@ function getRunCodeRunsLine(
 ): Extract<MessagePart, { type: 'text' }> | null {
   const runs = parts.filter((part) => {
     return part.type === CODE_EXECUTION_PART_TYPE
-  }).length
+  })
 
-  if (runs === 0) {
+  if (runs.length === 0) {
     return null
   }
 
+  const failed = runs.filter((part) => {
+    return (part as { state?: unknown }).state === 'output-error'
+  }).length
+  const counted = `${runs.length} ${runs.length === 1 ? 'run' : 'runs'}`
+  const failedText = failed === 0
+    ? ''
+    : failed === runs.length
+      ? ', all failed'
+      : `, ${failed} failed`
+
   return {
     type: 'text',
-    text: `${runCodeRunsLinePrefix} (${runs} ${runs === 1 ? 'run' : 'runs'}`
-      + ' in the provider\'s sandbox). Files it saved are listed in this '
-      + 'reply with their file_id.',
+    text: `${runCodeRunsLinePrefix} (${counted} in the provider's sandbox`
+      + `${failedText}). Files it saved are listed in this reply with their `
+      + 'file_id.',
   }
 }
 
