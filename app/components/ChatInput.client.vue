@@ -174,7 +174,7 @@
                 icon-name="lucide:square"
                 icon-only
                 tooltip-position="left"
-                @click="stop"
+                @click="onStopClick"
               />
               <UiButton
                 v-show="canShowRegenerate"
@@ -1934,6 +1934,22 @@ function handleEnter(event: KeyboardEvent) {
 }
 
 const isSendingMessage = shallowRef<boolean>(false)
+const STOP_AFTER_SEND_GUARD_MS = 600
+let lastSentAt = 0
+
+/**
+ * Stop takes the place of Send as soon as a message goes out, so the second
+ * click of a fast double click on Send landed on Stop and dropped the
+ * message before it reached the server (BES-566). A Stop click that soon
+ * after a send is ignored.
+ */
+function onStopClick() {
+  if (Date.now() - lastSentAt < STOP_AFTER_SEND_GUARD_MS) {
+    return
+  }
+
+  props.stop()
+}
 
 /**
  * Sends the composer once per press. The checks below wait for link
@@ -2035,6 +2051,7 @@ async function sendComposerMessage() {
   )
 
   message.value = text
+  lastSentAt = Date.now()
   emit('submit')
   message.value = ''
   files.value = []
