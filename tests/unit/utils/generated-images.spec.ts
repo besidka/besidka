@@ -5,9 +5,13 @@ import {
   getFilePartName,
   getGenerateImageOutput,
   getImageGenerationFailureText,
+  GENERATED_IMAGE_CAROUSEL_MIN,
+  getGeneratedImageGallery,
+  groupGeneratedImageParts,
   isAssistantGeneratedImageFilePart,
   isVisibleGenerateImageToolPart,
   resolveAssistantGeneratedImageDisplay,
+  resolveGeneratedImagePreview,
   shouldFitMessageBubble,
   shouldRenderGenerateImageToolPart,
 } from '../../../app/utils/generated-images'
@@ -527,5 +531,142 @@ describe('resolveAssistantGeneratedImageDisplay', () => {
     } as never)
 
     expect(display).toBeNull()
+  })
+})
+
+function imageFilePart(name: string) {
+  return {
+    type: 'file',
+    mediaType: 'image/png',
+    filename: name,
+    url: `/files/${name}?generated=1`,
+  }
+}
+
+describe('groupGeneratedImageParts', () => {
+  const assistant = { role: 'assistant' as const }
+
+  it('leaves fewer images than the carousel minimum as single cards', () => {
+    const parts = [
+      { type: 'text', text: 'Two crops' },
+      imageFilePart('a.png'),
+      imageFilePart('b.png'),
+    ]
+    const grouped = groupGeneratedImageParts(
+      assistant,
+      parts,
+      ['part-0', 'part-1', 'part-2'],
+    )
+
+    expect(GENERATED_IMAGE_CAROUSEL_MIN).toBe(3)
+    expect(grouped.parts).toEqual(parts)
+    expect(grouped.keys).toEqual(['part-0', 'part-1', 'part-2'])
+    expect(grouped.carousels.size).toBe(0)
+  })
+
+  it('puts every image into one carousel at the first image', () => {
+    const text = { type: 'text', text: 'Crops' }
+    const first = imageFilePart('a.png')
+    const second = imageFilePart('b.png')
+    const later = { type: 'text', text: 'And one more' }
+    const third = imageFilePart('c.png')
+    const document = { type: 'data-document', data: {} }
+    const grouped = groupGeneratedImageParts(
+      assistant,
+      [text, first, second, later, third, document],
+      ['part-0', 'part-1', 'part-2', 'part-3', 'part-4', 'card-5'],
+    )
+
+    expect(grouped.parts).toEqual([text, first, later, document])
+    expect(grouped.keys).toEqual(['part-0', 'part-1', 'part-3', 'card-5'])
+    expect(grouped.carousels.get(first)).toEqual([first, second, third])
+  })
+
+  it('never groups user images, hidden files or tool image parts', () => {
+    const userParts = [
+      imageFilePart('a.png'),
+      imageFilePart('b.png'),
+      imageFilePart('c.png'),
+    ]
+    const hidden = {
+      type: 'file',
+      mediaType: HIDDEN_FILE_MEDIA_TYPE,
+      url: '/files/hidden',
+    }
+    const toolParts = [
+      createReadyPart(),
+      createReadyPart(),
+      imageFilePart('a.png'),
+      imageFilePart('b.png'),
+      hidden,
+    ]
+
+    expect(groupGeneratedImageParts(
+      { role: 'user' },
+      userParts,
+      ['part-0', 'part-1', 'part-2'],
+    ).carousels.size).toBe(0)
+    expect(groupGeneratedImageParts(
+      assistant,
+      toolParts,
+      ['part-0', 'part-1', 'part-2', 'part-3', 'part-4'],
+    ).carousels.size).toBe(0)
+  })
+})
+
+describe('getGeneratedImageGallery', () => {
+  it('lists the ready images of a reply in part order', () => {
+    const first = imageFilePart('a.png')
+    const ready = createReadyPart()
+    const second = imageFilePart('b.png')
+    const parts = [
+      { type: 'text', text: 'Images' },
+      first,
+      { type: 'tool-generate_image', state: 'input-available' },
+      ready,
+      { type: 'file', mediaType: 'image/png', url: 'javascript:alert(1)' },
+      second,
+    ]
+
+    expect(getGeneratedImageGallery({ role: 'assistant' }, parts))
+      .toEqual([first, ready, second])
+    expect(groupGeneratedImageParts(
+      { role: 'assistant' },
+      parts,
+      parts.map((_part, index) => `part-${index}`),
+    ).gallery).toEqual([first, ready, second])
+    expect(getGeneratedImageGallery({ role: 'user' }, parts)).toEqual([])
+  })
+
+  it('resolves the full-size view of a tool image and a file image', () => {
+    expect(resolveGeneratedImagePreview(
+      { role: 'assistant' },
+      imageFilePart('a.png'),
+    )).toEqual({
+      imageUrl: '/files/a.png?generated=1',
+      downloadUrl: expect.stringContaining('download=1'),
+      name: 'a.png',
+    })
+    expect(resolveGeneratedImagePreview(
+      { role: 'assistant' },
+      createReadyPart(),
+    )?.imageUrl).toMatch(/^\/files\//)
+  })
+})
+
+describe('shouldFitMessageBubble with a carousel', () => {
+  it('keeps the bubble wide when the images become a carousel', () => {
+    const message = {
+      id: 'assistant-1',
+      role: 'assistant',
+      parts: [
+        { type: 'step-start' },
+        imageFilePart('a.png'),
+        imageFilePart('b.png'),
+        imageFilePart('c.png'),
+      ],
+    } as unknown as UIMessage
+
+    expect(shouldFitMessageBubble(message)).toBe(false)
   })
 })

@@ -9,6 +9,7 @@ import {
 import { getReasoningStepsCount } from '~~/server/utils/chats/test/steps-count'
 import {
   buildTestImageAssistantParts,
+  buildTestRunCodeImageParts,
   TEST_IMAGE_PROMPT,
   TEST_IMAGE_USAGE,
 } from '~~/server/utils/chats/test/image-fixture'
@@ -167,6 +168,16 @@ export default defineEventHandler(async (event) => {
           reasoning: 'off' as ReasoningLevel,
           usage: TEST_IMAGE_USAGE,
           createdAt: new Date().toISOString(),
+        }
+      }
+
+      if (effectiveScenario === 'run-code-images' && role === 'assistant') {
+        return {
+          id,
+          role,
+          parts: buildTestRunCodeImageParts(`${id}-run-code`),
+          tools: [],
+          reasoning: 'off' as ReasoningLevel,
         }
       }
 
