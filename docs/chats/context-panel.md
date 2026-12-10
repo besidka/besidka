@@ -275,7 +275,9 @@ but no `documentId`, since these files have no `documents` row. A click
 pushes `ChatOfficeOutputFilePreview` (view key `office-output:<storage
 key>`, the same view the file's card in the reply opens), built from the
 safe file links of `meta.url`; an item with a `documentId` still opens the
-document preview first.
+document preview first. In a shared chat only a PDF opens the preview: the
+text of an Office file is read by an owner-only route, so its row scrolls to
+the message instead.
 
 ### Created Google files (Outputs, BES-468)
 

@@ -1570,6 +1570,34 @@ describe('Chat/ContextPanel', () => {
           },
         })
       })
+    it('opens only a PDF from the Outputs of a shared chat', async () => {
+      useSidePanel().open({
+        viewKey: 'chat-context',
+        title: 'Chat',
+        mode: 'context',
+      })
+      data.value = sharedData({
+        outputs: [item({
+          id: 'file:/files/k-plan.docx',
+          sectionId: 'generated-files',
+          kind: 'document',
+          title: 'plan.docx',
+          meta: {
+            url: '/files/k-plan.docx',
+            mediaType: 'application/vnd.openxmlformats-officedocument'
+              + '.wordprocessingml.document',
+            documentFormat: 'docx',
+          },
+        })],
+      })
+
+      const wrapper = await mountPanel()
+
+      await wrapper.get(testId('chat-context-item-document'))
+        .trigger('click')
+
+      expect(useSidePanel().viewKey.value).toBe('chat-context')
+    })
   })
 
   describe('google files', () => {

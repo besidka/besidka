@@ -676,12 +676,18 @@ function openDocumentItem(item: ChatContextItem): boolean {
 /**
  * Opens a file an assistant message saved without a `documents` row, such as
  * a Run code PDF (BES-568), in the same preview its card in the chat opens.
+ * In a shared chat only a PDF opens: the text of Office files is read by an
+ * owner-only route, so those rows scroll to their message instead.
  */
 function openGeneratedFileItem(item: ChatContextItem): boolean {
   const { url, documentFormat } = item.meta ?? {}
   const links = url ? getSafeFileLinks(url) : null
 
   if (!links || !isDocumentFormat(documentFormat)) {
+    return false
+  }
+
+  if (data.value?.kind === 'shared' && documentFormat !== 'pdf') {
     return false
   }
 
