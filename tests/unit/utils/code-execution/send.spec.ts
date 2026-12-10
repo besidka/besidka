@@ -249,6 +249,89 @@ describe('selectCodeExecutionInputs', () => {
   })
 })
 
+describe('canRunCodeTakeEarlierFiles', () => {
+  it('is true only for direct Anthropic and OpenAI with files on',
+    async () => {
+      const { canRunCodeTakeEarlierFiles } = await loadSend()
+
+      expect(canRunCodeTakeEarlierFiles({
+        gatewayId: null,
+        providerId: 'anthropic',
+        isFilesFeatureActive: true,
+      })).toBe(true)
+      expect(canRunCodeTakeEarlierFiles({
+        gatewayId: null,
+        providerId: 'openai',
+        isFilesFeatureActive: true,
+      })).toBe(true)
+      expect(canRunCodeTakeEarlierFiles({
+        gatewayId: null,
+        providerId: 'google',
+        isFilesFeatureActive: true,
+      })).toBe(false)
+      expect(canRunCodeTakeEarlierFiles({
+        gatewayId: 'openrouter',
+        providerId: 'anthropic',
+        isFilesFeatureActive: true,
+      })).toBe(false)
+      expect(canRunCodeTakeEarlierFiles({
+        gatewayId: null,
+        providerId: 'anthropic',
+        isFilesFeatureActive: false,
+      })).toBe(false)
+    })
+})
+
+describe('fitEarlierRunCodeFiles', () => {
+  function earlier(index: number, size = 100) {
+    return {
+      id: `f${index}`,
+      name: `earlier-${index}.jpg`,
+      storageKey: `earlier-${index}.jpg`,
+      mediaType: 'image/jpeg',
+      size,
+    }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('fits earlier files after the current attachments', async () => {
+    const { fitEarlierRunCodeFiles } = await loadSend()
+    const big = 19 * 1024 * 1024
+
+    mocks.getOwnedFiles.mockResolvedValue(new Map([
+      ['now.jpg', { id: 'n1', storageKey: 'now.jpg', size: big }],
+    ]))
+
+    const result = await fitEarlierRunCodeFiles({
+      userId: 1,
+      newMessageParts: [{
+        type: 'file',
+        url: '/files/now.jpg',
+        filename: 'now.jpg',
+        mediaType: 'image/jpeg',
+      }],
+      earlier: [earlier(1), earlier(2, 2 * 1024 * 1024)],
+    })
+
+    expect(result.fitting.map(file => file.name)).toEqual(['earlier-1.jpg'])
+    expect(result.leftOut.map(file => file.name)).toEqual(['earlier-2.jpg'])
+  })
+
+  it('returns nothing to fit without earlier files', async () => {
+    const { fitEarlierRunCodeFiles } = await loadSend()
+
+    await expect(fitEarlierRunCodeFiles({
+      userId: 1,
+      newMessageParts: [],
+      earlier: [],
+    })).resolves.toEqual({ fitting: [], leftOut: [] })
+    expect(mocks.getOwnedFiles).not.toHaveBeenCalled()
+  })
+})
+
 describe('appendAnthropicContainerUploads', () => {
   const messages: ModelMessage[] = [
     { role: 'user', content: 'first' },

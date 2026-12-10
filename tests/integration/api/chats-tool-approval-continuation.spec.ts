@@ -1480,6 +1480,7 @@ describe('tool approval continuation', () => {
     it('names earlier files of the chat on the approval card (BES-560)',
       async () => {
         useRunCodeModel()
+        mocks.flags.add('code-execution.files')
         mocks.runCodeRequestMode = 'ask'
 
         const fileId = encodePublicId(41)
@@ -1520,6 +1521,41 @@ describe('tool approval continuation', () => {
         expect(record.summary).toBe('Crop the booklet pictures Files from '
           + 'earlier in this chat: booklet-page-2.jpg. 1 file was not found '
           + 'in this chat and will not be shared.')
+      })
+
+    it('says earlier files are not shared while Run code files are off',
+      async () => {
+        useRunCodeModel()
+        mocks.runCodeRequestMode = 'ask'
+
+        const fileId = encodePublicId(41)
+
+        mocks.fileRows = [{
+          id: fileId,
+          name: 'booklet-page-2.jpg',
+          storageKey: 'booklet-page-2.jpg',
+          type: 'image/jpeg',
+          size: 1000,
+          source: 'upload',
+          expiresAt: null,
+          originMessageId: 501,
+          externalSource: null,
+          googleDerivedAt: null,
+        }]
+
+        const paused = await pauseTurn({
+          servers: [linear],
+          steps: [toolCallChunks('call-run', REQUEST, {
+            reason: 'Crop the booklet pictures',
+            fileIds: [fileId],
+          })],
+        })
+        const record = JSON.parse(
+          mocks.kv.get(`tool-approval:${paused.approvalIds[0]}`) ?? '{}',
+        )
+
+        expect(record.summary).toBe('Crop the booklet pictures Files from '
+          + 'earlier in this chat are not shared with this model.')
       })
 
     it('turns nothing on when Run code left the user before the approval',

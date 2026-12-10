@@ -301,6 +301,60 @@ export function selectCodeExecutionInputs(
   return selected
 }
 
+/**
+ * Whether files from earlier in the chat can reach the sandbox once Run code
+ * turns on (BES-560): only direct Anthropic and OpenAI upload input files,
+ * and only while Run code files are on. Gemini takes input inline and gets
+ * none of them.
+ */
+export function canRunCodeTakeEarlierFiles(input: {
+  gatewayId: unknown
+  providerId: unknown
+  isFilesFeatureActive: boolean
+}): boolean {
+  return input.isFilesFeatureActive
+    && isProviderRoutedDirectly(input.gatewayId, input.providerId)
+    && (input.providerId === 'anthropic' || input.providerId === 'openai')
+}
+
+/**
+ * Splits earlier chat files into the ones that fit the sandbox caps after
+ * the current message's attachments (10 files, 20 MB, the current files
+ * first) and the ones left out, so the request result and the approval
+ * card name only what really reaches the sandbox.
+ */
+export async function fitEarlierRunCodeFiles(input: {
+  userId: number
+  newMessageParts: MessagePartLike[]
+  earlier: readonly ChatInputFile[]
+}): Promise<{ fitting: ChatInputFile[], leftOut: ChatInputFile[] }> {
+  if (input.earlier.length === 0) {
+    return { fitting: [], leftOut: [] }
+  }
+
+  const current = await selectCurrentMessageFiles(
+    input.newMessageParts,
+    input.userId,
+  )
+  const selectedKeys = new Set(
+    selectCodeExecutionInputs(current, input.earlier).map((file) => {
+      return file.storageKey
+    }),
+  )
+  const fitting: ChatInputFile[] = []
+  const leftOut: ChatInputFile[] = []
+
+  for (const file of input.earlier) {
+    if (selectedKeys.has(file.storageKey)) {
+      fitting.push(file)
+    } else {
+      leftOut.push(file)
+    }
+  }
+
+  return { fitting, leftOut }
+}
+
 async function readInputFiles(
   selected: readonly DescribedInputFile[],
   logger: LoggerLike,

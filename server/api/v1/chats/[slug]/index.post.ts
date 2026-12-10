@@ -601,6 +601,8 @@ import type { ToolApprovalClaimOwner } from '~~/server/utils/tool-approval/claim
 import { expireUnfinishedClaims } from '~~/server/utils/tool-approval/claims'
 import {
   appendAnthropicContainerUploads,
+  canRunCodeTakeEarlierFiles,
+  fitEarlierRunCodeFiles,
   resolveCodeExecutionGate,
   resolveCodeExecutionRatesFromConfig,
   startCodeExecutionSession,
@@ -1725,6 +1727,7 @@ export default defineEventHandler(async (event) => {
       'tool-approvals',
       'besidka-tools',
       'code-execution',
+      'code-execution.files',
       'google.drive',
       'google.byo',
       'google.gmail',
@@ -2716,6 +2719,31 @@ export default defineEventHandler(async (event) => {
   const isRunCodeRequestRegistered = isRunCodeRequestOffered
     || (toolApprovalsActive && resumeAnswersRunCodeRequest)
   let didRequestRunCode = false
+  const canRunCodeShareEarlierFiles = isRunCodeRequestRegistered
+    && canRunCodeTakeEarlierFiles({
+      gatewayId,
+      providerId: provider?.id,
+      isFilesFeatureActive: sendFeatures.isFeatureActive(
+        'code-execution.files',
+      ),
+    })
+
+  const runCodeCurrentParts = newMessage.parts
+
+  async function resolveFittingRunCodeFiles(fileIds: string[]) {
+    const resolved = await resolveRunCodeChatFiles(fileIds)
+    const fitted = await fitEarlierRunCodeFiles({
+      userId,
+      newMessageParts: runCodeCurrentParts,
+      earlier: resolved.files,
+    })
+
+    return {
+      names: fitted.fitting.map(file => file.name),
+      leftOutNames: fitted.leftOut.map(file => file.name),
+      notFoundIds: resolved.notFoundIds,
+    }
+  }
 
   if (isRunCodeRequestRegistered) {
     parsedTools = {
@@ -2734,14 +2762,17 @@ export default defineEventHandler(async (event) => {
               didRequestRunCode = true
             }
           },
-          resolveFiles: async (fileIds) => {
-            const resolved = await resolveRunCodeChatFiles(fileIds)
+          resolveFiles: canRunCodeShareEarlierFiles
+            ? async (fileIds) => {
+              const resolved = await resolveFittingRunCodeFiles(fileIds)
 
-            return {
-              names: resolved.files.map(file => file.name),
-              notFoundIds: resolved.notFoundIds,
+              return {
+                names: resolved.names,
+                notFoundIds: resolved.notFoundIds,
+                leftOutNames: resolved.leftOutNames,
+              }
             }
-          },
+            : undefined,
         }),
       },
     }
@@ -3098,14 +3129,17 @@ export default defineEventHandler(async (event) => {
                 mode: runCodeRequestMode ?? 'ask',
                 providerId: provider?.id,
                 publicConfig: useRuntimeConfig().public,
-                resolveFileNames: async (fileIds) => {
-                  const resolved = await resolveRunCodeChatFiles(fileIds)
+                resolveFileNames: canRunCodeShareEarlierFiles
+                  ? async (fileIds) => {
+                    const resolved = await resolveFittingRunCodeFiles(fileIds)
 
-                  return {
-                    names: resolved.files.map(file => file.name),
-                    notFound: resolved.notFoundIds.length,
+                    return {
+                      names: resolved.names,
+                      notFound: resolved.notFoundIds.length,
+                      leftOut: resolved.leftOutNames.length,
+                    }
                   }
-                },
+                  : undefined,
               }),
             ] as const]
             : []),

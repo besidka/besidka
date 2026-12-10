@@ -125,6 +125,10 @@ which is why its Auto mode can guess up front.
   approval resume or a later round, so a model that finds it needs code after
   a connector result in round 2 cannot ask. This also keeps it clear of the
   10-round limit.
+- Earlier files named by `fileIds` go only into the Run code round that the
+  request opened. A later round of the same message (the tool budget's
+  `{ continue }`) uploads only the current message's attachments again, so
+  code in that round cannot read the earlier files a second time.
 
 ## Send path
 
@@ -381,8 +385,20 @@ model had to ask "send the photos again".
   that is both is sent once.
 - The request's own result lists the names that will reach the sandbox and the
   ids that will not, so the model does not claim it used a missing file.
-- Only Anthropic and OpenAI get the uploads. Gemini takes input inline and gets
-  only the current message's attachments, as before.
+- Only direct Anthropic and OpenAI with the `code-execution.files` flag on
+  get the uploads (`canRunCodeTakeEarlierFiles`). Everywhere else (Gemini,
+  which takes input inline, a gateway, or the flag off) the request does not
+  look the ids up at all: its result carries an empty `sandboxFiles` and
+  `earlierFilesNote` (earlier files do not reach the sandbox with this model
+  or while Run code files are off; work only with the current message's
+  files), and the approval card says "Files from earlier
+  in this chat are not shared with this model.", so neither the model nor the
+  user is told that files will reach the sandbox.
+- The names in the request's result and on the card are fitted to the same
+  caps the continuation uses (`fitEarlierRunCodeFiles`, over
+  `selectCurrentMessageFiles` and `selectCodeExecutionInputs`): a file that
+  does not fit beside the current attachments is listed in `leftOut` with
+  `leftOutNote`, and the card says how many will not be shared.
 
 ### Saving files inside the reply (`save_run_code_files`, BES-560)
 

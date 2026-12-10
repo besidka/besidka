@@ -66,6 +66,16 @@ export const RUN_CODE_REQUEST_NOT_FOUND_TEXT = 'These file_ids are not '
   + 'files of this chat, so they do not reach the sandbox. Do not say you '
   + 'used them.'
 
+export const RUN_CODE_REQUEST_NO_EARLIER_FILES_TEXT = 'Files from earlier '
+  + 'in this chat do not reach the sandbox with this model or while Run code '
+  + 'files are off. Work only with the files of the current message, and do '
+  + 'not say you used the others.'
+
+export const RUN_CODE_REQUEST_LEFT_OUT_TEXT = 'These files do not fit the '
+  + 'sandbox limit of 10 files and 20 MB after the current message\'s '
+  + 'attachments, so they do not reach the sandbox. Do not say you used '
+  + 'them; ask the user to send fewer files if they are needed.'
+
 export const RUN_CODE_REQUEST_PENDING_TEXT = 'Run code turns on now. Stop '
   + 'here; the reply continues with Run code in a moment.'
 
@@ -142,6 +152,7 @@ export function createRunCodeRequestTool(input: {
   resolveFiles?: (fileIds: string[]) => Promise<{
     names: string[]
     notFoundIds: string[]
+    leftOutNames?: string[]
   }>
 }): ToolSet {
   return {
@@ -163,11 +174,21 @@ export function createRunCodeRequestTool(input: {
           : RUN_CODE_REQUEST_PENDING_TEXT
         const fileIds = readRunCodeRequestCallFileIds(callInput)
 
-        if (fileIds.length === 0 || !input.resolveFiles) {
+        if (fileIds.length === 0) {
           return { status: 'on', message }
         }
 
+        if (!input.resolveFiles) {
+          return {
+            status: 'on',
+            message,
+            sandboxFiles: [],
+            earlierFilesNote: RUN_CODE_REQUEST_NO_EARLIER_FILES_TEXT,
+          }
+        }
+
         const resolved = await input.resolveFiles(fileIds)
+        const leftOutNames = resolved.leftOutNames ?? []
 
         return {
           status: 'on',
@@ -177,6 +198,12 @@ export function createRunCodeRequestTool(input: {
             ? {
               notFound: resolved.notFoundIds,
               notFoundNote: RUN_CODE_REQUEST_NOT_FOUND_TEXT,
+            }
+            : {}),
+          ...(leftOutNames.length > 0
+            ? {
+              leftOut: leftOutNames,
+              leftOutNote: RUN_CODE_REQUEST_LEFT_OUT_TEXT,
             }
             : {}),
         }
@@ -221,8 +248,17 @@ export function describeRunCodeRequestFiles(input: {
   reason: string
   names: readonly string[]
   notFound: number
+  leftOut?: number
+  unavailable?: boolean
 }): string {
   const lines = [input.reason || RUN_CODE_REQUEST_FALLBACK_SUMMARY]
+
+  if (input.unavailable) {
+    lines.push('Files from earlier in this chat are not shared with this '
+      + 'model.')
+
+    return lines.join(' ')
+  }
 
   if (input.names.length > 0) {
     lines.push(`Files from earlier in this chat: ${input.names.join(', ')}.`)
@@ -235,6 +271,16 @@ export function describeRunCodeRequestFiles(input: {
         + 'not be shared.')
   }
 
+  const leftOut = input.leftOut ?? 0
+
+  if (leftOut > 0) {
+    lines.push(leftOut === 1
+      ? '1 file does not fit the 10 files and 20 MB limit and will not be '
+      + 'shared.'
+      : `${leftOut} files do not fit the 10 files and 20 MB limit and will `
+        + 'not be shared.')
+  }
+
   return lines.join(' ')
 }
 
@@ -243,8 +289,9 @@ export function describeRunCodeRequestFiles(input: {
  * model's reason as the summary line, and the provider's cost note as the
  * preview, so the card says what turning it on costs before the user
  * answers. It replaces the first-use confirmation of the composer toggle.
- * With `resolveFileNames`, a call that names earlier files gets their
- * names on the card (BES-560).
+ * A call that names earlier files gets their names on the card through
+ * `resolveFileNames` (BES-560); without it (Gemini, or Run code files off)
+ * the card says that earlier files are not shared.
  */
 export function buildRunCodeRequestApprovalEntry(input: {
   mode: ToolPermissionMode
@@ -252,7 +299,7 @@ export function buildRunCodeRequestApprovalEntry(input: {
   publicConfig: Record<string, unknown>
   resolveFileNames?: (
     fileIds: string[],
-  ) => Promise<{ names: string[], notFound: number }>
+  ) => Promise<{ names: string[], notFound: number, leftOut?: number }>
 }): SendToolEntry {
   const entry = buildNativeApprovalEntry(RUN_CODE_REQUEST_TOOL_NAME)
   const note = getCodeExecutionNote(input.providerId, input.publicConfig)
@@ -264,25 +311,31 @@ export function buildRunCodeRequestApprovalEntry(input: {
     summarize: (callInput) => {
       return readReason(callInput) || entry.summary
     },
-    ...(resolveFileNames
-      ? {
-        describe: async (callInput: unknown) => {
-          const fileIds = readRunCodeRequestCallFileIds(callInput)
+    describe: async (callInput: unknown) => {
+      const fileIds = readRunCodeRequestCallFileIds(callInput)
 
-          if (fileIds.length === 0) {
-            return null
-          }
-
-          const resolved = await resolveFileNames(fileIds)
-
-          return describeRunCodeRequestFiles({
-            reason: readReason(callInput),
-            names: resolved.names,
-            notFound: resolved.notFound,
-          })
-        },
+      if (fileIds.length === 0) {
+        return null
       }
-      : {}),
+
+      if (!resolveFileNames) {
+        return describeRunCodeRequestFiles({
+          reason: readReason(callInput),
+          names: [],
+          notFound: 0,
+          unavailable: true,
+        })
+      }
+
+      const resolved = await resolveFileNames(fileIds)
+
+      return describeRunCodeRequestFiles({
+        reason: readReason(callInput),
+        names: resolved.names,
+        notFound: resolved.notFound,
+        leftOut: resolved.leftOut,
+      })
+    },
     preview: () => note.slice(0, TOOL_APPROVAL_PREVIEW_MAX_LENGTH),
   }
 }
