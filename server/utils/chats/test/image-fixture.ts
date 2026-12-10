@@ -126,15 +126,15 @@ export const TEST_RUN_CODE_IMAGES_COUNT: number = 6
 export const TEST_RUN_CODE_IMAGES_REPLY: string
   = 'I cut the booklet into six step images with Run code.'
 
+const TEST_RUN_CODE_IMAGES_LONG_NAME
+  = 'step-6-assembled-booklet-cover-with-every-fold-and-the-final-trim-marks.png'
+
 /**
  * A reply in which Run code saved several images: plain generated `file`
  * parts after the text, the shape persistence stores (BES-564). Every part
  * points at the fixture image under its own storage key, so `/files` serves
  * it in dev and CI and the carousel has distinct slides.
  */
-const TEST_RUN_CODE_IMAGES_LONG_NAME
-  = 'step-6-assembled-booklet-cover-with-every-fold-and-the-final-trim-marks.png'
-
 export function buildTestRunCodeImageParts(
   idSeed: string,
 ): Array<TextUIPart | FileUIPart> {
