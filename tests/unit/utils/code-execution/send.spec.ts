@@ -422,6 +422,69 @@ describe('startCodeExecutionSession', () => {
     expect(fetcher.mock.calls.at(-1)?.[1]).toMatchObject({ method: 'DELETE' })
   })
 
+  it('says whether the sandbox got one of the user\'s images', async () => {
+    const { startCodeExecutionSession } = await loadSend()
+    const imageParts = [
+      { type: 'text' },
+      {
+        type: 'file',
+        url: '/files/key2.png',
+        filename: 'photo.png',
+        mediaType: 'image/png',
+      },
+    ]
+    const fetcher = vi.fn(async () => {
+      return new Response(JSON.stringify({ id: 'file_up' }), { status: 200 })
+    })
+
+    mocks.getOwnedFiles.mockResolvedValue(
+      new Map([['key2.png', { id: 'f2', storageKey: 'key2.png', size: 4 }]]),
+    )
+
+    const withImage = await startCodeExecutionSession({
+      userId: 3,
+      provider: 'anthropic',
+      filesActive: true,
+      newMessageParts: imageParts,
+      logger,
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+    const gemini = await startCodeExecutionSession({
+      userId: 3,
+      provider: 'google',
+      filesActive: true,
+      newMessageParts: imageParts,
+      logger,
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+    const filesOff = await startCodeExecutionSession({
+      userId: 3,
+      provider: 'google',
+      filesActive: false,
+      newMessageParts: imageParts,
+      logger,
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+
+    mocks.getOwnedFiles.mockResolvedValue(
+      new Map([['key1.csv', { id: 'f1', storageKey: 'key1.csv', size: 4 }]]),
+    )
+
+    const withCsv = await startCodeExecutionSession({
+      userId: 3,
+      provider: 'anthropic',
+      filesActive: true,
+      newMessageParts: fileParts,
+      logger,
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+
+    expect(withImage.receivedUserImages).toBe(true)
+    expect(gemini.receivedUserImages).toBe(true)
+    expect(filesOff.receivedUserImages).toBe(false)
+    expect(withCsv.receivedUserImages).toBe(false)
+  })
+
   it('uploads nothing for Gemini or without code-execution.files', async () => {
     const { startCodeExecutionSession } = await loadSend()
     const fetcher = vi.fn()

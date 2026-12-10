@@ -45,6 +45,7 @@ export interface CreateCodeExecutionStreamInput {
   persistFiles?: typeof persistContainerFiles
   fetcher?: typeof fetch
   isGoogleDerived?: () => boolean
+  editedFromUserImages?: boolean
 }
 
 export interface CodeExecutionStream {
@@ -129,6 +130,7 @@ export function createCodeExecutionStream(
         logger: input.logger,
         fetcher: input.fetcher,
         googleDerived: input.isGoogleDerived?.() === true,
+        editedFromUserImages: input.editedFromUserImages === true,
       })
     } catch (exception) {
       input.logger.set({

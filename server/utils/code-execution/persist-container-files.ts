@@ -14,7 +14,10 @@ import {
   CODE_EXECUTION_EXTRA_DOCUMENT_FILES,
   CODE_EXECUTION_MAX_FILE_BYTES,
 } from '#shared/utils/code-execution'
-import { markUrlAsGeneratedFile } from '#shared/utils/files'
+import {
+  markUrlAsEditedFile,
+  markUrlAsGeneratedFile,
+} from '#shared/utils/files'
 import {
   downloadContainerFile,
   readContainerFileName,
@@ -28,6 +31,12 @@ import {
 import { markAiGeneratedImage } from '~~/server/utils/ai/image-provenance'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { persistFile } from '~~/server/utils/files/persist-file'
+
+function markGeneratedUrl(url: string, isEdited: boolean): string {
+  const generatedUrl = markUrlAsGeneratedFile(url)
+
+  return isEdited ? markUrlAsEditedFile(generatedUrl) : generatedUrl
+}
 
 export interface SavedContainerFile {
   fileId: string
@@ -55,6 +64,12 @@ export interface PersistContainerFilesInput {
   logger: LoggerLike
   fetcher?: typeof fetch
   googleDerived?: boolean
+  /**
+   * The sandbox got the user's own images: saved images are marked as
+   * edited with AI (`compositeWithTrainedAlgorithmicMedia` and the
+   * `edited=1` URL flag behind the "Edited with AI" badge), BES-577.
+   */
+  editedFromUserImages?: boolean
 }
 
 export interface PersistContainerFilesResult {
@@ -255,6 +270,7 @@ export async function persistContainerFiles(
           data: download.bytes,
           mediaType: type.mediaType as 'image/png' | 'image/jpeg' | 'image/webp',
           model: input.modelId,
+          isEdit: input.editedFromUserImages === true,
           maxBytes: CODE_EXECUTION_MAX_FILE_BYTES,
         }).data
       }
@@ -303,7 +319,10 @@ export async function persistContainerFiles(
         savedBytes += download.bytes.byteLength
         result.saved.push({
           fileId: persisted.id,
-          url: markUrlAsGeneratedFile(`/files/${persisted.storageKey}`),
+          url: markGeneratedUrl(
+            `/files/${persisted.storageKey}`,
+            type.kind === 'image' && input.editedFromUserImages === true,
+          ),
           filename,
           mediaType: type.mediaType,
           bytes: persisted.size,

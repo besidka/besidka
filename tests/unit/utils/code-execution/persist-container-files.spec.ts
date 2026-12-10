@@ -53,6 +53,7 @@ async function run(options: {
   files: FetchedFiles
   remainingFileSlots?: number
   googleDerived?: boolean
+  editedFromUserImages?: boolean
 }) {
   const { persistContainerFiles } = await import(
     '~~/server/utils/code-execution/persist-container-files'
@@ -68,6 +69,7 @@ async function run(options: {
     apiKey: 'user-key',
     remainingFileSlots: options.remainingFileSlots ?? 10,
     googleDerived: options.googleDerived,
+    editedFromUserImages: options.editedFromUserImages,
     tracker,
     logger: { set: vi.fn() },
     fetcher: createFetcher(options.files) as unknown as typeof fetch,
@@ -116,6 +118,21 @@ describe('persistContainerFiles', () => {
     expect(mocks.persistFile).toHaveBeenCalledWith(expect.objectContaining({
       googleDerivedAt: null,
     }))
+  })
+
+  it('marks images as edited with AI when the sandbox got the user\'s images', async () => {
+    const { result } = await run({
+      files: {
+        file_1: { name: 'crop.png', bytes: png },
+        file_2: { name: 'report.pdf', bytes: pdf },
+      },
+      editedFromUserImages: true,
+    })
+
+    expect(result.saved.map(file => file.url)).toEqual([
+      '/files/key-report.pdf?generated=1',
+      '/files/key-crop.png?generated=1&edited=1',
+    ])
   })
 
   it('marks a file saved in a send that holds Google data', async () => {

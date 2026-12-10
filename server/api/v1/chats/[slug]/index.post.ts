@@ -4268,6 +4268,7 @@ export default defineEventHandler(async (event) => {
             tracker: codeExecutionSession.tracker,
             rates: resolveCodeExecutionRatesFromConfig(),
             isGoogleDerived: isGoogleDerivedSend,
+            editedFromUserImages: codeExecutionSession.receivedUserImages,
             logger: aiLogger,
           })
           : undefined

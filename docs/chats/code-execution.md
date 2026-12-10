@@ -322,6 +322,20 @@ but cannot be stamped is stored unchanged and counted as
 file with `originProvider` and `originModel`, so it carries the AI badge, and
 its URL is marked generated.
 
+When the sandbox got one of the user's own images in that send
+(`CodeExecutionSession.receivedUserImages`: an image uploaded to the
+Anthropic or OpenAI container, or an image part of the new message on
+Gemini), the images it saves are marked as edited, not generated (BES-577,
+owner decision of 2026-12-11). The IPTC tag says
+`compositeWithTrainedAlgorithmicMedia`, the URL gets `edited=1` next to
+`generated=1`, and the chat card and the full-size view say "Edited with AI"
+instead of "AI-generated" (`getAiImageBadge`). Branch and share URL rewrites
+keep the flag. Documents and other files keep the plain generated mark. The
+rule is per send, not per file: a send that got one photo marks every image
+it saves as edited, because Besidka cannot tell which output came from
+which input. Earlier chat files handed to the sandbox (BES-560) must set the
+same flag.
+
 A PDF or Office file from Run code is a plain `file` part with no
 `documents` row. Its card in the reply opens a preview in the side panel
 (PDF: the file itself in a frame, always offered; Word, Excel and
