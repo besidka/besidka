@@ -4,6 +4,7 @@ export const CODE_EXECUTION_TOOL_NAME = 'code_execution'
 export const CODE_EXECUTION_PART_TYPE = 'tool-code_execution'
 export const CODE_EXECUTION_DENIED_REASON = 'The run was not approved'
 export const CODE_EXECUTION_FILES_PART_TYPE = 'data-code-execution-files'
+export const CODE_EXECUTION_SAVING_PART_TYPE = 'data-code-execution-saving'
 
 export const CODE_EXECUTION_PROVIDERS = [
   'anthropic',
@@ -60,6 +61,27 @@ export interface DataCodeExecutionFilesPart {
     savedCount: number
     skipped: CodeExecutionSkippedFile[]
   }
+}
+
+/**
+ * Streamed while the files of a Run code step are being saved (BES-567), so
+ * the reply shows that more is coming after its text. The stream sends it
+ * with `count` set to the files being saved, then again with the same `id`
+ * and `count: 0` once they are saved; it is never persisted.
+ */
+export interface DataCodeExecutionSavingPart {
+  type: typeof CODE_EXECUTION_SAVING_PART_TYPE
+  id?: string
+  data: { count: number }
+}
+
+export function isDataCodeExecutionSavingPart(
+  part: unknown,
+): part is DataCodeExecutionSavingPart {
+  const record = part as { type?: unknown, data?: { count?: unknown } }
+
+  return record?.type === CODE_EXECUTION_SAVING_PART_TYPE
+    && typeof record.data?.count === 'number'
 }
 
 export interface CodeExecutionView {

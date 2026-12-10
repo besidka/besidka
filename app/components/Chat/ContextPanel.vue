@@ -370,7 +370,10 @@
 
 <script setup lang="ts">
 import { parseError } from 'evlog'
-import { LazyChatDocumentPreview } from '#components'
+import {
+  LazyChatDocumentPreview,
+  LazyChatOfficeOutputFilePreview,
+} from '#components'
 import type {
   ChatContextChat,
   ChatContextItem,
@@ -381,6 +384,7 @@ import { isDocumentFormat } from '#shared/utils/documents'
 import { readGoogleFileToolCallId } from '#shared/utils/google-created-file'
 import { formatMessageCost } from '#shared/utils/message-format'
 import { toSafeLocalUrl } from '~/utils/chat-context'
+import { getSafeFileLinks } from '~/utils/files'
 
 interface ContextGroup {
   id: 'outputs' | 'inputs' | 'used'
@@ -669,6 +673,37 @@ function openDocumentItem(item: ChatContextItem): boolean {
   return true
 }
 
+/**
+ * Opens a file an assistant message saved without a `documents` row, such as
+ * a Run code PDF (BES-568), in the same preview its card in the chat opens.
+ */
+function openGeneratedFileItem(item: ChatContextItem): boolean {
+  const { url, documentFormat } = item.meta ?? {}
+  const links = url ? getSafeFileLinks(url) : null
+
+  if (!links || !isDocumentFormat(documentFormat)) {
+    return false
+  }
+
+  pushSidePanelView({
+    viewKey: `office-output:${links.storageKey}`,
+    title: item.title,
+    mode: 'detail',
+    component: LazyChatOfficeOutputFilePreview,
+    props: {
+      file: {
+        partIndex: 0,
+        anchorId: '',
+        filename: item.title,
+        format: documentFormat,
+        links,
+      },
+    },
+  })
+
+  return true
+}
+
 function openGoogleFileItem(item: ChatContextItem): boolean {
   const toolCallId = readGoogleFileToolCallId(item.id)
 
@@ -677,6 +712,10 @@ function openGoogleFileItem(item: ChatContextItem): boolean {
 
 async function onItemClick(item: ChatContextItem) {
   if (item.kind === 'document' && openDocumentItem(item)) {
+    return
+  }
+
+  if (item.kind === 'document' && openGeneratedFileItem(item)) {
     return
   }
 

@@ -206,6 +206,13 @@
             v-if="m.role === 'assistant'"
             :message="m"
           />
+          <ChatCodeExecutionSavingFiles
+            v-if="m.role === 'assistant'
+              && isLastAssistantMessage(messageIndex)
+              && ['submitted', 'streaming'].includes(chatSdk.status)
+            "
+            :message="m"
+          />
           <ChatCodeExecutionSkippedFiles
             v-if="m.role === 'assistant'"
             :message="m"

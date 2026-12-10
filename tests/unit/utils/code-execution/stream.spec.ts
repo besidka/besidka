@@ -153,8 +153,29 @@ describe('createCodeExecutionStream', () => {
     })
     expect(codeExecution.getSavedFileIds()).toEqual(['file-row-1'])
 
+    const savingChunks = byType(output, 'data-code-execution-saving')
+
+    expect(savingChunks).toEqual([
+      {
+        type: 'data-code-execution-saving',
+        id: 'code-execution-saving-1',
+        data: { count: 2 },
+      },
+      {
+        type: 'data-code-execution-saving',
+        id: 'code-execution-saving-1',
+        data: { count: 0 },
+      },
+    ])
+
     const finishIndex = output.findIndex(chunk => chunk.type === 'finish')
     const fileIndex = output.findIndex(chunk => chunk.type === 'file')
+    const savingStartIndex = output.indexOf(savingChunks[0]!)
+    const savingEndIndex = output.indexOf(savingChunks[1]!)
+
+    expect(savingStartIndex).toBeLessThan(fileIndex)
+    expect(savingEndIndex).toBeGreaterThan(fileIndex)
+    expect(savingEndIndex).toBeLessThan(finishIndex)
 
     expect(fileIndex).toBeLessThan(finishIndex)
     expect(fetcher).toHaveBeenCalledTimes(2)
@@ -257,6 +278,7 @@ describe('createCodeExecutionStream', () => {
 
     expect(persistFiles).not.toHaveBeenCalled()
     expect(byType(output, 'file')).toHaveLength(0)
+    expect(byType(output, 'data-code-execution-saving')).toHaveLength(0)
     expect(fetcher.mock.calls.map(call => call[0])).toEqual([
       'https://api.anthropic.com/v1/files/file_chart',
       'https://api.anthropic.com/v1/files/file_archive',

@@ -1527,6 +1527,49 @@ describe('Chat/ContextPanel', () => {
 
         expect(useSidePanel().viewKey.value).toBe('chat-context')
       })
+
+    it('opens a Run code PDF in the file preview by its url (BES-568)',
+      async () => {
+        useSidePanel().open({
+          viewKey: 'chat-context',
+          title: 'Chat',
+          mode: 'context',
+        })
+        data.value = ownedData({
+          outputs: [item({
+            id: 'file:/files/k-guide.pdf',
+            sectionId: 'generated-files',
+            kind: 'document',
+            title: 'guide.pdf',
+            meta: {
+              url: '/files/k-guide.pdf',
+              downloadUrl: '/files/k-guide.pdf',
+              mediaType: 'application/pdf',
+              documentFormat: 'pdf',
+            },
+          })],
+        })
+
+        const wrapper = await mountPanel()
+
+        await wrapper.get(testId('chat-context-item-document'))
+          .trigger('click')
+
+        const view = useSidePanel().currentView.value
+
+        expect(useSidePanel().stack.value.map(entry => entry.viewKey))
+          .toEqual(['chat-context', 'office-output:k-guide.pdf'])
+        expect(view?.props).toMatchObject({
+          file: {
+            filename: 'guide.pdf',
+            format: 'pdf',
+            links: {
+              storageKey: 'k-guide.pdf',
+              openUrl: '/files/k-guide.pdf',
+            },
+          },
+        })
+      })
   })
 
   describe('google files', () => {

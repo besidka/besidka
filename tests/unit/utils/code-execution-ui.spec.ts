@@ -4,6 +4,7 @@ import {
   CODE_EXECUTION_STREAM_TRUNCATED_NOTICE,
   getCodeExecutionLanguageLabel,
   getCodeExecutionNote,
+  getCodeExecutionSavingCount,
   getCodeExecutionSkippedFiles,
   formatCodeExecutionStepReason,
   getCodeExecutionStepReason,
@@ -129,6 +130,35 @@ describe('code execution step state', () => {
     expect(formatCodeExecutionStepReason('Container expired.'))
       .toBe('Container expired.')
     expect(formatCodeExecutionStepReason('Quota hit!')).toBe('Quota hit!')
+  })
+})
+
+describe('getCodeExecutionSavingCount (BES-567)', () => {
+  it('sums the files every step is still saving', () => {
+    expect(getCodeExecutionSavingCount([
+      { type: 'text', text: 'a' },
+      {
+        type: 'data-code-execution-saving',
+        id: 'code-execution-saving-1',
+        data: { count: 3 },
+      },
+      {
+        type: 'data-code-execution-saving',
+        id: 'code-execution-saving-2',
+        data: { count: 2 },
+      },
+    ])).toBe(5)
+  })
+
+  it('is zero once every step has saved its files', () => {
+    expect(getCodeExecutionSavingCount([
+      {
+        type: 'data-code-execution-saving',
+        id: 'code-execution-saving-1',
+        data: { count: 0 },
+      },
+    ])).toBe(0)
+    expect(getCodeExecutionSavingCount([])).toBe(0)
   })
 })
 

@@ -3,6 +3,7 @@ import {
   CODE_EXECUTION_CODE_MAX_BYTES,
   CODE_EXECUTION_STREAM_MAX_BYTES,
   isDataCodeExecutionFilesPart,
+  isDataCodeExecutionSavingPart,
 } from '#shared/utils/code-execution'
 import type {
   CodeExecutionLanguage,
@@ -50,6 +51,21 @@ export function getCodeExecutionSkippedFiles(
   return parts.flatMap((part) => {
     return isDataCodeExecutionFilesPart(part) ? part.data.skipped : []
   })
+}
+
+/**
+ * How many Run code files the reply is still saving (BES-567): the sum of
+ * the streamed "saving" markers, each set back to 0 once its step's files
+ * are saved.
+ */
+export function getCodeExecutionSavingCount(
+  parts: readonly unknown[],
+): number {
+  return parts.reduce<number>((total, part) => {
+    return isDataCodeExecutionSavingPart(part)
+      ? total + Math.max(0, part.data.count)
+      : total
+  }, 0)
 }
 
 function hasFailingReturnCode(view: CodeExecutionView): boolean {

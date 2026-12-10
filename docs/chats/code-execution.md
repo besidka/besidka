@@ -150,6 +150,14 @@ The stream transform sits between the AI SDK UI stream and its two readers
   `container_file_citation` source chunks), downloaded at the end of each step
   with the user's key, and announced as ordinary `file` chunks plus one
   `data-code-execution-files` chunk for the skipped ones;
+- while a step stores its files, the stream carries a
+  `data-code-execution-saving` part (one `id` per step, `{ count }` with the
+  number of files, then `{ count: 0 }` once they are stored, before the
+  skipped notice). The chat page shows `Chat/CodeExecution/SavingFiles.vue`
+  ("Saving N files from Run code", a card shaped like the file cards) for
+  the last reply while it streams, so a reply whose text is done does not
+  look finished while its files are still on the way (BES-567). The part is
+  never stored: `finalizeCodeExecutionParts` drops it;
 - `finalizeCodeExecutionParts` runs again on the finished message before the
   insert, as a safety net.
 
@@ -280,6 +288,14 @@ but cannot be stamped is stored unchanged and counted as
 `provenanceMissing` in the wide event. Every file is a private `assistant`
 file with `originProvider` and `originModel`, so it carries the AI badge, and
 its URL is marked generated.
+
+A PDF or Office file from Run code is a plain `file` part with no
+`documents` row. Its card in the reply opens a preview in the side panel
+(PDF: the file itself in a frame, always offered; Word, Excel and
+PowerPoint: the text read from it), and the chat context panel lists it
+under Outputs through the `generated-files` section, which opens the same
+preview (BES-568). It is not on the Documents page, which lists only
+`create_document` documents.
 
 Anthropic's container files are only returned from the top level of
 `$OUTPUT_DIR`; OpenAI's come from the container the code ran in. The system
