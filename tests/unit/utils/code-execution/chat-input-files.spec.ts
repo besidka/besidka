@@ -4,6 +4,7 @@ import {
   collectChatFileStorageKeys,
   readRunCodeRequestFileIds,
   resolveChatInputFiles,
+  resolveRecentChatInputFiles,
 } from '~~/server/utils/code-execution/chat-input-files'
 
 const USER_ID = 7
@@ -190,5 +191,75 @@ describe('resolveChatInputFiles', () => {
       files: [],
       notFoundIds: ['../etc/passwd', ''],
     })
+  })
+})
+
+describe('resolveRecentChatInputFiles', () => {
+  it('lists what the user attached first, then what replies made, newest '
+    + 'first', async () => {
+    const oldPhoto = createRow(1)
+    const newPhoto = createRow(2)
+    const chart = createRow(3, {
+      source: 'assistant',
+      storageKey: 'chart-3.png',
+    })
+    const pdf = createRow(4, {
+      source: 'assistant',
+      storageKey: 'doc-4.pdf',
+      originMessageId: 13,
+    })
+    const files = await resolveRecentChatInputFiles({
+      db: createDb([pdf, chart, oldPhoto, newPhoto]),
+      userId: USER_ID,
+      messages: [
+        { id: 10, role: 'user', parts: [filePart(oldPhoto.storageKey)] },
+        { id: 11, role: 'assistant', parts: [filePart(chart.storageKey)] },
+        { id: 12, role: 'user', parts: [filePart(newPhoto.storageKey)] },
+        { id: 13, role: 'assistant', parts: [] },
+        { id: -1, role: 'user', parts: [{ type: 'text', text: 'Crop' }] },
+      ],
+    })
+
+    expect(files.map(file => file.storageKey)).toEqual([
+      newPhoto.storageKey,
+      oldPhoto.storageKey,
+      pdf.storageKey,
+      chart.storageKey,
+    ])
+  })
+
+  it('leaves out connector images, Google content and expired files',
+    async () => {
+      const kept = createRow(1)
+      const connector = createRow(2, { source: 'connector' })
+      const google = createRow(3, { externalSource: 'google' })
+      const derived = createRow(4, { googleDerivedAt: new Date() })
+      const expired = createRow(5, { expiresAt: new Date(0) })
+      const rows = [kept, connector, google, derived, expired]
+      const files = await resolveRecentChatInputFiles({
+        db: createDb(rows),
+        userId: USER_ID,
+        messages: [{
+          id: 10,
+          role: 'user',
+          parts: rows.map(row => filePart(row.storageKey)),
+        }],
+      })
+
+      expect(files.map(file => file.id)).toEqual([kept.id])
+    })
+
+  it('asks nothing when the chat has no files or messages', async () => {
+    const db = {
+      select: () => {
+        throw new Error('no query expected')
+      },
+    } as unknown as Parameters<typeof resolveRecentChatInputFiles>[0]['db']
+
+    expect(await resolveRecentChatInputFiles({
+      db,
+      userId: USER_ID,
+      messages: [{ id: -1, role: 'user', parts: [] }],
+    })).toEqual([])
   })
 })

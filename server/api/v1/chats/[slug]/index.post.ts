@@ -620,6 +620,7 @@ import {
 import {
   readRunCodeRequestFileIds,
   resolveChatInputFiles,
+  resolveRecentChatInputFiles,
 } from '~~/server/utils/code-execution/chat-input-files'
 import {
   RUN_CODE_REQUEST_DEFAULT_MODE,
@@ -1217,6 +1218,26 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  const storedChatMessages = chat.messages
+
+  async function resolveRecentRunCodeFiles() {
+    try {
+      return await resolveRecentChatInputFiles({
+        db,
+        userId,
+        messages: storedChatMessages,
+      })
+    } catch (exception) {
+      logger.set({
+        attributes: {
+          codeExecutionEarlierFiles: { error: exceptionMessage(exception) },
+        },
+      })
+
+      return null
+    }
+  }
+
   async function resolveSendCodeExecutionGate(tools: Tools) {
     const resolvedCodeExecutionGate = await resolveCodeExecutionGate({
       event,
@@ -1802,13 +1823,25 @@ export default defineEventHandler(async (event) => {
         && codeExecutionGate.filesActive
         ? await resolveRunCodeChatFiles(runCodeRequestFileIds)
         : null
+      const recentRunCodeFiles = !earlierRunCodeFiles
+        && codeExecutionGate.filesActive
+        && canRunCodeTakeEarlierFiles({
+          gatewayId,
+          providerId: provider.id,
+          isFilesFeatureActive: true,
+        })
+        ? await resolveRecentRunCodeFiles()
+        : null
 
-      if (earlierRunCodeFiles) {
+      if (earlierRunCodeFiles || recentRunCodeFiles) {
         aiLogger.set({
           attributes: {
             codeExecutionEarlierFiles: {
+              source: earlierRunCodeFiles ? 'requested' : 'recent',
               requested: runCodeRequestFileIds.length,
-              found: earlierRunCodeFiles.files.length,
+              found: earlierRunCodeFiles?.files.length
+                ?? recentRunCodeFiles?.length
+                ?? 0,
             },
           },
         })
@@ -1819,7 +1852,7 @@ export default defineEventHandler(async (event) => {
         provider: provider.id as CodeExecutionSession['provider'],
         filesActive: codeExecutionGate.filesActive,
         newMessageParts: newMessage.parts,
-        earlierFiles: earlierRunCodeFiles?.files,
+        earlierFiles: earlierRunCodeFiles?.files ?? recentRunCodeFiles ?? [],
         logger: aiLogger,
       })
     }
@@ -3883,6 +3916,7 @@ export default defineEventHandler(async (event) => {
           const streamTimeout = resolveStreamTimeout({
             providerId: gatewayId ? undefined : telemetryProviderId,
             base: toolLoopOptions?.timeout,
+            isRunCodeOn: codeExecutionSession !== undefined,
           })
 
           result = streamText({

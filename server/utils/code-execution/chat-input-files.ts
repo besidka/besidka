@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, or } from 'drizzle-orm'
 import { CODE_EXECUTION_MAX_INPUT_FILES } from '#shared/utils/code-execution'
 import { RUN_CODE_REQUEST_TOOL_PART_TYPE } from '#shared/utils/run-code-request'
 import * as schema from '~~/server/db/schema'
@@ -10,8 +10,16 @@ type DbClient = ReturnType<typeof useDb>
 
 const SAFE_FILE_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 
+/**
+ * How many of the newest file parts and messages a send looks at for the
+ * files Run code gets when the user turned it on by hand. Keeps the lookup
+ * inside D1's bound parameter limit.
+ */
+export const RECENT_CHAT_FILE_CANDIDATES = 30
+
 export interface ChatMessageLike {
   id: string | number
+  role?: string
   parts: unknown
 }
 
@@ -137,6 +145,75 @@ export function collectChatFileStorageKeys(
   return storageKeys
 }
 
+const CHAT_INPUT_FILE_COLUMNS = {
+  id: schema.files.id,
+  name: schema.files.name,
+  storageKey: schema.files.storageKey,
+  type: schema.files.type,
+  size: schema.files.size,
+  source: schema.files.source,
+  expiresAt: schema.files.expiresAt,
+  originMessageId: schema.files.originMessageId,
+  externalSource: schema.files.externalSource,
+  googleDerivedAt: schema.files.googleDerivedAt,
+}
+
+interface ChatInputFileRow {
+  id: string
+  name: string
+  storageKey: string
+  type: string
+  size: number
+  source: string
+  expiresAt: Date | null
+  originMessageId: number | null
+  externalSource: string | null
+  googleDerivedAt: Date | null
+}
+
+/**
+ * Keeps the rows Run code may take: files of this chat (a `file` part of
+ * one of its messages points at the file, or one of its messages made it)
+ * that are not a connector image, a Google copy, a file with the derived
+ * mark or past their expiry.
+ */
+function filterChatInputFileRows(
+  rows: readonly ChatInputFileRow[],
+  messages: readonly ChatMessageLike[],
+  now: Date | undefined,
+): ChatInputFile[] {
+  const chatStorageKeys = collectChatFileStorageKeys(messages)
+  const chatMessageIds = new Set(messages.flatMap((message) => {
+    const rowId = toMessageRowId(message.id)
+
+    return rowId === null ? [] : [rowId]
+  }))
+  const nowMs = (now ?? new Date()).getTime()
+
+  return rows.flatMap((row) => {
+    const belongsToChat = chatStorageKeys.has(row.storageKey)
+      || (row.originMessageId !== null
+        && chatMessageIds.has(row.originMessageId))
+
+    if (
+      !belongsToChat
+      || row.source === 'connector'
+      || isGoogleContentFile(row)
+      || (row.expiresAt && row.expiresAt.getTime() <= nowMs)
+    ) {
+      return []
+    }
+
+    return [{
+      id: row.id,
+      name: row.name,
+      storageKey: row.storageKey,
+      mediaType: row.type,
+      size: row.size,
+    }]
+  })
+}
+
 /**
  * Looks up files a model asked to hand to Run code (BES-560). Only files of
  * `userId` that belong to this chat count: a `file` part of one of its
@@ -163,53 +240,16 @@ export async function resolveChatInputFiles(input: {
     return { files: [], notFoundIds: requestedIds }
   }
 
-  const rows = await input.db.select({
-    id: schema.files.id,
-    name: schema.files.name,
-    storageKey: schema.files.storageKey,
-    type: schema.files.type,
-    size: schema.files.size,
-    source: schema.files.source,
-    expiresAt: schema.files.expiresAt,
-    originMessageId: schema.files.originMessageId,
-    externalSource: schema.files.externalSource,
-    googleDerivedAt: schema.files.googleDerivedAt,
-  })
+  const rows = await input.db.select(CHAT_INPUT_FILE_COLUMNS)
     .from(schema.files)
     .where(and(
       eq(schema.files.userId, input.userId),
       inArray(schema.files.id, decodableIds),
     ))
-  const chatStorageKeys = collectChatFileStorageKeys(input.messages)
-  const chatMessageIds = new Set(input.messages.flatMap((message) => {
-    const rowId = toMessageRowId(message.id)
-
-    return rowId === null ? [] : [rowId]
-  }))
-  const now = (input.now ?? new Date()).getTime()
   const byId = new Map<string, ChatInputFile>()
 
-  for (const row of rows) {
-    const belongsToChat = chatStorageKeys.has(row.storageKey)
-      || (row.originMessageId !== null
-        && chatMessageIds.has(row.originMessageId))
-
-    if (
-      !belongsToChat
-      || row.source === 'connector'
-      || isGoogleContentFile(row)
-      || (row.expiresAt && row.expiresAt.getTime() <= now)
-    ) {
-      continue
-    }
-
-    byId.set(row.id, {
-      id: row.id,
-      name: row.name,
-      storageKey: row.storageKey,
-      mediaType: row.type,
-      size: row.size,
-    })
+  for (const file of filterChatInputFileRows(rows, input.messages, input.now)) {
+    byId.set(file.id, file)
   }
 
   return {
@@ -220,4 +260,107 @@ export async function resolveChatInputFiles(input: {
     }),
     notFoundIds: requestedIds.filter(fileId => !byId.has(fileId)),
   }
+}
+
+/**
+ * The files of this chat that Run code gets when the user turned it on by
+ * hand and no `request_run_code` call named any (BES-560): what the user
+ * attached, newest first, then the files the replies made (images, Run code
+ * outputs, documents), newest first. Only the newest
+ * `RECENT_CHAT_FILE_CANDIDATES` file parts and messages are looked at, and
+ * the same rules as `resolveChatInputFiles` keep out other users' files,
+ * connector images, Google content and expired files. The caller fits the
+ * list to the sandbox caps.
+ */
+export async function resolveRecentChatInputFiles(input: {
+  db: DbClient
+  userId: number
+  messages: readonly ChatMessageLike[]
+  now?: Date
+}): Promise<ChatInputFile[]> {
+  const rankByStorageKey = new Map<string, number>()
+  const rankByMessageRowId = new Map<number, number>()
+  let order = 0
+
+  for (const message of [...input.messages].reverse()) {
+    order += 1
+
+    const rowId = toMessageRowId(message.id)
+
+    if (
+      rowId !== null
+      && rowId > 0
+      && rankByMessageRowId.size < RECENT_CHAT_FILE_CANDIDATES
+    ) {
+      rankByMessageRowId.set(rowId, order)
+    }
+
+    if (!Array.isArray(message.parts)) {
+      continue
+    }
+
+    const isUserMessage = message.role === 'user'
+
+    for (const part of message.parts) {
+      const record = readRecord(part)
+
+      if (
+        record?.type !== 'file'
+        || typeof record.url !== 'string'
+        || rankByStorageKey.size >= RECENT_CHAT_FILE_CANDIDATES
+      ) {
+        continue
+      }
+
+      const storageKey = extractStorageKeyFromFileUrl(record.url)
+
+      if (storageKey && !rankByStorageKey.has(storageKey)) {
+        rankByStorageKey.set(
+          storageKey,
+          isUserMessage ? order : order + input.messages.length,
+        )
+      }
+    }
+  }
+
+  const storageKeys = [...rankByStorageKey.keys()]
+  const messageRowIds = [...rankByMessageRowId.keys()]
+
+  if (storageKeys.length === 0 && messageRowIds.length === 0) {
+    return []
+  }
+
+  const matchesChat = storageKeys.length > 0 && messageRowIds.length > 0
+    ? or(
+      inArray(schema.files.storageKey, storageKeys),
+      inArray(schema.files.originMessageId, messageRowIds),
+    )
+    : storageKeys.length > 0
+      ? inArray(schema.files.storageKey, storageKeys)
+      : inArray(schema.files.originMessageId, messageRowIds)
+  const rows = await input.db.select(CHAT_INPUT_FILE_COLUMNS)
+    .from(schema.files)
+    .where(and(eq(schema.files.userId, input.userId), matchesChat))
+  const files = filterChatInputFileRows(rows, input.messages, input.now)
+  const rankOf = (file: ChatInputFile, row: ChatInputFileRow | undefined) => {
+    const partRank = rankByStorageKey.get(file.storageKey)
+
+    if (partRank !== undefined) {
+      return partRank
+    }
+
+    const messageRank = row?.originMessageId === null || !row
+      ? undefined
+      : rankByMessageRowId.get(row.originMessageId)
+
+    return (messageRank ?? Number.MAX_SAFE_INTEGER) + input.messages.length
+  }
+  const rowsById = new Map(rows.map(row => [row.id, row]))
+
+  return files
+    .map((file) => {
+      return { file, rank: rankOf(file, rowsById.get(file.id)) }
+    })
+    .sort((first, second) => first.rank - second.rank)
+    .map(entry => entry.file)
 }

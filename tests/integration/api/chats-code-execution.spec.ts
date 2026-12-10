@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   chatGoogleDataAt: null as Date | null,
   sendGoogleContent: { holdsGoogleContent: false, newMessage: false },
   runCodeRequestMode: 'ask' as 'blocked' | 'ask' | 'allow',
+  fileRows: [] as Array<Record<string, unknown>>,
 }))
 
 function createMockUIMessageStream(messageId: string) {
@@ -225,6 +226,9 @@ function createDb() {
         keys: { findFirst: keysFindFirst },
         messages: { findFirst: vi.fn(async () => ({ usage: undefined })) },
       },
+      select: vi.fn(() => ({
+        from: () => ({ where: async () => mocks.fileRows }),
+      })),
       insert: vi.fn(() => ({ values: insertValues })),
       update: vi.fn(() => ({
         set: vi.fn(() => ({ where: vi.fn(async () => undefined) })),
@@ -313,6 +317,7 @@ describe('chat send pipeline: provider code execution', () => {
     mocks.deleteCalls = []
     mocks.uploadCalls = []
     mocks.chatMessages = []
+    mocks.fileRows = []
     mocks.chatGoogleDataAt = null
     mocks.sendGoogleContent = { holdsGoogleContent: false, newMessage: false }
     mocks.runCodeRequestMode = 'ask'
@@ -964,6 +969,48 @@ describe('chat send pipeline: provider code execution', () => {
       )
       expect(String(mocks.streamTextOptions[0]?.instructions)).toContain(
         'files of the chat are available inside the sandbox: data.csv',
+      )
+    })
+
+    it('hands Run code turned on by hand the files attached earlier in '
+      + 'the chat', async () => {
+      stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
+      mocks.chatMessages = [{
+        id: 20,
+        publicId: 'user-earlier',
+        role: 'user',
+        parts: [{
+          type: 'file',
+          mediaType: 'image/webp',
+          filename: 'photo.webp',
+          url: '/files/photo-key.webp',
+        }],
+        createdAt: new Date('2026-12-10T10:00:00Z'),
+      }, {
+        id: 21,
+        publicId: 'assistant-earlier',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'A red square.' }],
+        createdAt: new Date('2026-12-10T10:00:05Z'),
+      }]
+      mocks.fileRows = [{
+        id: 'file-photo',
+        name: 'photo.webp',
+        storageKey: 'photo-key.webp',
+        type: 'image/webp',
+        size: 2048,
+        source: 'upload',
+        expiresAt: null,
+        originMessageId: null,
+        externalSource: null,
+        googleDerivedAt: null,
+      }]
+
+      await runHandler(baseBody())
+
+      expect(mocks.uploadCalls).toEqual(['https://api.anthropic.com/v1/files'])
+      expect(String(mocks.streamTextOptions[0]?.instructions)).toContain(
+        'files of the chat are available inside the sandbox: photo.webp',
       )
     })
 

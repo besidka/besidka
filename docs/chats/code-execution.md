@@ -118,9 +118,6 @@ which is why its Auto mode can guess up front.
 
 ### Not in this version
 
-- When the user turns Run code on in the composer, only the attachments of
-  the current message go to the sandbox. Earlier files go only through
-  `request_run_code` and its `fileIds` (below).
 - The request is offered only on the first request of a message, never in an
   approval resume or a later round, so a model that finds it needs code after
   a connector result in round 2 cannot ask. This also keeps it clear of the
@@ -399,6 +396,17 @@ model had to ask "send the photos again".
   `selectCurrentMessageFiles` and `selectCodeExecutionInputs`): a file that
   does not fit beside the current attachments is listed in `leftOut` with
   `leftOutNote`, and the card says how many will not be shared.
+- Run code turned on by hand in the composer (no `request_run_code` call
+  named files) gets the recent files of the chat too
+  (`resolveRecentChatInputFiles`): what the user attached, newest first, then
+  what the replies made (images, Run code outputs, documents), newest first,
+  with the same scope rules, after the current attachments and within the
+  same caps. Only the newest 30 file parts and 30 messages are looked at
+  (`RECENT_CHAT_FILE_CANDIDATES`, inside D1's bound parameter limit). The
+  same applies to a Run code continuation whose request named no files. A
+  failed lookup is logged and the send goes on with the current attachments.
+  Before this the model saw the photo inline but the sandbox had no copy, and
+  it asked the user to send it again (preview check, 2026-12-10).
 
 ### Saving files inside the reply (`save_run_code_files`, BES-560)
 
@@ -474,6 +482,14 @@ stays `code_execution_20260120`, and `container.skills` is kept next to the
 forwarded container id on later steps (a spec runs a two-step `streamText`).
 
 ## Known limits
+
+- A direct Anthropic send with Run code on ends with the `provider-stalled`
+  error after 2 minutes without a stream chunk
+  (`ANTHROPIC_RUN_CODE_CHUNK_TIMEOUT_MS` in `server/utils/ai/stream-stall.ts`).
+  In the preview check of 2026-12-10 a run went silent after "Running Bash"
+  for 150 seconds until the user left; the Worker was then cancelled, nothing
+  was stored and the approval card came back. With the timeout the reply ends
+  with an error the user sees, and the stored message keeps the run's input.
 
 - `pause_turn`: the AI SDK maps Anthropic's `pause_turn` to a plain stop, and
   a send without app tools is a single step, so a very long container run ends
