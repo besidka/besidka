@@ -19,6 +19,7 @@ import * as schema from '~~/server/db/schema'
 import {
   DOCUMENT_FORMATS,
   DOCUMENT_VIEW_MAX_BYTES,
+  DOCUMENT_VIEW_MAX_BYTES_PER_SEND,
   DOCUMENT_VIEW_MAX_PAGES,
   DOCUMENT_VIEW_PER_SEND,
 } from '#shared/utils/documents'
@@ -35,6 +36,7 @@ const { createDocumentTool } = await import(
   '~~/server/utils/documents/create-document-tool'
 )
 const {
+  RENDERED_VIEW_GONE_NOTE,
   RENDERED_VIEW_SHOWN_NOTE,
   buildReadDocumentModelOutput,
   createReadDocumentTool,
@@ -95,6 +97,24 @@ describe('buildReadDocumentModelOutput', () => {
   it('stays JSON without a viewed document', () => {
     expect(buildReadDocumentModelOutput({ documentId: 'd1' }, undefined))
       .toEqual({ type: 'json', value: { documentId: 'd1' } })
+  })
+
+  it('rewrites the shown note when a replay has no PDF', () => {
+    const output = buildReadDocumentModelOutput(
+      {
+        documentId: 'd1',
+        rendered: { shown: true, pages: 2, note: 'follows' },
+      },
+      undefined,
+    )
+
+    expect(output).toEqual({
+      type: 'json',
+      value: {
+        documentId: 'd1',
+        rendered: { shown: true, pages: 2, note: RENDERED_VIEW_GONE_NOTE },
+      },
+    })
   })
 
   it('adds a provenance note and the PDF as a file part', () => {
@@ -197,7 +217,7 @@ describe('read_document view', () => {
   it('shows the rendered PDF only to the model, never in the output', async () => {
     const bytes = makePdf(2)
     const loadView = vi.fn(async () => {
-      return { ok: true as const, bytes, pages: 2, fresh: false }
+      return { ok: true as const, bytes, pages: 2 }
     })
     const tool = readTool({ canViewRendered: true, loadView })
     const documentId = await create(PDF_SPEC)
@@ -243,7 +263,7 @@ describe('read_document view', () => {
 
   it(`shows the PDF at most ${DOCUMENT_VIEW_PER_SEND} times per send`, async () => {
     const loadView = vi.fn(async () => {
-      return { ok: true as const, bytes: makePdf(1), pages: 1, fresh: true }
+      return { ok: true as const, bytes: makePdf(1), pages: 1 }
     })
     const tool = readTool({ canViewRendered: true, loadView })
     const documentId = await create(PDF_SPEC)
@@ -266,6 +286,34 @@ describe('read_document view', () => {
       toolCallId: `call-${DOCUMENT_VIEW_PER_SEND}`,
       input: {},
       output: results.at(-1),
+    })).toMatchObject({ type: 'json' })
+  })
+
+  it('keeps the PDFs of one send within the byte budget', async () => {
+    const big = new Uint8Array(DOCUMENT_VIEW_MAX_BYTES_PER_SEND - 10)
+
+    big.set(new TextEncoder().encode('%PDF-1.7'))
+
+    const loadView = vi.fn(async () => {
+      return { ok: true as const, bytes: big, pages: 1 }
+    })
+    const tool = readTool({ canViewRendered: true, loadView })
+    const documentId = await create(PDF_SPEC)
+    const first = await tool.execute(
+      { documentId, view: true },
+      { toolCallId: 'call-1' },
+    ) as Record<string, unknown>
+    const second = await tool.execute(
+      { documentId, view: true },
+      { toolCallId: 'call-2' },
+    ) as Record<string, unknown>
+
+    expect(first.rendered).toMatchObject({ shown: true })
+    expect(second.rendered).toMatchObject({ shown: false })
+    expect(tool.toModelOutput({
+      toolCallId: 'call-2',
+      input: {},
+      output: second,
     })).toMatchObject({ type: 'json' })
   })
 
@@ -352,7 +400,7 @@ describe('loadRenderedDocumentView', () => {
       render: render as never,
     })
 
-    expect(result).toEqual({ ok: true, bytes, pages: 3, fresh: false })
+    expect(result).toEqual({ ok: true, bytes, pages: 3 })
     expect(render).not.toHaveBeenCalled()
   })
 
@@ -447,7 +495,7 @@ describe('loadRenderedDocumentView', () => {
       loadImages: loadImages as never,
     })
 
-    expect(result).toEqual({ ok: true, bytes, pages: 2, fresh: true })
+    expect(result).toEqual({ ok: true, bytes, pages: 2 })
     expect(render).toHaveBeenCalledWith(
       expect.objectContaining({ specVersion: 1, assets: [] }),
       logger,

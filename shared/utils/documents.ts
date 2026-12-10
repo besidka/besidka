@@ -47,6 +47,7 @@ export const DOCUMENT_READ_MAX_SPEC_BYTES = 32 * 1024
 export const DOCUMENT_VIEW_PER_SEND = 2
 export const DOCUMENT_VIEW_MAX_PAGES = 20
 export const DOCUMENT_VIEW_MAX_BYTES = 8 * 1024 * 1024
+export const DOCUMENT_VIEW_MAX_BYTES_PER_SEND = 8 * 1024 * 1024
 export const DOCUMENT_SPEC_RETENTION_DAYS = 7
 export const DOCUMENT_FORMAT_HEADER = 'x-document-format'
 

@@ -154,8 +154,11 @@ placement before it tells the user a version is done.
   counts against the same per-user transform caps as a server render. A
   `failed` version shows nothing.
 - **Caps:** PDF documents only, at most 2 views per send
-  (`DOCUMENT_VIEW_PER_SEND`), 20 pages (`DOCUMENT_VIEW_MAX_PAGES`) and 8 MB
-  (`DOCUMENT_VIEW_MAX_BYTES`). Pages are counted from the `/Type /Page`
+  (`DOCUMENT_VIEW_PER_SEND`), 20 pages (`DOCUMENT_VIEW_MAX_PAGES`), 8 MB a
+  file (`DOCUMENT_VIEW_MAX_BYTES`) and 8 MB for all the PDFs of one send
+  (`DOCUMENT_VIEW_MAX_BYTES_PER_SEND`). With the 8 MB of `view_images`, a
+  send adds at most 16 MB (about 21 MB as base64), under the 32 MB request
+  limit of Anthropic. Pages are counted from the `/Type /Page`
   objects: the stamped renderer output keeps them outside object streams;
   a PDF that hides them counts as unknown and only the byte cap applies. A
   view that is skipped returns `rendered: { shown: false, note }` with the
@@ -163,8 +166,13 @@ placement before it tells the user a version is done.
 - **What is stored:** the output holds `rendered: { shown, pages, note }`;
   the PDF lives in a map of the send keyed by tool call id and reaches the
   model only through `toModelOutput` (the output as JSON, a provenance note,
-  then the file). An approval continuation does not attach it again; the
-  note tells the model to read with `view` again.
+  then the file). An approval or round continuation does not attach it
+  again: the replayed result has its note rewritten to say the PDF is no
+  longer attached and to read with `view` again.
+- **Image transforms:** a view render of a version with WebP images spends
+  transforms from the user's daily and monthly caps, and the later render
+  of the same version spends them again. Accepted for now: at most 2 views
+  per send, and a refused transform only skips the view.
 - **Cost:** each page is input tokens (text and a page image on Anthropic),
   so the description asks for it only to check a result.
 

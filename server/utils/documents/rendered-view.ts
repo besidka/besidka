@@ -34,7 +34,7 @@ export type RenderedViewSkipReason
   = typeof RENDERED_VIEW_SKIP_REASONS[keyof typeof RENDERED_VIEW_SKIP_REASONS]
 
 export type RenderedViewResult
-  = | { ok: true, bytes: Uint8Array, pages: number | null, fresh: boolean }
+  = | { ok: true, bytes: Uint8Array, pages: number | null }
     | { ok: false, reason: RenderedViewSkipReason }
 
 export interface RenderedViewInput {
@@ -75,7 +75,6 @@ function isPdf(bytes: Uint8Array): boolean {
 function checkLimits(
   bytes: Uint8Array,
   pages: number | null,
-  fresh: boolean,
 ): RenderedViewResult {
   if (!isPdf(bytes)) {
     return { ok: false, reason: RENDERED_VIEW_SKIP_REASONS.unavailable }
@@ -91,7 +90,7 @@ function checkLimits(
     return { ok: false, reason: RENDERED_VIEW_SKIP_REASONS.tooManyPages }
   }
 
-  return { ok: true, bytes, pages: counted > 0 ? counted : null, fresh }
+  return { ok: true, bytes, pages: counted > 0 ? counted : null }
 }
 
 async function readStoredFile(
@@ -124,7 +123,7 @@ async function readStoredFile(
     return { ok: false, reason: RENDERED_VIEW_SKIP_REASONS.unavailable }
   }
 
-  return checkLimits(new Uint8Array(await object.arrayBuffer()), null, false)
+  return checkLimits(new Uint8Array(await object.arrayBuffer()), null)
 }
 
 /**
@@ -170,7 +169,7 @@ async function renderForView(
     return { ok: false, reason: RENDERED_VIEW_SKIP_REASONS.failed }
   }
 
-  return checkLimits(result.bytes, result.stats.pages ?? null, true)
+  return checkLimits(result.bytes, result.stats.pages ?? null)
 }
 
 /**
