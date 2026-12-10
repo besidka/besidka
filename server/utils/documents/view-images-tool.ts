@@ -18,6 +18,7 @@ import { sniffConnectorIconType } from '~~/server/utils/connectors/icon'
 import { isUsableConnectorImage } from '~~/server/utils/connectors/tool-images'
 import { resolveOwnedImageFiles } from '~~/server/utils/documents/images'
 import type { OwnedImageFile } from '~~/server/utils/documents/images'
+import type { RequestImageCounter } from '~~/server/utils/ai/request-images'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 
@@ -71,6 +72,7 @@ export interface ViewImagesToolInput {
   logger: LoggerLike
   isGoogleDerived?: () => boolean
   reserved?: ViewedImagesUsage
+  requestImages?: RequestImageCounter
   storage?: ImageStorage
 }
 
@@ -173,7 +175,10 @@ export function buildViewImagesModelOutput(
  * holds Google data. At most `VIEW_IMAGES_PER_CALL` images per call and
  * `VIEW_IMAGES_PER_SEND` images and `VIEW_IMAGES_MAX_BYTES_PER_SEND` per
  * send (`reserved` counts the images an approval continuation already shows
- * again), each at most 3.5 MB and 8000 px a side. Files are read from R2
+ * again), each at most 3.5 MB and 8000 px a side, and never past what
+ * `requestImages` leaves of the images one model request may carry
+ * (`REQUEST_IMAGES_MAX`, shared with connector images). Images a connector
+ * returned and expired files are left out. Files are read from R2
  * one at a time. The pixels live in a map of this send, keyed by tool call
  * id, and reach the model only through `toModelOutput`; the stored tool
  * output holds file ids and reasons, never image data. The caller offers
@@ -220,7 +225,10 @@ export function createViewImagesTool(input: ViewImagesToolInput): ToolSet {
           input.db,
           input.userId,
           requestedIds,
-          { allowGoogleContent: input.isGoogleDerived?.() === true },
+          {
+            allowGoogleContent: input.isGoogleDerived?.() === true,
+            ownFilesOnly: true,
+          },
         )
         const filesById = new Map(resolved.files.map((file) => {
           return [file.id, file]
@@ -246,6 +254,7 @@ export function createViewImagesTool(input: ViewImagesToolInput): ToolSet {
           if (
             usedImages >= VIEW_IMAGES_PER_SEND
             || usedBytes + file.size > VIEW_IMAGES_MAX_BYTES_PER_SEND
+            || (input.requestImages?.remaining() ?? 1) < 1
           ) {
             notShown.push({ fileId, reason: VIEW_IMAGE_SKIP_REASONS.sendLimit })
 
@@ -253,6 +262,8 @@ export function createViewImagesTool(input: ViewImagesToolInput): ToolSet {
           }
 
           let image: ViewedImage | null
+
+          input.requestImages?.add(1)
 
           try {
             image = await readViewedImage(storage, file)
@@ -262,6 +273,7 @@ export function createViewImagesTool(input: ViewImagesToolInput): ToolSet {
                 documents: { viewImagesError: exceptionMessage(exception) },
               },
             })
+            input.requestImages?.add(-1)
             notShown.push({
               fileId,
               reason: VIEW_IMAGE_SKIP_REASONS.readFailed,
@@ -271,12 +283,14 @@ export function createViewImagesTool(input: ViewImagesToolInput): ToolSet {
           }
 
           if (!image) {
+            input.requestImages?.add(-1)
             notShown.push({ fileId, reason: VIEW_IMAGE_SKIP_REASONS.invalid })
 
             continue
           }
 
           if (usedBytes + image.bytes > VIEW_IMAGES_MAX_BYTES_PER_SEND) {
+            input.requestImages?.add(-1)
             notShown.push({ fileId, reason: VIEW_IMAGE_SKIP_REASONS.sendLimit })
 
             continue

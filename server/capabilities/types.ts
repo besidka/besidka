@@ -7,6 +7,7 @@ import type { McpPrivateToolName } from '~~/server/utils/mcp/tool-scopes'
 import type {
   ViewedImagesUsage,
 } from '~~/server/utils/documents/view-images-tool'
+import type { RequestImageCounter } from '~~/server/utils/ai/request-images'
 
 /**
  * Everything a capability's chat tools may use, captured by the caller
@@ -29,6 +30,7 @@ export interface CapabilityToolContext {
   isGoogleDerived?: () => boolean
   forwardsImages?: boolean
   reservedViewedImages?: ViewedImagesUsage
+  requestImages?: RequestImageCounter
 }
 
 /**

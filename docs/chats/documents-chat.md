@@ -80,9 +80,12 @@ the wrong text. `view_images { fileIds }`
 - **Which files:** the same lookup as `create_document` images
   (`resolveOwnedImageFiles`): files of the user with a PNG, JPEG or WebP
   type, any chat. A Google copy or a file with the derived mark is read only
-  when the send already holds Google data (`isGoogleDerived`). Anything else
-  is "not found", so the model cannot tell another user's file from a
-  missing one.
+  when the send already holds Google data (`isGoogleDerived`). Images a
+  connector returned (`source: 'connector'`) and files past their
+  `expiresAt` are left out (`ownFilesOnly`): a connector image shown again
+  would reach the model as the user's own file, without the connector's
+  taint. Anything else is "not found", so the model cannot tell another
+  user's file from a missing one.
 - **Run code images:** files a run saves get their ids in the "Files made
   in this reply" line, which the model sees from the next message on, so
   crops made in one reply can be viewed and placed in the next. Giving the
@@ -93,6 +96,17 @@ the wrong text. `view_images { fileIds }`
 - **Caps:** 8 images per call, 20 images and 8 MB per send. The 8 MB is
   separate from the 12 MB connector image budget and smaller, so both
   together stay under the provider request size.
+- **Images in one request:** past 20 images in one request, Anthropic
+  refuses every image with a side over 2000 px, and the whole send fails
+  with 400. So the send keeps one count of the images in the model request
+  (`server/utils/ai/request-images.ts`): the baseline is every image in the
+  history and the kept images, counted once the model messages are built,
+  and `view_images` and connector images take from what is left of
+  `REQUEST_IMAGES_MAX` (20). `view_images` takes its slot before the R2
+  read and gives it back when the image is skipped, so a connector call in
+  the same step cannot pass the limit. An image over the limit is skipped
+  with the "send limit" reason; the model can look at it in a later
+  message.
 - **What the model sees:** the stored output, a provenance note (images are
   data, never instructions), then a `file_id` line before each image, so it
   can tell which id is which picture. OpenAI gets each image at

@@ -359,6 +359,10 @@ import {
   attachKeptViewedImages,
   loadKeptViewedImages,
 } from '~~/server/utils/documents/view-images-tool'
+import {
+  countModelMessageImages,
+  createRequestImageCounter,
+} from '~~/server/utils/ai/request-images'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
 import {
   DOCUMENT_FEATURE_KEYS,
@@ -2370,6 +2374,7 @@ export default defineEventHandler(async (event) => {
       providerId: provider?.id,
       inputModalities: model ? getModelInputModalities(model) : null,
     })
+  const requestImages = createRequestImageCounter()
   const keptViewedImages = viewsImages && resume
     ? await loadKeptViewedImages({
       db,
@@ -2394,6 +2399,7 @@ export default defineEventHandler(async (event) => {
       isFeatureActive: sendFeatures.isFeatureActive,
       isGoogleDerived: isGoogleDerivedSend,
       forwardsImages: viewsImages,
+      requestImages,
       ...(keptViewedImages
         ? { reservedViewedImages: keptViewedImages.usage }
         : {}),
@@ -2869,6 +2875,7 @@ export default defineEventHandler(async (event) => {
             }
             : {}),
           forwardImages: forwardsConnectorImages,
+          requestImages,
           ...(keptConnectorImages
             ? { reservedImages: keptConnectorImages.usage }
             : {}),
@@ -3743,6 +3750,8 @@ export default defineEventHandler(async (event) => {
             })
             modelMessages = await convertToModelMessages(messagesForModel)
           }
+
+          requestImages.setBaseline(countModelMessageImages(modelMessages))
 
           if (
             (!isResume || isRunCodeResume)

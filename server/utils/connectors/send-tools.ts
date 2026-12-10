@@ -129,6 +129,7 @@ import type {
   ConnectorImageDropReason,
   ConnectorImageUsage,
 } from '~~/server/utils/connectors/tool-images'
+import type { RequestImageCounter } from '~~/server/utils/ai/request-images'
 import type {
   ConnectorImageSaver,
 } from '~~/server/utils/connectors/image-saver'
@@ -236,6 +237,7 @@ export interface GetConnectorToolsInput {
   callsUsedThisTurn?: number
   forwardImages?: boolean
   reservedImages?: ConnectorImageUsage
+  requestImages?: RequestImageCounter
   imageSaver?: ConnectorImageSaver
   guard?: UntrustedContentGuard
   logger: LoggerLike
@@ -1360,7 +1362,10 @@ export async function getConnectorTools(
     let sourceConnectorId: string | null = null
     let callErrorCount = 0
     let callRecordCount = 0
-    const imageStore = createConnectorImageStore(input.reservedImages)
+    const imageStore = createConnectorImageStore(
+      input.reservedImages,
+      input.requestImages,
+    )
     const imageCallLimiter = createConcurrencyLimiter(
       CONNECTOR_IMAGE_CALLS_IN_FLIGHT,
     )

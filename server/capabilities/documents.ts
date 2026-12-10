@@ -133,6 +133,7 @@ export const documentsCapability = defineCapability({
           logger: context.logger,
           isGoogleDerived: context.isGoogleDerived,
           reserved: context.reservedViewedImages,
+          requestImages: context.requestImages,
         })
         : {}),
     }

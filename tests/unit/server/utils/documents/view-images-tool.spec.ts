@@ -14,6 +14,9 @@ const {
   createViewImagesTool,
   loadKeptViewedImages,
 } = await import('~~/server/utils/documents/view-images-tool')
+const { createRequestImageCounter } = await import(
+  '~~/server/utils/ai/request-images'
+)
 
 const USER_ID = 7
 
@@ -24,6 +27,8 @@ interface Row {
   size: number
   externalSource: string | null
   googleDerivedAt: Date | null
+  source?: 'upload' | 'assistant' | 'connector' | null
+  expiresAt?: Date | null
 }
 
 interface ToolLike {
@@ -61,6 +66,8 @@ function createRow(index: number, overrides: Partial<Row> = {}): Row {
     size: 64,
     externalSource: null,
     googleDerivedAt: null,
+    source: 'assistant',
+    expiresAt: null,
     ...overrides,
   }
 }
@@ -229,6 +236,63 @@ describe('view_images', () => {
     expect(output.notShown.slice(1).every((item) => {
       return item.reason === VIEW_IMAGE_SKIP_REASONS.sendLimit
     })).toBe(true)
+  })
+
+  it('keeps the model request within the shared image limit', async () => {
+    const rows = [1, 2, 3, 4].map(index => createRow(index))
+    const requestImages = createRequestImageCounter()
+
+    requestImages.setBaseline(18)
+
+    const output = await getTool({
+      userId: USER_ID,
+      db: createDb(rows),
+      logger,
+      storage: createStorage({
+        'key-1': new Uint8Array([1, 2, 3]),
+        'key-2': pngBytes(),
+        'key-3': pngBytes(),
+        'key-4': pngBytes(),
+      }),
+      requestImages,
+    }).execute(
+      { fileIds: rows.map(row => row.id) },
+      { toolCallId: 'call-1', messages: [] },
+    )
+
+    expect(output.shown).toEqual([rows[1]!.id, rows[2]!.id])
+    expect(output.notShown).toEqual([
+      { fileId: rows[0]!.id, reason: VIEW_IMAGE_SKIP_REASONS.invalid },
+      { fileId: rows[3]!.id, reason: VIEW_IMAGE_SKIP_REASONS.sendLimit },
+    ])
+    expect(requestImages.remaining()).toBe(0)
+  })
+
+  it('leaves out connector images and expired files', async () => {
+    const connectorImage = createRow(1, { source: 'connector' })
+    const expired = createRow(2, { expiresAt: new Date(Date.now() - 1000) })
+    const current = createRow(3, {
+      expiresAt: new Date(Date.now() + 60_000),
+    })
+    const output = await getTool({
+      userId: USER_ID,
+      db: createDb([connectorImage, expired, current]),
+      logger,
+      storage: createStorage({
+        'key-1': pngBytes(),
+        'key-2': pngBytes(),
+        'key-3': pngBytes(),
+      }),
+    }).execute(
+      { fileIds: [connectorImage.id, expired.id, current.id] },
+      { toolCallId: 'call-1', messages: [] },
+    )
+
+    expect(output.shown).toEqual([current.id])
+    expect(output.notShown).toEqual([
+      { fileId: connectorImage.id, reason: VIEW_IMAGE_SKIP_REASONS.notFound },
+      { fileId: expired.id, reason: VIEW_IMAGE_SKIP_REASONS.notFound },
+    ])
   })
 
   it('skips a file larger than 3.5 MB without reading it', async () => {
