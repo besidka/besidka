@@ -195,8 +195,13 @@
               ),
             }"
           >
+            <ChatGeneratedImageCarousel
+              v-if="getImageCarousel(m, part)"
+              :parts="getImageCarousel(m, part) ?? []"
+              :message-role="m.role"
+            />
             <ChatGeneratedImage
-              v-if="shouldRenderGenerateImageToolPart(m, part)
+              v-else-if="shouldRenderGenerateImageToolPart(m, part)
                 || isAssistantGeneratedImageFilePart(m, part)
               "
               :message-role="m.role"
@@ -265,7 +270,7 @@
 </template>
 
 <script setup lang="ts">
-import type { TextUIPart, UIMessage } from 'ai'
+import type { FileUIPart, TextUIPart, UIMessage } from 'ai'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { MessageUsage } from '#shared/types/message-usage.d'
 import type { ModelTool } from '#shared/types/providers.d'
@@ -281,6 +286,7 @@ import {
 } from '~/utils/chat-failure-notice'
 import {
   getDisplayMessageParts,
+  groupGeneratedImageParts,
   isAssistantGeneratedImageFilePart,
   shouldFitMessageBubble,
   shouldRenderGenerateImageToolPart,
@@ -436,18 +442,51 @@ function getSharedAssistantText(text: string): string {
   return resolveSandboxFileLinks(stripModelCitationMarkers(text), [])
 }
 
+type SharedRenderModel = ReturnType<
+  typeof groupGeneratedImageParts<UIMessage['parts'][number]>
+>
+
+const sharedRenderModels = new WeakMap<object, SharedRenderModel>()
+
+function getSharedRenderModel(
+  message: Pick<UIMessage, 'role' | 'parts'>,
+): SharedRenderModel {
+  const cached = sharedRenderModels.get(message.parts)
+
+  if (cached) {
+    return cached
+  }
+
+  const displayParts = getDisplayMessageParts(message)
+  const model = groupGeneratedImageParts(
+    message,
+    orderOutputCardPartsLast(displayParts),
+    getRenderedPartKeys(displayParts),
+  )
+
+  sharedRenderModels.set(message.parts, model)
+
+  return model
+}
+
 function getRenderedMessageParts(
   message: Pick<UIMessage, 'role' | 'parts'>,
 ): UIMessage['parts'] {
-  return orderOutputCardPartsLast(getDisplayMessageParts(message))
+  return getSharedRenderModel(message).parts
 }
 
 function getRenderedPartKey(
   message: Pick<UIMessage, 'role' | 'parts'>,
   index: number,
 ): string {
-  return getRenderedPartKeys(getDisplayMessageParts(message))[index]
-    ?? `part-${index}`
+  return getSharedRenderModel(message).keys[index] ?? `part-${index}`
+}
+
+function getImageCarousel(
+  message: Pick<UIMessage, 'role' | 'parts'>,
+  part: UIMessage['parts'][number],
+): FileUIPart[] | null {
+  return getSharedRenderModel(message).carousels.get(part) ?? null
 }
 
 function isTextUIPart(

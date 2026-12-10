@@ -3439,6 +3439,22 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^app\/components\/Chat\/GeneratedImageCarousel\.vue$/,
+      tests: [
+        'tests/unit/components/Chat/GeneratedImageCarousel.spec.ts',
+        'tests/unit/components/Chat/GeneratedImage.spec.ts',
+        'tests/e2e/chat/run-code-images-carousel.spec.ts',
+        'tests/unit/pages/chats/[slug].spec.ts',
+        'tests/unit/pages/chats/shared/index.spec.ts',
+        ...SPACER_SUITES,
+      ],
+    },
+    {
+      pattern:
+        /^(server\/utils\/chats\/test\/image-fixture\.ts|server\/api\/v1\/chats\/test\/index\.get\.ts|shared\/utils\/chat-test-errors\.ts|tests\/e2e\/chat\/run-code-images-carousel\.spec\.ts)$/,
+      tests: ['tests/e2e/chat/run-code-images-carousel.spec.ts'],
+    },
+    {
       pattern: /^app\/components\/Chat\/ImagePreview\.client\.vue$/,
       tests: [
         'tests/unit/components/Chat/ImagePreview.client.spec.ts',
@@ -3490,6 +3506,8 @@ export function getAffectedTests(changedFiles) {
       pattern: /^app\/utils\/generated-images\.ts$/,
       tests: [
         'tests/unit/utils/generated-images.spec.ts',
+        'tests/unit/components/Chat/GeneratedImageCarousel.spec.ts',
+        'tests/e2e/chat/run-code-images-carousel.spec.ts',
         'tests/unit/utils/message-part-spacing.spec.ts',
         'tests/unit/utils/document-parts.spec.ts',
         'tests/unit/pages/chats/[slug].spec.ts',

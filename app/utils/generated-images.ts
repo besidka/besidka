@@ -515,7 +515,15 @@ export function shouldFitMessageBubble(
     return false
   }
 
-  return hasImageContent
+  if (!hasImageContent) {
+    return false
+  }
+
+  const imageCount = message.parts.filter((part) => {
+    return isAssistantGeneratedImageFilePart(message, part)
+  }).length
+
+  return imageCount < GENERATED_IMAGE_CAROUSEL_MIN
 }
 
 function getValidatedGeneratedImageFile(
@@ -603,4 +611,59 @@ function hasControlCharacters(value: string): boolean {
 
     return characterCode <= 31 || characterCode === 127
   })
+}
+
+export const GENERATED_IMAGE_CAROUSEL_MIN = 3
+
+export interface GroupedImageParts<Part> {
+  parts: Part[]
+  keys: string[]
+  carousels: Map<Part, FileUIPart[]>
+}
+
+/**
+ * Collapses the images a reply made (Run code outputs, gateway images: the
+ * `file` parts `isAssistantGeneratedImageFilePart` accepts) into one
+ * carousel when there are at least `GENERATED_IMAGE_CAROUSEL_MIN` of them
+ * (BES-564), so many images no longer make the reply a long column of
+ * cards. The carousel takes the place of the first image, in part order,
+ * and the other images leave the list together with their keys. The model
+ * never places these parts inside its text, so their position carries no
+ * meaning. `generate_image` tool parts are left alone: they have progress
+ * and error states of their own.
+ */
+export function groupGeneratedImageParts<Part>(
+  message: Pick<UIMessage, 'role'>,
+  parts: readonly Part[],
+  keys: readonly string[],
+): GroupedImageParts<Part> {
+  const imageParts = parts.filter((part) => {
+    return isAssistantGeneratedImageFilePart(message, part)
+  })
+
+  if (imageParts.length < GENERATED_IMAGE_CAROUSEL_MIN) {
+    return { parts: [...parts], keys: [...keys], carousels: new Map() }
+  }
+
+  const [anchor] = imageParts
+  const members = new Set<Part>(imageParts.slice(1))
+  const groupedParts: Part[] = []
+  const groupedKeys: string[] = []
+
+  parts.forEach((part, index) => {
+    if (members.has(part)) {
+      return
+    }
+
+    groupedParts.push(part)
+    groupedKeys.push(keys[index] ?? `part-${index}`)
+  })
+
+  return {
+    parts: groupedParts,
+    keys: groupedKeys,
+    carousels: new Map([
+      [anchor!, imageParts as unknown as FileUIPart[]],
+    ]),
+  }
 }

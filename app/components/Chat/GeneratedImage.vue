@@ -190,10 +190,16 @@ import {
   resolveAssistantGeneratedImageDisplay,
 } from '~/utils/generated-images'
 
-const { messageRole, part, canSaveToDrive = false } = defineProps<{
+const {
+  messageRole,
+  part,
+  canSaveToDrive = false,
+  frameAspectRatio = '',
+} = defineProps<{
   messageRole: UIMessage['role']
   part: UIMessage['parts'][number]
   canSaveToDrive?: boolean
+  frameAspectRatio?: string
 }>()
 
 const { isSuppressed: isImagePreviewSuppressed } = useImagePreviewGuard()
@@ -225,6 +231,10 @@ const toolPart = computed(() => {
 })
 
 const imageAspectRatio = computed<string>(() => {
+  if (frameAspectRatio) {
+    return frameAspectRatio
+  }
+
   const inputValue = toolPart.value?.input
 
   if (inputValue && typeof inputValue === 'object') {

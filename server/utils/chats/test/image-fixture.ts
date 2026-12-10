@@ -120,3 +120,33 @@ export function buildTestHiddenFilePart(): FileUIPart[] {
     url: '',
   }]
 }
+
+export const TEST_RUN_CODE_IMAGES_COUNT: number = 6
+
+export const TEST_RUN_CODE_IMAGES_REPLY: string
+  = 'I cut the booklet into six step images with Run code.'
+
+/**
+ * A reply in which Run code saved several images: plain generated `file`
+ * parts after the text, the shape persistence stores (BES-564). Every part
+ * points at the fixture image under its own storage key, so `/files` serves
+ * it in dev and CI and the carousel has distinct slides.
+ */
+export function buildTestRunCodeImageParts(
+  idSeed: string,
+): Array<TextUIPart | FileUIPart> {
+  return [
+    { type: 'text', text: TEST_RUN_CODE_IMAGES_REPLY },
+    ...Array.from({ length: TEST_RUN_CODE_IMAGES_COUNT }, (_value, index) => {
+      const storageKey = `${idSeed}-${index + 1}`
+        + TEST_IMAGE_FIXTURE_STORAGE_KEY_SUFFIX
+
+      return {
+        type: 'file' as const,
+        mediaType: 'image/png',
+        filename: `step-${index + 1}.png`,
+        url: markUrlAsGeneratedFile(`/files/${storageKey}`),
+      }
+    }),
+  ]
+}
