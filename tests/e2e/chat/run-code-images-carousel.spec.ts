@@ -97,3 +97,30 @@ test('the full-size view steps through the reply images with the arrow '
   await expect(position).toHaveText('1 of 6')
   await expect(title).toHaveText(firstName ?? '')
 })
+
+test('the full-size view keeps the file name readable at 390 px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(SCENARIO_PATH)
+  await waitForHydration(page)
+
+  await page.getByTestId('generated-image-preview-trigger').first().click()
+
+  const dialog = page.getByTestId('image-preview-modal')
+  const title = dialog.locator('h2')
+  const gallery = page.getByTestId('image-preview-gallery')
+
+  await expect(dialog).toBeVisible()
+  await expect(gallery).toBeVisible()
+
+  const titleBox = await title.boundingBox()
+  const galleryBox = await gallery.boundingBox()
+
+  expect(titleBox?.width ?? 0).toBeGreaterThan(150)
+  expect(galleryBox?.y ?? 0)
+    .toBeGreaterThanOrEqual((titleBox?.y ?? 0) + (titleBox?.height ?? 0))
+
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('image-preview-position')).toHaveText('2 of 6')
+})
