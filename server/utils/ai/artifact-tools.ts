@@ -278,7 +278,7 @@ export function buildArtifactKindsDescription(
     html: 'html: one self-contained HTML document with inline JS, styled '
       + 'with daisyUI and Tailwind classes',
     react: 'react: one JSX module whose default export is a React component',
-    svg: 'svg: one SVG image',
+    svg: 'svg: one SVG image, when the user asked for SVG',
     mermaid: 'mermaid: one Mermaid diagram',
     markdown: 'markdown: a Markdown document',
   }
@@ -404,7 +404,9 @@ export function buildArtifactInstructions(
     '`update_artifact`. Create one only when the user asks for an',
     'artifact, an app, an interactive page, a quiz, flashcards, a game or a',
     'dashboard, or for a long, structured document (study guide, report,',
-    'cheat sheet) or an SVG image. Everything else goes in the reply: a',
+    'cheat sheet) or an SVG image the user asked for as SVG, vector art or',
+    'an editable icon or logo (a request for images or pictures follows the',
+    'image instructions instead). Everything else goes in the reply: a',
     'diagram as a fenced ```mermaid block (chat renders it with zoom and',
     'export) and code of any length (functions, scripts, config) as fenced',
     'code blocks.',
