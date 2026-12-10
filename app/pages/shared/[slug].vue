@@ -199,6 +199,7 @@
               v-if="getImageCarousel(m, part)"
               :parts="getImageCarousel(m, part) ?? []"
               :message-role="m.role"
+              :gallery="getSharedRenderModel(m).gallery"
             />
             <ChatGeneratedImage
               v-else-if="shouldRenderGenerateImageToolPart(m, part)
@@ -206,6 +207,7 @@
               "
               :message-role="m.role"
               :part="part"
+              :gallery="getSharedRenderModel(m).gallery"
             />
             <ChatArtifactCard
               v-else-if="isArtifactMessagePart(part)"

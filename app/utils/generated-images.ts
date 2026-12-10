@@ -646,6 +646,50 @@ export interface GroupedImageParts<Part> {
   parts: Part[]
   keys: string[]
   carousels: Map<Part, FileUIPart[]>
+  gallery: Part[]
+}
+
+/**
+ * The full-size view of one image of a reply: a ready `generate_image`
+ * result or an image `file` part the reply made. `null` while the image is
+ * still being made, after it failed, or when its URL is not safe to show.
+ */
+export function resolveGeneratedImagePreview(
+  message: Pick<UIMessage, 'role'>,
+  part: unknown,
+): AssistantGeneratedImageDisplay | null {
+  if (message.role !== 'assistant') {
+    return null
+  }
+
+  const output = getGenerateImageOutput(part)
+
+  if (output?.status === 'ready' && output.file) {
+    return {
+      imageUrl: getFileUrl(output.file.storageKey),
+      downloadUrl: getFileDownloadUrl(output.file.storageKey),
+      name: output.file.name,
+    }
+  }
+
+  if (!isAssistantGeneratedImageFilePart(message, part)) {
+    return null
+  }
+
+  return resolveAssistantGeneratedImageDisplay(part as FileUIPart)
+}
+
+/**
+ * The images of one reply, in part order, that the full-size view can step
+ * through with its previous and next buttons and the arrow keys (BES-571).
+ */
+export function getGeneratedImageGallery<Part>(
+  message: Pick<UIMessage, 'role'>,
+  parts: readonly Part[],
+): Part[] {
+  return parts.filter((part) => {
+    return resolveGeneratedImagePreview(message, part) !== null
+  })
 }
 
 /**
@@ -667,9 +711,15 @@ export function groupGeneratedImageParts<Part>(
   const imageParts = parts.filter((part) => {
     return isAssistantGeneratedImageFilePart(message, part)
   })
+  const gallery = getGeneratedImageGallery(message, parts)
 
   if (imageParts.length < GENERATED_IMAGE_CAROUSEL_MIN) {
-    return { parts: [...parts], keys: [...keys], carousels: new Map() }
+    return {
+      parts: [...parts],
+      keys: [...keys],
+      carousels: new Map(),
+      gallery,
+    }
   }
 
   const [anchor] = imageParts
@@ -692,5 +742,6 @@ export function groupGeneratedImageParts<Part>(
     carousels: new Map([
       [anchor!, imageParts as unknown as FileUIPart[]],
     ]),
+    gallery,
   }
 }

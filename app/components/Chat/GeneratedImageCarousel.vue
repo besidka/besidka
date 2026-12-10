@@ -62,6 +62,7 @@
           :part="part"
           :can-save-to-drive="canSaveToDrive"
           :frame-aspect-ratio="CAROUSEL_FRAME_ASPECT_RATIO"
+          :gallery="gallery"
         />
       </div>
     </div>
@@ -71,10 +72,16 @@
 <script setup lang="ts">
 import type { FileUIPart, UIMessage } from 'ai'
 
-const { parts, messageRole, canSaveToDrive = false } = defineProps<{
+const {
+  parts,
+  messageRole,
+  canSaveToDrive = false,
+  gallery = [],
+} = defineProps<{
   parts: FileUIPart[]
   messageRole: UIMessage['role']
   canSaveToDrive?: boolean
+  gallery?: readonly UIMessage['parts'][number][]
 }>()
 
 const CAROUSEL_FRAME_ASPECT_RATIO = '4 / 3'

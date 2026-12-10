@@ -65,3 +65,35 @@ test('the carousel scrolls inside the bubble at 390 px', async ({ page }) => {
   expect(widths.scroll).toBeGreaterThan(widths.track)
   expect(widths.page).toBeLessThanOrEqual(widths.viewport)
 })
+
+test('the full-size view steps through the reply images with the arrow '
+  + 'keys', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(SCENARIO_PATH)
+  await waitForHydration(page)
+
+  await page.getByTestId('generated-image-preview-trigger').first().click()
+
+  const dialog = page.getByTestId('image-preview-modal')
+  const position = page.getByTestId('image-preview-position')
+  const title = dialog.locator('h2')
+
+  await expect(dialog).toBeVisible()
+  await expect(position).toHaveText('1 of 6')
+  await expect(page.getByTestId('image-preview-previous'))
+    .toHaveAttribute('aria-disabled', 'true')
+
+  const firstName = await title.textContent()
+
+  await page.keyboard.press('ArrowRight')
+  await expect(position).toHaveText('2 of 6')
+  await expect(title).not.toHaveText(firstName ?? '')
+
+  await page.getByTestId('image-preview-next').click()
+  await expect(position).toHaveText('3 of 6')
+
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect(position).toHaveText('1 of 6')
+  await expect(title).toHaveText(firstName ?? '')
+})

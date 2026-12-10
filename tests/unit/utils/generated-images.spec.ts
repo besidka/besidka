@@ -6,10 +6,12 @@ import {
   getGenerateImageOutput,
   getImageGenerationFailureText,
   GENERATED_IMAGE_CAROUSEL_MIN,
+  getGeneratedImageGallery,
   groupGeneratedImageParts,
   isAssistantGeneratedImageFilePart,
   isVisibleGenerateImageToolPart,
   resolveAssistantGeneratedImageDisplay,
+  resolveGeneratedImagePreview,
   shouldFitMessageBubble,
   shouldRenderGenerateImageToolPart,
 } from '../../../app/utils/generated-images'
@@ -609,6 +611,46 @@ describe('groupGeneratedImageParts', () => {
       toolParts,
       ['part-0', 'part-1', 'part-2', 'part-3', 'part-4'],
     ).carousels.size).toBe(0)
+  })
+})
+
+describe('getGeneratedImageGallery', () => {
+  it('lists the ready images of a reply in part order', () => {
+    const first = imageFilePart('a.png')
+    const ready = createReadyPart()
+    const second = imageFilePart('b.png')
+    const parts = [
+      { type: 'text', text: 'Images' },
+      first,
+      { type: 'tool-generate_image', state: 'input-available' },
+      ready,
+      { type: 'file', mediaType: 'image/png', url: 'javascript:alert(1)' },
+      second,
+    ]
+
+    expect(getGeneratedImageGallery({ role: 'assistant' }, parts))
+      .toEqual([first, ready, second])
+    expect(groupGeneratedImageParts(
+      { role: 'assistant' },
+      parts,
+      parts.map((_part, index) => `part-${index}`),
+    ).gallery).toEqual([first, ready, second])
+    expect(getGeneratedImageGallery({ role: 'user' }, parts)).toEqual([])
+  })
+
+  it('resolves the full-size view of a tool image and a file image', () => {
+    expect(resolveGeneratedImagePreview(
+      { role: 'assistant' },
+      imageFilePart('a.png'),
+    )).toEqual({
+      imageUrl: '/files/a.png?generated=1',
+      downloadUrl: expect.stringContaining('download=1'),
+      name: 'a.png',
+    })
+    expect(resolveGeneratedImagePreview(
+      { role: 'assistant' },
+      createReadyPart(),
+    )?.imageUrl).toMatch(/^\/files\//)
   })
 })
 

@@ -237,6 +237,91 @@ describe('Chat/GeneratedImage', () => {
     expect(image.classes()).toContain('generated-image--loaded')
   })
 
+  it('steps through the images of the reply in the full-size view',
+    async () => {
+      const gallery = ['a.png', 'b.png', 'c.png'].map((name) => {
+        return {
+          type: 'file',
+          mediaType: 'image/png',
+          filename: name,
+          url: `/files/${name}`,
+        }
+      })
+      const wrapper = await mountSuspended(GeneratedImage, {
+        props: {
+          messageRole: 'assistant',
+          part: gallery[1] as any,
+          gallery: gallery as any,
+        },
+        global: {
+          stubs: {
+            LazyChatImagePreview: LazyImagePreview,
+            teleport: true,
+          },
+        },
+      })
+
+      await wrapper.get('[data-testid="generated-image-preview-trigger"]')
+        .trigger('click')
+      await flushPromises()
+
+      const position = () => {
+        return wrapper.get('[data-testid="image-preview-position"]').text()
+      }
+      const shownSource = () => {
+        return wrapper.get('[data-testid="image-preview-image"]')
+          .attributes('src')
+      }
+
+      expect(position()).toBe('2 of 3')
+      expect(shownSource()).toBe('/files/b.png')
+
+      await wrapper.get('[data-testid="image-preview-next"]').trigger('click')
+
+      expect(position()).toBe('3 of 3')
+      expect(shownSource()).toBe('/files/c.png')
+      expect(wrapper.get('[data-testid="image-preview-next"]')
+        .attributes('aria-disabled')).toBe('true')
+
+      const dialog = wrapper.get('[data-testid="image-preview-modal"]')
+
+      await dialog.trigger('keydown', { key: 'ArrowLeft' })
+      await dialog.trigger('keydown', { key: 'ArrowLeft' })
+
+      expect(position()).toBe('1 of 3')
+      expect(shownSource()).toBe('/files/a.png')
+      expect(wrapper.get('h2').text()).toBe('a.png')
+    })
+
+  it('shows no gallery controls for a single image', async () => {
+    const part = {
+      type: 'file',
+      mediaType: 'image/png',
+      filename: 'only.png',
+      url: '/files/only.png',
+    }
+    const wrapper = await mountSuspended(GeneratedImage, {
+      props: {
+        messageRole: 'assistant',
+        part: part as any,
+        gallery: [part] as any,
+      },
+      global: {
+        stubs: {
+          LazyChatImagePreview: LazyImagePreview,
+          teleport: true,
+        },
+      },
+    })
+
+    await wrapper.get('[data-testid="generated-image-preview-trigger"]')
+      .trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="image-preview-gallery"]').exists())
+      .toBe(false)
+  })
+
   it('does not open the preview while a context menu is suppressing it', async () => {
     useState<number>('image-preview-guard-count', () => 0).value = 1
 

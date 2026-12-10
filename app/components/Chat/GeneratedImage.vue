@@ -144,13 +144,15 @@
         </template>
       </div>
       <LazyChatImagePreview
-        v-if="isImagePreviewOpen && !hasImageLoadError"
+        v-if="isImagePreviewOpen && !hasImageLoadError && previewEntry"
         v-model:open="isImagePreviewOpen"
-        :src="imageUrl"
-        :download-url="downloadUrl"
-        :alt="cardDisplay.name"
-        :filename="cardDisplay.name"
+        :src="previewEntry.imageUrl"
+        :download-url="previewEntry.downloadUrl"
+        :alt="previewEntry.name"
+        :filename="previewEntry.name"
+        :position="previewPosition"
         is-ai-generated
+        @navigate="onPreviewNavigate"
       />
     </div>
 
@@ -188,6 +190,10 @@ import {
   getImageGenerationFailureText,
   isAssistantGeneratedImageFilePart,
   resolveAssistantGeneratedImageDisplay,
+  resolveGeneratedImagePreview,
+} from '~/utils/generated-images'
+import type {
+  AssistantGeneratedImageDisplay,
 } from '~/utils/generated-images'
 
 const {
@@ -195,11 +201,13 @@ const {
   part,
   canSaveToDrive = false,
   frameAspectRatio = '',
+  gallery = [],
 } = defineProps<{
   messageRole: UIMessage['role']
   part: UIMessage['parts'][number]
   canSaveToDrive?: boolean
   frameAspectRatio?: string
+  gallery?: readonly UIMessage['parts'][number][]
 }>()
 
 const { isSuppressed: isImagePreviewSuppressed } = useImagePreviewGuard()
@@ -210,6 +218,7 @@ const imageElement = useTemplateRef<HTMLImageElement>('imageElement')
 const isImageLoaded = shallowRef<boolean>(false)
 const hasImageLoadError = shallowRef<boolean>(false)
 const isImagePreviewOpen = shallowRef<boolean>(false)
+const previewIndex = shallowRef<number>(-1)
 const supportedAspectRatios: Record<string, string> = {
   '1:1': '1 / 1',
   '2:3': '2 / 3',
@@ -423,10 +432,65 @@ function onImageError() {
   isImagePreviewOpen.value = false
 }
 
+const previewEntries = computed<AssistantGeneratedImageDisplay[]>(() => {
+  return gallery.flatMap((galleryPart) => {
+    const entry = resolveGeneratedImagePreview(
+      { role: messageRole },
+      galleryPart,
+    )
+
+    return entry ? [entry] : []
+  })
+})
+
+const ownPreviewEntry = computed<AssistantGeneratedImageDisplay | null>(() => {
+  const display = cardDisplay.value
+
+  if (!display) {
+    return null
+  }
+
+  return {
+    imageUrl: display.imageUrl,
+    downloadUrl: display.downloadUrl,
+    name: display.name,
+  }
+})
+
+const previewEntry = computed<AssistantGeneratedImageDisplay | null>(() => {
+  return previewEntries.value[previewIndex.value] ?? ownPreviewEntry.value
+})
+
+const previewPosition = computed(() => {
+  if (previewIndex.value < 0 || previewEntries.value.length < 2) {
+    return undefined
+  }
+
+  return {
+    index: previewIndex.value,
+    total: previewEntries.value.length,
+  }
+})
+
 function openImagePreview() {
   if (isImagePreviewSuppressed.value) return
 
+  const ownUrl = ownPreviewEntry.value?.imageUrl
+
+  previewIndex.value = previewEntries.value.findIndex((entry) => {
+    return entry.imageUrl === ownUrl
+  })
   isImagePreviewOpen.value = true
+}
+
+function onPreviewNavigate(direction: -1 | 1) {
+  const nextIndex = previewIndex.value + direction
+
+  if (nextIndex < 0 || nextIndex >= previewEntries.value.length) {
+    return
+  }
+
+  previewIndex.value = nextIndex
 }
 
 function attachForNextPrompt() {

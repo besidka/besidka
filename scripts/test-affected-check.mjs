@@ -3438,6 +3438,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/components/Chat/GeneratedImage.spec.ts',
         'tests/e2e/chat/gateway-image-generation.spec.ts',
+        'tests/e2e/chat/run-code-images-carousel.spec.ts',
       ],
     },
     {
@@ -3467,6 +3468,7 @@ export function getAffectedTests(changedFiles) {
       pattern: /^app\/components\/Chat\/ImagePreview\.client\.vue$/,
       tests: [
         'tests/unit/components/Chat/ImagePreview.client.spec.ts',
+        'tests/e2e/chat/run-code-images-carousel.spec.ts',
         'tests/unit/composables/image-zoom.spec.ts',
         'tests/unit/components/Chat/Reasoning/ConnectorThumbnail.spec.ts',
         'tests/unit/components/Chat/GeneratedImage.spec.ts',

@@ -122,6 +122,7 @@
               v-if="getImageCarousel(m, part)"
               :parts="getImageCarousel(m, part) ?? []"
               :message-role="m.role"
+              :gallery="getMessageRenderModel(m).gallery"
               can-save-to-drive
             />
             <ChatGeneratedImage
@@ -130,6 +131,7 @@
               "
               :message-role="m.role"
               :part="part"
+              :gallery="getMessageRenderModel(m).gallery"
               can-save-to-drive
             />
             <ChatArtifactCard
@@ -879,6 +881,7 @@ interface MessageRenderModel {
   keys: string[]
   gaps: boolean[]
   carousels: Map<UIMessage['parts'][number], FileUIPart[]>
+  gallery: UIMessage['parts']
 }
 
 const messageRenderModels = new WeakMap<object, MessageRenderModel>()
@@ -906,6 +909,7 @@ function getMessageRenderModel(message: UIMessage): MessageRenderModel {
     keys: grouped.keys,
     gaps: getPartGaps(message, grouped.parts),
     carousels: grouped.carousels,
+    gallery: grouped.gallery,
   }
 
   messageRenderModels.set(message.parts, model)
