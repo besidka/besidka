@@ -1438,6 +1438,32 @@ describe('ChatInput.client', () => {
         expect((textarea.element as HTMLTextAreaElement).value).toBe('hello')
       })
 
+    it('sends once when Enter is pressed again while consent is checked '
+      + '(BES-566)', async () => {
+      let resolveConsent: (value: boolean) => void = () => {}
+
+      mocks.ensureSendConsent.mockImplementationOnce(() => {
+        return new Promise<boolean>((resolve) => {
+          resolveConsent = resolve
+        })
+      })
+
+      const wrapper = await mountChatInput()
+      const textarea = wrapper.get('textarea')
+
+      await textarea.setValue('hello')
+      await textarea.trigger('keydown.enter')
+      await textarea.trigger('keydown.enter')
+      await wrapper.get('[data-testid="send-message"]').trigger('click')
+      await flushPromises()
+
+      resolveConsent(true)
+      await flushPromises()
+
+      expect(wrapper.emitted('submit')).toHaveLength(1)
+      expect(mocks.ensureSendConsent).toHaveBeenCalledTimes(1)
+    })
+
     it('leaves the regenerate title alone when a key is present', async () => {
       const wrapper = await mountSuspended(ChatInput, {
         props: {
