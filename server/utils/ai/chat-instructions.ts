@@ -26,6 +26,7 @@ export interface ChatInstructionsInput {
   toolIndexBlock?: string | null
   codeExecutionInputNames?: string[]
   canSaveRunCodeFiles?: boolean
+  imageRequestInstruction?: string | null
   autoWebSearchNeedsSearch?: boolean
   currentDateInstruction: string
 }
@@ -74,6 +75,7 @@ export function buildChatInstructions(
     toolIndexBlock,
     codeExecutionInputNames,
     canSaveRunCodeFiles,
+    imageRequestInstruction,
     autoWebSearchNeedsSearch,
     currentDateInstruction,
   } = input
@@ -133,6 +135,10 @@ export function buildChatInstructions(
         'decline a valid image request or claim image generation is unavailable.',
         'The tool saves the result in the user private file library.',
       ].join(' '))
+  }
+
+  if (imageRequestInstruction) {
+    instructions.push(imageRequestInstruction)
   }
 
   if (shouldNudgeNativeSearch) {

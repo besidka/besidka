@@ -170,6 +170,19 @@ describe('buildChatInstructions', () => {
       .toBeLessThan(systemText.indexOf(DATE_LINE))
   })
 
+  it('puts the image request line after the artifacts, before the date', () => {
+    const systemText = buildChatInstructions({
+      ...baseInput,
+      artifactInstructions: 'Artifact block.',
+      imageRequestInstruction: 'Image request line.',
+    })
+
+    expect(systemText.indexOf('Artifact block.'))
+      .toBeLessThan(systemText.indexOf('Image request line.'))
+    expect(systemText.indexOf('Image request line.'))
+      .toBeLessThan(systemText.indexOf(DATE_LINE))
+  })
+
   it('gives the same system text on every call of one request', () => {
     expect(buildChatInstructions(baseInput))
       .toBe(buildChatInstructions({ ...baseInput }))

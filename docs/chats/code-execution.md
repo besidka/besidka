@@ -73,6 +73,31 @@ Labs names the modes Off, Ask first and Automatic
 `modeLabels`); the stored values stay `blocked`, `ask` and `allow`. The
 approval card keeps its Always allow button, which sets Automatic.
 
+### Images the user asks for (BES-572)
+
+A request for images or pictures with Create image off used to become SVG
+artifacts, and the artifact write limit stopped it at three. Now one line
+from `buildImageRequestInstruction`
+(`server/utils/ai/image-request-instruction.ts`) tells the model which way
+to go on each send, after the cached prefix:
+
+1. Create image on: `generate_image`, as before, and no line.
+2. The model has Create image but it is off: photos and painted
+   illustrations, the model asks the user to turn it on in the + menu.
+3. Run code on: simple graphics are drawn in code, one PNG file per image.
+4. `request_run_code` offered (Ask first or Automatic): the model calls it
+   first, then draws the PNG files.
+5. No Run code: SVG artifacts (up to `ARTIFACT_WRITES_PER_TURN`, then it
+   offers the rest), or SVG in a fenced block, and it says photos are not
+   possible. Gateway sends name Create image without saying the model has
+   it, because the gateway catalog decides per model.
+
+An explicit request for SVG, vector art or an editable icon or logo stays an
+SVG artifact (owner choice, 2026-12-10). The `request_run_code` description
+and the Run code instruction say the same, so a model reads the rule
+whichever text it weighs. A send with no Run code, no svg artifacts and no
+Create image on its model gets no line.
+
 ### Why Automatic and not a pre-send classifier
 
 Owner question of 2026-12-06: should Run code get an Auto mode like Auto web

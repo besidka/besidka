@@ -5,6 +5,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream, tool } from 'ai'
 import { z } from 'zod'
 import { buildCurrentDateInstruction } from '~~/server/utils/ai/current-date-instruction'
+import { buildImageRequestInstruction } from '~~/server/utils/ai/image-request-instruction'
 import {
   CHAT_SEARCH_INSTRUCTION,
 } from '../../../server/utils/ai/chat-search-tools'
@@ -835,12 +836,20 @@ describe('chat search tools send-path wiring', () => {
         steps: [createTextChunks('Second.')],
       })
 
+      const imageRequestLine = buildImageRequestInstruction({
+        isImageGenerationOn: false,
+        imageGenerationSupport: 'yes',
+        isRunCodeOn: false,
+        canRequestRunCode: false,
+        canCreateSvgArtifact: false,
+      })
+
       expect(readSystemPrompt(first.doStream.mock.calls[0]?.[0])).toBe(
-        `${CHAT_SEARCH_INSTRUCTION}\n\n`
+        `${CHAT_SEARCH_INSTRUCTION}\n\n${imageRequestLine}\n\n`
         + buildCurrentDateInstruction(firstInstant),
       )
       expect(readSystemPrompt(second.doStream.mock.calls[0]?.[0])).toBe(
-        `${CHAT_SEARCH_INSTRUCTION}\n\n`
+        `${CHAT_SEARCH_INSTRUCTION}\n\n${imageRequestLine}\n\n`
         + buildCurrentDateInstruction(secondInstant),
       )
     })
