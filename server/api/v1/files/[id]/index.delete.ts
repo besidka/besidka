@@ -5,7 +5,10 @@ import {
   deleteOwnedFiles,
 } from '~~/server/utils/files/delete-files'
 import type { DeleteOwnedFileOutcome } from '~~/server/utils/files/delete-files'
-import { expandDocumentVersionFileIds } from '~~/server/utils/documents/version-groups'
+import {
+  assertDocumentVersionFilesFit,
+  expandDocumentVersionFileIds,
+} from '~~/server/utils/documents/version-groups'
 import { defineEventHandler, getQuery, setResponseStatus } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
@@ -20,13 +23,16 @@ const querySchema = z.object({
 interface DeleteWithVersionsResult {
   outcome: DeleteOwnedFileOutcome
   deleted: string[]
+  incomplete: boolean
 }
 
 /**
  * Deletes a file and, when it renders a document version, the files of the
  * document's other versions, so the one row the Documents page and the Files
  * manager show for a document deletes the whole document (BES-562). The
- * outcome follows the file that was asked for.
+ * outcome follows the file that was asked for; when it went but another
+ * version did not, the result is `incomplete`, so the client still drops
+ * what was deleted and shows the version left behind as the newest.
  */
 async function deleteWithVersions(input: {
   userId: number
@@ -38,6 +44,9 @@ async function deleteWithVersions(input: {
     input.userId,
     [input.fileId],
   )
+
+  assertDocumentVersionFilesFit(fileIds)
+
   const result = await deleteOwnedFiles({
     userId: input.userId,
     fileIds,
@@ -54,14 +63,24 @@ async function deleteWithVersions(input: {
   })
 
   if (result.notFound.includes(input.fileId)) {
-    return { outcome: 'not_found', deleted: result.deleted }
+    return { outcome: 'not_found', deleted: result.deleted, incomplete: false }
   }
 
-  if (result.failed.length > 0 || result.errored.length > 0) {
-    return { outcome: 'storage_error', deleted: result.deleted }
+  const hasFailures = result.failed.length > 0 || result.errored.length > 0
+
+  if (hasFailures && !result.deleted.includes(input.fileId)) {
+    return {
+      outcome: 'storage_error',
+      deleted: result.deleted,
+      incomplete: false,
+    }
   }
 
-  return { outcome: 'deleted', deleted: result.deleted }
+  return {
+    outcome: 'deleted',
+    deleted: result.deleted,
+    incomplete: hasFailures,
+  }
 }
 
 export default defineEventHandler(async (event) => {
@@ -119,7 +138,9 @@ export default defineEventHandler(async (event) => {
   }
 
   if (withVersions) {
-    return { deleted: withVersions.deleted }
+    return withVersions.incomplete
+      ? { deleted: withVersions.deleted, incomplete: true }
+      : { deleted: withVersions.deleted }
   }
 
   return setResponseStatus(event, 204, 'File deleted successfully')

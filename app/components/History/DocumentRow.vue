@@ -35,6 +35,14 @@
           {{ DOCUMENT_FORMAT_LIBRARY_LABELS[item.format] }}
         </span>
         <span
+          data-testid="document-row-version"
+          :title="hasVersions
+            ? getDocumentVersionsTitle(item.versionCount)
+            : undefined"
+        >
+          {{ getDocumentVersionsLabel(item.revision, item.versionCount) }}
+        </span>
+        <span
           class="badge badge-soft badge-sm gap-1"
           data-testid="document-row-source"
         >
@@ -71,12 +79,6 @@
             aria-hidden="true"
           />
           AI
-        </span>
-        <span
-          v-if="hasVersions"
-          data-testid="document-row-version"
-        >
-          {{ getDocumentVersionsLabel(item.revision, item.versionCount) }}
         </span>
         <span data-testid="document-row-meta">
           {{ metaLabel }}
@@ -178,6 +180,7 @@ import type { DocumentLibraryItem } from '#shared/utils/documents'
 import {
   getDocumentMetaLabel,
   getDocumentVersionsLabel,
+  getDocumentVersionsTitle,
   hasDocumentVersions,
 } from '~/utils/document-ui'
 

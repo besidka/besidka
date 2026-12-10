@@ -183,10 +183,12 @@ describe('History/DocumentRow', () => {
       expect(wrapper.html()).not.toMatch(/\btext-(primary|accent)/)
     })
 
-  it('shows no version badge for a document with one version', async () => {
+  it('shows v1 for a document with one version, like artifacts', async () => {
     const wrapper = await mountRow(createItem())
+    const version = wrapper.get(testId('document-row-version'))
 
-    expect(wrapper.find(testId('document-row-version')).exists()).toBe(false)
+    expect(version.text()).toBe('v1')
+    expect(version.attributes('title')).toBeUndefined()
   })
 
   it('shows the newest version and the size of all versions (BES-562)',
@@ -200,6 +202,11 @@ describe('History/DocumentRow', () => {
 
       expect(version.text()).toBe('v3 · 3 versions')
       expect(version.classes()).not.toContain('badge')
+      expect(version.attributes('title'))
+        .toBe('3 versions. Shows the newest; the size counts all.')
+      expect(version.element.previousElementSibling?.getAttribute(
+        'data-testid',
+      )).toBe('document-row-format')
       expect(wrapper.get(testId('document-row-meta')).text())
         .toBe('3 pages · 3.0 MB')
     })

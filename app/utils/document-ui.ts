@@ -103,7 +103,9 @@ export function getDocumentVersionsLabel(
   revision: number,
   versionCount: number,
 ): string {
-  return `${getDocumentVersionLabel(revision)} · ${versionCount} versions`
+  return hasDocumentVersions(versionCount)
+    ? `${getDocumentVersionLabel(revision)} · ${versionCount} versions`
+    : getDocumentVersionLabel(revision)
 }
 
 export function getDocumentVersionsTitle(versionCount: number): string {
@@ -137,6 +139,31 @@ export function getDocumentVersionsDeleteNote(
   }
 
   return `Deletes all ${versionCount} versions of the document.`
+}
+
+/**
+ * The note on the bulk delete dialog when documents with several versions
+ * are among the selected files: every version goes, so it says how many
+ * files the delete removes in all.
+ */
+export function getDocumentVersionsBulkDeleteNote(
+  versionCounts: ReadonlyArray<number | null | undefined>,
+): string | undefined {
+  const documentCount = versionCounts.filter(hasDocumentVersions).length
+
+  if (documentCount === 0) {
+    return undefined
+  }
+
+  const fileCount = versionCounts.reduce<number>((sum, versionCount) => {
+    return sum + (hasDocumentVersions(versionCount) ? versionCount : 1)
+  }, 0)
+  const documents = documentCount === 1
+    ? '1 document has'
+    : `${documentCount} documents have`
+
+  return `${documents} older versions, and they go too: `
+    + `${fileCount} files in all.`
 }
 
 export function getMessageModelId(message: {

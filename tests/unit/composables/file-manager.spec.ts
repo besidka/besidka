@@ -842,6 +842,29 @@ describe('useFileManager', () => {
     ).toBeFalsy()
   })
 
+  it('loads the list again when an older version stays', async () => {
+    const manager = useFileManager()
+    await manager.fetchFiles(true)
+
+    fetchMock.mockImplementation(async (url: string, options?: any) => {
+      if (url === '/api/v1/files/file-1') {
+        return { deleted: ['file-1'], incomplete: true }
+      }
+
+      return baseFetchImpl(url, options)
+    })
+    fetchMock.mockClear()
+
+    const result = await manager.deleteFile('file-1')
+    const listFetches = fetchMock.mock.calls.filter((call) => {
+      return call[0] === '/api/v1/files'
+    })
+
+    expect(result).toBe(true)
+    expect(listFetches).toHaveLength(1)
+    expect(listFetches[0]?.[1]?.query?.offset).toBe(0)
+  })
+
   it('shows error when fetching fails', async () => {
     fetchMock.mockImplementation(async () => {
       throw {

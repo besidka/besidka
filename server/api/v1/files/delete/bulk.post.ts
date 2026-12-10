@@ -1,7 +1,10 @@
 import { createError } from 'evlog'
 import { z } from 'zod'
 import { deleteOwnedFiles } from '~~/server/utils/files/delete-files'
-import { expandDocumentVersionFileIds } from '~~/server/utils/documents/version-groups'
+import {
+  assertDocumentVersionFilesFit,
+  expandDocumentVersionFileIds,
+} from '~~/server/utils/documents/version-groups'
 import { defineEventHandler, readBody, setResponseStatus } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
@@ -33,6 +36,11 @@ export default defineEventHandler(async (event) => {
   const fileIds = body.data.versions === 'all'
     ? await expandDocumentVersionFileIds(useDb(), userId, body.data.ids)
     : body.data.ids
+
+  if (body.data.versions === 'all') {
+    assertDocumentVersionFilesFit(fileIds)
+  }
+
   const result = await deleteOwnedFiles({
     userId,
     fileIds,
@@ -48,6 +56,10 @@ export default defineEventHandler(async (event) => {
         : 'No files found',
       status: failed.length > 0 ? 409 : 404,
     })
+  }
+
+  if (failed.length > 0 && body.data.versions === 'all') {
+    return { deleted, incomplete: true }
   }
 
   if (failed.length > 0) {

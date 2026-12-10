@@ -463,6 +463,7 @@ export function useDocumentLibrary(filters: {
     generation++
 
     let deletedFileIds: string[]
+    let isIncomplete: boolean
 
     try {
       const response = await $fetch(
@@ -474,6 +475,7 @@ export function useDocumentLibrary(filters: {
       )
 
       deletedFileIds = readDeletedFileIds(response, item.fileId)
+      isIncomplete = isDeleteIncomplete(response)
     } catch (exception) {
       const parsedException = parseError(exception)
 
@@ -489,8 +491,21 @@ export function useDocumentLibrary(filters: {
       isMutating.value = false
     }
 
-    removeLocally([item.id])
     await nuxtApp.callHook('files:deleted', deletedFileIds)
+
+    if (isIncomplete) {
+      nuxtApp.runWithContext(() => {
+        useWarningMessage(
+          DELETE_INCOMPLETE_TITLE,
+          DELETE_INCOMPLETE_DESCRIPTION,
+        )
+      })
+      await refresh()
+
+      return true
+    }
+
+    removeLocally([item.id])
     await refreshTotals()
 
     if (!items.value.length && hasMore.value) {

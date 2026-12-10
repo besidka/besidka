@@ -4,6 +4,7 @@ import {
   getDocumentMetaLabel,
   getDocumentStatsLabel,
   getDocumentVersionLabel,
+  getDocumentVersionsBulkDeleteNote,
   getDocumentVersionsDeleteNote,
   getDocumentVersionsLabel,
   getFileDisplaySize,
@@ -78,9 +79,19 @@ describe('document versions (BES-562)', () => {
   it('labels the version and the delete of every version', () => {
     expect(getDocumentVersionLabel(4)).toBe('v4')
     expect(getDocumentVersionsLabel(4, 5)).toBe('v4 · 5 versions')
+    expect(getDocumentVersionsLabel(1, 1)).toBe('v1')
     expect(getDocumentVersionsDeleteNote(4))
       .toBe('Deletes all 4 versions of the document.')
     expect(getDocumentVersionsDeleteNote(1)).toBeUndefined()
+  })
+
+  it('counts every version in the bulk delete note', () => {
+    expect(getDocumentVersionsBulkDeleteNote([null, 1, undefined]))
+      .toBeUndefined()
+    expect(getDocumentVersionsBulkDeleteNote([3, null]))
+      .toBe('1 document has older versions, and they go too: 4 files in all.')
+    expect(getDocumentVersionsBulkDeleteNote([3, 2, 1]))
+      .toBe('2 documents have older versions, and they go too: 6 files in all.')
   })
 
   it('shows the size of all versions only for a versioned document', () => {

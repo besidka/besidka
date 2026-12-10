@@ -557,6 +557,16 @@ export function useFileManager() {
 
       reconcileDeletedFiles(deletedIds)
 
+      if (isDeleteIncomplete(response)) {
+        useWarningMessage(
+          DELETE_INCOMPLETE_TITLE,
+          DELETE_INCOMPLETE_DESCRIPTION,
+        )
+        await fetchFiles(true)
+
+        return true
+      }
+
       if (hasStaleRequestContext) {
         await syncAfterStaleDelete()
       } else if (files.value.length === 0 && pagination.total > 0) {
@@ -565,7 +575,7 @@ export function useFileManager() {
         await projectGroupsManager.refillEmptyGroups()
       }
 
-      useSuccessMessage('File deleted successfully')
+      useSuccessMessage(getDeletedFilesMessage(1, deletedIds.length))
 
       return true
     } catch (exception) {
@@ -601,7 +611,17 @@ export function useFileManager() {
 
       reconcileDeletedFiles(deletedIds)
 
-      useSuccessMessage(`${ids.length} file(s) deleted successfully`)
+      if (isDeleteIncomplete(response)) {
+        useWarningMessage(
+          DELETE_INCOMPLETE_TITLE,
+          DELETE_INCOMPLETE_DESCRIPTION,
+        )
+        await fetchFiles(true)
+
+        return true
+      }
+
+      useSuccessMessage(getDeletedFilesMessage(ids.length, deletedIds.length))
 
       if (hasStaleRequestContext) {
         await syncAfterStaleDelete()

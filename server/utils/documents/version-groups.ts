@@ -1,3 +1,4 @@
+import { createError } from 'evlog'
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
@@ -8,9 +9,11 @@ const MAX_BATCH_QUERY_PARAMS = 90
 
 /**
  * Most file ids one delete may grow to when it takes every version of the
- * documents it names.
+ * documents it names: the bulk delete's own cap of 100 ids, so a delete with
+ * versions never costs more storage and database calls than a bulk delete
+ * did before. A delete that would grow past it is refused, never cut.
  */
-export const DOCUMENT_VERSION_FILES_MAX = 500
+export const DOCUMENT_VERSION_FILES_MAX = 100
 
 /**
  * SQL that is true when the version aliased `newer` is a newer ready
@@ -151,8 +154,9 @@ function chunkItems<T>(items: readonly T[], size: number): T[][] {
  * The file ids to delete when the user deletes a document's row: the ids
  * given, plus the file of every other version of each document one of them
  * renders, in any state, so no older version stays behind in storage
- * (BES-562). Only rows of `userId` count, and the result keeps at most
- * `DOCUMENT_VERSION_FILES_MAX` ids, the ones given first.
+ * (BES-562). Only rows of `userId` count, and the ids given come first.
+ * The result is not capped: the routes refuse a delete that grows past
+ * `DOCUMENT_VERSION_FILES_MAX` (`assertDocumentVersionFilesFit`).
  */
 export async function expandDocumentVersionFileIds(
   db: DbClient,
@@ -197,5 +201,24 @@ export async function expandDocumentVersionFileIds(
     }
   }
 
-  return result.slice(0, DOCUMENT_VERSION_FILES_MAX)
+  return result
+}
+
+/**
+ * Refuses a delete whose files, with every document version, are more than
+ * `DOCUMENT_VERSION_FILES_MAX`, so a delete never stops halfway and leaves
+ * older versions behind.
+ */
+export function assertDocumentVersionFilesFit(fileIds: readonly string[]) {
+  if (fileIds.length <= DOCUMENT_VERSION_FILES_MAX) {
+    return
+  }
+
+  throw createError({
+    message: 'Too many files to delete at once',
+    status: 400,
+    why: `With all their versions these documents have ${fileIds.length} `
+      + `files, and one delete removes at most ${DOCUMENT_VERSION_FILES_MAX}.`,
+    fix: 'Select fewer documents and delete them in parts.',
+  })
 }

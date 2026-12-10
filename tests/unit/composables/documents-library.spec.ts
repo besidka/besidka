@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   errorMessage: vi.fn(),
+  warningMessage: vi.fn(),
   callHook: vi.fn(),
 }))
 
@@ -39,6 +40,7 @@ const lazyRefresh = vi.fn()
 
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useErrorMessage', () => mocks.errorMessage)
+mockNuxtImport('useWarningMessage', () => mocks.warningMessage)
 
 mockNuxtImport('useRoute', () => {
   return () => mockRoute
@@ -474,6 +476,28 @@ describe('useDocumentLibrary', () => {
         expect(library.formatCounts.value).toEqual(
           createFormatCounts({ pdf: 1 }),
         )
+      })
+
+    it('warns and loads the list again when an older version stays',
+      async () => {
+        const library = await setup(createPage(['d1', 'd2'], 2))
+
+        mocks.fetch.mockResolvedValueOnce({
+          deleted: ['file-d1'],
+          incomplete: true,
+        })
+
+        const isDeleted = await library.deleteDocument(createItem('d1'))
+
+        expect(isDeleted).toBe(true)
+        expect(mocks.callHook)
+          .toHaveBeenCalledWith('files:deleted', ['file-d1'])
+        expect(mocks.warningMessage).toHaveBeenCalledWith(
+          'Some older versions could not be deleted',
+          'They still show in the list. Delete them again to remove them.',
+        )
+        expect(lazyRefresh).toHaveBeenCalledTimes(1)
+        expect(mocks.fetch).toHaveBeenCalledTimes(1)
       })
 
     it('keeps the row and reports the error when the delete fails',

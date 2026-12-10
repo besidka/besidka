@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { encodePublicId } from '~~/server/utils/custom-db-types'
 import { DOCUMENT_MEDIA_TYPES } from '#shared/utils/documents'
 import {
+  assertDocumentVersionFilesFit,
   DOCUMENT_VERSION_FILES_MAX,
   expandDocumentVersionFileIds,
 } from '~~/server/utils/documents/version-groups'
@@ -227,15 +228,29 @@ describe('files index API document versions (BES-562)', () => {
       expect(ids).toEqual([encodePublicId(3)])
     })
 
-    it('caps the result and keeps the ids given first', async () => {
+    it('returns every id and keeps the ids given first', async () => {
       const given = Array.from(
         { length: DOCUMENT_VERSION_FILES_MAX + 5 },
         (_value, index) => encodePublicId(1000 + index),
       )
       const ids = await expandDocumentVersionFileIds(testDb.db, OWNER, given)
 
-      expect(ids).toHaveLength(DOCUMENT_VERSION_FILES_MAX)
+      expect(ids).toHaveLength(DOCUMENT_VERSION_FILES_MAX + 5)
       expect(ids[0]).toBe(given[0])
+    })
+
+    it('refuses more files than one delete may remove', () => {
+      const tooMany = Array.from(
+        { length: DOCUMENT_VERSION_FILES_MAX + 1 },
+        (_value, index) => encodePublicId(1000 + index),
+      )
+
+      expect(() => {
+        assertDocumentVersionFilesFit(tooMany)
+      }).toThrow('Too many files to delete at once')
+      expect(() => {
+        assertDocumentVersionFilesFit(tooMany.slice(1))
+      }).not.toThrow()
     })
   })
 })

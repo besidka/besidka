@@ -165,8 +165,11 @@ never saw the spec again).
   versions are ordered by `revision` (null is 1), then by id, so a document
   whose newest version failed or lost its file shows the previous version
   again. The row carries the version number and, over every ready version
-  with a file, the count and the summed bytes; the UI shows a `vN` badge
-  (only when there is more than one version) and that summed size. The
+  with a file, the count and the summed bytes. The Documents page shows the
+  version right after the format badge, worded like the artifacts page
+  (`v3 · 3 versions`, or `v1` for a single version); the Files manager shows
+  a small `vN` badge only when there is more than one version. Both show the
+  summed size. The
   Documents page total and the format and source counts count documents,
   not versions. A search matches only the newest version's name or title.
   - Only the UI list routes filter. `server/utils/files/source-filter.ts`
@@ -177,11 +180,23 @@ never saw the spec again).
     `?versions=all` and `POST /api/v1/files/delete/bulk` with
     `versions: 'all'` grow the ids through `expandDocumentVersionFileIds`
     (the files of every version of each document, any state, the user's own
-    only, at most 500) and answer `{ deleted }` instead of 204, so the
-    client can drop every deleted file from attachments
-    (`files:deleted`). Without the flag the routes delete only the files
-    named, as before. The confirm dialog says "Deletes all N versions of
-    the document."
+    only) and answer `{ deleted }` instead of 204, so the client can drop
+    every deleted file from attachments (`files:deleted`). Without the flag
+    the routes delete only the files named, as before.
+  - One delete removes at most `DOCUMENT_VERSION_FILES_MAX` (100) files,
+    the bulk delete's own id cap, so a delete with versions never makes
+    more storage and database calls than a bulk delete did before. A
+    delete that would grow past it is refused with 400 "Too many files to
+    delete at once" (`assertDocumentVersionFilesFit`), never cut short.
+  - When the files asked for went but an older version did not (an R2
+    error), the routes answer `{ deleted, incomplete: true }` instead of a
+    409. The client drops what went, shows "Some older versions could not
+    be deleted" and loads the list again, so the version left shows as the
+    newest. A single delete whose own file stays still answers 409.
+  - The single confirm dialog says "Deletes all N versions of the
+    document." The bulk one adds, when versioned documents are selected,
+    how many files go in all, and the success toast names the older
+    versions that went along.
   - The file picker attaches the newest version, the only one listed.
   - Images placed in a document stay their own rows in the Files manager
     (owner decision of 2026-12-09, option A).

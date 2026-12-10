@@ -226,6 +226,7 @@ const { data: filePolicyResponse } = useLazyFetch(
 const {
   files,
   selectedIds,
+  selectedFiles,
   isLoading,
   isSearching,
   isDeletingSelected,
@@ -700,6 +701,11 @@ async function confirmDelete(file: FileManagerFile) {
 async function confirmDeleteSelected() {
   const result = await useConfirm({
     text: `Are you sure you want to delete ${selectedCount.value} file${selectedCount.value === 1 ? '' : 's'}?`,
+    subtitle: getDocumentVersionsBulkDeleteNote(
+      selectedFiles.value.map((file) => {
+        return file.documentVersionCount
+      }),
+    ),
     alert: true,
     actions: ['Confirm'],
   })
