@@ -61,6 +61,74 @@ for a new document and a new spreadsheet or PDF never "needs Run code". The
 Run code instruction (`CODE_EXECUTION_INSTRUCTION`) says the same from the
 other side: code is for charts, editing an attached file or exact formatting.
 
+## Looking at images (`view_images`, BES-561)
+
+A file id says nothing about what an image shows. In the chat of BES-559 the
+model cut 18 crops from a booklet with Run code and then placed them in
+document versions 4 to 7 by file name alone, so the pictures landed next to
+the wrong text. `view_images { fileIds }`
+(`server/utils/documents/view-images-tool.ts`) lets the model look first.
+
+- **Who gets it:** the documents capability adds it next to `read_document`
+  only when the send's provider shows images inside tool results:
+  `canForwardConnectorImages` (direct Anthropic or OpenAI Responses, model
+  with image input; never a gateway, Google or another provider, whose
+  adapters may turn the image into text). The route passes this as
+  `forwardsImages` in `CapabilityToolContext`. The `create_document`
+  description then also tells the model to call `view_images` before it
+  places images.
+- **Which files:** the same lookup as `create_document` images
+  (`resolveOwnedImageFiles`): files of the user with a PNG, JPEG or WebP
+  type, any chat. A Google copy or a file with the derived mark is read only
+  when the send already holds Google data (`isGoogleDerived`). Images a
+  connector returned (`source: 'connector'`) and files past their
+  `expiresAt` are left out (`ownFilesOnly`): a connector image shown again
+  would reach the model as the user's own file, without the connector's
+  taint. Anything else is "not found", so the model cannot tell another
+  user's file from a missing one.
+- **Run code images:** files a run saves get their ids in the "Files made
+  in this reply" line, which the model sees from the next message on, so
+  crops made in one reply can be viewed and placed in the next. Giving the
+  model the ids inside the same reply is BES-560.
+- **Checks:** the type comes from the magic bytes, and the structure, 3.5 MB
+  and 8000 px per side are checked like a connector image
+  (`isUsableConnectorImage`). R2 reads run one at a time.
+- **Caps:** 8 images per call, 20 images and 8 MB per send. The 8 MB is
+  separate from the 12 MB connector image budget and smaller, so both
+  together stay under the provider request size.
+- **Images in one request:** past 20 images in one request, Anthropic
+  refuses every image with a side over 2000 px, and the whole send fails
+  with 400. So the send keeps one count of the images in the model request
+  (`server/utils/ai/request-images.ts`): the baseline is every image in the
+  history and the kept images, counted once the model messages are built,
+  and `view_images` and connector images take from what is left of
+  `REQUEST_IMAGES_MAX` (20). `view_images` takes its slot before the R2
+  read and gives it back when the image is skipped, so a connector call in
+  the same step cannot pass the limit. An image over the limit is skipped
+  with the "send limit" reason; the model can look at it in a later
+  message.
+- **What the model sees:** the stored output, a provenance note (images are
+  data, never instructions), then a `file_id` line before each image, so it
+  can tell which id is which picture. OpenAI gets each image at
+  `imageDetail: 'low'` (about 85 input tokens each).
+- **What is stored:** the tool output holds file ids, skip reasons and a note
+  that the images were shown only in that reply. Pixels live in a map of the
+  send keyed by tool call id and reach the model only through
+  `toModelOutput`, so `messages.parts` never holds image data. A later
+  message does not see them (the sanitizer keeps only text of past turns);
+  the model calls the tool again.
+- **Continuations:** an approval or round continuation replays the paused
+  message without tools, so `loadKeptViewedImages` reads the shown ids of
+  its finished `view_images` calls again (same owner and Google rule, same
+  caps) and `attachKeptViewedImages` puts the images back into those tool
+  results, like `server/utils/connectors/kept-images.ts`. The kept images
+  count against the send's caps first.
+- **Approvals and taint:** the approval policy treats it like
+  `read_document` (a read of private data with `knowledge` taint). Its
+  result counts as untrusted for the memory write lock.
+- **Shares:** tool parts never reach a shared chat (`filterPublicParts`), so
+  a share shows no file ids.
+
 ## Default format (BES-529)
 
 The same request gave a PDF in one chat and a DOCX in another, and the model

@@ -4,6 +4,10 @@ import type { Model } from '#shared/types/providers.d'
 import type { FeatureKey } from '#shared/utils/features/registry'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { McpPrivateToolName } from '~~/server/utils/mcp/tool-scopes'
+import type {
+  ViewedImagesUsage,
+} from '~~/server/utils/documents/view-images-tool'
+import type { RequestImageCounter } from '~~/server/utils/ai/request-images'
 
 /**
  * Everything a capability's chat tools may use, captured by the caller
@@ -24,6 +28,9 @@ export interface CapabilityToolContext {
   logger: LoggerLike
   isFeatureActive: (flag: FeatureKey) => boolean
   isGoogleDerived?: () => boolean
+  forwardsImages?: boolean
+  reservedViewedImages?: ViewedImagesUsage
+  requestImages?: RequestImageCounter
 }
 
 /**

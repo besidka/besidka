@@ -21,6 +21,7 @@ import type {
   ConnectorImageSaveStatus,
 } from '~~/server/utils/connectors/image-placeholders'
 import { describeOmittedMedia } from '~~/server/utils/connectors/tool-definitions'
+import type { RequestImageCounter } from '~~/server/utils/ai/request-images'
 
 export {
   buildConnectorImageLine,
@@ -489,9 +490,12 @@ export interface ConnectorImageUsage {
  * keeps the send's byte and image totals in step. `reserved` is what the
  * send already shows before any call runs (kept images shown again on an
  * approval continuation), so new images only get what is left of the caps.
+ * `requestImages` is the send's count of images in the model request, shared
+ * with `view_images`, so the two together stay within `REQUEST_IMAGES_MAX`.
  */
 export function createConnectorImageStore(
   reserved: ConnectorImageUsage = { count: 0, bytes: 0 },
+  requestImages?: RequestImageCounter,
 ) {
   const imagesByCallId = new Map<string, ConnectorForwardedImage[]>()
   let usedBytes = Math.max(0, reserved.bytes)
@@ -502,13 +506,16 @@ export function createConnectorImageStore(
       return Math.max(0, CONNECTOR_IMAGES_MAX_BYTES_PER_SEND - usedBytes)
     },
     remainingImages(): number {
-      return Math.max(0, CONNECTOR_IMAGES_PER_SEND - usedImages)
+      const own = Math.max(0, CONNECTOR_IMAGES_PER_SEND - usedImages)
+
+      return requestImages ? Math.min(own, requestImages.remaining()) : own
     },
     add(toolCallId: string, images: readonly ConnectorForwardedImage[]) {
       const previous = imagesByCallId.get(toolCallId) ?? []
 
       usedBytes += sumBytes(images) - sumBytes(previous)
       usedImages += images.length - previous.length
+      requestImages?.add(images.length - previous.length)
 
       if (images.length === 0) {
         imagesByCallId.delete(toolCallId)

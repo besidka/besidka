@@ -428,6 +428,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/documents/rate-limit.spec.ts',
     'tests/unit/server/utils/documents/link-message.spec.ts',
     'tests/unit/server/utils/documents/stored-spec.spec.ts',
+    'tests/unit/server/utils/documents/view-images-tool.spec.ts',
+    'tests/unit/server/utils/ai/request-images.spec.ts',
     'tests/unit/server/utils/documents/images.spec.ts',
     'tests/unit/server/utils/documents/convert-image.spec.ts',
     'tests/unit/utils/documents/file-name.spec.ts',
@@ -1834,6 +1836,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/connectors/tool-definitions.spec.ts',
     'tests/unit/server/utils/connectors/tool-images.spec.ts',
     'tests/unit/server/utils/connectors/tool-images-providers.spec.ts',
+    'tests/unit/server/utils/documents/view-images-tool.spec.ts',
+    'tests/unit/server/utils/ai/request-images.spec.ts',
     'tests/unit/server/utils/connectors/image-saver.spec.ts',
     'tests/unit/server/utils/connectors/image-parts-stream.spec.ts',
     'tests/unit/server/utils/connectors/kept-images.spec.ts',
@@ -4745,7 +4749,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(connectors-policy|connectors-parts|connectors-errors|connector-image-parts|tool-index)\.ts|server\/utils\/files\/(connector-images|chat-deletion-cleanup|source-filter)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.get\.ts|server\/utils\/ai\/(tool-index(-prefetch)?|anthropic-thinking-binding)\.ts|server\/utils\/connectors\/.*\.ts|server\/api\/v1\/connectors\/(index\.get|\[id\]\/index\.patch)\.ts|server\/api\/v1\/chats\/\[slug\]\/(index\.post|connectors\/.*)\.ts|server\/utils\/ai\/tool-loop\.ts|server\/utils\/chats\/(branch|share|share-public-parts|persist-user-message)\.ts|server\/utils\/ai\/search-answer-continuation\.ts|server\/utils\/files\/assistant-files\.ts|server\/api\/v1\/chats\/\[slug\]\/share\/index\.get\.ts|server\/utils\/chats\/context\/.*\.ts|server\/utils\/memory\/extract-input\.ts|tests\/setup\/helpers\/(mock-mcp-server|connectors-oauth|connector-images|skills-route|skills-public-id-mock)\.ts|package\.json)$/,
+        /^(shared\/utils\/(connectors-policy|connectors-parts|connectors-errors|connector-image-parts|tool-index)\.ts|server\/utils\/files\/(connector-images|chat-deletion-cleanup|source-filter)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.get\.ts|server\/utils\/ai\/(tool-index(-prefetch)?|anthropic-thinking-binding|request-images)\.ts|server\/utils\/connectors\/.*\.ts|server\/api\/v1\/connectors\/(index\.get|\[id\]\/index\.patch)\.ts|server\/api\/v1\/chats\/\[slug\]\/(index\.post|connectors\/.*)\.ts|server\/utils\/ai\/tool-loop\.ts|server\/utils\/chats\/(branch|share|share-public-parts|persist-user-message)\.ts|server\/utils\/ai\/search-answer-continuation\.ts|server\/utils\/files\/assistant-files\.ts|server\/api\/v1\/chats\/\[slug\]\/share\/index\.get\.ts|server\/utils\/chats\/context\/.*\.ts|server\/utils\/memory\/extract-input\.ts|tests\/setup\/helpers\/(mock-mcp-server|connectors-oauth|connector-images|skills-route|skills-public-id-mock)\.ts|package\.json)$/,
       tests: connectorsChatToolsTests,
     },
     {

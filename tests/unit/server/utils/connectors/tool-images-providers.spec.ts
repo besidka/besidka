@@ -251,3 +251,95 @@ describe('connector images in provider requests', () => {
       }
     })
 })
+
+describe('view_images output in provider requests', () => {
+  async function captureViewRequests(
+    model: (fetch: FetchFunction) => LanguageModel,
+    responses: unknown[],
+  ): Promise<Record<string, unknown>[]> {
+    const { buildViewImagesModelOutput } = await import(
+      '~~/server/utils/documents/view-images-tool'
+    )
+    const bodies: Record<string, unknown>[] = []
+    const fakeFetch = (async (_input: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)))
+
+      const payload = responses[
+        Math.min(bodies.length - 1, responses.length - 1)
+      ]
+
+      return new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }) as FetchFunction
+
+    await generateText({
+      model: model(fakeFetch),
+      prompt: 'Look at the image.',
+      tools: {
+        view_images: dynamicTool({
+          description: 'View images.',
+          inputSchema: jsonSchema({ type: 'object', properties: {} }),
+          execute: async () => ({ shown: ['F1'], notShown: [], note: '' }),
+          toModelOutput: ({ output }) => {
+            return buildViewImagesModelOutput(output, [{
+              fileId: 'F1',
+              mediaType: 'image/png',
+              data: RED_PNG_BASE64,
+              bytes: RED_PNG_BYTES,
+            }])
+          },
+        }),
+      },
+      stopWhen: stepCountIs(2),
+    })
+
+    return bodies
+  }
+
+  it('Anthropic gets the id line and an image block', async () => {
+    const bodies = await captureViewRequests((fetch) => {
+      return createAnthropic({ apiKey: 'test', fetch })('claude-sonnet-4-5')
+    }, [
+      anthropicMessage('msg_1', [{
+        type: 'tool_use',
+        id: 'toolu_1',
+        name: 'view_images',
+        input: {},
+      }], 'tool_use'),
+      anthropicMessage('msg_2', [{ type: 'text', text: 'Red.' }], 'end_turn'),
+    ])
+    const paths = findBase64Paths(bodies[1])
+    const toolResult = readPath(bodies[1], paths[0]!.slice(0, -4)) as {
+      content: Array<{ type: string, text?: string }>
+    }
+
+    expect(toolResult.content.map(part => part.type)).toEqual([
+      'text',
+      'text',
+      'text',
+      'image',
+    ])
+    expect(toolResult.content[2]!.text).toBe('Image 1 of 1: file_id F1')
+  })
+
+  it('OpenAI Responses gets the image at low detail', async () => {
+    const bodies = await captureViewRequests((fetch) => {
+      return createOpenAI({ apiKey: 'test', fetch }).responses('gpt-5')
+    }, [
+      openAiResponse('resp_1', [openAiCall('call_1', 'view_images')]),
+      openAiResponse('resp_2', [{
+        type: 'message',
+        id: 'msg_1',
+        role: 'assistant',
+        status: 'completed',
+        content: [{ type: 'output_text', text: 'Red.', annotations: [] }],
+      }]),
+    ])
+    const paths = findBase64Paths(bodies[1])
+    const block = readPath(bodies[1], paths[0]!.slice(0, -1))
+
+    expect(block).toMatchObject({ type: 'input_image', detail: 'low' })
+  })
+})

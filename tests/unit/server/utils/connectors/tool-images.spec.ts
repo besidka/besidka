@@ -15,6 +15,10 @@ import {
   formatImageSize,
   toReplayedConnectorImageText,
 } from '~~/server/utils/connectors/tool-images'
+import {
+  REQUEST_IMAGES_MAX,
+  createRequestImageCounter,
+} from '~~/server/utils/ai/request-images'
 import { callToolResultToText } from '~~/server/utils/connectors/tool-definitions'
 import {
   countKeptConnectorImageLines,
@@ -550,6 +554,28 @@ describe('connector tool images', () => {
       expect(store.remainingImages()).toBe(CONNECTOR_IMAGES_PER_SEND)
       expect(store.remainingBytes())
         .toBe(CONNECTOR_IMAGES_MAX_BYTES_PER_SEND)
+    })
+
+    it('shares the request image limit with view_images', () => {
+      const requestImages = createRequestImageCounter()
+      const store = createConnectorImageStore(undefined, requestImages)
+      const image = {
+        mediaType: 'image/png' as const,
+        data: RED_PNG_BASE64,
+        bytes: RED_PNG_BYTES,
+      }
+
+      requestImages.setBaseline(REQUEST_IMAGES_MAX - 3)
+
+      expect(store.remainingImages()).toBe(3)
+
+      store.add('call-1', [image, image])
+
+      expect(requestImages.remaining()).toBe(1)
+
+      store.add('call-1', [])
+
+      expect(requestImages.remaining()).toBe(3)
     })
   })
 })

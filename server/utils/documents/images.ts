@@ -74,6 +74,13 @@ function isDecodableFileId(fileId: string): boolean {
 
 export interface DocumentImageOptions {
   allowGoogleContent?: boolean
+  /**
+   * Leaves out images a connector returned (`source: 'connector'`) and
+   * files past their `expiresAt`. `view_images` sets it: a connector image
+   * shown again would reach the model as the user's own file, without the
+   * connector's taint.
+   */
+  ownFilesOnly?: boolean
 }
 
 /**
@@ -104,6 +111,8 @@ export async function resolveOwnedImageFiles(
       size: schema.files.size,
       externalSource: schema.files.externalSource,
       googleDerivedAt: schema.files.googleDerivedAt,
+      source: schema.files.source,
+      expiresAt: schema.files.expiresAt,
     })
       .from(schema.files)
       .where(and(
@@ -111,8 +120,20 @@ export async function resolveOwnedImageFiles(
         inArray(schema.files.id, decodableIds),
       ))
 
+    const now = Date.now()
+
     for (const row of rows) {
       if (!options.allowGoogleContent && isGoogleContentFile(row)) {
+        continue
+      }
+
+      if (
+        options.ownFilesOnly
+        && (
+          row.source === 'connector'
+          || (row.expiresAt !== null && row.expiresAt.getTime() <= now)
+        )
+      ) {
         continue
       }
 

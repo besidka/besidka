@@ -1632,6 +1632,10 @@ ICO; at most 4 images per call (`CONNECTOR_IMAGES_PER_CALL`), 20 per send
 send is in every later request of it), 3.5 MB decoded each
 (`CONNECTOR_IMAGE_MAX_BYTES`, under Anthropic's 5 MB), 12 MB per send
 (`CONNECTOR_IMAGES_MAX_BYTES_PER_SEND`, counted when the call runs). The
+20 per send is also shared with the images already in the request and with
+`view_images` through one request image count
+(`server/utils/ai/request-images.ts`, BES-561), so history images, viewed
+images and connector images together stay within Anthropic's 20. The
 store replaces a call id's entry on every result, even an empty one, so the
 totals stay right. Base64 that does not decode drops the image, not the call.
 The caps, the per-send budget and the type are checked from the string
