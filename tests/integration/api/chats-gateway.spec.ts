@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { streamText } from 'ai'
 import {
   keyProviderIdForGateway,
@@ -348,6 +356,10 @@ async function runHandler(
 }
 
 describe('gateway chat completion routing', () => {
+  beforeAll(async () => {
+    await getHandler()
+  }, 60_000)
+
   beforeEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
