@@ -1,6 +1,15 @@
+import { ARTIFACT_WRITES_PER_TURN } from '~~/server/utils/ai/artifact-tools'
+
+/**
+ * Whether the send's model can make images with Create image when the user
+ * turns it on. Gateway sends read `unknown`: the catalog decides per model,
+ * so the text names Create image without saying this model has it.
+ */
+export type ImageGenerationSupport = 'yes' | 'no' | 'unknown'
+
 export interface ImageRequestInstructionInput {
   isImageGenerationOn: boolean
-  canTurnOnImageGeneration: boolean
+  imageGenerationSupport: ImageGenerationSupport
   isRunCodeOn: boolean
   canRequestRunCode: boolean
   canCreateSvgArtifact: boolean
@@ -20,20 +29,25 @@ function buildRunCodeImageText(isRunCodeOn: boolean): string {
   ].join(' ')
 }
 
+const PHOTO_TEXT: Record<ImageGenerationSupport, string> = {
+  yes: 'You cannot make photos or painted illustrations without Create'
+    + ' image: tell the user in one sentence to turn on Create image in'
+    + ' the + menu.',
+  no: 'You cannot make photos or painted illustrations with this model:'
+    + ' say so in one sentence and suggest a model with Create image.',
+  unknown: 'You cannot make photos or painted illustrations without Create'
+    + ' image: say so in one sentence and that Create image in the + menu'
+    + ' makes them on models that have it.',
+}
+
 function buildNoRunCodeImageText(input: ImageRequestInstructionInput): string {
   const svgText = input.canCreateSvgArtifact
-    ? 'Make simple graphics as SVG, one svg artifact per image. At most 3'
-    + ' artifacts fit in one reply: for more, say how many you made and'
-    + ' offer the rest in the next message.'
+    ? 'Make simple graphics as SVG, one svg artifact per image. At most'
+    + ` ${ARTIFACT_WRITES_PER_TURN} artifacts fit in one reply: for more,`
+    + ' say how many you made and offer the rest in the next message.'
     : 'Give simple graphics as SVG in a fenced code block.'
-  const photoText = input.canTurnOnImageGeneration
-    ? 'You cannot make photos or painted illustrations without Create'
-    + ' image: tell the user in one sentence to turn on Create image in'
-    + ' the + menu.'
-    : 'You cannot make photos or painted illustrations with this model:'
-      + ' say so in one sentence and suggest a model with Create image.'
 
-  return `${svgText} ${photoText}`
+  return `${svgText} ${PHOTO_TEXT[input.imageGenerationSupport]}`
 }
 
 /**
@@ -43,8 +57,9 @@ function buildNoRunCodeImageText(input: ImageRequestInstructionInput): string {
  * PNG files. The order: Create image when on (its own instruction), the
  * user turning on Create image for photos, Run code PNG files (on, or asked
  * for with `request_run_code`), and SVG only when nothing else can draw. An
- * explicit SVG request always stays SVG. A send with none of those tools
- * gets no line, so a plain chat keeps its system text.
+ * explicit SVG request always stays SVG. A send with no Run code, no svg
+ * artifacts and no Create image on its model gets no line; any other send
+ * gets about 60 to 90 tokens, after the cached prefix.
  */
 export function buildImageRequestInstruction(
   input: ImageRequestInstructionInput,
@@ -56,7 +71,7 @@ export function buildImageRequestInstruction(
     || (
       !canUseRunCode
       && !input.canCreateSvgArtifact
-      && !input.canTurnOnImageGeneration
+      && input.imageGenerationSupport !== 'yes'
     )
   ) {
     return null
@@ -67,7 +82,7 @@ export function buildImageRequestInstruction(
     'vector art or an editable icon or logo:',
   ]
 
-  if (canUseRunCode && input.canTurnOnImageGeneration) {
+  if (canUseRunCode && input.imageGenerationSupport === 'yes') {
     lines.push(
       'for a photo or a painted illustration, tell the user in one sentence',
       'to turn on Create image in the + menu; for simple graphics (shapes,',

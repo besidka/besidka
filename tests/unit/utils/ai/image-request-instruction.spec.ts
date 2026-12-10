@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ARTIFACT_WRITES_PER_TURN } from '~~/server/utils/ai/artifact-tools'
 import {
   buildImageRequestInstruction,
   IMAGE_REQUEST_NO_CLAIM_TEXT,
@@ -6,7 +7,7 @@ import {
 
 const baseInput = {
   isImageGenerationOn: false,
-  canTurnOnImageGeneration: false,
+  imageGenerationSupport: 'no' as const,
   isRunCodeOn: false,
   canRequestRunCode: false,
   canCreateSvgArtifact: true,
@@ -47,7 +48,7 @@ describe('buildImageRequestInstruction', () => {
   it('sends photos to Create image and graphics to Run code', () => {
     const text = buildImageRequestInstruction({
       ...baseInput,
-      canTurnOnImageGeneration: true,
+      imageGenerationSupport: 'yes',
       canRequestRunCode: true,
     }) ?? ''
 
@@ -67,7 +68,7 @@ describe('buildImageRequestInstruction', () => {
   it('points to Create image when the model has it but it is off', () => {
     const text = buildImageRequestInstruction({
       ...baseInput,
-      canTurnOnImageGeneration: true,
+      imageGenerationSupport: 'yes',
     })
 
     expect(text).toContain('turn on Create image in the + menu')
@@ -78,7 +79,7 @@ describe('buildImageRequestInstruction', () => {
     const text = buildImageRequestInstruction({
       ...baseInput,
       canCreateSvgArtifact: false,
-      canTurnOnImageGeneration: true,
+      imageGenerationSupport: 'yes',
     })
 
     expect(text).toContain('SVG in a fenced code block')
@@ -90,6 +91,29 @@ describe('buildImageRequestInstruction', () => {
       ...baseInput,
       canCreateSvgArtifact: false,
     })).toBeNull()
+  })
+
+  it('names Create image without promising it on a gateway model', () => {
+    const text = buildImageRequestInstruction({
+      ...baseInput,
+      imageGenerationSupport: 'unknown',
+    })
+
+    expect(text).toContain('on models that have it')
+    expect(text).not.toContain('suggest a model')
+  })
+
+  it('adds nothing on a gateway send without svg artifacts', () => {
+    expect(buildImageRequestInstruction({
+      ...baseInput,
+      imageGenerationSupport: 'unknown',
+      canCreateSvgArtifact: false,
+    })).toBeNull()
+  })
+
+  it('states the artifact write limit from the code', () => {
+    expect(buildImageRequestInstruction(baseInput))
+      .toContain(`At most ${ARTIFACT_WRITES_PER_TURN} artifacts`)
   })
 
   it('keeps an explicit SVG request as SVG', () => {

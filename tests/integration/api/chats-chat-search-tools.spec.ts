@@ -838,7 +838,7 @@ describe('chat search tools send-path wiring', () => {
 
       const imageRequestLine = buildImageRequestInstruction({
         isImageGenerationOn: false,
-        canTurnOnImageGeneration: true,
+        imageGenerationSupport: 'yes',
         isRunCodeOn: false,
         canRequestRunCode: false,
         canCreateSvgArtifact: false,

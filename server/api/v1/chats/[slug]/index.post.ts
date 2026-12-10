@@ -2666,9 +2666,12 @@ export default defineEventHandler(async (event) => {
   const isRunCodeRequestRegistered = isRunCodeRequestOffered
     || (toolApprovalsActive && resumeAnswersRunCodeRequest)
   const imageRequestInstruction = buildImageRequestInstruction({
-    isImageGenerationOn: requestedTools.includes('image_generation'),
-    canTurnOnImageGeneration: !gatewayId
-      && (model?.tools ?? []).includes('image_generation'),
+    isImageGenerationOn: codeExecutionGate.tools.includes('image_generation'),
+    imageGenerationSupport: gatewayId
+      ? 'unknown'
+      : (model?.tools ?? []).includes('image_generation')
+        ? 'yes'
+        : 'no',
     isRunCodeOn: requestedTools.includes('code_execution'),
     canRequestRunCode: isRunCodeRequestOffered,
     canCreateSvgArtifact: artifactToolsRegistered
