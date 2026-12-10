@@ -565,12 +565,19 @@ function readSystemPrompt(callOptions: any): string {
 
 const DATE_LINE_PATTERN = /(?:^|\n\n)Today is [A-Z][a-z]+, \d{4}-\d{2}-\d{2} [^\n]*Never take the current date from your own knowledge\.$/
 
+const IMAGE_REQUEST_LINE_START = 'When the user asks for images or pictures'
+
 function readSystemPromptBeforeDateLine(callOptions: any): string {
   const systemPrompt = readSystemPrompt(callOptions)
 
   expect(systemPrompt).toMatch(DATE_LINE_PATTERN)
 
   return systemPrompt.replace(DATE_LINE_PATTERN, '')
+    .split('\n\n')
+    .filter((block) => {
+      return !block.startsWith(IMAGE_REQUEST_LINE_START)
+    })
+    .join('\n\n')
 }
 
 function readAttribute(name: string) {

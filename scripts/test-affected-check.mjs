@@ -3347,6 +3347,14 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^server\/utils\/ai\/image-request-instruction\.ts$/,
+      tests: [
+        'tests/unit/utils/ai/image-request-instruction.spec.ts',
+        'tests/unit/utils/ai/chat-instructions.spec.ts',
+        'tests/integration/api/chats-single-step-characterization.spec.ts',
+      ],
+    },
+    {
       pattern: /^server\/utils\/ai\/current-date-instruction\.ts$/,
       tests: [
         'tests/unit/utils/ai/native-search-instruction.spec.ts',

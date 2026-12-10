@@ -370,6 +370,7 @@ import {
   DOCUMENT_TOOL_NAME,
 } from '#shared/utils/documents'
 import { buildArtifactInstructions } from '~~/server/utils/ai/artifact-tools'
+import { buildImageRequestInstruction } from '~~/server/utils/ai/image-request-instruction'
 import { useArtifactBlobStore } from '~~/server/utils/artifacts/blob-store'
 import { collectArtifactAttachments } from '#shared/utils/artifacts'
 import { resolveArtifactAttachmentParts } from '~~/server/utils/artifacts/attachments'
@@ -2664,6 +2665,18 @@ export default defineEventHandler(async (event) => {
     && runCodeRequestMode !== 'blocked'
   const isRunCodeRequestRegistered = isRunCodeRequestOffered
     || (toolApprovalsActive && resumeAnswersRunCodeRequest)
+  const imageRequestInstruction = buildImageRequestInstruction({
+    isImageGenerationOn: codeExecutionGate.tools.includes('image_generation'),
+    imageGenerationSupport: gatewayId
+      ? 'unknown'
+      : (model?.tools ?? []).includes('image_generation')
+        ? 'yes'
+        : 'no',
+    isRunCodeOn: requestedTools.includes('code_execution'),
+    canRequestRunCode: isRunCodeRequestOffered,
+    canCreateSvgArtifact: artifactToolsRegistered
+      && allowedArtifactKinds.includes('svg'),
+  })
   let didRequestRunCode = false
 
   if (isRunCodeRequestRegistered) {
@@ -3793,6 +3806,7 @@ export default defineEventHandler(async (event) => {
                 && !isResume,
               codeExecutionInputNames:
                 codeExecutionSession?.uploadedFileNames,
+              imageRequestInstruction,
               currentDateInstruction,
             }),
             reasoning: reasoningEffort,

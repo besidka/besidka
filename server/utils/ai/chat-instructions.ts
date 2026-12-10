@@ -25,6 +25,7 @@ export interface ChatInstructionsInput {
   googleToolsWithheldReason?: GoogleToolsWithheldReason | null
   toolIndexBlock?: string | null
   codeExecutionInputNames?: string[]
+  imageRequestInstruction?: string | null
   autoWebSearchNeedsSearch?: boolean
   currentDateInstruction: string
 }
@@ -72,6 +73,7 @@ export function buildChatInstructions(
     googleToolsWithheldReason,
     toolIndexBlock,
     codeExecutionInputNames,
+    imageRequestInstruction,
     autoWebSearchNeedsSearch,
     currentDateInstruction,
   } = input
@@ -128,6 +130,10 @@ export function buildChatInstructions(
         'decline a valid image request or claim image generation is unavailable.',
         'The tool saves the result in the user private file library.',
       ].join(' '))
+  }
+
+  if (imageRequestInstruction) {
+    instructions.push(imageRequestInstruction)
   }
 
   if (shouldNudgeNativeSearch) {
