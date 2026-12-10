@@ -325,7 +325,10 @@ own error or abort chunks are dropped and the `finish` chunk always follows.
 Its usage joins the search answer continuation's in the stored usage, and the
 wide event records `skippedFilesSummary: { skipped, producedText, error }`.
 The prompt carries no files or tool history, so it costs a few hundred
-tokens. A document made with
+tokens. It sets no output cap of its own (the same `maxOutputTokens` as the
+search answer continuation): on OpenAI Responses and Gemini 3 reasoning
+tokens count toward that cap, and a small one could leave the note empty;
+the instruction keeps the text to one to three sentences. A document made with
 `create_document` is edited only with `revisionOf`: Run code prepares what
 `create_document` cannot make (cropped images, charts) and the next version
 places them, so the edit stays a version instead of a loose PDF; the

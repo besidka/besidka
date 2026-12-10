@@ -10,7 +10,6 @@ import { sumLanguageModelUsages } from '~~/server/utils/ai/message-usage'
 
 export const SKIPPED_FILES_SUMMARY_MAX_NAMES = 40
 export const SKIPPED_FILES_SUMMARY_MAX_REPLY_CHARS = 12_000
-export const SKIPPED_FILES_SUMMARY_MAX_OUTPUT_TOKENS = 400
 
 export const SKIPPED_FILES_SUMMARY_INSTRUCTIONS = 'You are finishing your '
   + 'own reply in a chat. Your code made files, and they were saved only '

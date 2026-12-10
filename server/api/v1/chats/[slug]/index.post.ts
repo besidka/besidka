@@ -623,7 +623,6 @@ import {
 import { createCodeExecutionStream } from '~~/server/utils/code-execution/stream'
 import {
   SKIPPED_FILES_SUMMARY_INSTRUCTIONS,
-  SKIPPED_FILES_SUMMARY_MAX_OUTPUT_TOKENS,
   mergeContinuationResults,
   readLastUserText,
   withSkippedFilesSummary,
@@ -4244,7 +4243,7 @@ export default defineEventHandler(async (event) => {
             reasoning: capContinuationReasoningEffort(reasoningEffort),
             messages: summaryMessages,
             experimental_transform: smoothStream(),
-            maxOutputTokens: SKIPPED_FILES_SUMMARY_MAX_OUTPUT_TOKENS,
+            maxOutputTokens: gatewayMaxOutputTokens,
             timeout: resolveStreamTimeout({
               providerId: gatewayId ? undefined : telemetryProviderId,
               base: { totalMs: TOOL_LOOP_CONTINUATION_TIMEOUT_MS },
