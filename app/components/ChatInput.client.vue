@@ -174,7 +174,7 @@
                 icon-name="lucide:square"
                 icon-only
                 tooltip-position="left"
-                @click="stop"
+                @click="onStopClick"
               />
               <UiButton
                 v-show="canShowRegenerate"
@@ -1933,7 +1933,45 @@ function handleEnter(event: KeyboardEvent) {
   sendMessage()
 }
 
+const isSendingMessage = shallowRef<boolean>(false)
+const STOP_AFTER_SEND_GUARD_MS = 600
+let lastSentAt = 0
+
+/**
+ * Stop takes the place of Send as soon as a message goes out, so the second
+ * click of a fast double click on Send landed on Stop and dropped the
+ * message before it reached the server (BES-566). A Stop click that soon
+ * after a send is ignored.
+ */
+function onStopClick() {
+  if (Date.now() - lastSentAt < STOP_AFTER_SEND_GUARD_MS) {
+    return
+  }
+
+  props.stop()
+}
+
+/**
+ * Sends the composer once per press. The checks below wait for link
+ * detection and the transfer consent, and a second Enter or click in that
+ * time used to send the same message again after the first one had cleared
+ * the field, which posted a user message with no parts (BES-566).
+ */
 async function sendMessage() {
+  if (isSendingMessage.value) {
+    return
+  }
+
+  isSendingMessage.value = true
+
+  try {
+    await sendComposerMessage()
+  } finally {
+    isSendingMessage.value = false
+  }
+}
+
+async function sendComposerMessage() {
   if (!hasMessage.value) {
     return useWarningMessage('Please enter a message before sending.')
   }
@@ -1998,6 +2036,10 @@ async function sendMessage() {
     return
   }
 
+  if (!hasMessage.value) {
+    return
+  }
+
   lastSentConnectorText.value = prefilledTexts.value.length > 0
     ? ''
     : commands.stripFromText(message.value)
@@ -2009,6 +2051,7 @@ async function sendMessage() {
   )
 
   message.value = text
+  lastSentAt = Date.now()
   emit('submit')
   message.value = ''
   files.value = []

@@ -670,6 +670,22 @@ export function hasMeaningfulAssistantParts(message: UIMessage | undefined) {
   })
 }
 
+export const INVALID_CHAT_REQUEST_MESSAGE
+  = 'Skipped a send whose last message is not a user message'
+
+/**
+ * A send whose last message the server would reject (BES-566): a message
+ * that is not the user's, or that has no part. Such a request answers 400
+ * and leaves an error card, so the client skips it instead.
+ */
+export function isSendableUserMessage(
+  message: UIMessage | undefined,
+): boolean {
+  return message?.role === 'user'
+    && Array.isArray(message.parts)
+    && message.parts.length > 0
+}
+
 export function applyChatErrorToMessages(
   messages: UIMessage[],
   error: ChatErrorPayload,
@@ -1076,6 +1092,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   chat = toValue(chat)
 
   const chatSlug = chat.slug
+  const chatId = chat.id
   const { rememberChatGoogleData } = useChatGoogleData()
 
   const tools = shallowRef<Tools>(resolveInitialChatTools(chat.messages, {
@@ -1174,6 +1191,8 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   let toolApprovalResendAttempts = 0
   let toolApprovalResendTimeoutId: ReturnType<typeof setTimeout> | undefined
   let isStreamStallAbort = false
+  let isSkippedInvalidRequest = false
+  let skippedRequestReason = ''
 
   const {
     messages: sdkMessages,
@@ -1246,6 +1265,14 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
         const lastMessage = messages[messages.length - 1]
 
+        if (!isSendableUserMessage(lastMessage)) {
+          isSkippedInvalidRequest = true
+          skippedRequestReason = `role ${lastMessage?.role ?? 'none'}, `
+            + `${lastMessage?.parts?.length ?? 0} parts`
+
+          throw new Error(INVALID_CHAT_REQUEST_MESSAGE)
+        }
+
         const canSendCapabilityGatedFields = isModelCapabilityResolved.value
         const sentTools = canSendCapabilityGatedFields ? tools.value : []
 
@@ -1303,6 +1330,23 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       isError,
       messages,
     }) {
+      if (isSkippedInvalidRequest) {
+        isSkippedInvalidRequest = false
+        isPendingGenerationRetry = false
+        hadInterruptionThisTurn = false
+        pendingRetryAttempts = 0
+        pendingError.value = null
+        transportRequestId.value = undefined
+        waitingForPreviousReplySince.value = 0
+        sdkClearError()
+        wakeLock.release()
+        isAwaitingGeneration.value = false
+        tools.value = stripCodeExecutionTool(tools.value)
+        nuxtApp.callHook('chat:generation-finished')
+
+        return
+      }
+
       if (!isError && !isSdkDisconnect) {
         settleGoogleFirstSend(chatSlug)
       }
@@ -1432,6 +1476,12 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       pendingRetryAttempts = 0
     },
     onError(error: any) {
+      if (isSkippedInvalidRequest) {
+        reportSkippedInvalidRequest()
+
+        return
+      }
+
       if (toolApprovalRemember.getInFlight().length > 0) {
         toolApprovalRequestError = error
       }
@@ -2014,6 +2064,16 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       return
     }
 
+    wakeLock.acquire()
+
+    const parts = await buildUserMessageParts(topic)
+
+    if (parts.length === 0) {
+      wakeLock.release()
+
+      return
+    }
+
     waitingForPreviousReplySince.value = 0
     isStopped.value = false
     isAwaitingGeneration.value = false
@@ -2023,9 +2083,6 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     currentTurnStartedAt.value = Date.now()
     reasoningSegmentTracker.reset()
     clearScheduledGenerationRetry()
-    wakeLock.acquire()
-
-    const parts = await buildUserMessageParts(topic)
 
     await waitForPendingStop()
 
@@ -2041,6 +2098,20 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     ]
 
     chatSdk.regenerate()
+  }
+
+  function reportSkippedInvalidRequest(): void {
+    const { provider } = getModel(userModel.value)
+
+    reportChatClientError({
+      code: 'unknown',
+      message: INVALID_CHAT_REQUEST_MESSAGE,
+      reason: skippedRequestReason,
+      requestId: ulid(),
+      chatId,
+      modelId: userModel.value,
+      providerId: provider?.id,
+    })
   }
 
   /**

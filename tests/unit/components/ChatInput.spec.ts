@@ -1438,6 +1438,32 @@ describe('ChatInput.client', () => {
         expect((textarea.element as HTMLTextAreaElement).value).toBe('hello')
       })
 
+    it('sends once when Enter is pressed again while consent is checked '
+      + '(BES-566)', async () => {
+      let resolveConsent: (value: boolean) => void = () => {}
+
+      mocks.ensureSendConsent.mockImplementationOnce(() => {
+        return new Promise<boolean>((resolve) => {
+          resolveConsent = resolve
+        })
+      })
+
+      const wrapper = await mountChatInput()
+      const textarea = wrapper.get('textarea')
+
+      await textarea.setValue('hello')
+      await textarea.trigger('keydown.enter')
+      await textarea.trigger('keydown.enter')
+      await wrapper.get('[data-testid="send-message"]').trigger('click')
+      await flushPromises()
+
+      resolveConsent(true)
+      await flushPromises()
+
+      expect(wrapper.emitted('submit')).toHaveLength(1)
+      expect(mocks.ensureSendConsent).toHaveBeenCalledTimes(1)
+    })
+
     it('leaves the regenerate title alone when a key is present', async () => {
       const wrapper = await mountSuspended(ChatInput, {
         props: {
@@ -1483,6 +1509,34 @@ describe('ChatInput.client', () => {
       expect(wrapper.get('[data-testid="stop-generation"]').isVisible()).toBe(true)
       expect(wrapper.get('[data-testid="regenerate"]').isVisible()).toBe(false)
       expect(wrapper.get('[data-testid="send-message"]').isVisible()).toBe(false)
+    })
+
+    it('ignores the second click of a double click on Send that lands on '
+      + 'Stop (BES-566)', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+
+      try {
+        const stop = vi.fn()
+        const wrapper = await mountChatInput({ stop })
+
+        await wrapper.get('textarea').setValue('hello')
+        await wrapper.get('[data-testid="send-message"]').trigger('click')
+        await flushPromises()
+        await wrapper.setProps({ displayStop: true })
+
+        vi.advanceTimersByTime(200)
+        await wrapper.get('[data-testid="stop-generation"]').trigger('click')
+
+        expect(wrapper.emitted('submit')).toHaveLength(1)
+        expect(stop).not.toHaveBeenCalled()
+
+        vi.advanceTimersByTime(1000)
+        await wrapper.get('[data-testid="stop-generation"]').trigger('click')
+
+        expect(stop).toHaveBeenCalledTimes(1)
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('shows Retry alone once nothing is generating', async () => {
