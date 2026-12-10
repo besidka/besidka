@@ -37,7 +37,9 @@
         <span
           data-testid="document-row-version"
           :title="hasVersions
-            ? getDocumentVersionsTitle(item.versionCount)
+            ? getDocumentVersionsTitle(item.versionCount, {
+              sizeCountsAll: false,
+            })
             : undefined"
         >
           {{ getDocumentVersionsLabel(item.revision, item.versionCount) }}
@@ -231,7 +233,8 @@ const metaLabel = computed<string>(() => {
   return getDocumentMetaLabel(
     props.item.format,
     props.item.stats,
-    hasVersions.value ? props.item.versionsSize : props.item.size,
+    props.item.size,
+    hasVersions.value ? props.item.versionsSize : undefined,
   )
 })
 

@@ -67,15 +67,30 @@ export function getDocumentStatsLabel(
   return ''
 }
 
+/**
+ * The stats and size of a document. With `versionsSize`, a document with
+ * more than one version shows the newest version's size, the same as its
+ * card in the chat, then the size of all versions (BES-576): the Fable
+ * check found the Documents page showing 125 KB next to a 68 KB card.
+ */
 export function getDocumentMetaLabel(
   format: DocumentFormat,
   stats: DocumentStats | null | undefined,
   size: number | null | undefined,
+  versionsSize?: number | null,
 ): string {
   const parts = [getDocumentStatsLabel(format, stats)]
 
   if (typeof size === 'number' && size > 0) {
     parts.push(formatFileSize(size))
+  }
+
+  if (
+    typeof versionsSize === 'number'
+    && versionsSize > 0
+    && versionsSize !== size
+  ) {
+    parts.push(`${formatFileSize(versionsSize)} with all versions`)
   }
 
   return parts.filter(Boolean).join(' · ')
@@ -108,8 +123,13 @@ export function getDocumentVersionsLabel(
     : getDocumentVersionLabel(revision)
 }
 
-export function getDocumentVersionsTitle(versionCount: number): string {
-  return `${versionCount} versions. Shows the newest; the size counts all.`
+export function getDocumentVersionsTitle(
+  versionCount: number,
+  options: { sizeCountsAll?: boolean } = { sizeCountsAll: true },
+): string {
+  return options.sizeCountsAll
+    ? `${versionCount} versions. Shows the newest; the size counts all.`
+    : `${versionCount} versions. Shows the newest.`
 }
 
 /**

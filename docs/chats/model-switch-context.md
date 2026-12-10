@@ -178,8 +178,10 @@ returns the list; `sanitizeMessagesForModelContext()` stays as a wrapper.
 By design, there is still no notice for parts the sanitizer always drops
 (reasoning, tool calls and results, sources). Still open: no notice for
 window files of unknown size (missing, unowned or `data:` URLs), and the
-notice lives on the live turn only, so it is not persisted. See
-`docs/files.md`.
+notice was kept on the live turn only. Since BES-576 the part is also
+stored with the reply, so it survives a reload (the Fable check of BES-559
+saw it vanish); public shares and branches leave it out, because it lists
+the owner's file names. See `docs/files.md`.
 
 ### Office files reached providers as raw file parts (closed by BES-370)
 
