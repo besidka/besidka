@@ -146,7 +146,7 @@ placement before it tells the user a version is done.
   the model to look at a PDF with images before it says it is done, and the
   tool result of such a PDF carries `nextStep`, which names the
   `read_document` call with the new document id and `view: true` (BES-575:
-  Claude Haiku skipped the rule in the description). `nextStep` reaches the
+  Claude Haiku skipped the rule in the description). It is added only while a rendered view of the send is left: `create_document` and `read_document` share one `RenderedViewBudget` from the capability, so a third PDF in a reply does not ask for a check that would be refused, and the model cannot loop on it. `nextStep` reaches the
   model only; the stored part keeps the id, format, title and version.
 - **Which bytes:** a `ready` version with a file sends its stored file (the
   user's own `files` row only). A version with no file yet, which is every

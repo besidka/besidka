@@ -136,9 +136,11 @@ describe('create_document tool', () => {
     enabledFormats: readonly DocumentFormat[] = DOCUMENT_FORMATS,
     isGoogleDerived?: () => boolean,
     canViewRendered?: boolean,
+    viewBudget?: { used: number },
   ) {
     const tools = createDocumentTool({
       canViewRendered,
+      viewBudget,
       userId,
       chatId,
       db: testDb.db,
@@ -656,6 +658,41 @@ describe('create_document tool', () => {
 
       expect(docx).not.toHaveProperty('nextStep')
       expect(unseen).not.toHaveProperty('nextStep')
+    })
+
+    it('asks for a rendered check only while a view is left', async () => {
+      const png = await seedFile(userId, 'image/png', 'budget.png')
+      const pdfSpec = { ...createImageSpec(png), format: 'pdf', pageSize: 'A4' }
+      const budget = { used: 0 }
+      const documentTool = createTool(
+        DOCUMENT_FORMATS,
+        undefined,
+        true,
+        budget,
+      )
+      const first = await documentTool.execute(
+        { ...pdfSpec, title: 'First' },
+        {},
+      )
+      const second = await documentTool.execute(
+        { ...pdfSpec, title: 'Second' },
+        {},
+      )
+      const third = await documentTool.execute(
+        { ...pdfSpec, title: 'Third' },
+        {},
+      )
+      const spent = await createTool(
+        DOCUMENT_FORMATS,
+        undefined,
+        true,
+        { used: 2 },
+      ).execute(pdfSpec, {})
+
+      expect(first).toHaveProperty('nextStep')
+      expect(second).toHaveProperty('nextStep')
+      expect(third).not.toHaveProperty('nextStep')
+      expect(spent).not.toHaveProperty('nextStep')
     })
 
     it('accepts a WebP image, which the render converts', async () => {

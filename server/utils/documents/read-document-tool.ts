@@ -57,6 +57,19 @@ export interface ReadDocumentToolInput {
   loadView?: (
     input: RenderedViewInput,
   ) => ReturnType<typeof loadRenderedDocumentView>
+  /**
+   * The rendered views this send used, shared with `create_document` so it
+   * asks for a check only while one is left (BES-575).
+   */
+  viewBudget?: RenderedViewBudget
+}
+
+export interface RenderedViewBudget {
+  used: number
+}
+
+export function createRenderedViewBudget(): RenderedViewBudget {
+  return { used: 0 }
 }
 
 export interface ReadDocumentRendered {
@@ -170,7 +183,7 @@ export function createReadDocumentTool(
 ): ToolSet {
   let reads = 0
   let failures = 0
-  let views = 0
+  const viewBudget = input.viewBudget ?? createRenderedViewBudget()
   let viewedBytes = 0
   const viewedByCallId = new Map<string, ViewedDocument>()
   const canView = input.canViewRendered === true
@@ -208,11 +221,11 @@ export function createReadDocumentTool(
     specText: string,
     toolCallId: string,
   ): Promise<ReadDocumentRendered> {
-    if (views >= DOCUMENT_VIEW_PER_SEND) {
+    if (viewBudget.used >= DOCUMENT_VIEW_PER_SEND) {
       return skipped(RENDERED_VIEW_SKIP_REASONS.perSend)
     }
 
-    views += 1
+    viewBudget.used += 1
 
     const result = await (input.loadView ?? loadRenderedDocumentView)({
       db: input.db,
@@ -342,7 +355,11 @@ export function createReadDocumentTool(
         }
 
         input.logger.set({
-          attributes: { documents: { read: { reads, failures, views } } },
+          attributes: {
+            documents: {
+              read: { reads, failures, views: viewBudget.used },
+            },
+          },
         })
 
         const revision = getDocumentRevision(latest)

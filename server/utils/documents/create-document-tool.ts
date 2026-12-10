@@ -17,6 +17,7 @@ import {
   DOCUMENT_TOOL_NAME,
   VIEW_IMAGES_TOOL_NAME,
   DOCUMENT_READ_TOOL_NAME,
+  DOCUMENT_VIEW_PER_SEND,
 } from '#shared/utils/documents'
 import type {
   DocumentFormat,
@@ -33,6 +34,7 @@ import {
   isRevisionConflictError,
 } from '~~/server/utils/documents/revisions'
 import type { DocumentRow } from '~~/server/utils/documents/store'
+import type { RenderedViewBudget } from '~~/server/utils/documents/read-document-tool'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
@@ -73,6 +75,7 @@ export interface CreateDocumentToolInput {
   isGoogleDerived?: () => boolean
   canViewImages?: boolean
   canViewRendered?: boolean
+  viewBudget?: RenderedViewBudget
 }
 
 export type DocumentSpecCheck
@@ -527,6 +530,29 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
   })
   let calls = 0
   let created = 0
+  let renderedChecksAsked = 0
+
+  function asksForRenderedCheck(
+    format: DocumentFormat,
+    imageCount: number,
+  ): boolean {
+    if (!input.canViewRendered || format !== 'pdf' || imageCount === 0) {
+      return false
+    }
+
+    const used = Math.max(
+      input.viewBudget?.used ?? 0,
+      renderedChecksAsked,
+    )
+
+    if (used >= DOCUMENT_VIEW_PER_SEND) {
+      return false
+    }
+
+    renderedChecksAsked += 1
+
+    return true
+  }
   let rejected = 0
 
   function logCounts(extra: Record<string, unknown> = {}): void {
@@ -752,9 +778,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             ...(row.rootDocumentId && row.revision
               ? { rootDocumentId: row.rootDocumentId, revision: row.revision }
               : {}),
-            ...(input.canViewRendered
-              && validSpec.format === 'pdf'
-              && imageIds.length > 0
+            ...(asksForRenderedCheck(validSpec.format, imageIds.length)
               ? { nextStep: buildRenderedCheckStep(row.id) }
               : {}),
           } satisfies DocumentToolOutput
