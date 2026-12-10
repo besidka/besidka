@@ -267,7 +267,7 @@
             #before
           >
             <p
-              class="shrink-0 px-2 text-xs text-base-content/60"
+              class="shrink-0 px-3 text-xs text-base-content/60"
               :data-testid="`chat-context-section-${group.id}-capped`"
             >
               Showing the latest {{ group.items.length }}.
@@ -306,7 +306,7 @@
             v-if="group.id === 'outputs' && hasAllArtifactsLink"
             #after
           >
-            <div class="mt-1 shrink-0 border-t border-base-300 pt-2">
+            <div class="mt-1 shrink-0 border-t border-base-300 px-1 pt-2">
               <NuxtLink
                 to="/chats/artifacts"
                 class="chat-context-row min-h-11 text-sm"
@@ -331,7 +331,7 @@
             v-else-if="group.id === 'used' && hasManageConnectorsLink"
             #after
           >
-            <div class="mt-1 shrink-0 border-t border-base-300 pt-2">
+            <div class="mt-1 shrink-0 border-t border-base-300 px-1 pt-2">
               <NuxtLink
                 :to="manageConnectorsLink"
                 class="chat-context-row min-h-11 text-sm"
@@ -708,7 +708,7 @@ async function onItemClick(item: ChatContextItem) {
 @reference "~/assets/css/main.css";
 
 .chat-context-row {
-  @apply flex w-full items-center gap-2 rounded-field px-2 py-1 text-left
+  @apply flex w-full items-center gap-2 rounded-box px-2 py-1 text-left
     cursor-pointer transition-colors duration-150 hover:bg-base-200
     focus-visible:outline-2 focus-visible:-outline-offset-2
     focus-visible:outline-accent;

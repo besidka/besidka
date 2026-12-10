@@ -113,162 +113,102 @@
           </p>
         </div>
 
-        <div
-          class="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-box border border-base-200 p-1"
-          data-testid="connector-picker-list-scroll"
-        >
-          <label
-            v-if="besidka"
-            class="flex w-full items-center gap-3 rounded-box px-3 py-2 hover:bg-base-200 max-sm:min-h-11"
-            :class="besidka.isSaving ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'"
-            data-testid="connector-picker-besidka"
-          >
-            <span
-              class="bubble grid size-8 shrink-0 place-items-center rounded-full bg-base-100 dark:bg-base-content/50 text-text dark:text-base-100 shadow-none"
-              data-testid="connector-picker-besidka-logo"
-              aria-hidden="true"
-            >
-              <Logo
-                short
-                class="size-5"
-              />
-            </span>
-            <span class="flex min-w-0 grow flex-col">
-              <span class="truncate text-sm font-medium">
-                Besidka
-              </span>
-              <span class="truncate text-xs text-base-content/60">
-                Your chats, projects, files and settings
-              </span>
-            </span>
-            <input
-              type="checkbox"
-              class="toggle toggle-sm toggle-accent shrink-0"
-              role="switch"
-              :checked="besidka.enabled"
-              :disabled="besidka.isSaving"
-              aria-label="Use Besidka tools in this chat"
-              data-testid="connector-picker-toggle-besidka"
-              @change="emit('toggle-besidka')"
-            >
-          </label>
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-box border border-base-200">
           <div
-            v-if="googleRows.length"
-            role="group"
-            aria-label="Google"
-            data-testid="connector-picker-google"
+            class="scroll-list min-h-0 flex-1"
+            data-testid="connector-picker-list-scroll"
           >
-            <ChatInputToolsMenuInfoNote
-              v-if="googleChoiceState === 'error'"
-              class="mx-3 mb-1 flex items-center gap-2"
-              data-testid="connector-picker-google-error"
+            <label
+              v-if="besidka"
+              class="flex w-full items-center gap-3 rounded-box px-3 py-2 hover:bg-base-200 max-sm:min-h-11"
+              :class="besidka.isSaving ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'"
+              data-testid="connector-picker-besidka"
             >
-              <span class="grow">
-                Could not load this chat's Google choice.
-              </span>
-              <button
-                type="button"
-                class="btn btn-xs shrink-0 max-sm:min-h-11"
-                data-testid="connector-picker-google-retry"
-                @click="emit('retry-google')"
+              <span
+                class="bubble grid size-8 shrink-0 place-items-center rounded-full bg-base-100 dark:bg-base-content/50 text-text dark:text-base-100 shadow-none"
+                data-testid="connector-picker-besidka-logo"
+                aria-hidden="true"
               >
-                Try again
-              </button>
-            </ChatInputToolsMenuInfoNote>
-            <ChatInputConnectorPickerGoogleRow
-              v-for="row in googleRows"
-              :key="row.entryId"
-              :row="row"
-              :is-saving="googleSavingServices.includes(row.service)"
-              :choice-state="googleChoiceState"
-              @toggle="emit('toggle-google', $event)"
-              @navigate="close"
-              @choose-model="emit('choose-model')"
-            />
-            <p
-              class="sr-only"
-              role="status"
-              aria-live="polite"
-              data-testid="connector-picker-google-status"
-            >
-              {{ googleAnnouncement }}
-            </p>
-          </div>
-          <ul
-            v-if="items.length"
-            class="grid grid-cols-[minmax(0,1fr)] gap-0.5"
-            data-testid="connector-picker-list"
-          >
-            <li
-              v-for="item in items"
-              :key="item.id"
-            >
-              <label
-                class="flex w-full items-center gap-3 rounded-box px-3 py-2 hover:bg-base-200 max-sm:min-h-11"
-                :class="isRowDisabled(item)
-                  ? 'cursor-not-allowed opacity-60'
-                  : 'cursor-pointer'
-                "
-              >
-                <ProfileConnectorsAvatar
-                  :title="item.title"
-                  :connector-id="item.id"
-                  :preset-id="item.presetId"
-                  :is-icon-available="item.isIconAvailable"
+                <Logo
+                  short
+                  class="size-5"
                 />
-                <span class="flex min-w-0 grow flex-col">
-                  <span class="truncate text-sm font-medium">
-                    {{ item.title }}
-                  </span>
-                  <span
-                    class="truncate text-xs text-base-content/60"
-                    :data-testid="`connector-picker-mode-${item.slug}`"
-                  >
-                    {{ item.host }} · {{ getModeText(item) }}
-                  </span>
+              </span>
+              <span class="flex min-w-0 grow flex-col">
+                <span class="truncate text-sm font-medium">
+                  Besidka
                 </span>
-                <span
-                  v-if="item.status === 'drifted'"
-                  class="badge badge-soft badge-warning badge-sm shrink-0"
-                  :data-testid="`connector-picker-drifted-${item.slug}`"
-                >
-                  Tools changed
+                <span class="truncate text-xs text-base-content/60">
+                  Your chats, projects, files and settings
                 </span>
-                <input
-                  type="checkbox"
-                  class="toggle toggle-sm toggle-accent shrink-0"
-                  role="switch"
-                  :checked="isSelected(item)"
-                  :disabled="isRowDisabled(item)"
-                  :aria-label="`Use ${item.title} in this chat`"
-                  :data-testid="`connector-picker-toggle-${item.slug}`"
-                  @change="onToggle(item.id)"
-                >
-              </label>
-            </li>
-          </ul>
-          <div
-            v-if="disabledItems.length"
-            :class="{ 'mt-2': items.length }"
-            data-testid="connector-picker-disabled-group"
-          >
-            <p
-              class="px-3 pt-2 pb-1 text-xs font-semibold uppercase text-base-content/70"
-              aria-hidden="true"
+              </span>
+              <input
+                type="checkbox"
+                class="toggle toggle-sm toggle-accent shrink-0"
+                role="switch"
+                :checked="besidka.enabled"
+                :disabled="besidka.isSaving"
+                aria-label="Use Besidka tools in this chat"
+                data-testid="connector-picker-toggle-besidka"
+                @change="emit('toggle-besidka')"
+              >
+            </label>
+            <div
+              v-if="googleRows.length"
+              role="group"
+              aria-label="Google"
+              data-testid="connector-picker-google"
             >
-              Not turned on
-            </p>
-            <ul class="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+              <ChatInputToolsMenuInfoNote
+                v-if="googleChoiceState === 'error'"
+                class="mx-3 mb-1 flex items-center gap-2"
+                data-testid="connector-picker-google-error"
+              >
+                <span class="grow">
+                  Could not load this chat's Google choice.
+                </span>
+                <button
+                  type="button"
+                  class="btn btn-xs shrink-0 max-sm:min-h-11"
+                  data-testid="connector-picker-google-retry"
+                  @click="emit('retry-google')"
+                >
+                  Try again
+                </button>
+              </ChatInputToolsMenuInfoNote>
+              <ChatInputConnectorPickerGoogleRow
+                v-for="row in googleRows"
+                :key="row.entryId"
+                :row="row"
+                :is-saving="googleSavingServices.includes(row.service)"
+                :choice-state="googleChoiceState"
+                @toggle="emit('toggle-google', $event)"
+                @navigate="close"
+                @choose-model="emit('choose-model')"
+              />
+              <p
+                class="sr-only"
+                role="status"
+                aria-live="polite"
+                data-testid="connector-picker-google-status"
+              >
+                {{ googleAnnouncement }}
+              </p>
+            </div>
+            <ul
+              v-if="items.length"
+              class="grid grid-cols-[minmax(0,1fr)] gap-0.5"
+              data-testid="connector-picker-list"
+            >
               <li
-                v-for="item in disabledItems"
+                v-for="item in items"
                 :key="item.id"
               >
-                <component
-                  :is="item.block ? 'div' : 'label'"
+                <label
                   class="flex w-full items-center gap-3 rounded-box px-3 py-2 hover:bg-base-200 max-sm:min-h-11"
-                  :class="!item.block && isSaving
+                  :class="isRowDisabled(item)
                     ? 'cursor-not-allowed opacity-60'
-                    : !item.block && 'cursor-pointer'
+                    : 'cursor-pointer'
                   "
                 >
                   <ProfileConnectorsAvatar
@@ -285,66 +225,128 @@
                       class="truncate text-xs text-base-content/60"
                       :data-testid="`connector-picker-mode-${item.slug}`"
                     >
-                      {{ item.host }} · {{ getModeLabel(item) }}
+                      {{ item.host }} · {{ getModeText(item) }}
                     </span>
                   </span>
-                  <NuxtLink
-                    v-if="item.block"
-                    :to="`/chats/connectors?connector=${item.id}`"
-                    class="btn btn-sm min-h-11 shrink-0 sm:min-h-8"
-                    :data-testid="`connector-picker-review-${item.slug}`"
-                    @click="close"
+                  <span
+                    v-if="item.status === 'drifted'"
+                    class="badge badge-soft badge-warning badge-sm shrink-0"
+                    :data-testid="`connector-picker-drifted-${item.slug}`"
                   >
-                    {{ item.block === 'review' ? 'Review tools' : 'Connect' }}
-                  </NuxtLink>
+                    Tools changed
+                  </span>
                   <input
-                    v-else
                     type="checkbox"
                     class="toggle toggle-sm toggle-accent shrink-0"
                     role="switch"
-                    :checked="false"
-                    :disabled="isSaving"
-                    :aria-label="`Turn on ${item.title}`"
+                    :checked="isSelected(item)"
+                    :disabled="isRowDisabled(item)"
+                    :aria-label="`Use ${item.title} in this chat`"
                     :data-testid="`connector-picker-toggle-${item.slug}`"
-                    @change="onEnable($event, item.id)"
+                    @change="onToggle(item.id)"
                   >
-                </component>
+                </label>
               </li>
             </ul>
-          </div>
-          <div
-            v-if="!items.length && !disabledItems.length && !isLoaded"
-            class="grid gap-2 p-2"
-            aria-hidden="true"
-            data-testid="connector-picker-skeleton"
-          >
-            <div class="skeleton skeleton--default h-10 w-full rounded-box" />
-            <div class="skeleton skeleton--default h-10 w-full rounded-box" />
-          </div>
-          <div
-            v-else-if="!items.length && !disabledItems.length"
-            class="px-6 py-10 text-center"
-            data-testid="connector-picker-empty"
-          >
-            <Icon
-              name="lucide:cable"
-              size="36"
-              class="mx-auto mb-3 opacity-60"
-            />
-            <p class="font-medium">
-              No connectors yet
-            </p>
-            <p class="mt-1 text-sm text-base-content/70">
-              Add a connector, then turn it on here.
-            </p>
-            <NuxtLink
-              to="/chats/connectors?add=presets"
-              class="btn btn-primary btn-sm mt-4 min-h-11 sm:min-h-8"
-              data-testid="connector-picker-add"
-              @click="close"
+            <div
+              v-if="disabledItems.length"
+              :class="{ 'mt-2': items.length }"
+              data-testid="connector-picker-disabled-group"
             >
-              Add a connector
-            </NuxtLink>
+              <p
+                class="px-3 pt-2 pb-1 text-xs font-semibold uppercase text-base-content/70"
+                aria-hidden="true"
+              >
+                Not turned on
+              </p>
+              <ul class="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+                <li
+                  v-for="item in disabledItems"
+                  :key="item.id"
+                >
+                  <component
+                    :is="item.block ? 'div' : 'label'"
+                    class="flex w-full items-center gap-3 rounded-box px-3 py-2 hover:bg-base-200 max-sm:min-h-11"
+                    :class="!item.block && isSaving
+                      ? 'cursor-not-allowed opacity-60'
+                      : !item.block && 'cursor-pointer'
+                    "
+                  >
+                    <ProfileConnectorsAvatar
+                      :title="item.title"
+                      :connector-id="item.id"
+                      :preset-id="item.presetId"
+                      :is-icon-available="item.isIconAvailable"
+                    />
+                    <span class="flex min-w-0 grow flex-col">
+                      <span class="truncate text-sm font-medium">
+                        {{ item.title }}
+                      </span>
+                      <span
+                        class="truncate text-xs text-base-content/60"
+                        :data-testid="`connector-picker-mode-${item.slug}`"
+                      >
+                        {{ item.host }} · {{ getModeLabel(item) }}
+                      </span>
+                    </span>
+                    <NuxtLink
+                      v-if="item.block"
+                      :to="`/chats/connectors?connector=${item.id}`"
+                      class="btn btn-sm min-h-11 shrink-0 sm:min-h-8"
+                      :data-testid="`connector-picker-review-${item.slug}`"
+                      @click="close"
+                    >
+                      {{ item.block === 'review' ? 'Review tools' : 'Connect' }}
+                    </NuxtLink>
+                    <input
+                      v-else
+                      type="checkbox"
+                      class="toggle toggle-sm toggle-accent shrink-0"
+                      role="switch"
+                      :checked="false"
+                      :disabled="isSaving"
+                      :aria-label="`Turn on ${item.title}`"
+                      :data-testid="`connector-picker-toggle-${item.slug}`"
+                      @change="onEnable($event, item.id)"
+                    >
+                  </component>
+                </li>
+              </ul>
+            </div>
+            <div
+              v-if="!items.length && !disabledItems.length && !isLoaded"
+              class="grid gap-2 p-2"
+              aria-hidden="true"
+              data-testid="connector-picker-skeleton"
+            >
+              <div class="skeleton skeleton--default h-10 w-full rounded-box" />
+              <div class="skeleton skeleton--default h-10 w-full rounded-box" />
+            </div>
+            <div
+              v-else-if="!items.length && !disabledItems.length"
+              class="px-6 py-10 text-center"
+              data-testid="connector-picker-empty"
+            >
+              <Icon
+                name="lucide:cable"
+                size="36"
+                class="mx-auto mb-3 opacity-60"
+              />
+              <p class="font-medium">
+                No connectors yet
+              </p>
+              <p class="mt-1 text-sm text-base-content/70">
+                Add a connector, then turn it on here.
+              </p>
+              <NuxtLink
+                to="/chats/connectors?add=presets"
+                class="btn btn-primary btn-sm mt-4 min-h-11 sm:min-h-8"
+                data-testid="connector-picker-add"
+                @click="close"
+              >
+                Add a connector
+              </NuxtLink>
+            </div>
           </div>
         </div>
         <p

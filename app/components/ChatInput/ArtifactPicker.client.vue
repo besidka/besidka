@@ -61,133 +61,135 @@
           @fallback="setKind('all')"
         />
 
-        <div
-          ref="scrollRef"
-          class="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-box border border-base-200 p-1"
-          data-testid="artifact-picker-list-scroll"
-        >
+        <div class="mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-box border border-base-200">
           <div
-            v-if="hasError"
-            class="alert alert-error alert-soft items-start"
-            role="alert"
-            data-testid="artifact-picker-error"
-          >
-            <Icon
-              name="lucide:circle-alert"
-              size="18"
-              class="shrink-0"
-              aria-hidden="true"
-            />
-            <div class="grow">
-              <p class="font-medium">
-                Couldn't load your artifacts
-              </p>
-              <p class="text-sm">
-                {{ errorMessage }}
-              </p>
-            </div>
-            <button
-              type="button"
-              class="btn btn-sm"
-              data-testid="artifact-picker-retry"
-              @click="refresh()"
-            >
-              Retry
-            </button>
-          </div>
-
-          <div
-            v-else-if="isSkeletonVisible"
-            class="flex flex-col gap-2 p-1"
-            aria-hidden="true"
-            data-testid="artifact-picker-skeleton"
+            ref="scrollRef"
+            class="scroll-list min-h-0 flex-1"
+            data-testid="artifact-picker-list-scroll"
           >
             <div
-              v-for="index in SKELETON_ROWS"
-              :key="index"
-              class="flex items-center gap-3 rounded-box border border-base-200/70 px-3 py-3"
+              v-if="hasError"
+              class="alert alert-error alert-soft items-start"
+              role="alert"
+              data-testid="artifact-picker-error"
             >
-              <div class="flex-1 space-y-2">
-                <div class="skeleton skeleton--default h-4 w-2/3 rounded-full" />
-                <div class="skeleton skeleton--default h-3 w-1/2 rounded-full" />
+              <Icon
+                name="lucide:circle-alert"
+                size="18"
+                class="shrink-0"
+                aria-hidden="true"
+              />
+              <div class="grow">
+                <p class="font-medium">
+                  Couldn't load your artifacts
+                </p>
+                <p class="text-sm">
+                  {{ errorMessage }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="btn btn-sm"
+                data-testid="artifact-picker-retry"
+                @click="refresh()"
+              >
+                Retry
+              </button>
+            </div>
+
+            <div
+              v-else-if="isSkeletonVisible"
+              class="flex flex-col gap-2 p-1"
+              aria-hidden="true"
+              data-testid="artifact-picker-skeleton"
+            >
+              <div
+                v-for="index in SKELETON_ROWS"
+                :key="index"
+                class="flex items-center gap-3 rounded-box border border-base-200/70 px-3 py-3"
+              >
+                <div class="flex-1 space-y-2">
+                  <div class="skeleton skeleton--default h-4 w-2/3 rounded-full" />
+                  <div class="skeleton skeleton--default h-3 w-1/2 rounded-full" />
+                </div>
               </div>
             </div>
-          </div>
 
-          <ul
-            v-else-if="items.length"
-            class="list"
-            data-testid="artifact-picker-list"
-          >
-            <HistoryArtifactRow
-              v-for="(artifact, index) in items"
-              :key="artifact.id"
-              :artifact="artifact"
-              :index="index"
-              mode="picker"
-              @pick="onPick"
-            />
-          </ul>
-
-          <div
-            v-else-if="hasLoaded && !hasMore && isFiltered"
-            class="px-6 py-10 text-center"
-            data-testid="artifact-picker-no-results"
-          >
-            <Icon
-              name="lucide:search-x"
-              size="36"
-              class="mx-auto mb-3 opacity-60"
-            />
-            <p class="font-medium">
-              {{ noResultsText }}
-            </p>
-            <button
-              type="button"
-              class="btn btn-sm mt-4"
-              data-testid="artifact-picker-clear"
-              @click="reset"
+            <ul
+              v-else-if="items.length"
+              class="list"
+              data-testid="artifact-picker-list"
             >
-              Clear
-            </button>
-          </div>
-
-          <div
-            v-else-if="hasLoaded && !hasMore"
-            class="px-6 py-10 text-center"
-            data-testid="artifact-picker-empty"
-          >
-            <Icon
-              name="lucide:app-window"
-              size="36"
-              class="mx-auto mb-3 opacity-60"
-            />
-            <p class="font-medium">
-              No artifacts yet
-            </p>
-            <p class="mt-2 text-sm text-base-content/70">
-              Ask for a quiz, a diagram or a small app in any chat
-            </p>
-          </div>
-
-          <div
-            v-if="hasMore && !hasError"
-            ref="sentinelRef"
-            class="js-artifact-picker-sentinel flex min-h-8 items-center justify-center py-2"
-          >
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm"
-              :disabled="isLoadingMore"
-              data-testid="artifact-picker-load-more"
-              @click="loadMore"
-            >
-              <span
-                v-if="isLoadingMore"
-                class="loading loading-spinner loading-xs"
+              <HistoryArtifactRow
+                v-for="(artifact, index) in items"
+                :key="artifact.id"
+                :artifact="artifact"
+                :index="index"
+                mode="picker"
+                @pick="onPick"
               />
-              Load more
-            </button>
+            </ul>
+
+            <div
+              v-else-if="hasLoaded && !hasMore && isFiltered"
+              class="px-6 py-10 text-center"
+              data-testid="artifact-picker-no-results"
+            >
+              <Icon
+                name="lucide:search-x"
+                size="36"
+                class="mx-auto mb-3 opacity-60"
+              />
+              <p class="font-medium">
+                {{ noResultsText }}
+              </p>
+              <button
+                type="button"
+                class="btn btn-sm mt-4"
+                data-testid="artifact-picker-clear"
+                @click="reset"
+              >
+                Clear
+              </button>
+            </div>
+
+            <div
+              v-else-if="hasLoaded && !hasMore"
+              class="px-6 py-10 text-center"
+              data-testid="artifact-picker-empty"
+            >
+              <Icon
+                name="lucide:app-window"
+                size="36"
+                class="mx-auto mb-3 opacity-60"
+              />
+              <p class="font-medium">
+                No artifacts yet
+              </p>
+              <p class="mt-2 text-sm text-base-content/70">
+                Ask for a quiz, a diagram or a small app in any chat
+              </p>
+            </div>
+
+            <div
+              v-if="hasMore && !hasError"
+              ref="sentinelRef"
+              class="js-artifact-picker-sentinel flex min-h-8 items-center justify-center py-2"
+            >
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                :disabled="isLoadingMore"
+                data-testid="artifact-picker-load-more"
+                @click="loadMore"
+              >
+                <span
+                  v-if="isLoadingMore"
+                  class="loading loading-spinner loading-xs"
+                />
+                Load more
+              </button>
+            </div>
           </div>
         </div>
       </div>

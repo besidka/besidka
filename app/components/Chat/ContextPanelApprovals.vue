@@ -9,7 +9,7 @@
     <li
       v-for="grant in grants"
       :key="grantKeyOf(grant)"
-      class="flex items-center gap-2 rounded-field px-2 py-1"
+      class="flex items-center gap-2 rounded-box px-2 py-1"
       :data-testid="`chat-context-approval-${grant.scope}`"
     >
       <span class="grid size-7 shrink-0 place-items-center rounded-field bg-base-200 text-base-content/70">
@@ -63,7 +63,7 @@
       v-if="hasChatGrants"
       #after
     >
-      <div class="mt-1 shrink-0 px-2">
+      <div class="mt-1 shrink-0 px-3">
         <button
           type="button"
           class="btn btn-soft btn-sm max-md:w-full"

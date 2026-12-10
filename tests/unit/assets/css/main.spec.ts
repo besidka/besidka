@@ -103,3 +103,56 @@ describe('side panel seam transition', () => {
       expect(resizingRule?.[2]).toContain('transition: none !important')
     })
 })
+
+describe('scroll-list utility', () => {
+  const utility = /@utility scroll-list \{([\s\S]*?)\n\}/.exec(stylesheet)?.[1]
+    ?? ''
+
+  it('pads the list so row highlights never touch the scroll edges', () => {
+    expect(utility).toMatch(/overflow-y:\s*auto;/)
+    expect(utility).toMatch(/padding:\s*--spacing\(1\);/)
+    expect(utility).toMatch(/scroll-padding-block:\s*--spacing\(1\);/)
+  })
+
+  it('fades the bottom only while rows remain below', () => {
+    expect(utility).toContain('@supports (animation-timeline: scroll())')
+    expect(utility).toContain('animation-timeline: scroll(self);')
+    expect(stylesheet).toMatch(
+      /@property --scroll-list-fade \{[^}]*initial-value:\s*0px;/,
+    )
+  })
+})
+
+describe('scroll lists use the shared utility and box-radius rows', () => {
+  const read = (path: string) => {
+    return readFileSync(resolve(process.cwd(), path), 'utf8')
+  }
+
+  it('applies scroll-list to the chat context panel list', () => {
+    const section = read('app/components/Chat/ContextPanelSection.vue')
+    const panel = read('app/components/Chat/ContextPanel.vue')
+
+    expect(section).toMatch(/\.chat-context-section-list \{\s*@apply scroll-list/)
+    expect(panel).toMatch(/\.chat-context-row \{\s*@apply[^;]*rounded-box/)
+    expect(panel).not.toMatch(/\.chat-context-row \{\s*@apply[^;]*rounded-field/)
+  })
+
+  it.each([
+    'app/components/ChatInput/SkillPicker.client.vue',
+    'app/components/ChatInput/ArtifactPicker.client.vue',
+    'app/components/ChatInput/ConnectorPicker.client.vue',
+    'app/components/ChatInput/CommandPicker.vue',
+  ])('applies scroll-list to %s inside a framed wrapper', (path) => {
+    const source = read(path)
+    const listClasses = [...source.matchAll(/class="([^"]*scroll-list[^"]*)"/g)]
+      .map((match) => {
+        return match[1]!
+      })
+
+    expect(listClasses.length).toBeGreaterThan(0)
+
+    for (const classes of listClasses) {
+      expect(classes).not.toMatch(/\b(border|shadow|bg-|rounded-)/)
+    }
+  })
+})
