@@ -310,7 +310,22 @@ files, before they are stored, so it cannot know in that reply which were
 skipped. The instruction tells it to put only final files in the output
 folder and never to say a file is saved or a document updated before the
 reply ends; the next turn gets a model-bound line naming the skipped files
-(`docs/chats/model-switch-context.md`). A document made with
+(`docs/chats/model-switch-context.md`).
+
+When files were skipped anyway, the reply gets one more short step before it
+ends (BES-574, `server/utils/code-execution/skipped-files-summary.ts`). The
+Run code stream reports the files it saved and skipped at each step's end
+(`getEndOfStepFiles`), and `withSkippedFilesSummary` holds the `finish`
+chunk, runs one tool-less `streamText` with the user's request as text, the
+reply's text and the real list of saved and skipped files, and streams its
+one to three sentences into the same reply. The Fable check of BES-559 found
+the reply saying "all 25 files are ready" while 5 were skipped. The step does
+not run for a reply that failed, was stopped or waits for an approval; its
+own error or abort chunks are dropped and the `finish` chunk always follows.
+Its usage joins the search answer continuation's in the stored usage, and the
+wide event records `skippedFilesSummary: { skipped, producedText, error }`.
+The prompt carries no files or tool history, so it costs a few hundred
+tokens. A document made with
 `create_document` is edited only with `revisionOf`: Run code prepares what
 `create_document` cannot make (cropped images, charts) and the next version
 places them, so the edit stays a version instead of a loose PDF; the

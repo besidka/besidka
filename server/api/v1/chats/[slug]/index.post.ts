@@ -621,6 +621,13 @@ import {
   isRunCodeRequestToolName,
 } from '#shared/utils/run-code-request'
 import { createCodeExecutionStream } from '~~/server/utils/code-execution/stream'
+import {
+  SKIPPED_FILES_SUMMARY_INSTRUCTIONS,
+  SKIPPED_FILES_SUMMARY_MAX_OUTPUT_TOKENS,
+  mergeContinuationResults,
+  readLastUserText,
+  withSkippedFilesSummary,
+} from '~~/server/utils/code-execution/skipped-files-summary'
 import { finalizeCodeExecutionParts } from '~~/server/utils/code-execution/message-parts'
 import {
   assertModelTransferConsent,
@@ -4228,6 +4235,47 @@ export default defineEventHandler(async (event) => {
           }
         }
 
+        function startSkippedFilesSummary(
+          summaryMessages: ModelMessage[],
+        ): SearchAnswerContinuationRun {
+          const summaryResult = streamText({
+            model: instance,
+            instructions: SKIPPED_FILES_SUMMARY_INSTRUCTIONS,
+            reasoning: capContinuationReasoningEffort(reasoningEffort),
+            messages: summaryMessages,
+            experimental_transform: smoothStream(),
+            maxOutputTokens: SKIPPED_FILES_SUMMARY_MAX_OUTPUT_TOKENS,
+            timeout: resolveStreamTimeout({
+              providerId: gatewayId ? undefined : telemetryProviderId,
+              base: { totalMs: TOOL_LOOP_CONTINUATION_TIMEOUT_MS },
+            }),
+            abortSignal: generationAbort.signal,
+            providerOptions: omitPromptCacheControl(providerOptions),
+          })
+
+          return {
+            stream: toUIMessageStream({
+              stream: summaryResult.stream,
+              sendStart: false,
+              sendFinish: false,
+              sendReasoning: false,
+              onError: error => exceptionMessage(error),
+            }),
+            settleUsage: async () => await summaryResult.totalUsage,
+            settle: async () => {
+              const steps = await summaryResult.steps
+
+              return {
+                usage: sumLanguageModelUsages(steps.map((step) => {
+                  return step.usage
+                })),
+                steps: [...steps],
+                finishReason: await summaryResult.finishReason,
+              }
+            },
+          }
+        }
+
         const searchAnswerGuarantee = toolLoop
           ? withSearchAnswerGuarantee({
             stream: correctedUiMessageStream,
@@ -4276,9 +4324,41 @@ export default defineEventHandler(async (event) => {
             guaranteedUiMessageStream as ReadableStream<UIMessageChunk>,
           ) as typeof guaranteedUiMessageStream
           : guaranteedUiMessageStream
+        const skippedFilesSummary = codeExecutionStream
+          && codeExecutionSession?.filesActive
+          ? withSkippedFilesSummary({
+            stream: codeExecutedUiMessageStream as ReadableStream<
+              UIMessageChunk
+            >,
+            getFiles: codeExecutionStream.getEndOfStepFiles,
+            isPaused: () => {
+              return toolApprovalCollector.isPaused()
+            },
+            userText: readLastUserText(modelMessages, [
+              TOOL_ROUND_CONTINUE_PROMPT,
+            ]),
+            startSummary: startSkippedFilesSummary,
+            buildFinishMessageMetadata: (continuation) => {
+              const steps = [
+                ...finishedSteps,
+                ...(searchAnswerGuarantee?.getOutcome().continuation?.steps
+                  ?? []),
+                ...continuation.steps,
+              ]
+
+              return buildLiveMessageMetadata(
+                sumLanguageModelUsages(steps.map(step => step.usage)),
+                steps,
+              )
+            },
+          })
+          : undefined
+        const summarizedUiMessageStream = skippedFilesSummary
+          ? skippedFilesSummary.stream as typeof codeExecutedUiMessageStream
+          : codeExecutedUiMessageStream
         const answeredUiMessageStream = areToolRoundsActive
           ? withToolBudgetPart(
-            codeExecutedUiMessageStream as ReadableStream<UIMessageChunk>,
+            summarizedUiMessageStream as ReadableStream<UIMessageChunk>,
             (hadError) => {
               return decideToolBudgetPart({
                 hadError,
@@ -4297,8 +4377,8 @@ export default defineEventHandler(async (event) => {
                 logger: aiLogger,
               })
             },
-          ) as typeof codeExecutedUiMessageStream
-          : codeExecutedUiMessageStream
+          ) as typeof summarizedUiMessageStream
+          : summarizedUiMessageStream
         const [clientStream, persistenceStream] = answeredUiMessageStream.tee()
 
         writer.merge(filterRecoverableUIMessageStreamErrors(clientStream))
@@ -4354,7 +4434,10 @@ export default defineEventHandler(async (event) => {
           isGoogleDerived: isGoogleDerivedSend,
           ensureGoogleDataFlag,
           getSearchAnswerContinuation: () => {
-            return searchAnswerGuarantee?.getOutcome().continuation
+            return mergeContinuationResults(
+              searchAnswerGuarantee?.getOutcome().continuation,
+              skippedFilesSummary?.getOutcome().continuation,
+            )
           },
           getCodeExecutionFileIds: codeExecutionStream?.getSavedFileIds,
           getRunState: generationGuardHeartbeat.confirmState,
@@ -4408,6 +4491,22 @@ export default defineEventHandler(async (event) => {
 
         if (searchAnswerGuarantee) {
           recordToolLoopOutcome(searchAnswerGuarantee.getOutcome())
+        }
+
+        if (skippedFilesSummary?.getOutcome().ran) {
+          const summaryOutcome = skippedFilesSummary.getOutcome()
+
+          aiLogger.set({
+            attributes: {
+              skippedFilesSummary: {
+                skipped: summaryOutcome.skipped,
+                producedText: summaryOutcome.producedText,
+                ...(summaryOutcome.error
+                  ? { error: summaryOutcome.error }
+                  : {}),
+              },
+            },
+          })
         }
 
         if (persistResult.emptyAnswerFailure) {

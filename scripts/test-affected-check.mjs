@@ -3052,6 +3052,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/code-execution/sdk-request-shape.spec.ts',
     'tests/unit/utils/code-execution/send.spec.ts',
     'tests/unit/utils/code-execution/shared.spec.ts',
+    'tests/unit/utils/code-execution/skipped-files-summary.spec.ts',
     'tests/unit/utils/code-execution/stream.spec.ts',
     'tests/unit/utils/ai/code-execution-cost.spec.ts',
     'tests/unit/utils/providers/code-execution-models.spec.ts',

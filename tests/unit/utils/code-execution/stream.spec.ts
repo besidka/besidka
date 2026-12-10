@@ -152,6 +152,10 @@ describe('createCodeExecutionStream', () => {
       },
     })
     expect(codeExecution.getSavedFileIds()).toEqual(['file-row-1'])
+    expect(codeExecution.getEndOfStepFiles()).toEqual({
+      saved: ['chart.png'],
+      skipped: [{ filename: 'archive.zip', reason: 'type-not-allowed' }],
+    })
 
     const savingChunks = byType(output, 'data-code-execution-saving')
 
