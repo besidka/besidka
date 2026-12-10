@@ -93,8 +93,8 @@ describe('buildModelContextMessages', () => {
       {
         type: 'text',
         text: 'Files from Run code that were NOT saved in this reply, so '
-          + 'they are not in the user\'s library: manual v2 .pdf (more '
-          + 'than 20 files in one reply), file (download failed)',
+          + 'they are not in the user\'s library: manual v2 .pdf (the '
+          + 'reply reached its file limit), file (download failed)',
       },
     ])
   })

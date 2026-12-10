@@ -78,7 +78,7 @@ export interface CodeExecutionView {
 const SKIP_REASON_TEXT: Record<CodeExecutionSkipReason, string> = {
   'type-not-allowed': 'file not saved: type not allowed',
   'too-large': 'file not saved: larger than 20 MB',
-  'limit-reached': 'file not saved: more than 20 files in one reply',
+  'limit-reached': 'file not saved: the reply reached its file limit',
   'reply-too-large': 'file not saved: the files of one reply passed 50 MB',
   'download-failed': 'file not saved: download failed',
   'validation-failed': 'file not saved: it did not pass validation',
