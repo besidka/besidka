@@ -3,6 +3,11 @@ import {
   formatDocumentCell,
   getDocumentMetaLabel,
   getDocumentStatsLabel,
+  getDocumentVersionLabel,
+  getDocumentVersionsDeleteNote,
+  getDocumentVersionsLabel,
+  getFileDisplaySize,
+  hasDocumentVersions,
   getMessageModelId,
   readSharedDocumentFile,
 } from '../../../app/utils/document-ui'
@@ -59,5 +64,36 @@ describe('document ui helpers', () => {
       .toBeNull()
     expect(readSharedDocumentFile({ data: {} })).toBeNull()
     expect(readSharedDocumentFile(null)).toBeNull()
+  })
+})
+
+describe('document versions (BES-562)', () => {
+  it('counts a row as versioned only with more than one version', () => {
+    expect(hasDocumentVersions(2)).toBe(true)
+    expect(hasDocumentVersions(1)).toBe(false)
+    expect(hasDocumentVersions(null)).toBe(false)
+    expect(hasDocumentVersions(undefined)).toBe(false)
+  })
+
+  it('labels the version and the delete of every version', () => {
+    expect(getDocumentVersionLabel(4)).toBe('v4')
+    expect(getDocumentVersionsLabel(4, 5)).toBe('v4 · 5 versions')
+    expect(getDocumentVersionsDeleteNote(4))
+      .toBe('Deletes all 4 versions of the document.')
+    expect(getDocumentVersionsDeleteNote(1)).toBeUndefined()
+  })
+
+  it('shows the size of all versions only for a versioned document', () => {
+    expect(getFileDisplaySize({
+      size: 10,
+      documentVersionCount: 3,
+      documentVersionsSize: 30,
+    })).toBe(30)
+    expect(getFileDisplaySize({
+      size: 10,
+      documentVersionCount: 1,
+      documentVersionsSize: 10,
+    })).toBe(10)
+    expect(getFileDisplaySize({ size: 10 })).toBe(10)
   })
 })

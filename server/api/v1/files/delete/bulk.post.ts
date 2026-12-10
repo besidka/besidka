@@ -1,11 +1,13 @@
 import { createError } from 'evlog'
 import { z } from 'zod'
 import { deleteOwnedFiles } from '~~/server/utils/files/delete-files'
+import { expandDocumentVersionFileIds } from '~~/server/utils/documents/version-groups'
 import { defineEventHandler, readBody, setResponseStatus } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
 const bodySchema = z.object({
   ids: z.array(z.string().min(1)).min(1).max(100),
+  versions: z.enum(['all']).optional(),
 })
 
 export default defineEventHandler(async (event) => {
@@ -27,9 +29,13 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  const userId = parseInt(session.user.id)
+  const fileIds = body.data.versions === 'all'
+    ? await expandDocumentVersionFileIds(useDb(), userId, body.data.ids)
+    : body.data.ids
   const result = await deleteOwnedFiles({
-    userId: parseInt(session.user.id),
-    fileIds: body.data.ids,
+    userId,
+    fileIds,
     logger,
   })
   const { deleted } = result
@@ -49,6 +55,10 @@ export default defineEventHandler(async (event) => {
       message: `Failed to delete ${failed.length} file(s) from storage`,
       status: 409,
     })
+  }
+
+  if (body.data.versions === 'all') {
+    return { deleted }
   }
 
   return setResponseStatus(event, 204, 'Files deleted successfully')

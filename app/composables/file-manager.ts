@@ -22,6 +22,7 @@ export function useFileManager() {
   const isLoading = shallowRef<boolean>(false)
   const isFlatSearching = shallowRef<boolean>(false)
   const isDeletingSelected = shallowRef<boolean>(false)
+  const lastDeletedFileIds = shallowRef<string[]>([])
   const searchLoadingTimeout = shallowRef<
     ReturnType<typeof setTimeout> | null
   >(null)
@@ -543,14 +544,18 @@ export function useFileManager() {
     const requestGeneration = fileRequestGeneration
 
     try {
-      await $fetch(`/api/v1/files/${id}`, {
+      const response = await $fetch(`/api/v1/files/${id}`, {
         method: 'DELETE',
+        query: { versions: 'all' },
       })
+      const deletedIds = readDeletedFileIds(response, id)
+
+      lastDeletedFileIds.value = deletedIds
 
       const hasStaleRequestContext
         = requestGeneration !== fileRequestGeneration
 
-      reconcileDeletedFiles([id])
+      reconcileDeletedFiles(deletedIds)
 
       if (hasStaleRequestContext) {
         await syncAfterStaleDelete()
@@ -583,15 +588,18 @@ export function useFileManager() {
     isDeletingSelected.value = true
 
     try {
-      await $fetch('/api/v1/files/delete/bulk', {
+      const response = await $fetch('/api/v1/files/delete/bulk', {
         method: 'POST',
-        body: { ids },
+        body: { ids, versions: 'all' },
       })
+      const deletedIds = readDeletedFileIds(response, ids)
+
+      lastDeletedFileIds.value = deletedIds
 
       const hasStaleRequestContext
         = requestGeneration !== fileRequestGeneration
 
-      reconcileDeletedFiles(ids)
+      reconcileDeletedFiles(deletedIds)
 
       useSuccessMessage(`${ids.length} file(s) deleted successfully`)
 
@@ -721,6 +729,7 @@ export function useFileManager() {
     renameFile,
     deleteFile,
     deleteSelected,
+    lastDeletedFileIds,
     getSelectedForAttach,
     reset,
   }

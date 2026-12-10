@@ -72,6 +72,12 @@
           />
           AI
         </span>
+        <span
+          v-if="hasVersions"
+          data-testid="document-row-version"
+        >
+          {{ getDocumentVersionsLabel(item.revision, item.versionCount) }}
+        </span>
         <span data-testid="document-row-meta">
           {{ metaLabel }}
         </span>
@@ -169,7 +175,11 @@ import {
   DOCUMENT_SOURCE_LIBRARY_LABELS,
 } from '#shared/utils/documents'
 import type { DocumentLibraryItem } from '#shared/utils/documents'
-import { getDocumentMetaLabel } from '~/utils/document-ui'
+import {
+  getDocumentMetaLabel,
+  getDocumentVersionsLabel,
+  hasDocumentVersions,
+} from '~/utils/document-ui'
 
 const UNTITLED_CHAT_LABEL = 'Untitled chat'
 const DELETED_CHAT_LABEL = 'Chat deleted'
@@ -210,11 +220,15 @@ const sourceIcon = computed<string>(() => {
     : 'lucide:message-circle-off'
 })
 
+const hasVersions = computed<boolean>(() => {
+  return hasDocumentVersions(props.item.versionCount)
+})
+
 const metaLabel = computed<string>(() => {
   return getDocumentMetaLabel(
     props.item.format,
     props.item.stats,
-    props.item.size,
+    hasVersions.value ? props.item.versionsSize : props.item.size,
   )
 })
 

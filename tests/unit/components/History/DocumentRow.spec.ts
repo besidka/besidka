@@ -19,6 +19,9 @@ function createItem(
     fileName: 'Quarterly report.pdf',
     storageKey: 'quarterly-report.pdf',
     size: 2048,
+    revision: 1,
+    versionCount: 1,
+    versionsSize: 2048,
     stats: { pages: 3, slides: null, sheets: null, cells: null, images: 0 },
     originChatSlug: 'chat-slug',
     originChatTitle: 'Planning chat',
@@ -178,5 +181,26 @@ describe('History/DocumentRow', () => {
 
       expect(wrapper.html()).not.toMatch(/btn-(primary|accent)/)
       expect(wrapper.html()).not.toMatch(/\btext-(primary|accent)/)
+    })
+
+  it('shows no version badge for a document with one version', async () => {
+    const wrapper = await mountRow(createItem())
+
+    expect(wrapper.find(testId('document-row-version')).exists()).toBe(false)
+  })
+
+  it('shows the newest version and the size of all versions (BES-562)',
+    async () => {
+      const wrapper = await mountRow(createItem({
+        revision: 3,
+        versionCount: 3,
+        versionsSize: 3 * 1024 * 1024,
+      }))
+      const version = wrapper.get(testId('document-row-version'))
+
+      expect(version.text()).toBe('v3 · 3 versions')
+      expect(version.classes()).not.toContain('badge')
+      expect(wrapper.get(testId('document-row-meta')).text())
+        .toBe('3 pages · 3.0 MB')
     })
 })

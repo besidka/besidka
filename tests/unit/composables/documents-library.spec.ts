@@ -98,6 +98,9 @@ function createItem(
     fileName: `Document ${id}.pdf`,
     storageKey: `${id}.pdf`,
     size: 1024,
+    revision: 1,
+    versionCount: 1,
+    versionsSize: 1024,
     stats: null,
     originChatSlug: null,
     originChatTitle: null,
@@ -459,7 +462,7 @@ describe('useDocumentLibrary', () => {
         expect(mocks.fetch).toHaveBeenNthCalledWith(
           1,
           '/api/v1/files/file-d1',
-          { method: 'DELETE' },
+          { method: 'DELETE', query: { versions: 'all' } },
         )
         expect(mocks.callHook)
           .toHaveBeenCalledWith('files:deleted', ['file-d1'])

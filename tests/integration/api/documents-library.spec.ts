@@ -112,6 +112,8 @@ describe('documents library API', () => {
     originChatId?: string
     minutesAgo: number
     size?: number
+    rootDocumentId?: string
+    revision?: number
   }) {
     fileSequence += 1
 
@@ -133,6 +135,8 @@ describe('documents library API', () => {
       createdVia: input.createdVia ?? 'chat',
       aiGenerated: input.aiGenerated,
       originChatId: input.originChatId,
+      rootDocumentId: input.rootDocumentId,
+      revision: input.revision,
       stats: {
         pages: 3,
         slides: null,
@@ -203,6 +207,9 @@ describe('documents library API', () => {
       fileName: 'Quarterly report.pdf',
       storageKey: 'library-1.bin',
       size: 2048,
+      revision: 1,
+      versionCount: 1,
+      versionsSize: 2048,
       stats: expect.objectContaining({ pages: 3 }),
       originChatSlug: chat.slug,
       originChatTitle: 'Quarterly chat',
@@ -214,6 +221,115 @@ describe('documents library API', () => {
       originChatSlug: null,
       originChatTitle: null,
     })
+  })
+
+  it('lists one row per document: the newest version with the totals '
+    + 'of every version (BES-562)', async () => {
+    await seedUsers()
+
+    const first = await seedReadyDocument({
+      userId: ownerId,
+      format: 'pdf',
+      fileName: 'Brochure.pdf',
+      minutesAgo: 30,
+      size: 1000,
+    })
+    const second = await seedReadyDocument({
+      userId: ownerId,
+      format: 'pdf',
+      fileName: 'Brochure v2.pdf',
+      minutesAgo: 20,
+      size: 3000,
+      rootDocumentId: first.id,
+      revision: 2,
+    })
+    const other = await seedReadyDocument({
+      userId: ownerId,
+      format: 'docx',
+      fileName: 'Letter.docx',
+      minutesAgo: 10,
+    })
+    const list = await importListHandler()
+    const result = await list(createEvent())
+
+    expect(result.total).toBe(2)
+    expect(result.items.map((item: { id: string }) => item.id)).toEqual([
+      other.id,
+      second.id,
+    ])
+    expect(result.items[1]).toMatchObject({
+      fileName: 'Brochure v2.pdf',
+      size: 3000,
+      revision: 2,
+      versionCount: 2,
+      versionsSize: 4000,
+    })
+    expect(result.items[0]).toMatchObject({
+      revision: 1,
+      versionCount: 1,
+      versionsSize: 2048,
+    })
+    expect(result.formatCounts.pdf).toBe(1)
+    expect(result.sourceCounts.chat).toBe(2)
+  })
+
+  it('falls back to the previous version when the newest lost its file',
+    async () => {
+      await seedUsers()
+
+      const first = await seedReadyDocument({
+        userId: ownerId,
+        format: 'pdf',
+        fileName: 'Brochure.pdf',
+        minutesAgo: 30,
+      })
+
+      await seedDocument(testDb.db, {
+        userId: ownerId,
+        format: 'pdf',
+        status: 'failed',
+        fileId: null,
+        rootDocumentId: first.id,
+        revision: 2,
+        createdVia: 'chat',
+      })
+
+      const list = await importListHandler()
+      const result = await list(createEvent())
+
+      expect(result.total).toBe(1)
+      expect(result.items[0]).toMatchObject({
+        id: first.id,
+        revision: 1,
+        versionCount: 1,
+      })
+    })
+
+  it('searches only the newest version of a document', async () => {
+    await seedUsers()
+
+    const first = await seedReadyDocument({
+      userId: ownerId,
+      format: 'pdf',
+      fileName: 'Old name.pdf',
+      minutesAgo: 30,
+    })
+
+    await seedReadyDocument({
+      userId: ownerId,
+      format: 'pdf',
+      fileName: 'New name.pdf',
+      minutesAgo: 20,
+      rootDocumentId: first.id,
+      revision: 2,
+    })
+
+    const list = await importListHandler()
+    const oldResult = await list(createEvent({ query: 'Old name' }))
+    const newResult = await list(createEvent({ query: 'New name' }))
+
+    expect(oldResult.total).toBe(0)
+    expect(newResult.total).toBe(1)
   })
 
   it('labels documents by the stored flag and reads null by channel',

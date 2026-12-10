@@ -894,6 +894,10 @@ Common failure statuses:
   text sidecar, in one batched call through `withDerivedKeys()`).
 - On R2 delete failure, returns error and keeps DB metadata intact.
 - On success, invalidates file cache and storage stats cache, then deletes DB row.
+- `?versions=all` (the Documents page and the Files manager send it): a file
+  that renders a document version takes the files of the document's other
+  versions with it, and the answer is `{ deleted: string[] }` instead of 204.
+  See `docs/chats/documents-chat.md`, "One row per document".
 
 Common failure statuses:
 
@@ -903,7 +907,9 @@ Common failure statuses:
 ### Delete Bulk (`POST /api/v1/files/delete/bulk`)
 
 - Requires auth.
-- Body: `{ ids: string[] }` (`1..100`).
+- Body: `{ ids: string[], versions?: 'all' }` (`1..100` ids). With
+  `versions: 'all'` the ids grow by every version of the documents they
+  render (at most 500 files) and the answer is `{ deleted: string[] }`.
 - Processes files sequentially.
 - If an individual R2 delete fails, that file is not removed from DB.
 - Returns partial failure as `409` after processing successful deletions.

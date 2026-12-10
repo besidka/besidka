@@ -462,10 +462,18 @@ export function useDocumentLibrary(filters: {
     isMutating.value = true
     generation++
 
+    let deletedFileIds: string[]
+
     try {
-      await $fetch(`/api/v1/files/${encodeURIComponent(item.fileId)}`, {
-        method: 'DELETE',
-      })
+      const response = await $fetch(
+        `/api/v1/files/${encodeURIComponent(item.fileId)}`,
+        {
+          method: 'DELETE',
+          query: { versions: 'all' },
+        },
+      )
+
+      deletedFileIds = readDeletedFileIds(response, item.fileId)
     } catch (exception) {
       const parsedException = parseError(exception)
 
@@ -482,7 +490,7 @@ export function useDocumentLibrary(filters: {
     }
 
     removeLocally([item.id])
-    await nuxtApp.callHook('files:deleted', [item.fileId])
+    await nuxtApp.callHook('files:deleted', deletedFileIds)
     await refreshTotals()
 
     if (!items.value.length && hasMore.value) {

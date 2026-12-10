@@ -716,7 +716,7 @@ describe('useFileManager', () => {
       '/api/v1/files/delete/bulk',
       {
         method: 'POST',
-        body: { ids: ['file-1', 'file-2'] },
+        body: { ids: ['file-1', 'file-2'], versions: 'all' },
       },
     )
     expect(manager.files.value).toHaveLength(1)
@@ -754,7 +754,7 @@ describe('useFileManager', () => {
       '/api/v1/files/delete/bulk',
       {
         method: 'POST',
-        body: { ids: ['file-1', 'file-2'] },
+        body: { ids: ['file-1', 'file-2'], versions: 'all' },
       },
     )
     expect(manager.files.value.map(file => file.id)).toEqual(['file-3'])
@@ -835,7 +835,7 @@ describe('useFileManager', () => {
     expect(result).toBe(true)
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/files/file-1',
-      { method: 'DELETE' },
+      { method: 'DELETE', query: { versions: 'all' } },
     )
     expect(
       manager.files.value.find(file => file.id === 'file-1'),

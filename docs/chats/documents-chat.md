@@ -157,9 +157,38 @@ never saw the spec again).
   requested change to a document made in the chat the model reads it and
   saves a version, never a separate document, and never says it cannot
   edit.
-- **Not grouped:** the documents library and the file manager still show each
-  version as its own file, and each counts toward storage. Deleting a chat
-  keeps the rows whose file survives, as before.
+- **One row per document (BES-562, BES-563):** the Documents page
+  (`listLibraryDocuments`) and the Files manager list (`GET
+  /api/v1/files`) show one row per document: its newest ready version with a
+  file. Older versions are hidden, not deleted, and each still counts toward
+  storage. The SQL lives in `server/utils/documents/version-groups.ts`:
+  versions are ordered by `revision` (null is 1), then by id, so a document
+  whose newest version failed or lost its file shows the previous version
+  again. The row carries the version number and, over every ready version
+  with a file, the count and the summed bytes; the UI shows a `vN` badge
+  (only when there is more than one version) and that summed size. The
+  Documents page total and the format and source counts count documents,
+  not versions. A search matches only the newest version's name or title.
+  - Only the UI list routes filter. `server/utils/files/source-filter.ts`
+    (shared with the MCP file tools) and the project file list
+    (`source=project`, which may link an older version on purpose) are
+    unchanged.
+  - Deleting the row deletes every version: `DELETE /api/v1/files/:id` with
+    `?versions=all` and `POST /api/v1/files/delete/bulk` with
+    `versions: 'all'` grow the ids through `expandDocumentVersionFileIds`
+    (the files of every version of each document, any state, the user's own
+    only, at most 500) and answer `{ deleted }` instead of 204, so the
+    client can drop every deleted file from attachments
+    (`files:deleted`). Without the flag the routes delete only the files
+    named, as before. The confirm dialog says "Deletes all N versions of
+    the document."
+  - The file picker attaches the newest version, the only one listed.
+  - Images placed in a document stay their own rows in the Files manager
+    (owner decision of 2026-12-09, option A).
+  - Artifacts do not have this problem: their versions live in
+    `artifact_versions` and R2, not in `files`, and the artifacts page lists
+    one row per artifact.
+  - Deleting a chat keeps the rows whose file survives, as before.
 
 ## Tool input schema
 

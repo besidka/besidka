@@ -15,6 +15,11 @@ import type {
 } from '#shared/utils/documents'
 import * as schema from '~~/server/db/schema'
 import { containsLikeEscaped } from '~~/server/utils/db/like'
+import {
+  documentVersionCountSql,
+  documentVersionsSizeSql,
+  isNewestDocumentVersionSql,
+} from '~~/server/utils/documents/version-groups'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -75,7 +80,9 @@ function originChatJoin() {
  * selected source, so the buttons match the list; the source counts ignore
  * it, so every source tab stays. Both ignore the search text and the
  * selected format. One batch is one D1 round trip for the page, the total
- * and the counts.
+ * and the counts. A document with several versions is one row, its newest
+ * ready version, with the version count and the bytes of every version
+ * (BES-562); the total and the counts count documents, not versions.
  */
 export async function listLibraryDocuments(
   input: ListLibraryDocumentsInput,
@@ -84,6 +91,7 @@ export async function listLibraryDocuments(
   const ownedReady = and(
     eq(schema.documents.userId, input.userId),
     eq(schema.documents.status, 'ready'),
+    isNewestDocumentVersionSql(),
   )
   const filter = and(
     ownedReady,
@@ -111,6 +119,9 @@ export async function listLibraryDocuments(
       fileName: schema.files.name,
       storageKey: schema.files.storageKey,
       size: schema.files.size,
+      revision: schema.documents.revision,
+      versionCount: documentVersionCountSql().as('version_count'),
+      versionsSize: documentVersionsSizeSql().as('versions_size'),
       originChatSlug: schema.chats.slug,
       originChatTitle: sql<string | null>`${schema.chats.title}`
         .as('origin_chat_title'),
@@ -173,6 +184,9 @@ export async function listLibraryDocuments(
         fileName: row.fileName,
         storageKey: row.storageKey,
         size: row.size,
+        revision: row.revision ?? 1,
+        versionCount: Math.max(1, Number(row.versionCount ?? 1)),
+        versionsSize: Math.max(row.size, Number(row.versionsSize ?? 0)),
         stats: row.stats,
         originChatSlug: row.originChatSlug ?? null,
         originChatTitle: row.originChatTitle ?? null,

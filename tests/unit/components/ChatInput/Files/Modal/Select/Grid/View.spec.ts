@@ -164,6 +164,27 @@ describe('ChatInput/Files/Modal/Select/Grid/View', () => {
       .toBe(false)
   })
 
+  it('shows the newest version next to the AI badge (BES-562)', async () => {
+    const wrapper = await mountDocumentGrid([
+      {
+        ...documentFile,
+        documentAiGenerated: true,
+        documentRevision: 3,
+        documentVersionCount: 3,
+        documentVersionsSize: 6144,
+      },
+      { ...documentFile, id: 'file-3', documentVersionCount: 1 },
+    ])
+    const badges = wrapper.findAll('[data-testid="files-version-badge"]')
+
+    expect(badges).toHaveLength(1)
+    expect(badges[0]!.text()).toBe('v3')
+    expect(badges[0]!.attributes('title')).toContain('3 versions')
+    expect(badges[0]!.element.parentElement)
+      .toBe(wrapper.findAll('[data-testid="files-ai-badge"]')[0]!
+        .element.parentElement)
+  })
+
   it('selects only when keyboard events originate from the tile', async () => {
     const wrapper = await mountSuspended(GridView, {
       props: {

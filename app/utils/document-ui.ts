@@ -81,6 +81,64 @@ export function getDocumentMetaLabel(
   return parts.filter(Boolean).join(' · ')
 }
 
+/**
+ * Whether a document row stands for more than one version (BES-562): the
+ * Documents page and the Files manager list one row per document.
+ */
+export function hasDocumentVersions(
+  versionCount: number | null | undefined,
+): versionCount is number {
+  return typeof versionCount === 'number' && versionCount > 1
+}
+
+export function getDocumentVersionLabel(revision: number): string {
+  return `v${revision}`
+}
+
+/**
+ * The Documents page line for a versioned document, worded like the
+ * artifacts page (`v3 · 3 versions`).
+ */
+export function getDocumentVersionsLabel(
+  revision: number,
+  versionCount: number,
+): string {
+  return `${getDocumentVersionLabel(revision)} · ${versionCount} versions`
+}
+
+export function getDocumentVersionsTitle(versionCount: number): string {
+  return `${versionCount} versions. Shows the newest; the size counts all.`
+}
+
+/**
+ * The size a Files manager row shows: a document's row counts the files of
+ * all its versions, any other file its own size.
+ */
+export function getFileDisplaySize(file: {
+  size: number
+  documentVersionCount?: number | null
+  documentVersionsSize?: number | null
+}): number {
+  if (
+    hasDocumentVersions(file.documentVersionCount)
+    && typeof file.documentVersionsSize === 'number'
+  ) {
+    return file.documentVersionsSize
+  }
+
+  return file.size
+}
+
+export function getDocumentVersionsDeleteNote(
+  versionCount: number | null | undefined,
+): string | undefined {
+  if (!hasDocumentVersions(versionCount)) {
+    return undefined
+  }
+
+  return `Deletes all ${versionCount} versions of the document.`
+}
+
 export function getMessageModelId(message: {
   metadata?: unknown
 }): string | undefined {

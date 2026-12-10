@@ -305,4 +305,32 @@ describe('ChatInput/Files/Modal/Select/List/View', () => {
     expect(row.attributes('aria-disabled')).toBeUndefined()
     expect(row.classes()).not.toContain('opacity-40')
   })
+
+  it('shows the version badge and the size of all versions (BES-562)',
+    async () => {
+      const wrapper = await mountListView({
+        files: [{
+          ...file,
+          documentId: 'doc-1',
+          documentRevision: 2,
+          documentVersionCount: 2,
+          documentVersionsSize: 3 * 1024 * 1024,
+        }],
+      })
+
+      expect(wrapper.get('[data-testid="files-version-badge"]').text())
+        .toBe('v2')
+      expect(wrapper.text()).toContain('3.0 MB')
+      expect(wrapper.text()).not.toContain('2.0 KB')
+    })
+
+  it('shows no version badge for a single version', async () => {
+    const wrapper = await mountListView({
+      files: [{ ...file, documentId: 'doc-1', documentVersionCount: 1 }],
+    })
+
+    expect(wrapper.find('[data-testid="files-version-badge"]').exists())
+      .toBe(false)
+    expect(wrapper.text()).toContain('2.0 KB')
+  })
 })
