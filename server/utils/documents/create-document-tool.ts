@@ -16,6 +16,7 @@ import {
   DOCUMENT_MAX_CALLS_PER_TURN,
   DOCUMENT_TOOL_NAME,
   VIEW_IMAGES_TOOL_NAME,
+  DOCUMENT_READ_TOOL_NAME,
 } from '#shared/utils/documents'
 import type {
   DocumentFormat,
@@ -71,6 +72,7 @@ export interface CreateDocumentToolInput {
   assistantMessageId: string
   isGoogleDerived?: () => boolean
   canViewImages?: boolean
+  canViewRendered?: boolean
 }
 
 export type DocumentSpecCheck
@@ -187,7 +189,7 @@ const DEFAULT_FORMAT_RULE = [
  */
 export function buildDocumentToolDescription(
   enabledFormats: readonly DocumentFormat[],
-  options: { canViewImages?: boolean } = {},
+  options: { canViewImages?: boolean, canViewRendered?: boolean } = {},
 ): string {
   const formats = DOCUMENT_FORMATS.filter((format) => {
     return enabledFormats.includes(format)
@@ -220,6 +222,11 @@ export function buildDocumentToolDescription(
       + 'file ids to '
       + 'see what each one shows, so every image goes next to the text it '
       + 'belongs to; never place images by their file names alone.'
+      : '',
+    options.canViewRendered && formats.includes('pdf')
+      ? `After a PDF with images, call ${DOCUMENT_READ_TOOL_NAME} with `
+      + 'view: true to look at the rendered pages and fix what is off before '
+      + 'you tell the user it is done.'
       : '',
     'This tool makes new files with text, tables, lists, images and',
     'formulas on any model, so prefer it for a new document and never tell',
@@ -598,6 +605,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
     [DOCUMENT_TOOL_NAME]: withFollowUpTurn(tool({
       description: buildDocumentToolDescription(enabledFormats, {
         canViewImages: input.canViewImages,
+        canViewRendered: input.canViewRendered,
       }),
       inputSchema: jsonSchema<DocumentToolInput>(
         toProviderSafeJsonSchema(zodSchema(inputSchema).jsonSchema),

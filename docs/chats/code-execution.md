@@ -238,6 +238,14 @@ A reply with runs and no reasoning text still shows the steps box ("Steps").
   parts on load for images only, so an Office file stays a `file` part, live
   and after a reload. The
   shared page and the copied text always get the plain label.
+- **File names while streaming:** the stream's `file` chunk has no
+  `filename` field, so a saved file streams its name in
+  `providerMetadata.besidka.filename` and the stored message gets `filename`
+  back in `finalizeCodeExecutionParts`. The client reads both through
+  `getFilePartName` (`app/utils/generated-images.ts`), so an image card and a
+  file tile show the real name live, not `generated-image.png` until a reload
+  (BES-551). The instruction also tells the model to name files by their name
+  and never write other sandbox paths such as `/tmp` in the reply.
 - **Shares:** `filterPublicParts` drops every tool part, so a shared chat
   never shows a Run code step, its code or its output. The shared page does
   not mount the skipped-files note (it would show file names) or the output

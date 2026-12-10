@@ -6,6 +6,7 @@ export const chatTestScenarios = [
   'long',
   'reasoning',
   'image',
+  'run-code-images',
   'gateway-image',
   'mermaid',
   'markdown',

@@ -57,6 +57,8 @@ export const CODE_EXECUTION_INSTRUCTION = [
   'they can click Save to Google Drive on the file or ask you in their next',
   'message. Never say a file is saved or a document updated before that:',
   'say what you made and that it is being saved.',
+  'Outside that link, name a file by its file name only: never write other',
+  'sandbox paths, such as /tmp or a working folder, in the reply.',
 ].join(' ')
 
 export const CODE_EXECUTION_SAVE_TOOL_INSTRUCTION = [

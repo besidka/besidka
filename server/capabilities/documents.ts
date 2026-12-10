@@ -5,6 +5,7 @@ import {
   DOCUMENT_FORMAT_LABELS,
 } from '#shared/utils/documents'
 import type { DocumentFormat } from '#shared/utils/documents'
+import { getModelInputModalities } from '#shared/utils/model'
 import { defineCapability } from '~~/server/capabilities/types'
 import type { CapabilityToolContext } from '~~/server/capabilities/types'
 import { createDocumentTool } from '~~/server/utils/documents/create-document-tool'
@@ -102,6 +103,9 @@ export const documentsCapability = defineCapability({
     }
 
     const enabledFormats = getEnabledDocumentFormats(context.isFeatureActive)
+    const canViewRendered = context.forwardsImages === true
+      && !!context.model
+      && getModelInputModalities(context.model).includes('pdf')
 
     if (enabledFormats.length === 0) {
       return {}
@@ -118,6 +122,7 @@ export const documentsCapability = defineCapability({
         assistantMessageId: context.assistantMessageId,
         isGoogleDerived: context.isGoogleDerived,
         canViewImages: context.forwardsImages === true,
+        canViewRendered,
       }),
       ...createReadDocumentTool({
         userId: context.userId,
@@ -125,6 +130,7 @@ export const documentsCapability = defineCapability({
         db: context.db,
         logger: context.logger,
         isGoogleDerived: context.isGoogleDerived,
+        canViewRendered,
       }),
       ...(context.forwardsImages
         ? createViewImagesTool({

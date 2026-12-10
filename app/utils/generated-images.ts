@@ -433,17 +433,29 @@ export function isGeneratedImagePart(
 }
 
 /**
- * The name the server gave a file part while the reply streams: a `file`
- * chunk has no filename field, so a Run code output carries its name in
- * `providerMetadata.besidka.filename` until the stored message replaces it.
+ * The file name of a `file` part. A Run code file streams its name in
+ * `providerMetadata.besidka.filename`, because the stream's `file` chunk has
+ * no `filename` field; the saved message gets the real `filename` back when
+ * the reply is stored. Reading both keeps the name the same before and after
+ * a reload.
  */
-function readStreamedFileName(filePart: FileUIPart): string | undefined {
-  const filename = (
-    filePart.providerMetadata?.besidka as { filename?: unknown } | undefined
-  )?.filename
+export function getFilePartName(part: {
+  filename?: string
+  providerMetadata?: unknown
+}): string | undefined {
+  const ownName = part.filename?.trim()
 
-  return typeof filename === 'string' && filename.trim()
-    ? filename.trim()
+  if (ownName) {
+    return ownName
+  }
+
+  const metadata = part.providerMetadata as
+    | Record<string, Record<string, unknown> | undefined>
+    | undefined
+  const streamedName = metadata?.besidka?.filename
+
+  return typeof streamedName === 'string' && streamedName.trim()
+    ? streamedName.trim()
     : undefined
 }
 
@@ -467,8 +479,7 @@ const safeGeneratedImageDataUrlPattern
 export function resolveAssistantGeneratedImageDisplay(
   filePart: FileUIPart,
 ): AssistantGeneratedImageDisplay | null {
-  const name = filePart.filename?.trim()
-    || readStreamedFileName(filePart)
+  const name = getFilePartName(filePart)
     || `generated-image.${getPreferredFileExtension(filePart.mediaType)}`
 
   if (safeGeneratedImageDataUrlPattern.test(filePart.url)) {
@@ -531,7 +542,15 @@ export function shouldFitMessageBubble(
     return false
   }
 
-  return hasImageContent
+  if (!hasImageContent) {
+    return false
+  }
+
+  const imageCount = message.parts.filter((part) => {
+    return isAssistantGeneratedImageFilePart(message, part)
+  }).length
+
+  return imageCount < GENERATED_IMAGE_CAROUSEL_MIN
 }
 
 function getValidatedGeneratedImageFile(
@@ -619,4 +638,110 @@ function hasControlCharacters(value: string): boolean {
 
     return characterCode <= 31 || characterCode === 127
   })
+}
+
+export const GENERATED_IMAGE_CAROUSEL_MIN = 3
+
+export interface GroupedImageParts<Part> {
+  parts: Part[]
+  keys: string[]
+  carousels: Map<Part, FileUIPart[]>
+  gallery: Part[]
+}
+
+/**
+ * The full-size view of one image of a reply: a ready `generate_image`
+ * result or an image `file` part the reply made. `null` while the image is
+ * still being made, after it failed, or when its URL is not safe to show.
+ */
+export function resolveGeneratedImagePreview(
+  message: Pick<UIMessage, 'role'>,
+  part: unknown,
+): AssistantGeneratedImageDisplay | null {
+  if (message.role !== 'assistant') {
+    return null
+  }
+
+  const output = getGenerateImageOutput(part)
+
+  if (output?.status === 'ready' && output.file) {
+    return {
+      imageUrl: getFileUrl(output.file.storageKey),
+      downloadUrl: getFileDownloadUrl(output.file.storageKey),
+      name: output.file.name,
+    }
+  }
+
+  if (!isAssistantGeneratedImageFilePart(message, part)) {
+    return null
+  }
+
+  return resolveAssistantGeneratedImageDisplay(part as FileUIPart)
+}
+
+/**
+ * The images of one reply, in part order, that the full-size view can step
+ * through with its previous and next buttons and the arrow keys (BES-571).
+ */
+export function getGeneratedImageGallery<Part>(
+  message: Pick<UIMessage, 'role'>,
+  parts: readonly Part[],
+): Part[] {
+  return parts.filter((part) => {
+    return resolveGeneratedImagePreview(message, part) !== null
+  })
+}
+
+/**
+ * Collapses the images a reply made (Run code outputs, gateway images: the
+ * `file` parts `isAssistantGeneratedImageFilePart` accepts) into one
+ * carousel when there are at least `GENERATED_IMAGE_CAROUSEL_MIN` of them
+ * (BES-564), so many images no longer make the reply a long column of
+ * cards. The carousel takes the place of the first image, in part order,
+ * and the other images leave the list together with their keys. The model
+ * never places these parts inside its text, so their position carries no
+ * meaning. `generate_image` tool parts are left alone: they have progress
+ * and error states of their own.
+ */
+export function groupGeneratedImageParts<Part>(
+  message: Pick<UIMessage, 'role'>,
+  parts: readonly Part[],
+  keys: readonly string[],
+): GroupedImageParts<Part> {
+  const imageParts = parts.filter((part) => {
+    return isAssistantGeneratedImageFilePart(message, part)
+  })
+  const gallery = getGeneratedImageGallery(message, parts)
+
+  if (imageParts.length < GENERATED_IMAGE_CAROUSEL_MIN) {
+    return {
+      parts: [...parts],
+      keys: [...keys],
+      carousels: new Map(),
+      gallery,
+    }
+  }
+
+  const [anchor] = imageParts
+  const members = new Set<Part>(imageParts.slice(1))
+  const groupedParts: Part[] = []
+  const groupedKeys: string[] = []
+
+  parts.forEach((part, index) => {
+    if (members.has(part)) {
+      return
+    }
+
+    groupedParts.push(part)
+    groupedKeys.push(keys[index] ?? `part-${index}`)
+  })
+
+  return {
+    parts: groupedParts,
+    keys: groupedKeys,
+    carousels: new Map([
+      [anchor!, imageParts as unknown as FileUIPart[]],
+    ]),
+    gallery,
+  }
 }

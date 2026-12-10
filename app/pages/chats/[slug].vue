@@ -118,12 +118,20 @@
               'mt-4': getMessageRenderModel(m).gaps[index],
             }"
           >
+            <ChatGeneratedImageCarousel
+              v-if="getImageCarousel(m, part)"
+              :parts="getImageCarousel(m, part) ?? []"
+              :message-role="m.role"
+              :gallery="getMessageRenderModel(m).gallery"
+              can-save-to-drive
+            />
             <ChatGeneratedImage
-              v-if="shouldRenderGenerateImageToolPart(m, part)
+              v-else-if="shouldRenderGenerateImageToolPart(m, part)
                 || isAssistantGeneratedImageFilePart(m, part)
               "
               :message-role="m.role"
               :part="part"
+              :gallery="getMessageRenderModel(m).gallery"
               can-save-to-drive
             />
             <ChatArtifactCard
@@ -336,7 +344,7 @@
   </ClientOnly>
 </template>
 <script setup lang="ts">
-import type { TextUIPart, UIMessage } from 'ai'
+import type { FileUIPart, TextUIPart, UIMessage } from 'ai'
 import { parseError } from 'evlog'
 import {
   isChatTestErrorId,
@@ -353,6 +361,7 @@ import {
 import {
   getDisplayMessageParts,
   isAssistantGeneratedImageFilePart,
+  groupGeneratedImageParts,
   shouldRenderGenerateImageToolPart,
 } from '~/utils/generated-images'
 import { getPartGaps } from '~/utils/message-part-spacing'
@@ -871,6 +880,8 @@ interface MessageRenderModel {
   parts: UIMessage['parts']
   keys: string[]
   gaps: boolean[]
+  carousels: Map<UIMessage['parts'][number], FileUIPart[]>
+  gallery: UIMessage['parts']
 }
 
 const messageRenderModels = new WeakMap<object, MessageRenderModel>()
@@ -888,11 +899,17 @@ function getMessageRenderModel(message: UIMessage): MessageRenderModel {
   }
 
   const displayParts = getDisplayMessageParts(message)
-  const parts = orderOutputCardPartsLast(displayParts)
+  const grouped = groupGeneratedImageParts(
+    message,
+    orderOutputCardPartsLast(displayParts),
+    getRenderedPartKeys(displayParts),
+  )
   const model: MessageRenderModel = {
-    parts,
-    keys: getRenderedPartKeys(displayParts),
-    gaps: getPartGaps(message, parts),
+    parts: grouped.parts,
+    keys: grouped.keys,
+    gaps: getPartGaps(message, grouped.parts),
+    carousels: grouped.carousels,
+    gallery: grouped.gallery,
   }
 
   messageRenderModels.set(message.parts, model)
@@ -932,6 +949,13 @@ function getRenderedMessageParts(message: UIMessage): UIMessage['parts'] {
 
 function getRenderedPartKey(message: UIMessage, index: number): string {
   return getMessageRenderModel(message).keys[index] ?? `part-${index}`
+}
+
+function getImageCarousel(
+  message: UIMessage,
+  part: UIMessage['parts'][number],
+): FileUIPart[] | null {
+  return getMessageRenderModel(message).carousels.get(part) ?? null
 }
 
 function isTextUIPart(

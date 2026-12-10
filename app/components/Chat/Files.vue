@@ -164,7 +164,10 @@
 import type { UIMessage, FileUIPart } from 'ai'
 import type { SafeFileLinks } from '~/utils/files'
 import { isHiddenFilePart } from '#shared/utils/files'
-import { isAssistantGeneratedImageFilePart } from '~/utils/generated-images'
+import {
+  getFilePartName,
+  isAssistantGeneratedImageFilePart,
+} from '~/utils/generated-images'
 import { isOfficeOutputFilePart } from '~/utils/office-output-files'
 import { matchDriveFileTiles } from '~/utils/drive-file-tiles'
 import { GOOGLE_DRIVE_ICON } from '#shared/utils/google-brand-icons'
@@ -192,14 +195,6 @@ const containerRef = useTemplateRef<HTMLDivElement>('containerRef')
 const failedUrls = reactive<Record<string, boolean>>({})
 const previewFile = shallowRef<DisplayFile | null>(null)
 const isImagePreviewOpen = shallowRef<boolean>(false)
-
-function readStreamedFileName(part: {
-  providerMetadata?: Record<string, Record<string, unknown>>
-}): string | undefined {
-  const filename = part.providerMetadata?.besidka?.filename
-
-  return typeof filename === 'string' ? filename : undefined
-}
 
 const driveLinksByPartIndex = computed<Map<number, string>>(() => {
   return matchDriveFileTiles(props.message).linksByFilePartIndex
@@ -233,7 +228,7 @@ const parts = computed<DisplayFile[]>(() => {
       return []
     }
 
-    const filename = part.filename ?? readStreamedFileName(part)
+    const filename = getFilePartName(part)
 
     return [{
       displayKey: `${index}:${filename || 'file'}`,
