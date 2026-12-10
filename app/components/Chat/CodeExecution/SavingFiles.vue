@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="count > 0"
-    class="mt-4 grid gap-2"
+    class="mt-4 grid gap-2 [.chat-office-output-files+&]:mt-2"
     role="status"
     aria-live="polite"
     data-testid="code-execution-saving"

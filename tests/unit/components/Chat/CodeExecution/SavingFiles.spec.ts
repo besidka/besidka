@@ -32,6 +32,7 @@ describe('Chat/CodeExecution/SavingFiles', () => {
     expect(wrapper.get('[data-testid="code-execution-saving-title"]').text())
       .toBe('Saving 3 files from Run code')
     expect(card.text()).toContain('They will appear in this reply in a moment')
+    expect(card.classes()).toContain('[.chat-office-output-files+&]:mt-2')
   })
 
   it('names a single file in the singular', async () => {
