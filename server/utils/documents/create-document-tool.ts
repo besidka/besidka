@@ -183,6 +183,18 @@ const DEFAULT_FORMAT_RULE = [
 ].join(' ')
 
 /**
+ * The step a PDF with images asks for in its own tool result (BES-575):
+ * models skip the same rule in the tool description, and a result read
+ * right after the call is much harder to miss.
+ */
+export function buildRenderedCheckStep(documentId: string): string {
+  return `Before you reply, call ${DOCUMENT_READ_TOOL_NAME} with documentId `
+    + `"${documentId}" and view: true, look at every page, and make a new `
+    + 'version if an image sits under the wrong text or a page looks off. '
+    + 'Do not tell the user the document is done before this check.'
+}
+
+/**
  * The tool description for the formats the user may create. It carries the
  * rules the model most often breaks and one compact example per enabled
  * format, and stays well under the 1,500 token budget of the ticket.
@@ -739,6 +751,11 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             stats,
             ...(row.rootDocumentId && row.revision
               ? { rootDocumentId: row.rootDocumentId, revision: row.revision }
+              : {}),
+            ...(input.canViewRendered
+              && validSpec.format === 'pdf'
+              && imageIds.length > 0
+              ? { nextStep: buildRenderedCheckStep(row.id) }
               : {}),
           } satisfies DocumentToolOutput
         } catch (exception) {

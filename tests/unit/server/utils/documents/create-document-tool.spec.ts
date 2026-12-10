@@ -135,8 +135,10 @@ describe('create_document tool', () => {
   function createTool(
     enabledFormats: readonly DocumentFormat[] = DOCUMENT_FORMATS,
     isGoogleDerived?: () => boolean,
+    canViewRendered?: boolean,
   ) {
     const tools = createDocumentTool({
+      canViewRendered,
       userId,
       chatId,
       db: testDb.db,
@@ -636,6 +638,24 @@ describe('create_document tool', () => {
       }
 
       expect(await countDocuments()).toBe(0)
+    })
+
+    it('asks for a rendered check after a PDF with images (BES-575)', async () => {
+      const png = await seedFile(userId, 'image/png', 'check.png')
+      const pdfSpec = { ...createImageSpec(png), format: 'pdf', pageSize: 'A4' }
+      const output = await createTool(DOCUMENT_FORMATS, undefined, true)
+        .execute(pdfSpec, {}) as { documentId: string, nextStep?: string }
+
+      expect(output.nextStep).toContain('read_document')
+      expect(output.nextStep).toContain(output.documentId)
+      expect(output.nextStep).toContain('view: true')
+
+      const docx = await createTool(DOCUMENT_FORMATS, undefined, true)
+        .execute(createImageSpec(png), {})
+      const unseen = await createTool().execute(pdfSpec, {})
+
+      expect(docx).not.toHaveProperty('nextStep')
+      expect(unseen).not.toHaveProperty('nextStep')
     })
 
     it('accepts a WebP image, which the render converts', async () => {

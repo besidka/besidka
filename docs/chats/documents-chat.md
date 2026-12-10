@@ -143,7 +143,11 @@ placement before it tells the user a version is done.
   `file` part with `application/pdf` into a `document` block, and
   `@ai-sdk/openai` (Responses) into an `input_file` in the
   `function_call_output`. The `create_document` description then also asks
-  the model to look at a PDF with images before it says it is done.
+  the model to look at a PDF with images before it says it is done, and the
+  tool result of such a PDF carries `nextStep`, which names the
+  `read_document` call with the new document id and `view: true` (BES-575:
+  Claude Haiku skipped the rule in the description). `nextStep` reaches the
+  model only; the stored part keeps the id, format, title and version.
 - **Which bytes:** a `ready` version with a file sends its stored file (the
   user's own `files` row only). A version with no file yet, which is every
   version made earlier in the same reply (the browser renders only after
