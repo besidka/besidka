@@ -2261,6 +2261,48 @@ describe('sanitizeMessagesForModelContext file carry-over', () => {
     ])
   })
 
+  it('tells a later turn that an earlier reply really ran code', () => {
+    const messages: UIMessage[] = [
+      createUserMessage('earlier', []),
+      {
+        id: 'assistant-run',
+        role: 'assistant',
+        parts: [
+          { type: 'text', text: 'Making it blue.' },
+          {
+            type: 'tool-code_execution',
+            toolCallId: 'srvtoolu_1',
+            state: 'output-available',
+            input: { code: 'print(1)' },
+            output: { stdout: '1' },
+          },
+          {
+            type: 'tool-code_execution',
+            toolCallId: 'srvtoolu_2',
+            state: 'output-available',
+            input: { code: 'print(2)' },
+            output: { stdout: '2' },
+          },
+          { type: 'text', text: 'Done.' },
+        ],
+      } as UIMessage,
+      createUserMessage('latest', []),
+    ]
+
+    const sanitizedMessages = sanitizeMessagesForModelContext(messages)
+
+    expect(findMessage(sanitizedMessages, 'assistant-run')?.parts).toEqual([
+      { type: 'text', text: 'Making it blue.' },
+      {
+        type: 'text',
+        text: 'Run code ran in this reply (2 runs in the provider\'s '
+          + 'sandbox). Files it saved are listed in this reply with their '
+          + 'file_id.',
+      },
+      { type: 'text', text: 'Done.' },
+    ])
+  })
+
   describe('the line that names the files an earlier reply made', () => {
     function replyWithFiles(id: string, storageKeys: string[]): UIMessage {
       return {

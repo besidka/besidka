@@ -37,6 +37,7 @@ import type {
 } from '#shared/utils/code-execution'
 import {
   CODE_EXECUTION_FILES_PART_TYPE,
+  CODE_EXECUTION_PART_TYPE,
   getCodeExecutionSkipReasonText,
 } from '#shared/utils/code-execution'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -493,8 +494,19 @@ function sanitizeMessageParts(
 ): UIMessage['parts'] {
   const sanitizedParts: UIMessage['parts'] = []
   const generatedFiles: ModelContextGeneratedFile[] = []
+  const runCodeLine = message.role === 'assistant'
+    ? getRunCodeRunsLine(message.parts)
+    : null
 
   for (const part of message.parts) {
+    if (part.type === CODE_EXECUTION_PART_TYPE) {
+      if (runCodeLine && !sanitizedParts.includes(runCodeLine)) {
+        sanitizedParts.push(runCodeLine)
+      }
+
+      continue
+    }
+
     if (part.type === 'text') {
       if (
         message.role === 'assistant'
@@ -573,6 +585,35 @@ function sanitizeMessageParts(
   }
 
   return sanitizedParts
+}
+
+const runCodeRunsLinePrefix = 'Run code ran in this reply'
+
+/**
+ * Tells a later turn that a reply really ran code in the provider's
+ * sandbox. The sanitizer drops tool parts, so without this line a model
+ * that reads its own "I used code" next to no tool call decides it made the
+ * runs up and tells the user its files may not exist (owner report,
+ * 2026-12-10). Built from the stored parts only, so it never shifts the
+ * prompt cache.
+ */
+function getRunCodeRunsLine(
+  parts: UIMessage['parts'],
+): Extract<MessagePart, { type: 'text' }> | null {
+  const runs = parts.filter((part) => {
+    return part.type === CODE_EXECUTION_PART_TYPE
+  }).length
+
+  if (runs === 0) {
+    return null
+  }
+
+  return {
+    type: 'text',
+    text: `${runCodeRunsLinePrefix} (${runs} ${runs === 1 ? 'run' : 'runs'}`
+      + ' in the provider\'s sandbox). Files it saved are listed in this '
+      + 'reply with their file_id.',
+  }
 }
 
 function toModelLineName(value: string): string {
