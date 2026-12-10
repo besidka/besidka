@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   loggerSet: vi.fn(),
@@ -85,6 +85,9 @@ describe('files delete API', () => {
     })
     vi.stubGlobal('invalidateFileCache', mocks.invalidateFileCache)
     vi.stubGlobal('readBody', async (event: { body: unknown }) => event.body)
+    vi.stubGlobal('getQuery', (event: { query?: unknown }) => {
+      return event.query ?? {}
+    })
     mocks.findKnowledgeProjectIdsForFiles.mockResolvedValue([])
     mocks.findKnowledgeTextTargetsForFile.mockResolvedValue([])
     mocks.bumpKnowledgeVersion.mockResolvedValue(undefined)
@@ -156,6 +159,243 @@ describe('files delete API', () => {
     expect(mocks.invalidateStorageCache).toHaveBeenCalledWith(1)
     expect(deleteQuery).toHaveBeenCalled()
     expect(where).toHaveBeenCalled()
+  })
+
+  describe('every version of a document (BES-562)', () => {
+    afterEach(() => {
+      vi.doUnmock('~~/server/utils/documents/version-groups')
+    })
+
+    function stubFiles(storageKeys: Record<string, string | null>) {
+      const findFirst = vi.fn(async () => {
+        const fileId = requestedIds.shift() ?? ''
+        const storageKey = storageKeys[fileId] ?? null
+
+        return storageKey ? { storageKey } : undefined
+      })
+      const where = vi.fn().mockResolvedValue(undefined)
+      const deleteObject = vi.fn().mockResolvedValue(undefined)
+      const requestedIds: string[] = []
+
+      vi.stubGlobal('useDb', () => ({
+        query: {
+          files: { findFirst },
+        },
+        delete: vi.fn(() => ({ where })),
+      }))
+      vi.stubGlobal('useFileStorage', () => ({
+        delete: deleteObject,
+      }))
+
+      return { requestedIds, deleteObject }
+    }
+
+    function mockExpansion(fileIds: string[]) {
+      const expand = vi.fn().mockResolvedValue(fileIds)
+
+      vi.doMock(
+        '~~/server/utils/documents/version-groups',
+        async (importOriginal) => {
+          const original = await importOriginal<
+            typeof import('~~/server/utils/documents/version-groups')
+          >()
+
+          return {
+            ...original,
+            expandDocumentVersionFileIds: expand,
+          }
+        },
+      )
+
+      return expand
+    }
+
+    function failStorageKeys(
+      deleteObject: ReturnType<typeof vi.fn>,
+      failingKeys: string[],
+    ) {
+      deleteObject.mockImplementation(async (keys: string[]) => {
+        if (keys.some(key => failingKeys.includes(key))) {
+          throw new Error('R2 failure')
+        }
+      })
+    }
+
+    function manyFileIds(count: number) {
+      return Array.from({ length: count }, (_value, index) => {
+        return `file-${index}`
+      })
+    }
+
+    it('deletes the files of every version and lists them', async () => {
+      const expand = mockExpansion(['file-3', 'file-1', 'file-2'])
+      const { requestedIds, deleteObject } = stubFiles({
+        'file-3': 'key-3',
+        'file-1': 'key-1',
+        'file-2': 'key-2',
+      })
+
+      requestedIds.push('file-3', 'file-1', 'file-2')
+
+      const singleDeleteHandler = await getSingleDeleteHandler()
+      const result = await singleDeleteHandler({
+        context: { params: { id: 'file-3' } },
+        query: { versions: 'all' },
+      } as any)
+
+      expect(expand).toHaveBeenCalledWith(expect.anything(), 1, ['file-3'])
+      expect(deleteObject).toHaveBeenCalledTimes(3)
+      expect(result).toEqual({ deleted: ['file-3', 'file-1', 'file-2'] })
+    })
+
+    it('answers 404 when the file asked for is gone', async () => {
+      mockExpansion(['file-3'])
+
+      const { requestedIds } = stubFiles({})
+
+      requestedIds.push('file-3')
+
+      const singleDeleteHandler = await getSingleDeleteHandler()
+
+      await expect(singleDeleteHandler({
+        context: { params: { id: 'file-3' } },
+        query: { versions: 'all' },
+      } as any)).rejects.toMatchObject({ status: 404 })
+    })
+
+    it('keeps the old single delete without the query', async () => {
+      const expand = mockExpansion(['file-3', 'file-1'])
+      const { requestedIds, deleteObject } = stubFiles({ 'file-3': 'key-3' })
+
+      requestedIds.push('file-3')
+
+      const singleDeleteHandler = await getSingleDeleteHandler()
+      const result = await singleDeleteHandler({
+        context: { params: { id: 'file-3' } },
+      } as any)
+
+      expect(expand).not.toHaveBeenCalled()
+      expect(deleteObject).toHaveBeenCalledTimes(1)
+      expect(result).toEqual({ code: 204, message: 'File deleted successfully' })
+    })
+
+    it('rejects an unknown versions value', async () => {
+      mockExpansion([])
+
+      const singleDeleteHandler = await getSingleDeleteHandler()
+
+      await expect(singleDeleteHandler({
+        context: { params: { id: 'file-3' } },
+        query: { versions: 'some' },
+      } as any)).rejects.toMatchObject({ status: 400 })
+    })
+
+    it('expands a bulk delete and lists every deleted file', async () => {
+      const expand = mockExpansion(['file-3', 'file-9', 'file-1'])
+      const { requestedIds } = stubFiles({
+        'file-3': 'key-3',
+        'file-9': 'key-9',
+        'file-1': 'key-1',
+      })
+
+      requestedIds.push('file-3', 'file-9', 'file-1')
+
+      const bulkDeleteHandler = await getBulkDeleteHandler()
+      const result = await bulkDeleteHandler({
+        body: { ids: ['file-3', 'file-9'], versions: 'all' },
+      } as any)
+
+      expect(expand).toHaveBeenCalledWith(
+        expect.anything(),
+        1,
+        ['file-3', 'file-9'],
+      )
+      expect(result).toEqual({ deleted: ['file-3', 'file-9', 'file-1'] })
+    })
+
+    it('refuses a delete that grows past the cap', async () => {
+      mockExpansion(manyFileIds(101))
+
+      const { deleteObject } = stubFiles({})
+      const singleDeleteHandler = await getSingleDeleteHandler()
+
+      await expect(singleDeleteHandler({
+        context: { params: { id: 'file-0' } },
+        query: { versions: 'all' },
+      } as any)).rejects.toMatchObject({
+        status: 400,
+        message: 'Too many files to delete at once',
+      })
+
+      const bulkDeleteHandler = await getBulkDeleteHandler()
+
+      await expect(bulkDeleteHandler({
+        body: { ids: ['file-0'], versions: 'all' },
+      } as any)).rejects.toMatchObject({ status: 400 })
+      expect(deleteObject).not.toHaveBeenCalled()
+    })
+
+    it('marks a single delete incomplete when an older version stays', async () => {
+      mockExpansion(['file-3', 'file-1'])
+
+      const { requestedIds, deleteObject } = stubFiles({
+        'file-3': 'key-3',
+        'file-1': 'key-1',
+      })
+
+      failStorageKeys(deleteObject, ['key-1'])
+      requestedIds.push('file-3', 'file-1')
+
+      const singleDeleteHandler = await getSingleDeleteHandler()
+      const result = await singleDeleteHandler({
+        context: { params: { id: 'file-3' } },
+        query: { versions: 'all' },
+      } as any)
+
+      expect(result).toEqual({ deleted: ['file-3'], incomplete: true })
+    })
+
+    it('answers 409 when the file asked for stays', async () => {
+      mockExpansion(['file-3', 'file-1'])
+
+      const { requestedIds, deleteObject } = stubFiles({
+        'file-3': 'key-3',
+        'file-1': 'key-1',
+      })
+
+      failStorageKeys(deleteObject, ['key-3'])
+      requestedIds.push('file-3', 'file-1')
+
+      const singleDeleteHandler = await getSingleDeleteHandler()
+
+      await expect(singleDeleteHandler({
+        context: { params: { id: 'file-3' } },
+        query: { versions: 'all' },
+      } as any)).rejects.toMatchObject({ status: 409 })
+    })
+
+    it('marks a bulk delete incomplete when some versions stay', async () => {
+      mockExpansion(['file-3', 'file-9', 'file-1'])
+
+      const { requestedIds, deleteObject } = stubFiles({
+        'file-3': 'key-3',
+        'file-9': 'key-9',
+        'file-1': 'key-1',
+      })
+
+      failStorageKeys(deleteObject, ['key-1'])
+      requestedIds.push('file-3', 'file-9', 'file-1')
+
+      const bulkDeleteHandler = await getBulkDeleteHandler()
+      const result = await bulkDeleteHandler({
+        body: { ids: ['file-3', 'file-9'], versions: 'all' },
+      } as any)
+
+      expect(result).toEqual({
+        deleted: ['file-3', 'file-9'],
+        incomplete: true,
+      })
+    })
   })
 
   describe('knowledge version bump', () => {

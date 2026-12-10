@@ -122,8 +122,16 @@
               <Icon name="lucide:plug" size="10" />
               {{ CONNECTED_APP_FILE_BADGE_LABEL }}
             </span>
+            <span
+              v-if="hasDocumentVersions(file.documentVersionCount)"
+              class="badge badge-soft badge-xs mt-1 text-2xs leading-none"
+              :title="getDocumentVersionsTitle(file.documentVersionCount)"
+              data-testid="files-version-badge"
+            >
+              {{ getDocumentVersionLabel(file.documentRevision ?? 1) }}
+            </span>
             <span class="text-base-content/60 text-2xs sm:hidden">
-              Size: {{ formatFileSize(file.size) }}, Type:
+              Size: {{ formatFileSize(getFileDisplaySize(file)) }}, Type:
               {{ getFileTypeLabel(file.type) }}
             </span>
             <div class="sm:hidden">
@@ -141,7 +149,7 @@
         </td>
         <td class="hidden sm:table-cell">
           <span class="text-base-content/60 text-xs">
-            {{ formatFileSize(file.size) }}
+            {{ formatFileSize(getFileDisplaySize(file)) }}
           </span>
         </td>
         <td class="hidden lg:table-cell">
@@ -219,6 +227,12 @@
 
 <script setup lang="ts">
 import type { FileManagerFile } from '~/types/file-manager'
+import {
+  getDocumentVersionLabel,
+  getDocumentVersionsTitle,
+  getFileDisplaySize,
+  hasDocumentVersions,
+} from '~/utils/document-ui'
 import type { FileDeliveryHint } from '~/utils/file-delivery-hints'
 import { formatMessageCost } from '#shared/utils/message-format'
 

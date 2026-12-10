@@ -18,6 +18,9 @@ export type FileManagerFile = Pick<
 > & {
   documentId?: string | null
   documentAiGenerated?: boolean | null
+  documentRevision?: number | null
+  documentVersionCount?: number | null
+  documentVersionsSize?: number | null
   textStatus?: FileMetadata['textStatus']
   textBytes?: FileMetadata['textBytes']
   textVersion?: FileMetadata['textVersion']

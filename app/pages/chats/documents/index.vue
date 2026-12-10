@@ -310,7 +310,10 @@ async function onRenameSubmit(_fileId: string, name: string) {
 async function onDelete(item: DocumentLibraryItem) {
   const confirmation = await useConfirm({
     text: `Delete "${item.title}"?`,
-    subtitle: 'Deletes the document file. This cannot be undone.',
+    subtitle: `${
+      getDocumentVersionsDeleteNote(item.versionCount)
+      ?? 'Deletes the document file.'
+    } This cannot be undone.`,
     alert: true,
     actions: ['Delete'],
   })

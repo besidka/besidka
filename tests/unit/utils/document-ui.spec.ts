@@ -3,6 +3,12 @@ import {
   formatDocumentCell,
   getDocumentMetaLabel,
   getDocumentStatsLabel,
+  getDocumentVersionLabel,
+  getDocumentVersionsBulkDeleteNote,
+  getDocumentVersionsDeleteNote,
+  getDocumentVersionsLabel,
+  getFileDisplaySize,
+  hasDocumentVersions,
   getMessageModelId,
   readSharedDocumentFile,
 } from '../../../app/utils/document-ui'
@@ -59,5 +65,46 @@ describe('document ui helpers', () => {
       .toBeNull()
     expect(readSharedDocumentFile({ data: {} })).toBeNull()
     expect(readSharedDocumentFile(null)).toBeNull()
+  })
+})
+
+describe('document versions (BES-562)', () => {
+  it('counts a row as versioned only with more than one version', () => {
+    expect(hasDocumentVersions(2)).toBe(true)
+    expect(hasDocumentVersions(1)).toBe(false)
+    expect(hasDocumentVersions(null)).toBe(false)
+    expect(hasDocumentVersions(undefined)).toBe(false)
+  })
+
+  it('labels the version and the delete of every version', () => {
+    expect(getDocumentVersionLabel(4)).toBe('v4')
+    expect(getDocumentVersionsLabel(4, 5)).toBe('v4 · 5 versions')
+    expect(getDocumentVersionsLabel(1, 1)).toBe('v1')
+    expect(getDocumentVersionsDeleteNote(4))
+      .toBe('Deletes all 4 versions of the document.')
+    expect(getDocumentVersionsDeleteNote(1)).toBeUndefined()
+  })
+
+  it('counts every version in the bulk delete note', () => {
+    expect(getDocumentVersionsBulkDeleteNote([null, 1, undefined]))
+      .toBeUndefined()
+    expect(getDocumentVersionsBulkDeleteNote([3, null]))
+      .toBe('1 document has older versions, and they go too: 4 files in all.')
+    expect(getDocumentVersionsBulkDeleteNote([3, 2, 1]))
+      .toBe('2 documents have older versions, and they go too: 6 files in all.')
+  })
+
+  it('shows the size of all versions only for a versioned document', () => {
+    expect(getFileDisplaySize({
+      size: 10,
+      documentVersionCount: 3,
+      documentVersionsSize: 30,
+    })).toBe(30)
+    expect(getFileDisplaySize({
+      size: 10,
+      documentVersionCount: 1,
+      documentVersionsSize: 10,
+    })).toBe(10)
+    expect(getFileDisplaySize({ size: 10 })).toBe(10)
   })
 })

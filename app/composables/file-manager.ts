@@ -22,6 +22,7 @@ export function useFileManager() {
   const isLoading = shallowRef<boolean>(false)
   const isFlatSearching = shallowRef<boolean>(false)
   const isDeletingSelected = shallowRef<boolean>(false)
+  const lastDeletedFileIds = shallowRef<string[]>([])
   const searchLoadingTimeout = shallowRef<
     ReturnType<typeof setTimeout> | null
   >(null)
@@ -543,14 +544,28 @@ export function useFileManager() {
     const requestGeneration = fileRequestGeneration
 
     try {
-      await $fetch(`/api/v1/files/${id}`, {
+      const response = await $fetch(`/api/v1/files/${id}`, {
         method: 'DELETE',
+        query: { versions: 'all' },
       })
+      const deletedIds = readDeletedFileIds(response, id)
+
+      lastDeletedFileIds.value = deletedIds
 
       const hasStaleRequestContext
         = requestGeneration !== fileRequestGeneration
 
-      reconcileDeletedFiles([id])
+      reconcileDeletedFiles(deletedIds)
+
+      if (isDeleteIncomplete(response)) {
+        useWarningMessage(
+          DELETE_INCOMPLETE_TITLE,
+          DELETE_INCOMPLETE_DESCRIPTION,
+        )
+        await fetchFiles(true)
+
+        return true
+      }
 
       if (hasStaleRequestContext) {
         await syncAfterStaleDelete()
@@ -560,7 +575,7 @@ export function useFileManager() {
         await projectGroupsManager.refillEmptyGroups()
       }
 
-      useSuccessMessage('File deleted successfully')
+      useSuccessMessage(getDeletedFilesMessage(1, deletedIds.length))
 
       return true
     } catch (exception) {
@@ -583,17 +598,30 @@ export function useFileManager() {
     isDeletingSelected.value = true
 
     try {
-      await $fetch('/api/v1/files/delete/bulk', {
+      const response = await $fetch('/api/v1/files/delete/bulk', {
         method: 'POST',
-        body: { ids },
+        body: { ids, versions: 'all' },
       })
+      const deletedIds = readDeletedFileIds(response, ids)
+
+      lastDeletedFileIds.value = deletedIds
 
       const hasStaleRequestContext
         = requestGeneration !== fileRequestGeneration
 
-      reconcileDeletedFiles(ids)
+      reconcileDeletedFiles(deletedIds)
 
-      useSuccessMessage(`${ids.length} file(s) deleted successfully`)
+      if (isDeleteIncomplete(response)) {
+        useWarningMessage(
+          DELETE_INCOMPLETE_TITLE,
+          DELETE_INCOMPLETE_DESCRIPTION,
+        )
+        await fetchFiles(true)
+
+        return true
+      }
+
+      useSuccessMessage(getDeletedFilesMessage(ids.length, deletedIds.length))
 
       if (hasStaleRequestContext) {
         await syncAfterStaleDelete()
@@ -721,6 +749,7 @@ export function useFileManager() {
     renameFile,
     deleteFile,
     deleteSelected,
+    lastDeletedFileIds,
     getSelectedForAttach,
     reset,
   }

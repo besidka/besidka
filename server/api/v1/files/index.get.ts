@@ -17,6 +17,12 @@ import {
   decodeKnowledgeProjectId,
   isFileLinkedToProjectSql,
 } from '~~/server/utils/knowledge/linked-files'
+import {
+  fileDocumentRevisionSql,
+  fileDocumentVersionCountSql,
+  fileDocumentVersionsSizeSql,
+  isOlderDocumentVersionFileSql,
+} from '~~/server/utils/documents/version-groups'
 import { defineEventHandler, getQuery } from 'nuxt/server'
 
 const querySchema = z.object({
@@ -71,6 +77,9 @@ export default defineEventHandler(async (event) => {
     decodedProjectId === null
       ? undefined
       : isFileLinkedToProjectSql(schema.files.id, decodedProjectId, userId),
+    isProjectScoped
+      ? undefined
+      : sql`not ${isOlderDocumentVersionFileSql()}`,
     trimmedSearch
       ? containsLikeEscaped(schema.files.name, trimmedSearch)
       : undefined,
@@ -117,6 +126,9 @@ export default defineEventHandler(async (event) => {
             and ${schema.documents.status} = 'ready'
           limit 1
         )`.mapWith(Number),
+        documentRevision: fileDocumentRevisionSql(),
+        documentVersionCount: fileDocumentVersionCountSql(),
+        documentVersionsSize: fileDocumentVersionsSizeSql(),
       })
       .from(schema.files)
       .where(whereConditions)
@@ -132,7 +144,14 @@ export default defineEventHandler(async (event) => {
 
   return {
     files: files.map((file) => {
-      const { documentCreatedVia, documentAiGenerated, ...fileColumns } = file
+      const {
+        documentCreatedVia,
+        documentAiGenerated,
+        documentRevision,
+        documentVersionCount,
+        documentVersionsSize,
+        ...fileColumns
+      } = file
       const hasDocument = file.documentId !== null
         && file.documentId !== undefined
 
@@ -152,6 +171,15 @@ export default defineEventHandler(async (event) => {
               ? null
               : Boolean(documentAiGenerated),
           })
+          : null,
+        documentRevision: hasDocument
+          ? Number(documentRevision ?? 1)
+          : null,
+        documentVersionCount: hasDocument
+          ? Math.max(1, Number(documentVersionCount ?? 1))
+          : null,
+        documentVersionsSize: hasDocument
+          ? Math.max(file.size, Number(documentVersionsSize ?? 0))
           : null,
       }
     }),

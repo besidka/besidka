@@ -464,6 +464,21 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/files-kind-filter.spec.ts',
     'tests/integration/api/files-index-source.spec.ts',
     'tests/integration/api/files-index-document-id.spec.ts',
+    'tests/integration/api/files-index-document-versions.spec.ts',
+  ]
+  const documentVersionGroupTests = [
+    'tests/unit/utils/deleted-file-ids.spec.ts',
+    'tests/integration/api/files-index-document-versions.spec.ts',
+    'tests/integration/api/files-delete.spec.ts',
+    'tests/integration/api/documents-library.spec.ts',
+    'tests/unit/composables/file-manager.spec.ts',
+    'tests/unit/composables/documents-library.spec.ts',
+    'tests/unit/components/History/DocumentRow.spec.ts',
+    'tests/unit/components/ChatInput/Files/Modal/Select.client.spec.ts',
+    'tests/unit/components/ChatInput/Files/Modal/Select/Grid/View.spec.ts',
+    'tests/unit/components/ChatInput/Files/Modal/Select/List/View.spec.ts',
+    'tests/unit/pages/chats/documents/index.spec.ts',
+    'tests/unit/utils/document-ui.spec.ts',
   ]
   const documentsLibraryTests = [
     'tests/unit/pages/chats/documents/index.spec.ts',
@@ -4399,6 +4414,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(app\/pages\/chats\/documents\/index\.vue|app\/components\/History\/(DocumentRow|BoxTabs|FilterButtons|PageShell)\.vue|app\/composables\/(documents-library|document-preview)\.ts|app\/components\/Search\/Modal\.client\.vue|server\/api\/v1\/documents\/index\.get\.ts|server\/utils\/documents\/library\.ts|shared\/utils\/documents\.ts)$/,
       tests: documentsLibraryTests,
+    },
+    {
+      pattern:
+        /^(server\/utils\/documents\/version-groups\.ts|server\/api\/v1\/files\/\[id\]\/index\.delete\.ts|server\/api\/v1\/files\/delete\/bulk\.post\.ts|app\/utils\/(deleted-file-ids|document-ui)\.ts|server\/api\/v1\/files\/index\.get\.ts|server\/utils\/documents\/library\.ts)$/,
+      tests: documentVersionGroupTests,
     },
     {
       pattern:

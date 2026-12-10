@@ -81,6 +81,91 @@ export function getDocumentMetaLabel(
   return parts.filter(Boolean).join(' · ')
 }
 
+/**
+ * Whether a document row stands for more than one version (BES-562): the
+ * Documents page and the Files manager list one row per document.
+ */
+export function hasDocumentVersions(
+  versionCount: number | null | undefined,
+): versionCount is number {
+  return typeof versionCount === 'number' && versionCount > 1
+}
+
+export function getDocumentVersionLabel(revision: number): string {
+  return `v${revision}`
+}
+
+/**
+ * The Documents page line for a versioned document, worded like the
+ * artifacts page (`v3 · 3 versions`).
+ */
+export function getDocumentVersionsLabel(
+  revision: number,
+  versionCount: number,
+): string {
+  return hasDocumentVersions(versionCount)
+    ? `${getDocumentVersionLabel(revision)} · ${versionCount} versions`
+    : getDocumentVersionLabel(revision)
+}
+
+export function getDocumentVersionsTitle(versionCount: number): string {
+  return `${versionCount} versions. Shows the newest; the size counts all.`
+}
+
+/**
+ * The size a Files manager row shows: a document's row counts the files of
+ * all its versions, any other file its own size.
+ */
+export function getFileDisplaySize(file: {
+  size: number
+  documentVersionCount?: number | null
+  documentVersionsSize?: number | null
+}): number {
+  if (
+    hasDocumentVersions(file.documentVersionCount)
+    && typeof file.documentVersionsSize === 'number'
+  ) {
+    return file.documentVersionsSize
+  }
+
+  return file.size
+}
+
+export function getDocumentVersionsDeleteNote(
+  versionCount: number | null | undefined,
+): string | undefined {
+  if (!hasDocumentVersions(versionCount)) {
+    return undefined
+  }
+
+  return `Deletes all ${versionCount} versions of the document.`
+}
+
+/**
+ * The note on the bulk delete dialog when documents with several versions
+ * are among the selected files: every version goes, so it says how many
+ * files the delete removes in all.
+ */
+export function getDocumentVersionsBulkDeleteNote(
+  versionCounts: ReadonlyArray<number | null | undefined>,
+): string | undefined {
+  const documentCount = versionCounts.filter(hasDocumentVersions).length
+
+  if (documentCount === 0) {
+    return undefined
+  }
+
+  const fileCount = versionCounts.reduce<number>((sum, versionCount) => {
+    return sum + (hasDocumentVersions(versionCount) ? versionCount : 1)
+  }, 0)
+  const documents = documentCount === 1
+    ? '1 document has'
+    : `${documentCount} documents have`
+
+  return `${documents} older versions, and they go too: `
+    + `${fileCount} files in all.`
+}
+
 export function getMessageModelId(message: {
   metadata?: unknown
 }): string | undefined {

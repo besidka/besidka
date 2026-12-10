@@ -226,6 +226,7 @@ const { data: filePolicyResponse } = useLazyFetch(
 const {
   files,
   selectedIds,
+  selectedFiles,
   isLoading,
   isSearching,
   isDeletingSelected,
@@ -256,6 +257,7 @@ const {
   renameFile,
   deleteFile,
   deleteSelected,
+  lastDeletedFileIds,
   getSelectedForAttach,
   reset: resetFileManager,
 } = useFileManager()
@@ -665,7 +667,7 @@ async function handleDelete(id: string) {
   const success = await deleteFile(id)
 
   if (success) {
-    nuxtApp.callHook('files:deleted', [id])
+    nuxtApp.callHook('files:deleted', lastDeletedFileIds.value)
     emit('deleted')
   }
 }
@@ -675,7 +677,10 @@ async function handleDeleteSelected() {
   const success = await deleteSelected()
 
   if (success) {
-    nuxtApp.callHook('files:deleted', idsToDelete)
+    nuxtApp.callHook(
+      'files:deleted',
+      readDeletedFileIds({ deleted: lastDeletedFileIds.value }, idsToDelete),
+    )
     emit('deleted')
   }
 }
@@ -683,6 +688,7 @@ async function handleDeleteSelected() {
 async function confirmDelete(file: FileManagerFile) {
   const result = await useConfirm({
     text: `Are you sure you want to delete "${truncateFilename(file.name, 30)}"?`,
+    subtitle: getDocumentVersionsDeleteNote(file.documentVersionCount),
     alert: true,
     actions: ['Confirm'],
   })
@@ -695,6 +701,11 @@ async function confirmDelete(file: FileManagerFile) {
 async function confirmDeleteSelected() {
   const result = await useConfirm({
     text: `Are you sure you want to delete ${selectedCount.value} file${selectedCount.value === 1 ? '' : 's'}?`,
+    subtitle: getDocumentVersionsBulkDeleteNote(
+      selectedFiles.value.map((file) => {
+        return file.documentVersionCount
+      }),
+    ),
     alert: true,
     actions: ['Confirm'],
   })

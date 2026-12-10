@@ -95,23 +95,40 @@
       >
         {{ textNotes[file.id]?.label }}
       </span>
-      <span
-        v-if="isAiGeneratedFile(file)"
-        class="badge badge-secondary badge-xs absolute bottom-1 left-1 z-10 text-2xs leading-none gap-0.5"
-        data-testid="files-ai-badge"
+      <div
+        v-if="
+          isAiGeneratedFile(file)
+            || isConnectedAppFile(file)
+            || hasDocumentVersions(file.documentVersionCount)
+        "
+        class="absolute bottom-1 left-1 z-10 flex max-w-[calc(100%-0.5rem)] gap-0.5"
       >
-        <Icon name="lucide:sparkles" size="10" />
-        {{ getAiBadgeLabel(file) }}
-      </span>
-      <span
-        v-else-if="isConnectedAppFile(file)"
-        class="badge badge-soft badge-xs absolute bottom-1 left-1 z-10 text-2xs leading-none gap-0.5"
-        :title="CONNECTED_APP_FILE_BADGE_TITLE"
-        data-testid="files-app-badge"
-      >
-        <Icon name="lucide:plug" size="10" />
-        {{ CONNECTED_APP_FILE_BADGE_LABEL }}
-      </span>
+        <span
+          v-if="isAiGeneratedFile(file)"
+          class="badge badge-secondary badge-xs text-2xs leading-none gap-0.5"
+          data-testid="files-ai-badge"
+        >
+          <Icon name="lucide:sparkles" size="10" />
+          {{ getAiBadgeLabel(file) }}
+        </span>
+        <span
+          v-else-if="isConnectedAppFile(file)"
+          class="badge badge-soft badge-xs text-2xs leading-none gap-0.5"
+          :title="CONNECTED_APP_FILE_BADGE_TITLE"
+          data-testid="files-app-badge"
+        >
+          <Icon name="lucide:plug" size="10" />
+          {{ CONNECTED_APP_FILE_BADGE_LABEL }}
+        </span>
+        <span
+          v-if="hasDocumentVersions(file.documentVersionCount)"
+          class="badge badge-soft badge-xs text-2xs leading-none"
+          :title="getDocumentVersionsTitle(file.documentVersionCount)"
+          data-testid="files-version-badge"
+        >
+          {{ getDocumentVersionLabel(file.documentRevision ?? 1) }}
+        </span>
+      </div>
 
       <!-- Hover/Focus Actions -->
       <div
@@ -193,6 +210,11 @@
 
 <script setup lang="ts">
 import type { FileManagerFile } from '~/types/file-manager'
+import {
+  getDocumentVersionLabel,
+  getDocumentVersionsTitle,
+  hasDocumentVersions,
+} from '~/utils/document-ui'
 import type { FileDeliveryHint } from '~/utils/file-delivery-hints'
 import { formatMessageCost } from '#shared/utils/message-format'
 

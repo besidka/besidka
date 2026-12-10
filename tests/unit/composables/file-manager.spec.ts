@@ -716,7 +716,7 @@ describe('useFileManager', () => {
       '/api/v1/files/delete/bulk',
       {
         method: 'POST',
-        body: { ids: ['file-1', 'file-2'] },
+        body: { ids: ['file-1', 'file-2'], versions: 'all' },
       },
     )
     expect(manager.files.value).toHaveLength(1)
@@ -754,7 +754,7 @@ describe('useFileManager', () => {
       '/api/v1/files/delete/bulk',
       {
         method: 'POST',
-        body: { ids: ['file-1', 'file-2'] },
+        body: { ids: ['file-1', 'file-2'], versions: 'all' },
       },
     )
     expect(manager.files.value.map(file => file.id)).toEqual(['file-3'])
@@ -835,11 +835,34 @@ describe('useFileManager', () => {
     expect(result).toBe(true)
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/files/file-1',
-      { method: 'DELETE' },
+      { method: 'DELETE', query: { versions: 'all' } },
     )
     expect(
       manager.files.value.find(file => file.id === 'file-1'),
     ).toBeFalsy()
+  })
+
+  it('loads the list again when an older version stays', async () => {
+    const manager = useFileManager()
+    await manager.fetchFiles(true)
+
+    fetchMock.mockImplementation(async (url: string, options?: any) => {
+      if (url === '/api/v1/files/file-1') {
+        return { deleted: ['file-1'], incomplete: true }
+      }
+
+      return baseFetchImpl(url, options)
+    })
+    fetchMock.mockClear()
+
+    const result = await manager.deleteFile('file-1')
+    const listFetches = fetchMock.mock.calls.filter((call) => {
+      return call[0] === '/api/v1/files'
+    })
+
+    expect(result).toBe(true)
+    expect(listFetches).toHaveLength(1)
+    expect(listFetches[0]?.[1]?.query?.offset).toBe(0)
   })
 
   it('shows error when fetching fails', async () => {

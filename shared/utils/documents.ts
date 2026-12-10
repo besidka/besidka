@@ -315,6 +315,12 @@ export interface DocumentLibraryItem {
   fileName: string
   storageKey: string
   size: number
+  /** Version number of this row, the newest ready version (BES-562). */
+  revision: number
+  /** Ready versions of the document with a file, this one included. */
+  versionCount: number
+  /** Bytes of the files of every ready version of the document. */
+  versionsSize: number
   stats: DocumentStats | null
   originChatSlug: string | null
   originChatTitle: string | null

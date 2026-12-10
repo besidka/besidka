@@ -211,7 +211,9 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       origin_provider text,
       origin_model text,
       ai_generated integer,
-      google_derived_at integer
+      google_derived_at integer,
+      root_document_id integer,
+      revision integer
     );
 
     CREATE INDEX idx_documents_file ON documents (file_id);

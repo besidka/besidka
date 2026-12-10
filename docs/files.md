@@ -690,8 +690,13 @@ WASM that needs COOP/COEP, or a Container with a patch treadmill).
   section 12.4). A sent copy adds a `data-drive-file` reference part after its
   `file` part, rebuilt on the server from the stored row.
 - `PATCH /api/v1/files/[id]/name` rename one file.
-- `DELETE /api/v1/files/[id]` delete one file.
-- `POST /api/v1/files/delete/bulk` bulk delete files.
+- `DELETE /api/v1/files/[id]` delete one file. With `?versions=all` it
+  deletes every version of the document the file renders (at most 100
+  files, else 400) and answers `{ deleted }`, plus `incomplete: true` when
+  an older version could not be deleted (see
+  `docs/chats/documents-chat.md`, "One row per document").
+- `POST /api/v1/files/delete/bulk` bulk delete files, with the same
+  `versions: 'all'` option, cap and answer.
 - `GET /api/v1/files/policy` effective user policy + global monthly remaining.
 - `GET /api/v1/storage` usage stats + policy summary.
 - `GET /files/[key]` stream file bytes by storage key (owner/share access check).
@@ -894,6 +899,10 @@ Common failure statuses:
   text sidecar, in one batched call through `withDerivedKeys()`).
 - On R2 delete failure, returns error and keeps DB metadata intact.
 - On success, invalidates file cache and storage stats cache, then deletes DB row.
+- `?versions=all` (the Documents page and the Files manager send it): a file
+  that renders a document version takes the files of the document's other
+  versions with it, and the answer is `{ deleted: string[] }` instead of 204.
+  See `docs/chats/documents-chat.md`, "One row per document".
 
 Common failure statuses:
 
@@ -903,7 +912,9 @@ Common failure statuses:
 ### Delete Bulk (`POST /api/v1/files/delete/bulk`)
 
 - Requires auth.
-- Body: `{ ids: string[] }` (`1..100`).
+- Body: `{ ids: string[], versions?: 'all' }` (`1..100` ids). With
+  `versions: 'all'` the ids grow by every version of the documents they
+  render (at most 500 files) and the answer is `{ deleted: string[] }`.
 - Processes files sequentially.
 - If an individual R2 delete fails, that file is not removed from DB.
 - Returns partial failure as `409` after processing successful deletions.

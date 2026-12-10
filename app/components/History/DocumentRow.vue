@@ -35,6 +35,14 @@
           {{ DOCUMENT_FORMAT_LIBRARY_LABELS[item.format] }}
         </span>
         <span
+          data-testid="document-row-version"
+          :title="hasVersions
+            ? getDocumentVersionsTitle(item.versionCount)
+            : undefined"
+        >
+          {{ getDocumentVersionsLabel(item.revision, item.versionCount) }}
+        </span>
+        <span
           class="badge badge-soft badge-sm gap-1"
           data-testid="document-row-source"
         >
@@ -169,7 +177,12 @@ import {
   DOCUMENT_SOURCE_LIBRARY_LABELS,
 } from '#shared/utils/documents'
 import type { DocumentLibraryItem } from '#shared/utils/documents'
-import { getDocumentMetaLabel } from '~/utils/document-ui'
+import {
+  getDocumentMetaLabel,
+  getDocumentVersionsLabel,
+  getDocumentVersionsTitle,
+  hasDocumentVersions,
+} from '~/utils/document-ui'
 
 const UNTITLED_CHAT_LABEL = 'Untitled chat'
 const DELETED_CHAT_LABEL = 'Chat deleted'
@@ -210,11 +223,15 @@ const sourceIcon = computed<string>(() => {
     : 'lucide:message-circle-off'
 })
 
+const hasVersions = computed<boolean>(() => {
+  return hasDocumentVersions(props.item.versionCount)
+})
+
 const metaLabel = computed<string>(() => {
   return getDocumentMetaLabel(
     props.item.format,
     props.item.stats,
-    props.item.size,
+    hasVersions.value ? props.item.versionsSize : props.item.size,
   )
 })
 

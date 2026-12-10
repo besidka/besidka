@@ -126,6 +126,9 @@ describe('knowledge retention and cascade handling', () => {
       return event.params
     })
     vi.stubGlobal('readBody', async (event: { body: unknown }) => event.body)
+    vi.stubGlobal('getQuery', (event: { query?: unknown }) => {
+      return event.query ?? {}
+    })
     vi.stubGlobal('setResponseStatus', (
       _event: unknown,
       code: number,
