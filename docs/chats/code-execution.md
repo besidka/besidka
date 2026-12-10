@@ -118,9 +118,9 @@ which is why its Auto mode can guess up front.
 
 ### Not in this version
 
-- The model cannot name files from earlier messages to send to the sandbox;
-  only the attachments of the current message go, as when the user turns Run
-  code on.
+- When the user turns Run code on in the composer, only the attachments of
+  the current message go to the sandbox. Earlier files go only through
+  `request_run_code` and its `fileIds` (below).
 - The request is offered only on the first request of a message, never in an
   approval resume or a later round, so a model that finds it needs code after
   a connector result in round 2 cannot ask. This also keeps it clear of the
@@ -353,6 +353,65 @@ Provider ids stay out of the stored message in every place the AI SDK puts
 them: the `source-document` chunk, the text part's `annotations` metadata and
 its `citations` list (`stripContainerFileReferences`). The tool call id
 (`srvtoolu_…`, `ci_…`) and message id (`msg_…`) are kept; they give no access.
+
+### Earlier files of the chat (BES-560)
+
+`request_run_code` takes an optional `fileIds` (at most 10): files from earlier
+in the chat the code needs, such as photos the user attached two messages ago
+or images an earlier reply made. Before this the continuation uploaded only the
+attachments of the current message, and in the owner's chat of 2026-12-09 the
+model had to ask "send the photos again".
+
+- Scope (`resolveChatInputFiles` in
+  `server/utils/code-execution/chat-input-files.ts`): only files of the user
+  that belong to this chat, that is a `file` part of one of its messages points
+  at the file, or one of its messages made it (`files.origin_message_id`).
+  Never a Google copy or a file with the derived mark, never a connector image,
+  never an expired file. Anything else is "not found", so a model cannot tell
+  another user's file from a missing one.
+- The approval card names the files (`describe` on the approval entry:
+  "Files from earlier in this chat: ...", and how many ids were not found), so
+  the user sees what goes to the provider before answering. Always allow skips
+  the card, as for every other use of the request.
+- The continuation reads the ids from what the user answered, never from a new
+  model call: the input of the approved call in the stored approval record, or
+  the stored `request_run_code` part that answered `on` (Always allow). The
+  earlier files and the current attachments share the 10 files and 20 MB caps
+  (`selectCodeExecutionInputs`); current attachments come first, and a file
+  that is both is sent once.
+- The request's own result lists the names that will reach the sandbox and the
+  ids that will not, so the model does not claim it used a missing file.
+- Only Anthropic and OpenAI get the uploads. Gemini takes input inline and gets
+  only the current message's attachments, as before.
+
+### Saving files inside the reply (`save_run_code_files`, BES-560)
+
+Run code files are normally stored at the end of each provider step, so the
+model learned their file ids only in the next message, and in the owner's chat
+it said a document was updated while the crops were never placed. On a direct
+Anthropic send with Run code and `code-execution.files` on, the chat tool
+`save_run_code_files` (no input) stores what the runs of the reply made so far
+and returns `{ saved: [{ fileId, name }], notSaved: [{ name, reason }] }`, so
+the model can call `view_images` and `create_document` with `revisionOf` in
+the same reply. The instruction (`CODE_EXECUTION_SAVE_TOOL_INSTRUCTION`) says
+to use only ids it returned.
+
+How it works: the AI SDK (v7) runs a tool only when the model call ended, and
+by then the call's chunks are queued for the UI stream. The Run code transform
+(`server/utils/code-execution/stream.ts`) sees the tool's
+`tool-input-available` chunk, stores the pending files exactly as the
+end-of-step save does (same order, caps and validation; the `file` chunks and
+the skipped part go out right there) and hands the result to the waiting tool
+through `createRunCodeSaveBridge`. Either side may come first. When the
+transform does not answer within 90 seconds, or the stream ended, the tool
+returns `pending` and tells the model the files are saved when the reply ends
+and not to use ids. The files saved this way are not saved again at the end of
+the step.
+
+Not on OpenAI: its files are known only from citations in the final text,
+which come after the tool call. Not on Gemini, which saves no files. The tool
+is a read for the approval policy (`classifyNativeTool`): it stores what the
+reply would store anyway and sends nothing anywhere.
 
 ### Google files
 

@@ -3,7 +3,10 @@ import { tool, zodSchema } from 'ai'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ModelTool } from '#shared/types/providers.d'
-import { isCodeExecutionProvider } from '#shared/utils/code-execution'
+import {
+  CODE_EXECUTION_MAX_INPUT_FILES,
+  isCodeExecutionProvider,
+} from '#shared/utils/code-execution'
 import { getCodeExecutionNote } from '#shared/utils/code-execution-notes'
 import {
   RUN_CODE_REQUEST_DEFAULT_MODE,
@@ -40,6 +43,13 @@ export const RUN_CODE_REQUEST_TOOL_DESCRIPTION = [
   'for such a document only when it needs what create_document cannot do,',
   'such as cropping or editing images or drawing a chart.',
   'Give a short reason in the user\'s language.',
+  'The files attached to the current message reach the sandbox by',
+  'themselves. When the code needs files from earlier in this chat (an',
+  'image the user attached before, a file made in an earlier reply),',
+  'pass their file_ids in fileIds, at most 10: take them from the',
+  '"(file_id: ...)" lines in the chat, or list the user\'s files.',
+  'Without that the sandbox has no earlier files, so never ask the user',
+  'to send them again.',
   'After the call, stop: Besidka asks the user or turns Run code on, and',
   'the reply continues with Run code available.',
 ].join(' ')
@@ -52,8 +62,14 @@ export const RUN_CODE_REQUEST_UNAVAILABLE_TEXT = 'Run code cannot turn on '
   + 'code is no longer available to the user. Do not call request_run_code '
   + 'again. Finish the task without Run code and do not claim any code ran.'
 
+export const RUN_CODE_REQUEST_NOT_FOUND_TEXT = 'These file_ids are not '
+  + 'files of this chat, so they do not reach the sandbox. Do not say you '
+  + 'used them.'
+
 export const RUN_CODE_REQUEST_PENDING_TEXT = 'Run code turns on now. Stop '
   + 'here; the reply continues with Run code in a moment.'
+
+const RUN_CODE_REQUEST_FALLBACK_SUMMARY = 'Turn on Run code for this message.'
 
 const runCodeRequestInputSchema = z.object({
   reason: z.string()
@@ -61,6 +77,11 @@ const runCodeRequestInputSchema = z.object({
     .min(1)
     .max(RUN_CODE_REQUEST_REASON_MAX_LENGTH)
     .describe('Why this task needs Run code, in one short sentence.'),
+  fileIds: z.array(z.string().trim().min(1).max(128))
+    .max(CODE_EXECUTION_MAX_INPUT_FILES)
+    .optional()
+    .describe('file_ids of earlier files of this chat the code needs. '
+      + 'Leave out for files attached to the current message.'),
 })
 
 function isPermissionMode(value: string): value is ToolPermissionMode {
@@ -118,12 +139,16 @@ export function createRunCodeRequestTool(input: {
   isRunCodeOn: boolean
   isUnavailable: () => boolean
   onRun: () => Promise<void>
+  resolveFiles?: (fileIds: string[]) => Promise<{
+    names: string[]
+    notFoundIds: string[]
+  }>
 }): ToolSet {
   return {
     [RUN_CODE_REQUEST_TOOL_NAME]: tool({
       description: RUN_CODE_REQUEST_TOOL_DESCRIPTION,
       inputSchema: zodSchema(runCodeRequestInputSchema),
-      async execute() {
+      async execute(callInput) {
         if (input.isUnavailable()) {
           return {
             status: 'unavailable',
@@ -133,11 +158,27 @@ export function createRunCodeRequestTool(input: {
 
         await input.onRun()
 
+        const message = input.isRunCodeOn
+          ? RUN_CODE_REQUEST_RESULT_TEXT
+          : RUN_CODE_REQUEST_PENDING_TEXT
+        const fileIds = readRunCodeRequestCallFileIds(callInput)
+
+        if (fileIds.length === 0 || !input.resolveFiles) {
+          return { status: 'on', message }
+        }
+
+        const resolved = await input.resolveFiles(fileIds)
+
         return {
           status: 'on',
-          message: input.isRunCodeOn
-            ? RUN_CODE_REQUEST_RESULT_TEXT
-            : RUN_CODE_REQUEST_PENDING_TEXT,
+          message,
+          sandboxFiles: resolved.names,
+          ...(resolved.notFoundIds.length > 0
+            ? {
+              notFound: resolved.notFoundIds,
+              notFoundNote: RUN_CODE_REQUEST_NOT_FOUND_TEXT,
+            }
+            : {}),
         }
       },
     }),
@@ -154,19 +195,68 @@ function readReason(input: unknown): string {
   return typeof reason === 'string' ? reason.trim() : ''
 }
 
+export function readRunCodeRequestCallFileIds(input: unknown): string[] {
+  if (typeof input !== 'object' || input === null) {
+    return []
+  }
+
+  const { fileIds } = input as { fileIds?: unknown }
+
+  if (!Array.isArray(fileIds)) {
+    return []
+  }
+
+  return [...new Set(fileIds.filter((fileId): fileId is string => {
+    return typeof fileId === 'string' && fileId.length > 0
+  }))].slice(0, CODE_EXECUTION_MAX_INPUT_FILES)
+}
+
+/**
+ * The summary line of a `request_run_code` call that names earlier files:
+ * the model's reason, then the names of the files of this chat that will
+ * reach the sandbox, so the user sees what is shared before answering. An
+ * id that is not a file of this chat is counted, never named.
+ */
+export function describeRunCodeRequestFiles(input: {
+  reason: string
+  names: readonly string[]
+  notFound: number
+}): string {
+  const lines = [input.reason || RUN_CODE_REQUEST_FALLBACK_SUMMARY]
+
+  if (input.names.length > 0) {
+    lines.push(`Files from earlier in this chat: ${input.names.join(', ')}.`)
+  }
+
+  if (input.notFound > 0) {
+    lines.push(input.notFound === 1
+      ? '1 file was not found in this chat and will not be shared.'
+      : `${input.notFound} files were not found in this chat and will `
+        + 'not be shared.')
+  }
+
+  return lines.join(' ')
+}
+
 /**
  * The approval entry of `request_run_code`: the user's stored mode, the
  * model's reason as the summary line, and the provider's cost note as the
  * preview, so the card says what turning it on costs before the user
  * answers. It replaces the first-use confirmation of the composer toggle.
+ * With `resolveFileNames`, a call that names earlier files gets their
+ * names on the card (BES-560).
  */
 export function buildRunCodeRequestApprovalEntry(input: {
   mode: ToolPermissionMode
   providerId: string | null | undefined
   publicConfig: Record<string, unknown>
+  resolveFileNames?: (
+    fileIds: string[],
+  ) => Promise<{ names: string[], notFound: number }>
 }): SendToolEntry {
   const entry = buildNativeApprovalEntry(RUN_CODE_REQUEST_TOOL_NAME)
   const note = getCodeExecutionNote(input.providerId, input.publicConfig)
+  const resolveFileNames = input.resolveFileNames
 
   return {
     ...entry,
@@ -174,6 +264,25 @@ export function buildRunCodeRequestApprovalEntry(input: {
     summarize: (callInput) => {
       return readReason(callInput) || entry.summary
     },
+    ...(resolveFileNames
+      ? {
+        describe: async (callInput: unknown) => {
+          const fileIds = readRunCodeRequestCallFileIds(callInput)
+
+          if (fileIds.length === 0) {
+            return null
+          }
+
+          const resolved = await resolveFileNames(fileIds)
+
+          return describeRunCodeRequestFiles({
+            reason: readReason(callInput),
+            names: resolved.names,
+            notFound: resolved.notFound,
+          })
+        },
+      }
+      : {}),
     preview: () => note.slice(0, TOOL_APPROVAL_PREVIEW_MAX_LENGTH),
   }
 }

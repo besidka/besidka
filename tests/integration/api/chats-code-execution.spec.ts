@@ -635,8 +635,11 @@ describe('chat send pipeline: provider code execution', () => {
     )
     expect(mocks.streamTextOptions[0]?.tools).toEqual({
       code_execution: expect.anything(),
+      save_run_code_files: expect.anything(),
     })
     expect(mocks.streamTextOptions[0]?.toolChoice).toBeUndefined()
+    expect(String(mocks.streamTextOptions[0]?.instructions))
+      .toContain('call save_run_code_files')
 
     const assistant = getAssistantInsert(insertValues)
     const serialized = JSON.stringify(assistant?.parts)
@@ -960,7 +963,7 @@ describe('chat send pipeline: provider code execution', () => {
         'https://api.anthropic.com/v1/files/file_in_1',
       )
       expect(String(mocks.streamTextOptions[0]?.instructions)).toContain(
-        'attached files are available inside the sandbox: data.csv',
+        'files of the chat are available inside the sandbox: data.csv',
       )
     })
 

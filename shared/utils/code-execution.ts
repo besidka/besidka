@@ -5,6 +5,7 @@ export const CODE_EXECUTION_PART_TYPE = 'tool-code_execution'
 export const CODE_EXECUTION_DENIED_REASON = 'The run was not approved'
 export const CODE_EXECUTION_FILES_PART_TYPE = 'data-code-execution-files'
 export const CODE_EXECUTION_SAVING_PART_TYPE = 'data-code-execution-saving'
+export const SAVE_RUN_CODE_FILES_TOOL_NAME = 'save_run_code_files'
 
 export const CODE_EXECUTION_PROVIDERS = [
   'anthropic',
