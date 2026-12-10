@@ -19,5 +19,5 @@ Run code lets the model write and run code, such as Python, to calculate or make
 - **Run code** is off for every new message. Turn it on again when you need it.
 - It costs money on your key. Press the info icon next to **Run code** (**How Run code is billed**) for your provider's rate. Google adds no charge beyond tokens.
 - The row is missing for gateway models and for xAI, DeepSeek, Moonshot AI and Qwen.
-- A reply keeps up to 10 files of 20 MB each.
+- A reply keeps up to 20 files of 20 MB each, 50 MB in total. A PDF, Word, Excel or PowerPoint file is kept first, and up to 5 more of them are kept even after 20 files.
 - More in [Running code](/privacy-policy#running-code).

@@ -268,6 +268,21 @@ Rules for a new section:
 Planned: documents (Outputs, D-4), research reports from the new research
 flow (R-6), connectors and skills (Used, C-5, S-3).
 
+### Files from Run code (Outputs, BES-568)
+
+The `generated-files` section (Outputs, `public`) lists each PDF, Word,
+Excel or PowerPoint `file` part of an assistant message (format from
+`getDocumentFormatFromMediaType`; images stay in `generated-images`, other
+types are not listed) as kind `document`, with `id: file:<url>` and
+`meta.url`, `meta.downloadUrl`, `meta.mediaType` and `meta.documentFormat`,
+but no `documentId`, since these files have no `documents` row. A click
+pushes `ChatOfficeOutputFilePreview` (view key `office-output:<storage
+key>`, the same view the file's card in the reply opens), built from the
+safe file links of `meta.url`; an item with a `documentId` still opens the
+document preview first. In a shared chat only a PDF opens the preview: the
+text of an Office file is read by an owner-only route, so its row scrolls to
+the message instead.
+
 ### Created Google files (Outputs, BES-468)
 
 The `google-files` section (Outputs, `private`) lists each finished

@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="files.length"
-    class="mt-4 grid gap-2"
+    class="chat-office-output-files mt-4 grid gap-2"
     data-testid="office-output-files"
   >
     <ChatOfficeOutputFile

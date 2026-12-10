@@ -2,6 +2,7 @@ import type { UIMessage } from 'ai'
 import { describe, expect, it } from 'vitest'
 import { HIDDEN_FILE_MEDIA_TYPE } from '../../../shared/utils/files'
 import {
+  getFilePartName,
   getGenerateImageOutput,
   getImageGenerationFailureText,
   GENERATED_IMAGE_CAROUSEL_MIN,
@@ -439,7 +440,41 @@ describe('isAssistantGeneratedImageFilePart', () => {
   })
 })
 
+describe('getFilePartName', () => {
+  it('prefers the part\'s own file name', () => {
+    expect(getFilePartName({
+      filename: 'chart.png',
+      providerMetadata: { besidka: { filename: 'other.png' } },
+    })).toBe('chart.png')
+  })
+
+  it('reads the name a Run code file streams in its metadata', () => {
+    expect(getFilePartName({
+      providerMetadata: { besidka: { filename: 'krok_s13.jpg' } },
+    })).toBe('krok_s13.jpg')
+  })
+
+  it('returns nothing for a blank or missing name', () => {
+    expect(getFilePartName({ filename: '  ' })).toBeUndefined()
+    expect(getFilePartName({
+      providerMetadata: { besidka: { filename: 42 } },
+    })).toBeUndefined()
+    expect(getFilePartName({})).toBeUndefined()
+  })
+})
+
 describe('resolveAssistantGeneratedImageDisplay', () => {
+  it('shows a streaming Run code image under its real name', () => {
+    const display = resolveAssistantGeneratedImageDisplay({
+      type: 'file',
+      mediaType: 'image/jpeg',
+      url: '/files/abc-krok_s13.jpg?generated=1',
+      providerMetadata: { besidka: { filename: 'krok_s13.jpg' } },
+    } as never)
+
+    expect(display?.name).toBe('krok_s13.jpg')
+  })
+
   it('uses a well-formed data: URL directly for both display and '
     + 'download', () => {
     const display = resolveAssistantGeneratedImageDisplay({

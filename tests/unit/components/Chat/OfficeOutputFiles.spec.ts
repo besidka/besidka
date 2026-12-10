@@ -445,4 +445,26 @@ describe('Chat/OfficeOutputFile', () => {
 
     expect(useSidePanel().viewKey.value).toBe('office-output:k-budget')
   })
+
+  it('offers Preview for a PDF before its facts load (BES-568)', async () => {
+    const wrapper = await mountSuspended(OfficeOutputFile, {
+      props: {
+        file: {
+          ...file,
+          filename: 'guide.pdf',
+          format: 'pdf' as const,
+          links: {
+            storageKey: 'k-guide',
+            openUrl: '/files/k-guide',
+            downloadUrl: '/files/k-guide?download=1',
+          },
+        },
+      },
+    })
+
+    await wrapper.get('[data-testid="office-output-card-preview"]')
+      .trigger('click')
+
+    expect(useSidePanel().viewKey.value).toBe('office-output:k-guide')
+  })
 })

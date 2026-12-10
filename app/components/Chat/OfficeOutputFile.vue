@@ -118,9 +118,11 @@ const sizeLabel = computed<string>(() => {
 })
 
 const canPreview = computed<boolean>(() => {
-  return props.file.format !== 'pdf'
-    && !!props.meta
-    && props.meta.textState === 'ready'
+  if (props.file.format === 'pdf') {
+    return true
+  }
+
+  return !!props.meta && props.meta.textState === 'ready'
 })
 
 const panelViewKey = computed<string>(() => {

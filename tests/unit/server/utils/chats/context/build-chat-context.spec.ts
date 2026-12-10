@@ -132,8 +132,12 @@ describe('buildChatContext outputs', () => {
       ]),
     ])
 
-    expect(context.outputs).toHaveLength(1)
-    expect(context.outputs[0]).toMatchObject({
+    const images = context.outputs.filter((item) => {
+      return item.sectionId === 'generated-images'
+    })
+
+    expect(images).toHaveLength(1)
+    expect(images[0]).toMatchObject({
       id: 'image:/files/key-2',
       kind: 'image',
       title: 'generated.webp',
@@ -144,6 +148,56 @@ describe('buildChatContext outputs', () => {
       },
     })
   })
+
+  it('collects an assistant PDF or Office file as a document (BES-568)',
+    () => {
+      const context = privateContext([
+        message('m1', 'assistant', [
+          {
+            type: 'file',
+            url: '/files/key-3',
+            mediaType: 'application/pdf',
+            filename: 'guide.pdf',
+          },
+          {
+            type: 'file',
+            url: '/files/key-4',
+            mediaType: 'text/csv',
+            filename: 'data.csv',
+          },
+        ]),
+        message('m2', 'user', [
+          {
+            type: 'file',
+            url: '/files/key-5',
+            mediaType: 'application/pdf',
+            filename: 'mine.pdf',
+          },
+        ]),
+      ])
+
+      expect(context.outputs).toEqual([{
+        id: 'file:/files/key-3',
+        sectionId: 'generated-files',
+        kind: 'document',
+        title: 'guide.pdf',
+        messageId: 'm1',
+        meta: {
+          url: '/files/key-3',
+          downloadUrl: '/files/key-3',
+          mediaType: 'application/pdf',
+          documentFormat: 'pdf',
+        },
+      }])
+      expect(publicContext([
+        message('m1', 'assistant', [{
+          type: 'file',
+          url: '/files/key-3',
+          mediaType: 'application/pdf',
+          filename: 'guide.pdf',
+        }]),
+      ]).outputs).toHaveLength(1)
+    })
 
   it('does not treat user image attachments as outputs', () => {
     const context = privateContext([

@@ -429,6 +429,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/documents/link-message.spec.ts',
     'tests/unit/server/utils/documents/stored-spec.spec.ts',
     'tests/unit/server/utils/documents/view-images-tool.spec.ts',
+    'tests/unit/server/utils/documents/read-document-view.spec.ts',
     'tests/unit/server/utils/ai/request-images.spec.ts',
     'tests/unit/server/utils/documents/images.spec.ts',
     'tests/unit/server/utils/documents/convert-image.spec.ts',
@@ -2991,6 +2992,7 @@ export function getAffectedTests(changedFiles) {
   const codeExecutionTests = [
     'tests/unit/components/Chat/CodeExecution/Detail.spec.ts',
     'tests/unit/components/Chat/CodeExecution/SkippedFiles.spec.ts',
+    'tests/unit/components/Chat/CodeExecution/SavingFiles.spec.ts',
     'tests/unit/components/Chat/Reasoning/CodeStep.spec.ts',
     'tests/unit/components/Chat/Reasoning.code-execution.spec.ts',
     'tests/unit/utils/code-execution-ui.spec.ts',

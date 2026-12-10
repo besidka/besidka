@@ -129,6 +129,59 @@ the wrong text. `view_images { fileIds }`
 - **Shares:** tool parts never reach a shared chat (`filterPublicParts`), so
   a share shows no file ids.
 
+## Looking at the rendered PDF (`read_document` with `view`, BES-559)
+
+`view_images` shows single pictures, but not where they ended up on the
+page. `read_document { documentId, view: true }` also shows the model the
+rendered PDF of the version it reads, so it can check layout and image
+placement before it tells the user a version is done.
+
+- **Who gets it:** the `view` field and its description exist only when the
+  send forwards images (`forwardsImages`, the `view_images` gate above) and
+  the model reads PDFs (`getModelInputModalities` has `pdf`). Both direct
+  providers carry a PDF in a tool result: `@ai-sdk/anthropic` turns a
+  `file` part with `application/pdf` into a `document` block, and
+  `@ai-sdk/openai` (Responses) into an `input_file` in the
+  `function_call_output`. The `create_document` description then also asks
+  the model to look at a PDF with images before it says it is done.
+- **Which bytes:** a `ready` version with a file sends its stored file (the
+  user's own `files` row only). A version with no file yet, which is every
+  version made earlier in the same reply (the browser renders only after
+  the stream ends), is rendered through the renderer Worker for this view
+  only (`server/utils/documents/rendered-view.ts`): nothing is stored and
+  the row is not claimed, so the browser still renders and stores it as
+  usual. Its images go through `loadDocumentImageAssets`, so a WebP image
+  counts against the same per-user transform caps as a server render. A
+  `failed` version shows nothing.
+- **Caps:** PDF documents only, at most 2 views per send
+  (`DOCUMENT_VIEW_PER_SEND`), 20 pages (`DOCUMENT_VIEW_MAX_PAGES`), 8 MB a
+  file (`DOCUMENT_VIEW_MAX_BYTES`) and 8 MB for all the PDFs of one send
+  (`DOCUMENT_VIEW_MAX_BYTES_PER_SEND`). With the 8 MB of `view_images`, a
+  send adds at most 16 MB (about 21 MB as base64), under the 32 MB request
+  limit of Anthropic. Pages are counted by the structural scan of
+  `@besidka/doc-renderer/validate` (`validate('pdf')`), because the
+  renderer's PDFs keep their page objects in compressed object streams,
+  where a byte search for `/Type /Page` finds none (the preview check of
+  2026-12-10 showed `pages: null`). A PDF the scan rejects is not shown. A
+  view that is skipped returns `rendered: { shown: false, note }` with the
+  reason, and the spec as usual.
+- **What is stored:** nothing of the view. The tool result the model gets
+  in that send holds `rendered: { shown, pages, note }`; the PDF lives in a
+  map of the send keyed by tool call id and reaches the model only through
+  `toModelOutput` (the output as JSON, a provenance note, then the file).
+  `messages.parts` keeps a `read_document` call as its document id, format,
+  title and version only (`server/utils/documents/message-parts.ts`), as
+  before, so neither `view` nor `rendered` reaches D1 and a later send does
+  not learn that a view happened. A result replayed inside the same send
+  without the PDF has its note rewritten to say the PDF is no longer
+  attached and to read with `view` again.
+- **Image transforms:** a view render of a version with WebP images spends
+  transforms from the user's daily and monthly caps, and the later render
+  of the same version spends them again. Accepted for now: at most 2 views
+  per send, and a refused transform only skips the view.
+- **Cost:** each page is input tokens (text and a page image on Anthropic),
+  so the description asks for it only to check a result.
+
 ## Default format (BES-529)
 
 The same request gave a PDF in one chat and a DOCX in another, and the model

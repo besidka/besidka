@@ -2323,7 +2323,7 @@ describe('sanitizeMessagesForModelContext file carry-over', () => {
     })
 
     it('keeps the stored message untouched and caps the line', () => {
-      const keys = Array.from({ length: 12 }, (_value, index) => `f${index}`)
+      const keys = Array.from({ length: 22 }, (_value, index) => `f${index}`)
       const reply = replyWithFiles('reply', keys)
       const before = JSON.stringify(reply)
       const sanitized = sanitizeMessagesForModelContext([
@@ -2339,7 +2339,7 @@ describe('sanitizeMessagesForModelContext file carry-over', () => {
       }
 
       expect(JSON.stringify(reply)).toBe(before)
-      expect(line.text.match(/file_id:/g)).toHaveLength(10)
+      expect(line.text.match(/file_id:/g)).toHaveLength(20)
     })
 
     it('looks up only the last 20 replies that made files', () => {
