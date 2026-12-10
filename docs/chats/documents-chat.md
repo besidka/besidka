@@ -158,17 +158,23 @@ placement before it tells the user a version is done.
   file (`DOCUMENT_VIEW_MAX_BYTES`) and 8 MB for all the PDFs of one send
   (`DOCUMENT_VIEW_MAX_BYTES_PER_SEND`). With the 8 MB of `view_images`, a
   send adds at most 16 MB (about 21 MB as base64), under the 32 MB request
-  limit of Anthropic. Pages are counted from the `/Type /Page`
-  objects: the stamped renderer output keeps them outside object streams;
-  a PDF that hides them counts as unknown and only the byte cap applies. A
+  limit of Anthropic. Pages are counted by the structural scan of
+  `@besidka/doc-renderer/validate` (`validate('pdf')`), because the
+  renderer's PDFs keep their page objects in compressed object streams,
+  where a byte search for `/Type /Page` finds none (the preview check of
+  2026-12-10 showed `pages: null`). A PDF the scan rejects is not shown. A
   view that is skipped returns `rendered: { shown: false, note }` with the
   reason, and the spec as usual.
-- **What is stored:** the output holds `rendered: { shown, pages, note }`;
-  the PDF lives in a map of the send keyed by tool call id and reaches the
-  model only through `toModelOutput` (the output as JSON, a provenance note,
-  then the file). An approval or round continuation does not attach it
-  again: the replayed result has its note rewritten to say the PDF is no
-  longer attached and to read with `view` again.
+- **What is stored:** nothing of the view. The tool result the model gets
+  in that send holds `rendered: { shown, pages, note }`; the PDF lives in a
+  map of the send keyed by tool call id and reaches the model only through
+  `toModelOutput` (the output as JSON, a provenance note, then the file).
+  `messages.parts` keeps a `read_document` call as its document id, format,
+  title and version only (`server/utils/documents/message-parts.ts`), as
+  before, so neither `view` nor `rendered` reaches D1 and a later send does
+  not learn that a view happened. A result replayed inside the same send
+  without the PDF has its note rewritten to say the PDF is no longer
+  attached and to read with `view` again.
 - **Image transforms:** a view render of a version with WebP images spends
   transforms from the user's daily and monthly caps, and the later render
   of the same version spends them again. Accepted for now: at most 2 views

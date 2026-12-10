@@ -83,13 +83,39 @@ function makePdf(pages: number, padding = 0): Uint8Array {
 const logger = { set: vi.fn() }
 
 describe('countPdfPages', () => {
-  it('counts page objects and not the page tree', () => {
-    expect(countPdfPages(makePdf(3))).toBe(3)
+  it('counts page objects and not the page tree', async () => {
+    expect(await countPdfPages(makePdf(3))).toBe(3)
   })
 
-  it('reads 0 when the pages are hidden in object streams', () => {
-    expect(countPdfPages(new TextEncoder().encode('%PDF-1.7 %%EOF')))
-      .toBe(0)
+  it('counts the pages of a renderer PDF in object streams', async () => {
+    const { render } = await import('@besidka/doc-renderer/render')
+    const { parseDocumentSpec } = await import('@besidka/doc-renderer/spec')
+    const parsed = parseDocumentSpec({
+      ...PDF_SPEC,
+      blocks: [
+        ...PDF_SPEC.blocks,
+        { type: 'pageBreak' },
+        { type: 'paragraph', runs: [{ text: 'Come back on Sunday' }] },
+      ],
+    })
+
+    if (!parsed.ok) {
+      throw new Error('The test spec is invalid')
+    }
+
+    const { loadFonts } = await import('~~/tests/setup/helpers/documents')
+    const rendered = await render(parsed.spec, new Map(), {
+      fonts: loadFonts(),
+    })
+    const text = new TextDecoder('latin1').decode(rendered.bytes)
+
+    expect(text.match(/\/Type\s*\/Page(?![A-Za-z])/g)).toBeNull()
+    expect(await countPdfPages(rendered.bytes)).toBe(2)
+  })
+
+  it('gives null for a file the structural scan rejects', async () => {
+    expect(await countPdfPages(new TextEncoder().encode('%PDF-1.7 %%EOF')))
+      .toBeNull()
   })
 })
 

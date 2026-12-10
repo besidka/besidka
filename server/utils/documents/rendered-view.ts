@@ -48,19 +48,26 @@ export interface RenderedViewInput {
   loadImages?: typeof loadDocumentImageAssets
 }
 
-const PAGE_OBJECT_PATTERN = /\/Type\s*\/Page(?![A-Za-z])/g
 const PDF_HEADER = '%PDF-'
 
 /**
- * Counts the page objects of a PDF from its bytes. The stamped PDFs the
- * renderer makes keep every object outside object streams, so each page is
- * one `/Type /Page`. A PDF that hides its pages in compressed object streams
- * gives 0, which reads as "unknown" and leaves only the byte cap.
+ * Counts the pages of a PDF with the structural scan of
+ * `@besidka/doc-renderer/validate`, which also reads the page objects that
+ * sit inside compressed object streams (the renderer's PDFs keep them
+ * there, so a byte search finds none). A PDF the scan rejects gives `null`
+ * and is not shown: an unchecked file could pass a provider's page limit.
  */
-export function countPdfPages(bytes: Uint8Array): number {
-  const text = new TextDecoder('latin1').decode(bytes)
+export async function countPdfPages(
+  bytes: Uint8Array,
+): Promise<number | null> {
+  const { validate } = await import('@besidka/doc-renderer/validate')
+  const validation = validate('pdf', bytes)
 
-  return text.match(PAGE_OBJECT_PATTERN)?.length ?? 0
+  if (!validation.ok) {
+    return null
+  }
+
+  return validation.stats.pages ?? null
 }
 
 function isPdf(bytes: Uint8Array): boolean {
@@ -72,10 +79,10 @@ function isPdf(bytes: Uint8Array): boolean {
     .decode(bytes.subarray(0, PDF_HEADER.length)) === PDF_HEADER
 }
 
-function checkLimits(
+async function checkLimits(
   bytes: Uint8Array,
   pages: number | null,
-): RenderedViewResult {
+): Promise<RenderedViewResult> {
   if (!isPdf(bytes)) {
     return { ok: false, reason: RENDERED_VIEW_SKIP_REASONS.unavailable }
   }
@@ -84,13 +91,17 @@ function checkLimits(
     return { ok: false, reason: RENDERED_VIEW_SKIP_REASONS.tooLarge }
   }
 
-  const counted = pages ?? countPdfPages(bytes)
+  const counted = pages ?? await countPdfPages(bytes)
+
+  if (!counted) {
+    return { ok: false, reason: RENDERED_VIEW_SKIP_REASONS.unavailable }
+  }
 
   if (counted > DOCUMENT_VIEW_MAX_PAGES) {
     return { ok: false, reason: RENDERED_VIEW_SKIP_REASONS.tooManyPages }
   }
 
-  return { ok: true, bytes, pages: counted > 0 ? counted : null }
+  return { ok: true, bytes, pages: counted }
 }
 
 async function readStoredFile(
@@ -123,7 +134,7 @@ async function readStoredFile(
     return { ok: false, reason: RENDERED_VIEW_SKIP_REASONS.unavailable }
   }
 
-  return checkLimits(new Uint8Array(await object.arrayBuffer()), null)
+  return await checkLimits(new Uint8Array(await object.arrayBuffer()), null)
 }
 
 /**
@@ -169,7 +180,7 @@ async function renderForView(
     return { ok: false, reason: RENDERED_VIEW_SKIP_REASONS.failed }
   }
 
-  return checkLimits(result.bytes, result.stats.pages ?? null)
+  return await checkLimits(result.bytes, result.stats.pages ?? null)
 }
 
 /**
