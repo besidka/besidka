@@ -158,6 +158,17 @@ describe('finalizeCodeExecutionParts', () => {
     ])
   })
 
+  it('drops the "saving files" markers of the stream (BES-567)', () => {
+    expect(finalizeCodeExecutionParts(parts(
+      {
+        type: 'data-code-execution-saving',
+        id: 'code-execution-saving-1',
+        data: { count: 0 },
+      },
+      { type: 'text', text: 'done' },
+    ))).toEqual([{ type: 'text', text: 'done' }])
+  })
+
   it('leaves unrelated parts alone', () => {
     const unrelated = parts(
       { type: 'text', text: 'a' },

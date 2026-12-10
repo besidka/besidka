@@ -6,6 +6,8 @@ import type { ContainerFileRef } from '~~/server/utils/code-execution/container-
 import type { ProviderResourceTracker } from '~~/server/utils/code-execution/provider-cleanup'
 import {
   CODE_EXECUTION_FILES_PART_TYPE,
+  CODE_EXECUTION_SAVING_PART_TYPE,
+  CODE_EXECUTION_MAX_OUTPUT_BYTES,
   CODE_EXECUTION_MAX_OUTPUT_FILES,
   CODE_EXECUTION_TOOL_NAME,
 } from '#shared/utils/code-execution'
@@ -88,6 +90,7 @@ export function createCodeExecutionStream(
     provenanceMissing: 0,
   }
   let isFinished = false
+  let savingSteps = 0
 
   function addRef(ref: ContainerFileRef) {
     const key = getContainerFileKey(ref)
@@ -118,6 +121,10 @@ export function createCodeExecutionStream(
         userId: input.userId,
         apiKey: input.apiKey,
         remainingFileSlots: CODE_EXECUTION_MAX_OUTPUT_FILES - usage.files,
+        remainingBytes: Math.max(
+          0,
+          CODE_EXECUTION_MAX_OUTPUT_BYTES - usage.bytes,
+        ),
         tracker: input.tracker,
         logger: input.logger,
         fetcher: input.fetcher,
@@ -160,6 +167,16 @@ export function createCodeExecutionStream(
       return
     }
 
+    savingSteps += 1
+
+    const savingPartId = `code-execution-saving-${savingSteps}`
+
+    controller.enqueue({
+      type: CODE_EXECUTION_SAVING_PART_TYPE,
+      id: savingPartId,
+      data: { count: refs.length },
+    } as UIMessageChunk)
+
     const result = await persistFilesSafely(refs)
 
     for (const file of result.saved) {
@@ -175,6 +192,12 @@ export function createCodeExecutionStream(
         },
       })
     }
+
+    controller.enqueue({
+      type: CODE_EXECUTION_SAVING_PART_TYPE,
+      id: savingPartId,
+      data: { count: 0 },
+    } as UIMessageChunk)
 
     usage.skipped += result.skipped.length
     usage.provenanceMissing += result.provenanceMissing

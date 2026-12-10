@@ -22,7 +22,13 @@ const GOOGLE_APP_NAMES: Record<DocumentFormat, string> = {
   pdf: 'Google Drive',
 }
 
-const SANDBOX_LINK = /(!?)\[([^\]\n]*)\]\(\s*(?:<sandbox:([^>\n]+)>|sandbox:([^)\s>]+))\s*\)|<sandbox:([^>\n]+)>/g
+const SANDBOX_TARGET = '(?:sandbox:|(?=/(?:files/output|mnt/data)/))'
+const SANDBOX_LINK = new RegExp(
+  `(!?)\\[([^\\]\\n]*)\\]\\(\\s*(?:<${SANDBOX_TARGET}([^>\\n]+)>`
+  + `|${SANDBOX_TARGET}([^)\\s>]+))\\s*\\)|<sandbox:([^>\\n]+)>`,
+  'g',
+)
+const SANDBOX_REFERENCE = /sandbox:|\]\(\s*<?\/(?:files\/output|mnt\/data)\//
 const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})(.*)$/
 const INLINE_CODE_SPAN = /(`+)(?:(?!\1)[^\n]|\n(?!\n))*?\1/g
 
@@ -247,13 +253,22 @@ function splitOutsideCode(text: string): { text: string, isCode: boolean }[] {
   return segments
 }
 
+/**
+ * A sandbox link: `sandbox:` (OpenAI) or a bare sandbox path as a link
+ * target, `/files/output/` (Anthropic's `$OUTPUT_DIR`) or `/mnt/data/`.
+ * None of them is a Besidka URL; real files are `/files/<storageKey>`.
+ */
+export function hasSandboxReference(text: string): boolean {
+  return SANDBOX_REFERENCE.test(text)
+}
+
 function rewriteSandboxLinks(
   text: string,
   files: readonly OfficeOutputFile[],
   usageByName: Map<string, number>,
 ): string {
   return splitOutsideCode(text).map((segment) => {
-    if (segment.isCode || !segment.text.includes('sandbox:')) {
+    if (segment.isCode || !hasSandboxReference(segment.text)) {
       return segment.text
     }
 
@@ -276,7 +291,8 @@ function rewriteSandboxLinks(
 
 /**
  * Models that ran code write links such as `[Download](sandbox:/mnt/data/
- * report.xlsx)`, which lead nowhere outside the provider's sandbox. A link
+ * report.xlsx)` or `[PDF](/files/output/report.pdf)`, which lead nowhere
+ * outside the provider's sandbox. A link
  * whose file name matches a file card of the same reply points at that card
  * (the nth link to a name points at the nth card of that name); any other
  * sandbox link becomes its plain label. The image form `![x](sandbox:...)`
@@ -289,7 +305,7 @@ export function resolveSandboxFileLinks(
   files: readonly OfficeOutputFile[],
   precedingTexts: readonly string[] = [],
 ): string {
-  if (!text.includes('sandbox:')) {
+  if (!hasSandboxReference(text)) {
     return text
   }
 

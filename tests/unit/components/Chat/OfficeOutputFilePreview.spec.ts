@@ -81,6 +81,35 @@ describe('Chat/OfficeOutputFilePreview', () => {
     ])
   })
 
+  it('shows a PDF itself instead of its text (BES-568)', async () => {
+    answer(null, 'idle')
+
+    const wrapper = await mountSuspended(OfficeOutputFilePreview, {
+      props: {
+        file: {
+          ...file,
+          filename: 'guide.pdf',
+          format: 'pdf' as const,
+          links: {
+            storageKey: 'k-guide',
+            openUrl: '/files/k-guide',
+            downloadUrl: '/files/k-guide?download=1',
+          },
+        },
+      },
+    })
+    const frame = wrapper.get('[data-testid="office-output-preview-pdf"]')
+
+    expect(frame.attributes('src')).toBe('/files/k-guide')
+    expect(frame.attributes('title')).toBe('guide.pdf PDF preview')
+    expect(mocks.useLazyFetch.mock.calls[0]?.[1]).toEqual(
+      expect.objectContaining({ immediate: false }),
+    )
+    expect(wrapper.find('[data-testid="office-output-preview-loading"]')
+      .exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Text read from the file')
+  })
+
   it('shows the text as plain text', async () => {
     answer({ text: '<b>A1</b>: 1', isTruncated: true })
 

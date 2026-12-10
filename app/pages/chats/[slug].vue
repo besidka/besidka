@@ -206,6 +206,13 @@
             v-if="m.role === 'assistant'"
             :message="m"
           />
+          <ChatCodeExecutionSavingFiles
+            v-if="m.role === 'assistant'
+              && isLastAssistantMessage(messageIndex)
+              && ['submitted', 'streaming'].includes(chatSdk.status)
+            "
+            :message="m"
+          />
           <ChatCodeExecutionSkippedFiles
             v-if="m.role === 'assistant'"
             :message="m"
@@ -357,6 +364,7 @@ import {
 } from '~/utils/artifact-parts'
 import {
   getOfficeOutputFiles,
+  hasSandboxReference,
   resolveSandboxFileLinks,
 } from '~/utils/office-output-files'
 
@@ -898,7 +906,7 @@ function getAssistantDisplayText(
 ): string {
   const text = stripModelCitationMarkers(part.text)
 
-  if (!text.includes('sandbox:')) {
+  if (!hasSandboxReference(text)) {
     return text
   }
 

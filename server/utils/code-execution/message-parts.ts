@@ -4,6 +4,7 @@ import {
   CODE_EXECUTION_FILES_PART_TYPE,
   CODE_EXECUTION_PART_TYPE,
   isDataCodeExecutionFilesPart,
+  isDataCodeExecutionSavingPart,
 } from '#shared/utils/code-execution'
 import {
   capErrorText,
@@ -75,7 +76,8 @@ function restoreFileName(record: Record<string, unknown>): MessagePart {
  * finished message so `messages.parts` can never hold more, whatever the
  * stream carried: unfinished runs (an interrupted stream) are dropped,
  * finished ones are compacted again (idempotent), OpenAI container file
- * citations (provider file and container ids) are removed, saved files get
+ * citations (provider file and container ids) are removed, the streamed
+ * "saving files" markers are dropped, saved files get
  * their file name back from the stream marker, and the skipped-file notices
  * of every step are merged into one part.
  */
@@ -124,6 +126,10 @@ export function finalizeCodeExecutionParts(
         stripContainerFileReferences(record) as unknown as MessagePart,
       )
 
+      continue
+    }
+
+    if (isDataCodeExecutionSavingPart(part)) {
       continue
     }
 

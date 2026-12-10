@@ -2991,6 +2991,7 @@ export function getAffectedTests(changedFiles) {
   const codeExecutionTests = [
     'tests/unit/components/Chat/CodeExecution/Detail.spec.ts',
     'tests/unit/components/Chat/CodeExecution/SkippedFiles.spec.ts',
+    'tests/unit/components/Chat/CodeExecution/SavingFiles.spec.ts',
     'tests/unit/components/Chat/Reasoning/CodeStep.spec.ts',
     'tests/unit/components/Chat/Reasoning.code-execution.spec.ts',
     'tests/unit/utils/code-execution-ui.spec.ts',

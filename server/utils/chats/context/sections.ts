@@ -9,7 +9,10 @@ import {
 } from '#shared/utils/artifacts'
 import { CODE_EXECUTION_TOOL_NAME } from '#shared/utils/code-execution'
 import { getConnectorToolCall } from '#shared/utils/connectors-parts'
-import { isDataDocumentPart } from '#shared/utils/documents'
+import {
+  getDocumentFormatFromMediaType,
+  isDataDocumentPart,
+} from '#shared/utils/documents'
 import { isHiddenFilePart } from '#shared/utils/files'
 import {
   getGoogleFileItemId,
@@ -228,6 +231,51 @@ const generatedImagesSection: ChatContextSection = {
         title: toTitle(getFileName(part)),
         messageId: message.id,
         meta: { url, downloadUrl: url, mediaType },
+      })
+    }
+  },
+}
+
+/**
+ * Office and PDF files an assistant message holds as plain file parts, such
+ * as the files Run code saves (BES-568). They have no `documents` row, so
+ * they carry no document id: the panel opens them by URL.
+ */
+const generatedFilesSection: ChatContextSection = {
+  id: 'generated-files',
+  group: 'outputs',
+  visibility: 'public',
+  collect(message, accumulator) {
+    if (message.role !== 'assistant') {
+      return
+    }
+
+    for (const part of message.parts) {
+      if (
+        !isRecord(part)
+        || part.type !== 'file'
+        || isHiddenFilePart(part as { type: string, mediaType?: string })
+      ) {
+        continue
+      }
+
+      const url = readString(part.url)
+      const mediaType = readString(part.mediaType)
+      const documentFormat = mediaType
+        ? getDocumentFormatFromMediaType(mediaType)
+        : null
+
+      if (!url || !mediaType || !documentFormat) {
+        continue
+      }
+
+      accumulator.add('outputs', {
+        id: `file:${url}`,
+        sectionId: 'generated-files',
+        kind: 'document',
+        title: toTitle(getFileName(part)),
+        messageId: message.id,
+        meta: { url, downloadUrl: url, mediaType, documentFormat },
       })
     }
   },
@@ -801,6 +849,7 @@ export const CHAT_CONTEXT_SECTIONS: readonly ChatContextSection[] = [
   researchReportsSection,
   artifactsSection,
   documentsSection,
+  generatedFilesSection,
   googleFilesSection,
   attachedArtifactsSection,
   uploadedFilesSection,
