@@ -129,6 +129,45 @@ the wrong text. `view_images { fileIds }`
 - **Shares:** tool parts never reach a shared chat (`filterPublicParts`), so
   a share shows no file ids.
 
+## Looking at the rendered PDF (`read_document` with `view`, BES-559)
+
+`view_images` shows single pictures, but not where they ended up on the
+page. `read_document { documentId, view: true }` also shows the model the
+rendered PDF of the version it reads, so it can check layout and image
+placement before it tells the user a version is done.
+
+- **Who gets it:** the `view` field and its description exist only when the
+  send forwards images (`forwardsImages`, the `view_images` gate above) and
+  the model reads PDFs (`getModelInputModalities` has `pdf`). Both direct
+  providers carry a PDF in a tool result: `@ai-sdk/anthropic` turns a
+  `file` part with `application/pdf` into a `document` block, and
+  `@ai-sdk/openai` (Responses) into an `input_file` in the
+  `function_call_output`. The `create_document` description then also asks
+  the model to look at a PDF with images before it says it is done.
+- **Which bytes:** a `ready` version with a file sends its stored file (the
+  user's own `files` row only). A version with no file yet, which is every
+  version made earlier in the same reply (the browser renders only after
+  the stream ends), is rendered through the renderer Worker for this view
+  only (`server/utils/documents/rendered-view.ts`): nothing is stored and
+  the row is not claimed, so the browser still renders and stores it as
+  usual. Its images go through `loadDocumentImageAssets`, so a WebP image
+  counts against the same per-user transform caps as a server render. A
+  `failed` version shows nothing.
+- **Caps:** PDF documents only, at most 2 views per send
+  (`DOCUMENT_VIEW_PER_SEND`), 20 pages (`DOCUMENT_VIEW_MAX_PAGES`) and 8 MB
+  (`DOCUMENT_VIEW_MAX_BYTES`). Pages are counted from the `/Type /Page`
+  objects: the stamped renderer output keeps them outside object streams;
+  a PDF that hides them counts as unknown and only the byte cap applies. A
+  view that is skipped returns `rendered: { shown: false, note }` with the
+  reason, and the spec as usual.
+- **What is stored:** the output holds `rendered: { shown, pages, note }`;
+  the PDF lives in a map of the send keyed by tool call id and reaches the
+  model only through `toModelOutput` (the output as JSON, a provenance note,
+  then the file). An approval continuation does not attach it again; the
+  note tells the model to read with `view` again.
+- **Cost:** each page is input tokens (text and a page image on Anthropic),
+  so the description asks for it only to check a result.
+
 ## Default format (BES-529)
 
 The same request gave a PDF in one chat and a DOCX in another, and the model

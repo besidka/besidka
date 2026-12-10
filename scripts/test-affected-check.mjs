@@ -429,6 +429,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/documents/link-message.spec.ts',
     'tests/unit/server/utils/documents/stored-spec.spec.ts',
     'tests/unit/server/utils/documents/view-images-tool.spec.ts',
+    'tests/unit/server/utils/documents/read-document-view.spec.ts',
     'tests/unit/server/utils/ai/request-images.spec.ts',
     'tests/unit/server/utils/documents/images.spec.ts',
     'tests/unit/server/utils/documents/convert-image.spec.ts',
