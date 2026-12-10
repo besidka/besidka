@@ -16,7 +16,7 @@
         <header class="mb-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
           <h2
             :id="titleId"
-            class="min-w-0 grow truncate text-sm font-medium sm:text-base"
+            class="min-w-0 grow basis-0 truncate text-sm font-medium sm:text-base"
             :title="filename"
           >
             {{ filename }}

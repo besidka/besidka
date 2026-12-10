@@ -132,6 +132,9 @@ export const TEST_RUN_CODE_IMAGES_REPLY: string
  * points at the fixture image under its own storage key, so `/files` serves
  * it in dev and CI and the carousel has distinct slides.
  */
+const TEST_RUN_CODE_IMAGES_LONG_NAME
+  = 'step-6-assembled-booklet-cover-with-every-fold-and-the-final-trim-marks.png'
+
 export function buildTestRunCodeImageParts(
   idSeed: string,
 ): Array<TextUIPart | FileUIPart> {
@@ -144,7 +147,9 @@ export function buildTestRunCodeImageParts(
       return {
         type: 'file' as const,
         mediaType: 'image/png',
-        filename: `step-${index + 1}.png`,
+        filename: index === TEST_RUN_CODE_IMAGES_COUNT - 1
+          ? TEST_RUN_CODE_IMAGES_LONG_NAME
+          : `step-${index + 1}.png`,
         url: markUrlAsGeneratedFile(`/files/${storageKey}`),
       }
     }),

@@ -121,6 +121,29 @@ test('the full-size view keeps the file name readable at 390 px', async ({
   expect(galleryBox?.y ?? 0)
     .toBeGreaterThanOrEqual((titleBox?.y ?? 0) + (titleBox?.height ?? 0))
 
-  await page.keyboard.press('ArrowRight')
-  await expect(page.getByTestId('image-preview-position')).toHaveText('2 of 6')
+  for (let step = 2; step <= 6; step += 1) {
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByTestId('image-preview-position'))
+      .toHaveText(`${step} of 6`)
+  }
+
+  await expect(title).toHaveText(/^step-6-assembled-booklet/)
+
+  const longTitleBox = await title.boundingBox()
+  const closeBox = await page.getByTestId('image-preview-close').boundingBox()
+  const titleScroll = await title.evaluate((element) => {
+    return {
+      client: element.clientWidth,
+      scroll: element.scrollWidth,
+    }
+  })
+
+  expect(titleScroll.scroll).toBeGreaterThan(titleScroll.client)
+  expect(longTitleBox?.width ?? 0).toBeGreaterThan(150)
+  expect(Math.abs(
+    ((closeBox?.y ?? 0) + (closeBox?.height ?? 0) / 2)
+    - ((longTitleBox?.y ?? 0) + (longTitleBox?.height ?? 0) / 2),
+  )).toBeLessThan(4)
+  expect(closeBox?.x ?? 0)
+    .toBeGreaterThan((longTitleBox?.x ?? 0) + (longTitleBox?.width ?? 0))
 })
