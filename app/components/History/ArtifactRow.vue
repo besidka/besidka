@@ -40,6 +40,7 @@
           class="link no-underline rounded-box block w-full truncate py-1 text-left font-medium disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
           :class="{ 'after:absolute after:inset-0': isPicker }"
           :disabled="isOpenDisabled"
+          :aria-description="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
           data-testid="artifact-row-open"
           @click="onTitleClick"
         >
@@ -155,6 +156,9 @@
             <button
               type="button"
               :disabled="isOpenDisabled"
+              :aria-description="
+                isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined
+              "
               data-testid="artifact-action-open"
               @click="onOpen"
             >
@@ -199,6 +203,9 @@
             <button
               type="button"
               :disabled="isOpenDisabled"
+              :aria-description="
+                isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined
+              "
               data-testid="artifact-action-download"
               @click="onDownload"
             >

@@ -26,6 +26,7 @@
             type="button"
             class="btn btn-xs btn-primary min-h-8"
             :disabled="isSaving || isAtLimit"
+            :aria-description="isAtLimit ? limitHint : undefined"
             data-testid="connector-suggestion-turn-on"
             @click="emit('turn-on')"
           >

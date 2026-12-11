@@ -231,6 +231,8 @@ describe('History/ArtifactRow', () => {
         .toBe('This artifact was removed after a report')
       expect(wrapper.get(testId('artifact-action-open')).attributes('disabled'))
         .toBeDefined()
+      expect(open.attributes('aria-description'))
+        .toBe('This artifact was removed after a report')
       expect(wrapper.get(testId('artifact-action-open')).element.parentElement
         ?.getAttribute('data-tooltip'))
         .toBe('This artifact was removed after a report')
