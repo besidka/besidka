@@ -36,7 +36,8 @@
         </span>
         <span
           data-testid="document-row-version"
-          :title="hasVersions
+          :class="{ 'tooltip tooltip-top': hasVersions }"
+          :data-tip="hasVersions
             ? getDocumentVersionsTitle(item.versionCount, {
               sizeCountsAll: false,
             })
@@ -82,13 +83,10 @@
           />
           AI
         </span>
-        <span
-          :title="versionsSizeLabel ? fullMetaLabel : undefined"
-          data-testid="document-row-meta"
-        >
+        <span data-testid="document-row-meta">
           {{ metaLabel }}<span
             v-if="versionsSizeLabel"
-            class="max-sm:hidden"
+            class="max-lg:hidden"
             data-testid="document-row-versions-size"
           > · {{ versionsSizeLabel }}</span>
         </span>
@@ -249,12 +247,6 @@ const versionsSizeLabel = computed<string>(() => {
   return hasVersions.value
     ? getDocumentVersionsSizeLabel(props.item.size, props.item.versionsSize)
     : ''
-})
-
-const fullMetaLabel = computed<string>(() => {
-  return [metaLabel.value, versionsSizeLabel.value]
-    .filter(Boolean)
-    .join(' · ')
 })
 
 const downloadUrl = computed<string>(() => {

@@ -189,6 +189,8 @@ describe('History/DocumentRow', () => {
 
     expect(version.text()).toBe('v1')
     expect(version.attributes('title')).toBeUndefined()
+    expect(version.attributes('data-tip')).toBeUndefined()
+    expect(version.classes()).not.toContain('tooltip')
   })
 
   it('shows the newest version\'s size and the size of all versions '
@@ -203,7 +205,9 @@ describe('History/DocumentRow', () => {
 
     expect(version.text()).toBe('v3 · 3 versions')
     expect(version.classes()).not.toContain('badge')
-    expect(version.attributes('title'))
+    expect(version.attributes('title')).toBeUndefined()
+    expect(version.classes()).toContain('tooltip')
+    expect(version.attributes('data-tip'))
       .toBe('3 versions. Shows the newest.')
     expect(version.element.previousElementSibling?.getAttribute(
       'data-testid',
@@ -211,9 +215,8 @@ describe('History/DocumentRow', () => {
     const meta = wrapper.get(testId('document-row-meta'))
 
     expect(meta.text()).toBe('3 pages · 2.0 KB · 3.0 MB with all versions')
-    expect(meta.attributes('title'))
-      .toBe('3 pages · 2.0 KB · 3.0 MB with all versions')
+    expect(meta.attributes('title')).toBeUndefined()
     expect(wrapper.get(testId('document-row-versions-size')).classes())
-      .toContain('max-sm:hidden')
+      .toContain('max-lg:hidden')
   })
 })

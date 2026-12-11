@@ -179,7 +179,7 @@ describe('ChatInput/Files/Modal/Select/Grid/View', () => {
 
     expect(badges).toHaveLength(1)
     expect(badges[0]!.text()).toBe('v3')
-    expect(badges[0]!.attributes('title')).toContain('3 versions')
+    expect(badges[0]!.attributes('title')).toBeUndefined()
     expect(badges[0]!.element.parentElement)
       .toBe(wrapper.findAll('[data-testid="files-ai-badge"]')[0]!
         .element.parentElement)

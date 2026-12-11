@@ -124,11 +124,15 @@
             </span>
             <span
               v-if="hasDocumentVersions(file.documentVersionCount)"
-              class="badge badge-soft badge-xs mt-1 text-2xs leading-none"
-              :title="getDocumentVersionsTitle(file.documentVersionCount)"
-              data-testid="files-version-badge"
+              class="tooltip tooltip-top mt-1"
+              :data-tip="getDocumentVersionsTitle(file.documentVersionCount)"
             >
-              {{ getDocumentVersionLabel(file.documentRevision ?? 1) }}
+              <span
+                class="badge badge-soft badge-xs text-2xs leading-none"
+                data-testid="files-version-badge"
+              >
+                {{ getDocumentVersionLabel(file.documentRevision ?? 1) }}
+              </span>
             </span>
             <span class="text-base-content/60 text-2xs sm:hidden">
               Size: {{ formatFileSize(getFileDisplaySize(file)) }}, Type:
