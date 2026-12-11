@@ -203,12 +203,12 @@ describe('History/DocumentRow', () => {
     }))
     const version = wrapper.get(testId('document-row-version'))
 
-    expect(version.text()).toBe('v3 · 3 versions')
+    expect(version.text()).toBe('v3')
     expect(version.classes()).not.toContain('badge')
     expect(version.attributes('title')).toBeUndefined()
     expect(version.classes()).toContain('tooltip')
     expect(version.attributes('data-tip'))
-      .toBe('3 versions. Shows the newest.')
+      .toBe('Newest of 3 versions.')
     expect(version.element.previousElementSibling?.getAttribute(
       'data-testid',
     )).toBe('document-row-format')

@@ -7,6 +7,7 @@ import {
   getDocumentVersionsBulkDeleteNote,
   getDocumentVersionsDeleteNote,
   getDocumentVersionsLabel,
+  getVersionsLabel,
   getFileDisplaySize,
   hasDocumentVersions,
   getMessageModelId,
@@ -80,6 +81,9 @@ describe('document versions (BES-562)', () => {
     expect(getDocumentVersionLabel(4)).toBe('v4')
     expect(getDocumentVersionsLabel(4, 5)).toBe('v4 · 5 versions')
     expect(getDocumentVersionsLabel(1, 1)).toBe('v1')
+    expect(getDocumentVersionsLabel(3, 3)).toBe('v3')
+    expect(getVersionsLabel(3, 2)).toBe('v3 · 2 versions')
+    expect(getVersionsLabel(2, null)).toBe('v2')
     expect(getDocumentVersionsDeleteNote(4))
       .toBe('Deletes all 4 versions of the document.')
     expect(getDocumentVersionsDeleteNote(1)).toBeUndefined()

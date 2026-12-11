@@ -53,7 +53,15 @@
           />
           {{ ARTIFACT_KIND_LABELS[artifact.kind] }}
         </span>
-        <span data-testid="artifact-row-version">
+        <span
+          data-testid="artifact-row-version"
+          :class="{ 'tooltip tooltip-top': hasVersions }"
+          :data-tip="hasVersions
+            ? getDocumentVersionsTitle(artifact.versionCount, {
+              sizeCountsAll: false,
+            })
+            : undefined"
+        >
           {{ versionLabel }}
         </span>
         <span>
@@ -214,6 +222,11 @@ import {
   ARTIFACT_KIND_ICONS,
   ARTIFACT_KIND_LABELS,
 } from '~/utils/artifact-parts'
+import {
+  getDocumentVersionsTitle,
+  getVersionsLabel,
+  hasDocumentVersions,
+} from '~/utils/document-ui'
 
 const TAKEN_DOWN_TOOLTIP = 'This artifact was removed after a report'
 const CONNECTED_APP_LABEL = 'Created by a connected app'
@@ -288,12 +301,15 @@ const originIcon = computed<string>(() => {
     : 'lucide:message-circle-off'
 })
 
-const versionLabel = computed<string>(() => {
-  const { currentVersion, versionCount } = props.artifact
+const hasVersions = computed<boolean>(() => {
+  return hasDocumentVersions(props.artifact.versionCount)
+})
 
-  return versionCount > 1
-    ? `v${currentVersion} · ${versionCount} versions`
-    : `v${currentVersion}`
+const versionLabel = computed<string>(() => {
+  return getVersionsLabel(
+    props.artifact.currentVersion,
+    props.artifact.versionCount,
+  )
 })
 
 onClickOutside(dropdownRef, () => {

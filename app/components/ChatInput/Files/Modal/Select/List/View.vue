@@ -124,7 +124,7 @@
             </span>
             <span
               v-if="hasDocumentVersions(file.documentVersionCount)"
-              class="tooltip tooltip-top mt-1"
+              class="tooltip tooltip-right mt-1"
               :data-tip="getDocumentVersionsTitle(file.documentVersionCount)"
             >
               <span

@@ -128,25 +128,41 @@ export function getDocumentVersionLabel(revision: number): string {
 }
 
 /**
- * The Documents page line for a versioned document, worded like the
- * artifacts page (`v3 · 3 versions`).
+ * The version line on the Documents and artifacts pages: the number of the
+ * version shown (`v3`). The count of versions is added only when it differs
+ * from that number, which happens once an older version was deleted on its
+ * own (`v3 · 2 versions`); otherwise it would repeat the same number.
  */
+export function getVersionsLabel(
+  currentVersion: number,
+  versionCount: number | null | undefined,
+): string {
+  const label = `v${currentVersion}`
+
+  if (!hasDocumentVersions(versionCount) || versionCount === currentVersion) {
+    return label
+  }
+
+  return `${label} · ${versionCount} versions`
+}
+
 export function getDocumentVersionsLabel(
   revision: number,
   versionCount: number,
 ): string {
-  return hasDocumentVersions(versionCount)
-    ? `${getDocumentVersionLabel(revision)} · ${versionCount} versions`
-    : getDocumentVersionLabel(revision)
+  return getVersionsLabel(revision, versionCount)
 }
 
+/**
+ * The tooltip on a version label of a row that stands for several versions.
+ */
 export function getDocumentVersionsTitle(
   versionCount: number,
   options: { sizeCountsAll?: boolean } = { sizeCountsAll: true },
 ): string {
   return options.sizeCountsAll
-    ? `${versionCount} versions. Shows the newest; the size counts all.`
-    : `${versionCount} versions. Shows the newest.`
+    ? `Newest of ${versionCount} versions. Size counts all.`
+    : `Newest of ${versionCount} versions.`
 }
 
 /**

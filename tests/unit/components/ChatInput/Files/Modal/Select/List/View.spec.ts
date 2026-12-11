@@ -324,6 +324,7 @@ describe('ChatInput/Files/Modal/Select/List/View', () => {
         .element.parentElement
 
       expect(versionTooltip?.classList.contains('tooltip')).toBe(true)
+      expect(versionTooltip?.classList.contains('tooltip-right')).toBe(true)
       expect(versionTooltip?.getAttribute('data-tip')).toContain('versions')
       expect(wrapper.text()).toContain('3.0 MB')
       expect(wrapper.text()).not.toContain('2.0 KB')
