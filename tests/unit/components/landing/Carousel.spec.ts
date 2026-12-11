@@ -34,10 +34,9 @@ function clickToggle() {
 }
 
 function getActiveSlideNumber() {
-  const label = wrapper!.find('button[aria-current="true"]')
-    .attributes('aria-label')
+  const counter = wrapper!.find('[data-testid="carousel-counter"]').text()
 
-  return Number(label!.replace('Go to slide ', ''))
+  return Number(counter.split('/')[0]!.trim())
 }
 
 async function mountCarousel() {
@@ -184,5 +183,18 @@ describe('landing/Carousel.vue autoplay', () => {
     await wrapper!.vm.$nextTick()
 
     expect(getToggleLabel()).toBe('Pause carousel')
+  })
+
+  it('shows a slide counter instead of one dot per slide', async () => {
+    await mountCarousel()
+
+    const counter = wrapper!.find('[data-testid="carousel-counter"]')
+
+    expect(counter.text()).toBe(`1 / ${ITEMS.length}`)
+    expect(wrapper!.findAll('button[aria-label^="Go to slide"]')).toHaveLength(0)
+
+    await wrapper!.find('button[aria-label="Next slide"]').trigger('click')
+
+    expect(counter.text()).toBe(`2 / ${ITEMS.length}`)
   })
 })
