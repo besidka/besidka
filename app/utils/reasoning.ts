@@ -58,6 +58,11 @@ const TOOL_STEP_TITLES = new Map<string, {
     done: 'Turned on Run code',
     failed: 'Run code stayed off',
   }],
+  ['save_run_code_files', {
+    pending: 'Saving files',
+    done: 'Saved files',
+    failed: 'Saving files failed',
+  }],
   ['create_document', {
     pending: 'Creating a document',
     done: 'Created a document',

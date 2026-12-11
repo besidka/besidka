@@ -290,7 +290,11 @@ function getStaticIcon(toolName: string): ReasoningStepIcon {
     return { kind: 'iconify', name: REASONING_STEP_ARTIFACT_ICON }
   }
 
-  if (toolName === 'code_execution' || toolName === 'request_run_code') {
+  if (
+    toolName === 'code_execution'
+    || toolName === 'request_run_code'
+    || toolName === 'save_run_code_files'
+  ) {
     return { kind: 'iconify', name: CODE_EXECUTION_TOOL_ICON }
   }
 

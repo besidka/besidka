@@ -9,7 +9,10 @@ import { getModelInputModalities } from '#shared/utils/model'
 import { defineCapability } from '~~/server/capabilities/types'
 import type { CapabilityToolContext } from '~~/server/capabilities/types'
 import { createDocumentTool } from '~~/server/utils/documents/create-document-tool'
-import { createReadDocumentTool } from '~~/server/utils/documents/read-document-tool'
+import {
+  createReadDocumentTool,
+  createRenderedViewBudget,
+} from '~~/server/utils/documents/read-document-tool'
 import { createViewImagesTool } from '~~/server/utils/documents/view-images-tool'
 import { listChatDocuments } from '~~/server/utils/documents/store'
 
@@ -111,6 +114,8 @@ export const documentsCapability = defineCapability({
       return {}
     }
 
+    const viewBudget = createRenderedViewBudget()
+
     return {
       ...createDocumentTool({
         userId: context.userId,
@@ -123,6 +128,7 @@ export const documentsCapability = defineCapability({
         isGoogleDerived: context.isGoogleDerived,
         canViewImages: context.forwardsImages === true,
         canViewRendered,
+        viewBudget,
       }),
       ...createReadDocumentTool({
         userId: context.userId,
@@ -131,6 +137,7 @@ export const documentsCapability = defineCapability({
         logger: context.logger,
         isGoogleDerived: context.isGoogleDerived,
         canViewRendered,
+        viewBudget,
       }),
       ...(context.forwardsImages
         ? createViewImagesTool({

@@ -602,6 +602,8 @@ import type { ToolApprovalClaimOwner } from '~~/server/utils/tool-approval/claim
 import { expireUnfinishedClaims } from '~~/server/utils/tool-approval/claims'
 import {
   appendAnthropicContainerUploads,
+  canRunCodeTakeEarlierFiles,
+  fitEarlierRunCodeFiles,
   resolveCodeExecutionGate,
   resolveCodeExecutionRatesFromConfig,
   startCodeExecutionSession,
@@ -614,7 +616,13 @@ import {
   createRunCodeRequestTool,
   hasTurnedOnRunCode,
   loadRunCodeRequestMode,
+  readRunCodeRequestCallFileIds,
 } from '~~/server/utils/code-execution/run-code-request'
+import {
+  readRunCodeRequestFileIds,
+  resolveChatInputFiles,
+  resolveRecentChatInputFiles,
+} from '~~/server/utils/code-execution/chat-input-files'
 import {
   RUN_CODE_REQUEST_DEFAULT_MODE,
   RUN_CODE_REQUEST_TOOL_NAME,
@@ -622,6 +630,10 @@ import {
 } from '#shared/utils/run-code-request'
 import { createCodeExecutionStream } from '~~/server/utils/code-execution/stream'
 import { OMITTED_CONTEXT_FILES_PART_TYPE } from '#shared/utils/model-context-omissions'
+import {
+  createRunCodeSaveBridge,
+  createSaveRunCodeFilesTool,
+} from '~~/server/utils/code-execution/save-files-tool'
 import { finalizeCodeExecutionParts } from '~~/server/utils/code-execution/message-parts'
 import {
   assertModelTransferConsent,
@@ -1182,6 +1194,51 @@ export default defineEventHandler(async (event) => {
       logger,
     })
   const isRunCodeResume = resume?.runCode === true
+  const runCodeRequestFileIds = isRunCodeResume && resume
+    ? [...new Set([
+      ...readRunCodeRequestFileIds(resume.assistant.parts),
+      ...resume.loaded.answers.flatMap((answer) => {
+        return answer.response.approved
+          && isRunCodeRequestToolName(answer.record.toolName)
+          ? readRunCodeRequestCallFileIds(answer.record.input)
+          : []
+      }),
+    ])]
+    : []
+
+  const runCodeChatMessages = [
+    ...chat.messages,
+    { id: -1, parts: newMessage.parts as unknown },
+  ]
+
+  function resolveRunCodeChatFiles(fileIds: string[]) {
+    return resolveChatInputFiles({
+      db,
+      userId,
+      messages: runCodeChatMessages,
+      fileIds,
+    })
+  }
+
+  const storedChatMessages = chat.messages
+
+  async function resolveRecentRunCodeFiles() {
+    try {
+      return await resolveRecentChatInputFiles({
+        db,
+        userId,
+        messages: storedChatMessages,
+      })
+    } catch (exception) {
+      logger.set({
+        attributes: {
+          codeExecutionEarlierFiles: { error: exceptionMessage(exception) },
+        },
+      })
+
+      return null
+    }
+  }
 
   async function resolveSendCodeExecutionGate(tools: Tools) {
     const resolvedCodeExecutionGate = await resolveCodeExecutionGate({
@@ -1693,6 +1750,7 @@ export default defineEventHandler(async (event) => {
       'tool-approvals',
       'besidka-tools',
       'code-execution',
+      'code-execution.files',
       'google.drive',
       'google.byo',
       'google.gmail',
@@ -1763,11 +1821,40 @@ export default defineEventHandler(async (event) => {
 
   try {
     if (codeExecutionGate.active && provider) {
+      const earlierRunCodeFiles = runCodeRequestFileIds.length > 0
+        && codeExecutionGate.filesActive
+        ? await resolveRunCodeChatFiles(runCodeRequestFileIds)
+        : null
+      const recentRunCodeFiles = !isResume
+        && codeExecutionGate.filesActive
+        && canRunCodeTakeEarlierFiles({
+          gatewayId,
+          providerId: provider.id,
+          isFilesFeatureActive: true,
+        })
+        ? await resolveRecentRunCodeFiles()
+        : null
+
+      if (earlierRunCodeFiles || recentRunCodeFiles) {
+        aiLogger.set({
+          attributes: {
+            codeExecutionEarlierFiles: {
+              source: earlierRunCodeFiles ? 'requested' : 'recent',
+              requested: runCodeRequestFileIds.length,
+              found: earlierRunCodeFiles?.files.length
+                ?? recentRunCodeFiles?.length
+                ?? 0,
+            },
+          },
+        })
+      }
+
       codeExecutionSession = await startCodeExecutionSession({
         userId,
         provider: provider.id as CodeExecutionSession['provider'],
         filesActive: codeExecutionGate.filesActive,
         newMessageParts: newMessage.parts,
+        earlierFiles: earlierRunCodeFiles?.files ?? recentRunCodeFiles ?? [],
         logger: aiLogger,
       })
     }
@@ -2679,6 +2766,31 @@ export default defineEventHandler(async (event) => {
       && allowedArtifactKinds.includes('svg'),
   })
   let didRequestRunCode = false
+  const canRunCodeShareEarlierFiles = isRunCodeRequestRegistered
+    && canRunCodeTakeEarlierFiles({
+      gatewayId,
+      providerId: provider?.id,
+      isFilesFeatureActive: sendFeatures.isFeatureActive(
+        'code-execution.files',
+      ),
+    })
+
+  const runCodeCurrentParts = newMessage.parts
+
+  async function resolveFittingRunCodeFiles(fileIds: string[]) {
+    const resolved = await resolveRunCodeChatFiles(fileIds)
+    const fitted = await fitEarlierRunCodeFiles({
+      userId,
+      newMessageParts: runCodeCurrentParts,
+      earlier: resolved.files,
+    })
+
+    return {
+      names: fitted.fitting.map(file => file.name),
+      leftOutNames: fitted.leftOut.map(file => file.name),
+      notFoundIds: resolved.notFoundIds,
+    }
+  }
 
   if (isRunCodeRequestRegistered) {
     parsedTools = {
@@ -2697,7 +2809,34 @@ export default defineEventHandler(async (event) => {
               didRequestRunCode = true
             }
           },
+          resolveFiles: canRunCodeShareEarlierFiles
+            ? async (fileIds) => {
+              const resolved = await resolveFittingRunCodeFiles(fileIds)
+
+              return {
+                names: resolved.names,
+                notFoundIds: resolved.notFoundIds,
+                leftOutNames: resolved.leftOutNames,
+              }
+            }
+            : undefined,
         }),
+      },
+    }
+  }
+
+  const runCodeSaveBridge = codeExecutionSession?.provider === 'anthropic'
+    && codeExecutionSession.filesActive
+    && toolCallingAllowed
+    ? createRunCodeSaveBridge()
+    : null
+
+  if (runCodeSaveBridge) {
+    parsedTools = {
+      ...parsedTools,
+      tools: {
+        ...parsedTools.tools,
+        ...createSaveRunCodeFilesTool({ bridge: runCodeSaveBridge }),
       },
     }
   }
@@ -3037,6 +3176,17 @@ export default defineEventHandler(async (event) => {
                 mode: runCodeRequestMode ?? 'ask',
                 providerId: provider?.id,
                 publicConfig: useRuntimeConfig().public,
+                resolveFileNames: canRunCodeShareEarlierFiles
+                  ? async (fileIds) => {
+                    const resolved = await resolveFittingRunCodeFiles(fileIds)
+
+                    return {
+                      names: resolved.names,
+                      notFound: resolved.notFoundIds.length,
+                      leftOut: resolved.leftOutNames.length,
+                    }
+                  }
+                  : undefined,
               }),
             ] as const]
             : []),
@@ -3784,6 +3934,7 @@ export default defineEventHandler(async (event) => {
           const streamTimeout = resolveStreamTimeout({
             providerId: gatewayId ? undefined : telemetryProviderId,
             base: toolLoopOptions?.timeout,
+            isRunCodeOn: codeExecutionSession !== undefined,
           })
 
           result = streamText({
@@ -3811,6 +3962,7 @@ export default defineEventHandler(async (event) => {
                 && !isResume,
               codeExecutionInputNames:
                 codeExecutionSession?.uploadedFileNames,
+              canSaveRunCodeFiles: runCodeSaveBridge !== null,
               imageRequestInstruction,
               currentDateInstruction,
             }),
@@ -4273,6 +4425,7 @@ export default defineEventHandler(async (event) => {
             tracker: codeExecutionSession.tracker,
             rates: resolveCodeExecutionRatesFromConfig(),
             isGoogleDerived: isGoogleDerivedSend,
+            ...(runCodeSaveBridge ? { saveBridge: runCodeSaveBridge } : {}),
             logger: aiLogger,
           })
           : undefined

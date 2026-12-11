@@ -4,6 +4,7 @@ import {
   DEEPSEEK_CHUNK_TIMEOUT_MS,
   DEEPSEEK_FIRST_CHUNK_TIMEOUT_MS,
   resolveStreamTimeout,
+  ANTHROPIC_RUN_CODE_CHUNK_TIMEOUT_MS,
   stallErrorCodeOf,
   withVisibleTimeoutErrors,
 } from '~~/server/utils/ai/stream-stall'
@@ -42,8 +43,30 @@ describe('resolveStreamTimeout', () => {
       chunkMs: DEEPSEEK_CHUNK_TIMEOUT_MS,
     })
     expect(resolveStreamTimeout({ providerId: 'openai', base })).toBe(base)
+    expect(resolveStreamTimeout({ providerId: 'anthropic', base })).toBe(base)
+    expect(resolveStreamTimeout({
+      providerId: 'openai',
+      base,
+      isRunCodeOn: true,
+    })).toBe(base)
     expect(resolveStreamTimeout({ providerId: undefined })).toBeUndefined()
   })
+})
+
+describe('resolveStreamTimeout with Run code', () => {
+  it('adds a chunk timeout for a direct Anthropic send with Run code on',
+    () => {
+      const base = { totalMs: 540_000, toolMs: 60_000 }
+
+      expect(resolveStreamTimeout({
+        providerId: 'anthropic',
+        base,
+        isRunCodeOn: true,
+      })).toEqual({
+        ...base,
+        chunkMs: ANTHROPIC_RUN_CODE_CHUNK_TIMEOUT_MS,
+      })
+    })
 })
 
 describe('stallErrorCodeOf', () => {
