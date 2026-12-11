@@ -489,6 +489,7 @@ export async function startCodeExecutionSession(input: {
         input.newMessageParts,
         input.userId,
         input.earlierFiles ?? [],
+        input.logger,
       )
     }
 
@@ -537,14 +538,25 @@ async function readUserImageNamesWithoutUpload(
   parts: MessagePartLike[],
   userId: number,
   earlierFiles: readonly ChatInputFile[],
+  logger: LoggerLike,
 ): Promise<string[]> {
-  const current = await selectCurrentMessageFiles(parts, userId)
+  try {
+    const current = await selectCurrentMessageFiles(parts, userId)
 
-  return selectCodeExecutionInputs(current, earlierFiles)
-    .filter((file) => {
-      return file.mediaType.startsWith('image/')
+    return selectCodeExecutionInputs(current, earlierFiles)
+      .filter((file) => {
+        return file.mediaType.startsWith('image/')
+      })
+      .map(file => file.name)
+  } catch (exception) {
+    logger.set({
+      attributes: {
+        codeExecutionImageNames: { error: exceptionMessage(exception) },
+      },
     })
-    .map(file => file.name)
+
+    return []
+  }
 }
 
 export function resolveCodeExecutionRatesFromConfig() {
