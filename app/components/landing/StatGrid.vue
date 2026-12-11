@@ -22,8 +22,8 @@
       data-testid="stat-change-note"
     >
       The small number is what was added in the last 30 days. The badge
-      compares it with the 30 days before: in percent, or as a difference
-      when that count was under 5.
+      shows growth against the 30 days before: in percent, or as a
+      difference when that count was under 5.
     </small>
   </div>
 </template>

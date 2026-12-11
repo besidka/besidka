@@ -216,23 +216,27 @@ describe('StatCard.vue', () => {
     )
   })
 
-  it('shows a red fall against the previous 30 days', async () => {
-    const injected = makeInjectedStats({
-      projects: 53,
-      changes: { projects: { recent: 9, previous: 44 } },
-    })
-    const wrapper = await mountSuspended(StatCard, {
-      props: { metric: 'projects', label: 'Projects' },
-      global: {
-        provide: { 'stat-grid-data': injected },
-      },
-    })
+  it('hides the badge on a fall but keeps it for screen readers',
+    async () => {
+      const injected = makeInjectedStats({
+        projects: 53,
+        changes: { projects: { recent: 9, previous: 44 } },
+      })
+      const wrapper = await mountSuspended(StatCard, {
+        props: { metric: 'projects', label: 'Projects' },
+        global: {
+          provide: { 'stat-grid-data': injected },
+        },
+      })
 
-    const percent = wrapper.find('[data-testid="stat-change-percent"]')
-
-    expect(percent.text()).toContain('-80%')
-    expect(percent.classes()).toContain('badge-error')
-  })
+      expect(wrapper.find('[data-testid="stat-change"]').text())
+        .toContain('+9')
+      expect(wrapper.find('[data-testid="stat-change-percent"]').exists())
+        .toBe(false)
+      expect(wrapper.find('.sr-only').text()).toBe(
+        '9 new in the last 30 days, 80% fewer than the 30 days before',
+      )
+    })
 
   it('shows the difference instead of a percentage under 5 earlier items',
     async () => {

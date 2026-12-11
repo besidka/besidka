@@ -33,23 +33,17 @@
           +{{ formatCompactNumber(change.recent) }}
         </span>
         <span
-          v-if="changeBadge"
-          class="badge badge-soft badge-xs gap-0.5 tabular-nums grayscale-50
+          v-if="growthBadge"
+          class="badge badge-soft badge-success badge-xs gap-0.5 tabular-nums
+            grayscale-50
             transition-[filter] duration-300
             [@media(hover:hover)]:grayscale
             [@media(hover:hover)]:group-hover:grayscale-0"
-          :class="changeBadgeClass"
           data-testid="stat-change-percent"
           aria-hidden="true"
         >
-          <Icon
-            v-if="changeBadge.direction !== 'flat'"
-            :name="changeBadge.direction === 'up'
-              ? 'lucide:trending-up'
-              : 'lucide:trending-down'"
-            class="size-3"
-          />
-          {{ changeBadge.label }}
+          <Icon name="lucide:trending-up" class="size-3" />
+          {{ growthBadge.label }}
         </span>
       </span>
     </div>
@@ -190,16 +184,12 @@ const changeBadge = computed<ChangeBadge | null>(() => {
   }
 })
 
-const changeBadgeClass = computed<string>(() => {
-  if (changeBadge.value?.direction === 'up') {
-    return 'badge-success'
+const growthBadge = computed<ChangeBadge | null>(() => {
+  if (changeBadge.value?.direction !== 'up') {
+    return null
   }
 
-  if (changeBadge.value?.direction === 'down') {
-    return 'badge-error'
-  }
-
-  return 'badge-neutral'
+  return changeBadge.value
 })
 
 const changeAriaLabel = computed<string>(() => {
