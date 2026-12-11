@@ -147,7 +147,7 @@ describe('StatCard.vue', () => {
     expect(span.text()).toBe('42')
     expect(mocks.useLazyFetch).toHaveBeenCalledWith('/api/v1/stats', {
       immediate: false,
-      query: { v: 'image-generation-1' },
+      query: { v: 'feature-stats-1' },
     }, expect.any(String))
   })
 
@@ -189,5 +189,94 @@ describe('StatCard.vue', () => {
     const span = wrapper.find('span.tabular-nums')
 
     expect(span.attributes('aria-label')).toBe('Users unavailable')
+  })
+
+  it('shows a green rise against the previous 30 days', async () => {
+    const injected = makeInjectedStats({
+      users: 263,
+      changes: { users: { recent: 63, previous: 47 } },
+    })
+    const wrapper = await mountSuspended(StatCard, {
+      props: { metric: 'users', label: 'Users' },
+      global: {
+        provide: { 'stat-grid-data': injected },
+      },
+    })
+
+    const change = wrapper.find('[data-testid="stat-change"]')
+    const percent = wrapper.find('[data-testid="stat-change-percent"]')
+
+    expect(change.text()).toContain('+63 new')
+    expect(percent.text()).toContain('+34%')
+    expect(percent.classes()).toContain('badge-success')
+    expect(change.find('.sr-only').text()).toBe(
+      '63 new in the last 30 days, 34% more than the 30 days before',
+    )
+  })
+
+  it('shows a red fall against the previous 30 days', async () => {
+    const injected = makeInjectedStats({
+      memories: 53,
+      changes: { memories: { recent: 9, previous: 44 } },
+    })
+    const wrapper = await mountSuspended(StatCard, {
+      props: { metric: 'memories', label: 'Memories' },
+      global: {
+        provide: { 'stat-grid-data': injected },
+      },
+    })
+
+    const percent = wrapper.find('[data-testid="stat-change-percent"]')
+
+    expect(percent.text()).toContain('-80%')
+    expect(percent.classes()).toContain('badge-error')
+  })
+
+  it('omits the percentage when the previous window was empty', async () => {
+    const injected = makeInjectedStats({
+      skills: 12,
+      changes: { skills: { recent: 12, previous: 0 } },
+    })
+    const wrapper = await mountSuspended(StatCard, {
+      props: { metric: 'skills', label: 'Skills' },
+      global: {
+        provide: { 'stat-grid-data': injected },
+      },
+    })
+
+    expect(wrapper.find('[data-testid="stat-change"]').text())
+      .toContain('+12 new')
+    expect(wrapper.find('[data-testid="stat-change-percent"]').exists())
+      .toBe(false)
+  })
+
+  it('shows a neutral badge when both windows are equal', async () => {
+    const injected = makeInjectedStats({
+      chats: 40,
+      changes: { chats: { recent: 5, previous: 5 } },
+    })
+    const wrapper = await mountSuspended(StatCard, {
+      props: { metric: 'chats', label: 'Chats' },
+      global: {
+        provide: { 'stat-grid-data': injected },
+      },
+    })
+
+    const percent = wrapper.find('[data-testid="stat-change-percent"]')
+
+    expect(percent.text()).toBe('0%')
+    expect(percent.classes()).toContain('badge-neutral')
+  })
+
+  it('hides the change line when the metric has no change data', async () => {
+    const injected = makeInjectedStats({ files: 10, changes: {} })
+    const wrapper = await mountSuspended(StatCard, {
+      props: { metric: 'files', label: 'Files' },
+      global: {
+        provide: { 'stat-grid-data': injected },
+      },
+    })
+
+    expect(wrapper.find('[data-testid="stat-change"]').exists()).toBe(false)
   })
 })

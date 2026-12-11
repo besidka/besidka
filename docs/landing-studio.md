@@ -252,7 +252,7 @@ more colons, indented two spaces:
 | Placeholder                          | Reads frontmatter                      | Notes                                            |
 | ------------------------------------ | -------------------------------------- | ------------------------------------------------ |
 | `:home-carousel`                     | `carousel`                             | click-to-zoom lightbox                           |
-| `:home-stats`                        | — (live from `/api/v1/stats`)          | numbers always live, KV-cached 24 h              |
+| `:home-stats`                        | — (live from `/api/v1/stats`)          | counts KV-cached 24 h and refreshed at 03:00 UTC by `landing-cache-refresh`; each tile shows rows created in the last 30 days and a percentage against the 30 days before (from `created_at`, no snapshot table; deletions do not show in the change); tiles with `minValue` stay hidden below it (new features: 10); metrics in `LANDING_METRICS`, `server/utils/landing/stats.ts` |
 | `:home-features{set="steps"}`        | `steps`                                | the "How it works" grid                          |
 | `:home-features{set="features"}`     | `features`                             | the full feature grid                            |
 | `:home-features{set="benefits"}`     | `benefits`                             | customer-outcome benefits grid (3 items)         |

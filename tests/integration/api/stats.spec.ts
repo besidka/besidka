@@ -9,9 +9,18 @@ vi.mock('evlog', () => ({
   useLogger: () => ({ set: mocks.loggerSet }),
 }))
 
-vi.mock('~~/server/utils/landing/stats', () => ({
-  cachedStats: mocks.cachedStats,
-}))
+vi.mock('~~/server/utils/landing/stats', async (importOriginal) => {
+  vi.stubGlobal('defineCachedFunction', (handler: unknown) => handler)
+
+  const original = await importOriginal<
+    typeof import('~~/server/utils/landing/stats')
+  >()
+
+  return {
+    LANDING_METRICS: original.LANDING_METRICS,
+    cachedStats: mocks.cachedStats,
+  }
+})
 
 function createEvent() {
   return { res: { headers: new Headers() } }
@@ -92,7 +101,7 @@ describe('landing stats API', () => {
             cookie: 'better-auth.session_token=secret',
           }),
         },
-        url: new URL('http://localhost/api/v1/stats?v=image-generation-1'),
+        url: new URL('http://localhost/api/v1/stats?v=feature-stats-1'),
       } as never)
 
       expect(getSession).not.toHaveBeenCalled()
@@ -140,4 +149,25 @@ describe('landing stats API', () => {
       source: 'fallback',
     })
   })
+
+  it('zeroes every new feature metric and returns no changes on fallback',
+    async () => {
+      mocks.cachedStats.mockRejectedValue(new Error('D1 unavailable'))
+
+      const handler = await getHandler()
+      const result = await handler(createEvent() as never)
+
+      expect(result).toMatchObject({
+        projects: 0,
+        projectKnowledge: 0,
+        memories: 0,
+        documents: 0,
+        artifacts: 0,
+        connectors: 0,
+        googleConnections: 0,
+        skills: 0,
+        changes: {},
+        source: 'fallback',
+      })
+    })
 })
