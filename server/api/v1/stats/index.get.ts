@@ -1,4 +1,8 @@
-import { cachedStats } from '~~/server/utils/landing/stats'
+import type { LandingStats } from '~~/server/utils/landing/stats'
+import {
+  cachedStats,
+  LANDING_METRICS,
+} from '~~/server/utils/landing/stats'
 import { defineEventHandler } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
@@ -8,18 +12,14 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
  * Returns aggregate platform statistics, served from the Nitro cache (KV in
  * production) with a 24h TTL and SWR up to 24h.
  *
- * Response shape:
+ * Response shape: every metric in `LANDING_METRICS` as a number (users,
+ * chats, messages, files, uploadedFiles, generatedImages, sharedChats,
+ * researches, projects, documents, artifacts, connectors, skills), plus:
  * {
- *   users: number
- *   chats: number
- *   messages: number
- *   files: number
- *   uploadedFiles: number
- *   generatedImages: number
- *   sharedChats: number
- *   researches: number  // completed deep research jobs
- *   updatedAt: string   // ISO8601 — when the D1 counts were last fetched
- *   source: 'cache' | 'fresh' | 'fallback'
+ *   changes: { [metric]: { recent: number, previous: number } }
+ *     // rows created in the last 30 days and in the 30 days before
+ *   updatedAt: string   // ISO8601, when the D1 counts were last fetched
+ *   source: 'cache' | 'fallback'
  * }
  */
 export default defineEventHandler(async (event) => {
@@ -28,26 +28,21 @@ export default defineEventHandler(async (event) => {
   logger.set({ endpoint: 'stats' })
 
   const STATS_FALLBACK = {
-    users: 0,
-    chats: 0,
-    messages: 0,
-    files: 0,
-    uploadedFiles: 0,
-    generatedImages: 0,
-    sharedChats: 0,
-    researches: 0,
+    ...Object.fromEntries(LANDING_METRICS.map((definition) => {
+      return [definition.metric, 0]
+    })),
+    changes: {},
     updatedAt: new Date(0).toISOString(),
-    source: 'fallback' as const,
-  }
+  } as LandingStats
 
-  let result: Awaited<ReturnType<typeof cachedStats>> & { source: string }
+  let result: LandingStats & { source: 'cache' | 'fallback' }
 
   try {
     const data = await cachedStats(event)
 
     result = { ...data, source: 'cache' }
   } catch {
-    result = STATS_FALLBACK
+    result = { ...STATS_FALLBACK, source: 'fallback' }
   }
 
   logger.set({

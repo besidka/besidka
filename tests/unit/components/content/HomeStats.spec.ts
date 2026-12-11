@@ -53,10 +53,43 @@ describe('HomeStats.vue', () => {
       },
       {
         metric: 'researches',
-        label: 'Research reports generated',
+        label: 'Research reports',
         icon: 'lucide:telescope',
       },
+      {
+        metric: 'projects',
+        label: 'Projects created',
+        icon: 'lucide:folder',
+      },
+      {
+        metric: 'documents',
+        label: 'Documents created',
+        icon: 'lucide:file-text',
+      },
+      {
+        metric: 'artifacts',
+        label: 'Artifacts built',
+        icon: 'lucide:app-window',
+      },
+      {
+        metric: 'connectors',
+        label: 'Connectors in use',
+        icon: 'lucide:plug',
+      },
+      {
+        metric: 'skills',
+        label: 'Skills created',
+        icon: 'lucide:sparkles',
+      },
     ])
+  })
+
+  it('fills four rows of three on desktop', async () => {
+    const wrapper = await mountSuspended(HomeStats, mountOptions)
+
+    const statGrid = wrapper.getComponent({ name: 'LandingStatGrid' })
+
+    expect(statGrid.props('metrics')).toHaveLength(12)
   })
 
   it('shows uploaded files and generated images as separate metrics',

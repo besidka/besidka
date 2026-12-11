@@ -50,7 +50,7 @@ describe('StatGrid.vue', () => {
       'Conversations shared',
     ])
     expect(mocks.useLazyFetch).toHaveBeenCalledWith('/api/v1/stats', {
-      query: { v: 'image-generation-1' },
+      query: { v: 'feature-stats-2' },
     }, expect.any(String))
   })
 

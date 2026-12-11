@@ -7,6 +7,16 @@ export type StatMetric
     | 'generatedImages'
     | 'sharedChats'
     | 'researches'
+    | 'projects'
+    | 'documents'
+    | 'artifacts'
+    | 'connectors'
+    | 'skills'
+
+export interface StatChange {
+  recent: number
+  previous: number
+}
 
 export interface ComparisonRow {
   label: string

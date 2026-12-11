@@ -47,8 +47,33 @@ withDefaults(defineProps<{
     },
     {
       metric: 'researches',
-      label: 'Research reports generated',
+      label: 'Research reports',
       icon: 'lucide:telescope',
+    },
+    {
+      metric: 'projects',
+      label: 'Projects created',
+      icon: 'lucide:folder',
+    },
+    {
+      metric: 'documents',
+      label: 'Documents created',
+      icon: 'lucide:file-text',
+    },
+    {
+      metric: 'artifacts',
+      label: 'Artifacts built',
+      icon: 'lucide:app-window',
+    },
+    {
+      metric: 'connectors',
+      label: 'Connectors in use',
+      icon: 'lucide:plug',
+    },
+    {
+      metric: 'skills',
+      label: 'Skills created',
+      icon: 'lucide:sparkles',
     },
   ],
 })
