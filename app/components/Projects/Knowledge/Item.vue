@@ -9,7 +9,6 @@
     data-testid="knowledge-item"
   >
     <button
-      v-tooltip="name"
       type="button"
       class="
         order-1 rounded-box min-w-0 text-left
@@ -20,6 +19,7 @@
       @click="emit('edit', item)"
     >
       <span
+        v-tooltip="name"
         class="block truncate font-medium"
         data-testid="knowledge-item-name"
       >

@@ -212,6 +212,7 @@ function showTooltip(element: TooltipElement) {
   }
 
   content.textContent = text
+  content.style.textAlign = isStartAligned ? 'start' : ''
 
   host.style.left = `${rect.left}px`
   host.style.top = `${rect.top}px`
