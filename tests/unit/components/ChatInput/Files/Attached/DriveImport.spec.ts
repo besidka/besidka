@@ -25,7 +25,7 @@ describe('ChatInput/Files/Attached/DriveImport', () => {
     expect(line.attributes('aria-expanded')).toBe('false')
     expect(line.attributes('aria-label'))
       .toBe('Plan: could not import. Show why')
-    expect(line.attributes('title')).toBe('Pick it again.')
+    expect(line.attributes('data-tooltip')).toBe('Pick it again.')
 
     await line.trigger('click')
 

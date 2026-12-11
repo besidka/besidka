@@ -80,33 +80,33 @@
           <template v-if="file.links && !failedUrls[file.links.openUrl]">
             <button
               v-if="isImageFile(file.mediaType)"
+              v-tooltip="'Preview'"
               type="button"
               data-testid="chat-file-open"
               class="btn btn-circle btn-xs btn-soft"
               :aria-label="`Preview ${file.filename || 'file'}`"
-              title="Preview"
               @click="openImagePreview(file)"
             >
               <Icon name="lucide:maximize-2" size="12" />
             </button>
             <a
               v-else
+              v-tooltip="'Open'"
               :href="file.links.openUrl"
               target="_blank"
               rel="noopener noreferrer"
               data-testid="chat-file-open"
               class="btn btn-circle btn-xs btn-soft"
               :aria-label="`Open ${file.filename || 'file'}`"
-              title="Open"
             >
               <Icon name="lucide:external-link" size="12" />
             </a>
             <a
+              v-tooltip="'Download'"
               :href="file.links.downloadUrl"
               data-testid="chat-file-download"
               class="btn btn-circle btn-xs btn-soft"
               :aria-label="`Download ${file.filename || 'file'}`"
-              title="Download"
               @click="onDownloadClick($event, {
                 url: file.links.downloadUrl,
                 fileName: file.filename || 'file',
@@ -122,20 +122,20 @@
           </template>
           <a
             v-if="file.driveLink"
+            v-tooltip="`Open in ${GOOGLE_DRIVE_BRAND_NAME}`"
             :href="file.driveLink"
             target="_blank"
             rel="noopener noreferrer"
             data-testid="chat-file-drive-link"
             class="btn btn-circle btn-xs btn-soft"
             :aria-label="getDriveLinkLabel(file)"
-            :title="`Open in ${GOOGLE_DRIVE_BRAND_NAME}`"
           >
             <Icon :name="GOOGLE_DRIVE_ICON" size="12" aria-hidden="true" />
           </a>
         </div>
         <div
           v-if="file.filename"
-          :title="file.filename"
+          v-tooltip="file.filename"
           class="absolute z-30 bottom-0 -inset-x-0 py-1 px-2 bg-base-100/90 text-base-content text-xs font-medium truncate"
           :class="{
             [`

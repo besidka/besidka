@@ -141,9 +141,9 @@
         @focusout="onActionsFocusOut"
       >
         <summary
+          v-tooltip="'Artifact actions'"
           class="btn btn-sm btn-ghost btn-circle"
           aria-label="Artifact actions"
-          title="Artifact actions"
           data-testid="artifact-actions"
         >
           <Icon

@@ -49,8 +49,8 @@
         </span>
         <span
           v-if="skill.hasScripts && skill.allowScripts"
+          v-tooltip="scriptsBadgeTitle"
           class="badge badge-soft badge-sm"
-          :title="scriptsBadgeTitle"
           data-testid="skill-row-scripts"
         >
           Scripts on

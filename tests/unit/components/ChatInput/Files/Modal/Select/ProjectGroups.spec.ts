@@ -532,6 +532,6 @@ describe('ChatInput/Files/Modal/Select/ProjectGroups', () => {
     const tile = wrapper.get('[data-file-index="0"]')
 
     expect(tile.attributes('aria-disabled')).toBe('true')
-    expect(tile.attributes('title')).toBe(reason)
+    expect(tile.attributes('data-tooltip')).toBe(reason)
   })
 })

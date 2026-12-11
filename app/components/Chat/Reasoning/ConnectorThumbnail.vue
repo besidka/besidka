@@ -2,9 +2,9 @@
   <span class="contents">
     <span
       v-if="isUnavailable"
+      v-tooltip="image.deleted ? 'Image deleted' : 'Image not found'"
       class="flex shrink-0 items-center justify-center rounded-full bg-base-200 text-base-content/50"
       :class="sizeClass"
-      :title="image.deleted ? 'Image deleted' : 'Image not found'"
       data-testid="reasoning-connector-image-deleted"
     >
       <Icon name="lucide:image-off" size="12" aria-hidden="true" />

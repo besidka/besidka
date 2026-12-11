@@ -37,9 +37,9 @@
       </div>
       <div
         v-if="displayStatusBadge"
+        v-tooltip="statusExplanation ?? undefined"
         class="badge badge-ghost badge-sm shrink-0"
         :class="statusBadgeClass"
-        :title="statusExplanation ?? undefined"
         data-testid="project-memory-status"
       >
         {{ statusLabel }}

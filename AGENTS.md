@@ -312,6 +312,11 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   2.8:1, fixed once in `main.css`), the rule to never patch a solid success,
   warning or error element per component, and why `btn-soft` alone renders
   solid on a button with `aria-checked` (the `btn-soft-selected` utility)
+- `docs/ui/tooltips.md` - Hints: `v-tooltip` (one shared daisyUI tooltip in
+  the top layer, so modals and overflow containers never clip or cover it,
+  flip and viewport shift, `data-tooltip` for tests, `aria-description`), when
+  `UiButton` or the CSS `tooltip` class is enough, the dark-theme tooltip color
+  in modals, and why the native `title` attribute is never used for a hint
 - `docs/ui/side-panel.md` - The shared right side panel (`UiSidePanel`,
   `useSidePanel()`): one surface for every "view a result" screen, docked at
   lg with the nav pill on the seam, overlay at md, full-screen bottom sheet
@@ -1420,6 +1425,7 @@ Files are stored in Cloudflare R2 with metadata in D1. Key components:
 - Textareas get the box radius globally from `main.css` (`:where(.textarea)`), because the theme's `--radius-field: 2rem` would make them pills; do not add `rounded-*` to a `.textarea` to undo the pill shape.
 - Box tabs (`tabs tabs-box`) get a pill radius globally from `main.css` (`:where(.tabs-box)`): daisyUI derives the box radius from `--tab-height`, which is wrong when a tab is taller (`min-h-11` touch targets), so the rule lets the browser clamp the radius to half the real box height. Keep every `tabs-box` on one row (`flex-nowrap` when it can overflow) and do not set a `rounded-*` on it to fix the curve.
 - A new scrolled list of selectable rows (a picker, a panel list, any `max-h-* overflow-y-auto` list of buttons or links), and an old one you change, uses the `scroll-list` utility from `main.css` instead of its own `overflow-y-auto`/padding mix: it keeps row highlights and focus rings off the edges and fades the bottom while more rows remain. Rows inside it use `rounded-box`, never the `rounded-field` pill. The fade is a mask, so the frame (`border`, `bg-*`, `shadow-*`, `rounded-*`) goes on a wrapper (`flex min-h-0 flex-col overflow-hidden rounded-box border`) and the list inside it gets `scroll-list min-h-0 flex-1`. Never pull the list out with a negative margin (`-mx-1`) to align its rows with a heading: inside a scroll container Chrome adds the end padding after the list's edge and the container scrolls sideways. Inset the heading and any row outside the list by the same `p-1` wrapper instead, so text and hover backgrounds line up. The tools menu and the model picker keep their own padding and fade for now. Do not invent per-component padding hacks (BES-558).
+- Never use the native `title` attribute for a hint or tooltip. Use `v-tooltip` (`app/utils/tooltip-directive.ts`) on any element, the `title` prop of `UiButton`, or the daisyUI `tooltip` class, so every hint has the project's daisyUI look and works in modals. `title` stays only on an `<iframe>`. An icon-only control still needs its `aria-label`. See `docs/ui/tooltips.md` (BES-580).
 - When line length limit requires breaking single-line statements, use explicit braces:
   ```typescript
   // Correct - explicit braces when breaking lines

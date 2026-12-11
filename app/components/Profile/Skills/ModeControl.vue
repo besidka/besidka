@@ -9,8 +9,8 @@
     </span>
     <select
       ref="selectRef"
+      v-tooltip="SKILL_MODE_DESCRIPTIONS[mode]"
       class="select select-check-end select-sm max-sm:min-h-11 w-auto min-w-34"
-      :title="SKILL_MODE_DESCRIPTIONS[mode]"
       :value="mode"
       :disabled="isDisabled || skill.status === 'broken'"
       :data-testid="`${testId}-select`"

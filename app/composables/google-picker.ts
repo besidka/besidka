@@ -665,7 +665,6 @@ function mountCloseButton(onClose: () => void): () => void {
   button.type = 'button'
   button.className = GOOGLE_PICKER_CLOSE_CLASSES
   button.setAttribute('aria-label', GOOGLE_PICKER_CLOSE_LABEL)
-  button.title = GOOGLE_PICKER_CLOSE_LABEL
   button.dataset.testid = 'google-picker-close'
   button.appendChild(buildCloseIcon())
   button.addEventListener('click', onClose)

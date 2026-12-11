@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
@@ -305,6 +305,10 @@ async function sendWithProject(
 }
 
 describe('chat project instructions', () => {
+  beforeAll(async () => {
+    await getHandler()
+  }, 60_000)
+
   beforeEach(() => {
     vi.resetModules()
     vi.clearAllMocks()

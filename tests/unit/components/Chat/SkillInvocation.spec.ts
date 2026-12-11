@@ -26,7 +26,7 @@ describe('Chat/SkillInvocation', () => {
     expect(chip.text()).toContain('Built-in')
     expect(chip.text()).toContain('/stats')
     expect(chip.element.tagName).toBe('SPAN')
-    expect(chip.attributes('title'))
+    expect(chip.attributes('data-tooltip'))
       .toBe('Your models, tokens, cost and active days')
     expect(wrapper.find(testId('skill-invocation-chip')).exists()).toBe(false)
   })

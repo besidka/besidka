@@ -78,10 +78,10 @@
         </button>
         <div class="hidden sm:contents">
           <button
+            v-tooltip="backfillTitle"
             type="button"
             class="btn btn-sm normal-case btn-ghost btn-ghost-legacy"
             :class="{ 'opacity-60': isBackfillGated }"
-            :title="backfillTitle"
             :aria-describedby="isBackfillGated ? backfillHintId : undefined"
             data-testid="memory-backfill"
             @click="openBackfill"

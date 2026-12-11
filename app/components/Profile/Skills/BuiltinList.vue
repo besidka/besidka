@@ -65,10 +65,10 @@
         </div>
 
         <button
+          v-tooltip="`Copy /${command.name}`"
           type="button"
           class="btn btn-ghost btn-sm btn-circle"
           :aria-label="`Copy /${command.name}`"
-          :title="`Copy /${command.name}`"
           :data-testid="`skill-builtin-copy-${command.name}`"
           @click="onCopy(command.name)"
         >

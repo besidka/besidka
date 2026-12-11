@@ -21,7 +21,7 @@ describe('Profile/Skills/ModeControl', () => {
     expect([...select.options].map(option => option.value))
       .toEqual(['off', 'auto', 'ask'])
     expect(select.value).toBe('auto')
-    expect(select.title).toContain('The model uses it')
+    expect(select.dataset.tooltip).toContain('The model uses it')
   })
 
   it('emits the chosen mode and snaps back until the skill changes', async () => {

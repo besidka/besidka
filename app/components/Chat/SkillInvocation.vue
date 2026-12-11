@@ -26,8 +26,8 @@
     data-testid="builtin-command-invocation"
   >
     <span
+      v-tooltip="builtinCommand.description"
       class="inline-flex h-8 max-w-full items-center gap-2 rounded-box border border-accent/25 bg-accent/10 px-2 text-xs font-semibold text-(--color-accent-text) dark:bg-(--color-accent-bg)/60 dark:text-accent"
-      :title="builtinCommand.description"
       data-testid="builtin-command-chip"
     >
       <Icon

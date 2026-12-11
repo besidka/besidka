@@ -46,9 +46,9 @@
         />
         <template #outside>
           <button
+            v-tooltip="`Remove ${PASTED_TEXT_NAME.toLowerCase()}`"
             class="absolute top-1 right-1 btn btn-circle btn-xs btn-error btn-soft size-4"
             :aria-label="`Remove ${PASTED_TEXT_NAME.toLowerCase()}`"
-            :title="`Remove ${PASTED_TEXT_NAME.toLowerCase()}`"
             data-testid="pasted-text-remove"
             @click="emit('remove-pasted', pastedText.id)"
           >
@@ -95,19 +95,19 @@
           </ChatInputFilesAttachedChipPreviewBox>
           <div class="flex flex-col items-start gap-1 min-w-0">
             <p
+              v-tooltip="file.name"
               class="pr-2 text-xs font-medium truncate"
-              :title="file.name"
             >
               {{ truncateFilename(file.name) }}
             </p>
             <button
               v-if="deliveryHints.get(file.storageKey)"
+              v-tooltip="hintTitle(file.storageKey)"
               type="button"
               class="badge badge-soft badge-xs leading-none cursor-pointer max-w-36 min-w-0"
               :class="{
                 'badge-warning': deliveryHints.get(file.storageKey)?.isBlocking
               }"
-              :title="hintTitle(file.storageKey)"
               :aria-label="deliveryHints.get(file.storageKey)?.label"
               :aria-expanded="openHintKey === file.storageKey"
               :aria-controls="hintNoteId"
@@ -120,8 +120,8 @@
             </button>
             <span
               v-if="convertedFromXlsKeys.has(file.storageKey)"
+              v-tooltip="XLS_CONVERTED_NOTE_DESCRIPTION"
               class="text-[10px] leading-none text-base-content/60"
-              :title="XLS_CONVERTED_NOTE_DESCRIPTION"
               data-testid="files-converted-note"
             >
               {{ XLS_CONVERTED_NOTE }}
@@ -131,8 +131,8 @@
         <template #outside>
           <span
             v-if="file.externalSource === 'google'"
+            v-tooltip="GOOGLE_DRIVE_BRAND_NAME"
             class="absolute bottom-1 left-1 grid size-4 place-items-center rounded-full bg-base-100"
-            :title="GOOGLE_DRIVE_BRAND_NAME"
             role="img"
             :aria-label="driveCopyLabel(file.name)"
             data-testid="files-preview-drive-mark"
@@ -143,9 +143,9 @@
             />
           </span>
           <button
+            v-tooltip="`Remove ${file.name}`"
             class="absolute top-1 right-1 btn btn-circle btn-xs btn-error btn-soft size-4"
             :aria-label="`Remove ${file.name}`"
-            :title="`Remove ${file.name}`"
             data-testid="files-preview-detach"
             @click="removeAttachedFile(file.storageKey)"
           >
@@ -290,8 +290,8 @@
           </ChatInputFilesAttachedChipPreviewBox>
           <div class="flex flex-col gap-1">
             <p
+              v-tooltip="uploadingFile.file.name"
               class="pr-2 text-xs font-medium truncate"
-              :title="uploadingFile.file.name"
             >
               {{ truncateFilename(uploadingFile.file.name) }}
             </p>
@@ -339,18 +339,18 @@
           <div class="absolute top-1 right-1 flex gap-0.5">
             <button
               v-if="uploadingFile.status === 'failed'"
+              v-tooltip="`Retry upload`"
               class="btn btn-circle btn-xs btn-warning btn-soft size-4"
               :aria-label="`Retry upload for ${uploadingFile.file.name}`"
-              :title="`Retry upload`"
               @click="emit('retry', uploadingFile.id)"
             >
               <Icon name="lucide:rotate-cw" size="10" />
             </button>
             <button
               v-if="uploadingFile.status !== 'completed'"
+              v-tooltip="'Cancel upload'"
               class="btn btn-circle btn-xs btn-error btn-soft size-4"
               :aria-label="`Cancel upload for ${uploadingFile.file.name}`"
-              title="Cancel upload"
               @click="emit('cancel', uploadingFile.id)"
             >
               <Icon name="lucide:x" size="10" />
@@ -366,9 +366,9 @@
         class="group sticky right-0 carousel-item flex items-center"
       >
         <button
+          v-tooltip="'Detach all files'"
           class="btn btn-error btn-soft size-16 rounded-box flex flex-col gap-1 shadow-sm"
           aria-label="Detach all files"
-          title="Detach all files"
           data-testid="files-preview-detach-all"
           @click="removeAllFiles"
         >

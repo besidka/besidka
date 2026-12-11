@@ -24,8 +24,8 @@
       </span>
       <span class="min-w-0 grow">
         <span
+          v-tooltip="file.title"
           class="block truncate text-sm font-medium"
-          :title="file.title"
           data-testid="google-file-card-title"
         >
           {{ file.title }}

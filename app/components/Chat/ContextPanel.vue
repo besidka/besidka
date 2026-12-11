@@ -62,8 +62,8 @@
           </NuxtLink>
           <span
             v-if="data.chat.cost"
+            v-tooltip="costTitle"
             class="badge badge-soft badge-sm"
-            :title="costTitle"
             data-testid="chat-context-cost"
           >
             {{ formatMessageCost(
@@ -84,8 +84,8 @@
           </span>
           <span
             v-if="isMemoryExcluded"
+            v-tooltip="CHAT_MEMORY_EXCLUSION_HELPER"
             class="badge badge-soft badge-sm gap-1"
-            :title="CHAT_MEMORY_EXCLUSION_HELPER"
             data-testid="chat-context-memory-excluded"
           >
             <Icon
@@ -142,12 +142,12 @@
           </button>
           <button
             v-if="data.kind === 'owned'"
+            v-tooltip="isMemoryExcluded
+              ? CHAT_MEMORY_USE_HINT
+              : CHAT_MEMORY_EXCLUSION_TOOLTIP"
             type="button"
             class="btn btn-sm btn-soft"
             :disabled="memoryExclusionSavingSlug === routeSlug"
-            :title="isMemoryExcluded
-              ? CHAT_MEMORY_USE_HINT
-              : CHAT_MEMORY_EXCLUSION_TOOLTIP"
             data-testid="chat-context-memory-exclusion"
             @click="onToggleMemoryExclusion"
           >
@@ -161,10 +161,10 @@
           </button>
           <button
             v-if="data.kind === 'owned'"
+            v-tooltip="DEBUG_INFO_TITLE"
             type="button"
             class="btn btn-sm btn-soft"
             :disabled="isCopyingDebugInfo"
-            :title="DEBUG_INFO_TITLE"
             data-testid="chat-context-debug-info"
             @click="onCopyDebugInfo"
           >

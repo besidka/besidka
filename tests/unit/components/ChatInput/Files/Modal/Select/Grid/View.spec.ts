@@ -179,7 +179,7 @@ describe('ChatInput/Files/Modal/Select/Grid/View', () => {
 
     expect(badges).toHaveLength(1)
     expect(badges[0]!.text()).toBe('v3')
-    expect(badges[0]!.attributes('title')).toBeUndefined()
+    expect(badges[0]!.attributes('data-tooltip')).toBeUndefined()
     expect(badges[0]!.element.parentElement)
       .toBe(wrapper.findAll('[data-testid="files-ai-badge"]')[0]!
         .element.parentElement)
@@ -236,7 +236,7 @@ describe('ChatInput/Files/Modal/Select/Grid/View', () => {
     const tile = wrapper.get('[data-file-index="0"]')
 
     expect(tile.attributes('aria-disabled')).toBe('true')
-    expect(tile.attributes('title')).toBe(reason)
+    expect(tile.attributes('data-tooltip')).toBe(reason)
     expect(tile.classes()).toEqual(
       expect.arrayContaining(['opacity-40', 'cursor-not-allowed']),
     )
@@ -283,7 +283,7 @@ describe('ChatInput/Files/Modal/Select/Grid/View', () => {
     const note = wrapper.get('[data-testid="files-text-note"]')
 
     expect(note.text()).toBe('Shortened')
-    expect(note.attributes('title')).toBe(
+    expect(note.attributes('data-tooltip')).toBe(
       'It is long, so only the start is sent.',
     )
     expect(note.classes()).toEqual(expect.arrayContaining([

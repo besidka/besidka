@@ -15,8 +15,8 @@
     </ChatInputFilesAttachedChipPreviewBox>
     <div class="flex flex-col gap-1 min-w-0 max-w-40">
       <p
+        v-tooltip="item.name"
         class="pr-2 text-xs font-medium truncate"
-        :title="item.name"
       >
         {{ truncateFilename(item.name) }}
       </p>
@@ -34,12 +34,12 @@
       </span>
       <button
         v-else
+        v-tooltip="item.error"
         type="button"
         class="js-drive-import-error flex min-h-6 items-center gap-0.5 rounded-sm text-left text-[10px] text-error outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-error"
         :aria-expanded="isNoteOpen"
         :aria-controls="noteId"
         :aria-label="`${item.name}: could not import. Show why`"
-        :title="item.error"
         data-testid="drive-import-error"
         @click="emit('toggle-note')"
       >
@@ -64,9 +64,9 @@
     <template #outside>
       <button
         v-if="item.status === 'failed'"
+        v-tooltip="'Dismiss'"
         class="absolute top-1 right-1 btn btn-circle btn-xs btn-error btn-soft size-4"
         :aria-label="`Dismiss ${item.name}`"
-        title="Dismiss"
         data-testid="drive-import-dismiss"
         @click="emit('dismiss')"
       >

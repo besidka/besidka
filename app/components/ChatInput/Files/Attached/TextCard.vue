@@ -1,9 +1,9 @@
 <template>
   <button
+    v-tooltip="`Open ${file.name}`"
     type="button"
     class="flex items-center gap-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-accent cursor-pointer"
     :aria-label="`Open ${file.name}`"
-    :title="`Open ${file.name}`"
     data-testid="files-preview-text-open"
     @click="emit('open')"
   >
@@ -33,8 +33,8 @@
     </div>
     <div class="flex min-w-0 flex-col gap-0.5 pr-5">
       <p
+        v-tooltip="file.name"
         class="truncate text-xs font-medium"
-        :title="file.name"
       >
         {{ truncateFilename(file.name) }}
       </p>

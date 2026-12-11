@@ -275,7 +275,7 @@ test.describe('Office attachments', () => {
     const hint = page.getByTestId('files-delivery-hint')
 
     await expect(hint).toHaveText(SPREADSHEET_MAP_NOTE)
-    await expect(hint).toHaveAttribute('title', /map of this workbook/)
+    await expect(hint).toHaveAttribute('data-tooltip', /map of this workbook/)
     await expect(page.getByTestId('files-delivery-hint-note')).toHaveCount(0)
     await hint.click()
     await expect(page.getByTestId('files-delivery-hint-note'))
@@ -309,7 +309,7 @@ test.describe('Office attachments', () => {
 
     await expect(hint).toHaveText(IMAGE_OMITTED_LABEL)
     await expect(hint).toHaveAttribute(
-      'title',
+      'data-tooltip',
       `${IMAGE_OMITTED_LABEL}: ${TEXT_ONLY_TITLE}`,
     )
 
@@ -356,7 +356,7 @@ test.describe('Office attachments', () => {
     const note = page.getByTestId('files-converted-note')
 
     await expect(note).toHaveText(CONVERTED_NOTE)
-    await expect(note).toHaveAttribute('title', /Styles, charts and macros/)
+    await expect(note).toHaveAttribute('data-tooltip', /Styles, charts and macros/)
     expect(uploadedNames).toEqual([CONVERTED_SPREADSHEET_NAME])
 
     const files = await page.request.get('/api/v1/files?limit=50')
@@ -425,7 +425,7 @@ test.describe('Office attachments', () => {
     await expect(row.getByTestId('files-unsupported-caption'))
       .toHaveText('No readable text')
     await expect(row).toHaveAttribute(
-      'title',
+      'data-tooltip',
       /No text could be read from this document/,
     )
     await row.click({ force: true })

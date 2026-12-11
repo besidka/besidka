@@ -1,9 +1,9 @@
 <template>
   <span
     v-if="isVisible"
+    v-tooltip="label"
     data-testid="chat-artifact-badge"
     class="badge badge-soft badge-sm gap-1 shrink-0"
-    :title="label"
   >
     <Icon name="lucide:app-window" size="10" aria-hidden="true" />
     <template v-if="compact">

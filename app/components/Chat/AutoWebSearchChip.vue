@@ -23,6 +23,7 @@
     >
       <span>Was skipping the search right?</span>
       <button
+        v-tooltip="'Yes, no search was needed'"
         type="button"
         class="btn btn-xs btn-square"
         :class="verdict === 'fine'
@@ -30,7 +31,6 @@
           : 'btn-ghost text-base-content/70'"
         :aria-pressed="verdict === 'fine'"
         aria-label="Yes, no search was needed"
-        title="Yes, no search was needed"
         data-testid="auto-web-search-feedback-right"
         @click="answer(message.id, 'fine')"
       >
@@ -40,6 +40,7 @@
         />
       </button>
       <button
+        v-tooltip="'No, it should have searched'"
         type="button"
         class="btn btn-xs btn-square"
         :class="verdict === 'should-search'
@@ -47,7 +48,6 @@
           : 'btn-ghost text-base-content/70'"
         :aria-pressed="verdict === 'should-search'"
         aria-label="No, it should have searched"
-        title="No, it should have searched"
         data-testid="auto-web-search-feedback-missed"
         @click="answer(message.id, 'should-search')"
       >

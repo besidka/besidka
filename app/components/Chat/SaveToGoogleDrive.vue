@@ -3,12 +3,12 @@
     <a
       v-if="isAvailable && saved"
       ref="openLink"
+      v-tooltip="`Open ${fileName} in ${openLabel}`"
       :href="saved.link"
       target="_blank"
       rel="noopener noreferrer"
       :class="classes"
       :aria-label="`Open ${fileName} in ${openLabel}`"
-      :title="`Open ${fileName} in ${openLabel}`"
       data-testid="save-to-google-drive-open"
     >
       <Icon
@@ -29,11 +29,11 @@
       @focusout="onMenuFocusOut"
     >
       <summary
+        v-tooltip="'Save to Google Drive'"
         :class="classes"
         :aria-busy="isSaving"
         :aria-disabled="isSaving"
         :aria-label="`Save ${fileName} to Google Drive`"
-        title="Save to Google Drive"
         data-testid="save-to-google-drive"
         @click="onMenuToggle"
       >
@@ -97,12 +97,12 @@
     <button
       v-else-if="isAvailable"
       ref="saveButton"
+      v-tooltip="isSaving ? 'Saving to Google Drive' : 'Save to Google Drive'"
       type="button"
       :class="classes"
       :disabled="isSaving"
       :aria-busy="isSaving"
       :aria-label="`Save ${fileName} to Google Drive`"
-      :title="isSaving ? 'Saving to Google Drive' : 'Save to Google Drive'"
       data-testid="save-to-google-drive"
       @click="onSave(false)"
     >

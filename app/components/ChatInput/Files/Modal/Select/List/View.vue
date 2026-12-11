@@ -34,9 +34,9 @@
       <tr
         v-for="(file, index) in files"
         :key="file.id"
+        v-tooltip="unsupportedReasons[file.id]"
         :data-file-index="index"
         :aria-disabled="unsupportedReasons[file.id] ? true : undefined"
-        :title="unsupportedReasons[file.id]"
         class="hover cursor-pointer"
         :class="{
           'bg-primary/10 dark:bg-primary-content/10':
@@ -79,16 +79,20 @@
         <td>
           <div class="max-w-[110px] xs:max-w-[150px] lg:max-w-sm">
             <span
-              class="block lg:hidden"
-              :title="file.name"
+              v-tooltip.start="
+                truncateFilenameMiddle(file.name, 24) === file.name
+                  ? undefined
+                  : file.name
+              "
+              class="block w-fit max-w-full lg:hidden"
             >
               {{ truncateFilenameMiddle(file.name, 24) }}
             </span>
             <span
-              class="hidden lg:block"
-              :title="file.name"
+              v-tooltip="file.name"
+              class="hidden w-fit max-w-full truncate lg:block"
             >
-              {{ truncateFilenameMiddle(file.name, 48) }}
+              {{ file.name }}
             </span>
             <span
               v-if="unsupportedCaptions[file.id]"
@@ -99,8 +103,8 @@
             </span>
             <span
               v-else-if="textNotes[file.id]"
+              v-tooltip="textNotes[file.id]?.description"
               class="badge badge-soft badge-xs mt-1 leading-none"
-              :title="textNotes[file.id]?.description"
               data-testid="files-text-note"
             >
               {{ textNotes[file.id]?.label }}
@@ -115,8 +119,8 @@
             </span>
             <span
               v-else-if="isConnectedAppFile(file)"
+              v-tooltip="CONNECTED_APP_FILE_BADGE_TITLE"
               class="badge badge-soft badge-xs mt-1 text-2xs leading-none gap-0.5"
-              :title="CONNECTED_APP_FILE_BADGE_TITLE"
               data-testid="files-app-badge"
             >
               <Icon name="lucide:plug" size="10" />
@@ -172,20 +176,20 @@
           <div class="flex justify-end gap-0.5">
             <button
               v-if="canPreviewFile(file)"
+              v-tooltip="'Preview'"
               type="button"
               class="btn btn-circle btn-xs btn-ghost"
               aria-label="Preview document"
-              title="Preview"
               data-testid="files-action-preview"
               @click="$emit('preview', file)"
             >
               <Icon name="lucide:eye" size="12" />
             </button>
             <a
+              v-tooltip="'Download'"
               :href="getFileDownloadUrl(file.storageKey)"
               class="btn btn-circle btn-xs btn-ghost"
               :aria-label="`Download ${file.name}`"
-              title="Download"
               @click.stop="onDownloadClick($event, {
                 url: getFileDownloadUrl(file.storageKey),
                 fileName: file.name,
@@ -195,29 +199,29 @@
             </a>
             <button
               v-if="refreshable"
+              v-tooltip="'Refresh from Google Drive'"
               type="button"
               class="btn btn-circle btn-xs btn-ghost"
               aria-label="Refresh from Google Drive"
-              title="Refresh from Google Drive"
               data-testid="files-action-refresh"
               @click="$emit('refresh', file)"
             >
               <Icon name="lucide:refresh-cw" size="12" />
             </button>
             <button
+              v-tooltip="'Rename'"
               type="button"
               class="btn btn-circle btn-xs btn-ghost"
               aria-label="Rename file"
-              title="Rename"
               @click="$emit('rename', file)"
             >
               <Icon name="lucide:pencil" size="12" />
             </button>
             <button
+              v-tooltip="'Delete'"
               type="button"
               class="btn btn-circle btn-xs btn-soft btn-error"
               aria-label="Delete file"
-              title="Delete"
               @click="$emit('delete', file)"
             >
               <Icon name="lucide:trash-2" size="12" />

@@ -28,11 +28,11 @@
       >
         <button
           v-if="refreshable"
+          v-tooltip="isRefreshing ? 'Refreshing' : 'Refresh from Google Drive'"
           type="button"
           class="btn btn-sm btn-outline max-sm:btn-block"
           :disabled="isRefreshing"
           data-testid="files-refresh-selected"
-          :title="isRefreshing ? 'Refreshing' : 'Refresh from Google Drive'"
           @click="onRefresh"
         >
           <span
@@ -43,11 +43,11 @@
           {{ isRefreshing ? 'Refreshing' : 'Refresh' }}
         </button>
         <button
+          v-tooltip="isDeleting ? 'Deleting' : 'Delete'"
           type="button"
           class="btn btn-sm btn-error btn-outline max-sm:btn-block"
           :disabled="isDeleting"
           data-testid="files-delete-selected"
-          :title="isDeleting ? 'Deleting' : 'Delete'"
           @click="onDelete"
         >
           <span

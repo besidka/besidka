@@ -30,17 +30,23 @@
     </Transition>
 
     <div class="list-col-grow flex-1 min-w-0">
-      <button
-        type="button"
-        class="link no-underline rounded-box block w-full truncate py-1 text-left font-medium disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
-        :class="{ 'after:absolute after:inset-0': isPicker }"
-        :disabled="isOpenDisabled"
-        :title="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
-        data-testid="artifact-row-open"
-        @click="onTitleClick"
+      <div
+        v-tooltip="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
+        class="min-w-0"
+        data-testid="artifact-row-open-hint"
       >
-        {{ artifact.title }}
-      </button>
+        <button
+          type="button"
+          class="link no-underline rounded-box block w-full truncate py-1 text-left font-medium disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
+          :class="{ 'after:absolute after:inset-0': isPicker }"
+          :disabled="isOpenDisabled"
+          :aria-description="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
+          data-testid="artifact-row-open"
+          @click="onTitleClick"
+        >
+          {{ artifact.title }}
+        </button>
+      </div>
       <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-base-content/70">
         <span
           class="badge badge-soft badge-sm gap-1"
@@ -143,11 +149,16 @@
           tabindex="0"
           class="menu menu-sm bg-base-100 rounded-box shadow-lg w-64 p-1"
         >
-          <li :class="{ 'menu-disabled': isOpenDisabled }">
+          <li
+            v-tooltip="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
+            :class="{ 'menu-disabled pointer-events-auto': isOpenDisabled }"
+          >
             <button
               type="button"
               :disabled="isOpenDisabled"
-              :title="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
+              :aria-description="
+                isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined
+              "
               data-testid="artifact-action-open"
               @click="onOpen"
             >
@@ -185,11 +196,16 @@
               Share…
             </button>
           </li>
-          <li :class="{ 'menu-disabled': isOpenDisabled }">
+          <li
+            v-tooltip="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
+            :class="{ 'menu-disabled pointer-events-auto': isOpenDisabled }"
+          >
             <button
               type="button"
               :disabled="isOpenDisabled"
-              :title="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
+              :aria-description="
+                isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined
+              "
               data-testid="artifact-action-download"
               @click="onDownload"
             >

@@ -437,7 +437,7 @@ describe('Chat/ContextPanel', () => {
       expect(project.attributes('href')).toBe('/chats/projects/project-1')
       expect(wrapper.get(testId('chat-context-cost')).text())
         .toBe('~$0.0312')
-      expect(wrapper.get(testId('chat-context-cost')).attributes('title'))
+      expect(wrapper.get(testId('chat-context-cost')).attributes('data-tooltip'))
         .toBe('Chat total, partly estimated')
       expect(wrapper.find(testId('chat-context-shared')).exists()).toBe(true)
     })
@@ -453,7 +453,7 @@ describe('Chat/ContextPanel', () => {
       const wrapper = await mountPanel()
 
       expect(wrapper.get(testId('chat-context-cost')).text()).toBe('$0.50')
-      expect(wrapper.get(testId('chat-context-cost')).attributes('title'))
+      expect(wrapper.get(testId('chat-context-cost')).attributes('data-tooltip'))
         .toBe('Chat total')
     })
 
@@ -676,7 +676,7 @@ describe('Chat/ContextPanel', () => {
       const wrapper = await mountPanel()
       const toggle = wrapper.get(testId('chat-context-memory-exclusion'))
 
-      expect(toggle.attributes('title')).toContain(
+      expect(toggle.attributes('data-tooltip')).toContain(
         'Don\'t use this chat for memory',
       )
 
@@ -694,7 +694,7 @@ describe('Chat/ContextPanel', () => {
       const toggle = wrapper.get(testId('chat-context-memory-exclusion'))
 
       expect(toggle.text()).toContain('Use memory')
-      expect(toggle.attributes('title')).toBe(
+      expect(toggle.attributes('data-tooltip')).toBe(
         'Learns from this chat and finds it in chat search.',
       )
 

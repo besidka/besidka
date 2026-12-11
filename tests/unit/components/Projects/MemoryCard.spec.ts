@@ -558,7 +558,7 @@ describe('Projects/MemoryCard', () => {
     const wrapper = await mountCard(createCard({ memoryStatus: 'stale' }))
     const badge = wrapper.get('[data-testid="project-memory-status"]')
 
-    expect(badge.attributes('title')).toBe(
+    expect(badge.attributes('data-tooltip')).toBe(
       'Not updated automatically. Use Refresh memory to update it.',
     )
     expect(wrapper.get('[data-testid="project-memory-status-explanation"]')
@@ -575,7 +575,7 @@ describe('Projects/MemoryCard', () => {
     const explanation = 'Updates automatically about 10 minutes after the '
       + 'last message in a chat, or use Refresh memory.'
 
-    expect(badge.attributes('title')).toBe(explanation)
+    expect(badge.attributes('data-tooltip')).toBe(explanation)
     expect(wrapper.get('[data-testid="project-memory-status-explanation"]')
       .text()).toBe(explanation)
   })
@@ -585,7 +585,7 @@ describe('Projects/MemoryCard', () => {
     const badge = wrapper.get('[data-testid="project-memory-status"]')
 
     expect(badge.text()).toBe('Failed')
-    expect(badge.attributes('title')).toBeUndefined()
+    expect(badge.attributes('data-tooltip')).toBeUndefined()
     expect(wrapper.find('[data-testid="project-memory-status-explanation"]')
       .exists()).toBe(false)
   })

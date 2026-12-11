@@ -11,10 +11,10 @@
   >
     <template v-if="hasFavorites">
       <button
+        v-tooltip="'Favorites'"
         type="button"
         data-testid="models-picker-rail-favorites"
         :class="[buttonClass, { 'btn-active text-warning': isFavoritesOnly }]"
-        title="Favorites"
         aria-label="Show favorite models only"
         :aria-pressed="isFavoritesOnly"
         @click="emit('toggleFavorites')"
@@ -38,12 +38,12 @@
     <button
       v-for="provider in providers"
       :key="provider.prefix"
+      v-tooltip="getProviderTitle(provider)"
       type="button"
       :data-testid="`models-picker-gateway-provider-${provider.prefix}`"
       :class="[buttonClass, {
         'btn-active text-accent': activeProviderPrefix === provider.prefix
       }]"
-      :title="getProviderTitle(provider)"
       :aria-label="getProviderLabel(provider)"
       :aria-pressed="activeProviderPrefix === provider.prefix"
       @click="emit('toggleProvider', provider.prefix)"

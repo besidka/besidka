@@ -176,7 +176,7 @@ describe('ChatInput/Files/Modal/Select/List/View', () => {
     expect(addedCell.element.closest('td')?.className)
       .toContain('lg:table-cell')
     expect(wideName.text().length).toBeGreaterThan(narrowName.text().length)
-    expect(wideName.attributes('title')).toBe(longFile.name)
+    expect(wideName.attributes('data-tooltip')).toBe(longFile.name)
   })
 
   it('dims a row the model cannot accept and explains why', async () => {
@@ -187,7 +187,7 @@ describe('ChatInput/Files/Modal/Select/List/View', () => {
     const row = wrapper.get('[data-file-index="0"]')
 
     expect(row.attributes('aria-disabled')).toBe('true')
-    expect(row.attributes('title')).toBe(reason)
+    expect(row.attributes('data-tooltip')).toBe(reason)
     expect(row.classes()).toEqual(
       expect.arrayContaining(['opacity-40', 'cursor-not-allowed']),
     )
@@ -259,7 +259,7 @@ describe('ChatInput/Files/Modal/Select/List/View', () => {
     const note = wrapper.get('[data-testid="files-text-note"]')
 
     expect(note.text()).toBe('1 image not sent')
-    expect(note.attributes('title')).toBe(
+    expect(note.attributes('data-tooltip')).toBe(
       'The model gets this file\'s text only.',
     )
     expect(note.classes()).toEqual(expect.arrayContaining([

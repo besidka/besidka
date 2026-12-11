@@ -775,7 +775,7 @@ describe('Profile/Memory/Entries/Toolbar', () => {
 
       expect(visibleLabel(wrapper, 'memory-backfill'))
         .toBe('Build memory from past chats')
-      expect(button.attributes('title')).toBeUndefined()
+      expect(button.attributes('data-tooltip')).toBeUndefined()
       expect(button.classes()).not.toContain('opacity-60')
       expect(button.find('[data-testid="memory-backfill-spinner"]').exists())
         .toBe(false)
@@ -791,7 +791,7 @@ describe('Profile/Memory/Entries/Toolbar', () => {
         expect(button.element.tagName).toBe('BUTTON')
         expect(button.attributes('disabled')).toBeUndefined()
         expect(button.classes()).toContain('opacity-60')
-        expect(button.attributes('title'))
+        expect(button.attributes('data-tooltip'))
           .toBe('Turn on Generate memory from chats first.')
 
         await button.trigger('click')
@@ -805,7 +805,7 @@ describe('Profile/Memory/Entries/Toolbar', () => {
       })
 
       expect(wrapper.get('[data-testid="memory-backfill"]')
-        .attributes('title')).toBe('Turn on Use memory first.')
+        .attributes('data-tooltip')).toBe('Turn on Use memory first.')
     })
 
     it('shows the live progress while a job is running', async () => {

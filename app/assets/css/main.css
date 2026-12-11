@@ -218,8 +218,48 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
     );
   }
 
-  .tooltip::before {
+  .tooltip::before,
+  .tooltip > .tooltip-content {
     --radius-field: .25rem;
+  }
+
+  /**
+   * In the dark theme the neutral and primary colors equal base-100, which
+   * is also the modal surface, so those tooltips lost their background
+   * inside modals. Give them a lighter stone that reads on every surface.
+   */
+  [data-theme="dark"] .tooltip:not(
+    .tooltip-accent,
+    .tooltip-secondary,
+    .tooltip-info,
+    .tooltip-success,
+    .tooltip-warning,
+    .tooltip-error,
+    .tooltip-soft
+  ) {
+    --tt-bg: var(--color-stone-600);
+  }
+
+  /**
+   * The shared tooltip of the `v-tooltip` directive: a manual popover in
+   * the top layer that covers the target's box and lets daisyUI draw the
+   * bubble and the tail around it.
+   */
+  .app-tooltip {
+    position: fixed;
+    inset: auto;
+    z-index: 1100;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    pointer-events: none;
+
+    &:not(.tooltip-open) {
+      visibility: hidden;
+    }
   }
 
   .fieldset-legend {

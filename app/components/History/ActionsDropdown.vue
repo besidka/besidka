@@ -80,7 +80,7 @@
           </button>
         </li>
         <li v-if="variant !== 'shared'">
-          <label :title="CHAT_MEMORY_EXCLUSION_HELPER">
+          <label v-tooltip="CHAT_MEMORY_EXCLUSION_HELPER">
             <Icon :name="CHAT_MEMORY_EXCLUSION_ICON" size="14" />
             <span class="grow">{{ CHAT_MEMORY_EXCLUSION_LABEL }}</span>
             <input

@@ -1,9 +1,9 @@
 <template>
   <div
     v-if="hiddenReasoningTokens > 0 && reasoningSteps.length === 0"
+    v-tooltip="HIDDEN_REASONING_TITLE"
     data-testid="hidden-reasoning-indicator"
     class="my-1 text-sm"
-    :title="HIDDEN_REASONING_TITLE"
   >
     <div class="flex items-center gap-1 py-1.5">
       <SvgoThinkMedium class="size-4 text-base-content/80" />
@@ -49,7 +49,9 @@
           />
         </span>
         <span
-          :title="isHiddenReasoningSummary ? HIDDEN_REASONING_TITLE : undefined"
+          v-tooltip="
+            isHiddenReasoningSummary ? HIDDEN_REASONING_TITLE : undefined
+          "
           :data-testid="
             isHiddenReasoningSummary ? 'hidden-reasoning-summary' : undefined
           "
@@ -66,7 +68,7 @@
               class="shrink-0 max-sm:hidden"
             >Reasoning:</span>
             <span
-              :title="activeStreamingTitle"
+              v-tooltip="activeStreamingTitle"
               class="min-w-0 truncate"
             >
               {{ truncateReasoningTitle(activeStreamingTitle) }}

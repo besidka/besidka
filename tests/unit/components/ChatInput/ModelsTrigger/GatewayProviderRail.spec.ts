@@ -128,7 +128,7 @@ describe('ChatInput/ModelsTrigger/GatewayProviderRail', () => {
       const button = wrapper
         .get('[data-testid="models-picker-gateway-provider-mistralai"]')
 
-      expect(button.attributes('title')).toBe('mistralai — 1 model')
+      expect(button.attributes('data-tooltip')).toBe('mistralai — 1 model')
       expect(button.attributes('aria-label'))
         .toBe('Show mistralai models only — 1 model')
     })
@@ -138,7 +138,7 @@ describe('ChatInput/ModelsTrigger/GatewayProviderRail', () => {
     const button = wrapper
       .get('[data-testid="models-picker-gateway-provider-qwen"]')
 
-    expect(button.attributes('title')).toBe('qwen — 49 models')
+    expect(button.attributes('data-tooltip')).toBe('qwen — 49 models')
     expect(button.classes()).not.toContain('tooltip')
   })
 

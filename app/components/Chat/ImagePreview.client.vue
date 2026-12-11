@@ -16,15 +16,15 @@
         <header class="mb-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
           <h2
             :id="titleId"
+            v-tooltip="filename"
             class="min-w-0 grow basis-0 truncate text-sm font-medium sm:text-base"
-            :title="filename"
           >
             {{ filename }}
           </h2>
           <span
             v-if="isAiGenerated"
+            v-tooltip="aiBadge.title"
             class="badge badge-sm shrink-0 gap-1 border-base-300 bg-base-200"
-            :title="aiBadge.title"
             data-testid="image-preview-ai-badge"
           >
             <Icon name="lucide:sparkles" size="12" aria-hidden="true" />

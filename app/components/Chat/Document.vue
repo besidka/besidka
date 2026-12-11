@@ -17,8 +17,8 @@
       </span>
       <div class="min-w-0 grow">
         <p
+          v-tooltip="titleText"
           class="truncate text-sm font-medium"
-          :title="titleText"
           data-testid="document-card-title"
         >
           {{ titleText }}

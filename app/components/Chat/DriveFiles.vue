@@ -22,8 +22,8 @@
         />
       </span>
       <span
+        v-tooltip="reference.name"
         class="min-w-0 truncate font-medium"
-        :title="reference.name"
       >
         {{ reference.name }}
       </span>

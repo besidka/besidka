@@ -49,7 +49,7 @@ describe('History/ArtifactBadge', () => {
     const wrapper = await mountBadge({ count: 1 })
     const badge = wrapper.get('[data-testid="chat-artifact-badge"]')
 
-    expect(badge.attributes('title')).toBe('1 artifact')
+    expect(badge.attributes('data-tooltip')).toBe('1 artifact')
     expect(badge.text()).toContain('1 artifact')
     expect(badge.classes()).toContain('badge-soft')
   })
@@ -58,7 +58,7 @@ describe('History/ArtifactBadge', () => {
     const wrapper = await mountBadge({ count: 3 })
     const badge = wrapper.get('[data-testid="chat-artifact-badge"]')
 
-    expect(badge.attributes('title')).toBe('3 artifacts')
+    expect(badge.attributes('data-tooltip')).toBe('3 artifacts')
     expect(badge.text()).toContain('3 artifacts')
   })
 
