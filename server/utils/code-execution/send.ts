@@ -11,6 +11,7 @@ import { createError } from 'evlog'
 import {
   CODE_EXECUTION_MAX_INPUT_BYTES,
   CODE_EXECUTION_MAX_INPUT_FILES,
+  CODE_EXECUTION_MAX_OUTPUT_FILES,
   isCodeExecutionProvider,
 } from '#shared/utils/code-execution'
 import { isExternalWebSearchTool } from '#shared/utils/message-metadata'
@@ -36,10 +37,13 @@ export const CODE_EXECUTION_INSTRUCTION = [
   'the user asked for SVG.',
   'Return files the user should keep (a chart or a table, for example) as',
   'png, jpg, webp, csv, tsv, txt, md, json, pdf, docx, xlsx or pptx, at most',
-  '20 files and 50 MB per reply; other types are not saved. Put only those',
+  `${CODE_EXECUTION_MAX_OUTPUT_FILES} files and 50 MB per reply; other types`,
+  'are not saved. Put only those',
   'final files in the output folder and keep drafts, previews and',
   'intermediate files elsewhere: when there are more, PDF and Office files',
   'are saved first, then data files, then images, and the rest are lost.',
+  `If you made more than ${CODE_EXECUTION_MAX_OUTPUT_FILES}, say that only`,
+  `${CODE_EXECUTION_MAX_OUTPUT_FILES} will be kept.`,
   'On Anthropic copy each file into $OUTPUT_DIR (top level only); on OpenAI',
   'save it under /mnt/data.',
   'For a new PDF, DOCX, PPTX or XLSX with text, tables, images or formulas',
@@ -123,6 +127,12 @@ export interface CodeExecutionSession {
   tracker: ProviderResourceTracker
   uploadedFileIds: string[]
   uploadedFileNames: string[]
+  /**
+   * Names of the user's images uploaded to the sandbox (BES-577): an image
+   * saved by a run whose code reads one of them is marked as edited with
+   * AI, not generated.
+   */
+  userImageNames: string[]
 }
 
 interface MessagePartLike {
@@ -435,6 +445,7 @@ export async function startCodeExecutionSession(input: {
     tracker,
     uploadedFileIds: [],
     uploadedFileNames: [],
+    userImageNames: [],
   }
 
   if (!input.filesActive || input.provider === 'google') {
@@ -461,6 +472,11 @@ export async function startCodeExecutionSession(input: {
 
     session.uploadedFileIds = uploaded.map(file => file.fileId)
     session.uploadedFileNames = uploaded.map(file => file.name)
+    session.userImageNames = uploaded
+      .filter((file) => {
+        return file.mediaType.startsWith('image/')
+      })
+      .map(file => file.name)
   } catch (exception) {
     await tracker.cleanup()
     throw exception

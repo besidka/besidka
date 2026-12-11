@@ -2,6 +2,7 @@ import type { UIMessage } from 'ai'
 import { describe, expect, it } from 'vitest'
 import { HIDDEN_FILE_MEDIA_TYPE } from '../../../shared/utils/files'
 import {
+  getAiImageBadge,
   getFilePartName,
   getGenerateImageOutput,
   getImageGenerationFailureText,
@@ -680,5 +681,21 @@ describe('shouldFitMessageBubble with a carousel', () => {
     } as unknown as UIMessage
 
     expect(shouldFitMessageBubble(message)).toBe(false)
+  })
+})
+
+describe('getAiImageBadge', () => {
+  it('says "Edited with AI" for an image made from the user\'s image', () => {
+    expect(getAiImageBadge(true).label).toBe('Edited with AI')
+    expect(getAiImageBadge(false).label).toBe('AI-generated')
+  })
+
+  it('marks a file image made from the user\'s image as edited', () => {
+    expect(resolveAssistantGeneratedImageDisplay({
+      type: 'file',
+      mediaType: 'image/png',
+      filename: 'crop.png',
+      url: '/files/crop.png?generated=1&edited=1',
+    })?.isEdited).toBe(true)
   })
 })

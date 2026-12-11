@@ -1,5 +1,8 @@
 import type { UIMessageChunk } from 'ai'
-import type { CodeExecutionProvider } from '#shared/utils/code-execution'
+import type {
+  CodeExecutionProvider,
+  CodeExecutionSkippedFile,
+} from '#shared/utils/code-execution'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { CodeExecutionRates } from '~~/server/utils/ai/code-execution-cost'
 import type { ContainerFileRef } from '~~/server/utils/code-execution/container-files'
@@ -51,6 +54,21 @@ export interface CreateCodeExecutionStreamInput {
   fetcher?: typeof fetch
   isGoogleDerived?: () => boolean
   saveBridge?: RunCodeSaveBridge
+  /**
+   * The user's images in the sandbox (BES-577): an image a run saves is
+   * marked as edited with AI when that run's code names one of them.
+   */
+  userImageNames?: readonly string[]
+}
+
+/**
+ * The files saved and skipped when a step or the reply ended: the model
+ * wrote its text before they were saved, so it never learned which ones
+ * made it (BES-574).
+ */
+export interface CodeExecutionEndOfStepFiles {
+  saved: string[]
+  skipped: CodeExecutionSkippedFile[]
 }
 
 export interface CodeExecutionStream {
@@ -58,6 +76,87 @@ export interface CodeExecutionStream {
     stream: ReadableStream<UIMessageChunk>,
   ) => ReadableStream<UIMessageChunk>
   getSavedFileIds: () => string[]
+  getEndOfStepFiles: () => CodeExecutionEndOfStepFiles
+}
+
+/**
+ * The lower-case file names, with extension, the code of a run would use to
+ * open the user's images (BES-577).
+ */
+export function buildUserImageNames(names: readonly string[]): string[] {
+  const result = new Set<string>()
+
+  for (const name of names) {
+    const sanitized = sanitizeContainerFileName(name).toLowerCase()
+
+    if (/\.[a-z0-9]{1,5}$/.test(sanitized)) {
+      result.add(sanitized)
+    }
+  }
+
+  return [...result]
+}
+
+function collectInputText(value: unknown, texts: string[], depth = 0) {
+  if (depth > 4) {
+    return
+  }
+
+  if (typeof value === 'string') {
+    texts.push(value.toLowerCase())
+
+    return
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectInputText(item, texts, depth + 1)
+    }
+
+    return
+  }
+
+  const record = readRecord(value)
+
+  if (!record) {
+    return
+  }
+
+  for (const item of Object.values(record)) {
+    collectInputText(item, texts, depth + 1)
+  }
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
+ * Whether the code of one run names one of the user's images: the whole
+ * file name with its extension, standing alone (in quotes, after a path
+ * slash or a space). A run that opens them without naming them (a glob, a
+ * directory listing) or names something that only looks alike is not
+ * matched, so its images keep the plain AI-generated mark.
+ */
+export function codeNamesUserImage(
+  rawInput: unknown,
+  names: readonly string[],
+): boolean {
+  if (names.length === 0) {
+    return false
+  }
+
+  const texts: string[] = []
+
+  collectInputText(rawInput, texts)
+
+  return names.some((name) => {
+    const pattern = new RegExp(
+      `(?:^|[\\s'"\`/\\\\(=,])${escapeRegExp(name)}(?=$|[\\s'"\`)\\],;:])`,
+    )
+
+    return texts.some(text => pattern.test(text))
+  })
 }
 
 function readRecord(value: unknown): Record<string, unknown> | null {
@@ -88,6 +187,10 @@ export function createCodeExecutionStream(
   const seenRefs = new Set<string>()
   const containerIds = new Set<string>()
   const savedFileIds: string[] = []
+  const endOfStepFiles: CodeExecutionEndOfStepFiles = {
+    saved: [],
+    skipped: [],
+  }
   const usage = {
     calls: 0,
     files: 0,
@@ -95,10 +198,14 @@ export function createCodeExecutionStream(
     skipped: 0,
     provenanceMissing: 0,
   }
+  const editedRefKeys = new Set<string>()
+  const userImageNames = buildUserImageNames(input.userImageNames ?? [])
+  const codeReadsUserImage = new Map<string, boolean>()
+  let stepReadsUserImage = false
   let isFinished = false
   let savingSteps = 0
 
-  function addRef(ref: ContainerFileRef) {
+  function addRef(ref: ContainerFileRef, readsUserImage: boolean) {
     const key = getContainerFileKey(ref)
 
     if (seenRefs.has(key)) {
@@ -107,6 +214,10 @@ export function createCodeExecutionStream(
 
     seenRefs.add(key)
     pendingRefs.set(key, ref)
+
+    if (readsUserImage) {
+      editedRefKeys.add(key)
+    }
 
     if (ref.provider === 'openai') {
       containerIds.add(ref.containerId)
@@ -135,6 +246,9 @@ export function createCodeExecutionStream(
         logger: input.logger,
         fetcher: input.fetcher,
         googleDerived: input.isGoogleDerived?.() === true,
+        isEditedRef: (ref) => {
+          return editedRefKeys.has(getContainerFileKey(ref))
+        },
       })
     } catch (exception) {
       input.logger.set({
@@ -164,6 +278,7 @@ export function createCodeExecutionStream(
     const refs = [...pendingRefs.values()]
 
     pendingRefs.clear()
+    stepReadsUserImage = false
 
     if (refs.length === 0 || !input.filesEnabled) {
       return { saved: [], skipped: [] }
@@ -295,6 +410,14 @@ export function createCodeExecutionStream(
 
       codeToolCallIds.add(chunk.toolCallId)
 
+      const readsUserImage = codeNamesUserImage(
+        chunk.input,
+        userImageNames,
+      )
+
+      codeReadsUserImage.set(chunk.toolCallId, readsUserImage)
+      stepReadsUserImage ||= readsUserImage
+
       const containerId = readRecord(chunk.input)?.containerId
 
       if (typeof containerId === 'string') {
@@ -312,8 +435,11 @@ export function createCodeExecutionStream(
       usage.calls += 1
 
       if (input.provider === 'anthropic') {
+        const readsUserImage
+          = codeReadsUserImage.get(chunk.toolCallId) === true
+
         for (const ref of collectAnthropicContainerFileRefs(chunk.output)) {
-          addRef(ref)
+          addRef(ref, readsUserImage)
         }
       }
 
@@ -361,7 +487,7 @@ export function createCodeExecutionStream(
         const ref = readOpenAiContainerFileCitation(chunk)
 
         if (ref) {
-          addRef(ref)
+          addRef(ref, stepReadsUserImage)
         }
 
         return
@@ -399,7 +525,14 @@ export function createCodeExecutionStream(
       const replacement = handleToolChunk(chunk)
 
       if (chunk.type === 'finish-step' || chunk.type === 'finish') {
-        await flushPendingFiles(controller)
+        const result = await flushPendingFiles(controller)
+
+        if (result) {
+          endOfStepFiles.saved.push(...result.saved.map((file) => {
+            return file.filename
+          }))
+          endOfStepFiles.skipped.push(...result.skipped)
+        }
 
         if (chunk.type === 'finish') {
           await finishSend()
@@ -431,6 +564,12 @@ export function createCodeExecutionStream(
     },
     getSavedFileIds() {
       return [...savedFileIds]
+    },
+    getEndOfStepFiles() {
+      return {
+        saved: [...endOfStepFiles.saved],
+        skipped: [...endOfStepFiles.skipped],
+      }
     },
   }
 }

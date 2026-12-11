@@ -1051,6 +1051,30 @@ describe('Chat/ContextPanel', () => {
       expect(row.text()).toContain('Generated image')
     })
 
+    it('says "Edited image" for an image Run code made from the user\'s '
+      + 'image', async () => {
+      data.value = ownedData({
+        outputs: [
+          item({
+            id: 'image:file-2',
+            sectionId: 'generated-images',
+            kind: 'image',
+            title: 'crop.png',
+            meta: {
+              url: '/files/key-3?generated=1&edited=1',
+              mediaType: 'image/png',
+            },
+          }),
+        ],
+      })
+
+      const wrapper = await mountPanel()
+      const row = wrapper.get(testId('chat-context-item-image'))
+
+      expect(row.text()).toContain('Edited image')
+      expect(row.text()).not.toContain('Generated image')
+    })
+
     it('never renders an unsafe image url as a thumbnail', async () => {
       data.value = ownedData({
         outputs: [

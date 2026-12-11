@@ -3055,6 +3055,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/code-execution/sdk-request-shape.spec.ts',
     'tests/unit/utils/code-execution/send.spec.ts',
     'tests/unit/utils/code-execution/shared.spec.ts',
+    'tests/unit/utils/code-execution/skipped-files-summary.spec.ts',
     'tests/unit/utils/code-execution/stream.spec.ts',
     'tests/unit/utils/ai/code-execution-cost.spec.ts',
     'tests/unit/utils/providers/code-execution-models.spec.ts',
@@ -4744,7 +4745,13 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern: /^shared\/utils\/files\.ts$/,
-      tests: filesModuleTests,
+      tests: [
+        ...filesModuleTests,
+        'tests/unit/utils/generated-images.spec.ts',
+        'tests/unit/components/Chat/GeneratedImage.spec.ts',
+        'tests/integration/server/rewrite-share-file-urls.spec.ts',
+        'tests/unit/utils/code-execution/persist-container-files.spec.ts',
+      ],
     },
     {
       pattern: /^app\/components\/History\/.*\.vue$/,

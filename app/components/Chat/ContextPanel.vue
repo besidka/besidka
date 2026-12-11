@@ -364,12 +364,14 @@
       :alt="previewImage.title"
       :filename="previewImage.title"
       :is-ai-generated="true"
+      :is-ai-edited="isEditedFileUrl(previewImage.meta?.url)"
     />
   </div>
 </template>
 
 <script setup lang="ts">
 import { parseError } from 'evlog'
+import { isEditedFileUrl } from '#shared/utils/files'
 import {
   LazyChatDocumentPreview,
   LazyChatOfficeOutputFilePreview,

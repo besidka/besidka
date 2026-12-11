@@ -311,7 +311,25 @@ files, before they are stored, so it cannot know in that reply which were
 skipped. The instruction tells it to put only final files in the output
 folder and never to say a file is saved or a document updated before the
 reply ends; the next turn gets a model-bound line naming the skipped files
-(`docs/chats/model-switch-context.md`). A document made with
+(`docs/chats/model-switch-context.md`).
+
+When files were skipped anyway, the reply gets one more short step before it
+ends (BES-574, `server/utils/code-execution/skipped-files-summary.ts`). The
+Run code stream reports the files it saved and skipped at each step's end
+(`getEndOfStepFiles`), and `withSkippedFilesSummary` holds the `finish`
+chunk, runs one tool-less `streamText` with the user's request as text, the
+reply's text and the real list of saved and skipped files, and streams its
+one to three sentences into the same reply. The Fable check of BES-559 found
+the reply saying "all 25 files are ready" while 5 were skipped. The step does
+not run for a reply that failed, was stopped or waits for an approval; its
+own error or abort chunks are dropped and the `finish` chunk always follows.
+Its usage joins the search answer continuation's in the stored usage, and the
+wide event records `skippedFilesSummary: { skipped, producedText, error }`.
+The prompt carries no files or tool history, so it costs a few hundred
+tokens. It sets no output cap of its own (the same `maxOutputTokens` as the
+search answer continuation): on OpenAI Responses and Gemini 3 reasoning
+tokens count toward that cap, and a small one could leave the note empty;
+the instruction keeps the text to one to three sentences. A document made with
 `create_document` is edited only with `revisionOf`: Run code prepares what
 `create_document` cannot make (cropped images, charts) and the next version
 places them, so the edit stays a version instead of a loose PDF; the
@@ -322,6 +340,27 @@ but cannot be stamped is stored unchanged and counted as
 `provenanceMissing` in the wide event. Every file is a private `assistant`
 file with `originProvider` and `originModel`, so it carries the AI badge, and
 its URL is marked generated.
+
+An image Run code saves is marked as edited, not generated, when the run
+that made it read one of the user's own images (BES-577, owner decision of
+2026-12-11). The session keeps the names of the user's images it uploaded to
+the Anthropic or OpenAI container (`CodeExecutionSession.userImageNames`,
+the new message's files and the earlier chat files a model asked for with
+`request_run_code`). The stream checks the code of each run
+(`codeNamesUserImage`): when it names one of those files as a whole name
+with its extension, standing alone (in quotes, after a path slash or a
+space; case ignored), the files of that run are edited. A word that only
+looks alike (`Image` from PIL for a file named `image.png`) does not count. Anthropic results are
+tied to their run; OpenAI citations are tied to the step, so an OpenAI file
+is edited when any run of its step named a user image. A run that opens the
+photos without naming them (a glob or a directory listing) is not matched
+and keeps the AI-generated mark, the safer side. Gemini saves no files. An
+edited image gets `compositeWithTrainedAlgorithmicMedia` in the IPTC tag and
+`edited=1` next to `generated=1` in its URL, and the chat card, the
+full-size view and the context panel say "Edited with AI" instead of
+"AI-generated" (`getAiImageBadge`). Branch and share URL rewrites keep the
+flag. Documents and other files keep the plain generated mark. The Terms say
+so in the AI-mark bullet.
 
 A PDF or Office file from Run code is a plain `file` part with no
 `documents` row. Its card in the reply opens a preview in the side panel

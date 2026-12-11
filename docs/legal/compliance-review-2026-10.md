@@ -305,13 +305,25 @@ in the rest of this section.
     Pixels are identical (`magick compare -metric AE` = 0 on PNG, JPEG, lossy,
     lossless and alpha WebP). The tag holds `Iptc4xmpExt:DigitalSourceType` set
     to `trainedAlgorithmicMedia` (`compositeWithTrainedAlgorithmicMedia` when
-    the model edited a user's image) and `Iptc4xmpExt:AISystemUsed` set to the
+    the model edited a user's image, and since BES-577 for a Run code image
+    whose run read one of the user's own images) and
+    `Iptc4xmpExt:AISystemUsed` set to the
     model id. Nothing else: no `xmp:CreatorTool`, no prompt, no user data
     (owner decision, data minimization).
   - The result is logged as `attributes.imageGeneration.provenance` or
     `attributes.assistantFiles.provenance` with one of `upstream-c2pa`,
     `upstream-xmp`, `existing-xmp-unmarked`, `added-xmp`, `merged-xmp`,
     `skipped-oversize`, `unsupported`.
+  - Run code images made from the user's own images (BES-577, owner decision
+    2026-12-11): a crop or resize of the user's photo is likely assistive
+    standard editing under the Art. 50(2) exemption (the Commission guidelines
+    name minor cropping as an example), but Besidka cannot tell a crop from a
+    new image the code drew over the photo. So it keeps a mark and makes it
+    honest: the IPTC tag says `compositeWithTrainedAlgorithmicMedia` and the
+    badge says "Edited with AI" instead of "AI-generated". The mark is per
+    run: only images from a run whose code names one of the user's images
+    are edited; any other Run code image keeps the AI-generated mark. The
+    Terms say so (owner approved the sentence as minor, 2026-12-11).
   - The visible AI-generated badge in the chat UI, on share pages and in the
     image preview stays. It is a label for people, not the machine-readable
     mark. The Terms describe both.

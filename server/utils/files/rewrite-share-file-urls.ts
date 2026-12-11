@@ -4,6 +4,8 @@ import {
   HIDDEN_FILE_MEDIA_TYPE,
   isGeneratedFilePart,
   markUrlAsGeneratedFile,
+  isEditedFileUrl,
+  markUrlAsEditedFile,
 } from '#shared/utils/files'
 import { DRIVE_FILE_PART_TYPE } from '#shared/utils/google-drive'
 import { SHARE_FILE_TOKEN_TTL_SECONDS } from '~~/server/utils/chats/share'
@@ -253,9 +255,15 @@ function buildOwnedFileUrl(
 ): string {
   const canonicalUrl = `/files/${storageKey}`
 
-  return isGeneratedFilePart({ type: 'file', url: sourceUrl })
-    ? markUrlAsGeneratedFile(canonicalUrl)
-    : canonicalUrl
+  if (!isGeneratedFilePart({ type: 'file', url: sourceUrl })) {
+    return canonicalUrl
+  }
+
+  const generatedUrl = markUrlAsGeneratedFile(canonicalUrl)
+
+  return isEditedFileUrl(sourceUrl)
+    ? markUrlAsEditedFile(generatedUrl)
+    : generatedUrl
 }
 
 function buildTokenizedFileUrl(

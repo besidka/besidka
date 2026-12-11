@@ -62,9 +62,7 @@
           data-testid="artifact-row-version"
           :class="{ 'tooltip tooltip-top': hasVersions }"
           :data-tip="hasVersions
-            ? getDocumentVersionsTitle(artifact.versionCount, {
-              sizeCountsAll: false,
-            })
+            ? getDocumentVersionsTitle(artifact.versionCount)
             : undefined"
         >
           {{ versionLabel }}
