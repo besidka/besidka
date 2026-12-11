@@ -73,7 +73,7 @@
         </div>
       </div>
 
-      <div class="absolute -bottom-0 right-1 z-10">
+      <div class="absolute bottom-1 right-1 z-10">
         <ChatInputFilesModalSelectExpirationBadge
           :expires-at="file.expiresAt"
           :tooltip="false"

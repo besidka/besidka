@@ -163,8 +163,12 @@ const changeBadge = computed<ChangeBadge | null>(() => {
 
   const { recent, previous } = change.value
 
-  if (recent === 0 && previous === 0) {
+  if (recent === previous) {
     return null
+  }
+
+  if (previous === 0) {
+    return { label: 'New', direction: 'up', percent: false, amount: recent }
   }
 
   const usesPercent = previous >= MIN_PREVIOUS_FOR_PERCENT
@@ -203,12 +207,21 @@ const changeAriaLabel = computed<string>(() => {
   const added = `${change.value.recent} new in the last 30 days`
   const badge = changeBadge.value
 
+  if (!badge && change.value.recent === change.value.previous
+    && change.value.recent > 0) {
+    return `${added}, the same as the 30 days before`
+  }
+
   if (!badge) {
     return added
   }
 
   if (badge.direction === 'flat') {
-    return `${added}, the same as the 30 days before`
+    return `${added}, about the same as the 30 days before`
+  }
+
+  if (change.value.previous === 0) {
+    return `${added}, none in the 30 days before`
   }
 
   const direction = badge.direction === 'up' ? 'more' : 'fewer'

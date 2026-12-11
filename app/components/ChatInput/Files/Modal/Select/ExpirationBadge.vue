@@ -1,6 +1,7 @@
 <template>
   <div
     v-if="shouldRender"
+    class="flex"
     :data-tip="tooltipLabel"
     :class="{
       'tooltip tooltip-top': tooltip,

@@ -23,7 +23,7 @@
     >
       The small number is what was added in the last 30 days. The badge
       compares it with the 30 days before: in percent, or as a difference
-      when the earlier count is under 5.
+      when that count was under 5.
     </small>
   </div>
 </template>

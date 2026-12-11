@@ -254,7 +254,7 @@ describe('StatCard.vue', () => {
       )
     })
 
-  it('shows the full count as the difference after an empty window',
+  it('shows a New badge after an empty window',
     async () => {
       const injected = makeInjectedStats({
         skills: 12,
@@ -267,8 +267,13 @@ describe('StatCard.vue', () => {
         },
       })
 
-      expect(wrapper.find('[data-testid="stat-change-percent"]').text())
-        .toBe('+12')
+      const badge = wrapper.find('[data-testid="stat-change-percent"]')
+
+      expect(badge.text()).toBe('New')
+      expect(badge.classes()).toContain('badge-success')
+      expect(wrapper.find('.sr-only').text()).toBe(
+        '12 new in the last 30 days, none in the 30 days before',
+      )
     })
 
   it('shows no badge when both windows are empty', async () => {
@@ -289,7 +294,7 @@ describe('StatCard.vue', () => {
       .toBe(false)
   })
 
-  it('shows a neutral badge when both windows are equal', async () => {
+  it('hides the badge when both windows are equal', async () => {
     const injected = makeInjectedStats({
       chats: 40,
       changes: { chats: { recent: 5, previous: 5 } },
@@ -301,10 +306,13 @@ describe('StatCard.vue', () => {
       },
     })
 
-    const percent = wrapper.find('[data-testid="stat-change-percent"]')
-
-    expect(percent.text()).toBe('0%')
-    expect(percent.classes()).toContain('badge-neutral')
+    expect(wrapper.find('[data-testid="stat-change"]').text())
+      .toContain('+5')
+    expect(wrapper.find('[data-testid="stat-change-percent"]').exists())
+      .toBe(false)
+    expect(wrapper.find('.sr-only').text()).toBe(
+      '5 new in the last 30 days, the same as the 30 days before',
+    )
   })
 
   it('hides the change line when the metric has no change data', async () => {

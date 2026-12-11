@@ -212,13 +212,14 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
    * The compact selector above made xs and sm badges 12 and 15 px tall for
    * 10 and 12 px text, so the text touched the edges and Nunito's tall
    * ascent pushed it off center. Give them room and trim the text box to the
-   * cap height so the label sits in the middle (BES-508).
+   * cap height so the label sits in the middle (BES-508). Positioned count
+   * dots keep their size.
    */
-  .badge-xs {
+  .badge-xs:not(.absolute, .indicator-item) {
     --size: 1rem;
   }
 
-  .badge-sm {
+  .badge-sm:not(.absolute, .indicator-item) {
     --size: 1.25rem;
   }
 
