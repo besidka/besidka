@@ -479,7 +479,19 @@ export async function startCodeExecutionSession(input: {
     userImageNames: [],
   }
 
-  if (!input.filesActive || input.provider === 'google') {
+  if (input.provider === 'google') {
+    return session
+  }
+
+  if (!input.filesActive) {
+    if (session.outputFilesActive) {
+      session.userImageNames = await readUserImageNamesWithoutUpload(
+        input.newMessageParts,
+        input.userId,
+        input.earlierFiles ?? [],
+      )
+    }
+
     return session
   }
 
@@ -514,6 +526,25 @@ export async function startCodeExecutionSession(input: {
   }
 
   return session
+}
+
+/**
+ * The names of the user's images that an approval continuation's sandbox
+ * holds from the paused send, read without uploading them again, so a run
+ * that edits one is still marked as edited with AI (BES-577, BES-582).
+ */
+async function readUserImageNamesWithoutUpload(
+  parts: MessagePartLike[],
+  userId: number,
+  earlierFiles: readonly ChatInputFile[],
+): Promise<string[]> {
+  const current = await selectCurrentMessageFiles(parts, userId)
+
+  return selectCodeExecutionInputs(current, earlierFiles)
+    .filter((file) => {
+      return file.mediaType.startsWith('image/')
+    })
+    .map(file => file.name)
 }
 
 export function resolveCodeExecutionRatesFromConfig() {

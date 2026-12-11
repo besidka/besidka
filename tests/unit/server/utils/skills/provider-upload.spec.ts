@@ -442,6 +442,23 @@ describe('provider upload', () => {
       expect(init.headers).not.toHaveProperty('anthropic-beta')
     })
 
+    it('calls the fetcher unbound, as the Workers fetch requires', async () => {
+      const fetcher = vi.fn(function (this: unknown) {
+        if (this !== undefined && this !== globalThis) {
+          throw new TypeError('Illegal invocation')
+        }
+
+        return Promise.resolve(emptyResponse(200))
+      })
+
+      expect(await deleteProviderSkill({
+        providerSkillId: 'skill_01',
+        apiKey: API_KEY,
+        logger: mocks.logger,
+        fetcher: fetcher as unknown as typeof fetch,
+      })).toBe('deleted')
+    })
+
     it('falls back to the beta order when the one-call delete is refused', async () => {
       const order: string[] = []
       let listed = 0

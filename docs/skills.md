@@ -1996,9 +1996,12 @@ side), `server/utils/skills/scripts-toggle.ts` and the two routes
    (`attributes.skills.providerPurge`: attempted, deleted, failed).
    Removing the Anthropic key shows the skills that still have a copy
    (`GET /api/v1/profiles/keys/anthropic/skill-copies`), because without the key
-   Besidka cannot delete them. The live check of 2026-12-11 found the beta
-   order failing for every delete (BES-583; the step was not logged then), so
-   the one-call delete replaced it.
+   Besidka cannot delete them. The live check of 2026-12-11 found every
+   delete failing (BES-583): the request called the global `fetch` as a
+   method of its input object, and the Workers `fetch` throws "Illegal
+   invocation" when its `this` is not the global scope. The fetcher is now
+   called unbound (a spec guards it), and the one-call delete replaced the
+   beta order.
 9. **Flag.** `skills.scripts` is `available: true`, `spend: 'foreground'`, so
    `optIn: 'required'`, with `requires.keyKinds: ['provider']`. The Labs row
    carries the cost note. It stays at `internal` until the owner decides.

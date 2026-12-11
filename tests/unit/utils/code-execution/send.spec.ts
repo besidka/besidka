@@ -645,6 +645,21 @@ describe('startCodeExecutionSession', () => {
 
     expect(filesOff.outputFilesActive).toBe(true)
 
+    const callsBeforeContinuation = fetcher.mock.calls.length
+    const continuation = await startCodeExecutionSession({
+      userId: 3,
+      provider: 'anthropic',
+      filesActive: false,
+      outputFilesActive: true,
+      newMessageParts: imageParts,
+      logger,
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+
+    expect(continuation.userImageNames).toEqual(['photo.png'])
+    expect(continuation.uploadedFileIds).toEqual([])
+    expect(fetcher.mock.calls.length).toBe(callsBeforeContinuation)
+
     mocks.getOwnedFiles.mockResolvedValue(
       new Map([['key1.csv', { id: 'f1', storageKey: 'key1.csv', size: 4 }]]),
     )

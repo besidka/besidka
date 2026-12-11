@@ -155,7 +155,9 @@ async function requestProvider(input: {
   fetcher: typeof fetch
   isBeta?: boolean
 }): Promise<Response> {
-  return await input.fetcher(input.url, {
+  const { fetcher } = input
+
+  return await fetcher(input.url, {
     method: input.method,
     headers: buildDeleteHeaders(input.apiKey, input.isBeta !== false),
     redirect: 'manual',
