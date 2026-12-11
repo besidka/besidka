@@ -85,15 +85,32 @@ export function getDocumentMetaLabel(
     parts.push(formatFileSize(size))
   }
 
-  if (
-    typeof versionsSize === 'number'
-    && versionsSize > 0
-    && versionsSize !== size
-  ) {
-    parts.push(`${formatFileSize(versionsSize)} with all versions`)
+  const versionsSizeLabel = getDocumentVersionsSizeLabel(size, versionsSize)
+
+  if (versionsSizeLabel) {
+    parts.push(versionsSizeLabel)
   }
 
   return parts.filter(Boolean).join(' · ')
+}
+
+/**
+ * "125.0 KB with all versions" when the versions together weigh more than
+ * the newest one, else an empty string (BES-576).
+ */
+export function getDocumentVersionsSizeLabel(
+  size: number | null | undefined,
+  versionsSize: number | null | undefined,
+): string {
+  if (
+    typeof versionsSize !== 'number'
+    || versionsSize <= 0
+    || versionsSize === size
+  ) {
+    return ''
+  }
+
+  return `${formatFileSize(versionsSize)} with all versions`
 }
 
 /**

@@ -82,8 +82,15 @@
           />
           AI
         </span>
-        <span data-testid="document-row-meta">
-          {{ metaLabel }}
+        <span
+          :title="versionsSizeLabel ? fullMetaLabel : undefined"
+          data-testid="document-row-meta"
+        >
+          {{ metaLabel }}<span
+            v-if="versionsSizeLabel"
+            class="max-sm:hidden"
+            data-testid="document-row-versions-size"
+          > · {{ versionsSizeLabel }}</span>
         </span>
         <UiLocalDate :value="item.createdAt" />
       </div>
@@ -182,6 +189,7 @@ import type { DocumentLibraryItem } from '#shared/utils/documents'
 import {
   getDocumentMetaLabel,
   getDocumentVersionsLabel,
+  getDocumentVersionsSizeLabel,
   getDocumentVersionsTitle,
   hasDocumentVersions,
 } from '~/utils/document-ui'
@@ -234,8 +242,19 @@ const metaLabel = computed<string>(() => {
     props.item.format,
     props.item.stats,
     props.item.size,
-    hasVersions.value ? props.item.versionsSize : undefined,
   )
+})
+
+const versionsSizeLabel = computed<string>(() => {
+  return hasVersions.value
+    ? getDocumentVersionsSizeLabel(props.item.size, props.item.versionsSize)
+    : ''
+})
+
+const fullMetaLabel = computed<string>(() => {
+  return [metaLabel.value, versionsSizeLabel.value]
+    .filter(Boolean)
+    .join(' · ')
 })
 
 const downloadUrl = computed<string>(() => {

@@ -208,7 +208,12 @@ describe('History/DocumentRow', () => {
     expect(version.element.previousElementSibling?.getAttribute(
       'data-testid',
     )).toBe('document-row-format')
-    expect(wrapper.get(testId('document-row-meta')).text())
+    const meta = wrapper.get(testId('document-row-meta'))
+
+    expect(meta.text()).toBe('3 pages · 2.0 KB · 3.0 MB with all versions')
+    expect(meta.attributes('title'))
       .toBe('3 pages · 2.0 KB · 3.0 MB with all versions')
+    expect(wrapper.get(testId('document-row-versions-size')).classes())
+      .toContain('max-sm:hidden')
   })
 })
