@@ -89,7 +89,7 @@
       </button>
 
       <span
-        class="min-w-14 text-center text-sm tabular-nums text-base-content/70"
+        class="min-w-14 text-center text-sm tabular-nums text-base-content/60"
         data-testid="carousel-counter"
         aria-hidden="true"
       >
