@@ -10,7 +10,12 @@ import {
   CODE_EXECUTION_MAX_OUTPUT_BYTES,
   CODE_EXECUTION_MAX_OUTPUT_FILES,
   CODE_EXECUTION_TOOL_NAME,
+  SAVE_RUN_CODE_FILES_TOOL_NAME,
 } from '#shared/utils/code-execution'
+import type {
+  RunCodeSaveBridge,
+  RunCodeSaveResult,
+} from '~~/server/utils/code-execution/save-files-tool'
 import { describeCodeExecutionUsage } from '~~/server/utils/ai/code-execution-cost'
 import {
   capErrorText,
@@ -45,6 +50,7 @@ export interface CreateCodeExecutionStreamInput {
   persistFiles?: typeof persistContainerFiles
   fetcher?: typeof fetch
   isGoogleDerived?: () => boolean
+  saveBridge?: RunCodeSaveBridge
   editedFromUserImages?: boolean
 }
 
@@ -156,17 +162,13 @@ export function createCodeExecutionStream(
 
   async function flushPendingFiles(
     controller: TransformStreamDefaultController<UIMessageChunk>,
-  ) {
+  ): Promise<RunCodeSaveResult> {
     const refs = [...pendingRefs.values()]
 
     pendingRefs.clear()
 
-    if (refs.length === 0) {
-      return
-    }
-
-    if (!input.filesEnabled) {
-      return
+    if (refs.length === 0 || !input.filesEnabled) {
+      return { saved: [], skipped: [] }
     }
 
     savingSteps += 1
@@ -212,6 +214,40 @@ export function createCodeExecutionStream(
           skipped: result.skipped,
         },
       } as UIMessageChunk)
+    }
+
+    return {
+      saved: result.saved.map((file) => {
+        return {
+          fileId: file.fileId,
+          filename: file.filename,
+          mediaType: file.mediaType,
+        }
+      }),
+      skipped: result.skipped,
+    }
+  }
+
+  async function saveForTool(
+    toolCallId: string,
+    controller: TransformStreamDefaultController<UIMessageChunk>,
+  ) {
+    if (!input.saveBridge) {
+      return
+    }
+
+    try {
+      input.saveBridge.resolveSave(
+        toolCallId,
+        await flushPendingFiles(controller),
+      )
+    } catch (exception) {
+      input.logger.set({
+        attributes: {
+          codeExecutionSaveTool: { error: exceptionMessage(exception) },
+        },
+      })
+      input.saveBridge.resolveSave(toolCallId, null)
     }
   }
 
@@ -352,6 +388,16 @@ export function createCodeExecutionStream(
         return
       }
 
+      if (
+        chunk.type === 'tool-input-available'
+        && chunk.toolName === SAVE_RUN_CODE_FILES_TOOL_NAME
+      ) {
+        controller.enqueue(chunk)
+        await saveForTool(chunk.toolCallId, controller)
+
+        return
+      }
+
       const replacement = handleToolChunk(chunk)
 
       if (chunk.type === 'finish-step' || chunk.type === 'finish') {
@@ -364,12 +410,18 @@ export function createCodeExecutionStream(
 
       if (chunk.type === 'abort' || chunk.type === 'error') {
         discardPendingRefs()
+        input.saveBridge?.settleAll()
+      }
+
+      if (chunk.type === 'finish') {
+        input.saveBridge?.settleAll()
       }
 
       controller.enqueue(replacement ?? chunk)
     },
     async flush() {
       discardPendingRefs()
+      input.saveBridge?.settleAll()
       await finishSend()
       input.tracker.cleanup()
     },

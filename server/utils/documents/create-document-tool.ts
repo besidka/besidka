@@ -17,6 +17,7 @@ import {
   DOCUMENT_TOOL_NAME,
   VIEW_IMAGES_TOOL_NAME,
   DOCUMENT_READ_TOOL_NAME,
+  DOCUMENT_VIEW_PER_SEND,
 } from '#shared/utils/documents'
 import type {
   DocumentFormat,
@@ -33,6 +34,7 @@ import {
   isRevisionConflictError,
 } from '~~/server/utils/documents/revisions'
 import type { DocumentRow } from '~~/server/utils/documents/store'
+import type { RenderedViewBudget } from '~~/server/utils/documents/read-document-tool'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
@@ -73,6 +75,7 @@ export interface CreateDocumentToolInput {
   isGoogleDerived?: () => boolean
   canViewImages?: boolean
   canViewRendered?: boolean
+  viewBudget?: RenderedViewBudget
 }
 
 export type DocumentSpecCheck
@@ -181,6 +184,18 @@ const DEFAULT_FORMAT_RULE = [
   'unchanged). Do not ask which format; pick by this rule and name the',
   'format in your reply.',
 ].join(' ')
+
+/**
+ * The step a PDF with images asks for in its own tool result (BES-575):
+ * models skip the same rule in the tool description, and a result read
+ * right after the call is much harder to miss.
+ */
+export function buildRenderedCheckStep(documentId: string): string {
+  return `Before you reply, call ${DOCUMENT_READ_TOOL_NAME} with documentId `
+    + `"${documentId}" and view: true, look at every page, and make a new `
+    + 'version if an image sits under the wrong text or a page looks off. '
+    + 'Do not tell the user the document is done before this check.'
+}
 
 /**
  * The tool description for the formats the user may create. It carries the
@@ -515,6 +530,29 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
   })
   let calls = 0
   let created = 0
+  let renderedChecksAsked = 0
+
+  function asksForRenderedCheck(
+    format: DocumentFormat,
+    imageCount: number,
+  ): boolean {
+    if (!input.canViewRendered || format !== 'pdf' || imageCount === 0) {
+      return false
+    }
+
+    const used = Math.max(
+      input.viewBudget?.used ?? 0,
+      renderedChecksAsked,
+    )
+
+    if (used >= DOCUMENT_VIEW_PER_SEND) {
+      return false
+    }
+
+    renderedChecksAsked += 1
+
+    return true
+  }
   let rejected = 0
 
   function logCounts(extra: Record<string, unknown> = {}): void {
@@ -739,6 +777,9 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             stats,
             ...(row.rootDocumentId && row.revision
               ? { rootDocumentId: row.rootDocumentId, revision: row.revision }
+              : {}),
+            ...(asksForRenderedCheck(validSpec.format, imageIds.length)
+              ? { nextStep: buildRenderedCheckStep(row.id) }
               : {}),
           } satisfies DocumentToolOutput
         } catch (exception) {

@@ -3039,6 +3039,7 @@ export function getAffectedTests(changedFiles) {
   ]
 
   const codeExecutionServerTests = [
+    'tests/unit/utils/code-execution/chat-input-files.spec.ts',
     'tests/unit/utils/code-execution/compact.spec.ts',
     'tests/unit/utils/code-execution/container-files.spec.ts',
     'tests/unit/utils/code-execution/document-validation.spec.ts',
@@ -3049,6 +3050,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/code-execution/openai-citations.spec.ts',
     'tests/unit/utils/code-execution/provider-cleanup.spec.ts',
     'tests/unit/utils/code-execution/request-schema.spec.ts',
+    'tests/unit/utils/code-execution/run-code-request.spec.ts',
+    'tests/unit/utils/code-execution/save-files-tool.spec.ts',
     'tests/unit/utils/code-execution/sdk-request-shape.spec.ts',
     'tests/unit/utils/code-execution/send.spec.ts',
     'tests/unit/utils/code-execution/shared.spec.ts',

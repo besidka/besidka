@@ -5,6 +5,7 @@ import googleStdout from '../../../fixtures/code-execution/google-stdout.json'
 import openaiCsv from '../../../fixtures/code-execution/openai-csv.json'
 import { createProviderResourceTracker } from '~~/server/utils/code-execution/provider-cleanup'
 import { createCodeExecutionStream } from '~~/server/utils/code-execution/stream'
+import { createRunCodeSaveBridge } from '~~/server/utils/code-execution/save-files-tool'
 
 type PersistFiles = NonNullable<
   Parameters<typeof createCodeExecutionStream>[0]['persistFiles']
@@ -57,6 +58,7 @@ function createSetup(options: {
   persistFiles?: PersistFiles
   filesEnabled?: boolean
   fetcher?: ReturnType<typeof createDeleteFetcher>
+  saveBridge?: ReturnType<typeof createRunCodeSaveBridge>
 }) {
   const fetcher = options.fetcher ?? createDeleteFetcher()
   const tracker = createProviderResourceTracker({
@@ -80,6 +82,7 @@ function createSetup(options: {
     rates,
     logger,
     persistFiles,
+    ...(options.saveBridge ? { saveBridge: options.saveBridge } : {}),
   })
 
   return { codeExecution, fetcher, persistFiles, tracker }
@@ -434,5 +437,77 @@ describe('createCodeExecutionStream', () => {
     const output = await collect(codeExecution.apply(toStream(chunks)))
 
     expect(output).toEqual(chunks)
+  })
+
+  it('saves the files made so far when the model calls save_run_code_files and hands the ids to the tool', async () => {
+    const persistFiles = vi.fn(async () => ({
+      saved: [{
+        fileId: 'file-row-1',
+        url: '/files/abc.png?generated=1',
+        filename: 'chart.png',
+        mediaType: 'image/png',
+        bytes: 1234,
+      }],
+      skipped: [],
+      provenanceMissing: 0,
+    })) as unknown as PersistFiles
+    const saveBridge = createRunCodeSaveBridge()
+    const { codeExecution } = createSetup({
+      provider: 'anthropic',
+      persistFiles,
+      saveBridge,
+    })
+    const saveCall = {
+      type: 'tool-input-available',
+      toolCallId: 'save-1',
+      toolName: 'save_run_code_files',
+      input: {},
+    }
+    const chunks = [
+      ...anthropicChart.slice(0, 5),
+      saveCall,
+      ...anthropicChart.slice(8),
+    ]
+    const waiting = saveBridge.waitForSave('save-1')
+    const output = await collect(codeExecution.apply(toStream(chunks)))
+    const types = output.map(chunk => chunk.type)
+
+    await expect(waiting).resolves.toEqual({
+      saved: [{
+        fileId: 'file-row-1',
+        filename: 'chart.png',
+        mediaType: 'image/png',
+      }],
+      skipped: [],
+    })
+    expect(persistFiles).toHaveBeenCalledTimes(1)
+    expect(types.indexOf('tool-input-available', 4))
+      .toBeLessThan(types.indexOf('file'))
+    expect(types.indexOf('file')).toBeLessThan(types.indexOf('finish-step'))
+    expect(byType(output, 'file')).toHaveLength(1)
+  })
+
+  it('answers the save tool with nothing when files are off', async () => {
+    const saveBridge = createRunCodeSaveBridge()
+    const { codeExecution, persistFiles } = createSetup({
+      provider: 'anthropic',
+      filesEnabled: false,
+      saveBridge,
+    })
+    const waiting = saveBridge.waitForSave('save-1')
+
+    await collect(codeExecution.apply(toStream([
+      ...anthropicChart.slice(0, 5),
+      {
+        type: 'tool-input-available',
+        toolCallId: 'save-1',
+        toolName: 'save_run_code_files',
+        input: {},
+      },
+      ...anthropicChart.slice(8),
+    ])))
+
+    await expect(waiting).resolves.toEqual({ saved: [], skipped: [] })
+    expect(persistFiles).not.toHaveBeenCalled()
   })
 })

@@ -4,6 +4,9 @@ import { RUN_CODE_REQUEST_TOOL_NAME } from '#shared/utils/run-code-request'
 import { isToolBudgetDataPart } from '#shared/utils/tool-rounds'
 import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
 import {
+  RUN_CODE_REQUEST_LEFT_OUT_TEXT,
+  RUN_CODE_REQUEST_NO_EARLIER_FILES_TEXT,
+  RUN_CODE_REQUEST_NOT_FOUND_TEXT,
   RUN_CODE_REQUEST_PENDING_TEXT,
   RUN_CODE_REQUEST_RESULT_TEXT,
   RUN_CODE_REQUEST_TOOL_DESCRIPTION,
@@ -12,6 +15,7 @@ import {
   canOfferRunCodeRequest,
   createRunCodeRequestTool,
   hasTurnedOnRunCode,
+  readRunCodeRequestCallFileIds,
 } from '~~/server/utils/code-execution/run-code-request'
 import { resolveToolApproval } from '~~/server/utils/tool-approval/policy'
 import { createSendToolApproval } from '~~/server/utils/tool-approval/send'
@@ -300,4 +304,160 @@ describe('the run-code round', () => {
         },
       })).toBe(true)
     })
+})
+
+describe('earlier files for Run code (BES-560)', () => {
+  it('tells the model to pass earlier file ids instead of asking again', () => {
+    expect(RUN_CODE_REQUEST_TOOL_DESCRIPTION).toContain('fileIds')
+    expect(RUN_CODE_REQUEST_TOOL_DESCRIPTION)
+      .toContain('never ask the user to send them again')
+  })
+
+  it('reads unique string ids, at most ten', () => {
+    expect(readRunCodeRequestCallFileIds({
+      reason: 'Crop',
+      fileIds: ['a', 'a', '', 3, ...Array.from({ length: 12 }, (_, index) => {
+        return `id-${index}`
+      })],
+    })).toEqual(['a', ...Array.from({ length: 9 }, (_, index) => {
+      return `id-${index}`
+    })])
+    expect(readRunCodeRequestCallFileIds({ reason: 'Crop' })).toEqual([])
+    expect(readRunCodeRequestCallFileIds(null)).toEqual([])
+  })
+
+  it('reports the files that reach the sandbox and the ids that do not',
+    async () => {
+      const resolveFiles = vi.fn(async () => ({
+        names: ['page-1.jpg'],
+        notFoundIds: ['missing'],
+      }))
+      const tools = createRunCodeRequestTool({
+        isRunCodeOn: false,
+        isUnavailable: () => false,
+        onRun: async () => {},
+        resolveFiles,
+      })
+      const requestTool = tools[RUN_CODE_REQUEST_TOOL_NAME] as unknown as {
+        execute: (input: unknown, options: unknown) => Promise<unknown>
+      }
+
+      await expect(requestTool.execute({
+        reason: 'Crop the pictures',
+        fileIds: ['f1', 'missing'],
+      }, {})).resolves.toEqual({
+        status: 'on',
+        message: RUN_CODE_REQUEST_PENDING_TEXT,
+        sandboxFiles: ['page-1.jpg'],
+        notFound: ['missing'],
+        notFoundNote: RUN_CODE_REQUEST_NOT_FOUND_TEXT,
+      })
+      expect(resolveFiles).toHaveBeenCalledWith(['f1', 'missing'])
+    })
+
+  it('names the earlier files on the approval card', async () => {
+    const entry = buildRunCodeRequestApprovalEntry({
+      mode: 'ask',
+      providerId: 'anthropic',
+      publicConfig: {},
+      resolveFileNames: async () => ({
+        names: ['page-1.jpg', 'page-2.jpg'],
+        notFound: 1,
+      }),
+    })
+
+    await expect(entry.describe?.({
+      reason: 'Crop the pictures',
+      fileIds: ['f1', 'f2', 'x'],
+    })).resolves.toBe('Crop the pictures Files from earlier in this chat: '
+      + 'page-1.jpg, page-2.jpg. 1 file was not found in this chat and will '
+      + 'not be shared.')
+    await expect(entry.describe?.({ reason: 'Crop' })).resolves.toBeNull()
+  })
+
+  it('reports the files that do not fit the sandbox limits', async () => {
+    const tools = createRunCodeRequestTool({
+      isRunCodeOn: true,
+      isUnavailable: () => false,
+      onRun: async () => {},
+      resolveFiles: async () => ({
+        names: ['page-1.jpg'],
+        notFoundIds: [],
+        leftOutNames: ['huge.tif'],
+      }),
+    })
+    const requestTool = tools[RUN_CODE_REQUEST_TOOL_NAME] as unknown as {
+      execute: (input: unknown, options: unknown) => Promise<unknown>
+    }
+
+    await expect(requestTool.execute({
+      reason: 'Crop',
+      fileIds: ['f1', 'f2'],
+    }, {})).resolves.toEqual({
+      status: 'on',
+      message: RUN_CODE_REQUEST_RESULT_TEXT,
+      sandboxFiles: ['page-1.jpg'],
+      leftOut: ['huge.tif'],
+      leftOutNote: RUN_CODE_REQUEST_LEFT_OUT_TEXT,
+    })
+  })
+
+  it('tells the model earlier files do not reach this sandbox', async () => {
+    const onRun = vi.fn(async () => {})
+    const tools = createRunCodeRequestTool({
+      isRunCodeOn: false,
+      isUnavailable: () => false,
+      onRun,
+    })
+    const requestTool = tools[RUN_CODE_REQUEST_TOOL_NAME] as unknown as {
+      execute: (input: unknown, options: unknown) => Promise<unknown>
+    }
+
+    await expect(requestTool.execute({
+      reason: 'Crop',
+      fileIds: ['f1'],
+    }, {})).resolves.toEqual({
+      status: 'on',
+      message: RUN_CODE_REQUEST_PENDING_TEXT,
+      sandboxFiles: [],
+      earlierFilesNote: RUN_CODE_REQUEST_NO_EARLIER_FILES_TEXT,
+    })
+    expect(onRun).toHaveBeenCalledOnce()
+  })
+
+  it('says on the card that earlier files are not shared with this model',
+    async () => {
+      const entry = buildRunCodeRequestApprovalEntry({
+        mode: 'ask',
+        providerId: 'google',
+        publicConfig: {},
+      })
+
+      await expect(entry.describe?.({
+        reason: 'Crop the pictures',
+        fileIds: ['f1'],
+      })).resolves.toBe('Crop the pictures Files from earlier in this chat '
+        + 'are not shared with this model.')
+      await expect(entry.describe?.({ reason: 'Crop' })).resolves.toBeNull()
+    })
+
+  it('counts the files that do not fit on the card', async () => {
+    const entry = buildRunCodeRequestApprovalEntry({
+      mode: 'ask',
+      providerId: 'anthropic',
+      publicConfig: {},
+      resolveFileNames: async () => ({
+        names: ['page-1.jpg'],
+        notFound: 0,
+        leftOut: 2,
+      }),
+    })
+
+    await expect(entry.describe?.({
+      reason: 'Crop',
+      fileIds: ['f1', 'f2', 'f3'],
+    })).resolves.toBe('Crop Files from earlier in this chat: page-1.jpg. '
+      + '2 files do not fit the 10 files and 20 MB limit and will not be '
+      + 'shared.')
+  })
 })
