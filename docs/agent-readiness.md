@@ -481,6 +481,19 @@ or starts_with(http.request.uri.path, "/mcp") or starts_with(http.request.uri.pa
 
 `starts_with(..., "/mcp")` also covers `/mcp/`.
 
+**Public artifact shares (rule version 5, 2026-12-11).** Two more clauses were
+appended to the same expression, read back afterwards, for the public artifact
+share routes that are reachable without a session (BES-429):
+
+```
+or starts_with(http.request.uri.path, "/api/v1/artifact-shares/") or starts_with(http.request.uri.path, "/artifacts/")
+```
+
+`/artifacts/` is the share page `/artifacts/<token>`, served `private,
+no-store`, so every hit reaches the Worker. It does not match
+`/chats/artifacts`. `/api/v1/artifacts/` is left out on purpose: its share
+routes need a signed-in viewer, who is already limited per account in the app.
+
 **Anthropic egress and the per-IP limit.** The limit is 100 requests per
 10 seconds per IP, then block for 10 seconds
 (`docs/security-audit-2026-10.md`). Claude connectors reach `/mcp` from
