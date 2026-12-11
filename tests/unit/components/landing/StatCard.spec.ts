@@ -209,8 +209,8 @@ describe('StatCard.vue', () => {
     expect(change.text()).toContain('+63')
     expect(percent.text()).toContain('+34%')
     expect(percent.classes()).toContain('badge-success')
-    expect(percent.classes()).toContain('grayscale')
-    expect(percent.classes()).toContain('group-hover:grayscale-0')
+    expect(percent.classes()).toContain('grayscale-50')
+    expect(percent.classes()).toContain('[@media(hover:hover)]:grayscale')
     expect(change.find('.sr-only').text()).toBe(
       '63 new in the last 30 days, 34% more than the 30 days before',
     )

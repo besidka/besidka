@@ -34,8 +34,10 @@
         </span>
         <span
           v-if="changeBadge"
-          class="badge badge-soft badge-xs gap-0.5 tabular-nums grayscale
-            transition-[filter] duration-300 group-hover:grayscale-0"
+          class="badge badge-soft badge-xs gap-0.5 tabular-nums grayscale-50
+            transition-[filter] duration-300
+            [@media(hover:hover)]:grayscale
+            [@media(hover:hover)]:group-hover:grayscale-0"
           :class="changeBadgeClass"
           data-testid="stat-change-percent"
           aria-hidden="true"
