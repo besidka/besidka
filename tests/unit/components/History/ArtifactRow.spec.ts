@@ -75,8 +75,14 @@ describe('History/ArtifactRow', () => {
     expect(kind.classes()).toEqual(
       expect.arrayContaining(['badge', 'badge-soft', 'badge-sm']),
     )
-    expect(wrapper.get(testId('artifact-row-version')).text())
-      .toBe('v3 · 3 versions')
+    const version = wrapper.get(testId('artifact-row-version'))
+
+    expect(version.text()).toBe('v3')
+    expect(version.attributes('title')).toBeUndefined()
+    expect(version.classes()).toEqual(
+      expect.arrayContaining(['tooltip', 'tooltip-top']),
+    )
+    expect(version.attributes('data-tip')).toBe('Newest of 3 versions.')
   })
 
   it('shows only the version number for a single version', async () => {

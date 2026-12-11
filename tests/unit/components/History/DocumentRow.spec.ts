@@ -189,25 +189,34 @@ describe('History/DocumentRow', () => {
 
     expect(version.text()).toBe('v1')
     expect(version.attributes('title')).toBeUndefined()
+    expect(version.attributes('data-tip')).toBeUndefined()
+    expect(version.classes()).not.toContain('tooltip')
   })
 
-  it('shows the newest version and the size of all versions (BES-562)',
-    async () => {
-      const wrapper = await mountRow(createItem({
-        revision: 3,
-        versionCount: 3,
-        versionsSize: 3 * 1024 * 1024,
-      }))
-      const version = wrapper.get(testId('document-row-version'))
+  it('shows the newest version\'s size and the size of all versions '
+    + '(BES-562, BES-576)',
+  async () => {
+    const wrapper = await mountRow(createItem({
+      revision: 3,
+      versionCount: 3,
+      versionsSize: 3 * 1024 * 1024,
+    }))
+    const version = wrapper.get(testId('document-row-version'))
 
-      expect(version.text()).toBe('v3 · 3 versions')
-      expect(version.classes()).not.toContain('badge')
-      expect(version.attributes('title'))
-        .toBe('3 versions. Shows the newest; the size counts all.')
-      expect(version.element.previousElementSibling?.getAttribute(
-        'data-testid',
-      )).toBe('document-row-format')
-      expect(wrapper.get(testId('document-row-meta')).text())
-        .toBe('3 pages · 3.0 MB')
-    })
+    expect(version.text()).toBe('v3')
+    expect(version.classes()).not.toContain('badge')
+    expect(version.attributes('title')).toBeUndefined()
+    expect(version.classes()).toContain('tooltip')
+    expect(version.attributes('data-tip'))
+      .toBe('Newest of 3 versions.')
+    expect(version.element.previousElementSibling?.getAttribute(
+      'data-testid',
+    )).toBe('document-row-format')
+    const meta = wrapper.get(testId('document-row-meta'))
+
+    expect(meta.text()).toBe('3 pages · 2.0 KB · 3.0 MB with all versions')
+    expect(meta.attributes('title')).toBeUndefined()
+    expect(wrapper.get(testId('document-row-versions-size')).classes())
+      .toContain('max-lg:hidden')
+  })
 })

@@ -36,7 +36,8 @@
         </span>
         <span
           data-testid="document-row-version"
-          :title="hasVersions
+          :class="{ 'tooltip tooltip-top': hasVersions }"
+          :data-tip="hasVersions
             ? getDocumentVersionsTitle(item.versionCount)
             : undefined"
         >
@@ -81,7 +82,11 @@
           AI
         </span>
         <span data-testid="document-row-meta">
-          {{ metaLabel }}
+          {{ metaLabel }}<span
+            v-if="versionsSizeLabel"
+            class="max-lg:hidden"
+            data-testid="document-row-versions-size"
+          > · {{ versionsSizeLabel }}</span>
         </span>
         <UiLocalDate :value="item.createdAt" />
       </div>
@@ -180,6 +185,7 @@ import type { DocumentLibraryItem } from '#shared/utils/documents'
 import {
   getDocumentMetaLabel,
   getDocumentVersionsLabel,
+  getDocumentVersionsSizeLabel,
   getDocumentVersionsTitle,
   hasDocumentVersions,
 } from '~/utils/document-ui'
@@ -231,8 +237,14 @@ const metaLabel = computed<string>(() => {
   return getDocumentMetaLabel(
     props.item.format,
     props.item.stats,
-    hasVersions.value ? props.item.versionsSize : props.item.size,
+    props.item.size,
   )
+})
+
+const versionsSizeLabel = computed<string>(() => {
+  return hasVersions.value
+    ? getDocumentVersionsSizeLabel(props.item.size, props.item.versionsSize)
+    : ''
 })
 
 const downloadUrl = computed<string>(() => {

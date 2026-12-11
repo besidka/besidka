@@ -293,8 +293,11 @@ never saw the spec again).
   with a file, the count and the summed bytes. The Documents page shows the
   version right after the format badge, worded like the artifacts page
   (`v3 · 3 versions`, or `v1` for a single version); the Files manager shows
-  a small `vN` badge only when there is more than one version. Both show the
-  summed size. The
+  a small `vN` badge only when there is more than one version. The Files
+  manager shows the summed size. The Documents page shows the newest
+  version's size, the same as the document card in the chat, then
+  `125 KB with all versions` (BES-576: the Fable check saw 125 KB on the
+  page next to a 68 KB card). The
   Documents page total and the format and source counts count documents,
   not versions. A search matches only the newest version's name or title.
   - Only the UI list routes filter. `server/utils/files/source-filter.ts`

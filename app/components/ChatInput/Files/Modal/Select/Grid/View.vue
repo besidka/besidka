@@ -123,7 +123,6 @@
         <span
           v-if="hasDocumentVersions(file.documentVersionCount)"
           class="badge badge-soft badge-xs text-2xs leading-none"
-          :title="getDocumentVersionsTitle(file.documentVersionCount)"
           data-testid="files-version-badge"
         >
           {{ getDocumentVersionLabel(file.documentRevision ?? 1) }}
@@ -212,7 +211,6 @@
 import type { FileManagerFile } from '~/types/file-manager'
 import {
   getDocumentVersionLabel,
-  getDocumentVersionsTitle,
   hasDocumentVersions,
 } from '~/utils/document-ui'
 import type { FileDeliveryHint } from '~/utils/file-delivery-hints'

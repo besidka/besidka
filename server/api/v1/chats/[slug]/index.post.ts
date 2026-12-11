@@ -629,6 +629,7 @@ import {
   isRunCodeRequestToolName,
 } from '#shared/utils/run-code-request'
 import { createCodeExecutionStream } from '~~/server/utils/code-execution/stream'
+import { OMITTED_CONTEXT_FILES_PART_TYPE } from '#shared/utils/model-context-omissions'
 import {
   SKIPPED_FILES_SUMMARY_INSTRUCTIONS,
   mergeContinuationResults,
@@ -3738,14 +3739,18 @@ export default defineEventHandler(async (event) => {
           })
         }
 
-        if (!isResume && omittedFiles.length > 0) {
-          writer.write({
-            type: 'data-omitted-context-files',
+        const omittedContextFilesPart = !isResume && omittedFiles.length > 0
+          ? {
+            type: OMITTED_CONTEXT_FILES_PART_TYPE,
             data: {
               modelName: model?.name,
               files: omittedFiles,
             } satisfies OmittedContextFilesData,
-          })
+          } as const
+          : undefined
+
+        if (omittedContextFilesPart) {
+          writer.write(omittedContextFilesPart)
         }
 
         if (!isResume && knowledgeContext?.notice) {
@@ -4574,6 +4579,9 @@ export default defineEventHandler(async (event) => {
             : skillsSend.streamActivations as unknown as UIMessage['parts'],
           googleToolsWithheldPart: googleToolsWithheldPart
             ? googleToolsWithheldPart as unknown as UIMessage['parts'][number]
+            : undefined,
+          omittedContextFilesPart: omittedContextFilesPart
+            ? omittedContextFilesPart as unknown as UIMessage['parts'][number]
             : undefined,
           googleToolOutcomeOf: googleSendPlan.callLog.outcomeOf,
           resume: resume && resumedStoredMessage
@@ -6767,6 +6775,7 @@ async function persistAssistantMessageFromStream(input: {
   pastChatChipPart?: UIMessage['parts'][number]
   skillActivationParts?: UIMessage['parts']
   googleToolsWithheldPart?: UIMessage['parts'][number]
+  omittedContextFilesPart?: UIMessage['parts'][number]
   googleToolOutcomeOf?: (toolCallId: string) => GoogleToolCallRecord | undefined
   getConnectorSecrets?: () => string[]
   isGoogleDerived?: () => boolean
@@ -6903,6 +6912,9 @@ async function persistAssistantMessageFromStream(input: {
               appendSkillActivationParts([
                 ...(input.googleToolsWithheldPart
                   ? [input.googleToolsWithheldPart]
+                  : []),
+                ...(input.omittedContextFilesPart
+                  ? [input.omittedContextFilesPart]
                   : []),
                 ...(input.skillActivationParts ?? []),
                 ...partsBeforeSizeGuard,

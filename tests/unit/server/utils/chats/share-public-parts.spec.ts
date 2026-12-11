@@ -259,6 +259,28 @@ describe('connector parts in shares and branches', () => {
     expect(JSON.stringify(branched)).not.toContain('google-tools-withheld')
   })
 
+  it('keeps the omitted files notice out of a share and a branch (BES-576)',
+    () => {
+      const parts = [
+        {
+          type: 'data-omitted-context-files',
+          data: {
+            files: [{
+              filename: 'private-scan.pdf',
+              mediaType: 'application/pdf',
+              reason: 'outside-window',
+            }],
+          },
+        },
+        { type: 'text', text: 'Plain answer' },
+      ] as unknown as UIMessage['parts']
+      const [shared] = filterPublicParts([{ id: 'm1', parts }])
+      const branched = stripToolPartsFromBranchedMessage(parts)
+
+      expect(shared!.parts).toEqual([{ type: 'text', text: 'Plain answer' }])
+      expect(branched).toEqual([{ type: 'text', text: 'Plain answer' }])
+    })
+
   it('keeps one marker when a branch is branched again', () => {
     const once = stripToolPartsFromBranchedMessage(connectorParts)
 

@@ -482,7 +482,7 @@ describe('chat stream message ids', () => {
 
   it('streams the omitted context files notice before the model output', async () => {
     const handler = await getHandler()
-    const { db } = createDb()
+    const { db, insertValues } = createDb()
 
     mocks.omittedContextFiles.push({
       filename: 'old.pdf',
@@ -505,6 +505,20 @@ describe('chat stream message ids', () => {
     await response.ready
 
     expect(response.writer.write).toHaveBeenCalledWith({
+      type: 'data-omitted-context-files',
+      data: {
+        files: [{
+          filename: 'old.pdf',
+          mediaType: 'application/pdf',
+          reason: 'outside-window',
+        }],
+      },
+    })
+
+    const assistantParts = insertValues.mock.calls
+      .find(([payload]) => payload.role === 'assistant')?.[0].parts
+
+    expect(assistantParts?.[0]).toEqual({
       type: 'data-omitted-context-files',
       data: {
         files: [{

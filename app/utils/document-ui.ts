@@ -67,10 +67,17 @@ export function getDocumentStatsLabel(
   return ''
 }
 
+/**
+ * The stats and size of a document. With `versionsSize`, a document with
+ * more than one version shows the newest version's size, the same as its
+ * card in the chat, then the size of all versions (BES-576): the Fable
+ * check found the Documents page showing 125 KB next to a 68 KB card.
+ */
 export function getDocumentMetaLabel(
   format: DocumentFormat,
   stats: DocumentStats | null | undefined,
   size: number | null | undefined,
+  versionsSize?: number | null,
 ): string {
   const parts = [getDocumentStatsLabel(format, stats)]
 
@@ -78,7 +85,32 @@ export function getDocumentMetaLabel(
     parts.push(formatFileSize(size))
   }
 
+  const versionsSizeLabel = getDocumentVersionsSizeLabel(size, versionsSize)
+
+  if (versionsSizeLabel) {
+    parts.push(versionsSizeLabel)
+  }
+
   return parts.filter(Boolean).join(' · ')
+}
+
+/**
+ * "125.0 KB with all versions" when the versions together weigh more than
+ * the newest one, else an empty string (BES-576).
+ */
+export function getDocumentVersionsSizeLabel(
+  size: number | null | undefined,
+  versionsSize: number | null | undefined,
+): string {
+  if (
+    typeof versionsSize !== 'number'
+    || versionsSize <= 0
+    || versionsSize === size
+  ) {
+    return ''
+  }
+
+  return `${formatFileSize(versionsSize)} with all versions`
 }
 
 /**
@@ -96,20 +128,36 @@ export function getDocumentVersionLabel(revision: number): string {
 }
 
 /**
- * The Documents page line for a versioned document, worded like the
- * artifacts page (`v3 · 3 versions`).
+ * The version line on the Documents and artifacts pages: the number of the
+ * version shown (`v3`). The count of versions is added only when it differs
+ * from that number, which happens once an older version was deleted on its
+ * own (`v3 · 2 versions`); otherwise it would repeat the same number.
  */
+export function getVersionsLabel(
+  currentVersion: number,
+  versionCount: number | null | undefined,
+): string {
+  const label = `v${currentVersion}`
+
+  if (!hasDocumentVersions(versionCount) || versionCount === currentVersion) {
+    return label
+  }
+
+  return `${label} · ${versionCount} versions`
+}
+
 export function getDocumentVersionsLabel(
   revision: number,
   versionCount: number,
 ): string {
-  return hasDocumentVersions(versionCount)
-    ? `${getDocumentVersionLabel(revision)} · ${versionCount} versions`
-    : getDocumentVersionLabel(revision)
+  return getVersionsLabel(revision, versionCount)
 }
 
+/**
+ * The tooltip on a version label of a row that stands for several versions.
+ */
 export function getDocumentVersionsTitle(versionCount: number): string {
-  return `${versionCount} versions. Shows the newest; the size counts all.`
+  return `Newest of ${versionCount} versions.`
 }
 
 /**

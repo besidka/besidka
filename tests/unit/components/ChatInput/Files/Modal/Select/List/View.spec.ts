@@ -320,6 +320,12 @@ describe('ChatInput/Files/Modal/Select/List/View', () => {
 
       expect(wrapper.get('[data-testid="files-version-badge"]').text())
         .toBe('v2')
+      const versionTooltip = wrapper.get('[data-testid="files-version-badge"]')
+        .element.parentElement
+
+      expect(versionTooltip?.classList.contains('tooltip')).toBe(true)
+      expect(versionTooltip?.classList.contains('tooltip-right')).toBe(true)
+      expect(versionTooltip?.getAttribute('data-tip')).toContain('versions')
       expect(wrapper.text()).toContain('3.0 MB')
       expect(wrapper.text()).not.toContain('2.0 KB')
     })
