@@ -53,6 +53,7 @@ import { readFileBesidkaTool } from '~~/server/utils/besidka-tools/tools/read-fi
 import { readProjectKnowledgeItemBesidkaTool } from '~~/server/utils/besidka-tools/tools/read-project-knowledge-item'
 import { renameFileBesidkaTool } from '~~/server/utils/besidka-tools/tools/rename-file'
 import { renameSkillBesidkaTool } from '~~/server/utils/besidka-tools/tools/rename-skill'
+import { importSkillBesidkaTool } from '~~/server/utils/besidka-tools/tools/import-skill'
 import { resetMemoryBesidkaTool } from '~~/server/utils/besidka-tools/tools/reset-memory'
 import { revokeArtifactSharesBesidkaTool } from '~~/server/utils/besidka-tools/tools/revoke-artifact-shares'
 import { revokeChatSharesBesidkaTool } from '~~/server/utils/besidka-tools/tools/revoke-chat-shares'
@@ -118,6 +119,7 @@ export const BESIDKA_TOOLS = {
   read_project_knowledge_item: readProjectKnowledgeItemBesidkaTool,
   rename_file: renameFileBesidkaTool,
   rename_skill: renameSkillBesidkaTool,
+  import_skill: importSkillBesidkaTool,
   reset_memory: resetMemoryBesidkaTool,
   revoke_artifact_shares: revokeArtifactSharesBesidkaTool,
   revoke_chat_shares: revokeChatSharesBesidkaTool,

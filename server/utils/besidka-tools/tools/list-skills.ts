@@ -47,11 +47,10 @@ export const listSkillsBesidkaTool = defineBesidkaTool({
     openWorldHint: false,
   },
   access: 'read',
-  chat: {
-    excluded: 'Skill management stays in the Besidka app and on the MCP '
-      + 'server: a skill is a persistent instruction source, so a chat '
-      + 'must not read or change the skills that steer it.',
-  },
+  chat: { expose: true, tier: 'read' },
+  chatDescription: 'List the user\'s skills and commands without their '
+    + 'text: id, name, description, on or off, status, version, pending '
+    + 'update and /command. Use nextCursor for the next page.',
   handler: async (input: ListSkillsInput, context) => {
     const result = await listMcpSkills(buildMcpSkillContext(context), input)
 

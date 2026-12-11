@@ -50,6 +50,10 @@ import {
 } from '~~/server/utils/skills/versions/errors'
 import { prepareSkillVersion } from '~~/server/utils/skills/versions/prepare'
 import {
+  createRacedCommandTakenError,
+  resolveSkillCommand,
+} from '~~/server/utils/skills/versions/settings'
+import {
   loadOwnedSkill,
   loadVersionFiles,
   loadVersionRow,
@@ -1020,5 +1024,95 @@ export async function renameSkillForMcpClient(input: {
     previousName: skill.name,
     version: saved.version,
     warnings,
+  }
+}
+
+export type McpSkillCommandResult
+  = | { changed: false, command: string | null }
+    | {
+      changed: true
+      command: string | null
+      previousCommand: string | null
+      switchedOff: boolean
+    }
+
+/**
+ * Sets, changes or removes the `/command` of a skill for a connected app,
+ * with the app's rules (pattern, reserved names, unique per account). A new
+ * command switches the skill off and sets `needs-review`, like a rename: an
+ * agent must not point a command the user types every day at a skill the
+ * user has not checked. Removing a command leaves the skill as it is.
+ */
+export async function setSkillCommandForMcpClient(input: {
+  db: DbClient
+  userId: number
+  skillId: string
+  command: string | null
+  beforeWrite?: () => Promise<void>
+  logger: LoggerLike
+}): Promise<McpSkillCommandResult> {
+  const { db, userId } = input
+  const skill = await loadOwnedSkill(db, userId, input.skillId)
+  const command = await resolveSkillCommand({
+    db,
+    userId,
+    command: input.command,
+    exceptSkillId: skill.id,
+  })
+
+  if (command === skill.slashName) {
+    return { changed: false, command }
+  }
+
+  await input.beforeWrite?.()
+
+  const switchOff = command !== null
+  const changes: Partial<typeof schema.skills.$inferInsert> = {
+    slashName: command,
+    ...(switchOff ? { enabled: false } : {}),
+    ...(switchOff && skill.status !== 'broken'
+      ? { status: 'needs-review' as const }
+      : {}),
+  }
+
+  try {
+    await db.update(schema.skills)
+      .set(changes)
+      .where(and(
+        eq(schema.skills.id, skill.id),
+        eq(schema.skills.userId, userId),
+      ))
+  } catch (exception) {
+    if (command !== null && findUniqueViolation(exception)?.includes('slash_name')) {
+      throw await createRacedCommandTakenError({
+        db,
+        userId,
+        command,
+        exceptSkillId: skill.id,
+      })
+    }
+
+    throw exception
+  }
+
+  input.logger.set({
+    attributes: {
+      skills: {
+        mcp: {
+          command: {
+            changed: true,
+            removed: command === null,
+            switchedOff: switchOff && skill.enabled,
+          },
+        },
+      },
+    },
+  })
+
+  return {
+    changed: true,
+    command,
+    previousCommand: skill.slashName,
+    switchedOff: switchOff && skill.enabled,
   }
 }

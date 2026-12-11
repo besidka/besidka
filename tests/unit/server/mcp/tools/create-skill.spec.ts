@@ -127,7 +127,7 @@ describe('create_skill tool', () => {
     expect(schema.safeParse({ files: [{ path: '', content: 'x' }] }).success).toBe(false)
     expect(schema.safeParse({ files: [{ path: 'SKILL.md', content: 'x' }], argumentHint: 'x'.repeat(101) }).success).toBe(false)
     expect(Object.keys(inputSchema).sort())
-      .toEqual(['argumentHint', 'files'])
+      .toEqual(['argumentHint', 'command', 'files'])
   })
 
   it('runs the domain function for the token user and logs ids only',

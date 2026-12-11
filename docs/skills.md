@@ -2725,6 +2725,41 @@ activation or run tool. Why: a skill is a persistent instruction source, and an
 injected agent must never switch one on. **Revisit when** a confirm-in-app
 pending state exists that an agent cannot complete.
 
+**Commands, imports and chats (BES-520, MCP 5.8.0, 2026-12-11).** Owner
+request: migrate skills from other apps (a Claude Desktop skill folder or
+`.skill` archive, a GitHub link) and adapt them, from a connected app or from a
+chat. This reverses three S-6 rules above, and keeps the one that matters (an
+agent never switches a skill on):
+
+- `create_skill` and `update_skill` take an optional `command` (string, or
+  `null` to remove). It goes through `resolveSkillCommand`, the app's rules
+  (pattern, reserved names, unique per account).
+  `setSkillCommandForMcpClient` (`server/utils/skills/versions/mcp.ts`) writes
+  it: a new command switches the skill off and sets `needs-review`, like a
+  rename (K15); removing one leaves the skill as it is. `update_skill` accepts
+  a command alone; `baseVersion` is required only with `changes`. On create
+  the command is checked first and set after the write, so a race loses only
+  the command (a warning), never the skill.
+- `import_skill { url, path? } | { archiveBase64 (≤ 1 MiB), fileName? }` with
+  `asUpdateOf?`, `name?`, `command?` runs the app pipeline
+  (`previewGithubImport` or `readSkillArchive` + `createSkillImportPreview`,
+  then `commitSkillImport`) with `connectedApp: { clientId }`: the skill is
+  created with `createdVia: 'mcp'`, `modelInvocable: false`, status
+  `needs-review`, or an update is a pending version with the skill switched
+  off. The license tick moves to the user's review (enable or accept already
+  ask for it); `restricted` is still refused. A repository with several skills
+  answers `{ imported: false, pick }`; a taken name answers 409 with the id to
+  send as `asUpdateOf`. A link needs `skills.import-url`. The write budget
+  (30 an hour) is spent before the GitHub fetch.
+- Chats (the built-in Besidka connector): `list_skills` and `get_skill` are
+  `read` tier; `create_skill`, `update_skill`, `rename_skill`, `import_skill`
+  and `delete_skills` are `ask-every-time`. `set_project_skills` stays out of
+  chats. The four write tools are in `GOOGLE_SPREADING_BESIDKA_TOOLS`, so a
+  send that holds Google data never offers them. With the default modes the
+  read and write tiers fill the 24 up-front slots, so the ask-every-time tier
+  loads from the tool index.
+- The Privacy Policy (Connected AI apps, Besidka's own tools) says so.
+
 ## 12. Never public
 
 Invariants, each with a spec:

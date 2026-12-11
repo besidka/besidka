@@ -7,6 +7,11 @@ import {
   updateMcpSkill,
 } from '~~/server/utils/mcp/private/skills'
 import { defineBesidkaTool } from '~~/server/utils/besidka-tools/define'
+import {
+  joinPhrases,
+  plainToken,
+  pluralize,
+} from '~~/server/utils/besidka-tools/summary'
 
 const pathSchema = z.string().min(1).max(400)
 
@@ -36,15 +41,25 @@ const inputSchema = {
     .number()
     .int()
     .min(1)
+    .optional()
     .describe('The current version number you read; a skill that changed '
-      + 'since is refused'),
+      + 'since is refused. Required with changes'),
   changes: z
     .array(changeSchema)
-    .min(1)
     .max(SKILL_SAVE_MAX_CHANGES)
+    .optional()
     .describe('Put (add or replace a file), delete or rename a file, in '
       + `order, at most ${SKILL_SAVE_MAX_CHANGES}, at most 400 KiB of file `
       + 'content in all'),
+  command: z
+    .string()
+    .max(80)
+    .nullable()
+    .optional()
+    .describe('The /command that runs the skill, such as review-pr (the '
+      + 'same rules as a skill name, unique among your skills). null removes '
+      + 'the command. A new command switches the skill off until the user '
+      + 'reviews it'),
 }
 
 type UpdateSkillInput = z.infer<z.ZodObject<typeof inputSchema>>
@@ -52,13 +67,16 @@ type UpdateSkillInput = z.infer<z.ZodObject<typeof inputSchema>>
 export const updateSkillBesidkaTool = defineBesidkaTool({
   name: 'update_skill',
   title: 'Update a skill',
-  description: 'Change the files of one of your skills. The changes are '
+  description: 'Change the files of one of your skills, its /command, or '
+    + 'both (send changes, command or both). File changes are '
     + 'saved as a pending version, the current version stays as it is, and '
     + 'the skill is switched off with status needs-review until the user '
     + 'accepts the update in Besidka. A pending update that was already '
     + 'waiting is replaced. SKILL.md cannot be deleted or renamed, LICENSE '
     + 'and NOTICE files are protected, and changing the name is refused: '
-    + 'use rename_skill. The skill is saved disabled. The user must review '
+    + 'use rename_skill. A new command also switches the skill off; '
+    + 'removing the command (null) does not. The skill is saved disabled. '
+    + 'The user must review '
     + 'and enable it in Besidka at the reviewUrl in the result, which also '
     + 'lists the findings of the scan and a summary of the changed files. '
     + 'At most 30 skill changes an hour. Requires signing in '
@@ -71,17 +89,35 @@ export const updateSkillBesidkaTool = defineBesidkaTool({
     openWorldHint: false,
   },
   access: 'write',
-  chat: {
-    excluded: 'Skill management stays in the Besidka app and on the MCP '
-      + 'server: a skill is a persistent instruction source, so a chat '
-      + 'must not write the skills that steer it.',
+  chat: { expose: true, tier: 'ask-every-time' },
+  chatDescription: 'Change the files of one of the user\'s skills (saved as '
+    + 'a pending version for the user to accept), its /command, or both. '
+    + 'Read the skill with get_skill first and send its version as '
+    + 'baseVersion with file changes.',
+  summarize: (input: UpdateSkillInput) => {
+    const parts: string[] = []
+
+    if (input.changes && input.changes.length > 0) {
+      parts.push(`change ${pluralize(input.changes.length, 'file')}`)
+    }
+
+    if (input.command === null) {
+      parts.push('remove its command')
+    } else if (input.command !== undefined) {
+      parts.push(`set its command to /${
+        plainToken(input.command.replace(/^\//, ''))
+      }`)
+    }
+
+    return `Update the skill ${plainToken(input.id)}: ${joinPhrases(parts)}`
   },
   handler: async (input: UpdateSkillInput, context) => {
     const result = await updateMcpSkill(buildMcpSkillContext(context), input)
 
     context.log({
       skill_id: result.id,
-      change_count: input.changes.length,
+      change_count: input.changes?.length ?? 0,
+      command_change: input.command !== undefined,
     })
 
     return result
