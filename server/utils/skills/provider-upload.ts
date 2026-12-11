@@ -33,6 +33,7 @@ export const PROVIDER_SKILL_REQUEST_TIMEOUT_MS = 10_000
 export const PROVIDER_SKILL_DELETE_MAX_ROUNDS = 5
 
 const SAFE_ID_PATTERN = /^(?!\.+$)[A-Za-z0-9_.-]{1,200}$/
+const ERROR_TYPE_PATTERN = /^[a-z_]{1,64}$/
 const NOT_FOUND_STATUS = 404
 const SKILL_MD_PATH = 'SKILL.md'
 const textDecoder = new TextDecoder()
@@ -84,11 +85,14 @@ export const uploadSkillWithAnthropic: SkillUploader = async (input) => {
   }
 }
 
-function buildDeleteHeaders(apiKey: string): Record<string, string> {
+function buildDeleteHeaders(
+  apiKey: string,
+  isBeta: boolean,
+): Record<string, string> {
   return {
     'x-api-key': apiKey,
     'anthropic-version': ANTHROPIC_API_VERSION,
-    'anthropic-beta': ANTHROPIC_SKILLS_BETA,
+    ...(isBeta ? { 'anthropic-beta': ANTHROPIC_SKILLS_BETA } : {}),
   }
 }
 
@@ -149,13 +153,64 @@ async function requestProvider(input: {
   method: 'GET' | 'DELETE'
   apiKey: string
   fetcher: typeof fetch
+  isBeta?: boolean
 }): Promise<Response> {
-  return await input.fetcher(input.url, {
+  const { fetcher } = input
+
+  return await fetcher(input.url, {
     method: input.method,
-    headers: buildDeleteHeaders(input.apiKey),
+    headers: buildDeleteHeaders(input.apiKey, input.isBeta !== false),
     redirect: 'manual',
     signal: AbortSignal.timeout(PROVIDER_SKILL_REQUEST_TIMEOUT_MS),
   })
+}
+
+type ProviderDeleteStep
+  = | 'skill-delete'
+    | 'versions-list'
+    | 'version-delete'
+    | 'beta-skill-delete'
+
+interface ProviderDeleteFailure {
+  step: ProviderDeleteStep
+  status: number
+  errorType: string | null
+}
+
+class ProviderDeleteStepError extends Error {
+  constructor(readonly failure: ProviderDeleteFailure) {
+    super(`${failure.step} answered ${failure.status}`)
+  }
+}
+
+/**
+ * The `error.type` of an Anthropic error body (such as
+ * `invalid_request_error`), never its message, which can name the skill.
+ */
+async function readProviderErrorType(
+  response: Response,
+): Promise<string | null> {
+  try {
+    const body = await response.json() as { error?: { type?: unknown } }
+    const type = body?.error?.type
+
+    return typeof type === 'string' && ERROR_TYPE_PATTERN.test(type)
+      ? type
+      : null
+  } catch {
+    return null
+  }
+}
+
+async function describeFailure(
+  step: ProviderDeleteStep,
+  response: Response,
+): Promise<ProviderDeleteFailure> {
+  return {
+    step,
+    status: response.status,
+    errorType: await readProviderErrorType(response),
+  }
 }
 
 async function listProviderVersions(input: {
@@ -177,9 +232,9 @@ async function listProviderVersions(input: {
   }
 
   if (!response.ok) {
-    await response.body?.cancel()
-
-    throw new TypeError(`Listing versions answered ${response.status}`)
+    throw new ProviderDeleteStepError(
+      await describeFailure('versions-list', response),
+    )
   }
 
   const body = await response.json() as { data?: unknown }
@@ -195,10 +250,77 @@ async function listProviderVersions(input: {
 }
 
 /**
- * Deletes one skill at Anthropic with the user's own key: every version
- * first, then the skill itself (the API refuses to delete a skill that still
- * has versions). Sequential, one request at a time. A 404 means it is gone
- * already. Never throws, and logs the outcome only, never the id or the key.
+ * The beta order (`skills-2025-10-02`): every version first, then the skill,
+ * because the beta refuses to delete a skill that still has versions.
+ */
+async function deleteProviderSkillVersionByVersion(input: {
+  providerSkillId: string
+  apiKey: string
+  fetcher: typeof fetch
+}): Promise<ProviderSkillDeleteOutcome> {
+  const skillUrl = `${ANTHROPIC_SKILLS_URL}/${encodeURIComponent(input.providerSkillId)}`
+
+  for (let round = 0; round < PROVIDER_SKILL_DELETE_MAX_ROUNDS; round += 1) {
+    const versions = await listProviderVersions(input)
+
+    if (versions === 'already-gone') {
+      return 'already-gone'
+    }
+
+    if (versions.length === 0) {
+      break
+    }
+
+    for (const version of versions) {
+      const response = await requestProvider({
+        url: `${skillUrl}/versions/${encodeURIComponent(version)}`,
+        method: 'DELETE',
+        apiKey: input.apiKey,
+        fetcher: input.fetcher,
+      })
+
+      if (!response.ok && response.status !== NOT_FOUND_STATUS) {
+        throw new ProviderDeleteStepError(
+          await describeFailure('version-delete', response),
+        )
+      }
+
+      await response.body?.cancel()
+    }
+  }
+
+  const response = await requestProvider({
+    url: skillUrl,
+    method: 'DELETE',
+    apiKey: input.apiKey,
+    fetcher: input.fetcher,
+  })
+
+  if (response.status === NOT_FOUND_STATUS) {
+    await response.body?.cancel()
+
+    return 'already-gone'
+  }
+
+  if (!response.ok) {
+    throw new ProviderDeleteStepError(
+      await describeFailure('beta-skill-delete', response),
+    )
+  }
+
+  await response.body?.cancel()
+
+  return 'deleted'
+}
+
+/**
+ * Deletes one skill at Anthropic with the user's own key (BES-583). The
+ * Skills API is out of beta, and without the beta header one
+ * `DELETE /v1/skills/{id}` removes the skill with all its versions. Only when
+ * that call is refused does it fall back to the beta order: every version,
+ * then the skill. Sequential, one request at a time. A 404 means it is gone
+ * already. Never throws, and logs the outcome with the failing step, status
+ * and error type only, never the id, the key or the provider's message.
  */
 export async function deleteProviderSkill(input: {
   providerSkillId: string
@@ -212,57 +334,61 @@ export async function deleteProviderSkill(input: {
     return 'failed'
   }
 
+  let directFailure: ProviderDeleteFailure | null = null
+
   try {
-    for (let round = 0; round < PROVIDER_SKILL_DELETE_MAX_ROUNDS; round += 1) {
-      const versions = await listProviderVersions({
-        providerSkillId: input.providerSkillId,
-        apiKey: input.apiKey,
-        fetcher,
-      })
-
-      if (versions === 'already-gone') {
-        return 'already-gone'
-      }
-
-      if (versions.length === 0) {
-        break
-      }
-
-      for (const version of versions) {
-        const response = await requestProvider({
-          url: `${ANTHROPIC_SKILLS_URL}/${encodeURIComponent(input.providerSkillId)}/versions/${encodeURIComponent(version)}`,
-          method: 'DELETE',
-          apiKey: input.apiKey,
-          fetcher,
-        })
-
-        await response.body?.cancel()
-
-        if (!response.ok && response.status !== NOT_FOUND_STATUS) {
-          return 'failed'
-        }
-      }
-    }
-
     const response = await requestProvider({
       url: `${ANTHROPIC_SKILLS_URL}/${encodeURIComponent(input.providerSkillId)}`,
       method: 'DELETE',
       apiKey: input.apiKey,
       fetcher,
+      isBeta: false,
     })
 
-    await response.body?.cancel()
-
     if (response.status === NOT_FOUND_STATUS) {
+      await response.body?.cancel()
+
       return 'already-gone'
     }
 
-    return response.ok ? 'deleted' : 'failed'
+    if (response.ok) {
+      await response.body?.cancel()
+
+      return 'deleted'
+    }
+
+    directFailure = await describeFailure('skill-delete', response)
+
+    const outcome = await deleteProviderSkillVersionByVersion({
+      providerSkillId: input.providerSkillId,
+      apiKey: input.apiKey,
+      fetcher,
+    })
+
+    input.logger.set({
+      attributes: {
+        skills: {
+          providerDelete: { outcome, fallback: true, direct: directFailure },
+        },
+      },
+    })
+
+    return outcome
   } catch (exception) {
     input.logger.set({
       attributes: {
         skills: {
-          providerDelete: exceptionSummary(exception),
+          providerDelete: exception instanceof ProviderDeleteStepError
+            ? {
+              outcome: 'failed',
+              ...exception.failure,
+              ...(directFailure ? { direct: directFailure } : {}),
+            }
+            : {
+              outcome: 'failed',
+              ...exceptionSummary(exception),
+              ...(directFailure ? { direct: directFailure } : {}),
+            },
         },
       },
     })

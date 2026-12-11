@@ -170,6 +170,50 @@ describe('resolveCodeExecutionGate', () => {
   )
 })
 
+describe('resolveContinuationFilesGate', () => {
+  const gate = { tools: ['code_execution'], active: true, filesActive: true }
+
+  it('keeps inputs and outputs on for a new send', async () => {
+    const { resolveContinuationFilesGate } = await loadSend()
+
+    expect(resolveContinuationFilesGate(gate as never, {
+      isResume: false,
+      isRunCodeResume: false,
+    })).toMatchObject({ filesActive: true, outputFilesActive: true })
+  })
+
+  it('saves the files of an approval continuation without uploading the inputs again', async () => {
+    const { resolveContinuationFilesGate } = await loadSend()
+
+    expect(resolveContinuationFilesGate(gate as never, {
+      isResume: true,
+      isRunCodeResume: false,
+    })).toMatchObject({ filesActive: false, outputFilesActive: true })
+  })
+
+  it('keeps both on for a Run code resume', async () => {
+    const { resolveContinuationFilesGate } = await loadSend()
+
+    expect(resolveContinuationFilesGate(gate as never, {
+      isResume: true,
+      isRunCodeResume: true,
+    })).toMatchObject({ filesActive: true, outputFilesActive: true })
+  })
+
+  it('saves nothing when Run code or its files are off', async () => {
+    const { resolveContinuationFilesGate } = await loadSend()
+
+    expect(resolveContinuationFilesGate(
+      { ...gate, active: false, filesActive: false } as never,
+      { isResume: true, isRunCodeResume: false },
+    )).toMatchObject({ outputFilesActive: false })
+    expect(resolveContinuationFilesGate(
+      { ...gate, filesActive: false } as never,
+      { isResume: false, isRunCodeResume: false },
+    )).toMatchObject({ outputFilesActive: false })
+  })
+})
+
 describe('buildCodeExecutionInstruction', () => {
   it('is the base instruction without attachments', async () => {
     const { CODE_EXECUTION_INSTRUCTION, buildCodeExecutionInstruction }
@@ -544,6 +588,7 @@ describe('startCodeExecutionSession', () => {
     })
 
     expect(session.uploadedFileIds).toEqual(['file_up'])
+    expect(session.outputFilesActive).toBe(true)
     expect(session.tracker.hasPending()).toBe(true)
 
     await session.tracker.cleanup()
@@ -592,10 +637,28 @@ describe('startCodeExecutionSession', () => {
       userId: 3,
       provider: 'google',
       filesActive: false,
+      outputFilesActive: true,
       newMessageParts: imageParts,
       logger,
       fetcher: fetcher as unknown as typeof fetch,
     })
+
+    expect(filesOff.outputFilesActive).toBe(true)
+
+    const callsBeforeContinuation = fetcher.mock.calls.length
+    const continuation = await startCodeExecutionSession({
+      userId: 3,
+      provider: 'anthropic',
+      filesActive: false,
+      outputFilesActive: true,
+      newMessageParts: imageParts,
+      logger,
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+
+    expect(continuation.userImageNames).toEqual(['photo.png'])
+    expect(continuation.uploadedFileIds).toEqual([])
+    expect(fetcher.mock.calls.length).toBe(callsBeforeContinuation)
 
     mocks.getOwnedFiles.mockResolvedValue(
       new Map([['key1.csv', { id: 'f1', storageKey: 'key1.csv', size: 4 }]]),

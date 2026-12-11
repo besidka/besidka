@@ -252,7 +252,6 @@ describe('provider upload', () => {
         .map(([url]) => String(url))
 
       expect(deleteUrls).toEqual([
-        'https://api.anthropic.com/v1/skills/skill_old/versions/1759178010',
         'https://api.anthropic.com/v1/skills/skill_old',
       ])
       expect(uploader).toHaveBeenCalledTimes(1)
@@ -418,11 +417,63 @@ describe('provider upload', () => {
   })
 
   describe('deleteProviderSkill', () => {
-    it('deletes every version before the skill, one request at a time', async () => {
+    it('deletes the skill with every version in one call, without the beta header', async () => {
+      const fetcher = vi.fn(async () => emptyResponse(200))
+
+      const outcome = await deleteProviderSkill({
+        providerSkillId: 'skill_01',
+        apiKey: API_KEY,
+        logger: mocks.logger,
+        fetcher: fetcher as unknown as typeof fetch,
+      })
+
+      expect(outcome).toBe('deleted')
+      expect(fetcher).toHaveBeenCalledTimes(1)
+
+      const [url, init] = fetcher.mock.calls[0] as unknown as [
+        string,
+        RequestInit,
+      ]
+
+      expect(url).toBe('https://api.anthropic.com/v1/skills/skill_01')
+      expect(init.method).toBe('DELETE')
+      expect(init.redirect).toBe('manual')
+      expect(init.headers).toMatchObject({ 'x-api-key': API_KEY })
+      expect(init.headers).not.toHaveProperty('anthropic-beta')
+    })
+
+    it('calls the fetcher unbound, as the Workers fetch requires', async () => {
+      const fetcher = vi.fn(function (this: unknown) {
+        if (this !== undefined && this !== globalThis) {
+          throw new TypeError('Illegal invocation')
+        }
+
+        return Promise.resolve(emptyResponse(200))
+      })
+
+      expect(await deleteProviderSkill({
+        providerSkillId: 'skill_01',
+        apiKey: API_KEY,
+        logger: mocks.logger,
+        fetcher: fetcher as unknown as typeof fetch,
+      })).toBe('deleted')
+    })
+
+    it('falls back to the beta order when the one-call delete is refused', async () => {
       const order: string[] = []
       let listed = 0
       const fetcher = vi.fn(async (url: FetchInput, init?: RequestInit) => {
-        order.push(`${init?.method} ${String(url).replace('https://api.anthropic.com/v1', '')}`)
+        const headers = init?.headers as Record<string, string>
+        const isBeta = headers['anthropic-beta'] === 'skills-2025-10-02'
+
+        order.push(`${init?.method} ${String(url).replace('https://api.anthropic.com/v1', '')}${isBeta ? '' : ' (current)'}`)
+
+        if (!isBeta) {
+          return jsonResponse({
+            type: 'error',
+            error: { type: 'invalid_request_error', message: 'skill_01' },
+          }, 400)
+        }
 
         if (init?.method === 'GET') {
           listed += 1
@@ -444,6 +495,7 @@ describe('provider upload', () => {
 
       expect(outcome).toBe('deleted')
       expect(order).toEqual([
+        'DELETE /skills/skill_01 (current)',
         'GET /skills/skill_01/versions?limit=100',
         'DELETE /skills/skill_01/versions/1',
         'DELETE /skills/skill_01/versions/2',
@@ -451,13 +503,44 @@ describe('provider upload', () => {
         'DELETE /skills/skill_01',
       ])
 
-      const init = fetcher.mock.calls[0]![1] as RequestInit
+      const logged = JSON.stringify(mocks.logger.set.mock.calls)
 
-      expect(init.redirect).toBe('manual')
-      expect(init.headers).toMatchObject({
-        'x-api-key': API_KEY,
-        'anthropic-beta': 'skills-2025-10-02',
+      expect(logged).toContain('"step":"skill-delete"')
+      expect(logged).toContain('"errorType":"invalid_request_error"')
+      expect(logged).not.toContain('skill_01')
+    })
+
+    it('logs the failing step and status, never the id or the key', async () => {
+      const fetcher = vi.fn(async (url: FetchInput, init?: RequestInit) => {
+        const headers = init?.headers as Record<string, string>
+
+        if (!headers['anthropic-beta']) {
+          return emptyResponse(400)
+        }
+
+        if (init?.method === 'GET') {
+          return jsonResponse({ data: [{ version: '1' }] })
+        }
+
+        return jsonResponse({
+          error: { type: 'api_error', message: 'skill_01 failed' },
+        }, 500)
       })
+
+      expect(await deleteProviderSkill({
+        providerSkillId: 'skill_01',
+        apiKey: API_KEY,
+        logger: mocks.logger,
+        fetcher: fetcher as unknown as typeof fetch,
+      })).toBe('failed')
+
+      const logged = JSON.stringify(mocks.logger.set.mock.calls)
+
+      expect(logged).toContain('"step":"version-delete"')
+      expect(logged).toContain('"status":500')
+      expect(logged).toContain('"errorType":"api_error"')
+      expect(logged).not.toContain('skill_01')
+      expect(logged).not.toContain(API_KEY)
     })
 
     it('reads a 404 as already gone', async () => {
@@ -506,6 +589,12 @@ describe('provider upload', () => {
       const urls: string[] = []
       const fetcher = vi.fn(async (url: FetchInput, init?: RequestInit) => {
         urls.push(`${init?.method} ${String(url)}`)
+
+        const headers = init?.headers as Record<string, string>
+
+        if (!headers['anthropic-beta']) {
+          return emptyResponse(400)
+        }
 
         if (init?.method === 'GET') {
           listed += 1
