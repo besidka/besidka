@@ -30,12 +30,12 @@ interface Call {
   body: string | null
 }
 
-function fakeDb(row: Record<string, unknown> | null) {
+function fakeDb(row: Record<string, unknown> | null, copies = 1) {
   const chain = {
     select: () => chain,
     from: () => chain,
     where: () => chain,
-    limit: async () => (row ? [row] : []),
+    limit: async () => (row ? Array.from({ length: copies }, () => row) : []),
   }
 
   return chain as unknown as ReturnType<typeof useDb>
@@ -103,6 +103,7 @@ const MISMATCH = {
 function createGoogle(options: {
   metadata?: Record<string, unknown>
   documents?: unknown[]
+  documentAnswer?: { status: number, body: unknown }
   batchAnswers?: Array<{ status: number, body: unknown }>
   uploadStatus?: number
 }) {
@@ -139,6 +140,10 @@ function createGoogle(options: {
       return json(answer.status, answer.body)
     }
 
+    if (options.documentAnswer) {
+      return json(options.documentAnswer.status, options.documentAnswer.body)
+    }
+
     return json(200, documents.length > 1 ? documents.shift() : documents[0])
   })
 
@@ -149,7 +154,7 @@ const logger = { set: vi.fn() }
 
 function baseInput(fetchImpl: ReturnType<typeof createGoogle>['fetchImpl']) {
   return {
-    db: fakeDb({ name: 'Plan.docx', externalId: DRIVE_ID }),
+    db: fakeDb({ id: FILE_ID, name: 'Plan.docx', externalId: DRIVE_ID }),
     kv: {} as never,
     userId: 7,
     fileId: FILE_ID,
@@ -315,6 +320,129 @@ describe('editGoogleDoc', () => {
 
     expect(result).toMatchObject({ status: 'failed', code: 'not_found' })
     expect(google.calls).toHaveLength(0)
+  })
+
+  it('accepts the Drive id of exactly one picked copy', async () => {
+    const google = createGoogle({
+      documents: [documentWith(['Hello world'], 'rev-1')],
+    })
+
+    const result = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      fileId: DRIVE_ID,
+      changes: [{ type: 'replace', find: 'world', replaceWith: 'there' }],
+    })
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      target: { fileId: FILE_ID, driveFileId: DRIVE_ID },
+    })
+  })
+
+  it('refuses a Drive id that two picked copies share', async () => {
+    const google = createGoogle({})
+
+    const result = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      db: fakeDb({ id: FILE_ID, name: 'Plan', externalId: DRIVE_ID }, 2),
+      fileId: DRIVE_ID,
+      changes: [{ type: 'delete', find: 'x' }],
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      code: 'not_found',
+      step: 'target',
+    })
+    expect(google.calls).toHaveLength(0)
+  })
+
+  it('names a disabled Docs API with the step and reason', async () => {
+    const google = createGoogle({
+      documentAnswer: {
+        status: 403,
+        body: {
+          error: {
+            code: 403,
+            status: 'PERMISSION_DENIED',
+            details: [{
+              '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+              'reason': 'SERVICE_DISABLED',
+            }],
+          },
+        },
+      },
+    })
+
+    const result = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      changes: [{ type: 'delete', find: 'x' }],
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      code: 'api_disabled',
+      step: 'docs_read',
+      httpStatus: 403,
+      reason: 'SERVICE_DISABLED',
+    })
+  })
+
+  it('tells a Drive edit refusal apart from a Google 403', async () => {
+    const google = createGoogle({
+      metadata: { ...OWN_DOC, capabilities: { canEdit: false } },
+    })
+
+    const refused = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      changes: [{ type: 'delete', find: 'x' }],
+    })
+
+    expect(refused).toMatchObject({
+      status: 'failed',
+      code: 'no_edit_access',
+      step: 'drive_check',
+    })
+    expect(refused).not.toHaveProperty('httpStatus')
+
+    const forbidden = createGoogle({
+      documentAnswer: {
+        status: 403,
+        body: { error: { code: 403, errors: [{ reason: 'forbidden' }] } },
+      },
+    })
+
+    const answered = await editGoogleDoc({
+      ...baseInput(forbidden.fetchImpl),
+      changes: [{ type: 'delete', find: 'x' }],
+    })
+
+    expect(answered).toMatchObject({
+      status: 'failed',
+      code: 'google_refused',
+      step: 'docs_read',
+      httpStatus: 403,
+      reason: 'forbidden',
+    })
+  })
+
+  it('marks a 5xx on the batch as a write failure', async () => {
+    const google = createGoogle({
+      documents: [documentWith(['Hello world'], 'rev-1')],
+      batchAnswers: [{ status: 503, body: { error: { code: 503 } } }],
+    })
+
+    const result = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      changes: [{ type: 'replace', find: 'world', replaceWith: 'there' }],
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      code: 'failed',
+      step: 'write',
+      httpStatus: 503,
+    })
   })
 
   it('asks to reconnect when the token is gone', async () => {

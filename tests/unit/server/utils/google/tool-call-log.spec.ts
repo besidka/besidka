@@ -16,6 +16,7 @@ import type {
 const ALL_OUTCOMES: GoogleToolCallOutcome[] = [
   'ok',
   'invalid_input',
+  'refused',
   'call_cap',
   'not_connected',
   'needs_reauth',
@@ -378,6 +379,44 @@ describe('googleToolPersistedErrorText', () => {
       tool: 'google__calendar_create_event',
       outcome: 'invalid_input',
     })).toContain('nothing was sent to Google.')
+  })
+
+  it('says why a Docs write was refused instead of may or may not', () => {
+    const text = googleToolPersistedErrorText({
+      tool: 'google__docs_edit',
+      outcome: 'refused',
+      code: 'api_disabled',
+      httpStatus: 403,
+      reason: 'SERVICE_DISABLED',
+    })
+
+    expect(text).toContain('Google Docs API is not turned on')
+    expect(text).not.toContain('may or may not')
+    expect(isGooglePersistedErrorText(text)).toBe(true)
+
+    for (const code of ['not_found', 'not_own_unshared', 'not_found_text']) {
+      const refusal = googleToolPersistedErrorText({
+        tool: 'google__docs_replace',
+        outcome: 'refused',
+        code,
+      })
+
+      expect(refusal).not.toContain('may or may not')
+      expect(refusal).not.toBe(GOOGLE_TOOL_GENERIC_ERROR_TEXT)
+    }
+  })
+
+  it('falls back to the generic sentence for a refusal with an unknown '
+    + 'code', () => {
+    expect(googleToolPersistedErrorText({
+      tool: 'google__docs_edit',
+      outcome: 'refused',
+      code: 'toString',
+    })).toBe(GOOGLE_TOOL_GENERIC_ERROR_TEXT)
+    expect(googleToolPersistedErrorText({
+      tool: 'google__docs_edit',
+      outcome: 'refused',
+    })).toBe(GOOGLE_TOOL_GENERIC_ERROR_TEXT)
   })
 
   it('falls back to the generic sentence for ok, error and no record', () => {

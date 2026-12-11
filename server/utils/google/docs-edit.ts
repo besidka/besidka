@@ -9,10 +9,9 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import { readReason } from '~~/server/utils/google/drive'
 import { isDecodableBesidkaId } from '~~/server/utils/google/drive-save'
 import { planDocsEdit } from '~~/server/utils/google/docs-edit-plan'
-import type {
-  DocsBatchRequest,
-  DocsPlanFailureCode,
-} from '~~/server/utils/google/docs-edit-plan'
+import type { DocsBatchRequest } from '~~/server/utils/google/docs-edit-plan'
+import { GOOGLE_DOCS_EDIT_FAILURE_MESSAGES } from '~~/server/utils/google/docs-edit-messages'
+import type { GoogleDocsEditFailureCode } from '~~/server/utils/google/docs-edit-messages'
 import {
   GOOGLE_RESPONSE_TOO_LARGE_MESSAGE,
   googleFetchJson,
@@ -41,53 +40,32 @@ export const GOOGLE_DOCS_DOCUMENT_MAX_BYTES = 2 * 1024 * 1024
 const GATE_REFUSED_STATUS = 404
 const REVISION_MISMATCH_TEXT = 'does not match the latest revision'
 
-export type GoogleDocsEditFailureCode
-  = | 'not_found'
-    | 'not_google_doc'
-    | 'not_own_unshared'
-    | 'no_edit_access'
-    | 'not_connected'
-    | 'reauthorize'
-    | 'too_large'
-    | 'changed'
-    | 'rate_limited'
-    | 'failed'
-    | 'not_found_text'
-    | Exclude<DocsPlanFailureCode, 'not_found'>
+/**
+ * Where a Docs call stopped: `write` is the batch or upload that changes
+ * the document, every other step comes before any change.
+ */
+export type GoogleDocsEditStep
+  = | 'target'
+    | 'token'
+    | 'drive_check'
+    | 'docs_read'
+    | 'plan'
+    | 'write'
 
-export const GOOGLE_DOCS_EDIT_FAILURE_MESSAGES: Readonly<
-  Record<GoogleDocsEditFailureCode, string>
-> = {
-  not_found: 'That file id is not a Google Doc the user picked from Google '
-    + 'Drive. Pass the file_id from google__drive_list_picked.',
-  not_google_doc: 'Only a Google Doc can be edited in place. For any other '
-    + 'file, make a corrected copy and save it with google__drive_save_file.',
-  not_own_unshared: 'Besidka edits only Google Docs the user owns that are '
-    + 'not shared with anyone and not on a shared drive. Tell the user, and '
-    + 'offer a corrected copy saved with google__drive_save_file instead.',
-  no_edit_access: 'The user cannot edit this Google Doc, so it cannot be '
-    + 'changed. Offer a corrected copy instead.',
-  not_connected: 'Google Drive is not connected. Ask the user to connect it '
-    + 'on the API Keys page, Google tab.',
-  reauthorize: 'Google access has expired. Ask the user to reconnect Google '
-    + 'Drive on the API Keys page, Google tab.',
-  too_large: 'This document is too large to edit in place. Offer a '
-    + 'corrected copy instead.',
-  changed: 'The document kept changing while Besidka was editing it, so '
-    + 'nothing was changed. Read it again and try once more.',
-  rate_limited: 'Google is limiting requests right now. Nothing was '
-    + 'changed. Try again in a minute.',
-  failed: 'Google Docs could not apply the change. Nothing was changed.',
-  not_found_text: 'A quoted text was not found in the document. Quote the '
-    + 'text exactly as it is now, inside one paragraph. Text inside a '
-    + 'pending suggestion, a smart chip or an image cannot be matched.',
-  ambiguous: 'A quoted text appears more than once. Quote a longer part '
-    + 'that appears only once, or set all to true for a replace.',
-  too_many_matches: 'A replace with all matches too many places. Narrow the '
-    + 'quoted text.',
-  overlap: 'Two changes touch the same text. Merge them into one change.',
-  unreadable: 'The document could not be read in a form Besidka can edit. '
-    + 'Nothing was changed.',
+export interface GoogleDocsFailure {
+  status: 'failed'
+  code: GoogleDocsEditFailureCode
+  message: string
+  step: GoogleDocsEditStep
+  changeIndex?: number
+  httpStatus?: number
+  reason?: string
+}
+
+interface GoogleAnswerFailure {
+  code: GoogleDocsEditFailureCode
+  httpStatus?: number
+  reason?: string
 }
 
 export interface GoogleDocsTarget {
@@ -113,32 +91,30 @@ export type GoogleDocsEditResult
     suggestions: number
     replanned: boolean
   }
-  | {
-    status: 'failed'
-    code: GoogleDocsEditFailureCode
-    message: string
-    changeIndex?: number
-  }
+  | GoogleDocsFailure
 
 export type GoogleDocsReplaceResult
   = | { status: 'ok', target: GoogleDocsTarget }
-    | {
-      status: 'failed'
-      code: GoogleDocsEditFailureCode
-      message: string
-    }
+    | GoogleDocsFailure
 
 function failed(
-  code: GoogleDocsEditFailureCode,
+  step: GoogleDocsEditStep,
+  failure: GoogleAnswerFailure | GoogleDocsEditFailureCode,
   changeIndex?: number,
-): Extract<GoogleDocsEditResult, { status: 'failed' }> {
+): GoogleDocsFailure {
+  const detail = typeof failure === 'string' ? { code: failure } : failure
   const prefix = changeIndex === undefined ? '' : `Change ${changeIndex + 1}: `
 
   return {
     status: 'failed',
-    code,
-    message: `${prefix}${GOOGLE_DOCS_EDIT_FAILURE_MESSAGES[code]}`,
+    code: detail.code,
+    message: `${prefix}${GOOGLE_DOCS_EDIT_FAILURE_MESSAGES[detail.code]}`,
+    step,
     ...(changeIndex === undefined ? {} : { changeIndex }),
+    ...(detail.httpStatus === undefined
+      ? {}
+      : { httpStatus: detail.httpStatus }),
+    ...(detail.reason ? { reason: detail.reason } : {}),
   }
 }
 
@@ -152,11 +128,7 @@ function fetchOptions(
   }
 }
 
-/**
- * The picked Google copy a Docs tool names, by its Besidka file id. The
- * Drive id always comes from this user's `files` row, never from the model.
- */
-export async function readPickedDocsTarget(
+async function readPickedByBesidkaId(
   db: DbClient,
   userId: number,
   fileId: string,
@@ -186,6 +158,55 @@ export async function readPickedDocsTarget(
   }
 
   return { fileId, driveFileId: row.externalId, name: row.name }
+}
+
+async function readPickedByDriveId(
+  db: DbClient,
+  userId: number,
+  driveFileId: string,
+): Promise<GoogleDocsTarget | null> {
+  if (!isDriveFileId(driveFileId)) {
+    return null
+  }
+
+  const rows = await db
+    .select({
+      id: schema.files.id,
+      name: schema.files.name,
+    })
+    .from(schema.files)
+    .where(and(
+      eq(schema.files.userId, userId),
+      eq(schema.files.externalSource, 'google'),
+      eq(schema.files.externalId, driveFileId),
+    ))
+    .limit(2)
+
+  if (rows.length !== 1 || !rows[0]) {
+    return null
+  }
+
+  return {
+    fileId: String(rows[0].id),
+    driveFileId,
+    name: rows[0].name,
+  }
+}
+
+/**
+ * The picked Google copy a Docs tool names. The model should pass the
+ * Besidka file id, but models often pass the Google Drive id they saw in a
+ * link, so a Drive id is accepted when exactly one of this user's picked
+ * Google rows holds it. Either way the Drive id that is called comes from
+ * the user's `files` row, never from the model alone.
+ */
+export async function readPickedDocsTarget(
+  db: DbClient,
+  userId: number,
+  fileId: string,
+): Promise<GoogleDocsTarget | null> {
+  return await readPickedByBesidkaId(db, userId, fileId)
+    ?? await readPickedByDriveId(db, userId, fileId)
 }
 
 async function readAccessToken(
@@ -228,31 +249,87 @@ async function readAccessToken(
   }
 }
 
+const API_DISABLED_REASONS: ReadonlySet<string> = new Set([
+  'accessNotConfigured',
+  'SERVICE_DISABLED',
+])
+
+const RATE_LIMIT_REASONS: ReadonlySet<string> = new Set([
+  'rateLimitExceeded',
+  'userRateLimitExceeded',
+  'RATE_LIMIT_EXCEEDED',
+])
+
+/**
+ * Google's machine reason for an error answer. Drive puts it in
+ * `error.errors[0].reason`; the Docs API answers in the newer form, with
+ * `google.rpc.ErrorInfo` in `error.details[].reason` (`SERVICE_DISABLED`
+ * when the API is off for the Cloud project) and the canonical code in
+ * `error.status`. Google's message text is never read.
+ */
+export function readGoogleErrorReason(
+  body: Record<string, unknown> | null,
+): string | null {
+  const error = body?.error
+
+  if (typeof error !== 'object' || error === null) {
+    return null
+  }
+
+  const details = (error as { details?: unknown }).details
+
+  if (Array.isArray(details)) {
+    for (const detail of details) {
+      const reason = (detail as { reason?: unknown } | null)?.reason
+
+      if (typeof reason === 'string' && reason) {
+        return reason
+      }
+    }
+  }
+
+  const legacyReason = readReason(body)
+
+  if (legacyReason) {
+    return legacyReason
+  }
+
+  const status = (error as { status?: unknown }).status
+
+  return typeof status === 'string' && status ? status : null
+}
+
 function classifyFailure(
   status: number,
-  reason: string | null,
-): GoogleDocsEditFailureCode {
+  body: Record<string, unknown> | null,
+): GoogleAnswerFailure {
+  const reason = readGoogleErrorReason(body)
+  const detail = {
+    httpStatus: status,
+    ...(reason ? { reason } : {}),
+  }
+
   if (status === 401) {
-    return 'reauthorize'
+    return { code: 'reauthorize', ...detail }
   }
 
   if (status === 404) {
-    return 'not_found'
+    return { code: 'not_found', ...detail }
   }
 
-  if (
-    status === 429
-    || reason === 'rateLimitExceeded'
-    || reason === 'userRateLimitExceeded'
-  ) {
-    return 'rate_limited'
+  if (status === 429 || (reason !== null && RATE_LIMIT_REASONS.has(reason))) {
+    return { code: 'rate_limited', ...detail }
+  }
+
+  if (status === 403 && reason !== null && API_DISABLED_REASONS.has(reason)) {
+    return { code: 'api_disabled', ...detail }
   }
 
   if (status === 403) {
-    return 'no_edit_access'
+    return { code: 'google_refused', ...detail }
   }
 
-  return 'failed'
+  return { code: 'failed', ...detail }
 }
 
 /**
@@ -265,7 +342,7 @@ async function checkDocsTarget(
   input: GoogleDocsCallInput,
   target: GoogleDocsTarget,
   accessToken: string,
-): Promise<GoogleDocsEditFailureCode | null> {
+): Promise<GoogleAnswerFailure | GoogleDocsEditFailureCode | null> {
   const url = `${DRIVE_FILES_URL}/${target.driveFileId}`
     + `?supportsAllDrives=true&fields=${encodeURIComponent(TARGET_FIELDS)}`
   const response = await googleFetchJson(
@@ -275,7 +352,7 @@ async function checkDocsTarget(
   )
 
   if (!response.ok || !response.body) {
-    return classifyFailure(response.status, readReason(response.body))
+    return classifyFailure(response.status, response.body)
   }
 
   const body = response.body
@@ -311,7 +388,7 @@ async function readDocsDocument(
   accessToken: string,
 ): Promise<
   | { ok: true, value: DocsDocument }
-  | { ok: false, code: GoogleDocsEditFailureCode }
+  | { ok: false, failure: GoogleAnswerFailure }
 > {
   const url = `${DOCS_DOCUMENTS_URL}/${target.driveFileId}`
     + '?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE'
@@ -328,7 +405,7 @@ async function readDocsDocument(
     const message = exception instanceof Error ? exception.message : ''
 
     if (message === GOOGLE_RESPONSE_TOO_LARGE_MESSAGE) {
-      return { ok: false, code: 'too_large' }
+      return { ok: false, failure: { code: 'too_large' } }
     }
 
     throw exception
@@ -337,14 +414,14 @@ async function readDocsDocument(
   if (!response.ok || !response.body) {
     return {
       ok: false,
-      code: classifyFailure(response.status, readReason(response.body)),
+      failure: classifyFailure(response.status, response.body),
     }
   }
 
   const revisionId = response.body.revisionId
 
   if (typeof revisionId !== 'string' || !revisionId) {
-    return { ok: false, code: 'unreadable' }
+    return { ok: false, failure: { code: 'unreadable' } }
   }
 
   return { ok: true, value: { document: response.body, revisionId } }
@@ -373,7 +450,7 @@ async function sendBatchUpdate(
   accessToken: string,
   requests: DocsBatchRequest[],
   revisionId: string,
-): Promise<'ok' | 'revision_moved' | GoogleDocsEditFailureCode> {
+): Promise<'ok' | 'revision_moved' | GoogleAnswerFailure> {
   const body = JSON.stringify({
     requests,
     writeControl: { requiredRevisionId: revisionId, writeMode: 'SUGGEST' },
@@ -399,16 +476,7 @@ async function sendBatchUpdate(
     return 'revision_moved'
   }
 
-  input.logger.set({
-    attributes: {
-      googleDocsEdit: {
-        batchStatus: response.status,
-        batchReason: readReason(response.body),
-      },
-    },
-  })
-
-  return classifyFailure(response.status, readReason(response.body))
+  return classifyFailure(response.status, response.body)
 }
 
 /**
@@ -430,32 +498,33 @@ export async function editGoogleDoc(
   )
 
   if (!target) {
-    return failed('not_found')
+    return failed('target', 'not_found')
   }
 
   const token = await readAccessToken(input)
 
   if (!token.ok) {
-    return failed(token.code)
+    return failed('token', token.code)
   }
 
   const refusal = await checkDocsTarget(input, target, token.accessToken)
 
   if (refusal) {
-    return failed(refusal)
+    return failed('drive_check', refusal)
   }
 
   for (const attempt of [0, 1]) {
     const read = await readDocsDocument(input, target, token.accessToken)
 
     if (!read.ok) {
-      return failed(read.code)
+      return failed('docs_read', read.failure)
     }
 
     const plan = planDocsEdit(read.value.document, input.changes)
 
     if (!plan.ok) {
       return failed(
+        'plan',
         plan.code === 'not_found' ? 'not_found_text' : plan.code,
         plan.changeIndex ?? undefined,
       )
@@ -479,11 +548,11 @@ export async function editGoogleDoc(
     }
 
     if (sent !== 'revision_moved') {
-      return failed(sent)
+      return failed('write', sent)
     }
   }
 
-  return failed('changed')
+  return failed('write', 'changed')
 }
 
 /**
@@ -504,19 +573,19 @@ export async function replaceGoogleDocContent(
   )
 
   if (!target) {
-    return failed('not_found')
+    return failed('target', 'not_found')
   }
 
   const token = await readAccessToken(input)
 
   if (!token.ok) {
-    return failed(token.code)
+    return failed('token', token.code)
   }
 
   const refusal = await checkDocsTarget(input, target, token.accessToken)
 
   if (refusal) {
-    return failed(refusal)
+    return failed('drive_check', refusal)
   }
 
   const response = await googleFetchJson(
@@ -534,18 +603,7 @@ export async function replaceGoogleDocContent(
   )
 
   if (!response.ok) {
-    const reason = readReason(response.body)
-
-    input.logger.set({
-      attributes: {
-        googleDocsEdit: {
-          replaceStatus: response.status,
-          replaceReason: reason,
-        },
-      },
-    })
-
-    return failed(classifyFailure(response.status, reason))
+    return failed('write', classifyFailure(response.status, response.body))
   }
 
   return { status: 'ok', target }

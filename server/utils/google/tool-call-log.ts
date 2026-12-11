@@ -1,10 +1,12 @@
 import type { ToolSet } from 'ai'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { findGoogleCatalogTool } from '#shared/utils/google-tool-catalog'
+import { GOOGLE_DOCS_EDIT_FAILURE_MESSAGES } from '~~/server/utils/google/docs-edit-messages'
 
 export type GoogleToolCallOutcome
   = | 'ok'
     | 'invalid_input'
+    | 'refused'
     | 'call_cap'
     | 'not_connected'
     | 'needs_reauth'
@@ -52,6 +54,9 @@ const LOGGED_REASONS: ReadonlySet<string> = new Set([
   'insufficientPermissions',
   'accessNotConfigured',
   'SERVICE_DISABLED',
+  'ACCESS_TOKEN_SCOPE_INSUFFICIENT',
+  'PERMISSION_DENIED',
+  'insufficientFilePermissions',
   'rateLimitExceeded',
   'userRateLimitExceeded',
   'quotaExceeded',
@@ -116,6 +121,23 @@ const FIXED_ERROR_TEXT: Readonly<
   unreachable: `${ERROR_TEXT_PREFIX}Google could not be reached.`,
 }
 
+/**
+ * The sentences of a definite refusal (outcome `refused`): the call was
+ * stopped before anything changed, or Google refused it, and the code says
+ * why. Each is fixed text keyed by Besidka's own code.
+ */
+const REFUSAL_TEXT: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(GOOGLE_DOCS_EDIT_FAILURE_MESSAGES).map(([code, text]) => {
+    return [code, `${ERROR_TEXT_PREFIX}${text}`]
+  }),
+)
+
+function refusalText(code: string | undefined): string {
+  return (code !== undefined && Object.hasOwn(REFUSAL_TEXT, code)
+    ? REFUSAL_TEXT[code]
+    : undefined) ?? GOOGLE_TOOL_GENERIC_ERROR_TEXT
+}
+
 function httpErrorText(httpStatus: number | undefined): string {
   return httpStatus !== undefined && NAMED_HTTP_STATUSES.includes(httpStatus)
     ? `${ERROR_TEXT_PREFIX}Google answered ${httpStatus}.`
@@ -127,6 +149,7 @@ const PERSISTED_ERROR_TEXTS: ReadonlySet<string> = new Set([
   GENERIC_HTTP_TEXT,
   UNCONFIRMED_WRITE_TEXT,
   ...Object.values(FIXED_ERROR_TEXT),
+  ...Object.values(REFUSAL_TEXT),
   ...NAMED_HTTP_STATUSES.map(status => httpErrorText(status)),
 ])
 
@@ -198,6 +221,10 @@ export function googleToolPersistedErrorText(
 
   if (record.outcome === 'http_error') {
     return httpErrorText(record.httpStatus)
+  }
+
+  if (record.outcome === 'refused') {
+    return refusalText(record.code)
   }
 
   return FIXED_ERROR_TEXT[record.outcome] ?? GOOGLE_TOOL_GENERIC_ERROR_TEXT
