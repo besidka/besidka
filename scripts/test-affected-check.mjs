@@ -6028,7 +6028,7 @@ export function getAffectedTests(changedFiles) {
       tests: mcpGoogleConnectionTests,
     },
     {
-      pattern: /^server\/(mcp\/tools\/(list|get|create|update|rename|delete|import)-skills?|utils\/(besidka-tools\/tools\/(list|get|create|update|rename|delete|import)-skills?|mcp\/private\/(skills|skill-context)|skills\/(versions\/(mcp|settings|save|write|statements|route)|import\/(commit|preview|github-preview|zip))))\.ts$/,
+      pattern: /^server\/(mcp\/tools\/(list|get|create|update|rename|delete|import)-skills?|utils\/(besidka-tools\/tools\/(list|get|create|update|rename|delete|import)-skills?|mcp\/private\/(skills|skill-context)|skills\/(versions\/(mcp|settings|save|write|statements|route)|import\/(commit|preview|github-preview|zip|rate-limit))))\.ts$/,
       tests: mcpSkillTests,
     },
     {

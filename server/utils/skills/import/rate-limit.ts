@@ -200,3 +200,83 @@ export async function enforceSkillScreenRateLimit(
     exceededWhy: `At most ${SKILL_SCREENS_PER_HOUR} skill checks are allowed per hour`,
   })
 }
+
+/**
+ * The same ten imports an hour (and the same burst limiter) for a caller
+ * with no request to set headers on: an import through a connected app or
+ * Besidka's own tools in a chat. It shares the app's counter, so imports
+ * from the app, MCP and chats are counted together, and it fails closed.
+ */
+export async function enforceSkillImportLimitForTool(input: {
+  kv: Parameters<typeof createAuthRateLimitStorage>[0]
+  userId: number
+  logger: { set: (fields: Record<string, unknown>) => void }
+}): Promise<void> {
+  const limiter = env.SKILLS_RATE_LIMITER as RateLimitBinding | undefined
+
+  if (limiter) {
+    let success = true
+
+    try {
+      success = (await limiter.limit({
+        key: `skills-import:${input.userId}`,
+      })).success
+    } catch (exception) {
+      input.logger.set({
+        attributes: {
+          skills: {
+            burstLimit: 'limiter-error',
+            burstLimitError: exceptionMessage(exception),
+          },
+        },
+      })
+    }
+
+    if (!success) {
+      throw createError({
+        status: 429,
+        message: 'Too many skill imports in a short time. Wait a minute and '
+          + 'try again.',
+      })
+    }
+  }
+
+  let result: { allowed: boolean, retryAfter: number | null }
+
+  try {
+    result = await createAuthRateLimitStorage(
+      input.kv,
+      RATE_LIMIT_KEY_PREFIX,
+    ).consume(String(input.userId), {
+      window: RATE_LIMIT_WINDOW_SECONDS,
+      max: SKILL_IMPORTS_PER_HOUR,
+    })
+  } catch (exception) {
+    input.logger.set({
+      attributes: {
+        skills: {
+          rateLimit: {
+            failedClosed: true,
+            error: exceptionMessage(exception),
+          },
+        },
+      },
+    })
+
+    throw createError({
+      status: 429,
+      message: 'The import limit could not be checked. Wait a minute and '
+        + 'try again.',
+    })
+  }
+
+  if (!result.allowed) {
+    const minutes = Math.max(1, Math.ceil((result.retryAfter ?? 60) / 60))
+
+    throw createError({
+      status: 429,
+      message: `At most ${SKILL_IMPORTS_PER_HOUR} skills can be imported per `
+        + `hour. Wait ${minutes} min and try again.`,
+    })
+  }
+}

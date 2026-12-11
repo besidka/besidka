@@ -186,3 +186,21 @@ describe('import_skill tool', () => {
     expect(mocks.domain).not.toHaveBeenCalled()
   })
 })
+
+describe('import_skill in a chat', () => {
+  it('refuses an archive and never runs the import', async () => {
+    const { importSkillBesidkaTool } = await import(
+      '~~/server/utils/besidka-tools/tools/import-skill'
+    )
+    mocks.domain.mockReset()
+
+    await expect(importSkillBesidkaTool.handler({
+      archiveBase64: 'UEsDBA==',
+      fileName: 'review-pr.zip',
+    } as never, {
+      currentChatSlug: 'chat-1',
+      log: () => undefined,
+    } as never)).rejects.toMatchObject({ status: 400 })
+    expect(mocks.domain).not.toHaveBeenCalled()
+  })
+})

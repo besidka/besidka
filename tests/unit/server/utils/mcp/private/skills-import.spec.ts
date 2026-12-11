@@ -300,11 +300,33 @@ describe('MCP skill import and commands', () => {
       })
 
       expect(result.imported).toBe(false)
+      expect([...kv.values.keys()].some((key) => {
+        return key.startsWith('mcp:rate-limit:skill-writes')
+      })).toBe(false)
+      expect([...kv.values.keys()].some((key) => {
+        return key.startsWith('skills-import-rate-limit')
+      })).toBe(true)
       expect(mocks.previewGithubImport).toHaveBeenCalledWith(
         expect.objectContaining({
           body: { url: 'https://github.com/a/b', path: undefined },
         }),
       )
+    })
+  })
+
+  describe('import limit', () => {
+    it('shares the app\'s hourly import limit', async () => {
+      kv.values.set(
+        `skills-import-rate-limit:${userId}`,
+        JSON.stringify({ count: 10, lastRequest: Date.now() }),
+      )
+
+      const failure = await failureOf(importMcpSkill(context(), {
+        archiveBase64: toBase64(validSkillArchive()),
+        fileName: 'review-pr.zip',
+      }))
+
+      expect(failure.status).toBe(429)
     })
   })
 

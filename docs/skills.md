@@ -1484,11 +1484,13 @@ client or the server trims it, lowercases it and drops one leading `/`
 (`formatSkillCommandTakenMessage`), checked before the write
 (`resolveSkillCommand`) and again when the index refuses a raced write
 (`createRacedCommandTakenError` reads the winner's name, or says "another
-skill"). Only two paths can set a command: create (`POST /api/v1/skills`,
-blank or template) and the skill's settings (`PATCH /api/v1/skills/[id]`). An
-import (archive, pasted text, GitHub link), every MCP tool (`create_skill`,
-`update_skill`, `rename_skill`), a restore and a rename write no command or
-leave it as it is, so they cannot make a duplicate. The Command field in the
+skill"). In the app, two paths can set a command: create (`POST
+/api/v1/skills`, blank or template) and the skill's settings (`PATCH
+/api/v1/skills/[id]`); an import in the app, a restore and a rename leave it as
+it is. Since MCP 5.8.0 (BES-520) the MCP and chat tools `create_skill`,
+`update_skill` and `import_skill` can set one too, through the same
+`resolveSkillCommand` check and the same unique index, so they cannot make a
+duplicate either; a new command switches the skill off (section 11). The Command field in the
 create dialog and in Settings checks the user's other commands from the
 loaded library list (`useUsedSkillCommands`) and shows the same sentence
 inline before Save; a server answer of `command-taken` is shown on the field

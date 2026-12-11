@@ -1,3 +1,4 @@
+import { createError } from 'evlog'
 import { z } from 'zod'
 import {
   SKILL_MCP_ARCHIVE_MAX_BYTES,
@@ -105,7 +106,8 @@ export const importSkillBesidkaTool = defineBesidkaTool({
   chatDescription: 'Import a skill into the user\'s account from a github.com '
     + 'link, with an optional /command. A link with several skills answers '
     + 'with a pick list: call again with the chosen path. It is saved '
-    + 'switched off until the user reviews and enables it.',
+    + 'switched off until the user reviews and enables it. A chat cannot '
+    + 'send an archive.',
   summarize: (input: ImportSkillInput) => {
     const target = input.asUpdateOf
       ? ` as an update of the skill ${plainToken(input.asUpdateOf)}`
@@ -118,6 +120,17 @@ export const importSkillBesidkaTool = defineBesidkaTool({
       + `${command}, saved switched off for your review`
   },
   handler: async (input: ImportSkillInput, context) => {
+    if (
+      context.currentChatSlug !== undefined
+      && input.archiveBase64 !== undefined
+    ) {
+      throw createError({
+        status: 400,
+        message: 'A chat can import a skill only from a github.com link. '
+          + 'Ask the user to upload the archive on the Skills page.',
+      })
+    }
+
     const result = await importMcpSkill(buildMcpSkillContext(context), input)
 
     context.log({

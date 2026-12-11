@@ -38,6 +38,11 @@ import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
 import { commitSkillImport } from '~~/server/utils/skills/import/commit'
 import { previewGithubImport } from '~~/server/utils/skills/import/github-preview'
 import { createSkillImportPreview } from '~~/server/utils/skills/import/preview'
+import { enforceSkillImportLimitForTool } from '~~/server/utils/skills/import/rate-limit'
+import type {
+  SkillStageBucket,
+  SkillStageKv,
+} from '~~/server/utils/skills/import/stage'
 import {
   createSkillSourceVersion,
   readSkillArchive,
@@ -96,8 +101,8 @@ export type McpSkillKind = 'skill' | 'command'
 
 export interface McpSkillContext {
   db: DbClient
-  kv: FeatureKv
-  bucket: SkillWriteBucket
+  kv: FeatureKv & SkillStageKv
+  bucket: SkillWriteBucket & SkillStageBucket
   userId: number
   clientId: string
   logger: LoggerLike
@@ -805,8 +810,8 @@ async function previewMcpImport(
   if (input.url !== undefined) {
     return await previewGithubImport({
       db: context.db,
-      kv: context.kv as never,
-      bucket: context.bucket as never,
+      kv: context.kv,
+      bucket: context.bucket,
       userId: context.userId,
       body: { url: input.url, path: input.path },
       logger: context.logger,
@@ -818,8 +823,8 @@ async function previewMcpImport(
 
   return await createSkillImportPreview({
     db: context.db,
-    kv: context.kv as never,
-    bucket: context.bucket as never,
+    kv: context.kv,
+    bucket: context.bucket,
     userId: context.userId,
     source: 'zip',
     sourceVersion: await createSkillSourceVersion(bytes),
@@ -904,7 +909,11 @@ export async function importMcpSkill(
   const command = normalizeCommandInput(input.command)
 
   await assertCommandAvailable(context, command, input.asUpdateOf)
-  await enforceMcpSkillWriteLimit(context)
+  await enforceSkillImportLimitForTool({
+    kv: context.kv as never,
+    userId: context.userId,
+    logger: context.logger,
+  })
 
   const preview = await readable(async () => {
     return await previewMcpImport(context, input)
@@ -923,13 +932,15 @@ export async function importMcpSkill(
     }
   }
 
+  await enforceMcpSkillWriteLimit(context)
+
   let committed: Awaited<ReturnType<typeof commitSkillImport>>
 
   try {
     committed = await commitSkillImport({
       db: context.db,
-      bucket: context.bucket as never,
-      kv: context.kv as never,
+      bucket: context.bucket,
+      kv: context.kv,
       userId: context.userId,
       stageId: preview.stageId,
       name: input.name,
