@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { streamText } from 'ai'
 import { OFFICE_MEDIA_TYPES } from '#shared/utils/office-files'
 
@@ -268,6 +268,10 @@ function getModelMessageParts(): Array<Record<string, any>> {
 
 describe('Office attachments in the chat route', () => {
   let storedObjects: Map<string, string | Uint8Array>
+
+  beforeAll(async () => {
+    await import('../../../server/api/v1/chats/[slug]/index.post')
+  }, 60_000)
 
   beforeEach(async () => {
     vi.resetModules()
