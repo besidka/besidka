@@ -133,7 +133,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' BES-557 (2026-12-09): the quoted question becomes Was skipping the search right? (thumbs up means no search was needed) in both places; same data, purpose and basis. Owner approved this exact text in chat on 2026-12-09, no notice.',
   },
   'terms-of-use': {
-    hash: '1e9482044f59f20a182c23a3bd7718fcb74cb8b4b11949b325e67a07417ff2cb',
+    hash: 'ac103c9d0b22bd43061ac23eb1bbbd248a7baea03307da5fb1b2f8e7deb8ca33',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Contact: support@besidka.com for help with the app, with a link '
@@ -191,7 +191,8 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + '(your action, the link is your link, the model can be wrong) is '
       + 'described by the last bullet of 2026-12-google-connectors-skills; '
       + 'the built-in commands bullet (estimates only) is minor.'
-      + ' RELEASE TEXT SYNC (2026-11-30): the sentence saying the Google features reach accounts step by step, and the own client later, is replaced by \'You switch them on in Labs\', and \'Artifacts are an experimental feature, and at first only accounts I invite can publish them\' becomes \'At first, only accounts I invite can publish them\'. No obligation changed; judged minor.',
+      + ' RELEASE TEXT SYNC (2026-11-30): the sentence saying the Google features reach accounts step by step, and the own client later, is replaced by \'You switch them on in Labs\', and \'Artifacts are an experimental feature, and at first only accounts I invite can publish them\' becomes \'At first, only accounts I invite can publish them\'. No obligation changed; judged minor.'
+      + ' BES-577 (2026-12-11): the AI-mark bullet adds that an image Run code makes from the user\'s own image is labeled as edited with AI. Owner approved this exact sentence in chat on 2026-12-11 as minor: no notice, no LEGAL_NOTICES entry and no consent version bump.',
   },
   'cookie-policy': {
     hash: '33fa6f3d64c993f163861f1dfbb99eed15dba37b8d7e0888b1993d88094a81fa',
