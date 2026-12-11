@@ -4421,7 +4421,7 @@ export default defineEventHandler(async (event) => {
             rates: resolveCodeExecutionRatesFromConfig(),
             isGoogleDerived: isGoogleDerivedSend,
             ...(runCodeSaveBridge ? { saveBridge: runCodeSaveBridge } : {}),
-            editedFromUserImages: codeExecutionSession.receivedUserImages,
+            userImageNames: codeExecutionSession.userImageNames,
             logger: aiLogger,
           })
           : undefined

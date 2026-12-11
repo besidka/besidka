@@ -323,20 +323,24 @@ but cannot be stamped is stored unchanged and counted as
 file with `originProvider` and `originModel`, so it carries the AI badge, and
 its URL is marked generated.
 
-When the sandbox got one of the user's own images in that send
-(`CodeExecutionSession.receivedUserImages`: an image uploaded to the
-Anthropic or OpenAI container, or an image part of the new message on
-Gemini), the images it saves are marked as edited, not generated (BES-577,
-owner decision of 2026-12-11). The IPTC tag says
-`compositeWithTrainedAlgorithmicMedia`, the URL gets `edited=1` next to
-`generated=1`, and the chat card and the full-size view say "Edited with AI"
-instead of "AI-generated" (`getAiImageBadge`). Branch and share URL rewrites
-keep the flag. Documents and other files keep the plain generated mark. The
-rule is per send, not per file: a send that got one photo marks every image
-it saves as edited, because Besidka cannot tell which output came from
-which input. Earlier chat files a model asked for with `request_run_code`
-(BES-560) count too: they are uploaded with the new message's files, so an
-earlier photo sets the flag the same way.
+An image Run code saves is marked as edited, not generated, when the run
+that made it read one of the user's own images (BES-577, owner decision of
+2026-12-11). The session keeps the names of the user's images it uploaded to
+the Anthropic or OpenAI container (`CodeExecutionSession.userImageNames`,
+the new message's files and the earlier chat files a model asked for with
+`request_run_code`). The stream checks the code of each run
+(`codeNamesUserImage`): when it names one of those files (lower-case name
+without extension), the files of that run are edited. Anthropic results are
+tied to their run; OpenAI citations are tied to the step, so an OpenAI file
+is edited when any run of its step named a user image. A run that opens the
+photos without naming them (a glob or a directory listing) is not matched
+and keeps the AI-generated mark, the safer side. Gemini saves no files. An
+edited image gets `compositeWithTrainedAlgorithmicMedia` in the IPTC tag and
+`edited=1` next to `generated=1` in its URL, and the chat card, the
+full-size view and the context panel say "Edited with AI" instead of
+"AI-generated" (`getAiImageBadge`). Branch and share URL rewrites keep the
+flag. Documents and other files keep the plain generated mark. The Terms say
+so in the AI-mark bullet.
 
 A PDF or Office file from Run code is a plain `file` part with no
 `documents` row. Its card in the reply opens a preview in the side panel

@@ -124,10 +124,11 @@ export interface CodeExecutionSession {
   uploadedFileIds: string[]
   uploadedFileNames: string[]
   /**
-   * The sandbox got at least one of the user's images, so the images it
-   * saves are marked as edited with AI, not generated (BES-577).
+   * Names of the user's images uploaded to the sandbox (BES-577): an image
+   * saved by a run whose code reads one of them is marked as edited with
+   * AI, not generated.
    */
-  receivedUserImages: boolean
+  userImageNames: string[]
 }
 
 interface MessagePartLike {
@@ -440,20 +441,10 @@ export async function startCodeExecutionSession(input: {
     tracker,
     uploadedFileIds: [],
     uploadedFileNames: [],
-    receivedUserImages: false,
+    userImageNames: [],
   }
 
-  if (!input.filesActive) {
-    return session
-  }
-
-  if (input.provider === 'google') {
-    session.receivedUserImages = input.newMessageParts.some((part) => {
-      return part.type === 'file'
-        && typeof part.mediaType === 'string'
-        && part.mediaType.startsWith('image/')
-    })
-
+  if (!input.filesActive || input.provider === 'google') {
     return session
   }
 
@@ -477,9 +468,11 @@ export async function startCodeExecutionSession(input: {
 
     session.uploadedFileIds = uploaded.map(file => file.fileId)
     session.uploadedFileNames = uploaded.map(file => file.name)
-    session.receivedUserImages = uploaded.some((file) => {
-      return file.mediaType.startsWith('image/')
-    })
+    session.userImageNames = uploaded
+      .filter((file) => {
+        return file.mediaType.startsWith('image/')
+      })
+      .map(file => file.name)
   } catch (exception) {
     await tracker.cleanup()
     throw exception

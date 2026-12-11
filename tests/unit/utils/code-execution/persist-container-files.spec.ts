@@ -53,7 +53,7 @@ async function run(options: {
   files: FetchedFiles
   remainingFileSlots?: number
   googleDerived?: boolean
-  editedFromUserImages?: boolean
+  editedFileIds?: string[]
 }) {
   const { persistContainerFiles } = await import(
     '~~/server/utils/code-execution/persist-container-files'
@@ -69,7 +69,10 @@ async function run(options: {
     apiKey: 'user-key',
     remainingFileSlots: options.remainingFileSlots ?? 10,
     googleDerived: options.googleDerived,
-    editedFromUserImages: options.editedFromUserImages,
+    isEditedRef: (ref) => {
+      return ref.provider === 'anthropic'
+        && (options.editedFileIds ?? []).includes(ref.fileId)
+    },
     tracker,
     logger: { set: vi.fn() },
     fetcher: createFetcher(options.files) as unknown as typeof fetch,
@@ -120,18 +123,20 @@ describe('persistContainerFiles', () => {
     }))
   })
 
-  it('marks images as edited with AI when the sandbox got the user\'s images', async () => {
+  it('marks only the images a run made from the user\'s images as edited', async () => {
     const { result } = await run({
       files: {
         file_1: { name: 'crop.png', bytes: png },
         file_2: { name: 'report.pdf', bytes: pdf },
+        file_3: { name: 'chart.png', bytes: png },
       },
-      editedFromUserImages: true,
+      editedFileIds: ['file_1', 'file_2'],
     })
 
     expect(result.saved.map(file => file.url)).toEqual([
       '/files/key-report.pdf?generated=1',
       '/files/key-crop.png?generated=1&edited=1',
+      '/files/key-chart.png?generated=1',
     ])
   })
 

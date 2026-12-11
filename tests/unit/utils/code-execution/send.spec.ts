@@ -553,7 +553,7 @@ describe('startCodeExecutionSession', () => {
     expect(fetcher.mock.calls.at(-1)?.[1]).toMatchObject({ method: 'DELETE' })
   })
 
-  it('says whether the sandbox got one of the user\'s images', async () => {
+  it('names the user\'s images the sandbox got', async () => {
     const { startCodeExecutionSession } = await loadSend()
     const imageParts = [
       { type: 'text' },
@@ -626,11 +626,11 @@ describe('startCodeExecutionSession', () => {
       fetcher: fetcher as unknown as typeof fetch,
     })
 
-    expect(withEarlierImage.receivedUserImages).toBe(true)
-    expect(withImage.receivedUserImages).toBe(true)
-    expect(gemini.receivedUserImages).toBe(true)
-    expect(filesOff.receivedUserImages).toBe(false)
-    expect(withCsv.receivedUserImages).toBe(false)
+    expect(withEarlierImage.userImageNames).toEqual(['old-photo.jpg'])
+    expect(withImage.userImageNames).toEqual(['photo.png'])
+    expect(gemini.userImageNames).toEqual([])
+    expect(filesOff.userImageNames).toEqual([])
+    expect(withCsv.userImageNames).toEqual([])
   })
 
   it('uploads nothing for Gemini or without code-execution.files', async () => {

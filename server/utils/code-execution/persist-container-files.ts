@@ -65,11 +65,12 @@ export interface PersistContainerFilesInput {
   fetcher?: typeof fetch
   googleDerived?: boolean
   /**
-   * The sandbox got the user's own images: saved images are marked as
-   * edited with AI (`compositeWithTrainedAlgorithmicMedia` and the
-   * `edited=1` URL flag behind the "Edited with AI" badge), BES-577.
+   * Whether the run that made this file read one of the user's own images:
+   * a saved image is then marked as edited with AI
+   * (`compositeWithTrainedAlgorithmicMedia` and the `edited=1` URL flag
+   * behind the "Edited with AI" badge), BES-577.
    */
-  editedFromUserImages?: boolean
+  isEditedRef?: (ref: ContainerFileRef) => boolean
 }
 
 export interface PersistContainerFilesResult {
@@ -270,7 +271,7 @@ export async function persistContainerFiles(
           data: download.bytes,
           mediaType: type.mediaType as 'image/png' | 'image/jpeg' | 'image/webp',
           model: input.modelId,
-          isEdit: input.editedFromUserImages === true,
+          isEdit: input.isEditedRef?.(ref) === true,
           maxBytes: CODE_EXECUTION_MAX_FILE_BYTES,
         }).data
       }
@@ -321,7 +322,7 @@ export async function persistContainerFiles(
           fileId: persisted.id,
           url: markGeneratedUrl(
             `/files/${persisted.storageKey}`,
-            type.kind === 'image' && input.editedFromUserImages === true,
+            type.kind === 'image' && input.isEditedRef?.(ref) === true,
           ),
           filename,
           mediaType: type.mediaType,

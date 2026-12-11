@@ -51,7 +51,11 @@ export interface CreateCodeExecutionStreamInput {
   fetcher?: typeof fetch
   isGoogleDerived?: () => boolean
   saveBridge?: RunCodeSaveBridge
-  editedFromUserImages?: boolean
+  /**
+   * The user's images in the sandbox (BES-577): an image a run saves is
+   * marked as edited with AI when that run's code names one of them.
+   */
+  userImageNames?: readonly string[]
 }
 
 export interface CodeExecutionStream {
@@ -59,6 +63,51 @@ export interface CodeExecutionStream {
     stream: ReadableStream<UIMessageChunk>,
   ) => ReadableStream<UIMessageChunk>
   getSavedFileIds: () => string[]
+}
+
+const MIN_USER_IMAGE_STEM_LENGTH = 3
+
+/**
+ * The lower-case names, without extension, the code of a run would use to
+ * open the user's images (BES-577).
+ */
+export function buildUserImageStems(names: readonly string[]): string[] {
+  const stems = new Set<string>()
+
+  for (const name of names) {
+    const sanitized = sanitizeContainerFileName(name).toLowerCase()
+    const stem = sanitized.replace(/\.[a-z0-9]{1,5}$/, '')
+
+    if (stem.length >= MIN_USER_IMAGE_STEM_LENGTH) {
+      stems.add(stem)
+    }
+  }
+
+  return [...stems]
+}
+
+/**
+ * Whether the code of one run names one of the user's images. A run that
+ * opens them without naming them (a glob, a directory listing) is not
+ * matched, so its images keep the plain AI-generated mark.
+ */
+export function codeNamesUserImage(
+  rawInput: unknown,
+  stems: readonly string[],
+): boolean {
+  if (stems.length === 0) {
+    return false
+  }
+
+  let text: string
+
+  try {
+    text = JSON.stringify(rawInput ?? '').toLowerCase()
+  } catch {
+    return false
+  }
+
+  return stems.some(stem => text.includes(stem))
 }
 
 function readRecord(value: unknown): Record<string, unknown> | null {
@@ -96,10 +145,14 @@ export function createCodeExecutionStream(
     skipped: 0,
     provenanceMissing: 0,
   }
+  const editedRefKeys = new Set<string>()
+  const userImageStems = buildUserImageStems(input.userImageNames ?? [])
+  const codeReadsUserImage = new Map<string, boolean>()
+  let stepReadsUserImage = false
   let isFinished = false
   let savingSteps = 0
 
-  function addRef(ref: ContainerFileRef) {
+  function addRef(ref: ContainerFileRef, readsUserImage: boolean) {
     const key = getContainerFileKey(ref)
 
     if (seenRefs.has(key)) {
@@ -108,6 +161,10 @@ export function createCodeExecutionStream(
 
     seenRefs.add(key)
     pendingRefs.set(key, ref)
+
+    if (readsUserImage) {
+      editedRefKeys.add(key)
+    }
 
     if (ref.provider === 'openai') {
       containerIds.add(ref.containerId)
@@ -136,7 +193,9 @@ export function createCodeExecutionStream(
         logger: input.logger,
         fetcher: input.fetcher,
         googleDerived: input.isGoogleDerived?.() === true,
-        editedFromUserImages: input.editedFromUserImages === true,
+        isEditedRef: (ref) => {
+          return editedRefKeys.has(getContainerFileKey(ref))
+        },
       })
     } catch (exception) {
       input.logger.set({
@@ -166,6 +225,7 @@ export function createCodeExecutionStream(
     const refs = [...pendingRefs.values()]
 
     pendingRefs.clear()
+    stepReadsUserImage = false
 
     if (refs.length === 0 || !input.filesEnabled) {
       return { saved: [], skipped: [] }
@@ -297,6 +357,14 @@ export function createCodeExecutionStream(
 
       codeToolCallIds.add(chunk.toolCallId)
 
+      const readsUserImage = codeNamesUserImage(
+        chunk.input,
+        userImageStems,
+      )
+
+      codeReadsUserImage.set(chunk.toolCallId, readsUserImage)
+      stepReadsUserImage ||= readsUserImage
+
       const containerId = readRecord(chunk.input)?.containerId
 
       if (typeof containerId === 'string') {
@@ -314,8 +382,11 @@ export function createCodeExecutionStream(
       usage.calls += 1
 
       if (input.provider === 'anthropic') {
+        const readsUserImage
+          = codeReadsUserImage.get(chunk.toolCallId) === true
+
         for (const ref of collectAnthropicContainerFileRefs(chunk.output)) {
-          addRef(ref)
+          addRef(ref, readsUserImage)
         }
       }
 
@@ -363,7 +434,7 @@ export function createCodeExecutionStream(
         const ref = readOpenAiContainerFileCitation(chunk)
 
         if (ref) {
-          addRef(ref)
+          addRef(ref, stepReadsUserImage)
         }
 
         return

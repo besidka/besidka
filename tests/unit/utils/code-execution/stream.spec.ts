@@ -4,7 +4,11 @@ import anthropicChart from '../../../fixtures/code-execution/anthropic-chart.jso
 import googleStdout from '../../../fixtures/code-execution/google-stdout.json'
 import openaiCsv from '../../../fixtures/code-execution/openai-csv.json'
 import { createProviderResourceTracker } from '~~/server/utils/code-execution/provider-cleanup'
-import { createCodeExecutionStream } from '~~/server/utils/code-execution/stream'
+import {
+  buildUserImageStems,
+  codeNamesUserImage,
+  createCodeExecutionStream,
+} from '~~/server/utils/code-execution/stream'
 import { createRunCodeSaveBridge } from '~~/server/utils/code-execution/save-files-tool'
 
 type PersistFiles = NonNullable<
@@ -59,6 +63,7 @@ function createSetup(options: {
   filesEnabled?: boolean
   fetcher?: ReturnType<typeof createDeleteFetcher>
   saveBridge?: ReturnType<typeof createRunCodeSaveBridge>
+  userImageNames?: string[]
 }) {
   const fetcher = options.fetcher ?? createDeleteFetcher()
   const tracker = createProviderResourceTracker({
@@ -83,6 +88,9 @@ function createSetup(options: {
     logger,
     persistFiles,
     ...(options.saveBridge ? { saveBridge: options.saveBridge } : {}),
+    ...(options.userImageNames
+      ? { userImageNames: options.userImageNames }
+      : {}),
   })
 
   return { codeExecution, fetcher, persistFiles, tracker }
@@ -509,5 +517,61 @@ describe('createCodeExecutionStream', () => {
 
     await expect(waiting).resolves.toEqual({ saved: [], skipped: [] })
     expect(persistFiles).not.toHaveBeenCalled()
+  })
+})
+
+describe('edited-with-AI marking per run (BES-577)', () => {
+  function withCode(chunks: unknown[], code: string): unknown[] {
+    return chunks.map((chunk) => {
+      const record = chunk as { type: string, input?: Record<string, unknown> }
+
+      return record.type === 'tool-input-available'
+        ? { ...record, input: { ...record.input, code } }
+        : chunk
+    })
+  }
+
+  async function markedRefs(code: string, userImageNames: string[]) {
+    const persistFiles = vi.fn(async () => ({
+      saved: [],
+      skipped: [],
+      provenanceMissing: 0,
+    })) as unknown as PersistFiles
+    const { codeExecution } = createSetup({
+      provider: 'anthropic',
+      persistFiles,
+      userImageNames,
+    })
+
+    await collect(codeExecution.apply(toStream(withCode(anthropicChart, code))))
+
+    const call = vi.mocked(persistFiles).mock.calls[0]?.[0]
+
+    return call?.refs.map((ref) => {
+      return call.isEditedRef?.(ref) === true
+    })
+  }
+
+  it('marks the images of a run whose code opens the user\'s photo', async () => {
+    expect(await markedRefs(
+      'from PIL import Image\nImage.open(\'Holiday Photo.JPG\').crop((0, 0, 9, 9))',
+      ['Holiday Photo.JPG'],
+    )).toEqual([true, true])
+  })
+
+  it('keeps the generated mark for a run that draws without the photo', async () => {
+    expect(await markedRefs(
+      'import matplotlib.pyplot as plt\nplt.savefig(\'chart.png\')',
+      ['Holiday Photo.JPG'],
+    )).toEqual([false, false])
+  })
+
+  it('names stems without extension and ignores very short names', () => {
+    expect(buildUserImageStems(['Photo.PNG', 'a.jpg', 'x'])).toEqual(['photo'])
+    expect(codeNamesUserImage({ code: 'open("PHOTO.png")' }, ['photo']))
+      .toBe(true)
+    expect(codeNamesUserImage({ code: 'open("chart.png")' }, ['photo']))
+      .toBe(false)
+    expect(codeNamesUserImage({ code: 'open("photo.png")' }, [])).toBe(false)
   })
 })
