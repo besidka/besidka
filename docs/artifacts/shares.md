@@ -568,11 +568,14 @@ The per-IP WAF rule below lowers the rate one address can drive; it is not a
 spend cap. Cloudflare has no spend cap, so keep a billing notification on the
 account.
 
-### Proposed WAF change (not applied)
+### WAF change (applied 2026-12-11, rule version 5)
+
+Applied on 2026-12-11 by owner approval (BES-429), read back afterwards. The
+text below is the proposal as approved.
 
 The zone is on the Free plan with one rate-limiting rule, "API flood limit"
 (100 requests per 10 seconds per IP, then block for 10 seconds). Its
-expression today is `http.request.uri.path eq "/api/_evlog/ingest"` or a path
+expression before the change was `http.request.uri.path eq "/api/_evlog/ingest"` or a path
 that starts with `/__nuxt_content/`, `/api/v1/chats/`, `/api/v1/files/`,
 `/api/v1/shared/`, `/mcp` or `/raw/`. Neither the link page nor its API is in
 it. Proposal, for the owner to approve: append two clauses to the same rule

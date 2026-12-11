@@ -30,6 +30,10 @@ All five were resolved on 2026-10-25:
     `starts_with(http.request.uri.path, "/api/v1/shared/")`, was added on
     2026-10-28 through the `cf` CLI, ruleset `http_ratelimit` rule version 3,
     to cover the public avatar proxy `/api/v1/shared/[slug]/avatar`).
+  - Later clauses: `/mcp` and `/raw/` (rule version 4, 2026-10-29) and the
+    public artifact share routes `/api/v1/artifact-shares/` and `/artifacts/`
+    (rule version 5, 2026-12-11, BES-429). See `docs/agent-readiness.md`,
+    owner runbook step 2.
   - Limit: 100 requests per 10 s per IP, then block for 10 s.
 
   Sign-in no longer needs the old rule: Better Auth now enforces its own limits
