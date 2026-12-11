@@ -123,7 +123,14 @@ export interface CodeExecutionGate {
 export interface CodeExecutionSession {
   provider: CodeExecutionProvider
   apiKey: string
+  /** Attachments of the message are uploaded to the sandbox. */
   filesActive: boolean
+  /**
+   * Files a run writes are downloaded and saved. Stays on in an approval
+   * continuation, where `filesActive` is off so inputs are not sent twice
+   * (BES-582).
+   */
+  outputFilesActive: boolean
   tracker: ProviderResourceTracker
   uploadedFileIds: string[]
   uploadedFileNames: string[]
@@ -210,6 +217,28 @@ export async function resolveCodeExecutionGate(input: {
     active,
     filesActive: active && features.isFeatureActive('code-execution.files'),
   }
+}
+
+/**
+ * Splits the files gate of one send into inputs and outputs. An approval
+ * continuation that is not a Run code resume does not upload the message's
+ * attachments again (they reached the sandbox in the paused send), but the
+ * files its runs write, such as the output of a skill script approved on
+ * the card, are still saved (BES-582).
+ */
+export function resolveContinuationFilesGate<
+  Gate extends CodeExecutionGate,
+>(gate: Gate, input: {
+  isResume: boolean
+  isRunCodeResume: boolean
+}): Gate & { outputFilesActive: boolean } {
+  const outputFilesActive = gate.active && gate.filesActive
+
+  if (input.isResume && !input.isRunCodeResume) {
+    return { ...gate, filesActive: false, outputFilesActive }
+  }
+
+  return { ...gate, outputFilesActive }
 }
 
 interface DescribedInputFile {
@@ -414,6 +443,7 @@ export async function startCodeExecutionSession(input: {
   userId: number
   provider: CodeExecutionProvider
   filesActive: boolean
+  outputFilesActive?: boolean
   newMessageParts: MessagePartLike[]
   earlierFiles?: readonly ChatInputFile[]
   logger: LoggerLike
@@ -442,6 +472,7 @@ export async function startCodeExecutionSession(input: {
     provider: input.provider,
     apiKey,
     filesActive: input.filesActive,
+    outputFilesActive: input.outputFilesActive ?? input.filesActive,
     tracker,
     uploadedFileIds: [],
     uploadedFileNames: [],

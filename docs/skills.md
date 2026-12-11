@@ -1953,16 +1953,30 @@ side), `server/utils/skills/scripts-toggle.ts` and the two routes
    two-step `streamText`. `activate_skill` stays.
 7. **Outputs and cost.** D-7's adapter downloads produced files with the user's
    key and stores them with `persistFile` (`originProvider`, `originModel`);
-   stdout in `ChatCodeExecution.vue`. The wide event
+   stdout in `ChatCodeExecution.vue`. A script runs in the continuation after
+   the scripts card is approved, so the files gate is split
+   (`resolveContinuationFilesGate`, BES-582): an approval continuation does
+   not upload the message's attachments again (`filesActive` off), but still
+   saves what the runs write (`outputFilesActive`). Before the split both
+   were off in every non Run code continuation, so a script's output was
+   never saved. The wide event
    `attributes.codeExecution` gains `skills` (how many were attached) next to
    `calls`, `containers`, `files`. The container cost stays `null` for
    Anthropic, because the response carries no billable usage (no
    `server_tool_use` execution time) and the 1,550 free hours belong to the
    organization; the count is always recorded, a figure never invented.
-8. **Delete.** `removeProviderCopy` lists and deletes every version, then the
-   skill (`DELETE /v1/skills/{id}/versions/{version}`, then
-   `DELETE /v1/skills/{id}`, beta `skills-2025-10-02`, sequential, `redirect:
-   'manual'`, 404 means gone, never throws), then clears the columns and sets
+8. **Delete.** `removeProviderCopy` sends one `DELETE /v1/skills/{id}`
+   without the beta header (BES-583): the Skills API is out of beta, and
+   without `skills-2025-10-02` that call deletes the skill with every
+   version. Only when it is refused does it fall back to the beta order,
+   which refuses to delete a skill that still has versions: list and delete
+   every version (`DELETE /v1/skills/{id}/versions/{version}`, beta header,
+   epoch versions), then the skill. Sequential, `redirect: 'manual'`, 404
+   means gone, never throws. A failure logs
+   `attributes.skills.providerDelete` with the failing `step`
+   (`skill-delete`, `versions-list`, `version-delete`, `beta-skill-delete`),
+   the HTTP `status` and the Anthropic `errorType`, never the id, the key or
+   the provider's message. Then it clears the columns and sets
    `provider_deleted_at`. It runs when "Allow scripts" is turned off, when the
    skill is deleted (in the app or over MCP) and in `purgeUserSkills`, which
    the account purge runs before the user row, and so the keys, are deleted.
@@ -1982,9 +1996,9 @@ side), `server/utils/skills/scripts-toggle.ts` and the two routes
    (`attributes.skills.providerPurge`: attempted, deleted, failed).
    Removing the Anthropic key shows the skills that still have a copy
    (`GET /api/v1/profiles/keys/anthropic/skill-copies`), because without the key
-   Besidka cannot delete them. Unverified: that the API requires versions to be
-   deleted before the skill (assumed from the API reference), and a live
-   upload; both wait for the manual check below.
+   Besidka cannot delete them. The live check of 2026-12-11 found the beta
+   order failing for every delete (BES-583; the step was not logged then), so
+   the one-call delete replaced it.
 9. **Flag.** `skills.scripts` is `available: true`, `spend: 'foreground'`, so
    `optIn: 'required'`, with `requires.keyKinds: ['provider']`. The Labs row
    carries the cost note. It stays at `internal` until the owner decides.

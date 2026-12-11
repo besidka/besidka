@@ -605,6 +605,7 @@ import {
   canRunCodeTakeEarlierFiles,
   fitEarlierRunCodeFiles,
   resolveCodeExecutionGate,
+  resolveContinuationFilesGate,
   resolveCodeExecutionRatesFromConfig,
   startCodeExecutionSession,
   withAnthropicContainerForwarding,
@@ -1258,11 +1259,12 @@ export default defineEventHandler(async (event) => {
       logger,
     })
 
-    return withholdCodeExecutionForGoogleToolContent(
-      isResume && !isRunCodeResume
-        ? { ...resolvedCodeExecutionGate, filesActive: false }
-        : resolvedCodeExecutionGate,
-      holdsGoogleToolContent,
+    return resolveContinuationFilesGate(
+      withholdCodeExecutionForGoogleToolContent(
+        resolvedCodeExecutionGate,
+        holdsGoogleToolContent,
+      ),
+      { isResume, isRunCodeResume },
     )
   }
 
@@ -1859,6 +1861,7 @@ export default defineEventHandler(async (event) => {
         userId,
         provider: provider.id as CodeExecutionSession['provider'],
         filesActive: codeExecutionGate.filesActive,
+        outputFilesActive: codeExecutionGate.outputFilesActive,
         newMessageParts: newMessage.parts,
         earlierFiles: earlierRunCodeFiles?.files ?? recentRunCodeFiles ?? [],
         logger: aiLogger,
@@ -2832,7 +2835,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const runCodeSaveBridge = codeExecutionSession?.provider === 'anthropic'
-    && codeExecutionSession.filesActive
+    && codeExecutionSession.outputFilesActive
     && toolCallingAllowed
     ? createRunCodeSaveBridge()
     : null
@@ -4467,7 +4470,7 @@ export default defineEventHandler(async (event) => {
             modelId,
             userId,
             apiKey: codeExecutionSession.apiKey,
-            filesEnabled: codeExecutionSession.filesActive,
+            filesEnabled: codeExecutionSession.outputFilesActive,
             skillsAttached: skillScriptsAttachment?.attachedCount ?? 0,
             tracker: codeExecutionSession.tracker,
             rates: resolveCodeExecutionRatesFromConfig(),
@@ -4483,7 +4486,7 @@ export default defineEventHandler(async (event) => {
           ) as typeof guaranteedUiMessageStream
           : guaranteedUiMessageStream
         const skippedFilesSummary = codeExecutionStream
-          && codeExecutionSession?.filesActive
+          && codeExecutionSession?.outputFilesActive
           ? withSkippedFilesSummary({
             stream: codeExecutedUiMessageStream as ReadableStream<
               UIMessageChunk
