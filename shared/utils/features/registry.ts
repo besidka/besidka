@@ -253,6 +253,7 @@ const featureList = [
     description: 'Suggest changes in, or replace the content of, a Google '
       + 'Doc you picked and own, that is not shared with anyone.',
     parent: 'google.drive',
+    available: true,
   }),
   releasedFeature({
     key: 'google.byo',
