@@ -54,7 +54,7 @@ carousel:
     alt: A chat answer with a Weekly Sales Report document card for a Word file, with Preview, Download and Save to Google Drive buttons, next to the side panel previewing the report as a table of daily totals.
     caption: PDF, Word, Excel and PowerPoint from a chat
   - src: /carousel/code-execution.webp
-    alt: A chat where the model ran Python in a sandbox to simulate 10,000 rolls of two dice, with the saved dice_totals.png bar chart in the chat and the side panel showing the code and its output.
+    alt: A chat where the model ran Python in a sandbox to simulate 10,000 rolls of two dice, with the saved bar chart in the reply and the side panel showing the code and its output.
     caption: Run code in a sandbox, charts saved to your files
   - src: /carousel/reasoning.webp
     alt: An answer with its reasoning steps expanded and a Reasoning High tile in the chat input, next to the tools menu open on its Reasoning section with High selected.
