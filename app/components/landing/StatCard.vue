@@ -1,6 +1,6 @@
 <template>
   <div
-    class="rounded-2xl p-4 flex flex-col gap-2
+    class="group rounded-2xl p-4 flex flex-col gap-2
       bg-base-100/50 dark:bg-base-content/5"
   >
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -34,7 +34,8 @@
         </span>
         <span
           v-if="changeBadge"
-          class="badge badge-soft badge-xs gap-0.5 tabular-nums"
+          class="badge badge-soft badge-xs gap-0.5 tabular-nums grayscale
+            transition-[filter] duration-300 group-hover:grayscale-0"
           :class="changeBadgeClass"
           data-testid="stat-change-percent"
           aria-hidden="true"
