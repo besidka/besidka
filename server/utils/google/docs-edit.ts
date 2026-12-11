@@ -1,5 +1,5 @@
 import type { KVNamespace } from '@cloudflare/workers-types'
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { GOOGLE_DRIVE_FILE_ID_SHAPE } from '#shared/utils/google-drive-tools'
 import { isDriveFileId } from '#shared/utils/google-drive'
 import type { GoogleDocsChange } from '#shared/utils/google-docs-edit'
@@ -180,25 +180,24 @@ async function readPickedByDriveId(
       eq(schema.files.externalSource, 'google'),
       eq(schema.files.externalId, driveFileId),
     ))
-    .limit(2)
+    .orderBy(desc(schema.files.createdAt))
+    .limit(1)
+  const [row] = rows
 
-  if (rows.length !== 1 || !rows[0]) {
+  if (!row) {
     return null
   }
 
-  return {
-    fileId: String(rows[0].id),
-    driveFileId,
-    name: rows[0].name,
-  }
+  return { fileId: String(row.id), driveFileId, name: row.name }
 }
 
 /**
  * The picked Google copy a Docs tool names. The model should pass the
  * Besidka file id, but models often pass the Google Drive id they saw in a
- * link, so a Drive id is accepted when exactly one of this user's picked
- * Google rows holds it. Either way the Drive id that is called comes from
- * the user's `files` row, never from the model alone.
+ * link, so a Drive id is accepted when one of this user's picked Google
+ * rows holds it. A read or a refresh adds another copy of the same Drive
+ * file, so the newest row is used. Either way the Drive id that is called
+ * comes from the user's `files` row, never from the model alone.
  */
 export async function readPickedDocsTarget(
   db: DbClient,
@@ -258,6 +257,9 @@ const RATE_LIMIT_REASONS: ReadonlySet<string> = new Set([
   'rateLimitExceeded',
   'userRateLimitExceeded',
   'RATE_LIMIT_EXCEEDED',
+  'dailyLimitExceeded',
+  'quotaExceeded',
+  'RESOURCE_EXHAUSTED',
 ])
 
 /**
@@ -444,6 +446,28 @@ function isRevisionMismatch(
     )
 }
 
+/**
+ * Runs a step before any write. A timeout or network failure there changed
+ * nothing, so it becomes the definite `unavailable` refusal instead of an
+ * error that reads as a write that may or may not have happened.
+ */
+async function beforeWrite<T>(
+  input: GoogleDocsCallInput,
+  step: () => Promise<T>,
+): Promise<T | GoogleAnswerFailure> {
+  try {
+    return await step()
+  } catch (exception) {
+    input.logger.set({
+      attributes: {
+        googleDocsEdit: { readError: true, ...exceptionSummary(exception) },
+      },
+    })
+
+    return { code: 'unavailable' }
+  }
+}
+
 async function sendBatchUpdate(
   input: GoogleDocsCallInput,
   target: GoogleDocsTarget,
@@ -507,14 +531,22 @@ export async function editGoogleDoc(
     return failed('token', token.code)
   }
 
-  const refusal = await checkDocsTarget(input, target, token.accessToken)
+  const refusal = await beforeWrite(input, () => {
+    return checkDocsTarget(input, target, token.accessToken)
+  })
 
   if (refusal) {
     return failed('drive_check', refusal)
   }
 
   for (const attempt of [0, 1]) {
-    const read = await readDocsDocument(input, target, token.accessToken)
+    const read = await beforeWrite(input, () => {
+      return readDocsDocument(input, target, token.accessToken)
+    })
+
+    if ('code' in read) {
+      return failed('docs_read', read)
+    }
 
     if (!read.ok) {
       return failed('docs_read', read.failure)
@@ -555,6 +587,111 @@ export async function editGoogleDoc(
   return failed('write', 'changed')
 }
 
+type MarkdownLineKind
+  = | 'blank'
+    | 'fence'
+    | 'heading'
+    | 'list'
+    | 'indented'
+    | 'table'
+    | 'text'
+
+const FENCE_LINE = /^\s{0,3}(?:```|~~~)/
+const HEADING_LINE = /^\s{0,3}#{1,6}(?:\s|$)/
+const LIST_LINE = /^\s{0,3}(?:[-*+]|\d{1,9}[.)])\s/
+const INDENTED_LINE = /^(?: {2,}|\t)\S/
+const TABLE_LINE = /^\s{0,3}\|/
+
+function markdownLineKind(line: string): MarkdownLineKind {
+  if (line.trim().length === 0) {
+    return 'blank'
+  }
+
+  if (FENCE_LINE.test(line)) {
+    return 'fence'
+  }
+
+  if (HEADING_LINE.test(line)) {
+    return 'heading'
+  }
+
+  if (LIST_LINE.test(line)) {
+    return 'list'
+  }
+
+  if (INDENTED_LINE.test(line)) {
+    return 'indented'
+  }
+
+  return TABLE_LINE.test(line) ? 'table' : 'text'
+}
+
+function needsBlankLine(
+  previous: MarkdownLineKind,
+  current: MarkdownLineKind,
+  inList: boolean,
+): boolean {
+  if (previous === 'blank' || current === 'blank') {
+    return false
+  }
+
+  if (previous === 'heading' || current === 'heading') {
+    return true
+  }
+
+  if ((previous === 'table') !== (current === 'table')) {
+    return true
+  }
+
+  return inList && (current === 'text' || current === 'fence')
+}
+
+/**
+ * Puts a blank line between Markdown blocks that the model wrote on
+ * adjacent lines, outside fenced code: around headings and tables, and
+ * after a list before a paragraph. Drive's Markdown converter otherwise
+ * merges a following paragraph or table into the last list item (lazy
+ * continuation, BES-586). Nothing else in the text changes.
+ */
+export function separateMarkdownBlocks(content: string): string {
+  const output: string[] = []
+  let previous: MarkdownLineKind = 'blank'
+  let inList = false
+  let inFence = false
+
+  for (const line of content.split('\n')) {
+    const kind = markdownLineKind(line)
+
+    if (inFence) {
+      output.push(line)
+      inFence = kind !== 'fence'
+      previous = inFence ? 'text' : 'fence'
+
+      continue
+    }
+
+    if (needsBlankLine(previous, kind, inList)) {
+      output.push('')
+      inList = false
+    }
+
+    output.push(line)
+
+    if (kind === 'fence') {
+      inFence = true
+      inList = false
+    } else if (kind === 'list') {
+      inList = true
+    } else if (kind !== 'indented' && kind !== 'blank') {
+      inList = false
+    }
+
+    previous = kind
+  }
+
+  return output.join('\n')
+}
+
 /**
  * Replaces the whole content of a picked Google Doc with Markdown through
  * Drive `files.update` (media upload; Drive converts it into the existing
@@ -582,7 +719,9 @@ export async function replaceGoogleDocContent(
     return failed('token', token.code)
   }
 
-  const refusal = await checkDocsTarget(input, target, token.accessToken)
+  const refusal = await beforeWrite(input, () => {
+    return checkDocsTarget(input, target, token.accessToken)
+  })
 
   if (refusal) {
     return failed('drive_check', refusal)
@@ -596,7 +735,7 @@ export async function replaceGoogleDocContent(
       headers: { authorization: `Bearer ${token.accessToken}` },
       rawBody: {
         contentType: 'text/markdown; charset=utf-8',
-        data: new TextEncoder().encode(input.content),
+        data: new TextEncoder().encode(separateMarkdownBlocks(input.content)),
       },
     },
     fetchOptions(input),

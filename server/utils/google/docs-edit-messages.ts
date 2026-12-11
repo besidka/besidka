@@ -17,6 +17,7 @@ export type GoogleDocsEditFailureCode
     | 'too_large'
     | 'changed'
     | 'rate_limited'
+    | 'unavailable'
     | 'failed'
     | 'not_found_text'
     | Exclude<DocsPlanFailureCode, 'not_found'>
@@ -39,8 +40,8 @@ export const GOOGLE_DOCS_EDIT_FAILURE_MESSAGES: Readonly<
     + 'Tell the user this is a setup problem on Besidka\'s side, and offer '
     + 'a corrected copy saved with google__drive_save_file instead.',
   google_refused: 'Google refused access to this Google Doc, so nothing was '
-    + 'changed. Ask the user to reconnect Google Drive on the API Keys page, '
-    + 'Google tab, or offer a corrected copy instead.',
+    + 'changed. Tell the user, and offer a corrected copy saved with '
+    + 'google__drive_save_file instead.',
   not_connected: 'Google Drive is not connected. Ask the user to connect it '
     + 'on the API Keys page, Google tab.',
   reauthorize: 'Google access has expired. Ask the user to reconnect Google '
@@ -49,11 +50,15 @@ export const GOOGLE_DOCS_EDIT_FAILURE_MESSAGES: Readonly<
     + 'corrected copy instead.',
   changed: 'The document kept changing while Besidka was editing it, so '
     + 'nothing was changed. Read it again and try once more.',
-  rate_limited: 'Google is limiting requests right now. Nothing was '
-    + 'changed. Try again in a minute.',
+  rate_limited: 'Google is limiting requests or a Google quota is used up '
+    + 'right now. Nothing was changed. Try again later.',
+  unavailable: 'Google did not answer in time or could not be reached '
+    + 'before anything was changed. Nothing was changed. Try again in a '
+    + 'minute.',
   failed: 'Google Docs could not apply the change. Nothing was changed.',
   not_found_text: 'A quoted text was not found in the document. Quote the '
-    + 'text exactly as it is now, inside one paragraph. Text inside a '
+    + 'text exactly as it is now, inside one paragraph, without Markdown '
+    + 'markers such as # or -. Text inside a '
     + 'pending suggestion, a smart chip or an image cannot be matched.',
   ambiguous: 'A quoted text appears more than once. Quote a longer part '
     + 'that appears only once, or set all to true for a replace.',

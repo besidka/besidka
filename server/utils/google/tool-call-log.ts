@@ -1,6 +1,7 @@
 import type { ToolSet } from 'ai'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { findGoogleCatalogTool } from '#shared/utils/google-tool-catalog'
+import { GOOGLE_DOCS_EDIT_MAX_CHANGES } from '#shared/utils/google-docs-edit'
 import { GOOGLE_DOCS_EDIT_FAILURE_MESSAGES } from '~~/server/utils/google/docs-edit-messages'
 
 export type GoogleToolCallOutcome
@@ -31,6 +32,7 @@ export interface GoogleToolCallRecord {
   code?: string
   httpStatus?: number
   reason?: string
+  changeIndex?: number
   durationMs?: number
   items?: number
 }
@@ -40,6 +42,7 @@ export interface GoogleToolFailureDetail {
   code?: string
   httpStatus?: number
   reason?: string
+  changeIndex?: number
 }
 
 export const GOOGLE_TOOL_GENERIC_ERROR_TEXT = 'The Google tool did not '
@@ -126,16 +129,43 @@ const FIXED_ERROR_TEXT: Readonly<
  * stopped before anything changed, or Google refused it, and the code says
  * why. Each is fixed text keyed by Besidka's own code.
  */
-const REFUSAL_TEXT: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(GOOGLE_DOCS_EDIT_FAILURE_MESSAGES).map(([code, text]) => {
-    return [code, `${ERROR_TEXT_PREFIX}${text}`]
-  }),
-)
+const REFUSAL_TEXTS: readonly string[] = Object.values(
+  GOOGLE_DOCS_EDIT_FAILURE_MESSAGES,
+).flatMap((text) => {
+  return [
+    refusalSentence(text),
+    ...Array.from({ length: GOOGLE_DOCS_EDIT_MAX_CHANGES }, (_value, index) => {
+      return refusalSentence(text, index)
+    }),
+  ]
+})
 
-function refusalText(code: string | undefined): string {
-  return (code !== undefined && Object.hasOwn(REFUSAL_TEXT, code)
-    ? REFUSAL_TEXT[code]
-    : undefined) ?? GOOGLE_TOOL_GENERIC_ERROR_TEXT
+function isChangeIndex(value: unknown): value is number {
+  return Number.isInteger(value)
+    && (value as number) >= 0
+    && (value as number) < GOOGLE_DOCS_EDIT_MAX_CHANGES
+}
+
+function refusalSentence(text: string, changeIndex?: number): string {
+  const prefix = isChangeIndex(changeIndex)
+    ? `Change ${changeIndex + 1}: `
+    : ''
+
+  return `${ERROR_TEXT_PREFIX}${prefix}${text}`
+}
+
+function refusalText(
+  code: string | undefined,
+  changeIndex: number | undefined,
+): string {
+  const docsCodes: Readonly<Record<string, string>>
+    = GOOGLE_DOCS_EDIT_FAILURE_MESSAGES
+
+  if (code === undefined || !Object.hasOwn(docsCodes, code)) {
+    return GOOGLE_TOOL_GENERIC_ERROR_TEXT
+  }
+
+  return refusalSentence(docsCodes[code] as string, changeIndex)
 }
 
 function httpErrorText(httpStatus: number | undefined): string {
@@ -149,7 +179,7 @@ const PERSISTED_ERROR_TEXTS: ReadonlySet<string> = new Set([
   GENERIC_HTTP_TEXT,
   UNCONFIRMED_WRITE_TEXT,
   ...Object.values(FIXED_ERROR_TEXT),
-  ...Object.values(REFUSAL_TEXT),
+  ...REFUSAL_TEXTS,
   ...NAMED_HTTP_STATUSES.map(status => httpErrorText(status)),
 ])
 
@@ -224,7 +254,7 @@ export function googleToolPersistedErrorText(
   }
 
   if (record.outcome === 'refused') {
-    return refusalText(record.code)
+    return refusalText(record.code, record.changeIndex)
   }
 
   return FIXED_ERROR_TEXT[record.outcome] ?? GOOGLE_TOOL_GENERIC_ERROR_TEXT
@@ -307,6 +337,9 @@ export function createGoogleToolCallLog(
               ? { httpStatus: detail.httpStatus }
               : {}),
             ...(detail?.reason !== undefined ? { reason: detail.reason } : {}),
+            ...(detail?.changeIndex !== undefined
+              ? { changeIndex: detail.changeIndex }
+              : {}),
             durationMs: Date.now() - startedAt,
           })
 

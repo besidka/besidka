@@ -63,7 +63,9 @@ const EDIT_DESCRIPTION = 'Change ONE Google Doc the user picked from Google '
   + `${GOOGLE_DRIVE_READ_TOOL_NAME}, then send every change in one call (at `
   + `most ${GOOGLE_DOCS_EDIT_MAX_CHANGES}), in any order: never compute `
   + 'positions, Besidka finds each quoted text in the live document. Each '
-  + 'change quotes text exactly as it is now, inside one paragraph: replace '
+  + 'change quotes text exactly as it is now, inside one paragraph, as '
+  + 'plain document text without Markdown markers (no #, - or 1. in front '
+  + 'of a heading or list item): replace '
   + '(find, replaceWith, all for every match), insert_after (anchor: text '
   + 'of the paragraph to insert a new paragraph after; text: the new '
   + 'paragraph, line breaks make several) or delete (find: removes that '
@@ -87,6 +89,8 @@ const REPLACE_DESCRIPTION = 'Replace the WHOLE content of ONE Google Doc the '
   + 'version history in Google Docs. Tell the user this in your reply '
   + 'before calling. The user is asked before every call and sees the new '
   + `content in full. At most ${GOOGLE_DOCS_REPLACE_MAX_UNITS} characters. `
+  + 'Put a blank line between blocks (headings, paragraphs, lists, '
+  + 'tables). '
   + GOOGLE_DOCS_EDIT_TRUST_NOTE
 
 const fileIdSchema = z
@@ -166,6 +170,7 @@ const FAILURE_STATUS: Readonly<Record<GoogleDocsEditFailureCode, number>> = {
   too_large: 413,
   changed: 409,
   rate_limited: 429,
+  unavailable: 503,
   failed: 502,
   not_found_text: 422,
   ambiguous: 422,
@@ -239,6 +244,9 @@ function docsFailure(failure: GoogleDocsFailure) {
     outcome: 'refused',
     code: failure.code,
     ...google,
+    ...(failure.changeIndex === undefined
+      ? {}
+      : { changeIndex: failure.changeIndex }),
   })
 }
 

@@ -7125,8 +7125,10 @@ a Google Doc, not `ownedByMe: true`, not `shared: false`, on a shared drive,
 trashed or without `capabilities.canEdit`. Only an explicit value passes.
 The Drive id comes from the user's picked `files` row (`external_source =
 'google'`), never from the model. The model should pass the Besidka file
-id, but a Google Drive id is accepted too when exactly one of the user's
-picked Google rows holds it (BES-586: models copy the id from the link).
+id, but a Google Drive id is accepted too when one of the user's picked
+Google rows holds it; a read or a refresh adds another copy of the same
+Drive file, so the newest row is used (BES-586: models copy the id from the
+link).
 
 Failures (BES-586). Every failure carries Besidka's code and the step that
 stopped it (`target`, `token`, `drive_check`, `docs_read`, `plan`,
@@ -7143,6 +7145,20 @@ false. The Docs API reports its reason in `error.details[]`
 (`google.rpc.ErrorInfo`), Drive in `error.errors[0].reason`
 (`readGoogleErrorReason`). The wide event gets
 `attributes.googleDocsEdit.{outcome, step, httpStatus, reason}`.
+A timeout or network failure before the write (`drive_check`, `docs_read`)
+is the refusal `unavailable`, since nothing was written. Drive's
+`dailyLimitExceeded` and `quotaExceeded` count as `rate_limited`.
+A refused change keeps its number in the stored sentence ("Change 2: ...").
+
+Models see an attached Doc as Markdown and quote `# Section A` where the Doc
+text is `Section A`. When a quote is not found as written, the planner tries
+it once more without a leading Markdown heading or list marker (`#` to
+`######`, `-`, `*`, `+`, `1.`), matching only at the start of a paragraph;
+a marked `replaceWith` loses the same kind of marker. For
+`google__docs_replace`, `separateMarkdownBlocks` puts a blank line around
+headings and tables and after a list before a paragraph (outside fenced
+code), because Drive's converter otherwise merges a following paragraph or
+table into the last list item (lazy continuation).
 
 Both are writes (`isGoogleWriteToolName`) that ask every time: they are on
 Besidka's client and have no `ownClientScopes`, so

@@ -406,6 +406,24 @@ describe('googleToolPersistedErrorText', () => {
     }
   })
 
+  it('names the change of a refused Docs edit', () => {
+    const text = googleToolPersistedErrorText({
+      tool: 'google__docs_edit',
+      outcome: 'refused',
+      code: 'not_found_text',
+      changeIndex: 3,
+    })
+
+    expect(text).toContain('did not return a result: Change 4: A quoted text')
+    expect(isGooglePersistedErrorText(text)).toBe(true)
+    expect(googleToolPersistedErrorText({
+      tool: 'google__docs_edit',
+      outcome: 'refused',
+      code: 'not_found_text',
+      changeIndex: 99,
+    })).not.toContain('Change')
+  })
+
   it('falls back to the generic sentence for a refusal with an unknown '
     + 'code', () => {
     expect(googleToolPersistedErrorText({

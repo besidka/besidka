@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   editGoogleDoc,
   replaceGoogleDocContent,
+  separateMarkdownBlocks,
 } from '~~/server/utils/google/docs-edit'
 
 const mocks = vi.hoisted(() => ({
@@ -30,12 +31,13 @@ interface Call {
   body: string | null
 }
 
-function fakeDb(row: Record<string, unknown> | null, copies = 1) {
+function fakeDb(row: Record<string, unknown> | null) {
   const chain = {
     select: () => chain,
     from: () => chain,
     where: () => chain,
-    limit: async () => (row ? Array.from({ length: copies }, () => row) : []),
+    orderBy: () => chain,
+    limit: async () => (row ? [row] : []),
   }
 
   return chain as unknown as ReturnType<typeof useDb>
@@ -339,12 +341,12 @@ describe('editGoogleDoc', () => {
     })
   })
 
-  it('refuses a Drive id that two picked copies share', async () => {
+  it('refuses a Drive id that no picked copy holds', async () => {
     const google = createGoogle({})
 
     const result = await editGoogleDoc({
       ...baseInput(google.fetchImpl),
-      db: fakeDb({ id: FILE_ID, name: 'Plan', externalId: DRIVE_ID }, 2),
+      db: fakeDb(null),
       fileId: DRIVE_ID,
       changes: [{ type: 'delete', find: 'x' }],
     })
@@ -355,6 +357,25 @@ describe('editGoogleDoc', () => {
       step: 'target',
     })
     expect(google.calls).toHaveLength(0)
+  })
+
+  it('refuses as unavailable when Google times out before a write', async () => {
+    const google = createGoogle({})
+
+    google.fetchImpl.mockImplementation(async () => {
+      throw new Error('google-fetch-timeout')
+    })
+
+    const result = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      changes: [{ type: 'delete', find: 'x' }],
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      code: 'unavailable',
+      step: 'drive_check',
+    })
   })
 
   it('names a disabled Docs API with the step and reason', async () => {
@@ -493,5 +514,34 @@ describe('replaceGoogleDocContent', () => {
     expect(result).toMatchObject({ status: 'failed', code: 'not_own_unshared' })
     expect(google.calls.some(call => call.url.includes('/upload/')))
       .toBe(false)
+  })
+})
+
+describe('separateMarkdownBlocks', () => {
+  it('ends a list before a paragraph and a table', () => {
+    expect(separateMarkdownBlocks(
+      '# Title\n- one\n- two\nAfter the list\n| a | b |\n| - | - |\nEnd',
+    )).toBe(
+      '# Title\n\n- one\n- two\n\nAfter the list\n\n| a | b |\n'
+      + '| - | - |\n\nEnd',
+    )
+  })
+
+  it('keeps list continuations, paragraphs and fenced code as they are', () => {
+    const text = 'Line one\nline two\n\n- item\n  more of the item\n- next'
+      + '\n\n```\n# not a heading\n- not a list\nplain\n```\nAfter'
+
+    expect(separateMarkdownBlocks(text)).toBe(text)
+  })
+
+  it('sends the separated Markdown to Drive', async () => {
+    const google = createGoogle({})
+
+    await replaceGoogleDocContent({
+      ...baseInput(google.fetchImpl),
+      content: '- one\nAfter',
+    })
+
+    expect(google.calls.at(-1)?.body).toBe('- one\n\nAfter')
   })
 })
