@@ -88,13 +88,21 @@
         <Icon name="lucide:chevron-left" class="size-4" aria-hidden="true" />
       </button>
 
-      <span
-        class="min-w-14 text-center text-sm tabular-nums text-base-content/70"
-        data-testid="carousel-counter"
-        aria-hidden="true"
-      >
-        {{ activeIndex + 1 }} / {{ items.length }}
-      </span>
+      <div class="flex gap-1.5" role="group" aria-label="Slide indicators">
+        <button
+          v-for="(_, index) in items"
+          :key="index"
+          type="button"
+          class="size-2 rounded-full transition-colors"
+          :class="{
+            'bg-primary': index === activeIndex,
+            'bg-base-content/30': index !== activeIndex,
+          }"
+          :aria-label="`Go to slide ${index + 1}`"
+          :aria-current="index === activeIndex ? 'true' : undefined"
+          @click="goTo(index)"
+        />
+      </div>
 
       <button
         type="button"
