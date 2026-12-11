@@ -38,9 +38,7 @@
           data-testid="document-row-version"
           :class="{ 'tooltip tooltip-top': hasVersions }"
           :data-tip="hasVersions
-            ? getDocumentVersionsTitle(item.versionCount, {
-              sizeCountsAll: false,
-            })
+            ? getDocumentVersionsTitle(item.versionCount)
             : undefined"
         >
           {{ getDocumentVersionsLabel(item.revision, item.versionCount) }}

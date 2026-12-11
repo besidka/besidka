@@ -156,13 +156,8 @@ export function getDocumentVersionsLabel(
 /**
  * The tooltip on a version label of a row that stands for several versions.
  */
-export function getDocumentVersionsTitle(
-  versionCount: number,
-  options: { sizeCountsAll?: boolean } = { sizeCountsAll: true },
-): string {
-  return options.sizeCountsAll
-    ? `Newest of ${versionCount} versions. Size counts all.`
-    : `Newest of ${versionCount} versions.`
+export function getDocumentVersionsTitle(versionCount: number): string {
+  return `Newest of ${versionCount} versions.`
 }
 
 /**
