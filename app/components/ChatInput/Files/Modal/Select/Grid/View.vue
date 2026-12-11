@@ -48,6 +48,9 @@
           class="text-base-content/40 mb-1"
         />
         <p
+          v-tooltip="truncateFilename(file.name, 12) === file.name
+            ? undefined
+            : file.name"
           class="text-[10px] text-base-content/60 truncate w-full text-center"
         >
           {{ truncateFilename(file.name, 12) }}

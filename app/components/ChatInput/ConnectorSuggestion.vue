@@ -17,16 +17,21 @@
         {{ title }} is off in this chat. Turn it on?
       </span>
       <span class="flex shrink-0 gap-1">
-        <button
+        <span
           v-tooltip="isAtLimit ? limitHint : undefined"
-          type="button"
-          class="btn btn-xs btn-primary min-h-8"
-          :disabled="isSaving || isAtLimit"
-          data-testid="connector-suggestion-turn-on"
-          @click="emit('turn-on')"
+          class="inline-flex"
+          data-testid="connector-suggestion-turn-on-hint"
         >
-          Turn on
-        </button>
+          <button
+            type="button"
+            class="btn btn-xs btn-primary min-h-8"
+            :disabled="isSaving || isAtLimit"
+            data-testid="connector-suggestion-turn-on"
+            @click="emit('turn-on')"
+          >
+            Turn on
+          </button>
+        </span>
         <button
           type="button"
           class="btn btn-xs btn-ghost min-h-8"

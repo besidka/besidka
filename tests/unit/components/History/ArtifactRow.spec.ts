@@ -226,10 +226,14 @@ describe('History/ArtifactRow', () => {
         expect.arrayContaining(['badge-soft', 'badge-error']),
       )
       expect(open.attributes('disabled')).toBeDefined()
-      expect(open.attributes('data-tooltip'))
+      expect(wrapper.get(testId('artifact-row-open-hint'))
+        .attributes('data-tooltip'))
         .toBe('This artifact was removed after a report')
       expect(wrapper.get(testId('artifact-action-open')).attributes('disabled'))
         .toBeDefined()
+      expect(wrapper.get(testId('artifact-action-open')).element.parentElement
+        ?.getAttribute('data-tooltip'))
+        .toBe('This artifact was removed after a report')
       expect(wrapper.get(testId('artifact-action-download'))
         .attributes('disabled')).toBeDefined()
       expect(wrapper.find(testId('artifact-action-share')).exists())

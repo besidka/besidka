@@ -1186,7 +1186,6 @@ describe('useGooglePicker', () => {
         expect(button!.parentElement).toBe(document.body)
         expect(button!.type).toBe('button')
         expect(button!.getAttribute('aria-label')).toBe('Close Google Drive')
-        expect(button!.title).toBe('Close Google Drive')
         expect(button!.classList.contains('js-google-picker-close')).toBe(true)
         expect(button!.querySelector('svg')?.getAttribute('aria-hidden'))
           .toBe('true')

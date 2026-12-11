@@ -218,10 +218,12 @@ function syncAttributes(
     delete element.dataset.tooltipSide
   }
 
-  const label = element.getAttribute('aria-label')?.trim()
-  const ownText = element.textContent?.trim()
+  const lowerText = text.toLowerCase()
+  const label = element.getAttribute('aria-label')?.trim().toLowerCase()
+  const ownText = element.textContent?.trim().toLowerCase()
+  const isAlreadyNamed = !!label && label.includes(lowerText)
 
-  if (text === label || text === ownText) {
+  if (isAlreadyNamed || lowerText === ownText) {
     element.removeAttribute('aria-description')
   } else {
     element.setAttribute('aria-description', text)

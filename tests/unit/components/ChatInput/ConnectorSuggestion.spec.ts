@@ -32,5 +32,7 @@ describe('ChatInput/ConnectorSuggestion', () => {
       .element as HTMLButtonElement).disabled).toBe(true)
     expect(wrapper.get('[data-testid="connector-suggestion-limit"]').text())
       .toContain('at most 5 connectors')
+    expect(wrapper.get('[data-testid="connector-suggestion-turn-on-hint"]')
+      .attributes('data-tooltip')).toContain('at most 5 connectors')
   })
 })
