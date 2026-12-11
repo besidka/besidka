@@ -5,7 +5,7 @@ import googleStdout from '../../../fixtures/code-execution/google-stdout.json'
 import openaiCsv from '../../../fixtures/code-execution/openai-csv.json'
 import { createProviderResourceTracker } from '~~/server/utils/code-execution/provider-cleanup'
 import {
-  buildUserImageStems,
+  buildUserImageNames,
   codeNamesUserImage,
   createCodeExecutionStream,
 } from '~~/server/utils/code-execution/stream'
@@ -566,11 +566,23 @@ describe('edited-with-AI marking per run (BES-577)', () => {
     )).toEqual([false, false])
   })
 
-  it('names stems without extension and ignores very short names', () => {
-    expect(buildUserImageStems(['Photo.PNG', 'a.jpg', 'x'])).toEqual(['photo'])
-    expect(codeNamesUserImage({ code: 'open("PHOTO.png")' }, ['photo']))
+  it('matches only the whole file name, never a word that looks alike', () => {
+    const names = buildUserImageNames(['image.png', 'Photo.PNG', 'notes'])
+
+    expect(names).toEqual(['image.png', 'photo.png'])
+    expect(codeNamesUserImage(
+      { code: 'from PIL import Image\nImage.new("RGB", (9, 9))' },
+      names,
+    )).toBe(false)
+    expect(codeNamesUserImage(
+      { code: 'img = Image.open("/mnt/data/image.png")' },
+      names,
+    )).toBe(true)
+    expect(codeNamesUserImage({ code: 'open(\'PHOTO.png\')' }, names))
       .toBe(true)
-    expect(codeNamesUserImage({ code: 'open("chart.png")' }, ['photo']))
+    expect(codeNamesUserImage({ command: 'cp photo.png out/' }, names))
+      .toBe(true)
+    expect(codeNamesUserImage({ code: 'open("my_photo.png")' }, names))
       .toBe(false)
     expect(codeNamesUserImage({ code: 'open("photo.png")' }, [])).toBe(false)
   })

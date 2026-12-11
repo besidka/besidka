@@ -65,49 +65,84 @@ export interface CodeExecutionStream {
   getSavedFileIds: () => string[]
 }
 
-const MIN_USER_IMAGE_STEM_LENGTH = 3
-
 /**
- * The lower-case names, without extension, the code of a run would use to
+ * The lower-case file names, with extension, the code of a run would use to
  * open the user's images (BES-577).
  */
-export function buildUserImageStems(names: readonly string[]): string[] {
-  const stems = new Set<string>()
+export function buildUserImageNames(names: readonly string[]): string[] {
+  const result = new Set<string>()
 
   for (const name of names) {
     const sanitized = sanitizeContainerFileName(name).toLowerCase()
-    const stem = sanitized.replace(/\.[a-z0-9]{1,5}$/, '')
 
-    if (stem.length >= MIN_USER_IMAGE_STEM_LENGTH) {
-      stems.add(stem)
+    if (/\.[a-z0-9]{1,5}$/.test(sanitized)) {
+      result.add(sanitized)
     }
   }
 
-  return [...stems]
+  return [...result]
+}
+
+function collectInputText(value: unknown, texts: string[], depth = 0) {
+  if (depth > 4) {
+    return
+  }
+
+  if (typeof value === 'string') {
+    texts.push(value.toLowerCase())
+
+    return
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectInputText(item, texts, depth + 1)
+    }
+
+    return
+  }
+
+  const record = readRecord(value)
+
+  if (!record) {
+    return
+  }
+
+  for (const item of Object.values(record)) {
+    collectInputText(item, texts, depth + 1)
+  }
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 /**
- * Whether the code of one run names one of the user's images. A run that
- * opens them without naming them (a glob, a directory listing) is not
+ * Whether the code of one run names one of the user's images: the whole
+ * file name with its extension, standing alone (in quotes, after a path
+ * slash or a space). A run that opens them without naming them (a glob, a
+ * directory listing) or names something that only looks alike is not
  * matched, so its images keep the plain AI-generated mark.
  */
 export function codeNamesUserImage(
   rawInput: unknown,
-  stems: readonly string[],
+  names: readonly string[],
 ): boolean {
-  if (stems.length === 0) {
+  if (names.length === 0) {
     return false
   }
 
-  let text: string
+  const texts: string[] = []
 
-  try {
-    text = JSON.stringify(rawInput ?? '').toLowerCase()
-  } catch {
-    return false
-  }
+  collectInputText(rawInput, texts)
 
-  return stems.some(stem => text.includes(stem))
+  return names.some((name) => {
+    const pattern = new RegExp(
+      `(?:^|[\\s'"\`/\\\\(=,])${escapeRegExp(name)}(?=$|[\\s'"\`)\\],;:])`,
+    )
+
+    return texts.some(text => pattern.test(text))
+  })
 }
 
 function readRecord(value: unknown): Record<string, unknown> | null {
@@ -146,7 +181,7 @@ export function createCodeExecutionStream(
     provenanceMissing: 0,
   }
   const editedRefKeys = new Set<string>()
-  const userImageStems = buildUserImageStems(input.userImageNames ?? [])
+  const userImageNames = buildUserImageNames(input.userImageNames ?? [])
   const codeReadsUserImage = new Map<string, boolean>()
   let stepReadsUserImage = false
   let isFinished = false
@@ -359,7 +394,7 @@ export function createCodeExecutionStream(
 
       const readsUserImage = codeNamesUserImage(
         chunk.input,
-        userImageStems,
+        userImageNames,
       )
 
       codeReadsUserImage.set(chunk.toolCallId, readsUserImage)
