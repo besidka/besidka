@@ -1,5 +1,8 @@
 import type { UIMessageChunk } from 'ai'
-import type { CodeExecutionProvider } from '#shared/utils/code-execution'
+import type {
+  CodeExecutionProvider,
+  CodeExecutionSkippedFile,
+} from '#shared/utils/code-execution'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { CodeExecutionRates } from '~~/server/utils/ai/code-execution-cost'
 import type { ContainerFileRef } from '~~/server/utils/code-execution/container-files'
@@ -58,11 +61,22 @@ export interface CreateCodeExecutionStreamInput {
   userImageNames?: readonly string[]
 }
 
+/**
+ * The files saved and skipped when a step or the reply ended: the model
+ * wrote its text before they were saved, so it never learned which ones
+ * made it (BES-574).
+ */
+export interface CodeExecutionEndOfStepFiles {
+  saved: string[]
+  skipped: CodeExecutionSkippedFile[]
+}
+
 export interface CodeExecutionStream {
   apply: (
     stream: ReadableStream<UIMessageChunk>,
   ) => ReadableStream<UIMessageChunk>
   getSavedFileIds: () => string[]
+  getEndOfStepFiles: () => CodeExecutionEndOfStepFiles
 }
 
 /**
@@ -173,6 +187,10 @@ export function createCodeExecutionStream(
   const seenRefs = new Set<string>()
   const containerIds = new Set<string>()
   const savedFileIds: string[] = []
+  const endOfStepFiles: CodeExecutionEndOfStepFiles = {
+    saved: [],
+    skipped: [],
+  }
   const usage = {
     calls: 0,
     files: 0,
@@ -507,7 +525,14 @@ export function createCodeExecutionStream(
       const replacement = handleToolChunk(chunk)
 
       if (chunk.type === 'finish-step' || chunk.type === 'finish') {
-        await flushPendingFiles(controller)
+        const result = await flushPendingFiles(controller)
+
+        if (result) {
+          endOfStepFiles.saved.push(...result.saved.map((file) => {
+            return file.filename
+          }))
+          endOfStepFiles.skipped.push(...result.skipped)
+        }
 
         if (chunk.type === 'finish') {
           await finishSend()
@@ -539,6 +564,12 @@ export function createCodeExecutionStream(
     },
     getSavedFileIds() {
       return [...savedFileIds]
+    },
+    getEndOfStepFiles() {
+      return {
+        saved: [...endOfStepFiles.saved],
+        skipped: [...endOfStepFiles.skipped],
+      }
     },
   }
 }

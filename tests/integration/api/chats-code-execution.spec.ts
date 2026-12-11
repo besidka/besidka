@@ -76,6 +76,21 @@ vi.mock('ai', async (importOriginal) => {
       }
     }),
     toUIMessageStream: vi.fn((options) => {
+      if (!options.generateMessageId) {
+        return new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: 'text-start', id: 'summary' })
+            controller.enqueue({
+              type: 'text-delta',
+              id: 'summary',
+              delta: 'One file was not saved.',
+            })
+            controller.enqueue({ type: 'text-end', id: 'summary' })
+            controller.close()
+          },
+        })
+      }
+
       return createMockUIMessageStream(options.generateMessageId())
     }),
     smoothStream: vi.fn(() => undefined),
@@ -668,6 +683,46 @@ describe('chat send pipeline: provider code execution', () => {
       'https://api.anthropic.com/v1/files/file_chart',
       'https://api.anthropic.com/v1/files/file_archive',
     ])
+  })
+
+  it('adds an honest note to the reply when files were skipped (BES-574)', async () => {
+    stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
+    mocks.uiChunks = withMessageId(anthropicChart)
+    mocks.persistContainerFiles.mockResolvedValue({
+      saved: [{
+        fileId: 'file-row-1',
+        url: '/files/abc.png?generated=1',
+        filename: 'chart.png',
+        mediaType: 'image/png',
+        bytes: 10,
+      }],
+      skipped: [{ filename: 'archive.zip', reason: 'type-not-allowed' }],
+      provenanceMissing: 0,
+    })
+
+    const { insertValues } = await runHandler(baseBody())
+
+    expect(mocks.streamTextOptions).toHaveLength(2)
+
+    const summaryOptions = mocks.streamTextOptions[1]!
+
+    expect(summaryOptions.tools).toBeUndefined()
+    expect(summaryOptions.instructions).toContain('were not saved')
+    expect(JSON.stringify(summaryOptions.messages)).toContain('archive.zip')
+
+    const assistant = getAssistantInsert(insertValues)
+
+    expect(JSON.stringify(assistant?.parts))
+      .toContain('One file was not saved.')
+  })
+
+  it('adds no note when every file was saved', async () => {
+    stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
+    mocks.uiChunks = withMessageId(anthropicChart)
+
+    await runHandler(baseBody())
+
+    expect(mocks.streamTextOptions).toHaveLength(1)
   })
 
   it('keeps OpenAI container ids out of the stored message and deletes the container', async () => {
