@@ -28,6 +28,15 @@ flips to the other side when the bubble would leave the viewport and shifts
 sideways to stay 8 px inside it; the tail stays centered on the target. It
 hides on leave, blur, pointer down, scroll, resize and Escape.
 
+A hint that repeats the element's visible text (a file name next to its own
+`truncate` text) shows only while that text is cut off, and the bubble starts
+at the start of the text instead of being centered on the element. Do not
+add a hint that only repeats text the user can already read. Where the text
+is shortened in JavaScript (`truncateFilenameMiddle`), pass the hint only when
+the name was shortened and use `v-tooltip.start` for the same alignment.
+Touch devices get no hover hints, so the full name must also be reachable
+another way there (preview, rename, a wider layout).
+
 Accessibility: the bubble is `aria-hidden`. When the hint adds to the
 element's name (its `aria-label` or text), the directive sets
 `aria-description` with the hint. An icon-only control still needs its own
@@ -35,7 +44,12 @@ element's name (its `aria-label` or text), the directive sets
 
 ## Colors
 
-The bubble uses the daisyUI neutral tooltip, the same as the CSS tooltips. In
+The bubble uses the daisyUI neutral tooltip, the same as the CSS tooltips,
+unless it sits on a colored daisyUI button: `btn-error` gives
+`tooltip-error`, and the same for primary, secondary, accent, info, success
+and warning, like `UiButton` with its default `tooltipStyle: 'inherit'`. A
+danger action therefore gets a red bubble. Set `data-tooltip-tone` on any
+other element to choose a color. In
 the dark theme `--color-neutral` and `--color-primary` equal
 `--color-base-100`, the modal surface, so `main.css` gives neutral and primary
 tooltips `stone-600` there. Colored variants (`tooltip-error`, `tooltip-soft`

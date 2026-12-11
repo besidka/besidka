@@ -5,7 +5,13 @@ import { hideTooltip, tooltipDirective } from '~/utils/tooltip-directive'
 
 function mountWithTooltip(
   text: string | undefined,
-  options: { label?: string, content?: string, side?: 'bottom' } = {},
+  options: {
+    label?: string
+    content?: string
+    side?: 'bottom'
+    className?: string
+    modifiers?: Record<string, boolean>
+  } = {},
 ) {
   const tooltip = shallowRef<string | undefined>(text)
   const Component = defineComponent({
@@ -15,9 +21,15 @@ function mountWithTooltip(
           h('button', {
             'type': 'button',
             'aria-label': options.label,
+            'class': options.className,
             'data-testid': 'target',
           }, options.content ?? ''),
-          [[tooltipDirective, tooltip.value, options.side]],
+          [[
+            tooltipDirective,
+            tooltip.value,
+            options.side,
+            options.modifiers ?? {},
+          ]],
         )
       }
     },
@@ -137,6 +149,64 @@ describe('tooltipDirective', () => {
 
     expect(target.attributes('data-tooltip')).toBeUndefined()
     expect(target.attributes('aria-description')).toBeUndefined()
+  })
+
+  it('takes the color of the daisyUI button it sits on', () => {
+    const { wrapper } = mountWithTooltip('Delete', {
+      label: 'Delete file',
+      className: 'btn btn-soft btn-error',
+    })
+
+    hover(wrapper.get('[data-testid="target"]').element)
+
+    expect(getHost()?.classList.contains('tooltip-error')).toBe(true)
+  })
+
+  it('keeps the neutral color on a plain button', () => {
+    const { wrapper } = mountWithTooltip('Rename', {
+      label: 'Rename file',
+      className: 'btn btn-ghost',
+    })
+
+    hover(wrapper.get('[data-testid="target"]').element)
+
+    expect(getHost()?.classList.contains('tooltip-error')).toBe(false)
+    expect(getHost()?.classList.contains('tooltip-ghost')).toBe(false)
+  })
+
+  it('skips a hint that repeats text that is not cut off', () => {
+    const { wrapper } = mountWithTooltip('report.pdf', {
+      content: 'report.pdf',
+    })
+
+    hover(wrapper.get('[data-testid="target"]').element)
+
+    expect(getHost()?.classList.contains('tooltip-open') ?? false)
+      .toBe(false)
+  })
+
+  it('shows a hint that repeats cut off text', async () => {
+    const { wrapper } = mountWithTooltip('A very long report name.pdf', {
+      content: 'A very long report name.pdf',
+    })
+    const target = wrapper.get('[data-testid="target"]').element
+
+    Object.defineProperty(target, 'scrollWidth', { value: 300 })
+    Object.defineProperty(target, 'clientWidth', { value: 120 })
+    hover(target)
+    await new Promise(resolve => requestAnimationFrame(resolve))
+
+    expect(getHost()?.classList.contains('tooltip-open')).toBe(true)
+  })
+
+  it('stores the start alignment from the modifier', () => {
+    const { wrapper } = mountWithTooltip('Full name.pdf', {
+      content: 'Full…pdf',
+      modifiers: { start: true },
+    })
+
+    expect(wrapper.get('[data-testid="target"]')
+      .attributes('data-tooltip-align')).toBe('start')
   })
 
   it('renders data-tooltip on the server', () => {

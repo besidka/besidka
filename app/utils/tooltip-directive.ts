@@ -10,6 +10,18 @@ type TooltipElement = HTMLElement & {
 
 const VIEWPORT_MARGIN = 8
 
+const TONES = [
+  'primary',
+  'secondary',
+  'accent',
+  'info',
+  'success',
+  'warning',
+  'error',
+] as const
+
+type TooltipTone = typeof TONES[number]
+
 let tooltipHost: HTMLDivElement | null = null
 let tooltipContent: HTMLDivElement | null = null
 let activeElement: TooltipElement | null = null
@@ -27,6 +39,45 @@ function resolveSide(
   binding: DirectiveBinding<TooltipValue>,
 ): TooltipSide {
   return binding.arg === 'bottom' ? 'bottom' : 'top'
+}
+
+function resolveAlign(
+  binding: DirectiveBinding<TooltipValue>,
+): 'start' | 'center' {
+  return binding.modifiers?.start ? 'start' : 'center'
+}
+
+function resolveTone(element: HTMLElement): TooltipTone | null {
+  const tone = element.dataset.tooltipTone as TooltipTone | undefined
+
+  if (tone && TONES.includes(tone)) {
+    return tone
+  }
+
+  if (!element.classList.contains('btn')) {
+    return null
+  }
+
+  return TONES.find((candidate) => {
+    return element.classList.contains(`btn-${candidate}`)
+  }) ?? null
+}
+
+function isTruncated(element: HTMLElement): boolean {
+  const candidates = [element, ...element.querySelectorAll<HTMLElement>('*')]
+
+  return candidates.some((candidate) => {
+    return candidate.scrollWidth > candidate.clientWidth + 1
+  })
+}
+
+function repeatsVisibleText(element: HTMLElement, text: string): boolean {
+  const visibleText = (element.innerText ?? element.textContent ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+  return visibleText === text.replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
 function supportsPopover(element: HTMLElement): boolean {
@@ -91,6 +142,7 @@ function placeTooltip(
   host: HTMLDivElement,
   content: HTMLDivElement,
   side: TooltipSide,
+  alignLeft: number | null,
 ) {
   host.classList.remove('tooltip-top', 'tooltip-bottom')
   host.classList.add(`tooltip-${side}`)
@@ -110,12 +162,14 @@ function placeTooltip(
 
   const placedBubble = content.getBoundingClientRect()
   const rightLimit = window.innerWidth - VIEWPORT_MARGIN
-  let shift = 0
+  let shift = alignLeft === null ? 0 : alignLeft - placedBubble.left
+  const shiftedLeft = placedBubble.left + shift
+  const shiftedRight = placedBubble.right + shift
 
-  if (placedBubble.left < VIEWPORT_MARGIN) {
-    shift = VIEWPORT_MARGIN - placedBubble.left
-  } else if (placedBubble.right > rightLimit) {
-    shift = rightLimit - placedBubble.right
+  if (shiftedLeft < VIEWPORT_MARGIN) {
+    shift += VIEWPORT_MARGIN - shiftedLeft
+  } else if (shiftedRight > rightLimit) {
+    shift += rightLimit - shiftedRight
   }
 
   if (shift !== 0) {
@@ -132,14 +186,31 @@ function showTooltip(element: TooltipElement) {
     return
   }
 
+  const repeatsText = repeatsVisibleText(element, text)
+
+  if (repeatsText && !isTruncated(element)) {
+    hideTooltip()
+
+    return
+  }
+
   const { host, content } = ensureHost()
   const rect = element.getBoundingClientRect()
   const side: TooltipSide = element.dataset.tooltipSide === 'bottom'
     ? 'bottom'
     : 'top'
+  const isStartAligned = repeatsText
+    || element.dataset.tooltipAlign === 'start'
+  const tone = resolveTone(element)
 
   activeElement = element
   host.classList.remove('tooltip-open')
+  host.classList.remove(...TONES.map(candidate => `tooltip-${candidate}`))
+
+  if (tone) {
+    host.classList.add(`tooltip-${tone}`)
+  }
+
   content.textContent = text
 
   host.style.left = `${rect.left}px`
@@ -155,7 +226,7 @@ function showTooltip(element: TooltipElement) {
     host.showPopover()
   }
 
-  placeTooltip(host, content, side)
+  placeTooltip(host, content, side, isStartAligned ? rect.left : null)
 
   requestAnimationFrame(() => {
     if (activeElement !== element) {
@@ -201,6 +272,7 @@ function syncAttributes(
   if (!text) {
     delete element.dataset.tooltip
     delete element.dataset.tooltipSide
+    delete element.dataset.tooltipAlign
     element.removeAttribute('aria-description')
 
     if (activeElement === element) {
@@ -216,6 +288,12 @@ function syncAttributes(
     element.dataset.tooltipSide = 'bottom'
   } else {
     delete element.dataset.tooltipSide
+  }
+
+  if (resolveAlign(binding) === 'start') {
+    element.dataset.tooltipAlign = 'start'
+  } else {
+    delete element.dataset.tooltipAlign
   }
 
   const lowerText = text.toLowerCase()
@@ -242,7 +320,14 @@ function syncAttributes(
  * sideways to stay inside the viewport. Shown on mouse hover and keyboard
  * focus, never on touch, like the CSS-only daisyUI tooltips.
  *
- * Usage: `v-tooltip="'Delete'"`, `v-tooltip:bottom="hint"`.
+ * The bubble takes the color of a daisyUI button it sits on (`btn-error`
+ * gives `tooltip-error`, like `UiButton`), or `data-tooltip-tone`. A hint
+ * that repeats the element's visible text shows only while that text is
+ * cut off, aligned to the start of the text. The `.start` modifier aligns
+ * any other hint to the start of its element.
+ *
+ * Usage: `v-tooltip="'Delete'"`, `v-tooltip:bottom="hint"`,
+ * `v-tooltip.start="fullName"`.
  */
 export const tooltipDirective: Directive<TooltipElement, TooltipValue> = {
   getSSRProps(binding) {
@@ -256,6 +341,9 @@ export const tooltipDirective: Directive<TooltipElement, TooltipValue> = {
       'data-tooltip': text,
       'data-tooltip-side': resolveSide(binding) === 'bottom'
         ? 'bottom'
+        : undefined,
+      'data-tooltip-align': resolveAlign(binding) === 'start'
+        ? 'start'
         : undefined,
     }
   },

@@ -79,16 +79,20 @@
         <td>
           <div class="max-w-[110px] xs:max-w-[150px] lg:max-w-sm">
             <span
-              v-tooltip="file.name"
-              class="block lg:hidden"
+              v-tooltip.start="
+                truncateFilenameMiddle(file.name, 24) === file.name
+                  ? undefined
+                  : file.name
+              "
+              class="block w-fit max-w-full lg:hidden"
             >
               {{ truncateFilenameMiddle(file.name, 24) }}
             </span>
             <span
               v-tooltip="file.name"
-              class="hidden lg:block"
+              class="hidden w-fit max-w-full truncate lg:block"
             >
-              {{ truncateFilenameMiddle(file.name, 48) }}
+              {{ file.name }}
             </span>
             <span
               v-if="unsupportedCaptions[file.id]"
