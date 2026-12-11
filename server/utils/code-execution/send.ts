@@ -10,6 +10,7 @@ import { createError } from 'evlog'
 import {
   CODE_EXECUTION_MAX_INPUT_BYTES,
   CODE_EXECUTION_MAX_INPUT_FILES,
+  CODE_EXECUTION_MAX_OUTPUT_FILES,
   isCodeExecutionProvider,
 } from '#shared/utils/code-execution'
 import { isExternalWebSearchTool } from '#shared/utils/message-metadata'
@@ -35,13 +36,15 @@ export const CODE_EXECUTION_INSTRUCTION = [
   'the user asked for SVG.',
   'Return files the user should keep (a chart or a table, for example) as',
   'png, jpg, webp, csv, tsv, txt, md, json, pdf, docx, xlsx or pptx, at most',
-  '20 files and 50 MB per reply; other types are not saved. Put only those',
+  `${CODE_EXECUTION_MAX_OUTPUT_FILES} files and 50 MB per reply; other types`,
+  'are not saved. Put only those',
   'final files in the output folder and keep drafts, previews and',
   'intermediate files elsewhere: when there are more, PDF and Office files',
   'are saved first, then data files, then images, and the rest are lost.',
   'Files are saved only after your reply is written, so never write that',
   'files are saved or ready; name the files you made. If you made more',
-  'than 20, say that only 20 will be kept.',
+  `than ${CODE_EXECUTION_MAX_OUTPUT_FILES}, say that only`,
+  `${CODE_EXECUTION_MAX_OUTPUT_FILES} will be kept.`,
   'On Anthropic copy each file into $OUTPUT_DIR (top level only); on OpenAI',
   'save it under /mnt/data.',
   'For a new PDF, DOCX, PPTX or XLSX with text, tables, images or formulas',
