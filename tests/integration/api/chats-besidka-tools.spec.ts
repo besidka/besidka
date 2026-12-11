@@ -614,7 +614,8 @@ describe('Besidka tools in the chat send', () => {
       'delete_project_knowledge_items', 'delete_files', 'delete_artifacts',
       'revoke_chat_shares', 'revoke_artifact_shares', 'share_artifact',
       'update_project_instructions', 'add_project_note', 'add_project_text',
-      'update_settings',
+      'update_settings', 'list_skills', 'get_skill', 'create_skill',
+      'update_skill', 'rename_skill', 'import_skill', 'delete_skills',
     ].map(name => [name, mode] as const)
   }
 
@@ -939,7 +940,8 @@ describe('Besidka tools in the chat send', () => {
       expect(names).toHaveLength(24)
       expect(names).toContain('besidka__rename_file')
       expect(names).toContain('besidka__list_projects')
-      expect(names).toContain('besidka__add_project_note')
+      expect(names).toContain('besidka__list_skills')
+      expect(names).not.toContain('besidka__add_project_note')
       expect(names).not.toContain('besidka__delete_chat_message')
       expect(noticeLines()).toEqual([])
     })

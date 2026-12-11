@@ -6,6 +6,7 @@ import {
   deleteMcpSkills,
 } from '~~/server/utils/mcp/private/skills'
 import { defineBesidkaTool } from '~~/server/utils/besidka-tools/define'
+import { listTokens, pluralize } from '~~/server/utils/besidka-tools/summary'
 
 const inputSchema = {
   ids: z
@@ -38,9 +39,13 @@ export const deleteSkillsBesidkaTool = defineBesidkaTool({
     openWorldHint: false,
   },
   access: 'write',
-  chat: {
-    excluded: 'Skill management stays in the Besidka app and on the MCP '
-      + 'server.',
+  chat: { expose: true, tier: 'ask-every-time' },
+  chatDescription: 'Permanently delete skills from the user\'s account '
+    + 'with all their versions and files. This cannot be undone. Besidka '
+    + 'asks the user to approve the call; send confirm: true.',
+  summarize: (input: DeleteSkillsInput) => {
+    return `Delete ${pluralize(input.ids.length, 'skill')} permanently: `
+      + listTokens(input.ids)
   },
   handler: async (input: DeleteSkillsInput, context) => {
     const result = await deleteMcpSkills(

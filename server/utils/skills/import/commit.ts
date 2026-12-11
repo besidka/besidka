@@ -66,8 +66,19 @@ export interface CommitSkillImportInput {
   licenseAcknowledged?: boolean
   name?: string
   asUpdateOf?: string
+  connectedApp?: SkillImportConnectedApp
   logger: LoggerLike
   now?: number
+}
+
+/**
+ * An import a connected app (MCP or a chat's Besidka tools) starts. The
+ * license tick moves to the user's review: the skill is saved switched off
+ * with status `needs-review`, and switching it on asks for the tick
+ * (`updateSkillSettings`, the update accept route).
+ */
+export interface SkillImportConnectedApp {
+  clientId: string
 }
 
 export type CommitSkillImportResult
@@ -77,7 +88,7 @@ export type CommitSkillImportResult
     name: string
     version: number
     enabled: false
-    status: 'ready'
+    status: 'ready' | 'needs-review'
     licenseClass: SkillStageManifest['license']['class']
     filesCount: number
   }
@@ -447,8 +458,10 @@ async function createSkillFromStage(input: {
   bucket: SkillStageBucket
   prepared: PreparedImport
   name: string
+  connectedApp?: SkillImportConnectedApp
 }): Promise<CommitSkillImportResult> {
-  const { db, bucket, name } = input
+  const { db, bucket, name, connectedApp } = input
+  const finalStatus = connectedApp ? 'needs-review' : 'ready'
   const { manifest, contentOverrides } = input.prepared
   let skillId: string
 
@@ -477,14 +490,14 @@ async function createSkillFromStage(input: {
       filesCount: manifest.files.length,
       bytes: manifest.totalBytes,
       enabled: false,
-      modelInvocable: manifest.skill.modelInvocable,
+      modelInvocable: connectedApp ? false : manifest.skill.modelInvocable,
       slashCommand: false,
       slashName: null,
       argumentHint: manifest.skill.argumentHint,
       allowScripts: false,
       status: 'broken',
-      createdVia: 'app',
-      createdByClientId: null,
+      createdVia: connectedApp ? 'mcp' : 'app',
+      createdByClientId: connectedApp?.clientId ?? null,
       providerSkillId: null,
       providerSkillVersion: null,
       providerUploadedName: null,
@@ -511,7 +524,7 @@ async function createSkillFromStage(input: {
 
     await db.batch([
       db.update(schema.skills)
-        .set({ status: 'ready' })
+        .set({ status: finalStatus })
         .where(and(
           eq(schema.skills.id, skillId),
           eq(schema.skills.userId, manifest.userId),
@@ -541,7 +554,7 @@ async function createSkillFromStage(input: {
     name,
     version: 1,
     enabled: false,
-    status: 'ready',
+    status: finalStatus,
     licenseClass: manifest.license.class,
     filesCount: manifest.files.length,
   }
@@ -730,6 +743,7 @@ export async function persistPendingVersion(input: {
   skillId: string
   pendingVersion: number | null
   origin: 'import' | 'update'
+  skillSetExtra?: Partial<typeof schema.skills.$inferInsert>
 }): Promise<{ version: number }> {
   const { db, bucket, manifest, contentOverrides, skillId } = input
 
@@ -771,7 +785,7 @@ export async function persistPendingVersion(input: {
         origin: input.origin,
       }),
       db.update(schema.skills)
-        .set({ pendingVersion: version })
+        .set({ ...input.skillSetExtra, pendingVersion: version })
         .where(and(
           eq(schema.skills.id, skillId),
           eq(schema.skills.userId, manifest.userId),
@@ -816,6 +830,7 @@ async function replaceAsUpdate(input: {
   bucket: SkillStageBucket
   prepared: PreparedImport
   skillId: string
+  connectedApp?: SkillImportConnectedApp
 }): Promise<CommitSkillImportResult> {
   const { db, bucket, skillId } = input
   const { manifest, contentOverrides } = input.prepared
@@ -863,6 +878,9 @@ async function replaceAsUpdate(input: {
     skillId,
     pendingVersion: skill.pendingVersion,
     origin: 'import',
+    skillSetExtra: input.connectedApp
+      ? { enabled: false, status: 'needs-review' }
+      : undefined,
   })
 
   return {
@@ -983,7 +1001,10 @@ export async function commitSkillImport(
     throw createStageNotFoundError()
   }
 
-  assertAcknowledgments(manifest, input.licenseAcknowledged)
+  assertAcknowledgments(
+    manifest,
+    input.connectedApp ? true : input.licenseAcknowledged,
+  )
 
   const jevResult = await readStoredSkillJevResult(
     kv,
@@ -1040,6 +1061,7 @@ export async function commitSkillImport(
           skillId: input.asUpdateOf,
         }),
         skillId: input.asUpdateOf,
+        connectedApp: input.connectedApp,
       })
     } catch (exception) {
       await restoreSkillStage(kv, manifest, input.now ?? Date.now())
@@ -1074,6 +1096,7 @@ export async function commitSkillImport(
           name,
         }),
         name,
+        connectedApp: input.connectedApp,
       })
     } catch (exception) {
       await restoreSkillStage(kv, manifest, input.now ?? Date.now())

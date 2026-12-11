@@ -925,7 +925,7 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   by the skill y"),
   MCP tools
   (`list_skills`, `get_skill`, `create_skill`, `update_skill`, `rename_skill`,
-  `delete_skills`, `set_project_skills`; MCP 5.1.0; the name `skills:share` reserved in the docs only), the never-public
+  `delete_skills`, `set_project_skills`, `import_skill`; MCP 5.8.0; the name `skills:share` reserved in the docs only), the never-public
   invariant and the optional S-13 sharing design, and the ticket changes it
   imposes on S-1 to S-14
 - `docs/google.md` - Google Drive, Calendar and Gmail (Phase 3b, 2026-11-23):

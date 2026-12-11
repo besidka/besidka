@@ -26,9 +26,9 @@ permission and cannot be set.
 
 | Tier | Group in the UI | Tools |
 | --- | --- | --- |
-| `read` | Read-only | 15 |
+| `read` | Read-only | 17 |
 | `write` | Write | 8 |
-| `ask-every-time` | Delete and share ("Always asks" before 2026-11-20) | 13 |
+| `ask-every-time` | Delete and share ("Always asks" before 2026-11-20) | 18 |
 
 A permission is one of three modes (`TOOL_PERMISSION_MODES`):
 
@@ -292,6 +292,14 @@ the chat is using, so it stays in the app and on MCP
 (`tests/unit/server/utils/besidka-tools/google-connections.spec.ts`,
 `docs/mcp-server.md`, "Google connections (5.5.0)").
 
+Skills (BES-520, 2026-12-11): `list_skills` and `get_skill` are read tier;
+`create_skill`, `update_skill` (files and the command), `rename_skill`,
+`import_skill` (GitHub link) and `delete_skills` are ask-every-time.
+Everything they add or change is saved switched off with `needs-review`, so a
+chat can never switch a skill on; `set_project_skills` stays excluded. The four
+write tools are in `GOOGLE_SPREADING_BESIDKA_TOOLS`. Details in
+`docs/skills.md`, section 11, "Commands, imports and chats".
+
 The route adds a short system block that explains the `besidka__` tools and
 the frame, also when no connector is on, and gives the tool loop
 `TOOL_APPROVAL_BUILT_IN_CALLS_PER_TURN` (12) extra steps when a Besidka tool
@@ -387,10 +395,11 @@ connector wins and Besidka's last up-front tools move to the index.
 
 No Besidka tool is cut any more. Every tool that is not Blocked is built with
 its approval entry; the ones that do not fit up front (with the default modes,
-most of the ask-every-time tier: since `get_chat_cost` and `get_usage_stats`
-joined the read tier on 2026-11-20, only `add_project_note` and
-`add_project_text` of that tier are up front, and `delete_artifacts`,
-`delete_chat_message`, `delete_files` and the rest load on demand) go to the tool
+the whole ask-every-time tier and the last write tool: since `list_skills`
+and `get_skill` joined the read tier on 2026-12-11 (BES-520), the 17 read
+tools and the first 7 write tools fill the 24 slots, and
+`update_project_knowledge_item`, `add_project_note`, `delete_files` and the
+rest load on demand) go to the tool
 index and reach the model through `tool_index__load`, exactly like an Auto
 connector's tools (`docs/connectors.md` section 6.2). A loaded tool keeps its
 mode, tier, taint rule, definition hash and chat grant, so a loaded delete

@@ -637,7 +637,10 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/mcp/tools/update-skill.spec.ts',
     'tests/unit/server/mcp/tools/rename-skill.spec.ts',
     'tests/unit/server/mcp/tools/delete-skills.spec.ts',
+    'tests/unit/server/mcp/tools/import-skill.spec.ts',
     'tests/unit/server/utils/mcp/private/skills.spec.ts',
+    'tests/unit/server/utils/mcp/private/skills-import.spec.ts',
+    'tests/unit/server/utils/besidka-tools/chat-adapter.spec.ts',
     'tests/unit/server/utils/skills/versions/settings.spec.ts',
     'tests/unit/server/utils/skills/versions/save.spec.ts',
     'tests/unit/server/utils/mcp/tool-scopes.spec.ts',
@@ -2676,6 +2679,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/skills/versions/read-write-paths.spec.ts',
     'tests/unit/server/utils/skills/versions/settings.spec.ts',
     'tests/unit/server/utils/mcp/private/skills.spec.ts',
+    'tests/unit/server/utils/mcp/private/skills-import.spec.ts',
     'tests/unit/server/api/v1/skills/skills-crud.spec.ts',
     'tests/unit/server/api/v1/skills/update-check.spec.ts',
     'tests/unit/utils/skills/findings.spec.ts',
@@ -6024,7 +6028,7 @@ export function getAffectedTests(changedFiles) {
       tests: mcpGoogleConnectionTests,
     },
     {
-      pattern: /^server\/(mcp\/tools\/(list|get|create|update|rename|delete)-skills?|utils\/(besidka-tools\/tools\/(list|get|create|update|rename|delete)-skills?|mcp\/private\/(skills|skill-context)|skills\/versions\/(mcp|settings|save|write|statements|route)))\.ts$/,
+      pattern: /^server\/(mcp\/tools\/(list|get|create|update|rename|delete|import)-skills?|utils\/(besidka-tools\/tools\/(list|get|create|update|rename|delete|import)-skills?|mcp\/private\/(skills|skill-context)|skills\/(versions\/(mcp|settings|save|write|statements|route)|import\/(commit|preview|github-preview|zip|rate-limit))))\.ts$/,
       tests: mcpSkillTests,
     },
     {

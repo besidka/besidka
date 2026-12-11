@@ -119,12 +119,14 @@ describe('update_skill tool', () => {
     expect(schema.safeParse({ id: 'skl1', baseVersion: 1, changes: [{ op: 'put', path: 'a.md', content: 'x' }] }).success).toBe(true)
     expect(schema.safeParse({ id: 'skl1', baseVersion: 2, changes: [{ op: 'rename', from: 'a.md', to: 'b.md' }, { op: 'delete', path: 'c.md' }] }).success).toBe(true)
     expect(schema.safeParse({ id: 'skl1', baseVersion: 0, changes: [{ op: 'delete', path: 'a.md' }] }).success).toBe(false)
-    expect(schema.safeParse({ id: 'skl1', baseVersion: 1, changes: [] }).success).toBe(false)
+    expect(schema.safeParse({ id: 'skl1', command: 'review' }).success).toBe(true)
+    expect(schema.safeParse({ id: 'skl1', command: null }).success).toBe(true)
+    expect(schema.safeParse({ id: 'skl1', command: 'x'.repeat(81) }).success).toBe(false)
     expect(schema.safeParse({ id: 'skl1', baseVersion: 1, changes: Array.from({ length: 51 }, () => ({ op: 'delete', path: 'a.md' })) }).success).toBe(false)
     expect(schema.safeParse({ id: 'skl1', baseVersion: 1, changes: [{ op: 'copy', path: 'a.md' }] }).success).toBe(false)
     expect(schema.safeParse({ id: 'skl1', baseVersion: 1, changes: [{ op: 'put', path: 'a.md', content: 'x'.repeat(200_001) }] }).success).toBe(false)
     expect(Object.keys(inputSchema).sort())
-      .toEqual(['baseVersion', 'changes', 'id'])
+      .toEqual(['baseVersion', 'changes', 'command', 'id'])
   })
 
   it('runs the domain function for the token user and logs ids only',
@@ -146,7 +148,7 @@ describe('update_skill tool', () => {
         },
       })
       expect(mocks.logger.set).toHaveBeenCalledWith({
-        mcp: { skill_id: 'skl1', change_count: 1 },
+        mcp: { skill_id: 'skl1', change_count: 1, command_change: false },
       })
       expect(mocks.enforceMcpToolRateLimit)
         .toHaveBeenCalledWith(42, 'update_skill')

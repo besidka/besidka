@@ -278,7 +278,8 @@ describe('Besidka tool descriptors', () => {
     }, CURRENT_SLUG)).toBe(false)
   })
 
-  it('reaches the ask-every-time tier with the default modes', () => {
+  it('keeps the read tier up front and indexes the rest with the default '
+    + 'modes', () => {
     const selection = selectBesidkaChatTools({
       modes: modesWith(),
       maxTools: 40,
@@ -288,9 +289,9 @@ describe('Besidka tool descriptors', () => {
 
     expect(BESIDKA_CHAT_TOOLS_MAX).toBe(24)
     expect(names).toHaveLength(24)
-    expect(names).toContain('add_project_note')
+    expect(names).toContain('list_skills')
     expect(selection.leftOut.map(candidate => candidate.tool.name))
-      .toContain('delete_chat_message')
+      .toEqual(expect.arrayContaining(['add_project_note', 'delete_chat_message']))
     expect(selection.definitionBytes).toBeLessThan(32 * 1024)
   })
 })

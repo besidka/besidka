@@ -9,6 +9,7 @@ import {
   renameMcpSkill,
 } from '~~/server/utils/mcp/private/skills'
 import { defineBesidkaTool } from '~~/server/utils/besidka-tools/define'
+import { plainToken } from '~~/server/utils/besidka-tools/summary'
 
 const inputSchema = {
   id: z
@@ -45,10 +46,13 @@ export const renameSkillBesidkaTool = defineBesidkaTool({
     openWorldHint: false,
   },
   access: 'write',
-  chat: {
-    excluded: 'Skill management stays in the Besidka app and on the MCP '
-      + 'server: a skill is a persistent instruction source, so a chat '
-      + 'must not rename the skills that steer it.',
+  chat: { expose: true, tier: 'ask-every-time' },
+  chatDescription: 'Rename one of the user\'s skills (the name line in its '
+    + 'SKILL.md). Its /command stays. The skill is switched off until the '
+    + 'user reviews it.',
+  summarize: (input: RenameSkillInput) => {
+    return `Rename the skill ${plainToken(input.id)} to `
+      + `${plainToken(input.name)}, switched off for your review`
   },
   handler: async (input: RenameSkillInput, context) => {
     const result = await renameMcpSkill(buildMcpSkillContext(context), input)
