@@ -211,7 +211,7 @@ describe('ChatInput/ToolsMenu/WebSearchSection', () => {
         .get(`[data-testid="web-search-option-${value}"]`)
         .element
         .closest('label')
-        ?.getAttribute('title')
+        ?.getAttribute('data-tooltip')
     }
 
     it('use the plain full name as the hover title, with no tooltip',

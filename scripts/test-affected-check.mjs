@@ -3214,6 +3214,11 @@ export function getAffectedTests(changedFiles) {
   const testMappings = [
     {
       pattern:
+        /^(app\/utils\/tooltip-directive\.ts|app\/plugins\/tooltip\.ts|app\/types\/tooltip-directive\.d\.ts|tests\/setup\/vitest\.setup\.dom\.ts)$/,
+      tests: ['tests/unit/utils/tooltip-directive.spec.ts'],
+    },
+    {
+      pattern:
         /^(server\/utils\/ai\/image-generation(-lock|-cost|-errors)?\.ts|server\/utils\/ai\/image-provenance\.ts|server\/db\/schemas\/image-generation-locks\.ts|server\/utils\/providers\/(openai|google|anthropic|xai|deepseek|moonshotai|qwen)\.ts|providers\/(openai|google|anthropic|xai|deepseek|moonshotai|qwen)\.ts|shared\/types\/(image-generation|providers)\.d\.ts|shared\/utils\/model\.ts|app\/composables\/chat-input\.ts|app\/types\/web-search\.d\.ts|app\/components\/ChatInput(\.client\.vue|\/(ToolsMenu(\.client|\/[A-Za-z]+)|SettingTile|Files\/Attached\/(Preview\.client|ChipShell|ChipPreviewBox))\.vue)|server\/types\/tools\.d\.ts)$/,
       tests: imageGenerationTests,
     },

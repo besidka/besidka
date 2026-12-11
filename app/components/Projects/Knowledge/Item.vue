@@ -9,13 +9,13 @@
     data-testid="knowledge-item"
   >
     <button
+      v-tooltip="name"
       type="button"
       class="
         order-1 rounded-box min-w-0 text-left
         focus-visible:outline-none focus-visible:ring-2
         focus-visible:ring-accent
       "
-      :title="name"
       data-testid="knowledge-item-open"
       @click="emit('edit', item)"
     >
@@ -76,9 +76,9 @@
       </button>
       <button
         v-else-if="item.extractStatus === 'flagged'"
+        v-tooltip="'Possible prompt injection, review it'"
         type="button"
         class="badge badge-soft badge-warning badge-sm cursor-pointer"
-        title="Possible prompt injection, review it"
         data-testid="knowledge-item-status"
         @click="emit('edit', item)"
       >

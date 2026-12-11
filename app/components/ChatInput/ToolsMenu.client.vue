@@ -156,10 +156,10 @@
               </button>
               <button
                 v-if="tile.removeLabel"
+                v-tooltip="tile.removeLabel"
                 type="button"
                 class="inline-grid place-items-center size-6 rounded-box cursor-pointer hover:bg-accent/15"
                 :aria-label="tile.removeLabel"
-                :title="tile.removeLabel"
                 :data-testid="`chat-input-tools-chip-${tile.id}-remove`"
                 @click="emit('remove-tile', tile.id)"
               >

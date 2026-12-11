@@ -19,7 +19,7 @@ describe('Chat/GoogleFileHeaderAction', () => {
     const link = wrapper.get('[data-testid="google-file-open"]')
 
     expect(link.text()).toBe(label)
-    expect(link.attributes('title')).toBe(label)
+    expect(link.attributes('data-tooltip')).toBe(label)
     expect(link.attributes('aria-label')).toBe(`${label} (opens in a new tab)`)
   })
 

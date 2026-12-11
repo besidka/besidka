@@ -146,7 +146,7 @@ describe('Projects/Knowledge/Item', () => {
 
       expect(badge.element.tagName).toBe('BUTTON')
       expect(badge.text()).toBe('needs review')
-      expect(badge.attributes('title'))
+      expect(badge.attributes('data-tooltip'))
         .toBe('Possible prompt injection, review it')
 
       await badge.trigger('click')

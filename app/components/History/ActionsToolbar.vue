@@ -44,11 +44,11 @@
         </button>
         <button
           v-if="showDelete"
+          v-tooltip="isDeleting ? 'Deleting' : 'Delete'"
           type="button"
           data-testid="bulk-delete"
           class="btn btn-sm btn-error btn-outline max-sm:btn-block"
           :disabled="isDeleting"
-          :title="isDeleting ? 'Deleting' : 'Delete'"
           @click="onDelete"
         >
           <span

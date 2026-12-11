@@ -2,10 +2,10 @@
   <div class="flex items-center gap-1 min-h-10">
     <button
       v-if="canGoBack"
+      v-tooltip="'Back'"
       type="button"
       class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy shrink-0"
       aria-label="Back"
-      title="Back"
       data-testid="side-panel-back"
       @click="emit('back')"
     >

@@ -179,7 +179,7 @@ describe('Chat/Reasoning/ApprovalStep', () => {
     expect(chatButton.attributes('aria-label')).toBe(ariaLabel)
 
     if (ariaLabel) {
-      expect(chatButton.attributes('title')).toBe(ariaLabel)
+      expect(chatButton.attributes('data-tooltip')).toBe(ariaLabel)
     }
 
     expect(wrapper.get(testId('allow-once')).classes())
@@ -231,7 +231,7 @@ describe('Chat/Reasoning/ApprovalStep', () => {
     expect(wrapper.get(testId('actions')).findAll('button')
       .map(button => button.text()))
       .toEqual(['Allow once', 'Allow in this chat', 'Always allow', 'Deny'])
-    expect(wrapper.get(testId('allow-chat')).attributes('title')).toBe(
+    expect(wrapper.get(testId('allow-chat')).attributes('data-tooltip')).toBe(
       'Runs this tool without asking in later messages of this chat, also '
       + 'after content from earlier messages.',
     )
@@ -247,7 +247,7 @@ describe('Chat/Reasoning/ApprovalStep', () => {
       })
       const always = wrapper.get(testId('allow-always'))
 
-      expect(always.attributes('title')).toBe(
+      expect(always.attributes('data-tooltip')).toBe(
         'Runs without asking in every chat until the tool changes. '
         + 'Remove it in the chat panel.',
       )
@@ -275,7 +275,7 @@ describe('Chat/Reasoning/ApprovalStep', () => {
           rememberOptions: ['once', 'always'],
         }),
       })
-      const hint = wrapper.get(testId('allow-always')).attributes('title')
+      const hint = wrapper.get(testId('allow-always')).attributes('data-tooltip')
 
       expect(wrapper.get(warningTestId).text())
         .toBe(MEMORY_TOOL_ALWAYS_ALLOW_WARNING)
@@ -294,7 +294,7 @@ describe('Chat/Reasoning/ApprovalStep', () => {
       })
 
       expect(connector.wrapper.find(warningTestId).exists()).toBe(false)
-      expect(connector.wrapper.get(testId('allow-always')).attributes('title'))
+      expect(connector.wrapper.get(testId('allow-always')).attributes('data-tooltip'))
         .toContain('until the tool changes')
 
       const forget = await mountStep({

@@ -5,6 +5,7 @@
     :data-tile-id="tile.id"
   >
     <button
+      v-tooltip="tile.ariaLabel"
       type="button"
       class="js-chat-input-tile flex rounded-box border text-left cursor-pointer transition-[height] duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       :class="[
@@ -13,7 +14,6 @@
         { 'opacity-60': tile.isDisabled },
       ]"
       :aria-label="tile.ariaLabel"
-      :title="tile.ariaLabel"
       :aria-disabled="tile.isDisabled || undefined"
       :data-testid="`chat-input-tile-${tile.id}-body`"
       :data-variant="variant"
@@ -73,11 +73,11 @@
     </button>
     <button
       v-if="tile.removeLabel"
+      v-tooltip="tile.removeLabel"
       type="button"
       class="absolute btn btn-circle btn-xs btn-error btn-soft size-4"
       :class="isPill ? 'right-2 top-3' : 'right-1 top-1'"
       :aria-label="tile.removeLabel"
-      :title="tile.removeLabel"
       :data-testid="`chat-input-tile-${tile.id}-remove`"
       @click="emit('remove', tile.id)"
     >

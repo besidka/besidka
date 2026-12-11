@@ -78,7 +78,7 @@ describe('History/ArtifactRow', () => {
     const version = wrapper.get(testId('artifact-row-version'))
 
     expect(version.text()).toBe('v3')
-    expect(version.attributes('title')).toBeUndefined()
+    expect(version.attributes('data-tooltip')).toBeUndefined()
     expect(version.classes()).toEqual(
       expect.arrayContaining(['tooltip', 'tooltip-top']),
     )
@@ -226,7 +226,7 @@ describe('History/ArtifactRow', () => {
         expect.arrayContaining(['badge-soft', 'badge-error']),
       )
       expect(open.attributes('disabled')).toBeDefined()
-      expect(open.attributes('title'))
+      expect(open.attributes('data-tooltip'))
         .toBe('This artifact was removed after a report')
       expect(wrapper.get(testId('artifact-action-open')).attributes('disabled'))
         .toBeDefined()

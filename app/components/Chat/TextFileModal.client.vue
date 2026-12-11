@@ -23,8 +23,8 @@
           />
           <h2
             :id="titleId"
+            v-tooltip="name"
             class="min-w-0 grow truncate text-base font-semibold"
-            :title="name"
             data-testid="text-file-modal-title"
           >
             {{ name }}

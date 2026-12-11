@@ -31,11 +31,11 @@
 
     <div class="list-col-grow flex-1 min-w-0">
       <button
+        v-tooltip="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
         type="button"
         class="link no-underline rounded-box block w-full truncate py-1 text-left font-medium disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
         :class="{ 'after:absolute after:inset-0': isPicker }"
         :disabled="isOpenDisabled"
-        :title="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
         data-testid="artifact-row-open"
         @click="onTitleClick"
       >
@@ -147,9 +147,9 @@
         >
           <li :class="{ 'menu-disabled': isOpenDisabled }">
             <button
+              v-tooltip="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
               type="button"
               :disabled="isOpenDisabled"
-              :title="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
               data-testid="artifact-action-open"
               @click="onOpen"
             >
@@ -189,9 +189,9 @@
           </li>
           <li :class="{ 'menu-disabled': isOpenDisabled }">
             <button
+              v-tooltip="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
               type="button"
               :disabled="isOpenDisabled"
-              :title="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
               data-testid="artifact-action-download"
               @click="onDownload"
             >

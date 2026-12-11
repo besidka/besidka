@@ -1,8 +1,8 @@
 <template>
   <span
     v-if="tool.readOnly"
+    v-tooltip="'As reported by the server'"
     class="badge badge-soft badge-success badge-sm"
-    title="As reported by the server"
   >
     Read-only
   </span>
@@ -14,8 +14,8 @@
   </span>
   <span
     v-if="tool.alwaysAsk"
+    v-tooltip="'Deletes or shares data. Asks until you choose Always allow'"
     class="badge badge-soft badge-error badge-sm"
-    title="Deletes or shares data. Asks until you choose Always allow"
   >
     Deletes or shares
   </span>

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, vi } from 'vitest'
 import { config } from '@vue/test-utils'
+import { tooltipDirective } from '~/utils/tooltip-directive'
 
 /**
  * Pre-grant all cookie-consent categories so that `usePreferenceStorage`
@@ -106,6 +107,10 @@ Object.defineProperty(window, 'matchMedia', {
 /**
  * Configure Vue Test Utils
  */
+config.global.directives = {
+  tooltip: tooltipDirective,
+}
+
 config.global.stubs = {
   Teleport: true,
   NuxtLink: {

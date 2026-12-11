@@ -17,8 +17,8 @@
       </span>
       <div class="min-w-0 grow">
         <p
+          v-tooltip="file.filename"
           class="truncate text-sm font-medium"
-          :title="file.filename"
           data-testid="office-output-card-title"
         >
           {{ file.filename }}

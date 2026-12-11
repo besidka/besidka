@@ -49,7 +49,7 @@
       >
         <span
           v-if="data.query.length > 0"
-          :title="data.query"
+          v-tooltip="data.query"
           data-testid="reasoning-search-step-query"
           class="min-w-0 truncate text-base-content/60"
         >
@@ -109,28 +109,28 @@
           </span>
           <NuxtLink
             v-if="result.internalPath"
+            v-tooltip="result.title"
             :to="result.internalPath"
             data-testid="reasoning-search-step-chat-link"
             class="link link-hover min-w-0 truncate text-left"
-            :title="result.title"
           >
             {{ result.title }}
           </NuxtLink>
           <button
             v-else-if="result.isLink"
+            v-tooltip="result.title"
             type="button"
             data-testid="reasoning-search-step-link"
             class="link link-hover min-w-0 truncate text-left"
-            :title="result.title"
             @click="openResearchLink(result.url)"
           >
             {{ result.title }}
           </button>
           <span
             v-else
+            v-tooltip="result.title"
             data-testid="reasoning-search-step-text"
             class="min-w-0 truncate"
-            :title="result.title"
           >
             {{ result.title }}
           </span>

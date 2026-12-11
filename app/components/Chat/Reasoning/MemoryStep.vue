@@ -50,7 +50,7 @@
         >
           <span
             v-if="subjectEntry"
-            :title="subjectEntry.title"
+            v-tooltip="subjectEntry.title"
             data-testid="reasoning-memory-step-entry-title"
             class="min-w-0 truncate text-base-content/60"
           >
@@ -121,9 +121,9 @@
             {{ getMemoryCategoryLabel(entry.category) }}
           </span>
           <span
+            v-tooltip="entry.title"
             data-testid="reasoning-memory-step-text"
             class="min-w-0 truncate"
-            :title="entry.title"
           >
             {{ entry.title }}
           </span>

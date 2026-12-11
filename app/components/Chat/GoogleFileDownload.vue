@@ -8,8 +8,8 @@
     @focusout="onFocusOut"
   >
     <summary
+      v-tooltip="'Download'"
       class="btn btn-sm btn-soft max-sm:btn-square"
-      title="Download"
       data-testid="google-file-download-trigger"
     >
       <Icon

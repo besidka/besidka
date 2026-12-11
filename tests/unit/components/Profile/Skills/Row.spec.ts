@@ -66,7 +66,7 @@ describe('Profile/Skills/Row', () => {
     }))
 
     expect(on.get(testId('skill-row-scripts')).text()).toBe('Scripts on')
-    expect(on.get(testId('skill-row-scripts')).attributes('title'))
+    expect(on.get(testId('skill-row-scripts')).attributes('data-tooltip'))
       .toContain('Uploaded to your Anthropic workspace')
 
     const off = await mountRow(createSkillSummary({

@@ -785,7 +785,7 @@ describe('Chat/Reasoning', () => {
     const title = wrapper.get('[data-testid="reasoning-step-title"]')
 
     expect(title.text()).toBe('Analyzing the request in…')
-    expect(title.attributes('title')).toBe(longTitle)
+    expect(title.attributes('data-tooltip')).toBe(longTitle)
     expect(title.classes()).toContain('truncate')
     expect(title.classes()).toContain('min-w-0')
   })
@@ -798,7 +798,7 @@ describe('Chat/Reasoning', () => {
     const title = wrapper.get('[data-testid="reasoning-step-title"]')
 
     expect(title.text()).toBe('Thinking about the request')
-    expect(title.attributes('title')).toBe('Thinking about the request')
+    expect(title.attributes('data-tooltip')).toBe('Thinking about the request')
   })
 
   it(
@@ -816,7 +816,7 @@ describe('Chat/Reasoning', () => {
       const expectedTitle = longSentence.slice(0, -1)
 
       expect(title.text()).toBe(expectedTitle)
-      expect(title.attributes('title')).toBe(expectedTitle)
+      expect(title.attributes('data-tooltip')).toBe(expectedTitle)
       expect(title.classes()).not.toContain('truncate')
       expect(title.classes()).toContain('break-words')
       expect(title.classes()).toContain('min-w-0')
@@ -2192,7 +2192,7 @@ describe('Chat/Reasoning', () => {
             .toContain('Reasoned · 1,200 tokens')
           expect(headerSpan(wrapper).text()).not.toContain('Steps')
           expect(wrapper.get('[data-testid="hidden-reasoning-summary"]')
-            .attributes('title')).toContain('reasoned before answering')
+            .attributes('data-tooltip')).toContain('reasoned before answering')
           expect(wrapper.get('summary svg').html())
             .toBe(mediumWrapper.get('summary svg').html())
         })

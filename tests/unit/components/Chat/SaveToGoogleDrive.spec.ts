@@ -58,7 +58,7 @@ describe('Chat/SaveToGoogleDrive', () => {
 
       expect(button.attributes('aria-label'))
         .toBe('Save Report.md to Google Drive')
-      expect(button.attributes('title')).toBe('Save to Google Drive')
+      expect(button.attributes('data-tooltip')).toBe('Save to Google Drive')
       expect(button.text()).toBe('')
     })
 

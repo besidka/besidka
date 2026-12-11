@@ -80,9 +80,9 @@
         <HistoryArtifactBadge :count="chat.artifactCount" />
         <span
           v-if="isMemoryExcluded"
+          v-tooltip="CHAT_MEMORY_EXCLUSION_HELPER"
           data-testid="chat-memory-excluded-badge"
           class="badge badge-ghost badge-sm gap-1"
-          :title="CHAT_MEMORY_EXCLUSION_HELPER"
         >
           <Icon :name="CHAT_MEMORY_EXCLUSION_ICON" size="10" />
           {{ CHAT_MEMORY_EXCLUSION_INDICATOR }}

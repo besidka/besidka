@@ -1066,7 +1066,7 @@ describe('Chat/ContextMenu.client', () => {
       const modelRow = wrapper.get('[data-testid="message-menu-model"]')
 
       expect(modelRow.text()).toContain('GPT-5.4')
-      expect(modelRow.get('span[title]').attributes('title')).toBe(
+      expect(modelRow.get('span[data-tooltip]').attributes('data-tooltip')).toBe(
         'gpt-5.4',
       )
     })
@@ -1091,7 +1091,7 @@ describe('Chat/ContextMenu.client', () => {
       )
 
       expect(dateTimeRow.classes()).toContain('truncate')
-      expect(dateTimeRow.attributes('title')).toBe(dateTimeRow.text())
+      expect(dateTimeRow.attributes('data-tooltip')).toBe(dateTimeRow.text())
     })
 
     it('falls back to the raw id for an unknown model', async () => {
@@ -1382,7 +1382,7 @@ describe('Chat/ContextMenu.client', () => {
         const valueSpan = providerRow.get('span.truncate')
 
         expect(valueSpan.classes()).toContain('min-w-0')
-        expect(valueSpan.attributes('title')).toBe('Cloudflare AI Gateway')
+        expect(valueSpan.attributes('data-tooltip')).toBe('Cloudflare AI Gateway')
       })
 
     it('hides the provider row when no provider info is present', async () => {
@@ -1687,7 +1687,7 @@ describe('Chat/ContextMenu.client', () => {
         )
         const valueSpan = row.get('span.truncate')
 
-        expect(valueSpan.attributes('title')).toBe(valueSpan.text())
+        expect(valueSpan.attributes('data-tooltip')).toBe(valueSpan.text())
       })
   })
 
@@ -1799,12 +1799,12 @@ describe('Chat/ContextMenu.client', () => {
 
         const toolsRow = wrapper.get('[data-testid="message-menu-tools"]')
         const valueWrapper = toolsRow.findAll('span').find((span) => {
-          return span.attributes('title')?.includes('Web search (Brave)')
+          return span.attributes('data-tooltip')?.includes('Web search (Brave)')
         })
 
         expect(valueWrapper).toBeDefined()
         expect(valueWrapper?.classes()).not.toContain('flex-wrap')
-        expect(valueWrapper?.attributes('title')).toBe(
+        expect(valueWrapper?.attributes('data-tooltip')).toBe(
           'Web search (Brave), Image generation',
         )
 

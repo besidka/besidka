@@ -312,7 +312,7 @@ describe('ChatInput/Files/Attached/Preview', () => {
 
       expect(hint.text()).toBe('3 sheets · formulas')
       expect(hint.attributes('aria-label')).toBe('3 sheets · formulas')
-      expect(hint.attributes('title')).toMatch(/^3 sheets · formulas: /)
+      expect(hint.attributes('data-tooltip')).toMatch(/^3 sheets · formulas: /)
       expect(hint.classes()).toContain('max-w-36')
       expect(hint.get('span').classes()).toContain('truncate')
       expect(hint.element.tagName).toBe('BUTTON')
@@ -497,7 +497,7 @@ describe('ChatInput/Files/Attached/Preview', () => {
       const hint = wrapper.get('[data-testid="files-delivery-hint"]')
 
       expect(hint.text()).toBe('1 image not sent')
-      expect(hint.attributes('title')).toBe(
+      expect(hint.attributes('data-tooltip')).toBe(
         '1 image not sent: The model gets this file\'s text only. Images, charts and formatting aren\'t sent.',
       )
       expect(hint.classes()).toEqual(expect.arrayContaining([
@@ -541,13 +541,13 @@ describe('ChatInput/Files/Attached/Preview', () => {
         const hint = wrapper.get('[data-testid="files-delivery-hint"]')
 
         expect(note.text()).toBe('Converted from .xls')
-        expect(note.attributes('title')).toBe(
+        expect(note.attributes('data-tooltip')).toBe(
           'Converted to .xlsx in your browser before upload. Formulas keep '
           + 'their last calculated values. Styles, charts and macros are not '
           + 'kept.',
         )
         expect(hint.text()).toBe('Values and formulas')
-        expect(hint.attributes('title')).toContain('2 images aren\'t sent.')
+        expect(hint.attributes('data-tooltip')).toContain('2 images aren\'t sent.')
       })
 
     it('shows no converted note for a file that was not converted',
@@ -664,7 +664,7 @@ describe('ChatInput/Files/Attached/Preview', () => {
         const marks = wrapper.findAll('[data-testid="files-preview-drive-mark"]')
 
         expect(marks).toHaveLength(1)
-        expect(marks[0]!.attributes('title')).toBe('Google Drive')
+        expect(marks[0]!.attributes('data-tooltip')).toBe('Google Drive')
         expect(marks[0]!.attributes('aria-label')).toBe(
           'Plan.md is a copy of a Google Drive file',
         )

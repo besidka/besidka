@@ -257,7 +257,7 @@ test.describe('create_document', () => {
 
         await expect(
           page.getByTestId('files-modal')
-            .locator(`[title="${FILE_NAME}"]`)
+            .locator(`[data-tooltip="${FILE_NAME}"]`)
             .filter({ visible: true })
             .first(),
         ).toBeVisible({ timeout: 15_000 })

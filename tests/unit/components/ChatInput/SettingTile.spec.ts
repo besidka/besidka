@@ -208,7 +208,7 @@ describe('ChatInput/SettingTile', () => {
         .exists()).toBe(true)
       expect(wrapper.find('[data-testid="chat-input-tile-auto-badge"]')
         .exists()).toBe(false)
-      expect(body.attributes('title'))
+      expect(body.attributes('data-tooltip'))
         .toBe('Image generation is always on for this model')
       expect(body.text()).not.toMatch(/required/i)
     })

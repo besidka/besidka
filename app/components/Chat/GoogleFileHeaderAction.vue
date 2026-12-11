@@ -7,11 +7,11 @@
       :chat-slug="chatSlug"
     />
     <a
+      v-tooltip="openLabel"
       :href="openLink"
       target="_blank"
       rel="noopener noreferrer"
       class="btn btn-sm btn-soft max-w-44 shrink"
-      :title="openLabel"
       :aria-label="`${openLabel} (opens in a new tab)`"
       data-testid="google-file-open"
     >

@@ -6,12 +6,12 @@
     <div
       v-for="(file, index) in files"
       :key="file.id"
+      v-tooltip="unsupportedReasons[file.id]"
       role="button"
       tabindex="0"
       :data-file-index="index"
       :aria-pressed="selectedIds.has(file.id)"
       :aria-disabled="unsupportedReasons[file.id] ? true : undefined"
-      :title="unsupportedReasons[file.id]"
       class="group relative aspect-square rounded-box overflow-hidden bg-base-200 hover:ring-2 hover:ring-text/50 transition-all focus:outline-none focus:ring-2 focus:ring-text"
       :class="{
         'ring-2 ring-text': selectedIds.has(file.id),
@@ -89,8 +89,8 @@
       </span>
       <span
         v-else-if="textNotes[file.id]"
+        v-tooltip="textNotes[file.id]?.description"
         class="badge badge-soft badge-xs absolute top-1 left-1 z-10 max-w-[calc(100%-0.5rem)] truncate leading-none"
-        :title="textNotes[file.id]?.description"
         data-testid="files-text-note"
       >
         {{ textNotes[file.id]?.label }}
@@ -113,8 +113,8 @@
         </span>
         <span
           v-else-if="isConnectedAppFile(file)"
+          v-tooltip="CONNECTED_APP_FILE_BADGE_TITLE"
           class="badge badge-soft badge-xs text-2xs leading-none gap-0.5"
-          :title="CONNECTED_APP_FILE_BADGE_TITLE"
           data-testid="files-app-badge"
         >
           <Icon name="lucide:plug" size="10" />
@@ -145,20 +145,20 @@
       >
         <button
           v-if="canPreviewFile(file)"
+          v-tooltip="'Preview'"
           type="button"
           class="btn btn-circle btn-xs btn-soft"
           aria-label="Preview document"
-          title="Preview"
           data-testid="files-action-preview"
           @click="$emit('preview', file)"
         >
           <Icon name="lucide:eye" size="12" />
         </button>
         <a
+          v-tooltip="'Download'"
           :href="getFileDownloadUrl(file.storageKey)"
           class="btn btn-circle btn-xs btn-soft"
           :aria-label="`Download ${file.name}`"
-          title="Download"
           @click.stop="onDownloadClick($event, {
             url: getFileDownloadUrl(file.storageKey),
             fileName: file.name,
@@ -175,29 +175,29 @@
         />
         <button
           v-if="refreshable"
+          v-tooltip="'Refresh from Google Drive'"
           type="button"
           class="btn btn-circle btn-xs btn-soft max-sm:hidden"
           aria-label="Refresh from Google Drive"
-          title="Refresh from Google Drive"
           data-testid="files-action-refresh"
           @click="$emit('refresh', file)"
         >
           <Icon name="lucide:refresh-cw" size="12" />
         </button>
         <button
+          v-tooltip="'Rename'"
           type="button"
           class="btn btn-circle btn-xs btn-soft max-sm:hidden"
           aria-label="Rename file"
-          title="Rename"
           @click="$emit('rename', file)"
         >
           <Icon name="lucide:pencil" size="12" />
         </button>
         <button
+          v-tooltip="'Delete'"
           type="button"
           class="btn btn-circle btn-xs btn-error btn-soft max-sm:hidden"
           aria-label="Delete file"
-          title="Delete"
           @click="$emit('delete', file)"
         >
           <Icon name="lucide:trash-2" size="12" />

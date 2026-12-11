@@ -134,7 +134,7 @@
           class="mr-1.5"
         />
         <span
-          :title="step.title"
+          v-tooltip="step.title"
           data-testid="reasoning-step-title"
           class="min-w-0"
           :class="[

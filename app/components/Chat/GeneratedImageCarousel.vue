@@ -19,10 +19,10 @@
         class="flex items-center gap-1"
       >
         <button
+          v-tooltip="'Previous images'"
           type="button"
           class="btn btn-sm btn-ghost btn-circle"
           aria-label="Previous images"
-          title="Previous images"
           :disabled="!canScrollBack"
           data-testid="generated-image-carousel-previous"
           @click="scrollByPage(-1)"
@@ -30,10 +30,10 @@
           <Icon name="lucide:chevron-left" size="16" aria-hidden="true" />
         </button>
         <button
+          v-tooltip="'Next images'"
           type="button"
           class="btn btn-sm btn-ghost btn-circle"
           aria-label="Next images"
-          title="Next images"
           :disabled="!canScrollForward"
           data-testid="generated-image-carousel-next"
           @click="scrollByPage(1)"

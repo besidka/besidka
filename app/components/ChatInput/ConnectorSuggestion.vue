@@ -18,10 +18,10 @@
       </span>
       <span class="flex shrink-0 gap-1">
         <button
+          v-tooltip="isAtLimit ? limitHint : undefined"
           type="button"
           class="btn btn-xs btn-primary min-h-8"
           :disabled="isSaving || isAtLimit"
-          :title="isAtLimit ? limitHint : undefined"
           data-testid="connector-suggestion-turn-on"
           @click="emit('turn-on')"
         >

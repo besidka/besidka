@@ -32,7 +32,7 @@
         data-testid="reasoning-google-step-reference"
       >
         <span
-          :title="reference.title || undefined"
+          v-tooltip="reference.title || undefined"
           class="min-w-0 truncate text-base-content/70"
         >
           {{ describeGoogleStepReference(reference).text }}

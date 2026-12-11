@@ -137,10 +137,10 @@
         <button
           v-for="button in buttons"
           :key="button.remember"
+          v-tooltip="button.ariaLabel ?? getButtonHint(button.remember)"
           type="button"
           class="btn btn-sm max-md:w-full"
           :class="button.remember === 'always' ? 'btn-soft' : 'btn-primary'"
-          :title="button.ariaLabel ?? getButtonHint(button.remember)"
           :aria-label="button.ariaLabel"
           :disabled="isBusy"
           :data-testid="`reasoning-approval-step-allow-${button.remember}`"

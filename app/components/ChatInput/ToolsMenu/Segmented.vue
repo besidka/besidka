@@ -12,12 +12,12 @@
     <label
       v-for="(option, index) in options"
       :key="option.value"
+      v-tooltip="option.tooltip ?? option.title"
       class="relative block min-w-0"
       :class="[
         index > 0 ? 'border-l border-base-300' : '',
         disabled || option.disabled ? 'cursor-not-allowed' : 'cursor-pointer',
       ]"
-      :title="option.tooltip ?? option.title"
       @pointerdown="onPointerDown"
       @keydown="onKeyDown"
     >

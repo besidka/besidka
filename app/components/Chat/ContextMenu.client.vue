@@ -22,9 +22,9 @@
           >
             <div
               v-if="dateTimeInfo.date"
+              v-tooltip="`${dateTimeInfo.date} · ${dateTimeInfo.time}`"
               data-testid="message-menu-datetime"
               class="truncate text-right text-xs font-normal text-base-content/50"
-              :title="`${dateTimeInfo.date} · ${dateTimeInfo.time}`"
             >
               {{ dateTimeInfo.date }} · {{ dateTimeInfo.time }}
             </div>
@@ -35,8 +35,8 @@
             >
               <span class="shrink-0 font-normal text-base-content/50">Model</span>
               <span
+                v-tooltip="info.model"
                 class="min-w-0 truncate font-normal text-base-content"
-                :title="info.model"
               >
                 {{ modelDisplayName }}
               </span>
@@ -61,8 +61,8 @@
                   class="size-3.5 shrink-0"
                 />
                 <span
+                  v-tooltip="providerDisplayLabel"
                   class="min-w-0 truncate"
-                  :title="providerDisplayLabel"
                 >{{ providerDisplayLabel }}</span>
               </span>
             </div>
@@ -90,8 +90,8 @@
             >
               <span class="shrink-0 font-normal text-base-content/50">Tools</span>
               <span
+                v-tooltip="toolsLabel"
                 class="flex min-w-0 items-center justify-end gap-1.5 font-normal text-base-content"
-                :title="toolsLabel"
               >
                 <Icon :name="toolsIconName" size="14" class="shrink-0" />
                 <span class="min-w-0 truncate">{{ toolsLabel }}</span>
@@ -137,8 +137,8 @@
                   {{ searchRowLabel }}
                 </span>
                 <span
+                  v-tooltip="searchGroundingLabel"
                   class="min-w-0 truncate font-normal text-base-content"
-                  :title="searchGroundingLabel"
                 >
                   {{ searchGroundingLabel }}
                 </span>
