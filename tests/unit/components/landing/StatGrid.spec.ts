@@ -50,7 +50,7 @@ describe('StatGrid.vue', () => {
       'Conversations shared',
     ])
     expect(mocks.useLazyFetch).toHaveBeenCalledWith('/api/v1/stats', {
-      query: { v: 'feature-stats-1' },
+      query: { v: 'feature-stats-2' },
     }, expect.any(String))
   })
 
@@ -88,41 +88,5 @@ describe('StatGrid.vue', () => {
 
     expect(cards).toHaveLength(4)
     expect(cards[3]?.classes()).not.toContain('max-md:col-span-2')
-  })
-
-  it('hides a tile below its minimum value and recounts the last card',
-    async () => {
-      const wrapper = await mountSuspended(StatGrid, {
-        props: {
-          metrics: [
-            ...FIVE_METRICS.slice(0, 4),
-            { metric: 'skills', label: 'Skills', minValue: 10 },
-          ],
-        },
-      })
-
-      const cards = wrapper.findAll('.rounded-2xl')
-
-      expect(cards).toHaveLength(4)
-      expect(wrapper.text()).not.toContain('Skills')
-      expect(cards[3]?.classes()).not.toContain('max-md:col-span-2')
-    })
-
-  it('shows a tile once it reaches its minimum value', async () => {
-    mocks.useLazyFetch.mockReturnValue({
-      data: ref({ users: 10, skills: 12 }),
-      pending: ref(false),
-    })
-
-    const wrapper = await mountSuspended(StatGrid, {
-      props: {
-        metrics: [
-          { metric: 'users', label: 'Users' },
-          { metric: 'skills', label: 'Skills', minValue: 10 },
-        ],
-      },
-    })
-
-    expect(wrapper.text()).toContain('Skills')
   })
 })

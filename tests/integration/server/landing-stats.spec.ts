@@ -36,21 +36,26 @@ describe('landing statistics', () => {
         created_at integer
       );
       CREATE TABLE projects (id integer PRIMARY KEY, created_at integer);
-      CREATE TABLE project_knowledge_items (
+      CREATE TABLE documents (
         id integer PRIMARY KEY,
+        status text NOT NULL,
         created_at integer
       );
-      CREATE TABLE memory_entries (id integer PRIMARY KEY, created_at integer);
-      CREATE TABLE documents (id integer PRIMARY KEY, created_at integer);
-      CREATE TABLE artifacts (id integer PRIMARY KEY, created_at integer);
+      CREATE TABLE artifacts (
+        id integer PRIMARY KEY,
+        takedown_at integer,
+        created_at integer
+      );
+      INSERT INTO documents (id, status, created_at) VALUES
+        (1, 'ready', ${recent}),
+        (2, 'failed', ${recent});
+      INSERT INTO artifacts (id, takedown_at, created_at) VALUES
+        (1, NULL, ${recent}),
+        (2, ${recent}, ${recent});
       CREATE TABLE connectors (
         id integer PRIMARY KEY,
         status text NOT NULL,
-        created_at integer
-      );
-      CREATE TABLE google_connections (
-        id integer PRIMARY KEY,
-        status text NOT NULL,
+        enabled integer NOT NULL,
         created_at integer
       );
       CREATE TABLE skills (id integer PRIMARY KEY, created_at integer);
@@ -72,12 +77,10 @@ describe('landing statistics', () => {
         (2, 'completed', ${previous}),
         (3, 'running', ${recent});
       INSERT INTO projects (id, created_at) VALUES (1, ${previous});
-      INSERT INTO connectors (id, status, created_at) VALUES
-        (1, 'ready', ${recent}),
-        (2, 'needs-auth', ${recent});
-      INSERT INTO google_connections (id, status, created_at) VALUES
-        (1, 'active', ${recent}),
-        (2, 'revoked', ${recent});
+      INSERT INTO connectors (id, status, enabled, created_at) VALUES
+        (1, 'ready', 1, ${recent}),
+        (2, 'needs-auth', 1, ${recent}),
+        (3, 'ready', 0, ${recent});
       INSERT INTO skills (id, created_at) VALUES (1, ${recent});
     `)
 
@@ -108,12 +111,9 @@ describe('landing statistics', () => {
       sharedChats: 2,
       researches: 2,
       projects: 1,
-      projectKnowledge: 0,
-      memories: 0,
-      documents: 0,
-      artifacts: 0,
+      documents: 1,
+      artifacts: 1,
       connectors: 1,
-      googleConnections: 1,
       skills: 1,
       updatedAt: expect.any(String),
     })
@@ -126,10 +126,9 @@ describe('landing statistics', () => {
       researches: { recent: 1, previous: 1 },
       projects: { recent: 0, previous: 1 },
       connectors: { recent: 1, previous: 0 },
-      googleConnections: { recent: 1, previous: 0 },
     })
     expect(result.changes.files).toBeUndefined()
-    expect(LANDING_STATS_CACHE_NAME).toBe('landing-stats-v5')
+    expect(LANDING_STATS_CACHE_NAME).toBe('landing-stats-v6')
     expect(defineCachedFunction).toHaveBeenCalledWith(
       expect.any(Function),
       expect.objectContaining({ name: LANDING_STATS_CACHE_NAME }),

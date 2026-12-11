@@ -49,23 +49,21 @@ export const LANDING_METRICS: readonly MetricDefinition[] = [
   },
   { metric: 'projects', table: 'projects', trackChange: true },
   {
-    metric: 'projectKnowledge',
-    table: 'project_knowledge_items',
-    trackChange: true,
-  },
-  { metric: 'memories', table: 'memory_entries', trackChange: true },
-  { metric: 'documents', table: 'documents', trackChange: true },
-  { metric: 'artifacts', table: 'artifacts', trackChange: true },
-  {
-    metric: 'connectors',
-    table: 'connectors',
+    metric: 'documents',
+    table: 'documents',
     where: `status = 'ready'`,
     trackChange: true,
   },
   {
-    metric: 'googleConnections',
-    table: 'google_connections',
-    where: `status = 'active'`,
+    metric: 'artifacts',
+    table: 'artifacts',
+    where: 'takedown_at IS NULL',
+    trackChange: true,
+  },
+  {
+    metric: 'connectors',
+    table: 'connectors',
+    where: `status = 'ready' AND enabled = 1`,
     trackChange: true,
   },
   { metric: 'skills', table: 'skills', trackChange: true },
@@ -73,7 +71,7 @@ export const LANDING_METRICS: readonly MetricDefinition[] = [
 
 export const STAT_CHANGE_WINDOW_SECONDS = 30 * 24 * 60 * 60
 
-export const LANDING_STATS_CACHE_NAME = 'landing-stats-v5'
+export const LANDING_STATS_CACHE_NAME = 'landing-stats-v6'
 
 function countExpression(
   definition: MetricDefinition,

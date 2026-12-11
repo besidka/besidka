@@ -101,7 +101,7 @@ describe('landing stats API', () => {
             cookie: 'better-auth.session_token=secret',
           }),
         },
-        url: new URL('http://localhost/api/v1/stats?v=feature-stats-1'),
+        url: new URL('http://localhost/api/v1/stats?v=feature-stats-2'),
       } as never)
 
       expect(getSession).not.toHaveBeenCalled()
@@ -159,12 +159,9 @@ describe('landing stats API', () => {
 
       expect(result).toMatchObject({
         projects: 0,
-        projectKnowledge: 0,
-        memories: 0,
         documents: 0,
         artifacts: 0,
         connectors: 0,
-        googleConnections: 0,
         skills: 0,
         changes: {},
         source: 'fallback',

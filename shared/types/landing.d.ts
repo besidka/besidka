@@ -8,12 +8,9 @@ export type StatMetric
     | 'sharedChats'
     | 'researches'
     | 'projects'
-    | 'projectKnowledge'
-    | 'memories'
     | 'documents'
     | 'artifacts'
     | 'connectors'
-    | 'googleConnections'
     | 'skills'
 
 export interface StatChange {

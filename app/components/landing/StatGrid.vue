@@ -7,7 +7,7 @@
       "
     >
       <LandingStatCard
-        v-for="(item, index) in visibleMetrics"
+        v-for="(item, index) in metrics"
         :key="item.metric"
         :class="{ 'max-md:col-span-2': isFullWidthCard(index) }"
         :metric="item.metric"
@@ -21,8 +21,9 @@
       class="mt-2 block text-xs text-base-content/70"
       data-testid="stat-change-note"
     >
-      "New" counts the last 30 days. The percentage compares it with the 30
-      days before.
+      The small number is what was added in the last 30 days. The badge
+      compares it with the 30 days before: in percent, or as a difference
+      when the earlier count is under 5.
     </small>
   </div>
 </template>
@@ -42,25 +43,11 @@ const props = withDefaults(defineProps<{
     label: string
     icon?: string
     format?: 'compact' | 'full'
-    minValue?: number
   }[]
 }>(), {})
 
 const { data, pending } = await useLazyFetch('/api/v1/stats', {
-  query: { v: 'feature-stats-1' },
-})
-
-const visibleMetrics = computed(() => {
-  return props.metrics.filter((item) => {
-    if (!item.minValue) {
-      return true
-    }
-
-    const source = data.value as Record<string, unknown> | null | undefined
-    const value = source?.[item.metric]
-
-    return typeof value === 'number' && value >= item.minValue
-  })
+  query: { v: 'feature-stats-2' },
 })
 
 const hasChanges = computed<boolean>(() => {
@@ -73,8 +60,8 @@ const hasChanges = computed<boolean>(() => {
 })
 
 function isFullWidthCard(index: number): boolean {
-  return index === visibleMetrics.value.length - 1
-    && visibleMetrics.value.length % 2 === 1
+  return index === props.metrics.length - 1
+    && props.metrics.length % 2 === 1
 }
 
 provide<InjectedStats>('stat-grid-data', { data, pending })

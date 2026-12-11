@@ -14,8 +14,7 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
  *
  * Response shape: every metric in `LANDING_METRICS` as a number (users,
  * chats, messages, files, uploadedFiles, generatedImages, sharedChats,
- * researches, projects, projectKnowledge, memories, documents, artifacts,
- * connectors, googleConnections, skills), plus:
+ * researches, projects, documents, artifacts, connectors, skills), plus:
  * {
  *   changes: { [metric]: { recent: number, previous: number } }
  *     // rows created in the last 30 days and in the 30 days before

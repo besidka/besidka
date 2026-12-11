@@ -107,17 +107,24 @@ describe('landing stats', () => {
       'created_at >= 94816000 AND created_at < 97408000',
     )
     expect(query).toContain(
-      `(SELECT count(*) FROM connectors WHERE status = 'ready') AS connectors`,
+      `(SELECT count(*) FROM connectors WHERE status = 'ready' AND enabled = 1)`
+      + ' AS connectors',
+    )
+    expect(query).toContain(
+      `(SELECT count(*) FROM documents WHERE status = 'ready') AS documents`,
+    )
+    expect(query).toContain(
+      '(SELECT count(*) FROM artifacts WHERE takedown_at IS NULL) AS artifacts',
     )
   })
 
-  it('bumps the cache name to v5 so the new fields cannot be served stale', async () => {
+  it('bumps the cache name to v6 so the new fields cannot be served stale', async () => {
     vi.stubGlobal('useDb', () => createDb(null))
 
     await importStats()
 
     expect(capturedCacheOptions).toMatchObject({
-      name: 'landing-stats-v5',
+      name: 'landing-stats-v6',
       group: 'landing',
     })
   })

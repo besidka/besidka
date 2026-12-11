@@ -53,66 +53,43 @@ describe('HomeStats.vue', () => {
       },
       {
         metric: 'researches',
-        label: 'Research reports generated',
+        label: 'Research reports',
         icon: 'lucide:telescope',
       },
       {
         metric: 'projects',
         label: 'Projects created',
         icon: 'lucide:folder',
-        minValue: 10,
-      },
-      {
-        metric: 'projectKnowledge',
-        label: 'Project knowledge items',
-        icon: 'lucide:library',
-        minValue: 10,
-      },
-      {
-        metric: 'memories',
-        label: 'Memories saved',
-        icon: 'lucide:brain',
-        minValue: 10,
       },
       {
         metric: 'documents',
         label: 'Documents created',
         icon: 'lucide:file-text',
-        minValue: 10,
       },
       {
         metric: 'artifacts',
         label: 'Artifacts built',
         icon: 'lucide:app-window',
-        minValue: 10,
       },
       {
         metric: 'connectors',
-        label: 'Connectors connected',
+        label: 'Connectors in use',
         icon: 'lucide:plug',
-        minValue: 10,
-      },
-      {
-        metric: 'googleConnections',
-        label: 'Google accounts connected',
-        icon: 'lucide:cloud',
-        minValue: 10,
       },
       {
         metric: 'skills',
         label: 'Skills created',
         icon: 'lucide:sparkles',
-        minValue: 10,
       },
     ])
   })
 
-  it('keeps the tile count within the 20 tile limit', async () => {
+  it('fills four rows of three on desktop', async () => {
     const wrapper = await mountSuspended(HomeStats, mountOptions)
 
     const statGrid = wrapper.getComponent({ name: 'LandingStatGrid' })
 
-    expect(statGrid.props('metrics').length).toBeLessThanOrEqual(20)
+    expect(statGrid.props('metrics')).toHaveLength(12)
   })
 
   it('shows uploaded files and generated images as separate metrics',

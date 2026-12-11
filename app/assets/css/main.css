@@ -208,6 +208,26 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
     --size-selector: 0.1875rem;
   }
 
+  /**
+   * The compact selector above made xs and sm badges 12 and 15 px tall for
+   * 10 and 12 px text, so the text touched the edges and Nunito's tall
+   * ascent pushed it off center. Give them room and trim the text box to the
+   * cap height so the label sits in the middle (BES-508).
+   */
+  .badge-xs {
+    --size: 1rem;
+  }
+
+  .badge-sm {
+    --size: 1.25rem;
+  }
+
+  .badge-xs,
+  .badge-sm {
+    line-height: 1;
+    text-box: trim-both cap alphabetic;
+  }
+
   :where(.textarea) {
     border-radius: var(--radius-box);
   }

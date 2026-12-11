@@ -1,20 +1,9 @@
 <template>
   <div
-    class="rounded-2xl p-4 flex flex-col items-start gap-1
+    class="rounded-2xl p-4 flex flex-col gap-2
       bg-base-100/50 dark:bg-base-content/5"
   >
-    <div class="flex items-center gap-2.5">
-      <div
-        v-if="icon"
-        class="size-8 shrink-0 rounded-xl bg-base-200 grid place-items-center
-          text-accent"
-      >
-        <Icon
-          :name="icon"
-          class="size-4.5"
-          aria-hidden="true"
-        />
-      </div>
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <div
         v-if="isLoading"
         class="skeleton skeleton--default h-7 w-16 rounded-md"
@@ -30,38 +19,47 @@
       >
         {{ displayValue }}
       </span>
+      <span
+        v-if="change && !isLoading"
+        class="flex items-center gap-1.5 max-sm:basis-full"
+        data-testid="stat-change"
+      >
+        <span class="sr-only">{{ changeAriaLabel }}</span>
+        <span
+          class="text-sm font-semibold text-base-content/70 tabular-nums
+            leading-none"
+          aria-hidden="true"
+        >
+          +{{ formatCompactNumber(change.recent) }}
+        </span>
+        <span
+          v-if="changeBadge"
+          class="badge badge-soft badge-xs gap-0.5 tabular-nums"
+          :class="changeBadgeClass"
+          data-testid="stat-change-percent"
+          aria-hidden="true"
+        >
+          <Icon
+            v-if="changeBadge.direction !== 'flat'"
+            :name="changeBadge.direction === 'up'
+              ? 'lucide:trending-up'
+              : 'lucide:trending-down'"
+            class="size-3"
+          />
+          {{ changeBadge.label }}
+        </span>
+      </span>
     </div>
-    <p class="text-xs sm:text-sm text-base-content/70 leading-snug">
-      {{ label }}
-    </p>
-    <div
-      v-if="change && !isLoading"
-      class="mt-auto pt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1"
-      data-testid="stat-change"
-    >
-      <span class="sr-only">{{ changeAriaLabel }}</span>
-      <span
-        class="text-xs text-base-content/70 tabular-nums"
+    <div class="flex items-start gap-1.5">
+      <Icon
+        v-if="icon"
+        :name="icon"
+        class="mt-px size-4 shrink-0 text-accent sm:mt-0.5"
         aria-hidden="true"
-      >
-        +{{ formatCompactNumber(change.recent) }} new
-      </span>
-      <span
-        v-if="changePercent !== null"
-        class="badge badge-soft badge-xs gap-0.5 tabular-nums"
-        :class="changeBadgeClass"
-        data-testid="stat-change-percent"
-        aria-hidden="true"
-      >
-        <Icon
-          v-if="changeDirection !== 'flat'"
-          :name="changeDirection === 'up'
-            ? 'lucide:trending-up'
-            : 'lucide:trending-down'"
-          class="size-3"
-        />
-        {{ changePercentLabel }}
-      </span>
+      />
+      <p class="text-xs sm:text-sm text-base-content/70 leading-snug">
+        {{ label }}
+      </p>
     </div>
   </div>
 </template>
@@ -86,7 +84,7 @@ const { data: ownData, pending: ownPending } = await useLazyFetch(
   '/api/v1/stats',
   {
     immediate: !injectedStats,
-    query: { v: 'feature-stats-1' },
+    query: { v: 'feature-stats-2' },
   },
 )
 
@@ -149,44 +147,52 @@ const change = computed<StatChange | null>(() => {
   return { recent, previous }
 })
 
-const changePercent = computed<number | null>(() => {
-  if (!change.value || change.value.previous <= 0) {
+const MIN_PREVIOUS_FOR_PERCENT = 5
+
+type ChangeBadge = {
+  label: string
+  direction: 'up' | 'down' | 'flat'
+  percent: boolean
+  amount: number
+}
+
+const changeBadge = computed<ChangeBadge | null>(() => {
+  if (!change.value) {
     return null
   }
 
   const { recent, previous } = change.value
 
-  return Math.round(((recent - previous) / previous) * 100)
-})
-
-const changeDirection = computed<'up' | 'down' | 'flat'>(() => {
-  if (changePercent.value === null || changePercent.value === 0) {
-    return 'flat'
+  if (recent === 0 && previous === 0) {
+    return null
   }
 
-  return changePercent.value > 0 ? 'up' : 'down'
+  const usesPercent = previous >= MIN_PREVIOUS_FOR_PERCENT
+  const amount = usesPercent
+    ? Math.round(((recent - previous) / previous) * 100)
+    : recent - previous
+  const direction = amount > 0 ? 'up' : amount < 0 ? 'down' : 'flat'
+  const sign = amount > 0 ? '+' : ''
+  const formatted = new Intl.NumberFormat('en-US').format(amount)
+
+  return {
+    label: `${sign}${formatted}${usesPercent ? '%' : ''}`,
+    direction,
+    percent: usesPercent,
+    amount,
+  }
 })
 
 const changeBadgeClass = computed<string>(() => {
-  if (changeDirection.value === 'up') {
+  if (changeBadge.value?.direction === 'up') {
     return 'badge-success'
   }
 
-  if (changeDirection.value === 'down') {
+  if (changeBadge.value?.direction === 'down') {
     return 'badge-error'
   }
 
   return 'badge-neutral'
-})
-
-const changePercentLabel = computed<string>(() => {
-  if (changePercent.value === null) {
-    return ''
-  }
-
-  const sign = changePercent.value > 0 ? '+' : ''
-
-  return `${sign}${new Intl.NumberFormat('en-US').format(changePercent.value)}%`
 })
 
 const changeAriaLabel = computed<string>(() => {
@@ -195,19 +201,22 @@ const changeAriaLabel = computed<string>(() => {
   }
 
   const added = `${change.value.recent} new in the last 30 days`
+  const badge = changeBadge.value
 
-  if (changePercent.value === null) {
+  if (!badge) {
     return added
   }
 
-  if (changeDirection.value === 'flat') {
+  if (badge.direction === 'flat') {
     return `${added}, the same as the 30 days before`
   }
 
-  const direction = changeDirection.value === 'up' ? 'more' : 'fewer'
+  const direction = badge.direction === 'up' ? 'more' : 'fewer'
+  const size = badge.percent
+    ? `${Math.abs(badge.amount)}%`
+    : `${Math.abs(badge.amount)}`
 
-  return `${added}, ${Math.abs(changePercent.value)}% ${direction}`
-    + ' than the 30 days before'
+  return `${added}, ${size} ${direction} than the 30 days before`
 })
 
 const displayValue = computed<string>(() => {

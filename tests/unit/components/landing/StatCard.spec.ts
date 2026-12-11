@@ -147,7 +147,7 @@ describe('StatCard.vue', () => {
     expect(span.text()).toBe('42')
     expect(mocks.useLazyFetch).toHaveBeenCalledWith('/api/v1/stats', {
       immediate: false,
-      query: { v: 'feature-stats-1' },
+      query: { v: 'feature-stats-2' },
     }, expect.any(String))
   })
 
@@ -206,7 +206,7 @@ describe('StatCard.vue', () => {
     const change = wrapper.find('[data-testid="stat-change"]')
     const percent = wrapper.find('[data-testid="stat-change-percent"]')
 
-    expect(change.text()).toContain('+63 new')
+    expect(change.text()).toContain('+63')
     expect(percent.text()).toContain('+34%')
     expect(percent.classes()).toContain('badge-success')
     expect(change.find('.sr-only').text()).toBe(
@@ -216,11 +216,11 @@ describe('StatCard.vue', () => {
 
   it('shows a red fall against the previous 30 days', async () => {
     const injected = makeInjectedStats({
-      memories: 53,
-      changes: { memories: { recent: 9, previous: 44 } },
+      projects: 53,
+      changes: { projects: { recent: 9, previous: 44 } },
     })
     const wrapper = await mountSuspended(StatCard, {
-      props: { metric: 'memories', label: 'Memories' },
+      props: { metric: 'projects', label: 'Projects' },
       global: {
         provide: { 'stat-grid-data': injected },
       },
@@ -232,20 +232,59 @@ describe('StatCard.vue', () => {
     expect(percent.classes()).toContain('badge-error')
   })
 
-  it('omits the percentage when the previous window was empty', async () => {
+  it('shows the difference instead of a percentage under 5 earlier items',
+    async () => {
+      const injected = makeInjectedStats({
+        sharedChats: 27,
+        changes: { sharedChats: { recent: 2, previous: 1 } },
+      })
+      const wrapper = await mountSuspended(StatCard, {
+        props: { metric: 'sharedChats', label: 'Shared' },
+        global: {
+          provide: { 'stat-grid-data': injected },
+        },
+      })
+
+      const badge = wrapper.find('[data-testid="stat-change-percent"]')
+
+      expect(badge.text()).toBe('+1')
+      expect(badge.classes()).toContain('badge-success')
+      expect(wrapper.find('.sr-only').text()).toBe(
+        '2 new in the last 30 days, 1 more than the 30 days before',
+      )
+    })
+
+  it('shows the full count as the difference after an empty window',
+    async () => {
+      const injected = makeInjectedStats({
+        skills: 12,
+        changes: { skills: { recent: 12, previous: 0 } },
+      })
+      const wrapper = await mountSuspended(StatCard, {
+        props: { metric: 'skills', label: 'Skills' },
+        global: {
+          provide: { 'stat-grid-data': injected },
+        },
+      })
+
+      expect(wrapper.find('[data-testid="stat-change-percent"]').text())
+        .toBe('+12')
+    })
+
+  it('shows no badge when both windows are empty', async () => {
     const injected = makeInjectedStats({
-      skills: 12,
-      changes: { skills: { recent: 12, previous: 0 } },
+      researches: 1,
+      changes: { researches: { recent: 0, previous: 0 } },
     })
     const wrapper = await mountSuspended(StatCard, {
-      props: { metric: 'skills', label: 'Skills' },
+      props: { metric: 'researches', label: 'Research' },
       global: {
         provide: { 'stat-grid-data': injected },
       },
     })
 
     expect(wrapper.find('[data-testid="stat-change"]').text())
-      .toContain('+12 new')
+      .toContain('+0')
     expect(wrapper.find('[data-testid="stat-change-percent"]').exists())
       .toBe(false)
   })
