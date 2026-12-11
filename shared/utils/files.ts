@@ -36,6 +36,38 @@ export function isGeneratedFilePart(
   }
 }
 
+const EDITED_FILE_QUERY_PARAM = 'edited'
+
+/**
+ * Marks an AI file made from the user's own image, such as a Run code crop
+ * (BES-577): the chat shows "Edited with AI" for it instead of
+ * "AI-generated".
+ */
+export function markUrlAsEditedFile(url: string): string {
+  try {
+    const target = new URL(url, 'https://besidka.local')
+
+    target.searchParams.set(EDITED_FILE_QUERY_PARAM, '1')
+
+    return `${target.pathname}${target.search}${target.hash}`
+  } catch {
+    return url
+  }
+}
+
+export function isEditedFileUrl(url: unknown): boolean {
+  if (typeof url !== 'string') {
+    return false
+  }
+
+  try {
+    return new URL(url, 'https://besidka.local')
+      .searchParams.get(EDITED_FILE_QUERY_PARAM) === '1'
+  } catch {
+    return false
+  }
+}
+
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`

@@ -553,6 +553,86 @@ describe('startCodeExecutionSession', () => {
     expect(fetcher.mock.calls.at(-1)?.[1]).toMatchObject({ method: 'DELETE' })
   })
 
+  it('names the user\'s images the sandbox got', async () => {
+    const { startCodeExecutionSession } = await loadSend()
+    const imageParts = [
+      { type: 'text' },
+      {
+        type: 'file',
+        url: '/files/key2.png',
+        filename: 'photo.png',
+        mediaType: 'image/png',
+      },
+    ]
+    const fetcher = vi.fn(async () => {
+      return new Response(JSON.stringify({ id: 'file_up' }), { status: 200 })
+    })
+
+    mocks.getOwnedFiles.mockResolvedValue(
+      new Map([['key2.png', { id: 'f2', storageKey: 'key2.png', size: 4 }]]),
+    )
+
+    const withImage = await startCodeExecutionSession({
+      userId: 3,
+      provider: 'anthropic',
+      filesActive: true,
+      newMessageParts: imageParts,
+      logger,
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+    const gemini = await startCodeExecutionSession({
+      userId: 3,
+      provider: 'google',
+      filesActive: true,
+      newMessageParts: imageParts,
+      logger,
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+    const filesOff = await startCodeExecutionSession({
+      userId: 3,
+      provider: 'google',
+      filesActive: false,
+      newMessageParts: imageParts,
+      logger,
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+
+    mocks.getOwnedFiles.mockResolvedValue(
+      new Map([['key1.csv', { id: 'f1', storageKey: 'key1.csv', size: 4 }]]),
+    )
+
+    const withCsv = await startCodeExecutionSession({
+      userId: 3,
+      provider: 'anthropic',
+      filesActive: true,
+      newMessageParts: fileParts,
+      logger,
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+
+    const withEarlierImage = await startCodeExecutionSession({
+      userId: 3,
+      provider: 'anthropic',
+      filesActive: true,
+      newMessageParts: fileParts,
+      earlierFiles: [{
+        id: 'earlier',
+        name: 'old-photo.jpg',
+        storageKey: 'old-photo.jpg',
+        mediaType: 'image/jpeg',
+        size: 4,
+      }],
+      logger,
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+
+    expect(withEarlierImage.userImageNames).toEqual(['old-photo.jpg'])
+    expect(withImage.userImageNames).toEqual(['photo.png'])
+    expect(gemini.userImageNames).toEqual([])
+    expect(filesOff.userImageNames).toEqual([])
+    expect(withCsv.userImageNames).toEqual([])
+  })
+
   it('uploads nothing for Gemini or without code-execution.files', async () => {
     const { startCodeExecutionSession } = await loadSend()
     const fetcher = vi.fn()

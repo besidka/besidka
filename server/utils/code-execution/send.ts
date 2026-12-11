@@ -123,6 +123,12 @@ export interface CodeExecutionSession {
   tracker: ProviderResourceTracker
   uploadedFileIds: string[]
   uploadedFileNames: string[]
+  /**
+   * Names of the user's images uploaded to the sandbox (BES-577): an image
+   * saved by a run whose code reads one of them is marked as edited with
+   * AI, not generated.
+   */
+  userImageNames: string[]
 }
 
 interface MessagePartLike {
@@ -435,6 +441,7 @@ export async function startCodeExecutionSession(input: {
     tracker,
     uploadedFileIds: [],
     uploadedFileNames: [],
+    userImageNames: [],
   }
 
   if (!input.filesActive || input.provider === 'google') {
@@ -461,6 +468,11 @@ export async function startCodeExecutionSession(input: {
 
     session.uploadedFileIds = uploaded.map(file => file.fileId)
     session.uploadedFileNames = uploaded.map(file => file.name)
+    session.userImageNames = uploaded
+      .filter((file) => {
+        return file.mediaType.startsWith('image/')
+      })
+      .map(file => file.name)
   } catch (exception) {
     await tracker.cleanup()
     throw exception

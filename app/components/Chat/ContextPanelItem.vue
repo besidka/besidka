@@ -27,6 +27,7 @@
 <script setup lang="ts">
 import { toSafeLocalUrl } from '~/utils/chat-context'
 import { ARTIFACT_KIND_LABELS } from '~/utils/artifact-parts'
+import { isEditedFileUrl } from '#shared/utils/files'
 import type {
   ChatContextConnectorOutcome,
   ChatContextItem,
@@ -165,6 +166,10 @@ const detail = computed<string>(() => {
 
   if (kind === 'connector') {
     return getConnectorDetail(meta)
+  }
+
+  if (kind === 'image' && isEditedFileUrl(meta?.url)) {
+    return 'Edited image'
   }
 
   if (kind === 'web-source' && meta?.domain) {

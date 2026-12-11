@@ -322,6 +322,42 @@ describe('Chat/GeneratedImage', () => {
       .toBe(false)
   })
 
+  it('says "Edited with AI" for an image Run code made from the user\'s '
+    + 'image', async () => {
+    const part = {
+      type: 'file',
+      mediaType: 'image/png',
+      filename: 'crop.png',
+      url: '/files/crop.png?generated=1&edited=1',
+    }
+    const wrapper = await mountSuspended(GeneratedImage, {
+      props: {
+        messageRole: 'assistant',
+        part: part as any,
+        gallery: [part] as any,
+      },
+      global: {
+        stubs: {
+          LazyChatImagePreview: LazyImagePreview,
+          teleport: true,
+        },
+      },
+    })
+    const badge = wrapper.get('[data-testid="generated-image-ai-badge"]')
+
+    expect(badge.text()).toContain('Edited with AI')
+    expect(badge.text()).not.toContain('AI-generated')
+    expect(badge.attributes('title'))
+      .toBe('Image edited with AI from your image')
+
+    await wrapper.get('[data-testid="generated-image-preview-trigger"]')
+      .trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="image-preview-ai-badge"]').text())
+      .toContain('Edited with AI')
+  })
+
   it('does not open the preview while a context menu is suppressing it', async () => {
     useState<number>('image-preview-guard-count', () => 0).value = 1
 

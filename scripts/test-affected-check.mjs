@@ -4739,7 +4739,13 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern: /^shared\/utils\/files\.ts$/,
-      tests: filesModuleTests,
+      tests: [
+        ...filesModuleTests,
+        'tests/unit/utils/generated-images.spec.ts',
+        'tests/unit/components/Chat/GeneratedImage.spec.ts',
+        'tests/integration/server/rewrite-share-file-urls.spec.ts',
+        'tests/unit/utils/code-execution/persist-container-files.spec.ts',
+      ],
     },
     {
       pattern: /^app\/components\/History\/.*\.vue$/,
