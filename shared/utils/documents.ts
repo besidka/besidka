@@ -137,6 +137,7 @@ export interface DocumentToolOutput {
   stats: DocumentStats
   rootDocumentId?: string
   revision?: number
+  nextStep?: string
 }
 
 export interface DataDocumentPartData {

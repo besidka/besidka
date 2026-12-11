@@ -135,8 +135,12 @@ describe('create_document tool', () => {
   function createTool(
     enabledFormats: readonly DocumentFormat[] = DOCUMENT_FORMATS,
     isGoogleDerived?: () => boolean,
+    canViewRendered?: boolean,
+    viewBudget?: { used: number },
   ) {
     const tools = createDocumentTool({
+      canViewRendered,
+      viewBudget,
       userId,
       chatId,
       db: testDb.db,
@@ -636,6 +640,59 @@ describe('create_document tool', () => {
       }
 
       expect(await countDocuments()).toBe(0)
+    })
+
+    it('asks for a rendered check after a PDF with images (BES-575)', async () => {
+      const png = await seedFile(userId, 'image/png', 'check.png')
+      const pdfSpec = { ...createImageSpec(png), format: 'pdf', pageSize: 'A4' }
+      const output = await createTool(DOCUMENT_FORMATS, undefined, true)
+        .execute(pdfSpec, {}) as { documentId: string, nextStep?: string }
+
+      expect(output.nextStep).toContain('read_document')
+      expect(output.nextStep).toContain(output.documentId)
+      expect(output.nextStep).toContain('view: true')
+
+      const docx = await createTool(DOCUMENT_FORMATS, undefined, true)
+        .execute(createImageSpec(png), {})
+      const unseen = await createTool().execute(pdfSpec, {})
+
+      expect(docx).not.toHaveProperty('nextStep')
+      expect(unseen).not.toHaveProperty('nextStep')
+    })
+
+    it('asks for a rendered check only while a view is left', async () => {
+      const png = await seedFile(userId, 'image/png', 'budget.png')
+      const pdfSpec = { ...createImageSpec(png), format: 'pdf', pageSize: 'A4' }
+      const budget = { used: 0 }
+      const documentTool = createTool(
+        DOCUMENT_FORMATS,
+        undefined,
+        true,
+        budget,
+      )
+      const first = await documentTool.execute(
+        { ...pdfSpec, title: 'First' },
+        {},
+      )
+      const second = await documentTool.execute(
+        { ...pdfSpec, title: 'Second' },
+        {},
+      )
+      const third = await documentTool.execute(
+        { ...pdfSpec, title: 'Third' },
+        {},
+      )
+      const spent = await createTool(
+        DOCUMENT_FORMATS,
+        undefined,
+        true,
+        { used: 2 },
+      ).execute(pdfSpec, {})
+
+      expect(first).toHaveProperty('nextStep')
+      expect(second).toHaveProperty('nextStep')
+      expect(third).not.toHaveProperty('nextStep')
+      expect(spent).not.toHaveProperty('nextStep')
     })
 
     it('accepts a WebP image, which the render converts', async () => {

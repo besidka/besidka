@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { encodePublicId } from '~~/server/utils/custom-db-types'
 import { TOOL_APPROVAL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-texts'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream, tool } from 'ai'
@@ -41,6 +42,7 @@ const mocks = vi.hoisted(() => ({
   flags: new Set<string>(),
   kv: new Map<string, string>(),
   chatMessages: [] as Array<Record<string, any>>,
+  fileRows: [] as Array<Record<string, any>>,
   capabilityTools: {} as Record<string, unknown>,
   artifactExecute: null as null | ReturnType<typeof vi.fn>,
   connectorUrls: {} as Record<string, string>,
@@ -759,6 +761,13 @@ function createDb() {
         },
         messages: { findFirst: vi.fn(async () => undefined) },
       },
+      select: vi.fn(() => ({
+        from: () => ({
+          where: () => Object.assign(Promise.resolve(mocks.fileRows), {
+            limit: async () => mocks.fileRows,
+          }),
+        }),
+      })),
       insert: vi.fn(() => ({ values: insertValues })),
       update: vi.fn(() => ({ set: updateSet })),
       batch: vi.fn(async (statements: unknown[]) => {
@@ -1074,6 +1083,7 @@ describe('tool approval continuation', () => {
     }))
     mocks.kv = new Map()
     mocks.chatMessages = []
+    mocks.fileRows = []
     mocks.capabilityTools = {}
     mocks.artifactExecute = null
     mocks.connectorUrls = {}
@@ -1465,6 +1475,87 @@ describe('tool approval continuation', () => {
 
         expect(requestedToolsOf(openAiCalls.at(-1)))
           .toEqual(expect.arrayContaining(['code_execution']))
+      })
+
+    it('names earlier files of the chat on the approval card (BES-560)',
+      async () => {
+        useRunCodeModel()
+        mocks.flags.add('code-execution.files')
+        mocks.runCodeRequestMode = 'ask'
+
+        const fileId = encodePublicId(41)
+
+        mocks.fileRows = [{
+          id: fileId,
+          name: 'booklet-page-2.jpg',
+          storageKey: 'booklet-page-2.jpg',
+          type: 'image/jpeg',
+          size: 1000,
+          source: 'upload',
+          expiresAt: null,
+          originMessageId: 501,
+          externalSource: null,
+          googleDerivedAt: null,
+        }]
+        mocks.chatMessages.push({
+          id: 501,
+          publicId: 'earlier-assistant',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'Here are the pages.' }],
+          tools: [],
+          reasoning: 'off',
+          createdAt: new Date(),
+        })
+
+        const paused = await pauseTurn({
+          servers: [linear],
+          steps: [toolCallChunks('call-run', REQUEST, {
+            reason: 'Crop the booklet pictures',
+            fileIds: [fileId, 'missing-id'],
+          })],
+        })
+        const record = JSON.parse(
+          mocks.kv.get(`tool-approval:${paused.approvalIds[0]}`) ?? '{}',
+        )
+
+        expect(record.summary).toBe('Crop the booklet pictures Files from '
+          + 'earlier in this chat: booklet-page-2.jpg. 1 file was not found '
+          + 'in this chat and will not be shared.')
+      })
+
+    it('says earlier files are not shared while Run code files are off',
+      async () => {
+        useRunCodeModel()
+        mocks.runCodeRequestMode = 'ask'
+
+        const fileId = encodePublicId(41)
+
+        mocks.fileRows = [{
+          id: fileId,
+          name: 'booklet-page-2.jpg',
+          storageKey: 'booklet-page-2.jpg',
+          type: 'image/jpeg',
+          size: 1000,
+          source: 'upload',
+          expiresAt: null,
+          originMessageId: 501,
+          externalSource: null,
+          googleDerivedAt: null,
+        }]
+
+        const paused = await pauseTurn({
+          servers: [linear],
+          steps: [toolCallChunks('call-run', REQUEST, {
+            reason: 'Crop the booklet pictures',
+            fileIds: [fileId],
+          })],
+        })
+        const record = JSON.parse(
+          mocks.kv.get(`tool-approval:${paused.approvalIds[0]}`) ?? '{}',
+        )
+
+        expect(record.summary).toBe('Crop the booklet pictures Files from '
+          + 'earlier in this chat are not shared with this model.')
       })
 
     it('turns nothing on when Run code left the user before the approval',

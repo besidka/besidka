@@ -493,6 +493,18 @@ describe('resolveAssistantGeneratedImageDisplay', () => {
     })
   })
 
+  it('names a streamed Run code image by the name the server sent',
+    () => {
+      const display = resolveAssistantGeneratedImageDisplay({
+        type: 'file',
+        mediaType: 'image/png',
+        url: '/files/abc.png',
+        providerMetadata: { besidka: { filename: 'chart-blue.png' } },
+      } as never)
+
+      expect(display?.name).toBe('chart-blue.png')
+    })
+
   it('rejects a data: URL whose media type is not an accepted image type',
     () => {
       const display = resolveAssistantGeneratedImageDisplay({
