@@ -534,6 +534,18 @@ describe('separateMarkdownBlocks', () => {
     expect(separateMarkdownBlocks(text)).toBe(text)
   })
 
+  it('keeps a table without leading pipes in one piece', () => {
+    expect(separateMarkdownBlocks(
+      'Intro\nName | Age\n--- | ---\n| Bob | 3 |\nAnn | 4\nAfter',
+    )).toBe('Intro\n\nName | Age\n--- | ---\n| Bob | 3 |\nAnn | 4\n\nAfter')
+  })
+
+  it('closes a fence only on its own marker', () => {
+    const text = '~~~\n```\n- not a list\nAfter\n~~~\nText'
+
+    expect(separateMarkdownBlocks(text)).toBe(text)
+  })
+
   it('sends the separated Markdown to Drive', async () => {
     const google = createGoogle({})
 

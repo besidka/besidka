@@ -596,7 +596,9 @@ type MarkdownLineKind
     | 'table'
     | 'text'
 
-const FENCE_LINE = /^\s{0,3}(?:```|~~~)/
+const FENCE_LINE = /^\s{0,3}(`{3,}|~{3,})/
+const TABLE_DELIMITER_LINE
+  = /^\s{0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/
 const HEADING_LINE = /^\s{0,3}#{1,6}(?:\s|$)/
 const LIST_LINE = /^\s{0,3}(?:[-*+]|\d{1,9}[.)])\s/
 const INDENTED_LINE = /^(?: {2,}|\t)\S/
@@ -653,22 +655,62 @@ function needsBlankLine(
  * merges a following paragraph or table into the last list item (lazy
  * continuation, BES-586). Nothing else in the text changes.
  */
+function fenceMarkerOf(line: string): string | null {
+  return FENCE_LINE.exec(line)?.[1] ?? null
+}
+
+function closesFence(line: string, opening: string): boolean {
+  const marker = fenceMarkerOf(line)
+
+  return !!marker
+    && marker[0] === opening[0]
+    && marker.length >= opening.length
+    && line.trim() === marker
+}
+
+/**
+ * A line's kind with the next line in view: a header row without a
+ * leading `|` is a table row when a delimiter row follows it, and a row
+ * after a table row that holds a `|` stays in the table.
+ */
+function blockLineKind(
+  line: string,
+  next: string | undefined,
+  previous: MarkdownLineKind,
+): MarkdownLineKind {
+  const kind = markdownLineKind(line)
+
+  if (kind !== 'text' || !line.includes('|')) {
+    return kind
+  }
+
+  const isTableRow = previous === 'table'
+    || TABLE_DELIMITER_LINE.test(line)
+    || (next !== undefined && TABLE_DELIMITER_LINE.test(next))
+
+  return isTableRow ? 'table' : kind
+}
+
 export function separateMarkdownBlocks(content: string): string {
   const output: string[] = []
+  const lines = content.split('\n')
   let previous: MarkdownLineKind = 'blank'
   let inList = false
-  let inFence = false
+  let fence: string | null = null
 
-  for (const line of content.split('\n')) {
-    const kind = markdownLineKind(line)
-
-    if (inFence) {
+  for (const [index, line] of lines.entries()) {
+    if (fence) {
       output.push(line)
-      inFence = kind !== 'fence'
-      previous = inFence ? 'text' : 'fence'
+
+      if (closesFence(line, fence)) {
+        fence = null
+        previous = 'fence'
+      }
 
       continue
     }
+
+    const kind = blockLineKind(line, lines[index + 1], previous)
 
     if (needsBlankLine(previous, kind, inList)) {
       output.push('')
@@ -678,7 +720,7 @@ export function separateMarkdownBlocks(content: string): string {
     output.push(line)
 
     if (kind === 'fence') {
-      inFence = true
+      fence = fenceMarkerOf(line)
       inList = false
     } else if (kind === 'list') {
       inList = true
