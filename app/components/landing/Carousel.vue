@@ -27,6 +27,7 @@
         :class="{ 'transition-transform duration-300': inlineTrack.animate }"
         data-testid="carousel-track"
         :style="{ transform: `translateX(-${inlineTrack.position * 100}%)` }"
+        @transitionend.self="inline.settle"
       >
         <div
           v-for="slide in trackSlides"
@@ -185,6 +186,7 @@
                 :style="{
                   transform: `translateX(-${lightboxTrack.position * 100}%)`,
                 }"
+                @transitionend.self="lightbox.settle"
               >
                 <div
                   v-for="slide in trackSlides"
@@ -347,7 +349,9 @@ const hasCaptions = computed<boolean>(() => {
  * One slide track with a clone of the last slide before the first and a
  * clone of the first after the last, so moving past either end slides one
  * step like any other move. After the move settles on a clone, the track
- * jumps without animation to the real slide it shows.
+ * jumps without animation to the real slide it shows. The jump runs on
+ * transitionend, with a timer as the fallback for reduced motion, where
+ * no transition runs.
  */
 function createTrack(trackElement: Readonly<Ref<HTMLDivElement | null>>) {
   const state = reactive({
@@ -405,7 +409,7 @@ function createTrack(trackElement: Readonly<Ref<HTMLDivElement | null>>) {
     if (isOnClone) {
       settleHandle = setTimeout(() => {
         settle()
-      }, SLIDE_DURATION_MS)
+      }, SLIDE_DURATION_MS + 100)
     }
   }
 
@@ -420,7 +424,7 @@ function createTrack(trackElement: Readonly<Ref<HTMLDivElement | null>>) {
     clearTimeout(settleHandle)
   }
 
-  return { state, index, step, jumpTo, dispose }
+  return { state, index, step, jumpTo, settle, dispose }
 }
 
 const inline = createTrack(inlineTrackElement)

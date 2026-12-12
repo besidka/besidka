@@ -402,4 +402,42 @@ describe('landing/Carousel.vue autoplay', () => {
 
     expect(getActiveSlideNumber()).toBe(ITEMS.length)
   })
+
+  it('hides the controls when there is only one image', async () => {
+    wrapper = await mountSuspended(Carousel, {
+      props: {
+        items: [{ src: '/one.png', alt: 'One' }],
+        autoplay: true,
+      },
+    })
+
+    expect(wrapper.find('[data-testid="carousel-counter"]').exists())
+      .toBe(false)
+    expect(wrapper.find('button[aria-label="Next slide"]').exists())
+      .toBe(false)
+    expect(
+      wrapper.find('[data-testid="carousel-slides"]')
+        .findAll('[aria-roledescription="slide"]'),
+    ).toHaveLength(1)
+  })
+
+  it('jumps from the clone to the real slide when the move ends', async () => {
+    await mountCarousel()
+    await clickToggle()
+
+    const track = () => {
+      return wrapper!.find('[data-testid="carousel-track"]')
+    }
+
+    await wrapper!.find('button[aria-label="Previous slide"]').trigger('click')
+
+    expect(track().attributes('style')).toContain('translateX(-0%)')
+
+    await track().trigger('transitionend')
+    await flushPromises()
+
+    expect(track().attributes('style'))
+      .toContain(`translateX(-${ITEMS.length * 100}%)`)
+    expect(getActiveSlideNumber()).toBe(ITEMS.length)
+  })
 })
