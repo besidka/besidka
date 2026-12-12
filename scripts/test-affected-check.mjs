@@ -4910,7 +4910,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(google-docs-edit|google-tool-approvals|google-tool-catalog|features\/registry)\.ts|server\/utils\/google\/(docs-edit|docs-edit-plan|docs-tools|drive-tools|drive-save|http|tokens)\.ts|server\/utils\/tool-approval\/(google-send-candidates|google-send-tools)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/components\/Chat\/Reasoning\/(ApprovalStep|ApprovalDetails|DocsChange)\.vue)$/,
+        /^(shared\/utils\/(google-docs-edit|google-tool-approvals|google-tool-catalog|features\/registry)\.ts|server\/utils\/google\/(docs-edit|docs-edit-messages|docs-edit-plan|docs-tools|drive-tools|drive-save|http|tokens)\.ts|server\/utils\/tool-approval\/(google-send-candidates|google-send-tools)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/components\/Chat\/Reasoning\/(ApprovalStep|ApprovalDetails|DocsChange)\.vue)$/,
       tests: [
         'tests/unit/server/utils/google/docs-edit-plan.spec.ts',
         'tests/unit/server/utils/google/docs-edit.spec.ts',
@@ -4939,7 +4939,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/utils\/google\/(tool-call-log|calendar-api|calendar-tools|send-guard|http)\.ts|shared\/utils\/google-calendar-event\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools)\.ts|server\/utils\/chats\/errors\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts)$/,
+        /^(server\/utils\/google\/(tool-call-log|docs-edit-messages|calendar-api|calendar-tools|send-guard|http)\.ts|shared\/utils\/google-calendar-event\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools)\.ts|server\/utils\/chats\/errors\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts)$/,
       tests: googleToolCallLogTests,
     },
     {

@@ -328,13 +328,56 @@ function findAll(
   return matches
 }
 
-function findMatches(
+const MARKDOWN_BLOCK_MARKER = /^(?:#{1,6}|[-*+]|\d{1,3}[.)])[ \t]+/
+
+/**
+ * The quote without a leading Markdown heading or list marker (`# `, `- `,
+ * `* `, `+ `, `1. `), or null when it has none. Models see an attached Doc
+ * as Markdown and often quote `# Section A` while the Doc text is
+ * `Section A`.
+ */
+export function stripMarkdownBlockMarker(text: string): string | null {
+  const stripped = text.replace(MARKDOWN_BLOCK_MARKER, '')
+
+  return stripped !== text && stripped.trim().length > 0 ? stripped : null
+}
+
+function findQuoted(
   paragraphs: readonly DocsParagraph[],
   needle: string,
 ): DocsMatch[] {
   const exact = findAll(paragraphs, needle, false)
 
   return exact.length > 0 ? exact : findAll(paragraphs, needle, true)
+}
+
+interface FoundMatches {
+  matches: DocsMatch[]
+  strippedMarker: boolean
+}
+
+/**
+ * Finds a quote as written, and only when it is missing, the same quote
+ * without a leading Markdown marker at the start of a paragraph, since the
+ * marker stands for the paragraph's style and is not in its text.
+ */
+function findMatches(
+  paragraphs: readonly DocsParagraph[],
+  needle: string,
+): FoundMatches {
+  const matches = findQuoted(paragraphs, needle)
+  const stripped = stripMarkdownBlockMarker(needle)
+
+  if (matches.length > 0 || !stripped) {
+    return { matches, strippedMarker: false }
+  }
+
+  return {
+    matches: findQuoted(paragraphs, stripped).filter((match) => {
+      return match.offset === 0
+    }),
+    strippedMarker: true,
+  }
 }
 
 function rangeOf(match: DocsMatch): DocsRange {
@@ -481,7 +524,7 @@ export function planDocsEdit(
 
   for (const [changeIndex, change] of changes.entries()) {
     const needle = change.type === 'insert_after' ? change.anchor : change.find
-    const matches = findMatches(paragraphs, needle)
+    const { matches, strippedMarker } = findMatches(paragraphs, needle)
 
     if (matches.length === 0) {
       return { ok: false, code: 'not_found', changeIndex }
@@ -511,8 +554,12 @@ export function planDocsEdit(
 
     for (const match of matches) {
       if (change.type === 'replace') {
+        const replaceWith = strippedMarker
+          ? stripMarkdownBlockMarker(change.replaceWith) ?? change.replaceWith
+          : change.replaceWith
+
         operations.push(
-          replaceOperation(changeIndex, rangeOf(match), change.replaceWith),
+          replaceOperation(changeIndex, rangeOf(match), replaceWith),
         )
       } else if (change.type === 'delete') {
         operations.push(replaceOperation(changeIndex, deleteRangeOf(match), ''))

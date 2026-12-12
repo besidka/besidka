@@ -7124,7 +7124,41 @@ Before every write, a live `files.get` check refuses anything that is not
 a Google Doc, not `ownedByMe: true`, not `shared: false`, on a shared drive,
 trashed or without `capabilities.canEdit`. Only an explicit value passes.
 The Drive id comes from the user's picked `files` row (`external_source =
-'google'`), never from the model.
+'google'`), never from the model. The model should pass the Besidka file
+id, but a Google Drive id is accepted too when one of the user's picked
+Google rows holds it; a read or a refresh adds another copy of the same
+Drive file, so the newest row is used (BES-586: models copy the id from the
+link).
+
+Failures (BES-586). Every failure carries Besidka's code and the step that
+stopped it (`target`, `token`, `drive_check`, `docs_read`, `plan`,
+`write`), plus Google's HTTP status and reason when Google answered. Only a
+5xx or unknown failure on the `write` step is stored as "may or may not have
+been made" (`http_error`); every other failure is outcome `refused`, and the
+stored sentence is the fixed text for its code
+(`server/utils/google/docs-edit-messages.ts`), so the user and the model see
+why nothing changed. A 403 whose reason is `SERVICE_DISABLED` or
+`accessNotConfigured` is `api_disabled`: the Google Docs API is not enabled
+in the Cloud project. Any other 403 from Google is `google_refused`, and
+`no_edit_access` now means only that Drive reported `capabilities.canEdit`
+false. The Docs API reports its reason in `error.details[]`
+(`google.rpc.ErrorInfo`), Drive in `error.errors[0].reason`
+(`readGoogleErrorReason`). The wide event gets
+`attributes.googleDocsEdit.{outcome, step, httpStatus, reason}`.
+A timeout or network failure before the write (`drive_check`, `docs_read`)
+is the refusal `unavailable`, since nothing was written. Drive's
+`dailyLimitExceeded` and `quotaExceeded` count as `rate_limited`.
+A refused change keeps its number in the stored sentence ("Change 2: ...").
+
+Models see an attached Doc as Markdown and quote `# Section A` where the Doc
+text is `Section A`. When a quote is not found as written, the planner tries
+it once more without a leading Markdown heading or list marker (`#` to
+`######`, `-`, `*`, `+`, `1.`), matching only at the start of a paragraph;
+a marked `replaceWith` loses the same kind of marker. For
+`google__docs_replace`, `separateMarkdownBlocks` puts a blank line around
+headings and tables and after a list before a paragraph (outside fenced
+code), because Drive's converter otherwise merges a following paragraph or
+table into the last list item (lazy continuation).
 
 Both are writes (`isGoogleWriteToolName`) that ask every time: they are on
 Besidka's client and have no `ownClientScopes`, so

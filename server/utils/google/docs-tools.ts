@@ -30,12 +30,16 @@ import {
   replaceGoogleDocContent,
 } from '~~/server/utils/google/docs-edit'
 import type {
-  GoogleDocsEditFailureCode,
+  GoogleDocsFailure,
   GoogleDocsTarget,
 } from '~~/server/utils/google/docs-edit'
+import type { GoogleDocsEditFailureCode } from '~~/server/utils/google/docs-edit-messages'
 import type { GoogleToolClients } from '~~/server/utils/google/tool-client'
 import type { GoogleSendGuard } from '~~/server/utils/google/send-guard'
-import { markGoogleToolFailure } from '~~/server/utils/google/tool-call-log'
+import {
+  googleReasonForLog,
+  markGoogleToolFailure,
+} from '~~/server/utils/google/tool-call-log'
 import type { GoogleToolCallOutcome } from '~~/server/utils/google/tool-call-log'
 import {
   googleToolModelOutput as toModelOutput,
@@ -59,7 +63,9 @@ const EDIT_DESCRIPTION = 'Change ONE Google Doc the user picked from Google '
   + `${GOOGLE_DRIVE_READ_TOOL_NAME}, then send every change in one call (at `
   + `most ${GOOGLE_DOCS_EDIT_MAX_CHANGES}), in any order: never compute `
   + 'positions, Besidka finds each quoted text in the live document. Each '
-  + 'change quotes text exactly as it is now, inside one paragraph: replace '
+  + 'change quotes text exactly as it is now, inside one paragraph, as '
+  + 'plain document text without Markdown markers (no #, - or 1. in front '
+  + 'of a heading or list item): replace '
   + '(find, replaceWith, all for every match), insert_after (anchor: text '
   + 'of the paragraph to insert a new paragraph after; text: the new '
   + 'paragraph, line breaks make several) or delete (find: removes that '
@@ -83,12 +89,16 @@ const REPLACE_DESCRIPTION = 'Replace the WHOLE content of ONE Google Doc the '
   + 'version history in Google Docs. Tell the user this in your reply '
   + 'before calling. The user is asked before every call and sees the new '
   + `content in full. At most ${GOOGLE_DOCS_REPLACE_MAX_UNITS} characters. `
+  + 'Put a blank line between blocks (headings, paragraphs, lists, '
+  + 'tables). '
   + GOOGLE_DOCS_EDIT_TRUST_NOTE
 
 const fileIdSchema = z
   .string()
   .max(FILE_ID_INPUT_MAX)
-  .describe(`file_id of the picked Google Doc, from ${GOOGLE_DRIVE_LIST_TOOL_NAME}`)
+  .describe('Besidka file_id of the picked or attached Google Doc, from '
+    + `${GOOGLE_DRIVE_LIST_TOOL_NAME}. The Google Drive id from its link `
+    + 'is accepted too')
 
 const findSchema = z.string().min(1).max(GOOGLE_DOCS_FIND_MAX_UNITS)
 const textSchema = z.string().max(GOOGLE_DOCS_TEXT_MAX_UNITS)
@@ -138,7 +148,7 @@ export interface GoogleDocsToolsInput {
   logger: LoggerLike
 }
 
-const REFUSED_BEFORE_GOOGLE_OUTCOME: Readonly<
+const TOKEN_OUTCOME: Readonly<
   Partial<Record<GoogleDocsEditFailureCode, GoogleToolCallOutcome>>
 > = {
   not_connected: 'not_connected',
@@ -146,17 +156,21 @@ const REFUSED_BEFORE_GOOGLE_OUTCOME: Readonly<
 }
 
 const INVALID_INPUT_STATUS = 400
+const SERVER_ERROR_STATUS_FLOOR = 500
 
 const FAILURE_STATUS: Readonly<Record<GoogleDocsEditFailureCode, number>> = {
   not_found: 404,
   not_google_doc: 400,
   not_own_unshared: 403,
   no_edit_access: 403,
+  api_disabled: 403,
+  google_refused: 403,
   not_connected: 409,
   reauthorize: 409,
   too_large: 413,
   changed: 409,
   rate_limited: 429,
+  unavailable: 503,
   failed: 502,
   not_found_text: 422,
   ambiguous: 422,
@@ -165,29 +179,89 @@ const FAILURE_STATUS: Readonly<Record<GoogleDocsEditFailureCode, number>> = {
   unreadable: 502,
 }
 
-function toolFailure(
-  message: string,
-  status: number,
-  code?: GoogleDocsEditFailureCode,
-) {
-  const failure = createError({
+function createToolError(message: string, status: number) {
+  return createError({
     message,
     status,
     why: 'The Google Docs tool could not complete the call.',
     fix: 'Tell the user what happened in plain words.',
   })
-  const outcome = code ? REFUSED_BEFORE_GOOGLE_OUTCOME[code] : undefined
+}
 
-  if (outcome) {
-    return markGoogleToolFailure(failure, { outcome, code: code ?? 'failed' })
+function invalidInputFailure(message: string) {
+  return markGoogleToolFailure(
+    createToolError(message, INVALID_INPUT_STATUS),
+    { outcome: 'invalid_input', code: 'invalid_input' },
+  )
+}
+
+/**
+ * Only a write that Google did not answer clearly may or may not have
+ * happened: a 5xx or an unknown failure on the batch or upload itself.
+ */
+function isUnconfirmedWrite(failure: GoogleDocsFailure): boolean {
+  return failure.step === 'write'
+    && failure.code === 'failed'
+    && (
+      failure.httpStatus === undefined
+      || failure.httpStatus >= SERVER_ERROR_STATUS_FLOOR
+    )
+}
+
+/**
+ * The error a failed Docs call throws. A token problem keeps its own
+ * outcome, an unclear write stays `http_error` (stored as "may or may not
+ * have been made"), and every other failure is a definite refusal: nothing
+ * was changed, and the stored sentence says why (`refused`).
+ */
+function docsFailure(failure: GoogleDocsFailure) {
+  const error = createToolError(failure.message, FAILURE_STATUS[failure.code])
+  const reason = googleReasonForLog(failure.reason)
+  const google = {
+    ...(failure.httpStatus === undefined
+      ? {}
+      : { httpStatus: failure.httpStatus }),
+    ...(reason ? { reason } : {}),
+  }
+  const tokenOutcome = TOKEN_OUTCOME[failure.code]
+
+  if (tokenOutcome) {
+    return markGoogleToolFailure(error, {
+      outcome: tokenOutcome,
+      code: failure.code,
+    })
   }
 
-  return status === INVALID_INPUT_STATUS
-    ? markGoogleToolFailure(failure, {
-      outcome: 'invalid_input',
-      code: 'invalid_input',
+  if (isUnconfirmedWrite(failure)) {
+    return markGoogleToolFailure(error, {
+      outcome: 'http_error',
+      code: failure.code,
+      ...google,
     })
-    : failure
+  }
+
+  return markGoogleToolFailure(error, {
+    outcome: 'refused',
+    code: failure.code,
+    ...google,
+    ...(failure.changeIndex === undefined
+      ? {}
+      : { changeIndex: failure.changeIndex }),
+  })
+}
+
+function failureAttributes(
+  failure: GoogleDocsFailure,
+): Record<string, unknown> {
+  const reason = googleReasonForLog(failure.reason)
+
+  return {
+    step: failure.step,
+    ...(failure.httpStatus === undefined
+      ? {}
+      : { httpStatus: failure.httpStatus }),
+    ...(reason ? { reason } : {}),
+  }
 }
 
 function referenceOf(target: GoogleDocsTarget): GoogleToolReference {
@@ -251,7 +325,7 @@ export async function buildGoogleDocsTools(
       const changes = validateDocsEditChanges(callInput.changes)
 
       if (!changes.ok) {
-        throw toolFailure(changes.message, INVALID_INPUT_STATUS)
+        throw invalidInputFailure(changes.message)
       }
 
       const result = await editGoogleDoc({
@@ -272,16 +346,13 @@ export async function buildGoogleDocsTools(
             ...(result.status === 'ok' && result.replanned
               ? { replanned: true }
               : {}),
+            ...(result.status === 'failed' ? failureAttributes(result) : {}),
           },
         },
       })
 
       if (result.status === 'failed') {
-        throw toolFailure(
-          result.message,
-          FAILURE_STATUS[result.code],
-          result.code,
-        )
+        throw docsFailure(result)
       }
 
       return {
@@ -308,7 +379,7 @@ export async function buildGoogleDocsTools(
       const content = validateDocsReplaceContent(callInput.content)
 
       if (!content.ok) {
-        throw toolFailure(content.message, INVALID_INPUT_STATUS)
+        throw invalidInputFailure(content.message)
       }
 
       const result = await replaceGoogleDocContent({
@@ -326,16 +397,13 @@ export async function buildGoogleDocsTools(
           googleDocsEdit: {
             replace: 1,
             outcome: result.status === 'ok' ? 'ok' : result.code,
+            ...(result.status === 'failed' ? failureAttributes(result) : {}),
           },
         },
       })
 
       if (result.status === 'failed') {
-        throw toolFailure(
-          result.message,
-          FAILURE_STATUS[result.code],
-          result.code,
-        )
+        throw docsFailure(result)
       }
 
       return {

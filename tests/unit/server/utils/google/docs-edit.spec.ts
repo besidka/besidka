@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   editGoogleDoc,
   replaceGoogleDocContent,
+  separateMarkdownBlocks,
 } from '~~/server/utils/google/docs-edit'
 
 const mocks = vi.hoisted(() => ({
@@ -35,6 +36,7 @@ function fakeDb(row: Record<string, unknown> | null) {
     select: () => chain,
     from: () => chain,
     where: () => chain,
+    orderBy: () => chain,
     limit: async () => (row ? [row] : []),
   }
 
@@ -103,6 +105,7 @@ const MISMATCH = {
 function createGoogle(options: {
   metadata?: Record<string, unknown>
   documents?: unknown[]
+  documentAnswer?: { status: number, body: unknown }
   batchAnswers?: Array<{ status: number, body: unknown }>
   uploadStatus?: number
 }) {
@@ -139,6 +142,10 @@ function createGoogle(options: {
       return json(answer.status, answer.body)
     }
 
+    if (options.documentAnswer) {
+      return json(options.documentAnswer.status, options.documentAnswer.body)
+    }
+
     return json(200, documents.length > 1 ? documents.shift() : documents[0])
   })
 
@@ -149,7 +156,7 @@ const logger = { set: vi.fn() }
 
 function baseInput(fetchImpl: ReturnType<typeof createGoogle>['fetchImpl']) {
   return {
-    db: fakeDb({ name: 'Plan.docx', externalId: DRIVE_ID }),
+    db: fakeDb({ id: FILE_ID, name: 'Plan.docx', externalId: DRIVE_ID }),
     kv: {} as never,
     userId: 7,
     fileId: FILE_ID,
@@ -317,6 +324,148 @@ describe('editGoogleDoc', () => {
     expect(google.calls).toHaveLength(0)
   })
 
+  it('accepts the Drive id of exactly one picked copy', async () => {
+    const google = createGoogle({
+      documents: [documentWith(['Hello world'], 'rev-1')],
+    })
+
+    const result = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      fileId: DRIVE_ID,
+      changes: [{ type: 'replace', find: 'world', replaceWith: 'there' }],
+    })
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      target: { fileId: FILE_ID, driveFileId: DRIVE_ID },
+    })
+  })
+
+  it('refuses a Drive id that no picked copy holds', async () => {
+    const google = createGoogle({})
+
+    const result = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      db: fakeDb(null),
+      fileId: DRIVE_ID,
+      changes: [{ type: 'delete', find: 'x' }],
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      code: 'not_found',
+      step: 'target',
+    })
+    expect(google.calls).toHaveLength(0)
+  })
+
+  it('refuses as unavailable when Google times out before a write', async () => {
+    const google = createGoogle({})
+
+    google.fetchImpl.mockImplementation(async () => {
+      throw new Error('google-fetch-timeout')
+    })
+
+    const result = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      changes: [{ type: 'delete', find: 'x' }],
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      code: 'unavailable',
+      step: 'drive_check',
+    })
+  })
+
+  it('names a disabled Docs API with the step and reason', async () => {
+    const google = createGoogle({
+      documentAnswer: {
+        status: 403,
+        body: {
+          error: {
+            code: 403,
+            status: 'PERMISSION_DENIED',
+            details: [{
+              '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+              'reason': 'SERVICE_DISABLED',
+            }],
+          },
+        },
+      },
+    })
+
+    const result = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      changes: [{ type: 'delete', find: 'x' }],
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      code: 'api_disabled',
+      step: 'docs_read',
+      httpStatus: 403,
+      reason: 'SERVICE_DISABLED',
+    })
+  })
+
+  it('tells a Drive edit refusal apart from a Google 403', async () => {
+    const google = createGoogle({
+      metadata: { ...OWN_DOC, capabilities: { canEdit: false } },
+    })
+
+    const refused = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      changes: [{ type: 'delete', find: 'x' }],
+    })
+
+    expect(refused).toMatchObject({
+      status: 'failed',
+      code: 'no_edit_access',
+      step: 'drive_check',
+    })
+    expect(refused).not.toHaveProperty('httpStatus')
+
+    const forbidden = createGoogle({
+      documentAnswer: {
+        status: 403,
+        body: { error: { code: 403, errors: [{ reason: 'forbidden' }] } },
+      },
+    })
+
+    const answered = await editGoogleDoc({
+      ...baseInput(forbidden.fetchImpl),
+      changes: [{ type: 'delete', find: 'x' }],
+    })
+
+    expect(answered).toMatchObject({
+      status: 'failed',
+      code: 'google_refused',
+      step: 'docs_read',
+      httpStatus: 403,
+      reason: 'forbidden',
+    })
+  })
+
+  it('marks a 5xx on the batch as a write failure', async () => {
+    const google = createGoogle({
+      documents: [documentWith(['Hello world'], 'rev-1')],
+      batchAnswers: [{ status: 503, body: { error: { code: 503 } } }],
+    })
+
+    const result = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      changes: [{ type: 'replace', find: 'world', replaceWith: 'there' }],
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      code: 'failed',
+      step: 'write',
+      httpStatus: 503,
+    })
+  })
+
   it('asks to reconnect when the token is gone', async () => {
     mocks.token = { status: 'needs_reauth' }
 
@@ -365,5 +514,46 @@ describe('replaceGoogleDocContent', () => {
     expect(result).toMatchObject({ status: 'failed', code: 'not_own_unshared' })
     expect(google.calls.some(call => call.url.includes('/upload/')))
       .toBe(false)
+  })
+})
+
+describe('separateMarkdownBlocks', () => {
+  it('ends a list before a paragraph and a table', () => {
+    expect(separateMarkdownBlocks(
+      '# Title\n- one\n- two\nAfter the list\n| a | b |\n| - | - |\nEnd',
+    )).toBe(
+      '# Title\n\n- one\n- two\n\nAfter the list\n\n| a | b |\n'
+      + '| - | - |\n\nEnd',
+    )
+  })
+
+  it('keeps list continuations, paragraphs and fenced code as they are', () => {
+    const text = 'Line one\nline two\n\n- item\n  more of the item\n- next'
+      + '\n\n```\n# not a heading\n- not a list\nplain\n```\nAfter'
+
+    expect(separateMarkdownBlocks(text)).toBe(text)
+  })
+
+  it('keeps a table without leading pipes in one piece', () => {
+    expect(separateMarkdownBlocks(
+      'Intro\nName | Age\n--- | ---\n| Bob | 3 |\nAnn | 4\nAfter',
+    )).toBe('Intro\n\nName | Age\n--- | ---\n| Bob | 3 |\nAnn | 4\n\nAfter')
+  })
+
+  it('closes a fence only on its own marker', () => {
+    const text = '~~~\n```\n- not a list\nAfter\n~~~\nText'
+
+    expect(separateMarkdownBlocks(text)).toBe(text)
+  })
+
+  it('sends the separated Markdown to Drive', async () => {
+    const google = createGoogle({})
+
+    await replaceGoogleDocContent({
+      ...baseInput(google.fetchImpl),
+      content: '- one\nAfter',
+    })
+
+    expect(google.calls.at(-1)?.body).toBe('- one\n\nAfter')
   })
 })

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   planDocsEdit,
   readDocsParagraphs,
+  stripMarkdownBlockMarker,
 } from '~~/server/utils/google/docs-edit-plan'
 
 interface RunSpec {
@@ -226,6 +227,36 @@ describe('planDocsEdit', () => {
     ])
   })
 
+  it('matches a heading quoted with its Markdown marker', () => {
+    const plain = planDocsEdit(basic, [
+      { type: 'insert_after', anchor: 'Pricing', text: 'New intro.' },
+    ])
+    const marked = planDocsEdit(basic, [
+      { type: 'insert_after', anchor: '# Pricing', text: 'New intro.' },
+    ])
+
+    expect(marked).toEqual(plain)
+  })
+
+  it('drops the marker from both sides of a marked replace', () => {
+    const result = planDocsEdit(basic, [
+      { type: 'replace', find: '## Pricing', replaceWith: '## Prices' },
+    ])
+
+    expect(result.ok && result.requests[1]).toEqual({
+      insertText: { location: { index: 1, tabId: 't.0' }, text: 'Prices' },
+    })
+  })
+
+  it('matches a stripped quote only at the start of a paragraph', () => {
+    expect(planDocsEdit(basic, [
+      { type: 'delete', find: '- plan costs' },
+    ])).toEqual({ ok: false, code: 'not_found', changeIndex: 0 })
+    expect(planDocsEdit(basic, [
+      { type: 'delete', find: '1. Old section.' },
+    ])).toMatchObject({ ok: true })
+  })
+
   it('refuses a missing text and names the change', () => {
     expect(planDocsEdit(basic, [
       { type: 'delete', find: 'Final line.' },
@@ -365,5 +396,18 @@ describe('planDocsEdit', () => {
     expect(plan.ok && plan.requests[0]).toMatchObject({
       deleteContentRange: { range: { startIndex: 1, endIndex: 6 } },
     })
+  })
+})
+
+describe('stripMarkdownBlockMarker', () => {
+  it('strips one heading or list marker and nothing else', () => {
+    expect(stripMarkdownBlockMarker('# Section A')).toBe('Section A')
+    expect(stripMarkdownBlockMarker('### Section A')).toBe('Section A')
+    expect(stripMarkdownBlockMarker('- item')).toBe('item')
+    expect(stripMarkdownBlockMarker('* item')).toBe('item')
+    expect(stripMarkdownBlockMarker('12. item')).toBe('item')
+    expect(stripMarkdownBlockMarker('Section A')).toBeNull()
+    expect(stripMarkdownBlockMarker('#hashtag')).toBeNull()
+    expect(stripMarkdownBlockMarker('- ')).toBeNull()
   })
 })
