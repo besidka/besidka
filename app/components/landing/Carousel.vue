@@ -163,25 +163,58 @@
               class="flex flex-col items-center"
             >
               <div
-                class="aspect-video w-full max-h-[70vh] flex items-center
-                  justify-center bg-base-200 rounded-xl touch-pan-y"
+                class="aspect-video w-full max-h-[70vh] overflow-hidden
+                  rounded-xl touch-pan-y"
                 data-testid="carousel-lightbox-image"
                 @touchstart.passive="onLightboxTouchStart"
                 @touchend.passive="onLightboxTouchEnd"
                 @touchcancel.passive="resetSwipe"
               >
-                <img
-                  :src="items[lightboxIndex]?.src"
-                  :alt="items[lightboxIndex]?.alt"
-                  class="w-full h-full object-contain rounded-xl"
+                <div
+                  class="flex h-full motion-reduce:transition-none"
+                  :class="{
+                    'transition-transform duration-300': !isLightboxJumping,
+                  }"
+                  data-testid="carousel-lightbox-track"
+                  :style="{
+                    transform: `translateX(-${lightboxIndex * 100}%)`,
+                  }"
                 >
+                  <div
+                    v-for="(item, index) in items"
+                    :key="index"
+                    class="shrink-0 w-full h-full flex items-center
+                      justify-center bg-base-200"
+                    :inert="index !== lightboxIndex"
+                  >
+                    <img
+                      :src="item.src"
+                      :alt="item.alt"
+                      class="w-full h-full object-contain"
+                      loading="lazy"
+                      decoding="async"
+                    >
+                  </div>
+                </div>
               </div>
-              <p
-                v-if="items[lightboxIndex]?.caption"
-                class="mt-3 text-sm text-center text-base-content/60"
+              <div
+                v-if="hasCaptions"
+                class="grid w-full mt-3"
               >
-                {{ items[lightboxIndex]?.caption }}
-              </p>
+                <p
+                  v-for="(item, index) in items"
+                  :key="index"
+                  class="col-start-1 row-start-1 text-sm text-center
+                    text-base-content/60"
+                  :class="{ invisible: index !== lightboxIndex }"
+                  :aria-hidden="index !== lightboxIndex"
+                  :data-testid="index === lightboxIndex
+                    ? 'carousel-lightbox-caption'
+                    : 'carousel-lightbox-caption-hidden'"
+                >
+                  {{ item.caption }}
+                </p>
+              </div>
             </div>
 
             <div
@@ -249,6 +282,7 @@ const isPlaying = shallowRef<boolean>(false)
 const isPausedByUser = shallowRef<boolean>(false)
 const isLightboxOpen = shallowRef<boolean>(false)
 const lightboxIndex = shallowRef<number | null>(null)
+const isLightboxJumping = shallowRef<boolean>(false)
 const liveAnnouncement = shallowRef<string>('')
 
 const slidesRegion = useTemplateRef<HTMLDivElement>('slidesRegion')
@@ -324,16 +358,27 @@ function togglePlayback() {
 }
 
 async function openLightbox(index: number) {
+  isLightboxJumping.value = true
   lightboxIndex.value = index
   isLightboxOpen.value = true
   stopAutoplay()
 
   await nextTick()
   lightboxDialog.value?.showModal()
+  requestAnimationFrame(() => {
+    isLightboxJumping.value = false
+  })
 }
 
 function onLightboxClose() {
   isLightboxOpen.value = false
+
+  if (
+    lightboxIndex.value !== null
+    && lightboxIndex.value !== activeIndex.value
+  ) {
+    goTo(lightboxIndex.value)
+  }
 
   if (props.autoplay && !isPausedByUser.value) {
     startAutoplay()

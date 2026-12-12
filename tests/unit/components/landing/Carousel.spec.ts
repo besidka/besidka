@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import Carousel from '../../../../app/components/landing/Carousel.vue'
 
@@ -48,6 +49,25 @@ async function swipe(fromX: number, toX: number, deltaY: number) {
   await slides.trigger('touchend', {
     changedTouches: [{ clientX: toX, clientY: 300 + deltaY }],
   })
+}
+
+function createTouchEvent(
+  type: string,
+  listName: 'touches' | 'changedTouches',
+  clientX: number,
+) {
+  const event = new Event(type, { bubbles: true })
+
+  Object.defineProperty(event, listName, {
+    value: [{ clientX, clientY: 300 }],
+  })
+  Object.defineProperty(
+    event,
+    listName === 'touches' ? 'changedTouches' : 'touches',
+    { value: [] },
+  )
+
+  return event
 }
 
 async function mountCarousel() {
@@ -284,5 +304,54 @@ describe('landing/Carousel.vue autoplay', () => {
     expect(
       wrapper.find('[data-testid="carousel-caption"]').text(),
     ).toBe('A much longer caption')
+  })
+
+  it('slides the viewer like the page and syncs the page on close', async () => {
+    if (!HTMLDialogElement.prototype.showModal) {
+      HTMLDialogElement.prototype.showModal = function () {
+        this.setAttribute('open', '')
+      }
+    }
+
+    wrapper = await mountSuspended(Carousel, {
+      props: {
+        items: ITEMS,
+        autoplay: true,
+        intervalMs: INTERVAL_MS,
+      },
+      global: { stubs: { Teleport: true } },
+    })
+    await clickToggle()
+
+    await wrapper.find('button[aria-label="Enlarge image: One"]')
+      .trigger('click')
+    await flushPromises()
+
+    const getTrackStyle = () => {
+      return wrapper!.find('[data-testid="carousel-lightbox-track"]')
+        .attributes('style')
+    }
+
+    expect(getTrackStyle()).toContain('translateX(-0%)')
+
+    await wrapper.find('button[aria-label="Next image"]').trigger('click')
+
+    expect(getTrackStyle()).toContain('translateX(-100%)')
+
+    const image = wrapper.find('[data-testid="carousel-lightbox-image"]')
+
+    image.element.dispatchEvent(
+      createTouchEvent('touchstart', 'touches', 200),
+    )
+    image.element.dispatchEvent(
+      createTouchEvent('touchend', 'changedTouches', 80),
+    )
+    await flushPromises()
+
+    expect(getTrackStyle()).toContain('translateX(-200%)')
+
+    await wrapper.find('dialog').trigger('close')
+
+    expect(getActiveSlideNumber()).toBe(3)
   })
 })
