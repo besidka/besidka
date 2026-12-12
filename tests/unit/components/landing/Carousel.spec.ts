@@ -39,6 +39,17 @@ function getActiveSlideNumber() {
   return Number(counter.split('/')[0]!.trim())
 }
 
+async function swipe(fromX: number, toX: number, deltaY: number) {
+  const slides = wrapper!.find('[data-testid="carousel-slides"]')
+
+  await slides.trigger('touchstart', {
+    touches: [{ clientX: fromX, clientY: 300 }],
+  })
+  await slides.trigger('touchend', {
+    changedTouches: [{ clientX: toX, clientY: 300 + deltaY }],
+  })
+}
+
 async function mountCarousel() {
   wrapper = await mountSuspended(Carousel, {
     props: {
@@ -196,5 +207,72 @@ describe('landing/Carousel.vue autoplay', () => {
     await wrapper!.find('button[aria-label="Next slide"]').trigger('click')
 
     expect(counter.text()).toBe(`2 / ${ITEMS.length}`)
+  })
+
+  it('moves one slide per horizontal swipe in either direction', async () => {
+    await mountCarousel()
+
+    await swipe(200, 100, 0)
+
+    expect(getActiveSlideNumber()).toBe(2)
+
+    await swipe(100, 220, 0)
+
+    expect(getActiveSlideNumber()).toBe(1)
+
+    await swipe(100, 220, 0)
+
+    expect(getActiveSlideNumber()).toBe(ITEMS.length)
+  })
+
+  it('ignores short and mostly vertical swipes', async () => {
+    await mountCarousel()
+
+    await swipe(200, 180, 0)
+    await swipe(200, 140, 120)
+
+    expect(getActiveSlideNumber()).toBe(1)
+  })
+
+  it('restarts the autoplay timer after a swipe', async () => {
+    await mountCarousel()
+
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS - 100)
+    await swipe(200, 100, 0)
+
+    expect(getActiveSlideNumber()).toBe(2)
+
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS - 100)
+
+    expect(getActiveSlideNumber()).toBe(2)
+
+    await vi.advanceTimersByTimeAsync(100)
+
+    expect(getActiveSlideNumber()).toBe(3)
+  })
+
+  it('shows only the active caption, once, below the slides', async () => {
+    wrapper = await mountSuspended(Carousel, {
+      props: {
+        items: [
+          { src: '/one.png', alt: 'One', caption: 'First caption' },
+          { src: '/two.png', alt: 'Two', caption: 'A much longer caption' },
+        ],
+      },
+    })
+
+    const captions = wrapper.findAll('[data-testid="carousel-caption"]')
+
+    expect(captions).toHaveLength(1)
+    expect(captions[0]!.text()).toBe('First caption')
+    expect(
+      wrapper.find('[data-testid="carousel-slides"]').text(),
+    ).not.toContain('caption')
+
+    await wrapper.find('button[aria-label="Next slide"]').trigger('click')
+
+    expect(
+      wrapper.find('[data-testid="carousel-caption"]').text(),
+    ).toBe('A much longer caption')
   })
 })

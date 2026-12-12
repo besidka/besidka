@@ -14,7 +14,11 @@
 
     <div
       ref="slidesRegion"
-      class="overflow-hidden w-full"
+      class="overflow-hidden w-full touch-pan-y"
+      data-testid="carousel-slides"
+      @touchstart.passive="onSlidesTouchStart"
+      @touchend.passive="onSlidesTouchEnd"
+      @touchcancel.passive="resetSwipe"
     >
       <div
         class="flex transition-transform duration-300 motion-reduce:transition-none"
@@ -61,18 +65,20 @@
               >
             </div>
           </button>
-          <p
-            v-if="item.caption"
-            class="mt-2 text-sm text-center text-base-content/60"
-          >
-            {{ item.caption }}
-          </p>
         </div>
       </div>
     </div>
 
+    <p
+      v-if="activeItem?.caption"
+      class="mt-2 text-sm text-center text-base-content/60"
+      data-testid="carousel-caption"
+    >
+      {{ activeItem.caption }}
+    </p>
+
     <div
-      class="flex items-center justify-center gap-3 mt-4"
+      class="flex items-center justify-center gap-4 mt-4"
       role="group"
       :aria-label="`${ariaLabel} controls`"
     >
@@ -147,7 +153,11 @@
             >
               <div
                 class="aspect-video w-full max-h-[70vh] flex items-center
-                  justify-center bg-base-200 rounded-xl"
+                  justify-center bg-base-200 rounded-xl touch-pan-y"
+                data-testid="carousel-lightbox-image"
+                @touchstart.passive="onLightboxTouchStart"
+                @touchend.passive="onLightboxTouchEnd"
+                @touchcancel.passive="resetSwipe"
               >
                 <img
                   :src="items[lightboxIndex]?.src"
@@ -230,7 +240,14 @@ const liveAnnouncement = shallowRef<string>('')
 const slidesRegion = useTemplateRef<HTMLDivElement>('slidesRegion')
 const lightboxDialog = useTemplateRef<HTMLDialogElement>('lightboxDialog')
 
+const SWIPE_MIN_DISTANCE_PX = 40
+
+const activeItem = computed(() => {
+  return props.items[activeIndex.value]
+})
+
 let intervalHandle: ReturnType<typeof setInterval> | undefined
+let swipeStart: { x: number, y: number } | null = null
 
 function announce(index: number) {
   const item = props.items[index]
@@ -322,6 +339,83 @@ function lightboxNext() {
   }
 
   lightboxIndex.value = (lightboxIndex.value + 1) % props.items.length
+}
+
+function resetSwipe() {
+  swipeStart = null
+}
+
+function startSwipe(event: TouchEvent) {
+  const touch = event.touches[0]
+
+  if (event.touches.length !== 1 || !touch) {
+    resetSwipe()
+
+    return
+  }
+
+  swipeStart = { x: touch.clientX, y: touch.clientY }
+}
+
+function getSwipeDirection(event: TouchEvent): -1 | 0 | 1 {
+  const touch = event.changedTouches[0]
+  const start = swipeStart
+
+  resetSwipe()
+
+  if (!start || !touch || props.items.length <= 1) {
+    return 0
+  }
+
+  const deltaX = touch.clientX - start.x
+  const deltaY = touch.clientY - start.y
+
+  if (
+    Math.abs(deltaX) < SWIPE_MIN_DISTANCE_PX
+    || Math.abs(deltaX) <= Math.abs(deltaY)
+  ) {
+    return 0
+  }
+
+  return deltaX < 0 ? 1 : -1
+}
+
+function restartAutoplay() {
+  if (!isPlaying.value) {
+    return
+  }
+
+  stopAutoplay()
+  startAutoplay()
+}
+
+function onSlidesTouchStart(event: TouchEvent) {
+  startSwipe(event)
+}
+
+function onSlidesTouchEnd(event: TouchEvent) {
+  const direction = getSwipeDirection(event)
+
+  if (!direction) {
+    return
+  }
+
+  goTo(activeIndex.value + direction)
+  restartAutoplay()
+}
+
+function onLightboxTouchStart(event: TouchEvent) {
+  startSwipe(event)
+}
+
+function onLightboxTouchEnd(event: TouchEvent) {
+  const direction = getSwipeDirection(event)
+
+  if (direction === 1) {
+    lightboxNext()
+  } else if (direction === -1) {
+    lightboxPrev()
+  }
 }
 
 function handleLightboxKeydown(event: KeyboardEvent) {
