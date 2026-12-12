@@ -69,13 +69,24 @@
       </div>
     </div>
 
-    <p
-      v-if="activeItem?.caption"
-      class="mt-2 text-sm text-center text-base-content/60"
-      data-testid="carousel-caption"
+    <div
+      v-if="hasCaptions"
+      class="grid mt-2"
     >
-      {{ activeItem.caption }}
-    </p>
+      <p
+        v-for="(item, index) in items"
+        :key="index"
+        class="col-start-1 row-start-1 text-sm text-center
+          text-base-content/60"
+        :class="{ invisible: index !== activeIndex }"
+        :aria-hidden="index !== activeIndex"
+        :data-testid="index === activeIndex
+          ? 'carousel-caption'
+          : 'carousel-caption-hidden'"
+      >
+        {{ item.caption }}
+      </p>
+    </div>
 
     <div
       class="flex items-center justify-center gap-4 mt-4"
@@ -189,7 +200,10 @@
                   aria-hidden="true"
                 />
               </button>
-              <span class="text-sm text-base-content/60 tabular-nums">
+              <span
+                class="min-w-14 text-center text-sm tabular-nums
+                  text-base-content/60"
+              >
                 {{ (lightboxIndex ?? 0) + 1 }} / {{ items.length }}
               </span>
               <button
@@ -242,8 +256,10 @@ const lightboxDialog = useTemplateRef<HTMLDialogElement>('lightboxDialog')
 
 const SWIPE_MIN_DISTANCE_PX = 40
 
-const activeItem = computed(() => {
-  return props.items[activeIndex.value]
+const hasCaptions = computed<boolean>(() => {
+  return props.items.some((item) => {
+    return !!item.caption
+  })
 })
 
 let intervalHandle: ReturnType<typeof setInterval> | undefined

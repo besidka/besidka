@@ -251,7 +251,7 @@ describe('landing/Carousel.vue autoplay', () => {
     expect(getActiveSlideNumber()).toBe(3)
   })
 
-  it('shows only the active caption, once, below the slides', async () => {
+  it('keeps every caption in one cell so the controls do not move', async () => {
     wrapper = await mountSuspended(Carousel, {
       props: {
         items: [
@@ -262,9 +262,19 @@ describe('landing/Carousel.vue autoplay', () => {
     })
 
     const captions = wrapper.findAll('[data-testid="carousel-caption"]')
+    const hiddenCaptions = wrapper.findAll(
+      '[data-testid="carousel-caption-hidden"]',
+    )
 
     expect(captions).toHaveLength(1)
     expect(captions[0]!.text()).toBe('First caption')
+    expect(captions[0]!.classes()).not.toContain('invisible')
+    expect(hiddenCaptions).toHaveLength(1)
+    expect(hiddenCaptions[0]!.classes()).toContain('invisible')
+    expect(hiddenCaptions[0]!.attributes('aria-hidden')).toBe('true')
+    expect(hiddenCaptions[0]!.classes()).toEqual(
+      expect.arrayContaining(['col-start-1', 'row-start-1']),
+    )
     expect(
       wrapper.find('[data-testid="carousel-slides"]').text(),
     ).not.toContain('caption')
