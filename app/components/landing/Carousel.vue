@@ -3,6 +3,8 @@
     class="relative w-full"
     aria-roledescription="carousel"
     :aria-label="ariaLabel"
+    @keydown.left="previous"
+    @keydown.right="next"
   >
     <span
       aria-live="polite"
@@ -13,25 +15,28 @@
     </span>
 
     <div
-      ref="slidesRegion"
       class="overflow-hidden w-full touch-pan-y"
       data-testid="carousel-slides"
-      @touchstart.passive="onSlidesTouchStart"
+      @touchstart.passive="startSwipe"
       @touchend.passive="onSlidesTouchEnd"
       @touchcancel.passive="resetSwipe"
     >
       <div
-        class="flex transition-transform duration-300 motion-reduce:transition-none"
-        :style="{ transform: `translateX(-${activeIndex * 100}%)` }"
+        ref="inlineTrackElement"
+        class="flex motion-reduce:transition-none"
+        :class="{ 'transition-transform duration-300': inlineTrack.animate }"
+        data-testid="carousel-track"
+        :style="{ transform: `translateX(-${inlineTrack.position * 100}%)` }"
       >
         <div
-          v-for="(item, index) in items"
-          :key="index"
+          v-for="slide in trackSlides"
+          :key="slide.key"
           class="shrink-0 w-full p-1"
           role="group"
           aria-roledescription="slide"
-          :aria-label="`Slide ${index + 1} of ${items.length}`"
-          :inert="index !== activeIndex"
+          :aria-label="`Slide ${slide.index + 1} of ${items.length}`"
+          :aria-hidden="slide.isClone || undefined"
+          :inert="slide.isClone || slide.index !== activeIndex"
         >
           <button
             type="button"
@@ -39,11 +44,10 @@
               overflow-hidden bg-base-200
               focus-visible:outline-2 focus-visible:outline-primary
               focus-visible:outline-offset-2 relative"
-            :aria-label="`Enlarge image: ${item.alt}`"
-            @click="openLightbox(index)"
+            :aria-label="`Enlarge image: ${slide.item.alt}`"
+            @click="openLightbox(slide.index)"
           >
             <span
-              v-if="index === activeIndex"
               class="
                 absolute z-10 bottom-2 right-2
                 flex items-center justify-center size-8 p-1
@@ -57,8 +61,8 @@
               class="aspect-video w-full flex items-center justify-center"
             >
               <img
-                :src="item.src"
-                :alt="item.alt"
+                :src="slide.item.src"
+                :alt="slide.item.alt"
                 class="w-full h-full object-contain"
                 loading="lazy"
                 decoding="async"
@@ -89,6 +93,7 @@
     </div>
 
     <div
+      v-if="items.length > 1"
       class="flex items-center justify-center gap-4 mt-4"
       role="group"
       :aria-label="`${ariaLabel} controls`"
@@ -97,10 +102,7 @@
         type="button"
         class="btn btn-sm btn-ghost btn-circle"
         aria-label="Previous slide"
-        :aria-disabled="items.length <= 1"
         @click="previous"
-        @keydown.left="previous"
-        @keydown.right="next"
       >
         <Icon name="lucide:chevron-left" class="size-4" aria-hidden="true" />
       </button>
@@ -117,10 +119,7 @@
         type="button"
         class="btn btn-sm btn-ghost btn-circle"
         aria-label="Next slide"
-        :aria-disabled="items.length <= 1"
         @click="next"
-        @keydown.left="previous"
-        @keydown.right="next"
       >
         <Icon name="lucide:chevron-right" class="size-4" aria-hidden="true" />
       </button>
@@ -145,51 +144,65 @@
         <dialog
           ref="lightboxDialog"
           class="modal"
+          :aria-label="ariaLabel"
           @close="onLightboxClose"
         >
           <div class="modal-box max-w-5xl w-full p-2 sm:p-4">
-            <form method="dialog">
+            <span
+              aria-live="polite"
+              aria-atomic="true"
+              class="sr-only"
+            >
+              {{ lightboxAnnouncement }}
+            </span>
+
+            <form
+              method="dialog"
+              class="flex justify-end mb-1"
+            >
               <button
-                class="btn btn-sm btn-circle btn-ghost absolute right-2
-                  top-2 z-10"
+                class="btn btn-sm btn-circle btn-ghost"
                 aria-label="Close lightbox"
               >
-                <Icon name="lucide:x" size="16" aria-hidden="true" />
+                <Icon name="lucide:x" class="size-4" aria-hidden="true" />
               </button>
             </form>
 
             <div
-              v-if="lightboxIndex !== null"
-              class="flex flex-col items-center"
+              class="overflow-hidden w-full touch-pan-y"
+              data-testid="carousel-lightbox-image"
+              @touchstart.passive="startSwipe"
+              @touchend.passive="onLightboxTouchEnd"
+              @touchcancel.passive="resetSwipe"
             >
               <div
-                class="aspect-video w-full max-h-[70vh] overflow-hidden
-                  rounded-xl touch-pan-y"
-                data-testid="carousel-lightbox-image"
-                @touchstart.passive="onLightboxTouchStart"
-                @touchend.passive="onLightboxTouchEnd"
-                @touchcancel.passive="resetSwipe"
+                ref="lightboxTrackElement"
+                class="flex motion-reduce:transition-none"
+                :class="{
+                  'transition-transform duration-300': lightboxTrack.animate,
+                }"
+                data-testid="carousel-lightbox-track"
+                :style="{
+                  transform: `translateX(-${lightboxTrack.position * 100}%)`,
+                }"
               >
                 <div
-                  class="flex h-full motion-reduce:transition-none"
-                  :class="{
-                    'transition-transform duration-300': !isLightboxJumping,
-                  }"
-                  data-testid="carousel-lightbox-track"
-                  :style="{
-                    transform: `translateX(-${lightboxIndex * 100}%)`,
-                  }"
+                  v-for="slide in trackSlides"
+                  :key="slide.key"
+                  class="shrink-0 w-full p-1"
+                  role="group"
+                  aria-roledescription="slide"
+                  :aria-label="`Image ${slide.index + 1} of ${items.length}`"
+                  :aria-hidden="slide.isClone || undefined"
+                  :inert="slide.isClone || slide.index !== lightboxIndex"
                 >
                   <div
-                    v-for="(item, index) in items"
-                    :key="index"
-                    class="shrink-0 w-full h-full flex items-center
-                      justify-center bg-base-200"
-                    :inert="index !== lightboxIndex"
+                    class="aspect-video w-full max-h-[70vh] flex items-center
+                      justify-center rounded-2xl overflow-hidden bg-base-200"
                   >
                     <img
-                      :src="item.src"
-                      :alt="item.alt"
+                      :src="slide.item.src"
+                      :alt="slide.item.alt"
                       class="w-full h-full object-contain"
                       loading="lazy"
                       decoding="async"
@@ -197,24 +210,25 @@
                   </div>
                 </div>
               </div>
-              <div
-                v-if="hasCaptions"
-                class="grid w-full mt-3"
+            </div>
+
+            <div
+              v-if="hasCaptions"
+              class="grid mt-2"
+            >
+              <p
+                v-for="(item, index) in items"
+                :key="index"
+                class="col-start-1 row-start-1 text-sm text-center
+                  text-base-content/60"
+                :class="{ invisible: index !== lightboxIndex }"
+                :aria-hidden="index !== lightboxIndex"
+                :data-testid="index === lightboxIndex
+                  ? 'carousel-lightbox-caption'
+                  : 'carousel-lightbox-caption-hidden'"
               >
-                <p
-                  v-for="(item, index) in items"
-                  :key="index"
-                  class="col-start-1 row-start-1 text-sm text-center
-                    text-base-content/60"
-                  :class="{ invisible: index !== lightboxIndex }"
-                  :aria-hidden="index !== lightboxIndex"
-                  :data-testid="index === lightboxIndex
-                    ? 'carousel-lightbox-caption'
-                    : 'carousel-lightbox-caption-hidden'"
-                >
-                  {{ item.caption }}
-                </p>
-              </div>
+                {{ item.caption }}
+              </p>
             </div>
 
             <div
@@ -229,15 +243,17 @@
               >
                 <Icon
                   name="lucide:chevron-left"
-                  size="16"
+                  class="size-4"
                   aria-hidden="true"
                 />
               </button>
               <span
                 class="min-w-14 text-center text-sm tabular-nums
                   text-base-content/60"
+                data-testid="carousel-lightbox-counter"
+                aria-hidden="true"
               >
-                {{ (lightboxIndex ?? 0) + 1 }} / {{ items.length }}
+                {{ lightboxIndex + 1 }} / {{ items.length }}
               </span>
               <button
                 type="button"
@@ -247,7 +263,7 @@
               >
                 <Icon
                   name="lucide:chevron-right"
-                  size="16"
+                  class="size-4"
                   aria-hidden="true"
                 />
               </button>
@@ -263,8 +279,12 @@
 </template>
 
 <script setup lang="ts">
+import type { Ref } from 'vue'
+
+type CarouselItem = { src: string, alt: string, caption?: string }
+
 const props = withDefaults(defineProps<{
-  items: { src: string, alt: string, caption?: string }[]
+  items: CarouselItem[]
   aspectRatio?: 'video' | 'square' | 'portrait'
   autoplay?: boolean
   intervalMs?: number
@@ -276,19 +296,46 @@ const props = withDefaults(defineProps<{
   ariaLabel: 'Image carousel',
 })
 
+const SWIPE_MIN_DISTANCE_PX = 40
+const SLIDE_DURATION_MS = 300
+
 const reducedMotion = usePreferredReducedMotion()
-const activeIndex = shallowRef<number>(0)
 const isPlaying = shallowRef<boolean>(false)
 const isPausedByUser = shallowRef<boolean>(false)
 const isLightboxOpen = shallowRef<boolean>(false)
-const lightboxIndex = shallowRef<number | null>(null)
-const isLightboxJumping = shallowRef<boolean>(false)
 const liveAnnouncement = shallowRef<string>('')
+const lightboxAnnouncement = shallowRef<string>('')
 
-const slidesRegion = useTemplateRef<HTMLDivElement>('slidesRegion')
 const lightboxDialog = useTemplateRef<HTMLDialogElement>('lightboxDialog')
+const inlineTrackElement = useTemplateRef<HTMLDivElement>(
+  'inlineTrackElement',
+)
+const lightboxTrackElement = useTemplateRef<HTMLDivElement>(
+  'lightboxTrackElement',
+)
 
-const SWIPE_MIN_DISTANCE_PX = 40
+const hasClones = computed<boolean>(() => {
+  return props.items.length > 1
+})
+
+const trackSlides = computed(() => {
+  const slides = props.items.map((item, index) => {
+    return { key: `slide-${index}`, item, index, isClone: false }
+  })
+  const lastIndex = props.items.length - 1
+  const firstItem = props.items[0]
+  const lastItem = props.items[lastIndex]
+
+  if (!hasClones.value || !firstItem || !lastItem) {
+    return slides
+  }
+
+  return [
+    { key: 'clone-last', item: lastItem, index: lastIndex, isClone: true },
+    ...slides,
+    { key: 'clone-first', item: firstItem, index: 0, isClone: true },
+  ]
+})
 
 const hasCaptions = computed<boolean>(() => {
   return props.items.some((item) => {
@@ -296,32 +343,116 @@ const hasCaptions = computed<boolean>(() => {
   })
 })
 
+/**
+ * One slide track with a clone of the last slide before the first and a
+ * clone of the first after the last, so moving past either end slides one
+ * step like any other move. After the move settles on a clone, the track
+ * jumps without animation to the real slide it shows.
+ */
+function createTrack(trackElement: Readonly<Ref<HTMLDivElement | null>>) {
+  const state = reactive({
+    position: hasClones.value ? 1 : 0,
+    animate: true,
+  })
+  let settleHandle: ReturnType<typeof setTimeout> | undefined
+
+  const index = computed<number>(() => {
+    const count = props.items.length
+
+    if (!hasClones.value) {
+      return 0
+    }
+
+    return (state.position - 1 + count) % count
+  })
+
+  async function placeWithoutAnimation(position: number) {
+    state.animate = false
+    state.position = position
+
+    await nextTick()
+    trackElement.value?.getBoundingClientRect()
+    state.animate = true
+  }
+
+  async function settle() {
+    clearTimeout(settleHandle)
+    settleHandle = undefined
+
+    const count = props.items.length
+
+    if (state.position === 0) {
+      await placeWithoutAnimation(count)
+    } else if (state.position === count + 1) {
+      await placeWithoutAnimation(1)
+    }
+  }
+
+  async function step(direction: -1 | 1) {
+    if (!hasClones.value) {
+      return
+    }
+
+    if (settleHandle !== undefined) {
+      await settle()
+    }
+
+    state.position += direction
+
+    const isOnClone = state.position === 0
+      || state.position === props.items.length + 1
+
+    if (isOnClone) {
+      settleHandle = setTimeout(() => {
+        settle()
+      }, SLIDE_DURATION_MS)
+    }
+  }
+
+  async function jumpTo(targetIndex: number) {
+    clearTimeout(settleHandle)
+    settleHandle = undefined
+
+    await placeWithoutAnimation(hasClones.value ? targetIndex + 1 : 0)
+  }
+
+  function dispose() {
+    clearTimeout(settleHandle)
+  }
+
+  return { state, index, step, jumpTo, dispose }
+}
+
+const inline = createTrack(inlineTrackElement)
+const lightbox = createTrack(lightboxTrackElement)
+const inlineTrack = inline.state
+const lightboxTrack = lightbox.state
+const activeIndex = inline.index
+const lightboxIndex = lightbox.index
+
 let intervalHandle: ReturnType<typeof setInterval> | undefined
 let swipeStart: { x: number, y: number } | null = null
 
-function announce(index: number) {
+function describeSlide(index: number, noun: 'Slide' | 'Image') {
   const item = props.items[index]
 
   if (!item) {
-    return
+    return ''
   }
 
   const caption = item.caption ? `: ${item.caption}` : ''
 
-  liveAnnouncement.value = `Slide ${index + 1} of ${props.items.length}${caption}`
+  return `${noun} ${index + 1} of ${props.items.length}${caption}`
 }
 
-function goTo(index: number) {
-  activeIndex.value = (index + props.items.length) % props.items.length
-  announce(activeIndex.value)
+async function previous() {
+  await inline.step(-1)
+  liveAnnouncement.value = describeSlide(activeIndex.value, 'Slide')
 }
 
-function previous() {
-  goTo(activeIndex.value - 1)
-}
-
-function next() {
-  goTo(activeIndex.value + 1)
+async function next() {
+  await inline.step(1)
+  liveAnnouncement.value = describeSlide(activeIndex.value, 'Slide')
 }
 
 function shouldAutoplay() {
@@ -347,6 +478,15 @@ function stopAutoplay() {
   isPlaying.value = false
 }
 
+function restartAutoplay() {
+  if (!isPlaying.value) {
+    return
+  }
+
+  stopAutoplay()
+  startAutoplay()
+}
+
 function togglePlayback() {
   if (isPlaying.value) {
     isPausedByUser.value = true
@@ -358,26 +498,20 @@ function togglePlayback() {
 }
 
 async function openLightbox(index: number) {
-  isLightboxJumping.value = true
-  lightboxIndex.value = index
   isLightboxOpen.value = true
   stopAutoplay()
+  lightboxAnnouncement.value = describeSlide(index, 'Image')
 
-  await nextTick()
+  await lightbox.jumpTo(index)
   lightboxDialog.value?.showModal()
-  requestAnimationFrame(() => {
-    isLightboxJumping.value = false
-  })
 }
 
-function onLightboxClose() {
+async function onLightboxClose() {
   isLightboxOpen.value = false
 
-  if (
-    lightboxIndex.value !== null
-    && lightboxIndex.value !== activeIndex.value
-  ) {
-    goTo(lightboxIndex.value)
+  if (lightboxIndex.value !== activeIndex.value) {
+    await inline.jumpTo(lightboxIndex.value)
+    liveAnnouncement.value = describeSlide(activeIndex.value, 'Slide')
   }
 
   if (props.autoplay && !isPausedByUser.value) {
@@ -385,21 +519,14 @@ function onLightboxClose() {
   }
 }
 
-function lightboxPrev() {
-  if (lightboxIndex.value === null) {
-    return
-  }
-
-  lightboxIndex.value = (lightboxIndex.value - 1 + props.items.length)
-    % props.items.length
+async function lightboxPrev() {
+  await lightbox.step(-1)
+  lightboxAnnouncement.value = describeSlide(lightboxIndex.value, 'Image')
 }
 
-function lightboxNext() {
-  if (lightboxIndex.value === null) {
-    return
-  }
-
-  lightboxIndex.value = (lightboxIndex.value + 1) % props.items.length
+async function lightboxNext() {
+  await lightbox.step(1)
+  lightboxAnnouncement.value = describeSlide(lightboxIndex.value, 'Image')
 }
 
 function resetSwipe() {
@@ -441,41 +568,27 @@ function getSwipeDirection(event: TouchEvent): -1 | 0 | 1 {
   return deltaX < 0 ? 1 : -1
 }
 
-function restartAutoplay() {
-  if (!isPlaying.value) {
-    return
-  }
-
-  stopAutoplay()
-  startAutoplay()
-}
-
-function onSlidesTouchStart(event: TouchEvent) {
-  startSwipe(event)
-}
-
-function onSlidesTouchEnd(event: TouchEvent) {
-  const direction = getSwipeDirection(event)
-
-  if (!direction) {
-    return
-  }
-
-  goTo(activeIndex.value + direction)
-  restartAutoplay()
-}
-
-function onLightboxTouchStart(event: TouchEvent) {
-  startSwipe(event)
-}
-
-function onLightboxTouchEnd(event: TouchEvent) {
+async function onSlidesTouchEnd(event: TouchEvent) {
   const direction = getSwipeDirection(event)
 
   if (direction === 1) {
-    lightboxNext()
+    await next()
   } else if (direction === -1) {
-    lightboxPrev()
+    await previous()
+  } else {
+    return
+  }
+
+  restartAutoplay()
+}
+
+async function onLightboxTouchEnd(event: TouchEvent) {
+  const direction = getSwipeDirection(event)
+
+  if (direction === 1) {
+    await lightboxNext()
+  } else if (direction === -1) {
+    await lightboxPrev()
   }
 }
 
@@ -499,6 +612,11 @@ function handleVisibilityChange() {
   }
 }
 
+watch(() => props.items.length, () => {
+  inline.jumpTo(0)
+  lightbox.jumpTo(0)
+})
+
 watch(isLightboxOpen, (isOpen) => {
   if (isOpen) {
     window.addEventListener('keydown', handleLightboxKeydown)
@@ -517,6 +635,8 @@ onMounted(() => {
 
 onUnmounted(() => {
   stopAutoplay()
+  inline.dispose()
+  lightbox.dispose()
   window.removeEventListener('keydown', handleLightboxKeydown)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
 })

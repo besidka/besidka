@@ -332,11 +332,11 @@ describe('landing/Carousel.vue autoplay', () => {
         .attributes('style')
     }
 
-    expect(getTrackStyle()).toContain('translateX(-0%)')
+    expect(getTrackStyle()).toContain('translateX(-100%)')
 
     await wrapper.find('button[aria-label="Next image"]').trigger('click')
 
-    expect(getTrackStyle()).toContain('translateX(-100%)')
+    expect(getTrackStyle()).toContain('translateX(-200%)')
 
     const image = wrapper.find('[data-testid="carousel-lightbox-image"]')
 
@@ -348,10 +348,58 @@ describe('landing/Carousel.vue autoplay', () => {
     )
     await flushPromises()
 
-    expect(getTrackStyle()).toContain('translateX(-200%)')
+    expect(getTrackStyle()).toContain('translateX(-300%)')
 
     await wrapper.find('dialog').trigger('close')
 
     expect(getActiveSlideNumber()).toBe(3)
+  })
+
+  it('wraps from the last slide to the first with one forward step', async () => {
+    await mountCarousel()
+    await clickToggle()
+
+    const getTrack = () => {
+      return wrapper!.find('[data-testid="carousel-track"]')
+    }
+
+    for (let step = 1; step < ITEMS.length; step++) {
+      await wrapper!.find('button[aria-label="Next slide"]').trigger('click')
+    }
+
+    await vi.advanceTimersByTimeAsync(400)
+
+    expect(getActiveSlideNumber()).toBe(ITEMS.length)
+    expect(getTrack().attributes('style'))
+      .toContain(`translateX(-${ITEMS.length * 100}%)`)
+
+    await wrapper!.find('button[aria-label="Next slide"]').trigger('click')
+
+    expect(getActiveSlideNumber()).toBe(1)
+    expect(getTrack().attributes('style'))
+      .toContain(`translateX(-${(ITEMS.length + 1) * 100}%)`)
+    expect(getTrack().classes()).toContain('transition-transform')
+
+    await vi.advanceTimersByTimeAsync(400)
+    await flushPromises()
+
+    expect(getActiveSlideNumber()).toBe(1)
+    expect(getTrack().attributes('style')).toContain('translateX(-100%)')
+  })
+
+  it('changes slides with the arrow keys anywhere in the carousel', async () => {
+    await mountCarousel()
+    await clickToggle()
+
+    const root = wrapper!.find('[aria-roledescription="carousel"]')
+
+    await root.trigger('keydown', { key: 'ArrowRight' })
+
+    expect(getActiveSlideNumber()).toBe(2)
+
+    await root.trigger('keydown', { key: 'ArrowLeft' })
+    await root.trigger('keydown', { key: 'ArrowLeft' })
+
+    expect(getActiveSlideNumber()).toBe(ITEMS.length)
   })
 })
