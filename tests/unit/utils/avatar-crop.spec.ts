@@ -11,6 +11,7 @@ import {
   moveCrop,
   resizeCrop,
   roundCrop,
+  zoomCrop,
   zoomViewAt,
 } from '~/utils/avatar-crop'
 
@@ -113,5 +114,39 @@ describe('avatar crop', () => {
       y: 0,
       size: 400,
     })
+  })
+
+  it('zooms the square with the photo, keeping its size on screen', () => {
+    const zoomedIn = zoomCrop(
+      { x: 500, y: 0, size: 1000 },
+      0.2,
+      0.4,
+      { left: 500, top: 250, right: 1500, bottom: 750 },
+      10,
+    )
+
+    expect(zoomedIn).toEqual({ x: 750, y: 250, size: 500 })
+
+    const zoomedOut = zoomCrop(
+      { x: 750, y: 250, size: 500 },
+      0.4,
+      0.2,
+      bounds,
+      10,
+    )
+
+    expect(zoomedOut).toEqual({ x: 500, y: 0, size: 1000 })
+  })
+
+  it('never lets a zoomed square leave the visible part', () => {
+    const crop = zoomCrop(
+      { x: 0, y: 0, size: 1000 },
+      0.2,
+      0.1,
+      bounds,
+      10,
+    )
+
+    expect(crop).toEqual({ x: 0, y: 0, size: 1000 })
   })
 })

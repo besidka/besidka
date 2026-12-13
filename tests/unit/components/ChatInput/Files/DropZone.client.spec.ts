@@ -59,4 +59,35 @@ describe('ChatInput/Files/DropZone', () => {
 
       wrapper.unmount()
     })
+
+  it('tells its parent while files are over it', async () => {
+    const wrapper = await mountSuspended(DropZone, {
+      props: { teleport: false },
+      attachTo: document.body,
+    })
+
+    dragFilesOverWindow()
+    await nextTick()
+
+    const overlay = wrapper.get('[data-testid="drop-zone-overlay"]')
+    const event = new Event('dragenter', {
+      bubbles: true,
+      cancelable: true,
+    }) as DragEvent
+
+    Object.defineProperty(event, 'dataTransfer', {
+      value: {
+        types: ['Files'],
+        items: [{ kind: 'file', type: 'image/png' }],
+        files: [],
+        dropEffect: 'none',
+      },
+    })
+    overlay.element.dispatchEvent(event)
+    await nextTick()
+
+    expect(wrapper.emitted('active')?.at(-1)).toEqual([true])
+
+    wrapper.unmount()
+  })
 })

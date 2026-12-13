@@ -56,6 +56,7 @@ withDefaults(defineProps<{
 
 const emit = defineEmits<{
   filesDropped: [files: File[]]
+  active: [isActive: boolean]
 }>()
 
 const dropZoneRef = useTemplateRef<HTMLDivElement>('dropZoneRef')
@@ -71,6 +72,10 @@ const { isOverDropZone } = useDropZone(dropZoneRef, {
       emit('filesDropped', Array.from(droppedFiles))
     }
   },
+})
+
+watch(isOverDropZone, (isActive) => {
+  emit('active', isActive)
 })
 
 function onDragEnter(e: DragEvent) {

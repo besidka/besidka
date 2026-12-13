@@ -2,7 +2,8 @@
   <div class="grid gap-4">
     <div
       class="relative mx-auto aspect-square w-full max-w-sm touch-none
-        select-none overflow-hidden rounded-box bg-base-300 p-4"
+        select-none overflow-hidden rounded-box bg-base-300 p-4
+        pointer-coarse:p-6"
       :class="isPanning ? 'cursor-grabbing' : 'cursor-grab'"
       data-testid="profile-photo-crop-stage"
       @pointerdown="onStagePointerDown"
@@ -44,10 +45,10 @@
             aria-hidden="true"
           />
           <span
-            v-for="handle in AVATAR_CROP_HANDLES"
+            v-for="handle in handles"
             :key="handle"
             class="absolute flex size-7 -translate-1/2 items-center
-              justify-center"
+              justify-center pointer-coarse:size-12"
             :class="HANDLE_CLASSES[handle]"
             :data-testid="`profile-photo-crop-handle-${handle}`"
             aria-hidden="true"
@@ -61,7 +62,7 @@
         </div>
       </div>
     </div>
-    <div class="mx-auto flex w-full max-w-sm items-center gap-3">
+    <div class="mx-auto flex w-full max-w-sm items-center gap-4">
       <button
         v-tooltip="'Zoom out'"
         type="button"
@@ -112,9 +113,11 @@
 
 <script setup lang="ts">
 import {
+  AVATAR_CROP_CORNER_HANDLES,
   AVATAR_CROP_HANDLES,
   AVATAR_CROP_MAX_ZOOM,
   AVATAR_CROP_MIN_STAGE_SIZE,
+  AVATAR_CROP_MIN_TOUCH_STAGE_SIZE,
   AVATAR_CROP_MIN_ZOOM,
   clampCrop,
   clampView,
@@ -125,6 +128,7 @@ import {
   imageToStage,
   moveCrop,
   resizeCrop,
+  zoomCrop,
   zoomViewAt,
 } from '~/utils/avatar-crop'
 import type {
@@ -174,8 +178,20 @@ const scale = computed<number>(() => {
   return getViewScale(props.imageSize, stageSize.value, view.value.zoom)
 })
 
+const isCoarsePointer = useMediaQuery('(pointer: coarse)')
+
+const handles = computed<readonly AvatarCropHandle[]>(() => {
+  return isCoarsePointer.value
+    ? AVATAR_CROP_CORNER_HANDLES
+    : AVATAR_CROP_HANDLES
+})
+
 const minCropSize = computed<number>(() => {
-  return AVATAR_CROP_MIN_STAGE_SIZE / scale.value
+  const minStageSize = isCoarsePointer.value
+    ? AVATAR_CROP_MIN_TOUCH_STAGE_SIZE
+    : AVATAR_CROP_MIN_STAGE_SIZE
+
+  return minStageSize / scale.value
 })
 
 const visibleBounds = computed(() => {
@@ -253,13 +269,22 @@ function getCropCenterOnStage() {
 }
 
 function zoomTo(zoom: number, stagePoint = getCropCenterOnStage()) {
-  setView(zoomViewAt(
+  const previousScale = scale.value
+
+  view.value = zoomViewAt(
     props.imageSize,
     stageSize.value,
     view.value,
     zoom,
     stagePoint,
-  ))
+  )
+  crop.value = zoomCrop(
+    crop.value,
+    previousScale,
+    scale.value,
+    visibleBounds.value,
+    minCropSize.value,
+  )
 }
 
 function zoomBy(step: number) {

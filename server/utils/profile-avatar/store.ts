@@ -156,34 +156,57 @@ export async function cropProfileAvatar(input: {
   }
 }
 
+async function deleteAvatarObjects(
+  storageKeys: string[],
+  logger: LoggerLike,
+): Promise<boolean> {
+  const storage = useFileStorage()
+  const keys = withDerivedKeys(storageKeys)
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await storage.delete(keys)
+
+      return true
+    } catch (exception) {
+      logger.set({
+        profileAvatar: {
+          operation: 'r2-delete',
+          attempt,
+          count: storageKeys.length,
+          error: exceptionMessage(exception),
+        },
+      })
+    }
+  }
+
+  return false
+}
+
+/**
+ * Deletes uploaded photos: the R2 objects first (one retry), then their
+ * `files` rows. When R2 still fails, the rows stay, so storage never counts
+ * less than R2 holds; the next photo change or delete tries them again.
+ * Returns whether the photos are gone.
+ */
 async function deleteAvatarRows(
   userId: number,
   rows: { id: string, storageKey: string }[],
   logger: LoggerLike,
-): Promise<void> {
+): Promise<boolean> {
   if (rows.length === 0) {
-    return
+    return true
   }
 
-  const db = useDb()
+  const isDeleted = await deleteAvatarObjects(rows.map((row) => {
+    return row.storageKey
+  }), logger)
 
-  try {
-    await useFileStorage().delete(withDerivedKeys(rows.map((row) => {
-      return row.storageKey
-    })))
-  } catch (exception) {
-    logger.set({
-      profileAvatar: {
-        operation: 'r2-delete',
-        count: rows.length,
-        error: exceptionMessage(exception),
-      },
-    })
-
-    return
+  if (!isDeleted) {
+    return false
   }
 
-  await db
+  await useDb()
     .delete(schema.files)
     .where(and(
       eq(schema.files.userId, userId),
@@ -192,6 +215,8 @@ async function deleteAvatarRows(
       })),
     ))
     .run()
+
+  return true
 }
 
 async function findAvatarRows(userId: number) {
@@ -299,7 +324,12 @@ export async function saveProfileAvatar(input: {
 
   const previousRows = await findReplacedAvatarRows(input.userId)
 
-  await deleteAvatarRows(input.userId, previousRows, input.logger)
+  const isReplacedDeleted = await deleteAvatarRows(
+    input.userId,
+    previousRows,
+    input.logger,
+  )
+
   await invalidateStorageCache(input.userId)
 
   input.logger.set({
@@ -308,6 +338,7 @@ export async function saveProfileAvatar(input: {
       size: storedFile.size,
       cropped: input.cropped,
       replaced: previousRows.length,
+      replacedLeft: isReplacedDeleted ? 0 : previousRows.length,
     },
   })
 
@@ -424,18 +455,28 @@ export async function storeProfileAvatarBytes(input: {
 }
 
 /**
- * Clears the profile photo: the user's `image` becomes empty (a Google or
- * GitHub avatar goes too) and every uploaded photo is deleted.
+ * Clears the profile photo: every uploaded photo is deleted, then the
+ * user's `image` becomes empty (a Google or GitHub avatar goes too). When
+ * R2 cannot delete the photos, nothing changes and the user is told to try
+ * again, so the photo never stays counted in storage without being shown.
  */
 export async function deleteProfileAvatar(
   userId: number,
   logger: LoggerLike,
 ): Promise<void> {
-  await setUserImage(userId, null)
-
   const rows = await findAvatarRows(userId)
+  const isDeleted = await deleteAvatarRows(userId, rows, logger)
 
-  await deleteAvatarRows(userId, rows, logger)
+  if (!isDeleted) {
+    throw createError({
+      message: 'The photo could not be deleted',
+      status: 503,
+      why: 'The storage did not respond',
+      fix: 'Try again in a moment',
+    })
+  }
+
+  await setUserImage(userId, null)
   await invalidateStorageCache(userId)
 
   logger.set({

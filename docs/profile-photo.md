@@ -46,6 +46,13 @@ GitHub avatar URL that OAuth sign-in stored.
 - After a new photo is saved, `users.image` is read again and every avatar
   row it does not point to is deleted. When two uploads overlap, the one
   that set `image` last keeps its photo.
+- Rows and objects stay consistent: the R2 objects are deleted first (one
+  retry), and the `files` rows only after that, so storage never counts less
+  than R2 holds. When R2 still fails while replacing a photo, the old row
+  stays (logged as `replacedLeft`) and the next photo change or delete tries
+  it again. Delete photo deletes the photos before it clears `users.image`;
+  when R2 fails, nothing changes and the user gets 503 "The photo could not
+  be deleted" with "Try again in a moment".
 
 ## Upload and crop
 
@@ -71,11 +78,24 @@ GitHub avatar URL that OAuth sign-in stored.
   `:teleport="false"`, rendered inside the `<dialog>` because the top layer
   would cover an overlay in `body`), so a drop anywhere picks the photo and
   the browser never opens the file instead. A drop on the crop screen
-  replaces the photo.
+  replaces the photo. While files are over it, the drop zone emits `active`
+  and the dialog hides its box and drops its dimmed backdrop, so the screen
+  looks exactly like the chat input's drop area: the blurred page and the
+  drop text, nothing else.
 - The crop starts at the full photo: the largest centered square, so a
   square photo loses nothing. The Full photo button (maximize icon) under the
-  photo returns to that and to zoom 1. The stage has a 16 px inner margin so
-  the corner handles of a full crop stay visible.
+  photo returns to that and to zoom 1. The stage has a 16 px inner margin
+  (24 px on touch screens) so the corner handles of a full crop stay
+  visible and tappable.
+- Zoom keeps the frame's size on the screen (`zoomCrop`): zooming in always
+  cuts a smaller part of the photo and zooming out a larger one, around the
+  frame's center, and the frame's `aria-valuenow` (percent of the photo's
+  short side) follows.
+- Handles: with a mouse, eight 28 px handles and a 48 px smallest frame. On
+  a touch screen (`pointer: coarse`), only the four corner handles, each a
+  48 px tap area, and a 96 px smallest frame, so the handles never overlap
+  and the middle stays free to drag. The zoom buttons sit `gap-4` apart so
+  their 48 px tap areas do not overlap.
 - Crop is offered only when the plan has image transforms
   (`hasImageTransformsInPlan`, VIP or a DB entitlement). The crop is drawn in
   the browser (at most 1024 px square), then the server resizes it to a
@@ -96,8 +116,9 @@ GitHub avatar URL that OAuth sign-in stored.
 ## Tools
 
 - `set_profile_photo`: `fileId` (an image the user owns; Google content and
-  connector images are refused) or `imageBase64`, exactly one. Same size,
-  type, storage and rate checks, no crop; metadata is stripped on the server
+  connector images are refused) or `imageBase64`, exactly one. Same legal
+  consent (`requireLegalConsent`), size, type, storage and rate checks as
+  the upload route, no crop; metadata is stripped on the server
   as above. MCP's 512 KiB request body cap means about 360 KB
   of image over base64; clients such as Claude.ai cannot pass the bytes of a
   dropped image to a remote tool, so there the user uploads in Besidka.

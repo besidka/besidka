@@ -3,6 +3,7 @@
     <dialog
       ref="modal"
       class="js-profile-photo-modal modal modal-bottom sm:modal-middle"
+      :class="{ 'bg-transparent!': isDropping }"
       aria-labelledby="profile-photo-modal-heading"
       data-testid="profile-photo-modal"
       @close="onModalClosed"
@@ -11,6 +12,7 @@
       <div
         class="modal-box sheet-safe-padding flex max-h-[85dvh] max-w-lg
           flex-col"
+        :class="{ 'opacity-0': isDropping }"
       >
         <form method="dialog">
           <button
@@ -194,6 +196,7 @@
         :teleport="false"
         title="Drop the photo to upload"
         :description="`PNG, JPEG, WebP up to ${maxSizeLabel}`"
+        @active="onDropActive"
         @files-dropped="onFilesDropped"
       />
       <form
@@ -289,8 +292,16 @@ const cropNote = computed<string>(() => {
       + 'cropping.'
 })
 
+const isDropping = shallowRef<boolean>(false)
+
+function onDropActive(isActive: boolean) {
+  isDropping.value = isActive
+}
+
 function onFilesDropped(files: File[]) {
   const [file] = files
+
+  isDropping.value = false
 
   if (file) {
     handleFile(file)
@@ -525,6 +536,7 @@ function onModalCancel(event: Event) {
 }
 
 function onModalClosed() {
+  isDropping.value = false
   close()
   resetToPick()
   setError('')

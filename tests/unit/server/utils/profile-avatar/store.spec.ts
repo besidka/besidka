@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
     invalidateStorageCache: vi.fn(),
     enforceRateLimit: vi.fn(),
     resolveOwnedImageFiles: vi.fn(),
+    requireLegalConsent: vi.fn(),
     logger: { set: vi.fn() },
   }
 })
@@ -33,6 +34,10 @@ vi.mock('~~/server/utils/files/file-governance', () => {
 
 vi.mock('~~/server/utils/profile-avatar/rate-limit', () => {
   return { enforceProfileAvatarRateLimit: mocks.enforceRateLimit }
+})
+
+vi.mock('~~/server/utils/legal/consent', () => {
+  return { requireLegalConsent: mocks.requireLegalConsent }
 })
 
 vi.mock('~~/server/utils/documents/images', () => {
@@ -187,6 +192,28 @@ describe('setProfilePhotoFromTool input', () => {
     mocks.enforceRateLimit.mockReset()
     mocks.resolveOwnedImageFiles.mockReset()
     mocks.persistFile.mockReset()
+    mocks.requireLegalConsent.mockReset()
+  })
+
+  it('needs the legal consent before the rate limit, like the PUT route', async () => {
+    mocks.requireLegalConsent.mockRejectedValue(
+      Object.assign(new Error('Consent required'), { status: 403 }),
+    )
+
+    const { setProfilePhotoFromTool } = await import(
+      '~~/server/utils/profile-avatar/tool-input'
+    )
+    const db = { marker: true } as never
+
+    await expect(setProfilePhotoFromTool({
+      db,
+      userId: 3,
+      fileId: 'f1',
+      logger: mocks.logger,
+    })).rejects.toMatchObject({ status: 403 })
+    expect(mocks.requireLegalConsent).toHaveBeenCalledWith(3, db)
+    expect(mocks.enforceRateLimit).not.toHaveBeenCalled()
+    expect(mocks.resolveOwnedImageFiles).not.toHaveBeenCalled()
   })
 
   it('needs exactly one of fileId or imageBase64', async () => {
@@ -322,5 +349,71 @@ describe('saveProfileAvatar', () => {
     expect(deletedKeys).toContain(rows[0]!.storageKey)
     expect(deletedKeys).toContain(rows[2]!.storageKey)
     expect(deletedKeys).not.toContain(rows[1]!.storageKey)
+  })
+})
+
+describe('deleteProfileAvatar', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    mocks.invalidateStorageCache.mockReset()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubDelete(storageDelete: ReturnType<typeof vi.fn>) {
+    const updateUser = vi.fn()
+    const deleteWhere = vi.fn(() => ({ run: vi.fn() }))
+
+    vi.stubGlobal('useServerAuth', () => ({
+      $context: Promise.resolve({ internalAdapter: { updateUser } }),
+    }))
+    vi.stubGlobal('useFileStorage', () => ({ delete: storageDelete }))
+    vi.stubGlobal('useDb', () => ({
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            all: async () => [
+              { id: 'photo', storageKey: 'avatars/1/photo.png' },
+            ],
+          }),
+        }),
+      }),
+      delete: () => ({ where: deleteWhere }),
+    }))
+
+    return { updateUser, deleteWhere }
+  }
+
+  it('changes nothing and asks to retry when R2 keeps failing', async () => {
+    const storageDelete = vi.fn().mockRejectedValue(new Error('R2 down'))
+    const { updateUser, deleteWhere } = stubDelete(storageDelete)
+    const { deleteProfileAvatar } = await import(
+      '~~/server/utils/profile-avatar/store'
+    )
+
+    await expect(deleteProfileAvatar(1, mocks.logger))
+      .rejects.toMatchObject({ status: 503 })
+    expect(storageDelete).toHaveBeenCalledTimes(2)
+    expect(deleteWhere).not.toHaveBeenCalled()
+    expect(updateUser).not.toHaveBeenCalled()
+  })
+
+  it('deletes the rows and clears the image after one R2 retry', async () => {
+    const storageDelete = vi.fn()
+      .mockRejectedValueOnce(new Error('R2 blip'))
+      .mockResolvedValueOnce(undefined)
+    const { updateUser, deleteWhere } = stubDelete(storageDelete)
+    const { deleteProfileAvatar } = await import(
+      '~~/server/utils/profile-avatar/store'
+    )
+
+    await deleteProfileAvatar(1, mocks.logger)
+
+    expect(storageDelete).toHaveBeenCalledTimes(2)
+    expect(deleteWhere).toHaveBeenCalledTimes(1)
+    expect(updateUser).toHaveBeenCalledWith('1', { image: null })
+    expect(mocks.invalidateStorageCache).toHaveBeenCalledWith(1)
   })
 })

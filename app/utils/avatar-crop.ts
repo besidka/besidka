@@ -46,6 +46,18 @@ export const AVATAR_CROP_HANDLES: readonly AvatarCropHandle[] = [
 export const AVATAR_CROP_MIN_ZOOM = 1
 export const AVATAR_CROP_MAX_ZOOM = 5
 export const AVATAR_CROP_MIN_STAGE_SIZE = 48
+/**
+ * On touch screens the four corner handles are 48 px tap areas, so the
+ * square never gets smaller than two of them side by side: the handles do
+ * not overlap and the middle stays free to drag.
+ */
+export const AVATAR_CROP_MIN_TOUCH_STAGE_SIZE = 96
+export const AVATAR_CROP_CORNER_HANDLES: readonly AvatarCropHandle[] = [
+  'top-left',
+  'top-right',
+  'bottom-right',
+  'bottom-left',
+]
 
 function clamp(value: number, min: number, max: number): number {
   if (max < min) {
@@ -295,4 +307,34 @@ export function roundCrop(
     x: clamp(Math.round(crop.x), 0, image.width - size),
     y: clamp(Math.round(crop.y), 0, image.height - size),
   }
+}
+
+/**
+ * The square after a zoom, keeping its size on the screen: zooming in cuts
+ * a smaller part of the photo, zooming out a larger one. Its center stays
+ * on the same point of the photo, and it never leaves the visible part.
+ */
+export function zoomCrop(
+  crop: AvatarCropSquare,
+  previousScale: number,
+  nextScale: number,
+  bounds: AvatarCropBounds,
+  minSize: number,
+): AvatarCropSquare {
+  const centerX = crop.x + crop.size / 2
+  const centerY = crop.y + crop.size / 2
+  const maxSize = Math.min(
+    bounds.right - bounds.left,
+    bounds.bottom - bounds.top,
+  )
+  const requested = nextScale > 0
+    ? crop.size * previousScale / nextScale
+    : crop.size
+  const size = clamp(requested, Math.min(minSize, maxSize), maxSize)
+
+  return clampCrop(
+    { x: centerX - size / 2, y: centerY - size / 2, size },
+    bounds,
+    minSize,
+  )
 }

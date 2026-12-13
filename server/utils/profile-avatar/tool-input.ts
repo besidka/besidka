@@ -8,6 +8,7 @@ import {
 } from '~~/server/utils/profile-avatar/store'
 import type { SaveProfileAvatarResult } from '~~/server/utils/profile-avatar/store'
 import { enforceProfileAvatarRateLimit } from '~~/server/utils/profile-avatar/rate-limit'
+import { requireLegalConsent } from '~~/server/utils/legal/consent'
 
 /**
  * The longest base64 text `set_profile_photo` accepts: an authenticated MCP
@@ -77,7 +78,8 @@ async function readOwnedImage(
 /**
  * Sets the profile photo from a chat or MCP tool: an image the user owns
  * (by file id) or base64 bytes. The photo is saved as it is, with the same
- * limit, type, storage and rate checks as the profile dialog, and no crop.
+ * consent, limit, type, storage and rate checks as the profile dialog, and
+ * no crop.
  */
 export async function setProfilePhotoFromTool(input: {
   db: ReturnType<typeof useDb>
@@ -96,6 +98,7 @@ export async function setProfilePhotoFromTool(input: {
     })
   }
 
+  await requireLegalConsent(input.userId, input.db)
   await enforceProfileAvatarRateLimit(input.userId)
 
   const source = input.fileId
