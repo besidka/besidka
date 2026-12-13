@@ -216,6 +216,7 @@ async function findOwnedStorageKey(
     where: {
       id: fileId,
       userId,
+      source: { ne: 'avatar' },
     },
     columns: {
       storageKey: true,

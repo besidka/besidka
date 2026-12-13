@@ -56,14 +56,14 @@
           >
             Privacy Policy</NuxtLink>.
         </p>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-x-2 gap-y-4">
           <UiButton
             v-if="state.status === 'current'"
             mode="error"
             size="sm"
             outline
             normal-case
-            class="min-w-40"
+            class="hitslop min-w-40"
             icon-name="lucide:circle-x"
             text="Withdraw consent"
             :disabled="isSaving"
@@ -74,25 +74,24 @@
             v-else
             size="sm"
             normal-case
-            class="min-w-40"
+            class="hitslop min-w-40"
             icon-name="lucide:circle-check"
             text="Review and consent"
             :disabled="isSaving"
             data-testid="privacy-consent-give"
             @click="openConsentModal"
           />
-          <UiButton
+          <UiCountdownButton
             v-if="state.status === 'withdrawn'"
-            mode="error"
             size="sm"
             ghost
-            normal-case
-            class="min-w-40"
+            class="hitslop min-w-40"
             icon-name="lucide:trash-2"
             text="Delete account"
+            action-text="Sending the account deletion link"
             :disabled="isDeleting"
             data-testid="privacy-consent-delete-account"
-            @click="requestAccountDeletion"
+            @confirm="requestAccountDeletion({ confirmed: true })"
           />
         </div>
       </div>
@@ -143,7 +142,7 @@
               size="xs"
               ghost
               normal-case
-              class="min-w-24"
+              class="hitslop min-w-24"
               text="Withdraw"
               :disabled="isSaving"
               :data-testid="withdrawTestId(transfer.providerId)"

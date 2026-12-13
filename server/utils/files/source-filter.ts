@@ -1,4 +1,4 @@
-import { and, eq, inArray, like, ne } from 'drizzle-orm'
+import { and, eq, inArray, like, notInArray } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { DOCUMENT_MEDIA_TYPES } from '#shared/utils/documents'
 import { GOOGLE_EXTERNAL_SOURCES } from '#shared/utils/google-data-policy'
@@ -20,10 +20,12 @@ export type FilesSourceFilter = typeof filesSourceFilters[number]
 
 /**
  * Images connectors returned in chats (`source = 'connector'`) belong to
- * their chat: no file list shows them, for every source. They still count
- * toward storage and are deleted from the Storage page or with their chat.
+ * their chat, and a profile photo (`source = 'avatar'`) belongs to the
+ * profile: no file list shows them, for every source. They still count
+ * toward storage. Connector images are deleted from the Storage page or
+ * with their chat, a profile photo from the profile.
  */
-const isListedFile = ne(schema.files.source, 'connector')
+const isListedFile = notInArray(schema.files.source, ['connector', 'avatar'])
 
 function getSourceOnlyCondition(source: FilesSourceFilter) {
   const isNotLinked = isFileNotLinkedToKnowledgeSql(schema.files.id)

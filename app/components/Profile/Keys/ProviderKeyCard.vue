@@ -79,15 +79,16 @@
           </span>
         </div>
         <div class="max-md:grid md:flex md:place-content-end gap-2">
-          <UiButton
+          <UiCountdownButton
             v-if="status === 'saved'"
-            mode="error"
             text="Delete"
+            :action-text="`Deleting your ${meta.label} API key`"
             icon-name="lucide:trash"
             :disabled="pending"
             class="w-full"
             outline
-            @click="onDeleteKey"
+            data-testid="provider-key-delete"
+            @confirm="onDeleteKey"
           />
           <UiButton
             type="submit"
@@ -330,13 +331,20 @@ async function describeLiveUploads(): Promise<string> {
 }
 
 async function onDeleteKey() {
-  const result = await useConfirm({
-    text: `Are you sure you want to delete your ${meta.value.label} API key?`,
-    subtitle: (await describeLiveUploads()).trim() || undefined,
-    actions: ['Confirm'],
-  })
+  const liveUploads = (await describeLiveUploads()).trim()
 
-  if (!result) return
+  if (liveUploads) {
+    const result = await useConfirm({
+      text: `Delete your ${meta.value.label} API key anyway?`,
+      subtitle: liveUploads,
+      actions: ['Delete'],
+      labelDecline: 'Cancel',
+    })
+
+    if (!result) {
+      return
+    }
+  }
 
   await deleteKey()
 }

@@ -215,9 +215,15 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
 ### Project Docs
 
 - `docs/files.md` - Files functionality, upload flow, and Workers constraints
-- `docs/storage.md` - The one storage allowance (BES-393): the eight
+- `docs/profile-photo.md` - The uploaded profile photo (BES-590): the
+  `avatar` file source and `avatars/<userId>/` R2 folder, the Profile photo
+  storage category, no expiry and no file list, the browser re-encode that
+  strips metadata, the crop for plans with image transforms, the shared
+  5-a-minute rate limit, the owner-only serving route and the share avatar
+  route, and the `set_profile_photo` and `delete_profile_photo` tools
+- `docs/storage.md` - The one storage allowance (BES-393): the nine
   categories (AI images, uploads, Google Drive copies, generated files,
-  connector images, artifacts, project knowledge, skills)
+  connector images, profile photo, artifacts, project knowledge, skills)
   and how
   each is told apart from existing `files` columns with no migration, what is
   not counted, the single usage number (`userStorageUsedBytesSql`, shared with
@@ -312,6 +318,15 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   2.8:1, fixed once in `main.css`), the rule to never patch a solid success,
   warning or error element per component, and why `btn-soft` alone renders
   solid on a button with `aria-checked` (the `btn-soft-selected` utility)
+- `docs/ui/touch-targets.md` - The 48x48 tap area rule for every button
+  smaller than the default: the `hitslop` utility, `pointer-coarse:min-h-12`
+  for stacked rows, no overlapping slop, and the baseline guard
+  `scripts/small-button-hitslop.mjs` with its spec
+- `docs/ui/remove-vs-delete.md` - The owner rule for the words Remove
+  (recoverable) and Delete (irreversible) in labels, tooltips, function and
+  tool names, and `UiCountdownButton`, the 5-second countdown confirm button
+  with cancel on the same focused button that every Remove or Delete button
+  uses instead of a confirmation dialog
 - `docs/ui/tooltips.md` - Hints: `v-tooltip` (one shared daisyUI tooltip in
   the top layer, so modals and overflow containers never clip or cover it,
   flip and viewport shift, `data-tooltip` for tests, `aria-description`), when
@@ -1462,6 +1477,8 @@ Files are stored in Cloudflare R2 with metadata in D1. Key components:
 - Box tabs (`tabs tabs-box`) get a pill radius globally from `main.css` (`:where(.tabs-box)`): daisyUI derives the box radius from `--tab-height`, which is wrong when a tab is taller (`min-h-11` touch targets), so the rule lets the browser clamp the radius to half the real box height. Keep every `tabs-box` on one row (`flex-nowrap` when it can overflow) and do not set a `rounded-*` on it to fix the curve.
 - A new scrolled list of selectable rows (a picker, a panel list, any `max-h-* overflow-y-auto` list of buttons or links), and an old one you change, uses the `scroll-list` utility from `main.css` instead of its own `overflow-y-auto`/padding mix: it keeps row highlights and focus rings off the edges and fades the bottom while more rows remain. Rows inside it use `rounded-box`, never the `rounded-field` pill. The fade is a mask, so the frame (`border`, `bg-*`, `shadow-*`, `rounded-*`) goes on a wrapper (`flex min-h-0 flex-col overflow-hidden rounded-box border`) and the list inside it gets `scroll-list min-h-0 flex-1`. Never pull the list out with a negative margin (`-mx-1`) to align its rows with a heading: inside a scroll container Chrome adds the end padding after the list's edge and the container scrolls sideways. Inset the heading and any row outside the list by the same `p-1` wrapper instead, so text and hover backgrounds line up. The tools menu and the model picker keep their own padding and fade for now. Do not invent per-component padding hacks (BES-558).
 - Never use the native `title` attribute for a hint or tooltip. Use `v-tooltip` (`app/utils/tooltip-directive.ts`) on any element, the `title` prop of `UiButton`, or the daisyUI `tooltip` class, so every hint has the project's daisyUI look and works in modals. `title` stays only on an `<iframe>`. An icon-only control still needs its `aria-label`. See `docs/ui/tooltips.md` (BES-580).
+- **Touch targets: every small button has a 48x48 tap area (owner rule, hard).** A button smaller than the default (`btn-xs`, `btn-sm`, `size="xs"` or `size="sm"` on `UiButton`/`UiCountdownButton`, any icon-only or circle button under 48 px) MUST carry the `hitslop` utility from `main.css`, which centers a 48x48 invisible area on it. No exceptions for "it is only a menu" or "it was copied from a sibling without it": fix the sibling too when you touch it. Rows stacked tighter than 48 px (menu items, list actions) cannot share overlapping slop, so they get `pointer-coarse:min-h-12` instead (48 px tall on touch screens). Neighboring slops must not overlap: keep at least `gap-3` between small icon buttons or raise them on touch. `tests/unit/scripts/small-button-hitslop.spec.ts` fails when any `.vue` file gains a small button without either class (older files are in a baseline that may only go down: `node scripts/small-button-hitslop.mjs`). Every UI thread and every reviewer checks this in the diff and on the 390 px screenshots. See `docs/ui/touch-targets.md`.
+- **Remove versus Delete (owner rule).** "Remove" is only for what can come back (taken out of a place, data kept or restorable); "Delete" is only for what is gone for good. Pick the word from what the code really does and use it everywhere for that action: button text, tooltips, `aria-label`, toasts, function and route names, Besidka tools and MCP tools (`deletePhoto`, `delete_profile_photo`). Every button that starts a Remove or Delete action uses `UiCountdownButton` (`app/components/ui/CountdownButton.vue`): a 5-second countdown, cancel by pressing the same focused button again or Esc, instead of an "Are you sure?" dialog. Move an older `useConfirm()` delete or remove button to it when you next change its component. See `docs/ui/remove-vs-delete.md` (BES-590).
 - When line length limit requires breaking single-line statements, use explicit braces:
   ```typescript
   // Correct - explicit braces when breaking lines

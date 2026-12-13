@@ -18,7 +18,7 @@ export const files = snakeCase.table(
     name: text().notNull(),
     size: integer({ mode: 'number' }).notNull(),
     type: text().notNull(),
-    source: text({ enum: ['upload', 'assistant', 'connector'] })
+    source: text({ enum: ['upload', 'assistant', 'connector', 'avatar'] })
       .notNull()
       .default('upload'),
     expiresAt: integer({ mode: 'timestamp' }),

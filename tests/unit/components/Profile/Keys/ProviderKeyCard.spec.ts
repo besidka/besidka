@@ -4,6 +4,8 @@ import * as messagesComposable from '../../../../../app/composables/messages'
 import { resetKeyGuideTracking } from '../../../../../app/composables/key-guide-analytics'
 import ProviderKeyCard
   from '../../../../../app/components/Profile/Keys/ProviderKeyCard.vue'
+import UiCountdownButton
+  from '../../../../../app/components/ui/CountdownButton.vue'
 
 interface KeySummaryRow {
   provider: string
@@ -36,6 +38,16 @@ function apiKeyInput(wrapper: any) {
 function deleteButton(wrapper: any) {
   return wrapper.findAll('button').find((button: any) => {
     return button.text().includes('Delete')
+  })
+}
+
+function confirmDelete(wrapper: any) {
+  wrapper.findComponent(UiCountdownButton).vm.$emit('confirm')
+}
+
+function deleteCalls() {
+  return mocks.fetch.mock.calls.filter(([, options]) => {
+    return options?.method === 'delete'
   })
 }
 
@@ -289,7 +301,7 @@ describe('Profile/Keys/ProviderKeyCard', () => {
       .toBe(true)
   })
 
-  it('deletes the key behind a confirmation', async () => {
+  it('deletes the key only when the countdown ends', async () => {
     summaryFor([{ provider: 'anthropic', hasKey: true }])
 
     const useSuccessMessage = vi.spyOn(messagesComposable, 'useSuccessMessage')
@@ -297,9 +309,13 @@ describe('Profile/Keys/ProviderKeyCard', () => {
     const wrapper = await mountCard('anthropic')
 
     await deleteButton(wrapper)?.trigger('click')
+    await flushPromises()
+
+    expect(deleteCalls()).toHaveLength(0)
+
+    confirmDelete(wrapper)
 
     await vi.waitFor(() => {
-      expect(mocks.confirm).toHaveBeenCalled()
       expect(mocks.fetch).toHaveBeenCalledWith(
         '/api/v1/profiles/keys/anthropic',
         expect.objectContaining({ method: 'delete' }),
@@ -308,6 +324,7 @@ describe('Profile/Keys/ProviderKeyCard', () => {
         'Anthropic API key deleted successfully',
       )
     })
+    expect(mocks.confirm).not.toHaveBeenCalled()
   })
 
   it('warns about live skill uploads before the Anthropic key goes', async () => {
@@ -330,7 +347,7 @@ describe('Profile/Keys/ProviderKeyCard', () => {
 
     const wrapper = await mountCard('anthropic')
 
-    await deleteButton(wrapper)?.trigger('click')
+    confirmDelete(wrapper)
 
     await vi.waitFor(() => {
       expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
@@ -341,51 +358,47 @@ describe('Profile/Keys/ProviderKeyCard', () => {
       .toContain('Anthropic Console')
   })
 
-  it('adds no warning when no skill is uploaded', async () => {
-    summaryFor([{ provider: 'anthropic', hasKey: true }])
-
-    const wrapper = await mountCard('anthropic')
-
-    await deleteButton(wrapper)?.trigger('click')
-
-    await vi.waitFor(() => {
-      expect(mocks.confirm).toHaveBeenCalled()
-    })
-    expect(mocks.confirm.mock.calls[0]![0].subtitle).toBeUndefined()
-  })
-
   it('asks the uploads route for Anthropic only', async () => {
     summaryFor([{ provider: 'openai', hasKey: true }])
 
     const wrapper = await mountCard('openai')
 
-    await deleteButton(wrapper)?.trigger('click')
+    confirmDelete(wrapper)
 
     await vi.waitFor(() => {
-      expect(mocks.confirm).toHaveBeenCalled()
+      expect(deleteCalls()).toHaveLength(1)
     })
     expect(mocks.fetch.mock.calls.some(([url]) => {
-      return String(url).endsWith('/uploads')
+      return String(url).endsWith('/skill-copies')
     })).toBe(false)
   })
 
-  it('does not delete when the confirmation is declined', async () => {
+  it('does not delete when the upload warning is declined', async () => {
     summaryFor([{ provider: 'anthropic', hasKey: true }])
     mocks.confirm.mockResolvedValue(null)
 
+    const defaultFetch = mocks.fetch.getMockImplementation()!
+
+    mocks.fetch.mockImplementation((url: string, options?: unknown) => {
+      if (url === '/api/v1/profiles/keys/anthropic/skill-copies') {
+        return Promise.resolve({
+          skills: [{ skillId: 'a', name: 'data-report' }],
+        })
+      }
+
+      return defaultFetch(url, options)
+    })
+
     const wrapper = await mountCard('anthropic')
 
-    await deleteButton(wrapper)?.trigger('click')
+    confirmDelete(wrapper)
 
     await vi.waitFor(() => {
       expect(mocks.confirm).toHaveBeenCalled()
     })
+    await flushPromises()
 
-    const deleteCalls = mocks.fetch.mock.calls.filter(([, options]) => {
-      return options?.method === 'delete'
-    })
-
-    expect(deleteCalls).toHaveLength(0)
+    expect(deleteCalls()).toHaveLength(0)
   })
 
   it('underlines the provider dashboard link', async () => {

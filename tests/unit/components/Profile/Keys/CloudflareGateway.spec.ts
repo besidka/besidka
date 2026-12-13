@@ -2,6 +2,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as messagesComposable from '../../../../../app/composables/messages'
 import CloudflareGateway from '../../../../../app/components/Profile/Keys/CloudflareGateway.vue'
+import UiCountdownButton from '../../../../../app/components/ui/CountdownButton.vue'
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
@@ -205,7 +206,7 @@ describe('Profile/Keys/CloudflareGateway', () => {
     })
   })
 
-  it('deletes credentials behind a confirmation', async () => {
+  it('deletes credentials when the countdown ends', async () => {
     mocks.fetch.mockImplementation((url: string) => {
       if (url === '/api/v1/profiles/keys/cloudflare-gateway') {
         return Promise.resolve(credentialResponse({
@@ -228,10 +229,9 @@ describe('Profile/Keys/CloudflareGateway', () => {
     const wrapper = await mountSuspended(CloudflareGateway)
 
     await flushPromises()
-    await deleteButton(wrapper)?.trigger('click')
+    wrapper.findComponent(UiCountdownButton).vm.$emit('confirm')
 
     await vi.waitFor(() => {
-      expect(mocks.confirm).toHaveBeenCalled()
       expect(mocks.fetch).toHaveBeenCalledWith(
         '/api/v1/profiles/keys/cloudflare-gateway',
         expect.objectContaining({ method: 'delete' }),
@@ -242,8 +242,7 @@ describe('Profile/Keys/CloudflareGateway', () => {
     })
   })
 
-  it('does not delete when the confirmation is declined', async () => {
-    mocks.confirm.mockResolvedValue(null)
+  it('does not delete on the first press alone', async () => {
     mocks.fetch.mockImplementation((url: string) => {
       if (url === '/api/v1/profiles/keys/cloudflare-gateway') {
         return Promise.resolve(credentialResponse({
@@ -263,10 +262,9 @@ describe('Profile/Keys/CloudflareGateway', () => {
 
     await flushPromises()
     await deleteButton(wrapper)?.trigger('click')
+    await flushPromises()
 
-    await vi.waitFor(() => {
-      expect(mocks.confirm).toHaveBeenCalled()
-    })
+    expect(mocks.confirm).not.toHaveBeenCalled()
 
     const deleteCalls = mocks.fetch.mock.calls.filter(([, options]) => {
       return options?.method === 'delete'

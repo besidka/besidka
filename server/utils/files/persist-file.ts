@@ -53,6 +53,10 @@ export interface PersistFileInput {
    * text version, which is how every reader tells it from other Markdown.
    */
   workbookMap?: { summary: WorkbookTextSummary }
+  /**
+   * Keeps the file out of retention: it never expires (a profile photo).
+   */
+  neverExpires?: boolean
   logger?: LoggerLike
   policy?: FilePolicy
   totalFilesSize?: number
@@ -142,7 +146,9 @@ export async function persistFile(
   const totalFilesSize = input.totalFilesSize
     ?? await getUserStorageUsageBytes(input.userId)
   const wouldExceed = totalFilesSize + quotaSizeBytes > policy.maxStorageBytes
-  const expiresAt = getExpiresAtByRetentionDays(policy.fileRetentionDays)
+  const expiresAt = input.neverExpires
+    ? null
+    : getExpiresAtByRetentionDays(policy.fileRetentionDays)
 
   if (wouldExceed) {
     throw createStorageFullError({

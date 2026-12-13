@@ -272,6 +272,7 @@ export const GOOGLE_SPREADING_BESIDKA_TOOLS: ReadonlySet<string> = new Set([
   'rename_skill',
   'update_skill',
   'rename_file',
+  'set_profile_photo',
   'share_artifact',
   'update_chat',
   'update_project',

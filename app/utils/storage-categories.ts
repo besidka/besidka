@@ -5,6 +5,7 @@ export type StorageCategoryAction
   = | 'files-assistant'
     | 'files-upload'
     | 'connector-images-delete'
+    | 'profile-photo'
     | 'artifacts'
     | 'projects'
     | 'skills'
@@ -62,6 +63,14 @@ export const STORAGE_CATEGORY_META: Record<
     hint: 'Screenshots and other images your connectors returned, kept '
       + 'with their chats',
     action: 'connector-images-delete',
+  },
+  profilePhoto: {
+    label: 'Profile photo',
+    icon: 'lucide:circle-user-round',
+    singular: 'photo',
+    plural: 'photos',
+    hint: 'The photo you uploaded for your profile',
+    action: 'profile-photo',
   },
   artifacts: {
     label: 'Artifacts',
