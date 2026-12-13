@@ -15,7 +15,6 @@ export default {
       price: {
         tokens: 1_000_000,
       },
-      forProjectMemory: true,
     },
     {
       id: 'kimi-k3',
@@ -28,6 +27,7 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      forProjectMemory: true,
     },
     {
       id: 'kimi-k2.7-code',

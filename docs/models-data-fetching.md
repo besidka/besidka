@@ -55,7 +55,7 @@ Every direct provider flags exactly one `forProjectMemory` model, the
 cheapest suitable curated one: `gemini-3.1-flash-lite` (Google),
 `gpt-6-luna` (OpenAI), `claude-haiku-5-5` (Anthropic),
 `grok-4.20-0309-non-reasoning` (xAI), `deepseek-flash` (DeepSeek),
-`kimi-k2.6` (Moonshot AI) and `qwen3.8-flash` (Qwen). Each provider spec
+`kimi-k3` (Moonshot AI) and `qwen3.8-flash` (Qwen). Each provider spec
 asserts its single flagged id.
 
 Research agents are recognized by their curated `research` block, so the
@@ -569,9 +569,11 @@ provider's own page, and keep `retiredAt` next to it. Checked on 2026-12-13:
   `gemini-3.1-flash-lite` and `gemini-3.1-flash-image` are active.
 - Moonshot AI: the K2 series (`kimi-k2.6`, `kimi-k2.7-code`,
   `kimi-k2.7-code-highspeed`) is planned to retire by the end of December
-  2026 (no exact day; `retiredAt` holds 2026-12-31). `kimi-k2.6` is the
-  `forProjectMemory` model and `kimi-k3` costs $3 / $15, so the helper needs
-  an owner decision before then.
+  2026 (no exact day; `retiredAt` holds 2026-12-31). `kimi-k2.6` was the
+  `forProjectMemory` model; the owner moved the flag to `kimi-k3`
+  ($3 / $15 against $0.95 / $4) on 2026-12-13, because no cheaper
+  non-K2 Moonshot model is curated. `kimi-k3.1-pro`, the migration target
+  Moonshot names, is not curated yet.
 - Alibaba Model Studio (depreciation page): `qwen3.5-plus` and
   `qwen3.5-397b-a17b` go offline 2027-01-19; `qwen3.5-122b-a10b`,
   `qwen3.5-27b`, `qwen3.5-35b-a3b`, `qwen3-vl-plus`, `qwen3-omni-flash`,
