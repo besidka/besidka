@@ -2,6 +2,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import StoragePage from '../../../../app/pages/profile/storage.vue'
+import UiCountdownButton from '../../../../app/components/ui/CountdownButton.vue'
 
 const mocks = vi.hoisted(() => ({
   useLazyFetch: vi.fn(),
@@ -101,7 +102,6 @@ describe('profile storage page', () => {
 
   it('deletes connector images from their row instead of managing them',
     async () => {
-      mocks.confirm.mockResolvedValue({ label: 'Delete all', index: 0 })
       mocks.fetch
         .mockResolvedValueOnce({ deleted: 1800, failed: 0, hasMore: true })
         .mockResolvedValueOnce({ deleted: 3, failed: 0, hasMore: false })
@@ -113,18 +113,14 @@ describe('profile storage page', () => {
       expect(row.find('[data-testid="storage-manage-connectorImages"]')
         .exists()).toBe(false)
 
-      await row.get('[data-testid="storage-delete-connectorImages"]')
-        .trigger('click')
+      row.findComponent(UiCountdownButton).vm.$emit('confirm')
       await vi.waitFor(() => {
         expect(mocks.success).toHaveBeenCalledWith(
           'Deleted 1803 connector images',
         )
       })
 
-      expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
-        alert: true,
-        actions: ['Delete all'],
-      }))
+      expect(mocks.confirm).not.toHaveBeenCalled()
       expect(mocks.fetch).toHaveBeenCalledTimes(2)
       expect(mocks.fetch).toHaveBeenCalledWith(
         '/api/v1/storage/connector-images/delete',
@@ -133,17 +129,17 @@ describe('profile storage page', () => {
       expect(mocks.refresh).toHaveBeenCalled()
     })
 
-  it('deletes nothing when the confirmation is declined', async () => {
-    mocks.confirm.mockResolvedValue(null)
-
+  it('deletes nothing when the countdown is canceled', async () => {
     const wrapper = await mountPage()
+    const button = wrapper.get(
+      '[data-testid="storage-delete-connectorImages"]',
+    )
 
-    await wrapper.get('[data-testid="storage-delete-connectorImages"]')
-      .trigger('click')
-    await vi.waitFor(() => {
-      expect(mocks.confirm).toHaveBeenCalled()
-    })
+    await button.trigger('click')
+    expect(button.attributes('data-countdown-state')).toBe('counting')
 
+    await button.trigger('click')
+    expect(button.attributes('data-countdown-state')).toBe('idle')
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
 

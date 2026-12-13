@@ -108,6 +108,30 @@ export function buildOrientationSegment(orientation: number): Uint8Array {
   ])
 }
 
+/**
+ * Where the entropy-coded data after a scan header ends: the next marker
+ * that is not byte stuffing (FF 00), a restart marker (FF D0 to FF D7) or
+ * fill (FF FF). Whatever follows the image's EOI, such as the extra
+ * pictures of a multi-picture file with their own EXIF, is never copied.
+ */
+function findScanEnd(bytes: Uint8Array, start: number): number {
+  for (let index = start; index < bytes.byteLength - 1; index++) {
+    if (bytes[index] !== 0xFF) {
+      continue
+    }
+
+    const next = bytes[index + 1]!
+    const isStuffing = next === 0x00 || next === 0xFF
+    const isRestart = next >= 0xD0 && next <= 0xD7
+
+    if (!isStuffing && !isRestart) {
+      return index
+    }
+  }
+
+  return bytes.byteLength
+}
+
 function stripJpeg(bytes: Uint8Array): Uint8Array | null {
   if (bytes[0] !== 0xFF || bytes[1] !== 0xD8) {
     return null
@@ -135,7 +159,7 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | null {
     }
 
     if (marker === 0xD9) {
-      parts.push(bytes.subarray(markerOffset - 1))
+      parts.push(new Uint8Array([0xFF, 0xD9]))
 
       break
     }
@@ -159,13 +183,19 @@ function stripJpeg(bytes: Uint8Array): Uint8Array | null {
     }
 
     if (marker === 0xDA) {
-      parts.push(bytes.subarray(markerOffset - 1))
+      const scanEnd = findScanEnd(bytes, segmentEnd)
 
-      break
+      parts.push(bytes.subarray(markerOffset - 1, scanEnd))
+      offset = scanEnd
+
+      continue
     }
 
     const isAppMarker = marker >= 0xE0 && marker <= 0xEF
+    const isMultiPicture = marker === 0xE2
+      && readAscii(bytes, markerOffset + 3, 4) === 'MPF\0'
     const isDropped = marker === 0xFE
+      || isMultiPicture
       || (isAppMarker && !JPEG_KEPT_APP_MARKERS.has(marker))
 
     if (marker === 0xE1 && orientation === null) {

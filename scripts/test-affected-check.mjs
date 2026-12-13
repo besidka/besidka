@@ -6300,6 +6300,10 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^(app\/.+\.vue|app\/assets\/css\/main\.css|scripts\/small-button-hitslop\.mjs|tests\/unit\/scripts\/small-button-hitslop\.baseline\.json)$/,
+      tests: ['tests/unit/scripts/small-button-hitslop.spec.ts'],
+    },
+    {
       pattern: /^app\/utils\/profile-photo-tool-parts\.ts$/,
       tests: ['tests/unit/utils/profile-photo-tool-parts.spec.ts'],
     },

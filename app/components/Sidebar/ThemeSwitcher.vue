@@ -10,7 +10,10 @@
       :circle="!showLabel"
       :icon-only="!showLabel"
       :icon-only-phone="showLabel"
-      :class="{ 'max-sm:btn-circle': showLabel }"
+      :class="{
+        'max-sm:btn-circle': showLabel,
+        'hitslop': size === 'xs' || size === 'sm',
+      }"
       :size="size"
       :tooltip-position="tipsPosition"
       :title="label"

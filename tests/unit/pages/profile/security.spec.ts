@@ -71,7 +71,7 @@ describe('profile security page', () => {
       'Passkeys',
       'Active sessions',
       'Privacy & consent',
-      'Account removal',
+      'Account deletion',
     ])
     expect(wrapper.find('[data-testid="privacy-consent-stub"]').exists())
       .toBe(true)

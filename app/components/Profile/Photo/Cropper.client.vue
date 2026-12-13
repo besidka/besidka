@@ -61,7 +61,7 @@
       <button
         v-tooltip="'Zoom out'"
         type="button"
-        class="btn btn-sm btn-circle btn-ghost"
+        class="btn btn-sm btn-circle btn-ghost hitslop"
         aria-label="Zoom out"
         data-testid="profile-photo-zoom-out"
         :disabled="view.zoom <= AVATAR_CROP_MIN_ZOOM"
@@ -83,7 +83,7 @@
       <button
         v-tooltip="'Zoom in'"
         type="button"
-        class="btn btn-sm btn-circle btn-ghost"
+        class="btn btn-sm btn-circle btn-ghost hitslop"
         aria-label="Zoom in"
         data-testid="profile-photo-zoom-in"
         :disabled="view.zoom >= AVATAR_CROP_MAX_ZOOM"

@@ -104,6 +104,15 @@ describe('Profile/Photo/EditButton', () => {
     wrapper.unmount()
   })
 
+  it('makes the pencil a small button with a 48x48 tap area', async () => {
+    const wrapper = await mountSuspended(EditButton, {
+      props: { hasPhoto: true },
+    })
+
+    expect(wrapper.get('[data-testid="profile-avatar-edit"]').classes())
+      .toEqual(expect.arrayContaining(['btn-xs', 'hitslop']))
+  })
+
   it('gives both menu rows the same button size', async () => {
     const wrapper = await mountSuspended(EditButton, {
       props: { hasPhoto: true },
@@ -113,7 +122,13 @@ describe('Profile/Photo/EditButton', () => {
 
     for (const row of [change, remove]) {
       expect(row.classes()).toEqual(
-        expect.arrayContaining(['btn', 'btn-sm', 'btn-block', 'btn-ghost']),
+        expect.arrayContaining([
+          'btn',
+          'btn-sm',
+          'btn-block',
+          'btn-ghost',
+          'pointer-coarse:min-h-12',
+        ]),
       )
     }
   })

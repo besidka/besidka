@@ -132,6 +132,50 @@ describe('stripProfileAvatarMetadata', () => {
     ])
   })
 
+  it('drops pictures appended after EOI and the MPF index', () => {
+    const secondImage = bytes(
+      [0xFF, 0xD8],
+      jpegSegment(0xE1, exifBody(1)),
+      [0xFF, 0xDA, 0x00, 0x02, 0x01, 0xFF, 0xD9],
+    )
+    const input = bytes(
+      [0xFF, 0xD8],
+      jpegSegment(0xE2, bytes('MPF\0MPF-SECRET')),
+      [0xFF, 0xDA, 0x00, 0x02, 0xAB, 0xFF, 0x00, 0xFF, 0xD3, 0xCD],
+      [0xFF, 0xD9],
+      secondImage,
+    )
+
+    const output = stripProfileAvatarMetadata(input, 'image/jpeg')!
+
+    expect(includesText(output, 'GPS-SECRET')).toBe(false)
+    expect(includesText(output, 'MPF-SECRET')).toBe(false)
+    expect(Array.from(output)).toEqual([
+      0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02, 0xAB, 0xFF, 0x00, 0xFF, 0xD3, 0xCD,
+      0xFF, 0xD9,
+    ])
+  })
+
+  it('keeps every scan of a progressive JPEG', () => {
+    const table = jpegSegment(0xC4, bytes([1, 2]))
+    const input = bytes(
+      [0xFF, 0xD8],
+      [0xFF, 0xDA, 0x00, 0x02, 0x11],
+      table,
+      jpegSegment(0xFE, bytes('COMMENT-SECRET')),
+      [0xFF, 0xDA, 0x00, 0x02, 0x22, 0xFF, 0xD9],
+    )
+
+    const output = stripProfileAvatarMetadata(input, 'image/jpeg')!
+
+    expect(Array.from(output)).toEqual(Array.from(bytes(
+      [0xFF, 0xD8],
+      [0xFF, 0xDA, 0x00, 0x02, 0x11],
+      table,
+      [0xFF, 0xDA, 0x00, 0x02, 0x22, 0xFF, 0xD9],
+    )))
+  })
+
   it('refuses a JPEG with a broken segment length', () => {
     const input = bytes([0xFF, 0xD8, 0xFF, 0xE1, 0x40, 0x00, 0x01])
 

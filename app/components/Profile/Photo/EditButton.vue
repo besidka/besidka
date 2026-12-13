@@ -39,7 +39,7 @@
           ghost-new
           block
           normal-case
-          class="justify-start"
+          class="justify-start pointer-coarse:min-h-12"
           data-testid="profile-avatar-change"
           @click="onChange"
         />
@@ -52,7 +52,7 @@
           size="sm"
           ghost-new
           block
-          class="justify-start"
+          class="justify-start pointer-coarse:min-h-12"
           :disabled="isDeleting"
           data-testid="profile-avatar-delete"
           @confirm="onDelete"
@@ -67,8 +67,8 @@ defineProps<{
   hasPhoto: boolean
 }>()
 
-const TRIGGER_CLASS = 'btn btn-circle btn-ghost btn-sm border-base-300 '
-  + 'bg-base-100/90 backdrop-blur-sm hover:bg-base-200'
+const TRIGGER_CLASS = 'btn btn-circle btn-ghost btn-xs hitslop '
+  + 'border-base-300 bg-base-100/90 backdrop-blur-sm hover:bg-base-200'
 
 const dropdown = useTemplateRef<HTMLDetailsElement>('dropdown')
 

@@ -24,6 +24,7 @@
           mode="default"
           outline
           normal-case
+          class="hitslop"
           data-testid="storage-retry"
           @click="refresh()"
         />
@@ -129,16 +130,18 @@
                 {{ category.meta.hint }}
               </p>
             </div>
-            <UiButton
+            <UiCountdownButton
               v-if="category.canDelete"
               text="Delete all"
+              action-text="Deleting all connector images"
+              icon-name="lucide:trash-2"
+              :icon-size="16"
               size="sm"
-              mode="error"
               outline
-              normal-case
+              class="hitslop shrink-0 whitespace-nowrap"
               :disabled="isDeletingConnectorImages"
               :data-testid="`storage-delete-${category.id}`"
-              @click="deleteConnectorImages"
+              @confirm="deleteConnectorImages"
             />
             <UiButton
               v-else-if="category.canManage"
@@ -148,6 +151,7 @@
               mode="default"
               outline
               normal-case
+              class="hitslop shrink-0 whitespace-nowrap"
               :data-testid="`storage-manage-${category.id}`"
               @click="category.onManage"
             />
@@ -242,18 +246,6 @@ const isEmpty = computed<boolean>(() => {
 
 async function deleteConnectorImages() {
   if (isDeletingConnectorImages.value) {
-    return
-  }
-
-  const confirmation = await useConfirm({
-    text: 'Delete all connector images?',
-    subtitle: 'Every image your connectors returned in chats is deleted for '
-      + 'good. The chats stay, and their steps show the images as deleted.',
-    alert: true,
-    actions: ['Delete all'],
-  })
-
-  if (!confirmation) {
     return
   }
 

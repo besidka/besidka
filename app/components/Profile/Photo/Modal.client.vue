@@ -14,7 +14,7 @@
       >
         <form method="dialog">
           <button
-            class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2"
+            class="btn btn-sm btn-circle btn-ghost hitslop absolute right-2 top-2"
             aria-label="Close"
             :disabled="phase === 'uploading'"
             data-testid="profile-photo-close"
@@ -190,6 +190,7 @@
             :icon-size="16"
             size="sm"
             outline
+            class="hitslop"
             :disabled="isDeleting"
             data-testid="profile-photo-delete"
             @confirm="onDeletePhoto"

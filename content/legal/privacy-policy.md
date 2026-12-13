@@ -36,7 +36,7 @@ Everything below lives in a Cloudflare D1 database, except files, which live in 
 
 ### Account and sign-in
 
-- Your name, email address, whether your email is verified, and your avatar: either the address of the Google or GitHub picture from your sign-in, or a profile photo you upload yourself. An uploaded photo is stored in Cloudflare R2 like your files, counts toward your storage, is never deleted by file retention, and is deleted when you delete it, replace it or delete your account. When you upload it on your profile page, your browser redraws the image first, which removes hidden metadata such as the location and camera details. A photo you set from a chat or a connected app is saved as you sent it.
+- Your name, email address, whether your email is verified, and your avatar: either the address of the Google or GitHub picture from your sign-in, or a profile photo you upload yourself. An uploaded photo is stored in Cloudflare R2 like your files, counts toward your storage, is never deleted by file retention, and is deleted when you delete it, replace it or delete your account. When you upload it on your profile page, your browser redraws the image first. On every path, from your profile page, a chat or a connected app, Besidka also removes hidden metadata such as the location and camera details before the photo is stored.
 - Your sessions, **including the IP address and browser User-Agent** recorded when the session was created
 - Your linked Google or GitHub account, if you sign in that way, and which sign-in method you used last
 - A hash of your password, if you sign in with a password. I never store the password itself.
