@@ -644,12 +644,12 @@ describe('profile settings API', () => {
 
     const patchResponse = await patchHandler({
       body: {
-        favoriteModels: ['gpt-5.4', 'gemini-2.5-flash', 'gpt-5.4'],
+        favoriteModels: ['gpt-5.4', 'gemini-3.5-flash', 'gpt-5.4'],
       },
     } as any)
 
     expect(patchResponse).toEqual({
-      favoriteModels: ['gpt-5.4', 'gemini-2.5-flash'],
+      favoriteModels: ['gpt-5.4', 'gemini-3.5-flash'],
     })
 
     const getResponse = await getHandler({} as any)
@@ -660,7 +660,7 @@ describe('profile settings API', () => {
       allowExternalLinks: null,
       notificationPromptState: null,
       sidebarPinned: false,
-      favoriteModels: ['gpt-5.4', 'gemini-2.5-flash'],
+      favoriteModels: ['gpt-5.4', 'gemini-3.5-flash'],
       favoriteGatewayModels: {},
       defaultReasoningLevel: null,
       ...memoryDefaults,

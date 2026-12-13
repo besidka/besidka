@@ -14,6 +14,7 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCost: { input: 0.4, output: 1.6, cacheRead: 0.04, cacheWrite: 0.5 },
     },
     {
       id: 'qwen3.7-max',
@@ -77,6 +78,12 @@ export default {
       },
       price: {
         tokens: 1_000_000,
+      },
+      pinnedCost: {
+        input: 0.15,
+        output: 0.47,
+        cacheRead: 0.016,
+        cacheWrite: 0.2,
       },
       forProjectMemory: true,
     },

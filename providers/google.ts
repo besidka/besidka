@@ -45,6 +45,7 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCost: { input: 4, output: 20, cacheRead: 0.2 },
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',
@@ -107,9 +108,11 @@ export default {
     },
     {
       id: 'gemini-3.5-flash-lite',
+      default: true,
       price: {
         tokens: 1_000_000,
       },
+      pinnedCost: { input: 0.3, output: 2.5 },
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',
@@ -214,7 +217,6 @@ export default {
     },
     {
       id: 'gemini-2.5-flash-lite',
-      default: true,
       price: {
         tokens: 1_000_000,
       },
@@ -231,9 +233,10 @@ export default {
         tokens: 1,
         display: '$0.067 / 1K image, plus input',
       },
+      pinnedCost: { input: 0.5, output: 60 },
       tools: [],
       imageGeneration: {
-        controllerModel: 'gemini-2.5-flash-lite',
+        controllerModel: 'gemini-3.5-flash-lite',
       },
     },
     {
@@ -242,9 +245,10 @@ export default {
         tokens: 1,
         display: '$0.0336 / 1K image, plus input',
       },
+      pinnedCost: { input: 0.25, output: 30 },
       tools: [],
       imageGeneration: {
-        controllerModel: 'gemini-2.5-flash-lite',
+        controllerModel: 'gemini-3.5-flash-lite',
       },
     },
     {
@@ -253,9 +257,10 @@ export default {
         tokens: 1,
         display: '$0.134 / 1K or 2K image, plus input',
       },
+      pinnedCost: { input: 2, output: 120 },
       tools: [],
       imageGeneration: {
-        controllerModel: 'gemini-2.5-flash-lite',
+        controllerModel: 'gemini-3.5-flash-lite',
       },
     },
     {
@@ -266,9 +271,10 @@ export default {
         tokens: 1,
         display: '$0.039 / 1K image, plus input',
       },
+      pinnedCost: { input: 0.3, output: 30, cacheRead: 0.075 },
       tools: [],
       imageGeneration: {
-        controllerModel: 'gemini-2.5-flash-lite',
+        controllerModel: 'gemini-3.5-flash-lite',
       },
     },
   ],

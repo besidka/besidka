@@ -66,7 +66,7 @@ describe('code_execution model flags', () => {
     ]))
     expect(idsWithCodeExecution(google)).toEqual(expect.arrayContaining([
       'gemini-3.8-flash',
-      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
     ]))
   })
 

@@ -53,7 +53,7 @@
         </table>
       </div>
       <p class="text-xs opacity-75">
-        List prices as of October 2026 and may change. Besidka
+        List prices as of December 2026 and may change. Besidka
         estimates Gemini search at list price from the first query, which
         has matched real Google invoices more closely than the documented
         allowance. DeepSeek charges only for searches that return results.
@@ -90,10 +90,11 @@ const {
 } = useRuntimeConfig().public
 
 const geminiFreeAllowanceCopy = {
-  gemini3: 'Documented: 5,000 queries / month on paid billing. In '
-    + 'practice Google may bill from the first query.',
-  geminiOlder: '1,500 prompts / day free on paid billing (Flash: 500 / '
-    + 'day on the free tier)',
+  gemini3: 'Paid billing only (not on the free tier). Documented: 5,000 '
+    + 'queries / month, shared by Gemini 3 and newer. In practice Google '
+    + 'may bill from the first query.',
+  geminiFlashLite: '1,500 prompts / day free on paid billing, 500 / day on '
+    + 'the free tier. Only for Google projects that used Gemini 2.5 before.',
 }
 
 const byokPricingRows: SearchPricingRow[] = [
@@ -121,16 +122,16 @@ const byokPricingRows: SearchPricingRow[] = [
 
 const builtInPricingRows: SearchPricingRow[] = [
   {
-    name: 'Gemini 3.x built-in',
+    name: 'Gemini 3 and newer built-in',
     price: formatRatePerThousandUsd(googleSearchCostPerThousandQueriesUsd),
     freeAllowance: geminiFreeAllowanceCopy.gemini3,
   },
   {
-    name: 'Gemini 2.5 built-in',
+    name: 'Gemini 2.5 Flash-Lite built-in',
     price: formatRatePerThousandUsd(
       googleSearchCostPerThousandGroundedPromptsUsd,
     ),
-    freeAllowance: geminiFreeAllowanceCopy.geminiOlder,
+    freeAllowance: geminiFreeAllowanceCopy.geminiFlashLite,
   },
   {
     name: 'Anthropic built-in',

@@ -563,6 +563,13 @@ prompts/day for Gemini 2.5 on the paid tier (Flash/Flash-Lite also get
 Sep 2026 show it was never removed — only the counting-unit wording
 changed, from "prompts" to "search requests/queries".
 
+Rechecked 2026-12-13: Gemini 2.5 Flash and 2.5 Pro shut down on
+2026-12-01, so the per-prompt rate and the 1,500/500 daily allowance now
+apply only to Gemini 2.5 Flash-Lite, which Google opens only to projects
+that used Gemini 2.5 before. The per-query rate covers "Gemini 3 and
+newer", Gemini 4 included, and Google lists grounding on those models as
+"Not available" on the free tier.
+
 The Gemini API SKU catalog (service `AEFD-7695-64FA`) has a free/paid
 pair per family: `Generate content search query gemini 3 free`
 (`7166-DCCD-7D46`, $0) vs. `... gemini 3 paid one` (`E662-8171-51CB`,

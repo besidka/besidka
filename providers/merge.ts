@@ -15,6 +15,13 @@ export interface CuratedModelPrice {
   display?: string
 }
 
+export interface CuratedModelCost {
+  input: number
+  output: number
+  cacheRead?: number
+  cacheWrite?: number
+}
+
 export interface CuratedModel {
   id: string
   name?: string
@@ -25,6 +32,12 @@ export interface CuratedModel {
   status?: 'deprecated' | 'beta' | 'alpha' | 'active'
   retiredAt?: string
   price: CuratedModelPrice
+  /**
+   * Per-million-token cost verified on the provider's own price page. It
+   * replaces the fetched models.dev cost field by field, so the weekly
+   * snapshot refresh cannot bring back a promo or wrong price.
+   */
+  pinnedCost?: CuratedModelCost
   modalities?: Model['modalities']
   tools: ModelTool[]
   toolCall?: boolean
@@ -337,6 +350,10 @@ export function mergeModelMetadata(
   }
 
   const keepCuratedPrice = !!curated.research
+  const cost = curated.pinnedCost
+    ? { ...snapshot.cost, ...curated.pinnedCost }
+    : snapshot.cost
+  const pricedSnapshot = { ...snapshot, cost }
 
   return {
     id: curated.id,
@@ -353,13 +370,13 @@ export function mergeModelMetadata(
       curated.price,
       keepCuratedPrice
         ? curated.price.input ?? ''
-        : formatPrice(snapshot.cost.input, snapshot.tieredPricing),
+        : formatPrice(cost.input, snapshot.tieredPricing),
       keepCuratedPrice
         ? curated.price.output ?? ''
-        : formatPrice(snapshot.cost.output, snapshot.tieredPricing),
-      keepCuratedPrice ? {} : snapshot.cost,
+        : formatPrice(cost.output, snapshot.tieredPricing),
+      keepCuratedPrice ? {} : cost,
     ),
-    priceTier: resolvePriceTier(curated, snapshot),
+    priceTier: resolvePriceTier(curated, pricedSnapshot),
     modalities: snapshot.modalities,
     toolCall: snapshot.toolCall ?? curated.toolCall ?? false,
     ...curatedCapabilities(curated),

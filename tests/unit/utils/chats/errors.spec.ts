@@ -124,7 +124,7 @@ describe('normalizeChatError why/message deduplication', () => {
     })
 
     expect(chatError.code).toBe('provider-quota-exceeded')
-    expect(chatError.fix).toContain('Gemini 2.5 Flash-Lite')
+    expect(chatError.fix).toContain('Gemini 3.5 Flash-Lite')
   })
 
   it('dedupes why on the structured-error path too', () => {

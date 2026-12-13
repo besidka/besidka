@@ -2322,8 +2322,8 @@ describe('chat stream message ids', () => {
     vi.stubGlobal('useChatProvider', vi.fn(() => ({
       provider: { id: 'google' },
       model: {
-        id: 'gemini-2.5-flash',
-        name: 'Gemini 2.5 Flash',
+        id: 'gemini-3.5-flash',
+        name: 'Gemini 3.5 Flash',
         tools: ['web_search', 'image_generation'],
       },
     })))
@@ -2332,7 +2332,7 @@ describe('chat stream message ids', () => {
     await expect(handler({
       params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
       body: {
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash',
         tools: ['web_search', 'image_generation'],
         reasoning: 'off',
         messages: [createMessage('Draw a forest')],

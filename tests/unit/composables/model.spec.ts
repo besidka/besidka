@@ -12,8 +12,8 @@ const openRouterModelId = 'anthropic/claude-opus-5:free'
 
 describe('parseModelSelection', () => {
   it('returns the bare model id as-is', () => {
-    expect(parseModelSelection('gemini-2.5-flash', 'fallback-model'))
-      .toEqual({ source: 'provider', modelId: 'gemini-2.5-flash' })
+    expect(parseModelSelection('gemini-3.5-flash', 'fallback-model'))
+      .toEqual({ source: 'provider', modelId: 'gemini-3.5-flash' })
   })
 
   it('falls back to the default model when nothing is stored', () => {
@@ -61,8 +61,8 @@ describe('serializeModelSelection', () => {
   it('writes a provider selection as the bare model id', () => {
     expect(serializeModelSelection({
       source: 'provider',
-      modelId: 'gemini-2.5-flash',
-    })).toBe('gemini-2.5-flash')
+      modelId: 'gemini-3.5-flash',
+    })).toBe('gemini-3.5-flash')
   })
 
   it('round-trips a gateway selection through JSON', () => {
@@ -82,7 +82,7 @@ describe('getSelectionGatewayId', () => {
   it('returns undefined for a provider selection', () => {
     expect(getSelectionGatewayId({
       source: 'provider',
-      modelId: 'gemini-2.5-flash',
+      modelId: 'gemini-3.5-flash',
     })).toBeUndefined()
   })
 

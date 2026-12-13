@@ -73,8 +73,8 @@ describe('Profile/Keys/SearchProvidersInfo', () => {
       'Exa Lite',
       'Exa Auto (default)',
       'Exa Deep',
-      'Gemini 3.x built-in',
-      'Gemini 2.5 built-in',
+      'Gemini 3 and newer built-in',
+      'Gemini 2.5 Flash-Lite built-in',
       'Anthropic built-in',
       'OpenAI built-in',
       'DeepSeek built-in',
@@ -125,12 +125,13 @@ describe('Profile/Keys/SearchProvidersInfo', () => {
         'DeepSeek charges only for searches that return results.',
       )
       expect(text).toContain(
-        'Documented: 5,000 queries / month on paid billing. In practice '
+        'Paid billing only (not on the free tier). Documented: 5,000 '
+        + 'queries / month, shared by Gemini 3 and newer. In practice '
         + 'Google may bill from the first query.',
       )
       expect(text).toContain(
-        '1,500 prompts / day free on paid billing (Flash: 500 / day on '
-        + 'the free tier)',
+        '1,500 prompts / day free on paid billing, 500 / day on the free '
+        + 'tier. Only for Google projects that used Gemini 2.5 before.',
       )
     })
 
@@ -169,7 +170,7 @@ describe('Profile/Keys/SearchProvidersInfo', () => {
     const wrapper = await mountSuspended(SearchProvidersInfo)
 
     expect(wrapper.text()).toContain(
-      'List prices as of October 2026 and may change. Besidka '
+      'List prices as of December 2026 and may change. Besidka '
       + 'estimates Gemini search at list price from the first query, '
       + 'which has matched real Google invoices more closely than the '
       + 'documented allowance.',

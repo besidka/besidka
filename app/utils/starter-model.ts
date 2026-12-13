@@ -10,7 +10,7 @@ export const STARTER_MODELS: ReadonlyArray<{
   providerId: string
   modelId: string
 }> = [
-  { providerId: 'google', modelId: 'gemini-2.5-flash-lite' },
+  { providerId: 'google', modelId: 'gemini-3.5-flash-lite' },
   { providerId: 'deepseek', modelId: 'deepseek-flash' },
   { providerId: 'anthropic', modelId: 'claude-haiku-5-5' },
   { providerId: 'openai', modelId: 'gpt-5.6-luna' },

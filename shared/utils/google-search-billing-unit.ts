@@ -5,9 +5,9 @@ export type GoogleSearchBillingUnit = 'query' | 'grounded-prompt'
  * search query; Gemini 2.5 and earlier instead bill per grounded
  * prompt/request regardless of how many queries that request ran. The AI
  * SDK's Google provider exposes no generation field to read this from, so it
- * is inferred from the model id string. This must be revisited for a future
- * Gemini 4.x generation, whose billing rule is unknown today. See
- * https://ai.google.dev/gemini-api/docs/google-search (as of 2026-09-21).
+ * is inferred from the model id string. Google's page covers "Gemini 3 and
+ * newer", so Gemini 4 bills per query too (rechecked 2026-12-13). See
+ * https://ai.google.dev/gemini-api/docs/google-search.
  */
 export function getGoogleSearchBillingUnit(
   modelId: string,

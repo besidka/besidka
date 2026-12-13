@@ -85,7 +85,7 @@ describe('image generation models', () => {
 
       expect(model.tools).toEqual([])
       expect(model.imageGeneration).toEqual({
-        controllerModel: 'gemini-2.5-flash-lite',
+        controllerModel: 'gemini-3.5-flash-lite',
       })
       expect(model.price.display).toContain('/ ')
     }

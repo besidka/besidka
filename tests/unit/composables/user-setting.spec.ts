@@ -34,7 +34,7 @@ describe('useUserSetting', () => {
         {
           id: 'google',
           name: 'Google AI Studio',
-          models: [{ id: 'gemini-2.5-flash' }],
+          models: [{ id: 'gemini-3.5-flash' }],
         },
       ],
     })
@@ -646,7 +646,7 @@ describe('useUserSetting', () => {
     fetchMock.mockResolvedValue({
       reasoningExpanded: false,
       reasoningAutoHide: true,
-      favoriteModels: ['gemini-2.5-flash'],
+      favoriteModels: ['gemini-3.5-flash'],
     })
     const {
       favoriteModels,
@@ -657,9 +657,9 @@ describe('useUserSetting', () => {
 
     await syncForUser('user-1')
 
-    expect(favoriteModels.value).toEqual(['gemini-2.5-flash'])
+    expect(favoriteModels.value).toEqual(['gemini-3.5-flash'])
     expect(localStorage.getItem('settings_favorite_models')).toBe(
-      JSON.stringify(['gemini-2.5-flash']),
+      JSON.stringify(['gemini-3.5-flash']),
     )
   })
 
@@ -682,10 +682,10 @@ describe('useUserSetting', () => {
         .mockResolvedValueOnce({
           reasoningExpanded: false,
           reasoningAutoHide: true,
-          favoriteModels: ['gpt-5.4', 'gemini-2.5-flash'],
+          favoriteModels: ['gpt-5.4', 'gemini-3.5-flash'],
         })
         .mockResolvedValueOnce({
-          favoriteModels: ['gemini-2.5-flash'],
+          favoriteModels: ['gemini-3.5-flash'],
         })
       const {
         syncForUser,
@@ -696,13 +696,13 @@ describe('useUserSetting', () => {
       await syncForUser('user-1')
       await toggleFavoriteModel('gpt-5.4')
 
-      expect(favoriteModels.value).toEqual(['gemini-2.5-flash'])
+      expect(favoriteModels.value).toEqual(['gemini-3.5-flash'])
       expect(fetchMock).toHaveBeenLastCalledWith(
         '/api/v1/profiles/settings',
         {
           method: 'PATCH',
           body: {
-            favoriteModels: ['gemini-2.5-flash'],
+            favoriteModels: ['gemini-3.5-flash'],
           },
         },
       )
@@ -763,7 +763,7 @@ describe('useUserSetting', () => {
 
       const callsBeforeSaves = fetchMock.mock.calls.length
       const firstSave = setFavoriteModels(['gpt-5.4'])
-      const secondSave = setFavoriteModels(['gemini-2.5-flash'])
+      const secondSave = setFavoriteModels(['gemini-3.5-flash'])
 
       resolveSecondRequest({})
       await secondSave
@@ -771,7 +771,7 @@ describe('useUserSetting', () => {
       resolveFirstRequest({})
       await firstSave
 
-      expect(favoriteModels.value).toEqual(['gemini-2.5-flash'])
+      expect(favoriteModels.value).toEqual(['gemini-3.5-flash'])
       expect(fetchMock.mock.calls.length - callsBeforeSaves).toBe(2)
     })
 
@@ -799,11 +799,11 @@ describe('useUserSetting', () => {
         favoriteModels: [
           'gpt-5.4',
           'legacy-model-removed',
-          'gemini-2.5-flash',
+          'gemini-3.5-flash',
         ],
       })
 
-      await toggleFavoriteModel('gemini-2.5-flash')
+      await toggleFavoriteModel('gemini-3.5-flash')
 
       expect(fetchMock).toHaveBeenLastCalledWith(
         '/api/v1/profiles/settings',
@@ -813,12 +813,12 @@ describe('useUserSetting', () => {
             favoriteModels: [
               'gpt-5.4',
               'legacy-model-removed',
-              'gemini-2.5-flash',
+              'gemini-3.5-flash',
             ],
           },
         },
       )
-      expect(favoriteModels.value).toEqual(['gpt-5.4', 'gemini-2.5-flash'])
+      expect(favoriteModels.value).toEqual(['gpt-5.4', 'gemini-3.5-flash'])
     },
   )
 

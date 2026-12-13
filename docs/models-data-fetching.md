@@ -45,7 +45,7 @@ Workers build stays hermetic and offline, reading the committed snapshot.
 | `modalities.input` entries named in the provider's `excludedInputModalities` | curated (removed from every model of that provider, snapshot-backed or fully curated, applied after implied) |
 | `status` | fetched, unless hand-set in curated (curated wins — the owner can outrank models.dev) |
 | `retiredAt` | curated only — the provider's official shutdown date; models.dev has no retirement dates |
-| `price.input`, `price.output` | fetched, unless the model is a research agent (billed per task) |
+| `price.input`, `price.output` | fetched, unless the model is a research agent (billed per task) or has a curated `pinnedCost` (a cost verified on the provider's price page wins field by field, so the weekly refresh cannot bring back a promo or wrong price; `merge.spec.ts` checks it against a refreshed snapshot) |
 | `price.display` | curated (per-image copy) |
 | `price.tokens` | curated (the structural cost divisor) |
 | `priceTier` | derived at merge time |

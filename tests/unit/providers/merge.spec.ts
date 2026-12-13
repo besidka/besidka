@@ -10,11 +10,28 @@ import {
   parseUpperBoundPrice,
 } from '../../../providers/merge'
 import { providers } from '../../../providers'
+import anthropic from '../../../providers/anthropic'
+import deepseek from '../../../providers/deepseek'
+import google from '../../../providers/google'
+import moonshotai from '../../../providers/moonshotai'
+import openai from '../../../providers/openai'
+import qwen from '../../../providers/qwen'
+import xai from '../../../providers/xai'
 import snapshot from '../../../providers/data/models-dev-snapshot.json'
 import { getModelCostMap } from '../../../server/utils/ai/cost-map'
 import {
   getImageGenerationCost,
 } from '../../../server/utils/ai/image-generation-cost'
+
+const curatedProviderList = [
+  anthropic,
+  google,
+  openai,
+  xai,
+  deepseek,
+  moonshotai,
+  qwen,
+]
 
 const snapshotEntry: ModelSnapshotEntry = {
   name: 'Fetched Name',
@@ -896,5 +913,82 @@ describe('merged catalog', () => {
         }
       }
     }
+  })
+})
+
+describe('pinned costs', () => {
+  it('lets a curated pinnedCost win over the fetched cost', () => {
+    const model = mergeModelMetadata({
+      ...chatModel,
+      pinnedCost: { input: 0.4, output: 1.6 },
+    }, {
+      ...snapshotEntry,
+      cost: { input: 0.276, output: 1.101, cacheRead: 0.03 },
+    })
+
+    expect(model.price.input).toBe('$0.40')
+    expect(model.price.output).toBe('$1.60')
+    expect(model.price.cacheRead).toBe(0.03)
+    expect(model.priceTier).toBe('$')
+  })
+
+  it('keeps every pinned price when a refreshed snapshot changes it', () => {
+    const refreshedSnapshot = Object.fromEntries(
+      Object.entries(snapshot as Record<string, ModelSnapshotEntry>)
+        .map(([id, entry]) => {
+          return [id, {
+            ...entry,
+            cost: { input: 0.001, output: 0.002 },
+          }]
+        }),
+    )
+    for (const curatedProvider of curatedProviderList) {
+      const merged = mergeProvider(curatedProvider, refreshedSnapshot)
+
+      for (const curatedModel of curatedProvider.models) {
+        if (!curatedModel.pinnedCost || !refreshedSnapshot[curatedModel.id]) {
+          continue
+        }
+
+        const model = merged.models.find((candidate) => {
+          return candidate.id === curatedModel.id
+        })
+
+        const tiered = refreshedSnapshot[curatedModel.id]?.tieredPricing
+
+        expect(model?.price.input).toBe(
+          formatPrice(curatedModel.pinnedCost.input, tiered),
+        )
+        expect(model?.price.output).toBe(
+          formatPrice(curatedModel.pinnedCost.output, tiered),
+        )
+      }
+    }
+  })
+
+  it('pins the prices verified on provider pages', () => {
+    const pinned = Object.fromEntries(
+      curatedProviderList.flatMap((provider) => {
+        return provider.models
+          .filter(model => model.pinnedCost)
+          .map(model => [model.id, model.pinnedCost])
+      }),
+    )
+
+    expect(pinned['qwen3.7-plus']).toMatchObject({ input: 0.4, output: 1.6 })
+    expect(pinned['qwen3.8-flash']).toMatchObject({
+      input: 0.15,
+      output: 0.47,
+    })
+    expect(pinned['gemini-3.1-flash-image']).toMatchObject({ output: 60 })
+    expect(pinned['gemini-3.1-flash-lite-image']).toMatchObject({
+      output: 30,
+    })
+    expect(pinned['gemini-3-pro-image']).toMatchObject({ output: 120 })
+    expect(pinned['gemini-2.5-flash-image']).toMatchObject({ output: 30 })
+    expect(pinned['gemini-3.5-flash-lite']).toEqual({
+      input: 0.3,
+      output: 2.5,
+    })
   })
 })

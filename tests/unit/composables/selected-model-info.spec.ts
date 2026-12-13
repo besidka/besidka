@@ -38,15 +38,15 @@ describe('useSelectedModelInfo', () => {
       model: { description: 'Curated model' },
       provider: { id: 'google' },
     })
-    mocks.getModelName.mockReturnValue('Gemini 2.5 Flash')
+    mocks.getModelName.mockReturnValue('Gemini 3.5 Flash')
   })
 
   it('resolves the selected model from the curated catalog', () => {
-    selectionOf({ source: 'provider', modelId: 'gemini-2.5-flash' })
+    selectionOf({ source: 'provider', modelId: 'gemini-3.5-flash' })
 
     const { name, description, iconProviderId } = useSelectedModelInfo()
 
-    expect(name.value).toBe('Gemini 2.5 Flash')
+    expect(name.value).toBe('Gemini 3.5 Flash')
     expect(description.value).toBe('Curated model')
     expect(iconProviderId.value).toBe('google')
   })

@@ -191,12 +191,12 @@ describe('provider code execution tools', () => {
     })
 
     it('keeps Gemini 2.5 exclusive, because mixing with function calling is unverified there', async () => {
-      mocks.model = createModel('gemini-2.5-flash')
+      mocks.model = createModel('gemini-2.5-flash-lite')
 
       const useGoogle = await load()
       const result = await useGoogle(
         '1',
-        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
         ['code_execution'],
         'off',
       )

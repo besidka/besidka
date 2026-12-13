@@ -136,13 +136,13 @@ describe('research clarify API', () => {
   it('rejects a model that is not a dedicated deep research model', async () => {
     mocks.useChatProvider.mockReturnValue({
       provider: { id: 'google', name: 'Google', models: [] },
-      model: { id: 'gemini-2.5-flash' },
+      model: { id: 'gemini-3.5-flash' },
     })
 
     const handler = await getClarifyHandler()
 
     await expect(handler({
-      body: { model: 'gemini-2.5-flash', topic: 'Topic' },
+      body: { model: 'gemini-3.5-flash', topic: 'Topic' },
     } as any)).rejects.toThrow(
       'This model does not support deep research.',
     )

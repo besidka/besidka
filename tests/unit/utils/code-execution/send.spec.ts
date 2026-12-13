@@ -139,7 +139,7 @@ describe('resolveCodeExecutionGate', () => {
         requestedTools: ['code_execution', tool],
         gatewayId: undefined,
         providerId: 'google',
-        modelId: 'gemini-2.5-flash',
+        modelId: 'gemini-2.5-flash-lite',
         logger,
       })).rejects.toMatchObject({ status: 400 })
     }

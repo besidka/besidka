@@ -453,7 +453,7 @@ describe('ChatInput/ToolsMenu/WebSearchSection', () => {
 
       const { wrapper } = await mountSection({
         selected: 'web_search',
-        modelId: 'gemini-2.5-pro',
+        modelId: 'gemini-2.5-flash-lite',
       })
 
       expect(badgeText(wrapper)).toBe('$35 / 1k prompts')

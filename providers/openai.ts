@@ -100,6 +100,7 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCost: { input: 5, output: 30, cacheRead: 0.5, cacheWrite: 6.25 },
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',

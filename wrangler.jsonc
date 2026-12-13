@@ -61,6 +61,9 @@
 		// invoice-verified (paid-one SKU E662-8171-51CB, PR #385); its free
 		// allowance (5,000 queries/month) is NOT modeled — cost is always
 		// list price x units. Gemini <=2.5 rate is documentation-only.
+		// Rechecked 2026-12-13: the per-query rate covers Gemini 3 and newer
+		// (Gemini 4 too) and is not offered on the free tier; the per-prompt
+		// rate now applies only to Gemini 2.5 Flash-Lite.
 		"NUXT_PUBLIC_GOOGLE_SEARCH_COST_PER_THOUSAND_QUERIES_USD": "14",
 		"NUXT_PUBLIC_GOOGLE_SEARCH_COST_PER_THOUSAND_GROUNDED_PROMPTS_USD": "35",
 		// Anthropic web_search and OpenAI web_search are billed per search

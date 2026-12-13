@@ -5,7 +5,7 @@ import {
   pickStarterModelId,
 } from '../../../app/utils/starter-model'
 
-const DEFAULT_MODEL_ID = 'gemini-2.5-flash-lite'
+const DEFAULT_MODEL_ID = 'gemini-3.5-flash-lite'
 
 describe('pickStarterModelId', () => {
   it('lists only models that exist and are not deprecated', () => {
