@@ -695,7 +695,7 @@
         "expose": true,
         "tier": "ask-every-time"
       },
-      "chatDescription": "Set the user's profile photo from an image they attached (pass its file_id). The image is saved as it is, without cropping, and counts toward their storage. Only do this when the user asks for it.",
+      "chatDescription": "Set the user's profile photo from an image they attached (pass its file_id). The image is saved without cropping and without its metadata, and counts toward their storage. Only do this when the user asks for it.",
       "hasSummary": true
     },
     {

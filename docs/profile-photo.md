@@ -39,7 +39,13 @@ GitHub avatar URL that OAuth sign-in stored.
   deleted. A failed step deletes the new row and keeps the old photo.
 - `users.image` is updated through Better Auth's internal adapter, so the
   session copies in KV change too; the client then calls
-  `fetchSession({ disableCookieCache: true })`.
+  `fetchSession({ disableCookieCache: true })`. After a chat reply in which
+  `besidka__set_profile_photo` or `besidka__delete_profile_photo` finished,
+  the chat does the same (`hasProfilePhotoToolResult`), so the new photo
+  shows without a reload.
+- After a new photo is saved, `users.image` is read again and every avatar
+  row it does not point to is deleted. When two uploads overlap, the one
+  that set `image` last keeps its photo.
 
 ## Upload and crop
 
@@ -49,6 +55,16 @@ GitHub avatar URL that OAuth sign-in stored.
 - In the dialog the browser redraws the image on a canvas
   (`createImageBitmap` with `imageOrientation: 'from-image'`), which applies
   the EXIF rotation and drops all metadata, location included, before upload.
+- The server strips metadata again on every path (dialog, chat tool, MCP)
+  in `stripProfileAvatarMetadata`
+  (`server/utils/profile-avatar/strip-metadata.ts`), without decoding pixels:
+  JPEG drops APP1 (EXIF, XMP), APP3 to APP13 (IPTC), APP15 and comments and
+  keeps APP0, the ICC profile (APP2) and Adobe (APP14), and writes back a
+  minimal APP1 with only the orientation when the photo had one (2 to 8), so
+  a camera photo is not shown sideways; PNG drops `eXIf`, `tEXt`, `iTXt`,
+  `zTXt` and `tIME`; WebP drops `EXIF` and `XMP ` and clears their `VP8X`
+  flags. A file whose structure cannot be walked is refused (415, "This image
+  could not be read").
 - Crop is offered only when the plan has image transforms
   (`hasImageTransformsInPlan`, VIP or a DB entitlement). The crop is drawn in
   the browser (at most 1024 px square), then the server resizes it to a
@@ -70,8 +86,8 @@ GitHub avatar URL that OAuth sign-in stored.
 
 - `set_profile_photo`: `fileId` (an image the user owns; Google content and
   connector images are refused) or `imageBase64`, exactly one. Same size,
-  type, storage and rate checks, no crop, saved as it is (metadata is not
-  stripped on this path). MCP's 512 KiB request body cap means about 360 KB
+  type, storage and rate checks, no crop; metadata is stripped on the server
+  as above. MCP's 512 KiB request body cap means about 360 KB
   of image over base64; clients such as Claude.ai cannot pass the bytes of a
   dropped image to a remote tool, so there the user uploads in Besidka.
 - `delete_profile_photo`: `confirm: true`. Under `data:delete` on MCP.
@@ -82,4 +98,9 @@ GitHub avatar URL that OAuth sign-in stored.
 
 Delete photo is in the pencil menu and in the dialog. Both use
 `UiCountdownButton` (`docs/ui/remove-vs-delete.md`): the action is Delete,
-not Remove, because the photo cannot be restored.
+not Remove, because the photo cannot be restored. In the menu, Change photo
+and Delete photo are both `btn-sm` ghost buttons of the same height. The
+menu closes on outside clicks only when the click is trusted: the haptics
+library (`web-haptics`) clicks a hidden label on `document.body` while the
+countdown runs, and that synthetic click used to close the menu and cancel
+the countdown (BES-592).

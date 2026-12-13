@@ -9,8 +9,8 @@
       @cancel="onModalCancel"
     >
       <div
-class="modal-box sheet-safe-padding flex max-h-[85dvh] max-w-lg
-        flex-col"
+        class="modal-box sheet-safe-padding flex max-h-[85dvh] max-w-lg
+          flex-col"
       >
         <form method="dialog">
           <button
@@ -301,12 +301,20 @@ const { isOverDropZone } = useDropZone(dropZone, {
   },
 })
 
-async function loadFilePolicy() {
+let filePolicyRequest: Promise<void> | null = null
+
+async function fetchFilePolicy() {
   try {
     filePolicy.value = await $fetch('/api/v1/files/policy')
   } catch {
     filePolicy.value = null
   }
+}
+
+async function loadFilePolicy() {
+  filePolicyRequest = fetchFilePolicy()
+
+  await filePolicyRequest
 }
 
 function setError(message: string, storageFull = false) {
@@ -388,6 +396,8 @@ async function handleFile(file: File) {
     size: { width: bitmap.width, height: bitmap.height },
   }
 
+  await filePolicyRequest
+
   if (canCrop.value) {
     crop.value = createInitialCrop(source.value.size)
     phase.value = 'crop'
@@ -417,22 +427,31 @@ async function prepareUpload(
   photo: PhotoSource,
   cropSquare: AvatarCropSquare | null,
 ): Promise<File> {
-  const prepared = await prepareProfilePhoto({
-    bitmap: photo.bitmap,
-    fileName: photo.file.name,
-    mediaType: photo.mediaType,
-    crop: cropSquare,
-  })
+  const attempts: {
+    maxSide?: number
+    mediaType: ProfileAvatarMediaType
+  }[] = [
+    { mediaType: photo.mediaType },
+    { maxSide: 2048, mediaType: photo.mediaType },
+    { maxSide: 1024, mediaType: 'image/jpeg' },
+  ]
 
-  if (prepared.file.size <= PROFILE_AVATAR_MAX_BYTES) {
-    return prepared.file
+  for (const attempt of attempts) {
+    const prepared = await prepareProfilePhoto({
+      bitmap: photo.bitmap,
+      fileName: photo.file.name,
+      mediaType: attempt.mediaType,
+      crop: cropSquare,
+      maxSide: attempt.maxSide,
+    })
+
+    if (prepared.file.size <= PROFILE_AVATAR_MAX_BYTES) {
+      return prepared.file
+    }
   }
 
-  if (!cropSquare) {
-    return photo.file
-  }
-
-  throw new Error(`The cropped photo is larger than ${maxSizeLabel}.`)
+  throw new Error(`The photo is still larger than ${maxSizeLabel} after `
+    + 'resizing. Try a smaller image.')
 }
 
 async function upload(cropSquare: AvatarCropSquare | null) {

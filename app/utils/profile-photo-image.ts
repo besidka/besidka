@@ -57,13 +57,15 @@ function toPhotoFileName(name: string, mediaType: string): string {
  * the user sees it: turned upright, with no location or camera metadata.
  * With a crop it draws only that square, at most `PROFILE_PHOTO_CROP_SIDE`
  * px. A browser that cannot encode the type (WebP in Safari) gives PNG, and
- * the file is named after what it really holds.
+ * the file is named after what it really holds. `maxSide` overrides the
+ * longest side, for a second, smaller try when the file is too large.
  */
 export async function prepareProfilePhoto(input: {
   bitmap: ImageBitmap
   fileName: string
   mediaType: ProfileAvatarMediaType
   crop?: AvatarCropSquare | null
+  maxSide?: number
 }): Promise<PreparedProfilePhoto> {
   const { bitmap, crop } = input
   const source = crop ?? {
@@ -73,7 +75,8 @@ export async function prepareProfilePhoto(input: {
   }
   const sourceWidth = crop ? crop.size : bitmap.width
   const sourceHeight = crop ? crop.size : bitmap.height
-  const maxSide = crop ? PROFILE_PHOTO_CROP_SIDE : PROFILE_PHOTO_MAX_SIDE
+  const maxSide = input.maxSide
+    ?? (crop ? PROFILE_PHOTO_CROP_SIDE : PROFILE_PHOTO_MAX_SIDE)
   const ratio = Math.min(1, maxSide / Math.max(sourceWidth, sourceHeight))
   const width = Math.max(1, Math.round(sourceWidth * ratio))
   const height = Math.max(1, Math.round(sourceHeight * ratio))

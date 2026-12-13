@@ -1,5 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, shallowRef } from 'vue'
 import EditButton from '../../../../../app/components/Profile/Photo/EditButton.vue'
 import UiCountdownButton from '../../../../../app/components/ui/CountdownButton.vue'
 
@@ -14,7 +15,7 @@ mockNuxtImport('useProfilePhotoModal', () => {
 
 mockNuxtImport('useProfilePhotoDeletion', () => {
   return () => ({
-    isDeleting: { value: false },
+    isDeleting: shallowRef(false),
     deletePhoto: mocks.deletePhoto,
   })
 })
@@ -68,5 +69,52 @@ describe('Profile/Photo/EditButton', () => {
     wrapper.findComponent(UiCountdownButton).vm.$emit('confirm')
 
     expect(mocks.deletePhoto).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the menu and the countdown on a synthetic click', async () => {
+    const wrapper = await mountSuspended(EditButton, {
+      props: { hasPhoto: true },
+      attachTo: document.body,
+    })
+    const menu = wrapper.get('[data-testid="profile-avatar-menu"]')
+      .element as HTMLDetailsElement
+
+    menu.open = true
+
+    await wrapper.get('[data-testid="profile-avatar-delete"]')
+      .trigger('click')
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 5)
+    })
+
+    const label = document.createElement('label')
+
+    document.body.appendChild(label)
+    label.click()
+    label.remove()
+    await nextTick()
+
+    expect(menu.open).toBe(true)
+    expect(
+      wrapper.get('[data-countdown-state]').attributes('data-countdown-state'),
+    ).toBe('counting')
+    expect(mocks.deletePhoto).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
+
+  it('gives both menu rows the same button size', async () => {
+    const wrapper = await mountSuspended(EditButton, {
+      props: { hasPhoto: true },
+    })
+    const change = wrapper.get('[data-testid="profile-avatar-change"]')
+    const remove = wrapper.get('[data-testid="profile-avatar-delete"]')
+
+    for (const row of [change, remove]) {
+      expect(row.classes()).toEqual(
+        expect.arrayContaining(['btn', 'btn-sm', 'btn-block', 'btn-ghost']),
+      )
+    }
   })
 })

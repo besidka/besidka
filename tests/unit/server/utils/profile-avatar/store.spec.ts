@@ -40,7 +40,8 @@ vi.mock('~~/server/utils/documents/images', () => {
 })
 
 const PNG = new Uint8Array([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0,
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+  0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 ])
 const JPEG = new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 0, 0])
 const WEBP = new TextEncoder().encode('RIFF\0\0\0\0WEBPVP8 ')
@@ -146,6 +147,23 @@ describe('storeProfileAvatarBytes checks', () => {
     })).rejects.toMatchObject({ status: 415 })
   })
 
+  it('refuses an image whose structure is broken', async () => {
+    const { storeProfileAvatarBytes } = await import(
+      '~~/server/utils/profile-avatar/store'
+    )
+
+    await expect(storeProfileAvatarBytes({
+      userId: 1,
+      fileName: 'a.jpg',
+      fileData: new Uint8Array([0xFF, 0xD8, 0xFF, 0xE1, 0x40, 0x00]),
+      logger: mocks.logger,
+    })).rejects.toMatchObject({
+      status: 415,
+      message: 'This image could not be read',
+    })
+    expect(mocks.persistFile).not.toHaveBeenCalled()
+  })
+
   it('refuses a photo that does not fit the storage left', async () => {
     mocks.getUserStorageUsageBytes.mockResolvedValue(999_999)
 
@@ -237,5 +255,72 @@ describe('setProfilePhotoFromTool input', () => {
       ['f1'],
       { ownFilesOnly: true },
     )
+  })
+})
+
+describe('saveProfileAvatar', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps the photo that users.image points to after overlapping uploads', async () => {
+    const { buildProfileAvatarPath, getProfileAvatarStorageKey } = await import(
+      '#shared/utils/profile-avatar'
+    )
+    const winner = '00000000-0000-4000-8000-000000000002.png'
+    const rows = [
+      {
+        id: 'new',
+        storageKey: getProfileAvatarStorageKey(
+          1,
+          '00000000-0000-4000-8000-000000000001.png',
+        ),
+      },
+      { id: 'winner', storageKey: getProfileAvatarStorageKey(1, winner) },
+      { id: 'old', storageKey: getProfileAvatarStorageKey(1, 'old.png') },
+    ]
+    const storageDelete = vi.fn()
+    const deleteWhere = vi.fn(() => ({ run: vi.fn() }))
+
+    mocks.persistFile.mockResolvedValue({ ...rows[0], size: 10 })
+    vi.stubGlobal('useServerAuth', () => ({
+      $context: Promise.resolve({
+        internalAdapter: { updateUser: vi.fn() },
+      }),
+    }))
+    vi.stubGlobal('useFileStorage', () => ({ delete: storageDelete }))
+    vi.stubGlobal('useDb', () => ({
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            get: async () => ({ image: buildProfileAvatarPath(winner) }),
+            all: async () => rows,
+          }),
+        }),
+      }),
+      delete: () => ({ where: deleteWhere }),
+    }))
+
+    const { saveProfileAvatar } = await import(
+      '~~/server/utils/profile-avatar/store'
+    )
+
+    await saveProfileAvatar({
+      userId: 1,
+      policy: {} as never,
+      totalFilesSize: 0,
+      fileName: 'a.png',
+      fileData: PNG,
+      mediaType: 'image/png',
+      quotaSizeBytes: PNG.byteLength,
+      cropped: false,
+      logger: mocks.logger,
+    })
+
+    const deletedKeys = storageDelete.mock.calls[0]![0] as string[]
+
+    expect(deletedKeys).toContain(rows[0]!.storageKey)
+    expect(deletedKeys).toContain(rows[2]!.storageKey)
+    expect(deletedKeys).not.toContain(rows[1]!.storageKey)
   })
 })

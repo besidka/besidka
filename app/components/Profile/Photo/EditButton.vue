@@ -31,18 +31,18 @@
         class="grid w-52 gap-0.5 rounded-box bg-base-100 p-1 shadow-lg"
         data-testid="profile-avatar-menu-list"
       >
-        <ul class="menu menu-sm w-full p-0">
-          <li>
-            <button
-              type="button"
-              data-testid="profile-avatar-change"
-              @click="onChange"
-            >
-              <Icon name="lucide:image-up" size="14" />
-              Change photo
-            </button>
-          </li>
-        </ul>
+        <UiButton
+          text="Change photo"
+          icon-name="lucide:image-up"
+          :icon-size="14"
+          size="sm"
+          ghost-new
+          block
+          normal-case
+          class="justify-start"
+          data-testid="profile-avatar-change"
+          @click="onChange"
+        />
         <UiCountdownButton
           ref="deleteButton"
           text="Delete photo"
@@ -76,7 +76,11 @@ const { open: openPhotoModal } = useProfilePhotoModal()
 const { isDeleting, deletePhoto } = useProfilePhotoDeletion()
 const deleteButton = useTemplateRef<{ cancel: () => void }>('deleteButton')
 
-onClickOutside(dropdown, () => {
+onClickOutside(dropdown, (event) => {
+  if (!event.isTrusted || !dropdown.value?.open) {
+    return
+  }
+
   closeMenu()
 })
 

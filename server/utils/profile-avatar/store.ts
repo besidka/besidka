@@ -1,5 +1,5 @@
 import { createError } from 'evlog'
-import { and, eq, inArray, ne } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { withDerivedKeys } from '#shared/utils/office-files'
 import type { FilePolicy } from '#shared/types/files.d'
 import {
@@ -27,6 +27,9 @@ import {
 } from '~~/server/utils/files/file-governance'
 import { createStorageFullError } from '~~/server/utils/storage/errors'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import {
+  stripProfileAvatarMetadata,
+} from '~~/server/utils/profile-avatar/strip-metadata'
 
 const PROFILE_AVATAR_FILE_SOURCE = 'avatar' as const
 
@@ -191,7 +194,7 @@ async function deleteAvatarRows(
     .run()
 }
 
-async function findAvatarRows(userId: number, exceptId?: string) {
+async function findAvatarRows(userId: number) {
   return await useDb()
     .select({
       id: schema.files.id,
@@ -201,9 +204,30 @@ async function findAvatarRows(userId: number, exceptId?: string) {
     .where(and(
       eq(schema.files.userId, userId),
       eq(schema.files.source, PROFILE_AVATAR_FILE_SOURCE),
-      exceptId ? ne(schema.files.id, exceptId) : undefined,
     ))
     .all()
+}
+
+/**
+ * The uploaded photos that the user's current `image` no longer points to.
+ * It is read again after the update, so when two uploads overlap, the one
+ * that set `image` last keeps its photo and the other is deleted.
+ */
+async function findReplacedAvatarRows(userId: number) {
+  const user = await useDb()
+    .select({ image: schema.users.image })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId))
+    .get()
+  const currentName = parseProfileAvatarPath(user?.image)
+  const currentKey = currentName
+    ? getProfileAvatarStorageKey(userId, currentName)
+    : null
+  const rows = await findAvatarRows(userId)
+
+  return rows.filter((row) => {
+    return row.storageKey !== currentKey
+  })
 }
 
 async function setUserImage(userId: number, image: string | null) {
@@ -273,7 +297,7 @@ export async function saveProfileAvatar(input: {
     })
   }
 
-  const previousRows = await findAvatarRows(input.userId, storedFile.id)
+  const previousRows = await findReplacedAvatarRows(input.userId)
 
   await deleteAvatarRows(input.userId, previousRows, input.logger)
   await invalidateStorageCache(input.userId)
@@ -346,12 +370,23 @@ export async function storeProfileAvatarBytes(input: {
     })
   }
 
+  const fileData = stripProfileAvatarMetadata(input.fileData, actualType)
+
+  if (!fileData) {
+    throw createError({
+      message: 'This image could not be read',
+      status: 415,
+      why: 'The file looks like an image, but its structure is broken',
+      fix: 'Choose another photo',
+    })
+  }
+
   const [policy, totalFilesSize] = await Promise.all([
     input.policy ?? getEffectiveUserFilePolicy(input.userId),
     input.totalFilesSize ?? getUserStorageUsageBytes(input.userId),
   ])
 
-  if (totalFilesSize + input.fileData.byteLength > policy.maxStorageBytes) {
+  if (totalFilesSize + fileData.byteLength > policy.maxStorageBytes) {
     throw createStorageFullError({
       usedBytes: totalFilesSize,
       totalBytes: policy.maxStorageBytes,
@@ -362,12 +397,12 @@ export async function storeProfileAvatarBytes(input: {
     ? await cropProfileAvatar({
       userId: input.userId,
       policy,
-      fileData: input.fileData,
+      fileData,
       mediaType: actualType,
       logger: input.logger,
     })
     : {
-      fileData: input.fileData,
+      fileData,
       mediaType: actualType,
       cropped: false,
     }
@@ -380,7 +415,7 @@ export async function storeProfileAvatarBytes(input: {
     fileData: prepared.fileData,
     mediaType: prepared.mediaType,
     quotaSizeBytes: Math.max(
-      input.fileData.byteLength,
+      fileData.byteLength,
       prepared.fileData.byteLength,
     ),
     cropped: prepared.cropped,

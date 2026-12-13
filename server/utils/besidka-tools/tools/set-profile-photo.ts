@@ -32,8 +32,9 @@ export const setProfilePhotoBesidkaTool = defineBesidkaTool({
   description: 'Set your Besidka profile photo from a PNG, JPEG or WebP '
     + 'image: pass fileId (an image in your library) or imageBase64 (the '
     + 'file bytes, about 360 KB at most over MCP). Exactly one of them. The '
-    + 'image is saved as it is, without cropping, up to 5 MB, and counts '
-    + 'toward your storage; the previous photo is deleted. At most 5 photo '
+    + 'image is saved without cropping and without its metadata (location, '
+    + 'camera details), up to 5 MB, and counts toward your storage; the '
+    + 'previous photo is deleted. At most 5 photo '
     + 'changes a minute and 20 an hour. Requires signing in '
     + '(settings:write).',
   inputSchema,
@@ -46,8 +47,8 @@ export const setProfilePhotoBesidkaTool = defineBesidkaTool({
   access: 'write',
   chat: { expose: true, tier: 'ask-every-time' },
   chatDescription: 'Set the user\'s profile photo from an image they '
-    + 'attached (pass its file_id). The image is saved as it is, without '
-    + 'cropping, and counts toward their storage. Only do this when the user '
+    + 'attached (pass its file_id). The image is saved without cropping and '
+    + 'without its metadata, and counts toward their storage. Only do this when the user '
     + 'asks for it.',
   summarize: (input: SetProfilePhotoInput) => {
     return input.fileId

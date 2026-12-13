@@ -6285,6 +6285,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/utils/profile-avatar.spec.ts',
         'tests/unit/server/utils/profile-avatar/store.spec.ts',
+        'tests/unit/server/utils/profile-avatar/strip-metadata.spec.ts',
         'tests/unit/server/utils/besidka-tools/parity.spec.ts',
         'tests/unit/config/mcp-surface.spec.ts',
       ],
@@ -6297,6 +6298,10 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/layouts/profile.spec.ts',
         'tests/unit/pages/profile/storage.spec.ts',
       ],
+    },
+    {
+      pattern: /^app\/utils\/profile-photo-tool-parts\.ts$/,
+      tests: ['tests/unit/utils/profile-photo-tool-parts.spec.ts'],
     },
     {
       pattern: /^app\/components\/ui\/CountdownButton\.vue$/,

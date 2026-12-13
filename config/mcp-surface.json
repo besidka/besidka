@@ -2235,7 +2235,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Set your Besidka profile photo from a PNG, JPEG or WebP image: pass fileId (an image in your library) or imageBase64 (the file bytes, about 360 KB at most over MCP). Exactly one of them. The image is saved as it is, without cropping, up to 5 MB, and counts toward your storage; the previous photo is deleted. At most 5 photo changes a minute and 20 an hour. Requires signing in (settings:write).",
+      "description": "Set your Besidka profile photo from a PNG, JPEG or WebP image: pass fileId (an image in your library) or imageBase64 (the file bytes, about 360 KB at most over MCP). Exactly one of them. The image is saved without cropping and without its metadata (location, camera details), up to 5 MB, and counts toward your storage; the previous photo is deleted. At most 5 photo changes a minute and 20 an hour. Requires signing in (settings:write).",
       "inputSchema": {
         "properties": {
           "fileId": {
