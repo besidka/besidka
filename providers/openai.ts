@@ -555,6 +555,7 @@ export default {
       contextLength: 0,
       maxOutputTokens: 0,
       releaseDate: '2026-04-21',
+      retiredAt: '2027-02-10',
       modalities: {
         input: ['text', 'image'],
         output: ['image'],
