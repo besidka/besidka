@@ -1,60 +1,64 @@
 <template>
   <div class="grid gap-4">
     <div
-      ref="stage"
       class="relative mx-auto aspect-square w-full max-w-sm touch-none
-        select-none overflow-hidden rounded-box bg-base-300"
+        select-none overflow-hidden rounded-box bg-base-300 p-4"
       :class="isPanning ? 'cursor-grabbing' : 'cursor-grab'"
       data-testid="profile-photo-crop-stage"
       @pointerdown="onStagePointerDown"
       @wheel.prevent="onWheel"
     >
-      <img
-        :src="imageUrl"
-        alt=""
-        draggable="false"
-        class="pointer-events-none absolute max-w-none"
-        :style="imageStyle"
-      >
       <div
-        class="js-profile-photo-crop-box absolute cursor-move outline-none
-          focus-visible:ring-2 focus-visible:ring-primary"
-        :style="boxStyle"
-        tabindex="0"
-        role="slider"
-        aria-label="Photo crop area. Use the arrow keys to move it."
-        aria-valuemin="0"
-        aria-valuemax="100"
-        :aria-valuenow="Math.round(cropPercent)"
-        :aria-valuetext="`${Math.round(cropPercent)}% of the photo`"
-        data-testid="profile-photo-crop-box"
-        @pointerdown.stop="onBoxPointerDown($event, null)"
-        @keydown="onBoxKeydown"
+        ref="stage"
+        class="relative size-full"
       >
-        <div
-          class="pointer-events-none absolute inset-0 rounded-full border-2
-            border-white/90"
-          aria-hidden="true"
-        />
-        <div
-          class="pointer-events-none absolute inset-0 border border-white/70"
-          aria-hidden="true"
-        />
-        <span
-          v-for="handle in AVATAR_CROP_HANDLES"
-          :key="handle"
-          class="absolute flex size-7 -translate-1/2 items-center
-            justify-center"
-          :class="HANDLE_CLASSES[handle]"
-          :data-testid="`profile-photo-crop-handle-${handle}`"
-          aria-hidden="true"
-          @pointerdown.stop="onBoxPointerDown($event, handle)"
+        <img
+          :src="imageUrl"
+          alt=""
+          draggable="false"
+          class="pointer-events-none absolute max-w-none"
+          :style="imageStyle"
         >
-          <span
-            class="block rounded-full bg-white shadow ring-1 ring-black/20"
-            :class="handle.includes('-') ? 'size-3.5' : 'size-2.5'"
+        <div
+          class="js-profile-photo-crop-box absolute cursor-move outline-none
+            focus-visible:ring-2 focus-visible:ring-primary"
+          :style="boxStyle"
+          tabindex="0"
+          role="slider"
+          aria-label="Photo crop area. Use the arrow keys to move it."
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-valuenow="Math.round(cropPercent)"
+          :aria-valuetext="`${Math.round(cropPercent)}% of the photo`"
+          data-testid="profile-photo-crop-box"
+          @pointerdown.stop="onBoxPointerDown($event, null)"
+          @keydown="onBoxKeydown"
+        >
+          <div
+            class="pointer-events-none absolute inset-0 rounded-full border-2
+              border-white/90"
+            aria-hidden="true"
           />
-        </span>
+          <div
+            class="pointer-events-none absolute inset-0 border border-white/70"
+            aria-hidden="true"
+          />
+          <span
+            v-for="handle in AVATAR_CROP_HANDLES"
+            :key="handle"
+            class="absolute flex size-7 -translate-1/2 items-center
+              justify-center"
+            :class="HANDLE_CLASSES[handle]"
+            :data-testid="`profile-photo-crop-handle-${handle}`"
+            aria-hidden="true"
+            @pointerdown.stop="onBoxPointerDown($event, handle)"
+          >
+            <span
+              class="block rounded-full bg-white shadow ring-1 ring-black/20"
+              :class="handle.includes('-') ? 'size-3.5' : 'size-2.5'"
+            />
+          </span>
+        </div>
       </div>
     </div>
     <div class="mx-auto flex w-full max-w-sm items-center gap-3">
@@ -71,7 +75,7 @@
       </button>
       <input
         type="range"
-        class="range range-primary range-xs grow"
+        class="range range-xs range-accent min-w-0 grow"
         :min="AVATAR_CROP_MIN_ZOOM"
         :max="AVATAR_CROP_MAX_ZOOM"
         step="0.01"
@@ -90,6 +94,17 @@
         @click="zoomBy(ZOOM_STEP)"
       >
         <Icon name="lucide:zoom-in" size="16" />
+      </button>
+      <button
+        v-tooltip="'Full photo'"
+        type="button"
+        class="btn btn-sm btn-circle btn-ghost hitslop"
+        aria-label="Select the full photo"
+        data-testid="profile-photo-crop-full"
+        :disabled="isFullPhoto"
+        @click="selectFullPhoto"
+      >
+        <Icon name="lucide:maximize" size="16" />
       </button>
     </div>
   </div>
@@ -202,6 +217,24 @@ const boxStyle = computed(() => {
     boxShadow: '0 0 0 9999px rgb(0 0 0 / 0.55)',
   }
 })
+
+const isFullPhoto = computed<boolean>(() => {
+  const full = createInitialCrop(props.imageSize)
+
+  return view.value.zoom <= AVATAR_CROP_MIN_ZOOM
+    && Math.abs(crop.value.size - full.size) < 0.5
+    && Math.abs(crop.value.x - full.x) < 0.5
+    && Math.abs(crop.value.y - full.y) < 0.5
+})
+
+function selectFullPhoto() {
+  view.value = clampView(
+    props.imageSize,
+    stageSize.value,
+    createInitialView(props.imageSize),
+  )
+  crop.value = createInitialCrop(props.imageSize)
+}
 
 function fitCropToView() {
   crop.value = clampCrop(crop.value, visibleBounds.value, minCropSize.value)

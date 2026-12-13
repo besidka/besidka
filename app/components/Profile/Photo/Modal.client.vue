@@ -35,7 +35,6 @@
             data-testid="profile-photo-pick"
           >
             <div
-              ref="dropZone"
               tabindex="0"
               role="button"
               aria-label="Choose a photo"
@@ -43,9 +42,6 @@
                 bg-base-200 shadow-inner backdrop-blur-sm transition-colors
                 hover:bg-base-300/50 focus-visible:outline-2
                 focus-visible:outline-primary"
-              :class="{
-                'bg-primary/10 ring-2 ring-primary': isOverDropZone,
-              }"
               data-testid="profile-photo-drop-zone"
               @click="fileInput?.click()"
               @keydown.enter.prevent="fileInput?.click()"
@@ -55,15 +51,10 @@
                 <Icon
                   name="lucide:image-up"
                   size="48"
-                  :class="isOverDropZone
-                    ? 'text-primary'
-                    : 'text-base-content/60'"
+                  class="text-base-content/60"
                 />
                 <p class="mt-2 text-base-content/80">
-                  <template v-if="isOverDropZone">
-                    Drop the photo here
-                  </template>
-                  <template v-else-if="$device.isDesktop">
+                  <template v-if="$device.isDesktop">
                     Drag and drop a photo or click here to choose one
                   </template>
                   <template v-else>
@@ -121,6 +112,7 @@
           </div>
           <ProfilePhotoCropper
             v-else-if="phase === 'crop' && source"
+            :key="source.url"
             v-model:crop="crop"
             :image-url="source.url"
             :image-size="source.size"
@@ -197,6 +189,13 @@
           />
         </div>
       </div>
+      <LazyChatInputFilesDropZone
+        v-if="isOpen && $device.isDesktop && phase !== 'uploading'"
+        :teleport="false"
+        title="Drop the photo to upload"
+        :description="`PNG, JPEG, WebP up to ${maxSizeLabel}`"
+        @files-dropped="onFilesDropped"
+      />
       <form
         method="dialog"
         class="modal-backdrop"
@@ -248,7 +247,6 @@ const auth = useAuth()
 const { user } = auth
 
 const modal = useTemplateRef<HTMLDialogElement>('modal')
-const dropZone = useTemplateRef<HTMLDivElement>('dropZone')
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 
 const phase = shallowRef<Phase>('pick')
@@ -291,16 +289,13 @@ const cropNote = computed<string>(() => {
       + 'cropping.'
 })
 
-const { isOverDropZone } = useDropZone(dropZone, {
-  multiple: false,
-  onDrop(files) {
-    const [file] = files ?? []
+function onFilesDropped(files: File[]) {
+  const [file] = files
 
-    if (file) {
-      handleFile(file)
-    }
-  },
-})
+  if (file) {
+    handleFile(file)
+  }
+}
 
 let filePolicyRequest: Promise<void> | null = null
 

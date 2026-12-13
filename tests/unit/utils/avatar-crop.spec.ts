@@ -19,8 +19,10 @@ const stage = { width: 400, height: 400 }
 const bounds = { left: 0, top: 0, right: 2000, bottom: 1000 }
 
 describe('avatar crop', () => {
-  it('starts with a centered square of 80% of the short side', () => {
-    expect(createInitialCrop(image)).toEqual({ x: 600, y: 100, size: 800 })
+  it('starts with the full photo, the largest centered square', () => {
+    expect(createInitialCrop(image)).toEqual({ x: 500, y: 0, size: 1000 })
+    expect(createInitialCrop({ width: 350, height: 350 }))
+      .toEqual({ x: 0, y: 0, size: 350 })
   })
 
   it('fits the image in the stage at zoom 1', () => {

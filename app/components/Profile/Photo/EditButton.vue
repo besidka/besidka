@@ -17,6 +17,7 @@
     class="dropdown dropdown-bottom dropdown-center absolute -bottom-1
       -right-1 z-20"
     data-testid="profile-avatar-menu"
+    @toggle="onToggle"
   >
     <summary
       v-tooltip="'Edit photo'"
@@ -26,38 +27,58 @@
     >
       <Icon name="lucide:pencil" size="16" />
     </summary>
-    <div class="dropdown-content z-50 pt-2">
-      <div
-        class="grid w-52 gap-0.5 rounded-box bg-base-100 p-1 shadow-lg"
+    <div class="dropdown-content z-50 w-52 pt-2">
+      <ul
+        class="menu menu-sm w-52 rounded-box bg-base-100 p-1 shadow-lg"
         data-testid="profile-avatar-menu-list"
       >
-        <UiButton
-          text="Change photo"
-          icon-name="lucide:image-up"
-          :icon-size="14"
-          size="sm"
-          ghost-new
-          block
-          normal-case
-          class="justify-start pointer-coarse:min-h-12"
-          data-testid="profile-avatar-change"
-          @click="onChange"
-        />
-        <UiCountdownButton
-          ref="deleteButton"
-          text="Delete photo"
-          action-text="Deleting your photo"
-          icon-name="lucide:trash-2"
-          :icon-size="14"
-          size="sm"
-          ghost-new
-          block
-          class="justify-start pointer-coarse:min-h-12"
-          :disabled="isDeleting"
-          data-testid="profile-avatar-delete"
-          @confirm="onDelete"
-        />
-      </div>
+        <li>
+          <button
+            type="button"
+            :class="ROW_CLASS"
+            data-testid="profile-avatar-change"
+            @click="onChange"
+          >
+            <Icon name="lucide:image-up" size="14" />
+            Change photo
+          </button>
+        </li>
+        <li>
+          <button
+            ref="deleteButton"
+            type="button"
+            class="text-error"
+            :class="[ROW_CLASS, { 'bg-error/10': isCounting }]"
+            :disabled="isDeleting"
+            :aria-label="isCounting ? activeLabel : 'Delete photo'"
+            :data-countdown-state="isCounting ? 'counting' : 'idle'"
+            data-testid="profile-avatar-delete"
+            @click="onDeleteClick"
+            @keydown.esc="onEscape"
+          >
+            <UiCountdownRing
+              v-if="isCounting"
+              :seconds-left="secondsLeft"
+              :seconds="countdownSeconds"
+              size="sm"
+              class="-mx-0.5"
+            />
+            <Icon
+              v-else
+              name="lucide:trash-2"
+              size="14"
+            />
+            {{ isCounting ? cancelText : 'Delete photo' }}
+          </button>
+        </li>
+      </ul>
+      <span
+        class="sr-only"
+        aria-live="assertive"
+        role="status"
+      >
+        {{ announcement }}
+      </span>
     </div>
   </details>
 </template>
@@ -70,11 +91,29 @@ defineProps<{
 const TRIGGER_CLASS = 'btn btn-circle btn-ghost btn-xs hitslop '
   + 'border-base-300 bg-base-100/90 backdrop-blur-sm hover:bg-base-200'
 
+const ROW_CLASS = 'pointer-coarse:min-h-12 pointer-coarse:content-center'
+
 const dropdown = useTemplateRef<HTMLDetailsElement>('dropdown')
+const deleteButton = useTemplateRef<HTMLButtonElement>('deleteButton')
 
 const { open: openPhotoModal } = useProfilePhotoModal()
 const { isDeleting, deletePhoto } = useProfilePhotoDeletion()
-const deleteButton = useTemplateRef<{ cancel: () => void }>('deleteButton')
+
+const {
+  isCounting,
+  secondsLeft,
+  seconds: countdownSeconds,
+  cancelText,
+  announcement,
+  activeLabel,
+  toggle,
+  cancel,
+  onEscape,
+} = useCountdownConfirm({
+  actionText: 'Deleting your photo',
+  disabled: isDeleting,
+  onConfirm,
+})
 
 onClickOutside(dropdown, (event) => {
   if (!event.isTrusted || !dropdown.value?.open) {
@@ -85,11 +124,19 @@ onClickOutside(dropdown, (event) => {
 })
 
 function closeMenu() {
-  deleteButton.value?.cancel()
+  cancel()
 
   if (dropdown.value) {
     dropdown.value.open = false
   }
+}
+
+function onToggle() {
+  if (dropdown.value?.open) {
+    return
+  }
+
+  cancel()
 }
 
 function onChange() {
@@ -97,7 +144,14 @@ function onChange() {
   openPhotoModal()
 }
 
-async function onDelete() {
+async function onDeleteClick() {
+  toggle()
+
+  await nextTick()
+  deleteButton.value?.focus()
+}
+
+async function onConfirm() {
   if (dropdown.value) {
     dropdown.value.open = false
   }

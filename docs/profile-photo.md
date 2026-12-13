@@ -65,6 +65,17 @@ GitHub avatar URL that OAuth sign-in stored.
   `zTXt` and `tIME`; WebP drops `EXIF` and `XMP ` and clears their `VP8X`
   flags. A file whose structure cannot be walked is refused (415, "This image
   could not be read").
+- Drag and drop works like the chat input: while the dialog is open on a
+  desktop, dragging a file anywhere over the window shows the shared
+  full-window drop area (`ChatInput/Files/DropZone.client.vue` with
+  `:teleport="false"`, rendered inside the `<dialog>` because the top layer
+  would cover an overlay in `body`), so a drop anywhere picks the photo and
+  the browser never opens the file instead. A drop on the crop screen
+  replaces the photo.
+- The crop starts at the full photo: the largest centered square, so a
+  square photo loses nothing. The Full photo button (maximize icon) under the
+  photo returns to that and to zoom 1. The stage has a 16 px inner margin so
+  the corner handles of a full crop stay visible.
 - Crop is offered only when the plan has image transforms
   (`hasImageTransformsInPlan`, VIP or a DB entitlement). The crop is drawn in
   the browser (at most 1024 px square), then the server resizes it to a

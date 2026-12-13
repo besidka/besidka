@@ -59,8 +59,20 @@ It takes the `UiButton` props (`mode`, `size`, `ghost`, `outline`, `block`,
 call `cancel()` through a template ref, for example when a dropdown that
 holds the button closes.
 
-Places that use it now: Delete photo in the profile photo menu
-(`Profile/Photo/EditButton.vue`), Delete Account on Security
+Inside a dropdown menu the row stays a daisyUI `menu` item (`li > button`,
+like every other dropdown), never a `btn` inside the menu. Such a row uses
+the same logic through `useCountdownConfirm()`
+(`app/composables/countdown-confirm.ts`) and the same ring
+(`UiCountdownRing`, `app/components/ui/CountdownRing.vue`): the row keeps its
+`text-error` color, gets a light `bg-error/10` while counting, shows the ring
+in place of the icon and Cancel as its text. Example: Delete photo in the
+profile photo menu (`Profile/Photo/EditButton.vue`).
+
+The ring is 18 px for `xs` and `sm` buttons and menu rows (9 px number) and
+22 px otherwise (11 px number), with a 1.5 px stroke, so the number never
+touches the ring.
+
+Places that use the button now: Delete Account on Security
 (`pages/profile/security.vue`) and in the withdrawn consent block
 (`Profile/Security/PrivacyConsent.vue`), Delete on a provider key card
 (`Profile/Keys/ProviderKeyCard.vue`) and on the Cloudflare gateway

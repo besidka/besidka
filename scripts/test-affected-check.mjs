@@ -6295,6 +6295,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/utils/avatar-crop.spec.ts',
         'tests/unit/components/Profile/Photo/EditButton.spec.ts',
+        'tests/unit/components/Profile/Photo/Cropper.client.spec.ts',
         'tests/unit/layouts/profile.spec.ts',
         'tests/unit/pages/profile/storage.spec.ts',
       ],
@@ -6304,11 +6305,21 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/small-button-hitslop.spec.ts'],
     },
     {
+      pattern: /^app\/components\/ChatInput\/Files\/DropZone\.client\.vue$/,
+      tests: [
+        'tests/unit/components/ChatInput/Files/DropZone.client.spec.ts',
+        'tests/unit/components/ChatInput.spec.ts',
+        'tests/e2e/chat/scroll-spacer.spec.ts',
+        'tests/e2e/chat/composer-overlays-spacer.spec.ts',
+        'tests/unit/composables/chat-scroll-spacer.spec.ts',
+      ],
+    },
+    {
       pattern: /^app\/utils\/profile-photo-tool-parts\.ts$/,
       tests: ['tests/unit/utils/profile-photo-tool-parts.spec.ts'],
     },
     {
-      pattern: /^app\/components\/ui\/CountdownButton\.vue$/,
+      pattern: /^(app\/components\/ui\/Countdown(Button|Ring)\.vue|app\/composables\/countdown-confirm\.ts)$/,
       tests: [
         'tests/unit/components/ui/CountdownButton.spec.ts',
         'tests/unit/components/Profile/Photo/EditButton.spec.ts',

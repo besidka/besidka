@@ -1,8 +1,7 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, shallowRef } from 'vue'
 import EditButton from '../../../../../app/components/Profile/Photo/EditButton.vue'
-import UiCountdownButton from '../../../../../app/components/ui/CountdownButton.vue'
 
 const mocks = vi.hoisted(() => ({
   open: vi.fn(),
@@ -24,6 +23,10 @@ describe('Profile/Photo/EditButton', () => {
   beforeEach(() => {
     mocks.open.mockReset()
     mocks.deletePhoto.mockClear()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('opens the dialog straight away when there is no photo', async () => {
@@ -57,18 +60,44 @@ describe('Profile/Photo/EditButton', () => {
   })
 
   it('deletes only after the countdown confirms', async () => {
+    vi.useFakeTimers()
+
     const wrapper = await mountSuspended(EditButton, {
       props: { hasPhoto: true },
     })
+    const row = wrapper.get('[data-testid="profile-avatar-delete"]')
 
-    await wrapper.get('[data-testid="profile-avatar-delete"]')
-      .trigger('click')
+    await row.trigger('click')
+
+    expect(row.attributes('data-countdown-state')).toBe('counting')
+    expect(row.text()).toContain('Cancel')
+    expect(row.find('[data-testid="countdown-ring"]').text()).toBe('5')
+
+    await vi.advanceTimersByTimeAsync(4000)
 
     expect(mocks.deletePhoto).not.toHaveBeenCalled()
 
-    wrapper.findComponent(UiCountdownButton).vm.$emit('confirm')
+    await vi.advanceTimersByTimeAsync(1000)
 
     expect(mocks.deletePhoto).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancels when Delete photo is pressed again', async () => {
+    vi.useFakeTimers()
+
+    const wrapper = await mountSuspended(EditButton, {
+      props: { hasPhoto: true },
+    })
+    const row = wrapper.get('[data-testid="profile-avatar-delete"]')
+
+    await row.trigger('click')
+    await vi.advanceTimersByTimeAsync(2000)
+    await row.trigger('click')
+    await vi.advanceTimersByTimeAsync(10000)
+
+    expect(row.attributes('data-countdown-state')).toBe('idle')
+    expect(row.text()).toContain('Delete photo')
+    expect(mocks.deletePhoto).not.toHaveBeenCalled()
   })
 
   it('keeps the menu and the countdown on a synthetic click', async () => {
@@ -113,22 +142,25 @@ describe('Profile/Photo/EditButton', () => {
       .toEqual(expect.arrayContaining(['btn-xs', 'hitslop']))
   })
 
-  it('gives both menu rows the same button size', async () => {
+  it('renders the rows as a daisyUI menu like other dropdowns', async () => {
     const wrapper = await mountSuspended(EditButton, {
       props: { hasPhoto: true },
     })
+    const list = wrapper.get('[data-testid="profile-avatar-menu-list"]')
+
+    expect(list.element.tagName).toBe('UL')
+    expect(list.classes()).toEqual(
+      expect.arrayContaining(['menu', 'menu-sm', 'bg-base-100']),
+    )
+
     const change = wrapper.get('[data-testid="profile-avatar-change"]')
     const remove = wrapper.get('[data-testid="profile-avatar-delete"]')
 
     for (const row of [change, remove]) {
+      expect(row.element.parentElement?.tagName).toBe('LI')
+      expect(row.classes()).not.toContain('btn')
       expect(row.classes()).toEqual(
-        expect.arrayContaining([
-          'btn',
-          'btn-sm',
-          'btn-block',
-          'btn-ghost',
-          'pointer-coarse:min-h-12',
-        ]),
+        expect.arrayContaining(['pointer-coarse:min-h-12']),
       )
     }
   })

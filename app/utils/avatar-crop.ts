@@ -46,7 +46,6 @@ export const AVATAR_CROP_HANDLES: readonly AvatarCropHandle[] = [
 export const AVATAR_CROP_MIN_ZOOM = 1
 export const AVATAR_CROP_MAX_ZOOM = 5
 export const AVATAR_CROP_MIN_STAGE_SIZE = 48
-export const AVATAR_CROP_INITIAL_RATIO = 0.8
 
 function clamp(value: number, min: number, max: number): number {
   if (max < min) {
@@ -144,8 +143,12 @@ export function clampCrop(
   }
 }
 
+/**
+ * The full photo: the largest square that fits, centered. A square photo
+ * starts with nothing cut off.
+ */
 export function createInitialCrop(image: AvatarCropSize): AvatarCropSquare {
-  const size = Math.min(image.width, image.height) * AVATAR_CROP_INITIAL_RATIO
+  const size = Math.min(image.width, image.height)
 
   return {
     size,
