@@ -36,7 +36,7 @@ Everything below lives in a Cloudflare D1 database, except files, which live in 
 
 ### Account and sign-in
 
-- Your name, email address, whether your email is verified, and your avatar URL
+- Your name, email address, whether your email is verified, and your avatar: either the address of the Google or GitHub picture from your sign-in, or a profile photo you upload yourself. An uploaded photo is stored in Cloudflare R2 like your files, counts toward your storage, is never deleted by file retention, and is deleted when you delete it, replace it or delete your account. When you upload it on your profile page, your browser redraws the image first, which removes hidden metadata such as the location and camera details. A photo you set from a chat or a connected app is saved as you sent it.
 - Your sessions, **including the IP address and browser User-Agent** recorded when the session was created
 - Your linked Google or GitHub account, if you sign in that way, and which sign-in method you used last
 - A hash of your password, if you sign in with a password. I never store the password itself.
@@ -874,7 +874,7 @@ Sign-in, sign-up and password reset forms, and the form for reporting an artifac
 
 Cloudflare Web Analytics, which loads only if you allow the Analytics category in the cookie banner, is run by Cloudflare as the same infrastructure provider listed above. See [Analytics](#analytics).
 
-The fonts and icons the app uses are served from besidka.com. Your browser does not contact Google Fonts or an icon service to draw a page. Artifacts load their libraries from the separate address I run for them on Cloudflare, never from another company (see [Where artifacts run](#where-artifacts-run)). If the person who shared a chat chose to show their avatar, the image reaches you through besidka.com as well, so when you open a share your browser does not contact Google or GitHub, and the original address of the avatar is not sent to you. Inside the app, your own avatar is loaded by your browser from Google or GitHub, the account you signed in with, so that company sees your IP address when it loads.
+The fonts and icons the app uses are served from besidka.com. Your browser does not contact Google Fonts or an icon service to draw a page. Artifacts load their libraries from the separate address I run for them on Cloudflare, never from another company (see [Where artifacts run](#where-artifacts-run)). If the person who shared a chat chose to show their avatar, the image reaches you through besidka.com as well, so when you open a share your browser does not contact Google or GitHub, and the original address of the avatar is not sent to you. Inside the app, a photo you uploaded is loaded from besidka.com. If you did not upload one, your avatar is loaded by your browser from Google or GitHub, the account you signed in with, so that company sees your IP address when it loads.
 
 I do not sell your data. I do not share it with advertisers, data brokers or analytics networks. There are no advertising scripts on the site, and the only analytics script is Cloudflare Web Analytics, which stays off until you allow it.
 
