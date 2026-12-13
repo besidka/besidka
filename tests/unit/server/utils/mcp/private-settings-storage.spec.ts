@@ -34,6 +34,7 @@ describe('get_settings storage block', () => {
         { id: 'googleDrive', bytes: 0, count: 0 },
         { id: 'generatedFiles', bytes: 0, count: 0 },
         { id: 'connectorImages', bytes: 0, count: 0 },
+        { id: 'profilePhoto', bytes: 0, count: 0 },
         { id: 'artifacts', bytes: 0, count: 0 },
         { id: 'knowledge', bytes: 0, count: 0 },
         { id: 'skills', bytes: 0, count: 0 },

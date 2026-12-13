@@ -1,0 +1,85 @@
+# Profile photo (BES-590)
+
+Users can upload their own profile photo on the profile pages, from a chat
+(the `set_profile_photo` Besidka tool) or over MCP, and delete it with
+`delete_profile_photo`. Before this, `users.image` only held the Google or
+GitHub avatar URL that OAuth sign-in stored.
+
+## Where things live
+
+| Part | File |
+| --- | --- |
+| Limits, path helpers, media types | `shared/utils/profile-avatar.ts` |
+| Store, crop, delete, serve | `server/utils/profile-avatar/store.ts` |
+| Rate limit | `server/utils/profile-avatar/rate-limit.ts` |
+| Tool input (file id or base64) | `server/utils/profile-avatar/tool-input.ts` |
+| Routes | `server/api/v1/profiles/avatar/` (`index.put`, `index.delete`, `[name].get`) |
+| Tools | `server/utils/besidka-tools/tools/{set,delete}-profile-photo.ts`, shims in `server/mcp/tools/` |
+| Pencil button and menu | `app/components/Profile/Photo/EditButton.vue` |
+| Dialog (pick, crop, progress) | `app/components/Profile/Photo/Modal.client.vue` |
+| Cropper | `app/components/Profile/Photo/Cropper.client.vue`, math in `app/utils/avatar-crop.ts` |
+| Browser re-encode | `app/utils/profile-photo-image.ts` |
+| Shared state | `app/composables/profile-photo-modal.ts` |
+
+## Storage
+
+- One `files` row with `source = 'avatar'` and the R2 object at
+  `avatars/<userId>/<uuid>.<png|jpg|webp>`. `source` is an app-level enum on a
+  text column, so no migration.
+- It counts toward the one storage allowance as its own category,
+  `profilePhoto` ("Profile photo" on the Storage page, shown only when there
+  is a photo; Manage opens the dialog). See `docs/storage.md`.
+- `expires_at` is null: retention never removes it, and
+  `recomputeUserFileExpiry` skips it.
+- It is in no file list (`isListedFile` excludes `avatar`), and the generic
+  file delete routes cannot delete it (`findOwnedStorageKey` skips it). Only
+  the avatar routes and tools and the account purge delete it.
+- A new photo is saved first, then `users.image` is set to
+  `/api/v1/profiles/avatar/<name>`, then the older photo rows and objects are
+  deleted. A failed step deletes the new row and keeps the old photo.
+- `users.image` is updated through Better Auth's internal adapter, so the
+  session copies in KV change too; the client then calls
+  `fetchSession({ disableCookieCache: true })`.
+
+## Upload and crop
+
+- PNG, JPEG or WebP, at most 5 MB. The server checks the bytes' signature
+  (`sniffProfileAvatarMediaType`) and refuses a mismatch with the declared
+  type, and checks the storage left before reading the body.
+- In the dialog the browser redraws the image on a canvas
+  (`createImageBitmap` with `imageOrientation: 'from-image'`), which applies
+  the EXIF rotation and drops all metadata, location included, before upload.
+- Crop is offered only when the plan has image transforms
+  (`hasImageTransformsInPlan`, VIP or a DB entitlement). The crop is drawn in
+  the browser (at most 1024 px square), then the server resizes it to a
+  512 px WebP with the Images binding, using one reserved transform slot.
+  Without the plan the photo is stored as sent, after the browser re-encode.
+- Rate limit, shared by upload, delete and the tools: 5 a minute and 20 an
+  hour per user, in KV, denied when KV fails (429 with `Retry-After`).
+
+## Serving
+
+- `GET /api/v1/profiles/avatar/<name>` serves only the signed-in owner's
+  photo: `private, max-age=31536000, immutable` (the name is random, a new
+  photo gets a new name), `nosniff`, `Content-Security-Policy: sandbox`.
+- In a shared chat the author's photo goes through the existing share avatar
+  route `/api/v1/shared/<slug>/avatar`, which now also serves an uploaded
+  photo. Visitors never get the owner route.
+
+## Tools
+
+- `set_profile_photo`: `fileId` (an image the user owns; Google content and
+  connector images are refused) or `imageBase64`, exactly one. Same size,
+  type, storage and rate checks, no crop, saved as it is (metadata is not
+  stripped on this path). MCP's 512 KiB request body cap means about 360 KB
+  of image over base64; clients such as Claude.ai cannot pass the bytes of a
+  dropped image to a remote tool, so there the user uploads in Besidka.
+- `delete_profile_photo`: `confirm: true`. Under `data:delete` on MCP.
+- Both are in the ask-every-time tier in chats (a new photo deletes the
+  previous one), and `set_profile_photo` is under `settings:write` on MCP.
+
+## Deleting in the UI
+
+Delete photo is in the pencil menu and in the dialog. Both use
+`UiCountdownButton` (`docs/ui/remove-vs-delete.md`): the action is Delete,
+not Remove, because the photo cannot be restored.

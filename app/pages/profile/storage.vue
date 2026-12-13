@@ -194,6 +194,7 @@ const { data: stats, status, error, refresh } = await useLazyFetch(
 )
 const artifactsFeature = useFeature('artifacts')
 const skillsFeature = useFeature('skills')
+const { open: openProfilePhotoModal } = useProfilePhotoModal()
 const { requestOpen } = useFilesModalHandoff()
 
 const isSkeletonVisible = shallowRef<boolean>(false)
@@ -303,11 +304,13 @@ const categories = computed(() => {
   const rows = stats.value?.breakdown.categories ?? []
 
   return rows.filter((row) => {
-    const isEmptyDriveRow = row.id === 'googleDrive'
+    const isHiddenWhenEmpty = row.id === 'googleDrive'
+      || row.id === 'profilePhoto'
+    const isEmptyHiddenRow = isHiddenWhenEmpty
       && row.count === 0
       && row.bytes === 0
 
-    return isKnownStorageCategory(row.id) && !isEmptyDriveRow
+    return isKnownStorageCategory(row.id) && !isEmptyHiddenRow
   }).map((row) => {
     const meta = STORAGE_CATEGORY_META[row.id]
     const hasData = row.count > 0 || row.bytes > 0
@@ -326,6 +329,10 @@ const categories = computed(() => {
     } else if (meta.action === 'skills') {
       to = '/chats/skills'
       canManage = canManage && skillsFeature.value.active
+    } else if (meta.action === 'profile-photo') {
+      onManage = async () => {
+        openProfilePhotoModal()
+      }
     } else {
       to = '/chats/projects'
     }

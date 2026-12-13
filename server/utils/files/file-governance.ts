@@ -1,7 +1,7 @@
 import { createError } from 'evlog'
 import type { UIMessage } from 'ai'
 import type { FilePolicy } from '#shared/types/files.d'
-import { and, eq, lt, sql } from 'drizzle-orm'
+import { and, eq, lt, ne, sql } from 'drizzle-orm'
 import { extractLocalFileStorageKey } from '#shared/utils/files'
 import * as schema from '~~/server/db/schema'
 import { userStorageUsedBytesSql } from '~~/server/utils/storage/usage'
@@ -236,6 +236,7 @@ export async function recomputeUserFileExpiry(
   const files = await db.query.files.findMany({
     where: {
       userId,
+      source: { ne: 'avatar' },
       RAW: table => isFileNotLinkedToKnowledgeSql(table.id),
     },
     columns: {
@@ -277,6 +278,7 @@ export async function recomputeUserFileExpiry(
       })
       .where(and(
         eq(schema.files.userId, userId),
+        ne(schema.files.source, 'avatar'),
         isFileNotLinkedToKnowledgeSql(schema.files.id),
       ))
       .run()

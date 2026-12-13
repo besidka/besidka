@@ -55,6 +55,8 @@ const DESTRUCTIVE_TOOLS = [
   'update_skill',
   'delete_skills',
   'set_project_skills',
+  'set_profile_photo',
+  'delete_profile_photo',
 ]
 
 function readToolSources() {
@@ -120,6 +122,7 @@ describe('mcp tool scopes', () => {
       'delete_memory',
       'reset_memory',
       'delete_artifacts',
+      'delete_profile_photo',
     ] as const
 
     for (const name of deleteTools) {

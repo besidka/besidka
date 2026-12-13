@@ -99,15 +99,16 @@
           </template>
         </UiFormInput>
         <div class="max-md:grid md:flex md:place-content-end gap-2">
-          <UiButton
+          <UiCountdownButton
             v-if="hasKey"
-            mode="error"
             text="Delete"
+            :action-text="`Deleting your ${meta.label} credentials`"
             icon-name="lucide:trash"
             :disabled="pending"
             class="w-full"
             outline
-            @click="onDeleteCredentials"
+            data-testid="cloudflare-gateway-delete"
+            @confirm="deleteCredentials"
           />
           <UiButton
             type="submit"
@@ -309,16 +310,5 @@ async function deleteCredentials() {
   } finally {
     pending.value = false
   }
-}
-
-async function onDeleteCredentials() {
-  const result = await useConfirm({
-    text: `Are you sure you want to delete your ${meta.label} credentials?`,
-    actions: ['Confirm'],
-  })
-
-  if (!result) return
-
-  await deleteCredentials()
 }
 </script>

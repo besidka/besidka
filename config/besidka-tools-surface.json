@@ -215,6 +215,19 @@
       "hasSummary": false
     },
     {
+      "name": "delete_profile_photo",
+      "mcpScope": "data:delete",
+      "access": "delete",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "chat": {
+        "expose": true,
+        "tier": "ask-every-time"
+      },
+      "chatDescription": "Delete the user's profile photo for good. Only do this when the user asks for it.",
+      "hasSummary": true
+    },
+    {
       "name": "delete_project",
       "mcpScope": "data:delete",
       "access": "delete",
@@ -671,6 +684,19 @@
       },
       "chatDescription": null,
       "hasSummary": false
+    },
+    {
+      "name": "set_profile_photo",
+      "mcpScope": "settings:write",
+      "access": "write",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "chat": {
+        "expose": true,
+        "tier": "ask-every-time"
+      },
+      "chatDescription": "Set the user's profile photo from an image they attached (pass its file_id). The image is saved as it is, without cropping, and counts toward their storage. Only do this when the user asks for it.",
+      "hasSummary": true
     },
     {
       "name": "set_project_skills",

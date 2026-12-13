@@ -4,6 +4,7 @@ import { shallowRef } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LegalConsentState } from '#shared/types/legal-consent.d'
 import PrivacyConsent from '../../../../../app/components/Profile/Security/PrivacyConsent.vue'
+import UiCountdownButton from '../../../../../app/components/ui/CountdownButton.vue'
 
 const mocks = vi.hoisted(() => ({
   state: { value: null as unknown },
@@ -164,7 +165,13 @@ describe('Privacy & consent block', () => {
       .trigger('click')
 
     expect(mocks.openConsentModal).toHaveBeenCalledTimes(1)
+    expect(mocks.requestAccountDeletion).not.toHaveBeenCalled()
+
+    wrapper.findComponent(UiCountdownButton).vm.$emit('confirm')
+
     expect(mocks.requestAccountDeletion).toHaveBeenCalledTimes(1)
+    expect(mocks.requestAccountDeletion)
+      .toHaveBeenCalledWith({ confirmed: true })
   })
 
   it('lists transfer consents and withdraws one provider', async () => {

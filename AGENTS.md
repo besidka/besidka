@@ -215,9 +215,15 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
 ### Project Docs
 
 - `docs/files.md` - Files functionality, upload flow, and Workers constraints
-- `docs/storage.md` - The one storage allowance (BES-393): the eight
+- `docs/profile-photo.md` - The uploaded profile photo (BES-590): the
+  `avatar` file source and `avatars/<userId>/` R2 folder, the Profile photo
+  storage category, no expiry and no file list, the browser re-encode that
+  strips metadata, the crop for plans with image transforms, the shared
+  5-a-minute rate limit, the owner-only serving route and the share avatar
+  route, and the `set_profile_photo` and `delete_profile_photo` tools
+- `docs/storage.md` - The one storage allowance (BES-393): the nine
   categories (AI images, uploads, Google Drive copies, generated files,
-  connector images, artifacts, project knowledge, skills)
+  connector images, profile photo, artifacts, project knowledge, skills)
   and how
   each is told apart from existing `files` columns with no migration, what is
   not counted, the single usage number (`userStorageUsedBytesSql`, shared with

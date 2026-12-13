@@ -28,7 +28,7 @@ permission and cannot be set.
 | --- | --- | --- |
 | `read` | Read-only | 17 |
 | `write` | Write | 8 |
-| `ask-every-time` | Delete and share ("Always asks" before 2026-11-20) | 18 |
+| `ask-every-time` | Delete and share ("Always asks" before 2026-11-20) | 20 |
 
 A permission is one of three modes (`TOOL_PERMISSION_MODES`):
 
@@ -599,3 +599,13 @@ command, nothing reaches a model, and the result is the user's own data shown
 to that user. The flags `besidka-tools` and `tool-approvals` are not needed
 for it; a model that calls the same tools in a chat still goes through the
 gate and the approval policy above.
+
+## Profile photo (`set_profile_photo`, `delete_profile_photo`)
+
+Since MCP 5.9.0 (BES-590) a chat can set or delete the user's profile photo.
+Both tools sit in the ask-every-time tier, because a new photo deletes the
+previous one and a deleted photo cannot be restored. `set_profile_photo`
+takes the `file_id` of an image the user attached to the chat (or base64
+bytes over MCP), never Google content or a connector image, and saves it
+without a crop. The size, type, storage and rate checks are the dialog's.
+See `docs/profile-photo.md`.

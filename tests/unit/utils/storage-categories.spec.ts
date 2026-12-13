@@ -19,6 +19,7 @@ describe('storage categories', () => {
       ['googleDrive', 'Google Drive copies', GOOGLE_DRIVE_ICON],
       ['generatedFiles', 'Generated files', 'lucide:file-text'],
       ['connectorImages', 'Connector images', 'lucide:plug'],
+      ['profilePhoto', 'Profile photo', 'lucide:circle-user-round'],
       ['artifacts', 'Artifacts', 'lucide:app-window'],
       ['knowledge', 'Project knowledge', 'lucide:book-open'],
       ['skills', 'Skills', 'lucide:sparkles'],

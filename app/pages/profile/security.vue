@@ -61,14 +61,14 @@
       description="Permanently delete your account and all associated data."
       danger
     >
-      <UiButton
-        mode="error"
+      <UiCountdownButton
         size="sm"
         icon-name="lucide:trash-2"
         text="Delete Account"
+        action-text="Sending the account deletion link"
         :disabled="isDeleting"
         data-testid="settings-delete-account"
-        @click="requestAccountDeletion"
+        @confirm="requestAccountDeletion({ confirmed: true })"
       />
     </ProfileSecuritySectionCard>
   </div>

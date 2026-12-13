@@ -14,6 +14,8 @@ import {
   resolveAvatarMediaType,
   writeCachedAuthorAvatar,
 } from '~~/server/utils/shared/author-avatar'
+import { parseProfileAvatarPath } from '#shared/utils/profile-avatar'
+import { readProfileAvatarObject } from '~~/server/utils/profile-avatar/store'
 
 const paramsRules = z.object({
   slug: z.string().nonempty(),
@@ -45,11 +47,30 @@ export default defineEventHandler(async (event) => {
     with: {
       user: {
         columns: {
+          id: true,
           image: true,
         },
       },
     },
   })
+
+  if (chat && parseProfileAvatarPath(chat.user.image)) {
+    const photo = await readProfileAvatarObject(
+      chat.user.id,
+      chat.user.image,
+    )
+
+    if (!photo || !resolveAvatarMediaType(photo.mediaType)) {
+      throw createError({
+        message: 'Avatar not found',
+        status: 404,
+      })
+    }
+
+    applyAvatarResponseHeaders(event, photo.mediaType, photo.size)
+
+    return photo.body
+  }
 
   const avatarUrl = resolveAllowedAvatarUrl(chat?.user.image)
 

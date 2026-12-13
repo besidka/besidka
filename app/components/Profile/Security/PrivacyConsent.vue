@@ -81,18 +81,17 @@
             data-testid="privacy-consent-give"
             @click="openConsentModal"
           />
-          <UiButton
+          <UiCountdownButton
             v-if="state.status === 'withdrawn'"
-            mode="error"
             size="sm"
             ghost
-            normal-case
             class="min-w-40"
             icon-name="lucide:trash-2"
             text="Delete account"
+            action-text="Sending the account deletion link"
             :disabled="isDeleting"
             data-testid="privacy-consent-delete-account"
-            @click="requestAccountDeletion"
+            @confirm="requestAccountDeletion({ confirmed: true })"
           />
         </div>
       </div>

@@ -6281,6 +6281,35 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/server/utils/google/log-boundary.spec.ts'],
     },
     {
+      pattern: /^(shared\/utils\/profile-avatar|server\/utils\/profile-avatar\/[^/]+|server\/api\/v1\/profiles\/avatar\/[^/]+|server\/utils\/besidka-tools\/tools\/(set|delete)-profile-photo|server\/mcp\/tools\/(set|delete)-profile-photo)\.ts$/,
+      tests: [
+        'tests/unit/utils/profile-avatar.spec.ts',
+        'tests/unit/server/utils/profile-avatar/store.spec.ts',
+        'tests/unit/server/utils/besidka-tools/parity.spec.ts',
+        'tests/unit/config/mcp-surface.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(app\/utils\/(avatar-crop|profile-photo-image)\.ts|app\/composables\/profile-photo-modal\.ts|app\/components\/Profile\/Photo\/.+\.vue)$/,
+      tests: [
+        'tests/unit/utils/avatar-crop.spec.ts',
+        'tests/unit/components/Profile/Photo/EditButton.spec.ts',
+        'tests/unit/layouts/profile.spec.ts',
+        'tests/unit/pages/profile/storage.spec.ts',
+      ],
+    },
+    {
+      pattern: /^app\/components\/ui\/CountdownButton\.vue$/,
+      tests: [
+        'tests/unit/components/ui/CountdownButton.spec.ts',
+        'tests/unit/components/Profile/Photo/EditButton.spec.ts',
+        'tests/unit/pages/profile/security.spec.ts',
+        'tests/unit/components/Profile/Keys/ProviderKeyCard.spec.ts',
+        'tests/unit/components/Profile/Keys/CloudflareGateway.spec.ts',
+        'tests/unit/components/Profile/Security/PrivacyConsent.spec.ts',
+      ],
+    },
+    {
       pattern: /^server\/utils\/(auth|files\/convert-files-for-ai)\.ts$/,
       tests: ['tests/unit/server/plugins/startup-imports.spec.ts'],
     },
