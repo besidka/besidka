@@ -15,7 +15,7 @@ export const STARTER_MODELS: ReadonlyArray<{
   { providerId: 'anthropic', modelId: 'claude-haiku-5-5' },
   { providerId: 'openai', modelId: 'gpt-5.6-luna' },
   { providerId: 'qwen', modelId: 'qwen3.7-flash' },
-  { providerId: 'moonshotai', modelId: 'kimi-k2.6' },
+  { providerId: 'moonshotai', modelId: 'kimi-k3' },
   { providerId: 'xai', modelId: 'grok-4.20-0309-non-reasoning' },
 ]
 
