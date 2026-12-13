@@ -312,6 +312,11 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   2.8:1, fixed once in `main.css`), the rule to never patch a solid success,
   warning or error element per component, and why `btn-soft` alone renders
   solid on a button with `aria-checked` (the `btn-soft-selected` utility)
+- `docs/ui/remove-vs-delete.md` - The owner rule for the words Remove
+  (recoverable) and Delete (irreversible) in labels, tooltips, function and
+  tool names, and `UiCountdownButton`, the 5-second countdown confirm button
+  with cancel on the same focused button that every Remove or Delete button
+  uses instead of a confirmation dialog
 - `docs/ui/tooltips.md` - Hints: `v-tooltip` (one shared daisyUI tooltip in
   the top layer, so modals and overflow containers never clip or cover it,
   flip and viewport shift, `data-tooltip` for tests, `aria-description`), when
@@ -1426,6 +1431,7 @@ Files are stored in Cloudflare R2 with metadata in D1. Key components:
 - Box tabs (`tabs tabs-box`) get a pill radius globally from `main.css` (`:where(.tabs-box)`): daisyUI derives the box radius from `--tab-height`, which is wrong when a tab is taller (`min-h-11` touch targets), so the rule lets the browser clamp the radius to half the real box height. Keep every `tabs-box` on one row (`flex-nowrap` when it can overflow) and do not set a `rounded-*` on it to fix the curve.
 - A new scrolled list of selectable rows (a picker, a panel list, any `max-h-* overflow-y-auto` list of buttons or links), and an old one you change, uses the `scroll-list` utility from `main.css` instead of its own `overflow-y-auto`/padding mix: it keeps row highlights and focus rings off the edges and fades the bottom while more rows remain. Rows inside it use `rounded-box`, never the `rounded-field` pill. The fade is a mask, so the frame (`border`, `bg-*`, `shadow-*`, `rounded-*`) goes on a wrapper (`flex min-h-0 flex-col overflow-hidden rounded-box border`) and the list inside it gets `scroll-list min-h-0 flex-1`. Never pull the list out with a negative margin (`-mx-1`) to align its rows with a heading: inside a scroll container Chrome adds the end padding after the list's edge and the container scrolls sideways. Inset the heading and any row outside the list by the same `p-1` wrapper instead, so text and hover backgrounds line up. The tools menu and the model picker keep their own padding and fade for now. Do not invent per-component padding hacks (BES-558).
 - Never use the native `title` attribute for a hint or tooltip. Use `v-tooltip` (`app/utils/tooltip-directive.ts`) on any element, the `title` prop of `UiButton`, or the daisyUI `tooltip` class, so every hint has the project's daisyUI look and works in modals. `title` stays only on an `<iframe>`. An icon-only control still needs its `aria-label`. See `docs/ui/tooltips.md` (BES-580).
+- **Remove versus Delete (owner rule).** "Remove" is only for what can come back (taken out of a place, data kept or restorable); "Delete" is only for what is gone for good. Pick the word from what the code really does and use it everywhere for that action: button text, tooltips, `aria-label`, toasts, function and route names, Besidka tools and MCP tools (`deletePhoto`, `delete_profile_photo`). Every button that starts a Remove or Delete action uses `UiCountdownButton` (`app/components/ui/CountdownButton.vue`): a 5-second countdown, cancel by pressing the same focused button again or Esc, instead of an "Are you sure?" dialog. Move an older `useConfirm()` delete or remove button to it when you next change its component. See `docs/ui/remove-vs-delete.md` (BES-590).
 - When line length limit requires breaking single-line statements, use explicit braces:
   ```typescript
   // Correct - explicit braces when breaking lines
