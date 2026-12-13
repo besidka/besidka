@@ -250,12 +250,6 @@ const user = createMockUser({ email: 'test@example.com' })
 const session = createMockSession({ userId: user.id })
 ```
 
-### API Calls
-MSW handlers in `tests/setup/mocks/api.ts` mock API endpoints:
-- Auth endpoints
-- Chat CRUD operations
-- API key management
-
 ## CI/CD Integration
 
 Tests run automatically in GitHub Actions:
@@ -369,5 +363,4 @@ const button = page.locator('button')
 - [Vitest Documentation](https://vitest.dev/)
 - [Playwright Documentation](https://playwright.dev/)
 - [Vue Test Utils](https://test-utils.vuejs.org/)
-- [MSW Documentation](https://mswjs.io/)
 - [Nuxt Testing Guide](https://nuxt.com/docs/getting-started/testing)

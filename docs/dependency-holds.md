@@ -25,7 +25,6 @@ Recorded on 2026-11-21 during the dependency batch on
 | `@nuxtjs/color-mode` | 4.0.1 | >=4.1.0 | 4.1.0 writes `nuxt-color-mode` to localStorage in an idle callback after hydration (`onIdleAfterHydration`). `app/plugins/cookie-consent-gate.client.ts` purges the key once at startup, so the key is written for visitors who have not consented to preferences or rejected them. `tests/e2e/cookies/consent.spec.ts:240` and `:490` fail on a production build | The consent gate handles the deferred write (for example a storage option or hook that suppresses the write until consent), proven by the consent e2e spec on a production build |
 | `vitest`, `@vitest/ui`, `@vitest/coverage-v8` | 4.1.12 | major 5 | 436 of 1210 unit spec files fail: projects now inherit the root config and share one Vite server by default, so the Nuxt project transforms every SFC twice (`Identifier '__temp' has already been declared`, empty SFC descriptors). The 5.0 migration guide lists about 35 breaking changes (`clearMocks` on by default, unawaited assertions fail, top-level hoisted mocks, and more) | A dedicated migration PR: project config per the 5.0 guide, then the full unit, integration and cookie-consent suites |
 | `@stylistic/eslint-plugin` | 5.10.0 | major 6 | `@nuxt/eslint-config` 1.17.0 (the newest) depends on `@stylistic/eslint-plugin` ^5.10.0, and `eslint.config.js` registers the same `@stylistic` plugin name | A `@nuxt/eslint-config` release on stylistic 6 |
-| `msw` | 2.15.0 | major 3 | Its only user, `tests/setup/mocks/api.ts`, is imported by no spec and is outside typecheck, so no check would exercise an upgrade. It looks unused | Delete `msw` and the mock file, or start using them; either way the hold ends |
 | `nuxt-email-renderer` | 2.11.2 | major 4 | 4.0 changes the return shape of `renderEmailComponent` (always `{ html, text?, subject? }`) and rewrites the build pipeline that the `forceInlineVueI18nForEmailRenderer` module in `nuxt.config.ts` hooks into. Sending cannot be verified locally | A PR that adapts the callers and the vue-i18n inline module, then sends a real email from a preview |
 | `@vite-pwa/nuxt` | 1.1.1 | major 2 | `pnpm run dev` disables the PWA module, so nothing local exercises the service worker, and the Safari service worker history (`docs/pwa-safari-dock-app-launch.md`) makes an unverified major risky | A PR with preview checks in Safari and the iOS home-screen PWA |
 | `typescript` | 6.x | major 7 | The native compiler port has no stable compiler API: vue-tsc has no TS7 support (vuejs/language-tools#5381) and typescript-eslint's peer range excludes it (typescript-eslint/typescript-eslint#12518). See PR #297 | vue-tsc and typescript-eslint support TS7 |
@@ -69,21 +68,6 @@ in the root and in `modules/cookie-consent`.
 - **Unblocks it:** a `@nuxt/eslint-config` release that depends on stylistic 6.
 - **Verify:** `pnpm run lint` with zero errors in both configs, the autofix
   diff from `pnpm run format` reviewed, and no rule turned off to get green.
-
-## msw
-
-- **Held at:** 2.15.0.
-- **Blocked:** major 3 (3.0.7).
-- **Why:** msw 3 is ESM only, drops the Node cookie store, renames
-  `onUnhandledRequest` to `onUnhandledFrame` and moves GraphQL to
-  `msw/graphql`. Its only user in this repo, `tests/setup/mocks/api.ts`, is
-  imported by no spec and is outside typecheck (only `tests/nuxt/**` is
-  typechecked), so nothing would exercise an upgrade.
-- **Unblocks it:** a decision to delete `msw` and `tests/setup/mocks/api.ts`
-  (most likely) or to start using them in specs.
-- **Verify:** if kept, a spec that imports the handlers passes on 3.x and
-  typecheck covers the file; if deleted, `grep -rn msw tests` is empty apart
-  from words like `application/msword`.
 
 ## nuxt-email-renderer
 
