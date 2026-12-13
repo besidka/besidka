@@ -92,8 +92,6 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@stylistic/eslint-plugin"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "msw"
-        update-types: ["version-update:semver-major"]
       - dependency-name: "nuxt-email-renderer"
         update-types: ["version-update:semver-major"]
       - dependency-name: "@vite-pwa/nuxt"

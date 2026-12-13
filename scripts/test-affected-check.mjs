@@ -5256,7 +5256,7 @@ export function getAffectedTests(changedFiles) {
       tests: [...storageQuotaTests, ...storagePageTests],
     },
     {
-      pattern: /^(shared\/types\/files\.d\.ts|tests\/setup\/mocks\/api\.ts)$/,
+      pattern: /^shared\/types\/files\.d\.ts$/,
       tests: [...storageQuotaTests, ...storagePageTests],
     },
     {

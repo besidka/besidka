@@ -1071,7 +1071,7 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   `pnpm` call sites); and the criteria for revisiting the decision
 - `docs/dependency-holds.md` - Packages deliberately kept below their newest
   release (nuxt-studio, vue-router, @nuxtjs/color-mode, vitest, stylistic,
-  msw, nuxt-email-renderer, @vite-pwa/nuxt, typescript, @types/node): the
+  nuxt-email-renderer, @vite-pwa/nuxt, typescript, @types/node): the
   version held, the version blocked, the concrete error or upstream issue, what
   unblocks each, the matching `ignore` entries in `.github/dependabot.yml`, and
   the rule to remove the ignore entry in the same PR that does the upgrade
