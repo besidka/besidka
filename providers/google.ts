@@ -40,6 +40,8 @@ export default {
     },
     {
       id: 'gemini-4-argon',
+      status: 'active',
+      retiredAt: '2026-12-15',
       price: {
         tokens: 1_000_000,
       },
@@ -66,6 +68,7 @@ export default {
     },
     {
       id: 'gemini-3.7-flash',
+      status: 'active',
       price: {
         tokens: 1_000_000,
       },
@@ -90,6 +93,7 @@ export default {
     },
     {
       id: 'gemini-3.5-flash',
+      status: 'active',
       price: {
         tokens: 1_000_000,
       },
@@ -127,6 +131,8 @@ export default {
     },
     {
       id: 'gemini-3.1-flash-lite',
+      status: 'active',
+      retiredAt: '2027-05-07',
       price: {
         tokens: 1_000_000,
       },
@@ -135,7 +141,6 @@ export default {
         mode: 'levels',
         levels: ['low', 'medium', 'high'],
       },
-      retiredAt: '2027-05-07',
       forProjectMemory: true,
     },
     {
@@ -181,6 +186,8 @@ export default {
     },
     {
       id: 'gemini-2.5-pro',
+      status: 'deprecated',
+      retiredAt: '2026-12-01',
       price: {
         tokens: 1_000_000,
       },
@@ -194,6 +201,8 @@ export default {
     },
     {
       id: 'gemini-2.5-flash',
+      status: 'deprecated',
+      retiredAt: '2026-12-01',
       price: {
         tokens: 1_000_000,
       },
@@ -217,6 +226,7 @@ export default {
     },
     {
       id: 'gemini-3.1-flash-image',
+      status: 'active',
       price: {
         tokens: 1,
         display: '$0.067 / 1K image, plus input',
@@ -250,8 +260,8 @@ export default {
     },
     {
       id: 'gemini-2.5-flash-image',
-      status: 'deprecated',
-      retiredAt: '2026-10-02',
+      status: 'active',
+      retiredAt: '2027-03-15',
       price: {
         tokens: 1,
         display: '$0.039 / 1K image, plus input',

@@ -549,6 +549,43 @@ section and arms the `useChatProvider()` guard. Applied to OpenAI on
   chat that already persists an OpenAI research model still resolves it
   but any new send fails with "This model is no longer available".
 
+**Curated `status: 'active'` override** (2026-12-13, BES-593). models.dev
+flags models deprecated while the provider still serves them: it marked
+`gpt-4.1`, `gpt-4o`, `gemini-3.1-flash-lite`, `qwen-plus` and about twenty
+more as deprecated, and the legacy picker plus the `useChatProvider()` guard
+would have blocked them. A curated `status: 'active'` makes the merge ignore
+the fetched `deprecated` flag (nothing is stored on the merged model), and the
+provider's shutdown date goes in `retiredAt`. Set it only after reading the
+provider's own page, and keep `retiredAt` next to it. Checked on 2026-12-13:
+
+- Anthropic (deprecations page): `claude-opus-4-5` retires 2027-01-22.
+- OpenAI (deprecations page): `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`,
+  `gpt-4o-mini` retire 2027-01-14; `gpt-5.1` and `gpt-5.4-nano` 2027-04-01.
+- Google (deprecations page): `gemini-2.5-pro` and `gemini-2.5-flash` were
+  shut down 2026-12-01 (`deprecated`); `gemini-4-argon` shuts down
+  2026-12-15 and `gemini-2.5-flash-image` no sooner than 2027-03-15 (the
+  earlier 2026-10-02 date is superseded). `gemini-3.7-flash` and
+  `gemini-3.5-flash` left AI Studio but have no shutdown date, and
+  `gemini-3.1-flash-lite` and `gemini-3.1-flash-image` are active.
+- Moonshot AI: the K2 series (`kimi-k2.6`, `kimi-k2.7-code`,
+  `kimi-k2.7-code-highspeed`) is planned to retire by the end of December
+  2026 (no exact day; `retiredAt` holds 2026-12-31). `kimi-k2.6` is the
+  `forProjectMemory` model and `kimi-k3` costs $3 / $15, so the helper needs
+  an owner decision before then.
+- Alibaba Model Studio (depreciation page): `qwen3.5-plus` and
+  `qwen3.5-397b-a17b` go offline 2027-01-19; `qwen3.5-122b-a10b`,
+  `qwen3.5-27b`, `qwen3.5-35b-a3b`, `qwen3-vl-plus`, `qwen3-omni-flash`,
+  `qwen-plus`, `qwen-flash`, `qwen3-coder-flash` and `qwen-max` 2027-03-01
+  (the page says the date may move); `qwen3-vl-30b-a3b` has no date.
+
+Snapshot fields from models.dev that were not taken on that day because the
+provider pages did not confirm them: the discounted `qwen3.7-plus` and
+`qwen3.8-flash` prices (the provider lists $0.4 / $1.6 and $0.15 / $0.47),
+text-token output prices for the Gemini image models (billing uses the image
+output price), the new Gemini image model input modalities, and new context
+limits and release dates. `gpt-5.6-sol` ($5 / $30) and `gemini-4-argon`
+($4 / $20) were taken from the provider price pages.
+
 **Helper-model guard.** A `retiredAt`-only model is still selectable, but
 helper references (an image model's `controllerModel`, a research model's
 `assistModel`, the `forProjectMemory` model) call it behind the user's back.

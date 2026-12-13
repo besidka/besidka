@@ -22,7 +22,7 @@ export interface CuratedModel {
   contextLength?: number
   maxOutputTokens?: number
   releaseDate?: string
-  status?: 'deprecated' | 'beta' | 'alpha'
+  status?: 'deprecated' | 'beta' | 'alpha' | 'active'
   retiredAt?: string
   price: CuratedModelPrice
   modalities?: Model['modalities']
@@ -246,6 +246,19 @@ function mergedPrice(
   }
 }
 
+function resolveMergedStatus(
+  curated: CuratedModel,
+  snapshot: ModelSnapshotEntry,
+) {
+  if (curated.status === 'active') {
+    return {}
+  }
+
+  const status = curated.status ?? snapshot.status
+
+  return status ? { status } : {}
+}
+
 function toFullyCuratedModel(curated: CuratedModel): Model {
   const {
     id,
@@ -280,7 +293,9 @@ function toFullyCuratedModel(curated: CuratedModel): Model {
     contextLength,
     maxOutputTokens,
     ...(curated.releaseDate ? { releaseDate: curated.releaseDate } : {}),
-    ...(curated.status ? { status: curated.status } : {}),
+    ...(curated.status && curated.status !== 'active'
+      ? { status: curated.status }
+      : {}),
     ...(curated.retiredAt ? { retiredAt: curated.retiredAt } : {}),
     price: mergedPrice(
       curated.price,
@@ -332,9 +347,7 @@ export function mergeModelMetadata(
     contextLength: snapshot.limit.context,
     maxOutputTokens: snapshot.limit.output,
     ...(snapshot.releaseDate ? { releaseDate: snapshot.releaseDate } : {}),
-    ...(curated.status
-      ? { status: curated.status }
-      : snapshot.status ? { status: snapshot.status } : {}),
+    ...resolveMergedStatus(curated, snapshot),
     ...(curated.retiredAt ? { retiredAt: curated.retiredAt } : {}),
     price: mergedPrice(
       curated.price,

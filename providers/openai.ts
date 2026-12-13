@@ -163,6 +163,7 @@ export default {
     },
     {
       id: 'gpt-5.4-nano',
+      status: 'active',
       retiredAt: '2027-04-01',
       price: {
         tokens: 1_000_000,
@@ -186,6 +187,7 @@ export default {
     },
     {
       id: 'gpt-5.1',
+      status: 'active',
       retiredAt: '2027-04-01',
       price: {
         tokens: 1_000_000,
@@ -306,6 +308,8 @@ export default {
     },
     {
       id: 'gpt-4.1',
+      status: 'active',
+      retiredAt: '2027-01-14',
       price: {
         tokens: 1_000_000,
       },
@@ -313,6 +317,8 @@ export default {
     },
     {
       id: 'gpt-4.1-mini',
+      status: 'active',
+      retiredAt: '2027-01-14',
       price: {
         tokens: 1_000_000,
       },
@@ -320,6 +326,8 @@ export default {
     },
     {
       id: 'gpt-4o',
+      status: 'active',
+      retiredAt: '2027-01-14',
       price: {
         tokens: 1_000_000,
       },
@@ -327,6 +335,8 @@ export default {
     },
     {
       id: 'gpt-4o-mini',
+      status: 'active',
+      retiredAt: '2027-01-14',
       price: {
         tokens: 1_000_000,
       },

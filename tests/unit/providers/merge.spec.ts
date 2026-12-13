@@ -344,6 +344,41 @@ describe('mergeModelMetadata', () => {
     expect(model.status).toBe('deprecated')
   })
 
+  it('lets curated status active drop a deprecated flag the provider does not confirm', () => {
+    const model = mergeModelMetadata(
+      {
+        ...chatModel,
+        status: 'active',
+        retiredAt: '2027-01-14',
+      },
+      { ...snapshotEntry, status: 'deprecated' },
+    )
+
+    expect('status' in model).toBe(false)
+    expect(model.retiredAt).toBe('2027-01-14')
+  })
+
+  it('never carries status active into a fully curated model', () => {
+    const model = mergeModelMetadata(
+      {
+        ...chatModel,
+        name: 'Exempt Active',
+        description: 'Curated, active',
+        contextLength: 200_000,
+        maxOutputTokens: 100_000,
+        modalities: {
+          input: ['text'],
+          output: ['text'],
+        },
+        toolCall: false,
+        status: 'active',
+      },
+      undefined,
+    )
+
+    expect('status' in model).toBe(false)
+  })
+
   it('still takes status from the snapshot when curated sets none', () => {
     const model = mergeModelMetadata(
       chatModel,
