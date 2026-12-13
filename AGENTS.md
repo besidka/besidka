@@ -1204,6 +1204,42 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   import { getReasoningStepsCount } from '../../utils/chats/test/steps-count'
   ```
 
+**🚨 Nuxt and Nitro APIs: follow the docs for the next targeted version (mandatory)**:
+This rule is mandatory for every server and SSR change. The project builds on
+Nuxt 4 with Nitro v2 and h3 v1, but `future.compatibilityVersion: 5` in
+`nuxt.config.ts` targets Nuxt 5, which runs on Nitro v3 and h3 v2.
+
+- Before you use a server or SSR API, check the official Nuxt docs (the
+  `nuxt` MCP server in `.mcp.json`, or nuxt.com/docs) and the Nitro and h3
+  docs. Do not write an API from memory: h3 v1 examples are everywhere and
+  are often the old form.
+- When two APIs work today, use the one the docs give for the next targeted
+  version (now Nuxt 5, Nitro v3, h3 v2). An API that h3 v2 marks
+  `@deprecated`, or that works only through `nitroLegacy`, is the wrong
+  choice for new code.
+- Import handlers and helpers from `nuxt/server` (see
+  `docs/nuxt-server-imports.md`). A helper that `nuxt/server` does not export
+  comes from h3 or `nitropack` and pins the code to that runtime: prefer the
+  web-standard property of the event instead.
+- Response headers: `event.res.headers.set()`, `.append()`, `.get()` and
+  `.delete()` (a standard `Headers` object), or `applyResponseHeaders(event,
+  headers)` from `~~/server/utils/http/apply-response-headers` for several.
+  Never h3's `setHeader`, `setResponseHeader`, `setResponseHeaders`,
+  `appendResponseHeader`, `getResponseHeader` or `event.node.res` in new
+  code: h3 v2 deprecates them, and the Nuxt upgrade guide maps each one to
+  `event.res.headers`. In pages, components and app plugins use
+  `useResponseHeader(name)`, not h3 helpers on `useRequestEvent()`.
+- Request headers: `getRequestHeader(event, name)` from `nuxt/server`, or
+  `event.req.headers.get(name)`. Status: `setResponseStatus` from
+  `nuxt/server`, or `event.res.status`.
+- If the docs and the code you are copying disagree, follow the docs and say
+  so in the PR. When the docs leave the choice open, ask the owner.
+
+Why: on 2026-12-13 a review questioned `event.res.headers.set('Retry-After',
+...)` in #1332 against the h3 v1 `setHeader(event, ...)`. The Nuxt docs
+("Server Imports", "The Event", and the 4.x upgrade guide, "Differences From
+h3 v1") confirm `event.res.headers` is the correct form for Nuxt 5 (BES-591).
+
 **Database schema**: Defined in `server/db/schemas/*.ts`, exported from `server/db/schema.ts`. Uses snake_case column naming.
 
 **API routes**: Located in `server/api/v1/`. Chat endpoints stream AI responses.
