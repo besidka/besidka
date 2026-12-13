@@ -606,7 +606,7 @@ point of fetching: a retired or renamed model becomes a loud, deliberate
 edit instead of silently stale hardcoded values.
 
 `EXEMPT_IDS` in `scripts/fetch-models-metadata.mjs` lists the ids that are
-knowingly incomplete or absent upstream — five distinct reasons, not one:
+knowingly incomplete or absent upstream — six distinct reasons, not one:
 
 - **Not tracked by models.dev at all.** Deep Research snapshots OpenAI
   bills separately but models.dev does not track (`o3-deep-research`,
@@ -618,6 +618,20 @@ knowingly incomplete or absent upstream — five distinct reasons, not one:
   image, mirroring `gpt-image-2`'s snapshot shape.
 - **Retired-but-kept legacy ids** models.dev no longer publishes at all
   (`gemini-3-pro-preview`; see "Model status" above).
+- **Retired upstream on 2026-12-13 (BES-223).** 38 more ids that models.dev
+  stopped publishing: the retired OpenAI models (`gpt-5`, `gpt-5-mini`,
+  `gpt-5-nano`, `o3`, `o4-mini`, `gpt-4.1-nano`, `o3-mini`, `o1`,
+  `gpt-4-turbo`, `gpt-4`, `gpt-3.5-turbo`), `claude-sonnet-4-5` (retired
+  2026-11-30), `grok-build-0.1` (retired 2026-11-19) and 24 old Qwen ids that
+  DashScope pruned (`qwen3-max`, `qwen3-coder-*`, `qwen2-5-*` and the rest).
+  They stay in the catalog, fully curated and `status: 'deprecated'`, so
+  chats that used them keep their model name and the picker and the
+  `useChatProvider()` guard treat them as legacy. Their metadata and prices
+  were moved from the last snapshot into the curated files; cache-read prices
+  are not carried over (curated prices hold input and output only).
+  `gpt-image-2` is exempt for a different reason: models.dev now marks it
+  deprecated and dropped its `cost` block, but it still works until
+  2027-02-10, so it is fully curated without `status`.
 - **Tracked under a different models.dev key.** `qwen3.7-flash` and
   `qwen3.5-flash` run on DashScope's international endpoint but models.dev
   tracks them only under `alibaba-cn`, not `alibaba`.

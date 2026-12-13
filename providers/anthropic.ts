@@ -120,9 +120,22 @@ export default {
     },
     {
       id: 'claude-sonnet-4-5',
+      status: 'deprecated',
+      retiredAt: '2026-11-30',
       name: 'Claude Sonnet 4.5',
+      description: 'Balanced Claude model for coding, analysis, agent workflows, and cost control',
+      contextLength: 200_000,
+      maxOutputTokens: 64_000,
+      releaseDate: '2025-09-29',
+      modalities: {
+        input: ['text', 'image', 'pdf'],
+        output: ['text'],
+      },
+      toolCall: true,
       price: {
         tokens: 1_000_000,
+        input: '$3.00',
+        output: '$15.00',
       },
       tools: ['web_search', 'code_execution'],
       reasoning: {

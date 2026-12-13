@@ -84,10 +84,24 @@ export default {
     },
     {
       id: 'grok-build-0.1',
+      status: 'deprecated',
+      retiredAt: '2026-11-19',
+      name: 'Grok Build 0.1',
+      description: 'Fast Grok coding model tuned for agentic engineering and iterative edits',
+      contextLength: 256_000,
+      maxOutputTokens: 256_000,
+      releaseDate: '2026-04-16',
+      modalities: {
+        input: ['text', 'image', 'pdf'],
+        output: ['text'],
+      },
+      toolCall: true,
       tools: ['web_search'],
       reasoningAlwaysOn: true,
       price: {
         tokens: 1_000_000,
+        input: 'from $1.00',
+        output: 'from $2.00',
       },
     },
     {

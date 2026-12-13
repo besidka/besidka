@@ -171,11 +171,12 @@ describe('curated xai provider', () => {
   })
 
   it('has a models.dev snapshot entry for every curated id except the '
-    + 'exempt image models', () => {
+    + 'exempt image and retired models', () => {
     const snapshotIds = Object.keys(snapshot)
     const exemptImageModelIds = [
       'grok-imagine-image-2.0',
       'grok-imagine-image',
+      'grok-build-0.1',
     ]
     const idsWithSnapshotEntries = expectedModelIds.filter((id) => {
       return !exemptImageModelIds.includes(id)
