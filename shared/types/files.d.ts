@@ -43,6 +43,7 @@ export type StorageCategoryId
     | 'googleDrive'
     | 'generatedFiles'
     | 'connectorImages'
+    | 'profilePhoto'
     | 'artifacts'
     | 'knowledge'
     | 'skills'

@@ -7,7 +7,7 @@ and the Storage page (`/profile/storage`) shows what fills it. BES-393.
 
 ## What counts
 
-Eight categories, defined once in `server/utils/storage/categories.ts`
+Nine categories, defined once in `server/utils/storage/categories.ts`
 (`STORAGE_CATEGORIES`). Each gives a bytes expression and a count expression
 for a user; the total is their sum.
 
@@ -18,12 +18,13 @@ for a user; the total is their sum.
 | `googleDrive` | Copies of the Google Drive files the user picked (`docs/google.md`, section 12) | `files.source = 'upload'` and `files.external_source is not null` |
 | `generatedFiles` | Rendered documents, code-execution output and other generated files | `files.source = 'assistant'` and `files.type not like 'image/%'` |
 | `connectorImages` | Images connectors returned in chats and Besidka kept with those chats (C-15, BES-406) | `files.source = 'connector'` |
+| `profilePhoto` | The photo the user uploaded for their profile (BES-590, `docs/profile-photo.md`) | `files.source = 'avatar'` |
 | `artifacts` | Every stored version of every artifact | `sum(artifacts.total_bytes)`, counting rows with `current_version > 0` (a pending header from an interrupted write has `0` bytes and no version) |
 | `knowledge` | Text extracted from project files and notes | `sum(project_knowledge_items.text_bytes)` |
 | `skills` | Every stored version of every skill | The bytes of unique blobs: `skill_files` rows deduplicated by `(skill_id, blob_sha256)`, so a blob counts once per skill however many versions hold it (the way R2 stores it). The count is the number of `skills` rows (`userSkillsBytesSql` and `userSkillsCountSql` in `skills/usage.ts`) |
 
 The file categories (`aiImages`, `uploads`, `googleDrive`, `generatedFiles`,
-`connectorImages`) partition `files` by `source`, `type` and
+`connectorImages`, `profilePhoto`) partition `files` by `source`, `type` and
 `external_source`, so their sum equals `sum(files.size)`; `uploads` excludes
 the Drive copies so none is counted twice. No column was added for this: `connector` is a
 new value of the app-level `source` enum on the existing text column, which
@@ -31,7 +32,10 @@ needed no migration (`db:generate` reports no schema change).
 
 Connector images are hidden from every file list (`getFilesSourceCondition`
 excludes `source = 'connector'`), so the Storage page is the only place that
-shows them outside their chat; see `docs/connectors.md` section 6.5.
+shows them outside their chat; see `docs/connectors.md` section 6.5. The
+profile photo (`source = 'avatar'`) is hidden the same way and never expires;
+the Storage page shows its row only while there is a photo, and its Manage
+action opens the photo dialog (`docs/profile-photo.md`).
 
 ### What is not counted
 

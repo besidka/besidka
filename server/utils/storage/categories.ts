@@ -115,6 +115,7 @@ export const STORAGE_CATEGORIES: readonly StorageCategoryDefinition[] = [
     'image/%',
   ))),
   filesCategory('connectorImages', eq(schema.files.source, 'connector')),
+  filesCategory('profilePhoto', eq(schema.files.source, 'avatar')),
   artifactsCategory,
   knowledgeCategory,
   skillsCategory,

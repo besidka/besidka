@@ -12,6 +12,7 @@ const FILE_OBJECT_DELETE_SITES = [
   'server/utils/files/connector-images.ts',
   'server/utils/account/purge-user-data.ts',
   'server/utils/google/access-ended.ts',
+  'server/utils/profile-avatar/store.ts',
 ]
 
 const OTHER_OBJECT_DELETE_SITES = [

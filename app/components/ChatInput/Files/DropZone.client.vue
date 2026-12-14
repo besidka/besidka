@@ -1,9 +1,13 @@
 <template>
-  <div>
-    <Teleport to="body">
+  <div :class="{ contents: !teleport }">
+    <Teleport
+      to="body"
+      :disabled="!teleport"
+    >
       <div
         ref="dropZoneRef"
         class="fixed inset-0"
+        data-testid="drop-zone-overlay"
         :class="{
           '-z-10 hidden pointer-events-none': !isDraggingOverWindow,
           'z-60 pointer-events-auto': isDraggingOverWindow
@@ -22,10 +26,10 @@
             <div class="text-center p-8">
               <Icon name="lucide:upload-cloud" size="48" />
               <h3 class="mb-2 text-2xl font-bold">
-                Drop files to upload
+                {{ title }}
               </h3>
               <p class="text-base-content/80">
-                Files will be attached to your message
+                {{ description }}
               </p>
             </div>
           </div>
@@ -36,8 +40,23 @@
 </template>
 
 <script setup lang="ts">
+withDefaults(defineProps<{
+  title?: string
+  description?: string
+  /**
+   * Off inside a modal `<dialog>`: the top layer would cover an overlay
+   * teleported to `body`, so the overlay renders inside the dialog.
+   */
+  teleport?: boolean
+}>(), {
+  title: 'Drop files to upload',
+  description: 'Files will be attached to your message',
+  teleport: true,
+})
+
 const emit = defineEmits<{
   filesDropped: [files: File[]]
+  active: [isActive: boolean]
 }>()
 
 const dropZoneRef = useTemplateRef<HTMLDivElement>('dropZoneRef')
@@ -53,6 +72,10 @@ const { isOverDropZone } = useDropZone(dropZoneRef, {
       emit('filesDropped', Array.from(droppedFiles))
     }
   },
+})
+
+watch(isOverDropZone, (isActive) => {
+  emit('active', isActive)
 })
 
 function onDragEnter(e: DragEvent) {

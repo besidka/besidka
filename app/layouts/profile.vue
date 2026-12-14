@@ -10,7 +10,7 @@
             normal-case
             size="sm"
             text="Back to Chat"
-            class="group/cta"
+            class="group/cta hitslop"
           >
             <template #icon>
               <Icon
@@ -31,7 +31,7 @@
               normal-case
               size="sm"
               text="Sign out"
-              class="group/cta"
+              class="group/cta hitslop"
               :disabled="isSigningOut"
               data-testid="settings-sign-out"
               @click="signOut"
@@ -50,24 +50,29 @@
           <div
             class="flex flex-col items-center gap-3 text-center"
           >
-            <div
-              class="avatar rounded-full"
-              :class="{ 'avatar-placeholder': !user?.image }"
-            >
+            <div class="relative">
               <div
-                class="bubble w-20 rounded-full bg-base-100 dark:bg-base-content/50 text-text dark:text-base-100 shadow-none"
+                class="avatar rounded-full"
+                :class="{ 'avatar-placeholder': !hasAvatarImage }"
               >
-                <img
-                  v-if="user?.image"
-                  :alt="user.name"
-                  :src="user.image"
+                <div
+                  class="bubble w-20 rounded-full bg-base-100 dark:bg-base-content/50 text-text dark:text-base-100 shadow-none"
                 >
-                <Icon
-                  v-else
-                  name="lucide:user-round"
-                  size="32"
-                />
+                  <img
+                    v-if="hasAvatarImage"
+                    :alt="user?.name"
+                    :src="user?.image ?? undefined"
+                    data-testid="profile-avatar-image"
+                    @error="hasAvatarFailed = true"
+                  >
+                  <Icon
+                    v-else
+                    name="lucide:user-round"
+                    size="32"
+                  />
+                </div>
               </div>
+              <ProfilePhotoEditButton :has-photo="!!user?.image" />
             </div>
             <div class="grid gap-1">
               <p class="text-lg font-bold">{{ user?.name }}</p>
@@ -97,6 +102,7 @@
         </div>
       </div>
     </div>
+    <LazyProfilePhotoModal />
   </div>
 </template>
 <script setup lang="ts">
@@ -105,6 +111,16 @@ import { parseError } from 'evlog'
 const $auth = useAuth()
 const { user } = $auth
 const currentRoute = useRoute()
+
+const hasAvatarFailed = shallowRef<boolean>(false)
+
+const hasAvatarImage = computed<boolean>(() => {
+  return !!user.value?.image && !hasAvatarFailed.value
+})
+
+watch(() => user.value?.image, () => {
+  hasAvatarFailed.value = false
+})
 
 const isSigningOut = shallowRef<boolean>(false)
 

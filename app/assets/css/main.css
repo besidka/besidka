@@ -575,7 +575,11 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
 }
 
 @utility hitslop {
-	@apply relative cursor-pointer;
+	@apply cursor-pointer;
+
+	&:where(:not(.absolute, .fixed, .sticky)) {
+		position: relative;
+	}
 
 	&::before {
 		@apply content-[''] absolute top-1/2 left-1/2 w-full min-w-12 h-12 -translate-x-1/2 -translate-y-1/2;

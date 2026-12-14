@@ -140,6 +140,7 @@ describe('storage API', () => {
           { id: 'googleDrive', bytes: 0, count: 0 },
           { id: 'generatedFiles', bytes: 3_000, count: 1 },
           { id: 'connectorImages', bytes: 0, count: 0 },
+          { id: 'profilePhoto', bytes: 0, count: 0 },
           { id: 'artifacts', bytes: 4_000, count: 1 },
           { id: 'knowledge', bytes: 500, count: 1 },
           { id: 'skills', bytes: 700, count: 1 },
@@ -175,7 +176,7 @@ describe('storage API', () => {
     const handler = await importHandler()
     const stats = await handler({})
 
-    expect(stats.breakdown.categories).toHaveLength(8)
+    expect(stats.breakdown.categories).toHaveLength(9)
     expect(mocks.kvPut).toHaveBeenCalledTimes(1)
   })
 

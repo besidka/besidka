@@ -1,3 +1,4 @@
+import { parseProfileAvatarPath } from '#shared/utils/profile-avatar'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 
@@ -44,6 +45,17 @@ export function resolveAllowedAvatarUrl(
     && url.pathname.startsWith(GITHUB_AVATAR_PATH_PREFIX)
 
   return isGoogleAvatar || isGithubAvatar ? url : null
+}
+
+/**
+ * True when a share can show this avatar: a Google or GitHub avatar, or a
+ * photo the user uploaded to Besidka.
+ */
+export function hasShareableAvatar(
+  imageUrl: string | null | undefined,
+): boolean {
+  return resolveAllowedAvatarUrl(imageUrl) !== null
+    || parseProfileAvatarPath(imageUrl) !== null
 }
 
 export function buildSharedAvatarPath(slug: string): string {

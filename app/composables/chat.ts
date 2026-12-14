@@ -1461,6 +1461,10 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       tools.value = stripCodeExecutionTool(tools.value)
       nuxtApp.callHook('chat:generation-finished')
 
+      if (!isError && hasProfilePhotoToolResult(messages)) {
+        refreshSessionAfterProfilePhotoTool()
+      }
+
       if (isError) {
         isStopped.value = parsedError
           ? shouldSurfaceChatError(messages, parsedError)
@@ -1907,6 +1911,18 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   useSetChatTitle(chat.title)
 
   const nuxtApp = useNuxtApp()
+
+  async function refreshSessionAfterProfilePhotoTool() {
+    try {
+      const auth = await nuxtApp.runWithContext(() => {
+        return useAuth()
+      })
+
+      await auth.fetchSession({ disableCookieCache: true })
+    } catch {
+      return
+    }
+  }
 
   async function buildUserMessageParts(
     text: string,

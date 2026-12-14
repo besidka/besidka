@@ -740,6 +740,34 @@
     {
       "annotations": {
         "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Permanently delete your Besidka profile photo: an uploaded photo is deleted and frees its storage, and a Google or GitHub avatar is no longer shown. Signing in again does not bring it back. Counts toward the limit of 5 photo changes a minute and 20 an hour. Requires signing in (data:delete).",
+      "inputSchema": {
+        "properties": {
+          "confirm": {
+            "const": true,
+            "description": "Must be true. Only set it after the user asked to delete their profile photo",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "name": "delete_profile_photo",
+      "public": false,
+      "requiredScopes": [
+        "data:delete"
+      ],
+      "title": "Delete the profile photo"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false
@@ -2199,6 +2227,38 @@
         "admin:features"
       ],
       "title": "Give or remove a feature for one user (admin)"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Set your Besidka profile photo from a PNG, JPEG or WebP image: pass fileId (an image in your library) or imageBase64 (the file bytes, about 360 KB at most over MCP). Exactly one of them. The image is saved without cropping and without its metadata (location, camera details), up to 5 MB, and counts toward your storage; the previous photo is deleted. At most 5 photo changes a minute and 20 an hour. Requires signing in (settings:write).",
+      "inputSchema": {
+        "properties": {
+          "fileId": {
+            "description": "file_id of a PNG, JPEG or WebP image the user owns: one attached to the chat, or one from list_files",
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "imageBase64": {
+            "description": "The image bytes as base64 (a data: URL prefix is allowed), up to 480000 characters. Use it only when you have the actual file bytes, never to describe an image",
+            "maxLength": 480000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "set_profile_photo",
+      "public": false,
+      "requiredScopes": [
+        "settings:write"
+      ],
+      "title": "Set the profile photo"
     },
     {
       "annotations": {

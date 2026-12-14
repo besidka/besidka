@@ -24,6 +24,7 @@
           mode="default"
           outline
           normal-case
+          class="hitslop"
           data-testid="storage-retry"
           @click="refresh()"
         />
@@ -129,16 +130,18 @@
                 {{ category.meta.hint }}
               </p>
             </div>
-            <UiButton
+            <UiCountdownButton
               v-if="category.canDelete"
               text="Delete all"
+              action-text="Deleting all connector images"
+              icon-name="lucide:trash-2"
+              :icon-size="16"
               size="sm"
-              mode="error"
               outline
-              normal-case
+              class="hitslop shrink-0 whitespace-nowrap"
               :disabled="isDeletingConnectorImages"
               :data-testid="`storage-delete-${category.id}`"
-              @click="deleteConnectorImages"
+              @confirm="deleteConnectorImages"
             />
             <UiButton
               v-else-if="category.canManage"
@@ -148,6 +151,7 @@
               mode="default"
               outline
               normal-case
+              class="hitslop shrink-0 whitespace-nowrap"
               :data-testid="`storage-manage-${category.id}`"
               @click="category.onManage"
             />
@@ -194,6 +198,7 @@ const { data: stats, status, error, refresh } = await useLazyFetch(
 )
 const artifactsFeature = useFeature('artifacts')
 const skillsFeature = useFeature('skills')
+const { open: openProfilePhotoModal } = useProfilePhotoModal()
 const { requestOpen } = useFilesModalHandoff()
 
 const isSkeletonVisible = shallowRef<boolean>(false)
@@ -244,18 +249,6 @@ async function deleteConnectorImages() {
     return
   }
 
-  const confirmation = await useConfirm({
-    text: 'Delete all connector images?',
-    subtitle: 'Every image your connectors returned in chats is deleted for '
-      + 'good. The chats stay, and their steps show the images as deleted.',
-    alert: true,
-    actions: ['Delete all'],
-  })
-
-  if (!confirmation) {
-    return
-  }
-
   isDeletingConnectorImages.value = true
 
   try {
@@ -303,11 +296,13 @@ const categories = computed(() => {
   const rows = stats.value?.breakdown.categories ?? []
 
   return rows.filter((row) => {
-    const isEmptyDriveRow = row.id === 'googleDrive'
+    const isHiddenWhenEmpty = row.id === 'googleDrive'
+      || row.id === 'profilePhoto'
+    const isEmptyHiddenRow = isHiddenWhenEmpty
       && row.count === 0
       && row.bytes === 0
 
-    return isKnownStorageCategory(row.id) && !isEmptyDriveRow
+    return isKnownStorageCategory(row.id) && !isEmptyHiddenRow
   }).map((row) => {
     const meta = STORAGE_CATEGORY_META[row.id]
     const hasData = row.count > 0 || row.bytes > 0
@@ -326,6 +321,10 @@ const categories = computed(() => {
     } else if (meta.action === 'skills') {
       to = '/chats/skills'
       canManage = canManage && skillsFeature.value.active
+    } else if (meta.action === 'profile-photo') {
+      onManage = async () => {
+        openProfilePhotoModal()
+      }
     } else {
       to = '/chats/projects'
     }

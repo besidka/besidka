@@ -22,6 +22,7 @@ import { deleteConnectorsBesidkaTool } from '~~/server/utils/besidka-tools/tools
 import { deleteConnectorImagesBesidkaTool } from '~~/server/utils/besidka-tools/tools/delete-connector-images'
 import { deleteFilesBesidkaTool } from '~~/server/utils/besidka-tools/tools/delete-files'
 import { deleteMemoryBesidkaTool } from '~~/server/utils/besidka-tools/tools/delete-memory'
+import { deleteProfilePhotoBesidkaTool } from '~~/server/utils/besidka-tools/tools/delete-profile-photo'
 import { deleteProjectBesidkaTool } from '~~/server/utils/besidka-tools/tools/delete-project'
 import { deleteProjectKnowledgeItemsBesidkaTool } from '~~/server/utils/besidka-tools/tools/delete-project-knowledge-items'
 import { deleteSkillsBesidkaTool } from '~~/server/utils/besidka-tools/tools/delete-skills'
@@ -58,6 +59,7 @@ import { resetMemoryBesidkaTool } from '~~/server/utils/besidka-tools/tools/rese
 import { revokeArtifactSharesBesidkaTool } from '~~/server/utils/besidka-tools/tools/revoke-artifact-shares'
 import { revokeChatSharesBesidkaTool } from '~~/server/utils/besidka-tools/tools/revoke-chat-shares'
 import { setFeatureAccessBesidkaTool } from '~~/server/utils/besidka-tools/tools/set-feature-access'
+import { setProfilePhotoBesidkaTool } from '~~/server/utils/besidka-tools/tools/set-profile-photo'
 import { setProjectSkillsBesidkaTool } from '~~/server/utils/besidka-tools/tools/set-project-skills'
 import { shareArtifactBesidkaTool } from '~~/server/utils/besidka-tools/tools/share-artifact'
 import { updateArtifactBesidkaTool } from '~~/server/utils/besidka-tools/tools/update-artifact'
@@ -88,6 +90,7 @@ export const BESIDKA_TOOLS = {
   delete_connector_images: deleteConnectorImagesBesidkaTool,
   delete_files: deleteFilesBesidkaTool,
   delete_memory: deleteMemoryBesidkaTool,
+  delete_profile_photo: deleteProfilePhotoBesidkaTool,
   delete_project: deleteProjectBesidkaTool,
   delete_project_knowledge_items: deleteProjectKnowledgeItemsBesidkaTool,
   delete_skills: deleteSkillsBesidkaTool,
@@ -124,6 +127,7 @@ export const BESIDKA_TOOLS = {
   revoke_artifact_shares: revokeArtifactSharesBesidkaTool,
   revoke_chat_shares: revokeChatSharesBesidkaTool,
   set_feature_access: setFeatureAccessBesidkaTool,
+  set_profile_photo: setProfilePhotoBesidkaTool,
   set_project_skills: setProjectSkillsBesidkaTool,
   share_artifact: shareArtifactBesidkaTool,
   update_artifact: updateArtifactBesidkaTool,

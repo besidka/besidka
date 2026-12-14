@@ -44,6 +44,8 @@ export const MCP_PRIVATE_TOOL_SCOPES = {
   reset_memory: 'data:delete',
   get_settings: 'settings:read',
   update_settings: 'settings:write',
+  set_profile_photo: 'settings:write',
+  delete_profile_photo: 'data:delete',
   list_my_features: 'settings:read',
   list_artifacts: 'artifacts:read',
   get_artifact: 'artifacts:read',
