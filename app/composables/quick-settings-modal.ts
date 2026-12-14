@@ -1,4 +1,5 @@
 export type QuickSettingsSection = 'steps' | 'image-uploads'
+  | 'voice-input'
 
 interface QuickSettingsOpenOptions {
   section?: QuickSettingsSection | null

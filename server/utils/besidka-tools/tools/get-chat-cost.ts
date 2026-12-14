@@ -22,7 +22,9 @@ export const getChatCostBesidkaTool = defineBesidkaTool({
   description: 'What one chat cost on your own provider keys, estimated '
     + 'from public prices: per model the replies, uncached input, output, '
     + 'cache read and cache write tokens and the cost (a gateway reports one '
-    + 'blended cost), the web search cost per search provider, the total '
+    + 'blended cost), the web search cost per search provider, the voice '
+    + 'input cost per transcription model (audio length and phrases), the '
+    + 'total '
     + 'and the time from the first to the last message. The same total as '
     + 'the chat panel. Returns the structured data and one plain-text '
     + 'report to show. The provider\'s bill is authoritative. Requires '
@@ -36,7 +38,8 @@ export const getChatCostBesidkaTool = defineBesidkaTool({
   access: 'read',
   chat: { expose: true, tier: 'read' },
   chatDescription: 'The estimated cost of this chat by model, with token '
-    + 'counts and search cost, plus a ready report. Show the report text to '
+    + 'counts, search cost and voice input cost, plus a ready report. '
+    + 'Show the report text to '
     + 'the user verbatim in one code block.',
   handler: async (input: GetChatCostInput, context) => {
     const slug = input.slug ?? context.currentChatSlug ?? null

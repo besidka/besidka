@@ -1,0 +1,201 @@
+# Voice input (dictation)
+
+Voice input turns speech into text in the chat composer (BES-23). It is
+dictation, not a voice chat: nothing reaches the chat model until the user
+presses Send. Speech-to-text runs on the user's own OpenAI or Google key,
+directly at that provider, never through a gateway. The browser Web Speech API
+is not used, because Chrome sends its audio to Google with no key and no
+choice.
+
+The feature sits behind the `voice-input` flag (`releasedFeature`, on for
+everyone, spend `none`: the spend is the user's own key, after the first-use
+notice). Users turn it off in Labs.
+
+## Files
+
+| Area | Files |
+|---|---|
+| Catalog | `transcriptionModels` in `providers/openai.ts` and `providers/google.ts`, merged by `providers/merge.ts`; types in `shared/types/voice-input.d.ts` |
+| Shared rules | `shared/utils/voice-input.ts`: limits, zod schemas, `resolveVoiceInputModel`, the cost formula, `normalizeMessageVoiceInput`, `addVoiceInputUsage` |
+| Route | `server/api/v1/voice-input/transcriptions/index.post.ts` |
+| Server helpers | `server/utils/voice-input/wav.ts` (WAV check), `transcribe.ts` (AI SDK adapters), `settings.ts`, `language-stats.ts` |
+| Capture | `app/utils/voice-input/capture.ts`, `capture-worklet.js`, `vad.ts`, `wav.ts`, `upload-queue.ts`, `languages.ts` |
+| Composer | `app/composables/voice-input.ts`, `app/composables/composer-voice-input.ts`, `app/components/ChatInput/VoiceInput/*`, `app/components/ChatInput.client.vue` |
+| Picker and settings | `ChatInput/ModelsTrigger/VoiceModelList.vue`, the Voice chip in `GatewayRail.vue` and the voice banner in `Panel.vue`, `Settings/VoiceInput.vue` (Quick settings and Preferences) |
+| Cost | `messages.voice_input`, `server/utils/chats/context/load-chat-context.ts`, `server/utils/usage/chat-cost.ts`, `Chat/ContextPanel.vue`, `Chat/ContextMenu.client.vue` |
+
+## Composer behavior
+
+- With an empty draft, the disabled Send button becomes an active mic button
+  of the same size and color (`data-mode="mic"`). It is one element that
+  changes mode, so the finger does not have to move.
+- While recording, the left side of the composer becomes the recording bar: a
+  pulsing dot, a short label (Listening, Transcribing…, Finishing…) and a
+  waveform that moves only while voice is heard. There is no timer.
+- The main button becomes Stop. After Stop it shows a spinner until the last
+  phrase is back, then Send. A Send tap within 600 ms of the stop is ignored,
+  so a double tap on Stop never sends.
+- When the draft already has text, or Regenerate is shown, a small mic sits
+  next to the main button (`MiniButton.vue`, with `hitslop`).
+- Esc cancels and removes the text this recording added, unless the user
+  edited it meanwhile. Desktop Enter stops, waits for the last phrase and
+  sends.
+- Hold Space (desktop, on by default, in settings): a held Space for 350 ms
+  anywhere in the focused textarea, with no selection, no modifier and no
+  IME composition, records until it is released; the space it typed is
+  removed when the hold is recognized. A tap still types a space. Losing focus stops the recording.
+  While Space is held, its auto-repeat is swallowed even before the hold is
+  recognized, so holding Space to type several spaces does not work while
+  the setting is on (review N13, accepted; the setting turns it off).
+- Text lands at a tracked anchor, phrase by phrase, through the
+  `insertText` helper of `useMarkdownTextarea`, so native undo keeps working.
+  The anchor follows edits the user makes elsewhere in the text.
+- A recording stops on Stop, Space release, 8 s without voice, 10 s without
+  any new text (noise the gate let through, owner request BES-604), 5 minutes, the message length limit, more than five phrases waiting (slow connection), a
+  lost microphone, and when the page is hidden. Every stop other than the
+  user's shows a notice that says why.
+- The 10 s rule runs only when a phrase comes back with empty text, the
+  user is not speaking at that moment and no later phrase is waiting. It
+  never runs on quiet frames: the gate closes after 0.25 s of quiet but a
+  phrase is cut only after 0.6 s, so a breath in a long phrase looked like
+  silence and stopped a user mid-sentence (review B4).
+- The silence stop notice shows once per user, then never again: the owner
+  found it annoying on every stop (2026-12-14). `silenceNoticeSeen` in
+  `user_settings.voice_input` remembers it; MCP neither shows nor sets it.
+- An OpenAI `expired_secret_key` or `expired_api_key` answer shows "Your
+  OpenAI key has expired" with a fix to replace it on API Keys. The preview
+  test account's earlier 401s were an expired key, not a missing scope.
+
+## Capture and phrases
+
+`getUserMedia` with echo cancellation, noise suppression and auto gain, an
+`AudioWorklet` that posts about 30 ms of samples with their RMS, and
+`PhraseCutter`, a small voice gate with an adaptive noise floor:
+
+- voice is 10 dB over the floor and above -50 dBFS; the gate opens after
+  60 ms and closes after 250 ms;
+- a phrase ends after 600 ms of silence with at least 0.5 s of voice, or
+  after 1.2 s of silence with at least 0.15 s of voice;
+- a phrase is cut at its quietest recent frame once it reaches 12 s;
+- 0.3 s of audio before the voice is kept so first syllables are not lost;
+- silence alone never becomes a request, so silence costs nothing.
+
+Each phrase is resampled to 16 kHz and encoded as mono PCM16 WAV in the
+browser, so the server can measure its length itself. Phrases go one at a
+time, in order (`VoiceInputUploadQueue`): at most five waiting, three failed
+ones kept in memory for Retry, never in browser storage.
+
+The worklet is imported with Vite's `?url` so it ships under `/_nuxt/`. A
+`.js` file anywhere else matches the prepared "Probe paths" WAF rule
+(`docs/static-page-cache.md`), and `waf-blocked-paths.spec.ts` fails on it.
+
+iOS: `navigator.audioSession.type` is set to `play-and-record` while
+recording and back to `auto` after. In-app browsers on iOS (Instagram,
+Telegram and similar) get a notice to open the page in Safari instead.
+
+## The route
+
+`POST /api/v1/voice-input/transcriptions`, multipart: `audio` (the WAV) and
+`meta` (JSON: `dictationId`, `sequence`, optional `language` and `context`,
+the text already dictated in this recording, cut to its last characters).
+
+Order of checks: session, flag, rate limit, the chat consent gate (403
+`LEGAL_CONSENT_REQUIRED`), size, form and meta, the WAV header and length,
+the user's voice settings, the key (422 when no direct OpenAI or Google key
+fits), then the provider. Provider errors map to 502, timeouts to 504.
+
+The response is the text and a usage record. The cost is computed on the
+server from the WAV length and the catalog price, never from the client.
+
+## Cost
+
+The composer keeps the usage of the dictation since the last send in
+`useState('composer:voice-input-usage')`, one entry per model. The next send
+takes it: `[slug]` puts it in the user message's `metadata.voiceInput` and the
+send body, `chats/new` sends it in the PUT body (research included). A failed
+send restores it. The server normalizes it (`normalizeMessageVoiceInput`:
+unknown models dropped, cost recomputed from the seconds and the catalog) and
+stores it in `messages.voice_input`.
+
+It shows in the chat context panel as a mic badge with the total, in the
+message context menu as a Voice input row (seconds, phrases, cost), in
+`get_chat_cost` and `/cost`. Shared chats never show or count it.
+
+## Logging
+
+The request's wide event carries `attributes.voiceInput`: `dictationId`
+(random per recording), `sequence`, seconds, bytes, `languageSource` (`auto`
+or `hint`), provider, model, characters, latency, outcome and error code. It
+never holds the audio, the transcript, the context or the language.
+
+The language reaches Axiom only as daily totals
+(`server/utils/voice-input/language-stats.ts`). Each phrase writes one KV key
+`voice-lang:<UTC day>:<random uuid>` whose metadata holds the language, its
+source, the model, the provider, seconds and characters, with a 4-day TTL and
+no user id, request id or dictation id. The hourly cron
+(`server/plugins/voice-input-language-sweep.ts`, `0 * * * *`) sums every
+finished day of the last three, ships one `voice_input_language_daily` event
+per language, source, model and provider (phrases, total seconds, total
+characters, timestamp at the start of the day) and marks the day done with
+`voice-lang-done:<day>`; the phrase keys expire on their own. The shipped
+sums are rounded up (phrases to 5, seconds to whole minutes, characters to
+100) so they do not equal the exact sums of one person's request lines. They
+are still pseudonymous, not anonymous, like the feature exposure events: on a
+day when one or two people dictate with a model, the request lines (which
+carry the user id) can tell whose dictation a total mostly shows. A per-phrase
+event, even without ids and rounded to the hour, could be joined back to the
+request line on model, seconds and characters (Axiom keeps its own ingest
+time), so it was replaced (review B1). The owner asked for language
+statistics in Axiom without any link to a user (2026-12-14). KV list is
+eventually consistent, so a phrase from the last minute of a day may be
+missing from its total.
+
+## Settings
+
+`user_settings.voice_input` (JSON): `model` (null is Automatic: OpenAI
+first, then Google), `language` (null is auto-detect), `holdSpace` (null is
+on) and `noticeAckProviders`, the providers whose first-use notice the user
+confirmed. The same settings show in the picker's Voice mode, Quick settings
+and Preferences, and over MCP in `get_settings` and `update_settings`
+(MCP 5.10.0; the acknowledgements are not writable over MCP).
+
+## Permissions Policy
+
+Besidka sends no `Permissions-Policy` header, so the microphone defaults to
+the app's own origin. The artifacts frame has no `allow="microphone"`, so
+artifact code cannot reach the microphone.
+
+## Legal
+
+Privacy Policy section `#voice-input`, the Terms clarifications and the
+Cookie Policy wording are recorded in `shared/utils/legal-document-revisions.ts`.
+The Privacy Policy change is material and is announced by the banner-only
+notice `2026-12-voice-input`, which the owner approved on 2026-12-14
+(`docs/legal.md`). The research behind the text is in the project files
+(`bes-23/research/03-legal.md`): no Art. 9 biometric processing because the
+voice is never used to identify anyone, no consent version bump, and no Qwen
+until a voice-specific transfer step exists.
+
+## Not built yet
+
+- A voice row per model in the panel's Used section, and voice lines in
+  `get_usage_stats`.
+- Dictation cost when deep research starts inside an existing chat: the
+  usage stays pending and rides on the next normal send.
+- More providers (xAI, Qwen and others) and a gateway path.
+
+## Known limits (accepted for v1)
+
+- Pending dictation cost lives only in the composer's memory. It is lost when
+  the user never sends, closes the tab, or presses Esc on a phrase the
+  provider already billed, and when a phrase answers after the 30 s finalize
+  wait (its text and cost are dropped on purpose, so they never land in the
+  next message). Cost reports can therefore under-count.
+- The seconds come from the WAV header the client sends. A user can only
+  under-report their own cost; no other user is affected.
+- The rate limit counts per user in each Worker isolate's memory, so a
+  user spread over several isolates gets more: a soft guard, not a hard
+  limit.
+- Gemini sometimes returns an empty text for a short phrase, or loops and
+  repeats a sentence; `collapseRepeatedSentences` drops a sentence that
+  repeats the one right before it in the same answer.

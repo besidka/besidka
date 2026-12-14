@@ -1,3 +1,8 @@
+import { providers } from '~~/providers'
+import {
+  messageVoiceInputListSchema,
+  normalizeMessageVoiceInput,
+} from '#shared/utils/voice-input'
 import { createError } from 'evlog'
 import type { FileUIPart, TextUIPart } from 'ai'
 import { isDataArtifactAttachmentPart } from '#shared/utils/artifacts'
@@ -34,6 +39,7 @@ const rules = z.object({
   projectId: z.string().nonempty().optional(),
   model: z.string().nonempty().optional(),
   memoryExcluded: z.boolean().optional(),
+  voiceInput: messageVoiceInputListSchema.optional(),
   research: z.object({
     answers: z.array(z.object({
       id: z.string().max(200),
@@ -198,6 +204,7 @@ export default defineEventHandler(async (event) => {
       parts: parts as (TextUIPart | FileUIPart)[],
       tools: body.data.tools,
       reasoning: body.data.reasoning,
+      voiceInput: normalizeMessageVoiceInput(providers, body.data.voiceInput),
     },
     publicId: userMessagePublicId,
   })

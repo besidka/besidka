@@ -8,7 +8,7 @@
       type="button"
       aria-label="Select model"
       data-testid="current-model-trigger"
-      class="btn btn-ghost btn-sm rounded-full [--size:calc(var(--size-field)_*_6)] transition-colors duration-200 max-xxs:max-w-40"
+      class="btn btn-ghost btn-sm rounded-full hitslop [--size:calc(var(--size-field)_*_6)] transition-colors duration-200 max-xxs:max-w-40"
       :class="{ 'btn-active': isOpen }"
       :aria-haspopup="isPopoverLayout ? 'listbox' : 'dialog'"
       :aria-expanded="isOpen"
@@ -50,6 +50,7 @@
             :is-open="isOpen"
             :selected-model-id="selectedModelId"
             :selected-gateway-id="selectedGatewayId"
+            voice-input
             @select="onSelect"
             @close="onClose"
           />
@@ -75,7 +76,7 @@
         >
           <div class="shrink-0 px-3 pt-2">
             <div class="w-9 h-1 mx-auto mb-2 rounded-full bg-base-300" />
-            <div class="flex items-center justify-between gap-2 px-1">
+            <div class="flex items-center justify-between gap-2 px-1 pb-0.5">
               <h2
                 :id="headingId"
                 class="text-base font-bold"
@@ -84,7 +85,7 @@
               </h2>
               <button
                 type="button"
-                class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy"
+                class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy hitslop"
                 aria-label="Close models"
                 data-testid="models-picker-close"
                 @click="closeAndRestoreFocus"
@@ -104,6 +105,7 @@
             :is-open="isOpen"
             :selected-model-id="selectedModelId"
             :selected-gateway-id="selectedGatewayId"
+            voice-input
             @select="onSelect"
             @close="onClose"
           />

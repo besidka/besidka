@@ -1,8 +1,16 @@
 import { and, desc, eq } from 'drizzle-orm'
-import type { ChatContextResponse } from '#shared/types/chat-context.d'
+import type {
+  ChatContextResponse,
+  ChatContextVoiceInput,
+} from '#shared/types/chat-context.d'
 import type { MessageUsage } from '#shared/types/message-usage.d'
+import type { MessageVoiceInput } from '#shared/types/voice-input.d'
 import { isPersistedMessageRole } from '#shared/utils/chat-message-role'
 import { CHAT_CONTEXT_MAX_MESSAGES } from '#shared/utils/chat-context'
+import {
+  sumMessageVoiceInputCost,
+  sumMessageVoiceInputSeconds,
+} from '#shared/utils/voice-input'
 import {
   getChatTotalCost,
   hydrateMessageUsage,
@@ -27,6 +35,7 @@ export interface ChatContextMessageRow {
   parts: unknown
   tools?: unknown
   usage: MessageUsage | null
+  voiceInput?: MessageVoiceInput[] | null
   createdAt: Date | null
 }
 
@@ -71,11 +80,34 @@ export function getContextCost(rows: readonly ChatContextMessageRow[]) {
         role: row.role,
         parts: row.parts,
         usage: row.usage,
+        voiceInput: row.voiceInput,
         createdAt: row.createdAt ?? undefined,
       })
     })
 
   return getChatTotalCost(messages) ?? null
+}
+
+export function getContextVoiceInput(
+  rows: readonly ChatContextMessageRow[],
+): ChatContextVoiceInput | null {
+  let amount = 0
+  let seconds = 0
+
+  for (const row of rows) {
+    if (row.role !== 'user' || !row.voiceInput?.length) {
+      continue
+    }
+
+    amount += sumMessageVoiceInputCost(row.voiceInput)
+    seconds += sumMessageVoiceInputSeconds(row.voiceInput)
+  }
+
+  if (seconds <= 0) {
+    return null
+  }
+
+  return { amount, seconds }
 }
 
 export interface ChatContextRowsResult {
@@ -102,7 +134,10 @@ export async function loadChatContextRows(
     tools: schema.messages.tools,
     ...(options.includeUsage === false
       ? {}
-      : { usage: schema.messages.usage }),
+      : {
+        usage: schema.messages.usage,
+        voiceInput: schema.messages.voiceInput,
+      }),
     createdAt: schema.messages.createdAt,
   })
     .from(schema.messages)
@@ -113,7 +148,11 @@ export async function loadChatContextRows(
 
   return {
     rows: rows.slice(0, CHAT_CONTEXT_MAX_MESSAGES).reverse().map((row) => {
-      return { ...row, usage: row.usage ?? null }
+      return {
+        ...row,
+        usage: row.usage ?? null,
+        voiceInput: row.voiceInput ?? null,
+      }
     }),
     truncated,
   }
@@ -216,6 +255,7 @@ export async function loadOwnedChatContext(
         }
         : { active: false },
       cost: getContextCost(rows),
+      voiceInput: getContextVoiceInput(rows),
       models: collectContextModels(rows),
     },
     ...context,

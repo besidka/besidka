@@ -144,6 +144,27 @@
                 </span>
               </div>
               <div
+                v-if="info.voiceCost !== undefined"
+                data-testid="message-menu-voice-input"
+                class="flex min-w-0 items-center justify-between gap-3 pl-2 text-xs"
+              >
+                <span
+                  class="flex shrink-0 items-center gap-1 font-normal text-base-content/50"
+                >
+                  <Icon
+                    name="lucide:mic"
+                    size="12"
+                  />
+                  Voice input
+                </span>
+                <span
+                  v-tooltip="voiceInputTitle"
+                  class="min-w-0 truncate font-normal text-base-content"
+                >
+                  {{ voiceInputValue }}
+                </span>
+              </div>
+              <div
                 v-if="info.costToMessage !== undefined"
                 data-testid="message-menu-cost-to-message"
                 class="flex min-w-0 items-center justify-between gap-3 pl-2 text-xs"
@@ -262,6 +283,7 @@ import {
   formatTokenCount,
 } from '#shared/utils/message-format'
 import { providerMeta } from '#shared/utils/provider-meta'
+import { formatVoiceInputDuration } from '#shared/utils/voice-input'
 
 const TOOL_LABELS: Record<ModelTool | 'deep_research', string> = {
   web_search: 'Web search',
@@ -383,9 +405,29 @@ const tokensLabel = computed<string>(() => {
     : 'Tokens (output)'
 })
 
+const voiceInputValue = computed<string>(() => {
+  if (props.info?.voiceCost === undefined) {
+    return ''
+  }
+
+  const cost = formatMessageCost(props.info.voiceCost, true)
+  const duration = formatVoiceInputDuration(props.info.voiceSeconds ?? 0)
+
+  return `${cost} (${duration})`
+})
+
+const voiceInputTitle = computed<string>(() => {
+  const models = props.info?.voiceModels ?? []
+
+  return models.length
+    ? `Dictated with ${models.join(', ')}`
+    : 'Dictated with voice input'
+})
+
 const hasCostInfo = computed<boolean>(() => {
   return (
     props.info?.cost !== undefined
+    || props.info?.voiceCost !== undefined
     || props.info?.costToMessage !== undefined
     || props.info?.chatTotalCost !== undefined
     || props.info?.searchCost !== undefined
@@ -399,6 +441,7 @@ const hasEstimatedCost = computed<boolean>(() => {
     || !!props.info?.costToMessageIsEstimated
     || !!props.info?.chatTotalCostIsEstimated
     || props.info?.searchCost !== undefined
+    || props.info?.voiceCost !== undefined
   )
 })
 

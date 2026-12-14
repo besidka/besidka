@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai'
 import type { MessageUsage } from '#shared/types/message-usage.d'
+import type { MessageVoiceInput } from '#shared/types/voice-input.d'
 import type { ModelTool } from '#shared/types/providers.d'
 import { persistedMessageRoles } from '#shared/utils/chat-message-role'
 import { sql } from 'drizzle-orm'
@@ -75,6 +76,7 @@ export const messages = snakeCase.table(
       .notNull()
       .default('off'),
     usage: text({ mode: 'json' }).$type<MessageUsage>(),
+    voiceInput: text({ mode: 'json' }).$type<MessageVoiceInput[]>(),
     publicId: text('public_id').unique().$defaultFn(() => ulid()),
   }, table => [
     uniqueIndex('uq_message_chat').on(table.id, table.chatId),

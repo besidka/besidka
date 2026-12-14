@@ -1396,6 +1396,57 @@ page `docs/help/google-data.md`.
 - **Not verified against the provider.** The OpenAI and Google sandbox network
   status.
 
+## 2026-12-14 Voice input (BES-23): decisions
+
+Engineer-drafted, not lawyer-reviewed. Research in the project files
+(`bes-23/research/03-legal.md`).
+
+- **Not Art. 9 biometric data.** A recording is personal data, but voice
+  becomes biometric data under Art. 9 only when it is processed to identify a
+  person (Art. 4(14), Recital 51, EDPB 02/2021). Besidka asks only for a
+  transcript: no speaker identification, voiceprints, diarization or
+  inference from the voice. Keep it that way; adding any of these needs a new
+  review.
+- **Basis.** Contract, Art. 6(1)(b), at the user's request each time. Special
+  categories the user says are covered by the existing chat consent
+  (Art. 9(2)(a), `2026-11-a`), because dictation is input for a chat sent to
+  the same providers. `CURRENT_CONSENT_VERSION` stays unchanged.
+- **Providers.** OpenAI and Google direct keys only. Not through gateways,
+  not for xAI, DeepSeek, Moonshot AI, Qwen or Anthropic. The Art. 49(1)(a)
+  transfer consent names messages, files, chat excerpts and memory, not
+  recordings, so Qwen needs a voice-specific transfer step first.
+- **Storage.** No recording is stored: each phrase lives in Worker memory for
+  one request. The usage record (seconds, phrases, characters, model,
+  estimated cost) is stored with the sent message.
+- **Logging.** The request line never holds audio, transcript, context or
+  language. The language goes to Axiom only as daily totals per language
+  and model, with no user, request or dictation id, and with the sums
+  rounded up (owner decision, 2026-12-14: language statistics in Axiom, no
+  user data). They are pseudonymous, not anonymous: on a quiet day the
+  request lines can tell whose dictation a total mostly shows, so the
+  Privacy Policy does not call them unlinkable. The first build
+  shipped one hour-rounded event per phrase; the review found it could be
+  joined back to the request line, so it became daily totals before release.
+- **Just-in-time notice.** The first use with each provider shows where the
+  recording goes, with a link to `/privacy-policy#voice-input`, and recording
+  starts only on its Start button. The acknowledgement is stored per
+  provider in `user_settings.voice_input`.
+- **Classification (WP260).** Privacy Policy: material (a new data
+  category). Terms of Use: minor (clarifications of the provider-terms,
+  output-accuracy and other-people's-data duties, and the transmission
+  license). Cookie Policy: minor (`chat_input_backup` wording only; no new
+  key).
+- **Notice `2026-12-voice-input` (owner approved, 2026-12-14).** The owner
+  approved the exact three-bullet text in chat and chose a banner only: an
+  in-app banner and a change-history entry, no email approval in
+  `/admin/legal`, `NUXT_LEGAL_NOTICE_SWEEP_ENABLED` stays off. `publishedAt`
+  and `sendFrom` are `2026-12-14T15:00:00Z`, `effectiveAt` is `2027-01-17`
+  (33 days), and `alreadyAvailable` is true because the `voice-input` flag is
+  released to everyone with the deploy. If the text deploys after
+  2026-12-16, all three dates move together so the real lead stays at least
+  30 days. The `privacy-policy` revision now names this notice.
+  `CURRENT_CONSENT_VERSION` is unchanged.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

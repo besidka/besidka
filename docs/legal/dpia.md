@@ -1552,6 +1552,33 @@ BES-299, 2026-11-29).
   data" serves until then); the Limited Use statement on the Google
   connection page.
 
+### 3.18 Voice input (dictation) -- built behind `voice-input` (`internal`)
+
+(a) **Purpose.** Turn the user's speech into text in the chat composer, on
+the user's request each time. (b) **Flow.** The browser records only after a
+tap on the mic or while Space is held; an AudioWorklet and a voice gate cut
+phrases at pauses; each phrase (16 kHz WAV) goes through the Worker, once, to
+the speech-to-text API of the user's own direct OpenAI or Google key, with the
+language setting and the text already dictated in the same recording as a
+hint; the text comes back into the message box and reaches the chat model
+only when the user sends it. (c) **Stored.** No audio anywhere (D1, KV, R2,
+browser storage, logs); the usage record (seconds, phrases, characters,
+model, estimated cost) with the sent message; the settings in
+`user_settings.voice_input`. (d) **Recipients.** OpenAI or Google as
+independent controllers under the user's own account; no gateway; no new
+recipient or country. (e) **Art. 9.** Not biometric processing: the voice is
+never used to identify a person (no voiceprint, speaker identification,
+diarization or inference). Special categories the user says are covered by the
+chat consent. (f) **Measures.** The consent gate on the route, direct
+providers only, memory-only audio, no identification, a 5-minute cap, a
+visible recording state, stop on silence and on a hidden page, no Web Speech
+API, logs with counts only and the language only in daily totals with no id
+(per-phrase KV records with random keys, no id, 4-day TTL; review B1 of
+2026-12-14 showed an hourly per-phrase event could be joined back to the
+request line). The totals are rounded up (phrases to 5, seconds to minutes,
+characters to 100) and treated as pseudonymous, not anonymous, like the
+feature exposure events of Art. 30 row 18. Detail: `docs/chats/voice-input.md`.
+
 ## 4. Necessity and proportionality
 
 **Purposes and bases.**
@@ -1813,6 +1840,10 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 111 | Text the user wrote in the skill editor, or a template, is trusted more than an import and is saved switched on, so a stolen session or a paste of someone else's text turns into standing instructions | Low | Medium | Class `authored` is set by the source (editor or template), never by the classifier, and an import never gets it; every skill passes the same findings highlights and the same TypeSafe AI checks the user switched on; the text goes only to the chat's provider (rows 2 and 3); the user can edit, switch off or delete it, and the breach runbook (2.9) disables a user's skills at once | built (`docs/skills.md` sections 3 and 10) | Low |
 | 112 | A command (`/name`) puts a skill's full text into the next message, so a renamed or newly enabled skill fires when the user types a familiar name | Low | Medium | A command is a user-set column, never frontmatter; over MCP `rename_skill` disables the skill and marks it "needs review" (threat K15), so it never fires until the user re-enables it; running a command is the same send to the same provider as activating a skill (no new recipient); the three built-in commands run without a model and are described in the Privacy Policy | built (`docs/skills.md` sections 5.5 and 5.6) | Low |
 | 113 | Text in a Drive file the user attached, often one another person shared with them, steers the model into writing code that reads other attached files or leaks them from the provider's sandbox, with Run code on in a chat that holds Google data (BES-519, owner decision 2026-11-30) | Medium | Medium | Run code is off until the user turns it on for a message, with the provider's confirmation; it is offered only while the Google content is files the user attached (not once a Google tool returned content, so no mail, search result or calendar text feeds it; listing or reading a Drive file the user picked in Besidka, in this chat or another, does not count; a Besidka read of a file or artifact marked as made from Google content turns Run code off for the later steps of that send, but not on direct Anthropic and not into a new tool round); only the Drive files attached to that message go, and only to the sandbox of Anthropic, OpenAI or Google, which must pass the Google allow-list (Gemini only on the confirmed key), under the user's own key, never a gateway; Anthropic's sandbox is offline by the provider's statement (docs read 2026-11-30); Besidka never turns sandbox network on where it can choose and never sets an OpenAI `network_policy` (a test); OpenAI and Gemini sandbox network is not stated by the provider **[U]**; the code's output files get the Google-derived mark (no public link, no project knowledge, hidden from connected apps, share opt-in) and the chat stays flagged (memory, web search, connector egress and Besidka writes as before); the user chooses to turn Run code on and can see the code | built (BES-519) | Medium until the OpenAI and Gemini sandbox network status is known; a stored-result check can miss Google tool content that left no stored part (a reply cut off before it was saved); deleting or regenerating the message that holds such a result turns Run code back on, and a file marked as made from Google content that the user brings in from another chat does not count |
+| 114 | A recording picks up bystanders' voices and words, including their special-category data, and sends them to a provider without their knowledge | Medium | Medium | Recording only on a tap or a held key, visible recording state, 5-minute cap, stop on 20 s of silence and on a hidden page, no wake word, no storage by Besidka, the Terms duty and the Privacy Policy paragraph | built | Medium (cannot be filtered) |
+| 115 | Voice is processed for identification or inference (speaker ID, diarization, emotion or health), which would be Art. 9 biometric processing without a basis | Low | High | Transcription endpoints only, no speaker references or diarization, transcribe-only requests, review rule in `docs/legal.md` | built | Low |
+| 116 | The provider keeps or reviews the recording (a free Gemini key outside the EEA, Switzerland and the UK) | Medium | Medium | Per-provider text in the Privacy Policy; Automatic picks OpenAI first (no abuse-monitoring copy for transcription); inline audio only for Gemini | built | Medium, outside Besidka's control |
+| 117 | Audio or transcripts leak through Besidka (logged, cached, retried from storage, or sent to Google by the browser's Web Speech API) | Low | High | Audio in Worker memory only; no body logging; no KV, R2 or IndexedDB copy; failed phrases kept in page memory only; no Web Speech API; logs hold counts; the language event has no id | built | Low |
 
 ## 6. Residual risks
 
@@ -2188,6 +2219,10 @@ beta on the same account, treat row 54 as high and review this DPIA first.
     after text other people wrote, with no prompt and no injection screening
     (risks 102 and 105). Accepted by the owner on 2026-11-28; disclosed in
     the Privacy Policy, the Terms and the warning line.
+44. **Voice input and other people.** No consent of the user covers
+    bystanders a recording picks up (risk 114). Art. 14(5)(b) and the
+    household reading as for connector results and Google content (items 39
+    and 43). Accepted and disclosed in the Privacy Policy and the Terms.
 
 ## 7. Consultation
 

@@ -61,6 +61,7 @@ const COST = {
   lastMessageAt: '2026-11-20T10:01:00.000Z',
   models: [],
   searches: [],
+  voiceInputs: [],
   total: { amount: 0.5, isEstimated: false },
 }
 
