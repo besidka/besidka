@@ -4,7 +4,9 @@ import type {
   MessageUsage,
   SearchBillingUnit,
 } from '#shared/types/message-usage.d'
+import type { MessageVoiceInput } from '#shared/types/voice-input.d'
 import { CHAT_CONTEXT_MAX_MESSAGES } from '#shared/utils/chat-context'
+import { formatVoiceInputDuration } from '#shared/utils/voice-input'
 import { isPersistedMessageRole } from '#shared/utils/chat-message-role'
 import {
   formatMessageCost,
@@ -53,6 +55,15 @@ export interface ChatCostSearch {
   cost: number
 }
 
+export interface ChatCostVoiceInput {
+  model: string
+  provider: string
+  seconds: number
+  requests: number
+  characters: number
+  cost: number
+}
+
 export interface ChatCost {
   slug: string
   messages: number
@@ -61,13 +72,49 @@ export interface ChatCost {
   lastMessageAt: string | null
   models: ChatCostModel[]
   searches: ChatCostSearch[]
+  voiceInputs: ChatCostVoiceInput[]
   total: DisplayCost | null
 }
 
 interface CostRow {
   role: string
   usage: MessageUsage | null
+  voiceInput?: MessageVoiceInput[] | null
   createdAt: Date | null
+}
+
+function summarizeVoiceInputs(
+  rows: readonly CostRow[],
+): ChatCostVoiceInput[] {
+  const entries = new Map<string, ChatCostVoiceInput>()
+
+  for (const row of rows) {
+    if (row.role !== 'user' || !row.voiceInput?.length) {
+      continue
+    }
+
+    for (const voiceInput of row.voiceInput) {
+      const key = `${voiceInput.provider}\u0000${voiceInput.model}`
+      const entry = entries.get(key) ?? {
+        model: voiceInput.model,
+        provider: voiceInput.provider,
+        seconds: 0,
+        requests: 0,
+        characters: 0,
+        cost: 0,
+      }
+
+      entry.seconds += voiceInput.seconds
+      entry.requests += voiceInput.requests
+      entry.characters += voiceInput.characters
+      entry.cost += voiceInput.cost ?? 0
+      entries.set(key, entry)
+    }
+  }
+
+  return [...entries.values()].sort((left, right) => {
+    return right.cost - left.cost || left.model.localeCompare(right.model)
+  })
 }
 
 function emptyModel(usage: MessageUsage): ChatCostModel {
@@ -133,6 +180,7 @@ export function summarizeChatCost(
       role: row.role,
       parts: [],
       usage: row.usage,
+      voiceInput: row.voiceInput,
       createdAt: row.createdAt ?? undefined,
     })
   })
@@ -211,6 +259,7 @@ export function summarizeChatCost(
     searches: [...searches.values()].sort((left, right) => {
       return left.provider.localeCompare(right.provider)
     }),
+    voiceInputs: summarizeVoiceInputs(persisted),
     total: getChatTotalCost(messages) ?? null,
   }
 }
@@ -241,6 +290,7 @@ export async function getChatCost(
   const rows = await db.select({
     role: schema.messages.role,
     usage: schema.messages.usage,
+    voiceInput: schema.messages.voiceInput,
     createdAt: schema.messages.createdAt,
   })
     .from(schema.messages)
@@ -252,7 +302,11 @@ export async function getChatCost(
   return summarizeChatCost(
     chat.slug,
     rows.slice(0, CHAT_CONTEXT_MAX_MESSAGES).reverse().map((row) => {
-      return { ...row, usage: row.usage ?? null }
+      return {
+        ...row,
+        usage: row.usage ?? null,
+        voiceInput: row.voiceInput ?? null,
+      }
     }),
     truncated,
   )
@@ -358,6 +412,29 @@ export function formatChatCostReport(cost: ChatCost): string {
       formatSearchGroundingUnits(search.units, search.billingUnit ?? undefined)
       || 'Searches',
       formatMessageCost(search.cost, true),
+      2,
+    ))
+  }
+
+  for (const voiceInput of cost.voiceInputs) {
+    lines.push(
+      '',
+      fitReportLine(`Voice input, ${voiceInput.model}`),
+      fitReportLine(`  via ${voiceInput.provider}`),
+    )
+    lines.push(reportRow(
+      'Audio',
+      formatVoiceInputDuration(voiceInput.seconds),
+      2,
+    ))
+    lines.push(reportRow(
+      'Phrases',
+      formatReportCount(voiceInput.requests),
+      2,
+    ))
+    lines.push(reportRow(
+      'Cost',
+      formatMessageCost(voiceInput.cost, true),
       2,
     ))
   }

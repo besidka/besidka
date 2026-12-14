@@ -152,6 +152,7 @@ import {
   toolApprovalContinuationBodySchema,
   toolRoundContinuationBodySchema,
 } from '~~/server/utils/chats/request-schema'
+import { messageVoiceInputListSchema } from '#shared/utils/voice-input'
 import type {
   ToolApprovalContinuationBody,
   ToolRoundContinuationBody,
@@ -668,6 +669,7 @@ const chatSendBodySchema = z.object({
   stoppedRunId: z.uuid().optional(),
   timeZone: requestTimeZoneSchema,
   messages: z.array(incomingUserMessageSchema).length(1),
+  voiceInput: messageVoiceInputListSchema.optional(),
 })
 
 type ChatSendBody = z.infer<typeof chatSendBodySchema>
@@ -1628,6 +1630,7 @@ export default defineEventHandler(async (event) => {
       },
       tools: requestedTools,
       reasoning: reasoningLevel,
+      voiceInput: 'voiceInput' in body.data ? body.data.voiceInput : undefined,
     })
   }
 

@@ -11,6 +11,11 @@ import type {
   SearchProvider,
 } from '#shared/types/message-usage.d'
 import type { ModelTool } from '#shared/types/providers.d'
+import type { MessageVoiceInput } from '#shared/types/voice-input.d'
+import {
+  sumMessageVoiceInputCost,
+  sumMessageVoiceInputSeconds,
+} from '#shared/utils/voice-input'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { ProviderMeta } from '#shared/utils/provider-meta'
 
@@ -35,6 +40,9 @@ export type MessageMenuInfo = {
   searchUnits?: number
   searchBillingUnit?: SearchBillingUnit
   searchProvider?: SearchProvider
+  voiceCost?: number
+  voiceSeconds?: number
+  voiceModels?: string[]
 }
 
 export type DisplayCost = {
@@ -91,6 +99,7 @@ export function getMessageMetadata(
   return {
     usage: metadata.usage,
     createdAt: metadata.createdAt ?? message.createdAt,
+    voiceInput: metadata.voiceInput,
   }
 }
 
@@ -107,6 +116,7 @@ export function hydrateMessageUsage<
   T extends {
     usage?: MessageUsage | null
     createdAt?: string | number | Date | null
+    voiceInput?: MessageVoiceInput[] | null
   },
 >(message: T): T & { metadata: ChatMessageMetadata } {
   return {
@@ -114,6 +124,9 @@ export function hydrateMessageUsage<
     metadata: {
       usage: message.usage ?? undefined,
       createdAt: message.createdAt ?? undefined,
+      ...(message.voiceInput?.length
+        ? { voiceInput: message.voiceInput }
+        : {}),
     },
   }
 }
@@ -416,6 +429,33 @@ export function getPerMessageSearchCost(
   return { amount: searchCost, isEstimated: true }
 }
 
+/**
+ * The voice input cost stored on a user message: what dictating that
+ * message cost on the user's speech-to-text key. Always an estimate (priced
+ * from the curated catalog), and independent of the token split.
+ */
+export function getPerMessageVoiceCost(
+  messages: MenuMessage[],
+  messageIndex: number,
+): DisplayCost | undefined {
+  const message = messages[messageIndex]
+
+  if (message?.role !== 'user') {
+    return undefined
+  }
+
+  const voiceInput = getMessageMetadata(message).voiceInput
+
+  if (!voiceInput?.length) {
+    return undefined
+  }
+
+  return {
+    amount: sumMessageVoiceInputCost(voiceInput),
+    isEstimated: true,
+  }
+}
+
 // searchCost is independent of the token split (see getPerMessageSearchCost),
 // so it is accumulated separately from getPerMessageCost rather than being
 // gated by the same continue that skips messages with no token cost.
@@ -430,6 +470,13 @@ function sumMessageCosts(
   for (let index = 0; index <= endIndex; index += 1) {
     const cost = getPerMessageCost(messages, index)
     const searchCost = getPerMessageSearchCost(messages, index)
+    const voiceCost = getPerMessageVoiceCost(messages, index)
+
+    if (voiceCost !== undefined) {
+      hasCost = true
+      total += voiceCost.amount
+      isEstimated = true
+    }
 
     if (cost !== undefined) {
       hasCost = true
@@ -510,10 +557,20 @@ export function resolveMessageMenuInfo(
   }
 
   const followingUsage = getFollowingAssistantUsage(messages, messageIndex)
+  const voiceCost = getPerMessageVoiceCost(messages, messageIndex)
 
   return {
     role: 'user',
     createdAt: metadata.createdAt,
+    ...(voiceCost
+      ? {
+        voiceCost: voiceCost.amount,
+        voiceSeconds: sumMessageVoiceInputSeconds(metadata.voiceInput),
+        voiceModels: (metadata.voiceInput ?? []).map((entry) => {
+          return entry.model
+        }),
+      }
+      : {}),
     tokens: resolveDisplayTokens(followingUsage, followingUsage?.inputTokens),
     cost: cost?.amount,
     costIsEstimated: cost?.isEstimated || undefined,

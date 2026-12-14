@@ -7,6 +7,7 @@ import type {
   ModelTool,
   Provider,
 } from '../shared/types/providers.d'
+import type { TranscriptionModel } from '../shared/types/voice-input.d'
 
 export interface CuratedModelPrice {
   tokens: number
@@ -75,7 +76,21 @@ export interface CuratedProvider {
    */
   impliedInputModalities?: Record<string, string[]>
   models: CuratedModel[]
+  /**
+   * Speech-to-text models for voice input. Fully hand-curated: models.dev has
+   * no usable data for them, so `scripts/fetch-models-metadata.mjs` never
+   * reads this list and no chat-model consumer ever sees it.
+   */
+  transcriptionModels?: CuratedTranscriptionModel[]
 }
+
+export type CuratedTranscriptionModel = Omit<TranscriptionModel, 'priceTier'>
+
+const tierCeilingsPerMinute: [number, ModelPriceTier][] = [
+  [0.005, '$'],
+  [0.012, '$$'],
+  [0.03, '$$$'],
+]
 
 export interface ModelSnapshotEntry {
   name: string
@@ -430,5 +445,30 @@ export function mergeProvider(
         ? adjustInputModalities(merged, curated)
         : merged
     }),
+    ...(curated.transcriptionModels?.length
+      ? {
+        transcriptionModels: curated.transcriptionModels.map((model) => {
+          return toTranscriptionModel(model)
+        }),
+      }
+      : {}),
+  }
+}
+
+export function resolveTranscriptionPerMinute(
+  price: TranscriptionModel['price'],
+): number {
+  return price.unit === 'minute' ? price.perMinute : price.estimatedPerMinute
+}
+
+function toTranscriptionModel(
+  curated: CuratedTranscriptionModel,
+): TranscriptionModel {
+  return {
+    ...curated,
+    priceTier: resolveTier(
+      resolveTranscriptionPerMinute(curated.price),
+      tierCeilingsPerMinute,
+    ),
   }
 }

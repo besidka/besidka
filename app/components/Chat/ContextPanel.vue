@@ -72,6 +72,18 @@
             ) }}
           </span>
           <span
+            v-if="data.chat.voiceInput"
+            v-tooltip="voiceInputTitle"
+            class="badge badge-soft badge-sm gap-1"
+            data-testid="chat-context-voice-cost"
+          >
+            <Icon
+              name="lucide:mic"
+              size="12"
+            />
+            {{ formatMessageCost(data.chat.voiceInput.amount, true) }}
+          </span>
+          <span
             v-if="isShared"
             class="badge badge-soft badge-success badge-sm gap-1"
             data-testid="chat-context-shared"
@@ -381,6 +393,7 @@ import type {
   ChatContextItem,
 } from '#shared/types/chat-context.d'
 import { CHAT_CONTEXT_MAX_MESSAGES } from '#shared/utils/chat-context'
+import { formatVoiceInputDuration } from '#shared/utils/voice-input'
 import { isArtifactKind } from '#shared/utils/artifacts'
 import { isDocumentFormat } from '#shared/utils/documents'
 import { readGoogleFileToolCallId } from '#shared/utils/google-created-file'
@@ -447,6 +460,13 @@ const maxMessagesLabel = CHAT_CONTEXT_MAX_MESSAGES.toLocaleString('en-US')
 
 const project = computed<ChatContextChat['project']>(() => {
   return data.value?.kind === 'owned' ? data.value.chat.project : null
+})
+
+const voiceInputTitle = computed<string>(() => {
+  const seconds = data.value?.chat.voiceInput?.seconds ?? 0
+
+  return `Voice input, ${formatVoiceInputDuration(seconds)} of audio. `
+    + 'Included in the chat total, estimated'
 })
 
 const costTitle = computed<string>(() => {

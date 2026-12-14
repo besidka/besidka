@@ -573,4 +573,27 @@ export default {
       },
     },
   ],
+  transcriptionModels: [
+    {
+      id: 'gpt-transcribe',
+      name: 'GPT Transcribe',
+      default: true,
+      description: 'OpenAI speech-to-text for dictation. Detects the language, '
+        + 'handles mixed languages and punctuates as you speak.',
+      releaseDate: '2026-08-05',
+      price: {
+        unit: 'minute',
+        perMinute: 0.0045,
+        display: '$0.0045 / minute',
+      },
+      languages: {
+        coverage: 'broad',
+        autoDetect: true,
+        hint: 'multiple',
+      },
+      returnsLanguage: true,
+      priceSource: 'https://developers.openai.com/api/docs/models/gpt-transcribe',
+      priceCheckedAt: '2026-12-14',
+    },
+  ],
 } satisfies CuratedProvider

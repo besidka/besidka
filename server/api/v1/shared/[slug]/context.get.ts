@@ -16,6 +16,7 @@ import { isFeatureGloballyEnabledForEvent } from '~~/server/utils/features/globa
 import {
   collectContextModels,
   getContextCost,
+  getContextVoiceInput,
   loadChatContextRows,
   toChatContextMessages,
 } from '~~/server/utils/chats/context/load-chat-context'
@@ -92,6 +93,7 @@ export default defineEventHandler(async (event) => {
       slug: params.data.slug,
       title: chat.title ?? '',
       cost: share.showMetadata ? getContextCost(rows) : null,
+      voiceInput: share.showMetadata ? getContextVoiceInput(rows) : null,
       models: share.showMetadata ? collectContextModels(rows) : [],
       allowBranch: share.allowBranch === true,
     },

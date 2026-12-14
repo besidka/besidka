@@ -1,6 +1,7 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
+import type { VoiceInputSettings } from '#shared/types/voice-input.d'
 import type {
   ImageUploadFormat,
   ImageUploadMaxWidth,
@@ -35,6 +36,7 @@ export interface UserSettingsFieldUpdates {
   projectMemoryGateway?: GatewayId | null
   typesafeRoles?: JevRoleSettings | null
   dismissedLegalNoticeIds?: string[]
+  voiceInput?: VoiceInputSettings
 }
 
 export function toPublicSettingsFields(

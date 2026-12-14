@@ -64,6 +64,15 @@ export interface ChatContextCost {
   isEstimated: boolean
 }
 
+/**
+ * What dictating into this chat cost: the voice input entries on its user
+ * messages, already included in `cost`. Shown as its own badge with a mic.
+ */
+export interface ChatContextVoiceInput {
+  amount: number
+  seconds: number
+}
+
 export interface ChatContextChat {
   id: string
   slug: string
@@ -73,6 +82,7 @@ export interface ChatContextChat {
   memoryExcluded: boolean
   share: ChatContextShare | null
   cost: ChatContextCost | null
+  voiceInput: ChatContextVoiceInput | null
   models: string[]
 }
 
@@ -97,6 +107,7 @@ export interface SharedChatContextResponse {
     slug: string
     title: string
     cost: ChatContextCost | null
+    voiceInput: ChatContextVoiceInput | null
     models: string[]
     allowBranch: boolean
   }

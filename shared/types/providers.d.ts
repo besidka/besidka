@@ -1,5 +1,6 @@
 import type { ReasoningCapability } from './reasoning.d'
 import type { ModelResearchConfig } from './research.d'
+import type { TranscriptionModel } from './voice-input.d'
 
 export type SupportedProviderId
   = 'openai'
@@ -60,6 +61,7 @@ export interface Provider {
   id: string
   name: string
   models: Model[]
+  transcriptionModels?: TranscriptionModel[]
 }
 
 export type Providers = Provider[]
