@@ -18,26 +18,41 @@
         :id="`${groupId}-model`"
         class="select select-sm w-full pointer-coarse:min-h-11"
         data-testid="voice-input-settings-model"
-        :value="voiceInput.model ?? ''"
-        :disabled="disabled"
+        :value="selectedModelId ?? ''"
+        :disabled="disabled || !hasVoiceKey"
         @change="onModelChange"
       >
-        <option value="">
+        <option
+          v-if="canChooseAutomatic || !hasVoiceKey"
+          value=""
+        >
           Automatic
         </option>
         <option
           v-for="entry in modelEntries"
           :key="entry.model.id"
           :value="entry.model.id"
+          :disabled="!isProviderKeyed(entry.provider)"
         >
-          {{ entry.model.name }}
+          {{ entry.model.name }}{{
+            isProviderKeyed(entry.provider) ? '' : ' (key required)'
+          }}
         </option>
       </select>
       <p
         :class="descriptionClass"
         data-testid="voice-input-settings-model-description"
       >
-        <template v-if="selectedEntry">
+        <template v-if="isKeysLoaded && !hasVoiceKey">
+          Add an OpenAI or Google key on
+          <NuxtLink
+            to="/profile/keys"
+            class="link"
+            data-testid="voice-input-settings-add-key"
+          >API Keys</NuxtLink>
+          to use voice input.
+        </template>
+        <template v-else-if="selectedEntry">
           {{ selectedEntry.providerName }} ·
           {{ selectedEntry.model.price.display }}. Used only for dictation,
           on your own key.
@@ -144,18 +159,25 @@ const descriptionClass = computed<string>(() => {
 const groupId = useId()
 const { isDesktop } = useDevice()
 const { voiceInput, setVoiceInput } = useUserSetting()
+const {
+  isKeysLoaded,
+  hasVoiceKey,
+  canChooseAutomatic,
+  isProviderKeyed,
+  selectedModelId,
+} = useVoiceInputKeys()
 const languageOptions = getVoiceInputLanguageOptions()
 
 const modelEntries = computed<TranscriptionModelEntry[]>(() => {
   return listTranscriptionModels(getProviders().providers).filter((entry) => {
     return entry.model.status !== 'deprecated'
-      || entry.model.id === voiceInput.value.model
+      || entry.model.id === selectedModelId.value
   })
 })
 
 const selectedEntry = computed<TranscriptionModelEntry | null>(() => {
   return modelEntries.value.find((entry) => {
-    return entry.model.id === voiceInput.value.model
+    return entry.model.id === selectedModelId.value
   }) ?? null
 })
 
