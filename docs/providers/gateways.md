@@ -578,6 +578,19 @@ difference from direct-provider generation worth knowing about before
 debugging a report that a gateway image "looks different" right after it's
 generated.
 
+## Gateway speech-to-text (voice input, BES-608)
+
+All three gateways carry voice models for dictation, used only when the user
+picks one under that gateway (Automatic never routes voice through a
+gateway). The catalog is curated in
+`shared/utils/voice-input-gateway-models.ts`, not fetched, and the calls live
+in `server/utils/voice-input/transcribe.ts` (Vercel through the AI SDK
+`gateway.transcription()`) and `gateway-transcribe.ts` (OpenRouter and
+Cloudflare over REST, on the user's own credentials; Cloudflare never through
+Besidka's `AI` binding). The request shapes, error codes and the transfer
+consent for `qwen/` models are in `docs/chats/voice-input.md`, "Routes and
+models".
+
 ## Max output tokens capping
 
 `streamText()`'s top-level `maxOutputTokens` option was historically never
