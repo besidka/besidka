@@ -1140,6 +1140,7 @@ describe('chats new page with a real ChatInput and a gateway image-only '
       hasKeyForProvider: (providerId: string) => {
         return ['brave', 'exa', 'vercel'].includes(providerId)
       },
+      savedKeyProviderIds: computed(() => ['brave', 'exa', 'vercel']),
       hasAnyKey: computed(() => true),
       refresh: vi.fn(),
     })
