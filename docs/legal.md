@@ -1475,9 +1475,10 @@ Engineer-drafted, not lawyer-reviewed.
   key withdraws both. The route answers 403 `TRANSFER_CONSENT_REQUIRED` with
   `purpose: 'voice'`, and the client asks before the microphone opens.
 - **Privacy Policy text.** The owner approved the exact text on 2026-12-14
-  (project file `bes-23/privacy-608-draft.md`). Whether a banner or an entry
-  in `LEGAL_NOTICES` goes with it is the owner's decision, asked separately;
-  no notice is added here. `CURRENT_CONSENT_VERSION` is unchanged.
+  (project file `bes-23/privacy-608-draft.md`). Owner decision, 2026-12-14:
+  no banner and no `LEGAL_NOTICES` entry; only the "Last updated" date
+  changes, and a user who picks DeepSeek or Qwen sees the voice consent
+  before the first recording. `CURRENT_CONSENT_VERSION` is unchanged.
 - **Records.** Art. 30 row 4a and DPIA section 3.18 and risk 121.
 
 ## Not legal advice
