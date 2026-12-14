@@ -13,65 +13,65 @@ The model picker lists Claude models, then opens the OpenRouter gateway.
 A chat on a desktop, then on a phone. The phone switches from the light theme to the dark theme.
 
 4
-00:00:10.000 --> 00:00:15.000
-The mic button in an empty message box starts dictation. While it listens, a waveform shows the voice and each phrase appears as text, ready to send.
+00:00:10.000 --> 00:00:20.000
+In the model picker, the Voice chip opens the voice models, and GPT Transcribe is chosen. Then the mic button in an empty message box starts dictation. While it listens, a waveform shows the voice and each phrase appears as text, ready to send.
 
 5
-00:00:15.000 --> 00:00:18.400
+00:00:20.000 --> 00:00:23.400
 Web search set to Brave, then the price list per 1,000 searches.
 
 6
-00:00:18.400 --> 00:00:21.000
+00:00:23.400 --> 00:00:26.000
 A message menu shows its model, provider, tokens and cost, including the Brave search.
 
 7
-00:00:21.000 --> 00:00:23.000
+00:00:26.000 --> 00:00:28.000
 An illustration generated right in the chat.
 
 8
-00:00:23.000 --> 00:00:26.000
+00:00:28.000 --> 00:00:31.000
 The file manager lists uploaded files, AI-generated files, projects and Google Drive.
 
 9
-00:00:26.000 --> 00:00:29.000
+00:00:31.000 --> 00:00:34.000
 A project page lists the memory entries Besidka keeps for it.
 
 10
-00:00:29.000 --> 00:00:32.000
+00:00:34.000 --> 00:00:37.000
 An answer with highlighted code, then a rendered sequence diagram.
 
 11
-00:00:32.000 --> 00:00:35.000
+00:00:37.000 --> 00:00:40.000
 Reasoning steps expand, and the reasoning effort is set to High.
 
 12
-00:00:35.000 --> 00:00:38.000
+00:00:40.000 --> 00:00:43.000
 Deep research shows each search and source it used.
 
 13
-00:00:38.000 --> 00:00:42.000
+00:00:43.000 --> 00:00:47.000
 A quiz built as an artifact opens in a side panel next to the chat.
 
 14
-00:00:42.000 --> 00:00:46.000
+00:00:47.000 --> 00:00:51.000
 A Word document appears as a card with Preview, Download and Save to Google Drive, then previews in the side panel.
 
 15
-00:00:46.000 --> 00:00:50.000
+00:00:51.000 --> 00:00:55.000
 Python runs in the provider's sandbox. The step shows the code and its output, and the chart is saved as a file.
 
 16
-00:00:50.000 --> 00:00:56.000
+00:00:55.000 --> 00:01:01.000
 An MCP server's tools are listed as read-only or changes data. A write asks for approval with Allow once, Allow in this chat, Always allow and Deny.
 
 17
-00:00:56.000 --> 00:01:02.000
+00:01:01.000 --> 00:01:07.000
 A Google Drive file in a chat, a Gmail draft waiting for approval that Besidka cannot send, and a calendar event waiting for approval.
 
 18
-00:01:02.000 --> 00:01:08.000
+00:01:07.000 --> 00:01:13.000
 A skill with a slash command, picked from the slash menu, then shown as an activated skill step.
 
 19
-00:01:08.000 --> 00:01:11.500
+00:01:13.000 --> 00:01:16.500
 Besidka. Open source. No subscription. Pay providers directly. besidka.com
