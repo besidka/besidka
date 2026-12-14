@@ -43,15 +43,25 @@ const clearFallbackReport = vi.fn()
 const isStandalone = ref<boolean>(false)
 const urlCopied = ref<boolean>(false)
 const copyUrl = vi.fn()
+const feedbackActive = ref<boolean>(false)
+const openFeedback = vi.fn()
 
 mockNuxtImport('useFeature', () => {
-  return () => computed(() => {
+  return (key: string) => computed(() => {
+    const active = key === 'feedback'
+      ? feedbackActive.value
+      : artifactsActive.value
+
     return {
-      enabled: artifactsActive.value,
-      active: artifactsActive.value,
+      enabled: active,
+      active,
       variant: null,
     }
   })
+})
+
+mockNuxtImport('useFeedbackModal', () => {
+  return () => ({ open: openFeedback })
 })
 
 mockNuxtImport('useChatRoute', () => {
@@ -575,6 +585,32 @@ describe('Chat/ContextPanel', () => {
 
       expect(wrapper.get(testId('chat-context-pin'))
         .attributes('disabled')).toBeDefined()
+    })
+
+    it('offers Send feedback with a touch area when the flag is on',
+      async () => {
+        data.value = ownedData()
+        feedbackActive.value = true
+
+        const wrapper = await mountPanel()
+        const button = wrapper.get(testId('chat-context-feedback'))
+
+        expect(button.text()).toContain('Send feedback')
+        expect(button.classes()).toContain('hitslop')
+
+        await button.trigger('click')
+
+        expect(openFeedback).toHaveBeenCalledWith({ channel: 'chat-panel' })
+        feedbackActive.value = false
+      })
+
+    it('hides Send feedback while the flag is closed', async () => {
+      data.value = ownedData()
+
+      const wrapper = await mountPanel()
+
+      expect(wrapper.find(testId('chat-context-feedback')).exists())
+        .toBe(false)
     })
 
     it('copies the debug info of the owned chat on click', async () => {

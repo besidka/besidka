@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   toggleThemeMock: vi.fn(),
   setSidebarPinnedMock: vi.fn(),
   expandCookieSettingsMock: vi.fn(),
+  openFeedbackMock: vi.fn(),
 }))
 
 const showPinToggle = ref<boolean>(false)
@@ -29,6 +30,7 @@ const documentsActive = ref<boolean>(false)
 const skillsActive = ref<boolean>(false)
 const besidkaToolsActive = ref<boolean>(false)
 const connectorsActive = ref<boolean>(false)
+const feedbackActive = ref<boolean>(false)
 const currentPreference = ref<ThemePreference>('light')
 const mockRoute = reactive<{ name: string | undefined, path: string }>({
   name: 'chats-new',
@@ -57,7 +59,9 @@ mockNuxtImport('useFeature', () => {
           ? besidkaToolsActive.value
           : key === 'connectors'
             ? connectorsActive.value
-            : artifactsActive.value
+            : key === 'feedback'
+              ? feedbackActive.value
+              : artifactsActive.value
 
     return { enabled: active, active, variant: null }
   })
@@ -84,6 +88,10 @@ mockNuxtImport('useUserSetting', () => {
 
 mockNuxtImport('useCookieConsentUi', () => {
   return () => ({ expand: mocks.expandCookieSettingsMock })
+})
+
+mockNuxtImport('useFeedbackModal', () => {
+  return () => ({ open: mocks.openFeedbackMock })
 })
 
 mockNuxtImport('useThemeToggle', () => {
@@ -138,6 +146,8 @@ describe('Search/Modal.client', () => {
     artifactsActive.value = false
     documentsActive.value = false
     skillsActive.value = false
+    feedbackActive.value = false
+    mocks.openFeedbackMock.mockReset()
     besidkaToolsActive.value = false
     connectorsActive.value = false
     currentPreference.value = 'light'
@@ -653,6 +663,40 @@ describe('Search/Modal.client', () => {
     await wrapper.find('#search-option-pin-sidebar').trigger('click')
 
     expect(mocks.setSidebarPinnedMock).toHaveBeenCalledWith(false)
+  })
+
+  it('offers Send feedback just before Cookie settings with the flag', async () => {
+    feedbackActive.value = true
+
+    const wrapper = await mountModal()
+
+    useSearchModal().isModalOpen.value = true
+    await nextTick()
+
+    const ids = wrapper.findAll('[role="option"]').map((option) => {
+      return option.attributes('id')
+    })
+
+    expect(ids.slice(-2)).toEqual([
+      'search-option-feedback',
+      'search-option-cookies',
+    ])
+
+    await wrapper.find('#search-option-feedback').trigger('click')
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve)
+    })
+
+    expect(mocks.openFeedbackMock).toHaveBeenCalledWith({ channel: 'search' })
+  })
+
+  it('leaves Send feedback out without the flag or when signed out', async () => {
+    const wrapper = await mountModal()
+
+    useSearchModal().isModalOpen.value = true
+    await nextTick()
+
+    expect(wrapper.find('#search-option-feedback').exists()).toBe(false)
   })
 
   it('opens the cookie settings and closes the modal', async () => {

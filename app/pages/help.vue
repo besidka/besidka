@@ -34,6 +34,14 @@
             {{ section.title }}
           </a>
         </li>
+        <li v-if="canSendFeedback">
+          <a
+            href="#feedback"
+            class="link link-hover inline-flex min-h-6 items-center"
+          >
+            Feedback
+          </a>
+        </li>
         <li>
           <a
             href="#more-help"
@@ -73,6 +81,37 @@
         Updated
         <time :datetime="section.updatedAt">{{ section.updatedLabel }}</time>
       </p>
+    </section>
+
+    <section
+      v-if="canSendFeedback"
+      id="feedback"
+      aria-labelledby="feedback-title"
+      class="scroll-mt-24 flex flex-col gap-3"
+      data-testid="help-feedback"
+    >
+      <header class="flex flex-col gap-1">
+        <h2
+          id="feedback-title"
+          class="text-2xl font-black text-base-content"
+        >
+          Send feedback
+        </h2>
+        <p class="text-sm opacity-70">
+          Tell me what works, what breaks and what you miss. Screenshots help.
+        </p>
+      </header>
+      <div class="rounded-box bg-base-200/60 border border-base-300 p-4">
+        <ClientOnly>
+          <FeedbackForm
+            variant="page"
+            channel="help"
+          />
+          <template #fallback>
+            <div class="skeleton skeleton--default h-64 w-full" />
+          </template>
+        </ClientOnly>
+      </div>
     </section>
 
     <section
@@ -133,6 +172,12 @@ definePageMeta({
 })
 
 const { onAnchorClick } = useHashAnchorScroll()
+const { loggedIn } = useAuth()
+const feedbackFeature = useFeature('feedback')
+
+const canSendFeedback = computed<boolean>(() => {
+  return loggedIn.value && feedbackFeature.value.enabled
+})
 
 const { data: documents } = await useAsyncData('help-sections', () => {
   return queryCollection('help').order('order', 'ASC').all()

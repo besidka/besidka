@@ -97,12 +97,12 @@
         </div>
         <div
           v-if="hasActions"
-          class="flex flex-wrap gap-2"
+          class="flex flex-wrap gap-x-2 gap-y-4"
         >
           <button
             v-if="data.kind === 'owned' || canBranchShared"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             :disabled="isBranching"
             data-testid="chat-context-branch"
             @click="onBranch"
@@ -116,7 +116,7 @@
           <button
             v-if="data.kind === 'owned'"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             data-testid="chat-context-share"
             @click="onShare"
           >
@@ -129,7 +129,7 @@
           <button
             v-if="data.kind === 'owned'"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             :disabled="pinSavingSlug === routeSlug"
             data-testid="chat-context-pin"
             @click="onTogglePin"
@@ -146,7 +146,7 @@
               ? CHAT_MEMORY_USE_HINT
               : CHAT_MEMORY_EXCLUSION_TOOLTIP"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             :disabled="memoryExclusionSavingSlug === routeSlug"
             data-testid="chat-context-memory-exclusion"
             @click="onToggleMemoryExclusion"
@@ -163,7 +163,7 @@
             v-if="data.kind === 'owned'"
             v-tooltip="DEBUG_INFO_TITLE"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             :disabled="isCopyingDebugInfo"
             data-testid="chat-context-debug-info"
             @click="onCopyDebugInfo"
@@ -175,9 +175,22 @@
             {{ debugInfoCopied ? 'Copied' : 'Copy debug info' }}
           </button>
           <button
+            v-if="data.kind === 'owned' && canSendFeedback"
+            type="button"
+            class="btn btn-sm btn-soft hitslop"
+            data-testid="chat-context-feedback"
+            @click="onSendFeedback"
+          >
+            <Icon
+              name="lucide:message-square-heart"
+              size="16"
+            />
+            Send feedback
+          </button>
+          <button
             v-if="data.kind === 'owned' && isStandalone"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             data-testid="chat-context-copy-url"
             @click="copyUrl"
           >
@@ -424,6 +437,8 @@ const { savingSlug: pinSavingSlug, toggleChatPin } = useChatPin()
 const { isChatHoldingGoogleData } = useChatGoogleData()
 
 const { isStandalone } = useStandaloneDisplay()
+const feedbackFeature = useFeature('feedback')
+const feedbackModal = useFeedbackModal()
 const { copied: urlCopied, copyUrl } = useCurrentUrlCopy()
 
 const {
@@ -608,6 +623,14 @@ function onBranch() {
 watch(routeSlug, () => {
   clearDebugInfoFallback()
 })
+
+const canSendFeedback = computed<boolean>(() => {
+  return feedbackFeature.value.enabled
+})
+
+async function onSendFeedback() {
+  await feedbackModal.open({ channel: 'chat-panel' })
+}
 
 async function onCopyDebugInfo() {
   await copyDebugInfo(routeSlug.value)

@@ -11,7 +11,7 @@
   "app/components/Chat/Artifact/ReportButton.client.vue": 1,
   "app/components/Chat/Artifact/ShareModal.client.vue": 6,
   "app/components/Chat/AutoWebSearchChip.vue": 2,
-  "app/components/Chat/ContextPanel.vue": 8,
+  "app/components/Chat/ContextPanel.vue": 2,
   "app/components/Chat/ContextPanelApprovals.vue": 4,
   "app/components/Chat/DeepResearchClarify.vue": 3,
   "app/components/Chat/DeepResearchPending.vue": 3,

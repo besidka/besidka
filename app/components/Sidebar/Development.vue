@@ -33,6 +33,17 @@
       data-testid="cookies-trigger-menu"
       @click="openCookieSettings"
     />
+    <UiButton
+      v-if="canSendFeedback"
+      ghost
+      icon-name="lucide:message-square-heart"
+      :icon-only="true"
+      title="Send feedback"
+      circle
+      tooltip-position="bottom"
+      data-testid="sidebar-feedback"
+      @click="openFeedback"
+    />
   </LazySidebarSubmenu>
 </template>
 
@@ -41,18 +52,33 @@ const layout = useLayout()
 const ui = useCookieConsentUi()
 const { sidebarPinned, setSidebarPinned } = useUserSetting()
 const { showPinToggle } = useSidebarPinToggle()
+const { loggedIn } = useAuth()
+const feedbackFeature = useFeature('feedback')
+const feedbackModal = useFeedbackModal()
+
+const canSendFeedback = computed<boolean>(() => {
+  return loggedIn.value && feedbackFeature.value.enabled
+})
 
 const isChatLayout = computed<boolean>(() => {
   return layout.value === 'chat'
 })
 
 function openCookieSettings(event: MouseEvent): void {
+  closeMenu(event)
+  ui.expand()
+}
+
+function closeMenu(event: MouseEvent): void {
   const details = (event.target as HTMLElement | null)?.closest('details')
 
   if (details) {
     details.open = false
   }
+}
 
-  ui.expand()
+async function openFeedback(event: MouseEvent): Promise<void> {
+  closeMenu(event)
+  await feedbackModal.open({ channel: 'sidebar' })
 }
 </script>
