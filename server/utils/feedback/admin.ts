@@ -22,7 +22,7 @@ import { deleteFeedbackImageObjects } from '~~/server/utils/feedback/images'
 import {
   buildFeedbackReplyEmail,
   describeFeedbackChannelLabel,
-  sendFeedbackEmail,
+  sendFeedbackEmailWithOutcome,
 } from '~~/server/utils/feedback/emails'
 
 type DbClient = ReturnType<typeof useDb>
@@ -657,6 +657,12 @@ function auditSnapshot(row: {
   return { id: encodeFeedbackId(row.id), status: row.status }
 }
 
+export interface FeedbackReplyResult {
+  replyId: number
+  emailStatus: FeedbackReplyEmailStatus
+  emailErrorCode: string | null
+}
+
 /**
  * Stores a reply first, then emails it from the support address to the
  * verified account email read now. A failed email keeps the reply with
@@ -666,7 +672,7 @@ function auditSnapshot(row: {
 export async function replyToFeedback(
   context: FeatureAdminContext,
   input: { id: number, body: string, close: boolean },
-): Promise<{ replyId: number, emailStatus: FeedbackReplyEmailStatus }> {
+): Promise<FeedbackReplyResult> {
   const db = context.db as DbClient
   const row = await loadFeedbackRow(db, input.id)
   const accounts = await loadAccounts(
@@ -707,7 +713,7 @@ export async function replyToFeedback(
     })
   }
 
-  const sent = await sendFeedbackEmail({
+  const outcome = await sendFeedbackEmailWithOutcome({
     kind: 'reply',
     to: account.email,
     content: buildFeedbackReplyEmail({
@@ -717,7 +723,9 @@ export async function replyToFeedback(
     }),
     logger: context.logger,
   })
-  const emailStatus: FeedbackReplyEmailStatus = sent ? 'sent' : 'failed'
+  const emailStatus: FeedbackReplyEmailStatus = outcome.sent
+    ? 'sent'
+    : 'failed'
 
   await db.batch([
     db.update(schema.feedbackReplies)
@@ -751,7 +759,11 @@ export async function replyToFeedback(
     },
   })
 
-  return { replyId: reply.id, emailStatus }
+  return {
+    replyId: reply.id,
+    emailStatus,
+    emailErrorCode: outcome.code,
+  }
 }
 
 /**
@@ -760,7 +772,7 @@ export async function replyToFeedback(
 export async function resendFeedbackReply(
   context: FeatureAdminContext,
   input: { id: number, replyId: number },
-): Promise<{ replyId: number, emailStatus: FeedbackReplyEmailStatus }> {
+): Promise<FeedbackReplyResult> {
   const db = context.db as DbClient
   const row = await loadFeedbackRow(db, input.id)
   const [reply] = await db
@@ -781,7 +793,7 @@ export async function resendFeedbackReply(
   }
 
   if (reply.emailStatus === 'sent') {
-    return { replyId: reply.id, emailStatus: 'sent' }
+    return { replyId: reply.id, emailStatus: 'sent', emailErrorCode: null }
   }
 
   const accounts = await loadAccounts(
@@ -801,7 +813,7 @@ export async function resendFeedbackReply(
     })
   }
 
-  const sent = await sendFeedbackEmail({
+  const outcome = await sendFeedbackEmailWithOutcome({
     kind: 'reply',
     to: account.email,
     content: buildFeedbackReplyEmail({
@@ -811,7 +823,9 @@ export async function resendFeedbackReply(
     }),
     logger: context.logger,
   })
-  const emailStatus: FeedbackReplyEmailStatus = sent ? 'sent' : 'failed'
+  const emailStatus: FeedbackReplyEmailStatus = outcome.sent
+    ? 'sent'
+    : 'failed'
 
   await db.batch([
     db.update(schema.feedbackReplies)
@@ -826,7 +840,11 @@ export async function resendFeedbackReply(
     }),
   ])
 
-  return { replyId: reply.id, emailStatus }
+  return {
+    replyId: reply.id,
+    emailStatus,
+    emailErrorCode: outcome.code,
+  }
 }
 
 export async function setFeedbackStatus(

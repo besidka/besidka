@@ -395,6 +395,7 @@
 <script setup lang="ts">
 import { parseError } from 'evlog'
 import {
+  describeFeedbackEmailError,
   FEEDBACK_CHANNEL_LABELS,
   FEEDBACK_NOTE_MAX,
   FEEDBACK_REPLY_MAX,
@@ -523,6 +524,7 @@ async function onReply() {
   }
 
   let emailStatus = 'sent'
+  let emailErrorCode: string | null = null
   const done = await runAction(async () => {
     const result = await $fetch(
       `/api/v1/admin/feedback/${encodeURIComponent(props.feedbackId)}/reply`,
@@ -533,6 +535,7 @@ async function onReply() {
     )
 
     emailStatus = result.emailStatus
+    emailErrorCode = result.emailErrorCode
   }, 'The reply was not saved')
 
   if (!done) {
@@ -546,7 +549,8 @@ async function onReply() {
   } else {
     useErrorMessage(
       'The reply was saved but the email was not sent',
-      'Use Send again under the reply',
+      `${describeFeedbackEmailError(emailErrorCode)} `
+      + 'Use Send again under the reply when it can work.',
     )
   }
 
@@ -555,6 +559,7 @@ async function onReply() {
 
 async function onResend(replyId: number) {
   let emailStatus = 'sent'
+  let emailErrorCode: string | null = null
   const done = await runAction(async () => {
     const result = await $fetch(
       `/api/v1/admin/feedback/${encodeURIComponent(props.feedbackId)}/reply`,
@@ -562,6 +567,7 @@ async function onResend(replyId: number) {
     )
 
     emailStatus = result.emailStatus
+    emailErrorCode = result.emailErrorCode
   }, 'The reply was not sent')
 
   if (!done) {
@@ -571,7 +577,10 @@ async function onResend(replyId: number) {
   if (emailStatus === 'sent') {
     useSuccessMessage('Reply sent')
   } else {
-    useErrorMessage('The email was not sent again')
+    useErrorMessage(
+      'The email was not sent again',
+      describeFeedbackEmailError(emailErrorCode),
+    )
   }
 
   await afterChange()

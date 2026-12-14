@@ -241,25 +241,47 @@ function supportMailbox(): string {
   return String(useRuntimeConfig().public.supportEmail ?? '')
 }
 
+export interface FeedbackEmailOutcome {
+  sent: boolean
+  code: string | null
+}
+
+/**
+ * A reply that failed for the recipient or a sending limit fails the same
+ * way from noreply, so only a sender problem (or an unknown one) is tried
+ * again from noreply.
+ */
+function shouldRetryFromNoreply(code: string | null): boolean {
+  if (!code) {
+    return true
+  }
+
+  return !code.startsWith('E_RECIPIENT_')
+    && !code.startsWith('E_VALIDATION')
+    && code !== 'E_RATE_LIMIT_EXCEEDED'
+    && code !== 'E_DAILY_LIMIT_EXCEEDED'
+}
+
 /**
  * Sends one feedback email. A failure is logged with the kind and the error
  * code only, never the address or the text, and never thrown, so a
  * submission or a saved reply never fails on email. The reply goes from the
  * support address and falls back to noreply with Reply-To support when the
- * binding refuses that sender.
+ * binding refuses that sender. The outcome carries the error code so the
+ * admin page can say why a reply was not sent.
  */
-export async function sendFeedbackEmail(input: {
+export async function sendFeedbackEmailWithOutcome(input: {
   kind: FeedbackEmailKind
   to: string
   content: FeedbackEmailContent
   logger: LoggerLike
-}): Promise<boolean> {
+}): Promise<FeedbackEmailOutcome> {
   if (!input.to) {
     input.logger.set({
       feedbackEmail: { kind: input.kind, skipped: 'no-recipient' },
     })
 
-    return false
+    return { sent: false, code: 'E_NO_RECIPIENT' }
   }
 
   try {
@@ -291,15 +313,21 @@ export async function sendFeedbackEmail(input: {
           replyTo,
         })
 
-        return true
+        return { sent: true, code: null }
       } catch (exception) {
+        const code = getEmailErrorCode(exception)
+
         input.logger.set({
           feedbackEmail: {
             kind: input.kind,
             supportSender: 'failed',
-            code: getEmailErrorCode(exception),
+            code,
           },
         })
+
+        if (!shouldRetryFromNoreply(code)) {
+          return { sent: false, code }
+        }
       }
     }
 
@@ -311,15 +339,26 @@ export async function sendFeedbackEmail(input: {
       replyTo,
     })
 
-    return true
+    return { sent: true, code: null }
   } catch (exception) {
+    const code = getEmailErrorCode(exception) ?? 'unknown'
+
     input.logger.set({
-      feedbackEmail: {
-        kind: input.kind,
-        code: getEmailErrorCode(exception) ?? 'unknown',
-      },
+      feedbackEmail: { kind: input.kind, code },
     })
 
-    return false
+    return { sent: false, code: code === 'unknown' ? null : code }
   }
+}
+
+/**
+ * `sendFeedbackEmailWithOutcome` for callers that only need to know whether
+ * the email went out.
+ */
+export async function sendFeedbackEmail(
+  input: Parameters<typeof sendFeedbackEmailWithOutcome>[0],
+): Promise<boolean> {
+  const outcome = await sendFeedbackEmailWithOutcome(input)
+
+  return outcome.sent
 }

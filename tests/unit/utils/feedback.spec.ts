@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   FEEDBACK_ERROR_CODES,
+  describeFeedbackEmailError,
   describeFeedbackRatingChange,
   formatFeedbackImageMaxSize,
   formatFeedbackRating,
@@ -113,5 +114,27 @@ describe('feedback guards and labels', () => {
     expect(formatFeedbackRating(2)).toBe('2 of 5: Poor')
     expect(formatFeedbackRating(5)).toBe('5 of 5: Great')
     expect(formatFeedbackImageMaxSize()).toBe('3 MB')
+  })
+})
+
+describe('describeFeedbackEmailError', () => {
+  it('explains a suppressed recipient', () => {
+    expect(describeFeedbackEmailError('E_RECIPIENT_SUPPRESSED'))
+      .toContain('suppression list')
+  })
+
+  it('explains limits, senders and missing setup', () => {
+    expect(describeFeedbackEmailError('E_DAILY_LIMIT_EXCEEDED'))
+      .toContain('tomorrow')
+    expect(describeFeedbackEmailError('E_SENDER_NOT_ALLOWED'))
+      .toContain('sender address (E_SENDER_NOT_ALLOWED)')
+    expect(describeFeedbackEmailError('E_EMAIL_NOT_CONFIGURED'))
+      .toContain('not set up')
+  })
+
+  it('names an unknown code and handles no code', () => {
+    expect(describeFeedbackEmailError('E_SOMETHING'))
+      .toBe('The email service refused the message (E_SOMETHING).')
+    expect(describeFeedbackEmailError(null)).toContain('without a reason')
   })
 })
