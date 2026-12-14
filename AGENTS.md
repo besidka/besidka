@@ -223,6 +223,15 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   strips metadata, the crop for plans with image transforms, the shared
   5-a-minute rate limit, the owner-only serving route and the share avatar
   route, and the `set_profile_photo` and `delete_profile_photo` tools
+- `docs/admin-users.md` - The admin users list and user panel (BES-614):
+  page-number pagination and search in the URL, the side panel opened by
+  `?user=<id>` (and the `/admin/users/<id>` redirect), what the panel shows
+  and never shows, the routes and their read logs, the storage plan writer
+  (Free and VIP presets as an editable form, the 1 GB hard cap, the stale
+  check, the audit row and ledger line, cache invalidation, expiry extended
+  only when retention gets longer, a downgrade never touching existing
+  files), the usage stats without the user's run limit, the legal notice
+  email switch, and what to revisit
 - `docs/feedback.md` - Feedback and star ratings (BES-603): the four
   entry points (Help page form, the sidebar "⋯" item, the search row, the
   chat context panel action) and the one shared draft, the owner's rules
