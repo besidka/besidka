@@ -836,7 +836,7 @@ function getDefaultChatFix(
       return 'Wait a moment and retry the message.'
     case 'provider-quota-exceeded':
       return providerId === 'google'
-        ? 'Free Google keys have small limits per model. Try Gemini 2.5'
+        ? 'Free Google keys have small limits per model. Try Gemini 3.5'
         + ' Flash-Lite, or add billing in Google AI Studio.'
         : 'Check your provider billing or switch to a different saved key.'
     case 'provider-unavailable':

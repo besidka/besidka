@@ -108,6 +108,8 @@ export default {
     },
     {
       id: 'claude-opus-4-5',
+      status: 'active',
+      retiredAt: '2027-01-22',
       name: 'Claude Opus 4.5',
       price: {
         tokens: 1_000_000,

@@ -85,7 +85,7 @@ describe('canOfferRunCodeRequest', () => {
     ['the model has no Run code', { modelTools: ['web_search'] }],
     ['the model is Gemini 2.5', {
       providerId: 'google',
-      modelId: 'gemini-2.5-flash',
+      modelId: 'gemini-2.5-flash-lite',
     }],
     ['Run code is already on', {
       requestedTools: ['code_execution'] as ModelTool[],

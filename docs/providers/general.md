@@ -370,7 +370,9 @@ while adding the xAI/DeepSeek/Moonshot AI providers: a later provider's
 the `break` only exited the inner loop. Fixed with a labeled `break outer`.
 **No new model in any provider file should ever set `default: true`**
 unless the intent is genuinely to change Besidka's single global default
-(currently `gemini-2.5-flash-lite`) — "pick a sensible default per
+(currently `gemini-3.5-flash-lite`; it was `gemini-2.5-flash-lite` until
+2026-12-13, when Google opened 2.5 only to projects that used it before) —
+"pick a sensible default per
 provider" means "list it first in that provider's array," which is a
 display-order convention with no functional effect, not the `default`
 flag.

@@ -28,8 +28,8 @@ function buildProvider(
 }
 
 describe('global default model resolution', () => {
-  it('stays gemini-2.5-flash-lite after the direct-provider additions', () => {
-    expect(defaultModel).toBe('gemini-2.5-flash-lite')
+  it('is gemini-3.5-flash-lite, which new Google keys can use', () => {
+    expect(defaultModel).toBe('gemini-3.5-flash-lite')
   })
 
   it('returns undefined when no model is marked default', () => {

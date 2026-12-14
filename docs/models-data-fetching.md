@@ -45,7 +45,7 @@ Workers build stays hermetic and offline, reading the committed snapshot.
 | `modalities.input` entries named in the provider's `excludedInputModalities` | curated (removed from every model of that provider, snapshot-backed or fully curated, applied after implied) |
 | `status` | fetched, unless hand-set in curated (curated wins — the owner can outrank models.dev) |
 | `retiredAt` | curated only — the provider's official shutdown date; models.dev has no retirement dates |
-| `price.input`, `price.output` | fetched, unless the model is a research agent (billed per task) |
+| `price.input`, `price.output` | fetched, unless the model is a research agent (billed per task) or has a curated `pinnedCost` (a cost verified on the provider's price page wins field by field, so the weekly refresh cannot bring back a promo or wrong price; `merge.spec.ts` checks it against a refreshed snapshot) |
 | `price.display` | curated (per-image copy) |
 | `price.tokens` | curated (the structural cost divisor) |
 | `priceTier` | derived at merge time |
@@ -55,7 +55,7 @@ Every direct provider flags exactly one `forProjectMemory` model, the
 cheapest suitable curated one: `gemini-3.1-flash-lite` (Google),
 `gpt-6-luna` (OpenAI), `claude-haiku-5-5` (Anthropic),
 `grok-4.20-0309-non-reasoning` (xAI), `deepseek-flash` (DeepSeek),
-`kimi-k2.6` (Moonshot AI) and `qwen3.8-flash` (Qwen). Each provider spec
+`kimi-k3` (Moonshot AI) and `qwen3.8-flash` (Qwen). Each provider spec
 asserts its single flagged id.
 
 Research agents are recognized by their curated `research` block, so the
@@ -548,6 +548,45 @@ section and arms the `useChatProvider()` guard. Applied to OpenAI on
   filter lists only the two Gemini research models in the main list, and a
   chat that already persists an OpenAI research model still resolves it
   but any new send fails with "This model is no longer available".
+
+**Curated `status: 'active'` override** (2026-12-13, BES-593). models.dev
+flags models deprecated while the provider still serves them: it marked
+`gpt-4.1`, `gpt-4o`, `gemini-3.1-flash-lite`, `qwen-plus` and about twenty
+more as deprecated, and the legacy picker plus the `useChatProvider()` guard
+would have blocked them. A curated `status: 'active'` makes the merge ignore
+the fetched `deprecated` flag (nothing is stored on the merged model), and the
+provider's shutdown date goes in `retiredAt`. Set it only after reading the
+provider's own page, and keep `retiredAt` next to it. Checked on 2026-12-13:
+
+- Anthropic (deprecations page): `claude-opus-4-5` retires 2027-01-22.
+- OpenAI (deprecations page): `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`,
+  `gpt-4o-mini` retire 2027-01-14; `gpt-5.1` and `gpt-5.4-nano` 2027-04-01.
+- Google (deprecations page): `gemini-2.5-pro` and `gemini-2.5-flash` were
+  shut down 2026-12-01 (`deprecated`); `gemini-4-argon` shuts down
+  2026-12-15 and `gemini-2.5-flash-image` no sooner than 2027-03-15 (the
+  earlier 2026-10-02 date is superseded). `gemini-3.7-flash` and
+  `gemini-3.5-flash` left AI Studio but have no shutdown date, and
+  `gemini-3.1-flash-lite` and `gemini-3.1-flash-image` are active.
+- Moonshot AI: the K2 series (`kimi-k2.6`, `kimi-k2.7-code`,
+  `kimi-k2.7-code-highspeed`) is planned to retire by the end of December
+  2026 (no exact day; `retiredAt` holds 2026-12-31). `kimi-k2.6` was the
+  `forProjectMemory` model; the owner moved the flag to `kimi-k3`
+  ($3 / $15 against $0.95 / $4) on 2026-12-13, because no cheaper
+  non-K2 Moonshot model is curated. `kimi-k3.1-pro`, the migration target
+  Moonshot names, is not curated yet.
+- Alibaba Model Studio (depreciation page): `qwen3.5-plus` and
+  `qwen3.5-397b-a17b` go offline 2027-01-19; `qwen3.5-122b-a10b`,
+  `qwen3.5-27b`, `qwen3.5-35b-a3b`, `qwen3-vl-plus`, `qwen3-omni-flash`,
+  `qwen-plus`, `qwen-flash`, `qwen3-coder-flash` and `qwen-max` 2027-03-01
+  (the page says the date may move); `qwen3-vl-30b-a3b` has no date.
+
+Snapshot fields from models.dev that were not taken on that day because the
+provider pages did not confirm them: the discounted `qwen3.7-plus` and
+`qwen3.8-flash` prices (the provider lists $0.4 / $1.6 and $0.15 / $0.47),
+text-token output prices for the Gemini image models (billing uses the image
+output price), the new Gemini image model input modalities, and new context
+limits and release dates. `gpt-5.6-sol` ($5 / $30) and `gemini-4-argon`
+($4 / $20) were taken from the provider price pages.
 
 **Helper-model guard.** A `retiredAt`-only model is still selectable, but
 helper references (an image model's `controllerModel`, a research model's

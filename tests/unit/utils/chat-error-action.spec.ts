@@ -8,7 +8,7 @@ import {
 
 const context = {
   currentModelId: 'gemini-3.5-pro-preview',
-  fallbackModelId: 'gemini-2.5-flash-lite',
+  fallbackModelId: 'gemini-3.5-flash-lite',
   fallbackModelName: 'Gemini 2.5 Flash-Lite',
 }
 
@@ -43,7 +43,7 @@ describe('resolveChatErrorAction', () => {
     ).toEqual({
       kind: 'switch-model',
       label: 'Switch to Gemini 2.5 Flash-Lite',
-      modelId: 'gemini-2.5-flash-lite',
+      modelId: 'gemini-3.5-flash-lite',
     })
   })
 
@@ -51,7 +51,7 @@ describe('resolveChatErrorAction', () => {
     expect(
       resolveChatErrorAction(error('provider-quota-exceeded', 'google'), {
         ...context,
-        currentModelId: 'gemini-2.5-flash-lite',
+        currentModelId: 'gemini-3.5-flash-lite',
       })?.kind,
     ).toBe('choose-model')
   })

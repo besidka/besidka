@@ -13,7 +13,7 @@ describe('resolveBuiltInSearchPrice', () => {
   it('bills Gemini 3.x per query and older Gemini per prompt', () => {
     expect(resolveBuiltInSearchPrice('google', 'gemini-3.1-pro', config))
       .toEqual({ perThousandUsd: 14, unit: 'searches' })
-    expect(resolveBuiltInSearchPrice('google', 'gemini-2.5-flash', config))
+    expect(resolveBuiltInSearchPrice('google', 'gemini-2.5-flash-lite', config))
       .toEqual({ perThousandUsd: 35, unit: 'prompts' })
   })
 

@@ -30,7 +30,7 @@ describe('getGoogleSearchBillingUnit', () => {
   })
 
   it('bills Gemini 2.5 and earlier per grounded prompt', () => {
-    expect(getGoogleSearchBillingUnit('gemini-2.5-pro')).toBe(
+    expect(getGoogleSearchBillingUnit('gemini-2.5-flash-lite')).toBe(
       'grounded-prompt',
     )
     expect(getGoogleSearchBillingUnit('gemini-2.0-flash')).toBe(
@@ -134,7 +134,7 @@ describe('getGoogleSearchGrounding', () => {
         ?.billingUnit,
     ).toBe('query')
     expect(
-      getGoogleSearchGrounding([buildStep(['a'])], 'gemini-2.5-pro')
+      getGoogleSearchGrounding([buildStep(['a'])], 'gemini-2.5-flash-lite')
         ?.billingUnit,
     ).toBe('grounded-prompt')
     expect(

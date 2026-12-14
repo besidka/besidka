@@ -107,11 +107,11 @@ describe('ChatInput/ModelsTrigger', () => {
       .trigger('click')
 
     expect(findModelButton(wrapper, 'GPT-5.4')).toBeTruthy()
-    expect(findModelButton(wrapper, 'Gemini 2.5 Flash')).toBeUndefined()
+    expect(findModelButton(wrapper, 'Gemini 3.5 Flash Lite')).toBeUndefined()
 
     await wrapper.get('[data-testid="models-picker-rail-openai"]')
       .trigger('click')
 
-    expect(findModelButton(wrapper, 'Gemini 2.5 Flash')).toBeTruthy()
+    expect(findModelButton(wrapper, 'Gemini 3.5 Flash Lite')).toBeTruthy()
   })
 })

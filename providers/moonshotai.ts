@@ -6,6 +6,8 @@ export default {
   models: [
     {
       id: 'kimi-k2.6',
+      status: 'active',
+      retiredAt: '2026-12-31',
       tools: ['web_search'],
       reasoning: {
         mode: 'toggle',
@@ -13,7 +15,6 @@ export default {
       price: {
         tokens: 1_000_000,
       },
-      forProjectMemory: true,
     },
     {
       id: 'kimi-k3',
@@ -26,9 +27,12 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      forProjectMemory: true,
     },
     {
       id: 'kimi-k2.7-code',
+      status: 'active',
+      retiredAt: '2026-12-31',
       tools: ['web_search'],
       reasoningAlwaysOn: true,
       price: {
@@ -37,6 +41,8 @@ export default {
     },
     {
       id: 'kimi-k2.7-code-highspeed',
+      status: 'active',
+      retiredAt: '2026-12-31',
       tools: ['web_search'],
       reasoningAlwaysOn: true,
       price: {

@@ -59,7 +59,7 @@ describe('curated moonshotai provider', () => {
       .filter(model => model.forProjectMemory)
       .map(model => model.id)
 
-    expect(projectMemoryIds).toEqual(['kimi-k2.6'])
+    expect(projectMemoryIds).toEqual(['kimi-k3'])
   })
 
   it('exposes the web_search tool for every curated model', () => {

@@ -14,6 +14,7 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCost: { input: 0.4, output: 1.6, cacheRead: 0.04, cacheWrite: 0.5 },
     },
     {
       id: 'qwen3.7-max',
@@ -77,6 +78,12 @@ export default {
       },
       price: {
         tokens: 1_000_000,
+      },
+      pinnedCost: {
+        input: 0.15,
+        output: 0.47,
+        cacheRead: 0.016,
+        cacheWrite: 0.2,
       },
       forProjectMemory: true,
     },
@@ -169,6 +176,8 @@ export default {
     },
     {
       id: 'qwen3.5-plus',
+      status: 'active',
+      retiredAt: '2027-01-19',
       tools: ['web_search'],
       reasoning: {
         mode: 'toggle',
@@ -179,6 +188,8 @@ export default {
     },
     {
       id: 'qwen3.5-397b-a17b',
+      status: 'active',
+      retiredAt: '2027-01-19',
       tools: ['web_search'],
       reasoning: {
         mode: 'toggle',
@@ -189,6 +200,8 @@ export default {
     },
     {
       id: 'qwen3.5-122b-a10b',
+      status: 'active',
+      retiredAt: '2027-03-01',
       tools: ['web_search'],
       reasoning: {
         mode: 'toggle',
@@ -199,6 +212,8 @@ export default {
     },
     {
       id: 'qwen3.5-27b',
+      status: 'active',
+      retiredAt: '2027-03-01',
       tools: ['web_search'],
       reasoning: {
         mode: 'toggle',
@@ -209,6 +224,8 @@ export default {
     },
     {
       id: 'qwen3.5-35b-a3b',
+      status: 'active',
+      retiredAt: '2027-03-01',
       tools: ['web_search'],
       reasoning: {
         mode: 'toggle',
@@ -219,6 +236,8 @@ export default {
     },
     {
       id: 'qwen3-vl-plus',
+      status: 'active',
+      retiredAt: '2027-03-01',
       tools: [],
       reasoning: {
         mode: 'toggle',
@@ -229,6 +248,8 @@ export default {
     },
     {
       id: 'qwen3-omni-flash',
+      status: 'active',
+      retiredAt: '2027-03-01',
       tools: [],
       reasoning: {
         mode: 'toggle',
@@ -331,6 +352,8 @@ export default {
     },
     {
       id: 'qwen-plus',
+      status: 'active',
+      retiredAt: '2027-03-01',
       tools: [],
       reasoning: {
         mode: 'toggle',
@@ -341,6 +364,8 @@ export default {
     },
     {
       id: 'qwen-flash',
+      status: 'active',
+      retiredAt: '2027-03-01',
       tools: [],
       reasoning: {
         mode: 'toggle',
@@ -461,6 +486,7 @@ export default {
     },
     {
       id: 'qwen3-vl-30b-a3b',
+      status: 'active',
       tools: [],
       reasoningAlwaysOn: true,
       price: {
@@ -531,6 +557,8 @@ export default {
     },
     {
       id: 'qwen3-coder-flash',
+      status: 'active',
+      retiredAt: '2027-03-01',
       tools: [],
       price: {
         tokens: 1_000_000,
@@ -578,6 +606,8 @@ export default {
     },
     {
       id: 'qwen-max',
+      status: 'active',
+      retiredAt: '2027-03-01',
       tools: [],
       price: {
         tokens: 1_000_000,
