@@ -11,10 +11,17 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '001372fb4c805d093d9123e08620bf77b528a9766280dad5f33d6cda025245f6',
+    hash: 'b88d7bb160af7382e399c8444e2c8b8340ae8307e852fbcd573f69de2895678f',
     classification: 'material',
     noticeId: '2026-12-voice-input',
-    note: 'VOICE INPUT (BES-23, '
+    note: 'VOICE INPUT FOR ALL PROVIDERS (BES-608, 2026-12-14): xAI, '
+      + 'DeepSeek and Qwen keys and voice models under Vercel AI Gateway, '
+      + 'OpenRouter and Cloudflare AI Gateway; a separate Art. 49(1)(a) '
+      + 'voice consent for DeepSeek and Qwen; recipient, gateway, transfer '
+      + 'and purpose rows. Owner approved the exact text in chat on '
+      + '2026-12-14. Whether a new notice is needed is the owner\'s call, '
+      + 'asked before merge; none is added. '
+      + 'VOICE INPUT (BES-23, '
       + '2026-12-14), the Voice input section, the usage record and '
       + 'settings bullets, the legal-basis, recipient, transfer, logging '
       + '(per-phrase line without language; the language only in daily '
