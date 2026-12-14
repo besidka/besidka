@@ -22,6 +22,17 @@
 | Privacy mailbox (the address the `:privacy-email-link{}` component renders on every legal page) | Email reports, copyright notices, disputes, TCO removal orders, authority requests, Cloudflare abuse forwards | The controller |
 | Cloudflare abuse email to the account address | Complaints Cloudflare received about a URL it hosts | The controller |
 
+**A report that arrives as feedback (BES-603).** The feedback form, the
+`send_feedback` tool and the feedback emails to `support@` are not a
+notice-and-action channel: the form and the Privacy Policy point to Report
+and the privacy address. If feedback still reports illegal content, a
+copyright problem, a threat to life or a removal order, copy what it says into
+the private record (section 8) and handle it by this runbook from section 2
+on, with the time the feedback arrived as the receipt time. Then close the
+feedback in `/admin/feedback` with a note that it moved to the runbook. A
+reply to the sender comes from the runbook's templates (section 9), not from
+the feedback reply box.
+
 **Phone alert (owner item 3 of the pre-check).** The one-hour rule in section 3
 cannot be met without a push alert on the controller's phone. Mail to
 `privacy@`, `abuse@`, `security@` and `contact@` goes through the `besidka-mail-alerts` Email Worker, which forwards

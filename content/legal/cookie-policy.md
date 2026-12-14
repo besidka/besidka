@@ -94,11 +94,11 @@ These only remember how you like the app set up. They are kept **only if you agr
 | `video-player` | localStorage | Besidka | Video player preferences such as volume, mute, speed, quality and captions | Until removed |
 | `knowledge-cache-info-seen` | localStorage | Besidka | Remembers that you have seen the note about how project knowledge and memory are cached, so it starts collapsed. Holds the list of projects where you have seen it | Until removed |
 
-## Security check on sign-in forms
+## Security check on sign-in and feedback forms
 
-The **sign-in, sign-up and reset-password** pages include a bot check from Cloudflare called **Turnstile**. It loads a script and an embedded frame from `challenges.cloudflare.com`. The only other place that loads it is the **report form for an artifact**, and only when you open that form without being signed in. Nowhere else on Besidka loads it.
+The **sign-in, sign-up and reset-password** pages include a bot check from Cloudflare called **Turnstile**. It loads a script and an embedded frame from `challenges.cloudflare.com`. The only other places that load it are the **feedback form**, when you send feedback while signed in, and the **report form for an artifact**, the latter only when you open it without being signed in. Nowhere else on Besidka loads it.
 
-This check exists to keep automated sign-up, password-guessing and automated false reports out of the service, so it does not need your consent and it is not part of the banner. Cloudflare processes the data it collects as described in the [Privacy Policy](/privacy-policy). Anything Turnstile itself stores sits in Cloudflare's own origin, not on besidka.com, and I do not read it.
+This check exists to keep automated sign-up, password-guessing, automated false reports and automated feedback out of the service, so it does not need your consent and it is not part of the banner. Cloudflare processes the data it collects as described in the [Privacy Policy](/privacy-policy). Anything Turnstile itself stores sits in Cloudflare's own origin, not on besidka.com, and I do not read it.
 
 ## Analytics
 
@@ -141,7 +141,7 @@ I considered a cookie that would remember a campaign across visits. I do **not**
 
 I do not embed advertising scripts, so no advertiser sets a cookie through my pages. Besidka has two third-party scripts, both from Cloudflare:
 
-- **Cloudflare Turnstile**, a security check that runs only on the sign-in, sign-up and reset-password pages and on the artifact report form for visitors who are not signed in. It is not consent-gated (see above).
+- **Cloudflare Turnstile**, a security check that runs only on the sign-in, sign-up and reset-password pages, on the feedback form, and on the artifact report form for visitors who are not signed in. It is not consent-gated (see above).
 - **Cloudflare Web Analytics**, which loads only if you allow the Analytics category. According to Cloudflare it sets no cookie (see above).
 
 **Fonts and icons.** The fonts and icons Besidka uses are served from besidka.com. Your browser does not contact Google Fonts or an icon service to draw a page, so no one else sets a cookie or sees your IP address for that. If the person who shared a chat chose to show their avatar on the share page, the image is delivered through besidka.com too, so opening a share does not contact Google or GitHub. Artifacts run in a frame loaded from a separate address that I run on Cloudflare; it sets no cookie, and the frame cannot use your browser storage.

@@ -2,8 +2,8 @@
 
 Signed-in users send feedback and a 1 to 5 star rating to the owner
 (BES-603, plan in the project files under `bes-603/`). This page describes
-what is built. The legal text, the `send_feedback` MCP and chat tool, and
-the release of the flag come in a later PR (see "Not in this PR").
+what is built. The release of the flag waits for the owner (see "Still
+open").
 
 ## Where it opens
 
@@ -179,12 +179,31 @@ Public ids are hashids with the `fb_` prefix (`server/utils/feedback/ids.ts`).
 testers only. The route and every entry answer 404 or hide while it is off
 for the user. The retention sweep runs regardless of the flag.
 
-## Not in this PR
+## The `send_feedback` tool
 
-- The `send_feedback` MCP tool and Besidka chat tool, its scope and the MCP
-  version bump. The tool list is static, so it ships right before the
-  release (plan 7.5).
-- The Privacy Policy and Cookie Policy text, the account email registry
-  entries, the Art. 30 and DPIA rows. A legal notice, if any, is the owner's
+One definition (`server/utils/besidka-tools/tools/send-feedback.ts`) serves
+MCP clients (scope `feedback:write`, MCP 6.0.0) and chats (Besidka tools,
+ask every time). `sendFeedbackFromTool` (`server/utils/feedback/tool.ts`)
+checks the flag (404 `feature_unavailable` while it is off for the user,
+kept out of the toolkit's `enabled` guard so an anonymous `tools/list` still
+shows the tool), then calls `submitFeedback` with:
+
+- the channel `chat-tool` for the Besidka chat client id, else `mcp` with the
+  app's client id and name (the admin and the emails show "Claude Desktop
+  (MCP)", or "Connected app (MCP)" when the client has no name);
+- the account name, never a name from the model;
+- text and stars only, never a file (a remote client cannot send real bytes
+  in a useful size, and a `fileId` input would let a model move the user's
+  files to the owner).
+
+Refusals fold `why` and `fix` into the message (`readable`), because an MCP
+client prints only the message. In chats the approval shows the exact text
+under "Text to send", and the tool is never offered in a send that holds
+Google data (`GOOGLE_SPREADING_BESIDKA_TOOLS`, with its own refusal line).
+The handler logs `has_rating`, `has_message` and `message_length` only.
+
+## Still open
+
+- Moving `feedback` to a released flag, after the owner approves the legal
+  text and decides on a notice. A legal notice, if any, is the owner's
   decision alone (`CLAUDE.md`, legal notices).
-- Moving `feedback` to a released flag.

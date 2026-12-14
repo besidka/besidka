@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'e68b773144d4e3817068f03955a04c0571c5fa42de5b4ce8a53d622a97f3de0c',
+    hash: '3ea6c9dd4f823e0bc6c281998b97751a9ab86cfac26154667276219238e56429',
     classification: 'material',
     noticeId: '2026-12-google-docs-edit',
     note: 'GOOGLE DOCS IN-PLACE EDITS (BES-538, 2026-12-09): suggestions in, '
@@ -132,7 +132,8 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' AUTO WEB SEARCH FEEDBACK (BES-548, 2026-12-09): a What I store item Feedback on Auto web search and a legal-basis row (legitimate interests, Art. 6(1)(f), with the right to object) for the answers to Should it have searched? under a reply where Auto web search did not search: the answer, its time, the chat and reply ids and what Auto decided (whether a search ran, the TypeSafe AI score, model and search provider), never message or reply text, removed by clicking again, deleted with the chat or the account. A new purpose on data the user chooses to send, no new recipient, transfer or retention beyond the chat. The owner approved this exact text in chat on 2026-12-09 with no notice: no LEGAL_NOTICES entry, no consent version bump and no approval were added.'
       + ' BES-557 (2026-12-09): the quoted question becomes Was skipping the search right? (thumbs up means no search was needed) in both places; same data, purpose and basis. Owner approved this exact text in chat on 2026-12-09, no notice.'
       + ' SKILLS FROM CONNECTED APPS AND CHATS (BES-520, 2026-12-11): a connected app with the skills write permission can now give a skill a command and import a skill from a GitHub link or an archive, and Besidka\'s own tools in a chat can read the user\'s skills and add, import, change (files, name, command) or delete them after the user approves. Everything added or changed is still switched off and marked needs review until the user switches it on; a new command switches a skill off; a GitHub import fetches from GitHub as the user\'s own import does; the tools are not offered in a chat that holds Google data. No new recipient, purpose, basis, country or retention: judged MINOR; owner decision in chat on 2026-12-11: minor, no notice, no consent version bump. No LEGAL_NOTICES entry, consent version bump or approval was added.'
-      + ' PROFILE PHOTO (BES-590, 2026-12-13): the avatar item under Account and sign-in now covers a profile photo the user uploads (stored in Cloudflare R2 like files, counted toward storage, never removed by retention, deleted when the user deletes or replaces it or deletes the account; the browser redraws it on the profile page, and on every path, profile page, chat or connected app, Besidka removes metadata such as location and camera details before storing it; owner approved this replacement sentence in chat on 2026-12-13), and the paragraph on what the browser loads says an uploaded photo loads from besidka.com. Optional, data the user supplies, same processor (Cloudflare), no new recipient, purpose, basis, country or retention: judged MINOR; owner approved this exact text in chat on 2026-12-13: minor, no notice, no consent version bump. No LEGAL_NOTICES entry, consent version bump or approval was added.',
+      + ' PROFILE PHOTO (BES-590, 2026-12-13): the avatar item under Account and sign-in now covers a profile photo the user uploads (stored in Cloudflare R2 like files, counted toward storage, never removed by retention, deleted when the user deletes or replaces it or deletes the account; the browser redraws it on the profile page, and on every path, profile page, chat or connected app, Besidka removes metadata such as location and camera details before storing it; owner approved this replacement sentence in chat on 2026-12-13), and the paragraph on what the browser loads says an uploaded photo loads from besidka.com. Optional, data the user supplies, same processor (Cloudflare), no new recipient, purpose, basis, country or retention: judged MINOR; owner approved this exact text in chat on 2026-12-13: minor, no notice, no consent version bump. No LEGAL_NOTICES entry, consent version bump or approval was added.'
+      + ' FEEDBACK AND RATINGS (BES-603, 2026-12-14): a new section Feedback and ratings (signed-in feedback and 1 to 5 star ratings from the Help page, the app menus, a connected app with the new Send feedback permission, or Besidka\'s own tools in a chat after the user approves the exact text; what is received, always linked to the account, screenshots converted in the browser and owner-only, the history of changed ratings, the copy of the text in the support mailbox, the unlinked hour-rounded star count in Axiom, the receipt and reply emails, basis 6(1)(b) or (f) with the right to object, retention), with a What I store item, a legal-basis row, the Send feedback permission under Connected AI apps, a bullet under Besidka\'s own tools, a line under Chats that hold Google data, a Rating counts paragraph under Analytics, a logging bullet, four retention rows, a Feedback paragraph under Sensitive information, the deletion list and limit 8, the summary sentence, and Turnstile on the feedback form in the Cloudflare row and the Turnstile paragraph. Judged MATERIAL under WP260: a new purpose (product feedback and ratings) and new data categories (stars, rating history, screenshots), no new recipient (Cloudflare, Axiom and Google Gmail are already listed), no new country and no change to the consent text, so no consent version bump. The owner approved making these policy changes in chat on 2026-12-14. Whether and how a notice is published is the owner\'s decision alone: no LEGAL_NOTICES entry, consent version bump or approval was added, and the feature stays admin-only until the owner decides.',
   },
   'terms-of-use': {
     hash: 'ac103c9d0b22bd43061ac23eb1bbbd248a7baea03307da5fb1b2f8e7deb8ca33',
@@ -197,7 +198,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' BES-577 (2026-12-11): the AI-mark bullet adds that an image Run code makes from the user\'s own image is labeled as edited with AI. Owner approved this exact sentence in chat on 2026-12-11 as minor: no notice, no LEGAL_NOTICES entry and no consent version bump.',
   },
   'cookie-policy': {
-    hash: '33fa6f3d64c993f163861f1dfbb99eed15dba37b8d7e0888b1993d88094a81fa',
+    hash: '90f54b74cc9249122dc1eb1adf5147215182713c0d22e99fe959c2ec94c06329',
     classification: 'minor',
     note: 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
@@ -222,6 +223,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'opt-in Google feature, like the Google sign-in line; '
       + 'Besidka sets no new cookie or storage, and the purpose and the '
       + 'recipient (Google) are described in the Privacy Policy, whose '
-      + 'record carries the material classification.',
+      + 'record carries the material classification.'
+      + ' BES-603 (2026-12-14): Turnstile also loads on the feedback form for '
+      + 'signed-in senders, and the section heading names feedback forms; '
+      + 'same bot-protection purpose, script and recipient as on the '
+      + 'sign-in forms, no new cookie or storage. Judged MINOR; the purpose '
+      + 'is described in the Privacy Policy, whose record carries the '
+      + 'material classification. The owner approved the Turnstile choice '
+      + 'and the policy edits in chat on 2026-12-14.',
   },
 } as const satisfies Record<LegalDocumentId, LegalDocumentRevision>

@@ -609,3 +609,18 @@ takes the `file_id` of an image the user attached to the chat (or base64
 bytes over MCP), never Google content or a connector image, and saves it
 without a crop. The size, type, storage and rate checks are the dialog's.
 See `docs/profile-photo.md`.
+
+## Feedback (`send_feedback`)
+
+Since MCP 6.0.0 (BES-603) a chat can send the user's feedback and an
+optional 1 to 5 star rating to the owner. The tool sits in the
+ask-every-time tier: the approval shows the stars in the summary line and
+the exact text under "Text to send" (`PREVIEW_FIELDS` in `chat-adapter.ts`,
+`getApprovalPreviewLabel` in `app/utils/tool-approval-step.ts`). It takes
+text and stars only, never a file, and it is in
+`GOOGLE_SPREADING_BESIDKA_TOOLS`, so a send that holds Google data never
+offers it and a call after Google content arrived is refused with its own
+line that points the user to the Help page form. The handler also checks the
+`feedback` flag. A chat call is stored with the channel `chat-tool`, an MCP
+call with `mcp` and the app's client id. Limits, validation and the receipt
+email are the web form's. See `docs/feedback.md`.
