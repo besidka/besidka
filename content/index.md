@@ -181,6 +181,15 @@ comparison:
         - no
         - no
         - Not listed by T3
+    - label: Voice input (dictation)
+      values:
+        - Yes, on your OpenAI or Google key
+        - yes
+        - yes
+        - Yes, in the mobile app
+        - Yes, in the mobile app
+        - yes
+        - Not listed by T3
     - label: Deep research
       values:
         - yes
@@ -298,7 +307,7 @@ comparison:
         - no
         - no
         - Not listed by T3
-  note: Besidka is free; you pay the AI provider for what you use. A casual user sending around 100 messages a month uses roughly 50 k input and 50 k output tokens. At Claude Sonnet 5.5's API rates ($2 input / $10 output per million tokens) that is about $0.60; on Claude Opus 5.5 ($4 / $20) about $1.20. Sending 1,000 messages a month lands near $6 on Sonnet 5.5 or $12 on Opus 5.5. Long chats resend earlier messages as input, so real input counts run higher, and prompt caching bills those repeated tokens at a discount. Web search, image generation and deep research are billed separately at the provider's published rates. There is no Besidka markup. Subscription prices are US list prices. The subscription apps bundle features and limits Besidka does not copy, and the free tiers of ChatGPT and Gemini cover plain text chat at no cost.
+  note: Besidka is free; you pay the AI provider for what you use. A casual user sending around 100 messages a month uses roughly 50 k input and 50 k output tokens. At Claude Sonnet 5.5's API rates ($2 input / $10 output per million tokens) that is about $0.60; on Claude Opus 5.5 ($4 / $20) about $1.20. Sending 1,000 messages a month lands near $6 on Sonnet 5.5 or $12 on Opus 5.5. Long chats resend earlier messages as input, so real input counts run higher, and prompt caching bills those repeated tokens at a discount. Web search, image generation, voice input and deep research are billed separately at the provider's published rates. There is no Besidka markup. Subscription prices are US list prices. The subscription apps bundle features and limits Besidka does not copy, and the free tiers of ChatGPT and Gemini cover plain text chat at no cost.
   priceDate: "2026-11-30"
   sources:
     - label: ChatGPT Go
@@ -325,6 +334,8 @@ comparison:
       url: https://help.openai.com/en/articles/10169521-using-projects-in-chatgpt
     - label: ChatGPT Temporary Chat
       url: https://help.openai.com/en/articles/8914046-temporary-chat-in-chatgpt
+    - label: ChatGPT Live Dictation
+      url: https://help.openai.com/en/articles/6825453-chatgpt-release-notes
     - label: ChatGPT deep research
       url: https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt
     - label: ChatGPT data analysis
@@ -369,6 +380,8 @@ comparison:
       url: https://support.google.com/gemini/answer/17209137
     - label: Gemini connected apps
       url: https://support.google.com/gemini/answer/15229592
+    - label: Gemini app voice input
+      url: https://support.google.com/gemini/answer/14554984
     - label: Claude pricing
       url: https://claude.com/pricing
     - label: Claude Pro plan
@@ -379,6 +392,10 @@ comparison:
       url: https://support.claude.com/en/articles/16762437-public-links-for-shared-chats
     - label: Claude private sharing
       url: https://support.claude.com/en/articles/16762496-share-a-chat-with-specific-people
+    - label: Claude dictation
+      url: https://academy.claude.com/tutorials/how-to-choose-between-voice-mode-and-dictation
+    - label: Claude dictation plans
+      url: https://support.claude.com/en/articles/10065434-use-dictation-on-claude-mobile
     - label: Claude Research
       url: https://support.claude.com/en/articles/11088861-use-research-on-claude
     - label: Claude memory and chat search
@@ -417,6 +434,10 @@ faqs:
     answer: Yes, with your own Exa key. You pick a search level for each message in the web search menu of the chat input, and the price shows next to every level. Lite costs $4 per 1,000 searches and is the fastest, Auto costs $7 per 1,000 and is the default, and Deep costs $12 per 1,000, searches in several steps and is slower. Exa bills your own key, and the info menu of each answer shows what its search cost.
   - question: Can Besidka generate images and documents?
     answer: Yes to both. For images, select Create image with a supported OpenAI, Google or xAI chat model, and Besidka generates one image per request. For documents, ask a chat for a report, a spreadsheet or a slide deck, and the model builds a PDF, Word, Excel or PowerPoint file that you can preview in the chat and download. Both are stored privately in your file library. They count toward your storage quota and stay available to download. You can also attach Word, Excel and PowerPoint files, and the model reads the text in them.
+  - question: Can I dictate messages instead of typing?
+    answer: Yes. When the message box is empty, the Send button turns into a microphone. Press it and talk, and your words appear in the box phrase by phrase while you speak. Nothing is sent until you press Send, so you can fix a word first. On a computer you can also hold Space in the message box to talk. Voice input detects your language on its own and runs on your own key, OpenAI's GPT Transcribe at $0.0045 a minute or Google's Gemini Transcribe 1 at about $0.0032 a minute, and its cost is added to the message it went into.
+  - question: Does Besidka keep my voice recordings?
+    answer: No. Each phrase goes to the provider whose key you use, OpenAI or Google, to be turned into text, and Besidka keeps only the text. The audio is never saved, neither on Besidka's servers nor in your browser, and silence between phrases is never sent. You can turn voice input off in Labs.
   - question: What are artifacts?
     answer: Artifacts are interactive pages and small apps that a model builds in a chat, such as a quiz, a chart, a calculator or a diagram. One opens in a side panel next to the chat, with a Preview tab and a Code tab, and every change is kept as a version. It runs in a sandbox that is separate from Besidka.
   - question: Can a model run code?
@@ -472,6 +493,9 @@ features:
   - icon: lucide:paperclip
     title: File attachments
     body: Send images, PDFs and Word, Excel and PowerPoint files. Files are stored in Besidka's Cloudflare R2 storage under your account's quota, or in your own bucket if you self-host, and can be reused across different chats.
+  - icon: lucide:mic
+    title: Voice input
+    body: Press the mic and talk. Your words appear in the message box phrase by phrase, ready to edit before you send. Runs on your own OpenAI or Google key for less than half a cent a minute, and the audio is never stored.
   - icon: lucide:git-branch
     title: Chat branching
     body: Fork any conversation mid-thread to explore a different direction without losing the original.
