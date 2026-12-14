@@ -1023,6 +1023,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/ChatInput/ModelsTrigger/GatewayRail.spec.ts',
     'tests/unit/components/ChatInput/ModelsTrigger/GatewayModelList.spec.ts',
     'tests/unit/components/ChatInput/ModelsTrigger/Panel.spec.ts',
+    'tests/unit/components/ChatInput/ModelsTrigger/Skeleton.spec.ts',
+    'tests/unit/components/ChatInput/ModelsTrigger/SkeletonRows.spec.ts',
     'tests/unit/utils/models-picker.spec.ts',
     'tests/unit/composables/visual-viewport-inset.spec.ts',
     'tests/e2e/chat/models-picker.spec.ts',

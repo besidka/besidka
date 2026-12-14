@@ -46,6 +46,7 @@
           class="absolute bottom-full left-0 z-50 mb-2 w-[min(30rem,calc(100vw-4rem))]"
         >
           <ChatInputModelsTriggerPanel
+            v-if="isPanelMounted"
             ref="panel"
             :is-open="isOpen"
             :selected-model-id="selectedModelId"
@@ -54,6 +55,7 @@
             @select="onSelect"
             @close="onClose"
           />
+          <ChatInputModelsTriggerSkeleton v-else />
         </div>
       </Transition>
       <dialog
@@ -98,16 +100,20 @@
             </div>
           </div>
           <ChatInputModelsTriggerPanel
-            v-if="hasOpened"
+            v-if="isPanelMounted"
+            v-show="isSheetContentShown"
             ref="panel"
             layout="sheet"
-            :inert="isSheetPanelInert"
             :is-open="isOpen"
             :selected-model-id="selectedModelId"
             :selected-gateway-id="selectedGatewayId"
             voice-input
             @select="onSelect"
             @close="onClose"
+          />
+          <ChatInputModelsTriggerSkeleton
+            v-if="!isSheetContentShown"
+            layout="sheet"
           />
         </div>
         <form
@@ -146,12 +152,13 @@ const {
 
 const hasOpened = shallowRef<boolean>(false)
 const isOpen = shallowRef<boolean>(false)
+const isPanelMounted = shallowRef<boolean>(false)
+const isSheetContentShown = shallowRef<boolean>(false)
 const root = useTemplateRef<HTMLDivElement>('root')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const panel = useTemplateRef<PanelHandle>('panel')
 const sheet = useTemplateRef<HTMLDialogElement>('sheet')
 const sheetBox = useTemplateRef<HTMLDivElement>('sheetBox')
-const isSheetPanelInert = shallowRef<boolean>(false)
 const panelId = useId()
 const headingId = useId()
 const isPopoverLayout = useMediaQuery('(min-width: 48rem)')
@@ -210,24 +217,56 @@ function closeAndRestoreFocus() {
 /**
  * iOS WebKit ignores the box's `autofocus` when `showModal()` picks the
  * initial focus and takes the first link or text field instead, which opens
- * the keyboard over the list. The panel is therefore inert while the dialog
- * opens (set before the render that precedes this call), and the box takes
- * focus explicitly before the panel is released.
+ * the keyboard over the list. The panel is therefore hidden (`display: none`)
+ * while the dialog opens, so the dialog holds only the header and the
+ * skeleton, and the box takes focus explicitly. Hidden content also keeps
+ * `showModal()` from restyling the whole model list before the first frame.
  */
 function showSheet(dialog: HTMLDialogElement) {
-  try {
-    dialog.showModal()
-    sheetBox.value?.focus({ preventScroll: true })
-  } finally {
-    isSheetPanelInert.value = false
-  }
+  dialog.showModal()
+  sheetBox.value?.focus({ preventScroll: true })
 }
 
 /**
- * A mounted panel is prepared in the same tick `isOpen` flips, so no frame
- * renders stale search or filter state. On the first open there is no panel
- * yet; it mounts already open and prepares itself from setup. The sheet is
- * shown only after that render, so its first frame is already prepared.
+ * Resolves after the next frame has painted: a callback in one animation
+ * frame still runs before that frame paints, so the second one is needed.
+ */
+function waitForPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        resolve()
+      })
+    })
+  })
+}
+
+/**
+ * The list is the expensive part of the picker (every model row, its badges
+ * and icons). It renders only after the open popover or sheet has painted
+ * with a skeleton, so the tap answers in the next frame on a slow phone
+ * too. A panel that is already mounted is prepared in the same tick it is
+ * shown, so no frame renders stale search or filter state; a new panel
+ * prepares itself from setup, because it mounts already open.
+ */
+async function revealPanel() {
+  await waitForPaint()
+
+  if (!isOpen.value) {
+    return
+  }
+
+  const mountedPanel = panel.value
+
+  isPanelMounted.value = true
+  isSheetContentShown.value = true
+  mountedPanel?.prepareOpen()
+}
+
+/**
+ * The popover keeps its mounted panel between opens and only shows a
+ * skeleton until the first one has rendered. The sheet hides its panel on
+ * every open until the dialog is shown, see `showSheet()`.
  */
 async function toggle() {
   if (isOpen.value) {
@@ -236,38 +275,42 @@ async function toggle() {
     return
   }
 
-  const mountedPanel = panel.value
-
   hasOpened.value = true
   isOpen.value = true
   openPopover.value = 'models'
-  mountedPanel?.prepareOpen()
 
   if (isPopoverLayout.value) {
+    if (isPanelMounted.value) {
+      panel.value?.prepareOpen()
+
+      return
+    }
+
+    await revealPanel()
+
     return
   }
 
-  isSheetPanelInert.value = true
+  isSheetContentShown.value = false
   await nextTick()
 
   if (!isOpen.value || !sheet.value || sheet.value.open) {
-    isSheetPanelInert.value = false
-
     return
   }
 
   showSheet(sheet.value)
+  await revealPanel()
 }
 
 /**
  * Escape and the Android back gesture both reach the sheet as `cancel`. The
  * panel unwinds an open detail, the inline filters or a search first; only
- * when it has nothing left does the native close run. Chrome makes a repeated
- * `cancel` without new user activation uncancelable, so the sheet can never
- * trap the back gesture.
+ * when it has nothing left, or while it is still hidden behind the skeleton,
+ * does the native close run. Chrome makes a repeated `cancel` without new
+ * user activation uncancelable, so the sheet can never trap the back gesture.
  */
 function onSheetCancel(event: Event) {
-  if (!panel.value?.handleEscape()) {
+  if (!isSheetContentShown.value || !panel.value?.handleEscape()) {
     return
   }
 

@@ -1,6 +1,7 @@
 <template>
   <li
     :id="optionId"
+    class="models-picker-row"
     role="option"
     :aria-selected="isBlocked ? false : isSelected"
     :aria-disabled="isBlocked ? true : undefined"

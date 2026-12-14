@@ -828,6 +828,19 @@ export default defineNuxtConfig({
     clientBundle: {
       includeCustomCollections: true,
       icons: [
+        // Model picker (BES-613): row, rail and filter icons, so its first
+        // open does not wait on /api/_nuxt_icon after the list renders.
+        // Provider logos stay remote: simple-icons and bxl are not installed
+        // locally, and the client bundle can only take installed sets.
+        'lucide:brain',
+        'lucide:chevron-right',
+        'lucide:eye',
+        'lucide:globe',
+        'lucide:image-plus',
+        'lucide:list-filter',
+        'lucide:star',
+        'lucide:telescope',
+        'lucide:wrench',
         'lucide:chevron-down',
         'lucide:circle-alert',
         'lucide:circle-check',

@@ -1,7 +1,8 @@
 import type { ModelSelection } from '#shared/types/model-selection.d'
-import { computed, shallowRef } from 'vue'
+import { computed, nextTick, shallowRef } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import ModelsTrigger from '../../../../app/components/ChatInput/ModelsTrigger.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -123,7 +124,28 @@ function mountPicker() {
   })
 }
 
+function stubAnimationFrame() {
+  let frameId = 0
+
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frameId += 1
+    queueMicrotask(() => {
+      callback(performance.now())
+    })
+
+    return frameId
+  })
+}
+
 describe('ChatInput/ModelsTrigger', () => {
+  beforeEach(() => {
+    stubAnimationFrame()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   beforeEach(() => {
     mocks.getModel.mockReturnValue({
       provider: { id: 'google' },
@@ -172,6 +194,7 @@ describe('ChatInput/ModelsTrigger', () => {
       .toBe(false)
 
     await selectedModel.trigger('click')
+    await flushPromises()
 
     expect(wrapper.find('[data-testid="models-picker-panel"]').exists())
       .toBe(true)
@@ -179,6 +202,34 @@ describe('ChatInput/ModelsTrigger', () => {
       '[data-testid="model-image-generation-capability"]',
     )).toHaveLength(1)
   })
+
+  it('opens the popover with a skeleton until the list has rendered',
+    async () => {
+      const wrapper = await mountPicker()
+      const trigger = wrapper.get('[data-testid="current-model-trigger"]')
+
+      trigger.element.click()
+      await nextTick()
+
+      expect(wrapper.find('[data-testid="models-picker-skeleton"]').exists())
+        .toBe(true)
+      expect(wrapper.find('[data-testid="models-picker-results"]').exists())
+        .toBe(false)
+
+      await flushPromises()
+
+      expect(wrapper.find('[data-testid="models-picker-skeleton"]').exists())
+        .toBe(false)
+      expect(wrapper.find('[data-testid="models-picker-results"]').exists())
+        .toBe(true)
+
+      await trigger.trigger('click')
+      trigger.element.click()
+      await nextTick()
+
+      expect(wrapper.find('[data-testid="models-picker-skeleton"]').exists())
+        .toBe(false)
+    })
 
   it('opens from the open-model-picker hook and stays open on a repeat',
     async () => {
@@ -189,6 +240,7 @@ describe('ChatInput/ModelsTrigger', () => {
         .toBe(false)
 
       await nuxtApp.callHook('chat-input:open-model-picker')
+      await flushPromises()
 
       expect(wrapper.find('[data-testid="models-picker-panel"]').exists())
         .toBe(true)
@@ -196,6 +248,7 @@ describe('ChatInput/ModelsTrigger', () => {
         .attributes('aria-expanded')).toBe('true')
 
       await nuxtApp.callHook('chat-input:open-model-picker')
+      await flushPromises()
 
       expect(wrapper.get('[data-testid="current-model-trigger"]')
         .attributes('aria-expanded')).toBe('true')
@@ -219,6 +272,7 @@ describe('ChatInput/ModelsTrigger', () => {
     const wrapper = await mountPicker()
 
     await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+    await flushPromises()
 
     const modelButton = wrapper.get('button[aria-label="Choose Image model"]')
 
@@ -243,6 +297,7 @@ describe('ChatInput/ModelsTrigger', () => {
     const wrapper = await mountPicker()
 
     await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+    await flushPromises()
     await wrapper.get('button[aria-label="Choose Image model"]')
       .trigger('click')
 
@@ -260,6 +315,7 @@ describe('ChatInput/ModelsTrigger', () => {
     const wrapper = await mountPicker()
 
     await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+    await flushPromises()
 
     expect(wrapper.find('[data-testid="models-picker-rail"]').exists())
       .toBe(true)
@@ -281,6 +337,7 @@ describe('ChatInput/ModelsTrigger', () => {
     const wrapper = await mountPicker()
 
     await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+    await flushPromises()
 
     expect(wrapper.find('button[aria-label="Choose Legacy model"]').exists())
       .toBe(false)
@@ -294,6 +351,7 @@ describe('ChatInput/ModelsTrigger', () => {
     const wrapper = await mountPicker()
 
     await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+    await flushPromises()
 
     const toggle = wrapper.get('[data-testid="models-picker-legacy-toggle"]')
 
@@ -309,6 +367,7 @@ describe('ChatInput/ModelsTrigger', () => {
     const wrapper = await mountPicker()
 
     await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+    await flushPromises()
     await wrapper.get('[data-testid="models-picker-legacy-toggle"]')
       .trigger('click')
 
@@ -336,6 +395,7 @@ describe('ChatInput/ModelsTrigger', () => {
     const wrapper = await mountPicker()
 
     await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+    await flushPromises()
     await wrapper.get('[data-testid="models-picker-legacy-toggle"]')
       .trigger('click')
     await wrapper.get('#model-option-legacy-model')
@@ -356,6 +416,7 @@ describe('ChatInput/ModelsTrigger', () => {
     const wrapper = await mountPicker()
 
     await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+    await flushPromises()
 
     const search = wrapper.get('[data-testid="models-picker-search"]')
     const listbox = wrapper.get('[role="listbox"][aria-label="Models"]')
@@ -384,6 +445,7 @@ describe('ChatInput/ModelsTrigger', () => {
     const wrapper = await mountPicker()
 
     await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+    await flushPromises()
 
     expect(wrapper.find('[data-testid="models-picker-legacy"]').exists())
       .toBe(false)
@@ -395,6 +457,7 @@ describe('ChatInput/ModelsTrigger', () => {
     const wrapper = await mountPicker()
 
     await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+    await flushPromises()
 
     const listbox = wrapper.get('[role="listbox"][aria-label="Models"]')
 
@@ -406,6 +469,7 @@ describe('ChatInput/ModelsTrigger', () => {
     const wrapper = await mountPicker()
 
     await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+    await flushPromises()
     await wrapper.get('[data-testid="model-favorite-toggle"]').trigger('click')
 
     expect(mocks.toggleFavoriteModel).toHaveBeenCalledWith('image-model')
@@ -435,12 +499,14 @@ describe('ChatInput/ModelsTrigger', () => {
       const trigger = wrapper.get('[data-testid="current-model-trigger"]')
 
       await trigger.trigger('click')
+      await flushPromises()
 
       const firstOpenPanel = wrapper.get(
         '[data-testid="models-picker-panel"]',
       ).element
 
       await trigger.trigger('click')
+      await flushPromises()
       await vi.waitFor(() => {
         expect(
           wrapper.get('[data-testid="models-picker-panel"]')
@@ -449,6 +515,7 @@ describe('ChatInput/ModelsTrigger', () => {
       })
 
       await trigger.trigger('click')
+      await flushPromises()
 
       expect(wrapper.get('[data-testid="models-picker-panel"]').element)
         .toBe(firstOpenPanel)
@@ -471,6 +538,7 @@ describe('ChatInput/ModelsTrigger', () => {
       const trigger = wrapper.get('[data-testid="current-model-trigger"]')
 
       await trigger.trigger('click')
+      await flushPromises()
       await wrapper.get('[data-testid="models-picker-search"]')
         .setValue('nothing here')
       await wrapper.get('[data-testid="models-picker-filter-chat"]')
@@ -479,7 +547,9 @@ describe('ChatInput/ModelsTrigger', () => {
         .trigger('click')
 
       await trigger.trigger('click')
+      await flushPromises()
       await trigger.trigger('click')
+      await flushPromises()
 
       expect(
         wrapper.get<HTMLInputElement>(
@@ -505,6 +575,7 @@ describe('ChatInput/ModelsTrigger', () => {
         .trigger('click')
 
       await trigger.trigger('click')
+      await flushPromises()
       await wrapper.get('[data-testid="models-picker-gateway-vercel"]')
         .trigger('click')
 
@@ -520,6 +591,7 @@ describe('ChatInput/ModelsTrigger', () => {
       const trigger = wrapper.get('[data-testid="current-model-trigger"]')
 
       await trigger.trigger('click')
+      await flushPromises()
       await vi.waitFor(() => {
         expect(document.activeElement).toBe(
           wrapper.get('[data-testid="models-picker-search"]').element,
@@ -527,8 +599,10 @@ describe('ChatInput/ModelsTrigger', () => {
       })
 
       await trigger.trigger('click')
+      await flushPromises()
       trigger.element.focus()
       await trigger.trigger('click')
+      await flushPromises()
 
       await vi.waitFor(() => {
         expect(document.activeElement).toBe(
@@ -572,6 +646,7 @@ describe('ChatInput/ModelsTrigger', () => {
       const trigger = wrapper.get('[data-testid="current-model-trigger"]')
 
       await trigger.trigger('click')
+      await flushPromises()
 
       const search = wrapper.get('[data-testid="models-picker-search"]')
 
@@ -584,7 +659,9 @@ describe('ChatInput/ModelsTrigger', () => {
         .toBe('gateway-model-option-openai/gpt-5.4')
 
       await trigger.trigger('click')
+      await flushPromises()
       await trigger.trigger('click')
+      await flushPromises()
 
       await vi.waitFor(() => {
         expect(
@@ -628,10 +705,12 @@ describe('ChatInput/ModelsTrigger', () => {
       const trigger = wrapper.get('[data-testid="current-model-trigger"]')
 
       await trigger.trigger('click')
+      await flushPromises()
       await wrapper.get('[data-testid="models-picker-search"]')
         .trigger('keydown', { key: 'ArrowDown' })
 
       await trigger.trigger('click')
+      await flushPromises()
 
       const input = wrapper.get<HTMLInputElement>(
         '[data-testid="models-picker-search"]',
@@ -647,6 +726,7 @@ describe('ChatInput/ModelsTrigger', () => {
       })
 
       await trigger.trigger('click')
+      await flushPromises()
 
       await vi.waitFor(() => {
         expect(document.activeElement).toBe(input)
@@ -685,6 +765,7 @@ describe('ChatInput/ModelsTrigger', () => {
 
       await wrapper.get('[data-testid="current-model-trigger"]')
         .trigger('click')
+      await flushPromises()
       await wrapper.get('[data-testid="models-picker-gateway-vercel"]')
         .trigger('click')
 
@@ -696,6 +777,7 @@ describe('ChatInput/ModelsTrigger', () => {
 
       await wrapper.get('[data-testid="current-model-trigger"]')
         .trigger('click')
+      await flushPromises()
 
       expect(wrapper.find('[data-testid="models-picker-gateway-vercel"]')
         .exists()).toBe(true)
@@ -788,6 +870,7 @@ describe('ChatInput/ModelsTrigger', () => {
 
       await wrapper.get('[data-testid="current-model-trigger"]')
         .trigger('click')
+      await flushPromises()
       await wrapper.get('[data-testid="models-picker-gateway-vercel"]')
         .trigger('click')
       await wrapper.get('[data-testid="gateway-models-retry"]').trigger('click')
@@ -820,6 +903,7 @@ describe('ChatInput/ModelsTrigger', () => {
 
       await wrapper.get('[data-testid="current-model-trigger"]')
         .trigger('click')
+      await flushPromises()
 
       expect(wrapper.get('[data-testid="models-picker-gateway-banner"]').text())
         .toContain('Vercel AI Gateway')
@@ -867,6 +951,7 @@ describe('ChatInput/ModelsTrigger', () => {
 
         await wrapper.get('[data-testid="current-model-trigger"]')
           .trigger('click')
+        await flushPromises()
         await wrapper.get('[data-testid="models-picker-gateway-vercel"]')
           .trigger('click')
 
@@ -1154,6 +1239,7 @@ describe('ChatInput/ModelsTrigger', () => {
 
         await wrapper.get('[data-testid="current-model-trigger"]')
           .trigger('click')
+        await flushPromises()
         await wrapper.get('[data-testid="models-picker-gateway-vercel"]')
           .trigger('click')
 
@@ -1165,6 +1251,7 @@ describe('ChatInput/ModelsTrigger', () => {
 
         await wrapper.get('[data-testid="current-model-trigger"]')
           .trigger('click')
+        await flushPromises()
 
         expect(wrapper.find('[data-testid="models-picker-filter-reasoning"]')
           .exists()).toBe(false)
@@ -1353,6 +1440,7 @@ describe('ChatInput/ModelsTrigger', () => {
 
         await wrapper.get('[data-testid="current-model-trigger"]')
           .trigger('click')
+        await flushPromises()
         await wrapper.get('[data-testid="models-picker-gateway-cloudflare"]')
           .trigger('click')
 
@@ -1414,6 +1502,7 @@ describe('ChatInput/ModelsTrigger', () => {
 
         await wrapper.get('[data-testid="current-model-trigger"]')
           .trigger('click')
+        await flushPromises()
         await wrapper.get('[data-testid="models-picker-gateway-cloudflare"]')
           .trigger('click')
 

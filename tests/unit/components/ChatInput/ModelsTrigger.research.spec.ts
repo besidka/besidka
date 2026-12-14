@@ -1,6 +1,7 @@
 import { shallowRef } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import ModelsTrigger from '../../../../app/components/ChatInput/ModelsTrigger.vue'
 
@@ -28,6 +29,7 @@ async function openPicker() {
   })
 
   await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+  await flushPromises()
 
   return wrapper
 }
@@ -38,7 +40,28 @@ function findModelButton(wrapper: VueWrapper, modelName: string) {
   })
 }
 
+function stubAnimationFrame() {
+  let frameId = 0
+
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frameId += 1
+    queueMicrotask(() => {
+      callback(performance.now())
+    })
+
+    return frameId
+  })
+}
+
 describe('ChatInput/ModelsTrigger', () => {
+  beforeEach(() => {
+    stubAnimationFrame()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('renders the deep research badge and cost/time tooltip for a research model', async () => {
     const wrapper = await openPicker()
     const researchButton = findModelButton(wrapper, 'Gemini Deep Research')

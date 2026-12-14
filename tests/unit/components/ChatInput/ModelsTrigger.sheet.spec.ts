@@ -1,14 +1,7 @@
 import type { ModelSelection } from '#shared/types/model-selection.d'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, shallowRef } from 'vue'
 import ModelsTrigger from '../../../../app/components/ChatInput/ModelsTrigger.vue'
 
@@ -129,7 +122,28 @@ function isSheetOpen(wrapper: PickerWrapper): boolean {
   return getSheet(wrapper).element.hasAttribute('open')
 }
 
+function stubAnimationFrame() {
+  let frameId = 0
+
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frameId += 1
+    queueMicrotask(() => {
+      callback(performance.now())
+    })
+
+    return frameId
+  })
+}
+
 describe('ChatInput/ModelsTrigger below md', () => {
+  beforeEach(() => {
+    stubAnimationFrame()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   let dialog: ReturnType<typeof stubDialog>
 
   beforeEach(() => {
@@ -236,7 +250,7 @@ describe('ChatInput/ModelsTrigger below md', () => {
         const firstLinkOrField = Array.from(
           this.querySelectorAll<HTMLElement>('a[href], input'),
         ).find((element) => {
-          return !element.closest('[inert]')
+          return !element.closest('[inert], [style*="display: none"]')
         })
 
         firstLinkOrField?.focus()
@@ -255,6 +269,50 @@ describe('ChatInput/ModelsTrigger below md', () => {
 
       expect(search.element.closest('[inert]')).toBeNull()
       expect(document.activeElement).toBe(box.element)
+    })
+
+  it('shows the dialog with a skeleton first and the list after it paints',
+    async () => {
+      const contentAtShow: { hasSkeleton: boolean, hasVisibleList: boolean }[]
+        = []
+
+      dialog.showModal.mockImplementation(function (this: HTMLDialogElement) {
+        this.setAttribute('open', '')
+
+        const results = this.querySelector<HTMLElement>(
+          '[data-testid="models-picker-results"]',
+        )
+
+        contentAtShow.push({
+          hasSkeleton: !!this.querySelector(
+            '[data-testid="models-picker-skeleton"]',
+          ),
+          hasVisibleList: !!results
+            && !results.closest('[style*="display: none"]'),
+        })
+      })
+
+      const wrapper = await mountPicker()
+
+      await openSheet(wrapper)
+
+      expect(contentAtShow).toEqual([
+        { hasSkeleton: true, hasVisibleList: false },
+      ])
+      expect(wrapper.find('[data-testid="models-picker-skeleton"]').exists())
+        .toBe(false)
+      expect(wrapper.get('[data-testid="models-picker-results"]').isVisible())
+        .toBe(true)
+
+      await wrapper.get('[data-testid="models-picker-close"]').trigger('click')
+      await openSheet(wrapper)
+
+      expect(contentAtShow).toEqual([
+        { hasSkeleton: true, hasVisibleList: false },
+        { hasSkeleton: true, hasVisibleList: false },
+      ])
+      expect(wrapper.get('[data-testid="models-picker-results"]').isVisible())
+        .toBe(true)
     })
 
   it('opens the sheet and focuses its box from the open-model-picker hook',

@@ -22,7 +22,7 @@ function measureHiddenEdges(element: HTMLElement, axis: ScrollAxis) {
  * here" rather than as clipped. It re-measures on scroll, when the container
  * or any of its direct children changes size, and when descendants are added
  * or removed, so a row that appears or disappears updates the fade without a
- * scroll event.
+ * scroll event. Scroll and mutation measurements wait for the next frame.
  */
 export function useScrollEdgeFade(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
@@ -68,7 +68,46 @@ export function useScrollEdgeFade(
     hasHiddenBelow.value = hiddenEdges.end
   }
 
-  useEventListener(() => toValue(target), 'scroll', update, {
+  let scheduledFrame: number | null = null
+  let isUpdateScheduled = false
+
+  /**
+   * Scroll events and DOM mutations can arrive while styles are dirty (a
+   * dialog opening, a list patching). Reading the scroll metrics there forces
+   * a synchronous style and layout pass over the whole list, so those paths
+   * measure once in the next frame instead. Resize observer callbacks run
+   * after layout and keep measuring right away.
+   */
+  function scheduleUpdate() {
+    if (isUpdateScheduled) {
+      return
+    }
+
+    if (typeof requestAnimationFrame !== 'function') {
+      update()
+
+      return
+    }
+
+    isUpdateScheduled = true
+    scheduledFrame = requestAnimationFrame(() => {
+      isUpdateScheduled = false
+      scheduledFrame = null
+      update()
+    })
+  }
+
+  tryOnScopeDispose(() => {
+    if (!isUpdateScheduled || scheduledFrame === null) {
+      return
+    }
+
+    cancelAnimationFrame(scheduledFrame)
+    isUpdateScheduled = false
+    scheduledFrame = null
+  })
+
+  useEventListener(() => toValue(target), 'scroll', scheduleUpdate, {
     passive: true,
   })
   watch(() => toValue(target), collectObservedElements, {
@@ -78,7 +117,7 @@ export function useScrollEdgeFade(
   useResizeObserver(observedElements, update)
   useMutationObserver(() => toValue(target), () => {
     collectObservedElements()
-    update()
+    scheduleUpdate()
   }, {
     childList: true,
     subtree: true,
