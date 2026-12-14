@@ -163,7 +163,7 @@
       </component>
       <span
         data-testid="gateway-model-actions"
-        class="shrink-0 flex items-center gap-1 max-xs:flex-col"
+        class="shrink-0 flex items-center gap-1 max-xs:flex-col pointer-coarse:gap-3"
       >
         <button
           type="button"
@@ -181,19 +181,16 @@
           />
         </button>
         <button
+          v-tooltip="isFavorite ? 'Remove from favorites' : 'Add to favorites'"
           type="button"
           data-testid="gateway-model-favorite-toggle"
-          class="btn btn-ghost btn-ghost-legacy btn-xs btn-circle shrink-0 max-xs:[--size:calc(var(--size-field)_*_7)] tooltip tooltip-left"
+          class="btn btn-ghost btn-ghost-legacy btn-xs btn-circle shrink-0 max-xs:[--size:calc(var(--size-field)_*_7)] hitslop"
           :class="{ 'text-warning': isFavorite }"
           :aria-label="isFavorite
             ? `Remove ${model.name} from favorites`
             : `Add ${model.name} to favorites`
           "
           :aria-pressed="isFavorite"
-          :data-tip="isFavorite
-            ? 'Remove from favorites'
-            : 'Add to favorites'
-          "
           @click.stop="emit('toggleFavorite')"
         >
           <Icon

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   useGatewayCatalog: vi.fn(),
   toggleFavoriteModel: vi.fn(),
   toggleFavoriteGatewayModel: vi.fn(),
+  toggleFavoriteVoiceModel: vi.fn(),
   getFavoriteGatewayModels: vi.fn(),
   refreshGatewayCatalog: vi.fn(),
   refreshUserKeys: vi.fn(),
@@ -81,6 +82,25 @@ const openAiModel = {
   name: 'OpenAI model',
 } as Model
 
+function transcriptionModel(id: string, name: string) {
+  return {
+    id,
+    name,
+    description: 'Speech to text',
+    priceTier: '$',
+    price: { unit: 'minute', perMinute: 0.004, display: '$0.004 / minute' },
+    languages: {
+      coverage: 'broad',
+      count: 50,
+      autoDetect: true,
+      hint: 'single',
+    },
+    returnsLanguage: false,
+    priceSource: 'https://example.com',
+    priceCheckedAt: '2026-12-14',
+  }
+}
+
 const gatewayModel = {
   id: 'anthropic/claude-opus-5',
   name: 'Claude Opus 5',
@@ -145,6 +165,16 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       getFavoriteGatewayModels: mocks.getFavoriteGatewayModels,
       toggleFavoriteModel: mocks.toggleFavoriteModel,
       toggleFavoriteGatewayModel: mocks.toggleFavoriteGatewayModel,
+      favoriteVoiceModels: shallowRef<string[]>([]),
+      toggleFavoriteVoiceModel: mocks.toggleFavoriteVoiceModel,
+      voiceInput: shallowRef({
+        model: null,
+        language: null,
+        holdSpace: null,
+        noticeAckProviders: [],
+        silenceNoticeSeen: false,
+      }),
+      setVoiceInput: vi.fn(async () => true),
     })
     mocks.useUserKeys.mockReturnValue({
       pending: shallowRef(false),
@@ -554,6 +584,175 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
 
     expect(keyed.find('[data-testid="models-picker-voice-chip"]').exists())
       .toBe(true)
+  })
+
+  describe('voice filter', () => {
+    beforeEach(() => {
+      keyedProviderIds.value = ['google', 'openai', 'vercel']
+      mocks.getProviders.mockReturnValue({
+        providers: [
+          {
+            id: 'google',
+            name: 'Google AI Studio',
+            models: [googleModel, imageModel],
+            transcriptionModels: [
+              transcriptionModel('gemini-transcribe-1', 'Gemini Transcribe 1'),
+            ],
+          },
+          {
+            id: 'openai',
+            name: 'OpenAI',
+            models: [openAiModel],
+            transcriptionModels: [
+              transcriptionModel('gpt-transcribe', 'GPT Transcribe'),
+            ],
+          },
+          { id: 'anthropic', name: 'Anthropic', models: [baseModel] },
+        ],
+      })
+    })
+
+    async function mountVoice() {
+      const wrapper = await mountPanel({ voiceInput: true })
+
+      await wrapper.get('[data-testid="models-picker-voice-chip"]')
+        .trigger('click')
+
+      return wrapper
+    }
+
+    it('shows voice models in the provider view and keeps the rail',
+      async () => {
+        const wrapper = await mountVoice()
+
+        expect(wrapper.find('[data-testid="models-picker-voice-list"]')
+          .exists()).toBe(true)
+        expect(wrapper.find('#model-option-google-model').exists())
+          .toBe(false)
+        expect(wrapper.find('[data-testid="models-picker-rail"]').exists())
+          .toBe(true)
+        expect(wrapper.find('[data-testid="models-picker-rail-anthropic"]')
+          .exists()).toBe(false)
+        expect(wrapper.get('[data-testid="models-picker-rail-openai-count"]')
+          .text()).toBe('1')
+        expect(wrapper.find('[data-testid="models-picker-search-row"]')
+          .exists()).toBe(true)
+        expect(wrapper.find('[data-testid="models-picker-filter-trigger"]')
+          .exists()).toBe(false)
+
+        wrapper.unmount()
+      })
+
+    it('clears the earlier filters when it turns on', async () => {
+      const wrapper = await mountPanel({ voiceInput: true })
+
+      await wrapper.get('[data-testid="models-picker-rail-google"]')
+        .trigger('click')
+      await wrapper.get('[data-testid="models-picker-voice-chip"]')
+        .trigger('click')
+
+      expect(wrapper.get('[data-testid="models-picker-rail-google"]')
+        .attributes('aria-pressed')).toBe('false')
+      expect(wrapper.find('[data-testid="voice-model-gpt-transcribe"]')
+        .exists()).toBe(true)
+
+      wrapper.unmount()
+    })
+
+    it('narrows voice models by the rail provider and search', async () => {
+      const wrapper = await mountVoice()
+
+      await wrapper.get('[data-testid="models-picker-rail-openai"]')
+        .trigger('click')
+
+      expect(wrapper.find('[data-testid="voice-model-gemini-transcribe-1"]')
+        .exists()).toBe(false)
+      expect(wrapper.find('[data-testid="voice-model-automatic"]').exists())
+        .toBe(false)
+
+      await wrapper.get('input').setValue('gemini')
+
+      expect(wrapper.find('[data-testid="voice-model-gemini-transcribe-1"]')
+        .exists()).toBe(true)
+      expect(wrapper.find('[data-testid="voice-model-gpt-transcribe"]')
+        .exists()).toBe(false)
+
+      wrapper.unmount()
+    })
+
+    it('shows a gateway\'s voice models with its vendor rail', async () => {
+      const wrapper = await mountVoice()
+
+      await wrapper.get('[data-testid="models-picker-gateway-vercel"]')
+        .trigger('click')
+
+      expect(wrapper.find(
+        '[data-testid="voice-model-vercel:openai/gpt-transcribe"]',
+      ).exists()).toBe(true)
+      expect(wrapper.find('[data-testid="voice-model-gpt-transcribe"]')
+        .exists()).toBe(false)
+      expect(wrapper.find(
+        '[data-testid="models-picker-gateway-provider-openai"]',
+      ).exists()).toBe(true)
+
+      await wrapper.get('[data-testid="models-picker-gateway-provider-openai"]')
+        .trigger('click')
+
+      expect(wrapper.find(
+        '[data-testid="voice-model-vercel:google/gemini-3.5-transcribe"]',
+      ).exists()).toBe(false)
+
+      await wrapper.get('[data-testid="models-picker-voice-exit"]')
+        .trigger('click')
+
+      expect(wrapper.find('[data-testid="models-picker-voice-list"]')
+        .exists()).toBe(false)
+      expect(wrapper.find('[data-testid="models-picker-gateway-banner"]')
+        .exists()).toBe(true)
+
+      wrapper.unmount()
+    })
+
+    it('keeps voice favorites apart from chat favorites', async () => {
+      mocks.useUserSetting.mockReturnValue({
+        ...mocks.useUserSetting(),
+        favoriteVoiceModels: shallowRef<string[]>(['gpt-transcribe']),
+      })
+
+      const chat = await mountPanel({ voiceInput: true })
+
+      expect(chat.find('[data-testid="models-picker-rail-favorites"]')
+        .exists()).toBe(false)
+
+      await chat.get('[data-testid="models-picker-voice-chip"]')
+        .trigger('click')
+
+      expect(chat.find('[data-testid="models-picker-rail-favorites"]')
+        .exists()).toBe(true)
+
+      await chat.get('[data-testid="voice-model-favorite-gemini-transcribe-1"]')
+        .trigger('click')
+
+      expect(mocks.toggleFavoriteVoiceModel)
+        .toHaveBeenCalledWith('gemini-transcribe-1')
+
+      chat.unmount()
+    })
+
+    it('opens on chat models again after it closes', async () => {
+      const wrapper = await mountVoice()
+
+      await wrapper.setProps({ isOpen: false })
+      await wrapper.setProps({ isOpen: true })
+      await (wrapper.vm as unknown as { prepareOpen: () => Promise<void> })
+        .prepareOpen()
+      await nextTick()
+
+      expect(wrapper.find('[data-testid="models-picker-voice-list"]')
+        .exists()).toBe(false)
+
+      wrapper.unmount()
+    })
   })
 
   it('emits close with focus restore on Escape', async () => {

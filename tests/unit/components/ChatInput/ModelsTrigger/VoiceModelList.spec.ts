@@ -3,6 +3,9 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import VoiceModelList from '~/components/ChatInput/ModelsTrigger/VoiceModelList.vue'
+import { listTranscriptionModels } from '#shared/utils/voice-input'
+import type { TranscriptionModelEntry } from '#shared/utils/voice-input'
+import { getProviders } from '#shared/utils/providers'
 
 enableAutoUnmount(afterEach)
 
@@ -36,9 +39,21 @@ mockNuxtImport('useUserKeys', () => {
 })
 mockNuxtImport('useSuccessMessage', () => mocks.successMessage)
 
-function mountList() {
+function entriesOf(gateway: string | null): TranscriptionModelEntry[] {
+  return listTranscriptionModels(getProviders().providers).filter((entry) => {
+    return entry.gateway === gateway
+  })
+}
+
+function mountList(props: Record<string, unknown> = {}) {
   return mountSuspended(VoiceModelList, {
-    props: { listboxId: 'voice-list' },
+    props: {
+      listboxId: 'voice-list',
+      entries: entriesOf(null),
+      favoriteIds: [],
+      showAutomatic: true,
+      ...props,
+    },
   })
 }
 
@@ -66,6 +81,15 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
       .toContain('Now GPT Transcribe')
   })
 
+  it('hides Automatic when the view asks for it', async () => {
+    keyProviders.value = ['openai', 'google']
+
+    const wrapper = await mountList({ showAutomatic: false })
+
+    expect(wrapper.find('[data-testid="voice-model-automatic"]').exists())
+      .toBe(false)
+  })
+
   it('hides Automatic with one key and shows its model as chosen', async () => {
     const wrapper = await mountList()
 
@@ -90,6 +114,16 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
     await flushPromises()
 
     expect(mocks.setVoiceInput).not.toHaveBeenCalled()
+  })
+
+  it('shows the price per minute on the price badge', async () => {
+    const wrapper = await mountList()
+    const badge = wrapper.get('[data-testid="voice-model-price-gpt-transcribe"]')
+
+    expect(badge.attributes('data-tip')).toBe('$0.0045 / minute')
+    expect(badge.classes()).toEqual(
+      expect.arrayContaining(['tooltip', 'tooltip-soft', 'tooltip-bottom']),
+    )
   })
 
   it('opens the model details with price and languages', async () => {
@@ -134,47 +168,14 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
     expect(wrapper.emitted('selected')).toBeUndefined()
   })
 
-  it('keeps gateway sections closed until one is opened', async () => {
-    const wrapper = await mountList()
-    const toggle = wrapper.get('[data-testid="voice-gateway-toggle-openrouter"]')
-
-    expect(toggle.attributes('aria-expanded')).toBe('false')
-    expect(wrapper.find(
-      '[data-testid="voice-model-openrouter:openai/whisper-large-v3-turbo"]',
-    ).exists()).toBe(false)
-    expect(wrapper.find('[data-testid="voice-gateway-key-required-openrouter"]')
-      .exists()).toBe(true)
-
-    await toggle.trigger('click')
-
-    expect(toggle.attributes('aria-expanded')).toBe('true')
-    expect(wrapper.find(
-      '[data-testid="voice-model-openrouter:openai/whisper-large-v3-turbo"]',
-    ).exists()).toBe(true)
-  })
-
-  it('opens the section of a saved gateway model', async () => {
-    keyProviders.value = ['openrouter']
-    voiceSettings.value.model = 'openrouter:openai/whisper-large-v3-turbo'
-
-    const wrapper = await mountList()
-    const row = wrapper.get(
-      '[data-testid="voice-model-openrouter:openai/whisper-large-v3-turbo"]',
-    )
-
-    expect(row.element.closest('li')?.getAttribute('aria-selected'))
-      .toBe('true')
-    expect(wrapper.find('[data-testid="voice-gateway-key-required-openrouter"]')
-      .exists()).toBe(false)
-  })
-
   it('saves a gateway model with its route and names the gateway', async () => {
     keyProviders.value = ['openai', 'vercel-gateway']
 
-    const wrapper = await mountList()
+    const wrapper = await mountList({
+      entries: entriesOf('vercel'),
+      showAutomatic: false,
+    })
 
-    await wrapper.get('[data-testid="voice-gateway-toggle-vercel"]')
-      .trigger('click')
     await wrapper.get('[data-testid="voice-model-vercel:openai/gpt-transcribe"]')
       .trigger('click')
     await flushPromises()
@@ -185,17 +186,79 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
     expect(mocks.successMessage.mock.calls[0]![0]).toContain('via Vercel')
   })
 
-  it('colors the language icon by how many languages a model knows', async () => {
-    const wrapper = await mountList()
+  it('colors the language chip by how many languages a model knows', async () => {
+    keyProviders.value = ['openrouter']
 
-    expect(wrapper.get('[data-testid="voice-model-languages-gpt-transcribe"]')
-      .attributes('data-tier')).toBe('many')
+    const wrapper = await mountList({ entries: entriesOf('openrouter') })
+    const many = wrapper.get(
+      '[data-testid="voice-model-languages-openrouter:openai/whisper-large-v3-turbo"]',
+    )
+    const unknown = wrapper.get(
+      '[data-testid="voice-model-languages-openrouter:meta/muse-voice-transcribe-1.0"]',
+    )
 
-    await wrapper.get('[data-testid="voice-gateway-toggle-openrouter"]')
+    expect(many.attributes('data-tier')).toBe('many')
+    expect(many.classes()).toEqual(
+      expect.arrayContaining(['capability-chip', 'text-success']),
+    )
+    expect(unknown.attributes('data-tier')).toBe('unknown')
+    expect(unknown.attributes('data-tip')).toBe('Language count not published')
+  })
+
+  it('lists favorites first and toggles one', async () => {
+    const wrapper = await mountList({ favoriteIds: ['deepseek-asr'] })
+
+    expect(wrapper.text()).toContain('Favorites')
+    expect(wrapper.text()).toContain('Other models')
+
+    const favorite = wrapper.get(
+      '[data-testid="voice-model-favorite-deepseek-asr"]',
+    )
+
+    expect(favorite.attributes('aria-pressed')).toBe('true')
+    expect(favorite.classes()).toContain('hitslop')
+
+    await wrapper.get('[data-testid="voice-model-favorite-gpt-transcribe"]')
       .trigger('click')
 
-    expect(wrapper.get(
-      '[data-testid="voice-model-languages-openrouter:meta/muse-voice-transcribe-1.0"]',
-    ).attributes('data-tier')).toBe('unknown')
+    expect(wrapper.emitted('toggleFavorite')).toEqual([['gpt-transcribe']])
+  })
+
+  it('offers to clear filters when nothing matches', async () => {
+    const wrapper = await mountList({
+      entries: [],
+      showAutomatic: false,
+      hasActiveFilters: true,
+      emptyMessage: 'No models match the selected filters.',
+    })
+
+    expect(wrapper.text()).toContain('No models match the selected filters.')
+
+    await wrapper.get('[data-testid="models-picker-clear-filters"]')
+      .trigger('click')
+
+    expect(wrapper.emitted('clearFilters')).toHaveLength(1)
+  })
+
+  it('moves the highlight with the keyboard and chooses with Enter', async () => {
+    keyProviders.value = ['openai', 'google']
+
+    const wrapper = await mountList()
+    const list = wrapper.vm as unknown as {
+      moveHighlight: (step: number) => void
+      selectHighlighted: () => void
+    }
+
+    expect(wrapper.emitted('highlight')!.at(-1))
+      .toEqual(['voice-option-automatic'])
+
+    list.moveHighlight(1)
+    await flushPromises()
+    list.selectHighlighted()
+    await flushPromises()
+
+    expect(mocks.setVoiceInput).toHaveBeenCalledWith({
+      model: 'gemini-transcribe-1',
+    })
   })
 })

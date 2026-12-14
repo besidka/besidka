@@ -80,6 +80,14 @@ export const VOICE_INPUT_AUTOMATIC_ORDER: VoiceInputDirectProviderId[] = [
 /** Joins a gateway id and its model id into one saved voice model id. */
 export const VOICE_INPUT_GATEWAY_SEPARATOR = ':'
 
+/**
+ * Voice models share the `favoriteModels` list with chat models under this
+ * prefix. A chat model id never starts with it, so the chat favorites (which
+ * keep only ids in the chat catalog) never show a voice entry, and no new
+ * column or migration is needed.
+ */
+export const VOICE_INPUT_FAVORITE_PREFIX = 'voice:'
+
 export const DEFAULT_VOICE_INPUT_SETTINGS: VoiceInputSettings = {
   model: null,
   language: null,

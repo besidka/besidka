@@ -1,251 +1,335 @@
 <template>
   <div data-testid="models-picker-voice-list">
-    <ul
+    <div
       :id="listboxId"
       role="listbox"
       aria-label="Voice input models"
-      class="flex flex-col gap-0.5"
     >
-      <li
-        v-if="canChooseAutomatic"
-        role="option"
-        :aria-selected="!selectedModelId"
+      <ul
+        v-if="isAutomaticVisible"
+        class="flex flex-col gap-0.5"
+        role="presentation"
       >
-        <div
-          class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 transition-colors"
-          :class="!selectedModelId
-            ? 'bg-accent/15'
-            : 'hover:bg-base-content/5'"
+        <li
+          :id="AUTOMATIC_OPTION_ID"
+          role="option"
+          class="models-picker-row"
+          :aria-selected="!selectedModelId"
         >
-          <button
-            type="button"
-            data-testid="voice-model-automatic"
-            class="grow min-w-0 flex items-center gap-2 py-1 text-left cursor-pointer pointer-coarse:min-h-12"
-            @click="select(null)"
+          <div
+            class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 transition-colors"
+            :class="getRowClass(AUTOMATIC_OPTION_ID, !selectedModelId, false)"
           >
-            <Icon
-              name="lucide:sparkles"
-              size="14"
-              class="shrink-0 text-base-content/40"
-            />
-            <span
-              class="truncate text-sm font-medium"
-              :class="{ 'text-accent': !selectedModelId }"
+            <button
+              type="button"
+              data-testid="voice-model-automatic"
+              class="grow min-w-0 flex items-center gap-2 py-1 text-left cursor-pointer pointer-coarse:min-h-12"
+              @click="select(null)"
             >
-              Automatic
-            </span>
-            <span class="min-w-0 truncate text-xs text-base-content/60">
-              {{ automaticHint }}
-            </span>
-          </button>
-        </div>
-      </li>
+              <Icon
+                name="lucide:sparkles"
+                size="14"
+                class="shrink-0 text-base-content/40"
+              />
+              <span
+                class="truncate text-sm font-medium"
+                :class="{ 'text-accent': !selectedModelId }"
+              >
+                Automatic
+              </span>
+              <span class="min-w-0 truncate text-xs text-base-content/60">
+                {{ automaticHint }}
+              </span>
+            </button>
+          </div>
+        </li>
+      </ul>
       <template
-        v-for="group in groups"
-        :key="group.key"
+        v-for="section in sections"
+        :key="section.id"
       >
-        <li
-          v-if="!group.gateway"
-          role="presentation"
-          class="px-2 pt-2 pb-1 text-[0.65rem] font-semibold uppercase tracking-wide opacity-50"
+        <p
+          v-if="section.label"
+          :id="`${listboxId}-${section.id}-label`"
+          class="px-2 pt-1.5 pb-1 text-[0.65rem] font-semibold uppercase tracking-wide opacity-50"
         >
-          {{ group.label }}
-        </li>
-        <li
-          v-else
-          role="presentation"
-          class="mt-1 pt-1 border-t border-base-content/10"
+          {{ section.label }}
+        </p>
+        <ul
+          class="flex flex-col gap-0.5"
+          :role="section.label ? 'group' : 'presentation'"
+          :aria-labelledby="section.label
+            ? `${listboxId}-${section.id}-label`
+            : undefined
+          "
         >
-          <button
-            type="button"
-            :data-testid="`voice-gateway-toggle-${group.gateway}`"
-            class="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-[0.65rem] font-semibold uppercase tracking-wide cursor-pointer transition-colors hover:bg-base-content/5 pointer-coarse:min-h-12"
-            :aria-expanded="isGroupExpanded(group.key)"
-            @click="toggleGroup(group.key)"
-          >
-            <span class="flex items-center gap-1.5 opacity-50">
-              <Icon
-                name="lucide:chevron-right"
-                size="12"
-                class="transition-transform"
-                :class="{ 'rotate-90': isGroupExpanded(group.key) }"
-              />
-              <ProviderIcon
-                :provider-id="group.gateway"
-                class="!size-3 shrink-0"
-              />
-              {{ group.label }} · {{ group.entries.length }}
-            </span>
-            <span
-              v-if="!isRouteKeyed(group.gateway)"
-              :data-testid="`voice-gateway-key-required-${group.gateway}`"
-              class="badge badge-xs badge-soft badge-warning ms-auto shrink-0 gap-1 font-semibold normal-case tracking-normal"
-            >
-              <Icon
-                name="lucide:key-round"
-                size="10"
-              />
-              Key required
-            </span>
-          </button>
-        </li>
-        <template v-if="!group.gateway || isGroupExpanded(group.key)">
-          <li
-            v-for="entry in group.entries"
+          <template
+            v-for="entry in section.entries"
             :key="entry.id"
-            role="option"
-            :aria-selected="selectedModelId === entry.id"
-            :aria-disabled="isDisabled(entry) ? true : undefined"
           >
-            <div
-              class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 transition-colors"
-              :class="{
-                'bg-accent/15': selectedModelId === entry.id,
-                'hover:bg-base-content/5': selectedModelId !== entry.id
-                  && !isDisabled(entry)
-              }"
+            <li
+              :id="getOptionId(entry.id)"
+              role="option"
+              class="models-picker-row"
+              :aria-selected="isDisabled(entry)
+                ? false
+                : selectedModelId === entry.id"
+              :aria-disabled="isDisabled(entry) ? true : undefined"
             >
-              <component
-                :is="isDisabled(entry) ? 'div' : 'button'"
-                :type="isDisabled(entry) ? undefined : 'button'"
-                :data-testid="`voice-model-${entry.id}`"
-                class="grow min-w-0 flex flex-wrap xs:flex-nowrap items-center gap-x-2 gap-y-1 py-1 text-left"
-                :class="isDisabled(entry) ? 'opacity-50' : 'cursor-pointer'"
-                @click="isDisabled(entry) ? undefined : select(entry.id)"
+              <div
+                class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 transition-colors"
+                :class="getRowClass(
+                  getOptionId(entry.id),
+                  selectedModelId === entry.id,
+                  isDisabled(entry),
+                )"
               >
-                <span class="min-w-0 flex items-center gap-1.5">
-                  <ProviderIcon
-                    :provider-id="entry.provider"
-                    class="!size-3.5 shrink-0 text-base-content/40"
-                  />
+                <component
+                  :is="isDisabled(entry) ? 'div' : 'button'"
+                  :type="isDisabled(entry) ? undefined : 'button'"
+                  :data-testid="`voice-model-${entry.id}`"
+                  :aria-label="isDisabled(entry)
+                    ? undefined
+                    : `Choose ${entry.model.name}`"
+                  class="grow min-w-0 flex flex-wrap xs:flex-nowrap items-center gap-x-2 gap-y-1 py-1 text-left"
+                  :class="isDisabled(entry) ? 'opacity-50' : 'cursor-pointer'"
+                  @click="isDisabled(entry) ? undefined : select(entry.id)"
+                >
                   <span
-                    class="truncate text-sm font-medium"
-                    :class="{ 'text-accent': selectedModelId === entry.id }"
+                    v-if="isMissingKey(entry)"
+                    class="sr-only"
                   >
-                    {{ entry.model.name }}
+                    Add your {{ entry.providerName }} API key to use this
+                    model.
                   </span>
-                </span>
+                  <span
+                    class="w-full xs:w-auto min-w-0 flex items-center gap-1.5"
+                  >
+                    <ProviderIcon
+                      :provider-id="entry.provider"
+                      :label="entry.provider"
+                      class="!size-3.5 shrink-0 text-base-content/40"
+                    />
+                    <span
+                      class="truncate text-sm font-medium"
+                      :class="{ 'text-accent': selectedModelId === entry.id }"
+                    >
+                      {{ entry.model.name }}
+                    </span>
+                  </span>
+                  <span
+                    v-if="isMissingKey(entry)"
+                    data-testid="voice-model-key-required"
+                    class="badge badge-xs badge-soft badge-warning shrink-0 gap-1 font-semibold max-xs:ml-5"
+                  >
+                    <Icon
+                      name="lucide:key-round"
+                      size="10"
+                    />
+                    Key required
+                  </span>
+                  <span
+                    v-if="entry.model.priceTier"
+                    :data-testid="`voice-model-price-${entry.id}`"
+                    class="badge badge-xs badge-soft shrink-0 font-semibold tooltip tooltip-soft tooltip-bottom"
+                    :class="[
+                      getPriceTierClass(entry.model.priceTier),
+                      { 'max-xs:ml-5': !isMissingKey(entry) },
+                    ]"
+                    :data-tip="entry.model.price.display"
+                  >
+                    {{ entry.model.priceTier }}
+                    <span class="sr-only">
+                      {{ entry.model.price.display }}
+                    </span>
+                  </span>
+                  <span
+                    v-if="languageWarning(entry)"
+                    data-testid="voice-model-language-warning"
+                    class="badge badge-xs badge-soft badge-warning shrink-0 font-semibold"
+                  >
+                    {{ languageWarning(entry) }}
+                  </span>
+                  <span
+                    v-if="languageTier(entry) !== 'single'"
+                    class="shrink-0 flex gap-1 items-center xs:ml-auto"
+                  >
+                    <span
+                      :data-testid="`voice-model-languages-${entry.id}`"
+                      :data-tier="languageTier(entry)"
+                      role="img"
+                      :aria-label="languageTooltip(entry)"
+                      class="capability-chip shrink-0 flex items-center p-1 rounded-full"
+                      :class="[
+                        languageIconClass(entry),
+                        { 'tooltip tooltip-soft tooltip-bottom': hasTooltip },
+                      ]"
+                      :data-tip="languageTooltip(entry)"
+                    >
+                      <Icon
+                        name="lucide:languages"
+                        size="12"
+                      />
+                    </span>
+                  </span>
+                </component>
                 <span
-                  v-if="!entry.gateway && !isRouteKeyed(entry.route)"
-                  data-testid="voice-model-key-required"
-                  class="badge badge-xs badge-soft badge-warning shrink-0 gap-1 font-semibold"
+                  data-testid="voice-model-actions"
+                  class="shrink-0 flex items-center gap-1 max-xs:flex-col pointer-coarse:gap-3"
                 >
-                  <Icon
-                    name="lucide:key-round"
-                    size="10"
-                  />
-                  Key required
+                  <button
+                    type="button"
+                    :data-testid="`voice-model-info-${entry.id}`"
+                    class="btn btn-ghost btn-xs btn-circle shrink-0 max-xs:[--size:calc(var(--size-field)_*_7)] hitslop"
+                    :class="{ 'text-accent btn-active': detailId === entry.id }"
+                    :aria-label="`About ${entry.model.name}`"
+                    :aria-expanded="detailId === entry.id"
+                    @click.stop="toggleDetail(entry.id)"
+                  >
+                    <Icon
+                      name="lucide:info"
+                      size="14"
+                    />
+                  </button>
+                  <button
+                    v-if="!isLegacy(entry)"
+                    v-tooltip="isFavorite(entry)
+                      ? 'Remove from favorites'
+                      : 'Add to favorites'"
+                    type="button"
+                    :data-testid="`voice-model-favorite-${entry.id}`"
+                    class="btn btn-ghost btn-ghost-legacy btn-xs btn-circle shrink-0 max-xs:[--size:calc(var(--size-field)_*_7)] hitslop"
+                    :class="{ 'text-warning': isFavorite(entry) }"
+                    :aria-label="isFavorite(entry)
+                      ? `Remove ${entry.model.name} from favorites`
+                      : `Add ${entry.model.name} to favorites`"
+                    :aria-pressed="isFavorite(entry)"
+                    @click.stop="emit('toggleFavorite', entry.id)"
+                  >
+                    <Icon
+                      name="lucide:star"
+                      mode="svg"
+                      size="14"
+                      :class="{ '[&_path]:fill-current': isFavorite(entry) }"
+                    />
+                  </button>
                 </span>
-                <span
-                  v-if="languageWarning(entry)"
-                  data-testid="voice-model-language-warning"
-                  class="badge badge-xs badge-soft badge-warning shrink-0 font-semibold"
-                >
-                  {{ languageWarning(entry) }}
-                </span>
-                <span
-                  v-if="languageTier(entry) !== 'single'"
-                  v-tooltip="languageTooltip(entry)"
-                  role="img"
-                  :aria-label="languageTooltip(entry)"
-                  :data-testid="`voice-model-languages-${entry.id}`"
-                  :data-tier="languageTier(entry)"
-                  class="inline-flex shrink-0"
-                  :class="languageIconClass(entry)"
-                >
-                  <Icon
-                    name="lucide:languages"
-                    size="14"
-                  />
-                </span>
-                <span
-                  v-if="entry.model.priceTier"
-                  class="badge badge-xs badge-soft shrink-0 font-semibold"
-                  :class="getPriceTierClass(entry.model.priceTier)"
-                >
-                  {{ entry.model.priceTier }}
-                </span>
-              </component>
-              <button
-                type="button"
-                :data-testid="`voice-model-info-${entry.id}`"
-                class="btn btn-ghost btn-xs btn-circle shrink-0 hitslop"
-                :class="{ 'text-accent btn-active': detailId === entry.id }"
-                :aria-label="`About ${entry.model.name}`"
-                :aria-expanded="detailId === entry.id"
-                @click.stop="toggleDetail(entry.id)"
-              >
-                <Icon
-                  name="lucide:info"
-                  size="14"
-                />
-              </button>
-            </div>
-            <div
+              </div>
+            </li>
+            <li
               v-if="detailId === entry.id"
-              :data-testid="`voice-model-detail-${entry.id}`"
-              class="mx-2 mb-2 mt-1 flex flex-col gap-1 rounded-box bg-base-200/60 p-3 text-xs"
+              role="presentation"
+              class="py-0.5"
             >
-              <p class="text-base-content/80">
-                {{ entry.model.description }}
-              </p>
-              <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                <dt class="text-base-content/50">
-                  Price
-                </dt>
-                <dd>{{ entry.model.price.display }}</dd>
-                <dt class="text-base-content/50">
-                  Languages
-                </dt>
-                <dd>{{ describeLanguages(entry) }}</dd>
-                <template v-if="entry.gateway">
-                  <dt class="text-base-content/50">
-                    Runs through
-                  </dt>
-                  <dd>{{ entry.providerName }}, on your own account</dd>
-                </template>
-                <template v-if="isLegacy(entry) || entry.model.status">
-                  <dt class="text-base-content/50">
-                    Status
-                  </dt>
-                  <dd>
-                    {{ describeStatus(entry) }}
-                  </dd>
-                </template>
-                <template v-if="entry.model.releaseDate">
-                  <dt class="text-base-content/50">
-                    Released
-                  </dt>
-                  <dd>{{ entry.model.releaseDate }}</dd>
-                </template>
-              </dl>
-              <p
-                v-if="entry.model.dataNote"
-                class="text-warning"
+              <div
+                :data-testid="`voice-model-detail-${entry.id}`"
+                class="p-3 rounded-2xl bg-base-100/95 backdrop-blur-lg border border-base-content/10 shadow-xl text-xs"
               >
-                {{ entry.model.dataNote }}
-              </p>
-              <p class="text-base-content/50">
-                Price checked {{ entry.model.priceCheckedAt }}.
-                <a
-                  :href="entry.model.priceSource"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="link"
+                <div class="flex items-center gap-2">
+                  <h3 class="grow text-sm font-semibold">
+                    {{ entry.model.name }}
+                  </h3>
+                  <span
+                    v-if="entry.model.priceTier"
+                    class="badge badge-soft shrink-0 font-semibold tooltip tooltip-soft tooltip-bottom"
+                    :class="getPriceTierClass(entry.model.priceTier)"
+                    :data-tip="entry.model.price.display"
+                  >
+                    {{ entry.model.priceTier }}
+                  </span>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-circle shrink-0 hitslop"
+                    aria-label="Close model details"
+                    @click="detailId = null"
+                  >
+                    <Icon
+                      name="lucide:x"
+                      size="12"
+                    />
+                  </button>
+                </div>
+                <p class="mt-2 text-base-content/80">
+                  {{ entry.model.description }}
+                </p>
+                <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                  <dt class="text-base-content/50">
+                    Price
+                  </dt>
+                  <dd>{{ entry.model.price.display }}</dd>
+                  <dt class="text-base-content/50">
+                    Languages
+                  </dt>
+                  <dd>{{ describeLanguages(entry) }}</dd>
+                  <template v-if="entry.gateway">
+                    <dt class="text-base-content/50">
+                      Runs through
+                    </dt>
+                    <dd>{{ entry.providerName }}, on your own account</dd>
+                  </template>
+                  <template v-if="isLegacy(entry) || entry.model.status">
+                    <dt class="text-base-content/50">
+                      Status
+                    </dt>
+                    <dd>{{ describeStatus(entry) }}</dd>
+                  </template>
+                  <template v-if="entry.model.releaseDate">
+                    <dt class="text-base-content/50">
+                      Released
+                    </dt>
+                    <dd>{{ entry.model.releaseDate }}</dd>
+                  </template>
+                </dl>
+                <p
+                  v-if="entry.model.dataNote"
+                  class="mt-2 text-warning"
                 >
-                  Source
-                </a>
-              </p>
-            </div>
-          </li>
-        </template>
+                  {{ entry.model.dataNote }}
+                </p>
+                <p class="mt-2 text-base-content/50">
+                  Price checked {{ entry.model.priceCheckedAt }}.
+                  <a
+                    :href="entry.model.priceSource"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="link"
+                  >
+                    Source
+                  </a>
+                </p>
+              </div>
+            </li>
+          </template>
+        </ul>
       </template>
-    </ul>
+    </div>
+    <div
+      v-if="!activeEntries.length && !isAutomaticVisible"
+      data-testid="models-picker-empty"
+      class="min-h-full flex flex-col items-center justify-center gap-2 px-4 py-10 text-center"
+    >
+      <Icon
+        name="lucide:search-x"
+        size="24"
+        class="opacity-40"
+      />
+      <p class="text-xs opacity-60">
+        {{ emptyMessage }}
+      </p>
+      <button
+        v-if="hasActiveFilters"
+        type="button"
+        data-testid="models-picker-clear-filters"
+        class="btn btn-ghost btn-xs rounded-full text-accent hitslop"
+        @click="emit('clearFilters')"
+      >
+        Clear filters
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { GatewayId } from '#shared/types/gateways.d'
 import type {
   TranscriptionModelEntry,
   VoiceInputLanguageTier,
@@ -253,26 +337,40 @@ import type {
 import {
   countVoiceInputLanguages,
   getVoiceInputLanguageTier,
-  listTranscriptionModels,
   resolveVoiceInputModel,
 } from '#shared/utils/voice-input'
 import { getProviders } from '#shared/utils/providers'
 import { getPriceTierClass } from '~/utils/models-picker'
 
-const props = defineProps<{
+interface VoiceModelSection {
+  id: string
+  label: string
+  entries: TranscriptionModelEntry[]
+}
+
+const AUTOMATIC_OPTION_ID = 'voice-option-automatic'
+
+const props = withDefaults(defineProps<{
+  entries: TranscriptionModelEntry[]
+  favoriteIds: string[]
   listboxId: string
-}>()
+  showAutomatic?: boolean
+  isHighlightVisible?: boolean
+  hasActiveFilters?: boolean
+  emptyMessage?: string
+}>(), {
+  showAutomatic: false,
+  isHighlightVisible: true,
+  hasActiveFilters: false,
+  emptyMessage: 'No voice models match.',
+})
 
 const emit = defineEmits<{
   selected: []
+  toggleFavorite: [entryId: string]
+  clearFilters: []
+  highlight: [optionId: string | null]
 }>()
-
-interface VoiceModelGroup {
-  key: string
-  label: string
-  gateway: GatewayId | null
-  entries: TranscriptionModelEntry[]
-}
 
 const { voiceInput, setVoiceInput } = useUserSetting()
 const {
@@ -281,75 +379,106 @@ const {
   selectedModelId,
 } = useVoiceInputKeys()
 const { providers } = getProviders()
+const { isDesktop } = useDevice()
 
 const detailId = shallowRef<string | null>(null)
-const toggledGroups = ref<string[]>([])
+const highlightedOptionId = shallowRef<string | null>(null)
 
-const entries = computed<TranscriptionModelEntry[]>(() => {
-  return listTranscriptionModels(providers)
+const hasTooltip = computed<boolean>(() => {
+  return isDesktop
 })
 
 function isLegacy(entry: TranscriptionModelEntry): boolean {
   return entry.model.status === 'deprecated'
 }
 
-function isDisabled(entry: TranscriptionModelEntry): boolean {
-  return isLegacy(entry) || !isRouteKeyed(entry.route)
+function isMissingKey(entry: TranscriptionModelEntry): boolean {
+  return !isRouteKeyed(entry.route)
 }
 
-const groups = computed<VoiceModelGroup[]>(() => {
-  const active = entries.value.filter(entry => !isLegacy(entry))
-  const legacy = entries.value.filter(entry => isLegacy(entry))
-  const byRoute = new Map<string, VoiceModelGroup>()
+function isDisabled(entry: TranscriptionModelEntry): boolean {
+  return isLegacy(entry) || isMissingKey(entry)
+}
 
-  for (const entry of active) {
-    const group = byRoute.get(entry.route) ?? {
-      key: entry.route,
-      label: entry.providerName,
-      gateway: entry.gateway,
-      entries: [],
-    }
+function isFavorite(entry: TranscriptionModelEntry): boolean {
+  return props.favoriteIds.includes(entry.id)
+}
 
-    group.entries.push(entry)
-    byRoute.set(entry.route, group)
-  }
+const isAutomaticVisible = computed<boolean>(() => {
+  return props.showAutomatic && canChooseAutomatic.value
+})
 
-  const all = [...byRoute.values()]
-
-  return [
-    ...all.filter(group => !group.gateway),
-    ...(legacy.length
-      ? [{ key: 'legacy', label: 'Legacy', gateway: null, entries: legacy }]
-      : []),
-    ...all.filter(group => group.gateway),
-  ]
+const activeEntries = computed<TranscriptionModelEntry[]>(() => {
+  return props.entries.filter((entry) => {
+    return !isLegacy(entry)
+  })
 })
 
 /**
- * A gateway section opens by itself when it holds the chosen model; any
- * other one stays closed until tapped, so about fifty gateway models do not
- * bury the direct ones. A tap flips the section from its default.
+ * The same split as the chat list in `Panel.vue`: a Favorites and an Other
+ * models heading only when both have rows. Legacy models sit last, under
+ * their own heading, and cannot be chosen.
  */
-function isGroupExpanded(key: string): boolean {
-  const selectedRoute = entries.value.find((entry) => {
-    return entry.id === selectedModelId.value
-  })?.route
-  const isDefaultOpen = selectedRoute === key
+const sections = computed<VoiceModelSection[]>(() => {
+  const favorites = activeEntries.value.filter(isFavorite)
+  const others = activeEntries.value.filter((entry) => {
+    return !isFavorite(entry)
+  })
+  const legacy = props.entries.filter(isLegacy)
+  const result: VoiceModelSection[] = favorites.length && others.length
+    ? [
+      { id: 'favorites', label: 'Favorites', entries: favorites },
+      { id: 'others', label: 'Other models', entries: others },
+    ]
+    : [{ id: 'all', label: '', entries: [...favorites, ...others] }]
 
-  return toggledGroups.value.includes(key) ? !isDefaultOpen : isDefaultOpen
-}
+  if (legacy.length) {
+    result.push({ id: 'legacy', label: 'Legacy', entries: legacy })
+  }
 
-function toggleGroup(key: string) {
-  toggledGroups.value = toggledGroups.value.includes(key)
-    ? toggledGroups.value.filter(toggled => toggled !== key)
-    : [...toggledGroups.value, key]
-}
+  return result.filter((section) => {
+    return section.entries.length > 0
+  })
+})
+
+const selectableOptionIds = computed<string[]>(() => {
+  const ids = sections.value.flatMap((section) => {
+    return section.entries
+      .filter((entry) => {
+        return !isDisabled(entry)
+      })
+      .map((entry) => {
+        return getOptionId(entry.id)
+      })
+  })
+
+  return isAutomaticVisible.value ? [AUTOMATIC_OPTION_ID, ...ids] : ids
+})
 
 const automaticHint = computed<string>(() => {
   const resolved = resolveVoiceInputModel(providers, null, isRouteKeyed)
 
   return resolved ? `Now ${resolved.model.name}` : ''
 })
+
+function getOptionId(entryId: string): string {
+  return `voice-option-${entryId.replace(/[^\w-]/g, '_')}`
+}
+
+function getRowClass(
+  optionId: string,
+  isSelected: boolean,
+  disabled: boolean,
+): Record<string, boolean> {
+  const isHighlighted = props.isHighlightVisible
+    && highlightedOptionId.value === optionId
+
+  return {
+    'bg-accent/15': isSelected && !disabled,
+    'bg-base-content/10': isHighlighted && !isSelected && !disabled,
+    'hover:bg-base-content/5': !isSelected && !isHighlighted && !disabled,
+  }
+}
 
 function languageTier(entry: TranscriptionModelEntry): VoiceInputLanguageTier {
   return getVoiceInputLanguageTier(entry.model.languages)
@@ -362,7 +491,7 @@ function languageIconClass(entry: TranscriptionModelEntry): string {
     case 'few':
       return 'text-warning'
     default:
-      return 'text-base-content/40'
+      return 'text-base-content/60'
   }
 }
 
@@ -430,7 +559,7 @@ async function select(entryId: string | null) {
   }
 
   const entry = entryId
-    ? entries.value.find(candidate => candidate.id === entryId)
+    ? props.entries.find(candidate => candidate.id === entryId)
     : null
   const name = entry
     ? entry.gateway
@@ -442,5 +571,90 @@ async function select(entryId: string | null) {
   emit('selected')
 }
 
-defineExpose({ listboxId: props.listboxId })
+async function setHighlight(optionId: string | null) {
+  detailId.value = null
+  highlightedOptionId.value = optionId
+  emit('highlight', optionId)
+  await nextTick()
+
+  if (!optionId) {
+    return
+  }
+
+  document.getElementById(optionId)?.scrollIntoView?.({ block: 'nearest' })
+}
+
+function moveHighlight(step: number) {
+  const ids = selectableOptionIds.value
+
+  if (!ids.length) {
+    return
+  }
+
+  const currentIndex = ids.indexOf(highlightedOptionId.value ?? '')
+  const nextIndex = currentIndex === -1
+    ? 0
+    : (currentIndex + step + ids.length) % ids.length
+
+  setHighlight(ids[nextIndex] ?? null)
+}
+
+function highlightFirst() {
+  setHighlight(selectableOptionIds.value[0] ?? null)
+}
+
+function highlightLast() {
+  const ids = selectableOptionIds.value
+
+  setHighlight(ids[ids.length - 1] ?? null)
+}
+
+function selectHighlighted() {
+  const optionId = highlightedOptionId.value
+
+  if (!optionId) {
+    return
+  }
+
+  if (optionId === AUTOMATIC_OPTION_ID) {
+    select(null)
+
+    return
+  }
+
+  const entry = props.entries.find((candidate) => {
+    return getOptionId(candidate.id) === optionId
+  })
+
+  if (!entry || isDisabled(entry)) {
+    return
+  }
+
+  select(entry.id)
+}
+
+/**
+ * Starts on the chosen model when the list shows it, otherwise on the first
+ * row that can be chosen, the same as the chat list.
+ */
+function resetHighlight() {
+  const selectedId = selectedModelId.value
+    ? getOptionId(selectedModelId.value)
+    : AUTOMATIC_OPTION_ID
+  const ids = selectableOptionIds.value
+
+  setHighlight(ids.includes(selectedId) ? selectedId : ids[0] ?? null)
+}
+
+watch(() => props.entries, () => {
+  resetHighlight()
+}, { immediate: true })
+
+defineExpose({
+  moveHighlight,
+  highlightFirst,
+  highlightLast,
+  selectHighlighted,
+  resetHighlight,
+})
 </script>

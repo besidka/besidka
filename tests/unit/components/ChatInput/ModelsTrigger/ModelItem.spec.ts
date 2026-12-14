@@ -416,9 +416,9 @@ describe('ChatInput/ModelsTrigger/ModelItem', () => {
     expect(favorite.attributes('aria-label'))
       .toBe('Add GPT-5.4 to favorites')
     expect(favorite.attributes('aria-pressed')).toBe('false')
-    expect(favorite.attributes('data-tip')).toBe('Add to favorites')
-    expect(favorite.classes()).toContain('tooltip')
-    expect(favorite.classes()).toContain('tooltip-left')
+    expect(favorite.attributes('data-tooltip')).toBe('Add to favorites')
+    expect(favorite.classes()).toContain('hitslop')
+    expect(favorite.classes()).not.toContain('tooltip')
     expect(favorite.classes()).not.toContain('tooltip-soft')
     expect(favorite.classes()).not.toContain('tooltip-success')
     expect(favorite.classes()).not.toContain('tooltip-info')
@@ -437,7 +437,7 @@ describe('ChatInput/ModelsTrigger/ModelItem', () => {
     expect(favorite.attributes('aria-label'))
       .toBe('Remove GPT-5.4 from favorites')
     expect(favorite.attributes('aria-pressed')).toBe('true')
-    expect(favorite.attributes('data-tip')).toBe('Remove from favorites')
+    expect(favorite.attributes('data-tooltip')).toBe('Remove from favorites')
   })
 
   it('omits the detail panel id while the detail panel is closed', async () => {

@@ -23,8 +23,15 @@ notice). Users turn it off in Labs.
 | Server helpers | `server/utils/voice-input/wav.ts` (WAV check), `transcribe.ts` (route dispatch and AI SDK adapters), `gateway-transcribe.ts` (OpenRouter and Cloudflare REST), `direct-transcribe.ts` (DeepSeek and Qwen REST), `settings.ts`, `language-stats.ts` |
 | Capture | `app/utils/voice-input/capture.ts`, `capture-worklet.js`, `vad.ts`, `wav.ts`, `upload-queue.ts`, `languages.ts` |
 | Composer | `app/composables/voice-input.ts`, `app/composables/composer-voice-input.ts`, `app/components/ChatInput/VoiceInput/*`, `app/components/ChatInput.client.vue` |
-| Picker and settings | `app/composables/voice-input-keys.ts`, `ChatInput/ModelsTrigger/VoiceModelList.vue`, the Voice chip in `GatewayRail.vue` and the voice banner in `Panel.vue`, `Settings/VoiceInput.vue` (Quick settings and Preferences) |
+| Picker and settings | `app/composables/voice-input-keys.ts`, `ChatInput/ModelsTrigger/VoiceModelList.vue`, the Voice chip in `GatewayRail.vue` and the voice filter and banner in `Panel.vue` (a filter over the provider and gateway views, BES-609), `Settings/VoiceInput.vue` (Quick settings and Preferences) |
 | Cost | `messages.voice_input`, `server/utils/chats/context/load-chat-context.ts`, `server/utils/usage/chat-cost.ts`, `Chat/ContextPanel.vue`, `Chat/ContextMenu.client.vue` |
+
+models.dev lists no speech-to-text models, so both catalogs are curated by
+hand. Rule (BES-611): when a gateway lists a model of a direct provider and
+that provider's own API serves it on the user's key, the direct catalog has
+it too. Gemini 3.5 Transcribe was on Vercel and OpenRouter but missing from
+Google direct until 2026-12-14. Chirp 3 stays gateway-only: it is Google
+Cloud Speech-to-Text, which a Gemini API key cannot call.
 
 ## Who sees it
 
@@ -241,7 +248,8 @@ missing from its total.
 `user_settings.voice_input` (JSON): `model` (null is Automatic: OpenAI
 first, then Google), `language` (null is auto-detect), `holdSpace` (null is
 on) and `noticeAckProviders`, the providers whose first-use notice the user
-confirmed. The same settings show in the picker's Voice mode, Quick settings
+confirmed. The same settings show in the picker's Voice filter (see
+`docs/chats/model-picker.md`, "Voice filter"), Quick settings
 and Preferences, and over MCP in `get_settings` and `update_settings`
 (MCP 5.10.0; the acknowledgements are not writable over MCP).
 
