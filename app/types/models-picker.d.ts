@@ -24,6 +24,7 @@ export interface PickerSection {
 export type PickerMode
   = | { source: 'provider' }
     | { source: 'gateway', gatewayId: GatewayId }
+    | { source: 'voice' }
 
 export interface GatewayPickerSection {
   id: string

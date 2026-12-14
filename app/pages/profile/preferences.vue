@@ -220,6 +220,30 @@
         </label>
       </div>
     </ProfileSecuritySectionCard>
+    <ProfileSecuritySectionCard
+      v-if="isVoiceInputActive"
+      heading="Voice input"
+    >
+      <template #icon>
+        <Icon
+          name="lucide:mic"
+          size="20"
+          class="shrink-0"
+          aria-hidden="true"
+          data-testid="preferences-voice-input-icon"
+        />
+      </template>
+      <div
+        v-if="!isSettingsReady"
+        class="skeleton skeleton--default h-32 w-full rounded-box"
+        data-testid="preferences-voice-input-skeleton"
+      />
+      <SettingsVoiceInput
+        v-else
+        variant="page"
+        data-testid="preferences-voice-input"
+      />
+    </ProfileSecuritySectionCard>
     <ProfileSecuritySectionCard heading="Sidebar">
       <template #icon>
         <Icon
@@ -275,6 +299,7 @@
 
 <script setup lang="ts">
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
+import { VOICE_INPUT_FEATURE_KEY } from '#shared/utils/voice-input'
 
 interface LevelOption {
   value: ReasoningLevel
@@ -316,6 +341,11 @@ const {
   setSidebarPinned,
 } = useUserSetting()
 const { showPinToggle } = useSidebarPinToggle()
+const voiceInputFeature = useFeature(VOICE_INPUT_FEATURE_KEY)
+
+const isVoiceInputActive = computed<boolean>(() => {
+  return voiceInputFeature.value.active
+})
 
 const {
   isSupported: isPushSupported,

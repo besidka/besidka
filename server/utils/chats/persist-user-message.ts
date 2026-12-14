@@ -1,3 +1,6 @@
+import type { MessageVoiceInput } from '#shared/types/voice-input.d'
+import { normalizeMessageVoiceInput } from '#shared/utils/voice-input'
+import { providers } from '~~/providers'
 import { ARTIFACT_DATA_PART_TYPE } from '#shared/utils/artifacts'
 import { CODE_EXECUTION_PART_TYPE } from '#shared/utils/code-execution'
 import { getConnectorToolCall } from '#shared/utils/connectors-parts'
@@ -48,6 +51,7 @@ export interface PersistUserMessageInput {
   }
   tools: Tools
   reasoning: 'off' | 'low' | 'medium' | 'high'
+  voiceInput?: MessageVoiceInput[]
 }
 
 export function hasMeaningfulAssistantParts(
@@ -108,7 +112,7 @@ export async function persistUserMessage(
 ): Promise<void> {
   const {
     db, event, logger, userId, chat, previousMessages, newMessage, tools,
-    reasoning,
+    reasoning, voiceInput,
   } = input
   const lastUserMessageIndex = previousMessages.findLastIndex((message) => {
     return message.role === 'user'
@@ -159,6 +163,7 @@ export async function persistUserMessage(
         parts: newMessage.parts,
         tools,
         reasoning,
+        voiceInput: normalizeMessageVoiceInput(providers, voiceInput),
       },
       publicId: newMessage.id,
       ignoreConflict: true,

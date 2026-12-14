@@ -67,6 +67,11 @@ describe('mcp settings tools', () => {
           memoryExtractionEnabled: false,
           profileMemoryModel: null,
           projectMemoryModel: null,
+          voiceInput: expect.objectContaining({
+            model: null,
+            language: null,
+            holdSpace: null,
+          }),
         })
       })
 
@@ -107,6 +112,11 @@ describe('mcp settings tools', () => {
           memoryExtractionEnabled: true,
           profileMemoryModel: 'openai/gpt-5-mini',
           projectMemoryModel: 'google/gemini-flash',
+          voiceInput: expect.objectContaining({
+            model: null,
+            language: null,
+            holdSpace: null,
+          }),
         })
       })
 

@@ -275,6 +275,23 @@ export const LEGAL_NOTICES = [
       + 'deletes, trashes, copies or shares anything in your Drive.',
     ],
   },
+  {
+    id: '2026-12-voice-input',
+    documents: ['privacy-policy'],
+    publishedAt: '2026-12-14T15:00:00Z',
+    sendFrom: '2026-12-14T15:00:00Z',
+    effectiveAt: '2027-01-17',
+    alreadyAvailable: true,
+    summary: [
+      'You can now dictate a message with your own OpenAI or Google key. '
+      + 'See the Privacy Policy.',
+      'Your browser records only while you dictate. Each phrase goes once '
+      + 'to your provider\'s speech-to-text service and comes back as text '
+      + 'you can check before sending. Besidka does not store the recording.',
+      'Your voice is never used to identify you. A recording can pick up '
+      + 'people near you, so record only your own message.',
+    ],
+  },
 ] as const satisfies readonly LegalNotice[]
 
 export function parseNoticeInstant(value: string): number {

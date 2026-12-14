@@ -278,4 +278,33 @@ export default {
       },
     },
   ],
+  transcriptionModels: [
+    {
+      id: 'gemini-transcribe-1',
+      name: 'Gemini Transcribe 1',
+      default: true,
+      description: 'Google speech-to-text for dictation. Detects 93 languages '
+        + 'and switches between them within one phrase.',
+      releaseDate: '2026-12-10',
+      price: {
+        unit: 'tokens',
+        audioInputPerMillion: 1.25,
+        textOutputPerMillion: 7.5,
+        audioTokensPerSecond: 25,
+        estimatedPerMinute: 0.0032,
+        display: '~$0.0032 / minute',
+      },
+      languages: {
+        coverage: 'broad',
+        count: 93,
+        autoDetect: true,
+        hint: 'multiple',
+      },
+      returnsLanguage: false,
+      dataNote: 'On a free Gemini API key, Google may use your recording to '
+        + 'improve its products, and people may review it.',
+      priceSource: 'https://ai.google.dev/gemini-api/docs/pricing',
+      priceCheckedAt: '2026-12-14',
+    },
+  ],
 } satisfies CuratedProvider

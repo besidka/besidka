@@ -336,6 +336,24 @@ const featureList = [
       + 'web search did not search, and keep the answers.',
     available: true,
   }),
+  /**
+   * Voice input spends the user's own key, but only on an explicit press of
+   * the mic or a held Space, exactly like a chat send, which has no flag at
+   * all. It is therefore declared `spend: 'none'` so it needs no Labs opt-in
+   * and can be on for everyone (owner decision, BES-23 D13). Users turn it
+   * off in Labs. Do not copy this exception to a flag that spends in the
+   * background or without a direct user action.
+   */
+  releasedFeature({
+    key: 'voice-input',
+    title: 'Voice input',
+    description: 'Dictate into the chat input with a speech-to-text model on '
+      + 'your own OpenAI or Google key.',
+    spend: 'none',
+    optIn: 'none',
+    requires: { bindings: [], keyKinds: ['provider'] },
+    available: true,
+  }),
   internalFeature({
     key: 'ui.side-panel-demo',
     title: 'Side panel demo',

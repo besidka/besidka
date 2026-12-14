@@ -21,6 +21,15 @@ import {
 } from '~~/server/utils/files/file-governance'
 import { getUserStorageBreakdown } from '~~/server/utils/storage/usage'
 import {
+  listTranscriptionModels,
+  resolveVoiceInputSettings,
+  voiceInputSettingsPatchSchema,
+} from '#shared/utils/voice-input'
+import { providers } from '~~/providers'
+import {
+  buildVoiceInputSettingsUpdate,
+} from '~~/server/utils/voice-input/settings'
+import {
   applyUserSettingsUpdate,
   dedupeFavoriteGatewayModels,
   toPublicSettingsFields,
@@ -43,6 +52,9 @@ export const mcpSettingsPatchShape = {
   sidebarPinned: z.boolean().optional(),
   memoryEnabled: z.boolean().optional(),
   chatSearchEnabled: z.boolean().optional(),
+  voiceInput: voiceInputSettingsPatchSchema
+    .omit({ noticeAckProviders: true, silenceNoticeSeen: true })
+    .optional(),
 }
 
 const mcpSettingsPatchSchema = z.object(mcpSettingsPatchShape).strict()
@@ -69,8 +81,10 @@ export async function getMcpSettings(db: DbClient, userId: number) {
       chatSearchEnabled: true,
       profileMemoryModel: true,
       projectMemoryModel: true,
+      voiceInput: true,
     },
   })
+  const voiceInput = resolveVoiceInputSettings(settings?.voiceInput)
 
   return {
     reasoningExpanded: settings?.stepsExpanded ?? false,
@@ -96,6 +110,19 @@ export async function getMcpSettings(db: DbClient, userId: number) {
       ?? MEMORY_SETTING_DEFAULTS.memoryExtractionEnabled,
     profileMemoryModel: settings?.profileMemoryModel ?? null,
     projectMemoryModel: settings?.projectMemoryModel ?? null,
+    voiceInput: {
+      model: voiceInput.model,
+      language: voiceInput.language,
+      holdSpace: voiceInput.holdSpace,
+      models: listTranscriptionModels(providers).map((entry) => {
+        return {
+          id: entry.model.id,
+          provider: entry.provider,
+          name: entry.model.name,
+          status: entry.model.status ?? 'active',
+        }
+      }),
+    },
   }
 }
 
@@ -235,6 +262,14 @@ export async function updateMcpSettings(
 
   const fieldUpdates = buildFieldUpdates(parsed.data)
 
+  if (parsed.data.voiceInput && Object.keys(parsed.data.voiceInput).length) {
+    fieldUpdates.voiceInput = await buildVoiceInputSettingsUpdate(
+      db,
+      userId,
+      parsed.data.voiceInput,
+    )
+  }
+
   if (Object.keys(fieldUpdates).length === 0) {
     throw createError({
       status: 400,
@@ -248,5 +283,18 @@ export async function updateMcpSettings(
 
   await applyUserSettingsUpdate({ db, userId, fieldUpdates })
 
-  return toPublicSettingsFields(fieldUpdates)
+  const { voiceInput, ...publicFields } = toPublicSettingsFields(fieldUpdates)
+
+  return {
+    ...publicFields,
+    ...(voiceInput
+      ? {
+        voiceInput: {
+          model: voiceInput.model,
+          language: voiceInput.language,
+          holdSpace: voiceInput.holdSpace,
+        },
+      }
+      : {}),
+  }
 }

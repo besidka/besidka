@@ -153,6 +153,7 @@ describe('POST /api/v1/chats/[slug] with a built-in command', () => {
       lastMessageAt: '2026-11-20T10:05:00.000Z',
       models: [],
       searches: [],
+      voiceInputs: [],
       total: { amount: 1.25, isEstimated: false },
     })
     mocks.useChatProvider.mockImplementation(() => {

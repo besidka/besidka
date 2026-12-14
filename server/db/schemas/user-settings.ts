@@ -3,6 +3,7 @@ import type { ProviderTransferConsents } from '#shared/types/legal-consent.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
 import type { ImageUploadFormat } from '#shared/utils/image-upload-format'
+import type { VoiceInputSettings } from '#shared/types/voice-input.d'
 import { gatewayIds } from '#shared/utils/gateways'
 import { sql } from 'drizzle-orm'
 import {
@@ -59,6 +60,7 @@ export const userSettings = snakeCase.table(
       .$type<ProviderTransferConsents>(),
     typesafeRoles: text({ mode: 'json' }).$type<JevRoleSettings>(),
     dismissedLegalNoticeIds: text({ mode: 'json' }).$type<string[]>(),
+    voiceInput: text({ mode: 'json' }).$type<Partial<VoiceInputSettings>>(),
   },
   table => [
     uniqueIndex('uq_user_settings_user').on(table.userId),
