@@ -169,7 +169,21 @@ tried to send, got a reply, first send failed and key check failed, each at
 any time since, plus the top failure reasons by provider and `detail`. The
 route `GET /api/v1/admin/funnel?days=7|30` (`server/utils/analytics/funnel.ts`)
 returns counts only, never user ids. Send attempts, failed sends and key
-checks are recorded from 2026-12-09, so older cohorts show 0 for them.
+checks are recorded from 2026-12-09 (the #1258 deploy, about 17:50 UTC), while
+`first_chat_message` goes back to October. So "tried to send" is not the
+`first_send_attempted` row alone: it counts a cohort user who has a
+`first_send_attempted`, `first_send_failed` or `first_chat_message` row, or a
+`user` message in D1 outside chats branched from someone else's share
+(BES-612). A reply implies a send, so this step is never
+lower than "got a reply". It still misses a user who sent before 2026-12-09,
+never got a reply and later deleted the chat. The two failure rows are not
+funnel steps and stay at 0 for sends before 2026-12-09. "Added a key"
+includes keys the save-time check rejected.
+
+This card is a cohort. The Axiom "Growth funnel (UTM)" dashboard counts events
+in its time window, whoever caused them, and its "visits" are landing page
+views, not people. On the same window and cohort the two match; on different
+windows (the admin card defaults to 30 days, the dashboard to 7) they do not.
 
 ## Analytics Engine blob layout
 
