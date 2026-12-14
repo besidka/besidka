@@ -49,7 +49,7 @@
         :class="descriptionClass"
         data-testid="voice-input-settings-model-description"
       >
-        <template v-if="isKeysLoaded && !hasVoiceKey">
+        <template v-if="isWithoutKey">
           Add an OpenAI, Google, xAI, DeepSeek or Qwen key, or a gateway
           key, on
           <NuxtLink
@@ -87,7 +87,7 @@
         class="select select-sm w-full pointer-coarse:min-h-11"
         data-testid="voice-input-settings-language"
         :value="voiceInput.language ?? ''"
-        :disabled="disabled"
+        :disabled="disabled || isWithoutKey"
         @change="onLanguageChange"
       >
         <option
@@ -124,7 +124,7 @@
         :class="isPage ? 'mt-1' : 'toggle-sm'"
         data-testid="voice-input-settings-hold-space"
         :checked="voiceInput.holdSpace !== false"
-        :disabled="disabled"
+        :disabled="disabled || isWithoutKey"
         @change="onHoldSpaceChange"
       >
     </label>
@@ -176,6 +176,10 @@ const {
   selectedModelId,
 } = useVoiceInputKeys()
 const languageOptions = getVoiceInputLanguageOptions()
+
+const isWithoutKey = computed<boolean>(() => {
+  return isKeysLoaded.value && !hasVoiceKey.value
+})
 
 const modelEntries = computed<TranscriptionModelEntry[]>(() => {
   return listTranscriptionModels(getProviders().providers).filter((entry) => {

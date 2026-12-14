@@ -9,6 +9,31 @@ const { fetchMock } = vi.hoisted(() => ({
 }))
 
 const imageTransformLimitTotal = shallowRef<number | null>(100)
+const hasVoiceKey = shallowRef<boolean>(false)
+
+mockNuxtImport('useFeature', () => {
+  return () => computed(() => ({
+    enabled: true,
+    active: true,
+    variant: null,
+  }))
+})
+mockNuxtImport('useVoiceInputKeys', () => {
+  return () => ({
+    isKeysLoaded: computed(() => true),
+    keyedProviders: computed(() => hasVoiceKey.value ? ['openai'] : []),
+    keyedRoutes: computed(() => hasVoiceKey.value ? ['openai'] : []),
+    hasVoiceKey: computed(() => hasVoiceKey.value),
+    hasDirectVoiceKey: computed(() => hasVoiceKey.value),
+    canChooseAutomatic: computed(() => false),
+    isRouteKeyed: (route: string) => {
+      return hasVoiceKey.value && route === 'openai'
+    },
+    selectedModelId: computed(() => {
+      return hasVoiceKey.value ? 'gpt-transcribe' : null
+    }),
+  })
+})
 
 mockNuxtImport('$fetch', () => fetchMock)
 
@@ -25,6 +50,14 @@ mockNuxtImport('useUserSetting', () => {
     })),
     isSettingsLoaded: computed(() => true),
     setImageUploadPreferences: vi.fn(async () => true),
+    voiceInput: computed(() => ({
+      model: null,
+      language: null,
+      holdSpace: null,
+      noticeAckProviders: [],
+      silenceNoticeSeen: false,
+    })),
+    setVoiceInput: vi.fn(async () => true),
   })
 })
 
@@ -49,6 +82,7 @@ function dialog(): HTMLDialogElement {
 describe('QuickSettings/Modal.client', () => {
   beforeEach(() => {
     imageTransformLimitTotal.value = 100
+    hasVoiceKey.value = false
     useState('quick-settings:is-open').value = false
     useState('image-uploads:policy').value = null
     fetchMock.mockReset()
@@ -95,6 +129,19 @@ describe('QuickSettings/Modal.client', () => {
     )).not.toBeNull()
 
     wrapper.unmount()
+  })
+
+  it('shows Voice input only with an OpenAI or Google key', async () => {
+    await mountModal()
+    await openModal()
+
+    expect(dialog().querySelector('[data-section="voice-input"]')).toBeNull()
+
+    hasVoiceKey.value = true
+    await flushPromises()
+
+    expect(dialog().querySelector('[data-section="voice-input"]'))
+      .not.toBeNull()
   })
 
   it('leaves Image uploads out without transforms in the plan', async () => {
