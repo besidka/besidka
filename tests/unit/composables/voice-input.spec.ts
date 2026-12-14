@@ -43,6 +43,9 @@ mockNuxtImport('useUserSetting', () => {
 mockNuxtImport('useUserKeys', () => {
   return () => ({
     hasKeyForProvider: () => hasKey.value,
+    savedKeyProviderIds: computed(() => {
+      return hasKey.value ? ['openai', 'google'] : []
+    }),
   })
 })
 mockNuxtImport('$fetch', () => mocks.fetch)
@@ -201,14 +204,15 @@ describe('useVoiceInput', () => {
     expect(voice.status.value).toBe('idle')
   })
 
-  it('asks for a key when no voice model can run', async () => {
+  it('is not available without an OpenAI or Google key', async () => {
     hasKey.value = false
 
     const { voice } = await mountVoiceInput()
 
     await voice.start()
 
-    expect(voice.notice.value).toEqual({ kind: 'no-key' })
+    expect(voice.isAvailable.value).toBe(false)
+    expect(voice.notice.value).toBeNull()
     expect(mocks.startCapture).not.toHaveBeenCalled()
   })
 

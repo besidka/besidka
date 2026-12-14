@@ -511,6 +511,7 @@ const {
   setVoiceInput,
 } = useUserSetting()
 const voiceInputFeature = useFeature(VOICE_INPUT_FEATURE_KEY)
+const { hasVoiceKey } = useVoiceInputKeys()
 const voiceLanguageId = useId()
 const voiceLanguageOptions = getVoiceInputLanguageOptions()
 const { hasKeyForProvider, hasAnyKey } = useUserKeys()
@@ -596,7 +597,9 @@ const isVoiceMode = computed<boolean>(() => {
 })
 
 const isVoiceChipVisible = computed<boolean>(() => {
-  return props.voiceInput && voiceInputFeature.value.active
+  return props.voiceInput
+    && voiceInputFeature.value.active
+    && hasVoiceKey.value
 })
 
 function toggleVoiceMode() {

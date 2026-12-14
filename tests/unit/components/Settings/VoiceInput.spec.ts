@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   isDesktop: true,
 }))
 
+const keyProviders = ref<string[] | null>(['openai', 'google'])
 const voiceSettings = ref({
   model: null as string | null,
   language: null as string | null,
@@ -25,6 +26,14 @@ mockNuxtImport('useUserSetting', () => {
     setVoiceInput: mocks.setVoiceInput,
   })
 })
+mockNuxtImport('useUserKeys', () => {
+  return () => ({
+    hasKeyForProvider: (providerId: string) => {
+      return keyProviders.value?.includes(providerId) ?? true
+    },
+    savedKeyProviderIds: computed(() => keyProviders.value),
+  })
+})
 mockNuxtImport('useDevice', () => {
   return () => ({ isDesktop: mocks.isDesktop })
 })
@@ -32,6 +41,7 @@ mockNuxtImport('useDevice', () => {
 describe('Settings VoiceInput', () => {
   beforeEach(() => {
     mocks.isDesktop = true
+    keyProviders.value = ['openai', 'google']
     mocks.setVoiceInput.mockClear()
     voiceSettings.value = {
       model: null,
@@ -74,6 +84,47 @@ describe('Settings VoiceInput', () => {
       [{ model: null }],
       [{ language: null }],
     ])
+  })
+
+  it('offers only the keyed model when there is one key', async () => {
+    keyProviders.value = ['openai']
+
+    const wrapper = await mountSuspended(VoiceInput)
+    const select = wrapper.get('[data-testid="voice-input-settings-model"]')
+    const options = select.findAll('option')
+
+    expect(options.map(option => option.attributes('value')))
+      .not.toContain('')
+    expect((select.element as HTMLSelectElement).value)
+      .toBe('gpt-transcribe')
+    expect(select.get('option[value="gemini-transcribe-1"]')
+      .attributes('disabled')).toBeDefined()
+    expect(select.get('option[value="gemini-transcribe-1"]').text())
+      .toContain('key required')
+  })
+
+  it('points to API Keys when there is no voice key', async () => {
+    keyProviders.value = []
+
+    const wrapper = await mountSuspended(VoiceInput)
+
+    expect(wrapper.get('[data-testid="voice-input-settings-model"]')
+      .attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="voice-input-settings-add-key"]')
+      .attributes('href')).toBe('/profile/keys')
+    expect(wrapper.get('[data-testid="voice-input-settings-language"]')
+      .attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="voice-input-settings-hold-space"]')
+      .attributes('disabled')).toBeDefined()
+  })
+
+  it('shows no key hint before the keys load', async () => {
+    keyProviders.value = null
+
+    const wrapper = await mountSuspended(VoiceInput)
+
+    expect(wrapper.find('[data-testid="voice-input-settings-add-key"]')
+      .exists()).toBe(false)
   })
 
   it('hides hold Space on touch devices', async () => {

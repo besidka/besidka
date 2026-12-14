@@ -92,6 +92,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
   const feature = useFeature(VOICE_INPUT_FEATURE_KEY)
   const { voiceInput: settings, setVoiceInput } = useUserSetting()
   const { hasKeyForProvider } = useUserKeys()
+  const { hasVoiceKey } = useVoiceInputKeys()
   const composerUsage = useComposerVoiceInput()
 
   const status = shallowRef<VoiceInputStatus>('idle')
@@ -116,7 +117,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
   })
 
   const isAvailable = computed<boolean>(() => {
-    return feature.value.active && isSupported.value
+    return feature.value.active && isSupported.value && hasVoiceKey.value
   })
 
   const isActive = computed<boolean>(() => {

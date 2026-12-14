@@ -7,6 +7,7 @@
       class="flex flex-col gap-0.5"
     >
       <li
+        v-if="canChooseAutomatic"
         role="option"
         :aria-selected="!selectedModelId"
       >
@@ -54,22 +55,23 @@
           :key="entry.model.id"
           role="option"
           :aria-selected="selectedModelId === entry.model.id"
-          :aria-disabled="isLegacy(entry) ? true : undefined"
+          :aria-disabled="isDisabled(entry) ? true : undefined"
         >
           <div
             class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 transition-colors"
             :class="{
               'bg-accent/15': selectedModelId === entry.model.id,
               'hover:bg-base-content/5': selectedModelId !== entry.model.id
+                && !isDisabled(entry)
             }"
           >
             <component
-              :is="isLegacy(entry) ? 'div' : 'button'"
-              :type="isLegacy(entry) ? undefined : 'button'"
+              :is="isDisabled(entry) ? 'div' : 'button'"
+              :type="isDisabled(entry) ? undefined : 'button'"
               :data-testid="`voice-model-${entry.model.id}`"
               class="grow min-w-0 flex flex-wrap xs:flex-nowrap items-center gap-x-2 gap-y-1 py-1 text-left"
-              :class="isLegacy(entry) ? 'opacity-50' : 'cursor-pointer'"
-              @click="isLegacy(entry) ? undefined : select(entry.model.id)"
+              :class="isDisabled(entry) ? 'opacity-50' : 'cursor-pointer'"
+              @click="isDisabled(entry) ? undefined : select(entry.model.id)"
             >
               <span class="min-w-0 flex items-center gap-1.5">
                 <ProviderIcon
@@ -84,7 +86,7 @@
                 </span>
               </span>
               <span
-                v-if="!hasKeyForProvider(entry.provider)"
+                v-if="!isProviderKeyed(entry.provider)"
                 data-testid="voice-model-key-required"
                 class="badge badge-xs badge-soft badge-warning shrink-0 gap-1 font-semibold"
               >
@@ -200,14 +202,14 @@ const emit = defineEmits<{
 }>()
 
 const { voiceInput, setVoiceInput } = useUserSetting()
-const { hasKeyForProvider } = useUserKeys()
+const {
+  canChooseAutomatic,
+  isProviderKeyed,
+  selectedModelId,
+} = useVoiceInputKeys()
 const { providers } = getProviders()
 
 const detailId = shallowRef<string | null>(null)
-
-const selectedModelId = computed<string | null>(() => {
-  return voiceInput.value.model
-})
 
 const entries = computed<TranscriptionModelEntry[]>(() => {
   return listTranscriptionModels(providers)
@@ -215,6 +217,10 @@ const entries = computed<TranscriptionModelEntry[]>(() => {
 
 function isLegacy(entry: TranscriptionModelEntry): boolean {
   return entry.model.status === 'deprecated'
+}
+
+function isDisabled(entry: TranscriptionModelEntry): boolean {
+  return isLegacy(entry) || !isProviderKeyed(entry.provider)
 }
 
 const groups = computed(() => {
@@ -238,13 +244,9 @@ const groups = computed(() => {
 })
 
 const automaticHint = computed<string>(() => {
-  const resolved = resolveVoiceInputModel(providers, null, (providerId) => {
-    return hasKeyForProvider(providerId)
-  })
+  const resolved = resolveVoiceInputModel(providers, null, isProviderKeyed)
 
-  return resolved
-    ? `Now ${resolved.model.name}`
-    : 'Needs an OpenAI or Google key'
+  return resolved ? `Now ${resolved.model.name}` : ''
 })
 
 function describeLanguages(entry: TranscriptionModelEntry): string {
