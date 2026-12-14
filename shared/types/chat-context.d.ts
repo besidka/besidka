@@ -107,7 +107,6 @@ export interface SharedChatContextResponse {
     slug: string
     title: string
     cost: ChatContextCost | null
-    voiceInput: ChatContextVoiceInput | null
     models: string[]
     allowBranch: boolean
   }

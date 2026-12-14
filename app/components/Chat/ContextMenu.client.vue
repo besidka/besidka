@@ -161,7 +161,7 @@
                   v-tooltip="voiceInputTitle"
                   class="min-w-0 truncate font-normal text-base-content"
                 >
-                  {{ formatMessageCost(info.voiceCost, true) }}
+                  {{ voiceInputValue }}
                 </span>
               </div>
               <div
@@ -405,12 +405,23 @@ const tokensLabel = computed<string>(() => {
     : 'Tokens (output)'
 })
 
-const voiceInputTitle = computed<string>(() => {
-  const seconds = props.info?.voiceSeconds ?? 0
-  const models = props.info?.voiceModels ?? []
-  const duration = `${formatVoiceInputDuration(seconds)} of audio`
+const voiceInputValue = computed<string>(() => {
+  if (props.info?.voiceCost === undefined) {
+    return ''
+  }
 
-  return models.length ? `${duration}, ${models.join(', ')}` : duration
+  const cost = formatMessageCost(props.info.voiceCost, true)
+  const duration = formatVoiceInputDuration(props.info.voiceSeconds ?? 0)
+
+  return `${cost} (${duration})`
+})
+
+const voiceInputTitle = computed<string>(() => {
+  const models = props.info?.voiceModels ?? []
+
+  return models.length
+    ? `Dictated with ${models.join(', ')}`
+    : 'Dictated with voice input'
 })
 
 const hasCostInfo = computed<boolean>(() => {

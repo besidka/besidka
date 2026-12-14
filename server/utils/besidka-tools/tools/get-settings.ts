@@ -7,7 +7,8 @@ export const getSettingsBesidkaTool = defineBesidkaTool({
   description: 'Read your Besidka preferences: reasoning display and '
     + 'default level, the format, width and quality uploaded images are '
     + 'saved with, favorite models, sidebar pinning, memory and chat '
-    + 'search switches. The memory extraction switch and the memory models '
+    + 'search switches, and voice input (model, language, hold Space). '
+    + 'The memory extraction switch and the memory models '
     + 'are included for reference but cannot be changed through MCP. Also '
     + 'returns your storage: bytes used, the allowance and a breakdown by '
     + 'AI images, uploads, generated files, artifacts, project knowledge '
@@ -22,8 +23,8 @@ export const getSettingsBesidkaTool = defineBesidkaTool({
   access: 'read',
   chat: { expose: true, tier: 'read' },
   chatDescription: 'Read your preferences (reasoning display and default level, '
-    + 'image upload format, favorite models, sidebar pinning, memory and chat search '
-    + 'switches) and your storage usage, plan and limits.',
+    + 'image upload format, favorite models, sidebar pinning, memory and '
+    + 'chat search switches, voice input model and language) and your storage usage, plan and limits.',
   handler: async (_input: unknown, context) => {
     const [settings, storage] = await Promise.all([
       getMcpSettings(context.db, context.userId),

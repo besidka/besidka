@@ -16,7 +16,6 @@ import { isFeatureGloballyEnabledForEvent } from '~~/server/utils/features/globa
 import {
   collectContextModels,
   getContextCost,
-  getContextVoiceInput,
   loadChatContextRows,
   toChatContextMessages,
 } from '~~/server/utils/chats/context/load-chat-context'
@@ -68,6 +67,7 @@ export default defineEventHandler(async (event) => {
   const publicRows = filterPublicParts(rows.map((row) => {
     return {
       ...row,
+      voiceInput: null,
       parts: (Array.isArray(row.parts) ? row.parts : []) as UIMessage['parts'],
     }
   }))
@@ -92,8 +92,7 @@ export default defineEventHandler(async (event) => {
     chat: {
       slug: params.data.slug,
       title: chat.title ?? '',
-      cost: share.showMetadata ? getContextCost(rows) : null,
-      voiceInput: share.showMetadata ? getContextVoiceInput(rows) : null,
+      cost: share.showMetadata ? getContextCost(visibleRows) : null,
       models: share.showMetadata ? collectContextModels(rows) : [],
       allowBranch: share.allowBranch === true,
     },
