@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { providers } from '~~/providers'
+import { findTranscriptionModelByRoute } from '#shared/utils/voice-input'
 import {
   collapseRepeatedSentences,
   VOICE_INPUT_PROVIDER_TIMEOUT_MS,
@@ -10,10 +12,64 @@ const mocks = vi.hoisted(() => ({
   doGenerate: vi.fn(),
   openaiFactory: vi.fn(),
   googleFactory: vi.fn(),
+  xaiFactory: vi.fn(),
+  gatewayFactory: vi.fn(),
   openaiTranscription: vi.fn(),
   googleTranscription: vi.fn(),
+  xaiTranscription: vi.fn(),
+  gatewayTranscription: vi.fn(),
   findFirst: vi.fn(),
+  openRouter: vi.fn(),
+  cloudflare: vi.fn(),
+  cloudflareCredentials: vi.fn(),
 }))
+
+vi.mock('@ai-sdk/xai', () => ({
+  createXai: (options: unknown) => {
+    mocks.xaiFactory(options)
+
+    return {
+      transcription: (modelId: string) => {
+        mocks.xaiTranscription(modelId)
+
+        return { doGenerate: mocks.doGenerate }
+      },
+    }
+  },
+}))
+
+vi.mock('@ai-sdk/gateway', () => ({
+  createGateway: (options: unknown) => {
+    mocks.gatewayFactory(options)
+
+    return {
+      transcription: (modelId: string) => {
+        mocks.gatewayTranscription(modelId)
+
+        return { doGenerate: mocks.doGenerate }
+      },
+    }
+  },
+}))
+
+vi.mock('~~/server/utils/voice-input/gateway-transcribe', () => ({
+  transcribeWithOpenRouter: mocks.openRouter,
+  transcribeWithCloudflare: mocks.cloudflare,
+}))
+
+vi.mock('~~/server/utils/gateways/cloudflare', () => ({
+  getCloudflareGatewayCredentials: mocks.cloudflareCredentials,
+}))
+
+function entryFor(route: string, modelId: string) {
+  const entry = findTranscriptionModelByRoute(providers, route, modelId)
+
+  if (!entry) {
+    throw new Error(`No voice model ${route} ${modelId}`)
+  }
+
+  return entry
+}
 
 vi.mock('@ai-sdk/openai', () => ({
   createOpenAI: (options: unknown) => {
@@ -81,31 +137,66 @@ describe('collapseRepeatedSentences', () => {
 })
 
 describe('buildVoiceInputProviderOptions', () => {
+  const openai = entryFor('openai', 'gpt-transcribe')
+  const google = entryFor('google', 'gemini-transcribe-1')
+  const xai = entryFor('xai', 'grok-voice-transcribe-2.0')
+
   it('sends a base language array and the context to OpenAI', () => {
-    expect(buildVoiceInputProviderOptions('openai', 'pt-BR', 'earlier text'))
+    expect(buildVoiceInputProviderOptions(openai, 'pt-BR', 'earlier text'))
       .toEqual({
         openai: { languages: ['pt'], prompt: 'earlier text' },
       })
   })
 
   it('sends nothing to OpenAI when there is no hint and no context', () => {
-    expect(buildVoiceInputProviderOptions('openai', null, undefined))
+    expect(buildVoiceInputProviderOptions(openai, null, undefined))
       .toEqual({ openai: {} })
-    expect(buildVoiceInputProviderOptions('openai', undefined, ''))
+    expect(buildVoiceInputProviderOptions(openai, undefined, ''))
       .toEqual({ openai: {} })
   })
 
   it('sends only the language code to Google and never the context', () => {
-    expect(buildVoiceInputProviderOptions('google', 'en-US', 'earlier text'))
+    expect(buildVoiceInputProviderOptions(google, 'en-US', 'earlier text'))
       .toEqual({ google: { languageCodes: ['en-US'] } })
-    expect(buildVoiceInputProviderOptions('google', null, 'earlier text'))
+    expect(buildVoiceInputProviderOptions(google, null, 'earlier text'))
       .toEqual({ google: {} })
+  })
+
+  it('sends xAI one base language and never the context', () => {
+    expect(buildVoiceInputProviderOptions(xai, 'uk-UA', 'earlier text'))
+      .toEqual({ xai: { language: 'uk' } })
+    expect(buildVoiceInputProviderOptions(xai, null, 'earlier text'))
+      .toEqual({ xai: {} })
+  })
+
+  it('gives Vercel a hint only for OpenAI and Google, never the context', () => {
+    expect(buildVoiceInputProviderOptions(
+      entryFor('vercel', 'openai/gpt-transcribe'),
+      'de',
+      'earlier text',
+    )).toEqual({ openai: { languages: ['de'] } })
+    expect(buildVoiceInputProviderOptions(
+      entryFor('vercel', 'google/gemini-transcribe-1'),
+      'de',
+      undefined,
+    )).toEqual({ google: { languageCodes: ['de'] } })
+    expect(buildVoiceInputProviderOptions(
+      entryFor('vercel', 'microsoft/mai-transcribe-2.5'),
+      'de',
+      'earlier text',
+    )).toEqual({})
+    expect(buildVoiceInputProviderOptions(
+      entryFor('vercel', 'spacexai/grok-stt'),
+      'de',
+      undefined,
+    )).toEqual({})
   })
 
   it('never includes diarization or speaker options', () => {
     const serialized = JSON.stringify([
-      buildVoiceInputProviderOptions('openai', 'en', 'x'),
-      buildVoiceInputProviderOptions('google', 'en', 'x'),
+      buildVoiceInputProviderOptions(openai, 'en', 'x'),
+      buildVoiceInputProviderOptions(google, 'en', 'x'),
+      buildVoiceInputProviderOptions(xai, 'en', 'x'),
     ])
 
     expect(serialized).not.toMatch(/diariz|speaker|reference/i)
@@ -139,8 +230,7 @@ describe('runVoiceInputTranscription', () => {
 
     const failure = await failureOf(runVoiceInputTranscription({
       userId: 1,
-      provider: 'openai',
-      modelId: 'gpt-transcribe',
+      entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     }))
 
@@ -153,8 +243,7 @@ describe('runVoiceInputTranscription', () => {
   it('looks the key up for this user and provider only', async () => {
     await runVoiceInputTranscription({
       userId: 7,
-      provider: 'google',
-      modelId: 'gemini-transcribe-1',
+      entry: entryFor('google', 'gemini-transcribe-1'),
       audio,
     })
 
@@ -173,8 +262,7 @@ describe('runVoiceInputTranscription', () => {
   it('passes exactly the allowed options to doGenerate', async () => {
     await runVoiceInputTranscription({
       userId: 1,
-      provider: 'openai',
-      modelId: 'gpt-transcribe',
+      entry: entryFor('openai', 'gpt-transcribe'),
       audio,
       language: 'de-AT',
       context: 'previous phrase',
@@ -205,8 +293,7 @@ describe('runVoiceInputTranscription', () => {
   it('trims the text and returns the language and duration', async () => {
     const result = await runVoiceInputTranscription({
       userId: 1,
-      provider: 'openai',
-      modelId: 'gpt-transcribe',
+      entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     })
 
@@ -216,6 +303,7 @@ describe('runVoiceInputTranscription', () => {
       providerSeconds: 2.5,
       inputAudioTokens: null,
       outputTextTokens: null,
+      providerCost: null,
     })
   })
 
@@ -228,8 +316,7 @@ describe('runVoiceInputTranscription', () => {
 
     const result = await runVoiceInputTranscription({
       userId: 1,
-      provider: 'openai',
-      modelId: 'gpt-transcribe',
+      entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     })
 
@@ -245,8 +332,7 @@ describe('runVoiceInputTranscription', () => {
 
     const result = await runVoiceInputTranscription({
       userId: 1,
-      provider: 'google',
-      modelId: 'gemini-transcribe-1',
+      entry: entryFor('google', 'gemini-transcribe-1'),
       audio,
     })
 
@@ -261,8 +347,7 @@ describe('runVoiceInputTranscription', () => {
 
     const durationResult = await runVoiceInputTranscription({
       userId: 1,
-      provider: 'openai',
-      modelId: 'gpt-transcribe',
+      entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     })
 
@@ -279,8 +364,7 @@ describe('runVoiceInputTranscription', () => {
 
     const tokenResult = await runVoiceInputTranscription({
       userId: 1,
-      provider: 'openai',
-      modelId: 'gpt-transcribe',
+      entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     })
 
@@ -294,8 +378,7 @@ describe('runVoiceInputTranscription', () => {
 
     const totalsResult = await runVoiceInputTranscription({
       userId: 1,
-      provider: 'google',
-      modelId: 'gemini-transcribe-1',
+      entry: entryFor('google', 'gemini-transcribe-1'),
       audio,
     })
 
@@ -308,9 +391,121 @@ describe('runVoiceInputTranscription', () => {
 
     await expect(runVoiceInputTranscription({
       userId: 1,
-      provider: 'openai',
-      modelId: 'gpt-transcribe',
+      entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     })).rejects.toThrow('boom')
+  })
+
+  it('runs xAI on the xAI key with the AI SDK', async () => {
+    await runVoiceInputTranscription({
+      userId: 3,
+      entry: entryFor('xai', 'grok-voice-transcribe-2.0'),
+      audio,
+      language: 'en',
+    })
+
+    expect(mocks.findFirst).toHaveBeenCalledWith({
+      where: { userId: 3, provider: 'xai' },
+      columns: { apiKey: true },
+    })
+    expect(mocks.xaiTranscription)
+      .toHaveBeenCalledWith('grok-voice-transcribe-2.0')
+    expect(mocks.doGenerate.mock.calls[0]![0].providerOptions).toEqual({
+      xai: { language: 'en' },
+    })
+  })
+
+  it('runs a Vercel model on the Vercel AI Gateway key only', async () => {
+    await runVoiceInputTranscription({
+      userId: 3,
+      entry: entryFor('vercel', 'elevenlabs/scribe-v2'),
+      audio,
+      language: 'en',
+    })
+
+    expect(mocks.findFirst).toHaveBeenCalledWith({
+      where: { userId: 3, provider: 'vercel-gateway' },
+      columns: { apiKey: true },
+    })
+    expect(mocks.gatewayFactory).toHaveBeenCalledWith({
+      apiKey: 'decrypted:encrypted-key',
+    })
+    expect(mocks.gatewayTranscription)
+      .toHaveBeenCalledWith('elevenlabs/scribe-v2')
+    expect(mocks.openaiFactory).not.toHaveBeenCalled()
+  })
+
+  it('runs an OpenRouter model on the OpenRouter key', async () => {
+    mocks.openRouter.mockResolvedValue({
+      text: ' bonjour ',
+      language: null,
+      providerSeconds: 1.2,
+      inputAudioTokens: null,
+      outputTextTokens: null,
+      providerCost: 0.00009,
+    })
+
+    const result = await runVoiceInputTranscription({
+      userId: 4,
+      entry: entryFor('openrouter', 'openai/whisper-large-v3'),
+      audio,
+      language: 'fr',
+    })
+
+    expect(mocks.findFirst).toHaveBeenCalledWith({
+      where: { userId: 4, provider: 'openrouter' },
+      columns: { apiKey: true },
+    })
+    expect(mocks.openRouter).toHaveBeenCalledWith(expect.objectContaining({
+      apiKey: 'decrypted:encrypted-key',
+      modelId: 'openai/whisper-large-v3',
+      language: 'fr',
+    }))
+    expect(result.text).toBe('bonjour')
+    expect(result.providerCost).toBe(0.00009)
+    expect(mocks.doGenerate).not.toHaveBeenCalled()
+  })
+
+  it('runs a Cloudflare model on the user\'s own Cloudflare account', async () => {
+    const credentials = { accountId: 'acc', apiKey: 'token' }
+
+    mocks.cloudflareCredentials.mockResolvedValue(credentials)
+    mocks.cloudflare.mockResolvedValue({
+      text: 'hi',
+      language: 'en',
+      providerSeconds: null,
+      inputAudioTokens: null,
+      outputTextTokens: null,
+      providerCost: null,
+    })
+
+    await runVoiceInputTranscription({
+      userId: 5,
+      entry: entryFor('cloudflare', '@cf/openai/whisper'),
+      audio,
+      language: 'en',
+    })
+
+    expect(mocks.cloudflareCredentials).toHaveBeenCalledWith('5')
+    expect(mocks.cloudflare).toHaveBeenCalledWith(expect.objectContaining({
+      credentials,
+      modelId: '@cf/openai/whisper',
+      language: null,
+    }))
+    expect(mocks.findFirst).not.toHaveBeenCalled()
+  })
+
+  it('answers 422 when the Cloudflare credentials are missing', async () => {
+    mocks.cloudflareCredentials.mockResolvedValue(undefined)
+
+    const failure = await failureOf(runVoiceInputTranscription({
+      userId: 5,
+      entry: entryFor('cloudflare', '@cf/openai/whisper-large-v3-turbo'),
+      audio,
+    }))
+
+    expect(failure.status).toBe(422)
+    expect(failure.message).toContain('Cloudflare AI Gateway')
+    expect(mocks.cloudflare).not.toHaveBeenCalled()
   })
 })

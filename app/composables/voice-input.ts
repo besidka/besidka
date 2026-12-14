@@ -8,13 +8,11 @@ import {
   VOICE_INPUT_MAX_CONTEXT_CHARACTERS,
   VOICE_INPUT_MAX_RECORDING_SECONDS,
   VOICE_INPUT_SILENCE_STOP_SECONDS,
-  resolveVoiceInputModel,
 } from '#shared/utils/voice-input'
 import type {
   TranscriptionModelEntry,
-  VoiceInputProviderId,
+  VoiceInputRouteId,
 } from '#shared/utils/voice-input'
-import { getProviders } from '#shared/utils/providers'
 import type { TextSnapshot } from '~/composables/markdown-textarea'
 import { isIosInAppBrowser } from '~/composables/ios-in-app-browser'
 import {
@@ -42,7 +40,7 @@ export type VoiceInputStopReason = 'user' | 'hidden' | 'limit' | 'silence'
 export type VoiceInputNotice
   = | {
     kind: 'first-use'
-    provider: VoiceInputProviderId
+    provider: VoiceInputRouteId
     providerName: string
     modelName: string
   }
@@ -51,9 +49,10 @@ export type VoiceInputNotice
   | { kind: 'failed', count: number, message: string }
   | { kind: 'interrupted', reason: VoiceInputStopReason }
   | { kind: 'no-key' }
+  | { kind: 'choose-model' }
   | {
     kind: 'key-problem'
-    provider: VoiceInputProviderId
+    provider: VoiceInputRouteId
     message: string
     fix: string
   }
@@ -78,6 +77,12 @@ const KEY_PROBLEM_MESSAGES: Record<string, (providerName: string) => string> = {
   'voice-input-key-expired': (providerName) => {
     return `Your ${providerName} key has expired`
   },
+  'voice-input-no-credits': (providerName) => {
+    return `Your ${providerName} account is out of credits`
+  },
+  'voice-input-gateway-key': () => {
+    return 'Your AI Gateway needs this provider\'s key'
+  },
 }
 const LEADING_PUNCTUATION = /^[,.;:!?)\]}»”]/
 
@@ -91,8 +96,11 @@ const LEADING_PUNCTUATION = /^[,.;:!?)\]}»”]/
 export function useVoiceInput(options: UseVoiceInputOptions) {
   const feature = useFeature(VOICE_INPUT_FEATURE_KEY)
   const { voiceInput: settings, setVoiceInput } = useUserSetting()
-  const { hasKeyForProvider } = useUserKeys()
-  const { hasVoiceKey } = useVoiceInputKeys()
+  const {
+    hasVoiceKey,
+    hasDirectVoiceKey,
+    resolvedEntry,
+  } = useVoiceInputKeys()
   const composerUsage = useComposerVoiceInput()
 
   const status = shallowRef<VoiceInputStatus>('idle')
@@ -107,13 +115,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
   })
 
   const resolvedModel = computed<TranscriptionModelEntry | null>(() => {
-    return resolveVoiceInputModel(
-      getProviders().providers,
-      settings.value.model,
-      (providerId) => {
-        return hasKeyForProvider(providerId)
-      },
-    )
+    return resolvedEntry.value
   })
 
   const isAvailable = computed<boolean>(() => {
@@ -320,7 +322,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       queue.dropFailed()
       notice.value = {
         kind: 'key-problem',
-        provider: entry?.provider ?? 'openai',
+        provider: entry?.route ?? 'openai',
         message: keyMessage,
         fix: parsedException.fix ?? '',
       }
@@ -455,18 +457,20 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     const entry = resolvedModel.value
 
     if (!entry) {
-      notice.value = { kind: 'no-key' }
+      notice.value = hasVoiceKey.value && !hasDirectVoiceKey.value
+        ? { kind: 'choose-model' }
+        : { kind: 'no-key' }
 
       return
     }
 
     if (
       !isAcknowledged
-      && !settings.value.noticeAckProviders.includes(entry.provider)
+      && !settings.value.noticeAckProviders.includes(entry.route)
     ) {
       notice.value = {
         kind: 'first-use',
-        provider: entry.provider,
+        provider: entry.route,
         providerName: entry.providerName,
         modelName: entry.model.name,
       }

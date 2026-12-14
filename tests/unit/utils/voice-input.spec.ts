@@ -13,7 +13,14 @@ import {
   computeVoiceInputCost,
   findTranscriptionModel,
   formatVoiceInputDuration,
-  isVoiceInputProviderId,
+  VOICE_INPUT_LANGUAGE_TIER_MIN,
+  countVoiceInputLanguages,
+  findTranscriptionModelByRoute,
+  getVoiceInputLanguageTier,
+  getVoiceInputRouteKeyProviderId,
+  isVoiceInputDirectProviderId,
+  isVoiceInputGatewayRoute,
+  isVoiceInputRouteId,
   listTranscriptionModels,
   messageVoiceInputListSchema,
   messageVoiceInputSchema,
@@ -80,34 +87,136 @@ const providers = createProviders(
 )
 
 describe('listTranscriptionModels', () => {
-  it('lists only voice providers with their provider name', () => {
+  it('lists direct voice providers first with their provider name', () => {
     const entries = listTranscriptionModels(providers)
+    const direct = entries.filter(entry => entry.gateway === null)
 
-    expect(entries.map((entry) => {
+    expect(direct.map((entry) => {
       return `${entry.provider}:${entry.model.id}`
     })).toEqual([
       'openai:openai-other',
       'openai:openai-default',
       'google:google-default',
     ])
+    expect(entries.slice(0, 3)).toEqual(direct)
     expect(entries[0]!.providerName).toBe('OpenAI')
+    expect(entries[0]!.id).toBe('openai-other')
   })
 
-  it('returns an empty list when no provider has voice models', () => {
-    expect(listTranscriptionModels([] as unknown as Providers)).toEqual([])
+  it('lists gateway models after the direct ones with prefixed ids', () => {
+    const gatewayEntries = listTranscriptionModels(providers)
+      .filter(entry => entry.gateway !== null)
+
+    expect(gatewayEntries.length).toBeGreaterThan(0)
+
+    for (const entry of gatewayEntries) {
+      expect(entry.route).toBe(entry.gateway)
+      expect(entry.id).toBe(`${entry.gateway}:${entry.model.id}`)
+    }
+
+    const openRouterWhisper = gatewayEntries.find((entry) => {
+      return entry.id === 'openrouter:openai/whisper-large-v3-turbo'
+    })
+
+    expect(openRouterWhisper?.provider).toBe('openai')
+    expect(openRouterWhisper?.providerName).toBe('OpenRouter')
+  })
+
+  it('lists only gateway models when no provider has voice models', () => {
+    expect(listTranscriptionModels([] as unknown as Providers)
+      .every(entry => entry.gateway !== null)).toBe(true)
   })
 })
 
-describe('isVoiceInputProviderId', () => {
-  it('accepts openai and google only', () => {
-    expect(isVoiceInputProviderId('openai')).toBe(true)
-    expect(isVoiceInputProviderId('google')).toBe(true)
-    expect(isVoiceInputProviderId('qwen')).toBe(false)
-    expect(isVoiceInputProviderId('deepseek')).toBe(false)
+describe('voice input route ids', () => {
+  it('accepts OpenAI, Google and xAI as direct providers only', () => {
+    expect(isVoiceInputDirectProviderId('openai')).toBe(true)
+    expect(isVoiceInputDirectProviderId('google')).toBe(true)
+    expect(isVoiceInputDirectProviderId('xai')).toBe(true)
+    expect(isVoiceInputDirectProviderId('openrouter')).toBe(false)
+    expect(isVoiceInputDirectProviderId('qwen')).toBe(false)
+    expect(isVoiceInputDirectProviderId('deepseek')).toBe(false)
+  })
+
+  it('accepts the three gateways as routes', () => {
+    expect(isVoiceInputRouteId('vercel')).toBe(true)
+    expect(isVoiceInputRouteId('cloudflare')).toBe(true)
+    expect(isVoiceInputRouteId('openrouter')).toBe(true)
+    expect(isVoiceInputRouteId('anthropic')).toBe(false)
+    expect(isVoiceInputGatewayRoute('vercel')).toBe(true)
+    expect(isVoiceInputGatewayRoute('openai')).toBe(false)
+  })
+
+  it('maps each route to the provider of its saved key', () => {
+    expect(getVoiceInputRouteKeyProviderId('openai')).toBe('openai')
+    expect(getVoiceInputRouteKeyProviderId('xai')).toBe('xai')
+    expect(getVoiceInputRouteKeyProviderId('vercel')).toBe('vercel-gateway')
+    expect(getVoiceInputRouteKeyProviderId('cloudflare'))
+      .toBe('cloudflare-gateway')
+    expect(getVoiceInputRouteKeyProviderId('openrouter')).toBe('openrouter')
+  })
+})
+
+describe('getVoiceInputLanguageTier', () => {
+  it('shows no icon for one language', () => {
+    expect(getVoiceInputLanguageTier({
+      coverage: 'listed',
+      codes: ['en'],
+      autoDetect: false,
+      hint: 'none',
+    })).toBe('single')
+  })
+
+  it('is few from two languages and many from fifteen', () => {
+    const listed = (count: number) => {
+      return getVoiceInputLanguageTier({
+        coverage: 'broad',
+        count,
+        autoDetect: true,
+        hint: 'single',
+      })
+    }
+
+    expect(VOICE_INPUT_LANGUAGE_TIER_MIN).toEqual({ few: 2, many: 15 })
+    expect(listed(2)).toBe('few')
+    expect(listed(4)).toBe('few')
+    expect(listed(14)).toBe('few')
+    expect(listed(15)).toBe('many')
+    expect(listed(99)).toBe('many')
+  })
+
+  it('treats broad coverage without a count as many', () => {
+    expect(getVoiceInputLanguageTier({
+      coverage: 'broad',
+      autoDetect: true,
+      hint: 'single',
+    })).toBe('many')
+  })
+
+  it('keeps unpublished coverage apart', () => {
+    const languages = {
+      coverage: 'unknown' as const,
+      autoDetect: true,
+      hint: 'none' as const,
+    }
+
+    expect(getVoiceInputLanguageTier(languages)).toBe('unknown')
+    expect(countVoiceInputLanguages(languages)).toBeNull()
   })
 })
 
 describe('findTranscriptionModel', () => {
+  it('finds a model by route and model id', () => {
+    expect(findTranscriptionModelByRoute(providers, 'google', 'google-default')
+      ?.id).toBe('google-default')
+    expect(findTranscriptionModelByRoute(providers, 'openai', 'google-default'))
+      .toBeUndefined()
+    expect(findTranscriptionModel(
+      providers,
+      'cloudflare:@cf/openai/whisper-large-v3-turbo',
+    )?.route).toBe('cloudflare')
+  })
+
   it('finds a model by id and ignores unknown ids', () => {
     expect(findTranscriptionModel(providers, 'google-default')?.provider)
       .toBe('google')
@@ -545,7 +654,7 @@ describe('addVoiceInputUsage', () => {
 describe('normalizeMessageVoiceInput', () => {
   const entry: MessageVoiceInput = {
     model: 'openai-default',
-    provider: 'google',
+    provider: 'openai',
     seconds: 60,
     requests: 2,
     characters: 100,
@@ -558,11 +667,28 @@ describe('normalizeMessageVoiceInput', () => {
     expect(normalizeMessageVoiceInput(providers, [])).toBeNull()
   })
 
-  it('recomputes a forged cost and takes the provider from the catalog', () => {
+  it('recomputes a forged cost from the catalog', () => {
     const [result] = normalizeMessageVoiceInput(providers, [entry])!
 
     expect(result!.provider).toBe('openai')
     expect(result!.cost).toBeCloseTo(0.006, 10)
+  })
+
+  it('drops an entry whose route does not offer the model', () => {
+    expect(normalizeMessageVoiceInput(providers, [
+      { ...entry, provider: 'google' },
+    ])).toBeNull()
+  })
+
+  it('keeps a gateway entry and prices it from the gateway catalog', () => {
+    const [result] = normalizeMessageVoiceInput(providers, [{
+      ...entry,
+      model: '@cf/openai/whisper-large-v3-turbo',
+      provider: 'cloudflare',
+    }])!
+
+    expect(result!.provider).toBe('cloudflare')
+    expect(result!.cost).toBeCloseTo(0.000513, 10)
   })
 
   it('drops unknown models and returns null when none remain', () => {
@@ -571,7 +697,7 @@ describe('normalizeMessageVoiceInput', () => {
     ])).toBeNull()
     expect(normalizeMessageVoiceInput(providers, [
       { ...entry, model: 'made-up' },
-      { ...entry, model: 'google-default' },
+      { ...entry, model: 'google-default', provider: 'google' },
     ])!.map(item => item.model)).toEqual(['google-default'])
   })
 

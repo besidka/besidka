@@ -28,23 +28,29 @@
         >
           Automatic
         </option>
-        <option
-          v-for="entry in modelEntries"
-          :key="entry.model.id"
-          :value="entry.model.id"
-          :disabled="!isProviderKeyed(entry.provider)"
+        <optgroup
+          v-for="group in modelGroups"
+          :key="group.label"
+          :label="group.label"
         >
-          {{ entry.model.name }}{{
-            isProviderKeyed(entry.provider) ? '' : ' (key required)'
-          }}
-        </option>
+          <option
+            v-for="entry in group.entries"
+            :key="entry.id"
+            :value="entry.id"
+            :disabled="!isRouteKeyed(entry.route)"
+          >
+            {{ entry.model.name }}{{
+              isRouteKeyed(entry.route) ? '' : ' (key required)'
+            }}
+          </option>
+        </optgroup>
       </select>
       <p
         :class="descriptionClass"
         data-testid="voice-input-settings-model-description"
       >
         <template v-if="isKeysLoaded && !hasVoiceKey">
-          Add an OpenAI or Google key on
+          Add an OpenAI, Google or xAI key, or a gateway key, on
           <NuxtLink
             to="/profile/keys"
             class="link"
@@ -53,13 +59,15 @@
           to use voice input.
         </template>
         <template v-else-if="selectedEntry">
-          {{ selectedEntry.providerName }} ·
+          {{ selectedEntry.gateway
+            ? `Via ${selectedEntry.providerName}`
+            : selectedEntry.providerName }} ·
           {{ selectedEntry.model.price.display }}. Used only for dictation,
-          on your own key.
+          on your own {{ selectedEntry.gateway ? 'account' : 'key' }}.
         </template>
         <template v-else>
-          Used only for dictation, on your own OpenAI or Google key.
-          Automatic takes OpenAI first, then Google.
+          Used only for dictation, on your own key. Automatic takes OpenAI
+          first, then Google, then xAI, and never a gateway.
         </template>
       </p>
     </div>
@@ -163,7 +171,7 @@ const {
   isKeysLoaded,
   hasVoiceKey,
   canChooseAutomatic,
-  isProviderKeyed,
+  isRouteKeyed,
   selectedModelId,
 } = useVoiceInputKeys()
 const languageOptions = getVoiceInputLanguageOptions()
@@ -171,13 +179,29 @@ const languageOptions = getVoiceInputLanguageOptions()
 const modelEntries = computed<TranscriptionModelEntry[]>(() => {
   return listTranscriptionModels(getProviders().providers).filter((entry) => {
     return entry.model.status !== 'deprecated'
-      || entry.model.id === selectedModelId.value
+      || entry.id === selectedModelId.value
+  })
+})
+
+const modelGroups = computed(() => {
+  const groups = new Map<string, TranscriptionModelEntry[]>()
+
+  for (const entry of modelEntries.value) {
+    const label = entry.providerName
+    const list = groups.get(label) ?? []
+
+    list.push(entry)
+    groups.set(label, list)
+  }
+
+  return [...groups.entries()].map(([label, entries]) => {
+    return { label, entries }
   })
 })
 
 const selectedEntry = computed<TranscriptionModelEntry | null>(() => {
   return modelEntries.value.find((entry) => {
-    return entry.model.id === selectedModelId.value
+    return entry.id === selectedModelId.value
   }) ?? null
 })
 

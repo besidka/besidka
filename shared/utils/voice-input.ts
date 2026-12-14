@@ -1,10 +1,19 @@
 import { z } from 'zod'
+import type { GatewayId } from '#shared/types/gateways.d'
 import type { Providers } from '#shared/types/providers.d'
 import type {
   MessageVoiceInput,
   TranscriptionModel,
+  VoiceInputLanguages,
   VoiceInputSettings,
 } from '#shared/types/voice-input.d'
+import { getGatewayModelProviderPrefix } from '#shared/utils/gateway-model-id'
+import { gatewayIds } from '#shared/utils/gateways'
+import { providerMeta } from '#shared/utils/provider-meta'
+import {
+  GATEWAY_TRANSCRIPTION_MODELS,
+  GATEWAY_TRANSCRIPTION_ORDER,
+} from '#shared/utils/voice-input-gateway-models'
 
 export const VOICE_INPUT_FEATURE_KEY = 'voice-input'
 
@@ -29,18 +38,41 @@ export const VOICE_INPUT_MAX_SECONDS_PER_MESSAGE = 3_600
 export const VOICE_INPUT_MAX_REQUESTS_PER_MESSAGE = 600
 
 /**
- * Providers whose speech-to-text Besidka offers. DeepSeek and Qwen stay out
- * until the voice step of the transfer consent exists (BES-23, decision D3),
- * and a gateway key never reaches voice input.
+ * Direct providers whose speech-to-text Besidka offers, in the order
+ * "Automatic" tries them. DeepSeek and Qwen stay out until the voice step of
+ * the transfer consent exists (BES-23 decision D3, BES-608 decision D1).
+ * Anthropic and Moonshot AI have no speech-to-text.
  */
-export const VOICE_INPUT_PROVIDER_IDS = ['openai', 'google'] as const
-
-export type VoiceInputProviderId = typeof VOICE_INPUT_PROVIDER_IDS[number]
-
-export const VOICE_INPUT_AUTOMATIC_ORDER: VoiceInputProviderId[] = [
+export const VOICE_INPUT_DIRECT_PROVIDER_IDS = [
   'openai',
   'google',
+  'xai',
+] as const
+
+export type VoiceInputDirectProviderId
+  = typeof VOICE_INPUT_DIRECT_PROVIDER_IDS[number]
+
+/**
+ * Every route a phrase can take: a direct provider key, or a gateway the
+ * user brought (BES-608). A gateway route is used only for a model the user
+ * picked under that gateway; a direct key never goes through a gateway and
+ * "Automatic" never picks a gateway (project rule 9).
+ */
+export const VOICE_INPUT_ROUTE_IDS = [
+  ...VOICE_INPUT_DIRECT_PROVIDER_IDS,
+  ...gatewayIds,
+] as const
+
+export type VoiceInputRouteId = typeof VOICE_INPUT_ROUTE_IDS[number]
+
+export const VOICE_INPUT_AUTOMATIC_ORDER: VoiceInputDirectProviderId[] = [
+  'openai',
+  'google',
+  'xai',
 ]
+
+/** Joins a gateway id and its model id into one saved voice model id. */
+export const VOICE_INPUT_GATEWAY_SEPARATOR = ':'
 
 export const DEFAULT_VOICE_INPUT_SETTINGS: VoiceInputSettings = {
   model: null,
@@ -56,8 +88,8 @@ export const voiceInputSettingsSchema = z.object({
   model: z.string().min(1).max(100).nullable(),
   language: z.string().regex(languageCodePattern).max(20).nullable(),
   holdSpace: z.boolean().nullable(),
-  noticeAckProviders: z.array(z.enum(VOICE_INPUT_PROVIDER_IDS))
-    .max(VOICE_INPUT_PROVIDER_IDS.length),
+  noticeAckProviders: z.array(z.enum(VOICE_INPUT_ROUTE_IDS))
+    .max(VOICE_INPUT_ROUTE_IDS.length),
   silenceNoticeSeen: z.boolean(),
 }).strict()
 
@@ -98,16 +130,53 @@ export function resolveVoiceInputSettings(
   }
 }
 
-export function isVoiceInputProviderId(
+export function isVoiceInputDirectProviderId(
   value: string,
-): value is VoiceInputProviderId {
-  return (VOICE_INPUT_PROVIDER_IDS as readonly string[]).includes(value)
+): value is VoiceInputDirectProviderId {
+  return (VOICE_INPUT_DIRECT_PROVIDER_IDS as readonly string[]).includes(value)
+}
+
+export function isVoiceInputRouteId(value: string): value is VoiceInputRouteId {
+  return (VOICE_INPUT_ROUTE_IDS as readonly string[]).includes(value)
+}
+
+export function isVoiceInputGatewayRoute(
+  route: VoiceInputRouteId,
+): route is GatewayId {
+  return (gatewayIds as readonly string[]).includes(route)
+}
+
+/** The `keys.provider` value whose key a voice route needs. */
+export function getVoiceInputRouteKeyProviderId(
+  route: VoiceInputRouteId,
+): string {
+  return providerMeta[route]?.keyProviderId ?? route
+}
+
+export function getVoiceInputRouteLabel(route: VoiceInputRouteId): string {
+  return providerMeta[route]?.label ?? route
 }
 
 export interface TranscriptionModelEntry {
-  provider: VoiceInputProviderId
+  /**
+   * The id saved in `user_settings.voice_input.model`: the model id for a
+   * direct provider, `<gateway>:<gateway model id>` for a gateway.
+   */
+  id: string
+  route: VoiceInputRouteId
+  gateway: GatewayId | null
+  /** The provider whose icon the row shows (the vendor behind a gateway). */
+  provider: string
+  /** The route's name: the direct provider, or the gateway. */
   providerName: string
   model: TranscriptionModel
+}
+
+export function toGatewayVoiceModelId(
+  gateway: GatewayId,
+  modelId: string,
+): string {
+  return `${gateway}${VOICE_INPUT_GATEWAY_SEPARATOR}${modelId}`
 }
 
 export function listTranscriptionModels(
@@ -116,14 +185,30 @@ export function listTranscriptionModels(
   const entries: TranscriptionModelEntry[] = []
 
   for (const provider of providers) {
-    if (!isVoiceInputProviderId(provider.id)) {
+    if (!isVoiceInputDirectProviderId(provider.id)) {
       continue
     }
 
     for (const model of provider.transcriptionModels ?? []) {
       entries.push({
+        id: model.id,
+        route: provider.id,
+        gateway: null,
         provider: provider.id,
         providerName: provider.name,
+        model,
+      })
+    }
+  }
+
+  for (const gateway of GATEWAY_TRANSCRIPTION_ORDER) {
+    for (const model of GATEWAY_TRANSCRIPTION_MODELS[gateway]) {
+      entries.push({
+        id: toGatewayVoiceModelId(gateway, model.id),
+        route: gateway,
+        gateway,
+        provider: getGatewayModelProviderPrefix(model.id),
+        providerName: getVoiceInputRouteLabel(gateway),
         model,
       })
     }
@@ -134,48 +219,65 @@ export function listTranscriptionModels(
 
 export function findTranscriptionModel(
   providers: Providers,
+  entryId: string,
+): TranscriptionModelEntry | undefined {
+  return listTranscriptionModels(providers).find((entry) => {
+    return entry.id === entryId
+  })
+}
+
+/**
+ * Finds a model by the route and model id a message record stores. A record
+ * saved before gateways existed has a direct provider and a model id, which
+ * this resolves the same way.
+ */
+export function findTranscriptionModelByRoute(
+  providers: Providers,
+  route: string,
   modelId: string,
 ): TranscriptionModelEntry | undefined {
   return listTranscriptionModels(providers).find((entry) => {
-    return entry.model.id === modelId
+    return entry.route === route && entry.model.id === modelId
   })
 }
 
 /**
  * The voice model a dictation uses. A saved model wins while it is active
- * and its provider has a key; otherwise "Automatic" walks the fixed provider
- * order (OpenAI, then Google) and takes that provider's default model. The
- * client (tooltip, picker) and the server (the transcription route) call
- * the same function, so they never disagree.
+ * and its route has a key; otherwise "Automatic" walks the fixed order of
+ * direct providers (OpenAI, Google, xAI) and takes that provider's default
+ * model. Automatic never picks a gateway: a gateway model is used only when
+ * the user saved it. The client (tooltip, picker) and the server (the
+ * transcription route) call the same function, so they never disagree.
  */
 export function resolveVoiceInputModel(
   providers: Providers,
   savedModelId: string | null | undefined,
-  hasProviderKey: (providerId: VoiceInputProviderId) => boolean,
+  hasRouteKey: (route: VoiceInputRouteId) => boolean,
 ): TranscriptionModelEntry | null {
+  const entries = listTranscriptionModels(providers)
+
   if (savedModelId) {
-    const saved = findTranscriptionModel(providers, savedModelId)
+    const saved = entries.find((entry) => {
+      return entry.id === savedModelId
+    })
 
     if (
       saved
       && saved.model.status !== 'deprecated'
-      && hasProviderKey(saved.provider)
+      && hasRouteKey(saved.route)
     ) {
       return saved
     }
   }
 
-  const entries = listTranscriptionModels(providers).filter((entry) => {
-    return entry.model.status !== 'deprecated'
-  })
-
   for (const providerId of VOICE_INPUT_AUTOMATIC_ORDER) {
-    if (!hasProviderKey(providerId)) {
+    if (!hasRouteKey(providerId)) {
       continue
     }
 
     const providerEntries = entries.filter((entry) => {
-      return entry.provider === providerId
+      return entry.route === providerId
+        && entry.model.status !== 'deprecated'
     })
     const preferred = providerEntries.find((entry) => {
       return entry.model.default
@@ -187,6 +289,44 @@ export function resolveVoiceInputModel(
   }
 
   return null
+}
+
+/**
+ * Smallest language counts of the picker's language icon tiers (Serhii,
+ * BES-608): no icon for one language (English only), yellow from `few`,
+ * green from `many`.
+ */
+export const VOICE_INPUT_LANGUAGE_TIER_MIN = {
+  few: 2,
+  many: 15,
+} as const
+
+export type VoiceInputLanguageTier = 'single' | 'few' | 'many' | 'unknown'
+
+export function countVoiceInputLanguages(
+  languages: VoiceInputLanguages,
+): number | null {
+  if (languages.coverage === 'listed') {
+    return languages.codes?.length ?? 0
+  }
+
+  return languages.count ?? null
+}
+
+export function getVoiceInputLanguageTier(
+  languages: VoiceInputLanguages,
+): VoiceInputLanguageTier {
+  if (languages.coverage === 'unknown') {
+    return 'unknown'
+  }
+
+  const count = countVoiceInputLanguages(languages)
+
+  if (count === null || count >= VOICE_INPUT_LANGUAGE_TIER_MIN.many) {
+    return 'many'
+  }
+
+  return count >= VOICE_INPUT_LANGUAGE_TIER_MIN.few ? 'few' : 'single'
 }
 
 export function computeVoiceInputCost(
@@ -224,7 +364,11 @@ export function normalizeMessageVoiceInput(
   const normalized: MessageVoiceInput[] = []
 
   for (const entry of entries.slice(0, VOICE_INPUT_MAX_MODELS_PER_MESSAGE)) {
-    const catalogEntry = findTranscriptionModel(providers, entry.model)
+    const catalogEntry = findTranscriptionModelByRoute(
+      providers,
+      entry.provider,
+      entry.model,
+    )
 
     if (!catalogEntry) {
       continue
@@ -238,7 +382,7 @@ export function normalizeMessageVoiceInput(
 
     normalized.push({
       model: catalogEntry.model.id,
-      provider: catalogEntry.provider,
+      provider: catalogEntry.route,
       seconds: Math.round(seconds * 100) / 100,
       requests: Math.min(
         Math.max(Math.round(entry.requests), 1),
@@ -298,7 +442,7 @@ export function addVoiceInputUsage(
   requests = 1,
 ): MessageVoiceInput[] {
   const existing = totals.find((entry) => {
-    return entry.model === usage.model
+    return entry.model === usage.model && entry.provider === usage.provider
   })
 
   if (!existing) {

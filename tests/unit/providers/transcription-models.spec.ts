@@ -4,25 +4,29 @@ import {
   resolveTranscriptionPerMinute,
 } from '~~/providers/merge'
 import {
-  VOICE_INPUT_PROVIDER_IDS,
+  VOICE_INPUT_DIRECT_PROVIDER_IDS,
   computeVoiceInputCost,
   listTranscriptionModels,
 } from '#shared/utils/voice-input'
+import {
+  GATEWAY_TRANSCRIPTION_MODELS,
+} from '#shared/utils/voice-input-gateway-models'
+import { gatewayIds } from '#shared/utils/gateways'
 
 const entries = listTranscriptionModels(providers)
 
 describe('transcription model catalog', () => {
-  it('has models for every voice input provider', () => {
-    for (const providerId of VOICE_INPUT_PROVIDER_IDS) {
+  it('has models for every voice route', () => {
+    for (const route of [...VOICE_INPUT_DIRECT_PROVIDER_IDS, ...gatewayIds]) {
       expect(entries.some((entry) => {
-        return entry.provider === providerId
+        return entry.route === route
       })).toBe(true)
     }
   })
 
   it('only exposes transcription models on voice input providers', () => {
     for (const provider of providers) {
-      if ((VOICE_INPUT_PROVIDER_IDS as readonly string[])
+      if ((VOICE_INPUT_DIRECT_PROVIDER_IDS as readonly string[])
         .includes(provider.id)) {
         continue
       }
@@ -31,16 +35,47 @@ describe('transcription model catalog', () => {
     }
   })
 
-  it('uses unique model ids', () => {
-    const ids = entries.map(entry => entry.model.id)
+  it('uses unique saved ids and unique model ids per route', () => {
+    const ids = entries.map(entry => entry.id)
+    const routeIds = entries.map(entry => `${entry.route}|${entry.model.id}`)
 
     expect(new Set(ids).size).toBe(ids.length)
+    expect(new Set(routeIds).size).toBe(routeIds.length)
   })
 
-  it('marks exactly one non deprecated default per provider', () => {
-    for (const providerId of VOICE_INPUT_PROVIDER_IDS) {
+  it('prefixes gateway entries with the gateway and keeps direct ids', () => {
+    for (const entry of entries) {
+      if (entry.gateway) {
+        expect(entry.id).toBe(`${entry.gateway}:${entry.model.id}`)
+        expect(entry.route).toBe(entry.gateway)
+      } else {
+        expect(entry.id).toBe(entry.model.id)
+      }
+    }
+  })
+
+  it('never lists a model a gateway has scheduled to shut down', () => {
+    const excluded = [
+      'openai/whisper-1',
+      'openai/gpt-4o-transcribe',
+      'openai/gpt-4o-mini-transcribe',
+      'microsoft/mai-transcribe-1.5',
+      'fish-audio/transcribe-2-pro',
+      '@cf/openai/whisper-tiny-en',
+    ]
+
+    for (const models of Object.values(GATEWAY_TRANSCRIPTION_MODELS)) {
+      for (const model of models) {
+        expect(excluded).not.toContain(model.id)
+        expect(model.default).toBeUndefined()
+      }
+    }
+  })
+
+  it('marks exactly one non deprecated default per direct provider', () => {
+    for (const providerId of VOICE_INPUT_DIRECT_PROVIDER_IDS) {
       const defaults = entries.filter((entry) => {
-        return entry.provider === providerId && entry.model.default
+        return entry.route === providerId && entry.model.default
       })
 
       expect(defaults).toHaveLength(1)
@@ -88,7 +123,8 @@ describe('transcription model catalog', () => {
 
   it('declares a language shape on every model', () => {
     for (const { model } of entries) {
-      expect(['broad', 'listed']).toContain(model.languages.coverage)
+      expect(['broad', 'listed', 'unknown'])
+        .toContain(model.languages.coverage)
       expect(typeof model.languages.autoDetect).toBe('boolean')
       expect(['none', 'single', 'multiple']).toContain(model.languages.hint)
 

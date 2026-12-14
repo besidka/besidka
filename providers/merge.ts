@@ -8,6 +8,10 @@ import type {
   Provider,
 } from '../shared/types/providers.d'
 import type { TranscriptionModel } from '../shared/types/voice-input.d'
+import {
+  resolveTranscriptionPerMinute,
+  resolveTranscriptionPriceTier,
+} from '../shared/utils/voice-input-price.ts'
 
 export interface CuratedModelPrice {
   tokens: number
@@ -85,12 +89,6 @@ export interface CuratedProvider {
 }
 
 export type CuratedTranscriptionModel = Omit<TranscriptionModel, 'priceTier'>
-
-const tierCeilingsPerMinute: [number, ModelPriceTier][] = [
-  [0.005, '$'],
-  [0.012, '$$'],
-  [0.03, '$$$'],
-]
 
 export interface ModelSnapshotEntry {
   name: string
@@ -455,20 +453,13 @@ export function mergeProvider(
   }
 }
 
-export function resolveTranscriptionPerMinute(
-  price: TranscriptionModel['price'],
-): number {
-  return price.unit === 'minute' ? price.perMinute : price.estimatedPerMinute
-}
+export { resolveTranscriptionPerMinute }
 
 function toTranscriptionModel(
   curated: CuratedTranscriptionModel,
 ): TranscriptionModel {
   return {
     ...curated,
-    priceTier: resolveTier(
-      resolveTranscriptionPerMinute(curated.price),
-      tierCeilingsPerMinute,
-    ),
+    priceTier: resolveTranscriptionPriceTier(curated.price),
   }
 }

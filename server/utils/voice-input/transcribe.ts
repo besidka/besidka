@@ -1,15 +1,31 @@
 import type { TranscriptionModelV4 } from '@ai-sdk/provider'
-import type { VoiceInputProviderId } from '#shared/utils/voice-input'
+import type {
+  TranscriptionModelEntry,
+  VoiceInputRouteId,
+} from '#shared/utils/voice-input'
+import {
+  getVoiceInputRouteKeyProviderId,
+  getVoiceInputRouteLabel,
+} from '#shared/utils/voice-input'
+import { createGateway } from '@ai-sdk/gateway'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
+import { createXai } from '@ai-sdk/xai'
 import { createError } from 'evlog'
+import type * as schema from '~~/server/db/schema'
+import {
+  transcribeWithCloudflare,
+  transcribeWithOpenRouter,
+} from '~~/server/utils/voice-input/gateway-transcribe'
+import {
+  getCloudflareGatewayCredentials,
+} from '~~/server/utils/gateways/cloudflare'
 
 export const VOICE_INPUT_PROVIDER_TIMEOUT_MS = 25_000
 
 export interface VoiceInputTranscriptionRequest {
   userId: number
-  provider: VoiceInputProviderId
-  modelId: string
+  entry: TranscriptionModelEntry
   audio: Uint8Array
   language?: string | null
   context?: string
@@ -21,21 +37,20 @@ export interface VoiceInputTranscriptionResult {
   providerSeconds: number | null
   inputAudioTokens: number | null
   outputTextTokens: number | null
+  /** USD the route reported for this call (OpenRouter only). */
+  providerCost: number | null
 }
 
-const providerNames: Record<VoiceInputProviderId, string> = {
-  openai: 'OpenAI',
-  google: 'Google',
-}
+type KeyProvider = typeof schema.keys.$inferSelect['provider']
 
 async function readProviderKey(
   userId: number,
-  provider: VoiceInputProviderId,
+  route: VoiceInputRouteId,
 ): Promise<string | null> {
   const row = await useDb().query.keys.findFirst({
     where: {
       userId,
-      provider,
+      provider: getVoiceInputRouteKeyProviderId(route) as KeyProvider,
     },
     columns: {
       apiKey: true,
@@ -57,46 +72,57 @@ function toBaseLanguage(language: string): string {
  * The only provider options voice input ever sends: a language hint and, for
  * OpenAI, the text dictated earlier in the same recording. Never diarization,
  * speaker names, references or any inference about the speaker, which keeps
- * the feature to transcription only (BES-23 legal analysis).
+ * the feature to transcription only (BES-23 legal analysis). Through Vercel
+ * AI Gateway only OpenAI and Google get a hint: other vendors there reject
+ * options they do not know with a 400.
  */
 export function buildVoiceInputProviderOptions(
-  provider: VoiceInputProviderId,
+  entry: Pick<TranscriptionModelEntry, 'route' | 'provider' | 'model'>,
   language: string | null | undefined,
   context: string | undefined,
 ): Record<string, Record<string, string | string[]>> {
-  if (provider === 'openai') {
+  const vendor = entry.route === 'vercel' ? entry.provider : entry.route
+  const hint = entry.model.languages.hint === 'none' ? null : language
+
+  if (vendor === 'openai') {
     const options: Record<string, string | string[]> = {}
 
-    if (language) {
-      options.languages = [toBaseLanguage(language)]
+    if (hint) {
+      options.languages = [toBaseLanguage(hint)]
     }
 
-    if (context) {
+    if (context && entry.route === 'openai') {
       options.prompt = context
     }
 
     return { openai: options }
   }
 
-  const options: Record<string, string | string[]> = {}
-
-  if (language) {
-    options.languageCodes = [language]
+  if (vendor === 'google') {
+    return { google: hint ? { languageCodes: [hint] } : {} }
   }
 
-  return { google: options }
+  if (vendor === 'xai') {
+    return { xai: hint ? { language: toBaseLanguage(hint) } : {} }
+  }
+
+  return {}
 }
 
 function createTranscriptionModel(
-  provider: VoiceInputProviderId,
-  modelId: string,
+  entry: TranscriptionModelEntry,
   apiKey: string,
 ): TranscriptionModelV4 {
-  if (provider === 'openai') {
-    return createOpenAI({ apiKey }).transcription(modelId)
+  switch (entry.route) {
+    case 'openai':
+      return createOpenAI({ apiKey }).transcription(entry.model.id)
+    case 'google':
+      return createGoogleGenerativeAI({ apiKey }).transcription(entry.model.id)
+    case 'xai':
+      return createXai({ apiKey }).transcription(entry.model.id)
+    default:
+      return createGateway({ apiKey }).transcription(entry.model.id)
   }
-
-  return createGoogleGenerativeAI({ apiKey }).transcription(modelId)
 }
 
 function readNumber(value: unknown): number | null {
@@ -184,42 +210,90 @@ export function collapseRepeatedSentences(text: string): string {
   return result
 }
 
+function createNoKeyError(route: VoiceInputRouteId) {
+  const label = getVoiceInputRouteLabel(route)
+
+  return createError({
+    message: `Voice input needs your ${label} key`,
+    status: 422,
+    code: 'voice-input-no-key',
+    why: 'The key for the selected voice model is not saved.',
+    fix: 'Add the key in Profile, API keys, or pick another voice model.',
+  })
+}
+
 /**
- * Runs one phrase through the user's own speech-to-text key. It calls the
+ * Runs one phrase through the user's own key on the route of the chosen
+ * model. AI SDK routes (OpenAI, Google, xAI, Vercel AI Gateway) call the
  * model's `doGenerate()` directly, because `transcribe()` from `ai` drops the
  * provider's usage; this wrapper is the one place to re-check on SDK
- * upgrades. The audio and the text are never logged or stored here.
+ * upgrades. OpenRouter and Cloudflare have no AI SDK transcription model and
+ * go through `gateway-transcribe.ts`. The audio and the text are never
+ * logged or stored here.
  */
 export async function runVoiceInputTranscription(
   request: VoiceInputTranscriptionRequest,
 ): Promise<VoiceInputTranscriptionResult> {
-  const apiKey = await readProviderKey(request.userId, request.provider)
+  const { entry } = request
+  const abortSignal = AbortSignal.timeout(VOICE_INPUT_PROVIDER_TIMEOUT_MS)
 
-  if (!apiKey) {
-    throw createError({
-      message: `Voice input needs your ${providerNames[request.provider]} key`,
-      status: 422,
-      code: 'voice-input-no-key',
-      why: 'The key for the selected voice model is not saved.',
-      fix: 'Add the key in Profile, API keys, or pick another voice model.',
+  if (entry.route === 'cloudflare') {
+    const credentials = await getCloudflareGatewayCredentials(
+      String(request.userId),
+    )
+
+    if (!credentials) {
+      throw createNoKeyError(entry.route)
+    }
+
+    const result = await transcribeWithCloudflare({
+      credentials,
+      modelId: entry.model.id,
+      audio: request.audio,
+      language: entry.model.languages.hint === 'none'
+        ? null
+        : request.language ?? null,
+      abortSignal,
     })
+
+    return {
+      ...result,
+      text: collapseRepeatedSentences(result.text.trim()),
+    }
   }
 
-  const model = createTranscriptionModel(
-    request.provider,
-    request.modelId,
-    apiKey,
-  )
+  const apiKey = await readProviderKey(request.userId, entry.route)
+
+  if (!apiKey) {
+    throw createNoKeyError(entry.route)
+  }
+
+  if (entry.route === 'openrouter') {
+    const result = await transcribeWithOpenRouter({
+      apiKey,
+      modelId: entry.model.id,
+      audio: request.audio,
+      language: request.language ?? null,
+      abortSignal,
+    })
+
+    return {
+      ...result,
+      text: collapseRepeatedSentences(result.text.trim()),
+    }
+  }
+
+  const model = createTranscriptionModel(entry, apiKey)
 
   const result = await model.doGenerate({
     audio: request.audio,
     mediaType: 'audio/wav',
     providerOptions: buildVoiceInputProviderOptions(
-      request.provider,
+      entry,
       request.language,
       request.context,
     ),
-    abortSignal: AbortSignal.timeout(VOICE_INPUT_PROVIDER_TIMEOUT_MS),
+    abortSignal,
   })
   const usage = readUsage((result as { usage?: unknown }).usage)
 
@@ -230,5 +304,6 @@ export async function runVoiceInputTranscription(
       ?? readNumber(result.durationInSeconds),
     inputAudioTokens: usage.inputAudioTokens,
     outputTextTokens: usage.outputTextTokens,
+    providerCost: null,
   }
 }

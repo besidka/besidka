@@ -131,4 +131,69 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
     expect(mocks.setVoiceInput).toHaveBeenCalledWith({ model: null })
     expect(wrapper.emitted('selected')).toBeUndefined()
   })
+
+  it('keeps gateway sections closed until one is opened', async () => {
+    const wrapper = await mountList()
+    const toggle = wrapper.get('[data-testid="voice-gateway-toggle-openrouter"]')
+
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find(
+      '[data-testid="voice-model-openrouter:openai/whisper-large-v3-turbo"]',
+    ).exists()).toBe(false)
+    expect(wrapper.find('[data-testid="voice-gateway-key-required-openrouter"]')
+      .exists()).toBe(true)
+
+    await toggle.trigger('click')
+
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.find(
+      '[data-testid="voice-model-openrouter:openai/whisper-large-v3-turbo"]',
+    ).exists()).toBe(true)
+  })
+
+  it('opens the section of a saved gateway model', async () => {
+    keyProviders.value = ['openrouter']
+    voiceSettings.value.model = 'openrouter:openai/whisper-large-v3-turbo'
+
+    const wrapper = await mountList()
+    const row = wrapper.get(
+      '[data-testid="voice-model-openrouter:openai/whisper-large-v3-turbo"]',
+    )
+
+    expect(row.element.closest('li')?.getAttribute('aria-selected'))
+      .toBe('true')
+    expect(wrapper.find('[data-testid="voice-gateway-key-required-openrouter"]')
+      .exists()).toBe(false)
+  })
+
+  it('saves a gateway model with its route and names the gateway', async () => {
+    keyProviders.value = ['openai', 'vercel-gateway']
+
+    const wrapper = await mountList()
+
+    await wrapper.get('[data-testid="voice-gateway-toggle-vercel"]')
+      .trigger('click')
+    await wrapper.get('[data-testid="voice-model-vercel:openai/gpt-transcribe"]')
+      .trigger('click')
+    await flushPromises()
+
+    expect(mocks.setVoiceInput).toHaveBeenCalledWith({
+      model: 'vercel:openai/gpt-transcribe',
+    })
+    expect(mocks.successMessage.mock.calls[0]![0]).toContain('via Vercel')
+  })
+
+  it('colors the language icon by how many languages a model knows', async () => {
+    const wrapper = await mountList()
+
+    expect(wrapper.get('[data-testid="voice-model-languages-gpt-transcribe"]')
+      .attributes('data-tier')).toBe('many')
+
+    await wrapper.get('[data-testid="voice-gateway-toggle-openrouter"]')
+      .trigger('click')
+
+    expect(wrapper.get(
+      '[data-testid="voice-model-languages-openrouter:meta/muse-voice-transcribe-1.0"]',
+    ).attributes('data-tier')).toBe('unknown')
+  })
 })
