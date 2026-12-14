@@ -354,7 +354,7 @@ const featureList = [
     requires: { bindings: [], keyKinds: ['provider'] },
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'feedback',
     title: 'Feedback',
     description: 'Send feedback and a star rating to the Besidka owner.',

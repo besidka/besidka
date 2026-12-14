@@ -188,9 +188,16 @@ Public ids are hashids with the `fb_` prefix (`server/utils/feedback/ids.ts`).
 
 ## Flag
 
-`feedback` is an internal flag (`internalFeature`): admins and granted
-testers only. The route and every entry answer 404 or hide while it is off
-for the user. The retention sweep runs regardless of the flag.
+`feedback` is a released flag (`releasedFeature`, 2026-12-14): on for every
+signed-in account through the registry default, not the rollout gate. The
+kill switch, a disabled rule row or a deny grant still turn it off, and the
+route and every entry then answer 404 or hide. The retention sweep runs
+regardless of the flag.
+
+The owner released it at once with the notice `2026-12-feedback` (banner
+only, no email approval in `/admin/legal`): published 2026-12-14T21:00Z,
+effective 2027-01-17, `alreadyAvailable: true`. The Privacy Policy and Cookie
+Policy text ships in the same deploy as the release.
 
 ## The `send_feedback` tool
 
@@ -220,6 +227,3 @@ The handler logs `has_rating`, `has_message` and `message_length` only.
 
 ## Still open
 
-- Moving `feedback` to a released flag, after the owner approves the legal
-  text and decides on a notice. A legal notice, if any, is the owner's
-  decision alone (`CLAUDE.md`, legal notices).

@@ -1446,6 +1446,15 @@ Engineer-drafted, not lawyer-reviewed. Research in the project files
   2026-12-16, all three dates move together so the real lead stays at least
   30 days. The `privacy-policy` revision now names this notice.
   `CURRENT_CONSENT_VERSION` is unchanged.
+- **Notice `2026-12-feedback` (owner approved, 2026-12-14).** Feedback and
+  ratings (BES-603). The owner approved the three-bullet text in chat and, on
+  a decision card, releasing the `feedback` flag to everyone at once with a
+  banner only: no email approval in `/admin/legal`,
+  `NUXT_LEGAL_NOTICE_SWEEP_ENABLED` stays off. `publishedAt` and `sendFrom`
+  are `2026-12-14T21:00:00Z`, `effectiveAt` is `2027-01-17` (33 days), and
+  `alreadyAvailable` is true. The `privacy-policy` revision now names this
+  notice; the Cookie Policy change (Turnstile on the feedback form) is minor.
+  `CURRENT_CONSENT_VERSION` is unchanged.
 
 ## Not legal advice
 
