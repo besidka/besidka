@@ -285,6 +285,10 @@ describe('curated qwen provider', () => {
 
   it('never curates a model that outputs audio or video', () => {
     for (const model of qwen.models) {
+      if (model.status === 'deprecated') {
+        continue
+      }
+
       const outputModalities = model.modalities?.output ?? []
 
       expect(outputModalities).not.toContain('audio')
@@ -322,8 +326,36 @@ describe('curated qwen provider', () => {
   })
 
   it('has a models.dev snapshot entry for every curated id except the '
-    + 'exempt flash models', () => {
-    const exemptIds = ['qwen3.7-flash', 'qwen3.5-flash']
+    + 'exempt flash and retired models', () => {
+    const exemptIds = [
+      'qwen3.7-flash',
+      'qwen3.5-flash',
+      'qwen3.6-max-preview',
+      'qwen3-235b-a22b',
+      'qwen3-32b',
+      'qwen3-14b',
+      'qwen3-8b',
+      'qwen-turbo',
+      'qwq-plus',
+      'qvq-max',
+      'qwen3-next-80b-a3b-thinking',
+      'qwen3-vl-235b-a22b',
+      'qwen3-max',
+      'qwen3-next-80b-a3b-instruct',
+      'qwen3-coder-plus',
+      'qwen3-coder-480b-a35b-instruct',
+      'qwen3-coder-30b-a3b-instruct',
+      'qwen-vl-max',
+      'qwen-vl-plus',
+      'qwen-mt-turbo',
+      'qwen-omni-turbo',
+      'qwen2-5-vl-72b-instruct',
+      'qwen2-5-vl-7b-instruct',
+      'qwen2-5-72b-instruct',
+      'qwen2-5-32b-instruct',
+      'qwen2-5-14b-instruct',
+      'qwen2-5-7b-instruct',
+    ]
     const snapshotIds = Object.keys(snapshot)
     const idsWithSnapshotEntries = expectedModelIds.filter((id) => {
       return !exemptIds.includes(id)

@@ -65,10 +65,18 @@ describe('curated anthropic provider', () => {
     }
   })
 
-  it('has a models.dev snapshot entry for every curated id', () => {
+  it('has a models.dev snapshot entry for every curated id except the '
+    + 'retired claude-sonnet-4-5', () => {
     const snapshotIds = Object.keys(snapshot)
+    const retiredIds = ['claude-sonnet-4-5']
 
     for (const id of expectedModelIds) {
+      if (retiredIds.includes(id)) {
+        expect(snapshotIds).not.toContain(id)
+
+        continue
+      }
+
       expect(snapshotIds).toContain(id)
     }
   })
