@@ -64,6 +64,7 @@ export type FeatureAdminAction
     | 'feedback.note'
     | 'feedback.delete'
     | 'feedback.delete-images'
+    | 'storage-plan.set'
 
 interface FeatureRuleLedgerState {
   enabled: boolean
@@ -85,6 +86,10 @@ interface FeatureAccessLedgerEntry {
   rule?: {
     before: FeatureRuleLedgerState | null
     after: FeatureRuleLedgerState
+  }
+  storagePlan?: {
+    before: Record<string, unknown> | null
+    after: Record<string, unknown>
   }
 }
 
@@ -318,7 +323,7 @@ export async function setFeatureRule(
   return { flag, ...next }
 }
 
-async function requireExistingUser(
+export async function requireExistingUser(
   db: FeatureAdminDatabase,
   userId: number,
 ) {
@@ -593,6 +598,7 @@ export function logFeatureAdminRead(
   logger: LoggerLike,
   resource: string,
   resultCount: number,
+  extra: { page?: number, targetUserId?: number } = {},
 ) {
   logger.set({
     attributes: {
@@ -600,6 +606,10 @@ export function logFeatureAdminRead(
         action: 'admin.read',
         resource,
         resultCount,
+        ...(extra.page !== undefined ? { page: extra.page } : {}),
+        ...(extra.targetUserId !== undefined
+          ? { targetUserId: extra.targetUserId }
+          : {}),
       },
     },
   })

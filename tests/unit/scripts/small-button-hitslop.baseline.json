@@ -178,7 +178,6 @@
   "app/pages/admin/features/index.vue": 1,
   "app/pages/admin/funnel.vue": 1,
   "app/pages/admin/legal.vue": 5,
-  "app/pages/admin/users.vue": 2,
   "app/pages/artifacts/[token].vue": 2,
   "app/pages/chats/artifacts/index.vue": 5,
   "app/pages/chats/connectors/index.vue": 6,

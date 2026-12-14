@@ -196,7 +196,7 @@ export async function listAdminFeatureGrants(
   }
 }
 
-async function readRolesByUser(
+export async function readRolesByUser(
   db: FeatureAdminReadDatabase,
   userIds: number[],
 ) {
