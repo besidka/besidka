@@ -6303,6 +6303,57 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/server/utils/google/log-boundary.spec.ts'],
     },
     {
+      pattern: /^(shared\/utils\/feedback|server\/db\/schemas\/feedback|server\/utils\/feedback\/[^/]+|server\/plugins\/feedback-retention-sweep|server\/api\/v1\/feedback\/.+|server\/api\/v1\/admin\/feedback\/.+|server\/api\/v1\/admin\/feedback-stats\.get)\.ts$/,
+      tests: [
+        'tests/unit/utils/feedback.spec.ts',
+        'tests/unit/server/utils/feedback/request.spec.ts',
+        'tests/unit/server/api/v1/feedback/index.post.spec.ts',
+        'tests/integration/server/feedback.spec.ts',
+        'tests/unit/utils/account/purge-user-data.spec.ts',
+        'tests/unit/server/utils/files/derived-keys-delete-sites.spec.ts',
+        'tests/integration/api/admin-features.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(app\/emails\/FeedbackEmail\.vue|server\/utils\/feedback\/emails\.ts)$/,
+      tests: [
+        'tests/integration/server/email-templates.spec.ts',
+        'tests/integration/server/feedback.spec.ts',
+        'tests/unit/server/utils/feedback/emails.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(app\/components\/Feedback\/.+\.vue|app\/composables\/feedback-(form|modal)\.ts|app\/utils\/feedback-image\.ts)$/,
+      tests: [
+        'tests/unit/components/Feedback/Form.client.spec.ts',
+        'tests/unit/components/Feedback/StarRating.spec.ts',
+        'tests/unit/components/Feedback/Modal.client.spec.ts',
+        'tests/unit/pages/help.spec.ts',
+        'tests/unit/components/Sidebar/Development.spec.ts',
+        'tests/unit/components/Search/Modal.spec.ts',
+        'tests/unit/components/Chat/ContextPanel.spec.ts',
+        ...SPACER_SUITES,
+      ],
+    },
+    {
+      pattern: /^(app\/pages\/admin\/feedback\.vue|app\/components\/Admin\/Feedback(Detail\.client|Stats)\.vue|app\/utils\/admin-feedback\.ts|app\/layouts\/admin\.vue)$/,
+      tests: [
+        'tests/unit/pages/admin/feedback.spec.ts',
+        'tests/unit/components/Admin/FeedbackDetail.client.spec.ts',
+        'tests/unit/components/Admin/FeedbackStats.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(app\/pages\/help\.vue|app\/components\/Sidebar\/Development\.vue|app\/components\/Search\/Modal\.client\.vue|app\/components\/Chat\/ContextPanel\.vue|app\/app\.vue)$/,
+      tests: [
+        'tests/unit/pages/help.spec.ts',
+        'tests/unit/components/Sidebar/Development.spec.ts',
+        'tests/unit/components/Search/Modal.spec.ts',
+        'tests/unit/components/Chat/ContextPanel.spec.ts',
+        'tests/unit/components/Feedback/Modal.client.spec.ts',
+      ],
+    },
+    {
       pattern: /^(shared\/utils\/profile-avatar|server\/utils\/profile-avatar\/[^/]+|server\/api\/v1\/profiles\/avatar\/[^/]+|server\/utils\/besidka-tools\/tools\/(set|delete)-profile-photo|server\/mcp\/tools\/(set|delete)-profile-photo)\.ts$/,
       tests: [
         'tests/unit/utils/profile-avatar.spec.ts',

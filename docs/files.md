@@ -983,6 +983,9 @@ quota accounting.
 - Global monthly default: `1000`.
 - Stored in `image_transform_usage_monthly`.
 - Used as a circuit breaker to preserve transform budget for other projects.
+- Second consumer: feedback screenshots (`docs/feedback.md`) reserve a slot
+  of this pool only, through `reserveGlobalTransformSlot()`, with no
+  per-user slot. A refused slot keeps the stripped original.
 
 ### Counter Behavior
 

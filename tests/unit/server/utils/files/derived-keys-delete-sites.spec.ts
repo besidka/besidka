@@ -21,6 +21,7 @@ const OTHER_OBJECT_DELETE_SITES = [
   'server/utils/documents/cleanup.ts',
   'server/utils/documents/store.ts',
   'server/utils/artifacts/store.ts',
+  'server/utils/feedback/images.ts',
   'server/utils/knowledge/purge.ts',
   'server/utils/knowledge/sweep.ts',
   'server/utils/knowledge/text-store.ts',

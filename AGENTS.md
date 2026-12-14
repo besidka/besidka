@@ -132,6 +132,8 @@ The tool approval tables (`besidka_tool_permissions`, `besidka_chat_settings`, `
 
 `auto_web_search_feedback` (`server/db/schemas/auto-web-search-feedback.ts`) has no FK and no cascade: `purgeUserData` deletes the user's rows, and the chat deletion hooks (`deleteChat`, bulk delete) delete a chat's rows through `deleteAutoWebSearchFeedbackForChats` (see `docs/d1-restore-reconciliation.md`).
 
+The feedback tables (`feedback`, `feedback_replies`, `feedback_ratings`, `feedback_rating_history`, `server/db/schemas/feedback.ts`) have no FK and no cascade: `purgeUserFeedback` (called by `purgeUserData`) deletes the user's rows, replies, current rating, rating history and the screenshots under `feedback/<id>/` in R2, the admin delete and the hourly `feedback-retention-sweep` plugin remove the rest (see `docs/feedback.md` and `docs/d1-restore-reconciliation.md`, "Feedback").
+
 `google_connections` (`server/db/schemas/google-connections.ts`) has no FK and no cascade: `purgeUserData` deletes its rows through `purgeUserGoogleConnections` (`server/utils/account/purge-google-connections.ts`), the user's Google file copies leave with their `files` rows (`files.external_source`, `external_id`, `external_modified_at`, `drive_copy_id`), and the restore runbook wipes every stored token and every `keys.paid_tier_confirmed_at` (see `docs/d1-restore-reconciliation.md`, "Google").
 
 ### MANDATORY pre-apply checklist
@@ -221,6 +223,19 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   strips metadata, the crop for plans with image transforms, the shared
   5-a-minute rate limit, the owner-only serving route and the share avatar
   route, and the `set_profile_photo` and `delete_profile_photo` tools
+- `docs/feedback.md` - Feedback and star ratings (BES-603): the four
+  entry points (Help page form, the sidebar "⋯" item, the search row, the
+  chat context panel action) and the one shared draft, the owner's rules
+  (`validateFeedbackInput`: 1 or 2 stars need a message, screenshots only
+  with a message, stars alone send no email and close at once), the atomic
+  one-a-minute and ten-a-day limit, Turnstile for every sender, screenshots
+  (browser re-encode, server sniff and strip, `feedback/<id>/` in R2 outside
+  the storage allowance, the global transform pool), the three emails and
+  the `support` sender, the four tables with no FK and the rating history
+  that shows users changing their mind, retention, account purge, the admin
+  delete that rolls the current rating back, the unlinked hourly
+  `feedback_rating` Axiom event, the admin page and stats, and what is left
+  for the tools and legal PR
 - `docs/storage.md` - The one storage allowance (BES-393): the nine
   categories (AI images, uploads, Google Drive copies, generated files,
   connector images, profile photo, artifacts, project knowledge, skills)
@@ -306,9 +321,9 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   event, settings in `user_settings.voice_input`, and what is not built
 - `docs/chats/context-panel.md` - The chat context panel: the contextual
   fifth pill slot (Chat button with an outputs badge on owned and shared chat
-  pages, ⋯ More elsewhere), Pin sidebar and Cookie settings moving into the
-  User menu on chat pages, Branch, Share and memory exclusion in the panel
-  header, the Outputs, Inputs and Used sections, the
+  pages, ⋯ More elsewhere), Pin sidebar and Cookie settings reached through
+  the search popup on chat pages, Branch, Share, memory exclusion and Send
+  feedback in the panel header, the Outputs, Inputs and Used sections, the
   `GET /api/v1/chats/[slug]/context` and shared aggregates, the section
   registry later features add to, and the `get_chat` context summary
 - `docs/chats/code-execution.md` - Provider-native "Run code" (Anthropic,
@@ -1304,9 +1319,9 @@ subdirectory. Pick the directory form as soon as a second route appears.
   the tab, and its id added to `tests/unit/components/Search/Modal.spec.ts`;
 - nothing in the sidebar user dropdown (`app/components/Sidebar/AuthCta.vue`)
   by default. That dropdown holds only the most important pages (Security and
-  API Keys); add to it only when the owner asks. The one owner-directed
-  exception: on chat pages it also ends with Pin sidebar and Cookie settings,
-  because slot 5 of the pill is the Chat context button there
+  API Keys); add to it only when the owner asks. On chat pages, where slot 5
+  of the pill is the Chat context button instead of "⋯", Pin sidebar and
+  Cookie settings are reached through the search popup's Interface group
   (`docs/chats/context-panel.md`).
 
 The profile tabs show every label only from `lg`. Below that, only the active

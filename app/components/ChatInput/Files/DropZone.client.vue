@@ -78,7 +78,24 @@ watch(isOverDropZone, (isActive) => {
   emit('active', isActive)
 })
 
+function resetDragState() {
+  dragCounter = 0
+  isDraggingOverWindow.value = false
+}
+
+function isBlockedByDialog(): boolean {
+  const element = dropZoneRef.value
+
+  return !!element && isBlockedByOpenDialog(element)
+}
+
 function onDragEnter(e: DragEvent) {
+  if (isBlockedByDialog()) {
+    resetDragState()
+
+    return
+  }
+
   if (e.dataTransfer?.types.includes('Files')) {
     dragCounter++
     isDraggingOverWindow.value = true
@@ -86,6 +103,12 @@ function onDragEnter(e: DragEvent) {
 }
 
 function onDragLeave() {
+  if (isBlockedByDialog()) {
+    resetDragState()
+
+    return
+  }
+
   dragCounter--
 
   if (dragCounter === 0) {
@@ -94,8 +117,7 @@ function onDragLeave() {
 }
 
 function onDrop() {
-  isDraggingOverWindow.value = false
-  dragCounter = 0
+  resetDragState()
 }
 
 onMounted(() => {

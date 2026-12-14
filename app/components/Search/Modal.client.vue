@@ -165,6 +165,8 @@ const { currentPreference, toggle } = useThemeToggle()
 const { sidebarPinned, setSidebarPinned } = useUserSetting()
 const { showPinToggle } = useSidebarPinToggle()
 const cookieConsentUi = useCookieConsentUi()
+const feedbackFeature = useFeature('feedback')
+const feedbackModal = useFeedbackModal()
 const {
   pendingOpen: pendingFilesModalOpen,
   requestOpen: requestFilesModalOpen,
@@ -256,6 +258,13 @@ function openQuickSettings() {
 function openCookieSettings() {
   dismiss()
   cookieConsentUi.expand()
+}
+
+function openFeedback() {
+  dismiss()
+  requestAnimationFrame(() => {
+    feedbackModal.open({ channel: 'search' })
+  })
 }
 
 async function openAttachments() {
@@ -405,6 +414,14 @@ function buildInterfaceGroup(): SearchModalGroup<SearchModalEntry> {
           iconName: sidebarPinned.value ? 'lucide:pin-off' : 'lucide:pin',
           label: sidebarPinned.value ? 'Unpin sidebar' : 'Pin sidebar',
           run: toggleSidebarPin,
+        }]
+        : []),
+      ...(loggedIn.value && feedbackFeature.value.enabled
+        ? [{
+          id: 'search-option-feedback',
+          iconName: 'lucide:message-square-heart',
+          label: 'Send feedback',
+          run: openFeedback,
         }]
         : []),
       {

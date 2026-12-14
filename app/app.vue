@@ -37,6 +37,7 @@
     <LazyChatShareModal />
     <LazySearchModal />
     <LazyQuickSettingsModal />
+    <LazyFeedbackModal v-if="isFeedbackModalOpen" />
     <LazyNotificationPrompt />
     <UiSidePanel />
     <Sidebar v-if="hasSidebar" />
@@ -76,6 +77,7 @@ const { baseUrl, webmcpOriginTrialToken } = useRuntimeConfig().public
 const route = useRoute()
 const hasSidebar = useHasSidebar()
 const { isConsentModalOpen, transferRequest } = useLegalConsent()
+const { isOpen: isFeedbackModalOpen } = useFeedbackModal()
 
 useKeyboardInsetRoot()
 

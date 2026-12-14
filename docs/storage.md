@@ -46,6 +46,9 @@ action opens the photo dialog (`docs/profile-photo.md`).
   project knowledge packs, and the extracted text of Office files kept next to
   a file (`office-text`). They are small, derived and removed with the item
   they belong to.
+- Feedback screenshots (`feedback/<id>/` in R2, `docs/feedback.md`). They
+  are sent to the owner, not kept for the user, never listed in the file
+  manager, and the retention sweep deletes them.
 - A file linked to a project counts in `uploads` **and** its extracted text
   counts in `knowledge`. That is two different objects in R2 (the original and
   the text), so both are real bytes.

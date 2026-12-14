@@ -1,5 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
 import HelpPage from '../../../app/pages/help.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -8,7 +9,24 @@ const mocks = vi.hoisted(() => ({
   queryCollection: vi.fn(),
 }))
 
+const loggedIn = ref<boolean>(true)
+const feedbackActive = ref<boolean>(false)
+
 mockNuxtImport('queryCollection', () => mocks.queryCollection)
+
+mockNuxtImport('useAuth', () => {
+  return () => ({ loggedIn, user: ref(null) })
+})
+
+mockNuxtImport('useFeature', () => {
+  return () => computed(() => {
+    return {
+      enabled: feedbackActive.value,
+      active: feedbackActive.value,
+      variant: null,
+    }
+  })
+})
 
 function createQuery(collection: string) {
   const query = {
@@ -30,6 +48,12 @@ function mountPage() {
           props: ['value'],
           template: '<div :data-body="value.title" />',
         },
+        FeedbackForm: {
+          props: ['variant', 'channel'],
+          template: '<form data-testid="feedback-form-stub" '
+            + ':data-variant="variant" :data-channel="channel" />',
+        },
+        ClientOnly: { template: '<div><slot /></div>' },
         NuxtLink: {
           props: ['to'],
           template: '<a :href="to"><slot /></a>',
@@ -58,6 +82,8 @@ describe('help page', () => {
     mocks.keyGuides = [
       { path: '/guides/gemini-api-key', title: 'Gemini API key' },
     ]
+    loggedIn.value = true
+    feedbackActive.value = false
     mocks.queryCollection.mockReset()
     mocks.queryCollection.mockImplementation(createQuery)
   })
@@ -123,4 +149,40 @@ describe('help page', () => {
 
     wrapper.unmount()
   })
+
+  it('shows the feedback section before More help with the flag', async () => {
+    feedbackActive.value = true
+
+    const wrapper = await mountPage()
+    const section = wrapper.get('[data-testid="help-feedback"]')
+    const form = section.get('[data-testid="feedback-form-stub"]')
+
+    expect(section.attributes('id')).toBe('feedback')
+    expect(form.attributes('data-variant')).toBe('page')
+    expect(form.attributes('data-channel')).toBe('help')
+    expect(wrapper.get('[data-testid="help-contents"] a[href="#feedback"]')
+      .text()).toBe('Feedback')
+
+    const sectionIds = wrapper.findAll('section').map((element) => {
+      return element.attributes('id')
+    })
+
+    expect(sectionIds.indexOf('feedback'))
+      .toBe(sectionIds.indexOf('more-help') - 1)
+  })
+
+  it('hides the feedback section from guests and while the flag is closed',
+    async () => {
+      const closed = await mountPage()
+
+      expect(closed.find('[data-testid="help-feedback"]').exists()).toBe(false)
+      expect(closed.find('a[href="#feedback"]').exists()).toBe(false)
+
+      feedbackActive.value = true
+      loggedIn.value = false
+
+      const guest = await mountPage()
+
+      expect(guest.find('[data-testid="help-feedback"]').exists()).toBe(false)
+    })
 })
