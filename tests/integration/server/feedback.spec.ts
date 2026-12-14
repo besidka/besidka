@@ -92,6 +92,17 @@ describe('feedback storage', () => {
     throw new Error('Expected the call to throw')
   }
 
+  function adminContext() {
+    return {
+      db: testDb.db,
+      kv: { get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      actor: { userId: 1, kind: 'ui' as const },
+      rolloutEnabled: false,
+      logger: mocks.logger,
+      now: secondsLater(600),
+    }
+  }
+
   beforeEach(async () => {
     vi.resetModules()
     testDb = createMemoryExtractionTestDb()
@@ -365,18 +376,61 @@ describe('feedback storage', () => {
     })
   })
 
-  describe('deleting feedback', () => {
-    function adminContext() {
-      return {
-        db: testDb.db,
-        kv: { get: vi.fn(), put: vi.fn(), delete: vi.fn() },
-        actor: { userId: 1, kind: 'ui' as const },
-        rolloutEnabled: false,
-        logger: mocks.logger,
-        now: secondsLater(600),
-      }
-    }
+  describe('closing and reopening', () => {
+    it('reopens a closed feedback and clears closed_at', async () => {
+      const sent = await submit({ rating: 4, message: 'Works well' })
+      const { setFeedbackStatus, parseFeedbackReference } = await import(
+        '~~/server/utils/feedback/admin'
+      )
+      const id = parseFeedbackReference(sent.reference)
 
+      expect(await setFeedbackStatus(adminContext() as never, {
+        id,
+        status: 'closed',
+      })).toEqual({ status: 'closed' })
+
+      const [closed] = await testDb.db.select().from(schema.feedback)
+        .where(eq(schema.feedback.id, id))
+
+      expect(closed!.status).toBe('closed')
+      expect(closed!.closedAt).not.toBeNull()
+
+      expect(await setFeedbackStatus(adminContext() as never, {
+        id,
+        status: 'open',
+      })).toEqual({ status: 'open' })
+
+      const [reopened] = await testDb.db.select().from(schema.feedback)
+        .where(eq(schema.feedback.id, id))
+
+      expect(reopened!.status).toBe('open')
+      expect(reopened!.closedAt).toBeNull()
+
+      const audit = await testDb.db.select().from(schema.featureAuditLog)
+
+      expect(audit.map(entry => entry.action))
+        .toEqual(expect.arrayContaining(['feedback.close', 'feedback.reopen']))
+    })
+
+    it('changes nothing when the status is already set', async () => {
+      const sent = await submit({ rating: 4, message: 'Works well' })
+      const { setFeedbackStatus, parseFeedbackReference } = await import(
+        '~~/server/utils/feedback/admin'
+      )
+
+      await setFeedbackStatus(adminContext() as never, {
+        id: parseFeedbackReference(sent.reference),
+        status: 'open',
+      })
+
+      const audit = await testDb.db.select().from(schema.featureAuditLog)
+
+      expect(audit.map(entry => entry.action))
+        .not.toContain('feedback.reopen')
+    })
+  })
+
+  describe('deleting feedback', () => {
     it('rolls the current rating back to the previous entry', async () => {
       await submit({ rating: 2, message: 'Meh' })
 
