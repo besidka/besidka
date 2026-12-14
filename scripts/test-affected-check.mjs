@@ -6289,6 +6289,7 @@ export function getAffectedTests(changedFiles) {
         'tests/integration/server/feedback.spec.ts',
         'tests/unit/utils/account/purge-user-data.spec.ts',
         'tests/unit/server/utils/files/derived-keys-delete-sites.spec.ts',
+        'tests/integration/api/admin-features.spec.ts',
       ],
     },
     {
