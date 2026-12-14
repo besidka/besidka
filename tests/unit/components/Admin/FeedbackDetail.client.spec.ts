@@ -181,7 +181,7 @@ describe('Admin/FeedbackDetail', () => {
       .text()).toContain('The account was deleted.')
   })
 
-  it('closes and reopens', async () => {
+  it('closes an open feedback', async () => {
     mocks.fetch.mockResolvedValue({})
 
     const { wrapper } = await mountDetail(createDetail())
@@ -196,5 +196,30 @@ describe('Admin/FeedbackDetail', () => {
       '/api/v1/admin/feedback/fb_one/status',
       { method: 'POST', body: { status: 'closed' } },
     )
+    expect(mocks.success).toHaveBeenCalledWith('Closed')
+  })
+
+  it('reopens a closed feedback and refreshes', async () => {
+    mocks.fetch.mockResolvedValue({ status: 'open' })
+
+    const { wrapper, onChanged } = await mountDetail(createDetail({
+      status: 'closed',
+      closedAt: '2026-12-14T11:00:00.000Z',
+    }))
+    const toggle = wrapper.get('[data-testid="admin-feedback-status-toggle"]')
+
+    expect(toggle.text()).toBe('Reopen')
+
+    await toggle.trigger('click')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledTimes(1)
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      '/api/v1/admin/feedback/fb_one/status',
+      { method: 'POST', body: { status: 'open' } },
+    )
+    expect(mocks.success).toHaveBeenCalledWith('Reopened')
+    expect(mocks.refresh).toHaveBeenCalled()
+    expect(onChanged).toHaveBeenCalled()
   })
 })
