@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   featureOn: true,
   rateLimit: { allowed: true, retryAfter: null as number | null },
   consentError: null as unknown,
+  legalRecord: {} as Record<string, unknown>,
   settings: {
     model: null as string | null,
     language: null,
@@ -53,20 +54,32 @@ vi.mock('~~/server/utils/auth-rate-limit', () => ({
   },
 }))
 
-vi.mock('~~/server/utils/legal/consent', () => ({
-  readLegalConsent: async () => {
-    mocks.order.push('consent-read')
+vi.mock('~~/server/utils/legal/consent', async () => {
+  const actual = await vi.importActual<
+    typeof import('~~/server/utils/legal/consent')
+  >('~~/server/utils/legal/consent')
 
-    return {}
-  },
-  assertLegalConsent: () => {
-    mocks.order.push('consent-assert')
+  return {
+    readLegalConsent: async () => {
+      mocks.order.push('consent-read')
 
-    if (mocks.consentError) {
-      throw mocks.consentError
-    }
-  },
-}))
+      return mocks.legalRecord
+    },
+    assertLegalConsent: () => {
+      mocks.order.push('consent-assert')
+
+      if (mocks.consentError) {
+        throw mocks.consentError
+      }
+    },
+    assertVoiceTransferConsent: (
+      ...args: Parameters<typeof actual.assertVoiceTransferConsent>
+    ) => {
+      mocks.order.push('voice-transfer-consent')
+      actual.assertVoiceTransferConsent(...args)
+    },
+  }
+})
 
 vi.mock('~~/server/utils/voice-input/settings', () => ({
   readVoiceInputSettings: async () => {
@@ -201,6 +214,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     mocks.featureOn = true
     mocks.rateLimit = { allowed: true, retryAfter: null }
     mocks.consentError = null
+    mocks.legalRecord = {}
     mocks.keyProviders = ['openai']
     mocks.settings = {
       model: null,
@@ -362,7 +376,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
   })
 
   it('answers 422 voice-input-no-key when no voice provider key exists', async () => {
-    mocks.keyProviders = ['anthropic', 'deepseek']
+    mocks.keyProviders = ['anthropic', 'moonshotai']
 
     const failure = await failureOf(callRoute(createEvent()))
 
@@ -377,8 +391,8 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
       'openrouter',
       'vercel-gateway',
       'cloudflare-gateway',
-      'deepseek',
-      'qwen',
+      'anthropic',
+      'moonshotai',
     ]
 
     expect((await failureOf(callRoute(createEvent()))).status).toBe(422)
@@ -471,9 +485,64 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
       'form',
       'settings',
       'keys',
+      'voice-transfer-consent',
       'transcribe',
     ])
   })
+
+  it('refuses DeepSeek without the voice transfer consent', async () => {
+    mocks.keyProviders = ['deepseek']
+    mocks.legalRecord = {
+      providerTransferConsents: {
+        deepseek: { consentedAt: Date.now() - 1_000, withdrawnAt: null },
+      },
+    }
+
+    const error = await callRoute(createEvent()).catch((exception) => {
+      return exception
+    })
+
+    expect(error).toMatchObject({
+      status: 403,
+      code: 'TRANSFER_CONSENT_REQUIRED',
+      data: { provider: 'deepseek', purpose: 'voice' },
+    })
+    expect(mocks.order).not.toContain('transcribe')
+  })
+
+  it('transcribes with DeepSeek once the voice consent is given', async () => {
+    mocks.keyProviders = ['deepseek']
+    mocks.legalRecord = {
+      providerTransferConsents: {
+        voice_deepseek: {
+          consentedAt: Date.now() - 1_000,
+          withdrawnAt: null,
+        },
+      },
+    }
+
+    const result = await callRoute(createEvent())
+
+    expect(result.usage).toMatchObject({
+      model: 'deepseek-asr',
+      provider: 'deepseek',
+    })
+  })
+
+  it('asks for the Qwen voice consent for a Qwen model on OpenRouter',
+    async () => {
+      mocks.keyProviders = ['openrouter']
+      mocks.settings.model = 'openrouter:qwen/qwen3-asr-1.7b'
+
+      const error = await callRoute(createEvent()).catch((exception) => {
+        return exception
+      })
+
+      expect(error).toMatchObject({
+        status: 403,
+        data: { provider: 'qwen', purpose: 'voice' },
+      })
+    })
 
   it('uses the saved model when its provider has a key', async () => {
     mocks.keyProviders = ['openai', 'google']

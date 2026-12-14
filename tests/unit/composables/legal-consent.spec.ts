@@ -284,6 +284,41 @@ describe('useLegalConsent', () => {
     })
   })
 
+  describe('voice transfer consent', () => {
+    it('lets recordings through until the state is loaded', async () => {
+      const consent = useLegalConsent()
+
+      expect(consent.isVoiceTransferGranted('deepseek')).toBe(true)
+
+      mocks.fetch.mockResolvedValue(consentState())
+      await consent.load()
+
+      expect(consent.isVoiceTransferGranted('deepseek')).toBe(false)
+      expect(consent.isVoiceTransferGranted('openai')).toBe(true)
+    })
+
+    it('sends the voice purpose when it is given and withdrawn', async () => {
+      mocks.fetch.mockResolvedValue(consentState())
+
+      const consent = useLegalConsent()
+
+      await consent.giveTransferConsent('qwen', 'voice')
+      await consent.withdrawTransferConsent('qwen', 'voice')
+
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        '/api/v1/profiles/consent/transfers',
+        {
+          method: 'POST',
+          body: { provider: 'qwen', purpose: 'voice', transferConsent: true },
+        },
+      )
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        '/api/v1/profiles/consent/transfers/withdraw',
+        { method: 'POST', body: { provider: 'qwen', purpose: 'voice' } },
+      )
+    })
+  })
+
   describe('server refusals', () => {
     it('reads the code from a structured error', () => {
       const refusal = readConsentRefusal(Object.assign(new Error('Forbidden'), {
@@ -345,6 +380,27 @@ describe('useLegalConsent', () => {
       expect(consent.transferRequest.value).toEqual({
         providerId: 'qwen',
         context: 'send',
+      })
+    })
+
+    it('opens the voice wording for a refused recording', async () => {
+      mocks.fetch.mockResolvedValue(consentState())
+
+      const consent = useLegalConsent()
+      const isHandled = await consent.handleConsentError(new Error(
+        JSON.stringify({
+          data: {
+            code: 'TRANSFER_CONSENT_REQUIRED',
+            provider: 'deepseek',
+            purpose: 'voice',
+          },
+        }),
+      ))
+
+      expect(isHandled).toBe(true)
+      expect(consent.transferRequest.value).toEqual({
+        providerId: 'deepseek',
+        context: 'voice',
       })
     })
 

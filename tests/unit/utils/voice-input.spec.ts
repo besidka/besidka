@@ -18,6 +18,7 @@ import {
   findTranscriptionModelByRoute,
   getVoiceInputLanguageTier,
   getVoiceInputRouteKeyProviderId,
+  getVoiceInputTransferProviderId,
   isVoiceInputDirectProviderId,
   isVoiceInputGatewayRoute,
   isVoiceInputRouteId,
@@ -129,13 +130,35 @@ describe('listTranscriptionModels', () => {
 })
 
 describe('voice input route ids', () => {
-  it('accepts OpenAI, Google and xAI as direct providers only', () => {
+  it('accepts the five voice providers as direct providers only', () => {
     expect(isVoiceInputDirectProviderId('openai')).toBe(true)
     expect(isVoiceInputDirectProviderId('google')).toBe(true)
     expect(isVoiceInputDirectProviderId('xai')).toBe(true)
+    expect(isVoiceInputDirectProviderId('deepseek')).toBe(true)
+    expect(isVoiceInputDirectProviderId('qwen')).toBe(true)
     expect(isVoiceInputDirectProviderId('openrouter')).toBe(false)
-    expect(isVoiceInputDirectProviderId('qwen')).toBe(false)
-    expect(isVoiceInputDirectProviderId('deepseek')).toBe(false)
+    expect(isVoiceInputDirectProviderId('anthropic')).toBe(false)
+    expect(isVoiceInputDirectProviderId('moonshotai')).toBe(false)
+  })
+
+  it('names the voice transfer consent a route needs', () => {
+    const entries = listTranscriptionModels(providers)
+    const byId = (id: string) => {
+      return entries.find(entry => entry.id === id)!
+    }
+
+    expect(getVoiceInputTransferProviderId({
+      route: 'deepseek',
+      gateway: null,
+      model: openaiDefault,
+    })).toBe('deepseek')
+    expect(getVoiceInputTransferProviderId(byId('openai-default'))).toBeNull()
+    expect(getVoiceInputTransferProviderId(
+      byId('openrouter:qwen/qwen3-asr-1.7b'),
+    )).toBe('qwen')
+    expect(getVoiceInputTransferProviderId(
+      byId('cloudflare:@cf/openai/whisper-large-v3-turbo'),
+    )).toBeNull()
   })
 
   it('accepts the three gateways as routes', () => {

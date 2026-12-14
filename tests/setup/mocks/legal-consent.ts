@@ -37,6 +37,8 @@ function grantedRecord(): LegalConsentRecord {
       teleai: transferConsent,
       dotsstudio: transferConsent,
       router: transferConsent,
+      voice_deepseek: transferConsent,
+      voice_qwen: transferConsent,
     },
   }
 }
@@ -68,6 +70,7 @@ export const currentLegalConsentCondition = actual.currentLegalConsentCondition
 export const assertLegalConsent = actual.assertLegalConsent
 export const assertProviderTransferConsent
   = actual.assertProviderTransferConsent
+export const assertVoiceTransferConsent = actual.assertVoiceTransferConsent
 export const toLegalConsentState = actual.toLegalConsentState
 
 export const readLegalConsent = vi.fn(async () => grantedRecord())
@@ -79,5 +82,8 @@ export const recordProviderTransferConsent = vi.fn(async () => {
   return grantedRecord()
 })
 export const withdrawProviderTransferConsent = vi.fn(async () => {
+  return grantedRecord()
+})
+export const withdrawAllProviderTransferConsents = vi.fn(async () => {
   return grantedRecord()
 })

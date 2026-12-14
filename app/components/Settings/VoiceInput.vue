@@ -50,7 +50,8 @@
         data-testid="voice-input-settings-model-description"
       >
         <template v-if="isKeysLoaded && !hasVoiceKey">
-          Add an OpenAI, Google or xAI key, or a gateway key, on
+          Add an OpenAI, Google, xAI, DeepSeek or Qwen key, or a gateway
+          key, on
           <NuxtLink
             to="/profile/keys"
             class="link"
@@ -67,7 +68,7 @@
         </template>
         <template v-else>
           Used only for dictation, on your own key. Automatic takes OpenAI
-          first, then Google, then xAI, and never a gateway.
+          first, then Google, xAI, DeepSeek and Qwen, and never a gateway.
         </template>
       </p>
     </div>

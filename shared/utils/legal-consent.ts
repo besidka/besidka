@@ -24,6 +24,28 @@ export type TransferConsentProviderKey
 
 export type TransferConsentRouteKind = 'direct' | 'gateway' | 'router'
 
+/**
+ * What a transfer consent covers. `chat` is the original consent for
+ * messages, files, chat excerpts and memory. `voice` is a separate consent
+ * for dictation recordings (BES-608, owner decision D1 of 2026-12-14): the
+ * chat consent never covers voice, and the voice consent never covers chats.
+ */
+export const transferConsentPurposes = ['chat', 'voice'] as const
+
+export type TransferConsentPurpose = typeof transferConsentPurposes[number]
+
+/**
+ * The key of a consent inside `provider_transfer_consents`: the provider id
+ * for chats, `voice_<provider id>` for voice. Underscore, never a hyphen,
+ * because the key is a JSON path segment in the `json_set` writes.
+ */
+export function getTransferConsentKey(
+  providerId: TransferConsentProviderKey,
+  purpose: TransferConsentPurpose = 'chat',
+): TransferConsentProviderKey | `voice_${TransferConsentProviderKey}` {
+  return purpose === 'voice' ? `voice_${providerId}` : providerId
+}
+
 export interface TransferConsentProvider {
   id: TransferConsentProviderKey
   label: string

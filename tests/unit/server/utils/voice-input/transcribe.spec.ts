@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   openRouter: vi.fn(),
   cloudflare: vi.fn(),
   cloudflareCredentials: vi.fn(),
+  deepSeek: vi.fn(),
+  qwen: vi.fn(),
 }))
 
 vi.mock('@ai-sdk/xai', () => ({
@@ -55,6 +57,11 @@ vi.mock('@ai-sdk/gateway', () => ({
 vi.mock('~~/server/utils/voice-input/gateway-transcribe', () => ({
   transcribeWithOpenRouter: mocks.openRouter,
   transcribeWithCloudflare: mocks.cloudflare,
+}))
+
+vi.mock('~~/server/utils/voice-input/direct-transcribe', () => ({
+  transcribeWithDeepSeek: mocks.deepSeek,
+  transcribeWithQwen: mocks.qwen,
 }))
 
 vi.mock('~~/server/utils/gateways/cloudflare', () => ({
@@ -464,6 +471,65 @@ describe('runVoiceInputTranscription', () => {
     expect(result.text).toBe('bonjour')
     expect(result.providerCost).toBe(0.00009)
     expect(mocks.doGenerate).not.toHaveBeenCalled()
+  })
+
+  it('runs DeepSeek on the DeepSeek key without a language', async () => {
+    mocks.deepSeek.mockResolvedValue({
+      text: ' cześć ',
+      language: null,
+      providerSeconds: 1,
+      inputAudioTokens: null,
+      outputTextTokens: null,
+      providerCost: null,
+    })
+
+    const result = await runVoiceInputTranscription({
+      userId: 4,
+      entry: entryFor('deepseek', 'deepseek-asr'),
+      audio,
+      language: 'pl',
+    })
+
+    expect(mocks.findFirst).toHaveBeenCalledWith({
+      where: { userId: 4, provider: 'deepseek' },
+      columns: { apiKey: true },
+    })
+    expect(mocks.deepSeek).toHaveBeenCalledWith({
+      apiKey: 'decrypted:encrypted-key',
+      audio,
+      abortSignal: expect.any(AbortSignal),
+    })
+    expect(result.text).toBe('cześć')
+    expect(mocks.doGenerate).not.toHaveBeenCalled()
+  })
+
+  it('runs Qwen on the Qwen key with the language hint', async () => {
+    mocks.qwen.mockResolvedValue({
+      text: 'hola',
+      language: 'es',
+      providerSeconds: 1,
+      inputAudioTokens: 25,
+      outputTextTokens: 2,
+      providerCost: null,
+    })
+
+    const result = await runVoiceInputTranscription({
+      userId: 4,
+      entry: entryFor('qwen', 'qwen3-asr-flash'),
+      audio,
+      language: 'es',
+    })
+
+    expect(mocks.findFirst).toHaveBeenCalledWith({
+      where: { userId: 4, provider: 'qwen' },
+      columns: { apiKey: true },
+    })
+    expect(mocks.qwen).toHaveBeenCalledWith(expect.objectContaining({
+      apiKey: 'decrypted:encrypted-key',
+      modelId: 'qwen3-asr-flash',
+      language: 'es',
+    }))
+    expect(result.language).toBe('es')
   })
 
   it('runs a Cloudflare model on the user\'s own Cloudflare account', async () => {

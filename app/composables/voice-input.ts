@@ -8,7 +8,9 @@ import {
   VOICE_INPUT_MAX_CONTEXT_CHARACTERS,
   VOICE_INPUT_MAX_RECORDING_SECONDS,
   VOICE_INPUT_SILENCE_STOP_SECONDS,
+  getVoiceInputTransferProviderId,
 } from '#shared/utils/voice-input'
+import { TRANSFER_CONSENT_ERROR_CODE } from '#shared/utils/legal-consent'
 import type {
   TranscriptionModelEntry,
   VoiceInputRouteId,
@@ -101,6 +103,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     hasDirectVoiceKey,
     resolvedEntry,
   } = useVoiceInputKeys()
+  const legalConsent = useLegalConsent()
   const composerUsage = useComposerVoiceInput()
 
   const status = shallowRef<VoiceInputStatus>('idle')
@@ -303,6 +306,14 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     const parsedException = parseError(exception)
     const message = parsedException.message || 'Transcription failed'
 
+    if (parsedException.code === TRANSFER_CONSENT_ERROR_CODE) {
+      queue.dropFailed()
+      requestStop('user')
+      legalConsent.handleConsentError(exception)
+
+      return
+    }
+
     if (parsedException.status === 422) {
       queue.dropFailed()
       notice.value = { kind: 'no-key' }
@@ -464,6 +475,14 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       return
     }
 
+    const transferProviderId = getVoiceInputTransferProviderId(entry)
+
+    if (!legalConsent.isVoiceTransferGranted(transferProviderId)) {
+      requestVoiceTransferConsent(entry, transferProviderId!)
+
+      return
+    }
+
     if (
       !isAcknowledged
       && !settings.value.noticeAckProviders.includes(entry.route)
@@ -530,6 +549,32 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     announce(source === 'space'
       ? 'Recording started. Release Space to stop'
       : 'Recording started')
+  }
+
+  /**
+   * Opens the voice wording of the transfer dialog for DeepSeek or Qwen
+   * (BES-608). The dialog replaces the first-use notice, so a given consent
+   * also saves the acknowledgement. Recording starts on the next tap,
+   * because the microphone needs a fresh gesture after the dialog.
+   */
+  async function requestVoiceTransferConsent(
+    entry: TranscriptionModelEntry,
+    providerId: NonNullable<ReturnType<typeof getVoiceInputTransferProviderId>>,
+  ) {
+    const isGranted = await legalConsent.openTransferModal({
+      providerId,
+      context: 'voice',
+    })
+
+    if (!isGranted) {
+      return
+    }
+
+    if (!settings.value.noticeAckProviders.includes(entry.route)) {
+      setVoiceInput({ noticeAckProviders: [entry.route] })
+    }
+
+    announce('Consent saved. Tap the microphone to start')
   }
 
   /**

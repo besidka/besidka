@@ -7,6 +7,7 @@ import {
   VOICE_INPUT_MAX_UPLOAD_BYTES,
   voiceInputMetaSchema,
   getVoiceInputRouteKeyProviderId,
+  getVoiceInputTransferProviderId,
   isVoiceInputGatewayRoute,
 } from '#shared/utils/voice-input'
 import type { VoiceInputRouteId } from '#shared/utils/voice-input'
@@ -18,6 +19,7 @@ import { consumeMemoryRateLimit } from '~~/server/utils/auth-rate-limit'
 import { requireFeature } from '~~/server/utils/features/guards'
 import {
   assertLegalConsent,
+  assertVoiceTransferConsent,
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
@@ -197,7 +199,8 @@ function createProviderError(
 /**
  * Transcribes one dictated phrase with the user's own speech-to-text key.
  * Checks run in this order: session, flag, rate limit, legal consent, size,
- * the WAV itself, the voice model and its key, then the provider. The audio
+ * the WAV itself, the voice model and its key, the voice transfer consent
+ * for DeepSeek and Qwen (BES-608), then the provider. The audio
  * stays in memory for this request only. Nothing of the audio, the text or
  * the context is logged, cached or stored; the wide event carries counts,
  * the model and the cost, and the language is only counted in daily totals
@@ -243,7 +246,9 @@ export default defineEventHandler(async (
 
   const db = useDb()
 
-  assertLegalConsent(await readLegalConsent(userId, db))
+  const legalConsent = await readLegalConsent(userId, db)
+
+  assertLegalConsent(legalConsent)
 
   const contentLength = Number(getRequestHeader(event, 'content-length'))
 
@@ -352,7 +357,7 @@ export default defineEventHandler(async (
       code: 'voice-input-no-key',
       why: 'No direct key with a speech-to-text model is saved, and no '
         + 'gateway voice model is picked.',
-      fix: 'Add an OpenAI, Google or xAI key in Profile, API keys, or pick '
+      fix: 'Add a key with a voice model in Profile, API keys, or pick '
         + 'a voice model under your gateway.',
     })
   }
@@ -362,6 +367,17 @@ export default defineEventHandler(async (
 
   if (isVoiceInputGatewayRoute(entry.route)) {
     voiceLog.gateway = entry.route
+  }
+
+  try {
+    assertVoiceTransferConsent(
+      legalConsent,
+      getVoiceInputTransferProviderId(entry),
+    )
+  } catch (exception) {
+    voiceLog.outcome = 'transfer-consent'
+
+    throw exception
   }
 
   const startedAt = Date.now()

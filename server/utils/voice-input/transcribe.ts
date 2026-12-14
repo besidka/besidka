@@ -18,6 +18,10 @@ import {
   transcribeWithOpenRouter,
 } from '~~/server/utils/voice-input/gateway-transcribe'
 import {
+  transcribeWithDeepSeek,
+  transcribeWithQwen,
+} from '~~/server/utils/voice-input/direct-transcribe'
+import {
   getCloudflareGatewayCredentials,
 } from '~~/server/utils/gateways/cloudflare'
 
@@ -228,7 +232,8 @@ function createNoKeyError(route: VoiceInputRouteId) {
  * model's `doGenerate()` directly, because `transcribe()` from `ai` drops the
  * provider's usage; this wrapper is the one place to re-check on SDK
  * upgrades. OpenRouter and Cloudflare have no AI SDK transcription model and
- * go through `gateway-transcribe.ts`. The audio and the text are never
+ * go through `gateway-transcribe.ts`; DeepSeek and Qwen go through
+ * `direct-transcribe.ts`. The audio and the text are never
  * logged or stored here.
  */
 export async function runVoiceInputTranscription(
@@ -266,6 +271,27 @@ export async function runVoiceInputTranscription(
 
   if (!apiKey) {
     throw createNoKeyError(entry.route)
+  }
+
+  if (entry.route === 'deepseek' || entry.route === 'qwen') {
+    const result = entry.route === 'deepseek'
+      ? await transcribeWithDeepSeek({
+        apiKey,
+        audio: request.audio,
+        abortSignal,
+      })
+      : await transcribeWithQwen({
+        apiKey,
+        modelId: entry.model.id,
+        audio: request.audio,
+        language: request.language ?? null,
+        abortSignal,
+      })
+
+    return {
+      ...result,
+      text: collapseRepeatedSentences(result.text.trim()),
+    }
   }
 
   if (entry.route === 'openrouter') {

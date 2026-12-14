@@ -15,10 +15,14 @@ const mocks = vi.hoisted(() => ({
   captureStop: vi.fn(),
   startCapture: vi.fn(),
   isInAppBrowser: vi.fn(() => false),
+  openTransferModal: vi.fn(async () => true),
+  handleConsentError: vi.fn(async () => true),
 }))
 
 const isFeatureActive = ref<boolean>(true)
 const hasKey = ref<boolean>(true)
+const keyProviderIds = ref<string[] | null>(null)
+const isVoiceTransferGranted = ref<boolean>(true)
 const voiceSettings = ref({
   model: null as string | null,
   language: null as string | null,
@@ -44,8 +48,19 @@ mockNuxtImport('useUserKeys', () => {
   return () => ({
     hasKeyForProvider: () => hasKey.value,
     savedKeyProviderIds: computed(() => {
+      if (keyProviderIds.value) {
+        return keyProviderIds.value
+      }
+
       return hasKey.value ? ['openai', 'google'] : []
     }),
+  })
+})
+mockNuxtImport('useLegalConsent', () => {
+  return () => ({
+    isVoiceTransferGranted: () => isVoiceTransferGranted.value,
+    openTransferModal: mocks.openTransferModal,
+    handleConsentError: mocks.handleConsentError,
   })
 })
 mockNuxtImport('$fetch', () => mocks.fetch)
@@ -163,6 +178,10 @@ describe('useVoiceInput', () => {
   beforeEach(() => {
     isFeatureActive.value = true
     hasKey.value = true
+    keyProviderIds.value = null
+    isVoiceTransferGranted.value = true
+    mocks.openTransferModal.mockClear()
+    mocks.handleConsentError.mockClear()
     voiceSettings.value = {
       model: null,
       language: null,
@@ -247,6 +266,62 @@ describe('useVoiceInput', () => {
     expect(voice.status.value).toBe('recording')
     expect(voice.notice.value).toBeNull()
   })
+
+  it('asks the voice transfer consent before recording to DeepSeek',
+    async () => {
+      keyProviderIds.value = ['deepseek']
+      isVoiceTransferGranted.value = false
+      voiceSettings.value.noticeAckProviders = []
+
+      const { voice } = await mountVoiceInput()
+
+      await voice.start()
+      await flushPromises()
+
+      expect(mocks.openTransferModal).toHaveBeenCalledWith({
+        providerId: 'deepseek',
+        context: 'voice',
+      })
+      expect(mocks.startCapture).not.toHaveBeenCalled()
+      expect(voice.notice.value).toBeNull()
+      expect(mocks.setVoiceInput).toHaveBeenCalledWith({
+        noticeAckProviders: ['deepseek'],
+      })
+    })
+
+  it('records to DeepSeek once the voice consent exists', async () => {
+    keyProviderIds.value = ['deepseek']
+    voiceSettings.value.noticeAckProviders = ['deepseek']
+
+    const { voice } = await mountVoiceInput()
+
+    await voice.start()
+
+    expect(mocks.openTransferModal).not.toHaveBeenCalled()
+    expect(voice.status.value).toBe('recording')
+  })
+
+  it('opens the consent dialog when the server refuses a recording',
+    async () => {
+      const refusal = Object.assign(new Error('Consent required'), {
+        status: 403,
+        statusCode: 403,
+        code: 'TRANSFER_CONSENT_REQUIRED',
+        data: { provider: 'deepseek', purpose: 'voice' },
+      })
+
+      mocks.fetch.mockRejectedValueOnce(refusal)
+
+      const { voice } = await mountVoiceInput()
+
+      await voice.start()
+      speakPhrase()
+      await flushPromises()
+      await flushPromises()
+
+      expect(mocks.handleConsentError).toHaveBeenCalledWith(refusal)
+      expect(mocks.errorMessage).not.toHaveBeenCalled()
+    })
 
   it('inserts each phrase at the caret and records its usage', async () => {
     mocks.fetch.mockResolvedValueOnce(transcription('Hello there'))

@@ -164,7 +164,7 @@ const text = computed<string>(() => {
     case 'interrupted':
       return INTERRUPTED_TEXT[notice.reason]
     case 'no-key':
-      return 'Voice input needs an OpenAI, Google or xAI key.'
+      return 'Voice input needs an OpenAI, Google, xAI, DeepSeek or Qwen key.'
     case 'choose-model':
       return 'Choose a voice model under your gateway first.'
     case 'in-app-browser':

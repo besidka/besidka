@@ -28,30 +28,30 @@ export interface GatewayTranscriptionResult {
   providerCost: number | null
 }
 
-interface GatewayTranscriptionInput {
+export interface GatewayTranscriptionInput {
   modelId: string
   audio: Uint8Array
   language: string | null
   abortSignal: AbortSignal
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function readNumber(value: unknown): number | null {
+export function readNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-function readString(value: unknown): string | null {
+export function readString(value: unknown): string | null {
   return typeof value === 'string' && value ? value : null
 }
 
-function toBaseLanguage(language: string): string {
+export function toBaseLanguage(language: string): string {
   return language.split('-')[0]!.toLowerCase()
 }
 
-function toBase64(audio: Uint8Array): string {
+export function toBase64(audio: Uint8Array): string {
   let binary = ''
 
   for (let index = 0; index < audio.length; index += 0x8000) {
@@ -74,7 +74,7 @@ async function readJson(response: Response): Promise<{
   }
 }
 
-async function postToGateway(
+export async function postToGateway(
   url: string,
   init: RequestInit,
 ): Promise<unknown> {

@@ -9,6 +9,8 @@ import type {
 } from '#shared/types/voice-input.d'
 import { getGatewayModelProviderPrefix } from '#shared/utils/gateway-model-id'
 import { gatewayIds } from '#shared/utils/gateways'
+import type { TransferConsentProviderKey } from '#shared/utils/legal-consent'
+import { resolveTransferConsentProviderId } from '#shared/utils/legal-consent'
 import { providerMeta } from '#shared/utils/provider-meta'
 import {
   GATEWAY_TRANSCRIPTION_MODELS,
@@ -39,14 +41,16 @@ export const VOICE_INPUT_MAX_REQUESTS_PER_MESSAGE = 600
 
 /**
  * Direct providers whose speech-to-text Besidka offers, in the order
- * "Automatic" tries them. DeepSeek and Qwen stay out until the voice step of
- * the transfer consent exists (BES-23 decision D3, BES-608 decision D1).
- * Anthropic and Moonshot AI have no speech-to-text.
+ * "Automatic" tries them. DeepSeek and Qwen need a separate voice transfer
+ * consent before their first recording (BES-608, owner decision D1 of
+ * 2026-12-14). Anthropic and Moonshot AI have no speech-to-text.
  */
 export const VOICE_INPUT_DIRECT_PROVIDER_IDS = [
   'openai',
   'google',
   'xai',
+  'deepseek',
+  'qwen',
 ] as const
 
 export type VoiceInputDirectProviderId
@@ -69,6 +73,8 @@ export const VOICE_INPUT_AUTOMATIC_ORDER: VoiceInputDirectProviderId[] = [
   'openai',
   'google',
   'xai',
+  'deepseek',
+  'qwen',
 ]
 
 /** Joins a gateway id and its model id into one saved voice model id. */
@@ -231,6 +237,22 @@ export function findTranscriptionModel(
  * saved before gateways existed has a direct provider and a model id, which
  * this resolves the same way.
  */
+/**
+ * The provider whose voice transfer consent (Art. 49(1)(a)) a recording to
+ * this entry needs: DeepSeek or Qwen directly, or the vendor a gateway
+ * passes the request to (`qwen/` on OpenRouter), by the same mapping as the
+ * chat consent. Models a gateway runs itself, such as `@cf/` ones, need none.
+ */
+export function getVoiceInputTransferProviderId(
+  entry: Pick<TranscriptionModelEntry, 'route' | 'gateway' | 'model'>,
+): TransferConsentProviderKey | null {
+  return resolveTransferConsentProviderId({
+    providerId: entry.route,
+    gatewayId: entry.gateway,
+    modelId: entry.model.id,
+  })
+}
+
 export function findTranscriptionModelByRoute(
   providers: Providers,
   route: string,
