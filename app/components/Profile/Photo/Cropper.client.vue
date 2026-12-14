@@ -1,8 +1,7 @@
 <template>
   <div class="grid gap-4">
     <div
-      class="relative mx-auto aspect-square w-full max-w-sm touch-none
-        select-none overflow-hidden rounded-box bg-base-300 p-4
+      class="mx-auto w-full max-w-sm touch-none select-none p-4
         pointer-coarse:p-6"
       :class="isPanning ? 'cursor-grabbing' : 'cursor-grab'"
       data-testid="profile-photo-crop-stage"
@@ -11,15 +10,25 @@
     >
       <div
         ref="stage"
-        class="relative size-full"
+        class="relative mx-auto"
+        :style="stageStyle"
       >
-        <img
-          :src="imageUrl"
-          alt=""
-          draggable="false"
-          class="pointer-events-none absolute max-w-none"
-          :style="imageStyle"
+        <div
+          class="absolute inset-0 overflow-hidden bg-base-300"
+          aria-hidden="true"
         >
+          <img
+            :src="imageUrl"
+            alt=""
+            draggable="false"
+            class="pointer-events-none absolute max-w-none"
+            :style="imageStyle"
+          >
+          <div
+            class="pointer-events-none absolute"
+            :style="shadeStyle"
+          />
+        </div>
         <div
           class="js-profile-photo-crop-box absolute cursor-move outline-none
             focus-visible:ring-2 focus-visible:ring-primary"
@@ -146,6 +155,9 @@ const props = defineProps<{
 const crop = defineModel<AvatarCropSquare>('crop', { required: true })
 
 const ZOOM_STEP = 0.25
+const STAGE_MAX_HEIGHT_REM = 22
+const STAGE_MIN_ASPECT = 9 / 16
+const STAGE_MAX_ASPECT = 16 / 9
 const KEYBOARD_STEP_PX = 8
 
 const HANDLE_CLASSES: Record<AvatarCropHandle, string> = {
@@ -166,6 +178,18 @@ const { width: stageWidth, height: stageHeight } = useElementSize(
 
 const view = ref<AvatarCropView>(createInitialView(props.imageSize))
 const isPanning = shallowRef<boolean>(false)
+
+const stageStyle = computed(() => {
+  const { width, height } = props.imageSize
+  const aspect = width && height
+    ? Math.min(Math.max(width / height, STAGE_MIN_ASPECT), STAGE_MAX_ASPECT)
+    : 1
+
+  return {
+    aspectRatio: String(aspect),
+    width: `min(100%, ${STAGE_MAX_HEIGHT_REM * aspect}rem)`,
+  }
+})
 
 const stageSize = computed<AvatarCropSize>(() => {
   return {
@@ -230,6 +254,12 @@ const boxStyle = computed(() => {
     top: `${topLeft.y}px`,
     width: `${size}px`,
     height: `${size}px`,
+  }
+})
+
+const shadeStyle = computed(() => {
+  return {
+    ...boxStyle.value,
     boxShadow: '0 0 0 9999px rgb(0 0 0 / 0.55)',
   }
 })
