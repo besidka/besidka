@@ -17,6 +17,12 @@ export const VOICE_INPUT_LANGUAGE_DAYS_BACK = 3
 
 const MILLISECONDS_PER_DAY = 86_400_000
 
+export const VOICE_INPUT_LANGUAGE_PHRASES_STEP = 5
+
+export const VOICE_INPUT_LANGUAGE_SECONDS_STEP = 60
+
+export const VOICE_INPUT_LANGUAGE_CHARACTERS_STEP = 100
+
 export interface VoiceInputLanguageStat {
   language: string | null
   languageSource: 'auto' | 'hint'
@@ -151,6 +157,29 @@ export async function collectVoiceInputLanguageTotals(
   return [...totals.values()]
 }
 
+function roundUpTo(value: number, step: number): number {
+  return Math.ceil(value / step) * step
+}
+
+/**
+ * Rounds a day's sums up before they leave KV (phrases to 5, seconds to
+ * whole minutes, characters to 100), so a total cannot be matched to the
+ * exact numbers of one person's request lines on a quiet day.
+ */
+export function roundVoiceInputLanguageTotal(
+  total: VoiceInputLanguageTotal,
+): VoiceInputLanguageTotal {
+  return {
+    ...total,
+    phrases: roundUpTo(total.phrases, VOICE_INPUT_LANGUAGE_PHRASES_STEP),
+    seconds: roundUpTo(total.seconds, VOICE_INPUT_LANGUAGE_SECONDS_STEP),
+    characters: roundUpTo(
+      total.characters,
+      VOICE_INPUT_LANGUAGE_CHARACTERS_STEP,
+    ),
+  }
+}
+
 export function buildVoiceInputLanguageEvent(
   total: VoiceInputLanguageTotal,
 ): WideEvent {
@@ -162,7 +191,7 @@ export function buildVoiceInputLanguageEvent(
     action: VOICE_INPUT_LANGUAGE_ACTION,
     message: 'Voice input language daily total',
     attributes: {
-      voiceInputLanguage: { ...total },
+      voiceInputLanguage: roundVoiceInputLanguageTotal(total),
     },
   } as WideEvent
 }

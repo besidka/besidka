@@ -1420,8 +1420,11 @@ Engineer-drafted, not lawyer-reviewed. Research in the project files
   estimated cost) is stored with the sent message.
 - **Logging.** The request line never holds audio, transcript, context or
   language. The language goes to Axiom only as daily totals per language
-  and model, with no user, request or dictation id (owner decision,
-  2026-12-14: language statistics in Axiom, no user data). The first build
+  and model, with no user, request or dictation id, and with the sums
+  rounded up (owner decision, 2026-12-14: language statistics in Axiom, no
+  user data). They are pseudonymous, not anonymous: on a quiet day the
+  request lines can tell whose dictation a total mostly shows, so the
+  Privacy Policy does not call them unlinkable. The first build
   shipped one hour-rounded event per phrase; the review found it could be
   joined back to the request line, so it became daily totals before release.
 - **Just-in-time notice.** The first use with each provider shows where the

@@ -143,7 +143,7 @@ function readLanguage(
   return null
 }
 
-const SENTENCE_BOUNDARY = /(?<=[.!?…])\s+/u
+const SENTENCE_BOUNDARY = /(?<=[.!?…])(\s+)/u
 const MIN_REPEATED_SENTENCE_LENGTH = 8
 
 function normalizeSentence(sentence: string): string {
@@ -157,29 +157,31 @@ function normalizeSentence(sentence: string): string {
  * sentence of eight or more characters twice in a row within one phrase.
  */
 export function collapseRepeatedSentences(text: string): string {
-  const sentences = text.split(SENTENCE_BOUNDARY)
+  const parts = text.split(SENTENCE_BOUNDARY)
 
-  if (sentences.length < 2) {
+  if (parts.length < 3) {
     return text
   }
 
-  const kept: string[] = []
+  let result = parts[0] ?? ''
+  let previous = result
 
-  for (const sentence of sentences) {
-    const previous = kept[kept.length - 1]
+  for (let index = 2; index < parts.length; index += 2) {
+    const separator = parts[index - 1] ?? ' '
+    const sentence = parts[index] ?? ''
 
     if (
-      previous !== undefined
-      && sentence.trim().length >= MIN_REPEATED_SENTENCE_LENGTH
+      sentence.trim().length >= MIN_REPEATED_SENTENCE_LENGTH
       && normalizeSentence(previous) === normalizeSentence(sentence)
     ) {
       continue
     }
 
-    kept.push(sentence)
+    result += separator + sentence
+    previous = sentence
   }
 
-  return kept.join(' ')
+  return result
 }
 
 /**

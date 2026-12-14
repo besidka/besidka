@@ -69,6 +69,12 @@ describe('collapseRepeatedSentences', () => {
     )).toBe('I said hello. Then bye. I said hello.')
   })
 
+  it('keeps the line breaks between the kept sentences', () => {
+    expect(collapseRepeatedSentences(
+      'First line here.\nSecond line here.\n\nSecond line here. Done now.',
+    )).toBe('First line here.\nSecond line here. Done now.')
+  })
+
   it('returns one sentence unchanged', () => {
     expect(collapseRepeatedSentences('Hello there')).toBe('Hello there')
   })

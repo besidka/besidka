@@ -357,6 +357,50 @@ describe('useVoiceInput', () => {
     useComposerVoiceInput().clear()
   })
 
+  it('keeps recording through a breath in a long first phrase', async () => {
+    const { voice } = await mountVoiceInput()
+
+    await voice.start()
+    frames(0.001, 3)
+    frames(0.1, 7.2)
+    frames(0.001, 0.35)
+    frames(0.1, 1)
+    await flushPromises()
+
+    expect(voice.status.value).toBe('recording')
+    expect(voice.notice.value).toBeNull()
+
+    await voice.stop()
+    mocks.fetch.mockReset()
+    useComposerVoiceInput().clear()
+  })
+
+  it('keeps recording when an empty result arrives during speech', async () => {
+    let resolveEmpty: ((value: unknown) => void) | null = null
+
+    mocks.fetch.mockImplementationOnce(() => {
+      return new Promise((resolve) => {
+        resolveEmpty = resolve
+      })
+    })
+
+    const { voice } = await mountVoiceInput()
+
+    await voice.start()
+    frames(0.001, 7)
+    frames(0.1, 1.2)
+    frames(0.001, 0.9)
+    frames(0.1, 1.5)
+    resolveEmpty?.(transcription(''))
+    await flushPromises()
+
+    expect(voice.status.value).toBe('recording')
+
+    await voice.stop()
+    mocks.fetch.mockReset()
+    useComposerVoiceInput().clear()
+  })
+
   it('drops a phrase that answers after the finalize wait', async () => {
     vi.useFakeTimers()
 

@@ -1575,7 +1575,9 @@ visible recording state, stop on silence and on a hidden page, no Web Speech
 API, logs with counts only and the language only in daily totals with no id
 (per-phrase KV records with random keys, no id, 4-day TTL; review B1 of
 2026-12-14 showed an hourly per-phrase event could be joined back to the
-request line). Detail: `docs/chats/voice-input.md`.
+request line). The totals are rounded up (phrases to 5, seconds to minutes,
+characters to 100) and treated as pseudonymous, not anonymous, like the
+feature exposure events of Art. 30 row 18. Detail: `docs/chats/voice-input.md`.
 
 ## 4. Necessity and proportionality
 

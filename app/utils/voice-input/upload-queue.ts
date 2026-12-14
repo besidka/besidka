@@ -37,6 +37,11 @@ export class VoiceInputUploadQueue<Result> {
     return this.waiting.length + (this.running ? 1 : 0)
   }
 
+  /** Phrases not sent yet, without the one being uploaded. */
+  get waitingCount(): number {
+    return this.waiting.length
+  }
+
   get isBusy(): boolean {
     return this.running !== null
   }

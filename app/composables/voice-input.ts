@@ -253,12 +253,27 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     composerUsage.add(response.usage)
 
     if (!response.text) {
+      stopIfNothingWasSaid()
+
       return
     }
 
     lastTextSeconds = recordingSeconds
     addedPhrases += 1
     insertTranscript(response.text)
+  }
+
+  function stopIfNothingWasSaid() {
+    if (
+      status.value !== 'recording'
+      || isVoiceHeard.value
+      || queue.waitingCount > 0
+      || recordingSeconds - lastTextSeconds < NO_TEXT_STOP_SECONDS
+    ) {
+      return
+    }
+
+    requestStop('silence')
   }
 
   function onPhraseError(_job: VoiceInputPhraseJob, exception: unknown) {
@@ -317,12 +332,6 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     if (recordingSeconds >= VOICE_INPUT_MAX_RECORDING_SECONDS) {
       requestStop('limit')
     } else if (step.secondsSinceVoice >= VOICE_INPUT_SILENCE_STOP_SECONDS) {
-      requestStop('silence')
-    } else if (
-      recordingSeconds - lastTextSeconds >= NO_TEXT_STOP_SECONDS
-      && !step.voice
-      && queue.pendingCount === 0
-    ) {
       requestStop('silence')
     }
   }

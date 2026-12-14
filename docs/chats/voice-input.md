@@ -44,14 +44,21 @@ notice). Users turn it off in Labs.
   in the focused textarea, with the caret at the start or after whitespace,
   no selection, no modifier and no IME composition, records until it is
   released. A tap still types a space. Losing focus stops the recording.
+  While Space is held, its auto-repeat is swallowed even before the hold is
+  recognized, so holding Space to type several spaces does not work while
+  the setting is on (review N13, accepted; the setting turns it off).
 - Text lands at a tracked anchor, phrase by phrase, through the
   `insertText` helper of `useMarkdownTextarea`, so native undo keeps working.
   The anchor follows edits the user makes elsewhere in the text.
 - A recording stops on Stop, Space release, 8 s without voice, 10 s without
-  any new text while nothing is waiting (noise the gate let through, owner
-  request BES-604), 5 minutes, the message length limit, more than five phrases waiting (slow connection), a
+  any new text (noise the gate let through, owner request BES-604), 5 minutes, the message length limit, more than five phrases waiting (slow connection), a
   lost microphone, and when the page is hidden. Every stop other than the
   user's shows a notice that says why.
+- The 10 s rule runs only when a phrase comes back with empty text, the
+  user is not speaking at that moment and no later phrase is waiting. It
+  never runs on quiet frames: the gate closes after 0.25 s of quiet but a
+  phrase is cut only after 0.6 s, so a breath in a long phrase looked like
+  silence and stopped a user mid-sentence (review B4).
 
 ## Capture and phrases
 
@@ -124,7 +131,12 @@ no user id, request id or dictation id. The hourly cron
 finished day of the last three, ships one `voice_input_language_daily` event
 per language, source, model and provider (phrases, total seconds, total
 characters, timestamp at the start of the day) and marks the day done with
-`voice-lang-done:<day>`; the phrase keys expire on their own. A per-phrase
+`voice-lang-done:<day>`; the phrase keys expire on their own. The shipped
+sums are rounded up (phrases to 5, seconds to whole minutes, characters to
+100) so they do not equal the exact sums of one person's request lines. They
+are still pseudonymous, not anonymous, like the feature exposure events: on a
+day when one or two people dictate with a model, the request lines (which
+carry the user id) can tell whose dictation a total mostly shows. A per-phrase
 event, even without ids and rounded to the hour, could be joined back to the
 request line on model, seconds and characters (Axiom keeps its own ingest
 time), so it was replaced (review B1). The owner asked for language

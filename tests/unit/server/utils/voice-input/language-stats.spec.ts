@@ -213,6 +213,27 @@ describe('buildVoiceInputLanguageEvent', () => {
       expect(serialized).not.toContain(field)
     }
   })
+
+  it('rounds the sums up so they do not match exact request lines', () => {
+    const event = buildVoiceInputLanguageEvent({
+      day: '2026-12-13',
+      language: 'pl',
+      languageSource: 'hint',
+      model: 'gpt-transcribe',
+      provider: 'openai',
+      phrases: 6,
+      seconds: 61.2,
+      characters: 70,
+    }) as unknown as {
+      attributes: { voiceInputLanguage: Record<string, unknown> }
+    }
+
+    expect(event.attributes.voiceInputLanguage).toMatchObject({
+      phrases: 10,
+      seconds: 120,
+      characters: 100,
+    })
+  })
 })
 
 describe('shipVoiceInputLanguageTotals', () => {
