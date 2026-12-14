@@ -76,7 +76,7 @@
         >
           <div class="shrink-0 px-3 pt-2">
             <div class="w-9 h-1 mx-auto mb-2 rounded-full bg-base-300" />
-            <div class="flex items-center justify-between gap-2 px-1">
+            <div class="flex items-center justify-between gap-2 px-1 pb-0.5">
               <h2
                 :id="headingId"
                 class="text-base font-bold"

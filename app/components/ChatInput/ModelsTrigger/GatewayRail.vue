@@ -1,10 +1,10 @@
 <template>
   <div
     data-testid="models-picker-gateway-rail"
-    class="shrink-0 flex items-center gap-2 px-2 pt-1.5 border-t border-base-content/10 bg-base-200/40"
+    class="shrink-0 flex items-center gap-2 px-2 border-t border-base-content/10 bg-base-200/40"
     :class="layout === 'sheet'
-      ? 'pb-[var(--models-sheet-bottom-padding,0.375rem)]'
-      : 'pb-1.5 rounded-b-2xl'
+      ? 'pt-1.5 pb-[var(--models-sheet-bottom-padding,0.375rem)]'
+      : 'py-3 rounded-b-2xl'
     "
   >
     <button

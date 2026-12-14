@@ -6,10 +6,10 @@
       data-testid="voice-input-notice"
       :data-kind="notice.kind"
     >
-      <span class="flex min-w-0 flex-1 basis-48 items-center gap-2">
+      <span class="flex min-w-0 flex-1 basis-48 items-start gap-2">
         <Icon
           :name="iconName"
-          class="size-4 shrink-0 text-base-content/70"
+          class="mt-0.5 size-4 shrink-0 text-base-content/70"
           aria-hidden="true"
         />
         <span
