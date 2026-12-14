@@ -337,6 +337,12 @@ const featureList = [
     available: true,
   }),
   internalFeature({
+    key: 'feedback',
+    title: 'Feedback',
+    description: 'Send feedback and a star rating to the Besidka owner.',
+    available: true,
+  }),
+  internalFeature({
     key: 'ui.side-panel-demo',
     title: 'Side panel demo',
     description: 'A demo of the right-hand side panel.',

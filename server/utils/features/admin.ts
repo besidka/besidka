@@ -58,6 +58,12 @@ export type FeatureAdminAction
     | 'legal-consent-version.approve'
     | 'legal-notice-opt-out.add'
     | 'legal-notice-opt-out.remove'
+    | 'feedback.reply'
+    | 'feedback.close'
+    | 'feedback.reopen'
+    | 'feedback.note'
+    | 'feedback.delete'
+    | 'feedback.delete-images'
 
 interface FeatureRuleLedgerState {
   enabled: boolean

@@ -2,7 +2,7 @@ import { createError } from 'evlog'
 // @ts-ignore
 import { env } from 'cloudflare:workers'
 
-type From = 'noreply' | 'personalized'
+type From = 'noreply' | 'personalized' | 'support'
 
 export const EMAIL_NOOP_MESSAGE_ID = 'email-noop'
 
@@ -12,12 +12,14 @@ interface EmailRuntimeConfig {
   emailNoopEnabled: boolean | string
   emailSenderNoreply: string
   emailSenderPersonalized: string
+  public?: { supportEmail?: string }
 }
 
 function getSenderEmail(
   from: From,
   emailSenderNoreply: string,
   emailSenderPersonalized: string,
+  emailSenderSupport: string,
 ): string {
   switch (from) {
     case 'noreply':
@@ -37,6 +39,16 @@ function getSenderEmail(
 
       throw createError({
         message: 'Sender email is required for personalized emails',
+        status: 500,
+        code: EMAIL_NOT_CONFIGURED_CODE,
+      })
+    case 'support':
+      if (emailSenderSupport) {
+        return emailSenderSupport
+      }
+
+      throw createError({
+        message: 'Sender email is required for support emails',
         status: 500,
         code: EMAIL_NOT_CONFIGURED_CODE,
       })
@@ -131,6 +143,7 @@ export const useEmail = (
       from,
       emailSenderNoreply,
       emailSenderPersonalized,
+      String(runtimeConfig.public?.supportEmail ?? ''),
     )
 
     try {

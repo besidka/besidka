@@ -57,6 +57,9 @@ const darkModeCss = `
     .email-divider {
       border-top-color: ${borderDark} !important;
     }
+    .email-quote {
+      border-left-color: ${borderDark} !important;
+    }
     .email-footer-link {
       color: ${mutedDark} !important;
     }
