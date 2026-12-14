@@ -31,6 +31,7 @@ mockNuxtImport('useUserKeys', () => {
     hasKeyForProvider: (providerId: string) => {
       return keyProviders.value.includes(providerId)
     },
+    savedKeyProviderIds: computed(() => keyProviders.value),
   })
 })
 mockNuxtImport('useSuccessMessage', () => mocks.successMessage)
@@ -57,21 +58,38 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
   })
 
   it('names the model Automatic picks now', async () => {
+    keyProviders.value = ['openai', 'google']
+
     const wrapper = await mountList()
 
     expect(wrapper.get('[data-testid="voice-model-automatic"]').text())
       .toContain('Now GPT Transcribe')
   })
 
-  it('says a key is needed when Automatic has nothing to use', async () => {
-    keyProviders.value = []
-
+  it('hides Automatic with one key and shows its model as chosen', async () => {
     const wrapper = await mountList()
 
-    expect(wrapper.get('[data-testid="voice-model-automatic"]').text())
-      .toContain('Needs an OpenAI or Google key')
-    expect(wrapper.findAll('[data-testid="voice-model-key-required"]').length)
-      .toBeGreaterThan(0)
+    expect(wrapper.find('[data-testid="voice-model-automatic"]').exists())
+      .toBe(false)
+    expect(wrapper.get('[data-testid="voice-model-gpt-transcribe"]')
+      .element.closest('li')?.getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('does not let a model without its key be chosen', async () => {
+    const wrapper = await mountList()
+    const row = wrapper.get('[data-testid="voice-model-gemini-transcribe-1"]')
+
+    expect(row.element.tagName).toBe('DIV')
+    expect(row.element.closest('li')?.getAttribute('aria-disabled'))
+      .toBe('true')
+    expect(row.text()).toContain('Key required')
+    expect(row.element.parentElement?.className)
+      .not.toContain('hover:bg-base-content/5')
+
+    await row.trigger('click')
+    await flushPromises()
+
+    expect(mocks.setVoiceInput).not.toHaveBeenCalled()
   })
 
   it('opens the model details with price and languages', async () => {
@@ -104,6 +122,7 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
   })
 
   it('stays open when saving fails', async () => {
+    keyProviders.value = ['openai', 'google']
     mocks.setVoiceInput.mockResolvedValue(false)
 
     const wrapper = await mountList()

@@ -21,13 +21,32 @@ notice). Users turn it off in Labs.
 | Server helpers | `server/utils/voice-input/wav.ts` (WAV check), `transcribe.ts` (AI SDK adapters), `settings.ts`, `language-stats.ts` |
 | Capture | `app/utils/voice-input/capture.ts`, `capture-worklet.js`, `vad.ts`, `wav.ts`, `upload-queue.ts`, `languages.ts` |
 | Composer | `app/composables/voice-input.ts`, `app/composables/composer-voice-input.ts`, `app/components/ChatInput/VoiceInput/*`, `app/components/ChatInput.client.vue` |
-| Picker and settings | `ChatInput/ModelsTrigger/VoiceModelList.vue`, the Voice chip in `GatewayRail.vue` and the voice banner in `Panel.vue`, `Settings/VoiceInput.vue` (Quick settings and Preferences) |
+| Picker and settings | `app/composables/voice-input-keys.ts`, `ChatInput/ModelsTrigger/VoiceModelList.vue`, the Voice chip in `GatewayRail.vue` and the voice banner in `Panel.vue`, `Settings/VoiceInput.vue` (Quick settings and Preferences) |
 | Cost | `messages.voice_input`, `server/utils/chats/context/load-chat-context.ts`, `server/utils/usage/chat-cost.ts`, `Chat/ContextPanel.vue`, `Chat/ContextMenu.client.vue` |
+
+## Who sees it
+
+Voice input appears only for a user with a direct OpenAI or Google key
+(BES-607). `useVoiceInputKeys()` (`app/composables/voice-input-keys.ts`)
+counts the keyed voice providers and fails closed: until the key summary
+loads, no provider counts.
+
+- No OpenAI and no Google key: no mic, no mini mic, no hold Space, no Voice
+  chip in the model picker and no Voice input section in Quick settings.
+  Send stays as it was. Preferences keeps the card, with the model select
+  disabled and a link to API Keys.
+- One key: "Automatic" is hidden, because there is nothing to choose. That
+  provider's model shows as chosen, and dictation uses it even when the saved
+  model belongs to the other provider.
+- Two keys: "Automatic" is offered (OpenAI first, then Google).
+- A model whose provider has no key cannot be chosen: its picker row is
+  disabled with "Key required", and its Preferences option is disabled with
+  "(key required)".
 
 ## Composer behavior
 
-- With an empty draft, the disabled Send button becomes an active mic button
-  of the same size and color (`data-mode="mic"`). It is one element that
+- With an empty draft and a voice key, the disabled Send button becomes an
+  active mic button of the same size and color (`data-mode="mic"`). It is one element that
   changes mode, so the finger does not have to move.
 - While recording, the left side of the composer becomes the recording bar: a
   pulsing dot, a short label (Listening, Transcribing…, Finishing…) and a

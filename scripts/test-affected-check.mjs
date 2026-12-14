@@ -3231,6 +3231,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/voice-input/upload-queue.spec.ts',
     'tests/unit/composables/composer-voice-input.spec.ts',
     'tests/unit/composables/voice-input.spec.ts',
+    'tests/unit/composables/voice-input-keys.spec.ts',
     'tests/unit/components/ChatInput/VoiceInput/Notice.spec.ts',
     'tests/unit/components/ChatInput/VoiceInput/MiniButton.spec.ts',
     'tests/unit/components/ChatInput/VoiceInput/RecordingBar.spec.ts',
@@ -6379,6 +6380,18 @@ export function getAffectedTests(changedFiles) {
         ...voiceInputClientTests,
         'tests/unit/components/ChatInput.spec.ts',
         ...SPACER_SUITES,
+      ],
+    },
+    {
+      pattern: /^app\/composables\/voice-input-keys\.ts$/,
+      tests: [
+        'tests/unit/composables/voice-input-keys.spec.ts',
+        'tests/unit/composables/voice-input.spec.ts',
+        'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
+        'tests/unit/components/ChatInput/ModelsTrigger/Panel.spec.ts',
+        'tests/unit/components/Settings/VoiceInput.spec.ts',
+        'tests/unit/components/QuickSettings/Modal.spec.ts',
+        'tests/unit/components/ChatInput.spec.ts',
       ],
     },
     {
