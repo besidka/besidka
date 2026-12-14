@@ -52,6 +52,9 @@ const MAX_FAILURE_REASONS = 10
  * The activation funnel for everyone whose `signup_completed` row falls in
  * the last `days` days: how many of that cohort reached each later step, at
  * any time, and the top reasons their first send or key check failed.
+ * `first_send_attempted` exists only since 2026-12-09, so "tried to send"
+ * also counts anyone with a failed send, a reply or a sent message in D1:
+ * a later step is never larger than this one.
  * Counts only; no user ids, emails or names leave this function.
  */
 export async function readActivationFunnel(
@@ -70,12 +73,27 @@ export async function readActivationFunnel(
       WHERE event = ${event} AND user_id IN (${cohort})
     )`
   }
+  const sendAttempted = sql`(
+    SELECT count(*) FROM (
+      SELECT user_id FROM user_activation_events
+      WHERE event IN (
+        'first_send_attempted',
+        'first_send_failed',
+        'first_chat_message'
+      )
+        AND user_id IN (${cohort})
+      UNION
+      SELECT chats.user_id FROM chats
+      INNER JOIN messages ON messages.chat_id = chats.id
+      WHERE messages.role = 'user' AND chats.user_id IN (${cohort})
+    )
+  )`
 
   const [stepRow] = await db.all<StepRow>(sql`
     SELECT
       (SELECT count(*) FROM (${cohort})) AS signedUp,
       ${reached('first_provider_key_added')} AS keyAdded,
-      ${reached('first_send_attempted')} AS sendAttempted,
+      ${sendAttempted} AS sendAttempted,
       ${reached('first_chat_message')} AS replied,
       ${reached('first_send_failed')} AS sendFailed,
       ${reached('key_check_failed')} AS keyCheckFailed

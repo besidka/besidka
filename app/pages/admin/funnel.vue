@@ -82,8 +82,10 @@
         </ul>
         <p class="text-xs text-base-content/70">
           People who signed up in this period, and how many of them reached
-          each step at any time since. Send attempts, failed sends and key
-          checks are recorded from December 9, 2026.
+          each step at any time since. "Tried to send" counts everyone with
+          a sent message, a reply or a recorded attempt. "Added a key"
+          includes keys the provider rejected. The two failure rows are not
+          funnel steps, and they are recorded from December 9, 2026.
         </p>
       </section>
       <section
