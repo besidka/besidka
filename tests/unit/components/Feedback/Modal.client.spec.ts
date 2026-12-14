@@ -90,6 +90,50 @@ describe('Feedback/Modal', () => {
     expect(useFeedbackModal().isOpen.value).toBe(false)
   })
 
+  it('returns focus to the opener when it is still visible', async () => {
+    const opener = document.createElement('button')
+
+    document.body.append(opener)
+    opener.focus()
+    await useFeedbackModal().open({ channel: 'sidebar' })
+    await mountSuspended(FeedbackModal, { attachTo: document.body })
+    await flushPromises()
+
+    getByTestId('feedback-close').click()
+    await flushPromises()
+
+    expect(document.activeElement).toBe(opener)
+    opener.remove()
+  })
+
+  it('returns focus to the menu trigger when the opener was hidden',
+    async () => {
+      const details = document.createElement('details')
+      const summary = document.createElement('summary')
+      const item = document.createElement('button')
+
+      details.open = true
+      details.append(summary, item)
+      document.body.append(details)
+      Object.assign(item, {
+        checkVisibility: () => {
+          return details.open
+        },
+      })
+      Object.assign(summary, { checkVisibility: () => true })
+      item.focus()
+      details.open = false
+      await useFeedbackModal().open({ channel: 'sidebar' })
+      await mountSuspended(FeedbackModal, { attachTo: document.body })
+      await flushPromises()
+
+      getByTestId('feedback-close').click()
+      await flushPromises()
+
+      expect(document.activeElement).toBe(summary)
+      details.remove()
+    })
+
   it('stays open while the feedback is sending', async () => {
     await useFeedbackModal().open({ channel: 'sidebar' })
     await mountSuspended(FeedbackModal, { attachTo: document.body })
