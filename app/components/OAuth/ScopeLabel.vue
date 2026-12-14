@@ -113,6 +113,13 @@ const scopeDetails: Record<string, ScopeDetails> = {
       + 'is saved switched off and waits for your review in Besidka. It '
       + 'cannot switch a skill on, set it to Auto or share it.',
   },
+  'feedback:write': {
+    title: 'Send feedback to Besidka in your name',
+    description: 'Send feedback and a star rating to the person who runs '
+      + 'Besidka, as text only. The feedback shows which app sent it, and '
+      + 'you get a receipt email with its text. At most one a minute and ten '
+      + 'a day.',
+  },
   'data:delete': {
     title: 'Delete your data',
     description: 'Permanently delete chats, messages, projects, knowledge, '

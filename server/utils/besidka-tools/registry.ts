@@ -59,6 +59,7 @@ import { resetMemoryBesidkaTool } from '~~/server/utils/besidka-tools/tools/rese
 import { revokeArtifactSharesBesidkaTool } from '~~/server/utils/besidka-tools/tools/revoke-artifact-shares'
 import { revokeChatSharesBesidkaTool } from '~~/server/utils/besidka-tools/tools/revoke-chat-shares'
 import { setFeatureAccessBesidkaTool } from '~~/server/utils/besidka-tools/tools/set-feature-access'
+import { sendFeedbackBesidkaTool } from '~~/server/utils/besidka-tools/tools/send-feedback'
 import { setProfilePhotoBesidkaTool } from '~~/server/utils/besidka-tools/tools/set-profile-photo'
 import { setProjectSkillsBesidkaTool } from '~~/server/utils/besidka-tools/tools/set-project-skills'
 import { shareArtifactBesidkaTool } from '~~/server/utils/besidka-tools/tools/share-artifact'
@@ -128,6 +129,7 @@ export const BESIDKA_TOOLS = {
   revoke_chat_shares: revokeChatSharesBesidkaTool,
   set_feature_access: setFeatureAccessBesidkaTool,
   set_profile_photo: setProfilePhotoBesidkaTool,
+  send_feedback: sendFeedbackBesidkaTool,
   set_project_skills: setProjectSkillsBesidkaTool,
   share_artifact: shareArtifactBesidkaTool,
   update_artifact: updateArtifactBesidkaTool,

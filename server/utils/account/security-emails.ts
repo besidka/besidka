@@ -247,6 +247,7 @@ const oauthScopePhrases: Record<string, string> = {
     + 'tools, delete them and disconnect Google',
   'skills:write': 'add, change and delete skills (saved switched off for '
     + 'your review)',
+  'feedback:write': 'send feedback to Besidka in your name',
   'data:delete': 'permanently delete your data',
   'admin:features': 'grant or revoke experimental features for '
     + 'individual users (admin)',

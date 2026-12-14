@@ -70,6 +70,7 @@ const PREVIEW_FIELDS: Readonly<Record<string, string>> = {
   add_project_note: 'body',
   update_project_knowledge_item: 'body',
   create_file: 'text',
+  send_feedback: 'message',
 }
 
 const NAMED_TITLES_MAX = 3
@@ -272,6 +273,7 @@ export const GOOGLE_SPREADING_BESIDKA_TOOLS: ReadonlySet<string> = new Set([
   'rename_skill',
   'update_skill',
   'rename_file',
+  'send_feedback',
   'set_profile_photo',
   'share_artifact',
   'update_chat',
@@ -285,6 +287,16 @@ export const GOOGLE_SPREAD_REFUSED_MESSAGE = 'This chat holds content from '
   + 'Google, so Besidka does not copy it into a project, a name, a title or '
   + 'a public link. Tell the user to do this from a chat without Google '
   + 'content.'
+
+export const GOOGLE_FEEDBACK_REFUSED_MESSAGE = 'This chat holds content from '
+  + 'Google, so feedback cannot be sent from it. Tell the user to use the '
+  + 'feedback form on the Help page and leave the Google content out.'
+
+export function getGoogleSpreadRefusedMessage(toolName: string): string {
+  return toolName === 'send_feedback'
+    ? GOOGLE_FEEDBACK_REFUSED_MESSAGE
+    : GOOGLE_SPREAD_REFUSED_MESSAGE
+}
 
 export function withoutGoogleSpreadingTools(
   modes: ReadonlyMap<string, ToolPermissionMode>,
@@ -697,7 +709,7 @@ export async function buildBesidkaChatTools(input: {
         && GOOGLE_SPREADING_BESIDKA_TOOLS.has(besidkaTool.name)
       ) {
         throw createError({
-          message: GOOGLE_SPREAD_REFUSED_MESSAGE,
+          message: getGoogleSpreadRefusedMessage(besidkaTool.name),
           status: 403,
         })
       }

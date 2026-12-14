@@ -611,10 +611,17 @@ export function getGrantMarkersByToolCallId(
   return markers
 }
 
+const SEND_FEEDBACK_TOOL_NAME = 'besidka__send_feedback'
+
 /**
  * The heading over an approval's preview text. Memory writes preview the
- * entry to save; the Run code request previews what running code costs.
+ * entry to save; the Run code request previews what running code costs;
+ * feedback previews the exact text that leaves for the owner.
  */
 export function getApprovalPreviewLabel(toolName: string): string {
-  return isRunCodeRequestToolName(toolName) ? 'What it costs' : 'Text to save'
+  if (isRunCodeRequestToolName(toolName)) {
+    return 'What it costs'
+  }
+
+  return toolName === SEND_FEEDBACK_TOOL_NAME ? 'Text to send' : 'Text to save'
 }
