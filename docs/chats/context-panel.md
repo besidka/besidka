@@ -15,18 +15,24 @@ slot 5.
 | --- | --- |
 | Owned chat (`/chats/<slug>`, not `/chats/new`, not the dev-only `/chats/test`) | **Chat** (`lucide:panel-right`), badge = number of outputs, opens the Context panel |
 | Shared chat (`/shared/<slug>`, signed in) | **Chat**, read-only Context panel, Branch only when the share allows it |
-| Everything else | **⋯ More** (pin sidebar on desktop, cookie settings in the chat layout) |
+| Everything else | **⋯ More** (pin sidebar on desktop, cookie settings in the chat layout, Send feedback last when the `feedback` flag is on) |
 
 - `useChatRoute()` (`app/composables/chat-route.ts`) is the one definition of
   "owned chat page" and "shared chat page" for the pill, the ⋯ More menu, the
   User menu and the panel.
 - The mobile bottom bar is the same component, so it shows the same five
   slots.
-- On chat pages, **Pin sidebar** (desktop, no reduced motion,
-  `useSidebarPinToggle()`) and **Cookie settings** are the last rows of the
-  User menu (`Sidebar/AuthCta.vue`). This is an owner-directed exception to
-  the "User menu holds only Security and API keys" rule, for these two global
-  toggles only. On other pages they stay in ⋯ More.
+- On chat pages ⋯ More is not rendered (`Sidebar.client.vue` shows the Chat
+  button in its place), so **Pin sidebar** (desktop, no reduced motion,
+  `useSidebarPinToggle()`) and **Cookie settings** are reached through the
+  search popup's Interface group. The User menu (`Sidebar/AuthCta.vue`)
+  holds only Security and API keys. On other pages they also stay in ⋯
+  More.
+- An owned chat's panel header ends with **Send feedback** after Copy debug
+  info, when the `feedback` flag is on. It opens the feedback dialog with
+  the `chat-panel` channel (`docs/feedback.md`). The header row uses
+  `gap-x-2 gap-y-4` and every small action carries `hitslop`, so the 48x48
+  touch areas of wrapped rows do not overlap.
 - In an installed PWA (`display-mode: standalone`, or iOS
   `navigator.standalone`; `useStandaloneDisplay()`) an owned chat's panel also
   has a **Copy URL** action (`useCurrentUrlCopy()` copies the full URL of the

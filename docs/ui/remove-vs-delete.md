@@ -25,6 +25,11 @@ something out of a place, it is Remove everywhere (`removeAttachment`,
 Success and error messages follow the same word: "Profile photo deleted",
 "File removed from the message".
 
+More examples: Remove a screenshot picked in the feedback form (it is still
+on the user's device), and Delete feedback or Delete screenshots in the
+admin feedback page (the row or the R2 objects are destroyed). All three use
+the countdown button.
+
 ## The countdown confirm button
 
 Every button that starts a Remove or Delete action uses

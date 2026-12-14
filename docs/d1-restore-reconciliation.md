@@ -760,6 +760,30 @@ by the hourly garbage collection.
   `DELETE FROM auto_web_search_feedback WHERE chat_id NOT IN (SELECT id FROM
   chats)`.
 
+## Feedback
+
+`feedback`, `feedback_replies`, `feedback_ratings` and
+`feedback_rating_history` (`server/db/schemas/feedback.ts`, BES-603,
+`docs/feedback.md`) have no FK and no cascade.
+
+- Feedback sent in the window is lost in D1. Messages are still in the
+  support mailbox (the owner email); ratings from the window are lost, and
+  the current rating of those accounts reverts to B.
+- Feedback the admin deleted, and feedback of accounts deleted in the
+  window, come back. Replay `attributes.feedback.operation = 'delete'` and
+  the account purges from Axiom (`besidka-prod`) for the window, then delete
+  again. After the account replay:
+  `DELETE FROM feedback WHERE user_id NOT IN (SELECT id FROM users)`, and the
+  same for `feedback_ratings` and `feedback_rating_history` by `user_id`,
+  and `feedback_replies` by `feedback_id NOT IN (SELECT id FROM feedback)`.
+- R2: objects under `feedback/` with no row (uploaded in the window) and
+  rows whose objects were deleted. Diff the prefix against `feedback.images`
+  and delete the orphans. A reused `feedback.id` can sit over stale objects;
+  the admin image route serves only names listed in the row, so they are
+  orphans to delete, never a leak.
+- Replies and status changes made in the window are gone; the users still
+  have the reply emails.
+
 ## Legal notice approvals and opt-outs
 
 `legal_notice_approvals`, `legal_consent_version_approvals` and
