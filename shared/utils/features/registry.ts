@@ -344,7 +344,7 @@ const featureList = [
    * off in Labs. Do not copy this exception to a flag that spends in the
    * background or without a direct user action.
    */
-  internalFeature({
+  releasedFeature({
     key: 'voice-input',
     title: 'Voice input',
     description: 'Dictate into the chat input with a speech-to-text model on '

@@ -7,8 +7,9 @@ directly at that provider, never through a gateway. The browser Web Speech API
 is not used, because Chrome sends its audio to Google with no key and no
 choice.
 
-The feature sits behind the `voice-input` flag (`internalFeature`, spend
-`none`: the spend is the user's own key, after the first-use notice).
+The feature sits behind the `voice-input` flag (`releasedFeature`, on for
+everyone, spend `none`: the spend is the user's own key, after the first-use
+notice). Users turn it off in Labs.
 
 ## Files
 
@@ -139,7 +140,8 @@ artifact code cannot reach the microphone.
 
 Privacy Policy section `#voice-input`, the Terms clarifications and the
 Cookie Policy wording are recorded in `shared/utils/legal-document-revisions.ts`.
-The Privacy Policy change is material; announcing it is the owner's decision
+The Privacy Policy change is material and is announced by the banner-only
+notice `2026-12-voice-input`, which the owner approved on 2026-12-14
 (`docs/legal.md`). The research behind the text is in the project files
 (`bes-23/research/03-legal.md`): no Art. 9 biometric processing because the
 voice is never used to identify anyone, no consent version bump, and no Qwen

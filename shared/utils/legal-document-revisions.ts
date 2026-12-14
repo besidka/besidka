@@ -13,16 +13,16 @@ export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
     hash: '2e732e85b071d079f2d201a4de83a07008ba214a993d2a132036dd2e01241320',
     classification: 'material',
-    noticeId: '2026-12-google-docs-edit',
-    note: 'PENDING OWNER DECISION, DO NOT MERGE AS IS: VOICE INPUT (BES-23, '
+    noticeId: '2026-12-voice-input',
+    note: 'VOICE INPUT (BES-23, '
       + '2026-12-14), the Voice input section, the usage record and '
       + 'settings bullets, the legal-basis, recipient, transfer, logging '
       + '(per-phrase line without language; a separate language event '
       + 'without any id, hour-rounded) and retention rows, and the '
       + 'Sensitive information paragraph. Judged MATERIAL (voice recordings '
-      + 'are a new data category). No notice exists for it yet: the owner '
-      + 'approves the exact notice text and dates in chat, then this '
-      + 'noticeId changes to that notice. Consent version unchanged (dictation '
+      + 'are a new data category). Notice 2026-12-voice-input, text and '
+      + 'banner-only release approved by the owner in chat on 2026-12-14. '
+      + 'Consent version unchanged (dictation '
       + 'is chat input to the same providers). '
       + 'GOOGLE DOCS IN-PLACE EDITS (BES-538, 2026-12-09): suggestions in, '
       + 'or a separately approved full replace of, a picked Google Doc the '

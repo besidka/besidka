@@ -1431,10 +1431,16 @@ Engineer-drafted, not lawyer-reviewed. Research in the project files
   output-accuracy and other-people's-data duties, and the transmission
   license). Cookie Policy: minor (`chat_input_backup` wording only; no new
   key).
-- **Notice: pending the owner.** The owner wants the feature on for everyone
-  at release, with a banner notice if needed. The notice entry, its text and
-  its dates are the owner's to approve in chat; until then the
-  `privacy-policy` revision note says PENDING and the PR must not merge.
+- **Notice `2026-12-voice-input` (owner approved, 2026-12-14).** The owner
+  approved the exact three-bullet text in chat and chose a banner only: an
+  in-app banner and a change-history entry, no email approval in
+  `/admin/legal`, `NUXT_LEGAL_NOTICE_SWEEP_ENABLED` stays off. `publishedAt`
+  and `sendFrom` are `2026-12-14T15:00:00Z`, `effectiveAt` is `2027-01-17`
+  (33 days), and `alreadyAvailable` is true because the `voice-input` flag is
+  released to everyone with the deploy. If the text deploys after
+  2026-12-16, all three dates move together so the real lead stays at least
+  30 days. The `privacy-policy` revision now names this notice.
+  `CURRENT_CONSENT_VERSION` is unchanged.
 
 ## Not legal advice
 
