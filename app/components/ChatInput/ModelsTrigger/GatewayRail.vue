@@ -1,12 +1,40 @@
 <template>
   <div
     data-testid="models-picker-gateway-rail"
-    class="shrink-0 flex items-center gap-2 px-2 pt-1.5 border-t border-base-content/10 bg-base-200/40"
+    class="shrink-0 flex items-center gap-2 px-2 border-t border-base-content/10 bg-base-200/40"
     :class="layout === 'sheet'
-      ? 'pb-[var(--models-sheet-bottom-padding,0.375rem)]'
-      : 'pb-1.5 rounded-b-2xl'
+      ? 'pt-1.5 pb-[var(--models-sheet-bottom-padding,0.375rem)]'
+      : 'py-3 rounded-b-2xl'
     "
   >
+    <button
+      v-if="showVoice"
+      type="button"
+      data-testid="models-picker-voice-chip"
+      class="btn hitslop shrink-0 gap-1.5 rounded-full"
+      :class="[
+        layout === 'sheet' ? 'btn-sm' : 'btn-xs',
+        isVoiceActive ? 'btn-accent' : 'btn-ghost'
+      ]"
+      :aria-pressed="isVoiceActive"
+      :aria-label="isVoiceActive
+        ? 'Leave voice input models and show chat models'
+        : 'Choose the voice input model'"
+      @click="emit('toggleVoice')"
+    >
+      <Icon
+        name="lucide:mic"
+        size="14"
+        class="shrink-0"
+      />
+      Voice
+    </button>
+    <div
+      v-if="showVoice"
+      data-testid="models-picker-voice-divider"
+      class="shrink-0 w-px h-5 bg-base-content/10"
+      aria-hidden="true"
+    />
     <span
       class="shrink-0 px-1 text-[0.65rem] font-semibold uppercase tracking-wide opacity-50"
     >
@@ -24,7 +52,7 @@
         :key="gateway.id"
         type="button"
         :data-testid="`models-picker-gateway-${gateway.id}`"
-        class="btn shrink-0 gap-1.5 rounded-full"
+        class="btn hitslop shrink-0 gap-1.5 rounded-full"
         :class="[
           layout === 'sheet' ? 'btn-sm' : 'btn-xs',
           activeGatewayId === gateway.id ? 'btn-accent' : 'btn-ghost'
@@ -81,12 +109,17 @@ const props = withDefaults(defineProps<{
   activeGatewayId: GatewayId | null
   isPending: boolean
   layout?: PickerLayout
+  showVoice?: boolean
+  isVoiceActive?: boolean
 }>(), {
   layout: 'popover',
+  showVoice: false,
+  isVoiceActive: false,
 })
 
 const emit = defineEmits<{
   toggleGateway: [gatewayId: GatewayId]
+  toggleVoice: []
 }>()
 
 const scroller = useTemplateRef<HTMLDivElement>('scroller')

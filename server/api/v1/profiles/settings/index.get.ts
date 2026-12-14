@@ -1,3 +1,4 @@
+import { resolveVoiceInputSettings } from '#shared/utils/voice-input'
 import { defineEventHandler } from 'nuxt/server'
 import type { AboutMeNotMigratedReason } from '#shared/types/memory.d'
 import { MEMORY_SETTING_DEFAULTS } from '#shared/utils/memory-policy'
@@ -89,6 +90,7 @@ export default defineEventHandler(async (event) => {
       projectMemoryGateway: true,
       typesafeRoles: true,
       dismissedLegalNoticeIds: true,
+      voiceInput: true,
     },
   })
   const migration = await migrateAboutMe(
@@ -134,5 +136,6 @@ export default defineEventHandler(async (event) => {
     projectMemoryGateway: settings?.projectMemoryGateway ?? null,
     typesafeRoles: settings?.typesafeRoles ?? null,
     dismissedLegalNoticeIds: settings?.dismissedLegalNoticeIds ?? [],
+    voiceInput: resolveVoiceInputSettings(settings?.voiceInput),
   }
 })

@@ -995,7 +995,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "What one chat cost on your own provider keys, estimated from public prices: per model the replies, uncached input, output, cache read and cache write tokens and the cost (a gateway reports one blended cost), the web search cost per search provider, the total and the time from the first to the last message. The same total as the chat panel. Returns the structured data and one plain-text report to show. The provider's bill is authoritative. Requires signing in (chats:read).",
+      "description": "What one chat cost on your own provider keys, estimated from public prices: per model the replies, uncached input, output, cache read and cache write tokens and the cost (a gateway reports one blended cost), the web search cost per search provider, the voice input cost per transcription model (audio length and phrases), the total and the time from the first to the last message. The same total as the chat panel. Returns the structured data and one plain-text report to show. The provider's bill is authoritative. Requires signing in (chats:read).",
       "inputSchema": {
         "properties": {
           "slug": {
@@ -1169,7 +1169,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Read your Besidka preferences: reasoning display and default level, the format, width and quality uploaded images are saved with, favorite models, sidebar pinning, memory and chat search switches. The memory extraction switch and the memory models are included for reference but cannot be changed through MCP. Also returns your storage: bytes used, the allowance and a breakdown by AI images, uploads, generated files, artifacts, project knowledge and skills, plus your plan and limits (files per message, retention, image transforms used and allowed, shared transforms left this month). Requires signing in (settings:read).",
+      "description": "Read your Besidka preferences: reasoning display and default level, the format, width and quality uploaded images are saved with, favorite models, sidebar pinning, memory and chat search switches, and voice input (model, language, hold Space). The memory extraction switch and the memory models are included for reference but cannot be changed through MCP. Also returns your storage: bytes used, the allowance and a breakdown by AI images, uploads, generated files, artifacts, project knowledge and skills, plus your plan and limits (files per message, retention, image transforms used and allowed, shared transforms left this month). Requires signing in (settings:read).",
       "inputSchema": {
         "properties": {},
         "type": "object"
@@ -2810,7 +2810,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Change one or more of your Besidka preferences: reasoningExpanded, reasoningAutoHide, defaultReasoningLevel (null clears it), imageUploadFormat (what uploaded images are saved as while image transforms are on: webp, png, jpeg or original; null means webp), imageUploadMaxWidth (800, 1600 or 2400 px; null means 1600), imageUploadQuality (10 to 100 for WebP and JPEG; null means 85), favoriteModels, favoriteGatewayModels, sidebarPinned, memoryEnabled and chatSearchEnabled. Each value replaces the previous one: favoriteModels and favoriteGatewayModels are replaced as a whole, so read get_settings first and send the full list or map. Automatic memory extraction, memory models, TypeSafe AI roles, the about-me text and consents cannot be changed through MCP. Requires signing in (settings:write).",
+      "description": "Change one or more of your Besidka preferences: reasoningExpanded, reasoningAutoHide, defaultReasoningLevel (null clears it), imageUploadFormat (what uploaded images are saved as while image transforms are on: webp, png, jpeg or original; null means webp), imageUploadMaxWidth (800, 1600 or 2400 px; null means 1600), imageUploadQuality (10 to 100 for WebP and JPEG; null means 85), favoriteModels, favoriteGatewayModels, sidebarPinned, memoryEnabled, chatSearchEnabled and voiceInput (the voice input model id from voiceInput.models in get_settings, or null for Automatic, an optional language code such as uk or en, null for auto-detect, and holdSpace, true or false, null for the default). Each value replaces the previous one: favoriteModels and favoriteGatewayModels are replaced as a whole, so read get_settings first and send the full list or map. Automatic memory extraction, memory models, TypeSafe AI roles, the about-me text and consents cannot be changed through MCP. Requires signing in (settings:write).",
       "inputSchema": {
         "properties": {
           "chatSearchEnabled": {
@@ -2924,6 +2924,42 @@
           },
           "sidebarPinned": {
             "type": "boolean"
+          },
+          "voiceInput": {
+            "additionalProperties": false,
+            "properties": {
+              "holdSpace": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "language": {
+                "anyOf": [
+                  {
+                    "maxLength": 20,
+                    "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "model": {
+                "anyOf": [
+                  {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object"
           }
         },
         "type": "object"

@@ -313,7 +313,7 @@
         "expose": true,
         "tier": "read"
       },
-      "chatDescription": "The estimated cost of this chat by model, with token counts and search cost, plus a ready report. Show the report text to the user verbatim in one code block.",
+      "chatDescription": "The estimated cost of this chat by model, with token counts, search cost and voice input cost, plus a ready report. Show the report text to the user verbatim in one code block.",
       "hasSummary": false
     },
     {
@@ -364,7 +364,7 @@
         "expose": true,
         "tier": "read"
       },
-      "chatDescription": "Read your preferences (reasoning display and default level, image upload format, favorite models, sidebar pinning, memory and chat search switches) and your storage usage, plan and limits.",
+      "chatDescription": "Read your preferences (reasoning display and default level, image upload format, favorite models, sidebar pinning, memory and chat search switches, voice input model and language) and your storage usage, plan and limits.",
       "hasSummary": false
     },
     {
@@ -834,7 +834,7 @@
         "expose": true,
         "tier": "ask-every-time"
       },
-      "chatDescription": "Change preferences: reasoning display and default level, the format uploaded images are saved as, favorite models, sidebar pinning, memory and chat search switches. Each value replaces the previous one.",
+      "chatDescription": "Change preferences: reasoning display and default level, the format uploaded images are saved as, favorite models, sidebar pinning, memory and chat search switches, the voice input model, language and hold-Space switch. Each value replaces the previous one.",
       "hasSummary": true
     },
     {

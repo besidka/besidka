@@ -27,6 +27,7 @@ export interface ChatContextTestDb {
     parts: unknown[]
     tools?: unknown[]
     usage?: Record<string, unknown> | null
+    voiceInput?: Record<string, unknown>[] | null
     createdAtSeconds?: number
   }) => void
   insertShare: (input: {
@@ -102,6 +103,7 @@ export function createChatContextTestDb(): ChatContextTestDb {
       tools text NOT NULL DEFAULT '[]',
       reasoning text NOT NULL DEFAULT 'off',
       usage text,
+      voice_input text,
       public_id text UNIQUE
     );
 
@@ -198,6 +200,7 @@ export function createChatContextTestDb(): ChatContextTestDb {
     parts: unknown[]
     tools?: unknown[]
     usage?: Record<string, unknown> | null
+    voiceInput?: Record<string, unknown>[] | null
     createdAtSeconds?: number
   }): void {
     const createdAtSeconds = input.createdAtSeconds
@@ -205,7 +208,8 @@ export function createChatContextTestDb(): ChatContextTestDb {
 
     sqlite.prepare(
       'insert into messages (id, created_at, updated_at, chat_id, role,'
-      + ' parts, tools, usage, public_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      + ' parts, tools, usage, voice_input, public_id)'
+      + ' values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).run(
       input.id,
       createdAtSeconds,
@@ -215,6 +219,7 @@ export function createChatContextTestDb(): ChatContextTestDb {
       JSON.stringify(input.parts),
       JSON.stringify(input.tools ?? []),
       input.usage ? JSON.stringify(input.usage) : null,
+      input.voiceInput ? JSON.stringify(input.voiceInput) : null,
       input.publicId === undefined ? `message-${input.id}` : input.publicId,
     )
   }

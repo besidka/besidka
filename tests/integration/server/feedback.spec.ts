@@ -436,6 +436,34 @@ describe('feedback storage', () => {
     })
   })
 
+  describe('purging many rows', () => {
+    it('deletes more rows than one D1 statement can bind', async () => {
+      const { purgeUserFeedback } = await import(
+        '~~/server/utils/feedback/cleanup'
+      )
+
+      for (let index = 0; index < 120; index++) {
+        await testDb.db.insert(schema.feedback).values({
+          userId,
+          channel: 'help',
+          message: `Row ${index}`,
+          status: 'closed',
+          createdAt: NOW,
+          updatedAt: NOW,
+          closedAt: NOW,
+        })
+      }
+
+      const batch = vi.spyOn(testDb.db, 'batch')
+      const result = await purgeUserFeedback(testDb.db, userId)
+
+      expect(result.rows).toBe(120)
+      expect(await testDb.db.select().from(schema.feedback)).toHaveLength(0)
+      expect(batch.mock.calls.length).toBeGreaterThanOrEqual(4)
+      batch.mockRestore()
+    })
+  })
+
   describe('retention sweep', () => {
     it('drops old screenshots, closes old rows and deletes expired ones', async () => {
       const { sweepFeedbackRetention } = await import(

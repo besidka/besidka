@@ -10,6 +10,7 @@ import {
   favoriteGatewayModelsSchema,
   favoriteModelIdsSchema,
 } from '#shared/utils/user-settings-schemas'
+import { voiceInputSettingsPatchSchema } from '#shared/utils/voice-input'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import {
   memorySettingsPatchShape,
@@ -22,6 +23,7 @@ import {
 import { enforceGatewayModelsRateLimit } from '~~/server/utils/gateways/catalog-rate-limit'
 import { assertMemoryModelChoice } from '~~/server/utils/memory/validate-model-choice'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { buildVoiceInputSettingsUpdate } from '~~/server/utils/voice-input/settings'
 import {
   applyUserSettingsUpdate,
   dedupeFavoriteGatewayModels,
@@ -68,6 +70,7 @@ export default defineEventHandler(async (event) => {
     favoriteGatewayModels: favoriteGatewayModelsSchema.optional(),
     typesafeRoles: jevRoleSettingsPatchSchema.nullable().optional(),
     dismissLegalNoticeIds: dismissLegalNoticeIdsSchema.optional(),
+    voiceInput: voiceInputSettingsPatchSchema.optional(),
     ...memorySettingsPatchShape,
   }).superRefine(refineMemorySettingsPatch).safeParse)
 
@@ -157,6 +160,14 @@ export default defineEventHandler(async (event) => {
     fieldUpdates.dismissedLegalNoticeIds = mergeDismissedLegalNoticeIds(
       await readDismissedLegalNoticeIds(db, userId),
       body.data.dismissLegalNoticeIds,
+    )
+  }
+
+  if (body.data.voiceInput !== undefined) {
+    fieldUpdates.voiceInput = await buildVoiceInputSettingsUpdate(
+      db,
+      userId,
+      body.data.voiceInput,
     )
   }
 

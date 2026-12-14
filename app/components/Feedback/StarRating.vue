@@ -7,9 +7,9 @@
     <legend class="fieldset-legend">
       Your rating (optional)
     </legend>
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-3">
       <div
-        class="rating"
+        class="rating rounded-box has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-base-content"
         data-testid="feedback-rating"
       >
         <input
@@ -26,7 +26,7 @@
           :key="star"
           v-model="model"
           type="radio"
-          class="mask mask-star-2 size-12 bg-warning"
+          class="mask mask-star-2 size-12 bg-base-content/45 opacity-100 checked:bg-amber-500 has-[~:checked]:bg-amber-500"
           :class="{ 'js-feedback-first-star': star === 1 }"
           :name="groupName"
           :value="star"

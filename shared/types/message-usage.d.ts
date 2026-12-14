@@ -1,3 +1,4 @@
+import type { MessageVoiceInput } from './voice-input.d'
 import type { KnowledgeDecisionMode } from '#shared/types/project-knowledge.d'
 import type { AutoWebSearchOutcome } from '#shared/utils/auto-web-search'
 
@@ -65,4 +66,5 @@ export type MessageUsage = {
 export type ChatMessageMetadata = {
   usage?: MessageUsage
   createdAt?: string | number | Date
+  voiceInput?: MessageVoiceInput[]
 }

@@ -620,7 +620,28 @@ the exact text under "Text to send" (`PREVIEW_FIELDS` in `chat-adapter.ts`,
 text and stars only, never a file, and it is in
 `GOOGLE_SPREADING_BESIDKA_TOOLS`, so a send that holds Google data never
 offers it and a call after Google content arrived is refused with its own
-line that points the user to the Help page form. The handler also checks the
-`feedback` flag. A chat call is stored with the channel `chat-tool`, an MCP
+line that points the user to the Help page form. The definition carries
+`feature: 'feedback'`, so while the flag is off for the user the tool is
+not offered in chats, not listed in the tool index or the Labs permission
+list, reads as Blocked to approvals and replays, and cannot be set alone
+(see "Feature-gated tools" below); the handler checks the flag again. A
+chat call is stored with the channel `chat-tool`, an MCP
 call with `mcp` and the app's client id. Limits, validation and the receipt
 email are the web form's. See `docs/feedback.md`.
+
+## Feature-gated tools
+
+A registry entry may name a feature flag (`feature` on
+`BesidkaToolDefinition`). `loadUnavailableBesidkaTools`
+(`server/utils/besidka-tools/feature-gate.ts`) evaluates every such flag for
+the user with one rules read and one user state read, and returns the
+tools whose flag is off; any failure returns every gated tool (fail closed).
+`loadBesidkaToolPermissionModes` turns those tools into Blocked whatever is
+stored, so the chat send never builds or indexes them and the approval
+policy, the continuation replay and the grants list see Blocked;
+`listBesidkaToolPermissions` leaves them out of the Labs list and the PUT
+answer; `setBesidkaToolPermissions` refuses one by name (400) and skips it
+in a group. MCP keeps the tool in `tools/list` (the static surface that the
+registry publish and `config/mcp-surface.json` follow, as `create_document`
+does) and its handler refuses while the flag is off. Today only
+`send_feedback` is gated (`feedback`).

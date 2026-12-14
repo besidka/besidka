@@ -25,7 +25,7 @@
       </div>
       <button
         type="button"
-        class="btn btn-sm"
+        class="btn btn-sm hitslop"
         data-testid="chat-context-retry"
         @click="refresh()"
       >
@@ -70,6 +70,18 @@
               data.chat.cost.amount,
               data.chat.cost.isEstimated,
             ) }}
+          </span>
+          <span
+            v-if="voiceInputCost"
+            v-tooltip="voiceInputTitle"
+            class="badge badge-soft badge-sm gap-1"
+            data-testid="chat-context-voice-cost"
+          >
+            <Icon
+              name="lucide:mic"
+              size="12"
+            />
+            {{ formatMessageCost(voiceInputCost.amount, true) }}
           </span>
           <span
             v-if="isShared"
@@ -210,7 +222,7 @@
         </div>
         <div
           v-if="debugInfoFallback"
-          class="grid gap-2"
+          class="grid gap-3"
         >
           <textarea
             readonly
@@ -223,7 +235,7 @@
           />
           <button
             type="button"
-            class="btn btn-xs btn-ghost justify-self-end"
+            class="btn btn-xs btn-ghost justify-self-end hitslop"
             data-testid="chat-context-debug-info-hide"
             @click="clearDebugInfoFallback"
           >
@@ -392,8 +404,10 @@ import {
 import type {
   ChatContextChat,
   ChatContextItem,
+  ChatContextVoiceInput,
 } from '#shared/types/chat-context.d'
 import { CHAT_CONTEXT_MAX_MESSAGES } from '#shared/utils/chat-context'
+import { formatVoiceInputDuration } from '#shared/utils/voice-input'
 import { isArtifactKind } from '#shared/utils/artifacts'
 import { isDocumentFormat } from '#shared/utils/documents'
 import { readGoogleFileToolCallId } from '#shared/utils/google-created-file'
@@ -462,6 +476,17 @@ const maxMessagesLabel = CHAT_CONTEXT_MAX_MESSAGES.toLocaleString('en-US')
 
 const project = computed<ChatContextChat['project']>(() => {
   return data.value?.kind === 'owned' ? data.value.chat.project : null
+})
+
+const voiceInputCost = computed<ChatContextVoiceInput | null>(() => {
+  return data.value?.kind === 'owned' ? data.value.chat.voiceInput : null
+})
+
+const voiceInputTitle = computed<string>(() => {
+  const seconds = voiceInputCost.value?.seconds ?? 0
+
+  return `Voice input, ${formatVoiceInputDuration(seconds)} of audio. `
+    + 'Included in the chat total, estimated'
 })
 
 const costTitle = computed<string>(() => {

@@ -11,10 +11,20 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '3ea6c9dd4f823e0bc6c281998b97751a9ab86cfac26154667276219238e56429',
+    hash: 'b6fb272eba2a31e621ce071a77ac8d1293d7b9b6f5b27482686a6559f1f52f75',
     classification: 'material',
-    noticeId: '2026-12-google-docs-edit',
-    note: 'GOOGLE DOCS IN-PLACE EDITS (BES-538, 2026-12-09): suggestions in, '
+    noticeId: '2026-12-voice-input',
+    note: 'VOICE INPUT (BES-23, '
+      + '2026-12-14), the Voice input section, the usage record and '
+      + 'settings bullets, the legal-basis, recipient, transfer, logging '
+      + '(per-phrase line without language; the language only in daily '
+      + 'totals, rounded up, without any id) and retention rows, and the '
+      + 'Sensitive information paragraph. Judged MATERIAL (voice recordings '
+      + 'are a new data category). Notice 2026-12-voice-input, text and '
+      + 'banner-only release approved by the owner in chat on 2026-12-14. '
+      + 'Consent version unchanged (dictation '
+      + 'is chat input to the same providers). '
+      + 'GOOGLE DOCS IN-PLACE EDITS (BES-538, 2026-12-09): suggestions in, '
       + 'or a separately approved full replace of, a picked Google Doc the '
       + 'user owns and has not shared; the stored approved input; Google '
       + 'as recipient of the change. Owner approved the exact text in chat '
@@ -136,10 +146,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' FEEDBACK AND RATINGS (BES-603, 2026-12-14): a new section Feedback and ratings (signed-in feedback and 1 to 5 star ratings from the Help page, the app menus, a connected app with the new Send feedback permission, or Besidka\'s own tools in a chat after the user approves the exact text; what is received, always linked to the account, screenshots converted in the browser and owner-only, the history of changed ratings, the copy of the text in the support mailbox, the unlinked hour-rounded star count in Axiom, the receipt and reply emails, basis 6(1)(b) or (f) with the right to object, retention), with a What I store item, a legal-basis row, the Send feedback permission under Connected AI apps, a bullet under Besidka\'s own tools, a line under Chats that hold Google data, a Rating counts paragraph under Analytics, a logging bullet, four retention rows, a Feedback paragraph under Sensitive information, the deletion list and limit 8, the summary sentence, and Turnstile on the feedback form in the Cloudflare row and the Turnstile paragraph. Judged MATERIAL under WP260: a new purpose (product feedback and ratings) and new data categories (stars, rating history, screenshots), no new recipient (Cloudflare, Axiom and Google Gmail are already listed), no new country and no change to the consent text, so no consent version bump. The owner approved making these policy changes in chat on 2026-12-14. Whether and how a notice is published is the owner\'s decision alone: no LEGAL_NOTICES entry, consent version bump or approval was added, and the feature stays admin-only until the owner decides.',
   },
   'terms-of-use': {
-    hash: 'ac103c9d0b22bd43061ac23eb1bbbd248a7baea03307da5fb1b2f8e7deb8ca33',
+    hash: '696501381d000b2f85cf200d191b71ba00aa1fb53eb4085b9ef0dff85bb12d57',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
-    note: 'Contact: support@besidka.com for help with the app, with a link '
+    note: 'Voice input (BES-23, 2026-12-14): clarifications only, judged '
+      + 'minor: the provider bills it on the user\'s key, transcripts can be '
+      + 'wrong, the existing Other people\'s data duty applied to '
+      + 'recordings, and the transmission license naming recordings. '
+      + 'Contact: support@besidka.com for help with the app, with a link '
       + 'to the Privacy Policy support section; the privacy address stays '
       + 'the single address for everything else. Body still includes the '
       + '2026-12-code-and-documents changes, effective 2026-12-19. Owner '
@@ -198,9 +212,10 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' BES-577 (2026-12-11): the AI-mark bullet adds that an image Run code makes from the user\'s own image is labeled as edited with AI. Owner approved this exact sentence in chat on 2026-12-11 as minor: no notice, no LEGAL_NOTICES entry and no consent version bump.',
   },
   'cookie-policy': {
-    hash: '90f54b74cc9249122dc1eb1adf5147215182713c0d22e99fe959c2ec94c06329',
+    hash: '1d95c95ddfd088f1c80246d5ce3acd8c58635a5ea72c567a183a3f42b657b4f0',
     classification: 'minor',
-    note: 'Turnstile also on the artifact report form for signed-out '
+    note: 'chat_input_backup also holds dictated text (BES-23); '
+      + 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
       + 'artifacts:auto-opened and artifacts:share-return sessionStorage '
       + 'rows, and no Web Analytics on public artifact pages; no new '
@@ -225,7 +240,9 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'recipient (Google) are described in the Privacy Policy, whose '
       + 'record carries the material classification.'
       + ' BES-603 (2026-12-14): Turnstile also loads on the feedback form for '
-      + 'signed-in senders, and the section heading names feedback forms; '
+      + 'signed-in users as soon as the form is shown (Help page or '
+      + 'feedback dialog), even with nothing sent, and the section heading '
+      + 'names feedback forms; '
       + 'same bot-protection purpose, script and recipient as on the '
       + 'sign-in forms, no new cookie or storage. Judged MINOR; the purpose '
       + 'is described in the Privacy Policy, whose record carries the '

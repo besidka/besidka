@@ -67,6 +67,7 @@ export default defineEventHandler(async (event) => {
   const publicRows = filterPublicParts(rows.map((row) => {
     return {
       ...row,
+      voiceInput: null,
       parts: (Array.isArray(row.parts) ? row.parts : []) as UIMessage['parts'],
     }
   }))
@@ -91,7 +92,11 @@ export default defineEventHandler(async (event) => {
     chat: {
       slug: params.data.slug,
       title: chat.title ?? '',
-      cost: share.showMetadata ? getContextCost(rows) : null,
+      cost: share.showMetadata
+        ? getContextCost(rows.map((row) => {
+          return { ...row, voiceInput: null }
+        }))
+        : null,
       models: share.showMetadata ? collectContextModels(rows) : [],
       allowBranch: share.allowBranch === true,
     },

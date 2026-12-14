@@ -78,7 +78,11 @@ function closeMenu(event: MouseEvent): void {
 }
 
 async function openFeedback(event: MouseEvent): Promise<void> {
+  const trigger = (event.target as HTMLElement | null)
+    ?.closest('details')
+    ?.querySelector<HTMLElement>(':scope > summary')
+
   closeMenu(event)
-  await feedbackModal.open({ channel: 'sidebar' })
+  await feedbackModal.open({ channel: 'sidebar', returnFocusTo: trigger })
 }
 </script>

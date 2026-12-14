@@ -34,20 +34,10 @@ function daysBefore(date: Date, days: number): Date {
   return new Date(date.getTime() - days * 24 * 60 * 60 * 1000)
 }
 
-/**
- * Deletes feedback rows by id with everything that hangs off them: the
- * screenshots in R2 first (throws on failure, so the caller can retry),
- * then the replies, the rows, and the links from the rating tables. The
- * ratings themselves stay: they belong to the account, not to the row.
- */
-export async function deleteFeedbackRows(
+async function deleteFeedbackRowChunk(
   db: DbClient,
   rows: { id: number, images: FeedbackStoredImage[] | null }[],
 ): Promise<number> {
-  if (rows.length === 0) {
-    return 0
-  }
-
   const images = await deleteFeedbackImageObjects(rows)
   const ids = rows.map((row) => {
     return row.id
@@ -64,6 +54,34 @@ export async function deleteFeedbackRows(
       .where(inArray(schema.feedbackRatingHistory.feedbackId, ids)),
     db.delete(schema.feedback).where(inArray(schema.feedback.id, ids)),
   ])
+
+  return images
+}
+
+/**
+ * Deletes feedback rows by id with everything that hangs off them: the
+ * screenshots in R2 first (throws on failure, so the caller can retry),
+ * then the replies, the rows, and the links from the rating tables. The
+ * ratings themselves stay: they belong to the account, not to the row.
+ * Works in chunks of `FEEDBACK_SWEEP_BATCH_SIZE` ids, because D1 takes about
+ * 100 bound parameters per statement and an account can hold far more rows.
+ */
+export async function deleteFeedbackRows(
+  db: DbClient,
+  rows: { id: number, images: FeedbackStoredImage[] | null }[],
+): Promise<number> {
+  let images = 0
+
+  for (
+    let start = 0;
+    start < rows.length;
+    start += FEEDBACK_SWEEP_BATCH_SIZE
+  ) {
+    images += await deleteFeedbackRowChunk(
+      db,
+      rows.slice(start, start + FEEDBACK_SWEEP_BATCH_SIZE),
+    )
+  }
 
   return images
 }

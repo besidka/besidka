@@ -666,6 +666,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/besidka-tool-permissions.spec.ts',
     'tests/unit/utils/features/besidka-tools-registry.spec.ts',
     'tests/unit/server/utils/besidka-tools/permissions.spec.ts',
+    'tests/unit/server/utils/besidka-tools/feature-gate.spec.ts',
     'tests/integration/api/besidka-tools-permissions.spec.ts',
     'tests/unit/server/utils/tool-approval/continuation.spec.ts',
     'tests/unit/components/Profile/BesidkaTools/Permissions.spec.ts',
@@ -3216,6 +3217,27 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/server/research-job-sweep-plugin.spec.ts',
   ]
 
+  const voiceInputServerTests = [
+    'tests/unit/utils/voice-input.spec.ts',
+    'tests/unit/server/utils/voice-input/wav.spec.ts',
+    'tests/unit/server/utils/voice-input/transcribe.spec.ts',
+    'tests/unit/server/utils/voice-input/language-stats.spec.ts',
+    'tests/unit/server/plugins/voice-input-language-sweep.spec.ts',
+    'tests/unit/server/utils/voice-input/settings.spec.ts',
+    'tests/unit/server/api/voice-input-transcriptions.spec.ts',
+  ]
+  const voiceInputClientTests = [
+    'tests/unit/utils/voice-input/vad.spec.ts',
+    'tests/unit/utils/voice-input/wav.spec.ts',
+    'tests/unit/utils/voice-input/upload-queue.spec.ts',
+    'tests/unit/composables/composer-voice-input.spec.ts',
+    'tests/unit/composables/voice-input.spec.ts',
+    'tests/unit/components/ChatInput/VoiceInput/Notice.spec.ts',
+    'tests/unit/components/ChatInput/VoiceInput/MiniButton.spec.ts',
+    'tests/unit/components/ChatInput/VoiceInput/RecordingBar.spec.ts',
+    'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
+    'tests/unit/components/Settings/VoiceInput.spec.ts',
+  ]
   const testMappings = [
     {
       pattern:
@@ -3859,7 +3881,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(besidka-tool-permissions|tool-approval-policy)\.ts|shared\/utils\/features\/registry\.ts|server\/utils\/besidka-tools\/(permissions|route|registry|types)\.ts|server\/utils\/tool-approval\/continuation\.ts|server\/api\/v1\/besidka-tools\/.*\.ts|app\/(composables|utils)\/besidka-tool-permissions\.ts|app\/components\/Profile\/BesidkaTools\/.*\.vue|app\/components\/Search\/Modal\.client\.vue|app\/pages\/profile\/labs\.vue|app\/utils\/labs\.ts|tests\/setup\/helpers\/(memory-extraction-db|connectors-oauth|skills-route)\.ts)$/,
+        /^(shared\/utils\/(besidka-tool-permissions|tool-approval-policy)\.ts|shared\/utils\/features\/registry\.ts|server\/utils\/besidka-tools\/(permissions|route|registry|types|feature-gate)\.ts|server\/utils\/features\/evaluate\.ts|server\/utils\/tool-approval\/continuation\.ts|server\/api\/v1\/besidka-tools\/.*\.ts|app\/(composables|utils)\/besidka-tool-permissions\.ts|app\/components\/Profile\/BesidkaTools\/.*\.vue|app\/components\/Search\/Modal\.client\.vue|app\/pages\/profile\/labs\.vue|app\/utils\/labs\.ts|tests\/setup\/helpers\/(memory-extraction-db|connectors-oauth|skills-route)\.ts)$/,
       tests: besidkaToolPermissionsTests,
     },
     {
@@ -6393,6 +6415,48 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^server\/utils\/(auth|files\/convert-files-for-ai)\.ts$/,
       tests: ['tests/unit/server/plugins/startup-imports.spec.ts'],
+    },
+    {
+      pattern: /^(shared\/utils\/voice-input\.ts|shared\/types\/voice-input\.d\.ts)$/,
+      tests: [
+        ...voiceInputServerTests,
+        ...voiceInputClientTests,
+        'tests/integration/api/profile-settings.spec.ts',
+      ],
+    },
+    {
+      pattern: /^providers\/(openai|google|merge)\.ts$/,
+      tests: [
+        'tests/unit/providers/transcription-models.spec.ts',
+        'tests/unit/utils/voice-input.spec.ts',
+      ],
+    },
+    {
+      pattern: /^server\/(utils\/voice-input\/[a-z-]+\.ts|api\/v1\/voice-input\/.+\.ts|plugins\/voice-input-language-sweep\.ts)$/,
+      tests: voiceInputServerTests,
+    },
+    {
+      pattern: /^(app\/utils\/voice-input\/[a-z-]+\.(ts|js)|app\/composables\/(composer-)?voice-input\.ts|app\/components\/ChatInput\/VoiceInput\/[A-Za-z]+\.vue)$/,
+      tests: [
+        ...voiceInputClientTests,
+        'tests/unit/components/ChatInput.spec.ts',
+        ...SPACER_SUITES,
+      ],
+    },
+    {
+      pattern: /^app\/components\/ChatInput\/ModelsTrigger\/(VoiceModelList|Panel|GatewayRail)\.vue$/,
+      tests: [
+        'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
+        'tests/unit/components/ChatInput/ModelsTrigger.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(app\/components\/Settings\/VoiceInput\.vue|app\/pages\/profile\/preferences\.vue|app\/components\/QuickSettings\/Modal\.client\.vue)$/,
+      tests: [
+        'tests/unit/components/Settings/VoiceInput.spec.ts',
+        'tests/unit/pages/profile/preferences.spec.ts',
+        'tests/unit/components/QuickSettings/Modal.spec.ts',
+      ],
     },
   ]
 

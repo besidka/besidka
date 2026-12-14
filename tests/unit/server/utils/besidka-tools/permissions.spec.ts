@@ -16,6 +16,16 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
   return await skillPublicIdMockFactory()
 })
 
+const featureGate = vi.hoisted(() => {
+  return { unavailable: new Set<string>() }
+})
+
+vi.mock('~~/server/utils/besidka-tools/feature-gate', () => {
+  return {
+    loadUnavailableBesidkaTools: async () => featureGate.unavailable,
+  }
+})
+
 const {
   createBesidkaPermissionCache,
   listBesidkaToolPermissions,
@@ -50,6 +60,7 @@ describe('Besidka tool permissions', () => {
 
   afterEach(() => {
     testDb.close()
+    featureGate.unavailable = new Set()
   })
 
   it('lists every exposed tool as "ask" until a mode is stored', async () => {
@@ -292,5 +303,59 @@ describe('Besidka tool permissions', () => {
     expect(pickBesidkaPermissionMode('get_project', modes)).toBe('ask')
     expect(pickBesidkaPermissionMode('nope', modes)).toBe('blocked')
     expect(toBesidkaRegistryName('besidka__list_files')).toBe('list_files')
+  })
+  describe('a tool whose feature is off', () => {
+    beforeEach(() => {
+      featureGate.unavailable = new Set(['send_feedback'])
+    })
+
+    it('is left out of the list', async () => {
+      const entries = await listBesidkaToolPermissions(userId, testDb.db)
+
+      expect(entries.map(entry => entry.name)).not.toContain('send_feedback')
+      expect(entries).toHaveLength(listChatExposedBesidkaTools().length - 1)
+    })
+
+    it('reads as Blocked even with a stored "allow"', async () => {
+      await testDb.db.insert(schema.besidkaToolPermissions).values({
+        userId,
+        toolName: 'send_feedback',
+        mode: 'allow',
+      })
+
+      expect(await resolveBesidkaPermissionMode(userId, 'send_feedback', {
+        db: testDb.db,
+      })).toBe('blocked')
+      expect(await resolveBesidkaPermissionModes(
+        userId,
+        ['besidka__send_feedback', 'list_files'],
+        testDb.db,
+      )).toEqual(new Map([
+        ['besidka__send_feedback', 'blocked'],
+        ['list_files', 'ask'],
+      ]))
+    })
+
+    it('cannot be set alone and is skipped by its group', async () => {
+      const failure = await failureOf(setBesidkaToolPermissions(
+        userId,
+        { tool: 'send_feedback' },
+        'allow',
+        testDb.db,
+      ))
+      const changed = await setBesidkaToolPermissions(
+        userId,
+        { tier: 'ask-every-time' },
+        'allow',
+        testDb.db,
+      )
+      const rows = await testDb.db.select()
+        .from(schema.besidkaToolPermissions)
+
+      expect(failure.status).toBe(400)
+      expect(changed).toBe(listChatExposedBesidkaTools('ask-every-time')
+        .length - 1)
+      expect(rows.map(row => row.toolName)).not.toContain('send_feedback')
+    })
   })
 })

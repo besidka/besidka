@@ -266,6 +266,51 @@ const skillPickerStub = defineComponent({
     + ':data-open="String(open)" />',
 })
 
+const voiceInputState = {
+  status: shallowRef<'idle' | 'requesting' | 'recording' | 'finalizing'>(
+    'idle',
+  ),
+  isAvailable: shallowRef<boolean>(false),
+  isHoldSpaceEnabled: shallowRef<boolean>(true),
+  notice: shallowRef<{ kind: string } | null>(null),
+}
+const voiceInputMocks = vi.hoisted(() => ({
+  start: vi.fn(),
+  stop: vi.fn(async () => {}),
+  cancel: vi.fn(async () => {}),
+  finalize: vi.fn(async () => {}),
+  onTextareaKeydown: vi.fn(() => false),
+  onTextareaBlur: vi.fn(),
+}))
+
+mockNuxtImport('useVoiceInput', () => {
+  return () => ({
+    status: voiceInputState.status,
+    notice: voiceInputState.notice,
+    announcement: shallowRef(''),
+    inFlight: shallowRef(0),
+    isVoiceHeard: shallowRef(false),
+    isAvailable: voiceInputState.isAvailable,
+    isActive: computed(() => voiceInputState.status.value !== 'idle'),
+    isHoldSpaceEnabled: voiceInputState.isHoldSpaceEnabled,
+    resolvedModel: computed(() => ({
+      provider: 'openai',
+      providerName: 'OpenAI',
+      model: { id: 'gpt-transcribe', name: 'GPT Transcribe' },
+    })),
+    readLevel: () => ({ level: 0, voice: false }),
+    start: voiceInputMocks.start,
+    stop: voiceInputMocks.stop,
+    cancel: voiceInputMocks.cancel,
+    finalize: voiceInputMocks.finalize,
+    acknowledgeAndStart: vi.fn(),
+    retryFailed: vi.fn(),
+    dismissNotice: vi.fn(),
+    onTextareaKeydown: voiceInputMocks.onTextareaKeydown,
+    onTextareaBlur: voiceInputMocks.onTextareaBlur,
+  })
+})
+
 const uiButtonStub = defineComponent({
   name: 'UiButtonStub',
   props: {
@@ -472,6 +517,13 @@ describe('ChatInput.client', () => {
     safeAreaBottom.value = 0
     artifactsFeature.value = { enabled: false, active: false, variant: null }
     composerSkillItems.value = []
+    voiceInputState.status.value = 'idle'
+    voiceInputState.isAvailable.value = false
+    voiceInputState.isHoldSpaceEnabled.value = true
+    voiceInputState.notice.value = null
+    Object.values(voiceInputMocks).forEach((mock) => {
+      mock.mockClear()
+    })
     useComposerSkillInvocation().clear()
     useComposerBuiltinCommand().clear()
 
@@ -5201,6 +5253,152 @@ describe('ChatInput.client', () => {
       await flushPromises()
 
       expect(wrapper.emitted('submit')).toHaveLength(1)
+    })
+  })
+
+  describe('voice input', () => {
+    function mainButton(wrapper: ChatInputWrapper) {
+      return wrapper.get('[data-testid="send-message"]')
+    }
+
+    it('keeps the disabled Send button while voice input is off',
+      async () => {
+        const wrapper = await mountChatInput()
+
+        expect(mainButton(wrapper).attributes('data-mode')).toBe('send')
+        expect(mainButton(wrapper).attributes('disabled')).toBeDefined()
+        expect(wrapper.find('[data-testid="voice-input-mini-button"]')
+          .exists()).toBe(false)
+      })
+
+    it('turns the empty Send button into the mic and starts dictation',
+      async () => {
+        voiceInputState.isAvailable.value = true
+
+        const wrapper = await mountChatInput()
+        const button = mainButton(wrapper)
+
+        expect(button.attributes('data-mode')).toBe('mic')
+        expect(button.attributes('disabled')).toBeUndefined()
+        expect(button.attributes('title'))
+          .toBe('Dictate with GPT Transcribe (hold Space)')
+
+        await button.trigger('click')
+
+        expect(voiceInputMocks.start).toHaveBeenCalledWith('button')
+      })
+
+    it('names the model without the Space hint when it is off', async () => {
+      voiceInputState.isAvailable.value = true
+      voiceInputState.isHoldSpaceEnabled.value = false
+
+      const wrapper = await mountChatInput()
+
+      expect(mainButton(wrapper).attributes('title'))
+        .toBe('Dictate with GPT Transcribe')
+    })
+
+    it('shows Send and the mini mic once the draft has text', async () => {
+      voiceInputState.isAvailable.value = true
+
+      const wrapper = await mountChatInput()
+
+      await wrapper.get('textarea').setValue('Hello')
+
+      expect(mainButton(wrapper).attributes('data-mode')).toBe('send')
+      expect(wrapper.find('[data-testid="voice-input-mini-button"]')
+        .exists()).toBe(true)
+    })
+
+    it('shows the mini mic next to Regenerate', async () => {
+      voiceInputState.isAvailable.value = true
+
+      const wrapper = await mountChatInput({ displayRegenerate: true })
+
+      expect(wrapper.find('[data-testid="voice-input-mini-button"]')
+        .exists()).toBe(true)
+    })
+
+    it('becomes Stop while recording and a spinner while finishing',
+      async () => {
+        voiceInputState.isAvailable.value = true
+        voiceInputState.status.value = 'recording'
+
+        const wrapper = await mountChatInput()
+
+        expect(mainButton(wrapper).attributes('data-mode')).toBe('stop')
+        expect(mainButton(wrapper).attributes('title')).toBe('Stop dictation')
+        expect(wrapper.find('[data-testid="voice-input-recording-bar"]')
+          .exists()).toBe(true)
+
+        await mainButton(wrapper).trigger('click')
+
+        expect(voiceInputMocks.stop).toHaveBeenCalledWith('user')
+
+        voiceInputState.status.value = 'finalizing'
+        await nextTick()
+
+        expect(mainButton(wrapper).attributes('data-mode')).toBe('busy')
+        expect(mainButton(wrapper).attributes('title'))
+          .toBe('Finishing dictation')
+      })
+
+    it('ignores a Send tap right after a stop', async () => {
+      voiceInputState.isAvailable.value = true
+      voiceInputState.status.value = 'recording'
+
+      const wrapper = await mountChatInput()
+
+      await wrapper.get('textarea').setValue('Dictated')
+      await mainButton(wrapper).trigger('click')
+      voiceInputState.status.value = 'idle'
+      await flushPromises()
+
+      expect(mainButton(wrapper).attributes('data-mode')).toBe('send')
+
+      await mainButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('submit')).toBeUndefined()
+
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(Date.now() + 700)
+      await mainButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(wrapper.emitted('submit')).toHaveLength(1)
+    })
+
+    it('cancels on Esc while recording', async () => {
+      voiceInputState.isAvailable.value = true
+      voiceInputState.status.value = 'recording'
+
+      const wrapper = await mountChatInput()
+
+      await wrapper.get('textarea').trigger('keydown', { key: 'Escape' })
+
+      expect(voiceInputMocks.cancel).toHaveBeenCalled()
+    })
+
+    it('stops on Enter while recording on desktop', async () => {
+      voiceInputState.isAvailable.value = true
+      voiceInputState.status.value = 'recording'
+
+      const wrapper = await mountChatInput()
+
+      await wrapper.get('textarea').trigger('keydown', { key: 'Enter' })
+
+      expect(voiceInputMocks.stop).toHaveBeenCalledWith('user')
+    })
+
+    it('lets hold Space handle Space first', async () => {
+      voiceInputState.isAvailable.value = true
+
+      const wrapper = await mountChatInput()
+
+      await wrapper.get('textarea').trigger('keydown', { key: ' ' })
+
+      expect(voiceInputMocks.onTextareaKeydown).toHaveBeenCalled()
     })
   })
 })

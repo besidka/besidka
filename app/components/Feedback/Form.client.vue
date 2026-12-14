@@ -60,248 +60,253 @@
 
     <form
       v-else
-      class="flex min-h-0 flex-col gap-1 *:shrink-0"
-      :class="{ '-mx-1 overflow-y-auto px-1': variant === 'dialog' }"
+      class="flex min-h-0 flex-col gap-1"
       novalidate
       data-testid="feedback-form"
       @submit.prevent="onSubmit"
     >
-      <FeedbackStarRating
-        v-model="rating"
-        :error="fieldErrors.rating"
-        :error-id="`${formId}-rating-error`"
-      />
-
-      <fieldset class="fieldset">
-        <label
-          class="fieldset-legend"
-          :for="`${formId}-message`"
-        >
-          {{ isLowRating
-            ? 'What went wrong? (required)'
-            : 'Your message (optional)' }}
-        </label>
-        <textarea
-          :id="`${formId}-message`"
-          v-model="message"
-          class="js-feedback-message textarea max-h-60 w-full"
-          rows="5"
-          :maxlength="FEEDBACK_MESSAGE_MAX"
-          placeholder="What works, what is wrong, or what you miss."
-          :aria-invalid="fieldErrors.message ? 'true' : undefined"
-          :aria-describedby="messageDescribedBy"
-          data-testid="feedback-message"
-        />
-        <p
-          v-if="message.length >= FEEDBACK_MESSAGE_COUNTER_FROM"
-          :id="`${formId}-message-count`"
-          class="flex justify-end text-xs text-base-content/70"
-          data-testid="feedback-message-count"
-        >
-          <span aria-live="polite">
-            {{ formatCount(message.length) }} /
-            {{ formatCount(FEEDBACK_MESSAGE_MAX) }}
-          </span>
-        </p>
-        <p
-          v-if="fieldErrors.message"
-          :id="`${formId}-message-error`"
-          class="text-error text-xs"
-          data-testid="feedback-message-error"
-        >
-          {{ fieldErrors.message }}
-        </p>
-      </fieldset>
-
-      <fieldset class="fieldset">
-        <legend class="fieldset-legend">
-          Screenshots (optional)
-        </legend>
-        <div class="flex flex-wrap items-center gap-3">
-          <UiButton
-            text="Add screenshots"
-            size="sm"
-            mode="default"
-            outline
-            normal-case
-            icon-name="lucide:image-plus"
-            class="hitslop"
-            :disabled="isAtImageLimit || isSending"
-            data-testid="feedback-add-images"
-            @click="fileInput?.click()"
-          />
-          <span class="text-xs text-base-content/70">
-            {{ images.length }} of {{ FEEDBACK_IMAGES_MAX }}
-            <template v-if="$device.isDesktop">
-              · or drop images anywhere, or paste
-            </template>
-          </span>
-          <input
-            ref="fileInput"
-            type="file"
-            class="hidden"
-            multiple
-            accept="image/png,image/jpeg,image/webp"
-            data-testid="feedback-file-input"
-            @change="onFilesPicked"
-          >
-        </div>
-        <p class="text-xs text-base-content/70">
-          Crop out private details and other people before you attach a
-          screenshot. Screenshots are sent only together with a message.
-        </p>
-        <ul
-          v-if="images.length || convertingCount"
-          class="grid gap-2"
-          aria-label="Attached screenshots"
-          data-testid="feedback-images"
-        >
-          <li
-            v-for="image in images"
-            :key="image.id"
-            class="flex min-h-14 items-center gap-3"
-            :data-testid="`feedback-image-${image.id}`"
-          >
-            <img
-              :src="image.previewUrl"
-              alt=""
-              class="size-14 shrink-0 rounded-box border border-base-300 object-cover"
-            >
-            <span class="grid min-w-0 grow">
-              <span class="truncate text-sm">{{ image.name }}</span>
-              <span class="text-xs text-base-content/70">
-                {{ formatSize(image.size) }}
-              </span>
-            </span>
-            <UiCountdownButton
-              text="Remove"
-              :action-text="`Removing ${image.name}`"
-              size="xs"
-              ghost
-              class="hitslop shrink-0"
-              :disabled="isSending"
-              :data-testid="`feedback-image-remove-${image.id}`"
-              @confirm="removeImage(image.id)"
-            />
-          </li>
-          <li
-            v-for="index in convertingCount"
-            :key="`converting-${index}`"
-            class="flex min-h-14 items-center gap-3 text-sm text-base-content/70"
-          >
-            <span
-              class="loading loading-spinner loading-sm"
-              aria-hidden="true"
-            />
-            Preparing the image
-          </li>
-        </ul>
-        <p
-          v-for="problem in imageProblems"
-          :key="problem"
-          class="text-error text-xs"
-          role="alert"
-        >
-          {{ problem }}
-        </p>
-        <p
-          v-if="imagesWithoutMessage"
-          class="alert alert-warning alert-soft text-sm"
-          role="status"
-          data-testid="feedback-images-need-message"
-        >
-          <Icon
-            name="lucide:triangle-alert"
-            size="16"
-            class="shrink-0"
-            aria-hidden="true"
-          />
-          <span>
-            Screenshots are sent only with a message. Write a few words, or
-            they will be left out.
-          </span>
-        </p>
-      </fieldset>
-
-      <fieldset class="fieldset">
-        <label
-          class="fieldset-legend"
-          :for="`${formId}-name`"
-        >
-          Name (optional)
-        </label>
-        <input
-          :id="`${formId}-name`"
-          v-model="nameField"
-          type="text"
-          class="input w-full"
-          :maxlength="FEEDBACK_NAME_MAX"
-          autocomplete="name"
-          :aria-describedby="`${formId}-account`"
-          data-testid="feedback-name"
-        >
-        <p
-          :id="`${formId}-account`"
-          class="text-xs text-base-content/70"
-          data-testid="feedback-account-line"
-        >
-          Sent with your account<template v-if="user?.email">
-            ({{ user.email }})</template>, so I can reply by email.
-        </p>
-      </fieldset>
-
-      <AuthTurnstile
-        v-if="needsTurnstile"
-        ref="turnstile"
-        :action="FEEDBACK_TURNSTILE_ACTION"
-      />
-
-      <p class="text-xs text-base-content/70">
-        I read every message myself. How feedback is handled:
-        <NuxtLink
-          to="/privacy-policy#feedback-and-ratings"
-          class="link"
-          target="_blank"
-        >Privacy Policy</NuxtLink>. To report illegal content, use Report on
-        it instead.
-      </p>
-
       <div
-        v-if="serverError"
-        class="alert alert-error alert-soft items-start"
-        role="alert"
-        data-testid="feedback-error"
+        class="flex min-h-0 flex-col gap-1 *:shrink-0"
+        :class="{ '-mx-1 flex-1 overflow-y-auto px-1': variant === 'dialog' }"
+        data-testid="feedback-fields"
       >
-        <Icon
-          name="lucide:circle-alert"
-          size="18"
-          class="mt-0.5 shrink-0"
-          aria-hidden="true"
+        <FeedbackStarRating
+          v-model="rating"
+          :error="fieldErrors.rating"
+          :error-id="`${formId}-rating-error`"
         />
-        <div class="min-w-0">
-          <p class="font-medium">
-            {{ serverError.message }}
+
+        <fieldset class="fieldset">
+          <label
+            class="fieldset-legend"
+            :for="`${formId}-message`"
+          >
+            {{ isLowRating
+              ? 'What went wrong? (required)'
+              : 'Your message (optional)' }}
+          </label>
+          <textarea
+            :id="`${formId}-message`"
+            v-model="message"
+            class="js-feedback-message textarea max-h-60 w-full"
+            rows="5"
+            :maxlength="FEEDBACK_MESSAGE_MAX"
+            placeholder="What works, what is wrong, or what you miss."
+            :aria-invalid="fieldErrors.message ? 'true' : undefined"
+            :aria-describedby="messageDescribedBy"
+            data-testid="feedback-message"
+          />
+          <p
+            v-if="message.length >= FEEDBACK_MESSAGE_COUNTER_FROM"
+            :id="`${formId}-message-count`"
+            class="flex justify-end text-xs text-base-content/70"
+            data-testid="feedback-message-count"
+          >
+            <span aria-live="polite">
+              {{ formatCount(message.length) }} /
+              {{ formatCount(FEEDBACK_MESSAGE_MAX) }}
+            </span>
           </p>
           <p
-            v-if="serverError.why"
-            class="text-sm"
+            v-if="fieldErrors.message"
+            :id="`${formId}-message-error`"
+            class="text-error text-xs"
+            data-testid="feedback-message-error"
           >
-            {{ serverError.why }}
+            {{ fieldErrors.message }}
           </p>
-        </div>
-      </div>
+        </fieldset>
 
-      <p
-        class="sr-only"
-        aria-live="polite"
-      >
-        {{ announcement }}
-      </p>
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">
+            Screenshots (optional)
+          </legend>
+          <div class="flex flex-wrap items-center gap-3">
+            <UiButton
+              text="Add screenshots"
+              size="sm"
+              mode="default"
+              outline
+              normal-case
+              icon-name="lucide:image-plus"
+              class="hitslop"
+              :disabled="isAtImageLimit || isSending"
+              data-testid="feedback-add-images"
+              @click="fileInput?.click()"
+            />
+            <span class="text-xs text-base-content/70">
+              {{ images.length }} of {{ FEEDBACK_IMAGES_MAX }}
+              <template v-if="$device.isDesktop">
+                · or drop images anywhere, or paste
+              </template>
+            </span>
+            <input
+              ref="fileInput"
+              type="file"
+              class="hidden"
+              multiple
+              accept="image/png,image/jpeg,image/webp"
+              data-testid="feedback-file-input"
+              @change="onFilesPicked"
+            >
+          </div>
+          <p class="text-xs text-base-content/70">
+            Crop out private details and other people before you attach a
+            screenshot. Screenshots are sent only together with a message.
+          </p>
+          <ul
+            v-if="images.length || convertingCount"
+            class="grid gap-2"
+            aria-label="Attached screenshots"
+            data-testid="feedback-images"
+          >
+            <li
+              v-for="image in images"
+              :key="image.id"
+              class="flex min-h-14 items-center gap-3"
+              :data-testid="`feedback-image-${image.id}`"
+            >
+              <img
+                :src="image.previewUrl"
+                alt=""
+                class="size-14 shrink-0 rounded-box border border-base-300 object-cover"
+              >
+              <span class="grid min-w-0 grow">
+                <span class="truncate text-sm">{{ image.name }}</span>
+                <span class="text-xs text-base-content/70">
+                  {{ formatSize(image.size) }}
+                </span>
+              </span>
+              <UiCountdownButton
+                text="Remove"
+                :action-text="`Removing ${image.name}`"
+                size="xs"
+                ghost
+                class="hitslop shrink-0"
+                :disabled="isSending"
+                :data-testid="`feedback-image-remove-${image.id}`"
+                @confirm="removeImage(image.id)"
+              />
+            </li>
+            <li
+              v-for="index in convertingCount"
+              :key="`converting-${index}`"
+              class="flex min-h-14 items-center gap-3 text-sm text-base-content/70"
+            >
+              <span
+                class="loading loading-spinner loading-sm"
+                aria-hidden="true"
+              />
+              Preparing the image
+            </li>
+          </ul>
+          <p
+            v-for="problem in imageProblems"
+            :key="problem"
+            class="text-error text-xs"
+            role="alert"
+          >
+            {{ problem }}
+          </p>
+          <p
+            v-if="imagesWithoutMessage"
+            class="alert alert-warning alert-soft text-sm"
+            role="status"
+            data-testid="feedback-images-need-message"
+          >
+            <Icon
+              name="lucide:triangle-alert"
+              size="16"
+              class="shrink-0"
+              aria-hidden="true"
+            />
+            <span>
+              Screenshots are sent only with a message. Write a few words, or
+              they will be left out.
+            </span>
+          </p>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <label
+            class="fieldset-legend"
+            :for="`${formId}-name`"
+          >
+            Name (optional)
+          </label>
+          <input
+            :id="`${formId}-name`"
+            v-model="nameField"
+            type="text"
+            class="input w-full"
+            :maxlength="FEEDBACK_NAME_MAX"
+            autocomplete="name"
+            :aria-describedby="`${formId}-account`"
+            data-testid="feedback-name"
+          >
+          <p
+            :id="`${formId}-account`"
+            class="text-xs text-base-content/70"
+            data-testid="feedback-account-line"
+          >
+            Sent with your account<template v-if="user?.email">
+              ({{ user.email }})</template>, so I can reply by email.
+          </p>
+        </fieldset>
+
+        <AuthTurnstile
+          v-if="needsTurnstile"
+          ref="turnstile"
+          :action="FEEDBACK_TURNSTILE_ACTION"
+        />
+
+        <p class="text-xs text-base-content/70">
+          I read every message myself. How feedback is handled:
+          <NuxtLink
+            to="/privacy-policy#feedback-and-ratings"
+            class="link"
+            target="_blank"
+          >Privacy Policy</NuxtLink>. To report illegal content, use Report on
+          it instead.
+        </p>
+
+        <div
+          v-if="serverError"
+          class="alert alert-error alert-soft items-start"
+          role="alert"
+          data-testid="feedback-error"
+        >
+          <Icon
+            name="lucide:circle-alert"
+            size="18"
+            class="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
+          <div class="min-w-0">
+            <p class="font-medium">
+              {{ serverError.message }}
+            </p>
+            <p
+              v-if="serverError.why"
+              class="text-sm"
+            >
+              {{ serverError.why }}
+            </p>
+          </div>
+        </div>
+
+        <p
+          class="sr-only"
+          aria-live="polite"
+        >
+          {{ announcement }}
+        </p>
+      </div>
 
       <div
         class="flex flex-wrap justify-end gap-3 pt-2"
         :class="variant === 'dialog'
-          ? 'modal-action sticky bottom-0 mt-1 bg-base-100'
+          ? 'modal-action mt-1 shrink-0 bg-base-100'
           : 'mt-1'"
       >
         <button

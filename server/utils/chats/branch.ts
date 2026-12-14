@@ -197,6 +197,7 @@ export async function branchChat(
           tools: true,
           reasoning: true,
           usage: true,
+          voiceInput: true,
           createdAt: true,
         },
         orderBy: { createdAt: 'asc' },
@@ -264,6 +265,7 @@ export async function branchChat(
         tools: message.tools,
         reasoning: message.reasoning,
         usage: message.usage,
+        voiceInput: message.voiceInput,
         createdAt: message.createdAt,
       }
     }),

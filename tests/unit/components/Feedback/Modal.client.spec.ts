@@ -134,6 +134,24 @@ describe('Feedback/Modal', () => {
       details.remove()
     })
 
+  it('returns focus to the element the opener named', async () => {
+    const trigger = document.createElement('button')
+
+    document.body.append(trigger)
+    await useFeedbackModal().open({
+      channel: 'sidebar',
+      returnFocusTo: trigger,
+    })
+    await mountSuspended(FeedbackModal, { attachTo: document.body })
+    await flushPromises()
+
+    getByTestId('feedback-close').click()
+    await flushPromises()
+
+    expect(document.activeElement).toBe(trigger)
+    trigger.remove()
+  })
+
   it('stays open while the feedback is sending', async () => {
     await useFeedbackModal().open({ channel: 'sidebar' })
     await mountSuspended(FeedbackModal, { attachTo: document.body })

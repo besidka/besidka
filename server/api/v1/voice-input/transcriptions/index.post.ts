@@ -1,0 +1,384 @@
+import type {
+  VoiceInputTranscriptionResponse,
+} from '#shared/types/voice-input.d'
+import {
+  computeVoiceInputCost,
+  resolveVoiceInputModel,
+  VOICE_INPUT_MAX_UPLOAD_BYTES,
+  voiceInputMetaSchema,
+} from '#shared/utils/voice-input'
+import type { VoiceInputProviderId } from '#shared/utils/voice-input'
+import { APICallError } from '@ai-sdk/provider'
+import { createError } from 'evlog'
+import { defineEventHandler, getRequestHeader } from 'nuxt/server'
+import { providers } from '~~/providers'
+import { consumeMemoryRateLimit } from '~~/server/utils/auth-rate-limit'
+import { requireFeature } from '~~/server/utils/features/guards'
+import {
+  assertLegalConsent,
+  readLegalConsent,
+} from '~~/server/utils/legal/consent'
+import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { recordVoiceInputLanguage } from '~~/server/utils/voice-input/language-stats'
+import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
+import { runVoiceInputTranscription } from '~~/server/utils/voice-input/transcribe'
+import { readVoiceInputWav } from '~~/server/utils/voice-input/wav'
+
+const VOICE_INPUT_RATE_LIMIT = { window: 60, max: 40 }
+
+const MULTIPART_OVERHEAD_BYTES = 8_192
+
+type WaitUntilContext = {
+  cloudflare?: {
+    context?: {
+      waitUntil?: (promise: Promise<unknown>) => void
+    }
+  }
+}
+
+function readErrorCode(exception: unknown): string {
+  if (APICallError.isInstance(exception)) {
+    return exception.statusCode ? `provider-${exception.statusCode}` : 'provider'
+  }
+
+  if (exception instanceof Error && exception.name === 'TimeoutError') {
+    return 'provider-timeout'
+  }
+
+  return 'provider-error'
+}
+
+const PROVIDER_ERROR_TOKEN = /^[\w.-]{1,64}$/
+
+/**
+ * A fixed, content-free reason for a provider failure, read from the
+ * provider's error type and code (never its message text, which can echo
+ * input). `missing-scope` is OpenAI's restricted key without audio access.
+ */
+export function readProviderReason(exception: unknown): string | null {
+  if (!APICallError.isInstance(exception)) {
+    return null
+  }
+
+  const body = exception.responseBody ?? ''
+
+  if (/missing scopes?|insufficient permissions/i.test(body)) {
+    return 'missing-scope'
+  }
+
+  const data = exception.data as {
+    error?: { code?: unknown, type?: unknown, status?: unknown }
+  } | undefined
+  const candidates = [data?.error?.code, data?.error?.type, data?.error?.status]
+
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && PROVIDER_ERROR_TOKEN.test(candidate)) {
+      return candidate
+    }
+  }
+
+  return null
+}
+
+const EXPIRED_KEY_REASONS = new Set([
+  'expired_secret_key',
+  'expired_api_key',
+])
+
+function createProviderError(
+  exception: unknown,
+  providerName: string,
+) {
+  if (exception instanceof Error && exception.name === 'TimeoutError') {
+    return createError({
+      message: 'Transcription took too long',
+      status: 504,
+      code: 'voice-input-provider-timeout',
+      why: `${providerName} did not answer in time.`,
+      fix: 'Try again, or dictate a shorter phrase.',
+    })
+  }
+
+  const statusCode = APICallError.isInstance(exception)
+    ? exception.statusCode
+    : undefined
+  const isKeyProblem = statusCode === 401 || statusCode === 403
+
+  const providerReason = readProviderReason(exception)
+
+  const isExpiredKey = !!providerReason
+    && EXPIRED_KEY_REASONS.has(providerReason)
+
+  if (isKeyProblem && isExpiredKey) {
+    return createError({
+      message: `Your ${providerName} key has expired`,
+      status: 502,
+      code: 'voice-input-key-expired',
+      why: `${providerName} says this key expired or was revoked.`,
+      fix: `Create a new key in the ${providerName} dashboard and replace `
+        + 'the old one on the API Keys page.',
+    })
+  }
+
+  if (isKeyProblem && providerReason === 'missing-scope') {
+    return createError({
+      message: `Your ${providerName} key cannot use speech-to-text`,
+      status: 502,
+      code: 'voice-input-key-scope',
+      why: `${providerName} says this key has no permission for audio `
+        + 'transcription. Restricted keys allow only the endpoints you pick.',
+      fix: `In the ${providerName} dashboard, allow audio for this key `
+        + '(Model capabilities), or save a key with full access.',
+    })
+  }
+
+  return createError({
+    message: isKeyProblem
+      ? `${providerName} refused your key`
+      : 'The phrase could not be transcribed',
+    status: 502,
+    code: 'voice-input-provider-error',
+    why: isKeyProblem
+      ? `${providerName} answered ${statusCode} for the speech-to-text call.`
+      : `${providerName} answered with an error${statusCode
+        ? ` (${statusCode})`
+        : ''}.`,
+    fix: isKeyProblem
+      ? `Check your ${providerName} key and its access to speech-to-text.`
+      : 'Try again in a moment.',
+  })
+}
+
+/**
+ * Transcribes one dictated phrase with the user's own speech-to-text key.
+ * Checks run in this order: session, flag, rate limit, legal consent, size,
+ * the WAV itself, the voice model and its key, then the provider. The audio
+ * stays in memory for this request only. Nothing of the audio, the text or
+ * the context is logged, cached or stored; the wide event carries counts,
+ * the model and the cost, and the language is only counted in daily totals
+ * with no ids (BES-23).
+ */
+export default defineEventHandler(async (
+  event,
+): Promise<VoiceInputTranscriptionResponse> => {
+  const session = await useUserSession()
+
+  if (!session) {
+    return useUnauthorizedError()
+  }
+
+  await requireFeature(event, 'voice-input')
+
+  const logger = useRequestLogger(event)
+  const userId = parseInt(session.user.id)
+  const voiceLog: Record<string, unknown> = { outcome: 'started' }
+
+  logger.set({ userId, attributes: { voiceInput: voiceLog } })
+
+  const rateLimit = consumeMemoryRateLimit(
+    `voice-input:${userId}`,
+    VOICE_INPUT_RATE_LIMIT,
+  )
+
+  if (!rateLimit.allowed) {
+    if (rateLimit.retryAfter !== null) {
+      event.res.headers.set('Retry-After', String(rateLimit.retryAfter))
+    }
+
+    voiceLog.outcome = 'rate-limited'
+
+    throw createError({
+      message: 'Too many phrases in a short time',
+      status: 429,
+      code: 'voice-input-rate-limited',
+      why: 'Voice input allows 40 phrases a minute.',
+      fix: 'Wait a moment, then dictate again.',
+    })
+  }
+
+  const db = useDb()
+
+  assertLegalConsent(await readLegalConsent(userId, db))
+
+  const contentLength = Number(getRequestHeader(event, 'content-length'))
+
+  if (
+    Number.isFinite(contentLength)
+    && contentLength > VOICE_INPUT_MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES
+  ) {
+    voiceLog.outcome = 'too-large'
+
+    throw createError({
+      message: 'Recording is too large',
+      status: 413,
+      code: 'voice-input-too-large',
+      why: 'A phrase can be at most 1.5 MiB.',
+      fix: 'Dictate a shorter phrase.',
+    })
+  }
+
+  let form: FormData
+
+  try {
+    form = await event.req.formData()
+  } catch {
+    throw createError({
+      message: 'Invalid recording upload',
+      status: 400,
+      code: 'voice-input-invalid-upload',
+      why: 'The request body is not valid multipart form data.',
+    })
+  }
+
+  const audioField = form.get('audio')
+  const metaField = form.get('meta')
+
+  if (!(audioField instanceof Blob) || typeof metaField !== 'string') {
+    throw createError({
+      message: 'Invalid recording upload',
+      status: 400,
+      code: 'voice-input-invalid-upload',
+      why: 'The form needs an "audio" file and a "meta" JSON field.',
+    })
+  }
+
+  if (audioField.size > VOICE_INPUT_MAX_UPLOAD_BYTES) {
+    voiceLog.outcome = 'too-large'
+
+    throw createError({
+      message: 'Recording is too large',
+      status: 413,
+      code: 'voice-input-too-large',
+      why: 'A phrase can be at most 1.5 MiB.',
+      fix: 'Dictate a shorter phrase.',
+    })
+  }
+
+  let metaJson: unknown
+
+  try {
+    metaJson = JSON.parse(metaField)
+  } catch {
+    metaJson = null
+  }
+
+  const meta = voiceInputMetaSchema.safeParse(metaJson)
+
+  if (!meta.success) {
+    throw createError({
+      message: 'Invalid recording upload',
+      status: 400,
+      code: 'voice-input-invalid-upload',
+      why: meta.error.message,
+    })
+  }
+
+  const audio = new Uint8Array(await audioField.arrayBuffer())
+  const wav = readVoiceInputWav(audio)
+
+  voiceLog.dictationId = meta.data.dictationId
+  voiceLog.sequence = meta.data.sequence
+  voiceLog.audioSeconds = wav.seconds
+  voiceLog.audioBytes = audio.byteLength
+  voiceLog.languageSource = meta.data.language ? 'hint' : 'auto'
+
+  const settings = await readVoiceInputSettings(db, userId)
+  const savedKeys = await db.query.keys.findMany({
+    where: { userId },
+    columns: { provider: true },
+  })
+  const keyProviders = new Set(savedKeys.map((key) => {
+    return key.provider as string
+  }))
+  const entry = resolveVoiceInputModel(
+    providers,
+    settings.model,
+    (providerId: VoiceInputProviderId) => {
+      return keyProviders.has(providerId)
+    },
+  )
+
+  if (!entry) {
+    voiceLog.outcome = 'no-key'
+
+    throw createError({
+      message: 'Voice input needs an OpenAI or Google key',
+      status: 422,
+      code: 'voice-input-no-key',
+      why: 'None of your saved keys has a speech-to-text model.',
+      fix: 'Add an OpenAI or Google key in Profile, API keys.',
+    })
+  }
+
+  voiceLog.provider = entry.provider
+  voiceLog.model = entry.model.id
+
+  const startedAt = Date.now()
+  let result: Awaited<ReturnType<typeof runVoiceInputTranscription>>
+
+  try {
+    result = await runVoiceInputTranscription({
+      userId,
+      provider: entry.provider,
+      modelId: entry.model.id,
+      audio,
+      language: meta.data.language,
+      context: meta.data.context,
+    })
+  } catch (exception) {
+    voiceLog.providerLatencyMs = Date.now() - startedAt
+    voiceLog.outcome = 'error'
+    voiceLog.errorCode = readErrorCode(exception)
+    voiceLog.providerReason = readProviderReason(exception)
+
+    if (
+      exception instanceof Error
+      && (exception as { status?: number }).status === 422
+    ) {
+      throw exception
+    }
+
+    throw createProviderError(exception, entry.providerName)
+  }
+
+  const characters = result.text.length
+  const cost = computeVoiceInputCost(entry.model, wav.seconds, characters)
+
+  Object.assign(voiceLog, {
+    outcome: 'ok',
+    providerLatencyMs: Date.now() - startedAt,
+    providerSeconds: result.providerSeconds,
+    inputAudioTokens: result.inputAudioTokens,
+    outputTextTokens: result.outputTextTokens,
+    characters,
+    cost,
+  })
+
+  const cloudflareContext = (event.context as WaitUntilContext | undefined)
+    ?.cloudflare?.context
+
+  recordVoiceInputLanguage(
+    {
+      language: result.language ?? meta.data.language ?? null,
+      languageSource: meta.data.language ? 'hint' : 'auto',
+      model: entry.model.id,
+      provider: entry.provider,
+      seconds: wav.seconds,
+      characters,
+    },
+    cloudflareContext?.waitUntil?.bind(cloudflareContext),
+  )
+
+  event.res.headers.set('Cache-Control', 'no-store')
+
+  return {
+    text: result.text,
+    usage: {
+      model: entry.model.id,
+      provider: entry.provider,
+      seconds: wav.seconds,
+      characters,
+      cost,
+    },
+  }
+})

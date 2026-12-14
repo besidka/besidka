@@ -17,6 +17,8 @@ import {
   parseImageUploadQuality,
 } from '#shared/utils/image-upload-format'
 import { parseError } from 'evlog'
+import type { VoiceInputSettings } from '#shared/types/voice-input.d'
+import { resolveVoiceInputSettings } from '#shared/utils/voice-input'
 
 function toGatewayFavoriteModels(parsed: unknown): GatewayFavoriteModels {
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -93,6 +95,10 @@ export function useUserSetting() {
   )
   const serverDismissedLegalNoticeIds = useState<string[] | null>(
     'user-settings:dismissed-legal-notice-ids',
+    () => null,
+  )
+  const serverVoiceInput = useState<VoiceInputSettings | null>(
+    'user-settings:voice-input',
     () => null,
   )
   const isLoadingSettings = useState<boolean>(
@@ -284,6 +290,10 @@ export function useUserSetting() {
     }
   })
 
+  const voiceInput = computed<VoiceInputSettings>(() => {
+    return resolveVoiceInputSettings(serverVoiceInput.value)
+  })
+
   const allowExternalLinks = computed<boolean>(() => {
     if (
       !activeUserId.value
@@ -464,6 +474,9 @@ export function useUserSetting() {
         response.imageUploadQuality,
       )
       serverAllowExternalLinks.value = response.allowExternalLinks ?? null
+      serverVoiceInput.value = response.voiceInput
+        ? resolveVoiceInputSettings(response.voiceInput)
+        : null
       serverNotificationPromptState.value
         = response.notificationPromptState ?? null
 
@@ -506,6 +519,7 @@ export function useUserSetting() {
       serverImageUploadMaxWidth.value = null
       serverImageUploadQuality.value = null
       serverAllowExternalLinks.value = null
+      serverVoiceInput.value = null
       serverNotificationPromptState.value = null
       serverSidebarPinned.value = null
       serverFavoriteModels.value = null
@@ -822,6 +836,57 @@ export function useUserSetting() {
     }
   }
 
+  /**
+   * Saves part of the voice input settings. The change shows at once and
+   * is undone when the server refuses it.
+   */
+  async function setVoiceInput(patch: Partial<VoiceInputSettings>) {
+    settingsError.value = null
+
+    if (!activeUserId.value) {
+      return false
+    }
+
+    const currentUserId = activeUserId.value as string
+    const previousValue = serverVoiceInput.value
+
+    serverVoiceInput.value = resolveVoiceInputSettings({
+      ...voiceInput.value,
+      ...patch,
+      noticeAckProviders: patch.noticeAckProviders
+        ? [...new Set([
+          ...voiceInput.value.noticeAckProviders,
+          ...patch.noticeAckProviders,
+        ])]
+        : voiceInput.value.noticeAckProviders,
+    })
+    isSavingSettings.value = true
+
+    try {
+      await $fetch('/api/v1/profiles/settings', {
+        method: 'PATCH',
+        body: { voiceInput: patch },
+      })
+
+      return true
+    } catch (exception) {
+      if (activeUserId.value !== currentUserId) {
+        return false
+      }
+
+      serverVoiceInput.value = previousValue
+
+      const parsedException = parseError(exception)
+
+      settingsError.value = parsedException.message
+        || 'Failed to save profile settings'
+
+      return false
+    } finally {
+      isSavingSettings.value = false
+    }
+  }
+
   async function setNotificationPromptState(value: boolean) {
     settingsError.value = null
 
@@ -1127,6 +1192,7 @@ export function useUserSetting() {
     serverImageUploadMaxWidth.value = null
     serverImageUploadQuality.value = null
     serverAllowExternalLinks.value = null
+    serverVoiceInput.value = null
     serverNotificationPromptState.value = null
     serverSidebarPinned.value = null
     serverFavoriteModels.value = null
@@ -1146,6 +1212,7 @@ export function useUserSetting() {
     imageUploadPreferences,
     isSettingsLoaded,
     allowExternalLinks,
+    voiceInput,
     notificationPromptState,
     sidebarPinned,
     favoriteModels,
@@ -1160,6 +1227,7 @@ export function useUserSetting() {
     setDefaultReasoningLevel,
     setImageUploadPreferences,
     setAllowExternalLinks,
+    setVoiceInput,
     setNotificationPromptState,
     setSidebarPinned,
     setFavoriteModels,

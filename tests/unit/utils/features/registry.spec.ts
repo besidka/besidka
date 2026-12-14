@@ -37,6 +37,7 @@ const RELEASED_FEATURE_KEYS = [
   'skills.commands',
   'besidka-tools',
   'auto-web-search.feedback',
+  'voice-input',
 ] as const
 
 describe('feature registry', () => {

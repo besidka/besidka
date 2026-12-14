@@ -181,7 +181,9 @@ describe('Sidebar/Development more menu', () => {
 
     await feedback.trigger('click')
 
-    expect(mocks.openFeedback).toHaveBeenCalledWith({ channel: 'sidebar' })
+    expect(mocks.openFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'sidebar' }),
+    )
   })
 
   it('hides Send feedback while the flag is closed or signed out',

@@ -56,6 +56,10 @@ list holds only messages.
 - Turnstile for every sender (owner decision D1, option B), action
   `feedback`, token in the `x-captcha-response` header so it is checked
   before the body is read. Previews skip it inside `verifyTurnstileToken`.
+  The widget renders when the form mounts (like the sign-in forms), so
+  Turnstile loads on every Help page view and dialog open by a signed-in
+  user, before any send; the Cookie Policy says exactly that. Rendering it
+  only on submit would add a visible wait to every send.
 - Body: Content-Length required (411), at most five screenshots of 3 MB plus
   64 KiB (413). Message up to 4000 characters, name up to 80.
 - At most 30 owner emails an hour over all accounts
@@ -209,6 +213,9 @@ Refusals fold `why` and `fix` into the message (`readable`), because an MCP
 client prints only the message. In chats the approval shows the exact text
 under "Text to send", and the tool is never offered in a send that holds
 Google data (`GOOGLE_SPREADING_BESIDKA_TOOLS`, with its own refusal line).
+While the `feedback` flag is off for a user, chats do not offer the tool at
+all and the Labs permission list does not show it (`feature: 'feedback'` on
+the definition, `docs/besidka-tools.md`, "Feature-gated tools").
 The handler logs `has_rating`, `has_message` and `message_length` only.
 
 ## Still open
