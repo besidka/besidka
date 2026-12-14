@@ -72,7 +72,7 @@
       </div>
 
       <div class="grid gap-3 lg:grid-cols-2">
-        <div class="bubble rounded-box grid gap-2 p-4">
+        <div class="bubble rounded-box grid content-start gap-2 p-4">
           <h2 class="text-sm font-medium">
             Ratings by stars
           </h2>

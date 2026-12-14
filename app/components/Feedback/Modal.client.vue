@@ -173,9 +173,12 @@ async function onFilesDropped(files: File[]) {
 }
 
 onMounted(async () => {
-  returnFocusTarget = document.activeElement instanceof HTMLElement
+  const activeElement = document.activeElement instanceof HTMLElement
+    && document.activeElement !== document.body
     ? document.activeElement
     : null
+
+  returnFocusTarget = takeFeedbackModalReturnFocus() ?? activeElement
 
   await nextTick()
   modal.value?.showModal()
