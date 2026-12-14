@@ -112,6 +112,10 @@ describe('Settings VoiceInput', () => {
       .attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-testid="voice-input-settings-add-key"]')
       .attributes('href')).toBe('/profile/keys')
+    expect(wrapper.get('[data-testid="voice-input-settings-language"]')
+      .attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="voice-input-settings-hold-space"]')
+      .attributes('disabled')).toBeDefined()
   })
 
   it('shows no key hint before the keys load', async () => {

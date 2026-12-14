@@ -62,6 +62,7 @@
             :class="{
               'bg-accent/15': selectedModelId === entry.model.id,
               'hover:bg-base-content/5': selectedModelId !== entry.model.id
+                && !isDisabled(entry)
             }"
           >
             <component

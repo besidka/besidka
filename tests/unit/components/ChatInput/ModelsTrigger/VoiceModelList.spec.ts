@@ -83,6 +83,8 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
     expect(row.element.closest('li')?.getAttribute('aria-disabled'))
       .toBe('true')
     expect(row.text()).toContain('Key required')
+    expect(row.element.parentElement?.className)
+      .not.toContain('hover:bg-base-content/5')
 
     await row.trigger('click')
     await flushPromises()

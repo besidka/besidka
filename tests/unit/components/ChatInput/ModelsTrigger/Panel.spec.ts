@@ -32,6 +32,14 @@ mockNuxtImport('useGatewayCatalog', () => mocks.useGatewayCatalog)
 
 const keyedProviderIds = shallowRef<string[]>([])
 
+mockNuxtImport('useFeature', () => {
+  return () => computed(() => ({
+    enabled: true,
+    active: true,
+    variant: null,
+  }))
+})
+
 const baseModel = {
   description: 'A model',
   contextLength: 32_768,
@@ -88,6 +96,7 @@ function mountPanel(props: Partial<{
   recommendedModelIds: string[]
   recommendedFilter: boolean
   layout: 'popover' | 'sheet'
+  voiceInput: boolean
 }> = {}) {
   return mountSuspended(Panel, {
     attachTo: document.body,
@@ -528,6 +537,23 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
         wrapper.unmount()
       })
     })
+  })
+
+  it('shows the Voice chip only with an OpenAI or Google key', async () => {
+    keyedProviderIds.value = ['anthropic']
+
+    const keyless = await mountPanel({ voiceInput: true })
+
+    expect(keyless.find('[data-testid="models-picker-voice-chip"]').exists())
+      .toBe(false)
+
+    keyless.unmount()
+    keyedProviderIds.value = ['google']
+
+    const keyed = await mountPanel({ voiceInput: true })
+
+    expect(keyed.find('[data-testid="models-picker-voice-chip"]').exists())
+      .toBe(true)
   })
 
   it('emits close with focus restore on Escape', async () => {
