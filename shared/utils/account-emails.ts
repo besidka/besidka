@@ -4,6 +4,7 @@ export type AccountEmailCategory
     | 'security-notice'
     | 'legal-notice'
     | 'content-report'
+    | 'feedback'
 
 export interface AccountEmail {
   id: string
@@ -51,6 +52,11 @@ const CATEGORY_PRESENTATION: Record<
   },
   'content-report': {
     label: 'Reports about shared content:',
+    lead: '',
+    conjunction: 'and',
+  },
+  'feedback': {
+    label: 'Feedback:',
     lead: '',
     conjunction: 'and',
   },
@@ -154,6 +160,17 @@ export const ACCOUNT_EMAILS = [
     category: 'content-report',
     policyText: 'a statement of reasons when I remove or restrict an '
       + 'artifact you shared',
+  },
+  {
+    id: 'feedback-receipt',
+    category: 'feedback',
+    policyText: 'a receipt with the text of each feedback you send (also '
+      + 'when a connected app or a chat sends it for you)',
+  },
+  {
+    id: 'feedback-reply',
+    category: 'feedback',
+    policyText: 'my reply to your feedback, if I write one',
   },
 ] as const satisfies readonly AccountEmail[]
 

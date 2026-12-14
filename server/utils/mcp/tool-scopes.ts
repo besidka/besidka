@@ -70,6 +70,7 @@ export const MCP_PRIVATE_TOOL_SCOPES = {
   import_skill: 'skills:write',
   delete_skills: 'skills:write',
   set_project_skills: 'skills:write',
+  send_feedback: 'feedback:write',
   list_feature_flags: 'admin:features',
   list_feature_access: 'admin:features',
   set_feature_access: 'admin:features',

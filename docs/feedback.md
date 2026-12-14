@@ -2,8 +2,8 @@
 
 Signed-in users send feedback and a 1 to 5 star rating to the owner
 (BES-603, plan in the project files under `bes-603/`). This page describes
-what is built. The legal text, the `send_feedback` MCP and chat tool, and
-the release of the flag come in a later PR (see "Not in this PR").
+what is built. The release of the flag waits for the owner (see "Still
+open").
 
 ## Where it opens
 
@@ -56,6 +56,10 @@ list holds only messages.
 - Turnstile for every sender (owner decision D1, option B), action
   `feedback`, token in the `x-captcha-response` header so it is checked
   before the body is read. Previews skip it inside `verifyTurnstileToken`.
+  The widget renders when the form mounts (like the sign-in forms), so
+  Turnstile loads on every Help page view and dialog open by a signed-in
+  user, before any send; the Cookie Policy says exactly that. Rendering it
+  only on submit would add a visible wait to every send.
 - Body: Content-Length required (411), at most five screenshots of 3 MB plus
   64 KiB (413). Message up to 4000 characters, name up to 80.
 - At most 30 owner emails an hour over all accounts
@@ -184,16 +188,42 @@ Public ids are hashids with the `fb_` prefix (`server/utils/feedback/ids.ts`).
 
 ## Flag
 
-`feedback` is an internal flag (`internalFeature`): admins and granted
-testers only. The route and every entry answer 404 or hide while it is off
-for the user. The retention sweep runs regardless of the flag.
+`feedback` is a released flag (`releasedFeature`, 2026-12-14): on for every
+signed-in account through the registry default, not the rollout gate. The
+kill switch, a disabled rule row or a deny grant still turn it off, and the
+route and every entry then answer 404 or hide. The retention sweep runs
+regardless of the flag.
 
-## Not in this PR
+The owner released it at once with the notice `2026-12-feedback` (banner
+only, no email approval in `/admin/legal`): published 2026-12-14T21:00Z,
+effective 2027-01-17, `alreadyAvailable: true`. The Privacy Policy and Cookie
+Policy text ships in the same deploy as the release.
 
-- The `send_feedback` MCP tool and Besidka chat tool, its scope and the MCP
-  version bump. The tool list is static, so it ships right before the
-  release (plan 7.5).
-- The Privacy Policy and Cookie Policy text, the account email registry
-  entries, the Art. 30 and DPIA rows. A legal notice, if any, is the owner's
-  decision alone (`CLAUDE.md`, legal notices).
-- Moving `feedback` to a released flag.
+## The `send_feedback` tool
+
+One definition (`server/utils/besidka-tools/tools/send-feedback.ts`) serves
+MCP clients (scope `feedback:write`, MCP 6.0.0) and chats (Besidka tools,
+ask every time). `sendFeedbackFromTool` (`server/utils/feedback/tool.ts`)
+checks the flag (404 `feature_unavailable` while it is off for the user,
+kept out of the toolkit's `enabled` guard so an anonymous `tools/list` still
+shows the tool), then calls `submitFeedback` with:
+
+- the channel `chat-tool` for the Besidka chat client id, else `mcp` with the
+  app's client id and name (the admin and the emails show "Claude Desktop
+  (MCP)", or "Connected app (MCP)" when the client has no name);
+- the account name, never a name from the model;
+- text and stars only, never a file (a remote client cannot send real bytes
+  in a useful size, and a `fileId` input would let a model move the user's
+  files to the owner).
+
+Refusals fold `why` and `fix` into the message (`readable`), because an MCP
+client prints only the message. In chats the approval shows the exact text
+under "Text to send", and the tool is never offered in a send that holds
+Google data (`GOOGLE_SPREADING_BESIDKA_TOOLS`, with its own refusal line).
+While the `feedback` flag is off for a user, chats do not offer the tool at
+all and the Labs permission list does not show it (`feature: 'feedback'` on
+the definition, `docs/besidka-tools.md`, "Feature-gated tools").
+The handler logs `has_rating`, `has_message` and `message_length` only.
+
+## Still open
+

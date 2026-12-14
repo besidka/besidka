@@ -292,6 +292,23 @@ export const LEGAL_NOTICES = [
       + 'people near you, so record only your own message.',
     ],
   },
+  {
+    id: '2026-12-feedback',
+    documents: ['privacy-policy'],
+    publishedAt: '2026-12-14T21:00:00Z',
+    sendFrom: '2026-12-14T21:00:00Z',
+    effectiveAt: '2027-01-17',
+    alreadyAvailable: true,
+    summary: [
+      'Feedback and ratings. You can now rate Besidka from 1 to 5 stars and '
+      + 'send feedback with screenshots from the Help page, the app menu, a '
+      + 'chat or a connected AI app.',
+      'I keep what you send and a history of your rating changes. '
+      + 'Screenshots are deleted 90 days after the matter is closed.',
+      'The feedback form runs Cloudflare\'s Turnstile bot check. Details are '
+      + 'in the Privacy Policy.',
+    ],
+  },
 ] as const satisfies readonly LegalNotice[]
 
 export function parseNoticeInstant(value: string): number {

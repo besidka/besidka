@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import type { McpResourceScope } from '#shared/utils/mcp-oauth-scopes'
 import type { BesidkaToolPermissionTier } from '#shared/utils/besidka-tool-permissions'
+import type { FeatureKey } from '#shared/utils/features/registry'
 import type { ToolAccess } from '#shared/utils/tool-approval-policy'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { GoogleContentAccess } from '~~/server/utils/google/data-guard'
@@ -45,6 +46,12 @@ export interface BesidkaToolDefinition {
   annotations: BesidkaToolAnnotations
   access: BesidkaToolAccess
   chat: BesidkaToolChatExposure
+  /**
+   * A feature flag the tool belongs to. While it is off for a user, chats,
+   * the tool permission list and approvals treat the tool as absent
+   * (Blocked); MCP keeps it in `tools/list` and the handler refuses.
+   */
+  feature?: FeatureKey
   summarize?: (input: never) => string
   handler: (input: never, context: BesidkaToolContext) => Promise<unknown>
 }

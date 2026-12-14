@@ -63,6 +63,7 @@ const EXPECTED_EXPOSURE = {
     'rename_skill',
     'revoke_artifact_shares',
     'revoke_chat_shares',
+    'send_feedback',
     'set_profile_photo',
     'share_artifact',
     'update_project_instructions',

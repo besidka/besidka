@@ -9,6 +9,7 @@ import {
 import type { AccountEmailId } from '#shared/utils/account-emails'
 import * as securityEmails from '~~/server/utils/account/security-emails'
 import * as legalNoticeSender from '~~/server/utils/legal/notice-sender'
+import * as feedbackEmails from '~~/server/utils/feedback/emails'
 
 const SECURITY_NOTICE_ID_BY_SENDER: Record<string, AccountEmailId> = {
   sendPasswordChangedEmail: 'password-changed',
@@ -26,6 +27,13 @@ const SECURITY_NOTICE_ID_BY_SENDER: Record<string, AccountEmailId> = {
 const LEGAL_NOTICE_ID_BY_SENDER: Record<string, AccountEmailId> = {
   sendLegalNoticeEmail: 'legal-change-notice',
 }
+
+const FEEDBACK_ID_BY_BUILDER: Record<string, AccountEmailId> = {
+  buildFeedbackReceiptEmail: 'feedback-receipt',
+  buildFeedbackReplyEmail: 'feedback-reply',
+}
+
+const FEEDBACK_OWNER_ONLY_BUILDERS = ['buildFeedbackOwnerEmail']
 
 const NEW_EMAIL_HINT = 'add an entry to shared/utils/account-emails.ts'
 
@@ -103,6 +111,22 @@ describe('account email registry stays in step with the senders', () => {
     )
   })
 
+  it('maps every user feedback email to a registry entry', () => {
+    const builders = Object.keys(feedbackEmails)
+      .filter((name) => {
+        return /^build\w+Email$/.test(name)
+          && !FEEDBACK_OWNER_ONLY_BUILDERS.includes(name)
+      })
+      .sort()
+
+    expect(builders, NEW_EMAIL_HINT).toEqual(
+      Object.keys(FEEDBACK_ID_BY_BUILDER).sort(),
+    )
+    expect(listIdsOfCategory('feedback'), NEW_EMAIL_HINT).toEqual(
+      Object.values(FEEDBACK_ID_BY_BUILDER).sort(),
+    )
+  })
+
   it('uses unique ids', () => {
     const ids = ACCOUNT_EMAILS.map((email) => {
       return email.id
@@ -113,7 +137,7 @@ describe('account email registry stays in step with the senders', () => {
 })
 
 describe('buildAccountEmailListItems', () => {
-  it('produces exactly the five items the policy publishes', () => {
+  it('produces exactly the six items the policy publishes', () => {
     expect(buildAccountEmailListItems().map((item) => {
       return item.text
     })).toEqual([
@@ -139,6 +163,9 @@ describe('buildAccountEmailListItems', () => {
       'Reports about shared content: a receipt for a report you send about '
       + 'a shared artifact, the decision on that report and a statement of '
       + 'reasons when I remove or restrict an artifact you shared.',
+      'Feedback: a receipt with the text of each feedback you send (also '
+      + 'when a connected app or a chat sends it for you) and my reply to '
+      + 'your feedback, if I write one.',
     ])
   })
 
@@ -170,6 +197,7 @@ describe('buildAccountEmailListItems', () => {
       expect.stringMatching(
         /^5\. \*\*Reports about shared content:\*\* a receipt /,
       ),
+      expect.stringMatching(/^6\. \*\*Feedback:\*\* a receipt with /),
     ])
   })
 })

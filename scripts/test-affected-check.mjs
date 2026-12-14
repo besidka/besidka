@@ -666,6 +666,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/besidka-tool-permissions.spec.ts',
     'tests/unit/utils/features/besidka-tools-registry.spec.ts',
     'tests/unit/server/utils/besidka-tools/permissions.spec.ts',
+    'tests/unit/server/utils/besidka-tools/feature-gate.spec.ts',
     'tests/integration/api/besidka-tools-permissions.spec.ts',
     'tests/unit/server/utils/tool-approval/continuation.spec.ts',
     'tests/unit/components/Profile/BesidkaTools/Permissions.spec.ts',
@@ -3231,7 +3232,6 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/voice-input/upload-queue.spec.ts',
     'tests/unit/composables/composer-voice-input.spec.ts',
     'tests/unit/composables/voice-input.spec.ts',
-    'tests/unit/composables/voice-input-keys.spec.ts',
     'tests/unit/components/ChatInput/VoiceInput/Notice.spec.ts',
     'tests/unit/components/ChatInput/VoiceInput/MiniButton.spec.ts',
     'tests/unit/components/ChatInput/VoiceInput/RecordingBar.spec.ts',
@@ -3881,7 +3881,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(besidka-tool-permissions|tool-approval-policy)\.ts|shared\/utils\/features\/registry\.ts|server\/utils\/besidka-tools\/(permissions|route|registry|types)\.ts|server\/utils\/tool-approval\/continuation\.ts|server\/api\/v1\/besidka-tools\/.*\.ts|app\/(composables|utils)\/besidka-tool-permissions\.ts|app\/components\/Profile\/BesidkaTools\/.*\.vue|app\/components\/Search\/Modal\.client\.vue|app\/pages\/profile\/labs\.vue|app\/utils\/labs\.ts|tests\/setup\/helpers\/(memory-extraction-db|connectors-oauth|skills-route)\.ts)$/,
+        /^(shared\/utils\/(besidka-tool-permissions|tool-approval-policy)\.ts|shared\/utils\/features\/registry\.ts|server\/utils\/besidka-tools\/(permissions|route|registry|types|feature-gate)\.ts|server\/utils\/features\/evaluate\.ts|server\/utils\/tool-approval\/continuation\.ts|server\/api\/v1\/besidka-tools\/.*\.ts|app\/(composables|utils)\/besidka-tool-permissions\.ts|app\/components\/Profile\/BesidkaTools\/.*\.vue|app\/components\/Search\/Modal\.client\.vue|app\/pages\/profile\/labs\.vue|app\/utils\/labs\.ts|tests\/setup\/helpers\/(memory-extraction-db|connectors-oauth|skills-route)\.ts)$/,
       tests: besidkaToolPermissionsTests,
     },
     {
@@ -6312,6 +6312,16 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/utils/account/purge-user-data.spec.ts',
         'tests/unit/server/utils/files/derived-keys-delete-sites.spec.ts',
         'tests/integration/api/admin-features.spec.ts',
+        'tests/unit/server/utils/feedback/tool.spec.ts',
+        'tests/unit/server/mcp/tools/send-feedback.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(server\/utils\/besidka-tools\/tools\/send-feedback|server\/mcp\/tools\/send-feedback|server\/utils\/feedback\/tool)\.ts$/,
+      tests: [
+        'tests/unit/server/mcp/tools/send-feedback.spec.ts',
+        'tests/unit/server/utils/feedback/tool.spec.ts',
+        'tests/integration/api/chats-besidka-tools.spec.ts',
       ],
     },
     {
@@ -6431,18 +6441,6 @@ export function getAffectedTests(changedFiles) {
         ...voiceInputClientTests,
         'tests/unit/components/ChatInput.spec.ts',
         ...SPACER_SUITES,
-      ],
-    },
-    {
-      pattern: /^app\/composables\/voice-input-keys\.ts$/,
-      tests: [
-        'tests/unit/composables/voice-input-keys.spec.ts',
-        'tests/unit/composables/voice-input.spec.ts',
-        'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
-        'tests/unit/components/ChatInput/ModelsTrigger/Panel.spec.ts',
-        'tests/unit/components/Settings/VoiceInput.spec.ts',
-        'tests/unit/components/QuickSettings/Modal.spec.ts',
-        'tests/unit/components/ChatInput.spec.ts',
       ],
     },
     {
