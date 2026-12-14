@@ -6290,6 +6290,16 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/utils/account/purge-user-data.spec.ts',
         'tests/unit/server/utils/files/derived-keys-delete-sites.spec.ts',
         'tests/integration/api/admin-features.spec.ts',
+        'tests/unit/server/utils/feedback/tool.spec.ts',
+        'tests/unit/server/mcp/tools/send-feedback.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(server\/utils\/besidka-tools\/tools\/send-feedback|server\/mcp\/tools\/send-feedback|server\/utils\/feedback\/tool)\.ts$/,
+      tests: [
+        'tests/unit/server/mcp/tools/send-feedback.spec.ts',
+        'tests/unit/server/utils/feedback/tool.spec.ts',
+        'tests/integration/api/chats-besidka-tools.spec.ts',
       ],
     },
     {

@@ -26,6 +26,7 @@ export const MCP_WRITE_SCOPES = [
   'artifacts:share',
   'connectors:write',
   'skills:write',
+  'feedback:write',
   'data:delete',
   'admin:features',
 ] as const

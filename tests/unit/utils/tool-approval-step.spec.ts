@@ -637,6 +637,11 @@ describe('getApprovalPreviewLabel', () => {
     expect(getApprovalPreviewLabel('request_run_code')).toBe('What it costs')
   })
 
+  it('labels the feedback preview as the text to send', () => {
+    expect(getApprovalPreviewLabel('besidka__send_feedback'))
+      .toBe('Text to send')
+  })
+
   it('keeps the save label for other tools', () => {
     expect(getApprovalPreviewLabel('besidka__save_memory'))
       .toBe('Text to save')

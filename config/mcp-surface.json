@@ -2168,6 +2168,38 @@
     },
     {
       "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Send feedback and an optional 1 to 5 star rating to the person who runs Besidka, in the user's name. Pass message, rating or both; a rating of 1 or 2 stars needs a message. Text only, no files. The user gets a receipt email with the text. At most one a minute and ten a day. Requires signing in (feedback:write).",
+      "inputSchema": {
+        "properties": {
+          "message": {
+            "description": "What the user wants to tell the person who runs Besidka, in the user's words, up to 4000 characters. Required with a rating of 1 or 2 stars",
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rating": {
+            "description": "The user's rating of Besidka, 1 to 5 stars. Only when the user gave one",
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "send_feedback",
+      "public": false,
+      "requiredScopes": [
+        "feedback:write"
+      ],
+      "title": "Send feedback to Besidka"
+    },
+    {
+      "annotations": {
         "destructiveHint": true,
         "idempotentHint": true,
         "openWorldHint": false,

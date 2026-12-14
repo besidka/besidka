@@ -616,7 +616,7 @@ describe('Besidka tools in the chat send', () => {
       'update_project_instructions', 'add_project_note', 'add_project_text',
       'update_settings', 'list_skills', 'get_skill', 'create_skill',
       'update_skill', 'rename_skill', 'import_skill', 'delete_skills',
-      'set_profile_photo', 'delete_profile_photo',
+      'set_profile_photo', 'delete_profile_photo', 'send_feedback',
     ].map(name => [name, mode] as const)
   }
 
