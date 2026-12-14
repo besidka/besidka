@@ -189,8 +189,8 @@ comparison:
         - Yes, on your OpenAI or Google key
         - yes
         - yes
-        - Yes, in the mobile app
-        - Yes, in the mobile app
+        - yes
+        - yes
         - yes
         - Not listed by T3
     - label: Deep research
@@ -383,8 +383,12 @@ comparison:
       url: https://support.google.com/gemini/answer/17209137
     - label: Gemini connected apps
       url: https://support.google.com/gemini/answer/15229592
-    - label: Gemini app voice input
+    - label: Gemini app voice input (mobile)
       url: https://support.google.com/gemini/answer/14554984
+    - label: Gemini mic in the prompt field (web)
+      url: https://support.google.com/gemini/answer/15984485?co=GENIE.Platform%3DDesktop
+    - label: Gemini app on Mac (speak to any window)
+      url: https://support.google.com/gemini/answer/17011627
     - label: Claude pricing
       url: https://claude.com/pricing
     - label: Claude Pro plan
@@ -440,7 +444,7 @@ faqs:
   - question: Can I dictate messages instead of typing?
     answer: Yes. When the message box is empty, the Send button turns into a microphone. Press it and talk, and your words appear in the box phrase by phrase while you speak. Nothing is sent until you press Send, so you can fix a word first. On a computer you can also hold Space in the message box to talk. Voice input detects your language on its own and runs on your own key, OpenAI's GPT Transcribe at $0.0045 a minute or Google's Gemini Transcribe 1 at about $0.0032 a minute, and its cost is added to the message it went into.
   - question: Does Besidka keep my voice recordings?
-    answer: No. Each phrase goes to the provider whose key you use, OpenAI or Google, to be turned into text, and Besidka keeps only the text. The audio is never saved, neither on Besidka's servers nor in your browser, and silence between phrases is never sent. You can turn voice input off in Labs.
+    answer: No. Each phrase goes to the provider whose key you use, OpenAI or Google, to be turned into text. Besidka keeps the text and, with the message, a usage record of how many seconds you spoke and the estimated cost. The audio is never saved, neither on Besidka's servers nor in your browser, and silence between phrases is never sent. You can turn voice input off in Labs.
   - question: What are artifacts?
     answer: Artifacts are interactive pages and small apps that a model builds in a chat, such as a quiz, a chart, a calculator or a diagram. One opens in a side panel next to the chat, with a Preview tab and a Code tab, and every change is kept as a version. It runs in a sandbox that is separate from Besidka.
   - question: Can a model run code?
