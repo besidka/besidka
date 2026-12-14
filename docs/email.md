@@ -67,6 +67,7 @@ exactly like the `DB`, `KV`, and `DATA_BUCKET` bindings.
 | `app/emails/**` | The three Vue SFC templates (`ActionEmail.vue`, `NoticeEmail.vue`, `LegalNoticeEmail.vue`) plus shared layout pieces (`components/EmailLayout.vue`, `EmailHeader.vue`, `EmailFooter.vue`, `theme.ts`) |
 | `server/utils/auth.ts` | Better Auth `sendResetPassword` / `sendVerificationEmail` / `sendChangeEmailConfirmation` / `sendDeleteAccountVerification` callers, all via `sendTemplateEmail()` with `ActionEmail` |
 | `server/utils/account/security-emails.ts` | The security-notice senders, all via `sendTemplateEmail()`: `NoticeEmail` for the plain notices, `ActionEmail` for the connected-app notice (it carries a "Review connected apps" link) |
+| `server/utils/feedback/emails.ts`, `app/emails/FeedbackEmail.vue` | Feedback emails (BES-603, `docs/feedback.md`): the owner notice to `NUXT_PUBLIC_SUPPORT_EMAIL`, the receipt to the user with Reply-To support, and the owner's reply from the `support` sender (falls back to `noreply` with Reply-To support when the binding refuses it). Renders `FeedbackEmail` and sends its own plain-text part through `sendRenderedEmail()` |
 | `server/utils/artifacts/report-emails.ts` | Artifact report and takedown emails (A-7, `docs/artifacts/shares.md`): the privacy-mailbox notice, the receipt and decision to the reporter, and the statement of reasons to the owner. Renders `NoticeEmail` for HTML, sends its own plain-text part through `sendRenderedEmail()`, and sets `replyTo` to the privacy mailbox (`useEmail().send()` and `sendRenderedEmail()` accept `replyTo`, passed to the binding only when set) |
 | `wrangler.jsonc` | `send_email` binding + `NUXT_EMAIL_SENDER_*` vars (preview + production) |
 | `nuxt.config.ts` / `index.d.ts` | `emailNoopEnabled`, `emailSenderNoreply`, `emailSenderPersonalized` runtime config; the `nuxtEmailRenderer` module options block and the `forceInlineVueI18nForEmailRenderer` local module (see [Templates](#templates)) |
@@ -399,7 +400,9 @@ selected (the cap or a stop ended the window first); count them with the
 ### Binding (`wrangler.jsonc`)
 
 Present in **both** the top-level (preview) env and `env.production`, restricted
-to the two known senders:
+to the three known senders (`support@` since BES-603, for feedback replies;
+`useEmail().send({ from: 'support' })` reads it from
+`NUXT_PUBLIC_SUPPORT_EMAIL`):
 
 ```jsonc
 "send_email": [
@@ -407,7 +410,8 @@ to the two known senders:
     "name": "EMAIL",
     "allowed_sender_addresses": [
       "noreply@besidka.com",
-      "serhii@besidka.com"
+      "serhii@besidka.com",
+      "support@besidka.com"
     ]
   }
 ]

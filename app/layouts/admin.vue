@@ -85,6 +85,12 @@ const tabs = [
     icon: 'lucide:flag-triangle-right',
   },
   {
+    id: 'feedback',
+    to: '/admin/feedback',
+    label: 'Feedback',
+    icon: 'lucide:message-square-heart',
+  },
+  {
     id: 'auto-search',
     to: '/admin/auto-web-search',
     label: 'Search',

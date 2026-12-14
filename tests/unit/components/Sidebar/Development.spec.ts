@@ -12,7 +12,22 @@ const mocks = vi.hoisted(() => ({
   sidebarPinned: false,
   setSidebarPinned: vi.fn(),
   expandCookieSettings: vi.fn(),
+  loggedIn: true,
+  feedbackEnabled: false,
+  openFeedback: vi.fn(),
 }))
+
+mockNuxtImport('useAuth', () => {
+  return () => ({ loggedIn: ref(mocks.loggedIn) })
+})
+
+mockNuxtImport('useFeature', () => {
+  return () => ref({ enabled: mocks.feedbackEnabled })
+})
+
+mockNuxtImport('useFeedbackModal', () => {
+  return () => ({ open: mocks.openFeedback })
+})
 
 mockNuxtImport('useLayout', () => {
   return () => ref(mocks.layout)
@@ -73,6 +88,9 @@ describe('Sidebar/Development more menu', () => {
     mocks.sidebarPinned = false
     mocks.setSidebarPinned.mockReset()
     mocks.expandCookieSettings.mockReset()
+    mocks.loggedIn = true
+    mocks.feedbackEnabled = false
+    mocks.openFeedback.mockReset()
   })
 
   it('renders the more trigger', async () => {
@@ -152,4 +170,35 @@ describe('Sidebar/Development more menu', () => {
 
     expect(wrapper.find(COOKIES).exists()).toBe(false)
   })
+
+  it('ends with Send feedback when the flag is on', async () => {
+    mocks.feedbackEnabled = true
+
+    const wrapper = await mountDevelopment()
+    const feedback = wrapper.get('[data-testid="sidebar-feedback"]')
+
+    expect(feedback.attributes('aria-label')).toBe('Send feedback')
+
+    await feedback.trigger('click')
+
+    expect(mocks.openFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'sidebar' }),
+    )
+  })
+
+  it('hides Send feedback while the flag is closed or signed out',
+    async () => {
+      const closed = await mountDevelopment()
+
+      expect(closed.find('[data-testid="sidebar-feedback"]').exists())
+        .toBe(false)
+
+      mocks.feedbackEnabled = true
+      mocks.loggedIn = false
+
+      const guest = await mountDevelopment()
+
+      expect(guest.find('[data-testid="sidebar-feedback"]').exists())
+        .toBe(false)
+    })
 })

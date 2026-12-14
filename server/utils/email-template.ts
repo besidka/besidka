@@ -1,4 +1,8 @@
-type EmailTemplateName = 'ActionEmail' | 'NoticeEmail' | 'LegalNoticeEmail'
+type EmailTemplateName
+  = | 'ActionEmail'
+    | 'NoticeEmail'
+    | 'LegalNoticeEmail'
+    | 'FeedbackEmail'
 
 interface RenderTemplateEmailOptions {
   template: EmailTemplateName
@@ -13,14 +17,14 @@ export interface RenderedEmail {
 interface SendRenderedEmailOptions extends RenderedEmail {
   to: string
   subject: string
-  from?: 'noreply' | 'personalized'
+  from?: 'noreply' | 'personalized' | 'support'
   replyTo?: string
 }
 
 interface SendTemplateEmailOptions extends RenderTemplateEmailOptions {
   to: string
   subject: string
-  from?: 'noreply' | 'personalized'
+  from?: 'noreply' | 'personalized' | 'support'
 }
 
 /**

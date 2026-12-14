@@ -90,4 +90,52 @@ describe('ChatInput/Files/DropZone', () => {
 
     wrapper.unmount()
   })
+  it('ignores a drag while another dialog is open', async () => {
+    const dialog = document.createElement('dialog')
+
+    dialog.setAttribute('open', '')
+    document.body.appendChild(dialog)
+
+    const wrapper = await mountSuspended(DropZone, {
+      props: { teleport: false },
+      attachTo: document.body,
+    })
+
+    dragFilesOverWindow()
+    await nextTick()
+
+    expect(
+      wrapper.get('[data-testid="drop-zone-overlay"]').classes(),
+    ).toContain('hidden')
+
+    dialog.remove()
+    dragFilesOverWindow()
+    await nextTick()
+
+    expect(
+      wrapper.get('[data-testid="drop-zone-overlay"]').classes(),
+    ).not.toContain('hidden')
+
+    wrapper.unmount()
+  })
+
+  it('still reacts inside the open dialog that holds it', async () => {
+    const Host = defineComponent({
+      render() {
+        return h('dialog', { 'open': true, 'data-testid': 'host' }, [
+          h(DropZone, { teleport: false }),
+        ])
+      },
+    })
+    const wrapper = await mountSuspended(Host, { attachTo: document.body })
+
+    dragFilesOverWindow()
+    await nextTick()
+
+    expect(
+      wrapper.get('[data-testid="drop-zone-overlay"]').classes(),
+    ).not.toContain('hidden')
+
+    wrapper.unmount()
+  })
 })

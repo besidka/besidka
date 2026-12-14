@@ -65,6 +65,7 @@ const mocks = vi.hoisted(() => ({
   purgeUserConnectors: vi.fn(),
   purgeUserToolApprovals: vi.fn(),
   purgeUserGoogleConnections: vi.fn(),
+  purgeUserFeedback: vi.fn(),
   artifactBlobStore: { delete: vi.fn() },
 }))
 
@@ -86,6 +87,10 @@ vi.mock('~~/server/utils/connectors/cleanup', () => ({
 
 vi.mock('~~/server/utils/tool-approval/cleanup', () => ({
   purgeUserToolApprovals: mocks.purgeUserToolApprovals,
+}))
+
+vi.mock('~~/server/utils/feedback/cleanup', () => ({
+  purgeUserFeedback: mocks.purgeUserFeedback,
 }))
 
 vi.mock('~~/server/utils/account/purge-google-connections', () => ({
@@ -197,6 +202,7 @@ describe('purgeUserData', () => {
     mocks.purgeUserSkills.mockResolvedValue(skillPurgeCounts)
     mocks.purgeUserConnectors.mockResolvedValue(connectorPurgeCounts)
     mocks.purgeUserToolApprovals.mockResolvedValue(toolApprovalPurgeCounts)
+    mocks.purgeUserFeedback.mockResolvedValue({ rows: 2, images: 3 })
     mocks.purgeUserGoogleConnections.mockResolvedValue(
       googleConnectionPurgeCounts,
     )
@@ -610,6 +616,40 @@ describe('purgeUserData', () => {
     expect(kv.delete).not.toHaveBeenCalled()
     expect(logger.set).toHaveBeenCalledWith(expect.objectContaining({
       accountPurge: { phase: 'tool-approvals-delete', userId: 18 },
+    }))
+  })
+
+  it('purges the feedback rows and ratings with the same db', async () => {
+    const db = createDb([])
+    const storage = createStorage()
+    const logger = { set: vi.fn() }
+
+    stubBindings(db, storage)
+
+    const { purgeUserData } = await importPurgeUserData()
+
+    await purgeUserData({ userId: 21, logger })
+
+    expect(mocks.purgeUserFeedback).toHaveBeenCalledWith(db, 21)
+  })
+
+  it('aborts and stays retryable when the feedback purge fails', async () => {
+    const db = createDb([])
+    const storage = createStorage()
+    const kv = createKv()
+    const logger = { set: vi.fn() }
+
+    mocks.purgeUserFeedback.mockRejectedValueOnce(new Error('r2 down'))
+    stubBindings(db, storage, kv)
+
+    const { purgeUserData } = await importPurgeUserData()
+
+    await expect(purgeUserData({ userId: 22, logger })).rejects.toThrow(
+      'r2 down',
+    )
+    expect(kv.delete).not.toHaveBeenCalled()
+    expect(logger.set).toHaveBeenCalledWith(expect.objectContaining({
+      accountPurge: { phase: 'feedback-delete', userId: 22 },
     }))
   })
 

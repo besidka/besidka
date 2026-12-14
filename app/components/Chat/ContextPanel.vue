@@ -187,6 +187,19 @@
             {{ debugInfoCopied ? 'Copied' : 'Copy debug info' }}
           </button>
           <button
+            v-if="data.kind === 'owned' && canSendFeedback"
+            type="button"
+            class="btn btn-sm btn-soft hitslop"
+            data-testid="chat-context-feedback"
+            @click="onSendFeedback"
+          >
+            <Icon
+              name="lucide:message-square-heart"
+              size="16"
+            />
+            Send feedback
+          </button>
+          <button
             v-if="data.kind === 'owned' && isStandalone"
             type="button"
             class="btn btn-sm btn-soft hitslop"
@@ -438,6 +451,8 @@ const { savingSlug: pinSavingSlug, toggleChatPin } = useChatPin()
 const { isChatHoldingGoogleData } = useChatGoogleData()
 
 const { isStandalone } = useStandaloneDisplay()
+const feedbackFeature = useFeature('feedback')
+const feedbackModal = useFeedbackModal()
 const { copied: urlCopied, copyUrl } = useCurrentUrlCopy()
 
 const {
@@ -633,6 +648,14 @@ function onBranch() {
 watch(routeSlug, () => {
   clearDebugInfoFallback()
 })
+
+const canSendFeedback = computed<boolean>(() => {
+  return feedbackFeature.value.enabled
+})
+
+async function onSendFeedback() {
+  await feedbackModal.open({ channel: 'chat-panel' })
+}
 
 async function onCopyDebugInfo() {
   await copyDebugInfo(routeSlug.value)

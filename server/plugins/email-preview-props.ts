@@ -1,3 +1,10 @@
+import {
+  buildFeedbackOwnerEmail,
+  buildFeedbackReceiptEmail,
+  buildFeedbackReplyEmail,
+} from '~~/server/utils/feedback/emails'
+import type { FeedbackEmailContent } from '~~/server/utils/feedback/emails'
+
 const actionEmailVariants = [
   {
     preview: 'Reset your Besidka account password',
@@ -169,10 +176,59 @@ const legalNoticeEmailVariants = [
   },
 ]
 
-const previewVariantsByTemplate: Record<string, unknown[]> = {
+const feedbackPreviewMessage = 'The export button does nothing on Safari. '
+  + 'I click it and no file appears.'
+const feedbackPreviewDate = new Date('2026-12-14T10:30:00.000Z')
+
+function toFeedbackEmailProps(content: FeedbackEmailContent) {
+  return {
+    preview: content.subject,
+    heading: content.heading,
+    paragraphs: content.paragraphs,
+    quoteLabel: content.quoteLabel,
+    quote: content.quote,
+    closing: content.closing,
+    footnote: content.footnote,
+  }
+}
+
+function buildFeedbackEmailVariants() {
+  return [
+    toFeedbackEmailProps(buildFeedbackReceiptEmail({
+      channel: { channel: 'help', clientName: null, model: null },
+      rating: 2,
+      message: feedbackPreviewMessage,
+      imageCount: 1,
+      createdAt: feedbackPreviewDate,
+    })),
+    toFeedbackEmailProps(buildFeedbackOwnerEmail({
+      reference: 'fb_preview',
+      channel: { channel: 'chat-panel', clientName: null, model: null },
+      rating: 2,
+      name: 'Ada',
+      message: feedbackPreviewMessage,
+      imageCount: 1,
+      context: { path: '/chats/:slug()', device: 'desktop', build: 'preview' },
+      createdAt: feedbackPreviewDate,
+      adminUrl: 'https://besidka.com/admin/feedback?id=fb_preview',
+      isPreview: true,
+    })),
+    toFeedbackEmailProps(buildFeedbackReplyEmail({
+      body: 'Thank you. It is fixed in the next release.',
+      message: feedbackPreviewMessage,
+      createdAt: feedbackPreviewDate,
+    })),
+  ]
+}
+
+const previewVariantsByTemplate: Record<
+  string,
+  unknown[] | (() => unknown[])
+> = {
   ActionEmail: actionEmailVariants,
   NoticeEmail: noticeEmailVariants,
   LegalNoticeEmail: legalNoticeEmailVariants,
+  FeedbackEmail: buildFeedbackEmailVariants,
 }
 
 const cursorByTemplate: Record<string, number> = {}
@@ -183,7 +239,8 @@ export default defineNitroPlugin((nitroApp) => {
   }
 
   nitroApp.hooks.hook('nuxt-email-renderer:devtools:resolveProps', (context) => {
-    const variants = previewVariantsByTemplate[context.templateName]
+    const entry = previewVariantsByTemplate[context.templateName]
+    const variants = typeof entry === 'function' ? entry() : entry
 
     if (!variants) {
       return
