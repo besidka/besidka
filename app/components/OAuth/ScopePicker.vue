@@ -46,7 +46,9 @@
         link anyone can open, connectors access lets it add and remove
         connectors (it cannot switch one on), skills access lets it add,
         change and delete skills (what it saves stays switched off until you
-        review it), and Delete your data lets it permanently delete the rest.
+        review it), feedback access lets it send feedback in your name (you
+        get a receipt email), and Delete your data lets it permanently delete
+        the rest.
         Each one is off unless you turn it on.
       </span>
     </p>

@@ -18,6 +18,7 @@ import {
   listChatExposedBesidkaTools,
 } from '~~/server/utils/besidka-tools/registry'
 import type { ChatExposedBesidkaTool } from '~~/server/utils/besidka-tools/registry'
+import { loadUnavailableBesidkaTools } from '~~/server/utils/besidka-tools/feature-gate'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -83,15 +84,10 @@ function effectiveMode(
   return isBesidkaToolModeAllowed(tier, mode) ? mode : BESIDKA_TOOL_DEFAULT_MODE
 }
 
-/**
- * The stored mode of each tool that has a row. A row whose mode is not one
- * of the known values reads as Blocked, never as the default: an unreadable
- * setting must not let a tool run or even be offered.
- */
-export async function loadBesidkaToolPermissionModes(
+async function loadStoredBesidkaToolPermissionModes(
   userId: number,
-  db: DbClient = useDb(),
-): Promise<BesidkaToolPermissionModes> {
+  db: DbClient,
+): Promise<Map<string, ToolPermissionMode>> {
   const rows = await db.select({
     toolName: schema.besidkaToolPermissions.toolName,
     mode: schema.besidkaToolPermissions.mode,
@@ -111,16 +107,43 @@ export async function loadBesidkaToolPermissionModes(
 }
 
 /**
+ * The stored mode of each tool that has a row. A row whose mode is not one
+ * of the known values reads as Blocked, never as the default: an unreadable
+ * setting must not let a tool run or even be offered. A tool whose feature
+ * is off for the user reads as Blocked too, whatever is stored.
+ */
+export async function loadBesidkaToolPermissionModes(
+  userId: number,
+  db: DbClient = useDb(),
+): Promise<BesidkaToolPermissionModes> {
+  const [modes, unavailable] = await Promise.all([
+    loadStoredBesidkaToolPermissionModes(userId, db),
+    loadUnavailableBesidkaTools(userId, db),
+  ])
+
+  for (const toolName of unavailable) {
+    modes.set(toolName, 'blocked')
+  }
+
+  return modes
+}
+
+/**
  * Every tool the model can be given in a chat with the user's mode for it,
- * grouped by tier order and then by title. The default is "ask".
+ * grouped by tier order and then by title. The default is "ask". A tool whose
+ * feature is off for the user is left out.
  */
 export async function listBesidkaToolPermissions(
   userId: number,
   db: DbClient = useDb(),
 ): Promise<BesidkaToolPermissionEntry[]> {
-  const modes = await loadBesidkaToolPermissionModes(userId, db)
+  const [modes, unavailable] = await Promise.all([
+    loadStoredBesidkaToolPermissionModes(userId, db),
+    loadUnavailableBesidkaTools(userId, db),
+  ])
 
   return listChatExposedBesidkaTools()
+    .filter(tool => !unavailable.has(tool.name))
     .map((tool) => {
       return {
         name: tool.name,
@@ -228,7 +251,8 @@ function resolveTargetTools(
  * Stores one mode for a tool or for every tool of a tier, upserting one row
  * per tool in a single batch. The mode must be one the tier allows (every
  * tier takes all three since 2026-11-20). A tool that is
- * unknown, excluded from chats or named with the chat prefix is a 400.
+ * unknown, excluded from chats, off with its feature or named with the chat
+ * prefix is a 400; a group leaves out tools whose feature is off.
  */
 export async function setBesidkaToolPermissions(
   userId: number,
@@ -236,7 +260,15 @@ export async function setBesidkaToolPermissions(
   mode: ToolPermissionMode,
   db: DbClient = useDb(),
 ): Promise<number> {
-  const tools = resolveTargetTools(target)
+  const unavailable = await loadUnavailableBesidkaTools(userId, db)
+
+  if ('tool' in target && unavailable.has(target.tool)) {
+    throw invalidPermission('This tool is not available in chats')
+  }
+
+  const tools = resolveTargetTools(target).filter((tool) => {
+    return !unavailable.has(tool.name)
+  })
   const refused = tools.find((tool) => {
     return !isBesidkaToolModeAllowed(tool.chat.tier, mode)
   })
