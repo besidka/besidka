@@ -51,10 +51,11 @@ async function readProviderKey(
   userId: number,
   route: VoiceInputRouteId,
 ): Promise<string | null> {
+  const provider = getVoiceInputRouteKeyProviderId(route) as KeyProvider
   const row = await useDb().query.keys.findFirst({
     where: {
       userId,
-      provider: getVoiceInputRouteKeyProviderId(route) as KeyProvider,
+      provider,
     },
     columns: {
       apiKey: true,
