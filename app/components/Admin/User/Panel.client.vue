@@ -46,7 +46,10 @@
         class="grid gap-1"
         data-testid="admin-user-header"
       >
-        <p class="font-medium break-all">{{ detail.account.email }}</p>
+        <AdminUserEmail
+          :email="detail.account.email"
+          class="block font-medium"
+        />
         <p class="text-sm text-base-content/70 break-all">
           {{ detail.account.name }}
         </p>

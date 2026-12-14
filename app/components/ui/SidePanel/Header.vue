@@ -1,10 +1,10 @@
 <template>
-  <div class="flex items-center gap-1 min-h-10">
+  <div class="flex items-center gap-2 min-h-10">
     <button
       v-if="canGoBack"
       v-tooltip="'Back'"
       type="button"
-      class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy shrink-0"
+      class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy hitslop shrink-0"
       aria-label="Back"
       data-testid="side-panel-back"
       @click="emit('back')"
@@ -25,7 +25,7 @@
         </h2>
       </slot>
     </div>
-    <div class="flex shrink-0 items-center gap-1">
+    <div class="flex shrink-0 items-center gap-3">
       <slot name="header-actions" />
       <UiButton
         v-if="canResize"
@@ -33,6 +33,7 @@
         circle
         size="sm"
         :icon-only="true"
+        class="hitslop"
         icon-name="lucide:move-horizontal"
         :icon-size="18"
         :title="widthPresetLabel"
@@ -46,6 +47,7 @@
         circle
         size="sm"
         :icon-only="true"
+        class="hitslop"
         :icon-name="isFullWidth ? 'lucide:minimize-2' : 'lucide:maximize-2'"
         :icon-size="18"
         :title="isFullWidth ? 'Collapse panel' : 'Expand panel'"
@@ -58,6 +60,7 @@
         circle
         size="sm"
         :icon-only="true"
+        class="hitslop"
         icon-name="lucide:x"
         :icon-size="18"
         title="Close panel"

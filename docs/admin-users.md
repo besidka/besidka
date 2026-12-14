@@ -37,9 +37,12 @@ when `q` is all digits. SQLite `LIKE` ignores case only for ASCII letters.
 The total is a live `COUNT(*)` over the same filter; there is no count
 cache yet (see Revisit).
 
-Each row shows the number, email, name, sign-up day, plan tier (and
-"unverified" when the email is not verified) and roles. Table from `md`,
-link rows below.
+Each row shows the number, email (with "unverified" next to it when the
+email is not verified), name, sign-up day, plan tier and roles. Table from
+`md`, link rows below. A click anywhere on a table row opens the account;
+the email stays a real link for the keyboard and for opening in a new tab.
+Emails wrap before the `@` (`AdminUserEmail`), never in the middle of a
+word.
 
 ## The user panel
 
@@ -75,7 +78,11 @@ Sections, top to bottom:
   notice emails" switch, the notice emails sent to it (status and day) and
   the notice banners it closed.
 - **History**: the last 10 audit rows about the account
-  (`/api/v1/admin/audit?targetUserId=`).
+  (`/api/v1/admin/audit?targetUserId=`), in words (`describeAdminUserChange`
+  in `app/utils/admin-users.ts`: "Storage plan set" with the plan in one
+  line, "Legal notice emails turned off", "Role tester removed") with the
+  time in UTC. An action it does not know shows its name and its JSON
+  snapshot; the Audit tab keeps the raw snapshots.
 
 Every change refreshes the panel, the history, the list and the roles card.
 

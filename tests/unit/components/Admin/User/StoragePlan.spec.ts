@@ -52,8 +52,12 @@ describe('AdminUserStoragePlan', () => {
 
     expect((wrapper.find('[data-testid="admin-user-storage-mb"]')
       .element as HTMLInputElement).value).toBe('200')
-    expect(wrapper.find('[data-testid="admin-user-storage-retention"]')
-      .attributes('disabled')).toBeDefined()
+    const retention = wrapper.find(
+      '[data-testid="admin-user-storage-retention"]',
+    )
+
+    expect(retention.attributes('disabled')).toBeDefined()
+    expect((retention.element as HTMLInputElement).value).toBe('Never')
 
     await wrapper.find('[data-testid="admin-user-storage-form"]')
       .trigger('submit')

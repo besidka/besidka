@@ -49,7 +49,7 @@
     </div>
     <div class="grid gap-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h4 class="text-xs text-base-content/70">Messages</h4>
+        <h4 class="text-xs text-base-content/70">Message stats</h4>
         <div
           class="tabs tabs-box tabs-sm flex-nowrap"
           role="tablist"

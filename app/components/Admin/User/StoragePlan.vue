@@ -191,6 +191,16 @@
       <label class="grid gap-1">
         <span class="text-sm font-medium">File retention (days)</span>
         <input
+          v-if="form.tier === 'vip'"
+          type="text"
+          value="Never"
+          class="input w-full"
+          disabled
+          aria-describedby="admin-storage-retention-hint"
+          data-testid="admin-user-storage-retention"
+        >
+        <input
+          v-else
           v-model.number="form.fileRetentionDays"
           type="number"
           inputmode="numeric"
@@ -199,7 +209,6 @@
           step="1"
           class="input w-full"
           :class="{ 'input-error': errors.fileRetentionDays }"
-          :disabled="form.tier === 'vip'"
           :aria-invalid="Boolean(errors.fileRetentionDays)"
           aria-describedby="admin-storage-retention-hint"
           data-testid="admin-user-storage-retention"
@@ -380,6 +389,10 @@ const transformsText = computed<string>(() => {
 
   if (limit === null) {
     return `${used} used, no limit`
+  }
+
+  if (limit === 0) {
+    return used ? `${used} used, none included` : 'None included'
   }
 
   return `${used} of ${limit} used`

@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { STORAGE_PLAN_PRESETS } from '#shared/utils/storage-plan'
 import {
   bytesToMebibytes,
+  describeAdminUserChange,
+  formatAdminChangeTime,
   fromStoragePlanForm,
   getMilestoneLabel,
   getSignInMethodLabel,
   mebibytesToBytes,
   parseAdminUsersPage,
+  splitEmailForWrap,
   toStoragePlanForm,
 } from '~/utils/admin-users'
 
@@ -51,9 +54,91 @@ describe('admin users utils', () => {
     expect(getSignInMethodLabel('credential')).toBe('Password')
     expect(getSignInMethodLabel('github')).toBe('GitHub')
     expect(getSignInMethodLabel(null)).toBe('Unknown')
-    expect(getSignInMethodLabel('passkey')).toBe('passkey')
+    expect(getSignInMethodLabel('email')).toBe('Password')
+    expect(getSignInMethodLabel('passkey')).toBe('Passkey')
+    expect(getSignInMethodLabel('magic')).toBe('magic')
     expect(getMilestoneLabel('first_chat_message'))
       .toBe('First reply received')
     expect(getMilestoneLabel('some_new_event')).toBe('Some new event')
+  })
+
+  it('splits an email at the last @ so it wraps before the domain', () => {
+    expect(splitEmailForWrap('jane.doe@example.com')).toEqual({
+      local: 'jane.doe',
+      domain: '@example.com',
+    })
+    expect(splitEmailForWrap('no-at-sign')).toEqual({
+      local: 'no-at-sign',
+      domain: '',
+    })
+  })
+
+  it('describes plan changes in words instead of JSON', () => {
+    expect(describeAdminUserChange({
+      action: 'storage-plan.set',
+      flag: null,
+      before: null,
+      after: {
+        userId: 15,
+        tier: 'vip',
+        storage: 200 * 1024 * 1024,
+        maxFilesPerMessage: 20,
+        maxMessageFilesBytes: 2 * 1024 * 1024 * 1024,
+        fileRetentionDays: null,
+        imageTransformLimitTotal: 100,
+      },
+    })).toEqual({
+      title: 'Storage plan set',
+      details: 'VIP · 200.0 MB storage · 20 files and 2.0 GB per message'
+        + ' · files never expire · 100 image transforms',
+    })
+    expect(describeAdminUserChange({
+      action: 'storage-plan.set',
+      flag: null,
+      before: null,
+      after: {
+        tier: 'free',
+        storage: 20 * 1024 * 1024,
+        maxFilesPerMessage: 10,
+        maxMessageFilesBytes: 1000 * 1024 * 1024,
+        fileRetentionDays: 30,
+        imageTransformLimitTotal: null,
+      },
+    }).details).toContain('files kept 30 days · unlimited image transforms')
+  })
+
+  it('describes opt-out, role and unknown changes', () => {
+    expect(describeAdminUserChange({
+      action: 'legal-notice-opt-out.add',
+      flag: null,
+      before: null,
+      after: { userId: 15, source: 'admin' },
+    })).toEqual({ title: 'Legal notice emails turned off', details: null })
+    expect(describeAdminUserChange({
+      action: 'legal-notice-opt-out.remove',
+      flag: null,
+      before: { userId: 15, source: 'admin' },
+      after: null,
+    })).toEqual({ title: 'Legal notice emails turned on', details: null })
+    expect(describeAdminUserChange({
+      action: 'role.revoke',
+      flag: null,
+      before: { userId: 15, role: 'tester' },
+      after: null,
+    }).title).toBe('Role tester removed')
+    expect(describeAdminUserChange({
+      action: 'feedback.close',
+      flag: null,
+      before: { status: 'open' },
+      after: null,
+    })).toEqual({
+      title: 'feedback.close',
+      details: '{"status":"open"}',
+    })
+  })
+
+  it('formats change times in UTC with minutes', () => {
+    expect(formatAdminChangeTime(Date.UTC(2026, 11, 14, 23, 23, 15) / 1000))
+      .toBe('2026-12-14 23:23 UTC')
   })
 })

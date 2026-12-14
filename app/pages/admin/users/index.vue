@@ -104,29 +104,33 @@
               <tr
                 v-for="user in list.users"
                 :key="user.id"
-                class="hover:bg-base-200/60"
+                class="cursor-pointer hover:bg-base-200/60"
                 :data-testid="`admin-users-row-${user.id}`"
+                @click="onRowClick($event, user.id)"
               >
                 <td class="text-right tabular-nums opacity-70">
                   {{ user.id }}
                 </td>
                 <td>
-                  <NuxtLink
-                    :to="userLink(user.id)"
-                    class="link link-hover grid"
-                  >
-                    <span class="font-medium break-all">{{ user.email }}</span>
-                    <span class="text-xs opacity-70">{{ user.name }}</span>
-                  </NuxtLink>
+                  <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <NuxtLink
+                      :to="userLink(user.id)"
+                      class="link link-hover grid min-w-0"
+                    >
+                      <AdminUserEmail
+                        :email="user.email"
+                        class="font-medium"
+                      />
+                      <span class="text-xs opacity-70">{{ user.name }}</span>
+                    </NuxtLink>
+                    <AdminUserBadges :email-verified="user.emailVerified" />
+                  </span>
                 </td>
                 <td class="tabular-nums whitespace-nowrap">
                   {{ user.createdDay }}
                 </td>
                 <td>
-                  <AdminUserBadges
-                    :tier="user.tier"
-                    :email-verified="user.emailVerified"
-                  />
+                  <AdminUserBadges :tier="user.tier" />
                 </td>
                 <td>
                   <AdminUserBadges
@@ -152,7 +156,10 @@
               class="grid gap-2 rounded-box px-2 py-3 hover:bg-base-200/60 pointer-coarse:min-h-12"
             >
               <span class="grid min-w-0">
-                <span class="font-medium break-all">{{ user.email }}</span>
+                <AdminUserEmail
+                  :email="user.email"
+                  class="font-medium"
+                />
                 <span class="text-xs opacity-70">
                   #{{ user.id }} · {{ user.name }} · {{ user.createdDay }}
                 </span>
@@ -223,7 +230,7 @@
       </div>
       <ul
         v-else
-        class="grid divide-y divide-base-300"
+        class="grid divide-y divide-base-300 text-sm"
         data-testid="admin-roles-list"
       >
         <li
@@ -235,7 +242,10 @@
             :to="userLink(admin.id)"
             class="link link-hover grid min-w-0"
           >
-            <span class="font-medium break-all">{{ admin.email }}</span>
+            <AdminUserEmail
+              :email="admin.email"
+              class="font-medium"
+            />
             <span class="text-xs opacity-70">{{ admin.name }}</span>
           </NuxtLink>
           <span class="flex items-center gap-2">
@@ -258,7 +268,10 @@
             :to="userLink(role.userId)"
             class="link link-hover grid min-w-0"
           >
-            <span class="font-medium break-all">{{ role.email }}</span>
+            <AdminUserEmail
+              :email="role.email"
+              class="font-medium"
+            />
             <span class="text-xs opacity-70">{{ role.name }}</span>
           </NuxtLink>
           <span
@@ -483,6 +496,20 @@ onBeforeUnmount(() => {
     sidePanel.close()
   }
 })
+
+async function onRowClick(event: MouseEvent, userId: number) {
+  const target = event.target as HTMLElement | null
+
+  if (target?.closest('a, button')) {
+    return
+  }
+
+  if (window.getSelection()?.toString()) {
+    return
+  }
+
+  await navigateTo(userLink(userId))
+}
 
 function pageQueryValue(page: number): string | undefined {
   return page > 1 ? String(page) : undefined

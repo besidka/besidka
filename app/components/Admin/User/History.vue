@@ -48,26 +48,21 @@
       <li
         v-for="entry in entries"
         :key="entry.id"
-        class="grid gap-1 py-2"
+        class="grid gap-0.5 py-2"
+        :data-testid="`admin-user-history-${entry.id}`"
       >
-        <div class="flex flex-wrap items-center gap-2 text-sm">
-          <span class="badge badge-soft badge-sm">{{ entry.action }}</span>
-          <code
-            v-if="entry.flag"
-            class="text-xs"
-          >{{ entry.flag }}</code>
-          <span class="ml-auto text-xs text-base-content/70">
-            <UiLocalDate
-              v-if="entry.createdAt"
-              :value="entry.createdAt * 1000"
-              with-time
-            />
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+          <span class="text-sm font-medium">{{ entry.summary.title }}</span>
+          <span class="text-xs text-base-content/70 tabular-nums">
+            {{ entry.time }}
           </span>
         </div>
-        <pre
-          v-if="entry.after"
-          class="bg-base-200/60 rounded-box p-2 text-xs whitespace-pre-wrap break-all"
-        >{{ formatAuditSnapshot(entry.after) }}</pre>
+        <p
+          v-if="entry.summary.details"
+          class="text-xs text-base-content/70 break-words"
+        >
+          {{ entry.summary.details }}
+        </p>
       </li>
     </ul>
     <p class="text-xs text-base-content/70">
@@ -94,7 +89,12 @@ const { data, status, error, refresh } = await useLazyFetch(
 )
 
 const entries = computed(() => {
-  return (data.value?.entries ?? []).slice(0, HISTORY_LIMIT)
+  return (data.value?.entries ?? []).slice(0, HISTORY_LIMIT).map((entry) => {
+    return {
+      id: entry.id,
+      summary: describeAdminUserChange(entry),
+      time: entry.createdAt ? formatAdminChangeTime(entry.createdAt) : '',
+    }
+  })
 })
-
 </script>

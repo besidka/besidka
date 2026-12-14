@@ -94,6 +94,29 @@ describe('admin users page', () => {
       .attributes('href')).toContain('page=3')
   })
 
+  it('opens the panel from a click anywhere on the row', async () => {
+    mockFetches({
+      page: 1,
+      pageSize: 25,
+      pageCount: 1,
+      total: 1,
+      users: [{ ...buildUser(4), emailVerified: false }],
+    })
+    const route = toRoute({ q: 'user' })
+
+    const wrapper = await mountSuspended(UsersPage, { route })
+    const row = wrapper.find('[data-testid="admin-users-row-4"]')
+
+    expect(row.findAll('td')[1]?.text()).toContain('unverified')
+    expect(row.findAll('td')[3]?.text()).not.toContain('unverified')
+
+    await row.findAll('td')[2]?.trigger('click')
+
+    expect(mocks.navigateTo).toHaveBeenCalledWith({
+      query: { q: 'user', user: '4' },
+    })
+  })
+
   it('opens the user panel from the URL on load', async () => {
     mockFetches({
       page: 1,
