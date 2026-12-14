@@ -16,7 +16,7 @@
       </label>
       <select
         :id="`${groupId}-model`"
-        class="select select-sm w-full"
+        class="select select-sm w-full pointer-coarse:min-h-11"
         data-testid="voice-input-settings-model"
         :value="voiceInput.model ?? ''"
         :disabled="disabled"
@@ -30,12 +30,22 @@
           :key="entry.model.id"
           :value="entry.model.id"
         >
-          {{ optionLabel(entry) }}
+          {{ entry.model.name }}
         </option>
       </select>
-      <p :class="descriptionClass">
-        Used only for dictation, on your own OpenAI or Google key. Automatic
-        takes OpenAI first, then Google.
+      <p
+        :class="descriptionClass"
+        data-testid="voice-input-settings-model-description"
+      >
+        <template v-if="selectedEntry">
+          {{ selectedEntry.providerName }} ·
+          {{ selectedEntry.model.price.display }}. Used only for dictation,
+          on your own key.
+        </template>
+        <template v-else>
+          Used only for dictation, on your own OpenAI or Google key.
+          Automatic takes OpenAI first, then Google.
+        </template>
       </p>
     </div>
     <div
@@ -50,7 +60,7 @@
       </label>
       <select
         :id="`${groupId}-language`"
-        class="select select-sm w-full"
+        class="select select-sm w-full pointer-coarse:min-h-11"
         data-testid="voice-input-settings-language"
         :value="voiceInput.language ?? ''"
         :disabled="disabled"
@@ -80,7 +90,8 @@
       >
         <span :class="titleClass">Hold Space to talk</span>
         <span :class="descriptionClass">
-          In an empty spot of the message box, hold Space to dictate.
+          Hold Space in the message box to dictate. A short tap still
+          types a space.
         </span>
       </span>
       <input
@@ -142,13 +153,11 @@ const modelEntries = computed<TranscriptionModelEntry[]>(() => {
   })
 })
 
-function optionLabel(entry: TranscriptionModelEntry): string {
-  return [
-    entry.model.name,
-    entry.providerName,
-    entry.model.price.display,
-  ].join(' · ')
-}
+const selectedEntry = computed<TranscriptionModelEntry | null>(() => {
+  return modelEntries.value.find((entry) => {
+    return entry.model.id === voiceInput.value.model
+  }) ?? null
+})
 
 function onModelChange(event: Event) {
   const value = (event.target as HTMLSelectElement).value

@@ -18,7 +18,10 @@ type AudioSessionNavigator = Navigator & {
 }
 
 export class VoiceInputPermissionError extends Error {
-  constructor(message: string, readonly reason: 'denied' | 'unavailable') {
+  constructor(
+    message: string,
+    readonly reason: 'denied' | 'unavailable' | 'busy',
+  ) {
     super(message)
   }
 }
@@ -91,6 +94,13 @@ export async function startVoiceInputCapture(
       throw new VoiceInputPermissionError(
         'Microphone access is blocked',
         'denied',
+      )
+    }
+
+    if (name === 'NotReadableError' || name === 'AbortError') {
+      throw new VoiceInputPermissionError(
+        'The microphone is in use by another app',
+        'busy',
       )
     }
 

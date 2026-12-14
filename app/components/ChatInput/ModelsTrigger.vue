@@ -8,7 +8,7 @@
       type="button"
       aria-label="Select model"
       data-testid="current-model-trigger"
-      class="btn btn-ghost btn-sm rounded-full [--size:calc(var(--size-field)_*_6)] transition-colors duration-200 max-xxs:max-w-40"
+      class="btn btn-ghost btn-sm rounded-full hitslop [--size:calc(var(--size-field)_*_6)] transition-colors duration-200 max-xxs:max-w-40"
       :class="{ 'btn-active': isOpen }"
       :aria-haspopup="isPopoverLayout ? 'listbox' : 'dialog'"
       :aria-expanded="isOpen"
@@ -85,7 +85,7 @@
               </h2>
               <button
                 type="button"
-                class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy"
+                class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy hitslop"
                 aria-label="Close models"
                 data-testid="models-picker-close"
                 @click="closeAndRestoreFocus"

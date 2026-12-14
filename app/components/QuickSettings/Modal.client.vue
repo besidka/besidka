@@ -21,7 +21,7 @@
           </h2>
           <button
             type="button"
-            class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy"
+            class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy hitslop"
             aria-label="Close quick settings"
             data-testid="quick-settings-close"
             @click="close"

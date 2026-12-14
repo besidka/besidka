@@ -1,31 +1,33 @@
 <template>
   <div class="flex px-4 pb-2">
     <div
-      class="flex max-w-full flex-wrap items-center gap-2 rounded-box border border-base-300 bg-base-100 px-3 py-1.5 text-sm shadow-sm"
+      class="flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-box border border-base-300 bg-base-100 px-3 py-1.5 text-sm shadow-sm"
       role="status"
       data-testid="voice-input-notice"
       :data-kind="notice.kind"
     >
-      <Icon
-        :name="iconName"
-        class="size-4 shrink-0 text-base-content/70"
-        aria-hidden="true"
-      />
-      <span
-        class="min-w-0"
-        data-testid="voice-input-notice-text"
-      >
-        {{ text }}
-        <NuxtLink
-          v-if="notice.kind === 'first-use'"
-          to="/privacy-policy#voice-input"
-          class="link link-accent"
-          target="_blank"
+      <span class="flex min-w-0 flex-1 basis-48 items-center gap-2">
+        <Icon
+          :name="iconName"
+          class="size-4 shrink-0 text-base-content/70"
+          aria-hidden="true"
+        />
+        <span
+          class="min-w-0"
+          data-testid="voice-input-notice-text"
         >
-          Privacy Policy
-        </NuxtLink>
+          {{ text }}
+          <NuxtLink
+            v-if="notice.kind === 'first-use'"
+            to="/privacy-policy#voice-input"
+            class="link link-accent"
+            target="_blank"
+          >
+            Privacy Policy
+          </NuxtLink>
+        </span>
       </span>
-      <span class="flex shrink-0 gap-3">
+      <span class="ms-auto flex shrink-0 gap-3">
         <button
           v-if="notice.kind === 'first-use'"
           type="button"
@@ -52,6 +54,14 @@
           data-testid="voice-input-notice-add-key"
         >
           Add a key
+        </NuxtLink>
+        <NuxtLink
+          v-if="notice.kind === 'key-problem'"
+          :to="`/profile/keys?provider=${notice.provider}`"
+          class="btn btn-xs btn-primary min-h-8 hitslop"
+          data-testid="voice-input-notice-open-keys"
+        >
+          Open API Keys
         </NuxtLink>
         <button
           type="button"
@@ -98,10 +108,12 @@ const iconName = computed<string>(() => {
   switch (props.notice.kind) {
     case 'denied':
     case 'unavailable':
+    case 'busy':
       return 'lucide:mic-off'
     case 'failed':
       return 'lucide:circle-alert'
     case 'no-key':
+    case 'key-problem':
       return 'lucide:key-round'
     default:
       return 'lucide:mic'
@@ -123,6 +135,13 @@ const text = computed<string>(() => {
           + 'settings, then tap the mic again.'
     case 'unavailable':
       return 'No microphone was found.'
+    case 'busy':
+      return 'The microphone is in use by another app. Close it and try '
+        + 'again.'
+    case 'key-problem':
+      return notice.fix
+        ? `${notice.message}. ${notice.fix}`
+        : `${notice.message}.`
     case 'failed':
       return notice.count > 1
         ? `${notice.count} phrases could not be transcribed. ${notice.message}`
