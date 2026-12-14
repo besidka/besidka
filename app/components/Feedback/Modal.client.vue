@@ -120,13 +120,47 @@ function onClosed() {
 
   closeModal()
 
-  const target = returnFocusTarget
+  const target = resolveReturnFocusTarget(returnFocusTarget)
 
   returnFocusTarget = null
+  target?.focus()
+}
 
-  if (target?.isConnected) {
-    target.focus()
+function isFocusable(element: HTMLElement): boolean {
+  if (!element.isConnected) {
+    return false
   }
+
+  if (typeof element.checkVisibility !== 'function') {
+    return true
+  }
+
+  return element.checkVisibility()
+}
+
+/**
+ * The opener may live in a menu that closed when the dialog opened (the
+ * sidebar "⋯" submenu): focus then returns to the menu's own trigger.
+ */
+function resolveReturnFocusTarget(
+  target: HTMLElement | null,
+): HTMLElement | null {
+  if (!target) {
+    return null
+  }
+
+  if (isFocusable(target)) {
+    return target
+  }
+
+  const trigger = target.closest('details')
+    ?.querySelector<HTMLElement>(':scope > summary')
+
+  if (trigger && isFocusable(trigger)) {
+    return trigger
+  }
+
+  return null
 }
 
 function onDropActive(active: boolean) {

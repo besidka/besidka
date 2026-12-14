@@ -262,9 +262,8 @@
           to="/privacy-policy#feedback-and-ratings"
           class="link"
           target="_blank"
-        >
-          Privacy Policy
-        </NuxtLink>. To report illegal content, use Report on it instead.
+        >Privacy Policy</NuxtLink>. To report illegal content, use Report on
+        it instead.
       </p>
 
       <div

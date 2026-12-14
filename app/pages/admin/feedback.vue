@@ -3,7 +3,7 @@
     <AdminFeedbackStats :refresh-key="statsRefreshKey" />
 
     <div class="flex flex-wrap items-end justify-between gap-3">
-      <div class="grid w-full grid-cols-2 gap-3 sm:w-auto sm:grid-cols-5">
+      <div class="grid w-full grid-cols-2 gap-3 sm:grid-cols-5">
         <label class="grid gap-1">
           <span class="text-sm font-medium">Status</span>
           <select
