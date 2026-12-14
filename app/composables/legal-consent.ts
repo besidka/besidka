@@ -200,15 +200,19 @@ export function useLegalConsent() {
 
   /**
    * Whether recordings may go to `providerId` (BES-608): `true` for a
-   * provider that needs no transfer consent, and while the consent state is
-   * not loaded, because the transcription route refuses with a 403 that
-   * opens the dialog if the consent is really missing.
+   * provider that needs no transfer consent. For DeepSeek and Qwen it fails
+   * closed while the consent state is not loaded, so nothing is recorded
+   * before the dialog; callers load the state first.
    */
   function isVoiceTransferGranted(
     providerId: string | null | undefined,
   ): boolean {
-    if (!isTransferConsentProviderId(providerId) || !state.value) {
+    if (!isTransferConsentProviderId(providerId)) {
       return true
+    }
+
+    if (!state.value) {
+      return false
     }
 
     return findTransfer(providerId)?.isVoiceGranted === true

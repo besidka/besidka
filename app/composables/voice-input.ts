@@ -121,6 +121,20 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     return resolvedEntry.value
   })
 
+  const transferProviderId = computed(() => {
+    return resolvedModel.value
+      ? getVoiceInputTransferProviderId(resolvedModel.value)
+      : null
+  })
+
+  watch(transferProviderId, (providerId) => {
+    if (!import.meta.client || !providerId) {
+      return
+    }
+
+    legalConsent.load()
+  }, { immediate: true })
+
   const isAvailable = computed<boolean>(() => {
     return feature.value.active && isSupported.value && hasVoiceKey.value
   })
@@ -475,10 +489,14 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       return
     }
 
-    const transferProviderId = getVoiceInputTransferProviderId(entry)
+    const consentProviderId = getVoiceInputTransferProviderId(entry)
 
-    if (!legalConsent.isVoiceTransferGranted(transferProviderId)) {
-      requestVoiceTransferConsent(entry, transferProviderId!)
+    if (consentProviderId && !legalConsent.state.value) {
+      await legalConsent.load()
+    }
+
+    if (!legalConsent.isVoiceTransferGranted(consentProviderId)) {
+      requestVoiceTransferConsent(entry, consentProviderId!)
 
       return
     }

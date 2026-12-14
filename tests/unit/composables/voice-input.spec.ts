@@ -17,12 +17,14 @@ const mocks = vi.hoisted(() => ({
   isInAppBrowser: vi.fn(() => false),
   openTransferModal: vi.fn(async () => true),
   handleConsentError: vi.fn(async () => true),
+  loadConsent: vi.fn(async () => null),
 }))
 
 const isFeatureActive = ref<boolean>(true)
 const hasKey = ref<boolean>(true)
 const keyProviderIds = ref<string[] | null>(null)
 const isVoiceTransferGranted = ref<boolean>(true)
+const consentState = ref<object | null>({ status: 'current' })
 const voiceSettings = ref({
   model: null as string | null,
   language: null as string | null,
@@ -58,6 +60,8 @@ mockNuxtImport('useUserKeys', () => {
 })
 mockNuxtImport('useLegalConsent', () => {
   return () => ({
+    state: consentState,
+    load: mocks.loadConsent,
     isVoiceTransferGranted: () => isVoiceTransferGranted.value,
     openTransferModal: mocks.openTransferModal,
     handleConsentError: mocks.handleConsentError,
@@ -180,6 +184,9 @@ describe('useVoiceInput', () => {
     hasKey.value = true
     keyProviderIds.value = null
     isVoiceTransferGranted.value = true
+    consentState.value = { status: 'current' }
+    mocks.loadConsent.mockReset()
+    mocks.loadConsent.mockResolvedValue(null)
     mocks.openTransferModal.mockClear()
     mocks.handleConsentError.mockClear()
     voiceSettings.value = {
@@ -288,6 +295,29 @@ describe('useVoiceInput', () => {
         noticeAckProviders: ['deepseek'],
       })
     })
+
+  it('loads the consent state before the first tap on DeepSeek', async () => {
+    keyProviderIds.value = ['deepseek']
+    voiceSettings.value.noticeAckProviders = ['deepseek']
+    consentState.value = null
+    isVoiceTransferGranted.value = false
+
+    const { voice } = await mountVoiceInput()
+
+    expect(mocks.loadConsent).toHaveBeenCalled()
+
+    mocks.loadConsent.mockClear()
+
+    await voice.start()
+    await flushPromises()
+
+    expect(mocks.loadConsent).toHaveBeenCalledTimes(1)
+    expect(mocks.startCapture).not.toHaveBeenCalled()
+    expect(mocks.openTransferModal).toHaveBeenCalledWith({
+      providerId: 'deepseek',
+      context: 'voice',
+    })
+  })
 
   it('records to DeepSeek once the voice consent exists', async () => {
     keyProviderIds.value = ['deepseek']

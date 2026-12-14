@@ -285,10 +285,11 @@ describe('useLegalConsent', () => {
   })
 
   describe('voice transfer consent', () => {
-    it('lets recordings through until the state is loaded', async () => {
+    it('holds recordings to DeepSeek until the state is loaded', async () => {
       const consent = useLegalConsent()
 
-      expect(consent.isVoiceTransferGranted('deepseek')).toBe(true)
+      expect(consent.isVoiceTransferGranted('deepseek')).toBe(false)
+      expect(consent.isVoiceTransferGranted('openai')).toBe(true)
 
       mocks.fetch.mockResolvedValue(consentState())
       await consent.load()
