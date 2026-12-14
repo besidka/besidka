@@ -1,0 +1,84 @@
+import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { enableAutoUnmount } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
+import Notice from '~/components/ChatInput/VoiceInput/Notice.vue'
+import type { VoiceInputNotice } from '~/composables/voice-input'
+
+enableAutoUnmount(afterEach)
+
+function mountNotice(notice: VoiceInputNotice) {
+  return mountSuspended(Notice, { props: { notice } })
+}
+
+describe('ChatInput VoiceInput Notice', () => {
+  it('asks before the first recording goes to a provider', async () => {
+    const wrapper = await mountNotice({
+      kind: 'first-use',
+      provider: 'openai',
+      providerName: 'OpenAI',
+      modelName: 'GPT Transcribe',
+    })
+
+    expect(wrapper.get('[data-testid="voice-input-notice-text"]').text())
+      .toContain('Your recording goes to OpenAI with your own key')
+    expect(wrapper.get('[data-testid="voice-input-notice-text"] a')
+      .attributes('to')).toBe('/privacy-policy#voice-input')
+    expect(wrapper.get('[data-testid="voice-input-notice-dismiss"]').text())
+      .toBe('Not now')
+
+    await wrapper.get('[data-testid="voice-input-notice-start"]')
+      .trigger('click')
+    await wrapper.get('[data-testid="voice-input-notice-dismiss"]')
+      .trigger('click')
+
+    expect(wrapper.emitted('start')).toHaveLength(1)
+    expect(wrapper.emitted('dismiss')).toHaveLength(1)
+  })
+
+  it('offers Retry for failed phrases', async () => {
+    const wrapper = await mountNotice({
+      kind: 'failed',
+      count: 2,
+      message: 'Provider timed out',
+    })
+
+    expect(wrapper.text())
+      .toContain('2 phrases could not be transcribed. Provider timed out')
+
+    await wrapper.get('[data-testid="voice-input-notice-retry"]')
+      .trigger('click')
+
+    expect(wrapper.emitted('retry')).toHaveLength(1)
+  })
+
+  it('links to the keys page when no key can transcribe', async () => {
+    const wrapper = await mountNotice({ kind: 'no-key' })
+
+    expect(wrapper.get('[data-testid="voice-input-notice-add-key"]')
+      .attributes('href')).toBe('/profile/keys?provider=openai')
+  })
+
+  it.each([
+    ['silence', 'after 20 seconds of silence'],
+    ['limit', 'at the 5-minute limit'],
+    ['hidden', 'went to the background'],
+    ['slow', 'too slow to keep up'],
+  ] as const)('explains a stop for %s', async (reason, text) => {
+    const wrapper = await mountNotice({ kind: 'interrupted', reason })
+
+    expect(wrapper.text()).toContain(text)
+  })
+
+  it('gives every small action a 48 px tap area', async () => {
+    const wrapper = await mountNotice({
+      kind: 'first-use',
+      provider: 'google',
+      providerName: 'Google',
+      modelName: 'Gemini',
+    })
+
+    for (const button of wrapper.findAll('.btn-xs')) {
+      expect(button.classes()).toContain('hitslop')
+    }
+  })
+})

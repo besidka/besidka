@@ -1,3 +1,4 @@
+import type { MessageVoiceInput } from '#shared/types/voice-input.d'
 import type {
   UIMessage,
   TextUIPart,
@@ -1084,6 +1085,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   const files = ref<FileMetadata[]>([])
   const attachedArtifacts = ref<AttachedArtifact[]>([])
   const composerSkillInvocation = useComposerSkillInvocation()
+  const composerVoiceInput = useComposerVoiceInput()
   const composerBuiltinCommand = useComposerBuiltinCommand()
   const pendingError = shallowRef<ChatErrorPayload | null>(null)
   const transportRequestId = shallowRef<string>()
@@ -1297,6 +1299,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
               chatSlug,
             ),
             ...getStoppedRunField(lastMessage?.id),
+            ...getVoiceInputField(lastMessage),
             ...getClientTimeZoneField(),
           },
         }
@@ -2082,9 +2085,11 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
     wakeLock.acquire()
 
+    const voiceInput = composerVoiceInput.take()
     const parts = await buildUserMessageParts(topic)
 
     if (parts.length === 0) {
+      composerVoiceInput.restore(voiceInput)
       wakeLock.release()
 
       return
@@ -2110,6 +2115,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
         parts,
         createdAt: new Date(),
         reasoning: reasoning.value,
+        ...(voiceInput ? { metadata: { voiceInput } } : {}),
       } as unknown as UIMessage,
     ]
 
@@ -2186,6 +2192,18 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     stoppedRun = null
 
     return { stoppedRunId: runId }
+  }
+
+  function getVoiceInputField(
+    message: UIMessage | undefined,
+  ): { voiceInput?: MessageVoiceInput[] } {
+    const metadata = message?.metadata as
+      | { voiceInput?: MessageVoiceInput[] }
+      | undefined
+
+    return metadata?.voiceInput?.length
+      ? { voiceInput: metadata.voiceInput }
+      : {}
   }
 
   async function waitForPendingStop(): Promise<void> {

@@ -11,10 +11,20 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'e68b773144d4e3817068f03955a04c0571c5fa42de5b4ce8a53d622a97f3de0c',
+    hash: '2e732e85b071d079f2d201a4de83a07008ba214a993d2a132036dd2e01241320',
     classification: 'material',
     noticeId: '2026-12-google-docs-edit',
-    note: 'GOOGLE DOCS IN-PLACE EDITS (BES-538, 2026-12-09): suggestions in, '
+    note: 'PENDING OWNER DECISION, DO NOT MERGE AS IS: VOICE INPUT (BES-23, '
+      + '2026-12-14), the Voice input section, the usage record and '
+      + 'settings bullets, the legal-basis, recipient, transfer, logging '
+      + '(per-phrase line without language; a separate language event '
+      + 'without any id, hour-rounded) and retention rows, and the '
+      + 'Sensitive information paragraph. Judged MATERIAL (voice recordings '
+      + 'are a new data category). No notice exists for it yet: the owner '
+      + 'approves the exact notice text and dates in chat, then this '
+      + 'noticeId changes to that notice. Consent version unchanged (dictation '
+      + 'is chat input to the same providers). '
+      + 'GOOGLE DOCS IN-PLACE EDITS (BES-538, 2026-12-09): suggestions in, '
       + 'or a separately approved full replace of, a picked Google Doc the '
       + 'user owns and has not shared; the stored approved input; Google '
       + 'as recipient of the change. Owner approved the exact text in chat '
@@ -135,10 +145,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' PROFILE PHOTO (BES-590, 2026-12-13): the avatar item under Account and sign-in now covers a profile photo the user uploads (stored in Cloudflare R2 like files, counted toward storage, never removed by retention, deleted when the user deletes or replaces it or deletes the account; the browser redraws it on the profile page, and on every path, profile page, chat or connected app, Besidka removes metadata such as location and camera details before storing it; owner approved this replacement sentence in chat on 2026-12-13), and the paragraph on what the browser loads says an uploaded photo loads from besidka.com. Optional, data the user supplies, same processor (Cloudflare), no new recipient, purpose, basis, country or retention: judged MINOR; owner approved this exact text in chat on 2026-12-13: minor, no notice, no consent version bump. No LEGAL_NOTICES entry, consent version bump or approval was added.',
   },
   'terms-of-use': {
-    hash: 'ac103c9d0b22bd43061ac23eb1bbbd248a7baea03307da5fb1b2f8e7deb8ca33',
+    hash: '696501381d000b2f85cf200d191b71ba00aa1fb53eb4085b9ef0dff85bb12d57',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
-    note: 'Contact: support@besidka.com for help with the app, with a link '
+    note: 'Voice input (BES-23, 2026-12-14): clarifications only, judged '
+      + 'minor: the provider bills it on the user\'s key, transcripts can be '
+      + 'wrong, the existing Other people\'s data duty applied to '
+      + 'recordings, and the transmission license naming recordings. '
+      + 'Contact: support@besidka.com for help with the app, with a link '
       + 'to the Privacy Policy support section; the privacy address stays '
       + 'the single address for everything else. Body still includes the '
       + '2026-12-code-and-documents changes, effective 2026-12-19. Owner '
@@ -197,9 +211,10 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' BES-577 (2026-12-11): the AI-mark bullet adds that an image Run code makes from the user\'s own image is labeled as edited with AI. Owner approved this exact sentence in chat on 2026-12-11 as minor: no notice, no LEGAL_NOTICES entry and no consent version bump.',
   },
   'cookie-policy': {
-    hash: '33fa6f3d64c993f163861f1dfbb99eed15dba37b8d7e0888b1993d88094a81fa',
+    hash: 'b68860f57676e2121ece29b556a7a5535dfde2ba578808ac8ff94a899ab168af',
     classification: 'minor',
-    note: 'Turnstile also on the artifact report form for signed-out '
+    note: 'chat_input_backup also holds dictated text (BES-23); '
+      + 'Turnstile also on the artifact report form for signed-out '
       + 'visitors (same bot-protection purpose and recipient), the '
       + 'artifacts:auto-opened and artifacts:share-return sessionStorage '
       + 'rows, and no Web Analytics on public artifact pages; no new '

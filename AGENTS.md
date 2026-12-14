@@ -294,6 +294,16 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   inside an open fence does not send, Shift+Enter list continuation, Tab
   indent, IME guard), the single insertion helper that keeps native undo, and
   why a TipTap/ProseMirror editor was deferred
+- `docs/chats/voice-input.md` - Voice input (dictation, BES-23): the
+  mic that replaces the empty Send button, the recording bar without a timer,
+  Stop and the 600 ms send guard, the mini mic, Esc and Enter, hold Space,
+  the AudioWorklet and the `PhraseCutter` voice gate (phrases at pauses,
+  silence never sent, forced cut at 12 s), the sequential upload queue, the
+  worklet shipped through `?url` because a `.js` outside `/_nuxt/` hits the
+  WAF probe rule, the transcription route and its check order, cost pending
+  in the composer and stored on the sent message, the panel badge and menu
+  row, the wide event without language and the separate id-free language
+  event, settings in `user_settings.voice_input`, and what is not built
 - `docs/chats/context-panel.md` - The chat context panel: the contextual
   fifth pill slot (Chat button with an outputs badge on owned and shared chat
   pages, ⋯ More elsewhere), Pin sidebar and Cookie settings moving into the

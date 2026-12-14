@@ -292,6 +292,7 @@ export function addVoiceInputUsage(
     characters: number
     cost?: number
   },
+  requests = 1,
 ): MessageVoiceInput[] {
   const existing = totals.find((entry) => {
     return entry.model === usage.model
@@ -304,7 +305,7 @@ export function addVoiceInputUsage(
         model: usage.model,
         provider: usage.provider,
         seconds: usage.seconds,
-        requests: 1,
+        requests,
         characters: usage.characters,
         cost: usage.cost,
       },
@@ -319,7 +320,7 @@ export function addVoiceInputUsage(
     return {
       ...entry,
       seconds: entry.seconds + usage.seconds,
-      requests: entry.requests + 1,
+      requests: entry.requests + requests,
       characters: entry.characters + usage.characters,
       cost: (entry.cost ?? 0) + (usage.cost ?? 0),
     }

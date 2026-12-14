@@ -1,0 +1,700 @@
+import { parseError } from 'evlog'
+import { ulid } from 'ulid'
+import type {
+  VoiceInputTranscriptionResponse,
+} from '#shared/types/voice-input.d'
+import {
+  VOICE_INPUT_FEATURE_KEY,
+  VOICE_INPUT_MAX_CONTEXT_CHARACTERS,
+  VOICE_INPUT_MAX_RECORDING_SECONDS,
+  VOICE_INPUT_SILENCE_STOP_SECONDS,
+  resolveVoiceInputModel,
+} from '#shared/utils/voice-input'
+import type {
+  TranscriptionModelEntry,
+  VoiceInputProviderId,
+} from '#shared/utils/voice-input'
+import { getProviders } from '#shared/utils/providers'
+import type { TextSnapshot } from '~/composables/markdown-textarea'
+import { isIosInAppBrowser } from '~/composables/ios-in-app-browser'
+import {
+  VoiceInputPermissionError,
+  createVoiceInputAudioContext,
+  isVoiceInputCaptureSupported,
+  startVoiceInputCapture,
+} from '~/utils/voice-input/capture'
+import type { VoiceInputCaptureHandle } from '~/utils/voice-input/capture'
+import { PhraseCutter } from '~/utils/voice-input/vad'
+import type { VoiceInputFrame } from '~/utils/voice-input/vad'
+import { encodePhraseWav } from '~/utils/voice-input/wav'
+import { VoiceInputUploadQueue } from '~/utils/voice-input/upload-queue'
+import type { VoiceInputPhraseJob } from '~/utils/voice-input/upload-queue'
+import captureWorkletUrl from '~/utils/voice-input/capture-worklet.js?url'
+
+export type VoiceInputStatus = 'idle' | 'requesting' | 'recording'
+  | 'finalizing'
+
+export type VoiceInputStartSource = 'button' | 'space'
+
+export type VoiceInputStopReason = 'user' | 'hidden' | 'limit' | 'silence'
+  | 'slow' | 'device' | 'length'
+
+export type VoiceInputNotice
+  = | {
+    kind: 'first-use'
+    provider: VoiceInputProviderId
+    providerName: string
+    modelName: string
+  }
+  | { kind: 'denied' }
+  | { kind: 'unavailable' }
+  | { kind: 'failed', count: number, message: string }
+  | { kind: 'interrupted', reason: VoiceInputStopReason }
+  | { kind: 'no-key' }
+  | { kind: 'in-app-browser' }
+
+export interface UseVoiceInputOptions {
+  textarea: Ref<HTMLTextAreaElement | null | undefined>
+  insertText: (text: string, snapshot?: TextSnapshot) => void
+  maxLength: number
+  isDesktop: boolean
+}
+
+const HOLD_SPACE_DELAY_MS = 350
+const FINALIZE_TIMEOUT_MS = 15_000
+const LEADING_PUNCTUATION = /^[,.;:!?)\]}»”]/
+
+/**
+ * Dictation for one composer: microphone capture, phrase cutting, the
+ * sequential upload queue and live insertion at the caret. Text lands
+ * phrase by phrase while the user speaks; usage goes to the composer's
+ * pending totals and rides on the next sent message. See
+ * `docs/chats/voice-input.md`.
+ */
+export function useVoiceInput(options: UseVoiceInputOptions) {
+  const feature = useFeature(VOICE_INPUT_FEATURE_KEY)
+  const { voiceInput: settings, setVoiceInput } = useUserSetting()
+  const { hasKeyForProvider } = useUserKeys()
+  const composerUsage = useComposerVoiceInput()
+
+  const status = shallowRef<VoiceInputStatus>('idle')
+  const notice = shallowRef<VoiceInputNotice | null>(null)
+  const announcement = shallowRef<string>('')
+  const inFlight = shallowRef<number>(0)
+  const isVoiceHeard = shallowRef<boolean>(false)
+  const isSupported = shallowRef<boolean>(false)
+
+  onMounted(() => {
+    isSupported.value = isVoiceInputCaptureSupported()
+  })
+
+  const resolvedModel = computed<TranscriptionModelEntry | null>(() => {
+    return resolveVoiceInputModel(
+      getProviders().providers,
+      settings.value.model,
+      (providerId) => {
+        return hasKeyForProvider(providerId)
+      },
+    )
+  })
+
+  const isAvailable = computed<boolean>(() => {
+    return feature.value.active && isSupported.value
+  })
+
+  const isActive = computed<boolean>(() => {
+    return status.value !== 'idle'
+  })
+
+  const isHoldSpaceEnabled = computed<boolean>(() => {
+    return options.isDesktop && settings.value.holdSpace !== false
+  })
+
+  let capture: VoiceInputCaptureHandle | null = null
+  let cutter: PhraseCutter | null = null
+  let sampleRate = 48_000
+  let dictationId = ''
+  let sequence = 0
+  let anchor = 0
+  let startAnchor = 0
+  let lastValue = ''
+  let hasUserEdit = false
+  let dictatedText = ''
+  let recordingSeconds = 0
+  let level = 0
+  let stopRequested = false
+
+  const queue = new VoiceInputUploadQueue<VoiceInputTranscriptionResponse>({
+    upload: uploadPhrase,
+    onResult: onPhraseResult,
+    onError: onPhraseError,
+  })
+
+  function readLevel(): { level: number, voice: boolean } {
+    return { level, voice: isVoiceHeard.value }
+  }
+
+  function announce(text: string) {
+    announcement.value = ''
+    announcement.value = text
+  }
+
+  function dismissNotice() {
+    if (notice.value?.kind === 'failed') {
+      queue.dropFailed()
+    }
+
+    notice.value = null
+  }
+
+  function syncAnchor(element: HTMLTextAreaElement) {
+    if (element.value === lastValue) {
+      return
+    }
+
+    hasUserEdit = true
+
+    const prefix = lastValue.slice(0, anchor)
+    const suffix = lastValue.slice(anchor)
+
+    if (element.value.startsWith(prefix)) {
+      anchor = Math.min(anchor, element.value.length)
+    } else if (element.value.endsWith(suffix)) {
+      anchor = element.value.length - suffix.length
+    } else {
+      anchor = element.value.length
+    }
+
+    lastValue = element.value
+  }
+
+  function insertTranscript(text: string) {
+    const element = options.textarea.value
+
+    if (!element || !text) {
+      return
+    }
+
+    syncAnchor(element)
+
+    const before = element.value.slice(0, anchor)
+    const after = element.value.slice(anchor)
+    const needsLeadingSpace = before.length > 0
+      && !/\s$/.test(before)
+      && !LEADING_PUNCTUATION.test(text)
+    const needsTrailingSpace = after.length > 0 && !/^\s/.test(after)
+    const room = options.maxLength - element.value.length
+    let piece = `${needsLeadingSpace ? ' ' : ''}${text}`
+
+    if (piece.length > room) {
+      piece = piece.slice(0, Math.max(0, room))
+      requestStop('length')
+    }
+
+    if (!piece) {
+      return
+    }
+
+    options.insertText(
+      needsTrailingSpace ? `${piece} ` : piece,
+      { start: anchor, end: anchor, value: element.value },
+    )
+    anchor += piece.length
+    lastValue = element.value
+    dictatedText = `${dictatedText} ${text}`.trim()
+      .slice(-VOICE_INPUT_MAX_CONTEXT_CHARACTERS)
+  }
+
+  async function uploadPhrase(
+    job: VoiceInputPhraseJob,
+    signal: AbortSignal,
+  ): Promise<VoiceInputTranscriptionResponse> {
+    const form = new FormData()
+    const language = settings.value.language
+
+    form.append(
+      'audio',
+      new Blob([job.wav as BlobPart], { type: 'audio/wav' }),
+      `phrase-${job.sequence}.wav`,
+    )
+    form.append('meta', JSON.stringify({
+      dictationId,
+      sequence: job.sequence,
+      ...(language ? { language } : {}),
+      ...(dictatedText ? { context: dictatedText } : {}),
+    }))
+
+    inFlight.value += 1
+
+    try {
+      return await $fetch('/api/v1/voice-input/transcriptions', {
+        method: 'POST',
+        body: form,
+        signal,
+      }) as VoiceInputTranscriptionResponse
+    } finally {
+      inFlight.value -= 1
+    }
+  }
+
+  function onPhraseResult(
+    _job: VoiceInputPhraseJob,
+    response: VoiceInputTranscriptionResponse,
+  ) {
+    composerUsage.add(response.usage)
+
+    if (!response.text) {
+      return
+    }
+
+    insertTranscript(response.text)
+    announce('Dictated text added')
+  }
+
+  function onPhraseError(_job: VoiceInputPhraseJob, exception: unknown) {
+    const parsedException = parseError(exception)
+    const message = parsedException.message || 'Transcription failed'
+
+    if (parsedException.status === 422) {
+      queue.dropFailed()
+      notice.value = { kind: 'no-key' }
+      requestStop('user')
+
+      return
+    }
+
+    if (parsedException.status === 429 || parsedException.status === 403) {
+      queue.dropFailed()
+      useErrorMessage(message, parsedException.why)
+      requestStop('user')
+
+      return
+    }
+
+    notice.value = {
+      kind: 'failed',
+      count: queue.failed.length,
+      message,
+    }
+    announce(message)
+  }
+
+  function retryFailed() {
+    notice.value = null
+    queue.retryFailed()
+  }
+
+  function onFrame(frame: VoiceInputFrame) {
+    if (!cutter || status.value !== 'recording') {
+      return
+    }
+
+    const step = cutter.push(frame)
+
+    level = step.level
+    isVoiceHeard.value = step.voice
+    recordingSeconds += frame.samples.length / sampleRate
+
+    if (step.phrase) {
+      enqueuePhrase(step.phrase)
+    }
+
+    if (recordingSeconds >= VOICE_INPUT_MAX_RECORDING_SECONDS) {
+      requestStop('limit')
+    } else if (step.secondsSinceVoice >= VOICE_INPUT_SILENCE_STOP_SECONDS) {
+      requestStop('silence')
+    }
+  }
+
+  function enqueuePhrase(samples: Float32Array) {
+    const wav = encodePhraseWav(samples, sampleRate)
+
+    if (!queue.enqueue({ sequence, wav })) {
+      requestStop('slow')
+
+      return
+    }
+
+    sequence += 1
+  }
+
+  function onVisibilityChange() {
+    if (document.visibilityState === 'hidden') {
+      requestStop('hidden')
+    }
+  }
+
+  function onPageHide() {
+    requestStop('hidden')
+  }
+
+  function addLifecycleListeners() {
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('pagehide', onPageHide)
+  }
+
+  function removeLifecycleListeners() {
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+    window.removeEventListener('pagehide', onPageHide)
+  }
+
+  function requestStop(reason: VoiceInputStopReason) {
+    if (stopRequested) {
+      return
+    }
+
+    stopRequested = true
+    stop(reason)
+  }
+
+  function resetSession() {
+    const element = options.textarea.value
+
+    dictationId = ulid().toLowerCase()
+    sequence = 0
+    recordingSeconds = 0
+    level = 0
+    dictatedText = ''
+    hasUserEdit = false
+    stopRequested = false
+    isVoiceHeard.value = false
+    lastValue = element?.value ?? ''
+    anchor = element ? element.selectionEnd : lastValue.length
+    startAnchor = anchor
+  }
+
+  /**
+   * Starts dictation. Call it straight from the tap or key handler: the
+   * AudioContext is created synchronously so Safari lets it run.
+   */
+  async function start(
+    source: VoiceInputStartSource = 'button',
+    isAcknowledged = false,
+  ) {
+    if (status.value !== 'idle' || !isAvailable.value) {
+      return
+    }
+
+    if (isIosInAppBrowser()) {
+      notice.value = { kind: 'in-app-browser' }
+
+      return
+    }
+
+    const entry = resolvedModel.value
+
+    if (!entry) {
+      notice.value = { kind: 'no-key' }
+
+      return
+    }
+
+    if (
+      !isAcknowledged
+      && !settings.value.noticeAckProviders.includes(entry.provider)
+    ) {
+      notice.value = {
+        kind: 'first-use',
+        provider: entry.provider,
+        providerName: entry.providerName,
+        modelName: entry.model.name,
+      }
+
+      return
+    }
+
+    notice.value = null
+
+    const context = createVoiceInputAudioContext()
+
+    status.value = 'requesting'
+    resetSession()
+    sampleRate = context.sampleRate
+    cutter = new PhraseCutter(sampleRate)
+
+    try {
+      capture = await startVoiceInputCapture(context, {
+        workletUrl: captureWorkletUrl,
+        onFrame,
+        onEnd: () => {
+          requestStop('device')
+        },
+      })
+    } catch (exception) {
+      status.value = 'idle'
+      cutter = null
+
+      if (exception instanceof VoiceInputPermissionError) {
+        notice.value = {
+          kind: exception.reason === 'denied' ? 'denied' : 'unavailable',
+        }
+        announce(exception.message)
+
+        return
+      }
+
+      const parsedException = parseError(exception)
+
+      useErrorMessage(
+        parsedException.message || 'Could not start the microphone',
+        parsedException.why,
+      )
+
+      return
+    }
+
+    if (stopRequested) {
+      await capture.stop()
+      capture = null
+      status.value = 'idle'
+
+      return
+    }
+
+    sampleRate = capture.sampleRate
+    status.value = 'recording'
+    addLifecycleListeners()
+    announce(source === 'space'
+      ? 'Recording started. Release Space to stop'
+      : 'Recording started')
+  }
+
+  /**
+   * The first-use notice's Start button: saves the acknowledgement and
+   * starts in the same tap, which is the gesture the microphone needs.
+   */
+  async function acknowledgeAndStart() {
+    const current = notice.value
+
+    if (current?.kind !== 'first-use') {
+      return
+    }
+
+    const started = start('button', true)
+
+    setVoiceInput({ noticeAckProviders: [current.provider] })
+    await started
+  }
+
+  /**
+   * Stops capture, sends the last phrase and waits for the queue. The
+   * main button shows a spinner meanwhile, so Send never appears under the
+   * finger before the text is in.
+   */
+  async function stop(reason: VoiceInputStopReason = 'user') {
+    if (status.value === 'idle' || status.value === 'finalizing') {
+      stopRequested = true
+
+      return
+    }
+
+    stopRequested = true
+
+    if (status.value === 'requesting') {
+      return
+    }
+
+    status.value = 'finalizing'
+    removeLifecycleListeners()
+
+    const pending = cutter?.flush()
+
+    if (pending) {
+      enqueuePhrase(pending)
+    }
+
+    isVoiceHeard.value = false
+    level = 0
+    await capture?.stop()
+    capture = null
+    cutter = null
+    await queue.idle(FINALIZE_TIMEOUT_MS)
+    status.value = 'idle'
+    announce('Recording stopped')
+
+    if (reason !== 'user') {
+      notice.value = { kind: 'interrupted', reason }
+    }
+  }
+
+  /**
+   * Esc: drops what is still waiting and, when the user did not edit the
+   * text meanwhile, removes everything this recording added.
+   */
+  async function cancel() {
+    if (status.value === 'idle') {
+      return
+    }
+
+    stopRequested = true
+    removeLifecycleListeners()
+    queue.clear()
+    await capture?.stop()
+    capture = null
+    cutter = null
+    isVoiceHeard.value = false
+    level = 0
+
+    const element = options.textarea.value
+
+    if (element && !hasUserEdit && element.value === lastValue) {
+      const end = Math.min(anchor, element.value.length)
+
+      if (end > startAnchor) {
+        options.insertText('', {
+          start: startAnchor,
+          end,
+          value: element.value,
+        })
+      }
+    }
+
+    status.value = 'idle'
+    announce('Recording canceled')
+  }
+
+  /** Waits for a running dictation to finish, for a send or a prefill. */
+  async function finalize() {
+    if (status.value === 'idle') {
+      return
+    }
+
+    if (status.value === 'finalizing') {
+      await queue.idle(FINALIZE_TIMEOUT_MS)
+
+      return
+    }
+
+    await stop('user')
+  }
+
+  let holdTimer: ReturnType<typeof setTimeout> | null = null
+  let isHoldingSpace = false
+  let isSpaceDown = false
+
+  function canStartWithSpace(event: KeyboardEvent): boolean {
+    const element = options.textarea.value
+
+    if (
+      !isHoldSpaceEnabled.value
+      || !isAvailable.value
+      || status.value !== 'idle'
+      || !element
+      || document.activeElement !== element
+      || event.shiftKey
+      || event.ctrlKey
+      || event.metaKey
+      || event.altKey
+      || event.isComposing
+    ) {
+      return false
+    }
+
+    const caret = element.selectionStart
+
+    if (caret !== element.selectionEnd) {
+      return false
+    }
+
+    return caret === 0 || /\s/.test(element.value.charAt(caret - 1))
+  }
+
+  function onSpaceKeyup(event: KeyboardEvent) {
+    if (event.key !== ' ') {
+      return
+    }
+
+    window.removeEventListener('keyup', onSpaceKeyup)
+    isSpaceDown = false
+
+    if (holdTimer) {
+      clearTimeout(holdTimer)
+      holdTimer = null
+      options.insertText(' ')
+
+      return
+    }
+
+    if (isHoldingSpace) {
+      isHoldingSpace = false
+      stop('user')
+    }
+  }
+
+  /**
+   * Hold Space to talk: called first in the textarea's keydown handler.
+   * A tap still types a space; holding it for 350 ms starts a recording
+   * that lasts only while the key is held.
+   */
+  function onTextareaKeydown(event: KeyboardEvent): boolean {
+    if (event.key !== ' ') {
+      return false
+    }
+
+    if (isSpaceDown) {
+      event.preventDefault()
+
+      return true
+    }
+
+    if (!canStartWithSpace(event)) {
+      return false
+    }
+
+    event.preventDefault()
+    isSpaceDown = true
+    window.addEventListener('keyup', onSpaceKeyup)
+    holdTimer = setTimeout(() => {
+      holdTimer = null
+      isHoldingSpace = true
+      start('space')
+    }, HOLD_SPACE_DELAY_MS)
+
+    return true
+  }
+
+  function onTextareaBlur() {
+    if (holdTimer) {
+      clearTimeout(holdTimer)
+      holdTimer = null
+    }
+
+    window.removeEventListener('keyup', onSpaceKeyup)
+    isSpaceDown = false
+
+    if (isHoldingSpace) {
+      isHoldingSpace = false
+      stop('user')
+    }
+  }
+
+  onBeforeUnmount(() => {
+    onTextareaBlur()
+    removeLifecycleListeners()
+    queue.clear()
+    capture?.stop()
+    capture = null
+  })
+
+  return {
+    status,
+    notice,
+    announcement,
+    inFlight,
+    isVoiceHeard,
+    isAvailable,
+    isActive,
+    isHoldSpaceEnabled,
+    resolvedModel,
+    readLevel,
+    start,
+    stop,
+    cancel,
+    finalize,
+    acknowledgeAndStart,
+    retryFailed,
+    dismissNotice,
+    onTextareaKeydown,
+    onTextareaBlur,
+  }
+}

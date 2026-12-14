@@ -1,0 +1,571 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { APICallError } from '@ai-sdk/provider'
+import { createError } from 'evlog'
+
+const mocks = vi.hoisted(() => ({
+  order: [] as string[],
+  loggerSet: vi.fn(),
+  featureOn: true,
+  rateLimit: { allowed: true, retryAfter: null as number | null },
+  consentError: null as unknown,
+  settings: {
+    model: null as string | null,
+    language: null,
+    holdSpace: null,
+    noticeAckProviders: [] as string[],
+  },
+  transcription: vi.fn(),
+  shipStat: vi.fn(),
+  keyProviders: ['openai'] as string[],
+  waitUntil: vi.fn(),
+}))
+
+vi.mock('nuxt/server', () => ({
+  defineEventHandler: (handler: unknown) => handler,
+  getRequestHeader: (
+    event: { headers: Record<string, string> },
+    name: string,
+  ) => event.headers[name.toLowerCase()],
+}))
+
+vi.mock('~~/server/utils/features/guards', () => ({
+  requireFeature: async (_event: unknown, flag: string) => {
+    mocks.order.push('feature')
+
+    if (!mocks.featureOn || flag !== 'voice-input') {
+      throw createError({ message: 'Not found', status: 404 })
+    }
+
+    return { active: true }
+  },
+}))
+
+vi.mock('~~/server/utils/logging/request-logger', () => ({
+  useRequestLogger: () => ({ set: mocks.loggerSet }),
+}))
+
+vi.mock('~~/server/utils/auth-rate-limit', () => ({
+  consumeMemoryRateLimit: (key: string, rule: unknown) => {
+    mocks.order.push('rate-limit')
+    mocks.loggerSet({ rateLimitKey: key, rule })
+
+    return mocks.rateLimit
+  },
+}))
+
+vi.mock('~~/server/utils/legal/consent', () => ({
+  readLegalConsent: async () => {
+    mocks.order.push('consent-read')
+
+    return {}
+  },
+  assertLegalConsent: () => {
+    mocks.order.push('consent-assert')
+
+    if (mocks.consentError) {
+      throw mocks.consentError
+    }
+  },
+}))
+
+vi.mock('~~/server/utils/voice-input/settings', () => ({
+  readVoiceInputSettings: async () => {
+    mocks.order.push('settings')
+
+    return mocks.settings
+  },
+}))
+
+vi.mock('~~/server/utils/voice-input/transcribe', () => ({
+  runVoiceInputTranscription: async (request: unknown) => {
+    mocks.order.push('transcribe')
+
+    return await mocks.transcription(request)
+  },
+}))
+
+vi.mock('~~/server/utils/voice-input/language-stats', () => ({
+  shipVoiceInputLanguageStat: (...args: unknown[]) => {
+    mocks.shipStat(...args)
+  },
+}))
+
+const AUDIO_TEXT = 'SECRET TRANSCRIPT TEXT'
+const CONTEXT_TEXT = 'SECRET CONTEXT'
+
+function buildWavBytes(seconds: number): Uint8Array {
+  const dataBytes = Math.round(seconds * 32_000)
+  const bytes = new Uint8Array(44 + dataBytes)
+  const view = new DataView(bytes.buffer)
+  const writeTag = (offset: number, tag: string) => {
+    for (let index = 0; index < 4; index++) {
+      view.setUint8(offset + index, tag.charCodeAt(index))
+    }
+  }
+
+  writeTag(0, 'RIFF')
+  view.setUint32(4, 36 + dataBytes, true)
+  writeTag(8, 'WAVE')
+  writeTag(12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, 16_000, true)
+  view.setUint32(28, 32_000, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  writeTag(36, 'data')
+  view.setUint32(40, dataBytes, true)
+
+  return bytes
+}
+
+interface EventOptions {
+  audio?: Blob | string | null
+  meta?: string | object | null
+  contentLength?: string
+  formError?: boolean
+  context?: Record<string, unknown>
+}
+
+function createEvent(options: EventOptions = {}) {
+  const form = new FormData()
+  const audio = options.audio === undefined
+    ? new Blob([buildWavBytes(1) as BlobPart], { type: 'audio/wav' })
+    : options.audio
+  const meta = options.meta === undefined
+    ? { dictationId: 'dictation-1234', sequence: 0 }
+    : options.meta
+
+  if (audio !== null) {
+    form.append('audio', audio)
+  }
+
+  if (meta !== null) {
+    form.append(
+      'meta',
+      typeof meta === 'string' ? meta : JSON.stringify(meta),
+    )
+  }
+
+  return {
+    context: options.context ?? {},
+    headers: options.contentLength
+      ? { 'content-length': options.contentLength }
+      : {},
+    req: {
+      formData: async () => {
+        mocks.order.push('form')
+
+        if (options.formError) {
+          throw new Error('bad form')
+        }
+
+        return form
+      },
+    },
+    res: { headers: new Headers() },
+  }
+}
+
+async function callRoute(event: ReturnType<typeof createEvent>) {
+  const { default: handler } = await import(
+    '~~/server/api/v1/voice-input/transcriptions/index.post'
+  )
+
+  return await (handler as unknown as (
+    input: unknown,
+  ) => Promise<Record<string, any>>)(event)
+}
+
+async function failureOf(promise: Promise<unknown>) {
+  try {
+    await promise
+  } catch (exception) {
+    return exception as { status: number, code?: string, message: string }
+  }
+
+  throw new Error('Expected a rejection')
+}
+
+function loggedText() {
+  return JSON.stringify(mocks.loggerSet.mock.calls)
+}
+
+describe('POST /api/v1/voice-input/transcriptions', () => {
+  let session: { user: { id: string } } | null
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.order.length = 0
+    mocks.featureOn = true
+    mocks.rateLimit = { allowed: true, retryAfter: null }
+    mocks.consentError = null
+    mocks.keyProviders = ['openai']
+    mocks.settings = {
+      model: null,
+      language: null,
+      holdSpace: null,
+      noticeAckProviders: [],
+    }
+    mocks.transcription.mockResolvedValue({
+      text: AUDIO_TEXT,
+      language: 'en',
+      providerSeconds: 1,
+      inputAudioTokens: null,
+      outputTextTokens: null,
+    })
+    session = { user: { id: '5' } }
+    vi.stubGlobal('useUserSession', async () => session)
+    vi.stubGlobal('useUnauthorizedError', () => {
+      throw createError({ message: 'Unauthorized', status: 401 })
+    })
+    vi.stubGlobal('useDb', () => ({
+      query: {
+        keys: {
+          findMany: async () => {
+            mocks.order.push('keys')
+
+            return mocks.keyProviders.map((provider) => {
+              return { provider }
+            })
+          },
+        },
+      },
+    }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('answers 401 when nobody is signed in, before the flag check', async () => {
+    session = null
+
+    expect((await failureOf(callRoute(createEvent()))).status).toBe(401)
+    expect(mocks.order).toEqual([])
+  })
+
+  it('answers 404 when the voice-input flag is off', async () => {
+    mocks.featureOn = false
+
+    expect((await failureOf(callRoute(createEvent()))).status).toBe(404)
+    expect(mocks.transcription).not.toHaveBeenCalled()
+  })
+
+  it('answers 429 with Retry-After when rate limited', async () => {
+    mocks.rateLimit = { allowed: false, retryAfter: 12 }
+
+    const event = createEvent()
+    const failure = await failureOf(callRoute(event))
+
+    expect(failure.status).toBe(429)
+    expect(failure.code).toBe('voice-input-rate-limited')
+    expect(event.res.headers.get('Retry-After')).toBe('12')
+    expect(mocks.order).not.toContain('consent-read')
+  })
+
+  it('does not set Retry-After when the limiter gives no wait time', async () => {
+    mocks.rateLimit = { allowed: false, retryAfter: null }
+
+    const event = createEvent()
+
+    await failureOf(callRoute(event))
+
+    expect(event.res.headers.has('Retry-After')).toBe(false)
+  })
+
+  it('checks consent before it reads the form or any key', async () => {
+    mocks.consentError = createError({
+      message: 'Consent is required',
+      status: 403,
+    })
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(403)
+    expect(mocks.order).toEqual([
+      'feature',
+      'rate-limit',
+      'consent-read',
+      'consent-assert',
+    ])
+    expect(mocks.order).not.toContain('keys')
+    expect(mocks.order).not.toContain('form')
+  })
+
+  it('answers 413 from the content-length header before reading the form', async () => {
+    const failure = await failureOf(callRoute(createEvent({
+      contentLength: String(1_572_864 + 8_192 + 1),
+    })))
+
+    expect(failure.status).toBe(413)
+    expect(mocks.order).not.toContain('form')
+  })
+
+  it('answers 413 when the audio part is over the limit', async () => {
+    const failure = await failureOf(callRoute(createEvent({
+      audio: new Blob([new Uint8Array(1_572_865)]),
+    })))
+
+    expect(failure.status).toBe(413)
+    expect(mocks.transcription).not.toHaveBeenCalled()
+  })
+
+  it('answers 400 when the body is not valid form data', async () => {
+    const failure = await failureOf(callRoute(createEvent({
+      formError: true,
+    })))
+
+    expect(failure.status).toBe(400)
+  })
+
+  it('answers 400 when the audio or meta field is missing', async () => {
+    expect((await failureOf(callRoute(createEvent({ audio: null })))).status)
+      .toBe(400)
+    expect((await failureOf(callRoute(createEvent({ meta: null })))).status)
+      .toBe(400)
+    expect((await failureOf(callRoute(createEvent({
+      audio: 'not a file',
+    })))).status).toBe(400)
+  })
+
+  it('answers 400 for meta that is not JSON or breaks the schema', async () => {
+    for (const meta of [
+      'not json',
+      { dictationId: 'short', sequence: 0 },
+      { dictationId: 'dictation-1234', sequence: 0, userId: 1 },
+      { dictationId: 'dictation-1234', sequence: 0, context: 'x'.repeat(301) },
+    ]) {
+      expect((await failureOf(callRoute(createEvent({ meta })))).status)
+        .toBe(400)
+    }
+
+    expect(mocks.transcription).not.toHaveBeenCalled()
+  })
+
+  it('rejects a recording that is not a valid WAV', async () => {
+    const failure = await failureOf(callRoute(createEvent({
+      audio: new Blob([new Uint8Array(100)]),
+    })))
+
+    expect(failure.status).toBe(415)
+    expect(mocks.order).not.toContain('keys')
+  })
+
+  it('rejects a WAV that is too short', async () => {
+    const failure = await failureOf(callRoute(createEvent({
+      audio: new Blob([buildWavBytes(0.1) as BlobPart]),
+    })))
+
+    expect(failure.status).toBe(400)
+  })
+
+  it('answers 422 voice-input-no-key when no voice provider key exists', async () => {
+    mocks.keyProviders = ['anthropic', 'xai']
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(422)
+    expect(failure.code).toBe('voice-input-no-key')
+    expect(mocks.transcription).not.toHaveBeenCalled()
+    expect(loggedText()).toContain('no-key')
+  })
+
+  it('does not use a gateway or non voice key for voice input', async () => {
+    mocks.keyProviders = ['openrouter', 'vercel', 'deepseek', 'qwen']
+
+    expect((await failureOf(callRoute(createEvent()))).status).toBe(422)
+  })
+
+  it('returns text and usage for a successful phrase', async () => {
+    const event = createEvent({
+      meta: {
+        dictationId: 'dictation-1234',
+        sequence: 2,
+        language: 'en-US',
+        context: CONTEXT_TEXT,
+      },
+    })
+    const result = await callRoute(event)
+
+    expect(result.text).toBe(AUDIO_TEXT)
+    expect(result.usage).toMatchObject({
+      model: 'gpt-transcribe',
+      provider: 'openai',
+      seconds: 1,
+      characters: AUDIO_TEXT.length,
+    })
+    expect(result.usage.cost).toBeCloseTo(0.0045 / 60, 10)
+    expect(event.res.headers.get('Cache-Control')).toBe('no-store')
+
+    const request = mocks.transcription.mock.calls[0]![0]
+
+    expect(request).toMatchObject({
+      userId: 5,
+      provider: 'openai',
+      modelId: 'gpt-transcribe',
+      language: 'en-US',
+      context: CONTEXT_TEXT,
+    })
+    expect(request.audio).toBeInstanceOf(Uint8Array)
+  })
+
+  it('runs the checks in the documented order', async () => {
+    await callRoute(createEvent())
+
+    expect(mocks.order).toEqual([
+      'feature',
+      'rate-limit',
+      'consent-read',
+      'consent-assert',
+      'form',
+      'settings',
+      'keys',
+      'transcribe',
+    ])
+  })
+
+  it('uses the saved model when its provider has a key', async () => {
+    mocks.keyProviders = ['openai', 'google']
+    mocks.settings.model = 'gemini-transcribe-1'
+
+    const result = await callRoute(createEvent())
+
+    expect(result.usage.provider).toBe('google')
+    expect(result.usage.model).toBe('gemini-transcribe-1')
+  })
+
+  it('ships a language statistic with no text and the waitUntil hook', async () => {
+    const event = createEvent({
+      context: {
+        cloudflare: { context: { waitUntil: mocks.waitUntil } },
+      },
+    })
+
+    await callRoute(event)
+
+    expect(mocks.shipStat).toHaveBeenCalledTimes(1)
+
+    const [stat, waitUntil] = mocks.shipStat.mock.calls[0]!
+
+    expect(stat).toEqual({
+      language: 'en',
+      languageSource: 'auto',
+      model: 'gpt-transcribe',
+      provider: 'openai',
+      seconds: 1,
+      characters: AUDIO_TEXT.length,
+    })
+    expect(JSON.stringify(stat)).not.toContain(AUDIO_TEXT)
+    expect(typeof waitUntil).toBe('function')
+  })
+
+  it('marks the language source as a hint when the client sends one', async () => {
+    await callRoute(createEvent({
+      meta: { dictationId: 'dictation-1234', sequence: 0, language: 'pl' },
+    }))
+
+    expect(mocks.shipStat.mock.calls[0]![0].languageSource).toBe('hint')
+  })
+
+  it('never puts audio bytes, transcript or context into logger.set', async () => {
+    await callRoute(createEvent({
+      meta: {
+        dictationId: 'dictation-1234',
+        sequence: 0,
+        context: CONTEXT_TEXT,
+      },
+    }))
+
+    const text = loggedText()
+
+    expect(text).not.toContain(AUDIO_TEXT)
+    expect(text).not.toContain(CONTEXT_TEXT)
+
+    const serialized = mocks.loggerSet.mock.calls.flat()
+
+    for (const call of serialized) {
+      const attributes = (call as any)?.attributes?.voiceInput
+
+      if (!attributes) {
+        continue
+      }
+
+      for (const value of Object.values(attributes)) {
+        expect(value).not.toBeInstanceOf(Uint8Array)
+        expect(value).not.toBeInstanceOf(ArrayBuffer)
+      }
+    }
+  })
+
+  it('records counts, model and cost on the wide event after success', async () => {
+    await callRoute(createEvent())
+
+    const call = mocks.loggerSet.mock.calls.find((entry) => {
+      return entry[0]?.attributes?.voiceInput
+    })!
+    const voiceLog = call[0].attributes.voiceInput
+
+    expect(voiceLog).toMatchObject({
+      outcome: 'ok',
+      provider: 'openai',
+      model: 'gpt-transcribe',
+      audioSeconds: 1,
+      characters: AUDIO_TEXT.length,
+    })
+    expect(voiceLog).not.toHaveProperty('text')
+    expect(voiceLog).not.toHaveProperty('language')
+  })
+
+  it('passes the no-key 422 from the transcriber through unchanged', async () => {
+    const noKey = createError({
+      message: 'Voice input needs your OpenAI key',
+      status: 422,
+      code: 'voice-input-no-key',
+    })
+
+    mocks.transcription.mockRejectedValue(noKey)
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure).toBe(noKey)
+  })
+
+  it('maps a provider timeout to 504', async () => {
+    const timeout = new Error('timed out')
+
+    timeout.name = 'TimeoutError'
+    mocks.transcription.mockRejectedValue(timeout)
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(504)
+    expect(failure.code).toBe('voice-input-provider-timeout')
+  })
+
+  it('maps a provider 401 to a 502 that blames the key', async () => {
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'unauthorized',
+      url: 'https://api.openai.com',
+      requestBodyValues: {},
+      statusCode: 401,
+    }))
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(502)
+    expect(failure.message).toBe('OpenAI refused your key')
+    expect(loggedText()).toContain('provider-401')
+  })
+
+  it('maps any other provider failure to a generic 502', async () => {
+    mocks.transcription.mockRejectedValue(new Error('network'))
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(502)
+    expect(failure.message).toBe('The phrase could not be transcribed')
+    expect(loggedText()).not.toContain('network')
+  })
+})

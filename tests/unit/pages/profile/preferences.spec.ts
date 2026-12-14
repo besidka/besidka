@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,15 @@ const mocks = vi.hoisted(() => ({
 }))
 
 const showPinToggle = ref<boolean>(true)
+const isVoiceInputActive = ref<boolean>(false)
+
+mockNuxtImport('useFeature', () => {
+  return (flag: string) => computed(() => {
+    const active = flag === 'voice-input' && isVoiceInputActive.value
+
+    return { enabled: active, active, variant: null }
+  })
+})
 
 mockNuxtImport('useSidebarPinToggle', () => {
   return () => ({ showPinToggle })
@@ -118,6 +127,7 @@ describe('profile preferences page', () => {
     mocks.pushPermission = 'default'
     mocks.isPushSubscribed = false
     showPinToggle.value = true
+    isVoiceInputActive.value = false
     useUserSetting().clearUserContext()
   })
 
@@ -628,5 +638,33 @@ describe('profile preferences page', () => {
       expect(wrapper.find('[data-testid="preferences-reasoning-skeleton"]')
         .exists()).toBe(true)
     })
+  })
+
+  it('hides the Voice input card while the feature is off', async () => {
+    await loadSettings()
+
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-testid="preferences-voice-input-icon"]')
+      .exists()).toBe(false)
+  })
+
+  it('shows the Voice input card in its own section', async () => {
+    isVoiceInputActive.value = true
+    await loadSettings()
+
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-testid="preferences-voice-input-icon"]')
+      .exists()).toBe(true)
+    expect(wrapper.find('[data-testid="voice-input-settings-model"]')
+      .exists()).toBe(true)
+
+    mocks.fetch.mockResolvedValueOnce({})
+    await wrapper.get('[data-testid="voice-input-settings-language"]')
+      .setValue('uk')
+    await flushPromises()
+
+    expect(patchBodies()).toContainEqual({ voiceInput: { language: 'uk' } })
   })
 })

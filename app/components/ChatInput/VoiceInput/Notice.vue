@@ -1,0 +1,139 @@
+<template>
+  <div class="flex px-4 pb-2">
+    <div
+      class="flex max-w-full flex-wrap items-center gap-2 rounded-box border border-base-300 bg-base-100 px-3 py-1.5 text-sm shadow-sm"
+      role="status"
+      data-testid="voice-input-notice"
+      :data-kind="notice.kind"
+    >
+      <Icon
+        :name="iconName"
+        class="size-4 shrink-0 text-base-content/70"
+        aria-hidden="true"
+      />
+      <span
+        class="min-w-0"
+        data-testid="voice-input-notice-text"
+      >
+        {{ text }}
+        <NuxtLink
+          v-if="notice.kind === 'first-use'"
+          to="/privacy-policy#voice-input"
+          class="link link-accent"
+          target="_blank"
+        >
+          Privacy Policy
+        </NuxtLink>
+      </span>
+      <span class="flex shrink-0 gap-3">
+        <button
+          v-if="notice.kind === 'first-use'"
+          type="button"
+          class="btn btn-xs btn-primary min-h-8 hitslop"
+          data-testid="voice-input-notice-start"
+          @pointerdown.prevent
+          @click="emit('start')"
+        >
+          Start dictating
+        </button>
+        <button
+          v-if="notice.kind === 'failed'"
+          type="button"
+          class="btn btn-xs btn-primary min-h-8 hitslop"
+          data-testid="voice-input-notice-retry"
+          @click="emit('retry')"
+        >
+          Retry
+        </button>
+        <NuxtLink
+          v-if="notice.kind === 'no-key'"
+          to="/profile/keys?provider=openai"
+          class="btn btn-xs btn-primary min-h-8 hitslop"
+          data-testid="voice-input-notice-add-key"
+        >
+          Add a key
+        </NuxtLink>
+        <button
+          type="button"
+          class="btn btn-xs btn-ghost min-h-8 hitslop"
+          data-testid="voice-input-notice-dismiss"
+          @click="emit('dismiss')"
+        >
+          {{ notice.kind === 'first-use' ? 'Not now' : 'Dismiss' }}
+        </button>
+      </span>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type {
+  VoiceInputNotice,
+  VoiceInputStopReason,
+} from '~/composables/voice-input'
+import { isIosInstalledApp } from '~/composables/ios-in-app-browser'
+
+const props = defineProps<{
+  notice: VoiceInputNotice
+}>()
+
+const emit = defineEmits<{
+  start: []
+  retry: []
+  dismiss: []
+}>()
+
+const INTERRUPTED_TEXT: Record<VoiceInputStopReason, string> = {
+  user: 'Recording stopped.',
+  hidden: 'Recording stopped: the app went to the background.',
+  limit: 'Recording stopped at the 5-minute limit.',
+  silence: 'Recording stopped after 20 seconds of silence.',
+  slow: 'Recording stopped: the connection is too slow to keep up.',
+  device: 'Recording stopped: the microphone was disconnected.',
+  length: 'Recording stopped: the message reached its length limit.',
+}
+
+const iconName = computed<string>(() => {
+  switch (props.notice.kind) {
+    case 'denied':
+    case 'unavailable':
+      return 'lucide:mic-off'
+    case 'failed':
+      return 'lucide:circle-alert'
+    case 'no-key':
+      return 'lucide:key-round'
+    default:
+      return 'lucide:mic'
+  }
+})
+
+const text = computed<string>(() => {
+  const notice = props.notice
+
+  switch (notice.kind) {
+    case 'first-use':
+      return `Your recording goes to ${notice.providerName} with your own `
+        + 'key to be turned into text. Besidka does not keep it.'
+    case 'denied':
+      return isIosInstalledApp()
+        ? 'Microphone access is blocked. Tap the mic again: iOS asks each '
+        + 'time the app opens.'
+        : 'Microphone access is blocked. Allow it in your browser\'s site '
+          + 'settings, then tap the mic again.'
+    case 'unavailable':
+      return 'No microphone was found.'
+    case 'failed':
+      return notice.count > 1
+        ? `${notice.count} phrases could not be transcribed. ${notice.message}`
+        : `A phrase could not be transcribed. ${notice.message}`
+    case 'interrupted':
+      return INTERRUPTED_TEXT[notice.reason]
+    case 'no-key':
+      return 'Voice input needs an OpenAI or Google key.'
+    case 'in-app-browser':
+      return 'Open this page in Safari to dictate.'
+    default:
+      return ''
+  }
+})
+</script>

@@ -61,6 +61,20 @@
               />
             </ChatInputToolsMenuSection>
           </template>
+          <template v-if="isVoiceInputVisible">
+            <div class="h-px mx-2 my-1 bg-base-content/10" />
+            <ChatInputToolsMenuSection
+              id="voice-input"
+              title="Voice input"
+              icon="lucide:mic"
+              :is-highlighted="highlightedSection === 'voice-input'"
+            >
+              <SettingsVoiceInput
+                inset
+                :disabled="!isSettingsLoaded"
+              />
+            </ChatInputToolsMenuSection>
+          </template>
           <div class="h-px mx-2 my-1 bg-base-content/10" />
           <button
             type="button"
@@ -102,6 +116,7 @@
 
 <script setup lang="ts">
 import type { QuickSettingsSection } from '~/composables/quick-settings-modal'
+import { VOICE_INPUT_FEATURE_KEY } from '#shared/utils/voice-input'
 
 const HIGHLIGHT_DURATION_MS = 1200
 const FOCUSABLE_SELECTOR = [
@@ -128,6 +143,10 @@ const {
   isSettingsLoaded,
   loadPolicy,
 } = useImageUploadFormat()
+const voiceInputFeature = useFeature(VOICE_INPUT_FEATURE_KEY)
+const isVoiceInputVisible = computed<boolean>(() => {
+  return voiceInputFeature.value.active
+})
 const highlightedSection = shallowRef<QuickSettingsSection | null>(null)
 const lastInteraction = shallowRef<'keyboard' | 'pointer'>('keyboard')
 let highlightTimer: ReturnType<typeof setTimeout> | null = null

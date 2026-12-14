@@ -15,6 +15,51 @@
       @navigate="emit('close', { restoreFocus: false })"
     />
     <div
+      v-if="isVoiceMode"
+      data-testid="models-picker-voice-banner"
+      class="shrink-0 flex flex-wrap items-center gap-2 px-2.5 py-2 border-b border-accent/30 bg-accent/10"
+      :class="{ 'rounded-t-2xl': !keyBanner && !isSheet }"
+    >
+      <Icon
+        name="lucide:mic"
+        size="16"
+        class="shrink-0 text-accent"
+      />
+      <span
+        class="grow min-w-0 truncate text-xs font-semibold text-accent"
+      >
+        Voice input · used only for dictation
+      </span>
+      <label class="sr-only" :for="voiceLanguageId">Dictation language</label>
+      <select
+        :id="voiceLanguageId"
+        data-testid="models-picker-voice-language"
+        class="select select-xs w-auto shrink-0 rounded-full"
+        :value="voiceInputSettings.language ?? ''"
+        @change="onVoiceLanguageChange"
+      >
+        <option
+          v-for="option in voiceLanguageOptions"
+          :key="option.value"
+          :value="option.value"
+        >
+          {{ option.label }}
+        </option>
+      </select>
+      <button
+        type="button"
+        data-testid="models-picker-voice-exit"
+        class="btn btn-ghost btn-xs hitslop shrink-0 gap-1 rounded-full"
+        @click="setProviderMode"
+      >
+        <Icon
+          name="lucide:arrow-left"
+          size="12"
+        />
+        Chat models
+      </button>
+    </div>
+    <div
       v-if="activeGateway"
       data-testid="models-picker-gateway-banner"
       class="shrink-0 flex items-center gap-2 px-2.5 py-2 border-b border-accent/30 bg-accent/10"
@@ -33,7 +78,7 @@
       <button
         type="button"
         data-testid="models-picker-gateway-exit"
-        class="btn btn-ghost btn-xs shrink-0 gap-1 rounded-full"
+        class="btn btn-ghost btn-xs hitslop shrink-0 gap-1 rounded-full"
         @click="setProviderMode"
       >
         <Icon
@@ -44,7 +89,7 @@
       </button>
     </div>
     <div
-      v-if="!isActiveGatewayKeyless"
+      v-if="!isActiveGatewayKeyless && !isVoiceMode"
       data-testid="models-picker-search-row"
       class="shrink-0 flex items-center gap-1 p-2 border-b border-base-content/10"
     >
@@ -121,7 +166,8 @@
       </div>
     </div>
     <ChatInputModelsTriggerFilterSection
-      v-if="isSheet && isFilterSectionOpen && !recommendedFilter"
+      v-if="isSheet && isFilterSectionOpen && !recommendedFilter
+        && !isVoiceMode"
       :id="filterSectionId"
       v-model="activeCategory"
       v-model:vision-only="isVisionOnly"
@@ -159,14 +205,19 @@
         data-testid="models-picker-results"
         class="flex-1 overflow-y-auto p-1.5"
         :class="{
-          'pb-9': !activeGateway && filteredModels.length,
+          'pb-9': !activeGateway && !isVoiceMode && filteredModels.length,
           'min-h-[14rem]': !isSheet,
           'min-h-0 overscroll-contain': isSheet
         }"
         :style="isSheet ? resultsFadeStyle : undefined"
       >
+        <ChatInputModelsTriggerVoiceModelList
+          v-if="isVoiceMode"
+          :listbox-id="listboxId"
+          @selected="emit('close', { restoreFocus: true })"
+        />
         <ChatInputModelsTriggerKeyPrompt
-          v-if="isActiveGatewayKeyless"
+          v-else-if="isActiveGatewayKeyless"
           hide-action
           :title="activeGatewayPrompt.title"
           :description="activeGatewayPrompt.description"
@@ -372,12 +423,17 @@
       :gateways="gatewayRailItems"
       :active-gateway-id="activeGateway?.id ?? null"
       :is-pending="isGatewayCatalogPending"
+      :show-voice="isVoiceChipVisible"
+      :is-voice-active="isVoiceMode"
       @toggle-gateway="toggleGateway"
+      @toggle-voice="toggleVoiceMode"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import { VOICE_INPUT_FEATURE_KEY } from '#shared/utils/voice-input'
+import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
 import type { Model, ModelTool } from '#shared/types/providers.d'
 import type {
@@ -429,12 +485,14 @@ const props = withDefaults(defineProps<{
   recommendedModelIds?: string[]
   recommendedFilter?: boolean
   layout?: PickerLayout
+  voiceInput?: boolean
 }>(), {
   filterModel: undefined,
   filterGatewayModel: undefined,
   recommendedModelIds: () => [],
   recommendedFilter: false,
   layout: 'popover',
+  voiceInput: false,
 })
 
 const emit = defineEmits<{
@@ -448,7 +506,12 @@ const {
   toggleFavoriteModel,
   getFavoriteGatewayModels,
   toggleFavoriteGatewayModel,
+  voiceInput: voiceInputSettings,
+  setVoiceInput,
 } = useUserSetting()
+const voiceInputFeature = useFeature(VOICE_INPUT_FEATURE_KEY)
+const voiceLanguageId = useId()
+const voiceLanguageOptions = getVoiceInputLanguageOptions()
 const { hasKeyForProvider, hasAnyKey } = useUserKeys()
 const { googleDataReasonFor } = useGoogleDataRecipientReason()
 const { isDesktop } = useDevice()
@@ -526,6 +589,24 @@ const activeGateway = computed(() => {
     return item.id === mode.gatewayId
   }) ?? null
 })
+
+const isVoiceMode = computed<boolean>(() => {
+  return pickerMode.value.source === 'voice'
+})
+
+const isVoiceChipVisible = computed<boolean>(() => {
+  return props.voiceInput && voiceInputFeature.value.active
+})
+
+function toggleVoiceMode() {
+  switchMode(isVoiceMode.value ? { source: 'provider' } : { source: 'voice' })
+}
+
+function onVoiceLanguageChange(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+
+  setVoiceInput({ language: value || null })
+}
 
 const isActiveGatewayKeyless = computed<boolean>(() => {
   return activeGateway.value?.hasKey === false
@@ -695,7 +776,7 @@ const hasFavorites = computed<boolean>(() => {
  * so the panel never stacks two rails against the same left edge.
  */
 const isRailVisible = computed<boolean>(() => {
-  return !isSearching.value && !activeGateway.value
+  return !isSearching.value && !activeGateway.value && !isVoiceMode.value
 })
 
 const isRailFilterApplied = computed<boolean>(() => {
@@ -1006,7 +1087,7 @@ function switchMode(mode: PickerMode) {
   highlightedModelId.value = null
   closeDetail()
 
-  if (mode.source === 'gateway') {
+  if (mode.source !== 'provider') {
     return
   }
 

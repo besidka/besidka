@@ -50,6 +50,7 @@
             :is-open="isOpen"
             :selected-model-id="selectedModelId"
             :selected-gateway-id="selectedGatewayId"
+            voice-input
             @select="onSelect"
             @close="onClose"
           />
@@ -104,6 +105,7 @@
             :is-open="isOpen"
             :selected-model-id="selectedModelId"
             :selected-gateway-id="selectedGatewayId"
+            voice-input
             @select="onSelect"
             @close="onClose"
           />

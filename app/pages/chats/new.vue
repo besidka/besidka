@@ -117,6 +117,7 @@ const message = customRef<string>((track, trigger) => ({
 const files = ref<FileMetadata[]>([])
 const attachedArtifacts = ref<AttachedArtifact[]>([])
 const skillInvocation = useComposerSkillInvocation()
+const composerVoiceInput = useComposerVoiceInput()
 const builtinCommand = useComposerBuiltinCommand()
 const savedWebSearchTool = prefStorage.getItem('settings_web_search_tool')
 const tools = shallowRef<Tools>(
@@ -442,6 +443,7 @@ async function createResearchChat(
   answers: ResearchAnswer[],
 ): Promise<void> {
   const draftBackup = useChatDraftBackup()
+  const draftVoiceInput = composerVoiceInput.take()
 
   pending.value = true
   startingResearchAnswers.value = answers
@@ -478,6 +480,7 @@ async function createResearchChat(
         },
         ...(projectId.value ? { projectId: projectId.value } : {}),
         ...(memoryExcluded.value ? { memoryExcluded: true } : {}),
+        ...(draftVoiceInput ? { voiceInput: draftVoiceInput } : {}),
       },
       cache: 'no-cache',
     })
@@ -505,6 +508,7 @@ async function createResearchChat(
     message.value = draft
     files.value = draftFiles
     pendingResearchQuery.value = ''
+    composerVoiceInput.restore(draftVoiceInput)
 
     const parsedException = parseError(exception)
 
@@ -610,6 +614,7 @@ async function onSubmit() {
   const draftSkillPart = skillInvocation.part.value
   const draftBuiltinPart = builtinCommand.part.value
   const draftBackup = useChatDraftBackup()
+  const draftVoiceInput = composerVoiceInput.take()
   const { model } = getModel(userModel.value)
 
   if (
@@ -618,6 +623,7 @@ async function onSubmit() {
     && !draftBuiltinPart
     && draft.trim()
   ) {
+    composerVoiceInput.restore(draftVoiceInput)
     await requestResearchClarification(draft, draftFiles)
 
     return
@@ -658,6 +664,7 @@ async function onSubmit() {
         reasoning: reasoning.value,
         ...(projectId.value ? { projectId: projectId.value } : {}),
         ...(memoryExcluded.value ? { memoryExcluded: true } : {}),
+        ...(draftVoiceInput ? { voiceInput: draftVoiceInput } : {}),
       },
       cache: 'no-cache',
     })
@@ -684,6 +691,7 @@ async function onSubmit() {
     files.value = draftFiles
     attachedArtifacts.value = draftArtifacts
     skillInvocation.restore(draftSkillInvocation)
+    composerVoiceInput.restore(draftVoiceInput)
 
     if (await handleConsentError(exception)) {
       return

@@ -28,6 +28,7 @@ interface SettingsRecord {
   projectMemoryGateway: string | null
   typesafeRoles: Record<string, boolean> | null
   dismissedLegalNoticeIds: string[] | null
+  voiceInput: Record<string, unknown> | null
 }
 
 type SettingsValues = Partial<Omit<SettingsRecord, 'id'>>
@@ -56,6 +57,7 @@ const columnDefaults: Omit<SettingsRecord, 'id'> = {
   projectMemoryGateway: null,
   typesafeRoles: null,
   dismissedLegalNoticeIds: null,
+  voiceInput: null,
 }
 
 const imageUploadDefaults = {
@@ -78,6 +80,12 @@ const memoryDefaults = {
   projectMemoryGateway: null,
   typesafeRoles: null,
   dismissedLegalNoticeIds: [],
+  voiceInput: {
+    model: null,
+    language: null,
+    holdSpace: null,
+    noticeAckProviders: [],
+  },
 }
 
 interface FakeStatement {

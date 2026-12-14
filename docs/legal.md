@@ -1396,6 +1396,46 @@ page `docs/help/google-data.md`.
 - **Not verified against the provider.** The OpenAI and Google sandbox network
   status.
 
+## 2026-12-14 Voice input (BES-23): decisions
+
+Engineer-drafted, not lawyer-reviewed. Research in the project files
+(`bes-23/research/03-legal.md`).
+
+- **Not Art. 9 biometric data.** A recording is personal data, but voice
+  becomes biometric data under Art. 9 only when it is processed to identify a
+  person (Art. 4(14), Recital 51, EDPB 02/2021). Besidka asks only for a
+  transcript: no speaker identification, voiceprints, diarization or
+  inference from the voice. Keep it that way; adding any of these needs a new
+  review.
+- **Basis.** Contract, Art. 6(1)(b), at the user's request each time. Special
+  categories the user says are covered by the existing chat consent
+  (Art. 9(2)(a), `2026-11-a`), because dictation is input for a chat sent to
+  the same providers. `CURRENT_CONSENT_VERSION` stays unchanged.
+- **Providers.** OpenAI and Google direct keys only. Not through gateways,
+  not for xAI, DeepSeek, Moonshot AI, Qwen or Anthropic. The Art. 49(1)(a)
+  transfer consent names messages, files, chat excerpts and memory, not
+  recordings, so Qwen needs a voice-specific transfer step first.
+- **Storage.** No recording is stored: each phrase lives in Worker memory for
+  one request. The usage record (seconds, phrases, characters, model,
+  estimated cost) is stored with the sent message.
+- **Logging.** The request line never holds audio, transcript, context or
+  language. The language goes to Axiom as a separate event with no user,
+  request or dictation id and the time rounded down to the hour (owner
+  decision, 2026-12-14: language statistics in Axiom, no user data).
+- **Just-in-time notice.** The first use with each provider shows where the
+  recording goes, with a link to `/privacy-policy#voice-input`, and recording
+  starts only on its Start button. The acknowledgement is stored per
+  provider in `user_settings.voice_input`.
+- **Classification (WP260).** Privacy Policy: material (a new data
+  category). Terms of Use: minor (clarifications of the provider-terms,
+  output-accuracy and other-people's-data duties, and the transmission
+  license). Cookie Policy: minor (`chat_input_backup` wording only; no new
+  key).
+- **Notice: pending the owner.** The owner wants the feature on for everyone
+  at release, with a banner notice if needed. The notice entry, its text and
+  its dates are the owner's to approve in chat; until then the
+  `privacy-policy` revision note says PENDING and the PR must not merge.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

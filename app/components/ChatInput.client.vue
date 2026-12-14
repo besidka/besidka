@@ -55,7 +55,20 @@
         @turn-on="turnOnSuggestedConnector"
         @dismiss="dismissSuggestedConnector"
       />
+      <ChatInputVoiceInputNotice
+        v-if="voiceInput.notice.value"
+        :notice="voiceInput.notice.value"
+        @start="voiceInput.acknowledgeAndStart"
+        @retry="voiceInput.retryFailed"
+        @dismiss="voiceInput.dismissNotice"
+      />
     </div>
+    <span
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      data-testid="voice-input-live-region"
+    >{{ voiceInput.announcement.value }}</span>
     <div class="flex justify-center w-full px-2">
       <UiBubble
         class="relative z-20 grow !p-0 !rounded-b-none !border-8 !border-b-0 !border-accent/40"
@@ -139,7 +152,17 @@
             />
           </div>
           <div class="flex items-center justify-between gap-2 p-2 pb-0">
-            <div class="flex items-center gap-1 min-w-0">
+            <ChatInputVoiceInputRecordingBar
+              v-if="voiceInput.isActive.value"
+              :status="voiceInput.status.value"
+              :voice="voiceInput.isVoiceHeard.value"
+              :in-flight="voiceInput.inFlight.value"
+              :read-level="voiceInput.readLevel"
+            />
+            <div
+              v-show="!voiceInput.isActive.value"
+              class="flex items-center gap-1 min-w-0"
+            >
               <div class="min-w-0">
                 <LazyChatInputModelsTrigger hydrate-on-idle />
               </div>
@@ -164,7 +187,15 @@
                 @remove-tile="removeTile"
               />
             </div>
-            <div class="flex items-center gap-2">
+            <div
+              class="flex items-center"
+              :class="isMiniMicVisible ? 'gap-3' : 'gap-2'"
+            >
+              <ChatInputVoiceInputMiniButton
+                v-if="isMiniMicVisible"
+                :label="voiceButtonLabel"
+                @start="voiceInput.start('button')"
+              />
               <UiButton
                 v-show="displayStop"
                 data-testid="stop-generation"
@@ -191,16 +222,30 @@
               <UiButton
                 v-show="!displayStop && !canShowRegenerate"
                 data-testid="send-message"
+                :data-mode="mainButtonMode"
                 mode="accent"
                 circle
-                :disabled="!hasMessage || isClarifying || researchJobActive
-                  || isDriveBusy"
-                :title="sendButtonTitle"
-                icon-name="lucide:arrow-up"
+                :disabled="mainButtonMode === 'send'
+                  && (!hasMessage || isClarifying || researchJobActive
+                    || isDriveBusy)"
+                :title="mainButtonTitle"
+                :icon-name="mainButtonIcon"
                 icon-only
                 tooltip-position="left"
-                @click="sendMessage"
-              />
+                @pointerdown="onMainButtonPointerdown"
+                @click="onMainButtonClick"
+              >
+                <template
+                  v-if="mainButtonMode === 'busy'"
+                  #icon
+                >
+                  <Icon
+                    name="lucide:loader-circle"
+                    size="20"
+                    class="animate-spin"
+                  />
+                </template>
+              </UiButton>
             </div>
           </div>
 
@@ -958,6 +1003,8 @@ function focusMessageAtEnd() {
 const prefilledTexts = shallowRef<string[]>([])
 
 async function prefillMessage(text: string) {
+  await voiceInput.finalize()
+
   const draft = message.value.trimEnd()
 
   prefilledTexts.value = [...prefilledTexts.value, text]
@@ -996,6 +1043,126 @@ const {
   onLongPaste: attachLongPaste,
   continueListsOnEnter: () => !isDesktop,
 })
+
+const voiceInput = useVoiceInput({
+  textarea,
+  insertText: insertTextAtSelection,
+  maxLength: MAX_USER_MESSAGE_TEXT_LENGTH,
+  isDesktop,
+})
+const openChatInputPopover = useState<'models' | 'tools' | null>(
+  'chat-input:open-popover',
+  () => null,
+)
+
+watch(voiceInput.isActive, (isActive) => {
+  if (isActive) {
+    openChatInputPopover.value = null
+  }
+})
+
+const VOICE_SEND_GUARD_MS = 600
+let voiceStoppedAt = 0
+
+type MainButtonMode = 'send' | 'mic' | 'stop' | 'busy'
+
+const mainButtonMode = computed<MainButtonMode>(() => {
+  const status = voiceInput.status.value
+
+  if (status === 'requesting' || status === 'finalizing') {
+    return 'busy'
+  }
+
+  if (status === 'recording') {
+    return 'stop'
+  }
+
+  if (voiceInput.isAvailable.value && !hasMessage.value) {
+    return 'mic'
+  }
+
+  return 'send'
+})
+
+const voiceButtonLabel = computed<string>(() => {
+  const model = voiceInput.resolvedModel.value
+  const base = model ? `Dictate with ${model.model.name}` : 'Dictate'
+
+  return voiceInput.isHoldSpaceEnabled.value
+    ? `${base} (hold Space)`
+    : base
+})
+
+const isMiniMicVisible = computed<boolean>(() => {
+  return voiceInput.isAvailable.value
+    && !voiceInput.isActive.value
+    && !props.displayStop
+    && (hasMessage.value || canShowRegenerate.value)
+})
+
+const mainButtonIcon = computed<string>(() => {
+  switch (mainButtonMode.value) {
+    case 'mic':
+      return 'lucide:mic'
+    case 'stop':
+      return 'lucide:square'
+    default:
+      return 'lucide:arrow-up'
+  }
+})
+
+const mainButtonTitle = computed<string>(() => {
+  switch (mainButtonMode.value) {
+    case 'mic':
+      return voiceButtonLabel.value
+    case 'stop':
+      return 'Stop dictation'
+    case 'busy':
+      return voiceInput.status.value === 'requesting'
+        ? 'Waiting for microphone permission'
+        : 'Finishing dictation'
+    default:
+      return sendButtonTitle.value
+  }
+})
+
+function onMainButtonPointerdown(event: PointerEvent) {
+  if (mainButtonMode.value !== 'send') {
+    event.preventDefault()
+  }
+}
+
+async function stopDictation() {
+  voiceStoppedAt = Date.now()
+  await voiceInput.stop('user')
+  voiceStoppedAt = Date.now()
+}
+
+function onMainButtonClick() {
+  switch (mainButtonMode.value) {
+    case 'mic':
+      voiceInput.start('button')
+
+      return
+    case 'stop':
+      stopDictation()
+
+      return
+    case 'busy':
+      return
+    default:
+      if (Date.now() - voiceStoppedAt < VOICE_SEND_GUARD_MS) {
+        return
+      }
+
+      sendMessage()
+  }
+}
+
+async function stopDictationAndSend() {
+  await stopDictation()
+  await sendMessage()
+}
 
 const hasMessage = computed<boolean>(() => {
   return !!input.value?.trim().length
@@ -1423,6 +1590,10 @@ function saveDefaultReasoningLevel(level: ReasoningLevel) {
 const isChatInputVisibleOnScroll = computed<boolean>(() => {
   if (props.anyMessagesSelected) {
     return false
+  }
+
+  if (voiceInput.isActive.value) {
+    return true
   }
 
   if (
@@ -1903,9 +2074,14 @@ function onTextareaFocus() {
 function onTextareaBlur() {
   onKeyboardBlur()
   commands.reset()
+  voiceInput.onTextareaBlur()
 }
 
 function onTextareaKeydown(event: KeyboardEvent) {
+  if (onVoiceInputKeydown(event)) {
+    return
+  }
+
   if (commands.onKeydown(event) || onMarkdownKeydown(event)) {
     return
   }
@@ -1922,6 +2098,43 @@ function onTextareaKeydown(event: KeyboardEvent) {
   }
 
   handleEnter(event)
+}
+
+/**
+ * While dictating, Esc cancels the recording and Enter (desktop) stops it,
+ * waits for the last phrase and sends. Otherwise Space may start a
+ * hold-to-talk recording.
+ */
+function onVoiceInputKeydown(event: KeyboardEvent): boolean {
+  if (!voiceInput.isActive.value) {
+    return voiceInput.onTextareaKeydown(event)
+  }
+
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    voiceInput.cancel()
+
+    return true
+  }
+
+  const hasModifier = event.shiftKey
+    || event.ctrlKey
+    || event.metaKey
+    || event.altKey
+
+  if (
+    event.key === 'Enter'
+    && isDesktop
+    && !hasModifier
+    && !isImeEvent(event)
+  ) {
+    event.preventDefault()
+    stopDictationAndSend()
+
+    return true
+  }
+
+  return false
 }
 
 function handleEnter(event: KeyboardEvent) {
@@ -1972,6 +2185,8 @@ async function sendMessage() {
 }
 
 async function sendComposerMessage() {
+  await voiceInput.finalize()
+
   if (!hasMessage.value) {
     return useWarningMessage('Please enter a message before sending.')
   }
