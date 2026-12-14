@@ -47,8 +47,9 @@ notice). Users turn it off in Labs.
 - Text lands at a tracked anchor, phrase by phrase, through the
   `insertText` helper of `useMarkdownTextarea`, so native undo keeps working.
   The anchor follows edits the user makes elsewhere in the text.
-- A recording stops on Stop, Space release, 20 s of silence, 5 minutes, the
-  message length limit, more than five phrases waiting (slow connection), a
+- A recording stops on Stop, Space release, 8 s without voice, 10 s without
+  any new text while nothing is waiting (noise the gate let through, owner
+  request BES-604), 5 minutes, the message length limit, more than five phrases waiting (slow connection), a
   lost microphone, and when the page is hidden. Every stop other than the
   user's shows a notice that says why.
 
@@ -114,12 +115,22 @@ The request's wide event carries `attributes.voiceInput`: `dictationId`
 or `hint`), provider, model, characters, latency, outcome and error code. It
 never holds the audio, the transcript, the context or the language.
 
-The language is counted by a separate Axiom event (`voice_input_language`,
-`server/utils/voice-input/language-stats.ts`) that holds only the language,
-its source, the model, the provider, seconds and characters, with the time
-rounded down to the hour and no user id, request id or dictation id. The
-owner asked for language statistics in Axiom without any link to a user
-(2026-12-14).
+The language reaches Axiom only as daily totals
+(`server/utils/voice-input/language-stats.ts`). Each phrase writes one KV key
+`voice-lang:<UTC day>:<random uuid>` whose metadata holds the language, its
+source, the model, the provider, seconds and characters, with a 4-day TTL and
+no user id, request id or dictation id. The hourly cron
+(`server/plugins/voice-input-language-sweep.ts`, `0 * * * *`) sums every
+finished day of the last three, ships one `voice_input_language_daily` event
+per language, source, model and provider (phrases, total seconds, total
+characters, timestamp at the start of the day) and marks the day done with
+`voice-lang-done:<day>`; the phrase keys expire on their own. A per-phrase
+event, even without ids and rounded to the hour, could be joined back to the
+request line on model, seconds and characters (Axiom keeps its own ingest
+time), so it was replaced (review B1). The owner asked for language
+statistics in Axiom without any link to a user (2026-12-14). KV list is
+eventually consistent, so a phrase from the last minute of a day may be
+missing from its total.
 
 ## Settings
 
@@ -154,3 +165,19 @@ until a voice-specific transfer step exists.
 - Dictation cost when deep research starts inside an existing chat: the
   usage stays pending and rides on the next normal send.
 - More providers (xAI, Qwen and others) and a gateway path.
+
+## Known limits (accepted for v1)
+
+- Pending dictation cost lives only in the composer's memory. It is lost when
+  the user never sends, closes the tab, or presses Esc on a phrase the
+  provider already billed, and when a phrase answers after the 30 s finalize
+  wait (its text and cost are dropped on purpose, so they never land in the
+  next message). Cost reports can therefore under-count.
+- The seconds come from the WAV header the client sends. A user can only
+  under-report their own cost; no other user is affected.
+- The rate limit counts per user in each Worker isolate's memory, so a
+  user spread over several isolates gets more: a soft guard, not a hard
+  limit.
+- Gemini sometimes returns an empty text for a short phrase, or loops and
+  repeats a sentence; `collapseRepeatedSentences` drops a sentence that
+  repeats the one right before it in the same answer.

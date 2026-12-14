@@ -143,6 +143,45 @@ function readLanguage(
   return null
 }
 
+const SENTENCE_BOUNDARY = /(?<=[.!?…])\s+/u
+const MIN_REPEATED_SENTENCE_LENGTH = 8
+
+function normalizeSentence(sentence: string): string {
+  return sentence.toLocaleLowerCase().replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * Drops a sentence that repeats the one right before it in the same answer.
+ * Speech models sometimes loop on unclear audio and return a sentence twice
+ * (seen with `gemini-transcribe-1`, BES-604); a person rarely says the same
+ * sentence of eight or more characters twice in a row within one phrase.
+ */
+export function collapseRepeatedSentences(text: string): string {
+  const sentences = text.split(SENTENCE_BOUNDARY)
+
+  if (sentences.length < 2) {
+    return text
+  }
+
+  const kept: string[] = []
+
+  for (const sentence of sentences) {
+    const previous = kept[kept.length - 1]
+
+    if (
+      previous !== undefined
+      && sentence.trim().length >= MIN_REPEATED_SENTENCE_LENGTH
+      && normalizeSentence(previous) === normalizeSentence(sentence)
+    ) {
+      continue
+    }
+
+    kept.push(sentence)
+  }
+
+  return kept.join(' ')
+}
+
 /**
  * Runs one phrase through the user's own speech-to-text key. It calls the
  * model's `doGenerate()` directly, because `transcribe()` from `ai` drops the
@@ -183,7 +222,7 @@ export async function runVoiceInputTranscription(
   const usage = readUsage((result as { usage?: unknown }).usage)
 
   return {
-    text: result.text.trim(),
+    text: collapseRepeatedSentences(result.text.trim()),
     language: readLanguage(result.language, result.providerMetadata),
     providerSeconds: usage.providerSeconds
       ?? readNumber(result.durationInSeconds),

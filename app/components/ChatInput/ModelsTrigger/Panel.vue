@@ -34,7 +34,8 @@
       <select
         :id="voiceLanguageId"
         data-testid="models-picker-voice-language"
-        class="select select-xs w-auto shrink-0 rounded-full"
+        class="select w-auto shrink-0 rounded-full"
+        :class="isSheet ? 'select-sm pointer-coarse:min-h-11' : 'select-xs'"
         :value="voiceInputSettings.language ?? ''"
         @change="onVoiceLanguageChange"
       >

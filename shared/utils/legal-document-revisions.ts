@@ -11,14 +11,14 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '2e732e85b071d079f2d201a4de83a07008ba214a993d2a132036dd2e01241320',
+    hash: '1aec14f25ff572aa598aa52c62815ad4bc6ac77f01aa2799d79aac7f34d136f6',
     classification: 'material',
     noticeId: '2026-12-voice-input',
     note: 'VOICE INPUT (BES-23, '
       + '2026-12-14), the Voice input section, the usage record and '
       + 'settings bullets, the legal-basis, recipient, transfer, logging '
-      + '(per-phrase line without language; a separate language event '
-      + 'without any id, hour-rounded) and retention rows, and the '
+      + '(per-phrase line without language; the language only in daily '
+      + 'totals without any id) and retention rows, and the '
       + 'Sensitive information paragraph. Judged MATERIAL (voice recordings '
       + 'are a new data category). Notice 2026-12-voice-input, text and '
       + 'banner-only release approved by the owner in chat on 2026-12-14. '

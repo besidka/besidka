@@ -92,7 +92,11 @@ export default defineEventHandler(async (event) => {
     chat: {
       slug: params.data.slug,
       title: chat.title ?? '',
-      cost: share.showMetadata ? getContextCost(visibleRows) : null,
+      cost: share.showMetadata
+        ? getContextCost(rows.map((row) => {
+          return { ...row, voiceInput: null }
+        }))
+        : null,
       models: share.showMetadata ? collectContextModels(rows) : [],
       allowBranch: share.allowBranch === true,
     },

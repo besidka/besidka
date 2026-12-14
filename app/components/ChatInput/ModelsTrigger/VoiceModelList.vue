@@ -124,43 +124,45 @@
               />
             </button>
           </div>
-          <dl
+          <div
             v-if="detailId === entry.model.id"
             :data-testid="`voice-model-detail-${entry.model.id}`"
-            class="mx-2 mb-2 mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-box bg-base-200/60 p-3 text-xs"
+            class="mx-2 mb-2 mt-1 flex flex-col gap-1 rounded-box bg-base-200/60 p-3 text-xs"
           >
-            <dd class="col-span-2 text-base-content/80">
+            <p class="text-base-content/80">
               {{ entry.model.description }}
-            </dd>
-            <dt class="text-base-content/50">
-              Price
-            </dt>
-            <dd>{{ entry.model.price.display }}</dd>
-            <dt class="text-base-content/50">
-              Languages
-            </dt>
-            <dd>{{ describeLanguages(entry) }}</dd>
-            <template v-if="isLegacy(entry) || entry.model.status">
+            </p>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
               <dt class="text-base-content/50">
-                Status
+                Price
               </dt>
-              <dd>
-                {{ describeStatus(entry) }}
-              </dd>
-            </template>
-            <template v-if="entry.model.releaseDate">
+              <dd>{{ entry.model.price.display }}</dd>
               <dt class="text-base-content/50">
-                Released
+                Languages
               </dt>
-              <dd>{{ entry.model.releaseDate }}</dd>
-            </template>
-            <dd
+              <dd>{{ describeLanguages(entry) }}</dd>
+              <template v-if="isLegacy(entry) || entry.model.status">
+                <dt class="text-base-content/50">
+                  Status
+                </dt>
+                <dd>
+                  {{ describeStatus(entry) }}
+                </dd>
+              </template>
+              <template v-if="entry.model.releaseDate">
+                <dt class="text-base-content/50">
+                  Released
+                </dt>
+                <dd>{{ entry.model.releaseDate }}</dd>
+              </template>
+            </dl>
+            <p
               v-if="entry.model.dataNote"
-              class="col-span-2 text-warning"
+              class="text-warning"
             >
               {{ entry.model.dataNote }}
-            </dd>
-            <dd class="col-span-2 text-base-content/50">
+            </p>
+            <p class="text-base-content/50">
               Price checked {{ entry.model.priceCheckedAt }}.
               <a
                 :href="entry.model.priceSource"
@@ -170,8 +172,8 @@
               >
                 Source
               </a>
-            </dd>
-          </dl>
+            </p>
+          </div>
         </li>
       </template>
     </ul>

@@ -3221,6 +3221,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/voice-input/wav.spec.ts',
     'tests/unit/server/utils/voice-input/transcribe.spec.ts',
     'tests/unit/server/utils/voice-input/language-stats.spec.ts',
+    'tests/unit/server/plugins/voice-input-language-sweep.spec.ts',
     'tests/unit/server/utils/voice-input/settings.spec.ts',
     'tests/unit/server/api/voice-input-transcriptions.spec.ts',
   ]
@@ -6369,7 +6370,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/(utils\/voice-input\/[a-z-]+\.ts|api\/v1\/voice-input\/.+\.ts)$/,
+      pattern: /^server\/(utils\/voice-input\/[a-z-]+\.ts|api\/v1\/voice-input\/.+\.ts|plugins\/voice-input-language-sweep\.ts)$/,
       tests: voiceInputServerTests,
     },
     {

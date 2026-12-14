@@ -1,17 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   VOICE_INPUT_LANGUAGE_ACTION,
+  VOICE_INPUT_LANGUAGE_TTL_SECONDS,
   buildVoiceInputLanguageEvent,
-  shipVoiceInputLanguageStat,
-  toHourTimestamp,
+  collectVoiceInputLanguageTotals,
+  recordVoiceInputLanguage,
+  shipVoiceInputLanguageTotals,
+  toUtcDay,
 } from '~~/server/utils/voice-input/language-stats'
 
-const mocks = vi.hoisted(() => ({
-  shipWideEventToAxiom: vi.fn(),
-}))
-
 vi.mock('~~/server/utils/evlog-drains', () => ({
-  shipWideEventToAxiom: mocks.shipWideEventToAxiom,
+  shipWideEventToAxiom: vi.fn(),
 }))
 
 const stat = {
@@ -19,131 +18,263 @@ const stat = {
   languageSource: 'hint' as const,
   model: 'gpt-transcribe',
   provider: 'openai',
-  seconds: 4.5,
+  seconds: 4.567,
   characters: 62,
 }
 
-describe('toHourTimestamp', () => {
-  it('rounds down to the start of the UTC hour', () => {
-    expect(toHourTimestamp(new Date('2026-12-14T13:47:59.321Z')))
-      .toBe('2026-12-14T13:00:00.000Z')
+interface StoredKey {
+  name: string
+  metadata?: unknown
+}
+
+function createKv() {
+  const keys: StoredKey[] = []
+  const values = new Map<string, string>()
+  const kv = {
+    keys,
+    values,
+    put: vi.fn(async (
+      name: string,
+      value: string,
+      options?: { metadata?: unknown },
+    ) => {
+      keys.push({ name, metadata: options?.metadata })
+      values.set(name, value)
+    }),
+    get: vi.fn(async (name: string) => {
+      return values.get(name) ?? null
+    }),
+    list: vi.fn(async (options: {
+      prefix: string
+      cursor?: string
+    }) => {
+      const matching = keys.filter((key) => {
+        return key.name.startsWith(options.prefix)
+      })
+      const start = options.cursor ? Number(options.cursor) : 0
+      const page = matching.slice(start, start + 2)
+      const next = start + 2
+
+      return {
+        keys: page,
+        list_complete: next >= matching.length,
+        cursor: String(next),
+      }
+    }),
+  }
+
+  return kv
+}
+
+describe('toUtcDay', () => {
+  it('returns the UTC calendar day', () => {
+    expect(toUtcDay(new Date('2026-12-14T23:59:59.000Z')))
+      .toBe('2026-12-14')
+  })
+})
+
+describe('recordVoiceInputLanguage', () => {
+  it('stores one random key per phrase under the day, with no ids', () => {
+    const kv = createKv()
+    const waitUntil = vi.fn()
+
+    recordVoiceInputLanguage(
+      stat,
+      waitUntil,
+      kv as never,
+      new Date('2026-12-14T13:47:59.321Z'),
+    )
+
+    expect(waitUntil).toHaveBeenCalledTimes(1)
+    expect(kv.put).toHaveBeenCalledTimes(1)
+
+    const [name, value, options] = kv.put.mock.calls[0]!
+
+    expect(name).toMatch(/^voice-lang:2026-12-14:[0-9a-f-]{36}$/)
+    expect(value).toBe('')
+    expect(options).toEqual({
+      metadata: {
+        l: 'pl',
+        s: 'hint',
+        m: 'gpt-transcribe',
+        p: 'openai',
+        t: 4.57,
+        c: 62,
+      },
+      expirationTtl: VOICE_INPUT_LANGUAGE_TTL_SECONDS,
+    })
   })
 
-  it('does not mutate the date it receives', () => {
-    const now = new Date('2026-12-14T13:47:59.321Z')
+  it('stores unknown when the provider did not detect a language', () => {
+    const kv = createKv()
 
-    toHourTimestamp(now)
+    recordVoiceInputLanguage(
+      { ...stat, language: null },
+      undefined,
+      kv as never,
+    )
 
-    expect(now.toISOString()).toBe('2026-12-14T13:47:59.321Z')
+    expect(
+      (kv.put.mock.calls[0]![2] as { metadata: { l: string } }).metadata.l,
+    ).toBe('unknown')
+  })
+
+  it('never throws when the KV write fails', async () => {
+    const kv = {
+      put: vi.fn(async () => {
+        throw new Error('KV down')
+      }),
+    }
+    const waitUntil = vi.fn()
+
+    expect(() => {
+      recordVoiceInputLanguage(stat, waitUntil, kv as never)
+    }).not.toThrow()
+    await expect(waitUntil.mock.calls[0]![0]).resolves.toBeUndefined()
+  })
+})
+
+describe('collectVoiceInputLanguageTotals', () => {
+  it('sums phrases by language, source, model and provider', async () => {
+    const kv = createKv()
+    const now = new Date('2026-12-13T10:00:00.000Z')
+
+    recordVoiceInputLanguage(stat, undefined, kv as never, now)
+    recordVoiceInputLanguage(
+      { ...stat, seconds: 1.111, characters: 8 },
+      undefined,
+      kv as never,
+      now,
+    )
+    recordVoiceInputLanguage(
+      { ...stat, language: 'uk', languageSource: 'auto' },
+      undefined,
+      kv as never,
+      now,
+    )
+    recordVoiceInputLanguage(
+      stat,
+      undefined,
+      kv as never,
+      new Date('2026-12-14T00:00:01.000Z'),
+    )
+    kv.keys.push({ name: 'voice-lang:2026-12-13:broken', metadata: null })
+
+    const totals = await collectVoiceInputLanguageTotals(
+      '2026-12-13',
+      kv as never,
+    )
+
+    expect(totals).toEqual([
+      {
+        day: '2026-12-13',
+        language: 'pl',
+        languageSource: 'hint',
+        model: 'gpt-transcribe',
+        provider: 'openai',
+        phrases: 2,
+        seconds: 5.68,
+        characters: 70,
+      },
+      {
+        day: '2026-12-13',
+        language: 'uk',
+        languageSource: 'auto',
+        model: 'gpt-transcribe',
+        provider: 'openai',
+        phrases: 1,
+        seconds: 4.57,
+        characters: 62,
+      },
+    ])
+    expect(kv.list.mock.calls.length).toBeGreaterThan(1)
   })
 })
 
 describe('buildVoiceInputLanguageEvent', () => {
-  it('ships the language statistic with an hour rounded time', () => {
-    const event = buildVoiceInputLanguageEvent(
-      stat,
-      new Date('2026-12-14T09:59:59.999Z'),
-    ) as unknown as Record<string, any>
-
-    expect(event.timestamp).toBe('2026-12-14T09:00:00.000Z')
-    expect(event.action).toBe(VOICE_INPUT_LANGUAGE_ACTION)
-    expect(event.level).toBe('info')
-    expect(event.attributes.voiceInputLanguage).toEqual({
+  it('builds a daily total event with the day as its time and no ids', () => {
+    const event = buildVoiceInputLanguageEvent({
+      day: '2026-12-13',
       language: 'pl',
       languageSource: 'hint',
       model: 'gpt-transcribe',
       provider: 'openai',
-      seconds: 4.5,
-      characters: 62,
-    })
-  })
+      phrases: 2,
+      seconds: 5.68,
+      characters: 70,
+    }) as unknown as Record<string, unknown>
 
-  it('uses "unknown" for a missing language', () => {
-    const event = buildVoiceInputLanguageEvent(
-      { ...stat, language: null },
-    ) as unknown as Record<string, any>
+    expect(event.action).toBe(VOICE_INPUT_LANGUAGE_ACTION)
+    expect(event.timestamp).toBe('2026-12-13T00:00:00.000Z')
 
-    expect(event.attributes.voiceInputLanguage.language).toBe('unknown')
-  })
+    const serialized = JSON.stringify(event)
 
-  it('carries no user, chat, request, session, ip or text fields', () => {
-    const event = buildVoiceInputLanguageEvent(
-      stat,
-    ) as unknown as Record<string, unknown>
-    const forbidden = [
-      'userId',
-      'user',
-      'chatId',
-      'chat',
-      'requestId',
-      'sessionId',
-      'ip',
-      'userAgent',
-      'text',
-      'transcript',
-      'context',
-      'dictationId',
-      'path',
-      'method',
-    ]
-
-    for (const key of forbidden) {
-      expect(event).not.toHaveProperty(key)
+    for (const field of ['userId', 'requestId', 'dictationId', 'ip']) {
+      expect(serialized).not.toContain(field)
     }
-
-    expect(Object.keys(event.attributes as object)).toEqual([
-      'voiceInputLanguage',
-    ])
-    expect(Object.keys(
-      (event.attributes as Record<string, object>).voiceInputLanguage!,
-    ).sort()).toEqual([
-      'characters',
-      'language',
-      'languageSource',
-      'model',
-      'provider',
-      'seconds',
-    ])
   })
 })
 
-describe('shipVoiceInputLanguageStat', () => {
-  beforeEach(() => {
-    mocks.shipWideEventToAxiom.mockReset()
+describe('shipVoiceInputLanguageTotals', () => {
+  it('ships each finished day once and marks it done', async () => {
+    const kv = createKv()
+    const shipWideEvent = vi.fn(async () => {
+      return undefined
+    })
+
+    recordVoiceInputLanguage(
+      stat,
+      undefined,
+      kv as never,
+      new Date('2026-12-13T10:00:00.000Z'),
+    )
+    recordVoiceInputLanguage(
+      stat,
+      undefined,
+      kv as never,
+      new Date('2026-12-14T10:00:00.000Z'),
+    )
+
+    const now = new Date('2026-12-14T12:00:00.000Z')
+    const first = await shipVoiceInputLanguageTotals({
+      now,
+      kv: kv as never,
+      shipWideEvent: shipWideEvent as never,
+    })
+
+    expect(first).toEqual({
+      days: ['2026-12-11', '2026-12-12', '2026-12-13'],
+      events: 1,
+    })
+    expect(shipWideEvent).toHaveBeenCalledTimes(1)
+
+    const second = await shipVoiceInputLanguageTotals({
+      now,
+      kv: kv as never,
+      shipWideEvent: shipWideEvent as never,
+    })
+
+    expect(second).toEqual({ days: [], events: 0 })
+    expect(shipWideEvent).toHaveBeenCalledTimes(1)
   })
 
-  it('ships one event through the Axiom helper and hands it to waitUntil', () => {
-    const promise = Promise.resolve('shipped')
-    const waitUntil = vi.fn()
+  it('does not mark a day done when shipping fails', async () => {
+    const kv = createKv()
 
-    mocks.shipWideEventToAxiom.mockReturnValue(promise)
+    recordVoiceInputLanguage(
+      stat,
+      undefined,
+      kv as never,
+      new Date('2026-12-13T10:00:00.000Z'),
+    )
 
-    shipVoiceInputLanguageStat(stat, waitUntil)
-
-    expect(mocks.shipWideEventToAxiom).toHaveBeenCalledTimes(1)
-
-    const shipped = mocks.shipWideEventToAxiom.mock.calls[0]![0]
-
-    expect(shipped.action).toBe(VOICE_INPUT_LANGUAGE_ACTION)
-    expect(shipped.timestamp).toMatch(/T\d{2}:00:00\.000Z$/)
-    expect(waitUntil).toHaveBeenCalledTimes(1)
-    expect(waitUntil.mock.calls[0]![0]).toBeInstanceOf(Promise)
-  })
-
-  it('swallows a drain failure', async () => {
-    const waitUntil = vi.fn()
-
-    mocks.shipWideEventToAxiom.mockRejectedValue(new Error('axiom down'))
-
-    shipVoiceInputLanguageStat(stat, waitUntil)
-
-    await expect(waitUntil.mock.calls[0]![0]).resolves.toBeUndefined()
-  })
-
-  it('works without a waitUntil', () => {
-    mocks.shipWideEventToAxiom.mockResolvedValue(undefined)
-
-    expect(() => shipVoiceInputLanguageStat(stat)).not.toThrow()
-    expect(mocks.shipWideEventToAxiom).toHaveBeenCalledTimes(1)
+    await expect(shipVoiceInputLanguageTotals({
+      now: new Date('2026-12-14T12:00:00.000Z'),
+      kv: kv as never,
+      shipWideEvent: vi.fn(async () => {
+        throw new Error('Axiom down')
+      }) as never,
+    })).rejects.toThrow('Axiom down')
+    expect(kv.values.get('voice-lang-done:2026-12-13')).toBeUndefined()
   })
 })

@@ -19,7 +19,7 @@ import {
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-import { shipVoiceInputLanguageStat } from '~~/server/utils/voice-input/language-stats'
+import { recordVoiceInputLanguage } from '~~/server/utils/voice-input/language-stats'
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { runVoiceInputTranscription } from '~~/server/utils/voice-input/transcribe'
 import { readVoiceInputWav } from '~~/server/utils/voice-input/wav'
@@ -48,6 +48,38 @@ function readErrorCode(exception: unknown): string {
   return 'provider-error'
 }
 
+const PROVIDER_ERROR_TOKEN = /^[\w.-]{1,64}$/
+
+/**
+ * A fixed, content-free reason for a provider failure, read from the
+ * provider's error type and code (never its message text, which can echo
+ * input). `missing-scope` is OpenAI's restricted key without audio access.
+ */
+export function readProviderReason(exception: unknown): string | null {
+  if (!APICallError.isInstance(exception)) {
+    return null
+  }
+
+  const body = exception.responseBody ?? ''
+
+  if (/missing scopes?|insufficient permissions/i.test(body)) {
+    return 'missing-scope'
+  }
+
+  const data = exception.data as {
+    error?: { code?: unknown, type?: unknown, status?: unknown }
+  } | undefined
+  const candidates = [data?.error?.code, data?.error?.type, data?.error?.status]
+
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && PROVIDER_ERROR_TOKEN.test(candidate)) {
+      return candidate
+    }
+  }
+
+  return null
+}
+
 function createProviderError(
   exception: unknown,
   providerName: string,
@@ -66,6 +98,18 @@ function createProviderError(
     ? exception.statusCode
     : undefined
   const isKeyProblem = statusCode === 401 || statusCode === 403
+
+  if (isKeyProblem && readProviderReason(exception) === 'missing-scope') {
+    return createError({
+      message: `Your ${providerName} key cannot use speech-to-text`,
+      status: 502,
+      code: 'voice-input-key-scope',
+      why: `${providerName} says this key has no permission for audio `
+        + 'transcription. Restricted keys allow only the endpoints you pick.',
+      fix: `In the ${providerName} dashboard, allow audio for this key `
+        + '(Model capabilities), or save a key with full access.',
+    })
+  }
 
   return createError({
     message: isKeyProblem
@@ -146,6 +190,7 @@ export default defineEventHandler(async (
     throw createError({
       message: 'Recording is too large',
       status: 413,
+      code: 'voice-input-too-large',
       why: 'A phrase can be at most 1.5 MiB.',
       fix: 'Dictate a shorter phrase.',
     })
@@ -159,6 +204,7 @@ export default defineEventHandler(async (
     throw createError({
       message: 'Invalid recording upload',
       status: 400,
+      code: 'voice-input-invalid-upload',
       why: 'The request body is not valid multipart form data.',
     })
   }
@@ -170,6 +216,7 @@ export default defineEventHandler(async (
     throw createError({
       message: 'Invalid recording upload',
       status: 400,
+      code: 'voice-input-invalid-upload',
       why: 'The form needs an "audio" file and a "meta" JSON field.',
     })
   }
@@ -180,6 +227,7 @@ export default defineEventHandler(async (
     throw createError({
       message: 'Recording is too large',
       status: 413,
+      code: 'voice-input-too-large',
       why: 'A phrase can be at most 1.5 MiB.',
       fix: 'Dictate a shorter phrase.',
     })
@@ -199,6 +247,7 @@ export default defineEventHandler(async (
     throw createError({
       message: 'Invalid recording upload',
       status: 400,
+      code: 'voice-input-invalid-upload',
       why: meta.error.message,
     })
   }
@@ -259,6 +308,7 @@ export default defineEventHandler(async (
     voiceLog.providerLatencyMs = Date.now() - startedAt
     voiceLog.outcome = 'error'
     voiceLog.errorCode = readErrorCode(exception)
+    voiceLog.providerReason = readProviderReason(exception)
 
     if (
       exception instanceof Error
@@ -286,7 +336,7 @@ export default defineEventHandler(async (
   const cloudflareContext = (event.context as WaitUntilContext | undefined)
     ?.cloudflare?.context
 
-  shipVoiceInputLanguageStat(
+  recordVoiceInputLanguage(
     {
       language: result.language ?? meta.data.language ?? null,
       languageSource: meta.data.language ? 'hint' : 'auto',

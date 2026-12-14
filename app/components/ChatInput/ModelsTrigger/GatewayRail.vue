@@ -29,6 +29,12 @@
       />
       Voice
     </button>
+    <div
+      v-if="showVoice"
+      data-testid="models-picker-voice-divider"
+      class="shrink-0 w-px h-5 bg-base-content/10"
+      aria-hidden="true"
+    />
     <span
       class="shrink-0 px-1 text-[0.65rem] font-semibold uppercase tracking-wide opacity-50"
     >

@@ -85,7 +85,7 @@ vi.mock('~~/server/utils/voice-input/transcribe', () => ({
 }))
 
 vi.mock('~~/server/utils/voice-input/language-stats', () => ({
-  shipVoiceInputLanguageStat: (...args: unknown[]) => {
+  recordVoiceInputLanguage: (...args: unknown[]) => {
     mocks.shipStat(...args)
   },
 }))
@@ -557,6 +557,45 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     expect(failure.status).toBe(502)
     expect(failure.message).toBe('OpenAI refused your key')
     expect(loggedText()).toContain('provider-401')
+  })
+
+  it('names a restricted key without audio access', async () => {
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'unauthorized',
+      url: 'https://api.openai.com',
+      requestBodyValues: {},
+      statusCode: 401,
+      responseBody: JSON.stringify({
+        error: {
+          message: 'You have insufficient permissions for this operation. '
+            + 'Missing scopes: api.model.audio.request.',
+        },
+      }),
+    }))
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(502)
+    expect(failure.message).toBe('Your OpenAI key cannot use speech-to-text')
+    expect(loggedText()).toContain('missing-scope')
+    expect(loggedText()).not.toContain('insufficient permissions')
+  })
+
+  it('logs the provider error code but never its message', async () => {
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'unauthorized',
+      url: 'https://api.openai.com',
+      requestBodyValues: {},
+      statusCode: 401,
+      data: {
+        error: { code: 'invalid_api_key', message: 'Incorrect API key sk-1' },
+      },
+    }))
+
+    await failureOf(callRoute(createEvent()))
+
+    expect(loggedText()).toContain('invalid_api_key')
+    expect(loggedText()).not.toContain('sk-1')
   })
 
   it('maps any other provider failure to a generic 502', async () => {

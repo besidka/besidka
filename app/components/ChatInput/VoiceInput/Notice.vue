@@ -87,7 +87,7 @@ const INTERRUPTED_TEXT: Record<VoiceInputStopReason, string> = {
   user: 'Recording stopped.',
   hidden: 'Recording stopped: the app went to the background.',
   limit: 'Recording stopped at the 5-minute limit.',
-  silence: 'Recording stopped after 20 seconds of silence.',
+  silence: 'Recording stopped because nothing was said for a few seconds.',
   slow: 'Recording stopped: the connection is too slow to keep up.',
   device: 'Recording stopped: the microphone was disconnected.',
   length: 'Recording stopped: the message reached its length limit.',

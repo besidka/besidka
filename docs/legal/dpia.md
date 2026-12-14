@@ -1572,8 +1572,10 @@ diarization or inference). Special categories the user says are covered by the
 chat consent. (f) **Measures.** The consent gate on the route, direct
 providers only, memory-only audio, no identification, a 5-minute cap, a
 visible recording state, stop on silence and on a hidden page, no Web Speech
-API, logs with counts only and the language in a separate event with no id,
-rounded to the hour. Detail: `docs/chats/voice-input.md`.
+API, logs with counts only and the language only in daily totals with no id
+(per-phrase KV records with random keys, no id, 4-day TTL; review B1 of
+2026-12-14 showed an hourly per-phrase event could be joined back to the
+request line). Detail: `docs/chats/voice-input.md`.
 
 ## 4. Necessity and proportionality
 

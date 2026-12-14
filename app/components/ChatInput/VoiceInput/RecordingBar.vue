@@ -5,7 +5,7 @@
   >
     <span
       class="status shrink-0"
-      :class="status === 'recording' ? 'status-error animate-pulse' : 'status-neutral'"
+      :class="status === 'recording' ? 'status-success animate-pulse' : 'status-neutral'"
       aria-hidden="true"
     />
     <span

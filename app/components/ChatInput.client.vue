@@ -1106,6 +1106,8 @@ const mainButtonIcon = computed<string>(() => {
       return 'lucide:mic'
     case 'stop':
       return 'lucide:square'
+    case 'busy':
+      return ''
     default:
       return 'lucide:arrow-up'
   }
@@ -2106,8 +2108,12 @@ function onTextareaKeydown(event: KeyboardEvent) {
  * hold-to-talk recording.
  */
 function onVoiceInputKeydown(event: KeyboardEvent): boolean {
+  if (voiceInput.onTextareaKeydown(event)) {
+    return true
+  }
+
   if (!voiceInput.isActive.value) {
-    return voiceInput.onTextareaKeydown(event)
+    return false
   }
 
   if (event.key === 'Escape') {

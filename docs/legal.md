@@ -1419,9 +1419,11 @@ Engineer-drafted, not lawyer-reviewed. Research in the project files
   one request. The usage record (seconds, phrases, characters, model,
   estimated cost) is stored with the sent message.
 - **Logging.** The request line never holds audio, transcript, context or
-  language. The language goes to Axiom as a separate event with no user,
-  request or dictation id and the time rounded down to the hour (owner
-  decision, 2026-12-14: language statistics in Axiom, no user data).
+  language. The language goes to Axiom only as daily totals per language
+  and model, with no user, request or dictation id (owner decision,
+  2026-12-14: language statistics in Axiom, no user data). The first build
+  shipped one hour-rounded event per phrase; the review found it could be
+  joined back to the request line, so it became daily totals before release.
 - **Just-in-time notice.** The first use with each provider shows where the
   recording goes, with a link to `/privacy-policy#voice-input`, and recording
   starts only on its Start button. The acknowledgement is stored per

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  collapseRepeatedSentences,
   VOICE_INPUT_PROVIDER_TIMEOUT_MS,
   buildVoiceInputProviderOptions,
   runVoiceInputTranscription,
@@ -53,6 +54,25 @@ async function failureOf(promise: Promise<unknown>) {
 
   throw new Error('Expected a rejection')
 }
+
+describe('collapseRepeatedSentences', () => {
+  it('drops a sentence repeated right after itself', () => {
+    expect(collapseRepeatedSentences(
+      'Что пара бить, если ты писако? Что пара бить, если ты писако?',
+    )).toBe('Что пара бить, если ты писако?')
+  })
+
+  it('keeps short repeats and repeats that are not adjacent', () => {
+    expect(collapseRepeatedSentences('Yes. Yes. No.')).toBe('Yes. Yes. No.')
+    expect(collapseRepeatedSentences(
+      'I said hello. Then bye. I said hello.',
+    )).toBe('I said hello. Then bye. I said hello.')
+  })
+
+  it('returns one sentence unchanged', () => {
+    expect(collapseRepeatedSentences('Hello there')).toBe('Hello there')
+  })
+})
 
 describe('buildVoiceInputProviderOptions', () => {
   it('sends a base language array and the context to OpenAI', () => {

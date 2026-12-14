@@ -16,7 +16,7 @@ export const VOICE_INPUT_MAX_PHRASE_SECONDS = 30
 
 export const VOICE_INPUT_MAX_RECORDING_SECONDS = 300
 
-export const VOICE_INPUT_SILENCE_STOP_SECONDS = 20
+export const VOICE_INPUT_SILENCE_STOP_SECONDS = 8
 
 export const VOICE_INPUT_MAX_UPLOAD_BYTES = 1_572_864
 
@@ -55,7 +55,8 @@ export const voiceInputSettingsSchema = z.object({
   model: z.string().min(1).max(100).nullable(),
   language: z.string().regex(languageCodePattern).max(20).nullable(),
   holdSpace: z.boolean().nullable(),
-  noticeAckProviders: z.array(z.string().min(1).max(40)).max(10),
+  noticeAckProviders: z.array(z.enum(VOICE_INPUT_PROVIDER_IDS))
+    .max(VOICE_INPUT_PROVIDER_IDS.length),
 }).strict()
 
 export const voiceInputSettingsPatchSchema = voiceInputSettingsSchema

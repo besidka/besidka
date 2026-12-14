@@ -61,7 +61,8 @@ export interface UseVoiceInputOptions {
 }
 
 const HOLD_SPACE_DELAY_MS = 350
-const FINALIZE_TIMEOUT_MS = 15_000
+const FINALIZE_TIMEOUT_MS = 30_000
+const NO_TEXT_STOP_SECONDS = 10
 const LEADING_PUNCTUATION = /^[,.;:!?)\]}»”]/
 
 /**
@@ -123,6 +124,9 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
   let recordingSeconds = 0
   let level = 0
   let stopRequested = false
+  let acceptResults = true
+  let lastTextSeconds = 0
+  let addedPhrases = 0
 
   const queue = new VoiceInputUploadQueue<VoiceInputTranscriptionResponse>({
     upload: uploadPhrase,
@@ -184,6 +188,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       && !LEADING_PUNCTUATION.test(text)
     const needsTrailingSpace = after.length > 0 && !/^\s/.test(after)
     const room = options.maxLength - element.value.length
+      - (needsTrailingSpace ? 1 : 0)
     let piece = `${needsLeadingSpace ? ' ' : ''}${text}`
 
     if (piece.length > room) {
@@ -241,17 +246,26 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     _job: VoiceInputPhraseJob,
     response: VoiceInputTranscriptionResponse,
   ) {
+    if (!acceptResults) {
+      return
+    }
+
     composerUsage.add(response.usage)
 
     if (!response.text) {
       return
     }
 
+    lastTextSeconds = recordingSeconds
+    addedPhrases += 1
     insertTranscript(response.text)
-    announce('Dictated text added')
   }
 
   function onPhraseError(_job: VoiceInputPhraseJob, exception: unknown) {
+    if (!acceptResults) {
+      return
+    }
+
     const parsedException = parseError(exception)
     const message = parsedException.message || 'Transcription failed'
 
@@ -281,6 +295,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
 
   function retryFailed() {
     notice.value = null
+    acceptResults = true
     queue.retryFailed()
   }
 
@@ -302,6 +317,12 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     if (recordingSeconds >= VOICE_INPUT_MAX_RECORDING_SECONDS) {
       requestStop('limit')
     } else if (step.secondsSinceVoice >= VOICE_INPUT_SILENCE_STOP_SECONDS) {
+      requestStop('silence')
+    } else if (
+      recordingSeconds - lastTextSeconds >= NO_TEXT_STOP_SECONDS
+      && !step.voice
+      && queue.pendingCount === 0
+    ) {
       requestStop('silence')
     }
   }
@@ -357,6 +378,9 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     dictatedText = ''
     hasUserEdit = false
     stopRequested = false
+    acceptResults = true
+    lastTextSeconds = 0
+    addedPhrases = 0
     isVoiceHeard.value = false
     lastValue = element?.value ?? ''
     anchor = element ? element.selectionEnd : lastValue.length
@@ -508,13 +532,33 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     await capture?.stop()
     capture = null
     cutter = null
-    await queue.idle(FINALIZE_TIMEOUT_MS)
+    await settleQueue()
     status.value = 'idle'
-    announce('Recording stopped')
+    announce(addedPhrases > 0
+      ? 'Recording stopped. Dictated text added'
+      : 'Recording stopped')
 
-    if (reason !== 'user') {
+    if (reason !== 'user' && notice.value?.kind !== 'interrupted') {
       notice.value = { kind: 'interrupted', reason }
     }
+  }
+
+  /**
+   * Waits for the phrases still in the queue. When they take longer than
+   * the server allows the provider, the upload in flight is aborted and any
+   * late answer is ignored, so text and cost never land after the send in
+   * the next message (review B2).
+   */
+  async function settleQueue() {
+    await queue.idle(FINALIZE_TIMEOUT_MS)
+
+    if (queue.pendingCount === 0) {
+      return
+    }
+
+    acceptResults = false
+    queue.clear()
+    notice.value = { kind: 'interrupted', reason: 'slow' }
   }
 
   /**
@@ -527,6 +571,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     }
 
     stopRequested = true
+    acceptResults = false
     removeLifecycleListeners()
     queue.clear()
     await capture?.stop()
@@ -560,7 +605,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     }
 
     if (status.value === 'finalizing') {
-      await queue.idle(FINALIZE_TIMEOUT_MS)
+      await settleQueue()
 
       return
     }
@@ -571,6 +616,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
   let holdTimer: ReturnType<typeof setTimeout> | null = null
   let isHoldingSpace = false
   let isSpaceDown = false
+  let typedSpace: { position: number, value: string } | null = null
 
   function canStartWithSpace(event: KeyboardEvent): boolean {
     const element = options.textarea.value
@@ -581,6 +627,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       || status.value !== 'idle'
       || !element
       || document.activeElement !== element
+      || event.repeat
       || event.shiftKey
       || event.ctrlKey
       || event.metaKey
@@ -590,13 +637,44 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       return false
     }
 
-    const caret = element.selectionStart
+    return element.selectionStart === element.selectionEnd
+  }
 
-    if (caret !== element.selectionEnd) {
-      return false
+  function cancelHold() {
+    if (holdTimer) {
+      clearTimeout(holdTimer)
+      holdTimer = null
     }
 
-    return caret === 0 || /\s/.test(element.value.charAt(caret - 1))
+    typedSpace = null
+  }
+
+  /**
+   * Removes the one space this key press typed before the hold was
+   * recognized, if the text around it is still exactly as it was.
+   */
+  function removeTypedSpace() {
+    const element = options.textarea.value
+    const typed = typedSpace
+
+    typedSpace = null
+
+    if (!element || !typed) {
+      return
+    }
+
+    const expected = `${typed.value.slice(0, typed.position)} `
+      + typed.value.slice(typed.position)
+
+    if (element.value !== expected) {
+      return
+    }
+
+    options.insertText('', {
+      start: typed.position,
+      end: typed.position + 1,
+      value: element.value,
+    })
   }
 
   function onSpaceKeyup(event: KeyboardEvent) {
@@ -608,9 +686,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     isSpaceDown = false
 
     if (holdTimer) {
-      clearTimeout(holdTimer)
-      holdTimer = null
-      options.insertText(' ')
+      cancelHold()
 
       return
     }
@@ -623,15 +699,24 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
 
   /**
    * Hold Space to talk: called first in the textarea's keydown handler.
-   * A tap still types a space; holding it for 350 ms starts a recording
-   * that lasts only while the key is held.
+   * The press types its space at once, like any other key, so normal
+   * typing never waits. Held for 350 ms, it starts a recording that lasts
+   * while the key is held, removes the space it typed, and swallows the
+   * key's auto-repeat. Any other key before that ends the hold, so fast
+   * typing with overlapping keys keeps its order. Off on touch screens,
+   * where keyboards send no reliable Space key events (autocomplete and
+   * swipe typing insert text directly).
    */
   function onTextareaKeydown(event: KeyboardEvent): boolean {
     if (event.key !== ' ') {
+      if (holdTimer) {
+        cancelHold()
+      }
+
       return false
     }
 
-    if (isSpaceDown) {
+    if (isSpaceDown || (event.repeat && status.value !== 'idle')) {
       event.preventDefault()
 
       return true
@@ -641,24 +726,26 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       return false
     }
 
-    event.preventDefault()
+    const element = options.textarea.value as HTMLTextAreaElement
+
     isSpaceDown = true
+    typedSpace = {
+      position: element.selectionStart,
+      value: element.value,
+    }
     window.addEventListener('keyup', onSpaceKeyup)
     holdTimer = setTimeout(() => {
       holdTimer = null
       isHoldingSpace = true
+      removeTypedSpace()
       start('space')
     }, HOLD_SPACE_DELAY_MS)
 
-    return true
+    return false
   }
 
   function onTextareaBlur() {
-    if (holdTimer) {
-      clearTimeout(holdTimer)
-      holdTimer = null
-    }
-
+    cancelHold()
     window.removeEventListener('keyup', onSpaceKeyup)
     isSpaceDown = false
 

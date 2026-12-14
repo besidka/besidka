@@ -147,6 +147,14 @@ function keyboard(type: 'keydown' | 'keyup', init: KeyboardEventInit = {}) {
   })
 }
 
+function typeSpace(textarea: HTMLTextAreaElement) {
+  const caret = textarea.selectionStart
+
+  textarea.value = `${textarea.value.slice(0, caret)} `
+    + textarea.value.slice(caret)
+  textarea.setSelectionRange(caret + 1, caret + 1)
+}
+
 describe('useVoiceInput', () => {
   beforeEach(() => {
     isFeatureActive.value = true
@@ -311,6 +319,79 @@ describe('useVoiceInput', () => {
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
 
+  it('stops after 8 seconds without voice', async () => {
+    const { voice } = await mountVoiceInput()
+
+    await voice.start()
+    frames(0.001, 8.1)
+    await flushPromises()
+
+    expect(voice.status.value).toBe('idle')
+    expect(voice.notice.value).toEqual({
+      kind: 'interrupted',
+      reason: 'silence',
+    })
+  })
+
+  it('stops after 10 seconds of noise that brings no text', async () => {
+    mocks.fetch.mockResolvedValue(transcription(''))
+
+    const { voice } = await mountVoiceInput()
+
+    await voice.start()
+
+    for (let index = 0; index < 4; index += 1) {
+      speakPhrase()
+      await flushPromises()
+    }
+
+    frames(0.001, 0.5)
+    await flushPromises()
+
+    expect(voice.status.value).toBe('idle')
+    expect(voice.notice.value).toEqual({
+      kind: 'interrupted',
+      reason: 'silence',
+    })
+    mocks.fetch.mockReset()
+    useComposerVoiceInput().clear()
+  })
+
+  it('drops a phrase that answers after the finalize wait', async () => {
+    vi.useFakeTimers()
+
+    let resolveLate: ((value: unknown) => void) | null = null
+
+    mocks.fetch.mockImplementationOnce(() => {
+      return new Promise((resolve) => {
+        resolveLate = resolve
+      })
+    })
+
+    const { voice, textarea } = await mountVoiceInput()
+
+    await voice.start()
+    frames(0.001, 0.6)
+    frames(0.1, 1.2)
+
+    const stopping = voice.stop()
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    await stopping
+
+    expect(voice.status.value).toBe('idle')
+    expect(voice.notice.value).toEqual({
+      kind: 'interrupted',
+      reason: 'slow',
+    })
+
+    resolveLate?.(transcription('Too late'))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(textarea.value).toBe('')
+    expect(useComposerVoiceInput().take()).toBeUndefined()
+  })
+
   it('stops and asks for a key when the route answers 422', async () => {
     mocks.fetch.mockRejectedValueOnce(Object.assign(new Error('No key'), {
       status: 422,
@@ -432,34 +513,46 @@ describe('useVoiceInput', () => {
   })
 
   describe('hold Space', () => {
-    it('types a space on a tap', async () => {
+    it('lets a tap type its space at once and records nothing', async () => {
       vi.useFakeTimers()
 
-      const { voice, insertText } = await mountVoiceInput()
+      const { voice, textarea, insertText } = await mountVoiceInput('Hi')
       const keydown = keyboard('keydown')
 
-      expect(voice.onTextareaKeydown(keydown)).toBe(true)
-      expect(keydown.defaultPrevented).toBe(true)
+      expect(voice.onTextareaKeydown(keydown)).toBe(false)
+      expect(keydown.defaultPrevented).toBe(false)
 
+      typeSpace(textarea)
       window.dispatchEvent(keyboard('keyup'))
+      await vi.advanceTimersByTimeAsync(400)
 
-      expect(insertText).toHaveBeenCalledWith(' ')
+      expect(textarea.value).toBe('Hi ')
+      expect(insertText).not.toHaveBeenCalled()
       expect(mocks.startCapture).not.toHaveBeenCalled()
     })
 
-    it('records while Space is held and stops on release', async () => {
+    it('records while Space is held, removes its space and swallows repeats', async () => {
       vi.useFakeTimers()
 
-      const { voice } = await mountVoiceInput()
+      const { voice, textarea } = await mountVoiceInput('Hi.')
 
       voice.onTextareaKeydown(keyboard('keydown'))
-      expect(voice.onTextareaKeydown(keyboard('keydown', {
-        repeat: true,
-      }))).toBe(true)
+      typeSpace(textarea)
+
+      const repeat = keyboard('keydown', { repeat: true })
+
+      expect(voice.onTextareaKeydown(repeat)).toBe(true)
+      expect(repeat.defaultPrevented).toBe(true)
 
       await vi.advanceTimersByTimeAsync(350)
 
       expect(voice.status.value).toBe('recording')
+      expect(textarea.value).toBe('Hi.')
+
+      const lateRepeat = keyboard('keydown', { repeat: true })
+
+      expect(voice.onTextareaKeydown(lateRepeat)).toBe(true)
+      expect(lateRepeat.defaultPrevented).toBe(true)
 
       window.dispatchEvent(keyboard('keyup'))
       await vi.advanceTimersByTimeAsync(0)
@@ -467,21 +560,62 @@ describe('useVoiceInput', () => {
       expect(voice.status.value).toBe('idle')
     })
 
-    it('ignores Space with a modifier, in a word or with a selection', async () => {
+    it('keeps the space when another key follows before the hold', async () => {
+      vi.useFakeTimers()
+
+      const { voice, textarea } = await mountVoiceInput('Hi')
+
+      voice.onTextareaKeydown(keyboard('keydown'))
+      typeSpace(textarea)
+
+      expect(voice.onTextareaKeydown(keyboard('keydown', {
+        key: 'a',
+      }))).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(400)
+
+      expect(textarea.value).toBe('Hi ')
+      expect(mocks.startCapture).not.toHaveBeenCalled()
+    })
+
+    it('keeps the text when it changed before the hold', async () => {
+      vi.useFakeTimers()
+
+      const { voice, textarea, insertText } = await mountVoiceInput('Hi')
+
+      voice.onTextareaKeydown(keyboard('keydown'))
+      textarea.value = 'Hi there'
+      await vi.advanceTimersByTimeAsync(350)
+
+      expect(textarea.value).toBe('Hi there')
+      expect(insertText).not.toHaveBeenCalled()
+    })
+
+    it('swallows a held Space during a recording started by the button', async () => {
+      const { voice } = await mountVoiceInput()
+
+      await voice.start()
+
+      const repeat = keyboard('keydown', { repeat: true })
+
+      expect(voice.onTextareaKeydown(repeat)).toBe(true)
+      expect(repeat.defaultPrevented).toBe(true)
+      expect(voice.onTextareaKeydown(keyboard('keydown'))).toBe(false)
+      await voice.cancel()
+    })
+
+    it('ignores Space with a modifier or with a selection', async () => {
       const { voice, textarea } = await mountVoiceInput('word')
 
       expect(voice.onTextareaKeydown(keyboard('keydown', {
         shiftKey: true,
       }))).toBe(false)
-      expect(voice.onTextareaKeydown(keyboard('keydown'))).toBe(false)
 
-      textarea.value = 'word '
-      textarea.setSelectionRange(0, 5)
+      textarea.setSelectionRange(0, 4)
 
-      expect(voice.onTextareaKeydown(keyboard('keydown'))).toBe(false)
-      expect(voice.onTextareaKeydown(keyboard('keydown', {
-        key: 'a',
-      }))).toBe(false)
+      voice.onTextareaKeydown(keyboard('keydown'))
+
+      expect(mocks.startCapture).not.toHaveBeenCalled()
     })
 
     it('ignores Space while composing text with an IME', async () => {
