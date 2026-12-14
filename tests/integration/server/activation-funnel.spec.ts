@@ -221,6 +221,19 @@ describe('activation funnel', () => {
       daysAgo(4),
     )
 
+    const branchedOnly = await signUp(daysAgo(6))
+    const branchedChat = await seedChat(testDb.db, branchedOnly, {
+      branchedFromShareSlug: 'shared-chat',
+    })
+
+    await seedMessage(
+      testDb.db,
+      branchedChat.id,
+      'user',
+      [textPart('Copied from the share')],
+      daysAgo(6),
+    )
+
     const outsideChat = await seedChat(testDb.db, outside)
 
     await seedMessage(
@@ -236,7 +249,7 @@ describe('activation funnel', () => {
       return [step.id, step.count]
     }))
 
-    expect(steps.signed_up).toBe(4)
+    expect(steps.signed_up).toBe(5)
     expect(steps.send_attempted).toBe(2)
     expect(steps.replied).toBe(1)
     expect(steps.send_attempted).toBeGreaterThanOrEqual(steps.replied!)

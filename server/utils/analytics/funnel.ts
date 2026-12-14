@@ -53,8 +53,9 @@ const MAX_FAILURE_REASONS = 10
  * the last `days` days: how many of that cohort reached each later step, at
  * any time, and the top reasons their first send or key check failed.
  * `first_send_attempted` exists only since 2026-12-09, so "tried to send"
- * also counts anyone with a failed send, a reply or a sent message in D1:
- * a later step is never larger than this one.
+ * also counts anyone with a failed send, a reply or a sent message in D1
+ * (not in a chat branched from someone else's share, whose user messages
+ * were copied): a later step is never larger than this one.
  * Counts only; no user ids, emails or names leave this function.
  */
 export async function readActivationFunnel(
@@ -85,7 +86,9 @@ export async function readActivationFunnel(
       UNION
       SELECT chats.user_id FROM chats
       INNER JOIN messages ON messages.chat_id = chats.id
-      WHERE messages.role = 'user' AND chats.user_id IN (${cohort})
+      WHERE messages.role = 'user'
+        AND chats.branched_from_share_slug IS NULL
+        AND chats.user_id IN (${cohort})
     )
   )`
 

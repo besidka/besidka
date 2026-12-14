@@ -173,7 +173,8 @@ checks are recorded from 2026-12-09 (the #1258 deploy, about 17:50 UTC), while
 `first_chat_message` goes back to October. So "tried to send" is not the
 `first_send_attempted` row alone: it counts a cohort user who has a
 `first_send_attempted`, `first_send_failed` or `first_chat_message` row, or a
-`user` message in D1 (BES-612). A reply implies a send, so this step is never
+`user` message in D1 outside chats branched from someone else's share
+(BES-612). A reply implies a send, so this step is never
 lower than "got a reply". It still misses a user who sent before 2026-12-09,
 never got a reply and later deleted the chat. The two failure rows are not
 funnel steps and stay at 0 for sends before 2026-12-09. "Added a key"
