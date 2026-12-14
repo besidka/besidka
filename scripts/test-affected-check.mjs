@@ -6297,6 +6297,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/integration/server/email-templates.spec.ts',
         'tests/integration/server/feedback.spec.ts',
+        'tests/unit/server/utils/feedback/emails.spec.ts',
       ],
     },
     {

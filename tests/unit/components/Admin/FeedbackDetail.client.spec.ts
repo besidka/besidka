@@ -150,7 +150,10 @@ describe('Admin/FeedbackDetail', () => {
   })
 
   it('says when a saved reply was not emailed', async () => {
-    mocks.fetch.mockResolvedValue({ emailStatus: 'failed' })
+    mocks.fetch.mockResolvedValue({
+      emailStatus: 'failed',
+      emailErrorCode: 'E_RECIPIENT_SUPPRESSED',
+    })
 
     const { wrapper } = await mountDetail(createDetail())
 
@@ -162,7 +165,7 @@ describe('Admin/FeedbackDetail', () => {
 
     expect(mocks.error).toHaveBeenCalledWith(
       'The reply was saved but the email was not sent',
-      'Use Send again under the reply',
+      expect.stringContaining('suppression list'),
     )
   })
 

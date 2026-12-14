@@ -98,6 +98,15 @@ list holds only messages.
 
 A rating alone sends nothing. Email failures never fail a submission or a
 saved reply; they are logged with the kind and the error code only.
+The reply tries noreply only when the support sender itself was refused: a
+recipient error (`E_RECIPIENT_*`, `E_VALIDATION*`) or a sending limit
+fails the same way from any sender. The reply route returns the code as
+`emailErrorCode`, and the admin page says in plain words why the email was
+not sent (`describeFeedbackEmailError` in `shared/utils/feedback.ts`). The
+code is not stored: after a reload the reply shows only "Email not sent".
+On previews the test account's `@example.com` address is on Cloudflare's
+suppression list, so a reply to it always ends with
+`E_RECIPIENT_SUPPRESSED`.
 `support@besidka.com` is an allowed sender in every `wrangler.jsonc` block
 (`docs/email.md`).
 

@@ -67,6 +67,55 @@ export const FEEDBACK_REPLY_EMAIL_STATUSES = ['sent', 'failed'] as const
 export type FeedbackReplyEmailStatus
   = typeof FEEDBACK_REPLY_EMAIL_STATUSES[number]
 
+/**
+ * Plain words for the error code a reply email failed with, shown to the
+ * owner under "The email was not sent". The codes come from the Cloudflare
+ * Email Sending binding (`E_*`), plus `E_NO_RECIPIENT` from Besidka.
+ */
+export function describeFeedbackEmailError(code: string | null): string {
+  if (!code) {
+    return 'The email service refused the message without a reason.'
+  }
+
+  if (code === 'E_RECIPIENT_SUPPRESSED') {
+    return 'The email service will not deliver to this address: it is on '
+      + 'its suppression list, because earlier mail to it bounced or was '
+      + 'marked as spam, or its domain cannot receive mail (like '
+      + 'example.com).'
+  }
+
+  if (code === 'E_RECIPIENT_NOT_ALLOWED') {
+    return 'The email service does not allow sending to this address.'
+  }
+
+  if (code.startsWith('E_VALIDATION')) {
+    return `The email service rejected the message as invalid (${code}).`
+  }
+
+  if (code === 'E_RATE_LIMIT_EXCEEDED') {
+    return 'The sending limit was reached. Try Send again in a minute.'
+  }
+
+  if (code === 'E_DAILY_LIMIT_EXCEEDED') {
+    return 'Today\'s sending limit was reached. Try Send again tomorrow.'
+  }
+
+  if (code.startsWith('E_SENDER_')) {
+    return `The email service refused the sender address (${code}).`
+  }
+
+  if (code === 'E_EMAIL_NOT_CONFIGURED') {
+    return 'Email is not set up here: the EMAIL binding or a sender '
+      + 'address is missing.'
+  }
+
+  if (code === 'E_NO_RECIPIENT') {
+    return 'The account has no email address.'
+  }
+
+  return `The email service refused the message (${code}).`
+}
+
 export const FEEDBACK_RATING_CHANGES = [
   'first',
   'up',
