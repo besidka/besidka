@@ -89,7 +89,7 @@ describe('admin users utils', () => {
       },
     })).toEqual({
       title: 'Storage plan set',
-      details: 'VIP · 200.0 MB storage · 20 files and 2.0 GB per message'
+      details: 'VIP · 200 MB storage · 20 files and 2 GB per message'
         + ' · files never expire · 100 image transforms',
     })
     expect(describeAdminUserChange({
@@ -104,7 +104,8 @@ describe('admin users utils', () => {
         fileRetentionDays: 30,
         imageTransformLimitTotal: null,
       },
-    }).details).toContain('files kept 30 days · unlimited image transforms')
+    }).details).toBe('Free · 20 MB storage · 10 files and 1000 MB per message'
+      + ' · files kept 30 days · unlimited image transforms')
   })
 
   it('describes opt-out, role and unknown changes', () => {

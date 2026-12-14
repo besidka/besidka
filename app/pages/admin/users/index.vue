@@ -230,7 +230,7 @@
       </div>
       <ul
         v-else
-        class="grid divide-y divide-base-300 text-sm"
+        class="grid divide-y divide-base-300 text-xs"
         data-testid="admin-roles-list"
       >
         <li

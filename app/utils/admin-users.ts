@@ -1,5 +1,4 @@
 import type { StoragePlan } from '#shared/utils/storage-plan'
-import { formatFileSize } from '#shared/utils/files'
 
 const MEBIBYTE = 1024 * 1024
 
@@ -138,6 +137,15 @@ function readNumber(record: Record<string, unknown>, key: string) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+function formatPlanBytes(bytes: number): string {
+  const gibibyte = MEBIBYTE * 1024
+  const isGibibytes = bytes >= gibibyte
+  const value = bytes / (isGibibytes ? gibibyte : MEBIBYTE)
+  const rounded = Math.round(value * 100) / 100
+
+  return `${rounded} ${isGibibytes ? 'GB' : 'MB'}`
+}
+
 function describeStoragePlan(record: Record<string, unknown>): string {
   const parts: string[] = [record.tier === 'vip' ? 'VIP' : 'Free']
   const storage = readNumber(record, 'storage')
@@ -147,12 +155,12 @@ function describeStoragePlan(record: Record<string, unknown>): string {
   const transforms = readNumber(record, 'imageTransformLimitTotal')
 
   if (storage !== null) {
-    parts.push(`${formatFileSize(storage)} storage`)
+    parts.push(`${formatPlanBytes(storage)} storage`)
   }
 
   if (files !== null && messageBytes !== null) {
     parts.push(
-      `${files} files and ${formatFileSize(messageBytes)} per message`,
+      `${files} files and ${formatPlanBytes(messageBytes)} per message`,
     )
   }
 
