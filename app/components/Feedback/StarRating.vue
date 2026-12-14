@@ -15,7 +15,7 @@
         <input
           v-model="model"
           type="radio"
-          class="rating-hidden"
+          class="rating-hidden focus-visible:outline-none"
           :name="groupName"
           :value="null"
           aria-label="No rating"
@@ -26,7 +26,7 @@
           :key="star"
           v-model="model"
           type="radio"
-          class="mask mask-star-2 size-12 bg-base-content/45 opacity-100 checked:bg-amber-500 has-[~:checked]:bg-amber-500"
+          class="mask mask-star-2 size-12 bg-base-content/45 opacity-100 checked:bg-amber-700 has-[~:checked]:bg-amber-700 dark:checked:bg-amber-500 dark:has-[~:checked]:bg-amber-500"
           :class="{ 'js-feedback-first-star': star === 1 }"
           :name="groupName"
           :value="star"

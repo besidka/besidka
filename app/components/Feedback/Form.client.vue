@@ -8,6 +8,7 @@
     <div
       v-if="result"
       class="flex min-h-0 flex-col gap-3"
+      :class="{ 'px-1': variant === 'dialog' }"
       data-testid="feedback-success"
     >
       <div
@@ -67,7 +68,7 @@
     >
       <div
         class="flex min-h-0 flex-col gap-1 *:shrink-0"
-        :class="{ '-mx-1 flex-1 overflow-y-auto px-1': variant === 'dialog' }"
+        :class="{ 'relative flex-1 overflow-y-auto px-1': variant === 'dialog' }"
         data-testid="feedback-fields"
       >
         <FeedbackStarRating
@@ -306,7 +307,7 @@
       <div
         class="flex flex-wrap justify-end gap-3 pt-2"
         :class="variant === 'dialog'
-          ? 'modal-action mt-1 shrink-0 bg-base-100'
+          ? 'modal-action mt-1 shrink-0 bg-base-100 px-1'
           : 'mt-1'"
       >
         <button

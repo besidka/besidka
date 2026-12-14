@@ -15,7 +15,7 @@
         :class="{ 'opacity-0': isDropping }"
         data-testid="feedback-box"
       >
-        <header class="flex shrink-0 items-start gap-3">
+        <header class="flex shrink-0 items-start gap-3 px-1">
           <div class="min-w-0 grow">
             <h2
               :id="headingId"
