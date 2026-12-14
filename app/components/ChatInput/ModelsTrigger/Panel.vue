@@ -92,7 +92,7 @@
     <div
       v-if="!isActiveGatewayKeyless && !isVoiceMode"
       data-testid="models-picker-search-row"
-      class="shrink-0 flex items-center gap-1 p-2 border-b border-base-content/10"
+      class="shrink-0 flex items-center gap-2 p-2 border-b border-base-content/10"
     >
       <ChatInputModelsTriggerSearch
         ref="search"
@@ -109,7 +109,7 @@
         v-if="!recommendedFilter && isSheet"
         type="button"
         data-testid="models-picker-filter-trigger"
-        class="btn btn-ghost btn-sm btn-circle relative shrink-0"
+        class="btn btn-ghost btn-sm btn-circle relative shrink-0 hitslop"
         :class="{
           'text-accent': hasActiveMenuFilter,
           'btn-active': isFilterSectionOpen
@@ -147,7 +147,7 @@
         <button
           type="button"
           data-testid="memory-picker-filter-all"
-          class="btn btn-xs join-item"
+          class="btn btn-xs join-item min-w-12 hitslop"
           :class="{ 'btn-active btn-neutral': !isRecommendedOnly }"
           :aria-pressed="!isRecommendedOnly"
           @click="setRecommendedOnly(false)"
@@ -157,7 +157,7 @@
         <button
           type="button"
           data-testid="memory-picker-filter-recommended"
-          class="btn btn-xs join-item"
+          class="btn btn-xs join-item hitslop"
           :class="{ 'btn-active btn-neutral': isRecommendedOnly }"
           :aria-pressed="isRecommendedOnly"
           @click="setRecommendedOnly(true)"
@@ -410,7 +410,7 @@
               v-if="hasActiveFilters"
               type="button"
               data-testid="models-picker-clear-filters"
-              class="btn btn-ghost btn-xs rounded-full text-accent"
+              class="btn btn-ghost btn-xs rounded-full text-accent hitslop"
               @click="clearFilters"
             >
               Clear filters

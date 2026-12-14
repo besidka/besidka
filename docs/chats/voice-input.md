@@ -41,9 +41,9 @@ notice). Users turn it off in Labs.
   edited it meanwhile. Desktop Enter stops, waits for the last phrase and
   sends.
 - Hold Space (desktop, on by default, in settings): a held Space for 350 ms
-  in the focused textarea, with the caret at the start or after whitespace,
-  no selection, no modifier and no IME composition, records until it is
-  released. A tap still types a space. Losing focus stops the recording.
+  anywhere in the focused textarea, with no selection, no modifier and no
+  IME composition, records until it is released; the space it typed is
+  removed when the hold is recognized. A tap still types a space. Losing focus stops the recording.
   While Space is held, its auto-repeat is swallowed even before the hold is
   recognized, so holding Space to type several spaces does not work while
   the setting is on (review N13, accepted; the setting turns it off).

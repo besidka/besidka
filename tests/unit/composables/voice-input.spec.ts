@@ -474,6 +474,30 @@ describe('useVoiceInput', () => {
     expect(voice.status.value).toBe('idle')
   })
 
+  it('stops and points to API Keys when the key has expired', async () => {
+    mocks.fetch.mockRejectedValueOnce(Object.assign(new Error('Bad Gateway'), {
+      status: 502,
+      statusCode: 502,
+      code: 'voice-input-key-expired',
+      fix: 'Create a new key and replace the old one on the API Keys page.',
+    }))
+
+    const { voice } = await mountVoiceInput()
+
+    await voice.start()
+    speakPhrase()
+    await flushPromises()
+    await flushPromises()
+
+    expect(voice.status.value).toBe('idle')
+    expect(voice.notice.value).toEqual({
+      kind: 'key-problem',
+      provider: 'openai',
+      message: 'Your OpenAI key has expired',
+      fix: 'Create a new key and replace the old one on the API Keys page.',
+    })
+  })
+
   it('keeps a failed phrase for Retry', async () => {
     mocks.fetch
       .mockRejectedValueOnce(Object.assign(new Error('Provider failed'), {

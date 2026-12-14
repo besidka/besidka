@@ -25,7 +25,7 @@
       </div>
       <button
         type="button"
-        class="btn btn-sm"
+        class="btn btn-sm hitslop"
         data-testid="chat-context-retry"
         @click="refresh()"
       >
@@ -109,12 +109,12 @@
         </div>
         <div
           v-if="hasActions"
-          class="flex flex-wrap gap-2"
+          class="flex flex-wrap gap-x-2 gap-y-4"
         >
           <button
             v-if="data.kind === 'owned' || canBranchShared"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             :disabled="isBranching"
             data-testid="chat-context-branch"
             @click="onBranch"
@@ -128,7 +128,7 @@
           <button
             v-if="data.kind === 'owned'"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             data-testid="chat-context-share"
             @click="onShare"
           >
@@ -141,7 +141,7 @@
           <button
             v-if="data.kind === 'owned'"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             :disabled="pinSavingSlug === routeSlug"
             data-testid="chat-context-pin"
             @click="onTogglePin"
@@ -158,7 +158,7 @@
               ? CHAT_MEMORY_USE_HINT
               : CHAT_MEMORY_EXCLUSION_TOOLTIP"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             :disabled="memoryExclusionSavingSlug === routeSlug"
             data-testid="chat-context-memory-exclusion"
             @click="onToggleMemoryExclusion"
@@ -175,7 +175,7 @@
             v-if="data.kind === 'owned'"
             v-tooltip="DEBUG_INFO_TITLE"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             :disabled="isCopyingDebugInfo"
             data-testid="chat-context-debug-info"
             @click="onCopyDebugInfo"
@@ -189,7 +189,7 @@
           <button
             v-if="data.kind === 'owned' && isStandalone"
             type="button"
-            class="btn btn-sm btn-soft"
+            class="btn btn-sm btn-soft hitslop"
             data-testid="chat-context-copy-url"
             @click="copyUrl"
           >
@@ -209,7 +209,7 @@
         </div>
         <div
           v-if="debugInfoFallback"
-          class="grid gap-2"
+          class="grid gap-3"
         >
           <textarea
             readonly
@@ -222,7 +222,7 @@
           />
           <button
             type="button"
-            class="btn btn-xs btn-ghost justify-self-end"
+            class="btn btn-xs btn-ghost justify-self-end hitslop"
             data-testid="chat-context-debug-info-hide"
             @click="clearDebugInfoFallback"
           >

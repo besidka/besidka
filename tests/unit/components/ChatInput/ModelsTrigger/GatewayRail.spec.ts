@@ -207,7 +207,7 @@ describe('ChatInput/ModelsTrigger/GatewayRail', () => {
       const rail = wrapper.get('[data-testid="models-picker-gateway-rail"]')
 
       expect(rail.classes()).toEqual(
-        expect.arrayContaining(['rounded-b-2xl', 'pb-1.5']),
+        expect.arrayContaining(['rounded-b-2xl', 'py-3']),
       )
       expect(wrapper.get('[data-testid="models-picker-gateway-vercel"]')
         .classes()).toContain('btn-xs')

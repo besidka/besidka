@@ -58,6 +58,29 @@ describe('ChatInput VoiceInput Notice', () => {
       .attributes('href')).toBe('/profile/keys?provider=openai')
   })
 
+  it('shows the fix and links to the provider keys for a key problem', async () => {
+    const wrapper = await mountNotice({
+      kind: 'key-problem',
+      provider: 'google',
+      message: 'Your Google AI Studio key has expired',
+      fix: 'Create a new key and replace the old one on the API Keys page.',
+    })
+
+    expect(wrapper.text()).toContain(
+      'Your Google AI Studio key has expired. Create a new key',
+    )
+    expect(wrapper.get('[data-testid="voice-input-notice-open-keys"]')
+      .attributes('href')).toBe('/profile/keys?provider=google')
+    expect(wrapper.find('[data-testid="voice-input-notice-retry"]').exists())
+      .toBe(false)
+  })
+
+  it('says when another app holds the microphone', async () => {
+    const wrapper = await mountNotice({ kind: 'busy' })
+
+    expect(wrapper.text()).toContain('in use by another app')
+  })
+
   it.each([
     ['silence', 'after a few seconds without speech'],
     ['limit', 'at the 5-minute limit'],

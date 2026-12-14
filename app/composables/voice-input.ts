@@ -51,6 +51,13 @@ export type VoiceInputNotice
   | { kind: 'failed', count: number, message: string }
   | { kind: 'interrupted', reason: VoiceInputStopReason }
   | { kind: 'no-key' }
+  | {
+    kind: 'key-problem'
+    provider: VoiceInputProviderId
+    message: string
+    fix: string
+  }
+  | { kind: 'busy' }
   | { kind: 'in-app-browser' }
 
 export interface UseVoiceInputOptions {
@@ -63,6 +70,15 @@ export interface UseVoiceInputOptions {
 const HOLD_SPACE_DELAY_MS = 350
 const FINALIZE_TIMEOUT_MS = 30_000
 const NO_TEXT_STOP_SECONDS = 10
+
+const KEY_PROBLEM_MESSAGES: Record<string, (providerName: string) => string> = {
+  'voice-input-key-scope': (providerName) => {
+    return `Your ${providerName} key cannot use speech-to-text`
+  },
+  'voice-input-key-expired': (providerName) => {
+    return `Your ${providerName} key has expired`
+  },
+}
 const LEADING_PUNCTUATION = /^[,.;:!?)\]}»”]/
 
 /**
@@ -292,6 +308,27 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       return
     }
 
+    const keyProblem = parsedException.code
+      ? KEY_PROBLEM_MESSAGES[parsedException.code]
+      : undefined
+
+    if (keyProblem) {
+      const entry = resolvedModel.value
+      const keyMessage = keyProblem(entry?.providerName ?? 'provider')
+
+      queue.dropFailed()
+      notice.value = {
+        kind: 'key-problem',
+        provider: entry?.provider ?? 'openai',
+        message: keyMessage,
+        fix: parsedException.fix ?? '',
+      }
+      announce(keyMessage)
+      requestStop('user')
+
+      return
+    }
+
     if (parsedException.status === 429 || parsedException.status === 403) {
       queue.dropFailed()
       useErrorMessage(message, parsedException.why)
@@ -458,9 +495,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       cutter = null
 
       if (exception instanceof VoiceInputPermissionError) {
-        notice.value = {
-          kind: exception.reason === 'denied' ? 'denied' : 'unavailable',
-        }
+        notice.value = { kind: exception.reason }
         announce(exception.message)
 
         return
