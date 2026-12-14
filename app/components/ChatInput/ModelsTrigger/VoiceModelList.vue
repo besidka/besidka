@@ -325,6 +325,27 @@
       >
         Clear filters
       </button>
+      <div
+        v-if="gatewayMatches.length"
+        data-testid="voice-gateway-matches"
+        class="flex flex-col items-center gap-2"
+      >
+        <p class="text-xs opacity-60">
+          Found in gateways:
+        </p>
+        <div class="flex flex-wrap justify-center gap-3">
+          <button
+            v-for="match in gatewayMatches"
+            :key="match.id"
+            type="button"
+            :data-testid="`voice-gateway-match-${match.id}`"
+            class="btn btn-ghost btn-xs rounded-full text-accent hitslop"
+            @click="emit('openGateway', match.id)"
+          >
+            {{ match.label }} ({{ match.count }})
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -340,6 +361,8 @@ import {
   resolveVoiceInputModel,
 } from '#shared/utils/voice-input'
 import { getProviders } from '#shared/utils/providers'
+import type { GatewayId } from '#shared/types/gateways.d'
+import type { VoiceGatewaySearchMatch } from '~/types/models-picker'
 import { getPriceTierClass } from '~/utils/models-picker'
 
 interface VoiceModelSection {
@@ -358,11 +381,13 @@ const props = withDefaults(defineProps<{
   isHighlightVisible?: boolean
   hasActiveFilters?: boolean
   emptyMessage?: string
+  gatewayMatches?: VoiceGatewaySearchMatch[]
 }>(), {
   showAutomatic: false,
   isHighlightVisible: true,
   hasActiveFilters: false,
   emptyMessage: 'No voice models match.',
+  gatewayMatches: () => [],
 })
 
 const emit = defineEmits<{
@@ -370,6 +395,7 @@ const emit = defineEmits<{
   toggleFavorite: [entryId: string]
   clearFilters: []
   highlight: [optionId: string | null]
+  openGateway: [gatewayId: GatewayId]
 }>()
 
 const { voiceInput, setVoiceInput } = useUserSetting()

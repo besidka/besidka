@@ -1558,15 +1558,21 @@ BES-299, 2026-11-29).
 the user's request each time. (b) **Flow.** The browser records only after a
 tap on the mic or while Space is held; an AudioWorklet and a voice gate cut
 phrases at pauses; each phrase (16 kHz WAV) goes through the Worker, once, to
-the speech-to-text API of the user's own direct OpenAI or Google key, with the
+the speech-to-text API the user picked (own direct OpenAI, Google, xAI,
+DeepSeek or Qwen key, or a voice model under the user's own Vercel AI Gateway,
+OpenRouter or Cloudflare AI Gateway account since BES-608), with the
 language setting and the text already dictated in the same recording as a
 hint; the text comes back into the message box and reaches the chat model
 only when the user sends it. (c) **Stored.** No audio anywhere (D1, KV, R2,
 browser storage, logs); the usage record (seconds, phrases, characters,
 model, estimated cost) with the sent message; the settings in
-`user_settings.voice_input`. (d) **Recipients.** OpenAI or Google as
-independent controllers under the user's own account; no gateway; no new
-recipient or country. (e) **Art. 9.** Not biometric processing: the voice is
+`user_settings.voice_input`. (d) **Recipients.** The chosen provider or
+gateway as an independent controller under the user's own account, the same
+recipients as chats (Art. 30 row 4). "Automatic" never picks a gateway.
+DeepSeek (China), Qwen (Singapore) and the transfer-list vendors behind a
+gateway need a separate voice consent, Art. 49(1)(a), stored as
+`voice_<provider>` (owner decision D1, 2026-12-14); the chat consent never
+covers voice (risk 121). (e) **Art. 9.** Not biometric processing: the voice is
 never used to identify a person (no voiceprint, speaker identification,
 diarization or inference). Special categories the user says are covered by the
 chat consent. (f) **Measures.** The consent gate on the route, direct
@@ -1847,6 +1853,7 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 118 | A user's feedback text or screenshot carries special-category data or other people's personal data (health, beliefs, names, faces, messages) to the owner (BES-603) | Medium | Medium | Notice on the form and in the Privacy Policy to crop or blur and leave such data out; screenshots re-encoded in the browser, sniffed and stripped of metadata on the server, served only through an owner-only admin route, never public and never in an email; at most 5 per feedback and only with a message; deleted 90 days after closing, at most 12 months after sending, and from the admin at any time (Delete screenshots); the mailbox copy holds text, stars and the given name, never screenshots, user id or email address; no consent box, the same accepted gap as support emails with attachments | built | Low |
 | 119 | A prompt injection in a chat makes the model write chat content into feedback and send it to the owner through the `send_feedback` chat tool (BES-603) | Low | Medium | The tool is in the ask-every-time tier and the approval shows the exact text under "Text to send" with the stars in the summary; its description tells the model to use it only when the user asks and to add no personal details; text only, never a file; one a minute and ten a day per account; the user gets a receipt email with the text; the channel is stored as `chat-tool` | built | Low |
 | 120 | Google user data reaches a person (the owner) through the feedback tool, against the Google Limited Use rules (BES-603) | Low | High | `send_feedback` is in `GOOGLE_SPREADING_BESIDKA_TOOLS`: never offered in a send that holds Google data, and refused with its own line if Google content arrives mid-send; MCP clients never see Google content (section 3.17) | built | Low |
+| 121 | Voice recordings go to DeepSeek (China) or Qwen (Singapore), directly or through a gateway, where authorities may access them and the user cannot enforce EU rights (BES-608) | Medium | Medium | A separate explicit voice consent, Art. 49(1)(a), before the first recording to that provider, with the risks named in the dialog; the server refuses a phrase without it (403 `TRANSFER_CONSENT_REQUIRED`, purpose voice) and the client asks before the microphone opens; the chat consent never covers voice; withdraw on Privacy & consent or by deleting the key; "Automatic" prefers OpenAI, Google and xAI; no audio stored by Besidka | built | Medium (the derogation's known weak point for repeated transfers, as for chats, item 28) |
 
 ## 6. Residual risks
 

@@ -46,3 +46,9 @@ export interface GatewayCapabilityFilterOption {
 }
 
 export type PickerLayout = 'popover' | 'sheet'
+
+export interface VoiceGatewaySearchMatch {
+  id: GatewayId
+  label: string
+  count: number
+}

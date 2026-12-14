@@ -1456,6 +1456,30 @@ Engineer-drafted, not lawyer-reviewed. Research in the project files
   notice; the Cookie Policy change (Turnstile on the feedback form) is minor.
   `CURRENT_CONSENT_VERSION` is unchanged.
 
+## 2026-12-14 Voice input for every provider (BES-608): decisions
+
+Engineer-drafted, not lawyer-reviewed.
+
+- **Providers.** Voice input now also runs on direct xAI, DeepSeek and Qwen
+  keys and on voice models under the user's own Vercel AI Gateway, OpenRouter
+  and Cloudflare AI Gateway accounts (Cloudflare over its REST API on the
+  user's token, never Besidka's binding or bill). "Automatic" picks only a
+  direct provider, never a gateway.
+- **Separate voice consent (owner decision D1).** The Art. 49(1)(a) chat
+  consent names messages, files, chat excerpts and memory, not recordings.
+  DeepSeek, Qwen and every transfer-list vendor reached through a gateway
+  (`resolveTransferConsentProviderId()`) need their own voice consent,
+  stored as `voice_<provider>` in `provider_transfer_consents`
+  (`getTransferConsentKey(provider, 'voice')`). The chat consent never covers
+  voice and the voice consent never covers chats. Deleting a DeepSeek or Qwen
+  key withdraws both. The route answers 403 `TRANSFER_CONSENT_REQUIRED` with
+  `purpose: 'voice'`, and the client asks before the microphone opens.
+- **Privacy Policy text.** The owner approved the exact text on 2026-12-14
+  (project file `bes-23/privacy-608-draft.md`). Whether a banner or an entry
+  in `LEGAL_NOTICES` goes with it is the owner's decision, asked separately;
+  no notice is added here. `CURRENT_CONSENT_VERSION` is unchanged.
+- **Records.** Art. 30 row 4a and DPIA section 3.18 and risk 121.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

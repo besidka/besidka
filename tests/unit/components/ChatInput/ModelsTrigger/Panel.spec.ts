@@ -713,6 +713,32 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       wrapper.unmount()
     })
 
+    it('names the gateways that match an empty direct search', async () => {
+      const wrapper = await mountVoice()
+
+      await wrapper.get('input').setValue('fish audio')
+
+      expect(wrapper.find('[data-testid="models-picker-empty"]').exists())
+        .toBe(true)
+      expect(wrapper.get('[data-testid="voice-gateway-match-vercel"]')
+        .text()).toContain('(1)')
+      expect(wrapper.find('[data-testid="voice-gateway-match-cloudflare"]')
+        .exists()).toBe(false)
+
+      await wrapper.get('[data-testid="voice-gateway-match-vercel"]')
+        .trigger('click')
+
+      expect(wrapper.get('[data-testid="models-picker-gateway-banner"]')
+        .text()).toContain('Vercel')
+      expect((wrapper.get('input').element as HTMLInputElement).value)
+        .toBe('fish audio')
+      expect(wrapper.find(
+        '[data-testid="voice-model-vercel:fish-audio/transcribe-1"]',
+      ).exists()).toBe(true)
+
+      wrapper.unmount()
+    })
+
     it('keeps voice favorites apart from chat favorites', async () => {
       mocks.useUserSetting.mockReturnValue({
         ...mocks.useUserSetting(),

@@ -230,9 +230,11 @@
           :is-highlight-visible="isHighlightVisible"
           :has-active-filters="hasActiveFilters"
           :empty-message="emptyMessage"
+          :gateway-matches="voiceGatewaySearchMatches"
           @selected="emit('close', { restoreFocus: true })"
           @toggle-favorite="toggleFavoriteVoiceModel"
           @clear-filters="clearFilters"
+          @open-gateway="openVoiceGatewaySearch"
           @highlight="onVoiceHighlight"
         />
         <ChatInputModelsTriggerGatewayModelList
@@ -463,6 +465,7 @@ import type {
   PickerMode,
   PickerModel,
   PickerSection,
+  VoiceGatewaySearchMatch,
 } from '~/types/models-picker'
 import { isGatewayToolAllowed } from '#shared/utils/gateway-capabilities'
 import type { RecommendedDirectModel } from '#shared/utils/memory-recommended-models'
@@ -745,6 +748,41 @@ const voiceVisibleEntries = computed<TranscriptionModelEntry[]>(() => {
     return !activeProviderId.value || entry.route === activeProviderId.value
   })
 })
+
+/**
+ * When a search finds no direct voice model, the empty state names the
+ * gateways that have a match (Whisper is gateway-only), so the user does not
+ * have to open each gateway to look.
+ */
+const voiceGatewaySearchMatches = computed<VoiceGatewaySearchMatch[]>(() => {
+  if (
+    !isVoiceMode.value
+    || !isSearching.value
+    || activeGateway.value
+    || voiceVisibleEntries.value.length
+  ) {
+    return []
+  }
+
+  return gatewayRailItems.value
+    .map((gateway) => {
+      const count = voiceEntries.value.filter((entry) => {
+        return entry.gateway === gateway.id && matchesVoiceSearch(entry)
+      }).length
+
+      return { id: gateway.id, label: gateway.label, count }
+    })
+    .filter((match) => {
+      return match.count > 0
+    })
+})
+
+function openVoiceGatewaySearch(gatewayId: GatewayId) {
+  const query = searchQuery.value
+
+  switchMode({ source: 'gateway', gatewayId })
+  searchQuery.value = query
+}
 
 const isVoiceAutomaticShown = computed<boolean>(() => {
   return !activeGateway.value

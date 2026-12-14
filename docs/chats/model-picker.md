@@ -128,6 +128,10 @@ voice input models and keeps everything else:
   fetched.
 - Search, favorites and the rail work as for chat models. The category and
   capability filters hide, because they describe chat models.
+- When a search in the provider view finds no voice model, the empty state
+  lists the gateways that have a match, with their counts ("Found in
+  gateways"). A button opens that gateway and keeps the search, so a
+  gateway-only model such as Whisper is one tap away.
 - Turning the filter on or off clears every other filter, like switching
   between providers and a gateway. "Chat models" in the voice banner turns
   it off and keeps the gateway. Every open starts on chat models.
