@@ -1,0 +1,86 @@
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { enableAutoUnmount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { computed, defineComponent, h, ref } from 'vue'
+import { useVoiceInputKeys } from '~/composables/voice-input-keys'
+
+enableAutoUnmount(afterEach)
+
+const keyProviders = ref<string[] | null>(null)
+const savedModel = ref<string | null>(null)
+
+mockNuxtImport('useUserKeys', () => {
+  return () => ({
+    hasKeyForProvider: (providerId: string) => {
+      return keyProviders.value?.includes(providerId) ?? true
+    },
+    savedKeyProviderIds: computed(() => keyProviders.value),
+  })
+})
+mockNuxtImport('useUserSetting', () => {
+  return () => ({
+    voiceInput: computed(() => ({ model: savedModel.value })),
+  })
+})
+
+async function mountKeys() {
+  let keys: ReturnType<typeof useVoiceInputKeys> | undefined
+
+  await mountSuspended(defineComponent({
+    setup() {
+      keys = useVoiceInputKeys()
+
+      return () => h('div')
+    },
+  }))
+
+  return keys!
+}
+
+describe('useVoiceInputKeys', () => {
+  beforeEach(() => {
+    keyProviders.value = null
+    savedModel.value = null
+  })
+
+  it('counts no provider until the keys load', async () => {
+    const keys = await mountKeys()
+
+    expect(keys.isKeysLoaded.value).toBe(false)
+    expect(keys.hasVoiceKey.value).toBe(false)
+    expect(keys.isProviderKeyed('openai')).toBe(false)
+  })
+
+  it('ignores keys that cannot transcribe', async () => {
+    keyProviders.value = ['anthropic']
+
+    const keys = await mountKeys()
+
+    expect(keys.isKeysLoaded.value).toBe(true)
+    expect(keys.hasVoiceKey.value).toBe(false)
+    expect(keys.selectedModelId.value).toBeNull()
+  })
+
+  it('picks the only keyed model and offers no Automatic', async () => {
+    keyProviders.value = ['google']
+    savedModel.value = 'gpt-transcribe'
+
+    const keys = await mountKeys()
+
+    expect(keys.canChooseAutomatic.value).toBe(false)
+    expect(keys.selectedModelId.value).toBe('gemini-transcribe-1')
+  })
+
+  it('keeps Automatic and the saved model with both keys', async () => {
+    keyProviders.value = ['openai', 'google']
+
+    const keys = await mountKeys()
+
+    expect(keys.canChooseAutomatic.value).toBe(true)
+    expect(keys.selectedModelId.value).toBeNull()
+
+    savedModel.value = 'gemini-transcribe-1'
+
+    expect(keys.selectedModelId.value).toBe('gemini-transcribe-1')
+  })
+})

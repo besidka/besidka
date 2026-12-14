@@ -429,7 +429,7 @@ is published in Studio, the rebuild + redeploy refreshes it.
 
 #### Assets
 
-The video is a real 67-second silent promo, not a placeholder. Renditions
+The video is a real 77-second silent promo, not a placeholder. Renditions
 (bucket key = local filename in `.files/`):
 
 | Key | Rendition |
@@ -592,7 +592,7 @@ measurements.
   $0: tens of thousands of Worker requests and R2 Class B reads against 10M
   free each, and R2 egress is free.
 - **Why not static CMAF HLS on R2 now.**
-  - The clips run 34-67 s, so adaptive bitrate has nothing to adapt to: the
+  - The clips run 34-77 s, so adaptive bitrate has nothing to adapt to: the
     player would pick a rendition once and finish before it could switch.
   - A play costs roughly 10-12 requests (master playlist, media playlist,
     init segment, then the segments) against a few Range reads for one MP4.

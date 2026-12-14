@@ -144,8 +144,9 @@ const {
   loadPolicy,
 } = useImageUploadFormat()
 const voiceInputFeature = useFeature(VOICE_INPUT_FEATURE_KEY)
+const { hasVoiceKey } = useVoiceInputKeys()
 const isVoiceInputVisible = computed<boolean>(() => {
-  return voiceInputFeature.value.active
+  return voiceInputFeature.value.active && hasVoiceKey.value
 })
 const highlightedSection = shallowRef<QuickSettingsSection | null>(null)
 const lastInteraction = shallowRef<'keyboard' | 'pointer'>('keyboard')
