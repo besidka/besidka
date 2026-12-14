@@ -581,6 +581,24 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     expect(loggedText()).not.toContain('insufficient permissions')
   })
 
+  it('says when the provider reports an expired key', async () => {
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'unauthorized',
+      url: 'https://api.openai.com',
+      requestBodyValues: {},
+      statusCode: 401,
+      data: {
+        error: { code: 'expired_secret_key', message: 'Key expired' },
+      },
+    }))
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(502)
+    expect(failure.message).toBe('Your OpenAI key has expired')
+    expect(loggedText()).toContain('expired_secret_key')
+  })
+
   it('logs the provider error code but never its message', async () => {
     mocks.transcription.mockRejectedValue(new APICallError({
       message: 'unauthorized',

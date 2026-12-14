@@ -16,6 +16,7 @@ const voiceSettings = ref({
   language: null as string | null,
   holdSpace: null as boolean | null,
   noticeAckProviders: [] as string[],
+  silenceNoticeSeen: false,
 })
 
 mockNuxtImport('useUserSetting', () => {
@@ -37,6 +38,7 @@ describe('Settings VoiceInput', () => {
       language: null,
       holdSpace: null,
       noticeAckProviders: [],
+      silenceNoticeSeen: false,
     }
   })
 

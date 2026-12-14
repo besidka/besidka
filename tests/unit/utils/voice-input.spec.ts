@@ -234,6 +234,7 @@ describe('voiceInputSettingsSchema', () => {
     language: 'pl',
     holdSpace: true,
     noticeAckProviders: ['google'],
+    silenceNoticeSeen: false,
   }
 
   it('accepts a full valid settings object', () => {
@@ -443,6 +444,7 @@ describe('resolveVoiceInputSettings', () => {
       language: 'uk',
       holdSpace: null,
       noticeAckProviders: [],
+      silenceNoticeSeen: false,
     })
   })
 

@@ -24,6 +24,7 @@ const voiceSettings = ref({
   language: null as string | null,
   holdSpace: null as boolean | null,
   noticeAckProviders: ['openai', 'google'] as string[],
+  silenceNoticeSeen: false,
 })
 
 mockNuxtImport('useFeature', () => {
@@ -164,6 +165,7 @@ describe('useVoiceInput', () => {
       language: null,
       holdSpace: null,
       noticeAckProviders: ['openai', 'google'],
+      silenceNoticeSeen: false,
     }
     mocks.fetch.mockReset()
     mocks.errorMessage.mockReset()
@@ -330,6 +332,25 @@ describe('useVoiceInput', () => {
     expect(voice.notice.value).toEqual({
       kind: 'interrupted',
       reason: 'silence',
+    })
+    expect(mocks.setVoiceInput).toHaveBeenCalledWith({
+      silenceNoticeSeen: true,
+    })
+  })
+
+  it('shows the silence notice only once', async () => {
+    voiceSettings.value.silenceNoticeSeen = true
+
+    const { voice } = await mountVoiceInput()
+
+    await voice.start()
+    frames(0.001, 8.1)
+    await flushPromises()
+
+    expect(voice.status.value).toBe('idle')
+    expect(voice.notice.value).toBeNull()
+    expect(mocks.setVoiceInput).not.toHaveBeenCalledWith({
+      silenceNoticeSeen: true,
     })
   })
 

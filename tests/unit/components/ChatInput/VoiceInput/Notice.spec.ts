@@ -59,7 +59,7 @@ describe('ChatInput VoiceInput Notice', () => {
   })
 
   it.each([
-    ['silence', 'nothing was said for a few seconds'],
+    ['silence', 'after a few seconds without speech'],
     ['limit', 'at the 5-minute limit'],
     ['hidden', 'went to the background'],
     ['slow', 'too slow to keep up'],

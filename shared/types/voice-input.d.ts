@@ -45,6 +45,8 @@ export interface VoiceInputSettings {
   language: string | null
   holdSpace: boolean | null
   noticeAckProviders: string[]
+  /** The "stopped after silence" notice was shown once; never again. */
+  silenceNoticeSeen: boolean
 }
 
 export interface MessageVoiceInput {

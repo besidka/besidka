@@ -53,7 +53,7 @@ export const mcpSettingsPatchShape = {
   memoryEnabled: z.boolean().optional(),
   chatSearchEnabled: z.boolean().optional(),
   voiceInput: voiceInputSettingsPatchSchema
-    .omit({ noticeAckProviders: true })
+    .omit({ noticeAckProviders: true, silenceNoticeSeen: true })
     .optional(),
 }
 

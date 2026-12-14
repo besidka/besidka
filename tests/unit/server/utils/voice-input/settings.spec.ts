@@ -23,6 +23,7 @@ describe('readVoiceInputSettings', () => {
       language: null,
       holdSpace: null,
       noticeAckProviders: [],
+      silenceNoticeSeen: false,
     })
     expect(findFirst).toHaveBeenCalledWith({
       where: { userId: 3 },
@@ -46,6 +47,7 @@ describe('readVoiceInputSettings', () => {
       language: 'uk',
       holdSpace: null,
       noticeAckProviders: ['google'],
+      silenceNoticeSeen: false,
     })
   })
 })
@@ -79,6 +81,7 @@ describe('buildVoiceInputSettingsUpdate', () => {
       language: 'en',
       holdSpace: true,
       noticeAckProviders: ['openai'],
+      silenceNoticeSeen: false,
     })
   })
 

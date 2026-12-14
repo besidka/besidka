@@ -47,6 +47,7 @@ export const DEFAULT_VOICE_INPUT_SETTINGS: VoiceInputSettings = {
   language: null,
   holdSpace: null,
   noticeAckProviders: [],
+  silenceNoticeSeen: false,
 }
 
 const languageCodePattern = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/
@@ -57,6 +58,7 @@ export const voiceInputSettingsSchema = z.object({
   holdSpace: z.boolean().nullable(),
   noticeAckProviders: z.array(z.enum(VOICE_INPUT_PROVIDER_IDS))
     .max(VOICE_INPUT_PROVIDER_IDS.length),
+  silenceNoticeSeen: z.boolean(),
 }).strict()
 
 export const voiceInputSettingsPatchSchema = voiceInputSettingsSchema

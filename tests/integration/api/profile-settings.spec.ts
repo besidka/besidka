@@ -85,6 +85,7 @@ const memoryDefaults = {
     language: null,
     holdSpace: null,
     noticeAckProviders: [],
+    silenceNoticeSeen: false,
   },
 }
 

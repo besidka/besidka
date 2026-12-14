@@ -59,6 +59,12 @@ notice). Users turn it off in Labs.
   never runs on quiet frames: the gate closes after 0.25 s of quiet but a
   phrase is cut only after 0.6 s, so a breath in a long phrase looked like
   silence and stopped a user mid-sentence (review B4).
+- The silence stop notice shows once per user, then never again: the owner
+  found it annoying on every stop (2026-12-14). `silenceNoticeSeen` in
+  `user_settings.voice_input` remembers it; MCP neither shows nor sets it.
+- An OpenAI `expired_secret_key` or `expired_api_key` answer shows "Your
+  OpenAI key has expired" with a fix to replace it on API Keys. The preview
+  test account's earlier 401s were an expired key, not a missing scope.
 
 ## Capture and phrases
 

@@ -17,6 +17,7 @@ const voiceSettings = ref({
   language: null as string | null,
   holdSpace: null as boolean | null,
   noticeAckProviders: [] as string[],
+  silenceNoticeSeen: false,
 })
 
 mockNuxtImport('useUserSetting', () => {
@@ -48,6 +49,7 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
       language: null,
       holdSpace: null,
       noticeAckProviders: [],
+      silenceNoticeSeen: false,
     }
     mocks.setVoiceInput.mockReset()
     mocks.setVoiceInput.mockResolvedValue(true)

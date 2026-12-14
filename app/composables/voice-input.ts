@@ -547,9 +547,19 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       ? 'Recording stopped. Dictated text added'
       : 'Recording stopped')
 
-    if (reason !== 'user' && notice.value?.kind !== 'interrupted') {
-      notice.value = { kind: 'interrupted', reason }
+    if (reason === 'user' || notice.value?.kind === 'interrupted') {
+      return
     }
+
+    if (reason === 'silence') {
+      if (settings.value.silenceNoticeSeen) {
+        return
+      }
+
+      setVoiceInput({ silenceNoticeSeen: true })
+    }
+
+    notice.value = { kind: 'interrupted', reason }
   }
 
   /**

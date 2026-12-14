@@ -80,6 +80,11 @@ export function readProviderReason(exception: unknown): string | null {
   return null
 }
 
+const EXPIRED_KEY_REASONS = new Set([
+  'expired_secret_key',
+  'expired_api_key',
+])
+
 function createProviderError(
   exception: unknown,
   providerName: string,
@@ -99,7 +104,23 @@ function createProviderError(
     : undefined
   const isKeyProblem = statusCode === 401 || statusCode === 403
 
-  if (isKeyProblem && readProviderReason(exception) === 'missing-scope') {
+  const providerReason = readProviderReason(exception)
+
+  const isExpiredKey = !!providerReason
+    && EXPIRED_KEY_REASONS.has(providerReason)
+
+  if (isKeyProblem && isExpiredKey) {
+    return createError({
+      message: `Your ${providerName} key has expired`,
+      status: 502,
+      code: 'voice-input-key-expired',
+      why: `${providerName} says this key expired or was revoked.`,
+      fix: `Create a new key in the ${providerName} dashboard and replace `
+        + 'the old one on the API Keys page.',
+    })
+  }
+
+  if (isKeyProblem && providerReason === 'missing-scope') {
     return createError({
       message: `Your ${providerName} key cannot use speech-to-text`,
       status: 502,
@@ -134,7 +155,7 @@ function createProviderError(
  * the WAV itself, the voice model and its key, then the provider. The audio
  * stays in memory for this request only. Nothing of the audio, the text or
  * the context is logged, cached or stored; the wide event carries counts,
- * the model and the cost, and the language goes to a separate Axiom event
+ * the model and the cost, and the language is only counted in daily totals
  * with no ids (BES-23).
  */
 export default defineEventHandler(async (
