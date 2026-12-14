@@ -20,6 +20,9 @@ carousel:
   - src: /carousel/dark-theme.webp
     alt: Besidka in dark theme on a desktop chat comparing D1 and Postgres and on a phone showing a Vue composable answer.
     caption: Light or dark theme, desktop and phone
+  - src: /carousel/voice-input.webp
+    alt: Voice input on a desktop and on a phone, with the message box in the Listening state, a moving waveform and a Stop button, while the dictated text "Plan a three-day trip to Lisbon in May. I love food markets and quiet museums" appears phrase by phrase.
+    caption: Dictate your message on your own OpenAI or Google key
   - src: /carousel/providers.webp
     alt: API keys settings listing seven direct providers, Anthropic, Google AI Studio, OpenAI, xAI, DeepSeek, Moonshot AI and Qwen, each with its logo and a saved key.
     caption: Your own keys for seven providers
@@ -561,21 +564,21 @@ steps:
     title: 3. Start chatting
     body: Open a new chat, pick your model, and go. You pay your provider or gateway directly. Besidka adds nothing on top.
 video:
-  src: /videos/demo.mp4?v=5
+  src: /videos/demo.mp4?v=6
   poster: /promo/poster.webp?v=5
-  caption: A 67-second tour of Besidka
+  caption: A 72-second tour of Besidka
   qualities:
-    - src: /videos/demo-1080.mp4?v=5
+    - src: /videos/demo-1080.mp4?v=6
       size: 1080
       label: 1080p
-    - src: /videos/demo.mp4?v=5
+    - src: /videos/demo.mp4?v=6
       size: 720
       label: 720p
-    - src: /videos/demo-360.mp4?v=5
+    - src: /videos/demo-360.mp4?v=6
       size: 360
       label: 360p
   captions:
-    - src: /videos/demo.en.vtt?v=5
+    - src: /videos/demo.en.vtt?v=6
       label: English
       srclang: en
       default: true
@@ -585,26 +588,28 @@ video:
     - time: "0:06"
       label: Desktop and phone
     - time: "0:10"
+      label: Voice input
+    - time: "0:15"
       label: Search and cost
-    - time: "0:16"
-      label: Images and files
     - time: "0:21"
+      label: Images and files
+    - time: "0:26"
       label: Projects
-    - time: "0:24"
+    - time: "0:29"
       label: Code and diagrams
-    - time: "0:27"
+    - time: "0:32"
       label: Reasoning
-    - time: "0:33"
+    - time: "0:38"
       label: Artifacts
-    - time: "0:37"
+    - time: "0:42"
       label: Documents and code
-    - time: "0:45"
+    - time: "0:50"
       label: Connectors and approvals
-    - time: "0:51"
+    - time: "0:56"
       label: Google
-    - time: "0:57"
+    - time: "1:02"
       label: Skills and commands
-    - time: "1:03"
+    - time: "1:08"
       label: Get started
   thumbnails: true
 ---
