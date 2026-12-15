@@ -614,6 +614,46 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     wrapper.unmount()
   })
 
+  it('keeps the selected model highlighted when it opens again', async () => {
+    const wrapper = await mountPanel({ selectedModelId: 'image-model' })
+    const search = wrapper.get('[data-testid="models-picker-search"]')
+
+    expect(search.attributes('aria-activedescendant'))
+      .toBe('model-option-image-model')
+
+    await (wrapper.vm as unknown as {
+      prepareOpen: () => Promise<void>
+    }).prepareOpen()
+    await flushPromises()
+
+    expect(search.attributes('aria-activedescendant'))
+      .toBe('model-option-image-model')
+
+    wrapper.unmount()
+  })
+
+  it('scrolls to a selected model whose provider has no key', async () => {
+    const scrolledIds: string[] = []
+    const scrollIntoView = vi.spyOn(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    ).mockImplementation(function (this: HTMLElement) {
+      scrolledIds.push(this.id)
+    })
+
+    try {
+      const wrapper = await mountPanel({ selectedModelId: 'openai-model' })
+
+      await flushPromises()
+
+      expect(scrolledIds.at(-1)).toBe('model-option-openai-model')
+
+      wrapper.unmount()
+    } finally {
+      scrollIntoView.mockRestore()
+    }
+  })
+
   it('marks the selected provider row as selected', async () => {
     const wrapper = await mountPanel({ selectedModelId: 'image-model' })
 

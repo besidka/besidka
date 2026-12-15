@@ -999,12 +999,25 @@ const emptyMessage = computed<string>(() => {
  * never fires `after-leave`. Leaves `gatewayHighlightedOptionId` alone; that
  * belongs to the gateway list's own `resetHighlight()`.
  */
+/**
+ * Assigns a new empty list only when filters are set: a new array always
+ * fires the filter watcher, which moves the highlight to the first model and
+ * would undo the selected model's highlight (and its scroll) on every open.
+ */
+function clearCapabilityFilters() {
+  if (!activeCapabilityFilters.value.length) {
+    return
+  }
+
+  activeCapabilityFilters.value = []
+}
+
 function resetTransientState() {
   searchQuery.value = ''
   activeCategory.value = null
   isVisionOnly.value = false
   isRecommendedOnly.value = false
-  activeCapabilityFilters.value = []
+  clearCapabilityFilters()
   isLegacyExpanded.value = false
   isFilterSectionOpen.value = false
   highlightedModelId.value = null
@@ -1060,11 +1073,38 @@ async function prepareOpen() {
   }
 
   focusSearch()
-  await waitForFrame()
 
-  if (!activeGateway.value) {
-    scrollHighlightedIntoView()
+  if (activeGateway.value) {
+    return
   }
+
+  scrollSelectedIntoView()
+  await waitForFrame()
+  scrollSelectedIntoView()
+}
+
+/**
+ * Opening shows the selected model, also when it cannot take the highlight
+ * because its provider has no key: the highlight then starts at the first
+ * model a user can pick, while the list still shows where the current
+ * choice is. A selected model that the filters hide falls back to the
+ * highlight.
+ */
+async function scrollSelectedIntoView() {
+  await nextTick()
+
+  const element = [selectedProviderModelId.value, highlightedModelId.value]
+    .filter((modelId): modelId is string => {
+      return !!modelId
+    })
+    .map((modelId) => {
+      return resultsContainer.value?.querySelector<HTMLElement>(
+        `[id="model-option-${modelId}"]`,
+      )
+    })
+    .find(Boolean)
+
+  element?.scrollIntoView?.({ block: 'nearest' })
 }
 
 /**
@@ -1110,7 +1150,7 @@ function switchMode(mode: PickerMode) {
   activeCategory.value = null
   isVisionOnly.value = false
   isRecommendedOnly.value = false
-  activeCapabilityFilters.value = []
+  clearCapabilityFilters()
   activeProviderId.value = null
   isFavoritesOnly.value = false
   isLegacyExpanded.value = false

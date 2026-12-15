@@ -173,6 +173,13 @@ What keeps it fast now:
     `scrollIntoView()` of the selected model are right before the far rows
     have rendered. `Panel.vue` also scrolls to the selected model once more
     in the next animation frame after it opens.
+- **Every open shows the selected model.** Before BES-613 only the first open
+  did: the reset on each later open assigned a new empty capability filter
+  list, which fired the filter watcher and moved the highlight (and the
+  scroll) to the first model. The reset now leaves an empty list alone. A
+  selected model whose provider has no key cannot take the highlight, so the
+  highlight starts at the first model a user can pick, but the list still
+  scrolls to the selected row.
 
   Devices that can hover keep plain rows; they were fast anyway. A new row
   component in the picker should carry the class too, and a change to the
