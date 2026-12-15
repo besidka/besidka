@@ -163,6 +163,58 @@ up, so the same model id on two routes never mixes.
   14, green for 15 or more (owner, 2026-12-14), gray for a model whose
   provider publishes no list (`VOICE_INPUT_LANGUAGE_TIER_MIN`).
 
+## Keeping the voice catalog current (BES-616)
+
+The voice catalog stays hand curated: no source states the languages a
+model knows, and models.dev has almost no speech-to-text models, so the
+chat model drift check (`docs/models-data-fetching.md`) never sees them.
+Instead `.github/workflows/voice-models-drift-check.yml` runs on Monday
+and Thursday (06:37 UTC) and on `workflow_dispatch`. It is read only and
+opens no pull request.
+
+`scripts/check-voice-models.mjs` (pure logic in
+`scripts/voice-models-drift.mjs`) reads four sources without any user key:
+
+| Source | What it gives |
+|--------|---------------|
+| OpenRouter `GET /api/v1/models?output_modalities=transcription` | ids, prices, `expiration_date` |
+| Vercel AI Gateway `GET https://ai-gateway.vercel.sh/v1/models` (`type: transcription`) | ids, prices |
+| Cloudflare Workers AI model search, task "Automatic Speech Recognition" (CI's `CLOUDFLARE_API_TOKEN`) | `@cf` ids, per audio minute prices |
+| models.dev | speech-to-text ids under the direct providers' keys |
+
+It reports:
+
+- **New models nobody has reviewed**: listed by a source, not curated, and
+  not in `providers/data/reviewed-uncurated-voice-models.json`.
+- **Curated models a source no longer lists** (Cloudflare partner models
+  such as `xai/grok-stt` have no catalog and are not checked).
+- **Price changes** over 1%. OpenRouter's `pricing.prompt` is per audio
+  token when the model also bills output tokens, per hour at a cent or
+  more (Microsoft), and per second otherwise.
+- **Retire dates** a source publishes that the curated entry lacks as
+  `retiredAt`.
+- **Direct provider gaps** (BES-611): a gateway id whose prefix is a direct
+  provider (`openai/`, `google/`, `x-ai/`, `spacexai/`, `qwen/`,
+  `deepseek/`) that the direct provider does not curate.
+- **Price checks older than 90 days** (`priceCheckedAt`): direct provider
+  prices have no keyless API, so their age is the reminder.
+- **Sources that did not answer.**
+
+Anything found opens or updates one Linear issue in team BES, "Voice
+models to review", through `scripts/linear-alert.mjs` (secret
+`LINEAR_API_KEY`): assigned to the key's owner, priority High, updated
+only when the report changes, and moved to Done by the first clean run. A
+run that fails raises "Voice models drift check failed" (Urgent) instead.
+Linear's GitHub sync mirrors both to public GitHub issues, so a report
+holds model ids and prices only.
+
+To clear an item, curate it (`transcriptionModels` in `providers/*.ts` or
+`shared/utils/voice-input-gateway-models.ts`, with languages, price,
+`priceSource` and `priceCheckedAt` from the provider page), or add its id
+with a reason to the JSON list under its source (`openrouter`, `vercel`,
+`cloudflare`, or `direct` as `<provider>/<id>`). Run the check locally with
+`node scripts/check-voice-models.mjs` (Node 22.15 or newer).
+
 ## Voice transfer consent (DeepSeek and Qwen)
 
 Owner decision D1 of 2026-12-14: recordings to DeepSeek (China) and Qwen

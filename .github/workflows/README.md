@@ -544,6 +544,18 @@ Triggers once per day (`cron: 23 3 * * *`) and manually via
 2. Runs `./scripts/clean-gh-runs.sh --yes --limit 500`
 3. Deletes skipped runs and runs matching cleanup title patterns
 
+### `voice-models-drift-check.yml` - Voice Models Drift Check
+
+Runs Monday and Thursday at 06:37 UTC and on `workflow_dispatch`. Runs
+`scripts/check-voice-models.mjs` (no `pnpm install`: Node built-ins only),
+which compares the hand-curated voice input catalog with OpenRouter, Vercel
+AI Gateway, Cloudflare Workers AI and models.dev, then keeps one Linear
+issue "Voice models to review" open while anything needs a human through
+`scripts/linear-alert.mjs`. A failed run raises "Voice models drift check
+failed" in Linear; the next good run closes it. Read only: no commit, no
+pull request. See `docs/chats/voice-input.md`, "Keeping the voice catalog
+current".
+
 ### `linear-docs-sync.yml` - Sync Docs to Linear
 
 Triggers on pushes to `main` that touch `docs/**` (or the sync script), and
@@ -803,9 +815,9 @@ main (long-lived):
 
 | Secret | Used In | Phase |
 |--------|---------|-------|
-| `CLOUDFLARE_ACCOUNT_ID` | preview-deploy, preview-cleanup, production | Deploy |
-| `CLOUDFLARE_API_TOKEN` | preview-deploy, preview-cleanup, production | Deploy |
-| `LINEAR_API_KEY` | linear-docs-sync | Docs sync (Linear personal API key, write access to team BES) |
+| `CLOUDFLARE_ACCOUNT_ID` | preview-deploy, preview-cleanup, production, voice-models-drift-check | Deploy, Workers AI model search |
+| `CLOUDFLARE_API_TOKEN` | preview-deploy, preview-cleanup, production, voice-models-drift-check | Deploy, Workers AI model search |
+| `LINEAR_API_KEY` | linear-docs-sync, voice-models-drift-check | Docs sync and alerts (Linear personal API key, write access to team BES) |
 | `github.token` | All workflows | Build + Deploy |
 
 Build-time workflows (`preview-build.yml`) require no secrets. Only the `deploy` and `deploy-preview` jobs of `production.yml` declare a GitHub `environment:` (`production`); the other deploy-time workflows (`preview-deploy.yml`, `preview-cleanup.yml`) do not. They use Actions secrets (`CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` are inherited from the `besidka` organization, not set on the repository) and `github.token`. CI never handles runtime secret values for Previews; those are set out-of-band (see [`/docs/cloudflare-previews.md`](/docs/cloudflare-previews.md)).

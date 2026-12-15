@@ -26,6 +26,11 @@ import {
  * `:batch` variants, and Vercel's `fish-audio/transcribe-2-pro`, listed at $0
  * (a placeholder price, not a free model).
  *
+ * `.github/workflows/voice-models-drift-check.yml` compares this list with
+ * those catalogs twice a week and raises a Linear alert for new, missing,
+ * repriced or retiring models (BES-616); ids left out on purpose are listed
+ * in `providers/data/reviewed-uncurated-voice-models.json`.
+ *
  * `count` is the number of languages the provider documents. `unknown`
  * coverage means the provider publishes no count; the picker then shows a
  * neutral language icon instead of guessing a color.

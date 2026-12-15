@@ -1,0 +1,132 @@
+name: Voice Models Drift Check
+
+# BES-616: compares the hand-curated voice input (speech-to-text) catalog
+# with OpenRouter, Vercel AI Gateway, Cloudflare Workers AI and models.dev,
+# and keeps one Linear alert ("Voice models to review") open while anything
+# needs a human. See docs/chats/voice-input.md, "Keeping the voice catalog
+# current". Read only: it never edits the catalog or opens a pull request.
+
+on:
+  schedule:
+    # Twice a week, off the hour: GitHub drops scheduled runs at busy
+    # times, and a missed run is then made up three or four days later.
+    - cron: '37 6 * * 1,4'
+  workflow_dispatch:
+
+concurrency:
+  group: voice-models-drift-check
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check voice models
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # No pnpm install: the scripts use only Node built-ins, and Node 24
+      # strips the types of the curated .ts catalog files it imports.
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Compare the voice catalog with its sources
+        id: check
+        env:
+          VOICE_DRIFT_REPORT: ${{ runner.temp }}/voice-models.md
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/check-voice-models.mjs
+
+      - name: Write report to job summary
+        if: always() && steps.check.outcome != 'skipped'
+        shell: bash
+        run: |
+          {
+            echo "## Voice models"
+            echo ""
+            if [ -s "$RUNNER_TEMP/voice-models.md" ]; then
+              cat "$RUNNER_TEMP/voice-models.md"
+            else
+              echo "The voice model catalog matches every source."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build the Linear alert
+        if: steps.check.outputs.found == 'true'
+        shell: bash
+        run: |
+          {
+            echo "The weekly voice model check found something the hand"
+            echo "curated voice input catalog does not cover yet. For each"
+            echo "item, decide:"
+            echo ""
+            echo "- curate it in \`providers/*.ts\` (\`transcriptionModels\`)"
+            echo "  or \`shared/utils/voice-input-gateway-models.ts\`, with its"
+            echo "  languages, price and checked date from the provider page;"
+            echo "- or list it with a reason in"
+            echo "  \`providers/data/reviewed-uncurated-voice-models.json\`."
+            echo ""
+            echo "This issue updates when the report changes and closes"
+            echo "itself once nothing is left. See"
+            echo "\`docs/chats/voice-input.md\`, \"Keeping the voice catalog"
+            echo "current\"."
+            echo ""
+            cat "$RUNNER_TEMP/voice-models.md"
+          } > "$RUNNER_TEMP/voice-models-alert.md"
+
+      - name: Open or update the Linear alert
+        if: steps.check.outputs.found == 'true'
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: >-
+          node scripts/linear-alert.mjs
+          --title "Voice models to review"
+          --body-file "$RUNNER_TEMP/voice-models-alert.md"
+          --priority 2
+
+      - name: Close the Linear alert
+        if: steps.check.outputs.found == 'false'
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: >-
+          node scripts/linear-alert.mjs
+          --title "Voice models to review"
+          --resolve
+
+      # A run that breaks (no source answered, a script error, Linear down
+      # for the steps above) raises its own alert, so a broken check is
+      # never silent. The next good run closes it.
+      - name: Raise the failure alert
+        if: failure()
+        shell: bash
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The voice model check failed, so new, repriced or"
+            echo "retiring voice models are not reported until it is fixed."
+            echo ""
+            echo "Failed run: $RUN_URL"
+          } > "$RUNNER_TEMP/voice-check-failed.md"
+          node scripts/linear-alert.mjs \
+            --title "Voice models drift check failed" \
+            --body-file "$RUNNER_TEMP/voice-check-failed.md" \
+            --priority 1
+
+      - name: Close the failure alert
+        if: success()
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: >-
+          node scripts/linear-alert.mjs
+          --title "Voice models drift check failed"
+          --resolve

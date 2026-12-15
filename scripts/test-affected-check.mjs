@@ -3924,6 +3924,14 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/indexnow-submit.spec.ts'],
     },
     {
+      pattern: /^(scripts\/(voice-models-drift|check-voice-models)\.mjs|providers\/(google|openai|xai|deepseek|qwen)\.ts|providers\/data\/reviewed-uncurated-voice-models\.json|shared\/utils\/voice-input-(gateway-models|price)\.ts|shared\/types\/voice-input\.d\.ts|\.github\/workflows\/voice-models-drift-check\.yml|tests\/unit\/scripts\/voice-models-drift\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/voice-models-drift.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/(linear-alert|linear-request)\.mjs|\.github\/workflows\/voice-models-drift-check\.yml|tests\/unit\/scripts\/linear-alert\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/linear-alert.spec.ts'],
+    },
+    {
       pattern: /^scripts\/(linear-request|linear-docs-sync|linear-docs-split)\.mjs$/,
       tests: [
         'tests/unit/scripts/linear-request.spec.ts',
