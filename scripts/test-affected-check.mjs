@@ -3907,6 +3907,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/test-affected-check.spec.ts'],
     },
     {
+      pattern: /^(scripts\/ci\/eager-server-code-budget\.mjs|tests\/unit\/scripts\/eager-server-code-budget\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/eager-server-code-budget.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/mcp-version-guard\.mjs|config\/mcp-surface\.json|server\.json|config\/mcp-server\.ts)$/,
       tests: ['tests/unit/scripts/mcp-version-guard.spec.ts'],
     },

@@ -17,6 +17,10 @@ module that lives in its own chunk.
 
 PR #1089 added lazy imports to the Google sweep and the account purge modules,
 and the measured startup did not move (260 ms before, 248 to 285 ms after).
+The opposite also holds: once nothing that runs at startup imports a module
+statically, Rollup puts it in its own chunk, and then an `import()` does defer
+it. BES-633 used this for the cron sweeps (section 7).
+
 `tests/unit/server/plugins/startup-imports.spec.ts` scans the explicit static
 import graph from every file in `server/plugins/` and `server/middleware/` and
 fails when it reaches the heavy Google modules or the workbook map. It does not
@@ -138,7 +142,8 @@ These are larger decisions that belong to the owner.
 - **Nitro chunking change.** Move route-only code out of `nitro.mjs` so that
   `import()` really defers; Workers evaluate a separately bundled module lazily
   on a dynamic import. Cost: a whole-build change, with the risk that routes
-  load code at a different time than the tests assume.
+  load code at a different time than the tests assume. BES-633 did the cheap
+  part of this without a build change (section 7).
 - **Split a heavy surface into its own Worker** behind a service binding, like
   `DOC_RENDERER`. Cost: a new deploy unit, an RPC contract and per-PR preview
   gaps, with test risk on every call that crosses the binding.
@@ -146,4 +151,73 @@ These are larger decisions that belong to the owner.
   files as the additional modules, so each chunk stays a separate module that
   loads only when imported. Cost: a whole-build change to how Wrangler bundles
   the Nitro output, with the same test risk, and it needs a measured spike
-  first.
+  first. BES-633 measured it on 2026-12-15 (before its own fix):
+  `base_dir: .output/server` plus an `ESModule` rule for `chunks/**/*.mjs`
+  uploads 637 modules and lowered the local median from 347 to 318 ms (mostly
+  less garbage collection), because the eager `nitro.mjs` stayed the same. Not
+  worth the change on its own.
+
+## 7. BES-633: what ran at startup, and the budget
+
+The long-lived preview deploy failed with error 10021 on 2026-12-11 (run
+48830509527) and 2026-12-15 (run 49607982743), while production deploys of the
+same bundles passed (255 ms). Production `Worker Startup Time` over the 80
+deploys from 2026-11-29 to 2026-12-15 ranged from 217 to 659 ms (median about
+340 ms) with no upward trend, so the failures are the platform's measurement
+tail crossing 1000 ms, not a regression. The fix is to make the tail smaller.
+
+What ran at startup: the eager chunk `chunks/nitro/nitro.mjs` held 7.8 MiB of
+the 19 MiB bundle. Two causes, found with a Rollup graph dump (shortest static
+import path from the entry to every module of the chunk):
+
+1. **Module routes were eager.** `addServerHandler()` without `lazy: true`
+   makes Nitro import the handler statically. 29 routes from modules (Nuxt
+   Studio, `@nuxtjs/mcp-toolkit`, `@nuxt/content`, `@nuxt/icon`, sitemap,
+   robots, `nuxt-llms`, `nuxt-agent-discovery`, i18n, `nuxt-component-meta`,
+   evlog ingest, the island renderer) and everything they import ran at
+   startup. The `lazyLoadModuleServerHandlers` module in `nuxt.config.ts` sets
+   `lazy: true` on every handler that is not middleware, in
+   `nitro:build:before`. Middleware stays eager. A route now loads on its first
+   request, like the app's own `server/api` routes always did.
+2. **Cron sweeps imported their work statically.** `memory-extraction-sweep`,
+   `memory-backfill-sweep`, `project-knowledge-sweep` and `research-job-sweep`
+   pulled in the AI SDK and every provider (about 3 MiB before minification);
+   `mcp-registry-sync`, `skills-update-sweep` and `feedback-retention-sweep`
+   added about 250 KiB more. These plugins now keep a type-only import and load
+   the sweep with `import()` inside the job's `try`, so a failed load is
+   reported like a failed sweep.
+
+| Build | Eager server code | Local active startup, 7 runs |
+| --- | --- | --- |
+| `main` db63e644 | 7,794 KiB (`nitro.mjs` 7,794, entry 0.4) | median 314 ms (297 to 354) |
+| Module routes lazy | 5,501 KiB | not measured separately |
+| Both fixes | 3,512 KiB | median 195 ms (174 to 213) |
+
+Measured with `wrangler deploy --dry-run --env production --outfile`, then
+`wrangler check startup --worker <bundle>`, alternating the two bundles on the
+same machine. Active time is the profile total minus `(idle)`. If the platform
+keeps its ratio, the 659 ms worst case becomes roughly 410 ms.
+
+**The budget.** `scripts/ci/eager-server-code-budget.mjs` starts at
+`.output/server/index.mjs`, follows static `import` and `export ... from`
+between chunks (never `import()`), sums the bytes and fails above 4,608 KiB
+(override with `--budget-kib` or `EAGER_SERVER_CODE_BUDGET_KIB`). It runs in
+the Build job of `preview-build.yml` before the timed "Check Worker startup"
+step, and writes the total and the largest files to the step summary. Unlike a
+timed run it is deterministic, so it can fail a pull request. When it fails,
+something heavy is again imported statically from a plugin, a middleware or an
+eager route: find it with the graph dump below and load it with `import()`
+where it is used. Raise the budget only for code that must run at startup.
+
+Graph dump: a temporary Nuxt module that adds a Rollup plugin in
+`nitro:config` and, in `generateBundle`, writes `this.getModuleInfo(id)`
+(`importedIds`, `dynamicallyImportedIds`) for every module plus the modules of
+`chunks/nitro/nitro.mjs`. A breadth-first walk over `importedIds` from the
+entry gives the path that makes each module eager, and removing one root and
+walking again gives what that root alone costs.
+
+What still runs at startup (3.5 MiB): Better Auth with Kysely and its plugins
+(the session middleware), the Vue SSR runtime, zod, drizzle and the schema,
+evlog, `@nuxtjs/i18n`'s server plugin (about 300 KiB before minification), the
+public asset manifest, and the small plugins. These are the next candidates if
+the budget gets tight.

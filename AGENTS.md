@@ -744,8 +744,12 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   merges; cache the settled value, never a promise), the 1 s limit and error
   10021 at deploy validation, how to measure (`wrangler check startup` is
   local, `Worker Startup Time` on deploy is authoritative, about 1.4 to 1.9
-  times the local number), the measured numbers, and the chunking, service
-  binding and `find_additional_modules` options left to the owner
+  times the local number), the measured numbers, the chunking, service
+  binding and `find_additional_modules` options left to the owner, and
+  BES-633 (section 7): module routes made lazy by
+  `lazyLoadModuleServerHandlers` in `nuxt.config.ts`, cron sweeps loaded with
+  `import()`, the eager chunk cut from 7.8 to 3.5 MiB, and the deterministic
+  eager-code budget `scripts/ci/eager-server-code-budget.mjs` in the PR build
 - `docs/stacked-prs.md` - When to group PRs and how: the umbrella pattern
   (children `--base` the parent branch, no CI on children, parent builds
   everything) versus native `gh stack` layers (only the top layer builds,

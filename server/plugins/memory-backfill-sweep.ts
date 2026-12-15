@@ -1,7 +1,7 @@
 import { createRequestLogger } from 'evlog'
 import type { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
-import { sweepBackfillJobs } from '~~/server/utils/memory/backfill'
+import type { sweepBackfillJobs } from '~~/server/utils/memory/backfill'
 import { memoryExtractionErrorSummary } from '~~/server/utils/memory/extract-error'
 
 const MEMORY_BACKFILL_SWEEP_CRON = '* * * * *'
@@ -54,7 +54,6 @@ export async function runMemoryBackfillSweepJob(
   }
 
   const createLogger = input.createLogger || createRequestLogger
-  const runSweep = input.runSweep || sweepBackfillJobs
   const logger = createLogger({
     method: 'CRON',
     path: '/internal/jobs/memory-backfill-sweep',
@@ -75,6 +74,7 @@ export async function runMemoryBackfillSweepJob(
   })
 
   try {
+    const runSweep = input.runSweep || await loadMemoryBackfillSweep()
     const startedAt = Date.now()
     const result = await runSweep({
       maxRuntimeMs: input.config.memoryBackfillSweepMaxRuntimeMs,
@@ -108,4 +108,10 @@ export async function runMemoryBackfillSweepJob(
   }
 
   await emitScheduledJobEvent(logger, status, input.shipWideEvent)
+}
+
+async function loadMemoryBackfillSweep(): Promise<typeof sweepBackfillJobs> {
+  const sweepModule = await import('~~/server/utils/memory/backfill')
+
+  return sweepModule.sweepBackfillJobs
 }

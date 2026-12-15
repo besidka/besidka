@@ -2,7 +2,6 @@ import { createRequestLogger } from 'evlog'
 import type { KVNamespace } from '@cloudflare/workers-types'
 import type { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
 import { REGISTRY_SYNC_CRON } from '#shared/utils/connectors-policy'
-import { syncMcpRegistry } from '~~/server/utils/connectors/registry-sync'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
 
@@ -55,6 +54,9 @@ export async function runMcpRegistrySyncJob(
   let status: number
 
   try {
+    const { syncMcpRegistry } = await import(
+      '~~/server/utils/connectors/registry-sync'
+    )
     const result = await syncMcpRegistry({
       db: input.db || useDb(),
       kv: input.kv || useKV(),

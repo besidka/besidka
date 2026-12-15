@@ -482,6 +482,9 @@ The rules, the measured numbers and the measuring recipe are in
 ## Startup budget and the 10021 retry
 
 Two CI steps watch the startup limit. Neither changes the production deploy.
+A third, "Check the server code run at Worker startup", runs just before the
+timed check and fails the build when the statically loaded server code passes
+its size budget (BES-633, `docs/worker-startup.md`, section 7).
 
 **Check Worker startup** (`preview-build.yml`, job `build`, after "Verify build
 output exists"). It runs `pnpm exec wrangler check startup` three times on the
