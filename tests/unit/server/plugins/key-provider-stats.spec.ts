@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
-  countSavedKeysByProvider,
   runKeyProviderStatsJob,
 } from '~~/server/plugins/key-provider-stats'
 
@@ -47,32 +46,6 @@ function createDb(
   }
 }
 
-describe('countSavedKeysByProvider', () => {
-  it('maps provider ids, sorts by keys and drops zero rows', async () => {
-    const db = createDb([
-      { provider: 'qwen', keys: 1 },
-      { provider: 'google', keys: 35 },
-      { provider: 'brave', keys: 0 },
-      { provider: 'openai', keys: 28 },
-      { provider: 'exa', keys: 1 },
-      { provider: 'vercel-gateway', keys: 2 },
-    ], 89)
-
-    const result = await countSavedKeysByProvider(db as never)
-
-    expect(result).toEqual({
-      providers: [
-        { provider: 'google', keys: 35 },
-        { provider: 'openai', keys: 28 },
-        { provider: 'vercel', keys: 2 },
-        { provider: 'exa', keys: 1 },
-        { provider: 'qwen', keys: 1 },
-      ],
-      users: 89,
-    })
-  })
-})
-
 describe('runKeyProviderStatsJob', () => {
   it('logs aggregate counts only and ships the event', async () => {
     const logger = createLogger()
@@ -105,6 +78,33 @@ describe('runKeyProviderStatsJob', () => {
     })
     expect(logger.emit).toHaveBeenCalledWith({ status: 200 })
     expect(shipWideEvent).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses an injected count without loading the module', async () => {
+    const logger = createLogger()
+    const runCount = vi.fn(async () => {
+      return { providers: [{ provider: 'xai', keys: 5 }], users: 5 }
+    })
+
+    await runKeyProviderStatsJob({
+      controller: { cron: '0 * * * *', scheduledTime: 0 },
+      createLogger: (() => logger) as never,
+      shipWideEvent: vi.fn(async () => undefined) as never,
+      db: {} as never,
+      runCount: runCount as never,
+    })
+
+    expect(runCount).toHaveBeenCalledWith({})
+    expect(logger.set).toHaveBeenCalledWith({
+      attributes: {
+        keyProviderStats: {
+          cron: '0 * * * *',
+          providers: '[{"provider":"xai","keys":5}]',
+          total: 5,
+          users: 5,
+        },
+      },
+    })
   })
 
   it('logs the error and emits 500 when the query fails', async () => {

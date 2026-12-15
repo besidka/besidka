@@ -510,7 +510,9 @@ isolate them, or on the field being present.
 Axiom keeps 30 days, so the key save events above can show keys added in a
 window but never how many keys users have now. The hourly cron plugin
 `server/plugins/key-provider-stats.ts` (`0 * * * *`, BES-634) counts the rows
-of the D1 `keys` table per provider and ships one wide event per run:
+of the D1 `keys` table per provider (`server/utils/analytics/key-provider-stats.ts`,
+loaded with `import()` so it stays out of Worker startup) and ships one wide
+event per run:
 
 | Field | Value |
 | --- | --- |
