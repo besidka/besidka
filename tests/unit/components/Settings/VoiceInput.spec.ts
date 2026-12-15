@@ -102,8 +102,14 @@ describe('Settings VoiceInput', () => {
     const select = wrapper.get('[data-testid="voice-input-settings-model"]')
 
     expect((select.element as HTMLSelectElement).value).toBe('')
-    expect(wrapper.get('[data-testid="voice-input-settings-model-description"]')
-      .text()).toContain('GPT Transcribe can\'t be used now')
+    const warning = wrapper.get(
+      '[data-testid="voice-input-settings-model-unavailable"]',
+    )
+
+    expect(warning.classes()).toContain('text-warning')
+    expect(warning.text()).toContain('GPT Transcribe needs your OpenAI key')
+    expect(warning.get('a').attributes('href'))
+      .toBe('/profile/keys?provider=openai')
   })
 
   it('offers only the keyed model when there is one key', async () => {

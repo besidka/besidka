@@ -46,15 +46,22 @@ route counts.
   Send stays as it was. Preferences keeps the card, with the model select
   disabled and a link to API Keys.
 - One direct key and nothing saved: that provider's default model shows as
-  chosen and dictation uses it, because there is nothing to choose.
-- Two or more keys (direct or gateway) and nothing saved: the mic shows,
-  and the first tap asks to choose a voice model ("Choose a voice model
-  first."). The Preferences select shows "Choose a model".
+  chosen and dictation uses it, because there is nothing to choose. Gateway
+  keys next to it change nothing: a gateway model is used only when picked.
+- Two or more direct keys and nothing saved: the mic shows, and the first
+  tap asks to choose a voice model ("Choose a voice model first."). The
+  Preferences select shows "Choose a model", and the picker's Voice banner
+  says "choose a model for dictation".
 - Gateway keys only: the first tap asks to choose a voice model under the
   gateway.
-- A saved model whose key is gone, or that was retired: dictation does not
-  switch to another provider. The first tap says the model can't be used
-  now and asks to choose another, and Preferences says the same.
+- A saved model whose key is gone: dictation does not switch to another
+  provider. The first tap says the model needs that key, with "Add the key"
+  and "Choose a model"; Preferences says the same in the warning color. A
+  retired saved model says it was retired.
+- "Choose a model" on the notice opens the model picker in its Voice filter
+  (`chat-input:open-model-picker` with `{ voice: true }`), on the direct
+  providers, or on the first keyed gateway when there is no direct voice
+  key.
 - A model whose provider has no key cannot be chosen: its picker row is
   disabled with "Key required", and its Preferences option is disabled with
   "(key required)".
@@ -254,8 +261,8 @@ missing from its total.
 ## Settings
 
 `user_settings.voice_input` (JSON): `model` (null is no choice: the only
-direct voice key decides, otherwise the user is asked to pick), `language` (null is auto-detect), `holdSpace` (null is
-on) and `noticeAckProviders`, the providers whose first-use notice the user
+direct voice key decides, otherwise the user is asked to pick), `language`
+(null is auto-detect), `holdSpace` (null is on) and `noticeAckProviders`, the providers whose first-use notice the user
 confirmed. The same settings show in the picker's Voice filter (see
 `docs/chats/model-picker.md`, "Voice filter"), Quick settings
 and Preferences, and over MCP in `get_settings` and `update_settings`

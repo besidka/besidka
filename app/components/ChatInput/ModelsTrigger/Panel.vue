@@ -38,6 +38,10 @@
           {{ activeGateway.label }}<span class="max-sm:sr-only"> · voice
             input</span>
         </template>
+        <template v-else-if="!selectedVoiceModelId">
+          Voice input<span class="max-sm:sr-only"> · choose a model for
+            dictation</span>
+        </template>
         <template v-else>
           Voice input<span class="max-sm:sr-only"> · used only for
             dictation</span>
@@ -532,6 +536,7 @@ const props = withDefaults(defineProps<{
   recommendedFilter?: boolean
   layout?: PickerLayout
   voiceInput?: boolean
+  openInVoice?: boolean
 }>(), {
   filterModel: undefined,
   filterGatewayModel: undefined,
@@ -539,6 +544,7 @@ const props = withDefaults(defineProps<{
   recommendedFilter: false,
   layout: 'popover',
   voiceInput: false,
+  openInVoice: false,
 })
 
 const emit = defineEmits<{
@@ -558,7 +564,11 @@ const {
   setVoiceInput,
 } = useUserSetting()
 const voiceInputFeature = useFeature(VOICE_INPUT_FEATURE_KEY)
-const { hasVoiceKey } = useVoiceInputKeys()
+const {
+  hasVoiceKey,
+  hasDirectVoiceKey,
+  selectedModelId: selectedVoiceModelId,
+} = useVoiceInputKeys()
 const voiceLanguageId = useId()
 const voiceLanguageOptions = getVoiceInputLanguageOptions()
 const { hasKeyForProvider, hasAnyKey } = useUserKeys()
@@ -1277,10 +1287,13 @@ function getModeFromSelection(): PickerMode {
  * mounted with `isOpen` already true runs this from setup, so its caller
  * only calls it for each later open.
  */
-async function prepareOpen() {
+async function prepareOpen(options: { voice?: boolean } = {}) {
   resetTransientState()
-  pickerMode.value = getModeFromSelection()
-  isVoiceFilter.value = false
+  isVoiceFilter.value = (options.voice ?? props.openInVoice)
+    && isVoiceChipVisible.value
+  pickerMode.value = isVoiceFilter.value
+    ? getVoiceOpenMode()
+    : getModeFromSelection()
 
   if (activeGateway.value) {
     await nextTick()
@@ -1390,6 +1403,23 @@ function switchMode(mode: PickerMode) {
   }
 
   setHighlight(getInitialHighlight())
+}
+
+/**
+ * Opened from the composer's "Choose a model" notice (BES-629): the voice
+ * list of the direct providers, or of the first keyed gateway when the user
+ * has no direct voice key.
+ */
+function getVoiceOpenMode(): PickerMode {
+  if (hasDirectVoiceKey.value) {
+    return { source: 'provider' }
+  }
+
+  const gatewayId = gatewayRailItems.value.find((item) => {
+    return item.hasKey
+  })?.id
+
+  return gatewayId ? { source: 'gateway', gatewayId } : { source: 'provider' }
 }
 
 function setProviderMode() {

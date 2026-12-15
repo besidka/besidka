@@ -289,6 +289,14 @@ describe('resolveVoiceInputModel', () => {
     )).toBeNull()
   })
 
+  it('uses the only direct key next to a gateway key', () => {
+    expect(resolveVoiceInputModel(
+      providers,
+      null,
+      route => route === 'google' || route === 'openrouter',
+    )?.model.id).toBe('google-default')
+  })
+
   it('never picks a gateway when nothing is saved', () => {
     expect(resolveVoiceInputModel(
       providers,

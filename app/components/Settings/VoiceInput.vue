@@ -67,10 +67,24 @@
           {{ selectedEntry.model.price.display }}. Used only for dictation,
           on your own {{ selectedEntry.gateway ? 'account' : 'key' }}.
         </template>
-        <template v-else-if="unavailableModelName">
-          {{ unavailableModelName }} can't be used now: its key is missing or
-          the model was retired. Choose another voice model.
-        </template>
+        <span
+          v-else-if="unavailableModel"
+          class="text-warning"
+          data-testid="voice-input-settings-model-unavailable"
+        >
+          <template v-if="unavailableModel.missingKeyRoute">
+            {{ unavailableModel.name }} needs your
+            {{ unavailableModel.routeLabel }} key. Add it on
+            <NuxtLink
+              :to="`/profile/keys?provider=${unavailableModel.missingKeyRoute}`"
+              class="link"
+            >API Keys</NuxtLink>, or choose another voice model.
+          </template>
+          <template v-else>
+            {{ unavailableModel.name }} was retired. Choose another voice
+            model.
+          </template>
+        </span>
         <template v-else>
           Choose the model that turns your speech into text. Used only for
           dictation, on your own key or account.
@@ -139,9 +153,13 @@
 <script setup lang="ts">
 import {
   findTranscriptionModel,
+  getVoiceInputRouteLabel,
   listTranscriptionModels,
 } from '#shared/utils/voice-input'
-import type { TranscriptionModelEntry } from '#shared/utils/voice-input'
+import type {
+  TranscriptionModelEntry,
+  VoiceInputRouteId,
+} from '#shared/utils/voice-input'
 import { getProviders } from '#shared/utils/providers'
 import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
 
@@ -217,15 +235,29 @@ const selectedEntry = computed<TranscriptionModelEntry | null>(() => {
   }) ?? null
 })
 
-const unavailableModelName = computed<string | null>(() => {
+interface UnavailableVoiceModel {
+  name: string
+  missingKeyRoute: VoiceInputRouteId | null
+  routeLabel: string
+}
+
+const unavailableModel = computed<UnavailableVoiceModel | null>(() => {
   const savedModelId = voiceInput.value.model
 
   if (!savedModelId || selectedModelId.value) {
     return null
   }
 
-  return findTranscriptionModel(getProviders().providers, savedModelId)
-    ?.model.name ?? null
+  const saved = findTranscriptionModel(getProviders().providers, savedModelId)
+  const isKeyMissing = !!saved
+    && saved.model.status !== 'deprecated'
+    && !isRouteKeyed(saved.route)
+
+  return {
+    name: saved?.model.name ?? 'Your voice model',
+    missingKeyRoute: isKeyMissing ? saved.route : null,
+    routeLabel: saved ? getVoiceInputRouteLabel(saved.route) : '',
+  }
 })
 
 function onModelChange(event: Event) {

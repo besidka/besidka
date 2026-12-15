@@ -59,8 +59,13 @@ describe('ChatInput VoiceInput Notice', () => {
 
     expect(several.get('[data-testid="voice-input-notice-text"]').text())
       .toBe('Choose a voice model first.')
-    expect(several.get('[data-testid="voice-input-notice-choose-model"]')
-      .attributes('href')).toBe('/profile/preferences#voice-input')
+    expect(several.find('[data-testid="voice-input-notice-add-missing-key"]')
+      .exists()).toBe(false)
+
+    await several.get('[data-testid="voice-input-notice-choose-model"]')
+      .trigger('click')
+
+    expect(several.emitted('chooseModel')).toHaveLength(1)
 
     const gateway = await mountNotice({
       kind: 'choose-model',
@@ -69,13 +74,26 @@ describe('ChatInput VoiceInput Notice', () => {
 
     expect(gateway.text()).toContain('under your gateway')
 
-    const unavailable = await mountNotice({
+    const missingKey = await mountNotice({
       kind: 'choose-model',
       reason: 'unavailable',
       modelName: 'GPT Transcribe',
+      missingKeyRoute: 'openai',
     })
 
-    expect(unavailable.text()).toContain('GPT Transcribe can\'t be used now')
+    expect(missingKey.text())
+      .toContain('GPT Transcribe needs your OpenAI key. Add it, or choose')
+    expect(missingKey.get('[data-testid="voice-input-notice-add-missing-key"]')
+      .attributes('href')).toBe('/profile/keys?provider=openai')
+
+    const retired = await mountNotice({
+      kind: 'choose-model',
+      reason: 'unavailable',
+      modelName: 'Old Transcribe',
+    })
+
+    expect(retired.text())
+      .toContain('Old Transcribe was retired. Choose another voice model.')
   })
 
   it('links to the keys page when no key can transcribe', async () => {

@@ -63,6 +63,8 @@ export type VoiceInputNotice
     kind: 'choose-model'
     reason: VoiceInputChooseModelReason
     modelName?: string
+    /** The route whose key a saved, still active model lost. */
+    missingKeyRoute?: VoiceInputRouteId
   }
   | {
     kind: 'key-problem'
@@ -113,6 +115,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
   const {
     hasVoiceKey,
     hasDirectVoiceKey,
+    isRouteKeyed,
     resolvedEntry,
   } = useVoiceInputKeys()
   const legalConsent = useLegalConsent()
@@ -146,10 +149,15 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
         savedModelId,
       )
 
+      const isKeyMissing = !!saved
+        && saved.model.status !== 'deprecated'
+        && !isRouteKeyed(saved.route)
+
       return {
         kind: 'choose-model',
         reason: 'unavailable',
         modelName: saved?.model.name,
+        ...(isKeyMissing ? { missingKeyRoute: saved.route } : {}),
       }
     }
 

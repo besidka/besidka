@@ -647,6 +647,7 @@ describe('useVoiceInput', () => {
       kind: 'choose-model',
       reason: 'unavailable',
       modelName: 'GPT Transcribe',
+      missingKeyRoute: 'openai',
     })
     expect(mocks.startCapture).not.toHaveBeenCalled()
   })

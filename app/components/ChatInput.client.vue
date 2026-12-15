@@ -61,6 +61,7 @@
         @start="voiceInput.acknowledgeAndStart"
         @retry="voiceInput.retryFailed"
         @dismiss="voiceInput.dismissNotice"
+        @choose-model="chooseVoiceModel"
       />
     </div>
     <span
@@ -2365,6 +2366,12 @@ function openConnectorPicker() {
   isConnectorPickerOpen.value = true
   composerConnectors.refresh()
   composerGoogleTools.refresh()
+}
+
+async function chooseVoiceModel() {
+  voiceInput.dismissNotice()
+
+  await nuxtApp.callHook('chat-input:open-model-picker', { voice: true })
 }
 
 async function chooseAnotherModel() {
