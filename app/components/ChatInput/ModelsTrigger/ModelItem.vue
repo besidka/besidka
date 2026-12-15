@@ -192,7 +192,7 @@
       </component>
       <span
         data-testid="model-actions"
-        class="shrink-0 flex items-center gap-5 pointer-coarse:gap-4"
+        class="shrink-0 flex items-center gap-1 pointer-coarse:gap-4"
       >
         <button
           type="button"

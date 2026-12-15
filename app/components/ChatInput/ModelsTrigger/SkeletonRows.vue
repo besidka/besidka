@@ -31,7 +31,7 @@
           />
         </div>
       </div>
-      <div class="shrink-0 flex items-center gap-5 pointer-coarse:gap-4">
+      <div class="shrink-0 flex items-center gap-1 pointer-coarse:gap-4">
         <div
           v-for="action in ACTION_COUNT"
           :key="action"

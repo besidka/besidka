@@ -173,7 +173,9 @@ What keeps it fast now:
     where rows are `pointer-coarse:min-h-12`), so the list height and
     `scrollIntoView()` of the selected model are right before the far rows
     have rendered. `Panel.vue` also scrolls to the selected model once more
-    in the next animation frame after it opens.
+    in the next animation frame after it opens. On open the selected row is
+    centered in the list (only the list scrolls), clear of the bottom edge
+    fade.
 - **Every open shows the selected model.** Before BES-613 only the first open
   did: the reset on each later open assigned a new empty capability filter
   list, which fired the filter watcher and moved the highlight (and the
@@ -186,13 +188,14 @@ What keeps it fast now:
   component in the picker should carry the class too, and a change to the
   row height must change `contain-intrinsic-size` in `main.css`.
 - **Both row buttons have a 48x48 tap area.** Info and the favorite star
-  (`ModelItem.vue`, `GatewayModelItem.vue`) both carry `hitslop`, sit side by
-  side and are spaced so the two areas never overlap: `gap-5` between the
-  `btn-xs` buttons on devices with a mouse, and on touch screens
-  (`pointer-coarse`) 33.6 px buttons with `gap-4` and rows at least 48 px
-  tall, so the areas of neighboring rows do not overlap either. The star's
-  hint is a `v-tooltip`, because the daisyUI `tooltip` class uses the same
-  `::before` as `hitslop`.
+  (`ModelItem.vue`, `GatewayModelItem.vue`) both carry `hitslop` and sit side
+  by side. On touch screens (`pointer-coarse`) they are 33.6 px with `gap-4`,
+  so the two areas never overlap, and rows are at least 48 px tall, so the
+  areas of neighboring rows do not overlap either. With a mouse they keep
+  `btn-xs` and `gap-1`: a wider gap cut twice as many model names at
+  1440 px, and `docs/ui/touch-targets.md` asks for the extra room on touch.
+  The star's hint is a `v-tooltip`, because the daisyUI `tooltip` class uses
+  the same `::before` as `hitslop`.
 - **Fewer icon requests on the first open.** The picker's `lucide` icons
   (capability chips, rail, filter and legacy toggles) are in the
   `icon.clientBundle` list in `nuxt.config.ts`, so the list does not fetch

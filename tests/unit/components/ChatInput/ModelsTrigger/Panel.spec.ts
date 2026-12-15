@@ -632,13 +632,24 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     wrapper.unmount()
   })
 
-  it('scrolls to a selected model whose provider has no key', async () => {
-    const scrolledIds: string[] = []
-    const scrollIntoView = vi.spyOn(
+  it('centers a selected model whose provider has no key', async () => {
+    const boxes: Record<string, { top: number, height: number }> = {
+      'model-option-openai-model': { top: 500, height: 40 },
+      'models-picker-results': { top: 100, height: 400 },
+    }
+    const getBox = vi.spyOn(
       HTMLElement.prototype,
-      'scrollIntoView',
+      'getBoundingClientRect',
     ).mockImplementation(function (this: HTMLElement) {
-      scrolledIds.push(this.id)
+      const box = boxes[this.id] ?? boxes[this.dataset.testid ?? '']
+        ?? { top: 0, height: 0 }
+
+      return DOMRect.fromRect({
+        x: 0,
+        y: box.top,
+        width: 0,
+        height: box.height,
+      })
     })
 
     try {
@@ -646,11 +657,12 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
 
       await flushPromises()
 
-      expect(scrolledIds.at(-1)).toBe('model-option-openai-model')
+      expect(wrapper.get('[data-testid="models-picker-results"]').element
+        .scrollTop).toBeGreaterThan(0)
 
       wrapper.unmount()
     } finally {
-      scrollIntoView.mockRestore()
+      getBox.mockRestore()
     }
   })
 

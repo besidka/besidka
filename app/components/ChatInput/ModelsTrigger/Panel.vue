@@ -1088,7 +1088,8 @@ async function prepareOpen() {
  * because its provider has no key: the highlight then starts at the first
  * model a user can pick, while the list still shows where the current
  * choice is. A selected model that the filters hide falls back to the
- * highlight.
+ * highlight. The row lands in the middle of the list, clear of the bottom
+ * edge fade, and only the list scrolls, never the page or the dialog.
  */
 async function scrollSelectedIntoView() {
   await nextTick()
@@ -1103,8 +1104,17 @@ async function scrollSelectedIntoView() {
       )
     })
     .find(Boolean)
+  const container = resultsContainer.value
 
-  element?.scrollIntoView?.({ block: 'nearest' })
+  if (!element || !container) {
+    return
+  }
+
+  const containerBox = container.getBoundingClientRect()
+  const elementBox = element.getBoundingClientRect()
+
+  container.scrollTop += elementBox.top - containerBox.top
+    - (containerBox.height - elementBox.height) / 2
 }
 
 /**
