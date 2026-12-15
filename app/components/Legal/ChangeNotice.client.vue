@@ -1,6 +1,7 @@
 <template>
   <div
     v-if="notice"
+    ref="rootRef"
     class="relative shrink-0 px-3 pb-1 sm:px-4"
     :class="isChatPage ? 'pt-[calc(var(--sat)_+_0.5rem)]' : 'pt-2'"
     data-testid="legal-change-notice"
@@ -45,7 +46,12 @@
 const { notice, documentsLabel, effectiveDateLabel, href, dismiss }
   = useLegalNoticeBanner()
 const isVisibleState = useLegalNoticeVisibility()
+const heightState = useLegalNoticeHeight()
 const route = useRoute()
+const rootRef = useTemplateRef<HTMLDivElement>('rootRef')
+const { height } = useElementSize(rootRef, undefined, {
+  box: 'border-box',
+})
 
 const isChatPage = computed<boolean>(() => {
   return route.name === 'chats-slug'
@@ -55,7 +61,12 @@ watchEffect(() => {
   isVisibleState.value = !!notice.value
 })
 
+watchEffect(() => {
+  heightState.value = notice.value ? Math.ceil(height.value) : 0
+})
+
 onBeforeUnmount(() => {
   isVisibleState.value = false
+  heightState.value = 0
 })
 </script>

@@ -3870,6 +3870,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/composables/legal-notice-banner.spec.ts',
         'tests/unit/plugins/legal-notice-legacy-cleanup.client.spec.ts',
         'tests/unit/layouts/chat.spec.ts',
+        'tests/unit/components/ui/Messages.spec.ts',
       ],
     },
     {
@@ -4040,6 +4041,13 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^server\/plugins\/ssr-html-no-store\.ts$/,
       tests: ['tests/integration/server/ssr-html-no-store-plugin.spec.ts'],
+    },
+    {
+      pattern:
+        /^server\/(entry\/cloudflare-module|utils\/http\/asset-error-cache-control|types\/nitro-preset-entry\.d)\.ts$/,
+      tests: [
+        'tests/unit/server/utils/http/asset-error-cache-control.spec.ts',
+      ],
     },
     {
       pattern: /^app\/plugins\/01\.build-freshness\.client\.ts$/,
