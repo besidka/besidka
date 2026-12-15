@@ -293,7 +293,19 @@ function resolveReleaseDate(
 ) {
   const releaseDate = curated.releaseDate ?? snapshot.releaseDate
 
-  return releaseDate ? { releaseDate } : {}
+  if (!releaseDate) {
+    return {}
+  }
+
+  if (
+    curated.releaseDate
+    && snapshot.releaseDate
+    && snapshot.releaseDate > curated.releaseDate
+  ) {
+    return { releaseDate, updatedOn: snapshot.releaseDate }
+  }
+
+  return { releaseDate }
 }
 
 function toFullyCuratedModel(curated: CuratedModel): Model {

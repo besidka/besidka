@@ -215,6 +215,17 @@ describe('mergeModelMetadata', () => {
 
     expect(model.description).toBe('Curated alias description')
     expect(model.releaseDate).toBe('2026-09-10')
+    expect(model.updatedOn).toBe('2026-12-14')
+  })
+
+  it('sets no update date when the fetched date is not newer', () => {
+    const model = mergeModelMetadata(
+      { ...chatModel, releaseDate: '2026-09-10' },
+      { ...snapshotEntry, releaseDate: '2026-09-10' },
+    )
+
+    expect(model.releaseDate).toBe('2026-09-10')
+    expect('updatedOn' in model).toBe(false)
   })
 
   it('falls back to the fetched name when curated sets none', () => {

@@ -191,7 +191,10 @@ checkpoint without a new id, so a dated name or blurb from models.dev goes
 stale silently. `providers/deepseek.ts` therefore curates the name
 ("DeepSeek V4.1 Flash"), a checkpoint-free description and the 2026-09-10
 V4.1 Flash launch date, and `providers/merge.ts` lets a curated description
-and release date win over the snapshot, like the name. The legacy ids
+and release date win over the snapshot, like the name. When the snapshot
+date is later than the curated one, the merged model also gets `updatedOn`,
+shown as "Updated on" after "Added on" in the model detail, so a moved alias
+still shows its newest checkpoint. The legacy ids
 `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` that models.dev lists
 as deprecated route to 1214 upstream and are not curated.
 
