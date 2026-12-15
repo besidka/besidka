@@ -2,7 +2,7 @@ import { createRequestLogger } from 'evlog'
 import type { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
-import { sweepProjectKnowledge } from '~~/server/utils/knowledge/sweep'
+import type { sweepProjectKnowledge } from '~~/server/utils/knowledge/sweep'
 
 const ERROR_STACK_MAX_LENGTH = 2000
 
@@ -63,7 +63,6 @@ export async function runProjectKnowledgeSweepJob(
     1000,
   )
   const createLogger = input.createLogger || createRequestLogger
-  const runSweep = input.runSweep || sweepProjectKnowledge
   const logger = createLogger({
     method: 'CRON',
     path: '/internal/jobs/project-knowledge-sweep',
@@ -85,6 +84,7 @@ export async function runProjectKnowledgeSweepJob(
   })
 
   try {
+    const runSweep = input.runSweep || await loadProjectKnowledgeSweep()
     const result = await runSweep({
       batchSize,
       maxRuntimeMs,
@@ -130,4 +130,12 @@ function getSafeErrorStack(exception: unknown): string | undefined {
   }
 
   return exception.stack.slice(0, ERROR_STACK_MAX_LENGTH)
+}
+
+async function loadProjectKnowledgeSweep(): Promise<
+  typeof sweepProjectKnowledge
+> {
+  const sweepModule = await import('~~/server/utils/knowledge/sweep')
+
+  return sweepModule.sweepProjectKnowledge
 }

@@ -10,6 +10,13 @@ const HEAVY_MODULES = [
   'server/utils/google/sheets-grid.ts',
   'server/utils/google/sheets-model.ts',
   'server/utils/google/sheets-read.ts',
+  'server/utils/memory/extract-sweep.ts',
+  'server/utils/memory/backfill.ts',
+  'server/utils/knowledge/sweep.ts',
+  'server/utils/research/sweep.ts',
+  'server/utils/connectors/registry-sync.ts',
+  'server/utils/feedback/cleanup.ts',
+  'server/utils/skills/import/update-sweep.ts',
 ]
 const HEAVY_PACKAGE_SPECIFIERS = ['@besidka/doc-renderer/workbook-map']
 const RESOLVE_SUFFIXES = ['', '.ts', '/index.ts']

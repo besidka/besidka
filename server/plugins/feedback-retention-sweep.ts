@@ -2,7 +2,6 @@ import { createRequestLogger } from 'evlog'
 import type { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
-import { sweepFeedbackRetention } from '~~/server/utils/feedback/cleanup'
 
 const FEEDBACK_RETENTION_SWEEP_CRON = '0 * * * *'
 
@@ -50,6 +49,9 @@ export async function runFeedbackRetentionSweepJob(
   let status = 200
 
   try {
+    const { sweepFeedbackRetention } = await import(
+      '~~/server/utils/feedback/cleanup'
+    )
     const result = await sweepFeedbackRetention({
       db: input.db || useDb(),
       now: new Date(input.controller.scheduledTime),
