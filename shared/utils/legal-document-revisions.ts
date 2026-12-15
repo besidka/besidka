@@ -11,10 +11,16 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '37f82cbc9e1c737743153e2a146b286c2407ab5fd18782bf27d9d1c979bbb13d',
+    hash: 'ca85105147dcefbc86cd91ef5c7f946056a5a3f65be696fbe1d9461814b6f9fa',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'VOICE INPUT FOR ALL PROVIDERS (BES-608, 2026-12-14): xAI, '
+    note: 'NO AUTOMATIC VOICE MODEL (BES-629, 2026-12-15): the Voice input '
+      + 'sentence about "Automatic" now says the recording goes to the '
+      + 'chosen model, or the only direct key, and never switches provider '
+      + 'on its own. Judged MINOR (fewer automatic routes, no new recipient '
+      + 'or purpose); still under notice 2026-12-voice-input-providers, '
+      + 'whose text is unchanged. '
+      + 'VOICE INPUT FOR ALL PROVIDERS (BES-608, 2026-12-14): xAI, '
       + 'DeepSeek and Qwen keys and voice models under Vercel AI Gateway, '
       + 'OpenRouter and Cloudflare AI Gateway; a separate Art. 49(1)(a) '
       + 'voice consent for DeepSeek and Qwen; recipient, gateway, transfer '

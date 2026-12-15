@@ -51,6 +51,33 @@ describe('ChatInput VoiceInput Notice', () => {
     expect(wrapper.emitted('retry')).toHaveLength(1)
   })
 
+  it('asks to choose a model for each reason', async () => {
+    const several = await mountNotice({
+      kind: 'choose-model',
+      reason: 'several',
+    })
+
+    expect(several.get('[data-testid="voice-input-notice-text"]').text())
+      .toBe('Choose a voice model first.')
+    expect(several.get('[data-testid="voice-input-notice-choose-model"]')
+      .attributes('href')).toBe('/profile/preferences#voice-input')
+
+    const gateway = await mountNotice({
+      kind: 'choose-model',
+      reason: 'gateway',
+    })
+
+    expect(gateway.text()).toContain('under your gateway')
+
+    const unavailable = await mountNotice({
+      kind: 'choose-model',
+      reason: 'unavailable',
+      modelName: 'GPT Transcribe',
+    })
+
+    expect(unavailable.text()).toContain('GPT Transcribe can\'t be used now')
+  })
+
   it('links to the keys page when no key can transcribe', async () => {
     const wrapper = await mountNotice({ kind: 'no-key' })
 

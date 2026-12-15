@@ -5,6 +5,7 @@ import {
   computeVoiceInputCost,
   resolveVoiceInputModel,
   VOICE_INPUT_MAX_UPLOAD_BYTES,
+  VOICE_INPUT_ROUTE_IDS,
   voiceInputMetaSchema,
   getVoiceInputRouteKeyProviderId,
   getVoiceInputTransferProviderId,
@@ -349,16 +350,32 @@ export default defineEventHandler(async (
   )
 
   if (!entry) {
+    const hasVoiceRoute = VOICE_INPUT_ROUTE_IDS.some((route) => {
+      return keyProviders.has(getVoiceInputRouteKeyProviderId(route))
+    })
+
+    if (hasVoiceRoute) {
+      voiceLog.outcome = 'no-model'
+
+      throw createError({
+        message: 'Choose a voice model',
+        status: 422,
+        code: 'voice-input-no-model',
+        why: settings.model
+          ? 'The saved voice model has no key now or was retired.'
+          : 'No voice model is saved, and more than one key can transcribe.',
+        fix: 'Pick a voice model in the model picker or on Preferences.',
+      })
+    }
+
     voiceLog.outcome = 'no-key'
 
     throw createError({
       message: 'Voice input needs a voice model',
       status: 422,
       code: 'voice-input-no-key',
-      why: 'No direct key with a speech-to-text model is saved, and no '
-        + 'gateway voice model is picked.',
-      fix: 'Add a key with a voice model in Profile, API keys, or pick '
-        + 'a voice model under your gateway.',
+      why: 'No key with a speech-to-text model is saved.',
+      fix: 'Add a key with a voice model in Profile, API keys.',
     })
   }
 

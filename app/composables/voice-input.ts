@@ -8,6 +8,7 @@ import {
   VOICE_INPUT_MAX_CONTEXT_CHARACTERS,
   VOICE_INPUT_MAX_RECORDING_SECONDS,
   VOICE_INPUT_SILENCE_STOP_SECONDS,
+  findTranscriptionModel,
   getVoiceInputTransferProviderId,
 } from '#shared/utils/voice-input'
 import { TRANSFER_CONSENT_ERROR_CODE } from '#shared/utils/legal-consent'
@@ -15,6 +16,7 @@ import type {
   TranscriptionModelEntry,
   VoiceInputRouteId,
 } from '#shared/utils/voice-input'
+import { getProviders } from '#shared/utils/providers'
 import type { TextSnapshot } from '~/composables/markdown-textarea'
 import { isIosInAppBrowser } from '~/composables/ios-in-app-browser'
 import {
@@ -39,6 +41,12 @@ export type VoiceInputStartSource = 'button' | 'space'
 export type VoiceInputStopReason = 'user' | 'hidden' | 'limit' | 'silence'
   | 'slow' | 'device' | 'length'
 
+/**
+ * Why dictation needs a model choice (BES-629): only gateway keys, several
+ * keys and nothing saved, or a saved model that lost its key or was retired.
+ */
+export type VoiceInputChooseModelReason = 'gateway' | 'several' | 'unavailable'
+
 export type VoiceInputNotice
   = | {
     kind: 'first-use'
@@ -51,7 +59,11 @@ export type VoiceInputNotice
   | { kind: 'failed', count: number, message: string }
   | { kind: 'interrupted', reason: VoiceInputStopReason }
   | { kind: 'no-key' }
-  | { kind: 'choose-model' }
+  | {
+    kind: 'choose-model'
+    reason: VoiceInputChooseModelReason
+    modelName?: string
+  }
   | {
     kind: 'key-problem'
     provider: VoiceInputRouteId
@@ -120,6 +132,32 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
   const resolvedModel = computed<TranscriptionModelEntry | null>(() => {
     return resolvedEntry.value
   })
+
+  function getMissingModelNotice(): VoiceInputNotice {
+    if (!hasVoiceKey.value) {
+      return { kind: 'no-key' }
+    }
+
+    const savedModelId = settings.value.model
+
+    if (savedModelId) {
+      const saved = findTranscriptionModel(
+        getProviders().providers,
+        savedModelId,
+      )
+
+      return {
+        kind: 'choose-model',
+        reason: 'unavailable',
+        modelName: saved?.model.name,
+      }
+    }
+
+    return {
+      kind: 'choose-model',
+      reason: hasDirectVoiceKey.value ? 'several' : 'gateway',
+    }
+  }
 
   const transferProviderId = computed(() => {
     return resolvedModel.value
@@ -330,7 +368,9 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
 
     if (parsedException.status === 422) {
       queue.dropFailed()
-      notice.value = { kind: 'no-key' }
+      notice.value = parsedException.code === 'voice-input-no-model'
+        ? getMissingModelNotice()
+        : { kind: 'no-key' }
       requestStop('user')
 
       return
@@ -482,9 +522,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     const entry = resolvedModel.value
 
     if (!entry) {
-      notice.value = hasVoiceKey.value && !hasDirectVoiceKey.value
-        ? { kind: 'choose-model' }
-        : { kind: 'no-key' }
+      notice.value = getMissingModelNotice()
 
       return
     }

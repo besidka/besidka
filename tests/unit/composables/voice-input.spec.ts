@@ -55,7 +55,7 @@ mockNuxtImport('useUserKeys', () => {
         return keyProviderIds.value
       }
 
-      return hasKey.value ? ['openai', 'google'] : []
+      return hasKey.value ? ['openai'] : []
     }),
   })
 })
@@ -587,6 +587,68 @@ describe('useVoiceInput', () => {
 
     expect(voice.notice.value).toEqual({ kind: 'no-key' })
     expect(voice.status.value).toBe('idle')
+  })
+
+  it('asks to choose a model when the route answers voice-input-no-model',
+    async () => {
+      mocks.fetch.mockRejectedValueOnce(Object.assign(new Error('No model'), {
+        status: 422,
+        statusCode: 422,
+        data: { code: 'voice-input-no-model' },
+      }))
+
+      const { voice } = await mountVoiceInput()
+
+      await voice.start()
+      speakPhrase()
+      await flushPromises()
+      await flushPromises()
+
+      expect(voice.status.value).toBe('idle')
+      expect(voice.notice.value?.kind).toBe('choose-model')
+    })
+
+  it('asks to choose a model with several keys and nothing saved', async () => {
+    keyProviderIds.value = ['openai', 'google']
+
+    const { voice } = await mountVoiceInput()
+
+    await voice.start()
+
+    expect(voice.notice.value).toEqual({
+      kind: 'choose-model',
+      reason: 'several',
+    })
+    expect(mocks.startCapture).not.toHaveBeenCalled()
+  })
+
+  it('asks to choose under the gateway with only a gateway key', async () => {
+    keyProviderIds.value = ['openrouter']
+
+    const { voice } = await mountVoiceInput()
+
+    await voice.start()
+
+    expect(voice.notice.value).toEqual({
+      kind: 'choose-model',
+      reason: 'gateway',
+    })
+  })
+
+  it('never switches a saved model without its key to another', async () => {
+    keyProviderIds.value = ['google']
+    voiceSettings.value.model = 'gpt-transcribe'
+
+    const { voice } = await mountVoiceInput()
+
+    await voice.start()
+
+    expect(voice.notice.value).toEqual({
+      kind: 'choose-model',
+      reason: 'unavailable',
+      modelName: 'GPT Transcribe',
+    })
+    expect(mocks.startCapture).not.toHaveBeenCalled()
   })
 
   it('stops and points to API Keys when the key has expired', async () => {

@@ -581,8 +581,7 @@ generated.
 ## Gateway speech-to-text (voice input, BES-608)
 
 All three gateways carry voice models for dictation, used only when the user
-picks one under that gateway (Automatic never routes voice through a
-gateway). The catalog is curated in
+picks one under that gateway (voice never falls back to a gateway). The catalog is curated in
 `shared/utils/voice-input-gateway-models.ts`, not fetched, and the calls live
 in `server/utils/voice-input/transcribe.ts` (Vercel through the AI SDK
 `gateway.transcription()`) and `gateway-transcribe.ts` (OpenRouter and

@@ -69,21 +69,41 @@ describe('Settings VoiceInput', () => {
     ])
   })
 
-  it('saves Automatic and Auto-detect as null', async () => {
+  it('saves Auto-detect as null', async () => {
     voiceSettings.value.model = 'gpt-transcribe'
     voiceSettings.value.language = 'uk'
 
     const wrapper = await mountSuspended(VoiceInput)
 
-    await wrapper.get('[data-testid="voice-input-settings-model"]')
-      .setValue('')
     await wrapper.get('[data-testid="voice-input-settings-language"]')
       .setValue('')
 
-    expect(mocks.setVoiceInput.mock.calls).toEqual([
-      [{ model: null }],
-      [{ language: null }],
-    ])
+    expect(mocks.setVoiceInput.mock.calls).toEqual([[{ language: null }]])
+  })
+
+  it('asks to choose a model with several keys and nothing saved', async () => {
+    const wrapper = await mountSuspended(VoiceInput)
+    const select = wrapper.get('[data-testid="voice-input-settings-model"]')
+    const placeholder = select.get('option[value=""]')
+
+    expect(wrapper.text()).not.toContain('Automatic')
+    expect(placeholder.text()).toBe('Choose a model')
+    expect(placeholder.attributes('disabled')).toBeDefined()
+    expect((select.element as HTMLSelectElement).value).toBe('')
+    expect(wrapper.get('[data-testid="voice-input-settings-model-description"]')
+      .text()).toContain('Choose the model that turns your speech into text')
+  })
+
+  it('explains a saved model that lost its key', async () => {
+    keyProviders.value = ['google']
+    voiceSettings.value.model = 'gpt-transcribe'
+
+    const wrapper = await mountSuspended(VoiceInput)
+    const select = wrapper.get('[data-testid="voice-input-settings-model"]')
+
+    expect((select.element as HTMLSelectElement).value).toBe('')
+    expect(wrapper.get('[data-testid="voice-input-settings-model-description"]')
+      .text()).toContain('GPT Transcribe can\'t be used now')
   })
 
   it('offers only the keyed model when there is one key', async () => {

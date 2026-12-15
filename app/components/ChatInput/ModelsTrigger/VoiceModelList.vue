@@ -5,45 +5,6 @@
       role="listbox"
       aria-label="Voice input models"
     >
-      <ul
-        v-if="isAutomaticVisible"
-        class="flex flex-col gap-0.5"
-        role="presentation"
-      >
-        <li
-          :id="AUTOMATIC_OPTION_ID"
-          role="option"
-          class="models-picker-row"
-          :aria-selected="!selectedModelId"
-        >
-          <div
-            class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:min-h-12 transition-colors"
-            :class="getRowClass(AUTOMATIC_OPTION_ID, !selectedModelId, false)"
-          >
-            <button
-              type="button"
-              data-testid="voice-model-automatic"
-              class="grow min-w-0 flex items-center gap-2 py-1 text-left cursor-pointer pointer-coarse:min-h-12"
-              @click="select(null)"
-            >
-              <Icon
-                name="lucide:sparkles"
-                size="14"
-                class="shrink-0 text-base-content/40"
-              />
-              <span
-                class="truncate text-sm font-medium"
-                :class="{ 'text-accent': !selectedModelId }"
-              >
-                Automatic
-              </span>
-              <span class="min-w-0 truncate text-xs text-base-content/60">
-                {{ automaticHint }}
-              </span>
-            </button>
-          </div>
-        </li>
-      </ul>
       <template
         v-for="section in sections"
         :key="section.id"
@@ -307,7 +268,7 @@
       </template>
     </div>
     <div
-      v-if="!activeEntries.length && !isAutomaticVisible"
+      v-if="!activeEntries.length"
       data-testid="models-picker-empty"
       class="min-h-full flex flex-col items-center justify-center gap-2 px-4 py-10 text-center"
     >
@@ -361,9 +322,7 @@ import type {
 import {
   countVoiceInputLanguages,
   getVoiceInputLanguageTier,
-  resolveVoiceInputModel,
 } from '#shared/utils/voice-input'
-import { getProviders } from '#shared/utils/providers'
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { VoiceGatewaySearchMatch } from '~/types/models-picker'
 import { getPriceTierClass, getPriceTierTone } from '~/utils/models-picker'
@@ -374,19 +333,15 @@ interface VoiceModelSection {
   entries: TranscriptionModelEntry[]
 }
 
-const AUTOMATIC_OPTION_ID = 'voice-option-automatic'
-
 const props = withDefaults(defineProps<{
   entries: TranscriptionModelEntry[]
   favoriteIds: string[]
   listboxId: string
-  showAutomatic?: boolean
   isHighlightVisible?: boolean
   hasActiveFilters?: boolean
   emptyMessage?: string
   gatewayMatches?: VoiceGatewaySearchMatch[]
 }>(), {
-  showAutomatic: false,
   isHighlightVisible: true,
   hasActiveFilters: false,
   emptyMessage: 'No voice models match.',
@@ -402,12 +357,7 @@ const emit = defineEmits<{
 }>()
 
 const { voiceInput, setVoiceInput } = useUserSetting()
-const {
-  canChooseAutomatic,
-  isRouteKeyed,
-  selectedModelId,
-} = useVoiceInputKeys()
-const { providers } = getProviders()
+const { isRouteKeyed, selectedModelId } = useVoiceInputKeys()
 
 const detailId = shallowRef<string | null>(null)
 const highlightedOptionId = shallowRef<string | null>(null)
@@ -427,10 +377,6 @@ function isDisabled(entry: TranscriptionModelEntry): boolean {
 function isFavorite(entry: TranscriptionModelEntry): boolean {
   return props.favoriteIds.includes(entry.id)
 }
-
-const isAutomaticVisible = computed<boolean>(() => {
-  return props.showAutomatic && canChooseAutomatic.value
-})
 
 const activeEntries = computed<TranscriptionModelEntry[]>(() => {
   return props.entries.filter((entry) => {
@@ -476,13 +422,7 @@ const selectableOptionIds = computed<string[]>(() => {
       })
   })
 
-  return isAutomaticVisible.value ? [AUTOMATIC_OPTION_ID, ...ids] : ids
-})
-
-const automaticHint = computed<string>(() => {
-  const resolved = resolveVoiceInputModel(providers, null, isRouteKeyed)
-
-  return resolved ? `Now ${resolved.model.name}` : ''
+  return ids
 })
 
 function getOptionId(entryId: string): string {
@@ -588,21 +528,17 @@ function toggleDetail(entryId: string) {
   detailId.value = detailId.value === entryId ? null : entryId
 }
 
-async function select(entryId: string | null) {
+async function select(entryId: string) {
   const saved = await setVoiceInput({ model: entryId })
 
   if (!saved) {
     return
   }
 
-  const entry = entryId
-    ? props.entries.find(candidate => candidate.id === entryId)
-    : null
-  const name = entry
-    ? entry.gateway
-      ? `${entry.model.name} via ${entry.providerName}`
-      : entry.model.name
-    : 'Automatic'
+  const entry = props.entries.find(candidate => candidate.id === entryId)
+  const name = entry?.gateway
+    ? `${entry.model.name} via ${entry.providerName}`
+    : entry?.model.name ?? 'the chosen model'
 
   useSuccessMessage(`Voice input now uses ${name}`)
   emit('selected')
@@ -653,12 +589,6 @@ function selectHighlighted() {
     return
   }
 
-  if (optionId === AUTOMATIC_OPTION_ID) {
-    select(null)
-
-    return
-  }
-
   const entry = props.entries.find((candidate) => {
     return getOptionId(candidate.id) === optionId
   })
@@ -677,10 +607,12 @@ function selectHighlighted() {
 function resetHighlight() {
   const selectedId = selectedModelId.value
     ? getOptionId(selectedModelId.value)
-    : AUTOMATIC_OPTION_ID
+    : null
   const ids = selectableOptionIds.value
 
-  setHighlight(ids.includes(selectedId) ? selectedId : ids[0] ?? null)
+  setHighlight(
+    selectedId && ids.includes(selectedId) ? selectedId : ids[0] ?? null,
+  )
 }
 
 watch(() => props.entries, () => {

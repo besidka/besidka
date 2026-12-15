@@ -23,10 +23,11 @@
         @change="onModelChange"
       >
         <option
-          v-if="canChooseAutomatic || !hasVoiceKey"
+          v-if="!selectedModelId"
           value=""
+          disabled
         >
-          Automatic
+          Choose a model
         </option>
         <optgroup
           v-for="group in modelGroups"
@@ -66,9 +67,13 @@
           {{ selectedEntry.model.price.display }}. Used only for dictation,
           on your own {{ selectedEntry.gateway ? 'account' : 'key' }}.
         </template>
+        <template v-else-if="unavailableModelName">
+          {{ unavailableModelName }} can't be used now: its key is missing or
+          the model was retired. Choose another voice model.
+        </template>
         <template v-else>
-          Used only for dictation, on your own key. Automatic takes OpenAI
-          first, then Google, xAI, DeepSeek and Qwen, and never a gateway.
+          Choose the model that turns your speech into text. Used only for
+          dictation, on your own key or account.
         </template>
       </p>
     </div>
@@ -132,7 +137,10 @@
 </template>
 
 <script setup lang="ts">
-import { listTranscriptionModels } from '#shared/utils/voice-input'
+import {
+  findTranscriptionModel,
+  listTranscriptionModels,
+} from '#shared/utils/voice-input'
 import type { TranscriptionModelEntry } from '#shared/utils/voice-input'
 import { getProviders } from '#shared/utils/providers'
 import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
@@ -171,7 +179,6 @@ const { voiceInput, setVoiceInput } = useUserSetting()
 const {
   isKeysLoaded,
   hasVoiceKey,
-  canChooseAutomatic,
   isRouteKeyed,
   selectedModelId,
 } = useVoiceInputKeys()
@@ -208,6 +215,17 @@ const selectedEntry = computed<TranscriptionModelEntry | null>(() => {
   return modelEntries.value.find((entry) => {
     return entry.id === selectedModelId.value
   }) ?? null
+})
+
+const unavailableModelName = computed<string | null>(() => {
+  const savedModelId = voiceInput.value.model
+
+  if (!savedModelId || selectedModelId.value) {
+    return null
+  }
+
+  return findTranscriptionModel(getProviders().providers, savedModelId)
+    ?.model.name ?? null
 })
 
 function onModelChange(event: Event) {

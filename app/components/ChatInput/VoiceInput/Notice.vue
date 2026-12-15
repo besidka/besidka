@@ -86,6 +86,7 @@
 
 <script setup lang="ts">
 import type {
+  VoiceInputChooseModelReason,
   VoiceInputNotice,
   VoiceInputStopReason,
 } from '~/composables/voice-input'
@@ -131,6 +132,21 @@ const iconName = computed<string>(() => {
   }
 })
 
+function getChooseModelText(
+  reason: VoiceInputChooseModelReason,
+  modelName: string | undefined,
+): string {
+  switch (reason) {
+    case 'gateway':
+      return 'Choose a voice model under your gateway first.'
+    case 'unavailable':
+      return `${modelName ?? 'Your voice model'} can't be used now: its key `
+        + 'is missing or the model was retired. Choose another voice model.'
+    default:
+      return 'Choose a voice model first.'
+  }
+}
+
 const text = computed<string>(() => {
   const notice = props.notice
 
@@ -166,7 +182,7 @@ const text = computed<string>(() => {
     case 'no-key':
       return 'Voice input needs an OpenAI, Google, xAI, DeepSeek or Qwen key.'
     case 'choose-model':
-      return 'Choose a voice model under your gateway first.'
+      return getChooseModelText(notice.reason, notice.modelName)
     case 'in-app-browser':
       return 'Open this page in Safari to dictate.'
     default:

@@ -253,7 +253,6 @@
           :entries="voiceVisibleEntries"
           :favorite-ids="favoriteVoiceModels"
           :listbox-id="listboxId"
-          :show-automatic="isVoiceAutomaticShown"
           :is-highlight-visible="isHighlightVisible"
           :has-active-filters="hasActiveFilters"
           :empty-message="emptyMessage"
@@ -812,13 +811,6 @@ function openVoiceGatewaySearch(gatewayId: GatewayId) {
   switchMode({ source: 'gateway', gatewayId })
   searchQuery.value = query
 }
-
-const isVoiceAutomaticShown = computed<boolean>(() => {
-  return !activeGateway.value
-    && !isSearching.value
-    && !activeProviderId.value
-    && !isFavoritesOnly.value
-})
 
 function onVoiceHighlight(optionId: string | null) {
   voiceHighlightedOptionId.value = optionId
