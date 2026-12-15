@@ -386,7 +386,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     expect(loggedText()).toContain('no-key')
   })
 
-  it('never lets Automatic pick a gateway or a non voice key', async () => {
+  it('never picks a gateway model the user did not save', async () => {
     mocks.keyProviders = [
       'openrouter',
       'vercel-gateway',
@@ -395,7 +395,21 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
       'moonshotai',
     ]
 
-    expect((await failureOf(callRoute(createEvent()))).status).toBe(422)
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(422)
+    expect(failure.code).toBe('voice-input-no-model')
+    expect(mocks.transcription).not.toHaveBeenCalled()
+    expect(loggedText()).toContain('no-model')
+  })
+
+  it('asks for a model with several direct keys and nothing saved', async () => {
+    mocks.keyProviders = ['openai', 'google']
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(422)
+    expect(failure.code).toBe('voice-input-no-model')
     expect(mocks.transcription).not.toHaveBeenCalled()
   })
 
@@ -419,13 +433,15 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     expect(loggedText()).toContain('"gateway":"openrouter"')
   })
 
-  it('falls back to a direct key when the saved gateway key is gone', async () => {
+  it('never swaps a saved model whose key is gone for another', async () => {
     mocks.keyProviders = ['openai']
     mocks.settings.model = 'vercel:elevenlabs/scribe-v2'
 
-    await callRoute(createEvent())
+    const failure = await failureOf(callRoute(createEvent()))
 
-    expect(mocks.transcription.mock.calls[0]![0].entry.route).toBe('openai')
+    expect(failure.status).toBe(422)
+    expect(failure.code).toBe('voice-input-no-model')
+    expect(mocks.transcription).not.toHaveBeenCalled()
   })
 
   it('uses xAI when it is the only direct voice key', async () => {

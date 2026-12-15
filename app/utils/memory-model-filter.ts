@@ -30,6 +30,10 @@ export function isMemoryModelSelectable(model: Model): boolean {
     return false
   }
 
+  if (model.replacedBy) {
+    return false
+  }
+
   if (model.retiredAt && Date.parse(model.retiredAt) <= Date.now()) {
     return false
   }

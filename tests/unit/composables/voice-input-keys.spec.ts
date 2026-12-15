@@ -61,22 +61,28 @@ describe('useVoiceInputKeys', () => {
     expect(keys.selectedModelId.value).toBeNull()
   })
 
-  it('picks the only keyed model and offers no Automatic', async () => {
+  it('picks the only keyed model when nothing is saved', async () => {
+    keyProviders.value = ['google']
+
+    const keys = await mountKeys()
+
+    expect(keys.selectedModelId.value).toBe('gemini-transcribe-1')
+  })
+
+  it('never swaps a saved model without a key for another', async () => {
     keyProviders.value = ['google']
     savedModel.value = 'gpt-transcribe'
 
     const keys = await mountKeys()
 
-    expect(keys.canChooseAutomatic.value).toBe(false)
-    expect(keys.selectedModelId.value).toBe('gemini-transcribe-1')
+    expect(keys.selectedModelId.value).toBeNull()
   })
 
-  it('keeps Automatic and the saved model with both keys', async () => {
+  it('asks for a choice with both keys until a model is saved', async () => {
     keyProviders.value = ['openai', 'google']
 
     const keys = await mountKeys()
 
-    expect(keys.canChooseAutomatic.value).toBe(true)
     expect(keys.selectedModelId.value).toBeNull()
 
     savedModel.value = 'gemini-transcribe-1'
@@ -84,7 +90,7 @@ describe('useVoiceInputKeys', () => {
     expect(keys.selectedModelId.value).toBe('gemini-transcribe-1')
   })
 
-  it('never picks a gateway for Automatic', async () => {
+  it('never picks a gateway model the user did not save', async () => {
     keyProviders.value = ['openrouter']
 
     const keys = await mountKeys()

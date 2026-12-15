@@ -112,6 +112,12 @@ can't be turned off"
 persisted as `medium`. Every other Claude model still offers `Off`. See
 [`docs/chat-reasoning.md`](../chat-reasoning.md#models-that-cannot-disable-reasoning).
 
+`claude-fable-5-2` (added 2026-12-15, BES-621, $8 / $40) is curated the
+same way with `defaultLevel: 'high'`: the effort docs say "The API default
+is `high`. Adaptive thinking is always on". It was already in
+`ANTHROPIC_PRESERVED_THINKING_MODEL_IDS`, so the thinking-block binding below
+applies to it with no code change.
+
 ## Thinking blocks and the prefix check
 
 Claude Fable 5.1 and 5.2, Mythos 5.1 and 5.2, Opus 5.5, Sonnet 5.5 and

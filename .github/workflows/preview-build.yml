@@ -304,6 +304,9 @@ jobs:
           echo "✅ Build successful"
           ls -lah .output/
 
+      - name: Check the server code run at Worker startup
+        run: node scripts/ci/eager-server-code-budget.mjs
+
       - name: Check Worker startup
         id: startup
         env:

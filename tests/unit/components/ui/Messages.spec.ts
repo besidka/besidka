@@ -24,6 +24,7 @@ describe('ui/Messages', () => {
       topDialog,
       refresh: mocks.refresh,
     })
+    useState<number>('legal-notice:height').value = 0
     useMessages().value = [{
       id: 1,
       title: 'Plan.docx is ready',
@@ -108,5 +109,38 @@ describe('ui/Messages', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.get('teleport-stub').attributes('disabled')).toBe('true')
+  })
+
+  it('starts below the legal notice banner so it never covers it', async () => {
+    useState<number>('legal-notice:height').value = 56
+
+    const wrapper = await mountMessages()
+    const container = wrapper.get('.js-messages')
+
+    expect(container.attributes('style')).toContain('--messages-top: 64px')
+    expect(container.classes()).toContain('top-(--messages-top)')
+  })
+
+  it('sits at the top when no banner shows', async () => {
+    useState<number>('legal-notice:height').value = 0
+
+    const wrapper = await mountMessages()
+
+    expect(wrapper.get('.js-messages').attributes('style'))
+      .toContain('--messages-top: 0px')
+  })
+
+  it('ignores the banner height inside a modal dialog', async () => {
+    const dialog = document.createElement('dialog')
+
+    dialog.className = 'test-dialog'
+    document.body.appendChild(dialog)
+    topDialog.value = dialog
+    useState<number>('legal-notice:height').value = 56
+
+    const wrapper = await mountMessages()
+
+    expect(wrapper.get('.js-messages').attributes('style'))
+      .toContain('--messages-top: 0px')
   })
 })

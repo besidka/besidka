@@ -152,6 +152,17 @@ describe('useUserModel', () => {
     expect(userModel.value).toBe(defaultModel)
   })
 
+  it('moves a stored deprecated model to the model that replaced it', () => {
+    expect(getModel('gemini-4-argon').model?.replacedBy)
+      .toBe('gemini-4-carbon')
+
+    localStorage.setItem('model', 'gemini-4-argon')
+
+    const { userModel } = useUserModel()
+
+    expect(userModel.value).toBe('gemini-4-carbon')
+  })
+
   it('round-trips a stored gateway selection through `selection` instead '
     + 'of degrading to the fallback model id', () => {
     localStorage.setItem('model', JSON.stringify({

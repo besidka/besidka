@@ -55,8 +55,11 @@ Every direct provider flags exactly one `forProjectMemory` model, the
 cheapest suitable curated one: `gemini-3.1-flash-lite` (Google),
 `gpt-6-luna` (OpenAI), `claude-haiku-5-5` (Anthropic),
 `grok-4.20-0309-non-reasoning` (xAI), `deepseek-flash` (DeepSeek),
-`kimi-k3` (Moonshot AI) and `qwen3.8-flash` (Qwen). Each provider spec
-asserts its single flagged id.
+`kimi-k3.1-pro` (Moonshot AI) and `qwen3.8-flash` (Qwen). Each provider spec
+asserts its single flagged id. The Moonshot flag moved from `kimi-k3`
+($3 / $15) to `kimi-k3.1-pro` ($2 / $10) on 2026-12-15 (BES-621): it is
+cheaper, Moonshot names it the migration target for the K2 series, and it
+needs the same $1 top-up as `kimi-k3`.
 
 Research agents are recognized by their curated `research` block, so the
 policy never hardcodes model ids.
@@ -96,6 +99,14 @@ gpt-4o, gpt-4.1, o3 and gpt-5.4. Text-only models (o3-mini, gpt-4,
 gpt-3.5-turbo) stay without `pdf`. Drop the entry if models.dev starts
 reporting OpenAI PDF support accurately.
 
+`providers/openai.ts` also sets `excludedInputModalities: ['audio']`
+(2026-12-15, BES-621). models.dev lists `audio` input for `gpt-6.3-astra`,
+the first OpenAI chat model with it, but `@ai-sdk/openai` sends every OpenAI
+chat through the Responses API, whose file conversion accepts only images and
+PDFs and throws `UnsupportedFunctionalityError` for any other media type. An
+audio attachment would fail the whole send, so the picker must not offer it.
+Drop the entry when the package converts audio parts for the Responses API.
+
 ### Which inputs reach a model: the delivery resolver
 
 `modalities.input` says what a model can read natively. How a file actually
@@ -118,6 +129,32 @@ OpenAI's native `input_file` path on later. The carried-files predicate
 (`server/utils/files/carried-media-types.ts`) and the newest-message checks
 (`docs/files.md`) read the same rules. A new modality (audio, video) belongs in
 this resolver, not in a one-off check.
+
+## Added on and Updated on (first release date memory)
+
+Some providers move a model id to a new checkpoint without a new id
+(`deepseek-flash` went from V4.1 Flash 1017 to 1214). models.dev then
+replaces the name, description and release date of that id, and the old
+date is lost. So that nobody has to check 100+ models by hand, the refresh
+remembers it:
+
+- `withFirstReleaseDate` in `scripts/models-snapshot.mjs` runs on every
+  freshly fetched entry. When the new release date is later than the
+  previous snapshot's and the name changed too, the entry keeps the earlier
+  date as `firstReleaseDate`. Once an id has one, later checkpoints keep it.
+- A later date under the same name is treated as a correction (for example
+  `gemini-2.5-flash-lite` 2025-06-17 to 2025-07-22) and taken as is, with no
+  first date. A date that is not later than the first one drops it. An
+  entry that comes back from models.dev without a date keeps the remembered
+  first date, so a one-off gap upstream does not erase it.
+- `providers/merge.ts` shows `curated.releaseDate ?? firstReleaseDate ??
+  releaseDate` as "Added on". When the snapshot `releaseDate` falls in a
+  later month, the model also gets `updatedOn`, shown as "Updated on" right
+  after "Added on" in the model detail. Months are compared because the
+  detail shows month and year only.
+- A curated `releaseDate` in `providers/*.ts` still wins, for an id whose
+  history predates this memory. `deepseek-flash` was seeded by hand with
+  `firstReleaseDate: 2026-09-10`, the V4.1 Flash launch (BES-625).
 
 ## Reasoning capability sync rule
 
@@ -324,7 +361,7 @@ proposal — a hit on any of these is a skip, never a throw:
 - Upstream metadata is missing any field `toSnapshotEntry()` in
   `scripts/fetch-models-metadata.mjs` requires — without this guard, a
   curated id with incomplete upstream data would make the very next
-  `models:fetch` hard-fail.
+  `models:fetch` exit 3 (see "Soft failure on a retired model").
 - **Price-tier band**: for both input and output cost, if the candidate is
   more than 2x costlier or cheaper than the template (symmetric — either
   direction trips it), it is NOT skipped silently — it's collected into a
@@ -564,8 +601,8 @@ provider's own page, and keep `retiredAt` next to it. Checked on 2026-12-13:
 - OpenAI (deprecations page): `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`,
   `gpt-4o-mini` retire 2027-01-14; `gpt-5.1` and `gpt-5.4-nano` 2027-04-01.
 - Google (deprecations page): `gemini-2.5-pro` and `gemini-2.5-flash` were
-  shut down 2026-12-01 (`deprecated`); `gemini-4-argon` shuts down
-  2026-12-15 and `gemini-2.5-flash-image` no sooner than 2027-03-15 (the
+  shut down 2026-12-01 (`deprecated`); `gemini-4-argon` routes to
+  `gemini-4-carbon` from 2026-12-15 (see the BES-621 review below) and `gemini-2.5-flash-image` no sooner than 2027-03-15 (the
   earlier 2026-10-02 date is superseded). `gemini-3.7-flash` and
   `gemini-3.5-flash` left AI Studio but have no shutdown date, and
   `gemini-3.1-flash-lite` and `gemini-3.1-flash-image` are active.
@@ -639,12 +676,30 @@ floors ("not sooner than"): opus-5 ≥ 2027-07-24, sonnet-5 ≥ 2027-06-30,
 haiku-4-5 (snapshot claude-haiku-4-5-20251001) ≥ 2026-10-15 — the
 closest watch item.
 
-## Hard failure on a retired model
+## Soft failure on a retired model
 
-If a curated id disappears from models.dev, `pnpm run models:fetch` prints
-the full list and exits non-zero without writing the snapshot. That is the
-point of fetching: a retired or renamed model becomes a loud, deliberate
-edit instead of silently stale hardcoded values.
+If a curated id disappears from models.dev (or is listed without the fields
+`toSnapshotEntry()` needs), `pnpm run models:fetch` still writes the
+snapshot. For each such id it keeps that id's entry from the previous
+committed snapshot, at the same position, so the price and limit refresh of
+every other model is not lost. An id with no previous entry is left out, and
+the catalog validation reports it. The script prints the missing and
+incomplete ids to stderr, writes them as Markdown to the path in
+`MISSING_MODELS_REPORT` (an empty file when nothing is missing), prints the
+rest of its normal output and exits with code **3**
+(`FETCH_EXIT_CURATED_IDS_MISSING` in `scripts/models-snapshot.mjs`). Exit
+code 1 stays for real errors: a provider key absent on models.dev or a
+network failure, where no snapshot is written.
+
+The run stays red on purpose: a retired or renamed model is still a
+deliberate edit to the catalog (remove or replace it in `providers/*.ts`, or
+add it to `EXEMPT_IDS`), never silently stale values. Before BES-623
+(2026-12-15) the script failed hard without writing anything, so for seven
+weeks no price drift and no refresh PR reached anyone (see the BES-617
+incident below). The pure logic (`pickSnapshotEntry`,
+`formatMissingModelsMarkdown`, `parsePreviousSnapshot`) lives in
+`scripts/models-snapshot.mjs`, covered by
+`tests/unit/scripts/models-snapshot.spec.ts`.
 
 `EXEMPT_IDS` in `scripts/fetch-models-metadata.mjs` lists the ids that are
 knowingly incomplete or absent upstream — six distinct reasons, not one:
@@ -679,7 +734,7 @@ knowingly incomplete or absent upstream — six distinct reasons, not one:
 - **Tracked, but with no `cost` block.** `toSnapshotEntry()` requires
   `typeof model.cost?.input === 'number'`; a model whose models.dev entry
   omits `cost` entirely returns `null` from that function, which lands the
-  id in `incompleteIds` and hard-fails the fetch exactly like a fully
+  id in `incompleteIds` and makes the fetch exit 3 exactly like a fully
   missing id would. `grok-imagine-image-2.0` was the first model in this
   category, followed on 2026-10-06 by `grok-imagine-image` (1.0, $0.02):
   models.dev lists both with `limit`, `modalities` and `release_date`
@@ -691,7 +746,7 @@ knowingly incomplete or absent upstream — six distinct reasons, not one:
 Exempt models carry their **full metadata in the curated file**
 (`providers/*.ts`), not in the snapshot — `models:fetch` rebuilds the
 snapshot from `{}` every run and skips exempt ids, so a hand-edited
-snapshot row would be wiped on the next successful run. For a retired-but-
+snapshot row would be wiped on the next run. For a retired-but-
 kept model, set curated `status: 'deprecated'` (and optionally
 `releaseDate`) so the legacy picker section and `useChatProvider()` guard
 keep working after the snapshot row disappears. The merge throws at import
@@ -703,7 +758,7 @@ there is no snapshot entry for `mergeModelMetadata()` to fall back to.
 
 Provider-native list-model endpoints require a real provider API key, and
 this project holds none — it is 100% BYOK, and adding a maintainer-side
-provider credential was rejected: the models.dev hard-fail already catches
+provider credential was rejected: the models.dev soft-fail (exit 3) already catches
 retirements, and key entitlement varies per key, tier and region anyway, so
 one maintainer key proves nothing about what users can call.
 
@@ -725,9 +780,23 @@ curate, each with a one-line reason (embedding, TTS, healthcare variant,
 dated snapshot, declined premium tier, third-party model on Alibaba Cloud and
 so on). `models:fetch` prints the uncurated ids that are **not** in that file
 as "New upstream models nobody has reviewed yet", and writes them as Markdown
-to the path in `UNREVIEWED_MODELS_REPORT` when it is set. It writes that file
-before its hard failures, so the list exists even in a week when a curated id
-is missing.
+to the path in `UNREVIEWED_MODELS_REPORT` when it is set. The list exists
+even in a week when a curated id is missing. Each line shows the release
+date, the price per million tokens when models.dev has one
+(`$4 / $20 per 1M`) and the closest curated id (`closest curated:
+\`gemini-4-argon\``) or `new family`, so a reviewer sees
+at once which model a new id probably succeeds and what it costs.
+`findClosestCuratedId` (`scripts/audit-curated-models.mjs`) splits ids into
+tokens on `-` and `.` and counts the shared prefix in whole tokens. A brand
+alone is no family: two shared tokens are needed (`gemini-4-hydrogen` ->
+`gemini-4-argon`; `claude-fable-5-2` with no curated fable is `new family`),
+except that a first token with a version digit (`qwen3`, `o3`) is brand and
+version in one and counts alone, while a different first token shares nothing
+(`qwen4-max` and `qwen4-35b-a3b` against `qwen3.8-max` are `new family`;
+`qwen3.9-max` -> `qwen3.8-max`). Among candidates the one sharing the last
+token (`max`, `flash`, `pro`) wins, then the longest shared token prefix,
+then the greatest id (`gpt-6.3-astra` -> `gpt-6.1-terra`, the shared `gpt-6`
+prefix being the only link). `null` prints `new family`.
 
 The weekly drift check (below) surfaces that list every week in two places:
 a "New upstream models nobody has reviewed" section in the refresh PR body,
@@ -751,18 +820,70 @@ prints the same problems in its log.
 
 ## Scheduled drift check
 
-A weekly cron (`.github/workflows/models-drift-check.yml`, `0 9 * * 1`,
-also `workflow_dispatch`) runs `pnpm run models:fetch` so a stale
-snapshot never silently ships. It also runs the successor detector above,
-proposing same-family successors in the same weekly PR.
+A cron twice a week (`.github/workflows/models-drift-check.yml`,
+`0 9 * * 1,4`: Monday and Thursday, also `workflow_dispatch`) runs
+`pnpm run models:fetch` so a stale snapshot never silently ships. It also
+runs the successor detector above, proposing same-family successors in the
+same PR.
+
+What needs a human reaches Linear, not GitHub (BES-623), through
+`scripts/linear-alert.mjs` (secret `LINEAR_API_KEY`): an alert is created in
+Todo, assigned to the key's owner, with a priority, updated only when its
+body changes (the helper fingerprints the body, so the run link it adds
+under the body does not count), and moved to Done by `--resolve`. The
+weekly "models.dev lists new models to review" tracking issue stays a
+GitHub issue: it is a review list, not an alert, and is assigned to the
+repository variable `MODELS_DRIFT_ASSIGNEE` (default `serhii-chernenko`).
+Before 2026-12-15 the failure issue landed in Linear unassigned (BES-623).
+
+A second workflow, `.github/workflows/models-drift-watchdog.yml` (daily at
+07:40 UTC), guards against a scheduled run that GitHub silently skips (it
+skipped three on 2026-11-16, 23 and 30). It runs one matrix job per watched
+workflow; the list holds `models-drift-check.yml` and
+`voice-models-drift-check.yml`, and another scheduled check is watched by
+adding its file name to `matrix.workflow` (it needs a `workflow_dispatch`
+trigger). Only `schedule` and `workflow_dispatch` runs count, because the
+voice check also runs on pull requests, where it succeeds without checking
+anything.
+`scripts/drift-watchdog-decision.mjs` (pure logic,
+`tests/unit/scripts/drift-watchdog-decision.spec.ts`) takes the newest run of
+that workflow that completed and was not canceled (measured from when it last started, so a
+re-run counts as fresh): older than 120 hours starts one with
+`gh workflow run`. 120 rather than 100: the normal Thursday to Monday gap
+is 96 hours and scheduled runs start 6 to 13 hours late, so a lower limit
+would dispatch an extra run on an ordinary week. The alert and the resolution use the newest run that
+**succeeded** instead, so a check that runs but fails every time still
+alerts: older than 192 hours (8 days), or no successful run at all, raises
+an Urgent (priority 1) Linear alert titled "<workflow file> has had no
+successful run for 8 days"; a successful run within 120 hours closes it
+again with `--resolve` under the same title. The body is static text (no age
+in hours, no run URL; the helper links the run outside the fingerprinted
+body) and points at the check's own failure alert, so an unchanged state
+adds no daily comment. It changes only when the dispatch starts or stops
+failing, which is a real update. The decision outputs are
+`age_hours` (newest completed run), `success_age_hours`, `dispatch`, `alert`
+and `resolved`. A workflow that is newly added to the matrix with no run
+history alerts on its first watchdog run and is dispatched.
+
+The dispatch step has `continue-on-error: true`: a disabled or renamed
+workflow, or one without `workflow_dispatch`, fails `gh workflow run` with 404
+or 422, and without it the default `success()` would skip the alert exactly
+then. The alert step also runs when `steps.dispatch.outcome == 'failure'`;
+the alert body then says the dispatch itself failed. It keeps the 8-day
+title even when that alert is not yet due, so the one `--resolve` call
+closes it. The job needs only `actions: write` and `contents: read`, and no
+`pnpm install`: the helper uses Node built-ins.
 
 Step order in the job:
 
 1. **Fetch model metadata** — `pnpm run models:fetch`, exit code captured
-   without short-circuiting later steps. It also writes the unreviewed
-   models list (see "New upstream models every week"), which the next step
-   reads as `found` (`true`, `false`, or `unknown` when the catalog never
-   loaded).
+   without short-circuiting later steps. The step output `fetched` is true
+   for exit 0 and exit 3 (a snapshot was written), and every later step
+   that needs a snapshot is gated on `fetched`, not on exit 0. It also
+   writes the unreviewed models list (see "New upstream models every
+   week"), which the next step reads as `found` (`true`, `false`, or
+   `unknown` when the catalog never loaded), and the missing models
+   report (`MISSING_MODELS_REPORT`).
 2. **Commit snapshot refresh** — if the snapshot file is dirty, commits
    `providers/data/models-dev-snapshot.json` directly with `git commit`
    (bot identity, `chore(models): refresh models.dev metadata snapshot`).
@@ -777,11 +898,12 @@ Step order in the job:
    Providers without a pinned spec (google, openai) are skipped.
 4. **Refresh snapshot for proposed models** (only if a successor was
    proposed) — reruns `pnpm run models:fetch` so the newly curated id gets
-   its own snapshot entry, or the next run would hard-fail on it as
-   missing. Its log goes to `models-fetch-proposed.log`, so
-   `models-fetch.log` keeps the first fetch, and its exit code is captured:
-   a failure (for example a proposed id incomplete on models.dev) drops the
-   proposal instead of stopping the job.
+   its own snapshot entry, or the next run would report it as missing. Its
+   log goes to `models-fetch-proposed.log`, so `models-fetch.log` keeps the
+   first fetch, and its own `fetched` output is captured: a failure (exit
+   code other than 0 or 3, for example a network failure) drops the proposal
+   instead of stopping the job. The decision step receives
+   `PROPOSED_FETCH_EXIT` as `0` when `fetched` is true.
 5. **Validate** — `scripts/validate-model-catalog.sh` runs `pnpm run lint`,
    `pnpm run typecheck` (the script runs `wrangler types` itself, so the
    Cloudflare env types are always generated first) and a
@@ -822,7 +944,9 @@ Step order in the job:
    second fetch only when the proposal was kept), a "Validation" section
    (passed, or the last 80 lines of the failure), a "proposal dropped"
    section with the successor log and the failed step's log, the
-   unreviewed models list when it is not empty, plus (when a
+   "Curated models missing on models.dev" section when the missing report
+   is not empty (the previous snapshot entries were kept and each id needs a
+   deliberate edit), the unreviewed models list when it is not empty, plus (when a
    successor was kept) the successor report and a reviewer checklist:
    verify capability flags against the provider's own docs, no action
    needed if satisfied, add a rejected id to `DECLINED_IDS` in
@@ -848,8 +972,9 @@ Step order in the job:
 11. **Fail job when the drift needs a human** (`fail_run`) — the run stays
     red when the snapshot fails the checks, or when a proposal was dropped
     and nothing else changed. In that second case no PR can open
-    (create-pull-request needs a commit), so the catch-all tracking issue
-    below carries the successor log and the failed step's log.
+    (create-pull-request needs a commit), so the catch-all Linear alert
+    below names the proposed ids and the drop reason, and the job summary
+    carries the successor log and the failed step's log.
 
 Before 2026-12-15 the validation gate only ran when something was
 proposed, so two structural failures stayed latent until the first real proposal on 2026-10-05
@@ -895,26 +1020,52 @@ whole job, so no PR showed the drift. The test now expects the snapshot cost
 merged with the pinned cost, and the workflow always opens the refresh PR
 with the validation result instead of failing before it.
 
+The seven silent weeks were the second half of the same problem. The fetch
+script itself was the hard stop: one dropped curated id meant no snapshot, no
+price drift report and no refresh PR, and its failure issue reached Linear
+unassigned. BES-623 turned that hard fail into the soft fail described in
+"Soft failure on a retired model" (the snapshot is written with the previous
+entries kept, exit 3, the run stays red), moved the cron to Monday and
+Thursday, assigned every issue the workflow opens, and added the daily
+watchdog workflow for the scheduled runs GitHub skipped on 2026-11-16, 23
+and 30.
+
 - **Success:** if the snapshot changed or a successor was kept, the
   workflow opens a refresh PR (label `dependencies`) carrying one or two
   commits as above. A human still reads the diff — a refreshed snapshot can
   rename a model users already picked, and a proposed successor still needs
   its capability flags spot-checked against the provider's docs.
-- **Failure:** the job stays a loud red X and a human-visible tracking issue
-  is opened (or commented on, deduplicated). Two disjoint paths:
-  - If a curated id is missing or incomplete on models.dev, the fetch script
-    hard-fails (see below). The workflow captures the exit code, writes the
-    full fetch log to the job summary, and opens or comments on a single
-    tracking issue (deduped by a `<!-- models-drift-check -->` body marker).
-    The script's hard-fail is **not** softened — the deliberate catalog edit
-    is still made by hand.
+- **Failure:** the job stays a loud red X and one Linear alert, "models.dev
+  drift check failed" (priority 2, High), is raised or updated. Both
+  failure paths use that one title, so a cause that changes updates the same
+  issue, and the run that finishes clean closes it. The body never holds a
+  run URL, a timestamp or a log (the log is in the job summary; the helper
+  links the run outside the fingerprinted body), so the same cause two weeks
+  in a row adds no comment. Two disjoint paths:
+  - If `models:fetch` exits non-zero, the workflow captures the exit code
+    and writes the full fetch log to the job summary. For exit 3 (a curated
+    id missing or incomplete, see "Soft failure on a retired model") the
+    snapshot was refreshed with the previous entries, the refresh PR still
+    opens, and the alert body says so, lists the ids and links that PR (a
+    new refresh PR number is a real change and updates the alert). The run
+    stays red anyway: the deliberate catalog edit is still made by hand.
+    The body is the missing ids list, so an unchanged list adds nothing.
   - If `models:fetch` exits 0 but the refreshed snapshot fails validation
     (after the draft refresh PR is opened), a proposal is dropped with
-    nothing else to PR, or any other later step fails, a separate catch-all
-    step opens or comments on its own tracking issue
-    (marker `<!-- models-drift-check-workflow-failure -->`). Bot commits in
-    this workflow skip husky hooks via a job-level `HUSKY: 0`, so they never
-    run dev-machine pre-commit tooling.
+    nothing else to PR, or any other later step fails, a catch-all step
+    raises the same alert with the cause in its body. The same step fires
+    when a setup step (checkout, pnpm, Node.js, install) failed before
+    `models:fetch` ran, so the exit code output is empty (if checkout
+    itself failed, the script is not there and no alert is sent; the run is
+    red and the watchdog catches a check that never succeeds). Exit 1 and 3
+    stay with the fetch-failure step, so one cause never raises two alerts.
+    The "Fail job when models:fetch failed" step runs even if the alert step
+    failed (for example without `LINEAR_API_KEY`), so the original failure
+    is never hidden. Bot commits in this workflow skip husky hooks via a
+    job-level `HUSKY: 0`, so they never run dev-machine pre-commit tooling.
+- **Clean run:** the last step, "Close the drift-check failure alert",
+  runs only when every step succeeded and `models:fetch` exited 0, and
+  closes the alert with `--resolve`.
 
 ## Favorites are DB-persisted, not localStorage
 
@@ -1166,6 +1317,56 @@ drift:
 - `tieredPricing` flagged on several Qwen plus/flash models.
 - `qwen-plus-character-ja` `toolCall` is now `false`.
 
+## 2026-12-15 catalog review (BES-621)
+
+The drift check had failed every week from 2026-10-26 to 2026-12-07, so no
+new model reached a refresh PR for eight weeks (audit in BES-621, the owner
+chose on 2026-12-15 to add every candidate, premium tier included). Every
+price below was read on the provider's own page that day:
+
+| Model | $ / 1M (input / output) | Source | Curation |
+|---|---|---|---|
+| `claude-fable-5-2` | 8 / 40 (cache hit 0.20) | platform.claude.com pricing | levels low/medium/high, `cannotDisable` (adaptive thinking is always on), default `high` (the API default) |
+| `gemini-4-carbon` | 4 / 20 | aistudio.google.com pricing | levels low/medium/high, `cannotDisable`, default `medium` |
+| `gemini-4-neon` | 3 / 15 | same | default `high` (Google's default; Besidka caps at `high`, so `xhigh` is not offered) |
+| `gemini-4-hydrogen` | 1.50 / 7.50, free tier | same | default `high`, as Neon |
+| `gpt-6.3-astra` | 8 / 40 (over 272K input 16 / 60) | developers.openai.com pricing | `cannotDisable` (efforts start at `low`), default `medium` |
+| `gpt-6.2-sol` | 2 / 10 (over 272K 4 / 15) | same | `cannotDisable` ("rejects reasoning effort none"), default `medium` |
+| `gpt-6.1-terra` | 1 / 5 (over 272K 2 / 7.50) | same | can be switched off (`none` supported) |
+| `kimi-k3.1-pro` | 2 / 10 (cache hit 0.20) | platform.kimi.ai context caching page for input and cache; output from Kimi's pricing table, which only renders in a browser | as `kimi-k3`: levels low/high, `cannotDisable`; now the Moonshot `forProjectMemory` and starter model |
+| `qwen4-max` | 1.50 / 4.50 | alibabacloud.com model pricing, Singapore (International) | `pinnedCost` (models.dev shows the Global price 1.413 / 4.24); toggle (`enable_thinking`); no web search |
+| `qwen4-35b-a3b` | 0.06 / 0.36 | same | `pinnedCost` with a 5% cache read and 125% cache write (Qwen4 does not follow Alibaba's general cache ratios, see `docs/providers/alibaba.md`); toggle; no web search |
+
+- **Premium tier reversed.** The owner declined Claude Fable 5 / 5.1 and
+  GPT-6 Astra at $10 / $50 on 2026-10-06. Fable 5.2 and GPT-6.3 Astra cost
+  $8 / $40, and the owner added both on 2026-12-15. The older ids stay out:
+  they are superseded, and `gpt-6-astra` stays in `DECLINED_IDS`.
+- **`gemini-4-argon` is now `status: 'deprecated'`.** Google routes every
+  `gemini-4-argon` request to `gemini-4-carbon` at Carbon rates from
+  2026-12-15, and the owner chose to show Carbon instead. Argon chats load,
+  but a new send asks for another model. Argon has no `retiredAt`, because
+  Google did not shut it down: it carries `replacedBy: 'gemini-4-carbon'`,
+  so a saved Argon selection moves to Carbon (`useUserModel`) and the model
+  detail says that Google now answers Argon with Gemini 4 Carbon.
+  The memory model list, the memory and helper model resolvers and the
+  artifact bridge skip a model with `replacedBy` (`isMemoryModelSelectable`,
+  `isUsableMemoryCatalogModel`), so Argon is not offered there either.
+- **Qwen4 has no web search here.** DashScope's web search table lists
+  Qwen4 (like Qwen3.8) as "Not supported" for the `agent` strategy on Chat
+  Completions, the only path this app uses; it supports search only through
+  the Responses and Anthropic-compatible APIs.
+- **Kimi K3.1 Pro keeps web search** like `kimi-k3`: both use the same
+  Formula `moonshot/web-search` tool. Moonshot's K3.1 Pro quickstart says
+  that web search "is being updated and is not recommended for production
+  workflows in the near term"; it says nothing different for K3.
+- **Snapshot.** Only the ten new entries were added. Drift on already
+  curated entries (Qwen cache prices, Gemini image text prices, new
+  modalities) was left for the weekly refresh PR, which closes PR 1383.
+- **The 32 curated models models.dev flags deprecated** were all reviewed on
+  2026-12-13 (see "Curated `status: 'active'` override"); on 2026-12-15 only
+  `gemini-4-argon` changed. `gemini-3.7-flash` and `gemini-3.5-flash` still
+  route to their successors with no shutdown date.
+
 ## Ids deliberately not auto-added (owner review needed)
 
 Found upstream via the audit report above but intentionally left out of
@@ -1193,14 +1394,16 @@ automatic add:
   `gpt-5.6` stays on this deliberately-not-curated list.
 - **`claude-fable-5`** — a premium tier above Opus 5 ($10/$50 vs the
   $5/$25 Opus pricing); it would add another price tier to the picker,
-  and the owner declined.
+  and the owner declined. Superseded on 2026-12-15 by the curated
+  `claude-fable-5-2` (see "2026-12-15 catalog review").
 - **`gpt-6-astra`** — $10/$50, 2.5x `gpt-5.6-sol`'s pricing; a genuine
   new premium price tier, not a same-tier successor. The owner declined it
   on 2026-10-06, the same call as `claude-fable-5`, and it is in
   `DECLINED_IDS` in `scripts/detect-model-successors.mjs` (pinned by
   `tests/unit/scripts/detect-model-successors.spec.ts`). The detector has no
   `gpt-{v}-astra` template, so the entry records the decision rather than
-  silencing a live proposal.
+  silencing a live proposal. Superseded on 2026-12-15 by the curated
+  `gpt-6.3-astra` ($8/$40); `gpt-6-astra` itself stays out.
 - **`gpt-image-1`, `gpt-image-1.5`, `gpt-image-1-mini`,
   `chatgpt-image-latest`** — deprecated by OpenAI (`gpt-image-1` shuts down
   2026-10-23; the other three 2026-12-01) while models.dev still shows them

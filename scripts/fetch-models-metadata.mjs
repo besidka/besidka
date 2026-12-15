@@ -18,10 +18,16 @@
  * This is a manual maintenance step, like `pnpm run db:generate`. The build
  * and the Cloudflare deploy stay offline: they read the committed snapshot.
  *
- * A curated id that models.dev no longer publishes is a hard failure rather
- * than a silent fallback to stale values — that is the whole point of
- * fetching. Retiring or renaming such a model is a deliberate edit to the
- * curated file (or to EXEMPT_IDS below).
+ * A curated id that models.dev no longer publishes (or publishes without
+ * the required fields) is a soft failure: the snapshot is still written,
+ * with that id's entry kept from the previous committed snapshot, so one
+ * retired model never blocks the price and limit refresh of every other
+ * model. The ids are printed to stderr, written as Markdown to the path in
+ * MISSING_MODELS_REPORT (empty when nothing is missing), and the script
+ * exits with FETCH_EXIT_CURATED_IDS_MISSING (3) so the weekly run stays red
+ * until someone makes a deliberate edit to the curated file (or to
+ * EXEMPT_IDS below). Exit code 1 stays for real errors: a provider key
+ * absent on models.dev or a network failure.
  *
  * Usage:
  *   pnpm run models:fetch
@@ -34,6 +40,7 @@ import { fileURLToPath } from 'node:url'
 import {
   findDeprecatedCuratedModels,
   findReviewedListProblems,
+  findClosestCuratedId,
   findUncuratedModels,
   findUnreviewedModels,
   formatDeprecatedCuratedModelsWarning,
@@ -41,6 +48,13 @@ import {
   formatUnreviewedModelsMarkdown,
 } from './audit-curated-models.mjs'
 import { fetchCatalog } from './models-dev-catalog.mjs'
+import {
+  FETCH_EXIT_CURATED_IDS_MISSING,
+  formatMissingModelsMarkdown,
+  parsePreviousSnapshot,
+  pickSnapshotEntry,
+  withFirstReleaseDate,
+} from './models-snapshot.mjs'
 import anthropic from '../providers/anthropic.ts'
 import google from '../providers/google.ts'
 import openai from '../providers/openai.ts'
@@ -122,9 +136,11 @@ const curatedProviders = [
 ]
 
 const catalog = await fetchCatalog()
+const previousSnapshot = await readPreviousSnapshot()
 const snapshot = {}
 const missingIds = []
 const incompleteIds = []
+const carriedIds = []
 
 for (const provider of curatedProviders) {
   const modelsDevKey = provider.modelsDevKey ?? provider.id
@@ -145,27 +161,35 @@ for (const provider of curatedProviders) {
     }
 
     const remoteModel = remoteModels[model.id]
+    const qualifiedId = `${provider.id}/${model.id}`
+    const fetchedEntry = remoteModel ? toSnapshotEntry(remoteModel) : null
 
     if (!remoteModel) {
-      missingIds.push(`${provider.id}/${model.id}`)
-
-      continue
+      missingIds.push(qualifiedId)
+    } else if (!fetchedEntry) {
+      incompleteIds.push(qualifiedId)
     }
 
-    const entry = toSnapshotEntry(remoteModel)
+    const { entry, carried } = pickSnapshotEntry({
+      fetchedEntry,
+      previousEntry: previousSnapshot[model.id],
+    })
 
-    if (!entry) {
-      incompleteIds.push(`${provider.id}/${model.id}`)
-
-      continue
+    if (carried) {
+      carriedIds.push(qualifiedId)
     }
 
-    snapshot[model.id] = entry
+    if (entry) {
+      snapshot[model.id] = carried
+        ? entry
+        : withFirstReleaseDate({
+          entry,
+          previousEntry: previousSnapshot[model.id],
+        })
+    }
   }
 }
 
-// Computed before the hard failures below, so the weekly drift check can
-// report new upstream models even in a week when a curated id is missing.
 const providerReports = curatedProviders.map((provider) => {
   const curatedIds = new Set(provider.models.map(model => model.id))
   const remoteModels = catalog[provider.modelsDevKey ?? provider.id].models
@@ -191,12 +215,19 @@ const unreviewedMarkdown = formatUnreviewedModelsMarkdown(
       Object.keys(reviewedList.providers?.[providerId] ?? {}),
     )
 
+    const curatedIdList = [...curatedIds]
+
     return {
       providerId,
       models: findUnreviewedModels(
         findUncuratedModels(remoteModels, curatedIds),
         reviewedIds,
-      ),
+      ).map((model) => {
+        return {
+          ...model,
+          closestCuratedId: findClosestCuratedId(model.id, curatedIdList),
+        }
+      }),
     }
   }),
 )
@@ -205,26 +236,11 @@ if (process.env.UNREVIEWED_MODELS_REPORT) {
   await writeFile(process.env.UNREVIEWED_MODELS_REPORT, unreviewedMarkdown)
 }
 
-if (missingIds.length > 0) {
-  console.error(
-    `models.dev no longer lists ${missingIds.length} curated model(s):`,
+if (process.env.MISSING_MODELS_REPORT) {
+  await writeFile(
+    process.env.MISSING_MODELS_REPORT,
+    formatMissingModelsMarkdown({ missingIds, incompleteIds, carriedIds }),
   )
-  console.error(missingIds.map(id => `  - ${id}`).join('\n'))
-  console.error(
-    'Remove or replace them in providers/*.ts, or add them to EXEMPT_IDS '
-    + 'and curate their metadata by hand. Snapshot NOT written.',
-  )
-  process.exit(1)
-}
-
-if (incompleteIds.length > 0) {
-  console.error(
-    `models.dev is missing required fields for ${incompleteIds.length} `
-    + 'curated model(s):',
-  )
-  console.error(incompleteIds.map(id => `  - ${id}`).join('\n'))
-  console.error('Snapshot NOT written.')
-  process.exit(1)
 }
 
 await mkdir(dirname(SNAPSHOT_PATH), { recursive: true })
@@ -233,6 +249,33 @@ await writeFile(SNAPSHOT_PATH, `${JSON.stringify(snapshot, null, 2)}\n`)
 console.log(
   `Wrote ${Object.keys(snapshot).length} models to ${SNAPSHOT_PATH}`,
 )
+
+const hasMissingCuratedIds = missingIds.length > 0 || incompleteIds.length > 0
+
+if (missingIds.length > 0) {
+  console.error(
+    `models.dev no longer lists ${missingIds.length} curated model(s):`,
+  )
+  console.error(missingIds.map(id => `  - ${id}`).join('\n'))
+}
+
+if (incompleteIds.length > 0) {
+  console.error(
+    `models.dev is missing required fields for ${incompleteIds.length} `
+    + 'curated model(s):',
+  )
+  console.error(incompleteIds.map(id => `  - ${id}`).join('\n'))
+}
+
+if (hasMissingCuratedIds) {
+  console.error(
+    'Snapshot written with the previous entries for these ids '
+    + `(${carriedIds.length} of ${missingIds.length + incompleteIds.length} `
+    + 'had one). Remove or replace them in providers/*.ts, or add them to '
+    + 'EXEMPT_IDS and curate their metadata by hand. Exiting with code '
+    + `${FETCH_EXIT_CURATED_IDS_MISSING} after the report below.`,
+  )
+}
 console.log(
   `Exempt (curated by hand): ${EXEMPT_IDS.join(', ')}`,
 )
@@ -276,6 +319,22 @@ console.log(
     + unreviewedMarkdown
     : 'Every uncurated models.dev id has been reviewed.',
 )
+
+if (hasMissingCuratedIds) {
+  process.exitCode = FETCH_EXIT_CURATED_IDS_MISSING
+}
+
+async function readPreviousSnapshot() {
+  try {
+    return parsePreviousSnapshot(await readFile(SNAPSHOT_PATH, 'utf8'))
+  } catch (exception) {
+    if (exception?.code === 'ENOENT') {
+      return {}
+    }
+
+    throw exception
+  }
+}
 
 function toSnapshotEntry(model) {
   const hasRequiredFields = typeof model.name === 'string'

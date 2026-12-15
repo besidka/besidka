@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { decideDriftCheck } from '../../../scripts/drift-check-decision.mjs'
 
@@ -10,6 +11,27 @@ const workflow = readFileSync(
   join(repositoryRoot, '.github/workflows/models-drift-check.yml'),
   'utf8',
 )
+
+interface WorkflowStep {
+  name?: string
+  if?: string
+  env?: Record<string, string>
+  run?: string
+}
+
+const steps = (parse(workflow) as {
+  jobs: { 'check-drift': { steps: WorkflowStep[] } }
+}).jobs['check-drift'].steps
+
+function stepNamed(name: string): WorkflowStep {
+  const step = steps.find(candidate => candidate.name === name)
+
+  if (!step) {
+    throw new Error(`No step named ${name}`)
+  }
+
+  return step
+}
 
 const noRun = {
   snapshotCommitted: 'false',
@@ -210,6 +232,9 @@ describe('scripts/drift-check-decision.mjs CLI', () => {
 })
 
 describe('models-drift-check workflow wiring', () => {
+  const fetchFailureStepName = 'Raise the drift-check failure alert'
+  const workflowFailureStepName = 'Raise the workflow failure alert'
+
   it('decides through the script and acts on its outputs', () => {
     expect(workflow).toContain('run: node scripts/drift-check-decision.mjs')
     expect(workflow).toContain(
@@ -226,5 +251,109 @@ describe('models-drift-check workflow wiring', () => {
   it('keeps the first fetch log apart from the proposal fetch log', () => {
     expect(workflow).toContain('models-fetch-proposed.log')
     expect(workflow).not.toMatch(/set -o pipefail\n\s+pnpm run models:fetch/)
+  })
+
+  it('reports a setup failure through the catch-all alert step', () => {
+    const catchAll = stepNamed(workflowFailureStepName)
+
+    expect(catchAll.if).toBe(
+      'failure() && (steps.fetch.outputs.exit_code == \'0\' '
+      + '|| steps.fetch.outputs.exit_code == \'\')',
+    )
+    expect(catchAll.env?.EXIT_CODE).toBe('${{ steps.fetch.outputs.exit_code }}')
+    expect(catchAll.run).toContain('if [ -z "$EXIT_CODE" ]')
+    expect(catchAll.run).toContain('failed before \\`models:fetch\\` ran')
+  })
+
+  it('leaves exit 1 and 3 to the fetch-failure alert step only', () => {
+    const fetchFailure = stepNamed(fetchFailureStepName)
+    const catchAll = stepNamed(workflowFailureStepName)
+
+    expect(fetchFailure.if).toContain('steps.fetch.outputs.exit_code != \'0\'')
+    expect(fetchFailure.if).toContain('steps.fetch.outputs.exit_code != \'\'')
+    expect(catchAll.if).not.toContain('!=')
+  })
+
+  it('raises both failures as one High Linear alert', () => {
+    for (const name of [fetchFailureStepName, workflowFailureStepName]) {
+      const step = stepNamed(name)
+
+      expect(step.env?.LINEAR_API_KEY).toBe('${{ secrets.LINEAR_API_KEY }}')
+      expect(step.run).toContain('node scripts/linear-alert.mjs')
+      expect(step.run).toContain('--title "models.dev drift check failed"')
+      expect(step.run).toContain('--body-file "$BODY_FILE"')
+      expect(step.run).toContain('--priority 2')
+      expect(step.run).not.toContain('gh issue')
+      expect(step.run).not.toContain('--assignee')
+      expect(step.env).not.toHaveProperty('GH_TOKEN')
+    }
+  })
+
+  it('keeps both alert bodies the same while the cause is unchanged', () => {
+    for (const name of [fetchFailureStepName, workflowFailureStepName]) {
+      const run = stepNamed(name).run
+
+      expect(run).not.toMatch(/RUN_URL|GITHUB_RUN_ID|models-fetch\.log/)
+      expect(run).not.toContain('sha256sum')
+      expect(run).not.toContain('missing-ids-fingerprint')
+    }
+  })
+
+  it('lists the missing ids and the refresh PR in the exit 3 body', () => {
+    const run = stepNamed(fetchFailureStepName).run
+
+    expect(run).toContain('if [ "$EXIT_CODE" == "3" ]')
+    expect(run).toContain('Refresh PR: $PR_URL')
+    expect(run).toContain('cat "$RUNNER_TEMP/missing-models.md"')
+  })
+
+  it('closes the alert only after a clean fetch and a successful job', () => {
+    const resolve = stepNamed('Close the drift-check failure alert')
+
+    expect(steps.at(-1)).toBe(resolve)
+    expect(resolve.if).toBe(
+      'success() && steps.fetch.outputs.exit_code == \'0\'',
+    )
+    expect(resolve.env?.LINEAR_API_KEY).toBe('${{ secrets.LINEAR_API_KEY }}')
+    expect(resolve.run).toContain('node scripts/linear-alert.mjs')
+    expect(resolve.run).toContain('--title "models.dev drift check failed"')
+    expect(resolve.run).toContain('--resolve')
+    expect(resolve.run).not.toContain('--priority')
+  })
+
+  it('keeps the run red even when the Linear alert step fails', () => {
+    const failJob = stepNamed('Fail job when models:fetch failed')
+
+    expect(failJob.if).toBe(
+      '!cancelled() && steps.fetch.outputs.exit_code != \'0\' '
+      + '&& steps.fetch.outputs.exit_code != \'\'',
+    )
+  })
+
+  it('keeps the unreviewed models issue as a GitHub issue', () => {
+    const unreviewed = stepNamed(
+      'Open, update or close the unreviewed models issue',
+    )
+
+    expect(unreviewed.run).toContain('<!-- models-drift-check-unreviewed -->')
+    expect(unreviewed.run).toContain(
+      'TITLE=\'models.dev lists new models to review\'',
+    )
+    expect(unreviewed.run).toContain('gh issue create')
+    expect(unreviewed.run).toContain('--assignee "$ALERT_ASSIGNEE"')
+    expect(workflow).toContain('issues: write')
+  })
+
+  it('opens no GitHub issue for the two alert paths', () => {
+    const alertSteps = [
+      stepNamed(fetchFailureStepName),
+      stepNamed(workflowFailureStepName),
+    ]
+
+    for (const step of alertSteps) {
+      expect(step.run).not.toContain('gh label create')
+      expect(step.run).not.toContain('gh issue')
+    }
+    expect(workflow.match(/gh issue create/g)).toHaveLength(1)
   })
 })

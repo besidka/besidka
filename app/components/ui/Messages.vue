@@ -4,7 +4,8 @@
     :disabled="!topDialog"
   >
     <div
-      class="js-messages side-panel-follow side-panel-seam-right fixed top-0 sm:top-8 right-0 sm:right-[calc(var(--side-panel-width,0px)+2rem)] z-[70] flex justify-center w-full sm:max-w-md pointer-events-none"
+      class="js-messages side-panel-follow side-panel-seam-right fixed top-(--messages-top) sm:top-[max(2rem,var(--messages-top))] right-0 sm:right-[calc(var(--side-panel-width,0px)+2rem)] z-[70] flex justify-center w-full sm:max-w-md pointer-events-none"
+      :style="{ '--messages-top': `${topOffset}px` }"
     >
       <TransitionGroup
         name="messages"
@@ -36,6 +37,17 @@
 <script setup lang="ts">
 const messages = useMessages()
 const { topDialog, refresh: refreshTopDialog } = useTopModalDialog()
+const legalNoticeHeight = useLegalNoticeHeight()
+
+const BANNER_GAP_PX = 8
+
+const topOffset = computed<number>(() => {
+  if (topDialog.value || !legalNoticeHeight.value) {
+    return 0
+  }
+
+  return legalNoticeHeight.value + BANNER_GAP_PX
+})
 
 watch(() => messages.value.length, refreshTopDialog)
 </script>

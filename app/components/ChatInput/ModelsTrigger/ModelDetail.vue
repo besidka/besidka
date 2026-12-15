@@ -205,7 +205,13 @@ const deprecationNotice = computed<string>(() => {
   const base = 'The provider has deprecated this model, so it can stop '
     + 'responding at any time and can no longer be selected. Pick a '
     + 'supported model instead.'
-  const { retiredAt } = props.model
+  const { retiredAt, replacedBy } = props.model
+
+  if (replacedBy) {
+    const { modelName } = getModel(replacedBy)
+
+    return `${base} The provider now answers it with ${modelName}.`
+  }
 
   if (!retiredAt) {
     return base

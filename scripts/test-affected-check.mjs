@@ -1055,6 +1055,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/providers/helper-models.spec.ts',
     'tests/unit/providers/reasoning-control-state.spec.ts',
     'tests/unit/scripts/audit-curated-models.spec.ts',
+    'tests/unit/scripts/models-snapshot.spec.ts',
     'tests/unit/scripts/detect-model-successors.spec.ts',
     'tests/unit/scripts/propose-model-successors-rehearsal.spec.ts',
     'tests/unit/utils/model.spec.ts',
@@ -3455,7 +3456,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(providers\/(index|merge|google|openai|anthropic|xai|deepseek|moonshotai|qwen)\.ts|providers\/data\/models-dev-snapshot\.json|tests\/unit\/providers\/(anthropic|xai|deepseek|moonshotai|qwen)\.spec\.ts|scripts\/(fetch-models-metadata|audit-curated-models|detect-model-successors|propose-model-successors|models-dev-catalog)\.mjs|shared\/types\/providers\.d\.ts)$/,
+        /^(providers\/(index|merge|google|openai|anthropic|xai|deepseek|moonshotai|qwen)\.ts|providers\/data\/models-dev-snapshot\.json|tests\/unit\/providers\/(anthropic|xai|deepseek|moonshotai|qwen)\.spec\.ts|scripts\/(fetch-models-metadata|models-snapshot|audit-curated-models|detect-model-successors|propose-model-successors|models-dev-catalog)\.mjs|shared\/types\/providers\.d\.ts)$/,
       tests: modelCatalogTests,
     },
     {
@@ -3886,6 +3887,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/composables/legal-notice-banner.spec.ts',
         'tests/unit/plugins/legal-notice-legacy-cleanup.client.spec.ts',
         'tests/unit/layouts/chat.spec.ts',
+        'tests/unit/components/ui/Messages.spec.ts',
       ],
     },
     {
@@ -3907,12 +3909,24 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^(scripts\/drift-watchdog-decision\.mjs|\.github\/workflows\/models-drift-watchdog\.yml|tests\/unit\/scripts\/drift-watchdog-decision\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/drift-watchdog-decision.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/(fetch-models-metadata|models-snapshot)\.mjs|tests\/unit\/scripts\/models-snapshot\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/models-snapshot.spec.ts'],
+    },
+    {
       pattern: /^(providers\/(google|openai|anthropic|xai|deepseek|moonshotai|qwen)\.ts|providers\/data\/reviewed-uncurated-models\.json|scripts\/(fetch-models-metadata|audit-curated-models)\.mjs|\.github\/workflows\/models-drift-check\.yml|tests\/unit\/scripts\/reviewed-uncurated-models\.spec\.ts)$/,
       tests: ['tests/unit/scripts/reviewed-uncurated-models.spec.ts'],
     },
     {
       pattern: /^(scripts\/test-affected-check\.mjs|tests\/unit\/scripts\/test-affected-check\.spec\.ts)$/,
       tests: ['tests/unit/scripts/test-affected-check.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/ci\/eager-server-code-budget\.mjs|tests\/unit\/scripts\/eager-server-code-budget\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/eager-server-code-budget.spec.ts'],
     },
     {
       pattern: /^(scripts\/mcp-version-guard\.mjs|config\/mcp-surface\.json|server\.json|config\/mcp-server\.ts)$/,
@@ -3939,6 +3953,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(scripts\/indexnow-submit\.mjs|server\/routes\/indexnow-key\.txt\.ts)$/,
       tests: ['tests/unit/scripts/indexnow-submit.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/(voice-models-drift|check-voice-models)\.mjs|providers\/(google|openai|xai|deepseek|qwen)\.ts|providers\/data\/reviewed-uncurated-voice-models\.json|shared\/utils\/voice-input-(gateway-models|price)\.ts|shared\/types\/voice-input\.d\.ts|\.github\/workflows\/voice-models-drift-check\.yml|tests\/unit\/scripts\/voice-models-drift\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/voice-models-drift.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/(linear-alert|linear-request)\.mjs|\.github\/workflows\/(voice-models-drift-check|models-drift-check|models-drift-watchdog)\.yml|tests\/unit\/scripts\/linear-alert\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/linear-alert.spec.ts'],
     },
     {
       pattern: /^scripts\/(linear-request|linear-docs-sync|linear-docs-split)\.mjs$/,
@@ -4040,6 +4062,13 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^server\/plugins\/ssr-html-no-store\.ts$/,
       tests: ['tests/integration/server/ssr-html-no-store-plugin.spec.ts'],
+    },
+    {
+      pattern:
+        /^server\/(entry\/cloudflare-module|utils\/http\/asset-error-cache-control|types\/nitro-preset-entry\.d)\.ts$/,
+      tests: [
+        'tests/unit/server/utils/http/asset-error-cache-control.spec.ts',
+      ],
     },
     {
       pattern: /^app\/plugins\/01\.build-freshness\.client\.ts$/,

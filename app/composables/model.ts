@@ -1,4 +1,19 @@
 import type { ModelSelection } from '#shared/types/model-selection.d'
+import type { Model } from '#shared/types/providers.d'
+
+function getReplacementModelId(model: Model | null): string | null {
+  if (!model?.replacedBy) {
+    return null
+  }
+
+  const { model: replacement } = getModel(model.replacedBy)
+
+  if (!replacement || replacement.status === 'deprecated') {
+    return null
+  }
+
+  return replacement.id
+}
 
 export function useUserModel() {
   const { defaultModel } = useRuntimeConfig().public
@@ -17,7 +32,10 @@ export function useUserModel() {
         const { model } = getModel(parsed.modelId)
 
         if (!model || model.status === 'deprecated') {
-          return { source: 'provider', modelId: defaultModel as string }
+          return {
+            source: 'provider',
+            modelId: getReplacementModelId(model) ?? defaultModel as string,
+          }
         }
       }
 

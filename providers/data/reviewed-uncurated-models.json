@@ -2,8 +2,8 @@
   "description": "models.dev ids a human reviewed and chose not to curate, by Besidka provider id, each with a short reason. The weekly drift check reports every uncurated id that is not listed here, in a tracking issue and in the refresh PR. See docs/models-data-fetching.md, \"New upstream models every week\".",
   "providers": {
     "anthropic": {
-      "claude-fable-5": "Premium tier the owner declined on 2026-10-06",
-      "claude-fable-5-1": "Premium tier the owner declined on 2026-10-06",
+      "claude-fable-5": "Premium tier superseded by the curated Claude Fable 5.2",
+      "claude-fable-5-1": "Premium tier superseded by the curated Claude Fable 5.2",
       "claude-opus-4-5-20251101": "Dated snapshot id",
       "claude-haiku-4-5-20251001": "Dated snapshot id"
     },
@@ -33,7 +33,7 @@
       "gpt-6.1-sol-healthcare": "Healthcare variant",
       "gpt-6-astra-healthcare": "Healthcare variant",
       "gpt-6.2-astra": "Premium tier, superseded by GPT-6.3 Astra",
-      "gpt-6-astra": "Premium tier the owner declined on 2026-10-06 (DECLINED_IDS)",
+      "gpt-6-astra": "Premium tier superseded by the curated GPT-6.3 Astra (DECLINED_IDS)",
       "gpt-daybreak-blue-latest": "Moving -latest alias of a cybersecurity model",
       "gpt-daybreak-red-latest": "Moving -latest alias of a cybersecurity model",
       "gpt-5.6": "Alias of the curated gpt-5.6-sol (DECLINED_IDS)",
@@ -61,6 +61,8 @@
     },
     "qwen": {
       "glm-5.4": "Third-party model hosted by Alibaba Cloud",
+      "glm-5.2-fast-preview": "Third-party model hosted by Alibaba Cloud",
+      "deepseek-v4.1-flash-1214": "Third-party model hosted by Alibaba Cloud",
       "kimi-k3.1-pro": "Third-party model hosted by Alibaba Cloud",
       "kimi-k3.1-pro-prime": "Third-party model hosted by Alibaba Cloud",
       "mindlab/macaron-v1.1-venti": "Third-party model hosted by Alibaba Cloud",

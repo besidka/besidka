@@ -4,6 +4,7 @@ import snapshot from '../../../providers/data/models-dev-snapshot.json'
 
 const expectedModelIds = [
   'kimi-k2.6',
+  'kimi-k3.1-pro',
   'kimi-k3',
   'kimi-k2.7-code',
   'kimi-k2.7-code-highspeed',
@@ -59,7 +60,7 @@ describe('curated moonshotai provider', () => {
       .filter(model => model.forProjectMemory)
       .map(model => model.id)
 
-    expect(projectMemoryIds).toEqual(['kimi-k3'])
+    expect(projectMemoryIds).toEqual(['kimi-k3.1-pro'])
   })
 
   it('exposes the web_search tool for every curated model', () => {
@@ -92,6 +93,20 @@ describe('curated moonshotai provider', () => {
       cannotDisable: true,
     })
     expect(k3?.reasoningAlwaysOn).toBeUndefined()
+  })
+
+  it('curates kimi-k3.1-pro like kimi-k3: low/high effort levels that '
+    + 'cannot be disabled', () => {
+    const k31Pro = moonshotai.models.find((model) => {
+      return model.id === 'kimi-k3.1-pro'
+    })
+
+    expect(k31Pro?.reasoning).toEqual({
+      mode: 'levels',
+      levels: ['low', 'high'],
+      cannotDisable: true,
+    })
+    expect(k31Pro?.reasoningAlwaysOn).toBeUndefined()
   })
 
   it('curates kimi-k2.7-code as always-on reasoning without a toggle', () => {

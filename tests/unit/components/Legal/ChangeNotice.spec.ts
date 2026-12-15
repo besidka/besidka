@@ -80,6 +80,7 @@ describe('Legal change notice', () => {
     setNow('2026-11-05T12:00:00Z')
     clearNuxtState('legal-notice:dismissed-session')
     clearNuxtState('legal-notice:is-visible')
+    clearNuxtState('legal-notice:height')
     dismissLegalNotice.mockReset()
     fetchMock.mockReset()
     isSettingsLoaded.value = true
@@ -155,6 +156,17 @@ describe('Legal change notice', () => {
 
     expect(dismissLegalNotice).toHaveBeenCalledWith(NOTICE_ID)
     expect(wrapper.find(BANNER).exists()).toBe(false)
+  })
+
+  it('clears its height for the toasts once dismissed', async () => {
+    const height = useState<number>('legal-notice:height')
+    const wrapper = await mountNotice()
+
+    height.value = 56
+    await wrapper.find(DISMISS).trigger('click')
+    await flushPromises()
+
+    expect(height.value).toBe(0)
   })
 
   it('stays hidden when the account dismissed the notice earlier',

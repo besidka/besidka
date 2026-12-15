@@ -177,6 +177,26 @@ const removeMcpToolkitOAuthStubs = defineNuxtModule({
   },
 })
 
+// Modules register their routes with `addServerHandler()`, which Nitro imports
+// statically by default, so each route and everything it imports ran in the
+// Worker's global scope at startup (BES-633). Middleware is left eager; a
+// lazy route loads on its first request. See
+// docs/worker-startup.md, section 7.
+const lazyLoadModuleServerHandlers = defineNuxtModule({
+  meta: { name: 'lazy-load-module-server-handlers' },
+  setup(_options, nuxt) {
+    nuxt.hook('nitro:build:before', (nitro) => {
+      for (const handler of nitro.options.handlers) {
+        if (handler.middleware || handler.lazy) {
+          continue
+        }
+
+        handler.lazy = true
+      }
+    })
+  },
+})
+
 const guardMdcSlotTransformForVapor = defineNuxtModule({
   meta: { name: 'guard-mdc-slot-transform-for-vapor' },
   setup(_options, nuxt) {
@@ -318,6 +338,7 @@ const modules = [
   '@nuxtjs/mcp-toolkit',
   forceStatelessMcpTransport,
   removeMcpToolkitOAuthStubs,
+  lazyLoadModuleServerHandlers,
   '@nuxtjs/robots',
   '@nuxtjs/sitemap',
   'nuxt-llms',
@@ -1000,6 +1021,35 @@ export default defineNuxtConfig({
       if (updatedAt) {
         content.updatedAt = updatedAt
       }
+    },
+    // Wraps the Workers entry so a failed static asset is never cached
+    // (BES-624, see server/utils/http/asset-error-cache-control.ts).
+    'nitro:init': (nitro) => {
+      if (nitro.options.dev) {
+        return
+      }
+
+      const isCloudflareModulePreset = /^cloudflare[-_]module$/
+        .test(String(nitro.options.preset))
+
+      if (
+        !/[/\\]cloudflare-module(?:\.mjs)?$/.test(nitro.options.entry)
+      ) {
+        if (isCloudflareModulePreset) {
+          throw new Error(
+            'BES-624: the Cloudflare module preset entry moved, so missing'
+            + ' build assets would be cached for a year again. Update the'
+            + ` entry match in nuxt.config.ts (entry: ${nitro.options.entry}).`,
+          )
+        }
+
+        return
+      }
+
+      nitro.options.alias['#nitro-preset-entry'] = nitro.options.entry
+      nitro.options.entry = fileURLToPath(
+        new URL('./server/entry/cloudflare-module.ts', import.meta.url),
+      )
     },
     'nitro:build:before': (nitro) => {
       nitro.hooks.hook('prerender:routes', (routes) => {

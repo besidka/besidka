@@ -27,7 +27,7 @@ describe('curated deepseek provider', () => {
 
     expect(flash?.name).toBe('DeepSeek V4.1 Flash')
     expect(flash?.description).not.toMatch(/\d{4}|update/i)
-    expect(flash?.releaseDate).toBe('2026-09-10')
+    expect(flash?.releaseDate).toBeUndefined()
   })
 
   it('shows the 1214 checkpoint as the latest update', () => {
@@ -39,6 +39,8 @@ describe('curated deepseek provider', () => {
         return model.id === 'deepseek-flash'
       })
 
+    expect(flash?.releaseDate)
+      .toBe(snapshot['deepseek-flash'].firstReleaseDate)
     expect(flash?.updatedOn).toBe(snapshot['deepseek-flash'].releaseDate)
   })
 

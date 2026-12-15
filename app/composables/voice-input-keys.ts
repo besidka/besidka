@@ -12,9 +12,9 @@ import { getProviders } from '#shared/utils/providers'
  * Google, xAI, DeepSeek, Qwen) and gateways (Cloudflare AI Gateway,
  * OpenRouter, Vercel AI Gateway). Unlike `hasKeyForProvider` this fails
  * closed: until the key summary loads no route counts, so the mic, the Voice
- * chip and the model rows never appear on a guess. "Automatic" walks direct
- * keys only and is a real choice only with two or more of them; a gateway
- * model is used only when the user picked it. See `docs/chats/voice-input.md`.
+ * chip and the model rows never appear on a guess. With one direct key and
+ * nothing saved that provider's model is used; otherwise the user picks a
+ * model (BES-629: no "Automatic"). See `docs/chats/voice-input.md`.
  */
 export function useVoiceInputKeys() {
   const { savedKeyProviderIds } = useUserKeys()
@@ -50,10 +50,6 @@ export function useVoiceInputKeys() {
     return keyedProviders.value.length > 0
   })
 
-  const canChooseAutomatic = computed<boolean>(() => {
-    return keyedProviders.value.length > 1
-  })
-
   function isRouteKeyed(route: string): boolean {
     return keyedRoutes.value.some((keyed) => {
       return keyed === route
@@ -72,19 +68,8 @@ export function useVoiceInputKeys() {
     )
   })
 
-  /**
-   * The row the picker marks as chosen: `null` is "Automatic" while it is a
-   * real choice and nothing else is saved.
-   */
+  /** The row the picker marks as chosen: `null` while no model can be used. */
   const selectedModelId = computed<string | null>(() => {
-    if (!hasVoiceKey.value) {
-      return null
-    }
-
-    if (canChooseAutomatic.value && !voiceInput.value.model) {
-      return null
-    }
-
     return resolvedEntry.value?.id ?? null
   })
 
@@ -94,7 +79,6 @@ export function useVoiceInputKeys() {
     keyedProviders,
     hasVoiceKey,
     hasDirectVoiceKey,
-    canChooseAutomatic,
     isRouteKeyed,
     resolvedEntry,
     selectedModelId,

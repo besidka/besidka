@@ -104,3 +104,99 @@ export function recoverFromChunkLoadError(input: {
 
   return 'reloaded'
 }
+
+const BUILD_ASSET_FILE = /\.(?:m?js|css)$/
+const MAX_BUILD_ASSET_REFRESHES = 20
+const BUILD_ASSET_REFRESH_TIMEOUT_MS = 5_000
+
+export interface BuildAssetTiming {
+  name: string
+  decodedBodySize: number
+  responseStatus?: number
+}
+
+/**
+ * The build assets this page loaded that came back broken: an HTTP error
+ * (where the browser reports `responseStatus`) or an empty body. A missing
+ * `/_nuxt/` file is an empty `404`, and before BES-624 it was cached for a
+ * year, so a chunk that failed once during a deploy failed on every launch.
+ * Safari reports no status, so the empty body is the sign there.
+ */
+export function findBrokenBuildAssets(
+  entries: readonly BuildAssetTiming[],
+  buildAssetsPath: string,
+  origin: string,
+): string[] {
+  const urls = new Set<string>()
+
+  for (const entry of entries) {
+    let url: URL
+
+    try {
+      url = new URL(entry.name)
+    } catch {
+      continue
+    }
+
+    if (
+      url.origin !== origin
+      || !url.pathname.startsWith(buildAssetsPath)
+      || !BUILD_ASSET_FILE.test(url.pathname)
+    ) {
+      continue
+    }
+
+    const hasErrorStatus = typeof entry.responseStatus === 'number'
+      && entry.responseStatus >= 400
+
+    if (!hasErrorStatus && entry.decodedBodySize > 0) {
+      continue
+    }
+
+    urls.add(url.href)
+  }
+
+  return [...urls].slice(0, MAX_BUILD_ASSET_REFRESHES)
+}
+
+const ERROR_MESSAGE_URL = /https?:\/\/[^\s'"<>()]+/g
+
+/**
+ * The URLs named in a chunk error message, such as Chromium's "Failed to
+ * fetch dynamically imported module: <url>". They cover a chunk whose
+ * resource timing entry is gone because the buffer filled up in a long
+ * session. Safari names no URL, so this returns nothing there.
+ */
+export function findUrlsInErrorMessage(error: unknown): string[] {
+  const message = typeof error === 'string'
+    ? error
+    : (error as { message?: unknown } | null | undefined)?.message
+
+  if (typeof message !== 'string') {
+    return []
+  }
+
+  return message.match(ERROR_MESSAGE_URL) ?? []
+}
+
+/**
+ * Fetches each URL past the HTTP cache (`cache: 'reload'`), which replaces
+ * a cached broken response with the current file, so the next page load
+ * gets the chunk instead of the cached error. Never throws.
+ */
+export async function refreshBuildAssets(
+  urls: readonly string[],
+  fetcher: typeof fetch = fetch,
+): Promise<void> {
+  if (!urls.length) {
+    return
+  }
+
+  await Promise.allSettled(urls.map(async (url) => {
+    return fetcher(url, {
+      cache: 'reload',
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(BUILD_ASSET_REFRESH_TIMEOUT_MS),
+    })
+  }))
+}

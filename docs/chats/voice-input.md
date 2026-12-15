@@ -45,13 +45,25 @@ route counts.
   chip in the model picker and no Voice input section in Quick settings.
   Send stays as it was. Preferences keeps the card, with the model select
   disabled and a link to API Keys.
-- One direct key: "Automatic" is hidden, because there is nothing to
-  choose. That provider's model shows as chosen, and dictation uses it even
-  when the saved model belongs to another provider.
-- Two or more direct keys: "Automatic" is offered (OpenAI, Google, xAI,
-  DeepSeek, Qwen, in that order).
-- Gateway keys only: the mic shows, and the first tap asks to choose a voice
-  model under the gateway.
+- One direct key and nothing saved: that provider's default model shows as
+  chosen and dictation uses it, because there is nothing to choose. Gateway
+  keys next to it change nothing: a gateway model is used only when picked.
+- Two or more direct keys and nothing saved: the mic shows, and the first
+  tap asks to choose a voice model ("Choose a voice model first."). The
+  Preferences select shows "Choose a model", and the picker's Voice banner
+  says "Voice input · choose a model" ("Choose a model" below `sm`, and
+  "Choose a model" under a gateway). With nothing chosen no row is
+  highlighted, so none looks picked.
+- Gateway keys only: the first tap asks to choose a voice model under the
+  gateway.
+- A saved model whose key is gone: dictation does not switch to another
+  provider. The first tap says the model needs that key, with "Add the key"
+  and "Choose a model"; Preferences says the same in the warning color. A
+  retired saved model says it was retired.
+- "Choose a model" on the notice opens the model picker in its Voice filter
+  (`chat-input:open-model-picker` with `{ voice: true }`), on the direct
+  providers, or on the first keyed gateway when there is no direct voice
+  key.
 - A model whose provider has no key cannot be chosen: its picker row is
   disabled with "Key required", and its Preferences option is disabled with
   "(key required)".
@@ -134,11 +146,16 @@ A voice model lives on a route: a direct provider (`openai`, `google`,
 `{ model, provider: route }`, and `normalizeMessageVoiceInput` looks the pair
 up, so the same model id on two routes never mixes.
 
-- **Automatic** walks only direct keys: OpenAI, Google, xAI, DeepSeek, Qwen.
-  It never picks a gateway (project rule 9). A gateway model is used only
-  when the user saved it and the gateway key exists; otherwise Automatic
-  takes over. A user with only a gateway key and no saved model sees the
-  "Choose a model" notice.
+- **No "Automatic"** (owner decision, BES-629, 2026-12-15). It used to walk
+  a fixed order of direct providers (OpenAI, Google, xAI, DeepSeek, Qwen)
+  with no regard to price or the dictation language (it picked DeepSeek,
+  which drops the language hint and has no Ukrainian, over Qwen), and chat
+  models have no automatic choice either. `resolveVoiceInputModel` now
+  returns the saved model while it is active and keyed, the only direct
+  provider's default when nothing is saved, and `null` otherwise. A gateway
+  model is used only when the user saved it (project rule 9). The server
+  answers 422 `voice-input-no-model` when a key exists but no model can be
+  used, and 422 `voice-input-no-key` when no voice key exists.
 - **Gateway catalogs are curated**, not fetched: no catalog states languages,
   and OpenRouter's price units vary. Stream-only models, models a gateway has
   scheduled to shut down, `:free`/`:batch` variants and $0 listings are left
@@ -162,6 +179,92 @@ up, so the same model id on two routes never mixes.
 - **Language icon** in the picker: no icon for one language, yellow for 2 to
   14, green for 15 or more (owner, 2026-12-14), gray for a model whose
   provider publishes no list (`VOICE_INPUT_LANGUAGE_TIER_MIN`).
+
+## Keeping the voice catalog current (BES-616)
+
+The voice catalog stays hand curated: no source states the languages a
+model knows, and models.dev has almost no speech-to-text models, so the
+chat model drift check (`docs/models-data-fetching.md`) never sees them.
+Instead `.github/workflows/voice-models-drift-check.yml` runs on Monday
+and Thursday (06:37 UTC) and on `workflow_dispatch`. It is read only and
+opens no pull request. On a pull request that touches the catalog or the
+scripts it only runs `--imports-only`: it loads the curated `.ts` files
+under plain Node, fetches nothing and uses no secret, so a change the cron
+could not load fails there instead of on the next scheduled run.
+
+`scripts/check-voice-models.mjs` (pure logic in
+`scripts/voice-models-drift.mjs`) reads four sources without any user key:
+
+| Source | What it gives |
+|--------|---------------|
+| OpenRouter `GET /api/v1/models?output_modalities=transcription` | ids, prices, `expiration_date` |
+| Vercel AI Gateway `GET https://ai-gateway.vercel.sh/v1/models` (`type: transcription`) | ids, prices |
+| Cloudflare Workers AI model search, task "Automatic Speech Recognition", deprecated models included (`CLOUDFLARE_AI_READ_TOKEN` when set, else CI's `CLOUDFLARE_API_TOKEN`) | `@cf` ids, per audio minute prices |
+| models.dev | speech-to-text ids under the direct providers' keys |
+
+It reports:
+
+- **New models nobody has reviewed**: listed by a source, not curated, and
+  not in `providers/data/reviewed-uncurated-voice-models.json`.
+- **Curated models a source no longer lists** (Cloudflare partner models
+  such as `xai/grok-stt` have no catalog and are not checked).
+- **Price changes** over 1%. OpenRouter's `pricing.prompt` is per audio
+  token when the model also bills output tokens, per hour at a cent or
+  more (Microsoft), and per second otherwise.
+- **Retire dates** a source publishes that the curated entry lacks as
+  `retiredAt`.
+- **Direct provider gaps** (BES-611): a gateway id whose prefix is a direct
+  provider (`openai/`, `google/`, `x-ai/`, `spacexai/`, `qwen/`,
+  `deepseek/`) that the direct provider does not curate.
+- **Price checks older than 90 days** (`priceCheckedAt`), only for the
+  models no source prices: every direct provider model (no keyless price
+  API) and the Cloudflare partner models (`xai/grok-stt`,
+  `elevenlabs/scribe-v3`, `assemblyai/universal-3.5-pro`), plus any model
+  a source lists without a price (Cloudflare gives `@cf/openai/whisper`
+  none). A gateway model whose price a source compares on every run is
+  never reported for its age.
+
+A model a source still lists after its retire date (Cloudflare's search
+includes deprecated models) is never reported as new.
+
+Anything found opens or updates one Linear issue in team BES, "Voice
+models to review", through `scripts/linear-alert.mjs` (secret
+`LINEAR_API_KEY`): in Todo, assigned to the key's owner, priority High,
+updated only when the report changes, and moved to Done by the first clean
+run. The key is Serhii's own, and Linear never notifies anyone about their
+own actions, so the script also sets an issue reminder five minutes ahead
+on every create and update: that reminder is what reaches his Inbox.
+Linear's GitHub sync mirrors the alerts to public GitHub issues, so a
+report holds model ids, escaped names and prices only.
+
+Each source gets three tries (a 429, a 5xx, a timeout or a network error
+waits 5 s, then 20 s, or the `Retry-After`). A source that still fails
+leaves the review alert as it is, because a report without it would close
+or rewrite the alert, and the job summary lists it. Only a source that
+fails two runs in a row raises "Voice models drift check failed" (Urgent);
+the count per source lives in the Actions cache (`voice-drift-state-*`,
+expiry only resets it). A run that breaks (a script error, Linear down)
+raises the same alert at once. The next run where every source answers
+closes it. While a source keeps failing, the review alert stays as it was
+until the source answers again: the failure alert is the signal then. The
+count resets when its cache entry expires (7 days unused, for example when
+GitHub skips several scheduled runs), which can close and reopen the
+failure alert once.
+
+The daily watchdog (`.github/workflows/models-drift-watchdog.yml`)
+re-dispatches this workflow after 120 hours without a run and raises an
+Urgent Linear alert, "voice-models-drift-check.yml has had no successful run
+for 8 days", after 8 days without a successful scheduled or manual run.
+
+To clear an item, curate it (`transcriptionModels` in `providers/*.ts` or
+`shared/utils/voice-input-gateway-models.ts`, with languages, price,
+`priceSource` and `priceCheckedAt` from the provider page), or add its id
+with a reason to the JSON list under its source (`openrouter`, `vercel`,
+`cloudflare`, or `direct` as `<provider>/<id>`). Run the check locally with
+`node scripts/check-voice-models.mjs` (Node 22.18 or newer, which strips
+types without a flag). In the cloud environment Node's `fetch` needs
+`NODE_USE_ENV_PROXY=1` and `NODE_EXTRA_CA_CERTS` set to the proxy's CA
+bundle.
 
 ## Voice transfer consent (DeepSeek and Qwen)
 
@@ -245,9 +348,9 @@ missing from its total.
 
 ## Settings
 
-`user_settings.voice_input` (JSON): `model` (null is Automatic: OpenAI
-first, then Google), `language` (null is auto-detect), `holdSpace` (null is
-on) and `noticeAckProviders`, the providers whose first-use notice the user
+`user_settings.voice_input` (JSON): `model` (null is no choice: the only
+direct voice key decides, otherwise the user is asked to pick), `language`
+(null is auto-detect), `holdSpace` (null is on) and `noticeAckProviders`, the providers whose first-use notice the user
 confirmed. The same settings show in the picker's Voice filter (see
 `docs/chats/model-picker.md`, "Voice filter"), Quick settings
 and Preferences, and over MCP in `get_settings` and `update_settings`

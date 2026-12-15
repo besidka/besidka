@@ -1,12 +1,14 @@
 <template>
   <div class="flex px-4 pb-2">
     <div
-      class="flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-box border border-base-300 bg-base-100 px-3 py-1.5 text-sm shadow-sm"
+      class="flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap rounded-box border border-base-300 bg-base-100 px-3 py-1.5 text-sm shadow-sm"
       role="status"
       data-testid="voice-input-notice"
       :data-kind="notice.kind"
     >
-      <span class="flex min-w-0 flex-1 basis-48 items-start gap-2">
+      <span
+        class="flex min-w-0 flex-1 basis-48 items-start gap-2 sm:basis-auto"
+      >
         <Icon
           :name="iconName"
           class="mt-0.5 size-4 shrink-0 text-base-content/70"
@@ -56,13 +58,22 @@
           Add a key
         </NuxtLink>
         <NuxtLink
+          v-if="notice.kind === 'choose-model' && notice.missingKeyRoute"
+          :to="`/profile/keys?provider=${notice.missingKeyRoute}`"
+          class="btn btn-xs btn-soft min-h-8 hitslop"
+          data-testid="voice-input-notice-add-missing-key"
+        >
+          Add the key
+        </NuxtLink>
+        <button
           v-if="notice.kind === 'choose-model'"
-          to="/profile/preferences#voice-input"
+          type="button"
           class="btn btn-xs btn-primary min-h-8 hitslop"
           data-testid="voice-input-notice-choose-model"
+          @click="emit('chooseModel')"
         >
           Choose a model
-        </NuxtLink>
+        </button>
         <NuxtLink
           v-if="notice.kind === 'key-problem'"
           :to="`/profile/keys?provider=${notice.provider}`"
@@ -86,11 +97,16 @@
 
 <script setup lang="ts">
 import type {
+  VoiceInputChooseModelReason,
   VoiceInputNotice,
   VoiceInputStopReason,
 } from '~/composables/voice-input'
 import { isIosInstalledApp } from '~/composables/ios-in-app-browser'
-import { isVoiceInputGatewayRoute } from '#shared/utils/voice-input'
+import {
+  getVoiceInputRouteLabel,
+  isVoiceInputGatewayRoute,
+} from '#shared/utils/voice-input'
+import type { VoiceInputRouteId } from '#shared/utils/voice-input'
 
 const props = defineProps<{
   notice: VoiceInputNotice
@@ -100,6 +116,7 @@ const emit = defineEmits<{
   start: []
   retry: []
   dismiss: []
+  chooseModel: []
 }>()
 
 const INTERRUPTED_TEXT: Record<VoiceInputStopReason, string> = {
@@ -130,6 +147,26 @@ const iconName = computed<string>(() => {
       return 'lucide:mic'
   }
 })
+
+function getChooseModelText(
+  reason: VoiceInputChooseModelReason,
+  modelName: string | undefined,
+  missingKeyRoute: VoiceInputRouteId | undefined,
+): string {
+  const name = modelName ?? 'Your voice model'
+
+  switch (reason) {
+    case 'gateway':
+      return 'Choose a voice model under your gateway first.'
+    case 'unavailable':
+      return missingKeyRoute
+        ? `${name} needs your ${getVoiceInputRouteLabel(missingKeyRoute)} `
+        + 'key. Add it, or choose another voice model.'
+        : `${name} was retired. Choose another voice model.`
+    default:
+      return 'Choose a voice model first.'
+  }
+}
 
 const text = computed<string>(() => {
   const notice = props.notice
@@ -166,7 +203,11 @@ const text = computed<string>(() => {
     case 'no-key':
       return 'Voice input needs an OpenAI, Google, xAI, DeepSeek or Qwen key.'
     case 'choose-model':
-      return 'Choose a voice model under your gateway first.'
+      return getChooseModelText(
+        notice.reason,
+        notice.modelName,
+        notice.missingKeyRoute,
+      )
     case 'in-app-browser':
       return 'Open this page in Safari to dictate.'
     default:

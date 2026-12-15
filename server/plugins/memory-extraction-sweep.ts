@@ -2,7 +2,7 @@ import { createRequestLogger } from 'evlog'
 import type { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
 import { memoryExtractionErrorSummary } from '~~/server/utils/memory/extract-error'
-import { sweepMemoryExtraction } from '~~/server/utils/memory/extract-sweep'
+import type { sweepMemoryExtraction } from '~~/server/utils/memory/extract-sweep'
 
 const MEMORY_EXTRACTION_SWEEP_CRON = '*/5 * * * *'
 
@@ -66,7 +66,6 @@ export async function runMemoryExtractionSweepJob(
   }
 
   const createLogger = input.createLogger || createRequestLogger
-  const runSweep = input.runSweep || sweepMemoryExtraction
   const logger = createLogger({
     method: 'CRON',
     path: '/internal/jobs/memory-extraction-sweep',
@@ -88,6 +87,7 @@ export async function runMemoryExtractionSweepJob(
   })
 
   try {
+    const runSweep = input.runSweep || await loadMemoryExtractionSweep()
     const result = await runSweep({
       batchSize: input.config.memoryExtractionSweepBatchSize,
       maxRuntimeMs: input.config.memoryExtractionSweepMaxRuntimeMs,
@@ -124,4 +124,12 @@ export async function runMemoryExtractionSweepJob(
   }
 
   await emitScheduledJobEvent(logger, status, input.shipWideEvent)
+}
+
+async function loadMemoryExtractionSweep(): Promise<
+  typeof sweepMemoryExtraction
+> {
+  const sweepModule = await import('~~/server/utils/memory/extract-sweep')
+
+  return sweepModule.sweepMemoryExtraction
 }

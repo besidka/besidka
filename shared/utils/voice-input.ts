@@ -40,10 +40,10 @@ export const VOICE_INPUT_MAX_SECONDS_PER_MESSAGE = 3_600
 export const VOICE_INPUT_MAX_REQUESTS_PER_MESSAGE = 600
 
 /**
- * Direct providers whose speech-to-text Besidka offers, in the order
- * "Automatic" tries them. DeepSeek and Qwen need a separate voice transfer
- * consent before their first recording (BES-608, owner decision D1 of
- * 2026-12-14). Anthropic and Moonshot AI have no speech-to-text.
+ * Direct providers whose speech-to-text Besidka offers. DeepSeek and Qwen
+ * need a separate voice transfer consent before their first recording
+ * (BES-608, owner decision D1 of 2026-12-14). Anthropic and Moonshot AI have
+ * no speech-to-text.
  */
 export const VOICE_INPUT_DIRECT_PROVIDER_IDS = [
   'openai',
@@ -59,8 +59,8 @@ export type VoiceInputDirectProviderId
 /**
  * Every route a phrase can take: a direct provider key, or a gateway the
  * user brought (BES-608). A gateway route is used only for a model the user
- * picked under that gateway; a direct key never goes through a gateway and
- * "Automatic" never picks a gateway (project rule 9).
+ * picked under that gateway, and a direct key never goes through a gateway
+ * (project rule 9).
  */
 export const VOICE_INPUT_ROUTE_IDS = [
   ...VOICE_INPUT_DIRECT_PROVIDER_IDS,
@@ -68,14 +68,6 @@ export const VOICE_INPUT_ROUTE_IDS = [
 ] as const
 
 export type VoiceInputRouteId = typeof VOICE_INPUT_ROUTE_IDS[number]
-
-export const VOICE_INPUT_AUTOMATIC_ORDER: VoiceInputDirectProviderId[] = [
-  'openai',
-  'google',
-  'xai',
-  'deepseek',
-  'qwen',
-]
 
 /** Joins a gateway id and its model id into one saved voice model id. */
 export const VOICE_INPUT_GATEWAY_SEPARATOR = ':'
@@ -272,11 +264,13 @@ export function findTranscriptionModelByRoute(
 }
 
 /**
- * The voice model a dictation uses. A saved model wins while it is active
- * and its route has a key; otherwise "Automatic" walks the fixed order of
- * direct providers (`VOICE_INPUT_AUTOMATIC_ORDER`) and takes that provider's
- * default model. Automatic never picks a gateway: a gateway model is used
- * only when the user saved it. The client (tooltip, picker) and the server (the
+ * The voice model a dictation uses (BES-629: no "Automatic"). A saved model
+ * is used while it is active and its route has a key. With nothing saved and
+ * exactly one direct provider keyed, that provider's default model is used,
+ * as there is nothing to choose. Otherwise the answer is `null` and the user
+ * picks a model: a saved model that lost its key or was retired is never
+ * swapped for another provider's, and a gateway model is used only when the
+ * user saved it. The client (tooltip, picker) and the server (the
  * transcription route) call the same function, so they never disagree.
  */
 export function resolveVoiceInputModel(
@@ -298,27 +292,28 @@ export function resolveVoiceInputModel(
     ) {
       return saved
     }
+
+    return null
   }
 
-  for (const providerId of VOICE_INPUT_AUTOMATIC_ORDER) {
-    if (!hasRouteKey(providerId)) {
-      continue
-    }
+  const keyedDirectProviders = VOICE_INPUT_DIRECT_PROVIDER_IDS.filter(
+    (providerId) => {
+      return hasRouteKey(providerId)
+    },
+  )
 
-    const providerEntries = entries.filter((entry) => {
-      return entry.route === providerId
-        && entry.model.status !== 'deprecated'
-    })
-    const preferred = providerEntries.find((entry) => {
-      return entry.model.default
-    }) ?? providerEntries[0]
-
-    if (preferred) {
-      return preferred
-    }
+  if (keyedDirectProviders.length !== 1) {
+    return null
   }
 
-  return null
+  const providerEntries = entries.filter((entry) => {
+    return entry.route === keyedDirectProviders[0]
+      && entry.model.status !== 'deprecated'
+  })
+
+  return providerEntries.find((entry) => {
+    return entry.model.default
+  }) ?? providerEntries[0] ?? null
 }
 
 /**

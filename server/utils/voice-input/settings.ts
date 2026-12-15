@@ -26,7 +26,7 @@ export async function readVoiceInputSettings(
 
 /**
  * Merges a partial voice input settings patch into the saved value. A model
- * id must exist in the voice catalog; `null` means Automatic.
+ * id must exist in the voice catalog; `null` clears the choice.
  */
 export async function buildVoiceInputSettingsUpdate(
   db: DbClient,

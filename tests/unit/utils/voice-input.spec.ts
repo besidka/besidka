@@ -258,35 +258,60 @@ describe('resolveVoiceInputModel', () => {
     expect(entry?.model.id).toBe('google-default')
   })
 
-  it('falls back to automatic when the saved model has no key', () => {
+  it('never swaps a saved model without a key for another provider', () => {
     const entry = resolveVoiceInputModel(
       providers,
       'google-default',
       providerId => providerId === 'openai',
     )
 
-    expect(entry?.model.id).toBe('openai-default')
+    expect(entry).toBeNull()
   })
 
-  it('falls back to automatic when the saved model is unknown', () => {
-    const entry = resolveVoiceInputModel(providers, 'unknown', hasAll)
-
-    expect(entry?.model.id).toBe('openai-default')
+  it('returns null for an unknown saved model', () => {
+    expect(resolveVoiceInputModel(providers, 'unknown', hasAll)).toBeNull()
   })
 
-  it('picks OpenAI first, then Google, in automatic mode', () => {
-    expect(resolveVoiceInputModel(providers, null, hasAll)?.provider)
-      .toBe('openai')
+  it('uses the only keyed direct provider when nothing is saved', () => {
     expect(resolveVoiceInputModel(
       providers,
       undefined,
       providerId => providerId === 'google',
-    )?.provider).toBe('google')
+    )?.model.id).toBe('google-default')
+  })
+
+  it('asks for a choice with several direct keys and nothing saved', () => {
+    expect(resolveVoiceInputModel(providers, null, hasAll)).toBeNull()
+    expect(resolveVoiceInputModel(
+      providers,
+      null,
+      providerId => providerId === 'openai' || providerId === 'google',
+    )).toBeNull()
+  })
+
+  it('uses the only direct key next to a gateway key', () => {
+    expect(resolveVoiceInputModel(
+      providers,
+      null,
+      route => route === 'google' || route === 'openrouter',
+    )?.model.id).toBe('google-default')
+  })
+
+  it('never picks a gateway when nothing is saved', () => {
+    expect(resolveVoiceInputModel(
+      providers,
+      null,
+      route => route === 'openrouter',
+    )).toBeNull()
   })
 
   it('takes the first model of a provider without a default', () => {
     const noDefault = createProviders([openaiOther], [])
-    const entry = resolveVoiceInputModel(noDefault, null, hasAll)
+    const entry = resolveVoiceInputModel(
+      noDefault,
+      null,
+      providerId => providerId === 'openai',
+    )
 
     expect(entry?.model.id).toBe('openai-other')
   })
@@ -300,7 +325,7 @@ describe('resolveVoiceInputModel', () => {
     )).toBeNull()
   })
 
-  it('skips a deprecated saved model', () => {
+  it('returns null for a deprecated saved model', () => {
     const deprecated = createProviders(
       [
         createModel({ id: 'old', status: 'deprecated' }),
@@ -309,18 +334,23 @@ describe('resolveVoiceInputModel', () => {
       [],
     )
 
-    expect(resolveVoiceInputModel(deprecated, 'old', hasAll)?.model.id)
-      .toBe('openai-default')
+    expect(resolveVoiceInputModel(deprecated, 'old', hasAll)).toBeNull()
   })
 
-  it('never picks a deprecated default in automatic mode', () => {
+  it('never picks a deprecated default for the only key', () => {
     const deprecatedDefault = createProviders(
-      [createModel({ id: 'old', default: true, status: 'deprecated' })],
+      [
+        createModel({ id: 'old', default: true, status: 'deprecated' }),
+        openaiOther,
+      ],
       [googleDefault],
     )
 
-    expect(resolveVoiceInputModel(deprecatedDefault, null, hasAll)?.model.id)
-      .toBe('google-default')
+    expect(resolveVoiceInputModel(
+      deprecatedDefault,
+      null,
+      providerId => providerId === 'openai',
+    )?.model.id).toBe('openai-other')
   })
 
   it('returns null when every model is deprecated', () => {

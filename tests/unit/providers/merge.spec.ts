@@ -218,6 +218,17 @@ describe('mergeModelMetadata', () => {
     expect(model.updatedOn).toBe('2026-12-14')
   })
 
+  it('shows a remembered first release date with the newest as update', () => {
+    const model = mergeModelMetadata(chatModel, {
+      ...snapshotEntry,
+      releaseDate: '2026-12-14',
+      firstReleaseDate: '2026-09-10',
+    })
+
+    expect(model.releaseDate).toBe('2026-09-10')
+    expect(model.updatedOn).toBe('2026-12-14')
+  })
+
   it('sets no update date unless the fetched month is newer', () => {
     const model = mergeModelMetadata(
       { ...chatModel, releaseDate: '2026-09-10' },
@@ -370,6 +381,39 @@ describe('mergeModelMetadata', () => {
     )
 
     expect(fullyCurated.retiredAt).toBe('2026-03-09')
+  })
+
+  it('passes curated replacedBy through both merge paths', () => {
+    const snapshotBacked = mergeModelMetadata(
+      {
+        ...chatModel,
+        status: 'deprecated',
+        replacedBy: 'gpt-5',
+      },
+      snapshotEntry,
+    )
+
+    expect(snapshotBacked.replacedBy).toBe('gpt-5')
+
+    const fullyCurated = mergeModelMetadata(
+      {
+        ...chatModel,
+        name: 'Replaced Legacy',
+        description: 'Curated after replacement',
+        contextLength: 200_000,
+        maxOutputTokens: 100_000,
+        status: 'deprecated',
+        replacedBy: 'gpt-5',
+        modalities: {
+          input: ['text'],
+          output: ['text'],
+        },
+        toolCall: false,
+      },
+      undefined,
+    )
+
+    expect(fullyCurated.replacedBy).toBe('gpt-5')
   })
 
   it('omits retiredAt when curated sets none', () => {
@@ -931,7 +975,9 @@ describe('merged catalog', () => {
         }
 
         expect(model.releaseDate).toBe(
-          curatedReleaseDates.get(model.id) ?? entry.releaseDate,
+          curatedReleaseDates.get(model.id)
+          ?? ('firstReleaseDate' in entry ? entry.firstReleaseDate : undefined)
+          ?? entry.releaseDate,
         )
         expect(model.releaseDate).toMatch(/^\d{4}-\d{2}(-\d{2})?$/)
       }

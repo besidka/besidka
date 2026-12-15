@@ -865,7 +865,7 @@ The text copy lives as long as its file, which is 30 days on the Free plan or wh
 
 ## Voice input
 
-You can speak a message instead of typing it, with your own key of **OpenAI, Google, xAI, DeepSeek or Qwen**, sent directly to that provider, or with a voice model you pick under your own **Vercel AI Gateway, OpenRouter or Cloudflare AI Gateway** account. Anthropic and Moonshot AI offer no speech to text. "Automatic" picks only a direct provider, never a gateway: a gateway is used only for a voice model you chose under it.
+You can speak a message instead of typing it, with your own key of **OpenAI, Google, xAI, DeepSeek or Qwen**, sent directly to that provider, or with a voice model you pick under your own **Vercel AI Gateway, OpenRouter or Cloudflare AI Gateway** account. Anthropic and Moonshot AI offer no speech to text. Your recording goes to the voice model you chose or, if you have only one direct key and chose none, to that provider. It never switches to another provider on its own, and a gateway is used only for a voice model you chose under it.
 
 ### What happens when you speak
 

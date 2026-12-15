@@ -10,8 +10,9 @@ name and models.dev's catalog key — see "models.dev catalog key" below.
 
 ## Curated models
 
-Qwen (51 models — 3 previously curated plus 43 new plus 2 hand-curated
-`EXEMPT_IDS` additions plus 3 Omni text-chat models added 2026-10-06): the
+Qwen (53 models — 3 previously curated plus 43 new plus 2 hand-curated
+`EXEMPT_IDS` additions plus 3 Omni text-chat models added 2026-10-06 plus
+2 Qwen4 models added 2026-12-15): the
 full list is in `providers/qwen.ts`, ordered by
 the same "first-listed is the default" convention as every other provider.
 Each new model's reasoning shape is derived mechanically from its
@@ -161,6 +162,29 @@ forward, not only DeepSeek/GLM (Zhipu) today.
 Server-side wiring lives in `server/utils/providers/qwen.ts`, matching the
 existing `use<Provider>()` contract described in
 [`general.md`](./general.md#server-side-wiring).
+
+**Qwen4 (added 2026-12-15, BES-621).** `qwen4-max` and `qwen4-35b-a3b`
+are curated right after `qwen3.7-plus`, which stays first. Both are
+`reasoning: { mode: 'toggle' }` and `tools: []`:
+
+- Alibaba's deep-thinking page lists both as "Hybrid thinking mode, thinking
+  mode enabled by default" and every Qwen4 example switches it with
+  `enable_thinking`. It documents `reasoning_effort` only for the Qwen3.8
+  Omni line. models.dev reports an effort list (`none`, `low`, `high`,
+  `xhigh`) and no toggle for both ids; this curation follows Alibaba's page,
+  not the mechanical rule above. Not live-verified: the preview test account
+  has no Qwen key.
+- The web search table marks Qwen4 "Not supported" for the `agent` strategy,
+  the only one this app sends on Chat Completions (search works only through
+  the Responses and Anthropic-compatible APIs).
+- Prices are pinned from the Singapore (International) rows of the model
+  pricing page: `qwen4-max` $1.50 / $4.50 (models.dev shows the Global
+  $1.413 / $4.24), `qwen4-35b-a3b` $0.06 / $0.36. Alibaba's context cache
+  page says Qwen4 does not follow the general 10% hit and 125% creation
+  ratios and gives the real numbers only in the Bailian console. Cache read
+  is pinned at 5% of input (`qwen4-max` $0.075, `qwen4-35b-a3b` $0.003),
+  the ratio models.dev and a capture of Alibaba's list price agree on;
+  cache write stays at 125% ($1.875 and $0.075), as in that capture.
 
 ## openai-compatible mechanism, not a dedicated SDK
 

@@ -1,0 +1,40 @@
+{
+  "$comment": "Speech-to-text ids that the voice catalog leaves out on purpose (BES-616). scripts/check-voice-models.mjs reports every other uncurated id. Keys are the ids as each source lists them; direct holds <provider>/<id> for models of a direct provider.",
+  "openrouter": {
+    "openai/whisper-1": "OpenAI shuts it down on 2027-02-26.",
+    "openai/gpt-4o-transcribe": "OpenAI shuts it down on 2027-02-26.",
+    "openai/gpt-4o-mini-transcribe": "OpenAI shuts it down on 2027-02-26.",
+    "microsoft/mai-transcribe-1.5": "OpenRouter retires it on 2026-12-22.",
+    "qwen/qwen-audio-3.1-asr-flash-filetrans": "Asynchronous file job, not a request and answer call."
+  },
+  "vercel": {
+    "openai/whisper-1": "OpenAI shuts it down on 2027-02-26.",
+    "openai/gpt-4o-transcribe": "OpenAI shuts it down on 2027-02-26.",
+    "openai/gpt-4o-mini-transcribe": "OpenAI shuts it down on 2027-02-26.",
+    "openai/gpt-live-transcribe": "Stream only (websocket).",
+    "openai/gpt-realtime-whisper": "Stream only (websocket).",
+    "google/gemini-transcribe-live-1": "Stream only (websocket).",
+    "google/gemini-3.5-transcribe-live": "Stream only (websocket).",
+    "fish-audio/transcribe-2-pro": "Listed at $0, a placeholder price, not a free model."
+  },
+  "cloudflare": {
+    "@cf/deepgram/flux": "Stream only (websocket)."
+  },
+  "direct": {
+    "openai/whisper-1": "OpenAI shuts it down on 2027-02-26.",
+    "openai/gpt-4o-transcribe": "OpenAI shuts it down on 2027-02-26.",
+    "openai/gpt-4o-mini-transcribe": "OpenAI shuts it down on 2027-02-26.",
+    "openai/gpt-live-transcribe": "Stream only (websocket).",
+    "openai/gpt-realtime-whisper": "Stream only (websocket).",
+    "openai/whisper-large-v3": "Open-weights model hosted by third parties; the OpenAI API does not serve it.",
+    "openai/whisper-large-v3-turbo": "Open-weights model hosted by third parties; the OpenAI API does not serve it.",
+    "google/gemini-transcribe-live-1": "Stream only (Live API websocket).",
+    "google/gemini-3.5-transcribe-live": "Stream only (Live API websocket).",
+    "google/chirp-3": "Google Cloud Speech-to-Text on Vertex AI, not the Gemini API key Besidka uses.",
+    "xai/grok-stt": "Gateway name of the direct model grok-voice-transcribe-2.0.",
+    "xai/grok-stt-2.0": "Gateway name of the direct model grok-voice-transcribe-2.0.",
+    "qwen/qwen-audio-3.1-asr-flash-filetrans": "Asynchronous file job, not a request and answer call.",
+    "qwen/qwen3-asr-1.7b": "Open-weights model hosted by third parties; DashScope serves qwen3-asr-flash instead.",
+    "qwen/qwen3-asr-0.6b": "Open-weights model hosted by third parties; DashScope serves qwen3-asr-flash instead."
+  }
+}

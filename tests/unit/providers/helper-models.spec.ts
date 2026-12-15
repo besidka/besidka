@@ -94,3 +94,31 @@ describe('helper models referenced by the curated catalog', () => {
     }
   })
 })
+
+describe('replacedBy references', () => {
+  it('point at a supported model of the same provider', () => {
+    const references = providers.flatMap((provider) => {
+      return provider.models
+        .filter(model => model.replacedBy)
+        .map((model) => {
+          return {
+            providerId: provider.id,
+            modelId: model.id,
+            status: model.status,
+            replacement: provider.models.find((candidate) => {
+              return candidate.id === model.replacedBy
+            }),
+          }
+        })
+    })
+
+    expect(references.length).toBeGreaterThan(0)
+
+    for (const reference of references) {
+      expect(reference.status, reference.modelId).toBe('deprecated')
+      expect(reference.replacement, reference.modelId).toBeDefined()
+      expect(reference.replacement?.status, reference.modelId)
+        .not.toBe('deprecated')
+    }
+  })
+})

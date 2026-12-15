@@ -6,7 +6,7 @@ patterns this file builds on.
 
 ## Curated models
 
-Moonshot AI (4 models): `kimi-k2.6` (default/first-listed), `kimi-k3`,
+Moonshot AI (5 models): `kimi-k2.6` (default/first-listed), `kimi-k3.1-pro`, `kimi-k3`,
 `kimi-k2.7-code`, `kimi-k2.7-code-highspeed`. The `moonshot-v1-*` classic
 line is deliberately not curated — Moonshot is sunsetting it. `kimi-k2.5`
 (originally the product owner's explicit pick) was removed after real users
@@ -60,6 +60,20 @@ gets `providerOptions.moonshotai.thinking` set directly and no top-level
 `reasoning` option. `kimi-k3` is the opposite: it is driven only by the
 top-level `reasoning` option and never receives `thinking`. The two
 `kimi-k2.7-code` variants send neither field.
+
+**`kimi-k3.1-pro` (added 2026-12-15, BES-621)** is curated second, after
+`kimi-k2.6` and before `kimi-k3`, with the same shape as `kimi-k3`:
+`reasoning: { mode: 'levels', levels: ['low', 'high'], cannotDisable: true }`
+and `tools: ['web_search']`. Its quickstart says it "always has thinking mode
+enabled" with `reasoning_effort` `low`/`high`/`max` (default `max`), and the
+installed `@ai-sdk/moonshotai` lists it with the same `effort` reasoning row
+as `kimi-k3`, so no wiring changes. Price $2 / $10 per 1M tokens (cache hit
+$0.20), cheaper than `kimi-k3` ($3 / $15), so it took over
+`forProjectMemory` and the Moonshot starter model from `kimi-k3`. Moonshot
+names it the migration target for the K2 series that retires at the end of
+December 2026. Its quickstart also says Formula web search "is being
+updated and is not recommended for production workflows in the near term";
+Besidka uses the same Formula tool for every Kimi model.
 
 ## Kimi K3 reasoning levels
 

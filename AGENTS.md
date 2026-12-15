@@ -327,7 +327,10 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   WAF probe rule, the transcription route and its check order, cost pending
   in the composer and stored on the sent message, the panel badge and menu
   row, the wide event without language and the separate id-free language
-  event, settings in `user_settings.voice_input`, and what is not built
+  event, settings in `user_settings.voice_input`, the twice-weekly voice
+  catalog check (BES-616: OpenRouter, Vercel, Cloudflare and models.dev
+  against the curated list, the reviewed-ids JSON, one Linear alert through
+  `scripts/linear-alert.mjs`), and what is not built
 - `docs/chats/context-panel.md` - The chat context panel: the contextual
   fifth pill slot (Chat button with an outputs badge on owned and shared chat
   pages, ⋯ More elsewhere), Pin sidebar and Cookie settings reached through
@@ -415,6 +418,13 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   generated pixels), modality-gated earlier user files, the newest-message
   file gap (PDFs to Grok/Kimi throw, DeepSeek drops silently), the missing
   omitted-context indicator, suspected edge cases, and the three child PRs
+- `docs/chunk-load-recovery.md` - Lazy chunk load recovery and the
+  BES-624 incident: Workers Static Assets apply `_headers` to a miss, so a
+  missing `/_nuxt/` file was a `404` cached for a year and a chunk that
+  missed during a deploy failed on every launch; the wrapped Workers entry
+  that answers such errors `no-store`, the client heal that refetches broken
+  assets with `cache: 'reload'`, toasts below the legal banner, and the check
+  after a change
 - `docs/pwa-safari-dock-app-launch.md` - Two macOS Safari Dock app launch
   bugs: WebKit not applying SW-`respondWith` stylesheet responses on a Web
   App process's first document load (fixed, push-only service worker), and
@@ -606,7 +616,7 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   metadata fetched from models.dev (`providers/data/*.snapshot.json`,
   `scripts/fetch-models-metadata.mjs`); the per-field merge policy; why a
   curated-id-driven join can't pull in junk/legacy/open-weights models;
-  the `EXEMPT_IDS` hard-fail behavior; DB-persisted cross-device favorites;
+  the `EXEMPT_IDS` soft-fail behavior (BES-623); DB-persisted cross-device favorites;
   owner action items and known trade-offs
 - `docs/postmortems/2026-11-21-postmortem-social-sign-in-redirect-uri.md` -
   Google and GitHub sign-in broken for a week (BES-489): Nuxt 4.6.4 reports
@@ -741,8 +751,12 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   merges; cache the settled value, never a promise), the 1 s limit and error
   10021 at deploy validation, how to measure (`wrangler check startup` is
   local, `Worker Startup Time` on deploy is authoritative, about 1.4 to 1.9
-  times the local number), the measured numbers, and the chunking, service
-  binding and `find_additional_modules` options left to the owner
+  times the local number), the measured numbers, the chunking, service
+  binding and `find_additional_modules` options left to the owner, and
+  BES-633 (section 7): module routes made lazy by
+  `lazyLoadModuleServerHandlers` in `nuxt.config.ts`, cron sweeps loaded with
+  `import()`, the eager chunk cut from 7.8 to 3.5 MiB, and the deterministic
+  eager-code budget `scripts/ci/eager-server-code-budget.mjs` in the PR build
 - `docs/stacked-prs.md` - When to group PRs and how: the umbrella pattern
   (children `--base` the parent branch, no CI on children, parent builds
   everything) versus native `gh stack` layers (only the top layer builds,

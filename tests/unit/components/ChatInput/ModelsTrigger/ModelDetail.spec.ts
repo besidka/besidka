@@ -119,6 +119,19 @@ describe('ChatInput/ModelsTrigger/ModelDetail', () => {
     )
   })
 
+  it('names the replacement model instead of a shutdown date', async () => {
+    const wrapper = await mountDetail(createModel({
+      status: 'deprecated',
+      replacedBy: 'gemini-4-carbon',
+    }))
+    const notice = wrapper.get('[data-testid="model-detail-deprecated-notice"]')
+
+    expect(notice.text()).toContain(
+      'The provider now answers it with Gemini 4 Carbon.',
+    )
+    expect(notice.text()).not.toContain('shut down')
+  })
+
   it('uses past tense once the shutdown date has passed', async () => {
     const wrapper = await mountDetail(createModel({
       status: 'deprecated',
