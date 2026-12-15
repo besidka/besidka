@@ -1,12 +1,12 @@
 <template>
   <div
     aria-hidden="true"
-    class="flex flex-col gap-0.5 [--action:calc(var(--size-field)*6)] max-xs:[--action:calc(var(--size-field)*7)]"
+    class="flex flex-col gap-0.5 [--action:calc(var(--size-field)*6)] pointer-coarse:[--action:calc(var(--size-field)*7)]"
   >
     <div
       v-for="index in count"
       :key="index"
-      class="shrink-0 flex items-center gap-1 pl-2 pr-1 py-1"
+      class="shrink-0 flex items-center gap-1 pl-2 pr-1 py-1 pointer-coarse:min-h-12"
     >
       <div
         class="grow min-w-0 flex flex-wrap xs:flex-nowrap items-center gap-x-2 gap-y-1 py-1"
@@ -31,7 +31,7 @@
           />
         </div>
       </div>
-      <div class="shrink-0 flex items-center gap-1 max-xs:flex-col">
+      <div class="shrink-0 flex items-center gap-5 pointer-coarse:gap-4">
         <div
           v-for="action in ACTION_COUNT"
           :key="action"

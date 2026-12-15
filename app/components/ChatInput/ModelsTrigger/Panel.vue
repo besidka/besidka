@@ -995,11 +995,6 @@ const emptyMessage = computed<string>(() => {
 })
 
 /**
- * Runs at the start of every open and on `@after-leave` — a reopen mid-fade
- * never fires `after-leave`. Leaves `gatewayHighlightedOptionId` alone; that
- * belongs to the gateway list's own `resetHighlight()`.
- */
-/**
  * Assigns a new empty list only when filters are set: a new array always
  * fires the filter watcher, which moves the highlight to the first model and
  * would undo the selected model's highlight (and its scroll) on every open.
@@ -1012,6 +1007,11 @@ function clearCapabilityFilters() {
   activeCapabilityFilters.value = []
 }
 
+/**
+ * Runs at the start of every open and on `@after-leave` — a reopen mid-fade
+ * never fires `after-leave`. Leaves `gatewayHighlightedOptionId` alone; that
+ * belongs to the gateway list's own `resetHighlight()`.
+ */
 function resetTransientState() {
   searchQuery.value = ''
   activeCategory.value = null

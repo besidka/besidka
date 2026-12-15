@@ -12,7 +12,8 @@ export const NEAR_VIEWPORT_ATTRIBUTE = 'data-near-viewport'
  *
  * Only runs on devices without hover, where the containment applies. Rows
  * added later (filters, a gateway catalog) are picked up through a mutation
- * observer, which re-observes the current rows.
+ * observer, which re-observes the current rows once per animation frame, so
+ * icons mounting or a keystroke in a long catalog cost one pass.
  */
 export function useNearViewportRows(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
@@ -49,12 +50,35 @@ export function useNearViewportRows(
       }
     }
 
-    const mutationObserver = new MutationObserver(observeRows)
+    let frame: number | null = null
+
+    function scheduleObserveRows() {
+      if (frame !== null) {
+        return
+      }
+
+      if (typeof requestAnimationFrame !== 'function') {
+        observeRows()
+
+        return
+      }
+
+      frame = requestAnimationFrame(() => {
+        frame = null
+        observeRows()
+      })
+    }
+
+    const mutationObserver = new MutationObserver(scheduleObserveRows)
 
     observeRows()
     mutationObserver.observe(root, { childList: true, subtree: true })
 
     onCleanup(() => {
+      if (frame !== null) {
+        cancelAnimationFrame(frame)
+      }
+
       mutationObserver.disconnect()
       intersectionObserver.disconnect()
     })

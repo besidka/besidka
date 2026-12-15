@@ -168,8 +168,9 @@ What keeps it fast now:
     results list (half a list height of margin above and below) and marks
     the rows inside that area with `data-near-viewport`; marked rows get
     `content-visibility: visible`. Only rows far out of view stay skipped.
-  - `contain-intrinsic-size` is the real row height (4.95rem for the two-line
-    phone rows, 2.3rem from the `xs` breakpoint), so the list height and
+  - `contain-intrinsic-size` is the real row height on touch screens
+    (3.75rem for the two-line phone rows, 3rem from the `xs` breakpoint,
+    where rows are `pointer-coarse:min-h-12`), so the list height and
     `scrollIntoView()` of the selected model are right before the far rows
     have rendered. `Panel.vue` also scrolls to the selected model once more
     in the next animation frame after it opens.
@@ -184,11 +185,14 @@ What keeps it fast now:
   Devices that can hover keep plain rows; they were fast anyway. A new row
   component in the picker should carry the class too, and a change to the
   row height must change `contain-intrinsic-size` in `main.css`.
-- **The favorite star has no `hitslop` of its own.** It sits `gap-1` from the
-  Info button, so a second 48x48 area would overlap the Info one, which
-  `docs/ui/touch-targets.md` forbids. Its row is the tap target for choosing
-  a model; give the star its own slop only together with more space between
-  the two buttons.
+- **Both row buttons have a 48x48 tap area.** Info and the favorite star
+  (`ModelItem.vue`, `GatewayModelItem.vue`) both carry `hitslop`, sit side by
+  side and are spaced so the two areas never overlap: `gap-5` between the
+  `btn-xs` buttons on devices with a mouse, and on touch screens
+  (`pointer-coarse`) 33.6 px buttons with `gap-4` and rows at least 48 px
+  tall, so the areas of neighboring rows do not overlap either. The star's
+  hint is a `v-tooltip`, because the daisyUI `tooltip` class uses the same
+  `::before` as `hitslop`.
 - **Fewer icon requests on the first open.** The picker's `lucide` icons
   (capability chips, rail, filter and legacy toggles) are in the
   `icon.clientBundle` list in `nuxt.config.ts`, so the list does not fetch
@@ -202,8 +206,9 @@ What keeps it fast now:
   skeleton rows (`ModelsTrigger/SkeletonRows.vue`) while it loads.
 - **The skeleton has the real sizes.** Its field, buttons and row actions
   use the same `--size-field` multiples as daisyUI's `input-sm`, `btn-sm`
-  and `btn-xs` (and `*7` for the row actions below `xs`), and its rows copy
-  the two-line layout of `ModelItem.vue` on phones, so nothing jumps when the
+  and `btn-xs` (and `*7` for the row actions on touch screens), and its
+  rows copy the layout of `ModelItem.vue` (two lines on phones, the action
+  gaps and `pointer-coarse:min-h-12`), so nothing jumps when the
   list replaces it. Change both when a row or the header changes.
 
 Result with the same settings, on a local production build: the sheet with

@@ -146,6 +146,25 @@ describe('useNearViewportRows', () => {
     row.className = 'models-picker-row'
     list.append(row)
 
+    const frames: FrameRequestCallback[] = []
+
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      frames.push(callback)
+
+      return frames.length
+    })
+
+    for (const callback of mutationCallbacks) {
+      callback()
+    }
+
+    expect(observers[0]?.observed.has(row)).toBe(false)
+    expect(frames).toHaveLength(1)
+
+    for (const callback of frames) {
+      callback(0)
+    }
+
     for (const callback of mutationCallbacks) {
       callback()
     }
