@@ -36,6 +36,12 @@ export interface CuratedModel {
   releaseDate?: string
   status?: 'deprecated' | 'beta' | 'alpha' | 'active'
   retiredAt?: string
+  /**
+   * Id of the curated model the provider now serves in place of this
+   * deprecated one. A saved selection moves to it, and the model detail
+   * names it instead of a shutdown date.
+   */
+  replacedBy?: string
   price: CuratedModelPrice
   /**
    * Per-million-token cost verified on the provider's own price page. It
@@ -344,6 +350,7 @@ function toFullyCuratedModel(curated: CuratedModel): Model {
       ? { status: curated.status }
       : {}),
     ...(curated.retiredAt ? { retiredAt: curated.retiredAt } : {}),
+    ...(curated.replacedBy ? { replacedBy: curated.replacedBy } : {}),
     price: mergedPrice(
       curated.price,
       curated.price.input ?? '',
@@ -400,6 +407,7 @@ export function mergeModelMetadata(
     ...resolveReleaseDate(curated, snapshot),
     ...resolveMergedStatus(curated, snapshot),
     ...(curated.retiredAt ? { retiredAt: curated.retiredAt } : {}),
+    ...(curated.replacedBy ? { replacedBy: curated.replacedBy } : {}),
     price: mergedPrice(
       curated.price,
       keepCuratedPrice

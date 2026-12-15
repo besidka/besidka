@@ -17,7 +17,7 @@ export default {
       },
     },
     {
-      id: 'kimi-k3',
+      id: 'kimi-k3.1-pro',
       tools: ['web_search'],
       reasoning: {
         mode: 'levels',
@@ -28,6 +28,18 @@ export default {
         tokens: 1_000_000,
       },
       forProjectMemory: true,
+    },
+    {
+      id: 'kimi-k3',
+      tools: ['web_search'],
+      reasoning: {
+        mode: 'levels',
+        levels: ['low', 'high'],
+        cannotDisable: true,
+      },
+      price: {
+        tokens: 1_000_000,
+      },
     },
     {
       id: 'kimi-k2.7-code',

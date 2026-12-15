@@ -17,6 +17,38 @@ export default {
       pinnedCost: { input: 0.4, output: 1.6, cacheRead: 0.04, cacheWrite: 0.5 },
     },
     {
+      id: 'qwen4-max',
+      tools: [],
+      reasoning: {
+        mode: 'toggle',
+      },
+      price: {
+        tokens: 1_000_000,
+      },
+      pinnedCost: {
+        input: 1.5,
+        output: 4.5,
+        cacheRead: 0.075,
+        cacheWrite: 1.875,
+      },
+    },
+    {
+      id: 'qwen4-35b-a3b',
+      tools: [],
+      reasoning: {
+        mode: 'toggle',
+      },
+      price: {
+        tokens: 1_000_000,
+      },
+      pinnedCost: {
+        input: 0.06,
+        output: 0.36,
+        cacheRead: 0.003,
+        cacheWrite: 0.075,
+      },
+    },
+    {
       id: 'qwen3.7-max',
       tools: ['web_search'],
       reasoning: {

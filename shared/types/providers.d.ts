@@ -42,6 +42,7 @@ export interface Model {
   updatedOn?: string
   status?: 'deprecated' | 'beta' | 'alpha'
   retiredAt?: string
+  replacedBy?: string
   price: {
     tokens: number
     input: string

@@ -4,6 +4,8 @@ import snapshot from '../../../providers/data/models-dev-snapshot.json'
 
 const expectedModelIds = [
   'qwen3.7-plus',
+  'qwen4-max',
+  'qwen4-35b-a3b',
   'qwen3.7-max',
   'qwen3.7-flash',
   'qwen3.6-flash',
@@ -58,6 +60,8 @@ const expectedModelIds = [
 
 const toggleReasoningIds = [
   'qwen3.7-plus',
+  'qwen4-max',
+  'qwen4-35b-a3b',
   'qwen3.7-max',
   'qwen3.7-flash',
   'qwen3.6-flash',
@@ -186,6 +190,27 @@ describe('curated qwen provider', () => {
     expect(findModel('qwen3.8-flash')?.tools).toEqual([])
   })
 
+  it('excludes Qwen4 from web search: DashScope documents no agent search '
+    + 'strategy for it on Chat Completions, only the Responses tool', () => {
+    expect(findModel('qwen4-max')?.tools).toEqual([])
+    expect(findModel('qwen4-35b-a3b')?.tools).toEqual([])
+  })
+
+  it('pins the Singapore list prices of both Qwen4 models', () => {
+    expect(findModel('qwen4-max')?.pinnedCost).toEqual({
+      input: 1.5,
+      output: 4.5,
+      cacheRead: 0.075,
+      cacheWrite: 1.875,
+    })
+    expect(findModel('qwen4-35b-a3b')?.pinnedCost).toEqual({
+      input: 0.06,
+      output: 0.36,
+      cacheRead: 0.003,
+      cacheWrite: 0.075,
+    })
+  })
+
   it('keeps web search on qwen3.8-omni-flash, which documents the agent '
     + 'search strategy, and off for the other two omni models', () => {
     expect(findModel('qwen3.8-omni-flash')?.tools).toEqual(['web_search'])
@@ -255,7 +280,7 @@ describe('curated qwen provider', () => {
 
   it('partitions every curated model into exactly one of the four '
     + 'reasoning groups', () => {
-    expect(toggleReasoningIds).toHaveLength(23)
+    expect(toggleReasoningIds).toHaveLength(25)
     expect(levelsReasoningIds).toHaveLength(3)
     expect(reasoningAlwaysOnIds).toHaveLength(5)
     expect(noReasoningIds).toHaveLength(20)

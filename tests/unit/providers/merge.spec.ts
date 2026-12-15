@@ -372,6 +372,39 @@ describe('mergeModelMetadata', () => {
     expect(fullyCurated.retiredAt).toBe('2026-03-09')
   })
 
+  it('passes curated replacedBy through both merge paths', () => {
+    const snapshotBacked = mergeModelMetadata(
+      {
+        ...chatModel,
+        status: 'deprecated',
+        replacedBy: 'gpt-5',
+      },
+      snapshotEntry,
+    )
+
+    expect(snapshotBacked.replacedBy).toBe('gpt-5')
+
+    const fullyCurated = mergeModelMetadata(
+      {
+        ...chatModel,
+        name: 'Replaced Legacy',
+        description: 'Curated after replacement',
+        contextLength: 200_000,
+        maxOutputTokens: 100_000,
+        status: 'deprecated',
+        replacedBy: 'gpt-5',
+        modalities: {
+          input: ['text'],
+          output: ['text'],
+        },
+        toolCall: false,
+      },
+      undefined,
+    )
+
+    expect(fullyCurated.replacedBy).toBe('gpt-5')
+  })
+
   it('omits retiredAt when curated sets none', () => {
     const model = mergeModelMetadata(chatModel, snapshotEntry)
 

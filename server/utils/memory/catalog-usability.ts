@@ -5,8 +5,10 @@ import { isDeepResearchModel } from '#shared/utils/research'
 /**
  * The shared usability filter for a catalog model picked for memory work: it
  * must produce text, must not be an async deep-research agent or an
- * image-generation model, and must not be past its retirement date. A
- * `deprecated` model that is not yet retired stays usable.
+ * image-generation model, must not be past its retirement date, and must not
+ * be replaced by another model (`replacedBy`: the provider answers it with
+ * that model at that model's price). A `deprecated` model that is not yet
+ * retired or replaced stays usable.
  */
 export function isUsableMemoryCatalogModel(model: Model): boolean {
   if (!model.modalities.output.includes('text')) {
@@ -14,6 +16,10 @@ export function isUsableMemoryCatalogModel(model: Model): boolean {
   }
 
   if (isDeepResearchModel(model) || model.imageGeneration) {
+    return false
+  }
+
+  if (model.replacedBy) {
     return false
   }
 

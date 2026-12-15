@@ -55,8 +55,11 @@ Every direct provider flags exactly one `forProjectMemory` model, the
 cheapest suitable curated one: `gemini-3.1-flash-lite` (Google),
 `gpt-6-luna` (OpenAI), `claude-haiku-5-5` (Anthropic),
 `grok-4.20-0309-non-reasoning` (xAI), `deepseek-flash` (DeepSeek),
-`kimi-k3` (Moonshot AI) and `qwen3.8-flash` (Qwen). Each provider spec
-asserts its single flagged id.
+`kimi-k3.1-pro` (Moonshot AI) and `qwen3.8-flash` (Qwen). Each provider spec
+asserts its single flagged id. The Moonshot flag moved from `kimi-k3`
+($3 / $15) to `kimi-k3.1-pro` ($2 / $10) on 2026-12-15 (BES-621): it is
+cheaper, Moonshot names it the migration target for the K2 series, and it
+needs the same $1 top-up as `kimi-k3`.
 
 Research agents are recognized by their curated `research` block, so the
 policy never hardcodes model ids.
@@ -95,6 +98,14 @@ gpt-5.4-nano, o4-mini, gpt-4.1-nano and gpt-4-turbo while listing it for
 gpt-4o, gpt-4.1, o3 and gpt-5.4. Text-only models (o3-mini, gpt-4,
 gpt-3.5-turbo) stay without `pdf`. Drop the entry if models.dev starts
 reporting OpenAI PDF support accurately.
+
+`providers/openai.ts` also sets `excludedInputModalities: ['audio']`
+(2026-12-15, BES-621). models.dev lists `audio` input for `gpt-6.3-astra`,
+the first OpenAI chat model with it, but `@ai-sdk/openai` sends every OpenAI
+chat through the Responses API, whose file conversion accepts only images and
+PDFs and throws `UnsupportedFunctionalityError` for any other media type. An
+audio attachment would fail the whole send, so the picker must not offer it.
+Drop the entry when the package converts audio parts for the Responses API.
 
 ### Which inputs reach a model: the delivery resolver
 
@@ -564,8 +575,8 @@ provider's own page, and keep `retiredAt` next to it. Checked on 2026-12-13:
 - OpenAI (deprecations page): `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`,
   `gpt-4o-mini` retire 2027-01-14; `gpt-5.1` and `gpt-5.4-nano` 2027-04-01.
 - Google (deprecations page): `gemini-2.5-pro` and `gemini-2.5-flash` were
-  shut down 2026-12-01 (`deprecated`); `gemini-4-argon` shuts down
-  2026-12-15 and `gemini-2.5-flash-image` no sooner than 2027-03-15 (the
+  shut down 2026-12-01 (`deprecated`); `gemini-4-argon` routes to
+  `gemini-4-carbon` from 2026-12-15 (see the BES-621 review below) and `gemini-2.5-flash-image` no sooner than 2027-03-15 (the
   earlier 2026-10-02 date is superseded). `gemini-3.7-flash` and
   `gemini-3.5-flash` left AI Studio but have no shutdown date, and
   `gemini-3.1-flash-lite` and `gemini-3.1-flash-image` are active.
@@ -1280,6 +1291,56 @@ drift:
 - `tieredPricing` flagged on several Qwen plus/flash models.
 - `qwen-plus-character-ja` `toolCall` is now `false`.
 
+## 2026-12-15 catalog review (BES-621)
+
+The drift check had failed every week from 2026-10-26 to 2026-12-07, so no
+new model reached a refresh PR for eight weeks (audit in BES-621, the owner
+chose on 2026-12-15 to add every candidate, premium tier included). Every
+price below was read on the provider's own page that day:
+
+| Model | $ / 1M (input / output) | Source | Curation |
+|---|---|---|---|
+| `claude-fable-5-2` | 8 / 40 (cache hit 0.20) | platform.claude.com pricing | levels low/medium/high, `cannotDisable` (adaptive thinking is always on), default `high` (the API default) |
+| `gemini-4-carbon` | 4 / 20 | aistudio.google.com pricing | levels low/medium/high, `cannotDisable`, default `medium` |
+| `gemini-4-neon` | 3 / 15 | same | default `high` (Google's default; Besidka caps at `high`, so `xhigh` is not offered) |
+| `gemini-4-hydrogen` | 1.50 / 7.50, free tier | same | default `high`, as Neon |
+| `gpt-6.3-astra` | 8 / 40 (over 272K input 16 / 60) | developers.openai.com pricing | `cannotDisable` (efforts start at `low`), default `medium` |
+| `gpt-6.2-sol` | 2 / 10 (over 272K 4 / 15) | same | `cannotDisable` ("rejects reasoning effort none"), default `medium` |
+| `gpt-6.1-terra` | 1 / 5 (over 272K 2 / 7.50) | same | can be switched off (`none` supported) |
+| `kimi-k3.1-pro` | 2 / 10 (cache hit 0.20) | platform.kimi.ai context caching page for input and cache; output from Kimi's pricing table, which only renders in a browser | as `kimi-k3`: levels low/high, `cannotDisable`; now the Moonshot `forProjectMemory` and starter model |
+| `qwen4-max` | 1.50 / 4.50 | alibabacloud.com model pricing, Singapore (International) | `pinnedCost` (models.dev shows the Global price 1.413 / 4.24); toggle (`enable_thinking`); no web search |
+| `qwen4-35b-a3b` | 0.06 / 0.36 | same | `pinnedCost` with a 5% cache read and 125% cache write (Qwen4 does not follow Alibaba's general cache ratios, see `docs/providers/alibaba.md`); toggle; no web search |
+
+- **Premium tier reversed.** The owner declined Claude Fable 5 / 5.1 and
+  GPT-6 Astra at $10 / $50 on 2026-10-06. Fable 5.2 and GPT-6.3 Astra cost
+  $8 / $40, and the owner added both on 2026-12-15. The older ids stay out:
+  they are superseded, and `gpt-6-astra` stays in `DECLINED_IDS`.
+- **`gemini-4-argon` is now `status: 'deprecated'`.** Google routes every
+  `gemini-4-argon` request to `gemini-4-carbon` at Carbon rates from
+  2026-12-15, and the owner chose to show Carbon instead. Argon chats load,
+  but a new send asks for another model. Argon has no `retiredAt`, because
+  Google did not shut it down: it carries `replacedBy: 'gemini-4-carbon'`,
+  so a saved Argon selection moves to Carbon (`useUserModel`) and the model
+  detail says that Google now answers Argon with Gemini 4 Carbon.
+  The memory model list, the memory and helper model resolvers and the
+  artifact bridge skip a model with `replacedBy` (`isMemoryModelSelectable`,
+  `isUsableMemoryCatalogModel`), so Argon is not offered there either.
+- **Qwen4 has no web search here.** DashScope's web search table lists
+  Qwen4 (like Qwen3.8) as "Not supported" for the `agent` strategy on Chat
+  Completions, the only path this app uses; it supports search only through
+  the Responses and Anthropic-compatible APIs.
+- **Kimi K3.1 Pro keeps web search** like `kimi-k3`: both use the same
+  Formula `moonshot/web-search` tool. Moonshot's K3.1 Pro quickstart says
+  that web search "is being updated and is not recommended for production
+  workflows in the near term"; it says nothing different for K3.
+- **Snapshot.** Only the ten new entries were added. Drift on already
+  curated entries (Qwen cache prices, Gemini image text prices, new
+  modalities) was left for the weekly refresh PR, which closes PR 1383.
+- **The 32 curated models models.dev flags deprecated** were all reviewed on
+  2026-12-13 (see "Curated `status: 'active'` override"); on 2026-12-15 only
+  `gemini-4-argon` changed. `gemini-3.7-flash` and `gemini-3.5-flash` still
+  route to their successors with no shutdown date.
+
 ## Ids deliberately not auto-added (owner review needed)
 
 Found upstream via the audit report above but intentionally left out of
@@ -1307,14 +1368,16 @@ automatic add:
   `gpt-5.6` stays on this deliberately-not-curated list.
 - **`claude-fable-5`** — a premium tier above Opus 5 ($10/$50 vs the
   $5/$25 Opus pricing); it would add another price tier to the picker,
-  and the owner declined.
+  and the owner declined. Superseded on 2026-12-15 by the curated
+  `claude-fable-5-2` (see "2026-12-15 catalog review").
 - **`gpt-6-astra`** — $10/$50, 2.5x `gpt-5.6-sol`'s pricing; a genuine
   new premium price tier, not a same-tier successor. The owner declined it
   on 2026-10-06, the same call as `claude-fable-5`, and it is in
   `DECLINED_IDS` in `scripts/detect-model-successors.mjs` (pinned by
   `tests/unit/scripts/detect-model-successors.spec.ts`). The detector has no
   `gpt-{v}-astra` template, so the entry records the decision rather than
-  silencing a live proposal.
+  silencing a live proposal. Superseded on 2026-12-15 by the curated
+  `gpt-6.3-astra` ($8/$40); `gpt-6-astra` itself stays out.
 - **`gpt-image-1`, `gpt-image-1.5`, `gpt-image-1-mini`,
   `chatgpt-image-latest`** — deprecated by OpenAI (`gpt-image-1` shuts down
   2026-10-23; the other three 2026-12-01) while models.dev still shows them
