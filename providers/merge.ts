@@ -287,6 +287,15 @@ function resolveMergedStatus(
   return status ? { status } : {}
 }
 
+function resolveReleaseDate(
+  curated: CuratedModel,
+  snapshot: ModelSnapshotEntry,
+) {
+  const releaseDate = curated.releaseDate ?? snapshot.releaseDate
+
+  return releaseDate ? { releaseDate } : {}
+}
+
 function toFullyCuratedModel(curated: CuratedModel): Model {
   const {
     id,
@@ -349,10 +358,12 @@ function toFullyCuratedModel(curated: CuratedModel): Model {
  * one and `retiredAt` exists only in curated files, because models.dev has
  * no retirement dates. Everything else objective — specs, modalities,
  * release date, remaining status values, per-token cost —
- * comes from the snapshot, unless a curated `name` is explicitly set, which
- * always wins: it means models.dev's name is worse than the curated one
- * (a placeholder equal to the bare id, a stale alias suffix like
- * `(latest)`), not that the model itself is curated content.
+ * comes from the snapshot, unless a curated `name`, `description` or
+ * `releaseDate` is explicitly set, which always wins: it means models.dev's
+ * value is worse than the curated one (a placeholder equal to the bare id, a
+ * stale alias suffix like `(latest)`, a dated checkpoint name and blurb on
+ * an alias the provider moves in place), not that the model itself is
+ * curated content.
  * A model with no snapshot entry is fully curated by necessity; see
  * `EXEMPT_IDS` in `scripts/fetch-models-metadata.mjs`.
  */
@@ -373,12 +384,10 @@ export function mergeModelMetadata(
   return {
     id: curated.id,
     name: curated.name ?? snapshot.name,
-    description: curated.research
-      ? curated.description ?? snapshot.description
-      : snapshot.description,
+    description: curated.description ?? snapshot.description,
     contextLength: snapshot.limit.context,
     maxOutputTokens: snapshot.limit.output,
-    ...(snapshot.releaseDate ? { releaseDate: snapshot.releaseDate } : {}),
+    ...resolveReleaseDate(curated, snapshot),
     ...resolveMergedStatus(curated, snapshot),
     ...(curated.retiredAt ? { retiredAt: curated.retiredAt } : {}),
     price: mergedPrice(

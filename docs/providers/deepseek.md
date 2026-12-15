@@ -186,13 +186,14 @@ deliberately not re-run for it.
 
 **Update (2026-12-15): V4.1-Flash-1214.** DeepSeek updated the same
 `deepseek-flash` id to V4.1-Flash-1214 on 2026-12-14, again with unchanged
-pricing, context and output limits. The snapshot entry for `deepseek-flash`
-was refreshed (description, release date) from models.dev, and
-`providers/deepseek.ts` now curates the display name as "DeepSeek V4.1 Flash"
-without the dated suffix, because DeepSeek moves this alias to each new
-checkpoint without a new id and a dated name goes stale silently. The legacy ids `deepseek-v4-flash` and
-`deepseek-v4-flash-vision-exp` that models.dev lists as deprecated route to
-1214 upstream and are not curated.
+pricing, context and output limits. DeepSeek moves this alias to each new
+checkpoint without a new id, so a dated name or blurb from models.dev goes
+stale silently. `providers/deepseek.ts` therefore curates the name
+("DeepSeek V4.1 Flash"), a checkpoint-free description and the 2026-09-10
+V4.1 Flash launch date, and `providers/merge.ts` lets a curated description
+and release date win over the snapshot, like the name. The legacy ids
+`deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` that models.dev lists
+as deprecated route to 1214 upstream and are not curated.
 
 **DeepSeek now has a first-party web search mechanism on the
 OpenAI-compatible endpoint: the standalone Search API.** "No first-party

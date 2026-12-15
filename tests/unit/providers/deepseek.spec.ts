@@ -19,6 +19,16 @@ describe('curated deepseek provider', () => {
     expect(deepseek.models[0]?.id).toBe('deepseek-flash')
   })
 
+  it('names deepseek-flash without a dated checkpoint suffix', () => {
+    const flash = deepseek.models.find((model) => {
+      return model.id === 'deepseek-flash'
+    })
+
+    expect(flash?.name).toBe('DeepSeek V4.1 Flash')
+    expect(flash?.description).not.toMatch(/\d{4}|update/i)
+    expect(flash?.releaseDate).toBe('2026-09-10')
+  })
+
   it('has no model marked as the app-wide default', () => {
     for (const model of deepseek.models) {
       expect(model.default).toBeFalsy()
