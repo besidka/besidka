@@ -1004,10 +1004,24 @@ export default defineNuxtConfig({
     // Wraps the Workers entry so a failed static asset is never cached
     // (BES-624, see server/utils/http/asset-error-cache-control.ts).
     'nitro:init': (nitro) => {
+      if (nitro.options.dev) {
+        return
+      }
+
+      const isCloudflareModulePreset = /^cloudflare[-_]module$/
+        .test(String(nitro.options.preset))
+
       if (
-        nitro.options.dev
-        || !/[/\\]cloudflare-module(?:\.mjs)?$/.test(nitro.options.entry)
+        !/[/\\]cloudflare-module(?:\.mjs)?$/.test(nitro.options.entry)
       ) {
+        if (isCloudflareModulePreset) {
+          throw new Error(
+            'BES-624: the Cloudflare module preset entry moved, so missing'
+            + ' build assets would be cached for a year again. Update the'
+            + ` entry match in nuxt.config.ts (entry: ${nitro.options.entry}).`,
+          )
+        }
+
         return
       }
 

@@ -117,8 +117,17 @@ describe('ui/Messages', () => {
     const wrapper = await mountMessages()
     const container = wrapper.get('.js-messages')
 
-    expect(container.attributes('style')).toContain('--messages-top: 56px')
+    expect(container.attributes('style')).toContain('--messages-top: 64px')
     expect(container.classes()).toContain('top-(--messages-top)')
+  })
+
+  it('sits at the top when no banner shows', async () => {
+    useState<number>('legal-notice:height').value = 0
+
+    const wrapper = await mountMessages()
+
+    expect(wrapper.get('.js-messages').attributes('style'))
+      .toContain('--messages-top: 0px')
   })
 
   it('ignores the banner height inside a modal dialog', async () => {

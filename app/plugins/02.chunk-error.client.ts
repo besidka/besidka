@@ -1,5 +1,7 @@
 import { buildAssetsURL } from '#internal/nuxt/paths'
 
+const RESOURCE_TIMING_BUFFER_SIZE = 1000
+
 export default defineNuxtPlugin({
   name: 'chunk-error-recovery',
   setup(nuxtApp) {
@@ -11,6 +13,18 @@ export default defineNuxtPlugin({
     let isWaitingForReply = false
     let isReloading = false
     let hasNotified = false
+    let hasRefreshedAssets = false
+    const failedAssetUrls = new Set<string>()
+
+    function raiseResourceTimingBuffer(): void {
+      try {
+        performance.setResourceTimingBufferSize(RESOURCE_TIMING_BUFFER_SIZE)
+      } catch {
+        return
+      }
+    }
+
+    raiseResourceTimingBuffer()
 
     function readSessionStorage(): Storage | undefined {
       try {
@@ -21,12 +35,23 @@ export default defineNuxtPlugin({
     }
 
     async function refreshBrokenBuildAssets(): Promise<void> {
+      if (hasRefreshedAssets) {
+        return
+      }
+
+      hasRefreshedAssets = true
+
       try {
         const entries = performance.getEntriesByType(
           'resource',
         ) as PerformanceResourceTiming[]
         const urls = findBrokenBuildAssets(
-          entries,
+          [
+            ...entries,
+            ...[...failedAssetUrls].map((name) => {
+              return { name, decodedBodySize: 0 }
+            }),
+          ],
           buildAssetsURL(''),
           window.location.origin,
         )
@@ -101,6 +126,10 @@ export default defineNuxtPlugin({
     nuxtApp.hook('app:chunkError', ({ error }) => {
       if (!isChunkLoadError(error)) {
         return
+      }
+
+      for (const url of findUrlsInErrorMessage(error)) {
+        failedAssetUrls.add(url)
       }
 
       recover()

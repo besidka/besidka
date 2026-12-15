@@ -206,6 +206,47 @@ describe('chunk-error-recovery plugin', () => {
     )
   })
 
+  it('refreshes broken chunks only once per page', async () => {
+    window.sessionStorage.setItem(NUXT_RELOAD_STORAGE_KEY, JSON.stringify({
+      path: window.location.pathname + window.location.search,
+      expires: Date.now() + CHUNK_RELOAD_GUARD_MS,
+    }))
+    mocks.resourceEntries = [{
+      name: `${window.location.origin}/_nuxt/broken.js`,
+      decodedBodySize: 0,
+      responseStatus: 404,
+    }]
+
+    const { emitChunkError } = install()
+
+    emitChunkError()
+    emitChunkError()
+    emitChunkError()
+
+    await vi.waitFor(() => {
+      expect(mocks.fetch).toHaveBeenCalledTimes(1)
+    })
+    expect(mocks.useInfoMessage).toHaveBeenCalledTimes(1)
+  })
+
+  it('refreshes the chunk the error names when timing has no entry', async () => {
+    const url = `${window.location.origin}/_nuxt/late.js`
+
+    const { emitChunkError } = install()
+
+    emitChunkError(new TypeError(
+      `Failed to fetch dynamically imported module: ${url}`,
+    ))
+
+    await vi.waitFor(() => {
+      expect(mocks.reloadNuxtApp).toHaveBeenCalledTimes(1)
+    })
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      url,
+      expect.objectContaining({ cache: 'reload' }),
+    )
+  })
+
   it('ignores a failed async data fetch reported as a chunk error', () => {
     const { emitChunkError } = install()
     const fetchError = Object.assign(

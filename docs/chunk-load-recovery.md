@@ -28,7 +28,8 @@ Cause:
 
 - `server/entry/cloudflare-module.ts` wraps Nitro's `cloudflare-module` entry
   (swapped in by the `nitro:init` hook in `nuxt.config.ts`, production builds
-  only). `withUncacheableAssetError`
+  only; the build fails if the Cloudflare module preset entry no longer
+  matches, so the fix cannot silently drop out). `withUncacheableAssetError`
   (`server/utils/http/asset-error-cache-control.ts`) turns any error response
   that carries `immutable` into `cache-control: no-store`. Found assets keep
   their one-year cache.
@@ -39,8 +40,13 @@ Cause:
   (`findBrokenBuildAssets`, at most 20), and fetches them again with
   `cache: 'reload'`, which replaces the cached error with the current file.
   Safari reports no `responseStatus`, so an empty body is the sign there.
+  It also refetches a URL named in the error message (Chromium and Firefox
+  name the chunk), raises the resource timing buffer to 1000 entries so a
+  late chunk in a long session still has its entry, and refetches only once
+  per page.
 - Toasts (`app/components/ui/Messages.vue`) start below the legal notice
-  banner (`useLegalNoticeHeight()`), so they never cover its text.
+  banner (`useLegalNoticeHeight()`) with an 8 px gap at every width, so they
+  never cover or touch it. Without the banner they keep their old place.
 
 ## Check after a change to the entry or the headers
 

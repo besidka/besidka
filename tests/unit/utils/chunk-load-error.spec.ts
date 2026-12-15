@@ -3,6 +3,7 @@ import {
   CHUNK_RELOAD_GUARD_MS,
   NUXT_RELOAD_STORAGE_KEY,
   findBrokenBuildAssets,
+  findUrlsInErrorMessage,
   isChunkLoadError,
   isChunkReloadSpent,
   recoverFromChunkLoadError,
@@ -196,5 +197,30 @@ describe('refreshBuildAssets', () => {
     await expect(
       refreshBuildAssets(['/_nuxt/a.js'], fetcher),
     ).resolves.toBeUndefined()
+  })
+})
+
+describe('findUrlsInErrorMessage', () => {
+  it('finds the chunk URL in a Chromium import error', () => {
+    const error = new TypeError(
+      'Failed to fetch dynamically imported module:'
+      + ' https://besidka.com/_nuxt/Ab12.js',
+    )
+
+    expect(findUrlsInErrorMessage(error))
+      .toEqual(['https://besidka.com/_nuxt/Ab12.js'])
+  })
+
+  it('finds nothing in the Safari message, which names no URL', () => {
+    expect(findUrlsInErrorMessage(
+      new TypeError('Importing a module script failed.'),
+    )).toEqual([])
+  })
+
+  it('accepts a plain string and ignores values without a message', () => {
+    expect(findUrlsInErrorMessage('Unable to preload https://a.test/x.css'))
+      .toEqual(['https://a.test/x.css'])
+    expect(findUrlsInErrorMessage(null)).toEqual([])
+    expect(findUrlsInErrorMessage({ message: 42 })).toEqual([])
   })
 })

@@ -159,6 +159,26 @@ export function findBrokenBuildAssets(
   return [...urls].slice(0, MAX_BUILD_ASSET_REFRESHES)
 }
 
+const ERROR_MESSAGE_URL = /https?:\/\/[^\s'"<>()]+/g
+
+/**
+ * The URLs named in a chunk error message, such as Chromium's "Failed to
+ * fetch dynamically imported module: <url>". They cover a chunk whose
+ * resource timing entry is gone because the buffer filled up in a long
+ * session. Safari names no URL, so this returns nothing there.
+ */
+export function findUrlsInErrorMessage(error: unknown): string[] {
+  const message = typeof error === 'string'
+    ? error
+    : (error as { message?: unknown } | null | undefined)?.message
+
+  if (typeof message !== 'string') {
+    return []
+  }
+
+  return message.match(ERROR_MESSAGE_URL) ?? []
+}
+
 /**
  * Fetches each URL past the HTTP cache (`cache: 'reload'`), which replaces
  * a cached broken response with the current file, so the next page load
