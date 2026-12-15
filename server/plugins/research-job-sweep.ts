@@ -3,7 +3,7 @@ import type { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
 import type { VapidKeys } from '~~/server/utils/push'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
-import { sweepResearchJobs } from '~~/server/utils/research/sweep'
+import type { sweepResearchJobs } from '~~/server/utils/research/sweep'
 
 const ERROR_STACK_MAX_LENGTH = 2000
 const RESEARCH_SWEEP_CRON = '*/5 * * * *'
@@ -68,7 +68,6 @@ export async function runResearchJobSweepJob(
   }
 
   const createLogger = input.createLogger || createRequestLogger
-  const runSweep = input.runSweep || sweepResearchJobs
   const logger = createLogger({
     method: 'CRON',
     path: '/internal/jobs/research-job-sweep',
@@ -90,6 +89,7 @@ export async function runResearchJobSweepJob(
   })
 
   try {
+    const runSweep = input.runSweep || await loadResearchJobSweep()
     const result = await runSweep({
       batchSize: input.config.researchSweepBatchSize,
       maxRuntimeMs: input.config.researchSweepMaxRuntimeMs,
@@ -132,4 +132,10 @@ function getSafeErrorStack(exception: unknown): string | undefined {
   }
 
   return exception.stack.slice(0, ERROR_STACK_MAX_LENGTH)
+}
+
+async function loadResearchJobSweep(): Promise<typeof sweepResearchJobs> {
+  const sweepModule = await import('~~/server/utils/research/sweep')
+
+  return sweepModule.sweepResearchJobs
 }

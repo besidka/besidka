@@ -2,7 +2,6 @@ import { createRequestLogger } from 'evlog'
 import type { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
-import { sweepSkillUpdates } from '~~/server/utils/skills/import/update-sweep'
 import type { SkillUpdateKv } from '~~/server/utils/skills/import/update-state'
 import type { FeatureKv } from '~~/server/utils/features/evaluate'
 import type { FeatureEvaluationConfig } from '~~/server/utils/features/provider'
@@ -60,6 +59,9 @@ export async function runSkillsUpdateSweepJob(
   let status = 200
 
   try {
+    const { sweepSkillUpdates } = await import(
+      '~~/server/utils/skills/import/update-sweep'
+    )
     const result = await sweepSkillUpdates({
       db: input.db || useDb(),
       kv: input.kv || useKV(),

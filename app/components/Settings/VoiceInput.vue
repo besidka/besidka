@@ -23,10 +23,11 @@
         @change="onModelChange"
       >
         <option
-          v-if="canChooseAutomatic || !hasVoiceKey"
+          v-if="!selectedModelId"
           value=""
+          disabled
         >
-          Automatic
+          Choose a model
         </option>
         <optgroup
           v-for="group in modelGroups"
@@ -66,9 +67,27 @@
           {{ selectedEntry.model.price.display }}. Used only for dictation,
           on your own {{ selectedEntry.gateway ? 'account' : 'key' }}.
         </template>
+        <span
+          v-else-if="unavailableModel"
+          class="text-warning"
+          data-testid="voice-input-settings-model-unavailable"
+        >
+          <template v-if="unavailableModel.missingKeyRoute">
+            {{ unavailableModel.name }} needs your
+            {{ unavailableModel.routeLabel }} key. Add it on
+            <NuxtLink
+              :to="`/profile/keys?provider=${unavailableModel.missingKeyRoute}`"
+              class="link"
+            >API Keys</NuxtLink>, or choose another voice model.
+          </template>
+          <template v-else>
+            {{ unavailableModel.name }} was retired. Choose another voice
+            model.
+          </template>
+        </span>
         <template v-else>
-          Used only for dictation, on your own key. Automatic takes OpenAI
-          first, then Google, xAI, DeepSeek and Qwen, and never a gateway.
+          Choose the model that turns your speech into text. Used only for
+          dictation, on your own key or account.
         </template>
       </p>
     </div>
@@ -132,8 +151,15 @@
 </template>
 
 <script setup lang="ts">
-import { listTranscriptionModels } from '#shared/utils/voice-input'
-import type { TranscriptionModelEntry } from '#shared/utils/voice-input'
+import {
+  findTranscriptionModel,
+  getVoiceInputRouteLabel,
+  listTranscriptionModels,
+} from '#shared/utils/voice-input'
+import type {
+  TranscriptionModelEntry,
+  VoiceInputRouteId,
+} from '#shared/utils/voice-input'
 import { getProviders } from '#shared/utils/providers'
 import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
 
@@ -171,7 +197,6 @@ const { voiceInput, setVoiceInput } = useUserSetting()
 const {
   isKeysLoaded,
   hasVoiceKey,
-  canChooseAutomatic,
   isRouteKeyed,
   selectedModelId,
 } = useVoiceInputKeys()
@@ -208,6 +233,31 @@ const selectedEntry = computed<TranscriptionModelEntry | null>(() => {
   return modelEntries.value.find((entry) => {
     return entry.id === selectedModelId.value
   }) ?? null
+})
+
+interface UnavailableVoiceModel {
+  name: string
+  missingKeyRoute: VoiceInputRouteId | null
+  routeLabel: string
+}
+
+const unavailableModel = computed<UnavailableVoiceModel | null>(() => {
+  const savedModelId = voiceInput.value.model
+
+  if (!savedModelId || selectedModelId.value) {
+    return null
+  }
+
+  const saved = findTranscriptionModel(getProviders().providers, savedModelId)
+  const isKeyMissing = !!saved
+    && saved.model.status !== 'deprecated'
+    && !isRouteKeyed(saved.route)
+
+  return {
+    name: saved?.model.name ?? 'Your voice model',
+    missingKeyRoute: isKeyMissing ? saved.route : null,
+    routeLabel: saved ? getVoiceInputRouteLabel(saved.route) : '',
+  }
 })
 
 function onModelChange(event: Event) {

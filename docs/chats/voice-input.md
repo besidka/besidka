@@ -45,13 +45,25 @@ route counts.
   chip in the model picker and no Voice input section in Quick settings.
   Send stays as it was. Preferences keeps the card, with the model select
   disabled and a link to API Keys.
-- One direct key: "Automatic" is hidden, because there is nothing to
-  choose. That provider's model shows as chosen, and dictation uses it even
-  when the saved model belongs to another provider.
-- Two or more direct keys: "Automatic" is offered (OpenAI, Google, xAI,
-  DeepSeek, Qwen, in that order).
-- Gateway keys only: the mic shows, and the first tap asks to choose a voice
-  model under the gateway.
+- One direct key and nothing saved: that provider's default model shows as
+  chosen and dictation uses it, because there is nothing to choose. Gateway
+  keys next to it change nothing: a gateway model is used only when picked.
+- Two or more direct keys and nothing saved: the mic shows, and the first
+  tap asks to choose a voice model ("Choose a voice model first."). The
+  Preferences select shows "Choose a model", and the picker's Voice banner
+  says "Voice input · choose a model" ("Choose a model" below `sm`, and
+  "Choose a model" under a gateway). With nothing chosen no row is
+  highlighted, so none looks picked.
+- Gateway keys only: the first tap asks to choose a voice model under the
+  gateway.
+- A saved model whose key is gone: dictation does not switch to another
+  provider. The first tap says the model needs that key, with "Add the key"
+  and "Choose a model"; Preferences says the same in the warning color. A
+  retired saved model says it was retired.
+- "Choose a model" on the notice opens the model picker in its Voice filter
+  (`chat-input:open-model-picker` with `{ voice: true }`), on the direct
+  providers, or on the first keyed gateway when there is no direct voice
+  key.
 - A model whose provider has no key cannot be chosen: its picker row is
   disabled with "Key required", and its Preferences option is disabled with
   "(key required)".
@@ -134,11 +146,16 @@ A voice model lives on a route: a direct provider (`openai`, `google`,
 `{ model, provider: route }`, and `normalizeMessageVoiceInput` looks the pair
 up, so the same model id on two routes never mixes.
 
-- **Automatic** walks only direct keys: OpenAI, Google, xAI, DeepSeek, Qwen.
-  It never picks a gateway (project rule 9). A gateway model is used only
-  when the user saved it and the gateway key exists; otherwise Automatic
-  takes over. A user with only a gateway key and no saved model sees the
-  "Choose a model" notice.
+- **No "Automatic"** (owner decision, BES-629, 2026-12-15). It used to walk
+  a fixed order of direct providers (OpenAI, Google, xAI, DeepSeek, Qwen)
+  with no regard to price or the dictation language (it picked DeepSeek,
+  which drops the language hint and has no Ukrainian, over Qwen), and chat
+  models have no automatic choice either. `resolveVoiceInputModel` now
+  returns the saved model while it is active and keyed, the only direct
+  provider's default when nothing is saved, and `null` otherwise. A gateway
+  model is used only when the user saved it (project rule 9). The server
+  answers 422 `voice-input-no-model` when a key exists but no model can be
+  used, and 422 `voice-input-no-key` when no voice key exists.
 - **Gateway catalogs are curated**, not fetched: no catalog states languages,
   and OpenRouter's price units vary. Stream-only models, models a gateway has
   scheduled to shut down, `:free`/`:batch` variants and $0 listings are left
@@ -331,9 +348,9 @@ missing from its total.
 
 ## Settings
 
-`user_settings.voice_input` (JSON): `model` (null is Automatic: OpenAI
-first, then Google), `language` (null is auto-detect), `holdSpace` (null is
-on) and `noticeAckProviders`, the providers whose first-use notice the user
+`user_settings.voice_input` (JSON): `model` (null is no choice: the only
+direct voice key decides, otherwise the user is asked to pick), `language`
+(null is auto-detect), `holdSpace` (null is on) and `noticeAckProviders`, the providers whose first-use notice the user
 confirmed. The same settings show in the picker's Voice filter (see
 `docs/chats/model-picker.md`, "Voice filter"), Quick settings
 and Preferences, and over MCP in `get_settings` and `update_settings`

@@ -51,7 +51,6 @@ function mountList(props: Record<string, unknown> = {}) {
       listboxId: 'voice-list',
       entries: entriesOf(null),
       favoriteIds: [],
-      showAutomatic: true,
       ...props,
     },
   })
@@ -72,29 +71,30 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
     mocks.successMessage.mockReset()
   })
 
-  it('names the model Automatic picks now', async () => {
+  it('has no Automatic row and marks nothing with several keys', async () => {
     keyProviders.value = ['openai', 'google']
 
     const wrapper = await mountList()
 
-    expect(wrapper.get('[data-testid="voice-model-automatic"]').text())
-      .toContain('Now GPT Transcribe')
-  })
-
-  it('hides Automatic when the view asks for it', async () => {
-    keyProviders.value = ['openai', 'google']
-
-    const wrapper = await mountList({ showAutomatic: false })
-
     expect(wrapper.find('[data-testid="voice-model-automatic"]').exists())
       .toBe(false)
+    expect(wrapper.text()).not.toContain('Automatic')
+    expect(wrapper.findAll('[aria-selected="true"]')).toHaveLength(0)
   })
 
-  it('hides Automatic with one key and shows its model as chosen', async () => {
+  it('starts on the chosen model', async () => {
+    keyProviders.value = ['openai', 'google']
+    voiceSettings.value.model = 'gemini-transcribe-1'
+
     const wrapper = await mountList()
 
-    expect(wrapper.find('[data-testid="voice-model-automatic"]').exists())
-      .toBe(false)
+    expect(wrapper.emitted('highlight')!.at(-1))
+      .toEqual(['voice-option-gemini-transcribe-1'])
+  })
+
+  it('shows the only keyed model as chosen', async () => {
+    const wrapper = await mountList()
+
     expect(wrapper.get('[data-testid="voice-model-gpt-transcribe"]')
       .element.closest('li')?.getAttribute('aria-selected')).toBe('true')
   })
@@ -162,10 +162,13 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
 
     const wrapper = await mountList()
 
-    await wrapper.get('[data-testid="voice-model-automatic"]').trigger('click')
+    await wrapper.get('[data-testid="voice-model-gemini-transcribe-1"]')
+      .trigger('click')
     await flushPromises()
 
-    expect(mocks.setVoiceInput).toHaveBeenCalledWith({ model: null })
+    expect(mocks.setVoiceInput).toHaveBeenCalledWith({
+      model: 'gemini-transcribe-1',
+    })
     expect(wrapper.emitted('selected')).toBeUndefined()
   })
 
@@ -174,7 +177,6 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
 
     const wrapper = await mountList({
       entries: entriesOf('vercel'),
-      showAutomatic: false,
     })
 
     await wrapper.get('[data-testid="voice-model-vercel:openai/gpt-transcribe"]')
@@ -231,7 +233,6 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
   it('offers to clear filters when nothing matches', async () => {
     const wrapper = await mountList({
       entries: [],
-      showAutomatic: false,
       hasActiveFilters: true,
       emptyMessage: 'No models match the selected filters.',
     })
@@ -253,8 +254,18 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
       selectHighlighted: () => void
     }
 
+    expect(wrapper.emitted('highlight')!.at(-1)).toEqual([null])
+
+    list.selectHighlighted()
+    await flushPromises()
+
+    expect(mocks.setVoiceInput).not.toHaveBeenCalled()
+
+    list.moveHighlight(1)
+    await flushPromises()
+
     expect(wrapper.emitted('highlight')!.at(-1))
-      .toEqual(['voice-option-automatic'])
+      .toEqual(['voice-option-gemini-transcribe-1'])
 
     list.moveHighlight(1)
     await flushPromises()
@@ -262,7 +273,7 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
     await flushPromises()
 
     expect(mocks.setVoiceInput).toHaveBeenCalledWith({
-      model: 'gemini-transcribe-1',
+      model: 'gemini-3.5-transcribe',
     })
   })
 })

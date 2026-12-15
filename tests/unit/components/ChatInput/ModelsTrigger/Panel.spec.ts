@@ -118,6 +118,7 @@ function mountPanel(props: Partial<{
   recommendedFilter: boolean
   layout: 'popover' | 'sheet'
   voiceInput: boolean
+  openInVoice: boolean
 }> = {}) {
   return mountSuspended(Panel, {
     attachTo: document.body,
@@ -677,6 +678,41 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
           .exists()).toBe(true)
         expect(wrapper.find('[data-testid="models-picker-filter-trigger"]')
           .exists()).toBe(false)
+
+        wrapper.unmount()
+      })
+
+    it('opens on the voice list and asks for a model when asked to',
+      async () => {
+        const wrapper = await mountPanel({
+          voiceInput: true,
+          openInVoice: true,
+        })
+
+        expect(wrapper.find('[data-testid="models-picker-voice-list"]')
+          .exists()).toBe(true)
+        const banner = wrapper.get('[data-testid="models-picker-voice-banner"]')
+
+        expect(banner.text()).toContain('Voice input · choose a model')
+        expect(banner.text()).not.toContain('dictation')
+
+        wrapper.unmount()
+      })
+
+    it('opens a gateway\'s voice list without a direct voice key',
+      async () => {
+        keyedProviderIds.value = ['vercel', 'vercel-gateway']
+
+        const wrapper = await mountPanel({
+          voiceInput: true,
+          openInVoice: true,
+        })
+
+        expect(wrapper.find(
+          '[data-testid="voice-model-vercel:openai/gpt-transcribe"]',
+        ).exists()).toBe(true)
+        expect(wrapper.get('[data-testid="models-picker-voice-banner"]')
+          .text()).toContain('Choose a model under Vercel')
 
         wrapper.unmount()
       })

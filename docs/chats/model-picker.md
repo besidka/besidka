@@ -123,8 +123,8 @@ voice input models and keeps everything else:
 
 - In the provider view the provider rail stays, with only the providers that
   have voice models and their voice counts (`modelCounts` on
-  `ProviderRail.vue`). "Automatic" leads the list while no rail filter or
-  search is on.
+  `ProviderRail.vue`). There is no "Automatic" row (removed in BES-629):
+  the chosen model is marked, or no row while none can be used.
 - A gateway chip shows that gateway's voice models with its vendor rail,
   built from the curated voice catalog, so the gateway chat catalog is not
   fetched.

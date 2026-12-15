@@ -85,7 +85,7 @@ describe('buildVoiceInputSettingsUpdate', () => {
     })
   })
 
-  it('accepts null as Automatic without a catalog lookup failure', async () => {
+  it('accepts null to clear the choice without a catalog lookup failure', async () => {
     const result = await buildVoiceInputSettingsUpdate(db, 1, { model: null })
 
     expect(result.model).toBeNull()
