@@ -787,29 +787,41 @@ A cron twice a week (`.github/workflows/models-drift-check.yml`,
 `0 9 * * 1,4`: Monday and Thursday, also `workflow_dispatch`) runs
 `pnpm run models:fetch` so a stale snapshot never silently ships. It also
 runs the successor detector above, proposing same-family successors in the
-same PR. Every issue it opens is assigned to the repository variable
-`MODELS_DRIFT_ASSIGNEE` (default `serhii-chernenko`), and a comment on an
-existing open issue adds the assignee again. Before 2026-12-15 its failure
-issue landed in Linear unassigned (BES-623).
+same PR.
+
+What needs a human reaches Linear, not GitHub (BES-623), through
+`scripts/linear-alert.mjs` (secret `LINEAR_API_KEY`): an alert is created in
+Todo, assigned to the key's owner, with a priority, updated only when its
+body changes (the helper fingerprints the body, so the run link it adds
+under the body does not count), and moved to Done by `--resolve`. The
+weekly "models.dev lists new models to review" tracking issue stays a
+GitHub issue: it is a review list, not an alert, and is assigned to the
+repository variable `MODELS_DRIFT_ASSIGNEE` (default `serhii-chernenko`).
+Before 2026-12-15 the failure issue landed in Linear unassigned (BES-623).
 
 A second workflow, `.github/workflows/models-drift-watchdog.yml` (daily at
 07:40 UTC), guards against a scheduled run that GitHub silently skips (it
 skipped three on 2026-11-16, 23 and 30). It runs one matrix job per watched
-workflow; the list starts with `models-drift-check.yml`, and another
-scheduled check is watched by adding its file name to `matrix.workflow`.
+workflow; the list holds `models-drift-check.yml` and
+`voice-models-drift-check.yml`, and another scheduled check is watched by
+adding its file name to `matrix.workflow` (it needs a `workflow_dispatch`
+trigger). Only `schedule` and `workflow_dispatch` runs count, because the
+voice check also runs on pull requests, where it succeeds without checking
+anything.
 `scripts/drift-watchdog-decision.mjs` (pure logic,
 `tests/unit/scripts/drift-watchdog-decision.spec.ts`) takes the newest run of
 that workflow that completed and was not canceled (measured from when it last started, so a
 re-run counts as fresh): older than 100 hours starts one with
 `gh workflow run`. The alert and the resolution use the newest run that
 **succeeded** instead, so a check that runs but fails every time still
-alerts: older than 192 hours (8 days), or no successful run at all, opens or
-comments on an assigned issue marked
-`<!-- models-drift-watchdog:<workflow file> -->` ("<workflow file> has had no
-successful run for 8 days"; for the drift check it links any open issue with
-the `<!-- models-drift-check -->` or
-`<!-- models-drift-check-workflow-failure -->` marker); a successful run
-within 100 hours closes that issue again. The decision outputs are
+alerts: older than 192 hours (8 days), or no successful run at all, raises
+an Urgent (priority 1) Linear alert titled "<workflow file> has had no
+successful run for 8 days"; a successful run within 100 hours closes it
+again with `--resolve` under the same title. The body is static text (no age
+in hours, no run URL; the helper links the run outside the fingerprinted
+body) and points at the check's own failure alert, so an unchanged state
+adds no daily comment. It changes only when the dispatch starts or stops
+failing, which is a real update. The decision outputs are
 `age_hours` (newest completed run), `success_age_hours`, `dispatch`, `alert`
 and `resolved`. A workflow that is newly added to the matrix with no run
 history alerts on its first watchdog run and is dispatched.
@@ -818,10 +830,10 @@ The dispatch step has `continue-on-error: true`: a disabled or renamed
 workflow, or one without `workflow_dispatch`, fails `gh workflow run` with 404
 or 422, and without it the default `success()` would skip the alert exactly
 then. The alert step also runs when `steps.dispatch.outcome == 'failure'`;
-the issue (or comment) then says the dispatch itself failed, and its title
-reads "<workflow file> has had no successful run and could not be started"
-when the 8-day alert is not yet due. Issues are found by the title fragment
-"has had no successful run", then filtered by the marker.
+the alert body then says the dispatch itself failed. It keeps the 8-day
+title even when that alert is not yet due, so the one `--resolve` call
+closes it. The job needs only `actions: write` and `contents: read`, and no
+`pnpm install`: the helper uses Node built-ins.
 
 Step order in the job:
 
@@ -921,8 +933,9 @@ Step order in the job:
 11. **Fail job when the drift needs a human** (`fail_run`) — the run stays
     red when the snapshot fails the checks, or when a proposal was dropped
     and nothing else changed. In that second case no PR can open
-    (create-pull-request needs a commit), so the catch-all tracking issue
-    below carries the successor log and the failed step's log.
+    (create-pull-request needs a commit), so the catch-all Linear alert
+    below names the proposed ids and the drop reason, and the job summary
+    carries the successor log and the failed step's log.
 
 Before 2026-12-15 the validation gate only ran when something was
 proposed, so two structural failures stayed latent until the first real proposal on 2026-10-05
@@ -983,32 +996,37 @@ and 30.
   commits as above. A human still reads the diff — a refreshed snapshot can
   rename a model users already picked, and a proposed successor still needs
   its capability flags spot-checked against the provider's docs.
-- **Failure:** the job stays a loud red X and a human-visible tracking issue
-  is opened (or commented on, deduplicated). Two disjoint paths:
-  - If `models:fetch` exits non-zero, the workflow captures the exit code,
-    writes the full fetch log to the job summary, and opens or comments on a
-    single tracking issue (deduped by a `<!-- models-drift-check -->` body
-    marker). For exit 3 (a curated id missing or incomplete, see "Soft
-    failure on a retired model") the snapshot was refreshed with the
-    previous entries, the refresh PR still opens, and the issue body says so,
-    lists the ids and links that PR. The run stays red anyway: the deliberate
-    catalog edit is still made by hand. A comment on an issue that is
-    already open is only added when the list of missing ids changed: the
-    sorted ids are hashed (sha256) into a hidden
-    `<!-- missing-ids-fingerprint:<hash> -->` line in the issue body and
-    every comment, and the run skips the comment when the newest one carries
-    the same hash. Other exit codes always comment.
+- **Failure:** the job stays a loud red X and one Linear alert, "models.dev
+  drift check failed" (priority 2, High), is raised or updated. Both
+  failure paths use that one title, so a cause that changes updates the same
+  issue, and the run that finishes clean closes it. The body never holds a
+  run URL, a timestamp or a log (the log is in the job summary; the helper
+  links the run outside the fingerprinted body), so the same cause two weeks
+  in a row adds no comment. Two disjoint paths:
+  - If `models:fetch` exits non-zero, the workflow captures the exit code
+    and writes the full fetch log to the job summary. For exit 3 (a curated
+    id missing or incomplete, see "Soft failure on a retired model") the
+    snapshot was refreshed with the previous entries, the refresh PR still
+    opens, and the alert body says so, lists the ids and links that PR (a
+    new refresh PR number is a real change and updates the alert). The run
+    stays red anyway: the deliberate catalog edit is still made by hand.
+    The body is the missing ids list, so an unchanged list adds nothing.
   - If `models:fetch` exits 0 but the refreshed snapshot fails validation
     (after the draft refresh PR is opened), a proposal is dropped with
-    nothing else to PR, or any other later step fails, a separate catch-all
-    step opens or comments on its own tracking issue
-    (marker `<!-- models-drift-check-workflow-failure -->`). The same step
-    fires when a setup step (checkout, pnpm, Node.js, install) failed before
-    `models:fetch` ran, so the exit code output is empty; its body then says
-    the run failed before `models:fetch` and links the run. Exit 1 and 3 stay
-    with the fetch-failure step, so one cause never opens two issues. Bot commits in
-    this workflow skip husky hooks via a job-level `HUSKY: 0`, so they never
-    run dev-machine pre-commit tooling.
+    nothing else to PR, or any other later step fails, a catch-all step
+    raises the same alert with the cause in its body. The same step fires
+    when a setup step (checkout, pnpm, Node.js, install) failed before
+    `models:fetch` ran, so the exit code output is empty (if checkout
+    itself failed, the script is not there and no alert is sent; the run is
+    red and the watchdog catches a check that never succeeds). Exit 1 and 3
+    stay with the fetch-failure step, so one cause never raises two alerts.
+    The "Fail job when models:fetch failed" step runs even if the alert step
+    failed (for example without `LINEAR_API_KEY`), so the original failure
+    is never hidden. Bot commits in this workflow skip husky hooks via a
+    job-level `HUSKY: 0`, so they never run dev-machine pre-commit tooling.
+- **Clean run:** the last step, "Close the drift-check failure alert",
+  runs only when every step succeeded and `models:fetch` exited 0, and
+  closes the alert with `--resolve`.
 
 ## Favorites are DB-persisted, not localStorage
 

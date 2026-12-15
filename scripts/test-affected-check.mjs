@@ -3937,7 +3937,7 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/voice-models-drift.spec.ts'],
     },
     {
-      pattern: /^(scripts\/(linear-alert|linear-request)\.mjs|\.github\/workflows\/voice-models-drift-check\.yml|tests\/unit\/scripts\/linear-alert\.spec\.ts)$/,
+      pattern: /^(scripts\/(linear-alert|linear-request)\.mjs|\.github\/workflows\/(voice-models-drift-check|models-drift-check|models-drift-watchdog)\.yml|tests\/unit\/scripts\/linear-alert\.spec\.ts)$/,
       tests: ['tests/unit/scripts/linear-alert.spec.ts'],
     },
     {

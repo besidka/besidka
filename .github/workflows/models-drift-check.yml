@@ -243,7 +243,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # Shared by the refresh PR body and the tracking issue.
+      # Goes into the refresh PR body when one opens.
       - name: Write proposal drop report
         if: steps.validation.outputs.proposal_dropped == 'true'
         shell: bash
@@ -497,8 +497,8 @@ jobs:
       # Keeps the run red when action is needed: the refreshed snapshot
       # fails the checks (the draft refresh PR above shows it), or a
       # proposal was dropped and nothing else changed, so no PR can open
-      # (create-pull-request needs a commit) and only the tracking issue
-      # opened by the catch-all step below reports it.
+      # (create-pull-request needs a commit) and only the Linear alert
+      # raised by the catch-all step below reports it.
       - name: Fail job when the drift needs a human
         if: steps.validation.outputs.fail_run == 'true'
         env:
@@ -507,7 +507,7 @@ jobs:
           if [ "$SNAPSHOT_FAILED" == "true" ]; then
             echo "The refreshed snapshot fails the catalog checks; see the draft refresh PR."
           else
-            echo "A proposed successor was dropped and nothing else changed; see the tracking issue."
+            echo "A proposed successor was dropped and nothing else changed; see the Linear alert."
           fi
           exit 1
 
@@ -515,31 +515,44 @@ jobs:
       # model id is missing or incomplete on models.dev: the snapshot was
       # still refreshed with the previous entries kept for those ids, and the
       # refresh PR (when one opened) carries the rest of the drift. Any other
-      # code wrote nothing. Opens a single tracking issue (or comments on the
-      # existing open one) instead of leaving a silent red X, and runs even
-      # when an earlier step failed. The job is re-failed below. For exit 3 a
-      # comment on the open issue is skipped while the sorted list of missing
-      # ids (fingerprinted in a hidden comment of the issue body or the
-      # newest comment) is the same, so a persistent gap does not comment
-      # twice a week.
-      - name: Open or update drift-check failure issue
+      # code wrote nothing. Raises the one Linear alert of this workflow
+      # instead of leaving a silent red X, and runs even when an earlier step
+      # failed. The body holds no run URL, timestamp or log (the helper links
+      # the run outside the fingerprinted body, and the log is in the job
+      # summary), so a persistent gap does not comment twice a week.
+      - name: Raise the drift-check failure alert
         if: "!cancelled() && steps.fetch.outputs.exit_code != '0' && steps.fetch.outputs.exit_code != ''"
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           EXIT_CODE: ${{ steps.fetch.outputs.exit_code }}
           PR_URL: ${{ steps.open-pr.outputs.pull-request-url }}
           SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
         run: |
-          MARKER='<!-- models-drift-check -->'
-          TITLE='models.dev drift check failed: curated model missing or incomplete'
-          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-
-          FINGERPRINT=$( (grep -oE '^- .[^ ]+' "$RUNNER_TEMP/missing-models.md" 2>/dev/null || true) | sort | sha256sum | cut -d' ' -f1)
-
-          DETAILS_FILE="$RUNNER_TEMP/drift-issue-details.md"
+          BODY_FILE="$RUNNER_TEMP/drift-alert-body.md"
           {
+            echo "Automated \`models:fetch\` exited with code $EXIT_CODE."
+            echo ""
             if [ "$EXIT_CODE" == "3" ]; then
+              echo "A curated model id is missing or incomplete on models.dev."
+              echo "The run stays red on purpose until each id gets a"
+              echo "deliberate catalog edit:"
+            else
+              echo "No snapshot was written. A curated model id may be"
+              echo "missing or incomplete on models.dev, or the catalog could"
+              echo "not be fetched. Check the fetch log in the job summary of"
+              echo "the linked run. For a missing id, make a deliberate"
+              echo "catalog edit:"
+            fi
+            echo ""
+            echo "- Remove or replace the id in \`providers/*.ts\`, **or**"
+            echo "- Add it to \`EXEMPT_IDS\` in \`scripts/fetch-models-metadata.mjs\`"
+            echo "  and fully curate its metadata (including \`status: 'deprecated'\`"
+            echo "  for retired-but-kept legacy models) in \`providers/*.ts\`."
+            echo ""
+            echo "See \`docs/models-data-fetching.md\`."
+            if [ "$EXIT_CODE" == "3" ]; then
+              echo ""
               echo "The snapshot was refreshed with the previous entries kept"
               echo "for the ids below, so the rest of the drift is not lost."
               if [ -n "$PR_URL" ]; then
@@ -555,175 +568,88 @@ jobs:
                 echo ""
                 cat "$RUNNER_TEMP/missing-models.md"
               fi
-              echo ""
-              echo "<!-- missing-ids-fingerprint:${FINGERPRINT} -->"
             fi
-            echo ""
-            echo "Workflow run: $RUN_URL"
-            echo ""
-            echo '```'
-            cat "$RUNNER_TEMP/models-fetch.log"
-            echo '```'
-          } > "$DETAILS_FILE"
-
-          BODY_FILE="$RUNNER_TEMP/drift-issue-body.md"
-          {
-            echo "$MARKER"
-            echo ""
-            echo "Automated \`models:fetch\` exited with code $EXIT_CODE."
-            echo ""
-            if [ "$EXIT_CODE" == "3" ]; then
-              echo "A curated model id is missing or incomplete on models.dev."
-              echo "The run stays red on purpose until each id gets a"
-              echo "deliberate catalog edit:"
-            else
-              echo "No snapshot was written. A curated model id may be"
-              echo "missing or incomplete on models.dev, or the catalog could"
-              echo "not be fetched. Check the log below. For a missing id,"
-              echo "make a deliberate catalog edit:"
-            fi
-            echo ""
-            echo "- Remove or replace the id in \`providers/*.ts\`, **or**"
-            echo "- Add it to \`EXEMPT_IDS\` in \`scripts/fetch-models-metadata.mjs\`"
-            echo "  and fully curate its metadata (including \`status: 'deprecated'\`"
-            echo "  for retired-but-kept legacy models) in \`providers/*.ts\`."
-            echo ""
-            echo "See \`docs/models-data-fetching.md\`."
-            echo ""
-            cat "$DETAILS_FILE"
           } > "$BODY_FILE"
-
-          EXISTING=$(gh issue list \
-            --state open \
-            --search "models.dev drift check failed in:title" \
-            --json number,body \
-            --jq ".[] | select(.body | contains(\"$MARKER\")) | .number" \
-            | head -n1)
-
-          if [ -n "$EXISTING" ]; then
-            LAST_FINGERPRINT=$(gh issue view "$EXISTING" \
-              --json body,comments \
-              --jq '[(.body, .comments[].body) | capture("missing-ids-fingerprint:(?<hash>[0-9a-f]+)").hash] | last // empty')
-
-            if [ "$EXIT_CODE" == "3" ] && [ "$LAST_FINGERPRINT" == "$FINGERPRINT" ]; then
-              echo "The missing ids did not change since the last report; no new comment."
-              exit 0
-            fi
-
-            {
-              echo "Another failing run (exit code $EXIT_CODE)."
-              cat "$DETAILS_FILE"
-            } | gh issue comment "$EXISTING" --body-file -
-            gh issue edit "$EXISTING" --add-assignee "$ALERT_ASSIGNEE"
-          else
-            # Create the bug label idempotently in case it is missing;
-            # a missing label would otherwise fail issue creation.
-            gh label create bug --color D73A4A 2>/dev/null || true
-            gh issue create \
-              --title "$TITLE" \
-              --body-file "$BODY_FILE" \
-              --label "bug" \
-              --assignee "$ALERT_ASSIGNEE"
-          fi
+          node scripts/linear-alert.mjs \
+            --title "models.dev drift check failed" \
+            --body-file "$BODY_FILE" \
+            --priority 2
 
       # Catch-all: fetch exited 0 but a later step failed (the refreshed
       # snapshot failed validation, a proposal was dropped with no PR, or
       # pull request creation), or a setup step (checkout, pnpm, Node.js,
       # install) failed before models:fetch ran, so exit_code is empty.
-      # Opens-or-comments a distinctly marked tracking issue instead of
-      # leaving a silent red X. Disjoint from the fetch-failure path above,
-      # which gates on a non-zero, non-empty exit_code and covers exit 3
-      # itself.
-      - name: Open or update workflow failure issue
+      # Raises the same Linear alert as the fetch-failure step above, whose
+      # body changes with the cause, instead of leaving a silent red X.
+      # Disjoint from the fetch-failure path, which gates on a non-zero,
+      # non-empty exit_code and covers exit 3 itself. The body holds no run
+      # URL or log, like the fetch-failure body.
+      - name: Raise the workflow failure alert
         if: failure() && (steps.fetch.outputs.exit_code == '0' || steps.fetch.outputs.exit_code == '')
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           EXIT_CODE: ${{ steps.fetch.outputs.exit_code }}
           PR_URL: ${{ steps.open-pr.outputs.pull-request-url }}
           SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
           PROPOSAL_ONLY_FAILURE: ${{ steps.validation.outputs.proposal_only_failure }}
+          PROPOSAL_DROP_REASON: ${{ steps.validation.outputs.proposal_drop_reason }}
+          PROPOSED_IDS: ${{ steps.successors.outputs.proposed_ids }}
         run: |
-          MARKER='<!-- models-drift-check-workflow-failure -->'
-          TITLE='models.dev drift check workflow failed'
-          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-
-          BODY_FILE="$RUNNER_TEMP/drift-workflow-issue-body.md"
+          BODY_FILE="$RUNNER_TEMP/drift-workflow-alert-body.md"
           {
-            echo "$MARKER"
-            echo ""
             if [ -z "$EXIT_CODE" ]; then
               echo "The run failed before \`models:fetch\` ran, in a setup"
               echo "step (checkout, pnpm, Node.js or dependency install), so"
-              echo "nothing was checked this time. Check the run logs."
+              echo "nothing was checked this time. Check the logs of the"
+              echo "linked run."
             elif [ "$SNAPSHOT_FAILED" == "true" ]; then
               echo "The refreshed models.dev snapshot fails the catalog"
               echo "checks (lint, typecheck or the model catalog tests)."
               echo "The draft refresh PR shows the drift and the failing"
-              echo "output: ${PR_URL:-not opened, see the run}"
+              echo "output: ${PR_URL:-not opened, see the linked run}"
             elif [ "$PROPOSAL_ONLY_FAILURE" == "true" ]; then
               echo "A same-family successor was proposed but dropped, and the"
               echo "snapshot did not change, so there is no refresh PR."
               echo ""
-              cat "$RUNNER_TEMP/proposal-drop.md"
+              echo "Proposed ids: ${PROPOSED_IDS:-none}"
+              echo "Dropped because of: ${PROPOSAL_DROP_REASON:-unknown}"
+              echo ""
+              echo "The job summary of the linked run has the successor log"
+              echo "and the failing output. Curate it by hand or add the id"
+              echo "to \`DECLINED_IDS\` in"
+              echo "\`scripts/detect-model-successors.mjs\`."
             else
               echo "A \`models-metadata-drift\` workflow step failed **after**"
               echo "\`models:fetch\` exited successfully (exit code 0),"
               echo "most likely the refresh pull request step or the"
-              echo "unreviewed models issue step. Check the run logs."
-            fi
-            echo ""
-            echo "Workflow run: $RUN_URL"
-            if [ -f "$RUNNER_TEMP/models-fetch.log" ]; then
-              echo ""
-              echo "Fetch log from this run (informational):"
-              echo '```'
-              cat "$RUNNER_TEMP/models-fetch.log"
-              echo '```'
+              echo "unreviewed models issue step. Check the logs of the"
+              echo "linked run."
             fi
           } > "$BODY_FILE"
-
-          EXISTING=$(gh issue list \
-            --state open \
-            --search "drift check workflow failed in:title" \
-            --json number,body \
-            --jq ".[] | select(.body | contains(\"$MARKER\")) | .number" \
-            | head -n1)
-
-          if [ -n "$EXISTING" ]; then
-            {
-              echo "Another failing run: $RUN_URL"
-              if [ -n "$PR_URL" ]; then
-                echo ""
-                echo "Refresh PR with the drift and the failing output: $PR_URL"
-              fi
-              if [ "$PROPOSAL_ONLY_FAILURE" == "true" ]; then
-                echo ""
-                cat "$RUNNER_TEMP/proposal-drop.md"
-              fi
-              if [ -f "$RUNNER_TEMP/models-fetch.log" ]; then
-                echo ""
-                echo '```'
-                cat "$RUNNER_TEMP/models-fetch.log"
-                echo '```'
-              fi
-            } | gh issue comment "$EXISTING" --body-file -
-            gh issue edit "$EXISTING" --add-assignee "$ALERT_ASSIGNEE"
-          else
-            gh label create bug --color D73A4A 2>/dev/null || true
-            gh issue create \
-              --title "$TITLE" \
-              --body-file "$BODY_FILE" \
-              --label "bug" \
-              --assignee "$ALERT_ASSIGNEE"
-          fi
+          node scripts/linear-alert.mjs \
+            --title "models.dev drift check failed" \
+            --body-file "$BODY_FILE" \
+            --priority 2
 
       # Stays red for exit 3 too, even though the snapshot was refreshed: the
       # missing curated ids still need a human.
       - name: Fail job when models:fetch failed
-        if: steps.fetch.outputs.exit_code != '0'
+        if: "!cancelled() && steps.fetch.outputs.exit_code != '0' && steps.fetch.outputs.exit_code != ''"
         env:
           EXIT_CODE: ${{ steps.fetch.outputs.exit_code }}
         run: |
           echo "models:fetch exited $EXIT_CODE"
           exit 1
+
+      # Only a run that fetched cleanly and finished every step closes the
+      # alert, whichever of the two paths above raised it.
+      - name: Close the drift-check failure alert
+        if: success() && steps.fetch.outputs.exit_code == '0'
+        shell: bash
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: >-
+          node scripts/linear-alert.mjs
+          --title "models.dev drift check failed"
+          --resolve

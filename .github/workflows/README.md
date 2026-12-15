@@ -551,27 +551,34 @@ Triggers on Monday and Thursday (`cron: 0 9 * * 1,4`) and manually via
 successors, validates the catalog and opens a refresh PR. A curated id that
 models.dev dropped no longer stops the refresh: the fetch exits with code 3,
 the snapshot keeps the previous entries for those ids, the PR lists them and
-the run stays red (a comment on the open failure issue is only added when
-the list of missing ids changed). A failure in a setup step before the fetch
-opens the workflow-failure issue. Issues it opens are assigned to the
+the run stays red. Failures raise one Linear alert, "models.dev drift check
+failed" (priority 2, High), through `scripts/linear-alert.mjs` and the
+`LINEAR_API_KEY` secret: an exit 1 or 3 of the fetch, a failed later step and
+a failed setup step all use it, its body holds no run URL or log so an
+unchanged cause adds no comment, and a clean run closes it. No GitHub issue is
+opened for a failure. The weekly "models.dev lists new models to review"
+GitHub issue stays (a review list, not an alert) and is assigned to the
 repository variable `MODELS_DRIFT_ASSIGNEE` (default `serhii-chernenko`). See
 [`/docs/models-data-fetching.md`](/docs/models-data-fetching.md).
 
 ### `models-drift-watchdog.yml` - Models Drift Watchdog
 
 Triggers daily (`cron: 40 7 * * *`) and manually via `workflow_dispatch`.
-One matrix job per watched workflow (`matrix.workflow`, today only
-`models-drift-check.yml`). Decides from two times
+One matrix job per watched workflow (`matrix.workflow`:
+`models-drift-check.yml` and `voice-models-drift-check.yml`; only `schedule`
+and `workflow_dispatch` runs count, not pull request runs). Decides from two times
 (`scripts/drift-watchdog-decision.mjs`), each measured from when a run last started (a re-run counts as fresh): the
 newest completed, not canceled run, older than 100 hours starts one with
 `gh workflow run`; the newest **successful** run, older than 8 days (or none),
-opens an assigned issue titled "<workflow file> has had no successful run for
-8 days" (marker `<!-- models-drift-watchdog:<workflow file> -->`, linking open
-drift-check issues for `models-drift-check.yml`), and within 100 hours closes
-that issue again. A check that runs but fails every time therefore still
-alerts. The dispatch step is `continue-on-error`: if `gh workflow run` fails
-(workflow disabled or renamed, no `workflow_dispatch`), the alert step still
-runs and the issue says the dispatch itself failed. A watched workflow needs
+raises an Urgent (priority 1) Linear alert titled "<workflow file> has had no
+successful run for 8 days" through `scripts/linear-alert.mjs`, and within 100
+hours closes it again with `--resolve`. The alert body has no age in hours and
+no run URL, so an unchanged state adds no daily comment. A check that runs but
+fails every time therefore still alerts. The dispatch step is
+`continue-on-error`: if `gh workflow run` fails (workflow disabled or renamed,
+no `workflow_dispatch`), the alert step still runs and the alert says the
+dispatch itself failed. The job needs only `actions: write` and
+`contents: read`, plus `LINEAR_API_KEY`. A watched workflow needs
 a `workflow_dispatch` trigger. A newly watched workflow with no run history
 alerts on its first watchdog run and is dispatched.
 
@@ -854,7 +861,7 @@ main (long-lived):
 | `CLOUDFLARE_ACCOUNT_ID` | preview-deploy, preview-cleanup, production, voice-models-drift-check | Deploy, Workers AI model search |
 | `CLOUDFLARE_API_TOKEN` | preview-deploy, preview-cleanup, production, voice-models-drift-check | Deploy, Workers AI model search |
 | `CLOUDFLARE_AI_READ_TOKEN` (optional) | voice-models-drift-check | Read-only Workers AI model search; without it the check uses `CLOUDFLARE_API_TOKEN` |
-| `LINEAR_API_KEY` | linear-docs-sync, voice-models-drift-check | Docs sync and alerts (Linear personal API key, write access to team BES) |
+| `LINEAR_API_KEY` | linear-docs-sync, voice-models-drift-check, models-drift-check, models-drift-watchdog | Docs sync and alerts (Linear personal API key, write access to team BES) |
 | `github.token` | All workflows | Build + Deploy |
 
 Build-time workflows (`preview-build.yml`) require no secrets. Only the `deploy` and `deploy-preview` jobs of `production.yml` declare a GitHub `environment:` (`production`); the other deploy-time workflows (`preview-deploy.yml`, `preview-cleanup.yml`) do not. They use Actions secrets (`CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` are inherited from the `besidka` organization, not set on the repository) and `github.token`. CI never handles runtime secret values for Previews; those are set out-of-band (see [`/docs/cloudflare-previews.md`](/docs/cloudflare-previews.md)).

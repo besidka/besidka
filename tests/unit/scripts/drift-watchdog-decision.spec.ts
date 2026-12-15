@@ -266,12 +266,17 @@ describe('scripts/drift-watchdog-decision.mjs CLI', () => {
 })
 
 describe('models-drift-watchdog workflow wiring', () => {
+  const alertStepName = 'Raise the not-running Linear alert'
+  const resolveStepName
+    = 'Close the not-running Linear alert once the check succeeded again'
+
   it('runs daily with the least privileges it needs', () => {
     expect(workflow).toContain('cron: \'40 7 * * *\'')
     expect(workflow).toContain('workflow_dispatch:')
     expect(workflow).toContain('actions: write')
-    expect(workflow).toContain('issues: write')
     expect(workflow).toContain('contents: read')
+    expect(workflow).not.toContain('issues: write')
+    expect(workflow).not.toContain('ALERT_ASSIGNEE')
     expect(workflow).not.toContain('secrets.GITHUB_TOKEN')
   })
 
@@ -283,22 +288,50 @@ describe('models-drift-watchdog workflow wiring', () => {
     expect(workflow).toContain('gh workflow run "$WATCHED_WORKFLOW"')
   })
 
-  it('watches every workflow in the matrix, starting with the drift check', () => {
-    expect(workflow).toContain('workflow:\n          - models-drift-check.yml')
+  it('watches the models and voice drift checks', () => {
+    const matrix = (parse(workflow) as {
+      jobs: { watch: { strategy: { matrix: { workflow: string[] } } } }
+    }).jobs.watch.strategy.matrix.workflow
+
+    expect(matrix).toEqual([
+      'models-drift-check.yml',
+      'voice-models-drift-check.yml',
+    ])
     expect(workflow).toContain('--workflow "$WATCHED_WORKFLOW"')
-    expect(workflow).toContain(
-      'MARKER="<!-- models-drift-watchdog:${WATCHED_WORKFLOW} -->"',
-    )
+  })
+
+  it('lets every watched workflow be started by hand', () => {
+    for (const watched of [
+      'models-drift-check.yml',
+      'voice-models-drift-check.yml',
+    ]) {
+      const watchedWorkflow = readFileSync(
+        join(repositoryRoot, '.github/workflows', watched),
+        'utf8',
+      )
+
+      expect(watchedWorkflow).toMatch(/^ {2}workflow_dispatch:/m)
+    }
   })
 
   it('measures runs from their last start, falling back to createdAt', () => {
     const run = stepNamed('Find the newest completed and successful runs').run
 
-    expect(run).toContain('--json startedAt,createdAt,status,conclusion')
+    expect(run).toContain(
+      '--json startedAt,createdAt,status,conclusion,event',
+    )
     expect(run).toContain('(.startedAt // .createdAt)')
     expect(run).toContain('select(.conclusion == "success")')
     expect(run).toContain('last_run_at=')
     expect(run).toContain('last_success_at=')
+  })
+
+  it('ignores pull request runs of a watched workflow', () => {
+    const run = stepNamed('Find the newest completed and successful runs').run
+    const eventFilter
+      = 'select(.event == "schedule" or .event == "workflow_dispatch")'
+
+    expect((run ?? '').split(eventFilter)).toHaveLength(3)
   })
 
   it('feeds both times to the decision script', () => {
@@ -312,7 +345,7 @@ describe('models-drift-watchdog workflow wiring', () => {
 
   it('lets the dispatch fail without skipping the alert', () => {
     const dispatch = stepNamed('Run the watched workflow now')
-    const alert = stepNamed('Open or update the not-running issue')
+    const alert = stepNamed(alertStepName)
 
     expect(dispatch.id).toBe('dispatch')
     expect(dispatch['continue-on-error']).toBe(true)
@@ -323,33 +356,44 @@ describe('models-drift-watchdog workflow wiring', () => {
     expect(alert.env?.DISPATCH_OUTCOME).toBe('${{ steps.dispatch.outcome }}')
   })
 
-  it('says in the issue that the dispatch itself failed', () => {
-    const run = stepNamed('Open or update the not-running issue').run
+  it('says in the alert that the dispatch itself failed', () => {
+    const run = stepNamed(alertStepName).run
 
     expect(run).toContain('if [ "$DISPATCH_OUTCOME" == "failure" ]')
     expect(run).toContain('The dispatch itself failed')
-    expect(run).toContain('gh issue comment "$EXISTING" --body-file "$DETAILS_FILE"')
-    expect(run).toContain('cat "$DETAILS_FILE"')
   })
 
-  it('titles the issue by successful runs and finds it by the marker', () => {
-    const run = stepNamed('Open or update the not-running issue').run
-    const closeRun = stepNamed(
-      'Close the not-running issue once the check succeeded again',
-    ).run
+  it('raises an Urgent Linear alert, not a GitHub issue', () => {
+    const alert = stepNamed(alertStepName)
 
-    expect(run).toContain('has had no successful run for 8 days')
-    expect(run).toContain('"\\"has had no successful run\\" in:title"')
-    expect(run).toContain('contains(\\"$MARKER\\")')
-    expect(closeRun).toContain('"\\"has had no successful run\\" in:title"')
-    expect(closeRun).toContain('contains(\\"$MARKER\\")')
+    expect(alert.env?.LINEAR_API_KEY).toBe('${{ secrets.LINEAR_API_KEY }}')
+    expect(alert.run).toContain('node scripts/linear-alert.mjs')
+    expect(alert.run).toContain(
+      '--title "${WATCHED_WORKFLOW} has had no successful run for 8 days"',
+    )
+    expect(alert.run).toContain('--body-file "$BODY_FILE"')
+    expect(alert.run).toContain('--priority 1')
+    expect(workflow).not.toContain('gh issue')
   })
 
-  it('links open issues of the drift check itself', () => {
-    const run = stepNamed('Open or update the not-running issue').run
+  it('keeps the alert body the same from day to day', () => {
+    const alert = stepNamed(alertStepName)
 
-    expect(run).toContain('"$WATCHED_WORKFLOW" == "models-drift-check.yml"')
-    expect(run).toContain('<!-- models-drift-check-workflow-failure -->')
-    expect(run).toContain('<!-- models-drift-check -->')
+    expect(alert.env).not.toHaveProperty('AGE_HOURS')
+    expect(alert.env).not.toHaveProperty('SUCCESS_AGE_HOURS')
+    expect(alert.run).not.toMatch(/hours ago|AGE_HOURS|RUN_URL|GITHUB_RUN_ID/)
+  })
+
+  it('closes the alert under the same title once the check succeeded', () => {
+    const resolve = stepNamed(resolveStepName)
+
+    expect(resolve.if).toBe('steps.decision.outputs.resolved == \'true\'')
+    expect(resolve.env?.LINEAR_API_KEY).toBe('${{ secrets.LINEAR_API_KEY }}')
+    expect(resolve.run).toContain('node scripts/linear-alert.mjs')
+    expect(resolve.run).toContain(
+      '--title "${WATCHED_WORKFLOW} has had no successful run for 8 days"',
+    )
+    expect(resolve.run).toContain('--resolve')
+    expect(resolve.run).not.toContain('--priority')
   })
 })

@@ -18,15 +18,14 @@ jobs:
       matrix:
         workflow:
           - models-drift-check.yml
+          - voice-models-drift-check.yml
     timeout-minutes: 5
     permissions:
       actions: write
-      issues: write
       contents: read
 
     env:
       GH_TOKEN: ${{ github.token }}
-      ALERT_ASSIGNEE: ${{ vars.MODELS_DRIFT_ASSIGNEE || 'serhii-chernenko' }}
       WATCHED_WORKFLOW: ${{ matrix.workflow }}
 
     steps:
@@ -44,17 +43,19 @@ jobs:
       # decides whether to start one. last_success_at is the newest
       # successful run: it decides the alert, so a check that runs but fails
       # every time still alerts. Each run counts from when it last started
-      # (a re-run restarts startedAt), falling back to createdAt.
+      # (a re-run restarts startedAt), falling back to createdAt. Only
+      # scheduled and manually dispatched runs count: a pull request run of
+      # the voice check succeeds without ever running the check itself.
       - name: Find the newest completed and successful runs
         id: last-run
         shell: bash
         run: |
           RUNS=$(gh run list \
             --workflow "$WATCHED_WORKFLOW" \
-            --limit 30 \
-            --json startedAt,createdAt,status,conclusion)
-          LAST_RUN_AT=$(jq -r '[.[] | select(.status == "completed" and .conclusion != "cancelled") | (.startedAt // .createdAt)] | sort | last // empty' <<< "$RUNS")
-          LAST_SUCCESS_AT=$(jq -r '[.[] | select(.conclusion == "success") | (.startedAt // .createdAt)] | sort | last // empty' <<< "$RUNS")
+            --limit 100 \
+            --json startedAt,createdAt,status,conclusion,event)
+          LAST_RUN_AT=$(jq -r '[.[] | select(.event == "schedule" or .event == "workflow_dispatch") | select(.status == "completed" and .conclusion != "cancelled") | (.startedAt // .createdAt)] | sort | last // empty' <<< "$RUNS")
+          LAST_SUCCESS_AT=$(jq -r '[.[] | select(.event == "schedule" or .event == "workflow_dispatch") | select(.conclusion == "success") | (.startedAt // .createdAt)] | sort | last // empty' <<< "$RUNS")
           echo "last_run_at=${LAST_RUN_AT}" >> "$GITHUB_OUTPUT"
           echo "last_success_at=${LAST_SUCCESS_AT}" >> "$GITHUB_OUTPUT"
 
@@ -80,40 +81,31 @@ jobs:
         shell: bash
         run: gh workflow run "$WATCHED_WORKFLOW"
 
-      - name: Open or update the not-running issue
+      # The Linear alert keeps one issue per watched workflow, found by its
+      # exact title. The body never holds an age in hours or a run URL (the
+      # helper adds the run link outside the fingerprinted body), so an
+      # unchanged state leaves the issue alone instead of commenting daily.
+      - name: Raise the not-running Linear alert
         if: steps.decision.outputs.alert == 'true' || steps.dispatch.outcome == 'failure'
         shell: bash
         env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           ALERT: ${{ steps.decision.outputs.alert }}
-          AGE_HOURS: ${{ steps.decision.outputs.age_hours }}
-          SUCCESS_AGE_HOURS: ${{ steps.decision.outputs.success_age_hours }}
           DISPATCH_OUTCOME: ${{ steps.dispatch.outcome }}
         run: |
-          MARKER="<!-- models-drift-watchdog:${WATCHED_WORKFLOW} -->"
-          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-
-          if [ "$ALERT" == "true" ]; then
-            TITLE="${WATCHED_WORKFLOW} has had no successful run for 8 days"
-          else
-            TITLE="${WATCHED_WORKFLOW} has had no successful run and could not be started"
-          fi
-
-          RELATED=""
-          if [ "$WATCHED_WORKFLOW" == "models-drift-check.yml" ]; then
-            RELATED=$(gh issue list \
-              --state open \
-              --limit 200 \
-              --json url,body \
-              --jq '.[] | select(.body | contains("<!-- models-drift-check-workflow-failure -->") or contains("<!-- models-drift-check -->")) | "- " + .url')
-          fi
-
-          DETAILS_FILE="$RUNNER_TEMP/watchdog-issue-details.md"
+          BODY_FILE="$RUNNER_TEMP/watchdog-alert-body.md"
           {
             if [ "$ALERT" == "true" ]; then
-              echo "No successful run of \`$WATCHED_WORKFLOW\` for more than"
-              echo "8 days (last successful run: $SUCCESS_AGE_HOURS hours ago,"
-              echo "last completed run: $AGE_HOURS hours ago; \"unknown\" means"
-              echo "none was found)."
+              echo "\`$WATCHED_WORKFLOW\` has had no successful run for more"
+              echo "than 8 days."
+              echo ""
+              echo "The watchdog starts a run itself once the newest completed"
+              echo "run is more than 100 hours old, so either that run failed"
+              echo "too or the check runs and fails every time. Look for the"
+              echo "failure alert of the check in Linear (\"models.dev drift"
+              echo "check failed\", \"models.dev drift check workflow failed\""
+              echo "or \"Voice models drift check failed\") and at the run"
+              echo "history of the workflow."
             else
               echo "The watchdog could not start \`$WATCHED_WORKFLOW\`."
             fi
@@ -123,61 +115,21 @@ jobs:
               echo "error. Check that the workflow exists under this file"
               echo "name, is enabled, and has a \`workflow_dispatch\` trigger."
             fi
-            if [ -n "$RELATED" ]; then
-              echo ""
-              echo "Open issues from the check itself:"
-              echo "$RELATED"
-            fi
             echo ""
-            echo "Watchdog run: $RUN_URL"
-          } > "$DETAILS_FILE"
+            echo "If this stays, check that the workflow is enabled and that"
+            echo "scheduled workflows are not disabled for the repository."
+          } > "$BODY_FILE"
+          node scripts/linear-alert.mjs \
+            --title "${WATCHED_WORKFLOW} has had no successful run for 8 days" \
+            --body-file "$BODY_FILE" \
+            --priority 1
 
-          EXISTING=$(gh issue list \
-            --state open \
-            --search "\"has had no successful run\" in:title" \
-            --json number,body \
-            --jq ".[] | select(.body | contains(\"$MARKER\")) | .number" \
-            | head -n1)
-
-          if [ -n "$EXISTING" ]; then
-            gh issue comment "$EXISTING" --body-file "$DETAILS_FILE"
-            gh issue edit "$EXISTING" --add-assignee "$ALERT_ASSIGNEE"
-          else
-            BODY_FILE="$RUNNER_TEMP/watchdog-issue-body.md"
-            {
-              echo "$MARKER"
-              echo ""
-              cat "$DETAILS_FILE"
-              echo ""
-              echo "If the issue stays, check that the workflow is enabled"
-              echo "and that scheduled workflows are not disabled for the"
-              echo "repository."
-            } > "$BODY_FILE"
-            gh label create bug --color D73A4A 2>/dev/null || true
-            gh issue create \
-              --title "$TITLE" \
-              --body-file "$BODY_FILE" \
-              --label "bug" \
-              --assignee "$ALERT_ASSIGNEE"
-          fi
-
-      - name: Close the not-running issue once the check succeeded again
+      - name: Close the not-running Linear alert once the check succeeded again
         if: steps.decision.outputs.resolved == 'true'
         shell: bash
         env:
-          SUCCESS_AGE_HOURS: ${{ steps.decision.outputs.success_age_hours }}
-        run: |
-          MARKER="<!-- models-drift-watchdog:${WATCHED_WORKFLOW} -->"
-
-          EXISTING=$(gh issue list \
-            --state open \
-            --search "\"has had no successful run\" in:title" \
-            --json number,body \
-            --jq ".[] | select(.body | contains(\"$MARKER\")) | .number" \
-            | head -n1)
-
-          if [ -n "$EXISTING" ]; then
-            echo "$WATCHED_WORKFLOW succeeded again (last successful run $SUCCESS_AGE_HOURS hours ago)." \
-              | gh issue comment "$EXISTING" --body-file -
-            gh issue close "$EXISTING"
-          fi
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: >-
+          node scripts/linear-alert.mjs
+          --title "${WATCHED_WORKFLOW} has had no successful run for 8 days"
+          --resolve
