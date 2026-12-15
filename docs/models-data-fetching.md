@@ -212,7 +212,9 @@ grouped by provider and sorted newest release date first, so a fresh release
 worth reviewing surfaces near the top instead of being buried under years of
 embedding/TTS/video/dated-snapshot noise.
 
-This is informational only — it always prints and never fails the command.
+The full list is informational only — it always prints and never fails the
+command. What makes a new model impossible to miss is the shorter list below
+it, "New upstream models every week".
 An unreviewed upstream model is expected and normal (models.dev tracks many
 models this app will never curate: embeddings, TTS, video, realtime,
 open-weights, and OpenAI/Google-internal chat-latest aliases). The point is
@@ -715,6 +717,36 @@ curl -s "https://generativelanguage.googleapis.com/v1beta/models?key=$GEMINI_API
   | jq '.models[].name'
 ```
 
+### New upstream models every week
+
+`providers/data/reviewed-uncurated-models.json` lists, per Besidka provider
+id, every uncurated models.dev id that a human reviewed and chose not to
+curate, each with a one-line reason (embedding, TTS, healthcare variant,
+dated snapshot, declined premium tier, third-party model on Alibaba Cloud and
+so on). `models:fetch` prints the uncurated ids that are **not** in that file
+as "New upstream models nobody has reviewed yet", and writes them as Markdown
+to the path in `UNREVIEWED_MODELS_REPORT` when it is set. It writes that file
+before its hard failures, so the list exists even in a week when a curated id
+is missing.
+
+The weekly drift check (below) surfaces that list every week in two places:
+a "New upstream models nobody has reviewed" section in the refresh PR body,
+when a PR opens, and a tracking issue (marker
+`<!-- models-drift-check-unreviewed -->`, title "models.dev lists new models
+to review") that it opens or comments on every run with a non-empty list and
+closes once the list is empty. Before 2026-12-15 a new model with no snapshot
+change and no successor proposal reached only the job summary, and the run
+was green (BES-617, review of PR 1382).
+
+To clear an entry, decide: curate the model in `providers/*.ts` after the
+full impact review (defaults, free tier, prices
+including web search, landing FAQ, key guides), or add its id with a reason
+to the JSON file. A same-family successor the detector proposes also stays in
+the list until its refresh PR merges. The file is checked by
+`tests/unit/scripts/reviewed-uncurated-models.spec.ts`: only curated
+providers, a reason for every id, and no id that is curated. `models:fetch`
+prints the same problems in its log.
+
 ## Scheduled drift check
 
 A weekly cron (`.github/workflows/models-drift-check.yml`, `0 9 * * 1`,
@@ -725,7 +757,10 @@ proposing same-family successors in the same weekly PR.
 Step order in the job:
 
 1. **Fetch model metadata** — `pnpm run models:fetch`, exit code captured
-   without short-circuiting later steps.
+   without short-circuiting later steps. It also writes the unreviewed
+   models list (see "New upstream models every week"), which the next step
+   reads as `found` (`true`, `false`, or `unknown` when the catalog never
+   loaded).
 2. **Commit snapshot refresh** — if the snapshot file is dirty, commits
    `providers/data/models-dev-snapshot.json` directly with `git commit`
    (bot identity, `chore(models): refresh models.dev metadata snapshot`).
@@ -784,7 +819,8 @@ Step order in the job:
    validation, the audit output of the fetch that matches the PR (the
    second fetch only when the proposal was kept), a "Validation" section
    (passed, or the last 80 lines of the failure), a "proposal dropped"
-   section with the successor log and the failed step's log, plus (when a
+   section with the successor log and the failed step's log, the
+   unreviewed models list when it is not empty, plus (when a
    successor was kept) the successor report and a reviewer checklist:
    verify capability flags against the provider's own docs, no action
    needed if satisfied, add a rejected id to `DECLINED_IDS` in
@@ -804,6 +840,9 @@ Step order in the job:
     a draft, also when last week's refresh PR is still open (`draft:
     always-true`, because `true` only applies on create); a passing week
     marks an existing draft ready again with `gh pr ready`.
+    **Open, update or close the unreviewed models issue** then runs on
+    every run that is not canceled and has a known `found` value, also
+    after a failed step or a failed fetch.
 11. **Fail job when the drift needs a human** (`fail_run`) — the run stays
     red when the snapshot fails the checks, or when a proposal was dropped
     and nothing else changed. In that second case no PR can open

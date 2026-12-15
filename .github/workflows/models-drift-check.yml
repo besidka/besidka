@@ -47,12 +47,32 @@ jobs:
       - name: Fetch model metadata
         id: fetch
         shell: bash
+        env:
+          UNREVIEWED_MODELS_REPORT: ${{ runner.temp }}/unreviewed-models.md
         run: |
           set +e
           pnpm run models:fetch 2>&1 | tee "$RUNNER_TEMP/models-fetch.log"
           exit_code=${PIPESTATUS[0]}
           echo "exit_code=${exit_code}" >> "$GITHUB_OUTPUT"
           exit 0
+
+      # Uncurated models.dev ids missing from
+      # providers/data/reviewed-uncurated-models.json. The fetch script
+      # writes them to unreviewed-models.md (empty when there are none)
+      # before its hard failures, so this also works in a week when a
+      # curated id is missing. No file means the catalog never loaded:
+      # "unknown", and the tracking issue is left as it is.
+      - name: Check for unreviewed upstream models
+        id: unreviewed
+        shell: bash
+        run: |
+          if [ ! -f "$RUNNER_TEMP/unreviewed-models.md" ]; then
+            echo "found=unknown" >> "$GITHUB_OUTPUT"
+          elif [ -s "$RUNNER_TEMP/unreviewed-models.md" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # First of two local commits that become this week's refresh PR. Made
       # directly with git (not left uncommitted for create-pull-request to
@@ -239,6 +259,7 @@ jobs:
           PROPOSAL_KEPT: ${{ steps.validation.outputs.proposal_kept }}
           PROPOSAL_DROPPED: ${{ steps.validation.outputs.proposal_dropped }}
           SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
+          UNREVIEWED_FOUND: ${{ steps.unreviewed.outputs.found }}
         run: |
           {
             if [ "$SNAPSHOT_FAILED" == "true" ]; then
@@ -279,6 +300,19 @@ jobs:
             if [ "$PROPOSAL_DROPPED" == "true" ]; then
               echo ""
               cat "$RUNNER_TEMP/proposal-drop.md"
+            fi
+
+            if [ "$UNREVIEWED_FOUND" == "true" ]; then
+              echo ""
+              echo "## New upstream models nobody has reviewed"
+              echo ""
+              echo "Not curated and not in"
+              echo "\`providers/data/reviewed-uncurated-models.json\`. Each"
+              echo "needs a decision: curate it in \`providers/*.ts\` after a"
+              echo "full impact review, or list it with a reason. The"
+              echo "tracking issue repeats this list every week."
+              echo ""
+              cat "$RUNNER_TEMP/unreviewed-models.md"
             fi
           } >> "$RUNNER_TEMP/pr-body.md"
 
@@ -345,6 +379,81 @@ jobs:
         run: |
           if [ "$(gh pr view "$PR_NUMBER" --json isDraft --jq .isDraft)" == "true" ]; then
             gh pr ready "$PR_NUMBER"
+          fi
+
+      # Every week with unreviewed upstream models, open a tracking issue or
+      # comment on the open one, whether or not a refresh PR opened: a model
+      # with no snapshot change or proposal would otherwise show up only in
+      # the job summary. Closes the issue once the list is empty. Runs even
+      # when an earlier step or models:fetch failed, so a red run still
+      # reports new models.
+      - name: Open, update or close the unreviewed models issue
+        if: "!cancelled() && (steps.unreviewed.outputs.found == 'true' || steps.unreviewed.outputs.found == 'false')"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNREVIEWED_FOUND: ${{ steps.unreviewed.outputs.found }}
+          PR_URL: ${{ steps.open-pr.outputs.pull-request-url }}
+        run: |
+          MARKER='<!-- models-drift-check-unreviewed -->'
+          TITLE='models.dev lists new models to review'
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          EXISTING=$(gh issue list \
+            --state open \
+            --search "new models to review in:title" \
+            --json number,body \
+            --jq ".[] | select(.body | contains(\"$MARKER\")) | .number" \
+            | head -n1)
+
+          if [ "$UNREVIEWED_FOUND" != "true" ]; then
+            if [ -n "$EXISTING" ]; then
+              echo "Every uncurated models.dev id is curated or reviewed now ($RUN_URL)." \
+                | gh issue comment "$EXISTING" --body-file -
+              gh issue close "$EXISTING"
+            fi
+            exit 0
+          fi
+
+          LIST_FILE="$RUNNER_TEMP/unreviewed-issue-list.md"
+          {
+            echo "Workflow run: $RUN_URL"
+            if [ -n "$PR_URL" ]; then
+              echo ""
+              echo "Refresh PR: $PR_URL"
+            fi
+            echo ""
+            cat "$RUNNER_TEMP/unreviewed-models.md"
+          } > "$LIST_FILE"
+
+          if [ -n "$EXISTING" ]; then
+            {
+              echo "Still not reviewed this week:"
+              echo ""
+              cat "$LIST_FILE"
+            } | gh issue comment "$EXISTING" --body-file -
+          else
+            {
+              echo "$MARKER"
+              echo ""
+              echo "models.dev lists models that are not in the catalog and"
+              echo "that nobody has reviewed. For each one, decide:"
+              echo ""
+              echo "- curate it in \`providers/*.ts\` after a full impact"
+              echo "  review (defaults, free tier, prices including web"
+              echo "  search, landing FAQ, key guides), **or**"
+              echo "- add its id with a short reason to"
+              echo "  \`providers/data/reviewed-uncurated-models.json\`."
+              echo ""
+              echo "The drift check comments here every Monday until the"
+              echo "list is empty, then closes this issue. See"
+              echo "\`docs/models-data-fetching.md\`."
+              echo ""
+              cat "$LIST_FILE"
+            } > "$RUNNER_TEMP/unreviewed-issue-body.md"
+            gh issue create \
+              --title "$TITLE" \
+              --body-file "$RUNNER_TEMP/unreviewed-issue-body.md"
           fi
 
       # Keeps the run red when action is needed: the refreshed snapshot

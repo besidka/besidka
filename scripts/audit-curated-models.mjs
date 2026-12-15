@@ -82,3 +82,77 @@ export function formatDeprecatedCuratedModelsWarning(providerReports) {
 
   return lines.join('\n')
 }
+
+/**
+ * Uncurated ids that no human has reviewed yet: everything
+ * `findUncuratedModels()` returns minus the ids listed for this provider in
+ * `providers/data/reviewed-uncurated-models.json`. The weekly drift check
+ * reports these in a tracking issue and in the refresh PR, so a new
+ * upstream model can never sit unnoticed in a job summary.
+ */
+export function findUnreviewedModels(uncuratedModels, reviewedIds) {
+  return uncuratedModels.filter((model) => {
+    return !reviewedIds.has(model.id)
+  })
+}
+
+/**
+ * Markdown for the tracking issue and the refresh PR. Returns an empty
+ * string when every uncurated id was reviewed, so the workflow can test the
+ * file for content.
+ */
+export function formatUnreviewedModelsMarkdown(providerReports) {
+  const reports = providerReports.filter(({ models }) => {
+    return models.length > 0
+  })
+
+  if (reports.length === 0) {
+    return ''
+  }
+
+  const lines = []
+
+  for (const { providerId, models } of reports) {
+    lines.push(`### ${providerId}`, '')
+    lines.push(...models.map((model) => {
+      return `- \`${model.id}\` (${model.name}, released `
+        + `${model.releaseDate ?? 'unknown'})`
+    }))
+    lines.push('')
+  }
+
+  return lines.join('\n')
+}
+
+/**
+ * Problems in the reviewed list itself: an unknown provider, an empty
+ * reason, or an id that is curated now (a stale entry would hide nothing,
+ * but it misstates the decision). Returns human-readable lines.
+ */
+export function findReviewedListProblems(reviewedList, curatedIdsByProvider) {
+  const problems = []
+
+  for (
+    const [providerId, entries] of Object.entries(reviewedList.providers ?? {})
+  ) {
+    const curatedIds = curatedIdsByProvider[providerId]
+
+    if (!curatedIds) {
+      problems.push(`unknown provider "${providerId}"`)
+
+      continue
+    }
+
+    for (const [id, reason] of Object.entries(entries)) {
+      if (typeof reason !== 'string' || reason.trim() === '') {
+        problems.push(`${providerId}/${id} has no reason`)
+      }
+
+      if (curatedIds.has(id)) {
+        problems.push(`${providerId}/${id} is curated in providers/*.ts`)
+      }
+    }
+  }
+
+  return problems
+}
