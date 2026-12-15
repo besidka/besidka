@@ -162,6 +162,29 @@ describe('tooltipDirective', () => {
     expect(getHost()?.classList.contains('tooltip-error')).toBe(true)
   })
 
+  it('uses the soft variant of a tone when asked', () => {
+    const { wrapper } = mountWithTooltip('$0.0045 / minute')
+    const target = wrapper.get('[data-testid="target"]').element as HTMLElement
+
+    target.dataset.tooltipSoft = ''
+    target.dataset.tooltipTone = 'success'
+    hover(target)
+
+    const host = getHost()
+
+    expect(host?.classList.contains('tooltip-soft')).toBe(true)
+    expect(host?.classList.contains('tooltip-success')).toBe(false)
+    expect(host?.style.color).toBe('var(--color-success)')
+
+    hideTooltip()
+    delete target.dataset.tooltipSoft
+    delete target.dataset.tooltipTone
+    hover(target)
+
+    expect(getHost()?.classList.contains('tooltip-soft')).toBe(false)
+    expect(getHost()?.style.color).toBe('')
+  })
+
   it('keeps the neutral color on a plain button', () => {
     const { wrapper } = mountWithTooltip('Rename', {
       label: 'Rename file',

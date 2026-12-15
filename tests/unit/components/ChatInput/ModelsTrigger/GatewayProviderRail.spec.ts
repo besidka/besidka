@@ -273,7 +273,7 @@ describe('ChatInput/ModelsTrigger/GatewayProviderRail', () => {
       expect(rail.classes()).not.toContain('flex-col')
       expect(rail.classes()).not.toContain('border-r')
       expect(findButtons(wrapper)[0]?.classes()).toEqual(
-        expect.arrayContaining(['btn-sm', 'rounded-full']),
+        expect.arrayContaining(['btn-sm', 'rounded-full', 'hitslop']),
       )
       expect(wrapper.find('.divider').exists()).toBe(false)
     })

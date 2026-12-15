@@ -22,10 +22,12 @@ mockNuxtImport('useVoiceInputKeys', () => {
   return () => ({
     isKeysLoaded: computed(() => true),
     keyedProviders: computed(() => hasVoiceKey.value ? ['openai'] : []),
+    keyedRoutes: computed(() => hasVoiceKey.value ? ['openai'] : []),
     hasVoiceKey: computed(() => hasVoiceKey.value),
+    hasDirectVoiceKey: computed(() => hasVoiceKey.value),
     canChooseAutomatic: computed(() => false),
-    isProviderKeyed: (providerId: string) => {
-      return hasVoiceKey.value && providerId === 'openai'
+    isRouteKeyed: (route: string) => {
+      return hasVoiceKey.value && route === 'openai'
     },
     selectedModelId: computed(() => {
       return hasVoiceKey.value ? 'gpt-transcribe' : null

@@ -114,6 +114,39 @@ scroll listener, the per-child `ResizeObserver` or the subtree
 `MutationObserver` (the model list is large and churns on every search
 keystroke).
 
+### Voice filter
+
+The Voice chip at the start of the gateway row (only with a voice key, see
+`docs/chats/voice-input.md`) is a filter over the views the picker already
+has, not a view of its own (owner, BES-609). It replaces chat models with
+voice input models and keeps everything else:
+
+- In the provider view the provider rail stays, with only the providers that
+  have voice models and their voice counts (`modelCounts` on
+  `ProviderRail.vue`). "Automatic" leads the list while no rail filter or
+  search is on.
+- A gateway chip shows that gateway's voice models with its vendor rail,
+  built from the curated voice catalog, so the gateway chat catalog is not
+  fetched.
+- Search, favorites and the rail work as for chat models. The category and
+  capability filters hide, because they describe chat models.
+- When a search in the provider view finds no voice model, the empty state
+  lists the gateways that have a match, with their counts ("Found in
+  gateways"). A button opens that gateway and keeps the search, so a
+  gateway-only model such as Whisper is one tap away.
+- Turning the filter on or off clears every other filter, like switching
+  between providers and a gateway. "Chat models" in the voice banner turns
+  it off and keeps the gateway. Every open starts on chat models.
+
+Voice models are not in the chat catalog (`provider.models`): direct ones are
+`transcriptionModels` and gateway ones are the static list in
+`shared/utils/voice-input-gateway-models.ts`. Voice favorites are stored in
+`favoriteModels` as `voice:<entry id>` (`VOICE_INPUT_FAVORITE_PREFIX`), which
+the chat favorites never show, so no column or migration was needed. The rows
+in `VoiceModelList.vue` match the chat rows: the price badge shows the price
+per minute in a soft tooltip of its own color, and the language icon is a
+capability chip with a soft tooltip.
+
 ### What closes it
 
 Only the backdrop, the close button, Escape (or the Android back gesture) and
@@ -236,6 +269,14 @@ been unit tested only (no browser or iOS check).
 
 Model details (the info button) render inline under their row, so they
 scroll with the list and are never clipped.
+
+## Tap areas on touch
+
+Voice rows (`VoiceModelList.vue`) use the same row and action classes as the
+chat and gateway rows above, so all three lists have one row height. The
+provider and vendor chips in the sheet (`btn-sm`, 38 px) carry `hitslop`.
+Their class is computed, so `scripts/small-button-hitslop.mjs` does not see
+them; the rail specs assert it.
 
 ## Tests
 

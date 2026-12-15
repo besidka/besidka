@@ -1,6 +1,9 @@
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
-import { transferConsentProviderIds } from '#shared/utils/legal-consent'
+import {
+  transferConsentProviderIds,
+  transferConsentPurposes,
+} from '#shared/utils/legal-consent'
 import {
   toLegalConsentState,
   withdrawProviderTransferConsent,
@@ -27,6 +30,7 @@ export default defineEventHandler(async (event) => {
 
   const body = await readValidatedBody(event, z.object({
     provider: z.enum(transferConsentProviderIds),
+    purpose: z.enum(transferConsentPurposes).default('chat'),
   }).safeParse)
 
   if (body.error) {
@@ -41,6 +45,9 @@ export default defineEventHandler(async (event) => {
   const record = await withdrawProviderTransferConsent(
     userId,
     body.data.provider,
+    undefined,
+    undefined,
+    body.data.purpose,
   )
 
   logger.set({
@@ -49,6 +56,7 @@ export default defineEventHandler(async (event) => {
       legalConsent: {
         action: 'transfer-withdrawn',
         provider: body.data.provider,
+        purpose: body.data.purpose,
       },
     },
   })

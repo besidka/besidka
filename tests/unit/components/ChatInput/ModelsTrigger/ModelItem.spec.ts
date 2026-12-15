@@ -409,6 +409,18 @@ describe('ChatInput/ModelsTrigger/ModelItem', () => {
     expect(actions).toEqual(['model-info-trigger', 'model-favorite-toggle'])
   })
 
+  it('keeps the info and star buttons side by side on touch', async () => {
+    const wrapper = await mountModelItem()
+    const actions = wrapper.get('[data-testid="model-actions"]')
+
+    expect(actions.classes()).toEqual(
+      expect.arrayContaining(['pointer-coarse:gap-4']),
+    )
+    expect(actions.classes().some((name) => {
+      return name.endsWith('flex-col')
+    })).toBe(false)
+  })
+
   it('emits toggleFavorite and labels the button for adding a favorite', async () => {
     const wrapper = await mountModelItem()
     const favorite = wrapper.get('[data-testid="model-favorite-toggle"]')
@@ -419,6 +431,11 @@ describe('ChatInput/ModelsTrigger/ModelItem', () => {
     expect(favorite.attributes('data-tooltip')).toBe('Add to favorites')
     expect(favorite.classes()).toContain('hitslop')
     expect(favorite.classes()).not.toContain('tooltip')
+    expect(favorite.classes()).not.toContain('tooltip-soft')
+    expect(favorite.classes()).not.toContain('tooltip-success')
+    expect(favorite.classes()).not.toContain('tooltip-info')
+    expect(favorite.classes()).not.toContain('tooltip-warning')
+    expect(favorite.classes()).not.toContain('tooltip-error')
 
     await favorite.trigger('click')
 

@@ -34,6 +34,12 @@ export interface Model {
   contextLength: number
   maxOutputTokens: number
   releaseDate?: string
+  /**
+   * Release date of the newest checkpoint behind an alias the provider moves
+   * in place (same id, new model). Set only when it is later than
+   * `releaseDate`, which then stays the date the model family launched.
+   */
+  updatedOn?: string
   status?: 'deprecated' | 'beta' | 'alpha'
   retiredAt?: string
   price: {

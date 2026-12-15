@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   featureOn: true,
   rateLimit: { allowed: true, retryAfter: null as number | null },
   consentError: null as unknown,
+  legalRecord: {} as Record<string, unknown>,
   settings: {
     model: null as string | null,
     language: null,
@@ -53,20 +54,32 @@ vi.mock('~~/server/utils/auth-rate-limit', () => ({
   },
 }))
 
-vi.mock('~~/server/utils/legal/consent', () => ({
-  readLegalConsent: async () => {
-    mocks.order.push('consent-read')
+vi.mock('~~/server/utils/legal/consent', async () => {
+  const actual = await vi.importActual<
+    typeof import('~~/server/utils/legal/consent')
+  >('~~/server/utils/legal/consent')
 
-    return {}
-  },
-  assertLegalConsent: () => {
-    mocks.order.push('consent-assert')
+  return {
+    readLegalConsent: async () => {
+      mocks.order.push('consent-read')
 
-    if (mocks.consentError) {
-      throw mocks.consentError
-    }
-  },
-}))
+      return mocks.legalRecord
+    },
+    assertLegalConsent: () => {
+      mocks.order.push('consent-assert')
+
+      if (mocks.consentError) {
+        throw mocks.consentError
+      }
+    },
+    assertVoiceTransferConsent: (
+      ...args: Parameters<typeof actual.assertVoiceTransferConsent>
+    ) => {
+      mocks.order.push('voice-transfer-consent')
+      actual.assertVoiceTransferConsent(...args)
+    },
+  }
+})
 
 vi.mock('~~/server/utils/voice-input/settings', () => ({
   readVoiceInputSettings: async () => {
@@ -201,6 +214,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     mocks.featureOn = true
     mocks.rateLimit = { allowed: true, retryAfter: null }
     mocks.consentError = null
+    mocks.legalRecord = {}
     mocks.keyProviders = ['openai']
     mocks.settings = {
       model: null,
@@ -362,7 +376,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
   })
 
   it('answers 422 voice-input-no-key when no voice provider key exists', async () => {
-    mocks.keyProviders = ['anthropic', 'xai']
+    mocks.keyProviders = ['anthropic', 'moonshotai']
 
     const failure = await failureOf(callRoute(createEvent()))
 
@@ -372,10 +386,57 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     expect(loggedText()).toContain('no-key')
   })
 
-  it('does not use a gateway or non voice key for voice input', async () => {
-    mocks.keyProviders = ['openrouter', 'vercel', 'deepseek', 'qwen']
+  it('never lets Automatic pick a gateway or a non voice key', async () => {
+    mocks.keyProviders = [
+      'openrouter',
+      'vercel-gateway',
+      'cloudflare-gateway',
+      'anthropic',
+      'moonshotai',
+    ]
 
     expect((await failureOf(callRoute(createEvent()))).status).toBe(422)
+    expect(mocks.transcription).not.toHaveBeenCalled()
+  })
+
+  it('uses a gateway model only when the user saved it', async () => {
+    mocks.keyProviders = ['openai', 'openrouter']
+    mocks.settings.model = 'openrouter:openai/whisper-large-v3-turbo'
+
+    const result = await callRoute(createEvent())
+    const request = mocks.transcription.mock.calls[0]![0]
+
+    expect(request.entry).toMatchObject({
+      id: 'openrouter:openai/whisper-large-v3-turbo',
+      route: 'openrouter',
+      gateway: 'openrouter',
+    })
+    expect(result.usage).toMatchObject({
+      model: 'openai/whisper-large-v3-turbo',
+      provider: 'openrouter',
+    })
+    expect(result.usage.cost).toBeCloseTo(0.0002 / 60, 10)
+    expect(loggedText()).toContain('"gateway":"openrouter"')
+  })
+
+  it('falls back to a direct key when the saved gateway key is gone', async () => {
+    mocks.keyProviders = ['openai']
+    mocks.settings.model = 'vercel:elevenlabs/scribe-v2'
+
+    await callRoute(createEvent())
+
+    expect(mocks.transcription.mock.calls[0]![0].entry.route).toBe('openai')
+  })
+
+  it('uses xAI when it is the only direct voice key', async () => {
+    mocks.keyProviders = ['xai']
+
+    const result = await callRoute(createEvent())
+
+    expect(result.usage).toMatchObject({
+      model: 'grok-voice-transcribe-2.0',
+      provider: 'xai',
+    })
   })
 
   it('returns text and usage for a successful phrase', async () => {
@@ -403,10 +464,12 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
 
     expect(request).toMatchObject({
       userId: 5,
-      provider: 'openai',
-      modelId: 'gpt-transcribe',
       language: 'en-US',
       context: CONTEXT_TEXT,
+    })
+    expect(request.entry).toMatchObject({
+      id: 'gpt-transcribe',
+      route: 'openai',
     })
     expect(request.audio).toBeInstanceOf(Uint8Array)
   })
@@ -422,9 +485,64 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
       'form',
       'settings',
       'keys',
+      'voice-transfer-consent',
       'transcribe',
     ])
   })
+
+  it('refuses DeepSeek without the voice transfer consent', async () => {
+    mocks.keyProviders = ['deepseek']
+    mocks.legalRecord = {
+      providerTransferConsents: {
+        deepseek: { consentedAt: Date.now() - 1_000, withdrawnAt: null },
+      },
+    }
+
+    const error = await callRoute(createEvent()).catch((exception) => {
+      return exception
+    })
+
+    expect(error).toMatchObject({
+      status: 403,
+      code: 'TRANSFER_CONSENT_REQUIRED',
+      data: { provider: 'deepseek', purpose: 'voice' },
+    })
+    expect(mocks.order).not.toContain('transcribe')
+  })
+
+  it('transcribes with DeepSeek once the voice consent is given', async () => {
+    mocks.keyProviders = ['deepseek']
+    mocks.legalRecord = {
+      providerTransferConsents: {
+        voice_deepseek: {
+          consentedAt: Date.now() - 1_000,
+          withdrawnAt: null,
+        },
+      },
+    }
+
+    const result = await callRoute(createEvent())
+
+    expect(result.usage).toMatchObject({
+      model: 'deepseek-asr',
+      provider: 'deepseek',
+    })
+  })
+
+  it('asks for the Qwen voice consent for a Qwen model on OpenRouter',
+    async () => {
+      mocks.keyProviders = ['openrouter']
+      mocks.settings.model = 'openrouter:qwen/qwen3-asr-1.7b'
+
+      const error = await callRoute(createEvent()).catch((exception) => {
+        return exception
+      })
+
+      expect(error).toMatchObject({
+        status: 403,
+        data: { provider: 'qwen', purpose: 'voice' },
+      })
+    })
 
   it('uses the saved model when its provider has a key', async () => {
     mocks.keyProviders = ['openai', 'google']
@@ -579,6 +697,46 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     expect(failure.message).toBe('Your OpenAI key cannot use speech-to-text')
     expect(loggedText()).toContain('missing-scope')
     expect(loggedText()).not.toContain('insufficient permissions')
+  })
+
+  it('says when a gateway account is out of credits', async () => {
+    mocks.keyProviders = ['openrouter']
+    mocks.settings.model = 'openrouter:openai/gpt-transcribe'
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'payment required',
+      url: 'https://openrouter.ai/api/v1/audio/transcriptions',
+      requestBodyValues: {},
+      statusCode: 402,
+      data: { error: { code: 402, message: 'Insufficient credits' } },
+    }))
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(502)
+    expect(failure.code).toBe('voice-input-no-credits')
+    expect(failure.message).toBe('Your OpenRouter account is out of credits')
+    expect(loggedText()).toContain('"providerReason":"402"')
+    expect(loggedText()).not.toContain('Insufficient credits')
+  })
+
+  it('says when Cloudflare needs a provider key stored in the gateway', async () => {
+    mocks.keyProviders = ['cloudflare-gateway']
+    mocks.settings.model = 'cloudflare:elevenlabs/scribe-v3'
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'bad request',
+      url: 'https://api.cloudflare.com/client/v4/accounts/acc/ai/run',
+      requestBodyValues: {},
+      statusCode: 400,
+      data: {
+        success: false,
+        errors: [{ code: 2044, message: 'Provider credentials required' }],
+      },
+    }))
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.code).toBe('voice-input-gateway-key')
+    expect(loggedText()).toContain('cloudflare-2044')
   })
 
   it('says when the provider reports an expired key', async () => {

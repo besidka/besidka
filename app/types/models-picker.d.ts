@@ -24,7 +24,6 @@ export interface PickerSection {
 export type PickerMode
   = | { source: 'provider' }
     | { source: 'gateway', gatewayId: GatewayId }
-    | { source: 'voice' }
 
 export interface GatewayPickerSection {
   id: string
@@ -47,3 +46,9 @@ export interface GatewayCapabilityFilterOption {
 }
 
 export type PickerLayout = 'popover' | 'sheet'
+
+export interface VoiceGatewaySearchMatch {
+  id: GatewayId
+  label: string
+  count: number
+}

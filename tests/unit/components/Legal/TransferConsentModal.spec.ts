@@ -20,7 +20,10 @@ mockNuxtImport('useLegalConsent', () => () => ({
 
 enableAutoUnmount(afterEach)
 
-async function mountModal(providerId: string, context: 'key' | 'send') {
+async function mountModal(
+  providerId: string,
+  context: 'key' | 'send' | 'voice',
+) {
   mocks.transferRequest = shallowRef({ providerId, context })
 
   return await mountSuspended(TransferConsentModal, {
@@ -71,7 +74,7 @@ describe('Legal transfer consent modal', () => {
       await wrapper.get('form').trigger('submit')
       await flushPromises()
 
-      expect(mocks.giveTransferConsent).toHaveBeenCalledWith('router')
+      expect(mocks.giveTransferConsent).toHaveBeenCalledWith('router', 'chat')
     })
 
   it('starts unticked and needs the box before continuing', async () => {
@@ -100,7 +103,7 @@ describe('Legal transfer consent modal', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(mocks.giveTransferConsent).toHaveBeenCalledWith('qwen')
+    expect(mocks.giveTransferConsent).toHaveBeenCalledWith('qwen', 'chat')
     expect(mocks.resolveTransferModal).toHaveBeenCalledWith(true)
   })
 
@@ -114,5 +117,23 @@ describe('Legal transfer consent modal', () => {
 
     expect(mocks.resolveTransferModal).toHaveBeenCalledWith(false)
     expect(mocks.giveTransferConsent).not.toHaveBeenCalled()
+  })
+
+  it('asks a separate consent for voice recordings', async () => {
+    const wrapper = await mountModal('deepseek', 'voice')
+
+    expect(wrapper.text()).toContain('Your recordings will leave the EU')
+    expect(wrapper.get('[data-testid="legal-transfer-consent-voice-text"]')
+      .text()).toContain('It does not cover your chats')
+    expect(wrapper.text()).toContain('voice recordings for dictation')
+    expect(wrapper.text()).toContain('nothing is recorded')
+
+    await wrapper.get('[data-testid="legal-transfer-consent-checkbox"]')
+      .setValue(true)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(mocks.giveTransferConsent).toHaveBeenCalledWith('deepseek', 'voice')
+    expect(mocks.resolveTransferModal).toHaveBeenCalledWith(true)
   })
 })

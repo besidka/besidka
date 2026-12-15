@@ -11,7 +11,10 @@ export interface ProviderTransferConsent {
 }
 
 export type ProviderTransferConsents = Partial<
-  Record<TransferConsentProviderId, ProviderTransferConsent>
+  Record<
+    TransferConsentProviderId | `voice_${TransferConsentProviderId}`,
+    ProviderTransferConsent
+  >
 >
 
 export type LegalConsentStatus
@@ -28,6 +31,9 @@ export interface ProviderTransferConsentState {
   consentedAt: string | null
   withdrawnAt: string | null
   isGranted: boolean
+  voiceConsentedAt: string | null
+  voiceWithdrawnAt: string | null
+  isVoiceGranted: boolean
 }
 
 export interface LegalConsentState {

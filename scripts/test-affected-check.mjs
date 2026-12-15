@@ -3239,6 +3239,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/voice-input.spec.ts',
     'tests/unit/server/utils/voice-input/wav.spec.ts',
     'tests/unit/server/utils/voice-input/transcribe.spec.ts',
+    'tests/unit/server/utils/voice-input/gateway-transcribe.spec.ts',
+    'tests/unit/server/utils/voice-input/direct-transcribe.spec.ts',
     'tests/unit/server/utils/voice-input/language-stats.spec.ts',
     'tests/unit/server/plugins/voice-input-language-sweep.spec.ts',
     'tests/unit/server/utils/voice-input/settings.spec.ts',
@@ -3929,6 +3931,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(scripts\/indexnow-submit\.mjs|server\/routes\/indexnow-key\.txt\.ts)$/,
       tests: ['tests/unit/scripts/indexnow-submit.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/(voice-models-drift|check-voice-models)\.mjs|providers\/(google|openai|xai|deepseek|qwen)\.ts|providers\/data\/reviewed-uncurated-voice-models\.json|shared\/utils\/voice-input-(gateway-models|price)\.ts|shared\/types\/voice-input\.d\.ts|\.github\/workflows\/voice-models-drift-check\.yml|tests\/unit\/scripts\/voice-models-drift\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/voice-models-drift.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/(linear-alert|linear-request)\.mjs|\.github\/workflows\/voice-models-drift-check\.yml|tests\/unit\/scripts\/linear-alert\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/linear-alert.spec.ts'],
     },
     {
       pattern: /^scripts\/(linear-request|linear-docs-sync|linear-docs-split)\.mjs$/,
@@ -6471,18 +6481,40 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/server/plugins/startup-imports.spec.ts'],
     },
     {
-      pattern: /^(shared\/utils\/voice-input\.ts|shared\/types\/voice-input\.d\.ts)$/,
+      pattern: /^(shared\/utils\/voice-input(-gateway-models|-price)?\.ts|shared\/types\/voice-input\.d\.ts)$/,
       tests: [
         ...voiceInputServerTests,
         ...voiceInputClientTests,
+        'tests/unit/providers/transcription-models.spec.ts',
+        'tests/unit/server/utils/mcp/private-settings.spec.ts',
+        'tests/unit/server/mcp/tools/get-chat-cost.spec.ts',
         'tests/integration/api/profile-settings.spec.ts',
       ],
     },
     {
-      pattern: /^providers\/(openai|google|merge)\.ts$/,
+      pattern: /^providers\/(openai|google|xai|deepseek|qwen|merge)\.ts$/,
       tests: [
         'tests/unit/providers/transcription-models.spec.ts',
         'tests/unit/utils/voice-input.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(server\/utils\/legal\/consent\.ts|shared\/utils\/legal-consent\.ts|shared\/types\/legal-consent\.d\.ts)$/,
+      tests: [
+        'tests/unit/server/api/voice-input-transcriptions.spec.ts',
+        'tests/unit/server/utils/legal/consent.spec.ts',
+        'tests/unit/composables/legal-consent.spec.ts',
+        'tests/unit/components/Profile/Security/PrivacyConsent.spec.ts',
+        'tests/unit/utils/voice-input.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(app\/composables\/legal-consent\.ts|app\/components\/Legal\/TransferConsentModal\.client\.vue|app\/components\/Profile\/Security\/PrivacyConsent\.vue)$/,
+      tests: [
+        'tests/unit/composables/legal-consent.spec.ts',
+        'tests/unit/composables/voice-input.spec.ts',
+        'tests/unit/components/Legal/TransferConsentModal.spec.ts',
+        'tests/unit/components/Profile/Security/PrivacyConsent.spec.ts',
       ],
     },
     {
@@ -6498,7 +6530,19 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^app\/components\/ChatInput\/ModelsTrigger\/(VoiceModelList|Panel|GatewayRail)\.vue$/,
+      pattern: /^app\/composables\/voice-input-keys\.ts$/,
+      tests: [
+        'tests/unit/composables/voice-input-keys.spec.ts',
+        'tests/unit/composables/voice-input.spec.ts',
+        'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
+        'tests/unit/components/ChatInput/ModelsTrigger/Panel.spec.ts',
+        'tests/unit/components/Settings/VoiceInput.spec.ts',
+        'tests/unit/components/QuickSettings/Modal.spec.ts',
+        'tests/unit/components/ChatInput.spec.ts',
+      ],
+    },
+    {
+      pattern: /^app\/components\/(ChatInput\/ModelsTrigger\/(VoiceModelList|Panel|GatewayRail)|ProviderIcon)\.vue$/,
       tests: [
         'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
         'tests/unit/components/ChatInput/ModelsTrigger.spec.ts',
