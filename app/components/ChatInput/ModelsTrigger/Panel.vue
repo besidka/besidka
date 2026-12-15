@@ -34,9 +34,17 @@
       <span
         class="grow min-w-0 truncate text-xs font-semibold text-accent"
       >
-        <template v-if="activeGateway">
+        <template v-if="activeGateway && !selectedVoiceModelId">
+          Choose a model<span class="sr-only"> under
+            {{ activeGateway.label }}</span>
+        </template>
+        <template v-else-if="activeGateway">
           {{ activeGateway.label }}<span class="max-sm:sr-only"> · voice
             input</span>
+        </template>
+        <template v-else-if="!selectedVoiceModelId">
+          <span class="sm:hidden">Choose a model</span>
+          <span class="max-sm:hidden">Voice input · choose a model</span>
         </template>
         <template v-else>
           Voice input<span class="max-sm:sr-only"> · used only for
@@ -253,7 +261,6 @@
           :entries="voiceVisibleEntries"
           :favorite-ids="favoriteVoiceModels"
           :listbox-id="listboxId"
-          :show-automatic="isVoiceAutomaticShown"
           :is-highlight-visible="isHighlightVisible"
           :has-active-filters="hasActiveFilters"
           :empty-message="emptyMessage"
@@ -533,6 +540,7 @@ const props = withDefaults(defineProps<{
   recommendedFilter?: boolean
   layout?: PickerLayout
   voiceInput?: boolean
+  openInVoice?: boolean
 }>(), {
   filterModel: undefined,
   filterGatewayModel: undefined,
@@ -540,6 +548,7 @@ const props = withDefaults(defineProps<{
   recommendedFilter: false,
   layout: 'popover',
   voiceInput: false,
+  openInVoice: false,
 })
 
 const emit = defineEmits<{
@@ -559,7 +568,11 @@ const {
   setVoiceInput,
 } = useUserSetting()
 const voiceInputFeature = useFeature(VOICE_INPUT_FEATURE_KEY)
-const { hasVoiceKey } = useVoiceInputKeys()
+const {
+  hasVoiceKey,
+  hasDirectVoiceKey,
+  selectedModelId: selectedVoiceModelId,
+} = useVoiceInputKeys()
 const voiceLanguageId = useId()
 const voiceLanguageOptions = getVoiceInputLanguageOptions()
 const { hasKeyForProvider, hasAnyKey } = useUserKeys()
@@ -812,13 +825,6 @@ function openVoiceGatewaySearch(gatewayId: GatewayId) {
   switchMode({ source: 'gateway', gatewayId })
   searchQuery.value = query
 }
-
-const isVoiceAutomaticShown = computed<boolean>(() => {
-  return !activeGateway.value
-    && !isSearching.value
-    && !activeProviderId.value
-    && !isFavoritesOnly.value
-})
 
 function onVoiceHighlight(optionId: string | null) {
   voiceHighlightedOptionId.value = optionId
@@ -1285,10 +1291,13 @@ function getModeFromSelection(): PickerMode {
  * mounted with `isOpen` already true runs this from setup, so its caller
  * only calls it for each later open.
  */
-async function prepareOpen() {
+async function prepareOpen(options: { voice?: boolean } = {}) {
   resetTransientState()
-  pickerMode.value = getModeFromSelection()
-  isVoiceFilter.value = false
+  isVoiceFilter.value = (options.voice ?? props.openInVoice)
+    && isVoiceChipVisible.value
+  pickerMode.value = isVoiceFilter.value
+    ? getVoiceOpenMode()
+    : getModeFromSelection()
 
   if (activeGateway.value) {
     await nextTick()
@@ -1398,6 +1407,23 @@ function switchMode(mode: PickerMode) {
   }
 
   setHighlight(getInitialHighlight())
+}
+
+/**
+ * Opened from the composer's "Choose a model" notice (BES-629): the voice
+ * list of the direct providers, or of the first keyed gateway when the user
+ * has no direct voice key.
+ */
+function getVoiceOpenMode(): PickerMode {
+  if (hasDirectVoiceKey.value) {
+    return { source: 'provider' }
+  }
+
+  const gatewayId = gatewayRailItems.value.find((item) => {
+    return item.hasKey
+  })?.id
+
+  return gatewayId ? { source: 'gateway', gatewayId } : { source: 'provider' }
 }
 
 function setProviderMode() {

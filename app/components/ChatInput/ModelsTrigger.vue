@@ -52,6 +52,7 @@
             :selected-model-id="selectedModelId"
             :selected-gateway-id="selectedGatewayId"
             voice-input
+            :open-in-voice="isVoiceOpenRequested"
             @select="onSelect"
             @close="onClose"
           />
@@ -108,6 +109,7 @@
             :selected-model-id="selectedModelId"
             :selected-gateway-id="selectedGatewayId"
             voice-input
+            :open-in-voice="isVoiceOpenRequested"
             @select="onSelect"
             @close="onClose"
           />
@@ -137,7 +139,7 @@ import type { StyleValue } from 'vue'
 import type { GatewayId } from '#shared/types/gateways.d'
 
 interface PanelHandle {
-  prepareOpen: () => Promise<void>
+  prepareOpen: (options?: { voice?: boolean }) => Promise<void>
   resetTransientState: () => void
   handleEscape: () => boolean
 }
@@ -154,6 +156,7 @@ const hasOpened = shallowRef<boolean>(false)
 const isOpen = shallowRef<boolean>(false)
 const isPanelMounted = shallowRef<boolean>(false)
 const isSheetContentShown = shallowRef<boolean>(false)
+const isVoiceOpenRequested = shallowRef<boolean>(false)
 const root = useTemplateRef<HTMLDivElement>('root')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const panel = useTemplateRef<PanelHandle>('panel')
@@ -199,6 +202,7 @@ function resetTransientState() {
 
 function close() {
   isOpen.value = false
+  isVoiceOpenRequested.value = false
 
   if (openPopover.value === 'models') {
     openPopover.value = null
@@ -260,7 +264,7 @@ async function revealPanel() {
 
   isPanelMounted.value = true
   isSheetContentShown.value = true
-  mountedPanel?.prepareOpen()
+  mountedPanel?.prepareOpen({ voice: isVoiceOpenRequested.value })
 }
 
 /**
@@ -281,7 +285,7 @@ async function toggle() {
 
   if (isPopoverLayout.value) {
     if (isPanelMounted.value) {
-      panel.value?.prepareOpen()
+      panel.value?.prepareOpen({ voice: isVoiceOpenRequested.value })
 
       return
     }
@@ -327,11 +331,12 @@ function onSheetClose() {
 
 const nuxtApp = useNuxtApp()
 
-nuxtApp.hook('chat-input:open-model-picker', async () => {
+nuxtApp.hook('chat-input:open-model-picker', async (options) => {
   if (isOpen.value) {
     return
   }
 
+  isVoiceOpenRequested.value = options?.voice ?? false
   await toggle()
 })
 

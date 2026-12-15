@@ -25,7 +25,6 @@ mockNuxtImport('useVoiceInputKeys', () => {
     keyedRoutes: computed(() => hasVoiceKey.value ? ['openai'] : []),
     hasVoiceKey: computed(() => hasVoiceKey.value),
     hasDirectVoiceKey: computed(() => hasVoiceKey.value),
-    canChooseAutomatic: computed(() => false),
     isRouteKeyed: (route: string) => {
       return hasVoiceKey.value && route === 'openai'
     },
