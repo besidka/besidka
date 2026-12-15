@@ -64,6 +64,14 @@ describe('isUsableMemoryCatalogModel', () => {
     })).toBe(true)
   })
 
+  it('rejects a deprecated model that another model replaced', () => {
+    expect(isUsableMemoryCatalogModel({
+      ...textModel,
+      status: 'deprecated',
+      replacedBy: 'gemini-4-carbon',
+    })).toBe(false)
+  })
+
   it('accepts a deprecated model with no retirement date', () => {
     expect(isUsableMemoryCatalogModel({
       ...textModel,

@@ -1208,6 +1208,9 @@ price below was read on the provider's own page that day:
   Google did not shut it down: it carries `replacedBy: 'gemini-4-carbon'`,
   so a saved Argon selection moves to Carbon (`useUserModel`) and the model
   detail says that Google now answers Argon with Gemini 4 Carbon.
+  The memory model list, the memory and helper model resolvers and the
+  artifact bridge skip a model with `replacedBy` (`isMemoryModelSelectable`,
+  `isUsableMemoryCatalogModel`), so Argon is not offered there either.
 - **Qwen4 has no web search here.** DashScope's web search table lists
   Qwen4 (like Qwen3.8) as "Not supported" for the `agent` strategy on Chat
   Completions, the only path this app uses; it supports search only through

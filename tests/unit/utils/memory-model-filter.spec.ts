@@ -104,6 +104,13 @@ describe('isMemoryModelSelectable', () => {
     expect(isMemoryModelSelectable(model)).toBe(true)
   })
 
+  it('rejects a model that another model replaced', () => {
+    expect(isMemoryModelSelectable(createModel({
+      status: 'deprecated',
+      replacedBy: 'gemini-4-carbon',
+    }))).toBe(false)
+  })
+
   it('accepts models retiring in the future', () => {
     expect(isMemoryModelSelectable(createModel({
       retiredAt: '2027-05-07',
