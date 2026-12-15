@@ -3881,6 +3881,17 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^(scripts\/(validate-model-catalog\.sh|drift-check-decision\.mjs)|\.github\/workflows\/models-drift-check\.yml|tests\/unit\/scripts\/(validate-model-catalog|drift-check-decision)\.spec\.ts)$/,
+      tests: [
+        'tests/unit/scripts/validate-model-catalog.spec.ts',
+        'tests/unit/scripts/drift-check-decision.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(providers\/(google|openai|anthropic|xai|deepseek|moonshotai|qwen)\.ts|providers\/data\/reviewed-uncurated-models\.json|scripts\/(fetch-models-metadata|audit-curated-models)\.mjs|\.github\/workflows\/models-drift-check\.yml|tests\/unit\/scripts\/reviewed-uncurated-models\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/reviewed-uncurated-models.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/test-affected-check\.mjs|tests\/unit\/scripts\/test-affected-check\.spec\.ts)$/,
       tests: ['tests/unit/scripts/test-affected-check.spec.ts'],
     },
