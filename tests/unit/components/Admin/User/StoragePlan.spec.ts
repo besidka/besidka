@@ -126,4 +126,27 @@ describe('AdminUserStoragePlan', () => {
 
     expect(wrapper.emitted('saved')).toHaveLength(1)
   })
+
+  it('lets a plan set above the cap by hand keep its size', async () => {
+    const wrapper = await mountPlan(buildStorage({
+      plan: {
+        ...STORAGE_PLAN_PRESETS.vip,
+        storageBytes: 10 * 1024 * MEBIBYTE,
+      },
+    }))
+
+    expect(wrapper.text()).toContain('above the 1024 MB maximum')
+
+    await wrapper.find('[data-testid="admin-user-storage-files"]')
+      .setValue('30')
+
+    expect(wrapper.text()).not.toContain('Enter 0 to 1024 MB')
+    expect(wrapper.find('[data-testid="admin-user-storage-save"]')
+      .classes()).not.toContain('btn-disabled')
+
+    await wrapper.find('[data-testid="admin-user-storage-mb"]')
+      .setValue('20000')
+
+    expect(wrapper.text()).toContain('Enter 0 to 1024 MB')
+  })
 })

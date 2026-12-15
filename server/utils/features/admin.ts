@@ -136,17 +136,19 @@ export function logFeatureAccess(
   })
 }
 
-export function buildAuditInsert(
+export interface AuditInsertInput {
+  action: FeatureAdminAction
+  flag: string | null
+  targetUserId: number | null
+  before: AuditSnapshot
+  after: AuditSnapshot
+}
+
+export function buildAuditValues(
   context: FeatureAdminContext,
-  input: {
-    action: FeatureAdminAction
-    flag: string | null
-    targetUserId: number | null
-    before: AuditSnapshot
-    after: AuditSnapshot
-  },
+  input: AuditInsertInput,
 ) {
-  return context.db.insert(schema.featureAuditLog).values({
+  return {
     actorUserId: context.actor.userId,
     actorKind: context.actor.kind,
     clientId: context.actor.clientId ?? null,
@@ -156,7 +158,16 @@ export function buildAuditInsert(
     before: input.before,
     after: input.after,
     createdAt: context.now ?? new Date(),
-  })
+  }
+}
+
+export function buildAuditInsert(
+  context: FeatureAdminContext,
+  input: AuditInsertInput,
+) {
+  return context.db
+    .insert(schema.featureAuditLog)
+    .values(buildAuditValues(context, input))
 }
 
 export function validateVariants(

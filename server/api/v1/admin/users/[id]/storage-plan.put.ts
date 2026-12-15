@@ -11,6 +11,9 @@ import { setUserStoragePlan } from '~~/server/utils/admin/user-storage-plan'
 export default defineEventHandler(async (event) => {
   const adminContext = await requireAdmin(event)
   const context = createFeatureAdminWriteContext(event, adminContext)
+
+  event.res.headers.set('Cache-Control', 'private, no-store')
+
   const userId = readAdminIdParam(event)
   const body = await readValidatedBody(event, storagePlanInputSchema.safeParse)
 

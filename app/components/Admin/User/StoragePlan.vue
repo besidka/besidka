@@ -127,7 +127,7 @@
           type="number"
           inputmode="decimal"
           min="0"
-          :max="maxStorageMb"
+          :max="Math.max(maxStorageMb, storedStorageMb)"
           step="1"
           class="input w-full"
           :class="{ 'input-error': errors.storageMb }"
@@ -140,7 +140,7 @@
           class="text-xs"
           :class="errors.storageMb ? 'text-error' : 'text-base-content/70'"
         >
-          {{ errors.storageMb ?? `Maximum ${maxStorageMb} MB` }}
+          {{ storageHint }}
         </span>
       </label>
       <label class="grid gap-1">
@@ -405,6 +405,27 @@ function isWholeNumberInRange(value: unknown, min: number, max: number) {
     && value <= max
 }
 
+const storedStorageMb = computed<number>(() => {
+  return bytesToMebibytes(props.storage.plan.storageBytes)
+})
+
+const isStoredAboveCap = computed<boolean>(() => {
+  return props.storage.plan.storageBytes > props.storage.hardMaxStorageBytes
+})
+
+const storageHint = computed<string>(() => {
+  if (errors.value.storageMb) {
+    return errors.value.storageMb
+  }
+
+  if (isStoredAboveCap.value) {
+    return `This plan is above the ${maxStorageMb.value} MB maximum. `
+      + 'It was set by hand and can stay, or go down to the maximum.'
+  }
+
+  return `Maximum ${maxStorageMb.value} MB`
+})
+
 const errors = computed(() => {
   const result: Partial<Record<keyof StoragePlanFormState, string>> = {}
   const value = form.value
@@ -413,7 +434,10 @@ const errors = computed(() => {
     typeof value.storageMb !== 'number'
     || Number.isNaN(value.storageMb)
     || value.storageMb < 0
-    || value.storageMb > maxStorageMb.value
+    || (
+      value.storageMb > maxStorageMb.value
+      && value.storageMb > storedStorageMb.value
+    )
   ) {
     result.storageMb = `Enter 0 to ${maxStorageMb.value} MB`
   }

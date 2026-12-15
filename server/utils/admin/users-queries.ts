@@ -264,6 +264,7 @@ export async function readStoragePlanRow(
       plan: { ...STORAGE_PLAN_PRESETS.free },
       imageTransformUsedTotal: 0,
       updatedAt: null,
+      stored: null,
     }
   }
 
@@ -273,7 +274,9 @@ export async function readStoragePlanRow(
     storageBytes: row.storage,
     maxFilesPerMessage: row.maxFilesPerMessage,
     maxMessageFilesBytes: row.maxMessageFilesBytes,
-    fileRetentionDays: tier === 'vip' ? null : row.fileRetentionDays,
+    fileRetentionDays: tier === 'vip'
+      ? null
+      : row.fileRetentionDays ?? STORAGE_PLAN_PRESETS.free.fileRetentionDays,
     imageTransformLimitTotal: row.imageTransformLimitTotal,
   }
 
@@ -282,6 +285,15 @@ export async function readStoragePlanRow(
     plan,
     imageTransformUsedTotal: row.imageTransformUsedTotal,
     updatedAt: toUnixSeconds(row.updatedAt),
+    stored: {
+      tier: row.tier,
+      storage: row.storage,
+      maxFilesPerMessage: row.maxFilesPerMessage,
+      maxMessageFilesBytes: row.maxMessageFilesBytes,
+      fileRetentionDays: row.fileRetentionDays,
+      imageTransformLimitTotal: row.imageTransformLimitTotal,
+      updatedAt: row.updatedAt,
+    },
   }
 }
 

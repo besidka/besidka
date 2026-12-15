@@ -126,18 +126,31 @@ files, 1000 MB, 30 days, 0 transforms) and VIP (200 MB, 20 files, 2048 MB,
 no expiry, 100 transforms), the values of the SQL runbook in
 `docs/files.md`. The presets only fill the form; every field stays
 editable. The allowance cannot exceed `filesHardMaxStorageBytes` (1 GB),
-checked in the form and on the server. Plans are free and set by hand,
-never sold.
+checked in the form and on the server, with one exception: a plan that
+already sits above the cap (set by hand in SQL before this page) may keep
+its size or go down while other fields change, but never go up. The form
+says so under the field. A Free row with no retention days is read as 30
+days everywhere (`getStoragePlanRetentionDays`, the panel, the form), the
+same as `getEffectiveFilePolicy`. Plans are free and set by hand, never
+sold.
 
 `setUserStoragePlan`:
 
-1. 400 `storage_above_hard_max` above the cap, 404 for an unknown account.
+1. 404 for an unknown account, 400 `storage_above_hard_max` above the
+   cap (unless it keeps or lowers a stored size that is already above it).
 2. 409 `storage_plan_stale` when `expectedUpdatedAt` (the row's
    `updated_at` the form was opened with, or null with no row) does not
    match; the panel reloads.
 3. No change: writes nothing, no audit row.
-4. Otherwise one `db.batch` of the `storages` upsert (on `user_id`) and a
-   `storage-plan.set` audit row with flat before and after snapshots, then
+4. Otherwise one `db.batch` of a conditional write and a
+   `storage-plan.set` audit row with flat before and after snapshots. The
+   write is an `UPDATE` whose `WHERE` repeats every value it read,
+   `updated_at` included, or an `INSERT ... ON CONFLICT DO NOTHING` when
+   there was no row; the audit row is an `INSERT ... SELECT ... WHERE
+   changes() = 1`. If another save got in between (even in the same
+   second, which `updated_at` cannot tell apart), the write changes no row,
+   no audit row is written and the route answers 409. D1 keeps `changes()`
+   across the statements of one batch (checked on `besidka-preview`). Then
    the ledger line (`attributes.featureAccess.storagePlan`,
    `docs/feature-flags.md`), then `invalidateStorageCache` (both
    `storage-stats:` and `file-policy:`). `image_transform_used_total` is

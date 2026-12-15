@@ -109,9 +109,12 @@ export function toStoragePlan(input: StoragePlanInput): StoragePlan {
   }
 }
 
+const FREE_FILE_RETENTION_DAYS = 30
+
 /**
- * The retention a plan gives files, with VIP always meaning "no expiry",
- * the same rule as `getEffectiveFilePolicy`.
+ * The retention a plan gives files, with VIP always meaning "no expiry"
+ * and a Free plan without days meaning 30, the same rules as
+ * `getEffectiveFilePolicy`.
  */
 export function getStoragePlanRetentionDays(
   plan: Pick<StoragePlan, 'tier' | 'fileRetentionDays'>,
@@ -120,7 +123,7 @@ export function getStoragePlanRetentionDays(
     return null
   }
 
-  return plan.fileRetentionDays
+  return plan.fileRetentionDays ?? FREE_FILE_RETENTION_DAYS
 }
 
 /**

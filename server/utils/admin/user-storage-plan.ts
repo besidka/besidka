@@ -1,6 +1,6 @@
 import type { StoragePlan, StoragePlanInput } from '#shared/utils/storage-plan'
 import type { FeatureAdminContext } from '~~/server/utils/features/admin'
-import { and, eq, isNotNull, ne, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import {
   getStoragePlanRetentionDays,
   isSameStoragePlan,
@@ -10,7 +10,7 @@ import {
 import * as schema from '~~/server/db/schema'
 import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import {
-  buildAuditInsert,
+  buildAuditValues,
   logFeatureAccess,
   requireExistingUser,
   throwAdminError,
@@ -34,6 +34,46 @@ function toSnapshot(userId: number, plan: StoragePlan) {
     fileRetentionDays: plan.fileRetentionDays,
     imageTransformLimitTotal: plan.imageTransformLimitTotal,
   }
+}
+
+type StoredPlanRow = NonNullable<
+  Awaited<ReturnType<typeof readStoragePlanRow>>['stored']
+>
+
+function throwStalePlan(): never {
+  throwAdminError(
+    409,
+    'This plan changed since you opened the page',
+    'storage_plan_stale',
+    'Reload and try again',
+  )
+}
+
+function equalsOrNull<Value extends string | number | Date>(
+  column: Parameters<typeof eq>[0],
+  value: Value | null,
+) {
+  return value === null ? isNull(column) : eq(column, value)
+}
+
+/**
+ * The row must still hold exactly what the writer read, `updated_at`
+ * included, so two saves of the same form cannot both pass even inside
+ * the same second.
+ */
+function matchesStoredRow(stored: StoredPlanRow) {
+  return and(
+    eq(schema.storages.tier, stored.tier),
+    eq(schema.storages.storage, stored.storage),
+    eq(schema.storages.maxFilesPerMessage, stored.maxFilesPerMessage),
+    eq(schema.storages.maxMessageFilesBytes, stored.maxMessageFilesBytes),
+    equalsOrNull(schema.storages.fileRetentionDays, stored.fileRetentionDays),
+    equalsOrNull(
+      schema.storages.imageTransformLimitTotal,
+      stored.imageTransformLimitTotal,
+    ),
+    equalsOrNull(schema.storages.updatedAt, stored.updatedAt),
+  )
 }
 
 function readChanges(result: unknown): number {
@@ -106,7 +146,14 @@ export async function setUserStoragePlan(
   input: StoragePlanInput,
   hardMaxStorageBytes: number,
 ) {
-  if (input.storageBytes > hardMaxStorageBytes) {
+  await requireExistingUser(context.db, userId)
+
+  const current = await readStoragePlanRow(db, userId)
+
+  if (
+    input.storageBytes > hardMaxStorageBytes
+    && input.storageBytes > current.plan.storageBytes
+  ) {
     throwAdminError(
       400,
       'The storage allowance is above the maximum',
@@ -115,17 +162,8 @@ export async function setUserStoragePlan(
     )
   }
 
-  await requireExistingUser(context.db, userId)
-
-  const current = await readStoragePlanRow(db, userId)
-
   if (input.expectedUpdatedAt !== current.updatedAt) {
-    throwAdminError(
-      409,
-      'This plan changed since you opened the page',
-      'storage_plan_stale',
-      'Reload and try again',
-    )
+    throwStalePlan()
   }
 
   const next = toStoragePlan(input)
@@ -146,8 +184,22 @@ export async function setUserStoragePlan(
   const before = current.hasRow ? toSnapshot(userId, current.plan) : null
   const after = toSnapshot(userId, next)
 
-  await db.batch([
-    db
+  const auditValues = buildAuditValues(context, {
+    action: 'storage-plan.set',
+    flag: null,
+    targetUserId: userId,
+    before,
+    after,
+  })
+  const planWrite = current.stored
+    ? db
+      .update(schema.storages)
+      .set({ ...values, updatedAt: now })
+      .where(and(
+        eq(schema.storages.userId, userId),
+        matchesStoredRow(current.stored),
+      ))
+    : db
       .insert(schema.storages)
       .values({
         userId,
@@ -156,18 +208,39 @@ export async function setUserStoragePlan(
         createdAt: now,
         updatedAt: now,
       })
-      .onConflictDoUpdate({
-        target: schema.storages.userId,
-        set: { ...values, updatedAt: now },
-      }),
-    buildAuditInsert(context, {
-      action: 'storage-plan.set',
-      flag: null,
-      targetUserId: userId,
-      before,
-      after,
-    }),
+      .onConflictDoNothing({ target: schema.storages.userId })
+  const [planResult] = await db.batch([
+    planWrite,
+    db.insert(schema.featureAuditLog).select(
+      db
+        .select({
+          actorUserId: sql<number | null>`${auditValues.actorUserId}`
+            .as('actor_user_id'),
+          actorKind: sql<string>`${auditValues.actorKind}`.as('actor_kind'),
+          clientId: sql<string | null>`${auditValues.clientId}`
+            .as('client_id'),
+          action: sql<string>`${auditValues.action}`.as('action'),
+          flag: sql<string | null>`${auditValues.flag}`.as('flag'),
+          targetUserId: sql<number>`${userId}`.as('target_user_id'),
+          before: sql<string | null>`${
+            before === null ? null : JSON.stringify(before)
+          }`.as('before'),
+          after: sql<string>`${JSON.stringify(after)}`.as('after'),
+          createdAt: sql<number>`${
+            Math.floor(auditValues.createdAt.getTime() / 1000)
+          }`.as('created_at'),
+        })
+        .from(schema.storages)
+        .where(and(
+          eq(schema.storages.userId, userId),
+          sql`changes() = 1`,
+        )),
+    ),
   ])
+
+  if (readChanges(planResult) !== 1) {
+    throwStalePlan()
+  }
 
   logFeatureAccess(context, {
     action: 'storage-plan.set',

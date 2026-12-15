@@ -427,5 +427,116 @@ describe('admin users', () => {
       expect((await readExpiry(long))?.getTime())
         .toBe(daysAfter(createdAt, 120).getTime())
     })
+
+    it('refuses a save when the row changed after it was read', async () => {
+      const userId = await insertUser({ email: 'race@example.test' })
+      const updatedAt = daysAgo(1)
+
+      await testDb.db.insert(schema.storages).values({ userId, updatedAt })
+
+      const realDb = testDb.db
+      const racingDb = new Proxy(realDb, {
+        get(target, property, receiver) {
+          if (property === 'batch') {
+            return async (items: Parameters<typeof realDb.batch>[0]) => {
+              await realDb
+                .update(schema.storages)
+                .set({ storage: 5 * 1024 * 1024 })
+                .where(eq(schema.storages.userId, userId))
+
+              return await realDb.batch(items)
+            }
+          }
+
+          const value = Reflect.get(target, property, receiver)
+
+          return typeof value === 'function' ? value.bind(target) : value
+        },
+      })
+
+      await expect(setUserStoragePlan(buildContext(), racingDb, userId, {
+        ...STORAGE_PLAN_PRESETS.vip,
+        expectedUpdatedAt: Math.floor(updatedAt.getTime() / 1000),
+      }, GIBIBYTE)).rejects.toMatchObject({ status: 409 })
+
+      const [row] = await realDb
+        .select({
+          tier: schema.storages.tier,
+          storage: schema.storages.storage,
+        })
+        .from(schema.storages)
+        .where(eq(schema.storages.userId, userId))
+      const audit = await realDb
+        .select({ id: schema.featureAuditLog.id })
+        .from(schema.featureAuditLog)
+
+      expect(row).toEqual({ tier: 'free', storage: 5 * 1024 * 1024 })
+      expect(audit).toHaveLength(0)
+      expect(kvDelete).not.toHaveBeenCalled()
+    })
+
+    it('keeps or lowers a plan set above the cap by hand', async () => {
+      const userId = await insertUser({ email: 'big@example.test' })
+      const updatedAt = daysAgo(1)
+
+      await testDb.db.insert(schema.storages).values({
+        userId,
+        tier: 'vip',
+        storage: 2 * GIBIBYTE,
+        fileRetentionDays: null,
+        updatedAt,
+      })
+
+      const expectedUpdatedAt = Math.floor(updatedAt.getTime() / 1000)
+
+      await expect(setPlan(userId, {
+        ...STORAGE_PLAN_PRESETS.vip,
+        storageBytes: 3 * GIBIBYTE,
+        expectedUpdatedAt,
+      })).rejects.toMatchObject({ status: 400 })
+
+      const result = await setPlan(userId, {
+        ...STORAGE_PLAN_PRESETS.vip,
+        storageBytes: 2 * GIBIBYTE,
+        maxFilesPerMessage: 30,
+        expectedUpdatedAt,
+      })
+      const audit = await testDb.db
+        .select({ after: schema.featureAuditLog.after })
+        .from(schema.featureAuditLog)
+
+      expect(result.changed).toBe(true)
+      expect(audit).toEqual([{
+        after: expect.objectContaining({
+          userId,
+          storage: 2 * GIBIBYTE,
+          maxFilesPerMessage: 30,
+        }),
+      }])
+    })
+
+    it('reads a Free row without days as 30 days', async () => {
+      const userId = await insertUser({ email: 'legacy@example.test' })
+      const updatedAt = daysAgo(1)
+      const createdAt = daysAgo(5)
+      const upload = await insertFile(userId, {
+        createdAt,
+        expiresAt: daysAfter(createdAt, 30),
+      })
+
+      await testDb.db.insert(schema.storages).values({
+        userId,
+        fileRetentionDays: null,
+        updatedAt,
+      })
+
+      const result = await setPlan(userId, {
+        ...STORAGE_PLAN_PRESETS.vip,
+        expectedUpdatedAt: Math.floor(updatedAt.getTime() / 1000),
+      })
+
+      expect(result.filesUpdated).toBe(1)
+      expect(await readExpiry(upload)).toBeNull()
+    })
   })
 })
