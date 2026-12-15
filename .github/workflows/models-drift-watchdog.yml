@@ -11,8 +11,13 @@ concurrency:
 
 jobs:
   watch:
-    name: Check the drift check ran
+    name: Check ${{ matrix.workflow }} ran
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow:
+          - models-drift-check.yml
     timeout-minutes: 5
     permissions:
       actions: write
@@ -22,6 +27,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       ALERT_ASSIGNEE: ${{ vars.MODELS_DRIFT_ASSIGNEE || 'serhii-chernenko' }}
+      WATCHED_WORKFLOW: ${{ matrix.workflow }}
 
     steps:
       - name: Checkout
@@ -34,13 +40,13 @@ jobs:
 
       # GitHub silently skips scheduled runs, and a run that never started
       # cannot report itself. Canceled runs and runs still in progress do not
-      # count as the drift check having run.
-      - name: Find the newest completed drift check run
+      # count as the watched workflow having run.
+      - name: Find the newest completed run
         id: last-run
         shell: bash
         run: |
           LAST_RUN_AT=$(gh run list \
-            --workflow models-drift-check.yml \
+            --workflow "$WATCHED_WORKFLOW" \
             --limit 30 \
             --json createdAt,status,conclusion \
             --jq '[.[] | select(.status == "completed" and .conclusion != "cancelled")] | sort_by(.createdAt) | last | .createdAt // empty')
@@ -55,10 +61,10 @@ jobs:
           LAST_RUN_AT: ${{ steps.last-run.outputs.last_run_at }}
         run: node scripts/drift-watchdog-decision.mjs
 
-      - name: Run the drift check now
+      - name: Run the watched workflow now
         if: steps.decision.outputs.dispatch == 'true'
         shell: bash
-        run: gh workflow run models-drift-check.yml
+        run: gh workflow run "$WATCHED_WORKFLOW"
 
       - name: Open or update the not-running issue
         if: steps.decision.outputs.alert == 'true'
@@ -66,20 +72,20 @@ jobs:
         env:
           AGE_HOURS: ${{ steps.decision.outputs.age_hours }}
         run: |
-          MARKER='<!-- models-drift-watchdog -->'
-          TITLE='models.dev drift check has not run for 8 days'
+          MARKER="<!-- models-drift-watchdog:${WATCHED_WORKFLOW} -->"
+          TITLE="${WATCHED_WORKFLOW} has not run for 8 days"
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
           EXISTING=$(gh issue list \
             --state open \
-            --search "drift check has not run in:title" \
+            --search "\"${WATCHED_WORKFLOW} has not run\" in:title" \
             --json number,body \
             --jq ".[] | select(.body | contains(\"$MARKER\")) | .number" \
             | head -n1)
 
           if [ -n "$EXISTING" ]; then
             {
-              echo "Still no completed drift check run (age in hours: $AGE_HOURS)."
+              echo "Still no completed run of $WATCHED_WORKFLOW (age in hours: $AGE_HOURS)."
               echo ""
               echo "Watchdog run: $RUN_URL"
             } | gh issue comment "$EXISTING" --body-file -
@@ -89,10 +95,9 @@ jobs:
             {
               echo "$MARKER"
               echo ""
-              echo "The weekly \`models-drift-check.yml\` workflow has not"
+              echo "The scheduled \`${WATCHED_WORKFLOW}\` workflow has not"
               echo "completed a run for more than 8 days (age in hours:"
-              echo "$AGE_HOURS). Model price and limit drift, and new upstream"
-              echo "models, are not being reported."
+              echo "$AGE_HOURS), so what it checks is not being reported."
               echo ""
               echo "The watchdog already tried to start a run. If the issue"
               echo "stays, check that the workflow is enabled and that"
@@ -114,17 +119,17 @@ jobs:
         env:
           AGE_HOURS: ${{ steps.decision.outputs.age_hours }}
         run: |
-          MARKER='<!-- models-drift-watchdog -->'
+          MARKER="<!-- models-drift-watchdog:${WATCHED_WORKFLOW} -->"
 
           EXISTING=$(gh issue list \
             --state open \
-            --search "drift check has not run in:title" \
+            --search "\"${WATCHED_WORKFLOW} has not run\" in:title" \
             --json number,body \
             --jq ".[] | select(.body | contains(\"$MARKER\")) | .number" \
             | head -n1)
 
           if [ -n "$EXISTING" ]; then
-            echo "The drift check ran again (last completed run $AGE_HOURS hours ago)." \
+            echo "$WATCHED_WORKFLOW ran again (last completed run $AGE_HOURS hours ago)." \
               | gh issue comment "$EXISTING" --body-file -
             gh issue close "$EXISTING"
           fi

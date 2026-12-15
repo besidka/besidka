@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * Decides what the daily models.dev drift watchdog
- * (.github/workflows/models-drift-watchdog.yml) does. GitHub silently skips
- * scheduled runs now and then, and the weekly drift check
- * (models-drift-check.yml) has no way to report that it did not run, so the
- * watchdog looks at the age of the newest run of that workflow.
+ * Decides what the daily drift watchdog
+ * (.github/workflows/models-drift-watchdog.yml) does for one watched
+ * workflow from its matrix. GitHub silently skips scheduled runs now and
+ * then, and a workflow that never started cannot report that it did not
+ * run, so the watchdog looks at the age of its newest run.
  *
- * `lastRunAt` is the ISO time of the newest drift check run that completed
- * and was not canceled; an empty or unreadable value means no such run.
+ * `lastRunAt` is the ISO time of the newest run of the watched workflow that
+ * completed and was not canceled; an empty or unreadable value means no such
+ * run.
  *
  * As a CLI it reads LAST_RUN_AT and NOW (defaults to the current time) from
  * environment variables and appends the result to $GITHUB_OUTPUT.

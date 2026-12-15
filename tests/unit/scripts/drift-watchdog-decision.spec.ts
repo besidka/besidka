@@ -134,6 +134,14 @@ describe('models-drift-watchdog workflow wiring', () => {
     expect(workflow).toContain('steps.decision.outputs.dispatch')
     expect(workflow).toContain('steps.decision.outputs.alert')
     expect(workflow).toContain('steps.decision.outputs.resolved')
-    expect(workflow).toContain('gh workflow run models-drift-check.yml')
+    expect(workflow).toContain('gh workflow run "$WATCHED_WORKFLOW"')
+  })
+
+  it('watches every workflow in the matrix, starting with the drift check', () => {
+    expect(workflow).toContain('workflow:\n          - models-drift-check.yml')
+    expect(workflow).toContain('--workflow "$WATCHED_WORKFLOW"')
+    expect(workflow).toContain(
+      'MARKER="<!-- models-drift-watchdog:${WATCHED_WORKFLOW} -->"',
+    )
   })
 })

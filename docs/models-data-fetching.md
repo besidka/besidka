@@ -784,13 +784,16 @@ issue landed in Linear unassigned (BES-623).
 
 A second workflow, `.github/workflows/models-drift-watchdog.yml` (daily at
 07:40 UTC), guards against a scheduled run that GitHub silently skips (it
-skipped three on 2026-11-16, 23 and 30). `scripts/drift-watchdog-decision.mjs`
-(pure logic, `tests/unit/scripts/drift-watchdog-decision.spec.ts`) takes the
-newest drift check run that completed and was not canceled: older than 100
-hours starts one with `gh workflow run`; older than 192 hours (8 days), or
-no run at all, also opens or comments on an assigned issue marked
-`<!-- models-drift-watchdog -->` ("models.dev drift check has not run for 8
-days"); a run within 100 hours closes that issue again.
+skipped three on 2026-11-16, 23 and 30). It runs one matrix job per watched
+workflow; the list starts with `models-drift-check.yml`, and another
+scheduled check is watched by adding its file name to `matrix.workflow`.
+`scripts/drift-watchdog-decision.mjs` (pure logic,
+`tests/unit/scripts/drift-watchdog-decision.spec.ts`) takes the newest run of
+that workflow that completed and was not canceled: older than 100 hours
+starts one with `gh workflow run`; older than 192 hours (8 days), or no run
+at all, also opens or comments on an assigned issue marked
+`<!-- models-drift-watchdog:<workflow file> -->` ("<workflow file> has not
+run for 8 days"); a run within 100 hours closes that issue again.
 
 Step order in the job:
 

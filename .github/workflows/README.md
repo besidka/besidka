@@ -558,10 +558,12 @@ the run stays red. Issues it opens are assigned to the repository variable
 ### `models-drift-watchdog.yml` - Models Drift Watchdog
 
 Triggers daily (`cron: 40 7 * * *`) and manually via `workflow_dispatch`.
-Reads the newest completed, not canceled run of `models-drift-check.yml`
-(`scripts/drift-watchdog-decision.mjs`): older than 100 hours starts one with
-`gh workflow run`, older than 8 days opens an assigned issue (marker
-`<!-- models-drift-watchdog -->`), a fresh run closes that issue again.
+One matrix job per watched workflow (`matrix.workflow`, today only
+`models-drift-check.yml`). Reads the newest completed, not canceled run of
+that workflow (`scripts/drift-watchdog-decision.mjs`): older than 100 hours
+starts one with `gh workflow run`, older than 8 days opens an assigned issue
+(marker `<!-- models-drift-watchdog:<workflow file> -->`), a fresh run closes
+that issue again. A watched workflow needs a `workflow_dispatch` trigger.
 
 ### `linear-docs-sync.yml` - Sync Docs to Linear
 
