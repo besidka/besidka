@@ -46,7 +46,7 @@ function hoursBefore(hours: number) {
 
 describe('decideDriftWatchdog', () => {
   it('uses 100 and 192 hour thresholds', () => {
-    expect(DISPATCH_AFTER_HOURS).toBe(100)
+    expect(DISPATCH_AFTER_HOURS).toBe(120)
     expect(ALERT_AFTER_HOURS).toBe(192)
   })
 
@@ -64,10 +64,10 @@ describe('decideDriftWatchdog', () => {
     })
   })
 
-  it('treats exactly 100 hours as still on schedule', () => {
+  it('treats exactly 120 hours as still on schedule', () => {
     const decision = decideDriftWatchdog({
-      lastRunAt: hoursBefore(100),
-      lastSuccessAt: hoursBefore(100),
+      lastRunAt: hoursBefore(120),
+      lastSuccessAt: hoursBefore(120),
       now,
     })
 
@@ -77,8 +77,8 @@ describe('decideDriftWatchdog', () => {
 
   it('dispatches a run once a scheduled run was skipped', () => {
     const decision = decideDriftWatchdog({
-      lastRunAt: hoursBefore(100.5),
-      lastSuccessAt: hoursBefore(100.5),
+      lastRunAt: hoursBefore(120.5),
+      lastSuccessAt: hoursBefore(120.5),
       now,
     })
 
@@ -123,7 +123,7 @@ describe('decideDriftWatchdog', () => {
     })
   })
 
-  it('does not resolve while the last success is older than 100 hours', () => {
+  it('does not resolve while the last success is older than 120 hours', () => {
     const decision = decideDriftWatchdog({
       lastRunAt: hoursBefore(2),
       lastSuccessAt: hoursBefore(150),
@@ -215,7 +215,7 @@ describe('scripts/drift-watchdog-decision.mjs CLI', () => {
           env: {
             ...process.env,
             GITHUB_OUTPUT: outputFile,
-            LAST_RUN_AT: hoursBefore(120),
+            LAST_RUN_AT: hoursBefore(130),
             LAST_SUCCESS_AT: hoursBefore(250),
             NOW: now,
           },
@@ -224,7 +224,7 @@ describe('scripts/drift-watchdog-decision.mjs CLI', () => {
 
       expect(result.status).toBe(0)
       expect(readFileSync(outputFile, 'utf8')).toBe([
-        'age_hours=120',
+        'age_hours=130',
         'success_age_hours=250',
         'dispatch=true',
         'alert=true',

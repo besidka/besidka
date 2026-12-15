@@ -22,7 +22,7 @@
 import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-export const DISPATCH_AFTER_HOURS = 100
+export const DISPATCH_AFTER_HOURS = 120
 export const ALERT_AFTER_HOURS = 192
 
 const MILLISECONDS_PER_HOUR = 60 * 60 * 1000

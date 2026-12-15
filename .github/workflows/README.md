@@ -568,7 +568,7 @@ One matrix job per watched workflow (`matrix.workflow`:
 `models-drift-check.yml` and `voice-models-drift-check.yml`; only `schedule`
 and `workflow_dispatch` runs count, not pull request runs). Decides from two times
 (`scripts/drift-watchdog-decision.mjs`), each measured from when a run last started (a re-run counts as fresh): the
-newest completed, not canceled run, older than 100 hours starts one with
+newest completed, not canceled run, older than 120 hours starts one with
 `gh workflow run`; the newest **successful** run, older than 8 days (or none),
 raises an Urgent (priority 1) Linear alert titled "<workflow file> has had no
 successful run for 8 days" through `scripts/linear-alert.mjs`, and within 100

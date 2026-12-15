@@ -235,7 +235,7 @@ GitHub skips several scheduled runs), which can close and reopen the
 failure alert once.
 
 The daily watchdog (`.github/workflows/models-drift-watchdog.yml`)
-re-dispatches this workflow after 100 hours without a run and raises an
+re-dispatches this workflow after 120 hours without a run and raises an
 Urgent Linear alert, "voice-models-drift-check.yml has had no successful run
 for 8 days", after 8 days without a successful scheduled or manual run.
 

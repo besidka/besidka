@@ -811,12 +811,14 @@ anything.
 `scripts/drift-watchdog-decision.mjs` (pure logic,
 `tests/unit/scripts/drift-watchdog-decision.spec.ts`) takes the newest run of
 that workflow that completed and was not canceled (measured from when it last started, so a
-re-run counts as fresh): older than 100 hours starts one with
-`gh workflow run`. The alert and the resolution use the newest run that
+re-run counts as fresh): older than 120 hours starts one with
+`gh workflow run`. 120 rather than 100: the normal Thursday to Monday gap
+is 96 hours and scheduled runs start 6 to 13 hours late, so a lower limit
+would dispatch an extra run on an ordinary week. The alert and the resolution use the newest run that
 **succeeded** instead, so a check that runs but fails every time still
 alerts: older than 192 hours (8 days), or no successful run at all, raises
 an Urgent (priority 1) Linear alert titled "<workflow file> has had no
-successful run for 8 days"; a successful run within 100 hours closes it
+successful run for 8 days"; a successful run within 120 hours closes it
 again with `--resolve` under the same title. The body is static text (no age
 in hours, no run URL; the helper links the run outside the fingerprinted
 body) and points at the check's own failure alert, so an unchanged state
