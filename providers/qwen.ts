@@ -864,4 +864,26 @@ export default {
       },
     },
   ],
+  transcriptionModels: [
+    {
+      id: 'qwen3-asr-flash',
+      name: 'Qwen3 ASR Flash',
+      default: true,
+      description: 'Qwen speech-to-text for dictation, run in Singapore. '
+        + 'Detects the language by itself, or follows the language you set.',
+      price: {
+        unit: 'minute',
+        perMinute: 0.0021,
+        display: '$0.0021 / minute',
+      },
+      languages: {
+        coverage: 'broad',
+        autoDetect: true,
+        hint: 'single',
+      },
+      returnsLanguage: true,
+      priceSource: 'https://www.alibabacloud.com/help/en/model-studio/model-pricing',
+      priceCheckedAt: '2026-12-14',
+    },
+  ],
 } satisfies CuratedProvider

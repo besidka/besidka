@@ -18,7 +18,10 @@ import {
 } from '#shared/utils/image-upload-format'
 import { parseError } from 'evlog'
 import type { VoiceInputSettings } from '#shared/types/voice-input.d'
-import { resolveVoiceInputSettings } from '#shared/utils/voice-input'
+import {
+  VOICE_INPUT_FAVORITE_PREFIX,
+  resolveVoiceInputSettings,
+} from '#shared/utils/voice-input'
 
 function toGatewayFavoriteModels(parsed: unknown): GatewayFavoriteModels {
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -382,6 +385,16 @@ export function useUserSetting() {
     }
 
     return serverFavoriteGatewayModels.value
+  })
+
+  const favoriteVoiceModels = computed<string[]>(() => {
+    return rawFavoriteModels.value
+      .filter((modelId) => {
+        return modelId.startsWith(VOICE_INPUT_FAVORITE_PREFIX)
+      })
+      .map((modelId) => {
+        return modelId.slice(VOICE_INPUT_FAVORITE_PREFIX.length)
+      })
   })
 
   function getFavoriteGatewayModels(gatewayId: GatewayId): string[] {
@@ -1124,6 +1137,10 @@ export function useUserSetting() {
     }
   }
 
+  async function toggleFavoriteVoiceModel(entryId: string) {
+    await toggleFavoriteModel(`${VOICE_INPUT_FAVORITE_PREFIX}${entryId}`)
+  }
+
   async function toggleFavoriteGatewayModel(
     gatewayId: GatewayId,
     modelId: string,
@@ -1218,6 +1235,7 @@ export function useUserSetting() {
     favoriteModels,
     favoriteGatewayModels,
     getFavoriteGatewayModels,
+    favoriteVoiceModels,
     isLoadingSettings,
     isSavingSettings,
     settingsError,
@@ -1234,6 +1252,7 @@ export function useUserSetting() {
     toggleFavoriteModel,
     setFavoriteGatewayModels,
     toggleFavoriteGatewayModel,
+    toggleFavoriteVoiceModel,
     dismissedLegalNoticeIds,
     dismissLegalNotice,
     clearUserContext,

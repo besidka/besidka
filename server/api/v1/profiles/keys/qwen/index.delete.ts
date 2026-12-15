@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { defineEventHandler, setResponseStatus } from 'nuxt/server'
 import { recordKeyEvent } from '~~/server/utils/analytics/key-events'
-import { withdrawProviderTransferConsent } from '~~/server/utils/legal/consent'
+import { withdrawAllProviderTransferConsents } from '~~/server/utils/legal/consent'
 
 const RATE_LIMIT_RULE = { window: 60, max: 10 }
 const RATE_LIMIT_KEY_PREFIX = 'keys-rate-limit:qwen:delete'
@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
       eq(schema.keys.provider, 'qwen'),
     ))
 
-  await withdrawProviderTransferConsent(parseInt(session.user.id), 'qwen')
+  await withdrawAllProviderTransferConsents(parseInt(session.user.id), 'qwen')
 
   recordKeyEvent('qwen', 'deleted')
 

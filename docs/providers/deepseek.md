@@ -184,6 +184,20 @@ id with unchanged pricing. There is no catalog id change, no new entry in
 `providers/deepseek.ts`, and `scripts/fetch-models-metadata.mjs` was
 deliberately not re-run for it.
 
+**Update (2026-12-15): V4.1-Flash-1214.** DeepSeek updated the same
+`deepseek-flash` id to V4.1-Flash-1214 on 2026-12-14, again with unchanged
+pricing, context and output limits. DeepSeek moves this alias to each new
+checkpoint without a new id, so a dated name or blurb from models.dev goes
+stale silently. `providers/deepseek.ts` therefore curates the name
+("DeepSeek V4.1 Flash"), a checkpoint-free description and the 2026-09-10
+V4.1 Flash launch date, and `providers/merge.ts` lets a curated description
+and release date win over the snapshot, like the name. When the snapshot
+date falls in a later month than the curated one, the model gets `updatedOn`,
+shown as "Updated on" after "Added on" in the model detail, so a moved alias
+still shows its newest checkpoint. The legacy ids
+`deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` that models.dev lists
+as deprecated route to 1214 upstream and are not curated.
+
 **DeepSeek now has a first-party web search mechanism on the
 OpenAI-compatible endpoint: the standalone Search API.** "No first-party
 mechanism on the endpoint this app uses" is no longer true for web search.

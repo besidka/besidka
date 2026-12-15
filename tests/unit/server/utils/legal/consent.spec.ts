@@ -18,6 +18,8 @@ import {
   toLegalConsentState,
   withdrawLegalConsent,
   withdrawProviderTransferConsent,
+  withdrawAllProviderTransferConsents,
+  assertVoiceTransferConsent,
   withoutUnconsentedTransferProviders,
 } from '~~/server/utils/legal/consent'
 import {
@@ -383,6 +385,84 @@ describe('legal consent storage', () => {
       consentedAt: GRANTED_AT.getTime(),
       withdrawnAt: LATER.getTime(),
     })
+  })
+
+  it('keeps the voice transfer consent apart from the chat one', async () => {
+    const userId = await seedUser(testDb.db, null)
+
+    await recordProviderTransferConsent(
+      userId,
+      'deepseek',
+      testDb.db,
+      GRANTED_AT,
+      'voice',
+    )
+
+    const voiceOnly = await readLegalConsent(userId, testDb.db)
+
+    expect(hasProviderTransferConsent(voiceOnly, 'deepseek', 'voice'))
+      .toBe(true)
+    expect(hasProviderTransferConsent(voiceOnly, 'deepseek')).toBe(false)
+    expect(() => {
+      assertVoiceTransferConsent(voiceOnly, 'deepseek')
+    }).not.toThrow()
+    expect(() => {
+      assertVoiceTransferConsent(voiceOnly, 'qwen')
+    }).toThrow(expect.objectContaining({
+      status: 403,
+      data: expect.objectContaining({ provider: 'qwen', purpose: 'voice' }),
+    }))
+    expect(() => {
+      assertVoiceTransferConsent(voiceOnly, 'openai')
+    }).not.toThrow()
+
+    await recordProviderTransferConsent(
+      userId,
+      'deepseek',
+      testDb.db,
+      GRANTED_AT,
+    )
+
+    const both = await withdrawProviderTransferConsent(
+      userId,
+      'deepseek',
+      testDb.db,
+      LATER,
+      'voice',
+    )
+
+    expect(hasProviderTransferConsent(both, 'deepseek')).toBe(true)
+    expect(hasProviderTransferConsent(both, 'deepseek', 'voice')).toBe(false)
+    expect(toLegalConsentState(both).transfers[0]).toMatchObject({
+      providerId: 'deepseek',
+      isGranted: true,
+      isVoiceGranted: false,
+      voiceConsentedAt: GRANTED_AT.toISOString(),
+      voiceWithdrawnAt: LATER.toISOString(),
+    })
+  })
+
+  it('withdraws both consents when the key is deleted', async () => {
+    const userId = await seedUser(testDb.db, null)
+
+    await recordProviderTransferConsent(userId, 'qwen', testDb.db, GRANTED_AT)
+    await recordProviderTransferConsent(
+      userId,
+      'qwen',
+      testDb.db,
+      GRANTED_AT,
+      'voice',
+    )
+
+    const withdrawn = await withdrawAllProviderTransferConsents(
+      userId,
+      'qwen',
+      testDb.db,
+      LATER,
+    )
+
+    expect(hasProviderTransferConsent(withdrawn, 'qwen')).toBe(false)
+    expect(hasProviderTransferConsent(withdrawn, 'qwen', 'voice')).toBe(false)
   })
 
   it('selects only users with a current consent in SQL', async () => {

@@ -345,5 +345,30 @@ export default {
       priceSource: 'https://ai.google.dev/gemini-api/docs/pricing',
       priceCheckedAt: '2026-12-14',
     },
+    {
+      id: 'gemini-3.5-transcribe',
+      name: 'Gemini 3.5 Transcribe',
+      description: 'The previous Google speech-to-text generation. Detects '
+        + '85 languages and costs more than Gemini Transcribe 1.',
+      price: {
+        unit: 'tokens',
+        audioInputPerMillion: 2,
+        textOutputPerMillion: 12,
+        audioTokensPerSecond: 25,
+        estimatedPerMinute: 0.005,
+        display: '~$0.005 / minute',
+      },
+      languages: {
+        coverage: 'broad',
+        count: 85,
+        autoDetect: true,
+        hint: 'multiple',
+      },
+      returnsLanguage: false,
+      dataNote: 'On a free Gemini API key, Google may use your recording to '
+        + 'improve its products, and people may review it.',
+      priceSource: 'https://ai.google.dev/gemini-api/docs/pricing',
+      priceCheckedAt: '2026-12-14',
+    },
   ],
 } satisfies CuratedProvider

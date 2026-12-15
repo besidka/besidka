@@ -67,6 +67,14 @@ export function getPriceTierClass(tier: ModelPriceTier): string {
   return priceTierClasses[tier] ?? 'badge-success'
 }
 
+/**
+ * The daisyUI color of a price badge, for a `v-tooltip` in the badge's own
+ * soft color (`data-tooltip-tone` with `data-tooltip-soft`).
+ */
+export function getPriceTierTone(tier: ModelPriceTier): string {
+  return getPriceTierClass(tier).replace('badge-', '')
+}
+
 export function hasImageGenerationCapability(model: Model): boolean {
   return model.tools.includes('image_generation')
     || isImageGenerationModel(model)

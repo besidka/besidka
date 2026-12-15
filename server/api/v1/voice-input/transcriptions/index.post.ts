@@ -6,8 +6,11 @@ import {
   resolveVoiceInputModel,
   VOICE_INPUT_MAX_UPLOAD_BYTES,
   voiceInputMetaSchema,
+  getVoiceInputRouteKeyProviderId,
+  getVoiceInputTransferProviderId,
+  isVoiceInputGatewayRoute,
 } from '#shared/utils/voice-input'
-import type { VoiceInputProviderId } from '#shared/utils/voice-input'
+import type { VoiceInputRouteId } from '#shared/utils/voice-input'
 import { APICallError } from '@ai-sdk/provider'
 import { createError } from 'evlog'
 import { defineEventHandler, getRequestHeader } from 'nuxt/server'
@@ -16,6 +19,7 @@ import { consumeMemoryRateLimit } from '~~/server/utils/auth-rate-limit'
 import { requireFeature } from '~~/server/utils/features/guards'
 import {
   assertLegalConsent,
+  assertVoiceTransferConsent,
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
@@ -68,10 +72,23 @@ export function readProviderReason(exception: unknown): string | null {
 
   const data = exception.data as {
     error?: { code?: unknown, type?: unknown, status?: unknown }
+    errors?: { code?: unknown }[]
   } | undefined
+  const cloudflareCode = Array.isArray(data?.errors)
+    ? data.errors[0]?.code
+    : undefined
+
+  if (typeof cloudflareCode === 'number' && Number.isInteger(cloudflareCode)) {
+    return `cloudflare-${cloudflareCode}`
+  }
+
   const candidates = [data?.error?.code, data?.error?.type, data?.error?.status]
 
   for (const candidate of candidates) {
+    if (typeof candidate === 'number' && Number.isInteger(candidate)) {
+      return String(candidate)
+    }
+
     if (typeof candidate === 'string' && PROVIDER_ERROR_TOKEN.test(candidate)) {
       return candidate
     }
@@ -79,6 +96,12 @@ export function readProviderReason(exception: unknown): string | null {
 
   return null
 }
+
+/**
+ * Cloudflare answers 2044 when a partner model needs a provider key stored
+ * in the AI Gateway ("Require provider credentials" is on) and none is.
+ */
+const CLOUDFLARE_MISSING_PROVIDER_KEY = 'cloudflare-2044'
 
 const EXPIRED_KEY_REASONS = new Set([
   'expired_secret_key',
@@ -120,6 +143,30 @@ function createProviderError(
     })
   }
 
+  if (statusCode === 402) {
+    return createError({
+      message: `Your ${providerName} account is out of credits`,
+      status: 502,
+      code: 'voice-input-no-credits',
+      why: `${providerName} needs credits on your account to run this `
+        + 'voice model.',
+      fix: `Add credits in your ${providerName} account, or pick another `
+        + 'voice model.',
+    })
+  }
+
+  if (providerReason === CLOUDFLARE_MISSING_PROVIDER_KEY) {
+    return createError({
+      message: 'Your AI Gateway needs this provider\'s key',
+      status: 502,
+      code: 'voice-input-gateway-key',
+      why: 'Your Cloudflare AI Gateway requires a stored provider key for '
+        + 'partner models, and none is stored for this one.',
+      fix: 'Store the provider\'s key in your AI Gateway, use Cloudflare '
+        + 'credits, or pick a Workers AI voice model.',
+    })
+  }
+
   if (isKeyProblem && providerReason === 'missing-scope') {
     return createError({
       message: `Your ${providerName} key cannot use speech-to-text`,
@@ -152,7 +199,8 @@ function createProviderError(
 /**
  * Transcribes one dictated phrase with the user's own speech-to-text key.
  * Checks run in this order: session, flag, rate limit, legal consent, size,
- * the WAV itself, the voice model and its key, then the provider. The audio
+ * the WAV itself, the voice model and its key, the voice transfer consent
+ * for DeepSeek and Qwen (BES-608), then the provider. The audio
  * stays in memory for this request only. Nothing of the audio, the text or
  * the context is logged, cached or stored; the wide event carries counts,
  * the model and the cost, and the language is only counted in daily totals
@@ -198,7 +246,9 @@ export default defineEventHandler(async (
 
   const db = useDb()
 
-  assertLegalConsent(await readLegalConsent(userId, db))
+  const legalConsent = await readLegalConsent(userId, db)
+
+  assertLegalConsent(legalConsent)
 
   const contentLength = Number(getRequestHeader(event, 'content-length'))
 
@@ -293,8 +343,8 @@ export default defineEventHandler(async (
   const entry = resolveVoiceInputModel(
     providers,
     settings.model,
-    (providerId: VoiceInputProviderId) => {
-      return keyProviders.has(providerId)
+    (route: VoiceInputRouteId) => {
+      return keyProviders.has(getVoiceInputRouteKeyProviderId(route))
     },
   )
 
@@ -302,16 +352,33 @@ export default defineEventHandler(async (
     voiceLog.outcome = 'no-key'
 
     throw createError({
-      message: 'Voice input needs an OpenAI or Google key',
+      message: 'Voice input needs a voice model',
       status: 422,
       code: 'voice-input-no-key',
-      why: 'None of your saved keys has a speech-to-text model.',
-      fix: 'Add an OpenAI or Google key in Profile, API keys.',
+      why: 'No direct key with a speech-to-text model is saved, and no '
+        + 'gateway voice model is picked.',
+      fix: 'Add a key with a voice model in Profile, API keys, or pick '
+        + 'a voice model under your gateway.',
     })
   }
 
-  voiceLog.provider = entry.provider
+  voiceLog.provider = entry.route
   voiceLog.model = entry.model.id
+
+  if (isVoiceInputGatewayRoute(entry.route)) {
+    voiceLog.gateway = entry.route
+  }
+
+  try {
+    assertVoiceTransferConsent(
+      legalConsent,
+      getVoiceInputTransferProviderId(entry),
+    )
+  } catch (exception) {
+    voiceLog.outcome = 'transfer-consent'
+
+    throw exception
+  }
 
   const startedAt = Date.now()
   let result: Awaited<ReturnType<typeof runVoiceInputTranscription>>
@@ -319,8 +386,7 @@ export default defineEventHandler(async (
   try {
     result = await runVoiceInputTranscription({
       userId,
-      provider: entry.provider,
-      modelId: entry.model.id,
+      entry,
       audio,
       language: meta.data.language,
       context: meta.data.context,
@@ -350,6 +416,7 @@ export default defineEventHandler(async (
     providerSeconds: result.providerSeconds,
     inputAudioTokens: result.inputAudioTokens,
     outputTextTokens: result.outputTextTokens,
+    providerCost: result.providerCost,
     characters,
     cost,
   })
@@ -362,7 +429,7 @@ export default defineEventHandler(async (
       language: result.language ?? meta.data.language ?? null,
       languageSource: meta.data.language ? 'hint' : 'auto',
       model: entry.model.id,
-      provider: entry.provider,
+      provider: entry.route,
       seconds: wav.seconds,
       characters,
     },
@@ -375,7 +442,7 @@ export default defineEventHandler(async (
     text: result.text,
     usage: {
       model: entry.model.id,
-      provider: entry.provider,
+      provider: entry.route,
       seconds: wav.seconds,
       characters,
       cost,

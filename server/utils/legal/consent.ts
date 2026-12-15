@@ -1,5 +1,8 @@
 import type { SQL } from 'drizzle-orm'
-import type { TransferConsentRoute } from '#shared/utils/legal-consent'
+import type {
+  TransferConsentPurpose,
+  TransferConsentRoute,
+} from '#shared/utils/legal-consent'
 import type {
   LegalConsentState,
   LegalConsentStatus,
@@ -10,6 +13,7 @@ import type {
 import {
   LEGAL_CONSENT_ERROR_CODE,
   TRANSFER_CONSENT_ERROR_CODE,
+  getTransferConsentKey,
   isTransferConsentProviderId,
   resolveTransferConsentProviderId,
   transferConsentProviderIds,
@@ -171,13 +175,16 @@ export function isTransferConsentGranted(
 export function hasProviderTransferConsent(
   record: Partial<LegalConsentRecord> | null | undefined,
   providerId: string | null | undefined,
+  purpose: TransferConsentPurpose = 'chat',
 ): boolean {
   if (!isTransferConsentProviderId(providerId)) {
     return true
   }
 
   return isTransferConsentGranted(
-    record?.providerTransferConsents?.[providerId],
+    record?.providerTransferConsents?.[
+      getTransferConsentKey(providerId, purpose)
+    ],
   )
 }
 
@@ -331,6 +338,38 @@ export function assertProviderTransferConsent(
   })
 }
 
+/**
+ * Refuses a dictation recording to a provider that needs a transfer consent
+ * the user has not given for voice. The refusal carries `purpose: 'voice'`,
+ * so the client opens the voice wording of the transfer dialog.
+ */
+export function assertVoiceTransferConsent(
+  record: Partial<LegalConsentRecord> | null | undefined,
+  providerId: string | null | undefined,
+): void {
+  if (hasProviderTransferConsent(record, providerId, 'voice')) {
+    return
+  }
+
+  const provider = transferConsentProviders[
+    providerId as TransferConsentProviderId
+  ]
+
+  throw createError({
+    code: TRANSFER_CONSENT_ERROR_CODE,
+    message: `Consent is required before sending recordings to ${provider.label}`,
+    status: 403,
+    data: {
+      reason: 'transfer-consent',
+      provider: provider.id,
+      purpose: 'voice',
+    },
+    why: `${provider.label} processes data in ${provider.country}, which has no EU adequacy decision, and you have not consented to sending your voice recordings there.`,
+    fix: `Confirm the transfer to ${provider.country} in the dialog shown before recording, or choose a voice model from another provider.`,
+    link: '/privacy-policy#transfers-outside-the-eu',
+  })
+}
+
 function toIsoString(value: Date | number | null | undefined): string | null {
   if (value === null || value === undefined) {
     return null
@@ -356,6 +395,9 @@ export function toLegalConsentState(
     transfers: transferConsentProviderIds.map((providerId) => {
       const provider = transferConsentProviders[providerId]
       const consent = record.providerTransferConsents?.[providerId]
+      const voiceConsent = record.providerTransferConsents?.[
+        getTransferConsentKey(providerId, 'voice')
+      ]
 
       return {
         providerId,
@@ -365,6 +407,9 @@ export function toLegalConsentState(
         consentedAt: toIsoString(consent?.consentedAt),
         withdrawnAt: toIsoString(consent?.withdrawnAt),
         isGranted: isTransferConsentGranted(consent),
+        voiceConsentedAt: toIsoString(voiceConsent?.consentedAt),
+        voiceWithdrawnAt: toIsoString(voiceConsent?.withdrawnAt),
+        isVoiceGranted: isTransferConsentGranted(voiceConsent),
       }
     }),
   }
@@ -475,10 +520,11 @@ async function writeProviderTransferConsent(
   isGranted: boolean,
   db: DbClient,
   now: Date,
+  purpose: TransferConsentPurpose,
 ): Promise<LegalConsentRecord> {
   const column = schema.userSettings.providerTransferConsents
   const stored = sql`coalesce(${column}, '{}')`
-  const providerPath = `$.${providerId}`
+  const providerPath = `$.${getTransferConsentKey(providerId, purpose)}`
   const timestamp = now.getTime()
 
   await db.insert(schema.userSettings)
@@ -510,8 +556,16 @@ export async function recordProviderTransferConsent(
   providerId: TransferConsentProviderId,
   db: DbClient = useDb(),
   now: Date = new Date(),
+  purpose: TransferConsentPurpose = 'chat',
 ): Promise<LegalConsentRecord> {
-  return await writeProviderTransferConsent(userId, providerId, true, db, now)
+  return await writeProviderTransferConsent(
+    userId,
+    providerId,
+    true,
+    db,
+    now,
+    purpose,
+  )
 }
 
 export async function withdrawProviderTransferConsent(
@@ -519,6 +573,36 @@ export async function withdrawProviderTransferConsent(
   providerId: TransferConsentProviderId,
   db: DbClient = useDb(),
   now: Date = new Date(),
+  purpose: TransferConsentPurpose = 'chat',
 ): Promise<LegalConsentRecord> {
-  return await writeProviderTransferConsent(userId, providerId, false, db, now)
+  return await writeProviderTransferConsent(
+    userId,
+    providerId,
+    false,
+    db,
+    now,
+    purpose,
+  )
+}
+
+/**
+ * Withdraws the chat and the voice transfer consent of a provider, for
+ * deleting its key. The voice withdrawal touches only a consent that was
+ * given before, like the chat one.
+ */
+export async function withdrawAllProviderTransferConsents(
+  userId: number,
+  providerId: TransferConsentProviderId,
+  db: DbClient = useDb(),
+  now: Date = new Date(),
+): Promise<LegalConsentRecord> {
+  await withdrawProviderTransferConsent(userId, providerId, db, now, 'chat')
+
+  return await withdrawProviderTransferConsent(
+    userId,
+    providerId,
+    db,
+    now,
+    'voice',
+  )
 }

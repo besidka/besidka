@@ -55,6 +55,9 @@ function consentState(
         consentedAt: '2026-11-01T00:00:00.000Z',
         withdrawnAt: null,
         isGranted: true,
+        voiceConsentedAt: null,
+        voiceWithdrawnAt: null,
+        isVoiceGranted: false,
       },
       {
         providerId: 'moonshotai',
@@ -64,6 +67,9 @@ function consentState(
         consentedAt: null,
         withdrawnAt: null,
         isGranted: false,
+        voiceConsentedAt: null,
+        voiceWithdrawnAt: null,
+        isVoiceGranted: false,
       },
       {
         providerId: 'qwen',
@@ -73,6 +79,9 @@ function consentState(
         consentedAt: null,
         withdrawnAt: null,
         isGranted: false,
+        voiceConsentedAt: null,
+        voiceWithdrawnAt: null,
+        isVoiceGranted: false,
       },
       {
         providerId: 'zai',
@@ -82,6 +91,9 @@ function consentState(
         consentedAt: null,
         withdrawnAt: null,
         isGranted: false,
+        voiceConsentedAt: null,
+        voiceWithdrawnAt: null,
+        isVoiceGranted: false,
       },
       {
         providerId: 'router',
@@ -91,6 +103,9 @@ function consentState(
         consentedAt: null,
         withdrawnAt: null,
         isGranted: false,
+        voiceConsentedAt: null,
+        voiceWithdrawnAt: null,
+        isVoiceGranted: false,
       },
     ],
     ...overrides,
@@ -190,4 +205,36 @@ describe('Privacy & consent block', () => {
 
     expect(mocks.withdrawTransferConsent).toHaveBeenCalledWith('deepseek')
   })
+
+  it('lists a voice consent apart and withdraws only the voice one',
+    async () => {
+      const state = consentState()
+
+      state.transfers[2] = {
+        ...state.transfers[2]!,
+        voiceConsentedAt: '2026-12-14T00:00:00.000Z',
+        isVoiceGranted: true,
+      }
+      mocks.state = shallowRef(state)
+
+      const wrapper = await mountSuspended(PrivacyConsent)
+
+      expect(wrapper.get('[data-testid="privacy-consent-voice-transfer-qwen"]')
+        .text()).toContain('Qwen in Singapore, voice input')
+      expect(wrapper.find(
+        '[data-testid="privacy-consent-voice-transfer-deepseek"]',
+      ).exists()).toBe(false)
+
+      const button = wrapper.get(
+        '[data-testid="privacy-consent-voice-transfer-withdraw-qwen"]',
+      )
+
+      expect(button.classes()).toContain('hitslop')
+
+      await button.trigger('click')
+      await flushPromises()
+
+      expect(mocks.withdrawTransferConsent)
+        .toHaveBeenCalledWith('qwen', 'voice')
+    })
 })

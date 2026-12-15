@@ -102,8 +102,9 @@ function tokenReadsOutsideBoundary(): string[] {
  * expressions whose values can never be `google-oauth-client`: research
  * takes `ResearchProviderId` (`openai` or `google`), gateways resolve
  * through `providerMeta`, Jev is `typesafe`, and code execution takes
- * `CodeExecutionProvider`. A new generic reader fails here until it is
- * reviewed and added.
+ * `CodeExecutionProvider`. Voice input maps a `VoiceInputRouteId` to a
+ * direct provider or a gateway key provider, never the own client. A new
+ * generic reader fails here until it is reviewed and added.
  */
 const REVIEWED_PROVIDER_EXPRESSIONS: ReadonlyMap<string, readonly string[]>
   = new Map([

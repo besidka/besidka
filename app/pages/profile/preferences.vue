@@ -222,7 +222,9 @@
     </ProfileSecuritySectionCard>
     <ProfileSecuritySectionCard
       v-if="isVoiceInputActive"
+      id="voice-input"
       heading="Voice input"
+      class="scroll-mt-20"
     >
       <template #icon>
         <Icon

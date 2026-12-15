@@ -199,6 +199,35 @@ describe('mergeModelMetadata', () => {
     expect(model.description).toBe('Fetched description')
   })
 
+  it('keeps a curated description and release date over fetched ones', () => {
+    const model = mergeModelMetadata(
+      {
+        ...chatModel,
+        description: 'Curated alias description',
+        releaseDate: '2026-09-10',
+      },
+      {
+        ...snapshotEntry,
+        description: 'December 14 update of the alias',
+        releaseDate: '2026-12-14',
+      },
+    )
+
+    expect(model.description).toBe('Curated alias description')
+    expect(model.releaseDate).toBe('2026-09-10')
+    expect(model.updatedOn).toBe('2026-12-14')
+  })
+
+  it('sets no update date unless the fetched month is newer', () => {
+    const model = mergeModelMetadata(
+      { ...chatModel, releaseDate: '2026-09-10' },
+      { ...snapshotEntry, releaseDate: '2026-09' },
+    )
+
+    expect(model.releaseDate).toBe('2026-09-10')
+    expect('updatedOn' in model).toBe(false)
+  })
+
   it('falls back to the fetched name when curated sets none', () => {
     const model = mergeModelMetadata(chatModel, {
       ...snapshotEntry,
@@ -907,6 +936,18 @@ describe('merged catalog', () => {
   })
 
   it('carries a release date for snapshot-backed and curated-only models', () => {
+    const curatedReleaseDates = new Map<string, string>()
+
+    for (const curatedProvider of [
+      anthropic, deepseek, google, moonshotai, openai, qwen, xai,
+    ]) {
+      for (const curatedModel of curatedProvider.models) {
+        if ('releaseDate' in curatedModel && curatedModel.releaseDate) {
+          curatedReleaseDates.set(curatedModel.id, curatedModel.releaseDate)
+        }
+      }
+    }
+
     for (const provider of providers) {
       for (const model of provider.models) {
         const entry = snapshot[model.id as keyof typeof snapshot]
@@ -922,7 +963,9 @@ describe('merged catalog', () => {
           continue
         }
 
-        expect(model.releaseDate).toBe(entry.releaseDate)
+        expect(model.releaseDate).toBe(
+          curatedReleaseDates.get(model.id) ?? entry.releaseDate,
+        )
         expect(model.releaseDate).toMatch(/^\d{4}-\d{2}(-\d{2})?$/)
       }
     }

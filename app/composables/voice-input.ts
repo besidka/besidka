@@ -8,13 +8,13 @@ import {
   VOICE_INPUT_MAX_CONTEXT_CHARACTERS,
   VOICE_INPUT_MAX_RECORDING_SECONDS,
   VOICE_INPUT_SILENCE_STOP_SECONDS,
-  resolveVoiceInputModel,
+  getVoiceInputTransferProviderId,
 } from '#shared/utils/voice-input'
+import { TRANSFER_CONSENT_ERROR_CODE } from '#shared/utils/legal-consent'
 import type {
   TranscriptionModelEntry,
-  VoiceInputProviderId,
+  VoiceInputRouteId,
 } from '#shared/utils/voice-input'
-import { getProviders } from '#shared/utils/providers'
 import type { TextSnapshot } from '~/composables/markdown-textarea'
 import { isIosInAppBrowser } from '~/composables/ios-in-app-browser'
 import {
@@ -42,7 +42,7 @@ export type VoiceInputStopReason = 'user' | 'hidden' | 'limit' | 'silence'
 export type VoiceInputNotice
   = | {
     kind: 'first-use'
-    provider: VoiceInputProviderId
+    provider: VoiceInputRouteId
     providerName: string
     modelName: string
   }
@@ -51,9 +51,10 @@ export type VoiceInputNotice
   | { kind: 'failed', count: number, message: string }
   | { kind: 'interrupted', reason: VoiceInputStopReason }
   | { kind: 'no-key' }
+  | { kind: 'choose-model' }
   | {
     kind: 'key-problem'
-    provider: VoiceInputProviderId
+    provider: VoiceInputRouteId
     message: string
     fix: string
   }
@@ -78,6 +79,12 @@ const KEY_PROBLEM_MESSAGES: Record<string, (providerName: string) => string> = {
   'voice-input-key-expired': (providerName) => {
     return `Your ${providerName} key has expired`
   },
+  'voice-input-no-credits': (providerName) => {
+    return `Your ${providerName} account is out of credits`
+  },
+  'voice-input-gateway-key': () => {
+    return 'Your AI Gateway needs this provider\'s key'
+  },
 }
 const LEADING_PUNCTUATION = /^[,.;:!?)\]}»”]/
 
@@ -91,8 +98,12 @@ const LEADING_PUNCTUATION = /^[,.;:!?)\]}»”]/
 export function useVoiceInput(options: UseVoiceInputOptions) {
   const feature = useFeature(VOICE_INPUT_FEATURE_KEY)
   const { voiceInput: settings, setVoiceInput } = useUserSetting()
-  const { hasKeyForProvider } = useUserKeys()
-  const { hasVoiceKey } = useVoiceInputKeys()
+  const {
+    hasVoiceKey,
+    hasDirectVoiceKey,
+    resolvedEntry,
+  } = useVoiceInputKeys()
+  const legalConsent = useLegalConsent()
   const composerUsage = useComposerVoiceInput()
 
   const status = shallowRef<VoiceInputStatus>('idle')
@@ -107,14 +118,22 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
   })
 
   const resolvedModel = computed<TranscriptionModelEntry | null>(() => {
-    return resolveVoiceInputModel(
-      getProviders().providers,
-      settings.value.model,
-      (providerId) => {
-        return hasKeyForProvider(providerId)
-      },
-    )
+    return resolvedEntry.value
   })
+
+  const transferProviderId = computed(() => {
+    return resolvedModel.value
+      ? getVoiceInputTransferProviderId(resolvedModel.value)
+      : null
+  })
+
+  watch(transferProviderId, (providerId) => {
+    if (!import.meta.client || !providerId) {
+      return
+    }
+
+    legalConsent.load()
+  }, { immediate: true })
 
   const isAvailable = computed<boolean>(() => {
     return feature.value.active && isSupported.value && hasVoiceKey.value
@@ -301,6 +320,14 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     const parsedException = parseError(exception)
     const message = parsedException.message || 'Transcription failed'
 
+    if (parsedException.code === TRANSFER_CONSENT_ERROR_CODE) {
+      queue.dropFailed()
+      requestStop('user')
+      legalConsent.handleConsentError(exception)
+
+      return
+    }
+
     if (parsedException.status === 422) {
       queue.dropFailed()
       notice.value = { kind: 'no-key' }
@@ -320,7 +347,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       queue.dropFailed()
       notice.value = {
         kind: 'key-problem',
-        provider: entry?.provider ?? 'openai',
+        provider: entry?.route ?? 'openai',
         message: keyMessage,
         fix: parsedException.fix ?? '',
       }
@@ -455,18 +482,32 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     const entry = resolvedModel.value
 
     if (!entry) {
-      notice.value = { kind: 'no-key' }
+      notice.value = hasVoiceKey.value && !hasDirectVoiceKey.value
+        ? { kind: 'choose-model' }
+        : { kind: 'no-key' }
+
+      return
+    }
+
+    const consentProviderId = getVoiceInputTransferProviderId(entry)
+
+    if (consentProviderId && !legalConsent.state.value) {
+      await legalConsent.load()
+    }
+
+    if (!legalConsent.isVoiceTransferGranted(consentProviderId)) {
+      requestVoiceTransferConsent(entry, consentProviderId!)
 
       return
     }
 
     if (
       !isAcknowledged
-      && !settings.value.noticeAckProviders.includes(entry.provider)
+      && !settings.value.noticeAckProviders.includes(entry.route)
     ) {
       notice.value = {
         kind: 'first-use',
-        provider: entry.provider,
+        provider: entry.route,
         providerName: entry.providerName,
         modelName: entry.model.name,
       }
@@ -526,6 +567,33 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     announce(source === 'space'
       ? 'Recording started. Release Space to stop'
       : 'Recording started')
+  }
+
+  /**
+   * Opens the voice wording of the transfer dialog for DeepSeek or Qwen
+   * (BES-608). The dialog replaces the first-use notice, so a given consent
+   * also saves the acknowledgement. Recording starts on the next tap,
+   * because the microphone needs a fresh gesture after the dialog.
+   */
+  async function requestVoiceTransferConsent(
+    entry: TranscriptionModelEntry,
+    providerId: NonNullable<ReturnType<typeof getVoiceInputTransferProviderId>>,
+  ) {
+    const isGranted = await legalConsent.openTransferModal({
+      providerId,
+      context: 'voice',
+    })
+
+    if (!isGranted) {
+      return
+    }
+
+    if (!settings.value.noticeAckProviders.includes(entry.route)) {
+      setVoiceInput({ noticeAckProviders: [entry.route] })
+    }
+
+    announce('Consent saved. Tap the microphone to start')
+    useSuccessMessage('Consent saved', 'Tap the microphone to start.')
   }
 
   /**

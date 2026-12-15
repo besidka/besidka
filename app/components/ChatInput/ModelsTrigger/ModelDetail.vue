@@ -365,6 +365,13 @@ const rows = computed<SpecRow[]>(() => {
     })
   }
 
+  if (model.updatedOn) {
+    specs.push({
+      label: 'Updated on',
+      value: formatReleaseDate(model.updatedOn),
+    })
+  }
+
   return specs
 })
 </script>
