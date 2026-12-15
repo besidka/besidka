@@ -126,7 +126,7 @@ const hasTooltip = computed<boolean>(() => {
 
 const buttonClass = computed<string>(() => {
   return isSheet.value
-    ? 'btn btn-ghost btn-sm shrink-0 rounded-full px-2.5'
+    ? 'btn btn-ghost btn-sm shrink-0 rounded-full px-2.5 hitslop'
     : 'btn btn-ghost btn-circle [--size:1.8rem]'
 })
 

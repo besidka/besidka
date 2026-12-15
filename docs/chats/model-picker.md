@@ -175,6 +175,22 @@ been unit tested only (no browser or iOS check).
 Model details (the info button) render inline under their row, so they
 scroll with the list and are never clipped.
 
+## Tap areas on touch
+
+Every small button in the picker carries `hitslop` (48x48), and no two slops
+overlap (`docs/ui/touch-targets.md`):
+
+- Row actions (info and star, on chat, gateway and voice rows) stay side by
+  side on touch with `pointer-coarse:gap-5`: two 33.6 px buttons need at least
+  14.4 px between them, and 28.8 px buttons above `xs` need 19.2 px. They
+  stack only below `xs` with a fine pointer (`max-xs:pointer-fine:flex-col`).
+  Stacking them on touch made every row about 110 px tall on a phone.
+- Rows get `pointer-coarse:py-2`, so two rows' buttons sit at least 48 px
+  apart. A chat row is about 68 px tall at 390 px.
+- The provider and vendor chips in the sheet (`btn-sm`, 38 px) carry
+  `hitslop`. Their class is computed, so `scripts/small-button-hitslop.mjs`
+  does not see them; the rail specs assert it.
+
 ## Tests
 
 - `tests/unit/components/ChatInput/ModelsTrigger.sheet.spec.ts`: sheet

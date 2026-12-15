@@ -6,7 +6,7 @@
     :aria-disabled="isBlocked ? true : undefined"
   >
     <div
-      class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:py-2.5 transition-colors"
+      class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:py-2 transition-colors"
       :class="{
         'bg-accent/15': isSelected && !isBlocked,
         'bg-base-content/10': isHighlighted && !isSelected && !isBlocked,
@@ -163,7 +163,7 @@
       </component>
       <span
         data-testid="gateway-model-actions"
-        class="shrink-0 flex items-center gap-1 max-xs:flex-col pointer-coarse:gap-5"
+        class="shrink-0 flex items-center gap-1 max-xs:pointer-fine:flex-col pointer-coarse:gap-5"
       >
         <button
           type="button"

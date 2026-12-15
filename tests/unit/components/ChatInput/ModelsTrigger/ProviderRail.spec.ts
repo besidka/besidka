@@ -327,7 +327,7 @@ describe('ChatInput/ModelsTrigger/ProviderRail', () => {
       )
       expect(rail.classes()).not.toContain('flex-col')
       expect(openai.classes()).toEqual(
-        expect.arrayContaining(['btn-sm', 'rounded-full']),
+        expect.arrayContaining(['btn-sm', 'rounded-full', 'hitslop']),
       )
       expect(openai.classes()).not.toContain('tooltip')
       expect(wrapper.find('.divider').exists()).toBe(false)

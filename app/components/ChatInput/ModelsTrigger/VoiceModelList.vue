@@ -17,7 +17,7 @@
           :aria-selected="!selectedModelId"
         >
           <div
-            class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:py-2.5 transition-colors"
+            class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:py-2 transition-colors"
             :class="getRowClass(AUTOMATIC_OPTION_ID, !selectedModelId, false)"
           >
             <button
@@ -77,7 +77,7 @@
               :aria-disabled="isDisabled(entry) ? true : undefined"
             >
               <div
-                class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:py-2.5 transition-colors"
+                class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:py-2 transition-colors"
                 :class="getRowClass(
                   getOptionId(entry.id),
                   selectedModelId === entry.id,
@@ -176,7 +176,7 @@
                 </component>
                 <span
                   data-testid="voice-model-actions"
-                  class="shrink-0 flex items-center gap-1 max-xs:flex-col pointer-coarse:gap-5"
+                  class="shrink-0 flex items-center gap-1 max-xs:pointer-fine:flex-col pointer-coarse:gap-5"
                 >
                   <button
                     type="button"

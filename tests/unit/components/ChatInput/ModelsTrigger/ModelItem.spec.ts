@@ -409,6 +409,19 @@ describe('ChatInput/ModelsTrigger/ModelItem', () => {
     expect(actions).toEqual(['model-info-trigger', 'model-favorite-toggle'])
   })
 
+  it('keeps the info and star buttons side by side on touch', async () => {
+    const wrapper = await mountModelItem()
+    const actions = wrapper.get('[data-testid="model-actions"]')
+
+    expect(actions.classes()).toEqual(
+      expect.arrayContaining([
+        'max-xs:pointer-fine:flex-col',
+        'pointer-coarse:gap-5',
+      ]),
+    )
+    expect(actions.classes()).not.toContain('max-xs:flex-col')
+  })
+
   it('emits toggleFavorite and labels the button for adding a favorite', async () => {
     const wrapper = await mountModelItem()
     const favorite = wrapper.get('[data-testid="model-favorite-toggle"]')
