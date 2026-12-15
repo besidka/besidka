@@ -1,12 +1,13 @@
 <template>
   <li
     :id="optionId"
+    class="models-picker-row"
     role="option"
     :aria-selected="isDisabled ? false : isSelected"
     :aria-disabled="isDisabled ? true : undefined"
   >
     <div
-      class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:py-2 transition-colors"
+      class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:min-h-12 transition-colors"
       :class="{
         'bg-accent/15': isSelected && !isDisabled,
         'bg-base-content/10': isHighlighted && !isSelected && !isDisabled,
@@ -191,12 +192,12 @@
       </component>
       <span
         data-testid="model-actions"
-        class="shrink-0 flex items-center gap-1 max-xs:pointer-fine:flex-col pointer-coarse:gap-5"
+        class="shrink-0 flex items-center gap-1 pointer-coarse:gap-4"
       >
         <button
           type="button"
           data-testid="model-info-trigger"
-          class="btn btn-ghost btn-xs btn-circle shrink-0 max-xs:[--size:calc(var(--size-field)_*_7)] hitslop"
+          class="btn btn-ghost btn-xs btn-circle shrink-0 pointer-coarse:[--size:calc(var(--size-field)_*_7)] hitslop pointer-fine:before:min-w-0"
           :class="{ 'text-accent': isDetailOpen, 'btn-active': isDetailOpen }"
           :aria-label="`About ${model.name}`"
           :aria-expanded="isDetailOpen"
@@ -211,10 +212,13 @@
         </button>
         <button
           v-if="!isLegacy"
-          v-tooltip="isFavorite ? 'Remove from favorites' : 'Add to favorites'"
+          v-tooltip="isFavorite
+            ? 'Remove from favorites'
+            : 'Add to favorites'
+          "
           type="button"
           data-testid="model-favorite-toggle"
-          class="btn btn-ghost btn-ghost-legacy btn-xs btn-circle shrink-0 max-xs:[--size:calc(var(--size-field)_*_7)] hitslop"
+          class="btn btn-ghost btn-ghost-legacy btn-xs btn-circle shrink-0 pointer-coarse:[--size:calc(var(--size-field)_*_7)] hitslop pointer-fine:before:min-w-0"
           :class="{ 'text-warning': isFavorite }"
           :aria-label="isFavorite
             ? `Remove ${model.name} from favorites`

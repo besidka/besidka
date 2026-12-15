@@ -10,7 +10,10 @@ import {
 import { readActivationFunnel } from '~~/server/utils/analytics/funnel'
 import {
   createMemoryExtractionTestDb,
+  seedChat,
+  seedMessage,
   seedUser,
+  textPart,
 } from '../../setup/helpers/memory-extraction-db'
 import type {
   MemoryExtractionTestDb,
@@ -176,5 +179,79 @@ describe('activation funnel', () => {
     const wider = await readActivationFunnel(testDb.db, 30, NOW)
 
     expect(wider.steps[0]).toEqual({ id: 'signed_up', count: 4 })
+  })
+
+  it('counts sends made before attempts were recorded', async () => {
+    const repliedEarly = await signUp(daysAgo(2))
+    const sentOnly = await signUp(daysAgo(3))
+    const assistantOnly = await signUp(daysAgo(4))
+    await signUp(daysAgo(5))
+    const outside = await signUp(daysAgo(20))
+
+    await testDb.db.insert(schema.userActivationEvents).values({
+      userId: repliedEarly,
+      event: 'first_chat_message',
+      provider: 'google',
+    })
+
+    const sentChat = await seedChat(testDb.db, sentOnly)
+
+    await seedMessage(
+      testDb.db,
+      sentChat.id,
+      'user',
+      [textPart('Hello')],
+      daysAgo(3),
+    )
+    await seedMessage(
+      testDb.db,
+      sentChat.id,
+      'user',
+      [textPart('Anyone there?')],
+      daysAgo(3),
+    )
+
+    const assistantChat = await seedChat(testDb.db, assistantOnly)
+
+    await seedMessage(
+      testDb.db,
+      assistantChat.id,
+      'assistant',
+      [textPart('Welcome')],
+      daysAgo(4),
+    )
+
+    const branchedOnly = await signUp(daysAgo(6))
+    const branchedChat = await seedChat(testDb.db, branchedOnly, {
+      branchedFromShareSlug: 'shared-chat',
+    })
+
+    await seedMessage(
+      testDb.db,
+      branchedChat.id,
+      'user',
+      [textPart('Copied from the share')],
+      daysAgo(6),
+    )
+
+    const outsideChat = await seedChat(testDb.db, outside)
+
+    await seedMessage(
+      testDb.db,
+      outsideChat.id,
+      'user',
+      [textPart('Hi')],
+      daysAgo(20),
+    )
+
+    const funnel = await readActivationFunnel(testDb.db, 7, NOW)
+    const steps = Object.fromEntries(funnel.steps.map((step) => {
+      return [step.id, step.count]
+    }))
+
+    expect(steps.signed_up).toBe(5)
+    expect(steps.send_attempted).toBe(2)
+    expect(steps.replied).toBe(1)
+    expect(steps.send_attempted).toBeGreaterThanOrEqual(steps.replied!)
   })
 })

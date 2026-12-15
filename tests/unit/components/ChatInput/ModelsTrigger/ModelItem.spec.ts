@@ -414,12 +414,11 @@ describe('ChatInput/ModelsTrigger/ModelItem', () => {
     const actions = wrapper.get('[data-testid="model-actions"]')
 
     expect(actions.classes()).toEqual(
-      expect.arrayContaining([
-        'max-xs:pointer-fine:flex-col',
-        'pointer-coarse:gap-5',
-      ]),
+      expect.arrayContaining(['pointer-coarse:gap-4']),
     )
-    expect(actions.classes()).not.toContain('max-xs:flex-col')
+    expect(actions.classes().some((name) => {
+      return name.endsWith('flex-col')
+    })).toBe(false)
   })
 
   it('emits toggleFavorite and labels the button for adding a favorite', async () => {

@@ -17,7 +17,7 @@
           :aria-selected="!selectedModelId"
         >
           <div
-            class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:py-2 transition-colors"
+            class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:min-h-12 transition-colors"
             :class="getRowClass(AUTOMATIC_OPTION_ID, !selectedModelId, false)"
           >
             <button
@@ -77,7 +77,7 @@
               :aria-disabled="isDisabled(entry) ? true : undefined"
             >
               <div
-                class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:py-2 transition-colors"
+                class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:min-h-12 transition-colors"
                 :class="getRowClass(
                   getOptionId(entry.id),
                   selectedModelId === entry.id,
@@ -176,12 +176,12 @@
                 </component>
                 <span
                   data-testid="voice-model-actions"
-                  class="shrink-0 flex items-center gap-1 max-xs:pointer-fine:flex-col pointer-coarse:gap-5"
+                  class="shrink-0 flex items-center gap-1 pointer-coarse:gap-4"
                 >
                   <button
                     type="button"
                     :data-testid="`voice-model-info-${entry.id}`"
-                    class="btn btn-ghost btn-xs btn-circle shrink-0 max-xs:[--size:calc(var(--size-field)_*_7)] hitslop"
+                    class="btn btn-ghost btn-xs btn-circle shrink-0 pointer-coarse:[--size:calc(var(--size-field)_*_7)] hitslop pointer-fine:before:min-w-0"
                     :class="{ 'text-accent btn-active': detailId === entry.id }"
                     :aria-label="`About ${entry.model.name}`"
                     :aria-expanded="detailId === entry.id"
@@ -199,7 +199,7 @@
                       : 'Add to favorites'"
                     type="button"
                     :data-testid="`voice-model-favorite-${entry.id}`"
-                    class="btn btn-ghost btn-ghost-legacy btn-xs btn-circle shrink-0 max-xs:[--size:calc(var(--size-field)_*_7)] hitslop"
+                    class="btn btn-ghost btn-ghost-legacy btn-xs btn-circle shrink-0 pointer-coarse:[--size:calc(var(--size-field)_*_7)] hitslop pointer-fine:before:min-w-0"
                     :class="{ 'text-warning': isFavorite(entry) }"
                     :aria-label="isFavorite(entry)
                       ? `Remove ${entry.model.name} from favorites`
