@@ -80,7 +80,7 @@ export default {
     {
       id: 'gemini-4-argon',
       status: 'deprecated',
-      retiredAt: '2026-12-15',
+      replacedBy: 'gemini-4-carbon',
       price: {
         tokens: 1_000_000,
       },

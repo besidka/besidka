@@ -575,8 +575,8 @@ provider's own page, and keep `retiredAt` next to it. Checked on 2026-12-13:
 - OpenAI (deprecations page): `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`,
   `gpt-4o-mini` retire 2027-01-14; `gpt-5.1` and `gpt-5.4-nano` 2027-04-01.
 - Google (deprecations page): `gemini-2.5-pro` and `gemini-2.5-flash` were
-  shut down 2026-12-01 (`deprecated`); `gemini-4-argon` shuts down
-  2026-12-15 and `gemini-2.5-flash-image` no sooner than 2027-03-15 (the
+  shut down 2026-12-01 (`deprecated`); `gemini-4-argon` routes to
+  `gemini-4-carbon` from 2026-12-15 (see the BES-621 review below) and `gemini-2.5-flash-image` no sooner than 2027-03-15 (the
   earlier 2026-10-02 date is superseded). `gemini-3.7-flash` and
   `gemini-3.5-flash` left AI Studio but have no shutdown date, and
   `gemini-3.1-flash-lite` and `gemini-3.1-flash-image` are active.
@@ -1195,7 +1195,7 @@ price below was read on the provider's own page that day:
 | `gpt-6.1-terra` | 1 / 5 (over 272K 2 / 7.50) | same | can be switched off (`none` supported) |
 | `kimi-k3.1-pro` | 2 / 10 (cache hit 0.20) | platform.kimi.ai context caching page for input and cache; output from Kimi's pricing table, which only renders in a browser | as `kimi-k3`: levels low/high, `cannotDisable`; now the Moonshot `forProjectMemory` and starter model |
 | `qwen4-max` | 1.50 / 4.50 | alibabacloud.com model pricing, Singapore (International) | `pinnedCost` (models.dev shows the Global price 1.413 / 4.24); toggle (`enable_thinking`); no web search |
-| `qwen4-35b-a3b` | 0.06 / 0.36 | same | `pinnedCost` with the 10% cache read and 125% cache write used for the other pinned Qwen models; toggle; no web search |
+| `qwen4-35b-a3b` | 0.06 / 0.36 | same | `pinnedCost` with a 5% cache read and 125% cache write (Qwen4 does not follow Alibaba's general cache ratios, see `docs/providers/alibaba.md`); toggle; no web search |
 
 - **Premium tier reversed.** The owner declined Claude Fable 5 / 5.1 and
   GPT-6 Astra at $10 / $50 on 2026-10-06. Fable 5.2 and GPT-6.3 Astra cost
@@ -1204,7 +1204,10 @@ price below was read on the provider's own page that day:
 - **`gemini-4-argon` is now `status: 'deprecated'`.** Google routes every
   `gemini-4-argon` request to `gemini-4-carbon` at Carbon rates from
   2026-12-15, and the owner chose to show Carbon instead. Argon chats load,
-  but a new send asks for another model.
+  but a new send asks for another model. Argon has no `retiredAt`, because
+  Google did not shut it down: it carries `replacedBy: 'gemini-4-carbon'`,
+  so a saved Argon selection moves to Carbon (`useUserModel`) and the model
+  detail says that Google now answers Argon with Gemini 4 Carbon.
 - **Qwen4 has no web search here.** DashScope's web search table lists
   Qwen4 (like Qwen3.8) as "Not supported" for the `agent` strategy on Chat
   Completions, the only path this app uses; it supports search only through

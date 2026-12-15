@@ -179,8 +179,12 @@ are curated right after `qwen3.7-plus`, which stays first. Both are
   the Responses and Anthropic-compatible APIs).
 - Prices are pinned from the Singapore (International) rows of the model
   pricing page: `qwen4-max` $1.50 / $4.50 (models.dev shows the Global
-  $1.413 / $4.24), `qwen4-35b-a3b` $0.06 / $0.36. Cache read and write use
-  the 10% and 125% explicit-cache rates of the other pinned Qwen models.
+  $1.413 / $4.24), `qwen4-35b-a3b` $0.06 / $0.36. Alibaba's context cache
+  page says Qwen4 does not follow the general 10% hit and 125% creation
+  ratios and gives the real numbers only in the Bailian console. Cache read
+  is pinned at 5% of input (`qwen4-max` $0.075, `qwen4-35b-a3b` $0.003),
+  the ratio models.dev and a capture of Alibaba's list price agree on;
+  cache write stays at 125% ($1.875 and $0.075), as in that capture.
 
 ## openai-compatible mechanism, not a dedicated SDK
 

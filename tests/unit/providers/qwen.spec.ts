@@ -200,13 +200,13 @@ describe('curated qwen provider', () => {
     expect(findModel('qwen4-max')?.pinnedCost).toEqual({
       input: 1.5,
       output: 4.5,
-      cacheRead: 0.15,
+      cacheRead: 0.075,
       cacheWrite: 1.875,
     })
     expect(findModel('qwen4-35b-a3b')?.pinnedCost).toEqual({
       input: 0.06,
       output: 0.36,
-      cacheRead: 0.006,
+      cacheRead: 0.003,
       cacheWrite: 0.075,
     })
   })
