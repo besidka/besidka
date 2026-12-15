@@ -56,8 +56,17 @@ export function pickSnapshotEntry({ fetchedEntry, previousEntry }) {
  * (DeepSeek V4.1 Flash 1017 to 1214), or when the id already has a first
  * date. A later date under the same name is a correction and is taken as
  * is. A date that is not newer than the first one drops the first date.
+ * An entry that comes without a date keeps the remembered first date.
  */
 export function withFirstReleaseDate({ entry, previousEntry }) {
+  if (
+    entry
+    && !entry.releaseDate
+    && previousEntry?.firstReleaseDate
+  ) {
+    return { ...entry, firstReleaseDate: previousEntry.firstReleaseDate }
+  }
+
   if (!entry?.releaseDate || !previousEntry?.releaseDate) {
     return entry
   }

@@ -161,4 +161,21 @@ describe('withFirstReleaseDate', () => {
     expect(withFirstReleaseDate({ entry, previousEntry: undefined }))
       .toBe(entry)
   })
+
+  it('keeps the first date when the new entry has no date', () => {
+    const entry = { name: 'DeepSeek V4.1 Flash 1214' }
+    const result = withFirstReleaseDate({
+      entry,
+      previousEntry: {
+        name: 'DeepSeek V4.1 Flash 1214',
+        releaseDate: '2026-12-14',
+        firstReleaseDate: '2026-09-10',
+      },
+    })
+
+    expect(result).toEqual({
+      name: 'DeepSeek V4.1 Flash 1214',
+      firstReleaseDate: '2026-09-10',
+    })
+  })
 })

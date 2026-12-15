@@ -133,7 +133,9 @@ remembers it:
   date as `firstReleaseDate`. Once an id has one, later checkpoints keep it.
 - A later date under the same name is treated as a correction (for example
   `gemini-2.5-flash-lite` 2025-06-17 to 2025-07-22) and taken as is, with no
-  first date. A date that is not later than the first one drops it.
+  first date. A date that is not later than the first one drops it. An
+  entry that comes back from models.dev without a date keeps the remembered
+  first date, so a one-off gap upstream does not erase it.
 - `providers/merge.ts` shows `curated.releaseDate ?? firstReleaseDate ??
   releaseDate` as "Added on". When the snapshot `releaseDate` falls in a
   later month, the model also gets `updatedOn`, shown as "Updated on" right
