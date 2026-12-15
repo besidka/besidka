@@ -340,21 +340,31 @@ function daysBetween(fromDate, toDate) {
  * @param {Record<string, string>} input.reviewed reviewed id -> reason
  * @param {(id: string) => boolean} [input.isChecked] curated ids this
  *   source can see; the rest are never reported missing
+ * @param {string} [input.today] YYYY-MM-DD; an upstream model that retired
+ *   before it is never reported as new
+ * @returns also `unpricedIds`: curated ids the source lists without a
+ *   price, which are not a finding but need the price check age instead
  */
 export function compareGatewayCatalog({
   curated,
   upstream,
   reviewed,
   isChecked = () => true,
+  today = new Date().toISOString().slice(0, 10),
 }) {
   const upstreamById = new Map(upstream.map(model => [model.id, model]))
   const curatedIds = new Set(curated.map(model => model.id))
   const newModels = upstream.filter((model) => {
-    return !curatedIds.has(model.id) && !(model.id in reviewed)
+    const hasRetired = Boolean(model.retireDate) && model.retireDate < today
+
+    return !curatedIds.has(model.id)
+      && !(model.id in reviewed)
+      && !hasRetired
   })
   const missingModels = []
   const priceChanges = []
   const retiring = []
+  const unpricedIds = []
 
   for (const model of curated) {
     if (!isChecked(model.id)) {
@@ -367,6 +377,10 @@ export function compareGatewayCatalog({
       missingModels.push({ id: model.id, name: model.name })
 
       continue
+    }
+
+    if (!upstreamModel.price) {
+      unpricedIds.push(model.id)
     }
 
     const change = describePriceChange(model.price, upstreamModel.price)
@@ -392,6 +406,7 @@ export function compareGatewayCatalog({
     priceChanges: priceChanges.sort(byId),
     retiring: retiring.sort(byId),
     staleReviewedIds: staleReviewedIds.sort(),
+    unpricedIds: unpricedIds.sort(),
   }
 }
 
@@ -436,14 +451,21 @@ export function findDirectProviderGaps({
 
 /**
  * The curated models whose price no source compares: every direct model,
- * and the gateway models outside `LIVE_PRICE_SOURCES`. Only these get the
- * price check age reminder.
+ * the gateway models outside `LIVE_PRICE_SOURCES`, and the ones a source
+ * lists without a price (`unpricedIds`, such as `@cf/openai/whisper`).
+ * Only these get the price check age reminder.
  */
-export function selectModelsWithoutLivePrice({ curatedDirect, gateways }) {
+export function selectModelsWithoutLivePrice({
+  curatedDirect,
+  gateways,
+  unpricedIds = new Set(),
+}) {
   const gatewayModels = Object.entries(gateways).flatMap(([sourceId, list]) => {
     const isLive = LIVE_PRICE_SOURCES[sourceId] ?? (() => false)
 
-    return list.filter(model => !isLive(model.id))
+    return list.filter((model) => {
+      return !isLive(model.id) || unpricedIds.has(model.id)
+    })
   })
 
   return [...curatedDirect, ...gatewayModels]

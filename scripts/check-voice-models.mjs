@@ -226,6 +226,7 @@ if (openRouterResponse) {
     curated: GATEWAY_TRANSCRIPTION_MODELS.openrouter,
     upstream,
     reviewed: reviewed.openrouter ?? {},
+    today,
   })
 }
 
@@ -237,6 +238,7 @@ if (vercelResponse) {
     curated: GATEWAY_TRANSCRIPTION_MODELS.vercel,
     upstream,
     reviewed: reviewed.vercel ?? {},
+    today,
   })
 }
 
@@ -246,6 +248,7 @@ if (cloudflare) {
     upstream: readCloudflareModels(cloudflare),
     reviewed: reviewed.cloudflare ?? {},
     isChecked: LIVE_PRICE_SOURCES.cloudflare,
+    today,
   })
 }
 
@@ -255,6 +258,7 @@ if (modelsDevCatalog) {
     upstream: readModelsDevDirectModels(modelsDevCatalog, directProviders),
     reviewed: reviewed.direct ?? {},
     isChecked: () => false,
+    today,
   })
 }
 
@@ -269,6 +273,9 @@ const report = {
     selectModelsWithoutLivePrice({
       curatedDirect,
       gateways: GATEWAY_TRANSCRIPTION_MODELS,
+      unpricedIds: new Set(Object.values(gateways).flatMap((result) => {
+        return result.unpricedIds
+      })),
     }),
     today,
   ),

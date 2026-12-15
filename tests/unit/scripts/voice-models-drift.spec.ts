@@ -268,6 +268,7 @@ describe('compareGatewayCatalog', () => {
       upstream,
       reviewed: { 'a/rejected': 'Stream only.', 'a/kept': 'Old reason.' },
       isChecked: (id: string) => !id.startsWith('partner/'),
+      today: '2026-12-15',
     })
 
     expect(result.newModels.map(model => model.id)).toEqual(['a/new'])
@@ -290,6 +291,33 @@ describe('compareGatewayCatalog', () => {
     })
 
     expect(result.retiring).toEqual([])
+  })
+
+  it('never reports a model that already retired as new', () => {
+    const result = compareGatewayCatalog({
+      curated: [],
+      upstream: [
+        {
+          id: '@cf/openai/whisper-tiny-en',
+          name: 'whisper-tiny-en',
+          releaseDate: null,
+          retireDate: '2026-11-20',
+          price: null,
+        },
+        {
+          id: '@cf/new/retiring-later',
+          name: 'retiring-later',
+          releaseDate: null,
+          retireDate: '2027-06-01',
+          price: null,
+        },
+      ],
+      reviewed: {},
+      today: '2026-12-15',
+    })
+
+    expect(result.newModels.map(model => model.id))
+      .toEqual(['@cf/new/retiring-later'])
   })
 })
 
@@ -343,6 +371,35 @@ describe('findStalePriceChecks', () => {
 
     expect(stale.map(model => model.id))
       .toEqual(['openai/gpt-transcribe', 'xai/grok-stt'])
+  })
+
+  it('checks the age of a model its source lists without a price', () => {
+    const old = { priceCheckedAt: '2026-01-01' }
+    const curated = [
+      { id: '@cf/openai/whisper', price: minute(0.0005), ...old },
+      { id: '@cf/deepgram/nova-3', price: minute(0.0052), ...old },
+    ]
+    const result = compareGatewayCatalog({
+      curated,
+      upstream: [
+        { id: '@cf/openai/whisper', name: 'whisper', price: null },
+        { id: '@cf/deepgram/nova-3', name: 'nova-3', price: minute(0.0052) },
+      ],
+      reviewed: {},
+      today: '2027-03-20',
+    })
+
+    expect(result.unpricedIds).toEqual(['@cf/openai/whisper'])
+    expect(hasFindings({ ...emptyReport(), gateways: { cloudflare: result } }))
+      .toBe(false)
+
+    const stale = findStalePriceChecks(selectModelsWithoutLivePrice({
+      curatedDirect: [],
+      gateways: { cloudflare: curated },
+      unpricedIds: new Set(result.unpricedIds),
+    }), '2027-03-20')
+
+    expect(stale.map(model => model.id)).toEqual(['@cf/openai/whisper'])
   })
 
   it('leaves only the hand-priced models of the real catalog', () => {

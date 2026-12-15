@@ -202,9 +202,13 @@ It reports:
 - **Price checks older than 90 days** (`priceCheckedAt`), only for the
   models no source prices: every direct provider model (no keyless price
   API) and the Cloudflare partner models (`xai/grok-stt`,
-  `elevenlabs/scribe-v3`, `assemblyai/universal-3.5-pro`). A gateway model
-  whose price a source compares on every run is never reported for its
-  age.
+  `elevenlabs/scribe-v3`, `assemblyai/universal-3.5-pro`), plus any model
+  a source lists without a price (Cloudflare gives `@cf/openai/whisper`
+  none). A gateway model whose price a source compares on every run is
+  never reported for its age.
+
+A model a source still lists after its retire date (Cloudflare's search
+includes deprecated models) is never reported as new.
 
 Anything found opens or updates one Linear issue in team BES, "Voice
 models to review", through `scripts/linear-alert.mjs` (secret
@@ -224,7 +228,11 @@ fails two runs in a row raises "Voice models drift check failed" (Urgent);
 the count per source lives in the Actions cache (`voice-drift-state-*`,
 expiry only resets it). A run that breaks (a script error, Linear down)
 raises the same alert at once. The next run where every source answers
-closes it.
+closes it. While a source keeps failing, the review alert stays as it was
+until the source answers again: the failure alert is the signal then. The
+count resets when its cache entry expires (7 days unused, for example when
+GitHub skips several scheduled runs), which can close and reopen the
+failure alert once.
 
 To clear an item, curate it (`transcriptionModels` in `providers/*.ts` or
 `shared/utils/voice-input-gateway-models.ts`, with languages, price,
