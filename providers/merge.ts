@@ -94,6 +94,12 @@ export interface ModelSnapshotEntry {
   name: string
   description: string
   releaseDate?: string
+  /**
+   * The release date this id had before models.dev moved it to a newer
+   * checkpoint under the same id (and a new name). Kept by
+   * `scripts/fetch-models-metadata.mjs`; see `withFirstReleaseDate`.
+   */
+  firstReleaseDate?: string
   status?: 'deprecated' | 'beta' | 'alpha'
   toolCall?: boolean
   limit: {
@@ -289,16 +295,17 @@ function resolveReleaseDate(
   curated: CuratedModel,
   snapshot: ModelSnapshotEntry,
 ) {
-  const releaseDate = curated.releaseDate ?? snapshot.releaseDate
+  const releaseDate = curated.releaseDate
+    ?? snapshot.firstReleaseDate
+    ?? snapshot.releaseDate
 
   if (!releaseDate) {
     return {}
   }
 
   if (
-    curated.releaseDate
-    && snapshot.releaseDate
-    && snapshot.releaseDate.slice(0, 7) > curated.releaseDate.slice(0, 7)
+    snapshot.releaseDate
+    && snapshot.releaseDate.slice(0, 7) > releaseDate.slice(0, 7)
   ) {
     return { releaseDate, updatedOn: snapshot.releaseDate }
   }

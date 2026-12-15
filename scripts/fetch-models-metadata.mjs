@@ -53,6 +53,7 @@ import {
   formatMissingModelsMarkdown,
   parsePreviousSnapshot,
   pickSnapshotEntry,
+  withFirstReleaseDate,
 } from './models-snapshot.mjs'
 import anthropic from '../providers/anthropic.ts'
 import google from '../providers/google.ts'
@@ -179,7 +180,12 @@ for (const provider of curatedProviders) {
     }
 
     if (entry) {
-      snapshot[model.id] = entry
+      snapshot[model.id] = carried
+        ? entry
+        : withFirstReleaseDate({
+          entry,
+          previousEntry: previousSnapshot[model.id],
+        })
     }
   }
 }

@@ -9,7 +9,6 @@ export default {
       name: 'DeepSeek V4.1 Flash',
       description: 'Fast, low-cost DeepSeek model for reasoning, coding, '
         + 'agent tasks, and image understanding',
-      releaseDate: '2026-09-10',
       tools: ['web_search'],
       reasoning: {
         mode: 'levels',
