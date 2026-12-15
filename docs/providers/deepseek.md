@@ -187,8 +187,10 @@ deliberately not re-run for it.
 **Update (2026-12-15): V4.1-Flash-1214.** DeepSeek updated the same
 `deepseek-flash` id to V4.1-Flash-1214 on 2026-12-14, again with unchanged
 pricing, context and output limits. The snapshot entry for `deepseek-flash`
-was refreshed (name, description, release date) from models.dev; nothing in
-`providers/deepseek.ts` changed. The legacy ids `deepseek-v4-flash` and
+was refreshed (description, release date) from models.dev, and
+`providers/deepseek.ts` now curates the display name as "DeepSeek V4.1 Flash"
+without the dated suffix, because DeepSeek moves this alias to each new
+checkpoint without a new id and a dated name goes stale silently. The legacy ids `deepseek-v4-flash` and
 `deepseek-v4-flash-vision-exp` that models.dev lists as deprecated route to
 1214 upstream and are not curated.
 

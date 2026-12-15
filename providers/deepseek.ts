@@ -6,6 +6,7 @@ export default {
   models: [
     {
       id: 'deepseek-flash',
+      name: 'DeepSeek V4.1 Flash',
       tools: ['web_search'],
       reasoning: {
         mode: 'levels',
