@@ -4,6 +4,7 @@ export default {
   id: 'openai',
   name: 'OpenAI',
   impliedInputModalities: { image: ['pdf'] },
+  excludedInputModalities: ['audio'],
   models: [
     {
       id: 'o3-deep-research',
@@ -60,6 +61,32 @@ export default {
       },
     },
     {
+      id: 'gpt-6.3-astra',
+      price: {
+        tokens: 1_000_000,
+      },
+      tools: ['web_search', 'image_generation', 'code_execution'],
+      reasoning: {
+        mode: 'levels',
+        levels: ['low', 'medium', 'high'],
+        cannotDisable: true,
+        defaultLevel: 'medium',
+      },
+    },
+    {
+      id: 'gpt-6.2-sol',
+      price: {
+        tokens: 1_000_000,
+      },
+      tools: ['web_search', 'image_generation', 'code_execution'],
+      reasoning: {
+        mode: 'levels',
+        levels: ['low', 'medium', 'high'],
+        cannotDisable: true,
+        defaultLevel: 'medium',
+      },
+    },
+    {
       id: 'gpt-6.1-sol',
       price: {
         tokens: 1_000_000,
@@ -70,6 +97,17 @@ export default {
         levels: ['low', 'medium', 'high'],
         cannotDisable: true,
         defaultLevel: 'medium',
+      },
+    },
+    {
+      id: 'gpt-6.1-terra',
+      price: {
+        tokens: 1_000_000,
+      },
+      tools: ['web_search', 'image_generation', 'code_execution'],
+      reasoning: {
+        mode: 'levels',
+        levels: ['low', 'medium', 'high'],
       },
     },
     {

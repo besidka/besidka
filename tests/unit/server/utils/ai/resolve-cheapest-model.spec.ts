@@ -38,7 +38,7 @@ const CHEAPEST_BY_PROVIDER = {
   qwen: 'qwen3.8-flash',
   deepseek: 'deepseek-flash',
   google: 'gemini-3.1-flash-lite',
-  moonshotai: 'kimi-k3',
+  moonshotai: 'kimi-k3.1-pro',
   xai: 'grok-4.20-0309-non-reasoning',
 } as const
 

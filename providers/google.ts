@@ -39,8 +39,47 @@ export default {
       },
     },
     {
+      id: 'gemini-4-carbon',
+      price: {
+        tokens: 1_000_000,
+      },
+      tools: ['web_search', 'image_generation', 'code_execution'],
+      reasoning: {
+        mode: 'levels',
+        levels: ['low', 'medium', 'high'],
+        cannotDisable: true,
+        defaultLevel: 'medium',
+      },
+    },
+    {
+      id: 'gemini-4-neon',
+      price: {
+        tokens: 1_000_000,
+      },
+      tools: ['web_search', 'image_generation', 'code_execution'],
+      reasoning: {
+        mode: 'levels',
+        levels: ['low', 'medium', 'high'],
+        cannotDisable: true,
+        defaultLevel: 'high',
+      },
+    },
+    {
+      id: 'gemini-4-hydrogen',
+      price: {
+        tokens: 1_000_000,
+      },
+      tools: ['web_search', 'image_generation', 'code_execution'],
+      reasoning: {
+        mode: 'levels',
+        levels: ['low', 'medium', 'high'],
+        cannotDisable: true,
+        defaultLevel: 'high',
+      },
+    },
+    {
       id: 'gemini-4-argon',
-      status: 'active',
+      status: 'deprecated',
       retiredAt: '2026-12-15',
       price: {
         tokens: 1_000_000,

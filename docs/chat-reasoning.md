@@ -135,24 +135,32 @@ against the primary docs on 2026-10-15.
 | `grok-4.5`, `grok-4.6`, `grok-4.7` | no | `cannotDisable` | `high` | [xAI reasoning](https://docs.x.ai/developers/model-capabilities/text/reasoning): "Reasoning cannot be disabled", effort "defaults to `high`" |
 | `grok-4.3` | yes (`none`) | unchanged | `low` | [xAI grok-4.3](https://docs.x.ai/developers/models/grok-4.3) |
 | `grok-4.20-multi-agent-0309` | not documented | unchanged | — | [xAI multi-agent](https://docs.x.ai/developers/model-capabilities/text/multi-agent): effort sets agent count |
+| `gpt-6.3-astra` | no (`low`..`max`) | `cannotDisable` | `medium` | [OpenAI gpt-6.3-astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra): "choose low, medium, high, xhigh, or max" (checked 2026-12-15) |
+| `gpt-6.2-sol` | no | `cannotDisable` | `medium` | [OpenAI gpt-6.2-sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol): "The API rejects requests that set reasoning effort to none" |
 | `gpt-6.1-sol` | no | `cannotDisable` | `medium` | [OpenAI gpt-6.1-sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol): "none and minimal reasoning efforts are not supported" |
 | `gpt-5`, `gpt-5-mini`, `gpt-5-nano` | no (lowest `minimal`) | `cannotDisable` | `medium` | [OpenAI gpt-5](https://developers.openai.com/api/docs/models/gpt-5); mini/nano assumed to match gpt-5 |
 | `o3`, `o4-mini` | no (`low`..`high`) | `cannotDisable` | `medium` | [OpenAI reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) |
 | `gpt-5.1`, `gpt-5.2`, `gpt-5.4*` | yes, `none` is the default | unchanged | `none` | OpenAI model pages |
+| `gpt-6.1-terra` | yes (`none`) | unchanged | `medium` | [OpenAI gpt-6.1-terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra): "reasoning.effort supports none, low, medium (default), high, xhigh, and max" |
 | `gpt-5.5`, `gpt-5.6-*`, `gpt-6-sol`, `gpt-6-luna` | yes (`none`) | unchanged | `medium` | OpenAI model pages |
+| `gemini-4-carbon`, `gemini-4-argon` | no (`low`..`high`) | `cannotDisable` | `medium` | [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking) levels table (checked 2026-12-15) |
+| `gemini-4-neon`, `gemini-4-hydrogen` | no (`low`..`xhigh`) | `cannotDisable`, levels `low`..`high` | `high` | same table; Besidka has no `xhigh` level |
 | `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash` | no | `cannotDisable` | `medium` | [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking): `minimal` "does not guarantee that thinking is off" |
 | `gemini-3.1-pro-preview`, `gemini-3-pro-preview`, `gemini-3-flash-preview` | no | `cannotDisable` | `high` | [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking): "you cannot disable thinking for Gemini 3.1 Pro" |
 | `gemini-2.5-pro` | no (budget >= 128) | `cannotDisable` | dynamic; curated `medium` | [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking): "Cannot disable thinking" |
 | `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` | no, but default is `minimal` | unchanged | `minimal` | [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking). `Off` sends nothing, which is the lowest effort; forcing `low` would raise cost |
 | `gemini-3.7-flash` | not documented | unchanged | — | no page found |
 | `gemini-2.5-flash`, `gemini-2.5-flash-lite` | yes (budget 0) | unchanged | dynamic / off | [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking) |
+| `claude-fable-5-2` | no | `cannotDisable` | `high` | [Anthropic effort](https://platform.claude.com/docs/en/build-with-claude/effort): "The API default is `high`. Adaptive thinking is always on" |
 | `claude-opus-5-5` | no | `cannotDisable` | `medium` | [Anthropic effort](https://platform.claude.com/docs/en/build-with-claude/effort): "Adaptive thinking is always on and can't be turned off" |
 | other Claude models | yes | unchanged | — | [Anthropic thinking troubleshooting](https://platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting) |
 | `deepseek-flash`, `deepseek-v4-pro` | yes (`thinking: disabled`, effort `none`) | levels `low`, `high` + Off | `high` | [DeepSeek thinking mode](https://api-docs.deepseek.com/guides/thinking_mode); `minimal` maps to `low`, `medium`/`xhigh` to `high`, `max` unused |
 | `kimi-k2.6` | yes | unchanged (toggle) | on | Kimi K2.6 quickstart; `thinking` enabled/disabled only, no levels |
 | `kimi-k3` | no | levels `low`, `high` + `cannotDisable` | `high` (Moonshot's own default is `max`) | Kimi K3 quickstart; `reasoning_effort` `low`/`high`/`max`, docs say not to send `thinking`. models.dev reports the effort options; the earlier on/off curation was a mapping gap, not a source limitation |
+| `kimi-k3.1-pro` | no | levels `low`, `high` + `cannotDisable` | `high` (Moonshot's own default is `max`) | Kimi K3.1 Pro quickstart: "always has thinking mode enabled", `reasoning_effort` `low`/`high`/`max` |
 | `kimi-k2.7-code`, `kimi-k2.7-code-highspeed` | no, no effort accepted | already `reasoningAlwaysOn` | — | Kimi K2.7 Code quickstart; `thinking.type` only `enabled` |
 | `qwen3.8-max`, `qwen3.8-flash`, `qwen3.8-omni-flash` | yes (`none`) | levels `low`, `medium`, `high` + Off | `xhigh` on Alibaba's side (Besidka High) | Alibaba DashScope deep-thinking docs: `reasoning_effort` `low`/`medium`/`xhigh`; `high`/`max` map to `xhigh` |
+| `qwen4-max`, `qwen4-35b-a3b` | yes | toggle | on | Alibaba DashScope deep-thinking docs: hybrid thinking on by default, switched with `enable_thinking`; no `reasoning_effort` documented for Qwen4 |
 | hybrid Qwen (`qwen3.7-*`, `qwen3.6-*`, `qwen3.5-*`, `qwen-plus`/`flash`/`turbo`, `qwen3-*`) | yes | unchanged (toggle) | — | only `enable_thinking` plus a raw `thinking_budget`; no discrete levels, and inventing them from a token count would fabricate a scale |
 | `grok-4.20-0309-reasoning`, `grok-build-0.1`, `qwq-plus`, `qvq-max`, `qwen3-next-80b-a3b-thinking`, `qwen3-vl-235b-a22b`, `qwen3-vl-30b-a3b` | no, no effort accepted | already `reasoningAlwaysOn` | — | empty effort options in models.dev and the docs |
 
