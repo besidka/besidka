@@ -3881,6 +3881,10 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^(scripts\/validate-model-catalog\.sh|\.github\/workflows\/models-drift-check\.yml|tests\/unit\/scripts\/validate-model-catalog\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/validate-model-catalog.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/test-affected-check\.mjs|tests\/unit\/scripts\/test-affected-check\.spec\.ts)$/,
       tests: ['tests/unit/scripts/test-affected-check.spec.ts'],
     },

@@ -742,33 +742,43 @@ Step order in the job:
    proposed) — reruns `pnpm run models:fetch` so the newly curated id gets
    its own snapshot entry, or the next run would hard-fail on it as
    missing.
-5. **Validate proposed curation** (same condition) — `pnpm run lint`,
-   `pnpm run typecheck` (the script runs `wrangler types` itself, so the
-   Cloudflare env types are always generated first), and a
-   `pnpm exec vitest run` covering every path in `modelCatalogTests` from
-   `scripts/test-affected-check.mjs` (the same set the repo's own
-   test-affected mapping considers relevant to a `providers/*.ts` change),
-   in sequence. This is the **only** validation a proposed curation gets
-   before a human looks at the diff — the drift-check PR gets no
-   `pull_request`-triggered CI, because `preview-build.yml` doesn't fire
-   for PRs opened via `github.token`. A failure here halts the job before
-   anything proposed is committed or opened as a PR, and re-uses the
-   existing workflow-failure tracking issue (see below) — that week simply
-   gets no PR.
-6. **Commit proposed curation** (same condition) — a second `git commit`
-   covering `providers/*.ts`, the spliced
+5. **Validate refreshed catalog** (when the snapshot changed or a
+   successor was proposed) — `scripts/validate-model-catalog.sh` runs
+   `pnpm run lint`, `pnpm run typecheck` (the script runs `wrangler types`
+   itself, so the Cloudflare env types are always generated first) and a
+   `pnpm exec vitest run` over the model catalog suites, stopping at the
+   first failure. It writes the output to a log and prints only the exit
+   code, which the step stores instead of failing. This is the **only**
+   validation the refresh gets before a human looks at the diff — the
+   drift-check PR gets no `pull_request`-triggered CI, because
+   `preview-build.yml` doesn't fire for PRs opened via `github.token`. It
+   also runs for a snapshot-only refresh: a fetched price or limit change
+   can break the catalog tests on `main` just like a proposal can (see
+   "2026-12-15: the gate ignored pinned prices" below).
+6. **Drop proposed curation that failed validation** — if validation failed
+   with a proposal on disk, the proposal (still uncommitted) is reset away,
+   its log is kept for the PR body, and the snapshot refresh is validated on
+   its own. A broken proposal never blocks the snapshot refresh.
+   **Summarize validation** then sets `snapshot_failed` (the refreshed
+   snapshot itself fails the checks) and `proposal_kept` (a proposal passed),
+   and **Commit proposed curation** makes a second `git commit` only when
+   `proposal_kept` is true, covering `providers/*.ts`, the spliced
    `tests/unit/providers/*.spec.ts` and the re-refreshed snapshot, with the
    message the script computed (`feat(models): propose <id> as a
    same-family successor`, or the plural form for more than one).
-7. Job summary gets both `models:fetch` and, when present,
-   `propose-model-successors.mjs` output.
+7. Job summary gets the `models:fetch` output, the last 80 lines of each
+   validation log and, when present, the `propose-model-successors.mjs`
+   output.
 8. **Check for snapshot changes** — `changed=true` when *either* the
-   snapshot commit happened *or* a successor was proposed. This closes a
+   snapshot commit happened *or* a successor was proposed and kept. This closes a
    real gap: a purely-upstream-side new release with no snapshot diff used
    to produce no PR at all, because nothing local had changed; a successor
    proposal is exactly that case, and now trips `changed=true` on its own.
-9. **Build pull request body** — the normal audit-output body, plus (when a
-   successor was proposed) the successor report and a reviewer checklist:
+9. **Build pull request body** — a caution banner when the snapshot fails
+   validation, the normal audit-output body, a "Validation" section (passed,
+   or the last 80 lines of the failure), a "proposal dropped" section with
+   the failed proposal's log, plus (when a successor was kept) the successor
+   report and a reviewer checklist:
    verify capability flags against the provider's own docs, no action
    needed if satisfied, add a rejected id to `DECLINED_IDS` in
    `scripts/detect-model-successors.mjs`, a note that the proposal also
@@ -783,7 +793,10 @@ Step order in the job:
     it, any change outside the listed paths gets stashed and restored
     rather than included — which would silently drop the already-committed
     `providers/*.ts` changes. Title and commit-message differ depending on
-    whether a successor was proposed.
+    whether a successor was kept. When `snapshot_failed` is true the PR opens
+    as a draft, and the next step fails the job so the run stays red and the
+    catch-all tracking issue below is opened or updated, pointing at a PR
+    that already shows the drift and the failing output.
 
 The validation gate only runs when something is proposed, so two structural
 failures stayed latent until the first real proposal on 2026-10-05
@@ -810,7 +823,26 @@ pinned specs must not assume a fixed template position: the xai
 future `grok-4.21-…-non-reasoning` successor landing at index 0 does not
 fail it.
 
-- **Success:** if the snapshot changed or a successor was proposed, the
+### 2026-12-15: the gate ignored pinned prices (BES-617)
+
+From 2026-10-26 to 2026-12-07 every weekly run failed in `models:fetch`:
+models.dev dropped curated ids (six Qwen 2.5 models first, 34 ids by
+2026-12-07). The tracking issue (#546, BES-223) stayed open for seven weeks
+until #1342 and #1343 made those ids curated-only on 2026-12-14. During that
+time the fetch wrote no snapshot, so no refresh PR showed the new models or
+price changes.
+
+The first run after that fix (2026-12-15) failed in the validation gate:
+`merge.spec.ts` "bills every per-token model at its exact fetched cost"
+compared the cost map to the raw snapshot cost and ignored the curated
+`pinnedCost` added in #1343. models.dev moved `qwen3.7-plus` from $0.40 /
+$1.60 to $0.276 / $1.101, the pinned price kept $0.40 / $1.60, and the test
+failed exactly where `pinnedCost` was meant to win. The gate also stopped the
+whole job, so no PR showed the drift. The test now expects the snapshot cost
+merged with the pinned cost, and the workflow always opens the refresh PR
+with the validation result instead of failing before it.
+
+- **Success:** if the snapshot changed or a successor was kept, the
   workflow opens a refresh PR (label `dependencies`) carrying one or two
   commits as above. A human still reads the diff — a refreshed snapshot can
   rename a model users already picked, and a proposed successor still needs
@@ -823,9 +855,9 @@ fail it.
     tracking issue (deduped by a `<!-- models-drift-check -->` body marker).
     The script's hard-fail is **not** softened — the deliberate catalog edit
     is still made by hand.
-  - If `models:fetch` exits 0 but any later step fails (the
-    refresh-pull-request commit, or the successor-proposal validation gate),
-    a separate catch-all step opens or comments on its own tracking issue
+  - If `models:fetch` exits 0 but the refreshed snapshot fails validation
+    (after the draft refresh PR is opened) or any other later step fails, a
+    separate catch-all step opens or comments on its own tracking issue
     (marker `<!-- models-drift-check-workflow-failure -->`). Bot commits in
     this workflow skip husky hooks via a job-level `HUSKY: 0`, so they never
     run dev-machine pre-commit tooling.

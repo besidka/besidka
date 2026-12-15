@@ -847,8 +847,15 @@ describe('merged catalog', () => {
     }),
   )
 
-  it('bills every per-token model at its exact fetched cost', () => {
+  it('bills every per-token model at its fetched or pinned cost', () => {
     const costMap = getModelCostMap()
+    const pinnedCosts = Object.fromEntries(
+      curatedProviderList.flatMap((provider) => {
+        return provider.models
+          .filter(model => model.pinnedCost)
+          .map(model => [model.id, model.pinnedCost])
+      }),
+    )
 
     for (const provider of providers) {
       for (const model of provider.models) {
@@ -858,7 +865,10 @@ describe('merged catalog', () => {
           continue
         }
 
-        expect(costMap[model.id]).toEqual(cost)
+        expect(costMap[model.id]).toEqual({
+          ...cost,
+          ...pinnedCosts[model.id],
+        })
       }
     }
   })
