@@ -1,0 +1,86 @@
+{
+  "description": "models.dev ids a human reviewed and chose not to curate, by Besidka provider id, each with a short reason. The weekly drift check reports every uncurated id that is not listed here, in a tracking issue and in the refresh PR. See docs/models-data-fetching.md, \"New upstream models every week\".",
+  "providers": {
+    "anthropic": {
+      "claude-fable-5": "Premium tier the owner declined on 2026-10-06",
+      "claude-fable-5-1": "Premium tier the owner declined on 2026-10-06",
+      "claude-opus-4-5-20251101": "Dated snapshot id",
+      "claude-haiku-4-5-20251001": "Dated snapshot id"
+    },
+    "google": {
+      "gemini-flash-latest": "Moving -latest alias",
+      "gemini-flash-lite-latest": "Moving -latest alias",
+      "gemini-pro-latest": "Moving -latest alias",
+      "gemini-3.5-live-translate-preview": "Live audio model, not a chat model",
+      "gemini-3.1-flash-live-preview": "Live audio model, not a chat model",
+      "gemini-3.1-flash-tts-preview": "Text-to-speech model",
+      "gemini-2.5-flash-preview-tts": "Text-to-speech model",
+      "gemini-2.5-pro-preview-tts": "Text-to-speech model",
+      "gemini-embedding-2": "Embedding model",
+      "gemini-embedding-001": "Embedding model",
+      "gemma-4-31b-it": "Open-weights Gemma model",
+      "gemma-4-26b-a4b-it": "Open-weights Gemma model",
+      "lyria-3-clip-preview": "Music generation model",
+      "lyria-3-pro-preview": "Music generation model",
+      "gemini-3.1-pro-preview-customtools": "Agent variant of a retired preview"
+    },
+    "openai": {
+      "gpt-6.3-astra-healthcare": "Healthcare variant",
+      "gpt-6-luna-healthcare": "Healthcare variant",
+      "gpt-6.1-terra-healthcare": "Healthcare variant",
+      "gpt-6.2-sol-healthcare": "Healthcare variant",
+      "gpt-6.2-astra-healthcare": "Healthcare variant",
+      "gpt-6.1-sol-healthcare": "Healthcare variant",
+      "gpt-6-astra-healthcare": "Healthcare variant",
+      "gpt-6.2-astra": "Premium tier, superseded by GPT-6.3 Astra",
+      "gpt-6-astra": "Premium tier the owner declined on 2026-10-06 (DECLINED_IDS)",
+      "gpt-daybreak-blue-latest": "Moving -latest alias of a cybersecurity model",
+      "gpt-daybreak-red-latest": "Moving -latest alias of a cybersecurity model",
+      "gpt-5.6": "Alias of the curated gpt-5.6-sol (DECLINED_IDS)",
+      "gpt-5.5-pro": "Pro price tier",
+      "gpt-5.4-pro": "Pro price tier",
+      "gpt-5.2-pro": "Pro price tier",
+      "gpt-5.3-codex": "Coding-agent model",
+      "gpt-4o-2024-11-20": "Dated snapshot id",
+      "gpt-4o-2024-08-06": "Dated snapshot id",
+      "text-embedding-3-large": "Embedding model",
+      "text-embedding-3-small": "Embedding model",
+      "text-embedding-ada-002": "Embedding model"
+    },
+    "xai": {
+      "grok-imagine-video-1.5-lite": "Video generation model",
+      "grok-imagine-video-1.5": "Video generation model",
+      "grok-imagine-video": "Video generation model"
+    },
+    "deepseek": {
+      "deepseek-v4-flash": "Same model as the curated deepseek-flash alias",
+      "deepseek-v4-flash-vision-exp": "Experimental duplicate of deepseek-flash"
+    },
+    "moonshotai": {
+      "kimi-k3.1-pro-highspeed": "Faster, pricier tier of Kimi K3.1 Pro"
+    },
+    "qwen": {
+      "glm-5.4": "Third-party model hosted by Alibaba Cloud",
+      "kimi-k3.1-pro": "Third-party model hosted by Alibaba Cloud",
+      "kimi-k3.1-pro-prime": "Third-party model hosted by Alibaba Cloud",
+      "mindlab/macaron-v1.1-venti": "Third-party model hosted by Alibaba Cloud",
+      "mindlab/macaron-v1.1-coding-venti": "Third-party model hosted by Alibaba Cloud",
+      "mindlab/macaron-v1.1-venti-pro": "Third-party model hosted by Alibaba Cloud",
+      "glm-5.3-prime": "Third-party model hosted by Alibaba Cloud",
+      "ZHIPU/GLM-5.3": "Third-party model hosted by Alibaba Cloud",
+      "deepseek-v4-flash-0731": "Third-party model hosted by Alibaba Cloud",
+      "mindlab/macaron-v1-tall": "Third-party model hosted by Alibaba Cloud",
+      "kimi-k3": "Third-party model hosted by Alibaba Cloud",
+      "kimi/kimi-k3": "Third-party model hosted by Alibaba Cloud",
+      "glm-5.2": "Third-party model hosted by Alibaba Cloud",
+      "ZHIPU/GLM-5.2": "Third-party model hosted by Alibaba Cloud",
+      "qwen3.5-omni-flash": "Omni audio model",
+      "qwen3.5-omni-plus": "Omni audio model",
+      "qwen-plus-character": "Role-play character model",
+      "qwen-flash-character": "Role-play character model",
+      "qwen-mt-lite": "Translation model",
+      "qwen-mt-flash": "Translation model",
+      "qwen3-asr-flash": "Speech recognition model"
+    }
+  }
+}

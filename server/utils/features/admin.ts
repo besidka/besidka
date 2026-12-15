@@ -64,6 +64,7 @@ export type FeatureAdminAction
     | 'feedback.note'
     | 'feedback.delete'
     | 'feedback.delete-images'
+    | 'storage-plan.set'
 
 interface FeatureRuleLedgerState {
   enabled: boolean
@@ -85,6 +86,10 @@ interface FeatureAccessLedgerEntry {
   rule?: {
     before: FeatureRuleLedgerState | null
     after: FeatureRuleLedgerState
+  }
+  storagePlan?: {
+    before: Record<string, unknown> | null
+    after: Record<string, unknown>
   }
 }
 
@@ -131,17 +136,19 @@ export function logFeatureAccess(
   })
 }
 
-export function buildAuditInsert(
+export interface AuditInsertInput {
+  action: FeatureAdminAction
+  flag: string | null
+  targetUserId: number | null
+  before: AuditSnapshot
+  after: AuditSnapshot
+}
+
+export function buildAuditValues(
   context: FeatureAdminContext,
-  input: {
-    action: FeatureAdminAction
-    flag: string | null
-    targetUserId: number | null
-    before: AuditSnapshot
-    after: AuditSnapshot
-  },
+  input: AuditInsertInput,
 ) {
-  return context.db.insert(schema.featureAuditLog).values({
+  return {
     actorUserId: context.actor.userId,
     actorKind: context.actor.kind,
     clientId: context.actor.clientId ?? null,
@@ -151,7 +158,16 @@ export function buildAuditInsert(
     before: input.before,
     after: input.after,
     createdAt: context.now ?? new Date(),
-  })
+  }
+}
+
+export function buildAuditInsert(
+  context: FeatureAdminContext,
+  input: AuditInsertInput,
+) {
+  return context.db
+    .insert(schema.featureAuditLog)
+    .values(buildAuditValues(context, input))
 }
 
 export function validateVariants(
@@ -318,7 +334,7 @@ export async function setFeatureRule(
   return { flag, ...next }
 }
 
-async function requireExistingUser(
+export async function requireExistingUser(
   db: FeatureAdminDatabase,
   userId: number,
 ) {
@@ -593,6 +609,7 @@ export function logFeatureAdminRead(
   logger: LoggerLike,
   resource: string,
   resultCount: number,
+  extra: { page?: number, targetUserId?: number } = {},
 ) {
   logger.set({
     attributes: {
@@ -600,6 +617,10 @@ export function logFeatureAdminRead(
         action: 'admin.read',
         resource,
         resultCount,
+        ...(extra.page !== undefined ? { page: extra.page } : {}),
+        ...(extra.targetUserId !== undefined
+          ? { targetUserId: extra.targetUserId }
+          : {}),
       },
     },
   })

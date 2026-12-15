@@ -116,6 +116,13 @@ describe('admin path query stripping', () => {
     expect(toLoggedPath(undefined)).toBeUndefined()
   })
 
+  it('drops the search and the opened user from admin pages', () => {
+    expect(toLoggedPath('/admin/users?q=jane%40example.com&user=12'))
+      .toBe('/admin/users')
+    expect(toLoggedPath('/administrator?q=jane'))
+      .toBe('/administrator?q=jane')
+  })
+
   it('drops the code and state from both Google callbacks', () => {
     expect(toLoggedPath('/api/v1/google/oauth/callback?code=a&state=b'))
       .toBe('/api/v1/google/oauth/callback')

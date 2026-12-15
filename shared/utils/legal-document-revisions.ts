@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '0d3b8d18d39e2976b39a9ea6dabcbb368223f56e5c732ccb877c5bd4ef78c9a2',
+    hash: '37f82cbc9e1c737743153e2a146b286c2407ab5fd18782bf27d9d1c979bbb13d',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
     note: 'VOICE INPUT FOR ALL PROVIDERS (BES-608, 2026-12-14): xAI, '
@@ -23,6 +23,16 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + '2026-12-voice-input-providers: banner only (no email approval in '
       + '/admin/legal), published 2026-12-15T09:00Z, effective 2027-01-18, '
       + 'with its exact three-bullet text. Consent version unchanged. '
+      + 'ADMIN AREA (BES-614, 2026-12-15): the Your storage plan section, '
+      + 'the admin area section (what the owner sees: plan, sign-in '
+      + 'methods, counts, message stats with spend rounded to cents and the '
+      + 'top 5 models, never content; what the owner can set: plan, tester '
+      + 'role, legal notice emails; a downgrade never touches existing '
+      + 'files), the basis row, the feature access sentence, log lines and '
+      + 'the file retention wording that now follows the plan. Judged '
+      + 'MATERIAL (new purpose: account administration). Owner approved the '
+      + 'exact text and adding a bullet to notice 2026-12-feedback in chat '
+      + 'on 2026-12-15. '
       + 'VOICE INPUT (BES-23, '
       + '2026-12-14), the Voice input section, the usage record and '
       + 'settings bullets, the legal-basis, recipient, transfer, logging '

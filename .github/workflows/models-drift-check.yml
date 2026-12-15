@@ -13,7 +13,7 @@ jobs:
   check-drift:
     name: Check models.dev drift
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: write
       pull-requests: write
@@ -47,12 +47,32 @@ jobs:
       - name: Fetch model metadata
         id: fetch
         shell: bash
+        env:
+          UNREVIEWED_MODELS_REPORT: ${{ runner.temp }}/unreviewed-models.md
         run: |
           set +e
           pnpm run models:fetch 2>&1 | tee "$RUNNER_TEMP/models-fetch.log"
           exit_code=${PIPESTATUS[0]}
           echo "exit_code=${exit_code}" >> "$GITHUB_OUTPUT"
           exit 0
+
+      # Uncurated models.dev ids missing from
+      # providers/data/reviewed-uncurated-models.json. The fetch script
+      # writes them to unreviewed-models.md (empty when there are none)
+      # before its hard failures, so this also works in a week when a
+      # curated id is missing. No file means the catalog never loaded:
+      # "unknown", and the tracking issue is left as it is.
+      - name: Check for unreviewed upstream models
+        id: unreviewed
+        shell: bash
+        run: |
+          if [ ! -f "$RUNNER_TEMP/unreviewed-models.md" ]; then
+            echo "found=unknown" >> "$GITHUB_OUTPUT"
+          elif [ -s "$RUNNER_TEMP/unreviewed-models.md" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # First of two local commits that become this week's refresh PR. Made
       # directly with git (not left uncommitted for create-pull-request to
@@ -84,29 +104,78 @@ jobs:
         run: node scripts/propose-model-successors.mjs
 
       # Newly curated ids need their own snapshot entry, or the next
-      # models:fetch would hard-fail on them as missing. Overwriting
-      # models-fetch.log here is fine — the post-proposal report is what
-      # should end up in the PR body.
+      # models:fetch would hard-fail on them as missing. The log goes to its
+      # own file: models-fetch.log keeps the first fetch, which describes
+      # the catalog without the proposal if the proposal is dropped. A
+      # failure here (for example a proposed id incomplete on models.dev)
+      # drops the proposal instead of stopping the job.
       - name: Refresh snapshot for proposed models
         if: steps.fetch.outputs.exit_code == '0' && steps.successors.outputs.proposed_count != '0'
+        id: fetch-proposed
+        shell: bash
+        env:
+          UNREVIEWED_MODELS_REPORT: ${{ runner.temp }}/unreviewed-models-proposed.md
+        run: |
+          set +e
+          pnpm run models:fetch 2>&1 | tee "$RUNNER_TEMP/models-fetch-proposed.log"
+          echo "exit_code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      # Gate before anything gets PR'd. The drift-check PR gets no
+      # pull_request-triggered CI (preview-build.yml doesn't fire for PRs
+      # opened via github.token), so this is the only validation a refreshed
+      # snapshot or a proposed curation gets before a human looks at the
+      # diff. Results are captured, never fatal here: the decision step
+      # below chooses what to keep, and the refresh PR carries the result.
+      - name: Validate catalog with the proposed curation
+        if: steps.fetch-proposed.outputs.exit_code == '0'
+        id: validate-proposal
         shell: bash
         run: |
-          set -o pipefail
-          pnpm run models:fetch 2>&1 | tee "$RUNNER_TEMP/models-fetch.log"
+          echo "exit_code=$(bash scripts/validate-model-catalog.sh "$RUNNER_TEMP/proposal-validate.log")" >> "$GITHUB_OUTPUT"
 
-      # Gate before anything proposed gets committed or PR'd. The drift-check
-      # PR gets no pull_request-triggered CI (preview-build.yml doesn't fire
-      # for PRs opened via github.token), so this is the only validation a
-      # proposed curation gets before a human looks at the diff.
-      - name: Validate proposed curation
-        if: steps.fetch.outputs.exit_code == '0' && steps.successors.outputs.proposed_count != '0'
+      # A proposal that could not be fetched or failed validation must not
+      # block the snapshot refresh. It is still uncommitted, so a reset to
+      # the snapshot commit removes it. A step that did not run gives an
+      # empty exit code, which counts as a failure here.
+      - name: Drop proposed curation
+        if: steps.fetch.outputs.exit_code == '0' && steps.successors.outputs.proposed_count != '0' && (steps.fetch-proposed.outputs.exit_code != '0' || steps.validate-proposal.outputs.exit_code != '0')
+        id: drop-proposal
+        shell: bash
         run: |
-          pnpm run lint
-          pnpm run typecheck
-          pnpm exec vitest run tests/unit/providers tests/unit/scripts tests/unit/utils/model.spec.ts tests/unit/utils/cost-map.spec.ts tests/unit/utils/models-picker.spec.ts tests/unit/components/ChatInput/ModelsTrigger.spec.ts tests/unit/components/ChatInput/ModelsTrigger.research.spec.ts tests/unit/components/ChatInput/ModelsTrigger/Search.spec.ts tests/unit/components/ChatInput/ModelsTrigger/ProviderRail.spec.ts tests/unit/components/ChatInput/ModelsTrigger/ModelItem.spec.ts tests/unit/components/ChatInput/ModelsTrigger/ModelDetail.spec.ts tests/unit/components/ChatInput/ModelsTrigger/FilterDropdown.spec.ts
+          git reset --hard HEAD
+          git clean -fd providers tests
+          echo "dropped=true" >> "$GITHUB_OUTPUT"
+
+      # A snapshot-only refresh is validated too: a fetched price or limit
+      # change can break catalog tests on main just like a proposal can.
+      # When the proposal was kept, the validation above already covered the
+      # snapshot with it.
+      - name: Validate refreshed snapshot
+        if: steps.commit-snapshot.outputs.committed == 'true' && (steps.successors.outputs.proposed_count == '0' || steps.drop-proposal.outputs.dropped == 'true')
+        id: validate-snapshot
+        shell: bash
+        run: |
+          echo "exit_code=$(bash scripts/validate-model-catalog.sh "$RUNNER_TEMP/validate.log")" >> "$GITHUB_OUTPUT"
+
+      # Pure decision logic lives in scripts/drift-check-decision.mjs, with a
+      # spec. Outputs: proposal_kept, proposal_dropped, proposal_drop_reason
+      # (fetch or validation), snapshot_failed, changed,
+      # proposal_only_failure and fail_run.
+      - name: Decide what to report
+        if: steps.fetch.outputs.exit_code == '0'
+        id: validation
+        shell: bash
+        env:
+          SNAPSHOT_COMMITTED: ${{ steps.commit-snapshot.outputs.committed }}
+          PROPOSED_COUNT: ${{ steps.successors.outputs.proposed_count }}
+          PROPOSED_FETCH_EXIT: ${{ steps.fetch-proposed.outputs.exit_code }}
+          PROPOSAL_VALIDATE_EXIT: ${{ steps.validate-proposal.outputs.exit_code }}
+          SNAPSHOT_VALIDATE_EXIT: ${{ steps.validate-snapshot.outputs.exit_code }}
+        run: node scripts/drift-check-decision.mjs
 
       - name: Commit proposed curation
-        if: steps.fetch.outputs.exit_code == '0' && steps.successors.outputs.proposed_count != '0'
+        if: steps.validation.outputs.proposal_kept == 'true'
         shell: bash
         env:
           COMMIT_SUBJECT: ${{ steps.successors.outputs.commit_subject }}
@@ -115,6 +184,9 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add providers/*.ts tests/unit/providers/*.spec.ts providers/data/models-dev-snapshot.json
           git commit -m "$COMMIT_SUBJECT"
+          cp "$RUNNER_TEMP/models-fetch-proposed.log" "$RUNNER_TEMP/models-fetch.log"
+          # A kept proposal is curated now; its list no longer names it.
+          cp "$RUNNER_TEMP/unreviewed-models-proposed.md" "$RUNNER_TEMP/unreviewed-models.md"
 
       - name: Write fetch log to job summary
         if: always()
@@ -128,6 +200,19 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+          for log in models-fetch-proposed validate proposal-validate; do
+            if [ -f "$RUNNER_TEMP/$log.log" ]; then
+              {
+                echo ""
+                echo "## $log output (last 80 lines)"
+                echo ""
+                echo '```'
+                tail -n 80 "$RUNNER_TEMP/$log.log"
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
           if [ -f "$RUNNER_TEMP/successors.log" ]; then
             {
               echo ""
@@ -139,28 +224,55 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # A purely-upstream-side new release used to produce NO snapshot diff
-      # and therefore no PR at all. Treating a successor proposal as its own
-      # "changed" signal closes that gap.
-      - name: Check for snapshot changes
-        if: steps.fetch.outputs.exit_code == '0'
-        id: diff
+      # Shared by the refresh PR body and the tracking issue.
+      - name: Write proposal drop report
+        if: steps.validation.outputs.proposal_dropped == 'true'
+        shell: bash
         env:
-          SNAPSHOT_COMMITTED: ${{ steps.commit-snapshot.outputs.committed }}
-          PROPOSED_COUNT: ${{ steps.successors.outputs.proposed_count }}
-        run: |
-          if [ "$SNAPSHOT_COMMITTED" == "true" ] || [ "$PROPOSED_COUNT" != "0" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build pull request body
-        if: steps.fetch.outputs.exit_code == '0' && steps.diff.outputs.changed == 'true'
-        env:
-          PROPOSED_COUNT: ${{ steps.successors.outputs.proposed_count }}
+          DROP_REASON: ${{ steps.validation.outputs.proposal_drop_reason }}
         run: |
           {
+            echo "## Same-family successor proposal dropped"
+            echo ""
+            if [ "$DROP_REASON" == "fetch" ]; then
+              echo "The second \`models:fetch\` with the proposal failed, so the"
+              echo "proposal is not in this refresh."
+              LOG="$RUNNER_TEMP/models-fetch-proposed.log"
+            else
+              echo "The proposal failed validation (lint, typecheck or the"
+              echo "model catalog tests), so it is not in this refresh."
+              LOG="$RUNNER_TEMP/proposal-validate.log"
+            fi
+            echo "Curate it by hand or add the id to \`DECLINED_IDS\` in"
+            echo "\`scripts/detect-model-successors.mjs\`."
+            echo ""
+            echo '```'
+            cat "$RUNNER_TEMP/successors.log"
+            echo '```'
+            echo ""
+            echo "Last 80 lines of the failed step:"
+            echo ""
+            echo '```'
+            tail -n 80 "$LOG"
+            echo '```'
+          } > "$RUNNER_TEMP/proposal-drop.md"
+
+      - name: Build pull request body
+        if: steps.fetch.outputs.exit_code == '0' && steps.validation.outputs.changed == 'true'
+        env:
+          PROPOSAL_KEPT: ${{ steps.validation.outputs.proposal_kept }}
+          PROPOSAL_DROPPED: ${{ steps.validation.outputs.proposal_dropped }}
+          SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
+        run: |
+          {
+            if [ "$SNAPSHOT_FAILED" == "true" ]; then
+              echo "> [!CAUTION]"
+              echo "> The refreshed snapshot fails the catalog checks (lint,"
+              echo "> typecheck or the model catalog tests). Do not merge as"
+              echo "> is: fix the catalog on this branch first. Failing"
+              echo "> output is under \"Validation\" below."
+              echo ""
+            fi
             echo "Automated weekly refresh of"
             echo "\`providers/data/models-dev-snapshot.json\` from models.dev,"
             echo "matching the dependabot schedule."
@@ -173,7 +285,41 @@ jobs:
             echo '```'
           } > "$RUNNER_TEMP/pr-body.md"
 
-          if [ "$PROPOSED_COUNT" != "0" ]; then
+          {
+            echo ""
+            echo "## Validation"
+            echo ""
+            if [ "$SNAPSHOT_FAILED" == "true" ]; then
+              echo "Failed. Last 80 lines of \`scripts/validate-model-catalog.sh\`:"
+              echo ""
+              echo '```'
+              tail -n 80 "$RUNNER_TEMP/validate.log"
+              echo '```'
+            else
+              echo "Lint, typecheck and the model catalog tests pass on this"
+              echo "branch."
+            fi
+
+            if [ "$PROPOSAL_DROPPED" == "true" ]; then
+              echo ""
+              cat "$RUNNER_TEMP/proposal-drop.md"
+            fi
+
+            if [ -s "$RUNNER_TEMP/unreviewed-models.md" ]; then
+              echo ""
+              echo "## New upstream models nobody has reviewed"
+              echo ""
+              echo "Not curated and not in"
+              echo "\`providers/data/reviewed-uncurated-models.json\`. Each"
+              echo "needs a decision: curate it in \`providers/*.ts\` after a"
+              echo "full impact review, or list it with a reason. The"
+              echo "tracking issue repeats this list every week."
+              echo ""
+              cat "$RUNNER_TEMP/unreviewed-models.md"
+            fi
+          } >> "$RUNNER_TEMP/pr-body.md"
+
+          if [ "$PROPOSAL_KEPT" == "true" ]; then
             {
               echo ""
               echo "## Same-family successors proposed"
@@ -212,14 +358,122 @@ jobs:
       # than included, which would silently drop the already-committed
       # providers/*.ts changes.
       - name: Open pull request
-        if: steps.fetch.outputs.exit_code == '0' && steps.diff.outputs.changed == 'true'
+        if: steps.fetch.outputs.exit_code == '0' && steps.validation.outputs.changed == 'true'
+        id: open-pr
         uses: peter-evans/create-pull-request@v8
         with:
-          commit-message: "${{ steps.successors.outputs.proposed_count != '0' && 'chore(models): refresh snapshot and propose successors' || 'chore(models): refresh models.dev metadata snapshot' }}"
-          title: "${{ steps.successors.outputs.proposed_count != '0' && 'chore(models): refresh snapshot and propose successors' || 'chore(models): refresh models.dev metadata snapshot' }}"
+          commit-message: "${{ steps.validation.outputs.proposal_kept == 'true' && 'chore(models): refresh snapshot and propose successors' || 'chore(models): refresh models.dev metadata snapshot' }}"
+          title: "${{ steps.validation.outputs.proposal_kept == 'true' && 'chore(models): refresh snapshot and propose successors' || 'chore(models): refresh models.dev metadata snapshot' }}"
           body-path: ${{ runner.temp }}/pr-body.md
           branch: chore/models-metadata-drift
           labels: dependencies
+          # "true" would only apply when the PR is created; the bot reuses
+          # one branch, so an open refresh PR must turn draft on update too.
+          draft: ${{ steps.validation.outputs.snapshot_failed == 'true' && 'always-true' || 'false' }}
+
+      # draft: false does not convert an existing draft back, so a refresh
+      # PR that was a draft in a failing week becomes ready once it passes.
+      - name: Mark refresh PR ready for review
+        if: steps.open-pr.outputs.pull-request-operation == 'updated' && steps.validation.outputs.snapshot_failed != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.open-pr.outputs.pull-request-number }}
+        run: |
+          if [ "$(gh pr view "$PR_NUMBER" --json isDraft --jq .isDraft)" == "true" ]; then
+            gh pr ready "$PR_NUMBER"
+          fi
+
+      # Every week with unreviewed upstream models, open a tracking issue or
+      # comment on the open one, whether or not a refresh PR opened: a model
+      # with no snapshot change or proposal would otherwise show up only in
+      # the job summary. Closes the issue once the list is empty. Runs even
+      # when an earlier step or models:fetch failed, so a red run still
+      # reports new models.
+      - name: Open, update or close the unreviewed models issue
+        if: "!cancelled() && (steps.unreviewed.outputs.found == 'true' || steps.unreviewed.outputs.found == 'false')"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ steps.open-pr.outputs.pull-request-url }}
+        run: |
+          MARKER='<!-- models-drift-check-unreviewed -->'
+          TITLE='models.dev lists new models to review'
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          EXISTING=$(gh issue list \
+            --state open \
+            --search "new models to review in:title" \
+            --json number,body \
+            --jq ".[] | select(.body | contains(\"$MARKER\")) | .number" \
+            | head -n1)
+
+          if [ ! -s "$RUNNER_TEMP/unreviewed-models.md" ]; then
+            if [ -n "$EXISTING" ]; then
+              echo "Every uncurated models.dev id is curated or reviewed now ($RUN_URL)." \
+                | gh issue comment "$EXISTING" --body-file -
+              gh issue close "$EXISTING"
+            fi
+            exit 0
+          fi
+
+          LIST_FILE="$RUNNER_TEMP/unreviewed-issue-list.md"
+          {
+            echo "Workflow run: $RUN_URL"
+            if [ -n "$PR_URL" ]; then
+              echo ""
+              echo "Refresh PR: $PR_URL"
+            fi
+            echo ""
+            cat "$RUNNER_TEMP/unreviewed-models.md"
+          } > "$LIST_FILE"
+
+          if [ -n "$EXISTING" ]; then
+            {
+              echo "Still not reviewed this week:"
+              echo ""
+              cat "$LIST_FILE"
+            } | gh issue comment "$EXISTING" --body-file -
+          else
+            {
+              echo "$MARKER"
+              echo ""
+              echo "models.dev lists models that are not in the catalog and"
+              echo "that nobody has reviewed. For each one, decide:"
+              echo ""
+              echo "- curate it in \`providers/*.ts\` after a full impact"
+              echo "  review (defaults, free tier, prices including web"
+              echo "  search, landing FAQ, key guides), **or**"
+              echo "- add its id with a short reason to"
+              echo "  \`providers/data/reviewed-uncurated-models.json\`."
+              echo ""
+              echo "The drift check comments here every Monday until the"
+              echo "list is empty, then closes this issue. See"
+              echo "\`docs/models-data-fetching.md\`."
+              echo ""
+              cat "$LIST_FILE"
+            } > "$RUNNER_TEMP/unreviewed-issue-body.md"
+            gh issue create \
+              --title "$TITLE" \
+              --body-file "$RUNNER_TEMP/unreviewed-issue-body.md"
+          fi
+
+      # Keeps the run red when action is needed: the refreshed snapshot
+      # fails the checks (the draft refresh PR above shows it), or a
+      # proposal was dropped and nothing else changed, so no PR can open
+      # (create-pull-request needs a commit) and only the tracking issue
+      # opened by the catch-all step below reports it.
+      - name: Fail job when the drift needs a human
+        if: steps.validation.outputs.fail_run == 'true'
+        env:
+          SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
+        run: |
+          if [ "$SNAPSHOT_FAILED" == "true" ]; then
+            echo "The refreshed snapshot fails the catalog checks; see the draft refresh PR."
+          else
+            echo "A proposed successor was dropped and nothing else changed; see the tracking issue."
+          fi
+          exit 1
 
       # Failure path: a curated model id is missing or incomplete on
       # models.dev. Open a single tracking issue (or comment on the existing
@@ -284,8 +538,9 @@ jobs:
               --label "bug"
           fi
 
-      # Catch-all: fetch exited 0 but a later step failed (pull request
-      # creation, diff, or the successor-proposal validation gate). Opens-or-
+      # Catch-all: fetch exited 0 but a later step failed (the refreshed
+      # snapshot failed validation, a proposal was dropped with no PR, or
+      # pull request creation). Opens-or-
       # comments a distinctly marked tracking issue instead of leaving a
       # silent red X. Disjoint from the fetch-failure path above, which
       # gates on exit_code != '0'.
@@ -294,6 +549,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ steps.open-pr.outputs.pull-request-url }}
+          SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
+          PROPOSAL_ONLY_FAILURE: ${{ steps.validation.outputs.proposal_only_failure }}
         run: |
           MARKER='<!-- models-drift-check-workflow-failure -->'
           TITLE='models.dev drift check workflow failed'
@@ -303,12 +561,22 @@ jobs:
           {
             echo "$MARKER"
             echo ""
-            echo "A \`models-metadata-drift\` workflow step failed **after**"
-            echo "\`models:fetch\` exited successfully (exit code 0) — likely"
-            echo "the refresh-pull-request step, or the successor-proposal"
-            echo "validation gate (lint/typecheck/targeted vitest) that runs"
-            echo "when a same-family successor was proposed. Check the run"
-            echo "logs:"
+            if [ "$SNAPSHOT_FAILED" == "true" ]; then
+              echo "The refreshed models.dev snapshot fails the catalog"
+              echo "checks (lint, typecheck or the model catalog tests)."
+              echo "The draft refresh PR shows the drift and the failing"
+              echo "output: ${PR_URL:-not opened, see the run}"
+            elif [ "$PROPOSAL_ONLY_FAILURE" == "true" ]; then
+              echo "A same-family successor was proposed but dropped, and the"
+              echo "snapshot did not change, so there is no refresh PR."
+              echo ""
+              cat "$RUNNER_TEMP/proposal-drop.md"
+            else
+              echo "A \`models-metadata-drift\` workflow step failed **after**"
+              echo "\`models:fetch\` exited successfully (exit code 0),"
+              echo "most likely the refresh pull request step or the"
+              echo "unreviewed models issue step. Check the run logs."
+            fi
             echo ""
             echo "Workflow run: $RUN_URL"
             echo ""
@@ -328,6 +596,14 @@ jobs:
           if [ -n "$EXISTING" ]; then
             {
               echo "Another failing run: $RUN_URL"
+              if [ -n "$PR_URL" ]; then
+                echo ""
+                echo "Refresh PR with the drift and the failing output: $PR_URL"
+              fi
+              if [ "$PROPOSAL_ONLY_FAILURE" == "true" ]; then
+                echo ""
+                cat "$RUNNER_TEMP/proposal-drop.md"
+              fi
               echo ""
               echo '```'
               cat "$RUNNER_TEMP/models-fetch.log"

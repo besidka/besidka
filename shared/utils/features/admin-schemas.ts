@@ -8,6 +8,9 @@ export const FEATURE_GRANT_MAX_EXPIRY_DAYS = 365
 export const ADMIN_USER_SEARCH_MIN_LENGTH = 3
 export const ADMIN_USER_SEARCH_LIMIT = 20
 export const ADMIN_PAGE_SIZE = 50
+export const ADMIN_USERS_PAGE_SIZE = 25
+export const ADMIN_USERS_MAX_PAGE = 4000
+export const ADMIN_USERS_SEARCH_MAX_LENGTH = 100
 
 /**
  * Roles the admin UI and API may grant or revoke. Admin comes only from
@@ -70,3 +73,12 @@ export const userRoleInputSchema = z.object({
 }).strict()
 
 export type UserRoleInput = z.infer<typeof userRoleInputSchema>
+
+export const adminUsersListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(ADMIN_USERS_MAX_PAGE).default(1),
+  q: z.string().trim().max(ADMIN_USERS_SEARCH_MAX_LENGTH).optional(),
+})
+
+export const adminUserUsageQuerySchema = z.object({
+  period: z.enum(['30d', 'all']).default('30d'),
+})

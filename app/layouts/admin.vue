@@ -10,7 +10,7 @@
             normal-case
             size="sm"
             text="Back to Chat"
-            class="group/cta"
+            class="group/cta hitslop"
           >
             <template #icon>
               <Icon

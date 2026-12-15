@@ -1487,7 +1487,7 @@ Engineer-drafted, not lawyer-reviewed.
   the text deploys after 2026-12-17, all three dates move together so the real lead stays at
   least 30 days. The `privacy-policy` revision now names this notice.
   `CURRENT_CONSENT_VERSION` is unchanged.
-- **Records.** Art. 30 row 4a and DPIA section 3.18 and risk 121.
+- **Records.** Art. 30 row 4a and DPIA section 3.18 and risk 123.
 
 ## Not legal advice
 

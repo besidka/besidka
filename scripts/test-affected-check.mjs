@@ -1357,6 +1357,19 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/google-byo.spec.ts',
   ]
 
+  const adminUsersTests = [
+    'tests/integration/server/admin-users.spec.ts',
+    'tests/integration/api/admin-features.spec.ts',
+    'tests/unit/pages/admin/users/index.spec.ts',
+    'tests/unit/components/Admin/User/Panel.client.spec.ts',
+    'tests/unit/components/Admin/User/StoragePlan.spec.ts',
+    'tests/unit/components/Admin/User/Legal.spec.ts',
+    'tests/unit/components/ui/Pagination.spec.ts',
+    'tests/unit/utils/admin-users.spec.ts',
+    'tests/unit/utils/storage-plan.spec.ts',
+    'tests/unit/scripts/small-button-hitslop.spec.ts',
+  ]
+
   const featureAdminTests = [
     'tests/unit/server/utils/features/admin.spec.ts',
     'tests/integration/api/admin-features.spec.ts',
@@ -1374,6 +1387,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Search/Modal.spec.ts',
     'tests/unit/config/seo.spec.ts',
     'tests/e2e/admin-features.spec.ts',
+    ...adminUsersTests,
   ]
 
   const capabilityContractTests = [
@@ -3869,6 +3883,17 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^(scripts\/(validate-model-catalog\.sh|drift-check-decision\.mjs)|\.github\/workflows\/models-drift-check\.yml|tests\/unit\/scripts\/(validate-model-catalog|drift-check-decision)\.spec\.ts)$/,
+      tests: [
+        'tests/unit/scripts/validate-model-catalog.spec.ts',
+        'tests/unit/scripts/drift-check-decision.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(providers\/(google|openai|anthropic|xai|deepseek|moonshotai|qwen)\.ts|providers\/data\/reviewed-uncurated-models\.json|scripts\/(fetch-models-metadata|audit-curated-models)\.mjs|\.github\/workflows\/models-drift-check\.yml|tests\/unit\/scripts\/reviewed-uncurated-models\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/reviewed-uncurated-models.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/test-affected-check\.mjs|tests\/unit\/scripts\/test-affected-check\.spec\.ts)$/,
       tests: ['tests/unit/scripts/test-affected-check.spec.ts'],
     },
@@ -5105,6 +5130,23 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(server\/api\/v1\/admin\/.*\.ts|server\/utils\/features\/admin(-queries|-request)?\.ts|shared\/utils\/features\/(admin-schemas|schedule-schemas|rollout-gate)\.ts|server\/utils\/features\/schedule.*\.ts|server\/plugins\/feature-(audit-sweep|schedule-applier)\.ts|app\/(layouts\/admin\.vue|middleware\/admin\.ts|pages\/admin\/.*\.vue|components\/Admin\/.*\.vue|utils\/admin-(features|schedule)\.ts)|app\/components\/Search\/Modal\.client\.vue|nuxt\.config\.ts)$/,
       tests: featureAdminTests,
+    },
+    {
+      pattern:
+        /^(server\/utils\/admin\/(users-queries|user-storage-plan|user-usage)\.ts|shared\/utils\/storage-plan\.ts|shared\/types\/admin-users\.d\.ts|app\/utils\/admin-users\.ts|app\/components\/ui\/Pagination\.vue|app\/components\/Admin\/User\/.*\.vue|app\/pages\/admin\/users\/.*\.vue|server\/api\/v1\/admin\/users\/.*\.ts|server\/api\/v1\/storage\/index\.get\.ts|server\/utils\/storage\/usage\.ts|server\/utils\/features\/admin(-queries)?\.ts|server\/utils\/knowledge\/linked-files\.ts|tests\/setup\/helpers\/memory-extraction-db\.ts)$/,
+      tests: adminUsersTests,
+    },
+    {
+      pattern:
+        /^(server\/utils\/usage\/usage-stats\.ts|server\/utils\/admin\/user-usage\.ts)$/,
+      tests: [
+        'tests/unit/server/utils/usage/usage-stats.spec.ts',
+        'tests/unit/components/Admin/User/Panel.client.spec.ts',
+      ],
+    },
+    {
+      pattern: /^server\/plugins\/evlog-request-observability\.ts$/,
+      tests: ['tests/unit/server/plugins/evlog-request-observability.spec.ts'],
     },
     {
       pattern:

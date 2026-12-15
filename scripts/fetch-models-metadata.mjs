@@ -28,14 +28,17 @@
  *   git diff providers/data/models-dev-snapshot.json
  */
 
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   findDeprecatedCuratedModels,
+  findReviewedListProblems,
   findUncuratedModels,
+  findUnreviewedModels,
   formatDeprecatedCuratedModelsWarning,
   formatUncuratedModelsReport,
+  formatUnreviewedModelsMarkdown,
 } from './audit-curated-models.mjs'
 import { fetchCatalog } from './models-dev-catalog.mjs'
 import anthropic from '../providers/anthropic.ts'
@@ -48,6 +51,9 @@ import qwen from '../providers/qwen.ts'
 
 const SNAPSHOT_PATH = fileURLToPath(
   new URL('../providers/data/models-dev-snapshot.json', import.meta.url),
+)
+const REVIEWED_LIST_PATH = fileURLToPath(
+  new URL('../providers/data/reviewed-uncurated-models.json', import.meta.url),
 )
 
 // Ids knowingly absent or incomplete upstream; categories are documented
@@ -158,6 +164,47 @@ for (const provider of curatedProviders) {
   }
 }
 
+// Computed before the hard failures below, so the weekly drift check can
+// report new upstream models even in a week when a curated id is missing.
+const providerReports = curatedProviders.map((provider) => {
+  const curatedIds = new Set(provider.models.map(model => model.id))
+  const remoteModels = catalog[provider.modelsDevKey ?? provider.id].models
+
+  return {
+    providerId: provider.id,
+    curatedIds,
+    remoteModels,
+  }
+})
+
+const reviewedList = JSON.parse(await readFile(REVIEWED_LIST_PATH, 'utf8'))
+const reviewedListProblems = findReviewedListProblems(
+  reviewedList,
+  Object.fromEntries(providerReports.map(({ providerId, curatedIds }) => {
+    return [providerId, curatedIds]
+  })),
+)
+
+const unreviewedMarkdown = formatUnreviewedModelsMarkdown(
+  providerReports.map(({ providerId, curatedIds, remoteModels }) => {
+    const reviewedIds = new Set(
+      Object.keys(reviewedList.providers?.[providerId] ?? {}),
+    )
+
+    return {
+      providerId,
+      models: findUnreviewedModels(
+        findUncuratedModels(remoteModels, curatedIds),
+        reviewedIds,
+      ),
+    }
+  }),
+)
+
+if (process.env.UNREVIEWED_MODELS_REPORT) {
+  await writeFile(process.env.UNREVIEWED_MODELS_REPORT, unreviewedMarkdown)
+}
+
 if (missingIds.length > 0) {
   console.error(
     `models.dev no longer lists ${missingIds.length} curated model(s):`,
@@ -190,17 +237,6 @@ console.log(
   `Exempt (curated by hand): ${EXEMPT_IDS.join(', ')}`,
 )
 
-const providerReports = curatedProviders.map((provider) => {
-  const curatedIds = new Set(provider.models.map(model => model.id))
-  const remoteModels = catalog[provider.modelsDevKey ?? provider.id].models
-
-  return {
-    providerId: provider.id,
-    curatedIds,
-    remoteModels,
-  }
-})
-
 const deprecatedCuratedWarning = formatDeprecatedCuratedModelsWarning(
   providerReports.map(({ providerId, curatedIds, remoteModels }) => {
     return {
@@ -224,6 +260,22 @@ console.log(formatUncuratedModelsReport(
     }
   }),
 ))
+
+if (reviewedListProblems.length > 0) {
+  console.log()
+  console.log('Problems in providers/data/reviewed-uncurated-models.json:')
+  console.log(reviewedListProblems.map(problem => `  - ${problem}`).join('\n'))
+}
+
+console.log()
+console.log(
+  unreviewedMarkdown
+    ? 'New upstream models nobody has reviewed yet (curate them in '
+    + 'providers/*.ts or list them in '
+    + 'providers/data/reviewed-uncurated-models.json):\n\n'
+    + unreviewedMarkdown
+    : 'Every uncurated models.dev id has been reviewed.',
+)
 
 function toSnapshotEntry(model) {
   const hasRequiredFields = typeof model.name === 'string'

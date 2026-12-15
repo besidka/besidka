@@ -307,6 +307,9 @@ export const LEGAL_NOTICES = [
       + 'Screenshots are deleted 90 days after the matter is closed.',
       'The feedback form runs Cloudflare\'s Turnstile bot check. Details are '
       + 'in the Privacy Policy.',
+      'The admin area. I can now look at an account\'s storage plan, how it '
+      + 'signs in, counts of what it holds and its message stats, never its '
+      + 'content, and set its plan. Details are in the Privacy Policy.',
     ],
   },
   {
