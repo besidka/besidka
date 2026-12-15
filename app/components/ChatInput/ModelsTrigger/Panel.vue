@@ -545,6 +545,8 @@ const resultsContainer = useTemplateRef<HTMLDivElement>('resultsContainer')
 const { fadeStyle: resultsFadeStyle } = useScrollEdgeFade(() => {
   return isSheet.value ? resultsContainer.value : null
 })
+
+useNearViewportRows(resultsContainer, '.models-picker-row')
 const listboxId = useId()
 const filterSectionId = useId()
 const legacyListId = useId()
@@ -1058,6 +1060,30 @@ async function prepareOpen() {
   }
 
   focusSearch()
+  await waitForFrame()
+
+  if (!activeGateway.value) {
+    scrollHighlightedIntoView()
+  }
+}
+
+/**
+ * Rows out of view render on touch screens only once they scroll in, so the
+ * first scroll to the selected row works from placeholder heights. Scrolling
+ * again a frame later lands on the row after the rows near it have rendered.
+ */
+function waitForFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame !== 'function') {
+      resolve()
+
+      return
+    }
+
+    requestAnimationFrame(() => {
+      resolve()
+    })
+  })
 }
 
 /**

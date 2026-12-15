@@ -144,3 +144,39 @@ test.describe('mobile', () => {
     await expect(page.locator(MODEL_SHEET)).toHaveCount(0)
   })
 })
+
+test.describe('touch phone', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+
+  test('scrolls the selected model into view on every open',
+    async ({ page }) => {
+      await openNewChat(page)
+      await page.locator(MODEL_TRIGGER).click()
+
+      const choice = page.locator(MODEL_SHEET)
+        .locator('[data-testid="models-picker-results"] button[aria-label^="Choose "]')
+        .last()
+
+      await choice.scrollIntoViewIfNeeded()
+      await choice.click()
+      await expect(page.locator(MODEL_SHEET)).toHaveCount(0)
+
+      for (let open = 0; open < 2; open++) {
+        await page.locator(MODEL_TRIGGER).click()
+
+        const sheet = page.locator(MODEL_SHEET)
+        const selected = sheet.locator(
+          '[data-testid="models-picker-results"] [role="option"][aria-selected="true"]',
+        )
+
+        await expect(selected).toBeInViewport()
+
+        await sheet.locator('[data-testid="models-picker-close"]').click()
+        await expect(page.locator(MODEL_SHEET)).toHaveCount(0)
+      }
+    })
+})

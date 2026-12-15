@@ -496,14 +496,27 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
  * sheet take seconds to open on phones. Rows outside the viewport skip
  * style, layout and paint until they scroll in. Paint containment clips each
  * row to its box, which would cut the CSS tooltips under its badges, so
- * devices that can hover keep plain rows; touch screens never show those
- * tooltips.
+ * devices that can hover keep plain rows. It also clips hit testing, which
+ * would cut the 48x48 tap area of the row buttons, so rows near the viewport
+ * (`data-near-viewport`, set by `useNearViewportRows`) drop containment. The
+ * placeholder heights are the real row heights (two lines below `xs`, one
+ * from `xs`), so scrolling to the selected row lands on it.
  */
 @layer components {
   @media (hover: none) {
     .models-picker-row {
       content-visibility: auto;
-      contain-intrinsic-size: auto 2.75rem;
+      contain-intrinsic-size: auto 4.95rem;
+    }
+
+    .models-picker-row[data-near-viewport] {
+      content-visibility: visible;
+    }
+  }
+
+  @media (hover: none) and (width >= 29rem) {
+    .models-picker-row {
+      contain-intrinsic-size: auto 2.3rem;
     }
   }
 }

@@ -159,9 +159,29 @@ What keeps it fast now:
 - **Rows outside the viewport are skipped on touch screens.** Every model
   row (`ModelItem.vue`, `GatewayModelItem.vue`) carries `models-picker-row`,
   which sets `content-visibility: auto` under `@media (hover: none)`. Paint
-  containment clips a row to its box and would cut the CSS tooltips under
-  its badges, so devices that can hover keep plain rows; they were fast
-  anyway. A new row component in the picker should carry the class too.
+  containment clips a row to its box, for painting and for hit testing, so
+  it would cut the CSS tooltips under the badges and the 48x48 tap area
+  (`hitslop`) of the Info button at the row edge. Two guards keep that off
+  the rows a user can see or tap:
+  - `useNearViewportRows` (`app/composables/near-viewport-rows.ts`, used by
+    `Panel.vue`) watches the rows with an intersection observer on the
+    results list (half a list height of margin above and below) and marks
+    the rows inside that area with `data-near-viewport`; marked rows get
+    `content-visibility: visible`. Only rows far out of view stay skipped.
+  - `contain-intrinsic-size` is the real row height (4.95rem for the two-line
+    phone rows, 2.3rem from the `xs` breakpoint), so the list height and
+    `scrollIntoView()` of the selected model are right before the far rows
+    have rendered. `Panel.vue` also scrolls to the selected model once more
+    in the next animation frame after it opens.
+
+  Devices that can hover keep plain rows; they were fast anyway. A new row
+  component in the picker should carry the class too, and a change to the
+  row height must change `contain-intrinsic-size` in `main.css`.
+- **The favorite star has no `hitslop` of its own.** It sits `gap-1` from the
+  Info button, so a second 48x48 area would overlap the Info one, which
+  `docs/ui/touch-targets.md` forbids. Its row is the tap target for choosing
+  a model; give the star its own slop only together with more space between
+  the two buttons.
 - **Fewer icon requests on the first open.** The picker's `lucide` icons
   (capability chips, rail, filter and legacy toggles) are in the
   `icon.clientBundle` list in `nuxt.config.ts`, so the list does not fetch

@@ -341,8 +341,13 @@ watch(openPopover, (current) => {
   }
 })
 
+/**
+ * The popover and the sheet hold separate panel instances, so after a layout
+ * switch the next open mounts a new panel and shows the skeleton first again.
+ */
 watch(isPopoverLayout, () => {
   close()
+  isPanelMounted.value = false
 })
 
 function onSelect({ modelId, gatewayId }: {
