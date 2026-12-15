@@ -520,21 +520,28 @@ event per run:
 | `attributes.keyProviderStats.total` | number of saved keys |
 | `attributes.keyProviderStats.users` | number of users with at least one key |
 
-Aggregate counts only: no user id, key or request data. `typesafe` and the
-owner's `google-oauth-client` keep their stored ids. The "Saved keys by
+Aggregate counts only: no user id, key or request data. `typesafe` keeps its
+stored id. The owner's `google-oauth-client` is not a user's provider key and
+is left out of `providers`, `total` and `users`. The "Saved keys by
 provider" chart in the "Keys & video guides" section of the "Besidka · Growth
 funnel (UTM)" dashboard reads the newest snapshot:
 
 ```kusto
 ['besidka-prod']
-| where isnotempty(tostring(attributes.keyProviderStats.providers))
+| where _time > ago(3h) and isnotempty(tostring(attributes.keyProviderStats.providers))
 | top 1 by _time desc
 | extend rows = parse_json(tostring(attributes.keyProviderStats.providers))
 | mv-expand rows
-| project provider = tostring(rows.provider), keys = toint(rows.keys)
+| extend provider = tostring(rows.provider), keys = toint(rows.keys)
+| summarize keys = sum(keys) by provider
 | where keys > 0
 | order by keys desc
 ```
+
+The chart only reads snapshots from the last 3 hours, so it goes empty
+instead of showing old numbers as "now" when the job stops. A failed run
+logs `attributes.keyProviderStats.error` with status 500 on the path
+`/internal/jobs/key-provider-stats`.
 
 ## Analytics Engine queries
 

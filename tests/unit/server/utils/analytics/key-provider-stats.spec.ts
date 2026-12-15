@@ -12,13 +12,17 @@ function createDb(
     select: vi.fn(() => {
       return {
         from: vi.fn(() => {
-          const usersQuery = Promise.resolve([{ users }])
+          return {
+            where: vi.fn(() => {
+              const usersQuery = Promise.resolve([{ users }])
 
-          return Object.assign(usersQuery, {
-            groupBy: vi.fn(async () => {
-              return rows
+              return Object.assign(usersQuery, {
+                groupBy: vi.fn(async () => {
+                  return rows
+                }),
+              })
             }),
-          })
+          }
         }),
       }
     }),
