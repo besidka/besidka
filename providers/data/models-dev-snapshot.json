@@ -1377,9 +1377,9 @@
     "tieredPricing": true
   },
   "deepseek-flash": {
-    "name": "DeepSeek V4.1 Flash 1017",
-    "description": "October 17 update of DeepSeek V4.1 Flash with improved reasoning, coding, agentic tasks, and visual understanding",
-    "releaseDate": "2026-10-17",
+    "name": "DeepSeek V4.1 Flash 1214",
+    "description": "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
+    "releaseDate": "2026-12-14",
     "toolCall": true,
     "limit": {
       "context": 1048576,

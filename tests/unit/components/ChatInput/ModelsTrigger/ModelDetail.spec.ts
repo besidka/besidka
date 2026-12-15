@@ -362,6 +362,19 @@ describe('ChatInput/ModelsTrigger/ModelDetail', () => {
     expect(readSpecs(wrapper).Price).toBe('$0.04 / medium image')
   })
 
+  it('shows the latest update after the added date for a moved alias', async () => {
+    const wrapper = await mountDetail(createModel({
+      releaseDate: '2026-09-10',
+      updatedOn: '2026-12-14',
+    }))
+    const specs = readSpecs(wrapper)
+    const labels = readSpecLabels(wrapper)
+
+    expect(specs['Added on']).toBe('Sep 2026')
+    expect(specs['Updated on']).toBe('Dec 2026')
+    expect(labels.indexOf('Updated on')).toBe(labels.indexOf('Added on') + 1)
+  })
+
   it('drops the release row for a model without a release date', async () => {
     const wrapper = await mountDetail(createModel({ releaseDate: undefined }))
 

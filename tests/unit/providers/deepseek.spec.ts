@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { providers } from '../../../providers'
 import deepseek from '../../../providers/deepseek'
 import snapshot from '../../../providers/data/models-dev-snapshot.json'
 
@@ -17,6 +18,28 @@ describe('curated deepseek provider', () => {
 
   it('lists deepseek-flash first as the recommended default', () => {
     expect(deepseek.models[0]?.id).toBe('deepseek-flash')
+  })
+
+  it('names deepseek-flash without a dated checkpoint suffix', () => {
+    const flash = deepseek.models.find((model) => {
+      return model.id === 'deepseek-flash'
+    })
+
+    expect(flash?.name).toBe('DeepSeek V4.1 Flash')
+    expect(flash?.description).not.toMatch(/\d{4}|update/i)
+    expect(flash?.releaseDate).toBe('2026-09-10')
+  })
+
+  it('shows the 1214 checkpoint as the latest update', () => {
+    const flash = providers
+      .find((provider) => {
+        return provider.id === 'deepseek'
+      })
+      ?.models.find((model) => {
+        return model.id === 'deepseek-flash'
+      })
+
+    expect(flash?.updatedOn).toBe(snapshot['deepseek-flash'].releaseDate)
   })
 
   it('has no model marked as the app-wide default', () => {
