@@ -60,7 +60,7 @@
         <NuxtLink
           v-if="notice.kind === 'choose-model' && notice.missingKeyRoute"
           :to="`/profile/keys?provider=${notice.missingKeyRoute}`"
-          class="btn btn-xs btn-ghost min-h-8 hitslop"
+          class="btn btn-xs btn-soft min-h-8 hitslop"
           data-testid="voice-input-notice-add-missing-key"
         >
           Add the key

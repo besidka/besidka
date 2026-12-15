@@ -602,17 +602,21 @@ function selectHighlighted() {
 
 /**
  * Starts on the chosen model when the list shows it, otherwise on the first
- * row that can be chosen, the same as the chat list.
+ * row that can be chosen, the same as the chat list. With no voice model
+ * chosen nothing is highlighted, so no row looks picked (BES-629); the
+ * arrow keys start from the first row.
  */
 function resetHighlight() {
-  const selectedId = selectedModelId.value
-    ? getOptionId(selectedModelId.value)
-    : null
+  if (!selectedModelId.value) {
+    setHighlight(null)
+
+    return
+  }
+
+  const selectedId = getOptionId(selectedModelId.value)
   const ids = selectableOptionIds.value
 
-  setHighlight(
-    selectedId && ids.includes(selectedId) ? selectedId : ids[0] ?? null,
-  )
+  setHighlight(ids.includes(selectedId) ? selectedId : ids[0] ?? null)
 }
 
 watch(() => props.entries, () => {

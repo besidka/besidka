@@ -34,13 +34,17 @@
       <span
         class="grow min-w-0 truncate text-xs font-semibold text-accent"
       >
-        <template v-if="activeGateway">
+        <template v-if="activeGateway && !selectedVoiceModelId">
+          Choose a model<span class="sr-only"> under
+            {{ activeGateway.label }}</span>
+        </template>
+        <template v-else-if="activeGateway">
           {{ activeGateway.label }}<span class="max-sm:sr-only"> · voice
             input</span>
         </template>
         <template v-else-if="!selectedVoiceModelId">
-          Voice input<span class="max-sm:sr-only"> · choose a model for
-            dictation</span>
+          <span class="sm:hidden">Choose a model</span>
+          <span class="max-sm:hidden">Voice input · choose a model</span>
         </template>
         <template v-else>
           Voice input<span class="max-sm:sr-only"> · used only for

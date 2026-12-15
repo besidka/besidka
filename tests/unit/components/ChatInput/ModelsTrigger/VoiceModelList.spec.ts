@@ -82,6 +82,16 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
     expect(wrapper.findAll('[aria-selected="true"]')).toHaveLength(0)
   })
 
+  it('starts on the chosen model', async () => {
+    keyProviders.value = ['openai', 'google']
+    voiceSettings.value.model = 'gemini-transcribe-1'
+
+    const wrapper = await mountList()
+
+    expect(wrapper.emitted('highlight')!.at(-1))
+      .toEqual(['voice-option-gemini-transcribe-1'])
+  })
+
   it('shows the only keyed model as chosen', async () => {
     const wrapper = await mountList()
 
@@ -243,6 +253,16 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
       moveHighlight: (step: number) => void
       selectHighlighted: () => void
     }
+
+    expect(wrapper.emitted('highlight')!.at(-1)).toEqual([null])
+
+    list.selectHighlighted()
+    await flushPromises()
+
+    expect(mocks.setVoiceInput).not.toHaveBeenCalled()
+
+    list.moveHighlight(1)
+    await flushPromises()
 
     expect(wrapper.emitted('highlight')!.at(-1))
       .toEqual(['voice-option-gemini-transcribe-1'])

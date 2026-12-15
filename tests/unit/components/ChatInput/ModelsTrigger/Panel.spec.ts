@@ -691,8 +691,10 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
 
         expect(wrapper.find('[data-testid="models-picker-voice-list"]')
           .exists()).toBe(true)
-        expect(wrapper.get('[data-testid="models-picker-voice-banner"]')
-          .text()).toContain('choose a model for dictation')
+        const banner = wrapper.get('[data-testid="models-picker-voice-banner"]')
+
+        expect(banner.text()).toContain('Voice input · choose a model')
+        expect(banner.text()).not.toContain('dictation')
 
         wrapper.unmount()
       })
@@ -710,7 +712,7 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
           '[data-testid="voice-model-vercel:openai/gpt-transcribe"]',
         ).exists()).toBe(true)
         expect(wrapper.get('[data-testid="models-picker-voice-banner"]')
-          .text()).toContain('Vercel')
+          .text()).toContain('Choose a model under Vercel')
 
         wrapper.unmount()
       })

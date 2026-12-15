@@ -51,7 +51,9 @@ route counts.
 - Two or more direct keys and nothing saved: the mic shows, and the first
   tap asks to choose a voice model ("Choose a voice model first."). The
   Preferences select shows "Choose a model", and the picker's Voice banner
-  says "choose a model for dictation".
+  says "Voice input · choose a model" ("Choose a model" below `sm`, and
+  "Choose a model" under a gateway). With nothing chosen no row is
+  highlighted, so none looks picked.
 - Gateway keys only: the first tap asks to choose a voice model under the
   gateway.
 - A saved model whose key is gone: dictation does not switch to another
