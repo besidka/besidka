@@ -1,4 +1,5 @@
 import type {
+  ModelMessage,
   PrepareStepFunction,
   ToolApprovalStatus,
   ToolSet,
@@ -1787,8 +1788,10 @@ type StepProviderOptions = NonNullable<
  * The tools the base `prepareStep` already narrowed stay narrowed. With
  * `keepDeclarations` (Anthropic, whose API rejects tool history without the
  * declaration) a withheld tool that this request already called stays
- * declared; when that tool is a web search, the step gets
- * `toolChoice: 'none'` instead, so no tool runs in it (BES-630). With
+ * declared, except a web search: its earlier calls and results are turned
+ * into a text note in the step's messages (`toWebSearchNotes`), so the
+ * declaration can leave the step and no tool use is left without its result
+ * (BES-630). With
  * `requestSearchOptions` (a web search that is a request option, not a
  * tool: OpenRouter's `web` plugin), those provider options are merged into
  * every step in which the web search must stay off.
@@ -1828,9 +1831,17 @@ export function withProviderToolEgressGuard(input: {
       return withRequestSearchOff(prepared)
     }
 
+    const stepMessages = prepared?.messages ?? options.messages
+    const calledSearches = input.keepDeclarations
+      ? withheld.filter((toolName) => {
+        return input.approval.entries.get(toolName)?.taint === 'web'
+          && messagesCallTool(stepMessages, toolName)
+      })
+      : []
     const kept = input.keepDeclarations
       ? withheld.filter((toolName) => {
-        return messagesCallTool(options.messages, toolName)
+        return !calledSearches.includes(toolName)
+          && messagesCallTool(stepMessages, toolName)
       })
       : []
     const removed = withheld.filter(toolName => !kept.includes(toolName))
@@ -1838,16 +1849,97 @@ export function withProviderToolEgressGuard(input: {
     const activeTools = declared.filter((toolName) => {
       return !removed.includes(toolName)
     })
-    const keepsWebSearch = kept.some((toolName) => {
-      return input.approval.entries.get(toolName)?.taint === 'web'
-    })
 
     return withRequestSearchOff({
       ...prepared,
       activeTools,
-      ...(keepsWebSearch ? { toolChoice: 'none' as const } : {}),
+      ...(calledSearches.length > 0
+        ? { messages: toWebSearchNotes(stepMessages, calledSearches) }
+        : {}),
     })
   }
+}
+
+const WEB_SEARCH_NOTE_MAX_RESULTS = 10
+
+/**
+ * Replaces the provider-executed calls of the given web search tools, and
+ * their results, with a text note that keeps the query and the result
+ * titles and links. Used when the search must leave a step on a route whose
+ * API rejects a tool use without its declaration (Anthropic).
+ */
+export function toWebSearchNotes(
+  messages: ModelMessage[],
+  toolNames: string[],
+): ModelMessage[] {
+  const results = new Map<string, unknown>()
+
+  for (const message of messages) {
+    if (!Array.isArray(message.content)) {
+      continue
+    }
+
+    for (const part of message.content) {
+      if (
+        part.type === 'tool-result'
+        && toolNames.includes(part.toolName)
+      ) {
+        results.set(part.toolCallId, part.output)
+      }
+    }
+  }
+
+  return messages.flatMap((message): ModelMessage[] => {
+    if (!Array.isArray(message.content)) {
+      return [message]
+    }
+
+    const content = message.content.flatMap((part) => {
+      if (part.type === 'tool-result' && toolNames.includes(part.toolName)) {
+        return []
+      }
+
+      if (part.type === 'tool-call' && toolNames.includes(part.toolName)) {
+        return [{
+          type: 'text' as const,
+          text: describeWebSearch(part.input, results.get(part.toolCallId)),
+        }]
+      }
+
+      return [part]
+    })
+
+    if (content.length === 0) {
+      return []
+    }
+
+    return [{ ...message, content } as ModelMessage]
+  })
+}
+
+function describeWebSearch(input: unknown, output: unknown): string {
+  const query = isRecord(input) && typeof input.query === 'string'
+    ? input.query
+    : null
+  const value = isRecord(output) && 'value' in output ? output.value : output
+  const lines = Array.isArray(value)
+    ? value.slice(0, WEB_SEARCH_NOTE_MAX_RESULTS).flatMap((result) => {
+      if (!isRecord(result) || typeof result.url !== 'string') {
+        return []
+      }
+
+      const title = typeof result.title === 'string' ? result.title : ''
+
+      return [`- ${title ? `${title}: ` : ''}${result.url}`]
+    })
+    : []
+  const heading = query
+    ? `[Earlier web search: "${query}".`
+    : '[Earlier web search.'
+
+  return lines.length > 0
+    ? `${heading} Results:\n${lines.join('\n')}]`
+    : `${heading} No results kept.]`
 }
 
 function mergeProviderOptions(

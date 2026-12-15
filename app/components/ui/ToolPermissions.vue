@@ -11,7 +11,15 @@
       :data-testid="`tool-permissions-group-${group.id}`"
     >
       <header class="flex flex-wrap items-center justify-between gap-2 p-2">
+        <p
+          v-if="!group.tools.length"
+          :id="`${idPrefix}-${group.id}-label`"
+          class="flex min-h-11 min-w-0 items-center px-2 text-sm font-bold sm:min-h-8"
+        >
+          <span class="truncate">{{ group.label }}</span>
+        </p>
         <button
+          v-else
           type="button"
           class="btn btn-ghost btn-sm hitslop min-h-11 min-w-0 justify-start gap-2 px-2 sm:min-h-8"
           :aria-expanded="group.isOpen"
@@ -40,6 +48,7 @@
           </span>
         </button>
         <select
+          v-if="group.tools.length"
           class="select select-sm w-full pointer-coarse:h-12 sm:w-44"
           :aria-label="`Permission for all ${group.label} tools`"
           :value="group.mode"
@@ -64,7 +73,7 @@
         </select>
       </header>
       <div
-        v-if="group.description || group.warning"
+        v-if="group.description || group.warning || group.error"
         class="grid gap-2 px-3 pb-3"
       >
         <p
@@ -86,6 +95,28 @@
           />
           <span class="min-w-0 break-words">{{ group.warning }}</span>
         </div>
+        <div
+          v-if="group.error"
+          class="alert alert-error alert-soft items-center gap-2 text-xs"
+          role="alert"
+          :data-testid="`tool-permissions-group-error-${group.id}`"
+        >
+          <Icon
+            name="lucide:circle-alert"
+            size="16"
+            class="shrink-0"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 break-words">{{ group.error }}</span>
+          <button
+            type="button"
+            class="btn btn-sm hitslop"
+            :data-testid="`tool-permissions-group-retry-${group.id}`"
+            @click="emit('retryGroup', group.id)"
+          >
+            Retry
+          </button>
+        </div>
       </div>
       <ul
         v-show="group.isOpen"
@@ -96,16 +127,16 @@
         <li
           v-for="tool in group.tools"
           :key="tool.name"
-          class="flex items-start justify-between gap-3 border-t border-base-content/10 px-4 py-3"
+          class="flex flex-col gap-3 border-t border-base-content/10 px-4 py-3 sm:flex-row sm:items-start sm:justify-between"
           data-testid="tool-permissions-row"
           :data-tool-name="tool.name"
         >
-          <div class="grid min-w-0 gap-1">
+          <div class="grid min-w-0 gap-1 sm:flex-1">
             <slot
               name="tool"
               :tool="tool"
             >
-              <span class="break-words text-sm leading-snug">
+              <span class="wrap-anywhere text-sm leading-snug">
                 {{ tool.title }}
               </span>
             </slot>
@@ -115,6 +146,7 @@
             :mode="tool.mode"
             :modes="tool.modes"
             :unavailable-hint="tool.unavailableHint"
+            :mode-hints="tool.modeHints"
             :is-busy="isBusy"
             @select="emit('setTools', [{ name: tool.name, mode: $event }])"
           />
@@ -162,6 +194,7 @@ const emit = defineEmits<{
     mode: ToolPermissionMode,
     changes: ToolPermissionChange[],
   ]
+  retryGroup: [groupId: string]
 }>()
 
 const idPrefix = useId()
@@ -169,7 +202,7 @@ const toggledGroups = shallowRef<Set<string>>(new Set())
 
 const viewGroups = computed<ToolPermissionGroupView[]>(() => {
   return props.groups
-    .filter(group => group.tools.length > 0)
+    .filter(group => group.tools.length > 0 || Boolean(group.error))
     .map((group) => {
       const isOpenByDefault = group.tools.length <= props.collapseAfter
 

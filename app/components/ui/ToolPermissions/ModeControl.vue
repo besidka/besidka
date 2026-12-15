@@ -102,7 +102,7 @@ const options = computed<ModeOption[]>(() => {
       label,
       hint: isAvailable || !props.unavailableHint
         ? props.modeHints[mode] ?? TOOL_PERMISSION_MODE_HINTS[mode]
-        : `${label} (${props.unavailableHint})`,
+        : `${label} is not available: ${props.unavailableHint}`,
       isChecked: mode === props.mode,
       isAvailable,
     }

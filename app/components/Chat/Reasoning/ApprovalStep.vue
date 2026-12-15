@@ -182,7 +182,7 @@
         <button
           v-if="controller"
           type="button"
-          class="btn btn-link btn-xs hitslop min-h-6 px-0 text-base-content/70"
+          class="btn btn-link btn-xs min-h-6 pointer-coarse:min-h-12 px-0 text-base-content/70"
           data-testid="reasoning-approval-step-change"
           @click="controller.change(model.approvalId)"
         >
@@ -219,7 +219,7 @@
       >
         {{ outcome }}
       </p>
-      <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <p
           v-if="progress"
           class="text-xs text-base-content/60"
@@ -229,7 +229,7 @@
         </p>
         <button
           type="button"
-          class="btn btn-link btn-xs hitslop min-h-6 px-0 text-base-content/70"
+          class="btn btn-link btn-xs min-h-6 pointer-coarse:min-h-12 px-0 text-base-content/70"
           data-testid="reasoning-approval-step-details"
           @click="openDetails"
         >

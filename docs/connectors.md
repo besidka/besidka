@@ -2516,10 +2516,10 @@ Where this differs from sections 7.2 and 7.6:
   and web taint alone does not either.
   Since BES-630 the guard runs on Anthropic routes too: a withheld tool
   leaves the step unless this request already called it (the API rejects
-  tool history without the declaration). A withheld tool that must stay
-  declared and carries `web` taint (the web search, grounding and URL
-  context family) sets `toolChoice: 'none'` on the step, so no tool runs in
-  it. The OpenRouter
+  tool history without the declaration). A withheld tool with `web` taint
+  (the web search, grounding and URL context family) leaves the step even
+  then: its earlier calls and results become a text note in the step's
+  messages (`toWebSearchNotes`). The OpenRouter
   web plugin, a request setting and not a tool, is turned off with
   `providerOptions.openrouter.plugins: []` (`docs/besidka-tools.md`, "Web
   search after a private read"). What is left of the old gap: on Anthropic

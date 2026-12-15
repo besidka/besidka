@@ -19,6 +19,7 @@ const memoryData = ref<{
 } | null>(null)
 const runCodeData = ref<{ mode: Mode } | null>(null)
 const webSearchData = ref<{ mode: Mode } | null>(null)
+const webSearchError = ref<Error | null>(null)
 const activeFeatures = ref<Set<string>>(new Set())
 
 mockNuxtImport('$fetch', () => mocks.fetch)
@@ -40,7 +41,7 @@ mockNuxtImport('useLazyFetch', () => {
       ? runCodeData
       : url.includes('web-search') ? webSearchData : memoryData,
     status: ref('success'),
-    error: ref(null),
+    error: url.includes('web-search') ? webSearchError : ref(null),
     refresh: mocks.refresh,
   })
 })
@@ -80,8 +81,35 @@ describe('Profile/ChatTools/Permissions', () => {
     mocks.error.mockReset()
     mocks.push.mockReset()
     mocks.navigateTo.mockReset()
+    mocks.refresh.mockReset()
     activeFeatures.value = new Set(['tool-approvals', 'code-execution'])
+    webSearchError.value = null
     seed()
+  })
+
+  it('shows a web search load error inside its own group only', async () => {
+    webSearchData.value = null
+    webSearchError.value = new Error('Web search permission failed')
+
+    const wrapper = await mountSuspended(Permissions)
+    const group = wrapper.get(
+      '[data-testid="tool-permissions-group-web-search"]',
+    )
+
+    expect(wrapper.find('[data-testid="chat-tool-permissions-error"]')
+      .exists()).toBe(false)
+    expect(toolRow(wrapper, 'memory_write').exists()).toBe(true)
+    expect(toolRow(wrapper, 'request_run_code').exists()).toBe(true)
+    expect(group.get('[data-testid="tool-permissions-group-error-web-search"]')
+      .text()).toContain('Web search permission failed')
+    expect(group.find(
+      '[data-testid="tool-permissions-group-select-web-search"]',
+    ).exists()).toBe(false)
+
+    await group.get('[data-testid="tool-permissions-group-retry-web-search"]')
+      .trigger('click')
+
+    expect(mocks.refresh).toHaveBeenCalledTimes(1)
   })
 
   it('shows the memory and Run code groups with their tools', async () => {
@@ -124,6 +152,15 @@ describe('Profile/ChatTools/Permissions', () => {
         { method: 'PUT', body: { mode: 'allow' } },
       )
     })
+
+  it('gives the web search modes their own hints', async () => {
+    const wrapper = await mountSuspended(Permissions)
+    const blocked = toolRow(wrapper, 'web_search_after_private_read')
+      .get('[data-testid="tool-permission-option-blocked"]')
+
+    expect(blocked.element.parentElement?.getAttribute('data-tip'))
+      .toBe('Blocked: no web search after a read of your data')
+  })
 
   it('warns when web search after a private read is Always allow',
     async () => {

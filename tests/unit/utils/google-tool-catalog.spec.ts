@@ -326,7 +326,7 @@ describe('google tool catalog', () => {
       expect(getGoogleToolAlwaysAllowHint())
         .toBe(GOOGLE_TOOL_ALWAYS_ALLOW_HINTS.appReview)
       expect(GOOGLE_TOOL_ALWAYS_ALLOW_HINTS.appReview).toBe(
-        'Needs approval: this connection goes through Google\'s app review.',
+        'this connection goes through Google\'s app review',
       )
     })
 
@@ -383,8 +383,7 @@ describe('google tool catalog', () => {
     it('says why Always allow is off on save while the own client runs the '
       + 'reads', () => {
       expect(getGoogleToolAlwaysAllowHint('ownClientNeedsWrite')).toBe(
-        'Needs approval: Always allow needs Change files access on your own '
-        + 'Google client.',
+        'it needs Change files access on your own Google client',
       )
     })
 

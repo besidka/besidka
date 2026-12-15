@@ -8,6 +8,7 @@ export interface ToolPermissionItem {
   mode: ToolPermissionMode
   modes: readonly ToolPermissionMode[]
   unavailableHint?: string
+  modeHints?: Partial<Record<ToolPermissionMode, string>>
 }
 
 export interface ToolPermissionGroup {
@@ -15,6 +16,7 @@ export interface ToolPermissionGroup {
   label: string
   description?: string
   warning?: string
+  error?: string
   tools: ToolPermissionItem[]
 }
 

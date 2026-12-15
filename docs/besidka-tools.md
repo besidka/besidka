@@ -209,6 +209,9 @@ can find them from one place. It adds no new storage and no new enforcement.
     `GET` and `PUT /api/v1/web-search/private-read-permission`
     (`app/composables/web-search-permission.ts`). Shown while
     `tool-approvals` is active. See "Web search after a private read" below.
+  - A Memory load error replaces the panel body (Retry). A Run code or Web
+    search load error shows inside that group only, with its own Retry
+    (the `error` field of a `ToolPermissionGroup`, `retryGroup` event).
 - **More tools**: link cards to the Besidka tools panel (pushed onto the same
   side panel, with the `besidka-tools` flag) and the Connectors page (with the
   `connectors` flag), where Google and connector tools keep their own
@@ -263,12 +266,19 @@ The owner chose a setting (2026-12-15):
   continuations, on every route:
   - OpenAI, Google, xAI and the other direct routes: the tool leaves
     `activeTools`, as before.
-  - Anthropic: the declaration is removed from the step unless this request
-    already called the tool (the API rejects tool history without the
-    declaration). When it must stay, the step gets `toolChoice: 'none'`, so
-    the model cannot call any tool in that step and answers in text. Earlier
-    messages of the chat reach the model as text only (the history
-    sanitizer), so only calls of this request keep a declaration.
+  - Anthropic: the API rejects a tool use in the history when the tool is
+    not declared, and a search use without its result. So when this request
+    already ran the provider's search, `toWebSearchNotes` turns each of its
+    calls and results in the step's messages into a text note
+    (`[Earlier web search: "<query>". Results: ...]`, titles and links of up
+    to 10 results, no encrypted content), and the declaration leaves the
+    step like on the other routes. The model keeps what it found and can
+    still call every other tool. Earlier messages of the chat reach the model
+    as text only (the history sanitizer), so only calls of this request need
+    the note. (Re-check 1 of PR 1400 saw an Anthropic 400 "web_search tool
+    use ... without a corresponding web_search_tool_result" when the
+    declaration was kept with `toolChoice: 'none'`; that approach was
+    dropped.)
   - OpenRouter: the web plugin (`plugins: [{ id: 'web' }]` in
     `server/utils/gateways/openrouter.ts`) is a request setting, not a tool,
     so the guard merges `providerOptions.openrouter.plugins: []` into the

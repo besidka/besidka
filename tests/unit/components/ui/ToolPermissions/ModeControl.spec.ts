@@ -63,8 +63,8 @@ describe('Ui/ToolPermissions/ModeControl', () => {
       expect(allow.attributes('aria-disabled')).toBe('true')
       expect(allow.attributes('disabled')).toBeUndefined()
       expect(allow.element.parentElement?.getAttribute('data-tip'))
-        .toBe('Always allow (this tool deletes or shares data, so it always '
-          + 'asks)')
+        .toBe('Always allow is not available: this tool deletes or shares '
+          + 'data, so it always asks')
 
       await allow.trigger('click')
 

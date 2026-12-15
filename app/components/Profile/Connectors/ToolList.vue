@@ -19,7 +19,7 @@
       @set-group="onSetGroup"
     >
       <template #tool="{ tool }">
-        <p class="break-words text-sm font-medium">
+        <p class="wrap-anywhere text-sm font-medium">
           {{ tool.title }}
         </p>
         <p

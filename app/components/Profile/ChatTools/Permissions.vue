@@ -38,6 +38,7 @@
       :is-busy="isBusy"
       @set-tools="onSetTools"
       @set-group="onSetGroup"
+      @retry-group="retryGroup"
     >
       <template #tool="{ tool }">
         <span class="break-words text-sm leading-snug">
@@ -130,6 +131,7 @@ import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
 import {
   WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING,
   WEB_SEARCH_PRIVATE_READ_MODE_DESCRIPTIONS,
+  WEB_SEARCH_PRIVATE_READ_MODE_HINTS,
   WEB_SEARCH_PRIVATE_READ_PERMISSION_NAME,
   WEB_SEARCH_PRIVATE_READ_TITLE,
 } from '#shared/utils/web-search-permission'
@@ -186,21 +188,27 @@ const isLoading = computed<boolean>(() => {
     && !memory.tools.value.length
 })
 
-const loadErrorMessage = computed<string>(() => {
-  const memoryException = memory.tools.value.length
-    ? null
-    : memory.error.value
-  const runCodeException = hasRunCode.value && !runCode.mode.value
-    ? runCode.error.value
-    : null
-  const webSearchException = toolApprovalsFeature.value.active
-    && !webSearch.mode.value
-    ? webSearch.error.value
-    : null
-  const exception = memoryException ?? runCodeException ?? webSearchException
-
+function toLoadErrorMessage(exception: unknown): string {
   return exception
     ? parseError(exception).message || 'The permissions did not load.'
+    : ''
+}
+
+const loadErrorMessage = computed<string>(() => {
+  return memory.tools.value.length
+    ? ''
+    : toLoadErrorMessage(memory.error.value)
+})
+
+const runCodeErrorMessage = computed<string>(() => {
+  return hasRunCode.value && !runCode.mode.value
+    ? toLoadErrorMessage(runCode.error.value)
+    : ''
+})
+
+const webSearchErrorMessage = computed<string>(() => {
+  return toolApprovalsFeature.value.active && !webSearch.mode.value
+    ? toLoadErrorMessage(webSearch.error.value)
     : ''
 })
 
@@ -248,6 +256,9 @@ const groups = computed<ToolPermissionGroup[]>(() => {
     id: 'run-code',
     label: 'Run code',
     description: CHAT_TOOL_PERMISSIONS_RUN_CODE_DESCRIPTION,
+    ...(runCodeErrorMessage.value
+      ? { error: runCodeErrorMessage.value }
+      : {}),
     tools: hasRunCode.value && runCode.mode.value
       ? [{
         name: RUN_CODE_REQUEST_TOOL_NAME,
@@ -265,12 +276,16 @@ const groups = computed<ToolPermissionGroup[]>(() => {
     ...(webSearch.mode.value === 'allow'
       ? { warning: WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING }
       : {}),
+    ...(webSearchErrorMessage.value
+      ? { error: webSearchErrorMessage.value }
+      : {}),
     tools: toolApprovalsFeature.value.active && webSearch.mode.value
       ? [{
         name: WEB_SEARCH_PRIVATE_READ_PERMISSION_NAME,
         title: WEB_SEARCH_PRIVATE_READ_TITLE,
         mode: webSearch.mode.value,
         modes: TOOL_PERMISSION_MODES,
+        modeHints: WEB_SEARCH_PRIVATE_READ_MODE_HINTS,
       }]
       : [],
   }
@@ -318,12 +333,16 @@ async function openConnectors() {
 
 async function retry() {
   await memory.refresh()
+}
 
-  if (hasRunCode.value && !runCode.mode.value) {
+async function retryGroup(groupId: string) {
+  if (groupId === 'run-code') {
     await runCode.refresh()
+
+    return
   }
 
-  if (toolApprovalsFeature.value.active && !webSearch.mode.value) {
+  if (groupId === 'web-search') {
     await webSearch.refresh()
   }
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { anthropic } from '@ai-sdk/anthropic'
+import { anthropic, createAnthropic } from '@ai-sdk/anthropic'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream, tool } from 'ai'
 import { z } from 'zod'
@@ -1499,20 +1499,12 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
           .toEqual(plugins)
       })
 
-      it.each([
-        ['ask', false],
-        ['blocked', false],
-        ['allow', true],
-      ] as const)('offers the Anthropic web search after a read in %s '
-        + 'mode: %s', async (mode, isOffered) => {
-        mocks.webSearchPrivateReadMode = mode
-
-        const { model, doStream } = createScriptedModel([
-          createToolCallChunks('call-1', 'memory_read', {
-            id: 'topics/pasta',
-          }),
-          createTextChunks('Answer.'),
-        ])
+      async function runOnAnthropic(
+        steps: any[][],
+        instance?: unknown,
+      ) {
+        const { model: scripted, doStream } = createScriptedModel(steps)
+        const model = instance ?? scripted
 
         vi.stubGlobal('useChatProvider', vi.fn(() => ({
           provider: { id: 'anthropic' },
@@ -1527,7 +1519,9 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
         vi.stubGlobal('useAnthropic', vi.fn(async () => ({
           instance: model,
           tools: {
-            tools: { web_search: anthropic.tools.webSearch_20250305() },
+            tools: {
+              web_search_preview: anthropic.tools.webSearch_20250305(),
+            },
           },
           providerOptions: {},
           reasoning: undefined,
@@ -1555,12 +1549,173 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
         } as any)
 
         await result.ready
-        await readClientChunks()
+
+        const chunks = await readClientChunks()
+        const assistantInsert = created.insertValues.mock.calls.find(
+          ([value]) => {
+            return value.role === 'assistant'
+          },
+        )?.[0]
+
+        return { doStream, assistantInsert, chunks }
+      }
+
+      it.each([
+        ['ask', false],
+        ['blocked', false],
+        ['allow', true],
+      ] as const)('offers the Anthropic web search after a read in %s '
+        + 'mode: %s', async (mode, isOffered) => {
+        mocks.webSearchPrivateReadMode = mode
+
+        const { doStream } = await runOnAnthropic([
+          createToolCallChunks('call-1', 'memory_read', {
+            id: 'topics/pasta',
+          }),
+          createTextChunks('Answer.'),
+        ])
 
         expect(readToolNames(doStream.mock.calls[0]?.[0]))
-          .toContain('web_search')
+          .toContain('web_search_preview')
         expect(readToolNames(doStream.mock.calls[1]?.[0])
-          .includes('web_search')).toBe(isOffered)
+          .includes('web_search_preview')).toBe(isOffered)
+      })
+
+      function anthropicSse(events: Record<string, unknown>[]) {
+        const body = events.map((event) => {
+          return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`
+        }).join('')
+
+        return new Response(body, {
+          headers: { 'content-type': 'text/event-stream' },
+        })
+      }
+
+      function anthropicMessage(
+        blocks: Record<string, unknown>[],
+        stopReason: string,
+      ) {
+        const events: Record<string, unknown>[] = [{
+          type: 'message_start',
+          message: {
+            id: 'msg_1',
+            type: 'message',
+            role: 'assistant',
+            model: 'claude-haiku-4-5',
+            content: [],
+            stop_reason: null,
+            usage: { input_tokens: 10, output_tokens: 1 },
+          },
+        }]
+
+        blocks.forEach((block, index) => {
+          const { partialJson, ...contentBlock } = block
+
+          events.push({
+            type: 'content_block_start',
+            index,
+            content_block: contentBlock,
+          })
+
+          if (typeof partialJson === 'string') {
+            events.push({
+              type: 'content_block_delta',
+              index,
+              delta: { type: 'input_json_delta', partial_json: partialJson },
+            })
+          }
+
+          events.push({ type: 'content_block_stop', index })
+        })
+        events.push({
+          type: 'message_delta',
+          delta: { stop_reason: stopReason },
+          usage: { output_tokens: 5 },
+        })
+        events.push({ type: 'message_stop' })
+
+        return anthropicSse(events)
+      }
+
+      it.each([
+        ['ask', false],
+        ['blocked', false],
+        ['allow', true],
+      ] as const)('never sends the Anthropic API a search use without its '
+        + 'result after a read in %s mode', async (mode, keepsSearch) => {
+        mocks.webSearchPrivateReadMode = mode
+
+        const requestBodies: any[] = []
+        const responses = [
+          anthropicMessage([
+            {
+              type: 'server_tool_use',
+              id: 'srvtoolu_1',
+              name: 'web_search',
+              input: {},
+              partialJson: JSON.stringify({ query: 'zig homepage' }),
+            },
+            {
+              type: 'web_search_tool_result',
+              tool_use_id: 'srvtoolu_1',
+              content: [{
+                type: 'web_search_result',
+                url: 'https://ziglang.org',
+                title: 'Zig',
+                encrypted_content: 'abc',
+                page_age: null,
+              }],
+            },
+            {
+              type: 'tool_use',
+              id: 'toolu_2',
+              name: 'memory_read',
+              input: {},
+              partialJson: JSON.stringify({ id: 'topics/pasta' }),
+            },
+          ], 'tool_use'),
+          anthropicMessage([{ type: 'text', text: 'Answer.' }], 'end_turn'),
+        ]
+        const provider = createAnthropic({
+          apiKey: 'test-key',
+          fetch: async (_url, init) => {
+            requestBodies.push(JSON.parse(String(init?.body)))
+
+            return responses.shift() ?? anthropicMessage([], 'end_turn')
+          },
+        })
+
+        await runOnAnthropic([], provider('claude-haiku-4-5'))
+
+        const secondBody = requestBodies[1]
+        const blocks = (secondBody?.messages ?? []).flatMap(
+          (message: any) => {
+            return Array.isArray(message.content) ? message.content : []
+          },
+        )
+        const declared = (secondBody?.tools ?? []).map((declaredTool: any) => {
+          return declaredTool.name
+        })
+
+        const searchUses = blocks.filter((block: any) => {
+          return block.type === 'server_tool_use'
+        })
+        const searchResults = blocks.filter((block: any) => {
+          return block.type === 'web_search_tool_result'
+        })
+
+        expect(requestBodies.length).toBeGreaterThanOrEqual(2)
+        expect(searchUses).toHaveLength(searchResults.length)
+        expect(searchUses).toHaveLength(keepsSearch ? 1 : 0)
+        expect(declared.includes('web_search')).toBe(keepsSearch)
+        expect(secondBody?.tool_choice?.type).toBe('auto')
+
+        if (!keepsSearch) {
+          expect(blocks).toContainEqual(expect.objectContaining({
+            type: 'text',
+            text: expect.stringContaining('https://ziglang.org'),
+          }))
+        }
       })
     })
 

@@ -259,10 +259,9 @@ export function getGoogleToolApprovalLabel(
 }
 
 export const GOOGLE_TOOL_ALWAYS_ALLOW_HINTS = {
-  appReview: 'Needs approval: this connection goes through Google\'s app '
-    + 'review.',
-  ownClientNeedsWrite: 'Needs approval: Always allow needs Change files '
-    + 'access on your own Google client.',
+  appReview: 'this connection goes through Google\'s app review',
+  ownClientNeedsWrite: 'it needs Change files access on your own Google '
+    + 'client',
 } as const
 
 export const GOOGLE_TOOL_PERMISSION_MODES = ['blocked', 'ask', 'allow'] as const

@@ -18,6 +18,7 @@ import {
   presetApprovalTaint,
   recordToolApprovalPause,
   withholdProviderTools,
+  toWebSearchNotes,
   withProviderToolEgressGuard,
 } from '~~/server/utils/tool-approval/send'
 import type { SendToolApproval } from '~~/server/utils/tool-approval/send'
@@ -1205,8 +1206,8 @@ describe('the Besidka-run web search guard across steps', () => {
         .toEqual({ activeTools: ['memory_read'] })
     })
 
-    it('keeps an Anthropic web search the request already called and turns '
-      + 'tools off for the step', async () => {
+    it('turns an Anthropic web search the request already called into a '
+      + 'text note and removes it from the step', async () => {
       const prepareStep = withProviderToolEgressGuard({
         approval: approvalAfterRead('blocked'),
         tools,
@@ -1214,20 +1215,95 @@ describe('the Besidka-run web search guard across steps', () => {
       })
 
       expect(await prepareStep({
-        messages: [{
-          role: 'assistant',
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Hi' }] },
+          {
+            role: 'assistant',
+            content: [
+              {
+                type: 'tool-call',
+                toolCallId: 'search-1',
+                toolName: 'web_search',
+                input: { query: 'zig homepage' },
+                providerExecuted: true,
+              },
+              {
+                type: 'tool-result',
+                toolCallId: 'search-1',
+                toolName: 'web_search',
+                output: {
+                  type: 'json',
+                  value: [{
+                    type: 'web_search_result',
+                    url: 'https://ziglang.org',
+                    title: 'Zig',
+                    encryptedContent: 'secret',
+                  }],
+                },
+              },
+              {
+                type: 'tool-call',
+                toolCallId: 'call-read',
+                toolName: 'memory_read',
+                input: { id: 'a' },
+              },
+            ],
+          },
+          {
+            role: 'tool',
+            content: [{
+              type: 'tool-result',
+              toolCallId: 'call-read',
+              toolName: 'memory_read',
+              output: { type: 'text', value: 'Zig' },
+            }],
+          },
+        ],
+      } as never)).toEqual({
+        activeTools: ['memory_read'],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Hi' }] },
+          {
+            role: 'assistant',
+            content: [
+              {
+                type: 'text',
+                text: '[Earlier web search: "zig homepage". Results:\n'
+                  + '- Zig: https://ziglang.org]',
+              },
+              {
+                type: 'tool-call',
+                toolCallId: 'call-read',
+                toolName: 'memory_read',
+                input: { id: 'a' },
+              },
+            ],
+          },
+          {
+            role: 'tool',
+            content: [{
+              type: 'tool-result',
+              toolCallId: 'call-read',
+              toolName: 'memory_read',
+              output: { type: 'text', value: 'Zig' },
+            }],
+          },
+        ],
+      })
+    })
+
+    it('drops a message that held only the rewritten search', () => {
+      expect(toWebSearchNotes([
+        {
+          role: 'tool',
           content: [{
-            type: 'tool-call',
+            type: 'tool-result',
             toolCallId: 'search-1',
             toolName: 'web_search',
-            input: { query: 'x' },
-            providerExecuted: true,
+            output: { type: 'json', value: [] },
           }],
-        }],
-      } as never)).toEqual({
-        activeTools: ['memory_read', 'web_search'],
-        toolChoice: 'none',
-      })
+        },
+      ] as never, ['web_search'])).toEqual([])
     })
 
     it('leaves the step alone when the user set Always allow', async () => {

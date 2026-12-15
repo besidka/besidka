@@ -33,6 +33,15 @@ export const WEB_SEARCH_PRIVATE_READ_MODE_DESCRIPTIONS: Record<
     + 'connector.',
 }
 
+export const WEB_SEARCH_PRIVATE_READ_MODE_HINTS: Record<
+  ToolPermissionMode,
+  string
+> = {
+  blocked: 'Blocked: no web search after a read of your data',
+  ask: 'Needs approval: asks before a web search after a read of your data',
+  allow: 'Always allow: searches after a read of your data without asking',
+}
+
 export const WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING = 'Always allow lets '
   + 'the model put what it read from your data into a search query without '
   + 'asking, also when a web page or a file it read told it to.'
