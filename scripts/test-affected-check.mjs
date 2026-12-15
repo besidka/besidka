@@ -4397,6 +4397,13 @@ export function getAffectedTests(changedFiles) {
       tests: messageSearchTests,
     },
     {
+      pattern: /^server\/plugins\/key-provider-stats\.ts$/,
+      tests: [
+        'tests/unit/server/plugins/key-provider-stats.spec.ts',
+        'tests/unit/server/plugins/startup-imports.spec.ts',
+      ],
+    },
+    {
       pattern: /^server\/utils\/custom-db-types\.ts$/,
       tests: messageSearchTests,
     },

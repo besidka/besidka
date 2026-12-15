@@ -505,6 +505,35 @@ isolate them, or on the field being present.
 | summarize saves = count() by tostring(attributes.keys.provider), tostring(attributes.keys.action)
 ```
 
+### Saved keys by provider (hourly snapshot)
+
+Axiom keeps 30 days, so the key save events above can show keys added in a
+window but never how many keys users have now. The hourly cron plugin
+`server/plugins/key-provider-stats.ts` (`0 * * * *`, BES-634) counts the rows
+of the D1 `keys` table per provider and ships one wide event per run:
+
+| Field | Value |
+| --- | --- |
+| `attributes.keyProviderStats.providers` | JSON string: `[{"provider":"google","keys":35}, ...]`, most keys first, no zero rows, ids as in `attributes.keys.provider` |
+| `attributes.keyProviderStats.total` | number of saved keys |
+| `attributes.keyProviderStats.users` | number of users with at least one key |
+
+Aggregate counts only: no user id, key or request data. `typesafe` and the
+owner's `google-oauth-client` keep their stored ids. The "Saved keys by
+provider" chart in the "Keys & video guides" section of the "Besidka · Growth
+funnel (UTM)" dashboard reads the newest snapshot:
+
+```kusto
+['besidka-prod']
+| where isnotempty(tostring(attributes.keyProviderStats.providers))
+| top 1 by _time desc
+| extend rows = parse_json(tostring(attributes.keyProviderStats.providers))
+| mv-expand rows
+| project provider = tostring(rows.provider), keys = toint(rows.keys)
+| where keys > 0
+| order by keys desc
+```
+
 ## Analytics Engine queries
 
 Rules for every query:
