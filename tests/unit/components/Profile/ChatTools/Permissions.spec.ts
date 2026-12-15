@@ -18,6 +18,7 @@ const memoryData = ref<{
   tools: Array<{ name: string, title: string, mode: Mode }>
 } | null>(null)
 const runCodeData = ref<{ mode: Mode } | null>(null)
+const webSearchData = ref<{ mode: Mode } | null>(null)
 const activeFeatures = ref<Set<string>>(new Set())
 
 mockNuxtImport('$fetch', () => mocks.fetch)
@@ -35,7 +36,9 @@ mockNuxtImport('useFeature', () => {
 })
 mockNuxtImport('useLazyFetch', () => {
   return (url: string) => ({
-    data: url.includes('run-code') ? runCodeData : memoryData,
+    data: url.includes('run-code')
+      ? runCodeData
+      : url.includes('web-search') ? webSearchData : memoryData,
     status: ref('success'),
     error: ref(null),
     refresh: mocks.refresh,
@@ -47,6 +50,7 @@ type Wrapper = Awaited<ReturnType<typeof mountSuspended>>
 function seed(
   memory: { write?: Mode, forget?: Mode } = {},
   runCode: Mode = 'ask',
+  webSearch: Mode = 'ask',
 ) {
   memoryData.value = {
     tools: [
@@ -59,6 +63,7 @@ function seed(
     ],
   }
   runCodeData.value = { mode: runCode }
+  webSearchData.value = { mode: webSearch }
 }
 
 function toolRow(wrapper: Wrapper, name: string) {
@@ -92,6 +97,44 @@ describe('Profile/ChatTools/Permissions', () => {
       .get('[data-testid="tool-permission-option-allow"]')
       .attributes('aria-disabled')).toBe('true')
   })
+
+  it('shows the web search group and saves it through its own route',
+    async () => {
+      mocks.fetch.mockResolvedValue({ mode: 'allow' })
+
+      const wrapper = await mountSuspended(Permissions)
+      const group = wrapper.get(
+        '[data-testid="tool-permissions-group-web-search"]',
+      )
+
+      expect(group.text()).toContain('Web search')
+      expect(toolRow(wrapper, 'web_search_after_private_read').text())
+        .toContain('Search after reading your data')
+      expect(wrapper.find(
+        '[data-testid="tool-permissions-group-warning-web-search"]',
+      ).exists()).toBe(false)
+
+      await toolRow(wrapper, 'web_search_after_private_read')
+        .get('[data-testid="tool-permission-option-allow"]')
+        .trigger('click')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        '/api/v1/web-search/private-read-permission',
+        { method: 'PUT', body: { mode: 'allow' } },
+      )
+    })
+
+  it('warns when web search after a private read is Always allow',
+    async () => {
+      seed({}, 'ask', 'allow')
+
+      const wrapper = await mountSuspended(Permissions)
+
+      expect(wrapper.get(
+        '[data-testid="tool-permissions-group-warning-web-search"]',
+      ).text()).toContain('without asking')
+    })
 
   it('hides the Run code group without the Run code feature', async () => {
     activeFeatures.value = new Set(['tool-approvals'])

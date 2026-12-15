@@ -127,6 +127,12 @@ import {
 } from '#shared/utils/run-code-request'
 import { TOOL_PERMISSION_MODES } from '#shared/utils/tool-approval-policy'
 import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
+import {
+  WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING,
+  WEB_SEARCH_PRIVATE_READ_MODE_DESCRIPTIONS,
+  WEB_SEARCH_PRIVATE_READ_PERMISSION_NAME,
+  WEB_SEARCH_PRIVATE_READ_TITLE,
+} from '#shared/utils/web-search-permission'
 import BesidkaToolPermissions from '~/components/Profile/BesidkaTools/Permissions.vue'
 import { BESIDKA_TOOL_PERMISSIONS_PANEL_KEY } from '~/utils/besidka-tool-permissions'
 import {
@@ -134,6 +140,7 @@ import {
   CHAT_TOOL_PERMISSIONS_INTRO,
   CHAT_TOOL_PERMISSIONS_MEMORY_DESCRIPTION,
   CHAT_TOOL_PERMISSIONS_RUN_CODE_DESCRIPTION,
+  CHAT_TOOL_PERMISSIONS_WEB_SEARCH_DESCRIPTION,
 } from '~/utils/chat-tool-permissions'
 import type {
   ToolPermissionChange,
@@ -163,9 +170,14 @@ const hasRunCode = computed<boolean>(() => {
 
 const memory = useMemoryToolPermissions()
 const runCode = useRunCodePermission({ immediate: hasRunCode.value })
+const webSearch = useWebSearchPermission({
+  immediate: toolApprovalsFeature.value.active,
+})
 
 const isBusy = computed<boolean>(() => {
-  return memory.isSaving.value || runCode.isSaving.value
+  return memory.isSaving.value
+    || runCode.isSaving.value
+    || webSearch.isSaving.value
 })
 
 const isLoading = computed<boolean>(() => {
@@ -190,6 +202,11 @@ const toolDescriptions = computed<Record<string, string>>(() => {
   if (runCode.mode.value) {
     descriptions[RUN_CODE_REQUEST_TOOL_NAME]
       = RUN_CODE_REQUEST_MODE_DESCRIPTIONS[runCode.mode.value]
+  }
+
+  if (webSearch.mode.value) {
+    descriptions[WEB_SEARCH_PRIVATE_READ_PERMISSION_NAME]
+      = WEB_SEARCH_PRIVATE_READ_MODE_DESCRIPTIONS[webSearch.mode.value]
   }
 
   return descriptions
@@ -231,7 +248,24 @@ const groups = computed<ToolPermissionGroup[]>(() => {
       : [],
   }
 
-  return [memoryGroup, runCodeGroup]
+  const webSearchGroup: ToolPermissionGroup = {
+    id: 'web-search',
+    label: 'Web search',
+    description: CHAT_TOOL_PERMISSIONS_WEB_SEARCH_DESCRIPTION,
+    ...(webSearch.mode.value === 'allow'
+      ? { warning: WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING }
+      : {}),
+    tools: toolApprovalsFeature.value.active && webSearch.mode.value
+      ? [{
+        name: WEB_SEARCH_PRIVATE_READ_PERMISSION_NAME,
+        title: WEB_SEARCH_PRIVATE_READ_TITLE,
+        mode: webSearch.mode.value,
+        modes: TOOL_PERMISSION_MODES,
+      }]
+      : [],
+  }
+
+  return [memoryGroup, runCodeGroup, webSearchGroup]
 })
 
 const links = computed<ChatToolLink[]>(() => {
@@ -287,6 +321,12 @@ async function setTool(name: string, mode: ToolPermissionMode) {
 
   if (name === RUN_CODE_REQUEST_TOOL_NAME) {
     await runCode.save(mode)
+
+    return
+  }
+
+  if (name === WEB_SEARCH_PRIVATE_READ_PERMISSION_NAME) {
+    await webSearch.save(mode)
   }
 }
 

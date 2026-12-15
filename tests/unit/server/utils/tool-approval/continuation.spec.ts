@@ -18,6 +18,7 @@ import type { ToolApprovalPendingRecord } from '~~/server/utils/tool-approval/kv
 import {
   buildConnectorApprovalEntry,
   buildMemoryApprovalEntry,
+  buildNativeApprovalEntry,
 } from '~~/server/utils/tool-approval/send'
 import type { SendToolEntry } from '~~/server/utils/tool-approval/send'
 import { createApprovalState } from '~~/server/utils/tool-approval/state'
@@ -56,6 +57,14 @@ const memoryPermissionMocks = vi.hoisted(() => ({
 
 vi.mock('~~/server/utils/memory/tools/permissions', () => {
   return { ...memoryPermissionMocks }
+})
+
+const webSearchPermissionMocks = vi.hoisted(() => ({
+  setWebSearchPrivateReadMode: vi.fn(async () => undefined),
+}))
+
+vi.mock('~~/server/utils/search/private-read-permission', () => {
+  return { ...webSearchPermissionMocks }
 })
 
 const HASH = 'b'.repeat(64)
@@ -1174,5 +1183,58 @@ describe('memory tool permissions on replay and Always allow', () => {
         expect(memoryPermissionMocks.setMemoryToolPermission)
           .not.toHaveBeenCalled()
       })
+  })
+})
+
+describe('applyRememberGrants for a web search after a private read', () => {
+  function decide(toolName: string, remember: 'once' | 'always') {
+    return {
+      approvalId: 'approval-1',
+      toolCallId: 'call-1',
+      toolName,
+      approved: true,
+      remember,
+    } as never
+  }
+
+  it('stores Always allow for later searches (BES-630)', async () => {
+    webSearchPermissionMocks.setWebSearchPrivateReadMode.mockClear()
+
+    await applyRememberGrants({
+      db: {} as never,
+      userId: 7,
+      chatPublicId: 'chat-1',
+      decisions: [decide('web_search_exa', 'always')],
+      entries: new Map<string, SendToolEntry>([[
+        'web_search_exa',
+        buildNativeApprovalEntry('web_search_exa'),
+      ]]),
+      logger: { set: vi.fn() } as never,
+    })
+
+    expect(webSearchPermissionMocks.setWebSearchPrivateReadMode)
+      .toHaveBeenCalledWith(7, 'allow', {})
+  })
+
+  it('stores nothing for Allow once or another native read', async () => {
+    webSearchPermissionMocks.setWebSearchPrivateReadMode.mockClear()
+
+    await applyRememberGrants({
+      db: {} as never,
+      userId: 7,
+      chatPublicId: 'chat-1',
+      decisions: [
+        decide('web_search_brave', 'once'),
+        decide('read_chat', 'always'),
+      ],
+      entries: new Map<string, SendToolEntry>([
+        ['web_search_brave', buildNativeApprovalEntry('web_search_brave')],
+        ['read_chat', buildNativeApprovalEntry('read_chat')],
+      ]),
+      logger: { set: vi.fn() } as never,
+    })
+
+    expect(webSearchPermissionMocks.setWebSearchPrivateReadMode)
+      .not.toHaveBeenCalled()
   })
 })

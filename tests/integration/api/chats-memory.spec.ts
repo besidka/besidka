@@ -44,6 +44,14 @@ const mocks = vi.hoisted(() => ({
     string
   >,
   loadMemoryModes: vi.fn(),
+  webSearchPrivateReadMode: 'ask' as 'blocked' | 'ask' | 'allow',
+}))
+
+vi.mock('~~/server/utils/search/private-read-permission', () => ({
+  loadWebSearchPrivateReadMode: vi.fn(async () => {
+    return mocks.webSearchPrivateReadMode
+  }),
+  setWebSearchPrivateReadMode: vi.fn(async () => {}),
 }))
 
 vi.mock('~~/server/utils/memory/tools/permissions', () => ({

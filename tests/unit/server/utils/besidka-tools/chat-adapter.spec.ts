@@ -57,8 +57,10 @@ const {
 const { listChatExposedBesidkaTools } = await import(
   '~~/server/utils/besidka-tools/registry'
 )
+const { WEB_SEARCH_AFTER_PRIVATE_READ_TEXT } = await import(
+  '~~/server/utils/tool-approval/denial-texts'
+)
 const {
-  WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
   createSendToolApproval,
   hasBesidkaToolResult,
   hasGuardedProviderTool,
@@ -1189,40 +1191,44 @@ describe('audit fixes', () => {
       }])).toBe(false)
     })
 
-  it('withholds and refuses Besidka-run web search after a private read',
-    async () => {
-      const search = vi.fn(async () => 'results')
-      const { run } = await build({
-        modes: modesWith({ list_projects: 'allow' }),
-      })
-      const approval = createSendToolApproval({ state: createApprovalState() })
-      const tools = {
-        ...run.tools,
-        web_search_brave: { execute: search },
-      } as never
-
-      approval.registerTools(tools, run.approvalEntries)
-
-      const guarded = approval.guardNativeWrites(tools) as unknown as Record<
-        string,
-        { execute: (input: unknown) => Promise<unknown> }
-      >
-
-      expect(hasGuardedProviderTool(approval, tools)).toBe(true)
-      expect(approval.listWithheldProviderTools(tools)).toEqual([])
-      expect(await guarded.web_search_brave!.execute({ q: 'x' }))
-        .toBe('results')
-
-      approval.toolApproval({
-        toolCall: { toolCallId: 'c1', toolName: 'besidka__list_projects', input: {} },
-      })
-
-      expect(approval.listWithheldProviderTools(tools))
-        .toEqual(['web_search_brave'])
-      expect(() => guarded.web_search_brave!.execute({ q: 'x' }))
-        .toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
-      expect(search).toHaveBeenCalledTimes(1)
+  it('withholds and refuses Besidka-run web search after a private read '
+    + 'when the user blocked it',
+  async () => {
+    const search = vi.fn(async () => 'results')
+    const { run } = await build({
+      modes: modesWith({ list_projects: 'allow' }),
     })
+    const approval = createSendToolApproval({
+      state: createApprovalState(),
+      webSearchPrivateReadMode: () => 'blocked',
+    })
+    const tools = {
+      ...run.tools,
+      web_search_brave: { execute: search },
+    } as never
+
+    approval.registerTools(tools, run.approvalEntries)
+
+    const guarded = approval.guardNativeWrites(tools) as unknown as Record<
+      string,
+      { execute: (input: unknown) => Promise<unknown> }
+    >
+
+    expect(hasGuardedProviderTool(approval, tools)).toBe(true)
+    expect(approval.listWithheldProviderTools(tools)).toEqual([])
+    expect(await guarded.web_search_brave!.execute({ q: 'x' }))
+      .toBe('results')
+
+    approval.toolApproval({
+      toolCall: { toolCallId: 'c1', toolName: 'besidka__list_projects', input: {} },
+    })
+
+    expect(approval.listWithheldProviderTools(tools))
+      .toEqual(['web_search_brave'])
+    expect(() => guarded.web_search_brave!.execute({ q: 'x' }))
+      .toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+    expect(search).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('Besidka tools loaded from the tool index', () => {

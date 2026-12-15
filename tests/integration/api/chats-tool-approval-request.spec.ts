@@ -66,6 +66,14 @@ const mocks = vi.hoisted(() => ({
     chatSettings: [] as Array<Record<string, any>>,
     audit: [] as Array<Record<string, any>>,
   },
+  webSearchPrivateReadMode: 'ask' as 'blocked' | 'ask' | 'allow',
+}))
+
+vi.mock('~~/server/utils/search/private-read-permission', () => ({
+  loadWebSearchPrivateReadMode: vi.fn(async () => {
+    return mocks.webSearchPrivateReadMode
+  }),
+  setWebSearchPrivateReadMode: vi.fn(async () => {}),
 }))
 
 vi.mock('~~/server/utils/tool-approval/secret', () => ({

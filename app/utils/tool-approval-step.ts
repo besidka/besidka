@@ -31,6 +31,8 @@ import {
   isGoogleToolName,
 } from '#shared/utils/google-tool-approvals'
 import { MEMORY_ALWAYS_ALLOW_TOOL_NAME } from '#shared/utils/memory-tool-permissions'
+import { isWebSearchTool } from '#shared/utils/message-metadata'
+import { WEB_SEARCH_PRIVATE_READ_REASON_TEXT } from '#shared/utils/web-search-permission'
 import { formatConnectorArguments } from '~/utils/connector-step'
 
 export type ApprovalStepState
@@ -104,6 +106,9 @@ const NATIVE_APPROVAL_TITLES: Record<string, string> = {
   create_document: 'Create a document',
   request_run_code: 'Turn on Run code',
   run_skill_scripts: 'Run skill scripts',
+  web_search: 'Search the web',
+  web_search_brave: 'Search the web',
+  web_search_exa: 'Search the web',
 }
 
 const SUMMARY_ONLY_INPUT_TOOLS = new Set<string>([
@@ -118,6 +123,8 @@ const WEB_SOURCE_TOOL_NAMES = new Set<string>([
   'url_context',
   'brave_search',
   'exa_search',
+  'web_search_brave',
+  'web_search_exa',
 ])
 
 const REDACTED_MARKER = '[redacted]'
@@ -352,6 +359,11 @@ export function getAlwaysAllowHint(
       + 'when a task needs it. Change it in Labs.'
   }
 
+  if (!isBesidka && isWebSearchTool(toolName)) {
+    return 'Searches without asking after the model read your data, in '
+      + 'every chat. Change it in Chat tool permissions.'
+  }
+
   if (!isBesidka && isMemoryAlwaysAllowToolName(toolName)) {
     return 'Runs without asking in every chat, also after web search or '
       + 'files. Change it in Memory settings.'
@@ -450,6 +462,10 @@ export function getApprovalReasonText(
 
   if (toolName === RUN_CODE_REQUEST_TOOL_NAME) {
     return 'Runs code in your provider\'s sandbox on your API key'
+  }
+
+  if (isWebSearchTool(toolName)) {
+    return WEB_SEARCH_PRIVATE_READ_REASON_TEXT
   }
 
   if (reason === 'always-ask') {

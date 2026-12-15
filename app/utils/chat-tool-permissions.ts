@@ -2,7 +2,11 @@ export const CHAT_TOOL_PERMISSIONS_PANEL_KEY = 'chat-tool-permissions'
 
 export const CHAT_TOOL_PERMISSIONS_TITLE = 'Chat tool permissions'
 
-export const CHAT_TOOL_PERMISSIONS_GROUP_IDS = ['memory', 'run-code'] as const
+export const CHAT_TOOL_PERMISSIONS_GROUP_IDS = [
+  'memory',
+  'run-code',
+  'web-search',
+] as const
 
 export type ChatToolPermissionsGroupId
   = typeof CHAT_TOOL_PERMISSIONS_GROUP_IDS[number]
@@ -18,6 +22,11 @@ export const CHAT_TOOL_PERMISSIONS_MEMORY_DESCRIPTION = 'Reading memory '
 export const CHAT_TOOL_PERMISSIONS_RUN_CODE_DESCRIPTION = 'Whether the model '
   + 'may turn on Run code for a message when a task needs it. Nothing runs '
   + 'or is billed until Run code is on.'
+
+export const CHAT_TOOL_PERMISSIONS_WEB_SEARCH_DESCRIPTION = 'Whether the '
+  + 'model may search the web after it read your memory, project knowledge, '
+  + 'past chats or a connector in the same message. A search before such a '
+  + 'read never asks.'
 
 export const CHAT_TOOL_PERMISSIONS_FIXED_RULES = 'Some rules always apply: '
   + 'nothing is saved to memory after Google Drive, Gmail or Calendar '

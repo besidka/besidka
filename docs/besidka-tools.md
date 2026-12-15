@@ -204,6 +204,11 @@ can find them from one place. It adds no new storage and no new enforcement.
     `PUT /api/v1/code-execution/run-code-permission`
     (`app/composables/run-code-permission.ts`, shared with the Labs card).
     Shown while `code-execution` and `tool-approvals` are active.
+  - Web search (BES-630): one row, `web_search_after_private_read`, with
+    all three modes, stored in `besidka_tool_permissions` through
+    `GET` and `PUT /api/v1/web-search/private-read-permission`
+    (`app/composables/web-search-permission.ts`). Shown while
+    `tool-approvals` is active. See "Web search after a private read" below.
 - **More tools**: link cards to the Besidka tools panel (pushed onto the same
   side panel, with the `besidka-tools` flag) and the Connectors page (with the
   `connectors` flag), where Google and connector tools keep their own
@@ -214,6 +219,43 @@ can find them from one place. It adds no new storage and no new enforcement.
   the memory tool permissions on `/profile/memory`. No profile tab.
 - **Deferred**: a Documents and artifacts group and memory read Off/On need
   new enforcement first.
+
+### Web search after a private read (BES-630)
+
+Before BES-630 a web search after a private read in the same message was
+always refused (Brave and Exa) or withheld (the provider's own search), and
+no setting could change it. Users with every tool on Always allow still got
+"Web search is off for the rest of this message", for example after the
+model read memory or project knowledge and then wanted one more search.
+The owner chose a setting (2026-12-15):
+
+- **Row**: `web_search_after_private_read` in `besidka_tool_permissions`, no
+  migration. No row means Needs approval
+  (`WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE` in
+  `shared/utils/web-search-permission.ts`); an unknown stored value reads as
+  Blocked. Loaded by the chat route only when tool approvals are active and
+  the send offers a web search tool (`sendsWebSearch`).
+- **Policy**: rule 17, `resolvePrivateReadWebSearch` in
+  `server/utils/tool-approval/policy.ts`. It applies only to a web search
+  (a native tool with `web` taint: Brave, Exa) decided in a model step after
+  a step whose tool read private data (`toolReadSourcesBeforeStepOf`). A
+  search in the same step as the read, or with no read before it, never asks.
+- **Needs approval**: the Brave or Exa call pauses with a card titled
+  "Search the web" whose summary is the query ("Search the web for: ...").
+  Allow once runs it; Always allow runs it and stores Always allow
+  (`applyRememberGrants` through `isPrivateReadWebSearchDecision`). The
+  provider's own web search cannot pause, so it stays withheld after a
+  private read unless the mode is Always allow.
+- **Always allow**: Brave, Exa and the provider's own search run after any
+  private read. The panel shows a warning that the model may put what it
+  read into a query without asking.
+- **Blocked**: the old behavior. The search refuses with the
+  `web-search-private-read` denial text and the provider search stays
+  withheld.
+- **Google data**: after a Google read source the search is Blocked
+  whatever the setting (`docs/google.md`, data guard).
+- The memory write lock is unrelated: it is lifted by `memory_write` Always
+  allow (rule 12).
 
 ### Memory write lock and the approval policy
 
@@ -342,10 +384,13 @@ to the connector's server; a read offers every answer. The provider's web
 search, grounding and URL context are withheld from later steps (the L5
 egress guard; it is not applied on Anthropic routes, as for connectors). The
 web searches Besidka runs itself (Brave, Exa, any function tool the send
-classifies as a web read) are withheld the same way, and their `execute`
-refuses with "Web search is off for the rest of this message because it read
-the user's private data." on every route, Anthropic included, once a tool
-call of the turn read a connector or Besidka data. Only a read in an earlier
+classifies as a web read) follow the user's "Search after reading your data"
+setting (BES-630, see "Web search after a private read"): Needs approval by
+default, so they ask with the query; Blocked refuses with "Web search is off
+for the rest of this message because it read the user's private data." on
+every route, Anthropic included, once a tool call of the turn read a
+connector or Besidka data. The provider's own search is withheld unless the
+setting is Always allow. Only a read in an earlier
 model step counts: a search decided in the same step as the read (the model
 wrote its query before the read's result existed) is not refused, since 2026-11-29
 (BES-517). The guard compares the `toolReadSources` of the step's start, kept

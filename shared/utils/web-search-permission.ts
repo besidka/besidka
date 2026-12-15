@@ -1,0 +1,50 @@
+import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
+
+/**
+ * The user's choice for a web search that comes after a tool call of the
+ * same message read their private data (memory, project knowledge, past
+ * chats, a connector or other Besidka data). A search query written after
+ * such a read could carry that data to the search provider, so Besidka
+ * decides it by this setting (BES-630). Stored as a
+ * `besidka_tool_permissions` row under this name: no migration, and the
+ * account purge and the restore reset of "allow" already cover the table.
+ */
+export const WEB_SEARCH_PRIVATE_READ_PERMISSION_NAME
+  = 'web_search_after_private_read'
+
+export const WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE: ToolPermissionMode = 'ask'
+
+export const WEB_SEARCH_PRIVATE_READ_PERMISSION_WRITES_PER_MINUTE = 30
+
+export const WEB_SEARCH_PRIVATE_READ_TITLE = 'Search after reading your data'
+
+export const WEB_SEARCH_PRIVATE_READ_MODE_DESCRIPTIONS: Record<
+  ToolPermissionMode,
+  string
+> = {
+  blocked: 'Blocked: once the model reads your memory, project knowledge, past '
+    + 'chats or a connector in a message, it does not search the web again '
+    + 'in that message.',
+  ask: 'Needs approval: a Brave or Exa search after such a read shows you the '
+    + 'query before it runs. The provider\'s own web search cannot ask, so '
+    + 'it stays off after such a read.',
+  allow: 'Always allow: the model searches the web whenever it needs to, also '
+    + 'after it read your memory, project knowledge, past chats or a '
+    + 'connector.',
+}
+
+export const WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING = 'Always allow lets '
+  + 'the model put what it read from your data into a search query without '
+  + 'asking, also when a web page or a file it read told it to.'
+
+export const WEB_SEARCH_PRIVATE_READ_APPROVAL_SUMMARY = 'Besidka wants to '
+  + 'search the web after reading your data'
+
+export const WEB_SEARCH_PRIVATE_READ_REASON_TEXT = 'Because this message '
+  + 'read your memory, project knowledge, past chats or a connector'
+
+export function isWebSearchPrivateReadPermissionName(
+  toolName: unknown,
+): boolean {
+  return toolName === WEB_SEARCH_PRIVATE_READ_PERMISSION_NAME
+}

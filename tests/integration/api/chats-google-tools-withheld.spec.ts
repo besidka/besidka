@@ -34,6 +34,14 @@ const mocks = vi.hoisted(() => ({
     tools: Record<string, unknown>
     entries: Map<string, unknown>
   },
+  webSearchPrivateReadMode: 'ask' as 'blocked' | 'ask' | 'allow',
+}))
+
+vi.mock('~~/server/utils/search/private-read-permission', () => ({
+  loadWebSearchPrivateReadMode: vi.fn(async () => {
+    return mocks.webSearchPrivateReadMode
+  }),
+  setWebSearchPrivateReadMode: vi.fn(async () => {}),
 }))
 
 vi.mock('~~/server/utils/tool-approval/google-send-candidates', async (

@@ -19,6 +19,7 @@ export type SendToolDenialKind
     | 'pending'
     | 'payload'
     | 'rounds'
+    | 'web-search-private-read'
 
 export const TOOL_APPROVAL_DENIAL_TEXT: Record<
   ToolApprovalDenialReason,
@@ -44,6 +45,15 @@ export const TOOL_APPROVAL_DENIAL_TEXT: Record<
     + 'request_run_code again in this chat. Finish the task without Run '
     + 'code, or tell the user it needs Run code in a new chat.',
 }
+
+/**
+ * The refusal a Brave or Exa search throws when it would run after a
+ * private read without the user's permission (Blocked, Google data, or a
+ * call the approval check never cleared).
+ */
+export const WEB_SEARCH_AFTER_PRIVATE_READ_TEXT = 'Web search is off for the '
+  + 'rest of this message because it read the user\'s private data. Answer '
+  + 'without searching.'
 
 const STOP_AND_SUMMARIZE = 'Stop calling tools now. Briefly say what is '
   + 'done and what is left, so the work can continue in the next message.'
@@ -71,4 +81,7 @@ export const SEND_TOOL_DENIAL_TEXT: Record<SendToolDenialKind, string> = {
   'rounds': 'This message already asked the user for approval '
     + `${TOOL_APPROVAL_ROUNDS_PER_TURN} times, the most one message may `
     + `ask, so this call did not run. ${STOP_AND_SUMMARIZE}`,
+  'web-search-private-read': 'This web search did not run, because it '
+    + 'came after this message read the user\'s private data and the '
+    + 'user\'s settings keep web search off then. Answer without searching.',
 }

@@ -3866,7 +3866,7 @@ sensitive-topic classifier and the never-store detectors run on every save,
 the entry is visible and editable on the Memory page, and nothing is exposed
 over MCP. The owner accepted this for users who opt in.
 
-**Open owner questions (nothing was relaxed).**
+**Owner questions.**
 
 1. **Egress guard after a memory read.** `memory_list` and `memory_read` are
    classified `readsPrivateData` and record the `besidka` read source. After
@@ -3875,9 +3875,11 @@ over MCP. The owner accepted this for users who opt in.
    `server/utils/tool-approval/send.ts`) withholds web search from later
    steps of that message and refuses Brave and Exa calls, so a memory read
    followed by a search in the same message stops searching. This is separate
-   from the write approval, is intended egress protection and was left
-   unchanged. Whether to relax it (for example by not counting a memory read
-   as private for Brave and Exa) is for the owner.
+   from the write approval. Resolved on 2026-12-15 (BES-630): the owner
+   chose a setting, "Search after reading your data", in Chat tool
+   permissions. Needs approval (default) asks with the query before a Brave
+   or Exa search, Always allow searches freely, Blocked keeps the old
+   refusal. See `docs/besidka-tools.md`, "Web search after a private read".
 2. **One mode for account and project memory.** Splitting it needs a
    per-scope row name and a second control; v1 keeps one.
 
@@ -4538,6 +4540,6 @@ who opt in. `docs/legal/dpia.md` risk row 100.
 
 **Open for the owner.** Confirm one mode per tool for account and project
 memory.
-Decide whether to relax the egress guard that withholds web search after a
-memory read (3.21, "Open owner questions"). Decide whether the Privacy Policy
+The egress guard after a memory read is now a user setting (BES-630,
+3.21, "Open owner questions"). Decide whether the Privacy Policy
 needs a notice: none was drafted or scheduled.

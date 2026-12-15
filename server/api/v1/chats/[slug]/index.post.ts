@@ -505,6 +505,9 @@ import {
   deleteToolApprovalTurn,
 } from '~~/server/utils/tool-approval/kv'
 import { useToolApprovalSecret } from '~~/server/utils/tool-approval/secret'
+import { loadWebSearchPrivateReadMode } from '~~/server/utils/search/private-read-permission'
+import { WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE } from '#shared/utils/web-search-permission'
+import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
 import { createGoogleRunGate } from '~~/server/utils/tool-approval/google-run-gate'
 import {
   buildMemoryApprovalEntries,
@@ -517,6 +520,7 @@ import {
   hasBesidkaToolResult,
   presetApprovalTaint,
   recordToolApprovalPause,
+  sendsWebSearch,
   withholdProviderTools,
   withProviderToolEgressGuard,
 } from '~~/server/utils/tool-approval/send'
@@ -587,6 +591,7 @@ import {
   createInterruptedError,
   decideContinuation,
   findContinuationTurn,
+  isPrivateReadWebSearchDecision,
   findExistingClaims,
   loadContinuation,
   settleClaimedContinuation,
@@ -2315,6 +2320,11 @@ export default defineEventHandler(async (event) => {
   const memoryToolsRegistered = isMemoryToolsEnabled(memorySettings)
     && toolCallingAllowed
 
+  let webSearchPrivateReadMode: ToolPermissionMode
+    = toolApprovalsActive && sendsWebSearch(parsedTools.tools)
+      ? await loadWebSearchPrivateReadMode(userId, db)
+      : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE
+
   const toolApprovalSend = createSendToolApproval({
     state: resume?.loaded.state ?? createApprovalState(),
     priorChatGrantRuns: countChatGrantRuns(resume?.assistant.parts ?? []),
@@ -2325,6 +2335,7 @@ export default defineEventHandler(async (event) => {
     isMemoryWriteLocked: () => {
       return chatSearchBudget?.untrustedResultSeen === true
     },
+    webSearchPrivateReadMode: () => webSearchPrivateReadMode,
   })
 
   sendHoldsGoogleTaint = () => toolApprovalSend.state.taint.has('google')
@@ -3549,6 +3560,19 @@ export default defineEventHandler(async (event) => {
       entries: toolApprovalSend.entries,
       logger: aiLogger,
     })
+
+    const allowsLaterSearches = resumeDecisions.some((decision) => {
+      return decision.approved
+        && decision.remember === 'always'
+        && isPrivateReadWebSearchDecision(
+          decision,
+          toolApprovalSend.entries.get(decision.toolName),
+        )
+    })
+
+    if (allowsLaterSearches) {
+      webSearchPrivateReadMode = 'allow'
+    }
 
     for (const decision of resumeDecisions) {
       if (!decision.approved) {

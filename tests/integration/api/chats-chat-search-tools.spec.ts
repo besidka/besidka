@@ -4,6 +4,7 @@ import { log } from 'evlog'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream, tool } from 'ai'
 import { z } from 'zod'
+import { TOOL_APPROVAL_DATA_PART_TYPE } from '#shared/utils/tool-approval-parts'
 import { buildCurrentDateInstruction } from '~~/server/utils/ai/current-date-instruction'
 import { buildImageRequestInstruction } from '~~/server/utils/ai/image-request-instruction'
 import {
@@ -42,6 +43,14 @@ const mocks = vi.hoisted(() => ({
   aiLoggerSet: vi.fn(),
   requestLoggerSet: vi.fn(),
   isToolApprovalsActive: false,
+  webSearchPrivateReadMode: 'ask' as 'blocked' | 'ask' | 'allow',
+}))
+
+vi.mock('~~/server/utils/search/private-read-permission', () => ({
+  loadWebSearchPrivateReadMode: vi.fn(async () => {
+    return mocks.webSearchPrivateReadMode
+  }),
+  setWebSearchPrivateReadMode: vi.fn(async () => {}),
 }))
 
 vi.mock('ai', async (importOriginal) => {
@@ -481,6 +490,7 @@ describe('chat search tools send-path wiring', () => {
     mocks.chatSearchToolsInputs = []
     mocks.isChatSearchToolEnabled = true
     mocks.isToolApprovalsActive = false
+    mocks.webSearchPrivateReadMode = 'ask'
 
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('getRequestURL', () => {
@@ -694,30 +704,76 @@ describe('chat search tools send-path wiring', () => {
       )
     })
 
-    it('withholds a search in a later step than the private read',
+    it('asks before a search in a later step than the private read, '
+      + 'showing the query', async () => {
+      const { assistantInsert } = await runSend({
+        tools: ['web_search_brave'],
+        steps: [
+          searchChatsCall('call-read'),
+          braveCall('call-search'),
+          createTextChunks('Never reached.'),
+        ],
+      })
+      const parts = assistantInsert?.parts ?? []
+      const approvalPart = parts.find((part: any) => {
+        return part.type === TOOL_APPROVAL_DATA_PART_TYPE
+      })
+
+      expect(findToolPart(parts, 'call-search')).toEqual(
+        expect.objectContaining({ state: 'approval-requested' }),
+      )
+      expect(approvalPart?.data).toEqual(expect.objectContaining({
+        toolName: 'web_search_brave',
+        reason: 'default',
+        rememberOptions: ['once', 'always'],
+      }))
+      expect(approvalPart?.data.summary).toMatch(/^Search the web for: /)
+      expect(assistantInsert?.usage?.searchUnits).toBeUndefined()
+    })
+
+    it('runs a search after the private read when set to Always allow',
       async () => {
+        mocks.webSearchPrivateReadMode = 'allow'
+
         const { assistantInsert } = await runSend({
           tools: ['web_search_brave'],
           steps: [
             searchChatsCall('call-read'),
             braveCall('call-search'),
-            createTextChunks('Answer without the search.'),
+            createTextChunks('Answer with the search.'),
           ],
         })
-        const searchPart = findToolPart(
-          assistantInsert?.parts ?? [],
-          'call-search',
-        )
 
-        expect(searchPart?.state).toBe('output-error')
-        expect(JSON.parse(searchPart?.errorText)).toEqual(
-          expect.objectContaining({
-            kind: 'unavailable-tool',
-            why: 'The model called an unavailable tool: web_search_brave.',
-          }),
-        )
-        expect(assistantInsert?.usage?.searchUnits).toBeUndefined()
+        expect(findToolPart(assistantInsert?.parts ?? [], 'call-search'))
+          .toEqual(expect.objectContaining({ state: 'output-available' }))
       })
+
+    it('withholds a search in a later step than the private read '
+      + 'when set to Blocked', async () => {
+      mocks.webSearchPrivateReadMode = 'blocked'
+
+      const { assistantInsert } = await runSend({
+        tools: ['web_search_brave'],
+        steps: [
+          searchChatsCall('call-read'),
+          braveCall('call-search'),
+          createTextChunks('Answer without the search.'),
+        ],
+      })
+      const searchPart = findToolPart(
+        assistantInsert?.parts ?? [],
+        'call-search',
+      )
+
+      expect(searchPart?.state).toBe('output-error')
+      expect(JSON.parse(searchPart?.errorText)).toEqual(
+        expect.objectContaining({
+          kind: 'unavailable-tool',
+          why: 'The model called an unavailable tool: web_search_brave.',
+        }),
+      )
+      expect(assistantInsert?.usage?.searchUnits).toBeUndefined()
+    })
   })
 
   describe('search provider failures as tool errors', () => {

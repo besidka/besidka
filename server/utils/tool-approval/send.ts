@@ -59,6 +59,10 @@ import type {
 } from '#shared/utils/tool-approval-policy'
 import { isSkillToolName } from '#shared/utils/skills/runtime'
 import { isToolIndexLoadToolName } from '#shared/utils/tool-index'
+import {
+  WEB_SEARCH_PRIVATE_READ_APPROVAL_SUMMARY,
+  WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE,
+} from '#shared/utils/web-search-permission'
 import { isChatSearchToolName } from '~~/server/utils/ai/chat-search-tools'
 import { isProjectKnowledgeToolName } from '~~/server/utils/ai/knowledge-tools'
 import { isMemoryToolName } from '~~/server/utils/ai/memory-tools'
@@ -92,6 +96,7 @@ import type {
 import {
   connectorDestructiveHint,
   hasAlwaysAskToolName,
+  resolvePrivateReadWebSearch,
   resolveToolApproval,
 } from '~~/server/utils/tool-approval/policy'
 import type {
@@ -110,16 +115,15 @@ import {
   serializeApprovalState,
 } from '~~/server/utils/tool-approval/state'
 import type { ApprovalState } from '~~/server/utils/tool-approval/state'
-import { SEND_TOOL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-texts'
+import {
+  SEND_TOOL_DENIAL_TEXT,
+  WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
+} from '~~/server/utils/tool-approval/denial-texts'
 import type { SendToolDenialKind } from '~~/server/utils/tool-approval/denial-texts'
 
 type KvNamespace = Parameters<typeof putToolApproval>[0]
 
 const TEXT_ENCODER = new TextEncoder()
-
-export const WEB_SEARCH_AFTER_PRIVATE_READ_TEXT = 'Web search is off for the '
-  + 'rest of this message because it read the user\'s private data. Answer '
-  + 'without searching.'
 
 const NATIVE_TOOL_SUMMARIES: Record<string, string> = {
   memory_write: 'Besidka wants to save a memory',
@@ -312,9 +316,32 @@ function hasExecute(tool: unknown): tool is {
  * Brave, Exa, or any other tool the send classifies as a web read.
  */
 function isOwnWebSearch(entry: SendToolEntry, tool: unknown): boolean {
-  return entry.descriptor.family === 'native'
-    && entry.taint === 'web'
-    && !isProviderTool(tool)
+  return isOwnWebSearchEntry(entry) && !isProviderTool(tool)
+}
+
+/**
+ * A native tool whose result is web content: a web search Besidka runs
+ * itself once the call reaches `toolApproval`, because a provider-run
+ * search arrives `providerExecuted` and is decided before this check.
+ */
+function isOwnWebSearchEntry(entry: SendToolEntry): boolean {
+  return entry.descriptor.family === 'native' && entry.taint === 'web'
+}
+
+/**
+ * The approval card line of a web search after a private read: the query
+ * itself, so the user sees what would leave Besidka before answering.
+ */
+function summarizePrivateReadSearch(input: unknown): string {
+  const query = typeof input === 'object' && input !== null
+    ? (input as { query?: unknown }).query
+    : undefined
+
+  if (typeof query !== 'string' || !query.trim()) {
+    return WEB_SEARCH_PRIVATE_READ_APPROVAL_SUMMARY
+  }
+
+  return clampSummary(`Search the web for: ${query.trim()}`)
 }
 
 function payloadBytes(value: unknown): number {
@@ -683,6 +710,17 @@ export function classifyNativeTool(toolName: string): NativeToolClass {
   return NATIVE_WRITE
 }
 
+/**
+ * Whether the send offers any web search, grounding or URL context, the
+ * provider's own or one Besidka runs itself, so the route loads the user's
+ * mode for a search after a private read only when it can matter.
+ */
+export function sendsWebSearch(tools: ToolSet | undefined): boolean {
+  return Object.keys(tools ?? {}).some((toolName) => {
+    return classifyNativeTool(toolName).taint === 'web'
+  })
+}
+
 export function buildNativeApprovalEntry(toolName: string): SendToolEntry {
   const nativeClass = classifyNativeTool(toolName)
 
@@ -920,6 +958,7 @@ export function createSendToolApproval(input: {
   priorChatGrantRuns?: ReadonlyMap<string, number>
   priorAlwaysGrantRuns?: ReadonlyMap<string, number>
   isMemoryWriteLocked?: () => boolean
+  webSearchPrivateReadMode?: () => ToolPermissionMode
 }): SendToolApproval {
   const { state } = input
   const chatGrantRuns = new Map(input.priorChatGrantRuns ?? [])
@@ -995,6 +1034,7 @@ export function createSendToolApproval(input: {
       && approved.inputJson === toInputJson(call.input)
   }
   const pendingDecisions = new Map<string, PendingToolApprovalDecision>()
+  const privateReadSearchCalls = new Map<string, ClearedCall>()
   const grantedCalls = new Map<string, ToolGrantScope>()
   const denials = new Map<SendToolDenialKind, number>()
 
@@ -1151,6 +1191,18 @@ export function createSendToolApproval(input: {
       return 'not-applicable'
     }
 
+    const readSourcesBeforeStep = toolReadSourcesBeforeStepOf(
+      options.messages,
+    )
+
+    if (isOwnWebSearchEntry(entry) && readSourcesBeforeStep.size > 0) {
+      return decidePrivateReadWebSearch(
+        toolCall,
+        entry,
+        privateReadSearchMode(readSourcesBeforeStep),
+      )
+    }
+
     const decision = resolveToolApproval({
       descriptor: entry.descriptor,
       state: decisionState,
@@ -1227,6 +1279,74 @@ export function createSendToolApproval(input: {
       decision,
       summary: summarizeCall(entry, toolCall.input),
       preview: previewCall(entry, toolCall.input),
+    })
+
+    return { type: 'user-approval', reason: decision.status.reason }
+  }
+
+  /**
+   * The mode a web search after a private read runs under: the user's
+   * `web_search_after_private_read` setting, or Blocked once a Google tool
+   * read the user's Google data, whatever the setting, because Google data
+   * goes only to the recipients the data guard allows (docs/google.md,
+   * section 5.3).
+   */
+  function privateReadSearchMode(
+    readSources: ReadonlySet<string>,
+  ): ToolPermissionMode {
+    if (readSources.has(TOOL_APPROVAL_GOOGLE_READ_SOURCE)) {
+      return 'blocked'
+    }
+
+    return input.webSearchPrivateReadMode?.()
+      ?? WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE
+  }
+
+  /**
+   * Decides a web search Besidka runs itself after a private read of an
+   * earlier step by the user's `web_search_after_private_read` mode (policy
+   * rule 17): Allow clears it, Needs approval pauses it with its query on
+   * the card, Blocked refuses it with the sentence the model already knows.
+   */
+  function decidePrivateReadWebSearch(
+    toolCall: ToolApprovalCall,
+    entry: SendToolEntry,
+    mode: ToolPermissionMode,
+  ): ToolApprovalStatus {
+    const decision = resolvePrivateReadWebSearch(mode)
+
+    if (decision.status.type === 'denied') {
+      return denied(decision.status.reason === 'blocked'
+        ? 'web-search-private-read'
+        : policyDenialKind(decision.status.reason))
+    }
+
+    if (decision.status.type === 'not-applicable') {
+      privateReadSearchCalls.set(toolCall.toolCallId, {
+        toolName: toolCall.toolName,
+        inputJson: toInputJson(toolCall.input),
+      })
+      recordRun(entry)
+
+      return 'not-applicable'
+    }
+
+    const pauseCap = exceededPauseCap(
+      pendingDecisions.size,
+      toolCall.input,
+      state,
+    )
+
+    if (pauseCap) {
+      return denied(pauseCap)
+    }
+
+    pendingDecisions.set(toolCall.toolCallId, {
+      toolName: toolCall.toolName,
+      entry,
+      decision,
+      summary: summarizePrivateReadSearch(toolCall.input),
+      preview: null,
     })
 
     return { type: 'user-approval', reason: decision.status.reason }
@@ -1367,7 +1487,7 @@ export function createSendToolApproval(input: {
       const entry = entries.get(toolName)
 
       if (entry && isOwnWebSearch(entry, tool) && hasExecute(tool)) {
-        return [toolName, guardWebSearch(tool)]
+        return [toolName, guardWebSearch(toolName, tool)]
       }
 
       if (
@@ -1475,15 +1595,17 @@ export function createSendToolApproval(input: {
 
   /**
    * Refuses a web search Besidka runs itself (Brave, Exa or any other
-   * function tool that searches the web) once a tool call of the turn read
-   * a connector or the user's Besidka data, so the query cannot carry that
-   * data out. The send also leaves such a tool out of later steps; this is
-   * the line that holds where it cannot (Anthropic routes). A search the
-   * model issued in the same step as the read is allowed: its query was
-   * written before the read's result existed. Without the step's `messages`
-   * the live read sources decide.
+   * function tool that searches the web) once a tool call of an earlier
+   * step of the turn read a connector or the user's Besidka data, so the
+   * query cannot carry that data out, unless the user's
+   * `web_search_after_private_read` mode cleared it (Allow, policy rule 17)
+   * or the user approved this very call on its card (BES-630). The approval
+   * check decides first; this is the line that holds behind it. A search
+   * the model issued in the same step as the read is allowed: its query was
+   * written before the read's result existed. Without the step's
+   * `messages` the live read sources decide.
    */
-  function guardWebSearch(tool: {
+  function guardWebSearch(toolName: string, tool: {
     execute: (input: unknown, options?: SearchExecuteOptions) => unknown
   }): ToolSet[string] {
     const execute = tool.execute.bind(tool)
@@ -1491,7 +1613,16 @@ export function createSendToolApproval(input: {
     return {
       ...tool,
       execute: (input: unknown, options?: SearchExecuteOptions) => {
-        if (toolReadSourcesBeforeStepOf(options?.messages).size > 0) {
+        const readSources = toolReadSourcesBeforeStepOf(options?.messages)
+
+        if (
+          readSources.size > 0
+          && !isPrivateReadSearchCleared(privateReadSearchMode(readSources), {
+            toolCallId: options?.toolCallId,
+            toolName,
+            input,
+          })
+        ) {
           throw createError({
             message: WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
             status: 403,
@@ -1503,6 +1634,29 @@ export function createSendToolApproval(input: {
         return execute(input, options)
       },
     } as unknown as ToolSet[string]
+  }
+
+  function isPrivateReadSearchCleared(
+    mode: ToolPermissionMode,
+    call: ClearedCallCheck,
+  ): boolean {
+    if (mode === 'blocked') {
+      return false
+    }
+
+    if (mode === 'allow' || matchesApprovedCall(call)) {
+      return true
+    }
+
+    if (typeof call.toolCallId !== 'string') {
+      return false
+    }
+
+    const cleared = privateReadSearchCalls.get(call.toolCallId)
+
+    return Boolean(cleared)
+      && cleared?.toolName === call.toolName
+      && cleared.inputJson === toInputJson(call.input)
   }
 
   function wouldAsk(entry: SendToolEntry): boolean {
@@ -1522,7 +1676,9 @@ export function createSendToolApproval(input: {
       return wouldAsk(entry)
     }
 
-    return entry.taint === 'web' && state.toolReadSources.size > 0
+    return entry.taint === 'web'
+      && state.toolReadSources.size > 0
+      && privateReadSearchMode(state.toolReadSources) !== 'allow'
   }
 
   function listWithheldProviderTools(tools: ToolSet | undefined): string[] {
@@ -1534,7 +1690,10 @@ export function createSendToolApproval(input: {
       }
 
       if (isOwnWebSearch(entry, tool)) {
-        return state.toolReadSources.size > 0 ? [toolName] : []
+        return state.toolReadSources.size > 0
+          && privateReadSearchMode(state.toolReadSources) === 'blocked'
+          ? [toolName]
+          : []
       }
 
       if (!isProviderTool(tool) || !shouldWithhold(entry)) {
@@ -1545,11 +1704,21 @@ export function createSendToolApproval(input: {
     })
   }
 
+  /**
+   * Whether a call of this send could wait for the user: any tool that is
+   * not a native read, or a web search Besidka runs itself next to a native
+   * read of the user's data (policy rule 17).
+   */
   function canAsk(): boolean {
-    return [...entries.values()].some((entry) => {
+    const registered = [...entries.values()]
+
+    return registered.some((entry) => {
       return entry.descriptor.family !== 'native'
         || entry.descriptor.access !== 'read'
-    })
+    }) || (
+      registered.some(isOwnWebSearchEntry)
+      && registered.some(entry => Boolean(entry.readSource))
+    )
   }
 
   return {
