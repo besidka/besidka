@@ -48,6 +48,56 @@ export function pickSnapshotEntry({ fetchedEntry, previousEntry }) {
 }
 
 /**
+ * Remembers the first release date of an id whose models.dev entry moved to
+ * a newer checkpoint under the same id, so the model detail can show both
+ * "Added on" and "Updated on" with no hand-curated date.
+ *
+ * A newer date counts as a new checkpoint only when the name changed too
+ * (DeepSeek V4.1 Flash 1017 to 1214), or when the id already has a first
+ * date. A later date under the same name is a correction and is taken as
+ * is. A date that is not newer than the first one drops the first date.
+ * An entry that comes without a date keeps the remembered first date.
+ */
+export function withFirstReleaseDate({ entry, previousEntry }) {
+  if (
+    entry
+    && !entry.releaseDate
+    && previousEntry?.firstReleaseDate
+  ) {
+    return { ...entry, firstReleaseDate: previousEntry.firstReleaseDate }
+  }
+
+  if (!entry?.releaseDate || !previousEntry?.releaseDate) {
+    return entry
+  }
+
+  const firstReleaseDate = previousEntry.firstReleaseDate
+    ?? previousEntry.releaseDate
+  const isNewCheckpoint = previousEntry.firstReleaseDate !== undefined
+    || previousEntry.name !== entry.name
+
+  if (entry.releaseDate <= firstReleaseDate || !isNewCheckpoint) {
+    return entry
+  }
+
+  const result = {}
+
+  for (const [key, value] of Object.entries(entry)) {
+    if (key === 'firstReleaseDate') {
+      continue
+    }
+
+    result[key] = value
+
+    if (key === 'releaseDate') {
+      result.firstReleaseDate = firstReleaseDate
+    }
+  }
+
+  return result
+}
+
+/**
  * Markdown for the refresh PR. Returns an empty string when nothing is
  * missing, so the workflow can test the report file for content.
  */

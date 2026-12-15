@@ -130,6 +130,32 @@ OpenAI's native `input_file` path on later. The carried-files predicate
 (`docs/files.md`) read the same rules. A new modality (audio, video) belongs in
 this resolver, not in a one-off check.
 
+## Added on and Updated on (first release date memory)
+
+Some providers move a model id to a new checkpoint without a new id
+(`deepseek-flash` went from V4.1 Flash 1017 to 1214). models.dev then
+replaces the name, description and release date of that id, and the old
+date is lost. So that nobody has to check 100+ models by hand, the refresh
+remembers it:
+
+- `withFirstReleaseDate` in `scripts/models-snapshot.mjs` runs on every
+  freshly fetched entry. When the new release date is later than the
+  previous snapshot's and the name changed too, the entry keeps the earlier
+  date as `firstReleaseDate`. Once an id has one, later checkpoints keep it.
+- A later date under the same name is treated as a correction (for example
+  `gemini-2.5-flash-lite` 2025-06-17 to 2025-07-22) and taken as is, with no
+  first date. A date that is not later than the first one drops it. An
+  entry that comes back from models.dev without a date keeps the remembered
+  first date, so a one-off gap upstream does not erase it.
+- `providers/merge.ts` shows `curated.releaseDate ?? firstReleaseDate ??
+  releaseDate` as "Added on". When the snapshot `releaseDate` falls in a
+  later month, the model also gets `updatedOn`, shown as "Updated on" right
+  after "Added on" in the model detail. Months are compared because the
+  detail shows month and year only.
+- A curated `releaseDate` in `providers/*.ts` still wins, for an id whose
+  history predates this memory. `deepseek-flash` was seeded by hand with
+  `firstReleaseDate: 2026-09-10`, the V4.1 Flash launch (BES-625).
+
 ## Reasoning capability sync rule
 
 The models.dev `reasoning` boolean is never merged into the catalog: a

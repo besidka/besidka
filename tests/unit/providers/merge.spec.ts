@@ -218,6 +218,17 @@ describe('mergeModelMetadata', () => {
     expect(model.updatedOn).toBe('2026-12-14')
   })
 
+  it('shows a remembered first release date with the newest as update', () => {
+    const model = mergeModelMetadata(chatModel, {
+      ...snapshotEntry,
+      releaseDate: '2026-12-14',
+      firstReleaseDate: '2026-09-10',
+    })
+
+    expect(model.releaseDate).toBe('2026-09-10')
+    expect(model.updatedOn).toBe('2026-12-14')
+  })
+
   it('sets no update date unless the fetched month is newer', () => {
     const model = mergeModelMetadata(
       { ...chatModel, releaseDate: '2026-09-10' },
@@ -964,7 +975,9 @@ describe('merged catalog', () => {
         }
 
         expect(model.releaseDate).toBe(
-          curatedReleaseDates.get(model.id) ?? entry.releaseDate,
+          curatedReleaseDates.get(model.id)
+          ?? ('firstReleaseDate' in entry ? entry.firstReleaseDate : undefined)
+          ?? entry.releaseDate,
         )
         expect(model.releaseDate).toMatch(/^\d{4}-\d{2}(-\d{2})?$/)
       }
