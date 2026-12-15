@@ -1,3 +1,5 @@
+import { buildAssetsURL } from '#internal/nuxt/paths'
+
 export default defineNuxtPlugin({
   name: 'chunk-error-recovery',
   setup(nuxtApp) {
@@ -16,6 +18,31 @@ export default defineNuxtPlugin({
       } catch {
         return undefined
       }
+    }
+
+    async function refreshBrokenBuildAssets(): Promise<void> {
+      try {
+        const entries = performance.getEntriesByType(
+          'resource',
+        ) as PerformanceResourceTiming[]
+        const urls = findBrokenBuildAssets(
+          entries,
+          buildAssetsURL(''),
+          window.location.origin,
+        )
+
+        await refreshBuildAssets(urls)
+      } catch {
+        return
+      }
+    }
+
+    async function reloadWithFreshAssets(path: string): Promise<void> {
+      isReloading = true
+
+      await refreshBrokenBuildAssets()
+
+      reloadNuxtApp({ path, ttl: CHUNK_RELOAD_GUARD_MS })
     }
 
     function notifyOnce(title: string): void {
@@ -39,12 +66,12 @@ export default defineNuxtPlugin({
         storage: readSessionStorage(),
         path,
         reload: () => {
-          isReloading = true
-          reloadNuxtApp({ path, ttl: CHUNK_RELOAD_GUARD_MS })
+          reloadWithFreshAssets(path)
         },
       })
 
       if (outcome === 'blocked') {
+        refreshBrokenBuildAssets()
         notifyOnce('Besidka was updated. Reload the page to continue.')
 
         return

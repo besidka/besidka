@@ -8,6 +8,12 @@ import {
 } from '~/utils/chunk-load-error'
 
 const mocks = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  resourceEntries: [] as Array<{
+    name: string
+    decodedBodySize: number
+    responseStatus?: number
+  }>,
   draft: null as string | null,
   reloadNuxtApp: vi.fn(),
   useInfoMessage: vi.fn(),
@@ -48,6 +54,13 @@ function install() {
 
 describe('chunk-error-recovery plugin', () => {
   beforeEach(() => {
+    vi.stubGlobal('fetch', mocks.fetch)
+    mocks.fetch.mockReset()
+    mocks.fetch.mockResolvedValue(new Response('ok'))
+    mocks.resourceEntries = []
+    vi.spyOn(performance, 'getEntriesByType').mockImplementation(() => {
+      return mocks.resourceEntries as unknown as PerformanceEntryList
+    })
     mocks.draft = null
     mocks.reloadNuxtApp.mockReset()
     mocks.useInfoMessage.mockReset()
@@ -57,14 +70,19 @@ describe('chunk-error-recovery plugin', () => {
 
   afterEach(() => {
     window.sessionStorage.clear()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
-  it('reloads once for a stale chunk and shows no error toast', () => {
+  it('reloads once for a stale chunk and shows no error toast', async () => {
     const { emitChunkError, recover } = install()
 
     emitChunkError()
     recover()
 
+    await vi.waitFor(() => {
+      expect(mocks.reloadNuxtApp).toHaveBeenCalledTimes(1)
+    })
     expect(mocks.reloadNuxtApp).toHaveBeenCalledTimes(1)
     expect(mocks.reloadNuxtApp).toHaveBeenCalledWith({
       path: window.location.pathname + window.location.search,
@@ -108,7 +126,84 @@ describe('chunk-error-recovery plugin', () => {
     isStreaming.value = false
     await nextTick()
 
-    expect(mocks.reloadNuxtApp).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => {
+      expect(mocks.reloadNuxtApp).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('fetches a cached broken chunk past the cache before reloading', async () => {
+    const origin = window.location.origin
+
+    mocks.resourceEntries = [
+      { name: `${origin}/_nuxt/broken.js`, decodedBodySize: 0 },
+      { name: `${origin}/_nuxt/fine.js`, decodedBodySize: 2048 },
+    ]
+
+    let releaseFetch: () => void = () => {}
+
+    mocks.fetch.mockImplementation(() => {
+      return new Promise<Response>((resolve) => {
+        releaseFetch = () => resolve(new Response('ok'))
+      })
+    })
+
+    const { emitChunkError } = install()
+
+    emitChunkError()
+    await nextTick()
+
+    expect(mocks.fetch).toHaveBeenCalledTimes(1)
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      `${origin}/_nuxt/broken.js`,
+      expect.objectContaining({ cache: 'reload' }),
+    )
+    expect(mocks.reloadNuxtApp).not.toHaveBeenCalled()
+
+    releaseFetch()
+
+    await vi.waitFor(() => {
+      expect(mocks.reloadNuxtApp).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('still reloads when refreshing a broken chunk fails', async () => {
+    mocks.resourceEntries = [{
+      name: `${window.location.origin}/_nuxt/broken.js`,
+      decodedBodySize: 0,
+    }]
+    mocks.fetch.mockRejectedValue(new TypeError('Load failed'))
+
+    const { emitChunkError } = install()
+
+    emitChunkError()
+
+    await vi.waitFor(() => {
+      expect(mocks.reloadNuxtApp).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('refreshes a broken chunk so a manual reload works', async () => {
+    window.sessionStorage.setItem(NUXT_RELOAD_STORAGE_KEY, JSON.stringify({
+      path: window.location.pathname + window.location.search,
+      expires: Date.now() + CHUNK_RELOAD_GUARD_MS,
+    }))
+    mocks.resourceEntries = [{
+      name: `${window.location.origin}/_nuxt/broken.js`,
+      decodedBodySize: 0,
+      responseStatus: 404,
+    }]
+
+    const { emitChunkError } = install()
+
+    emitChunkError()
+
+    await vi.waitFor(() => {
+      expect(mocks.fetch).toHaveBeenCalledTimes(1)
+    })
+    expect(mocks.reloadNuxtApp).not.toHaveBeenCalled()
+    expect(mocks.useInfoMessage).toHaveBeenCalledWith(
+      'Besidka was updated. Reload the page to continue.',
+    )
   })
 
   it('ignores a failed async data fetch reported as a chunk error', () => {

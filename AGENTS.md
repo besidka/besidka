@@ -415,6 +415,13 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   generated pixels), modality-gated earlier user files, the newest-message
   file gap (PDFs to Grok/Kimi throw, DeepSeek drops silently), the missing
   omitted-context indicator, suspected edge cases, and the three child PRs
+- `docs/chunk-load-recovery.md` - Lazy chunk load recovery and the
+  BES-624 incident: Workers Static Assets apply `_headers` to a miss, so a
+  missing `/_nuxt/` file was a `404` cached for a year and a chunk that
+  missed during a deploy failed on every launch; the wrapped Workers entry
+  that answers such errors `no-store`, the client heal that refetches broken
+  assets with `cache: 'reload'`, toasts below the legal banner, and the check
+  after a change
 - `docs/pwa-safari-dock-app-launch.md` - Two macOS Safari Dock app launch
   bugs: WebKit not applying SW-`respondWith` stylesheet responses on a Web
   App process's first document load (fixed, push-only service worker), and

@@ -1001,6 +1001,21 @@ export default defineNuxtConfig({
         content.updatedAt = updatedAt
       }
     },
+    // Wraps the Workers entry so a failed static asset is never cached
+    // (BES-624, see server/utils/http/asset-error-cache-control.ts).
+    'nitro:init': (nitro) => {
+      if (
+        nitro.options.dev
+        || !/[/\\]cloudflare-module(?:\.mjs)?$/.test(nitro.options.entry)
+      ) {
+        return
+      }
+
+      nitro.options.alias['#nitro-preset-entry'] = nitro.options.entry
+      nitro.options.entry = fileURLToPath(
+        new URL('./server/entry/cloudflare-module.ts', import.meta.url),
+      )
+    },
     'nitro:build:before': (nitro) => {
       nitro.hooks.hook('prerender:routes', (routes) => {
         routes.clear()
