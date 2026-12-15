@@ -16,7 +16,7 @@
         id="legal-transfer-consent-title"
         class="text-lg font-bold"
       >
-        Your messages will leave the EU
+        {{ title }}
       </h2>
       <div
         id="legal-transfer-consent-description"
@@ -35,6 +35,20 @@
           your memory may be accessed by authorities there under local law,
           and you may not be able to enforce your EU data-protection rights
           against those providers.
+        </p>
+        <p
+          v-else-if="isVoice"
+          data-testid="legal-transfer-consent-voice-text"
+        >
+          {{ provider.label }} processes data in {{ provider.country }}. The
+          European Commission has not found that {{ provider.country }}
+          protects personal data to EU standards, and Besidka has no contract
+          with {{ provider.label }} that adds safeguards. Your voice
+          recordings sent to {{ provider.label }}, and the text made from
+          them, may be accessed by authorities there under local law, and you
+          may not be able to enforce your EU data-protection rights against
+          {{ provider.label }}. This consent is only for voice input. It does
+          not cover your chats.
         </p>
         <p v-else>
           {{ provider.label }} processes data in {{ provider.country }}. The
@@ -68,6 +82,11 @@
           messages, files, chat excerpts and memory through router and preset
           models to providers in any country, including China and Singapore,
           knowing these risks.
+        </span>
+        <span v-else-if="isVoice">
+          <strong>I explicitly consent</strong> to Besidka sending my voice
+          recordings for dictation to {{ provider.label }} in
+          {{ provider.country }}, knowing these risks.
         </span>
         <span v-else>
           <strong>I explicitly consent</strong> to Besidka sending my
@@ -125,6 +144,16 @@ const isRouter = computed<boolean>(() => {
   return provider.value?.route === 'router'
 })
 
+const isVoice = computed<boolean>(() => {
+  return transferRequest.value?.context === 'voice'
+})
+
+const title = computed<string>(() => {
+  return isVoice.value
+    ? 'Your recordings will leave the EU'
+    : 'Your messages will leave the EU'
+})
+
 const continueLabel = computed<string>(() => {
   return transferRequest.value?.context === 'key' ? 'Add key' : 'Continue'
 })
@@ -135,6 +164,11 @@ const refusalText = computed<string>(() => {
   if (isRouter.value) {
     return 'If you cancel, router and preset models can\'t be used to send '
       + 'messages. You can pick a specific model instead.'
+  }
+
+  if (isVoice.value) {
+    return `If you cancel, nothing is recorded and ${label} can't be used `
+      + 'for voice input. You can pick a voice model from another provider.'
   }
 
   if (transferRequest.value?.context === 'key') {
@@ -166,7 +200,10 @@ async function accept() {
     return
   }
 
-  if (!await giveTransferConsent(providerId)) {
+  if (!await giveTransferConsent(
+    providerId,
+    isVoice.value ? 'voice' : 'chat',
+  )) {
     return
   }
 

@@ -2,8 +2,10 @@
 
 Voice input turns speech into text in the chat composer (BES-23). It is
 dictation, not a voice chat: nothing reaches the chat model until the user
-presses Send. Speech-to-text runs on the user's own OpenAI or Google key,
-directly at that provider, never through a gateway. The browser Web Speech API
+presses Send. Speech-to-text runs on the user's own key of OpenAI, Google,
+xAI, DeepSeek or Qwen, directly at that provider, or, only for a voice model
+the user picked under it, through the user's own Vercel AI Gateway,
+OpenRouter or Cloudflare AI Gateway account (BES-608). The browser Web Speech API
 is not used, because Chrome sends its audio to Google with no key and no
 choice.
 
@@ -15,30 +17,41 @@ notice). Users turn it off in Labs.
 
 | Area | Files |
 |---|---|
-| Catalog | `transcriptionModels` in `providers/openai.ts` and `providers/google.ts`, merged by `providers/merge.ts`; types in `shared/types/voice-input.d.ts` |
+| Catalog | `transcriptionModels` in `providers/openai.ts`, `google.ts`, `xai.ts`, `deepseek.ts` and `qwen.ts`, merged by `providers/merge.ts`; the curated gateway catalog in `shared/utils/voice-input-gateway-models.ts`; price helpers in `shared/utils/voice-input-price.ts`; types in `shared/types/voice-input.d.ts` |
 | Shared rules | `shared/utils/voice-input.ts`: limits, zod schemas, `resolveVoiceInputModel`, the cost formula, `normalizeMessageVoiceInput`, `addVoiceInputUsage` |
 | Route | `server/api/v1/voice-input/transcriptions/index.post.ts` |
-| Server helpers | `server/utils/voice-input/wav.ts` (WAV check), `transcribe.ts` (AI SDK adapters), `settings.ts`, `language-stats.ts` |
+| Server helpers | `server/utils/voice-input/wav.ts` (WAV check), `transcribe.ts` (route dispatch and AI SDK adapters), `gateway-transcribe.ts` (OpenRouter and Cloudflare REST), `direct-transcribe.ts` (DeepSeek and Qwen REST), `settings.ts`, `language-stats.ts` |
 | Capture | `app/utils/voice-input/capture.ts`, `capture-worklet.js`, `vad.ts`, `wav.ts`, `upload-queue.ts`, `languages.ts` |
 | Composer | `app/composables/voice-input.ts`, `app/composables/composer-voice-input.ts`, `app/components/ChatInput/VoiceInput/*`, `app/components/ChatInput.client.vue` |
-| Picker and settings | `app/composables/voice-input-keys.ts`, `ChatInput/ModelsTrigger/VoiceModelList.vue`, the Voice chip in `GatewayRail.vue` and the voice banner in `Panel.vue`, `Settings/VoiceInput.vue` (Quick settings and Preferences) |
+| Picker and settings | `app/composables/voice-input-keys.ts`, `ChatInput/ModelsTrigger/VoiceModelList.vue`, the Voice chip in `GatewayRail.vue` and the voice filter and banner in `Panel.vue` (a filter over the provider and gateway views, BES-609), `Settings/VoiceInput.vue` (Quick settings and Preferences) |
 | Cost | `messages.voice_input`, `server/utils/chats/context/load-chat-context.ts`, `server/utils/usage/chat-cost.ts`, `Chat/ContextPanel.vue`, `Chat/ContextMenu.client.vue` |
+
+models.dev lists no speech-to-text models, so both catalogs are curated by
+hand. Rule (BES-611): when a gateway lists a model of a direct provider and
+that provider's own API serves it on the user's key, the direct catalog has
+it too. Gemini 3.5 Transcribe was on Vercel and OpenRouter but missing from
+Google direct until 2026-12-14. Chirp 3 stays gateway-only: it is Google
+Cloud Speech-to-Text, which a Gemini API key cannot call.
 
 ## Who sees it
 
-Voice input appears only for a user with a direct OpenAI or Google key
-(BES-607). `useVoiceInputKeys()` (`app/composables/voice-input-keys.ts`)
-counts the keyed voice providers and fails closed: until the key summary
-loads, no provider counts.
+Voice input appears only for a user with a key that has voice models: a
+direct OpenAI, Google, xAI, DeepSeek or Qwen key, or a gateway key (BES-607,
+BES-608). `useVoiceInputKeys()` (`app/composables/voice-input-keys.ts`)
+counts the keyed routes and fails closed: until the key summary loads, no
+route counts.
 
-- No OpenAI and no Google key: no mic, no mini mic, no hold Space, no Voice
+- No such key: no mic, no mini mic, no hold Space, no Voice
   chip in the model picker and no Voice input section in Quick settings.
   Send stays as it was. Preferences keeps the card, with the model select
   disabled and a link to API Keys.
-- One key: "Automatic" is hidden, because there is nothing to choose. That
-  provider's model shows as chosen, and dictation uses it even when the saved
-  model belongs to the other provider.
-- Two keys: "Automatic" is offered (OpenAI first, then Google).
+- One direct key: "Automatic" is hidden, because there is nothing to
+  choose. That provider's model shows as chosen, and dictation uses it even
+  when the saved model belongs to another provider.
+- Two or more direct keys: "Automatic" is offered (OpenAI, Google, xAI,
+  DeepSeek, Qwen, in that order).
+- Gateway keys only: the mic shows, and the first tap asks to choose a voice
+  model under the gateway.
 - A model whose provider has no key cannot be chosen: its picker row is
   disabled with "Key required", and its Preferences option is disabled with
   "(key required)".
@@ -112,6 +125,67 @@ iOS: `navigator.audioSession.type` is set to `play-and-record` while
 recording and back to `auto` after. In-app browsers on iOS (Instagram,
 Telegram and similar) get a notice to open the page in Safari instead.
 
+## Routes and models (BES-608)
+
+A voice model lives on a route: a direct provider (`openai`, `google`,
+`xai`, `deepseek`, `qwen`) or a gateway (`vercel`, `openrouter`,
+`cloudflare`). The saved id is the model id for a direct model and
+`<gateway>:<gateway model id>` for a gateway model. A message stores
+`{ model, provider: route }`, and `normalizeMessageVoiceInput` looks the pair
+up, so the same model id on two routes never mixes.
+
+- **Automatic** walks only direct keys: OpenAI, Google, xAI, DeepSeek, Qwen.
+  It never picks a gateway (project rule 9). A gateway model is used only
+  when the user saved it and the gateway key exists; otherwise Automatic
+  takes over. A user with only a gateway key and no saved model sees the
+  "Choose a model" notice.
+- **Gateway catalogs are curated**, not fetched: no catalog states languages,
+  and OpenRouter's price units vary. Stream-only models, models a gateway has
+  scheduled to shut down, `:free`/`:batch` variants and $0 listings are left
+  out (`tests/unit/providers/transcription-models.spec.ts` guards it).
+- **Adapters.** OpenAI, Google, xAI and Vercel use the AI SDK
+  (`doGenerate()`). OpenRouter is JSON `POST /api/v1/audio/transcriptions`
+  with base64 WAV and an ISO 639-1 `language`; its `usage.cost` is only
+  logged as `providerCost`, the stored cost always comes from the catalog.
+  Cloudflare runs on the user's own account id and Workers AI token over
+  REST, never Besidka's `AI` binding: `@cf/openai/whisper` and
+  `@cf/deepgram/nova-3` take raw WAV on `/ai/run/<model>`,
+  `@cf/openai/whisper-large-v3-turbo` takes JSON base64, and partner models
+  (`xai/`, `elevenlabs/`, `assemblyai/`) take the `/ai/run` envelope
+  `{ model, input }` with `cf-aig-gateway-id` and
+  `cf-aig-collect-log-payload: false`. A gateway header on the path form
+  answers error 7000, so `@cf` models send none. Error code 2044 means the
+  gateway needs the provider's key stored in it. DeepSeek is multipart
+  `file` on `/v1/tools/asr` with no model or language. Qwen is
+  `qwen3-asr-flash` on the Singapore compatible-mode chat endpoint, the WAV
+  as a data URI and the hint in `asr_options.language`.
+- **Language icon** in the picker: no icon for one language, yellow for 2 to
+  14, green for 15 or more (owner, 2026-12-14), gray for a model whose
+  provider publishes no list (`VOICE_INPUT_LANGUAGE_TIER_MIN`).
+
+## Voice transfer consent (DeepSeek and Qwen)
+
+Owner decision D1 of 2026-12-14: recordings to DeepSeek (China) and Qwen
+(Singapore) need their own Art. 49(1)(a) consent, apart from the chat
+transfer consent. It covers a Qwen model through a gateway too
+(`qwen/` on OpenRouter), by the chat mapping
+(`getVoiceInputTransferProviderId` over `resolveTransferConsentProviderId`).
+
+- Stored in `user_settings.provider_transfer_consents` under
+  `voice_<provider>` (underscore, a JSON path segment), written with the same
+  atomic `json_set`. No migration.
+- `POST /api/v1/profiles/consent/transfers` and `/withdraw` take
+  `purpose: 'chat' | 'voice'` (default `chat`).
+- The transcription route checks it after resolving the model and before
+  reading the key, and refuses with 403 `TRANSFER_CONSENT_REQUIRED`,
+  `data.purpose: 'voice'`. The client opens the voice wording of
+  `TransferConsentModal` before the first recording, and again on such a
+  403. A given consent also saves the first-use acknowledgement; recording
+  starts on the next tap, because the microphone needs a fresh gesture.
+- Privacy & consent lists a voice consent in its own row with Withdraw.
+  Deleting the DeepSeek, Qwen or Moonshot AI key withdraws both consents
+  (`withdrawAllProviderTransferConsents`).
+
 ## The route
 
 `POST /api/v1/voice-input/transcriptions`, multipart: `audio` (the WAV) and
@@ -120,8 +194,8 @@ the text already dictated in this recording, cut to its last characters).
 
 Order of checks: session, flag, rate limit, the chat consent gate (403
 `LEGAL_CONSENT_REQUIRED`), size, form and meta, the WAV header and length,
-the user's voice settings, the key (422 when no direct OpenAI or Google key
-fits), then the provider. Provider errors map to 502, timeouts to 504.
+the user's voice settings, the model and its key (422 when nothing fits),
+the voice transfer consent for DeepSeek and Qwen (403), then the provider. Provider errors map to 502, timeouts to 504.
 
 The response is the text and a usage record. The cost is computed on the
 server from the WAV length and the catalog price, never from the client.
@@ -174,7 +248,8 @@ missing from its total.
 `user_settings.voice_input` (JSON): `model` (null is Automatic: OpenAI
 first, then Google), `language` (null is auto-detect), `holdSpace` (null is
 on) and `noticeAckProviders`, the providers whose first-use notice the user
-confirmed. The same settings show in the picker's Voice mode, Quick settings
+confirmed. The same settings show in the picker's Voice filter (see
+`docs/chats/model-picker.md`, "Voice filter"), Quick settings
 and Preferences, and over MCP in `get_settings` and `update_settings`
 (MCP 5.10.0; the acknowledgements are not writable over MCP).
 
@@ -201,7 +276,8 @@ until a voice-specific transfer step exists.
   `get_usage_stats`.
 - Dictation cost when deep research starts inside an existing chat: the
   usage stays pending and rides on the next normal send.
-- More providers (xAI, Qwen and others) and a gateway path.
+- Fun-ASR and the Qwen audio 3.x models (DashScope native endpoint), and
+  streaming speech-to-text.
 
 ## Known limits (accepted for v1)
 

@@ -16,7 +16,11 @@ export type VoiceInputPrice
   }
 
 export interface VoiceInputLanguages {
-  coverage: 'broad' | 'listed'
+  /**
+   * `broad`: many languages, `count` when the provider states one. `listed`:
+   * exactly `codes`. `unknown`: the provider publishes no language list.
+   */
+  coverage: 'broad' | 'listed' | 'unknown'
   count?: number
   codes?: string[]
   autoDetect: boolean
@@ -50,7 +54,9 @@ export interface VoiceInputSettings {
 }
 
 export interface MessageVoiceInput {
+  /** The model id on its route (a gateway model id for a gateway route). */
   model: string
+  /** The route: a direct provider id, or a gateway id. */
   provider: string
   seconds: number
   requests: number

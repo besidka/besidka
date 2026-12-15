@@ -116,8 +116,8 @@ export async function getMcpSettings(db: DbClient, userId: number) {
       holdSpace: voiceInput.holdSpace,
       models: listTranscriptionModels(providers).map((entry) => {
         return {
-          id: entry.model.id,
-          provider: entry.provider,
+          id: entry.id,
+          provider: entry.route,
           name: entry.model.name,
           status: entry.model.status ?? 'active',
         }

@@ -202,12 +202,15 @@ function showTooltip(element: TooltipElement) {
   const isStartAligned = repeatsText
     || element.dataset.tooltipAlign === 'start'
   const tone = resolveTone(element)
+  const isSoft = element.dataset.tooltipSoft !== undefined
 
   activeElement = element
   host.classList.remove('tooltip-open')
   host.classList.remove(...TONES.map(candidate => `tooltip-${candidate}`))
+  host.classList.toggle('tooltip-soft', isSoft)
+  host.style.color = isSoft && tone ? `var(--color-${tone})` : ''
 
-  if (tone) {
+  if (tone && !isSoft) {
     host.classList.add(`tooltip-${tone}`)
   }
 
@@ -322,7 +325,9 @@ function syncAttributes(
  * focus, never on touch, like the CSS-only daisyUI tooltips.
  *
  * The bubble takes the color of a daisyUI button it sits on (`btn-error`
- * gives `tooltip-error`, like `UiButton`), or `data-tooltip-tone`. A hint
+ * gives `tooltip-error`, like `UiButton`), or `data-tooltip-tone`. With
+ * `data-tooltip-soft` it is the soft variant of that tone, like a
+ * `badge-soft` badge (no tone gives a soft neutral bubble). A hint
  * that repeats the element's visible text shows only while that text is
  * cut off, aligned to the start of the text. The `.start` modifier aligns
  * any other hint to the start of its element.

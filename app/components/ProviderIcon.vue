@@ -70,6 +70,7 @@ const providerIconNames: Record<string, string> = {
  */
 const gatewayProviderPrefixIconOverrides: Record<string, string> = {
   ...cloudflareVendorIconOverrides,
+  'spacexai': 'xai',
   'x-ai': 'xai',
   'z-ai': 'zhipu',
   '~anthropic': 'anthropic',

@@ -48,7 +48,7 @@ describe('useVoiceInputKeys', () => {
 
     expect(keys.isKeysLoaded.value).toBe(false)
     expect(keys.hasVoiceKey.value).toBe(false)
-    expect(keys.isProviderKeyed('openai')).toBe(false)
+    expect(keys.isRouteKeyed('openai')).toBe(false)
   })
 
   it('ignores keys that cannot transcribe', async () => {
@@ -82,5 +82,34 @@ describe('useVoiceInputKeys', () => {
     savedModel.value = 'gemini-transcribe-1'
 
     expect(keys.selectedModelId.value).toBe('gemini-transcribe-1')
+  })
+
+  it('never picks a gateway for Automatic', async () => {
+    keyProviders.value = ['openrouter']
+
+    const keys = await mountKeys()
+
+    expect(keys.hasVoiceKey.value).toBe(true)
+    expect(keys.hasDirectVoiceKey.value).toBe(false)
+    expect(keys.selectedModelId.value).toBeNull()
+  })
+
+  it('uses a saved gateway model when its key exists', async () => {
+    keyProviders.value = ['openai', 'openrouter']
+    savedModel.value = 'openrouter:openai/whisper-large-v3-turbo'
+
+    const keys = await mountKeys()
+
+    expect(keys.isRouteKeyed('openrouter')).toBe(true)
+    expect(keys.selectedModelId.value)
+      .toBe('openrouter:openai/whisper-large-v3-turbo')
+  })
+
+  it('picks xAI when it is the only direct key', async () => {
+    keyProviders.value = ['xai']
+
+    const keys = await mountKeys()
+
+    expect(keys.selectedModelId.value).toBe('grok-voice-transcribe-2.0')
   })
 })

@@ -147,4 +147,27 @@ export default {
       },
     },
   ],
+  transcriptionModels: [
+    {
+      id: 'grok-voice-transcribe-2.0',
+      name: 'Grok Voice Transcribe 2.0',
+      default: true,
+      description: 'xAI speech-to-text for dictation. Detects the language '
+        + 'by itself and adds punctuation.',
+      price: {
+        unit: 'minute',
+        perMinute: 0.001667,
+        display: '$0.0017 / minute',
+      },
+      languages: {
+        coverage: 'broad',
+        count: 38,
+        autoDetect: true,
+        hint: 'single',
+      },
+      returnsLanguage: true,
+      priceSource: 'https://docs.grok.com/developers/model-capabilities/audio/speech-to-text',
+      priceCheckedAt: '2026-12-14',
+    },
+  ],
 } satisfies CuratedProvider

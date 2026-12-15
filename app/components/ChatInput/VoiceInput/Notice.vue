@@ -56,6 +56,14 @@
           Add a key
         </NuxtLink>
         <NuxtLink
+          v-if="notice.kind === 'choose-model'"
+          to="/profile/preferences#voice-input"
+          class="btn btn-xs btn-primary min-h-8 hitslop"
+          data-testid="voice-input-notice-choose-model"
+        >
+          Choose a model
+        </NuxtLink>
+        <NuxtLink
           v-if="notice.kind === 'key-problem'"
           :to="`/profile/keys?provider=${notice.provider}`"
           class="btn btn-xs btn-primary min-h-8 hitslop"
@@ -82,6 +90,7 @@ import type {
   VoiceInputStopReason,
 } from '~/composables/voice-input'
 import { isIosInstalledApp } from '~/composables/ios-in-app-browser'
+import { isVoiceInputGatewayRoute } from '#shared/utils/voice-input'
 
 const props = defineProps<{
   notice: VoiceInputNotice
@@ -115,6 +124,8 @@ const iconName = computed<string>(() => {
     case 'no-key':
     case 'key-problem':
       return 'lucide:key-round'
+    case 'choose-model':
+      return 'lucide:audio-lines'
     default:
       return 'lucide:mic'
   }
@@ -125,8 +136,12 @@ const text = computed<string>(() => {
 
   switch (notice.kind) {
     case 'first-use':
-      return `Your recording goes to ${notice.providerName} with your own `
-        + 'key to be turned into text. Besidka does not keep it.'
+      return isVoiceInputGatewayRoute(notice.provider)
+        ? `Your recording goes to ${notice.providerName} and the provider `
+        + 'behind the model, on your own account, to be turned into text. '
+        + 'Besidka does not keep it.'
+        : `Your recording goes to ${notice.providerName} with your own `
+          + 'key to be turned into text. Besidka does not keep it.'
     case 'denied':
       return isIosInstalledApp()
         ? 'Microphone access is blocked. Tap the mic again: iOS asks each '
@@ -149,7 +164,9 @@ const text = computed<string>(() => {
     case 'interrupted':
       return INTERRUPTED_TEXT[notice.reason]
     case 'no-key':
-      return 'Voice input needs an OpenAI or Google key.'
+      return 'Voice input needs an OpenAI, Google, xAI, DeepSeek or Qwen key.'
+    case 'choose-model':
+      return 'Choose a voice model under your gateway first.'
     case 'in-app-browser':
       return 'Open this page in Safari to dictate.'
     default:

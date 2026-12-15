@@ -3,6 +3,7 @@ import type {
   ProviderTransferConsentState,
   TransferConsentProviderId,
 } from '#shared/types/legal-consent.d'
+import type { TransferConsentPurpose } from '#shared/utils/legal-consent'
 import {
   LEGAL_CONSENT_ERROR_CODE,
   TRANSFER_CONSENT_ERROR_CODE,
@@ -10,7 +11,7 @@ import {
 } from '#shared/utils/legal-consent'
 import { parseError } from 'evlog'
 
-export type TransferConsentContext = 'key' | 'send'
+export type TransferConsentContext = 'key' | 'send' | 'voice'
 
 export interface TransferConsentRequest {
   providerId: TransferConsentProviderId
@@ -22,12 +23,17 @@ const LEGAL_CONSENT_STALE_AFTER_MS = 60_000
 interface ConsentRefusal {
   code: string | undefined
   provider: string | undefined
+  purpose?: TransferConsentPurpose
+}
+
+function readPurpose(value: unknown): TransferConsentPurpose | undefined {
+  return value === 'voice' || value === 'chat' ? value : undefined
 }
 
 function readRefusalBody(body: unknown): ConsentRefusal {
   const record = (body ?? {}) as {
     code?: unknown
-    data?: { code?: unknown, provider?: unknown }
+    data?: { code?: unknown, provider?: unknown, purpose?: unknown }
   }
   const code = record.code ?? record.data?.code
   const provider = record.data?.provider
@@ -35,6 +41,7 @@ function readRefusalBody(body: unknown): ConsentRefusal {
   return {
     code: typeof code === 'string' ? code : undefined,
     provider: typeof provider === 'string' ? provider : undefined,
+    purpose: readPurpose(record.data?.purpose),
   }
 }
 
@@ -51,6 +58,7 @@ export function readConsentRefusal(exception: unknown): ConsentRefusal {
       provider: typeof parsedException.data?.provider === 'string'
         ? parsedException.data.provider
         : undefined,
+      purpose: readPurpose(parsedException.data?.purpose),
     }
   }
 
@@ -190,6 +198,26 @@ export function useLegalConsent() {
     return findTransfer(providerId)?.isGranted === true
   }
 
+  /**
+   * Whether recordings may go to `providerId` (BES-608): `true` for a
+   * provider that needs no transfer consent. For DeepSeek and Qwen it fails
+   * closed while the consent state is not loaded, so nothing is recorded
+   * before the dialog; callers load the state first.
+   */
+  function isVoiceTransferGranted(
+    providerId: string | null | undefined,
+  ): boolean {
+    if (!isTransferConsentProviderId(providerId)) {
+      return true
+    }
+
+    if (!state.value) {
+      return false
+    }
+
+    return findTransfer(providerId)?.isVoiceGranted === true
+  }
+
   function showConsentModal() {
     consentResolver?.(false)
     consentResolver = null
@@ -256,7 +284,10 @@ export function useLegalConsent() {
     }
 
     await load({ force: true })
-    showTransferModal({ providerId, context: 'send' })
+    showTransferModal({
+      providerId,
+      context: refusal.purpose === 'voice' ? 'voice' : 'send',
+    })
 
     return true
   }
@@ -364,12 +395,14 @@ export function useLegalConsent() {
 
   async function giveTransferConsent(
     providerId: TransferConsentProviderId,
+    purpose: TransferConsentPurpose = 'chat',
   ): Promise<boolean> {
     return await runSave(() => {
       return $fetch('/api/v1/profiles/consent/transfers', {
         method: 'POST',
         body: {
           provider: providerId,
+          purpose,
           transferConsent: true,
         },
       })
@@ -378,12 +411,14 @@ export function useLegalConsent() {
 
   async function withdrawTransferConsent(
     providerId: TransferConsentProviderId,
+    purpose: TransferConsentPurpose = 'chat',
   ): Promise<boolean> {
     return await runSave(() => {
       return $fetch('/api/v1/profiles/consent/transfers/withdraw', {
         method: 'POST',
         body: {
           provider: providerId,
+          purpose,
         },
       })
     })
@@ -400,6 +435,8 @@ export function useLegalConsent() {
     bindUser,
     findTransfer,
     isTransferGranted,
+    isVoiceTransferGranted,
+    openTransferModal,
     openConsentModal,
     handleConsentError,
     resolveConsentModal,

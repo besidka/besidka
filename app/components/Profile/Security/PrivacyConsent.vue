@@ -103,52 +103,90 @@
           class="grid gap-2"
           data-testid="privacy-consent-transfers"
         >
-          <li
+          <template
             v-for="transfer in state.transfers"
             :key="transfer.providerId"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-box border border-base-content/10 px-4 py-3"
-            :data-testid="`privacy-consent-transfer-${transfer.providerId}`"
           >
-            <div class="text-sm">
-              <p class="font-medium">
-                {{ transfer.label }} in {{ transfer.country }}
-              </p>
-              <p class="text-base-content/70">
-                <template v-if="transfer.isGranted && transfer.consentedAt">
-                  You consented on
-                  <UiLocalDate :value="transfer.consentedAt" />.
-                </template>
-                <template v-else-if="transfer.withdrawnAt">
-                  Withdrawn on <UiLocalDate :value="transfer.withdrawnAt" />.
-                  Asked again before your next message to
-                  {{ transfer.label }}.
-                </template>
-                <template v-else-if="transfer.route === 'direct'">
-                  Not given. Asked when you add a {{ transfer.label }} key.
-                </template>
-                <template v-else-if="transfer.route === 'router'">
-                  Not given. Asked before your first message to a router or
-                  preset model through a gateway.
-                </template>
-                <template v-else>
-                  Not given. Asked before your first message to
-                  {{ transfer.label }} models through a gateway.
-                </template>
-              </p>
-            </div>
-            <UiButton
-              v-if="transfer.isGranted"
-              mode="error"
-              size="xs"
-              ghost
-              normal-case
-              class="hitslop min-w-24"
-              text="Withdraw"
-              :disabled="isSaving"
-              :data-testid="withdrawTestId(transfer.providerId)"
-              @click="withdrawTransfer(transfer.providerId, transfer.label)"
-            />
-          </li>
+            <li
+              class="flex flex-wrap items-center justify-between gap-2 rounded-box border border-base-content/10 px-4 py-3"
+              :data-testid="`privacy-consent-transfer-${transfer.providerId}`"
+            >
+              <div class="text-sm">
+                <p class="font-medium">
+                  {{ transfer.label }} in {{ transfer.country }}
+                </p>
+                <p class="text-base-content/70">
+                  <template v-if="transfer.isGranted && transfer.consentedAt">
+                    You consented on
+                    <UiLocalDate :value="transfer.consentedAt" />.
+                  </template>
+                  <template v-else-if="transfer.withdrawnAt">
+                    Withdrawn on <UiLocalDate :value="transfer.withdrawnAt" />.
+                    Asked again before your next message to
+                    {{ transfer.label }}.
+                  </template>
+                  <template v-else-if="transfer.route === 'direct'">
+                    Not given. Asked when you add a {{ transfer.label }} key.
+                  </template>
+                  <template v-else-if="transfer.route === 'router'">
+                    Not given. Asked before your first message to a router or
+                    preset model through a gateway.
+                  </template>
+                  <template v-else>
+                    Not given. Asked before your first message to
+                    {{ transfer.label }} models through a gateway.
+                  </template>
+                </p>
+              </div>
+              <UiButton
+                v-if="transfer.isGranted"
+                mode="error"
+                size="xs"
+                ghost
+                normal-case
+                class="hitslop min-w-24"
+                text="Withdraw"
+                :disabled="isSaving"
+                :data-testid="withdrawTestId(transfer.providerId)"
+                @click="withdrawTransfer(transfer.providerId, transfer.label)"
+              />
+            </li>
+            <li
+              v-if="transfer.voiceConsentedAt"
+              class="flex flex-wrap items-center justify-between gap-2 rounded-box border border-base-content/10 px-4 py-3"
+              :data-testid="voiceTestId(transfer.providerId)"
+            >
+              <div class="text-sm">
+                <p class="font-medium">
+                  {{ transfer.label }} in {{ transfer.country }}, voice input
+                </p>
+                <p class="text-base-content/70">
+                  <template v-if="transfer.isVoiceGranted">
+                    You consented on
+                    <UiLocalDate :value="transfer.voiceConsentedAt" />.
+                  </template>
+                  <template v-else-if="transfer.voiceWithdrawnAt">
+                    Withdrawn on
+                    <UiLocalDate :value="transfer.voiceWithdrawnAt" />.
+                    Asked again before your next recording to
+                    {{ transfer.label }}.
+                  </template>
+                </p>
+              </div>
+              <UiButton
+                v-if="transfer.isVoiceGranted"
+                mode="error"
+                size="xs"
+                ghost
+                normal-case
+                class="hitslop min-w-24"
+                text="Withdraw"
+                :disabled="isSaving"
+                :data-testid="voiceWithdrawTestId(transfer.providerId)"
+                @click="withdrawVoiceTransfer(transfer)"
+              />
+            </li>
+          </template>
         </ul>
       </div>
     </template>
@@ -156,7 +194,10 @@
 </template>
 
 <script setup lang="ts">
-import type { TransferConsentProviderId } from '#shared/types/legal-consent.d'
+import type {
+  ProviderTransferConsentState,
+  TransferConsentProviderId,
+} from '#shared/types/legal-consent.d'
 
 const {
   state,
@@ -177,6 +218,14 @@ onMounted(async () => {
 
 function withdrawTestId(providerId: TransferConsentProviderId): string {
   return `privacy-consent-transfer-withdraw-${providerId}`
+}
+
+function voiceTestId(providerId: TransferConsentProviderId): string {
+  return `privacy-consent-voice-transfer-${providerId}`
+}
+
+function voiceWithdrawTestId(providerId: TransferConsentProviderId): string {
+  return `privacy-consent-voice-transfer-withdraw-${providerId}`
 }
 
 async function withdraw() {
@@ -224,6 +273,28 @@ async function withdrawTransfer(
 
   if (await withdrawTransferConsent(providerId)) {
     useInfoMessage(`Transfers to ${label} stopped`)
+  }
+}
+
+async function withdrawVoiceTransfer(
+  transfer: Pick<ProviderTransferConsentState, 'providerId' | 'label'>,
+) {
+  const { providerId, label } = transfer
+
+  const result = await useConfirm({
+    text: `Withdraw your consent to sending recordings to ${label}?`,
+    subtitle: `${label} can no longer be used for voice input until you `
+      + 'consent again. Your key stays saved.',
+    actions: ['Withdraw'],
+    labelDecline: 'Cancel',
+  })
+
+  if (!result) {
+    return
+  }
+
+  if (await withdrawTransferConsent(providerId, 'voice')) {
+    useInfoMessage(`Recordings to ${label} stopped`)
   }
 }
 </script>

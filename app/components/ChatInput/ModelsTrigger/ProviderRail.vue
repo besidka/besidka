@@ -97,10 +97,12 @@ const props = withDefaults(
     hasFavorites: boolean
     keylessProviderIds?: string[]
     layout?: PickerLayout
+    modelCounts?: Record<string, number>
   }>(),
   {
     keylessProviderIds: () => [],
     layout: 'popover',
+    modelCounts: undefined,
   },
 )
 
@@ -124,7 +126,7 @@ const hasTooltip = computed<boolean>(() => {
 
 const buttonClass = computed<string>(() => {
   return isSheet.value
-    ? 'btn btn-ghost btn-sm shrink-0 rounded-full px-2.5'
+    ? 'btn btn-ghost btn-sm shrink-0 rounded-full px-2.5 hitslop'
     : 'btn btn-ghost btn-circle [--size:1.8rem]'
 })
 
@@ -132,7 +134,15 @@ function isKeyless(providerId: string): boolean {
   return props.keylessProviderIds.includes(providerId)
 }
 
+/**
+ * The voice filter passes its own counts: a provider's voice models are not
+ * in `provider.models`, which holds its chat models.
+ */
 function getModelCount(provider: Provider): number {
+  if (props.modelCounts) {
+    return props.modelCounts[provider.id] ?? 0
+  }
+
   return countSelectableModels(provider.models)
 }
 

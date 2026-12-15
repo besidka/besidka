@@ -24,8 +24,10 @@ function readRepositoryFile(relativePath: string): string {
 }
 
 function extractProviderIds(providerSource: string): string[] {
+  const [chatModelsSource] = providerSource.split('\n  transcriptionModels: [')
+
   return Array.from(
-    providerSource.matchAll(providerIdPattern),
+    chatModelsSource!.matchAll(providerIdPattern),
     match => match[1],
   )
 }

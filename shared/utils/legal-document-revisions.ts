@@ -11,10 +11,19 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '4b0cc6dc74194b0272fbe7590f841b7f6bf24a4d106305c5d8f32d74b8ca8552',
+    hash: '37f82cbc9e1c737743153e2a146b286c2407ab5fd18782bf27d9d1c979bbb13d',
     classification: 'material',
-    noticeId: '2026-12-feedback',
-    note: 'ADMIN AREA (BES-614, 2026-12-15): the Your storage plan section, '
+    noticeId: '2026-12-voice-input-providers',
+    note: 'VOICE INPUT FOR ALL PROVIDERS (BES-608, 2026-12-14): xAI, '
+      + 'DeepSeek and Qwen keys and voice models under Vercel AI Gateway, '
+      + 'OpenRouter and Cloudflare AI Gateway; a separate Art. 49(1)(a) '
+      + 'voice consent for DeepSeek and Qwen; recipient, gateway, transfer '
+      + 'and purpose rows. Owner approved the exact text in chat on '
+      + '2026-12-14, and on 2026-12-15 the notice '
+      + '2026-12-voice-input-providers: banner only (no email approval in '
+      + '/admin/legal), published 2026-12-15T09:00Z, effective 2027-01-18, '
+      + 'with its exact three-bullet text. Consent version unchanged. '
+      + 'ADMIN AREA (BES-614, 2026-12-15): the Your storage plan section, '
       + 'the admin area section (what the owner sees: plan, sign-in '
       + 'methods, counts, message stats with spend rounded to cents and the '
       + 'top 5 models, never content; what the owner can set: plan, tester '

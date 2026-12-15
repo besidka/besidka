@@ -17,7 +17,7 @@
     <div
       v-if="isVoiceMode"
       data-testid="models-picker-voice-banner"
-      class="shrink-0 flex flex-wrap items-center gap-2 px-2.5 py-2 border-b border-accent/30 bg-accent/10"
+      class="shrink-0 flex items-center gap-2 px-2.5 py-2 border-b border-accent/30 bg-accent/10"
       :class="{ 'rounded-t-2xl': !keyBanner && !isSheet }"
     >
       <Icon
@@ -25,16 +25,29 @@
         size="16"
         class="shrink-0 text-accent"
       />
+      <ProviderIcon
+        v-if="activeGateway"
+        :provider-id="activeGateway.id"
+        :label="activeGateway.label"
+        class="!size-4 shrink-0 text-accent"
+      />
       <span
         class="grow min-w-0 truncate text-xs font-semibold text-accent"
       >
-        Voice input · used only for dictation
+        <template v-if="activeGateway">
+          {{ activeGateway.label }}<span class="max-sm:sr-only"> · voice
+            input</span>
+        </template>
+        <template v-else>
+          Voice input<span class="max-sm:sr-only"> · used only for
+            dictation</span>
+        </template>
       </span>
       <label class="sr-only" :for="voiceLanguageId">Dictation language</label>
       <select
         :id="voiceLanguageId"
         data-testid="models-picker-voice-language"
-        class="select w-auto shrink-0 rounded-full"
+        class="select w-auto max-w-32 shrink-0 rounded-full"
         :class="isSheet ? 'select-sm pointer-coarse:min-h-11' : 'select-xs'"
         :value="voiceInputSettings.language ?? ''"
         @change="onVoiceLanguageChange"
@@ -48,10 +61,24 @@
         </option>
       </select>
       <button
+        v-if="activeGateway"
+        type="button"
+        data-testid="models-picker-gateway-exit"
+        class="btn btn-ghost btn-xs hitslop shrink-0 gap-1 rounded-full"
+        @click="setProviderMode"
+      >
+        <Icon
+          name="lucide:arrow-left"
+          size="12"
+        />
+        Providers
+      </button>
+      <button
+        v-else
         type="button"
         data-testid="models-picker-voice-exit"
         class="btn btn-ghost btn-xs hitslop shrink-0 gap-1 rounded-full"
-        @click="setProviderMode"
+        @click="setVoiceFilter(false)"
       >
         <Icon
           name="lucide:arrow-left"
@@ -61,7 +88,7 @@
       </button>
     </div>
     <div
-      v-if="activeGateway"
+      v-else-if="activeGateway"
       data-testid="models-picker-gateway-banner"
       class="shrink-0 flex items-center gap-2 px-2.5 py-2 border-b border-accent/30 bg-accent/10"
       :class="{ 'rounded-t-2xl': !keyBanner && !isSheet }"
@@ -90,7 +117,7 @@
       </button>
     </div>
     <div
-      v-if="!isActiveGatewayKeyless && !isVoiceMode"
+      v-if="!isActiveGatewayKeyless"
       data-testid="models-picker-search-row"
       class="shrink-0 flex items-center gap-2 p-2 border-b border-base-content/10"
     >
@@ -106,7 +133,7 @@
         @focusout="isSearchFocused = false"
       />
       <button
-        v-if="!recommendedFilter && isSheet"
+        v-if="!recommendedFilter && isSheet && !isVoiceMode"
         type="button"
         data-testid="models-picker-filter-trigger"
         class="btn btn-ghost btn-sm btn-circle relative shrink-0 hitslop"
@@ -130,7 +157,7 @@
         />
       </button>
       <ChatInputModelsTriggerFilterDropdown
-        v-else-if="!recommendedFilter"
+        v-else-if="!recommendedFilter && !isVoiceMode"
         v-model="activeCategory"
         v-model:vision-only="isVisionOnly"
         v-model:capabilities="activeCapabilityFilters"
@@ -138,7 +165,7 @@
         :capability-options="filterCapabilityOptions"
       />
       <div
-        v-else
+        v-else-if="recommendedFilter"
         role="group"
         aria-label="Model list"
         data-testid="models-picker-recommended-filter"
@@ -183,7 +210,8 @@
       <ChatInputModelsTriggerProviderRail
         v-if="isRailVisible"
         :layout="layout"
-        :providers="providers"
+        :providers="railProviders"
+        :model-counts="isVoiceMode ? voiceProviderCounts : undefined"
         :active-provider-id="activeProviderId"
         :is-favorites-only="isFavoritesOnly"
         :has-favorites="hasFavorites"
@@ -194,7 +222,7 @@
       <ChatInputModelsTriggerGatewayProviderRail
         v-if="isGatewayProviderRailVisible"
         :layout="layout"
-        :providers="gatewayProviderGroups"
+        :providers="activeGatewayProviderGroups"
         :active-provider-prefix="activeGatewayProviderPrefix"
         :is-favorites-only="isFavoritesOnly"
         :has-favorites="hasFavorites"
@@ -212,16 +240,29 @@
         }"
         :style="isSheet ? resultsFadeStyle : undefined"
       >
-        <ChatInputModelsTriggerVoiceModelList
-          v-if="isVoiceMode"
-          :listbox-id="listboxId"
-          @selected="emit('close', { restoreFocus: true })"
-        />
         <ChatInputModelsTriggerKeyPrompt
-          v-else-if="isActiveGatewayKeyless"
+          v-if="isActiveGatewayKeyless"
           hide-action
           :title="activeGatewayPrompt.title"
           :description="activeGatewayPrompt.description"
+        />
+        <ChatInputModelsTriggerVoiceModelList
+          v-else-if="isVoiceMode"
+          ref="voiceList"
+          :key="activeGateway?.id ?? 'direct'"
+          :entries="voiceVisibleEntries"
+          :favorite-ids="favoriteVoiceModels"
+          :listbox-id="listboxId"
+          :show-automatic="isVoiceAutomaticShown"
+          :is-highlight-visible="isHighlightVisible"
+          :has-active-filters="hasActiveFilters"
+          :empty-message="emptyMessage"
+          :gateway-matches="voiceGatewaySearchMatches"
+          @selected="emit('close', { restoreFocus: true })"
+          @toggle-favorite="toggleFavoriteVoiceModel"
+          @clear-filters="clearFilters"
+          @open-gateway="openVoiceGatewaySearch"
+          @highlight="onVoiceHighlight"
         />
         <ChatInputModelsTriggerGatewayModelList
           v-else-if="activeGateway"
@@ -433,7 +474,11 @@
 </template>
 
 <script setup lang="ts">
-import { VOICE_INPUT_FEATURE_KEY } from '#shared/utils/voice-input'
+import {
+  VOICE_INPUT_FEATURE_KEY,
+  listTranscriptionModels,
+} from '#shared/utils/voice-input'
+import type { TranscriptionModelEntry } from '#shared/utils/voice-input'
 import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
 import type { Model, ModelTool } from '#shared/types/providers.d'
@@ -447,6 +492,7 @@ import type {
   PickerMode,
   PickerModel,
   PickerSection,
+  VoiceGatewaySearchMatch,
 } from '~/types/models-picker'
 import { isGatewayToolAllowed } from '#shared/utils/gateway-capabilities'
 import type { RecommendedDirectModel } from '#shared/utils/memory-recommended-models'
@@ -507,6 +553,8 @@ const {
   toggleFavoriteModel,
   getFavoriteGatewayModels,
   toggleFavoriteGatewayModel,
+  favoriteVoiceModels,
+  toggleFavoriteVoiceModel,
   voiceInput: voiceInputSettings,
   setVoiceInput,
 } = useUserSetting()
@@ -519,11 +567,14 @@ const { googleDataReasonFor } = useGoogleDataRecipientReason()
 const { isDesktop } = useDevice()
 
 const pickerMode = shallowRef<PickerMode>(getModeFromSelection())
+const isVoiceFilter = shallowRef<boolean>(false)
+const voiceHighlightedOptionId = shallowRef<string | null>(null)
 const gatewayHighlightedOptionId = shallowRef<string | null>(null)
 const gatewayProviderGroups = shallowRef<GatewayProviderGroup[]>([])
 const activeGatewayProviderPrefix = shallowRef<string | null>(null)
 const isGatewayCatalogPending = shallowRef<boolean>(false)
 const gatewayList = useTemplateRef<GatewayListHandle>('gatewayList')
+const voiceList = useTemplateRef<GatewayListHandle>('voiceList')
 const searchQuery = shallowRef<string>('')
 const activeProviderId = shallowRef<string | null>(null)
 const isFavoritesOnly = shallowRef<boolean>(false)
@@ -594,18 +645,183 @@ const activeGateway = computed(() => {
   }) ?? null
 })
 
-const isVoiceMode = computed<boolean>(() => {
-  return pickerMode.value.source === 'voice'
-})
-
 const isVoiceChipVisible = computed<boolean>(() => {
   return props.voiceInput
     && voiceInputFeature.value.active
     && hasVoiceKey.value
 })
 
+/**
+ * Voice is a filter over the views the picker already has, not a view of
+ * its own: the provider rail, a gateway with its vendor rail, favorites and
+ * search all stay, and show voice input models instead of chat models.
+ */
+const isVoiceMode = computed<boolean>(() => {
+  return isVoiceFilter.value && isVoiceChipVisible.value
+})
+
+/**
+ * Turning the filter on or off clears every other filter, like switching
+ * between providers and a gateway does, and keeps the provider or gateway
+ * view the user is in.
+ */
+function setVoiceFilter(value: boolean) {
+  isVoiceFilter.value = value
+  switchMode(pickerMode.value)
+}
+
 function toggleVoiceMode() {
-  switchMode(isVoiceMode.value ? { source: 'provider' } : { source: 'voice' })
+  setVoiceFilter(!isVoiceFilter.value)
+}
+
+const voiceEntries = computed<TranscriptionModelEntry[]>(() => {
+  return isVoiceChipVisible.value ? listTranscriptionModels(providers) : []
+})
+
+const voiceScopeEntries = computed<TranscriptionModelEntry[]>(() => {
+  const gateway = activeGateway.value
+
+  return voiceEntries.value.filter((entry) => {
+    return gateway ? entry.gateway === gateway.id : !entry.gateway
+  })
+})
+
+const voiceScopeFavoriteIds = computed<string[]>(() => {
+  return favoriteVoiceModels.value.filter((entryId) => {
+    return voiceScopeEntries.value.some((entry) => {
+      return entry.id === entryId
+    })
+  })
+})
+
+const voiceProviderCounts = computed<Record<string, number>>(() => {
+  const counts: Record<string, number> = {}
+
+  for (const entry of voiceScopeEntries.value) {
+    if (entry.gateway || entry.model.status === 'deprecated') {
+      continue
+    }
+
+    counts[entry.route] = (counts[entry.route] ?? 0) + 1
+  }
+
+  return counts
+})
+
+const railProviders = computed(() => {
+  if (!isVoiceMode.value) {
+    return providers
+  }
+
+  return providers.filter((provider) => {
+    return !!voiceProviderCounts.value[provider.id]
+  })
+})
+
+const voiceGatewayProviderGroups = computed<GatewayProviderGroup[]>(() => {
+  if (!activeGateway.value) {
+    return []
+  }
+
+  const counts = new Map<string, number>()
+
+  for (const entry of voiceScopeEntries.value) {
+    if (entry.model.status === 'deprecated') {
+      continue
+    }
+
+    counts.set(entry.provider, (counts.get(entry.provider) ?? 0) + 1)
+  }
+
+  return [...counts].map(([prefix, count]) => {
+    return { prefix, count }
+  })
+})
+
+const activeGatewayProviderGroups = computed<GatewayProviderGroup[]>(() => {
+  return isVoiceMode.value
+    ? voiceGatewayProviderGroups.value
+    : gatewayProviderGroups.value
+})
+
+function matchesVoiceSearch(entry: TranscriptionModelEntry): boolean {
+  const term = searchTerm.value
+
+  return entry.model.name.toLowerCase().includes(term)
+    || entry.model.id.toLowerCase().includes(term)
+}
+
+/**
+ * The same rules as the chat list: a search looks through every model of
+ * the view and ignores the rail, otherwise the rail's provider or vendor and
+ * the favorites switch narrow the list.
+ */
+const voiceVisibleEntries = computed<TranscriptionModelEntry[]>(() => {
+  return voiceScopeEntries.value.filter((entry) => {
+    if (isSearching.value) {
+      return matchesVoiceSearch(entry)
+    }
+
+    if (
+      isFavoritesOnly.value
+      && !voiceScopeFavoriteIds.value.includes(entry.id)
+    ) {
+      return false
+    }
+
+    if (activeGateway.value) {
+      return !activeGatewayProviderPrefix.value
+        || entry.provider === activeGatewayProviderPrefix.value
+    }
+
+    return !activeProviderId.value || entry.route === activeProviderId.value
+  })
+})
+
+/**
+ * When a search finds no direct voice model, the empty state names the
+ * gateways that have a match (Whisper is gateway-only), so the user does not
+ * have to open each gateway to look.
+ */
+const voiceGatewaySearchMatches = computed<VoiceGatewaySearchMatch[]>(() => {
+  if (
+    !isVoiceMode.value
+    || !isSearching.value
+    || activeGateway.value
+    || voiceVisibleEntries.value.length
+  ) {
+    return []
+  }
+
+  return gatewayRailItems.value
+    .map((gateway) => {
+      const count = voiceEntries.value.filter((entry) => {
+        return entry.gateway === gateway.id && matchesVoiceSearch(entry)
+      }).length
+
+      return { id: gateway.id, label: gateway.label, count }
+    })
+    .filter((match) => {
+      return match.count > 0
+    })
+})
+
+function openVoiceGatewaySearch(gatewayId: GatewayId) {
+  const query = searchQuery.value
+
+  switchMode({ source: 'gateway', gatewayId })
+  searchQuery.value = query
+}
+
+const isVoiceAutomaticShown = computed<boolean>(() => {
+  return !activeGateway.value
+    && !isSearching.value
+    && !activeProviderId.value
+    && !isFavoritesOnly.value
+})
+
+function onVoiceHighlight(optionId: string | null) {
+  voiceHighlightedOptionId.value = optionId
 }
 
 function onVoiceLanguageChange(event: Event) {
@@ -769,6 +985,10 @@ const isSearching = computed<boolean>(() => {
 })
 
 const hasFavorites = computed<boolean>(() => {
+  if (isVoiceMode.value) {
+    return voiceScopeFavoriteIds.value.length > 0
+  }
+
   if (activeGateway.value) {
     return activeGatewayFavorites.value.length > 0
   }
@@ -782,7 +1002,7 @@ const hasFavorites = computed<boolean>(() => {
  * so the panel never stacks two rails against the same left edge.
  */
 const isRailVisible = computed<boolean>(() => {
-  return !isSearching.value && !activeGateway.value && !isVoiceMode.value
+  return !isSearching.value && !activeGateway.value
 })
 
 const isRailFilterApplied = computed<boolean>(() => {
@@ -871,7 +1091,7 @@ const isGatewayProviderRailVisible = computed<boolean>(() => {
     return false
   }
 
-  return gatewayProviderGroups.value.length > 1 || hasFavorites.value
+  return activeGatewayProviderGroups.value.length > 1 || hasFavorites.value
 })
 
 function matchesActiveFilters({ model, providerId }: PickerModel): boolean {
@@ -941,7 +1161,7 @@ function isModelKeyMissing(providerId: string): boolean {
  * list handle to delegate to.
  */
 const selectableModels = computed<PickerModel[]>(() => {
-  if (activeGateway.value) {
+  if (activeGateway.value || isVoiceMode.value) {
     return []
   }
 
@@ -975,6 +1195,10 @@ const sections = computed<PickerSection[]>(() => {
 })
 
 const highlightedOptionId = computed<string | undefined>(() => {
+  if (isVoiceMode.value) {
+    return voiceHighlightedOptionId.value ?? undefined
+  }
+
   if (activeGateway.value) {
     return gatewayHighlightedOptionId.value ?? undefined
   }
@@ -1064,6 +1288,7 @@ function getModeFromSelection(): PickerMode {
 async function prepareOpen() {
   resetTransientState()
   pickerMode.value = getModeFromSelection()
+  isVoiceFilter.value = false
 
   if (activeGateway.value) {
     await nextTick()
@@ -1154,6 +1379,7 @@ function switchMode(mode: PickerMode) {
   pickerMode.value = mode
   isGatewayCatalogPending.value = false
   gatewayHighlightedOptionId.value = null
+  voiceHighlightedOptionId.value = null
   gatewayProviderGroups.value = []
   activeGatewayProviderPrefix.value = null
   searchQuery.value = ''
@@ -1389,7 +1615,7 @@ function selectHighlighted() {
 }
 
 function moveHighlightInActiveList(step: number) {
-  const list = gatewayList.value
+  const list = voiceList.value ?? gatewayList.value
 
   if (list) {
     list.moveHighlight(step)
@@ -1401,7 +1627,7 @@ function moveHighlightInActiveList(step: number) {
 }
 
 function highlightFirstInActiveList() {
-  const list = gatewayList.value
+  const list = voiceList.value ?? gatewayList.value
 
   if (list) {
     list.highlightFirst()
@@ -1413,7 +1639,7 @@ function highlightFirstInActiveList() {
 }
 
 function highlightLastInActiveList() {
-  const list = gatewayList.value
+  const list = voiceList.value ?? gatewayList.value
 
   if (list) {
     list.highlightLast()
@@ -1425,7 +1651,7 @@ function highlightLastInActiveList() {
 }
 
 function selectHighlightedInActiveList() {
-  const list = gatewayList.value
+  const list = voiceList.value ?? gatewayList.value
 
   if (list) {
     list.selectHighlighted()
@@ -1494,7 +1720,7 @@ watch([
 ], () => {
   closeDetail()
 
-  if (!props.isOpen || activeGateway.value) {
+  if (!props.isOpen || activeGateway.value || isVoiceMode.value) {
     return
   }
 

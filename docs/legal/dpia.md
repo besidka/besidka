@@ -1558,15 +1558,21 @@ BES-299, 2026-11-29).
 the user's request each time. (b) **Flow.** The browser records only after a
 tap on the mic or while Space is held; an AudioWorklet and a voice gate cut
 phrases at pauses; each phrase (16 kHz WAV) goes through the Worker, once, to
-the speech-to-text API of the user's own direct OpenAI or Google key, with the
+the speech-to-text API the user picked (own direct OpenAI, Google, xAI,
+DeepSeek or Qwen key, or a voice model under the user's own Vercel AI Gateway,
+OpenRouter or Cloudflare AI Gateway account since BES-608), with the
 language setting and the text already dictated in the same recording as a
 hint; the text comes back into the message box and reaches the chat model
 only when the user sends it. (c) **Stored.** No audio anywhere (D1, KV, R2,
 browser storage, logs); the usage record (seconds, phrases, characters,
 model, estimated cost) with the sent message; the settings in
-`user_settings.voice_input`. (d) **Recipients.** OpenAI or Google as
-independent controllers under the user's own account; no gateway; no new
-recipient or country. (e) **Art. 9.** Not biometric processing: the voice is
+`user_settings.voice_input`. (d) **Recipients.** The chosen provider or
+gateway as an independent controller under the user's own account, the same
+recipients as chats (Art. 30 row 4). "Automatic" never picks a gateway.
+DeepSeek (China), Qwen (Singapore) and the transfer-list vendors behind a
+gateway need a separate voice consent, Art. 49(1)(a), stored as
+`voice_<provider>` (owner decision D1, 2026-12-14); the chat consent never
+covers voice (risk 123). (e) **Art. 9.** Not biometric processing: the voice is
 never used to identify a person (no voiceprint, speaker identification,
 diarization or inference). Special categories the user says are covered by the
 chat consent. (f) **Measures.** The consent gate on the route, direct
@@ -1870,6 +1876,7 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 120 | Google user data reaches a person (the owner) through the feedback tool, against the Google Limited Use rules (BES-603) | Low | High | `send_feedback` is in `GOOGLE_SPREADING_BESIDKA_TOOLS`: never offered in a send that holds Google data, and refused with its own line if Google content arrives mid-send; MCP clients never see Google content (section 3.17) | built | Low |
 | 121 | The admin list and user panel widen what an admin account takeover exposes: every account's email, name, plan, consent states and usage counts in one place (BES-614) | Low | Medium | Admin role from the env secret or a hand-made role row, verified email and 2FA (M11); counts and states only, never content, keys or Google data; reads logged with ids; responses `private, no-store`; a fresh TOTP step-up before writes is a planned follow-up | built | Low |
 | 122 | A plan change deletes or shortens the life of a user's files without warning (BES-614) | Low | Medium | A lower plan never touches existing files: a smaller allowance only blocks new files, a shorter retention applies to new files only; expiry is only ever extended; the form states both before saving | built | Low |
+| 123 | Voice recordings go to DeepSeek (China) or Qwen (Singapore), directly or through a gateway, where authorities may access them and the user cannot enforce EU rights (BES-608) | Medium | Medium | A separate explicit voice consent, Art. 49(1)(a), before the first recording to that provider, with the risks named in the dialog; the server refuses a phrase without it (403 `TRANSFER_CONSENT_REQUIRED`, purpose voice) and the client asks before the microphone opens; the chat consent never covers voice; withdraw on Privacy & consent or by deleting the key; "Automatic" prefers OpenAI, Google and xAI; no audio stored by Besidka | built | Medium (the derogation's known weak point for repeated transfers, as for chats, item 28) |
 
 ## 6. Residual risks
 
