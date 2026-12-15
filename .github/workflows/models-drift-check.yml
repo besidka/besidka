@@ -2,7 +2,7 @@ name: Models Metadata Drift Check
 
 on:
   schedule:
-    - cron: '0 9 * * 1'
+    - cron: '0 9 * * 1,4'
   workflow_dispatch:
 
 concurrency:
@@ -21,6 +21,7 @@ jobs:
 
     env:
       HUSKY: 0
+      ALERT_ASSIGNEE: ${{ vars.MODELS_DRIFT_ASSIGNEE || 'serhii-chernenko' }}
 
     steps:
       - name: Checkout
@@ -40,28 +41,38 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Capture the fetch exit code without short-circuiting later steps: a
-      # missing/incomplete curated model is an intentional hard-fail of the
-      # fetch script. Later steps publish the log and open an issue, then the
-      # job is re-failed at the end so the cron stays a loud red X.
+      # Capture the fetch exit code without short-circuiting later steps.
+      # Exit 3 (FETCH_EXIT_CURATED_IDS_MISSING in scripts/models-snapshot.mjs)
+      # means a curated id is missing or incomplete on models.dev: the
+      # snapshot is still written, with the previous entries kept for those
+      # ids, so `fetched` is true for 0 and 3 and the refresh PR still opens.
+      # Any other code (provider key gone, network failure) wrote nothing.
+      # The job is re-failed at the end for every non-zero code so the cron
+      # stays a loud red X until the missing ids get a deliberate edit.
       - name: Fetch model metadata
         id: fetch
         shell: bash
         env:
           UNREVIEWED_MODELS_REPORT: ${{ runner.temp }}/unreviewed-models.md
+          MISSING_MODELS_REPORT: ${{ runner.temp }}/missing-models.md
         run: |
           set +e
           pnpm run models:fetch 2>&1 | tee "$RUNNER_TEMP/models-fetch.log"
           exit_code=${PIPESTATUS[0]}
           echo "exit_code=${exit_code}" >> "$GITHUB_OUTPUT"
+          if [ "$exit_code" == "0" ] || [ "$exit_code" == "3" ]; then
+            echo "fetched=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "fetched=false" >> "$GITHUB_OUTPUT"
+          fi
           exit 0
 
       # Uncurated models.dev ids missing from
       # providers/data/reviewed-uncurated-models.json. The fetch script
       # writes them to unreviewed-models.md (empty when there are none)
-      # before its hard failures, so this also works in a week when a
-      # curated id is missing. No file means the catalog never loaded:
-      # "unknown", and the tracking issue is left as it is.
+      # even in a week when a curated id is missing. No file means the
+      # catalog never loaded: "unknown", and the tracking issue is left as
+      # it is.
       - name: Check for unreviewed upstream models
         id: unreviewed
         shell: bash
@@ -79,7 +90,7 @@ jobs:
       # pick up) so the successor-proposal commit below can follow it as a
       # separate, reviewable commit in the same PR.
       - name: Commit snapshot refresh
-        if: steps.fetch.outputs.exit_code == '0'
+        if: steps.fetch.outputs.fetched == 'true'
         id: commit-snapshot
         shell: bash
         run: |
@@ -98,27 +109,34 @@ jobs:
       # to $GITHUB_OUTPUT itself. Never auto-merges anything — a proposal is
       # only ever a second commit for a human to review in this PR.
       - name: Propose same-family successors
-        if: steps.fetch.outputs.exit_code == '0'
+        if: steps.fetch.outputs.fetched == 'true'
         id: successors
         shell: bash
         run: node scripts/propose-model-successors.mjs
 
       # Newly curated ids need their own snapshot entry, or the next
-      # models:fetch would hard-fail on them as missing. The log goes to its
+      # models:fetch would report them as missing. The log goes to its
       # own file: models-fetch.log keeps the first fetch, which describes
       # the catalog without the proposal if the proposal is dropped. A
       # failure here (for example a proposed id incomplete on models.dev)
       # drops the proposal instead of stopping the job.
       - name: Refresh snapshot for proposed models
-        if: steps.fetch.outputs.exit_code == '0' && steps.successors.outputs.proposed_count != '0'
+        if: steps.fetch.outputs.fetched == 'true' && steps.successors.outputs.proposed_count != '0'
         id: fetch-proposed
         shell: bash
         env:
           UNREVIEWED_MODELS_REPORT: ${{ runner.temp }}/unreviewed-models-proposed.md
+          MISSING_MODELS_REPORT: ${{ runner.temp }}/missing-models-proposed.md
         run: |
           set +e
           pnpm run models:fetch 2>&1 | tee "$RUNNER_TEMP/models-fetch-proposed.log"
-          echo "exit_code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          exit_code=${PIPESTATUS[0]}
+          echo "exit_code=${exit_code}" >> "$GITHUB_OUTPUT"
+          if [ "$exit_code" == "0" ] || [ "$exit_code" == "3" ]; then
+            echo "fetched=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "fetched=false" >> "$GITHUB_OUTPUT"
+          fi
           exit 0
 
       # Gate before anything gets PR'd. The drift-check PR gets no
@@ -128,7 +146,7 @@ jobs:
       # diff. Results are captured, never fatal here: the decision step
       # below chooses what to keep, and the refresh PR carries the result.
       - name: Validate catalog with the proposed curation
-        if: steps.fetch-proposed.outputs.exit_code == '0'
+        if: steps.fetch-proposed.outputs.fetched == 'true'
         id: validate-proposal
         shell: bash
         run: |
@@ -139,7 +157,7 @@ jobs:
       # the snapshot commit removes it. A step that did not run gives an
       # empty exit code, which counts as a failure here.
       - name: Drop proposed curation
-        if: steps.fetch.outputs.exit_code == '0' && steps.successors.outputs.proposed_count != '0' && (steps.fetch-proposed.outputs.exit_code != '0' || steps.validate-proposal.outputs.exit_code != '0')
+        if: steps.fetch.outputs.fetched == 'true' && steps.successors.outputs.proposed_count != '0' && (steps.fetch-proposed.outputs.fetched != 'true' || steps.validate-proposal.outputs.exit_code != '0')
         id: drop-proposal
         shell: bash
         run: |
@@ -163,13 +181,13 @@ jobs:
       # (fetch or validation), snapshot_failed, changed,
       # proposal_only_failure and fail_run.
       - name: Decide what to report
-        if: steps.fetch.outputs.exit_code == '0'
+        if: steps.fetch.outputs.fetched == 'true'
         id: validation
         shell: bash
         env:
           SNAPSHOT_COMMITTED: ${{ steps.commit-snapshot.outputs.committed }}
           PROPOSED_COUNT: ${{ steps.successors.outputs.proposed_count }}
-          PROPOSED_FETCH_EXIT: ${{ steps.fetch-proposed.outputs.exit_code }}
+          PROPOSED_FETCH_EXIT: ${{ steps.fetch-proposed.outputs.fetched == 'true' && '0' || steps.fetch-proposed.outputs.exit_code }}
           PROPOSAL_VALIDATE_EXIT: ${{ steps.validate-proposal.outputs.exit_code }}
           SNAPSHOT_VALIDATE_EXIT: ${{ steps.validate-snapshot.outputs.exit_code }}
         run: node scripts/drift-check-decision.mjs
@@ -187,6 +205,7 @@ jobs:
           cp "$RUNNER_TEMP/models-fetch-proposed.log" "$RUNNER_TEMP/models-fetch.log"
           # A kept proposal is curated now; its list no longer names it.
           cp "$RUNNER_TEMP/unreviewed-models-proposed.md" "$RUNNER_TEMP/unreviewed-models.md"
+          cp "$RUNNER_TEMP/missing-models-proposed.md" "$RUNNER_TEMP/missing-models.md"
 
       - name: Write fetch log to job summary
         if: always()
@@ -258,7 +277,7 @@ jobs:
           } > "$RUNNER_TEMP/proposal-drop.md"
 
       - name: Build pull request body
-        if: steps.fetch.outputs.exit_code == '0' && steps.validation.outputs.changed == 'true'
+        if: steps.fetch.outputs.fetched == 'true' && steps.validation.outputs.changed == 'true'
         env:
           PROPOSAL_KEPT: ${{ steps.validation.outputs.proposal_kept }}
           PROPOSAL_DROPPED: ${{ steps.validation.outputs.proposal_dropped }}
@@ -303,6 +322,21 @@ jobs:
             if [ "$PROPOSAL_DROPPED" == "true" ]; then
               echo ""
               cat "$RUNNER_TEMP/proposal-drop.md"
+            fi
+
+            if [ -s "$RUNNER_TEMP/missing-models.md" ]; then
+              echo ""
+              echo "## Curated models missing on models.dev"
+              echo ""
+              echo "models.dev no longer lists these curated models, or lists"
+              echo "them without required fields. Their previous snapshot"
+              echo "entries were kept in this refresh. Each needs a deliberate"
+              echo "edit: remove or replace it in \`providers/*.ts\`, or add"
+              echo "it to \`EXEMPT_IDS\` in"
+              echo "\`scripts/fetch-models-metadata.mjs\` with hand-curated"
+              echo "metadata."
+              echo ""
+              cat "$RUNNER_TEMP/missing-models.md"
             fi
 
             if [ -s "$RUNNER_TEMP/unreviewed-models.md" ]; then
@@ -358,7 +392,7 @@ jobs:
       # than included, which would silently drop the already-committed
       # providers/*.ts changes.
       - name: Open pull request
-        if: steps.fetch.outputs.exit_code == '0' && steps.validation.outputs.changed == 'true'
+        if: steps.fetch.outputs.fetched == 'true' && steps.validation.outputs.changed == 'true'
         id: open-pr
         uses: peter-evans/create-pull-request@v8
         with:
@@ -434,6 +468,7 @@ jobs:
               echo ""
               cat "$LIST_FILE"
             } | gh issue comment "$EXISTING" --body-file -
+            gh issue edit "$EXISTING" --add-assignee "$ALERT_ASSIGNEE"
           else
             {
               echo "$MARKER"
@@ -447,15 +482,16 @@ jobs:
               echo "- add its id with a short reason to"
               echo "  \`providers/data/reviewed-uncurated-models.json\`."
               echo ""
-              echo "The drift check comments here every Monday until the"
-              echo "list is empty, then closes this issue. See"
+              echo "The drift check comments here every Monday and Thursday"
+              echo "until the list is empty, then closes this issue. See"
               echo "\`docs/models-data-fetching.md\`."
               echo ""
               cat "$LIST_FILE"
             } > "$RUNNER_TEMP/unreviewed-issue-body.md"
             gh issue create \
               --title "$TITLE" \
-              --body-file "$RUNNER_TEMP/unreviewed-issue-body.md"
+              --body-file "$RUNNER_TEMP/unreviewed-issue-body.md" \
+              --assignee "$ALERT_ASSIGNEE"
           fi
 
       # Keeps the run red when action is needed: the refreshed snapshot
@@ -475,29 +511,69 @@ jobs:
           fi
           exit 1
 
-      # Failure path: a curated model id is missing or incomplete on
-      # models.dev. Open a single tracking issue (or comment on the existing
-      # open one) instead of leaving a silent red X. The hard-fail stays —
-      # the job is re-failed below.
+      # Failure path: models:fetch exited non-zero. Exit 3 means a curated
+      # model id is missing or incomplete on models.dev: the snapshot was
+      # still refreshed with the previous entries kept for those ids, and the
+      # refresh PR (when one opened) carries the rest of the drift. Any other
+      # code wrote nothing. Opens a single tracking issue (or comments on the
+      # existing open one) instead of leaving a silent red X, and runs even
+      # when an earlier step failed. The job is re-failed below.
       - name: Open or update drift-check failure issue
-        if: steps.fetch.outputs.exit_code != '0'
+        if: "!cancelled() && steps.fetch.outputs.exit_code != '0' && steps.fetch.outputs.exit_code != ''"
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          EXIT_CODE: ${{ steps.fetch.outputs.exit_code }}
+          PR_URL: ${{ steps.open-pr.outputs.pull-request-url }}
+          SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
         run: |
           MARKER='<!-- models-drift-check -->'
           TITLE='models.dev drift check failed: curated model missing or incomplete'
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
+          DETAILS_FILE="$RUNNER_TEMP/drift-issue-details.md"
+          {
+            if [ "$EXIT_CODE" == "3" ]; then
+              echo "The snapshot was refreshed with the previous entries kept"
+              echo "for the ids below, so the rest of the drift is not lost."
+              if [ -n "$PR_URL" ]; then
+                echo ""
+                echo "Refresh PR: $PR_URL"
+              fi
+              if [ "$SNAPSHOT_FAILED" == "true" ]; then
+                echo ""
+                echo "The refreshed snapshot also fails the catalog checks;"
+                echo "the refresh PR is a draft with the failing output."
+              fi
+              if [ -s "$RUNNER_TEMP/missing-models.md" ]; then
+                echo ""
+                cat "$RUNNER_TEMP/missing-models.md"
+              fi
+            fi
+            echo ""
+            echo "Workflow run: $RUN_URL"
+            echo ""
+            echo '```'
+            cat "$RUNNER_TEMP/models-fetch.log"
+            echo '```'
+          } > "$DETAILS_FILE"
+
           BODY_FILE="$RUNNER_TEMP/drift-issue-body.md"
           {
             echo "$MARKER"
             echo ""
-            echo "Automated weekly \`models:fetch\` failed."
+            echo "Automated \`models:fetch\` exited with code $EXIT_CODE."
             echo ""
-            echo "A curated model id is missing or incomplete on models.dev."
-            echo "This is an intentional hard-fail of the fetch script — do not"
-            echo "soften it. Make a deliberate catalog edit:"
+            if [ "$EXIT_CODE" == "3" ]; then
+              echo "A curated model id is missing or incomplete on models.dev."
+              echo "The run stays red on purpose until each id gets a"
+              echo "deliberate catalog edit:"
+            else
+              echo "No snapshot was written. A curated model id may be"
+              echo "missing or incomplete on models.dev, or the catalog could"
+              echo "not be fetched. Check the log below. For a missing id,"
+              echo "make a deliberate catalog edit:"
+            fi
             echo ""
             echo "- Remove or replace the id in \`providers/*.ts\`, **or**"
             echo "- Add it to \`EXEMPT_IDS\` in \`scripts/fetch-models-metadata.mjs\`"
@@ -506,11 +582,7 @@ jobs:
             echo ""
             echo "See \`docs/models-data-fetching.md\`."
             echo ""
-            echo "Workflow run: $RUN_URL"
-            echo ""
-            echo '```'
-            cat "$RUNNER_TEMP/models-fetch.log"
-            echo '```'
+            cat "$DETAILS_FILE"
           } > "$BODY_FILE"
 
           EXISTING=$(gh issue list \
@@ -522,12 +594,10 @@ jobs:
 
           if [ -n "$EXISTING" ]; then
             {
-              echo "Another failing run: $RUN_URL"
-              echo ""
-              echo '```'
-              cat "$RUNNER_TEMP/models-fetch.log"
-              echo '```'
+              echo "Another failing run (exit code $EXIT_CODE)."
+              cat "$DETAILS_FILE"
             } | gh issue comment "$EXISTING" --body-file -
+            gh issue edit "$EXISTING" --add-assignee "$ALERT_ASSIGNEE"
           else
             # Create the bug label idempotently in case it is missing;
             # a missing label would otherwise fail issue creation.
@@ -535,7 +605,8 @@ jobs:
             gh issue create \
               --title "$TITLE" \
               --body-file "$BODY_FILE" \
-              --label "bug"
+              --label "bug" \
+              --assignee "$ALERT_ASSIGNEE"
           fi
 
       # Catch-all: fetch exited 0 but a later step failed (the refreshed
@@ -543,7 +614,7 @@ jobs:
       # pull request creation). Opens-or-
       # comments a distinctly marked tracking issue instead of leaving a
       # silent red X. Disjoint from the fetch-failure path above, which
-      # gates on exit_code != '0'.
+      # gates on exit_code != '0' and covers exit 3 itself.
       - name: Open or update workflow failure issue
         if: failure() && steps.fetch.outputs.exit_code == '0'
         shell: bash
@@ -609,14 +680,18 @@ jobs:
               cat "$RUNNER_TEMP/models-fetch.log"
               echo '```'
             } | gh issue comment "$EXISTING" --body-file -
+            gh issue edit "$EXISTING" --add-assignee "$ALERT_ASSIGNEE"
           else
             gh label create bug --color D73A4A 2>/dev/null || true
             gh issue create \
               --title "$TITLE" \
               --body-file "$BODY_FILE" \
-              --label "bug"
+              --label "bug" \
+              --assignee "$ALERT_ASSIGNEE"
           fi
 
+      # Stays red for exit 3 too, even though the snapshot was refreshed: the
+      # missing curated ids still need a human.
       - name: Fail job when models:fetch failed
         if: steps.fetch.outputs.exit_code != '0'
         env:

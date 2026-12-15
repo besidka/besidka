@@ -324,7 +324,7 @@ proposal — a hit on any of these is a skip, never a throw:
 - Upstream metadata is missing any field `toSnapshotEntry()` in
   `scripts/fetch-models-metadata.mjs` requires — without this guard, a
   curated id with incomplete upstream data would make the very next
-  `models:fetch` hard-fail.
+  `models:fetch` exit 3 (see "Soft failure on a retired model").
 - **Price-tier band**: for both input and output cost, if the candidate is
   more than 2x costlier or cheaper than the template (symmetric — either
   direction trips it), it is NOT skipped silently — it's collected into a
@@ -639,12 +639,30 @@ floors ("not sooner than"): opus-5 ≥ 2027-07-24, sonnet-5 ≥ 2027-06-30,
 haiku-4-5 (snapshot claude-haiku-4-5-20251001) ≥ 2026-10-15 — the
 closest watch item.
 
-## Hard failure on a retired model
+## Soft failure on a retired model
 
-If a curated id disappears from models.dev, `pnpm run models:fetch` prints
-the full list and exits non-zero without writing the snapshot. That is the
-point of fetching: a retired or renamed model becomes a loud, deliberate
-edit instead of silently stale hardcoded values.
+If a curated id disappears from models.dev (or is listed without the fields
+`toSnapshotEntry()` needs), `pnpm run models:fetch` still writes the
+snapshot. For each such id it keeps that id's entry from the previous
+committed snapshot, at the same position, so the price and limit refresh of
+every other model is not lost. An id with no previous entry is left out, and
+the catalog validation reports it. The script prints the missing and
+incomplete ids to stderr, writes them as Markdown to the path in
+`MISSING_MODELS_REPORT` (an empty file when nothing is missing), prints the
+rest of its normal output and exits with code **3**
+(`FETCH_EXIT_CURATED_IDS_MISSING` in `scripts/models-snapshot.mjs`). Exit
+code 1 stays for real errors: a provider key absent on models.dev or a
+network failure, where no snapshot is written.
+
+The run stays red on purpose: a retired or renamed model is still a
+deliberate edit to the catalog (remove or replace it in `providers/*.ts`, or
+add it to `EXEMPT_IDS`), never silently stale values. Before BES-623
+(2026-12-15) the script failed hard without writing anything, so for seven
+weeks no price drift and no refresh PR reached anyone (see the BES-617
+incident below). The pure logic (`pickSnapshotEntry`,
+`formatMissingModelsMarkdown`, `parsePreviousSnapshot`) lives in
+`scripts/models-snapshot.mjs`, covered by
+`tests/unit/scripts/models-snapshot.spec.ts`.
 
 `EXEMPT_IDS` in `scripts/fetch-models-metadata.mjs` lists the ids that are
 knowingly incomplete or absent upstream — six distinct reasons, not one:
@@ -679,7 +697,7 @@ knowingly incomplete or absent upstream — six distinct reasons, not one:
 - **Tracked, but with no `cost` block.** `toSnapshotEntry()` requires
   `typeof model.cost?.input === 'number'`; a model whose models.dev entry
   omits `cost` entirely returns `null` from that function, which lands the
-  id in `incompleteIds` and hard-fails the fetch exactly like a fully
+  id in `incompleteIds` and makes the fetch exit 3 exactly like a fully
   missing id would. `grok-imagine-image-2.0` was the first model in this
   category, followed on 2026-10-06 by `grok-imagine-image` (1.0, $0.02):
   models.dev lists both with `limit`, `modalities` and `release_date`
@@ -691,7 +709,7 @@ knowingly incomplete or absent upstream — six distinct reasons, not one:
 Exempt models carry their **full metadata in the curated file**
 (`providers/*.ts`), not in the snapshot — `models:fetch` rebuilds the
 snapshot from `{}` every run and skips exempt ids, so a hand-edited
-snapshot row would be wiped on the next successful run. For a retired-but-
+snapshot row would be wiped on the next run. For a retired-but-
 kept model, set curated `status: 'deprecated'` (and optionally
 `releaseDate`) so the legacy picker section and `useChatProvider()` guard
 keep working after the snapshot row disappears. The merge throws at import
@@ -703,7 +721,7 @@ there is no snapshot entry for `mergeModelMetadata()` to fall back to.
 
 Provider-native list-model endpoints require a real provider API key, and
 this project holds none — it is 100% BYOK, and adding a maintainer-side
-provider credential was rejected: the models.dev hard-fail already catches
+provider credential was rejected: the models.dev soft-fail (exit 3) already catches
 retirements, and key entitlement varies per key, tier and region anyway, so
 one maintainer key proves nothing about what users can call.
 
@@ -725,9 +743,13 @@ curate, each with a one-line reason (embedding, TTS, healthcare variant,
 dated snapshot, declined premium tier, third-party model on Alibaba Cloud and
 so on). `models:fetch` prints the uncurated ids that are **not** in that file
 as "New upstream models nobody has reviewed yet", and writes them as Markdown
-to the path in `UNREVIEWED_MODELS_REPORT` when it is set. It writes that file
-before its hard failures, so the list exists even in a week when a curated id
-is missing.
+to the path in `UNREVIEWED_MODELS_REPORT` when it is set. The list exists
+even in a week when a curated id is missing. Each line shows the release
+date, the price per million tokens when models.dev has one
+(`$4 / $20 per 1M`) and the closest curated id (`closest curated:
+\`gemini-4-argon\``: the curated id with the longest shared prefix of at
+least four characters, a tie going to the greatest id), so a reviewer sees
+at once which model a new id probably succeeds and what it costs.
 
 The weekly drift check (below) surfaces that list every week in two places:
 a "New upstream models nobody has reviewed" section in the refresh PR body,
@@ -751,18 +773,35 @@ prints the same problems in its log.
 
 ## Scheduled drift check
 
-A weekly cron (`.github/workflows/models-drift-check.yml`, `0 9 * * 1`,
-also `workflow_dispatch`) runs `pnpm run models:fetch` so a stale
-snapshot never silently ships. It also runs the successor detector above,
-proposing same-family successors in the same weekly PR.
+A cron twice a week (`.github/workflows/models-drift-check.yml`,
+`0 9 * * 1,4`: Monday and Thursday, also `workflow_dispatch`) runs
+`pnpm run models:fetch` so a stale snapshot never silently ships. It also
+runs the successor detector above, proposing same-family successors in the
+same PR. Every issue it opens is assigned to the repository variable
+`MODELS_DRIFT_ASSIGNEE` (default `serhii-chernenko`), and a comment on an
+existing open issue adds the assignee again. Before 2026-12-15 its failure
+issue landed in Linear unassigned (BES-623).
+
+A second workflow, `.github/workflows/models-drift-watchdog.yml` (daily at
+07:40 UTC), guards against a scheduled run that GitHub silently skips (it
+skipped three on 2026-11-16, 23 and 30). `scripts/drift-watchdog-decision.mjs`
+(pure logic, `tests/unit/scripts/drift-watchdog-decision.spec.ts`) takes the
+newest drift check run that completed and was not canceled: older than 100
+hours starts one with `gh workflow run`; older than 192 hours (8 days), or
+no run at all, also opens or comments on an assigned issue marked
+`<!-- models-drift-watchdog -->` ("models.dev drift check has not run for 8
+days"); a run within 100 hours closes that issue again.
 
 Step order in the job:
 
 1. **Fetch model metadata** — `pnpm run models:fetch`, exit code captured
-   without short-circuiting later steps. It also writes the unreviewed
-   models list (see "New upstream models every week"), which the next step
-   reads as `found` (`true`, `false`, or `unknown` when the catalog never
-   loaded).
+   without short-circuiting later steps. The step output `fetched` is true
+   for exit 0 and exit 3 (a snapshot was written), and every later step
+   that needs a snapshot is gated on `fetched`, not on exit 0. It also
+   writes the unreviewed models list (see "New upstream models every
+   week"), which the next step reads as `found` (`true`, `false`, or
+   `unknown` when the catalog never loaded), and the missing models
+   report (`MISSING_MODELS_REPORT`).
 2. **Commit snapshot refresh** — if the snapshot file is dirty, commits
    `providers/data/models-dev-snapshot.json` directly with `git commit`
    (bot identity, `chore(models): refresh models.dev metadata snapshot`).
@@ -777,11 +816,12 @@ Step order in the job:
    Providers without a pinned spec (google, openai) are skipped.
 4. **Refresh snapshot for proposed models** (only if a successor was
    proposed) — reruns `pnpm run models:fetch` so the newly curated id gets
-   its own snapshot entry, or the next run would hard-fail on it as
-   missing. Its log goes to `models-fetch-proposed.log`, so
-   `models-fetch.log` keeps the first fetch, and its exit code is captured:
-   a failure (for example a proposed id incomplete on models.dev) drops the
-   proposal instead of stopping the job.
+   its own snapshot entry, or the next run would report it as missing. Its
+   log goes to `models-fetch-proposed.log`, so `models-fetch.log` keeps the
+   first fetch, and its own `fetched` output is captured: a failure (exit
+   code other than 0 or 3, for example a network failure) drops the proposal
+   instead of stopping the job. The decision step receives
+   `PROPOSED_FETCH_EXIT` as `0` when `fetched` is true.
 5. **Validate** — `scripts/validate-model-catalog.sh` runs `pnpm run lint`,
    `pnpm run typecheck` (the script runs `wrangler types` itself, so the
    Cloudflare env types are always generated first) and a
@@ -822,7 +862,9 @@ Step order in the job:
    second fetch only when the proposal was kept), a "Validation" section
    (passed, or the last 80 lines of the failure), a "proposal dropped"
    section with the successor log and the failed step's log, the
-   unreviewed models list when it is not empty, plus (when a
+   "Curated models missing on models.dev" section when the missing report
+   is not empty (the previous snapshot entries were kept and each id needs a
+   deliberate edit), the unreviewed models list when it is not empty, plus (when a
    successor was kept) the successor report and a reviewer checklist:
    verify capability flags against the provider's own docs, no action
    needed if satisfied, add a rejected id to `DECLINED_IDS` in
@@ -895,6 +937,16 @@ whole job, so no PR showed the drift. The test now expects the snapshot cost
 merged with the pinned cost, and the workflow always opens the refresh PR
 with the validation result instead of failing before it.
 
+The seven silent weeks were the second half of the same problem. The fetch
+script itself was the hard stop: one dropped curated id meant no snapshot, no
+price drift report and no refresh PR, and its failure issue reached Linear
+unassigned. BES-623 turned that hard fail into the soft fail described in
+"Soft failure on a retired model" (the snapshot is written with the previous
+entries kept, exit 3, the run stays red), moved the cron to Monday and
+Thursday, assigned every issue the workflow opens, and added the daily
+watchdog workflow for the scheduled runs GitHub skipped on 2026-11-16, 23
+and 30.
+
 - **Success:** if the snapshot changed or a successor was kept, the
   workflow opens a refresh PR (label `dependencies`) carrying one or two
   commits as above. A human still reads the diff — a refreshed snapshot can
@@ -902,12 +954,14 @@ with the validation result instead of failing before it.
   its capability flags spot-checked against the provider's docs.
 - **Failure:** the job stays a loud red X and a human-visible tracking issue
   is opened (or commented on, deduplicated). Two disjoint paths:
-  - If a curated id is missing or incomplete on models.dev, the fetch script
-    hard-fails (see below). The workflow captures the exit code, writes the
-    full fetch log to the job summary, and opens or comments on a single
-    tracking issue (deduped by a `<!-- models-drift-check -->` body marker).
-    The script's hard-fail is **not** softened — the deliberate catalog edit
-    is still made by hand.
+  - If `models:fetch` exits non-zero, the workflow captures the exit code,
+    writes the full fetch log to the job summary, and opens or comments on a
+    single tracking issue (deduped by a `<!-- models-drift-check -->` body
+    marker). For exit 3 (a curated id missing or incomplete, see "Soft
+    failure on a retired model") the snapshot was refreshed with the
+    previous entries, the refresh PR still opens, and the issue body says so,
+    lists the ids and links that PR. The run stays red anyway: the deliberate
+    catalog edit is still made by hand.
   - If `models:fetch` exits 0 but the refreshed snapshot fails validation
     (after the draft refresh PR is opened), a proposal is dropped with
     nothing else to PR, or any other later step fails, a separate catch-all

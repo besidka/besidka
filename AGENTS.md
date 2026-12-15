@@ -606,7 +606,7 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   metadata fetched from models.dev (`providers/data/*.snapshot.json`,
   `scripts/fetch-models-metadata.mjs`); the per-field merge policy; why a
   curated-id-driven join can't pull in junk/legacy/open-weights models;
-  the `EXEMPT_IDS` hard-fail behavior; DB-persisted cross-device favorites;
+  the `EXEMPT_IDS` soft-fail behavior (BES-623); DB-persisted cross-device favorites;
   owner action items and known trade-offs
 - `docs/postmortems/2026-11-21-postmortem-social-sign-in-redirect-uri.md` -
   Google and GitHub sign-in broken for a week (BES-489): Nuxt 4.6.4 reports

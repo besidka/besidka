@@ -544,6 +544,25 @@ Triggers once per day (`cron: 23 3 * * *`) and manually via
 2. Runs `./scripts/clean-gh-runs.sh --yes --limit 500`
 3. Deletes skipped runs and runs matching cleanup title patterns
 
+### `models-drift-check.yml` - Models Metadata Drift Check
+
+Triggers on Monday and Thursday (`cron: 0 9 * * 1,4`) and manually via
+`workflow_dispatch`. Runs `pnpm run models:fetch`, proposes same-family
+successors, validates the catalog and opens a refresh PR. A curated id that
+models.dev dropped no longer stops the refresh: the fetch exits with code 3,
+the snapshot keeps the previous entries for those ids, the PR lists them and
+the run stays red. Issues it opens are assigned to the repository variable
+`MODELS_DRIFT_ASSIGNEE` (default `serhii-chernenko`). See
+[`/docs/models-data-fetching.md`](/docs/models-data-fetching.md).
+
+### `models-drift-watchdog.yml` - Models Drift Watchdog
+
+Triggers daily (`cron: 40 7 * * *`) and manually via `workflow_dispatch`.
+Reads the newest completed, not canceled run of `models-drift-check.yml`
+(`scripts/drift-watchdog-decision.mjs`): older than 100 hours starts one with
+`gh workflow run`, older than 8 days opens an assigned issue (marker
+`<!-- models-drift-watchdog -->`), a fresh run closes that issue again.
+
 ### `linear-docs-sync.yml` - Sync Docs to Linear
 
 Triggers on pushes to `main` that touch `docs/**` (or the sync script), and

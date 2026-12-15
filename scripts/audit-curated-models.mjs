@@ -10,10 +10,16 @@ export function findUncuratedModels(remoteModels, curatedIds) {
   return Object.entries(remoteModels)
     .filter(([id]) => !curatedIds.has(id))
     .map(([id, model]) => {
+      const hasCost = typeof model.cost?.input === 'number'
+        && typeof model.cost?.output === 'number'
+
       return {
         id,
         name: model.name,
         releaseDate: model.release_date,
+        ...(hasCost
+          ? { cost: { input: model.cost.input, output: model.cost.output } }
+          : {}),
       }
     })
     .sort((a, b) => {
@@ -27,6 +33,52 @@ export function findUncuratedModels(remoteModels, curatedIds) {
 
       return b.releaseDate.localeCompare(a.releaseDate)
     })
+}
+
+/**
+ * The curated id that shares the longest string prefix with `id` (at least
+ * four characters), so a new upstream id such as `gemini-4-argon` points at
+ * the curated model it most likely succeeds. A tie goes to the
+ * lexicographically greatest id; no match gives `null`.
+ */
+export function findClosestCuratedId(id, curatedIds) {
+  const minimumPrefixLength = 4
+  let closestId = null
+  let closestLength = 0
+
+  for (const curatedId of curatedIds) {
+    const prefixLength = commonPrefixLength(id, curatedId)
+
+    if (prefixLength < minimumPrefixLength) {
+      continue
+    }
+
+    const isLonger = prefixLength > closestLength
+    const isGreaterTie = prefixLength === closestLength
+      && curatedId > closestId
+
+    if (isLonger || isGreaterTie) {
+      closestId = curatedId
+      closestLength = prefixLength
+    }
+  }
+
+  return closestId
+}
+
+function commonPrefixLength(first, second) {
+  const limit = Math.min(first.length, second.length)
+  let length = 0
+
+  while (length < limit && first[length] === second[length]) {
+    length++
+  }
+
+  return length
+}
+
+function formatPrice(value) {
+  return String(Number(value.toFixed(4)))
 }
 
 export function formatUncuratedModelsReport(providerReports) {
@@ -100,7 +152,9 @@ export function findUnreviewedModels(uncuratedModels, reviewedIds) {
  * Markdown for the tracking issue and the refresh PR. Returns an empty
  * string when every uncurated id was reviewed, so the workflow can test the
  * file for content. An `@` in a models.dev name is written as `&#64;`, so
- * it never mentions a GitHub user.
+ * it never mentions a GitHub user. A model with `cost` and
+ * `closestCuratedId` also shows its price per million tokens and the curated
+ * id it most likely succeeds.
  */
 export function formatUnreviewedModelsMarkdown(providerReports) {
   const reports = providerReports.filter(({ models }) => {
@@ -118,8 +172,23 @@ export function formatUnreviewedModelsMarkdown(providerReports) {
     lines.push(...models.map((model) => {
       const name = String(model.name ?? model.id).replaceAll('@', '&#64;')
 
-      return `- \`${model.id}\` (${name}, released `
-        + `${model.releaseDate ?? 'unknown'})`
+      const details = [
+        name,
+        `released ${model.releaseDate ?? 'unknown'}`,
+      ]
+
+      if (model.cost) {
+        details.push(
+          `$${formatPrice(model.cost.input)} / `
+          + `$${formatPrice(model.cost.output)} per 1M`,
+        )
+      }
+
+      if (model.closestCuratedId) {
+        details.push(`closest curated: \`${model.closestCuratedId}\``)
+      }
+
+      return `- \`${model.id}\` (${details.join(', ')})`
     }))
     lines.push('')
   }
