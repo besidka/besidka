@@ -40,6 +40,7 @@
     "chats/shared-pwa-handoff.md": "25edc0bf-8f7f-47d4-b854-ffc605249245",
     "chats/stuck-generation-guard.md": "86e66d64-90f9-4ad7-9f25-b3db1fd23a92",
     "chats/voice-input.md": "44635dfa-75d6-4b65-849e-ac45de720df2",
+    "chunk-load-recovery.md": "347ff0f4-ca41-4af8-8703-276290a91f3a",
     "ci-e2e-webserver-exit.md": "427d8639-e9be-43cf-96fa-9148da9d3a74",
     "ci-pull-request-checkout-ref.md": "c9311cd8-caab-49d7-bf42-6315a2bb8cda",
     "ci-runner-blacksmith-to-github.md": "6b30fe6d-0f42-4e1c-b46c-1499f74ce51f",
