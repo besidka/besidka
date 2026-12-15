@@ -593,6 +593,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     }
 
     announce('Consent saved. Tap the microphone to start')
+    useSuccessMessage('Consent saved', 'Tap the microphone to start.')
   }
 
   /**

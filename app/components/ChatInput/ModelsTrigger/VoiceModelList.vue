@@ -17,7 +17,7 @@
           :aria-selected="!selectedModelId"
         >
           <div
-            class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 transition-colors"
+            class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:py-2.5 transition-colors"
             :class="getRowClass(AUTOMATIC_OPTION_ID, !selectedModelId, false)"
           >
             <button
@@ -77,7 +77,7 @@
               :aria-disabled="isDisabled(entry) ? true : undefined"
             >
               <div
-                class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 transition-colors"
+                class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:py-2.5 transition-colors"
                 :class="getRowClass(
                   getOptionId(entry.id),
                   selectedModelId === entry.id,
@@ -130,13 +130,15 @@
                   </span>
                   <span
                     v-if="entry.model.priceTier"
+                    v-tooltip:bottom="entry.model.price.display"
                     :data-testid="`voice-model-price-${entry.id}`"
-                    class="badge badge-xs badge-soft shrink-0 font-semibold tooltip tooltip-soft tooltip-bottom"
+                    class="badge badge-xs badge-soft shrink-0 font-semibold"
                     :class="[
                       getPriceTierClass(entry.model.priceTier),
                       { 'max-xs:ml-5': !isMissingKey(entry) },
                     ]"
-                    :data-tip="entry.model.price.display"
+                    data-tooltip-soft
+                    :data-tooltip-tone="getPriceTierTone(entry.model.priceTier)"
                   >
                     {{ entry.model.priceTier }}
                     <span class="sr-only">
@@ -155,16 +157,15 @@
                     class="shrink-0 flex gap-1 items-center xs:ml-auto"
                   >
                     <span
+                      v-tooltip:bottom="languageTooltip(entry)"
                       :data-testid="`voice-model-languages-${entry.id}`"
                       :data-tier="languageTier(entry)"
                       role="img"
                       :aria-label="languageTooltip(entry)"
                       class="capability-chip shrink-0 flex items-center p-1 rounded-full"
-                      :class="[
-                        languageIconClass(entry),
-                        { 'tooltip tooltip-soft tooltip-bottom': hasTooltip },
-                      ]"
-                      :data-tip="languageTooltip(entry)"
+                      :class="languageIconClass(entry)"
+                      data-tooltip-soft
+                      :data-tooltip-tone="languageTone(entry)"
                     >
                       <Icon
                         name="lucide:languages"
@@ -175,7 +176,7 @@
                 </component>
                 <span
                   data-testid="voice-model-actions"
-                  class="shrink-0 flex items-center gap-1 max-xs:flex-col pointer-coarse:gap-3"
+                  class="shrink-0 flex items-center gap-1 max-xs:flex-col pointer-coarse:gap-5"
                 >
                   <button
                     type="button"
@@ -231,9 +232,11 @@
                   </h3>
                   <span
                     v-if="entry.model.priceTier"
-                    class="badge badge-soft shrink-0 font-semibold tooltip tooltip-soft tooltip-bottom"
+                    v-tooltip:bottom="entry.model.price.display"
+                    class="badge badge-soft shrink-0 font-semibold"
                     :class="getPriceTierClass(entry.model.priceTier)"
-                    :data-tip="entry.model.price.display"
+                    data-tooltip-soft
+                    :data-tooltip-tone="getPriceTierTone(entry.model.priceTier)"
                   >
                     {{ entry.model.priceTier }}
                   </span>
@@ -363,7 +366,7 @@ import {
 import { getProviders } from '#shared/utils/providers'
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { VoiceGatewaySearchMatch } from '~/types/models-picker'
-import { getPriceTierClass } from '~/utils/models-picker'
+import { getPriceTierClass, getPriceTierTone } from '~/utils/models-picker'
 
 interface VoiceModelSection {
   id: string
@@ -405,14 +408,9 @@ const {
   selectedModelId,
 } = useVoiceInputKeys()
 const { providers } = getProviders()
-const { isDesktop } = useDevice()
 
 const detailId = shallowRef<string | null>(null)
 const highlightedOptionId = shallowRef<string | null>(null)
-
-const hasTooltip = computed<boolean>(() => {
-  return isDesktop
-})
 
 function isLegacy(entry: TranscriptionModelEntry): boolean {
   return entry.model.status === 'deprecated'
@@ -518,6 +516,19 @@ function languageIconClass(entry: TranscriptionModelEntry): string {
       return 'text-warning'
     default:
       return 'text-base-content/60'
+  }
+}
+
+function languageTone(
+  entry: TranscriptionModelEntry,
+): 'success' | 'warning' | undefined {
+  switch (languageTier(entry)) {
+    case 'many':
+      return 'success'
+    case 'few':
+      return 'warning'
+    default:
+      return undefined
   }
 }
 

@@ -120,10 +120,11 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
     const wrapper = await mountList()
     const badge = wrapper.get('[data-testid="voice-model-price-gpt-transcribe"]')
 
-    expect(badge.attributes('data-tip')).toBe('$0.0045 / minute')
-    expect(badge.classes()).toEqual(
-      expect.arrayContaining(['tooltip', 'tooltip-soft', 'tooltip-bottom']),
-    )
+    expect(badge.attributes('data-tooltip')).toBe('$0.0045 / minute')
+    expect(badge.attributes('data-tooltip-side')).toBe('bottom')
+    expect(badge.attributes('data-tooltip-soft')).toBeDefined()
+    expect(badge.attributes('data-tooltip-tone')).toBe('success')
+    expect(badge.classes()).not.toContain('tooltip')
   })
 
   it('opens the model details with price and languages', async () => {
@@ -202,7 +203,10 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
       expect.arrayContaining(['capability-chip', 'text-success']),
     )
     expect(unknown.attributes('data-tier')).toBe('unknown')
-    expect(unknown.attributes('data-tip')).toBe('Language count not published')
+    expect(many.attributes('data-tooltip-tone')).toBe('success')
+    expect(unknown.attributes('data-tooltip'))
+      .toBe('Language count not published')
+    expect(unknown.attributes('data-tooltip-tone')).toBeUndefined()
   })
 
   it('lists favorites first and toggles one', async () => {

@@ -17,7 +17,7 @@
     <div
       v-if="isVoiceMode"
       data-testid="models-picker-voice-banner"
-      class="shrink-0 flex flex-wrap items-center gap-2 px-2.5 py-2 border-b border-accent/30 bg-accent/10"
+      class="shrink-0 flex items-center gap-2 px-2.5 py-2 border-b border-accent/30 bg-accent/10"
       :class="{ 'rounded-t-2xl': !keyBanner && !isSheet }"
     >
       <Icon
@@ -25,16 +25,29 @@
         size="16"
         class="shrink-0 text-accent"
       />
+      <ProviderIcon
+        v-if="activeGateway"
+        :provider-id="activeGateway.id"
+        :label="activeGateway.label"
+        class="!size-4 shrink-0 text-accent"
+      />
       <span
         class="grow min-w-0 truncate text-xs font-semibold text-accent"
       >
-        Voice input · used only for dictation
+        <template v-if="activeGateway">
+          {{ activeGateway.label }}<span class="max-sm:sr-only"> · voice
+            input</span>
+        </template>
+        <template v-else>
+          Voice input<span class="max-sm:sr-only"> · used only for
+            dictation</span>
+        </template>
       </span>
       <label class="sr-only" :for="voiceLanguageId">Dictation language</label>
       <select
         :id="voiceLanguageId"
         data-testid="models-picker-voice-language"
-        class="select w-auto shrink-0 rounded-full"
+        class="select w-auto max-w-32 shrink-0 rounded-full"
         :class="isSheet ? 'select-sm pointer-coarse:min-h-11' : 'select-xs'"
         :value="voiceInputSettings.language ?? ''"
         @change="onVoiceLanguageChange"
@@ -48,6 +61,20 @@
         </option>
       </select>
       <button
+        v-if="activeGateway"
+        type="button"
+        data-testid="models-picker-gateway-exit"
+        class="btn btn-ghost btn-xs hitslop shrink-0 gap-1 rounded-full"
+        @click="setProviderMode"
+      >
+        <Icon
+          name="lucide:arrow-left"
+          size="12"
+        />
+        Providers
+      </button>
+      <button
+        v-else
         type="button"
         data-testid="models-picker-voice-exit"
         class="btn btn-ghost btn-xs hitslop shrink-0 gap-1 rounded-full"
@@ -61,10 +88,10 @@
       </button>
     </div>
     <div
-      v-if="activeGateway"
+      v-else-if="activeGateway"
       data-testid="models-picker-gateway-banner"
       class="shrink-0 flex items-center gap-2 px-2.5 py-2 border-b border-accent/30 bg-accent/10"
-      :class="{ 'rounded-t-2xl': !keyBanner && !isSheet && !isVoiceMode }"
+      :class="{ 'rounded-t-2xl': !keyBanner && !isSheet }"
     >
       <ProviderIcon
         :provider-id="activeGateway.id"

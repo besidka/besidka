@@ -9,12 +9,12 @@ import { getProviders } from '#shared/utils/providers'
 
 /**
  * Which voice routes the user can dictate with: direct providers (OpenAI,
- * Google, xAI) and gateways (Cloudflare AI Gateway, OpenRouter, Vercel AI
- * Gateway). Unlike `hasKeyForProvider` this fails closed: until the key
- * summary loads no route counts, so the mic, the Voice chip and the model
- * rows never appear on a guess. "Automatic" walks direct keys only and is a
- * real choice only with two or more of them; a gateway model is used only
- * when the user picked it. See `docs/chats/voice-input.md`.
+ * Google, xAI, DeepSeek, Qwen) and gateways (Cloudflare AI Gateway,
+ * OpenRouter, Vercel AI Gateway). Unlike `hasKeyForProvider` this fails
+ * closed: until the key summary loads no route counts, so the mic, the Voice
+ * chip and the model rows never appear on a guess. "Automatic" walks direct
+ * keys only and is a real choice only with two or more of them; a gateway
+ * model is used only when the user picked it. See `docs/chats/voice-input.md`.
  */
 export function useVoiceInputKeys() {
   const { savedKeyProviderIds } = useUserKeys()

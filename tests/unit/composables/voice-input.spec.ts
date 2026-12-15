@@ -11,6 +11,7 @@ enableAutoUnmount(afterEach)
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   errorMessage: vi.fn(),
+  successMessage: vi.fn(),
   setVoiceInput: vi.fn(),
   captureStop: vi.fn(),
   startCapture: vi.fn(),
@@ -69,6 +70,7 @@ mockNuxtImport('useLegalConsent', () => {
 })
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useErrorMessage', () => mocks.errorMessage)
+mockNuxtImport('useSuccessMessage', () => mocks.successMessage)
 
 vi.mock('~/composables/ios-in-app-browser', () => ({
   isIosInAppBrowser: mocks.isInAppBrowser,
@@ -294,6 +296,10 @@ describe('useVoiceInput', () => {
       expect(mocks.setVoiceInput).toHaveBeenCalledWith({
         noticeAckProviders: ['deepseek'],
       })
+      expect(mocks.successMessage).toHaveBeenCalledWith(
+        'Consent saved',
+        'Tap the microphone to start.',
+      )
     })
 
   it('loads the consent state before the first tap on DeepSeek', async () => {

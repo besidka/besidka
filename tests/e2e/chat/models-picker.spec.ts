@@ -55,6 +55,22 @@ test.describe('desktop', () => {
     await expect(page.locator('[data-testid="models-picker-search"]'))
       .toBeFocused()
   })
+
+  test('shows the favorite hint on a chat model row', async ({ page }) => {
+    await openNewChat(page)
+    await page.locator(MODEL_TRIGGER).click()
+
+    const star = page.locator(MODEL_PANEL)
+      .locator('[data-testid="model-favorite-toggle"]')
+      .nth(1)
+
+    await star.hover()
+
+    await expect(page.locator('.js-app-tooltip.tooltip-open'))
+      .toBeVisible()
+    await expect(page.locator('.js-app-tooltip .tooltip-content'))
+      .toHaveText(/favorites/)
+  })
 })
 
 test.describe('mobile', () => {

@@ -241,11 +241,6 @@ export function findTranscriptionModel(
 }
 
 /**
- * Finds a model by the route and model id a message record stores. A record
- * saved before gateways existed has a direct provider and a model id, which
- * this resolves the same way.
- */
-/**
  * The provider whose voice transfer consent (Art. 49(1)(a)) a recording to
  * this entry needs: DeepSeek or Qwen directly, or the vendor a gateway
  * passes the request to (`qwen/` on OpenRouter), by the same mapping as the
@@ -261,6 +256,11 @@ export function getVoiceInputTransferProviderId(
   })
 }
 
+/**
+ * Finds a model by the route and model id a message record stores. A record
+ * saved before gateways existed has a direct provider and a model id, which
+ * this resolves the same way.
+ */
 export function findTranscriptionModelByRoute(
   providers: Providers,
   route: string,
@@ -274,9 +274,9 @@ export function findTranscriptionModelByRoute(
 /**
  * The voice model a dictation uses. A saved model wins while it is active
  * and its route has a key; otherwise "Automatic" walks the fixed order of
- * direct providers (OpenAI, Google, xAI) and takes that provider's default
- * model. Automatic never picks a gateway: a gateway model is used only when
- * the user saved it. The client (tooltip, picker) and the server (the
+ * direct providers (`VOICE_INPUT_AUTOMATIC_ORDER`) and takes that provider's
+ * default model. Automatic never picks a gateway: a gateway model is used
+ * only when the user saved it. The client (tooltip, picker) and the server (the
  * transcription route) call the same function, so they never disagree.
  */
 export function resolveVoiceInputModel(

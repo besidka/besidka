@@ -702,7 +702,14 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
         '[data-testid="voice-model-vercel:google/gemini-3.5-transcribe"]',
       ).exists()).toBe(false)
 
-      await wrapper.get('[data-testid="models-picker-voice-exit"]')
+      expect(wrapper.get('[data-testid="models-picker-voice-banner"]')
+        .text()).toContain('Vercel')
+      expect(wrapper.find('[data-testid="models-picker-gateway-banner"]')
+        .exists()).toBe(false)
+      expect(wrapper.find('[data-testid="models-picker-voice-exit"]')
+        .exists()).toBe(false)
+
+      await wrapper.get('[data-testid="models-picker-voice-chip"]')
         .trigger('click')
 
       expect(wrapper.find('[data-testid="models-picker-voice-list"]')
@@ -728,13 +735,29 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       await wrapper.get('[data-testid="voice-gateway-match-vercel"]')
         .trigger('click')
 
-      expect(wrapper.get('[data-testid="models-picker-gateway-banner"]')
+      expect(wrapper.get('[data-testid="models-picker-voice-banner"]')
         .text()).toContain('Vercel')
       expect((wrapper.get('input').element as HTMLInputElement).value)
         .toBe('fish audio')
       expect(wrapper.find(
         '[data-testid="voice-model-vercel:fish-audio/transcribe-1"]',
       ).exists()).toBe(true)
+
+      wrapper.unmount()
+    })
+
+    it('goes back to the direct voice models from a gateway', async () => {
+      const wrapper = await mountVoice()
+
+      await wrapper.get('[data-testid="models-picker-gateway-vercel"]')
+        .trigger('click')
+      await wrapper.get('[data-testid="models-picker-gateway-exit"]')
+        .trigger('click')
+
+      expect(wrapper.find('[data-testid="voice-model-gpt-transcribe"]')
+        .exists()).toBe(true)
+      expect(wrapper.find('[data-testid="models-picker-voice-exit"]')
+        .exists()).toBe(true)
 
       wrapper.unmount()
     })
