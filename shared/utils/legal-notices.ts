@@ -309,6 +309,24 @@ export const LEGAL_NOTICES = [
       + 'in the Privacy Policy.',
     ],
   },
+  {
+    id: '2026-12-voice-input-providers',
+    documents: ['privacy-policy'],
+    publishedAt: '2026-12-15T09:00:00Z',
+    sendFrom: '2026-12-15T09:00:00Z',
+    effectiveAt: '2027-01-18',
+    alreadyAvailable: true,
+    summary: [
+      'Voice input now also works with your own xAI, DeepSeek or Qwen key, '
+      + 'and with voice models under your own Vercel AI Gateway, OpenRouter '
+      + 'or Cloudflare AI Gateway account. "Automatic" never picks a gateway.',
+      'DeepSeek (China) and Qwen (Singapore) get your recordings only after a '
+      + 'separate consent for voice. Your chat consent does not cover voice, '
+      + 'and you can withdraw it on the Security page.',
+      'As before, Besidka does not store the recording, and your voice is '
+      + 'never used to identify you. See the Privacy Policy.',
+    ],
+  },
 ] as const satisfies readonly LegalNotice[]
 
 export function parseNoticeInstant(value: string): number {

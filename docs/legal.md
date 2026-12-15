@@ -1475,10 +1475,18 @@ Engineer-drafted, not lawyer-reviewed.
   key withdraws both. The route answers 403 `TRANSFER_CONSENT_REQUIRED` with
   `purpose: 'voice'`, and the client asks before the microphone opens.
 - **Privacy Policy text.** The owner approved the exact text on 2026-12-14
-  (project file `bes-23/privacy-608-draft.md`). Owner decision, 2026-12-14:
-  no banner and no `LEGAL_NOTICES` entry; only the "Last updated" date
-  changes, and a user who picks DeepSeek or Qwen sees the voice consent
-  before the first recording. `CURRENT_CONSENT_VERSION` is unchanged.
+  (project file `bes-23/privacy-608-draft.md`). A user who picks DeepSeek or
+  Qwen also sees the voice consent before the first recording.
+- **Notice `2026-12-voice-input-providers` (owner approved, 2026-12-15).**
+  The owner approved the exact three-bullet text on a decision card and
+  chose a banner only: an in-app banner and a change-history entry, no email
+  approval in `/admin/legal`, `NUXT_LEGAL_NOTICE_SWEEP_ENABLED` stays off.
+  `publishedAt` and `sendFrom` are `2026-12-15T09:00:00Z`, `effectiveAt` is
+  `2027-01-18` (owner approved on a second card, so the lead with the
+  delivery buffer is at least 33 days), and `alreadyAvailable` is true. If
+  the text deploys after 2026-12-17, all three dates move together so the real lead stays at
+  least 30 days. The `privacy-policy` revision now names this notice.
+  `CURRENT_CONSENT_VERSION` is unchanged.
 - **Records.** Art. 30 row 4a and DPIA section 3.18 and risk 121.
 
 ## Not legal advice
