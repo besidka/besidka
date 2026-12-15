@@ -41,6 +41,10 @@ Everything below lives in a Cloudflare D1 database, except files, which live in 
 - Your linked Google or GitHub account, if you sign in that way, and which sign-in method you used last
 - A hash of your password, if you sign in with a password. I never store the password itself.
 
+### Your storage plan
+
+- Your storage plan: its name (Free or VIP), your storage allowance, how many files and how much attached data one message may carry, how long your uploaded files are kept, how many image transforms the plan includes and how many you used. Plans cost nothing. I set them by hand for each account, and you see yours on the Storage page.
+
 ### Your content
 
 - Your chats and messages. The full message content is stored, including text, attachments references and model output.
@@ -98,7 +102,7 @@ The campaign tags travel in the web address and in the page's memory only. I do 
 
 - Which experimental features your account may use, where I set it by hand: a role I gave your account (such as tester), a feature I turned on or off for your account, with an optional end date, the version of the feature I chose for it and a short note of why, and the account id of whoever made the change
 - Which experimental features that use your API keys you switched on or off on the Labs page, and when, and whether you objected to gradual rollouts and version tests
-- A log of the changes made to feature access
+- A log of the changes made to feature access and to storage plans
 - What each of these holds is under [Experimental features](#experimental-features)
 
 ### Feedback on Auto web search
@@ -178,6 +182,7 @@ I record structured logs of requests and errors so I can keep the service workin
 | Count page views and interface events as aggregate counters | Legitimate interests — Art. 6(1)(f) |
 | Handle reports of illegal content, copyright notices and disputes of removals, and keep a record of them (see [Reports and notices about content](#reports-and-notices-about-content)) | Legal obligation — Art. 6(1)(c) where EU or Polish law requires me to act, for example an order from a court or authority; otherwise legitimate interests — Art. 6(1)(f): dealing with abuse, protecting rights holders and the people whose content is reported |
 | Answer your support requests and look up the chat or account they are about (see [Support requests](#support-requests)) | Contract — Art. 6(1)(b) when you ask about your own account or a chat in it; otherwise legitimate interests — Art. 6(1)(f): answering people who write to me and keeping the service working |
+| Look at an account in the admin area (its storage plan, how it signs in, counts of what it holds, its message counts and spend, and its feature access, never its content), set its storage plan, turn legal notice emails on or off for it, and keep a log of plan changes (see [The admin area](#the-admin-area)) | Legitimate interests — Art. 6(1)(f): running a free service fairly and safely on storage I pay for. You can object, see [Your rights](#your-rights) |
 | Receive, read and answer the feedback and ratings you send from inside Besidka, keep the screenshots you attach, and count ratings, including changed ones, to see how Besidka is doing (see [Feedback and ratings](#feedback-and-ratings)) | Contract, Art. 6(1)(b), when you ask for help with your own account; otherwise legitimate interests, Art. 6(1)(f): improving Besidka with what you chose to send. You can object, see [Your rights](#your-rights) |
 | Error and operational logging | Legitimate interests — Art. 6(1)(f) |
 | Security, abuse prevention and rate limiting, including for connected AI apps | Legitimate interests — Art. 6(1)(f) |
@@ -484,7 +489,7 @@ Every call is made by my server. The server sees one of Cloudflare's addresses, 
 
 The arguments of each call and its result are stored in the chat message like any other part of it, so they stay until you delete the chat, even though the log and the pending approval above hold no content or only hold it briefly. Results never become memory entries, never feed chat search and are not included when you share a chat: a shared page leaves out tool parts. What the model writes in its reply, including anything it quotes from a result, is ordinary chat text and is treated like the rest of the chat.
 
-Images a tool returns that are shown to the model are also kept with the chat, as hidden files in my file storage (Cloudflare R2) with a short record (a file name made from the connector and tool names, size and dimensions). They count against your storage allowance, expire with your file retention setting and are deleted with the chat, from the Storage page, by a connected app you allowed to delete them, or with your account. They never appear in a shared chat or a copied chat, and later messages do not send them to a model again.
+Images a tool returns that are shown to the model are also kept with the chat, as hidden files in my file storage (Cloudflare R2) with a short record (a file name made from the connector and tool names, size and dimensions). They count against your storage allowance, expire with your plan's file retention and are deleted with the chat, from the Storage page, by a connected app you allowed to delete them, or with your account. They never appear in a shared chat or a copied chat, and later messages do not send them to a model again.
 
 ### The server and its company receive the data under their own terms
 
@@ -574,7 +579,7 @@ Nothing in your Google account is read until you connect, and then only in these
 
 - **The connection.** For each way you connect: your Google account id and email address, the permissions Google granted, and the access and refresh tokens Google issued, encrypted in the same way as your API keys (see [Your API keys](#your-api-keys)), when they expire and the connection's status. The email address is shown on the connection card and nowhere else.
 - **Your own client.** Its client id and secret, stored as one encrypted value, and, if Besidka asked you to confirm that the Google Cloud project is yours, when you confirmed it. Besidka never shows the id and secret again after you save them.
-- **Copies of the files you pick.** They are ordinary files in your Besidka files (Cloudflare R2), marked as coming from Google Drive, with the Drive file id and when the file last changed in Drive. They expire with your file retention setting, **30 days** unless you changed it, and count against your storage allowance, as "Google Drive copies" on the Storage page. They are deleted earlier when the connection through Besidka's Google client, which they came through, ends (see [Managing and deleting your Google data](#managing-and-deleting-your-google-data)).
+- **Copies of the files you pick.** They are ordinary files in your Besidka files (Cloudflare R2), marked as coming from Google Drive, with the Drive file id and when the file last changed in Drive. They expire with your plan's file retention, **30 days** on the Free plan, and count against your storage allowance, as "Google Drive copies" on the Storage page. They are deleted earlier when the connection through Besidka's Google client, which they came through, ends (see [Managing and deleting your Google data](#managing-and-deleting-your-google-data)).
 - **What a tool reads.** The text a tool returns, such as a file, an email thread or your events, reaches the model only in the reply that read it, and the chat keeps references to it: for a Drive file its id, a cleaned name, the link and when it last changed; for an email thread its id, link and date, never its subject, sender, addresses or text; for a calendar event its id, link and start day; for a free or busy check, the first day it looked at and nothing about your schedule. What stays in the chat is what the model wrote from it, and the drafts, events and files you approved, including the addresses on a draft (see below).
 - **A paused reply.** If a reply stops to ask for your approval, what the Google tools returned in it waits in short-term storage for **up to 24 hours**, so that the model can continue where it stopped. It is deleted when the reply continues, when you send a new message, when you delete the chat or your account, or after 24 hours.
 - **What you approve to write.** The text and addresses of a Gmail draft (up to 10,000 characters of text), a calendar event (up to 4,000 characters of description) or a new Drive file (up to 12,000 characters), the text a change to a Google Doc quotes and the text it puts in (up to 4,000 characters per change), or the new content of a Google Doc you approved to replace (up to 24,000 characters), and the Drive names shown on a rename or move card, are stored in the chat as the request you approved, like the input of any tool. They can quote what the model read earlier.
@@ -725,7 +730,7 @@ A feature that uses your own API keys never switches on by itself. Even when you
 - **Your feature access.** The role and the per-account settings listed under [What I store](#experimental-feature-records), with the account id of whoever made the change. A setting with an end date stops applying on that date, and the record stays until it is removed or you delete your account.
 - **Your Labs choices.** For each feature that uses your keys, when you last switched it on and when you last switched it off, and, if you objected to gradual rollouts and version tests, when you did.
 - **The change log.** Each change to feature access: how it was made, the account that made it, the account it applied to, the feature, what kind of change it was, and the setting before and after, including the version, the end date and the note. It has no email or name fields; the note is a short free-text reason, which I write without names. The log is deleted automatically after **12 months**. If you delete your account, your account id and the notes are removed from every entry about your account (where you made the change or it applied to you), and the rest of the entry (the feature, the kind of change, when) stays until its 12 months are over.
-- **Log lines.** When a gradual rollout or version test gives you a feature, the request log line records the feature, the result, the version and the reason, with your pseudonymous user id. When feature access, a Labs switch or your objection changes, the log line records the account ids involved, the feature and the change, never an email address or the note. I use these lines to put feature access right again if I ever have to restore the database from a backup (see [Backups](#backups)). When I use the admin area, the log records which list I opened and how many results it had, never what I searched for.
+- **Log lines.** When a gradual rollout or version test gives you a feature, the request log line records the feature, the result, the version and the reason, with your pseudonymous user id. When feature access, a Labs switch or your objection changes, the log line records the account ids involved, the feature and the change, never an email address or the note. I use these lines to put feature access right again if I ever have to restore the database from a backup (see [Backups](#backups)). When I use the admin area, the log records which page I opened, the account number of an account I opened and how many results a list had, never what I searched for.
 - **Feature counters.** When a gradual rollout or version test gives you a feature, that is also counted on the server with the feature, the version and the reason, without a user id (see [Analytics](#analytics)).
 
 Your random position in a rollout is not stored. It is calculated each time it is needed. Nothing about experimental features is stored in your browser.
@@ -738,7 +743,7 @@ My legal basis for deciding feature access, for gradual rollouts and version tes
 
 ### Who can change feature access
 
-Only I hold the admin role. The admin area can be opened only from an account with a verified email address and two-factor authentication turned on. In the admin area I can search accounts by email address or name to change their access. Nobody else receives the records described in this section, apart from Cloudflare and Axiom, which store and log them for me (see [Who else receives your data](#who-else-receives-your-data)).
+Only I hold the admin role. The admin area can be opened only from an account with a verified email address and two-factor authentication turned on. In the admin area I can list and search accounts by email address, name or account number to change their access (see [The admin area](#the-admin-area)). Nobody else receives the records described in this section, apart from Cloudflare and Axiom, which store and log them for me (see [Who else receives your data](#who-else-receives-your-data)).
 
 ## Artifacts
 
@@ -836,7 +841,7 @@ A document that a connected app asked me to make is marked as created by a conne
 
 ### How long documents are kept, and deleting them
 
-- The outline and the file are kept together, as long as the file: 30 days by default, or what you set for your files. Deleting the file deletes the outline.
+- The outline and the file are kept together, as long as the file: 30 days on the Free plan, or what your [storage plan](#your-storage-plan) sets. Deleting the file deletes the outline.
 - **Deleting a chat deletes the documents made in it**, the file and the outline, unless the file is still used somewhere else, such as in another chat or as project knowledge. Then the file stays, and the title and the link to the deleted chat are removed from its record.
 - A document made by a connected app has no chat. It is kept until its file expires or you delete it.
 - Deleting your account deletes all your documents. The database record (the title and ids) can stay for up to 30 days in backups (see [Backups](#backups)). The outline and the file are in R2, which those backups do not cover.
@@ -856,7 +861,7 @@ You can attach Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) files to a cha
 
 ### How long the text is kept, and deleting it
 
-The text copy lives as long as its file, which is 30 days by default or what you set for your files, and it is deleted with the file: when you delete the file, when it expires, when you delete the chat it came from and the file is not used elsewhere, and when you delete your account. I log the format, whether the reading worked, sizes and error codes, never the text.
+The text copy lives as long as its file, which is 30 days on the Free plan or what your [storage plan](#your-storage-plan) sets, and it is deleted with the file: when you delete the file, when it expires, when you delete the chat it came from and the file is not used elsewhere, and when you delete your account. I log the format, whether the reading worked, sizes and error codes, never the text.
 
 ## Voice input
 
@@ -973,7 +978,7 @@ My logs are deliberately narrow. Specifically:
 - For memory and chat search, logs hold counts (what was saved, refused or skipped, how many chats matched a search), the category of a refused item, which model and provider were used, and technical error labels. They never hold the text of your memory, your chats, your search terms or anything you import.
 - For connected AI apps, the log line records which app called the interface, which action it used and its timing, with your pseudonymous user id. It never holds the content that was read or written.
 - For [connectors](#connectors-you-add), the log line records counts, the connector and chat ids, the host name, the tool's name, the outcome and the time taken, with your pseudonymous user id. It never holds the arguments, the results, an address with its query, a header or a token. One exception is outside my own logs: when you sign in to a connector, the return request carries a one-time code and a state value in its address, and Cloudflare's own Workers logs record that full address, for a period Cloudflare sets and I do not know. My log lines drop it. The code works once, is short-lived and is useless without a secret that never leaves my server.
-- For [experimental features](#experimental-features), the log line records which feature a gradual rollout or version test gave you, with the result, the version and the reason, and, when feature access, a Labs switch or your objection changes, the account ids involved, the feature and the change. It never holds an email address or the note an admin wrote, and when I search accounts in the admin area the search text is not logged. These lines are kept for 30 days.
+- For [experimental features](#experimental-features), the log line records which feature a gradual rollout or version test gave you, with the result, the version and the reason, and, when feature access, a Labs switch or your objection changes, the account ids involved, the feature and the change. It never holds an email address or the note an admin wrote, and when I search accounts in the admin area the search text is not logged, only the page I opened, the account number of an account I opened and how many results a list had. These lines are kept for 30 days.
 - For [artifacts](#artifacts), the log line records ids (artifact, version, link and report numbers), sizes and statuses, that an artifact's frame was closed because it tried to leave the page, and, for an AI feature inside an artifact, the provider, model, tokens, cost and time taken. It never holds an artifact's content, the progress you saved, or the text an artifact sent and the answer.
 - For [skills](#skills), the log line records ids, counts, sizes and outcomes, never a skill's text or files.
 - For [Google](#google-drive-gmail-and-calendar), the log line records the steps of connecting, the tool's name, the outcome, an error code, Google's error status, counts and how long a call took, with your pseudonymous user id. It never holds a token, your Google email address, a file name, a title, an id from Google, the call's arguments or any text from Google.
@@ -991,7 +996,7 @@ My logs are deliberately narrow. Specifically:
 | Recordings you make with voice input | Not stored by Besidka. Each phrase is held in my server's memory only during its request. At your provider, under its own terms; see [Voice input](#voice-input) |
 | The usage record of voice input (seconds, phrases, characters, model, estimated cost) | With the message, until you delete the chat or your account |
 | Documents (the outline and the record about it) | As long as their file, and deleted with it. Deleting a chat deletes the documents made in it unless the file is used elsewhere; see [Documents](#documents). |
-| Files | **30 days by default.** You can change this in your settings, including setting files never to expire. Files linked to a project as knowledge do not expire while they are linked. An hourly job deletes the expired file from R2 and then its database row. |
+| Files | **30 days on the Free plan.** How long depends on your [storage plan](#your-storage-plan), which the Storage page shows; on the VIP plan files do not expire. Files linked to a project as knowledge do not expire while they are linked. An hourly job deletes the expired file from R2 and then its database row. |
 | Share links | Until you revoke the share, or until the expiry you chose (1 hour, 1 day, 1 week, 1 month, 1 year, or never). Revoking deletes the share record. |
 | Artifacts and all their versions | Until you delete the artifact or your account. Deleting a chat does not delete its artifacts. An artifact removed on an authority's order as terrorist content, or one an authority asked me to preserve, is kept with the records about it for six months after the removal, or as long as the authority lawfully requires, and then deleted |
 | Artifact links | A link stops working when you revoke it or when it expires. Its record stays with the artifact until you delete the artifact or your account |
@@ -1041,11 +1046,11 @@ My logs are deliberately narrow. Specifically:
 | A connector's saved tool list | Up to 30 days after the last listing, and removed when you disconnect or delete the connector or delete your account |
 | Icons and tool lists of servers in the connector directory, which hold no user data | An icon up to 7 days, a tool list 1 day |
 | The arguments and results of connector tool calls | With the chat they came into, until you delete it. They never become memory entries and never appear in a shared chat |
-| Images a connector tool returned that were shown to the model | As your other files: they expire with your file retention setting, and are deleted with the chat, from the Storage page, or with your account. They count against your storage allowance and never appear in a shared chat |
+| Images a connector tool returned that were shown to the model | As your other files: they expire with your plan's file retention, and are deleted with the chat, from the Storage page, or with your account. They count against your storage allowance and never appear in a shared chat |
 | The copy of the official MCP Registry | Refreshed every hour and in full every day. An entry the registry drops leaves my copy within a day, and one I remove on request stays out |
 | Your Google connection (account id, email address, granted permissions, encrypted tokens) | Until you disconnect, your Google access ends, your access to that way of connecting ends, or you delete your account. The tokens are deleted when access ends, usually within a day or two of a revoke made at Google |
 | Your own Google client (client id and secret, encrypted, and when you confirmed that the project is yours) | Until you delete it, turn off **Your own Google client** or **Google Drive** in Labs, or delete your account |
-| Copies of the Google Drive files you pick | Your file retention setting (30 days by default), or until the connection through Besidka's Google client ends, whichever comes first, and deleted with your account |
+| Copies of the Google Drive files you pick | Your plan's file retention (30 days on the Free plan), or until the connection through Besidka's Google client ends, whichever comes first, and deleted with your account |
 | References to what Google tools read, the requests you approved for Google writes, and the replies in the chat | With the chat, until you delete it or your account |
 | What Google tools returned in a reply that waits for your approval | Up to 24 hours in short-term storage, and deleted sooner when the reply continues, you send a new message, or you delete the chat or your account |
 | Your Google tool settings | Until you change them or delete your account. An Always allow setting is also cleared when the connection of the client that runs the tool ends or moves to another Google account |
@@ -1104,6 +1109,23 @@ You can write to **[support@besidka.com](mailto:support@besidka.com)** when some
 - **What I do with it.** I read it, use the ids to find the records about that chat or account in my database and in my operational logs (see [Operational logging](#operational-logging)), work out what went wrong and answer you. I may open the chat itself only if you ask me to or agree when I ask. I do not share your request with anyone. The email reaches me through Cloudflare Email Routing, part of the Cloudflare infrastructure listed under [Who else receives your data](#who-else-receives-your-data), which forwards it to my Gmail mailbox, where I read and answer it.
 - **Why I may.** Contract under GDPR Art. 6(1)(b) when you ask about your own account or a chat in it, because helping you use the service is part of it. Otherwise legitimate interests under Art. 6(1)(f): answering people who write to me and keeping the service working. See the table above.
 - **How long I keep it.** Until the matter is closed, and then for 12 months, so I can follow up if the same problem comes back. The emails are deleted on the same schedule. Deleting your account does not delete a support email you sent; ask me in it and I delete it sooner.
+
+## The admin area
+
+Only I hold the admin role, and the admin area opens only from an account with a verified email address and two-factor authentication turned on. In it I can:
+
+- **List and search accounts** by email address, name or account number. The list shows the email address, the name, the day the account was created, its storage plan and its roles.
+- **Open one account** and see its name and email address, the day it was created and the day it was last used, how it signs in (password, Google or GitHub, and whether two-factor authentication, a passkey or push notifications are set up, yes or no), whether its email address is verified, which confirmations it gave (the Terms version it accepted, the age confirmation and the sensitive-information consent, each as a state and a day), which first steps it completed (such as adding a first key or sending a first message, with the day), its storage plan and how much of it is used, by type, how many image transforms it used, how many chats, projects, artifacts, documents, skills, connectors, memory entries, knowledge items, research jobs, connected apps, feedback messages and active share links it has, whether a Google connection is set up (yes or no), for which AI providers, AI gateways and search providers it holds a key (never the key), its feature access (see [Experimental features](#experimental-features)), and which [legal notices](#changes-to-this-policy) I emailed it, which notice banners it closed and whether it gets those emails.
+- **See its message counts** for the last 30 days or all time: how many messages and replies, in how many chats, the five models it used most with the number of replies, and an estimate of what those replies cost on its own keys, rounded to cents.
+- **Change its storage plan** and its limits, give or remove the tester role, and turn legal notice emails off or back on for it.
+
+I do not see there the content of your chats, files, projects, memory or skills, their titles or names, your API keys, the names or addresses of your connectors, anything from your Google account, what kind of information your memory holds, your IP address or your browser.
+
+I use it to set storage plans, to answer your [support requests](#support-requests), to find and stop abuse, and to choose testers. Nothing in it decides anything about you automatically. Plans cost nothing, and I never give one in exchange for money, a donation or a referral. If I lower your plan, I do not delete files you already have because of it: a smaller allowance only stops new files until you are under it, and a shorter retention applies only to new files.
+
+Every change I make to a plan or a role is kept in the change log described under [Experimental features](#experimental-features), with account numbers and the old and new limits, for 12 months. When I open the list or an account, my logs record which page I opened, the account number and how many results a list had, never what I searched for, and keep that for 30 days (see [Operational logging](#operational-logging)).
+
+My legal basis is legitimate interests (GDPR Art. 6(1)(f)): running a free service fairly and safely on storage I pay for. You can object at any time (see [Your rights](#your-rights)).
 
 ## Feedback and ratings
 
@@ -1173,6 +1195,7 @@ The full list, with names and durations, is in the [Cookie Policy](/cookie-polic
 - Your AI provider, AI gateway, search provider and TypeSafe AI API keys are encrypted as described above.
 - Access to production data is limited to the controller.
 - Only the controller holds the admin role, and the admin area can be opened only from an account with a verified email address and two-factor authentication turned on.
+- The admin area shows account details and counts, never content, and keeps a log of what I open and change there.
 - Connected AI apps get short-lived access tokens (15 minutes), refresh tokens that are replaced each time they are used, and only the permissions you ticked, which you can reduce at any time in Profile → Connected apps and which are checked on every request. Writing is off until you tick each change permission, deleting needs its own permission, and the number of changes an app can make per minute, and of deletions per hour, is limited.
 - Connector addresses must point to the public internet: I refuse addresses inside a network, do not follow a redirect to another site without asking you again, and check every connector request before it is sent. Connector tokens and keys are encrypted, and a tool whose definition changed after you reviewed it is hidden from the model until you review it again.
 
