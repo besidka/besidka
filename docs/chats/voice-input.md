@@ -163,6 +163,87 @@ up, so the same model id on two routes never mixes.
   14, green for 15 or more (owner, 2026-12-14), gray for a model whose
   provider publishes no list (`VOICE_INPUT_LANGUAGE_TIER_MIN`).
 
+## Keeping the voice catalog current (BES-616)
+
+The voice catalog stays hand curated: no source states the languages a
+model knows, and models.dev has almost no speech-to-text models, so the
+chat model drift check (`docs/models-data-fetching.md`) never sees them.
+Instead `.github/workflows/voice-models-drift-check.yml` runs on Monday
+and Thursday (06:37 UTC) and on `workflow_dispatch`. It is read only and
+opens no pull request. On a pull request that touches the catalog or the
+scripts it only runs `--imports-only`: it loads the curated `.ts` files
+under plain Node, fetches nothing and uses no secret, so a change the cron
+could not load fails there instead of on the next scheduled run.
+
+`scripts/check-voice-models.mjs` (pure logic in
+`scripts/voice-models-drift.mjs`) reads four sources without any user key:
+
+| Source | What it gives |
+|--------|---------------|
+| OpenRouter `GET /api/v1/models?output_modalities=transcription` | ids, prices, `expiration_date` |
+| Vercel AI Gateway `GET https://ai-gateway.vercel.sh/v1/models` (`type: transcription`) | ids, prices |
+| Cloudflare Workers AI model search, task "Automatic Speech Recognition", deprecated models included (`CLOUDFLARE_AI_READ_TOKEN` when set, else CI's `CLOUDFLARE_API_TOKEN`) | `@cf` ids, per audio minute prices |
+| models.dev | speech-to-text ids under the direct providers' keys |
+
+It reports:
+
+- **New models nobody has reviewed**: listed by a source, not curated, and
+  not in `providers/data/reviewed-uncurated-voice-models.json`.
+- **Curated models a source no longer lists** (Cloudflare partner models
+  such as `xai/grok-stt` have no catalog and are not checked).
+- **Price changes** over 1%. OpenRouter's `pricing.prompt` is per audio
+  token when the model also bills output tokens, per hour at a cent or
+  more (Microsoft), and per second otherwise.
+- **Retire dates** a source publishes that the curated entry lacks as
+  `retiredAt`.
+- **Direct provider gaps** (BES-611): a gateway id whose prefix is a direct
+  provider (`openai/`, `google/`, `x-ai/`, `spacexai/`, `qwen/`,
+  `deepseek/`) that the direct provider does not curate.
+- **Price checks older than 90 days** (`priceCheckedAt`), only for the
+  models no source prices: every direct provider model (no keyless price
+  API) and the Cloudflare partner models (`xai/grok-stt`,
+  `elevenlabs/scribe-v3`, `assemblyai/universal-3.5-pro`), plus any model
+  a source lists without a price (Cloudflare gives `@cf/openai/whisper`
+  none). A gateway model whose price a source compares on every run is
+  never reported for its age.
+
+A model a source still lists after its retire date (Cloudflare's search
+includes deprecated models) is never reported as new.
+
+Anything found opens or updates one Linear issue in team BES, "Voice
+models to review", through `scripts/linear-alert.mjs` (secret
+`LINEAR_API_KEY`): in Todo, assigned to the key's owner, priority High,
+updated only when the report changes, and moved to Done by the first clean
+run. The key is Serhii's own, and Linear never notifies anyone about their
+own actions, so the script also sets an issue reminder five minutes ahead
+on every create and update: that reminder is what reaches his Inbox.
+Linear's GitHub sync mirrors the alerts to public GitHub issues, so a
+report holds model ids, escaped names and prices only.
+
+Each source gets three tries (a 429, a 5xx, a timeout or a network error
+waits 5 s, then 20 s, or the `Retry-After`). A source that still fails
+leaves the review alert as it is, because a report without it would close
+or rewrite the alert, and the job summary lists it. Only a source that
+fails two runs in a row raises "Voice models drift check failed" (Urgent);
+the count per source lives in the Actions cache (`voice-drift-state-*`,
+expiry only resets it). A run that breaks (a script error, Linear down)
+raises the same alert at once. The next run where every source answers
+closes it. While a source keeps failing, the review alert stays as it was
+until the source answers again: the failure alert is the signal then. The
+count resets when its cache entry expires (7 days unused, for example when
+GitHub skips several scheduled runs), which can close and reopen the
+failure alert once.
+
+To clear an item, curate it (`transcriptionModels` in `providers/*.ts` or
+`shared/utils/voice-input-gateway-models.ts`, with languages, price,
+`priceSource` and `priceCheckedAt` from the provider page), or add its id
+with a reason to the JSON list under its source (`openrouter`, `vercel`,
+`cloudflare`, or `direct` as `<provider>/<id>`). Run the check locally with
+`node scripts/check-voice-models.mjs` (Node 22.18 or newer, which strips
+types without a flag). In the cloud environment Node's `fetch` needs
+`NODE_USE_ENV_PROXY=1` and `NODE_EXTRA_CA_CERTS` set to the proxy's CA
+bundle.
+
 ## Voice transfer consent (DeepSeek and Qwen)
 
 Owner decision D1 of 2026-12-14: recordings to DeepSeek (China) and Qwen

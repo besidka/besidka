@@ -327,7 +327,10 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
   WAF probe rule, the transcription route and its check order, cost pending
   in the composer and stored on the sent message, the panel badge and menu
   row, the wide event without language and the separate id-free language
-  event, settings in `user_settings.voice_input`, and what is not built
+  event, settings in `user_settings.voice_input`, the twice-weekly voice
+  catalog check (BES-616: OpenRouter, Vercel, Cloudflare and models.dev
+  against the curated list, the reviewed-ids JSON, one Linear alert through
+  `scripts/linear-alert.mjs`), and what is not built
 - `docs/chats/context-panel.md` - The chat context panel: the contextual
   fifth pill slot (Chat button with an outputs badge on owned and shared chat
   pages, ⋯ More elsewhere), Pin sidebar and Cookie settings reached through
