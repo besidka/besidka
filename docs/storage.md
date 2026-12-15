@@ -2,7 +2,10 @@
 
 Every account has one storage allowance (20 MB by default, the `storages`
 policy row read by `getEffectiveUserFilePolicy`, capped by
-`filesHardMaxStorageBytes`). Everything a user keeps in Besidka draws on it,
+`filesHardMaxStorageBytes`). The owner sets the plan per account in the
+admin user panel (Free or VIP presets that fill an editable form, never
+above the hard cap; plans are free and never sold, see
+`docs/admin-users.md`). Everything a user keeps in Besidka draws on it,
 and the Storage page (`/profile/storage`) shows what fills it. BES-393.
 
 ## What counts
@@ -119,7 +122,8 @@ deleters call it: `persistFile`, file deletion and expiry, chat deletion
 cleanup, knowledge ingest, project lifecycle, account purge and, since BES-393,
 `createArtifact`, `appendArtifactVersion`, artifact deletion and every skill
 write: create, save, restore, import, update check, accepting or rejecting an
-update, and delete. A cached entry
+update, and delete. A storage plan change in the admin user panel (BES-614)
+clears it too, together with `file-policy:<userId>`. A cached entry
 without `breakdown` (written before this shipped) is treated as a miss.
 
 ## The page

@@ -730,6 +730,30 @@ required) is not stored in D1, so a restore can never lock the owner out of
 
 Replay is runbook step 4, item 7.
 
+## Storage plans
+
+Since BES-614 the owner sets storage plans in the admin user panel
+(`/admin/users?user=<id>`, `docs/admin-users.md`). A restore rolls
+`storages` back to B, so a plan raised in the window drops again and a plan
+lowered in the window rises again. `feature_audit_log` rolls back with it, so
+the replay source is the Axiom ledger: every change logs
+`attributes.featureAccess` with `action: 'storage-plan.set'`, the
+`targetUserId` and `storagePlan.after` (the whole plan). For each account
+with such a line after B, write `storagePlan.after` back to its `storages`
+row (newest line wins), then delete the KV keys `storage-stats:<userId>`
+and `file-policy:<userId>` so the Storage page and the upload limits read
+the restored plan at once.
+
+File expiry is not replayed on its own: when a change made files live
+longer, `extendUserFileExpiry` moved their `files.expires_at` in the same
+request, and the restored `files` rows carry the old expiry again. After the
+plan is replayed, run the same update for each account whose replayed plan
+has a longer retention than its row at B (VIP clears `expires_at`, more days
+moves it to `created_at + days` when that is later), or the retention
+cleanup cron deletes those files on the old schedule.
+
+Replay is runbook step 4, with the feature access lines.
+
 ## Search index
 
 `message_search` is an FTS5 table inside the same D1 database. It is restored

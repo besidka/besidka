@@ -193,6 +193,10 @@ describe('admin API routes', () => {
       'roles/[id]/revoke.post.ts',
       'roles/index.get.ts',
       'roles/index.post.ts',
+      'users/[id]/index.get.ts',
+      'users/[id]/storage-plan.put.ts',
+      'users/[id]/usage.get.ts',
+      'users/index.get.ts',
       'users/search.get.ts',
     ])
   })

@@ -11,10 +11,20 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'b6fb272eba2a31e621ce071a77ac8d1293d7b9b6f5b27482686a6559f1f52f75',
+    hash: '4b0cc6dc74194b0272fbe7590f841b7f6bf24a4d106305c5d8f32d74b8ca8552',
     classification: 'material',
     noticeId: '2026-12-feedback',
-    note: 'VOICE INPUT (BES-23, '
+    note: 'ADMIN AREA (BES-614, 2026-12-15): the Your storage plan section, '
+      + 'the admin area section (what the owner sees: plan, sign-in '
+      + 'methods, counts, message stats with spend rounded to cents and the '
+      + 'top 5 models, never content; what the owner can set: plan, tester '
+      + 'role, legal notice emails; a downgrade never touches existing '
+      + 'files), the basis row, the feature access sentence, log lines and '
+      + 'the file retention wording that now follows the plan. Judged '
+      + 'MATERIAL (new purpose: account administration). Owner approved the '
+      + 'exact text and adding a bullet to notice 2026-12-feedback in chat '
+      + 'on 2026-12-15. '
+      + 'VOICE INPUT (BES-23, '
       + '2026-12-14), the Voice input section, the usage record and '
       + 'settings bullets, the legal-basis, recipient, transfer, logging '
       + '(per-phrase line without language; the language only in daily '

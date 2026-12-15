@@ -358,6 +358,30 @@ describe('getUsageStats', () => {
 
     await expect(getUsageStats(input)).rejects.toMatchObject({ status: 429 })
   })
+
+  it('lets admin views run without using the user\'s run limit', async () => {
+    const kv = createKv()
+    const input = {
+      db: testDb.db,
+      kv: kv as never,
+      userId: USER_ID,
+      period: '30d' as const,
+      logger: createLogger(),
+      now: NOW,
+      skipRunLimit: true,
+    }
+
+    for (let run = 0; run <= USAGE_STATS_RUNS_MAX; run++) {
+      kv.store.delete('usage-stats:7:30d')
+      await getUsageStats(input)
+    }
+
+    const runKeys = [...kv.store.keys()].filter((key) => {
+      return key !== 'usage-stats:7:30d'
+    })
+
+    expect(runKeys).toEqual([])
+  })
 })
 
 describe('formatUsageStatsReport', () => {

@@ -1579,6 +1579,27 @@ request line). The totals are rounded up (phrases to 5, seconds to minutes,
 characters to 100) and treated as pseudonymous, not anonymous, like the
 feature exposure events of Art. 30 row 18. Detail: `docs/chats/voice-input.md`.
 
+### 3.19 Account administration in the admin area -- built (BES-614), not merged
+
+(a) **Purpose.** Let the controller set storage plans, answer support
+requests, find and stop abuse and choose testers. (b) **Flow.** The admin
+area (admin role, verified email, 2FA) lists every account, 25 a page,
+newest first, with a search over email, name or account number, and opens
+one account in a side panel: account facts and sign-in methods, consent
+states and the Terms version accepted, onboarding milestone days, the
+storage plan and its use by category, roles, grants and opt-ins, legal
+notice email state and the notice emails sent, counts of what the account
+holds, and message stats (messages, replies, active chats, top 5 models by
+replies, spend on the user's own keys rounded to cents) for 30 days or all
+time. The controller can change the plan, the tester role and the legal
+notice email switch. (c) **Stored.** Nothing new except the plan in
+`storages`; plan changes go to the audit log (12 months) and the Axiom
+ledger; reads log the page or the account number and a result count, never
+the search text (30 days). (d) **Recipients.** None new (Cloudflare, Axiom).
+(e) **Art. 9.** Not shown: no content, titles, memory categories or Google
+data reach the page. (f) **Measures.** Art. 30 M16; detail in
+`docs/admin-users.md`.
+
 ## 4. Necessity and proportionality
 
 **Purposes and bases.**
@@ -1847,6 +1868,8 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 118 | A user's feedback text or screenshot carries special-category data or other people's personal data (health, beliefs, names, faces, messages) to the owner (BES-603) | Medium | Medium | Notice on the form and in the Privacy Policy to crop or blur and leave such data out; screenshots re-encoded in the browser, sniffed and stripped of metadata on the server, served only through an owner-only admin route, never public and never in an email; at most 5 per feedback and only with a message; deleted 90 days after closing, at most 12 months after sending, and from the admin at any time (Delete screenshots); the mailbox copy holds text, stars and the given name, never screenshots, user id or email address; no consent box, the same accepted gap as support emails with attachments | built | Low |
 | 119 | A prompt injection in a chat makes the model write chat content into feedback and send it to the owner through the `send_feedback` chat tool (BES-603) | Low | Medium | The tool is in the ask-every-time tier and the approval shows the exact text under "Text to send" with the stars in the summary; its description tells the model to use it only when the user asks and to add no personal details; text only, never a file; one a minute and ten a day per account; the user gets a receipt email with the text; the channel is stored as `chat-tool` | built | Low |
 | 120 | Google user data reaches a person (the owner) through the feedback tool, against the Google Limited Use rules (BES-603) | Low | High | `send_feedback` is in `GOOGLE_SPREADING_BESIDKA_TOOLS`: never offered in a send that holds Google data, and refused with its own line if Google content arrives mid-send; MCP clients never see Google content (section 3.17) | built | Low |
+| 121 | The admin list and user panel widen what an admin account takeover exposes: every account's email, name, plan, consent states and usage counts in one place (BES-614) | Low | Medium | Admin role from the env secret or a hand-made role row, verified email and 2FA (M11); counts and states only, never content, keys or Google data; reads logged with ids; responses `private, no-store`; a fresh TOTP step-up before writes is a planned follow-up | built | Low |
+| 122 | A plan change deletes or shortens the life of a user's files without warning (BES-614) | Low | Medium | A lower plan never touches existing files: a smaller allowance only blocks new files, a shorter retention applies to new files only; expiry is only ever extended; the form states both before saving | built | Low |
 
 ## 6. Residual risks
 

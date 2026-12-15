@@ -1027,7 +1027,16 @@ quota accounting.
 
 ## Operations Runbook (Manual DB Management)
 
-`users.role` is not a source of truth for file policy in current implementation.
+Plans are set in the admin user panel since BES-614 (`/admin/users`, open an
+account, Storage plan; `docs/admin-users.md`). It writes the same
+`storages` columns as the SQL below, logs an audit row and a ledger line,
+clears the storage caches and, when files may live longer, extends their
+expiry. Lowering a plan never touches existing files: a smaller allowance
+only blocks new files until the account is under it, and a shorter
+retention applies to new files only. Use the SQL below only as a fallback
+when the admin area is not reachable.
+
+`users.role` does not exist; the file policy comes only from `storages`.
 Use `storages` policy columns directly. Treat `tier` as metadata and always
 update tier and explicit limit columns together.
 `public.maxFilesPerMessage` and `public.maxMessageFilesBytes` do not cap DB values;

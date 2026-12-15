@@ -411,6 +411,10 @@ As built:
   | `POST features/[flag]/grants` | `{ userId, effect, variant?, expiresInDays? (1 to 365), reason? (≤ 200) }`, upsert on `(user_id, flag)` |
   | `POST features/grants/[id]/revoke` | Delete one grant |
   | `GET users/search?q=` | At least 3 characters: email prefix or name substring, 20 results, with roles and `isEnvAdmin` |
+  | `GET users?page=&q=` | Every account, newest first, 25 per page, with plan tier, roles and `isEnvAdmin`; `q` matches email or name anywhere, or the exact id (BES-614, `docs/admin-users.md`) |
+  | `GET users/[id]` | One account for the admin user panel: account facts, consents, legal notice state, plan and storage use, access and counts (`docs/admin-users.md`) |
+  | `GET users/[id]/usage?period=` | Message counts, top 5 models and rounded spend for `30d` or `all` |
+  | `PUT users/[id]/storage-plan` | The whole storage plan with `expectedUpdatedAt` (409 when stale), audit action `storage-plan.set` |
   | `GET roles`, `POST roles`, `POST roles/[id]/revoke` | Role rows plus the env admins; grant and revoke `tester` only |
   | `GET audit?cursor=&flag=&targetUserId=` | Audit rows newest first, 50 per page, with actor and target emails |
 
@@ -447,11 +451,13 @@ As built:
   cannot lock themselves out. The ticket's "last admin" 409 is therefore
   unreachable and not implemented; the env admin is the escape hatch.
 - **Reads (C15)**: the feature list, flag detail, grant list, user search,
-  role list and audit view log `{ action: 'admin.read', resource,
-  resultCount }`. The search text is never logged: the
+  role list, audit view and, since BES-614, the user list, user detail and
+  user usage log `{ action: 'admin.read', resource, resultCount }`; the
+  user list adds `page`, the user detail and usage add `targetUserId`. The
+  search text is never logged: the
   `evlog-request-observability` enrich hook drops the query string from
-  every `/api/v1/admin/` path in the wide event's `path` and `message`
-  (`toLoggedPath`). The search uses SQLite `LIKE`, which ignores case only
+  every `/api/v1/admin/` path and every `/admin/` page in the wide event's
+  `path` and `message` (`toLoggedPath`). The search uses SQLite `LIKE`, which ignores case only
   for ASCII letters, so a Cyrillic name must be typed with its own case.
 - **Retention (C6)**: `server/plugins/feature-audit-sweep.ts` runs on the
   hourly cron (`0 * * * *`) without an off switch and deletes audit rows
@@ -464,9 +470,11 @@ As built:
   (redirects to `/admin/features`), `features/index.vue` (table from `md`,
   cards below), `features/[flag].vue` (rule form with explicit Save, a
   confirmation before turning a feature off, grants with a user search),
-  `users.vue` (add a tester, roles with env admins marked "from env" and no
-  revoke), `audit.vue` (before and after as compact JSON, Load more). Every
-  page sets `noindex, nofollow`; `/admin` is in `robots.disallow`, the
+  `users/index.vue` (the account list with page-number pagination and
+  search, the user side panel opened by `?user=<id>`, add a tester, roles
+  with env admins marked "from env" and no revoke; `users/[id].vue` only
+  redirects to `?user=<id>`, see `docs/admin-users.md`), `audit.vue`
+  (before and after as compact JSON, Load more). Every page sets `noindex, nofollow`; `/admin` is in `robots.disallow`, the
   sitemap `exclude` and the agent-discovery `excludePrefixes`. A signed-out
   visitor is redirected to `/signin` by the global auth middleware, like
   every other signed-in route.
@@ -506,7 +514,8 @@ never an email or a reason:
 | Admin UI and MCP writes | `{ action, flag, targetUserId, effect, expiresAt, actorKind }`, plus `role` for role writes; MCP writes also carry the client id. `action` is `rule.set`, `grant.set`, `grant.revoke`, `role.set`, `role.revoke`, `schedule.create` or `schedule.cancel` (`scheduleRunAt` lists the step times); a scheduled apply is a `rule.set` with `actorKind: 'schedule'` and `scheduleId`, logged on its own wide event per step; for a rule write `effect` is `enabled` or `disabled`, and `rule: { before, after }` carries `enabled`, `rolloutBps`, `allowRoles` and `variants` (before is null for a new rule), so a restore can rebuild the rollout share and variants |
 | Opt-in route | `{ action: 'opt_in.set', flag, optedIn }` |
 | Objection switch | `{ action: 'experiments.set', objected }` |
-| Admin reads (C15) | `{ action: 'admin.read', resource, resultCount }`, never the search text |
+| Storage plan writes (BES-614) | `{ action: 'storage-plan.set', flag: null, targetUserId, storagePlan: { before, after }, actorKind }`; `before` is null when the account had no `storages` row. Each side has `userId`, `tier`, `storage`, `maxFilesPerMessage`, `maxMessageFilesBytes`, `fileRetentionDays` and `imageTransformLimitTotal` (`docs/admin-users.md`) |
+| Admin reads (C15) | `{ action: 'admin.read', resource, resultCount }`, plus `page` on the user list and `targetUserId` on the user detail and usage; never the search text |
 
 After a D1 restore, replay the window from these lines in this order:
 opt-outs and objections, role revocations, deny grants and grant

@@ -474,8 +474,9 @@ async function assertRunAllowed(kv: KVNamespace, userId: number) {
  * The user's usage stats for a period, from the KV cache when a fresh copy
  * exists (15 minutes, one hour for `all`), otherwise from two statements
  * (one grouped read of the messages, one row of counts) under a per-user
- * limit of 20 runs in 10 minutes. Duration, grouped rows and D1 rows read
- * are logged under `attributes.usageStats`.
+ * limit of 20 runs in 10 minutes. `skipRunLimit` is for the admin user
+ * page, so an admin view never spends the user's own budget. Duration,
+ * grouped rows and D1 rows read are logged under `attributes.usageStats`.
  */
 export async function getUsageStats(input: {
   db: DbClient
@@ -484,6 +485,7 @@ export async function getUsageStats(input: {
   period: UsageStatsPeriod
   logger: LoggerLike
   now?: Date
+  skipRunLimit?: boolean
 }): Promise<{ stats: UsageStats, isCached: boolean }> {
   const { db, kv, userId, period, logger } = input
   const key = cacheKey(userId, period)
@@ -495,7 +497,9 @@ export async function getUsageStats(input: {
     return { stats: cached, isCached: true }
   }
 
-  await assertRunAllowed(kv, userId)
+  if (!input.skipRunLimit) {
+    await assertRunAllowed(kv, userId)
+  }
 
   const startedAt = Date.now()
   const now = input.now ?? new Date()
