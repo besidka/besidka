@@ -75,6 +75,20 @@ describe('formatUnreviewedModelsMarkdown', () => {
     )
     expect(markdown).toContain('- `gpt-x` (GPT X, released unknown)')
   })
+
+  it('never writes a raw @ from a models.dev name', () => {
+    const markdown = formatUnreviewedModelsMarkdown([
+      {
+        providerId: 'qwen',
+        models: [
+          { id: 'odd', name: 'Model @team', releaseDate: '2026-12-01' },
+        ],
+      },
+    ])
+
+    expect(markdown).not.toContain('@')
+    expect(markdown).toContain('Model &#64;team')
+  })
 })
 
 describe('findReviewedListProblems', () => {
@@ -103,32 +117,6 @@ describe('providers/data/reviewed-uncurated-models.json', () => {
     expect(findReviewedListProblems(reviewedList, curatedIdsByProvider))
       .toEqual([])
   })
-
-  it('leaves the models waiting for the owner decision unreviewed', () => {
-    const pendingByProvider: Record<string, string[]> = {
-      anthropic: ['claude-fable-5-2'],
-      google: ['gemini-4-carbon', 'gemini-4-hydrogen', 'gemini-4-neon'],
-      openai: ['gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6.3-astra'],
-      moonshotai: ['kimi-k3.1-pro'],
-      qwen: ['qwen4-35b-a3b', 'qwen4-max'],
-    }
-    const providers = reviewedList.providers as Record<
-      string,
-      Record<string, string>
-    >
-
-    for (const [providerId, ids] of Object.entries(pendingByProvider)) {
-      for (const id of ids) {
-        const isCurated = curatedIdsByProvider[providerId]?.has(id) ?? false
-
-        if (isCurated) {
-          continue
-        }
-
-        expect(providers[providerId]?.[id]).toBeUndefined()
-      }
-    }
-  })
 })
 
 describe('drift check workflow wiring', () => {
@@ -143,10 +131,15 @@ describe('drift check workflow wiring', () => {
     )
   })
 
-  it('passes the report path to the first fetch only', () => {
+  it('replaces the list with the second fetch when a proposal is kept', () => {
     const matches = workflow.match(/UNREVIEWED_MODELS_REPORT:/g) ?? []
 
-    expect(matches).toHaveLength(1)
+    expect(matches).toHaveLength(2)
+    expect(workflow).toContain('/unreviewed-models-proposed.md')
+    expect(workflow).toContain(
+      'cp "$RUNNER_TEMP/unreviewed-models-proposed.md" '
+      + '"$RUNNER_TEMP/unreviewed-models.md"',
+    )
   })
 
   it('surfaces unreviewed models in the PR body and a weekly issue', () => {

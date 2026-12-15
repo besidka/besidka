@@ -99,7 +99,8 @@ export function findUnreviewedModels(uncuratedModels, reviewedIds) {
 /**
  * Markdown for the tracking issue and the refresh PR. Returns an empty
  * string when every uncurated id was reviewed, so the workflow can test the
- * file for content.
+ * file for content. An `@` in a models.dev name is written as `&#64;`, so
+ * it never mentions a GitHub user.
  */
 export function formatUnreviewedModelsMarkdown(providerReports) {
   const reports = providerReports.filter(({ models }) => {
@@ -115,7 +116,9 @@ export function formatUnreviewedModelsMarkdown(providerReports) {
   for (const { providerId, models } of reports) {
     lines.push(`### ${providerId}`, '')
     lines.push(...models.map((model) => {
-      return `- \`${model.id}\` (${model.name}, released `
+      const name = String(model.name ?? model.id).replaceAll('@', '&#64;')
+
+      return `- \`${model.id}\` (${name}, released `
         + `${model.releaseDate ?? 'unknown'})`
     }))
     lines.push('')

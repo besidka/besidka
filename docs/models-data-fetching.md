@@ -734,15 +734,17 @@ a "New upstream models nobody has reviewed" section in the refresh PR body,
 when a PR opens, and a tracking issue (marker
 `<!-- models-drift-check-unreviewed -->`, title "models.dev lists new models
 to review") that it opens or comments on every run with a non-empty list and
-closes once the list is empty. Before 2026-12-15 a new model with no snapshot
+closes once the list is empty. An `@` in a models.dev name is written as
+`&#64;`, so the list never mentions a GitHub user. Before 2026-12-15 a new model with no snapshot
 change and no successor proposal reached only the job summary, and the run
 was green (BES-617, review of PR 1382).
 
 To clear an entry, decide: curate the model in `providers/*.ts` after the
 full impact review (defaults, free tier, prices
 including web search, landing FAQ, key guides), or add its id with a reason
-to the JSON file. A same-family successor the detector proposes also stays in
-the list until its refresh PR merges. The file is checked by
+to the JSON file. When the detector's successor proposal is kept, the second
+fetch writes the list again, so the proposed id leaves it in the PR body and
+the issue. The file is checked by
 `tests/unit/scripts/reviewed-uncurated-models.spec.ts`: only curated
 providers, a reason for every id, and no id that is curated. `models:fetch`
 prints the same problems in its log.

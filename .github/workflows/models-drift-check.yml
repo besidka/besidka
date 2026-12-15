@@ -113,6 +113,8 @@ jobs:
         if: steps.fetch.outputs.exit_code == '0' && steps.successors.outputs.proposed_count != '0'
         id: fetch-proposed
         shell: bash
+        env:
+          UNREVIEWED_MODELS_REPORT: ${{ runner.temp }}/unreviewed-models-proposed.md
         run: |
           set +e
           pnpm run models:fetch 2>&1 | tee "$RUNNER_TEMP/models-fetch-proposed.log"
@@ -183,6 +185,8 @@ jobs:
           git add providers/*.ts tests/unit/providers/*.spec.ts providers/data/models-dev-snapshot.json
           git commit -m "$COMMIT_SUBJECT"
           cp "$RUNNER_TEMP/models-fetch-proposed.log" "$RUNNER_TEMP/models-fetch.log"
+          # A kept proposal is curated now; its list no longer names it.
+          cp "$RUNNER_TEMP/unreviewed-models-proposed.md" "$RUNNER_TEMP/unreviewed-models.md"
 
       - name: Write fetch log to job summary
         if: always()
@@ -259,7 +263,6 @@ jobs:
           PROPOSAL_KEPT: ${{ steps.validation.outputs.proposal_kept }}
           PROPOSAL_DROPPED: ${{ steps.validation.outputs.proposal_dropped }}
           SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
-          UNREVIEWED_FOUND: ${{ steps.unreviewed.outputs.found }}
         run: |
           {
             if [ "$SNAPSHOT_FAILED" == "true" ]; then
@@ -302,7 +305,7 @@ jobs:
               cat "$RUNNER_TEMP/proposal-drop.md"
             fi
 
-            if [ "$UNREVIEWED_FOUND" == "true" ]; then
+            if [ -s "$RUNNER_TEMP/unreviewed-models.md" ]; then
               echo ""
               echo "## New upstream models nobody has reviewed"
               echo ""
@@ -392,7 +395,6 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          UNREVIEWED_FOUND: ${{ steps.unreviewed.outputs.found }}
           PR_URL: ${{ steps.open-pr.outputs.pull-request-url }}
         run: |
           MARKER='<!-- models-drift-check-unreviewed -->'
@@ -406,7 +408,7 @@ jobs:
             --jq ".[] | select(.body | contains(\"$MARKER\")) | .number" \
             | head -n1)
 
-          if [ "$UNREVIEWED_FOUND" != "true" ]; then
+          if [ ! -s "$RUNNER_TEMP/unreviewed-models.md" ]; then
             if [ -n "$EXISTING" ]; then
               echo "Every uncurated models.dev id is curated or reviewed now ($RUN_URL)." \
                 | gh issue comment "$EXISTING" --body-file -
@@ -572,8 +574,8 @@ jobs:
             else
               echo "A \`models-metadata-drift\` workflow step failed **after**"
               echo "\`models:fetch\` exited successfully (exit code 0),"
-              echo "most likely the refresh pull request step. Check the"
-              echo "run logs."
+              echo "most likely the refresh pull request step or the"
+              echo "unreviewed models issue step. Check the run logs."
             fi
             echo ""
             echo "Workflow run: $RUN_URL"
