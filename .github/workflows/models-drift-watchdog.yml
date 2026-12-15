@@ -39,71 +39,119 @@ jobs:
           node-version: 24
 
       # GitHub silently skips scheduled runs, and a run that never started
-      # cannot report itself. Canceled runs and runs still in progress do not
-      # count as the watched workflow having run.
-      - name: Find the newest completed run
+      # cannot report itself. Two times come out of one listing. last_run_at
+      # is the newest completed, not canceled run of any conclusion: it
+      # decides whether to start one. last_success_at is the newest
+      # successful run: it decides the alert, so a check that runs but fails
+      # every time still alerts. Each run counts from when it last started
+      # (a re-run restarts startedAt), falling back to createdAt.
+      - name: Find the newest completed and successful runs
         id: last-run
         shell: bash
         run: |
-          LAST_RUN_AT=$(gh run list \
+          RUNS=$(gh run list \
             --workflow "$WATCHED_WORKFLOW" \
             --limit 30 \
-            --json createdAt,status,conclusion \
-            --jq '[.[] | select(.status == "completed" and .conclusion != "cancelled")] | sort_by(.createdAt) | last | .createdAt // empty')
+            --json startedAt,createdAt,status,conclusion)
+          LAST_RUN_AT=$(jq -r '[.[] | select(.status == "completed" and .conclusion != "cancelled") | (.startedAt // .createdAt)] | sort | last // empty' <<< "$RUNS")
+          LAST_SUCCESS_AT=$(jq -r '[.[] | select(.conclusion == "success") | (.startedAt // .createdAt)] | sort | last // empty' <<< "$RUNS")
           echo "last_run_at=${LAST_RUN_AT}" >> "$GITHUB_OUTPUT"
+          echo "last_success_at=${LAST_SUCCESS_AT}" >> "$GITHUB_OUTPUT"
 
       # Pure decision logic lives in scripts/drift-watchdog-decision.mjs, with
-      # a spec. Outputs: age_hours, dispatch, alert and resolved.
+      # a spec. Outputs: age_hours (newest completed run), success_age_hours
+      # (newest successful run), dispatch, alert and resolved.
       - name: Decide what to do
         id: decision
         shell: bash
         env:
           LAST_RUN_AT: ${{ steps.last-run.outputs.last_run_at }}
+          LAST_SUCCESS_AT: ${{ steps.last-run.outputs.last_success_at }}
         run: node scripts/drift-watchdog-decision.mjs
 
+      # continue-on-error: a disabled or renamed workflow, or one without
+      # workflow_dispatch, makes this fail with 404 or 422. The alert step
+      # below runs on that failure; without it the default success() would
+      # skip the alert exactly when the watchdog cannot start the check.
       - name: Run the watched workflow now
+        id: dispatch
         if: steps.decision.outputs.dispatch == 'true'
+        continue-on-error: true
         shell: bash
         run: gh workflow run "$WATCHED_WORKFLOW"
 
       - name: Open or update the not-running issue
-        if: steps.decision.outputs.alert == 'true'
+        if: steps.decision.outputs.alert == 'true' || steps.dispatch.outcome == 'failure'
         shell: bash
         env:
+          ALERT: ${{ steps.decision.outputs.alert }}
           AGE_HOURS: ${{ steps.decision.outputs.age_hours }}
+          SUCCESS_AGE_HOURS: ${{ steps.decision.outputs.success_age_hours }}
+          DISPATCH_OUTCOME: ${{ steps.dispatch.outcome }}
         run: |
           MARKER="<!-- models-drift-watchdog:${WATCHED_WORKFLOW} -->"
-          TITLE="${WATCHED_WORKFLOW} has not run for 8 days"
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          if [ "$ALERT" == "true" ]; then
+            TITLE="${WATCHED_WORKFLOW} has had no successful run for 8 days"
+          else
+            TITLE="${WATCHED_WORKFLOW} has had no successful run and could not be started"
+          fi
+
+          RELATED=""
+          if [ "$WATCHED_WORKFLOW" == "models-drift-check.yml" ]; then
+            RELATED=$(gh issue list \
+              --state open \
+              --limit 200 \
+              --json url,body \
+              --jq '.[] | select(.body | contains("<!-- models-drift-check-workflow-failure -->") or contains("<!-- models-drift-check -->")) | "- " + .url')
+          fi
+
+          DETAILS_FILE="$RUNNER_TEMP/watchdog-issue-details.md"
+          {
+            if [ "$ALERT" == "true" ]; then
+              echo "No successful run of \`$WATCHED_WORKFLOW\` for more than"
+              echo "8 days (last successful run: $SUCCESS_AGE_HOURS hours ago,"
+              echo "last completed run: $AGE_HOURS hours ago; \"unknown\" means"
+              echo "none was found)."
+            else
+              echo "The watchdog could not start \`$WATCHED_WORKFLOW\`."
+            fi
+            if [ "$DISPATCH_OUTCOME" == "failure" ]; then
+              echo ""
+              echo "The dispatch itself failed: \`gh workflow run\` returned an"
+              echo "error. Check that the workflow exists under this file"
+              echo "name, is enabled, and has a \`workflow_dispatch\` trigger."
+            fi
+            if [ -n "$RELATED" ]; then
+              echo ""
+              echo "Open issues from the check itself:"
+              echo "$RELATED"
+            fi
+            echo ""
+            echo "Watchdog run: $RUN_URL"
+          } > "$DETAILS_FILE"
 
           EXISTING=$(gh issue list \
             --state open \
-            --search "\"${WATCHED_WORKFLOW} has not run\" in:title" \
+            --search "\"has had no successful run\" in:title" \
             --json number,body \
             --jq ".[] | select(.body | contains(\"$MARKER\")) | .number" \
             | head -n1)
 
           if [ -n "$EXISTING" ]; then
-            {
-              echo "Still no completed run of $WATCHED_WORKFLOW (age in hours: $AGE_HOURS)."
-              echo ""
-              echo "Watchdog run: $RUN_URL"
-            } | gh issue comment "$EXISTING" --body-file -
+            gh issue comment "$EXISTING" --body-file "$DETAILS_FILE"
             gh issue edit "$EXISTING" --add-assignee "$ALERT_ASSIGNEE"
           else
             BODY_FILE="$RUNNER_TEMP/watchdog-issue-body.md"
             {
               echo "$MARKER"
               echo ""
-              echo "The scheduled \`${WATCHED_WORKFLOW}\` workflow has not"
-              echo "completed a run for more than 8 days (age in hours:"
-              echo "$AGE_HOURS), so what it checks is not being reported."
+              cat "$DETAILS_FILE"
               echo ""
-              echo "The watchdog already tried to start a run. If the issue"
-              echo "stays, check that the workflow is enabled and that"
-              echo "scheduled workflows are not disabled for the repository."
-              echo ""
-              echo "Watchdog run: $RUN_URL"
+              echo "If the issue stays, check that the workflow is enabled"
+              echo "and that scheduled workflows are not disabled for the"
+              echo "repository."
             } > "$BODY_FILE"
             gh label create bug --color D73A4A 2>/dev/null || true
             gh issue create \
@@ -113,23 +161,23 @@ jobs:
               --assignee "$ALERT_ASSIGNEE"
           fi
 
-      - name: Close the not-running issue once the check ran again
+      - name: Close the not-running issue once the check succeeded again
         if: steps.decision.outputs.resolved == 'true'
         shell: bash
         env:
-          AGE_HOURS: ${{ steps.decision.outputs.age_hours }}
+          SUCCESS_AGE_HOURS: ${{ steps.decision.outputs.success_age_hours }}
         run: |
           MARKER="<!-- models-drift-watchdog:${WATCHED_WORKFLOW} -->"
 
           EXISTING=$(gh issue list \
             --state open \
-            --search "\"${WATCHED_WORKFLOW} has not run\" in:title" \
+            --search "\"has had no successful run\" in:title" \
             --json number,body \
             --jq ".[] | select(.body | contains(\"$MARKER\")) | .number" \
             | head -n1)
 
           if [ -n "$EXISTING" ]; then
-            echo "$WATCHED_WORKFLOW ran again (last completed run $AGE_HOURS hours ago)." \
+            echo "$WATCHED_WORKFLOW succeeded again (last successful run $SUCCESS_AGE_HOURS hours ago)." \
               | gh issue comment "$EXISTING" --body-file -
             gh issue close "$EXISTING"
           fi

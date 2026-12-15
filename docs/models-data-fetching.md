@@ -747,9 +747,19 @@ to the path in `UNREVIEWED_MODELS_REPORT` when it is set. The list exists
 even in a week when a curated id is missing. Each line shows the release
 date, the price per million tokens when models.dev has one
 (`$4 / $20 per 1M`) and the closest curated id (`closest curated:
-\`gemini-4-argon\``: the curated id with the longest shared prefix of at
-least four characters, a tie going to the greatest id), so a reviewer sees
+\`gemini-4-argon\``) or `new family`, so a reviewer sees
 at once which model a new id probably succeeds and what it costs.
+`findClosestCuratedId` (`scripts/audit-curated-models.mjs`) splits ids into
+tokens on `-` and `.` and counts the shared prefix in whole tokens. A brand
+alone is no family: two shared tokens are needed (`gemini-4-hydrogen` ->
+`gemini-4-argon`; `claude-fable-5-2` with no curated fable is `new family`),
+except that a first token with a version digit (`qwen3`, `o3`) is brand and
+version in one and counts alone, while a different first token shares nothing
+(`qwen4-max` and `qwen4-35b-a3b` against `qwen3.8-max` are `new family`;
+`qwen3.9-max` -> `qwen3.8-max`). Among candidates the one sharing the last
+token (`max`, `flash`, `pro`) wins, then the longest shared token prefix,
+then the greatest id (`gpt-6.3-astra` -> `gpt-6.1-terra`, the shared `gpt-6`
+prefix being the only link). `null` prints `new family`.
 
 The weekly drift check (below) surfaces that list every week in two places:
 a "New upstream models nobody has reviewed" section in the refresh PR body,
@@ -789,11 +799,29 @@ workflow; the list starts with `models-drift-check.yml`, and another
 scheduled check is watched by adding its file name to `matrix.workflow`.
 `scripts/drift-watchdog-decision.mjs` (pure logic,
 `tests/unit/scripts/drift-watchdog-decision.spec.ts`) takes the newest run of
-that workflow that completed and was not canceled: older than 100 hours
-starts one with `gh workflow run`; older than 192 hours (8 days), or no run
-at all, also opens or comments on an assigned issue marked
-`<!-- models-drift-watchdog:<workflow file> -->` ("<workflow file> has not
-run for 8 days"); a run within 100 hours closes that issue again.
+that workflow that completed and was not canceled (measured from when it last started, so a
+re-run counts as fresh): older than 100 hours starts one with
+`gh workflow run`. The alert and the resolution use the newest run that
+**succeeded** instead, so a check that runs but fails every time still
+alerts: older than 192 hours (8 days), or no successful run at all, opens or
+comments on an assigned issue marked
+`<!-- models-drift-watchdog:<workflow file> -->` ("<workflow file> has had no
+successful run for 8 days"; for the drift check it links any open issue with
+the `<!-- models-drift-check -->` or
+`<!-- models-drift-check-workflow-failure -->` marker); a successful run
+within 100 hours closes that issue again. The decision outputs are
+`age_hours` (newest completed run), `success_age_hours`, `dispatch`, `alert`
+and `resolved`. A workflow that is newly added to the matrix with no run
+history alerts on its first watchdog run and is dispatched.
+
+The dispatch step has `continue-on-error: true`: a disabled or renamed
+workflow, or one without `workflow_dispatch`, fails `gh workflow run` with 404
+or 422, and without it the default `success()` would skip the alert exactly
+then. The alert step also runs when `steps.dispatch.outcome == 'failure'`;
+the issue (or comment) then says the dispatch itself failed, and its title
+reads "<workflow file> has had no successful run and could not be started"
+when the 8-day alert is not yet due. Issues are found by the title fragment
+"has had no successful run", then filtered by the marker.
 
 Step order in the job:
 
@@ -964,12 +992,21 @@ and 30.
     failure on a retired model") the snapshot was refreshed with the
     previous entries, the refresh PR still opens, and the issue body says so,
     lists the ids and links that PR. The run stays red anyway: the deliberate
-    catalog edit is still made by hand.
+    catalog edit is still made by hand. A comment on an issue that is
+    already open is only added when the list of missing ids changed: the
+    sorted ids are hashed (sha256) into a hidden
+    `<!-- missing-ids-fingerprint:<hash> -->` line in the issue body and
+    every comment, and the run skips the comment when the newest one carries
+    the same hash. Other exit codes always comment.
   - If `models:fetch` exits 0 but the refreshed snapshot fails validation
     (after the draft refresh PR is opened), a proposal is dropped with
     nothing else to PR, or any other later step fails, a separate catch-all
     step opens or comments on its own tracking issue
-    (marker `<!-- models-drift-check-workflow-failure -->`). Bot commits in
+    (marker `<!-- models-drift-check-workflow-failure -->`). The same step
+    fires when a setup step (checkout, pnpm, Node.js, install) failed before
+    `models:fetch` ran, so the exit code output is empty; its body then says
+    the run failed before `models:fetch` and links the run. Exit 1 and 3 stay
+    with the fetch-failure step, so one cause never opens two issues. Bot commits in
     this workflow skip husky hooks via a job-level `HUSKY: 0`, so they never
     run dev-machine pre-commit tooling.
 

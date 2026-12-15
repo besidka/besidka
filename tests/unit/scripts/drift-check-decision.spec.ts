@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { decideDriftCheck } from '../../../scripts/drift-check-decision.mjs'
 
@@ -10,6 +11,27 @@ const workflow = readFileSync(
   join(repositoryRoot, '.github/workflows/models-drift-check.yml'),
   'utf8',
 )
+
+interface WorkflowStep {
+  name?: string
+  if?: string
+  env?: Record<string, string>
+  run?: string
+}
+
+const steps = (parse(workflow) as {
+  jobs: { 'check-drift': { steps: WorkflowStep[] } }
+}).jobs['check-drift'].steps
+
+function stepNamed(name: string): WorkflowStep {
+  const step = steps.find(candidate => candidate.name === name)
+
+  if (!step) {
+    throw new Error(`No step named ${name}`)
+  }
+
+  return step
+}
 
 const noRun = {
   snapshotCommitted: 'false',
@@ -226,5 +248,39 @@ describe('models-drift-check workflow wiring', () => {
   it('keeps the first fetch log apart from the proposal fetch log', () => {
     expect(workflow).toContain('models-fetch-proposed.log')
     expect(workflow).not.toMatch(/set -o pipefail\n\s+pnpm run models:fetch/)
+  })
+
+  it('reports a setup failure through the catch-all issue step', () => {
+    const catchAll = stepNamed('Open or update workflow failure issue')
+
+    expect(catchAll.if).toBe(
+      'failure() && (steps.fetch.outputs.exit_code == \'0\' '
+      + '|| steps.fetch.outputs.exit_code == \'\')',
+    )
+    expect(catchAll.env?.EXIT_CODE).toBe('${{ steps.fetch.outputs.exit_code }}')
+    expect(catchAll.run).toContain('if [ -z "$EXIT_CODE" ]')
+    expect(catchAll.run).toContain('failed before \\`models:fetch\\` ran')
+    expect(catchAll.run).toContain('Workflow run: $RUN_URL')
+  })
+
+  it('leaves exit 1 and 3 to the fetch-failure issue step only', () => {
+    const fetchFailure = stepNamed('Open or update drift-check failure issue')
+    const catchAll = stepNamed('Open or update workflow failure issue')
+
+    expect(fetchFailure.if).toContain('steps.fetch.outputs.exit_code != \'0\'')
+    expect(fetchFailure.if).toContain('steps.fetch.outputs.exit_code != \'\'')
+    expect(catchAll.if).not.toContain('!=')
+  })
+
+  it('comments again on exit 3 only when the missing ids changed', () => {
+    const run = stepNamed('Open or update drift-check failure issue').run
+
+    expect(run).toContain('sha256sum')
+    expect(run).toContain('<!-- missing-ids-fingerprint:${FINGERPRINT} -->')
+    expect(run).toContain('gh issue view "$EXISTING"')
+    expect(run).toContain('--json body,comments')
+    expect(run).toContain(
+      '[ "$EXIT_CODE" == "3" ] && [ "$LAST_FINGERPRINT" == "$FINGERPRINT" ]',
+    )
   })
 })

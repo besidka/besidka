@@ -36,37 +36,51 @@ export function findUncuratedModels(remoteModels, curatedIds) {
 }
 
 /**
- * The curated id that shares the longest string prefix with `id` (at least
- * four characters), so a new upstream id such as `gemini-4-argon` points at
- * the curated model it most likely succeeds. A tie goes to the
- * lexicographically greatest id; no match gives `null`.
+ * The curated id a new upstream id most likely succeeds, or `null` for a new
+ * family. Ids are split into tokens on `-` and `.`, and the family is the
+ * shared prefix counted in whole tokens: `gemini-4-hydrogen` and
+ * `gemini-4-argon` share `gemini`, `4`. A brand alone is no family, so two
+ * shared tokens are needed (`claude-fable-5-2` has no match among
+ * `claude-opus-*`). A first token with a version digit (`qwen3`, `o3`) is
+ * brand and version in one and is a family by itself, while a different
+ * first token (`qwen4` against `qwen3`) shares nothing: `qwen4-max` is a new
+ * family. Among the candidates the best one shares the last token (`max`,
+ * `flash`, `pro`), then has the longest shared token prefix, then the
+ * lexicographically greatest id.
  */
 export function findClosestCuratedId(id, curatedIds) {
-  const minimumPrefixLength = 4
-  let closestId = null
-  let closestLength = 0
+  const idTokens = tokenizeModelId(id)
+  const lastToken = idTokens.at(-1)
+  const minimumSharedTokens = /\d/.test(idTokens[0]) ? 1 : 2
+  let closest = null
 
   for (const curatedId of curatedIds) {
-    const prefixLength = commonPrefixLength(id, curatedId)
+    const curatedTokens = tokenizeModelId(curatedId)
+    const sharedTokens = commonTokenPrefixLength(idTokens, curatedTokens)
 
-    if (prefixLength < minimumPrefixLength) {
+    if (sharedTokens < minimumSharedTokens) {
       continue
     }
 
-    const isLonger = prefixLength > closestLength
-    const isGreaterTie = prefixLength === closestLength
-      && curatedId > closestId
+    const candidate = {
+      curatedId,
+      sharesLastToken: curatedTokens.at(-1) === lastToken,
+      sharedTokens,
+    }
 
-    if (isLonger || isGreaterTie) {
-      closestId = curatedId
-      closestLength = prefixLength
+    if (closest === null || isCloserCandidate(candidate, closest)) {
+      closest = candidate
     }
   }
 
-  return closestId
+  return closest?.curatedId ?? null
 }
 
-function commonPrefixLength(first, second) {
+function tokenizeModelId(id) {
+  return id.split(/[-.]/)
+}
+
+function commonTokenPrefixLength(first, second) {
   const limit = Math.min(first.length, second.length)
   let length = 0
 
@@ -75,6 +89,18 @@ function commonPrefixLength(first, second) {
   }
 
   return length
+}
+
+function isCloserCandidate(candidate, current) {
+  if (candidate.sharesLastToken !== current.sharesLastToken) {
+    return candidate.sharesLastToken
+  }
+
+  if (candidate.sharedTokens !== current.sharedTokens) {
+    return candidate.sharedTokens > current.sharedTokens
+  }
+
+  return candidate.curatedId > current.curatedId
 }
 
 function formatPrice(value) {
@@ -152,9 +178,10 @@ export function findUnreviewedModels(uncuratedModels, reviewedIds) {
  * Markdown for the tracking issue and the refresh PR. Returns an empty
  * string when every uncurated id was reviewed, so the workflow can test the
  * file for content. An `@` in a models.dev name is written as `&#64;`, so
- * it never mentions a GitHub user. A model with `cost` and
- * `closestCuratedId` also shows its price per million tokens and the curated
- * id it most likely succeeds.
+ * it never mentions a GitHub user. A model with `cost` also shows its price
+ * per million tokens. A `closestCuratedId` shows the curated id it most
+ * likely succeeds; `null` (no curated id shares a family) shows
+ * `new family`, and a missing value shows nothing.
  */
 export function formatUnreviewedModelsMarkdown(providerReports) {
   const reports = providerReports.filter(({ models }) => {
@@ -186,6 +213,8 @@ export function formatUnreviewedModelsMarkdown(providerReports) {
 
       if (model.closestCuratedId) {
         details.push(`closest curated: \`${model.closestCuratedId}\``)
+      } else if (model.closestCuratedId === null) {
+        details.push('new family')
       }
 
       return `- \`${model.id}\` (${details.join(', ')})`

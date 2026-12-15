@@ -184,32 +184,82 @@ describe('findUncuratedModels cost', () => {
 })
 
 describe('findClosestCuratedId', () => {
-  it('picks the curated id with the longest shared prefix', () => {
-    const curatedIds = new Set([
+  const curatedIds = [
+    'claude-haiku-5-5',
+    'claude-opus-5-5',
+    'claude-sonnet-5-5',
+    'gemini-3.8-flash',
+    'gemini-4-argon',
+    'gpt-6-luna',
+    'gpt-6-sol',
+    'gpt-6.1-sol',
+    'gpt-6.1-terra',
+    'o3',
+    'o3-mini',
+    'qwen3-max',
+    'qwen3.7-max',
+    'qwen3.8-flash',
+    'qwen3.8-max',
+    'qwen3.8-omni-flash',
+  ]
+
+  it('points a new sibling at the curated id of its family', () => {
+    expect(findClosestCuratedId('gemini-4-hydrogen', curatedIds))
+      .toBe('gemini-4-argon')
+  })
+
+  it('treats a brand with a new first token as a new family', () => {
+    expect(findClosestCuratedId('qwen4-max', curatedIds)).toBeNull()
+    expect(findClosestCuratedId('qwen4-35b-a3b', curatedIds)).toBeNull()
+  })
+
+  it('treats a brand alone as no family', () => {
+    expect(findClosestCuratedId('claude-fable-5-2', curatedIds)).toBeNull()
+    expect(findClosestCuratedId('gemini-transcribe-1', ['gemini-4-argon']))
+      .toBeNull()
+  })
+
+  it('matches a new minor version of a family with a versioned brand', () => {
+    expect(findClosestCuratedId('qwen3.9-max', curatedIds))
+      .toBe('qwen3.8-max')
+    expect(findClosestCuratedId('o3-pro', curatedIds)).toBe('o3-mini')
+  })
+
+  it('prefers a candidate that shares the last token', () => {
+    expect(findClosestCuratedId('qwen3.9-flash', [
+      'qwen3.8-flash',
+      'qwen3.8-max',
+    ])).toBe('qwen3.8-flash')
+    expect(findClosestCuratedId('gemini-3.9-flash', curatedIds))
+      .toBe('gemini-3.8-flash')
+  })
+
+  it('prefers the longest shared token prefix after the last token', () => {
+    expect(findClosestCuratedId('claude-opus-5-6', [
+      'claude-opus-5-6-preview',
+      'claude-opus-5-5',
+      'claude-opus-4',
+    ])).toBe('claude-opus-5-6-preview')
+  })
+
+  it('accepts the shared family prefix when nothing is closer', () => {
+    expect(findClosestCuratedId('gpt-6.3-astra', curatedIds))
+      .toBe('gpt-6.1-terra')
+  })
+
+  it('breaks a full tie with the lexicographically greatest id', () => {
+    expect(findClosestCuratedId('gemini-3-argon', [
       'gemini-3-pro',
-      'gemini-4-flash',
-      'gpt-5',
-    ])
-
-    expect(findClosestCuratedId('gemini-4-argon', curatedIds))
-      .toBe('gemini-4-flash')
+      'gemini-3-flash',
+    ])).toBe('gemini-3-pro')
   })
 
-  it('breaks a tie with the lexicographically greatest id', () => {
-    const curatedIds = new Set(['gemini-3-pro', 'gemini-3-flash'])
-
-    expect(findClosestCuratedId('gemini-3-argon', curatedIds))
-      .toBe('gemini-3-pro')
-  })
-
-  it('needs a shared prefix of at least four characters', () => {
-    expect(findClosestCuratedId('abc1', new Set(['abc2']))).toBeNull()
-    expect(findClosestCuratedId('abcd1', new Set(['abcd2'])))
-      .toBe('abcd2')
+  it('does not match on a partial token', () => {
+    expect(findClosestCuratedId('gpt-60-x', ['gpt-6-sol'])).toBeNull()
   })
 
   it('returns null without curated ids', () => {
-    expect(findClosestCuratedId('gpt-6', new Set())).toBeNull()
+    expect(findClosestCuratedId('gpt-6', [])).toBeNull()
   })
 })
 
@@ -229,6 +279,23 @@ describe('formatUnreviewedModelsMarkdown details', () => {
     expect(markdown).toContain(
       '- `gemini-4-argon` (Gemini 4 Argon, released 2026-12-01, '
       + '$4 / $20 per 1M, closest curated: `gemini-4-flash`)',
+    )
+  })
+
+  it('says new family for a null closest curated id only', () => {
+    const [familyLine, unknownLine] = formatUnreviewedModelsMarkdown([{
+      providerId: 'alibaba',
+      models: [
+        { id: 'qwen4-max', name: 'Qwen4 Max', closestCuratedId: null },
+        { id: 'qwen3.9-max', name: 'Qwen3.9 Max' },
+      ],
+    }]).split('\n').filter(line => line.startsWith('- '))
+
+    expect(familyLine).toBe(
+      '- `qwen4-max` (Qwen4 Max, released unknown, new family)',
+    )
+    expect(unknownLine).toBe(
+      '- `qwen3.9-max` (Qwen3.9 Max, released unknown)',
     )
   })
 

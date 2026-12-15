@@ -517,7 +517,11 @@ jobs:
       # refresh PR (when one opened) carries the rest of the drift. Any other
       # code wrote nothing. Opens a single tracking issue (or comments on the
       # existing open one) instead of leaving a silent red X, and runs even
-      # when an earlier step failed. The job is re-failed below.
+      # when an earlier step failed. The job is re-failed below. For exit 3 a
+      # comment on the open issue is skipped while the sorted list of missing
+      # ids (fingerprinted in a hidden comment of the issue body or the
+      # newest comment) is the same, so a persistent gap does not comment
+      # twice a week.
       - name: Open or update drift-check failure issue
         if: "!cancelled() && steps.fetch.outputs.exit_code != '0' && steps.fetch.outputs.exit_code != ''"
         shell: bash
@@ -530,6 +534,8 @@ jobs:
           MARKER='<!-- models-drift-check -->'
           TITLE='models.dev drift check failed: curated model missing or incomplete'
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          FINGERPRINT=$( (grep -oE '^- .[^ ]+' "$RUNNER_TEMP/missing-models.md" 2>/dev/null || true) | sort | sha256sum | cut -d' ' -f1)
 
           DETAILS_FILE="$RUNNER_TEMP/drift-issue-details.md"
           {
@@ -549,6 +555,8 @@ jobs:
                 echo ""
                 cat "$RUNNER_TEMP/missing-models.md"
               fi
+              echo ""
+              echo "<!-- missing-ids-fingerprint:${FINGERPRINT} -->"
             fi
             echo ""
             echo "Workflow run: $RUN_URL"
@@ -593,6 +601,15 @@ jobs:
             | head -n1)
 
           if [ -n "$EXISTING" ]; then
+            LAST_FINGERPRINT=$(gh issue view "$EXISTING" \
+              --json body,comments \
+              --jq '[(.body, .comments[].body) | capture("missing-ids-fingerprint:(?<hash>[0-9a-f]+)").hash] | last // empty')
+
+            if [ "$EXIT_CODE" == "3" ] && [ "$LAST_FINGERPRINT" == "$FINGERPRINT" ]; then
+              echo "The missing ids did not change since the last report; no new comment."
+              exit 0
+            fi
+
             {
               echo "Another failing run (exit code $EXIT_CODE)."
               cat "$DETAILS_FILE"
@@ -611,15 +628,18 @@ jobs:
 
       # Catch-all: fetch exited 0 but a later step failed (the refreshed
       # snapshot failed validation, a proposal was dropped with no PR, or
-      # pull request creation). Opens-or-
-      # comments a distinctly marked tracking issue instead of leaving a
-      # silent red X. Disjoint from the fetch-failure path above, which
-      # gates on exit_code != '0' and covers exit 3 itself.
+      # pull request creation), or a setup step (checkout, pnpm, Node.js,
+      # install) failed before models:fetch ran, so exit_code is empty.
+      # Opens-or-comments a distinctly marked tracking issue instead of
+      # leaving a silent red X. Disjoint from the fetch-failure path above,
+      # which gates on a non-zero, non-empty exit_code and covers exit 3
+      # itself.
       - name: Open or update workflow failure issue
-        if: failure() && steps.fetch.outputs.exit_code == '0'
+        if: failure() && (steps.fetch.outputs.exit_code == '0' || steps.fetch.outputs.exit_code == '')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          EXIT_CODE: ${{ steps.fetch.outputs.exit_code }}
           PR_URL: ${{ steps.open-pr.outputs.pull-request-url }}
           SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
           PROPOSAL_ONLY_FAILURE: ${{ steps.validation.outputs.proposal_only_failure }}
@@ -632,7 +652,11 @@ jobs:
           {
             echo "$MARKER"
             echo ""
-            if [ "$SNAPSHOT_FAILED" == "true" ]; then
+            if [ -z "$EXIT_CODE" ]; then
+              echo "The run failed before \`models:fetch\` ran, in a setup"
+              echo "step (checkout, pnpm, Node.js or dependency install), so"
+              echo "nothing was checked this time. Check the run logs."
+            elif [ "$SNAPSHOT_FAILED" == "true" ]; then
               echo "The refreshed models.dev snapshot fails the catalog"
               echo "checks (lint, typecheck or the model catalog tests)."
               echo "The draft refresh PR shows the drift and the failing"
@@ -650,11 +674,13 @@ jobs:
             fi
             echo ""
             echo "Workflow run: $RUN_URL"
-            echo ""
-            echo "Fetch log from this run (informational):"
-            echo '```'
-            cat "$RUNNER_TEMP/models-fetch.log"
-            echo '```'
+            if [ -f "$RUNNER_TEMP/models-fetch.log" ]; then
+              echo ""
+              echo "Fetch log from this run (informational):"
+              echo '```'
+              cat "$RUNNER_TEMP/models-fetch.log"
+              echo '```'
+            fi
           } > "$BODY_FILE"
 
           EXISTING=$(gh issue list \
@@ -675,10 +701,12 @@ jobs:
                 echo ""
                 cat "$RUNNER_TEMP/proposal-drop.md"
               fi
-              echo ""
-              echo '```'
-              cat "$RUNNER_TEMP/models-fetch.log"
-              echo '```'
+              if [ -f "$RUNNER_TEMP/models-fetch.log" ]; then
+                echo ""
+                echo '```'
+                cat "$RUNNER_TEMP/models-fetch.log"
+                echo '```'
+              fi
             } | gh issue comment "$EXISTING" --body-file -
             gh issue edit "$EXISTING" --add-assignee "$ALERT_ASSIGNEE"
           else
