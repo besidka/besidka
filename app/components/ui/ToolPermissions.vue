@@ -13,7 +13,7 @@
       <header class="flex flex-wrap items-center justify-between gap-2 p-2">
         <button
           type="button"
-          class="btn btn-ghost btn-sm min-h-11 min-w-0 justify-start gap-2 px-2 sm:min-h-8"
+          class="btn btn-ghost btn-sm hitslop min-h-11 min-w-0 justify-start gap-2 px-2 sm:min-h-8"
           :aria-expanded="group.isOpen"
           :aria-controls="`${idPrefix}-${group.id}-tools`"
           :data-testid="`tool-permissions-group-toggle-${group.id}`"
@@ -40,7 +40,7 @@
           </span>
         </button>
         <select
-          class="select select-sm w-full sm:w-44"
+          class="select select-sm w-full pointer-coarse:h-12 sm:w-44"
           :aria-label="`Permission for all ${group.label} tools`"
           :value="group.mode"
           :disabled="isBusy"

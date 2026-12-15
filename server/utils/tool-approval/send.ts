@@ -272,6 +272,12 @@ export interface SendToolApproval {
   ) => PendingToolApprovalDecision | undefined
   getGrantScope: (toolCallId: string) => ToolGrantScope | null
   listWithheldProviderTools: (tools: ToolSet | undefined) => string[]
+  /**
+   * Whether the provider's own web search must stay off for the next step:
+   * a tool call of the turn read private data and the user's
+   * `web_search_after_private_read` mode is not Always allow.
+   */
+  withholdsProviderWebSearch: () => boolean
   recordConnectorOpened: (connectorId: string) => void
   getDenials: () => Partial<Record<SendToolDenialKind, number>>
 }
@@ -341,7 +347,7 @@ function summarizePrivateReadSearch(input: unknown): string {
     return WEB_SEARCH_PRIVATE_READ_APPROVAL_SUMMARY
   }
 
-  return clampSummary(`Search the web for: ${query.trim()}`)
+  return clampSummary(`Query: ${query.trim()}`)
 }
 
 function payloadBytes(value: unknown): number {
@@ -1690,8 +1696,7 @@ export function createSendToolApproval(input: {
       }
 
       if (isOwnWebSearch(entry, tool)) {
-        return state.toolReadSources.size > 0
-          && privateReadSearchMode(state.toolReadSources) === 'blocked'
+        return state.toolReadSources.has(TOOL_APPROVAL_GOOGLE_READ_SOURCE)
           ? [toolName]
           : []
       }
@@ -1748,6 +1753,10 @@ export function createSendToolApproval(input: {
     getDenials: () => Object.fromEntries(denials),
     getGrantScope: toolCallId => grantedCalls.get(toolCallId) ?? null,
     listWithheldProviderTools,
+    withholdsProviderWebSearch: () => {
+      return state.toolReadSources.size > 0
+        && privateReadSearchMode(state.toolReadSources) !== 'allow'
+    },
     recordConnectorOpened: (connectorId) => {
       recordTaint(state, 'connector')
       recordToolRead(state, connectorReadSource(connectorId))
@@ -1756,6 +1765,9 @@ export function createSendToolApproval(input: {
 }
 
 type StepPreparation = Awaited<ReturnType<PrepareStepFunction<ToolSet>>>
+type StepProviderOptions = NonNullable<
+  NonNullable<StepPreparation>['providerOptions']
+>
 
 /**
  * Keeps a provider-executed tool that is not a read (web fetch or any
@@ -1774,36 +1786,103 @@ type StepPreparation = Awaited<ReturnType<PrepareStepFunction<ToolSet>>>
  * never wait for approval; leaving the tool out is the only way to stop it.
  * The tools the base `prepareStep` already narrowed stay narrowed. With
  * `keepDeclarations` (Anthropic, whose API rejects tool history without the
- * declaration) the base result is returned unchanged.
+ * declaration) a withheld tool that this request already called stays
+ * declared; when that tool is a web search, the step gets
+ * `toolChoice: 'none'` instead, so no tool runs in it (BES-630). With
+ * `requestSearchOptions` (a web search that is a request option, not a
+ * tool: OpenRouter's `web` plugin), those provider options are merged into
+ * every step in which the web search must stay off.
  */
 export function withProviderToolEgressGuard(input: {
   approval: SendToolApproval
   tools: ToolSet | undefined
   base?: PrepareStepFunction<ToolSet>
   keepDeclarations: boolean
+  requestSearchOptions?: StepProviderOptions
 }): PrepareStepFunction<ToolSet> {
   return async (options) => {
     const prepared: StepPreparation = input.base
       ? await input.base(options)
       : undefined
+    const withRequestSearchOff = (
+      step: StepPreparation,
+    ): StepPreparation => {
+      if (
+        !input.requestSearchOptions
+        || !input.approval.withholdsProviderWebSearch()
+      ) {
+        return step
+      }
 
-    if (input.keepDeclarations) {
-      return prepared
+      return {
+        ...step,
+        providerOptions: mergeProviderOptions(
+          step?.providerOptions,
+          input.requestSearchOptions,
+        ),
+      }
     }
-
     const withheld = input.approval.listWithheldProviderTools(input.tools)
 
     if (withheld.length === 0) {
-      return prepared
+      return withRequestSearchOff(prepared)
     }
 
+    const kept = input.keepDeclarations
+      ? withheld.filter((toolName) => {
+        return messagesCallTool(options.messages, toolName)
+      })
+      : []
+    const removed = withheld.filter(toolName => !kept.includes(toolName))
     const declared = prepared?.activeTools ?? Object.keys(input.tools ?? {})
     const activeTools = declared.filter((toolName) => {
-      return !withheld.includes(toolName)
+      return !removed.includes(toolName)
+    })
+    const keepsWebSearch = kept.some((toolName) => {
+      return input.approval.entries.get(toolName)?.taint === 'web'
     })
 
-    return { ...prepared, activeTools }
+    return withRequestSearchOff({
+      ...prepared,
+      activeTools,
+      ...(keepsWebSearch ? { toolChoice: 'none' as const } : {}),
+    })
   }
+}
+
+function mergeProviderOptions(
+  base: StepProviderOptions | undefined,
+  extra: StepProviderOptions,
+): StepProviderOptions {
+  const merged: StepProviderOptions = { ...base }
+
+  for (const [provider, options] of Object.entries(extra)) {
+    merged[provider] = { ...merged[provider], ...options }
+  }
+
+  return merged
+}
+
+/**
+ * Whether a message of the request already holds a call of the tool, the
+ * case in which the Anthropic API needs its declaration.
+ */
+function messagesCallTool(messages: unknown, toolName: string): boolean {
+  if (!Array.isArray(messages)) {
+    return false
+  }
+
+  return messages.some((message) => {
+    if (!isRecord(message) || !Array.isArray(message.content)) {
+      return false
+    }
+
+    return message.content.some((part: unknown) => {
+      return isRecord(part)
+        && (part.type === 'tool-call' || part.type === 'tool-result')
+        && part.toolName === toolName
+    })
+  })
 }
 
 /**

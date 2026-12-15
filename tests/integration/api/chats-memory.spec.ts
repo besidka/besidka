@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { anthropic } from '@ai-sdk/anthropic'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream, tool } from 'ai'
 import { z } from 'zod'
@@ -1463,6 +1464,104 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
   describe('with the tool-approvals flag on', () => {
     beforeEach(() => {
       mocks.activeFlags = new Set(['tool-approvals'])
+    })
+
+    describe('the provider web search after a memory read (BES-630)', () => {
+      afterEach(() => {
+        mocks.webSearchPrivateReadMode = 'ask'
+      })
+
+      it.each([
+        ['ask', []],
+        ['blocked', []],
+        ['allow', undefined],
+      ] as const)('turns the OpenRouter web plugin off after a read in %s '
+        + 'mode', async (mode, plugins) => {
+        mocks.webSearchPrivateReadMode = mode
+
+        const { doStream } = await runSend({
+          scenario: { settings: MEMORY_ON },
+          gateway: { toolCall: true },
+          tools: ['web_search'],
+          steps: [
+            createToolCallChunks('call-1', 'memory_read', {
+              id: 'topics/pasta',
+            }),
+            createTextChunks('Answer.'),
+          ],
+        })
+        const firstStep = doStream.mock.calls[0]?.[0] as any
+        const secondStep = doStream.mock.calls[1]?.[0] as any
+
+        expect(firstStep?.providerOptions?.openrouter?.plugins)
+          .toBeUndefined()
+        expect(secondStep?.providerOptions?.openrouter?.plugins)
+          .toEqual(plugins)
+      })
+
+      it.each([
+        ['ask', false],
+        ['blocked', false],
+        ['allow', true],
+      ] as const)('offers the Anthropic web search after a read in %s '
+        + 'mode: %s', async (mode, isOffered) => {
+        mocks.webSearchPrivateReadMode = mode
+
+        const { model, doStream } = createScriptedModel([
+          createToolCallChunks('call-1', 'memory_read', {
+            id: 'topics/pasta',
+          }),
+          createTextChunks('Answer.'),
+        ])
+
+        vi.stubGlobal('useChatProvider', vi.fn(() => ({
+          provider: { id: 'anthropic' },
+          model: {
+            id: 'claude-haiku-4-5',
+            name: 'Claude Haiku',
+            tools: ['web_search'],
+            toolCall: true,
+            modalities: { input: ['text'], output: ['text'] },
+          },
+        })))
+        vi.stubGlobal('useAnthropic', vi.fn(async () => ({
+          instance: model,
+          tools: {
+            tools: { web_search: anthropic.tools.webSearch_20250305() },
+          },
+          providerOptions: {},
+          reasoning: undefined,
+          thinkingBinding: undefined,
+        })))
+        vi.stubGlobal('fetch', braveFetch())
+
+        const handler = await getHandler()
+        const created = createDb({ settings: MEMORY_ON })
+
+        vi.stubGlobal('useDb', () => created.db)
+
+        const result = await handler({
+          params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
+          body: {
+            model: 'claude-haiku-4-5',
+            tools: ['web_search'],
+            reasoning: 'off',
+            messages: [{
+              id: USER_MESSAGE_ID,
+              role: 'user',
+              parts: [{ type: 'text', text: USER_MESSAGE_TEXT }],
+            }],
+          },
+        } as any)
+
+        await result.ready
+        await readClientChunks()
+
+        expect(readToolNames(doStream.mock.calls[0]?.[0]))
+          .toContain('web_search')
+        expect(readToolNames(doStream.mock.calls[1]?.[0])
+          .includes('web_search')).toBe(isOffered)
+      })
     })
 
     it('judges a memory_write in the same step as search_chats against '

@@ -234,24 +234,50 @@ The owner chose a setting (2026-12-15):
   (`WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE` in
   `shared/utils/web-search-permission.ts`); an unknown stored value reads as
   Blocked. Loaded by the chat route only when tool approvals are active and
-  the send offers a web search tool (`sendsWebSearch`).
+  the send offers a web search tool (`sendsWebSearch`) or the OpenRouter web
+  plugin.
 - **Policy**: rule 17, `resolvePrivateReadWebSearch` in
   `server/utils/tool-approval/policy.ts`. It applies only to a web search
   (a native tool with `web` taint: Brave, Exa) decided in a model step after
   a step whose tool read private data (`toolReadSourcesBeforeStepOf`). A
   search in the same step as the read, or with no read before it, never asks.
 - **Needs approval**: the Brave or Exa call pauses with a card titled
-  "Search the web" whose summary is the query ("Search the web for: ...").
+  "Search the web" whose summary is the exact query ("Query: ...").
   Allow once runs it; Always allow runs it and stores Always allow
   (`applyRememberGrants` through `isPrivateReadWebSearchDecision`). The
-  provider's own web search cannot pause, so it stays withheld after a
-  private read unless the mode is Always allow.
+  provider's own web search cannot pause, so it is withheld after a
+  private read unless the mode is Always allow (see "Provider search" below).
 - **Always allow**: Brave, Exa and the provider's own search run after any
   private read. The panel shows a warning that the model may put what it
   read into a query without asking.
-- **Blocked**: the old behavior. The search refuses with the
-  `web-search-private-read` denial text and the provider search stays
-  withheld.
+- **Blocked**: the search refuses with the `web-search-private-read` denial
+  text and the provider's own search is withheld. Brave and Exa stay in the
+  step's `activeTools` (`listWithheldProviderTools` returns nothing for them
+  unless a Google read happened), so a model that ignores `activeTools`
+  (DeepSeek) gets the refusal text instead of the SDK's "unavailable tool"
+  error, and every model gets the same answer.
+- **Provider search**: `withholdsProviderWebSearch()` is true after a
+  private read in Needs approval and Blocked. Then
+  `withProviderToolEgressGuard` (`server/utils/tool-approval/send.ts`) takes
+  the provider's search out of every later step of the request and of its
+  continuations, on every route:
+  - OpenAI, Google, xAI and the other direct routes: the tool leaves
+    `activeTools`, as before.
+  - Anthropic: the declaration is removed from the step unless this request
+    already called the tool (the API rejects tool history without the
+    declaration). When it must stay, the step gets `toolChoice: 'none'`, so
+    the model cannot call any tool in that step and answers in text. Earlier
+    messages of the chat reach the model as text only (the history
+    sanitizer), so only calls of this request keep a declaration.
+  - OpenRouter: the web plugin (`plugins: [{ id: 'web' }]` in
+    `server/utils/gateways/openrouter.ts`) is a request setting, not a tool,
+    so the guard merges `providerOptions.openrouter.plugins: []` into the
+    step, which turns the plugin off for that call.
+- **What counts as a read**: the same `toolReadSources` as the egress guard
+  (connector results, `search_chats`, `read_chat`, the memory and project
+  knowledge reads). Loading a connector through the tool index
+  (`recordConnectorOpened`) also counts, so a card can appear before any
+  connector data was read. This is deliberate: it errs on the side of asking.
 - **Google data**: after a Google read source the search is Blocked
   whatever the setting (`docs/google.md`, data guard).
 - The memory write lock is unrelated: it is lifted by `memory_write` Always
@@ -382,7 +408,8 @@ any other taint kind or a connector read. A later connector call, read or
 write, asks (`untrusted-output`), since its arguments would carry the data
 to the connector's server; a read offers every answer. The provider's web
 search, grounding and URL context are withheld from later steps (the L5
-egress guard; it is not applied on Anthropic routes, as for connectors). The
+egress guard; on Anthropic and OpenRouter routes it works as described in
+"Web search after a private read", "Provider search"). The
 web searches Besidka runs itself (Brave, Exa, any function tool the send
 classifies as a web read) follow the user's "Search after reading your data"
 setting (BES-630, see "Web search after a private read"): Needs approval by

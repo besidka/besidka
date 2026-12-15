@@ -2514,10 +2514,17 @@ Where this differs from sections 7.2 and 7.6:
   knowledge and past-chat excerpts preset into the prompt still count for
   F2 (`readSources`) but never withhold the web search the user turned on,
   and web taint alone does not either.
-  On Anthropic routes the declarations stay mid-loop (the API rejects tool
-  history without them) and a resumed message that already called the tool
-  keeps it: there a provider-executed call after taint, web search
-  included, still runs within that request (known gap).
+  Since BES-630 the guard runs on Anthropic routes too: a withheld tool
+  leaves the step unless this request already called it (the API rejects
+  tool history without the declaration). A withheld tool that must stay
+  declared and carries `web` taint (the web search, grounding and URL
+  context family) sets `toolChoice: 'none'` on the step, so no tool runs in
+  it. The OpenRouter
+  web plugin, a request setting and not a tool, is turned off with
+  `providerOptions.openrouter.plugins: []` (`docs/besidka-tools.md`, "Web
+  search after a private read"). What is left of the old gap: on Anthropic
+  routes an already called provider tool without `web` taint keeps its
+  declaration, so such a call after taint still runs within that request.
 - **Client.** `answerToolApproval` records the remember choice and calls
   the SDK's `addToolApprovalResponse`; `sendAutomaticallyWhen` sends the
   answers once every waiting call of the reply is answered. The SDK runs

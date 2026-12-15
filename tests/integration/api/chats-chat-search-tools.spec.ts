@@ -727,7 +727,7 @@ describe('chat search tools send-path wiring', () => {
         reason: 'default',
         rememberOptions: ['once', 'always'],
       }))
-      expect(approvalPart?.data.summary).toMatch(/^Search the web for: /)
+      expect(approvalPart?.data.summary).toMatch(/^Query: /)
       expect(assistantInsert?.usage?.searchUnits).toBeUndefined()
     })
 
@@ -748,8 +748,8 @@ describe('chat search tools send-path wiring', () => {
           .toEqual(expect.objectContaining({ state: 'output-available' }))
       })
 
-    it('withholds a search in a later step than the private read '
-      + 'when set to Blocked', async () => {
+    it('refuses a search in a later step than the private read when set '
+      + 'to Blocked, with a readable reason', async () => {
       mocks.webSearchPrivateReadMode = 'blocked'
 
       const { assistantInsert } = await runSend({
@@ -760,18 +760,15 @@ describe('chat search tools send-path wiring', () => {
           createTextChunks('Answer without the search.'),
         ],
       })
-      const searchPart = findToolPart(
-        assistantInsert?.parts ?? [],
-        'call-search',
-      )
+      const parts = assistantInsert?.parts ?? []
+      const searchPart = findToolPart(parts, 'call-search')
 
-      expect(searchPart?.state).toBe('output-error')
-      expect(JSON.parse(searchPart?.errorText)).toEqual(
-        expect.objectContaining({
-          kind: 'unavailable-tool',
-          why: 'The model called an unavailable tool: web_search_brave.',
-        }),
-      )
+      expect(searchPart?.state).toBe('output-denied')
+      expect(JSON.stringify(searchPart)).not.toContain('unavailable tool')
+      expect(parts).toContainEqual(expect.objectContaining({
+        type: 'text',
+        text: 'Answer without the search.',
+      }))
       expect(assistantInsert?.usage?.searchUnits).toBeUndefined()
     })
   })

@@ -25,7 +25,7 @@
       <span>{{ loadErrorMessage }}</span>
       <button
         type="button"
-        class="btn btn-sm"
+        class="btn btn-sm hitslop"
         data-testid="chat-tool-permissions-retry"
         @click="retry"
       >
@@ -187,7 +187,17 @@ const isLoading = computed<boolean>(() => {
 })
 
 const loadErrorMessage = computed<string>(() => {
-  const exception = memory.tools.value.length ? null : memory.error.value
+  const memoryException = memory.tools.value.length
+    ? null
+    : memory.error.value
+  const runCodeException = hasRunCode.value && !runCode.mode.value
+    ? runCode.error.value
+    : null
+  const webSearchException = toolApprovalsFeature.value.active
+    && !webSearch.mode.value
+    ? webSearch.error.value
+    : null
+  const exception = memoryException ?? runCodeException ?? webSearchException
 
   return exception
     ? parseError(exception).message || 'The permissions did not load.'
@@ -308,6 +318,14 @@ async function openConnectors() {
 
 async function retry() {
   await memory.refresh()
+
+  if (hasRunCode.value && !runCode.mode.value) {
+    await runCode.refresh()
+  }
+
+  if (toolApprovalsFeature.value.active && !webSearch.mode.value) {
+    await webSearch.refresh()
+  }
 }
 
 async function setTool(name: string, mode: ToolPermissionMode) {

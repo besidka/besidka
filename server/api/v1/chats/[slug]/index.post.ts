@@ -2320,8 +2320,11 @@ export default defineEventHandler(async (event) => {
   const memoryToolsRegistered = isMemoryToolsEnabled(memorySettings)
     && toolCallingAllowed
 
+  const usesOpenRouterWebPlugin = gatewayId === 'openrouter'
+    && requestedTools.includes('web_search')
   let webSearchPrivateReadMode: ToolPermissionMode
-    = toolApprovalsActive && sendsWebSearch(parsedTools.tools)
+    = toolApprovalsActive
+      && (sendsWebSearch(parsedTools.tools) || usesOpenRouterWebPlugin)
       ? await loadWebSearchPrivateReadMode(userId, db)
       : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE
 
@@ -3411,8 +3414,10 @@ export default defineEventHandler(async (event) => {
     }
     : forwardedToolLoopOptions
   const guardsProviderTools = toolApprovalsActive
-    && !isAnthropicRoute
-    && hasGuardedProviderTool(toolApprovalSend, parsedTools.tools)
+    && (
+      hasGuardedProviderTool(toolApprovalSend, parsedTools.tools)
+      || usesOpenRouterWebPlugin
+    )
   const guardedToolLoopOptions = guardsProviderTools
     ? {
       ...containerToolLoopOptions,
@@ -3420,7 +3425,10 @@ export default defineEventHandler(async (event) => {
         approval: toolApprovalSend,
         tools: parsedTools.tools,
         base: containerToolLoopOptions?.prepareStep,
-        keepDeclarations: false,
+        keepDeclarations: isAnthropicRoute,
+        ...(usesOpenRouterWebPlugin
+          ? { requestSearchOptions: { openrouter: { plugins: [] } } }
+          : {}),
       }),
     }
     : containerToolLoopOptions

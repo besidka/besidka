@@ -1191,8 +1191,8 @@ describe('audit fixes', () => {
       }])).toBe(false)
     })
 
-  it('withholds and refuses Besidka-run web search after a private read '
-    + 'when the user blocked it',
+  it('refuses Besidka-run web search after a private read when the user '
+    + 'blocked it, keeping it declared',
   async () => {
     const search = vi.fn(async () => 'results')
     const { run } = await build({
@@ -1223,8 +1223,7 @@ describe('audit fixes', () => {
       toolCall: { toolCallId: 'c1', toolName: 'besidka__list_projects', input: {} },
     })
 
-    expect(approval.listWithheldProviderTools(tools))
-      .toEqual(['web_search_brave'])
+    expect(approval.listWithheldProviderTools(tools)).toEqual([])
     expect(() => guarded.web_search_brave!.execute({ q: 'x' }))
       .toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
     expect(search).toHaveBeenCalledTimes(1)

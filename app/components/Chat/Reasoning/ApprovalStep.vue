@@ -38,7 +38,7 @@
       <button
         v-if="state === 'pending' && controller"
         type="button"
-        class="btn btn-link btn-xs min-h-6 px-0 text-base-content/70"
+        class="btn btn-link btn-xs hitslop min-h-6 px-0 text-base-content/70"
         data-testid="reasoning-approval-step-review"
         @click="controller.focusApproval(model.approvalId)"
       >
@@ -131,7 +131,7 @@
       </details>
       <div
         v-if="hasButtons"
-        class="mt-2 flex flex-col gap-1.5 md:flex-row md:flex-wrap md:items-center"
+        class="mt-2 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center"
         data-testid="reasoning-approval-step-actions"
       >
         <button
@@ -139,7 +139,7 @@
           :key="button.remember"
           v-tooltip="button.ariaLabel ?? getButtonHint(button.remember)"
           type="button"
-          class="btn btn-sm max-md:w-full"
+          class="btn btn-sm hitslop max-md:w-full"
           :class="button.remember === 'always' ? 'btn-soft' : 'btn-primary'"
           :aria-label="button.ariaLabel"
           :disabled="isBusy"
@@ -150,7 +150,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-ghost btn-sm max-md:w-full"
+          class="btn btn-ghost btn-sm hitslop max-md:w-full"
           :disabled="isBusy"
           data-testid="reasoning-approval-step-deny"
           @click="onDeny"
@@ -182,7 +182,7 @@
         <button
           v-if="controller"
           type="button"
-          class="btn btn-link btn-xs min-h-6 px-0 text-base-content/70"
+          class="btn btn-link btn-xs hitslop min-h-6 px-0 text-base-content/70"
           data-testid="reasoning-approval-step-change"
           @click="controller.change(model.approvalId)"
         >
@@ -198,7 +198,7 @@
         <button
           v-if="controller"
           type="button"
-          class="btn btn-soft btn-sm max-md:w-full"
+          class="btn btn-soft btn-sm hitslop max-md:w-full"
           data-testid="reasoning-approval-step-ask-again"
           @click="onAskAgain"
         >
@@ -229,7 +229,7 @@
         </p>
         <button
           type="button"
-          class="btn btn-link btn-xs min-h-6 px-0 text-base-content/70"
+          class="btn btn-link btn-xs hitslop min-h-6 px-0 text-base-content/70"
           data-testid="reasoning-approval-step-details"
           @click="openDetails"
         >

@@ -729,7 +729,26 @@ describe('createSendToolApproval', () => {
         approval,
         tools,
         keepDeclarations: true,
-      })({} as never)).toBeUndefined()
+      })({ messages: [] } as never)).toEqual({
+        activeTools: ['web_search', 'memory_write'],
+      })
+      expect(await withProviderToolEgressGuard({
+        approval,
+        tools,
+        keepDeclarations: true,
+      })({
+        messages: [{
+          role: 'assistant',
+          content: [{
+            type: 'tool-call',
+            toolCallId: 'fetch-1',
+            toolName: 'web_fetch',
+            input: {},
+          }],
+        }],
+      } as never)).toEqual({
+        activeTools: ['web_fetch', 'web_search', 'memory_write'],
+      })
     })
 
   it.each(['web', 'connector', 'skill', 'knowledge', 'file', 'besidka'] as const)(
@@ -1061,7 +1080,7 @@ describe('the Besidka-run web search guard across steps', () => {
 
       const pending = approval.getPendingDecision('call-2')
 
-      expect(pending?.summary).toBe('Search the web for: IKZE limit 2026')
+      expect(pending?.summary).toBe('Query: IKZE limit 2026')
       expect(pending?.decision.rule).toBe(17)
       expect(pending?.decision.rememberOptions).toEqual(['once', 'always'])
       expect(() => guarded.web_search_brave!.execute(
@@ -1128,7 +1147,8 @@ describe('the Besidka-run web search guard across steps', () => {
       expect(search).toHaveBeenCalledTimes(1)
     })
 
-  it('refuses a search after a read when the user blocked it', () => {
+  it('refuses a search after a read when the user blocked it, keeping the '
+    + 'tool declared so the model reads the refusal', () => {
     const { approval, guarded, search } = guardedSearch('blocked')
     const tools = {
       read_project_knowledge: {},
@@ -1147,13 +1167,119 @@ describe('the Besidka-run web search guard across steps', () => {
       type: 'denied',
       reason: SEND_TOOL_DENIAL_TEXT['web-search-private-read'],
     })
-    expect(approval.listWithheldProviderTools(tools))
-      .toEqual(['web_search_brave'])
+    expect(approval.listWithheldProviderTools(tools)).toEqual([])
     expect(() => guarded.web_search_brave!.execute(
       { query: 'x' },
       { messages: secondStep },
     )).toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
     expect(search).not.toHaveBeenCalled()
+  })
+
+  describe('the provider web search on routes that keep declarations', () => {
+    const tools = {
+      memory_read: {},
+      web_search: { type: 'provider', id: 'anthropic.web_search_20250305' },
+    } as never
+
+    function approvalAfterRead(mode: ToolPermissionMode) {
+      const approval = createSendToolApproval({
+        state: createApprovalState(),
+        webSearchPrivateReadMode: () => mode,
+      })
+
+      approval.registerTools(tools)
+      approval.toolApproval(stepCall([], 'call-read', 'memory_read'))
+
+      return approval
+    }
+
+    it('removes the Anthropic web search after a read when it was not '
+      + 'called in the request', async () => {
+      const prepareStep = withProviderToolEgressGuard({
+        approval: approvalAfterRead('ask'),
+        tools,
+        keepDeclarations: true,
+      })
+
+      expect(await prepareStep({ messages: [] } as never))
+        .toEqual({ activeTools: ['memory_read'] })
+    })
+
+    it('keeps an Anthropic web search the request already called and turns '
+      + 'tools off for the step', async () => {
+      const prepareStep = withProviderToolEgressGuard({
+        approval: approvalAfterRead('blocked'),
+        tools,
+        keepDeclarations: true,
+      })
+
+      expect(await prepareStep({
+        messages: [{
+          role: 'assistant',
+          content: [{
+            type: 'tool-call',
+            toolCallId: 'search-1',
+            toolName: 'web_search',
+            input: { query: 'x' },
+            providerExecuted: true,
+          }],
+        }],
+      } as never)).toEqual({
+        activeTools: ['memory_read', 'web_search'],
+        toolChoice: 'none',
+      })
+    })
+
+    it('leaves the step alone when the user set Always allow', async () => {
+      const prepareStep = withProviderToolEgressGuard({
+        approval: approvalAfterRead('allow'),
+        tools,
+        keepDeclarations: true,
+      })
+
+      expect(await prepareStep({ messages: [] } as never)).toBeUndefined()
+    })
+  })
+
+  describe('a web search that is a request option (OpenRouter plugin)', () => {
+    const tools = { memory_read: {} } as never
+    const requestSearchOptions = { openrouter: { plugins: [] } }
+
+    it.each([
+      ['ask', true],
+      ['blocked', true],
+      ['allow', false],
+    ] as const)('in %s mode turns the plugin off after a read: %s',
+      async (mode, isOff) => {
+        const approval = createSendToolApproval({
+          state: createApprovalState(),
+          webSearchPrivateReadMode: () => mode,
+        })
+
+        approval.registerTools(tools)
+
+        const prepareStep = withProviderToolEgressGuard({
+          approval,
+          tools,
+          keepDeclarations: false,
+          requestSearchOptions,
+          base: () => ({ providerOptions: { openrouter: { usage: true } } }),
+        })
+
+        expect(await prepareStep({ messages: [] } as never)).toEqual({
+          providerOptions: { openrouter: { usage: true } },
+        })
+
+        approval.toolApproval(stepCall([], 'call-read', 'memory_read'))
+
+        expect(await prepareStep({ messages: [] } as never)).toEqual({
+          providerOptions: {
+            openrouter: isOff
+              ? { usage: true, plugins: [] }
+              : { usage: true },
+          },
+        })
+      })
   })
 
   it('keeps the provider web search only when the user set Always allow',

@@ -30,7 +30,7 @@
     </div>
     <button
       type="button"
-      class="btn btn-sm btn-soft mt-2 w-fit"
+      class="btn btn-sm btn-soft hitslop mt-2 w-fit"
       data-testid="labs-run-code-permission-open-all"
       @click="openChatToolPermissions"
     >

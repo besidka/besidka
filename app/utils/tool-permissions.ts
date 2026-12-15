@@ -30,9 +30,9 @@ export const TOOL_PERMISSION_MODE_LABELS: Record<ToolPermissionMode, string> = {
 }
 
 export const TOOL_PERMISSION_MODE_HINTS: Record<ToolPermissionMode, string> = {
-  allow: 'Always allow — runs without asking',
-  ask: 'Needs approval — asks before each use',
-  blocked: 'Blocked — never offered to the model',
+  allow: 'Always allow: runs without asking',
+  ask: 'Needs approval: asks before each use',
+  blocked: 'Blocked: never offered to the model',
 }
 
 export const TOOL_PERMISSION_MODE_ICONS: Record<ToolPermissionMode, string> = {
