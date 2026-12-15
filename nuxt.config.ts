@@ -179,9 +179,9 @@ const removeMcpToolkitOAuthStubs = defineNuxtModule({
 
 // Modules register their routes with `addServerHandler()`, which Nitro imports
 // statically by default, so each route and everything it imports ran in the
-// Worker's global scope at startup (BES-633). Only middleware must load
-// eagerly; a lazy route loads on its first request. See
-// docs/worker-startup.md, section 6.
+// Worker's global scope at startup (BES-633). Middleware is left eager; a
+// lazy route loads on its first request. See
+// docs/worker-startup.md, section 7.
 const lazyLoadModuleServerHandlers = defineNuxtModule({
   meta: { name: 'lazy-load-module-server-handlers' },
   setup(_options, nuxt) {

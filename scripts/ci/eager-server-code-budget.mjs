@@ -9,7 +9,9 @@
  * and executed in the Worker's global scope, which Cloudflare validates
  * against the 1 second startup limit on every deploy (error 10021). The size
  * is a deterministic signal, unlike a timed startup run. Exit 1 means over
- * budget; exit 2 means the build output is missing. See
+ * budget, or a static import that points to no file (the parser no longer
+ * reads the build correctly, so the total cannot be trusted); exit 2 means
+ * the build output is missing. See
  * docs/worker-startup.md, section 7 (BES-633).
  *
  * Usage:
@@ -51,12 +53,19 @@ export function findStaticSpecifiers(source) {
 
 export function collectEagerFiles(entryFile) {
   const files = new Map()
-  const queue = [resolve(entryFile)]
+  const unresolved = []
+  const queue = [{ file: resolve(entryFile), importer: null }]
 
   while (queue.length > 0) {
-    const file = queue.shift()
+    const { file, importer } = queue.shift()
 
-    if (files.has(file) || !existsSync(file)) {
+    if (files.has(file)) {
+      continue
+    }
+
+    if (!existsSync(file) || !statSync(file).isFile()) {
+      unresolved.push({ file, importer })
+
       continue
     }
 
@@ -65,11 +74,11 @@ export function collectEagerFiles(entryFile) {
     files.set(file, statSync(file).size)
 
     for (const specifier of findStaticSpecifiers(source)) {
-      queue.push(resolve(dirname(file), specifier))
+      queue.push({ file: resolve(dirname(file), specifier), importer: file })
     }
   }
 
-  return files
+  return { files, unresolved }
 }
 
 export function checkEagerServerCode({ serverDir, budgetKib }) {
@@ -82,7 +91,7 @@ export function checkEagerServerCode({ serverDir, budgetKib }) {
     }
   }
 
-  const files = collectEagerFiles(entryFile)
+  const { files, unresolved } = collectEagerFiles(entryFile)
   const totalBytes = [...files.values()].reduce((sum, size) => {
     return sum + size
   }, 0)
@@ -96,11 +105,26 @@ export function checkEagerServerCode({ serverDir, budgetKib }) {
       }
     })
 
+  const unresolvedRows = unresolved.map(({ file, importer }) => {
+    return {
+      file: relative(serverDir, file),
+      importer: importer ? relative(serverDir, importer) : null,
+    }
+  })
+  let status = 'ok'
+
+  if (unresolvedRows.length > 0) {
+    status = 'unresolved'
+  } else if (totalKib > budgetKib) {
+    status = 'over'
+  }
+
   return {
-    status: totalKib > budgetKib ? 'over' : 'ok',
+    status,
     totalKib,
     budgetKib,
     rows,
+    unresolved: unresolvedRows,
   }
 }
 
@@ -151,6 +175,18 @@ function main() {
 
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`)
+  }
+
+  if (result.status === 'unresolved') {
+    for (const row of result.unresolved) {
+      console.error(
+        `::error::${row.importer} imports ${row.file}, which is not a file `
+        + 'in the build. The script no longer reads the built imports '
+        + 'correctly, so its total cannot be trusted. Fix the import '
+        + 'patterns in scripts/ci/eager-server-code-budget.mjs.',
+      )
+    }
+    process.exit(1)
   }
 
   if (result.status === 'over') {

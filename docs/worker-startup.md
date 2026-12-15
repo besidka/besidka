@@ -23,7 +23,8 @@ it. BES-633 used this for the cron sweeps (section 7).
 
 `tests/unit/server/plugins/startup-imports.spec.ts` scans the explicit static
 import graph from every file in `server/plugins/` and `server/middleware/` and
-fails when it reaches the heavy Google modules or the workbook map. It does not
+fails when it reaches the heavy Google modules, the workbook map or the cron
+sweep modules. It does not
 see imports that Nitro injects for auto-imported `server/utils` names, so it
 guards against one regression and is not proof of a small startup.
 
@@ -208,6 +209,11 @@ timed run it is deterministic, so it can fail a pull request. When it fails,
 something heavy is again imported statically from a plugin, a middleware or an
 eager route: find it with the graph dump below and load it with `import()`
 where it is used. Raise the budget only for code that must run at startup.
+The script also fails when a static import points to no file in the build,
+because then its import patterns no longer read the Rollup output and the
+total would be too low. The seven sweep modules are also in the heavy list of
+`startup-imports.spec.ts`, so a static sweep import in a cron plugin fails the
+unit tests and the pre-push hook before any build.
 
 Graph dump: a temporary Nuxt module that adds a Rollup plugin in
 `nitro:config` and, in `generateBundle`, writes `this.getModuleInfo(id)`

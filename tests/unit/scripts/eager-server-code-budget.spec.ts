@@ -88,6 +88,21 @@ describe('checkEagerServerCode', () => {
     )
   })
 
+  it('reports a static import that points to no file', () => {
+    writeFileSync(
+      join(serverDir, 'chunks/nitro/nitro.mjs'),
+      `import"../routes/gone.mjs";${'x'.repeat(2048)}`,
+    )
+
+    const result = checkEagerServerCode({ serverDir, budgetKib: 10 })
+
+    expect(result.status).toBe('unresolved')
+    expect(result.unresolved).toEqual([{
+      file: 'chunks/routes/gone.mjs',
+      importer: 'chunks/nitro/nitro.mjs',
+    }])
+  })
+
   it('reports a missing build', () => {
     const result = checkEagerServerCode({
       serverDir: join(serverDir, 'missing'),
