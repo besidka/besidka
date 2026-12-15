@@ -3,6 +3,7 @@ import type { Model } from '#shared/types/providers.d'
 import { computed, nextTick, shallowRef } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import Panel
   from '../../../../../app/components/ChatInput/ModelsTrigger/Panel.vue'
 
@@ -248,6 +249,43 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       modelId: 'anthropic/claude-opus-5',
       gatewayId: 'vercel',
     }]])
+
+    wrapper.unmount()
+  })
+
+  it('scrolls to the top while a gateway catalog loads', async () => {
+    mocks.useGatewayCatalog.mockReturnValue({
+      models: shallowRef([]),
+      pending: shallowRef(true),
+      error: shallowRef(null),
+      refresh: mocks.refreshGatewayCatalog,
+    })
+
+    const wrapper = await mountPanel()
+    const results = wrapper.get('[data-testid="models-picker-results"]')
+      .element as HTMLElement
+    let scrollTop = 240
+
+    Object.defineProperty(results, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (value: number) => {
+        scrollTop = value
+      },
+    })
+
+    const gatewayButton = wrapper
+      .findAll('[data-testid="models-picker-gateway-rail"] button')
+      .find((button) => {
+        return button.text().includes('Vercel')
+      })
+
+    await gatewayButton?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="gateway-models-loading"]').exists())
+      .toBe(true)
+    expect(scrollTop).toBe(0)
 
     wrapper.unmount()
   })

@@ -1240,8 +1240,16 @@ function onGatewayHighlight(optionId: string | null) {
   gatewayHighlightedOptionId.value = optionId
 }
 
+/**
+ * The skeleton rows of a loading gateway catalog start at the top, so the
+ * scroll position left by the provider list must not cut them off.
+ */
 function onGatewayPendingChange(isPending: boolean) {
   isGatewayCatalogPending.value = isPending
+
+  if (isPending && resultsContainer.value) {
+    resultsContainer.value.scrollTop = 0
+  }
 }
 
 async function scrollHighlightedIntoView() {
