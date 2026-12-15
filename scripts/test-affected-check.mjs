@@ -1055,6 +1055,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/providers/helper-models.spec.ts',
     'tests/unit/providers/reasoning-control-state.spec.ts',
     'tests/unit/scripts/audit-curated-models.spec.ts',
+    'tests/unit/scripts/models-snapshot.spec.ts',
     'tests/unit/scripts/detect-model-successors.spec.ts',
     'tests/unit/scripts/propose-model-successors-rehearsal.spec.ts',
     'tests/unit/utils/model.spec.ts',
@@ -3438,7 +3439,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(providers\/(index|merge|google|openai|anthropic|xai|deepseek|moonshotai|qwen)\.ts|providers\/data\/models-dev-snapshot\.json|tests\/unit\/providers\/(anthropic|xai|deepseek|moonshotai|qwen)\.spec\.ts|scripts\/(fetch-models-metadata|audit-curated-models|detect-model-successors|propose-model-successors|models-dev-catalog)\.mjs|shared\/types\/providers\.d\.ts)$/,
+        /^(providers\/(index|merge|google|openai|anthropic|xai|deepseek|moonshotai|qwen)\.ts|providers\/data\/models-dev-snapshot\.json|tests\/unit\/providers\/(anthropic|xai|deepseek|moonshotai|qwen)\.spec\.ts|scripts\/(fetch-models-metadata|models-snapshot|audit-curated-models|detect-model-successors|propose-model-successors|models-dev-catalog)\.mjs|shared\/types\/providers\.d\.ts)$/,
       tests: modelCatalogTests,
     },
     {
@@ -3890,6 +3891,14 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^(scripts\/drift-watchdog-decision\.mjs|\.github\/workflows\/models-drift-watchdog\.yml|tests\/unit\/scripts\/drift-watchdog-decision\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/drift-watchdog-decision.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/(fetch-models-metadata|models-snapshot)\.mjs|tests\/unit\/scripts\/models-snapshot\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/models-snapshot.spec.ts'],
+    },
+    {
       pattern: /^(providers\/(google|openai|anthropic|xai|deepseek|moonshotai|qwen)\.ts|providers\/data\/reviewed-uncurated-models\.json|scripts\/(fetch-models-metadata|audit-curated-models)\.mjs|\.github\/workflows\/models-drift-check\.yml|tests\/unit\/scripts\/reviewed-uncurated-models\.spec\.ts)$/,
       tests: ['tests/unit/scripts/reviewed-uncurated-models.spec.ts'],
     },
@@ -3928,7 +3937,7 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/voice-models-drift.spec.ts'],
     },
     {
-      pattern: /^(scripts\/(linear-alert|linear-request)\.mjs|\.github\/workflows\/voice-models-drift-check\.yml|tests\/unit\/scripts\/linear-alert\.spec\.ts)$/,
+      pattern: /^(scripts\/(linear-alert|linear-request)\.mjs|\.github\/workflows\/(voice-models-drift-check|models-drift-check|models-drift-watchdog)\.yml|tests\/unit\/scripts\/linear-alert\.spec\.ts)$/,
       tests: ['tests/unit/scripts/linear-alert.spec.ts'],
     },
     {

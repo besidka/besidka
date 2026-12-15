@@ -1,0 +1,135 @@
+name: Models Drift Watchdog
+
+on:
+  schedule:
+    - cron: '40 7 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: models-drift-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Check ${{ matrix.workflow }} ran
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow:
+          - models-drift-check.yml
+          - voice-models-drift-check.yml
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WATCHED_WORKFLOW: ${{ matrix.workflow }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # GitHub silently skips scheduled runs, and a run that never started
+      # cannot report itself. Two times come out of one listing. last_run_at
+      # is the newest completed, not canceled run of any conclusion: it
+      # decides whether to start one. last_success_at is the newest
+      # successful run: it decides the alert, so a check that runs but fails
+      # every time still alerts. Each run counts from when it last started
+      # (a re-run restarts startedAt), falling back to createdAt. Only
+      # scheduled and manually dispatched runs count: a pull request run of
+      # the voice check succeeds without ever running the check itself.
+      - name: Find the newest completed and successful runs
+        id: last-run
+        shell: bash
+        run: |
+          RUNS=$(gh run list \
+            --workflow "$WATCHED_WORKFLOW" \
+            --limit 100 \
+            --json startedAt,createdAt,status,conclusion,event)
+          LAST_RUN_AT=$(jq -r '[.[] | select(.event == "schedule" or .event == "workflow_dispatch") | select(.status == "completed" and .conclusion != "cancelled") | (.startedAt // .createdAt)] | sort | last // empty' <<< "$RUNS")
+          LAST_SUCCESS_AT=$(jq -r '[.[] | select(.event == "schedule" or .event == "workflow_dispatch") | select(.conclusion == "success") | (.startedAt // .createdAt)] | sort | last // empty' <<< "$RUNS")
+          echo "last_run_at=${LAST_RUN_AT}" >> "$GITHUB_OUTPUT"
+          echo "last_success_at=${LAST_SUCCESS_AT}" >> "$GITHUB_OUTPUT"
+
+      # Pure decision logic lives in scripts/drift-watchdog-decision.mjs, with
+      # a spec. Outputs: age_hours (newest completed run), success_age_hours
+      # (newest successful run), dispatch, alert and resolved.
+      - name: Decide what to do
+        id: decision
+        shell: bash
+        env:
+          LAST_RUN_AT: ${{ steps.last-run.outputs.last_run_at }}
+          LAST_SUCCESS_AT: ${{ steps.last-run.outputs.last_success_at }}
+        run: node scripts/drift-watchdog-decision.mjs
+
+      # continue-on-error: a disabled or renamed workflow, or one without
+      # workflow_dispatch, makes this fail with 404 or 422. The alert step
+      # below runs on that failure; without it the default success() would
+      # skip the alert exactly when the watchdog cannot start the check.
+      - name: Run the watched workflow now
+        id: dispatch
+        if: steps.decision.outputs.dispatch == 'true'
+        continue-on-error: true
+        shell: bash
+        run: gh workflow run "$WATCHED_WORKFLOW"
+
+      # The Linear alert keeps one issue per watched workflow, found by its
+      # exact title. The body never holds an age in hours or a run URL (the
+      # helper adds the run link outside the fingerprinted body), so an
+      # unchanged state leaves the issue alone instead of commenting daily.
+      - name: Raise the not-running Linear alert
+        if: steps.decision.outputs.alert == 'true' || steps.dispatch.outcome == 'failure'
+        shell: bash
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          ALERT: ${{ steps.decision.outputs.alert }}
+          DISPATCH_OUTCOME: ${{ steps.dispatch.outcome }}
+        run: |
+          BODY_FILE="$RUNNER_TEMP/watchdog-alert-body.md"
+          {
+            if [ "$ALERT" == "true" ]; then
+              echo "\`$WATCHED_WORKFLOW\` has had no successful run for more"
+              echo "than 8 days."
+              echo ""
+              echo "The watchdog starts a run itself once the newest completed"
+              echo "run is more than 120 hours old, so either that run failed"
+              echo "too or the check runs and fails every time. Look for the"
+              echo "failure alert of the check in Linear (\"models.dev drift"
+              echo "check failed\" or \"Voice models drift check failed\")"
+              echo "and at the run"
+              echo "history of the workflow."
+            else
+              echo "The watchdog could not start \`$WATCHED_WORKFLOW\`."
+            fi
+            if [ "$DISPATCH_OUTCOME" == "failure" ]; then
+              echo ""
+              echo "The dispatch itself failed: \`gh workflow run\` returned an"
+              echo "error. Check that the workflow exists under this file"
+              echo "name, is enabled, and has a \`workflow_dispatch\` trigger."
+            fi
+            echo ""
+            echo "If this stays, check that the workflow is enabled and that"
+            echo "scheduled workflows are not disabled for the repository."
+          } > "$BODY_FILE"
+          node scripts/linear-alert.mjs \
+            --title "${WATCHED_WORKFLOW} has had no successful run for 8 days" \
+            --body-file "$BODY_FILE" \
+            --priority 1
+
+      - name: Close the not-running Linear alert once the check succeeded again
+        if: steps.decision.outputs.resolved == 'true'
+        shell: bash
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: >-
+          node scripts/linear-alert.mjs
+          --title "${WATCHED_WORKFLOW} has had no successful run for 8 days"
+          --resolve

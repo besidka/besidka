@@ -1,0 +1,84 @@
+/**
+ * Pure helpers behind scripts/fetch-models-metadata.mjs: which snapshot
+ * entry a curated id gets when models.dev dropped or truncated it, and the
+ * Markdown that reports those ids. No top-level network calls or file
+ * writes, so a spec can import it directly.
+ */
+
+export const FETCH_EXIT_CURATED_IDS_MISSING = 3
+
+/**
+ * The previous committed snapshot as an object. A missing, empty or
+ * corrupt file gives an empty object, so the first run and a damaged file
+ * both fall back to "no previous entries".
+ */
+export function parsePreviousSnapshot(text) {
+  if (typeof text !== 'string' || text.trim() === '') {
+    return {}
+  }
+
+  try {
+    const parsed = JSON.parse(text)
+    const isObject = parsed !== null
+      && typeof parsed === 'object'
+      && !Array.isArray(parsed)
+
+    return isObject ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * A freshly fetched entry always wins. Without one, the entry from the
+ * previous snapshot is carried over, so one retired model never stops the
+ * rest of the refresh. Without either, the id is absent and the catalog
+ * validation reports it.
+ */
+export function pickSnapshotEntry({ fetchedEntry, previousEntry }) {
+  if (fetchedEntry) {
+    return { entry: fetchedEntry, carried: false }
+  }
+
+  if (previousEntry) {
+    return { entry: previousEntry, carried: true }
+  }
+
+  return { entry: null, carried: false }
+}
+
+/**
+ * Markdown for the refresh PR. Returns an empty string when nothing is
+ * missing, so the workflow can test the report file for content.
+ */
+export function formatMissingModelsMarkdown({
+  missingIds = [],
+  incompleteIds = [],
+  carriedIds = [],
+}) {
+  if (missingIds.length === 0 && incompleteIds.length === 0) {
+    return ''
+  }
+
+  const carried = new Set(carriedIds)
+  const describe = (id) => {
+    const note = carried.has(id)
+      ? 'previous snapshot entry kept'
+      : 'no previous entry, absent from the snapshot'
+
+    return `- \`${id}\` (${note})`
+  }
+  const lines = []
+
+  if (missingIds.length > 0) {
+    lines.push('### No longer listed on models.dev', '')
+    lines.push(...missingIds.map(describe), '')
+  }
+
+  if (incompleteIds.length > 0) {
+    lines.push('### Listed without required fields on models.dev', '')
+    lines.push(...incompleteIds.map(describe), '')
+  }
+
+  return lines.join('\n')
+}

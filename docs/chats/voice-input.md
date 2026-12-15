@@ -234,6 +234,11 @@ count resets when its cache entry expires (7 days unused, for example when
 GitHub skips several scheduled runs), which can close and reopen the
 failure alert once.
 
+The daily watchdog (`.github/workflows/models-drift-watchdog.yml`)
+re-dispatches this workflow after 120 hours without a run and raises an
+Urgent Linear alert, "voice-models-drift-check.yml has had no successful run
+for 8 days", after 8 days without a successful scheduled or manual run.
+
 To clear an item, curate it (`transcriptionModels` in `providers/*.ts` or
 `shared/utils/voice-input-gateway-models.ts`, with languages, price,
 `priceSource` and `priceCheckedAt` from the provider page), or add its id
