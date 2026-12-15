@@ -218,10 +218,10 @@ describe('mergeModelMetadata', () => {
     expect(model.updatedOn).toBe('2026-12-14')
   })
 
-  it('sets no update date when the fetched date is not newer', () => {
+  it('sets no update date unless the fetched month is newer', () => {
     const model = mergeModelMetadata(
       { ...chatModel, releaseDate: '2026-09-10' },
-      { ...snapshotEntry, releaseDate: '2026-09-10' },
+      { ...snapshotEntry, releaseDate: '2026-09' },
     )
 
     expect(model.releaseDate).toBe('2026-09-10')

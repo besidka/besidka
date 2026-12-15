@@ -300,7 +300,7 @@ function resolveReleaseDate(
   if (
     curated.releaseDate
     && snapshot.releaseDate
-    && snapshot.releaseDate > curated.releaseDate
+    && snapshot.releaseDate.slice(0, 7) > curated.releaseDate.slice(0, 7)
   ) {
     return { releaseDate, updatedOn: snapshot.releaseDate }
   }
