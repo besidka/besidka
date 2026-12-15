@@ -83,6 +83,7 @@ export async function linearRequest({
   query,
   variables,
   sleep = wait,
+  retry = true,
 }) {
   for (let attempt = 1; ; attempt++) {
     const response = await fetch(apiUrl, {
@@ -101,7 +102,7 @@ export async function linearRequest({
 
     const retryDelay = getRetryDelay(response, body, attempt)
 
-    if (retryDelay !== null && attempt < MAX_ATTEMPTS) {
+    if (retry && retryDelay !== null && attempt < MAX_ATTEMPTS) {
       await sleep(retryDelay)
 
       continue

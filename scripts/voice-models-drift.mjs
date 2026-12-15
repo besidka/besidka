@@ -14,8 +14,10 @@
  * - models.dev: speech-to-text ids of the direct providers.
  *
  * No source states the languages a model knows, so languages stay curated
- * by hand. Direct provider prices have no keyless API either: they are
- * covered by the price check age instead.
+ * by hand. Direct provider prices have no keyless API either, and neither
+ * do the Cloudflare partner models: they are covered by the price check
+ * age instead. A model whose price a source compares on every run is never
+ * reported for its age.
  */
 
 export const PRICE_TOLERANCE = 0.01
@@ -36,6 +38,23 @@ export const DIRECT_PROVIDER_PREFIXES = {
   'alibaba': 'qwen',
   'deepseek': 'deepseek',
 }
+
+/**
+ * Which curated gateway models a source compares on every run, price
+ * included. Cloudflare's model search lists only `@cf` models, so its
+ * partner models (xAI, ElevenLabs, AssemblyAI) are curated by hand.
+ */
+export const LIVE_PRICE_SOURCES = {
+  openrouter: () => true,
+  vercel: () => true,
+  cloudflare: id => id.startsWith('@cf/'),
+}
+
+/**
+ * A source that fails this many runs in a row raises the failure alert.
+ * One failed run (a 429, a timeout) only holds the review alert as it is.
+ */
+export const SOURCE_FAILURE_ALERT_RUNS = 2
 
 const SOURCE_TITLES = {
   openrouter: 'OpenRouter',
@@ -297,6 +316,10 @@ export function describePriceChange(curatedPrice, upstreamPrice) {
   return changes.length > 0 ? changes.join(', ') : null
 }
 
+function byId(first, second) {
+  return first.id < second.id ? -1 : first.id > second.id ? 1 : 0
+}
+
 function daysBetween(fromDate, toDate) {
   const from = Date.parse(fromDate)
   const to = Date.parse(toDate)
@@ -364,11 +387,11 @@ export function compareGatewayCatalog({
   })
 
   return {
-    newModels,
-    missingModels,
-    priceChanges,
-    retiring,
-    staleReviewedIds,
+    newModels: newModels.sort(byId),
+    missingModels: missingModels.sort(byId),
+    priceChanges: priceChanges.sort(byId),
+    retiring: retiring.sort(byId),
+    staleReviewedIds: staleReviewedIds.sort(),
   }
 }
 
@@ -404,13 +427,31 @@ export function findDirectProviderGaps({
     gaps.set(directId, sources)
   }
 
-  return [...gaps].map(([id, sources]) => {
-    return { id, sources: [...sources] }
+  return [...gaps]
+    .map(([id, sources]) => {
+      return { id, sources: [...sources].sort() }
+    })
+    .sort(byId)
+}
+
+/**
+ * The curated models whose price no source compares: every direct model,
+ * and the gateway models outside `LIVE_PRICE_SOURCES`. Only these get the
+ * price check age reminder.
+ */
+export function selectModelsWithoutLivePrice({ curatedDirect, gateways }) {
+  const gatewayModels = Object.entries(gateways).flatMap(([sourceId, list]) => {
+    const isLive = LIVE_PRICE_SOURCES[sourceId] ?? (() => false)
+
+    return list.filter(model => !isLive(model.id))
   })
+
+  return [...curatedDirect, ...gatewayModels]
 }
 
 export function findStalePriceChecks(models, today) {
-  return models
+  return [...models]
+    .sort(byId)
     .map((model) => {
       return {
         id: model.id,
@@ -437,8 +478,30 @@ export function hasFindings(report) {
     || report.stalePriceChecks.length > 0
 }
 
-function escapeName(name) {
-  return String(name).replaceAll('@', '&#64;')
+/**
+ * Upstream names land in a public GitHub issue through the Linear sync, so
+ * every character Markdown or GitHub could turn into a link, an image, a
+ * mention or a heading is escaped.
+ */
+export function escapeName(name) {
+  return String(name)
+    .replace(/[\\`*_[\]()!#<>|~]/g, character => `\\${character}`)
+    .replaceAll('@', '&#64;')
+}
+
+/**
+ * An id inside a code span; an id that holds a backtick gets a longer
+ * fence, so it cannot close the span early.
+ */
+export function codeSpan(id) {
+  const text = String(id)
+  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => {
+    return run.length
+  }))
+  const fence = '`'.repeat(longestRun + 1)
+  const padding = longestRun > 0 ? ' ' : ''
+
+  return `${fence}${padding}${text}${padding}${fence}`
 }
 
 function pushSection(lines, title, items) {
@@ -465,28 +528,28 @@ export function formatVoiceDriftMarkdown(report) {
           ? `, retires ${model.retireDate}`
           : ''
 
-        return `- \`${model.id}\` (${escapeName(model.name)}, released `
+        return `- ${codeSpan(model.id)} (${escapeName(model.name)}, released `
           + `${model.releaseDate ?? 'unknown'}${retire})`
       }))
     pushSection(
       sectionLines,
       'Curated models the source no longer lists',
       result.missingModels.map((model) => {
-        return `- \`${model.id}\` (${escapeName(model.name)})`
+        return `- ${codeSpan(model.id)} (${escapeName(model.name)})`
       }),
     )
     pushSection(sectionLines, 'Price changes', result.priceChanges
       .map((entry) => {
-        return `- \`${entry.id}\`: ${entry.change}`
+        return `- ${codeSpan(entry.id)}: ${entry.change}`
       }))
     pushSection(sectionLines, 'Retire dates', result.retiring
       .map((entry) => {
-        return `- \`${entry.id}\` retires ${entry.retireDate}`
+        return `- ${codeSpan(entry.id)} retires ${entry.retireDate}`
       }))
     pushSection(
       sectionLines,
       'Reviewed ids that are curated now (remove them from the JSON)',
-      result.staleReviewedIds.map(id => `- \`${id}\``),
+      result.staleReviewedIds.map(id => `- ${codeSpan(id)}`),
     )
 
     if (sectionLines.length > 0) {
@@ -501,8 +564,8 @@ export function formatVoiceDriftMarkdown(report) {
       lines,
       'Models a gateway lists that the direct provider does not offer here',
       report.directGaps.map((gap) => {
-        return `- \`${gap.id}\` (seen as ${
-          gap.sources.map(source => `\`${source}\``).join(', ')
+        return `- ${codeSpan(gap.id)} (seen as ${
+          gap.sources.map(source => codeSpan(source)).join(', ')
         })`
       }),
     )
@@ -512,17 +575,58 @@ export function formatVoiceDriftMarkdown(report) {
     lines.push('### Price checks older than '
       + `${PRICE_CHECK_MAX_AGE_DAYS} days`, '')
     lines.push(...report.stalePriceChecks.map((model) => {
-      return `- \`${model.id}\` (checked ${model.priceCheckedAt ?? 'never'})`
-    }), '')
-  }
-
-  if (report.failedSources.length > 0) {
-    lines.push('### Sources that did not answer', '')
-    lines.push(...report.failedSources.map((failure) => {
-      return `- ${SOURCE_TITLES[failure.sourceId] ?? failure.sourceId}: `
-        + failure.reason
+      return `- ${codeSpan(model.id)} (checked ${model.priceCheckedAt ?? 'never'})`
     }), '')
   }
 
   return lines.join('\n').trim()
+}
+
+/**
+ * Counts, per source, how many runs in a row it failed, from the state the
+ * previous run saved. A source that answered drops out.
+ *
+ * @param {{ sources?: Record<string, { runs: number, since: string }> }}
+ *   previous state of the previous run, or null
+ * @param {Array<{ sourceId: string, reason: string }>} failedSources
+ * @param {string} today YYYY-MM-DD
+ */
+export function nextSourceFailureState(previous, failedSources, today) {
+  const sources = {}
+
+  for (const failure of failedSources) {
+    const before = previous?.sources?.[failure.sourceId]
+
+    sources[failure.sourceId] = {
+      runs: (before?.runs ?? 0) + 1,
+      since: before?.since ?? today,
+      reason: failure.reason,
+    }
+  }
+
+  return { sources }
+}
+
+export function findRepeatedSourceFailures(
+  state,
+  minimumRuns = SOURCE_FAILURE_ALERT_RUNS,
+) {
+  return Object.entries(state.sources)
+    .filter(([, failure]) => failure.runs >= minimumRuns)
+    .map(([sourceId, failure]) => ({ sourceId, ...failure }))
+    .sort((first, second) => first.sourceId.localeCompare(second.sourceId))
+}
+
+/**
+ * Lists failed sources for the job summary or the failure alert. Holds no
+ * run URL or run count, so the alert body stays the same while the same
+ * sources keep failing.
+ */
+export function formatSourceFailures(failures) {
+  return failures.map((failure) => {
+    const title = SOURCE_TITLES[failure.sourceId] ?? failure.sourceId
+    const streak = failure.since ? ` (failing since ${failure.since})` : ''
+
+    return `- ${title}: ${escapeName(failure.reason)}${streak}`
+  }).join('\n')
 }

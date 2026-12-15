@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
   PRICE_CHECK_MAX_AGE_DAYS,
+  codeSpan,
   compareGatewayCatalog,
   describePriceChange,
+  escapeName,
   findDirectProviderGaps,
+  findRepeatedSourceFailures,
   findStalePriceChecks,
+  formatSourceFailures,
   formatVoiceDriftMarkdown,
   hasFindings,
+  nextSourceFailureState,
+  selectModelsWithoutLivePrice,
   normalizeCloudflarePrice,
   normalizeOpenRouterPrice,
   normalizeVercelPrice,
@@ -35,7 +41,6 @@ function emptyReport() {
     gateways: {},
     directGaps: [],
     stalePriceChecks: [],
-    failedSources: [],
   }
 }
 
@@ -318,7 +323,100 @@ describe('findStalePriceChecks', () => {
       { id: 'never' },
     ], '2026-12-15')
 
-    expect(stale.map(model => model.id)).toEqual(['old', 'never'])
+    expect(stale.map(model => model.id)).toEqual(['never', 'old'])
+  })
+
+  it('never reports a gateway model whose price is compared live', () => {
+    const old = { priceCheckedAt: '2026-01-01' }
+    const models = selectModelsWithoutLivePrice({
+      curatedDirect: [{ id: 'openai/gpt-transcribe', ...old }],
+      gateways: {
+        openrouter: [{ id: 'openai/gpt-transcribe', ...old }],
+        vercel: [{ id: 'openai/gpt-transcribe', ...old }],
+        cloudflare: [
+          { id: '@cf/openai/whisper', ...old },
+          { id: 'xai/grok-stt', ...old },
+        ],
+      },
+    })
+    const stale = findStalePriceChecks(models, '2027-03-20')
+
+    expect(stale.map(model => model.id))
+      .toEqual(['openai/gpt-transcribe', 'xai/grok-stt'])
+  })
+
+  it('leaves only the hand-priced models of the real catalog', () => {
+    const models = selectModelsWithoutLivePrice({
+      curatedDirect: [],
+      gateways: GATEWAY_TRANSCRIPTION_MODELS,
+    })
+
+    expect(models.map(model => model.id).sort()).toEqual(
+      GATEWAY_TRANSCRIPTION_MODELS.cloudflare
+        .map(model => model.id)
+        .filter(id => !id.startsWith('@cf/'))
+        .sort(),
+    )
+  })
+})
+
+describe('source failures', () => {
+  it('raises an alert only after two failed runs in a row', () => {
+    const first = nextSourceFailureState(
+      null,
+      [{ sourceId: 'cloudflare', reason: 'HTTP 429 Too Many Requests' }],
+      '2026-12-15',
+    )
+
+    expect(first.sources.cloudflare?.runs).toBe(1)
+    expect(findRepeatedSourceFailures(first)).toEqual([])
+
+    const second = nextSourceFailureState(
+      first,
+      [{ sourceId: 'cloudflare', reason: 'HTTP 429 Too Many Requests' }],
+      '2026-12-18',
+    )
+
+    expect(findRepeatedSourceFailures(second)).toEqual([{
+      sourceId: 'cloudflare',
+      runs: 2,
+      since: '2026-12-15',
+      reason: 'HTTP 429 Too Many Requests',
+    }])
+  })
+
+  it('forgets a source once it answers again', () => {
+    const failing = nextSourceFailureState(
+      { sources: { vercel: { runs: 3, since: '2026-12-08' } } },
+      [],
+      '2026-12-18',
+    )
+
+    expect(failing).toEqual({ sources: {} })
+  })
+
+  it('renders a stable list without the run count', () => {
+    const body = formatSourceFailures([
+      { sourceId: 'vercel', runs: 2, since: '2026-12-15', reason: 'HTTP 503' },
+    ])
+    const later = formatSourceFailures([
+      { sourceId: 'vercel', runs: 3, since: '2026-12-15', reason: 'HTTP 503' },
+    ])
+
+    expect(body).toBe('- Vercel AI Gateway: HTTP 503 (failing since 2026-12-15)')
+    expect(later).toBe(body)
+  })
+})
+
+describe('Markdown escaping', () => {
+  it('escapes names that could become links, images or mentions', () => {
+    expect(escapeName('![x](https://evil.test) @team #1'))
+      .toBe('\\!\\[x\\]\\(https://evil.test\\) &#64;team \\#1')
+  })
+
+  it('keeps a backtick inside the code span', () => {
+    expect(codeSpan('a/b')).toBe('`a/b`')
+    expect(codeSpan('a`b')).toBe('`` a`b ``')
   })
 })
 
@@ -348,7 +446,6 @@ describe('formatVoiceDriftMarkdown', () => {
         },
       },
       directGaps: [{ id: 'qwen/asr', sources: ['qwen/asr'] }],
-      failedSources: [{ sourceId: 'vercel', reason: 'HTTP 503' }],
     }
     const markdown = formatVoiceDriftMarkdown(report)
 
@@ -359,7 +456,6 @@ describe('formatVoiceDriftMarkdown', () => {
     )
     expect(markdown).toContain('- `a/old`: $1 -> $2 / minute')
     expect(markdown).toContain('- `qwen/asr` (seen as `qwen/asr`)')
-    expect(markdown).toContain('- Vercel AI Gateway: HTTP 503')
     expect(markdown).not.toContain('Curated models the source no longer')
   })
 })

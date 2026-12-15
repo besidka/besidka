@@ -1,27 +1,47 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  DEFAULT_PRIORITY,
+  REMINDER_DELAY_MS,
   buildDescription,
   findDoneState,
+  findTodoState,
   fingerprintReport,
+  parsePriority,
   planAlert,
   readFingerprint,
   sendLinearAlert,
 } from '../../../scripts/linear-alert.mjs'
 
+const now = new Date('2026-12-15T06:40:00.000Z')
+const reminderAt = new Date(now.getTime() + REMINDER_DELAY_MS).toISOString()
+
 const states = [
   { id: 'state-backlog', name: 'Backlog', type: 'backlog', position: 0 },
+  { id: 'state-triage', name: 'Ready', type: 'unstarted', position: 1 },
+  { id: 'state-todo', name: 'Todo', type: 'unstarted', position: 2 },
   { id: 'state-shipped', name: 'Shipped', type: 'completed', position: 3 },
   { id: 'state-done', name: 'Done', type: 'completed', position: 4 },
   { id: 'state-canceled', name: 'Canceled', type: 'canceled', position: 5 },
 ]
 
-function createRequest(existing: Record<string, unknown> | null) {
-  return vi.fn(async (query: string) => {
+function createRequest(
+  existing: Record<string, unknown> | Record<string, unknown>[] | null,
+  { failReminder = false } = {},
+) {
+  const nodes = existing === null
+    ? []
+    : Array.isArray(existing) ? existing : [existing]
+
+  return vi.fn(async (
+    query: string,
+    _variables?: unknown,
+    _options?: { retry?: boolean },
+  ) => {
     if (query.includes('viewer')) {
       return {
         viewer: { id: 'user-owner' },
         teams: { nodes: [{ id: 'team-bes', states: { nodes: states } }] },
-        issues: { nodes: existing ? [existing] : [] },
+        issues: { nodes },
       }
     }
 
@@ -29,9 +49,17 @@ function createRequest(existing: Record<string, unknown> | null) {
       return {
         issueCreate: {
           success: true,
-          issue: { identifier: 'BES-1', url: 'https://linear.test/BES-1' },
+          issue: {
+            id: 'issue-new',
+            identifier: 'BES-1',
+            url: 'https://linear.test/BES-1',
+          },
         },
       }
+    }
+
+    if (query.includes('issueReminder') && failReminder) {
+      throw new Error('Reminder refused')
     }
 
     return { success: true }
@@ -60,6 +88,26 @@ describe('findDoneState', () => {
   })
 })
 
+describe('findTodoState', () => {
+  it('opens a new alert in Todo, never in the Backlog', () => {
+    expect(findTodoState(states)?.id).toBe('state-todo')
+    expect(findTodoState(states.filter(state => state.name !== 'Todo'))?.id)
+      .toBe('state-triage')
+    expect(findTodoState([states[0]!])).toBeNull()
+  })
+})
+
+describe('parsePriority', () => {
+  it('accepts Linear priorities and refuses anything else', () => {
+    expect(parsePriority(undefined)).toBe(DEFAULT_PRIORITY)
+    expect(parsePriority('1')).toBe(1)
+    expect(parsePriority('0')).toBe(0)
+    expect(() => parsePriority('x')).toThrow('--priority must be')
+    expect(() => parsePriority('5')).toThrow('--priority must be')
+    expect(() => parsePriority('1.5')).toThrow('--priority must be')
+  })
+})
+
 describe('planAlert', () => {
   const existing = { description: buildDescription('Same', '') }
 
@@ -76,7 +124,7 @@ describe('planAlert', () => {
 })
 
 describe('sendLinearAlert', () => {
-  it('creates an assigned issue with the priority', async () => {
+  it('creates an assigned Todo issue once and reminds its owner', async () => {
     const request = createRequest(null)
     const result = await sendLinearAlert({
       request,
@@ -85,13 +133,19 @@ describe('sendLinearAlert', () => {
       body: 'Report',
       priority: 2,
       runUrl: 'https://run.test/1',
+      now,
     })
 
     expect(result).toEqual({
       action: 'create',
-      issue: { identifier: 'BES-1', url: 'https://linear.test/BES-1' },
+      issue: {
+        id: 'issue-new',
+        identifier: 'BES-1',
+        url: 'https://linear.test/BES-1',
+      },
+      reminded: true,
     })
-    expect(request).toHaveBeenLastCalledWith(
+    expect(request).toHaveBeenCalledWith(
       expect.stringContaining('issueCreate'),
       {
         input: {
@@ -100,9 +154,29 @@ describe('sendLinearAlert', () => {
           description: buildDescription('Report', 'https://run.test/1'),
           priority: 2,
           assigneeId: 'user-owner',
+          stateId: 'state-todo',
         },
       },
+      { retry: false },
     )
+    expect(request).toHaveBeenLastCalledWith(
+      expect.stringContaining('issueReminder'),
+      { id: 'issue-new', reminderAt },
+    )
+  })
+
+  it('keeps the alert when the reminder fails', async () => {
+    const request = createRequest(null, { failReminder: true })
+    const result = await sendLinearAlert({
+      request,
+      teamKey: 'BES',
+      title: 'Voice models to review',
+      body: 'Report',
+      now,
+    })
+
+    expect(result.action).toBe('create')
+    expect(result.reminded).toBe(false)
   })
 
   it('does nothing when the report did not change', async () => {
@@ -131,12 +205,13 @@ describe('sendLinearAlert', () => {
       assignee: null,
     })
 
-    await sendLinearAlert({
+    const result = await sendLinearAlert({
       request,
       teamKey: 'BES',
       title: 'Voice models to review',
       body: 'New',
       priority: 2,
+      now,
     })
 
     expect(request).toHaveBeenCalledWith(
@@ -149,10 +224,15 @@ describe('sendLinearAlert', () => {
         },
       },
     )
-    expect(request).toHaveBeenLastCalledWith(
+    expect(request).toHaveBeenCalledWith(
       expect.stringContaining('commentCreate'),
       { input: { issueId: 'issue-1', body: 'The report changed:\n\nNew' } },
     )
+    expect(request).toHaveBeenLastCalledWith(
+      expect.stringContaining('issueReminder'),
+      { id: 'issue-1', reminderAt },
+    )
+    expect(result.reminded).toBe(true)
   })
 
   it('comments and moves the open alert to Done', async () => {
@@ -174,6 +254,27 @@ describe('sendLinearAlert', () => {
       expect.stringContaining('issueUpdate'),
       { id: 'issue-1', input: { stateId: 'state-done' } },
     )
+  })
+
+  it('closes duplicates with the same title too', async () => {
+    const request = createRequest([
+      { id: 'issue-1', description: '', priority: 2, assignee: null },
+      { id: 'issue-2', description: '', priority: 2, assignee: null },
+    ])
+
+    await sendLinearAlert({
+      request,
+      teamKey: 'BES',
+      title: 'Voice models to review',
+      resolve: true,
+    })
+
+    for (const id of ['issue-1', 'issue-2']) {
+      expect(request).toHaveBeenCalledWith(
+        expect.stringContaining('issueUpdate'),
+        { id, input: { stateId: 'state-done' } },
+      )
+    }
   })
 
   it('fails on an unknown team', async () => {

@@ -551,10 +551,15 @@ Runs Monday and Thursday at 06:37 UTC and on `workflow_dispatch`. Runs
 which compares the hand-curated voice input catalog with OpenRouter, Vercel
 AI Gateway, Cloudflare Workers AI and models.dev, then keeps one Linear
 issue "Voice models to review" open while anything needs a human through
-`scripts/linear-alert.mjs`. A failed run raises "Voice models drift check
-failed" in Linear; the next good run closes it. Read only: no commit, no
-pull request. See `docs/chats/voice-input.md`, "Keeping the voice catalog
-current".
+`scripts/linear-alert.mjs`. A source that fails after three tries leaves
+that alert as it is; one that fails two runs in a row (count kept in the
+Actions cache), or a run that breaks, raises "Voice models drift check
+failed" in Linear, and the next complete run closes it. On pull requests
+that touch the voice catalog or these scripts it only runs
+`--imports-only` (no fetch, no secret). Uses `CLOUDFLARE_AI_READ_TOKEN`
+when that secret exists, else `CLOUDFLARE_API_TOKEN`. Read only: no
+commit, no pull request. See `docs/chats/voice-input.md`, "Keeping the
+voice catalog current".
 
 ### `linear-docs-sync.yml` - Sync Docs to Linear
 
@@ -817,6 +822,7 @@ main (long-lived):
 |--------|---------|-------|
 | `CLOUDFLARE_ACCOUNT_ID` | preview-deploy, preview-cleanup, production, voice-models-drift-check | Deploy, Workers AI model search |
 | `CLOUDFLARE_API_TOKEN` | preview-deploy, preview-cleanup, production, voice-models-drift-check | Deploy, Workers AI model search |
+| `CLOUDFLARE_AI_READ_TOKEN` (optional) | voice-models-drift-check | Read-only Workers AI model search; without it the check uses `CLOUDFLARE_API_TOKEN` |
 | `LINEAR_API_KEY` | linear-docs-sync, voice-models-drift-check | Docs sync and alerts (Linear personal API key, write access to team BES) |
 | `github.token` | All workflows | Build + Deploy |
 

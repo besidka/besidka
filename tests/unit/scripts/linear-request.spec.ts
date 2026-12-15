@@ -21,13 +21,14 @@ function createResponse(status: number, body: Record<string, unknown> = {}) {
   }
 }
 
-function request() {
+function request({ retry = true } = {}) {
   return linearRequest({
     apiUrl: 'https://linear.test/graphql',
     apiKey: 'lin_api_test',
     query: 'mutation { documentUpdate { success } }',
     variables: {},
     sleep: sleepMock,
+    retry,
   })
 }
 
@@ -151,6 +152,14 @@ describe('linearRequest', () => {
     }))
 
     await expect(request()).rejects.toThrow('Argument Validation Error')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(sleepMock).not.toHaveBeenCalled()
+  })
+
+  it('never retries when retry is off, such as for a create', async () => {
+    fetchMock.mockResolvedValue(createResponse(500))
+
+    await expect(request({ retry: false })).rejects.toThrow('HTTP 500')
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(sleepMock).not.toHaveBeenCalled()
   })
