@@ -57,10 +57,12 @@ the sheet" in `docs/chats/chat-input-tools-menu.md`.
   keys and the "Add a key" link for a user without. Chromium and macOS
   WebKit (Playwright) honor the box, so only a real iPhone or the iOS
   Simulator shows it (reproduced on iOS 18.5 Safari, 2026-10-28). The panel
-  is therefore `inert` during the render before `showModal()`, the box is
-  focused explicitly right after it, and the panel is released in the same
-  call. The sheet spec emulates the iOS behavior with a `showModal` stub that
-  focuses the first non-inert link or field.
+  is therefore hidden (`display: none`, see "Opening fast" below) while
+  `showModal()` runs, so the dialog holds only the header and the skeleton,
+  and the box is focused explicitly right after it. The sheet spec emulates
+  the iOS behavior with a `showModal` stub that focuses the first visible,
+  non-inert link or field. (Until BES-613 the panel was made `inert` and
+  released in the same call, which restyled the whole list twice.)
 - Fixed header: search with the filter toggle, the inline filter chips when
   open, and the provider chip row. Only the model list scrolls
   (`overscroll-contain`, edge fades from `useScrollEdgeFade`). The gateway
@@ -127,6 +129,99 @@ picking a model. All of them return focus to the model button.
   close the sheet.
 - The picker and the tools menu share `useState('chat-input:open-popover')`,
   so opening one closes the other.
+
+## Opening fast (BES-613)
+
+The model list is the expensive part of the picker: about 85 rows with their
+badges and icons, close to 3,000 elements. In December 2026 a phone needed
+seconds to open it, and the tap felt lost, so people tapped again and closed
+it. No request runs on open in provider mode (the direct catalog is in the
+page; a gateway catalog loads only when its tab is open), so the time went to
+style and layout. Measured on the long-lived preview with a 390 px phone
+viewport and the CPU slowed four times, the browser restyled every row three
+times per open: in `showModal()`, again when the old `inert` was removed, and
+again when the edge fade read `scrollTop` in a scroll event while styles were
+dirty. Reopening was as slow as the first open.
+
+What keeps it fast now:
+
+- **Skeleton first.** `ModelsTrigger.vue` shows the popover or the sheet at
+  once with `ModelsTrigger/Skeleton.vue` (search field, provider rail, rows
+  and the gateway footer in the same places as the real panel), waits until
+  that frame has painted (two animation frames), and only then mounts or
+  shows the panel. The sheet hides its mounted panel (`v-show`) on every
+  open until `showModal()` has run; the popover keeps its panel mounted after
+  the first open and shows it straight away.
+- **One restyle per open.** No `inert` round trip, and `useScrollEdgeFade`
+  measures scroll events and DOM mutations in the next animation frame
+  instead of forcing a layout from inside them. Resize observer callbacks
+  still measure at once, because they run after layout.
+- **Rows outside the viewport are skipped on touch screens.** Every model
+  row (`ModelItem.vue`, `GatewayModelItem.vue`) carries `models-picker-row`,
+  which sets `content-visibility: auto` under `@media (hover: none)`. Paint
+  containment clips a row to its box, for painting and for hit testing, so
+  it would cut the CSS tooltips under the badges and the 48x48 tap area
+  (`hitslop`) of the Info button at the row edge. Two guards keep that off
+  the rows a user can see or tap:
+  - `useNearViewportRows` (`app/composables/near-viewport-rows.ts`, used by
+    `Panel.vue`) watches the rows with an intersection observer on the
+    results list (half a list height of margin above and below) and marks
+    the rows inside that area with `data-near-viewport`; marked rows get
+    `content-visibility: visible`. Only rows far out of view stay skipped.
+  - `contain-intrinsic-size` is the real row height on touch screens
+    (3.75rem for the two-line phone rows, 3rem from the `xs` breakpoint,
+    where rows are `pointer-coarse:min-h-12`), so the list height and
+    `scrollIntoView()` of the selected model are right before the far rows
+    have rendered. `Panel.vue` also scrolls to the selected model once more
+    in the next animation frame after it opens. On open the selected row is
+    centered in the list (only the list scrolls), clear of the bottom edge
+    fade.
+- **Every open shows the selected model.** Before BES-613 only the first open
+  did: the reset on each later open assigned a new empty capability filter
+  list, which fired the filter watcher and moved the highlight (and the
+  scroll) to the first model. The reset now leaves an empty list alone. A
+  selected model whose provider has no key cannot take the highlight, so the
+  highlight starts at the first model a user can pick, but the list still
+  scrolls to the selected row.
+
+  Devices that can hover keep plain rows; they were fast anyway. A new row
+  component in the picker should carry the class too, and a change to the
+  row height must change `contain-intrinsic-size` in `main.css`.
+- **Both row buttons have a 48x48 tap area.** Info and the favorite star
+  (`ModelItem.vue`, `GatewayModelItem.vue`) both carry `hitslop` and sit side
+  by side. On touch screens (`pointer-coarse`) they are 33.6 px with `gap-4`,
+  so the two areas never overlap, and rows are at least 48 px tall, so the
+  areas of neighboring rows do not overlap either. With a mouse they keep
+  `btn-xs` and `gap-1`: a wider gap cut twice as many model names at
+  1440 px, and `docs/ui/touch-targets.md` asks for the extra room on touch.
+  There the slop keeps its 48 px height but only the button's width
+  (`pointer-fine:before:min-w-0`), so a click on the edge of Info never
+  lands on the star.
+  The star's hint is a `v-tooltip`, because the daisyUI `tooltip` class uses
+  the same `::before` as `hitslop`.
+- **Fewer icon requests on the first open.** The picker's `lucide` icons
+  (capability chips, rail, filter and legacy toggles) are in the
+  `icon.clientBundle` list in `nuxt.config.ts`, so the list does not fetch
+  them from `/api/_nuxt_icon` after it renders. Add a new picker icon there.
+  The provider logos (`simple-icons`, `bxl`) still load in one parallel
+  request each: those sets are not installed locally, and a client bundle
+  entry from a set that is not installed breaks the whole bundle template
+  (`NUXT_B1001`).
+- **Gateway catalogs stay lazy.** `/api/v1/gateways/<id>/models` (1.4 to 2.1 s,
+  200 to 270 KB) is fetched only when the user opens that gateway, and shows
+  skeleton rows (`ModelsTrigger/SkeletonRows.vue`) while it loads.
+- **The skeleton has the real sizes.** Its field, buttons and row actions
+  use the same `--size-field` multiples as daisyUI's `input-sm`, `btn-sm`
+  and `btn-xs` (and `*7` for the row actions on touch screens), and its
+  rows copy the layout of `ModelItem.vue` (two lines on phones, the action
+  gaps and `pointer-coarse:min-h-12`), so nothing jumps when the
+  list replaces it. Change both when a row or the header changes.
+
+Result with the same settings, on a local production build: the sheet with
+the skeleton is on screen 150 to 190 ms after the tap (before: 600 to
+1,180 ms to anything at all); the list follows at 580 to 700 ms on the first
+open and 240 to 340 ms on later opens, and a reopen restyles 150 to 550
+elements instead of about 2,300 to 2,950.
 
 ### Opening it from elsewhere
 

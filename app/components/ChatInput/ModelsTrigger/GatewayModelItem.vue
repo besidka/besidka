@@ -1,12 +1,13 @@
 <template>
   <li
     :id="optionId"
+    class="models-picker-row"
     role="option"
     :aria-selected="isBlocked ? false : isSelected"
     :aria-disabled="isBlocked ? true : undefined"
   >
     <div
-      class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 transition-colors"
+      class="flex items-center gap-1 rounded-xl pl-2 pr-1 py-1 pointer-coarse:min-h-12 transition-colors"
       :class="{
         'bg-accent/15': isSelected && !isBlocked,
         'bg-base-content/10': isHighlighted && !isSelected && !isBlocked,
@@ -163,12 +164,12 @@
       </component>
       <span
         data-testid="gateway-model-actions"
-        class="shrink-0 flex items-center gap-1 max-xs:flex-col"
+        class="shrink-0 flex items-center gap-1 pointer-coarse:gap-4"
       >
         <button
           type="button"
           data-testid="gateway-model-info-trigger"
-          class="btn btn-ghost btn-xs btn-circle shrink-0 max-xs:[--size:calc(var(--size-field)_*_7)] hitslop"
+          class="btn btn-ghost btn-xs btn-circle shrink-0 pointer-coarse:[--size:calc(var(--size-field)_*_7)] hitslop pointer-fine:before:min-w-0"
           :class="{ 'text-accent': isDetailOpen, 'btn-active': isDetailOpen }"
           :aria-label="`About ${model.name}`"
           :aria-expanded="isDetailOpen"
@@ -181,19 +182,19 @@
           />
         </button>
         <button
+          v-tooltip="isFavorite
+            ? 'Remove from favorites'
+            : 'Add to favorites'
+          "
           type="button"
           data-testid="gateway-model-favorite-toggle"
-          class="btn btn-ghost btn-ghost-legacy btn-xs btn-circle shrink-0 max-xs:[--size:calc(var(--size-field)_*_7)] tooltip tooltip-left"
+          class="btn btn-ghost btn-ghost-legacy btn-xs btn-circle shrink-0 pointer-coarse:[--size:calc(var(--size-field)_*_7)] hitslop pointer-fine:before:min-w-0"
           :class="{ 'text-warning': isFavorite }"
           :aria-label="isFavorite
             ? `Remove ${model.name} from favorites`
             : `Add ${model.name} to favorites`
           "
           :aria-pressed="isFavorite"
-          :data-tip="isFavorite
-            ? 'Remove from favorites'
-            : 'Add to favorites'
-          "
           @click.stop="emit('toggleFavorite')"
         >
           <Icon

@@ -350,9 +350,9 @@ describe('ChatInput/ModelsTrigger/GatewayModelItem', () => {
 
     expect(favorite.attributes('aria-label'))
       .toBe('Add Claude Opus 5 to favorites')
-    expect(favorite.attributes('data-tip')).toBe('Add to favorites')
-    expect(favorite.classes()).toContain('tooltip')
-    expect(favorite.classes()).toContain('tooltip-left')
+    expect(favorite.attributes('data-tooltip')).toBe('Add to favorites')
+    expect(favorite.classes()).toContain('hitslop')
+    expect(favorite.classes()).not.toContain('tooltip')
   })
 
   it('labels the button for removing an existing favorite', async () => {
@@ -365,7 +365,7 @@ describe('ChatInput/ModelsTrigger/GatewayModelItem', () => {
 
     expect(favorite.attributes('aria-label'))
       .toBe('Remove Claude Opus 5 from favorites')
-    expect(favorite.attributes('data-tip')).toBe('Remove from favorites')
+    expect(favorite.attributes('data-tooltip')).toBe('Remove from favorites')
   })
 
   it('keys the option off the gateway model id', async () => {

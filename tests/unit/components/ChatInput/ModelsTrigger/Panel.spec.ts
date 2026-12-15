@@ -3,6 +3,7 @@ import type { Model } from '#shared/types/providers.d'
 import { computed, nextTick, shallowRef } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import Panel
   from '../../../../../app/components/ChatInput/ModelsTrigger/Panel.vue'
 
@@ -248,6 +249,43 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       modelId: 'anthropic/claude-opus-5',
       gatewayId: 'vercel',
     }]])
+
+    wrapper.unmount()
+  })
+
+  it('scrolls to the top while a gateway catalog loads', async () => {
+    mocks.useGatewayCatalog.mockReturnValue({
+      models: shallowRef([]),
+      pending: shallowRef(true),
+      error: shallowRef(null),
+      refresh: mocks.refreshGatewayCatalog,
+    })
+
+    const wrapper = await mountPanel()
+    const results = wrapper.get('[data-testid="models-picker-results"]')
+      .element as HTMLElement
+    let scrollTop = 240
+
+    Object.defineProperty(results, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (value: number) => {
+        scrollTop = value
+      },
+    })
+
+    const gatewayButton = wrapper
+      .findAll('[data-testid="models-picker-gateway-rail"] button')
+      .find((button) => {
+        return button.text().includes('Vercel')
+      })
+
+    await gatewayButton?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="gateway-models-loading"]').exists())
+      .toBe(true)
+    expect(scrollTop).toBe(0)
 
     wrapper.unmount()
   })
@@ -574,6 +612,58 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     expect(wrapper.emitted('close')).toBeUndefined()
 
     wrapper.unmount()
+  })
+
+  it('keeps the selected model highlighted when it opens again', async () => {
+    const wrapper = await mountPanel({ selectedModelId: 'image-model' })
+    const search = wrapper.get('[data-testid="models-picker-search"]')
+
+    expect(search.attributes('aria-activedescendant'))
+      .toBe('model-option-image-model')
+
+    await (wrapper.vm as unknown as {
+      prepareOpen: () => Promise<void>
+    }).prepareOpen()
+    await flushPromises()
+
+    expect(search.attributes('aria-activedescendant'))
+      .toBe('model-option-image-model')
+
+    wrapper.unmount()
+  })
+
+  it('centers a selected model whose provider has no key', async () => {
+    const boxes: Record<string, { top: number, height: number }> = {
+      'model-option-openai-model': { top: 500, height: 40 },
+      'models-picker-results': { top: 100, height: 400 },
+    }
+    const getBox = vi.spyOn(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+    ).mockImplementation(function (this: HTMLElement) {
+      const box = boxes[this.id] ?? boxes[this.dataset.testid ?? '']
+        ?? { top: 0, height: 0 }
+
+      return DOMRect.fromRect({
+        x: 0,
+        y: box.top,
+        width: 0,
+        height: box.height,
+      })
+    })
+
+    try {
+      const wrapper = await mountPanel({ selectedModelId: 'openai-model' })
+
+      await flushPromises()
+
+      expect(wrapper.get('[data-testid="models-picker-results"]').element
+        .scrollTop).toBeGreaterThan(0)
+
+      wrapper.unmount()
+    } finally {
+      getBox.mockRestore()
+    }
   })
 
   it('marks the selected provider row as selected', async () => {

@@ -143,6 +143,29 @@ describe('useScrollEdgeFade', () => {
       })
     }
 
+    const frameCallbacks: FrameRequestCallback[] = []
+
+    function stubAnimationFrames() {
+      frameCallbacks.length = 0
+
+      vi.stubGlobal('requestAnimationFrame', (
+        callback: FrameRequestCallback,
+      ) => {
+        frameCallbacks.push(callback)
+
+        return frameCallbacks.length
+      })
+      vi.stubGlobal('cancelAnimationFrame', () => {})
+    }
+
+    function flushAnimationFrames() {
+      const callbacks = frameCallbacks.splice(0)
+
+      callbacks.forEach((callback) => {
+        callback(0)
+      })
+    }
+
     function createResizableScroller() {
       const metrics = { scrollHeight: 300, clientHeight: 300 }
       const element = document.createElement('div')
@@ -163,27 +186,59 @@ describe('useScrollEdgeFade', () => {
       vi.unstubAllGlobals()
     })
 
-    it('re-measures when a row is added or removed', async () => {
-      stubObservers()
+    it('re-measures in the next frame when a row is added or removed',
+      async () => {
+        stubObservers()
+        stubAnimationFrames()
 
-      const { element, metrics } = createResizableScroller()
-      const target = shallowRef<HTMLElement | null>(element)
-      const { hasHiddenBelow, update } = useScrollEdgeFade(target)
+        const { element, metrics } = createResizableScroller()
+        const target = shallowRef<HTMLElement | null>(element)
+        const { hasHiddenBelow, update } = useScrollEdgeFade(target)
 
-      update()
+        update()
 
-      expect(hasHiddenBelow.value).toBe(false)
+        expect(hasHiddenBelow.value).toBe(false)
 
-      metrics.scrollHeight = 420
-      mutationObservers.at(-1)?.callback()
+        metrics.scrollHeight = 420
+        mutationObservers.at(-1)?.callback()
 
-      expect(hasHiddenBelow.value).toBe(true)
+        expect(hasHiddenBelow.value).toBe(false)
 
-      metrics.scrollHeight = 300
-      mutationObservers.at(-1)?.callback()
+        flushAnimationFrames()
 
-      expect(hasHiddenBelow.value).toBe(false)
-    })
+        expect(hasHiddenBelow.value).toBe(true)
+
+        metrics.scrollHeight = 300
+        mutationObservers.at(-1)?.callback()
+        flushAnimationFrames()
+
+        expect(hasHiddenBelow.value).toBe(false)
+      })
+
+    it('measures a burst of scroll events once, in the next frame',
+      async () => {
+        stubObservers()
+        stubAnimationFrames()
+
+        const { element, metrics } = createResizableScroller()
+        const target = shallowRef<HTMLElement | null>(element)
+        const { hasHiddenBelow } = useScrollEdgeFade(target)
+
+        await nextTick()
+        frameCallbacks.length = 0
+
+        metrics.scrollHeight = 420
+        element.dispatchEvent(new Event('scroll'))
+        element.dispatchEvent(new Event('scroll'))
+        element.dispatchEvent(new Event('scroll'))
+
+        expect(hasHiddenBelow.value).toBe(false)
+        expect(frameCallbacks).toHaveLength(1)
+
+        flushAnimationFrames()
+
+        expect(hasHiddenBelow.value).toBe(true)
+      })
 
     it('observes the scroll element and its content for size changes',
       async () => {

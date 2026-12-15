@@ -490,6 +490,38 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   }
 }
 
+/**
+ * Model picker rows on touch screens (BES-613). The picker renders every
+ * model row with its badges and icons, and restyling all of them made the
+ * sheet take seconds to open on phones. Rows outside the viewport skip
+ * style, layout and paint until they scroll in. Paint containment clips each
+ * row to its box, which would cut the CSS tooltips under its badges, so
+ * devices that can hover keep plain rows. It also clips hit testing, which
+ * would cut the 48x48 tap area of the row buttons, so rows near the viewport
+ * (`data-near-viewport`, set by `useNearViewportRows`) drop containment. The
+ * placeholder heights are the real row heights on touch screens (two lines
+ * below `xs`, one line at `pointer-coarse:min-h-12` from `xs`), so scrolling
+ * to the selected row lands on it. Change them with the row layout.
+ */
+@layer components {
+  @media (hover: none) {
+    .models-picker-row {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 3.75rem;
+    }
+
+    .models-picker-row[data-near-viewport] {
+      content-visibility: visible;
+    }
+  }
+
+  @media (hover: none) and (width >= 29rem) {
+    .models-picker-row {
+      contain-intrinsic-size: auto 3rem;
+    }
+  }
+}
+
 @utility bottom-safe {
   bottom: calc(env(safe-area-inset-bottom, 0));
 }

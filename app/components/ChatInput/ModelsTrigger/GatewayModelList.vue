@@ -3,12 +3,10 @@
     <div
       v-if="isPending"
       data-testid="gateway-models-loading"
-      class="min-h-full flex flex-col items-center justify-center gap-2 px-4 py-10 text-center"
+      aria-busy="true"
     >
-      <span class="loading loading-spinner loading-md opacity-40" />
-      <p class="text-xs opacity-60">
-        Loading {{ gatewayLabel }} models…
-      </p>
+      <span class="sr-only">Loading {{ gatewayLabel }} models…</span>
+      <ChatInputModelsTriggerSkeletonRows />
     </div>
     <div
       v-else-if="error"

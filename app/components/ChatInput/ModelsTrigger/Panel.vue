@@ -545,6 +545,8 @@ const resultsContainer = useTemplateRef<HTMLDivElement>('resultsContainer')
 const { fadeStyle: resultsFadeStyle } = useScrollEdgeFade(() => {
   return isSheet.value ? resultsContainer.value : null
 })
+
+useNearViewportRows(resultsContainer, '.models-picker-row')
 const listboxId = useId()
 const filterSectionId = useId()
 const legacyListId = useId()
@@ -993,6 +995,19 @@ const emptyMessage = computed<string>(() => {
 })
 
 /**
+ * Assigns a new empty list only when filters are set: a new array always
+ * fires the filter watcher, which moves the highlight to the first model and
+ * would undo the selected model's highlight (and its scroll) on every open.
+ */
+function clearCapabilityFilters() {
+  if (!activeCapabilityFilters.value.length) {
+    return
+  }
+
+  activeCapabilityFilters.value = []
+}
+
+/**
  * Runs at the start of every open and on `@after-leave` — a reopen mid-fade
  * never fires `after-leave`. Leaves `gatewayHighlightedOptionId` alone; that
  * belongs to the gateway list's own `resetHighlight()`.
@@ -1002,7 +1017,7 @@ function resetTransientState() {
   activeCategory.value = null
   isVisionOnly.value = false
   isRecommendedOnly.value = false
-  activeCapabilityFilters.value = []
+  clearCapabilityFilters()
   isLegacyExpanded.value = false
   isFilterSectionOpen.value = false
   highlightedModelId.value = null
@@ -1058,6 +1073,67 @@ async function prepareOpen() {
   }
 
   focusSearch()
+
+  if (activeGateway.value) {
+    return
+  }
+
+  scrollSelectedIntoView()
+  await waitForFrame()
+  scrollSelectedIntoView()
+}
+
+/**
+ * Opening shows the selected model, also when it cannot take the highlight
+ * because its provider has no key: the highlight then starts at the first
+ * model a user can pick, while the list still shows where the current
+ * choice is. A selected model that the filters hide falls back to the
+ * highlight. The row lands in the middle of the list, clear of the bottom
+ * edge fade, and only the list scrolls, never the page or the dialog.
+ */
+async function scrollSelectedIntoView() {
+  await nextTick()
+
+  const element = [selectedProviderModelId.value, highlightedModelId.value]
+    .filter((modelId): modelId is string => {
+      return !!modelId
+    })
+    .map((modelId) => {
+      return resultsContainer.value?.querySelector<HTMLElement>(
+        `[id="model-option-${modelId}"]`,
+      )
+    })
+    .find(Boolean)
+  const container = resultsContainer.value
+
+  if (!element || !container) {
+    return
+  }
+
+  const containerBox = container.getBoundingClientRect()
+  const elementBox = element.getBoundingClientRect()
+
+  container.scrollTop += elementBox.top - containerBox.top
+    - (containerBox.height - elementBox.height) / 2
+}
+
+/**
+ * Rows out of view render on touch screens only once they scroll in, so the
+ * first scroll to the selected row works from placeholder heights. Scrolling
+ * again a frame later lands on the row after the rows near it have rendered.
+ */
+function waitForFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame !== 'function') {
+      resolve()
+
+      return
+    }
+
+    requestAnimationFrame(() => {
+      resolve()
+    })
+  })
 }
 
 /**
@@ -1084,7 +1160,7 @@ function switchMode(mode: PickerMode) {
   activeCategory.value = null
   isVisionOnly.value = false
   isRecommendedOnly.value = false
-  activeCapabilityFilters.value = []
+  clearCapabilityFilters()
   activeProviderId.value = null
   isFavoritesOnly.value = false
   isLegacyExpanded.value = false
@@ -1240,8 +1316,16 @@ function onGatewayHighlight(optionId: string | null) {
   gatewayHighlightedOptionId.value = optionId
 }
 
+/**
+ * The skeleton rows of a loading gateway catalog start at the top, so the
+ * scroll position left by the provider list must not cut them off.
+ */
 function onGatewayPendingChange(isPending: boolean) {
   isGatewayCatalogPending.value = isPending
+
+  if (isPending && resultsContainer.value) {
+    resultsContainer.value.scrollTop = 0
+  }
 }
 
 async function scrollHighlightedIntoView() {

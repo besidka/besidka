@@ -1,7 +1,8 @@
 import type { ModelSelection } from '#shared/types/model-selection.d'
 import { computed, shallowRef } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import ModelsTrigger from '../../../../app/components/ChatInput/ModelsTrigger.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -113,11 +114,33 @@ async function openPicker() {
   const wrapper = await mountPicker()
 
   await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+  await flushPromises()
 
   return wrapper
 }
 
+function stubAnimationFrame() {
+  let frameId = 0
+
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frameId += 1
+    queueMicrotask(() => {
+      callback(performance.now())
+    })
+
+    return frameId
+  })
+}
+
 describe('ChatInput/ModelsTrigger no-key gating', () => {
+  beforeEach(() => {
+    stubAnimationFrame()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   beforeEach(() => {
     keyedProviderIds.value = ['google']
 
