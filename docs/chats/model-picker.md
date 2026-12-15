@@ -194,6 +194,9 @@ What keeps it fast now:
   areas of neighboring rows do not overlap either. With a mouse they keep
   `btn-xs` and `gap-1`: a wider gap cut twice as many model names at
   1440 px, and `docs/ui/touch-targets.md` asks for the extra room on touch.
+  There the slop keeps its 48 px height but only the button's width
+  (`pointer-fine:before:min-w-0`), so a click on the edge of Info never
+  lands on the star.
   The star's hint is a `v-tooltip`, because the daisyUI `tooltip` class uses
   the same `::before` as `hitslop`.
 - **Fewer icon requests on the first open.** The picker's `lucide` icons
