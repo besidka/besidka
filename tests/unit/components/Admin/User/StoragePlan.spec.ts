@@ -147,6 +147,6 @@ describe('AdminUserStoragePlan', () => {
     await wrapper.find('[data-testid="admin-user-storage-mb"]')
       .setValue('20000')
 
-    expect(wrapper.text()).toContain('Enter 0 to 1024 MB')
+    expect(wrapper.text()).toContain('Enter 0 to 10240 MB')
   })
 })

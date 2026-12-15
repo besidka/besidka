@@ -115,7 +115,7 @@
                   <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <NuxtLink
                       :to="userLink(user.id)"
-                      class="link link-hover grid min-w-0 rounded-box px-1.5 py-0.5 outline-offset-2"
+                      class="link link-hover -mx-1.5 grid min-w-0 rounded-box px-1.5 py-0.5 outline-offset-2"
                     >
                       <AdminUserEmail
                         :email="user.email"
@@ -240,7 +240,7 @@
         >
           <NuxtLink
             :to="userLink(admin.id)"
-            class="link link-hover grid min-w-0 rounded-box px-1.5 py-0.5 outline-offset-2"
+            class="link link-hover -mx-1.5 grid min-w-0 rounded-box px-1.5 py-0.5 outline-offset-2"
           >
             <AdminUserEmail
               :email="admin.email"
@@ -266,7 +266,7 @@
           <NuxtLink
             v-if="role.email"
             :to="userLink(role.userId)"
-            class="link link-hover grid min-w-0 rounded-box px-1.5 py-0.5 outline-offset-2"
+            class="link link-hover -mx-1.5 grid min-w-0 rounded-box px-1.5 py-0.5 outline-offset-2"
           >
             <AdminUserEmail
               :email="role.email"

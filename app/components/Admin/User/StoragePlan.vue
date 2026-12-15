@@ -439,7 +439,9 @@ const errors = computed(() => {
       && value.storageMb > storedStorageMb.value
     )
   ) {
-    result.storageMb = `Enter 0 to ${maxStorageMb.value} MB`
+    result.storageMb = `Enter 0 to ${
+      Math.max(maxStorageMb.value, storedStorageMb.value)
+    } MB`
   }
 
   if (!isWholeNumberInRange(
