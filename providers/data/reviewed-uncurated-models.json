@@ -61,6 +61,8 @@
     },
     "qwen": {
       "glm-5.4": "Third-party model hosted by Alibaba Cloud",
+      "glm-5.2-fast-preview": "Third-party model hosted by Alibaba Cloud",
+      "deepseek-v4.1-flash-1214": "Third-party model hosted by Alibaba Cloud",
       "kimi-k3.1-pro": "Third-party model hosted by Alibaba Cloud",
       "kimi-k3.1-pro-prime": "Third-party model hosted by Alibaba Cloud",
       "mindlab/macaron-v1.1-venti": "Third-party model hosted by Alibaba Cloud",
