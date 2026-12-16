@@ -882,14 +882,51 @@ entry for <id>`), open a refresh PR even when the snapshot did not change,
 and always make it a **draft PR** with a "New model drafts" section and a
 reviewer checklist.
 
-A draft is a guess. Before marking the PR ready the reviewer does the full
-impact review for every drafted model: price against the provider's
-pricing page (`pinnedCost` when models.dev differs, cache read and write
-included), tools and reasoning against the provider's docs, the starter and
-project memory models, the landing FAQ, key guides, and older models the new
-one replaces, then a test send on the PR preview. To reject a draft, delete
-its entry and spec lines and add the id with a reason to
-`reviewed-uncurated-models.json`, so it is not drafted again.
+A draft is a guess, and the bot PR is not where it gets fixed. The bot PR
+gets no CI and no preview (`preview-build.yml` does not fire for a PR
+opened with `github.token`), and the next Monday or Thursday run rebuilds
+`chore/models-metadata-drift` from `main` and force-pushes it, which wipes
+any commit a reviewer pushed there. So the review goes on its own branch:
+
+1. Start a branch from the bot branch, named like any feature branch:
+   `git fetch origin chore/models-metadata-drift`, then
+   `git switch -c feat/BES-<n>-<model> FETCH_HEAD`. It carries the
+   snapshot refresh and the draft commit, so nothing conflicts.
+2. Do the full impact review there for every drafted model: price against
+   the provider's pricing page (`pinnedCost` when models.dev differs, cache
+   read and write included), tools and reasoning against the provider's
+   docs, the starter and project memory models, the landing FAQ, key
+   guides, and older models the new one replaces. Open a normal PR; it
+   gets CI and a `pr-<n>` preview, where a test send checks the model.
+3. Once that PR merges, close the bot PR. The next run finds the ids
+   curated and opens a fresh refresh PR only if something is left.
+
+To reject a draft, delete its entry and spec lines in that branch and add
+the id with a reason to `reviewed-uncurated-models.json`, so it is not
+drafted again.
+
+Only ids that match `^[a-z0-9][a-z0-9.-]*$` (`SAFE_MODEL_ID_PATTERN` in
+`scripts/detect-model-successors.mjs`) are drafted or even named in the
+report, and `renderCuratedEntry()` refuses any other id. models.dev is a
+public community repository, and a drafted id is written into
+`providers/*.ts`, the specs and `$GITHUB_OUTPUT`, which CI then runs and
+reads in a job with a write token: an id with a quote, a backtick or a
+newline would be code. Every curated id matches the pattern. The upstream
+name in the report loses backticks and control characters
+(`toReportText()`), a price must be a number and a release date must look
+like `YYYY-MM-DD`, because the report goes into a code fence in the PR body.
+
+A draft step that crashes (`script`) or a refetch that fails (`fetch`)
+does not turn the run red, but it raises its own Linear alert, "models.dev
+drift check: new model drafts failed" (priority 3), which the next run
+with a clean draft step resolves. A validation drop stays quiet: the
+drafted model was simply not good enough, and it stays in the unreviewed
+list. Without the alert a broken draft script would go unseen, the way the
+drift check itself failed for seven weeks (BES-617).
+
+The template's "closest price" uses the models.dev price, not a curated
+`pinnedCost`, so for a template with a pinned price another template can
+win. The draft is reviewed by hand anyway, so this is left as is.
 
 ## Scheduled drift check
 

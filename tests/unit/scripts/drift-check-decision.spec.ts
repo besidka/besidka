@@ -506,4 +506,30 @@ describe('models-drift-check workflow wiring', () => {
     }
     expect(workflow.match(/gh issue create/g)).toHaveLength(1)
   })
+
+  it('alerts on a crashed draft script or refetch and never fails the run', () => {
+    const step = stepNamed('Raise or close the draft entries alert')
+    const names = steps.map(candidate => candidate.name)
+
+    expect(step.if).toContain('!cancelled()')
+    expect((step as { 'continue-on-error'?: boolean })['continue-on-error'])
+      .toBe(true)
+    expect(step.env?.DROP_REASON)
+      .toBe('${{ steps.drafts-decision.outputs.draft_drop_reason }}')
+    expect(step.run).toContain('"$DROP_REASON" == "script"')
+    expect(step.run).toContain('"$DROP_REASON" == "fetch"')
+    expect(step.run).toContain('--priority 3')
+    expect(step.run).toContain('--resolve')
+    expect(step.run).not.toContain('exit 1')
+    expect(names.indexOf('Raise or close the draft entries alert'))
+      .toBeGreaterThan(names.indexOf('Decide on draft entries'))
+  })
+
+  it('sends draft PR reviewers to their own branch, not the bot PR', () => {
+    const body = stepNamed('Build pull request body').run ?? ''
+
+    expect(body).toContain('git switch -c feat/BES-<n>-<model> FETCH_HEAD')
+    expect(body).toContain('no CI and no preview')
+    expect(body).not.toContain('test a send on the PR preview')
+  })
 })

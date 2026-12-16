@@ -9,6 +9,7 @@ import deepseek from '../../../providers/deepseek'
 import moonshotai from '../../../providers/moonshotai'
 import {
   insertAuditedCannotDisableEntry,
+  isSafeModelId,
   renderCuratedEntry,
 } from '../../../scripts/detect-model-successors.mjs'
 import {
@@ -19,6 +20,7 @@ import {
   isDraftTemplate,
   isSkippedDraftId,
   pickDraftTemplate,
+  toReportText,
 } from '../../../scripts/detect-new-family-models.mjs'
 
 const repositoryRoot = resolve(__dirname, '../../..')
@@ -225,6 +227,12 @@ describe('findNewFamilyDrafts', () => {
     ['is older than 120 days', 'gpt-7-nova', { release_date: '2026-08-01' }],
     ['has no release date', 'gpt-7-nova', { release_date: undefined }],
     ['is older than its curated family', 'gpt-6.0-terra', {}],
+    ['has a price given as a string', 'gpt-7-nova', {
+      cost: { input: '1', output: '5' },
+    }],
+    ['has a release date that is not a date', 'gpt-7-nova', {
+      release_date: '2026-12-01`\ninjected',
+    }],
   ])('skips an id that %s', (_label, id, overrides) => {
     const { drafts, skipped } = findDrafts({
       [id]: buildUpstreamModel(overrides),
@@ -232,6 +240,39 @@ describe('findNewFamilyDrafts', () => {
 
     expect(drafts).toEqual([])
     expect(skipped).toEqual([])
+  })
+
+  it.each([
+    ['a quote', 'gpt-7-nova\', x: process.exit(1), y: \''],
+    ['a newline', 'gpt-7-nova\ndraft_count=0'],
+    ['a backtick', 'gpt-7-nova`id`'],
+    ['a dollar sign', 'gpt-7-nova${process.env.HOME}'],
+    ['a space', 'gpt-7 nova'],
+    ['an upper-case letter', 'GPT-7-nova'],
+    ['a slash', 'openai/gpt-7-nova'],
+    ['a leading dash', '-gpt-7-nova'],
+  ])('never drafts or reports an id with %s', (_label, id) => {
+    const { drafts, skipped } = findDrafts({
+      [id]: buildUpstreamModel(),
+    })
+
+    expect(drafts).toEqual([])
+    expect(skipped).toEqual([])
+  })
+
+  it('keeps a hostile upstream name out of the report fence', () => {
+    const { drafts } = findDrafts({
+      'gpt-7-nova': buildUpstreamModel({
+        name: 'Nova```\n## injected\r\u0000',
+      }),
+    })
+
+    expect(drafts[0].name).toBe('Nova ## injected')
+    const report = formatNewFamilyDraftsReport({ drafts, skipped: [] })
+
+    for (const character of ['`', '\r', String.fromCharCode(0)]) {
+      expect(report).not.toContain(character)
+    }
   })
 
   it('skips reviewed, excluded and declined ids', () => {
@@ -319,6 +360,32 @@ describe('findNewFamilyDrafts', () => {
     })
 
     expect(drafts.map(draft => draft.providerId)).toEqual(['qwen'])
+  })
+})
+
+describe('isSafeModelId', () => {
+  it('accepts every curated id', () => {
+    const ids = [anthropic, google, openai, xai, deepseek, moonshotai]
+      .flatMap(curatedProvider => curatedProvider.models.map(model => model.id))
+
+    expect(ids.filter(id => !isSafeModelId(id))).toEqual([])
+  })
+
+  it('makes renderCuratedEntry refuse an unsafe id', () => {
+    expect(() => {
+      return renderCuratedEntry({
+        id: 'gpt-7\', x: 1, y: \'',
+        template: buildCuratedModel('gpt-6.1-terra'),
+      })
+    }).toThrow(/unsafe model id/)
+  })
+})
+
+describe('toReportText', () => {
+  it('removes backticks and control characters and bounds the length', () => {
+    expect(toReportText('a`b\nc\td')).toBe('a b c d')
+    expect(toReportText('x'.repeat(200))).toHaveLength(80)
+    expect(toReportText(undefined)).toBe('')
   })
 })
 

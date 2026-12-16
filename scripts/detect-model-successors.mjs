@@ -20,6 +20,19 @@ const REQUIRED_PRICE_TIER_RATIO = 2
  */
 export const DECLINED_IDS = ['gpt-5.6', 'gpt-6-astra']
 
+/**
+ * The only shape a model id may have before it is written into
+ * `providers/*.ts`, a spec file or `$GITHUB_OUTPUT`. models.dev is a public
+ * community repository, so an id with a quote, a backtick or a newline would
+ * otherwise become code that CI runs with a write token. Every curated id
+ * matches it.
+ */
+export const SAFE_MODEL_ID_PATTERN = /^[a-z0-9][a-z0-9.-]*$/
+
+export function isSafeModelId(id) {
+  return typeof id === 'string' && SAFE_MODEL_ID_PATTERN.test(id)
+}
+
 export function parseModelFamily(id) {
   const match = id.match(VERSION_PATTERN)
 
@@ -387,6 +400,10 @@ function formatTokenCount(amount) {
  * sibling model should silently inherit just because its template has it.
  */
 export function renderCuratedEntry({ id, template }) {
+  if (!isSafeModelId(id)) {
+    throw new Error(`Refusing to render unsafe model id ${JSON.stringify(id)}.`)
+  }
+
   const lines = [
     '    {',
     `      id: '${id}',`,

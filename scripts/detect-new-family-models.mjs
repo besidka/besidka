@@ -14,6 +14,7 @@ import {
   DECLINED_IDS,
   compareModelVersions,
   hasCompleteSnapshotFields,
+  isSafeModelId,
   parseModelFamily,
 } from './detect-model-successors.mjs'
 
@@ -73,8 +74,34 @@ function priceDistance(candidateCost, templateCost) {
     + Math.abs(Math.log(candidateCost.output / templateCost.output))
 }
 
+function isPositiveNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+}
+
 function hasPositiveCost(upstreamModel) {
-  return upstreamModel?.cost?.input > 0 && upstreamModel?.cost?.output > 0
+  return isPositiveNumber(upstreamModel?.cost?.input)
+    && isPositiveNumber(upstreamModel?.cost?.output)
+}
+
+const RELEASE_DATE_PATTERN = /^\d{4}-\d{2}(?:-\d{2})?$/
+
+/**
+ * Upstream text that goes into the report, which the workflow prints inside
+ * a code fence in the PR body: no backticks, control characters or line
+ * breaks, and a bounded length.
+ */
+export function toReportText(value, maxLength = 80) {
+  const characters = [...String(value ?? '')].map((character) => {
+    const codePoint = character.codePointAt(0) ?? 0
+    const isControl = codePoint < 0x20 || codePoint === 0x7f
+
+    return isControl || character === '`' ? ' ' : character
+  })
+
+  return characters.join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength)
 }
 
 function tokenizeModelId(id) {
@@ -146,7 +173,11 @@ export function pickDraftTemplate(
 }
 
 function isRecentRelease(releaseDate, now, maxAgeDays) {
-  const releasedAt = Date.parse(releaseDate ?? '')
+  if (!RELEASE_DATE_PATTERN.test(releaseDate ?? '')) {
+    return false
+  }
+
+  const releasedAt = Date.parse(releaseDate)
 
   if (Number.isNaN(releasedAt)) {
     return false
@@ -263,6 +294,10 @@ export function findNewFamilyDrafts({
     )
 
     for (const [candidateId, upstreamModel] of Object.entries(remoteModels)) {
+      if (!isSafeModelId(candidateId)) {
+        continue
+      }
+
       if (
         curatedIdSet.has(candidateId)
         || reviewedIds.has(candidateId)
@@ -296,8 +331,8 @@ export function findNewFamilyDrafts({
       candidates.push({
         providerId: provider.id,
         modelId: candidateId,
-        name: upstreamModel.name,
-        releaseDate: upstreamModel.release_date ?? '',
+        name: toReportText(upstreamModel.name) || candidateId,
+        releaseDate: upstreamModel.release_date,
         cost: upstreamModel.cost,
         templateId: template.id,
         template,

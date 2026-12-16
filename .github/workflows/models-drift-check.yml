@@ -580,10 +580,23 @@ jobs:
               echo "- Product: starter model, project memory model, the"
               echo "  landing FAQ in \`content/index.md\`, deprecations of"
               echo "  older models it replaces."
-              echo "- Then test a send on the PR preview and mark the PR"
-              echo "  ready. To reject a draft, delete its entry and list the"
-              echo "  id in \`providers/data/reviewed-uncurated-models.json\`"
-              echo "  with a reason, so it is not drafted again."
+              echo ""
+              echo "Do not review or fix a draft on this PR: a bot PR gets"
+              echo "no CI and no preview, and the next run force-pushes this"
+              echo "branch, which wipes any commit pushed to it. Instead:"
+              echo ""
+              echo "1. Start your own branch from this one:"
+              echo "   \`git fetch origin chore/models-metadata-drift\`, then"
+              echo "   \`git switch -c feat/BES-<n>-<model> FETCH_HEAD\`."
+              echo "2. Fix the drafted entries there and open a normal PR. It"
+              echo "   gets CI and a preview: test a send on that preview."
+              echo "3. Once it merges, close this PR. The next run drops the"
+              echo "   curated ids and opens a new refresh PR if anything is"
+              echo "   left."
+              echo ""
+              echo "To reject a draft, list its id in"
+              echo "\`providers/data/reviewed-uncurated-models.json\` with a"
+              echo "reason (in your own PR), so it is not drafted again."
             } >> "$RUNNER_TEMP/pr-body.md"
           fi
 
@@ -700,18 +713,67 @@ jobs:
               --assignee "$ALERT_ASSIGNEE"
           fi
 
+      # A crashed draft script or a failed refetch drops the drafts without
+      # turning the run red, so it raises its own Linear alert; otherwise a
+      # broken script would go unseen for weeks. A validation drop stays
+      # quiet (the model stays in the unreviewed list). A run whose draft
+      # script finished cleanly resolves the alert. Draft ids match
+      # SAFE_MODEL_ID_PATTERN, and the body has no run URL or log, so an
+      # unchanged failure does not comment twice a week.
+      - name: Raise or close the draft entries alert
+        if: "!cancelled() && steps.drafts.outputs.exit_code != ''"
+        continue-on-error: true
+        shell: bash
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          DROP_REASON: ${{ steps.drafts-decision.outputs.draft_drop_reason }}
+          DRAFT_IDS: ${{ steps.drafts.outputs.draft_ids }}
+        run: |
+          TITLE="models.dev drift check: new model drafts failed"
+          if [ "$DROP_REASON" == "script" ] || [ "$DROP_REASON" == "fetch" ]; then
+            BODY_FILE="$RUNNER_TEMP/drafts-alert-body.md"
+            {
+              if [ "$DROP_REASON" == "script" ]; then
+                echo "\`scripts/propose-new-family-drafts.mjs\` failed in the"
+                echo "weekly drift check, so new upstream models got no draft"
+                echo "entry. The script output is in the job summary of the"
+                echo "linked run."
+              else
+                echo "The \`models:fetch\` that refreshes the snapshot for the"
+                echo "draft entries failed or left a drafted id out of the"
+                echo "snapshot, so the drafts were dropped."
+                echo ""
+                echo "Drafted ids: ${DRAFT_IDS:-none}"
+              fi
+              echo ""
+              echo "This alone does not fail the drift check, and the models"
+              echo "stay in the unreviewed list. See"
+              echo "\`docs/models-data-fetching.md\`,"
+              echo "\"Draft entries for new model families\"."
+            } > "$BODY_FILE"
+            node scripts/linear-alert.mjs \
+              --title "$TITLE" \
+              --body-file "$BODY_FILE" \
+              --priority 3
+          elif [ "$DROP_REASON" == "" ] || [ "$DROP_REASON" == "validation" ]; then
+            node scripts/linear-alert.mjs --title "$TITLE" --resolve
+          fi
+
       # Keeps the run red when action is needed: the refreshed snapshot
       # fails the checks (the draft refresh PR above shows it), or a
-      # proposal was dropped and nothing else changed, so no PR can open
-      # (create-pull-request needs a commit) and only the Linear alert
-      # raised by the catch-all step below reports it.
+      # proposal was dropped and the snapshot did not change. Then the
+      # catch-all Linear alert below reports it; a refresh PR opens only if
+      # new model drafts were kept, and it carries just those drafts.
       - name: Fail job when the drift needs a human
         if: steps.validation.outputs.fail_run == 'true'
         env:
           SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
+          PR_URL: ${{ steps.open-pr.outputs.pull-request-url }}
         run: |
           if [ "$SNAPSHOT_FAILED" == "true" ]; then
             echo "The refreshed snapshot fails the catalog checks; see the draft refresh PR."
+          elif [ -n "$PR_URL" ]; then
+            echo "A proposed successor was dropped; the refresh PR carries only new model drafts ($PR_URL). See the Linear alert."
           else
             echo "A proposed successor was dropped and nothing else changed; see the Linear alert."
           fi
@@ -816,7 +878,12 @@ jobs:
               echo "output: ${PR_URL:-not opened, see the linked run}"
             elif [ "$PROPOSAL_ONLY_FAILURE" == "true" ]; then
               echo "A same-family successor was proposed but dropped, and the"
-              echo "snapshot did not change, so there is no refresh PR."
+              echo "snapshot did not change."
+              if [ -n "$PR_URL" ]; then
+                echo "The refresh PR carries only new model drafts: $PR_URL"
+              else
+                echo "There is no refresh PR."
+              fi
               echo ""
               echo "Proposed ids: ${PROPOSED_IDS:-none}"
               echo "Dropped because of: ${PROPOSAL_DROP_REASON:-unknown}"
