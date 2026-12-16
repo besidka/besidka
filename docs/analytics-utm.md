@@ -505,6 +505,44 @@ isolate them, or on the field being present.
 | summarize saves = count() by tostring(attributes.keys.provider), tostring(attributes.keys.action)
 ```
 
+### Saved keys by provider (hourly snapshot)
+
+Axiom keeps 30 days, so the key save events above can show keys added in a
+window but never how many keys users have now. The hourly cron plugin
+`server/plugins/key-provider-stats.ts` (`0 * * * *`, BES-634) counts the rows
+of the D1 `keys` table per provider (`server/utils/analytics/key-provider-stats.ts`,
+loaded with `import()` so it stays out of Worker startup) and ships one wide
+event per run:
+
+| Field | Value |
+| --- | --- |
+| `attributes.keyProviderStats.providers` | JSON string: `[{"provider":"google","keys":35}, ...]`, most keys first, no zero rows, ids as in `attributes.keys.provider` |
+| `attributes.keyProviderStats.total` | number of saved keys |
+| `attributes.keyProviderStats.users` | number of users with at least one key |
+
+Aggregate counts only: no user id, key or request data. `typesafe` keeps its
+stored id. The owner's `google-oauth-client` is not a user's provider key and
+is left out of `providers`, `total` and `users`. The "Saved keys by
+provider" chart in the "Keys & video guides" section of the "Besidka · Growth
+funnel (UTM)" dashboard reads the newest snapshot:
+
+```kusto
+['besidka-prod']
+| where _time > ago(3h) and isnotempty(tostring(attributes.keyProviderStats.providers))
+| top 1 by _time desc
+| extend rows = parse_json(tostring(attributes.keyProviderStats.providers))
+| mv-expand rows
+| extend provider = tostring(rows.provider), keys = toint(rows.keys)
+| summarize keys = sum(keys) by provider
+| where keys > 0
+| order by keys desc
+```
+
+The chart only reads snapshots from the last 3 hours, so it goes empty
+instead of showing old numbers as "now" when the job stops. A failed run
+logs `attributes.keyProviderStats.error` with status 500 on the path
+`/internal/jobs/key-provider-stats`.
+
 ## Analytics Engine queries
 
 Rules for every query:
