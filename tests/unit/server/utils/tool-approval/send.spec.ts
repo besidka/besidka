@@ -35,6 +35,7 @@ import { hasAlwaysAskToolName } from '~~/server/utils/tool-approval/policy'
 import {
   SEND_TOOL_DENIAL_TEXT,
   WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
+  WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT,
 } from '~~/server/utils/tool-approval/denial-texts'
 import {
   TOOL_APPROVAL_CONNECTOR_CALLS_PER_TURN,
@@ -992,6 +993,8 @@ describe('the Besidka-run web search guard across steps', () => {
     })
     const tools = {
       read_project_knowledge: {},
+      memory_list: {},
+      memory_read: {},
       web_search_brave: { execute: search },
     } as never
 
@@ -1010,22 +1013,92 @@ describe('the Besidka-run web search guard across steps', () => {
     return { approval, guarded, search }
   }
 
-  it('lets a search run in the same step as a knowledge read', async () => {
+  it('asks for a search issued after a read in the same step (BES-630)',
+    async () => {
+      const { approval, guarded, search } = guardedSearch()
+      const step: unknown[] = []
+
+      approval.toolApproval(
+        stepCall(step, 'call-1', 'read_project_knowledge'),
+      )
+
+      expect(approval.toolApproval(
+        stepCall(step, 'call-2', 'web_search_brave'),
+      )).toMatchObject({ type: 'user-approval' })
+      expect(() => guarded.web_search_brave!.execute(
+        { query: 'x' },
+        { messages: step },
+      )).toThrow(WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT)
+      expect(search).not.toHaveBeenCalled()
+    })
+
+  it('refuses a search issued after a read in the same step when Blocked',
+    () => {
+      const { approval } = guardedSearch('blocked')
+      const step: unknown[] = []
+
+      approval.toolApproval(stepCall(step, 'call-1', 'memory_read'))
+
+      expect(approval.toolApproval(
+        stepCall(step, 'call-2', 'web_search_brave'),
+      )).toEqual({
+        type: 'denied',
+        reason: SEND_TOOL_DENIAL_TEXT['web-search-private-read'],
+      })
+    })
+
+  it('stops a search issued before a read of the same step and asks the '
+    + 'model to search again', () => {
     const { approval, guarded, search } = guardedSearch()
     const step: unknown[] = []
 
-    approval.toolApproval(
-      stepCall(step, 'call-1', 'read_project_knowledge'),
-    )
-    approval.toolApproval(stepCall(step, 'call-2', 'web_search_brave'))
+    expect(approval.toolApproval(
+      stepCall(step, 'call-1', 'web_search_brave'),
+    )).toBe('not-applicable')
 
-    expect(approval.state.toolReadSources.size).toBe(1)
-    expect(await guarded.web_search_brave!.execute(
+    approval.toolApproval(stepCall(step, 'call-2', 'memory_list'))
+
+    expect(() => guarded.web_search_brave!.execute(
       { query: 'x' },
-      { messages: step },
-    )).toBe('results')
-    expect(search).toHaveBeenCalledTimes(1)
+      { messages: step, toolCallId: 'call-1' } as never,
+    )).toThrow(WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT)
+    expect(search).not.toHaveBeenCalled()
   })
+
+  it('refuses a search issued before a read of the same step when Blocked',
+    () => {
+      const { approval, guarded, search } = guardedSearch('blocked')
+      const step: unknown[] = []
+
+      approval.toolApproval(stepCall(step, 'call-1', 'web_search_brave'))
+      approval.toolApproval(stepCall(step, 'call-2', 'memory_list'))
+
+      expect(() => guarded.web_search_brave!.execute(
+        { query: 'x' },
+        { messages: step, toolCallId: 'call-1' } as never,
+      )).toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+      expect(search).not.toHaveBeenCalled()
+    })
+
+  it('runs a search beside a read of the same step on Always allow',
+    async () => {
+      const { approval, guarded, search } = guardedSearch('allow')
+      const step: unknown[] = []
+
+      approval.toolApproval(stepCall(step, 'call-1', 'web_search_brave'))
+      approval.toolApproval(stepCall(step, 'call-2', 'memory_list'))
+      approval.toolApproval(stepCall(step, 'call-3', 'web_search_brave'))
+
+      expect(await guarded.web_search_brave!.execute(
+        { query: 'x' },
+        { messages: step, toolCallId: 'call-1' } as never,
+      )).toBe('results')
+      expect(await guarded.web_search_brave!.execute(
+        { query: 'y' },
+        { messages: step, toolCallId: 'call-3' } as never,
+      )).toBe('results')
+      expect(search).toHaveBeenCalledTimes(2)
+    })
 
   it('refuses a search in a later step than the knowledge read', () => {
     const { approval, guarded, search } = guardedSearch()

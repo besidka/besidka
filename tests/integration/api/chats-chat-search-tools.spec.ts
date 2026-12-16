@@ -683,7 +683,8 @@ describe('chat search tools send-path wiring', () => {
       return parts.find((part: any) => part.toolCallId === toolCallId)
     }
 
-    it('runs a search issued in the same step as a private read', async () => {
+    it('asks before a search issued after a private read in the same '
+      + 'step (BES-630)', async () => {
       const { assistantInsert } = await runSend({
         tools: ['web_search_brave'],
         steps: [
@@ -691,7 +692,7 @@ describe('chat search tools send-path wiring', () => {
             searchChatsCall('call-read'),
             braveCall('call-search'),
           ),
-          createTextChunks('Answer with both.'),
+          createTextChunks('Never reached.'),
         ],
       })
       const parts = assistantInsert?.parts ?? []
@@ -700,8 +701,68 @@ describe('chat search tools send-path wiring', () => {
         expect.objectContaining({ state: 'output-available' }),
       )
       expect(findToolPart(parts, 'call-search')).toEqual(
-        expect.objectContaining({ state: 'output-available' }),
+        expect.objectContaining({ state: 'approval-requested' }),
       )
+      expect(assistantInsert?.usage?.searchUnits).toBeUndefined()
+    })
+
+    it('refuses a search issued after a private read in the same step '
+      + 'when set to Blocked', async () => {
+      mocks.webSearchPrivateReadMode = 'blocked'
+
+      const { assistantInsert } = await runSend({
+        tools: ['web_search_brave'],
+        steps: [
+          combineToolCalls(
+            searchChatsCall('call-read'),
+            braveCall('call-search'),
+          ),
+          createTextChunks('Answer without the search.'),
+        ],
+      })
+      const parts = assistantInsert?.parts ?? []
+
+      expect(findToolPart(parts, 'call-search')?.state).toBe('output-denied')
+      expect(assistantInsert?.usage?.searchUnits).toBeUndefined()
+    })
+
+    it('stops a search issued before a private read of the same step and '
+      + 'tells the model to search again', async () => {
+      const { assistantInsert } = await runSend({
+        tools: ['web_search_brave'],
+        steps: [
+          combineToolCalls(
+            braveCall('call-search'),
+            searchChatsCall('call-read'),
+          ),
+          createTextChunks('Searching again.'),
+        ],
+      })
+      const parts = assistantInsert?.parts ?? []
+      const searchPart = findToolPart(parts, 'call-search')
+
+      expect(searchPart?.state).toBe('output-error')
+      expect(searchPart?.errorText).toContain('call the web search again')
+      expect(assistantInsert?.usage?.searchUnits).toBeUndefined()
+    })
+
+    it('runs a search beside a private read of the same step when set to '
+      + 'Always allow', async () => {
+      mocks.webSearchPrivateReadMode = 'allow'
+
+      const { assistantInsert } = await runSend({
+        tools: ['web_search_brave'],
+        steps: [
+          combineToolCalls(
+            braveCall('call-search'),
+            searchChatsCall('call-read'),
+          ),
+          createTextChunks('Answer with both.'),
+        ],
+      })
+
+      expect(findToolPart(assistantInsert?.parts ?? [], 'call-search'))
+        .toEqual(expect.objectContaining({ state: 'output-available' }))
     })
 
     it('asks before a search in a later step than the private read, '

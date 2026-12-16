@@ -123,6 +123,7 @@ import type { ApprovalState } from '~~/server/utils/tool-approval/state'
 import {
   SEND_TOOL_DENIAL_TEXT,
   WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
+  WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT,
 } from '~~/server/utils/tool-approval/denial-texts'
 import type { SendToolDenialKind } from '~~/server/utils/tool-approval/denial-texts'
 
@@ -1058,6 +1059,7 @@ export function createSendToolApproval(input: {
   let stepMessages: unknown
   let stepState: ApprovalState | null = null
   const toolReadSourcesAtStepStart = new WeakMap<object, Set<string>>()
+  const privateReadsInStep = new WeakMap<object, Set<string>>()
 
   /**
    * The state the calls of the current model step are judged against: the
@@ -1096,6 +1098,48 @@ export function createSendToolApproval(input: {
     }
 
     return state.toolReadSources
+  }
+
+  /**
+   * The private reads a web search is judged against: those of the earlier
+   * steps of the turn and those the model issued in the same step as the
+   * search, in either order (BES-630). A query written next to a read cannot
+   * hold that read's result, but the user's setting reads "Search after
+   * reading your data", and the provider's own web search is withheld in
+   * that step too, so a Brave or Exa search beside a read follows the same
+   * mode instead of running unasked.
+   */
+  function privateReadSourcesForSearchOf(
+    messages: unknown,
+  ): ReadonlySet<string> {
+    const beforeStep = toolReadSourcesBeforeStepOf(messages)
+    const inStep = typeof messages === 'object' && messages !== null
+      ? privateReadsInStep.get(messages)
+      : undefined
+
+    if (!inStep || inStep.size === 0) {
+      return beforeStep
+    }
+
+    return new Set([...beforeStep, ...inStep])
+  }
+
+  function recordPrivateReadInStep(
+    messages: unknown,
+    entry: SendToolEntry,
+  ): void {
+    if (
+      !entry.readSource
+      || typeof messages !== 'object'
+      || messages === null
+    ) {
+      return
+    }
+
+    const reads = privateReadsInStep.get(messages) ?? new Set<string>()
+
+    reads.add(entry.readSource)
+    privateReadsInStep.set(messages, reads)
   }
 
   function recordInto(target: ApprovalState, entry: SendToolEntry): void {
@@ -1167,6 +1211,19 @@ export function createSendToolApproval(input: {
   function toolApproval(
     options: { toolCall: ToolApprovalCall, messages?: unknown },
   ): ToolApprovalStatus {
+    const status = decideToolApproval(options)
+    const entry = entries.get(options.toolCall.toolName)
+
+    if (status === 'not-applicable' && entry) {
+      recordPrivateReadInStep(options.messages, entry)
+    }
+
+    return status
+  }
+
+  function decideToolApproval(
+    options: { toolCall: ToolApprovalCall, messages?: unknown },
+  ): ToolApprovalStatus {
     const { toolCall } = options
     const entry = entries.get(toolCall.toolName)
     const decisionState = decisionStateFor(options.messages)
@@ -1202,15 +1259,15 @@ export function createSendToolApproval(input: {
       return 'not-applicable'
     }
 
-    const readSourcesBeforeStep = toolReadSourcesBeforeStepOf(
+    const privateReadSources = privateReadSourcesForSearchOf(
       options.messages,
     )
 
-    if (isOwnWebSearchEntry(entry) && readSourcesBeforeStep.size > 0) {
+    if (isOwnWebSearchEntry(entry) && privateReadSources.size > 0) {
       return decidePrivateReadWebSearch(
         toolCall,
         entry,
-        privateReadSearchMode(readSourcesBeforeStep),
+        privateReadSearchMode(privateReadSources),
       )
     }
 
@@ -1612,8 +1669,11 @@ export function createSendToolApproval(input: {
    * `web_search_after_private_read` mode cleared it (Allow, policy rule 17)
    * or the user approved this very call on its card (BES-630). The approval
    * check decides first; this is the line that holds behind it. A search
-   * the model issued in the same step as the read is allowed: its query was
-   * written before the read's result existed. Without the step's
+   * the model issued in the same step as the read follows the same mode
+   * (`privateReadSourcesForSearchOf`). When the read came after the search
+   * in that step, the search was decided before the read was seen, so in
+   * Needs approval it does not run here and the model is told to search
+   * again, which brings the card in the next step. Without the step's
    * `messages` the live read sources decide.
    */
   function guardWebSearch(toolName: string, tool: {
@@ -1624,16 +1684,29 @@ export function createSendToolApproval(input: {
     return {
       ...tool,
       execute: (input: unknown, options?: SearchExecuteOptions) => {
-        const readSources = toolReadSourcesBeforeStepOf(options?.messages)
+        const readSources = privateReadSourcesForSearchOf(options?.messages)
+        const mode = privateReadSearchMode(readSources)
 
         if (
           readSources.size > 0
-          && !isPrivateReadSearchCleared(privateReadSearchMode(readSources), {
+          && !isPrivateReadSearchCleared(mode, {
             toolCallId: options?.toolCallId,
             toolName,
             input,
           })
         ) {
+          if (
+            mode === 'ask'
+            && toolReadSourcesBeforeStepOf(options?.messages).size === 0
+          ) {
+            throw createError({
+              message: WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT,
+              status: 403,
+              why: 'A tool call of the same step read private data.',
+              fix: 'Search again so the user can approve the query.',
+            })
+          }
+
           throw createError({
             message: WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
             status: 403,

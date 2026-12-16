@@ -242,8 +242,18 @@ The owner chose a setting (2026-12-15):
 - **Policy**: rule 17, `resolvePrivateReadWebSearch` in
   `server/utils/tool-approval/policy.ts`. It applies only to a web search
   (a native tool with `web` taint: Brave, Exa) decided in a model step after
-  a step whose tool read private data (`toolReadSourcesBeforeStepOf`). A
-  search in the same step as the read, or with no read before it, never asks.
+  a step whose tool read private data (`toolReadSourcesBeforeStepOf`), or in
+  the same step as such a read, in either order
+  (`privateReadSourcesForSearchOf`, 2026-12-16). A search with no read
+  before or beside it never asks. Same-step calls count because models such
+  as Claude Haiku call `memory_list` and Exa together in one step, and the
+  owner tested the setting that way: he expects "Search after reading your
+  data" to cover it, and the provider's own search is withheld in that step
+  too. A search decided before a read of the same step was already cleared
+  when the read arrived, so its `execute` refuses it: in Needs approval with
+  `WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT` ("call the web search again on its
+  own"), so the model searches again in the next step and gets the card; in
+  Blocked with the Blocked text.
 - **Needs approval**: the Brave or Exa call pauses with a card titled
   "Search the web" whose summary is the exact query ("Query: ...").
   Allow once runs it; Always allow runs it and stores Always allow
@@ -445,12 +455,14 @@ default, so they ask with the query; Blocked refuses with "Web search is off
 for the rest of this message because it read the user's private data." on
 every route, Anthropic included, once a tool call of the turn read a
 connector or Besidka data. The provider's own search is withheld unless the
-setting is Always allow. Only a read in an earlier
-model step counts: a search decided in the same step as the read (the model
-wrote its query before the read's result existed) is not refused, since 2026-11-29
-(BES-517). The guard compares the `toolReadSources` of the step's start, kept
-per `messages` array of that step, and falls back to the live set when
-`execute` gets no `messages`. A tool error the search throws keeps its own
+setting is Always allow. A read in an earlier model step counts, and since
+2026-12-16 so does a read in the same step as the search, in either order
+(BES-630, see "Web search after a private read"); from 2026-11-29 (BES-517)
+until then a search in the same step as the read was not refused. The guard
+compares the `toolReadSources` of the step's start, kept per `messages`
+array of that step, plus the private reads cleared in that step
+(`privateReadsInStep`), and falls back to the live set when `execute` gets
+no `messages`. A tool error the search throws keeps its own
 message in the chat (`normalizeToolExecutionError`) and is not logged as a
 stream error, so a rejected Brave or Exa key no longer reads as a rejected
 provider credential. A send whose chat already
