@@ -2,6 +2,8 @@ import type {
   ModelMessage,
   PrepareStepFunction,
   StopCondition,
+  StreamTextTransform,
+  TextStreamPart,
   ToolApprovalStatus,
   ToolSet,
   UIMessageChunk,
@@ -1914,6 +1916,69 @@ export function stopsOnWithheldProviderCall(input: {
           && withheld.includes(part.toolName)
           && !answered.has(part.toolCallId)
       })
+    })
+  }
+}
+
+export const WITHHELD_PROVIDER_CALL_ERROR = 'This web search did not run: '
+  + 'web search is off for the rest of this reply after a read of your data.'
+
+/**
+ * Closes, when the reply ends, each provider-executed call of a withheld
+ * tool that never got its result (see `stopsOnWithheldProviderCall`), as a
+ * tool error. Without it the stored part stays `input-available` and the
+ * step shows "Searched the web" for a search that did not run (BES-630).
+ */
+export function failWithheldProviderCalls(input: {
+  approval: SendToolApproval
+  tools: ToolSet | undefined
+}): StreamTextTransform<ToolSet> {
+  return () => {
+    const pending = new Map<string, {
+      toolName: string
+      input: unknown
+    }>()
+
+    return new TransformStream<
+      TextStreamPart<ToolSet>,
+      TextStreamPart<ToolSet>
+    >({
+      transform(chunk, controller) {
+        if (chunk.type === 'tool-call' && chunk.providerExecuted === true) {
+          pending.set(chunk.toolCallId, {
+            toolName: chunk.toolName,
+            input: chunk.input,
+          })
+        }
+
+        if (chunk.type === 'tool-result' || chunk.type === 'tool-error') {
+          pending.delete(chunk.toolCallId)
+        }
+
+        if (chunk.type === 'finish' && pending.size > 0) {
+          const withheld = input.approval.listWithheldProviderTools(
+            input.tools,
+          )
+
+          for (const [toolCallId, call] of pending) {
+            if (!withheld.includes(call.toolName)) {
+              continue
+            }
+
+            controller.enqueue({
+              type: 'tool-error',
+              toolCallId,
+              toolName: call.toolName,
+              input: call.input,
+              error: WITHHELD_PROVIDER_CALL_ERROR,
+              providerExecuted: true,
+              dynamic: true,
+            })
+          }
+        }
+
+        controller.enqueue(chunk)
+      },
     })
   }
 }

@@ -1769,7 +1769,10 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
           },
         })
 
-        await runOnAnthropic([], provider('claude-haiku-4-5'))
+        const { assistantInsert } = await runOnAnthropic(
+          [],
+          provider('claude-haiku-4-5'),
+        )
 
         const secondBody = requestBodies[1]
         const blocks = (secondBody?.messages ?? []).flatMap(
@@ -1777,7 +1780,16 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
             return Array.isArray(message.content) ? message.content : []
           },
         )
+        const searchPart = (assistantInsert?.parts ?? []).find(
+          (part: any) => {
+            return part.toolCallId === 'srvtoolu_1'
+          },
+        )
 
+        expect(searchPart).toEqual(expect.objectContaining({
+          state: 'output-error',
+          errorText: expect.stringContaining('did not run'),
+        }))
         expect(requestBodies).toHaveLength(2)
         expect(secondBody?.messages.at(-1)?.role).toBe('user')
         expect(blocks.some((block: any) => {

@@ -290,7 +290,11 @@ The owner chose a setting (2026-12-15):
     as an assistant prefill, which Claude Haiku 5.5 rejects with a 400 ("does
     not support assistant message prefill") and Claude Haiku 4.5 answered
     again and again up to the step limit (seen live on the PR 1400 preview,
-    38 steps). The query of such a search was written before the read, so
+    38 steps). When the reply ends, `failWithheldProviderCalls` (a stream
+    transform) closes such a call as a tool error ("This web search did not
+    run: ..."), so the stored step reads "Search failed" with that reason
+    instead of "Searched the web". The query of such a search was written
+    before the read, so
     letting it finish would leak nothing, but the declaration it needs would
     also let the model search again with the read data.
   - OpenRouter: the web plugin (`plugins: [{ id: 'web' }]` in

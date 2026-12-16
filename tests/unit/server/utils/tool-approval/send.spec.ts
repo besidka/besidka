@@ -18,8 +18,10 @@ import {
   presetApprovalTaint,
   recordToolApprovalPause,
   withholdProviderTools,
+  failWithheldProviderCalls,
   stopsOnWithheldProviderCall,
   toWebSearchNotes,
+  WITHHELD_PROVIDER_CALL_ERROR,
   withProviderToolEgressGuard,
 } from '~~/server/utils/tool-approval/send'
 import type { SendToolApproval } from '~~/server/utils/tool-approval/send'
@@ -1404,6 +1406,82 @@ describe('the Besidka-run web search guard across steps', () => {
       ] })).toBe(false)
       expect(await allowed({ steps })).toBe(false)
     })
+
+    async function runTransform(mode: 'ask' | 'allow', chunks: unknown[]) {
+      const transform = failWithheldProviderCalls({
+        approval: approvalAfterRead(mode),
+        tools,
+      })({ tools, stopStream: () => {} } as never)
+      const output: unknown[] = []
+      const writer = transform.writable.getWriter()
+      const reading = (async () => {
+        const reader = transform.readable.getReader()
+
+        while (true) {
+          const { done, value } = await reader.read()
+
+          if (done) {
+            return
+          }
+
+          output.push(value)
+        }
+      })()
+
+      for (const chunk of chunks) {
+        await writer.write(chunk as never)
+      }
+
+      await writer.close()
+      await reading
+
+      return output
+    }
+
+    it('closes a withheld search that never got its result as an error at '
+      + 'the end of the reply', async () => {
+      const output = await runTransform('ask', [
+        pendingSearch,
+        { type: 'text-delta', id: 't', text: 'Answer.' },
+        { type: 'finish' },
+      ])
+
+      expect(output).toEqual([
+        pendingSearch,
+        { type: 'text-delta', id: 't', text: 'Answer.' },
+        {
+          type: 'tool-error',
+          toolCallId: 'search-1',
+          toolName: 'web_search',
+          input: { query: 'zig' },
+          error: WITHHELD_PROVIDER_CALL_ERROR,
+          providerExecuted: true,
+          dynamic: true,
+        },
+        { type: 'finish' },
+      ])
+    })
+
+    it('leaves a search with a result, or one that is not withheld, alone',
+      async () => {
+        const searchResult = {
+          type: 'tool-result',
+          toolCallId: 'search-1',
+          toolName: 'web_search',
+          output: [],
+          providerExecuted: true,
+        }
+
+        expect(await runTransform('ask', [
+          pendingSearch,
+          searchResult,
+          { type: 'finish' },
+        ])).toEqual([pendingSearch, searchResult, { type: 'finish' }])
+        expect(await runTransform('allow', [
+          pendingSearch,
+          { type: 'finish' },
+        ])).toEqual([pendingSearch, { type: 'finish' }])
+      })
 
     it('leaves the step alone when the user set Always allow', async () => {
       const prepareStep = withProviderToolEgressGuard({

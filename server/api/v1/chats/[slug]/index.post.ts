@@ -523,6 +523,7 @@ import {
   recordToolApprovalPause,
   sendsWebSearch,
   withholdProviderTools,
+  failWithheldProviderCalls,
   stopsOnWithheldProviderCall,
   withProviderToolEgressGuard,
 } from '~~/server/utils/tool-approval/send'
@@ -4023,7 +4024,15 @@ export default defineEventHandler(async (event) => {
             }),
             reasoning: reasoningEffort,
             messages: modelMessages,
-            experimental_transform: smoothStream(),
+            experimental_transform: guardsProviderTools
+              ? [
+                failWithheldProviderCalls({
+                  approval: toolApprovalSend,
+                  tools: parsedTools.tools,
+                }),
+                smoothStream(),
+              ]
+              : smoothStream(),
             // Only Vercel/Cloudflare populate gatewayMaxOutputTokens (from
             // the model's own catalog entry — see GatewayChatResult in
             // server/utils/gateways/index.ts). OpenRouter's builder leaves
