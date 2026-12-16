@@ -70,6 +70,17 @@ export const WEB_SEARCH_AFTER_PRIVATE_READ_TEXT = 'Web search is off for the '
   + 'without searching.'
 
 /**
+ * The automatic denial of a Brave or Exa search after a private read while
+ * the setting is Blocked. It names the setting, so the model does not tell
+ * the user that web search is turned off in general. Written for the model.
+ */
+export const WEB_SEARCH_BLOCKED_AFTER_READ_TEXT = 'This web search did not '
+  + 'run. This message read the user\'s private data, and the user\'s '
+  + 'setting "Search after reading your data" is Blocked, so web search '
+  + 'stays off for the rest of this message. Web search itself is not '
+  + 'turned off: a new message can search. Answer without searching.'
+
+/**
  * The refusal of a Brave or Exa search the model called in the same step as
  * a private read, before the read, while the setting is Needs approval: it
  * was decided before the read was seen, so it does not run, and calling it
@@ -92,8 +103,9 @@ export const WEB_SEARCH_BESIDE_READ_STEP_TEXT = 'This web search did not '
   + 'asks you first.'
 
 /**
- * The reason to show for a failed web search step, from its error text, or
- * `null` when the failure is not one of the private-read refusals.
+ * The reason to show for a failed web search step, from its error text or
+ * the reason of its automatic denial, or `null` when the failure is not one
+ * of the private-read refusals.
  */
 export function withheldWebSearchStepText(errorText: unknown): string | null {
   if (typeof errorText !== 'string') {
@@ -108,7 +120,10 @@ export function withheldWebSearchStepText(errorText: unknown): string | null {
     return WEB_SEARCH_BESIDE_READ_STEP_TEXT
   }
 
-  if (errorText.includes(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)) {
+  if (
+    errorText.includes(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+    || errorText.includes(WEB_SEARCH_BLOCKED_AFTER_READ_TEXT)
+  ) {
     return WEB_SEARCH_BLOCKED_STEP_TEXT
   }
 
@@ -119,4 +134,31 @@ export function isWebSearchPrivateReadPermissionName(
   toolName: unknown,
 ): boolean {
   return toolName === WEB_SEARCH_PRIVATE_READ_PERMISSION_NAME
+}
+
+/**
+ * The reason to show for a failed web search tool part: its error text when
+ * the search threw, or the reason of its automatic denial when the approval
+ * check refused it (Blocked mode stores the part as `output-denied`).
+ */
+export function withheldWebSearchPartText(part: {
+  state?: unknown
+  errorText?: unknown
+  approval?: unknown
+}): string | null {
+  if (part.state === 'output-error') {
+    return withheldWebSearchStepText(part.errorText)
+  }
+
+  if (part.state !== 'output-denied') {
+    return null
+  }
+
+  const approval = part.approval
+
+  if (!approval || typeof approval !== 'object') {
+    return null
+  }
+
+  return withheldWebSearchStepText((approval as { reason?: unknown }).reason)
 }

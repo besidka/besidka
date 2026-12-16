@@ -11,6 +11,7 @@ import {
   WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
   WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT,
   WEB_SEARCH_BESIDE_READ_STEP_TEXT,
+  WEB_SEARCH_BLOCKED_AFTER_READ_TEXT,
   WEB_SEARCH_BLOCKED_STEP_TEXT,
   WEB_SEARCH_WITHHELD_ERROR_TEXT,
 } from '#shared/utils/web-search-permission'
@@ -1141,6 +1142,38 @@ describe('Chat/Reasoning', () => {
 
       expect(wrapper.get('[data-testid="reasoning-search-step-error"]').text())
         .toBe(expected)
+    })
+
+  it('shows why a Brave search denied by the Blocked setting did not run',
+    async () => {
+      const wrapper = await mountExpanded(Reasoning, {
+        props: {
+          message: createMessage([{
+            type: 'tool-web_search_brave',
+            toolCallId: 'call-search',
+            state: 'output-denied',
+            input: { query: 'Node.js 26 news' },
+            approval: {
+              id: 'approval-1',
+              isAutomatic: true,
+              approved: false,
+              reason: WEB_SEARCH_BLOCKED_AFTER_READ_TEXT,
+            },
+          }]),
+          status: 'ready',
+          reasoningLevel: 'low',
+          turnStartedAt: Date.now(),
+          reasoningAccumulatedMs: 0,
+          reasoningSegmentStartedAt: 0,
+          isTurnThinkingHeld: false,
+        },
+      })
+
+      await wrapper.get('[data-testid="reasoning-search-step-trigger"]')
+        .trigger('click')
+
+      expect(wrapper.get('[data-testid="reasoning-search-step-error"]').text())
+        .toBe(WEB_SEARCH_BLOCKED_STEP_TEXT)
     })
 
   it('keeps an output-error with any other text without a body',

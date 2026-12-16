@@ -159,11 +159,11 @@
         </button>
       </div>
       <p
-        v-if="hasButtons && showsMemoryAlwaysAllowWarning"
+        v-if="hasButtons && alwaysAllowWarning"
         class="mt-1.5 min-w-0 break-words text-xs text-base-content/70"
         data-testid="reasoning-approval-step-always-allow-warning"
       >
-        {{ MEMORY_TOOL_ALWAYS_ALLOW_WARNING }}
+        {{ alwaysAllowWarning }}
       </p>
       <p
         v-if="state === 'sending'"
@@ -268,6 +268,8 @@ import {
   isMemoryAlwaysAllowToolName,
 } from '~/utils/tool-approval-step'
 import { MEMORY_TOOL_ALWAYS_ALLOW_WARNING } from '#shared/utils/memory-tool-permissions'
+import { isWebSearchTool } from '#shared/utils/message-metadata'
+import { WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING } from '#shared/utils/web-search-permission'
 
 const props = withDefaults(defineProps<{
   model: ApprovalStepModel
@@ -321,10 +323,20 @@ function getButtonHint(remember: ToolApprovalRemember): string | undefined {
     : undefined
 }
 
-const showsMemoryAlwaysAllowWarning = computed<boolean>(() => {
-  return !props.model.isBesidka
-    && isMemoryAlwaysAllowToolName(props.model.toolName)
-    && props.model.rememberOptions.includes('always')
+const alwaysAllowWarning = computed<string>(() => {
+  if (props.model.isBesidka || !props.model.rememberOptions.includes('always')) {
+    return ''
+  }
+
+  if (isMemoryAlwaysAllowToolName(props.model.toolName)) {
+    return MEMORY_TOOL_ALWAYS_ALLOW_WARNING
+  }
+
+  if (isWebSearchTool(props.model.toolName)) {
+    return WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING
+  }
+
+  return ''
 })
 
 const isBubble = computed<boolean>(() => {

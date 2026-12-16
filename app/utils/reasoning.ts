@@ -7,7 +7,7 @@ import {
   getGoogleCalendarToolStepTitle,
   isGoogleCalendarToolName,
 } from '#shared/utils/google-calendar-tools'
-import { withheldWebSearchStepText } from '#shared/utils/web-search-permission'
+import { withheldWebSearchPartText } from '#shared/utils/web-search-permission'
 import { getGoogleDriveToolStepTitle } from '#shared/utils/google-drive-tools'
 import {
   getGoogleGmailToolStepTitle,
@@ -333,13 +333,9 @@ export function withheldWebSearchReason(
     return null
   }
 
-  const toolPart = part as ToolLikeUIPart
-
-  if (toolPart.state !== 'output-error') {
-    return null
-  }
-
-  return withheldWebSearchStepText(toolPart.errorText)
+  return withheldWebSearchPartText(part as ToolLikeUIPart & {
+    approval?: unknown
+  })
 }
 
 export function hasPendingToolPart(

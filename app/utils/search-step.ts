@@ -1,7 +1,7 @@
 import type { UIMessage } from 'ai'
 import { isPastChatPreRetrievalCallId } from '#shared/utils/past-chat-retrieval'
 import { SEARCH_FRESHNESS_WINDOW_DAYS } from '#shared/utils/search-freshness'
-import { withheldWebSearchStepText } from '#shared/utils/web-search-permission'
+import { withheldWebSearchPartText } from '#shared/utils/web-search-permission'
 import type {
   SearchStepData,
   SearchStepFreshness,
@@ -65,6 +65,7 @@ interface SearchToolLikePart {
   input?: unknown
   output?: unknown
   errorText?: unknown
+  approval?: unknown
   preliminary?: boolean
 }
 
@@ -277,7 +278,7 @@ export function getSearchStepData(
     results: hasOutput ? readStepResults(toolName, toolPart.output) : [],
     hasOutput,
     errorReason: state === 'failed'
-      ? withheldWebSearchStepText(toolPart.errorText)
+      ? withheldWebSearchPartText(toolPart)
       ?? getSearchStepErrorReason(toolPart.errorText)
       : '',
     ...(isPastChatPreRetrievalCallId(toolPart.toolCallId)

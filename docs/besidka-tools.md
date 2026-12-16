@@ -260,9 +260,14 @@ The owner chose a setting (2026-12-15):
   own"), so the model searches again in the next step and gets the card; in
   Blocked with the Blocked text. Either refusal is a failed search step
   that opens to a short reason for the user, not the model-facing text
-  (`withheldWebSearchStepText` in `shared/utils/web-search-permission.ts`,
+  (`withheldWebSearchPartText` in `shared/utils/web-search-permission.ts`,
   used by `getSearchStepData` for Brave and Exa and by the generic step
-  body for a withheld provider search).
+  body for a withheld provider search). Blocked mode stores the search as
+  `output-denied` with the reason on `approval.reason`
+  (`WEB_SEARCH_BLOCKED_AFTER_READ_TEXT`, which names the setting so the
+  model does not say web search is off in general); the step reads it from
+  there. The search card shows the same Always allow warning as the
+  settings panel.
 - **Cost of an approved search**: a search the user allowed on the card runs
   before the continuation's first step, so its result is not in `steps`.
   `wrapApprovedExecutions` hands each approved result to the route
