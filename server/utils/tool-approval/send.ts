@@ -67,6 +67,8 @@ import {
   WEB_SEARCH_PRIVATE_READ_APPROVAL_SUMMARY,
   WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE,
   WEB_SEARCH_WITHHELD_ERROR_TEXT,
+  WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
+  WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT,
 } from '#shared/utils/web-search-permission'
 import { isChatSearchToolName } from '~~/server/utils/ai/chat-search-tools'
 import { isProjectKnowledgeToolName } from '~~/server/utils/ai/knowledge-tools'
@@ -120,11 +122,7 @@ import {
   serializeApprovalState,
 } from '~~/server/utils/tool-approval/state'
 import type { ApprovalState } from '~~/server/utils/tool-approval/state'
-import {
-  SEND_TOOL_DENIAL_TEXT,
-  WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
-  WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT,
-} from '~~/server/utils/tool-approval/denial-texts'
+import { SEND_TOOL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-texts'
 import type { SendToolDenialKind } from '~~/server/utils/tool-approval/denial-texts'
 
 type KvNamespace = Parameters<typeof putToolApproval>[0]
@@ -1105,9 +1103,9 @@ export function createSendToolApproval(input: {
    * steps of the turn and those the model issued in the same step as the
    * search, in either order (BES-630). A query written next to a read cannot
    * hold that read's result, but the user's setting reads "Search after
-   * reading your data", and the provider's own web search is withheld in
-   * that step too, so a Brave or Exa search beside a read follows the same
-   * mode instead of running unasked.
+   * reading your data", so a Brave or Exa search beside a read follows the
+   * same mode instead of running unasked. A read that fails on its input
+   * without running, or that itself waits for approval, is not counted.
    */
   function privateReadSourcesForSearchOf(
     messages: unknown,
@@ -1214,7 +1212,11 @@ export function createSendToolApproval(input: {
     const status = decideToolApproval(options)
     const entry = entries.get(options.toolCall.toolName)
 
-    if (status === 'not-applicable' && entry) {
+    if (
+      status === 'not-applicable'
+      && entry
+      && entry.failsWithoutRunning?.(options.toolCall.input) !== true
+    ) {
       recordPrivateReadInStep(options.messages, entry)
     }
 

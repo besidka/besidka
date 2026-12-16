@@ -7,7 +7,13 @@ import Reasoning from '../../../../app/components/Chat/Reasoning.vue'
 import { expandReasoningSteps } from './Reasoning/expand-steps'
 import { useSkillPreview } from '../../../../app/composables/composer-skills'
 import { isThinkingActive } from '../../../../app/utils/reasoning'
-import { WEB_SEARCH_WITHHELD_ERROR_TEXT } from '#shared/utils/web-search-permission'
+import {
+  WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
+  WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT,
+  WEB_SEARCH_BESIDE_READ_STEP_TEXT,
+  WEB_SEARCH_BLOCKED_STEP_TEXT,
+  WEB_SEARCH_WITHHELD_ERROR_TEXT,
+} from '#shared/utils/web-search-permission'
 
 const mocks = vi.hoisted(() => ({
   useUserSetting: vi.fn(),
@@ -1100,6 +1106,41 @@ describe('Chat/Reasoning', () => {
       expect(stepDetails?.querySelector('summary')
         ?.getAttribute('aria-controls')).toBeTruthy()
       expect(stepDetails?.querySelector('.collapse-content')).not.toBeNull()
+    })
+
+  it.each([
+    [WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT, WEB_SEARCH_BESIDE_READ_STEP_TEXT],
+    [WEB_SEARCH_AFTER_PRIVATE_READ_TEXT, WEB_SEARCH_BLOCKED_STEP_TEXT],
+  ])('shows why a refused Brave or Exa search did not run: %s',
+    async (refusal, expected) => {
+      const wrapper = await mountExpanded(Reasoning, {
+        props: {
+          message: createMessage([{
+            type: 'tool-web_search_exa',
+            state: 'output-error',
+            input: { query: 'Node.js 26 news' },
+            errorText: JSON.stringify({
+              code: 'unknown',
+              message: refusal,
+              status: 403,
+            }),
+          }]),
+          status: 'ready',
+          reasoningLevel: 'low',
+          turnStartedAt: Date.now(),
+          reasoningAccumulatedMs: 0,
+          reasoningSegmentStartedAt: 0,
+          isTurnThinkingHeld: false,
+        },
+      })
+      const trigger = wrapper.get(
+        '[data-testid="reasoning-search-step-trigger"]',
+      )
+
+      await trigger.trigger('click')
+
+      expect(wrapper.get('[data-testid="reasoning-search-step-error"]').text())
+        .toBe(expected)
     })
 
   it('keeps an output-error with any other text without a body',

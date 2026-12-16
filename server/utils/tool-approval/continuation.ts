@@ -1391,6 +1391,19 @@ export function startClaimHeartbeats(input: {
  * `approvalId` in its `execute` options, so a write can derive an idempotent
  * request id from the approval and not from the provider's tool call id.
  */
+/**
+ * The result of a call the user approved, run by the AI SDK before the
+ * continuation's first step. Such a result never appears in `steps`, so
+ * the route hands these to the accounting that reads `tool-result` parts
+ * (Brave and Exa search units and cost, BES-630).
+ */
+export type ApprovedToolResult = {
+  type: 'tool-result'
+  toolCallId: string
+  toolName: string
+  output: unknown
+}
+
 export function wrapApprovedExecutions(input: {
   tools: ToolSet | undefined
   decisions: readonly ContinuationDecision[]
@@ -1398,6 +1411,7 @@ export function wrapApprovedExecutions(input: {
   owner: ToolApprovalClaimOwner
   heartbeats: ClaimHeartbeats
   onSettled: (toolCallId: string) => void
+  onResult?: (result: ApprovedToolResult) => void
   logger: LoggerLike
 }): ToolSet | undefined {
   const approvedByCallId = new Map(input.decisions
@@ -1453,6 +1467,12 @@ export function wrapApprovedExecutions(input: {
     }
 
     await settle(decision, false)
+    input.onResult?.({
+      type: 'tool-result',
+      toolCallId: decision.toolCallId,
+      toolName: decision.toolName,
+      output,
+    })
 
     return output
   }

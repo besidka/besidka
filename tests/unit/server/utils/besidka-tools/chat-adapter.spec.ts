@@ -58,7 +58,7 @@ const { listChatExposedBesidkaTools } = await import(
   '~~/server/utils/besidka-tools/registry'
 )
 const { WEB_SEARCH_AFTER_PRIVATE_READ_TEXT } = await import(
-  '~~/server/utils/tool-approval/denial-texts'
+  '#shared/utils/web-search-permission'
 )
 const {
   createSendToolApproval,

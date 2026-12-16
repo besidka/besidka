@@ -46,20 +46,6 @@ export const TOOL_APPROVAL_DENIAL_TEXT: Record<
     + 'code, or tell the user it needs Run code in a new chat.',
 }
 
-/**
- * The refusal a Brave or Exa search throws when it would run after a
- * private read without the user's permission (Blocked, Google data, or a
- * call the approval check never cleared).
- */
-export const WEB_SEARCH_AFTER_PRIVATE_READ_TEXT = 'Web search is off for the '
-  + 'rest of this message because it read the user\'s private data. Answer '
-  + 'without searching.'
-
-export const WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT = 'This web search did not '
-  + 'run, because it was called together with a read of the user\'s private '
-  + 'data. If you still need it, call the web search again on its own: the '
-  + 'user will be asked to approve the query first.'
-
 const STOP_AND_SUMMARIZE = 'Stop calling tools now. Briefly say what is '
   + 'done and what is left, so the work can continue in the next message.'
 

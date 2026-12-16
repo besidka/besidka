@@ -602,6 +602,7 @@ import {
   wrapApprovedExecutions,
 } from '~~/server/utils/tool-approval/continuation'
 import type {
+  ApprovedToolResult,
   ClaimHeartbeats,
   ContinuationDecision,
   LoadedContinuation,
@@ -2331,6 +2332,7 @@ export default defineEventHandler(async (event) => {
       ? await loadWebSearchPrivateReadMode(userId, db)
       : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE
 
+  const approvedToolResults: ApprovedToolResult[] = []
   const toolApprovalSend = createSendToolApproval({
     state: resume?.loaded.state ?? createApprovalState(),
     priorChatGrantRuns: countChatGrantRuns(resume?.assistant.parts ?? []),
@@ -3622,6 +3624,9 @@ export default defineEventHandler(async (event) => {
         owner: resume.owner,
         heartbeats: claimHeartbeats,
         onSettled: toolApprovalSend.consumeApprovedCall,
+        onResult: (result) => {
+          approvedToolResults.push(result)
+        },
         logger: aiLogger,
       }),
     }
@@ -3917,6 +3922,7 @@ export default defineEventHandler(async (event) => {
             providerId: telemetryProviderId,
             modelId,
             steps: input.steps,
+            approvedToolResults,
             rates: searchRates,
             externalSearchProvider,
             exaSearchLevel,
@@ -4153,6 +4159,7 @@ export default defineEventHandler(async (event) => {
             providerId: telemetryProviderId,
             modelId,
             steps,
+            approvedToolResults,
             rates: searchRates,
             externalSearchProvider,
             exaSearchLevel,
@@ -4652,6 +4659,7 @@ export default defineEventHandler(async (event) => {
           getConnectorSecrets: connectorsRun?.secrets,
           isGoogleDerived: isGoogleDerivedSend,
           ensureGoogleDataFlag,
+          approvedToolResults,
           getSearchAnswerContinuation: () => {
             return mergeContinuationResults(
               searchAnswerGuarantee?.getOutcome().continuation,
@@ -6591,12 +6599,17 @@ function resolveLiveGatewayCost(input: {
  * charge, and comparing a Brave/Exa `searchCost` against a native one is the
  * whole point of the cost accounting. So a `web_search_brave` /
  * `web_search_exa` turn resolves normally even when routed through a gateway.
+ *
+ * A search the user approved on a card runs before the continuation's first
+ * step, so its result is not in `steps`; `approvedToolResults` adds it as
+ * one more step so its unit and cost are still recorded (BES-630).
  */
 function resolveUnbundledSearchUsage(input: {
   gatewayId: GatewayId | undefined
   providerId: string
   modelId: string
   steps: ReadonlyArray<WebSearchStep>
+  approvedToolResults?: readonly ApprovedToolResult[]
   rates: SearchRates
   externalSearchProvider: ExternalSearchProviderId | undefined
   exaSearchLevel: ExaSearchLevel
@@ -6608,7 +6621,9 @@ function resolveUnbundledSearchUsage(input: {
   return resolveSearchUsage({
     providerId: input.providerId,
     modelId: input.modelId,
-    steps: input.steps,
+    steps: input.approvedToolResults?.length
+      ? [{ content: input.approvedToolResults }, ...input.steps]
+      : input.steps,
     rates: input.rates,
     externalSearchProvider: input.externalSearchProvider,
     exaSearchLevel: input.exaSearchLevel,
@@ -6827,6 +6842,7 @@ async function persistAssistantMessageFromStream(input: {
   autoWebSearchScore?: number
   autoWebSearchProvider?: MessageUsage['autoWebSearchProvider']
   getSearchAnswerContinuation?: () => SearchAnswerContinuationResult | undefined
+  approvedToolResults?: readonly ApprovedToolResult[]
   getCodeExecutionFileIds?: () => string[]
   getRunState?: () => Promise<GenerationRunState>
   userMessagePublicId?: string
@@ -7065,6 +7081,7 @@ async function persistAssistantMessageFromStream(input: {
         providerId: input.providerId,
         modelId: input.modelId,
         steps: usageSteps,
+        approvedToolResults: input.approvedToolResults,
         rates: input.searchRates,
         externalSearchProvider: input.externalSearchProvider,
         exaSearchLevel: input.exaSearchLevel,

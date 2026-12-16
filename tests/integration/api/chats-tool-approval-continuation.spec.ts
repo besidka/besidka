@@ -69,6 +69,8 @@ const mocks = vi.hoisted(() => ({
   failRateLimitRead: false,
   chatGoogleDataAt: null as Date | null,
   memoryToolsEnabled: false,
+  memoryReadEnabled: false,
+  webSearchPrivateReadMode: 'ask' as 'blocked' | 'ask' | 'allow',
   memoryWrites: [] as Array<Record<string, any>>,
   memoryForgets: [] as Array<Record<string, any>>,
   memoryModes: { memory_write: 'ask', memory_forget: 'ask' } as Record<
@@ -476,6 +478,17 @@ vi.mock('~~/server/utils/memory/tools/memory-tools', async () => {
     getMemoryTools: (input: Record<string, any>) => {
       return {
         tools: {
+          ...(mocks.memoryReadEnabled
+            ? {
+              memory_read: tool({
+                description: 'Stub memory_read.',
+                inputSchema: z.object({ handle: z.string() }),
+                async execute() {
+                  return { body: 'Works with Node.js 26.' }
+                },
+              }),
+            }
+            : {}),
           ...(input.permissionModes?.memory_write === 'blocked'
             || (typeof input.allowsWrite === 'function' && !input.allowsWrite())
             ? {}
@@ -541,6 +554,13 @@ vi.mock('~~/server/utils/memory/tools/memory-tools', async () => {
     },
   }
 })
+
+vi.mock('~~/server/utils/search/private-read-permission', () => ({
+  loadWebSearchPrivateReadMode: vi.fn(async () => {
+    return mocks.webSearchPrivateReadMode
+  }),
+  setWebSearchPrivateReadMode: vi.fn(async () => {}),
+}))
 
 vi.mock('~~/server/utils/features/send-features', () => ({
   resolveSendFeatures: async () => ({
@@ -1052,6 +1072,8 @@ describe('tool approval continuation', () => {
     mocks.runCodeRequestMode = 'ask'
     mocks.holdsSkillText = false
     mocks.memoryToolsEnabled = false
+    mocks.memoryReadEnabled = false
+    mocks.webSearchPrivateReadMode = 'ask'
     mocks.providerTools = {}
     mocks.googleSend = null
     mocks.googleSendFactory = null
@@ -2241,6 +2263,61 @@ describe('tool approval continuation', () => {
       expect(mocks.updates.at(-1)!.parts.find((part: any) => {
         return part.toolCallId === 'call-card'
       })).toMatchObject({ state: 'output-error' })
+    })
+
+  it('bills a Brave search the user approved after a memory read (BES-630)',
+    async () => {
+      mocks.memoryToolsEnabled = true
+      mocks.memoryReadEnabled = true
+
+      const brave = {
+        url: 'https://api.search.brave.com/res/v1/llm/context',
+        host: 'api.search.brave.com',
+        tools: [],
+        requests: [],
+        callCount: () => 0,
+        handle: () => new Response(JSON.stringify({
+          grounding: {
+            generic: [{
+              title: 'Node.js 26 release',
+              url: 'https://example.com/node-26',
+              snippets: ['Node.js 26 is out.'],
+            }],
+          },
+        }), { headers: { 'content-type': 'application/json' } }),
+      } as unknown as MockMcpServer
+      const paused = await pauseTurn({
+        servers: [linear, brave],
+        tools: ['web_search_brave'],
+        steps: [
+          toolCallChunks('call-r', 'memory_read', { handle: 'profile' }),
+          toolCallChunks('call-s', 'web_search_brave', {
+            query: 'Node.js 26 news',
+          }),
+        ],
+      })
+
+      expect(paused.approvalIds).toHaveLength(1)
+      expect(findPart(paused.assistantParts, 'tool-web_search_brave'))
+        .toMatchObject({ state: 'approval-requested' })
+
+      await request({
+        servers: [linear, brave],
+        steps: [textChunks('Here is the news.')],
+        body: answerBody(paused.messagePublicId, [
+          { approvalId: paused.approvalIds[0], approved: true },
+        ]),
+      })
+
+      const update = mocks.updates.at(-1)!
+
+      expect(findPart(update.parts, 'tool-web_search_brave'))
+        .toMatchObject({ state: 'output-available' })
+      expect(update.usage).toMatchObject({
+        searchProvider: 'brave',
+        searchUnits: 1,
+        searchBillingUnit: 'search',
+      })
     })
 
   describe('Always allow for memory writes', () => {

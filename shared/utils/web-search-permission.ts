@@ -60,6 +60,61 @@ export const WEB_SEARCH_WITHHELD_ERROR_TEXT = 'This web search did not '
   + 'run: web search is off for the rest of this reply after a read of '
   + 'your data.'
 
+/**
+ * The refusal a Brave or Exa search throws when it would run after a
+ * private read without the user's permission (Blocked, Google data, or a
+ * call the approval check never cleared). Written for the model.
+ */
+export const WEB_SEARCH_AFTER_PRIVATE_READ_TEXT = 'Web search is off for the '
+  + 'rest of this message because it read the user\'s private data. Answer '
+  + 'without searching.'
+
+/**
+ * The refusal of a Brave or Exa search the model called in the same step as
+ * a private read, before the read, while the setting is Needs approval: it
+ * was decided before the read was seen, so it does not run, and calling it
+ * again brings the card (BES-630). Written for the model.
+ */
+export const WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT = 'This web search did not '
+  + 'run, because it was called together with a read of the user\'s private '
+  + 'data. If you still need it, call the web search again on its own: the '
+  + 'user will be asked to approve the query first.'
+
+/**
+ * The body of the reasoning step of a Brave or Exa search refused after or
+ * beside a read of the user's data, so a failed step says why (BES-630).
+ */
+export const WEB_SEARCH_BLOCKED_STEP_TEXT = 'This web search did not run: '
+  + 'web search stays off in this message after a read of your data.'
+
+export const WEB_SEARCH_BESIDE_READ_STEP_TEXT = 'This web search did not '
+  + 'run because it came together with a read of your data. A new search '
+  + 'asks you first.'
+
+/**
+ * The reason to show for a failed web search step, from its error text, or
+ * `null` when the failure is not one of the private-read refusals.
+ */
+export function withheldWebSearchStepText(errorText: unknown): string | null {
+  if (typeof errorText !== 'string') {
+    return null
+  }
+
+  if (errorText === WEB_SEARCH_WITHHELD_ERROR_TEXT) {
+    return WEB_SEARCH_WITHHELD_ERROR_TEXT
+  }
+
+  if (errorText.includes(WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT)) {
+    return WEB_SEARCH_BESIDE_READ_STEP_TEXT
+  }
+
+  if (errorText.includes(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)) {
+    return WEB_SEARCH_BLOCKED_STEP_TEXT
+  }
+
+  return null
+}
+
 export function isWebSearchPrivateReadPermissionName(
   toolName: unknown,
 ): boolean {

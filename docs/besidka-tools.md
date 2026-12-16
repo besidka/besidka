@@ -248,12 +248,26 @@ The owner chose a setting (2026-12-15):
   before or beside it never asks. Same-step calls count because models such
   as Claude Haiku call `memory_list` and Exa together in one step, and the
   owner tested the setting that way: he expects "Search after reading your
-  data" to cover it, and the provider's own search is withheld in that step
-  too. A search decided before a read of the same step was already cleared
+  data" to cover it. (Anthropic's own search started beside a read is
+  withheld too, see below; OpenAI runs its own search inside the response,
+  before Besidka sees the read, so that one is not.) A read that fails on its
+  input without running, or a connector read that itself waits for
+  approval, does not count: no data was read, and a search beside it cannot
+  hold that read's result. A search decided before a read of the same step
+  was already cleared
   when the read arrived, so its `execute` refuses it: in Needs approval with
   `WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT` ("call the web search again on its
   own"), so the model searches again in the next step and gets the card; in
-  Blocked with the Blocked text.
+  Blocked with the Blocked text. Either refusal is a failed search step
+  that opens to a short reason for the user, not the model-facing text
+  (`withheldWebSearchStepText` in `shared/utils/web-search-permission.ts`,
+  used by `getSearchStepData` for Brave and Exa and by the generic step
+  body for a withheld provider search).
+- **Cost of an approved search**: a search the user allowed on the card runs
+  before the continuation's first step, so its result is not in `steps`.
+  `wrapApprovedExecutions` hands each approved result to the route
+  (`onResult`), and `resolveUnbundledSearchUsage` counts them with the steps,
+  so the message still records the Brave or Exa unit and cost.
 - **Needs approval**: the Brave or Exa call pauses with a card titled
   "Search the web" whose summary is the exact query ("Query: ...").
   Allow once runs it; Always allow runs it and stores Always allow

@@ -32,11 +32,11 @@ import {
   serializeApprovalState,
 } from '~~/server/utils/tool-approval/state'
 import { hasAlwaysAskToolName } from '~~/server/utils/tool-approval/policy'
+import { SEND_TOOL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-texts'
 import {
-  SEND_TOOL_DENIAL_TEXT,
   WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
   WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT,
-} from '~~/server/utils/tool-approval/denial-texts'
+} from '#shared/utils/web-search-permission'
 import {
   TOOL_APPROVAL_CONNECTOR_CALLS_PER_TURN,
   TOOL_APPROVAL_GOOGLE_READ_SOURCE,

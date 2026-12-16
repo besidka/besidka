@@ -7,7 +7,7 @@ import {
   getGoogleCalendarToolStepTitle,
   isGoogleCalendarToolName,
 } from '#shared/utils/google-calendar-tools'
-import { WEB_SEARCH_WITHHELD_ERROR_TEXT } from '#shared/utils/web-search-permission'
+import { withheldWebSearchStepText } from '#shared/utils/web-search-permission'
 import { getGoogleDriveToolStepTitle } from '#shared/utils/google-drive-tools'
 import {
   getGoogleGmailToolStepTitle,
@@ -322,20 +322,24 @@ export function isFailedToolPart(
 }
 
 /**
- * Whether the part is a provider web search the server closed because the
- * guard withheld it before it ran (BES-630).
+ * The reason a web search step failed when the server refused it after or
+ * beside a read of the user's data, or closed a provider search the guard
+ * withheld (BES-630); `null` for any other failure.
  */
-export function isWithheldWebSearchPart(
+export function withheldWebSearchReason(
   part: UIMessage['parts'][number],
-): boolean {
+): string | null {
   if (!isThinkingToolPart(part)) {
-    return false
+    return null
   }
 
   const toolPart = part as ToolLikeUIPart
 
-  return toolPart.state === 'output-error'
-    && toolPart.errorText === WEB_SEARCH_WITHHELD_ERROR_TEXT
+  if (toolPart.state !== 'output-error') {
+    return null
+  }
+
+  return withheldWebSearchStepText(toolPart.errorText)
 }
 
 export function hasPendingToolPart(
