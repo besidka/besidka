@@ -81,6 +81,13 @@ describe('Ui/ToolPermissions/ModeControl', () => {
     expect(tooltip.className).toContain('[@media(hover:none)]:after:hidden')
   })
 
+  it('keeps its own width when a stacked row would stretch it', async () => {
+    const wrapper = await mountControl()
+
+    expect(wrapper.get('[data-testid="tool-permission-control"]').classes())
+      .toEqual(expect.arrayContaining(['self-start', 'shrink-0']))
+  })
+
   it('can hide the modes a tool does not take', async () => {
     const wrapper = await mountControl({
       modes: ['blocked', 'ask'],

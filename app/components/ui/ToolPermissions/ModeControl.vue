@@ -2,7 +2,7 @@
   <div
     role="radiogroup"
     :aria-label="`Permission for ${label}`"
-    class="flex shrink-0 items-center gap-3 rounded-field bg-base-200 p-0.5"
+    class="flex shrink-0 items-center gap-3 self-start rounded-field bg-base-200 p-0.5"
     data-testid="tool-permission-control"
   >
     <div
