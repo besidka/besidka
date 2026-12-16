@@ -146,7 +146,7 @@ export function listProposableTemplates(provider) {
   return proposableTemplates
 }
 
-function hasCompleteSnapshotFields(upstreamModel) {
+export function hasCompleteSnapshotFields(upstreamModel) {
   return typeof upstreamModel.name === 'string'
     && typeof upstreamModel.description === 'string'
     && typeof upstreamModel.limit?.context === 'number'
@@ -399,19 +399,43 @@ export function renderCuratedEntry({ id, template }) {
   ]
 
   if (template.reasoning) {
-    lines.push(
-      '      reasoning: {',
-      `        mode: '${template.reasoning.mode}',`,
-      `        levels: [${
-        template.reasoning.levels.map(level => `'${level}'`).join(', ')
-      }],`,
-      '      },',
-    )
+    lines.push(...renderReasoningLines(template.reasoning))
   }
 
   lines.push('    },')
 
   return lines.join('\n')
+}
+
+/**
+ * The `reasoning` block of a rendered entry. `cannotDisable` and
+ * `defaultLevel` are copied too: they describe what the provider's API
+ * allows for this kind of model, so a model that drops them would offer an
+ * `off` the provider rejects.
+ */
+function renderReasoningLines(reasoning) {
+  const lines = [
+    '      reasoning: {',
+    `        mode: '${reasoning.mode}',`,
+  ]
+
+  if (reasoning.mode === 'levels') {
+    lines.push(`        levels: [${
+      reasoning.levels.map(level => `'${level}'`).join(', ')
+    }],`)
+
+    if (reasoning.cannotDisable) {
+      lines.push('        cannotDisable: true,')
+    }
+
+    if (reasoning.defaultLevel) {
+      lines.push(`        defaultLevel: '${reasoning.defaultLevel}',`)
+    }
+  }
+
+  lines.push('      },')
+
+  return lines
 }
 
 /**
@@ -578,6 +602,38 @@ export function insertPinnedSpecEntry(
   for (const insertion of insertions) {
     lines.splice(insertion.index, 0, insertion.line)
   }
+
+  return lines.join('\n')
+}
+
+/**
+ * Adds `newId` to the audited `cannotDisableDefaults` map of
+ * tests/unit/providers/reasoning-control-state.spec.ts, with the template's
+ * default level, immediately before the template's line. The spec fails for
+ * any model that drops the `off` level without being listed there, so a
+ * new model that copies `cannotDisable` from its template needs the same
+ * line, and the reviewer sees it in the diff. Throws if the map or the
+ * template's line is missing or ambiguous.
+ */
+export function insertAuditedCannotDisableEntry(specText, templateId, newId) {
+  const lines = specText.split('\n')
+  const range = findBlockRange(lines, 'const cannotDisableDefaults', '}')
+
+  if (!range) {
+    throw new Error('No "const cannotDisableDefaults" block found in spec.')
+  }
+
+  const templateLinePrefix = `  '${templateId}': `
+  const templateIndex = findUniqueLineInBlock(
+    lines,
+    range,
+    line => line.startsWith(templateLinePrefix),
+    `"${templateId}" entries in cannotDisableDefaults`,
+  )
+  const newLine = `  '${newId}': `
+    + lines[templateIndex].slice(templateLinePrefix.length)
+
+  lines.splice(templateIndex, 0, newLine)
 
   return lines.join('\n')
 }

@@ -207,6 +207,96 @@ jobs:
           cp "$RUNNER_TEMP/unreviewed-models-proposed.md" "$RUNNER_TEMP/unreviewed-models.md"
           cp "$RUNNER_TEMP/missing-models-proposed.md" "$RUNNER_TEMP/missing-models.md"
 
+      # New-model draft entries (BES-623, docs/models-data-fetching.md): a
+      # new upstream model the successor step above cannot propose (a new
+      # family, a new price tier, a family whose template needs a human)
+      # gets a draft entry that copies tools and reasoning from the closest
+      # curated model. The drafts are refetched into the snapshot and
+      # validated like a proposal, and every draft is dropped if anything
+      # fails. Skipped when the refreshed snapshot already fails the
+      # checks, since every draft would fail with it. A script error drops
+      # the drafts instead of failing the job.
+      - name: Draft entries for new models
+        if: steps.fetch.outputs.fetched == 'true' && steps.validation.outputs.snapshot_failed != 'true'
+        id: drafts
+        shell: bash
+        run: |
+          set +e
+          node scripts/propose-new-family-drafts.mjs
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      # Exit code 3 (a curated id missing on models.dev) is a known soft
+      # failure that has nothing to do with the drafts, so it counts as a
+      # pass here as long as every drafted id made it into the snapshot.
+      - name: Refresh snapshot for draft entries
+        if: steps.drafts.outputs.exit_code == '0' && steps.drafts.outputs.draft_count != '0'
+        id: fetch-drafts
+        shell: bash
+        env:
+          DRAFT_IDS: ${{ steps.drafts.outputs.draft_ids }}
+        run: |
+          set +e
+          pnpm run models:fetch 2>&1 | tee "$RUNNER_TEMP/models-fetch-drafts.log"
+          exit_code=${PIPESTATUS[0]}
+          if [ "$exit_code" == "0" ] || [ "$exit_code" == "3" ]; then
+            node -e '
+              const snapshot = require("./providers/data/models-dev-snapshot.json")
+              const missing = process.env.DRAFT_IDS.split(",").filter((id) => {
+                return !snapshot[id]
+              })
+              if (missing.length > 0) {
+                console.error(`Not in the snapshot: ${missing.join(", ")}`)
+                process.exit(1)
+              }
+            ' 2>&1 | tee -a "$RUNNER_TEMP/models-fetch-drafts.log"
+            exit_code=${PIPESTATUS[0]}
+          fi
+          echo "exit_code=${exit_code}" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Validate catalog with draft entries
+        if: steps.fetch-drafts.outputs.exit_code == '0'
+        id: validate-drafts
+        shell: bash
+        run: |
+          echo "exit_code=$(bash scripts/validate-model-catalog.sh "$RUNNER_TEMP/drafts-validate.log")" >> "$GITHUB_OUTPUT"
+
+      # Outputs: drafts_kept, drafts_dropped, draft_drop_reason (script,
+      # fetch or validation), open_pr and draft_pr.
+      - name: Decide on draft entries
+        if: steps.fetch.outputs.fetched == 'true'
+        id: drafts-decision
+        shell: bash
+        env:
+          CHANGED: ${{ steps.validation.outputs.changed }}
+          SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
+          DRAFT_SCRIPT_EXIT: ${{ steps.drafts.outputs.exit_code }}
+          DRAFT_COUNT: ${{ steps.drafts.outputs.draft_count }}
+          DRAFT_FETCH_EXIT: ${{ steps.fetch-drafts.outputs.exit_code }}
+          DRAFT_VALIDATE_EXIT: ${{ steps.validate-drafts.outputs.exit_code }}
+        run: node scripts/drift-check-decision.mjs --drafts
+
+      # The drafts are still uncommitted, so a reset to the last commit
+      # removes them and keeps the snapshot refresh and any successor.
+      - name: Drop draft entries
+        if: steps.drafts-decision.outputs.drafts_dropped == 'true'
+        shell: bash
+        run: |
+          git reset --hard HEAD
+          git clean -fd providers tests
+
+      - name: Commit draft entries
+        if: steps.drafts-decision.outputs.drafts_kept == 'true'
+        shell: bash
+        env:
+          COMMIT_SUBJECT: ${{ steps.drafts.outputs.commit_subject }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add providers/*.ts tests/unit/providers/*.spec.ts providers/data/models-dev-snapshot.json
+          git commit -m "$COMMIT_SUBJECT"
+
       - name: Write fetch log to job summary
         if: always()
         shell: bash
@@ -219,7 +309,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-          for log in models-fetch-proposed validate proposal-validate; do
+          for log in models-fetch-proposed validate proposal-validate models-fetch-drafts drafts-validate; do
             if [ -f "$RUNNER_TEMP/$log.log" ]; then
               {
                 echo ""
@@ -242,6 +332,63 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+          if [ -f "$RUNNER_TEMP/new-family-drafts.log" ]; then
+            {
+              echo ""
+              echo "## propose-new-family-drafts.mjs output"
+              echo ""
+              echo '```'
+              cat "$RUNNER_TEMP/new-family-drafts.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # Goes into the refresh PR body when one opens and into the job
+      # summary. Dropped drafts do not fail the run: the models stay in the
+      # unreviewed list and its tracking issue.
+      - name: Write draft drop report
+        if: steps.drafts-decision.outputs.drafts_dropped == 'true'
+        shell: bash
+        env:
+          DROP_REASON: ${{ steps.drafts-decision.outputs.draft_drop_reason }}
+        run: |
+          {
+            echo "## New model drafts dropped"
+            echo ""
+            if [ "$DROP_REASON" == "script" ]; then
+              echo "\`scripts/propose-new-family-drafts.mjs\` failed, so no"
+              echo "draft is in this refresh. Its output is in the job summary."
+              LOG=""
+            elif [ "$DROP_REASON" == "fetch" ]; then
+              echo "The \`models:fetch\` with the drafts failed or left a"
+              echo "drafted id out of the snapshot, so no draft is in this"
+              echo "refresh."
+              LOG="$RUNNER_TEMP/models-fetch-drafts.log"
+            else
+              echo "The drafts failed validation (lint, typecheck or the"
+              echo "model catalog tests), so no draft is in this refresh."
+              LOG="$RUNNER_TEMP/drafts-validate.log"
+            fi
+            echo "The models stay in the unreviewed list below: curate them"
+            echo "by hand or list them in"
+            echo "\`providers/data/reviewed-uncurated-models.json\`."
+            if [ -f "$RUNNER_TEMP/new-family-drafts.log" ]; then
+              echo ""
+              echo '```'
+              cat "$RUNNER_TEMP/new-family-drafts.log"
+              echo '```'
+            fi
+            if [ -n "$LOG" ] && [ -f "$LOG" ]; then
+              echo ""
+              echo "Last 80 lines of the failed step:"
+              echo ""
+              echo '```'
+              tail -n 80 "$LOG"
+              echo '```'
+            fi
+          } > "$RUNNER_TEMP/drafts-drop.md"
+          cat "$RUNNER_TEMP/drafts-drop.md" >> "$GITHUB_STEP_SUMMARY"
 
       # Goes into the refresh PR body when one opens.
       - name: Write proposal drop report
@@ -277,13 +424,31 @@ jobs:
           } > "$RUNNER_TEMP/proposal-drop.md"
 
       - name: Build pull request body
-        if: steps.fetch.outputs.fetched == 'true' && steps.validation.outputs.changed == 'true'
+        if: steps.drafts-decision.outputs.open_pr == 'true'
+        id: pr-body
         env:
           PROPOSAL_KEPT: ${{ steps.validation.outputs.proposal_kept }}
           PROPOSAL_DROPPED: ${{ steps.validation.outputs.proposal_dropped }}
           SNAPSHOT_FAILED: ${{ steps.validation.outputs.snapshot_failed }}
+          DRAFTS_KEPT: ${{ steps.drafts-decision.outputs.drafts_kept }}
+          DRAFTS_DROPPED: ${{ steps.drafts-decision.outputs.drafts_dropped }}
         run: |
+          if [ "$DRAFTS_KEPT" == "true" ]; then
+            echo "title=feat(models): refresh snapshot and draft new models" >> "$GITHUB_OUTPUT"
+          elif [ "$PROPOSAL_KEPT" == "true" ]; then
+            echo "title=chore(models): refresh snapshot and propose successors" >> "$GITHUB_OUTPUT"
+          else
+            echo "title=chore(models): refresh models.dev metadata snapshot" >> "$GITHUB_OUTPUT"
+          fi
+
           {
+            if [ "$DRAFTS_KEPT" == "true" ]; then
+              echo "> [!IMPORTANT]"
+              echo "> This PR adds draft entries for new models (see \"New"
+              echo "> model drafts\" below). It stays a draft on purpose:"
+              echo "> review every drafted entry before marking it ready."
+              echo ""
+            fi
             if [ "$SNAPSHOT_FAILED" == "true" ]; then
               echo "> [!CAUTION]"
               echo "> The refreshed snapshot fails the catalog checks (lint,"
@@ -322,6 +487,11 @@ jobs:
             if [ "$PROPOSAL_DROPPED" == "true" ]; then
               echo ""
               cat "$RUNNER_TEMP/proposal-drop.md"
+            fi
+
+            if [ "$DRAFTS_DROPPED" == "true" ]; then
+              echo ""
+              cat "$RUNNER_TEMP/drafts-drop.md"
             fi
 
             if [ -s "$RUNNER_TEMP/missing-models.md" ]; then
@@ -383,6 +553,40 @@ jobs:
             } >> "$RUNNER_TEMP/pr-body.md"
           fi
 
+          if [ "$DRAFTS_KEPT" == "true" ]; then
+            {
+              echo ""
+              echo "## New model drafts"
+              echo ""
+              echo "Output from \`scripts/propose-new-family-drafts.mjs\`."
+              echo "Each draft is the first entry of its provider file and"
+              echo "copies tools and reasoning from the named curated model:"
+              echo ""
+              echo '```'
+              cat "$RUNNER_TEMP/new-family-drafts.log"
+              echo '```'
+              echo ""
+              echo "Reviewer checklist, per drafted model (the full impact"
+              echo "list is in \`docs/models-data-fetching.md\`):"
+              echo "- Price: check the provider's own pricing page; pin it"
+              echo "  with \`pinnedCost\` when models.dev differs, including"
+              echo "  cache read and write."
+              echo "- Tools: web search, image generation and code execution"
+              echo "  against the provider's docs."
+              echo "- Reasoning: levels, whether it can be turned off, the"
+              echo "  default level. A copied \`cannotDisable\` also adds the"
+              echo "  id to \`cannotDisableDefaults\` in"
+              echo "  \`tests/unit/providers/reasoning-control-state.spec.ts\`."
+              echo "- Product: starter model, project memory model, the"
+              echo "  landing FAQ in \`content/index.md\`, deprecations of"
+              echo "  older models it replaces."
+              echo "- Then test a send on the PR preview and mark the PR"
+              echo "  ready. To reject a draft, delete its entry and list the"
+              echo "  id in \`providers/data/reviewed-uncurated-models.json\`"
+              echo "  with a reason, so it is not drafted again."
+            } >> "$RUNNER_TEMP/pr-body.md"
+          fi
+
       # The working tree already has 1-2 local commits by this point (the
       # snapshot refresh, and optionally the proposed curation), so there is
       # nothing left uncommitted for this action to stage itself — it picks
@@ -392,23 +596,25 @@ jobs:
       # than included, which would silently drop the already-committed
       # providers/*.ts changes.
       - name: Open pull request
-        if: steps.fetch.outputs.fetched == 'true' && steps.validation.outputs.changed == 'true'
+        if: steps.drafts-decision.outputs.open_pr == 'true'
         id: open-pr
         uses: peter-evans/create-pull-request@v8
         with:
-          commit-message: "${{ steps.validation.outputs.proposal_kept == 'true' && 'chore(models): refresh snapshot and propose successors' || 'chore(models): refresh models.dev metadata snapshot' }}"
-          title: "${{ steps.validation.outputs.proposal_kept == 'true' && 'chore(models): refresh snapshot and propose successors' || 'chore(models): refresh models.dev metadata snapshot' }}"
+          commit-message: ${{ steps.pr-body.outputs.title }}
+          title: ${{ steps.pr-body.outputs.title }}
           body-path: ${{ runner.temp }}/pr-body.md
           branch: chore/models-metadata-drift
           labels: dependencies
           # "true" would only apply when the PR is created; the bot reuses
           # one branch, so an open refresh PR must turn draft on update too.
-          draft: ${{ steps.validation.outputs.snapshot_failed == 'true' && 'always-true' || 'false' }}
+          # A failing snapshot or a kept new-model draft makes it a draft.
+          draft: ${{ steps.drafts-decision.outputs.draft_pr == 'true' && 'always-true' || 'false' }}
 
       # draft: false does not convert an existing draft back, so a refresh
-      # PR that was a draft in a failing week becomes ready once it passes.
+      # PR that was a draft in an earlier week becomes ready once it
+      # passes and carries no new-model draft.
       - name: Mark refresh PR ready for review
-        if: steps.open-pr.outputs.pull-request-operation == 'updated' && steps.validation.outputs.snapshot_failed != 'true'
+        if: steps.open-pr.outputs.pull-request-operation == 'updated' && steps.drafts-decision.outputs.draft_pr != 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

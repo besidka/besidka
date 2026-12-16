@@ -29,6 +29,7 @@ import { fetchCatalog } from './models-dev-catalog.mjs'
 import {
   findSuccessorProposals,
   formatSuccessorProposalsReport,
+  insertAuditedCannotDisableEntry,
   insertCuratedEntry,
   insertPinnedSpecEntry,
   renderCuratedEntry,
@@ -83,6 +84,7 @@ function applyProposals(proposals) {
     }
 
     applyPinnedSpecEntry(proposal, sourcesByPath)
+    applyAuditedReasoningEntry(proposal, sourcesByPath)
   }
 
   for (const [path, source] of sourcesByPath) {
@@ -112,6 +114,38 @@ function applyPinnedSpecEntry(proposal, sourcesByPath) {
         newId: proposal.modelId,
         tools: proposal.template.tools,
       }),
+    )
+  } catch (exception) {
+    console.error(
+      `Could not insert "${proposal.modelId}" into ${specPath}: `
+      + exception.message,
+    )
+    process.exit(1)
+  }
+}
+
+function applyAuditedReasoningEntry(proposal, sourcesByPath) {
+  if (!proposal.template.reasoning?.cannotDisable) {
+    return
+  }
+
+  const specPath = fileURLToPath(
+    new URL(
+      '../tests/unit/providers/reasoning-control-state.spec.ts',
+      import.meta.url,
+    ),
+  )
+  const specSource = sourcesByPath.get(specPath)
+    ?? readFileSync(specPath, 'utf-8')
+
+  try {
+    sourcesByPath.set(
+      specPath,
+      insertAuditedCannotDisableEntry(
+        specSource,
+        proposal.templateId,
+        proposal.modelId,
+      ),
     )
   } catch (exception) {
     console.error(

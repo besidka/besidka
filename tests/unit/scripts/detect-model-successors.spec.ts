@@ -4,6 +4,7 @@ import {
   compareModelVersions,
   findSuccessorProposals,
   formatSuccessorProposalsReport,
+  insertAuditedCannotDisableEntry,
   insertCuratedEntry,
   isProposableTemplate,
   parseModelFamily,
@@ -706,6 +707,95 @@ describe('renderCuratedEntry', () => {
     expect(rendered).not.toContain('name:')
     expect(rendered).not.toContain('default')
     expect(rendered).not.toContain('forProjectMemory')
+  })
+})
+
+describe('renderCuratedEntry reasoning', () => {
+  it('copies cannotDisable and defaultLevel from the template', () => {
+    const rendered = renderCuratedEntry({
+      id: 'gpt-6.4-astra',
+      template: {
+        id: 'gpt-6.3-astra',
+        price: { tokens: 1_000_000 },
+        tools: ['web_search'],
+        reasoning: {
+          mode: 'levels',
+          levels: ['low', 'medium', 'high'],
+          cannotDisable: true,
+          defaultLevel: 'medium',
+        },
+      },
+    })
+
+    expect(rendered).toContain([
+      '      reasoning: {',
+      '        mode: \'levels\',',
+      '        levels: [\'low\', \'medium\', \'high\'],',
+      '        cannotDisable: true,',
+      '        defaultLevel: \'medium\',',
+      '      },',
+    ].join('\n'))
+  })
+
+  it('renders a toggle reasoning block without levels', () => {
+    const rendered = renderCuratedEntry({
+      id: 'kimi-k4',
+      template: {
+        id: 'kimi-k2.6',
+        price: { tokens: 1_000_000 },
+        tools: ['web_search'],
+        reasoning: { mode: 'toggle' },
+      },
+    })
+
+    expect(rendered).toContain([
+      '      reasoning: {',
+      '        mode: \'toggle\',',
+      '      },',
+    ].join('\n'))
+    expect(rendered).not.toContain('levels')
+  })
+})
+
+describe('insertAuditedCannotDisableEntry', () => {
+  const specSource = [
+    'const cannotDisableDefaults: Record<string, Level> = {',
+    '  \'grok-4.7\': \'high\',',
+    '  \'gpt-6.3-astra\': \'medium\',',
+    '}',
+    '',
+    'const other = {',
+    '  \'gpt-6.3-astra\': \'configurable\',',
+    '}',
+  ].join('\n')
+
+  it('adds the new id with the template default before the template', () => {
+    const result = insertAuditedCannotDisableEntry(
+      specSource,
+      'gpt-6.3-astra',
+      'gpt-6.3-astra-healthcare',
+    )
+
+    expect(result.split('\n').slice(0, 5)).toEqual([
+      'const cannotDisableDefaults: Record<string, Level> = {',
+      '  \'grok-4.7\': \'high\',',
+      '  \'gpt-6.3-astra-healthcare\': \'medium\',',
+      '  \'gpt-6.3-astra\': \'medium\',',
+      '}',
+    ])
+    expect(result).toContain('  \'gpt-6.3-astra\': \'configurable\',')
+  })
+
+  it('throws when the template is not audited', () => {
+    expect(() => {
+      insertAuditedCannotDisableEntry(specSource, 'gpt-5', 'gpt-5.1')
+    }).toThrow('No "gpt-5" entries in cannotDisableDefaults found.')
+  })
+
+  it('throws when the spec has no audited map', () => {
+    expect(() => {
+      insertAuditedCannotDisableEntry('const x = {}', 'gpt-5', 'gpt-5.1')
+    }).toThrow('No "const cannotDisableDefaults" block found in spec.')
   })
 })
 
