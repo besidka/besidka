@@ -1,5 +1,9 @@
 import type {
+  ModelMessage,
   PrepareStepFunction,
+  StopCondition,
+  StreamTextTransform,
+  TextStreamPart,
   ToolApprovalStatus,
   ToolSet,
   UIMessageChunk,
@@ -59,6 +63,13 @@ import type {
 } from '#shared/utils/tool-approval-policy'
 import { isSkillToolName } from '#shared/utils/skills/runtime'
 import { isToolIndexLoadToolName } from '#shared/utils/tool-index'
+import {
+  WEB_SEARCH_PRIVATE_READ_APPROVAL_SUMMARY,
+  WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE,
+  WEB_SEARCH_WITHHELD_ERROR_TEXT,
+  WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
+  WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT,
+} from '#shared/utils/web-search-permission'
 import { isChatSearchToolName } from '~~/server/utils/ai/chat-search-tools'
 import { isProjectKnowledgeToolName } from '~~/server/utils/ai/knowledge-tools'
 import { isMemoryToolName } from '~~/server/utils/ai/memory-tools'
@@ -92,6 +103,7 @@ import type {
 import {
   connectorDestructiveHint,
   hasAlwaysAskToolName,
+  resolvePrivateReadWebSearch,
   resolveToolApproval,
 } from '~~/server/utils/tool-approval/policy'
 import type {
@@ -116,10 +128,6 @@ import type { SendToolDenialKind } from '~~/server/utils/tool-approval/denial-te
 type KvNamespace = Parameters<typeof putToolApproval>[0]
 
 const TEXT_ENCODER = new TextEncoder()
-
-export const WEB_SEARCH_AFTER_PRIVATE_READ_TEXT = 'Web search is off for the '
-  + 'rest of this message because it read the user\'s private data. Answer '
-  + 'without searching.'
 
 const NATIVE_TOOL_SUMMARIES: Record<string, string> = {
   memory_write: 'Besidka wants to save a memory',
@@ -268,6 +276,12 @@ export interface SendToolApproval {
   ) => PendingToolApprovalDecision | undefined
   getGrantScope: (toolCallId: string) => ToolGrantScope | null
   listWithheldProviderTools: (tools: ToolSet | undefined) => string[]
+  /**
+   * Whether the provider's own web search must stay off for the next step:
+   * a tool call of the turn read private data and the user's
+   * `web_search_after_private_read` mode is not Always allow.
+   */
+  withholdsProviderWebSearch: () => boolean
   recordConnectorOpened: (connectorId: string) => void
   getDenials: () => Partial<Record<SendToolDenialKind, number>>
 }
@@ -312,9 +326,32 @@ function hasExecute(tool: unknown): tool is {
  * Brave, Exa, or any other tool the send classifies as a web read.
  */
 function isOwnWebSearch(entry: SendToolEntry, tool: unknown): boolean {
-  return entry.descriptor.family === 'native'
-    && entry.taint === 'web'
-    && !isProviderTool(tool)
+  return isOwnWebSearchEntry(entry) && !isProviderTool(tool)
+}
+
+/**
+ * A native tool whose result is web content: a web search Besidka runs
+ * itself once the call reaches `toolApproval`, because a provider-run
+ * search arrives `providerExecuted` and is decided before this check.
+ */
+function isOwnWebSearchEntry(entry: SendToolEntry): boolean {
+  return entry.descriptor.family === 'native' && entry.taint === 'web'
+}
+
+/**
+ * The approval card line of a web search after a private read: the query
+ * itself, so the user sees what would leave Besidka before answering.
+ */
+function summarizePrivateReadSearch(input: unknown): string {
+  const query = typeof input === 'object' && input !== null
+    ? (input as { query?: unknown }).query
+    : undefined
+
+  if (typeof query !== 'string' || !query.trim()) {
+    return WEB_SEARCH_PRIVATE_READ_APPROVAL_SUMMARY
+  }
+
+  return clampSummary(`Query: ${query.trim()}`)
 }
 
 function payloadBytes(value: unknown): number {
@@ -683,6 +720,17 @@ export function classifyNativeTool(toolName: string): NativeToolClass {
   return NATIVE_WRITE
 }
 
+/**
+ * Whether the send offers any web search, grounding or URL context, the
+ * provider's own or one Besidka runs itself, so the route loads the user's
+ * mode for a search after a private read only when it can matter.
+ */
+export function sendsWebSearch(tools: ToolSet | undefined): boolean {
+  return Object.keys(tools ?? {}).some((toolName) => {
+    return classifyNativeTool(toolName).taint === 'web'
+  })
+}
+
 export function buildNativeApprovalEntry(toolName: string): SendToolEntry {
   const nativeClass = classifyNativeTool(toolName)
 
@@ -920,6 +968,7 @@ export function createSendToolApproval(input: {
   priorChatGrantRuns?: ReadonlyMap<string, number>
   priorAlwaysGrantRuns?: ReadonlyMap<string, number>
   isMemoryWriteLocked?: () => boolean
+  webSearchPrivateReadMode?: () => ToolPermissionMode
 }): SendToolApproval {
   const { state } = input
   const chatGrantRuns = new Map(input.priorChatGrantRuns ?? [])
@@ -995,6 +1044,7 @@ export function createSendToolApproval(input: {
       && approved.inputJson === toInputJson(call.input)
   }
   const pendingDecisions = new Map<string, PendingToolApprovalDecision>()
+  const privateReadSearchCalls = new Map<string, ClearedCall>()
   const grantedCalls = new Map<string, ToolGrantScope>()
   const denials = new Map<SendToolDenialKind, number>()
 
@@ -1007,6 +1057,7 @@ export function createSendToolApproval(input: {
   let stepMessages: unknown
   let stepState: ApprovalState | null = null
   const toolReadSourcesAtStepStart = new WeakMap<object, Set<string>>()
+  const privateReadsInStep = new WeakMap<object, Set<string>>()
 
   /**
    * The state the calls of the current model step are judged against: the
@@ -1045,6 +1096,48 @@ export function createSendToolApproval(input: {
     }
 
     return state.toolReadSources
+  }
+
+  /**
+   * The private reads a web search is judged against: those of the earlier
+   * steps of the turn and those the model issued in the same step as the
+   * search, in either order (BES-630). A query written next to a read cannot
+   * hold that read's result, but the user's setting reads "Search after
+   * reading your data", so a Brave or Exa search beside a read follows the
+   * same mode instead of running unasked. A read that fails on its input
+   * without running, or that itself waits for approval, is not counted.
+   */
+  function privateReadSourcesForSearchOf(
+    messages: unknown,
+  ): ReadonlySet<string> {
+    const beforeStep = toolReadSourcesBeforeStepOf(messages)
+    const inStep = typeof messages === 'object' && messages !== null
+      ? privateReadsInStep.get(messages)
+      : undefined
+
+    if (!inStep || inStep.size === 0) {
+      return beforeStep
+    }
+
+    return new Set([...beforeStep, ...inStep])
+  }
+
+  function recordPrivateReadInStep(
+    messages: unknown,
+    entry: SendToolEntry,
+  ): void {
+    if (
+      !entry.readSource
+      || typeof messages !== 'object'
+      || messages === null
+    ) {
+      return
+    }
+
+    const reads = privateReadsInStep.get(messages) ?? new Set<string>()
+
+    reads.add(entry.readSource)
+    privateReadsInStep.set(messages, reads)
   }
 
   function recordInto(target: ApprovalState, entry: SendToolEntry): void {
@@ -1116,6 +1209,23 @@ export function createSendToolApproval(input: {
   function toolApproval(
     options: { toolCall: ToolApprovalCall, messages?: unknown },
   ): ToolApprovalStatus {
+    const status = decideToolApproval(options)
+    const entry = entries.get(options.toolCall.toolName)
+
+    if (
+      status === 'not-applicable'
+      && entry
+      && entry.failsWithoutRunning?.(options.toolCall.input) !== true
+    ) {
+      recordPrivateReadInStep(options.messages, entry)
+    }
+
+    return status
+  }
+
+  function decideToolApproval(
+    options: { toolCall: ToolApprovalCall, messages?: unknown },
+  ): ToolApprovalStatus {
     const { toolCall } = options
     const entry = entries.get(toolCall.toolName)
     const decisionState = decisionStateFor(options.messages)
@@ -1149,6 +1259,18 @@ export function createSendToolApproval(input: {
       })
 
       return 'not-applicable'
+    }
+
+    const privateReadSources = privateReadSourcesForSearchOf(
+      options.messages,
+    )
+
+    if (isOwnWebSearchEntry(entry) && privateReadSources.size > 0) {
+      return decidePrivateReadWebSearch(
+        toolCall,
+        entry,
+        privateReadSearchMode(privateReadSources),
+      )
     }
 
     const decision = resolveToolApproval({
@@ -1227,6 +1349,74 @@ export function createSendToolApproval(input: {
       decision,
       summary: summarizeCall(entry, toolCall.input),
       preview: previewCall(entry, toolCall.input),
+    })
+
+    return { type: 'user-approval', reason: decision.status.reason }
+  }
+
+  /**
+   * The mode a web search after a private read runs under: the user's
+   * `web_search_after_private_read` setting, or Blocked once a Google tool
+   * read the user's Google data, whatever the setting, because Google data
+   * goes only to the recipients the data guard allows (docs/google.md,
+   * section 5.3).
+   */
+  function privateReadSearchMode(
+    readSources: ReadonlySet<string>,
+  ): ToolPermissionMode {
+    if (readSources.has(TOOL_APPROVAL_GOOGLE_READ_SOURCE)) {
+      return 'blocked'
+    }
+
+    return input.webSearchPrivateReadMode?.()
+      ?? WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE
+  }
+
+  /**
+   * Decides a web search Besidka runs itself after a private read of an
+   * earlier step by the user's `web_search_after_private_read` mode (policy
+   * rule 17): Allow clears it, Needs approval pauses it with its query on
+   * the card, Blocked refuses it with the sentence the model already knows.
+   */
+  function decidePrivateReadWebSearch(
+    toolCall: ToolApprovalCall,
+    entry: SendToolEntry,
+    mode: ToolPermissionMode,
+  ): ToolApprovalStatus {
+    const decision = resolvePrivateReadWebSearch(mode)
+
+    if (decision.status.type === 'denied') {
+      return denied(decision.status.reason === 'blocked'
+        ? 'web-search-private-read'
+        : policyDenialKind(decision.status.reason))
+    }
+
+    if (decision.status.type === 'not-applicable') {
+      privateReadSearchCalls.set(toolCall.toolCallId, {
+        toolName: toolCall.toolName,
+        inputJson: toInputJson(toolCall.input),
+      })
+      recordRun(entry)
+
+      return 'not-applicable'
+    }
+
+    const pauseCap = exceededPauseCap(
+      pendingDecisions.size,
+      toolCall.input,
+      state,
+    )
+
+    if (pauseCap) {
+      return denied(pauseCap)
+    }
+
+    pendingDecisions.set(toolCall.toolCallId, {
+      toolName: toolCall.toolName,
+      entry,
+      decision,
+      summary: summarizePrivateReadSearch(toolCall.input),
+      preview: null,
     })
 
     return { type: 'user-approval', reason: decision.status.reason }
@@ -1367,7 +1557,7 @@ export function createSendToolApproval(input: {
       const entry = entries.get(toolName)
 
       if (entry && isOwnWebSearch(entry, tool) && hasExecute(tool)) {
-        return [toolName, guardWebSearch(tool)]
+        return [toolName, guardWebSearch(toolName, tool)]
       }
 
       if (
@@ -1475,15 +1665,20 @@ export function createSendToolApproval(input: {
 
   /**
    * Refuses a web search Besidka runs itself (Brave, Exa or any other
-   * function tool that searches the web) once a tool call of the turn read
-   * a connector or the user's Besidka data, so the query cannot carry that
-   * data out. The send also leaves such a tool out of later steps; this is
-   * the line that holds where it cannot (Anthropic routes). A search the
-   * model issued in the same step as the read is allowed: its query was
-   * written before the read's result existed. Without the step's `messages`
-   * the live read sources decide.
+   * function tool that searches the web) once a tool call of an earlier
+   * step of the turn read a connector or the user's Besidka data, so the
+   * query cannot carry that data out, unless the user's
+   * `web_search_after_private_read` mode cleared it (Allow, policy rule 17)
+   * or the user approved this very call on its card (BES-630). The approval
+   * check decides first; this is the line that holds behind it. A search
+   * the model issued in the same step as the read follows the same mode
+   * (`privateReadSourcesForSearchOf`). When the read came after the search
+   * in that step, the search was decided before the read was seen, so in
+   * Needs approval it does not run here and the model is told to search
+   * again, which brings the card in the next step. Without the step's
+   * `messages` the live read sources decide.
    */
-  function guardWebSearch(tool: {
+  function guardWebSearch(toolName: string, tool: {
     execute: (input: unknown, options?: SearchExecuteOptions) => unknown
   }): ToolSet[string] {
     const execute = tool.execute.bind(tool)
@@ -1491,7 +1686,29 @@ export function createSendToolApproval(input: {
     return {
       ...tool,
       execute: (input: unknown, options?: SearchExecuteOptions) => {
-        if (toolReadSourcesBeforeStepOf(options?.messages).size > 0) {
+        const readSources = privateReadSourcesForSearchOf(options?.messages)
+        const mode = privateReadSearchMode(readSources)
+
+        if (
+          readSources.size > 0
+          && !isPrivateReadSearchCleared(mode, {
+            toolCallId: options?.toolCallId,
+            toolName,
+            input,
+          })
+        ) {
+          if (
+            mode === 'ask'
+            && toolReadSourcesBeforeStepOf(options?.messages).size === 0
+          ) {
+            throw createError({
+              message: WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT,
+              status: 403,
+              why: 'A tool call of the same step read private data.',
+              fix: 'Search again so the user can approve the query.',
+            })
+          }
+
           throw createError({
             message: WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
             status: 403,
@@ -1503,6 +1720,29 @@ export function createSendToolApproval(input: {
         return execute(input, options)
       },
     } as unknown as ToolSet[string]
+  }
+
+  function isPrivateReadSearchCleared(
+    mode: ToolPermissionMode,
+    call: ClearedCallCheck,
+  ): boolean {
+    if (mode === 'blocked') {
+      return false
+    }
+
+    if (mode === 'allow' || matchesApprovedCall(call)) {
+      return true
+    }
+
+    if (typeof call.toolCallId !== 'string') {
+      return false
+    }
+
+    const cleared = privateReadSearchCalls.get(call.toolCallId)
+
+    return Boolean(cleared)
+      && cleared?.toolName === call.toolName
+      && cleared.inputJson === toInputJson(call.input)
   }
 
   function wouldAsk(entry: SendToolEntry): boolean {
@@ -1522,7 +1762,9 @@ export function createSendToolApproval(input: {
       return wouldAsk(entry)
     }
 
-    return entry.taint === 'web' && state.toolReadSources.size > 0
+    return entry.taint === 'web'
+      && state.toolReadSources.size > 0
+      && privateReadSearchMode(state.toolReadSources) !== 'allow'
   }
 
   function listWithheldProviderTools(tools: ToolSet | undefined): string[] {
@@ -1534,7 +1776,9 @@ export function createSendToolApproval(input: {
       }
 
       if (isOwnWebSearch(entry, tool)) {
-        return state.toolReadSources.size > 0 ? [toolName] : []
+        return state.toolReadSources.has(TOOL_APPROVAL_GOOGLE_READ_SOURCE)
+          ? [toolName]
+          : []
       }
 
       if (!isProviderTool(tool) || !shouldWithhold(entry)) {
@@ -1545,11 +1789,21 @@ export function createSendToolApproval(input: {
     })
   }
 
+  /**
+   * Whether a call of this send could wait for the user: any tool that is
+   * not a native read, or a web search Besidka runs itself next to a native
+   * read of the user's data (policy rule 17).
+   */
   function canAsk(): boolean {
-    return [...entries.values()].some((entry) => {
+    const registered = [...entries.values()]
+
+    return registered.some((entry) => {
       return entry.descriptor.family !== 'native'
         || entry.descriptor.access !== 'read'
-    })
+    }) || (
+      registered.some(isOwnWebSearchEntry)
+      && registered.some(entry => Boolean(entry.readSource))
+    )
   }
 
   return {
@@ -1579,6 +1833,10 @@ export function createSendToolApproval(input: {
     getDenials: () => Object.fromEntries(denials),
     getGrantScope: toolCallId => grantedCalls.get(toolCallId) ?? null,
     listWithheldProviderTools,
+    withholdsProviderWebSearch: () => {
+      return state.toolReadSources.size > 0
+        && privateReadSearchMode(state.toolReadSources) !== 'allow'
+    },
     recordConnectorOpened: (connectorId) => {
       recordTaint(state, 'connector')
       recordToolRead(state, connectorReadSource(connectorId))
@@ -1587,6 +1845,9 @@ export function createSendToolApproval(input: {
 }
 
 type StepPreparation = Awaited<ReturnType<PrepareStepFunction<ToolSet>>>
+type StepProviderOptions = NonNullable<
+  NonNullable<StepPreparation>['providerOptions']
+>
 
 /**
  * Keeps a provider-executed tool that is not a read (web fetch or any
@@ -1605,36 +1866,327 @@ type StepPreparation = Awaited<ReturnType<PrepareStepFunction<ToolSet>>>
  * never wait for approval; leaving the tool out is the only way to stop it.
  * The tools the base `prepareStep` already narrowed stay narrowed. With
  * `keepDeclarations` (Anthropic, whose API rejects tool history without the
- * declaration) the base result is returned unchanged.
+ * declaration) a withheld tool that this request already called stays
+ * declared, except a web search: its earlier calls and results are turned
+ * into a text note in the step's messages (`toWebSearchNotes`), so the
+ * declaration can leave the step and no tool use is left without its result
+ * (BES-630). With
+ * `requestSearchOptions` (a web search that is a request option, not a
+ * tool: OpenRouter's `web` plugin), those provider options are merged into
+ * every step in which the web search must stay off.
  */
 export function withProviderToolEgressGuard(input: {
   approval: SendToolApproval
   tools: ToolSet | undefined
   base?: PrepareStepFunction<ToolSet>
   keepDeclarations: boolean
+  requestSearchOptions?: StepProviderOptions
 }): PrepareStepFunction<ToolSet> {
   return async (options) => {
     const prepared: StepPreparation = input.base
       ? await input.base(options)
       : undefined
+    const withRequestSearchOff = (
+      step: StepPreparation,
+    ): StepPreparation => {
+      if (
+        !input.requestSearchOptions
+        || !input.approval.withholdsProviderWebSearch()
+      ) {
+        return step
+      }
 
-    if (input.keepDeclarations) {
-      return prepared
+      return {
+        ...step,
+        providerOptions: mergeProviderOptions(
+          step?.providerOptions,
+          input.requestSearchOptions,
+        ),
+      }
+    }
+    const withheld = input.approval.listWithheldProviderTools(input.tools)
+
+    if (withheld.length === 0) {
+      return withRequestSearchOff(prepared)
+    }
+
+    const stepMessages = prepared?.messages ?? options.messages
+    const calledSearches = input.keepDeclarations
+      ? withheld.filter((toolName) => {
+        return input.approval.entries.get(toolName)?.taint === 'web'
+          && messagesCallTool(stepMessages, toolName)
+      })
+      : []
+    const kept = input.keepDeclarations
+      ? withheld.filter((toolName) => {
+        return !calledSearches.includes(toolName)
+          && messagesCallTool(stepMessages, toolName)
+      })
+      : []
+    const removed = withheld.filter(toolName => !kept.includes(toolName))
+    const declared = prepared?.activeTools ?? Object.keys(input.tools ?? {})
+    const activeTools = declared.filter((toolName) => {
+      return !removed.includes(toolName)
+    })
+
+    return withRequestSearchOff({
+      ...prepared,
+      activeTools,
+      ...(calledSearches.length > 0
+        ? { messages: toWebSearchNotes(stepMessages, calledSearches) }
+        : {}),
+    })
+  }
+}
+
+/**
+ * Ends the tool loop when a step leaves no client tool call to answer while
+ * a provider-executed call of a withheld tool still waits for its result.
+ * Anthropic runs a web search that the model starts next to a client tool
+ * call only in the request that answers that client call (the AI SDK's
+ * deferred results), and the AI SDK keeps the loop going until the result
+ * arrives. Once the guard withholds the search, it never arrives, so the
+ * next step would send the reply back as an assistant prefill: a 400 on
+ * models without prefill, and a loop up to the step limit on the others
+ * (BES-630).
+ */
+export function stopsOnWithheldProviderCall(input: {
+  approval: SendToolApproval
+  tools: ToolSet | undefined
+}): StopCondition<ToolSet> {
+  return ({ steps }) => {
+    const lastStep = steps.at(-1)
+
+    if (!lastStep) {
+      return false
+    }
+
+    const hasClientCall = lastStep.content.some((part) => {
+      return part.type === 'tool-call' && part.providerExecuted !== true
+    })
+
+    if (hasClientCall) {
+      return false
     }
 
     const withheld = input.approval.listWithheldProviderTools(input.tools)
 
     if (withheld.length === 0) {
-      return prepared
+      return false
     }
 
-    const declared = prepared?.activeTools ?? Object.keys(input.tools ?? {})
-    const activeTools = declared.filter((toolName) => {
-      return !withheld.includes(toolName)
+    const answered = new Set<string>()
+
+    for (const step of steps) {
+      for (const part of step.content) {
+        if (part.type === 'tool-result' || part.type === 'tool-error') {
+          answered.add(part.toolCallId)
+        }
+      }
+    }
+
+    return steps.some((step) => {
+      return step.content.some((part) => {
+        return part.type === 'tool-call'
+          && part.providerExecuted === true
+          && withheld.includes(part.toolName)
+          && !answered.has(part.toolCallId)
+      })
+    })
+  }
+}
+
+export const WITHHELD_PROVIDER_CALL_ERROR = WEB_SEARCH_WITHHELD_ERROR_TEXT
+
+/**
+ * Closes, when the reply ends, each provider-executed call of a withheld
+ * tool that never got its result (see `stopsOnWithheldProviderCall`), as a
+ * tool error. Without it the stored part stays `input-available` and the
+ * step shows "Searched the web" for a search that did not run (BES-630).
+ */
+export function failWithheldProviderCalls(input: {
+  approval: SendToolApproval
+  tools: ToolSet | undefined
+}): StreamTextTransform<ToolSet> {
+  return () => {
+    const pending = new Map<string, {
+      toolName: string
+      input: unknown
+    }>()
+
+    return new TransformStream<
+      TextStreamPart<ToolSet>,
+      TextStreamPart<ToolSet>
+    >({
+      transform(chunk, controller) {
+        if (chunk.type === 'tool-call' && chunk.providerExecuted === true) {
+          pending.set(chunk.toolCallId, {
+            toolName: chunk.toolName,
+            input: chunk.input,
+          })
+        }
+
+        if (chunk.type === 'tool-result' || chunk.type === 'tool-error') {
+          pending.delete(chunk.toolCallId)
+        }
+
+        if (chunk.type === 'finish' && pending.size > 0) {
+          const withheld = input.approval.listWithheldProviderTools(
+            input.tools,
+          )
+
+          for (const [toolCallId, call] of pending) {
+            if (!withheld.includes(call.toolName)) {
+              continue
+            }
+
+            controller.enqueue({
+              type: 'tool-error',
+              toolCallId,
+              toolName: call.toolName,
+              input: call.input,
+              error: WITHHELD_PROVIDER_CALL_ERROR,
+              providerExecuted: true,
+              dynamic: true,
+            })
+          }
+        }
+
+        controller.enqueue(chunk)
+      },
+    })
+  }
+}
+
+const WEB_SEARCH_NOTE_MAX_RESULTS = 10
+
+/**
+ * Replaces the provider-executed calls of the given web search tools, and
+ * their results, with a text note that keeps the query and the result
+ * titles and links, or says that a call still waiting for its deferred
+ * result did not run. Used when the search must leave a step on a route
+ * whose API rejects a tool use without its declaration (Anthropic).
+ */
+export function toWebSearchNotes(
+  messages: ModelMessage[],
+  toolNames: string[],
+): ModelMessage[] {
+  const results = new Map<string, unknown>()
+
+  for (const message of messages) {
+    if (!Array.isArray(message.content)) {
+      continue
+    }
+
+    for (const part of message.content) {
+      if (
+        part.type === 'tool-result'
+        && toolNames.includes(part.toolName)
+      ) {
+        results.set(part.toolCallId, part.output)
+      }
+    }
+  }
+
+  return messages.flatMap((message): ModelMessage[] => {
+    if (!Array.isArray(message.content)) {
+      return [message]
+    }
+
+    const content = message.content.flatMap((part) => {
+      if (part.type === 'tool-result' && toolNames.includes(part.toolName)) {
+        return []
+      }
+
+      if (part.type === 'tool-call' && toolNames.includes(part.toolName)) {
+        return [{
+          type: 'text' as const,
+          text: describeWebSearch(
+            part.input,
+            results.has(part.toolCallId),
+            results.get(part.toolCallId),
+          ),
+        }]
+      }
+
+      return [part]
     })
 
-    return { ...prepared, activeTools }
+    if (content.length === 0) {
+      return []
+    }
+
+    return [{ ...message, content } as ModelMessage]
+  })
+}
+
+function describeWebSearch(
+  input: unknown,
+  hasRun: boolean,
+  output: unknown,
+): string {
+  const query = isRecord(input) && typeof input.query === 'string'
+    ? input.query
+    : null
+  const value = isRecord(output) && 'value' in output ? output.value : output
+  const lines = Array.isArray(value)
+    ? value.slice(0, WEB_SEARCH_NOTE_MAX_RESULTS).flatMap((result) => {
+      if (!isRecord(result) || typeof result.url !== 'string') {
+        return []
+      }
+
+      const title = typeof result.title === 'string' ? result.title : ''
+
+      return [`- ${title ? `${title}: ` : ''}${result.url}`]
+    })
+    : []
+  const heading = query
+    ? `[Earlier web search: "${query}".`
+    : '[Earlier web search.'
+
+  if (!hasRun) {
+    return `${heading} It did not run, and web search is off for the `
+      + 'rest of this reply.]'
   }
+
+  return lines.length > 0
+    ? `${heading} Results:\n${lines.join('\n')}]`
+    : `${heading} No results kept.]`
+}
+
+function mergeProviderOptions(
+  base: StepProviderOptions | undefined,
+  extra: StepProviderOptions,
+): StepProviderOptions {
+  const merged: StepProviderOptions = { ...base }
+
+  for (const [provider, options] of Object.entries(extra)) {
+    merged[provider] = { ...merged[provider], ...options }
+  }
+
+  return merged
+}
+
+/**
+ * Whether a message of the request already holds a call of the tool, the
+ * case in which the Anthropic API needs its declaration.
+ */
+function messagesCallTool(messages: unknown, toolName: string): boolean {
+  if (!Array.isArray(messages)) {
+    return false
+  }
+
+  return messages.some((message) => {
+    if (!isRecord(message) || !Array.isArray(message.content)) {
+      return false
+    }
+
+    return message.content.some((part: unknown) => {
+      return isRecord(part)
+        && (part.type === 'tool-call' || part.type === 'tool-result')
+        && part.toolName === toolName
+    })
+  })
 }
 
 /**

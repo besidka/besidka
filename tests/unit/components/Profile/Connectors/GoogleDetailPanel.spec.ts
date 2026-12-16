@@ -428,8 +428,8 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         setStatus()
 
         const wrapper = await mountPanel('google-drive')
-        const reason = 'Always allow — Needs approval: this connection goes '
-          + 'through Google\'s app review.'
+        const reason = 'Always allow is not available: this connection goes '
+          + 'through Google\'s app review'
 
         expect(hintOf(wrapper, 'google__drive_list_picked', 'allow'))
           .toBe(reason)
@@ -453,7 +453,7 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
           expect(option(wrapper, name, 'allow').attributes('aria-disabled'))
             .toBe('false')
           expect(hintOf(wrapper, name, 'allow'))
-            .toBe('Always allow — runs without asking')
+            .toBe('Always allow: runs without asking')
         }
       })
 
@@ -508,8 +508,8 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
       expect(option(wrapper, 'google__drive_save_file', 'allow')
         .attributes('aria-disabled')).toBe('true')
       expect(hintOf(wrapper, 'google__drive_save_file', 'allow')).toBe(
-        'Always allow — Needs approval: Always allow needs Change files '
-        + 'access on your own Google client.',
+        'Always allow is not available: it needs Change files access on '
+        + 'your own Google client',
       )
     })
 
@@ -1240,9 +1240,9 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         'google__gmail_create_draft'].map((name) => {
         return hintOf(wrapper, name, 'allow')
       })).toEqual([
-        'Always allow — runs without asking',
-        'Always allow — runs without asking',
-        'Always allow — runs without asking',
+        'Always allow: runs without asking',
+        'Always allow: runs without asking',
+        'Always allow: runs without asking',
       ])
     })
 

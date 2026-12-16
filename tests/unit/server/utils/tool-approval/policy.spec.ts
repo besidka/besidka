@@ -3,6 +3,7 @@ import {
   clampRemember,
   connectorDestructiveHint,
   isRememberAllowed,
+  resolvePrivateReadWebSearch,
   resolveReplayApproval,
   resolveToolApproval,
 } from '~~/server/utils/tool-approval/policy'
@@ -1833,5 +1834,32 @@ describe('resolveReplayApproval identity and fail closed', () => {
       descriptor: nativeTool({ toolName: '' }),
       permissionMode: 'blocked',
     }).denialReason).toBe('invalid-input')
+  })
+})
+
+describe('rule 17, a Besidka-run web search after a private read', () => {
+  it('runs with Always allow, asks with Needs approval, refuses Blocked',
+    () => {
+      expect(resolvePrivateReadWebSearch('allow')).toEqual({
+        status: { type: 'not-applicable' },
+        reason: null,
+        rememberOptions: [],
+        rule: 17,
+      })
+      expect(resolvePrivateReadWebSearch('ask')).toEqual({
+        status: { type: 'user-approval', reason: 'default' },
+        reason: 'default',
+        rememberOptions: ['once', 'always'],
+        rule: 17,
+      })
+      expect(resolvePrivateReadWebSearch('blocked').status).toEqual({
+        type: 'denied',
+        reason: 'blocked',
+      })
+    })
+
+  it('fails closed on an unknown mode', () => {
+    expect(resolvePrivateReadWebSearch('sometimes' as never).status)
+      .toEqual({ type: 'denied', reason: 'invalid-input' })
   })
 })

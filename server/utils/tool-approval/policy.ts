@@ -145,7 +145,7 @@ export interface ToolApprovalGrant {
 
 export type ToolApprovalRule
   = | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
-    | 16
+    | 16 | 17
 
 export type ToolApprovalOutcome
   = | { type: 'not-applicable' }
@@ -225,6 +225,11 @@ const NATIVE_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once']
 const MEMORY_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once', 'always']
 
 const RUN_CODE_REQUEST_REMEMBER_OPTIONS: ToolApprovalRemember[] = [
+  'once',
+  'always',
+]
+
+const PRIVATE_READ_WEB_SEARCH_REMEMBER_OPTIONS: ToolApprovalRemember[] = [
   'once',
   'always',
 ]
@@ -749,6 +754,36 @@ export function resolveToolApproval(
   }
 
   return ask(9, 'default')
+}
+
+/**
+ * 17. A web search Besidka runs itself (Brave, Exa or any other function
+ *    tool that searches the web) after a tool call of an earlier step of the
+ *    message read the user's private data (memory, project knowledge, past
+ *    chats, a connector or other Besidka data). Its query could carry that
+ *    data to the search provider, so the user's
+ *    `web_search_after_private_read` mode decides it (BES-630): Allow runs
+ *    it (the owner rule of 2026-11-20, the user's grant wins over taint),
+ *    Needs approval asks with the query on the card and offers `once` and
+ *    `always`, Blocked refuses it. A search with no such read before it, or
+ *    decided in the same step as the read, never reaches this rule.
+ */
+export function resolvePrivateReadWebSearch(
+  permissionMode: ToolPermissionMode,
+): ToolApprovalDecision {
+  if (!isOneOf(TOOL_PERMISSION_MODES, permissionMode)) {
+    return denied(17, 'invalid-input')
+  }
+
+  if (permissionMode === 'allow') {
+    return allowed(17)
+  }
+
+  if (permissionMode === 'blocked') {
+    return denied(17, 'blocked')
+  }
+
+  return ask(17, 'default', PRIVATE_READ_WEB_SEARCH_REMEMBER_OPTIONS)
 }
 
 export function isRememberAllowed(

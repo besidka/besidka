@@ -7,6 +7,7 @@ import {
   getGoogleCalendarToolStepTitle,
   isGoogleCalendarToolName,
 } from '#shared/utils/google-calendar-tools'
+import { withheldWebSearchPartText } from '#shared/utils/web-search-permission'
 import { getGoogleDriveToolStepTitle } from '#shared/utils/google-drive-tools'
 import {
   getGoogleGmailToolStepTitle,
@@ -145,6 +146,7 @@ interface ToolLikeUIPart {
   state?: string
   toolName?: string
   preliminary?: boolean
+  errorText?: string
 }
 
 export function truncateReasoningTitle(rawTitle: string): string {
@@ -317,6 +319,23 @@ export function isFailedToolPart(
   const toolPart = part as ToolLikeUIPart
 
   return FAILED_TOOL_STATES.has(toolPart.state ?? '')
+}
+
+/**
+ * The reason a web search step failed when the server refused it after or
+ * beside a read of the user's data, or closed a provider search the guard
+ * withheld (BES-630); `null` for any other failure.
+ */
+export function withheldWebSearchReason(
+  part: UIMessage['parts'][number],
+): string | null {
+  if (!isThinkingToolPart(part)) {
+    return null
+  }
+
+  return withheldWebSearchPartText(part as ToolLikeUIPart & {
+    approval?: unknown
+  })
 }
 
 export function hasPendingToolPart(

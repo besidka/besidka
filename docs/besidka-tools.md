@@ -204,6 +204,14 @@ can find them from one place. It adds no new storage and no new enforcement.
     `PUT /api/v1/code-execution/run-code-permission`
     (`app/composables/run-code-permission.ts`, shared with the Labs card).
     Shown while `code-execution` and `tool-approvals` are active.
+  - Web search (BES-630): one row, `web_search_after_private_read`, with
+    all three modes, stored in `besidka_tool_permissions` through
+    `GET` and `PUT /api/v1/web-search/private-read-permission`
+    (`app/composables/web-search-permission.ts`). Shown while
+    `tool-approvals` is active. See "Web search after a private read" below.
+  - A Memory load error replaces the panel body (Retry). A Run code or Web
+    search load error shows inside that group only, with its own Retry
+    (the `error` field of a `ToolPermissionGroup`, `retryGroup` event).
 - **More tools**: link cards to the Besidka tools panel (pushed onto the same
   side panel, with the `besidka-tools` flag) and the Connectors page (with the
   `connectors` flag), where Google and connector tools keep their own
@@ -214,6 +222,123 @@ can find them from one place. It adds no new storage and no new enforcement.
   the memory tool permissions on `/profile/memory`. No profile tab.
 - **Deferred**: a Documents and artifacts group and memory read Off/On need
   new enforcement first.
+
+### Web search after a private read (BES-630)
+
+Before BES-630 a web search after a private read in the same message was
+always refused (Brave and Exa) or withheld (the provider's own search), and
+no setting could change it. Users with every tool on Always allow still got
+"Web search is off for the rest of this message", for example after the
+model read memory or project knowledge and then wanted one more search.
+The owner chose a setting (2026-12-15):
+
+- **Row**: `web_search_after_private_read` in `besidka_tool_permissions`, no
+  migration. No row means Needs approval
+  (`WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE` in
+  `shared/utils/web-search-permission.ts`); an unknown stored value reads as
+  Blocked. Loaded by the chat route only when tool approvals are active and
+  the send offers a web search tool (`sendsWebSearch`) or the OpenRouter web
+  plugin.
+- **Policy**: rule 17, `resolvePrivateReadWebSearch` in
+  `server/utils/tool-approval/policy.ts`. It applies only to a web search
+  (a native tool with `web` taint: Brave, Exa) decided in a model step after
+  a step whose tool read private data (`toolReadSourcesBeforeStepOf`), or in
+  the same step as such a read, in either order
+  (`privateReadSourcesForSearchOf`, 2026-12-16). A search with no read
+  before or beside it never asks. Same-step calls count because models such
+  as Claude Haiku call `memory_list` and Exa together in one step, and the
+  owner tested the setting that way: he expects "Search after reading your
+  data" to cover it. (Anthropic's own search started beside a read is
+  withheld too, see below; OpenAI runs its own search inside the response,
+  before Besidka sees the read, so that one is not.) A read that fails on its
+  input without running, or a connector read that itself waits for
+  approval, does not count: no data was read, and a search beside it cannot
+  hold that read's result. A search decided before a read of the same step
+  was already cleared
+  when the read arrived, so its `execute` refuses it: in Needs approval with
+  `WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT` ("call the web search again on its
+  own"), so the model searches again in the next step and gets the card; in
+  Blocked with the Blocked text. Either refusal is a failed search step
+  that opens to a short reason for the user, not the model-facing text
+  (`withheldWebSearchPartText` in `shared/utils/web-search-permission.ts`,
+  used by `getSearchStepData` for Brave and Exa and by the generic step
+  body for a withheld provider search). Blocked mode stores the search as
+  `output-denied` with the reason on `approval.reason`
+  (`WEB_SEARCH_BLOCKED_AFTER_READ_TEXT`, which names the setting so the
+  model does not say web search is off in general); the step reads it from
+  there. The search card shows the same Always allow warning as the
+  settings panel.
+- **Cost of an approved search**: a search the user allowed on the card runs
+  before the continuation's first step, so its result is not in `steps`.
+  `wrapApprovedExecutions` hands each approved result to the route
+  (`onResult`), and `resolveUnbundledSearchUsage` counts them with the steps,
+  so the message still records the Brave or Exa unit and cost.
+- **Needs approval**: the Brave or Exa call pauses with a card titled
+  "Search the web" whose summary is the exact query ("Query: ...").
+  Allow once runs it; Always allow runs it and stores Always allow
+  (`applyRememberGrants` through `isPrivateReadWebSearchDecision`). The
+  provider's own web search cannot pause, so it is withheld after a
+  private read unless the mode is Always allow (see "Provider search" below).
+- **Always allow**: Brave, Exa and the provider's own search run after any
+  private read. The panel shows a warning that the model may put what it
+  read into a query without asking.
+- **Blocked**: the search refuses with the `web-search-private-read` denial
+  text and the provider's own search is withheld. Brave and Exa stay in the
+  step's `activeTools` (`listWithheldProviderTools` returns nothing for them
+  unless a Google read happened), so a model that ignores `activeTools`
+  (DeepSeek) gets the refusal text instead of the SDK's "unavailable tool"
+  error, and every model gets the same answer.
+- **Provider search**: `withholdsProviderWebSearch()` is true after a
+  private read in Needs approval and Blocked. Then
+  `withProviderToolEgressGuard` (`server/utils/tool-approval/send.ts`) takes
+  the provider's search out of every later step of the request and of its
+  continuations, on every route:
+  - OpenAI, Google, xAI and the other direct routes: the tool leaves
+    `activeTools`, as before.
+  - Anthropic: the API rejects a tool use in the history when the tool is
+    not declared, and a search use without its result. So when this request
+    already ran the provider's search, `toWebSearchNotes` turns each of its
+    calls and results in the step's messages into a text note
+    (`[Earlier web search: "<query>". Results: ...]`, titles and links of up
+    to 10 results, no encrypted content), and the declaration leaves the
+    step like on the other routes. The model keeps what it found and can
+    still call every other tool. Earlier messages of the chat reach the model
+    as text only (the history sanitizer), so only calls of this request need
+    the note. (Re-check 1 of PR 1400 saw an Anthropic 400 "web_search tool
+    use ... without a corresponding web_search_tool_result" when the
+    declaration was kept with `toolChoice: 'none'`; that approach was
+    dropped.)
+  - Anthropic, a search started next to a read: when the model starts the
+    provider's search in the same step as a client tool call (for example
+    `memory_read`), Anthropic runs the search only in the request that
+    answers the client call, and the AI SDK keeps the loop going until that
+    deferred result arrives. Once the guard withholds the search, the result
+    never comes: the note says the search did not run, and the stop
+    condition `stopsOnWithheldProviderCall` ends the loop after the next step
+    that has no client tool call. Without it the next step resent the reply
+    as an assistant prefill, which Claude Haiku 5.5 rejects with a 400 ("does
+    not support assistant message prefill") and Claude Haiku 4.5 answered
+    again and again up to the step limit (seen live on the PR 1400 preview,
+    38 steps). When the reply ends, `failWithheldProviderCalls` (a stream
+    transform) closes such a call as a tool error ("This web search did not
+    run: ..."), so the step reads "Search failed" and opens to that reason
+    instead of "Searched the web". The query of such a search was written
+    before the read, so
+    letting it finish would leak nothing, but the declaration it needs would
+    also let the model search again with the read data.
+  - OpenRouter: the web plugin (`plugins: [{ id: 'web' }]` in
+    `server/utils/gateways/openrouter.ts`) is a request setting, not a tool,
+    so the guard merges `providerOptions.openrouter.plugins: []` into the
+    step, which turns the plugin off for that call.
+- **What counts as a read**: the same `toolReadSources` as the egress guard
+  (connector results, `search_chats`, `read_chat`, the memory and project
+  knowledge reads). Loading a connector through the tool index
+  (`recordConnectorOpened`) also counts, so a card can appear before any
+  connector data was read. This is deliberate: it errs on the side of asking.
+- **Google data**: after a Google read source the search is Blocked
+  whatever the setting (`docs/google.md`, data guard).
+- The memory write lock is unrelated: it is lifted by `memory_write` Always
+  allow (rule 12).
 
 ### Memory write lock and the approval policy
 
@@ -340,17 +465,23 @@ any other taint kind or a connector read. A later connector call, read or
 write, asks (`untrusted-output`), since its arguments would carry the data
 to the connector's server; a read offers every answer. The provider's web
 search, grounding and URL context are withheld from later steps (the L5
-egress guard; it is not applied on Anthropic routes, as for connectors). The
+egress guard; on Anthropic and OpenRouter routes it works as described in
+"Web search after a private read", "Provider search"). The
 web searches Besidka runs itself (Brave, Exa, any function tool the send
-classifies as a web read) are withheld the same way, and their `execute`
-refuses with "Web search is off for the rest of this message because it read
-the user's private data." on every route, Anthropic included, once a tool
-call of the turn read a connector or Besidka data. Only a read in an earlier
-model step counts: a search decided in the same step as the read (the model
-wrote its query before the read's result existed) is not refused, since 2026-11-29
-(BES-517). The guard compares the `toolReadSources` of the step's start, kept
-per `messages` array of that step, and falls back to the live set when
-`execute` gets no `messages`. A tool error the search throws keeps its own
+classifies as a web read) follow the user's "Search after reading your data"
+setting (BES-630, see "Web search after a private read"): Needs approval by
+default, so they ask with the query; Blocked refuses with "Web search is off
+for the rest of this message because it read the user's private data." on
+every route, Anthropic included, once a tool call of the turn read a
+connector or Besidka data. The provider's own search is withheld unless the
+setting is Always allow. A read in an earlier model step counts, and since
+2026-12-16 so does a read in the same step as the search, in either order
+(BES-630, see "Web search after a private read"); from 2026-11-29 (BES-517)
+until then a search in the same step as the read was not refused. The guard
+compares the `toolReadSources` of the step's start, kept per `messages`
+array of that step, plus the private reads cleared in that step
+(`privateReadsInStep`), and falls back to the live set when `execute` gets
+no `messages`. A tool error the search throws keeps its own
 message in the chat (`normalizeToolExecutionError`) and is not logged as a
 stream error, so a rejected Brave or Exa key no longer reads as a rejected
 provider credential. A send whose chat already

@@ -6,7 +6,7 @@ import {
 } from '~~/server/utils/search/search-error'
 import {
   WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
-} from '~~/server/utils/tool-approval/send'
+} from '#shared/utils/web-search-permission'
 import {
   InvalidToolInputError,
   NoSuchToolError,

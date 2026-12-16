@@ -490,7 +490,7 @@ const reasoningSteps = computed<ReasoningStep[]>((previousSteps) => {
       id: `tool-${toolCallId || partIndex}`,
       title: toolSource.label,
       icon: toolSource.icon,
-      body: '',
+      body: isFailed ? withheldWebSearchReason(part) ?? '' : '',
       kind: 'tool',
       pending: isPending,
       failed: isFailed,

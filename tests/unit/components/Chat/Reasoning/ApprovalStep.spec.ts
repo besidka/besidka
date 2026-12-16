@@ -10,6 +10,7 @@ import { TOOL_APPROVAL_CONTROLLER_KEY } from '~/composables/tool-approvals'
 import { getApprovalReasonText } from '~/utils/tool-approval-step'
 import { useSidePanel } from '~/composables/side-panel'
 import { MEMORY_TOOL_ALWAYS_ALLOW_WARNING } from '#shared/utils/memory-tool-permissions'
+import { WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING } from '#shared/utils/web-search-permission'
 import ApprovalStep from '../../../../../app/components/Chat/Reasoning/ApprovalStep.vue'
 
 function createModel(
@@ -309,6 +310,36 @@ describe('Chat/Reasoning/ApprovalStep', () => {
 
       expect(forget.wrapper.find(warningTestId).exists()).toBe(false)
       expect(forget.wrapper.find(testId('allow-always')).exists()).toBe(false)
+    })
+
+  it('shows the web search Always allow warning on a search card',
+    async () => {
+      const warningTestId = '[data-testid="reasoning-approval-step-'
+        + 'always-allow-warning"]'
+      const { wrapper } = await mountStep({
+        model: createModel({
+          toolName: 'web_search_exa',
+          connectorSlug: null,
+          tool: 'web_search_exa',
+          reason: 'default',
+          rememberOptions: ['once', 'always'],
+        }),
+      })
+
+      expect(wrapper.get(warningTestId).text())
+        .toBe(WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING)
+
+      const onceOnly = await mountStep({
+        model: createModel({
+          toolName: 'web_search_brave',
+          connectorSlug: null,
+          tool: 'web_search_brave',
+          reason: 'default',
+          rememberOptions: ['once'],
+        }),
+      })
+
+      expect(onceOnly.wrapper.find(warningTestId).exists()).toBe(false)
     })
 
   it('sends a denial', async () => {

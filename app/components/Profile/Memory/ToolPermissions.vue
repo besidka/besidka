@@ -26,7 +26,7 @@
         <span>{{ errorMessage }}</span>
         <button
           type="button"
-          class="btn btn-sm"
+          class="btn btn-sm hitslop"
           data-testid="memory-tool-permissions-retry"
           @click="refresh()"
         >
@@ -94,7 +94,7 @@
         </p>
         <button
           type="button"
-          class="btn btn-sm btn-soft mt-2 w-fit"
+          class="btn btn-sm btn-soft hitslop mt-2 w-fit"
           data-testid="memory-tool-permissions-open-all"
           @click="openChatToolPermissions"
         >

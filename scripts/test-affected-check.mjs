@@ -3062,6 +3062,23 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Chat/Reasoning/ApprovalStep.spec.ts',
   ]
 
+  const webSearchPermissionTests = [
+    'tests/integration/api/web-search-private-read-permission.spec.ts',
+    'tests/integration/api/chats-chat-search-tools.spec.ts',
+    'tests/integration/api/chats-memory.spec.ts',
+    'tests/integration/api/chats-tool-approval-request.spec.ts',
+    'tests/integration/api/chats-google-tools-withheld.spec.ts',
+    'tests/unit/server/utils/tool-approval/policy.spec.ts',
+    'tests/unit/server/utils/tool-approval/send.spec.ts',
+    'tests/unit/server/utils/tool-approval/continuation.spec.ts',
+    'tests/unit/server/utils/besidka-tools/chat-adapter.spec.ts',
+    'tests/unit/utils/chats/errors.spec.ts',
+    'tests/unit/utils/tool-approval-step.spec.ts',
+    'tests/unit/components/Profile/ChatTools/Permissions.spec.ts',
+    'tests/unit/components/Chat/Reasoning/ApprovalStep.spec.ts',
+    'tests/integration/api/chats-tool-approval-continuation.spec.ts',
+  ]
+
   const codeExecutionServerTests = [
     'tests/unit/utils/code-execution/chat-input-files.spec.ts',
     'tests/unit/utils/code-execution/compact.spec.ts',
@@ -4472,6 +4489,11 @@ export function getAffectedTests(changedFiles) {
       tests: runCodeRequestTests,
     },
     {
+      pattern:
+        /^(shared\/utils\/web-search-permission\.ts|server\/utils\/search\/private-read-permission(-route)?\.ts|server\/api\/v1\/web-search\/.*\.ts|server\/utils\/tool-approval\/(policy|send|continuation|denial-texts)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/composables\/web-search-permission\.ts|app\/utils\/(tool-approval-step|chat-tool-permissions)\.ts|app\/components\/Profile\/ChatTools\/.*\.vue)$/,
+      tests: webSearchPermissionTests,
+    },
+    {
       pattern: /^server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts$/,
       tests: [
         'tests/integration/api/chats-code-execution.spec.ts',
@@ -5059,7 +5081,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/Profile\/ChatTools\/.*\.vue|app\/composables\/(run-code-permission|chat-tool-permissions-panel)\.ts|app\/utils\/chat-tool-permissions\.ts)$/,
+        /^(app\/components\/Profile\/ChatTools\/.*\.vue|app\/composables\/(run-code-permission|web-search-permission|chat-tool-permissions-panel)\.ts|app\/utils\/chat-tool-permissions\.ts)$/,
       tests: [
         'tests/unit/components/Profile/ChatTools/Permissions.spec.ts',
         'tests/unit/components/Profile/CodeExecution/RunCodePermission.spec.ts',

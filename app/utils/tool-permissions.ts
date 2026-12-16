@@ -8,6 +8,7 @@ export interface ToolPermissionItem {
   mode: ToolPermissionMode
   modes: readonly ToolPermissionMode[]
   unavailableHint?: string
+  modeHints?: Partial<Record<ToolPermissionMode, string>>
 }
 
 export interface ToolPermissionGroup {
@@ -15,6 +16,7 @@ export interface ToolPermissionGroup {
   label: string
   description?: string
   warning?: string
+  error?: string
   tools: ToolPermissionItem[]
 }
 
@@ -30,9 +32,9 @@ export const TOOL_PERMISSION_MODE_LABELS: Record<ToolPermissionMode, string> = {
 }
 
 export const TOOL_PERMISSION_MODE_HINTS: Record<ToolPermissionMode, string> = {
-  allow: 'Always allow — runs without asking',
-  ask: 'Needs approval — asks before each use',
-  blocked: 'Blocked — never offered to the model',
+  allow: 'Always allow: runs without asking',
+  ask: 'Needs approval: asks before each use',
+  blocked: 'Blocked: never offered to the model',
 }
 
 export const TOOL_PERMISSION_MODE_ICONS: Record<ToolPermissionMode, string> = {

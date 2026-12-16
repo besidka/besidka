@@ -2,7 +2,7 @@
   <div
     role="radiogroup"
     :aria-label="`Permission for ${label}`"
-    class="flex shrink-0 items-center gap-0.5 rounded-field bg-base-200 p-0.5"
+    class="flex shrink-0 items-center gap-3 self-start rounded-field bg-base-200 p-0.5"
     data-testid="tool-permission-control"
   >
     <div
@@ -15,7 +15,7 @@
         ref="buttons"
         type="button"
         role="radio"
-        class="btn btn-circle btn-sm"
+        class="btn btn-circle btn-sm hitslop"
         :class="[
           option.isChecked
             ? MODE_CHECKED_CLASS[option.mode]
@@ -102,7 +102,7 @@ const options = computed<ModeOption[]>(() => {
       label,
       hint: isAvailable || !props.unavailableHint
         ? props.modeHints[mode] ?? TOOL_PERMISSION_MODE_HINTS[mode]
-        : `${label} — ${props.unavailableHint}`,
+        : `${label} is not available: ${props.unavailableHint}`,
       isChecked: mode === props.mode,
       isAvailable,
     }

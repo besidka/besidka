@@ -975,6 +975,58 @@ async function applyRunCodeRequestRememberGrant(input: {
   }
 }
 
+/**
+ * "Always allow" on the card of a web search that waited after a private
+ * read stores Always allow for such searches (BES-630), so later searches
+ * run without a card. Only that rule makes a web search Besidka runs itself
+ * ask, so the remember choice can mean nothing else. A failure is logged;
+ * the answer itself still counts.
+ */
+async function applyWebSearchPrivateReadRememberGrant(input: {
+  db: DbClient
+  userId: number
+  logger: LoggerLike
+}): Promise<void> {
+  try {
+    const { setWebSearchPrivateReadMode } = await import(
+      '~~/server/utils/search/private-read-permission'
+    )
+
+    await setWebSearchPrivateReadMode(input.userId, 'allow', input.db)
+    input.logger.set({
+      attributes: {
+        webSearchPermission: {
+          action: 'permission-set',
+          mode: 'allow',
+          source: 'card',
+        },
+      },
+    })
+  } catch (exception) {
+    input.logger.set({
+      attributes: {
+        toolApproval: {
+          grant: 'failed',
+          error: exceptionMessage(exception),
+        },
+      },
+    })
+  }
+}
+
+/**
+ * Whether an answered call is a web search Besidka runs itself, the only
+ * native read that can wait for approval (policy rule 17).
+ */
+export function isPrivateReadWebSearchDecision(
+  decision: Pick<ContinuationDecision, 'toolName'>,
+  entry: SendToolEntry | undefined,
+): boolean {
+  return entry?.descriptor.family === 'native'
+    && entry.taint === 'web'
+    && decision.toolName === entry.descriptor.toolName
+}
+
 async function applyMemoryRememberGrant(input: {
   db: DbClient
   userId: number
@@ -1050,6 +1102,20 @@ export async function applyRememberGrants(input: {
         db: input.db,
         userId: input.userId,
         decision,
+        logger: input.logger,
+      })
+
+      continue
+    }
+
+    if (
+      decision.approved
+      && decision.remember === 'always'
+      && isPrivateReadWebSearchDecision(decision, entry)
+    ) {
+      await applyWebSearchPrivateReadRememberGrant({
+        db: input.db,
+        userId: input.userId,
         logger: input.logger,
       })
 
@@ -1325,6 +1391,19 @@ export function startClaimHeartbeats(input: {
  * `approvalId` in its `execute` options, so a write can derive an idempotent
  * request id from the approval and not from the provider's tool call id.
  */
+/**
+ * The result of a call the user approved, run by the AI SDK before the
+ * continuation's first step. Such a result never appears in `steps`, so
+ * the route hands these to the accounting that reads `tool-result` parts
+ * (Brave and Exa search units and cost, BES-630).
+ */
+export type ApprovedToolResult = {
+  type: 'tool-result'
+  toolCallId: string
+  toolName: string
+  output: unknown
+}
+
 export function wrapApprovedExecutions(input: {
   tools: ToolSet | undefined
   decisions: readonly ContinuationDecision[]
@@ -1332,6 +1411,7 @@ export function wrapApprovedExecutions(input: {
   owner: ToolApprovalClaimOwner
   heartbeats: ClaimHeartbeats
   onSettled: (toolCallId: string) => void
+  onResult?: (result: ApprovedToolResult) => void
   logger: LoggerLike
 }): ToolSet | undefined {
   const approvedByCallId = new Map(input.decisions
@@ -1387,6 +1467,12 @@ export function wrapApprovedExecutions(input: {
     }
 
     await settle(decision, false)
+    input.onResult?.({
+      type: 'tool-result',
+      toolCallId: decision.toolCallId,
+      toolName: decision.toolName,
+      output,
+    })
 
     return output
   }

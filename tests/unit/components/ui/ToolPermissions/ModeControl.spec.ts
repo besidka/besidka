@@ -33,9 +33,9 @@ describe('Ui/ToolPermissions/ModeControl', () => {
       expect(radios.map((radio) => {
         return radio.element.parentElement?.getAttribute('data-tip')
       })).toEqual([
-        'Always allow — runs without asking',
-        'Needs approval — asks before each use',
-        'Blocked — never offered to the model',
+        'Always allow: runs without asking',
+        'Needs approval: asks before each use',
+        'Blocked: never offered to the model',
       ])
       expect(radios.map(radio => radio.attributes('tabindex')))
         .toEqual(['-1', '0', '-1'])
@@ -63,8 +63,8 @@ describe('Ui/ToolPermissions/ModeControl', () => {
       expect(allow.attributes('aria-disabled')).toBe('true')
       expect(allow.attributes('disabled')).toBeUndefined()
       expect(allow.element.parentElement?.getAttribute('data-tip'))
-        .toBe('Always allow — this tool deletes or shares data, so it always '
-          + 'asks')
+        .toBe('Always allow is not available: this tool deletes or shares '
+          + 'data, so it always asks')
 
       await allow.trigger('click')
 
@@ -79,6 +79,13 @@ describe('Ui/ToolPermissions/ModeControl', () => {
     expect(tooltip.className).toContain('tooltip')
     expect(tooltip.className).toContain('[@media(hover:none)]:before:hidden')
     expect(tooltip.className).toContain('[@media(hover:none)]:after:hidden')
+  })
+
+  it('keeps its own width when a stacked row would stretch it', async () => {
+    const wrapper = await mountControl()
+
+    expect(wrapper.get('[data-testid="tool-permission-control"]').classes())
+      .toEqual(expect.arrayContaining(['self-start', 'shrink-0']))
   })
 
   it('can hide the modes a tool does not take', async () => {

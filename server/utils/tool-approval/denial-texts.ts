@@ -5,6 +5,7 @@ import {
   TOOL_APPROVAL_ROUNDS_PER_TURN,
 } from '#shared/utils/tool-approval-policy'
 import type { ToolApprovalDenialReason } from '#shared/utils/tool-approval-policy'
+import { WEB_SEARCH_BLOCKED_AFTER_READ_TEXT } from '#shared/utils/web-search-permission'
 
 /**
  * Which limit a send refused a call for. `over-cap` alone told the model
@@ -19,6 +20,7 @@ export type SendToolDenialKind
     | 'pending'
     | 'payload'
     | 'rounds'
+    | 'web-search-private-read'
 
 export const TOOL_APPROVAL_DENIAL_TEXT: Record<
   ToolApprovalDenialReason,
@@ -71,4 +73,5 @@ export const SEND_TOOL_DENIAL_TEXT: Record<SendToolDenialKind, string> = {
   'rounds': 'This message already asked the user for approval '
     + `${TOOL_APPROVAL_ROUNDS_PER_TURN} times, the most one message may `
     + `ask, so this call did not run. ${STOP_AND_SUMMARIZE}`,
+  'web-search-private-read': WEB_SEARCH_BLOCKED_AFTER_READ_TEXT,
 }

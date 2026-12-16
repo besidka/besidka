@@ -345,6 +345,17 @@ describe('approval copy', () => {
       .toBe('Asks before each use. Change it in Tool permissions in Labs.')
   })
 
+  it('explains a web search that waits after a private read (BES-630)',
+    () => {
+      for (const toolName of ['web_search_exa', 'web_search_brave']) {
+        expect(getApprovalReasonText('default', '', toolName))
+          .toBe('Because this message read your memory, project knowledge, '
+            + 'past chats or a connector')
+        expect(getAlwaysAllowHint(false, toolName))
+          .toContain('Chat tool permissions')
+      }
+    })
+
   it('titles a Besidka step with its server-written summary', () => {
     const besidkaPart = {
       type: 'tool-besidka__delete_chats',

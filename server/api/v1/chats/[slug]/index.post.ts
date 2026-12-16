@@ -82,6 +82,7 @@ import {
   streamText,
   smoothStream,
   hasToolCall,
+  stepCountIs,
   convertToModelMessages,
   readUIMessageStream,
   toUIMessageStream,
@@ -505,6 +506,9 @@ import {
   deleteToolApprovalTurn,
 } from '~~/server/utils/tool-approval/kv'
 import { useToolApprovalSecret } from '~~/server/utils/tool-approval/secret'
+import { loadWebSearchPrivateReadMode } from '~~/server/utils/search/private-read-permission'
+import { WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE } from '#shared/utils/web-search-permission'
+import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
 import { createGoogleRunGate } from '~~/server/utils/tool-approval/google-run-gate'
 import {
   buildMemoryApprovalEntries,
@@ -517,7 +521,10 @@ import {
   hasBesidkaToolResult,
   presetApprovalTaint,
   recordToolApprovalPause,
+  sendsWebSearch,
   withholdProviderTools,
+  failWithheldProviderCalls,
+  stopsOnWithheldProviderCall,
   withProviderToolEgressGuard,
 } from '~~/server/utils/tool-approval/send'
 import {
@@ -587,6 +594,7 @@ import {
   createInterruptedError,
   decideContinuation,
   findContinuationTurn,
+  isPrivateReadWebSearchDecision,
   findExistingClaims,
   loadContinuation,
   settleClaimedContinuation,
@@ -594,6 +602,7 @@ import {
   wrapApprovedExecutions,
 } from '~~/server/utils/tool-approval/continuation'
 import type {
+  ApprovedToolResult,
   ClaimHeartbeats,
   ContinuationDecision,
   LoadedContinuation,
@@ -2315,6 +2324,15 @@ export default defineEventHandler(async (event) => {
   const memoryToolsRegistered = isMemoryToolsEnabled(memorySettings)
     && toolCallingAllowed
 
+  const usesOpenRouterWebPlugin = gatewayId === 'openrouter'
+    && requestedTools.includes('web_search')
+  let webSearchPrivateReadMode: ToolPermissionMode
+    = toolApprovalsActive
+      && (sendsWebSearch(parsedTools.tools) || usesOpenRouterWebPlugin)
+      ? await loadWebSearchPrivateReadMode(userId, db)
+      : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE
+
+  const approvedToolResults: ApprovedToolResult[] = []
   const toolApprovalSend = createSendToolApproval({
     state: resume?.loaded.state ?? createApprovalState(),
     priorChatGrantRuns: countChatGrantRuns(resume?.assistant.parts ?? []),
@@ -2325,6 +2343,7 @@ export default defineEventHandler(async (event) => {
     isMemoryWriteLocked: () => {
       return chatSearchBudget?.untrustedResultSeen === true
     },
+    webSearchPrivateReadMode: () => webSearchPrivateReadMode,
   })
 
   sendHoldsGoogleTaint = () => toolApprovalSend.state.taint.has('google')
@@ -3400,8 +3419,10 @@ export default defineEventHandler(async (event) => {
     }
     : forwardedToolLoopOptions
   const guardsProviderTools = toolApprovalsActive
-    && !isAnthropicRoute
-    && hasGuardedProviderTool(toolApprovalSend, parsedTools.tools)
+    && (
+      hasGuardedProviderTool(toolApprovalSend, parsedTools.tools)
+      || usesOpenRouterWebPlugin
+    )
   const guardedToolLoopOptions = guardsProviderTools
     ? {
       ...containerToolLoopOptions,
@@ -3409,8 +3430,20 @@ export default defineEventHandler(async (event) => {
         approval: toolApprovalSend,
         tools: parsedTools.tools,
         base: containerToolLoopOptions?.prepareStep,
-        keepDeclarations: false,
+        keepDeclarations: isAnthropicRoute,
+        ...(usesOpenRouterWebPlugin
+          ? { requestSearchOptions: { openrouter: { plugins: [] } } }
+          : {}),
       }),
+      stopWhen: [
+        ...(containerToolLoopOptions?.stopWhen
+          ? [containerToolLoopOptions.stopWhen].flat()
+          : [stepCountIs(1)]),
+        stopsOnWithheldProviderCall({
+          approval: toolApprovalSend,
+          tools: parsedTools.tools,
+        }),
+      ],
     }
     : containerToolLoopOptions
   const forcedSearchToolName = autoWebSearch.forceSearch && !isResume
@@ -3550,6 +3583,19 @@ export default defineEventHandler(async (event) => {
       logger: aiLogger,
     })
 
+    const allowsLaterSearches = resumeDecisions.some((decision) => {
+      return decision.approved
+        && decision.remember === 'always'
+        && isPrivateReadWebSearchDecision(
+          decision,
+          toolApprovalSend.entries.get(decision.toolName),
+        )
+    })
+
+    if (allowsLaterSearches) {
+      webSearchPrivateReadMode = 'allow'
+    }
+
     for (const decision of resumeDecisions) {
       if (!decision.approved) {
         continue
@@ -3578,6 +3624,9 @@ export default defineEventHandler(async (event) => {
         owner: resume.owner,
         heartbeats: claimHeartbeats,
         onSettled: toolApprovalSend.consumeApprovedCall,
+        onResult: (result) => {
+          approvedToolResults.push(result)
+        },
         logger: aiLogger,
       }),
     }
@@ -3873,6 +3922,7 @@ export default defineEventHandler(async (event) => {
             providerId: telemetryProviderId,
             modelId,
             steps: input.steps,
+            approvedToolResults,
             rates: searchRates,
             externalSearchProvider,
             exaSearchLevel,
@@ -3980,7 +4030,15 @@ export default defineEventHandler(async (event) => {
             }),
             reasoning: reasoningEffort,
             messages: modelMessages,
-            experimental_transform: smoothStream(),
+            experimental_transform: guardsProviderTools
+              ? [
+                failWithheldProviderCalls({
+                  approval: toolApprovalSend,
+                  tools: parsedTools.tools,
+                }),
+                smoothStream(),
+              ]
+              : smoothStream(),
             // Only Vercel/Cloudflare populate gatewayMaxOutputTokens (from
             // the model's own catalog entry — see GatewayChatResult in
             // server/utils/gateways/index.ts). OpenRouter's builder leaves
@@ -4019,7 +4077,7 @@ export default defineEventHandler(async (event) => {
                 ...toolLoopOptions,
                 stopWhen: toolLoopOptions.stopWhen
                   ? [
-                    toolLoopOptions.stopWhen,
+                    ...[toolLoopOptions.stopWhen].flat(),
                     hasToolCall(RUN_CODE_REQUEST_TOOL_NAME),
                   ]
                   : hasToolCall(RUN_CODE_REQUEST_TOOL_NAME),
@@ -4101,6 +4159,7 @@ export default defineEventHandler(async (event) => {
             providerId: telemetryProviderId,
             modelId,
             steps,
+            approvedToolResults,
             rates: searchRates,
             externalSearchProvider,
             exaSearchLevel,
@@ -4600,6 +4659,7 @@ export default defineEventHandler(async (event) => {
           getConnectorSecrets: connectorsRun?.secrets,
           isGoogleDerived: isGoogleDerivedSend,
           ensureGoogleDataFlag,
+          approvedToolResults,
           getSearchAnswerContinuation: () => {
             return mergeContinuationResults(
               searchAnswerGuarantee?.getOutcome().continuation,
@@ -6539,12 +6599,17 @@ function resolveLiveGatewayCost(input: {
  * charge, and comparing a Brave/Exa `searchCost` against a native one is the
  * whole point of the cost accounting. So a `web_search_brave` /
  * `web_search_exa` turn resolves normally even when routed through a gateway.
+ *
+ * A search the user approved on a card runs before the continuation's first
+ * step, so its result is not in `steps`; `approvedToolResults` adds it as
+ * one more step so its unit and cost are still recorded (BES-630).
  */
 function resolveUnbundledSearchUsage(input: {
   gatewayId: GatewayId | undefined
   providerId: string
   modelId: string
   steps: ReadonlyArray<WebSearchStep>
+  approvedToolResults?: readonly ApprovedToolResult[]
   rates: SearchRates
   externalSearchProvider: ExternalSearchProviderId | undefined
   exaSearchLevel: ExaSearchLevel
@@ -6556,7 +6621,9 @@ function resolveUnbundledSearchUsage(input: {
   return resolveSearchUsage({
     providerId: input.providerId,
     modelId: input.modelId,
-    steps: input.steps,
+    steps: input.approvedToolResults?.length
+      ? [{ content: input.approvedToolResults }, ...input.steps]
+      : input.steps,
     rates: input.rates,
     externalSearchProvider: input.externalSearchProvider,
     exaSearchLevel: input.exaSearchLevel,
@@ -6775,6 +6842,7 @@ async function persistAssistantMessageFromStream(input: {
   autoWebSearchScore?: number
   autoWebSearchProvider?: MessageUsage['autoWebSearchProvider']
   getSearchAnswerContinuation?: () => SearchAnswerContinuationResult | undefined
+  approvedToolResults?: readonly ApprovedToolResult[]
   getCodeExecutionFileIds?: () => string[]
   getRunState?: () => Promise<GenerationRunState>
   userMessagePublicId?: string
@@ -7013,6 +7081,7 @@ async function persistAssistantMessageFromStream(input: {
         providerId: input.providerId,
         modelId: input.modelId,
         steps: usageSteps,
+        approvedToolResults: input.approvedToolResults,
         rates: input.searchRates,
         externalSearchProvider: input.externalSearchProvider,
         exaSearchLevel: input.exaSearchLevel,

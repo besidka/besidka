@@ -38,7 +38,7 @@
       <button
         v-if="state === 'pending' && controller"
         type="button"
-        class="btn btn-link btn-xs min-h-6 px-0 text-base-content/70"
+        class="btn btn-link btn-xs hitslop min-h-6 px-0 text-base-content/70"
         data-testid="reasoning-approval-step-review"
         @click="controller.focusApproval(model.approvalId)"
       >
@@ -131,7 +131,7 @@
       </details>
       <div
         v-if="hasButtons"
-        class="mt-2 flex flex-col gap-1.5 md:flex-row md:flex-wrap md:items-center"
+        class="mt-2 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center"
         data-testid="reasoning-approval-step-actions"
       >
         <button
@@ -139,7 +139,7 @@
           :key="button.remember"
           v-tooltip="button.ariaLabel ?? getButtonHint(button.remember)"
           type="button"
-          class="btn btn-sm max-md:w-full"
+          class="btn btn-sm hitslop max-md:w-full"
           :class="button.remember === 'always' ? 'btn-soft' : 'btn-primary'"
           :aria-label="button.ariaLabel"
           :disabled="isBusy"
@@ -150,7 +150,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-ghost btn-sm max-md:w-full"
+          class="btn btn-ghost btn-sm hitslop max-md:w-full"
           :disabled="isBusy"
           data-testid="reasoning-approval-step-deny"
           @click="onDeny"
@@ -159,11 +159,11 @@
         </button>
       </div>
       <p
-        v-if="hasButtons && showsMemoryAlwaysAllowWarning"
+        v-if="hasButtons && alwaysAllowWarning"
         class="mt-1.5 min-w-0 break-words text-xs text-base-content/70"
         data-testid="reasoning-approval-step-always-allow-warning"
       >
-        {{ MEMORY_TOOL_ALWAYS_ALLOW_WARNING }}
+        {{ alwaysAllowWarning }}
       </p>
       <p
         v-if="state === 'sending'"
@@ -182,7 +182,7 @@
         <button
           v-if="controller"
           type="button"
-          class="btn btn-link btn-xs min-h-6 px-0 text-base-content/70"
+          class="btn btn-link btn-xs min-h-6 pointer-coarse:min-h-12 px-0 text-base-content/70"
           data-testid="reasoning-approval-step-change"
           @click="controller.change(model.approvalId)"
         >
@@ -198,7 +198,7 @@
         <button
           v-if="controller"
           type="button"
-          class="btn btn-soft btn-sm max-md:w-full"
+          class="btn btn-soft btn-sm hitslop max-md:w-full"
           data-testid="reasoning-approval-step-ask-again"
           @click="onAskAgain"
         >
@@ -219,7 +219,7 @@
       >
         {{ outcome }}
       </p>
-      <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <p
           v-if="progress"
           class="text-xs text-base-content/60"
@@ -229,7 +229,7 @@
         </p>
         <button
           type="button"
-          class="btn btn-link btn-xs min-h-6 px-0 text-base-content/70"
+          class="btn btn-link btn-xs min-h-6 pointer-coarse:min-h-12 px-0 text-base-content/70"
           data-testid="reasoning-approval-step-details"
           @click="openDetails"
         >
@@ -268,6 +268,8 @@ import {
   isMemoryAlwaysAllowToolName,
 } from '~/utils/tool-approval-step'
 import { MEMORY_TOOL_ALWAYS_ALLOW_WARNING } from '#shared/utils/memory-tool-permissions'
+import { isWebSearchTool } from '#shared/utils/message-metadata'
+import { WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING } from '#shared/utils/web-search-permission'
 
 const props = withDefaults(defineProps<{
   model: ApprovalStepModel
@@ -321,10 +323,20 @@ function getButtonHint(remember: ToolApprovalRemember): string | undefined {
     : undefined
 }
 
-const showsMemoryAlwaysAllowWarning = computed<boolean>(() => {
-  return !props.model.isBesidka
-    && isMemoryAlwaysAllowToolName(props.model.toolName)
-    && props.model.rememberOptions.includes('always')
+const alwaysAllowWarning = computed<string>(() => {
+  if (props.model.isBesidka || !props.model.rememberOptions.includes('always')) {
+    return ''
+  }
+
+  if (isMemoryAlwaysAllowToolName(props.model.toolName)) {
+    return MEMORY_TOOL_ALWAYS_ALLOW_WARNING
+  }
+
+  if (isWebSearchTool(props.model.toolName)) {
+    return WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING
+  }
+
+  return ''
 })
 
 const isBubble = computed<boolean>(() => {

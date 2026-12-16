@@ -5,7 +5,6 @@ import {
   TOOL_GRANT_DATA_PART_TYPE,
 } from '#shared/utils/tool-approval-parts'
 import {
-  WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
   buildConnectorApprovalEntry,
   buildGoogleApprovalEntry,
   buildMemoryApprovalEntries,
@@ -19,19 +18,30 @@ import {
   presetApprovalTaint,
   recordToolApprovalPause,
   withholdProviderTools,
+  failWithheldProviderCalls,
+  stopsOnWithheldProviderCall,
+  toWebSearchNotes,
+  WITHHELD_PROVIDER_CALL_ERROR,
   withProviderToolEgressGuard,
 } from '~~/server/utils/tool-approval/send'
 import type { SendToolApproval } from '~~/server/utils/tool-approval/send'
 import {
   createApprovalState,
   deserializeApprovalState,
+  recordToolRead,
   serializeApprovalState,
 } from '~~/server/utils/tool-approval/state'
 import { hasAlwaysAskToolName } from '~~/server/utils/tool-approval/policy'
 import { SEND_TOOL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-texts'
 import {
+  WEB_SEARCH_AFTER_PRIVATE_READ_TEXT,
+  WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT,
+} from '#shared/utils/web-search-permission'
+import {
   TOOL_APPROVAL_CONNECTOR_CALLS_PER_TURN,
+  TOOL_APPROVAL_GOOGLE_READ_SOURCE,
 } from '#shared/utils/tool-approval-policy'
+import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
 
 const HASH = 'a'.repeat(64)
 const SNAPSHOT = {
@@ -724,7 +734,26 @@ describe('createSendToolApproval', () => {
         approval,
         tools,
         keepDeclarations: true,
-      })({} as never)).toBeUndefined()
+      })({ messages: [] } as never)).toEqual({
+        activeTools: ['web_search', 'memory_write'],
+      })
+      expect(await withProviderToolEgressGuard({
+        approval,
+        tools,
+        keepDeclarations: true,
+      })({
+        messages: [{
+          role: 'assistant',
+          content: [{
+            type: 'tool-call',
+            toolCallId: 'fetch-1',
+            toolName: 'web_fetch',
+            input: {},
+          }],
+        }],
+      } as never)).toEqual({
+        activeTools: ['web_fetch', 'web_search', 'memory_write'],
+      })
     })
 
   it.each(['web', 'connector', 'skill', 'knowledge', 'file', 'besidka'] as const)(
@@ -940,18 +969,32 @@ describe('createSendToolApproval', () => {
 
   it('can only ask when a tool other than a native read is registered',
     () => {
-      expect(createApproval(['read_chat', 'web_search_brave']).canAsk())
+      expect(createApproval(['read_chat', 'generate_image']).canAsk())
         .toBe(false)
+      expect(createApproval(['web_search_brave']).canAsk()).toBe(false)
       expect(createApproval(['create_artifact']).canAsk()).toBe(true)
+    })
+
+  it('can ask when a Besidka-run search sits next to a private read',
+    () => {
+      expect(createApproval(['read_chat', 'web_search_brave']).canAsk())
+        .toBe(true)
+      expect(createApproval(['memory_read', 'web_search_exa']).canAsk())
+        .toBe(true)
     })
 })
 
 describe('the Besidka-run web search guard across steps', () => {
-  function guardedSearch() {
+  function guardedSearch(mode?: ToolPermissionMode) {
     const search = vi.fn(async () => 'results')
-    const approval = createSendToolApproval({ state: createApprovalState() })
+    const approval = createSendToolApproval({
+      state: createApprovalState(),
+      ...(mode ? { webSearchPrivateReadMode: () => mode } : {}),
+    })
     const tools = {
       read_project_knowledge: {},
+      memory_list: {},
+      memory_read: {},
       web_search_brave: { execute: search },
     } as never
 
@@ -970,22 +1013,92 @@ describe('the Besidka-run web search guard across steps', () => {
     return { approval, guarded, search }
   }
 
-  it('lets a search run in the same step as a knowledge read', async () => {
+  it('asks for a search issued after a read in the same step (BES-630)',
+    async () => {
+      const { approval, guarded, search } = guardedSearch()
+      const step: unknown[] = []
+
+      approval.toolApproval(
+        stepCall(step, 'call-1', 'read_project_knowledge'),
+      )
+
+      expect(approval.toolApproval(
+        stepCall(step, 'call-2', 'web_search_brave'),
+      )).toMatchObject({ type: 'user-approval' })
+      expect(() => guarded.web_search_brave!.execute(
+        { query: 'x' },
+        { messages: step },
+      )).toThrow(WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT)
+      expect(search).not.toHaveBeenCalled()
+    })
+
+  it('refuses a search issued after a read in the same step when Blocked',
+    () => {
+      const { approval } = guardedSearch('blocked')
+      const step: unknown[] = []
+
+      approval.toolApproval(stepCall(step, 'call-1', 'memory_read'))
+
+      expect(approval.toolApproval(
+        stepCall(step, 'call-2', 'web_search_brave'),
+      )).toEqual({
+        type: 'denied',
+        reason: SEND_TOOL_DENIAL_TEXT['web-search-private-read'],
+      })
+    })
+
+  it('stops a search issued before a read of the same step and asks the '
+    + 'model to search again', () => {
     const { approval, guarded, search } = guardedSearch()
     const step: unknown[] = []
 
-    approval.toolApproval(
-      stepCall(step, 'call-1', 'read_project_knowledge'),
-    )
-    approval.toolApproval(stepCall(step, 'call-2', 'web_search_brave'))
+    expect(approval.toolApproval(
+      stepCall(step, 'call-1', 'web_search_brave'),
+    )).toBe('not-applicable')
 
-    expect(approval.state.toolReadSources.size).toBe(1)
-    expect(await guarded.web_search_brave!.execute(
+    approval.toolApproval(stepCall(step, 'call-2', 'memory_list'))
+
+    expect(() => guarded.web_search_brave!.execute(
       { query: 'x' },
-      { messages: step },
-    )).toBe('results')
-    expect(search).toHaveBeenCalledTimes(1)
+      { messages: step, toolCallId: 'call-1' } as never,
+    )).toThrow(WEB_SEARCH_BESIDE_PRIVATE_READ_TEXT)
+    expect(search).not.toHaveBeenCalled()
   })
+
+  it('refuses a search issued before a read of the same step when Blocked',
+    () => {
+      const { approval, guarded, search } = guardedSearch('blocked')
+      const step: unknown[] = []
+
+      approval.toolApproval(stepCall(step, 'call-1', 'web_search_brave'))
+      approval.toolApproval(stepCall(step, 'call-2', 'memory_list'))
+
+      expect(() => guarded.web_search_brave!.execute(
+        { query: 'x' },
+        { messages: step, toolCallId: 'call-1' } as never,
+      )).toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+      expect(search).not.toHaveBeenCalled()
+    })
+
+  it('runs a search beside a read of the same step on Always allow',
+    async () => {
+      const { approval, guarded, search } = guardedSearch('allow')
+      const step: unknown[] = []
+
+      approval.toolApproval(stepCall(step, 'call-1', 'web_search_brave'))
+      approval.toolApproval(stepCall(step, 'call-2', 'memory_list'))
+      approval.toolApproval(stepCall(step, 'call-3', 'web_search_brave'))
+
+      expect(await guarded.web_search_brave!.execute(
+        { query: 'x' },
+        { messages: step, toolCallId: 'call-1' } as never,
+      )).toBe('results')
+      expect(await guarded.web_search_brave!.execute(
+        { query: 'y' },
+        { messages: step, toolCallId: 'call-3' } as never,
+      )).toBe('results')
+      expect(search).toHaveBeenCalledTimes(2)
+    })
 
   it('refuses a search in a later step than the knowledge read', () => {
     const { approval, guarded, search } = guardedSearch()
@@ -1021,6 +1134,522 @@ describe('the Besidka-run web search guard across steps', () => {
     expect(() => guarded.web_search_brave!.execute(
       { query: 'x' },
       { messages: step },
+    )).toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('asks with the query for a search after a read by default (BES-630)',
+    () => {
+      const { approval, guarded, search } = guardedSearch()
+      const firstStep: unknown[] = []
+      const secondStep: unknown[] = []
+
+      approval.toolApproval(
+        stepCall(firstStep, 'call-1', 'read_project_knowledge'),
+      )
+
+      expect(approval.toolApproval(stepCall(
+        secondStep,
+        'call-2',
+        'web_search_brave',
+        { query: 'IKZE limit 2026' },
+      ))).toEqual({ type: 'user-approval', reason: 'default' })
+
+      const pending = approval.getPendingDecision('call-2')
+
+      expect(pending?.summary).toBe('Query: IKZE limit 2026')
+      expect(pending?.decision.rule).toBe(17)
+      expect(pending?.decision.rememberOptions).toEqual(['once', 'always'])
+      expect(() => guarded.web_search_brave!.execute(
+        { query: 'x' },
+        { messages: secondStep },
+      )).toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+      expect(search).not.toHaveBeenCalled()
+      expect(approval.canAsk()).toBe(true)
+    })
+
+  it('runs an approved search after a read on the continuation', async () => {
+    const { approval, guarded, search } = guardedSearch()
+    const secondStep: unknown[] = []
+
+    approval.toolApproval(stepCall([], 'call-1', 'read_project_knowledge'))
+    approval.markApprovedByUser({
+      toolCallId: 'call-2',
+      toolName: 'web_search_brave',
+      input: { query: 'x' },
+    })
+
+    expect(approval.toolApproval(stepCall(
+      secondStep,
+      'call-2',
+      'web_search_brave',
+      { query: 'x' },
+    ))).toBe('not-applicable')
+    expect(await (guarded.web_search_brave!.execute as (
+      input: unknown,
+      options: { messages: unknown, toolCallId: string },
+    ) => Promise<unknown>)(
+      { query: 'x' },
+      { messages: secondStep, toolCallId: 'call-2' },
+    )).toBe('results')
+    expect(() => guarded.web_search_brave!.execute(
+      { query: 'other' },
+      { messages: secondStep },
+    )).toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+    expect(search).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs every search after a read when the user set Always allow',
+    async () => {
+      const { approval, guarded, search } = guardedSearch('allow')
+      const tools = {
+        read_project_knowledge: {},
+        web_search_brave: { execute: search },
+      } as never
+      const secondStep: unknown[] = []
+
+      approval.toolApproval(stepCall([], 'call-1', 'read_project_knowledge'))
+
+      expect(approval.toolApproval(stepCall(
+        secondStep,
+        'call-2',
+        'web_search_brave',
+        { query: 'x' },
+      ))).toBe('not-applicable')
+      expect(approval.listWithheldProviderTools(tools)).toEqual([])
+      expect(await guarded.web_search_brave!.execute(
+        { query: 'x' },
+        { messages: secondStep },
+      )).toBe('results')
+      expect(search).toHaveBeenCalledTimes(1)
+    })
+
+  it('refuses a search after a read when the user blocked it, keeping the '
+    + 'tool declared so the model reads the refusal', () => {
+    const { approval, guarded, search } = guardedSearch('blocked')
+    const tools = {
+      read_project_knowledge: {},
+      web_search_brave: { execute: search },
+    } as never
+    const secondStep: unknown[] = []
+
+    approval.toolApproval(stepCall([], 'call-1', 'read_project_knowledge'))
+
+    expect(approval.toolApproval(stepCall(
+      secondStep,
+      'call-2',
+      'web_search_brave',
+      { query: 'x' },
+    ))).toEqual({
+      type: 'denied',
+      reason: SEND_TOOL_DENIAL_TEXT['web-search-private-read'],
+    })
+    expect(approval.listWithheldProviderTools(tools)).toEqual([])
+    expect(() => guarded.web_search_brave!.execute(
+      { query: 'x' },
+      { messages: secondStep },
+    )).toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  describe('the provider web search on routes that keep declarations', () => {
+    const tools = {
+      memory_read: {},
+      web_search: { type: 'provider', id: 'anthropic.web_search_20250305' },
+    } as never
+
+    function approvalAfterRead(mode: ToolPermissionMode) {
+      const approval = createSendToolApproval({
+        state: createApprovalState(),
+        webSearchPrivateReadMode: () => mode,
+      })
+
+      approval.registerTools(tools)
+      approval.toolApproval(stepCall([], 'call-read', 'memory_read'))
+
+      return approval
+    }
+
+    it('removes the Anthropic web search after a read when it was not '
+      + 'called in the request', async () => {
+      const prepareStep = withProviderToolEgressGuard({
+        approval: approvalAfterRead('ask'),
+        tools,
+        keepDeclarations: true,
+      })
+
+      expect(await prepareStep({ messages: [] } as never))
+        .toEqual({ activeTools: ['memory_read'] })
+    })
+
+    it('turns an Anthropic web search the request already called into a '
+      + 'text note and removes it from the step', async () => {
+      const prepareStep = withProviderToolEgressGuard({
+        approval: approvalAfterRead('blocked'),
+        tools,
+        keepDeclarations: true,
+      })
+
+      expect(await prepareStep({
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Hi' }] },
+          {
+            role: 'assistant',
+            content: [
+              {
+                type: 'tool-call',
+                toolCallId: 'search-1',
+                toolName: 'web_search',
+                input: { query: 'zig homepage' },
+                providerExecuted: true,
+              },
+              {
+                type: 'tool-result',
+                toolCallId: 'search-1',
+                toolName: 'web_search',
+                output: {
+                  type: 'json',
+                  value: [{
+                    type: 'web_search_result',
+                    url: 'https://ziglang.org',
+                    title: 'Zig',
+                    encryptedContent: 'secret',
+                  }],
+                },
+              },
+              {
+                type: 'tool-call',
+                toolCallId: 'call-read',
+                toolName: 'memory_read',
+                input: { id: 'a' },
+              },
+            ],
+          },
+          {
+            role: 'tool',
+            content: [{
+              type: 'tool-result',
+              toolCallId: 'call-read',
+              toolName: 'memory_read',
+              output: { type: 'text', value: 'Zig' },
+            }],
+          },
+        ],
+      } as never)).toEqual({
+        activeTools: ['memory_read'],
+        messages: [
+          { role: 'user', content: [{ type: 'text', text: 'Hi' }] },
+          {
+            role: 'assistant',
+            content: [
+              {
+                type: 'text',
+                text: '[Earlier web search: "zig homepage". Results:\n'
+                  + '- Zig: https://ziglang.org]',
+              },
+              {
+                type: 'tool-call',
+                toolCallId: 'call-read',
+                toolName: 'memory_read',
+                input: { id: 'a' },
+              },
+            ],
+          },
+          {
+            role: 'tool',
+            content: [{
+              type: 'tool-result',
+              toolCallId: 'call-read',
+              toolName: 'memory_read',
+              output: { type: 'text', value: 'Zig' },
+            }],
+          },
+        ],
+      })
+    })
+
+    it('drops a message that held only the rewritten search', () => {
+      expect(toWebSearchNotes([
+        {
+          role: 'tool',
+          content: [{
+            type: 'tool-result',
+            toolCallId: 'search-1',
+            toolName: 'web_search',
+            output: { type: 'json', value: [] },
+          }],
+        },
+      ] as never, ['web_search'])).toEqual([])
+    })
+
+    it('says that a search still waiting for its result did not run', () => {
+      expect(toWebSearchNotes([
+        {
+          role: 'assistant',
+          content: [{
+            type: 'tool-call',
+            toolCallId: 'search-1',
+            toolName: 'web_search',
+            input: { query: 'zig release' },
+            providerExecuted: true,
+          }],
+        },
+      ] as never, ['web_search'])).toEqual([{
+        role: 'assistant',
+        content: [{
+          type: 'text',
+          text: '[Earlier web search: "zig release". It did not run, and '
+            + 'web search is off for the rest of this reply.]',
+        }],
+      }])
+    })
+
+    function stepWith(content: unknown[]) {
+      return { content } as never
+    }
+
+    const pendingSearch = {
+      type: 'tool-call',
+      toolCallId: 'search-1',
+      toolName: 'web_search',
+      input: { query: 'zig' },
+      providerExecuted: true,
+    }
+    const readCall = {
+      type: 'tool-call',
+      toolCallId: 'call-read',
+      toolName: 'memory_read',
+      input: { id: 'a' },
+    }
+    const readResult = {
+      type: 'tool-result',
+      toolCallId: 'call-read',
+      toolName: 'memory_read',
+      output: 'Zig',
+    }
+
+    it('stops the loop when only a withheld search waits for its result',
+      async () => {
+        const stop = stopsOnWithheldProviderCall({
+          approval: approvalAfterRead('ask'),
+          tools,
+        })
+
+        expect(await stop({ steps: [
+          stepWith([pendingSearch, readCall, readResult]),
+          stepWith([{ type: 'text', text: 'Answer.' }]),
+        ] })).toBe(true)
+      })
+
+    it('keeps the loop going while a client tool call waits for the next '
+      + 'step', async () => {
+      const stop = stopsOnWithheldProviderCall({
+        approval: approvalAfterRead('ask'),
+        tools,
+      })
+
+      expect(await stop({ steps: [
+        stepWith([pendingSearch, readCall, readResult]),
+      ] })).toBe(false)
+    })
+
+    it('keeps the loop going for a search that got its result or is not '
+      + 'withheld', async () => {
+      const answered = stopsOnWithheldProviderCall({
+        approval: approvalAfterRead('ask'),
+        tools,
+      })
+      const allowed = stopsOnWithheldProviderCall({
+        approval: approvalAfterRead('allow'),
+        tools,
+      })
+      const steps = [
+        stepWith([pendingSearch, readCall, readResult]),
+        stepWith([{ type: 'text', text: 'Answer.' }]),
+      ]
+
+      expect(await answered({ steps: [
+        ...steps,
+        stepWith([{
+          type: 'tool-result',
+          toolCallId: 'search-1',
+          toolName: 'web_search',
+          output: [],
+        }]),
+      ] })).toBe(false)
+      expect(await allowed({ steps })).toBe(false)
+    })
+
+    async function runTransform(mode: 'ask' | 'allow', chunks: unknown[]) {
+      const transform = failWithheldProviderCalls({
+        approval: approvalAfterRead(mode),
+        tools,
+      })({ tools, stopStream: () => {} } as never)
+      const output: unknown[] = []
+      const writer = transform.writable.getWriter()
+      const reading = (async () => {
+        const reader = transform.readable.getReader()
+
+        while (true) {
+          const { done, value } = await reader.read()
+
+          if (done) {
+            return
+          }
+
+          output.push(value)
+        }
+      })()
+
+      for (const chunk of chunks) {
+        await writer.write(chunk as never)
+      }
+
+      await writer.close()
+      await reading
+
+      return output
+    }
+
+    it('closes a withheld search that never got its result as an error at '
+      + 'the end of the reply', async () => {
+      const output = await runTransform('ask', [
+        pendingSearch,
+        { type: 'text-delta', id: 't', text: 'Answer.' },
+        { type: 'finish' },
+      ])
+
+      expect(output).toEqual([
+        pendingSearch,
+        { type: 'text-delta', id: 't', text: 'Answer.' },
+        {
+          type: 'tool-error',
+          toolCallId: 'search-1',
+          toolName: 'web_search',
+          input: { query: 'zig' },
+          error: WITHHELD_PROVIDER_CALL_ERROR,
+          providerExecuted: true,
+          dynamic: true,
+        },
+        { type: 'finish' },
+      ])
+    })
+
+    it('leaves a search with a result, or one that is not withheld, alone',
+      async () => {
+        const searchResult = {
+          type: 'tool-result',
+          toolCallId: 'search-1',
+          toolName: 'web_search',
+          output: [],
+          providerExecuted: true,
+        }
+
+        expect(await runTransform('ask', [
+          pendingSearch,
+          searchResult,
+          { type: 'finish' },
+        ])).toEqual([pendingSearch, searchResult, { type: 'finish' }])
+        expect(await runTransform('allow', [
+          pendingSearch,
+          { type: 'finish' },
+        ])).toEqual([pendingSearch, { type: 'finish' }])
+      })
+
+    it('leaves the step alone when the user set Always allow', async () => {
+      const prepareStep = withProviderToolEgressGuard({
+        approval: approvalAfterRead('allow'),
+        tools,
+        keepDeclarations: true,
+      })
+
+      expect(await prepareStep({ messages: [] } as never)).toBeUndefined()
+    })
+  })
+
+  describe('a web search that is a request option (OpenRouter plugin)', () => {
+    const tools = { memory_read: {} } as never
+    const requestSearchOptions = { openrouter: { plugins: [] } }
+
+    it.each([
+      ['ask', true],
+      ['blocked', true],
+      ['allow', false],
+    ] as const)('in %s mode turns the plugin off after a read: %s',
+      async (mode, isOff) => {
+        const approval = createSendToolApproval({
+          state: createApprovalState(),
+          webSearchPrivateReadMode: () => mode,
+        })
+
+        approval.registerTools(tools)
+
+        const prepareStep = withProviderToolEgressGuard({
+          approval,
+          tools,
+          keepDeclarations: false,
+          requestSearchOptions,
+          base: () => ({ providerOptions: { openrouter: { usage: true } } }),
+        })
+
+        expect(await prepareStep({ messages: [] } as never)).toEqual({
+          providerOptions: { openrouter: { usage: true } },
+        })
+
+        approval.toolApproval(stepCall([], 'call-read', 'memory_read'))
+
+        expect(await prepareStep({ messages: [] } as never)).toEqual({
+          providerOptions: {
+            openrouter: isOff
+              ? { usage: true, plugins: [] }
+              : { usage: true },
+          },
+        })
+      })
+  })
+
+  it('keeps the provider web search only when the user set Always allow',
+    () => {
+      const tools = {
+        memory_read: {},
+        web_search: { type: 'provider', id: 'openai.web_search' },
+      } as never
+
+      for (const [mode, withheld] of [
+        ['allow', []],
+        ['ask', ['web_search']],
+        ['blocked', ['web_search']],
+      ] as const) {
+        const approval = createSendToolApproval({
+          state: createApprovalState(),
+          webSearchPrivateReadMode: () => mode,
+        })
+
+        approval.registerTools(tools)
+        approval.toolApproval(stepCall([], 'call-1', 'memory_read'))
+
+        expect(approval.listWithheldProviderTools(tools)).toEqual(withheld)
+      }
+    })
+
+  it('refuses a search after a Google read even with Always allow', () => {
+    const { approval, guarded, search } = guardedSearch('allow')
+    const secondStep: unknown[] = []
+
+    recordToolRead(approval.state, TOOL_APPROVAL_GOOGLE_READ_SOURCE)
+
+    expect(approval.toolApproval(stepCall(
+      secondStep,
+      'call-2',
+      'web_search_brave',
+      { query: 'x' },
+    ))).toEqual({
+      type: 'denied',
+      reason: SEND_TOOL_DENIAL_TEXT['web-search-private-read'],
+    })
+    expect(() => guarded.web_search_brave!.execute(
+      { query: 'x' },
+      { messages: secondStep },
     )).toThrow(WEB_SEARCH_AFTER_PRIVATE_READ_TEXT)
     expect(search).not.toHaveBeenCalled()
   })
