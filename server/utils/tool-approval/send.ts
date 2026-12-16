@@ -66,6 +66,7 @@ import { isToolIndexLoadToolName } from '#shared/utils/tool-index'
 import {
   WEB_SEARCH_PRIVATE_READ_APPROVAL_SUMMARY,
   WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE,
+  WEB_SEARCH_WITHHELD_ERROR_TEXT,
 } from '#shared/utils/web-search-permission'
 import { isChatSearchToolName } from '~~/server/utils/ai/chat-search-tools'
 import { isProjectKnowledgeToolName } from '~~/server/utils/ai/knowledge-tools'
@@ -1920,8 +1921,7 @@ export function stopsOnWithheldProviderCall(input: {
   }
 }
 
-export const WITHHELD_PROVIDER_CALL_ERROR = 'This web search did not run: '
-  + 'web search is off for the rest of this reply after a read of your data.'
+export const WITHHELD_PROVIDER_CALL_ERROR = WEB_SEARCH_WITHHELD_ERROR_TEXT
 
 /**
  * Closes, when the reply ends, each provider-executed call of a withheld

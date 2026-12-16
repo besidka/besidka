@@ -7,6 +7,7 @@ import {
   getGoogleCalendarToolStepTitle,
   isGoogleCalendarToolName,
 } from '#shared/utils/google-calendar-tools'
+import { WEB_SEARCH_WITHHELD_ERROR_TEXT } from '#shared/utils/web-search-permission'
 import { getGoogleDriveToolStepTitle } from '#shared/utils/google-drive-tools'
 import {
   getGoogleGmailToolStepTitle,
@@ -145,6 +146,7 @@ interface ToolLikeUIPart {
   state?: string
   toolName?: string
   preliminary?: boolean
+  errorText?: string
 }
 
 export function truncateReasoningTitle(rawTitle: string): string {
@@ -317,6 +319,23 @@ export function isFailedToolPart(
   const toolPart = part as ToolLikeUIPart
 
   return FAILED_TOOL_STATES.has(toolPart.state ?? '')
+}
+
+/**
+ * Whether the part is a provider web search the server closed because the
+ * guard withheld it before it ran (BES-630).
+ */
+export function isWithheldWebSearchPart(
+  part: UIMessage['parts'][number],
+): boolean {
+  if (!isThinkingToolPart(part)) {
+    return false
+  }
+
+  const toolPart = part as ToolLikeUIPart
+
+  return toolPart.state === 'output-error'
+    && toolPart.errorText === WEB_SEARCH_WITHHELD_ERROR_TEXT
 }
 
 export function hasPendingToolPart(

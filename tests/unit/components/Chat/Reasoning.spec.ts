@@ -7,6 +7,7 @@ import Reasoning from '../../../../app/components/Chat/Reasoning.vue'
 import { expandReasoningSteps } from './Reasoning/expand-steps'
 import { useSkillPreview } from '../../../../app/composables/composer-skills'
 import { isThinkingActive } from '../../../../app/utils/reasoning'
+import { WEB_SEARCH_WITHHELD_ERROR_TEXT } from '#shared/utils/web-search-permission'
 
 const mocks = vi.hoisted(() => ({
   useUserSetting: vi.fn(),
@@ -1074,6 +1075,57 @@ describe('Chat/Reasoning', () => {
     expect(wrapper.findAll('.reasoning-step-complete')).toHaveLength(0)
     expect(wrapper.findAll('.reasoning-step-failed')).toHaveLength(1)
   })
+
+  it('shows why a withheld web search did not run as the step body',
+    async () => {
+      const wrapper = await mountExpanded(Reasoning, {
+        props: {
+          message: createMessage([{
+            type: 'tool-web_search_preview',
+            state: 'output-error',
+            errorText: WEB_SEARCH_WITHHELD_ERROR_TEXT,
+          }]),
+          status: 'ready',
+          reasoningLevel: 'low',
+          turnStartedAt: Date.now(),
+          reasoningAccumulatedMs: 0,
+          reasoningSegmentStartedAt: 0,
+          isTurnThinkingHeld: false,
+        },
+      })
+      const title = wrapper.get('[data-testid="reasoning-step-title"]')
+      const stepDetails = title.element.closest('details')
+
+      expect(title.text()).toBe('Search failed')
+      expect(stepDetails?.querySelector('summary')
+        ?.getAttribute('aria-controls')).toBeTruthy()
+      expect(stepDetails?.querySelector('.collapse-content')).not.toBeNull()
+    })
+
+  it('keeps an output-error with any other text without a body',
+    async () => {
+      const wrapper = await mountExpanded(Reasoning, {
+        props: {
+          message: createMessage([{
+            type: 'tool-web_search_preview',
+            state: 'output-error',
+            errorText: 'Provider error',
+          }]),
+          status: 'ready',
+          reasoningLevel: 'low',
+          turnStartedAt: Date.now(),
+          reasoningAccumulatedMs: 0,
+          reasoningSegmentStartedAt: 0,
+          isTurnThinkingHeld: false,
+        },
+      })
+      const stepDetails = wrapper.get('[data-testid="reasoning-step-title"]')
+        .element.closest('details')
+
+      expect(stepDetails?.querySelector('summary')
+        ?.hasAttribute('aria-controls')).toBe(false)
+      expect(stepDetails?.querySelector('.collapse-content')).toBeNull()
+    })
 
   describe('create_document attempts the model got wrong', () => {
     const invalidAttempt = {

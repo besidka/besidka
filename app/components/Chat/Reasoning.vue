@@ -180,6 +180,7 @@ import {
   reuseStableReasoningSteps,
 } from '~/utils/reasoning-steps'
 import { formatPastChatPreRetrievalTitle } from '#shared/utils/past-chat-retrieval'
+import { WEB_SEARCH_WITHHELD_ERROR_TEXT } from '#shared/utils/web-search-permission'
 import { readCodeExecutionView } from '#shared/utils/code-execution'
 import { isCodeExecutionStepFailed } from '~/utils/code-execution-ui'
 import { getCodeStepTitle } from '~/utils/code-step-title'
@@ -490,7 +491,9 @@ const reasoningSteps = computed<ReasoningStep[]>((previousSteps) => {
       id: `tool-${toolCallId || partIndex}`,
       title: toolSource.label,
       icon: toolSource.icon,
-      body: '',
+      body: isFailed && isWithheldWebSearchPart(part)
+        ? WEB_SEARCH_WITHHELD_ERROR_TEXT
+        : '',
       kind: 'tool',
       pending: isPending,
       failed: isFailed,

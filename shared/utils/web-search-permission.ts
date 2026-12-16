@@ -52,6 +52,14 @@ export const WEB_SEARCH_PRIVATE_READ_APPROVAL_SUMMARY = 'Besidka wants to '
 export const WEB_SEARCH_PRIVATE_READ_REASON_TEXT = 'Because this message '
   + 'read your memory, project knowledge, past chats or a connector'
 
+/**
+ * The error a provider web search is closed with when the guard withheld it
+ * before it ran (BES-630). The reasoning step shows it as its body.
+ */
+export const WEB_SEARCH_WITHHELD_ERROR_TEXT = 'This web search did not '
+  + 'run: web search is off for the rest of this reply after a read of '
+  + 'your data.'
+
 export function isWebSearchPrivateReadPermissionName(
   toolName: unknown,
 ): boolean {
