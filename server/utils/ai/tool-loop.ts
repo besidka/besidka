@@ -1,4 +1,9 @@
-import type { Instructions, PrepareStepFunction, ToolSet } from 'ai'
+import type {
+  Instructions,
+  PrepareStepFunction,
+  StopCondition,
+  ToolSet,
+} from 'ai'
 import type { FormattedTools } from '~~/server/types/tools.d'
 import { stepCountIs } from 'ai'
 import { getGatewayModelProviderPrefix } from '#shared/utils/gateway-model-id'
@@ -29,7 +34,7 @@ interface FollowUpTurnMarker {
 }
 
 export interface ToolLoopOptions {
-  stopWhen: ReturnType<typeof stepCountIs>
+  stopWhen: StopCondition<ToolSet> | StopCondition<ToolSet>[]
   timeout: {
     totalMs: number
     toolMs: number

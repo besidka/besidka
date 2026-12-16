@@ -2519,7 +2519,9 @@ Where this differs from sections 7.2 and 7.6:
   tool history without the declaration). A withheld tool with `web` taint
   (the web search, grounding and URL context family) leaves the step even
   then: its earlier calls and results become a text note in the step's
-  messages (`toWebSearchNotes`). The OpenRouter
+  messages (`toWebSearchNotes`), and a call of it still waiting for its
+  deferred result ends the loop (`stopsOnWithheldProviderCall`). The
+  OpenRouter
   web plugin, a request setting and not a tool, is turned off with
   `providerOptions.openrouter.plugins: []` (`docs/besidka-tools.md`, "Web
   search after a private read"). What is left of the old gap: on Anthropic

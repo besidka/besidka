@@ -1609,13 +1609,21 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
         }]
 
         blocks.forEach((block, index) => {
-          const { partialJson, ...contentBlock } = block
+          const { partialJson, textDelta, ...contentBlock } = block
 
           events.push({
             type: 'content_block_start',
             index,
             content_block: contentBlock,
           })
+
+          if (typeof textDelta === 'string') {
+            events.push({
+              type: 'content_block_delta',
+              index,
+              delta: { type: 'text_delta', text: textDelta },
+            })
+          }
 
           if (typeof partialJson === 'string') {
             events.push({
@@ -1716,6 +1724,69 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
             text: expect.stringContaining('https://ziglang.org'),
           }))
         }
+      })
+
+      it.each([
+        'ask',
+        'blocked',
+      ] as const)('ends the loop when Anthropic would answer a search started '
+        + 'next to a read only in the next request, in %s mode', async (
+        mode,
+      ) => {
+        mocks.webSearchPrivateReadMode = mode
+
+        const requestBodies: any[] = []
+        const responses = [
+          anthropicMessage([
+            {
+              type: 'server_tool_use',
+              id: 'srvtoolu_1',
+              name: 'web_search',
+              input: {},
+              partialJson: JSON.stringify({ query: 'zig release' }),
+            },
+            {
+              type: 'tool_use',
+              id: 'toolu_2',
+              name: 'memory_read',
+              input: {},
+              partialJson: JSON.stringify({ id: 'topics/pasta' }),
+            },
+          ], 'tool_use'),
+          anthropicMessage([
+            { type: 'text', text: '', textDelta: 'Answer.' },
+          ], 'end_turn'),
+          anthropicMessage([
+            { type: 'text', text: '', textDelta: 'Never reached.' },
+          ], 'end_turn'),
+        ]
+        const provider = createAnthropic({
+          apiKey: 'test-key',
+          fetch: async (_url, init) => {
+            requestBodies.push(JSON.parse(String(init?.body)))
+
+            return responses.shift() ?? anthropicMessage([], 'end_turn')
+          },
+        })
+
+        await runOnAnthropic([], provider('claude-haiku-4-5'))
+
+        const secondBody = requestBodies[1]
+        const blocks = (secondBody?.messages ?? []).flatMap(
+          (message: any) => {
+            return Array.isArray(message.content) ? message.content : []
+          },
+        )
+
+        expect(requestBodies).toHaveLength(2)
+        expect(secondBody?.messages.at(-1)?.role).toBe('user')
+        expect(blocks.some((block: any) => {
+          return block.type === 'server_tool_use'
+        })).toBe(false)
+        expect(blocks).toContainEqual(expect.objectContaining({
+          type: 'text',
+          text: expect.stringContaining('It did not run'),
+        }))
       })
     })
 

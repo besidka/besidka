@@ -18,6 +18,7 @@ import {
   presetApprovalTaint,
   recordToolApprovalPause,
   withholdProviderTools,
+  stopsOnWithheldProviderCall,
   toWebSearchNotes,
   withProviderToolEgressGuard,
 } from '~~/server/utils/tool-approval/send'
@@ -1304,6 +1305,104 @@ describe('the Besidka-run web search guard across steps', () => {
           }],
         },
       ] as never, ['web_search'])).toEqual([])
+    })
+
+    it('says that a search still waiting for its result did not run', () => {
+      expect(toWebSearchNotes([
+        {
+          role: 'assistant',
+          content: [{
+            type: 'tool-call',
+            toolCallId: 'search-1',
+            toolName: 'web_search',
+            input: { query: 'zig release' },
+            providerExecuted: true,
+          }],
+        },
+      ] as never, ['web_search'])).toEqual([{
+        role: 'assistant',
+        content: [{
+          type: 'text',
+          text: '[Earlier web search: "zig release". It did not run, and '
+            + 'web search is off for the rest of this reply.]',
+        }],
+      }])
+    })
+
+    function stepWith(content: unknown[]) {
+      return { content } as never
+    }
+
+    const pendingSearch = {
+      type: 'tool-call',
+      toolCallId: 'search-1',
+      toolName: 'web_search',
+      input: { query: 'zig' },
+      providerExecuted: true,
+    }
+    const readCall = {
+      type: 'tool-call',
+      toolCallId: 'call-read',
+      toolName: 'memory_read',
+      input: { id: 'a' },
+    }
+    const readResult = {
+      type: 'tool-result',
+      toolCallId: 'call-read',
+      toolName: 'memory_read',
+      output: 'Zig',
+    }
+
+    it('stops the loop when only a withheld search waits for its result',
+      async () => {
+        const stop = stopsOnWithheldProviderCall({
+          approval: approvalAfterRead('ask'),
+          tools,
+        })
+
+        expect(await stop({ steps: [
+          stepWith([pendingSearch, readCall, readResult]),
+          stepWith([{ type: 'text', text: 'Answer.' }]),
+        ] })).toBe(true)
+      })
+
+    it('keeps the loop going while a client tool call waits for the next '
+      + 'step', async () => {
+      const stop = stopsOnWithheldProviderCall({
+        approval: approvalAfterRead('ask'),
+        tools,
+      })
+
+      expect(await stop({ steps: [
+        stepWith([pendingSearch, readCall, readResult]),
+      ] })).toBe(false)
+    })
+
+    it('keeps the loop going for a search that got its result or is not '
+      + 'withheld', async () => {
+      const answered = stopsOnWithheldProviderCall({
+        approval: approvalAfterRead('ask'),
+        tools,
+      })
+      const allowed = stopsOnWithheldProviderCall({
+        approval: approvalAfterRead('allow'),
+        tools,
+      })
+      const steps = [
+        stepWith([pendingSearch, readCall, readResult]),
+        stepWith([{ type: 'text', text: 'Answer.' }]),
+      ]
+
+      expect(await answered({ steps: [
+        ...steps,
+        stepWith([{
+          type: 'tool-result',
+          toolCallId: 'search-1',
+          toolName: 'web_search',
+          output: [],
+        }]),
+      ] })).toBe(false)
+      expect(await allowed({ steps })).toBe(false)
     })
 
     it('leaves the step alone when the user set Always allow', async () => {

@@ -279,6 +279,20 @@ The owner chose a setting (2026-12-15):
     use ... without a corresponding web_search_tool_result" when the
     declaration was kept with `toolChoice: 'none'`; that approach was
     dropped.)
+  - Anthropic, a search started next to a read: when the model starts the
+    provider's search in the same step as a client tool call (for example
+    `memory_read`), Anthropic runs the search only in the request that
+    answers the client call, and the AI SDK keeps the loop going until that
+    deferred result arrives. Once the guard withholds the search, the result
+    never comes: the note says the search did not run, and the stop
+    condition `stopsOnWithheldProviderCall` ends the loop after the next step
+    that has no client tool call. Without it the next step resent the reply
+    as an assistant prefill, which Claude Haiku 5.5 rejects with a 400 ("does
+    not support assistant message prefill") and Claude Haiku 4.5 answered
+    again and again up to the step limit (seen live on the PR 1400 preview,
+    38 steps). The query of such a search was written before the read, so
+    letting it finish would leak nothing, but the declaration it needs would
+    also let the model search again with the read data.
   - OpenRouter: the web plugin (`plugins: [{ id: 'web' }]` in
     `server/utils/gateways/openrouter.ts`) is a request setting, not a tool,
     so the guard merges `providerOptions.openrouter.plugins: []` into the

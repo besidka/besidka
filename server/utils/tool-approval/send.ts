@@ -1,6 +1,7 @@
 import type {
   ModelMessage,
   PrepareStepFunction,
+  StopCondition,
   ToolApprovalStatus,
   ToolSet,
   UIMessageChunk,
@@ -1860,13 +1861,71 @@ export function withProviderToolEgressGuard(input: {
   }
 }
 
+/**
+ * Ends the tool loop when a step leaves no client tool call to answer while
+ * a provider-executed call of a withheld tool still waits for its result.
+ * Anthropic runs a web search that the model starts next to a client tool
+ * call only in the request that answers that client call (the AI SDK's
+ * deferred results), and the AI SDK keeps the loop going until the result
+ * arrives. Once the guard withholds the search, it never arrives, so the
+ * next step would send the reply back as an assistant prefill: a 400 on
+ * models without prefill, and a loop up to the step limit on the others
+ * (BES-630).
+ */
+export function stopsOnWithheldProviderCall(input: {
+  approval: SendToolApproval
+  tools: ToolSet | undefined
+}): StopCondition<ToolSet> {
+  return ({ steps }) => {
+    const lastStep = steps.at(-1)
+
+    if (!lastStep) {
+      return false
+    }
+
+    const hasClientCall = lastStep.content.some((part) => {
+      return part.type === 'tool-call' && part.providerExecuted !== true
+    })
+
+    if (hasClientCall) {
+      return false
+    }
+
+    const withheld = input.approval.listWithheldProviderTools(input.tools)
+
+    if (withheld.length === 0) {
+      return false
+    }
+
+    const answered = new Set<string>()
+
+    for (const step of steps) {
+      for (const part of step.content) {
+        if (part.type === 'tool-result' || part.type === 'tool-error') {
+          answered.add(part.toolCallId)
+        }
+      }
+    }
+
+    return steps.some((step) => {
+      return step.content.some((part) => {
+        return part.type === 'tool-call'
+          && part.providerExecuted === true
+          && withheld.includes(part.toolName)
+          && !answered.has(part.toolCallId)
+      })
+    })
+  }
+}
+
 const WEB_SEARCH_NOTE_MAX_RESULTS = 10
 
 /**
  * Replaces the provider-executed calls of the given web search tools, and
  * their results, with a text note that keeps the query and the result
- * titles and links. Used when the search must leave a step on a route whose
- * API rejects a tool use without its declaration (Anthropic).
+ * titles and links, or says that a call still waiting for its deferred
+ * result did not run. Used when the search must leave a step on a route
+ * whose API rejects a tool use without its declaration (Anthropic).
  */
 export function toWebSearchNotes(
   messages: ModelMessage[],
@@ -1902,7 +1961,11 @@ export function toWebSearchNotes(
       if (part.type === 'tool-call' && toolNames.includes(part.toolName)) {
         return [{
           type: 'text' as const,
-          text: describeWebSearch(part.input, results.get(part.toolCallId)),
+          text: describeWebSearch(
+            part.input,
+            results.has(part.toolCallId),
+            results.get(part.toolCallId),
+          ),
         }]
       }
 
@@ -1917,7 +1980,11 @@ export function toWebSearchNotes(
   })
 }
 
-function describeWebSearch(input: unknown, output: unknown): string {
+function describeWebSearch(
+  input: unknown,
+  hasRun: boolean,
+  output: unknown,
+): string {
   const query = isRecord(input) && typeof input.query === 'string'
     ? input.query
     : null
@@ -1936,6 +2003,11 @@ function describeWebSearch(input: unknown, output: unknown): string {
   const heading = query
     ? `[Earlier web search: "${query}".`
     : '[Earlier web search.'
+
+  if (!hasRun) {
+    return `${heading} It did not run, and web search is off for the `
+      + 'rest of this reply.]'
+  }
 
   return lines.length > 0
     ? `${heading} Results:\n${lines.join('\n')}]`

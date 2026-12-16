@@ -82,6 +82,7 @@ import {
   streamText,
   smoothStream,
   hasToolCall,
+  stepCountIs,
   convertToModelMessages,
   readUIMessageStream,
   toUIMessageStream,
@@ -522,6 +523,7 @@ import {
   recordToolApprovalPause,
   sendsWebSearch,
   withholdProviderTools,
+  stopsOnWithheldProviderCall,
   withProviderToolEgressGuard,
 } from '~~/server/utils/tool-approval/send'
 import {
@@ -3430,6 +3432,15 @@ export default defineEventHandler(async (event) => {
           ? { requestSearchOptions: { openrouter: { plugins: [] } } }
           : {}),
       }),
+      stopWhen: [
+        ...(containerToolLoopOptions?.stopWhen
+          ? [containerToolLoopOptions.stopWhen].flat()
+          : [stepCountIs(1)]),
+        stopsOnWithheldProviderCall({
+          approval: toolApprovalSend,
+          tools: parsedTools.tools,
+        }),
+      ],
     }
     : containerToolLoopOptions
   const forcedSearchToolName = autoWebSearch.forceSearch && !isResume
@@ -4051,7 +4062,7 @@ export default defineEventHandler(async (event) => {
                 ...toolLoopOptions,
                 stopWhen: toolLoopOptions.stopWhen
                   ? [
-                    toolLoopOptions.stopWhen,
+                    ...[toolLoopOptions.stopWhen].flat(),
                     hasToolCall(RUN_CODE_REQUEST_TOOL_NAME),
                   ]
                   : hasToolCall(RUN_CODE_REQUEST_TOOL_NAME),
