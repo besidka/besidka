@@ -50,6 +50,14 @@ the user did not turn Run code on for this message, the chat holds no Google
 tool content (which keeps Run code off anyway), and the user's mode is not
 Off. Nothing else changes in a send that does not offer it.
 
+The request is offered on every request of a message, also in the reply that
+resumes after another approval card and in a later round (BES-638). Before,
+it was offered only on the first request, so a model that read memory, got a
+web search card and then needed code had no way to ask. One exception: in
+Automatic mode it is not offered in the last round of a message
+(`TOOL_ROUNDS_PER_MESSAGE`), because Automatic turns Run code on in a new
+round that would then not be allowed.
+
 The call never starts a sandbox. It only records the user's yes; Run code
 starts in the continuation, with the same gate as a send where the user
 turned it on:
@@ -143,10 +151,6 @@ which is why its Auto mode can guess up front.
 
 ### Not in this version
 
-- The request is offered only on the first request of a message, never in an
-  approval resume or a later round, so a model that finds it needs code after
-  a connector result in round 2 cannot ask. This also keeps it clear of the
-  10-round limit.
 - Earlier files named by `fileIds` go only into the Run code round that the
   request opened. A later round of the same message (the tool budget's
   `{ continue }`) uploads only the current message's attachments again, so

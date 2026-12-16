@@ -2763,8 +2763,7 @@ export default defineEventHandler(async (event) => {
   const resumeAnswersRunCodeRequest = resume?.loaded.answers.some((answer) => {
     return isRunCodeRequestToolName(answer.record.toolName)
   }) === true
-  const canRunCodeRequestBeOffered = !isResume
-    && !codeExecutionGate.active
+  const canRunCodeRequestBeOffered = !codeExecutionGate.active
     && canOfferRunCodeRequest({
       isCodeExecutionActive: sendFeatures.isFeatureActive('code-execution'),
       isToolApprovalsActive: toolApprovalsActive,
@@ -2780,8 +2779,12 @@ export default defineEventHandler(async (event) => {
   const runCodeRequestMode = canRunCodeRequestBeOffered
     ? await loadRunCodeRequestMode(userId, db)
     : null
+  const isLastToolRound = (
+    resume?.round ?? readLastToolRound(resume?.assistant.parts ?? []) + 1
+  ) >= TOOL_ROUNDS_PER_MESSAGE
   const isRunCodeRequestOffered = runCodeRequestMode !== null
     && runCodeRequestMode !== 'blocked'
+    && !(runCodeRequestMode === 'allow' && isLastToolRound)
   const isRunCodeRequestRegistered = isRunCodeRequestOffered
     || (toolApprovalsActive && resumeAnswersRunCodeRequest)
   const imageRequestInstruction = buildImageRequestInstruction({
