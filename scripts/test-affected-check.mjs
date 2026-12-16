@@ -1058,6 +1058,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/scripts/models-snapshot.spec.ts',
     'tests/unit/scripts/detect-model-successors.spec.ts',
     'tests/unit/scripts/propose-model-successors-rehearsal.spec.ts',
+    'tests/unit/scripts/detect-new-family-models.spec.ts',
     'tests/unit/utils/model.spec.ts',
     'tests/unit/utils/cost-map.spec.ts',
     ...modelsTriggerTests,
@@ -3439,7 +3440,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(providers\/(index|merge|google|openai|anthropic|xai|deepseek|moonshotai|qwen)\.ts|providers\/data\/models-dev-snapshot\.json|tests\/unit\/providers\/(anthropic|xai|deepseek|moonshotai|qwen)\.spec\.ts|scripts\/(fetch-models-metadata|models-snapshot|audit-curated-models|detect-model-successors|propose-model-successors|models-dev-catalog)\.mjs|shared\/types\/providers\.d\.ts)$/,
+        /^(providers\/(index|merge|google|openai|anthropic|xai|deepseek|moonshotai|qwen)\.ts|providers\/data\/models-dev-snapshot\.json|tests\/unit\/providers\/(anthropic|xai|deepseek|moonshotai|qwen|reasoning-control-state)\.spec\.ts|tests\/unit\/scripts\/detect-new-family-models\.spec\.ts|scripts\/(fetch-models-metadata|models-snapshot|audit-curated-models|detect-model-successors|propose-model-successors|detect-new-family-models|propose-new-family-drafts|models-dev-catalog)\.mjs|shared\/types\/providers\.d\.ts)$/,
       tests: modelCatalogTests,
     },
     {

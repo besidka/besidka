@@ -818,6 +818,116 @@ the issue. The file is checked by
 providers, a reason for every id, and no id that is curated. `models:fetch`
 prints the same problems in its log.
 
+### Draft entries for new model families (BES-623)
+
+The successor detector only proposes a model whose family already has a
+curated member at the same price. A new family (`claude-fable-5-2`), a new
+price tier or a family whose template needs a human never got a proposal,
+so the refresh PR carried only a list of ids and someone had to curate
+each model from scratch. Since 2026-12-16 the drift check also writes a
+**draft entry** for such a model, so the PR carries a starting point a
+reviewer corrects instead of an empty slot.
+
+`scripts/detect-new-family-models.mjs` (pure logic,
+`tests/unit/scripts/detect-new-family-models.spec.ts`) picks the
+candidates, and `scripts/propose-new-family-drafts.mjs` (CLI, `--dry-run`
+prints the report only) writes them. The rules:
+
+- Providers: anthropic, google, openai, xai, deepseek and moonshotai.
+  qwen is left out for the same reason the successor detector leaves it
+  out: the family parser misreads Qwen's id shapes (parameter counts read
+  as versions), and the Alibaba catalog lists many third-party models.
+- Skipped: curated ids, ids in `reviewed-uncurated-models.json`, ids in
+  `DECLINED_IDS`, ids the successor step proposed in the same run, and ids
+  that look like aliases or snapshots (`latest`, `preview`, `-exp`, a date
+  suffix such as `-20261201`, `-2026-12-01` or `-1214`).
+- Eligible only with `tool_call: true`, text in and text out, no models.dev
+  `status`, complete snapshot fields (the same check as the successor
+  step) and a positive input and output price.
+- Released within the last 120 days, and newer than every curated model of
+  the same family. Only the newest id of a family is drafted.
+- At most 3 drafts a run, newest first. The rest stay in the unreviewed
+  list and are named under "Not drafted" in the report.
+- Template: the closest curated model of the same provider whose reasoning
+  matches the new model's (models.dev `reasoning`) and that is a plain chat
+  model (no research, image generation, `status`, `retiredAt` or
+  `reasoningAlwaysOn`, price per 1M tokens). A curated id that is a token
+  prefix of the new id wins (`gpt-6.3-astra` for
+  `gpt-6.3-astra-healthcare`), otherwise the one with the closest price. A
+  model with no matching template is not drafted.
+
+The draft copies tools and reasoning from the template with
+`renderCuratedEntry()`, which writes `cannotDisable` and `defaultLevel`
+too. It goes in as the first entry of the provider file (newest first),
+the pinned provider spec gains the id the same way a successor does, and a
+copied `cannotDisable` also adds the id, with the template's audited value,
+to `cannotDisableDefaults` in
+`tests/unit/providers/reasoning-control-state.spec.ts`
+(`insertAuditedCannotDisableEntry()`). Before 2026-12-16 the successor
+proposer dropped `cannotDisable` and `defaultLevel` from its entries, so a
+successor of such a model would have failed that spec; it now uses the same
+helpers.
+
+In the workflow the drafts run after **Commit proposed curation**, and only
+when the refreshed snapshot passed: `models:fetch` runs again so the
+drafted ids get snapshot entries (exit 3 counts as a pass when every
+drafted id is in the snapshot), then `scripts/validate-model-catalog.sh`.
+`node scripts/drift-check-decision.mjs --drafts` (`decideDraftEntries()`)
+keeps the drafts only when all three passed. Otherwise every draft is reset
+away, the reason (`script`, `fetch` or `validation`) and the failed log go
+into a "New model drafts dropped" section of the PR body and the job
+summary, and the run does not fail: the models stay in the unreviewed list
+and its issue. Kept drafts are a separate commit (`feat(models): draft an
+entry for <id>`), open a refresh PR even when the snapshot did not change,
+and always make it a **draft PR** with a "New model drafts" section and a
+reviewer checklist.
+
+A draft is a guess, and the bot PR is not where it gets fixed. The bot PR
+gets no CI and no preview (`preview-build.yml` does not fire for a PR
+opened with `github.token`), and the next Monday or Thursday run rebuilds
+`chore/models-metadata-drift` from `main` and force-pushes it, which wipes
+any commit a reviewer pushed there. So the review goes on its own branch:
+
+1. Start a branch from the bot branch, named like any feature branch:
+   `git fetch origin chore/models-metadata-drift`, then
+   `git switch -c feat/BES-<n>-<model> FETCH_HEAD`. It carries the
+   snapshot refresh and the draft commit, so nothing conflicts.
+2. Do the full impact review there for every drafted model: price against
+   the provider's pricing page (`pinnedCost` when models.dev differs, cache
+   read and write included), tools and reasoning against the provider's
+   docs, the starter and project memory models, the landing FAQ, key
+   guides, and older models the new one replaces. Open a normal PR; it
+   gets CI and a `pr-<n>` preview, where a test send checks the model.
+3. Once that PR merges, close the bot PR. The next run finds the ids
+   curated and opens a fresh refresh PR only if something is left.
+
+To reject a draft, delete its entry and spec lines in that branch and add
+the id with a reason to `reviewed-uncurated-models.json`, so it is not
+drafted again.
+
+Only ids that match `^[a-z0-9][a-z0-9.-]*$` (`SAFE_MODEL_ID_PATTERN` in
+`scripts/detect-model-successors.mjs`) are drafted or even named in the
+report, and `renderCuratedEntry()` refuses any other id. models.dev is a
+public community repository, and a drafted id is written into
+`providers/*.ts`, the specs and `$GITHUB_OUTPUT`, which CI then runs and
+reads in a job with a write token: an id with a quote, a backtick or a
+newline would be code. Every curated id matches the pattern. The upstream
+name in the report loses backticks and control characters
+(`toReportText()`), a price must be a number and a release date must look
+like `YYYY-MM-DD`, because the report goes into a code fence in the PR body.
+
+A draft step that crashes (`script`) or a refetch that fails (`fetch`)
+does not turn the run red, but it raises its own Linear alert, "models.dev
+drift check: new model drafts failed" (priority 3), which the next run
+with a clean draft step resolves. A validation drop stays quiet: the
+drafted model was simply not good enough, and it stays in the unreviewed
+list. Without the alert a broken draft script would go unseen, the way the
+drift check itself failed for seven weeks (BES-617).
+
+The template's "closest price" uses the models.dev price, not a curated
+`pinnedCost`, so for a template with a pinned price another template can
+win. The draft is reviewed by hand anyway, so this is left as is.
+
 ## Scheduled drift check
 
 A cron twice a week (`.github/workflows/models-drift-check.yml`,
@@ -937,6 +1047,10 @@ Step order in the job:
    `tests/unit/providers/*.spec.ts` and the re-refreshed snapshot, with the
    message the script computed (`feat(models): propose <id> as a
    same-family successor`, or the plural form for more than one).
+   The new-model draft steps run next (see "Draft entries for new model
+   families" above): they draft, refetch, validate, decide with
+   `--drafts` (`drafts_kept`, `drafts_dropped`, `draft_drop_reason`,
+   `open_pr`, `draft_pr`), then reset or commit the drafts.
 8. Job summary gets both fetch logs, the last 80 lines of each validation
    log and, when present, the `propose-model-successors.mjs` output.
 9. **Build pull request body** — a caution banner when the snapshot fails
@@ -962,10 +1076,12 @@ Step order in the job:
     it, any change outside the listed paths gets stashed and restored
     rather than included — which would silently drop the already-committed
     `providers/*.ts` changes. Title and commit-message differ depending on
-    whether a successor was kept. When `snapshot_failed` is true the PR is
-    a draft, also when last week's refresh PR is still open (`draft:
-    always-true`, because `true` only applies on create); a passing week
-    marks an existing draft ready again with `gh pr ready`.
+    whether a successor or a draft entry was kept. When `snapshot_failed`
+    is true or a draft entry was kept (`draft_pr`), the PR is a draft,
+    also when last week's refresh PR is still open (`draft: always-true`,
+    because `true` only applies on create); a passing week with no draft
+    entry marks an existing draft ready again with `gh pr ready`. The step
+    runs when `open_pr` is true: a change, or a kept draft entry.
     **Open, update or close the unreviewed models issue** then runs on
     every run that is not canceled and has a known `found` value, also
     after a failed step or a failed fetch.

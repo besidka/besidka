@@ -108,11 +108,12 @@ describe('scripts/validate-model-catalog.sh', () => {
     }
   })
 
-  it('is used by the drift check for the snapshot and the proposal', () => {
+  it('is used by the drift check for the snapshot, the proposal and the '
+    + 'new-model drafts', () => {
     const workflow = readFileSync(workflowPath, 'utf8')
     const uses = workflow.match(/scripts\/validate-model-catalog\.sh/g) ?? []
 
-    expect(uses.length).toBeGreaterThanOrEqual(2)
-    expect(workflow).toContain('draft: ${{ steps.validation.outputs')
+    expect(uses.length).toBeGreaterThanOrEqual(3)
+    expect(workflow).toContain('draft: ${{ steps.drafts-decision.outputs')
   })
 })

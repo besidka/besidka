@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
-import { decideDriftCheck } from '../../../scripts/drift-check-decision.mjs'
+import {
+  decideDraftEntries,
+  decideDriftCheck,
+} from '../../../scripts/drift-check-decision.mjs'
 
 const repositoryRoot = resolve(__dirname, '../../..')
 const workflow = readFileSync(
@@ -231,6 +234,103 @@ describe('scripts/drift-check-decision.mjs CLI', () => {
   })
 })
 
+describe('decideDraftEntries', () => {
+  const noDrafts = {
+    changed: 'false',
+    snapshotFailed: 'false',
+    draftScriptExit: '0',
+    draftCount: '0',
+    draftFetchExit: '',
+    draftValidateExit: '',
+  }
+
+  it('does nothing when nothing was drafted', () => {
+    expect(decideDraftEntries(noDrafts)).toEqual({
+      draftsKept: false,
+      draftsDropped: false,
+      draftDropReason: '',
+      openPr: false,
+      draftPr: false,
+    })
+  })
+
+  it('keeps passing drafts and opens a draft PR for them', () => {
+    expect(decideDraftEntries({
+      ...noDrafts,
+      draftCount: '2',
+      draftFetchExit: '0',
+      draftValidateExit: '0',
+    })).toEqual({
+      draftsKept: true,
+      draftsDropped: false,
+      draftDropReason: '',
+      openPr: true,
+      draftPr: true,
+    })
+  })
+
+  it('drops drafts that fail validation without opening a PR', () => {
+    expect(decideDraftEntries({
+      ...noDrafts,
+      draftCount: '1',
+      draftFetchExit: '0',
+      draftValidateExit: '1',
+    })).toEqual({
+      draftsKept: false,
+      draftsDropped: true,
+      draftDropReason: 'validation',
+      openPr: false,
+      draftPr: false,
+    })
+  })
+
+  it('drops drafts whose fetch failed, treating a skipped validation as '
+    + 'failed', () => {
+    expect(decideDraftEntries({
+      ...noDrafts,
+      changed: 'true',
+      draftCount: '1',
+      draftFetchExit: '1',
+    })).toMatchObject({
+      draftsKept: false,
+      draftsDropped: true,
+      draftDropReason: 'fetch',
+      openPr: true,
+      draftPr: false,
+    })
+  })
+
+  it('reports a failed draft script as dropped', () => {
+    expect(decideDraftEntries({
+      ...noDrafts,
+      draftScriptExit: '1',
+      draftCount: '',
+    })).toMatchObject({
+      draftsKept: false,
+      draftsDropped: true,
+      draftDropReason: 'script',
+    })
+  })
+
+  it('keeps a failing snapshot PR a draft when the draft step was '
+    + 'skipped', () => {
+    expect(decideDraftEntries({
+      changed: 'true',
+      snapshotFailed: 'true',
+      draftScriptExit: '',
+      draftCount: '',
+      draftFetchExit: '',
+      draftValidateExit: '',
+    })).toEqual({
+      draftsKept: false,
+      draftsDropped: false,
+      draftDropReason: '',
+      openPr: true,
+      draftPr: true,
+    })
+  })
+})
+
 describe('models-drift-check workflow wiring', () => {
   const fetchFailureStepName = 'Raise the drift-check failure alert'
   const workflowFailureStepName = 'Raise the workflow failure alert'
@@ -247,6 +347,56 @@ describe('models-drift-check workflow wiring', () => {
     expect(workflow).toContain('\'always-true\' || \'false\'')
     expect(workflow).toContain('gh pr ready')
   })
+
+  it('validates new-model drafts apart and drops them on failure', () => {
+    const drafts = stepNamed('Draft entries for new models')
+    const fetchDrafts = stepNamed('Refresh snapshot for draft entries')
+    const validateDrafts = stepNamed('Validate catalog with draft entries')
+    const decision = stepNamed('Decide on draft entries')
+    const drop = stepNamed('Drop draft entries')
+    const commit = stepNamed('Commit draft entries')
+    const stepNames = steps.map(step => step.name)
+
+    expect(drafts.if).toContain(
+      'steps.validation.outputs.snapshot_failed != \'true\'',
+    )
+    expect(drafts.run).toContain('node scripts/propose-new-family-drafts.mjs')
+    expect(drafts.run).toContain('exit 0')
+    expect(fetchDrafts.run).toContain('models-fetch-drafts.log')
+    expect(fetchDrafts.env?.DRAFT_IDS)
+      .toBe('${{ steps.drafts.outputs.draft_ids }}')
+    expect(validateDrafts.run).toContain('drafts-validate.log')
+    expect(decision.run)
+      .toBe('node scripts/drift-check-decision.mjs --drafts')
+    expect(drop.if)
+      .toBe('steps.drafts-decision.outputs.drafts_dropped == \'true\'')
+    expect(drop.run).toContain('git reset --hard HEAD')
+    expect(commit.if)
+      .toBe('steps.drafts-decision.outputs.drafts_kept == \'true\'')
+    expect(stepNames.indexOf('Draft entries for new models'))
+      .toBeGreaterThan(stepNames.indexOf('Commit proposed curation'))
+    expect(stepNames.indexOf('Commit draft entries'))
+      .toBeLessThan(stepNames.indexOf('Open pull request'))
+  })
+
+  it('opens the refresh PR as a draft while it carries new-model drafts',
+    () => {
+      const openPr = stepNamed('Open pull request') as WorkflowStep & {
+        with?: Record<string, string>
+      }
+      const markReady = stepNamed('Mark refresh PR ready for review')
+
+      expect(openPr.if)
+        .toBe('steps.drafts-decision.outputs.open_pr == \'true\'')
+      expect(openPr.with?.draft).toBe(
+        '${{ steps.drafts-decision.outputs.draft_pr == \'true\' '
+        + '&& \'always-true\' || \'false\' }}',
+      )
+      expect(markReady.if)
+        .toContain('steps.drafts-decision.outputs.draft_pr != \'true\'')
+      expect(stepNamed('Build pull request body').run)
+        .toContain('## New model drafts')
+    })
 
   it('keeps the first fetch log apart from the proposal fetch log', () => {
     expect(workflow).toContain('models-fetch-proposed.log')
@@ -355,5 +505,31 @@ describe('models-drift-check workflow wiring', () => {
       expect(step.run).not.toContain('gh issue')
     }
     expect(workflow.match(/gh issue create/g)).toHaveLength(1)
+  })
+
+  it('alerts on a crashed draft script or refetch and never fails the run', () => {
+    const step = stepNamed('Raise or close the draft entries alert')
+    const names = steps.map(candidate => candidate.name)
+
+    expect(step.if).toContain('!cancelled()')
+    expect((step as { 'continue-on-error'?: boolean })['continue-on-error'])
+      .toBe(true)
+    expect(step.env?.DROP_REASON)
+      .toBe('${{ steps.drafts-decision.outputs.draft_drop_reason }}')
+    expect(step.run).toContain('"$DROP_REASON" == "script"')
+    expect(step.run).toContain('"$DROP_REASON" == "fetch"')
+    expect(step.run).toContain('--priority 3')
+    expect(step.run).toContain('--resolve')
+    expect(step.run).not.toContain('exit 1')
+    expect(names.indexOf('Raise or close the draft entries alert'))
+      .toBeGreaterThan(names.indexOf('Decide on draft entries'))
+  })
+
+  it('sends draft PR reviewers to their own branch, not the bot PR', () => {
+    const body = stepNamed('Build pull request body').run ?? ''
+
+    expect(body).toContain('git switch -c feat/BES-<n>-<model> FETCH_HEAD')
+    expect(body).toContain('no CI and no preview')
+    expect(body).not.toContain('test a send on the PR preview')
   })
 })
