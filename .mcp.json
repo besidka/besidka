@@ -6,7 +6,12 @@
     },
     "besidka": {
       "type": "http",
-      "url": "https://besidka.com/mcp"
+      "url": "https://besidka.com/mcp",
+      "directTools": true
+    },
+    "linear": {
+      "type": "http",
+      "url": "https://mcp.linear.app/mcp"
     }
   }
 }
