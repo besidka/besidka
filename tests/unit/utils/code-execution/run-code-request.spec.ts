@@ -16,6 +16,7 @@ import {
   createRunCodeRequestTool,
   hasTurnedOnRunCode,
   readRunCodeRequestCallFileIds,
+  withholdCodeExecutionForBlockedMode,
 } from '~~/server/utils/code-execution/run-code-request'
 import { resolveToolApproval } from '~~/server/utils/tool-approval/policy'
 import { createSendToolApproval } from '~~/server/utils/tool-approval/send'
@@ -91,9 +92,33 @@ describe('canOfferRunCodeRequest', () => {
       requestedTools: ['code_execution'] as ModelTool[],
     }],
     ['the chat holds Google tool content', { holdsGoogleToolContent: true }],
-    ['the user set it to Never', { mode: 'blocked' }],
+    ['the user set it to Blocked', { mode: 'blocked' }],
   ])('does not offer it when %s', (_label, overrides) => {
     expect(canOfferRunCodeRequest(offerInput(overrides))).toBe(false)
+  })
+})
+
+describe('withholdCodeExecutionForBlockedMode (BES-639)', () => {
+  const gate = {
+    tools: ['web_search', 'code_execution'] as ModelTool[],
+    active: true,
+    filesActive: true,
+  }
+
+  it('drops Run code when the user set it to Blocked', () => {
+    expect(withholdCodeExecutionForBlockedMode(gate, 'blocked')).toEqual({
+      tools: ['web_search'],
+      active: false,
+      filesActive: false,
+    })
+  })
+
+  it.each<[string, ToolPermissionMode | null]>([
+    ['Needs approval', 'ask'],
+    ['Always allow', 'allow'],
+    ['no setting', null],
+  ])('keeps Run code under %s', (_label, mode) => {
+    expect(withholdCodeExecutionForBlockedMode(gate, mode)).toBe(gate)
   })
 })
 

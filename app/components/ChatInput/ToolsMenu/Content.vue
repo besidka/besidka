@@ -68,8 +68,10 @@
       v-if="state.codeExecution?.visible"
       :is-highlighted="highlightedSection === 'code'"
       :is-enabled="state.codeExecution.enabled"
+      :is-blocked="state.codeExecution.blocked === true"
       :provider-id="state.codeExecution.providerId"
       @toggle="emit('toggle-code-execution', $event)"
+      @open-permissions="emit('open-chat-tool-permissions')"
     />
     <ChatInputToolsMenuSection
       v-if="isImageRowVisible"
@@ -239,6 +241,7 @@ const emit = defineEmits<{
   'toggle-auto-web-search': [isOn: boolean]
   'toggle-image-generation': []
   'toggle-code-execution': [isOn: boolean]
+  'open-chat-tool-permissions': []
   'select-reasoning-level': [level: ReasoningLevel]
   'save-default-reasoning-level': [level: ReasoningLevel]
   'open-project-picker': []

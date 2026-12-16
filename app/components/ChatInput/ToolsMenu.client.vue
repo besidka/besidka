@@ -233,6 +233,8 @@ const emit = defineEmits<{
   'remove-tile': [id: ChatInputTileId]
 }>()
 
+const { open: openChatToolPermissions } = useChatToolPermissionsPanel()
+
 const HIGHLIGHT_DURATION_MS = 1200
 const CHECKED_RADIO_SELECTOR = 'input[type="radio"]:checked:not(:disabled)'
 const FOCUSABLE_SELECTOR = [
@@ -365,6 +367,9 @@ const contentListeners = {
   }),
   'onOpenConnectorsPicker': closeAfter(() => {
     emit('open-connectors-picker')
+  }),
+  'onOpenChatToolPermissions': closeAfter(() => {
+    openChatToolPermissions()
   }),
 }
 

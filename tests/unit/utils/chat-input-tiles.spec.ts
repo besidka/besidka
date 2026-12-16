@@ -443,6 +443,18 @@ describe('code execution tile', () => {
     expect(tileIds(state)).toEqual([])
   })
 
+  it('adds no tile while Run code is blocked in Chat tool permissions', () => {
+    expect(tileIds({
+      ...createState(),
+      codeExecution: {
+        visible: true,
+        enabled: true,
+        blocked: true,
+        providerId: 'openai',
+      },
+    })).not.toContain('code')
+  })
+
   it('adds no tile for a deep research model', () => {
     expect(tileIds({
       ...createState({ isDeepResearchModel: true }),

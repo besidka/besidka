@@ -20,6 +20,7 @@ const storedValues = new Map<string, string>()
 
 function mountSection(props: {
   isEnabled?: boolean
+  isBlocked?: boolean
   providerId?: string | null
 } = {}) {
   return mountSuspended(CodeExecutionSection, {
@@ -189,5 +190,56 @@ describe('ChatInput/ToolsMenu/CodeExecutionSection', () => {
 
     expect(wrapper.get('[data-testid="code-execution-note"]').text())
       .toContain('(see your provider\'s pricing)')
+  })
+
+  describe('when Run code is blocked in Chat tool permissions', () => {
+    it('shows the switch off and disabled with a tooltip', async () => {
+      const wrapper = await mountSection({ isEnabled: true, isBlocked: true })
+      const toggle = wrapper.get(
+        '[data-testid="tools-code-execution-toggle"]',
+      )
+      const input = toggle.element as HTMLInputElement
+
+      expect(input.checked).toBe(false)
+      expect(input.disabled).toBe(true)
+      expect(wrapper.get('[data-testid="tools-code-execution-hint"]').text())
+        .toBe('Blocked in Chat tool permissions')
+      expect(wrapper.get('label').attributes('data-tooltip'))
+        .toBe('Run code is blocked in Chat tool permissions')
+    })
+
+    it('never turns on or asks to confirm', async () => {
+      const wrapper = await mountSection({
+        providerId: 'openai',
+        isBlocked: true,
+      })
+
+      const toggle = wrapper.get(
+        '[data-testid="tools-code-execution-toggle"]',
+      )
+
+      await toggle.setValue(true)
+
+      expect(wrapper.emitted('toggle')).toBeUndefined()
+      expect(document.activeElement?.getAttribute('data-testid'))
+        .not.toBe('code-execution-confirm-accept')
+    })
+
+    it('opens Chat tool permissions from the link', async () => {
+      const wrapper = await mountSection({ isBlocked: true })
+
+      await wrapper.get('[data-testid="code-execution-open-permissions"]')
+        .trigger('click')
+
+      expect(wrapper.emitted('open-permissions')).toEqual([[]])
+    })
+
+    it('shows no link while Run code is allowed', async () => {
+      const wrapper = await mountSection()
+
+      expect(wrapper.find('[data-testid="code-execution-open-permissions"]')
+        .exists()).toBe(false)
+      expect(wrapper.get('label').attributes('data-tooltip')).toBeUndefined()
+    })
   })
 })

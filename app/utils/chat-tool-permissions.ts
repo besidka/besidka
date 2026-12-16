@@ -19,9 +19,10 @@ export const CHAT_TOOL_PERMISSIONS_MEMORY_DESCRIPTION = 'Reading memory '
   + 'never asks. One setting covers your account memory and every project. '
   + 'Forgetting has no Always allow, because it cannot be undone.'
 
-export const CHAT_TOOL_PERMISSIONS_RUN_CODE_DESCRIPTION = 'Whether the model '
-  + 'may turn on Run code for a message when a task needs it. Nothing runs '
-  + 'or is billed until Run code is on.'
+export const CHAT_TOOL_PERMISSIONS_RUN_CODE_DESCRIPTION = 'Whether Run code '
+  + 'may run in your chats, and whether the model may turn it on for a '
+  + 'message when a task needs it. Nothing runs or is billed until Run code '
+  + 'is on.'
 
 export const CHAT_TOOL_PERMISSIONS_WEB_SEARCH_DESCRIPTION = 'Whether the '
   + 'model may search the web after it read your memory, project knowledge, '

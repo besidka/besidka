@@ -9,7 +9,7 @@
     >
     <div class="grid min-w-0 gap-1">
       <span class="break-words text-sm font-bold leading-snug">
-        When the model needs Run code
+        {{ RUN_CODE_REQUEST_TITLE }}
       </span>
       <span
         class="text-xs text-base-content/60"
@@ -22,7 +22,6 @@
       :label="RUN_CODE_REQUEST_TITLE"
       :mode="mode"
       :modes="TOOL_PERMISSION_MODES"
-      :mode-labels="RUN_CODE_REQUEST_MODE_LABELS"
       :mode-hints="RUN_CODE_REQUEST_MODE_DESCRIPTIONS"
       :is-busy="isSaving"
       @select="save"
@@ -48,7 +47,6 @@
 <script setup lang="ts">
 import {
   RUN_CODE_REQUEST_MODE_DESCRIPTIONS,
-  RUN_CODE_REQUEST_MODE_LABELS,
   RUN_CODE_REQUEST_TITLE,
 } from '#shared/utils/run-code-request'
 import { TOOL_PERMISSION_MODES } from '#shared/utils/tool-approval-policy'

@@ -1499,6 +1499,42 @@ describe('tool approval continuation', () => {
           .toEqual(expect.arrayContaining(['code_execution']))
       })
 
+    it('turns nothing on when the user set Run code to Blocked while the '
+      + 'card waited (BES-639)', async () => {
+      useRunCodeModel()
+      mocks.runCodeRequestMode = 'ask'
+
+      const paused = await pauseTurn({
+        servers: [linear],
+        steps: [toolCallChunks('call-run', REQUEST, {
+          reason: 'Edit the attached sheet',
+        })],
+      })
+
+      mocks.runCodeRequestMode = 'blocked'
+
+      await request({
+        servers: [linear],
+        steps: [textChunks('Done without code.')],
+        body: answerBody(paused.messagePublicId, [{
+          approvalId: paused.approvalIds[0],
+          approved: true,
+        }]),
+      })
+
+      const update = mocks.updates.at(-1)!
+      const openAiCalls = (globalThis as unknown as {
+        useOpenAI: ReturnType<typeof vi.fn>
+      }).useOpenAI.mock.calls
+
+      expect(findPart(update.parts, `tool-${REQUEST}`)).toMatchObject({
+        state: 'output-available',
+        output: { status: 'unavailable' },
+      })
+      expect(requestedToolsOf(openAiCalls.at(-1)))
+        .not.toContain('code_execution')
+    })
+
     it('names earlier files of the chat on the approval card (BES-560)',
       async () => {
         useRunCodeModel()
@@ -1653,12 +1689,7 @@ describe('tool approval continuation', () => {
         })])
       })
 
-    it.each([
-      ['the run-code round', 'run-code'],
-      ['a later round of the same reply', 'steps'],
-    ])('keeps Run code on in %s', async (_label, reason) => {
-      useRunCodeModel()
-      mocks.runCodeRequestMode = 'allow'
+    function pushRunCodeTurn(reason: string) {
       mocks.chatMessages.push(
         {
           id: 'row-user',
@@ -1703,6 +1734,15 @@ describe('tool approval continuation', () => {
           createdAt: new Date(),
         },
       )
+    }
+
+    it.each([
+      ['the run-code round', 'run-code'],
+      ['a later round of the same reply', 'steps'],
+    ])('keeps Run code on in %s', async (_label, reason) => {
+      useRunCodeModel()
+      mocks.runCodeRequestMode = 'allow'
+      pushRunCodeTurn(reason)
 
       await request({
         servers: [linear],
@@ -1717,6 +1757,29 @@ describe('tool approval continuation', () => {
       expect(requestedToolsOf(openAiCalls.at(-1)))
         .toEqual(expect.arrayContaining(['code_execution']))
     })
+
+    it.each([
+      ['the run-code round', 'run-code'],
+      ['a later round of the same reply', 'steps'],
+    ])('drops Run code in %s once the user set it to Blocked (BES-639)',
+      async (_label, reason) => {
+        useRunCodeModel()
+        mocks.runCodeRequestMode = 'blocked'
+        pushRunCodeTurn(reason)
+
+        await request({
+          servers: [linear],
+          steps: [textChunks('Here is the answer.')],
+          body: { continue: { messageId: 'assistant-1', round: 2 } },
+        })
+
+        const openAiCalls = (globalThis as unknown as {
+          useOpenAI: ReturnType<typeof vi.fn>
+        }).useOpenAI.mock.calls
+
+        expect(requestedToolsOf(openAiCalls.at(-1)))
+          .not.toContain('code_execution')
+      })
 
     it('offers the request again in the reply that resumes after another '
       + 'card (BES-638)', async () => {

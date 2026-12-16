@@ -108,7 +108,7 @@ function isPermissionMode(value: string): value is ToolPermissionMode {
  * Anthropic, OpenAI or Google model that runs it, the user did not turn it
  * on for this message, tool approvals are on (the request is answered on an
  * approval card, or by the user's Always allow), the user did not set the
- * request to Off, and the chat holds no Google tool content, which keeps
+ * request to Blocked, and the chat holds no Google tool content, which keeps
  * Run code off. Gemini 2.5 runs Run code only without other tools, so it is
  * never offered there.
  */
@@ -134,6 +134,29 @@ export function canOfferRunCodeRequest(input: {
     && !input.requestedTools.includes('code_execution')
     && !input.holdsGoogleToolContent
     && input.mode !== 'blocked'
+}
+
+/**
+ * The code execution gate of a send when the user set Run code to Blocked
+ * (BES-639): Run code never runs in chats, also when the user turned it on
+ * in the "+" menu, so a stale client cannot run it. The send route applies
+ * it to every request of a message (the first request, approval resumes,
+ * `{ continue }` rounds and a regenerate). `mode` is null when the setting
+ * does not apply (tool approvals off), which keeps the gate as it is.
+ */
+export function withholdCodeExecutionForBlockedMode<
+  Gate extends { tools: string[], active: boolean, filesActive: boolean },
+>(gate: Gate, mode: ToolPermissionMode | null): Gate {
+  if (mode !== 'blocked') {
+    return gate
+  }
+
+  return {
+    ...gate,
+    tools: gate.tools.filter(tool => tool !== 'code_execution'),
+    active: false,
+    filesActive: false,
+  }
 }
 
 /**
