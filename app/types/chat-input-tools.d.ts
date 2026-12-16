@@ -107,6 +107,8 @@ export interface ChatInputToolsState {
   codeExecution?: {
     visible: boolean
     enabled: boolean
+    /** Run code is set to Blocked in Chat tool permissions (BES-639). */
+    blocked?: boolean
     providerId: string | null
   }
   files: {

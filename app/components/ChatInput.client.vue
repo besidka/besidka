@@ -427,6 +427,7 @@ useStarterModel()
 
 const codeExecutionFeature = useFeature('code-execution')
 const codeExecutionFilesFeature = useFeature('code-execution.files')
+const toolApprovalsFeature = useFeature('tool-approvals')
 const skillScriptsFeature = useFeature('skills.scripts')
 const { features: loadedFeatures } = useFeatures()
 const { ensureSendConsent } = useLegalConsent()
@@ -1236,6 +1237,25 @@ const isCodeExecutionRowVisible = computed<boolean>(() => {
   return isCodeExecutionAvailable.value && !isImageGenerationActive.value
 })
 
+const isRunCodePermissionAvailable = computed<boolean>(() => {
+  return codeExecutionFeature.value.active && toolApprovalsFeature.value.active
+})
+
+const runCodePermission = useRunCodePermission({ immediate: false })
+
+watch(isRunCodePermissionAvailable, async (isAvailable) => {
+  if (!isAvailable || runCodePermission.mode.value) {
+    return
+  }
+
+  await runCodePermission.refresh()
+}, { immediate: true })
+
+const isRunCodeBlockedByPermission = computed<boolean>(() => {
+  return isRunCodePermissionAvailable.value
+    && runCodePermission.mode.value === 'blocked'
+})
+
 const canRunSkillScripts = computed<boolean>(() => {
   return skillScriptsFeature.value.active
     && isCodeExecutionRowVisible.value
@@ -1443,7 +1463,9 @@ const toolsState = computed<ChatInputToolsState>(() => {
     },
     codeExecution: {
       visible: isCodeExecutionRowVisible.value,
-      enabled: isCodeExecutionEnabled.value,
+      enabled: isCodeExecutionEnabled.value
+        && !isRunCodeBlockedByPermission.value,
+      blocked: isRunCodeBlockedByPermission.value,
       providerId: selectedModelBillingProviderId.value,
     },
     files: {
@@ -1821,7 +1843,7 @@ function toggleImageGeneration() {
 function toggleCodeExecution(isOn: boolean) {
   const withoutCodeExecution = stripCodeExecutionTool(tools.value)
 
-  if (!isOn) {
+  if (!isOn || isRunCodeBlockedByPermission.value) {
     tools.value = withoutCodeExecution
 
     return
@@ -1843,6 +1865,7 @@ const isCodeExecutionBlocked = computed<boolean>(() => {
     || isDeepResearchModel.value
     || isFeatureKnownInactive
     || isImageGenerationActive.value
+    || isRunCodeBlockedByPermission.value
 })
 
 watch(

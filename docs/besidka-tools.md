@@ -200,10 +200,18 @@ can find them from one place. It adds no new storage and no new enforcement.
     Needs approval; Always allow is shown disabled). Stored in
     `besidka_tool_permissions` through the memory tool permission routes.
     Shown while `tool-approvals` is active.
-  - Run code: `request_run_code`, stored through
+  - Run code: one row, "Use Run code", stored under the tool name
+    `request_run_code` through
     `PUT /api/v1/code-execution/run-code-permission`
-    (`app/composables/run-code-permission.ts`, shared with the Labs card).
-    Shown while `code-execution` and `tool-approvals` are active.
+    (`app/composables/run-code-permission.ts`, shared with the Labs card and
+    the composer). Shown while `code-execution` and `tool-approvals` are
+    active. It covers all of Run code in chats (BES-639): Blocked turns Run
+    code off entirely, also when the user turns it on in the "+" menu (the
+    send route drops `code_execution`, and the menu row is disabled with a
+    link back to this panel); Needs approval lets the model ask with a card;
+    Always allow lets the model turn it on by itself. Labs and this panel use
+    the same Blocked, Needs approval and Always allow labels. See
+    `docs/chats/code-execution.md`, "Blocked turns Run code off in chats".
   - Web search (BES-630): one row, `web_search_after_private_read`, with
     all three modes, stored in `besidka_tool_permissions` through
     `GET` and `PUT /api/v1/web-search/private-read-permission`

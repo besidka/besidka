@@ -375,6 +375,7 @@ for compatibility; the server and `useUserSetting` map between them.
 
 A control is revealed only when it can act. Nothing in the menu is shown
 disabled to explain itself, and nothing is inserted or removed instantly.
+The one exception is the Run code row while Run code is Blocked (below).
 
 ### Decision (owner, 2026-10-27)
 
@@ -407,6 +408,27 @@ The popover (above "+") and the mobile sheet are bottom-anchored, so any row
 that is inserted pushes everything above it, including the control just
 clicked, upward. The design therefore keeps the layout still where it can and
 animates where it cannot.
+
+### Run code blocked: the one disabled row (BES-639)
+
+The owner chose an exception to the rule above for Run code (2026-12-16,
+option A): when Run code is set to Blocked in Chat tool permissions, the Run
+code row stays in the menu, off and disabled, instead of disappearing. A
+hidden row would leave the user looking for a feature they turned on in Labs.
+
+| Piece | What it shows |
+|---|---|
+| Switch | off and `disabled`, so neither a click nor the keyboard turns it on |
+| Hint | "Blocked in Chat tool permissions" (`tools-code-execution-hint`) |
+| Tooltip | `v-tooltip` on the row: "Run code is blocked in Chat tool permissions" (`RUN_CODE_BLOCKED_HINT`) |
+| Link | an inline accent button "Open Chat tool permissions" (`code-execution-open-permissions`, `ToolsMenu/InlineButton.vue`, like the reasoning caption), which closes the menu and opens the Chat tool permissions panel |
+
+The info button and its price note stay usable. ChatInput reads the mode
+with `useRunCodePermission` (only while `code-execution` and
+`tool-approvals` are active), strips `code_execution` from its tools, and the
+tile builder adds no Run code tile. The server drops the tool too, so a stale
+client cannot run it (`docs/chats/code-execution.md`, "Blocked turns Run code
+off in chats").
 
 ### Reasoning caption
 

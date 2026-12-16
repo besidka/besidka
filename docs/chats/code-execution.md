@@ -48,7 +48,15 @@ a direct Anthropic, OpenAI or Google model whose catalog lists
 `code_execution`, it is not Gemini 2.5 (Run code there takes no other tools),
 the user did not turn Run code on for this message, the chat holds no Google
 tool content (which keeps Run code off anyway), and the user's mode is not
-Off. Nothing else changes in a send that does not offer it.
+Blocked. Nothing else changes in a send that does not offer it.
+
+The request is offered on every request of a message, also in the reply that
+resumes after another approval card and in a later round (BES-638). Before,
+it was offered only on the first request, so a model that read memory, got a
+web search card and then needed code had no way to ask. One exception: in
+Always allow mode it is not offered in the last round of a message
+(`TOOL_ROUNDS_PER_MESSAGE`), because Always allow turns Run code on in a new
+round that would then not be allowed.
 
 The call never starts a sandbox. It only records the user's yes; Run code
 starts in the continuation, with the same gate as a send where the user
@@ -56,9 +64,9 @@ turned it on:
 
 | Mode (`besidka_tool_permissions` row `request_run_code`) | What happens |
 |---|---|
-| Ask first (`ask`, default, no row) | Approval card (policy rule 16, `always-ask`, Allow once or Always allow). The card shows the model's reason and the provider's cost note (`shared/utils/code-execution-notes.ts`, the same text as the composer), so it replaces the composer's first-use confirmation. Approving resumes the reply with `code_execution` added to the turn's tools (`prepareToolApprovalContinuation`) and with input files on for that resume, so the attachments of the message reach the sandbox. |
-| Automatic (`allow`; Always allow on the card, or Labs) | The call runs without a card and is marked "Ran without asking". The send stops after that step (`hasToolCall`), answers `status: 'on'` and ends with a `data-tool-budget` part of reason `run-code`. The client continues the reply as an ordinary round (`{ continue }`). Every continuation of that reply adds `code_execution` when the reply holds a request that answered `on` (`hasTurnedOnRunCode`), so Run code stays on for that reply only; the stored user message keeps the tools the user chose, so a regenerate, an edit or a resend starts with Run code off. Like every round, it waits while the tab is hidden. |
-| Off (`blocked`) | The tool is not offered. |
+| Needs approval (`ask`, default, no row) | Approval card (policy rule 16, `always-ask`, Allow once or Always allow). The card shows the model's reason and the provider's cost note (`shared/utils/code-execution-notes.ts`, the same text as the composer), so it replaces the composer's first-use confirmation. Approving resumes the reply with `code_execution` added to the turn's tools (`prepareToolApprovalContinuation`) and with input files on for that resume, so the attachments of the message reach the sandbox. |
+| Always allow (`allow`; Always allow on the card, Labs or Chat tool permissions) | The call runs without a card and is marked "Ran without asking". The send stops after that step (`hasToolCall`), answers `status: 'on'` and ends with a `data-tool-budget` part of reason `run-code`. The client continues the reply as an ordinary round (`{ continue }`). Every continuation of that reply adds `code_execution` when the reply holds a request that answered `on` (`hasTurnedOnRunCode`), so Run code stays on for that reply only; the stored user message keeps the tools the user chose, so a regenerate, an edit or a resend starts with Run code off. Like every round, it waits while the tab is hidden. |
+| Blocked (`blocked`) | The tool is not offered, and Run code does not run at all, also when the user turns it on in the "+" menu (BES-639, below). |
 
 The mode is set in Labs under Run code (`GET` and `PUT
 /api/v1/code-execution/run-code-permission`, both behind `code-execution` and
@@ -68,10 +76,45 @@ the table, and a D1 restore resets "allow" to "ask" like every other row
 (`docs/d1-restore-reconciliation.md`). The send logs
 `attributes.runCodeRequest` (`offered`, `mode`, `resume`).
 
-Labs names the modes Off, Ask first and Automatic
-(`RUN_CODE_REQUEST_MODE_LABELS`, passed to the shared mode control as
-`modeLabels`); the stored values stay `blocked`, `ask` and `allow`. The
-approval card keeps its Always allow button, which sets Automatic.
+Labs and the Chat tool permissions panel show the same row, "Use Run code"
+(`RUN_CODE_REQUEST_TITLE`), with the labels every tool permission uses:
+Blocked, Needs approval and Always allow (BES-639). They used to say Off, Ask
+first and Automatic in Labs, which made one setting look like two. The
+descriptions are `RUN_CODE_REQUEST_MODE_DESCRIPTIONS`; the stored values
+stay `blocked`, `ask` and `allow`. The approval card keeps its Always allow
+button, which sets Always allow.
+
+### Blocked turns Run code off in chats (BES-639)
+
+One setting covers all of Run code in chats (owner decision, option A):
+
+- **Blocked**: Run code never runs. The send route drops `code_execution`
+  from the send's tools (`withholdCodeExecutionForBlockedMode` in
+  `server/utils/code-execution/run-code-request.ts`, applied inside
+  `resolveSendCodeExecutionGate`), so it holds for the first request,
+  approval resumes, `{ continue }` rounds and a regenerate, and a stale client
+  that still sends `code_execution` cannot run it. No session starts, no file
+  is uploaded and nothing is billed. Skill scripts need an active Run code
+  gate, so they stop too. A `request_run_code` card that waited while the
+  user switched to Blocked answers `status: 'unavailable'` when approved. The
+  send logs `attributes.codeExecutionGate.blockedByPermission`.
+- **Needs approval**: the model asks with a card. The user's own "+" switch
+  runs Run code without asking.
+- **Always allow**: the model turns Run code on by itself when a task needs
+  it.
+
+The setting applies only while `tool-approvals` is active, the same gate as
+the routes and the panel that set it, so a user who cannot see it is never
+held by a stored Blocked. The mode is read once per send (one D1 query, also
+used for the `request_run_code` offer).
+
+In the "+" menu the Run code row stays visible but disabled, off, with the
+hint "Blocked in Chat tool permissions", a `v-tooltip` "Run code is blocked
+in Chat tool permissions" and an "Open Chat tool permissions" link that
+closes the menu and opens the panel. The composer strips `code_execution`
+from its tools and shows no Run code tile while the mode is Blocked
+(`useRunCodePermission`, shared with Labs and the panel through one fetch
+key, so a change there shows in the composer at once).
 
 ### Images the user asks for (BES-572)
 
@@ -85,7 +128,7 @@ to go on each send, after the cached prefix:
 2. The model has Create image but it is off: photos and painted
    illustrations, the model asks the user to turn it on in the + menu.
 3. Run code on: simple graphics are drawn in code, one PNG file per image.
-4. `request_run_code` offered (Ask first or Automatic): the model calls it
+4. `request_run_code` offered (Needs approval or Always allow): the model calls it
    first, then draws the PNG files.
 5. No Run code: SVG artifacts (up to `ARTIFACT_WRITES_PER_TURN`, then it
    offers the rest), or SVG in a fenced block, and it says photos are not
@@ -98,13 +141,13 @@ and the Run code instruction say the same, so a model reads the rule
 whichever text it weighs. A send with no Run code, no svg artifacts and no
 Create image on its model gets no line.
 
-### Why Automatic and not a pre-send classifier
+### Why Always allow and not a pre-send classifier
 
 Owner question of 2026-12-06: should Run code get an Auto mode like Auto web
-search (rules plus the TypeSafe AI J1 question before the send)? No. Automatic
-already declares Run code only after the model asks, so a message that does
-not need it pays only for the `request_run_code` definition (about 150 input
-tokens a step) and starts no container. A classifier would declare
+search (rules plus the TypeSafe AI J1 question before the send)? No.
+Always allow already declares Run code only after the model asks, so a
+message that does not need it pays only for the `request_run_code`
+definition (about 150 input tokens a step) and starts no container. A classifier would declare
 `code_execution` up front on every hit, and each false positive costs:
 
 - Anthropic bills container time for attached files even when the tool is
@@ -143,10 +186,6 @@ which is why its Auto mode can guess up front.
 
 ### Not in this version
 
-- The request is offered only on the first request of a message, never in an
-  approval resume or a later round, so a model that finds it needs code after
-  a connector result in round 2 cannot ask. This also keeps it clear of the
-  10-round limit.
 - Earlier files named by `fileIds` go only into the Run code round that the
   request opened. A later round of the same message (the tool budget's
   `{ continue }`) uploads only the current message's attachments again, so
@@ -573,8 +612,8 @@ forwarded container id on later steps (a spec runs a two-step `streamText`).
 - Container CSV files are stored as produced; the CSV formula-injection
   residual of `docs/legal/prechecks/documents.md` (item 5) applies when a user
   opens one in a spreadsheet.
-- Automatic Run code next to an approval: when the model turns Run code on
-  under Automatic and, in the same step, another tool waits for the user's
+- Always allow Run code next to an approval: when the model turns Run code
+  on under Always allow and, in the same step, another tool waits for the user's
   approval, the continuation after that approval keeps Run code on
   (`hasTurnedOnRunCode`) but is not a `runCode` resume, so `filesActive`
   stays false and the message's attachments do not reach the sandbox. Files

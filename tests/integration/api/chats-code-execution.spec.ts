@@ -1346,4 +1346,69 @@ describe('chat send pipeline: provider code execution', () => {
         .not.toContain('request_run_code')
     })
   })
+
+  describe('Run code set to Blocked (BES-639)', () => {
+    it('drops Run code the user turned on, starts no session and spends '
+      + 'nothing', async () => {
+      stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
+      mocks.activeFlags = new Set([
+        'code-execution',
+        'code-execution.files',
+        'tool-approvals',
+      ])
+      mocks.runCodeRequestMode = 'blocked'
+
+      const { keysFindFirst } = await runHandler(baseBody())
+
+      expect(useAnthropic).toHaveBeenCalledWith(
+        '1',
+        'claude-haiku-5-5',
+        [],
+        'off',
+      )
+
+      const toolNames = Object.keys(mocks.streamTextOptions.at(-1)?.tools ?? {})
+
+      expect(toolNames).not.toContain('code_execution')
+      expect(toolNames).not.toContain('request_run_code')
+      expect(toolNames).not.toContain('save_run_code_files')
+      expect(keysFindFirst).not.toHaveBeenCalled()
+      expect(mocks.uploadCalls).toEqual([])
+      expect(mocks.deleteCalls).toEqual([])
+    })
+
+    it.each(['ask', 'allow'] as const)(
+      'keeps Run code the user turned on under %s',
+      async (mode) => {
+        stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
+        mocks.activeFlags = new Set(['code-execution', 'tool-approvals'])
+        mocks.runCodeRequestMode = mode
+
+        await runHandler(baseBody())
+
+        expect(useAnthropic).toHaveBeenCalledWith(
+          '1',
+          'claude-haiku-5-5',
+          ['code_execution'],
+          'off',
+        )
+      },
+    )
+
+    it('keeps Run code the user turned on while approvals are off, where '
+      + 'the setting does not show', async () => {
+      stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
+      mocks.activeFlags = new Set(['code-execution'])
+      mocks.runCodeRequestMode = 'blocked'
+
+      await runHandler(baseBody())
+
+      expect(useAnthropic).toHaveBeenCalledWith(
+        '1',
+        'claude-haiku-5-5',
+        ['code_execution'],
+        'off',
+      )
+    })
+  })
 })

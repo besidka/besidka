@@ -628,6 +628,7 @@ import {
   hasTurnedOnRunCode,
   loadRunCodeRequestMode,
   readRunCodeRequestCallFileIds,
+  withholdCodeExecutionForBlockedMode,
 } from '~~/server/utils/code-execution/run-code-request'
 import {
   readRunCodeRequestFileIds,
@@ -1258,6 +1259,30 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  let userRunCodeMode: ToolPermissionMode | undefined
+
+  async function loadUserRunCodeMode(): Promise<ToolPermissionMode> {
+    if (userRunCodeMode === undefined) {
+      userRunCodeMode = await loadRunCodeRequestMode(userId, db)
+    }
+
+    return userRunCodeMode
+  }
+
+  async function loadRunCodeGateMode(): Promise<ToolPermissionMode | null> {
+    const gateFeatures = await resolveSendFeatures(
+      event,
+      ['tool-approvals'],
+      logger,
+    )
+
+    if (!gateFeatures.isFeatureActive('tool-approvals')) {
+      return null
+    }
+
+    return await loadUserRunCodeMode()
+  }
+
   async function resolveSendCodeExecutionGate(tools: Tools) {
     const resolvedCodeExecutionGate = await resolveCodeExecutionGate({
       event,
@@ -1269,10 +1294,24 @@ export default defineEventHandler(async (event) => {
       modelId: model?.id,
       logger,
     })
+    const permittedCodeExecutionGate = resolvedCodeExecutionGate.active
+      ? withholdCodeExecutionForBlockedMode(
+        resolvedCodeExecutionGate,
+        await loadRunCodeGateMode(),
+      )
+      : resolvedCodeExecutionGate
+
+    if (permittedCodeExecutionGate !== resolvedCodeExecutionGate) {
+      logger.set({
+        attributes: {
+          codeExecutionGate: { active: false, blockedByPermission: true },
+        },
+      })
+    }
 
     return resolveContinuationFilesGate(
       withholdCodeExecutionForGoogleToolContent(
-        resolvedCodeExecutionGate,
+        permittedCodeExecutionGate,
         holdsGoogleToolContent,
       ),
       { isResume, isRunCodeResume },
@@ -2763,8 +2802,7 @@ export default defineEventHandler(async (event) => {
   const resumeAnswersRunCodeRequest = resume?.loaded.answers.some((answer) => {
     return isRunCodeRequestToolName(answer.record.toolName)
   }) === true
-  const canRunCodeRequestBeOffered = !isResume
-    && !codeExecutionGate.active
+  const canRunCodeRequestBeOffered = !codeExecutionGate.active
     && canOfferRunCodeRequest({
       isCodeExecutionActive: sendFeatures.isFeatureActive('code-execution'),
       isToolApprovalsActive: toolApprovalsActive,
@@ -2778,10 +2816,14 @@ export default defineEventHandler(async (event) => {
       mode: RUN_CODE_REQUEST_DEFAULT_MODE,
     })
   const runCodeRequestMode = canRunCodeRequestBeOffered
-    ? await loadRunCodeRequestMode(userId, db)
+    ? await loadUserRunCodeMode()
     : null
+  const isLastToolRound = (
+    resume?.round ?? readLastToolRound(resume?.assistant.parts ?? []) + 1
+  ) >= TOOL_ROUNDS_PER_MESSAGE
   const isRunCodeRequestOffered = runCodeRequestMode !== null
     && runCodeRequestMode !== 'blocked'
+    && !(runCodeRequestMode === 'allow' && isLastToolRound)
   const isRunCodeRequestRegistered = isRunCodeRequestOffered
     || (toolApprovalsActive && resumeAnswersRunCodeRequest)
   const imageRequestInstruction = buildImageRequestInstruction({

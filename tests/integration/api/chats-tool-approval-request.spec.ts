@@ -178,6 +178,19 @@ vi.mock('~~/server/utils/besidka-tools/chat-settings', async (
   }
 })
 
+vi.mock('~~/server/utils/code-execution/run-code-request', async (
+  importOriginal,
+) => {
+  const actual = await importOriginal<
+    typeof import('~~/server/utils/code-execution/run-code-request')
+  >()
+
+  return {
+    ...actual,
+    loadRunCodeRequestMode: vi.fn(async () => 'ask' as const),
+  }
+})
+
 vi.mock('ai', async (importOriginal) => {
   const actual = await importOriginal<typeof import('ai')>()
 

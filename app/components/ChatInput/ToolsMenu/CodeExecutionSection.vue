@@ -5,12 +5,17 @@
     :is-highlighted="isHighlighted"
   >
     <ChatInputToolsMenuToggleRow
+      v-tooltip="isBlocked ? RUN_CODE_BLOCKED_HINT : undefined"
       :label="CODE_EXECUTION_TOOL_LABEL"
       :icon="CODE_EXECUTION_TOOL_ICON"
-      hint="For the next message only"
+      :hint="isBlocked
+        ? 'Blocked in Chat tool permissions'
+        : 'For the next message only'"
+      hint-test-id="tools-code-execution-hint"
       :aria-label="CODE_EXECUTION_TOOL_LABEL"
       test-id="tools-code-execution-toggle"
-      :model-value="isEnabled || isConfirming"
+      :model-value="!isBlocked && (isEnabled || isConfirming)"
+      :disabled="isBlocked"
       :extra-described-by="isNoteVisible ? noteId : undefined"
       @update:model-value="onToggle"
     >
@@ -31,6 +36,22 @@
         </button>
       </template>
     </ChatInputToolsMenuToggleRow>
+    <div
+      v-if="isBlocked"
+      class="px-2 pb-1.5 ml-8.5"
+    >
+      <p
+        class="text-xs leading-4 text-base-content/60"
+        data-testid="code-execution-blocked"
+      >
+        <ChatInputToolsMenuInlineButton
+          data-testid="code-execution-open-permissions"
+          @click="emit('open-permissions')"
+        >
+          Open Chat tool permissions
+        </ChatInputToolsMenuInlineButton>
+      </p>
+    </div>
     <ChatInputToolsMenuReveal :is-open="isNoteVisible">
       <ChatInputToolsMenuInfoNote
         :id="noteId"
@@ -70,17 +91,22 @@
 </template>
 
 <script setup lang="ts">
+import { RUN_CODE_BLOCKED_HINT } from '#shared/utils/run-code-request'
+
 const props = withDefaults(defineProps<{
   isEnabled: boolean
+  isBlocked?: boolean
   providerId?: string | null
   isHighlighted?: boolean
 }>(), {
+  isBlocked: false,
   providerId: null,
   isHighlighted: false,
 })
 
 const emit = defineEmits<{
-  toggle: [isOn: boolean]
+  'toggle': [isOn: boolean]
+  'open-permissions': []
 }>()
 
 const noteId = useId()
@@ -97,11 +123,15 @@ const noteText = computed<string>(() => {
   return getCodeExecutionNote(props.providerId, runtimeConfigPublic)
 })
 
-watch(() => props.providerId, () => {
+watch(() => [props.providerId, props.isBlocked], () => {
   isConfirming.value = false
 })
 
 async function onToggle(isOn: boolean) {
+  if (props.isBlocked) {
+    return
+  }
+
   if (!isOn) {
     isConfirming.value = false
     emit('toggle', false)

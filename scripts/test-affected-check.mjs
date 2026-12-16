@@ -5081,6 +5081,17 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
+        /^(shared\/utils\/run-code-request\.ts|app\/composables\/(run-code-permission|chat-tool-permissions-panel)\.ts)$/,
+      tests: [
+        'tests/unit/components/ChatInput.spec.ts',
+        'tests/unit/components/ChatInput/ToolsMenu.spec.ts',
+        'tests/unit/components/ChatInput/ToolsMenu/CodeExecutionSection.spec.ts',
+        'tests/unit/components/Profile/ChatTools/Permissions.spec.ts',
+        'tests/unit/utils/chat-input-tiles.spec.ts',
+      ],
+    },
+    {
+      pattern:
         /^(app\/components\/Profile\/ChatTools\/.*\.vue|app\/composables\/(run-code-permission|web-search-permission|chat-tool-permissions-panel)\.ts|app\/utils\/chat-tool-permissions\.ts)$/,
       tests: [
         'tests/unit/components/Profile/ChatTools/Permissions.spec.ts',

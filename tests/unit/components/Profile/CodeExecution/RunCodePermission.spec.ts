@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import RunCodePermission from '../../../../../app/components/Profile/CodeExecution/RunCodePermission.vue'
 
-import { RUN_CODE_REQUEST_MODE_DESCRIPTIONS } from '../../../../../shared/utils/run-code-request'
+import {
+  RUN_CODE_REQUEST_MODE_DESCRIPTIONS,
+  RUN_CODE_REQUEST_TITLE,
+} from '../../../../../shared/utils/run-code-request'
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
@@ -47,6 +50,8 @@ describe('Profile/CodeExecution/RunCodePermission', () => {
   it('shows the stored mode with its description', async () => {
     const wrapper = await mountSuspended(RunCodePermission)
 
+    expect(wrapper.text()).toContain(RUN_CODE_REQUEST_TITLE)
+
     expect(checkedMode(wrapper)).toBe('ask')
     expect(wrapper.get(
       '[data-testid="labs-run-code-permission-description"]',
@@ -68,16 +73,16 @@ describe('Profile/CodeExecution/RunCodePermission', () => {
         .toBe(true)
     })
 
-  it('names the modes Off, Ask first and Automatic', async () => {
+  it('names the modes like every tool permission', async () => {
     const wrapper = await mountSuspended(RunCodePermission)
     const labels = wrapper.findAll('[role="radio"]').map((option) => {
       return [option.attributes('data-mode'), option.attributes('aria-label')]
     })
 
     expect(Object.fromEntries(labels)).toEqual({
-      blocked: 'Off',
-      ask: 'Ask first',
-      allow: 'Automatic',
+      blocked: 'Blocked',
+      ask: 'Needs approval',
+      allow: 'Always allow',
     })
   })
 

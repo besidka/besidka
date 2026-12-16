@@ -18,6 +18,8 @@ import { REVEAL_GUARD_DURATION_MS } from '../../../app/composables/reveal-guard'
 import { withRouteDefaults } from '../../setup/helpers/mock-route'
 
 const mocks = vi.hoisted(() => ({
+  refreshRunCodePermission: vi.fn(async () => {}),
+  openChatToolPermissions: vi.fn(),
   useChatInput: vi.fn(),
   useChatFiles: vi.fn(),
   useDevice: vi.fn(),
@@ -94,6 +96,29 @@ const googleDriveFeature = reactive({
   variant: null,
 })
 
+const toolApprovalsFeature = reactive({
+  enabled: true,
+  active: false,
+  variant: null,
+})
+
+const runCodePermissionMode = shallowRef<
+  'blocked' | 'ask' | 'allow' | null
+>(null)
+
+mockNuxtImport('useRunCodePermission', () => {
+  return () => ({
+    mode: computed(() => runCodePermissionMode.value),
+    refresh: mocks.refreshRunCodePermission,
+    isSaving: shallowRef(false),
+    save: vi.fn(),
+  })
+})
+
+mockNuxtImport('useChatToolPermissionsPanel', () => {
+  return () => ({ open: mocks.openChatToolPermissions })
+})
+
 mockNuxtImport('useFeature', () => {
   return (key: string) => {
     return computed(() => {
@@ -103,6 +128,10 @@ mockNuxtImport('useFeature', () => {
 
       if (key === 'google.drive') {
         return googleDriveFeature
+      }
+
+      if (key === 'tool-approvals') {
+        return toolApprovalsFeature
       }
 
       return key === 'artifacts'
@@ -3931,6 +3960,77 @@ describe('ChatInput.client', () => {
 
         expect(wrapper.props('tools')).toEqual([])
       })
+
+    describe('when Run code is blocked in Chat tool permissions', () => {
+      beforeEach(() => {
+        toolApprovalsFeature.active = true
+        runCodePermissionMode.value = 'blocked'
+        mocks.refreshRunCodePermission.mockClear()
+        mocks.openChatToolPermissions.mockClear()
+      })
+
+      afterEach(() => {
+        toolApprovalsFeature.active = false
+        runCodePermissionMode.value = null
+      })
+
+      it('clears code_execution and shows no tile', async () => {
+        const { wrapperRef, props } = bindTools(['code_execution'])
+        const wrapper = await mountChatInput(props)
+
+        wrapperRef.current = wrapper
+
+        await flushPromises()
+
+        expect(wrapper.emitted('update:tools')?.at(-1)).toEqual([[]])
+        expect(tileOf(wrapper, 'code').exists()).toBe(false)
+      })
+
+      it('shows the Run code row disabled with a way to the panel',
+        async () => {
+          const wrapper = await mountChatInput()
+
+          await openToolsPanel(wrapper)
+
+          const toggle = wrapper.get(
+            '[data-testid="tools-code-execution-toggle"]',
+          )
+
+          expect((toggle.element as HTMLInputElement).disabled).toBe(true)
+
+          await wrapper.get(
+            '[data-testid="code-execution-open-permissions"]',
+          ).trigger('click')
+          await flushPromises()
+
+          expect(mocks.openChatToolPermissions).toHaveBeenCalledOnce()
+        })
+
+      it('turns code_execution back on once the mode allows it',
+        async () => {
+          const { wrapperRef, props } = bindTools([])
+          const wrapper = await mountChatInput(props)
+
+          wrapperRef.current = wrapper
+          runCodePermissionMode.value = 'ask'
+
+          await openToolsPanel(wrapper)
+          await wrapper.get('[data-testid="tools-code-execution-toggle"]')
+            .setValue(true)
+          await flushPromises()
+
+          expect(wrapper.props('tools')).toEqual(['code_execution'])
+        })
+
+      it('loads the mode when the permission is not known yet', async () => {
+        runCodePermissionMode.value = null
+
+        await mountChatInput()
+        await flushPromises()
+
+        expect(mocks.refreshRunCodePermission).toHaveBeenCalled()
+      })
+    })
 
     it('keeps code_execution while the feature state is still unknown',
       async () => {

@@ -243,7 +243,11 @@ function buildCodeExecutionTile(
 ): ChatInputTile | null {
   const { codeExecution } = state
 
-  if (!codeExecution?.visible || !codeExecution.enabled) {
+  if (
+    !codeExecution?.visible
+    || !codeExecution.enabled
+    || codeExecution.blocked
+  ) {
     return null
   }
 
