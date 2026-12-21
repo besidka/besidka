@@ -1,0 +1,80 @@
+name: PR Ops
+run-name: "PR Ops · ${{ inputs.operation }} ${{ inputs.number && format('#{0}', inputs.number) || inputs.branch }}"
+
+# Opens, edits and merges pull requests and attaches screenshots to them, so
+# that no agent needs the owner's computer for it (BES-645). Start it with
+# `node scripts/pr.mjs`, see the workflows README.
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: What to do
+        type: choice
+        required: true
+        options: [open, edit, attach, merge]
+      number:
+        description: Pull request number (edit, attach, merge)
+        type: string
+      branch:
+        description: Head branch (open)
+        type: string
+      base:
+        description: Base branch (open)
+        type: string
+        default: main
+      title:
+        description: Title (open, edit)
+        type: string
+      body:
+        description: Body (open, edit)
+        type: string
+      head-sha:
+        description: The reviewed head commit, 40 characters (merge)
+        type: string
+      owner-approved-data-change:
+        description: The owner approved this production database change (merge)
+        type: boolean
+        default: false
+
+concurrency:
+  group: pr-ops-${{ inputs.operation }}-${{ inputs.number || inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: ${{ inputs.operation }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Holds PR_OPS_TOKEN and accepts only `main`, so a workflow file on another
+    # branch cannot read the token.
+    environment: pr-ops
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run the operation
+        env:
+          GH_TOKEN: ${{ secrets.PR_OPS_TOKEN }}
+          READ_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ inputs.operation == 'attach' && secrets.CLOUDFLARE_API_TOKEN || '' }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ inputs.operation == 'attach' && secrets.CLOUDFLARE_ACCOUNT_ID || '' }}
+          OPERATION: ${{ inputs.operation }}
+          PR_NUMBER: ${{ inputs.number }}
+          PR_BRANCH: ${{ inputs.branch }}
+          PR_BASE: ${{ inputs.base }}
+          PR_TITLE: ${{ inputs.title }}
+          PR_BODY: ${{ inputs.body }}
+          PR_HEAD_SHA: ${{ inputs.head-sha }}
+          OWNER_APPROVED_DATA_CHANGE: ${{ inputs.owner-approved-data-change }}
+        run: node scripts/ci/pr-ops.mjs

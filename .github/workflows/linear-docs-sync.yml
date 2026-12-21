@@ -30,11 +30,12 @@ jobs:
 
     env:
       HUSKY: 0
+      MAP_BRANCH: data/linear-docs-map
+      MAP_DIRECTORY: ${{ github.workspace }}/.linear-docs-map
 
     steps:
       # Always sync the latest main, not the triggering commit: a queued run
-      # then sees the document map the previous run committed, and the
-      # changes of any run canceled in the concurrency queue.
+      # then sees the changes of any run canceled in the concurrency queue.
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -46,9 +47,17 @@ jobs:
         with:
           node-version: 24
 
+      # The map lives on its own branch: `main` accepts pull requests only.
+      - name: Checkout document map
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.MAP_BRANCH }}
+          path: .linear-docs-map
+
       - name: Sync documents
         env:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          LINEAR_DOCS_MAP: ${{ env.MAP_DIRECTORY }}/linear-docs.json
           FULL_SYNC: ${{ inputs.full && 'true' || '' }}
         run: node scripts/linear-docs-sync.mjs
 
@@ -58,13 +67,15 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if git diff --quiet -- docs/.linear-docs.json; then
+          cd "$MAP_DIRECTORY"
+
+          if git diff --quiet -- linear-docs.json; then
             echo "Document map unchanged"
             exit 0
           fi
+
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add docs/.linear-docs.json
-          git commit -m 'chore(docs): update Linear document map [skip ci]'
-          git pull --rebase origin main
-          git push origin HEAD:main
+          git add linear-docs.json
+          git commit -m 'chore(docs): update Linear document map'
+          git push origin "HEAD:${MAP_BRANCH}"

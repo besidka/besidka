@@ -23,6 +23,8 @@ CI/CD workflows for building, testing, and deploying Besidka to Cloudflare Worke
 │  │                                                               │
 │  ├─ scripts-check.yml (only when scripts/ or their tests change) │
 │  │                                                               │
+│  ├─ pr-check.yml (always: attribution, the required CI status)   │
+│  │                                                               │
 │  └─ preview-deploy.yml (workflow_run, privileged)                │
 │      ├─ Checkout default branch (tooling, wrangler.jsonc)        │
 │      ├─ Download artifacts into .output/ and .drizzle/ only      │
@@ -473,67 +475,52 @@ per PR and cancels in-progress runs. A PR that also changes application code
 runs this workflow next to `preview-build.yml`, which already runs the same
 specs in its full unit suite.
 
-### `claude-code-review.yml` - Claude Code Review
+### `pr-check.yml` - PR Check
 
-Triggers on `pull_request` events `opened`, `synchronize`,
-`ready_for_review` and `reopened`, only for PRs targeting `main`
-(`branches: [main]`). Umbrella children are not reviewed, the parent reviews the
-combined diff; every native stack layer is reviewed (see
-`docs/stacked-prs.md`). Runs the `/code-review:code-review --comment` plugin
-through `anthropics/claude-code-action@v1` and posts inline review comments on
-the PR. Requires the `ANTHROPIC_API_KEY` secret.
+Runs on every pull request, with no path filter, and reports the two results
+the ruleset of `main` requires (BES-645):
 
-Cost controls:
+- the **PR check** job (`scripts/ci/attribution.mjs`) fails on a tool
+  attribution line in a commit, the title or the body, and on a commit made
+  with a tool identity. It runs again when the title or body is edited. The
+  husky `commit-msg` hook makes the same check on each commit.
+- the **`CI`** commit status (`scripts/ci/merge-gate.mjs`) is green when every
+  workflow that the changed files need has passed on the head commit.
+  `preview-build.yml` and `scripts-check.yml` have path filters, so neither can
+  be a required check itself: a documentation pull request would wait for it
+  forever. The status is set when the pull request changes and again when one
+  of the two workflows ends. A lower layer of a native stack stays pending,
+  because only the top layer builds.
 
-- `concurrency` cancels a stale review when a newer push arrives
-- Draft PRs are skipped; the review starts at `ready_for_review`
-- `timeout-minutes: 20`, `--max-turns 40`
-- `--allowedTools` lists the `gh` Bash commands the code-review plugin
-  declares (`gh pr view|diff|list|comment`, `gh issue view|list`,
-  `gh search`) next to the inline-comment tool. Without them every `gh` call
-  is permission-denied in CI and the review silently posts nothing
-- No `--model` override: the review stays on Claude Code's default
-  model (Opus 5.5 at time of writing). A PR review is open-ended bug
-  finding, and the code-review plugin picks its own sub-agent models
-- The "Summarize review run" step prints the tool calls, failed tool
-  results, permission denials and final review summary from the action's
-  execution file. The action hides its transcript by default
-  (`show_full_output: false`), so without it a run can report success while
-  posting nothing
-- The review step sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` because the
-  code-review plugin launches its review subagents in the background by
-  default. Under `claude-code-action`, which drives the Agent SDK rather than
-  `claude -p`, the session then ended with "Three review agents are still
-  running." and never posted, while the job still reported success. See
-  [sub-agents](https://code.claude.com/docs/en/sub-agents) and
-  [environment variables](https://code.claude.com/docs/en/env-vars)
+### `pr-ops.yml` - PR Ops
 
-Runs only for same-repository PRs (`head.repo.full_name == github.repository`).
+Opens, edits and merges pull requests and attaches screenshots, so that no
+agent needs the owner's computer for it (BES-645). Start it with the client,
+which waits for the result:
 
-### `claude.yml` - Claude Code Mentions
+```bash
+node scripts/pr.mjs open --title 'fix(chat): ...' --body-file body.md
+node scripts/pr.mjs edit 123 --body-file body.md
+node scripts/pr.mjs attach 123 01-picker-light.png 02-picker-dark.png
+node scripts/pr.mjs merge 123 --sha <reviewed head commit>
+```
 
-Triggers when `@claude` appears in an issue or PR comment, a PR review, a PR
-review comment, or an issue body or title. Claude performs the request in the
-comment through `anthropics/claude-code-action@v1`. Requires the
-`ANTHROPIC_API_KEY` secret.
+`merge` needs no typed approval. `scripts/ci/pr-ops.mjs` refuses it unless the
+head is still the reviewed commit, every check is green and no production
+deploy is running. It never merges a change to the legal notices, the consent
+version or their switches, or a migration with `DROP TABLE` or a table rebuild:
+the owner merges those on GitHub. Any other migration needs
+`--owner-approved-data-change`, given only after the owner approved that change.
 
-Cost controls: `timeout-minutes: 30` and `--max-turns 60`, with the default
-model because mentions are open-ended. There is deliberately no
-`cancel-in-progress`: each mention is a distinct request.
+The job runs in the `pr-ops` environment, which holds `PR_OPS_TOKEN` and accepts
+deployments from `main` only, so a workflow file on another branch cannot read
+the token. The token is a fine-grained personal access token of the owner,
+limited to this repository, with read and write access to contents, pull
+requests, issues and workflows. A pull request opened with the default workflow
+token would not start CI.
 
-Notes for both Claude workflows:
-
-- **Prompt caching is automatic.** Claude Code applies Anthropic prompt
-  caching with no configuration, and `DISABLE_PROMPT_CACHING` would turn it
-  off. `CLAUDE_CODE_PROMPT_CACHE_TTL=1h` exists, but 1h cache writes cost 2x
-  versus 1.25x for 5m, and runs are rarely less than an hour apart on the
-  same prefix, so the 5m default is kept.
-- **Workflow-file PRs are skipped.** The action skips itself with
-  "Workflow validation failed" on any PR that modifies these workflow files,
-  so changes only take effect after merge to `main`.
-- **Usage is hidden in default logs.** Only `total_cost_usd` is printed.
-  `show_full_output: true` exposes raw token and cache usage, but may leak
-  secrets in public logs.
+`attach` reads the files from `pr-media/<number>/` in the preview R2 bucket,
+where the client puts them, and deletes them after the upload.
 
 ### `cleanup-runs.yml` - Workflow Run Cleanup
 
@@ -610,10 +597,10 @@ manually via `workflow_dispatch` (tick **full** to re-sync every document).
    index) are synced, so canceled or skipped runs are caught up; renames keep
    the same Linear document, deleted files delete their Linear document
    (restorable from Linear's "Recently deleted" for 30 days).
-2. Commits `docs/.linear-docs.json` (path → Linear document id) back to
-   `main` when a document was created or deleted, with `[skip ci]`. The job
-   always checks out the latest `main`, so a queued run never works from a
-   stale map.
+2. Commits the document map (path → Linear document id) to the branch
+   `data/linear-docs-map` when a document was created or deleted. The branch
+   holds only that file, because `main` accepts pull requests only. Never
+   delete it: without the map the next sync creates every document again.
 
 The repo is the source of truth: edits made in Linear are overwritten on
 the next sync. Without the `LINEAR_API_KEY` secret the job exits with a
@@ -657,7 +644,7 @@ protection is the default-branch tooling, not who opened the PR.
 
 **PR metadata from event context, not artifacts**: The PR number and SHA are extracted from `github.event.workflow_run` properties. This prevents command injection via tampered artifact files (e.g., a malicious `pr_number.txt` containing shell commands).
 
-**Same-repository guard**: `preview-deploy.yml` runs only when `workflow_run.head_repository.full_name` equals the repository. `preview-build.yml`, `claude-code-review.yml` and `preview-cleanup.yml` apply the same check to `pull_request.head.repo.full_name`. There is no fork deploy path: the former `/deploy-preview` comment workflow ran Cloudflare secrets against fork code and was removed.
+**Same-repository guard**: `preview-deploy.yml` runs only when `workflow_run.head_repository.full_name` equals the repository. `preview-build.yml` and `preview-cleanup.yml` apply the same check to `pull_request.head.repo.full_name`. There is no fork deploy path: the former `/deploy-preview` comment workflow ran Cloudflare secrets against fork code and was removed.
 
 **Default-branch tooling**: `preview-deploy.yml` checks out the default
 branch with `persist-credentials: false` and installs dependencies from its
@@ -677,8 +664,7 @@ and anything planted by build-time code never reach the shared preview D1.
 
 **SHA-pinned third-party actions in secret-bearing workflows**: in workflows
 that reference `secrets.*` (`preview-deploy.yml`, `preview-cleanup.yml`,
-`production.yml`, `claude.yml`, `claude-code-review.yml`, `update.yml`,
-`linear-docs-sync.yml`), every non-`actions/` action is pinned to a full commit
+`production.yml`, `update.yml`, `linear-docs-sync.yml`, `pr-ops.yml`), every non-`actions/` action is pinned to a full commit
 SHA. `.github/dependabot.yml`
 has the `github-actions` ecosystem, which updates SHA pins. A unit test
 (`tests/unit/workflows/preview-deploy.spec.ts`) enforces the rule and the
@@ -791,14 +777,6 @@ cancel-in-progress: false
 ```
 One cleanup per PR, in its own group (not shared with `preview-deploy`); a
 queued deploy can no longer cancel a delete in progress.
-
-### `claude-code-review.yml`
-```yaml
-group: claude-code-review-{pr_number}
-cancel-in-progress: true
-```
-One review per PR. New pushes cancel the in-progress review instead of paying
-for parallel full reviews.
 
 ## Cloudflare Previews
 
