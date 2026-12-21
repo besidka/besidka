@@ -504,9 +504,9 @@
       ]
     },
     "cost": {
-      "input": 0.75,
-      "output": 3.75,
-      "cacheRead": 0.075
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.15
     }
   },
   "gemini-3.7-flash": {
@@ -532,9 +532,9 @@
       ]
     },
     "cost": {
-      "input": 0.75,
-      "output": 3.75,
-      "cacheRead": 0.075
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.15
     }
   },
   "gemini-3.6-flash": {
@@ -559,9 +559,9 @@
       ]
     },
     "cost": {
-      "input": 0.75,
-      "output": 3.75,
-      "cacheRead": 0.075
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.15
     }
   },
   "gemini-3.5-flash": {
@@ -652,7 +652,6 @@
     "name": "Gemini 3.1 Flash Lite",
     "description": "Low-latency Gemini model for high-volume multimodal and agent workloads",
     "releaseDate": "2026-05-07",
-    "status": "deprecated",
     "toolCall": true,
     "limit": {
       "context": 1048576,
@@ -727,9 +726,9 @@
       ]
     },
     "cost": {
-      "input": 0.75,
-      "output": 3.75,
-      "cacheRead": 0.075
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.15
     }
   },
   "gemini-2.5-flash": {
@@ -818,7 +817,7 @@
     "name": "Nano Banana 2 Lite",
     "description": "Fastest, most cost-efficient Gemini image model for high-volume 1K generation and editing",
     "releaseDate": "2026-06-30",
-    "toolCall": true,
+    "toolCall": false,
     "limit": {
       "context": 65536,
       "output": 4096
@@ -1443,6 +1442,7 @@
     "name": "Grok 4.20 Multi-Agent",
     "description": "Grok model for agentic tool use, reasoning, coding, and live assistance",
     "releaseDate": "2026-03-09",
+    "status": "beta",
     "toolCall": false,
     "limit": {
       "context": 1000000,
@@ -1617,32 +1617,6 @@
       "cacheRead": 0.022
     }
   },
-  "kimi-k2.6": {
-    "name": "Kimi K2.6",
-    "description": "Multimodal Kimi workhorse for agent loops, coding tasks, and visual context",
-    "releaseDate": "2026-04-20",
-    "status": "deprecated",
-    "toolCall": true,
-    "limit": {
-      "context": 262144,
-      "output": 262144
-    },
-    "modalities": {
-      "input": [
-        "text",
-        "image",
-        "video"
-      ],
-      "output": [
-        "text"
-      ]
-    },
-    "cost": {
-      "input": 0.95,
-      "output": 4,
-      "cacheRead": 0.16
-    }
-  },
   "kimi-k3.1-pro": {
     "name": "Kimi K3.1 Pro",
     "description": "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
@@ -1693,6 +1667,32 @@
       "output": 15,
       "cacheRead": 0.3,
       "cacheWrite": 3
+    }
+  },
+  "kimi-k2.6": {
+    "name": "Kimi K2.6",
+    "description": "Multimodal Kimi workhorse for agent loops, coding tasks, and visual context",
+    "releaseDate": "2026-04-20",
+    "status": "deprecated",
+    "toolCall": true,
+    "limit": {
+      "context": 262144,
+      "output": 262144
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "cost": {
+      "input": 0.95,
+      "output": 4,
+      "cacheRead": 0.16
     }
   },
   "kimi-k2.7-code": {
