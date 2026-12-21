@@ -11,6 +11,10 @@ const WHEEL_LINE_HEIGHT_PX: number = 16
 const ZOOMED_SCALE_TOLERANCE: number = 0.01
 const DOUBLE_TAP_MAX_INTERVAL_MS: number = 300
 const DOUBLE_TAP_MAX_DISTANCE_PX: number = 25
+const SWIPE_MIN_DISTANCE_PX: number = 40
+const SWIPE_POINTER_TYPES: ReadonlySet<string> = new Set(['touch', 'pen'])
+
+export type SwipeDirection = -1 | 0 | 1
 
 export interface ZoomPointerEvent {
   pointerId: number
@@ -32,6 +36,16 @@ interface TapRecord {
   clientX: number
   clientY: number
   timeStamp: number
+}
+
+interface SwipeStart {
+  pointerId: number
+  clientX: number
+  clientY: number
+}
+
+interface ImageZoomOptions {
+  onSwipe?: (direction: -1 | 1) => void
 }
 
 interface DoubleTapOptions {
@@ -79,26 +93,36 @@ export function getWheelZoomScale(
 export function createDoubleTapDetector(options: DoubleTapOptions = {}) {
   const maxIntervalMs = options.maxIntervalMs ?? DOUBLE_TAP_MAX_INTERVAL_MS
   const maxDistance = options.maxDistance ?? DOUBLE_TAP_MAX_DISTANCE_PX
-  const activePointerIds = new Set<number>()
+  const activePointers = new Map<number, string>()
   let isGestureCanceled: boolean = false
   let downPoint: ZoomPointerEvent | null = null
   let lastTap: TapRecord | null = null
 
   function reset() {
-    activePointerIds.clear()
+    activePointers.clear()
     isGestureCanceled = false
     downPoint = null
     lastTap = null
   }
 
+  function forgetMousePointers() {
+    for (const [pointerId, pointerType] of activePointers) {
+      if (pointerType === 'mouse') {
+        activePointers.delete(pointerId)
+      }
+    }
+  }
+
   function onPointerDown(event: ZoomPointerEvent) {
     if (event.pointerType === 'mouse') {
-      activePointerIds.clear()
+      activePointers.clear()
+    } else {
+      forgetMousePointers()
     }
 
-    activePointerIds.add(event.pointerId)
+    activePointers.set(event.pointerId, event.pointerType)
 
-    if (activePointerIds.size > 1) {
+    if (activePointers.size > 1) {
       isGestureCanceled = true
       downPoint = null
       lastTap = null
@@ -111,24 +135,24 @@ export function createDoubleTapDetector(options: DoubleTapOptions = {}) {
   }
 
   function onPointerCancel(event: ZoomPointerEvent) {
-    activePointerIds.delete(event.pointerId)
+    activePointers.delete(event.pointerId)
     downPoint = null
     lastTap = null
 
-    if (activePointerIds.size === 0) {
+    if (activePointers.size === 0) {
       isGestureCanceled = false
     }
   }
 
   function onPointerUp(event: ZoomPointerEvent): boolean {
-    activePointerIds.delete(event.pointerId)
+    activePointers.delete(event.pointerId)
 
     const wasCanceled = isGestureCanceled
     const start = downPoint
 
     downPoint = null
 
-    if (activePointerIds.size === 0) {
+    if (activePointers.size === 0) {
       isGestureCanceled = false
     }
 
@@ -173,13 +197,100 @@ export function createDoubleTapDetector(options: DoubleTapOptions = {}) {
 }
 
 /**
+ * Detects a one-finger horizontal swipe on an image that is not zoomed in,
+ * like the home page carousel: at least 40 px and more sideways than up or
+ * down. A second pointer (pinch), a mouse or a zoomed-in image never counts,
+ * so pinch zoom and panning a zoomed image keep working. Only touch and pen
+ * pointers are tracked: a mouse has no implicit capture, so its release
+ * outside the image never reaches the surface and would leave a stale id.
+ * Returns 1 for the next image (finger moved left), -1 for the previous one
+ * and 0 otherwise.
+ */
+export function createSwipeDetector(minDistance = SWIPE_MIN_DISTANCE_PX) {
+  const activePointerIds = new Set<number>()
+  let start: SwipeStart | null = null
+
+  function reset() {
+    activePointerIds.clear()
+    start = null
+  }
+
+  function onPointerDown(event: ZoomPointerEvent, isZoomed: boolean) {
+    if (!SWIPE_POINTER_TYPES.has(event.pointerType)) {
+      return
+    }
+
+    activePointerIds.add(event.pointerId)
+
+    const isSingleTouch = activePointerIds.size === 1
+
+    start = isSingleTouch && !isZoomed
+      ? {
+        pointerId: event.pointerId,
+        clientX: event.clientX,
+        clientY: event.clientY,
+      }
+      : null
+  }
+
+  function onPointerCancel(event: ZoomPointerEvent) {
+    if (!SWIPE_POINTER_TYPES.has(event.pointerType)) {
+      return
+    }
+
+    activePointerIds.delete(event.pointerId)
+    start = null
+  }
+
+  function onPointerUp(
+    event: ZoomPointerEvent,
+    isZoomed: boolean,
+  ): SwipeDirection {
+    if (!SWIPE_POINTER_TYPES.has(event.pointerType)) {
+      return 0
+    }
+
+    activePointerIds.delete(event.pointerId)
+
+    const swipeStart = start
+
+    start = null
+
+    if (!swipeStart || swipeStart.pointerId !== event.pointerId || isZoomed) {
+      return 0
+    }
+
+    const deltaX = event.clientX - swipeStart.clientX
+    const deltaY = event.clientY - swipeStart.clientY
+
+    if (
+      Math.abs(deltaX) < minDistance
+      || Math.abs(deltaX) <= Math.abs(deltaY)
+    ) {
+      return 0
+    }
+
+    return deltaX < 0 ? 1 : -1
+  }
+
+  return {
+    onPointerDown,
+    onPointerUp,
+    onPointerCancel,
+    reset,
+  }
+}
+
+/**
  * In-modal image zoom. Native browser zoom is not usable here: the global
  * viewport meta disables it and installed PWAs honor that.
  */
 export function useImageZoom(
   surfaceRef: Readonly<ShallowRef<HTMLElement | null>>,
+  options: ImageZoomOptions = {},
 ) {
   const doubleTapDetector = createDoubleTapDetector()
+  const swipeDetector = createSwipeDetector()
   let panzoom: PanzoomObject | null = null
   let boundSurface: HTMLElement | null = null
 
@@ -193,12 +304,22 @@ export function useImageZoom(
     panzoom.zoomToPoint(getWheelZoomScale(panzoom.getScale(), event), event)
   }
 
+  function isZoomedIn(): boolean {
+    if (!panzoom) {
+      return false
+    }
+
+    return panzoom.getScale() > MIN_SCALE + ZOOMED_SCALE_TOLERANCE
+  }
+
   function onPointerDown(event: PointerEvent) {
     doubleTapDetector.onPointerDown(event)
+    swipeDetector.onPointerDown(event, isZoomedIn())
   }
 
   function onPointerCancel(event: PointerEvent) {
     doubleTapDetector.onPointerCancel(event)
+    swipeDetector.onPointerCancel(event)
   }
 
   function toggleZoom(point: { clientX: number, clientY: number }) {
@@ -206,9 +327,7 @@ export function useImageZoom(
       return
     }
 
-    const isZoomed = panzoom.getScale() > MIN_SCALE + ZOOMED_SCALE_TOLERANCE
-
-    if (isZoomed) {
+    if (isZoomedIn()) {
       panzoom.reset({ animate: !prefersReducedMotion() })
 
       return
@@ -218,8 +337,16 @@ export function useImageZoom(
   }
 
   function onPointerUp(event: PointerEvent) {
+    const swipeDirection = swipeDetector.onPointerUp(event, isZoomedIn())
+
     if (doubleTapDetector.onPointerUp(event)) {
       toggleZoom(event)
+
+      return
+    }
+
+    if (swipeDirection !== 0) {
+      options.onSwipe?.(swipeDirection)
     }
   }
 
@@ -238,6 +365,7 @@ export function useImageZoom(
   function destroy() {
     unbindSurface()
     doubleTapDetector.reset()
+    swipeDetector.reset()
 
     if (!panzoom) {
       return

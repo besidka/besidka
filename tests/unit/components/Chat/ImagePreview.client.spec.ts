@@ -249,6 +249,66 @@ describe('Chat/ImagePreview', () => {
     expect(mocks.instance.destroy).toHaveBeenCalledTimes(1)
   })
 
+  it('moves to the next or previous image on a touch swipe', async () => {
+    const wrapper = await mountSuspended(ImagePreview, {
+      props: {
+        open: true,
+        ...defaultProps,
+        position: { index: 1, total: 3 },
+      },
+      global: { stubs: { teleport: true } },
+    })
+
+    await flushPromises()
+
+    const surface = wrapper.get('[data-testid="image-preview-surface"]')
+    const start = {
+      pointerId: 5,
+      pointerType: 'touch',
+      clientX: 200,
+      clientY: 100,
+    }
+
+    await surface.trigger('pointerdown', start)
+    await surface.trigger('pointerup', { ...start, clientX: 80 })
+    await surface.trigger('pointerdown', start)
+    await surface.trigger('pointerup', { ...start, clientX: 320 })
+
+    expect(wrapper.emitted('navigate')).toEqual([[1], [-1]])
+  })
+
+  it('does not navigate past the ends or without a gallery', async () => {
+    const wrapper = await mountSuspended(ImagePreview, {
+      props: {
+        open: true,
+        ...defaultProps,
+        position: { index: 0, total: 2 },
+      },
+      global: { stubs: { teleport: true } },
+    })
+
+    await flushPromises()
+
+    const surface = wrapper.get('[data-testid="image-preview-surface"]')
+    const start = {
+      pointerId: 6,
+      pointerType: 'touch',
+      clientX: 200,
+      clientY: 100,
+    }
+
+    await surface.trigger('pointerdown', start)
+    await surface.trigger('pointerup', { ...start, clientX: 320 })
+
+    expect(wrapper.emitted('navigate')).toBeUndefined()
+
+    await wrapper.setProps({ position: undefined })
+    await surface.trigger('pointerdown', start)
+    await surface.trigger('pointerup', { ...start, clientX: 80 })
+
+    expect(wrapper.emitted('navigate')).toBeUndefined()
+  })
+
   it('destroys panzoom when unmounted while open', async () => {
     const wrapper = await mountSuspended(ImagePreview, {
       props: { open: true, ...defaultProps },

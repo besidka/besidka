@@ -97,17 +97,30 @@
         >
           <div
             ref="zoomSurfaceRef"
-            class="js-image-zoom-surface absolute inset-0 flex touch-none items-center justify-center"
+            class="js-image-zoom-surface absolute inset-0 touch-none"
             data-testid="image-preview-surface"
           >
-            <img
-              v-if="isDialogVisible"
-              :src="src"
-              :alt="alt"
-              class="max-h-full max-w-full select-none object-contain"
-              draggable="false"
-              data-testid="image-preview-image"
+            <Transition
+              :enter-from-class="slideClasses.enterFrom"
+              :enter-active-class="slideClasses.active"
+              :leave-to-class="slideClasses.leaveTo"
+              :leave-active-class="slideClasses.active"
             >
+              <div
+                v-if="isDialogVisible"
+                :key="src"
+                class="absolute inset-0 flex items-center justify-center"
+                data-testid="image-preview-slide"
+              >
+                <img
+                  :src="src"
+                  :alt="alt"
+                  class="max-h-full max-w-full select-none object-contain"
+                  draggable="false"
+                  data-testid="image-preview-image"
+                >
+              </div>
+            </Transition>
           </div>
         </div>
       </div>
@@ -149,7 +162,15 @@ const isDialogVisible = shallowRef<boolean>(false)
 const {
   setup: setupZoom,
   destroy: destroyZoom,
-} = useImageZoom(zoomSurfaceRef)
+} = useImageZoom(zoomSurfaceRef, {
+  onSwipe(direction) {
+    if (!hasGallery.value) {
+      return
+    }
+
+    navigate(direction)
+  },
+})
 
 const hasGallery = computed<boolean>(() => {
   return !!props.position && props.position.total > 1
@@ -164,11 +185,41 @@ const hasNext = computed<boolean>(() => {
     && props.position!.index < props.position!.total - 1
 })
 
+const slideDirection = shallowRef<-1 | 0 | 1>(0)
+
+const slideClasses = computed(() => {
+  if (slideDirection.value === 0) {
+    return {
+      enterFrom: '',
+      leaveTo: '',
+      active: '',
+    }
+  }
+
+  const active = 'transition-transform duration-300 ease-out '
+    + 'motion-reduce:transition-none'
+
+  if (slideDirection.value === 1) {
+    return {
+      enterFrom: 'translate-x-full',
+      leaveTo: '-translate-x-full',
+      active,
+    }
+  }
+
+  return {
+    enterFrom: '-translate-x-full',
+    leaveTo: 'translate-x-full',
+    active,
+  }
+})
+
 function navigate(direction: -1 | 1) {
   if (direction === -1 ? !hasPrevious.value : !hasNext.value) {
     return
   }
 
+  slideDirection.value = direction
   emit('navigate', direction)
 }
 
@@ -212,6 +263,7 @@ async function updateDialog(shouldOpen: boolean) {
   previouslyFocusedElement.value = document.activeElement instanceof HTMLElement
     ? document.activeElement
     : null
+  slideDirection.value = 0
   dialog.showModal()
   isDialogVisible.value = true
 
@@ -223,6 +275,7 @@ async function updateDialog(shouldOpen: boolean) {
 }
 
 function onClose() {
+  slideDirection.value = 0
   destroyZoom()
   isDialogVisible.value = false
   isOpen.value = false

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, shallowRef } from 'vue'
 import {
   createDoubleTapDetector,
+  createSwipeDetector,
   getWheelZoomScale,
   useImageZoom,
 } from '../../../app/composables/image-zoom'
@@ -153,6 +154,15 @@ describe('composables/image-zoom createDoubleTapDetector', () => {
     expect(tap(detector, { timeStamp: 100 })).toBe(false)
   })
 
+  it('detects a touch double tap after a mouse press released outside', () => {
+    const detector = createDoubleTapDetector()
+
+    detector.onPointerDown(pointer({ pointerId: 90, pointerType: 'mouse' }))
+
+    expect(tap(detector, { timeStamp: 0 })).toBe(false)
+    expect(tap(detector, { timeStamp: 200 })).toBe(true)
+  })
+
   it('recovers when a mouse button is released outside the surface', () => {
     const detector = createDoubleTapDetector()
 
@@ -160,6 +170,107 @@ describe('composables/image-zoom createDoubleTapDetector', () => {
 
     expect(tap(detector, { pointerType: 'mouse', timeStamp: 0 })).toBe(false)
     expect(tap(detector, { pointerType: 'mouse', timeStamp: 100 })).toBe(true)
+  })
+})
+
+function swipe(
+  detector: ReturnType<typeof createSwipeDetector>,
+  to: { clientX: number, clientY: number },
+  overrides: Partial<ZoomPointerEvent> = {},
+  isZoomed: boolean = false,
+) {
+  const start = pointer({ pointerId: 7, ...overrides })
+
+  detector.onPointerDown(start, isZoomed)
+
+  return detector.onPointerUp({ ...start, ...to }, isZoomed)
+}
+
+describe('composables/image-zoom createSwipeDetector', () => {
+  it('goes to the next image when the finger moves left', () => {
+    const detector = createSwipeDetector()
+
+    expect(swipe(detector, { clientX: 40, clientY: 110 })).toBe(1)
+  })
+
+  it('goes to the previous image when the finger moves right', () => {
+    const detector = createSwipeDetector()
+
+    expect(swipe(detector, { clientX: 160, clientY: 90 })).toBe(-1)
+  })
+
+  it('accepts a pen swipe', () => {
+    const detector = createSwipeDetector()
+
+    expect(
+      swipe(detector, { clientX: 40, clientY: 100 }, { pointerType: 'pen' }),
+    ).toBe(1)
+  })
+
+  it('ignores a mouse drag', () => {
+    const detector = createSwipeDetector()
+
+    expect(
+      swipe(detector, { clientX: 20, clientY: 100 }, { pointerType: 'mouse' }),
+    ).toBe(0)
+  })
+
+  it('ignores a short move', () => {
+    const detector = createSwipeDetector()
+
+    expect(swipe(detector, { clientX: 70, clientY: 100 })).toBe(0)
+  })
+
+  it('ignores a move that is more vertical than horizontal', () => {
+    const detector = createSwipeDetector()
+
+    expect(swipe(detector, { clientX: 40, clientY: 180 })).toBe(0)
+  })
+
+  it('ignores a swipe on a zoomed-in image', () => {
+    const detector = createSwipeDetector()
+
+    expect(swipe(detector, { clientX: 20, clientY: 100 }, {}, true)).toBe(0)
+  })
+
+  it('ignores a gesture that ends zoomed in', () => {
+    const detector = createSwipeDetector()
+    const start = pointer({ pointerId: 3 })
+
+    detector.onPointerDown(start, false)
+
+    expect(detector.onPointerUp({ ...start, clientX: 20 }, true)).toBe(0)
+  })
+
+  it('ignores a pinch with a second finger', () => {
+    const detector = createSwipeDetector()
+    const first = pointer({ pointerId: 1 })
+    const second = pointer({ pointerId: 2, clientX: 200 })
+
+    detector.onPointerDown(first, false)
+    detector.onPointerDown(second, false)
+
+    expect(detector.onPointerUp({ ...second, clientX: 260 }, false)).toBe(0)
+    expect(detector.onPointerUp({ ...first, clientX: 20 }, false)).toBe(0)
+  })
+
+  it('still swipes after a mouse press was released outside', () => {
+    const detector = createSwipeDetector()
+    const mouse = pointer({ pointerId: 1, pointerType: 'mouse' })
+
+    detector.onPointerDown(mouse, false)
+
+    expect(swipe(detector, { clientX: 40, clientY: 100 })).toBe(1)
+  })
+
+  it('forgets the gesture after a canceled pointer', () => {
+    const detector = createSwipeDetector()
+    const start = pointer({ pointerId: 4 })
+
+    detector.onPointerDown(start, false)
+    detector.onPointerCancel(start)
+
+    expect(detector.onPointerUp({ ...start, clientX: 20 }, false)).toBe(0)
   })
 })
 
@@ -375,6 +486,41 @@ describe('composables/image-zoom useImageZoom', () => {
 
     expect(mocks.instance.zoomToPoint).toHaveBeenCalledTimes(1)
     expect(mocks.instance.reset).toHaveBeenCalledWith({ animate: true })
+
+    wrapper.unmount()
+  })
+
+  it('reports a touch swipe on a fit image and skips a zoomed one', () => {
+    const onSwipe = vi.fn()
+    const SwipeHost = defineComponent({
+      setup() {
+        zoom = useImageZoom(surfaceRef, { onSwipe })
+
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(SwipeHost)
+    const start = {
+      pointerId: 11,
+      pointerType: 'touch',
+      button: 0,
+      clientX: 200,
+      clientY: 100,
+      timeStamp: 0,
+    }
+
+    zoom.setup()
+    surface.dispatchEvent(createEvent('pointerdown', start))
+    surface.dispatchEvent(createEvent('pointerup', { ...start, clientX: 100 }))
+
+    expect(onSwipe).toHaveBeenCalledExactlyOnceWith(1)
+    expect(mocks.instance.zoomToPoint).not.toHaveBeenCalled()
+
+    mocks.instance.getScale.mockReturnValue(2.5)
+    surface.dispatchEvent(createEvent('pointerdown', start))
+    surface.dispatchEvent(createEvent('pointerup', { ...start, clientX: 300 }))
+
+    expect(onSwipe).toHaveBeenCalledTimes(1)
 
     wrapper.unmount()
   })
