@@ -3,6 +3,7 @@ import type { ModelResearchConfig } from '../shared/types/research.d'
 import type {
   Model,
   ModelImageGenerationCapability,
+  ModelPriceChange,
   ModelPriceTier,
   ModelTool,
   Provider,
@@ -27,6 +28,10 @@ export interface CuratedModelCost {
   cacheWrite?: number
 }
 
+export interface CuratedModelCostChange extends Partial<CuratedModelCost> {
+  from: string
+}
+
 export interface CuratedModel {
   id: string
   name?: string
@@ -49,6 +54,15 @@ export interface CuratedModel {
    * snapshot refresh cannot bring back a promo or wrong price.
    */
   pinnedCost?: CuratedModelCost
+  /**
+   * Prices the provider has announced for a later date, verified on its own
+   * price page. Each change replaces the cost after `pinnedCost` field by
+   * field from its `from` day (`YYYY-MM-DD`, UTC). The merged model keeps
+   * today's price in `price` and lists the changes in `priceChanges`, which
+   * `withActivePrice()` applies at run time, so the new price starts on its
+   * day without a deploy.
+   */
+  pinnedCostChanges?: CuratedModelCostChange[]
   modalities?: Model['modalities']
   tools: ModelTool[]
   toolCall?: boolean
@@ -240,6 +254,35 @@ function resolvePriceTier(
   return highestPriceTier
 }
 
+function resolvePriceChanges(
+  curated: CuratedModel,
+  pricedSnapshot: ModelSnapshotEntry,
+): { priceChanges?: ModelPriceChange[] } {
+  if (!curated.pinnedCostChanges?.length) {
+    return {}
+  }
+
+  const changes = [...curated.pinnedCostChanges].sort((first, second) => {
+    return first.from.localeCompare(second.from)
+  })
+  const priceChanges = changes.map(({ from, ...changedCost }) => {
+    const cost = { ...pricedSnapshot.cost, ...changedCost }
+
+    return {
+      from,
+      price: mergedPrice(
+        curated.price,
+        formatPrice(cost.input, pricedSnapshot.tieredPricing),
+        formatPrice(cost.output, pricedSnapshot.tieredPricing),
+        cost,
+      ),
+      priceTier: resolvePriceTier(curated, { ...pricedSnapshot, cost }),
+    }
+  })
+
+  return { priceChanges }
+}
+
 /**
  * Optional fields are omitted rather than set to `undefined`: the merged
  * catalog is injected into `runtimeConfig.public`, and Nuxt serializes an
@@ -426,6 +469,9 @@ export function mergeModelMetadata(
       keepCuratedPrice ? {} : cost,
     ),
     priceTier: resolvePriceTier(curated, pricedSnapshot),
+    ...(keepCuratedPrice
+      ? {}
+      : resolvePriceChanges(curated, pricedSnapshot)),
     modalities: snapshot.modalities,
     toolCall: snapshot.toolCall ?? curated.toolCall ?? false,
     ...curatedCapabilities(curated),

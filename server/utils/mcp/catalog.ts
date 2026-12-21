@@ -1,4 +1,8 @@
 import type { Model, Provider, Providers } from '#shared/types/providers.d'
+import {
+  isModelLegacy,
+  withActivePrice,
+} from '#shared/utils/model-lifecycle'
 
 export type CatalogModel = Pick<
   Model,
@@ -31,7 +35,9 @@ export interface ListCatalogOptions {
   includeDeprecated?: boolean
 }
 
-export function toCatalogModel(model: Model): CatalogModel {
+export function toCatalogModel(catalogModel: Model): CatalogModel {
+  const model = withActivePrice(catalogModel)
+
   return {
     id: model.id,
     name: model.name,
@@ -65,7 +71,7 @@ export function listCatalog(
     .map((provider) => {
       const models = provider.models
         .filter((model) => {
-          return includeDeprecated || model.status !== 'deprecated'
+          return includeDeprecated || !isModelLegacy(model)
         })
         .map(toCatalogModel)
 

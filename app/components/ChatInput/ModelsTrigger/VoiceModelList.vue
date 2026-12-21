@@ -324,6 +324,7 @@ import {
   getVoiceInputLanguageTier,
 } from '#shared/utils/voice-input'
 import type { GatewayId } from '#shared/types/gateways.d'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import type { VoiceGatewaySearchMatch } from '~/types/models-picker'
 import { getPriceTierClass, getPriceTierTone } from '~/utils/models-picker'
 
@@ -363,7 +364,7 @@ const detailId = shallowRef<string | null>(null)
 const highlightedOptionId = shallowRef<string | null>(null)
 
 function isLegacy(entry: TranscriptionModelEntry): boolean {
-  return entry.model.status === 'deprecated'
+  return isModelLegacy(entry.model)
 }
 
 function isMissingKey(entry: TranscriptionModelEntry): boolean {

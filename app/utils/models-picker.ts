@@ -8,6 +8,7 @@ import type {
   ModelCategoryOption,
 } from '~/types/models-picker'
 import { getGatewayModelProviderPrefix } from '#shared/utils/gateway-model-id'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
 
 export const modelCategoryOptions: ModelCategoryOption[] = [
   { value: 'chat', label: 'Chat', icon: 'lucide:message-square' },
@@ -235,7 +236,7 @@ export function matchesGatewayCapabilityFilters(
  */
 export function countSelectableModels(models: Model[]): number {
   return models.filter((model) => {
-    return model.status !== 'deprecated'
+    return !isModelLegacy(model)
   }).length
 }
 

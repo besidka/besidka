@@ -12,6 +12,7 @@ import {
   getVoiceInputTransferProviderId,
 } from '#shared/utils/voice-input'
 import { TRANSFER_CONSENT_ERROR_CODE } from '#shared/utils/legal-consent'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import type {
   TranscriptionModelEntry,
   VoiceInputRouteId,
@@ -150,7 +151,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       )
 
       const isKeyMissing = !!saved
-        && saved.model.status !== 'deprecated'
+        && !isModelLegacy(saved.model)
         && !isRouteKeyed(saved.route)
 
       return {

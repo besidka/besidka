@@ -502,6 +502,7 @@ import type {
   VoiceGatewaySearchMatch,
 } from '~/types/models-picker'
 import { isGatewayToolAllowed } from '#shared/utils/gateway-capabilities'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import type { RecommendedDirectModel } from '#shared/utils/memory-recommended-models'
 import { enabledGateways, providerMeta } from '#shared/utils/provider-meta'
 
@@ -711,7 +712,7 @@ const voiceProviderCounts = computed<Record<string, number>>(() => {
   const counts: Record<string, number> = {}
 
   for (const entry of voiceScopeEntries.value) {
-    if (entry.gateway || entry.model.status === 'deprecated') {
+    if (entry.gateway || isModelLegacy(entry.model)) {
       continue
     }
 
@@ -739,7 +740,7 @@ const voiceGatewayProviderGroups = computed<GatewayProviderGroup[]>(() => {
   const counts = new Map<string, number>()
 
   for (const entry of voiceScopeEntries.value) {
-    if (entry.model.status === 'deprecated') {
+    if (isModelLegacy(entry.model)) {
       continue
     }
 
@@ -1143,13 +1144,13 @@ const matchingModels = computed<PickerModel[]>(() => {
 
 const filteredModels = computed<PickerModel[]>(() => {
   return matchingModels.value.filter(({ model }) => {
-    return model.status !== 'deprecated'
+    return !isModelLegacy(model)
   })
 })
 
 const legacyModels = computed<PickerModel[]>(() => {
   return matchingModels.value.filter(({ model }) => {
-    return model.status === 'deprecated'
+    return isModelLegacy(model)
   })
 })
 

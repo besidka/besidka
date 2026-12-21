@@ -155,13 +155,55 @@ describe('ChatInput/ModelsTrigger/ModelDetail', () => {
       .toContain('Scheduled to retire on May 7, 2099.')
   })
 
-  it('uses past tense in the retire notice once the date has passed', async () => {
+  it('treats a model past its shutdown day as legacy', async () => {
     const wrapper = await mountDetail(createModel({
       retiredAt: '2000-05-07',
     }))
+    const notice = wrapper.get('[data-testid="model-detail-deprecated-notice"]')
 
-    expect(wrapper.get('[data-testid="model-detail-retire-notice"]').text())
-      .toContain('Retired on May 7, 2000.')
+    expect(notice.text()).toContain('shut this model down')
+    expect(notice.text()).toContain('It was shut down on May 7, 2000.')
+    expect(
+      wrapper.find('[data-testid="model-detail-retire-notice"]').exists(),
+    ).toBe(false)
+  })
+
+  it('announces a dated price change before it starts', async () => {
+    const wrapper = await mountDetail(createModel({
+      priceChanges: [{
+        from: '2099-01-01',
+        price: {
+          tokens: 1_000_000,
+          input: '$1.50',
+          output: '$7.50',
+        },
+        priceTier: '$$',
+      }],
+    }))
+
+    expect(
+      wrapper.get('[data-testid="model-detail-price-change-notice"]').text(),
+    ).toBe('The provider changes the price to $1.50 input and $7.50 output'
+      + ' per million tokens on January 1, 2099.')
+  })
+
+  it('drops the price change notice once the change has started', async () => {
+    const wrapper = await mountDetail(createModel({
+      priceChanges: [{
+        from: '2000-01-01',
+        price: {
+          tokens: 1_000_000,
+          input: '$1.50',
+          output: '$7.50',
+        },
+        priceTier: '$$',
+      }],
+    }))
+
+    expect(
+      wrapper.find('[data-testid="model-detail-price-change-notice"]')
+        .exists(),
+    ).toBe(false)
   })
 
   it('omits the retire notice when the model has no retirement date', async () => {

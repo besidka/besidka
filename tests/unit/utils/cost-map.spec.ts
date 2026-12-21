@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getModelCostMap } from '../../../server/utils/ai/cost-map'
 
 describe('getModelCostMap', () => {
@@ -70,5 +70,35 @@ describe('getModelCostMap', () => {
     const costMap = getModelCostMap()
 
     expect(costMap['unknown-model-xyz']).toBeUndefined()
+  })
+})
+
+describe('getModelCostMap dated prices', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('bills Gemini 3.8 Flash at the new price from 2027-01-01', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-31T23:59:00Z'))
+
+    expect(getModelCostMap()['gemini-3.8-flash']).toEqual({
+      input: 0.75,
+      output: 3.75,
+      cacheRead: 0.075,
+    })
+
+    vi.setSystemTime(new Date('2027-01-01T00:01:00Z'))
+
+    expect(getModelCostMap()['gemini-3.8-flash']).toEqual({
+      input: 1.5,
+      output: 7.5,
+      cacheRead: 0.15,
+    })
+    expect(getModelCostMap()['gemini-3.6-flash']).toEqual({
+      input: 1.5,
+      output: 7.5,
+      cacheRead: 0.15,
+    })
   })
 })

@@ -25,6 +25,22 @@ export interface ModelImageGenerationCapability {
 
 export type ModelPriceTier = '$' | '$$' | '$$$' | '$$$+'
 
+export interface ModelPrice {
+  tokens: number
+  input: string
+  output: string
+  display?: string
+  cacheRead?: number
+  cacheWrite?: number
+}
+
+export interface ModelPriceChange {
+  /** First day, `YYYY-MM-DD` in UTC, on which this price applies. */
+  from: string
+  price: ModelPrice
+  priceTier: ModelPriceTier
+}
+
 export interface Model {
   id: string
   name: string
@@ -43,15 +59,15 @@ export interface Model {
   status?: 'deprecated' | 'beta' | 'alpha'
   retiredAt?: string
   replacedBy?: string
-  price: {
-    tokens: number
-    input: string
-    output: string
-    display?: string
-    cacheRead?: number
-    cacheWrite?: number
-  }
+  price: ModelPrice
   priceTier: ModelPriceTier
+  /**
+   * Prices the provider has announced for later dates, oldest first. The
+   * merged `price` is the price before the first change; read the price
+   * that applies today through `withActivePrice()`, because the catalog is
+   * built ahead of the date and must change without a deploy.
+   */
+  priceChanges?: ModelPriceChange[]
   modalities: {
     input: string[]
     output: string[]

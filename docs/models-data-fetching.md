@@ -46,6 +46,7 @@ Workers build stays hermetic and offline, reading the committed snapshot.
 | `status` | fetched, unless hand-set in curated (curated wins — the owner can outrank models.dev) |
 | `retiredAt` | curated only — the provider's official shutdown date; models.dev has no retirement dates |
 | `price.input`, `price.output` | fetched, unless the model is a research agent (billed per task) or has a curated `pinnedCost` (a cost verified on the provider's price page wins field by field, so the weekly refresh cannot bring back a promo or wrong price; `merge.spec.ts` checks it against a refreshed snapshot) |
+| `priceChanges` | curated only, from `pinnedCostChanges`: a price the provider announced for a later day; see "Dated price changes" |
 | `price.display` | curated (per-image copy) |
 | `price.tokens` | curated (the structural cost divisor) |
 | `priceTier` | derived at merge time |
@@ -455,6 +456,34 @@ Sonnet, Haiku or Opus lands inside the previous version's group rather than in
 a group of its own. A human must move it into its own version group when
 reviewing the drift PR.
 
+## Dated price changes
+
+Providers announce price changes ahead of time (Google: Gemini 3.6 Flash and
+3.8 Flash go from $0.75 / $3.75, cache read $0.075, to $1.50 / $7.50, cache
+read $0.15, per million tokens on 2027-01-01). The catalog is built into the
+Worker and `runtimeConfig.public`, so a price baked at build time would stay
+wrong until the next deploy. Instead:
+
+- A curated model lists the change as `pinnedCostChanges: [{ from:
+  'yyyy-mm-dd', input, output, cacheRead?, cacheWrite? }]`, verified on the
+  provider's price page. Each change applies field by field over the cost
+  after `pinnedCost`. Pin today's price with `pinnedCost` too, so a
+  models.dev refresh that already shows the new price cannot raise it early.
+- `mergeModelMetadata()` keeps today's price in `price` and `priceTier`, and
+  adds `priceChanges` (oldest first), each with a full formatted `price` and
+  its own `priceTier`.
+- `withActivePrice()` (`shared/utils/model-lifecycle.ts`) swaps in the newest
+  change whose `from` day (UTC) has come. `getProviders()` applies it to the
+  whole catalog once per UTC day, so the picker, tiers, tooltips and every
+  `getModel()` reader see the new price from its first day, and
+  `getModelCostMap()` rebuilds its map once per day, so billing follows.
+  The MCP catalog applies it per model.
+- The detail panel shows "The provider changes the price to ... on <date>."
+  while a change is still ahead.
+
+After the day has passed and a models.dev refresh carries the new price, drop
+the change and the old `pinnedCost` in one cleanup.
+
 ## Catalog size and client payload growth
 
 The model catalog expansion in `docs/model-catalog-expansion-plan.md` (xAI
@@ -587,6 +616,22 @@ section and arms the `useChatProvider()` guard. Applied to OpenAI on
   filter lists only the two Gemini research models in the main list, and a
   chat that already persists an OpenAI research model still resolves it
   but any new send fails with "This model is no longer available".
+
+**Retirement by date** (2026-12-21, BES-600). A model now also turns legacy
+on its own from the start of its `retiredAt` day in UTC, with no deploy and
+no hand-set `status`. Every check that read `status === 'deprecated'` goes
+through `isModelLegacy()` in `shared/utils/model-lifecycle.ts` (deprecated,
+or `isModelRetired()`): the legacy picker section and its rail counts, the
+saved selection and `replacedBy` fallback, the starter model, voice model
+resolution, the MCP `list_models` filter, and the `useChatProvider()` and
+research start guard, whose 400 then says the model was shut down on that
+date. The detail panel shows "Scheduled to retire on ..." before the day and
+the shut-down notice from it. Both sides read the day in UTC
+(`utcDateToday()`), so the browser and the server agree. The memory and
+artifact bridge filters already compared `retiredAt` with the clock. Set
+`retiredAt` to the provider's shutdown day; a hand-set `status:
+'deprecated'` is still right when the provider closes a model early or for
+some accounts (Kimi K2.6 and K2.7 Code, closed to new accounts).
 
 **Curated `status: 'active'` override** (2026-12-13, BES-593). models.dev
 flags models deprecated while the provider still serves them: it marked
