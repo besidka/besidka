@@ -1,0 +1,67 @@
+name: Studio Publish
+
+# Nuxt Studio commits a content change to `content/studio`, because `main`
+# accepts pull requests only (BES-645). `publish` turns that commit into a merged
+# pull request. `sync` brings the branch back to `main` after each merge, so
+# Studio always edits the current files. See docs/landing-studio.md.
+on:
+  push:
+    branches: [main, content/studio]
+
+jobs:
+  publish:
+    # `scripts/ci/pr-ops.mjs` knows this name: it does not wait for itself.
+    name: Studio publish
+    if: github.ref == 'refs/heads/content/studio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 125
+    # A newer Publish goes into the same pull request, so it takes over.
+    concurrency:
+      group: studio-publish
+      cancel-in-progress: true
+    permissions:
+      # Starts PR Ops, which holds the token that opens and merges.
+      actions: write
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Open the pull request and merge it when it is green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.sha }}
+        run: node scripts/ci/studio-publish.mjs publish
+
+  sync:
+    name: Studio sync
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: studio-sync
+      cancel-in-progress: false
+    # The default token cannot move a branch over a commit that changes a
+    # workflow file, PR_OPS_TOKEN can.
+    environment: pr-ops
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          token: ${{ secrets.PR_OPS_TOKEN }}
+
+      - name: Bring the branch back to main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/studio-publish.mjs sync

@@ -35,6 +35,10 @@ const TYPES = 'feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
   + '|security|legal|kludge|ai|content'
 const TITLE_PATTERN = new RegExp(`^(?:${TYPES})(?:\\([\\w./-]+\\))?!?: \\S`)
 const BRANCH_PATTERN = new RegExp(`^(?:${TYPES})/BES-\\d+-[a-z0-9.-]+$`)
+// Nuxt Studio commits here, see studio-publish.mjs.
+export const STUDIO_BRANCH = 'content/studio'
+// Jobs that wait for the merge themselves, or that only set the CI status.
+const UNCOUNTED_JOBS = ['PR check', 'Merge gate', 'Studio publish']
 const MEDIA_BUCKET = 'besidka-preview'
 const MEDIA_EXTENSIONS = [
   '.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.mov', '.webm',
@@ -78,7 +82,7 @@ export function assertTitle(title) {
 }
 
 export function assertBranch(branch) {
-  if (!BRANCH_PATTERN.test(branch)) {
+  if (branch !== STUDIO_BRANCH && !BRANCH_PATTERN.test(branch)) {
     throw new Error(
       `The branch "${branch}" does not match <type>/BES-<n>-<summary>`,
     )
@@ -256,7 +260,7 @@ export function assertChecks({ statuses, checkRuns }) {
   }
 
   for (const run of latestRuns.values()) {
-    if (run.name === 'PR check' || run.name === 'Merge gate') {
+    if (UNCOUNTED_JOBS.includes(run.name)) {
       continue
     }
 
@@ -293,7 +297,7 @@ function run(command, args, token) {
   })
 }
 
-function api(path, { method = 'GET', body, token } = {}) {
+export function api(path, { method = 'GET', body, token } = {}) {
   const args = ['api', '-X', method, path]
 
   if (!body) {
@@ -445,7 +449,7 @@ async function attachMedia({ repository, input }) {
   report(`Attached ${keys.length} files to #${pull.number} ${pull.html_url}`)
 }
 
-function assertNoRunningDeploy(repository, token) {
+export function assertNoRunningDeploy(repository, token) {
   for (const status of DEPLOY_STATES) {
     const { total_count: total } = api(
       `repos/${repository}/actions/workflows/production.yml/runs`
@@ -459,7 +463,7 @@ function assertNoRunningDeploy(repository, token) {
   }
 }
 
-function readChecks(repository, sha, token) {
+export function readChecks(repository, sha, token) {
   const { statuses } = api(
     `repos/${repository}/commits/${sha}/status?per_page=100`,
     { token },

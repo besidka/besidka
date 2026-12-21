@@ -772,8 +772,8 @@ Consequences and hazards:
 - **Text and gate ship together.** The legal text and the consent gate that
   refers to it are in the same build, so they go live in the same deploy. Do not
   split them across deploys.
-- **Studio goes through git.** Studio at `/_studio` publishes by committing to
-  `besidka/besidka@main` (`docs/landing-studio.md`), so it takes the same path
+- **Studio goes through git.** Studio at `/_studio` publishes through a
+  pull request into `main` (`docs/landing-studio.md`), so it takes the same path
   and cannot bypass the repo. A Studio draft opened before a repo edit and
   published afterwards would commit Studio's copy of the file; how Studio
   resolves that against a newer commit is not documented in this repo, so treat

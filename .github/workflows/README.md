@@ -530,6 +530,19 @@ token would not start CI.
 bucket, where the client puts them, and deletes them after the upload. It fails
 when it does not find or attach exactly as many files as the client sent.
 
+### `studio-publish.yml` - Studio Publish
+
+Keeps the Publish button of Nuxt Studio working while `main` accepts pull
+requests only (BES-645). Studio commits to `content/studio`.
+
+- **Studio publish** runs on that commit. It opens a pull request through PR
+  Ops, waits for the checks and any running production deploy, and merges it
+  through PR Ops. A later Publish goes into the same pull request. A conflict
+  with `main` or a red `CI` fails the job, and the pull request stays open.
+- **Studio sync** runs on each push to `main` and moves the branch to `main`,
+  unless it has a change that is not merged. Never delete the branch: Studio
+  cannot publish without it (the next push to `main` creates it again).
+
 ### `cleanup-runs.yml` - Workflow Run Cleanup
 
 Triggers once per day (`cron: 23 3 * * *`) and manually via
