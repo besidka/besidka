@@ -64,6 +64,8 @@ branch differs from the site.
 - If the checks fail or the change conflicts with `main`, the workflow run fails
   and the pull request stays open. Fix it there. Publishing again adds to the
   same pull request.
+  If a check failed by chance, re-run its failed jobs, wait until they are green
+  and re-run the failed "Studio Publish" run.
 - Only text in `content/` and media in `public/` merge by themselves. As soon as
   the branch has another file, for example a test fix, the pull request needs
   the normal review and a merge with `node scripts/pr.mjs merge`.
