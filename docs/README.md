@@ -931,8 +931,10 @@ Add an entry here in the same change that adds a document.
   release (nuxt-studio, vue-router, @nuxtjs/color-mode, vitest, stylistic,
   nuxt-email-renderer, @vite-pwa/nuxt, typescript, @types/node): the
   version held, the version blocked, the concrete error or upstream issue, what
-  unblocks each, the matching `ignore` entries in `.github/dependabot.yml`, and
-  the rule to remove the ignore entry in the same PR that does the upgrade
+  unblocks each, the matching `ignore` entries in `.github/dependabot.yml`,
+  the rule to remove the ignore entry in the same PR that does the upgrade, the
+  security overrides in `pnpm-workspace.yaml`, and the open Snyk findings with
+  the reason each one stays
 - `docs/auth-dependency-policy.md` - Sign-in critical dependencies (BES-490,
   after the BES-489 incident of 2026-11-21 to 2026-11-28, when a hand-made
   batch that bumped Nuxt 4.6.4 and `better-auth` together broke Google and
