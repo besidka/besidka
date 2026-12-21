@@ -161,13 +161,11 @@ describe('curated provider ordering', () => {
   })
 
   // moonshotai, deepseek and qwen are deliberately excluded from this
-  // block. Moonshot's kimi-k2.6 and kimi-k3 parse into the same
-  // parseModelFamily family, so newest-first would demand kimi-k3 before
-  // kimi-k2.6 — but kimi-k2.6 ($0.95/$4.00, toggleable reasoning) is the
-  // documented, intended default over kimi-k3 ($3.00/$15.00, mandatory
-  // reasoning); "first-listed is the default" is a product decision this
-  // branch documents and tests, and "newest-first" is only an ergonomic
-  // convention that collides with it here. More broadly, the generic
+  // block. Moonshot lists its cheapest active model first (kimi-k3.1-pro,
+  // then kimi-k3) and keeps the legacy K2 models last; "first-listed is the
+  // default" is a product decision that moonshotai.spec.ts tests, and
+  // "newest-first" is only an ergonomic convention that can collide with
+  // it whenever a newer model costs more. More broadly, the generic
   // family parser is demonstrably unsound outside the
   // OpenAI/Google/Anthropic/xAI id shapes. Concrete proof from Qwen,
   // computed with main's own parseModelFamily/compareModelVersions:

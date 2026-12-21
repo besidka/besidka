@@ -6,8 +6,8 @@ patterns this file builds on.
 
 ## Curated models
 
-Moonshot AI (5 models): `kimi-k2.6` (default/first-listed), `kimi-k3.1-pro`, `kimi-k3`,
-`kimi-k2.7-code`, `kimi-k2.7-code-highspeed`. The `moonshot-v1-*` classic
+Moonshot AI (5 models): `kimi-k3.1-pro` (default/first-listed), `kimi-k3`,
+and the legacy `kimi-k2.6`, `kimi-k2.7-code`, `kimi-k2.7-code-highspeed`. The `moonshot-v1-*` classic
 line is deliberately not curated — Moonshot is sunsetting it. `kimi-k2.5`
 (originally the product owner's explicit pick) was removed after real users
 hit "Not found the model kimi-k2.5 or Permission denied" in the live app —
@@ -30,19 +30,24 @@ code-focused models are ordinary singleton families
 ordering question below. All four declare `tools: ['web_search']` — see
 "Web search" below.
 
-- **Ordering: `kimi-k2.6` deliberately stays first, ahead of the
-  newer-by-version `kimi-k3`.** Main's generic `parseModelFamily` groups
-  `kimi-k2.6` and `kimi-k3` into the same family `kimi-k{v}` and would rank
-  `kimi-k3` (version `3`) ahead of `kimi-k2.6` (version `2.6`) under a
-  strict newest-first rule. This app's actual convention is "first-listed
-  is the provider default," a *product* decision, not the *ergonomic*
-  newest-first convention the generic family parser encodes — and here
-  they collide: `kimi-k2.6` ($0.95/$4.00, reasoning toggleable off) is the
-  intended cheaper default, while `kimi-k3` ($3.00/$15.00, reasoning
-  mandatory, effort only) is the newer release. Reordering to satisfy the generic parser
-  would silently triple the cost of Moonshot's default. `kimi-k2.6` stays
-  first, and `tests/unit/providers/ordering.spec.ts`'s newest-first
-  invariant is scoped to `anthropic`, `google`, `openai` and `xai` only —
+- **Legacy since 2026-12-18: `kimi-k2.6`, `kimi-k2.7-code` and
+  `kimi-k2.7-code-highspeed`.** Kimi's model list says all three are "No
+  longer available to newly registered users; users registered before
+  November 1 can continue using it", with deprecation "expected in late
+  December 2026" (https://platform.kimi.ai/docs/models). They are curated
+  as `status: 'deprecated'` with `retiredAt: '2026-12-31'` (a third-party
+  date; Moonshot names no day), so they sit in the legacy picker section
+  and a new send asks for another model. No `replacedBy`: Moonshot does
+  not route them to a newer model, and `kimi-k3.1-pro` costs about twice
+  as much.
+- **Ordering: `kimi-k3.1-pro` is first.** This app's convention is
+  "first-listed is the provider default", a *product* decision. Until
+  2026-12-18 the cheaper `kimi-k2.6` ($0.95/$4.00) stayed first ahead of the
+  newer `kimi-k3` ($3.00/$15.00); now that K2.6 is closed to new accounts,
+  the default is `kimi-k3.1-pro` ($2.00/$10.00), newer and cheaper than
+  `kimi-k3`. Main's generic `parseModelFamily` is still not trusted here:
+  `tests/unit/providers/ordering.spec.ts`'s newest-first invariant is
+  scoped to `anthropic`, `google`, `openai` and `xai` only —
   `moonshotai`, `deepseek` and `qwen` are deliberately excluded. The
   clinching counter-example for why the generic parser can't be trusted
   outside those four providers: run it over Qwen's ids and it produces
