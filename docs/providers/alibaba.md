@@ -471,7 +471,9 @@ models.dev flagged these through anomalyco/models.dev PR #10558 (merged
 PR #465, which is why that PR's own audit report did not list them.
 
 No curated helper (`forProjectMemory`, `assistModel`, a default) pointed at a
-retired id, so nothing was repointed.
+retired id, so nothing was repointed. `qwen-mt-flash` and
+`qwen3.5-omni-plus` are not curated here; the retired `qwen-mt-turbo` and
+`qwen-omni-turbo` have no in-catalog successor today.
 
 ## Offline on 2027-03-01
 
@@ -493,9 +495,7 @@ on `qwen-max`, `qwen-plus`, `qwen-flash`, `qwen3-coder-flash`,
 `qwen3-vl-plus` and `qwen-plus-character-ja` matches Alibaba. Qwen3.8,
 Qwen3.8 Max and Qwen4 do not follow the general ratios (see the pinned
 prices above). Source:
-https://www.alibabacloud.com/help/en/model-studio/context-cache `qwen-mt-flash` and
-`qwen3.5-omni-plus` are not curated here; the retired `qwen-mt-turbo` and
-`qwen-omni-turbo` have no in-catalog successor today.
+https://www.alibabacloud.com/help/en/model-studio/context-cache
 
 ## Known gaps requiring live verification
 
