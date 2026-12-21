@@ -3544,14 +3544,18 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/utils\/chats\/test\/image-fixture\.ts|server\/api\/v1\/chats\/test\/index\.get\.ts|shared\/utils\/chat-test-errors\.ts|tests\/e2e\/chat\/run-code-images-carousel\.spec\.ts)$/,
-      tests: ['tests/e2e/chat/run-code-images-carousel.spec.ts'],
+        /^(server\/utils\/chats\/test\/image-fixture\.ts|server\/api\/v1\/chats\/test\/index\.get\.ts|shared\/utils\/chat-test-errors\.ts|tests\/e2e\/chat\/run-code-images-carousel\.spec\.ts|tests\/e2e\/chat\/image-preview-swipe\.spec\.ts)$/,
+      tests: [
+        'tests/e2e/chat/run-code-images-carousel.spec.ts',
+        'tests/e2e/chat/image-preview-swipe.spec.ts',
+      ],
     },
     {
       pattern: /^app\/components\/Chat\/ImagePreview\.client\.vue$/,
       tests: [
         'tests/unit/components/Chat/ImagePreview.client.spec.ts',
         'tests/e2e/chat/run-code-images-carousel.spec.ts',
+        'tests/e2e/chat/image-preview-swipe.spec.ts',
         'tests/unit/composables/image-zoom.spec.ts',
         'tests/unit/components/Chat/Reasoning/ConnectorThumbnail.spec.ts',
         'tests/unit/components/Chat/GeneratedImage.spec.ts',
@@ -3563,6 +3567,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/composables/image-zoom.spec.ts',
         'tests/unit/components/Chat/ImagePreview.client.spec.ts',
+        'tests/e2e/chat/image-preview-swipe.spec.ts',
       ],
     },
     {

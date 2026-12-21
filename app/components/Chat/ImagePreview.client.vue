@@ -149,7 +149,15 @@ const isDialogVisible = shallowRef<boolean>(false)
 const {
   setup: setupZoom,
   destroy: destroyZoom,
-} = useImageZoom(zoomSurfaceRef)
+} = useImageZoom(zoomSurfaceRef, {
+  onSwipe(direction) {
+    if (!hasGallery.value) {
+      return
+    }
+
+    navigate(direction)
+  },
+})
 
 const hasGallery = computed<boolean>(() => {
   return !!props.position && props.position.total > 1
