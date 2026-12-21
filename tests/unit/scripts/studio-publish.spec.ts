@@ -7,6 +7,8 @@ import {
   STUDIO_BRANCH,
 } from '../../../scripts/ci/pr-ops.mjs'
 import {
+  findForeignPaths,
+  hasFailedCheck,
   nextStep,
   planSync,
   pullRequestTitle,
@@ -36,42 +38,91 @@ describe('pullRequestTitle', () => {
   })
 })
 
-describe('nextStep', () => {
-  it('merges when nothing blocks it', () => {
-    expect(nextStep({
-      pull: createPull(),
-      headSha,
-      ciState: 'success',
-      blocker: null,
-    })).toEqual({ action: 'merge' })
+describe('findForeignPaths', () => {
+  it('accepts what Studio writes', () => {
+    expect(findForeignPaths([
+      { filename: 'content/index.md' },
+      { filename: 'public/images/a.png', previous_filename: 'public/b.png' },
+    ])).toEqual([])
   })
 
-  it.each([
-    ['pending', 'wait'],
-    [undefined, 'wait'],
-    ['success', 'wait'],
-    ['failure', 'fail'],
-    ['error', 'fail'],
-  ])('with CI %s and a blocker, answers %s', (ciState, action) => {
-    expect(nextStep({
-      pull: createPull(),
-      headSha,
-      ciState,
-      blocker: 'x',
-    })).toEqual({ action, reason: 'x' })
+  it('finds code, also as the old name of a moved file', () => {
+    expect(findForeignPaths([
+      { filename: 'server/api/v1/a.get.ts' },
+      { filename: 'content/a.md', previous_filename: 'docs/a.md' },
+      { filename: 'app/content/a.vue' },
+      { filename: 'public/a.js' },
+      { filename: 'public/a.html' },
+    ])).toEqual([
+      'server/api/v1/a.get.ts',
+      'docs/a.md',
+      'app/content/a.vue',
+      'public/a.js',
+      'public/a.html',
+    ])
   })
+
+  it('does not trust a list that GitHub cut', () => {
+    const files = Array.from({ length: 300 }, (_file, index) => {
+      return { filename: `content/${index}.md` }
+    })
+
+    expect(findForeignPaths(files)).toHaveLength(1)
+  })
+})
+
+describe('hasFailedCheck', () => {
+  const passed = { id: 1, name: 'PR check', conclusion: 'success' }
+  const failed = { id: 2, name: 'PR check', conclusion: 'failure' }
+
+  it.each([
+    ['pending', [passed], false],
+    ['success', [passed], false],
+    ['failure', [passed], true],
+    ['error', [], true],
+    ['pending', [passed, failed], true],
+    ['pending', [failed, { ...passed, id: 3 }], false],
+  ])('with CI %s and %o, answers %s', (state, checkRuns, expected) => {
+    expect(hasFailedCheck({
+      statuses: [{ context: 'CI', state }],
+      checkRuns,
+    })).toBe(expected)
+  })
+})
+
+describe('nextStep', () => {
+  const ready = {
+    pull: createPull(),
+    headSha,
+    branchSha: headSha,
+    hasFailed: false,
+    blocker: null,
+  }
+
+  it('merges when nothing blocks it', () => {
+    expect(nextStep(ready)).toEqual({ action: 'merge' })
+  })
+
+  it.each([[false, 'wait'], [true, 'fail']])(
+    'with a blocker and a failed check %s, answers %s',
+    (hasFailed, action) => {
+      expect(nextStep({ ...ready, hasFailed, blocker: 'x' }))
+        .toEqual({ action, reason: 'x' })
+    },
+  )
 
   it.each([
     [{ state: 'closed' }, 'stop'],
-    [{ head: { sha: 'b'.repeat(40) } }, 'stop'],
+    [{ head: { sha: 'b'.repeat(40) } }, 'wait'],
     [{ mergeable: false }, 'fail'],
   ])('does not merge %o', (overrides, action) => {
-    expect(nextStep({
-      pull: createPull(overrides),
-      headSha,
-      ciState: 'success',
-      blocker: null,
-    }).action).toBe(action)
+    expect(nextStep({ ...ready, pull: createPull(overrides) }).action)
+      .toBe(action)
+  })
+
+  it('leaves the merge to a newer Publish', () => {
+    expect(nextStep({ ...ready, branchSha: 'b'.repeat(40) }).action)
+      .toBe('stop')
   })
 })
 

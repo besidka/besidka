@@ -9,7 +9,8 @@
  * - `publish` runs on that commit: it opens a pull request through PR Ops, or
  *   uses the open one, waits for the checks and merges it through PR Ops. The
  *   merge rules are the ones of every pull request, so a legal page still waits
- *   for the owner.
+ *   for the owner. A change outside the folders that Studio writes is code, so
+ *   its pull request stays open for a review.
  * - `sync` runs after each merge into `main` and moves the branch to `main`.
  *   It never moves a branch that has a change which is not merged yet.
  *
@@ -18,7 +19,7 @@
 
 /* eslint-disable no-console */
 
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -48,6 +49,13 @@ None. Published from Nuxt Studio.
 
 Content edited in Nuxt Studio. The "Studio Publish" workflow opened this pull request and merges it when the checks are green. A change of a legal page is not merged automatically: it needs its text hash and the owner's approval. See \`docs/landing-studio.md\`.
 `
+// Text and media only: a script or a page in `public/` is code too.
+const CONTENT_PATH = /^content\/.+\.(?:md|ya?ml|json|csv)$/i
+const MEDIA_PATH
+  = /^public\/.+\.(?:avif|gif|jpe?g|png|svg|webp|mp3|mp4|webm|vtt|pdf)$/i
+// GitHub lists at most 300 files in a comparison.
+const MAX_FILES = 300
+const MAX_MERGE_ATTEMPTS = 3
 const POLL_INTERVAL_MS = 60_000
 const TIMEOUT_MS = 110 * 60_000
 
@@ -67,23 +75,43 @@ export function pullRequestTitle(commitMessage) {
 }
 
 /**
+ * The changed paths that Studio does not write. `files` is the list of a
+ * GitHub comparison.
+ */
+export function findForeignPaths(files) {
+  if (files.length >= MAX_FILES) {
+    return [`${MAX_FILES} files or more`]
+  }
+
+  return files
+    .flatMap(file => [file.filename, file.previous_filename])
+    .filter((path) => {
+      return path && !CONTENT_PATH.test(path) && !MEDIA_PATH.test(path)
+    })
+}
+
+/**
  * What to do with the pull request now: `merge`, `wait`, or stop with the
  * reason. `blocker` is why it cannot merge yet, or null.
  */
-export function nextStep({ pull, headSha, ciState, blocker }) {
+export function nextStep({ pull, headSha, branchSha, hasFailed, blocker }) {
   if (pull.state !== 'open') {
     return { action: 'stop', reason: 'the pull request is closed' }
   }
 
-  if (pull.head.sha !== headSha) {
+  if (branchSha !== headSha) {
     return { action: 'stop', reason: 'a newer Publish takes over' }
+  }
+
+  if (pull.head.sha !== headSha) {
+    return { action: 'wait', reason: 'GitHub has not updated it yet' }
   }
 
   if (pull.mergeable === false) {
     return { action: 'fail', reason: 'it conflicts with main' }
   }
 
-  if (['failure', 'error'].includes(ciState)) {
+  if (hasFailed) {
     return { action: 'fail', reason: blocker }
   }
 
@@ -122,8 +150,17 @@ function run(command, ...args) {
 
 function prCommand(...args) {
   const client = fileURLToPath(new URL('../pr.mjs', import.meta.url))
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [client, ...args],
+    { encoding: 'utf8' },
+  )
 
-  console.log(run(process.execPath, client, ...args))
+  console.log(stdout)
+
+  if (status !== 0) {
+    throw new Error(`${stdout}\n${stderr}`.trim())
+  }
 }
 
 function listPulls(repository, state) {
@@ -141,30 +178,57 @@ function openPullRequest(repository, headSha) {
   const file = join(mkdtempSync(join(tmpdir(), 'studio-')), 'body.md')
 
   writeFileSync(file, BODY)
-  prCommand(
-    'open',
-    '--branch', STUDIO_BRANCH,
-    '--title', pullRequestTitle(commit.message),
-    '--body-file', file,
-  )
+
+  try {
+    prCommand(
+      'open',
+      '--branch', STUDIO_BRANCH,
+      '--title', pullRequestTitle(commit.message),
+      '--body-file', file,
+    )
+  } catch (exception) {
+    // The run of an earlier Publish can open it first and then be canceled.
+    const [pull] = listPulls(repository, 'open')
+
+    if (!pull) {
+      throw exception
+    }
+
+    return pull
+  }
 
   return listPulls(repository, 'open')[0]
 }
 
+/**
+ * True when a required check ended red, so waiting longer changes nothing.
+ */
+export function hasFailedCheck({ statuses, checkRuns }) {
+  const ci = statuses.find(status => status.context === STATUS_CONTEXT)
+  const [prCheck] = checkRuns
+    .filter(checkRun => checkRun.name === 'PR check')
+    .sort((first, second) => second.id - first.id)
+
+  return ['failure', 'error'].includes(ci?.state)
+    || prCheck?.conclusion === 'failure'
+}
+
 function readBlocker(repository, headSha) {
   const checks = readChecks(repository, headSha)
-  const ciState = checks.statuses.find((status) => {
-    return status.context === STATUS_CONTEXT
-  })?.state
+  const hasFailed = hasFailedCheck(checks)
 
   try {
     assertChecks(checks)
     assertNoRunningDeploy(repository)
 
-    return { ciState, blocker: null }
+    return { hasFailed, blocker: null }
   } catch (exception) {
-    return { ciState, blocker: exception.message }
+    return { hasFailed, blocker: exception.message }
   }
+}
+
+function readBranchHead(repository) {
+  return api(`repos/${repository}/git/ref/heads/${STUDIO_BRANCH}`).object.sha
 }
 
 async function publish(repository, headSha) {
@@ -180,21 +244,43 @@ async function publish(repository, headSha) {
 
   const { number } = listPulls(repository, 'open')[0]
     ?? openPullRequest(repository, headSha)
+  const foreignPaths = findForeignPaths(files)
+
+  if (foreignPaths.length) {
+    throw new Error(
+      `#${number} needs a review and a merge by hand, because it changes more `
+      + `than content: ${foreignPaths.join(', ')}`,
+    )
+  }
+
   const deadline = Date.now() + TIMEOUT_MS
   let lastReason = ''
+  let mergeAttempts = 0
 
   while (Date.now() < deadline) {
     const pull = api(`repos/${repository}/pulls/${number}`)
     const step = nextStep({
       pull,
       headSha,
+      branchSha: readBranchHead(repository),
       ...readBlocker(repository, headSha),
     })
 
     if (step.action === 'merge') {
-      prCommand('merge', String(number), '--sha', headSha)
+      mergeAttempts++
 
-      return
+      try {
+        prCommand('merge', String(number), '--sha', headSha)
+
+        return
+      } catch (exception) {
+        // Another merge can start a deploy after the check above.
+        if (mergeAttempts === MAX_MERGE_ATTEMPTS) {
+          throw exception
+        }
+
+        step.reason = exception.message
+      }
     }
 
     if (step.action === 'fail') {
