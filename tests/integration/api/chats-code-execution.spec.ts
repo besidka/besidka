@@ -13,6 +13,9 @@ vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
 })
 
+// The first test imports the whole send route, over 5 s on a slow machine.
+const FIRST_IMPORT_TIMEOUT_MS = 20_000
+
 const mocks = vi.hoisted(() => ({
   streamTextOptions: [] as Array<Record<string, any>>,
   uiChunks: undefined as Array<Record<string, unknown>> | undefined,
@@ -545,7 +548,7 @@ describe('chat send pipeline: provider code execution', () => {
       expect(String(options.instructions)).toContain(
         'scripts of these skills are available in the code sandbox: data-report',
       )
-    })
+    }, FIRST_IMPORT_TIMEOUT_MS)
 
     it('registers the gate tool and attaches nothing before the user allowed it', async () => {
       stubProvider('anthropic', ['code_execution'], 'claude-haiku-5-5')
