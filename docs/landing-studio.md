@@ -64,14 +64,17 @@ branch differs from the site.
 - If the checks fail or the change conflicts with `main`, the workflow run fails
   and the pull request stays open. Fix it there. Publishing again adds to the
   same pull request.
-- Only text in `content/` and media in `public/` merge by themselves. As soon as the
-  branch has another file, for example a test fix, the pull request needs the
-  normal review and a merge with `node scripts/pr.mjs merge`.
+- Only text in `content/` and media in `public/` merge by themselves. As soon as
+  the branch has another file, for example a test fix, the pull request needs
+  the normal review and a merge with `node scripts/pr.mjs merge`.
 - Closing the pull request does not drop the change: it stays on the branch and
   the next Publish brings it back. To drop it, close the pull request and reset
   the branch: `git push --force origin origin/main:content/studio`.
 - After each merge into `main` the workflow moves `content/studio` to `main`. Do
   not delete the branch and do not commit to it by hand.
+- A Publish in the minute between the merge and that move can conflict with
+  `main`, because the merge is a squash. Then reset the branch as above and
+  publish again.
 - The branch comes from the Worker variable
   `NUXT_PUBLIC_STUDIO_REPOSITORY_BRANCH` in `wrangler.jsonc`. The value in
   `nuxt.config.ts` does not reach a CI build: Studio replaces it with the branch
