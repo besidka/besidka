@@ -3,11 +3,18 @@ paths:
   - 'server/**'
   - 'shared/**'
   - 'nuxt.config.ts'
+  - 'wrangler.jsonc'
   - 'workers/**'
   - 'modules/**'
 ---
 
 # Server, Nitro and Workers
+
+- **Remove versus Delete (owner rule).** "Remove" is only for what can come back,
+  "Delete" only for what is gone for good. It covers function names, routes,
+  Besidka tools, MCP tools and messages, such as `deletePhoto` and
+  `delete_profile_photo`. Pick the word from what the code really does. See
+  `docs/ui/remove-vs-delete.md`.
 
 ## Nuxt and Nitro APIs: follow the docs for the next targeted version
 

@@ -83,7 +83,7 @@ CI enforces this on the pull request: the `static` job fails a PR whose schema c
   pnpm exec wrangler d1 time-travel info besidka --env production
   pnpm exec wrangler d1 time-travel info besidka-preview
   ```
-- Apply to `besidka-preview` first, verify data integrity, then `besidka`.
+- All previews share the one database `besidka-preview`. Apply to it first, verify data integrity, then `besidka`.
 - Verify row counts before/after on cascade-children:
   ```bash
   pnpm exec wrangler d1 execute besidka --env production --remote --command="SELECT

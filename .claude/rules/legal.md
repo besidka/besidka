@@ -7,6 +7,15 @@ paths:
   - 'shared/utils/account-emails.ts'
   - 'server/utils/legal/**'
   - 'server/db/schemas/legal-*.ts'
+  - 'server/plugins/legal-notice-sweep.ts'
+  - 'server/api/v1/admin/legal/**'
+  - 'server/api/v1/profiles/consent/**'
+  - 'shared/utils/features/rollout-gate.ts'
+  - 'wrangler.jsonc'
+  - 'app/components/Legal/**'
+  - 'app/composables/legal-*.ts'
+  - 'app/emails/LegalNoticeEmail.vue'
+  - 'app/pages/*legal*/**'
   - 'app/pages/admin/legal*'
 ---
 

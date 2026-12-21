@@ -5,7 +5,7 @@ shaped around, and the decisions that were made deliberately (including the
 ones that look like omissions).
 
 Companion reading: `docs/landing-studio.md` for how the landing copy is edited,
-`CLAUDE.md` → "SEO and canonical host" for the short version.
+`.claude/rules/seo.md` for the short version.
 
 ## Audience and message (2026-10-20)
 

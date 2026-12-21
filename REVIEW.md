@@ -8,8 +8,8 @@ reviews their own change.
 | Change | Review |
 |---|---|
 | Docs, tests, comments, copy fixes without legal meaning | Green CI, no reviewer |
-| Everything else | One independent reviewer |
-| Sign-in, keys and encryption, personal data, legal text, migrations, tool approvals, sharing | One independent reviewer who also tries to break it |
+| Everything else, including `AGENTS.md`, `REVIEW.md` and `.claude/rules/` | One independent reviewer |
+| Sign-in, keys and encryption, personal data, legal text, migrations, tool approvals, sharing, workflows that hold a secret | One independent reviewer who also tries to break it |
 
 When a change fits two rows, use the lower one.
 
@@ -61,6 +61,7 @@ head commit>`. The exceptions:
 - The owner asked to test or approve this change first.
 - Legal announcements and migrations that drop or rebuild a table: the owner
   merges them on GitHub.
+- The text of a legal page (`content/legal/`): only after the owner approved it.
 - Any other production database change: only after the owner approved it, and
   with a Time Travel bookmark taken first.
 

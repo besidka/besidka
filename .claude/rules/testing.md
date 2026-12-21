@@ -18,6 +18,8 @@ paths:
   - `app/pages/chats/new.vue` -> `tests/unit/pages/chats/new.spec.ts`
 - Keep PascalCase component names, never convert them to dash-case.
   Integration and e2e tests keep the conventions of their suite.
+- An element that both runtime code and tests select gets both: a `js-*` class
+  and a `data-testid`.
 - Select elements by `data-testid`, never by a `js-*` hook class when a test id
   is available.
 

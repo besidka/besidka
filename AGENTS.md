@@ -9,14 +9,15 @@ Package manager: pnpm only.
 
 ## Rules for each area
 
-The detailed rules live in `.claude/rules/`. Claude Code loads a file by itself
-when you open a file it covers. With another tool, or when you work on an area
-before you open its files, read the file first.
+The detailed rules live in `.claude/rules/`. Claude Code loads one by itself only
+when its Read, Edit or Write tool opens a file that the rule covers. A shell
+command (`cat`, `sed`, `grep`, a script) or another agent tool loads nothing. In
+that case read the rule file yourself before you change anything in its area.
 
 | When you change | Read |
 |---|---|
 | Database schema, migrations, D1 restore | `.claude/rules/database.md` |
-| `server/`, `shared/`, Workers bindings, logging | `.claude/rules/server.md` |
+| `server/`, `shared/`, `wrangler.jsonc`, Workers bindings, logging | `.claude/rules/server.md` |
 | `app/`: any component, page, composable or UI copy | `.claude/rules/frontend.md` |
 | Any TypeScript, Vue or script file | `.claude/rules/code-style.md` |
 | Tests, or a new source file (affected test mapping) | `.claude/rules/testing.md` |
@@ -87,8 +88,8 @@ Merging to `main` deploys to production. Do not deploy by hand.
 2. Run the tests of what you changed. Register a new source or test file in
    `scripts/test-affected-check.mjs`.
 3. Add a new document to `docs/README.md`.
-4. When a Snyk scan tool is available, scan new first-party code and fix what it
-   finds.
+4. When a Snyk scan tool is available, scan new first-party code, fix what it
+   finds and scan again.
 
 ## Commits and pull requests
 

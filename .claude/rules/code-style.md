@@ -87,7 +87,7 @@ cannot fix or that people get wrong.
   ```
 - For `async` functions, use `try/catch` for error handling instead of `.then().catch()` chaining.
 - For `try/catch` use `catch (exception) {}` instead of `catch (e) {}` or `catch (error) {}` for clarity.
-- **NEVER use `console.log()` or `console.error()` in server code.** Use evlog instead (see [Logging](#logging) section below).
+- **NEVER use `console.log()` or `console.error()` in server code.** Use evlog instead (see `.claude/rules/server.md`).
 - Use `throw createError()` from evlog instead of `throw new Error()` for HTTP errors with structured context:
   ```typescript
   import { createError } from 'evlog'
