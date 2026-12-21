@@ -9,6 +9,8 @@ on:
       - 'tests/unit/scripts/**'
       - 'tests/unit/providers/**'
       - '.github/workflows/scripts-check.yml'
+      - '.claude/rules/**'
+      - 'AGENTS.md'
 
 concurrency:
   group: scripts-check-${{ github.event.pull_request.number }}

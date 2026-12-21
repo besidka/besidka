@@ -380,7 +380,7 @@ npx wrangler d1 execute besidka --env production --remote --command="UPDATE
 Widen or drop the `last_error_code` filter only after reading the codes: a
 row that failed with `E_DELIVERY_FAILED` three times is probably a real bad
 address. Take a D1 Time Travel bookmark first, as for any production write
-(see CLAUDE.md), and run the row count query before and after.
+(see `.claude/rules/database.md`), and run the row count query before and after.
 
 After the send window closes (`effectiveAt`), list who was not told:
 

@@ -18,7 +18,7 @@ const summary = { name: 'Summary', conclusion: 'success' }
 
 describe('requiredWorkflows', () => {
   it('needs nothing for documentation', () => {
-    expect(requiredWorkflows(['docs/seo.md', 'AGENTS.md'])).toEqual([])
+    expect(requiredWorkflows(['docs/seo.md', 'README.md'])).toEqual([])
   })
 
   it('needs the build for application code', () => {

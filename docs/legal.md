@@ -392,7 +392,7 @@ in the Privacy Policy section `#sensitive-information-in-your-chats`.
   provable for as long as the Axiom retention lasts. Open until built.
 - **Account deletion and restore.** `oauth_consents`, `oauth_access_tokens`
   and `oauth_refresh_tokens` reference `users` with no `ON DELETE`, so they are
-  not in the cascade list in `CLAUDE.md`. The account-deletion path must remove
+  not in the cascade list in `.claude/rules/database.md`. The account-deletion path must remove
   them explicitly, or the Privacy Policy sentence "your approvals and tokens
   for connected AI apps" under "Deleting your account" is false. After a D1
   restore, revoked approvals and tokens come back like revoked sessions do
@@ -417,7 +417,7 @@ users when it is material. Three signals exist, and they are independent:
 **Announcing a legal change is the owner's decision, made in the admin
 area.** An agent never adds, schedules or changes a `LEGAL_NOTICES` entry or
 raises `CURRENT_CONSENT_VERSION` without the owner's approval in chat for that
-exact change (`CLAUDE.md`, "Legal notices and consent versions: owner only"),
+exact change (`.claude/rules/legal.md`),
 and even a merged entry or bump does nothing to users until the owner
 approves it in `/admin/legal`.
 
@@ -903,7 +903,7 @@ re-prompted.
   (`ShareModal.client.vue`). Existing shares keep their saved settings. The
   SQL column defaults stay `DEFAULT true` on purpose: changing them rebuilds
   `chat_shares` on D1, and `DROP TABLE` there cascades to `chat_share_files`
-  (see the migration warning in `CLAUDE.md`). They are harmless because the
+  (see the migration warning in `.claude/rules/database.md`). They are harmless because the
   share route writes every flag explicitly. See "The visibility-flag
   migrations (closed)" in `docs/d1-restore-reconciliation.md`. Do not "fix"
   the SQL default without that plan.
@@ -1029,8 +1029,7 @@ breach runbook (`docs/legal/breach-runbook.md`, sections 2.2, 2.5 and 3).
   The tool-call log (90 days) and the registry copy are new retention and a
   new store. Both documents are `material`.
 - **No notice was added, on purpose.** An agent never adds or schedules a
-  `LEGAL_NOTICES` entry (`CLAUDE.md`, "Legal notices and consent versions:
-  owner only"), so no notice id, date or summary for connectors exists
+  `LEGAL_NOTICES` entry (`.claude/rules/legal.md`), so no notice id, date or summary for connectors exists
   anywhere in the repository. The revision record in
   `shared/utils/legal-document-revisions.ts` cannot say "material, notice
   pending", so the two records moved to the new hash and kept their existing

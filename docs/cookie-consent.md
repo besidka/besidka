@@ -1439,7 +1439,7 @@ Bindings:
 - Production env: `CONSENT_DB` → `besidka-consent`
 
 No foreign keys — zero interaction with the cascade-sensitive app schema
-(see the D1 migration safety rules in `CLAUDE.md`).
+(see the D1 migration safety rules in `.claude/rules/database.md`).
 
 ### Applying migrations
 

@@ -1,6 +1,6 @@
 # D1 Time Travel restore: what comes back, and how to reconcile
 
-The D1 migration-safety section in `CLAUDE.md` and the runbook in
+The D1 migration-safety section in `.claude/rules/database.md` and the runbook in
 `docs/auth-security.md` both use a whole-database D1 Time Travel restore as
 the recovery step. A restore is not a neutral undo. It rolls back **only D1**.
 KV, R2, Axiom, Analytics Engine, browser cookies and provider-side state stay
@@ -325,7 +325,7 @@ The general rule still holds for future migrations: a restore to a point
 before an additive migration re-runs it on the next deploy (see the next
 section). A `DEFAULT true` on a privacy flag would then reset rows that users
 had configured after the migration. Prefer restrictive defaults, or no SQL
-default at all, which `CLAUDE.md` already favors for rebuild reasons.
+default at all, which `.claude/rules/database.md` already favors for rebuild reasons.
 
 ## Skills
 
@@ -654,7 +654,7 @@ lock keys within one.
 `d1_migrations` lives in the same database, so a restore rolls it back too.
 `production.yml` (production and the long-lived preview) and
 `preview-deploy.yml` run `wrangler d1 migrations apply ... --remote` on every
-deploy. The most likely reason to restore is the one in `CLAUDE.md`: a
+deploy. The most likely reason to restore is the one in `.claude/rules/database.md`: a
 migration that rebuilt a table and wiped cascade children. **If that
 migration is still in `.drizzle/migrations/` on `main`, the next deploy runs
 it again and repeats the damage.** Remove or hand-rewrite the migration on
@@ -874,7 +874,7 @@ previews use namespace `6ee10a2a05034ba092a9fb815f633e06`.
 
 ### 1. Restore
 
-Use the restore in `CLAUDE.md` ("Recovery if it goes wrong"), then verify the
+Use the restore in `.claude/rules/database.md` ("Recovery if it goes wrong"), then verify the
 row counts there.
 
 ### 2. Invalidate every session, immediately
@@ -1074,7 +1074,7 @@ order:
    `UPDATE feature_flag_rules SET updated_by = NULL WHERE updated_by = <id>;`
    (all guarded the same way),
    then `DELETE FROM users WHERE id = <id> AND created_at <= <B_s>;`. The
-   cascade removes the restored children. This is the cascade `CLAUDE.md`
+   cascade removes the restored children. This is the cascade `.claude/rules/database.md`
    warns about, and here it is intended. R2 and KV were already purged
    before B, and `message_search` orphans are collected by the hourly sweep.
 2. **Share revokes and deleted chats**, by `chatSlug` (single routes) and
@@ -1148,7 +1148,7 @@ have no R2 objects; step 2a covers them.
 
 ### 6. Verify
 
-Run the row counts from `CLAUDE.md` again and add:
+Run the row counts from `.claude/rules/database.md` again and add:
 
 ```bash
 npx wrangler d1 execute besidka --env production --remote --command="SELECT (SELECT COUNT(*) FROM sessions) AS sessions, (SELECT COUNT(*) FROM chat_shares) AS shares, (SELECT COUNT(*) FROM keys) AS keys, (SELECT COUNT(*) FROM push_subscriptions) AS push_subscriptions, (SELECT COUNT(*) FROM files) AS files;"

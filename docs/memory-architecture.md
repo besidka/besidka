@@ -156,7 +156,7 @@ index builder measures, not estimates, by character count with a per-script
 factor.
 
 `user_settings` gains (ALTER ADD COLUMN, **no SQL DEFAULT**, defaults in app
-code — see the D1 rebuild rule in CLAUDE.md): `memoryEnabled`,
+code — see `.claude/rules/database.md`): `memoryEnabled`,
 `chatSearchEnabled`, `memoryIncludeSensitive` (kept in the table but unused
 since the opt-in removal, section 7), `aboutMe` (free-text custom
 instructions, 4k chars). `projects` gains `useAccountMemory`.
@@ -372,7 +372,7 @@ the reason the opt-in is out of v1 (section 7).
   FK `userId → users` with cascade is consistent with every other table but
   extends the documented rebuild blast radius; **(owner)** recommendation:
   cascade FK (consistent) **and** explicit purge (belt and braces), and list
-  the table in CLAUDE.md's cascade-children list.
+  the table in the cascade list of `.claude/rules/database.md`.
 - **Per-chat memory exclusion** (built 2026-10-26, audit finding 16): "Don't
   use this chat for memory". Deliberately not called incognito: the chat is
   still stored, still in the user's own history, sidebar and history search;
@@ -3456,7 +3456,7 @@ this project's memory". Nullable with no SQL `DEFAULT`, like `useAccountMemory`
 (`projects.ts:37`), but `null` means off here, whereas a `null`
 `useAccountMemory` means on through `MEMORY_SETTING_DEFAULTS`. The migration
 is a single `ALTER TABLE projects ADD share_memory integer`, the same shape as
-`20261030194122_project_memory_auto_update`; per the D1 rule in `CLAUDE.md`
+`20261030194122_project_memory_auto_update`; per the D1 rule in `.claude/rules/database.md`
 its SQL must contain no `DROP TABLE`. Default off because projects often
 separate clients, or work from private life; that is our inference, since
 section 2 records only that claude.ai's chat search never crosses projects and

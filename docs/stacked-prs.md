@@ -194,7 +194,8 @@ How the non-top skip works:
   deployed) keeps its `pr-<n>` preview when a layer is stacked above it, until
   that PR closes. It simply stops being rebuilt.
 - **Database migrations.** Children must not add D1 migrations without
-  following the migration rules in `CLAUDE.md` (never rebuild a table with
+  following the migration rules in
+  `.claude/rules/database.md` (never rebuild a table with
   cascade children, no `DROP TABLE`). Migrations are applied to the shared
   preview database by the parent or top-layer preview deploy, so a migration in
   a child is only exercised once it is inside the parent.

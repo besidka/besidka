@@ -3934,6 +3934,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/test-affected-check.spec.ts'],
     },
     {
+      pattern: /^(AGENTS\.md|\.claude\/rules\/[^/]+\.md|tests\/unit\/scripts\/agent-instructions\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/agent-instructions.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/ci\/attribution\.mjs|\.husky\/commit-msg|tests\/unit\/scripts\/attribution\.spec\.ts)$/,
       tests: [
         'tests/unit/scripts/attribution.spec.ts',

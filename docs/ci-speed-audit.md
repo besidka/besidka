@@ -405,7 +405,7 @@ a successful deploy (run 41732870499).
 Side effect: `scripts/test-affected-check.mjs` (1950 lines of hand-written
 mapping) stops being part of the CI gate. It stays for the local
 `pnpm run test:affected` and the pre-push hook, so the rule "register every
-new test in the mapping" stays in `AGENTS.md`, now to keep local runs honest.
+new test in the mapping" stays in `.claude/rules/testing.md`, now to keep local runs honest.
 A test missing from the mapping is a quality gap that the full suite closes
 by itself in CI.
 
