@@ -313,6 +313,33 @@
       "cacheWrite": 1.25
     }
   },
+  "gemini-helium": {
+    "name": "Gemini Helium",
+    "description": "Google's fast, efficient Gemini model for high-volume workloads, parallel subagents and everyday coding, with five thinking levels and a 1M-token context window",
+    "releaseDate": "2026-12-18",
+    "toolCall": true,
+    "limit": {
+      "context": 1048576,
+      "output": 65536
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "cost": {
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.075
+    }
+  },
   "deep-research-max-preview-04-2026": {
     "name": "Deep Research Max Preview (Apr-21-2026)",
     "description": "Maximum-comprehensiveness agentic researcher for multi-step investigation, synthesis, and cited reports",

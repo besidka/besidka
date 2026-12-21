@@ -5,6 +5,19 @@ export default {
   name: 'Google AI Studio',
   models: [
     {
+      id: 'gemini-helium',
+      price: {
+        tokens: 1_000_000,
+      },
+      tools: ['web_search', 'image_generation', 'code_execution'],
+      reasoning: {
+        mode: 'levels',
+        levels: ['low', 'medium', 'high'],
+        cannotDisable: true,
+        defaultLevel: 'high',
+      },
+    },
+    {
       id: 'deep-research-max-preview-04-2026',
       name: 'Gemini Deep Research Max',
       description: 'Autonomous agent for exhaustive, cross-checked web research and cited reports on deep or high-stakes topics, for $3–7 per task',

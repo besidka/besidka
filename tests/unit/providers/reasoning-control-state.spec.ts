@@ -64,6 +64,7 @@ const cannotDisableDefaults: Record<string, 'low' | 'medium' | 'high'> = {
   'o4-mini': 'medium',
   'gemini-4-carbon': 'medium',
   'gemini-4-neon': 'high',
+  'gemini-helium': 'high',
   'gemini-4-hydrogen': 'high',
   'gemini-4-argon': 'medium',
   'gemini-3.8-flash': 'medium',
