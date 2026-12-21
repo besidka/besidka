@@ -1,7 +1,13 @@
 # Grouping PRs: umbrella, native stack, or a plain PR
 
-Three ways to ship a change, ordered by how much CI they cost. Pick the
-cheapest one that fits. Merges are always done by the owner, not by an agent.
+Ways to ship a change. Pick the cheapest one that fits.
+
+> **Do not start a native stack while `main` is protected (BES-645).** `main`
+> requires a green `CI` status on each pull request. A lower layer of a stack has
+> no build, so its `CI` stays pending, and the layers above get no `CI` at all.
+> Use an umbrella for dependent layers too: branch each layer from the parent
+> branch after the layer below it has landed there. The native stack parts of
+> this document describe how the workflows treat one, and past lessons.
 
 | Pattern | Shape | CI cost |
 |---------|-------|---------|
@@ -17,8 +23,8 @@ cheapest one that fits. Merges are always done by the owner, not by an agent.
   feature, especially when they are done in separate Claude sessions or
   worktrees. Each fix is reviewed and merged into the parent branch on its own;
   `main` gets one commit when the parent lands.
-- **Native stack (S)** for sequential layers where each one depends on the one
-  below (schema, then API, then UI). Every layer is a small, separately
+- **Native stack (S)**, not in use now, for sequential layers where each one
+  depends on the one below (schema, then API, then UI). Every layer is a small, separately
   reviewed diff and `main` gets one commit per layer.
 
 If the sub-fixes do not depend on each other, do not stack them: a stack forces
@@ -44,8 +50,16 @@ gh pr create --base feat/search-rework --title "fix(search): empty state"
 gh pr edit <child-number> --base main
 ```
 
-Children are squash-merged into the parent branch (`gh pr merge <n> --squash`,
-run by the owner). Each merge is a push to the parent branch, so the parent PR
+PR Ops merges only into `main`. A child lands in the parent branch with git, and
+GitHub then marks its pull request as merged:
+
+```bash
+git switch feat/search-rework
+git merge --no-ff --no-edit origin/fix/search-empty-state
+git push
+```
+
+Each merge is a push to the parent branch, so the parent PR
 rebuilds. When every child is in, the parent is squash-merged into `main` with
 a conventional-commit title, which becomes the single commit on `main`. The
 children's own titles do not reach `main`.
@@ -57,23 +71,21 @@ After a child lands in the parent, pull the parent into any other open child
 ## Merging an umbrella
 
 Pushes to child branches cost nothing: the `branches: [main]` filter skips
-`preview-build.yml` and `claude-code-review.yml` on them. Two workflows are not
+`preview-build.yml` on them. Two workflows are not
 filtered by base branch: `preview-cleanup.yml` runs when a child PR closes (see
 `docs/cloudflare-previews.md`), and `update.yml` runs when a child PR opens.
 The cost appears when a child merges, because that is a push to the parent
-branch and runs one `preview-build.yml` and one `claude-code-review.yml` on the
-parent PR. Both workflows use
+branch and runs one `preview-build.yml` on the parent PR. It uses
 `cancel-in-progress`, so a newer merge cancels the run of the previous one and
 the newest state wins.
 
 Rules:
 
 - Merge the children in the agreed order, in one sitting.
-- Rebase a child onto `origin/<parent-branch>` only after the previous child has
-  landed. Never pre-rebase children onto each other's branches: a squash merge
-  gives the commits new SHAs, so the replayed commits conflict.
+- Update a child from `origin/<parent-branch>` only after the previous child has
+  landed. Never base children on each other's branches.
 - With `N` children merged back to back the cost is `N-1` canceled partial runs
-  (the Claude review included) plus one full run.
+  plus one full run.
 - The parent only builds once the first code child lands. A docs-only commit is
   in `paths-ignore`, and a docs-only change on top of a built commit reuses that
   build (`docs/cloudflare-previews.md`, "Skipping builds").
@@ -123,7 +135,7 @@ still the real direct base (the branch below).
 |----------|----------------|-----------------|---------------------|-----------------|----------|
 | `preview-build.yml` | Not triggered (base is not `main`) | Full build | Triggered, every job skipped | Full build of the combined head | Full build |
 | `preview-deploy.yml` | Not triggered | Deploy `pr-<n>` | Triggered, exits at the no-build gate, deploys nothing | Deploy `pr-<n>` | Deploy `pr-<n>` |
-| `claude-code-review.yml` | Not triggered (`branches: [main]`) | Reviews the combined diff | Reviews the PR diff | Reviews the PR diff | Reviews |
+| `pr-check.yml` | Attribution check only, no `CI` | Both | Attribution check; `CI` stays pending on the bottom layer, not set above it | Attribution check, no `CI` | Both |
 | `preview-cleanup.yml` | Runs on close, nothing to delete | Deletes `pr-<n>` | Runs on close, nothing to delete | Deletes `pr-<n>` | Deletes `pr-<n>` |
 | Cloudflare preview | None | `pr-<n>` | None | `pr-<n>` | `pr-<n>` |
 

@@ -36,10 +36,9 @@ const SECRET_BEARING_WORKFLOWS = [
   'preview-deploy.yml',
   'preview-cleanup.yml',
   'production.yml',
-  'claude.yml',
-  'claude-code-review.yml',
   'update.yml',
   'linear-docs-sync.yml',
+  'pr-ops.yml',
 ]
 
 function readWorkflow(fileName: string): Workflow {

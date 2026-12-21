@@ -6,7 +6,9 @@
  * every synced document starts with a banner pointing back to GitHub, and
  * edits made in Linear are overwritten on the next sync.
  *
- * docs/.linear-docs.json maps each docs path to its Linear document id. New
+ * The document map (LINEAR_DOCS_MAP) maps each docs path to its Linear
+ * document id. The workflow keeps it on the branch `data/linear-docs-map`,
+ * because nothing pushes to `main` outside a pull request (BES-645). New
  * files get a new document and a new entry; renamed files keep their
  * document; deleted files delete their document (Linear keeps it in
  * "Recently deleted" for 30 days). The "Docs index" document is rebuilt on
@@ -31,14 +33,19 @@
  *
  * Runs from .github/workflows/linear-docs-sync.yml on pushes to main that
  * touch docs/**, or by hand:
+ *   git show origin/data/linear-docs-map:linear-docs.json > /tmp/map.json
+ *   export LINEAR_DOCS_MAP=/tmp/map.json
  *   LINEAR_API_KEY=lin_api_... node scripts/linear-docs-sync.mjs --all
  *   node scripts/linear-docs-sync.mjs --dry-run
+ * After a run by hand that creates or deletes a document, commit the changed
+ * map back to that branch.
  *
  * --dry-run prints the planned creates, updates and deletes of a full sync,
  * with part counts and sizes, without a key, without any request and without
  * writing the document map.
  *
  * Env:
+ *   LINEAR_DOCS_MAP path of the document map file (required)
  *   LINEAR_API_KEY  personal API key with write access (required unless
  *                   --dry-run)
  *   FULL_SYNC=true  same as --all
@@ -67,7 +74,7 @@ import { linearRequest } from './linear-request.mjs'
 
 const ROOT = process.cwd()
 const DOCS_DIR = join(ROOT, 'docs')
-const MAP_FILE = join(DOCS_DIR, '.linear-docs.json')
+const MAP_FILE = process.env.LINEAR_DOCS_MAP
 const REPO_URL = 'https://github.com/besidka/besidka'
 const API_URL = process.env.LINEAR_API_URL
   || 'https://api.linear.app/graphql'
@@ -95,6 +102,11 @@ if (!apiKey && !dryRun) {
     '::warning::LINEAR_API_KEY is not set, skipping the Linear docs sync',
   )
   process.exit(0)
+}
+
+if (!MAP_FILE) {
+  console.log('::error::LINEAR_DOCS_MAP is not set')
+  process.exit(1)
 }
 
 const map = JSON.parse(readFileSync(MAP_FILE, 'utf8'))

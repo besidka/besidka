@@ -379,9 +379,9 @@ break. Account: the one `wrangler whoami` lists for this repo.
   map entry automatically). Linear rejects document content above 250,000
   characters, so a doc longer than 240,000 characters syncs as
   "<title> (part N of M)" documents split at its top-level headings, with an
-  array of part ids in `docs/.linear-docs.json` and every part linked from
-  the Docs index; `node scripts/linear-docs-sync.mjs --dry-run` prints the
-  plan without a key. Long docs need no manual splitting.
+  array of part ids in the document map (branch `data/linear-docs-map`) and
+  every part linked from the Docs index; `node scripts/linear-docs-sync.mjs
+  --dry-run` prints the plan without a key. Long docs need no manual splitting.
 - **Monorepo:** `pnpm-workspace.yaml` gains `packages/*` and `workers/*`.
   `.github/workflows/production.yml` gets a `deploy-satellites` job that
   runs before `deploy`. Satellite Workers deploy from `main` only, so their

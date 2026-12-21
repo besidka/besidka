@@ -3934,6 +3934,21 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/test-affected-check.spec.ts'],
     },
     {
+      pattern: /^(scripts\/ci\/attribution\.mjs|\.husky\/commit-msg|tests\/unit\/scripts\/attribution\.spec\.ts)$/,
+      tests: [
+        'tests/unit/scripts/attribution.spec.ts',
+        'tests/unit/scripts/pr-ops.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(scripts\/ci\/(merge-gate|resolve-preview-build-source)\.mjs|\.github\/workflows\/(pr-check|scripts-check|preview-build)\.yml|tests\/unit\/scripts\/merge-gate\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/merge-gate.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/(pr|ci\/pr-ops)\.mjs|\.github\/workflows\/pr-ops\.yml|tests\/unit\/scripts\/pr-ops\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/pr-ops.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/ci\/eager-server-code-budget\.mjs|tests\/unit\/scripts\/eager-server-code-budget\.spec\.ts)$/,
       tests: ['tests/unit/scripts/eager-server-code-budget.spec.ts'],
     },
@@ -4003,7 +4018,7 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/e2e-shards.spec.ts'],
     },
     {
-      pattern: /^(tests\/unit\/workflows\/preview-deploy\.spec\.ts|\.github\/workflows\/(preview-deploy|preview-cleanup|production|claude|claude-code-review|update|linear-docs-sync)\.yml|\.github\/actions\/[^/]+\/action\.yml)$/,
+      pattern: /^(tests\/unit\/workflows\/preview-deploy\.spec\.ts|\.github\/workflows\/(preview-deploy|preview-cleanup|production|update|linear-docs-sync|pr-ops)\.yml|\.github\/actions\/[^/]+\/action\.yml)$/,
       tests: ['tests/unit/workflows/preview-deploy.spec.ts'],
     },
     {
