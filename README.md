@@ -147,7 +147,7 @@ pnpm run preview
 
 ## Content (Nuxt Content + Studio)
 
-The landing page is powered by [Nuxt Content v3](https://content.nuxt.com) with a dedicated Cloudflare D1 database (`CONTENT_DB`) that is fully isolated from the main application database (`DB`). [Nuxt Studio](https://nuxt.studio) provides an optional in-app visual editor that commits changes directly to the GitHub repository.
+The landing page is powered by [Nuxt Content v3](https://content.nuxt.com) with a dedicated Cloudflare D1 database (`CONTENT_DB`) that is fully isolated from the main application database (`DB`). [Nuxt Studio](https://nuxt.studio) provides an optional in-app visual editor. Its Publish button commits to the `content/studio` branch, and a workflow opens and merges the pull request (see `docs/landing-studio.md`).
 
 ### Creating the D1 databases
 

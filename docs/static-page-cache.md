@@ -100,7 +100,7 @@ Consent versions and notice emails are the owner's decision
 
 ## Revalidation when content ships
 
-1. Nuxt Studio publishes by committing to `besidka/besidka@main`
+1. Nuxt Studio publishes through a pull request into `besidka/besidka@main`
    (`docs/landing-studio.md`). A repo edit does the same.
 2. `.github/workflows/production.yml` runs on every push to `main`.
    `paths-ignore` skips `docs/**` and similar, but not `content/**`, so a

@@ -49,10 +49,39 @@ commit/publish step — it is a local file editor.
 A real **`/_studio` route exists**. Editors visit
 `https://<host>/_studio`, sign in with **GitHub OAuth**, and edit content
 through the browser UI. Clicking **Publish** makes Studio **commit the change
-to the configured GitHub repo/branch** (`besidka/besidka` @ `main`) — exactly
-like a developer committing a content edit.
+to the configured GitHub repo/branch**: `besidka/besidka` @ `content/studio` in
+production.
 
-That push to `main` then triggers the normal CI (`production.yml`), which
+`main` accepts pull requests only, so the "Studio Publish" workflow
+(`.github/workflows/studio-publish.yml`, BES-645) opens a pull request from
+that branch and merges it when the checks are green. The change is live about 20
+to 40 minutes after Publish. Until then Studio can report that the file in the
+branch differs from the site.
+
+- A change of a legal page is **not** merged automatically. It needs the text
+  hash (`pnpm run legal:hash`) and the owner's approval, like in any other pull
+  request (`docs/legal.md`).
+- If the checks fail or the change conflicts with `main`, the workflow run fails
+  and the pull request stays open. Fix it there. Publishing again adds to the
+  same pull request.
+- Only text in `content/` and media in `public/` merge by themselves. As soon as
+  the branch has another file, for example a test fix, the pull request needs
+  the normal review and a merge with `node scripts/pr.mjs merge`.
+- Closing the pull request does not drop the change: it stays on the branch and
+  the next Publish brings it back. To drop it, close the pull request and reset
+  the branch: `git push --force origin origin/main:content/studio`.
+- After each merge into `main` the workflow moves `content/studio` to `main`. Do
+  not delete the branch and do not commit to it by hand.
+- A Publish in the minute between the merge and that move can conflict with
+  `main`, because the merge is a squash. Then reset the branch as above and
+  publish again.
+- The branch comes from the Worker variable
+  `NUXT_PUBLIC_STUDIO_REPOSITORY_BRANCH` in `wrangler.jsonc`. The value in
+  `nuxt.config.ts` does not reach a CI build: Studio replaces it with the branch
+  of the workflow run. Previews do not set the variable, so Publish does not
+  work there.
+
+The merge into `main` then triggers the normal CI (`production.yml`), which
 rebuilds and redeploys, so the live content updates the same way a code change
 ships. This is **why** the CI `paths-ignore` was fixed to stop ignoring
 `content/*.md` — otherwise the content commit would not trigger a deploy.
@@ -62,8 +91,8 @@ ships. This is **why** the CI `paths-ignore` was fixed to stop ignoring
 | Environment              | Editor entry point                      | Where edits go                                   | Auth required |
 | ------------------------ | --------------------------------------- | ------------------------------------------------ | ------------- |
 | Local dev (`pnpm run dev`) | "Edit this page" button (bottom-left) | Local files on disk (`content/index.md`)         | None          |
-| Preview (built Worker)   | `/_studio` route                        | Git commit to `besidka/besidka` @ `main`         | GitHub OAuth  |
-| Production (built Worker) | `/_studio` route                       | Git commit to `besidka/besidka` @ `main` → CI deploy | GitHub OAuth  |
+| Preview (built Worker)   | `/_studio` route                        | Nowhere: Publish does not work on a preview      | GitHub OAuth  |
+| Production (built Worker) | `/_studio` route                       | Commit to `content/studio` → pull request → CI deploy | GitHub OAuth  |
 
 ### Why OAuth/secrets are needed only for preview/prod
 
@@ -343,11 +372,11 @@ studio: {
 ```
 
 Then deploy. Visit `https://<your-domain>/_studio`, sign in with GitHub, edit
-visually, and **Publish** — which commits the change to the `main` branch. Your
-deploy pipeline rebuilds and ships it.
+visually, and **Publish**, which commits the change to `content/studio`. The
+"Studio Publish" workflow merges it, and the deploy pipeline ships it.
 
 > Studio publishes by committing to Git, so a content change goes live the same
-> way a code change does: commit → build → deploy. The deploy also changes the
+> way a code change does: pull request → build → deploy. The deploy also changes the
 > `buildId` that keys the route cache of `/`, `/byok`, `/memory`, the legal pages
 > and the guides, so no page keeps serving the previous text
 > (`docs/static-page-cache.md`).

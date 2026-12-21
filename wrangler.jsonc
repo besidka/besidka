@@ -245,6 +245,7 @@
 			},
 			"vars": {
 				"NUXT_PUBLIC_BASE_URL": "https://besidka.com",
+				"NUXT_PUBLIC_STUDIO_REPOSITORY_BRANCH": "content/studio",
 				"NUXT_PUBLIC_PRIVACY_EMAIL": "privacy@besidka.com",
 				"NUXT_PUBLIC_SUPPORT_EMAIL": "support@besidka.com",
 				"NUXT_PUBLIC_AUTHOR_GITHUB_PROFILE": "https://github.com/serhii-chernenko",

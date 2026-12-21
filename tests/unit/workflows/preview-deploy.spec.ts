@@ -39,6 +39,7 @@ const SECRET_BEARING_WORKFLOWS = [
   'update.yml',
   'linear-docs-sync.yml',
   'pr-ops.yml',
+  'studio-publish.yml',
 ]
 
 function readWorkflow(fileName: string): Workflow {
