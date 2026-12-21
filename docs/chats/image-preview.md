@@ -57,7 +57,9 @@ last image and does nothing without a gallery (`position.total` under 2).
 Every step (swipe, arrow button or arrow key) slides like the home carousel:
 the image sits in a full-size slide keyed by `src` inside a `<Transition>`,
 the old slide leaves and the new one enters from the side the user moved
-toward, in 300 ms (`motion-reduce:transition-none` turns it off). Panzoom is
+toward, in 300 ms (`motion-reduce:transition-none` turns it off). Opening
+the viewer never slides: the slide direction starts at 0 (no transition
+classes) on every open and close, and only `navigate()` sets it. Panzoom is
 rebuilt at fit scale on the `src` change, as before.
 
 The swipe detector tracks only touch and pen pointers. A mouse has no

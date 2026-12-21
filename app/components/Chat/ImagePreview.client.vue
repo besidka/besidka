@@ -102,9 +102,9 @@
           >
             <Transition
               :enter-from-class="slideClasses.enterFrom"
-              enter-active-class="transition-transform duration-300 ease-out motion-reduce:transition-none"
+              :enter-active-class="slideClasses.active"
               :leave-to-class="slideClasses.leaveTo"
-              leave-active-class="transition-transform duration-300 ease-out motion-reduce:transition-none"
+              :leave-active-class="slideClasses.active"
             >
               <div
                 v-if="isDialogVisible"
@@ -185,19 +185,32 @@ const hasNext = computed<boolean>(() => {
     && props.position!.index < props.position!.total - 1
 })
 
-const slideDirection = shallowRef<-1 | 1>(1)
+const slideDirection = shallowRef<-1 | 0 | 1>(0)
 
 const slideClasses = computed(() => {
+  if (slideDirection.value === 0) {
+    return {
+      enterFrom: '',
+      leaveTo: '',
+      active: '',
+    }
+  }
+
+  const active = 'transition-transform duration-300 ease-out '
+    + 'motion-reduce:transition-none'
+
   if (slideDirection.value === 1) {
     return {
       enterFrom: 'translate-x-full',
       leaveTo: '-translate-x-full',
+      active,
     }
   }
 
   return {
     enterFrom: '-translate-x-full',
     leaveTo: 'translate-x-full',
+    active,
   }
 })
 
@@ -250,6 +263,7 @@ async function updateDialog(shouldOpen: boolean) {
   previouslyFocusedElement.value = document.activeElement instanceof HTMLElement
     ? document.activeElement
     : null
+  slideDirection.value = 0
   dialog.showModal()
   isDialogVisible.value = true
 
@@ -261,6 +275,7 @@ async function updateDialog(shouldOpen: boolean) {
 }
 
 function onClose() {
+  slideDirection.value = 0
   destroyZoom()
   isDialogVisible.value = false
   isOpen.value = false

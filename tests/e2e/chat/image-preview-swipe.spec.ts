@@ -74,6 +74,33 @@ async function getZoomTransform(page: Page): Promise<string> {
   })
 }
 
+async function sampleSlideOffsets(page: Page): Promise<number[]> {
+  return await page.evaluate(async () => {
+    const offsets: number[] = []
+    const startedAt = performance.now()
+
+    while (performance.now() - startedAt < 350) {
+      const body = document.querySelector(
+        '[data-testid="image-preview-body"]',
+      )
+      const slides = document.querySelectorAll(
+        '[data-testid="image-preview-slide"]',
+      )
+
+      slides.forEach((slide) => {
+        offsets.push(Math.round(
+          slide.getBoundingClientRect().left
+          - (body?.getBoundingClientRect().left ?? 0),
+        ))
+      })
+
+      await new Promise(requestAnimationFrame)
+    }
+
+    return offsets
+  })
+}
+
 test('a swipe in the full-size view moves between the reply images', async ({
   page,
 }) => {
@@ -85,6 +112,7 @@ test('a swipe in the full-size view moves between the reply images', async ({
   const position = page.getByTestId('image-preview-position')
 
   await expect(page.getByTestId('image-preview-modal')).toBeVisible()
+  expect(new Set(await sampleSlideOffsets(page))).toEqual(new Set([0]))
   await expect(position).toHaveText('1 of 6')
 
   const slides = page.getByTestId('image-preview-slide')
@@ -101,6 +129,14 @@ test('a swipe in the full-size view moves between the reply images', async ({
   await expect(position).toHaveText('2 of 6')
 
   await touchSwipe(page, 200, 180)
+  await expect(position).toHaveText('2 of 6')
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('image-preview-modal')).toBeHidden()
+
+  await page.getByTestId('generated-image-preview-trigger').nth(1).tap()
+  await expect(page.getByTestId('image-preview-modal')).toBeVisible()
+  expect(new Set(await sampleSlideOffsets(page))).toEqual(new Set([0]))
   await expect(position).toHaveText('2 of 6')
 })
 
