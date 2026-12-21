@@ -3,9 +3,9 @@ import moonshotai from '../../../providers/moonshotai'
 import snapshot from '../../../providers/data/models-dev-snapshot.json'
 
 const expectedModelIds = [
-  'kimi-k2.6',
   'kimi-k3.1-pro',
   'kimi-k3',
+  'kimi-k2.6',
   'kimi-k2.7-code',
   'kimi-k2.7-code-highspeed',
 ]
@@ -24,21 +24,32 @@ describe('curated moonshotai provider', () => {
     expect(ids).not.toContain('kimi-k2.5')
   })
 
-  it('keeps the cheaper kimi-k2.6 as the first-listed default even though '
-    + 'kimi-k3 is newer in the same parsed family', () => {
-    expect(moonshotai.models[0]?.id).toBe('kimi-k2.6')
+  it('lists the cheapest active model, kimi-k3.1-pro, first', () => {
+    expect(moonshotai.models[0]?.id).toBe('kimi-k3.1-pro')
 
     const snapshotByModelId = snapshot as Record<
       string,
       { cost?: { input: number, output: number } }
     >
-    const kimiK26Cost = snapshotByModelId['kimi-k2.6']?.cost
+    const kimiK31ProCost = snapshotByModelId['kimi-k3.1-pro']?.cost
     const kimiK3Cost = snapshotByModelId['kimi-k3']?.cost
 
-    expect(kimiK26Cost).toBeDefined()
+    expect(kimiK31ProCost).toBeDefined()
     expect(kimiK3Cost).toBeDefined()
-    expect(kimiK26Cost!.input).toBeLessThan(kimiK3Cost!.input)
-    expect(kimiK26Cost!.output).toBeLessThan(kimiK3Cost!.output)
+    expect(kimiK31ProCost!.input).toBeLessThan(kimiK3Cost!.input)
+    expect(kimiK31ProCost!.output).toBeLessThan(kimiK3Cost!.output)
+  })
+
+  it('marks the K2 models closed to new Kimi accounts as legacy', () => {
+    const legacyIds = moonshotai.models
+      .filter(model => model.status === 'deprecated')
+      .map(model => model.id)
+
+    expect(legacyIds).toEqual([
+      'kimi-k2.6',
+      'kimi-k2.7-code',
+      'kimi-k2.7-code-highspeed',
+    ])
   })
 
   it('does not curate the sunset moonshot-v1 line', () => {
