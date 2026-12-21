@@ -480,9 +480,6 @@ specs in its full unit suite.
 Runs on every pull request, with no path filter, and reports the two results
 the ruleset of `main` requires (BES-645):
 
-Both run the scripts of `main`, never the copy in the pull request, so a change
-to a checker applies only after it is merged.
-
 - the **PR check** job (`scripts/ci/attribution.mjs`) fails on a tool
   attribution line in a commit, the title or the body, and on a commit made
   with a tool identity. It runs again when the title or body is edited. The
@@ -494,6 +491,9 @@ to a checker applies only after it is merged.
   forever. The status is set when the pull request changes and again when one
   of the two workflows ends. A lower layer of a native stack stays pending,
   because only the top layer builds.
+
+Both run the scripts of `main`, never the copy in the pull request, so a change
+to a checker applies only after it is merged.
 
 ### `pr-ops.yml` - PR Ops
 

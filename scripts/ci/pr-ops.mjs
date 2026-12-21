@@ -56,9 +56,12 @@ const LEGAL_LINES = new RegExp([
   'legal_?notice_?approvals',
   'legal_?consent_?version_?approvals',
 ].join('|'), 'i')
+// A drizzle snapshot describes the whole database, so every new migration has
+// the approval table names in it. The SQL file beside it stays checked.
 const LEGAL_LINES_EXEMPT = new RegExp([
   '^(?:docs|tests)/',
   '\\.md$',
+  '^\\.drizzle/.+/snapshot\\.json$',
   '^scripts/(?:ci/pr-ops|test-affected-check)\\.mjs$',
 ].join('|'))
 const LEGAL_TEXT_PATHS = /^content\/legal\//

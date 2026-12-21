@@ -149,6 +149,16 @@ describe('assertOwnerRules', () => {
     expect(check(diff)).toEqual([])
   })
 
+  it('merges an approved migration together with its snapshot', () => {
+    const snapshot = '.drizzle/migrations/1_x/snapshot.json'
+    const diff = [
+      createDiff(migration, '+ALTER TABLE `files` ADD `kind` text;'),
+      createDiff(snapshot, '+"name": "legal_notice_approvals",'),
+    ].join('\n')
+
+    expect(check(diff, { isApproved: true })).toEqual([migration])
+  })
+
   it('reads the whole migration, not only its changed lines', () => {
     expect(() => check(createDiff(migration, '+TABLE users;'), {
       isApproved: true,
