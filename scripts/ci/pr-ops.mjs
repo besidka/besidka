@@ -12,9 +12,10 @@
  *   or is still running;
  * - no production deploy is running, because one change ships at a time;
  * - it changes nothing reserved for the owner. Legal notices, the consent
- *   version, their switches and a migration that drops or rebuilds a table are
- *   always refused: the owner merges those on GitHub. Any other migration
- *   needs `OWNER_APPROVED_DATA_CHANGE=true`.
+ *   version, code that names their switches or approval tables, and a migration
+ *   that drops or rebuilds a table are always refused: the owner merges those
+ *   on GitHub. Any other migration and the text of a legal page need
+ *   `OWNER_APPROVED=true`, set only after the owner approved that change.
  *
  * Every value arrives through the environment, never through the shell.
  */
@@ -39,20 +40,30 @@ const MEDIA_EXTENSIONS = [
   '.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.mov', '.webm',
 ]
 const MAX_MEDIA_FILES = 50
+const DEPLOY_STATES = [
+  'requested', 'queued', 'pending', 'waiting', 'in_progress',
+]
 const PASSING_CONCLUSIONS = ['success', 'skipped', 'neutral']
 
 const LEGAL_PATHS = [
   /^shared\/utils\/legal-notices\.ts$/,
 ]
 const LEGAL_LINES = new RegExp([
-  'CURRENT_CONSENT_VERSION\\s*=',
-  'LEGAL_NOTICE_SWEEP_ENABLED',
-  'FEATURES_ROLLOUT_ENABLED',
-  'legal_notice_approvals',
-  'legal_consent_version_approvals',
+  'current_?consent_?version\\s*=',
+  'baseline_?approved_?consent_?version',
+  'legal_?notice_?sweep_?enabled',
+  'features_?rollout_?enabled',
+  'legal_?notice_?approvals',
+  'legal_?consent_?version_?approvals',
+].join('|'), 'i')
+const LEGAL_LINES_EXEMPT = new RegExp([
+  '^(?:docs|tests)/',
+  '\\.md$',
+  '^scripts/(?:ci/pr-ops|test-affected-check)\\.mjs$',
 ].join('|'))
-const LEGAL_LINES_EXEMPT = /^(?:docs|tests|scripts)\/|\.md$/
+const LEGAL_TEXT_PATHS = /^content\/legal\//
 const MIGRATION_PATHS = /^\.drizzle\/.*\.sql$/
+const MIGRATION_CONFIG_LINES = /migrations_(?:dir|pattern)/
 const DESTRUCTIVE_SQL = /\bDROP\s+TABLE\b|__new_/i
 
 export function assertTitle(title) {
@@ -82,8 +93,13 @@ export function parseDiff(diff) {
 
   for (const line of diff.split('\n')) {
     if (line.startsWith('diff --git ')) {
-      path = line.match(/ b\/(.+)$/)?.[1] ?? null
+      path = line.match(/^diff --git a\/(.+) b\/\1$/)?.[1]
       isInHunk = false
+
+      if (!path) {
+        throw new Error(`Cannot read the path in "${line}"`)
+      }
+
       files.set(path, [])
     } else if (line.startsWith('@@')) {
       isInHunk = true
@@ -95,10 +111,24 @@ export function parseDiff(diff) {
   return files
 }
 
-export function findOwnerOnlyChanges(files) {
+/**
+ * Tests the whole file, as written and without comments, so a statement split
+ * over lines or by a comment does not pass.
+ */
+export function isDestructiveSql(sql) {
+  const withoutComments = sql.replace(/\/\*[\s\S]*?\*\/|--.*$/gm, ' ')
+
+  return DESTRUCTIVE_SQL.test(sql) || DESTRUCTIVE_SQL.test(withoutComments)
+}
+
+/**
+ * `readFile` returns the content of a path at the reviewed commit, or an empty
+ * string when the pull request deletes the file.
+ */
+export function findOwnerOnlyChanges(files, readFile) {
   const legal = []
   const destructive = []
-  const migrations = []
+  const needsApproval = []
 
   for (const [path, lines] of files) {
     const isLegalPath = LEGAL_PATHS.some(pattern => pattern.test(path))
@@ -109,20 +139,32 @@ export function findOwnerOnlyChanges(files) {
       legal.push(path)
     }
 
-    if (MIGRATION_PATHS.test(path)) {
-      migrations.push(path)
+    if (MIGRATION_PATHS.test(path) && isDestructiveSql(readFile(path))) {
+      destructive.push(path)
+    }
 
-      if (lines.some(line => DESTRUCTIVE_SQL.test(line))) {
-        destructive.push(path)
-      }
+    if (
+      MIGRATION_PATHS.test(path)
+      || LEGAL_TEXT_PATHS.test(path)
+      || (path === 'wrangler.jsonc'
+        && lines.some(line => MIGRATION_CONFIG_LINES.test(line)))
+    ) {
+      needsApproval.push(path)
     }
   }
 
-  return { legal, destructive, migrations }
+  return { legal, destructive, needsApproval }
 }
 
-export function assertOwnerRules(files, isDataChangeApproved) {
-  const { legal, destructive, migrations } = findOwnerOnlyChanges(files)
+/**
+ * Returns the paths that merge only because of the owner's approval.
+ */
+export function assertOwnerRules(files, { isApproved, readFile }) {
+  const {
+    legal,
+    destructive,
+    needsApproval,
+  } = findOwnerOnlyChanges(files, readFile)
 
   if (legal.length) {
     throw new Error(
@@ -138,12 +180,14 @@ export function assertOwnerRules(files, isDataChangeApproved) {
     )
   }
 
-  if (migrations.length && !isDataChangeApproved) {
+  if (needsApproval.length && !isApproved) {
     throw new Error(
-      'This changes the production database, so it needs the owner\'s '
-      + `approval first: ${migrations.join(', ')}`,
+      'A production database change or a legal text needs the owner\'s '
+      + `approval first: ${needsApproval.join(', ')}`,
     )
   }
+
+  return needsApproval
 }
 
 export function assertMergeable(pull, { repository, headSha }) {
@@ -209,12 +253,13 @@ export function assertChecks({ statuses, checkRuns }) {
   }
 
   for (const run of latestRuns.values()) {
-    if (run.name !== 'PR check' && run.status !== 'completed') {
+    if (run.name === 'PR check' || run.name === 'Merge gate') {
+      continue
+    }
+
+    if (run.status !== 'completed') {
       problems.push(`"${run.name}" is still running`)
-    } else if (
-      run.name !== 'PR check'
-      && !PASSING_CONCLUSIONS.includes(run.conclusion)
-    ) {
+    } else if (!PASSING_CONCLUSIONS.includes(run.conclusion)) {
       problems.push(`"${run.name}" ended with ${run.conclusion}`)
     }
   }
@@ -222,6 +267,13 @@ export function assertChecks({ statuses, checkRuns }) {
   if (problems.length) {
     throw new Error(`Checks are not green: ${problems.join('; ')}`)
   }
+}
+
+/**
+ * Every uploaded image is one `user-attachments` link in the body.
+ */
+export function countAttachments(body) {
+  return (body?.match(/github\.com\/user-attachments\//g) ?? []).length
 }
 
 export function altText(key) {
@@ -330,8 +382,14 @@ function objectPath(key) {
 }
 
 async function attachMedia({ repository, input }) {
-  const prefix = `pr-media/${input.number}/`
-  const listing = await cloudflare(`?prefix=${encodeURIComponent(prefix)}`)
+  if (!/^[a-z0-9]+$/.test(input.mediaBatch)) {
+    throw new Error('A media batch is required')
+  }
+
+  const prefix = `pr-media/${input.number}/${input.mediaBatch}/`
+  const listing = await cloudflare(
+    `?per_page=1000&prefix=${encodeURIComponent(prefix)}`,
+  )
   const { result } = await listing.json()
   const keys = result.map(object => object.key).sort().filter((key) => {
     return MEDIA_EXTENSIONS.includes(extname(key).toLowerCase())
@@ -339,11 +397,18 @@ async function attachMedia({ repository, input }) {
 
   if (!keys.length || keys.length > MAX_MEDIA_FILES) {
     throw new Error(
-      `Expected 1 to ${MAX_MEDIA_FILES} media files under ${prefix}, `
-      + `found ${keys.length}`,
+      `Expected 1 to ${MAX_MEDIA_FILES} media files, found ${keys.length}`,
     )
   }
 
+  if (keys.length !== input.mediaCount || result.length !== keys.length) {
+    throw new Error(
+      `Expected ${input.mediaCount} media files, found ${keys.length} of `
+      + `${result.length} uploaded objects`,
+    )
+  }
+
+  const before = api(`repos/${repository}/pulls/${input.number}`)
   const directory = mkdtempSync(join(tmpdir(), 'pr-media-'))
   const attachments = []
 
@@ -360,13 +425,13 @@ async function attachMedia({ repository, input }) {
   ])
 
   const pull = api(`repos/${repository}/pulls/${input.number}`)
-  const uploaded = pull.body.match(/github\.com\/user-attachments\//g) ?? []
+  const uploaded = countAttachments(pull.body) - countAttachments(before.body)
 
   assertNoAttribution(pull.body, `The body of #${pull.number}`)
 
-  if (uploaded.length < keys.length) {
+  if (uploaded !== keys.length) {
     throw new Error(
-      `Only ${uploaded.length} of ${keys.length} files are in the body`,
+      `The body gained ${uploaded} attachments instead of ${keys.length}`,
     )
   }
 
@@ -378,7 +443,7 @@ async function attachMedia({ repository, input }) {
 }
 
 function assertNoRunningDeploy(repository, token) {
-  for (const status of ['in_progress', 'queued', 'pending', 'waiting']) {
+  for (const status of DEPLOY_STATES) {
     const { total_count: total } = api(
       `repos/${repository}/actions/workflows/production.yml/runs`
       + `?branch=main&status=${status}&per_page=1`,
@@ -417,9 +482,16 @@ function readChangedFiles(headSha) {
   run('git', ['fetch', '--no-tags', 'origin', headSha])
 
   return parseDiff(run('git', [
+    '-c', 'core.quotePath=false',
     'diff', '--unified=0', '--no-renames', '--no-ext-diff',
     `origin/main...${headSha}`,
   ]))
+}
+
+function readFileAt(headSha, path) {
+  const exists = run('git', ['ls-tree', '--name-only', headSha, '--', path])
+
+  return exists.trim() ? run('git', ['show', `${headSha}:${path}`]) : ''
 }
 
 function mergePullRequest({ repository, input }) {
@@ -429,7 +501,16 @@ function mergePullRequest({ repository, input }) {
 
   assertMergeable(pull, { repository, headSha })
   assertChecks(readChecks(repository, headSha, token))
-  assertOwnerRules(readChangedFiles(headSha), input.isDataChangeApproved)
+
+  const approvedPaths = assertOwnerRules(readChangedFiles(headSha), {
+    isApproved: input.isOwnerApproved,
+    readFile: path => readFileAt(headSha, path),
+  })
+
+  if (approvedPaths.length) {
+    report(`Merging as approved by the owner: ${approvedPaths.join(', ')}`)
+  }
+
   assertNoRunningDeploy(repository, token)
 
   const { sha } = api(`repos/${repository}/pulls/${number}/merge`, {
@@ -451,7 +532,9 @@ async function main() {
     title: (env.PR_TITLE ?? '').trim(),
     body: env.PR_BODY ?? '',
     headSha: env.PR_HEAD_SHA ?? '',
-    isDataChangeApproved: env.OWNER_APPROVED_DATA_CHANGE === 'true',
+    mediaBatch: env.MEDIA_BATCH ?? '',
+    mediaCount: Number(env.MEDIA_COUNT ?? 0),
+    isOwnerApproved: env.OWNER_APPROVED === 'true',
   }
   const operations = {
     open: openPullRequest,

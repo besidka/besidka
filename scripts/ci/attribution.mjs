@@ -32,7 +32,8 @@ export const ATTRIBUTION_PATTERNS = [
   /<!--\s*claude-[\w-]*attribution/i,
 ]
 
-const TOOL_EMAIL_PATTERN = /@anthropic\.com$/i
+const TOOL_EMAIL_PATTERN
+  = /@anthropic\.com$|^(?:\d+\+)?claude(?:\[bot\])?@users\.noreply\.github\.com$/i
 const COMMITS_PER_PAGE = 100
 
 export function findAttribution(text) {

@@ -12,13 +12,16 @@
  *   node scripts/pr.mjs edit <number> [--title <title>] [--body-file <file>]
  *   node scripts/pr.mjs attach <number> <file>...
  *   node scripts/pr.mjs merge <number> --sha <reviewed head commit>
- *                            [--owner-approved-data-change]
+ *                            [--owner-approved]
  *
  * `attach` appends the files to the body in the order given, with alt text
  * made from the file name (`02-model-picker-dark.png` reads "model picker
  * dark"). The files travel through the preview R2 bucket and are deleted from
  * it afterwards, so it needs `CLOUDFLARE_ACCOUNT_ID` and
  * `CLOUDFLARE_API_TOKEN` (a cloud session has both).
+ *
+ * `--owner-approved` is for a migration or the text of a legal page, and only
+ * after the owner approved that exact change in chat.
  *
  * The command waits for the workflow and exits with code 1 and the reason when
  * the operation is refused.
@@ -37,14 +40,15 @@ import { parseArgs } from 'node:util'
 const REPOSITORY = 'besidka/besidka'
 const WORKFLOW = 'pr-ops.yml'
 const MEDIA_BUCKET = 'besidka-preview'
+const API_VERSION = '2022-11-28'
 const POLL_INTERVAL_MS = 5_000
 const TIMEOUT_MS = 10 * 60_000
 
-export function mediaKey(number, index, file) {
+export function mediaKey(number, batch, index, file) {
   const name = basename(file).toLowerCase().replace(/[^a-z0-9.]+/g, '-')
   const position = String(index + 1).padStart(2, '0')
 
-  return `pr-media/${number}/${position}-${name.replace(/^\d+-/, '')}`
+  return `pr-media/${number}/${batch}/${position}-${name.replace(/^\d+-/, '')}`
 }
 
 export function buildInputs(operation, values, positionals, currentBranch) {
@@ -61,9 +65,7 @@ export function buildInputs(operation, values, positionals, currentBranch) {
     'title': values.title,
     body,
     'head-sha': values.sha,
-    'owner-approved-data-change': values['owner-approved-data-change']
-      ? 'true'
-      : undefined,
+    'owner-approved': values['owner-approved'] ? 'true' : undefined,
   }
 
   if (operation === 'open' && (!values.title || !body)) {
@@ -92,7 +94,7 @@ function ghApi(args, input) {
   return output ? JSON.parse(output) : null
 }
 
-function uploadMedia(number, files) {
+function uploadMedia(number, batch, files) {
   const {
     CLOUDFLARE_ACCOUNT_ID: account,
     CLOUDFLARE_API_TOKEN: token,
@@ -114,17 +116,39 @@ function uploadMedia(number, files) {
       '--request', 'PUT', '--config', '-', '--data-binary', `@${file}`,
       '--header', 'Content-Type: application/octet-stream',
       `https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/`
-      + `${MEDIA_BUCKET}/objects/${mediaKey(number, index, file)}`,
+      + `${MEDIA_BUCKET}/objects/${mediaKey(number, batch, index, file)}`,
     ], { input: `header = "Authorization: Bearer ${token}"\n` })
   }
 }
 
+/**
+ * GitHub answers with the run only when it is asked to. Without the run id the
+ * client could not tell whether a merge happened.
+ */
+export function dispatchRequest(inputs) {
+  return {
+    args: [
+      '-X', 'POST',
+      '-H', `X-GitHub-Api-Version: ${API_VERSION}`,
+      `repos/${REPOSITORY}/actions/workflows/${WORKFLOW}/dispatches`,
+      '--input', '-',
+    ],
+    body: { ref: 'main', inputs, return_run_details: true },
+  }
+}
+
 async function runWorkflow(inputs) {
-  const dispatch = ghApi([
-    '-X', 'POST',
-    `repos/${REPOSITORY}/actions/workflows/${WORKFLOW}/dispatches`,
-    '--input', '-',
-  ], JSON.stringify({ ref: 'main', inputs }))
+  const { args, body } = dispatchRequest(inputs)
+  const dispatch = ghApi(args, JSON.stringify(body))
+
+  if (!dispatch?.workflow_run_id) {
+    throw new Error(
+      'The workflow started, but GitHub did not return the run. Check the '
+      + `pull request before you repeat this: https://github.com/${REPOSITORY}`
+      + `/actions/workflows/${WORKFLOW}`,
+    )
+  }
+
   const runId = dispatch.workflow_run_id
   const deadline = Date.now() + TIMEOUT_MS
 
@@ -161,7 +185,7 @@ async function main() {
       'branch': { type: 'string' },
       'base': { type: 'string' },
       'sha': { type: 'string' },
-      'owner-approved-data-change': { type: 'boolean' },
+      'owner-approved': { type: 'boolean' },
     },
   })
 
@@ -183,7 +207,9 @@ async function main() {
       throw new Error('attach needs at least one file')
     }
 
-    uploadMedia(inputs.number, files)
+    inputs['media-batch'] = Date.now().toString(36)
+    inputs['media-count'] = String(files.length)
+    uploadMedia(inputs.number, inputs['media-batch'], files)
   }
 
   const { runId, conclusion } = await runWorkflow(inputs)

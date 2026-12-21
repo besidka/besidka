@@ -18,10 +18,12 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      # The checker comes from `main`, so a pull request is never judged by its
+      # own edited rules. It reads the pull request through the API.
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: scripts/ci
 
       - name: Reject tool attribution
@@ -33,6 +35,10 @@ jobs:
   # Sets the `CI` commit status, also required by the ruleset of `main`.
   merge-gate:
     name: Merge gate
+    # In order for each commit, so an older result never replaces a newer one.
+    concurrency:
+      group: merge-gate-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+      cancel-in-progress: false
     if: >-
       (github.event.action != 'edited' || github.event.changes.base)
       && (github.event_name == 'workflow_run'
@@ -49,7 +55,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.event.repository.default_branch }}
+          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: scripts/ci
 
       - name: Set the CI status for the pull request

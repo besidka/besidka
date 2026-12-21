@@ -81,6 +81,9 @@ describe('checkCommit', () => {
 
   it('compares the whole email domain', () => {
     expect(isToolEmail('noreply@anthropic.com')).toBe(true)
+    expect(isToolEmail('claude[bot]@users.noreply.github.com')).toBe(true)
+    expect(isToolEmail('1+claude[bot]@users.noreply.github.com')).toBe(true)
+    expect(isToolEmail('1+claudette@users.noreply.github.com')).toBe(false)
     expect(isToolEmail('person@anthropic.com.example')).toBe(false)
   })
 })

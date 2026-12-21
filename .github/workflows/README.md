@@ -480,6 +480,9 @@ specs in its full unit suite.
 Runs on every pull request, with no path filter, and reports the two results
 the ruleset of `main` requires (BES-645):
 
+Both run the scripts of `main`, never the copy in the pull request, so a change
+to a checker applies only after it is merged.
+
 - the **PR check** job (`scripts/ci/attribution.mjs`) fails on a tool
   attribution line in a commit, the title or the body, and on a commit made
   with a tool identity. It runs again when the title or body is edited. The
@@ -507,10 +510,14 @@ node scripts/pr.mjs merge 123 --sha <reviewed head commit>
 
 `merge` needs no typed approval. `scripts/ci/pr-ops.mjs` refuses it unless the
 head is still the reviewed commit, every check is green and no production
-deploy is running. It never merges a change to the legal notices, the consent
-version or their switches, or a migration with `DROP TABLE` or a table rebuild:
-the owner merges those on GitHub. Any other migration needs
-`--owner-approved-data-change`, given only after the owner approved that change.
+deploy is running. It never merges a change to the legal notices or the consent
+version, a changed line that names their switches or approval tables, or a
+migration with `DROP TABLE` or a table rebuild: the owner merges those on
+GitHub. This also stops ordinary edits of the admin legal code, on purpose. Any
+other migration, a change of the migration folder and the text of a legal page
+need `--owner-approved`, given only after the owner approved that change. The
+flag is a promise of the caller, not a check, so the run lists the paths it was
+used for.
 
 The job runs in the `pr-ops` environment, which holds `PR_OPS_TOKEN` and accepts
 deployments from `main` only, so a workflow file on another branch cannot read
@@ -519,8 +526,9 @@ limited to this repository, with read and write access to contents, pull
 requests, issues and workflows. A pull request opened with the default workflow
 token would not start CI.
 
-`attach` reads the files from `pr-media/<number>/` in the preview R2 bucket,
-where the client puts them, and deletes them after the upload.
+`attach` reads the files from `pr-media/<number>/<batch>/` in the preview R2
+bucket, where the client puts them, and deletes them after the upload. It fails
+when it does not find or attach exactly as many files as the client sent.
 
 ### `cleanup-runs.yml` - Workflow Run Cleanup
 

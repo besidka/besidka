@@ -8,9 +8,11 @@ import {
   assertMergeable,
   assertOwnerRules,
   assertTitle,
+  countAttachments,
+  isDestructiveSql,
   parseDiff,
 } from '../../../scripts/ci/pr-ops.mjs'
-import { buildInputs, mediaKey } from '../../../scripts/pr.mjs'
+import { buildInputs, dispatchRequest, mediaKey } from '../../../scripts/pr.mjs'
 
 const headSha = 'a'.repeat(40)
 const repository = 'owner/repo'
@@ -76,10 +78,47 @@ describe('parseDiff', () => {
 
     expect(files.get('a.sql')).toEqual(['--- DROP', '+++ x'])
   })
+
+  it('refuses a path that git quotes', () => {
+    const diff = 'diff --git "a/\\321\\204.sql" "b/\\321\\204.sql"'
+
+    expect(() => parseDiff(diff)).toThrow('Cannot read the path')
+  })
+
+  it('reads a path with letters of any alphabet', () => {
+    const path = '.drizzle/migrations/1_файли/migration.sql'
+
+    expect([...parseDiff(createDiff(path, '+x')).keys()]).toEqual([path])
+  })
+})
+
+describe('isDestructiveSql', () => {
+  it.each([
+    'DROP TABLE `users`;',
+    'drop\n  table users;',
+    'DROP /* old */ TABLE users;',
+    'DROP -- /* old\nTABLE users; -- */',
+    'CREATE TABLE `__new_users` (id);',
+  ])('finds %j', (sql) => {
+    expect(isDestructiveSql(sql)).toBe(true)
+  })
+
+  it('accepts an additive migration', () => {
+    expect(isDestructiveSql(
+      'ALTER TABLE `files` ADD `kind` text;\nDROP INDEX `files_kind`;',
+    )).toBe(false)
+  })
 })
 
 describe('assertOwnerRules', () => {
   const migration = '.drizzle/migrations/1_x/migration.sql'
+
+  function check(diff: string, { isApproved = false, sql = '' } = {}) {
+    return assertOwnerRules(parseDiff(diff), {
+      isApproved,
+      readFile: () => sql,
+    })
+  }
 
   it.each([
     ['shared/utils/legal-notices.ts', '+// comment'],
@@ -89,37 +128,43 @@ describe('assertOwnerRules', () => {
     ],
     ['wrangler.jsonc', '+"NUXT_LEGAL_NOTICE_SWEEP_ENABLED": "true"'],
     ['wrangler.jsonc', '-"NUXT_FEATURES_ROLLOUT_ENABLED": "false"'],
+    ['nuxt.config.ts', '+    featuresRolloutEnabled: \'true\','],
+    ['nuxt.config.ts', '+    legalNoticeSweepEnabled: \'true\','],
+    ['server/a.ts', '+db.insert(schema.legalNoticeApprovals)'],
+    ['server/a.ts', '+db.insert(schema.legalConsentVersionApprovals)'],
+    ['server/a.ts', '+const BASELINE_APPROVED_CONSENT_VERSION = \'x\''],
+    ['scripts/seed.mjs', '+INSERT INTO legal_notice_approvals'],
     [migration, '+INSERT INTO legal_notice_approvals VALUES (1);'],
   ])('leaves %s to the owner', (path, line) => {
-    expect(() => assertOwnerRules(parseDiff(createDiff(path, line)), true))
+    expect(() => check(createDiff(path, line), { isApproved: true }))
       .toThrow('Only the owner merges a legal')
   })
 
   it('accepts documentation and tests about the same names', () => {
-    const files = parseDiff([
+    const diff = [
       createDiff('docs/legal.md', '+CURRENT_CONSENT_VERSION = x'),
       createDiff('tests/unit/a.spec.ts', '+legal_notice_approvals'),
-    ].join('\n'))
+    ].join('\n')
 
-    expect(() => assertOwnerRules(files, false)).not.toThrow()
+    expect(check(diff)).toEqual([])
   })
 
-  it.each(['+DROP TABLE `users`;', '+CREATE TABLE `__new_users` (id);'])(
-    'never merges a table rebuild: %s',
-    (line) => {
-      const files = parseDiff(createDiff(migration, line))
+  it('reads the whole migration, not only its changed lines', () => {
+    expect(() => check(createDiff(migration, '+TABLE users;'), {
+      isApproved: true,
+      sql: 'DROP\nTABLE users;',
+    })).toThrow('drops or rebuilds')
+  })
 
-      expect(() => assertOwnerRules(files, true)).toThrow('drops or rebuilds')
-    },
-  )
+  it.each([
+    [migration, '+ALTER TABLE `files` ADD `kind` text;'],
+    ['content/legal/privacy-policy.md', '+New sentence'],
+    ['wrangler.jsonc', '+"migrations_dir": "elsewhere"'],
+  ])('needs the approval of the owner for %s', (path, line) => {
+    const diff = createDiff(path, line)
 
-  it('needs the approval of the owner for an additive migration', () => {
-    const files = parseDiff(
-      createDiff(migration, '+ALTER TABLE `files` ADD `kind` text;'),
-    )
-
-    expect(() => assertOwnerRules(files, false)).toThrow('approval first')
-    expect(() => assertOwnerRules(files, true)).not.toThrow()
+    expect(() => check(diff)).toThrow('approval first')
+    expect(check(diff, { isApproved: true })).toEqual([path])
   })
 })
 
@@ -197,7 +242,27 @@ describe('assertChecks', () => {
   })
 })
 
+describe('countAttachments', () => {
+  it('counts the uploaded files in a body', () => {
+    const image = '![a](https://github.com/user-attachments/assets/1)'
+
+    expect(countAttachments(`${image}\n\n${image}`)).toBe(2)
+    expect(countAttachments(null)).toBe(0)
+  })
+})
+
 describe('client', () => {
+  it('asks GitHub to return the started run', () => {
+    const { args, body } = dispatchRequest({ operation: 'edit' })
+
+    expect(args).toContain('X-GitHub-Api-Version: 2022-11-28')
+    expect(body).toEqual({
+      ref: 'main',
+      inputs: { operation: 'edit' },
+      return_run_details: true,
+    })
+  })
+
   it('sends only the inputs that the workflow declares', () => {
     const workflow = parse(
       readFileSync('.github/workflows/pr-ops.yml', 'utf8'),
@@ -212,7 +277,7 @@ describe('client', () => {
       ),
       buildInputs(
         'merge',
-        { 'sha': headSha, 'owner-approved-data-change': true },
+        { 'sha': headSha, 'owner-approved': true },
         ['7'],
         'main',
       ),
@@ -223,7 +288,7 @@ describe('client', () => {
       'operation': 'merge',
       'number': '7',
       'head-sha': headSha,
-      'owner-approved-data-change': 'true',
+      'owner-approved': 'true',
     })
     expect(declared).toEqual(
       expect.arrayContaining(inputs.flatMap(Object.keys)),
@@ -238,8 +303,8 @@ describe('client', () => {
   })
 
   it('keeps the file order and makes safe keys', () => {
-    expect(mediaKey('7', 0, '/tmp/02-Model picker#1.PNG'))
-      .toBe('pr-media/7/01-model-picker-1.png')
+    expect(mediaKey('7', 'b1', 0, '/tmp/02-Model picker#1.PNG'))
+      .toBe('pr-media/7/b1/01-model-picker-1.png')
   })
 })
 
@@ -249,5 +314,18 @@ describe('pr-ops.yml', () => {
 
     expect(jobs.run.if).toBe('github.ref == \'refs/heads/main\'')
     expect(jobs.run.environment).toBe('pr-ops')
+  })
+})
+
+describe('pr-check.yml', () => {
+  it('runs the checkers of main, not of the pull request', () => {
+    const { jobs } = parse(
+      readFileSync('.github/workflows/pr-check.yml', 'utf8'),
+    )
+
+    for (const job of Object.values<any>(jobs)) {
+      expect(job.steps[0].with.ref)
+        .toBe('${{ github.event.repository.default_branch }}')
+    }
   })
 })

@@ -57,12 +57,11 @@ After a child lands in the parent, pull the parent into any other open child
 ## Merging an umbrella
 
 Pushes to child branches cost nothing: the `branches: [main]` filter skips
-`preview-build.yml` and `claude-code-review.yml` on them. Two workflows are not
+`preview-build.yml` on them. Two workflows are not
 filtered by base branch: `preview-cleanup.yml` runs when a child PR closes (see
 `docs/cloudflare-previews.md`), and `update.yml` runs when a child PR opens.
 The cost appears when a child merges, because that is a push to the parent
-branch and runs one `preview-build.yml` and one `claude-code-review.yml` on the
-parent PR. Both workflows use
+branch and runs one `preview-build.yml` on the parent PR. It uses
 `cancel-in-progress`, so a newer merge cancels the run of the previous one and
 the newest state wins.
 
@@ -123,7 +122,7 @@ still the real direct base (the branch below).
 |----------|----------------|-----------------|---------------------|-----------------|----------|
 | `preview-build.yml` | Not triggered (base is not `main`) | Full build | Triggered, every job skipped | Full build of the combined head | Full build |
 | `preview-deploy.yml` | Not triggered | Deploy `pr-<n>` | Triggered, exits at the no-build gate, deploys nothing | Deploy `pr-<n>` | Deploy `pr-<n>` |
-| `claude-code-review.yml` | Not triggered (`branches: [main]`) | Reviews the combined diff | Reviews the PR diff | Reviews the PR diff | Reviews |
+| `pr-check.yml` | Attribution check only when the base is `main` | Runs, sets `CI` | Runs, `CI` stays pending (no build) | Runs, sets `CI` | Runs, sets `CI` |
 | `preview-cleanup.yml` | Runs on close, nothing to delete | Deletes `pr-<n>` | Runs on close, nothing to delete | Deletes `pr-<n>` | Deletes `pr-<n>` |
 | Cloudflare preview | None | `pr-<n>` | None | `pr-<n>` | `pr-<n>` |
 

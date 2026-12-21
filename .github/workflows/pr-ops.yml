@@ -31,13 +31,20 @@ on:
       head-sha:
         description: The reviewed head commit, 40 characters (merge)
         type: string
-      owner-approved-data-change:
-        description: The owner approved this production database change (merge)
+      owner-approved:
+        description: The owner approved this database change or legal text (merge)
         type: boolean
         default: false
+      media-batch:
+        description: Folder of the uploaded files in the preview bucket (attach)
+        type: string
+      media-count:
+        description: Number of uploaded files (attach)
+        type: string
 
 concurrency:
-  group: pr-ops-${{ inputs.operation }}-${{ inputs.number || inputs.branch }}
+  # One group for every merge: only one change ships at a time.
+  group: pr-ops-${{ inputs.operation == 'merge' && 'merge' || format('{0}-{1}', inputs.operation, inputs.number || inputs.branch) }}
   cancel-in-progress: false
 
 jobs:
@@ -76,5 +83,7 @@ jobs:
           PR_TITLE: ${{ inputs.title }}
           PR_BODY: ${{ inputs.body }}
           PR_HEAD_SHA: ${{ inputs.head-sha }}
-          OWNER_APPROVED_DATA_CHANGE: ${{ inputs.owner-approved-data-change }}
+          OWNER_APPROVED: ${{ inputs.owner-approved }}
+          MEDIA_BATCH: ${{ inputs.media-batch }}
+          MEDIA_COUNT: ${{ inputs.media-count }}
         run: node scripts/ci/pr-ops.mjs
