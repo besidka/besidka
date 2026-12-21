@@ -97,17 +97,30 @@
         >
           <div
             ref="zoomSurfaceRef"
-            class="js-image-zoom-surface absolute inset-0 flex touch-none items-center justify-center"
+            class="js-image-zoom-surface absolute inset-0 touch-none"
             data-testid="image-preview-surface"
           >
-            <img
-              v-if="isDialogVisible"
-              :src="src"
-              :alt="alt"
-              class="max-h-full max-w-full select-none object-contain"
-              draggable="false"
-              data-testid="image-preview-image"
+            <Transition
+              :enter-from-class="slideClasses.enterFrom"
+              enter-active-class="transition-transform duration-300 ease-out motion-reduce:transition-none"
+              :leave-to-class="slideClasses.leaveTo"
+              leave-active-class="transition-transform duration-300 ease-out motion-reduce:transition-none"
             >
+              <div
+                v-if="isDialogVisible"
+                :key="src"
+                class="absolute inset-0 flex items-center justify-center"
+                data-testid="image-preview-slide"
+              >
+                <img
+                  :src="src"
+                  :alt="alt"
+                  class="max-h-full max-w-full select-none object-contain"
+                  draggable="false"
+                  data-testid="image-preview-image"
+                >
+              </div>
+            </Transition>
           </div>
         </div>
       </div>
@@ -172,11 +185,28 @@ const hasNext = computed<boolean>(() => {
     && props.position!.index < props.position!.total - 1
 })
 
+const slideDirection = shallowRef<-1 | 1>(1)
+
+const slideClasses = computed(() => {
+  if (slideDirection.value === 1) {
+    return {
+      enterFrom: 'translate-x-full',
+      leaveTo: '-translate-x-full',
+    }
+  }
+
+  return {
+    enterFrom: '-translate-x-full',
+    leaveTo: 'translate-x-full',
+  }
+})
+
 function navigate(direction: -1 | 1) {
   if (direction === -1 ? !hasPrevious.value : !hasNext.value) {
     return
   }
 
+  slideDirection.value = direction
   emit('navigate', direction)
 }
 

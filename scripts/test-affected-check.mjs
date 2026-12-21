@@ -3568,6 +3568,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/composables/image-zoom.spec.ts',
         'tests/unit/components/Chat/ImagePreview.client.spec.ts',
         'tests/e2e/chat/image-preview-swipe.spec.ts',
+        'tests/e2e/chat/run-code-images-carousel.spec.ts',
       ],
     },
     {

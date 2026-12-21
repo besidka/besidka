@@ -54,6 +54,19 @@ swipe through its `onSwipe` option, and the dialog turns it into the same
 `navigate` event as the arrow buttons and keys, so it stops at the first and
 last image and does nothing without a gallery (`position.total` under 2).
 
+Every step (swipe, arrow button or arrow key) slides like the home carousel:
+the image sits in a full-size slide keyed by `src` inside a `<Transition>`,
+the old slide leaves and the new one enters from the side the user moved
+toward, in 300 ms (`motion-reduce:transition-none` turns it off). Panzoom is
+rebuilt at fit scale on the `src` change, as before.
+
+The swipe detector tracks only touch and pen pointers. A mouse has no
+implicit pointer capture, so a mouse press released outside the image never
+reaches the surface; a stale mouse id would make the next touch look like a
+second finger and block swipes and double taps. For the same reason the
+double tap detector drops any mouse id when a touch or pen pointer goes
+down.
+
 Zooming in is instant (`zoomToPoint` cannot animate); resetting to fit
 animates unless `prefers-reduced-motion: reduce` is set.
 

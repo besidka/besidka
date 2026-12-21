@@ -87,8 +87,12 @@ test('a swipe in the full-size view moves between the reply images', async ({
   await expect(page.getByTestId('image-preview-modal')).toBeVisible()
   await expect(position).toHaveText('1 of 6')
 
+  const slides = page.getByTestId('image-preview-slide')
+
   await touchSwipe(page, 300, 90)
   await expect(position).toHaveText('2 of 6')
+  await expect(slides).toHaveCount(2)
+  await expect(slides).toHaveCount(1)
 
   await touchSwipe(page, 300, 90)
   await expect(position).toHaveText('3 of 6')

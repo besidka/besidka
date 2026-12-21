@@ -93,26 +93,36 @@ export function getWheelZoomScale(
 export function createDoubleTapDetector(options: DoubleTapOptions = {}) {
   const maxIntervalMs = options.maxIntervalMs ?? DOUBLE_TAP_MAX_INTERVAL_MS
   const maxDistance = options.maxDistance ?? DOUBLE_TAP_MAX_DISTANCE_PX
-  const activePointerIds = new Set<number>()
+  const activePointers = new Map<number, string>()
   let isGestureCanceled: boolean = false
   let downPoint: ZoomPointerEvent | null = null
   let lastTap: TapRecord | null = null
 
   function reset() {
-    activePointerIds.clear()
+    activePointers.clear()
     isGestureCanceled = false
     downPoint = null
     lastTap = null
   }
 
+  function forgetMousePointers() {
+    for (const [pointerId, pointerType] of activePointers) {
+      if (pointerType === 'mouse') {
+        activePointers.delete(pointerId)
+      }
+    }
+  }
+
   function onPointerDown(event: ZoomPointerEvent) {
     if (event.pointerType === 'mouse') {
-      activePointerIds.clear()
+      activePointers.clear()
+    } else {
+      forgetMousePointers()
     }
 
-    activePointerIds.add(event.pointerId)
+    activePointers.set(event.pointerId, event.pointerType)
 
-    if (activePointerIds.size > 1) {
+    if (activePointers.size > 1) {
       isGestureCanceled = true
       downPoint = null
       lastTap = null
@@ -125,24 +135,24 @@ export function createDoubleTapDetector(options: DoubleTapOptions = {}) {
   }
 
   function onPointerCancel(event: ZoomPointerEvent) {
-    activePointerIds.delete(event.pointerId)
+    activePointers.delete(event.pointerId)
     downPoint = null
     lastTap = null
 
-    if (activePointerIds.size === 0) {
+    if (activePointers.size === 0) {
       isGestureCanceled = false
     }
   }
 
   function onPointerUp(event: ZoomPointerEvent): boolean {
-    activePointerIds.delete(event.pointerId)
+    activePointers.delete(event.pointerId)
 
     const wasCanceled = isGestureCanceled
     const start = downPoint
 
     downPoint = null
 
-    if (activePointerIds.size === 0) {
+    if (activePointers.size === 0) {
       isGestureCanceled = false
     }
 
@@ -190,8 +200,11 @@ export function createDoubleTapDetector(options: DoubleTapOptions = {}) {
  * Detects a one-finger horizontal swipe on an image that is not zoomed in,
  * like the home page carousel: at least 40 px and more sideways than up or
  * down. A second pointer (pinch), a mouse or a zoomed-in image never counts,
- * so pinch zoom and panning a zoomed image keep working. Returns 1 for the
- * next image (finger moved left), -1 for the previous one and 0 otherwise.
+ * so pinch zoom and panning a zoomed image keep working. Only touch and pen
+ * pointers are tracked: a mouse has no implicit capture, so its release
+ * outside the image never reaches the surface and would leave a stale id.
+ * Returns 1 for the next image (finger moved left), -1 for the previous one
+ * and 0 otherwise.
  */
 export function createSwipeDetector(minDistance = SWIPE_MIN_DISTANCE_PX) {
   const activePointerIds = new Set<number>()
@@ -203,10 +216,13 @@ export function createSwipeDetector(minDistance = SWIPE_MIN_DISTANCE_PX) {
   }
 
   function onPointerDown(event: ZoomPointerEvent, isZoomed: boolean) {
+    if (!SWIPE_POINTER_TYPES.has(event.pointerType)) {
+      return
+    }
+
     activePointerIds.add(event.pointerId)
 
     const isSingleTouch = activePointerIds.size === 1
-      && SWIPE_POINTER_TYPES.has(event.pointerType)
 
     start = isSingleTouch && !isZoomed
       ? {
@@ -218,6 +234,10 @@ export function createSwipeDetector(minDistance = SWIPE_MIN_DISTANCE_PX) {
   }
 
   function onPointerCancel(event: ZoomPointerEvent) {
+    if (!SWIPE_POINTER_TYPES.has(event.pointerType)) {
+      return
+    }
+
     activePointerIds.delete(event.pointerId)
     start = null
   }
@@ -226,6 +246,10 @@ export function createSwipeDetector(minDistance = SWIPE_MIN_DISTANCE_PX) {
     event: ZoomPointerEvent,
     isZoomed: boolean,
   ): SwipeDirection {
+    if (!SWIPE_POINTER_TYPES.has(event.pointerType)) {
+      return 0
+    }
+
     activePointerIds.delete(event.pointerId)
 
     const swipeStart = start

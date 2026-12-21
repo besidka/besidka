@@ -154,6 +154,15 @@ describe('composables/image-zoom createDoubleTapDetector', () => {
     expect(tap(detector, { timeStamp: 100 })).toBe(false)
   })
 
+  it('detects a touch double tap after a mouse press released outside', () => {
+    const detector = createDoubleTapDetector()
+
+    detector.onPointerDown(pointer({ pointerId: 90, pointerType: 'mouse' }))
+
+    expect(tap(detector, { timeStamp: 0 })).toBe(false)
+    expect(tap(detector, { timeStamp: 200 })).toBe(true)
+  })
+
   it('recovers when a mouse button is released outside the surface', () => {
     const detector = createDoubleTapDetector()
 
@@ -243,6 +252,15 @@ describe('composables/image-zoom createSwipeDetector', () => {
 
     expect(detector.onPointerUp({ ...second, clientX: 260 }, false)).toBe(0)
     expect(detector.onPointerUp({ ...first, clientX: 20 }, false)).toBe(0)
+  })
+
+  it('still swipes after a mouse press was released outside', () => {
+    const detector = createSwipeDetector()
+    const mouse = pointer({ pointerId: 1, pointerType: 'mouse' })
+
+    detector.onPointerDown(mouse, false)
+
+    expect(swipe(detector, { clientX: 40, clientY: 100 })).toBe(1)
   })
 
   it('forgets the gesture after a canceled pointer', () => {
