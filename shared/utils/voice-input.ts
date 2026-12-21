@@ -12,6 +12,7 @@ import { gatewayIds } from '#shared/utils/gateways'
 import type { TransferConsentProviderKey } from '#shared/utils/legal-consent'
 import { resolveTransferConsentProviderId } from '#shared/utils/legal-consent'
 import { providerMeta } from '#shared/utils/provider-meta'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import {
   GATEWAY_TRANSCRIPTION_MODELS,
   GATEWAY_TRANSCRIPTION_ORDER,
@@ -287,7 +288,7 @@ export function resolveVoiceInputModel(
 
     if (
       saved
-      && saved.model.status !== 'deprecated'
+      && !isModelLegacy(saved.model)
       && hasRouteKey(saved.route)
     ) {
       return saved
@@ -308,7 +309,7 @@ export function resolveVoiceInputModel(
 
   const providerEntries = entries.filter((entry) => {
     return entry.route === keyedDirectProviders[0]
-      && entry.model.status !== 'deprecated'
+      && !isModelLegacy(entry.model)
   })
 
   return providerEntries.find((entry) => {

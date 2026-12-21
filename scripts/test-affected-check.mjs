@@ -1045,6 +1045,8 @@ export function getAffectedTests(changedFiles) {
   ]
   const modelCatalogTests = [
     'tests/unit/providers/merge.spec.ts',
+    'tests/unit/utils/model-lifecycle.spec.ts',
+    'tests/unit/utils/providers.spec.ts',
     'tests/unit/providers/anthropic.spec.ts',
     'tests/unit/providers/xai.spec.ts',
     'tests/unit/providers/deepseek.spec.ts',
@@ -6543,6 +6545,23 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/server/utils/mcp/private-settings.spec.ts',
         'tests/unit/server/mcp/tools/get-chat-cost.spec.ts',
         'tests/integration/api/profile-settings.spec.ts',
+      ],
+    },
+    {
+      pattern: /^shared\/utils\/(model-lifecycle|providers)\.ts$/,
+      tests: [
+        ...modelCatalogTests,
+        ...modelSelectionTests,
+        ...modelsTriggerTests,
+        ...voiceInputServerTests,
+        ...voiceInputClientTests,
+        ...SPACER_SUITES,
+        'tests/unit/utils/cost-map.spec.ts',
+        'tests/unit/utils/starter-model.spec.ts',
+        'tests/unit/utils/chats/provider.spec.ts',
+        'tests/unit/utils/research/start.spec.ts',
+        'tests/unit/utils/memory-model-filter.spec.ts',
+        'tests/unit/server/utils/mcp/catalog.spec.ts',
       ],
     },
     {

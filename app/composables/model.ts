@@ -1,5 +1,6 @@
 import type { ModelSelection } from '#shared/types/model-selection.d'
 import type { Model } from '#shared/types/providers.d'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
 
 function getReplacementModelId(model: Model | null): string | null {
   if (!model?.replacedBy) {
@@ -8,7 +9,7 @@ function getReplacementModelId(model: Model | null): string | null {
 
   const { model: replacement } = getModel(model.replacedBy)
 
-  if (!replacement || replacement.status === 'deprecated') {
+  if (!replacement || isModelLegacy(replacement)) {
     return null
   }
 
@@ -31,7 +32,7 @@ export function useUserModel() {
       if (parsed.source === 'provider') {
         const { model } = getModel(parsed.modelId)
 
-        if (!model || model.status === 'deprecated') {
+        if (!model || isModelLegacy(model)) {
           return {
             source: 'provider',
             modelId: getReplacementModelId(model) ?? defaultModel as string,

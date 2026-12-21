@@ -161,6 +161,7 @@ import type {
   VoiceInputRouteId,
 } from '#shared/utils/voice-input'
 import { getProviders } from '#shared/utils/providers'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
 
 const props = withDefaults(defineProps<{
@@ -208,7 +209,7 @@ const isWithoutKey = computed<boolean>(() => {
 
 const modelEntries = computed<TranscriptionModelEntry[]>(() => {
   return listTranscriptionModels(getProviders().providers).filter((entry) => {
-    return entry.model.status !== 'deprecated'
+    return !isModelLegacy(entry.model)
       || entry.id === selectedModelId.value
   })
 })
@@ -250,7 +251,7 @@ const unavailableModel = computed<UnavailableVoiceModel | null>(() => {
 
   const saved = findTranscriptionModel(getProviders().providers, savedModelId)
   const isKeyMissing = !!saved
-    && saved.model.status !== 'deprecated'
+    && !isModelLegacy(saved.model)
     && !isRouteKeyed(saved.route)
 
   return {

@@ -113,6 +113,35 @@ describe('useChatProvider', () => {
     expect(caughtError.fix).toBe('Choose a different model from the picker.')
   })
 
+  it('rejects a model past its shutdown day with a structured 400', async () => {
+    const retiredModel = createModel({
+      id: 'kimi-k2.6',
+      name: 'Kimi K2.6',
+      retiredAt: '2000-12-31',
+    })
+
+    mocks.getModel.mockReturnValue({
+      model: retiredModel,
+      provider: createProvider({ id: 'moonshotai', name: 'Moonshot AI' }),
+      modelName: retiredModel.name,
+    })
+
+    const { useChatProvider } = await importProvider()
+
+    let caughtError: any
+
+    try {
+      useChatProvider('kimi-k2.6')
+    } catch (exception) {
+      caughtError = exception
+    }
+
+    expect(caughtError.status).toBe(400)
+    expect(caughtError.message).toBe('This model is no longer available.')
+    expect(caughtError.why).toBe('Kimi K2.6 was shut down on 2000-12-31 and'
+      + ' can no longer be used for new requests.')
+  })
+
   it('resolves a non-deprecated model normally', async () => {
     const model = createModel()
     const provider = createProvider()

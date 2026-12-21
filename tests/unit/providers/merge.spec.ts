@@ -22,6 +22,7 @@ import { getModelCostMap } from '../../../server/utils/ai/cost-map'
 import {
   getImageGenerationCost,
 } from '../../../server/utils/ai/image-generation-cost'
+import { findActivePriceChange } from '../../../shared/utils/model-lifecycle'
 
 const curatedProviderList = [
   anthropic,
@@ -929,6 +930,21 @@ describe('merged catalog', () => {
           .map(model => [model.id, model.pinnedCost])
       }),
     )
+    const activeCostChanges = Object.fromEntries(
+      curatedProviderList.flatMap((provider) => {
+        return provider.models.map((model) => {
+          const change = findActivePriceChange(model.pinnedCostChanges)
+
+          if (!change) {
+            return [model.id, {}]
+          }
+
+          const { from: _from, ...changedCost } = change
+
+          return [model.id, changedCost]
+        })
+      }),
+    )
 
     for (const provider of providers) {
       for (const model of provider.models) {
@@ -941,6 +957,7 @@ describe('merged catalog', () => {
         expect(costMap[model.id]).toEqual({
           ...cost,
           ...pinnedCosts[model.id],
+          ...activeCostChanges[model.id],
         })
       }
     }
@@ -1011,6 +1028,80 @@ describe('merged catalog', () => {
           expect(model.retiredAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
         }
       }
+    }
+  })
+})
+
+describe('dated price changes', () => {
+  it('lists each pinned change as a full price with its own tier', () => {
+    const model = mergeModelMetadata({
+      ...chatModel,
+      pinnedCost: { input: 0.75, output: 3.75, cacheRead: 0.075 },
+      pinnedCostChanges: [
+        { from: '2027-06-01', input: 6 },
+        { from: '2027-01-01', input: 1.5, output: 7.5, cacheRead: 0.15 },
+      ],
+    }, snapshotEntry)
+
+    expect(model.price.input).toBe('$0.75')
+    expect(model.priceTier).toBe('$$')
+    expect(model.priceChanges).toEqual([
+      {
+        from: '2027-01-01',
+        price: {
+          tokens: 1_000_000,
+          input: '$1.50',
+          output: '$7.50',
+          cacheRead: 0.15,
+        },
+        priceTier: '$$',
+      },
+      {
+        from: '2027-06-01',
+        price: {
+          tokens: 1_000_000,
+          input: '$6.00',
+          output: '$3.75',
+          cacheRead: 0.075,
+        },
+        priceTier: '$$$+',
+      },
+    ])
+  })
+
+  it('omits the key for a model without dated changes', () => {
+    const model = mergeModelMetadata(chatModel, snapshotEntry)
+
+    expect('priceChanges' in model).toBe(false)
+  })
+
+  it('writes every curated change date as a plain UTC day', () => {
+    for (const curatedProvider of curatedProviderList) {
+      for (const curatedModel of curatedProvider.models) {
+        for (const change of curatedModel.pinnedCostChanges ?? []) {
+          expect(change.from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        }
+      }
+    }
+  })
+
+  it('doubles the Gemini 3.6 and 3.8 Flash prices on 2027-01-01', () => {
+    for (const modelId of ['gemini-3.6-flash', 'gemini-3.8-flash']) {
+      const model = providers
+        .flatMap(provider => provider.models)
+        .find(entry => entry.id === modelId)
+
+      expect(model?.price.input).toBe('$0.75')
+      expect(model?.priceChanges).toEqual([
+        expect.objectContaining({
+          from: '2027-01-01',
+          price: expect.objectContaining({
+            input: '$1.50',
+            output: '$7.50',
+            cacheRead: 0.15,
+          }),
+        }),
+      ])
     }
   })
 })

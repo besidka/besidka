@@ -1,4 +1,5 @@
 import { getModel } from '#shared/utils/model'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import { providerMeta } from '#shared/utils/provider-meta'
 
 /**
@@ -54,7 +55,7 @@ export function pickStarterModelId(
 
     const { model } = getModel(starter.modelId)
 
-    if (!model || model.status === 'deprecated') {
+    if (!model || isModelLegacy(model)) {
       continue
     }
 

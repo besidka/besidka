@@ -36,7 +36,7 @@
       </button>
     </div>
     <p
-      v-if="model.status === 'deprecated'"
+      v-if="isLegacy"
       data-testid="model-detail-deprecated-notice"
       class="mt-2 flex items-start gap-1.5 p-2 rounded-xl text-xs text-error capability-chip"
     >
@@ -58,6 +58,18 @@
         class="shrink-0 mt-px"
       />
       <span>{{ retireNotice }}</span>
+    </p>
+    <p
+      v-if="!isLegacy && priceChangeNotice"
+      data-testid="model-detail-price-change-notice"
+      class="mt-2 flex items-start gap-1.5 p-2 rounded-xl text-xs text-warning capability-chip"
+    >
+      <Icon
+        name="lucide:trending-up"
+        size="13"
+        class="shrink-0 mt-px"
+      />
+      <span>{{ priceChangeNotice }}</span>
     </p>
     <p
       v-if="isKeyMissing"
@@ -130,7 +142,13 @@
 </template>
 
 <script setup lang="ts">
-import type { Model } from '#shared/types/providers.d'
+import type { Model, ModelPriceChange } from '#shared/types/providers.d'
+import {
+  findUpcomingPriceChange,
+  isModelLegacy,
+  isModelRetired,
+  utcDateToday,
+} from '#shared/utils/model-lifecycle'
 import {
   getReasoningBadgeLabel,
   getReasoningControlState,
@@ -179,13 +197,9 @@ function formatRetirementDate(isoDate: string): string {
   return `${monthName} ${Number(day)}, ${year}`
 }
 
-function localDateToday(): string {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-
-  return `${now.getFullYear()}-${month}-${day}`
-}
+const isLegacy = computed<boolean>(() => {
+  return isModelLegacy(props.model)
+})
 
 const retireNotice = computed<string>(() => {
   const { retiredAt } = props.model
@@ -194,17 +208,39 @@ const retireNotice = computed<string>(() => {
     return ''
   }
 
-  const formatted = formatRetirementDate(retiredAt)
+  return `Scheduled to retire on ${formatRetirementDate(retiredAt)}.`
+})
 
-  return retiredAt > localDateToday()
-    ? `Scheduled to retire on ${formatted}.`
-    : `Retired on ${formatted}.`
+function formatChangedPrice(change: ModelPriceChange): string {
+  const { input, output } = change.price
+
+  return output ? `${input} input and ${output} output` : input
+}
+
+const priceChangeNotice = computed<string>(() => {
+  const change = findUpcomingPriceChange(props.model.priceChanges)
+
+  if (!change) {
+    return ''
+  }
+
+  const unit = props.model.price.tokens === 1_000_000
+    ? ' per million tokens'
+    : ''
+
+  return `The provider changes the price to ${formatChangedPrice(change)}`
+    + `${unit} on ${formatRetirementDate(change.from)}.`
 })
 
 const deprecationNotice = computed<string>(() => {
-  const base = 'The provider has deprecated this model, so it can stop '
-    + 'responding at any time and can no longer be selected. Pick a '
-    + 'supported model instead.'
+  const isShutDownOnly = props.model.status !== 'deprecated'
+    && isModelRetired(props.model)
+  const base = isShutDownOnly
+    ? 'The provider has shut this model down, so it no longer responds '
+    + 'and can no longer be selected. Pick a supported model instead.'
+    : 'The provider has deprecated this model, so it can stop '
+      + 'responding at any time and can no longer be selected. Pick a '
+      + 'supported model instead.'
   const { retiredAt, replacedBy } = props.model
 
   if (replacedBy) {
@@ -217,7 +253,7 @@ const deprecationNotice = computed<string>(() => {
     return base
   }
 
-  const today = localDateToday()
+  const today = utcDateToday()
   const formatted = formatRetirementDate(retiredAt)
 
   return retiredAt > today

@@ -1,4 +1,8 @@
 import { providers } from '~~/providers'
+import {
+  utcDateToday,
+  withActivePrice,
+} from '#shared/utils/model-lifecycle'
 
 interface ModelCost {
   input: number
@@ -32,7 +36,7 @@ function parsePrice(value: string): number {
   return Number(match[1].replace(/,/g, ''))
 }
 
-let cached: Record<string, ModelCost> | undefined
+let cached: { day: string, map: Record<string, ModelCost> } | undefined
 
 function findLongestPrefixMatch(
   modelId: string,
@@ -58,7 +62,9 @@ function findLongestPrefixMatch(
  * Build the cost map consumed by `computeModelCost()` in the chat stream
  * handler. Keys are model IDs; values are dollars per 1,000,000 tokens.
  *
- * The map is computed once per worker instance. It is wrapped in a Proxy
+ * The map is computed once per worker instance and UTC day, with the price
+ * that applies that day (`withActivePrice()`), so a dated price change
+ * bills from its first day without a deploy. It is wrapped in a Proxy
  * that falls back to a longest-prefix match when no exact key exists, so
  * provider-versioned model IDs (e.g. "gpt-5.4-nano-2026-03-17",
  * "gemini-3-flash-preview-09-2025") resolve to the correct base entry
@@ -73,14 +79,18 @@ function findLongestPrefixMatch(
  * per-image and have no per-token cost in this map.
  */
 export function getModelCostMap(): Record<string, ModelCost> {
-  if (cached) {
-    return cached
+  const day = utcDateToday()
+
+  if (cached?.day === day) {
+    return cached.map
   }
 
   const result: Record<string, ModelCost> = {}
 
   for (const provider of providers) {
-    for (const model of provider.models) {
+    for (const catalogModel of provider.models) {
+      const model = withActivePrice(catalogModel)
+
       if (!model.price || model.price.tokens !== 1_000_000) {
         continue
       }
@@ -105,7 +115,7 @@ export function getModelCostMap(): Record<string, ModelCost> {
     }
   }
 
-  cached = new Proxy(result, {
+  const map = new Proxy(result, {
     get(target, prop) {
       if (typeof prop !== 'string') {
         return Reflect.get(target, prop)
@@ -125,5 +135,7 @@ export function getModelCostMap(): Record<string, ModelCost> {
     },
   })
 
-  return cached
+  cached = { day, map }
+
+  return map
 }
