@@ -121,7 +121,8 @@ export default {
     },
     {
       id: 'gemini-3.7-flash',
-      status: 'active',
+      status: 'deprecated',
+      replacedBy: 'gemini-3.8-flash',
       price: {
         tokens: 1_000_000,
       },
@@ -159,7 +160,8 @@ export default {
     },
     {
       id: 'gemini-3.5-flash',
-      status: 'active',
+      status: 'deprecated',
+      replacedBy: 'gemini-3.6-flash',
       price: {
         tokens: 1_000_000,
       },

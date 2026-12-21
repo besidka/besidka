@@ -186,6 +186,7 @@ export default {
     },
     {
       id: 'qwen3.5-flash',
+      retiredAt: '2027-03-01',
       name: 'Qwen3.5 Flash',
       description: 'Qwen vision-language model for visual reasoning, documents, and agent tasks',
       contextLength: 1_000_000,
@@ -518,7 +519,8 @@ export default {
     },
     {
       id: 'qwen3-vl-30b-a3b',
-      status: 'active',
+      status: 'deprecated',
+      retiredAt: '2026-10-10',
       tools: [],
       reasoningAlwaysOn: true,
       price: {
@@ -868,6 +870,7 @@ export default {
     {
       id: 'qwen3-asr-flash',
       name: 'Qwen3 ASR Flash',
+      retiredAt: '2027-03-01',
       default: true,
       description: 'Qwen speech-to-text for dictation, run in Singapore. '
         + 'Detects the language by itself, or follows the language you set.',

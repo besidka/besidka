@@ -1512,6 +1512,13 @@ price below was read on the provider's own page that day:
   The memory model list, the memory and helper model resolvers and the
   artifact bridge skip a model with `replacedBy` (`isMemoryModelSelectable`,
   `isUsableMemoryCatalogModel`), so Argon is not offered there either.
+- **`gemini-3.5-flash` and `gemini-3.7-flash` are `status: 'deprecated'`
+  (2026-12-18).** Google's deprecations page keeps both endpoints but
+  routes their requests to `gemini-3.6-flash` and `gemini-3.8-flash`, so
+  they carry `replacedBy` like Argon and no `retiredAt`. Google also marks
+  `gemini-3.1-flash-image` deprecated with no shutdown date and names
+  `gemini-nano-banana-3` as its successor; it stays active until a date is
+  published.
 - **Qwen4 has no web search here.** DashScope's web search table lists
   Qwen4 (like Qwen3.8) as "Not supported" for the `agent` strategy on Chat
   Completions, the only path this app uses; it supports search only through

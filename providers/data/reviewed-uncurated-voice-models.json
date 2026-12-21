@@ -5,7 +5,8 @@
     "openai/gpt-4o-transcribe": "OpenAI shuts it down on 2027-02-26.",
     "openai/gpt-4o-mini-transcribe": "OpenAI shuts it down on 2027-02-26.",
     "microsoft/mai-transcribe-1.5": "OpenRouter retires it on 2026-12-22.",
-    "qwen/qwen-audio-3.1-asr-flash-filetrans": "Asynchronous file job, not a request and answer call."
+    "qwen/qwen-audio-3.1-asr-flash-filetrans": "Asynchronous file job, not a request and answer call.",
+    "stepfun/stepaudio-3-asr-max": "Six languages (no Ukrainian) at $0.60 an hour, many times the price of curated models with broader coverage."
   },
   "vercel": {
     "openai/whisper-1": "OpenAI shuts it down on 2027-02-26.",
@@ -35,6 +36,7 @@
     "xai/grok-stt-2.0": "Gateway name of the direct model grok-voice-transcribe-2.0.",
     "qwen/qwen-audio-3.1-asr-flash-filetrans": "Asynchronous file job, not a request and answer call.",
     "qwen/qwen3-asr-1.7b": "Open-weights model hosted by third parties; DashScope serves qwen3-asr-flash instead.",
-    "qwen/qwen3-asr-0.6b": "Open-weights model hosted by third parties; DashScope serves qwen3-asr-flash instead."
+    "qwen/qwen3-asr-0.6b": "Open-weights model hosted by third parties; DashScope serves qwen3-asr-flash instead.",
+    "qwen/qwen-audio-3.1-asr-flash": "Planned as the successor of qwen3-asr-flash before 2027-03-01 (BES-641); needs the DashScope native endpoint."
   }
 }

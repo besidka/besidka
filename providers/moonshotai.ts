@@ -5,18 +5,6 @@ export default {
   name: 'Moonshot AI',
   models: [
     {
-      id: 'kimi-k2.6',
-      status: 'active',
-      retiredAt: '2026-12-31',
-      tools: ['web_search'],
-      reasoning: {
-        mode: 'toggle',
-      },
-      price: {
-        tokens: 1_000_000,
-      },
-    },
-    {
       id: 'kimi-k3.1-pro',
       tools: ['web_search'],
       reasoning: {
@@ -42,8 +30,20 @@ export default {
       },
     },
     {
+      id: 'kimi-k2.6',
+      status: 'deprecated',
+      retiredAt: '2026-12-31',
+      tools: ['web_search'],
+      reasoning: {
+        mode: 'toggle',
+      },
+      price: {
+        tokens: 1_000_000,
+      },
+    },
+    {
       id: 'kimi-k2.7-code',
-      status: 'active',
+      status: 'deprecated',
       retiredAt: '2026-12-31',
       tools: ['web_search'],
       reasoningAlwaysOn: true,
@@ -53,7 +53,7 @@ export default {
     },
     {
       id: 'kimi-k2.7-code-highspeed',
-      status: 'active',
+      status: 'deprecated',
       retiredAt: '2026-12-31',
       tools: ['web_search'],
       reasoningAlwaysOn: true,

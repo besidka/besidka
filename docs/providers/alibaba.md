@@ -447,6 +447,12 @@ Curated with `status: 'deprecated'` and `retiredAt: '2026-10-10'`:
 | `qwen-omni-turbo` | `qwen3.5-omni-plus` (not curated) |
 | `qwen-turbo`, `qwq-plus`, `qvq-max`, `qwen-vl-max`, `qwen-vl-plus` | none named |
 
+Added on 2026-12-18: `qwen3-vl-30b-a3b`. Alibaba retired its
+`qwen3-vl-30b-a3b-instruct` and `qwen3-vl-30b-a3b-thinking` variants on
+2026-10-10 and no longer lists the base id on its model page, so it is
+curated the same way. Not probed live: the preview test account has no Qwen
+key.
+
 Curated with `status: 'deprecated'` only, no `retiredAt`, because Alibaba
 publishes no date: `qwen2-5-7b-instruct`, `qwen2-5-14b-instruct`,
 `qwen2-5-32b-instruct`, `qwen2-5-72b-instruct`, `qwen2-5-vl-7b-instruct`,
@@ -468,6 +474,28 @@ No curated helper (`forProjectMemory`, `assistModel`, a default) pointed at a
 retired id, so nothing was repointed. `qwen-mt-flash` and
 `qwen3.5-omni-plus` are not curated here; the retired `qwen-mt-turbo` and
 `qwen-omni-turbo` have no in-catalog successor today.
+
+## Offline on 2027-03-01
+
+Alibaba's retirement page lists a batch going offline on 2027-03-01
+(UTC+8): `qwen-plus`, `qwen-flash`, `qwen-max`, `qwen3-vl-plus`,
+`qwen3-coder-flash`, `qwen3-omni-flash`, `qwen3.5-122b-a10b`,
+`qwen3.5-27b`, `qwen3.5-35b-a3b`,
+`qwen3.5-flash` (added 2026-12-18) and the voice model `qwen3-asr-flash`
+(added 2026-12-18; its successor is BES-641). All carry
+`retiredAt: '2027-03-01'` and stay active until then.
+
+## Context cache prices (checked 2026-12-18)
+
+Alibaba bills implicit cache hits at 20% of the input price for most
+models, and explicit cache creation at 125% with hits at 10%. This app uses
+only the implicit cache and Qwen reports no cache write tokens, so the
+`cacheWrite` prices models.dev adds are never charged; the 20% `cacheRead`
+on `qwen-max`, `qwen-plus`, `qwen-flash`, `qwen3-coder-flash`,
+`qwen3-vl-plus` and `qwen-plus-character-ja` matches Alibaba. Qwen3.8,
+Qwen3.8 Max and Qwen4 do not follow the general ratios (see the pinned
+prices above). Source:
+https://www.alibabacloud.com/help/en/model-studio/context-cache
 
 ## Known gaps requiring live verification
 
