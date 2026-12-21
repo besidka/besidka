@@ -527,7 +527,7 @@ collision.
 
 Changing the column type in place is a drizzle table rebuild
 (`CREATE __new_accounts`, `DROP TABLE accounts`, rename). That is the
-pattern the D1 migration safety section of `CLAUDE.md` warns about, and
+pattern the D1 migration safety section of `.claude/rules/database.md` warns about, and
 the owner ruled out any `DROP TABLE` for this fix. Nothing references
 `accounts`, so a rebuild would not have cascaded, but it was not needed.
 Migration `20261013154526_yummy_penance` is a single
@@ -611,7 +611,7 @@ CI facts that set the order:
 Steps:
 
 1. Run the read-only diagnostics against both databases. Take a Time
-   Travel bookmark of each and record the row counts from the `CLAUDE.md`
+   Travel bookmark of each and record the row counts from the `.claude/rules/database.md`
    checklist plus `users` and `accounts`. All of this happens before the
    pull request is opened, because opening it migrates `besidka-preview`.
 

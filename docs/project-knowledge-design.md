@@ -696,7 +696,7 @@ extractors can disagree on a file and neither feeds the other.
 Principle: **D1 holds metadata only. Content lives in R2 and counts toward
 the user's quota.** All D1 changes are additive (`CREATE TABLE` for a new
 table, `ALTER TABLE … ADD COLUMN` nullable with no SQL DEFAULT), per the D1
-migration safety rules in `AGENTS.md`.
+migration safety rules in `.claude/rules/database.md`.
 
 ### 9.1 D1
 
@@ -869,7 +869,7 @@ Beyond that, per-item index shards with a merged top-k.
 - **GC sweeper** (hourly cron): R2 objects under `knowledge/` whose item or
   project row is gone, and pack versions older than current − 1.
 - **Blast radius**: one new cascade child of `users`, `projects` and
-  `files`, added to the cascade list in `AGENTS.md`/`CLAUDE.md`. **No new
+  `files`, added to the cascade list in `.claude/rules/database.md`. **No new
   virtual tables**, so D1 export (which refuses virtual tables [S46]) and
   Time Travel exposure do not grow.
 
@@ -1060,7 +1060,7 @@ Base: the project-knowledge umbrella branch (children `--base` it, per
   extractor's Web Worker entry (`unpdf` in a dedicated worker,
   `read-excel-file/web-worker`, mammoth's browser build; `turndown` has
   none and runs on the main thread);
-- the cascade-list update in `AGENTS.md`/`CLAUDE.md`.
+- the cascade-list update in `.claude/rules/database.md`.
 
 Then in parallel:
 

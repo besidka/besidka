@@ -97,7 +97,7 @@ in the root and in `modules/cookie-consent`.
 - **Verify:** on a PR preview, the manifest and service worker registration,
   push subscribe and a test push (`docs/push-notifications.md`), the
   build-freshness reload, Safari and the macOS Dock app, and the iOS
-  home-screen PWA (AGENTS.md "iOS Simulator Testing").
+  home-screen PWA (`.claude/rules/frontend.md`, "iOS").
 
 ## nuxt-studio
 

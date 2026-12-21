@@ -33,6 +33,8 @@ export const SCRIPTS_CHECK_PATHS = [
   'tests/unit/scripts/**',
   'tests/unit/providers/**',
   '.github/workflows/scripts-check.yml',
+  '.claude/rules/**',
+  'AGENTS.md',
 ]
 
 const SCRIPTS_CHECK_MATCHERS = SCRIPTS_CHECK_PATHS.map(globToRegExp)

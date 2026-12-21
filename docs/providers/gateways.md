@@ -889,7 +889,7 @@ Nothing is required to deploy. Specifically:
 - No new secrets or environment variables — this remains 100% BYOK.
 - No destructive migrations — see `docs/gateway-removal-plan.md` § 2 for the
   database history and `pnpm run db:generate`'s verification requirement in
-  `CLAUDE.md`'s D1 safety section.
+  `.claude/rules/database.md`.
 - The live-verification gaps above are strong recommendations, not hard
   deploy blockers.
 - **Vercel's free-tier restriction (confirmed for Gemini image models) is an

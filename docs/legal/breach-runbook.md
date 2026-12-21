@@ -43,7 +43,7 @@ sorts them in three kinds. One incident can be more than one.
 |---|---|---|
 | Confidentiality | Someone who should not see the data can | A stolen session. A public share link to a private chat. A public R2 object. A leaked secret |
 | Integrity | Data changed without authorization | An attacker edits chats or memory. A bad migration rewrites rows |
-| Availability | Data is gone or unreachable | A migration that wipes tables (D1 section in `CLAUDE.md`). A lost database. A long outage |
+| Availability | Data is gone or unreachable | A migration that wipes tables (D1 section in `.claude/rules/database.md`). A lost database. A long outage |
 
 Personal data means anything about an identifiable person: email, name, chat
 text, files, memory, API keys, session tokens, IP addresses in logs
@@ -72,7 +72,7 @@ is not a breach. Record it anyway (section 7).
 1. Open the private breach record (section 7). Write the time of the first sign.
 2. Save evidence before containment changes the system, if that takes minutes:
    - **D1 Time Travel bookmark** (30 days of point-in-time backup,
-     `CLAUDE.md`, "Recovery if it goes wrong"):
+     `.claude/rules/database.md`, "Recovery if it goes wrong"):
      `npx wrangler d1 time-travel info besidka --env production`. Save the
      bookmark in the record. Do not restore unless data was lost. A restore has
      side effects: read `docs/d1-restore-reconciliation.md` first.
@@ -109,7 +109,7 @@ is not a breach. Record it anyway (section 7).
 | The client metadata document (`/connectors/client-metadata.json`) was changed, for example a `redirect_uris` entry added | Redeploy the correct document. Authorization servers cache it for hours, so assume codes could be captured until the caches expire. Never change the `client_id` as a fix. Revoke tokens issued in the window and ask affected users to reconnect |
 | Admin account or admin MCP client compromised (feature access, `docs/feature-flags.md`) | Remove the address from the `NUXT_ADMIN_EMAILS` Worker secret and redeploy. Delete any `admin` rows in `user_roles`. Revoke the connected app that holds `admin:features` (its rows in `oauth_access_tokens`, `oauth_refresh_tokens` and `oauth_consents`), then revoke the account's sessions (2.3). If rules were changed, set the `NUXT_FEATURES_DISABLED` var to `*` and redeploy, which turns every feature off for everyone. Review `feature_audit_log` and the Axiom `attributes.featureAccess` lines (actor, targets, `admin.read` counts) to see what was read and changed, and reverse it. The admin search shows every user's email and name, so assess it as an exposure of the account list (section 3) |
 | VAPID private key leaked | Rotate it. Every push subscription is invalidated and browsers re-subscribe by themselves (`docs/push-notifications.md`, "VAPID keys") |
-| Bad migration, lost data | Stop deploys and further migrations. Plan a Time Travel restore (`CLAUDE.md`; `docs/d1-restore-reconciliation.md`) |
+| Bad migration, lost data | Stop deploys and further migrations. Plan a Time Travel restore (`.claude/rules/database.md`; `docs/d1-restore-reconciliation.md`) |
 | Leaked third-party token (Cloudflare API, GitHub, Axiom, Turnstile) | Revoke and re-issue at the vendor, update the Worker secret, then read the vendor audit log |
 
 ### 2.3 Revoke all sessions
@@ -643,7 +643,7 @@ DPIA, Art. 30 record or this runbook updated: yes / no
   https://www.biznes.gov.pl/pl/portal/ou889
 - Cloudflare Customer DPA: https://www.cloudflare.com/cloudflare-customer-dpa/
 - Axiom data processing terms: https://axiom.co/docs/legal/data-processing
-- Repository: `CLAUDE.md`, `docs/d1-restore-reconciliation.md`,
+- Repository: `.claude/rules/database.md`, `docs/d1-restore-reconciliation.md`,
   `docs/auth-security.md`, `docs/legal/art30-record.md`, `docs/legal/dpia.md`,
   `docs/legal/compliance-review-2026-10.md` (3.4), `docs/security-audit-2026-10.md`,
   `docs/push-notifications.md`, `docs/email.md`, `docs/legal.md`,
