@@ -21,11 +21,11 @@
   },
   "dependencies": {
     "@pdf-lib/fontkit": "1.1.1",
-    "docx": "9.16.2",
-    "fflate": "0.8.3",
+    "docx": "9.18.0",
+    "fflate": "0.8.4",
     "pdf-lib": "1.17.1",
     "pptxgenjs": "4.0.1",
-    "write-excel-file": "4.1.1",
+    "write-excel-file": "4.1.21",
     "zod": "^4.6.7"
   },
   "sideEffects": false

@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@besidka/doc-renderer": "workspace:*",
-    "fflate": "0.8.3"
+    "fflate": "0.8.4"
   },
   "devDependencies": {
     "wrangler": "4.169.1"
