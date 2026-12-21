@@ -981,13 +981,13 @@ pnpm run db:consents:migrate:prod     # apply to remote production
 ```
 
 > [!WARNING]
-> Read the D1 migration-safety rules in [`/CLAUDE.md`](/CLAUDE.md) before
+> Read the D1 migration-safety rules in [`.claude/rules/database.md`](/.claude/rules/database.md) before
 > generating or applying any migration. SQLite/D1 table rebuilds can trigger
 > cascade deletes; always inspect the generated `.sql` for `DROP TABLE` first.
 
 ## Related Documentation
 
-- Project setup: [`/CLAUDE.md`](/CLAUDE.md)
+- Project setup: [`/AGENTS.md`](/AGENTS.md)
 - Cloudflare configuration: [`/wrangler.jsonc`](/wrangler.jsonc)
 - Previews decision log and runbook: [`/docs/cloudflare-previews.md`](/docs/cloudflare-previews.md)
 - Cookie-consent / `CONSENT_DB` details: [`/docs/cookie-consent.md`](/docs/cookie-consent.md)

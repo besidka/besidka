@@ -364,7 +364,7 @@ Naming: the code calls these `stepsExpanded` and `stepsAutoHide`
 properties of `user_settings`). The SQL columns are still `reasoning_expanded`
 and `reasoning_auto_hide`: the schema names them explicitly, `db:generate`
 produces nothing for the rename, and renaming a column would rebuild
-`user_settings` (see the D1 migration safety section of `CLAUDE.md`). The
+`user_settings` (see `.claude/rules/database.md`). The
 public HTTP fields (`reasoningExpanded`, `reasoningAutoHide` on
 `/api/v1/profiles/settings`), the MCP `get_settings` and `update_settings`
 fields and the local storage keys (`settings_reasoning_expanded`,
