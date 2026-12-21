@@ -16,14 +16,18 @@ test.use({
 
 test.describe.configure({ timeout: 30_000 })
 
-async function touchSwipe(page: Page, fromX: number, toX: number) {
-  const surface = await page.getByTestId('image-preview-surface').boundingBox()
+async function getBodyCenterY(page: Page): Promise<number> {
+  const body = await page.getByTestId('image-preview-body').boundingBox()
 
-  if (!surface) {
-    throw new Error('Image preview surface is not visible')
+  if (!body) {
+    throw new Error('Image preview body is not visible')
   }
 
-  const y = surface.y + surface.height / 2
+  return body.y + body.height / 2
+}
+
+async function touchSwipe(page: Page, fromX: number, toX: number) {
+  const y = await getBodyCenterY(page)
   const client = await page.context().newCDPSession(page)
   const steps = 6
 
@@ -44,6 +48,30 @@ async function touchSwipe(page: Page, fromX: number, toX: number) {
     touchPoints: [],
   })
   await client.detach()
+}
+
+async function touchDoubleTap(page: Page, x: number) {
+  const y = await getBodyCenterY(page)
+  const client = await page.context().newCDPSession(page)
+
+  for (let tap = 0; tap < 2; tap += 1) {
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y, id: 1 }],
+    })
+    await client.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    })
+  }
+
+  await client.detach()
+}
+
+async function getZoomTransform(page: Page): Promise<string> {
+  return await page.getByTestId('image-preview-surface').evaluate((element) => {
+    return getComputedStyle(element).transform
+  })
 }
 
 test('a swipe in the full-size view moves between the reply images', async ({
@@ -70,4 +98,39 @@ test('a swipe in the full-size view moves between the reply images', async ({
 
   await touchSwipe(page, 200, 180)
   await expect(position).toHaveText('2 of 6')
+})
+
+test('a swipe on a zoomed-in image pans it and double tap still zooms out', async ({
+  page,
+}) => {
+  await page.goto(SCENARIO_PATH)
+  await waitForHydration(page)
+
+  await page.getByTestId('generated-image-preview-trigger').first().tap()
+
+  const position = page.getByTestId('image-preview-position')
+
+  await expect(position).toHaveText('1 of 6')
+
+  await touchSwipe(page, 300, 90)
+  await expect(position).toHaveText('2 of 6')
+
+  await touchDoubleTap(page, 195)
+  await expect.poll(async () => {
+    return await getZoomTransform(page)
+  }).toMatch(/^matrix\(2\.5/)
+
+  await touchSwipe(page, 90, 300)
+  await expect(position).toHaveText('2 of 6')
+
+  await touchDoubleTap(page, 195)
+  await expect.poll(async () => {
+    return await getZoomTransform(page)
+  }).toMatch(/^matrix\(1, 0, 0, 1,|^none$/)
+
+  await touchSwipe(page, 90, 300)
+  await expect(position).toHaveText('1 of 6')
+
+  await touchSwipe(page, 90, 300)
+  await expect(position).toHaveText('1 of 6')
 })
