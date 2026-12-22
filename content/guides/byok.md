@@ -108,7 +108,7 @@ Any server-side BYOK app has to decrypt your key in order to call the provider w
 
 ## Gateways: an optional routing layer
 
-Instead of, or alongside, direct provider keys, you can connect your own account with an AI gateway: Vercel AI Gateway, Cloudflare AI Gateway or OpenRouter. Add the gateway key on the **Gateways** tab of **Profile → API Keys**, and the models that gateway offers your account appear in the model picker as gateway models.
+Instead of direct provider keys, or alongside them, you can connect your own account with an AI gateway: Vercel AI Gateway, Cloudflare AI Gateway or OpenRouter. Add the gateway key on the **Gateways** tab of **Profile → API Keys**, and the models that gateway offers your account appear in the model picker as gateway models.
 
 - Gateways are always your choice. Direct provider keys are the default and are never routed through a gateway.
 - When you use a gateway model, the gateway bills you at its own rates, which can differ from the provider's direct prices.

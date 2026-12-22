@@ -64,10 +64,13 @@ test.describe('desktop', () => {
       .locator('[data-testid="model-favorite-toggle"]')
       .nth(1)
 
-    await star.hover()
-
-    await expect(page.locator('.js-app-tooltip.tooltip-open'))
-      .toBeVisible()
+    // The panel can still scroll to the current model, which closes the hint.
+    await expect(async () => {
+      await page.mouse.move(0, 0)
+      await star.hover()
+      await expect(page.locator('.js-app-tooltip.tooltip-open'))
+        .toBeVisible({ timeout: 1_000 })
+    }).toPass({ timeout: 15_000 })
     await expect(page.locator('.js-app-tooltip .tooltip-content'))
       .toHaveText(/favorites/)
   })
