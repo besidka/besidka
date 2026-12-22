@@ -123,7 +123,7 @@ Entries are stored in Besidka's database on Cloudflare, tied to your account. Wh
 
 **Export JSON** on the Memory page downloads your entries and memory settings. It does not include the records of past-chat runs or your project knowledge, so it is not a full copy of your data.
 
-To delete: delete single entries, use **Reset memory…** for all of them, or delete a project, which removes its entries. Deleting a chat removes entries that were generated only from that chat and detaches the chat from the others. Entries you wrote or saved on request are kept, because you saved them deliberately. Deleting your account removes your memory with it.
+To delete memory, delete single entries, use **Reset memory…** for all of them, or delete a project, which removes its entries. Deleting a chat removes entries that were generated only from that chat and detaches the chat from the others. Entries you wrote or saved on request are kept, because you saved them deliberately. Deleting your account removes your memory with it.
 
 ## What do I agree to by using memory?
 
