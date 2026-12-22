@@ -60,6 +60,12 @@ in Snyk.
 | `uri-js` 4 | `ajv` 6 (ESLint) | No fixed version. Development tooling |
 | `diff` 9 | `@nuxt/devtools` | No fixed version. Development tooling |
 
+The `web-haptics` skill in `.agents/skills/` is kept without the example apps,
+the website, the manifests and the lockfiles of its source repository. Snyk
+scanned them as projects, although nothing installs them. An update of the skill
+from `skills-lock.json` brings them back: delete them again in the same pull
+request.
+
 ## vitest
 
 Covers `vitest`, `@vitest/ui` and `@vitest/coverage-v8`, which move together
