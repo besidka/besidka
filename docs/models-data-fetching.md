@@ -1560,10 +1560,10 @@ render in the browser, but each page has a text copy at
   $1.50 / $7.50 from 2027-01-01, and answers 3.7 Flash and 2.5 Pro requests
   with 3.8 Flash at its rates. All four carry `pinnedCost` and
   `pinnedCostChanges` until then.
-- **Other refreshed values change nothing a user sees.** `gemini-3.1-flash-lite`
-  is no longer marked deprecated upstream (it was already curated `active`),
-  Nano Banana 2 Lite has `toolCall: false`, and Grok 4.20 Multi-Agent is
-  marked `beta`.
+- **Other refreshed values.** Nano Banana 2 Lite has `toolCall: false`, so it
+  loses its "Tool calling" badge in the picker. Two changes are not visible:
+  `gemini-3.1-flash-lite` is no longer marked deprecated upstream (it was
+  already curated `active`), and Grok 4.20 Multi-Agent is marked `beta`.
 - **Paid cache writes from 2027-01-12.** Google starts to charge Gemini 4
   cache writes at 1.25 times the input price on that day. The API reports no
   written-token count, so the cost shown in a chat would be too low. Tracked
