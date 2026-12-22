@@ -1085,8 +1085,9 @@ describe('dated price changes', () => {
     }
   })
 
-  it('doubles the Gemini 3.6 to 3.8 Flash prices on 2027-01-01', () => {
+  it('doubles the prices tied to Gemini 3.6 and 3.8 Flash on 2027-01-01', () => {
     const modelIds = [
+      'gemini-2.5-pro',
       'gemini-3.6-flash',
       'gemini-3.7-flash',
       'gemini-3.8-flash',

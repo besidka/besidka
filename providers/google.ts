@@ -287,6 +287,19 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCost: {
+        input: 0.75,
+        output: 3.75,
+        cacheRead: 0.075,
+      },
+      pinnedCostChanges: [
+        {
+          from: '2027-01-01',
+          input: 1.5,
+          output: 7.5,
+          cacheRead: 0.15,
+        },
+      ],
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',

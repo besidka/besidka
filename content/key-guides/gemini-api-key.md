@@ -5,7 +5,7 @@ provider: google
 keyUrl: https://aistudio.google.com/api-keys
 keyUrlLabel: Open Google AI Studio keys page
 updatedAt: '2026-10-27'
-checkedAt: '2026-12-13'
+checkedAt: '2026-12-22'
 summary: The free tier needs no card. You can start chatting with Gemini in about a minute.
 video:
   src: /videos/key-guide-google.mp4?v=4

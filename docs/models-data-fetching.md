@@ -1554,11 +1554,16 @@ render in the browser, but each page has a text copy at
   Gemini chat model with no number in its id. `getGoogleSearchBillingUnit()`
   read the generation from that number, so it now treats a Gemini id without
   one as billed per search query (`docs/web-search-cost-accounting.md`).
-- **`gemini-3.7-flash` has the same dated price as `gemini-3.8-flash`.**
-  models.dev moved 3.6, 3.7 and 3.8 Flash to the 2027 price early. Google
-  charges $0.75 / $3.75 until 2026-12-31 and $1.50 / $7.50 from 2027-01-01,
-  and answers 3.7 Flash requests with 3.8 Flash. All three carry
-  `pinnedCost` and `pinnedCostChanges` until then.
+- **`gemini-3.7-flash` and `gemini-2.5-pro` have the same dated price as
+  `gemini-3.8-flash`.** models.dev moved them, 3.6 Flash and 3.8 Flash to the
+  2027 price early. Google charges $0.75 / $3.75 until 2026-12-31 and
+  $1.50 / $7.50 from 2027-01-01, and answers 3.7 Flash and 2.5 Pro requests
+  with 3.8 Flash at its rates. All four carry `pinnedCost` and
+  `pinnedCostChanges` until then.
+- **Other refreshed values change nothing a user sees.** `gemini-3.1-flash-lite`
+  is no longer marked deprecated upstream (it was already curated `active`),
+  Nano Banana 2 Lite has `toolCall: false`, and Grok 4.20 Multi-Agent is
+  marked `beta`.
 - **Paid cache writes from 2027-01-12.** Google starts to charge Gemini 4
   cache writes at 1.25 times the input price on that day. The API reports no
   written-token count, so the cost shown in a chat would be too low. Tracked
