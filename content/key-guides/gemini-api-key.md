@@ -39,7 +39,7 @@ requirements:
   card: false
   cardNote: Not for the free tier. No billing account needed.
   minimumTopUp: None on the free tier. The paid tier uses prepaid credits from $5.
-  freeTier: Yes. Gemini 3.5 Flash-Lite, 3.8 Flash, Gemini 4 Hydrogen and other Flash models, with daily rate limits. Web search on Gemini 3 and newer needs the paid tier.
+  freeTier: Yes. Gemini 3.5 Flash-Lite, 3.8 Flash, Gemini Helium, Gemini 4 Hydrogen and other Flash models, with daily rate limits. Web search on Gemini 3 and newer needs the paid tier.
   sources:
     - label: Gemini API keys
       url: https://ai.google.dev/gemini-api/docs/api-key

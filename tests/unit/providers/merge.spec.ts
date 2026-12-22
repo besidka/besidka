@@ -1085,8 +1085,14 @@ describe('dated price changes', () => {
     }
   })
 
-  it('doubles the Gemini 3.6 and 3.8 Flash prices on 2027-01-01', () => {
-    for (const modelId of ['gemini-3.6-flash', 'gemini-3.8-flash']) {
+  it('doubles the Gemini 3.6 to 3.8 Flash prices on 2027-01-01', () => {
+    const modelIds = [
+      'gemini-3.6-flash',
+      'gemini-3.7-flash',
+      'gemini-3.8-flash',
+    ]
+
+    for (const modelId of modelIds) {
       const model = providers
         .flatMap(provider => provider.models)
         .find(entry => entry.id === modelId)

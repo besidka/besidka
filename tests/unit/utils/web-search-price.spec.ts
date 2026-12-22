@@ -17,6 +17,11 @@ describe('resolveBuiltInSearchPrice', () => {
       .toEqual({ perThousandUsd: 35, unit: 'prompts' })
   })
 
+  it('bills a Gemini name without a version per query', () => {
+    expect(resolveBuiltInSearchPrice('google', 'gemini-helium', config))
+      .toEqual({ perThousandUsd: 14, unit: 'searches' })
+  })
+
   it('returns nothing for a Google model id it cannot classify', () => {
     expect(resolveBuiltInSearchPrice('google', 'gemma-4', config))
       .toBeUndefined()

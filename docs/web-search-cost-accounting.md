@@ -176,10 +176,13 @@ DeepSeek path. See also
   rate invoice-verified (paid-one SKU); free allowance not modeled.
 - **Google, Gemini ≤2.5** → `'grounded-prompt'`, $35/1,000 grounded
   requests, documentation-only. The generation split is a string match on
-  `/^gemini-(\d+)/` against the model id — the AI SDK exposes no generation
+  `/^gemini-(\d+)?/` against the model id — the AI SDK exposes no generation
   field, so this is a dated heuristic that would misclassify a
   differently-billed future generation, and the function's own comment says
-  so.
+  so. A Gemini id without a version (`gemini-helium`, BES-644) counts as
+  newer than Gemini 3 and bills per query; until 2026-12-22 the match
+  required a number, so such an id would have shown no search price and no
+  search cost.
 - **Anthropic, all generations** → `'search'`, flat $10/1,000 searches,
   same rate across Opus/Sonnet/Haiku, documentation-only.
 - **OpenAI, all models** → `'search'`, flat $10/1,000 calls, uniformly

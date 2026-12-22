@@ -263,10 +263,20 @@ const openrouterModels: GatewayTranscriptionModel[] = [
     perMinutePrice(0.0043),
     { coverage: 'broad', autoDetect: true, hint: 'single' },
   ),
+  {
+    ...openrouter(
+      'elevenlabs/scribe-v3',
+      'Scribe v3',
+      'ElevenLabs\'s current speech-to-text model.',
+      perMinutePrice(0.003333),
+      languages(90),
+    ),
+    priceCheckedAt: '2026-12-22',
+  },
   openrouter(
     'elevenlabs/scribe-v2',
     'Scribe v2',
-    'ElevenLabs speech-to-text.',
+    'The previous ElevenLabs model.',
     perMinutePrice(0.00367),
     languages(90),
   ),

@@ -6,16 +6,22 @@ export type GoogleSearchBillingUnit = 'query' | 'grounded-prompt'
  * prompt/request regardless of how many queries that request ran. The AI
  * SDK's Google provider exposes no generation field to read this from, so it
  * is inferred from the model id string. Google's page covers "Gemini 3 and
- * newer", so Gemini 4 bills per query too (rechecked 2026-12-13). See
+ * newer", so Gemini 4 bills per query too (rechecked 2026-12-13). A Gemini
+ * name without a version (`gemini-helium`) is newer than the numbered ones
+ * and bills per query as well (checked 2026-12-22). See
  * https://ai.google.dev/gemini-api/docs/google-search.
  */
 export function getGoogleSearchBillingUnit(
   modelId: string,
 ): GoogleSearchBillingUnit | undefined {
-  const match = modelId.match(/^gemini-(\d+)/)
+  const match = modelId.match(/^gemini-(\d+)?/)
 
-  if (!match?.[1]) {
+  if (!match) {
     return undefined
+  }
+
+  if (!match[1]) {
+    return 'query'
   }
 
   return Number(match[1]) >= 3 ? 'query' : 'grounded-prompt'

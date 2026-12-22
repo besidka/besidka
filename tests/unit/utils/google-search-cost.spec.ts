@@ -38,6 +38,10 @@ describe('getGoogleSearchBillingUnit', () => {
     )
   })
 
+  it('bills a Gemini name without a version per query', () => {
+    expect(getGoogleSearchBillingUnit('gemini-helium')).toBe('query')
+  })
+
   it('returns undefined for a non-Gemini model id', () => {
     expect(getGoogleSearchBillingUnit('gpt-5.4')).toBeUndefined()
     expect(

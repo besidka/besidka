@@ -1535,6 +1535,37 @@ price below was read on the provider's own page that day:
   `gemini-4-argon` changed. `gemini-3.7-flash` and `gemini-3.5-flash` still
   route to their successors with no shutdown date.
 
+## 2026-12-22 catalog review (BES-644)
+
+The scheduled drift check proposed `gemini-helium` as a new Gemini family.
+Every value below was read on Google's own pages on 2026-12-22 (Google's docs
+render in the browser, but each page has a text copy at
+`https://aistudio.google.com/docs/<page>.md.txt`):
+
+| Model | $ / 1M (input / output) | Source | Curation |
+|---|---|---|---|
+| `gemini-helium` | 1.50 / 7.50 (cache read 0.075), free tier | aistudio.google.com pricing and model page | levels low/medium/high, `cannotDisable` (the lowest level, `minimal`, is "near-off thinking"), default `high` (Google's default); web search, code execution and the image generation tool, as Hydrogen |
+
+- **`gemini-4-hydrogen` stays active.** Google names Helium as its successor
+  at the same price, but gives Hydrogen no shutdown date and still answers its
+  requests with Hydrogen itself. The owner chose on 2026-12-22 to keep both,
+  so Hydrogen has no `replacedBy`.
+- **An id without a version number.** `gemini-helium` is the first curated
+  Gemini chat model with no number in its id. `getGoogleSearchBillingUnit()`
+  read the generation from that number, so it now treats a Gemini id without
+  one as billed per search query (`docs/web-search-cost-accounting.md`).
+- **`gemini-3.7-flash` has the same dated price as `gemini-3.8-flash`.**
+  models.dev moved 3.6, 3.7 and 3.8 Flash to the 2027 price early. Google
+  charges $0.75 / $3.75 until 2026-12-31 and $1.50 / $7.50 from 2027-01-01,
+  and answers 3.7 Flash requests with 3.8 Flash. All three carry
+  `pinnedCost` and `pinnedCostChanges` until then.
+- **Paid cache writes from 2027-01-12.** Google starts to charge Gemini 4
+  cache writes at 1.25 times the input price on that day. The API reports no
+  written-token count, so the cost shown in a chat would be too low. Tracked
+  in BES-649.
+- **Scribe v3 through OpenRouter (BES-631).** `elevenlabs/scribe-v3` joined the
+  voice catalog at $0.20 per hour, $0.02 less than Scribe v2. Scribe v2 stays.
+
 ## Ids deliberately not auto-added (owner review needed)
 
 Found upstream via the audit report above but intentionally left out of
