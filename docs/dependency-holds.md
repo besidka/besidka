@@ -42,6 +42,8 @@ package asks for the patched version itself.
 | `@tailwindcss/typography>postcss-selector-parser` ^6.1.6 | 6.0.10 exactly | Same major. Used at build time |
 | `ipx@3>sharp` ^0.35.5 | ^0.34.5 | `ipx` 3 comes only from `nuxt-studio` and does not run on Workers |
 | `pptxgenjs>image-size` ^2.1.0 | ^1.2.1 | pptxgenjs lists the package but never imports it |
+| `wrangler>undici`, `miniflare>undici` and `@cloudflare/workers-utils>undici` ^7.30.5 | 7.30.2 exactly | A patch release (BES-648). wrangler 4.176.2 pins 8.13.1, which is vulnerable too, so an upgrade does not fix it. Drop these when wrangler pins 8.14.1 or later |
+| `miniflare>ws` ^8.23.4 | 8.21.0 exactly | Same major (BES-648). Local development and tests only. Drop it with a miniflare that pins 8.23.0 or later (5.20261217.1 does) |
 
 ## Open Snyk findings
 
@@ -57,6 +59,12 @@ in Snyk.
 | `flat` 6 | `remark-mdc` | No fixed version. Chat text reaches it as front matter, and a key such as `a.4294967294` makes a huge sparse array. Measured on 2026-12-22: 3 ms to parse, 40 bytes in the payload, because `devalue` encodes sparse arrays. Do not iterate over the front matter of chat text |
 | `uri-js` 4 | `ajv` 6 (ESLint) | No fixed version. Development tooling |
 | `diff` 9 | `@nuxt/devtools` | No fixed version. Development tooling |
+
+The `web-haptics` skill in `.agents/skills/` is kept without the example apps,
+the website, the manifests and the lockfiles of its source repository. Snyk
+scanned them as projects, although nothing installs them. An update of the skill
+from `skills-lock.json` brings them back: delete them again in the same pull
+request.
 
 ## vitest
 
