@@ -30,6 +30,34 @@ Recorded on 2026-11-21 during the dependency batch on
 | `typescript` | 6.x | major 7 | The native compiler port has no stable compiler API: vue-tsc has no TS7 support (vuejs/language-tools#5381) and typescript-eslint's peer range excludes it (typescript-eslint/typescript-eslint#12518). See PR #297 | vue-tsc and typescript-eslint support TS7 |
 | `@types/node` | 24.x | major 26 | Must match the Node 24 LTS runtime; `scripts/verify-node-types.mjs` fails the install on another major | The runtime moves to a newer Node LTS |
 
+## Security overrides
+
+`pnpm-workspace.yaml` forces a patched version where the parent package still
+asks for a vulnerable range (BES-646). Drop an override once the parent
+package asks for the patched version itself.
+
+| Override | Parent asks for | Why the forced version is safe |
+|---|---|---|
+| `@mapbox/node-pre-gyp>tar` ^8.0.2 | ^7.4.0 | Only the `install`, `package` and `testpackage` commands of node-pre-gyp load `tar`. `@vercel/nft` uses its path helpers during the Nitro build and never runs those commands |
+| `@tailwindcss/typography>postcss-selector-parser` ^6.1.6 | 6.0.10 exactly | Same major. Used at build time |
+| `ipx@3>sharp` ^0.35.5 | ^0.34.5 | `ipx` 3 comes only from `nuxt-studio` and does not run on Workers |
+| `pptxgenjs>image-size` ^2.1.0 | ^1.2.1 | pptxgenjs lists the package but never imports it |
+
+## Open Snyk findings
+
+High findings that stay after BES-646 (2026-12-22), and why. None is ignored
+in Snyk.
+
+| Package | Comes from | Status |
+|---|---|---|
+| `xlsx` 0.20.3 | direct | False positive. SheetJS publishes fixes only on its own CDN: prototype pollution is fixed in 0.19.3 and the ReDoS in 0.20.2. Snyk compares with the npm registry, where the last version is 0.18.5 |
+| `domutils` 3 | `html-to-text`, `svgo` | Fixed only in 4.1, a new major that neither parent accepts. It reads the app's own email templates and SVG files, not user input |
+| `@nuxtjs/mdc` 0.21.1 | `nuxt-studio` 1.7.0 | Goes away with the `nuxt-studio` hold. The app itself renders with a patched version |
+| `ioredis` 5 | `nitropack` | Redis driver of `unstorage`. The app uses Cloudflare bindings |
+| `flat` 6 | `remark-mdc` | No fixed version. Chat text reaches it as front matter, and a key such as `a.4294967294` makes a huge sparse array. Measured on 2026-12-22: 3 ms to parse, 40 bytes in the payload, because `devalue` encodes sparse arrays. Do not iterate over the front matter of chat text |
+| `uri-js` 4 | `ajv` 6 (ESLint) | No fixed version. Development tooling |
+| `diff` 9 | `@nuxt/devtools` | No fixed version. Development tooling |
+
 ## vitest
 
 Covers `vitest`, `@vitest/ui` and `@vitest/coverage-v8`, which move together

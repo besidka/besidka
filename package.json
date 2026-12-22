@@ -129,7 +129,7 @@
 		"drizzle-orm": "1.0.0-rc.6",
 		"eslint": "^10.16.0",
 		"evlog": "2.37.1",
-		"fflate": "0.8.3",
+		"fflate": "0.8.4",
 		"hashids": "^2.3.0",
 		"ipaddr.js": "2.5.0",
 		"jose": "6.2.18",
