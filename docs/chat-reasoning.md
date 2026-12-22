@@ -145,6 +145,7 @@ against the primary docs on 2026-10-15.
 | `gpt-5.5`, `gpt-5.6-*`, `gpt-6-sol`, `gpt-6-luna` | yes (`none`) | unchanged | `medium` | OpenAI model pages |
 | `gemini-4-carbon`, `gemini-4-argon` | no (`low`..`high`) | `cannotDisable` | `medium` | [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking) levels table (checked 2026-12-15) |
 | `gemini-4-neon`, `gemini-4-hydrogen` | no (`low`..`xhigh`) | `cannotDisable`, levels `low`..`high` | `high` | same table; Besidka has no `xhigh` level |
+| `gemini-helium` | no (`minimal`..`xhigh`) | `cannotDisable`, levels `low`..`high` | `high` | same table (checked 2026-12-22): `minimal` is "near-off thinking", not off, and Besidka has no `minimal` or `xhigh` level |
 | `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash` | no | `cannotDisable` | `medium` | [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking): `minimal` "does not guarantee that thinking is off" |
 | `gemini-3.1-pro-preview`, `gemini-3-pro-preview`, `gemini-3-flash-preview` | no | `cannotDisable` | `high` | [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking): "you cannot disable thinking for Gemini 3.1 Pro" |
 | `gemini-2.5-pro` | no (budget >= 128) | `cannotDisable` | dynamic; curated `medium` | [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking): "Cannot disable thinking" |

@@ -5,7 +5,7 @@ provider: google
 keyUrl: https://aistudio.google.com/api-keys
 keyUrlLabel: Open Google AI Studio keys page
 updatedAt: '2026-10-27'
-checkedAt: '2026-12-13'
+checkedAt: '2026-12-22'
 summary: The free tier needs no card. You can start chatting with Gemini in about a minute.
 video:
   src: /videos/key-guide-google.mp4?v=4
@@ -39,7 +39,7 @@ requirements:
   card: false
   cardNote: Not for the free tier. No billing account needed.
   minimumTopUp: None on the free tier. The paid tier uses prepaid credits from $5.
-  freeTier: Yes. Gemini 3.5 Flash-Lite, 3.8 Flash, Gemini 4 Hydrogen and other Flash models, with daily rate limits. Web search on Gemini 3 and newer needs the paid tier.
+  freeTier: Yes. Gemini 3.5 Flash-Lite, 3.8 Flash, Gemini Helium, Gemini 4 Hydrogen and other Flash models, with daily rate limits. Web search on Gemini 3 and newer needs the paid tier.
   sources:
     - label: Gemini API keys
       url: https://ai.google.dev/gemini-api/docs/api-key
