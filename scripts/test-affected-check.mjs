@@ -3955,6 +3955,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/studio-publish.spec.ts'],
     },
     {
+      pattern: /^(scripts\/(pr|preview-sign-in|ci\/preview-sign-in)\.mjs|\.github\/workflows\/preview-sign-in\.yml|tests\/unit\/scripts\/preview-sign-in\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/preview-sign-in.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/(pr|ci\/pr-ops)\.mjs|\.github\/workflows\/pr-ops\.yml|tests\/unit\/scripts\/pr-ops\.spec\.ts)$/,
       tests: ['tests/unit/scripts/pr-ops.spec.ts'],
     },
@@ -4028,7 +4032,7 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/e2e-shards.spec.ts'],
     },
     {
-      pattern: /^(tests\/unit\/workflows\/preview-deploy\.spec\.ts|\.github\/workflows\/(preview-deploy|preview-cleanup|production|update|linear-docs-sync|pr-ops|studio-publish)\.yml|\.github\/actions\/[^/]+\/action\.yml)$/,
+      pattern: /^(tests\/unit\/workflows\/preview-deploy\.spec\.ts|\.github\/workflows\/(preview-deploy|preview-cleanup|production|update|linear-docs-sync|pr-ops|preview-sign-in|studio-publish)\.yml|\.github\/actions\/[^/]+\/action\.yml)$/,
       tests: ['tests/unit/workflows/preview-deploy.spec.ts'],
     },
     {

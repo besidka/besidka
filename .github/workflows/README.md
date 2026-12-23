@@ -530,6 +530,41 @@ token would not start CI.
 bucket, where the client puts them, and deletes them after the upload. It fails
 when it does not find or attach exactly as many files as the client sent.
 
+### `preview-sign-in.yml` - Preview sign-in
+
+Gives a cloud session a signed-in browser state for a preview, as the preview
+test account, so that a preview check does not need the owner's computer
+(BES-662):
+
+```bash
+node scripts/preview-sign-in.mjs 123        # https://pr-123-besidka...
+node scripts/preview-sign-in.mjs preview    # the long-lived preview (main)
+node scripts/preview-sign-in.mjs sign-out   # when the check is done
+```
+
+The command prints a Playwright `storageState` file and a curl cookie file.
+A session lasts one day, and a second call reuses it. The account holds real
+connected data, so never print, copy or attach these files.
+
+This is not a new way to sign in: the app has no code for it. The job signs in
+like a person, with the email, the password and a TOTP code.
+
+- The credentials are secrets of the `preview-sign-in` environment, which must
+  accept deployments from `main` only, so a workflow file on another branch
+  cannot read them: `PREVIEW_TEST_EMAIL`, `PREVIEW_TEST_PASSWORD` and
+  `PREVIEW_TEST_TOTP_SECRET`.
+- The job sends them only to `https://preview-besidka.chernenko.workers.dev`, a
+  constant in `scripts/ci/preview-sign-in.mjs`. That host runs `main`, so the
+  code of an open pull request never receives the password. All previews share
+  the auth secret, D1 and KV, so the session works on each of them. Production
+  has its own of all three, so it does not work there.
+- The session itself does reach the code of the pull request you open with it,
+  as with any sign-in on a preview.
+- Run logs are public. The client makes a one-time X25519 key, and the job
+  prints the session only encrypted to that key (AES-256-GCM).
+- Starting the workflow needs write access to the repository, the same access
+  that PR Ops needs.
+
 ### `studio-publish.yml` - Studio Publish
 
 Keeps the Publish button of Nuxt Studio working while `main` accepts pull

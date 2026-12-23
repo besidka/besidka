@@ -1,0 +1,45 @@
+name: Preview sign-in
+
+# Signs in to the long-lived preview with the preview test account, for a cloud
+# session that must not see the password (BES-662). Start it with
+# `node scripts/preview-sign-in.mjs`, see the workflows README.
+on:
+  workflow_dispatch:
+    inputs:
+      public-key:
+        description: One-time X25519 public key that the session is encrypted to
+        type: string
+        required: true
+
+jobs:
+  sign-in:
+    name: Sign in
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Holds the test account's credentials and accepts only `main`, so a
+    # workflow file on another branch cannot read them.
+    environment: preview-sign-in
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          sparse-checkout: scripts/ci
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Sign in and encrypt the session
+        env:
+          PREVIEW_TEST_EMAIL: ${{ secrets.PREVIEW_TEST_EMAIL }}
+          PREVIEW_TEST_PASSWORD: ${{ secrets.PREVIEW_TEST_PASSWORD }}
+          PREVIEW_TEST_TOTP_SECRET: ${{ secrets.PREVIEW_TEST_TOTP_SECRET }}
+          SESSION_PUBLIC_KEY: ${{ inputs.public-key }}
+        run: node scripts/ci/preview-sign-in.mjs

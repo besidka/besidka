@@ -49,8 +49,10 @@ check or a test already covers.
 - For a UI change, open the deployed preview and take screenshots of each
   changed state. Cover both themes and both 390 and 1440 px across the set, not
   in every combination.
-- Use a throwaway account on the preview. The owner's computer is needed only
-  for iOS, real Google or connector data, and production secrets.
+- Use a throwaway account on the preview, or the preview test account
+  (`node scripts/preview-sign-in.mjs <n>`) when the check needs its provider
+  keys or plan. The owner's computer is needed only for iOS, real Google or
+  connector data, and production secrets.
 
 ## Merging
 
