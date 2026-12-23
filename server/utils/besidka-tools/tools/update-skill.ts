@@ -4,8 +4,10 @@ import { buildMcpSkillContext } from '~~/server/utils/mcp/private/skill-context'
 import {
   MCP_SKILL_FILE_MAX_CHARS,
   MCP_SKILL_ID_PATTERN,
-  updateMcpSkill,
 } from '~~/server/utils/mcp/private/skills'
+import {
+  updateMcpSkillWithQuestion,
+} from '~~/server/utils/mcp/private/skill-question'
 import { defineBesidkaTool } from '~~/server/utils/besidka-tools/define'
 import {
   joinPhrases,
@@ -71,7 +73,9 @@ export const updateSkillBesidkaTool = defineBesidkaTool({
     + 'both (send changes, command or both). File changes are '
     + 'saved as a pending version that waits for the user. The skill stays '
     + 'on or off as it was and keeps using the current version until the '
-    + 'user accepts the update. Give the user the reviewUrl from the '
+    + 'user accepts the update. An app that can show questions asks the '
+    + 'user right away, and the result says accepted: true or false. '
+    + 'Otherwise give the user the reviewUrl from the '
     + 'result: it opens the changes with one button to accept them. A '
     + 'pending update that was already '
     + 'waiting is replaced. SKILL.md cannot be deleted or renamed, LICENSE '
@@ -114,12 +118,19 @@ export const updateSkillBesidkaTool = defineBesidkaTool({
     return `Update the skill ${plainToken(input.id)}: ${joinPhrases(parts)}`
   },
   handler: async (input: UpdateSkillInput, context) => {
-    const result = await updateMcpSkill(buildMcpSkillContext(context), input)
+    const result = await updateMcpSkillWithQuestion(
+      buildMcpSkillContext(context),
+      input,
+      context.question,
+    )
 
     context.log({
-      skill_id: result.id,
+      skill_id: input.id,
       change_count: input.changes?.length ?? 0,
       command_change: input.command !== undefined,
+      ...(context.question?.answer
+        ? { answer: context.question.answer.status }
+        : {}),
     })
 
     return result

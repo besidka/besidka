@@ -115,7 +115,8 @@ export interface McpSkillContext {
   siteUrl: string
   /**
    * The user approved this very call in a chat and saw everything it saves,
-   * so its update is accepted at once. Never set over MCP.
+   * so its update is accepted at once. Never set over MCP, where the user
+   * answers a question instead (`updateMcpSkillWithQuestion`).
    */
   acceptsUpdate?: boolean
   isGoogleDerived?: () => boolean
@@ -203,7 +204,7 @@ function createNotFoundError() {
   })
 }
 
-function buildReviewUrl(siteUrl: string, skillId: string): string {
+export function buildReviewUrl(siteUrl: string, skillId: string): string {
   return `${siteUrl}${SKILLS_PAGE_PATH}?skill=${encodeURIComponent(skillId)}`
 }
 
@@ -211,7 +212,7 @@ function buildReviewUrl(siteUrl: string, skillId: string): string {
  * The link that opens the update dialog itself, with the diff and one Accept
  * button, instead of the skill's page.
  */
-function buildUpdateReviewUrl(siteUrl: string, skillId: string): string {
+export function buildUpdateReviewUrl(siteUrl: string, skillId: string): string {
   return `${buildReviewUrl(siteUrl, skillId)}&review=1`
 }
 
@@ -388,7 +389,7 @@ function toSkillSummary(skill: SkillRow): McpSkillSummary {
   }
 }
 
-async function loadSkillOrNotFound(
+export async function loadSkillOrNotFound(
   context: McpSkillContext,
   skillId: string,
 ): Promise<SkillRow> {
@@ -737,12 +738,13 @@ async function updateMcpSkillCommandOnly(
 }
 
 /**
- * Accepts the update that was just staged, because the approval card already
- * showed the user everything in it (docs/skills.md, section 11). An update
+ * Accepts the update that was staged, because the user approved it on a chat
+ * card that showed everything in it, or in a question of a connected app
+ * (docs/skills.md, section 11). An update
  * that needs more than this approval, such as a tick for a new license, stays
  * pending and the caller gets the reason.
  */
-async function acceptApprovedUpdate(
+export async function acceptApprovedUpdate(
   context: McpSkillContext,
   staged: { id: string, pendingVersion: number, sha256: string },
 ): Promise<{ version: number } | { reason: string }> {
@@ -776,14 +778,17 @@ function getExceptionStatus(exception: unknown): number {
   return (exception as { status?: number } | null)?.status ?? 500
 }
 
-function describeSkillState(skill: SkillRow, reviewUrl: string): string {
+export function describeSkillState(skill: SkillRow, reviewUrl: string): string {
   return skill.enabled
     ? 'The skill is on.'
     : 'The skill is off. The user can switch it on in Besidka at '
       + `${reviewUrl}.`
 }
 
-function describePendingUpdate(skill: SkillRow, reviewUrl: string): string {
+export function describePendingUpdate(
+  skill: SkillRow,
+  reviewUrl: string,
+): string {
   const state = skill.enabled
     ? `The skill stays on and keeps using version ${skill.currentVersion} `
     + 'until then.'

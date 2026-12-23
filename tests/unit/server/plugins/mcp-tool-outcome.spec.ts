@@ -19,7 +19,7 @@ type ToolCalledHandler = (call: {
 }) => void
 
 let buildMcpToolOutcomeFields: (call: {
-  result?: { isError?: boolean } | null
+  result?: { isError?: boolean, resultType?: string } | null
   durationMs: number
 }) => Record<string, string | number>
 let registerPlugin: (nitroApp: unknown) => void
@@ -51,6 +51,17 @@ function captureToolCalledHandler(): ToolCalledHandler {
 }
 
 describe('buildMcpToolOutcomeFields', () => {
+  it('names a call that asked the user a question', () => {
+    expect(buildMcpToolOutcomeFields({
+      result: { resultType: 'input_required' },
+      durationMs: 1,
+    })).toMatchObject({ outcome: 'question' })
+    expect(buildMcpToolOutcomeFields({
+      result: { resultType: 'complete' },
+      durationMs: 1,
+    })).toMatchObject({ outcome: 'success' })
+  })
+
   it('reports success with the rounded duration', () => {
     expect(buildMcpToolOutcomeFields({
       result: { isError: false },

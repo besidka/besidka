@@ -91,6 +91,37 @@ describe('withMcpPrivateTool', () => {
     })
   })
 
+  it('gives a tool no question on an older MCP version', async () => {
+    const withMcpPrivateTool = await loadWrapper({ mcpAuth: AUTH })
+    const handler = vi.fn(async () => {
+      return {}
+    })
+
+    await withMcpPrivateTool('list_memory', handler)({}, { requestId: 1 })
+
+    expect(handler).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ question: undefined }),
+    )
+  })
+
+  it('passes a question for the user through as it is', async () => {
+    const withMcpPrivateTool = await loadWrapper({ mcpAuth: AUTH })
+    const question = { resultType: 'input_required', inputRequests: {} }
+    const handler = vi.fn(async () => {
+      return question
+    })
+    const request = {
+      mcpReq: { envelope: {}, requestState: () => undefined },
+    }
+
+    await expect(withMcpPrivateTool('list_memory', handler)({}, request))
+      .resolves.toBe(question)
+    expect(handler).toHaveBeenCalledWith({}, expect.objectContaining({
+      question: { canAsk: false, answer: null, ask: expect.any(Function) },
+    }))
+  })
+
   it('refuses a call without verified auth before any work', async () => {
     const withMcpPrivateTool = await loadWrapper({})
     const handler = vi.fn()

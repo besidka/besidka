@@ -132,7 +132,7 @@ design is in `docs/agentic-capabilities-roadmap.md`.
 | `connectors:read` | read, built in 4.0.0 | `list_connectors`, `get_connector` | C-9 |
 | `connectors:write` | write, built in 4.0.0 | `add_connector` (created disabled), `update_connector_tools`, `delete_connectors` (destructive) | C-9 |
 | `skills:read` | read, built in 5.0.0 | `list_skills`, `get_skill` | S-6 |
-| `skills:write` | write, built in 5.0.0 | `create_skill`, `rename_skill` (both leave the skill disabled), `update_skill` (a pending version the user accepts), `delete_skills` (destructive), `set_project_skills` (5.1.0) | S-6, S-15 |
+| `skills:write` | write, built in 5.0.0 | `create_skill`, `rename_skill` (both leave the skill disabled), `update_skill` (a pending version the user accepts, in Besidka or in a question the app shows), `delete_skills` (destructive), `set_project_skills` (5.1.0) | S-6, S-15 |
 | `feedback:write` | write, built in 6.0.0 | `send_feedback` | BES-603 |
 
 `list_my_features` (P0-8) goes under the existing `settings:read`, because
@@ -163,7 +163,7 @@ do and removes no user content. `update_skill` is on the list because it
 stages a replacement of the skill's files; `rename_skill`
 is not, because it writes a new version and keeps the old ones.
 
-Since 6.1.0 `update_skill` and `import_skill` with `asUpdateOf` leave the skill on or off as it was while the update waits for the user, `update_skill` returns `accepted`, and `reviewUrl` opens the update itself (`&review=1`) (BES-656); no tool, input or scope changed. Since 6.0.1 the `update_settings` description says `voiceInput.model: null` clears the voice model choice instead of meaning Automatic, which was removed (BES-629); no tool, input or scope changed. Since 6.0.0 the surface has 67 private tools: `send_feedback` under the new `feedback:write` scope sends feedback and an optional 1 to 5 star rating to the owner, see [Feedback](#feedback-600) (BES-603). A new scope, so a major bump. Since 5.10.0 `get_settings` returns a `voiceInput` block (the voice input model, language and hold-Space switch, plus the available voice models) and `update_settings` takes an optional `voiceInput` patch with the same three fields; `get_chat_cost` reports the voice input cost per transcription model. No tool transcribes, because MCP never spends the user's keys, and the voice notice acknowledgements cannot be set (BES-23, `docs/chats/voice-input.md`); no tool or scope was added. Since 5.9.0 the surface had 66 private tools: `set_profile_photo` (under `settings:write`, an owned image by `fileId` or base64 bytes, no crop) and `delete_profile_photo` (under `data:delete`, `confirm: true`) set and delete the profile photo, with the same size, type, storage and rate checks as the profile dialog; see `docs/profile-photo.md` (BES-590). Both reuse existing scopes. Since 5.8.0 the surface had 64 private tools: `import_skill` (under `skills:write`) imports a skill from a GitHub link or a base64 `.zip`/`.skill` archive, and `create_skill` and `update_skill` take an optional `command` (`update_skill` accepts a command alone, `baseVersion` is needed only with `changes`); see `docs/skills.md`, section 11, "Commands, imports and chats" (BES-520). The skill tools except `set_project_skills` are also offered in chats as Besidka tools. Since 5.7.0 `update_settings` takes three optional inputs, `imageUploadFormat` (`webp`, `png`, `jpeg` or `original`), `imageUploadMaxWidth` (800, 1600 or 2400) and `imageUploadQuality` (10 to 100), and `get_settings` returns them (null when unset) plus a read-only `plan` block in `storage` (BES-525); no tool or scope was added. Since 5.5.1 the `create_document` description and its image error say WebP files are accepted and converted at render time (BES-525); no tool, input or scope changed. Since 5.5.0 the surface has 63 private tools: `list_google_connections` (under `connectors:read`) and `disconnect_google` (under `connectors:write`, destructive) are the additions, see [Google connections](#google-connections-550). Both reuse existing scopes, so an app already approved for `connectors:read` or `connectors:write` gets them without a new consent screen. Since 5.4.1 the descriptions of `get_chat`, `list_chats`, `list_files`, `read_file`, `list_artifacts` and `get_artifact` say which Google content they leave out (`docs/google.md`, section 5.3); no tool, input or scope changed. Since 5.4.0 the surface has 61 private tools: `get_chat_cost` and `get_usage_stats` (the cost of one chat by model, and the user's usage stats for 7 days, 30 days or all time; see `docs/besidka-tools.md`, "Chat cost and usage stats") are the additions, under the existing `chats:read` scope; the counts of projects, artifacts, skills and connectors in `get_usage_stats` need the matching read scope too. Since 5.3.0 the surface had 59 private tools: `get_debug_info` (support and developer debug info, see `docs/besidka-tools.md`, "Debug info") is the only addition, under the existing `chats:read` scope. Since 5.2.0 the surface had 58 private tools: `delete_connector_images` (C-15) deletes every image connectors returned in chats, under the existing `data:delete` scope with `confirm: true`; those images are in no file list, so `list_files` does not show them. Since 5.1.0 the surface had 57 private tools (`set_project_skills`, S-15, is the only addition, with no new scope). Since 5.0.0 it had 56 private tools: six skill tools under the new
+Since 6.2.0 the server also answers MCP specification 2026-07-28 (see [Transport](#transport)), and `update_skill` asks the user in the app itself whether to use the new version, when the app can show a question (see [Questions to the user](#questions-to-the-user)) (BES-659); no tool, input or scope changed. Since 6.1.0 `update_skill` and `import_skill` with `asUpdateOf` leave the skill on or off as it was while the update waits for the user, `update_skill` returns `accepted`, and `reviewUrl` opens the update itself (`&review=1`) (BES-656); no tool, input or scope changed. Since 6.0.1 the `update_settings` description says `voiceInput.model: null` clears the voice model choice instead of meaning Automatic, which was removed (BES-629); no tool, input or scope changed. Since 6.0.0 the surface has 67 private tools: `send_feedback` under the new `feedback:write` scope sends feedback and an optional 1 to 5 star rating to the owner, see [Feedback](#feedback-600) (BES-603). A new scope, so a major bump. Since 5.10.0 `get_settings` returns a `voiceInput` block (the voice input model, language and hold-Space switch, plus the available voice models) and `update_settings` takes an optional `voiceInput` patch with the same three fields; `get_chat_cost` reports the voice input cost per transcription model. No tool transcribes, because MCP never spends the user's keys, and the voice notice acknowledgements cannot be set (BES-23, `docs/chats/voice-input.md`); no tool or scope was added. Since 5.9.0 the surface had 66 private tools: `set_profile_photo` (under `settings:write`, an owned image by `fileId` or base64 bytes, no crop) and `delete_profile_photo` (under `data:delete`, `confirm: true`) set and delete the profile photo, with the same size, type, storage and rate checks as the profile dialog; see `docs/profile-photo.md` (BES-590). Both reuse existing scopes. Since 5.8.0 the surface had 64 private tools: `import_skill` (under `skills:write`) imports a skill from a GitHub link or a base64 `.zip`/`.skill` archive, and `create_skill` and `update_skill` take an optional `command` (`update_skill` accepts a command alone, `baseVersion` is needed only with `changes`); see `docs/skills.md`, section 11, "Commands, imports and chats" (BES-520). The skill tools except `set_project_skills` are also offered in chats as Besidka tools. Since 5.7.0 `update_settings` takes three optional inputs, `imageUploadFormat` (`webp`, `png`, `jpeg` or `original`), `imageUploadMaxWidth` (800, 1600 or 2400) and `imageUploadQuality` (10 to 100), and `get_settings` returns them (null when unset) plus a read-only `plan` block in `storage` (BES-525); no tool or scope was added. Since 5.5.1 the `create_document` description and its image error say WebP files are accepted and converted at render time (BES-525); no tool, input or scope changed. Since 5.5.0 the surface has 63 private tools: `list_google_connections` (under `connectors:read`) and `disconnect_google` (under `connectors:write`, destructive) are the additions, see [Google connections](#google-connections-550). Both reuse existing scopes, so an app already approved for `connectors:read` or `connectors:write` gets them without a new consent screen. Since 5.4.1 the descriptions of `get_chat`, `list_chats`, `list_files`, `read_file`, `list_artifacts` and `get_artifact` say which Google content they leave out (`docs/google.md`, section 5.3); no tool, input or scope changed. Since 5.4.0 the surface has 61 private tools: `get_chat_cost` and `get_usage_stats` (the cost of one chat by model, and the user's usage stats for 7 days, 30 days or all time; see `docs/besidka-tools.md`, "Chat cost and usage stats") are the additions, under the existing `chats:read` scope; the counts of projects, artifacts, skills and connectors in `get_usage_stats` need the matching read scope too. Since 5.3.0 the surface had 59 private tools: `get_debug_info` (support and developer debug info, see `docs/besidka-tools.md`, "Debug info") is the only addition, under the existing `chats:read` scope. Since 5.2.0 the surface had 58 private tools: `delete_connector_images` (C-15) deletes every image connectors returned in chats, under the existing `data:delete` scope with `confirm: true`; those images are in no file list, so `list_files` does not show them. Since 5.1.0 the surface had 57 private tools (`set_project_skills`, S-15, is the only addition, with no new scope). Since 5.0.0 it had 56 private tools: six skill tools under the new
 `skills:read` and `skills:write` scopes were added to the
 50 of 4.0.0 (see [The skills scopes](#the-skills-scopes)).
 
@@ -1149,7 +1149,7 @@ text only and capped.
 | `list_skills` | `skills:read` | no | The caller's skills and commands, most recently changed first: `id`, `name`, `description`, `enabled`, `status`, `licenseClass`, `sourceKind`, `sourceUrl`, `sourceRef`, `version`, `pendingVersion`, `filesCount`, `bytes`, `createdVia`, `modelInvocable`, `slashCommand`, `command`, `argumentHint`, `updatedAt`; `kind` `skill` or `command` filters on the command; `nextCursor` | `listMcpSkills`. No text. `limit` up to 50 |
 | `get_skill` | `skills:read` | no | One skill: the list fields plus the file list of a version (`version`, default current); with `path`, that file's text up to 200,000 characters and `truncated` | `getMcpSkill`, `loadOwnedSkill`, `readBlobText`. The same 404 for an unknown id and another user's |
 | `create_skill` | `skills:write` | no | 1 to 50 text files, 400 KiB in all, with a `SKILL.md`; optional `argumentHint` and, since 5.8.0, `command` (no mode). Saved disabled with `needs-review`; returns `id`, `name`, `licenseClass`, `findings`, `reviewUrl` | `createSkillForMcpClient` (`server/utils/skills/versions/mcp.ts`): `validateSkillEditPath`, `analyzeSkillFiles` (license gate, scanner), `insertSkillWithinLimits`, `buildVersionStatements` |
-| `update_skill` | `skills:write` | yes | `id`, `baseVersion` and up to 50 `put`, `delete` or `rename` changes, and/or `command` (since 5.8.0; a command alone needs no `baseVersion`). A pending version; the skill keeps its state and its current version until the user accepts (a new command switches it off with `needs-review`); returns `accepted` (always `false` over MCP), `enabled`, `status`, `version`, `pendingVersion`, `sha256`, `findings`, `diffSummary`, `reviewUrl`. A stale `baseVersion` is a 409; a changed `name` is refused | `stageSkillUpdateForMcpClient`: `applySkillChanges` with the license files locked, `prepareSkillVersion`, `computeFindingCounts` |
+| `update_skill` | `skills:write` | yes | `id`, `baseVersion` and up to 50 `put`, `delete` or `rename` changes, and/or `command` (since 5.8.0; a command alone needs no `baseVersion`). A pending version; the skill keeps its state and its current version until the user accepts (a new command switches it off with `needs-review`); returns `accepted` (`true` over MCP only when the user said yes to the question, see [Questions to the user](#questions-to-the-user)), `enabled`, `status`, `version`, `pendingVersion`, `sha256`, `findings`, `diffSummary`, `reviewUrl`. A stale `baseVersion` is a 409; a changed `name` is refused | `stageSkillUpdateForMcpClient`: `applySkillChanges` with the license files locked, `prepareSkillVersion`, `computeFindingCounts` |
 | `import_skill` | `skills:write` | no | `url` (github.com, with `path` from a pick list) or `archiveBase64` (`.zip` or `.skill`, at most 1 MiB, `fileName` optional); `asUpdateOf` or `name`; `command`. A new skill is saved disabled with `needs-review`; an update waits as a pending version and leaves the skill on or off as it was; returns `kind`, `id`, `findings`, `reviewUrl`, or `{ imported: false, pick }` | `importMcpSkill`: `previewGithubImport` or `readSkillArchive` + `createSkillImportPreview`, then `commitSkillImport` with `connectedApp` (license tick moved to the user's review) |
 | `rename_skill` | `skills:write` | no | `id` and `name` (lowercase letters, digits and single hyphens, up to 64, unique, not a reserved name). Rewrites the `name:` line of `SKILL.md` as a `rename` version; disables the skill and sets `needs-review`; returns `warnings` | `renameSkillForMcpClient` over `saveSkillChanges` with `skillSetExtra`. The command is not touched |
 | `set_project_skills` | `skills:write` | yes | `projectId` and `skills`, the whole ordered list of `{ skillId, level }` (`always` or `prefer`, at most 20 and 3 `always`). Replaces the pins; an empty list clears them; returns the pins with `state` (`active`, `off`, `needs-review`, `broken`), `alwaysTokens` and `limits`. Only the user's own skills (a foreign id is 404), no broken skill, `always` skills must fit 12,000 tokens; never changes a skill, so an Off skill is pinned but does not load. Counts against the hourly skill-change cap | `setProjectSkills`, the function the app route `PUT /api/v1/projects/[id]/skills` calls. `get_project` adds a `skills` list when the token also holds `skills:read` and the skills flag is on |
@@ -1755,19 +1755,80 @@ On a Cloudflare preset the toolkit picks `providers/cloudflare`, which imports
 MCP v2 client and server, and `mimetext`. That alone cost about 395 KiB gzip
 and pushed `nuxt build` past the default 4 GB heap.
 
-`nuxt.config.ts` registers `forceStatelessMcpTransport` right after the
-toolkit module. It overwrites the `#nuxt-mcp-toolkit/transport.mjs` Nitro
-virtual module so it re-exports `providers/node.js` instead. That provider is
-built on the SDK's `WebStandardStreamableHTTPServerTransport` (fetch `Request`
-and `Response`), runs on Workers, and with `sessions` off is stateless: each
-`POST` builds a server and answers with JSON, and any `GET` returns 405.
-Nothing else in the toolkit imports `agents`; the code mode executor already
-has a Workers stub.
+`nuxt.config.ts` registers `composeMcpTransport` right after the toolkit
+module. It overwrites the `#nuxt-mcp-toolkit/transport.mjs` Nitro virtual
+module with `createMcpTransport` (`server/utils/mcp/transport.ts`), which picks
+one of two paths for each request:
+
+| Request | Served by |
+| --- | --- |
+| Every MCP version before 2026-07-28, and anything that is not a single JSON-RPC message | the toolkit's `providers/node.js` (SDK 1.x), untouched |
+| A `POST` that names specification 2026-07-28 in its `_meta` | `server/utils/mcp/modern-handler.ts` (`@modelcontextprotocol/server` 2.x) |
+
+`isLegacyRequest` of the 2.x SDK decides, from the message itself, so a client
+that knows only an older version gets the same code and the same answers as
+before. Both paths run after the request guard (token, scopes, body size), use
+the same origin check, the same tools from the toolkit's resolved config
+(`server/plugins/mcp-resolved-config.ts`, after the `x-mcp-tools` filter), the
+same result and error shaping, and the same `mcp:tool:called` hook. The 2.x
+path logs `mcp.protocol: '2026-07-28'`.
+
+The toolkit's node provider is built on the SDK's
+`WebStandardStreamableHTTPServerTransport` (fetch `Request` and `Response`),
+runs on Workers, and with `sessions` off is stateless: each `POST` builds a
+server and answers with JSON, and any `GET` returns 405. The 2.x path is
+stateless too: it answers `server/discover` and every call with JSON, says
+`tools.listChanged: false` and refuses `subscriptions/listen`. Nothing else in
+the toolkit imports `agents`; the code mode executor already has a Workers
+stub.
 
 The override is a `nitro.virtual` assignment, not a hook, so module order does
 not matter: the toolkit only registers a lazy template function. If a toolkit
-upgrade renames the virtual module or its provider path, `agents` comes back
-silently, so re-check the bundle (see below) after bumping it.
+upgrade renames the virtual module or one of the files the override imports
+(`providers/node.js`, `providers/security.js`, `compat.js`,
+`definitions/results.js`, `definitions/tools.js`), the build fails or `agents`
+comes back silently, so re-check the bundle (see below) after bumping it. The
+2.x path registers tools only. When the server gets its first resource or
+prompt, add them to `modern-handler.ts` too.
+
+## Questions to the user
+
+Since 6.2.0 (BES-659) a tool can ask the user a yes or no question inside the
+connected app, with MCP elicitation in form mode. Only `update_skill` does.
+`server/utils/mcp/question.ts` holds the mechanism, and
+`server/utils/mcp/private/skill-question.ts` the skill part.
+
+1. The app calls the tool on specification 2026-07-28 and lists `elicitation`
+   among its capabilities, which come with every request. An empty object means
+   forms; an app that lists only `url` cannot show one.
+2. The tool saves the update as a pending version and answers
+   `input_required`: one form with one choice, and a `requestState`.
+3. The app shows the form and repeats the same call with `inputResponses` and
+   the `requestState`. The tool then accepts that exact version, or leaves it
+   waiting. It never saves files on this second call.
+
+**Who answers.** The model writes the arguments of a call. The answer travels
+beside them, in a field only the app fills, so no argument can accept an
+update. The server cannot check that a person gave the answer: it relies on
+the app, and the Privacy Policy says so.
+
+**The state is signed.** `requestState` goes through the client, so it is an
+HMAC-signed, readable token (key derived from `NUXT_ENCRYPTION_KEY`), valid for
+ten minutes. It is bound to the tool, the user and the OAuth client, and holds
+a SHA-256 of the arguments, the pending version and its content hash. An answer
+with a missing, changed, expired or foreign state changes nothing, and neither
+does an answer about an update that another one replaced. It also names the
+current version the question compared with, so a yes given after the user edited
+the skill in Besidka leaves that edit in place and the update waiting.
+
+**When it does not ask.** The result carries the `reviewUrl` as before when the
+app cannot show a form, the call also sets a command, the skill waits for a
+review, a license needs a tick, or the change has hidden text, a high finding, a
+new or changed script or files that were not compared in full. A short question
+cannot show those, so the user reads them in Besidka.
+
+**Limits of claude.ai:** a message of at most 4,000 characters in one
+paragraph, without links, and a few minutes to answer.
 
 ## Worker size
 
@@ -1777,7 +1838,9 @@ Measured with `wrangler deploy --dry-run` (the figure CI prints):
 | --- | --- | --- |
 | `main` before | 16807 KiB | 3347 KiB |
 | `agents` transport | 18698 KiB | 3742 KiB |
-| node transport (current) | 17313 KiB | 3461 KiB |
+| node transport | 17313 KiB | 3461 KiB |
+| `main` on 2026-12-23 | 19537 KiB | 4267 KiB |
+| with the 2.x server for 2026-07-28 (current) | 19898 KiB | 4346 KiB |
 
 The deployed Worker was already above the Free plan 3 MB limit, so this is a
 Workers Paid deployment. With the node transport `nuxt build` fits the default
@@ -1786,10 +1849,12 @@ heap again. To confirm `agents` is not bundled, search `.output/server` for
 
 ## Dependencies
 
-`@nuxtjs/mcp-toolkit` is the only added dependency. pnpm still auto-installs
-its optional peer `agents` into `node_modules`, which is why `core-js-pure`
-(reached through `agents` > `mimetext`) is `false` in `allowBuilds`; it is
-never bundled.
+`@nuxtjs/mcp-toolkit` serves MCP versions before 2026-07-28 with SDK 1.x.
+`@modelcontextprotocol/server` 2.x serves 2026-07-28 and comes from the same
+project; both speak to the same tools. The toolkit's optional peer `agents` is
+never bundled. pnpm does not install it now; if it ever does again,
+`core-js-pure` (reached through `agents` > `mimetext`) stays `false` in
+`allowBuilds`.
 
 ## Request limits
 

@@ -24,6 +24,33 @@ export interface BesidkaToolAnnotations {
   openWorldHint?: boolean
 }
 
+/**
+ * The user's answer to a question an earlier run of the same call asked, as
+ * the client passed it on. `declined` is an explicit no, `unanswered` a
+ * closed question, and `invalid` an answer whose signed state is missing,
+ * expired or belongs to another call.
+ */
+export type BesidkaToolAnswer
+  = | { status: 'accepted' | 'declined' | 'unanswered', data: unknown }
+    | { status: 'invalid' }
+
+export interface BesidkaToolQuestionInput {
+  message: string
+  title: string
+  yes: string
+  no: string
+  /** Comes back with the answer, signed. The client can read it. */
+  data: unknown
+}
+
+export interface BesidkaToolQuestion {
+  /** Whether the app that made this call can show a question. */
+  canAsk: boolean
+  answer: BesidkaToolAnswer | null
+  /** The result to return from the tool, so the app asks the user. */
+  ask: (question: BesidkaToolQuestionInput) => Promise<unknown>
+}
+
 export interface BesidkaToolContext {
   userId: number
   clientId: string
@@ -41,6 +68,8 @@ export interface BesidkaToolContext {
    * call that ran without a card.
    */
   isApprovedInFull?: boolean
+  /** Set only over MCP, for a client on specification 2026-07-28. */
+  question?: BesidkaToolQuestion
 }
 
 export interface BesidkaToolDefinition {
