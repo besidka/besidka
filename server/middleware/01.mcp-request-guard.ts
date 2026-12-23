@@ -28,8 +28,12 @@ import {
 import {
   findMissingMcpScopes,
   getMcpToolRequiredScopes,
+  mergeMcpScopes,
 } from '~~/server/utils/mcp/tool-scopes'
-import { MCP_OAUTH_SCOPES } from '#shared/utils/mcp-oauth-scopes'
+import {
+  MCP_OAUTH_SCOPES,
+  MCP_RESOURCE_SCOPES,
+} from '#shared/utils/mcp-oauth-scopes'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
 const JSON_RPC_PARSE_ERROR = -32700
@@ -339,7 +343,7 @@ export function createMcpRequestGuard(options: McpRequestGuardOptions) {
       403,
       buildMcpBearerChallenge({
         resourceMetadataUrl: resolveResourceMetadataUrl(),
-        scopes: MCP_OAUTH_SCOPES,
+        scopes: mergeMcpScopes(auth.scopes, MCP_RESOURCE_SCOPES),
         error: 'insufficient_scope',
         description: `The access token is missing the scope ${missingScopes.join(' ')}`,
       }),

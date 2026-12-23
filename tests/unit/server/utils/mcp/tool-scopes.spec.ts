@@ -15,6 +15,7 @@ import {
   isMcpDeleteTool,
   isMcpPrivateToolName,
   isMcpWriteTool,
+  mergeMcpScopes,
 } from '~~/server/utils/mcp/tool-scopes'
 
 const TOOLS_DIRECTORY = fileURLToPath(
@@ -312,4 +313,13 @@ describe('mcp tool scopes', () => {
         }
       }
     })
+
+  it('merges scope lists deduplicated in MCP_OAUTH_SCOPES order', () => {
+    expect(mergeMcpScopes(
+      ['data:delete', 'chats:read', 'openid'],
+      ['chats:read', 'memory:write', 'bogus'],
+    )).toEqual(['openid', 'chats:read', 'memory:write', 'data:delete'])
+    expect(mergeMcpScopes([...MCP_OAUTH_SCOPES]))
+      .toEqual([...MCP_OAUTH_SCOPES])
+  })
 })

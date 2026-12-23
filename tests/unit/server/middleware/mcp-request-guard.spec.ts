@@ -4,7 +4,10 @@ import {
   MCP_MAX_REQUEST_BODY_BYTES,
 } from '~~/config/mcp-server'
 import type { McpTokenVerification } from '~~/server/utils/mcp/auth'
-import { MCP_OAUTH_SCOPES } from '#shared/utils/mcp-oauth-scopes'
+import {
+  MCP_OAUTH_SCOPES,
+  MCP_RESOURCE_SCOPES,
+} from '#shared/utils/mcp-oauth-scopes'
 
 const mocks = vi.hoisted(() => {
   return {
@@ -60,6 +63,7 @@ const RESOURCE_METADATA_URL
   = 'https://besidka.com/.well-known/oauth-protected-resource/mcp'
 
 const ALL_SCOPES = MCP_OAUTH_SCOPES.join(' ')
+const RESOURCE_SCOPES = MCP_RESOURCE_SCOPES.join(' ')
 
 const VALID_AUTH = {
   userId: 42,
@@ -360,7 +364,7 @@ describe('mcp request guard authentication', () => {
       const header = event.res.headers.get('WWW-Authenticate') ?? ''
 
       expect(header).toMatch(/^Bearer error="insufficient_scope"/)
-      expect(header).toContain(`scope="${ALL_SCOPES}"`)
+      expect(header).toContain(`scope="openid ${RESOURCE_SCOPES}"`)
       expect(header).toContain(
         'error_description="The access token is missing the scope '
         + 'data:delete"',
@@ -441,7 +445,7 @@ describe('mcp request guard authentication', () => {
         await expect(guard(event)).resolves.toMatchObject({ id: 7 })
         expect(mocks.setResponseStatus).toHaveBeenCalledWith(event, 403)
         expect(event.res.headers.get('WWW-Authenticate'))
-          .toContain(`scope="${ALL_SCOPES}"`)
+          .toContain(`scope="openid ${RESOURCE_SCOPES}"`)
         expect(mocks.logger.set).toHaveBeenCalledWith({
           mcp: expect.objectContaining({ scope_source: 'consent' }),
         })
@@ -495,14 +499,20 @@ describe('mcp request guard authentication', () => {
       })
   })
 
-  it('names every scope, and no unknown one, in the 403 challenge', async () => {
+  it('names every permission in the 403 challenge, and of the identity scopes '
+    + 'only the granted ones', async () => {
     const body = toolsCall('update_skill', 4)
     const { guard } = await createGuard(body, {
       status: 'valid',
       auth: {
         userId: 42,
         clientId: 'client-abc',
-        scopes: ['memory:write', 'openid', 'chats:read', 'unknown:scope'],
+        scopes: [
+          'memory:write',
+          'offline_access',
+          'chats:read',
+          'unknown:scope',
+        ],
       },
     })
     const event = createEvent('POST', '/mcp', {
@@ -514,9 +524,8 @@ describe('mcp request guard authentication', () => {
 
     const header = event.res.headers.get('WWW-Authenticate') ?? ''
 
-    expect(header).toContain(`scope="${ALL_SCOPES}"`)
+    expect(header).toContain(`scope="offline_access ${RESOURCE_SCOPES}"`)
     expect(header).toContain('is missing the scope skills:write"')
-    expect(header).not.toContain('unknown:scope')
   })
 
   it('answers 401 invalid_token for an invalid token on any request',
