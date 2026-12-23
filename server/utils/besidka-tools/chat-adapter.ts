@@ -52,6 +52,7 @@ import type {
   BesidkaToolContext,
   BesidkaToolLogValue,
 } from '~~/server/utils/besidka-tools/types'
+import { MCP_SKILL_NOT_FOUND_MESSAGE } from '~~/server/utils/mcp/private/skills'
 import { findOwnedSkillByReference } from '~~/server/utils/skills/versions/read'
 import type {
   ClearedCallCheck,
@@ -335,10 +336,10 @@ const GOOGLE_CHAT_SKILL_UPDATE_INSTRUCTIONS = [
   'something in a skill, do it with',
   `${toBesidkaChatToolName(UPDATE_SKILL_TOOL_NAME)}: find the skill with`,
   `${toBesidkaChatToolName('list_skills')} without kind if you do not know`,
-  `its id, read the file with ${toBesidkaChatToolName('get_skill')} and path`,
-  'SKILL.md, then send the whole new file with its block between the ---',
-  'lines, and leave command out. Besidka shows the user the new text and asks',
-  'them.',
+  'its id or exact name, read the file with',
+  `${toBesidkaChatToolName('get_skill')} and path SKILL.md, then`,
+  'send the whole new file with its block between the --- lines, and leave',
+  'command out. Besidka shows the user the new text and asks them.',
 ].join(' ')
 
 /**
@@ -526,11 +527,19 @@ function readStatus(exception: unknown): number {
   return typeof statusCode === 'number' ? statusCode : 0
 }
 
+/**
+ * The next step after a skill was not found. Only a read is suggested: advice
+ * to follow any step a message names made a model rename and delete another
+ * skill (BES-661).
+ */
+const SKILL_LOOKUP_FIX = 'Find the skill with list_skills, without kind, and '
+  + 'call this tool again. If the skill the user named is not in the list, '
+  + 'tell the user. Never use, rename or delete another skill instead.'
+
 function toolFailure(
   message: string,
   status: number,
-  fix = 'If the message names a next step, take it now. Otherwise answer '
-    + 'without this tool and tell the user what did not work.',
+  fix = 'Answer without it and tell the user what did not work.',
 ) {
   return createError({
     message,
@@ -705,8 +714,8 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
 
 /**
  * The next step of a refused `update_skill` call. The usual one of
- * `toolFailure` ("answer without this tool") made a model give up instead of
- * sending the corrected file (BES-652).
+ * `toolFailure` ("Answer without it") made a model give up instead of sending
+ * the corrected file (BES-652).
  */
 const SKILL_UPDATE_RETRY_FIX = 'Do what the message says and call the tool '
   + 'again now, before you answer. Tell the user it did not work only when '
@@ -944,6 +953,9 @@ export async function buildBesidkaChatTools(input: {
         throw toolFailure(
           exception.message || BESIDKA_TOOL_FAILURE_TEXT,
           status,
+          exception.message === MCP_SKILL_NOT_FOUND_MESSAGE
+            ? SKILL_LOOKUP_FIX
+            : undefined,
         )
       }
 

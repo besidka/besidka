@@ -87,6 +87,8 @@ export const MCP_SKILL_ID_PATTERN = /^[A-Za-z0-9]{1,64}$/
 export const MCP_SKILL_REFERENCE_PATTERN = /^[A-Za-z0-9-]{1,64}$/
 export const MCP_SKILL_REFERENCE_DESCRIPTION = 'Skill id from list_skills, or '
   + 'the exact name of the skill'
+export const MCP_SKILL_NOT_FOUND_MESSAGE = 'Skill not found. Use list_skills '
+  + 'to see your skills and their ids.'
 export const MCP_SKILLS_UNAVAILABLE_MESSAGE
   = 'Skills are not available for this account.'
 export const MCP_SKILL_FINDINGS_SHOWN = 100
@@ -202,8 +204,7 @@ function createUnavailableError() {
 function createNotFoundError() {
   return createError({
     status: 404,
-    message: 'Skill not found. Use list_skills to see your skills and their '
-      + 'ids.',
+    message: MCP_SKILL_NOT_FOUND_MESSAGE,
   })
 }
 

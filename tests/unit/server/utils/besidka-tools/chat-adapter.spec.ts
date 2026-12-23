@@ -10,6 +10,7 @@ import {
   SKILL_UPDATE_NOT_APPROVED_MESSAGE,
   SKILL_UPDATE_TOO_LONG_MESSAGE,
 } from '~~/server/utils/besidka-tools/skill-update-preview'
+import { MCP_SKILL_NOT_FOUND_MESSAGE } from '~~/server/utils/mcp/private/skills'
 import { resolveToolApproval } from '~~/server/utils/tool-approval/policy'
 import {
   createApprovalState,
@@ -897,6 +898,26 @@ describe('Besidka tools in a send that holds Google data', () => {
 
       expect(approved.message).not.toBe(SKILL_UPDATE_NOT_APPROVED_MESSAGE)
     })
+
+    it('sends the model to list_skills only when no skill was found',
+      async () => {
+        const { run } = await build({ modes: modesWith({}, 'allow') })
+        const fixAfter = async (message: string, status: number) => {
+          mocks.updateMcpSkill.mockReset()
+          mocks.updateMcpSkill.mockRejectedValue(
+            Object.assign(new Error(message), { status }),
+          )
+
+          const failure = await failureOf(execute(run, SKILL_TOOL, UPDATE))
+
+          return (failure as { fix?: string }).fix
+        }
+
+        expect(await fixAfter(MCP_SKILL_NOT_FOUND_MESSAGE, 404))
+          .toContain('Find the skill with list_skills')
+        expect(await fixAfter('Set the name back or call rename_skill.', 400))
+          .toBe('Answer without it and tell the user what did not work.')
+      })
 
     it('refuses a SKILL.md that can never be saved, without asking',
       async () => {
