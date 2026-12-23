@@ -137,8 +137,15 @@ function createGoogle(options: {
   }
 }
 
+const outdated = vi.fn()
+
 function fakeDb() {
   const chain = {
+    update: () => ({
+      set: (values: unknown) => ({
+        where: async () => outdated(values),
+      }),
+    }),
     select: () => chain,
     from: () => chain,
     where: () => chain,
@@ -185,6 +192,7 @@ async function edit(
 beforeEach(() => {
   mocks.token = { status: 'ok', accessToken: 'token-1' }
   logger.set.mockClear()
+  outdated.mockReset()
 })
 
 describe('editGoogleSheet', () => {
@@ -416,6 +424,31 @@ describe('editGoogleSheet', () => {
     await expect(edit(createGoogle({ write: new Error('network') })))
       .rejects.toThrow()
   })
+
+  it('makes the stored copies outdated once the write was sent, whatever '
+    + 'its answer', async () => {
+    const onWrite = vi.fn()
+
+    await edit(createGoogle({}), [SET_CELL], { onWrite })
+    await edit(createGoogle({ write: new Error('network') }), [SET_CELL], {
+      onWrite,
+    }).catch(() => undefined)
+
+    expect(outdated.mock.calls)
+      .toEqual([[{ externalModifiedAt: null }], [{ externalModifiedAt: null }]])
+    expect(onWrite.mock.calls).toEqual([[DRIVE_ID], [DRIVE_ID]])
+
+    await edit(createGoogle({}), [{ ...SET_CELL, before: '9' }], { onWrite })
+
+    expect(outdated).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the answer of a write when the copies cannot be marked',
+    async () => {
+      outdated.mockRejectedValue(new Error('D1'))
+
+      expect(await edit(createGoogle({}))).toMatchObject({ status: 'ok' })
+    })
 
   it('does not call Google without a token', async () => {
     mocks.token = { status: 'not_connected' }

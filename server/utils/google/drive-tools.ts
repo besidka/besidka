@@ -836,7 +836,17 @@ export async function buildGoogleDriveTools(
     },
   )
 
-  const editInput = { db, kv, userId, guard, clients, logger }
+  const editInput = {
+    db,
+    kv,
+    userId,
+    guard,
+    clients,
+    logger,
+    onWrite: (driveFileId: string) => {
+      sendState.refreshedCopyByDriveId.delete(driveFileId)
+    },
+  }
   const docs = input.docsEditActive
     ? await buildGoogleDocsTools(editInput)
     : null

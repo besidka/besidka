@@ -145,6 +145,7 @@ export interface GoogleDocsToolsInput {
   guard: GoogleSendGuard
   clients: GoogleToolClients
   logger: LoggerLike
+  onWrite?: (driveFileId: string) => void
 }
 
 const TOKEN_OUTCOME: Readonly<
@@ -303,7 +304,7 @@ function countChanges(value: unknown): number {
 export async function buildGoogleDocsTools(
   input: GoogleDocsToolsInput,
 ): Promise<GoogleSendTools> {
-  const { db, kv, userId, logger, clients, guard } = input
+  const { db, kv, userId, logger, clients, guard, onWrite } = input
   const { serialized, consumeCall } = guard
   const hashes = {
     edit: await hashTool(
@@ -341,6 +342,7 @@ export async function buildGoogleDocsTools(
         changes: changes.value,
         logger,
         token: clients.tokenOf(GOOGLE_DOCS_EDIT_TOOL_NAME),
+        onWrite,
       })
 
       logger.set({
@@ -395,6 +397,7 @@ export async function buildGoogleDocsTools(
         content: content.value,
         logger,
         token: clients.tokenOf(GOOGLE_DOCS_REPLACE_TOOL_NAME),
+        onWrite,
       })
 
       logger.set({

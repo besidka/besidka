@@ -7240,6 +7240,15 @@ refusal names its number.
   percent cell) is refused with `unclear_value`, because a sheet stores it as
   text and every sum then skips the cell. Text without digits (`n/a`) is
   text, and the format `@` in the same call keeps anything as text.
+- A request the call would refuse (the same value twice, a formula that is not
+  allowed) fails the input schema, so it goes back to the model and no
+  approval card appears.
+- Drive shows the new `modifiedTime` of an edited file only minutes later (2
+  to 4 on the preview, 2026-12-23), and a copy is reused while that time is
+  the same. So each write of the three edit tools clears
+  `external_modified_at` on the user's copies of that file (`runEditWrite` in
+  `edit-target.ts`), also when the answer is unknown, and the next read
+  exports the file again.
 - The Sheets API has no revision guard like the one of Docs. A change someone
   makes between the read and the write is not detected; the window is well
   under a second, the Sheet is not shared, and the version history keeps both.

@@ -65,6 +65,7 @@ export interface GoogleEditCallInput {
   logger: LoggerLike
   token?: GoogleTokenSpec
   fetchImpl?: GoogleFetchImplementation
+  onWrite?: (driveFileId: string) => void
 }
 
 export function googleEditFetchOptions(
@@ -332,6 +333,56 @@ export async function checkEditTarget(
   }
 
   return capabilities?.canEdit === true ? null : 'no_edit_access'
+}
+
+/**
+ * Makes every stored copy of an edited file outdated. Drive shows a new
+ * `modifiedTime` only minutes after a write through the Docs or Sheets API,
+ * and a copy is reused while that time is the same, so without this the next
+ * read would answer with the text from before the edit. A copy without
+ * `external_modified_at` is never reused. `onWrite` lets the send forget
+ * which copy it already refreshed. A failure here never changes the answer
+ * of a write that already happened.
+ */
+async function outdateCopies(
+  input: GoogleEditCallInput,
+  target: GoogleEditTarget,
+): Promise<void> {
+  input.onWrite?.(target.driveFileId)
+
+  try {
+    await input.db
+      .update(schema.files)
+      .set({ externalModifiedAt: null })
+      .where(and(
+        eq(schema.files.userId, input.userId),
+        eq(schema.files.externalSource, 'google'),
+        eq(schema.files.externalId, target.driveFileId),
+      ))
+  } catch (exception) {
+    input.logger.set({
+      attributes: {
+        googleEdit: { outdateCopies: 'failed', ...exceptionSummary(exception) },
+      },
+    })
+  }
+}
+
+/**
+ * Runs the request that changes the file. The stored copies become outdated
+ * whatever the answer, because a write that timed out or failed on Google's
+ * side may still have happened.
+ */
+export async function runEditWrite<T>(
+  input: GoogleEditCallInput,
+  target: GoogleEditTarget,
+  write: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await write()
+  } finally {
+    await outdateCopies(input, target)
+  }
 }
 
 /**

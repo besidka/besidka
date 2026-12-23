@@ -11,6 +11,7 @@ import {
   googleEditFetchOptions,
   readEditAccessToken,
   readPickedEditTarget,
+  runEditWrite,
 } from '~~/server/utils/google/edit-target'
 import type {
   GoogleAnswerFailure,
@@ -501,15 +502,17 @@ export async function editGoogleSheet(
     return failed('plan', plan.failure)
   }
 
-  const response = await googleFetchJson(
-    `${spreadsheetUrl}:batchUpdate?fields=spreadsheetId`,
-    {
-      method: 'POST',
-      headers: { authorization: `Bearer ${accessToken}` },
-      rawBody: jsonBody({ requests: plan.requests }),
-    },
-    googleEditFetchOptions(input),
-  )
+  const response = await runEditWrite(input, target, () => {
+    return googleFetchJson(
+      `${spreadsheetUrl}:batchUpdate?fields=spreadsheetId`,
+      {
+        method: 'POST',
+        headers: { authorization: `Bearer ${accessToken}` },
+        rawBody: jsonBody({ requests: plan.requests }),
+      },
+      googleEditFetchOptions(input),
+    )
+  })
 
   if (!response.ok) {
     return failed('write', classifyEditFailure(

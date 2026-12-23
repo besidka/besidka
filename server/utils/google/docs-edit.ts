@@ -10,6 +10,7 @@ import {
   googleEditFetchOptions,
   readEditAccessToken,
   readPickedEditTarget,
+  runEditWrite,
 } from '~~/server/utils/google/edit-target'
 import type {
   GoogleAnswerFailure,
@@ -260,13 +261,15 @@ export async function editGoogleDoc(
       )
     }
 
-    const sent = await sendBatchUpdate(
-      input,
-      target,
-      token.accessToken,
-      plan.requests,
-      read.value.revisionId,
-    )
+    const sent = await runEditWrite(input, target, () => {
+      return sendBatchUpdate(
+        input,
+        target,
+        token.accessToken,
+        plan.requests,
+        read.value.revisionId,
+      )
+    })
 
     if (sent === 'ok') {
       return {
@@ -472,19 +475,23 @@ export async function replaceGoogleDocContent(
     return failed('drive_check', refusal)
   }
 
-  const response = await googleFetchJson(
-    `${DRIVE_UPLOAD_URL}/${target.driveFileId}?uploadType=media`
-    + '&supportsAllDrives=true&fields=id',
-    {
-      method: 'PATCH',
-      headers: { authorization: `Bearer ${token.accessToken}` },
-      rawBody: {
-        contentType: 'text/markdown; charset=utf-8',
-        data: new TextEncoder().encode(separateMarkdownBlocks(input.content)),
+  const response = await runEditWrite(input, target, () => {
+    return googleFetchJson(
+      `${DRIVE_UPLOAD_URL}/${target.driveFileId}?uploadType=media`
+      + '&supportsAllDrives=true&fields=id',
+      {
+        method: 'PATCH',
+        headers: { authorization: `Bearer ${token.accessToken}` },
+        rawBody: {
+          contentType: 'text/markdown; charset=utf-8',
+          data: new TextEncoder().encode(
+            separateMarkdownBlocks(input.content),
+          ),
+        },
       },
-    },
-    googleEditFetchOptions(input),
-  )
+      googleEditFetchOptions(input),
+    )
+  })
 
   if (!response.ok) {
     return failed('write', classifyEditFailure(response.status, response.body, input.token))

@@ -104,6 +104,11 @@ const changeSchema = z.discriminatedUnion('type', [
   }).strict(),
 ])
 
+/**
+ * Checked with the same rules as the call itself, so a request the call would
+ * refuse goes back to the model at once and never asks the user to approve
+ * a change that cannot happen.
+ */
 const editInputSchema = z.object({
   fileId: z
     .string()
@@ -112,7 +117,17 @@ const editInputSchema = z.object({
       + `${GOOGLE_DRIVE_LIST_TOOL_NAME}. The Google Drive id from its link `
       + 'is accepted too'),
   changes: z.array(changeSchema).min(1).max(GOOGLE_SHEETS_EDIT_MAX_CHANGES),
-}).strict()
+}).strict().superRefine((callInput, context) => {
+  const changes = validateSheetsEditChanges(callInput.changes)
+
+  if (!changes.ok) {
+    context.addIssue({
+      code: 'custom',
+      path: ['changes'],
+      message: changes.message,
+    })
+  }
+})
 
 const FAILURE_STATUS: Readonly<Record<GoogleSheetsEditFailureCode, number>> = {
   not_found: 404,
@@ -234,7 +249,7 @@ function countInputChanges(callInput: unknown): string {
 export async function buildGoogleSheetsEditTools(
   input: GoogleDocsToolsInput,
 ): Promise<GoogleSendTools> {
-  const { db, kv, userId, logger, clients, guard } = input
+  const { db, kv, userId, logger, clients, guard, onWrite } = input
   const definitionHash = await hashTool(
     GOOGLE_SHEETS_EDIT_TOOL_NAME,
     EDIT_DESCRIPTION,
@@ -266,6 +281,7 @@ export async function buildGoogleSheetsEditTools(
         changes: changes.value,
         logger,
         token: clients.tokenOf(GOOGLE_SHEETS_EDIT_TOOL_NAME),
+        onWrite,
       })
       const reason = result.status === 'failed'
         ? googleReasonForLog(result.reason)

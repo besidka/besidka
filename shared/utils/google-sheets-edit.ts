@@ -67,7 +67,9 @@ export const GOOGLE_SHEETS_REFUSAL_TEXT = {
     + 'cell.',
   unsafeText: 'The text contains a control or invisible character that '
     + 'Google Sheets would not show. Remove it.',
-  sameValue: 'The new value is the same as the current one.',
+  sameValue: 'The new value is the same as the current one. To turn a text '
+    + 'into a real number or time, write it in another form, such as 4.50 '
+    + 'or 09:00:00.',
   sameCell: 'Another change already sets this cell. Send one change for '
     + 'each cell.',
   badFormula: 'This formula uses a function Besidka does not write. Only '

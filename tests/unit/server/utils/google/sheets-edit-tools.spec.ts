@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ZodType } from 'zod'
 import { GOOGLE_SHEETS_EDIT_TOOL_NAME } from '#shared/utils/google-sheets-edit'
 import { buildGoogleSheetsEditTools } from '~~/server/utils/google/sheets-edit-tools'
 import { readGoogleToolFailure } from '~~/server/utils/google/tool-call-log'
@@ -49,6 +50,7 @@ async function build() {
   })
 
   return {
+    schema: built.tools[GOOGLE_SHEETS_EDIT_TOOL_NAME]!.inputSchema as ZodType,
     entry: built.entries.get(GOOGLE_SHEETS_EDIT_TOOL_NAME)!,
     run: async (input: unknown) => {
       return await built.tools[GOOGLE_SHEETS_EDIT_TOOL_NAME]!.execute!(
@@ -118,6 +120,22 @@ describe('buildGoogleSheetsEditTools', () => {
     })
     expect(mocks.edit).not.toHaveBeenCalled()
   })
+
+  it('returns a request it would refuse to the model before any card',
+    async () => {
+      const { schema } = await build()
+      const refused = schema.safeParse({
+        fileId: 'f_1',
+        changes: [{ ...CHANGE, after: CHANGE.before }],
+      })
+
+      expect(schema.safeParse({ fileId: 'f_1', changes: [CHANGE] }).success)
+        .toBe(true)
+      expect(refused.error?.issues).toMatchObject([{
+        path: ['changes'],
+        message: expect.stringContaining('Change 1: The new value is the same'),
+      }])
+    })
 
   it.each([
     ['a refusal', { step: 'plan', code: 'value_changed', changeIndex: 0 },
