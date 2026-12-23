@@ -125,27 +125,27 @@ function uploadMedia(number, batch, files) {
  * GitHub answers with the run only when it is asked to. Without the run id the
  * client could not tell whether a merge happened.
  */
-export function dispatchRequest(inputs) {
+export function dispatchRequest(inputs, workflow = WORKFLOW) {
   return {
     args: [
       '-X', 'POST',
       '-H', `X-GitHub-Api-Version: ${API_VERSION}`,
-      `repos/${REPOSITORY}/actions/workflows/${WORKFLOW}/dispatches`,
+      `repos/${REPOSITORY}/actions/workflows/${workflow}/dispatches`,
       '--input', '-',
     ],
     body: { ref: 'main', inputs, return_run_details: true },
   }
 }
 
-async function runWorkflow(inputs) {
-  const { args, body } = dispatchRequest(inputs)
+export async function runWorkflow(inputs, workflow = WORKFLOW) {
+  const { args, body } = dispatchRequest(inputs, workflow)
   const dispatch = ghApi(args, JSON.stringify(body))
 
   if (!dispatch?.workflow_run_id) {
     throw new Error(
       'The workflow started, but GitHub did not return the run. Check the '
       + `pull request before you repeat this: https://github.com/${REPOSITORY}`
-      + `/actions/workflows/${WORKFLOW}`,
+      + `/actions/workflows/${workflow}`,
     )
   }
 
@@ -167,12 +167,12 @@ async function runWorkflow(inputs) {
   throw new Error(`The run did not finish in time: ${dispatch.html_url}`)
 }
 
-function readMessages(runId) {
+export function readMessages(runId, title = 'PR Ops') {
   const { jobs } = ghApi([`repos/${REPOSITORY}/actions/runs/${runId}/jobs`])
 
   return jobs.flatMap((job) => {
     return ghApi([`repos/${REPOSITORY}/check-runs/${job.id}/annotations`])
-  }).filter(annotation => annotation.title === 'PR Ops')
+  }).filter(annotation => annotation.title === title)
     .map(annotation => annotation.message)
 }
 
