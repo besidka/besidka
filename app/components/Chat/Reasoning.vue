@@ -64,7 +64,8 @@
         >
           <template v-if="isThinkingStreaming && activeStreamingTitle.length">
             <span
-              v-if="hasReasoningKindStep"
+              v-if="isStreamingTitleReasoning"
+              data-testid="reasoning-header-prefix"
               class="shrink-0 max-sm:hidden"
             >Reasoning:</span>
             <span
@@ -560,27 +561,38 @@ const hiddenReasoningTokens = computed<number>(() => {
   return getMessageMetadata(props.message).usage?.reasoningTokens ?? 0
 })
 
-const streamingTitle = shallowRef<string>('')
-const streamingTitleIcon = shallowRef<ReasoningStepIcon | null>(null)
-const streamingTitleUpdateTimer = shallowRef<
-  ReturnType<typeof setTimeout> | null
->(null)
-const latestPendingToolStep = computed<ReasoningStep | null>(() => {
-  const pendingToolStep = reasoningSteps.value
-    .filter((step) => {
-      return step.kind === 'tool' && step.pending
-    })
-    .at(-1)
+/**
+ * The tool step the live header belongs to, or null when it belongs to the
+ * model's own reasoning. The newest step wins, so a tool call is never
+ * replaced by an older thought. While reasoning text streams after a tool
+ * that still runs, the header shows the reasoning.
+ */
+const headerToolStep = computed<ReasoningStep | null>(() => {
+  const newestStep = reasoningSteps.value.at(-1)
 
-  if (pendingToolStep && !isReasoningTextStreaming.value) {
+  if (!newestStep) {
+    return null
+  }
+
+  const isNewestStepTool = newestStep.kind === 'tool'
+
+  if (!isNewestStepTool && isReasoningTextStreaming.value) {
+    return null
+  }
+
+  const pendingToolStep = reasoningSteps.value.findLast((step) => {
+    return step.kind === 'tool' && step.pending
+  })
+
+  if (pendingToolStep) {
     return pendingToolStep
   }
 
-  return null
+  return isNewestStepTool ? newestStep : null
 })
 const latestStreamingTitleCandidate = computed<string>(() => {
-  if (latestPendingToolStep.value) {
-    return latestPendingToolStep.value.title
+  if (headerToolStep.value) {
+    return headerToolStep.value.pending ? headerToolStep.value.title : ''
   }
 
   return extractLastCompleteReasoningTitle(
@@ -588,23 +600,45 @@ const latestStreamingTitleCandidate = computed<string>(() => {
   )
 })
 const latestStreamingIconCandidate = computed<ReasoningStepIcon | null>(() => {
-  return latestPendingToolStep.value?.icon ?? null
+  return headerToolStep.value?.icon ?? null
 })
+const isStreamingTitleCandidateReasoning = computed<boolean>(() => {
+  return !headerToolStep.value
+})
+
+const streamingTitle = shallowRef<string>(
+  isThinkingStreaming.value ? latestStreamingTitleCandidate.value : '',
+)
+const streamingTitleIcon = shallowRef<ReasoningStepIcon | null>(
+  isThinkingStreaming.value ? latestStreamingIconCandidate.value : null,
+)
+const isStreamingTitleReasoning = shallowRef<boolean>(
+  isStreamingTitleCandidateReasoning.value,
+)
+const streamingTitleUpdateTimer = shallowRef<
+  ReturnType<typeof setTimeout> | null
+>(null)
 
 const isHiddenReasoningSummary = computed<boolean>(() => {
   return !isThinkingStreaming.value && hiddenReasoningTokens.value > 0
 })
 
 const mainTitle = computed<string>(() => {
+  if (isThinkingStreaming.value) {
+    return hasReasoningKindStep.value && !headerToolStep.value
+      ? 'Reasoning'
+      : 'Working'
+  }
+
   if (hasReasoningKindStep.value) {
-    return isThinkingStreaming.value ? 'Reasoning' : 'Reasoning process'
+    return 'Reasoning process'
   }
 
   if (isHiddenReasoningSummary.value) {
     return `Reasoned · ${formatTokenCount(hiddenReasoningTokens.value)} tokens`
   }
 
-  return isThinkingStreaming.value ? 'Working' : 'Steps'
+  return 'Steps'
 })
 
 const activeStreamingTitle = computed<string>(() => {
@@ -835,8 +869,9 @@ watch(
     isThinkingStreaming,
     latestStreamingTitleCandidate,
     latestStreamingIconCandidate,
+    isStreamingTitleCandidateReasoning,
   ],
-  ([streaming, candidateTitle, candidateIcon]) => {
+  ([streaming, candidateTitle, candidateIcon, isCandidateReasoning]) => {
     if (!streaming) {
       streamingTitle.value = ''
       streamingTitleIcon.value = null
@@ -850,6 +885,7 @@ watch(
       || (
         candidateTitle === streamingTitle.value
         && isSameStepIcon(candidateIcon, streamingTitleIcon.value)
+        && isCandidateReasoning === isStreamingTitleReasoning.value
       )
     ) {
       return
@@ -859,6 +895,7 @@ watch(
     streamingTitleUpdateTimer.value = setTimeout(() => {
       streamingTitle.value = candidateTitle
       streamingTitleIcon.value = candidateIcon
+      isStreamingTitleReasoning.value = isCandidateReasoning
       streamingTitleUpdateTimer.value = null
     }, 250)
   },
