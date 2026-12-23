@@ -5,6 +5,8 @@ import {
 import {
   buildSkillUpdatePreview,
   fitsSkillUpdatePreview,
+  normalizeSkillUpdateInput,
+  refuseInvalidSkillMarkdown,
 } from '~~/server/utils/besidka-tools/skill-update-preview'
 
 describe('buildSkillUpdatePreview', () => {
@@ -45,6 +47,52 @@ describe('buildSkillUpdatePreview', () => {
   it('shows a removed command', () => {
     expect(buildSkillUpdatePreview({ command: null }))
       .toBe('Remove the command')
+  })
+
+  it('leaves out a null command next to file changes', () => {
+    const changes = [{ op: 'delete', path: 'old.md' }]
+
+    expect(normalizeSkillUpdateInput({ id: 'a', changes, command: null }))
+      .toEqual({ id: 'a', changes })
+    expect(buildSkillUpdatePreview({ changes, command: null }))
+      .toBe('Delete old.md')
+
+    for (const input of [
+      { command: null },
+      { changes: [], command: null },
+      { changes, command: 'review' },
+      { changes },
+      null,
+    ]) {
+      expect(normalizeSkillUpdateInput(input)).toEqual(input)
+    }
+  })
+
+  it('refuses only a new SKILL.md without a valid name and description', () => {
+    const valid = '---\nname: notes\ndescription: Takes notes.\n---\n\nText'
+    const put = (path: string, content: string) => ({
+      op: 'put',
+      path,
+      content,
+    })
+
+    for (const changes of [
+      [put('SKILL.md', valid)],
+      [put('SKILL.md', 'Text'), put('SKILL.md', valid)],
+      [put('notes.md', 'Text')],
+      [{ op: 'delete', path: 'SKILL.md' }],
+    ]) {
+      expect(refuseInvalidSkillMarkdown({ changes })).toBeNull()
+    }
+
+    expect(refuseInvalidSkillMarkdown({ command: 'review' })).toBeNull()
+    expect(refuseInvalidSkillMarkdown(null)).toBeNull()
+
+    for (const content of ['Text', '---\nname: notes\n---\n\nText']) {
+      expect(refuseInvalidSkillMarkdown({
+        changes: [put('SKILL.md', content)],
+      })).toContain('Send the whole SKILL.md again')
+    }
   })
 
   it('is empty for a call that changes nothing', () => {

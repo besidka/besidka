@@ -2805,7 +2805,7 @@ agent never switches a skill on):
     text over `TOOL_APPROVAL_PREVIEW_MAX_LENGTH` (20,000 characters) is
     refused without a prompt, because the user could not read all of it. In
     other chats the card cuts it and says so.
-  - `command` is refused without a prompt. A new command switches the skill
+  - A `command` is refused without a prompt. A new command switches the skill
     off until a review in Besidka, and the Privacy Policy speaks only of the
     text.
   - The approval accepts the update at once, as in any other chat (BES-656,
@@ -2841,6 +2841,13 @@ never reaches a model.
   hash. In every other case the version stays pending: a call that ran on
   Always allow or a chat grant, a longer text, a skill with status
   `needs-review`, or an update that needs the license tick.
+- **Refused before the card** (BES-652), because the answer of the user could
+  not change it: a new SKILL.md without a valid name and description at its
+  top. The model gets the reason and can send the file again.
+- **A null command next to file changes is ignored in a chat**
+  (`normalizeSkillUpdateInput`, BES-652). Some models fill every optional
+  field, and a fix of the text would then remove the command of the skill.
+  Null alone still removes it, and MCP is unchanged.
 - **Over MCP** a call is never accepted by itself, because the server cannot
   tell the person from the model. The result carries
   `/chats/skills?skill=<id>&review=1`, which opens the update dialog with the

@@ -1,4 +1,6 @@
+import { parseSkillMarkdown } from '#shared/utils/skills/frontmatter'
 import { HIDDEN_CHARACTER_PATTERN } from '#shared/utils/skills/hidden-characters'
+import { SKILL_MD_FILE_NAME } from '#shared/utils/skills/path'
 import {
   TOOL_APPROVAL_PREVIEW_MAX_LENGTH,
 } from '#shared/utils/tool-approval-policy'
@@ -27,6 +29,55 @@ const CUT_NOTE = '\n\n(The text goes on. The review in Besidka shows all of it '
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+/**
+ * The input of an `update_skill` call from a chat as Besidka shows and runs
+ * it. Some models fill every optional field, so `command: null` next to file
+ * changes is left out: otherwise a fix of the text would also remove the
+ * command. Alone, null still removes it.
+ */
+export function normalizeSkillUpdateInput(input: unknown): unknown {
+  if (
+    !isRecord(input)
+    || input.command !== null
+    || !Array.isArray(input.changes)
+    || input.changes.length === 0
+  ) {
+    return input
+  }
+
+  const { command: _command, ...rest } = input
+
+  return rest
+}
+
+/**
+ * Why a call can never be saved, whatever the user answers, or null: the new
+ * SKILL.md has no valid name and description at its top.
+ */
+export function refuseInvalidSkillMarkdown(input: unknown): string | null {
+  if (!isRecord(input) || !Array.isArray(input.changes)) {
+    return null
+  }
+
+  const skillMarkdown = input.changes.findLast((change) => {
+    return isRecord(change)
+      && change.op === 'put'
+      && change.path === SKILL_MD_FILE_NAME
+  })
+
+  if (typeof skillMarkdown?.content !== 'string') {
+    return null
+  }
+
+  const parsed = parseSkillMarkdown(skillMarkdown.content)
+
+  return parsed.ok
+    ? null
+    : `${parsed.message}. Nothing was changed, and the user was not asked. `
+      + 'Send the whole SKILL.md again, with the block between the --- lines '
+      + 'at its top as get_skill returns it.'
 }
 
 function describeChange(change: unknown): string {
@@ -74,7 +125,9 @@ function writeHiddenCharactersAsCodes(text: string): string {
   })
 }
 
-function buildText(input: unknown): string {
+function buildText(callInput: unknown): string {
+  const input = normalizeSkillUpdateInput(callInput)
+
   if (!isRecord(input)) {
     return ''
   }
@@ -115,7 +168,11 @@ export function fitsSkillUpdatePreview(input: unknown): boolean {
  * before anyone is asked, or null. A new command switches the skill off until
  * a review in Besidka, so only files change there.
  */
-export function refuseSkillUpdateInGoogleChat(input: unknown): string | null {
+export function refuseSkillUpdateInGoogleChat(
+  callInput: unknown,
+): string | null {
+  const input = normalizeSkillUpdateInput(callInput)
+
   if (isRecord(input) && input.command !== undefined) {
     return SKILL_UPDATE_COMMAND_REFUSED_MESSAGE
   }

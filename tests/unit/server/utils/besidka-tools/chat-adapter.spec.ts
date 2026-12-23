@@ -715,13 +715,13 @@ describe('Besidka tools in a send that holds Google data', () => {
     const UPDATE = {
       id: 'dPy7qgDWJKeJx4BV',
       baseVersion: 1,
-      changes: [{ op: 'put', path: 'SKILL.md', content: 'New text.' }],
+      changes: [{ op: 'put', path: 'notes.md', content: 'New text.' }],
     }
     const LONG_UPDATE = {
       ...UPDATE,
       changes: [{
         op: 'put',
-        path: 'SKILL.md',
+        path: 'notes.md',
         content: 'x'.repeat(TOOL_APPROVAL_PREVIEW_MAX_LENGTH),
       }],
     }
@@ -791,7 +791,7 @@ describe('Besidka tools in a send that holds Google data', () => {
       const entry = run.approvalEntries.get(SKILL_TOOL)!
 
       expect(entry.preview!(UPDATE))
-        .toBe('New text of SKILL.md:\n\nNew text.')
+        .toBe('New text of notes.md:\n\nNew text.')
       expect(entry.failsWithoutRunning!(UPDATE)).toBe(false)
     })
 
@@ -831,6 +831,7 @@ describe('Besidka tools in a send that holds Google data', () => {
       const entry = run.approvalEntries.get(SKILL_TOOL)!
       const removal = { id: UPDATE.id, command: null }
       const both = { ...UPDATE, command: 'review' }
+      const filledIn = { ...UPDATE, command: null }
 
       expect(entry.failsWithoutRunning!(removal)).toBe(false)
 
@@ -838,6 +839,7 @@ describe('Besidka tools in a send that holds Google data', () => {
 
       expect(entry.failsWithoutRunning!(removal)).toBe(true)
       expect(entry.failsWithoutRunning!(both)).toBe(true)
+      expect(entry.failsWithoutRunning!(filledIn)).toBe(false)
 
       for (const input of [removal, both]) {
         const failure = await failureOf(execute(run, SKILL_TOOL, input))
@@ -883,6 +885,24 @@ describe('Besidka tools in a send that holds Google data', () => {
 
       expect(approved.message).not.toBe(SKILL_UPDATE_NOT_APPROVED_MESSAGE)
     })
+
+    it('refuses a SKILL.md that can never be saved, without asking',
+      async () => {
+        const update = {
+          ...UPDATE,
+          changes: [{ op: 'put', path: 'SKILL.md', content: 'No header.' }],
+        }
+
+        for (const holds of [false, true]) {
+          const { run } = await build({ holdsGoogleData: () => holds })
+          const entry = run.approvalEntries.get(SKILL_TOOL)!
+          const failure = await failureOf(execute(run, SKILL_TOOL, update))
+
+          expect(entry.failsWithoutRunning!(update)).toBe(true)
+          expect(failure.status).toBe(400)
+          expect(failure.message).toContain('the user was not asked')
+        }
+      })
 
     it('refuses a text the card cannot show in full, without asking',
       async () => {
@@ -1414,9 +1434,13 @@ describe('audit fixes', () => {
     ['accepted with a new command', { enabled: true, status: 'ready' },
       { command: 'recap' }, 'If you allow it, the new text is accepted and '
       + 'the skill is off until you turn it on.'],
-    ['left for a review of an unreviewed skill',
-      { enabled: false, status: 'needs-review' }, {},
+    ['left for a review with the update that waits',
+      { enabled: false, status: 'needs-review', pendingVersion: 2 }, {},
       'The new text then waits for your review in Besidka.'],
+    ['refused for a skill that still needs a review',
+      { enabled: false, status: 'needs-review', pendingVersion: null }, {},
+      'This skill still needs your review, so Besidka refuses the change. '
+      + 'Review the skill in Besidka first.'],
     ['left for a review when the card cuts it',
       { enabled: true, status: 'ready' },
       { changes: [{ op: 'put', path: 'a.md', content: 'x'.repeat(20_000) }] },

@@ -42,6 +42,8 @@ import type { ChatExposedBesidkaTool } from '~~/server/utils/besidka-tools/regis
 import {
   buildSkillUpdatePreview,
   fitsSkillUpdatePreview,
+  normalizeSkillUpdateInput,
+  refuseInvalidSkillMarkdown,
   refuseSkillUpdateInGoogleChat,
   SKILL_UPDATE_NOT_APPROVED_MESSAGE,
   UPDATE_SKILL_TOOL_NAME,
@@ -324,8 +326,8 @@ export function withoutGoogleSpreadingTools(
  * The Besidka tools line of a send. In a chat that holds Google data it also
  * names the tools `withoutGoogleSpreadingTools` took away, except the ones the
  * user blocked: without it the model told the user that Besidka cannot change
- * a skill at all (BES-650). It changes what the model says, never what it may
- * call.
+ * a skill at all (BES-650). It also says that `update_skill` still works
+ * there (BES-652). It changes what the model says, never what it may call.
  */
 export function buildBesidkaToolsInstructions(input: {
   modes: ReadonlyMap<string, ToolPermissionMode>
@@ -341,6 +343,9 @@ export function buildBesidkaToolsInstructions(input: {
     return BESIDKA_TOOLS_INSTRUCTIONS
   }
 
+  const isUpdateOffered
+    = (input.modes.get(UPDATE_SKILL_TOOL_NAME) ?? 'blocked') !== 'blocked'
+
   return [
     BESIDKA_TOOLS_INSTRUCTIONS,
     'This chat holds content from Google, so Besidka switched these tools',
@@ -348,6 +353,13 @@ export function buildBesidkaToolsInstructions(input: {
     'them does, say that Besidka can do it, that it is off in this chat',
     'because of the Google content, and that it works in a chat without',
     'Google content. Never say that Besidka has no such tool.',
+    ...(isUpdateOffered
+      ? [
+        `${toBesidkaChatToolName(UPDATE_SKILL_TOOL_NAME)} is not off: use it`,
+        'when the user asks to change the files of a skill they have. Besidka',
+        'shows them the new text and asks. Leave command out of the call.',
+      ]
+      : []),
   ].join(' ')
 }
 
@@ -570,7 +582,10 @@ type BesidkaCallDescriber = (
  * conditions that decide whether the call accepts its own update.
  */
 function describeSkillUpdateEffect(
-  skill: Pick<typeof schema.skills.$inferSelect, 'enabled' | 'status'>,
+  skill: Pick<
+    typeof schema.skills.$inferSelect,
+    'enabled' | 'status' | 'pendingVersion'
+  >,
   input: unknown,
 ): string | null {
   if (!isRecord(input) || !Array.isArray(input.changes)) {
@@ -579,6 +594,11 @@ function describeSkillUpdateEffect(
 
   if (input.changes.length === 0) {
     return null
+  }
+
+  if (skill.status === 'needs-review' && skill.pendingVersion === null) {
+    return 'This skill still needs your review, so Besidka refuses the '
+      + 'change. Review the skill in Besidka first.'
   }
 
   if (skill.status !== 'ready' || !fitsSkillUpdatePreview(input)) {
@@ -643,6 +663,7 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       name: schema.skills.name,
       enabled: schema.skills.enabled,
       status: schema.skills.status,
+      pendingVersion: schema.skills.pendingVersion,
     })
       .from(schema.skills)
       .where(and(
@@ -658,7 +679,10 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       return null
     }
 
-    const summary = summarizeBesidkaToolCall(tool, input)
+    const summary = summarizeBesidkaToolCall(
+      tool,
+      normalizeSkillUpdateInput(input),
+    )
       .replace(plainToken(skillId), () => quoteText(skill.name, 64))
 
     return [summary, describeSkillUpdateEffect(skill, input)]
@@ -668,18 +692,22 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
 }
 
 /**
- * Why Besidka refuses an `update_skill` call without a prompt in a chat with
- * Google data, or null: its text does not fit the approval card, or it sets
- * a command, which would switch the skill off instead of using the new text.
+ * Why Besidka refuses an `update_skill` call without a prompt, or null. In
+ * any chat: the new SKILL.md could never be saved. In a chat with Google data
+ * also: the text does not fit the approval card, or the call sets a command,
+ * which would switch the skill off instead of using the new text.
  */
 function skillUpdateRefusal(
   registryName: string,
   input: unknown,
   holdsGoogleData: boolean,
 ): string | null {
-  return holdsGoogleData && registryName === UPDATE_SKILL_TOOL_NAME
-    ? refuseSkillUpdateInGoogleChat(input)
-    : null
+  if (registryName !== UPDATE_SKILL_TOOL_NAME) {
+    return null
+  }
+
+  return refuseInvalidSkillMarkdown(input)
+    ?? (holdsGoogleData ? refuseSkillUpdateInGoogleChat(input) : null)
 }
 
 function buildApprovalEntry(input: {
@@ -704,7 +732,12 @@ function buildApprovalEntry(input: {
     },
     summary: besidkaTool.title,
     summarize: (callInput: unknown) => {
-      return summarizeBesidkaToolCall(besidkaTool, callInput)
+      return summarizeBesidkaToolCall(
+        besidkaTool,
+        besidkaTool.name === UPDATE_SKILL_TOOL_NAME
+          ? normalizeSkillUpdateInput(callInput)
+          : callInput,
+      )
     },
     ...(input.describe ? { describe: input.describe } : {}),
     preview: (callInput: unknown) => {
@@ -937,7 +970,9 @@ export async function buildBesidkaChatTools(input: {
 
       return await runHandler(
         besidkaTool,
-        callInput,
+        besidkaTool.name === UPDATE_SKILL_TOOL_NAME
+          ? normalizeSkillUpdateInput(callInput)
+          : callInput,
         input.isApprovedByUser?.({
           toolCallId: options?.toolCallId,
           toolName: exposedName,
