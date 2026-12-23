@@ -1301,7 +1301,8 @@ user-message part, rewritten on the server from the D1 row, removed by
    re-injection. A pure command is one-shot: it applies only to its own turn
    and to a Regenerate of it.
 5. **Never public.** The part is filtered from shares, so the skill name never
-   reaches a shared chat (section 12). The visible text part holds only the
+   reaches a shared chat (section 12), unless a chat title made from the
+   skill's description holds it (see "Chat title" in section 5.7). The visible text part holds only the
    arguments, because the typed `/command` token is stripped before sending. A
    client-side "Insert as text" (chip menu) expands the template into the
    textarea as the user's own text. It is offered only for skills of class
@@ -1581,13 +1582,16 @@ older user turn never receives it. Regenerating a stored skill-only message
 whose skill is gone is the same generic 400 (there is nothing left to send).
 
 **Chat title.** A first message with an attached skill and no text is titled
-from the skill's description (`findSkillInvocationDescription`) plus the names
-of the attached files (`buildSkillTitleSource`), sent to the same model as any
-other title. The model is told not to copy a file name, and when the model
-fails or may not see Google data, the title is the first words of the
-description, without the file names. The skill's `name` is never sent for the
-title. The title itself is the owner's and shows in a share, like every other
-chat title, so a share can hint at what the skill does. A skill that is off,
+from the skill's description (`findSkillTitleSource`) plus the names of the
+attached files (`buildSkillTitleSource`), sent to the same model as any other
+title. In a chat with Google data the file names are left out for every model,
+because a title is shown where those names are hidden (MCP `list_chats`, a
+share without files). When the model fails or may not see Google data, the
+title is the built-in skill's own title ("Google Sheets") or the first words
+of the description, never a file name. The skill's `name` is not sent as such.
+The title shows in a share, like every other chat title, so it can hint at
+what the skill does and, although the model is told not to copy a file name,
+at the name of an ordinary attached file. A skill that is off,
 gone or not available, and a first message that holds only a file, keep
 "Untitled Chat".
 

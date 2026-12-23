@@ -30,7 +30,7 @@ vi.mock('~~/server/utils/features/context', () => ({
 
 const {
   buildSkillInvocationBlock,
-  findSkillInvocationDescription,
+  findSkillTitleSource,
   resolveSkillInvocationPart,
   SKILL_INVOCATION_ERROR_CODE,
 } = await import('~~/server/utils/skills/runtime/invocation')
@@ -119,9 +119,9 @@ describe('skill invocation', () => {
     testDb.close()
   })
 
-  describe('findSkillInvocationDescription', () => {
+  describe('findSkillTitleSource', () => {
     function describeSkill(parts: unknown[], ownerId = userId) {
-      return findSkillInvocationDescription({
+      return findSkillTitleSource({
         event,
         db: testDb.db,
         userId: ownerId,
@@ -137,7 +137,10 @@ describe('skill invocation', () => {
       })
 
       expect(row?.description).toBeTruthy()
-      expect(await describeSkill([part()])).toBe(row?.description)
+      expect(await describeSkill([part()])).toEqual({
+        description: row?.description,
+        builtinTitle: null,
+      })
     })
 
     it('checks nothing for a message without a skill', async () => {

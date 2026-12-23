@@ -194,9 +194,9 @@ describe('buildSkillTitleSource', () => {
   }
 
   it('is the description alone when no file is attached', () => {
-    expect(buildSkillTitleSource(description, [])).toBe(description)
-    expect(buildSkillTitleSource(description, null)).toBe(description)
-    expect(buildSkillTitleSource(description, [filePart()]))
+    expect(buildSkillTitleSource(description, [], false)).toBe(description)
+    expect(buildSkillTitleSource(description, null, false)).toBe(description)
+    expect(buildSkillTitleSource(description, [filePart()], false))
       .toBe(description)
   })
 
@@ -204,7 +204,7 @@ describe('buildSkillTitleSource', () => {
     expect(buildSkillTitleSource(description, [
       filePart('December\n worklog.csv'),
       filePart('rates.csv'),
-    ])).toBe(
+    ], false)).toBe(
       `${description}\n\nAttached files: December worklog.csv, rates.csv`,
     )
   })
@@ -215,6 +215,7 @@ describe('buildSkillTitleSource', () => {
       Array.from({ length: CHAT_TITLE_FILE_NAMES_MAX + 3 }, () => {
         return filePart('a'.repeat(CHAT_TITLE_FILE_NAME_MAX_LENGTH + 50))
       }),
+      false,
     )
     const names = source.split('Attached files: ')[1]!.split(', ')
 
@@ -222,12 +223,25 @@ describe('buildSkillTitleSource', () => {
     expect(names[0]).toHaveLength(CHAT_TITLE_FILE_NAME_MAX_LENGTH)
   })
 
+  it('leaves the file names out in a chat with Google data', () => {
+    expect(buildSkillTitleSource(
+      description,
+      [filePart('private.csv')],
+      true,
+    )).toBe(description)
+  })
+
   it('never puts a file name in the fallback title', () => {
     const source = buildSkillTitleSource('Translate text', [
       filePart('private.csv'),
-    ])
+    ], false)
 
     expect(buildFallbackChatTitle(source)).toBe('Translate text')
+  })
+
+  it('keeps a typed message that starts like the file list', () => {
+    expect(buildFallbackChatTitle('\n\nAttached files: compare them'))
+      .toBe('Attached files: compare them')
   })
 })
 

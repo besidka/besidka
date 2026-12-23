@@ -16,7 +16,7 @@ import {
 } from '~~/server/utils/chats/title'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { mayRunWithGoogleData } from '~~/server/utils/google/data-guard'
-import { findSkillInvocationDescription } from '~~/server/utils/skills/runtime/invocation'
+import { findSkillTitleSource } from '~~/server/utils/skills/runtime/invocation'
 import { chatHoldsGoogleData } from '~~/server/utils/tool-approval/google'
 import { getModel } from '#shared/utils/model'
 import {
@@ -123,6 +123,7 @@ export default defineEventHandler(async (event) => {
   }
 
   let initialText = getFirstTextPart(initialMessage.parts)
+  let builtinSkillTitle: string | null = null
   let title = ''
 
   const runtimeConfig = useRuntimeConfig()
@@ -139,7 +140,7 @@ export default defineEventHandler(async (event) => {
     assertLegalConsent(legalConsent)
 
     if (!initialText.trim()) {
-      const skillDescription = await findSkillInvocationDescription({
+      const skill = await findSkillTitleSource({
         event,
         db,
         userId,
@@ -147,10 +148,12 @@ export default defineEventHandler(async (event) => {
         logger: useRequestLogger(event),
       })
 
-      if (skillDescription) {
+      if (skill) {
+        builtinSkillTitle = skill.builtinTitle
         initialText = buildSkillTitleSource(
-          skillDescription,
+          skill.description,
           initialMessage.parts,
+          holdsGoogleData,
         )
       }
     }
@@ -172,7 +175,7 @@ export default defineEventHandler(async (event) => {
         logger: useRequestLogger(event),
       }))
     ) {
-      title = buildFallbackChatTitle(initialText)
+      title = builtinSkillTitle ?? buildFallbackChatTitle(initialText)
     } else if (
       runtimeConfig.researchMockEnabled
       && initialText.trim().toLowerCase().startsWith('mock:')
@@ -294,7 +297,7 @@ export default defineEventHandler(async (event) => {
       },
     })
 
-    title = buildFallbackChatTitle(initialText)
+    title = builtinSkillTitle ?? buildFallbackChatTitle(initialText)
   }
 
   title = title.trim() || CHAT_TITLE_DEFAULT

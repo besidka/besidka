@@ -147,8 +147,8 @@ export function sanitizeChatTitle(rawTitle: string): string | null {
  * whenever the model returns nothing usable.
  */
 export function buildFallbackChatTitle(message: string): string {
-  const [sourceText = ''] = message.split(SKILL_FILES_SEPARATOR)
-  const leadingWords = sourceText
+  const [description = ''] = message.split(SKILL_FILES_SEPARATOR)
+  const leadingWords = (description.trim() ? description : message)
     .replace(INLINE_MARKDOWN_PATTERN, '')
     .split(/\s+/)
     .filter(word => word.length > 0)
@@ -181,15 +181,18 @@ function getAttachedFileNames(
 /**
  * The text a title is made from when the first message holds an attached
  * skill and no text: the skill's description, then the names of the attached
- * files. The description comes first and has no label, because
- * `buildFallbackChatTitle` takes the first words of this text and leaves the
- * file names out.
+ * files. In a chat with Google data the names stay out, whichever model
+ * writes the title: a title is shown where the names of Google files are
+ * hidden (`list_chats` over MCP, a share without files). The description
+ * comes first and has no label, because `buildFallbackChatTitle` takes the
+ * first words of this text and leaves the file names out.
  */
 export function buildSkillTitleSource(
   description: string,
   parts: UIMessage['parts'] | null | undefined,
+  holdsGoogleData: boolean,
 ): string {
-  const fileNames = getAttachedFileNames(parts)
+  const fileNames = holdsGoogleData ? [] : getAttachedFileNames(parts)
 
   return fileNames.length > 0
     ? `${description}${SKILL_FILES_SEPARATOR}${fileNames.join(', ')}`

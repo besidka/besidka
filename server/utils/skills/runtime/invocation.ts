@@ -2,7 +2,7 @@ import type { RequestEvent } from 'nuxt/server'
 import { createError } from 'evlog'
 import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import { SKILL_INVOCATIONS_PER_MESSAGE } from '#shared/utils/skills-policy'
-import { isBuiltinSkillId } from '#shared/utils/skills/builtin'
+import { getBuiltinSkill, isBuiltinSkillId } from '#shared/utils/skills/builtin'
 import type { BuiltinSkill } from '#shared/utils/skills/builtin'
 import {
   findSkillInvocation,
@@ -206,19 +206,25 @@ export async function resolveSkillInvocationPart<
   })
 }
 
+export interface SkillTitleSource {
+  description: string
+  builtinTitle: string | null
+}
+
 /**
- * The description of the skill a stored message attaches, or `null` when the
- * message has none or the skill cannot run for this user any more. The same
- * checks as `resolveSkillInvocationPart`, but it never throws for a skill
- * that is not available: the chat title uses it, and a title must not fail.
+ * What a chat title is made from when a stored message attaches a skill: its
+ * description and, for a built-in skill, its own title. `null` when the
+ * message has no skill or the skill cannot run for this user any more. The
+ * same checks as `resolveSkillInvocationPart`, but it never throws for a
+ * skill that is not available, because a title must not fail.
  */
-export async function findSkillInvocationDescription(input: {
+export async function findSkillTitleSource(input: {
   event: Pick<RequestEvent, 'context'>
   db: DbClient
   userId: number
   parts: readonly unknown[] | undefined
   logger: LoggerLike
-}): Promise<string | null> {
+}): Promise<SkillTitleSource | null> {
   const invocation = findSkillInvocation(input.parts)
 
   if (!invocation) {
@@ -237,7 +243,16 @@ export async function findSkillInvocationDescription(input: {
     logger: input.logger,
   })
 
-  return row?.description.trim() || null
+  const description = row?.description.trim()
+
+  if (!description) {
+    return null
+  }
+
+  return {
+    description,
+    builtinTitle: getBuiltinSkill(invocation.skillId)?.title ?? null,
+  }
 }
 
 export interface LoadedSkillInvocation {

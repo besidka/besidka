@@ -7,13 +7,16 @@ vi.mock('~~/server/utils/legal/consent', () => {
 const mocks = vi.hoisted(() => ({
   generateChatTitle: vi.fn(async () => 'Generated title'),
   loggerSet: vi.fn(),
-  findSkillInvocationDescription: vi.fn(
-    async (): Promise<string | null> => null,
+  findSkillTitleSource: vi.fn(
+    async (): Promise<{
+      description: string
+      builtinTitle: string | null
+    } | null> => null,
   ),
 }))
 
 vi.mock('~~/server/utils/skills/runtime/invocation', () => ({
-  findSkillInvocationDescription: mocks.findSkillInvocationDescription,
+  findSkillTitleSource: mocks.findSkillTitleSource,
 }))
 
 vi.mock('evlog', () => ({
@@ -50,7 +53,7 @@ describe('chat title API', () => {
     vi.resetModules()
     vi.clearAllMocks()
     mocks.generateChatTitle.mockResolvedValue('Generated title')
-    mocks.findSkillInvocationDescription.mockResolvedValue(null)
+    mocks.findSkillTitleSource.mockResolvedValue(null)
 
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('createError', (input: {
@@ -156,6 +159,7 @@ describe('chat title API', () => {
       filename: 'December worklog.csv',
     }
     const description = 'Build the monthly hours sheet from a worklog export'
+    const skill = { description, builtinTitle: null }
 
     async function titleOf(
       parts: unknown[],
@@ -191,14 +195,14 @@ describe('chat title API', () => {
     }
 
     it('titles a chat that holds only a skill from its description', async () => {
-      mocks.findSkillInvocationDescription.mockResolvedValue(description)
+      mocks.findSkillTitleSource.mockResolvedValue(skill)
 
       expect(await titleOf([skillPart])).toBe('Generated title')
       expect(mocks.generateChatTitle).toHaveBeenCalledWith(description)
     })
 
     it('adds the attached file names and never the skill name', async () => {
-      mocks.findSkillInvocationDescription.mockResolvedValue(description)
+      mocks.findSkillTitleSource.mockResolvedValue(skill)
 
       await titleOf([skillPart, filePart, { type: 'text', text: ' ' }])
 
@@ -210,7 +214,7 @@ describe('chat title API', () => {
     })
 
     it('falls back to the first words of the description', async () => {
-      mocks.findSkillInvocationDescription.mockResolvedValue(description)
+      mocks.findSkillTitleSource.mockResolvedValue(skill)
       mocks.generateChatTitle.mockRejectedValue(new Error('boom'))
 
       expect(await titleOf([skillPart, filePart]))
@@ -218,7 +222,7 @@ describe('chat title API', () => {
     })
 
     it('sends nothing to a gateway in a chat with Google data', async () => {
-      mocks.findSkillInvocationDescription.mockResolvedValue(description)
+      mocks.findSkillTitleSource.mockResolvedValue(skill)
 
       const useGateway = vi.fn()
 
@@ -230,6 +234,31 @@ describe('chat title API', () => {
         { model: 'openai/gpt-5', gateway: 'openrouter' },
       )).toBe('Build the monthly hours sheet from a worklog')
       expect(useGateway).not.toHaveBeenCalled()
+    })
+
+    it('keeps file names from an allowed model in a chat with Google data', async () => {
+      mocks.findSkillTitleSource.mockResolvedValue(skill)
+
+      expect(await titleOf(
+        [skillPart, filePart],
+        { googleDataAt: new Date() },
+        { model: 'gpt-5.4-mini' },
+      )).toBe('Generated title')
+      expect(mocks.generateChatTitle).toHaveBeenCalledWith(description)
+    })
+
+    it('uses the title of a built-in skill without a model', async () => {
+      mocks.findSkillTitleSource.mockResolvedValue({
+        description: 'Use when the user attached a Google Sheet',
+        builtinTitle: 'Google Sheets',
+      })
+
+      expect(await titleOf(
+        [skillPart, filePart],
+        { googleDataAt: new Date() },
+        { model: 'openai/gpt-5', gateway: 'openrouter' },
+      )).toBe('Google Sheets')
+      expect(mocks.generateChatTitle).not.toHaveBeenCalled()
     })
 
     it('keeps the default title when the skill cannot be read', async () => {
@@ -245,7 +274,7 @@ describe('chat title API', () => {
     it('does not read the skill when the message has text', async () => {
       await titleOf([skillPart, { type: 'text', text: 'Hours for May' }])
 
-      expect(mocks.findSkillInvocationDescription).not.toHaveBeenCalled()
+      expect(mocks.findSkillTitleSource).not.toHaveBeenCalled()
       expect(mocks.generateChatTitle).toHaveBeenCalledWith('Hours for May')
     })
   })
