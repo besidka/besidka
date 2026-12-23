@@ -149,19 +149,45 @@ const forceInlineVueI18nForEmailRenderer = defineNuxtModule({
   },
 })
 
-const forceStatelessMcpTransport = defineNuxtModule({
-  meta: { name: 'force-stateless-mcp-transport' },
+// The toolkit's stateless node transport serves every MCP version it knows,
+// also on Workers, and ours adds specification 2026-07-28 beside it. See
+// docs/mcp-server.md, "Transport".
+const composeMcpTransport = defineNuxtModule({
+  meta: { name: 'compose-mcp-transport' },
   setup(_options, nuxt) {
-    const nodeProviderPath = fileURLToPath(
+    const toolkitServerPath = fileURLToPath(
       new URL(
-        'runtime/server/mcp/providers/node.js',
+        'runtime/server/mcp',
         import.meta.resolve('@nuxtjs/mcp-toolkit'),
       ),
     )
 
     nuxt.options.nitro.virtual ||= {}
     nuxt.options.nitro.virtual['#nuxt-mcp-toolkit/transport.mjs'] = () => {
-      return `export { default } from '${nodeProviderPath}'`
+      return `
+import { readBody } from 'h3'
+import { useNitroApp } from 'nitropack/runtime'
+import config from '#nuxt-mcp-toolkit/config.mjs'
+import legacy from '${toolkitServerPath}/providers/node.js'
+import { validateOrigin } from '${toolkitServerPath}/providers/security.js'
+import { toWebRequest } from '${toolkitServerPath}/compat.js'
+import { normalizeToolResult } from '${toolkitServerPath}/definitions/results.js'
+import { normalizeErrorToResult } from '${toolkitServerPath}/definitions/tools.js'
+import { createMcpTransport } from '~~/server/utils/mcp/transport'
+
+export default createMcpTransport({
+  legacy,
+  validateOrigin,
+  security: config.security ?? {},
+  toWebRequest,
+  readBody,
+  normalizeToolResult,
+  normalizeErrorToResult,
+  reportToolCall: (call) => {
+    return useNitroApp().hooks.callHook('mcp:tool:called', call)
+  },
+})
+`
     }
   },
 })
@@ -336,7 +362,7 @@ const modules = [
   '@nuxtjs/mdc',
   guardMdcSlotTransformForVapor,
   '@nuxtjs/mcp-toolkit',
-  forceStatelessMcpTransport,
+  composeMcpTransport,
   removeMcpToolkitOAuthStubs,
   lazyLoadModuleServerHandlers,
   '@nuxtjs/robots',

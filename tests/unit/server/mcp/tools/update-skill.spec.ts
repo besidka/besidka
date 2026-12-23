@@ -45,12 +45,8 @@ vi.mock('~~/server/utils/mcp/private/skill-context', () => {
   }
 })
 
-vi.mock('~~/server/utils/mcp/private/skills', async (importOriginal) => {
-  const original = await importOriginal<
-    typeof import('~~/server/utils/mcp/private/skills')
-  >()
-
-  return { ...original, updateMcpSkill: mocks.domain }
+vi.mock('~~/server/utils/mcp/private/skill-question', () => {
+  return { updateMcpSkillWithQuestion: mocks.domain }
 })
 
 const SCOPE = 'skills:write'
@@ -110,7 +106,8 @@ describe('update_skill tool', () => {
     expect(tool.description).toContain('rename_skill')
     expect(tool.description).toContain('pending version')
     expect(tool.description).toContain('The skill stays on or off as it was')
-    expect(tool.description).toContain('Give the user the reviewUrl')
+    expect(tool.description)
+      .toContain('Otherwise give the user the reviewUrl')
   })
 
   it('validates its input', async () => {
@@ -139,6 +136,7 @@ describe('update_skill tool', () => {
       expect(mocks.domain).toHaveBeenCalledWith(
         { marker: 'skill-context' },
         { id: 'skl1', baseVersion: 1, changes: [{ op: 'put', path: 'a.md', content: 'x' }] },
+        undefined,
       )
       expect(payload).toEqual({ id: 'skl1', name: 'review-pr', unchanged: false })
       expect(mocks.logger.set).toHaveBeenCalledWith({
