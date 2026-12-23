@@ -86,6 +86,11 @@ Re-check the tab row at 768 to 1024px when you add one.
   `<script setup>` or page/component code. However, **do not `await` them
   inside wrapper composables** — this causes unexpected behavior. See
   [Nuxt docs](https://nuxt.com/docs/api/composables/use-async-data).
+- Pass the key of `useAsyncData`/`useLazyAsyncData` as a string or a
+  `computed` ref, never as a getter. The build option
+  `extractAsyncDataHandlers` takes the first function argument for the
+  handler, so a getter key throws NUXT_E3008 in a built app only (BES-656).
+  `tests/unit/scripts/async-data-keys.spec.ts` checks it.
 - For `$fetch`/`useFetch`/`useLazyFetch`/`useAsyncData`/`useLazyAsyncData`,
   prefer Nuxt/Nitro route-type inference.
 - Do not add explicit generic response types for those APIs by default

@@ -406,13 +406,23 @@ const pending = computed(() => {
   return skill.value?.pendingVersionInfo ?? null
 })
 
+/**
+ * The keys below are refs, not getters. The build option
+ * `extractAsyncDataHandlers` moves the first function argument of
+ * `useLazyAsyncData` into its own chunk, so a getter passed as the key is
+ * taken for the handler and the dialog fails to open in a built app.
+ */
+const diffKey = computed<string>(() => {
+  return `skill-update-diff-${props.skillId}-${pending.value?.version ?? 0}`
+})
+
 const {
   data: diff,
   status: diffStatus,
   error: diffError,
   refresh: refreshDiff,
 } = useLazyAsyncData(
-  () => `skill-update-diff-${props.skillId}-${pending.value?.version ?? 0}`,
+  diffKey,
   async () => {
     if (!pending.value) {
       return null
@@ -502,8 +512,14 @@ async function rescanVersion(
   })
 }
 
+const pendingFindingsKey = computed<string>(() => {
+  return `skill-update-findings-${props.skillId}-${
+    pending.value?.version ?? 0
+  }`
+})
+
 const { data: pendingFindings } = useLazyAsyncData(
-  () => `skill-update-findings-${props.skillId}-${pending.value?.version ?? 0}`,
+  pendingFindingsKey,
   async () => {
     return await rescanVersion(
       pending.value?.version,
@@ -513,10 +529,14 @@ const { data: pendingFindings } = useLazyAsyncData(
   { watch: [pending] },
 )
 
-const { data: currentFindings } = useLazyAsyncData(
-  () => `skill-update-current-findings-${props.skillId}-${
+const currentFindingsKey = computed<string>(() => {
+  return `skill-update-current-findings-${props.skillId}-${
     skill.value?.currentVersionInfo?.version ?? 0
-  }`,
+  }`
+})
+
+const { data: currentFindings } = useLazyAsyncData(
+  currentFindingsKey,
   async () => {
     return await rescanVersion(
       skill.value?.currentVersionInfo?.version,

@@ -6544,6 +6544,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/small-button-hitslop.spec.ts'],
     },
     {
+      pattern: /^app\/.+\.(vue|ts)$/,
+      tests: ['tests/unit/scripts/async-data-keys.spec.ts'],
+    },
+    {
       pattern: /^app\/components\/ChatInput\/Files\/DropZone\.client\.vue$/,
       tests: [
         'tests/unit/components/ChatInput/Files/DropZone.client.spec.ts',
