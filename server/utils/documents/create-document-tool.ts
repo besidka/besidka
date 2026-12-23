@@ -116,6 +116,8 @@ export const FORMAT_RULES: Record<DocumentFormat, string> = {
     + '(each a runs array) per slide, 60 slides, optional notes.',
   xlsx: 'xlsx needs sheets {name, columns:[{header, type}], rows}. Column '
     + 'types: string, number, integer, currency, percent, date, boolean. A '
+    + 'number shows as entered (8, 0.5), currency always with two '
+    + 'decimals (8.00), integer rounded to a whole number. A '
     + 'cell is a string, number, boolean, null, {"date":"2026-11-08"} or '
     + '{"formula":"SUM(B2:B9)"}: A1 references (row 1 is the header), also '
     + 'to another sheet of the same workbook (Rates!B2, \'My sheet\'!A1:B9), '

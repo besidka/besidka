@@ -242,6 +242,42 @@ describe('Google send candidates and Blocked tools', () => {
       expect(google.permissionModes?.size).toBe(0)
     })
 
+  it('names a connection that needs a reconnect, and only that one',
+    async () => {
+      expect(await candidates()).not.toHaveProperty('expiredClients')
+
+      mocks.connections.byo = {
+        status: 'needs_reauth',
+        grantedScopes: ALL_BYO_SCOPES,
+        googleEmail: null,
+      }
+
+      const google = await candidates()
+
+      expect(google.expiredClients).toEqual(['byo'])
+      expect(Object.keys(google.tools)).toContain('google__drive_save_file')
+      expect(Object.keys(google.tools))
+        .not.toContain('google__drive_create_file')
+
+      mocks.connections.byo = null
+      expect(await candidates()).not.toHaveProperty('expiredClients')
+    })
+
+  it('names no expired connection for services switched off in the chat',
+    async () => {
+      mocks.connections.byo = {
+        status: 'needs_reauth',
+        grantedScopes: ALL_BYO_SCOPES,
+        googleEmail: null,
+      }
+
+      expect((await candidates({ servicesOff: ['drive'] })).expiredClients)
+        .toEqual(['byo'])
+      expect(await candidates({
+        servicesOff: ['drive', 'gmail', 'calendar'],
+      })).not.toHaveProperty('expiredClients')
+    })
+
   it('does not offer a Blocked Gmail search and keeps the other Gmail tools',
     async () => {
       await block(['google__gmail_search'])

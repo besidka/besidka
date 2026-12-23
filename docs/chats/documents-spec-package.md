@@ -218,7 +218,9 @@ them there and compares the bytes with a Node render.
   by the spec but not written, so viewers that do not recalculate show empty
   formula cells.
 - Currency columns use `#,##0.00` without a symbol: the spec has no currency
-  code.
+  code. `number` columns have no format (General) since BES-650, so 8 shows as
+  8 and 0.5 as 0.5, the same as in the preview; before that they used
+  `#,##0.00` and a whole hour opened as 8.00 in Google Sheets.
 - `validate()` is synchronous; it uses its own PDF scanner instead of loading
   `pdf-lib`.
 - The reference specs were converted from the D-1 shape (`version: 0`) to spec

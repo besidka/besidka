@@ -2195,6 +2195,7 @@ describe('Google Drive tools', () => {
       expect(description).toContain('besidka__list_files (newest first)')
       expect(description).toContain('"Files made in this reply" line')
       expect(description).toContain('goes only in nextTo, never in fileId')
+      expect(description).toContain('save only the final version')
       expect(description.length).toBeLessThanOrEqual(1300)
     })
 

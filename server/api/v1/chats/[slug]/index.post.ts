@@ -357,6 +357,7 @@ import {
   collectMessageDocumentIds,
   linkDocumentsToMessage,
 } from '~~/server/utils/documents/link-message'
+import { loadResumedDocumentReads } from '~~/server/utils/documents/resumed-reads'
 import {
   attachKeptViewedImages,
   loadKeptViewedImages,
@@ -459,6 +460,7 @@ import type {
   AnthropicThinkingOption,
 } from '~~/server/utils/providers/anthropic'
 import { CONNECTORS_NOTICE_PART_TYPE } from '#shared/utils/connectors-parts'
+import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import { createGoogleToolsWithheldPart } from '#shared/utils/google-tools-withheld'
 import type {
   GoogleToolsWithheldReason,
@@ -2926,6 +2928,7 @@ export default defineEventHandler(async (event) => {
 
   const connectorNotices: string[] = []
   let googleToolsWithheldReason: GoogleToolsWithheldReason | null = null
+  let expiredGoogleClients: readonly GoogleClientMode[] = []
   const hashConnectorArgs = createConnectorArgsHasher(
     useRuntimeConfig().encryptionKey,
   )
@@ -3224,6 +3227,9 @@ export default defineEventHandler(async (event) => {
     })
 
     googleToolsWithheldReason = googleSend.withheldReason
+    expiredGoogleClients = toolCallingAllowed
+      ? googleSendPlan.candidates.expiredClients ?? []
+      : []
 
     parsedTools = {
       ...parsedTools,
@@ -3333,6 +3339,17 @@ export default defineEventHandler(async (event) => {
         googlePermissionModes: googleSend.permissionModes,
       })
 
+      const resumedDocumentReads = documentToolsRegistered
+        ? await loadResumedDocumentReads({
+          db,
+          userId,
+          chatId: chat.id,
+          parts: resume.assistant.parts,
+          isGoogleDerived: isGoogleDerivedSend,
+          logger: aiLogger,
+        })
+        : new Map<string, StashedResult>()
+
       const resumedMessages = buildResumedAssistantMessages({
         messageId: resume.owner.messagePublicId,
         parts: resume.assistant.parts,
@@ -3340,9 +3357,10 @@ export default defineEventHandler(async (event) => {
         ...(keptConnectorImages
           ? { shownAgain: keptConnectorImageLineIndexes(keptConnectorImages) }
           : {}),
-        ...(resume.stashedResults
-          ? { stashedResults: resume.stashedResults }
-          : {}),
+        stashedResults: new Map([
+          ...resume.stashedResults ?? [],
+          ...resumedDocumentReads,
+        ]),
       })
       const resumeHistory = buildKnowledgeAwareMessagesForModel({
         messagesForAI,
@@ -4061,6 +4079,7 @@ export default defineEventHandler(async (event) => {
               skillsInstructionBlock,
               connectorsInstructionBlock,
               googleToolsWithheldReason,
+              expiredGoogleClients,
               toolIndexBlock: toolIndex?.instructions ?? null,
               autoWebSearchNeedsSearch: autoWebSearch.forceSearch
                 && !isResume,
@@ -4457,6 +4476,7 @@ export default defineEventHandler(async (event) => {
               skillsInstructionBlock: skillsSend.activeSkillsBlock,
               connectorsInstructionBlock,
               googleToolsWithheldReason,
+              expiredGoogleClients,
               currentDateInstruction,
             }),
             reasoning: capContinuationReasoningEffort(reasoningEffort),
@@ -5306,7 +5326,10 @@ async function prepareBesidkaChatTools(input: {
 
   return {
     ...run,
-    instructions: adapter.BESIDKA_TOOLS_INSTRUCTIONS,
+    instructions: adapter.buildBesidkaToolsInstructions({
+      modes,
+      holdsGoogleData: input.holdsGoogleData(),
+    }),
   }
 }
 

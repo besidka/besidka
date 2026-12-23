@@ -1,6 +1,7 @@
 import type { ToolSet } from 'ai'
 import { GOOGLE_GMAIL_TOOL_NAMES } from '#shared/utils/google-gmail-tools'
 import { GOOGLE_SCOPES, hasScopes } from '#shared/utils/google-scopes'
+import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
   GOOGLE_TOOL_CATALOG,
   findGoogleCatalogTool,
@@ -55,11 +56,15 @@ import type { SendToolEntry } from '~~/server/utils/tool-approval/send'
  * it was built for. The modes are read for that same client, so a stored
  * "allow" of a picked-file Drive tool that runs on Besidka's client is
  * "ask" here, in the continuation and in the policy alike.
+ * `expiredClients` names the connections that need a reconnect
+ * (`needs_reauth`), so the send can tell the model why their tools are
+ * missing.
  */
 export interface GoogleSendTools {
   tools: ToolSet
   entries: ReadonlyMap<string, SendToolEntry>
   permissionModes?: ReadonlyMap<string, GoogleToolPermissionMode>
+  expiredClients?: readonly GoogleClientMode[]
 }
 
 export function noGoogleSendTools(): GoogleSendTools {
@@ -450,8 +455,10 @@ export async function buildGoogleSendToolCandidates(input: {
     }
   }
 
+  const isDriveExpired = reasons.drive === 'needs_reauth'
+  const isByoExpired = reasons.byo === 'needs_reauth'
   const servicesOff = input.servicesOff
-    ?? (combined.entries.size > 0
+    ?? (combined.entries.size > 0 || isDriveExpired || isByoExpired
       ? (await readChatSettings()).servicesOff
       : [])
 
@@ -481,5 +488,24 @@ export async function buildGoogleSendToolCandidates(input: {
     servicesOff,
   )
 
-  return { ...combined, tools: callLog.wrap(combined.tools) }
+  const byoServices: GoogleService[] = [
+    'drive',
+    ...(input.gmailActive ? ['gmail' as const] : []),
+    ...(input.calendarActive ? ['calendar' as const] : []),
+  ]
+  const isAnyByoServiceOn = byoServices.some((service) => {
+    return !servicesOff.includes(service)
+  })
+  const expiredClients: GoogleClientMode[] = [
+    ...(isDriveExpired && !servicesOff.includes('drive')
+      ? ['besidka' as const]
+      : []),
+    ...(isByoExpired && isAnyByoServiceOn ? ['byo' as const] : []),
+  ]
+
+  return {
+    ...combined,
+    tools: callLog.wrap(combined.tools),
+    ...(expiredClients.length ? { expiredClients } : {}),
+  }
 }

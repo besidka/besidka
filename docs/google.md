@@ -2478,7 +2478,14 @@ It then reads one `google_connections` row (Besidka's client) and offers the
 three tools only when its status is `active` and the granted scopes hold
 `drive.file`. No candidate (and so no tool, and no gateway safeguards) for no
 connection, `needs_reauth`, `revoked`, a missing `drive.file`, or a
-bring-your-own connection. On a direct provider nothing about the gateway
+bring-your-own connection. When a connection is `needs_reauth`, the
+candidates carry it in `expiredClients` and the system prompt gets one fixed
+sentence (`buildGoogleReconnectInstruction` in
+`shared/utils/google-tools-withheld.ts`, BES-650): which tools are missing,
+that the connection has expired, and where to reconnect it. Before that the
+model did not know, and made a local file in place of the Google one. The
+sentence holds no account data and gives way to the refused-model sentence.
+On a direct provider nothing about the gateway
 changes. After that `getGoogleSendTools` offers nothing when the send would
 register no other function tool (`toolCallingAllowed`, the route's predicate
 for memory, Besidka and connector tools: a model without tool calling, a

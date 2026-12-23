@@ -24,7 +24,7 @@ import type { ResolvedRowStyle } from './xlsx-styles.ts'
 
 const COLUMN_FORMATS: Record<string, string | undefined> = {
   string: undefined,
-  number: '#,##0.00',
+  number: undefined,
   integer: '0',
   currency: '#,##0.00',
   percent: '0.0%',

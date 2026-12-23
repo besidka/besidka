@@ -239,6 +239,24 @@ never saw the spec again).
   title and revision, never the spec; a failed one a fixed error text
   (`rewriteDocumentToolParts`). The `data-document` part of a new version
   carries `rootDocumentId` and `revision`.
+- **After an approval or a round (BES-650):** a continuation rebuilds the
+  reply from the stored parts, so the model used to see an empty
+  `read_document` result, could not tell what was in the document and made it
+  again. `loadResumedDocumentReads` (`server/utils/documents/resumed-reads.ts`)
+  now reads the spec from R2 for the exact version each call returned and
+  puts it back for the model only (`stashedResults` of
+  `buildResumedAssistantMessages`); nothing is added to D1 or KV. The tool's
+  own rules hold: the chat scope, Google content only in a send that holds
+  Google data, and `DOCUMENT_READ_MAX_SPEC_BYTES`. At most
+  `RESUMED_DOCUMENT_READS_MAX` (4) documents are read, the newest first; any
+  other call gets a note that tells the model to read again. Several calls
+  for one version get the spec once, in the newest call, and a read whose
+  document got a newer version later in the same reply names that version.
+  Because the text is back in the prompt, a new round also gets back what the
+  live read recorded: the `knowledge` taint and the Besidka read source
+  (`createToolRoundApprovalState`, for every finished lookup of the user's
+  own data), so a memory write or a web search asks there too. An approval
+  answer gets its state from KV.
 - **Context line:** lists the newest version of each document only, with its
   version number, and tells the model to read then version on an edit.
 - **UI:** a card shows a `vN` badge once a document has more than one

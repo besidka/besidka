@@ -430,7 +430,11 @@ Skills (BES-520, 2026-12-11): `list_skills` and `get_skill` are read tier;
 `import_skill` (GitHub link) and `delete_skills` are ask-every-time.
 Everything they add or change is saved switched off with `needs-review`, so a
 chat can never switch a skill on; `set_project_skills` stays excluded. The four
-write tools are in `GOOGLE_SPREADING_BESIDKA_TOOLS`. Details in
+write tools are in `GOOGLE_SPREADING_BESIDKA_TOOLS`. In a chat that holds
+Google data the tools line of the system prompt names the tools that list
+switched off, except the ones the user blocked
+(`buildBesidkaToolsInstructions`, BES-650), so the model says why a skill
+cannot be changed there instead of saying that no such tool exists. Details in
 `docs/skills.md`, section 11, "Commands, imports and chats".
 
 The route adds a short system block that explains the `besidka__` tools and
