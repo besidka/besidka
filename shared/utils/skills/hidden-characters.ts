@@ -29,8 +29,14 @@ const HIDDEN_CHARACTER_TEST_PATTERN = createHiddenCharacterPattern('u')
  */
 export const TAG_CHARACTER_RUN_PATTERN = /[\u{E0000}-\u{E007F}]+/gu
 
-const FLAG_TAG_SEQUENCE_PATTERN
-  = /^[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,10}\u{E007F}$/u
+const CANCEL_TAG = '\u{E007F}'
+
+/**
+ * The subdivision flags Unicode recommends for interchange: England, Scotland
+ * and Wales. Nothing else is drawn as a flag, so any other sequence would be a
+ * plain black flag that carries text the reader does not see.
+ */
+const FLAG_TAG_CODES = ['gbeng', 'gbsct', 'gbwls']
 
 const UNSAFE_TEXT_CHARACTERS
   = /(?![\t\n\r])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u{E0000}-\u{E007F}]/gu
@@ -72,17 +78,30 @@ export function decodeTagCharacters(text: string): string {
   return decoded
 }
 
+function encodeTagCharacters(text: string): string {
+  return [...text].map((character) => {
+    return String.fromCodePoint(TAG_BLOCK_START + character.charCodeAt(0))
+  }).join('')
+}
+
+const FLAG_TAG_RUNS = new Set(
+  FLAG_TAG_CODES.map((code) => {
+    return `${encodeTagCharacters(code)}${CANCEL_TAG}`
+  }),
+)
+
 /**
- * Whether a run of tag characters is the tail of an emoji tag sequence such
- * as the England flag: a black flag directly before it, then tag letters or
- * digits, then the cancel tag. `precedingText` is the text before the run.
+ * Whether a run of tag characters is the tail of one of the three emoji tag
+ * sequences that exist, such as the England flag: a black flag directly before
+ * it, then the code of the flag, then the cancel tag. `precedingText` is the
+ * text before the run.
  */
 export function isEmojiTagSequence(
   precedingText: string,
   run: string,
 ): boolean {
   return precedingText.endsWith(BLACK_FLAG)
-    && FLAG_TAG_SEQUENCE_PATTERN.test(run)
+    && FLAG_TAG_RUNS.has(run)
 }
 
 export function formatHiddenCharacter(character: string): string {

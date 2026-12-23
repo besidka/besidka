@@ -498,8 +498,9 @@ What is highlighted, and at which severity:
   not reused: they are tuned for chat transcripts, use `\s*`, and would fire
   on documentation examples.
 - **Characters.** Tag-block characters outside an emoji tag sequence are high
-  with "hidden text: «...»" (`tag-characters`; the England flag is exempt, and
-  `showHiddenCharacters` shows the decoded text instead of a row of code
+  with "hidden text: «...»" (`tag-characters`; only the flags of England,
+  Scotland and Wales are exempt, any other sequence after a black flag is
+  hidden text, and `showHiddenCharacters` shows the decoded text instead of a row of code
   points). A word that mixes Latin with Cyrillic or Greek letters is medium
   (`mixed-script`); the execution, injection, role, concealment and secret
   rules run a second time on a confusable skeleton (NFKC, then a UTS #39
