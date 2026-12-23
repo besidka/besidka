@@ -26,14 +26,12 @@ import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
   editGoogleDoc,
-  readPickedDocsTarget,
   replaceGoogleDocContent,
 } from '~~/server/utils/google/docs-edit'
-import type {
-  GoogleDocsFailure,
-  GoogleDocsTarget,
-} from '~~/server/utils/google/docs-edit'
+import type { GoogleDocsFailure } from '~~/server/utils/google/docs-edit'
 import type { GoogleDocsEditFailureCode } from '~~/server/utils/google/docs-edit-messages'
+import { readPickedEditTarget } from '~~/server/utils/google/edit-target'
+import type { GoogleEditTarget } from '~~/server/utils/google/edit-target'
 import type { GoogleToolClients } from '~~/server/utils/google/tool-client'
 import type { GoogleSendGuard } from '~~/server/utils/google/send-guard'
 import {
@@ -71,7 +69,7 @@ const EDIT_DESCRIPTION = 'Change ONE Google Doc the user picked from Google '
   + 'paragraph, line breaks make several) or delete (find: removes that '
   + 'text; quoting a whole paragraph removes the paragraph). A quoted text '
   + 'must appear exactly once unless all is true. The user is asked before '
-  + 'every call. When the changes cannot be expressed this way (a new '
+  + 'the call unless they always allow it. When the changes cannot be expressed this way (a new '
   + 'structure, most of the document rewritten), use '
   + `${GOOGLE_DOCS_REPLACE_TOOL_NAME} instead, and only after telling the `
   + 'user what a full replace loses. For any file that is not such a '
@@ -164,6 +162,7 @@ const FAILURE_STATUS: Readonly<Record<GoogleDocsEditFailureCode, number>> = {
   not_own_unshared: 403,
   no_edit_access: 403,
   api_disabled: 403,
+  api_disabled_own: 403,
   google_refused: 403,
   not_connected: 409,
   reauthorize: 409,
@@ -264,7 +263,7 @@ function failureAttributes(
   }
 }
 
-function referenceOf(target: GoogleDocsTarget): GoogleToolReference {
+function referenceOf(target: GoogleEditTarget): GoogleToolReference {
   return {
     id: target.driveFileId,
     kind: GOOGLE_DRIVE_FILE_REFERENCE_KIND,
@@ -288,12 +287,13 @@ function countChanges(value: unknown): number {
 /**
  * The two in-place Google Docs tools of a send (BES-538, part 1): targeted
  * suggestions (`google__docs_edit`) and the full-replace fallback
- * (`google__docs_replace`). Both are writes on Besidka's client with the
- * `drive.file` grant of a picked file, so they ask every time: neither is
- * in the own-client scope list, which keeps Always allow off. The Drive id
- * comes from the user's picked `files` row, and a live Drive check before
- * every write refuses a Doc that is not the user's own, unshared and
- * outside a shared drive. Neither answer carries document text.
+ * (`google__docs_replace`). Both are writes. On Besidka's client they use
+ * the `drive.file` grant of a picked file and ask every time. When the
+ * user's own client holds Change files access they run there, and only then
+ * can the user set them to Always allow (BES-651). The Drive id comes from
+ * the user's picked `files` row, and a live Drive check before every write
+ * refuses a Doc that is not the user's own, unshared and outside a shared
+ * drive. Neither answer carries document text.
  */
 export async function buildGoogleDocsTools(
   input: GoogleDocsToolsInput,
@@ -419,7 +419,7 @@ export async function buildGoogleDocsTools(
   const describeTarget = async (callInput: unknown) => {
     const fileId = asFileId(callInput)
 
-    return fileId ? await readPickedDocsTarget(db, userId, fileId) : null
+    return fileId ? await readPickedEditTarget(db, userId, fileId) : null
   }
 
   const editEntry = {

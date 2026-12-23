@@ -88,7 +88,8 @@ describe('google-byo-guide', () => {
     const covered = GOOGLE_BYO_GUIDE_APIS
       .flatMap(api => [...api.capabilities])
 
-    expect(covered.sort()).toEqual([...GOOGLE_BYO_CAPABILITIES].sort())
+    expect([...new Set(covered)].sort())
+      .toEqual([...GOOGLE_BYO_CAPABILITIES].sort())
   })
 
   it('links only to Google Cloud console pages over https', () => {

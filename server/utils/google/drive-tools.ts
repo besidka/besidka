@@ -44,6 +44,7 @@ import type { DriveSaveTarget } from '~~/server/utils/google/drive-save'
 import { catalogGoogleToolClients } from '~~/server/utils/google/tool-client'
 import type { GoogleToolClients } from '~~/server/utils/google/tool-client'
 import { buildGoogleDocsTools } from '~~/server/utils/google/docs-tools'
+import { buildGoogleSheetsEditTools } from '~~/server/utils/google/sheets-edit-tools'
 import { createGoogleSendGuard } from '~~/server/utils/google/send-guard'
 import type { GoogleSendGuard } from '~~/server/utils/google/send-guard'
 import { markGoogleToolFailure } from '~~/server/utils/google/tool-call-log'
@@ -835,8 +836,12 @@ export async function buildGoogleDriveTools(
     },
   )
 
+  const editInput = { db, kv, userId, guard, clients, logger }
   const docs = input.docsEditActive
-    ? await buildGoogleDocsTools({ db, kv, userId, guard, clients, logger })
+    ? await buildGoogleDocsTools(editInput)
+    : null
+  const sheets = input.docsEditActive
+    ? await buildGoogleSheetsEditTools(editInput)
     : null
 
   return {
@@ -845,12 +850,14 @@ export async function buildGoogleDriveTools(
       [GOOGLE_DRIVE_READ_TOOL_NAME]: readTool,
       [GOOGLE_DRIVE_SAVE_TOOL_NAME]: saveTool,
       ...docs?.tools,
+      ...sheets?.tools,
     },
     entries: new Map([
       [GOOGLE_DRIVE_LIST_TOOL_NAME, listEntry],
       [GOOGLE_DRIVE_READ_TOOL_NAME, readFileEntry],
       [GOOGLE_DRIVE_SAVE_TOOL_NAME, saveEntry],
       ...(docs?.entries ?? []),
+      ...(sheets?.entries ?? []),
     ]),
   }
 }

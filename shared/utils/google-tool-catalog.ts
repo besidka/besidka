@@ -20,6 +20,7 @@ import {
   GOOGLE_DOCS_EDIT_TOOL_NAME,
   GOOGLE_DOCS_REPLACE_TOOL_NAME,
 } from '#shared/utils/google-docs-edit'
+import { GOOGLE_SHEETS_EDIT_TOOL_NAME } from '#shared/utils/google-sheets-edit'
 import {
   GOOGLE_GMAIL_CREATE_DRAFT_TOOL_NAME,
   GOOGLE_GMAIL_READ_THREAD_TOOL_NAME,
@@ -106,6 +107,7 @@ export const GOOGLE_TOOL_CATALOG: readonly GoogleToolCatalogEntry[] = [
     client: 'besidka',
     neededCapability: 'drive-picked',
     flag: 'google.docs-edit',
+    ownClientScopes: OWN_CLIENT_DRIVE_WRITE_SCOPES,
   },
   {
     name: GOOGLE_DOCS_REPLACE_TOOL_NAME,
@@ -115,6 +117,17 @@ export const GOOGLE_TOOL_CATALOG: readonly GoogleToolCatalogEntry[] = [
     client: 'besidka',
     neededCapability: 'drive-picked',
     flag: 'google.docs-edit',
+    ownClientScopes: OWN_CLIENT_DRIVE_WRITE_SCOPES,
+  },
+  {
+    name: GOOGLE_SHEETS_EDIT_TOOL_NAME,
+    service: 'drive',
+    kind: 'write',
+    title: 'Change cells in a Google Sheet you own',
+    client: 'besidka',
+    neededCapability: 'drive-picked',
+    flag: 'google.docs-edit',
+    ownClientScopes: OWN_CLIENT_DRIVE_WRITE_SCOPES,
   },
   {
     name: GOOGLE_DRIVE_SEARCH_TOOL_NAME,
@@ -413,6 +426,18 @@ const GOOGLE_ALWAYS_ALLOW_TOOL_WRITE_WARNINGS: Readonly<
     + 'files to your Google Drive without asking. Each save creates a new '
     + 'file, and a file made from other content can carry that text into '
     + 'your Drive.',
+  [GOOGLE_DOCS_EDIT_TOOL_NAME]: 'Always allow lets the model add '
+    + 'suggestions to a Google Doc you picked without asking. You still '
+    + 'accept or reject each one in Google Docs.',
+  [GOOGLE_DOCS_REPLACE_TOOL_NAME]: 'Always allow lets the model replace '
+    + 'the whole content of a Google Doc you picked without asking. '
+    + 'Comments, suggestions and some formatting are lost, and the old '
+    + 'content stays only in the version history.',
+  [GOOGLE_SHEETS_EDIT_TOOL_NAME]: 'Always allow lets the model change '
+    + 'cells, formulas and number formats in a Google Sheet you picked '
+    + 'without asking. The old values stay only in the version history. '
+    + 'Besidka changes only Docs and Sheets that you own and have not '
+    + 'shared.',
 }
 
 const GOOGLE_ALWAYS_ALLOW_WRITE_WARNINGS: Readonly<

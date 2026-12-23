@@ -249,9 +249,10 @@ const featureList = [
   }),
   internalFeature({
     key: 'google.docs-edit',
-    title: 'Edit Google Docs in place',
+    title: 'Edit Google Docs and Sheets in place',
     description: 'Suggest changes in, or replace the content of, a Google '
-      + 'Doc you picked and own, that is not shared with anyone.',
+      + 'Doc, or change cells in a Google Sheet, that you picked and own and '
+      + 'that is not shared with anyone.',
     parent: 'google.drive',
     available: true,
   }),

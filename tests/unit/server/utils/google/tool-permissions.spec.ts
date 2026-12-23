@@ -42,9 +42,12 @@ const {
 } = await import('~~/server/utils/besidka-tools/permissions')
 
 const PICKED_DRIVE_TOOLS = [
+  'google__docs_edit',
+  'google__docs_replace',
   'google__drive_list_picked',
   'google__drive_read_file',
   'google__drive_save_file',
+  'google__sheets_edit',
 ]
 
 const ownClientRunsPickedDrive = {
@@ -163,11 +166,11 @@ describe('Google tool permissions', () => {
     )
 
     expect(PICKED_DRIVE_TOOLS.map(name => onOwnClient.get(name)))
-      .toEqual(['allow', 'allow', 'allow'])
+      .toEqual(PICKED_DRIVE_TOOLS.map(() => 'allow'))
     expect(PICKED_DRIVE_TOOLS.map(name => onBesidka.get(name)))
-      .toEqual(['ask', 'ask', 'ask'])
+      .toEqual(PICKED_DRIVE_TOOLS.map(() => 'ask'))
     expect(await testDb.db.select().from(schema.besidkaToolPermissions))
-      .toHaveLength(3)
+      .toHaveLength(PICKED_DRIVE_TOOLS.length)
   })
 
   it('says whether a picked-file tool has a stored "allow"', async () => {
@@ -339,11 +342,8 @@ describe('Google tool permissions', () => {
         ownClientRunsPickedDrive,
       )
 
-      expect(allowed.applied).toHaveLength(tools.length - 2)
-      expect(allowed.unchanged.map(tool => tool.name).sort()).toEqual([
-        'google__docs_edit',
-        'google__docs_replace',
-      ])
+      expect(allowed.applied).toHaveLength(tools.length)
+      expect(allowed.unchanged).toHaveLength(0)
     })
 
     it('splits a request into the tools that take "allow" and the rest', () => {
@@ -358,6 +358,7 @@ describe('Google tool permissions', () => {
         'google__drive_list_picked',
         'google__drive_read_file',
         'google__drive_save_file',
+        'google__sheets_edit',
       ])
       expect(blocked.applied).toHaveLength(tools.length)
       expect(blocked.unchanged).toHaveLength(0)
@@ -527,7 +528,7 @@ describe('Google tool permissions', () => {
         const rows = await testDb.db.select()
           .from(schema.besidkaToolPermissions)
 
-        expect(cleared).toBe(3)
+        expect(cleared).toBe(PICKED_DRIVE_TOOLS.length)
         expect(rows.filter(row => row.userId === userId)
           .map(row => row.toolName)
           .sort()).toEqual([
@@ -535,7 +536,7 @@ describe('Google tool permissions', () => {
           'google__drive_search',
         ].sort())
         expect(rows.filter(row => row.userId === otherUserId))
-          .toHaveLength(3)
+          .toHaveLength(PICKED_DRIVE_TOOLS.length)
         expect(logger.set).not.toHaveBeenCalled()
       })
 
@@ -582,7 +583,7 @@ describe('Google tool permissions', () => {
   })
 
   describe('clearGoogleAlwaysAllow on the picked-file tools', () => {
-    it('deletes the allow rows of the three tools with every other one',
+    it('deletes the allow rows of the picked-file tools with every other one',
       async () => {
         for (const toolName of PICKED_DRIVE_TOOLS) {
           await insertRow(toolName, 'allow')
@@ -594,7 +595,7 @@ describe('Google tool permissions', () => {
           userId,
           { set: vi.fn() },
           testDb.db,
-        )).toBe(4)
+        )).toBe(PICKED_DRIVE_TOOLS.length + 1)
       })
   })
 

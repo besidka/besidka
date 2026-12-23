@@ -803,7 +803,9 @@ the card does not appear and every bring-your-own route answers 404.
    changed afterwards. For a client that a few people you know also use,
    create an External project instead (step 2). In either case create a new
    project (or pick one you own). Under APIs and services, Library, enable the APIs for what
-   you will tick: Google Drive API, Gmail API, Google Calendar API. The
+   you will tick: Google Drive API, Gmail API, Google Calendar API, and for
+   edits in place (sections 23 and 24) the Google Docs API and the Google
+   Sheets API. The
    OpenID and email scopes need no API.
 2. **Consent screen** (Google Auth Platform, Branding and Audience). User
    type External (a personal Google account cannot pick Internal). App name
@@ -6802,8 +6804,8 @@ unchanged.
   shown with the `connectors` flag. A user who cannot manage an own client
   sees none of it. Step 7 and the 7-day note name the card's Connect button in
   the full card and the Connectors page in the reduced one.
-- **What it says.** Seven steps: a project, the Gmail, Google Calendar and
-  Google Drive APIs, the consent screen (External, then an explicit choice
+- **What it says.** Seven steps: a project, the Gmail, Google Calendar,
+  Google Drive, Google Docs and Google Sheets APIs, the consent screen (External, then an explicit choice
   between publishing the app and staying in Testing), the
   scopes, a "Web application" client with the redirect address the card shows
   (only the path `/api/v1/google/byo/callback` is written in the guide, never a
@@ -7098,7 +7100,8 @@ when a paused reply resumes.
 
 Two tools change the original of a Google Doc the user picked, on
 Besidka's client and its `drive.file` grant, so no new scope and no new
-verification. Both sit behind the internal flag `google.docs-edit` (admins
+verification, or on the user's own client when that runs the picked-file
+tools with Change files access (BES-651, section 24). Both sit behind the internal flag `google.docs-edit` (admins
 only, a child of `google.drive`) until the Privacy Policy text and its
 banner notice are live.
 
@@ -7167,10 +7170,10 @@ headings and tables and after a list before a paragraph (outside fenced
 code), because Drive's converter otherwise merges a following paragraph or
 table into the last list item (lazy continuation).
 
-Both are writes (`isGoogleWriteToolName`) that ask every time: they are on
-Besidka's client and have no `ownClientScopes`, so
-`isGoogleToolAlwaysAllowable` is false on either client and Always allow is
-never offered (pre-check row 14). Neither returns document text
+Both are writes (`isGoogleWriteToolName`). On Besidka's client they ask
+every time (pre-check row 14). Since BES-651 they have `ownClientScopes`, so
+on the user's own client the user can set them to Always allow (section
+24). Neither returns document text
 (`returnsGoogleContent: false`). The approval card
 (`app/components/Chat/Reasoning/DocsChange.vue`) shows each change as old
 and new text, or the full new content with the loss list.
@@ -7193,3 +7196,66 @@ planned; `files.update` conversion of Markdown into a native Doc; whether a
 suggestion made through the API notifies anyone; and `SUGGEST` with
 comment-only access (part 2). Part 2 adds
 suggestions in shared docs.
+
+## 24. Editing a picked Google Sheet in place (BES-651)
+
+`google__sheets_edit` changes cells and number formats in the original of a
+Google Sheet the user picked. It uses the flag `google.docs-edit` ("Edit
+Google Docs and Sheets in place"), the live Drive check and the token code of
+section 23 (`server/utils/google/edit-target.ts`, shared by both), and the
+Google Sheets API.
+
+**Why.** On 2026-12-23 a user asked for a fix in a spreadsheet, and the only
+tools were "make a file" and "save a new copy", so the chat ended with five
+copies and no fix (BES-650).
+
+**What the model sends.** At most 100 changes, 48 KiB in all:
+
+- `set_cell`: `tab`, `cell` (A1), `before` and `after`. `before` is what the
+  cell holds now. It is shown on the card, and the server compares it with
+  the live cell.
+- `set_format`: `tab`, `range` (`D2:D70`, `D2:D`, `D:D`) and `format`, a
+  number format pattern, or `General` to remove the format.
+
+It cannot add rows, columns or tabs, and cannot change other styles.
+
+**How a call runs** (`server/utils/google/sheets-edit.ts`): the Drive check,
+the tab names and sizes, the live value of each cell to change
+(`spreadsheets.getByDataFilter`, so a tab name never goes into a range
+string), the comparison, then one `batchUpdate`, which Google applies as a
+whole or not at all. One change that does not fit stops the call, and the
+refusal names its number.
+
+- A typed value matches as it was typed or as it is shown. A formula matches
+  only its own text, so a card that replaces a formula always shows it. A
+  cell that another formula fills is refused. A cell that the answer left out
+  is unknown, never empty.
+- The Sheets API has no revision guard like the one of Docs. A change someone
+  makes between the read and the write is not detected; the window is well
+  under a second, the Sheet is not shared, and the version history keeps both.
+
+**Formulas.** A sheet runs a formula on its own, so a written `IMPORTXML`,
+`IMPORTDATA` or `IMAGE` could send cell values to any address. `after` may
+call only the functions of an allowlist (`isAllowedSheetsFormula` in
+`shared/utils/google-sheets-edit.ts`). Quoted texts and tab names are removed
+in one pass from the left, so a quote inside the other kind of quote cannot
+hide a call. `HYPERLINK`, `INDIRECT`, `LAMBDA`, named functions and scripts
+are refused. Only a text that starts with `=` becomes a formula: values are
+sent as typed values, never as `USER_ENTERED` text.
+
+**Always allow (decided by the owner on 2026-12-23).** The three edit tools
+(`google__docs_edit`, `google__docs_replace`, `google__sheets_edit`) take
+Always allow only while the user's own client runs them, which needs Change
+files access there. On Besidka's client, which goes through Google's app
+review, they ask every time. The limits of section 17 hold (10 writes a
+message, 30 an hour, the mark in the chat, cleared when the connection ends).
+An always-allowed call still runs every check above.
+
+**API off.** `SERVICE_DISABLED` is `api_disabled` on Besidka's client and
+`api_disabled_own` on the user's own one, and only the second tells the user
+to turn the API on, with the link. The setup guide lists both APIs.
+
+**What is stored.** The approved input stays in `messages.parts`, as in
+section 23. The result holds the Drive id, the cleaned name, the link and two
+counts. The wide event gets
+`attributes.googleSheetsEdit.{changes, outcome, step, httpStatus, reason}`.
