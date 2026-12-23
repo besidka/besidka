@@ -108,7 +108,9 @@ describe('MCP skills domain', () => {
   let userId: number
   let otherUserId: number
 
-  function context(overrides: { userId?: number } = {}) {
+  function context(
+    overrides: { userId?: number, acceptsUpdate?: boolean } = {},
+  ) {
     return {
       db: testDb.db,
       kv: kv as never,
@@ -117,6 +119,7 @@ describe('MCP skills domain', () => {
       clientId: CLIENT_ID,
       logger: mocks.logger,
       siteUrl: SITE_URL,
+      acceptsUpdate: overrides.acceptsUpdate,
     }
   }
 
@@ -805,7 +808,7 @@ describe('MCP skills domain', () => {
           .toEqual(['SKILL.md', 'c.md', 'references/notes.md'])
       })
 
-    it('stages a pending version and switches the skill off', async () => {
+    it('stages a pending version and leaves the skill on the version it had', async () => {
       const { skillId } = await seedOwned()
       const result = await updateMcpSkill(context(), {
         id: skillId,
@@ -821,8 +824,10 @@ describe('MCP skills domain', () => {
 
       expect(result).toMatchObject({
         unchanged: false,
-        enabled: false,
-        status: 'needs-review',
+        accepted: false,
+        enabled: true,
+        status: 'ready',
+        version: 1,
         baseVersion: 1,
         pendingVersion: 2,
         diffSummary: {
@@ -832,10 +837,14 @@ describe('MCP skills domain', () => {
         },
       })
       expect(result).toHaveProperty('sha256', pending.sha256)
-      expect(result).toHaveProperty('reviewUrl')
+      expect(result).toHaveProperty(
+        'reviewUrl',
+        `${SITE_URL}/chats/skills?skill=${skillId}&review=1`,
+      )
+      expect(result.message).toContain('keeps using version 1')
       expect(row).toMatchObject({
-        enabled: false,
-        status: 'needs-review',
+        enabled: true,
+        status: 'ready',
         currentVersion: 1,
         pendingVersion: 2,
       })
@@ -845,6 +854,118 @@ describe('MCP skills domain', () => {
         sourceKind: 'mcp',
       })
       expect(pending.licenseClass).not.toBe('authored')
+    })
+
+    describe('with the user\'s approval of the whole text', () => {
+      const changes = [
+        { op: 'put' as const, path: 'notes.md', content: 'Second\n' },
+      ]
+
+      it('accepts the update at once and keeps the skill on', async () => {
+        const { skillId } = await seedOwned()
+        const result = await updateMcpSkill(context({ acceptsUpdate: true }), {
+          id: skillId,
+          baseVersion: 1,
+          changes,
+        })
+
+        expect(result).toMatchObject({
+          accepted: true,
+          enabled: true,
+          status: 'ready',
+          version: 3,
+          pendingVersion: null,
+          reviewUrl: `${SITE_URL}/chats/skills?skill=${skillId}`,
+        })
+        expect(await skillRow(skillId)).toMatchObject({
+          enabled: true,
+          status: 'ready',
+          currentVersion: 3,
+          pendingVersion: null,
+        })
+      })
+
+      it('never switches a skill on', async () => {
+        const { skillId } = await seedOwned(undefined, { enabled: false })
+        const result = await updateMcpSkill(context({ acceptsUpdate: true }), {
+          id: skillId,
+          baseVersion: 1,
+          changes,
+        })
+
+        expect(result).toMatchObject({ accepted: true, enabled: false })
+        expect(result.message).toContain('The skill is off.')
+        expect((await skillRow(skillId)).enabled).toBe(false)
+      })
+
+      it('switches the skill off when the call also sets a new command',
+        async () => {
+          const { skillId } = await seedOwned()
+          const result = await updateMcpSkill(
+            context({ acceptsUpdate: true }),
+            { id: skillId, baseVersion: 1, changes, command: 'rv' },
+          )
+
+          expect(result).toMatchObject({
+            accepted: true,
+            enabled: false,
+            status: 'needs-review',
+            command: 'rv',
+          })
+          expect(await skillRow(skillId)).toMatchObject({
+            enabled: false,
+            status: 'needs-review',
+            currentVersion: 3,
+          })
+        })
+
+      it('leaves an update pending while the skill waits for a review',
+        async () => {
+          const { skillId } = await seedOwned(undefined, { enabled: false })
+
+          await updateMcpSkill(context(), {
+            id: skillId,
+            baseVersion: 1,
+            changes: [{ op: 'put', path: 'a.md', content: 'A\n' }],
+          })
+          await testDb.db.update(schema.skills)
+            .set({ status: 'needs-review' })
+            .where(eq(schema.skills.id, skillId))
+
+          const result = await updateMcpSkill(
+            context({ acceptsUpdate: true }),
+            { id: skillId, baseVersion: 1, changes },
+          )
+
+          expect(result).toMatchObject({
+            accepted: false,
+            status: 'needs-review',
+            pendingVersion: 3,
+          })
+          expect((await skillRow(skillId)).currentVersion).toBe(1)
+        })
+
+      it('leaves an update pending that needs a tick for a new license',
+        async () => {
+          const { skillId } = await seedOwned(undefined, {
+            licenseClass: 'open',
+          })
+          const result = await updateMcpSkill(
+            context({ acceptsUpdate: true }),
+            { id: skillId, baseVersion: 1, changes },
+          )
+
+          expect(result).toMatchObject({
+            accepted: false,
+            enabled: true,
+            version: 1,
+            pendingVersion: 2,
+            warnings: expect.arrayContaining([
+              expect.stringContaining('The update was not accepted yet'),
+            ]),
+          })
+          expect((await skillRow(skillId)).currentVersion).toBe(1)
+        })
     })
 
     it('replaces an older pending version', async () => {

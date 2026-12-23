@@ -34,14 +34,21 @@ import {
 } from '~~/server/utils/besidka-tools/registry'
 import {
   listTokens,
+  plainToken,
   pluralize,
   quoteText,
 } from '~~/server/utils/besidka-tools/summary'
 import type { ChatExposedBesidkaTool } from '~~/server/utils/besidka-tools/registry'
+import {
+  buildSkillUpdatePreview,
+  fitsSkillUpdatePreview,
+  UPDATE_SKILL_TOOL_NAME,
+} from '~~/server/utils/besidka-tools/skill-update-preview'
 import type {
   BesidkaToolContext,
   BesidkaToolLogValue,
 } from '~~/server/utils/besidka-tools/types'
+import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
 import type {
   ClearedCallCheck,
   SendToolEntry,
@@ -505,6 +512,10 @@ export function previewBesidkaToolCall(
   registryName: string,
   input: unknown,
 ): string | null {
+  if (registryName === UPDATE_SKILL_TOOL_NAME) {
+    return buildSkillUpdatePreview(input)
+  }
+
   const field = Object.hasOwn(PREVIEW_FIELDS, registryName)
     ? PREVIEW_FIELDS[registryName]
     : undefined
@@ -547,9 +558,38 @@ type BesidkaCallDescriber = (
 
 /**
  * Summaries of deletes that name what goes, with one query: the chat titles
- * of `delete_chats` and the file names of `delete_files`. Ids the user does
- * not own, or that do not decode, are left out of the titles but counted.
+ * of `delete_chats` and the file names of `delete_files`. `update_skill` names
+ * the skill instead of its id. Ids the user does not own, or that do not
+ * decode, are left out of the titles but counted.
  */
+/**
+ * What allowing an `update_skill` call does, for its approval card: the same
+ * conditions that decide whether the call accepts its own update.
+ */
+function describeSkillUpdateEffect(
+  skill: Pick<typeof schema.skills.$inferSelect, 'enabled' | 'status'>,
+  input: unknown,
+): string | null {
+  if (!isRecord(input) || !Array.isArray(input.changes)) {
+    return null
+  }
+
+  if (input.changes.length === 0) {
+    return null
+  }
+
+  if (skill.status !== 'ready' || !fitsSkillUpdatePreview(input)) {
+    return 'The new text then waits for your review in Besidka.'
+  }
+
+  if (typeof input.command === 'string' || !skill.enabled) {
+    return 'If you allow it, the new text is accepted and the skill is off '
+      + 'until you turn it on.'
+  }
+
+  return 'If you allow it, the new text is used from your next message.'
+}
+
 const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
   delete_chats: async (db, userId, input) => {
     const slugs = readStrings(input, 'slugs')
@@ -588,6 +628,39 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       ? `Delete ${pluralize(fileIds.length, 'file')} from your library: `
       + namedList(rows.map(row => row.name), fileIds)
       : null
+  },
+  update_skill: async (db, userId, input) => {
+    const skillId = isRecord(input) ? input.id : undefined
+
+    if (typeof skillId !== 'string' || !isDecodableSkillPublicId(skillId)) {
+      return null
+    }
+
+    const [skill] = await db.select({
+      name: schema.skills.name,
+      enabled: schema.skills.enabled,
+      status: schema.skills.status,
+    })
+      .from(schema.skills)
+      .where(and(
+        eq(schema.skills.id, skillId),
+        eq(schema.skills.userId, userId),
+      ))
+      .limit(1)
+    const tool = listChatExposedBesidkaTools().find((candidate) => {
+      return candidate.name === UPDATE_SKILL_TOOL_NAME
+    })
+
+    if (!skill || !tool) {
+      return null
+    }
+
+    const summary = summarizeBesidkaToolCall(tool, input)
+      .replace(plainToken(skillId), () => quoteText(skill.name, 64))
+
+    return [summary, describeSkillUpdateEffect(skill, input)]
+      .filter(Boolean)
+      .join('. ')
   },
 }
 
@@ -650,11 +723,12 @@ function buildApprovalEntry(input: {
  * every call; `execute` runs only a call the policy cleared
  * (`consumeClearedCall`, once, same name and input), refuses to delete or move
  * the current chat or delete one of its messages, keeps to 30 calls a minute
- * per user (failing closed when KV cannot count), runs the registry handler as
- * the session user, and frames the JSON result as untrusted like a connector
- * result. A handler that fails with a client error passes its own message on;
- * anything else becomes one sentence Besidka wrote. Bindings and the logger are
- * captured here, never read inside `execute`.
+ * per user (failing closed when KV cannot count), tells `update_skill` whether
+ * the user approved this very call with its whole text on the card, runs the
+ * registry handler as the session user, and frames the JSON result as untrusted
+ * like a connector result. A handler that fails with a client error passes its
+ * own message on; anything else becomes one sentence Besidka wrote. Bindings
+ * and the logger are captured here, never read inside `execute`.
  */
 export async function buildBesidkaChatTools(input: {
   db: DbClient
@@ -665,6 +739,7 @@ export async function buildBesidkaChatTools(input: {
   maxTools: number
   maxBytes: number
   consumeClearedCall: (call: ClearedCallCheck) => boolean
+  isApprovedByUser?: (call: ClearedCallCheck) => boolean
   limitCalls: BesidkaCallLimiter
   guard?: UntrustedContentGuard
   holdsGoogleData?: () => boolean
@@ -714,6 +789,7 @@ export async function buildBesidkaChatTools(input: {
   async function runHandler(
     besidkaTool: ChatExposedBesidkaTool,
     callInput: unknown,
+    isApprovedByUser: boolean,
   ): Promise<string> {
     const log = (fields: Record<string, BesidkaToolLogValue>) => {
       logger.set({
@@ -732,6 +808,9 @@ export async function buildBesidkaChatTools(input: {
       googleContent: sendHoldsGoogleData ? 'allowed' : 'withheld',
       isGoogleDerived: holdsGoogleData,
       onGoogleDerivedRead: input.onGoogleDerivedRead,
+      isApprovedInFull: isApprovedByUser
+        && besidkaTool.name === UPDATE_SKILL_TOOL_NAME
+        && fitsSkillUpdatePreview(callInput),
     }
 
     try {
@@ -809,7 +888,15 @@ export async function buildBesidkaChatTools(input: {
         input.guard.untrustedResultSeen = true
       }
 
-      return await runHandler(besidkaTool, callInput)
+      return await runHandler(
+        besidkaTool,
+        callInput,
+        input.isApprovedByUser?.({
+          toolCallId: options?.toolCallId,
+          toolName: exposedName,
+          input: callInput,
+        }) === true,
+      )
     }
   }
 

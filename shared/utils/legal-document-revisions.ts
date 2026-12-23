@@ -11,10 +11,19 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '112a62b4b621d2782e492cc0e8a7d8347cdcbfb80c48c98fd06097b53f7dffdc',
+    hash: 'ce101fdc50e6183170e0e5e48ebcb068c35bb4c624141726df88d61cf27a2907',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'NO AUTOMATIC VOICE MODEL (BES-629, 2026-12-15): the Voice input '
+    note: 'SKILLS STAY ON AFTER AN UPDATE (BES-656, 2026-12-23): under '
+      + 'Connected AI apps, Besidka\'s own tools and Skills, a skill that is '
+      + 'on stays on with the version the user had until they accept a '
+      + 'change, approving a file change on the chat card accepts it at '
+      + 'once, and a new skill, a rename and a new command still switch the '
+      + 'skill off. Judged MINOR (no new data, purpose, recipient, basis, '
+      + 'country or retention). Owner approved the exact text in chat on '
+      + '2026-12-23. No LEGAL_NOTICES entry, consent version bump or '
+      + 'approval was added. '
+      + 'NO AUTOMATIC VOICE MODEL (BES-629, 2026-12-15): the Voice input '
       + 'sentence about "Automatic" now says the recording goes to the '
       + 'chosen model, or the only direct key, and never switches provider '
       + 'on its own. Judged MINOR (fewer automatic routes, no new recipient '

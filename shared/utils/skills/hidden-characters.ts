@@ -106,6 +106,16 @@ function formatTagRun(run: string): string {
 }
 
 /**
+ * Whether `showHiddenCharacters` cuts a hidden text, so what it returns does
+ * not show everything the text holds.
+ */
+export function hasCutHiddenText(text: string): boolean {
+  return [...text.matchAll(TAG_CHARACTER_RUN_PATTERN)].some(([run]) => {
+    return decodeTagCharacters(run).length > TAG_RUN_DISPLAY_MAX_CHARACTERS
+  })
+}
+
+/**
  * Makes every hidden character visible as `⟨U+202E⟩`. A run of tag
  * characters that carries text shows that text as `⟨hidden text: «…»⟩`
  * instead of a row of code points; an emoji tag sequence stays as it is.

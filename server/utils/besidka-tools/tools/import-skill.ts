@@ -90,9 +90,10 @@ export const importSkillBesidkaTool = defineBesidkaTool({
     + 'again with the same url and the chosen path. A name that is already '
     + 'used answers with the id of that skill: call again with asUpdateOf '
     + 'to save the import as an update, or with name for a new skill. You '
-    + 'can also give it a /command. The skill is saved disabled with status '
-    + 'needs-review. The user must review and enable it in Besidka at the '
-    + 'reviewUrl in the result. At most 30 skill changes an hour. Requires '
+    + 'can also give it a /command. A new skill is saved disabled with '
+    + 'status needs-review until the user reviews and enables it. An update '
+    + 'waits for the user, and the skill stays on or off as it was. Give the '
+    + 'user the reviewUrl in the result. At most 30 skill changes an hour. Requires '
     + 'signing in (skills:write).',
   inputSchema,
   annotations: {
@@ -105,9 +106,9 @@ export const importSkillBesidkaTool = defineBesidkaTool({
   chat: { expose: true, tier: 'ask-every-time' },
   chatDescription: 'Import a skill into the user\'s account from a github.com '
     + 'link, with an optional /command. A link with several skills answers '
-    + 'with a pick list: call again with the chosen path. It is saved '
-    + 'switched off until the user reviews and enables it. A chat cannot '
-    + 'send an archive.',
+    + 'with a pick list: call again with the chosen path. A new skill is '
+    + 'saved switched off until the user enables it. A chat cannot send an '
+    + 'archive.',
   summarize: (input: ImportSkillInput) => {
     const target = input.asUpdateOf
       ? ` as an update of the skill ${plainToken(input.asUpdateOf)}`
@@ -116,8 +117,12 @@ export const importSkillBesidkaTool = defineBesidkaTool({
       ? ` with the command /${plainToken(input.command.replace(/^\//, ''))}`
       : ''
 
+    const outcome = input.asUpdateOf
+      ? ', which waits until you accept it'
+      : ', saved switched off for your review'
+
     return `Import a skill from ${describeSource(input)}${target}`
-      + `${command}, saved switched off for your review`
+      + `${command}${outcome}`
   },
   handler: async (input: ImportSkillInput, context) => {
     if (

@@ -236,6 +236,65 @@ test('a member creates a skill, edits it in the editor and saves version 2', asy
   await expect(editor).toBeHidden()
 })
 
+test('an update link opens the review without an error and keeps the skill on', async ({ browser }) => {
+  const page = await openGrantedMember(browser, 'e2e-skills-update-link')
+  const skillName = `e2e-link-${Date.now()}`
+  const skillId = await createSkillByApi(
+    page,
+    skillName,
+    'Summarize a meeting',
+  )
+  const preview = await page.request.post('/api/v1/skills/import/text', {
+    data: {
+      text: skillMarkdown({
+        name: skillName,
+        description: 'Summarize a meeting',
+        body: '# Recap\n\nList the owners first.\n',
+      }),
+    },
+  })
+  const commit = await page.request.post('/api/v1/skills/import/commit', {
+    data: {
+      stageId: (await preview.json()).stageId,
+      acknowledged: true,
+      licenseAcknowledged: true,
+      asUpdateOf: skillId,
+    },
+  })
+
+  expect(await commit.json()).toMatchObject({ kind: 'pending' })
+
+  const pageErrors: string[] = []
+
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      pageErrors.push(message.text())
+    }
+  })
+  await page.goto(`/chats/skills?skill=${skillId}&review=1`)
+
+  const review = page.getByTestId('skill-update-review')
+
+  await expect(review).toContainText('List the owners first.')
+  await expect(page.getByTestId('skill-update-state'))
+    .toContainText('The skill is on.')
+  await expect(page).toHaveURL(/\/chats\/skills$/)
+  expect(pageErrors).toEqual([])
+
+  await page.getByTestId('skill-update-reviewed').check()
+  await page.getByTestId('skill-update-license-tick').check()
+  await page.getByTestId('skill-update-accept').click()
+  await expect(review).toBeHidden()
+
+  const response = await page.request.get(`/api/v1/skills/${skillId}`)
+
+  expect(await response.json()).toMatchObject({
+    enabled: true,
+    status: 'ready',
+    pendingVersion: null,
+  })
+})
+
 test('a skill with a dynamic-context line and a webhook image needs both ticks', async ({ browser }) => {
   const page = await openGrantedMember(browser, 'e2e-skills-highlights')
   const skillName = `e2e-highlights-${Date.now()}`

@@ -18,7 +18,7 @@ const bodySchema = z.object({
 /**
  * Accepts the pending version the user reviewed. The body names that
  * version and its content hash; if the pending row has changed since, the
- * answer is 409 and nothing is applied. The skill is disabled afterwards.
+ * answer is 409 and nothing is applied. The skill stays on or off as it was.
  */
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)

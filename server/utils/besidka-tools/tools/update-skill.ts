@@ -69,15 +69,16 @@ export const updateSkillBesidkaTool = defineBesidkaTool({
   title: 'Update a skill',
   description: 'Change the files of one of your skills, its /command, or '
     + 'both (send changes, command or both). File changes are '
-    + 'saved as a pending version, the current version stays as it is, and '
-    + 'the skill is switched off with status needs-review until the user '
-    + 'accepts the update in Besidka. A pending update that was already '
+    + 'saved as a pending version that waits for the user. The skill stays '
+    + 'on or off as it was and keeps using the current version until the '
+    + 'user accepts the update. Give the user the reviewUrl from the '
+    + 'result: it opens the changes with one button to accept them. A '
+    + 'pending update that was already '
     + 'waiting is replaced. SKILL.md cannot be deleted or renamed, LICENSE '
     + 'and NOTICE files are protected, and changing the name is refused: '
-    + 'use rename_skill. A new command also switches the skill off; '
-    + 'removing the command (null) does not. The skill is saved disabled. '
-    + 'The user must review '
-    + 'and enable it in Besidka at the reviewUrl in the result, which also '
+    + 'use rename_skill. A new command switches the skill off with status '
+    + 'needs-review until the user reviews it and switches it on; '
+    + 'removing the command (null) does not. The result also '
     + 'lists the findings of the scan and a summary of the changed files. '
     + 'At most 30 skill changes an hour. Requires signing in '
     + '(skills:write).',
@@ -90,10 +91,11 @@ export const updateSkillBesidkaTool = defineBesidkaTool({
   },
   access: 'write',
   chat: { expose: true, tier: 'ask-every-time' },
-  chatDescription: 'Change the files of one of the user\'s skills (saved as '
-    + 'a pending version for the user to accept), its /command, or both. '
-    + 'Read the skill with get_skill first and send its version as '
-    + 'baseVersion with file changes.',
+  chatDescription: 'Change the files of one of the user\'s skills, its '
+    + '/command, or both. The user\'s approval on the card accepts file '
+    + 'changes. If the result says accepted: false, give the user its '
+    + 'reviewUrl. Read the skill with get_skill first and send its version '
+    + 'as baseVersion with file changes.',
   summarize: (input: UpdateSkillInput) => {
     const parts: string[] = []
 

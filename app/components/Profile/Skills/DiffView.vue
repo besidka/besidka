@@ -87,6 +87,33 @@
         </template>
       </div>
     </section>
+    <section
+      v-for="path in fullTextPaths"
+      :key="path"
+      class="min-w-0"
+      :aria-label="`Whole new text of ${path}`"
+      data-testid="skill-diff-full-text"
+    >
+      <button
+        type="button"
+        class="btn btn-sm h-auto max-w-full pointer-coarse:min-h-12"
+        :aria-expanded="openPaths.includes(path)"
+        data-testid="skill-diff-full-text-toggle"
+        @click="toggleFullText(path)"
+      >
+        <span class="min-w-0 truncate">
+          {{ openPaths.includes(path) ? 'Hide' : 'Show' }}
+          the whole new text of {{ path }}
+        </span>
+      </button>
+      <ProfileSkillsFileText
+        v-if="fullTextSource && openPaths.includes(path)"
+        :skill-id="fullTextSource.skillId"
+        :version="fullTextSource.version"
+        :path="path"
+        class="mt-2"
+      />
+    </section>
   </div>
 </template>
 
@@ -95,7 +122,10 @@ import {
   SKILL_DIFF_MAX_FILES,
   SKILL_DIFF_MAX_LINES,
 } from '#shared/utils/skills-policy'
-import { showHiddenCharacters } from '#shared/utils/skills/hidden-characters'
+import {
+  hasCutHiddenText,
+  showHiddenCharacters,
+} from '#shared/utils/skills/hidden-characters'
 import type {
   SkillDiffLineKind,
   SkillFileDiff,
@@ -120,14 +150,44 @@ const LINE_LABELS: Record<SkillDiffLineKind, string> = {
   gap: '',
 }
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   files: SkillFileDiff[]
   added: number
   removed: number
   truncated?: boolean
   skipped?: Array<{ path: string, status: SkillFileDiffStatus }>
+  fullTextSource?: { skillId: string, version: number }
 }>(), {
   truncated: false,
   skipped: () => [],
+  fullTextSource: undefined,
 })
+
+const openPaths = ref<string[]>([])
+
+/**
+ * The files the diff does not show whole. With a source to read them from,
+ * each one gets a button that shows its new text.
+ */
+const fullTextPaths = computed<string[]>(() => {
+  if (!props.fullTextSource) {
+    return []
+  }
+
+  const cutFiles = props.files.filter((file) => {
+    return file.truncated || file.lines.some((line) => {
+      return hasCutHiddenText(line.text)
+    })
+  })
+
+  return [...cutFiles, ...props.skipped]
+    .filter(file => file.status !== 'removed')
+    .map(file => file.path)
+})
+
+function toggleFullText(path: string) {
+  openPaths.value = openPaths.value.includes(path)
+    ? openPaths.value.filter(openPath => openPath !== path)
+    : [...openPaths.value, path]
+}
 </script>

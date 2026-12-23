@@ -100,8 +100,11 @@
               Rescanned with newer checks.
             </template>
           </p>
-          <p>
-            Accepting switches the skill off until you turn it on again.
+          <p data-testid="skill-update-state">
+            {{ skill.enabled
+              ? 'The skill is on. After you accept, it uses the new version '
+                + 'from your next message.'
+              : 'The skill is off. After you accept, you can turn it on.' }}
           </p>
         </div>
       </div>
@@ -292,6 +295,7 @@
         :removed="diff.diff.removed"
         :truncated="diff.diff.truncated"
         :skipped="diff.skipped"
+        :full-text-source="fullTextSource"
       />
 
       <p
@@ -307,7 +311,10 @@
     <template #footer>
       <template v-if="skill && pending">
         <div class="mr-auto grid gap-1 text-sm max-sm:basis-full">
-          <label class="flex min-h-8 cursor-pointer items-center gap-2">
+          <label
+            v-if="!isQuickAccept"
+            class="flex min-h-8 cursor-pointer items-center gap-2"
+          >
             <input
               v-model="isReviewed"
               type="checkbox"
@@ -317,7 +324,7 @@
             I reviewed this update
           </label>
           <label
-            v-if="highlightTickLabel"
+            v-if="!isQuickAccept && highlightTickLabel"
             class="flex min-h-8 cursor-pointer items-center gap-2"
           >
             <input
@@ -382,6 +389,8 @@
 <script setup lang="ts">
 import { parseError } from 'evlog'
 import { countStoredHighlights } from '#shared/utils/skills/findings'
+import { hasCutHiddenText } from '#shared/utils/skills/hidden-characters'
+import { needsSkillUpdateLicenseTick } from '#shared/utils/skills-policy'
 
 const props = defineProps<{
   skillId: string
@@ -390,6 +399,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
 }>()
+
+const actions = useSkillActions()
 
 const {
   data: skill,
@@ -468,15 +479,29 @@ const diffErrorMessage = computed<string>(() => {
     : ''
 })
 
+/**
+ * The versions the user edited after an import, which an update from the
+ * source replaces. A change a chat or a connected app made is built on the
+ * current version, so it replaces nothing.
+ */
 const localEdits = computed(() => {
-  return findLocalEditsSinceImport(versions.value?.versions ?? [])
+  return pending.value?.origin === 'mcp'
+    ? []
+    : findLocalEditsSinceImport(versions.value?.versions ?? [])
+})
+
+const fullTextSource = computed(() => {
+  return pending.value
+    ? { skillId: props.skillId, version: pending.value.version }
+    : undefined
 })
 
 const needsLicenseTick = computed<boolean>(() => {
-  const next = pending.value?.licenseClass
-  const current = skill.value?.currentVersionInfo?.licenseClass
-
-  return (next === 'none' || next === 'custom') && next !== current
+  return needsSkillUpdateLicenseTick({
+    pendingClass: pending.value?.licenseClass,
+    pendingOrigin: pending.value?.origin,
+    currentClass: skill.value?.currentVersionInfo?.licenseClass,
+  })
 })
 
 async function rescanVersion(
@@ -587,11 +612,45 @@ const highlightTickLabel = computed<string>(() => {
   )
 })
 
+const isDiffCut = computed<boolean>(() => {
+  if (!diff.value) {
+    return false
+  }
+
+  return diff.value.diff.truncated
+    || diff.value.skipped.length > 0
+    || diff.value.diff.files.some((file) => {
+      return file.truncated || file.lines.some((line) => {
+        return hasCutHiddenText(line.text)
+      })
+    })
+})
+
+/**
+ * An update a chat or a connected app made to a reviewed skill: the user
+ * asked for it, so one click on Accept is enough once every change is shown.
+ * The ticks stay when the diff leaves a part of the text out, for an update
+ * from a link, an archive or GitHub, which is someone else's text, and for a
+ * skill that was never reviewed.
+ */
+const isQuickAccept = computed<boolean>(() => {
+  return pending.value?.origin === 'mcp'
+    && skill.value?.status === 'ready'
+    && !isDiffCut.value
+})
+
 const canAccept = computed<boolean>(() => {
+  if (needsLicenseTick.value && !isLicenseAcknowledged.value) {
+    return false
+  }
+
+  if (isQuickAccept.value) {
+    return diffStatus.value === 'success' && Boolean(diff.value)
+  }
+
   return isReviewed.value
     && diffStatus.value !== 'pending'
     && (!highlightTickLabel.value || isHighlightsRead.value)
-    && (!needsLicenseTick.value || isLicenseAcknowledged.value)
 })
 
 const compareUrl = computed<string | null>(() => {
@@ -625,8 +684,9 @@ async function reload() {
 
 async function onAccept() {
   const next = pending.value
+  const reviewed = skill.value
 
-  if (!next || !canAccept.value || isSubmitting.value) {
+  if (!next || !reviewed || !canAccept.value || isSubmitting.value) {
     return
   }
 
@@ -646,12 +706,18 @@ async function onAccept() {
       },
     )
 
+    emit('close')
     await refreshSkillData(props.skillId)
     useSuccessMessage(
-      `${skill.value?.name ?? 'The skill'} is now v${result.version}`,
-      'It is switched off until you turn it on again.',
+      `${reviewed.name} is now v${result.version}`,
+      result.enabled
+        ? 'It is on and uses this version from your next message.'
+        : undefined,
     )
-    emit('close')
+
+    if (!result.enabled) {
+      await actions.offerToTurnOn(reviewed)
+    }
   } catch (exception) {
     const parsedException = parseError(exception)
 
@@ -682,8 +748,8 @@ async function onReject() {
       method: 'POST',
       body: { version: next.version, sha256: next.sha256 },
     })
-    await refreshSkillData(props.skillId)
     emit('close')
+    await refreshSkillData(props.skillId)
   } catch (exception) {
     const parsedException = parseError(exception)
 

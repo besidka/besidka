@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   refreshNuxtData: vi.fn(),
   success: vi.fn(),
+  confirm: vi.fn(),
 }))
 
 const detail = ref<unknown>(null)
@@ -21,6 +22,7 @@ const diff = ref<unknown>(null)
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('refreshNuxtData', () => mocks.refreshNuxtData)
 mockNuxtImport('useSuccessMessage', () => mocks.success)
+mockNuxtImport('useConfirm', () => mocks.confirm)
 mockNuxtImport('useLazyFetch', () => {
   return (url: () => string) => {
     const isVersions = url().endsWith('/versions')
@@ -80,20 +82,26 @@ async function check(id: string) {
 function setUp(options: {
   pendingLicense?: 'open' | 'none' | 'custom'
   currentLicense?: 'open' | 'none' | 'authored'
+  origin?: 'update' | 'mcp'
+  status?: 'ready' | 'needs-review'
+  enabled?: boolean
+  findings?: Record<string, number>
   history?: Array<{ version: number, origin: string, isPending?: boolean }>
 } = {}) {
   const pending = createVersionSummary({
     version: 4,
     isPending: true,
     sha256: 'c'.repeat(64),
-    origin: 'update',
+    origin: options.origin ?? 'update',
     licenseClass: options.pendingLicense ?? 'open',
-    findings: { url: 2 },
+    findings: options.findings ?? { url: 2 },
   })
 
   detail.value = createSkillDetail({
     id: 'SkillPublicId01',
     name: 'review-pr',
+    status: options.status ?? 'ready',
+    enabled: options.enabled ?? true,
     sourceKind: 'github',
     sourceUrl: 'https://github.com/o/r',
     sourceVersion: 'a'.repeat(40),
@@ -171,7 +179,12 @@ describe('Profile/Skills/UpdateReview', () => {
         this.dispatchEvent(new Event('close'))
       })
     mocks.fetch.mockReset()
-    mocks.fetch.mockResolvedValue({ id: 'SkillPublicId01', version: 5 })
+    mocks.fetch.mockResolvedValue({
+      id: 'SkillPublicId01',
+      version: 5,
+      enabled: true,
+    })
+    mocks.confirm.mockReset()
     mocks.refreshNuxtData.mockReset()
     mocks.success.mockReset()
     detail.value = null
@@ -455,7 +468,129 @@ describe('Profile/Skills/UpdateReview', () => {
       },
     )
     expect(wrapper.emitted('close')).toBeTruthy()
-    expect(mocks.success).toHaveBeenCalled()
+    expect(mocks.success).toHaveBeenCalledWith(
+      'review-pr is now v5',
+      expect.stringContaining('It is on'),
+    )
+    expect(mocks.confirm).not.toHaveBeenCalled()
+  })
+
+  it('takes an update from a chat or an app with one click', async () => {
+    setUp({ origin: 'mcp', findings: { shell: 3 } })
+    await mountReview()
+
+    expect(find('skill-update-reviewed')).toBeNull()
+    expect(find('skill-update-highlights')).toBeNull()
+    expect((get('skill-update-accept') as HTMLButtonElement).disabled)
+      .toBe(false)
+  })
+
+  it.each([
+    ['the diff is cut', { truncated: true }, []],
+    ['a file was not compared', {}, [{ path: 'z.md', status: 'modified' }]],
+    ['a hidden text is cut', {
+      files: [{
+        path: 'SKILL.md',
+        status: 'modified',
+        added: 1,
+        removed: 0,
+        truncated: false,
+        lines: [{ kind: 'add', text: '\u{E0041}'.repeat(61) }],
+      }],
+    }, []],
+  ])('keeps the ticks when %s', async (_reason, changes, skipped) => {
+    setUp({ origin: 'mcp' })
+
+    const current = diff.value as { diff: object, skipped: unknown[] }
+
+    diff.value = {
+      ...current,
+      diff: { ...current.diff, ...changes },
+      skipped,
+    }
+    await mountReview()
+
+    const accept = get('skill-update-accept') as HTMLButtonElement
+
+    expect(accept.disabled).toBe(true)
+
+    await check('skill-update-reviewed')
+
+    expect(accept.disabled).toBe(false)
+  })
+
+  it('shows no local-edits warning for an update from an app', async () => {
+    setUp({
+      origin: 'mcp',
+      history: [
+        { version: 5, origin: 'mcp', isPending: true },
+        { version: 4, origin: 'editor' },
+        { version: 3, origin: 'import' },
+      ],
+    })
+    await mountReview()
+
+    expect(find('skill-update-local-edits')).toBeNull()
+  })
+
+  it('waits for the changes before one click can accept them', async () => {
+    setUp({ origin: 'mcp' })
+    diff.value = null
+    await mountReview()
+
+    expect((get('skill-update-accept') as HTMLButtonElement).disabled)
+      .toBe(true)
+  })
+
+  it('keeps the license tick for an update from an app', async () => {
+    setUp({ origin: 'mcp', pendingLicense: 'none', currentLicense: 'open' })
+    await mountReview()
+
+    const accept = get('skill-update-accept') as HTMLButtonElement
+
+    expect(accept.disabled).toBe(true)
+
+    await check('skill-update-license-tick')
+
+    expect(accept.disabled).toBe(false)
+  })
+
+  it('keeps the ticks for a skill that was never reviewed', async () => {
+    setUp({ origin: 'mcp', status: 'needs-review', enabled: false })
+    await mountReview()
+
+    expect(find('skill-update-reviewed')).not.toBeNull()
+    expect((get('skill-update-accept') as HTMLButtonElement).disabled)
+      .toBe(true)
+  })
+
+  it('asks to turn on a skill that is off after the update', async () => {
+    setUp({ origin: 'mcp', enabled: false })
+    mocks.fetch.mockResolvedValue({
+      id: 'SkillPublicId01',
+      version: 5,
+      enabled: false,
+    })
+    mocks.confirm.mockResolvedValue({ label: 'Turn on', index: 0 })
+    await mountReview()
+
+    expect(get('skill-update-state').textContent)
+      .toContain('The skill is off.')
+
+    get('skill-update-accept').click()
+    await flushPromises()
+
+    expect(mocks.success).toHaveBeenCalledWith(
+      'review-pr is now v5',
+      undefined,
+    )
+    expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
+      text: 'Turn on "review-pr"?',
+    }))
+    expect(mocks.fetch).toHaveBeenLastCalledWith(
+      '/api/v1/skills/SkillPublicId01',
+      expect.objectContaining({ method: 'PATCH' }),
+    )
   })
 
   it('rejects by version and hash', async () => {

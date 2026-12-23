@@ -665,11 +665,11 @@ describe('POST /api/v1/skills/[id]/update/check', () => {
     }))
     const skill = await skillRow()
 
-    expect(accepted).toEqual({ id: skillId, version: 3, enabled: false })
+    expect(accepted).toEqual({ id: skillId, version: 3, enabled: true })
     expect(skill).toMatchObject({
       currentVersion: 3,
       pendingVersion: null,
-      enabled: false,
+      enabled: true,
       sourceVersion: GITHUB_SHA_TWO,
       sourceRef: 'main',
       sourcePath: 'skills/review-pr',

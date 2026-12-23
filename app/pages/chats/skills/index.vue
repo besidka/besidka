@@ -240,14 +240,25 @@ const selectedId = computed<string | null>(() => {
 const route = useRoute()
 const router = useRouter()
 
+const isHydrated = shallowRef<boolean>(false)
+
+onNuxtReady(() => {
+  isHydrated.value = true
+})
+
+/**
+ * Opens the skill a link names. It waits for the end of hydration: a dialog
+ * that opens while the server's page is still being hydrated breaks it.
+ */
 watch(
-  [hasLoaded, () => route.query.skill],
-  async ([isLoaded, requestedId]) => {
-    if (!isLoaded || typeof requestedId !== 'string') {
+  [hasLoaded, isHydrated, () => route.query.skill],
+  async ([isLoaded, isReady, requestedId]) => {
+    if (!isLoaded || !isReady || typeof requestedId !== 'string') {
       return
     }
 
     const shouldEdit = route.query.edit === '1'
+    const shouldReview = route.query.review === '1'
     const requested = skills.value.find((candidate) => {
       return candidate.id === requestedId
     })
@@ -257,6 +268,8 @@ watch(
 
       if (shouldEdit) {
         editSession.open(requested.id)
+      } else if (shouldReview && requested.pendingVersion !== null) {
+        updateReview.open(requested.id)
       }
     } else {
       useWarningMessage(
@@ -269,7 +282,7 @@ watch(
       path: route.path,
       query: Object.fromEntries(
         Object.entries(route.query).filter(([key]) => {
-          return key !== 'skill' && key !== 'edit'
+          return !['skill', 'edit', 'review'].includes(key)
         }),
       ),
     })

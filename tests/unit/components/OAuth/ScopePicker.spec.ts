@@ -179,11 +179,11 @@ describe('OAuth scope picker', () => {
       expect(lastSelection(wrapper)).not.toContain('skills:write')
       expect(wrapper.text()).toContain('See your skills and their full text')
       expect(wrapper.text()).toContain(
-        'Add, change and delete skills. Changes are saved switched off for '
-        + 'your review',
+        'Add, change and delete skills. New skills are saved switched off, '
+        + 'and changes wait for your confirmation',
       )
       expect(wrapper.get('[data-testid="oauth-write-warning"]').text())
-        .toContain('stays switched off until you review it')
+        .toContain('new ones stay switched off')
     })
 
   it('adds artifacts:share only when the user ticks it', async () => {

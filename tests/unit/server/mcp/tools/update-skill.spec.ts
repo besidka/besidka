@@ -109,7 +109,8 @@ describe('update_skill tool', () => {
       .toMatch(/Requires signing in \(skills:write\)\.$/)
     expect(tool.description).toContain('rename_skill')
     expect(tool.description).toContain('pending version')
-    expect(tool.description).toContain('The skill is saved disabled. The user must review and enable it in Besidka at')
+    expect(tool.description).toContain('The skill stays on or off as it was')
+    expect(tool.description).toContain('Give the user the reviewUrl')
   })
 
   it('validates its input', async () => {

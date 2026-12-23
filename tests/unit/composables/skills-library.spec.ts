@@ -448,6 +448,27 @@ describe('useSkillActions', () => {
     })
   })
 
+  it('offers to turn a skill on after an update, once and in its mode', async () => {
+    mocks.confirm.mockResolvedValueOnce(null)
+      .mockResolvedValue({ label: 'Turn on', index: 0 })
+
+    const skill = createSkillSummary({
+      sourceKind: 'mcp',
+      enabled: false,
+      modelInvocable: false,
+    })
+
+    await expect(useSkillActions().offerToTurnOn(skill)).resolves.toBe(false)
+    expect(mocks.fetch).not.toHaveBeenCalled()
+
+    await expect(useSkillActions().offerToTurnOn(skill)).resolves.toBe(true)
+    expect(mocks.confirm).toHaveBeenCalledTimes(2)
+    expect(mocks.fetch).toHaveBeenCalledWith(`/api/v1/skills/${skill.id}`, {
+      method: 'PATCH',
+      body: { mode: 'ask' },
+    })
+  })
+
   it('never asks when turning a skill off', async () => {
     const skill = createSkillSummary({ sourceKind: 'mcp' })
 

@@ -699,6 +699,34 @@ export function useSkillActions() {
     })
   }
 
+  /**
+   * Asks to turn a skill on right after its update was accepted, so nobody
+   * has to look for the switch. The user has just reviewed it, so no second
+   * confirmation follows. The mode stays the one the skill had.
+   */
+  async function offerToTurnOn(
+    skill: Pick<SkillSummary, 'id' | 'name' | 'modelInvocable'>,
+  ): Promise<boolean> {
+    const confirmation = await useConfirm({
+      text: `Turn on "${skill.name}"?`,
+      subtitle: skill.modelInvocable
+        ? 'The update is accepted, but the skill is off. Once it is on, the '
+        + 'model can use it in your chats.'
+        : 'The update is accepted, but the skill is off. Once it is on, it '
+          + 'runs when you attach it or type its command.',
+      actions: ['Turn on'],
+      labelDecline: 'Keep off',
+    })
+
+    if (!confirmation) {
+      return false
+    }
+
+    return await saveSettings(skill.id, {
+      mode: skill.modelInvocable ? 'auto' : 'ask',
+    })
+  }
+
   async function setScripts(
     skill: Pick<SkillSummary, 'id' | 'name'>,
     isEnabled: boolean,
@@ -850,6 +878,7 @@ export function useSkillActions() {
     saveSettings,
     saveCommand,
     setMode,
+    offerToTurnOn,
     setScripts,
     deleteSkill,
     checkForUpdates,

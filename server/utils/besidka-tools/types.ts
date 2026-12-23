@@ -35,6 +35,12 @@ export interface BesidkaToolContext {
   googleContent?: GoogleContentAccess
   isGoogleDerived?: () => boolean
   onGoogleDerivedRead?: () => void
+  /**
+   * Set by a chat only: the user approved this very call on its card, and
+   * the card showed everything the call saves. Never true over MCP, or for a
+   * call that ran without a card.
+   */
+  isApprovedInFull?: boolean
 }
 
 export interface BesidkaToolDefinition {

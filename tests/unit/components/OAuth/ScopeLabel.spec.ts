@@ -53,8 +53,8 @@ describe('OAuth scope label', () => {
 
     expect(read.text()).toContain('See your skills and their full text')
     expect(write.text()).toContain(
-      'Add, change and delete skills. Changes are saved switched off for '
-      + 'your review',
+      'Add, change and delete skills. New skills are saved switched off, '
+      + 'and changes wait for your confirmation',
     )
     expect(write.text()).toContain('permanently delete skills')
     expect(write.text()).toContain('It cannot switch a skill on')

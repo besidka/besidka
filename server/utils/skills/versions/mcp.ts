@@ -620,11 +620,7 @@ async function persistMcpPendingVersion(input: {
         kind: file.kind,
       }
     }),
-    skillSet: {
-      pendingVersion: version,
-      enabled: false,
-      status: 'needs-review',
-    },
+    skillSet: { pendingVersion: version },
   })
   const pointerMovedHere = sql`exists (
     select 1 from ${schema.skills}
@@ -692,9 +688,8 @@ async function persistMcpPendingVersion(input: {
 
 /**
  * Stages a connected app's changes to a skill as a persisted pending version
- * (docs/skills.md section 3.4) and switches the skill off with status
- * `needs-review`, in the same batch as the pending pointer. The current
- * version stays as it is until the user accepts the update in the app.
+ * (docs/skills.md section 3.4). The current version stays in use, and the
+ * skill stays on or off as it was, until the user accepts the update.
  * License and notice files are protected whatever the license class, and a
  * changed `name` is refused.
  */

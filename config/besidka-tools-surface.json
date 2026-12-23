@@ -403,7 +403,7 @@
         "expose": true,
         "tier": "ask-every-time"
       },
-      "chatDescription": "Import a skill into the user's account from a github.com link, with an optional /command. A link with several skills answers with a pick list: call again with the chosen path. It is saved switched off until the user reviews and enables it. A chat cannot send an archive.",
+      "chatDescription": "Import a skill into the user's account from a github.com link, with an optional /command. A link with several skills answers with a pick list: call again with the chosen path. A new skill is saved switched off until the user enables it. A chat cannot send an archive.",
       "hasSummary": true
     },
     {
@@ -847,7 +847,7 @@
         "expose": true,
         "tier": "ask-every-time"
       },
-      "chatDescription": "Change the files of one of the user's skills (saved as a pending version for the user to accept), its /command, or both. Read the skill with get_skill first and send its version as baseVersion with file changes.",
+      "chatDescription": "Change the files of one of the user's skills, its /command, or both. The user's approval on the card accepts file changes. If the result says accepted: false, give the user its reviewUrl. Read the skill with get_skill first and send its version as baseVersion with file changes.",
       "hasSummary": true
     }
   ],

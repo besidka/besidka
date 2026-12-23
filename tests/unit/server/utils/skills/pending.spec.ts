@@ -217,7 +217,7 @@ describe('pending skill versions', () => {
       const putsBefore = bucket.put.mock.calls.length
       const result = await acceptPendingSkillVersion(baseInput())
 
-      expect(result).toEqual({ id: skillId, version: 3, enabled: false })
+      expect(result).toEqual({ id: skillId, version: 3, enabled: true })
       expect(bucket.put.mock.calls.length).toBe(putsBefore)
       expect(await versionNumbers()).toEqual([1, 3])
 
@@ -253,13 +253,13 @@ describe('pending skill versions', () => {
       expect(pendingFiles).toHaveLength(0)
     })
 
-    it('updates the skill, copies the provenance, disables it and clears the pointer', async () => {
+    it('updates the skill, copies the provenance, keeps it on and clears the pointer', async () => {
       await acceptPendingSkillVersion(baseInput())
 
       expect(await skillRow()).toMatchObject({
         currentVersion: 3,
         pendingVersion: null,
-        enabled: false,
+        enabled: true,
         status: 'ready',
         sourceKind: 'zip',
         sourceUrl: null,
@@ -271,6 +271,36 @@ describe('pending skill versions', () => {
         licenseClass: 'none',
       })
     })
+
+    it('leaves a skill that is off switched off', async () => {
+      await testDb.db.update(schema.skills)
+        .set({ enabled: false })
+        .where(eq(schema.skills.id, skillId))
+
+      const result = await acceptPendingSkillVersion(baseInput())
+
+      expect(result).toMatchObject({ version: 3, enabled: false })
+      expect((await skillRow()).enabled).toBe(false)
+    })
+
+    it('needs no license tick when an app edited the user\'s own skill',
+      async () => {
+        await testDb.db.update(schema.skills)
+          .set({ licenseClass: 'authored' })
+          .where(eq(schema.skills.id, skillId))
+
+        const input = { ...baseInput(), licenseAcknowledged: undefined }
+
+        await expect(acceptPendingSkillVersion(input)).rejects.toMatchObject({
+          code: 'license-acknowledgement-required',
+        })
+
+        await testDb.db.update(schema.skillVersions)
+          .set({ origin: 'mcp' })
+          .where(eq(schema.skillVersions.version, 2))
+
+        expect((await acceptPendingSkillVersion(input)).version).toBe(3)
+      })
 
     it('numbers past a version saved in the app while the update was pending', async () => {
       await seedSkillVersion(testDb.db, {
