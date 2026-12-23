@@ -8,7 +8,8 @@
  * - The password and the TOTP code go only to `PREVIEW_ORIGIN`, a constant.
  *   That host runs `main`, so code of an open pull request never sees them.
  *   All previews share the auth secret, D1 and KV, so the session also works
- *   on every `pr-<n>` host. Production shares none of them.
+ *   on every `pr-<n>` host. Production has its own D1 and KV, where the
+ *   session does not exist.
  * - Logs and annotations of this public repository are readable by anyone, so
  *   the session leaves the run only encrypted, and an error names only the
  *   step, the status and the Better Auth error code.

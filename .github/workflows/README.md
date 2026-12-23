@@ -557,7 +557,7 @@ like a person, with the email, the password and a TOTP code.
   constant in `scripts/ci/preview-sign-in.mjs`. That host runs `main`, so the
   code of an open pull request never receives the password. All previews share
   the auth secret, D1 and KV, so the session works on each of them. Production
-  has its own of all three, so it does not work there.
+  has its own D1 and KV, where the session does not exist.
 - The session itself does reach the code of the pull request you open with it,
   as with any sign-in on a preview.
 - Run logs are public. The client makes a one-time X25519 key, and the job
