@@ -4865,6 +4865,10 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^server\/utils\/skills\/runtime\/invocation\.ts$/,
+      tests: ['tests/integration/api/chats-title.spec.ts'],
+    },
+    {
       pattern: /^server\/utils\/chats\/title\.ts$/,
       tests: [
         'tests/unit/utils/chats/title.spec.ts',

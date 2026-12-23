@@ -29,6 +29,7 @@ const schema = await import('~~/server/db/schema')
 const { GOOGLE_SCOPES } = await import('#shared/utils/google-scopes')
 const { BUILTIN_SKILLS } = await import('#shared/utils/skills/builtin')
 const {
+  findSkillTitleSource,
   loadSkillInvocationContent,
   resolveSkillInvocationPart,
   SKILL_INVOCATION_ERROR_CODE,
@@ -133,6 +134,26 @@ describe('built-in skill invocation', () => {
 
     expect(failure.status).toBe(400)
     expect(failure.code).toBe(SKILL_INVOCATION_ERROR_CODE)
+  })
+
+  it('gives a chat title its own title and description', async () => {
+    const parts = [invocationPart()]
+
+    await connectDrive()
+
+    const input = { event, db: testDb.db, userId, parts, logger }
+    const sheets = BUILTIN_SKILLS.find((skill) => {
+      return skill.id === 'builtin:google-sheets'
+    })
+
+    expect(await findSkillTitleSource(input)).toEqual({
+      description: sheets?.description,
+      builtinTitle: 'Google Sheets',
+    })
+
+    mocks.activeFlags.delete('google.drive')
+
+    expect(await findSkillTitleSource(input)).toBeNull()
   })
 
   it('drops it from a stored message once access ended', async () => {
