@@ -26,6 +26,7 @@ import { editGoogleSheet } from '~~/server/utils/google/sheets-edit'
 import type { GoogleSheetsFailure } from '~~/server/utils/google/sheets-edit'
 import type { GoogleSheetsEditFailureCode } from '~~/server/utils/google/sheets-edit-messages'
 import {
+  GOOGLE_UNCONFIRMED_WRITE_MESSAGE,
   googleReasonForLog,
   markGoogleToolFailure,
 } from '~~/server/utils/google/tool-call-log'
@@ -52,8 +53,10 @@ const EDIT_DESCRIPTION = 'Change cells or number formats of ONE Google Sheet '
   + 'cell, before (the value the cell holds now, or its whole formula '
   + 'starting with =, or an empty text for an empty cell) and after. If '
   + 'before does not match the live cell, nothing is changed. after is a '
-  + 'plain number with a dot (4.5), a date as YYYY-MM-DD in a cell '
-  + 'formatted as a date, text, a formula starting with = with English '
+  + 'plain number with a dot (4.5), a percentage (50%), a date as '
+  + 'YYYY-MM-DD, a time as 10:30 or a duration as 30:15:00 in a cell with '
+  + 'that number format (or one set_format sets in the same call), text, a '
+  + 'formula starting with = with English '
   + 'function names and commas, or an empty text to clear the cell. '
   + 'set_format sets how the numbers of a range look: tab, range (D2:D70, '
   + 'D2:D or D:D) and format (a pattern such as 0.00, or '
@@ -129,6 +132,8 @@ const FAILURE_STATUS: Readonly<Record<GoogleSheetsEditFailureCode, number>> = {
   tab_not_found: 422,
   outside_sheet: 422,
   value_changed: 409,
+  hidden_value: 422,
+  unclear_value: 422,
   formula_cell: 422,
   computed_cell: 422,
 }
@@ -171,7 +176,12 @@ function sheetsFailure(failure: GoogleSheetsFailure) {
   const reason = googleReasonForLog(failure.reason)
 
   return markGoogleToolFailure(
-    createToolError(failure.message, FAILURE_STATUS[failure.code]),
+    createToolError(
+      isUnconfirmedWrite(failure)
+        ? GOOGLE_UNCONFIRMED_WRITE_MESSAGE
+        : failure.message,
+      FAILURE_STATUS[failure.code],
+    ),
     {
       outcome: failureOutcome(failure),
       code: failure.code,

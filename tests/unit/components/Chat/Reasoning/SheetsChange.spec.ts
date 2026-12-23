@@ -34,7 +34,7 @@ describe('Chat/Reasoning/SheetsChange', () => {
             type: 'set_cell',
             tab: 'Hours',
             cell: 'D6',
-            before: 'Old',
+            before: '  ',
             after: '',
           },
           {
@@ -58,7 +58,9 @@ describe('Chat/Reasoning/SheetsChange', () => {
       expect(items[0]!.text()).toContain('1. Hours, D4')
       expect(items[0]!.get(testId('before')).text()).toBe('=SUM(D2:D3)')
       expect(items[0]!.get(testId('after')).text()).toBe('5')
-      expect(items[1]!.find(testId('before')).exists()).toBe(false)
+      expect(items[1]!.get(testId('before')).text()).toBe('(empty)')
+      expect(items[3]!.find(testId('before')).exists()).toBe(false)
+      expect(items[2]!.get(testId('before')).text()).toBe('(spaces)')
       expect(items[2]!.get(testId('after')).text()).toBe('(empty)')
       expect(items[3]!.text()).toContain('Hours, D2:D70: number format')
       expect(items[3]!.get(testId('after')).text()).toContain('Automatic')

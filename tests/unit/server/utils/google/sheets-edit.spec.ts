@@ -188,6 +188,46 @@ beforeEach(() => {
 })
 
 describe('editGoogleSheet', () => {
+  it('names a value it cannot read as a number and writes nothing',
+    async () => {
+      const google = createGoogle({})
+      const result = await edit(google, [{ ...SET_CELL, after: '5,50' }])
+
+      expect(result).toMatchObject({
+        status: 'failed',
+        code: 'unclear_value',
+        changeIndex: 0,
+      })
+      expect(google.writeCall()).toBeUndefined()
+    })
+
+  it.each([
+    ['D2:D', 0.5],
+    ['D4', 0.5],
+    ['D5:D', undefined],
+    ['E:E', undefined],
+  ])('reads 50%% by the format the same call sets for %s', async (
+    range,
+    numberValue,
+  ) => {
+    const google = createGoogle({})
+    const result = await edit(google, [
+      { ...SET_CELL, after: '50%' },
+      { type: 'set_format', tab: 'Hours', range, format: '0%' },
+    ])
+    const requests = google.writeCall()?.body?.requests
+
+    if (numberValue === undefined) {
+      expect(result).toMatchObject({ code: 'unclear_value' })
+      expect(requests).toBeUndefined()
+
+      return
+    }
+
+    expect(result.status).toBe('ok')
+    expect(JSON.stringify(requests)).toContain(`"numberValue":${numberValue}`)
+  })
+
   it('writes the cells and formats in one batch after reading them',
     async () => {
       const google = createGoogle({})

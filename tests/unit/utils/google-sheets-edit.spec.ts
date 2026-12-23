@@ -78,6 +78,8 @@ describe('isAllowedSheetsFormula', () => {
     '=IF(A1="say ""hi"" (now)", "x(", \'My tab (1)\'!B2)',
     '=IFERROR(VLOOKUP(A2, Data!A:C, 3, FALSE), "")',
     '=CEILING.MATH(A1)',
+    '=(A1+B1)/(C1-2)*50%',
+    '=SUM({1,2;3,4})',
   ])('allows %s', (formula) => {
     expect(isAllowedSheetsFormula(formula)).toBe(true)
   })
@@ -100,6 +102,10 @@ describe('isAllowedSheetsFormula', () => {
     '="a\'" & IMPORTDATA("b\'")',
     '="open & IMPORTDATA(A1)',
     '=ＩＭＰＯＲＴＤＡＴＡ("https://example.com")',
+    '=IMPORTXML\u00AD(A1, B1)',
+    '=IMPORTXML\u180E(A1, B1)',
+    '=IMPORTXML/**/(A1, B1)',
+    '={IMAGE}("https://example.com")',
     '=',
   ])('refuses %s', (formula) => {
     expect(isAllowedSheetsFormula(formula)).toBe(false)

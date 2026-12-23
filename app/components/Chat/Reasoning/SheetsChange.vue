@@ -20,10 +20,13 @@
           {{ index + 1 }}. {{ describePlace(change) }}
         </p>
         <p
-          v-if="change.before"
-          class="min-w-0 whitespace-pre-wrap break-words line-through decoration-error/70"
+          v-if="change.type === 'set_cell'"
+          class="min-w-0 whitespace-pre-wrap break-words"
+          :class="change.before.trim()
+            ? 'line-through decoration-error/70'
+            : 'text-base-content/60'"
           data-testid="reasoning-approval-step-sheets-change-before"
-        >{{ change.before }}</p>
+        >{{ describeValue(change.before) }}</p>
         <p
           class="min-w-0 whitespace-pre-wrap break-words font-medium"
           data-testid="reasoning-approval-step-sheets-change-after"
@@ -64,6 +67,14 @@ function describeAfter(change: GoogleSheetsApprovalChangeView): string {
       : change.after
   }
 
-  return change.after || '(empty)'
+  return describeValue(change.after)
+}
+
+function describeValue(value: string): string {
+  if (value === '') {
+    return '(empty)'
+  }
+
+  return value.trim() === '' ? '(spaces)' : value
 }
 </script>

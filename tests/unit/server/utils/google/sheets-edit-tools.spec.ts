@@ -136,5 +136,11 @@ describe('buildGoogleSheetsEditTools', () => {
       .catch((exception: unknown) => exception)
 
     expect(readGoogleToolFailure(failure)).toMatchObject(record)
+    expect((failure as Error).message).toBe(
+      record.outcome === 'http_error'
+        ? 'Google did not confirm the change, so it may or may not have been '
+        + 'made. Check before trying again.'
+        : 'Stopped.',
+    )
   })
 })

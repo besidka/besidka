@@ -7226,10 +7226,20 @@ string), the comparison, then one `batchUpdate`, which Google applies as a
 whole or not at all. One change that does not fit stops the call, and the
 refusal names its number.
 
-- A typed value matches as it was typed or as it is shown. A formula matches
-  only its own text, so a card that replaces a formula always shows it. A
-  cell that another formula fills is refused. A cell that the answer left out
-  is unknown, never empty.
+- A typed value matches as it was typed, as it is shown, or in the form
+  `google__drive_read_file` gives (`2026-12-23`, `09:00:00`, `30:15:00`),
+  compared as a number. A formula matches only its own text, so a card that
+  replaces a formula always shows it. A cell that another formula fills is
+  refused. A cell that the answer left out is unknown, never empty. An empty
+  `before` matches only an empty cell: a value that does not show (`;;;`,
+  invisible characters) is `hidden_value`.
+- `after` becomes a number only when the code can read it exactly for the
+  number format of the cell, or for the format the same call sets there: a
+  number with a dot, `50%`, an ISO date, a time or a duration. Text that was
+  probably meant as one (`5,50`, `$1,300.00`, `10.12.2025`, a bare `50` in a
+  percent cell) is refused with `unclear_value`, because a sheet stores it as
+  text and every sum then skips the cell. Text without digits (`n/a`) is
+  text, and the format `@` in the same call keeps anything as text.
 - The Sheets API has no revision guard like the one of Docs. A change someone
   makes between the read and the write is not detected; the window is well
   under a second, the Sheet is not shared, and the version history keeps both.
@@ -7239,7 +7249,8 @@ refusal names its number.
 call only the functions of an allowlist (`isAllowedSheetsFormula` in
 `shared/utils/google-sheets-edit.ts`). Quoted texts and tab names are removed
 in one pass from the left, so a quote inside the other kind of quote cannot
-hide a call. `HYPERLINK`, `INDIRECT`, `LAMBDA`, named functions and scripts
+hide a call. A comment, an invisible character or a bracket after anything
+but a function name or an operator is refused. `HYPERLINK`, `INDIRECT`, `LAMBDA`, named functions and scripts
 are refused. Only a text that starts with `=` becomes a formula: values are
 sent as typed values, never as `USER_ENTERED` text.
 

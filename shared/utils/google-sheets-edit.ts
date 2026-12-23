@@ -200,19 +200,27 @@ export function parseSheetsArea(range: string): GoogleSheetsArea | null {
 
 const FORMULA_QUOTED = /"(?:[^"]|"")*"|'(?:[^']|'')*'/g
 const FORMULA_CALL = /([\p{L}\p{N}\p{M}_.$\\]+)\s*\(/gu
+const FORMULA_CHARACTERS
+  = /^[\p{L}\p{N}\p{M}\s_.$\\+\-*/^&=<>(),;:!%{}#@?~]*$/u
+const FORMULA_UNCLEAR_BRACKET = /\/\*|[})%#@!?~]\s*\(/
 
 /**
  * Whether a formula calls only allowed functions. Texts and quoted tab
  * names are taken out first, in one pass from the left, so a quote of one kind
- * inside the other cannot hide a call. A quote left over means the formula
- * was not understood, so it is refused.
+ * inside the other cannot hide a call. A quote left over, a comment, an
+ * invisible character or a bracket that follows neither a function name nor
+ * an operator means the formula was not understood, so it is refused.
  */
 export function isAllowedSheetsFormula(formula: string): boolean {
   const code = formula
     .slice(1)
     .replace(FORMULA_QUOTED, ' 0 ')
 
-  if (/["']/.test(code) || code.trim().length === 0) {
+  const isUnderstood = code.trim().length > 0
+    && FORMULA_CHARACTERS.test(code)
+    && !FORMULA_UNCLEAR_BRACKET.test(code)
+
+  if (!isUnderstood) {
     return false
   }
 

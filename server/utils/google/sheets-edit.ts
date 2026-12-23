@@ -35,6 +35,7 @@ import {
   numberFormatToWrite,
   readLiveCell,
 } from '~~/server/utils/google/sheets-edit-values'
+import type { SheetNumberFormat } from '~~/server/utils/google/sheets-edit-values'
 
 const SPREADSHEETS_URL = 'https://sheets.googleapis.com/v4/spreadsheets'
 const GOOGLE_SHEET_MIME_TYPE = 'application/vnd.google-apps.spreadsheet'
@@ -268,6 +269,38 @@ function parseCells(body: JsonRecord): Map<string, JsonRecord> {
 }
 
 /**
+ * The number format the same call gives a cell, the last one when several
+ * ranges cover it, or null when the call leaves its format alone.
+ */
+function newFormatOf(
+  formats: ReadonlyArray<PlacedChange<GoogleSheetsSetFormatChange>>,
+  tab: SheetTab,
+  cell: GoogleSheetsSetCellChange,
+): SheetNumberFormat | null {
+  const covering = formats.findLast((format) => {
+    const { startRow, endRow, startColumn, endColumn } = format.change.area
+
+    return format.tab.sheetId === tab.sheetId
+      && cell.row >= startRow
+      && cell.row < (endRow ?? tab.rowCount)
+      && cell.column >= startColumn
+      && cell.column < endColumn
+  })
+
+  if (!covering) {
+    return null
+  }
+
+  if (covering.change.format === GOOGLE_SHEETS_AUTOMATIC_FORMAT) {
+    return { formatType: '', pattern: '' }
+  }
+
+  const { type, pattern } = numberFormatToWrite(covering.change.format)
+
+  return { formatType: type, pattern }
+}
+
+/**
  * The batch of a Sheets edit, or the first change that no longer fits the
  * live cells. A cell the answer left out is unknown, never empty, so it is
  * refused as unreadable.
@@ -296,6 +329,19 @@ function planRequests(
       return { ok: false, failure: { code: match, changeIndex: index } }
     }
 
+    const values = cellValueToWrite(
+      change,
+      live,
+      newFormatOf(placement.formats, tab, change),
+    )
+
+    if (!values) {
+      return {
+        ok: false,
+        failure: { code: 'unclear_value', changeIndex: index },
+      }
+    }
+
     requests.push({
       updateCells: {
         start: {
@@ -303,7 +349,7 @@ function planRequests(
           rowIndex: change.row,
           columnIndex: change.column,
         },
-        rows: [{ values: [cellValueToWrite(change.after, live)] }],
+        rows: [{ values: [values] }],
         fields: 'userEnteredValue',
       },
     })

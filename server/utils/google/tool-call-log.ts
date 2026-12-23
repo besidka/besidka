@@ -102,8 +102,14 @@ const NAMED_HTTP_STATUSES: readonly number[] = [
 
 const GENERIC_HTTP_TEXT = `${ERROR_TEXT_PREFIX}Google answered with an error.`
 
-const UNCONFIRMED_WRITE_TEXT = `${ERROR_TEXT_PREFIX}Google did not confirm the `
+/**
+ * What both the model and the stored chat say about a write Google did not
+ * answer clearly.
+ */
+export const GOOGLE_UNCONFIRMED_WRITE_MESSAGE = 'Google did not confirm the '
   + 'change, so it may or may not have been made. Check before trying again.'
+const UNCONFIRMED_WRITE_TEXT
+  = `${ERROR_TEXT_PREFIX}${GOOGLE_UNCONFIRMED_WRITE_MESSAGE}`
 
 const AMBIGUOUS_WRITE_OUTCOMES: ReadonlySet<GoogleToolCallOutcome> = new Set([
   'timeout',

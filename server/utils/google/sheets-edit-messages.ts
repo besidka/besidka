@@ -8,6 +8,8 @@ export const GOOGLE_SHEETS_EDIT_CHANGE_CODES = [
   'tab_not_found',
   'outside_sheet',
   'value_changed',
+  'hidden_value',
+  'unclear_value',
   'formula_cell',
   'computed_cell',
 ] as const
@@ -76,6 +78,17 @@ export const GOOGLE_SHEETS_EDIT_FAILURE_MESSAGES: Readonly<
   value_changed: 'The cell does not hold the value sent as before. Nothing '
     + 'was changed. Read the file again with google__drive_read_file and '
     + 'send the current value.',
+  hidden_value: 'The cell is not empty: it holds a value that does not '
+    + 'show, because of its number format or because it is only invisible '
+    + 'characters. Nothing was changed. Tell the user, and change it only '
+    + 'when they say what the cell holds.',
+  unclear_value: 'It is not clear which number, date or time the new value '
+    + 'is, and as text it would be left out of every sum. Nothing was '
+    + 'changed. Send a number as 5.5 (a dot, no currency or spaces), a '
+    + 'percentage as 50%, a date as 2026-12-23, a time as 10:30 or a '
+    + 'duration as 30:15:00, in a cell with that number format, or set the '
+    + 'format in the same call with set_format. If it must stay text, set '
+    + 'the format @ in the same call.',
   formula_cell: 'The cell holds a formula, and before did not quote it. '
     + 'Nothing was changed. Send the whole formula as before, starting with '
     + '=, so the user sees that it is replaced.',

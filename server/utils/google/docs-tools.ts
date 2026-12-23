@@ -35,6 +35,7 @@ import type { GoogleEditTarget } from '~~/server/utils/google/edit-target'
 import type { GoogleToolClients } from '~~/server/utils/google/tool-client'
 import type { GoogleSendGuard } from '~~/server/utils/google/send-guard'
 import {
+  GOOGLE_UNCONFIRMED_WRITE_MESSAGE,
   googleReasonForLog,
   markGoogleToolFailure,
 } from '~~/server/utils/google/tool-call-log'
@@ -214,7 +215,11 @@ function isUnconfirmedWrite(failure: GoogleDocsFailure): boolean {
  * was changed, and the stored sentence says why (`refused`).
  */
 function docsFailure(failure: GoogleDocsFailure) {
-  const error = createToolError(failure.message, FAILURE_STATUS[failure.code])
+  const isUnconfirmed = isUnconfirmedWrite(failure)
+  const error = createToolError(
+    isUnconfirmed ? GOOGLE_UNCONFIRMED_WRITE_MESSAGE : failure.message,
+    FAILURE_STATUS[failure.code],
+  )
   const reason = googleReasonForLog(failure.reason)
   const google = {
     ...(failure.httpStatus === undefined
@@ -231,7 +236,7 @@ function docsFailure(failure: GoogleDocsFailure) {
     })
   }
 
-  if (isUnconfirmedWrite(failure)) {
+  if (isUnconfirmed) {
     return markGoogleToolFailure(error, {
       outcome: 'http_error',
       code: failure.code,
