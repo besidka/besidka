@@ -188,6 +188,33 @@ describe('buildChatInstructions', () => {
       .toBe(buildChatInstructions({ ...baseInput }))
   })
 
+  describe('the expired Google connection sentence', () => {
+    it('names the tools of the own client and where to reconnect', () => {
+      const systemText = buildChatInstructions({
+        ...baseInput,
+        expiredGoogleClients: ['byo'],
+      })
+
+      expect(systemText).toContain('own Google client in Besidka has expired')
+      expect(systemText).toContain('Connectors page, under Google Drive')
+      expect(systemText).not.toContain('picked Drive file')
+      expect(systemText.endsWith(DATE_LINE)).toBe(true)
+    })
+
+    it('gives way to the refused-model sentence and is absent by default',
+      () => {
+        expect(buildChatInstructions({
+          ...baseInput,
+          googleToolsWithheldReason: 'model_may_not_receive_google_data',
+          expiredGoogleClients: ['besidka', 'byo'],
+        })).not.toContain('has expired')
+        expect(buildChatInstructions({
+          ...baseInput,
+          expiredGoogleClients: [],
+        })).toBe(buildChatInstructions(baseInput))
+      })
+  })
+
   describe('the Google model-refused sentence', () => {
     const SENTENCE = 'The user has Google services connected in Besidka '
       + '(Drive, Gmail, Calendar), but they are not available to this '

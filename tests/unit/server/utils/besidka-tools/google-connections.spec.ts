@@ -22,7 +22,9 @@ vi.mock('~~/server/utils/mcp/private/google', async (importOriginal) => {
 
 const {
   GOOGLE_SPREADING_BESIDKA_TOOLS,
+  BESIDKA_TOOLS_INSTRUCTIONS,
   buildBesidkaChatTools,
+  buildBesidkaToolsInstructions,
   toBesidkaChatToolName,
   withoutGoogleSpreadingTools,
 } = await import('~~/server/utils/besidka-tools/chat-adapter')
@@ -56,6 +58,37 @@ async function build(holdsGoogleData: () => boolean) {
     logger: { set: vi.fn() },
   })
 }
+
+describe('the Besidka tools line in a chat with Google data', () => {
+  it('names the tools that are off and never the ones the user blocked',
+    () => {
+      const modes = allowAllModes()
+
+      modes.set('rename_file', 'blocked')
+
+      const line = buildBesidkaToolsInstructions({
+        modes,
+        holdsGoogleData: true,
+      })
+
+      expect(line.startsWith(BESIDKA_TOOLS_INSTRUCTIONS)).toBe(true)
+      expect(line).toContain('besidka__update_skill')
+      expect(line).not.toContain('besidka__rename_file')
+      expect(line).toContain('works in a chat without Google content')
+    })
+
+  it('stays as it was without Google data or with every such tool blocked',
+    () => {
+      expect(buildBesidkaToolsInstructions({
+        modes: allowAllModes(),
+        holdsGoogleData: false,
+      })).toBe(BESIDKA_TOOLS_INSTRUCTIONS)
+      expect(buildBesidkaToolsInstructions({
+        modes: withoutGoogleSpreadingTools(allowAllModes()),
+        holdsGoogleData: true,
+      })).toBe(BESIDKA_TOOLS_INSTRUCTIONS)
+    })
+})
 
 describe('Google connection tools in a chat', () => {
   it('offers the status read in the read tier with a chat description',

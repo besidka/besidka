@@ -1,6 +1,7 @@
 import type { ToolSet } from 'ai'
 import { GOOGLE_GMAIL_TOOL_NAMES } from '#shared/utils/google-gmail-tools'
 import { GOOGLE_SCOPES, hasScopes } from '#shared/utils/google-scopes'
+import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
   GOOGLE_TOOL_CATALOG,
   findGoogleCatalogTool,
@@ -55,11 +56,15 @@ import type { SendToolEntry } from '~~/server/utils/tool-approval/send'
  * it was built for. The modes are read for that same client, so a stored
  * "allow" of a picked-file Drive tool that runs on Besidka's client is
  * "ask" here, in the continuation and in the policy alike.
+ * `expiredClients` names the connections that need a reconnect
+ * (`needs_reauth`), so the send can tell the model why their tools are
+ * missing.
  */
 export interface GoogleSendTools {
   tools: ToolSet
   entries: ReadonlyMap<string, SendToolEntry>
   permissionModes?: ReadonlyMap<string, GoogleToolPermissionMode>
+  expiredClients?: readonly GoogleClientMode[]
 }
 
 export function noGoogleSendTools(): GoogleSendTools {
@@ -481,5 +486,14 @@ export async function buildGoogleSendToolCandidates(input: {
     servicesOff,
   )
 
-  return { ...combined, tools: callLog.wrap(combined.tools) }
+  const expiredClients: GoogleClientMode[] = [
+    ...(reasons.drive === 'needs_reauth' ? ['besidka' as const] : []),
+    ...(reasons.byo === 'needs_reauth' ? ['byo' as const] : []),
+  ]
+
+  return {
+    ...combined,
+    tools: callLog.wrap(combined.tools),
+    ...(expiredClients.length ? { expiredClients } : {}),
+  }
 }

@@ -310,6 +310,37 @@ export function withoutGoogleSpreadingTools(
   return filtered
 }
 
+/**
+ * The Besidka tools line of a send. In a chat that holds Google data it also
+ * names the tools `withoutGoogleSpreadingTools` took away, except the ones the
+ * user blocked: without it the model told the user that Besidka cannot change
+ * a skill at all (BES-650). It changes what the model says, never what it may
+ * call.
+ */
+export function buildBesidkaToolsInstructions(input: {
+  modes: ReadonlyMap<string, ToolPermissionMode>
+  holdsGoogleData: boolean
+}): string {
+  const switchedOff = [...GOOGLE_SPREADING_BESIDKA_TOOLS]
+    .filter((toolName) => {
+      return (input.modes.get(toolName) ?? 'blocked') !== 'blocked'
+    })
+    .map(toBesidkaChatToolName)
+
+  if (!input.holdsGoogleData || switchedOff.length === 0) {
+    return BESIDKA_TOOLS_INSTRUCTIONS
+  }
+
+  return [
+    BESIDKA_TOOLS_INSTRUCTIONS,
+    'This chat holds content from Google, so Besidka switched these tools',
+    `off here: ${switchedOff.join(', ')}. When the user asks for what one of`,
+    'them does, say that Besidka can do it, that it is off in this chat',
+    'because of the Google content, and that it works in a chat without',
+    'Google content. Never say that Besidka has no such tool.',
+  ].join(' ')
+}
+
 export function selectBesidkaChatTools(input: {
   modes: ReadonlyMap<string, ToolPermissionMode>
   maxTools: number

@@ -1,6 +1,7 @@
 import type { SupportedProviderId } from '#shared/types/providers.d'
 import { GOOGLE_DATA_PROVIDER_RULES } from '#shared/utils/google-data-policy'
 import type { GoogleDataRule } from '#shared/utils/google-data-policy'
+import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import { providerMeta } from '#shared/utils/provider-meta'
 
 export const GOOGLE_TOOLS_WITHHELD_PART_TYPE = 'data-google-tools-withheld'
@@ -22,6 +23,34 @@ export const GOOGLE_TOOLS_MODEL_REFUSED_INSTRUCTION = 'The user has Google '
   + 'not available to this model. If the request needs them, say so and '
   + 'suggest switching to another model; do not suggest connecting a '
   + 'service.'
+
+const GOOGLE_EXPIRED_CLIENT_TEXT: Record<GoogleClientMode, string> = {
+  besidka: 'The user\'s Google Drive connection in Besidka has expired, so '
+    + 'the tools that read a picked Drive file and save a file to Drive are '
+    + 'not available now.',
+  byo: 'The connection to the user\'s own Google client in Besidka has '
+    + 'expired, so the tools that search Drive, create a file or a folder in '
+    + 'Drive and move files there, and the Gmail and Calendar tools, are not '
+    + 'available now.',
+}
+
+/**
+ * Tells the model that a Google connection the user made has expired
+ * (`needs_reauth`), so it says that instead of quietly making a local file
+ * in place of the one the user asked for in Google (BES-650). Fixed text,
+ * with no account or connection data.
+ */
+export function buildGoogleReconnectInstruction(
+  expiredClients: readonly GoogleClientMode[],
+): string {
+  return [
+    ...expiredClients.map(client => GOOGLE_EXPIRED_CLIENT_TEXT[client]),
+    'If the request needs one of these tools, say first that the connection '
+    + 'has expired and that the user can reconnect it in Besidka on the '
+    + 'Connectors page, under Google Drive. Do not make a file in another '
+    + 'place instead unless the user agrees.',
+  ].join(' ')
+}
 
 export interface GoogleToolsWithheldNote {
   summary: string

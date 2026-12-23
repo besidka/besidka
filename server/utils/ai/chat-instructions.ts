@@ -1,6 +1,10 @@
 import type { ModelTool } from '#shared/types/providers.d'
 import type { GatewayId } from '#shared/types/gateways.d'
-import { GOOGLE_TOOLS_MODEL_REFUSED_INSTRUCTION } from '#shared/utils/google-tools-withheld'
+import type { GoogleClientMode } from '#shared/utils/google-scopes'
+import {
+  buildGoogleReconnectInstruction,
+  GOOGLE_TOOLS_MODEL_REFUSED_INSTRUCTION,
+} from '#shared/utils/google-tools-withheld'
 import type { GoogleToolsWithheldReason } from '#shared/utils/google-tools-withheld'
 import { CHAT_SEARCH_INSTRUCTION } from '~~/server/utils/ai/chat-search-tools'
 import { CURRENT_DATE_SEARCH_HINT } from '~~/server/utils/ai/current-date-instruction'
@@ -23,6 +27,7 @@ export interface ChatInstructionsInput {
   skillsInstructionBlock?: string | null
   connectorsInstructionBlock?: string | null
   googleToolsWithheldReason?: GoogleToolsWithheldReason | null
+  expiredGoogleClients?: readonly GoogleClientMode[]
   toolIndexBlock?: string | null
   codeExecutionInputNames?: string[]
   canSaveRunCodeFiles?: boolean
@@ -72,6 +77,7 @@ export function buildChatInstructions(
     skillsInstructionBlock,
     connectorsInstructionBlock,
     googleToolsWithheldReason,
+    expiredGoogleClients,
     toolIndexBlock,
     codeExecutionInputNames,
     canSaveRunCodeFiles,
@@ -112,6 +118,8 @@ export function buildChatInstructions(
 
   if (googleToolsWithheldReason === 'model_may_not_receive_google_data') {
     instructions.push(GOOGLE_TOOLS_MODEL_REFUSED_INSTRUCTION)
+  } else if (expiredGoogleClients?.length) {
+    instructions.push(buildGoogleReconnectInstruction(expiredGoogleClients))
   }
 
   if (requestedTools.includes('code_execution')) {

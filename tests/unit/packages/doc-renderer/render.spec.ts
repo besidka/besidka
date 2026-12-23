@@ -252,6 +252,27 @@ describe('structure: title, language and headings in every format', () => {
     expect(sheet).not.toContain('_xlfn.XLOOKUP(')
   })
 
+  it('XLSX: a number column keeps the General format, so 8 shows as 8 '
+    + '(BES-650)', async () => {
+    const formatsOf = async (type: string) => {
+      const spec = parseSpec({
+        specVersion: 1,
+        format: 'xlsx',
+        title: 'Hours',
+        sheets: [{
+          name: 'S',
+          columns: [{ header: 'Hours', type }],
+          rows: [[8], [0.5]],
+        }],
+      })
+
+      return parts(await renderSpec(spec))['xl/styles.xml'] as string
+    }
+
+    expect(await formatsOf('number')).not.toContain('0.00')
+    expect(await formatsOf('currency')).toContain('#,##0.00')
+  })
+
   it('XLSX: every cell format inherits the Normal style (BES-528)', async () => {
     const spec = parseSpec({
       specVersion: 1,
