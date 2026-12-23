@@ -324,7 +324,9 @@ export async function buildGoogleSheetsEditTools(
         link,
         message: `Changed ${describeCounts(result.cells, result.formats)} in `
           + 'the original Google Sheet. No copy was made. The earlier state '
-          + 'is in its version history in Google Sheets.',
+          + 'is in its version history in Google Sheets. Other cells, such as '
+          + 'totals, may have changed too: read the file again before you name '
+          + 'their values.',
       } satisfies GoogleToolOutput
     }),
   })) as ToolSet[string]

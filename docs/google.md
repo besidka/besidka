@@ -7249,6 +7249,10 @@ refusal names its number.
   `external_modified_at` on the user's copies of that file (`runEditWrite` in
   `edit-target.ts`), also when the answer is unknown, and the next read
   exports the file again.
+- `google__drive_read_file` takes the Drive id of a picked file for a first
+  page, like the edit tools, because models copy it from a link. It is looked
+  up in the user's own `files` rows. Later pages need the Besidka id the first
+  answer gave, so all pages come from one copy.
 - The Sheets API has no revision guard like the one of Docs. A change someone
   makes between the read and the write is not detected; the window is well
   under a second, the Sheet is not shared, and the version history keeps both.

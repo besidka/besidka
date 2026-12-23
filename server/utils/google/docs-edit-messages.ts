@@ -28,7 +28,7 @@ export const GOOGLE_DOCS_EDIT_FAILURE_MESSAGES: Readonly<
 > = {
   not_found: 'That file id is not a Google Doc the user picked or attached '
     + 'from Google Drive, or Google no longer finds it. Nothing was changed. '
-    + 'Pass the file_id from google__drive_list_picked.',
+    + 'Pass the file_id from google__drive_list_picked as fileId.',
   not_google_doc: 'Only a Google Doc can be edited in place. For any other '
     + 'file, make a corrected copy and save it with google__drive_save_file.',
   not_own_unshared: 'Besidka edits only Google Docs the user owns that are '

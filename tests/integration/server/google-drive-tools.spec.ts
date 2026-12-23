@@ -987,6 +987,24 @@ describe('Google Drive tools', () => {
       expect(mocks.tokenCalls).toBe(0)
     })
 
+    it('takes the Drive id of a picked file for a first page and names the '
+      + 'file on the card', async () => {
+      const copy = await seedFile({ text: SECRET_BODY })
+      const { tools, entries } = await buildTools()
+      const output = await (tools as unknown as ToolMap)[
+        GOOGLE_DRIVE_READ_TOOL_NAME
+      ]!.execute({ fileId: DOC_ID }, { toolCallId: 'call-1' })
+
+      expect(output.content).toContain(SECRET_BODY)
+      expect(output.file.fileId).toBe(copy.id)
+      expect(await entries.get(GOOGLE_DRIVE_READ_TOOL_NAME)
+        ?.describe?.({ fileId: DOC_ID })).toContain('Plan')
+      expect(await rejectionOf(runTool(GOOGLE_DRIVE_READ_TOOL_NAME, {
+        fileId: DOC_ID,
+        offset: 5,
+      }))).toContain('not one of the files the user picked')
+    })
+
     it('reads the stored copy while the Drive original is unchanged',
       async () => {
         const copy = await seedFile({ text: `# Plan\n\n${SECRET_BODY}` })
