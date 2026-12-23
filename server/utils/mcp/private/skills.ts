@@ -12,6 +12,7 @@ import {
 } from '#shared/utils/skills-policy'
 import { sanitizeConnectorText } from '#shared/utils/connectors-text'
 import { SKILL_DESCRIPTION_MAX } from '#shared/utils/skills/frontmatter'
+import { isSkillVersionFromGoogleChat } from '#shared/utils/skills/google-chat-update'
 import type { SkillChange } from '#shared/utils/skills/edit'
 import * as schema from '~~/server/db/schema'
 import { createAuthRateLimitStorage } from '~~/server/utils/auth-rate-limit'
@@ -100,6 +101,10 @@ const BUDGET_UNAVAILABLE_RETRY_SECONDS = 60
 
 export type McpSkillKind = 'skill' | 'command'
 
+export const SKILL_PENDING_GOOGLE_VERSION_MESSAGE = 'This version was written '
+  + 'in a chat that holds Google data and waits until the user accepts it, '
+  + 'so it cannot be read here before that. Read the current version instead.'
+
 export interface McpSkillContext {
   db: DbClient
   kv: FeatureKv & SkillStageKv
@@ -113,6 +118,7 @@ export interface McpSkillContext {
    * so its update is accepted at once. Never set over MCP.
    */
   acceptsUpdate?: boolean
+  isGoogleDerived?: () => boolean
 }
 
 export interface McpSkillListInput {
@@ -439,6 +445,11 @@ export async function listMcpSkills(
   }
 }
 
+/**
+ * The files of one version. A pending version from a chat with Google data
+ * is readable only inside such a chat until the user accepts it: a connected
+ * app and any other chat would otherwise get text the user has not reviewed.
+ */
 export async function getMcpSkill(
   context: McpSkillContext,
   input: McpSkillGetInput,
@@ -460,6 +471,19 @@ export async function getMcpSkill(
       status: 404,
       message: 'Version not found. It does not exist or was removed with '
         + 'the older versions.',
+    })
+  }
+
+  if (
+    version === skill.pendingVersion
+    && isSkillVersionFromGoogleChat(versionRow)
+    && context.isGoogleDerived?.() !== true
+  ) {
+    throw createError({
+      status: 403,
+      message: SKILL_PENDING_GOOGLE_VERSION_MESSAGE,
+      why: 'The version was written in a chat that holds Google data.',
+      fix: 'Read the current version, or wait until the user accepts this one.',
     })
   }
 
@@ -658,6 +682,7 @@ async function stageMcpFileChanges(
       skillId: input.id,
       baseVersion,
       changes: input.changes,
+      isGoogleDerived: context.isGoogleDerived,
       beforeWrite: () => enforceMcpSkillWriteLimit(context),
       logger: context.logger,
     })

@@ -91,11 +91,11 @@ export const updateSkillBesidkaTool = defineBesidkaTool({
   },
   access: 'write',
   chat: { expose: true, tier: 'ask-every-time' },
-  chatDescription: 'Change the files of one of the user\'s skills, its '
-    + '/command, or both. The user\'s approval on the card accepts file '
-    + 'changes. If the result says accepted: false, give the user its '
-    + 'reviewUrl. Read the skill with get_skill first and send its version '
-    + 'as baseVersion with file changes.',
+  chatDescription: 'Change the files of one of the user\'s skills or its '
+    + '/command. Approval on the card accepts file changes; if the result '
+    + 'says accepted: false, give its reviewUrl. Read the skill with '
+    + 'get_skill first and send its version as baseVersion. Omit command '
+    + 'unless asked to change it; null alone removes it.',
   summarize: (input: UpdateSkillInput) => {
     const parts: string[] = []
 

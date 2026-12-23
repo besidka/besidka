@@ -72,10 +72,25 @@ describe('the Besidka tools line in a chat with Google data', () => {
       })
 
       expect(line.startsWith(BESIDKA_TOOLS_INSTRUCTIONS)).toBe(true)
-      expect(line).toContain('besidka__update_skill')
+      expect(line).toContain('besidka__create_skill')
+      expect(line.indexOf('besidka__update_skill'))
+        .toBeLessThan(line.indexOf('besidka__create_skill'))
+      expect(line.slice(line.indexOf('tools off here')))
+        .not.toContain('besidka__update_skill')
       expect(line).not.toContain('besidka__rename_file')
       expect(line).toContain('works in a chat without Google content')
     })
+
+  it('does not speak of update_skill when the user blocked it', () => {
+    const modes = allowAllModes()
+
+    modes.set('update_skill', 'blocked')
+
+    expect(buildBesidkaToolsInstructions({
+      modes,
+      holdsGoogleData: true,
+    })).not.toContain('besidka__update_skill')
+  })
 
   it('stays as it was without Google data or with every such tool blocked',
     () => {

@@ -1,4 +1,5 @@
 import { APICallError } from 'ai'
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   JEV_SKILL_QUESTION_IDS,
@@ -6,6 +7,8 @@ import {
 } from '#shared/utils/jev-policy'
 import { analyzeSkillFiles } from '#shared/utils/skills/analyze'
 import type { SkillArchiveFile } from '#shared/utils/skills/archive'
+import { SKILL_GOOGLE_CHAT_UPDATE_NOTE } from '#shared/utils/skills/google-chat-update'
+import * as schema from '~~/server/db/schema'
 import { createJevDecisionModel } from '~~/server/utils/jev/client'
 import {
   createMemoryExtractionTestDb,
@@ -199,6 +202,30 @@ describe('skill screen services', () => {
       expect(mocks.decide).not.toHaveBeenCalled()
       expect(kv.values.size).toBe(0)
     })
+  })
+
+  it('never sends a version saved in a chat with Google data', async () => {
+    const { skillId } = await seedSkillWithFiles(testDb.db, bucket, {
+      userId,
+      files: { 'SKILL.md': skillMarkdown() },
+    })
+
+    await testDb.db.update(schema.skillVersions)
+      .set({ note: SKILL_GOOGLE_CHAT_UPDATE_NOTE })
+      .where(eq(schema.skillVersions.skillId, skillId))
+
+    const result = await screenSkillVersion({
+      db: testDb.db,
+      kv,
+      bucket,
+      userId,
+      skillId,
+      version: 1,
+      rest: false,
+    })
+
+    expect(result.state).toBe('unavailable')
+    expect(mocks.decide).not.toHaveBeenCalled()
   })
 
   describe('ownership', () => {

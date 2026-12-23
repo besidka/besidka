@@ -6,6 +6,7 @@ import type { SkillAnalysisInputFile } from '#shared/utils/skills/analyze'
 import type { SkillChange } from '#shared/utils/skills/edit'
 import { scanSkillText } from '#shared/utils/skills/findings'
 import type { SkillFinding } from '#shared/utils/skills/findings'
+import { SKILL_GOOGLE_CHAT_UPDATE_NOTE } from '#shared/utils/skills/google-chat-update'
 import {
   parseSkillMarkdown,
   renameSkillMarkdown,
@@ -569,6 +570,7 @@ async function persistMcpPendingVersion(input: {
   prepared: Awaited<ReturnType<typeof prepareSkillVersion>>
   findingCounts: Record<string, number>
   sourceVersion: string
+  isFromGoogleChat: boolean
 }): Promise<number> {
   const { db, bucket, userId, skillId } = input
   const [latest] = await db.select({ version: schema.skillVersions.version })
@@ -610,7 +612,9 @@ async function persistMcpPendingVersion(input: {
       licenseClass: input.prepared.license.class,
       licenseFileSha256: input.prepared.license.licenseFileSha256,
       findings: input.findingCounts,
-      note: UPDATE_NOTE,
+      note: input.isFromGoogleChat
+        ? SKILL_GOOGLE_CHAT_UPDATE_NOTE
+        : UPDATE_NOTE,
     },
     files: input.files.map((file) => {
       return {
@@ -691,7 +695,9 @@ async function persistMcpPendingVersion(input: {
  * (docs/skills.md section 3.4). The current version stays in use, and the
  * skill stays on or off as it was, until the user accepts the update.
  * License and notice files are protected whatever the license class, and a
- * changed `name` is refused.
+ * changed `name` is refused. `isGoogleDerived` is set by a chat: an update
+ * from a chat that holds Google data is noted as such, and the TypeSafe AI
+ * check skips it.
  */
 export async function stageSkillUpdateForMcpClient(input: {
   db: DbClient
@@ -701,6 +707,7 @@ export async function stageSkillUpdateForMcpClient(input: {
   skillId: string
   baseVersion: number
   changes: SkillChange[]
+  isGoogleDerived?: () => boolean
   beforeWrite?: () => Promise<void>
   logger: LoggerLike
 }): Promise<StagedMcpSkillUpdate> {
@@ -869,6 +876,7 @@ export async function stageSkillUpdateForMcpClient(input: {
     prepared,
     findingCounts,
     sourceVersion: await createSkillSourceVersion(prepared.sha256),
+    isFromGoogleChat: input.isGoogleDerived?.() === true,
   })
 
   await invalidateStorageCache(userId, input.logger)
