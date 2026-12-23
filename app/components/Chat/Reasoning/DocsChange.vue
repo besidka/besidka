@@ -1,11 +1,11 @@
 <template>
   <div
-    class="min-w-0 rounded-box bg-base-200 p-2 text-xs"
+    class="min-w-0 rounded-box bg-base-200 p-1 text-xs"
     data-testid="reasoning-approval-step-docs-change"
   >
     <template v-if="view.kind === 'docs-edit'">
       <ol
-        class="flex max-h-60 flex-col gap-2 overflow-auto rounded-box outline-offset-2 focus:outline-2 focus:outline-accent"
+        class="scroll-list flex max-h-60 flex-col gap-2 -outline-offset-2 focus:outline-2 focus:outline-accent"
         tabindex="0"
         role="region"
         aria-label="Suggested changes"
@@ -35,14 +35,17 @@
         </li>
       </ol>
       <p
-        class="mt-2 text-base-content/60"
+        class="mt-1 px-1 pb-1 text-base-content/60"
         data-testid="reasoning-approval-step-docs-change-note"
       >
         Added as suggestions. Nothing is overwritten: you accept or reject
         each one in Google Docs.
       </p>
     </template>
-    <template v-else>
+    <div
+      v-else
+      class="p-1"
+    >
       <p class="text-base-content/60">
         New content · {{ lineCountText }}
       </p>
@@ -67,7 +70,7 @@
           {{ loss }}
         </li>
       </ul>
-    </template>
+    </div>
   </div>
 </template>
 

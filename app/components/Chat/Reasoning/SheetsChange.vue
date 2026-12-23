@@ -1,10 +1,10 @@
 <template>
   <div
-    class="min-w-0 rounded-box bg-base-200 p-2 text-xs"
+    class="min-w-0 rounded-box bg-base-200 p-1 text-xs"
     data-testid="reasoning-approval-step-sheets-change"
   >
     <ol
-      class="flex max-h-60 flex-col gap-2 overflow-auto rounded-box outline-offset-2 focus:outline-2 focus:outline-accent"
+      class="scroll-list flex max-h-60 flex-col gap-2 -outline-offset-2 focus:outline-2 focus:outline-accent"
       tabindex="0"
       role="region"
       aria-label="Spreadsheet changes"
@@ -34,7 +34,7 @@
       </li>
     </ol>
     <p
-      class="mt-2 text-base-content/60"
+      class="mt-1 px-1 pb-1 text-base-content/60"
       data-testid="reasoning-approval-step-sheets-change-note"
     >
       Changes the original spreadsheet. The earlier state stays in its version
