@@ -2802,10 +2802,47 @@ agent never switches a skill on):
 - Chats (the built-in Besidka connector): `list_skills` and `get_skill` are
   `read` tier; `create_skill`, `update_skill`, `rename_skill`, `import_skill`
   and `delete_skills` are `ask-every-time`. `set_project_skills` stays out of
-  chats. The four write tools are in `GOOGLE_SPREADING_BESIDKA_TOOLS`, so a
-  send that holds Google data never offers them. With the default modes the
-  read and write tiers fill the 24 up-front slots, so the ask-every-time tier
-  loads from the tool index.
+  chats. `create_skill`, `rename_skill` and `import_skill` are in
+  `GOOGLE_SPREADING_BESIDKA_TOOLS`, so a send that holds Google data never
+  offers them. With the default modes the read and write tiers fill the 24
+  up-front slots, so the ask-every-time tier loads from the tool index.
+- `update_skill` in a chat with Google data (BES-652, owner decision of
+  2026-12-23). Before, the user could not ask for a fix of the skill that had
+  just run on their Google Sheet. Now the tool is offered there, with these
+  limits:
+  - It asks every time with Allow once only. Rule 14 of the approval policy
+    ignores Always allow and "Allow in this chat" once the send holds Google
+    data. The calls of one model step are decided before the first Google
+    read of that step, so `runHandler` also refuses a call the user did not
+    approve; the model calls it again and the card appears.
+  - The card shows the whole new text of every file, and every delete and
+    rename (`server/utils/besidka-tools/skill-update-preview.ts`), with hidden
+    characters written as codes such as `[U+200B]`. A
+    text over `TOOL_APPROVAL_PREVIEW_MAX_LENGTH` (20,000 characters) is
+    refused without a prompt, because the user could not read all of it. In
+    other chats the card cuts it and says so.
+  - A `command` is refused without a prompt. A new command switches the skill
+    off until a review in Besidka, and the Privacy Policy speaks only of the
+    text.
+  - The approval accepts the update at once, as in any other chat (BES-656,
+    below). It stays pending only when the skill still has the status
+    `needs-review` or the update needs the license tick. Until the user accepts
+    such a version in Besidka, `get_skill` returns it only in a chat with
+    Google data, never to a connected app or another chat.
+  - The tool is offered up front there, not through the tool index, and the
+    tools line of the system prompt says how to change a skill before it lists
+    the tools that are off. With the list first, GPT-5.4 mini told the user
+    that skill changes are off and never called the tool.
+  - The version carries the note `SKILL_GOOGLE_CHAT_UPDATE_NOTE`, and the
+    TypeSafe AI check answers `unavailable` for it, because no TypeSafe AI
+    check runs on such a chat. The rule scan still runs. A later edit or
+    restore by the user, or an update by the assistant in a chat without
+    Google data, makes a version with another note, so the check can read the
+    text again then. Such a version builds on the current one, never on a
+    pending one, so it holds only text the user accepted.
+  - Accepted risk: the text the user approved is their skill from
+    then on. Later chats and connected apps with `skills:read` can read it, and
+    disconnecting Google does not delete it.
 - The Privacy Policy (Connected AI apps, Besidka's own tools) says so.
 
 **Updates keep the skill on (BES-656, MCP 6.1.0, 2026-12-23).** Owner request:
@@ -2826,6 +2863,15 @@ never reaches a model.
   hash. In every other case the version stays pending: a call that ran on
   Always allow or a chat grant, a longer text, a skill with status
   `needs-review`, or an update that needs the license tick.
+- **Refused before the card** (BES-652), because the answer of the user could
+  not change it: a new SKILL.md without a valid name and description at its
+  top. The model gets the reason and is told to call the tool again, not to
+  answer without it. It often takes the text from `activate_skill`, which
+  leaves that block out, so the message sends it to `get_skill`.
+- **A null command next to file changes is ignored in a chat**
+  (`normalizeSkillUpdateInput`, BES-652). Some models fill every optional
+  field, and a fix of the text would then remove the command of the skill.
+  Null alone still removes it, and MCP is unchanged.
 - **Over MCP** a call is never accepted by itself. Since MCP 6.2.0 (BES-659)
   an app that can show questions asks the user on the spot, "Use the new
   version" or "Keep the current version for now", with the changed files, new

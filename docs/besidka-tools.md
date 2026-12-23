@@ -433,12 +433,14 @@ A new skill, a rename and a new command are saved switched off with
 its approval card, and the user's approval of that card accepts the update at
 once; a call that ran without a card, or a text over the card's 20,000
 characters, stays a pending update (`isApprovedInFull`, BES-656). A chat can
-never switch a skill on; `set_project_skills` stays excluded. The four
-write tools are in `GOOGLE_SPREADING_BESIDKA_TOOLS`. In a chat that holds
-Google data the tools line of the system prompt names the tools that list
+never switch a skill on; `set_project_skills` stays excluded.
+`create_skill`, `rename_skill` and `import_skill` are in
+`GOOGLE_SPREADING_BESIDKA_TOOLS`; `update_skill` is offered in a chat with
+Google data too (BES-652), always with a card that shows the whole new text.
+In such a chat the tools line of the system prompt names the tools that are
 switched off, except the ones the user blocked
-(`buildBesidkaToolsInstructions`, BES-650), so the model says why a skill
-cannot be changed there instead of saying that no such tool exists. Details in
+(`buildBesidkaToolsInstructions`, BES-650), so the model says why it cannot
+use them there instead of saying that no such tool exists. Details in
 `docs/skills.md`, section 11, "Commands, imports and chats".
 
 The route adds a short system block that explains the `besidka__` tools and
