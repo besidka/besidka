@@ -2816,6 +2816,10 @@ never reaches a model.
   diff and one Accept button.
 - **One button** is for updates of origin `mcp` to a `ready` skill. GitHub
   updates, imports and skills that were never reviewed keep their ticks.
+  The ticks also come back when the dialog cannot show every change: a cut
+  diff, a file that was not compared, or a hidden text longer than the 60
+  characters a diff line shows. Such a file gets a button that shows its whole
+  new text.
 - **Still switched off** with `needs-review`: a new skill, a rename and a new
   command (K10, K15). A call that changes files and sets a command accepts the
   files first and writes the command last, so the skill ends off.

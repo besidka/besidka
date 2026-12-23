@@ -562,6 +562,34 @@ type BesidkaCallDescriber = (
  * the skill instead of its id. Ids the user does not own, or that do not
  * decode, are left out of the titles but counted.
  */
+/**
+ * What allowing an `update_skill` call does, for its approval card: the same
+ * conditions that decide whether the call accepts its own update.
+ */
+function describeSkillUpdateEffect(
+  skill: Pick<typeof schema.skills.$inferSelect, 'enabled' | 'status'>,
+  input: unknown,
+): string | null {
+  if (!isRecord(input) || !Array.isArray(input.changes)) {
+    return null
+  }
+
+  if (input.changes.length === 0) {
+    return null
+  }
+
+  if (skill.status !== 'ready' || !fitsSkillUpdatePreview(input)) {
+    return 'The new text then waits for your review in Besidka.'
+  }
+
+  if (typeof input.command === 'string' || !skill.enabled) {
+    return 'If you allow it, the new text is accepted and the skill is off '
+      + 'until you turn it on.'
+  }
+
+  return 'If you allow it, the new text is used from your next message.'
+}
+
 const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
   delete_chats: async (db, userId, input) => {
     const slugs = readStrings(input, 'slugs')
@@ -608,7 +636,11 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       return null
     }
 
-    const [skill] = await db.select({ name: schema.skills.name })
+    const [skill] = await db.select({
+      name: schema.skills.name,
+      enabled: schema.skills.enabled,
+      status: schema.skills.status,
+    })
       .from(schema.skills)
       .where(and(
         eq(schema.skills.id, skillId),
@@ -619,10 +651,16 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       return candidate.name === UPDATE_SKILL_TOOL_NAME
     })
 
-    return skill && tool
-      ? summarizeBesidkaToolCall(tool, input)
-        .replace(plainToken(skillId), quoteText(skill.name, 64))
-      : null
+    if (!skill || !tool) {
+      return null
+    }
+
+    const summary = summarizeBesidkaToolCall(tool, input)
+      .replace(plainToken(skillId), () => quoteText(skill.name, 64))
+
+    return [summary, describeSkillUpdateEffect(skill, input)]
+      .filter(Boolean)
+      .join('. ')
   },
 }
 

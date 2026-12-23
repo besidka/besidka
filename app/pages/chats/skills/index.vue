@@ -240,10 +240,20 @@ const selectedId = computed<string | null>(() => {
 const route = useRoute()
 const router = useRouter()
 
+const isHydrated = shallowRef<boolean>(false)
+
+onNuxtReady(() => {
+  isHydrated.value = true
+})
+
+/**
+ * Opens the skill a link names. It waits for the end of hydration: a dialog
+ * that opens while the server's page is still being hydrated breaks it.
+ */
 watch(
-  [hasLoaded, () => route.query.skill],
-  async ([isLoaded, requestedId]) => {
-    if (!isLoaded || typeof requestedId !== 'string') {
+  [hasLoaded, isHydrated, () => route.query.skill],
+  async ([isLoaded, isReady, requestedId]) => {
+    if (!isLoaded || !isReady || typeof requestedId !== 'string') {
       return
     }
 

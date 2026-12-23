@@ -33,6 +33,15 @@ describe('buildSkillUpdatePreview', () => {
       + '[U+E0041]')
   })
 
+  it('writes a run of joiners after an emoji as codes', () => {
+    const content = '❤\uFE0F\uFE0F\uFE0F 👩\u200D\u200D💻'
+
+    expect(buildSkillUpdatePreview({
+      changes: [{ op: 'put', path: 'a.md', content }],
+    })).toBe('New text of a.md:\n\n❤\uFE0F[U+FE0F][U+FE0F] '
+      + '👩\u200D[U+200D]💻')
+  })
+
   it('shows a removed command', () => {
     expect(buildSkillUpdatePreview({ command: null }))
       .toBe('Remove the command')

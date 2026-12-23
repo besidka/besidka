@@ -32,18 +32,20 @@ function describeChange(change: unknown): string {
   return 'Unknown change'
 }
 
-const AFTER_EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F]$/u
-const EMOJI_JOINERS: ReadonlySet<string> = new Set(['\u200D', '\uFE0F'])
+const EMOJI_BEFORE_JOINER: Readonly<Record<string, RegExp>> = {
+  '\u200D': /[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F]$/u,
+  '\uFE0F': /\p{Extended_Pictographic}$/u,
+}
 
 /**
  * The text with every hidden character written as its code, such as
  * `[U+200B]`, so the card cannot hide a part of what is approved. The
- * joiners inside an emoji stay as they are.
+ * joiners inside an emoji stay as they are, once each.
  */
-function showHiddenCharacters(text: string): string {
+function writeHiddenCharactersAsCodes(text: string): string {
   return text.replace(HIDDEN_CHARACTER_PATTERN, (character, offset) => {
-    const isInEmoji = EMOJI_JOINERS.has(character)
-      && AFTER_EMOJI.test(text.slice(Math.max(0, offset - 2), offset))
+    const isInEmoji = EMOJI_BEFORE_JOINER[character]
+      ?.test(text.slice(Math.max(0, offset - 2), offset))
 
     if (isInEmoji) {
       return character
@@ -76,7 +78,7 @@ function buildText(input: unknown): string {
     }).join('\n\n')
     : parts[0] ?? ''
 
-  return showHiddenCharacters(text)
+  return writeHiddenCharactersAsCodes(text)
 }
 
 /**

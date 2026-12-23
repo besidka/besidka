@@ -298,7 +298,7 @@ test('a skill with a dynamic-context line and a webhook image needs both ticks',
     .toHaveText('3 to look at')
 })
 
-test('an update link opens the review, and accepting keeps the skill on', async ({ browser }) => {
+test('a waiting update opens in the review and can be accepted', async ({ browser }) => {
   const page = await openGrantedMember(browser, 'e2e-skills-update')
   const skillName = `e2e-update-${Date.now()}`
   const skillId = await createSkillByApi(
@@ -327,18 +327,19 @@ test('an update link opens the review, and accepting keeps the skill on', async 
     },
   })
 
-  expect(await commit.json()).toMatchObject({ kind: 'pending' })
+  expect(await commit.json()).toMatchObject({
+    kind: 'pending',
+    pendingVersion: 2,
+  })
 
-  await page.goto(`/chats/skills?skill=${skillId}&review=1`)
+  await page.goto('/chats/skills')
   await waitForHydration(page)
+  await page.getByTestId('skills-review-banner-action').click()
 
   const review = page.getByTestId('skill-update-review')
   const accept = page.getByTestId('skill-update-accept')
 
   await expect(review).toContainText('List the owners first.')
-  await expect(page.getByTestId('skill-update-state'))
-    .toContainText('The skill is on.')
-  await expect(page).toHaveURL(/\/chats\/skills$/)
   await expect(accept).toBeDisabled()
   await page.getByTestId('skill-update-reviewed').check()
   await page.getByTestId('skill-update-license-tick').check()
@@ -348,9 +349,66 @@ test('an update link opens the review, and accepting keeps the skill on', async 
   const response = await page.request.get(`/api/v1/skills/${skillId}`)
 
   expect(await response.json()).toMatchObject({
+    currentVersion: 3,
+    pendingVersion: null,
+  })
+})
+
+test('an update link opens the review without an error and keeps the skill on', async ({ browser }) => {
+  const page = await openGrantedMember(browser, 'e2e-skills-update-link')
+  const skillName = `e2e-link-${Date.now()}`
+  const skillId = await createSkillByApi(
+    page,
+    skillName,
+    'Summarize a meeting',
+  )
+  const preview = await page.request.post('/api/v1/skills/import/text', {
+    data: {
+      text: skillMarkdown({
+        name: skillName,
+        description: 'Summarize a meeting',
+        body: '# Recap\n\nList the owners first.\n',
+      }),
+    },
+  })
+  const commit = await page.request.post('/api/v1/skills/import/commit', {
+    data: {
+      stageId: (await preview.json()).stageId,
+      acknowledged: true,
+      licenseAcknowledged: true,
+      asUpdateOf: skillId,
+    },
+  })
+
+  expect(await commit.json()).toMatchObject({ kind: 'pending' })
+
+  const pageErrors: string[] = []
+
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      pageErrors.push(message.text())
+    }
+  })
+  await page.goto(`/chats/skills?skill=${skillId}&review=1`)
+
+  const review = page.getByTestId('skill-update-review')
+
+  await expect(review).toContainText('List the owners first.')
+  await expect(page.getByTestId('skill-update-state'))
+    .toContainText('The skill is on.')
+  await expect(page).toHaveURL(/\/chats\/skills$/)
+  expect(pageErrors).toEqual([])
+
+  await page.getByTestId('skill-update-reviewed').check()
+  await page.getByTestId('skill-update-license-tick').check()
+  await page.getByTestId('skill-update-accept').click()
+  await expect(review).toBeHidden()
+
+  const response = await page.request.get(`/api/v1/skills/${skillId}`)
+
+  expect(await response.json()).toMatchObject({
     enabled: true,
     status: 'ready',
-    currentVersion: 2,
     pendingVersion: null,
   })
 })

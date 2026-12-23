@@ -485,6 +485,54 @@ describe('Profile/Skills/UpdateReview', () => {
       .toBe(false)
   })
 
+  it.each([
+    ['the diff is cut', { truncated: true }, []],
+    ['a file was not compared', {}, [{ path: 'z.md', status: 'modified' }]],
+    ['a hidden text is cut', {
+      files: [{
+        path: 'SKILL.md',
+        status: 'modified',
+        added: 1,
+        removed: 0,
+        truncated: false,
+        lines: [{ kind: 'add', text: '\u{E0041}'.repeat(61) }],
+      }],
+    }, []],
+  ])('keeps the ticks when %s', async (_reason, changes, skipped) => {
+    setUp({ origin: 'mcp' })
+
+    const current = diff.value as { diff: object, skipped: unknown[] }
+
+    diff.value = {
+      ...current,
+      diff: { ...current.diff, ...changes },
+      skipped,
+    }
+    await mountReview()
+
+    const accept = get('skill-update-accept') as HTMLButtonElement
+
+    expect(accept.disabled).toBe(true)
+
+    await check('skill-update-reviewed')
+
+    expect(accept.disabled).toBe(false)
+  })
+
+  it('shows no local-edits warning for an update from an app', async () => {
+    setUp({
+      origin: 'mcp',
+      history: [
+        { version: 5, origin: 'mcp', isPending: true },
+        { version: 4, origin: 'editor' },
+        { version: 3, origin: 'import' },
+      ],
+    })
+    await mountReview()
+
+    expect(find('skill-update-local-edits')).toBeNull()
+  })
+
   it('waits for the changes before one click can accept them', async () => {
     setUp({ origin: 'mcp' })
     diff.value = null
@@ -532,6 +580,10 @@ describe('Profile/Skills/UpdateReview', () => {
     get('skill-update-accept').click()
     await flushPromises()
 
+    expect(mocks.success).toHaveBeenCalledWith(
+      'review-pr is now v5',
+      undefined,
+    )
     expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
       text: 'Turn on "review-pr"?',
     }))

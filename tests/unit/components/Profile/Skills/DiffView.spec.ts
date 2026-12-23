@@ -75,6 +75,43 @@ describe('Profile/Skills/DiffView', () => {
       .toContain('2000 lines')
   })
 
+  it('offers the whole new text of every file it does not show whole', async () => {
+    const wrapper = await mountSuspended(DiffView, {
+      props: {
+        files: [
+          files[0]!,
+          { ...files[0]!, path: 'cut.md', truncated: true, lines: [] },
+          { ...files[0]!, path: 'gone.md', status: 'removed', truncated: true },
+        ],
+        added: 1,
+        removed: 1,
+        truncated: true,
+        skipped: [{ path: 'references/big.md', status: 'added' }],
+        fullTextSource: { skillId: 'SkillPublicId01', version: 4 },
+      },
+      global: {
+        stubs: {
+          ProfileSkillsFileText: {
+            props: ['skillId', 'path', 'version'],
+            template: '<p data-testid="file-text">{{ path }} v{{ version }}</p>',
+          },
+        },
+      },
+    })
+    const toggles = wrapper.findAll(testId('skill-diff-full-text-toggle'))
+
+    expect(toggles.map(toggle => toggle.text())).toEqual([
+      'Show the whole new text of cut.md',
+      'Show the whole new text of references/big.md',
+    ])
+
+    await toggles[1]!.trigger('click')
+
+    expect(wrapper.get(testId('file-text')).text())
+      .toBe('references/big.md v4')
+    expect(toggles[1]!.attributes('aria-expanded')).toBe('true')
+  })
+
   it('shows hidden characters in a diff line as code points', async () => {
     const wrapper = await mountSuspended(DiffView, {
       props: {

@@ -85,12 +85,14 @@ const {
 const { createApprovalState } = await import(
   '~~/server/utils/tool-approval/state'
 )
+const { encodePublicId } = await import('~~/server/utils/custom-db-types')
 const { decideContinuation } = await import(
   '~~/server/utils/tool-approval/continuation'
 )
 
 const CURRENT_SLUG = '01HZXAAAAAAAAAAAAAAAAAAAAA'
 const OTHER_SLUG = '01HZXBBBBBBBBBBBBBBBBBBBBB'
+const SKILL_ID = encodePublicId(1)
 const UNLIMITED_BYTES = 1024 * 1024
 
 function modesWith(
@@ -1072,7 +1074,9 @@ describe('audit fixes', () => {
     return {
       select: () => ({
         from: () => ({
-          where: async () => rows,
+          where: () => Object.assign(Promise.resolve(rows), {
+            limit: async () => rows,
+          }),
         }),
       }),
     }
@@ -1190,6 +1194,49 @@ describe('audit fixes', () => {
       expect(await files.approvalEntries.get('besidka__delete_files')
         ?.describe?.({ fileIds: ['f1', 'f2'] }))
         .toBe('Delete 2 files from your library: "notes.txt" and 1 more')
+    })
+
+  it.each([
+    ['used at once', { enabled: true, status: 'ready' }, {},
+      'If you allow it, the new text is used from your next message.'],
+    ['accepted on a skill that is off', { enabled: false, status: 'ready' },
+      {}, 'If you allow it, the new text is accepted and the skill is off '
+      + 'until you turn it on.'],
+    ['accepted with a new command', { enabled: true, status: 'ready' },
+      { command: 'recap' }, 'If you allow it, the new text is accepted and '
+      + 'the skill is off until you turn it on.'],
+    ['left for a review of an unreviewed skill',
+      { enabled: false, status: 'needs-review' }, {},
+      'The new text then waits for your review in Besidka.'],
+    ['left for a review when the card cuts it',
+      { enabled: true, status: 'ready' },
+      { changes: [{ op: 'put', path: 'a.md', content: 'x'.repeat(20_000) }] },
+      'The new text then waits for your review in Besidka.'],
+  ])('says on the card that a skill update is %s',
+    async (_effect, skill, input, sentence) => {
+      const chatTools = await buildBesidkaChatTools({
+        db: fakeDb([{ name: 'recap $& notes', ...skill }]) as never,
+        userId: 7,
+        currentChatSlug: CURRENT_SLUG,
+        modes: modesWith({ update_skill: 'ask' }, 'blocked'),
+        chatGrants: {},
+        maxTools: 40,
+        maxBytes: UNLIMITED_BYTES,
+        consumeClearedCall: () => true,
+        limitCalls: async () => true,
+        logger: { set: vi.fn() },
+      })
+      const summary = await chatTools.approvalEntries
+        .get('besidka__update_skill')
+        ?.describe?.({
+          id: SKILL_ID,
+          baseVersion: 1,
+          changes: [{ op: 'put', path: 'a.md', content: 'Short' }],
+          ...input,
+        })
+
+      expect(summary).toContain('Update the skill "recap $& notes": change 1')
+      expect(summary?.endsWith(`. ${sentence}`)).toBe(true)
     })
 
   it('writes the preview and the fuller summary into the approval part',
