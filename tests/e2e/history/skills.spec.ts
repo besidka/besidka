@@ -6,6 +6,7 @@ import {
   waitForHydration,
 } from '../helpers/auth'
 import {
+  createSkillByApi,
   E2E_ADMIN_EMAIL,
   markEmailVerified,
   openGrantedMember,
@@ -295,4 +296,61 @@ test('a skill with a dynamic-context line and a webhook image needs both ticks',
 
   await expect(row.getByTestId('skill-row-highlights'))
     .toHaveText('3 to look at')
+})
+
+test('an update link opens the review, and accepting keeps the skill on', async ({ browser }) => {
+  const page = await openGrantedMember(browser, 'e2e-skills-update')
+  const skillName = `e2e-update-${Date.now()}`
+  const skillId = await createSkillByApi(
+    page,
+    skillName,
+    'Summarize a meeting',
+  )
+  const preview = await page.request.post('/api/v1/skills/import/text', {
+    data: {
+      text: skillMarkdown({
+        name: skillName,
+        description: 'Summarize a meeting',
+        body: '# Recap\n\nList the owners first.\n',
+      }),
+    },
+  })
+
+  expect(preview.status()).toBe(200)
+
+  const commit = await page.request.post('/api/v1/skills/import/commit', {
+    data: {
+      stageId: (await preview.json()).stageId,
+      acknowledged: true,
+      licenseAcknowledged: true,
+      asUpdateOf: skillId,
+    },
+  })
+
+  expect(await commit.json()).toMatchObject({ kind: 'pending' })
+
+  await page.goto(`/chats/skills?skill=${skillId}&review=1`)
+  await waitForHydration(page)
+
+  const review = page.getByTestId('skill-update-review')
+  const accept = page.getByTestId('skill-update-accept')
+
+  await expect(review).toContainText('List the owners first.')
+  await expect(page.getByTestId('skill-update-state'))
+    .toContainText('The skill is on.')
+  await expect(page).toHaveURL(/\/chats\/skills$/)
+  await expect(accept).toBeDisabled()
+  await page.getByTestId('skill-update-reviewed').check()
+  await page.getByTestId('skill-update-license-tick').check()
+  await accept.click()
+  await expect(review).toBeHidden()
+
+  const response = await page.request.get(`/api/v1/skills/${skillId}`)
+
+  expect(await response.json()).toMatchObject({
+    enabled: true,
+    status: 'ready',
+    currentVersion: 2,
+    pendingVersion: null,
+  })
 })
