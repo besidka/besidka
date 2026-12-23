@@ -72,7 +72,8 @@ describe('the Besidka tools line in a chat with Google data', () => {
       })
 
       expect(line.startsWith(BESIDKA_TOOLS_INSTRUCTIONS)).toBe(true)
-      expect(line).toContain('besidka__update_skill')
+      expect(line).toContain('besidka__create_skill')
+      expect(line).not.toContain('besidka__update_skill')
       expect(line).not.toContain('besidka__rename_file')
       expect(line).toContain('works in a chat without Google content')
     })

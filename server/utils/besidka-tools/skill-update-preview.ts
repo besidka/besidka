@@ -5,6 +5,23 @@ import {
 
 export const UPDATE_SKILL_TOOL_NAME = 'update_skill'
 
+export const SKILL_UPDATE_COMMAND_REFUSED_MESSAGE = 'This chat holds content '
+  + 'from Google, so Besidka changes only the files of a skill here, not its '
+  + 'command. Nothing was changed. Call the tool again without command, and tell the user to '
+  + 'change the command in Besidka or in a chat without Google content.'
+
+export const SKILL_UPDATE_NOT_APPROVED_MESSAGE = 'This chat holds content '
+  + 'from Google now, so the user has to see the new text and approve it '
+  + 'first. Nothing was changed. Call the tool again with the same input: '
+  + 'Besidka then asks the user.'
+
+export const SKILL_UPDATE_TOO_LONG_MESSAGE = 'This chat holds content from '
+  + 'Google, so Besidka changes a skill here only after the user saw the '
+  + 'whole new text on the approval card, and this text is longer than the '
+  + `card can show (${TOOL_APPROVAL_PREVIEW_MAX_LENGTH} characters). Nothing `
+  + 'was changed. Send only the files that change, make the text shorter, or '
+  + 'tell the user to do this in a chat without Google content.'
+
 const CUT_NOTE = '\n\n(The text goes on. The review in Besidka shows all of it '
   + 'before the new version can be used.)'
 
@@ -83,12 +100,27 @@ function buildText(input: unknown): string {
 
 /**
  * Whether the approval card can show everything an `update_skill` call would
- * save. Only then does the user's approval accept the update at once; a
- * longer text stays a pending update for the review in Besidka
+ * save. Only then does the user's approval accept the update at once. A
+ * longer text stays a pending update for the review in Besidka, and in a chat
+ * that holds Google data it is refused, because the Privacy Policy promises
+ * that a skill changes there only after the user approved the exact new text
  * (docs/skills.md, section 11).
  */
 export function fitsSkillUpdatePreview(input: unknown): boolean {
   return buildText(input).length <= TOOL_APPROVAL_PREVIEW_MAX_LENGTH
+}
+
+/**
+ * Why an `update_skill` call is refused in a chat that holds Google data
+ * before anyone is asked, or null. A new command switches the skill off until
+ * a review in Besidka, so only files change there.
+ */
+export function refuseSkillUpdateInGoogleChat(input: unknown): string | null {
+  if (isRecord(input) && input.command !== undefined) {
+    return SKILL_UPDATE_COMMAND_REFUSED_MESSAGE
+  }
+
+  return fitsSkillUpdatePreview(input) ? null : SKILL_UPDATE_TOO_LONG_MESSAGE
 }
 
 /**

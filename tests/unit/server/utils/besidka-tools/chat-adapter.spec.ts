@@ -1,8 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { encodePublicId } from '~~/server/utils/custom-db-types'
 import { SEND_TOOL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-texts'
 import { CONNECTOR_UNAPPROVED_CALL_TEXT } from '#shared/utils/connectors-parts'
 import { BESIDKA_CHAT_TOOLS_MAX } from '#shared/utils/besidka-tool-permissions'
+import { TOOL_APPROVAL_PREVIEW_MAX_LENGTH } from '#shared/utils/tool-approval-policy'
 import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
+import {
+  SKILL_UPDATE_COMMAND_REFUSED_MESSAGE,
+  SKILL_UPDATE_NOT_APPROVED_MESSAGE,
+  SKILL_UPDATE_TOO_LONG_MESSAGE,
+} from '~~/server/utils/besidka-tools/skill-update-preview'
+import { resolveToolApproval } from '~~/server/utils/tool-approval/policy'
+import {
+  createApprovalState,
+  recordTaint,
+} from '~~/server/utils/tool-approval/state'
 
 const mocks = vi.hoisted(() => ({
   listMcpProjects: vi.fn(),
@@ -117,6 +129,7 @@ function exposedTool(name: string) {
 }
 
 async function build(input: {
+  db?: unknown
   modes?: Map<string, ToolPermissionMode>
   chatGrants?: Record<string, string>
   consumeClearedCall?: () => boolean
@@ -129,7 +142,7 @@ async function build(input: {
   const logger = { set: vi.fn() }
   const guard = { untrustedResultSeen: false }
   const run = await buildBesidkaChatTools({
-    db: {} as never,
+    db: (input.db ?? {}) as never,
     userId: 7,
     currentChatSlug: CURRENT_SLUG,
     modes: input.modes ?? modesWith(),
@@ -696,6 +709,202 @@ describe('Besidka tools in a send that holds Google data', () => {
       expect(failure.message).toContain('does not copy it into a project')
     },
   )
+
+  describe('update_skill (BES-652)', () => {
+    const SKILL_TOOL = 'besidka__update_skill'
+    const UPDATE = {
+      id: 'dPy7qgDWJKeJx4BV',
+      baseVersion: 1,
+      changes: [{ op: 'put', path: 'SKILL.md', content: 'New text.' }],
+    }
+    const LONG_UPDATE = {
+      ...UPDATE,
+      changes: [{
+        op: 'put',
+        path: 'SKILL.md',
+        content: 'x'.repeat(TOOL_APPROVAL_PREVIEW_MAX_LENGTH),
+      }],
+    }
+
+    it('is offered while the other skill write tools are not', async () => {
+      const { run } = await build({
+        modes: modesWith({
+          update_skill: 'ask',
+          create_skill: 'allow',
+          import_skill: 'allow',
+          rename_skill: 'allow',
+        }),
+        holdsGoogleData: () => true,
+      })
+
+      expect(run.tools[SKILL_TOOL]).toBeDefined()
+      expect(run.tools.besidka__create_skill).toBeUndefined()
+      expect(run.tools.besidka__import_skill).toBeUndefined()
+      expect(run.tools.besidka__rename_skill).toBeUndefined()
+    })
+
+    it('stays Blocked for a user who blocked it', async () => {
+      const { run } = await build({
+        modes: modesWith({ update_skill: 'blocked' }),
+        holdsGoogleData: () => true,
+      })
+
+      expect(run.tools[SKILL_TOOL]).toBeUndefined()
+    })
+
+    it('asks with Allow once only, whatever the user allowed before',
+      async () => {
+        const allowed = await build({
+          modes: modesWith({ update_skill: 'allow' }),
+          holdsGoogleData: () => true,
+        })
+        const entry = allowed.run.approvalEntries.get(SKILL_TOOL)!
+        const hash = entry.descriptor.definitionHash!
+        const granted = await build({
+          modes: modesWith({ update_skill: 'ask' }),
+          chatGrants: { [SKILL_TOOL]: hash },
+          holdsGoogleData: () => true,
+        })
+        const state = createApprovalState()
+
+        recordTaint(state, 'google')
+
+        for (const { run } of [allowed, granted]) {
+          const skillEntry = run.approvalEntries.get(SKILL_TOOL)!
+          const decision = resolveToolApproval({
+            descriptor: skillEntry.descriptor,
+            state,
+            permissionMode: skillEntry.permissionMode!,
+            chatGrant: skillEntry.userGrants?.chat,
+          })
+
+          expect(decision.status.type).toBe('user-approval')
+          expect(decision.rememberOptions).toEqual(['once'])
+        }
+      })
+
+    it('shows the whole new text on the card', async () => {
+      const { run } = await build({
+        modes: modesWith({ update_skill: 'ask' }),
+        holdsGoogleData: () => true,
+      })
+      const entry = run.approvalEntries.get(SKILL_TOOL)!
+
+      expect(entry.preview!(UPDATE))
+        .toBe('New text of SKILL.md:\n\nNew text.')
+      expect(entry.failsWithoutRunning!(UPDATE)).toBe(false)
+    })
+
+    it('names the skill on the card instead of its id', async () => {
+      const chain = {
+        select: () => chain,
+        from: () => chain,
+        where: () => chain,
+        limit: vi.fn(async () => [{
+          name: 'creative-hours',
+          enabled: true,
+          status: 'ready',
+        }]),
+      }
+      const { run } = await build({ db: chain, holdsGoogleData: () => true })
+      const entry = run.approvalEntries.get(SKILL_TOOL)!
+      const update = { ...UPDATE, id: encodePublicId(5) }
+
+      expect(entry.summarize!(update)).toContain(update.id)
+      await expect(entry.describe!(update)).resolves
+        .toBe('Update the skill "creative-hours": change 1 file. If you '
+          + 'allow it, the new text is used from your next message.')
+
+      chain.limit.mockResolvedValueOnce([])
+
+      await expect(entry.describe!(update)).resolves.toBeNull()
+      await expect(entry.describe!({ ...UPDATE, id: '%' })).resolves.toBeNull()
+    })
+
+    it('refuses a command, without asking', async () => {
+      let holds = false
+      const { run } = await build({
+        modes: modesWith({ update_skill: 'ask' }),
+        isApprovedByUser: () => true,
+        holdsGoogleData: () => holds,
+      })
+      const entry = run.approvalEntries.get(SKILL_TOOL)!
+      const removal = { id: UPDATE.id, command: null }
+      const both = { ...UPDATE, command: 'review' }
+
+      expect(entry.failsWithoutRunning!(removal)).toBe(false)
+
+      holds = true
+
+      expect(entry.failsWithoutRunning!(removal)).toBe(true)
+      expect(entry.failsWithoutRunning!(both)).toBe(true)
+
+      for (const input of [removal, both]) {
+        const failure = await failureOf(execute(run, SKILL_TOOL, input))
+
+        expect(failure.status).toBe(400)
+        expect(failure.message).toBe(SKILL_UPDATE_COMMAND_REFUSED_MESSAGE)
+      }
+    })
+
+    it.each([
+      ['Always allow', 'allow', false],
+      ['a chat grant', 'ask', true],
+    ] as const)('never runs without a card when %s cleared the call in the '
+      + 'step of the first Google read', async (_name, mode, isGranted) => {
+      const state = createApprovalState()
+      const approval = createSendToolApproval({ state })
+      const first = await build({ modes: modesWith({ update_skill: mode }) })
+      const hash = first.run.approvalEntries
+        .get(SKILL_TOOL)!.descriptor.definitionHash!
+      const { run } = await build({
+        modes: modesWith({ update_skill: mode }),
+        chatGrants: isGranted ? { [SKILL_TOOL]: hash } : {},
+        consumeClearedCall: () => true,
+        isApprovedByUser: () => approval.isApprovedByUser({
+          toolCallId: 'call-1',
+          toolName: SKILL_TOOL,
+          input: UPDATE,
+        }),
+        holdsGoogleData: () => true,
+      })
+      const failure = await failureOf(execute(run, SKILL_TOOL, UPDATE))
+
+      expect(failure.status).toBe(403)
+      expect(failure.message).toBe(SKILL_UPDATE_NOT_APPROVED_MESSAGE)
+
+      approval.markApprovedByUser({
+        toolCallId: 'call-1',
+        toolName: SKILL_TOOL,
+        input: UPDATE,
+      })
+
+      const approved = await failureOf(execute(run, SKILL_TOOL, UPDATE))
+
+      expect(approved.message).not.toBe(SKILL_UPDATE_NOT_APPROVED_MESSAGE)
+    })
+
+    it('refuses a text the card cannot show in full, without asking',
+      async () => {
+        let holds = false
+        const { run } = await build({
+          modes: modesWith({ update_skill: 'ask' }),
+          holdsGoogleData: () => holds,
+        })
+        const entry = run.approvalEntries.get(SKILL_TOOL)!
+
+        expect(entry.failsWithoutRunning!(LONG_UPDATE)).toBe(false)
+
+        holds = true
+
+        expect(entry.failsWithoutRunning!(LONG_UPDATE)).toBe(true)
+
+        const failure = await failureOf(execute(run, SKILL_TOOL, LONG_UPDATE))
+
+        expect(failure.status).toBe(400)
+        expect(failure.message).toBe(SKILL_UPDATE_TOO_LONG_MESSAGE)
+      })
+  })
 
   it('withholds Google content from reads in a send without Google data, '
     + 'and allows it in a flagged send', async () => {

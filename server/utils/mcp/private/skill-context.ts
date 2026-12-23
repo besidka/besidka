@@ -14,5 +14,6 @@ export function buildMcpSkillContext(
     logger: context.logger,
     siteUrl: resolveMcpSiteUrl(),
     acceptsUpdate: context.isApprovedInFull === true,
+    isGoogleDerived: context.isGoogleDerived,
   }
 }

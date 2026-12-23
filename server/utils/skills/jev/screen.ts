@@ -2,6 +2,7 @@ import { createError } from 'evlog'
 import { JEV_SKILL_SCREENING } from '#shared/utils/jev-policy'
 import type { SkillFinding } from '#shared/utils/skills/findings'
 import { parseSkillMarkdown } from '#shared/utils/skills/frontmatter'
+import { isSkillVersionFromGoogleChat } from '#shared/utils/skills/google-chat-update'
 import { toSkillJevFindings } from '#shared/utils/skills/jev-findings'
 import type {
   SkillJevMark,
@@ -322,7 +323,8 @@ export async function screenSkillStage(input: {
 /**
  * Screens one stored version of a skill (a pending update, a version that
  * needs review, any other). The marks are kept under the version's own key
- * and go with the version.
+ * and go with the version. A version saved in a chat with Google data is
+ * never sent (`isSkillVersionFromGoogleChat`): the answer is `unavailable`.
  */
 export async function screenSkillVersion(input: {
   db: DbClient
@@ -348,6 +350,10 @@ export async function screenSkillVersion(input: {
       why: 'The version does not exist, or was removed with the older versions',
       fix: 'Reload the versions list',
     })
+  }
+
+  if (isSkillVersionFromGoogleChat(row)) {
+    return toResponse('unavailable', null, 0)
   }
 
   const key = skillJevMarksKey(input.userId, skill.id, input.version)

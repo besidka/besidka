@@ -42,6 +42,8 @@ import type { ChatExposedBesidkaTool } from '~~/server/utils/besidka-tools/regis
 import {
   buildSkillUpdatePreview,
   fitsSkillUpdatePreview,
+  refuseSkillUpdateInGoogleChat,
+  SKILL_UPDATE_NOT_APPROVED_MESSAGE,
   UPDATE_SKILL_TOOL_NAME,
 } from '~~/server/utils/besidka-tools/skill-update-preview'
 import type {
@@ -266,10 +268,12 @@ function rankOf(candidate: BesidkaChatToolCandidate): number {
  * every chat of a project and its TypeSafe AI knowledge screening, to a
  * public link, or as model-chosen free text that other chats and tools read
  * back (a project name goes into the project's system prompt, a chat title
- * is listed by `search_chats`, a file name by the file tools, a skill is
+ * is listed by `search_chats`, a file name by the file tools, a new skill is
  * loaded into later chats). A send that
  * holds Google data never offers them, and a call that comes after Google
- * content arrived mid-send is refused.
+ * content arrived mid-send is refused. `update_skill` is not one of them
+ * (owner decision, 2026-12-23): it always asks there (rule 14) with the whole
+ * new text on the card, and that approval accepts the update.
  */
 export const GOOGLE_SPREADING_BESIDKA_TOOLS: ReadonlySet<string> = new Set([
   'add_project_text',
@@ -278,7 +282,6 @@ export const GOOGLE_SPREADING_BESIDKA_TOOLS: ReadonlySet<string> = new Set([
   'create_skill',
   'import_skill',
   'rename_skill',
-  'update_skill',
   'rename_file',
   'send_feedback',
   'set_profile_photo',
@@ -664,12 +667,28 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
   },
 }
 
+/**
+ * Why Besidka refuses an `update_skill` call without a prompt in a chat with
+ * Google data, or null: its text does not fit the approval card, or it sets
+ * a command, which would switch the skill off instead of using the new text.
+ */
+function skillUpdateRefusal(
+  registryName: string,
+  input: unknown,
+  holdsGoogleData: boolean,
+): string | null {
+  return holdsGoogleData && registryName === UPDATE_SKILL_TOOL_NAME
+    ? refuseSkillUpdateInGoogleChat(input)
+    : null
+}
+
 function buildApprovalEntry(input: {
   besidkaTool: ChatExposedBesidkaTool
   mode: ToolPermissionMode
   definitionHash: string
   chatGrantHash: string | null
   currentChatSlug: string
+  holdsGoogleData: () => boolean
   describe?: (input: unknown) => Promise<string | null>
 }): SendToolEntry {
   const { besidkaTool, definitionHash } = input
@@ -696,7 +715,11 @@ function buildApprovalEntry(input: {
         besidkaTool.name,
         callInput,
         input.currentChatSlug,
-      )
+      ) || skillUpdateRefusal(
+        besidkaTool.name,
+        callInput,
+        input.holdsGoogleData(),
+      ) !== null
     },
     permissionMode: input.mode,
     taint: 'besidka',
@@ -722,13 +745,16 @@ function buildApprovalEntry(input: {
  * Blocked tool is never built, so it can never be loaded. The policy decides
  * every call; `execute` runs only a call the policy cleared
  * (`consumeClearedCall`, once, same name and input), refuses to delete or move
- * the current chat or delete one of its messages, keeps to 30 calls a minute
- * per user (failing closed when KV cannot count), tells `update_skill` whether
- * the user approved this very call with its whole text on the card, runs the
- * registry handler as the session user, and frames the JSON result as untrusted
- * like a connector result. A handler that fails with a client error passes its
- * own message on; anything else becomes one sentence Besidka wrote. Bindings
- * and the logger are captured here, never read inside `execute`.
+ * the current chat or delete one of its messages, runs `update_skill` in a
+ * send with Google data only when the user approved this very call (the calls
+ * of one step are decided before the first Google read of that step), keeps
+ * to 30 calls a minute per user (failing closed when KV cannot count), tells
+ * `update_skill` whether the user approved this very call with its whole text
+ * on the card, runs the registry handler as the session user, and frames the
+ * JSON result as untrusted like a connector result. A handler that fails with
+ * a client error passes its own message on; anything else becomes one sentence
+ * Besidka wrote. Bindings and the logger are captured here, never read inside
+ * `execute`.
  */
 export async function buildBesidkaChatTools(input: {
   db: DbClient
@@ -776,6 +802,7 @@ export async function buildBesidkaChatTools(input: {
         ? input.chatGrants[exposedName] ?? null
         : null,
       currentChatSlug: input.currentChatSlug,
+      holdsGoogleData,
       ...(Object.hasOwn(CALL_DESCRIBERS, candidate.tool.name)
         ? {
           describe: (callInput: unknown) => {
@@ -820,6 +847,26 @@ export async function buildBesidkaChatTools(input: {
       ) {
         throw createError({
           message: getGoogleSpreadRefusedMessage(besidkaTool.name),
+          status: 403,
+        })
+      }
+
+      const refusal = skillUpdateRefusal(
+        besidkaTool.name,
+        callInput,
+        sendHoldsGoogleData,
+      )
+
+      if (refusal) {
+        throw createError({ message: refusal, status: 400 })
+      }
+
+      const needsUserApproval = sendHoldsGoogleData
+        && besidkaTool.name === UPDATE_SKILL_TOOL_NAME
+
+      if (needsUserApproval && !isApprovedByUser) {
+        throw createError({
+          message: SKILL_UPDATE_NOT_APPROVED_MESSAGE,
           status: 403,
         })
       }
