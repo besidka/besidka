@@ -192,7 +192,7 @@ describe('POST /api/v1/skills/[id]/update/{accept,reject}', () => {
     expect(result).toMatchObject({ id: skillId, version: 3 })
   })
 
-  it('accepts the reviewed version and disables the skill', async () => {
+  it('accepts the reviewed version and keeps the skill on', async () => {
     await testDb.db.update(schema.skills)
       .set({ enabled: true })
       .where(eq(schema.skills.id, skillId))
@@ -200,11 +200,11 @@ describe('POST /api/v1/skills/[id]/update/{accept,reject}', () => {
     const result = await call('accept', { version: 2, sha256: pendingSha256 })
     const [skill] = await testDb.db.select().from(schema.skills)
 
-    expect(result).toEqual({ id: skillId, version: 3, enabled: false })
+    expect(result).toEqual({ id: skillId, version: 3, enabled: true })
     expect(skill).toMatchObject({
       currentVersion: 3,
       pendingVersion: null,
-      enabled: false,
+      enabled: true,
       description: 'Updated description',
     })
   })

@@ -248,6 +248,7 @@ watch(
     }
 
     const shouldEdit = route.query.edit === '1'
+    const shouldReview = route.query.review === '1'
     const requested = skills.value.find((candidate) => {
       return candidate.id === requestedId
     })
@@ -257,6 +258,8 @@ watch(
 
       if (shouldEdit) {
         editSession.open(requested.id)
+      } else if (shouldReview && requested.pendingVersion !== null) {
+        updateReview.open(requested.id)
       }
     } else {
       useWarningMessage(
@@ -269,7 +272,7 @@ watch(
       path: route.path,
       query: Object.fromEntries(
         Object.entries(route.query).filter(([key]) => {
-          return key !== 'skill' && key !== 'edit'
+          return !['skill', 'edit', 'review'].includes(key)
         }),
       ),
     })

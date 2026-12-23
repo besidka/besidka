@@ -52,6 +52,20 @@ mockNuxtImport('useLazyFetch', () => {
 
 enableAutoUnmount(afterEach)
 
+mockComponent('ProfileSkillsUpdateReview', async () => {
+  const { defineComponent, h } = await import('vue')
+
+  return defineComponent({
+    props: { skillId: { type: String, required: true } },
+    setup(props) {
+      return () => h('div', {
+        'data-testid': 'update-review-stub',
+        'data-skill-id': props.skillId,
+      })
+    },
+  })
+})
+
 mockComponent('ProfileSkillsEditDialog', async () => {
   const { defineComponent, h } = await import('vue')
 
@@ -406,6 +420,32 @@ describe('chats skills page', () => {
 
       expect(useSidePanel().viewKey.value).toBe('skill:b')
       expect(useSkillEditSession().skillId.value).toBeNull()
+    })
+
+    it('opens the update review for &review=1 only while an update waits', async () => {
+      setList([
+        createSkillSummary({ id: 'a', name: 'review-pr', pendingVersion: 2 }),
+        createSkillSummary({ id: 'b', name: 'release-notes' }),
+      ])
+      await mountPage('/chats/skills?skill=a&review=1')
+
+      await vi.waitFor(() => {
+        expect(useRoute().query.skill).toBeUndefined()
+      })
+
+      expect(useSidePanel().viewKey.value).toBe('skill:a')
+      expect(useSkillUpdateReview().skillId.value).toBe('a')
+      expect(useRoute().query.review).toBeUndefined()
+
+      useSkillUpdateReview().close()
+      await useRouter().push('/chats/skills?skill=b&review=1')
+
+      await vi.waitFor(() => {
+        expect(useRoute().query.skill).toBeUndefined()
+      })
+
+      expect(useSidePanel().viewKey.value).toBe('skill:b')
+      expect(useSkillUpdateReview().skillId.value).toBeNull()
     })
 
     it('keeps the other query parameters it did not use', async () => {

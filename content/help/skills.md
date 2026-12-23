@@ -2,7 +2,7 @@
 title: Using skills
 order: 7
 description: Save reusable instructions the model loads when needed, and run them as slash commands.
-updatedAt: '2026-11-30'
+updatedAt: '2026-12-23'
 ---
 A skill is a set of instructions that teaches the model a task your way. The model loads it when the task matches, or you run it yourself.
 
@@ -18,6 +18,8 @@ A skill is a set of instructions that teaches the model a task your way. The mod
 **Good to know**
 
 - A skill you write is saved switched on. An imported skill starts switched off. Read it, then turn it on.
+- An update waits until you accept it. A skill that is on stays on: it uses the old version until then, and the new one after that.
+- When a chat changes your skill, approving the change in the chat accepts it. A connected app gives you a link to accept it.
 - **Auto** lets the model pick the skill. **Only when I ask** runs it when you attach it or type its command.
 - Checks cannot prove an imported skill is safe, so read what you import.
 - Skills are on for everyone. You do not need Labs.

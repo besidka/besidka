@@ -26,6 +26,7 @@ import {
   isReservedSkillSlashName,
   getSkillCommandProblem,
   isSkillNameValid,
+  needsSkillUpdateLicenseTick,
   normalizeSkillCommand,
   validateSkillSlashName,
 } from '#shared/utils/skills-policy'
@@ -210,5 +211,32 @@ describe('getSkillCommandProblem', () => {
       'The command /review is already used by the skill code-review',
     )
     expect(getSkillCommandProblem('other', used)).toBe('')
+  })
+})
+
+describe('needsSkillUpdateLicenseTick', () => {
+  function needsTick(
+    currentClass: string,
+    pendingClass: string,
+    pendingOrigin = 'mcp',
+  ) {
+    return needsSkillUpdateLicenseTick({
+      currentClass,
+      pendingClass,
+      pendingOrigin,
+    })
+  }
+
+  it('asks when the license is new and not open', () => {
+    expect(needsTick('open', 'none')).toBe(true)
+    expect(needsTick('open', 'custom')).toBe(true)
+    expect(needsTick('none', 'none')).toBe(false)
+    expect(needsTick('none', 'open')).toBe(false)
+  })
+
+  it('does not ask for the user\'s own skill an app edited', () => {
+    expect(needsTick('authored', 'none')).toBe(false)
+    expect(needsTick('authored', 'custom')).toBe(true)
+    expect(needsTick('authored', 'none', 'import')).toBe(true)
   })
 })

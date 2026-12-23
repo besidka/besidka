@@ -2971,6 +2971,7 @@ export default defineEventHandler(async (event) => {
         existingToolCount: nativeToolCount,
         reserve: toolIndexReserve,
         consumeClearedCall: toolApprovalSend.consumeClearedCall,
+        isApprovedByUser: toolApprovalSend.isApprovedByUser,
         guard: chatSearchBudget,
         holdsGoogleData: isGoogleDerivedSend,
         onGoogleDerivedRead: () => {
@@ -5244,6 +5245,7 @@ async function prepareBesidkaChatTools(input: {
   existingToolCount: number
   reserve: { tools: number, bytes: number }
   consumeClearedCall: (call: ClearedCallCheck) => boolean
+  isApprovedByUser: (call: ClearedCallCheck) => boolean
   guard: UntrustedContentGuard | undefined
   holdsGoogleData: () => boolean
   onGoogleDerivedRead: () => void
@@ -5317,6 +5319,7 @@ async function prepareBesidkaChatTools(input: {
       - input.reserve.tools,
     maxBytes: CONNECTOR_TOOL_DEFINITIONS_MAX_BYTES - input.reserve.bytes,
     consumeClearedCall: input.consumeClearedCall,
+    isApprovedByUser: input.isApprovedByUser,
     limitCalls: adapter.createBesidkaCallLimiter(useKV()),
     ...(input.guard ? { guard: input.guard } : {}),
     holdsGoogleData: input.holdsGoogleData,

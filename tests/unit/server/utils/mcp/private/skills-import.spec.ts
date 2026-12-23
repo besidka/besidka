@@ -206,7 +206,7 @@ describe('MCP skill import and commands', () => {
       expect(failure.message).toContain(`asUpdateOf: "${skillId}"`)
     })
 
-    it('saves an update as a pending version and switches the skill off',
+    it('saves an update as a pending version and leaves the skill on',
       async () => {
         const { skillId } = await seedOwned()
         const result = await importMcpSkill(context(), {
@@ -218,14 +218,20 @@ describe('MCP skill import and commands', () => {
           imported: true,
           kind: 'pending',
           id: skillId,
+          enabled: true,
+          status: 'ready',
         })
+        expect(result).toHaveProperty(
+          'reviewUrl',
+          expect.stringMatching(/\?skill=\w+&review=1$/),
+        )
 
         const row = await skillRow(skillId)
 
         expect(row.pendingVersion).toBe(2)
         expect(row.currentVersion).toBe(1)
-        expect(row.enabled).toBe(false)
-        expect(row.status).toBe('needs-review')
+        expect(row.enabled).toBe(true)
+        expect(row.status).toBe('ready')
       })
 
     it('refuses bad input before anything is stored', async () => {

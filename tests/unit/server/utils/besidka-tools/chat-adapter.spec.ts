@@ -9,7 +9,22 @@ const mocks = vi.hoisted(() => ({
   getDebugInfo: vi.fn(),
   readMcpFile: vi.fn(),
   createMcpFile: vi.fn(),
+  updateMcpSkill: vi.fn(),
 }))
+
+vi.mock('~~/server/utils/mcp/private/skill-context', () => ({
+  buildMcpSkillContext: (context: { isApprovedInFull?: boolean }) => {
+    return { acceptsUpdate: context.isApprovedInFull === true }
+  },
+}))
+
+vi.mock('~~/server/utils/mcp/private/skills', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('~~/server/utils/mcp/private/skills')
+  >()
+
+  return { ...actual, updateMcpSkill: mocks.updateMcpSkill }
+})
 
 vi.mock('~~/server/utils/mcp/private/files', async (importOriginal) => {
   const actual = await importOriginal<
@@ -103,6 +118,7 @@ async function build(input: {
   modes?: Map<string, ToolPermissionMode>
   chatGrants?: Record<string, string>
   consumeClearedCall?: () => boolean
+  isApprovedByUser?: () => boolean
   limitCalls?: () => Promise<boolean>
   maxTools?: number
   holdsGoogleData?: () => boolean
@@ -119,6 +135,7 @@ async function build(input: {
     maxTools: input.maxTools ?? 40,
     maxBytes: UNLIMITED_BYTES,
     consumeClearedCall: input.consumeClearedCall ?? (() => true),
+    isApprovedByUser: input.isApprovedByUser,
     limitCalls: input.limitCalls ?? (async () => true),
     guard,
     holdsGoogleData: input.holdsGoogleData,
@@ -458,6 +475,47 @@ describe('buildBesidkaChatTools', () => {
       expect(output).toContain('Besidka debug info')
       expect(output).not.toContain('generatedAt')
     })
+
+  describe('update_skill', () => {
+    const shortCall = {
+      id: 'skl1',
+      baseVersion: 1,
+      changes: [{ op: 'put', path: 'a.md', content: 'Short' }],
+    }
+
+    async function acceptsUpdate(
+      isApprovedByUser: (() => boolean) | undefined,
+      input: unknown,
+    ) {
+      mocks.updateMcpSkill.mockReset()
+      mocks.updateMcpSkill.mockResolvedValue({ id: 'skl1' })
+
+      const { run } = await build({
+        modes: modesWith({ update_skill: 'ask' }, 'blocked'),
+        isApprovedByUser,
+      })
+
+      await execute(run, 'besidka__update_skill', input)
+
+      return mocks.updateMcpSkill.mock.calls[0]?.[0].acceptsUpdate
+    }
+
+    it('accepts an update the user approved on its card', async () => {
+      expect(await acceptsUpdate(() => true, shortCall)).toBe(true)
+    })
+
+    it('leaves a call that ran without a card for a review', async () => {
+      expect(await acceptsUpdate(() => false, shortCall)).toBe(false)
+      expect(await acceptsUpdate(undefined, shortCall)).toBe(false)
+    })
+
+    it('leaves a text the card had to cut for a review', async () => {
+      expect(await acceptsUpdate(() => true, {
+        ...shortCall,
+        changes: [{ op: 'put', path: 'a.md', content: 'x'.repeat(20_000) }],
+      })).toBe(false)
+    })
+  })
 
   it('refuses a call the policy did not clear without running it',
     async () => {
@@ -1088,6 +1146,10 @@ describe('audit fixes', () => {
     })).toBe('Always answer in French.')
     expect(previewBesidkaToolCall('create_file', { name: 'a', text: 'Hi' }))
       .toBe('Hi')
+    expect(previewBesidkaToolCall('update_skill', {
+      id: 'skl1',
+      changes: [{ op: 'put', path: 'SKILL.md', content: 'New rules' }],
+    })).toBe('New text of SKILL.md:\n\nNew rules')
     expect(previewBesidkaToolCall('list_projects', {})).toBeNull()
     expect(previewBesidkaToolCall('add_project_note', { body: '  ' }))
       .toBeNull()

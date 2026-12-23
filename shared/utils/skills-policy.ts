@@ -62,6 +62,32 @@ export type SkillVersionOrigin = typeof SKILL_VERSION_ORIGINS[number]
 export type SkillFileKind = typeof SKILL_FILE_KINDS[number]
 export type ProjectSkillLevel = typeof PROJECT_SKILL_LEVELS[number]
 
+/**
+ * Whether accepting an update needs the license tick: the update has no
+ * license or a custom one, and the skill did not before. The user's own skill
+ * (`authored`) that a chat or a connected app edited needs none while no
+ * license file came with it: it is still the user's own work.
+ */
+export function needsSkillUpdateLicenseTick(input: {
+  pendingClass: string | undefined
+  pendingOrigin: string | undefined
+  currentClass: string | undefined
+}): boolean {
+  const { pendingClass, pendingOrigin, currentClass } = input
+
+  if (pendingClass !== 'none' && pendingClass !== 'custom') {
+    return false
+  }
+
+  if (pendingClass === currentClass) {
+    return false
+  }
+
+  return !(currentClass === 'authored'
+    && pendingClass === 'none'
+    && pendingOrigin === 'mcp')
+}
+
 export const SKILL_MAX_FILES = 200
 export const SKILL_MAX_ARCHIVE_ENTRIES = 1000
 export const SKILL_MAX_TOTAL_BYTES = 5 * MEBIBYTE

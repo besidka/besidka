@@ -599,7 +599,8 @@ The attribution is in `docs/third-party-notices.md`. No OWASP text is copied.
   every message while the skill is on Auto." It is used in the import review, the
   update review and the editor (`ProblemList.vue`, without the path). With N
   highlights marked Look closely (N from the stored severity counts) install and
-  accept need a second tick, "I read the N highlights marked Look closely
+  accept (not the one-button accept of an app's update, section 11) need a
+  second tick, "I read the N highlights marked Look closely
   (kinds)". An update asks for it only when the update adds one (the `changes`
   block of `GET .../versions/<v>/diff?changes=true`: new highlights, `newHosts`
   not linked by any file of the version in use, `changedSettings` for
@@ -680,15 +681,21 @@ never use staging: their pending version is persisted directly (see step 3).
    class is `none` or `custom` and differs from the current version's class,
    the body must also carry `licenseAcknowledged: true`, or the answer is 400
    `license-acknowledgement-required`, so an update cannot silently swap an
-   open license for one the user never saw. Otherwise it
+   open license for one the user never saw. One case needs no tick: a chat or a
+   connected app edited the user's own skill (`authored` to `none`, origin
+   `mcp`) and no license file came with it (`needsSkillUpdateLicenseTick` in
+   `shared/utils/skills-policy.ts`, used by the server and the dialog).
+   Otherwise it
    **creates a new `skill_versions` row with the next number** (the highest
    existing number plus 1) that points at the same blobs, with no blob copy and
    with the pending row's origin and its `source_kind`, `source_url`,
    `source_ref`, `source_path` and `source_version`. It copies those source
    fields to the skill row too. It then sets
    `current_version` to that new number, deletes the pending row, clears
-   `pending_version`, disables the skill until the user enables it again, and
-   prunes versions beyond `SKILL_VERSIONS_KEPT` (section 8.7).
+   `pending_version`, and prunes versions beyond `SKILL_VERSIONS_KEPT`
+   (section 8.7). The skill keeps its enabled state (BES-656): one that is on
+   uses the new version from the next message. For one that is off, the dialog
+   asks "Turn on?" right after the accept.
    `current_version` only ever increases. If no in-app save happened since the
    pending row was created, the result is the same content as the pending
    version, renumbered.
@@ -706,9 +713,8 @@ review diffs against the new current version.
 
 **An update check on a skill with local edits.** The check compares the skill's
 `source_version` with the latest upstream commit. A newer commit creates a
-persisted pending version (step 3), which is not used until accepted; accepting
-disables the skill, as for every update. If
-any version newer than the last import has origin `editor`, `template`, `mcp`,
+persisted pending version (step 3), which is not used until accepted; the
+skill stays on or off as it was, as for every update. If any version newer than the last import has origin `editor`, `template`, `mcp`,
 `rename` or `restore` (a local edit), the review screen warns "Accepting
 replaces your local edits since the import" and shows the diff against the
 **current** version, not against the last import. There is no merge in the first
@@ -1851,7 +1857,7 @@ imported-text flag, versions, edit, rename, delete and MCP.
 | K7 | Scripts executing arbitrary code | Skill author | Never in Besidka; only in the user's own provider container with no network, behind flag, opt-in, per-skill toggle and per-chat confirmation | S-5 |
 | K8 | SSRF through import URLs | Malicious user | GitHub import: the narrow allowlisted fetcher (section 3.1): the host is never user-controlled, `redirect: 'manual'`, exact-host allowlist. A raw-link import (S-2U) waits for `safeFetch` purpose `skills-url` (`docs/connectors.md` section 4) | S-2G, S-2U, C-3 |
 | K9 | License or copyright breach by an import | User | License gate on every source; restricted blocked; private storage only; Terms right-to-use promise and disable power (S-7) | S-2, S-7 |
-| K10 | Injected agent installs instructions over MCP | Agent with `skills:write` | Created, updated and renamed skills are disabled with status `needs-review`; no enable, no toggles on an existing skill, no `allowScripts`, no URL import, no activation over MCP; license gate runs; 30 skill writes per hour per user | S-6 |
+| K10 | Injected agent installs instructions over MCP | Agent with `skills:write` | Created and renamed skills, and skills with a new command, are disabled with status `needs-review`; changed files wait as a pending version the user accepts, and the skill keeps the version it had until then (BES-656); no enable, no toggles on an existing skill, no `allowScripts`, no URL import, no activation over MCP; license gate runs; 30 skill writes per hour per user | S-6 |
 | K11 | Skill content leaks to the public | Bug | Never-public invariant with specs (section 12) | S-1, S-3, S-6 |
 | K12 | D1 restore revives a deleted malicious skill, enabled | Operator restore | `docs/d1-restore-reconciliation.md`: `UPDATE skills SET enabled = 0` for rows touched in the window (or all), replay deletions from Axiom, mark rows whose R2 blob is gone `broken` (section 8.8) | S-1 |
 | K13 | Provider-side copy outlives the user's intent | n/a | Provider skill id stored in D1; the copy is deleted when scripts are turned off, the skill or the account is deleted, before the key is purged | S-5 |
@@ -2182,9 +2188,11 @@ Unchanged by the 2026-11-13 amendments.
 | App import committed (after review) | `ready` | false |
 | MCP `create_skill` | `needs-review` | false |
 | Update check finds a newer upstream commit (app) | unchanged (pending version set) | unchanged |
-| MCP `update_skill` | `needs-review` (pending version set) | false |
+| MCP `update_skill` or `import_skill` with `asUpdateOf` | unchanged (pending version set) | unchanged |
+| MCP `update_skill` with a new `command` | `needs-review` | false |
+| Besidka tool `update_skill` in a chat, approved on its card with the whole text shown | `ready` (new current version) | unchanged |
 | MCP `rename_skill` | `needs-review` | false |
-| Update accepted in the app | `ready` | false until the user enables |
+| Update accepted in the app | `ready` | unchanged |
 | Share copy imported (S-13) | as for an app import | false |
 | R2 blob missing on read, or after a restore | `broken` | false |
 | License re-classified as `restricted` | `broken` with a license notice | false |
@@ -2468,7 +2476,10 @@ Update diff: per-file unified diff with `+` and `-` markers and a text label,
 not color alone, against the **current** version; new findings and license
 changes called out; when local edits exist since the import, the warning
 "Accepting replaces your local edits since the import" (section 3.4); "Accept
-update" disables the skill again.
+update" leaves the skill on or off as it was, and asks to turn on a skill that
+is off. An update from a chat or a connected app (origin `mcp`) to a `ready`
+skill needs no "I reviewed this update" and no highlights tick: once the diff
+is loaded, one press of Accept is enough (section 11, BES-656).
 
 ### 10.4 Editor (S-11)
 
@@ -2685,7 +2696,7 @@ Commands are skills, so there are no separate command tools. Outputs include
 | `list_skills` | `skills:read` | `readOnlyHint` | `{ cursor?, limit? ≤ 50, kind? 'skill' or 'command' }` | Metadata only: `[{ id, name, description, enabled, status, licenseClass, sourceKind, sourceUrl?, sourceRef?, version, filesCount, bytes, createdVia, modelInvocable, slashCommand, argumentHint?, updatedAt }]` |
 | `get_skill` | `skills:read` | `readOnlyHint` | `{ id, version?, path? }` | Metadata and file list; with `path`, the file text (at most 200,000 characters) plus a `truncated` flag |
 | `create_skill` | `skills:write` | none | `{ files: [{ path, content ≤ 200,000 chars }] ≤ 50, total ≤ 400 KiB, must include SKILL.md; argumentHint? }` | Saved disabled with `needs-review`. The license gate runs and rejects `restricted`. Returns `{ id, name, enabled: false, status: 'needs-review', licenseClass, findings: [{ type, path, line }], reviewUrl }` |
-| `update_skill` | `skills:write` | `destructiveHint` | `{ id, baseVersion, changes[] (put, delete or rename a file) ≤ 50, total ≤ 400 KiB }` | Writes a persisted pending version (section 3.4), disables the skill, sets `needs-review`. Changing `name` is rejected with "use rename_skill". `LICENSE` and `NOTICE` are protected. Returns the pending version, its `sha256`, `findings`, `reviewUrl` and `diffSummary`. The app's accept and reject are bound to `{ version, sha256 }`, so a change after the user opened the review is refused with 409 |
+| `update_skill` | `skills:write` | `destructiveHint` | `{ id, baseVersion, changes[] (put, delete or rename a file) ≤ 50, total ≤ 400 KiB }` | Writes a persisted pending version (section 3.4); the skill keeps its state and its current version until the user accepts (BES-656; before that it was disabled). Changing `name` is rejected with "use rename_skill". `LICENSE` and `NOTICE` are protected. Returns the pending version, its `sha256`, `findings`, `reviewUrl` and `diffSummary`. The app's accept and reject are bound to `{ version, sha256 }`, so a change after the user opened the review is refused with 409 |
 | `rename_skill` | `skills:write` | `idempotentHint`, not destructive | `{ id, name }` (regex, 1 to 64 characters, unique per user, reserved slash names refused) | Rewrites only the frontmatter `name`, as a new version (origin `rename`, note "Renamed from x"). Disables the skill and sets `needs-review` |
 | `delete_skills` | `skills:write` (audit change) | `destructiveHint` | `{ ids ≤ 20, confirm: z.literal(true) }` | `{ deleted, notFound }`; also deletes the skill's Anthropic copy with the user's key (S-5); a failed copy delete keeps the skill and adds `providerCopyFailed` and `message` to the output |
 
@@ -2712,9 +2723,10 @@ Commands are skills, so there are no separate command tools. Outputs include
   activation or run tool, and no URL or GitHub import over MCP.
 - `get_skill` and `list_skills` return only the caller's own skills.
 - A limit of 30 skill writes per hour per user.
-- Descriptions end with `Requires signing in (<scope>).`. The write tools add
-  "The skill is saved switched off. The user must review and enable it in
-  Besidka at <reviewUrl>."
+- Descriptions end with `Requires signing in (<scope>).`. `create_skill` and
+  `rename_skill` add "The skill is saved disabled. The user must review and
+  enable it in Besidka at the reviewUrl in the result."; `update_skill` says to
+  give the user the `reviewUrl`, which opens the update itself.
 - Logic lives in `server/utils/mcp/private/skills.ts` and the tools in
   `server/mcp/tools/{list-skills,get-skill,create-skill,update-skill,rename-skill,delete-skills}.ts`.
 - Bookkeeping as for connectors: `DESTRUCTIVE_TOOLS` gains `update_skill` and
@@ -2728,8 +2740,9 @@ Commands are skills, so there are no separate command tools. Outputs include
 **As built (S-6, 2026-11-15).** The tools, the checks and the deviations are in
 `docs/mcp-server.md` ("The skills scopes"). In short: `update_skill` stages a
 pending version with `sourceKind` `mcp` (so an accepted update is third-party
-text and the memory write lock applies), `rename_skill` and `update_skill`
-switch the skill off in the same batch that writes the version, a skill the
+text and the memory write lock applies), `rename_skill` (and, until BES-656,
+`update_skill`) switches the skill off in the same batch that writes the
+version, a skill the
 user switches on while `needs-review` with nothing pending becomes `ready`,
 `LICENSE` and `NOTICE` are protected whatever the license class, and
 `delete_skills` deletes the provider copy through the shared `deleteUserSkill` (S-5); a failed provider delete keeps the skill and is reported in the output as `providerCopyFailed` (ids) with a message; the input schema and the tool description are unchanged, so the MCP surface snapshot does not change.
@@ -2764,8 +2777,8 @@ agent never switches a skill on):
   (`previewGithubImport` or `readSkillArchive` + `createSkillImportPreview`,
   then `commitSkillImport`) with `connectedApp: { clientId }`: the skill is
   created with `createdVia: 'mcp'`, `modelInvocable: false`, status
-  `needs-review`, or an update is a pending version with the skill switched
-  off. The license tick moves to the user's review (enable or accept already
+  `needs-review`, or an update is a pending version and the skill keeps its
+  state (BES-656). The license tick moves to the user's review (enable or accept already
   ask for it); `restricted` is still refused. A repository with several skills
   answers `{ imported: false, pick }`; a taken name answers 409 with the id to
   send as `asUpdateOf`. A link needs `skills.import-url`. The write budget
@@ -2778,6 +2791,36 @@ agent never switches a skill on):
   read and write tiers fill the 24 up-front slots, so the ask-every-time tier
   loads from the tool index.
 - The Privacy Policy (Connected AI apps, Besidka's own tools) says so.
+
+**Updates keep the skill on (BES-656, MCP 6.1.0, 2026-12-23).** Owner request:
+a skill must not switch off on every change, and accepting a change must take
+one step on the spot. What was protected stays protected: text nobody confirmed
+never reaches a model.
+
+- **While an update waits**, the skill keeps its state and runs the version the
+  user had. Accepting it changes the version and nothing else.
+- **In a chat, the approval card is the acceptance.** The card of
+  `update_skill` shows the new text of every changed file, deletes, renames and
+  the command, with hidden characters written as codes
+  (`server/utils/besidka-tools/skill-update-preview.ts`), and names the skill.
+  `isApprovedInFull` in `BesidkaToolContext` is true only when the user
+  approved this very call (`isApprovedByUser` of the send policy: same call id,
+  name and input) **and** the whole text fit on the card (20,000 characters).
+  Then `updateMcpSkill` stages the version and accepts it with its number and
+  hash. In every other case the version stays pending: a call that ran on
+  Always allow or a chat grant, a longer text, a skill with status
+  `needs-review`, or an update that needs the license tick.
+- **Over MCP** a call is never accepted by itself, because the server cannot
+  tell the person from the model. The result carries
+  `/chats/skills?skill=<id>&review=1`, which opens the update dialog with the
+  diff and one Accept button.
+- **One button** is for updates of origin `mcp` to a `ready` skill. GitHub
+  updates, imports and skills that were never reviewed keep their ticks.
+- **Still switched off** with `needs-review`: a new skill, a rename and a new
+  command (K10, K15). A call that changes files and sets a command accepts the
+  files first and writes the command last, so the skill ends off.
+- **No tool switches a skill on.** After an accept of a skill that is off, the
+  dialog asks the user (`offerToTurnOn` in `app/composables/skills-library.ts`).
 
 ## 12. Never public
 
@@ -2989,9 +3032,9 @@ The owner took the plan's defaults:
 | # | Decision |
 | --- | --- |
 | 7 | **Sharing (S-13):** built later as the last optional stack. Authored and open skills only, signed-in viewers, 7 days by default and 30 at most, with its own legal notice. The name `skills:share` is reserved in the docs only. S-6 does not register a scope that has no tools. If S-13 is ready before S-6 merges, the scope joins 5.0.0; otherwise it ships with S-13 as its own major bump. |
-| 8 | **Skills authored in the app** are saved enabled with no license tick (class `authored`). Imports, updates, MCP writes and share copies stay disabled until the user enables them in the app. |
+| 8 | **Skills authored in the app** are saved enabled with no license tick (class `authored`). Imports, new skills over MCP and share copies stay disabled until the user enables them in the app. An update waits until the user accepts it and leaves the skill on or off as it was (changed on 2026-12-23, BES-656; before that it disabled the skill). |
 | 9 | **Runtime** (S-3 and S-12) ships before C-6, under the interim rule in section 2, item 8. The approval card comes with C-6, and connectors cannot exist before C-6 anyway. |
-| 10 | **GitHub update versus local edits** (coordinator, 2026-11-13): the update check compares the skill's `source_version` with the latest upstream commit (or, for a release-pinned skill, the highest release tag), and a newer commit creates a persisted pending version, not used until accepted (accepting disables the skill). If any version newer than the last import has origin `editor`, `template`, `mcp`, `rename` or `restore`, the review screen warns "Accepting replaces your local edits since the import" and shows the diff against the current version. There is no merge in the first release. Accepting makes the upstream version current, and the local versions stay in history (within the 20 kept) so the user can restore one (section 3.4). |
+| 10 | **GitHub update versus local edits** (coordinator, 2026-11-13): the update check compares the skill's `source_version` with the latest upstream commit (or, for a release-pinned skill, the highest release tag), and a newer commit creates a persisted pending version, not used until accepted (the skill stays on or off as it was, BES-656). If any version newer than the last import has origin `editor`, `template`, `mcp`, `rename` or `restore`, the review screen warns "Accepting replaces your local edits since the import" and shows the diff against the current version. There is no merge in the first release. Accepting makes the upstream version current, and the local versions stay in history (within the 20 kept) so the user can restore one (section 3.4). |
 
 ### Decided on 2026-11-14
 

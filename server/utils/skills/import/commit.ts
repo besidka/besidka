@@ -73,8 +73,9 @@ export interface CommitSkillImportInput {
 
 /**
  * An import a connected app (MCP or a chat's Besidka tools) starts. The
- * license tick moves to the user's review: the skill is saved switched off
- * with status `needs-review`, and switching it on asks for the tick
+ * license tick moves to the user's review: a new skill is saved switched off
+ * with status `needs-review`, an update of a skill waits as a pending version
+ * and leaves it on or off, and switching on or accepting asks for the tick
  * (`updateSkillSettings`, the update accept route).
  */
 export interface SkillImportConnectedApp {
@@ -743,7 +744,6 @@ export async function persistPendingVersion(input: {
   skillId: string
   pendingVersion: number | null
   origin: 'import' | 'update'
-  skillSetExtra?: Partial<typeof schema.skills.$inferInsert>
 }): Promise<{ version: number }> {
   const { db, bucket, manifest, contentOverrides, skillId } = input
 
@@ -785,7 +785,7 @@ export async function persistPendingVersion(input: {
         origin: input.origin,
       }),
       db.update(schema.skills)
-        .set({ ...input.skillSetExtra, pendingVersion: version })
+        .set({ pendingVersion: version })
         .where(and(
           eq(schema.skills.id, skillId),
           eq(schema.skills.userId, manifest.userId),
@@ -878,9 +878,6 @@ async function replaceAsUpdate(input: {
     skillId,
     pendingVersion: skill.pendingVersion,
     origin: 'import',
-    skillSetExtra: input.connectedApp
-      ? { enabled: false, status: 'needs-review' }
-      : undefined,
   })
 
   return {

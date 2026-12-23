@@ -677,6 +677,7 @@ export function getAffectedTests(changedFiles) {
   const besidkaToolsChatTests = [
     'tests/unit/server/utils/ai/tool-index-prefetch.spec.ts',
     'tests/unit/server/utils/besidka-tools/chat-adapter.spec.ts',
+    'tests/unit/server/utils/besidka-tools/skill-update-preview.spec.ts',
     'tests/unit/server/utils/ai/tool-index.spec.ts',
     'tests/unit/server/utils/besidka-tools/chat-settings.spec.ts',
     'tests/integration/api/chats-besidka-tools.spec.ts',

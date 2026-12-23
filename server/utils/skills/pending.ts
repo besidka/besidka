@@ -7,6 +7,7 @@ import {
   normalizeSkillFileKind,
 } from '#shared/utils/skills/path'
 import { parseSkillMarkdown } from '#shared/utils/skills/frontmatter'
+import { needsSkillUpdateLicenseTick } from '#shared/utils/skills-policy'
 import * as schema from '~~/server/db/schema'
 import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
@@ -179,14 +180,14 @@ function deletePendingStatements(
  */
 function assertLicenseAcknowledged(input: {
   pendingClass: string
+  pendingOrigin: string
   currentClass: string
   licenseAcknowledged: boolean | undefined
 }): void {
-  const needsTick = (input.pendingClass === 'none'
-    || input.pendingClass === 'custom')
-  && input.pendingClass !== input.currentClass
-
-  if (!needsTick || input.licenseAcknowledged === true) {
+  if (
+    !needsSkillUpdateLicenseTick(input)
+    || input.licenseAcknowledged === true
+  ) {
     return
   }
 
@@ -227,17 +228,19 @@ async function readSkillMdText(input: {
 /**
  * Accepting creates a new version row numbered max + 1 over the same blobs,
  * so `current_version` only ever increases and nothing is copied in R2. The
- * skill takes the provenance of the accepted version, its facts from the
- * new `SKILL.md`, and is disabled until the user enables it again.
+ * skill takes the provenance of the accepted version and its facts from the
+ * new `SKILL.md`. It keeps its enabled state: a skill that is on runs the
+ * accepted version from the next message, one that is off stays off (BES-656).
  */
 export async function acceptPendingSkillVersion(
   input: AcceptPendingInput,
-): Promise<{ id: string, version: number, enabled: false }> {
+): Promise<{ id: string, version: number, enabled: boolean }> {
   const { db, bucket, userId, skillId } = input
   const { skill, pending } = await loadReviewedPending(input)
 
   assertLicenseAcknowledged({
     pendingClass: pending.licenseClass,
+    pendingOrigin: pending.origin,
     currentClass: skill.licenseClass,
     licenseAcknowledged: input.licenseAcknowledged,
   })
@@ -320,7 +323,6 @@ export async function acceptPendingSkillVersion(
         .set({
           currentVersion: version,
           pendingVersion: null,
-          enabled: false,
           status: 'ready',
           filesCount: pending.filesCount,
           bytes: pending.bytes,
@@ -372,12 +374,12 @@ export async function acceptPendingSkillVersion(
   } catch {
     await invalidateStorageCache(userId)
 
-    return { id: skillId, version, enabled: false }
+    return { id: skillId, version, enabled: skill.enabled }
   }
 
   await invalidateStorageCache(userId)
 
-  return { id: skillId, version, enabled: false }
+  return { id: skillId, version, enabled: skill.enabled }
 }
 
 /**

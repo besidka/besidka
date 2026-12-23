@@ -106,11 +106,13 @@ const scopeDetails: Record<string, ScopeDetails> = {
       + 'allow a tool without asking. You do that in Besidka.',
   },
   'skills:write': {
-    title: 'Add, change and delete skills. Changes are saved switched off '
-      + 'for your review',
+    title: 'Add, change and delete skills. New skills are saved switched '
+      + 'off, and changes wait for your confirmation',
     description: 'Add a skill, change its files, rename it, and permanently '
-      + 'delete skills with all their versions. Every addition and change '
-      + 'is saved switched off and waits for your review in Besidka. It '
+      + 'delete skills with all their versions. A new skill, a new name and '
+      + 'a new command wait switched off for your review in Besidka. A '
+      + 'change to the files is not used until you accept it, and a skill '
+      + 'that is on keeps working with the version you had. It '
       + 'cannot switch a skill on, set it to Auto or share it.',
   },
   'feedback:write': {

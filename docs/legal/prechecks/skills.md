@@ -527,3 +527,19 @@ runs in parallel with the stack. Add these to the input list above.
   `docs/legal.md` and in the pull request, not acted on. The recommendation
   above ("one entry at the point `skills` leaves `internal`") is the owner's to
   revisit.
+
+## Addendum 2026-12-23: updates keep a skill on (BES-656)
+
+> Engineer-drafted, not lawyer-reviewed.
+
+- Accepting an update no longer switches the skill off, and a waiting update no
+  longer does either. The measure "disabled until the user enables it" stays for
+  imports, new skills over MCP, renames, new commands and share copies. For an
+  update the measure is the acceptance: its text is not used before the user
+  accepts it, in the app or by approving a chat card that shows all of it.
+- The license tick stays, except when a chat or an app edited the user's own
+  skill and no license file came with it.
+- The Privacy Policy says so in three places (Connected AI apps, Besidka's own
+  tools, Skills). The owner approved the exact text in chat on 2026-12-23.
+  Judged minor: no new data, purpose, recipient, basis, country or retention.
+  No notice and no consent version bump.

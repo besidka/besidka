@@ -100,8 +100,11 @@
               Rescanned with newer checks.
             </template>
           </p>
-          <p>
-            Accepting switches the skill off until you turn it on again.
+          <p data-testid="skill-update-state">
+            {{ skill.enabled
+              ? 'The skill is on. After you accept, it uses the new version '
+                + 'from your next message.'
+              : 'The skill is off. After you accept, you can turn it on.' }}
           </p>
         </div>
       </div>
@@ -307,7 +310,10 @@
     <template #footer>
       <template v-if="skill && pending">
         <div class="mr-auto grid gap-1 text-sm max-sm:basis-full">
-          <label class="flex min-h-8 cursor-pointer items-center gap-2">
+          <label
+            v-if="!isQuickAccept"
+            class="flex min-h-8 cursor-pointer items-center gap-2"
+          >
             <input
               v-model="isReviewed"
               type="checkbox"
@@ -317,7 +323,7 @@
             I reviewed this update
           </label>
           <label
-            v-if="highlightTickLabel"
+            v-if="!isQuickAccept && highlightTickLabel"
             class="flex min-h-8 cursor-pointer items-center gap-2"
           >
             <input
@@ -382,6 +388,7 @@
 <script setup lang="ts">
 import { parseError } from 'evlog'
 import { countStoredHighlights } from '#shared/utils/skills/findings'
+import { needsSkillUpdateLicenseTick } from '#shared/utils/skills-policy'
 
 const props = defineProps<{
   skillId: string
@@ -390,6 +397,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
 }>()
+
+const actions = useSkillActions()
 
 const {
   data: skill,
@@ -463,10 +472,11 @@ const localEdits = computed(() => {
 })
 
 const needsLicenseTick = computed<boolean>(() => {
-  const next = pending.value?.licenseClass
-  const current = skill.value?.currentVersionInfo?.licenseClass
-
-  return (next === 'none' || next === 'custom') && next !== current
+  return needsSkillUpdateLicenseTick({
+    pendingClass: pending.value?.licenseClass,
+    pendingOrigin: pending.value?.origin,
+    currentClass: skill.value?.currentVersionInfo?.licenseClass,
+  })
 })
 
 async function rescanVersion(
@@ -567,11 +577,28 @@ const highlightTickLabel = computed<string>(() => {
   )
 })
 
+/**
+ * An update a chat or a connected app made to a reviewed skill: the user
+ * asked for it, so one click on Accept is enough once the changes are shown.
+ * An update from a link, an archive or GitHub is someone else's text and
+ * keeps the ticks, and so does a skill that was never reviewed.
+ */
+const isQuickAccept = computed<boolean>(() => {
+  return pending.value?.origin === 'mcp' && skill.value?.status === 'ready'
+})
+
 const canAccept = computed<boolean>(() => {
+  if (needsLicenseTick.value && !isLicenseAcknowledged.value) {
+    return false
+  }
+
+  if (isQuickAccept.value) {
+    return diffStatus.value === 'success' && Boolean(diff.value)
+  }
+
   return isReviewed.value
     && diffStatus.value !== 'pending'
     && (!highlightTickLabel.value || isHighlightsRead.value)
-    && (!needsLicenseTick.value || isLicenseAcknowledged.value)
 })
 
 const compareUrl = computed<string | null>(() => {
@@ -605,8 +632,9 @@ async function reload() {
 
 async function onAccept() {
   const next = pending.value
+  const reviewed = skill.value
 
-  if (!next || !canAccept.value || isSubmitting.value) {
+  if (!next || !reviewed || !canAccept.value || isSubmitting.value) {
     return
   }
 
@@ -628,10 +656,16 @@ async function onAccept() {
 
     await refreshSkillData(props.skillId)
     useSuccessMessage(
-      `${skill.value?.name ?? 'The skill'} is now v${result.version}`,
-      'It is switched off until you turn it on again.',
+      `${reviewed.name} is now v${result.version}`,
+      result.enabled
+        ? 'It is on and uses this version from your next message.'
+        : 'It is off.',
     )
     emit('close')
+
+    if (!result.enabled) {
+      await actions.offerToTurnOn(reviewed)
+    }
   } catch (exception) {
     const parsedException = parseError(exception)
 

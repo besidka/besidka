@@ -245,8 +245,8 @@ const oauthScopePhrases: Record<string, string> = {
   'artifacts:share': 'publish your artifacts as public links (up to 30 days)',
   'connectors:write': 'add connectors (switched off), restrict their '
     + 'tools, delete them and disconnect Google',
-  'skills:write': 'add, change and delete skills (saved switched off for '
-    + 'your review)',
+  'skills:write': 'add, change and delete skills (new ones switched off, '
+    + 'changes wait for your confirmation)',
   'feedback:write': 'send feedback to Besidka in your name',
   'data:delete': 'permanently delete your data',
   'admin:features': 'grant or revoke experimental features for '

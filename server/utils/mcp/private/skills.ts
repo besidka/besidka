@@ -34,6 +34,7 @@ import {
   withReadableDetails,
 } from '~~/server/utils/mcp/readable-error'
 import { deleteUserSkill } from '~~/server/utils/skills/cleanup'
+import { acceptPendingSkillVersion } from '~~/server/utils/skills/pending'
 import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
 import { commitSkillImport } from '~~/server/utils/skills/import/commit'
 import { previewGithubImport } from '~~/server/utils/skills/import/github-preview'
@@ -107,6 +108,11 @@ export interface McpSkillContext {
   clientId: string
   logger: LoggerLike
   siteUrl: string
+  /**
+   * The user approved this very call in a chat and saw everything it saves,
+   * so its update is accepted at once. Never set over MCP.
+   */
+  acceptsUpdate?: boolean
 }
 
 export interface McpSkillListInput {
@@ -193,6 +199,14 @@ function createNotFoundError() {
 
 function buildReviewUrl(siteUrl: string, skillId: string): string {
   return `${siteUrl}${SKILLS_PAGE_PATH}?skill=${encodeURIComponent(skillId)}`
+}
+
+/**
+ * The link that opens the update dialog itself, with the diff and one Accept
+ * button, instead of the skill's page.
+ */
+function buildUpdateReviewUrl(siteUrl: string, skillId: string): string {
+  return `${buildReviewUrl(siteUrl, skillId)}&review=1`
 }
 
 function createTooManyCallsError(
@@ -697,12 +711,77 @@ async function updateMcpSkillCommandOnly(
   }
 }
 
+/**
+ * Accepts the update that was just staged, because the approval card already
+ * showed the user everything in it (docs/skills.md, section 11). An update
+ * that needs more than this approval, such as a tick for a new license, stays
+ * pending and the caller gets the reason.
+ */
+async function acceptApprovedUpdate(
+  context: McpSkillContext,
+  staged: { id: string, pendingVersion: number, sha256: string },
+): Promise<{ version: number } | { reason: string }> {
+  try {
+    const accepted = await readable(async () => {
+      return await acceptPendingSkillVersion({
+        db: context.db,
+        bucket: context.bucket,
+        userId: context.userId,
+        skillId: staged.id,
+        version: staged.pendingVersion,
+        sha256: staged.sha256,
+      })
+    })
+
+    return { version: accepted.version }
+  } catch (exception) {
+    const reason = exception instanceof Error
+      ? exception.message
+      : String(exception)
+
+    context.logger.set({
+      attributes: { skills: { mcp: { acceptError: reason } } },
+    })
+
+    return { reason: getExceptionStatus(exception) < 500 ? reason : '' }
+  }
+}
+
+function getExceptionStatus(exception: unknown): number {
+  return (exception as { status?: number } | null)?.status ?? 500
+}
+
+function describeSkillState(skill: SkillRow, reviewUrl: string): string {
+  return skill.enabled
+    ? 'The skill is on.'
+    : 'The skill is off. The user can switch it on in Besidka at '
+      + `${reviewUrl}.`
+}
+
+function describePendingUpdate(skill: SkillRow, reviewUrl: string): string {
+  const state = skill.enabled
+    ? `The skill stays on and keeps using version ${skill.currentVersion} `
+    + 'until then.'
+    : 'The skill is off.'
+
+  return 'The update waits for the user. Give them this link: it shows the '
+    + `changes and one button to accept them: ${reviewUrl}. ${state}`
+}
+
+/**
+ * Changes a skill's files, its command, or both. File changes are staged as a
+ * pending version. A chat call the user approved with the whole text on its
+ * card accepts them at once, unless the skill itself still waits for a
+ * review. The command comes last, so a new one always leaves the skill off
+ * with `needs-review`, also after an accepted update.
+ */
 export async function updateMcpSkill(
   context: McpSkillContext,
   input: McpSkillUpdateInput,
 ) {
   await assertMcpSkillsAvailable(context)
-  await loadSkillOrNotFound(context, input.id)
+
+  const current = await loadSkillOrNotFound(context, input.id)
 
   const command = normalizeCommandInput(input.command)
   const changes = input.changes ?? []
@@ -719,6 +798,11 @@ export async function updateMcpSkill(
   await assertCommandAvailable(context, command, input.id)
 
   const staged = await stageMcpFileChanges(context, { ...input, changes })
+  const accepted = !staged.unchanged
+    && context.acceptsUpdate === true
+    && current.status === 'ready'
+    ? await acceptApprovedUpdate(context, staged)
+    : null
   const commandResult = await applyCommandAfterWrite(
     context,
     input.id,
@@ -742,16 +826,25 @@ export async function updateMcpSkill(
     }
   }
 
-  const reviewUrl = buildReviewUrl(context.siteUrl, staged.id)
+  const skill = await loadSkillOrNotFound(context, staged.id)
+  const isAccepted = accepted !== null && 'version' in accepted
+  const acceptWarnings = accepted && 'reason' in accepted && accepted.reason
+    ? [`The update was not accepted yet: ${accepted.reason}`]
+    : []
+  const reviewUrl = isAccepted
+    ? buildReviewUrl(context.siteUrl, staged.id)
+    : buildUpdateReviewUrl(context.siteUrl, staged.id)
 
   return {
     id: staged.id,
     name: staged.name,
     unchanged: false,
-    enabled: false,
-    status: 'needs-review',
+    accepted: isAccepted,
+    enabled: skill.enabled,
+    status: skill.status,
+    version: skill.currentVersion,
     baseVersion: staged.baseVersion,
-    pendingVersion: staged.pendingVersion,
+    pendingVersion: isAccepted ? null : staged.pendingVersion,
     replacedPendingVersion: staged.replacedPendingVersion,
     sha256: staged.sha256,
     licenseClass: staged.licenseClass,
@@ -760,11 +853,12 @@ export async function updateMcpSkill(
     diffSummary: staged.diffSummary,
     ...commandFields,
     ...limitFindings(staged.findings),
-    warnings: [...staged.warnings, ...commandWarnings],
+    warnings: [...staged.warnings, ...acceptWarnings, ...commandWarnings],
     reviewUrl,
-    message: 'The update is saved as a pending version and the skill is '
-      + 'switched off. The user must review and accept it in Besidka at '
-      + `${reviewUrl}.`,
+    message: isAccepted
+      ? `The user approved the update, so version ${accepted.version} is `
+      + `now the current one. ${describeSkillState(skill, reviewUrl)}`
+      : describePendingUpdate(skill, reviewUrl),
   }
 }
 
@@ -859,10 +953,11 @@ function rethrowNameTaken(exception: unknown): never {
 /**
  * Imports a skill from a GitHub link or a `.zip` / `.skill` archive through
  * the app's own pipeline: the archive rules, the license gate, the content
- * scan and the one-hour stage, then the commit. The skill is saved switched
- * off with status `needs-review` (or as a pending update of `asUpdateOf`),
- * and the license tick moves to the user's review. A link that holds
- * several skills answers with the list to pick from, like the app.
+ * scan and the one-hour stage, then the commit. A new skill is saved switched
+ * off with status `needs-review`. An update of `asUpdateOf` waits as a pending
+ * version and leaves that skill on or off as it was. The license tick moves to
+ * the user's review. A link that holds several skills answers with the list to
+ * pick from, like the app.
  */
 export async function importMcpSkill(
   context: McpSkillContext,
@@ -957,14 +1052,21 @@ export async function importMcpSkill(
     committed.id,
     command,
   )
-  const reviewUrl = buildReviewUrl(context.siteUrl, committed.id)
-  const needsLicenseTick = committed.licenseClass === 'none'
-    || committed.licenseClass === 'custom'
+  const skill = await loadSkillOrNotFound(context, committed.id)
+  const reviewUrl = committed.kind === 'pending'
+    ? buildUpdateReviewUrl(context.siteUrl, committed.id)
+    : buildReviewUrl(context.siteUrl, committed.id)
+  const needsLicenseTick = (committed.licenseClass === 'none'
+    || committed.licenseClass === 'custom')
+  && (committed.kind === 'created'
+    || committed.licenseClass !== skill.licenseClass)
   const warnings = [
     ...preview.warnings,
     ...(needsLicenseTick
       ? ['The skill states no license or a custom one; the user confirms '
-        + 'the terms when they enable it.']
+        + `the terms when they ${
+          committed.kind === 'pending' ? 'accept the update' : 'enable it'
+        }.`]
       : []),
     ...(commandResult.warning ? [commandResult.warning] : []),
   ]
@@ -991,8 +1093,8 @@ export async function importMcpSkill(
     ...(committed.kind === 'pending'
       ? { pendingVersion: committed.pendingVersion }
       : { version: committed.version }),
-    enabled: false,
-    status: 'needs-review',
+    enabled: skill.enabled,
+    status: skill.status,
     command: commandResult.command
       ?? (command === undefined ? undefined : null),
     source: preview.source,
@@ -1005,8 +1107,7 @@ export async function importMcpSkill(
     warnings,
     reviewUrl,
     message: committed.kind === 'pending'
-      ? 'The import is saved as a pending update and the skill is switched '
-      + `off. The user must review and accept it in Besidka at ${reviewUrl}.`
+      ? describePendingUpdate(skill, reviewUrl)
       : 'The skill is saved switched off. The user must review and enable '
         + `it in Besidka at ${reviewUrl}.`,
   }

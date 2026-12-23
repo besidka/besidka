@@ -428,8 +428,12 @@ the chat is using, so it stays in the app and on MCP
 Skills (BES-520, 2026-12-11): `list_skills` and `get_skill` are read tier;
 `create_skill`, `update_skill` (files and the command), `rename_skill`,
 `import_skill` (GitHub link) and `delete_skills` are ask-every-time.
-Everything they add or change is saved switched off with `needs-review`, so a
-chat can never switch a skill on; `set_project_skills` stays excluded. The four
+A new skill, a rename and a new command are saved switched off with
+`needs-review`. `update_skill` with changed files shows the whole new text on
+its approval card, and the user's approval of that card accepts the update at
+once; a call that ran without a card, or a text over the card's 20,000
+characters, stays a pending update (`isApprovedInFull`, BES-656). A chat can
+never switch a skill on; `set_project_skills` stays excluded. The four
 write tools are in `GOOGLE_SPREADING_BESIDKA_TOOLS`. In a chat that holds
 Google data the tools line of the system prompt names the tools that list
 switched off, except the ones the user blocked
