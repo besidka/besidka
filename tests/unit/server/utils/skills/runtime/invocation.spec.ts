@@ -30,6 +30,7 @@ vi.mock('~~/server/utils/features/context', () => ({
 
 const {
   buildSkillInvocationBlock,
+  findSkillTitleSource,
   resolveSkillInvocationPart,
   SKILL_INVOCATION_ERROR_CODE,
 } = await import('~~/server/utils/skills/runtime/invocation')
@@ -116,6 +117,45 @@ describe('skill invocation', () => {
 
   afterEach(() => {
     testDb.close()
+  })
+
+  describe('findSkillTitleSource', () => {
+    function describeSkill(parts: unknown[], ownerId = userId) {
+      return findSkillTitleSource({
+        event,
+        db: testDb.db,
+        userId: ownerId,
+        parts,
+        logger,
+      })
+    }
+
+    it('reads the stored description of the attached skill', async () => {
+      const row = await testDb.db.query.skills.findFirst({
+        where: { id: skillId },
+        columns: { description: true },
+      })
+
+      expect(row?.description).toBeTruthy()
+      expect(await describeSkill([part()])).toEqual({
+        description: row?.description,
+        builtinTitle: null,
+      })
+    })
+
+    it('checks nothing for a message without a skill', async () => {
+      expect(await describeSkill([{ type: 'text', text: 'hi' }])).toBeNull()
+      expect(mocks.evaluateFeatureForEvent).not.toHaveBeenCalled()
+    })
+
+    it('is null for another user, an unknown id and the flag off', async () => {
+      expect(await describeSkill([part()], otherUserId)).toBeNull()
+      expect(await describeSkill([part('unknown')])).toBeNull()
+
+      mocks.evaluateFeatureForEvent.mockResolvedValue({ active: false })
+
+      expect(await describeSkill([part()])).toBeNull()
+    })
   })
 
   describe('resolveSkillInvocationPart', () => {

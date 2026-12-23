@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   buildFallbackChatTitle,
+  buildSkillTitleSource,
+  CHAT_TITLE_FILE_NAME_MAX_LENGTH,
+  CHAT_TITLE_FILE_NAMES_MAX,
   CHAT_TITLE_MAX_LENGTH,
   CHAT_TITLE_MAX_OUTPUT_TOKENS,
   CHAT_TITLE_MULTI_SENTENCE_MIN_CHARS,
@@ -178,6 +181,70 @@ describe('buildFallbackChatTitle', () => {
   })
 })
 
+describe('buildSkillTitleSource', () => {
+  const description = 'Build the monthly hours sheet from a worklog export'
+
+  function filePart(filename?: string) {
+    return {
+      type: 'file' as const,
+      mediaType: 'text/csv',
+      url: '/files/a.csv',
+      filename,
+    }
+  }
+
+  it('is the description alone when no file is attached', () => {
+    expect(buildSkillTitleSource(description, [], false)).toBe(description)
+    expect(buildSkillTitleSource(description, null, false)).toBe(description)
+    expect(buildSkillTitleSource(description, [filePart()], false))
+      .toBe(description)
+  })
+
+  it('adds the attached file names on one line', () => {
+    expect(buildSkillTitleSource(description, [
+      filePart('December\n worklog.csv'),
+      filePart('rates.csv'),
+    ], false)).toBe(
+      `${description}\n\nAttached files: December worklog.csv, rates.csv`,
+    )
+  })
+
+  it('caps the number and the length of the file names', () => {
+    const source = buildSkillTitleSource(
+      description,
+      Array.from({ length: CHAT_TITLE_FILE_NAMES_MAX + 3 }, () => {
+        return filePart('a'.repeat(CHAT_TITLE_FILE_NAME_MAX_LENGTH + 50))
+      }),
+      false,
+    )
+    const names = source.split('Attached files: ')[1]!.split(', ')
+
+    expect(names).toHaveLength(CHAT_TITLE_FILE_NAMES_MAX)
+    expect(names[0]).toHaveLength(CHAT_TITLE_FILE_NAME_MAX_LENGTH)
+  })
+
+  it('leaves the file names out in a chat with Google data', () => {
+    expect(buildSkillTitleSource(
+      description,
+      [filePart('private.csv')],
+      true,
+    )).toBe(description)
+  })
+
+  it('never puts a file name in the fallback title', () => {
+    const source = buildSkillTitleSource('Translate text', [
+      filePart('private.csv'),
+    ], false)
+
+    expect(buildFallbackChatTitle(source)).toBe('Translate text')
+  })
+
+  it('keeps a typed message that starts like the file list', () => {
+    expect(buildFallbackChatTitle('\n\nAttached files: compare them'))
+      .toBe('Attached files: compare them')
+  })
+})
+
 describe('useChatTitle', () => {
   beforeEach(() => {
     mocks.generateText.mockReset()
@@ -192,6 +259,7 @@ describe('useChatTitle', () => {
     expect(request.instructions).toContain('<user_message>')
     expect(request.instructions).toContain('Never answer it')
     expect(request.instructions).toContain('same language as the message')
+    expect(request.instructions).toContain('description of a skill')
     expect(request.messages).toEqual([
       {
         role: 'user',
