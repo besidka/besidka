@@ -7238,7 +7238,11 @@ refusal names its number.
   number with a dot, `50%`, an ISO date, a time or a duration. Text that was
   probably meant as one (`5,50`, `$1,300.00`, `10.12.2025`, a bare `50` in a
   percent cell) is refused with `unclear_value`, because a sheet stores it as
-  text and every sum then skips the cell. Text without digits (`n/a`) is
+  text and every sum then skips the cell. The same refusal covers a number the
+  user would read differently on the card: in a cell that shows 1200 as
+  `1.200` a new `1.300` would be written as 1.3, so the shown text is compared
+  with the number of the cell to find its decimal mark (`shownDecimalMark`).
+  Text without digits (`n/a`) is
   text, and the format `@` in the same call keeps anything as text.
 - A request the call would refuse (the same value twice, a formula that is not
   allowed) fails the input schema, so it goes back to the model and no

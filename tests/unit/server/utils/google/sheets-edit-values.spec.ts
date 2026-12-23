@@ -188,6 +188,46 @@ describe('cellValueToWrite', () => {
       .toEqual({ numberValue: 0.5 })
   })
 
+  it.each([
+    ['1.200', '1.300', numberCell(1200, '1.200')],
+    ['1.200', '1.3', numberCell(1200, '1.200')],
+    ['1200', '1.300', numberCell(1200, '1.200')],
+    ['1.200 €', '1.300', numberCell(1200, '1.200 €', 'CURRENCY')],
+    ['1.200,50', '1.300', numberCell(1200.5, '1.200,50')],
+    ['4,50', '1.300', numberCell(4.5, '4,50')],
+    ['-1.200', '-1.300', numberCell(-1200, '-1.200')],
+    ['1.200%', '1.300%', numberCell(12, '1.200%', 'PERCENT')],
+    ['1.2', '1.3', numberCell(1200, '1.2')],
+    ['1.2k', '1.3', numberCell(1200, '1.2k')],
+    ['1', '2', numberCell(1200, '1')],
+  ])('refuses %s to %s when the card would read as another number',
+    (before, after, live) => {
+      expect(matchesLiveCell(before, live)).toBe('ok')
+      expect(cellValueToWrite({ before, after }, live)).toBeNull()
+    })
+
+  it.each([
+    ['1.200', '1300', 1300, numberCell(1200, '1.200')],
+    ['1200', '1300', 1300, numberCell(1200, '1.200')],
+    ['1200', '1.3', 1.3, numberCell(1200, '1.200')],
+    ['1200', '1.2340', 1.234, numberCell(1200, '1.200')],
+    ['1.200', '1.300', 1.3, numberCell(1.2, '1.200')],
+    ['1.2', '1.3', 1.3, numberCell(1.2, '1.2')],
+    ['4.5', '1.300', 1.3, numberCell(4.5, '4.50')],
+    ['4,50 zł', '5.5', 5.5, numberCell(4.5, '4,50 zł', 'CURRENCY')],
+    ['1 200,50', '1300.5', 1300.5, numberCell(1200.5, '1 200,50')],
+    ['$1,200.00', '1300', 1300, numberCell(1200, '$1,200.00', 'CURRENCY')],
+    ['(1,200.00)', '-1300', -1300, numberCell(-1200, '(1,200.00)')],
+    ['0.33', '0.5', 0.5, numberCell(1 / 3, '0.33')],
+    ['1200', '1300', 1300, numberCell(1200, '1.2k')],
+    ['12.5%', '13.5%', 0.135, numberCell(0.125, '12.5%', 'PERCENT')],
+    ['1.20E+03', '1300', 1300, numberCell(1200, '1.20E+03', 'SCIENTIFIC')],
+  ])('writes %s to %s as %d', (before, after, value, live) => {
+    expect(matchesLiveCell(before, live)).toBe('ok')
+    expect(writtenValue(after, live, { before }))
+      .toEqual({ numberValue: value })
+  })
+
   it('refuses a number written as text over other text', () => {
     const live = readLiveCell({
       userEnteredValue: { stringValue: 'open' },

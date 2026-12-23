@@ -85,6 +85,8 @@ export const GOOGLE_SHEETS_EDIT_FAILURE_MESSAGES: Readonly<
   unclear_value: 'It is not clear which number, date or time the new value '
     + 'is, and as text it would be left out of every sum. Nothing was '
     + 'changed. Send a number as 5.5 (a dot, no currency or spaces), a '
+    + 'whole number without separators (1300, not 1.300), three decimals '
+    + 'with a zero added (1.2340), a '
     + 'percentage as 50%, a date as 2026-12-23, a time as 10:30 or a '
     + 'duration as 30:15:00, in a cell with that number format, or set the '
     + 'format in the same call with set_format. If it must stay text, set '

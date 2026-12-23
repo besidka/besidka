@@ -395,14 +395,98 @@ function isUnclearText(
     && !(/^\d+$/.test(text) && significantDigits(text) > SIGNIFICANT_DIGITS_MAX)
 }
 
+const SHOWN_NUMBER = /\d(?:[\d\s.,'\u2019]*\d)?/
+const DOT_GROUPED = /^-?[1-9]\d{0,2}\.\d{3}%?$/
+
+type DecimalMark = 'dot' | 'comma' | 'unknown'
+
+/**
+ * Whether a shown number, read with this decimal mark, is the number of the
+ * cell to the digits it shows.
+ */
+function isShownWith(
+  mark: '.' | ',',
+  shown: string,
+  value: number,
+): boolean {
+  const digits = shown
+    .replace(mark === '.' ? /[,\s'\u2019]/g : /[.\s'\u2019]/g, '')
+    .replace(',', '.')
+  const decimals = digits.split('.')[1]?.length ?? 0
+
+  return Math.abs(Number(digits) - Math.abs(value))
+    <= 0.5 / 10 ** decimals + NUMBER_TOLERANCE * Math.max(1, Math.abs(value))
+}
+
+/**
+ * The decimal mark a number cell is shown with, found by comparing the shown
+ * text with the number itself: 1200 shown as `1.200` uses a comma, 1200 shown
+ * as `1.2` (a format that scales) uses neither.
+ */
+function shownDecimalMark(live: LiveSheetCell): DecimalMark {
+  const shown = SHOWN_NUMBER.exec(live.shown)?.[0]
+
+  if (shown === undefined) {
+    return 'unknown'
+  }
+
+  const value = (live.number as number) * (live.shown.includes('%') ? 100 : 1)
+
+  if (isShownWith('.', shown, value)) {
+    return 'dot'
+  }
+
+  return isShownWith(',', shown, value) ? 'comma' : 'unknown'
+}
+
+/**
+ * Whether a new number is written in a notation the user can read as another
+ * number. In a cell that shows 1200 as `1.200`, a new `1.300` would become
+ * 1.3 while the card reads as 1300. When the current value was quoted as it
+ * is shown, the new one is probably meant the same way.
+ */
+function isUnclearNotation(
+  change: { before: string, after: string },
+  live: LiveSheetCell,
+): boolean {
+  const isPlainNumberCell = live.kind === 'number'
+    && !MOMENT_FORMAT_TYPES.has(live.formatType)
+    && live.formatType !== 'SCIENTIFIC'
+
+  if (!isPlainNumberCell) {
+    return false
+  }
+
+  const mark = shownDecimalMark(live)
+
+  if (mark === 'dot') {
+    return false
+  }
+
+  const before = comparable(change.before)
+  const after = change.after.trim()
+
+  if (mark === 'comma' && DOT_GROUPED.test(after)) {
+    return true
+  }
+
+  if (before === comparable(live.text) || matchesNumber(before, live)) {
+    return false
+  }
+
+  return mark === 'unknown'
+    || (after.includes('.')
+      && (SHOWN_NUMBER.exec(before)?.[0].includes('.') ?? false))
+}
+
 /**
  * The typed value a new cell text becomes, or null when it is not clear
- * which one is meant (`isUnclearText`). `newFormat` is the number format the
- * same call gives the cell; it decides instead of the current one. An empty
- * text clears the cell. Text that starts with `=` is a formula. A cell
- * formatted as text keeps the text as it is. Everything else is a number a
- * cell of that format holds exactly, TRUE or FALSE, or text, so nothing else
- * can be read as a formula.
+ * which one is meant (`isUnclearText`, `isUnclearNotation`). `newFormat` is
+ * the number format the same call gives the cell; it decides instead of the
+ * current one. An empty text clears the cell. Text that starts with `=` is a
+ * formula. A cell formatted as text keeps the text as it is. Everything else
+ * is a number a cell of that format holds exactly, TRUE or FALSE, or text, so
+ * nothing else can be read as a formula.
  */
 export function cellValueToWrite(
   change: { before: string, after: string },
@@ -433,7 +517,9 @@ export function cellValueToWrite(
   )
 
   if (number !== null) {
-    return { userEnteredValue: { numberValue: number } }
+    return isUnclearNotation(change, live)
+      ? null
+      : { userEnteredValue: { numberValue: number } }
   }
 
   if (text === 'TRUE' || text === 'FALSE') {
