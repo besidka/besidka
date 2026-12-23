@@ -48,6 +48,15 @@
       <ChatReasoningDocsChange :view="docsChange" />
     </section>
     <section
+      v-if="sheetsChange"
+      class="flex flex-col gap-1"
+    >
+      <h4 class="text-xs font-medium text-base-content/70">
+        Spreadsheet changes
+      </h4>
+      <ChatReasoningSheetsChange :view="sheetsChange" />
+    </section>
+    <section
       v-if="gmailDraft"
       class="flex flex-col gap-1"
     >
@@ -115,6 +124,8 @@ import {
 import type { DriveWriteApprovalView } from '#shared/utils/google-drive-write'
 import { readDocsApprovalView } from '#shared/utils/google-docs-edit'
 import type { GoogleDocsApprovalView } from '#shared/utils/google-docs-edit'
+import { readSheetsApprovalView } from '#shared/utils/google-sheets-edit'
+import type { GoogleSheetsApprovalView } from '#shared/utils/google-sheets-edit'
 import { readApprovalDriveNames } from '#shared/utils/tool-approval-parts'
 import type { DriveNames } from '#shared/utils/tool-approval-parts'
 import { getApprovalPreviewLabel } from '~/utils/tool-approval-step'
@@ -144,6 +155,10 @@ const calendarEvent = computed<CalendarEventApprovalView | null>(() => {
 
 const docsChange = computed<GoogleDocsApprovalView | null>(() => {
   return readDocsApprovalView(props.toolName, props.input)
+})
+
+const sheetsChange = computed<GoogleSheetsApprovalView | null>(() => {
+  return readSheetsApprovalView(props.toolName, props.input)
 })
 
 const docsHeading = computed<string>(() => {

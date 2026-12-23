@@ -215,6 +215,7 @@ describe('google tool catalog', () => {
         google__drive_save_file: GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
         google__docs_edit: GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
         google__docs_replace: GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
+        google__sheets_edit: GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
         google__drive_search: GOOGLE_TOOL_APPROVAL_LABELS.needsApproval,
         google__drive_read_found_file:
           GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
@@ -341,6 +342,7 @@ describe('google tool catalog', () => {
         google__drive_save_file: null,
         google__docs_edit: null,
         google__docs_replace: null,
+        google__sheets_edit: null,
         google__drive_search: 'Always allow lets the model read this '
           + 'without asking, including text written by other people.',
         google__drive_read_found_file: 'Always allow lets the model open the '
@@ -372,11 +374,14 @@ describe('google tool catalog', () => {
       })
     })
 
-    it('names exactly the three picked-file Drive tools', () => {
+    it('names exactly the picked-file Drive tools', () => {
       expect([...GOOGLE_PICKED_DRIVE_TOOL_NAMES]).toEqual([
         'google__drive_list_picked',
         'google__drive_read_file',
         'google__drive_save_file',
+        'google__docs_edit',
+        'google__docs_replace',
+        'google__sheets_edit',
       ])
     })
 

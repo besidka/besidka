@@ -437,6 +437,14 @@ const INFO_TEXTS: Readonly<Record<GoogleEntryId, string>> = {
   'google-calendar': GOOGLE_CALENDAR_ACCESS_NOTE,
 }
 
+const GOOGLE_DRIVE_EDIT_INFO_TEXT = 'Besidka can open only the Google Drive '
+  + 'files you pick, and copies them into your Besidka files. It changes a '
+  + 'Google file only when you pick a Google Doc or Google Sheet that you own '
+  + 'and have not shared, and only after you approve the change, unless you '
+  + 'set the tool to Always allow, which only your own Google client offers. '
+  + 'Saving a Besidka file to Google Drive creates a new Drive file after you '
+  + 'approve it. The copies are deleted when Google access ends.'
+
 const GOOGLE_DRIVE_WRITE_LABEL = 'Change files in Google Drive'
 const GOOGLE_DRIVE_WRITE_GRANTED_LINE = 'Change files access granted'
 const GOOGLE_DRIVE_WRITE_NEEDS_READ_FIRST_HINT
@@ -502,7 +510,9 @@ const showsRedirectNote = computed<boolean>(() => {
 })
 
 const infoText = computed<string>(() => {
-  const base = INFO_TEXTS[props.entryId]
+  const base = props.entryId === 'google-drive' && docsEditFeature.value.active
+    ? GOOGLE_DRIVE_EDIT_INFO_TEXT
+    : INFO_TEXTS[props.entryId]
 
   return props.entryId === 'google-drive' && isDriveWriteGranted.value
     ? `${base} ${GOOGLE_DRIVE_WRITE_INFO_TEXT}`
@@ -673,8 +683,8 @@ const toolsIntro = computed<string>(() => {
 
   return hasAppReviewTool
     ? `${intro} Tools that use Besidka's own Google app always ask: a read can `
-    + 'be allowed for one chat from its approval, and saving a file asks '
-    + 'every time.'
+    + 'be allowed for one chat from its approval, and saving or changing a '
+    + 'file asks every time.'
     : intro
 })
 

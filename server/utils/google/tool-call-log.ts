@@ -2,7 +2,15 @@ import type { ToolSet } from 'ai'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { findGoogleCatalogTool } from '#shared/utils/google-tool-catalog'
 import { GOOGLE_DOCS_EDIT_MAX_CHANGES } from '#shared/utils/google-docs-edit'
+import {
+  GOOGLE_SHEETS_EDIT_MAX_CHANGES,
+  GOOGLE_SHEETS_EDIT_TOOL_NAME,
+} from '#shared/utils/google-sheets-edit'
 import { GOOGLE_DOCS_EDIT_FAILURE_MESSAGES } from '~~/server/utils/google/docs-edit-messages'
+import {
+  GOOGLE_SHEETS_EDIT_CHANGE_CODES,
+  GOOGLE_SHEETS_EDIT_FAILURE_MESSAGES,
+} from '~~/server/utils/google/sheets-edit-messages'
 
 export type GoogleToolCallOutcome
   = | 'ok'
@@ -94,8 +102,14 @@ const NAMED_HTTP_STATUSES: readonly number[] = [
 
 const GENERIC_HTTP_TEXT = `${ERROR_TEXT_PREFIX}Google answered with an error.`
 
-const UNCONFIRMED_WRITE_TEXT = `${ERROR_TEXT_PREFIX}Google did not confirm the `
+/**
+ * What both the model and the stored chat say about a write Google did not
+ * answer clearly.
+ */
+export const GOOGLE_UNCONFIRMED_WRITE_MESSAGE = 'Google did not confirm the '
   + 'change, so it may or may not have been made. Check before trying again.'
+const UNCONFIRMED_WRITE_TEXT
+  = `${ERROR_TEXT_PREFIX}${GOOGLE_UNCONFIRMED_WRITE_MESSAGE}`
 
 const AMBIGUOUS_WRITE_OUTCOMES: ReadonlySet<GoogleToolCallOutcome> = new Set([
   'timeout',
@@ -129,21 +143,34 @@ const FIXED_ERROR_TEXT: Readonly<
  * stopped before anything changed, or Google refused it, and the code says
  * why. Each is fixed text keyed by Besidka's own code.
  */
-const REFUSAL_TEXTS: readonly string[] = Object.values(
-  GOOGLE_DOCS_EDIT_FAILURE_MESSAGES,
-).flatMap((text) => {
-  return [
-    refusalSentence(text),
-    ...Array.from({ length: GOOGLE_DOCS_EDIT_MAX_CHANGES }, (_value, index) => {
-      return refusalSentence(text, index)
-    }),
-  ]
-})
+const REFUSAL_TEXTS: readonly string[] = [
+  ...Object.values(GOOGLE_DOCS_EDIT_FAILURE_MESSAGES).flatMap((text) => {
+    return [
+      refusalSentence(text),
+      ...numberedRefusals(text, GOOGLE_DOCS_EDIT_MAX_CHANGES),
+    ]
+  }),
+  ...Object.values(GOOGLE_SHEETS_EDIT_FAILURE_MESSAGES).map((text) => {
+    return refusalSentence(text)
+  }),
+  ...GOOGLE_SHEETS_EDIT_CHANGE_CODES.flatMap((code) => {
+    return numberedRefusals(
+      GOOGLE_SHEETS_EDIT_FAILURE_MESSAGES[code],
+      GOOGLE_SHEETS_EDIT_MAX_CHANGES,
+    )
+  }),
+]
+
+function numberedRefusals(text: string, count: number): string[] {
+  return Array.from({ length: count }, (_value, index) => {
+    return refusalSentence(text, index)
+  })
+}
 
 function isChangeIndex(value: unknown): value is number {
   return Number.isInteger(value)
     && (value as number) >= 0
-    && (value as number) < GOOGLE_DOCS_EDIT_MAX_CHANGES
+    && (value as number) < GOOGLE_SHEETS_EDIT_MAX_CHANGES
 }
 
 function refusalSentence(text: string, changeIndex?: number): string {
@@ -154,18 +181,22 @@ function refusalSentence(text: string, changeIndex?: number): string {
   return `${ERROR_TEXT_PREFIX}${prefix}${text}`
 }
 
-function refusalText(
-  code: string | undefined,
-  changeIndex: number | undefined,
-): string {
-  const docsCodes: Readonly<Record<string, string>>
-    = GOOGLE_DOCS_EDIT_FAILURE_MESSAGES
+function refusalText(record: GoogleToolCallRecord): string {
+  const { tool, code, changeIndex } = record
+  const texts: Readonly<Record<string, string>>
+    = tool === GOOGLE_SHEETS_EDIT_TOOL_NAME
+      ? GOOGLE_SHEETS_EDIT_FAILURE_MESSAGES
+      : GOOGLE_DOCS_EDIT_FAILURE_MESSAGES
 
-  if (code === undefined || !Object.hasOwn(docsCodes, code)) {
+  if (code === undefined || !Object.hasOwn(texts, code)) {
     return GOOGLE_TOOL_GENERIC_ERROR_TEXT
   }
 
-  return refusalSentence(docsCodes[code] as string, changeIndex)
+  const sentence = refusalSentence(texts[code] as string, changeIndex)
+
+  return PERSISTED_ERROR_TEXTS.has(sentence)
+    ? sentence
+    : refusalSentence(texts[code] as string)
 }
 
 function httpErrorText(httpStatus: number | undefined): string {
@@ -254,7 +285,7 @@ export function googleToolPersistedErrorText(
   }
 
   if (record.outcome === 'refused') {
-    return refusalText(record.code, record.changeIndex)
+    return refusalText(record)
   }
 
   return FIXED_ERROR_TEXT[record.outcome] ?? GOOGLE_TOOL_GENERIC_ERROR_TEXT

@@ -65,6 +65,16 @@ export const GOOGLE_BYO_GUIDE_APIS: readonly GoogleByoGuideApi[] = [
     url: `${GOOGLE_CLOUD_CONSOLE_ORIGIN}/apis/library/drive.googleapis.com`,
     capabilities: ['drive-read', 'drive-write'],
   },
+  {
+    label: 'Google Docs API',
+    url: `${GOOGLE_CLOUD_CONSOLE_ORIGIN}/apis/library/docs.googleapis.com`,
+    capabilities: ['drive-write'],
+  },
+  {
+    label: 'Google Sheets API',
+    url: `${GOOGLE_CLOUD_CONSOLE_ORIGIN}/apis/library/sheets.googleapis.com`,
+    capabilities: ['drive-write'],
+  },
 ]
 
 export const GOOGLE_BYO_GUIDE_SIGN_IN_SCOPES: readonly GoogleScope[] = [

@@ -2,9 +2,9 @@ import type { BuiltinSkill } from '#shared/utils/skills/builtin/types'
 
 export const googleSheetsBuiltinSkill: BuiltinSkill = {
   id: 'builtin:google-sheets',
-  version: 1,
+  version: 2,
   title: 'Google Sheets',
-  summary: 'Edits an attached Google Sheet with Run code and saves it back to Drive.',
+  summary: 'Edits an attached Google Sheet in place, or with Run code and a new copy in Drive.',
   name: 'google-sheets',
   description:
     'Use when the user attached a Google Sheet or .xlsx file and asks to change, fix, fill in or restyle it, or to build a sheet like another one.',
@@ -21,10 +21,20 @@ description: Use when the user attached a Google Sheet or .xlsx file and asks to
 
 # Editing a Google Sheet
 
-A Google Sheet the user attached reaches you as a real .xlsx copy of the
-file. Edit that copy with Run code, return a new .xlsx, and offer to save it
-back to Google Drive as a Google Sheet. Never ask the user to download,
-export or re-upload anything by hand.
+First decide whether the original can be changed in place. If the task only
+changes values, formulas or number formats of existing cells and
+google__sheets_edit is available, use it: read the file with
+google__drive_read_file, then send every change in one call. It changes the
+original, so make no copy. If it refuses the file (for example a shared Sheet
+or an .xlsx file), tell the user why and continue below. If the tool is not
+available, say that you cannot change the original here before you make a
+copy.
+
+For everything else (new rows, tabs, styles), a Google Sheet the user
+attached reaches you as a real .xlsx copy of the file. Edit that copy with Run
+code, return a new .xlsx, and offer to save it back to Google Drive as a
+Google Sheet. Never ask the user to download, export or re-upload anything by
+hand.
 
 ## 1. Plan from the text, edit the file
 

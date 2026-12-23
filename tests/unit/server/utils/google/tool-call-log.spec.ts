@@ -424,6 +424,40 @@ describe('googleToolPersistedErrorText', () => {
     })).not.toContain('Change')
   })
 
+  it('says why a Sheets write was refused and names its change', () => {
+    const text = googleToolPersistedErrorText({
+      tool: 'google__sheets_edit',
+      outcome: 'refused',
+      code: 'value_changed',
+      changeIndex: 98,
+    })
+
+    expect(text).toContain('Change 99: The cell does not hold the value')
+    expect(isGooglePersistedErrorText(text)).toBe(true)
+
+    const disabled = googleToolPersistedErrorText({
+      tool: 'google__sheets_edit',
+      outcome: 'refused',
+      code: 'api_disabled_own',
+      changeIndex: 2,
+    })
+
+    expect(disabled).toContain('The Google Sheets API is not turned on')
+    expect(disabled).not.toContain('Change 3')
+    expect(isGooglePersistedErrorText(disabled)).toBe(true)
+  })
+
+  it('names the API of the own project for a Docs write', () => {
+    const text = googleToolPersistedErrorText({
+      tool: 'google__docs_edit',
+      outcome: 'refused',
+      code: 'api_disabled_own',
+    })
+
+    expect(text).toContain('docs.googleapis.com')
+    expect(isGooglePersistedErrorText(text)).toBe(true)
+  })
+
   it('falls back to the generic sentence for a refusal with an unknown '
     + 'code', () => {
     expect(googleToolPersistedErrorText({
