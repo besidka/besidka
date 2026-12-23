@@ -69,6 +69,11 @@ describe('createTotpCode', () => {
     expect(createTotpCode(uri, 59_000)).toBe('287082')
   })
 
+  it('refuses an otpauth URI without a secret', () => {
+    expect(() => createTotpCode('otpauth://totp/Besidka:a?issuer=Besidka'))
+      .toThrow('has no secret')
+  })
+
   it('does not repeat a malformed secret in the error', () => {
     expect(() => createTotpCode('not-base32-0189'))
       .toThrow(/^PREVIEW_TEST_TOTP_SECRET is not base32$/)

@@ -543,8 +543,10 @@ node scripts/preview-sign-in.mjs sign-out   # when the check is done
 ```
 
 The command prints a Playwright `storageState` file and a curl cookie file.
-A session lasts one day, and a second call reuses it. The account holds real
-connected data, so never print, copy or attach these files.
+A second call reuses the session. The account holds real connected data, so
+never print, copy or attach these files, never capture that data, and always
+sign out after the check. With these files the session ends after one day, but
+whoever copies the session cookie can keep it alive until the sign-out.
 
 This is not a new way to sign in: the app has no code for it. The job signs in
 like a person, with the email, the password and a TOTP code.
@@ -555,9 +557,11 @@ like a person, with the email, the password and a TOTP code.
   `PREVIEW_TEST_TOTP_SECRET`.
 - The job sends them only to `https://preview-besidka.chernenko.workers.dev`, a
   constant in `scripts/ci/preview-sign-in.mjs`. That host runs `main`, so the
-  code of an open pull request never receives the password. All previews share
-  the auth secret, D1 and KV, so the session works on each of them. Production
-  has its own D1 and KV, where the session does not exist.
+  code of an open pull request never receives the password. Someone with write
+  access could still deploy other code to that host, so never use the password
+  anywhere else.
+- All previews share the auth secret, D1 and KV, so the session works on each
+  of them. Production has its own D1 and KV, where the session does not exist.
 - The session itself does reach the code of the pull request you open with it,
   as with any sign-in on a preview.
 - Run logs are public. The client makes a one-time X25519 key, and the job

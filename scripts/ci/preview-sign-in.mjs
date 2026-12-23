@@ -136,8 +136,13 @@ function decodeBase32(value) {
 
 export function createTotpCode(secret, now = Date.now()) {
   const base32 = secret.startsWith('otpauth://')
-    ? new URL(secret).searchParams.get('secret') ?? ''
+    ? new URL(secret).searchParams.get('secret')
     : secret
+
+  if (!base32) {
+    throw new Error('PREVIEW_TEST_TOTP_SECRET has no secret')
+  }
+
   const counter = Buffer.alloc(8)
 
   counter.writeBigUInt64BE(BigInt(Math.floor(now / TOTP_PERIOD_MS)))
@@ -205,7 +210,7 @@ async function request(step, path, cookies, body) {
 
 /**
  * The normal sign-in of the app. `rememberMe: false` makes the session end
- * after one day instead of seven.
+ * after one day instead of seven, as long as `dont_remember` is sent with it.
  */
 export async function signIn({ email, password, totpSecret }) {
   const cookies = new Map()
