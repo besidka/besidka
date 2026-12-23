@@ -5,8 +5,10 @@ import {
   MCP_SKILL_FILE_MAX_CHARS,
   MCP_SKILL_REFERENCE_DESCRIPTION,
   MCP_SKILL_REFERENCE_PATTERN,
-  updateMcpSkill,
 } from '~~/server/utils/mcp/private/skills'
+import {
+  updateMcpSkillWithQuestion,
+} from '~~/server/utils/mcp/private/skill-question'
 import { defineBesidkaTool } from '~~/server/utils/besidka-tools/define'
 import {
   joinPhrases,
@@ -65,6 +67,19 @@ const inputSchema = {
 
 type UpdateSkillInput = z.infer<z.ZodObject<typeof inputSchema>>
 
+/**
+ * The id for the log. The input can hold the name of the skill, which is the
+ * user's own text and stays out of the logs. A question has no id.
+ */
+function readSkillId(result: unknown): { skill_id?: string } {
+  return typeof result === 'object'
+    && result !== null
+    && 'id' in result
+    && typeof result.id === 'string'
+    ? { skill_id: result.id }
+    : {}
+}
+
 export const updateSkillBesidkaTool = defineBesidkaTool({
   name: 'update_skill',
   title: 'Update a skill',
@@ -72,7 +87,9 @@ export const updateSkillBesidkaTool = defineBesidkaTool({
     + 'both (send changes, command or both). File changes are '
     + 'saved as a pending version that waits for the user. The skill stays '
     + 'on or off as it was and keeps using the current version until the '
-    + 'user accepts the update. Give the user the reviewUrl from the '
+    + 'user accepts the update. An app that can show questions asks the '
+    + 'user right away, and the result says accepted: true or false. '
+    + 'Otherwise give the user the reviewUrl from the '
     + 'result: it opens the changes with one button to accept them. A '
     + 'pending update that was already '
     + 'waiting is replaced. SKILL.md cannot be deleted or renamed, LICENSE '
@@ -115,12 +132,19 @@ export const updateSkillBesidkaTool = defineBesidkaTool({
     return `Update the skill ${plainToken(input.id)}: ${joinPhrases(parts)}`
   },
   handler: async (input: UpdateSkillInput, context) => {
-    const result = await updateMcpSkill(buildMcpSkillContext(context), input)
+    const result = await updateMcpSkillWithQuestion(
+      buildMcpSkillContext(context),
+      input,
+      context.question,
+    )
 
     context.log({
-      skill_id: result.id,
+      ...readSkillId(result),
       change_count: input.changes?.length ?? 0,
       command_change: input.command !== undefined,
+      ...(context.question?.answer
+        ? { answer: context.question.answer.status }
+        : {}),
     })
 
     return result

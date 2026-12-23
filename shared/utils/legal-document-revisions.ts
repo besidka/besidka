@@ -11,10 +11,17 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '243137e7e9217f1996d3ae9835e11185d6db4d0f1e8fa55d9242aecd78b77833',
+    hash: 'ad26cf0b2ed0171ea9104f70990794c995a4d58a45f4d2493357826db7fceef1',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'SKILLS STAY ON AFTER AN UPDATE (BES-656, 2026-12-23): under '
+    note: 'QUESTION IN THE CONNECTED APP (BES-659, 2026-12-23): under '
+      + 'Connected AI apps, a change to a skill can also be confirmed in a '
+      + 'question the app shows, and Besidka relies on the app to pass on '
+      + 'the answer. Judged MINOR (no new data, purpose, recipient, basis, '
+      + 'country or retention). Owner approved the exact text in chat on '
+      + '2026-12-23. No LEGAL_NOTICES entry, consent version bump or '
+      + 'approval was added. '
+      + 'SKILLS STAY ON AFTER AN UPDATE (BES-656, 2026-12-23): under '
       + 'Connected AI apps, Besidka\'s own tools and Skills, a skill that is '
       + 'on stays on with the version the user had until they accept a '
       + 'change, approving a file change on the chat card accepts it at '

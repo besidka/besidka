@@ -641,6 +641,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/mcp/tools/delete-skills.spec.ts',
     'tests/unit/server/mcp/tools/import-skill.spec.ts',
     'tests/unit/server/utils/mcp/private/skills.spec.ts',
+    'tests/unit/server/utils/mcp/private/skill-question.spec.ts',
     'tests/unit/server/utils/mcp/private/skills-import.spec.ts',
     'tests/unit/server/utils/besidka-tools/chat-adapter.spec.ts',
     'tests/unit/server/utils/skills/versions/settings.spec.ts',
@@ -3956,6 +3957,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/studio-publish.spec.ts'],
     },
     {
+      pattern: /^(scripts\/(pr|preview-sign-in|ci\/preview-sign-in)\.mjs|\.github\/workflows\/preview-sign-in\.yml|tests\/unit\/scripts\/preview-sign-in\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/preview-sign-in.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/(pr|ci\/pr-ops)\.mjs|\.github\/workflows\/pr-ops\.yml|tests\/unit\/scripts\/pr-ops\.spec\.ts)$/,
       tests: ['tests/unit/scripts/pr-ops.spec.ts'],
     },
@@ -4029,7 +4034,7 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/e2e-shards.spec.ts'],
     },
     {
-      pattern: /^(tests\/unit\/workflows\/preview-deploy\.spec\.ts|\.github\/workflows\/(preview-deploy|preview-cleanup|production|update|linear-docs-sync|pr-ops|studio-publish)\.yml|\.github\/actions\/[^/]+\/action\.yml)$/,
+      pattern: /^(tests\/unit\/workflows\/preview-deploy\.spec\.ts|\.github\/workflows\/(preview-deploy|preview-cleanup|production|update|linear-docs-sync|pr-ops|preview-sign-in|studio-publish)\.yml|\.github\/actions\/[^/]+\/action\.yml)$/,
       tests: ['tests/unit/workflows/preview-deploy.spec.ts'],
     },
     {
@@ -6197,6 +6202,8 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/server/utils/mcp/tool-scopes.spec.ts',
         'tests/unit/server/utils/mcp/private-access.spec.ts',
         'tests/unit/server/utils/mcp/private-tool.spec.ts',
+        'tests/unit/server/utils/mcp/question.spec.ts',
+        'tests/unit/server/utils/mcp/transport.spec.ts',
         'tests/unit/server/utils/mcp/private-chats.spec.ts',
         'tests/unit/server/utils/mcp/private-chat-cursors.spec.ts',
         'tests/unit/server/utils/mcp/private-projects.spec.ts',
@@ -6220,7 +6227,7 @@ export function getAffectedTests(changedFiles) {
       tests: mcpGoogleConnectionTests,
     },
     {
-      pattern: /^server\/(mcp\/tools\/(list|get|create|update|rename|delete|import)-skills?|utils\/(besidka-tools\/tools\/(list|get|create|update|rename|delete|import)-skills?|mcp\/private\/(skills|skill-context)|skills\/(versions\/(mcp|settings|save|write|statements|route)|import\/(commit|preview|github-preview|zip|rate-limit))))\.ts$/,
+      pattern: /^server\/(mcp\/tools\/(list|get|create|update|rename|delete|import)-skills?|utils\/(besidka-tools\/tools\/(list|get|create|update|rename|delete|import)-skills?|mcp\/private\/(skills|skill-context|skill-question)|skills\/(versions\/(mcp|settings|save|write|statements|route|diff)|import\/(commit|preview|github-preview|zip|rate-limit))))\.ts$/,
       tests: mcpSkillTests,
     },
     {
@@ -6459,6 +6466,13 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^server\/plugins\/mcp-tool-outcome\.ts$/,
       tests: ['tests/unit/server/plugins/mcp-tool-outcome.spec.ts'],
+    },
+    {
+      pattern: /^server\/(plugins\/mcp-resolved-config|utils\/hkdf)\.ts$/,
+      tests: [
+        'tests/unit/server/utils/mcp/question.spec.ts',
+        'tests/unit/server/utils/mcp/transport.spec.ts',
+      ],
     },
     {
       pattern: /^server\/plugins\/evlog-request-observability\.ts$/,

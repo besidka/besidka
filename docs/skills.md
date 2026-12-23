@@ -1873,7 +1873,7 @@ imported-text flag, versions, edit, rename, delete and MCP.
 | K7 | Scripts executing arbitrary code | Skill author | Never in Besidka; only in the user's own provider container with no network, behind flag, opt-in, per-skill toggle and per-chat confirmation | S-5 |
 | K8 | SSRF through import URLs | Malicious user | GitHub import: the narrow allowlisted fetcher (section 3.1): the host is never user-controlled, `redirect: 'manual'`, exact-host allowlist. A raw-link import (S-2U) waits for `safeFetch` purpose `skills-url` (`docs/connectors.md` section 4) | S-2G, S-2U, C-3 |
 | K9 | License or copyright breach by an import | User | License gate on every source; restricted blocked; private storage only; Terms right-to-use promise and disable power (S-7) | S-2, S-7 |
-| K10 | Injected agent installs instructions over MCP | Agent with `skills:write` | Created and renamed skills, and skills with a new command, are disabled with status `needs-review`; changed files wait as a pending version the user accepts, and the skill keeps the version it had until then (BES-656); no enable, no toggles on an existing skill, no `allowScripts`, no URL import, no activation over MCP; license gate runs; 30 skill writes per hour per user | S-6 |
+| K10 | Injected agent installs instructions over MCP | Agent with `skills:write` | Created and renamed skills, and skills with a new command, are disabled with status `needs-review`; changed files wait as a pending version the user accepts, in Besidka or in a question the connected app shows (BES-659: the answer is bound to the user, the app and the exact version, and hidden text, high findings and new or changed scripts always go to Besidka), and the skill keeps the version it had until then (BES-656); no enable, no toggles on an existing skill, no `allowScripts`, no URL import, no activation over MCP; license gate runs; 30 skill writes per hour per user | S-6 |
 | K11 | Skill content leaks to the public | Bug | Never-public invariant with specs (section 12) | S-1, S-3, S-6 |
 | K12 | D1 restore revives a deleted malicious skill, enabled | Operator restore | `docs/d1-restore-reconciliation.md`: `UPDATE skills SET enabled = 0` for rows touched in the window (or all), replay deletions from Axiom, mark rows whose R2 blob is gone `broken` (section 8.8) | S-1 |
 | K13 | Provider-side copy outlives the user's intent | n/a | Provider skill id stored in D1; the copy is deleted when scripts are turned off, the skill or the account is deleted, before the key is purged | S-5 |
@@ -2868,7 +2868,7 @@ never reaches a model.
   top. The model gets the reason and is told to call the tool again, not to
   answer without it. It often takes the text from `activate_skill`, which
   leaves that block out, so the message sends it to `get_skill`.
-- **A skill is found by its id or by its exact name** (BES-661, MCP 6.2.0), in
+- **A skill is found by its id or by its exact name** (BES-661, MCP 6.3.0), in
   `get_skill` and `update_skill`. Models send the name the user typed, and a
   schema that takes only an id ended the message. The id goes first; names are
   unique for a user. The approval card always shows the name of the skill it
@@ -2881,8 +2881,14 @@ never reaches a model.
   (`normalizeSkillUpdateInput`, BES-652). Some models fill every optional
   field, and a fix of the text would then remove the command of the skill.
   Null alone still removes it, and MCP is unchanged.
-- **Over MCP** a call is never accepted by itself, because the server cannot
-  tell the person from the model. The result carries
+- **Over MCP** a call is never accepted by itself. Since MCP 6.2.0 (BES-659)
+  an app that can show questions asks the user on the spot, "Use the new
+  version" or "Keep the current version for now", with the changed files, new
+  link hosts and changed settings; a yes accepts exactly that version. The
+  answer comes from the app and never from the arguments the model writes (see
+  "Questions to the user" in `docs/mcp-server.md`). In every other case, and
+  for hidden text, a high finding, a new or changed script, a license tick or
+  a change that was not compared in full, the result carries
   `/chats/skills?skill=<id>&review=1`, which opens the update dialog with the
   diff and one Accept button.
 - **One button** is for updates of origin `mcp` to a `ready` skill. GitHub

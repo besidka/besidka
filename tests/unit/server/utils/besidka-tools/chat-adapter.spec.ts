@@ -867,6 +867,9 @@ describe('Besidka tools in a send that holds Google data', () => {
       ['a chat grant', 'ask', true],
     ] as const)('never runs without a card when %s cleared the call in the '
       + 'step of the first Google read', async (_name, mode, isGranted) => {
+      mocks.updateMcpSkill.mockReset()
+      mocks.updateMcpSkill.mockResolvedValue({ id: 'skl1' })
+
       const state = createApprovalState()
       const approval = createSendToolApproval({ state })
       const first = await build({ modes: modesWith({ update_skill: mode }) })
@@ -887,6 +890,7 @@ describe('Besidka tools in a send that holds Google data', () => {
 
       expect(failure.status).toBe(403)
       expect(failure.message).toBe(SKILL_UPDATE_NOT_APPROVED_MESSAGE)
+      expect(mocks.updateMcpSkill).not.toHaveBeenCalled()
 
       approval.markApprovedByUser({
         toolCallId: 'call-1',
@@ -894,9 +898,9 @@ describe('Besidka tools in a send that holds Google data', () => {
         input: UPDATE,
       })
 
-      const approved = await failureOf(execute(run, SKILL_TOOL, UPDATE))
+      await execute(run, SKILL_TOOL, UPDATE)
 
-      expect(approved.message).not.toBe(SKILL_UPDATE_NOT_APPROVED_MESSAGE)
+      expect(mocks.updateMcpSkill).toHaveBeenCalledTimes(1)
     })
 
     it('sends the model to list_skills only when no skill was found',

@@ -98,6 +98,7 @@
 		"@better-auth/passkey": "1.7.29",
 		"@iconify-json/lucide": "^1.2.161",
 		"@joplin/turndown-plugin-gfm": "^1.0.71",
+		"@modelcontextprotocol/server": "2.6.0",
 		"@nuxt/content": "^3.17.0",
 		"@nuxt/eslint": "^1.17.0",
 		"@nuxt/fonts": "^1.2.1",
