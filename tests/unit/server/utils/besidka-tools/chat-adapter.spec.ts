@@ -743,6 +743,15 @@ describe('Besidka tools in a send that holds Google data', () => {
       expect(run.tools.besidka__rename_skill).toBeUndefined()
     })
 
+    it('is offered up front only with Google data', async () => {
+      const modes = modesWith({ update_skill: 'ask' }, 'allow')
+      const plain = await build({ modes })
+      const holding = await build({ modes, holdsGoogleData: () => true })
+
+      expect(plain.run.upFrontNames).not.toContain(SKILL_TOOL)
+      expect(holding.run.upFrontNames[0]).toBe(SKILL_TOOL)
+    })
+
     it('stays Blocked for a user who blocked it', async () => {
       const { run } = await build({
         modes: modesWith({ update_skill: 'blocked' }),
@@ -898,6 +907,8 @@ describe('Besidka tools in a send that holds Google data', () => {
           const entry = run.approvalEntries.get(SKILL_TOOL)!
           const failure = await failureOf(execute(run, SKILL_TOOL, update))
 
+          expect((failure as { fix?: string }).fix)
+            .toContain('call the tool again now')
           expect(entry.failsWithoutRunning!(update)).toBe(true)
           expect(failure.status).toBe(400)
           expect(failure.message).toContain('the user was not asked')

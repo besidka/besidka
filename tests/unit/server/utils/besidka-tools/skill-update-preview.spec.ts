@@ -91,7 +91,7 @@ describe('buildSkillUpdatePreview', () => {
     for (const content of ['Text', '---\nname: notes\n---\n\nText']) {
       expect(refuseInvalidSkillMarkdown({
         changes: [put('SKILL.md', content)],
-      })).toContain('Send the whole SKILL.md again')
+      })).toContain('call the tool again with the whole SKILL.md')
     }
   })
 

@@ -2813,11 +2813,17 @@ agent never switches a skill on):
     `needs-review` or the update needs the license tick. Until the user accepts
     such a version in Besidka, `get_skill` returns it only in a chat with
     Google data, never to a connected app or another chat.
+  - The tool is offered up front there, not through the tool index, and the
+    tools line of the system prompt says how to change a skill before it lists
+    the tools that are off. With the list first, GPT-5.4 mini told the user
+    that skill changes are off and never called the tool.
   - The version carries the note `SKILL_GOOGLE_CHAT_UPDATE_NOTE`, and the
     TypeSafe AI check answers `unavailable` for it, because no TypeSafe AI
     check runs on such a chat. The rule scan still runs. A later edit or
-    restore by the user makes a version with another note, so the check can
-    read the text again then: it is the user's own accepted text.
+    restore by the user, or an update by the assistant in a chat without
+    Google data, makes a version with another note, so the check can read the
+    text again then. Such a version builds on the current one, never on a
+    pending one, so it holds only text the user accepted.
   - Accepted risk: the text the user approved is their skill from
     then on. Later chats and connected apps with `skills:read` can read it, and
     disconnecting Google does not delete it.
@@ -2843,7 +2849,9 @@ never reaches a model.
   `needs-review`, or an update that needs the license tick.
 - **Refused before the card** (BES-652), because the answer of the user could
   not change it: a new SKILL.md without a valid name and description at its
-  top. The model gets the reason and can send the file again.
+  top. The model gets the reason and is told to call the tool again, not to
+  answer without it. It often takes the text from `activate_skill`, which
+  leaves that block out, so the message sends it to `get_skill`.
 - **A null command next to file changes is ignored in a chat**
   (`normalizeSkillUpdateInput`, BES-652). Some models fill every optional
   field, and a fix of the text would then remove the command of the skill.

@@ -76,8 +76,9 @@ export function refuseInvalidSkillMarkdown(input: unknown): string | null {
   return parsed.ok
     ? null
     : `${parsed.message}. Nothing was changed, and the user was not asked. `
-      + 'Send the whole SKILL.md again, with the block between the --- lines '
-      + 'at its top as get_skill returns it.'
+      + 'Read the file with get_skill and path SKILL.md, because the text of '
+      + 'a running skill has no such block. Then call the tool again with the '
+      + 'whole SKILL.md, the block between the --- lines at its top included.'
 }
 
 function describeChange(change: unknown): string {
