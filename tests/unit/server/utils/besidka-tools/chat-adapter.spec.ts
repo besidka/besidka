@@ -824,7 +824,10 @@ describe('Besidka tools in a send that holds Google data', () => {
         .toBe('Update the skill "creative-hours": change 1 file. If you '
           + 'allow it, the new text is used from your next message.')
 
-      chain.limit.mockResolvedValueOnce([])
+      await expect(entry.describe!({ ...UPDATE, id: 'creative-hours' }))
+        .resolves.toContain('Update the skill "creative-hours": change 1 file')
+
+      chain.limit.mockResolvedValue([])
 
       await expect(entry.describe!(update)).resolves.toBeNull()
       await expect(entry.describe!({ ...UPDATE, id: '%' })).resolves.toBeNull()

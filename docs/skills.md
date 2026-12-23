@@ -2868,6 +2868,12 @@ never reaches a model.
   top. The model gets the reason and is told to call the tool again, not to
   answer without it. It often takes the text from `activate_skill`, which
   leaves that block out, so the message sends it to `get_skill`.
+- **A skill is found by its id or by its exact name** (BES-661, MCP 6.2.0), in
+  `get_skill` and `update_skill`. Models send the name the user typed, and a
+  schema that takes only an id ended the message. The id goes first; names are
+  unique for a user. The approval card always shows the name of the skill it
+  found. `rename_skill`, `delete_skills` and `set_project_skills` still take
+  ids only.
 - **A null command next to file changes is ignored in a chat**
   (`normalizeSkillUpdateInput`, BES-652). Some models fill every optional
   field, and a fix of the text would then remove the command of the skill.

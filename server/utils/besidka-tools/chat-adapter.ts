@@ -52,7 +52,7 @@ import type {
   BesidkaToolContext,
   BesidkaToolLogValue,
 } from '~~/server/utils/besidka-tools/types'
-import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
+import { findOwnedSkillByReference } from '~~/server/utils/skills/versions/read'
 import type {
   ClearedCallCheck,
   SendToolEntry,
@@ -529,7 +529,8 @@ function readStatus(exception: unknown): number {
 function toolFailure(
   message: string,
   status: number,
-  fix = 'Answer without it and tell the user what did not work.',
+  fix = 'If the message names a next step, take it now. Otherwise answer '
+    + 'without this tool and tell the user what did not work.',
 ) {
   return createError({
     message,
@@ -673,24 +674,13 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       : null
   },
   update_skill: async (db, userId, input) => {
-    const skillId = isRecord(input) ? input.id : undefined
+    const reference = isRecord(input) ? input.id : undefined
 
-    if (typeof skillId !== 'string' || !isDecodableSkillPublicId(skillId)) {
+    if (typeof reference !== 'string') {
       return null
     }
 
-    const [skill] = await db.select({
-      name: schema.skills.name,
-      enabled: schema.skills.enabled,
-      status: schema.skills.status,
-      pendingVersion: schema.skills.pendingVersion,
-    })
-      .from(schema.skills)
-      .where(and(
-        eq(schema.skills.id, skillId),
-        eq(schema.skills.userId, userId),
-      ))
-      .limit(1)
+    const skill = await findOwnedSkillByReference(db, userId, reference)
     const tool = listChatExposedBesidkaTools().find((candidate) => {
       return candidate.name === UPDATE_SKILL_TOOL_NAME
     })
@@ -703,7 +693,9 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       tool,
       normalizeSkillUpdateInput(input),
     )
-      .replace(plainToken(skillId), () => quoteText(skill.name, 64))
+      .replace(`skill ${plainToken(reference)}`, () => {
+        return `skill ${quoteText(skill.name, 64)}`
+      })
 
     return [summary, describeSkillUpdateEffect(skill, input)]
       .filter(Boolean)
@@ -713,8 +705,8 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
 
 /**
  * The next step of a refused `update_skill` call. The usual one of
- * `toolFailure` ("Answer without it") made a model give up instead of sending
- * the corrected file (BES-652).
+ * `toolFailure` ("answer without this tool") made a model give up instead of
+ * sending the corrected file (BES-652).
  */
 const SKILL_UPDATE_RETRY_FIX = 'Do what the message says and call the tool '
   + 'again now, before you answer. Tell the user it did not work only when '

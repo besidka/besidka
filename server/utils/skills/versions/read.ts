@@ -47,6 +47,41 @@ export async function loadOwnedSkill(
   return skill
 }
 
+/**
+ * The user's skill with this id or, when there is none, with exactly this
+ * name (names are unique for a user). Models often send the name the user
+ * typed instead of the id (BES-661).
+ */
+export async function findOwnedSkillByReference(
+  db: DbClient,
+  userId: number,
+  reference: string,
+): Promise<SkillRow | null> {
+  const [byId] = isDecodableSkillPublicId(reference)
+    ? await db.select()
+      .from(schema.skills)
+      .where(and(
+        eq(schema.skills.id, reference),
+        eq(schema.skills.userId, userId),
+      ))
+      .limit(1)
+    : []
+
+  if (byId) {
+    return byId
+  }
+
+  const [byName] = await db.select()
+    .from(schema.skills)
+    .where(and(
+      eq(schema.skills.name, reference),
+      eq(schema.skills.userId, userId),
+    ))
+    .limit(1)
+
+  return byName ?? null
+}
+
 export async function loadVersionFiles(
   db: DbClient,
   userId: number,

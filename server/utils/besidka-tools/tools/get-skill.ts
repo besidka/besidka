@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { buildMcpSkillContext } from '~~/server/utils/mcp/private/skill-context'
 import {
   MCP_SKILL_FILE_MAX_CHARS,
-  MCP_SKILL_ID_PATTERN,
+  MCP_SKILL_REFERENCE_DESCRIPTION,
+  MCP_SKILL_REFERENCE_PATTERN,
   getMcpSkill,
 } from '~~/server/utils/mcp/private/skills'
 import { defineBesidkaTool } from '~~/server/utils/besidka-tools/define'
@@ -10,8 +11,8 @@ import { defineBesidkaTool } from '~~/server/utils/besidka-tools/define'
 const inputSchema = {
   id: z
     .string()
-    .regex(MCP_SKILL_ID_PATTERN)
-    .describe('Skill id from list_skills'),
+    .regex(MCP_SKILL_REFERENCE_PATTERN)
+    .describe(MCP_SKILL_REFERENCE_DESCRIPTION),
   version: z
     .number()
     .int()

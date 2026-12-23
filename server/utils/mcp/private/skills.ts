@@ -63,6 +63,7 @@ import type {
 } from '~~/server/utils/skills/versions/mcp'
 import { resolveSkillCommand } from '~~/server/utils/skills/versions/settings'
 import {
+  findOwnedSkillByReference,
   loadOwnedSkill,
   loadVersionFiles,
   loadVersionRow,
@@ -83,6 +84,9 @@ export const MCP_SKILL_FILES_MAX = SKILL_MCP_FILES_MAX
 export const MCP_SKILL_FILE_MAX_CHARS = SKILL_MCP_FILE_MAX_CHARS
 export const MCP_SKILL_DELETE_MAX = SKILL_MCP_DELETE_BATCH
 export const MCP_SKILL_ID_PATTERN = /^[A-Za-z0-9]{1,64}$/
+export const MCP_SKILL_REFERENCE_PATTERN = /^[A-Za-z0-9-]{1,64}$/
+export const MCP_SKILL_REFERENCE_DESCRIPTION = 'Skill id from list_skills, or '
+  + 'the exact name of the skill'
 export const MCP_SKILLS_UNAVAILABLE_MESSAGE
   = 'Skills are not available for this account.'
 export const MCP_SKILL_FINDINGS_SHOWN = 100
@@ -403,6 +407,23 @@ async function loadSkillOrNotFound(
   }
 }
 
+async function loadSkillByReferenceOrNotFound(
+  context: McpSkillContext,
+  reference: string,
+): Promise<SkillRow> {
+  const skill = await findOwnedSkillByReference(
+    context.db,
+    context.userId,
+    reference,
+  )
+
+  if (!skill) {
+    throw createNotFoundError()
+  }
+
+  return skill
+}
+
 function limitFindings(findings: McpSkillFinding[]) {
   return {
     findings: findings.slice(0, MCP_SKILL_FINDINGS_SHOWN),
@@ -457,7 +478,7 @@ export async function getMcpSkill(
   await assertMcpSkillsAvailable(context)
   await enforceMcpSkillReadLimit(context)
 
-  const skill = await loadSkillOrNotFound(context, input.id)
+  const skill = await loadSkillByReferenceOrNotFound(context, input.id)
   const version = input.version ?? skill.currentVersion
   const versionRow = await loadVersionRow(
     context.db,
@@ -806,8 +827,8 @@ export async function updateMcpSkill(
 ) {
   await assertMcpSkillsAvailable(context)
 
-  const current = await loadSkillOrNotFound(context, input.id)
-
+  const current = await loadSkillByReferenceOrNotFound(context, input.id)
+  const skillId = current.id
   const command = normalizeCommandInput(input.command)
   const changes = input.changes ?? []
 
@@ -817,12 +838,16 @@ export async function updateMcpSkill(
   }
 
   if (changes.length === 0) {
-    return await updateMcpSkillCommandOnly(context, input.id, command ?? null)
+    return await updateMcpSkillCommandOnly(context, skillId, command ?? null)
   }
 
-  await assertCommandAvailable(context, command, input.id)
+  await assertCommandAvailable(context, command, skillId)
 
-  const staged = await stageMcpFileChanges(context, { ...input, changes })
+  const staged = await stageMcpFileChanges(context, {
+    ...input,
+    id: skillId,
+    changes,
+  })
   const accepted = !staged.unchanged
     && context.acceptsUpdate === true
     && current.status === 'ready'
@@ -830,7 +855,7 @@ export async function updateMcpSkill(
     : null
   const commandResult = await applyCommandAfterWrite(
     context,
-    input.id,
+    skillId,
     command,
   )
   const commandFields = command === undefined

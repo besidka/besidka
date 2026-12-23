@@ -300,6 +300,21 @@ describe('MCP skills domain', () => {
       })
     })
 
+    it('finds a skill by its exact name, only for its owner', async () => {
+      const { skillId } = await seedOwned()
+      const { name } = await skillRow(skillId)
+
+      await expect(getMcpSkill(context(), { id: name }))
+        .resolves.toMatchObject({ id: skillId })
+
+      await testDb.db.update(schema.skills)
+        .set({ userId: otherUserId })
+        .where(eq(schema.skills.id, skillId))
+
+      expect((await failureOf(getMcpSkill(context(), { id: name }))).status)
+        .toBe(404)
+    })
+
     it('cuts a long file and says so', async () => {
       const { skillId } = await seedOwned({
         'SKILL.md': skillMarkdown(),
@@ -765,6 +780,24 @@ describe('MCP skills domain', () => {
         expect(accepted?.note).toBe(SKILL_GOOGLE_CHAT_UPDATE_NOTE)
         await expect(getMcpSkill(context(), { id: skillId, path: 'a.md' }))
           .resolves.toMatchObject({ text: 'New text\n' })
+      })
+
+    it('changes the files and the command of a skill given by name',
+      async () => {
+        const { skillId } = await seedOwned()
+        const { name } = await skillRow(skillId)
+        const result = await updateMcpSkill(context(), {
+          id: name,
+          baseVersion: 1,
+          changes: [{ op: 'put', path: 'a.md', content: 'New text\n' }],
+          command: 'by-name',
+        })
+
+        expect(result).toMatchObject({ id: skillId, command: 'by-name' })
+        expect((await skillRow(skillId)).slashName).toBe('by-name')
+
+        await expect(updateMcpSkill(context(), { id: name, command: null }))
+          .resolves.toMatchObject({ id: skillId, command: null })
       })
 
     it('keeps an update from a chat with Google data unreadable elsewhere '
