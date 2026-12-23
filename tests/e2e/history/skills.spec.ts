@@ -327,9 +327,10 @@ test('a waiting update opens in the review and can be accepted', async ({ browse
     },
   })
 
-  const committed = await commit.json()
-
-  expect(committed).toMatchObject({ kind: 'pending' })
+  expect(await commit.json()).toMatchObject({
+    kind: 'pending',
+    pendingVersion: 2,
+  })
 
   await page.goto('/chats/skills')
   await waitForHydration(page)
@@ -348,7 +349,7 @@ test('a waiting update opens in the review and can be accepted', async ({ browse
   const response = await page.request.get(`/api/v1/skills/${skillId}`)
 
   expect(await response.json()).toMatchObject({
-    currentVersion: committed.pendingVersion,
+    currentVersion: 3,
     pendingVersion: null,
   })
 })
