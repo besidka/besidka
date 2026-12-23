@@ -1,9 +1,11 @@
 import { needsSkillUpdateLicenseTick } from '#shared/utils/skills-policy'
 import type { SkillFileDiff } from '#shared/utils/skills/diff'
+import { getSkillFileKind } from '#shared/utils/skills/path'
 import {
   joinPhrases,
   plainToken,
   pluralize,
+  quoteText,
 } from '~~/server/utils/besidka-tools/summary'
 import type {
   BesidkaToolAnswer,
@@ -47,6 +49,7 @@ interface StagedUpdate {
 /** What the question was about. It travels through the client, signed. */
 interface SkillQuestionData {
   skillId: string
+  currentVersion: number
   pendingVersion: number
   sha256: string
 }
@@ -59,6 +62,7 @@ function isSkillQuestionData(value: unknown): value is SkillQuestionData {
   const data = value as Partial<SkillQuestionData>
 
   return typeof data.skillId === 'string'
+    && typeof data.currentVersion === 'number'
     && typeof data.pendingVersion === 'number'
     && typeof data.sha256 === 'string'
 }
@@ -92,9 +96,9 @@ function readStagedUpdate(
 
 /**
  * Whether the user has to see the text itself before accepting. A question
- * holds only a short summary, so hidden text, a strong highlight, a new
- * script, a license to confirm, or a change too large to compare in full
- * goes to the review in Besidka instead.
+ * holds only a short summary, so hidden text, a strong highlight, a new or
+ * changed script, a license to confirm, or a change too large to compare in
+ * full goes to the review in Besidka instead.
  */
 function needsFullReview(comparison: SkillVersionDiff): boolean {
   const { changes, diff, from, skipped, to } = comparison
@@ -103,7 +107,10 @@ function needsFullReview(comparison: SkillVersionDiff): boolean {
     return true
   }
 
-  if (changes.newScripts.length > 0) {
+  if (changes.newScripts.length > 0 || diff.files.some((file) => {
+    return file.status !== 'removed'
+      && getSkillFileKind(file.path) === 'script'
+  })) {
     return true
   }
 
@@ -121,7 +128,7 @@ function needsFullReview(comparison: SkillVersionDiff): boolean {
 }
 
 function describeFile(file: SkillFileDiff): string {
-  const path = plainToken(file.path, QUESTION_PATH_MAX_CHARACTERS)
+  const path = quoteText(file.path, QUESTION_PATH_MAX_CHARACTERS)
 
   if (file.status === 'removed') {
     return `${path} (deleted)`
@@ -206,6 +213,7 @@ async function askAboutUpdate(
 
     const data: SkillQuestionData = {
       skillId: staged.id,
+      currentVersion: comparison.from.version,
       pendingVersion: staged.pendingVersion,
       sha256: staged.sha256,
     }
@@ -253,14 +261,16 @@ const UNACCEPTED_REASONS = {
     + 'the same change again unless they ask for it.',
   unanswered: 'The user closed the question without an answer, so nothing '
     + 'changed.',
+  outdated: 'The skill changed after the question was asked, so the update was '
+    + 'not accepted.',
   invalid: 'The answer came too late or does not belong to this call, so '
     + 'nothing changed.',
 } as const
 
 /**
  * Finishes the call the user answered. It never saves files: it accepts the
- * exact version the question showed, or leaves the update waiting in
- * Besidka.
+ * exact version the question showed, in place of the version it was compared
+ * with, or leaves the update waiting in Besidka.
  */
 async function finishAnsweredUpdate(
   context: McpSkillContext,
@@ -278,9 +288,14 @@ async function finishAnsweredUpdate(
   const isAlreadyCurrent = answer.status === 'accepted'
     && data !== null
     && await isInUse(context, before, data)
+  const isOutdated = answer.status === 'accepted'
+    && data !== null
+    && !isAlreadyCurrent
+    && before.currentVersion !== data.currentVersion
   const outcome = answer.status === 'accepted'
     && data
     && !isAlreadyCurrent
+    && !isOutdated
     && before.status === 'ready'
     ? await acceptApprovedUpdate(context, { ...data, id: before.id })
     : null
@@ -309,12 +324,14 @@ async function finishAnsweredUpdate(
     }
   }
 
-  const reason = answer.status === 'accepted' && data
+  const reason = answer.status === 'accepted' && data && !isOutdated
     ? `The update was not accepted. ${
       outcome && 'reason' in outcome ? outcome.reason : ''
     }`.trim()
     : UNACCEPTED_REASONS[
-      answer.status === 'accepted' ? 'invalid' : answer.status
+      isOutdated
+        ? 'outdated'
+        : answer.status === 'accepted' ? 'invalid' : answer.status
     ]
   const hasPending = skill.pendingVersion !== null
   const reviewUrl = hasPending

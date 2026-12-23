@@ -1817,13 +1817,15 @@ HMAC-signed, readable token (key derived from `NUXT_ENCRYPTION_KEY`), valid for
 ten minutes. It is bound to the tool, the user and the OAuth client, and holds
 a SHA-256 of the arguments, the pending version and its content hash. An answer
 with a missing, changed, expired or foreign state changes nothing, and neither
-does an answer about an update that another one replaced.
+does an answer about an update that another one replaced. It also names the
+current version the question compared with, so a yes given after the user edited
+the skill in Besidka leaves that edit in place and the update waiting.
 
 **When it does not ask.** The result carries the `reviewUrl` as before when the
 app cannot show a form, the call also sets a command, the skill waits for a
 review, a license needs a tick, or the change has hidden text, a high finding, a
-new script or files that were not compared in full. A short question cannot
-show those, so the user reads them in Besidka.
+new or changed script or files that were not compared in full. A short question
+cannot show those, so the user reads them in Besidka.
 
 **Limits of claude.ai:** a message of at most 4,000 characters in one
 paragraph, without links, and a few minutes to answer.

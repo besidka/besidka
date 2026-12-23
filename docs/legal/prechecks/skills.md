@@ -555,8 +555,8 @@ runs in parallel with the stack. Add these to the input list above.
   `update_skill` already returned.
 - Besidka cannot check that a person gave the answer and relies on the app. The
   answer is bound to the user, the app and the exact version for ten minutes.
-  Hidden text, a high finding, a new script, a license tick and a change that
-  was not compared in full still need the review in Besidka.
+  Hidden text, a high finding, a new or changed script, a license tick and
+  a change that was not compared in full still need the review in Besidka.
 - The Privacy Policy says so (Connected AI apps). The owner approved the exact
   text in chat on 2026-12-23. Judged minor: no new data, purpose, recipient,
   basis, country or retention. No notice and no consent version bump.
