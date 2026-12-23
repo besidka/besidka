@@ -39,6 +39,45 @@ describe('createToolRoundApprovalState', () => {
     expect(state.toolReadSources.size).toBe(0)
   })
 
+  it.each([
+    ['read_document', ['knowledge']],
+    ['view_images', ['knowledge']],
+    ['search_chats', ['knowledge']],
+    ['memory_read', []],
+  ])('restores what a finished %s recorded in the live round',
+    (toolName, taint) => {
+      const state = createToolRoundApprovalState([{
+        type: `tool-${toolName}`,
+        toolCallId: 'call-n',
+        state: 'output-available',
+        output: {},
+      }])
+
+      expect([...state.taint]).toEqual(taint)
+      expect([...state.toolReadSources]).toEqual(['besidka'])
+      expect([...state.readSources]).toEqual(['besidka'])
+    })
+
+  it('records nothing for a failed read or a tool that reads no private data',
+    () => {
+      const state = createToolRoundApprovalState([
+        {
+          type: 'tool-read_document',
+          toolCallId: 'call-1',
+          state: 'output-error',
+        },
+        {
+          type: 'tool-memory_write',
+          toolCallId: 'call-2',
+          state: 'output-available',
+          output: {},
+        },
+      ])
+
+      expect(state.taint.size).toBe(0)
+      expect(state.toolReadSources.size).toBe(0)
+    })
+
   it('starts empty for a reply without tool results', () => {
     const state = createToolRoundApprovalState('not parts')
 

@@ -455,8 +455,10 @@ export async function buildGoogleSendToolCandidates(input: {
     }
   }
 
+  const isDriveExpired = reasons.drive === 'needs_reauth'
+  const isByoExpired = reasons.byo === 'needs_reauth'
   const servicesOff = input.servicesOff
-    ?? (combined.entries.size > 0
+    ?? (combined.entries.size > 0 || isDriveExpired || isByoExpired
       ? (await readChatSettings()).servicesOff
       : [])
 
@@ -486,9 +488,19 @@ export async function buildGoogleSendToolCandidates(input: {
     servicesOff,
   )
 
+  const byoServices: GoogleService[] = [
+    'drive',
+    ...(input.gmailActive ? ['gmail' as const] : []),
+    ...(input.calendarActive ? ['calendar' as const] : []),
+  ]
+  const isAnyByoServiceOn = byoServices.some((service) => {
+    return !servicesOff.includes(service)
+  })
   const expiredClients: GoogleClientMode[] = [
-    ...(reasons.drive === 'needs_reauth' ? ['besidka' as const] : []),
-    ...(reasons.byo === 'needs_reauth' ? ['byo' as const] : []),
+    ...(isDriveExpired && !servicesOff.includes('drive')
+      ? ['besidka' as const]
+      : []),
+    ...(isByoExpired && isAnyByoServiceOn ? ['byo' as const] : []),
   ]
 
   return {

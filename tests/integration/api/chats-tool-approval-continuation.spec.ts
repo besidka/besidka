@@ -1464,6 +1464,119 @@ describe('tool approval continuation', () => {
       .not.toContain('SECRET DOCUMENT CELL')
   })
 
+  describe('a round after a document read (BES-650)', () => {
+    function pushDocumentReadTurn(tools: string[] = []) {
+      mocks.flags.add('documents')
+      mocks.capabilityTools = {
+        create_document: tool({
+          description: 'Create a document.',
+          inputSchema: z.object({ title: z.string() }),
+          execute: async () => ({}),
+        }),
+        read_document: tool({
+          description: 'Read a document.',
+          inputSchema: z.object({ documentId: z.string() }),
+          execute: async () => ({}),
+        }),
+      }
+      mocks.resumedReads = new Map([['call-d', {
+        isError: false,
+        output: { documentId: 'doc-1', spec: 'SECRET DOCUMENT CELL' },
+      }]])
+      mocks.chatMessages.push(
+        {
+          id: 'row-user',
+          publicId: USER_MESSAGE_ID,
+          role: 'user',
+          parts: [{ type: 'text', text: 'Read my document' }],
+          tools,
+          reasoning: 'off',
+          usage: null,
+          createdAt: new Date(),
+        },
+        {
+          id: 'row-assistant',
+          publicId: 'assistant-1',
+          role: 'assistant',
+          parts: [
+            { type: 'step-start' },
+            {
+              type: 'tool-read_document',
+              toolCallId: 'call-d',
+              state: 'output-available',
+              input: { documentId: 'doc-1' },
+              output: { documentId: 'doc-1', format: 'xlsx', title: 'Hours' },
+            },
+            {
+              type: 'data-tool-budget',
+              id: 'tool-budget-1',
+              data: {
+                round: 1,
+                maxRounds: 10,
+                reason: 'steps',
+                model: MODEL_ID,
+                gateway: null,
+                reasoning: 'off',
+                connectorIds: [],
+              },
+            },
+          ],
+          tools,
+          reasoning: 'off',
+          usage: null,
+          createdAt: new Date(),
+        },
+      )
+    }
+
+    it('asks before a web search that could carry the text', async () => {
+      const braveHandle = vi.fn(() => new Response('{}'))
+
+      pushDocumentReadTurn(['web_search_brave'])
+
+      const { doStream } = await request({
+        servers: [linear, {
+          url: 'https://api.search.brave.com/res/v1/llm/context',
+          host: 'api.search.brave.com',
+          tools: [],
+          requests: [],
+          callCount: () => 0,
+          handle: braveHandle,
+        } as unknown as MockMcpServer],
+        steps: [
+          toolCallChunks('call-s', 'web_search_brave', {
+            query: 'SECRET DOCUMENT CELL',
+          }),
+          textChunks('Unused.'),
+        ],
+        body: { continue: { messageId: 'assistant-1', round: 2 } },
+      })
+
+      expect(JSON.stringify((doStream.mock.calls[0]?.[0] as any)?.prompt))
+        .toContain('SECRET DOCUMENT CELL')
+      expect(braveHandle).not.toHaveBeenCalled()
+      expect(findPart(mocks.updates.at(-1)!.parts, 'tool-web_search_brave'))
+        .toMatchObject({ state: 'approval-requested' })
+    })
+
+    it('asks before a memory write', async () => {
+      mocks.memoryToolsEnabled = true
+      pushDocumentReadTurn()
+
+      await request({
+        servers: [linear],
+        steps: [
+          toolCallChunks('call-m', 'memory_write', { body: 'Likes tea' }),
+          textChunks('Unused.'),
+        ],
+        body: { continue: { messageId: 'assistant-1', round: 2 } },
+      })
+
+      expect(findPart(mocks.updates.at(-1)!.parts, 'tool-memory_write'))
+        .toMatchObject({ state: 'approval-requested' })
+    })
+  })
+
   it('runs an approved call once and resumes the same message', async () => {
     const paused = await pauseCreateIssue()
     const [approvalId] = paused.approvalIds

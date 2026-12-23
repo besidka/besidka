@@ -30,8 +30,8 @@ const GOOGLE_EXPIRED_CLIENT_TEXT: Record<GoogleClientMode, string> = {
     + 'not available now.',
   byo: 'The connection to the user\'s own Google client in Besidka has '
     + 'expired, so the tools that search Drive, create a file or a folder in '
-    + 'Drive and move files there, and the Gmail and Calendar tools, are not '
-    + 'available now.',
+    + 'Drive and move files there, and any Gmail and Calendar tools, are '
+    + 'not available now.',
 }
 
 /**

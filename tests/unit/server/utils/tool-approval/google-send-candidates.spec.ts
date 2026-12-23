@@ -263,6 +263,21 @@ describe('Google send candidates and Blocked tools', () => {
       expect(await candidates()).not.toHaveProperty('expiredClients')
     })
 
+  it('names no expired connection for services switched off in the chat',
+    async () => {
+      mocks.connections.byo = {
+        status: 'needs_reauth',
+        grantedScopes: ALL_BYO_SCOPES,
+        googleEmail: null,
+      }
+
+      expect((await candidates({ servicesOff: ['drive'] })).expiredClients)
+        .toEqual(['byo'])
+      expect(await candidates({
+        servicesOff: ['drive', 'gmail', 'calendar'],
+      })).not.toHaveProperty('expiredClients')
+    })
+
   it('does not offer a Blocked Gmail search and keeps the other Gmail tools',
     async () => {
       await block(['google__gmail_search'])

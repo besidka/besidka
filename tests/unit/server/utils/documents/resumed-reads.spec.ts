@@ -26,6 +26,7 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
 
 const {
   DOCUMENT_SPEC_NOT_KEPT_NOTE,
+  DOCUMENT_SPEC_REPEATED_NOTE,
   RESUMED_DOCUMENT_READS_MAX,
   loadResumedDocumentReads,
 } = await import('~~/server/utils/documents/resumed-reads')
@@ -144,16 +145,66 @@ describe('loadResumedDocumentReads', () => {
     expect(JSON.stringify(storedMessage)).not.toContain('sheets')
   })
 
-  it('reads one document once for several calls', async () => {
+  it('gives the spec of one version once, in its newest call', async () => {
     const row = await seed('spec-1')
     const results = await load([
       storedRead('call-1', row.id),
       storedRead('call-2', row.id),
     ])
 
-    expect(results.get('call-1')?.output).toMatchObject({ spec: SPEC })
+    expect(results.get('call-1')?.output).toEqual({
+      ...storedRead('call-1', row.id).output,
+      note: DOCUMENT_SPEC_REPEATED_NOTE,
+    })
     expect(results.get('call-2')?.output).toMatchObject({ spec: SPEC })
     expect(storage.get).toHaveBeenCalledTimes(1)
+  })
+
+  function documentPart(
+    documentId: string,
+    rootDocumentId: string,
+    revision: number,
+  ) {
+    return {
+      type: 'data-document',
+      data: {
+        documentId,
+        format: 'xlsx',
+        title: 'Creative hours',
+        specVersion: 1,
+        status: 'spec_ready',
+        rootDocumentId,
+        revision,
+      },
+    }
+  }
+
+  it('names a newer version the same reply already made', async () => {
+    const row = await seed('spec-1')
+    const other = await seed('spec-2')
+    const results = await load([
+      documentPart(row.id, row.id, 1),
+      storedRead('call-1', row.id),
+      documentPart('doc-v2', row.id, 2),
+      documentPart('doc-v3', row.id, 3),
+      documentPart('doc-other', other.id, 9),
+      storedRead('call-2', other.id),
+    ])
+
+    expect(results.get('call-1')?.output).toMatchObject({
+      spec: SPEC,
+      note: expect.stringMatching(/^Version 3 .*documentId doc-v3\./),
+    })
+    expect(results.get('call-2')?.output).not.toHaveProperty('note')
+  })
+
+  it('never logs a piece of a broken spec', async () => {
+    const row = await seed('spec-1', { specText: 'SECRET CELL {' })
+
+    await load([storedRead('call-1', row.id)])
+
+    expect(JSON.stringify(logger.set.mock.calls)).toContain('"failed":1')
+    expect(JSON.stringify(logger.set.mock.calls)).not.toContain('SECRET')
   })
 
   it('withholds Google content unless the send holds Google data',

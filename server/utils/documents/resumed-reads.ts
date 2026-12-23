@@ -2,16 +2,21 @@ import {
   DOCUMENT_READ_MAX_SPEC_BYTES,
   DOCUMENT_READ_TOOL_NAME,
   DOCUMENT_READ_TOOL_PART_TYPE,
+  isDataDocumentPart,
 } from '#shared/utils/documents'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { getChatScopedDocument } from '~~/server/utils/documents/revisions'
+import {
+  getChatScopedDocument,
+  getDocumentRootId,
+} from '~~/server/utils/documents/revisions'
 import { readDocumentSpec } from '~~/server/utils/documents/store'
 import type { StashedResult } from '~~/server/utils/tool-approval/continuation'
 
 type DbClient = ReturnType<typeof useDb>
 
 interface StoredRead {
+  partIndex: number
   toolCallId: string
   documentId: string
   output: Record<string, unknown>
@@ -27,13 +32,18 @@ export const DOCUMENT_SPEC_NOT_KEPT_NOTE = 'The spec this call returned is '
   + `not repeated here. Call ${DOCUMENT_READ_TOOL_NAME} again before you `
   + 'change this document or say what is in it.'
 
+export const DOCUMENT_SPEC_REPEATED_NOTE = 'The spec is in your later call '
+  + 'for the same version below.'
+
+const UNREADABLE_SPEC_ERROR = 'The stored spec is not valid JSON'
+
 const TEXT_ENCODER = new TextEncoder()
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function toStoredRead(part: unknown): StoredRead | null {
+function toStoredRead(part: unknown, partIndex: number): StoredRead | null {
   if (
     !isRecord(part)
     || part.type !== DOCUMENT_READ_TOOL_PART_TYPE
@@ -46,10 +56,66 @@ function toStoredRead(part: unknown): StoredRead | null {
   }
 
   return {
+    partIndex,
     toolCallId: part.toolCallId,
     documentId: part.output.documentId,
     output: part.output,
   }
+}
+
+interface NewerVersion {
+  documentId: string
+  revision: number
+}
+
+/**
+ * The newest version of the document that the same reply made after this
+ * read. The model does not see the document parts of a resumed reply, so
+ * without this it would take the version it read for the newest one.
+ */
+function findNewerVersion(
+  parts: readonly unknown[],
+  read: StoredRead,
+  rootDocumentId: string,
+): NewerVersion | null {
+  let newest: NewerVersion | null = null
+
+  for (const part of parts.slice(read.partIndex + 1)) {
+    if (!isDataDocumentPart(part) || part.data.documentId === null) {
+      continue
+    }
+
+    const { documentId, rootDocumentId: root, revision } = part.data
+
+    if (
+      root === rootDocumentId
+      && revision !== undefined
+      && documentId !== read.documentId
+      && revision > (newest?.revision ?? 0)
+    ) {
+      newest = { documentId, revision }
+    }
+  }
+
+  return newest
+}
+
+/**
+ * A parse error quotes a piece of the text, which must not reach the logs,
+ * so a broken spec fails with a fixed message.
+ */
+function parseSpec(specText: string): unknown {
+  try {
+    return JSON.parse(specText)
+  } catch {
+    throw new TypeError(UNREADABLE_SPEC_ERROR)
+  }
+}
+
+function newerVersionNote({ documentId, revision }: NewerVersion): string {
+  return `Version ${revision} of this document was already made later in this `
+    + `reply: documentId ${documentId}. Continue from that version. Do not `
+    + 'make it again.'
 }
 
 /**
@@ -61,7 +127,8 @@ function toStoredRead(part: unknown): StoredRead | null {
  * call returned, under the rules of the tool itself: a document this chat may
  * work with, Google content only in a send that holds Google data, and the
  * same size cap. A spec that cannot be given back leaves a note that tells
- * the model to read again, and never fails the continuation. Reads run one
+ * the model to read again, and never fails the continuation. Several calls
+ * for one version get the spec once, in the newest call. Reads run one
  * after another, so a send holds one R2 connection at a time.
  */
 export async function loadResumedDocumentReads(input: {
@@ -72,14 +139,18 @@ export async function loadResumedDocumentReads(input: {
   isGoogleDerived: () => boolean
   logger: LoggerLike
 }): Promise<Map<string, StashedResult>> {
-  const reads = input.parts.flatMap((part) => {
-    const read = toStoredRead(part)
+  const reads = input.parts.flatMap((part, index) => {
+    const read = toStoredRead(part, index)
 
     return read ? [read] : []
   })
   const results = new Map<string, StashedResult>()
   const documentIds = [...new Set(reads.map(read => read.documentId).reverse())]
+  const newestCallIds = new Map(reads.map((read) => {
+    return [read.documentId, read.toolCallId]
+  }))
   const specs = new Map<string, unknown>()
+  const rootIds = new Map<string, string>()
   let failed = 0
   let lastError: string | null = null
 
@@ -94,6 +165,8 @@ export async function loadResumedDocumentReads(input: {
       return undefined
     }
 
+    rootIds.set(documentId, getDocumentRootId(row))
+
     const specText = await readDocumentSpec(row.specR2Key)
 
     if (
@@ -103,7 +176,7 @@ export async function loadResumedDocumentReads(input: {
       return undefined
     }
 
-    return JSON.parse(specText)
+    return parseSpec(specText)
   }
 
   for (const documentId of documentIds.slice(0, RESUMED_DOCUMENT_READS_MAX)) {
@@ -120,11 +193,27 @@ export async function loadResumedDocumentReads(input: {
   }
 
   for (const read of reads) {
+    const hasSpec = specs.has(read.documentId)
+    const isNewestCall = newestCallIds.get(read.documentId) === read.toolCallId
+    const rootId = rootIds.get(read.documentId)
+    const newer = rootId
+      ? findNewerVersion(input.parts, read, rootId)
+      : null
+    const notes = [
+      ...(hasSpec ? [] : [DOCUMENT_SPEC_NOT_KEPT_NOTE]),
+      ...(hasSpec && !isNewestCall ? [DOCUMENT_SPEC_REPEATED_NOTE] : []),
+      ...(newer ? [newerVersionNote(newer)] : []),
+    ]
+
     results.set(read.toolCallId, {
       isError: false,
-      output: specs.has(read.documentId)
-        ? { ...read.output, spec: specs.get(read.documentId) }
-        : { ...read.output, note: DOCUMENT_SPEC_NOT_KEPT_NOTE },
+      output: {
+        ...read.output,
+        ...(hasSpec && isNewestCall
+          ? { spec: specs.get(read.documentId) }
+          : {}),
+        ...(notes.length > 0 ? { note: notes.join(' ') } : {}),
+      },
     })
   }
 
