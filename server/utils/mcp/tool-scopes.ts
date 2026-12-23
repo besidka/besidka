@@ -1,6 +1,5 @@
 import type { McpResourceScope } from '#shared/utils/mcp-oauth-scopes'
 import {
-  MCP_OAUTH_SCOPES,
   isMcpAdminScope,
   isMcpDeleteScope,
   isMcpWriteScope,
@@ -124,15 +123,5 @@ export function findMissingMcpScopes(
 
   return requiredScopes.filter((scope) => {
     return !granted.has(scope)
-  })
-}
-
-export function mergeMcpScopes(
-  ...scopeLists: ReadonlyArray<readonly string[]>
-): string[] {
-  const requested = new Set(scopeLists.flat())
-
-  return MCP_OAUTH_SCOPES.filter((scope) => {
-    return requested.has(scope)
   })
 }

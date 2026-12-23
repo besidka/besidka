@@ -360,7 +360,7 @@ describe('mcp request guard authentication', () => {
       const header = event.res.headers.get('WWW-Authenticate') ?? ''
 
       expect(header).toMatch(/^Bearer error="insufficient_scope"/)
-      expect(header).toContain('scope="openid chats:read data:delete"')
+      expect(header).toContain(`scope="${ALL_SCOPES}"`)
       expect(header).toContain(
         'error_description="The access token is missing the scope '
         + 'data:delete"',
@@ -441,7 +441,7 @@ describe('mcp request guard authentication', () => {
         await expect(guard(event)).resolves.toMatchObject({ id: 7 })
         expect(mocks.setResponseStatus).toHaveBeenCalledWith(event, 403)
         expect(event.res.headers.get('WWW-Authenticate'))
-          .toContain('scope="openid memory:read data:delete"')
+          .toContain(`scope="${ALL_SCOPES}"`)
         expect(mocks.logger.set).toHaveBeenCalledWith({
           mcp: expect.objectContaining({ scope_source: 'consent' }),
         })
@@ -495,8 +495,8 @@ describe('mcp request guard authentication', () => {
       })
   })
 
-  it('keeps granted scopes in the 403 challenge in stable order', async () => {
-    const body = toolsCall('delete_memory', 4)
+  it('names every scope, and no unknown one, in the 403 challenge', async () => {
+    const body = toolsCall('update_skill', 4)
     const { guard } = await createGuard(body, {
       status: 'valid',
       auth: {
@@ -512,9 +512,11 @@ describe('mcp request guard authentication', () => {
 
     await guard(event)
 
-    expect(event.res.headers.get('WWW-Authenticate')).toContain(
-      'scope="openid chats:read memory:write data:delete"',
-    )
+    const header = event.res.headers.get('WWW-Authenticate') ?? ''
+
+    expect(header).toContain(`scope="${ALL_SCOPES}"`)
+    expect(header).toContain('is missing the scope skills:write"')
+    expect(header).not.toContain('unknown:scope')
   })
 
   it('answers 401 invalid_token for an invalid token on any request',

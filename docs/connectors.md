@@ -4295,8 +4295,8 @@ Rules:
   merged first), `pnpm run mcp:surface`, a major `MCP_SERVER_VERSION` bump in
   the four files, `pnpm run mcp:version-guard`. The version number and the
   order against P0-8, P0-13, A-8 and S-6 are set at merge time; C-9 and S-6
-  ideally ship in one major release. Existing grants do not gain the scopes;
-  claude.ai does not step up, so users reconnect.
+  ideally ship in one major release. Existing grants do not gain the scopes,
+  so users approve again.
 
 Additions to "What MCP does not do (and why)" in `docs/mcp-server.md`
 (written by C-9, including a "Connectors" note under item 4, "settings that

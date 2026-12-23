@@ -30,19 +30,18 @@ first calls a tool that needs it.
 - A `tools/call` of a private tool without a token gets **HTTP 401** before
   the MCP SDK runs, with
   `WWW-Authenticate: Bearer scope="<every scope in MCP_OAUTH_SCOPES>", resource_metadata="<site>/.well-known/oauth-protected-resource/mcp"`.
-  The scope list is the same whichever tool was called (see "Why the 401
-  challenge names every scope" below). The client reads the
+  The scope list is the same whichever tool was called (see "Why both
+  challenges name every scope" below). The client reads the
   protected-resource metadata, runs OAuth (dynamic client registration, PKCE,
   `/oauth/consent`) and retries with the token.
   The root `/.well-known/oauth-protected-resource` describes the origin, the
   `/mcp` one describes the MCP resource, and the 401 `resource_metadata`
   points at the `/mcp` one.
 - A valid token that lacks the tool's scope gets **HTTP 403** with
-  `WWW-Authenticate: Bearer error="insufficient_scope", scope="<granted + missing>", resource_metadata="...", error_description="..."`
-  (RFC 6750 section 3.1), so the client can step up in one round trip.
-  `scope` is the union of the token's current scopes and the missing ones, in
-  `MCP_OAUTH_SCOPES` order, while `error_description` names only the missing
-  scope(s).
+  `WWW-Authenticate: Bearer error="insufficient_scope", scope="<every scope in MCP_OAUTH_SCOPES>", resource_metadata="...", error_description="..."`
+  (RFC 6750 section 3.1), so one approval can add every permission the user
+  wants (see "Why both challenges name every scope" below).
+  `error_description` and the JSON-RPC message name only the missing scope(s).
 - An `Authorization: Bearer` header with an invalid or expired token, or a
   malformed one (`Bearer` with no token), gets **HTTP 401** with
   `error="invalid_token"` (and the full scope list) on any request, public
@@ -273,8 +272,8 @@ stays reserved in the docs only: no tool uses it, so S-6 does not register it
 - **Another user's skill is a 404.** Every read and write checks the owner in
   D1 first (`loadOwnedSkill`), the same message for an unknown id and for
   another user's, and `delete_skills` reports both as `notFound`.
-- **claude.ai does not step up scopes.** An app approved before 5.0.0 does
-  not gain them; the user must reconnect Besidka and tick them.
+- **Existing connections do not gain the scopes.** An app approved before
+  5.0.0 gets them only when the user approves again and ticks them.
 
 #### The connectors scopes
 
@@ -326,8 +325,8 @@ scope, so it is unticked by default and shown with the warning style.
   row: no URL beyond the host, no credentials, no consent fields, no
   `lastError`, no client registration, no call arguments. The private spec
   checks that no secret string appears in any output.
-- **claude.ai does not step up scopes.** An app approved before 4.0.0 does
-  not gain them; the user must reconnect Besidka and tick them.
+- **Existing connections do not gain the scopes.** An app approved before
+  4.0.0 gets them only when the user approves again and ticks them.
 
 #### The `admin:features` scope
 
@@ -350,8 +349,8 @@ feature for one person; nothing else (`docs/feature-flags.md`, section 8).
 - **The 401 and 403 challenges still name it** (it is in `MCP_OAUTH_SCOPES`,
   and `refreshStaleClientScopes` adds it to old clients), as for every other
   scope. A non-admin who calls an admin tool gets the usual
-  `403 insufficient_scope`; reconnecting cannot add the scope, so the call
-  keeps failing. Accepted: claude.ai does not step up anyway.
+  `403 insufficient_scope`; approving again cannot add the scope, so the call
+  keeps failing. Accepted: a client must limit its own step-up retries.
 - **A token that outlives the role** (role removed, 2FA turned off) still
   carries the scope, and `/oauth2/authorize` reuses a stored consent that
   holds it. So `withMcpPrivateTool` re-checks the user for every
@@ -483,25 +482,35 @@ Deleting sits on the existing `data:delete`.
   the new scopes through the scope upgrade below and see them unticked for
   write and share on the consent page.
 
-#### Why the 401 challenge names every scope
+#### Why both challenges name every scope
 
-claude.ai connects anonymously, calls a private tool, and runs OAuth
-requesting exactly the `scope` of the `401` challenge (confirmed in Axiom:
-`scope=projects:read offline_access`, earlier `scope=chats:read
-offline_access`). When the challenge named only the called tool's scope,
-every connection ended up with one permission, the consent page offered one
-checkbox, and later tools failed with `403 insufficient_scope` because
-claude.ai does not step up. The MCP authorization spec has clients take the
-scope from the challenge, so the `401` advertises all of `MCP_OAUTH_SCOPES`.
-The consent page (`app/components/OAuth/ScopePicker.vue`) still pre-ticks
-only the read scopes and leaves the write scopes unticked, so the user
-decides what is granted; the challenge only widens what the client asks for.
+A client takes the scopes it requests from the challenge, so the challenge
+decides which permissions the consent page can offer. It never decides what is
+granted: the consent page (`app/components/OAuth/ScopePicker.vue`) ticks only
+the read scopes, and the user ticks each write scope.
 
-The `403 insufficient_scope` advertises the granted scopes plus the missing
-ones (`mergeMcpScopes` in `server/utils/mcp/tool-scopes.ts`), so a client
-that does step up re-requests what it already had instead of dropping
-existing grants. Scopes outside `MCP_OAUTH_SCOPES` are not echoed. The
-`invalid_token` `401` carries the full list too.
+- **The `401`.** claude.ai connects anonymously, calls a private tool, and runs
+  OAuth with exactly the `scope` of the `401` challenge (seen in Axiom:
+  `scope=projects:read offline_access`). When the challenge named only the
+  called tool's scope, every connection ended up with one permission.
+- **The `403`.** claude.ai keeps the scopes of the last challenge and requests
+  them on the next connection, even after Disconnect and with a newly
+  registered client. Until BES-653 the `403` named the granted scopes plus the
+  missing one. A connection from before the skills scopes was refused
+  `list_skills`, and the reconnect then requested its 12 old scopes plus
+  `skills:read` and nothing else (production, 2026-12-23). The consent page
+  could not offer `skills:write`, so each new permission cost one more
+  reconnect.
+
+The [Claude connector docs](https://claude.com/docs/connectors/building/lazy-authentication#ask-for-more-scope-with-403)
+say that a re-authorization requests the scopes of the `403` challenge plus the
+scopes of the first discovery, and ask the server to list every scope the user
+still needs. The first discovery can be older than a scope, so only the `403`
+can add it. The MCP specification lets the server choose the scope list of a
+challenge.
+
+A connection learns the full list from its next refused call. A user who
+reconnects before any call was refused can still get the old list.
 
 #### Scope upgrades for existing clients
 
@@ -537,8 +546,8 @@ the user to the consent page whenever the requested scopes are not all in
 their `oauth_consents` row, so an existing connection that never asked for
 the new scopes keeps working untouched. To use a tool behind a new write
 scope, the user still reconnects once (the tool answers `403
-insufficient_scope`, the client re-runs authorize with the missing scope,
-and the consent page asks) and ticks it.
+insufficient_scope`, the client re-runs authorize with every scope the
+challenge names, and the consent page asks) and ticks it.
 
 Consent is stored as scope names only, so the reverse also holds: a tool
 added behind a scope the user already granted reaches existing approvals with
@@ -567,8 +576,7 @@ who later takes a permission away. The consent row is the ceiling instead.
 principal check, `resolveMcpPrincipal` in `server/utils/mcp/auth.ts`), and
 the effective scopes are the token's scopes **intersected** with the
 consent's (`resolveEffectiveMcpScopes`). Everything downstream sees only the
-effective set: the `403 insufficient_scope` check in the request guard, the
-scopes in the challenge (`mergeMcpScopes(effective, missing)`),
+effective set: the `403 insufficient_scope` check in the request guard,
 `assertMcpToolAuthorized`, and `context.scopes` of the private tools (for
 example `get_chat` returns a share URL only when `chats:write` is effective).
 The intersection happens in the verifier, not in the guard, so there is one
