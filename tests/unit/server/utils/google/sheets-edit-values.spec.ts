@@ -2,6 +2,7 @@ import { extractOfficeText } from '@besidka/doc-renderer/extract'
 import { describe, expect, it } from 'vitest'
 import {
   cellValueToWrite,
+  groupsWithDots,
   isoDateToSerial,
   matchesLiveCell,
   numberFormatToWrite,
@@ -200,6 +201,12 @@ describe('cellValueToWrite', () => {
     ['1.2', '1.3', numberCell(1200, '1.2')],
     ['1.2k', '1.3', numberCell(1200, '1.2k')],
     ['1', '2', numberCell(1200, '1')],
+    ['0,00 €', '1.300', numberCell(0, '0,00 €', 'CURRENCY')],
+    ['0', '1.300', numberCell(0, '0,00 €', 'CURRENCY')],
+    ['0,0%', '1.300%', numberCell(0, '0,0%', 'PERCENT')],
+    ['0,500', '1.300', numberCell(0.5, '0,500')],
+    ['1200', '1.300', numberCell(1200, '1.2')],
+    ['1.234.567', '1.300', numberCell(1_234_567, '1.234.567')],
   ])('refuses %s to %s when the card would read as another number',
     (before, after, live) => {
       expect(matchesLiveCell(before, live)).toBe('ok')
@@ -220,12 +227,52 @@ describe('cellValueToWrite', () => {
     ['(1,200.00)', '-1300', -1300, numberCell(-1200, '(1,200.00)')],
     ['0.33', '0.5', 0.5, numberCell(1 / 3, '0.33')],
     ['1200', '1300', 1300, numberCell(1200, '1.2k')],
+    ['0', '1.300', 1.3, numberCell(0, '0.00')],
+    ['12,34,567', '1.300', 1.3, numberCell(1_234_567, '12,34,567')],
+    ['5', '1.300', 1.3, numberCell(5, '5')],
     ['12.5%', '13.5%', 0.135, numberCell(0.125, '12.5%', 'PERCENT')],
     ['1.20E+03', '1300', 1300, numberCell(1200, '1.20E+03', 'SCIENTIFIC')],
   ])('writes %s to %s as %d', (before, after, value, live) => {
     expect(matchesLiveCell(before, live)).toBe('ok')
     expect(writtenValue(after, live, { before }))
       .toEqual({ numberValue: value })
+  })
+
+  it.each([
+    ['5', numberCell(5, '5')],
+    ['0', numberCell(0, '0')],
+    ['1 200', numberCell(1200, '1 200')],
+    ['', emptyCell()],
+    ['n/a', readLiveCell({ userEnteredValue: { stringValue: 'n/a' } })],
+  ])('reads 1.300 over "%s" only where dots do not group thousands',
+    (before, live) => {
+      const write = (after: string, hasDotGroups: boolean) => {
+        return cellValueToWrite({ before, after }, live, null, hasDotGroups)
+      }
+
+      expect(write('1.300', true)).toBeNull()
+      expect(write('1.300', false))
+        .toEqual({ userEnteredValue: { numberValue: 1.3 } })
+      expect(write('1.3000', true))
+        .toEqual({ userEnteredValue: { numberValue: 1.3 } })
+      expect(write('1300', true))
+        .toEqual({ userEnteredValue: { numberValue: 1300 } })
+    })
+
+  it.each([
+    ['de_DE', true],
+    ['es_ES', true],
+    ['it_IT', true],
+    ['tr_TR', true],
+    ['en_US', false],
+    ['en_GB', false],
+    ['uk_UA', false],
+    ['pl_PL', false],
+    ['de_CH', false],
+    ['not a locale', true],
+    [undefined, true],
+  ])('knows whether %s groups thousands with dots', (locale, expected) => {
+    expect(groupsWithDots(locale)).toBe(expected)
   })
 
   it('refuses a number written as text over other text', () => {

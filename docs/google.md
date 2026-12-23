@@ -7241,7 +7241,9 @@ refusal names its number.
   text and every sum then skips the cell. The same refusal covers a number the
   user would read differently on the card: in a cell that shows 1200 as
   `1.200` a new `1.300` would be written as 1.3, so the shown text is compared
-  with the number of the cell to find its decimal mark (`shownDecimalMark`).
+  with the number of the cell to find its decimal mark (`shownDecimalMark`),
+  and where the cell does not tell (`5`, an empty cell) the locale of the
+  spreadsheet decides (`groupsWithDots`). `1.3` and `1.3000` are always clear.
   Text without digits (`n/a`) is
   text, and the format `@` in the same call keeps anything as text.
 - A request the call would refuse (the same value twice, a formula that is not

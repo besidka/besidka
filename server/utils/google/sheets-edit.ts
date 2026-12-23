@@ -32,6 +32,7 @@ import { GOOGLE_SHEETS_EDIT_FAILURE_MESSAGES } from '~~/server/utils/google/shee
 import type { GoogleSheetsEditFailureCode } from '~~/server/utils/google/sheets-edit-messages'
 import {
   cellValueToWrite,
+  groupsWithDots,
   matchesLiveCell,
   numberFormatToWrite,
   readLiveCell,
@@ -40,8 +41,8 @@ import type { SheetNumberFormat } from '~~/server/utils/google/sheets-edit-value
 
 const SPREADSHEETS_URL = 'https://sheets.googleapis.com/v4/spreadsheets'
 const GOOGLE_SHEET_MIME_TYPE = 'application/vnd.google-apps.spreadsheet'
-const TABS_FIELDS = 'sheets(properties(sheetId,title,sheetType,'
-  + 'gridProperties(rowCount,columnCount)))'
+const TABS_FIELDS = 'properties(locale),sheets(properties(sheetId,title,'
+  + 'sheetType,gridProperties(rowCount,columnCount)))'
 const CELLS_FIELDS = 'sheets(properties(sheetId),data(startRow,startColumn,'
   + 'rowData(values(userEnteredValue,effectiveValue,formattedValue,'
   + 'effectiveFormat(numberFormat)))))'
@@ -309,6 +310,7 @@ function newFormatOf(
 function planRequests(
   placement: Extract<Placement, { ok: true }>,
   liveCells: ReadonlyMap<string, JsonRecord>,
+  hasDotGroups: boolean,
 ):
   | { ok: true, requests: JsonRecord[] }
   | { ok: false, failure: SheetsAnswerFailure } {
@@ -334,6 +336,7 @@ function planRequests(
       change,
       live,
       newFormatOf(placement.formats, tab, change),
+      hasDotGroups,
     )
 
     if (!values) {
@@ -496,7 +499,8 @@ export async function editGoogleSheet(
     liveCells = parseCells(cells.body)
   }
 
-  const plan = planRequests(placement, liveCells)
+  const locale = asString(asRecord(tabs.body.properties)?.locale)
+  const plan = planRequests(placement, liveCells, groupsWithDots(locale))
 
   if (!plan.ok) {
     return failed('plan', plan.failure)

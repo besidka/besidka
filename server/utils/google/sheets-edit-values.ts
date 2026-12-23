@@ -398,7 +398,21 @@ function isUnclearText(
 const SHOWN_NUMBER = /\d(?:[\d\s.,'\u2019]*\d)?/
 const DOT_GROUPED = /^-?[1-9]\d{0,2}\.\d{3}%?$/
 
-type DecimalMark = 'dot' | 'comma' | 'unknown'
+/**
+ * A shown number by its decimal mark. The other mark, a space or an
+ * apostrophe can only group digits: the last group has three, and a grouped
+ * number never starts with 0, so `0,00` is not 000.
+ */
+const SHOWN_WITH_DOT = new RegExp(
+  '^(?:\\d+|[1-9]\\d{0,2}(?:[,\\s\'\\u2019]\\d{2,3})*'
+  + '[,\\s\'\\u2019]\\d{3})(?:\\.\\d+)?$',
+)
+const SHOWN_WITH_COMMA = new RegExp(
+  '^(?:\\d+|[1-9]\\d{0,2}(?:[.\\s\'\\u2019]\\d{2,3})*'
+  + '[.\\s\'\\u2019]\\d{3})(?:,\\d+)?$',
+)
+
+type DecimalMark = 'dot' | 'comma' | 'any' | 'unknown'
 
 /**
  * Whether a shown number, read with this decimal mark, is the number of the
@@ -409,6 +423,10 @@ function isShownWith(
   shown: string,
   value: number,
 ): boolean {
+  if (!(mark === '.' ? SHOWN_WITH_DOT : SHOWN_WITH_COMMA).test(shown)) {
+    return false
+  }
+
   const digits = shown
     .replace(mark === '.' ? /[,\s'\u2019]/g : /[.\s'\u2019]/g, '')
     .replace(',', '.')
@@ -421,7 +439,7 @@ function isShownWith(
 /**
  * The decimal mark a number cell is shown with, found by comparing the shown
  * text with the number itself: 1200 shown as `1.200` uses a comma, 1200 shown
- * as `1.2` (a format that scales) uses neither.
+ * as `1.2` (a format that scales) uses neither, and 5 shown as `5` fits both.
  */
 function shownDecimalMark(live: LiveSheetCell): DecimalMark {
   const shown = SHOWN_NUMBER.exec(live.shown)?.[0]
@@ -431,33 +449,54 @@ function shownDecimalMark(live: LiveSheetCell): DecimalMark {
   }
 
   const value = (live.number as number) * (live.shown.includes('%') ? 100 : 1)
+  const fitsDot = isShownWith('.', shown, value)
+  const fitsComma = isShownWith(',', shown, value)
 
-  if (isShownWith('.', shown, value)) {
+  if (fitsDot && fitsComma) {
+    return 'any'
+  }
+
+  if (fitsDot) {
     return 'dot'
   }
 
-  return isShownWith(',', shown, value) ? 'comma' : 'unknown'
+  return fitsComma ? 'comma' : 'unknown'
+}
+
+/**
+ * Whether people read `1.300` as 1300 in a spreadsheet with this locale
+ * (`de_DE`, `es_ES`, `it_IT`). An unknown locale counts as one that does.
+ */
+export function groupsWithDots(locale: string | undefined): boolean {
+  if (!locale) {
+    return true
+  }
+
+  try {
+    return new Intl.NumberFormat(locale.replaceAll('_', '-'))
+      .formatToParts(1_234_567)
+      .some(part => part.type === 'group' && part.value === '.')
+  } catch {
+    return true
+  }
 }
 
 /**
  * Whether a new number is written in a notation the user can read as another
- * number. In a cell that shows 1200 as `1.200`, a new `1.300` would become
- * 1.3 while the card reads as 1300. When the current value was quoted as it
- * is shown, the new one is probably meant the same way.
+ * number. In a cell that shows 1200 as `1.200`, or an empty cell of a German
+ * spreadsheet, a new `1.300` would become 1.3 while the card reads as 1300.
+ * When the current value was quoted as it is shown, the new one is probably
+ * meant the same way.
  */
 function isUnclearNotation(
   change: { before: string, after: string },
   live: LiveSheetCell,
+  hasDotGroups: boolean,
 ): boolean {
   const isPlainNumberCell = live.kind === 'number'
     && !MOMENT_FORMAT_TYPES.has(live.formatType)
     && live.formatType !== 'SCIENTIFIC'
-
-  if (!isPlainNumberCell) {
-    return false
-  }
-
-  const mark = shownDecimalMark(live)
+  const mark = isPlainNumberCell ? shownDecimalMark(live) : 'any'
 
   if (mark === 'dot') {
     return false
@@ -466,11 +505,15 @@ function isUnclearNotation(
   const before = comparable(change.before)
   const after = change.after.trim()
 
-  if (mark === 'comma' && DOT_GROUPED.test(after)) {
+  if (DOT_GROUPED.test(after) && (hasDotGroups || mark !== 'any')) {
     return true
   }
 
-  if (before === comparable(live.text) || matchesNumber(before, live)) {
+  const isQuotedExactly = mark === 'any'
+    || before === comparable(live.text)
+    || matchesNumber(before, live)
+
+  if (isQuotedExactly) {
     return false
   }
 
@@ -484,14 +527,16 @@ function isUnclearNotation(
  * which one is meant (`isUnclearText`, `isUnclearNotation`). `newFormat` is
  * the number format the same call gives the cell; it decides instead of the
  * current one. An empty text clears the cell. Text that starts with `=` is a
- * formula. A cell formatted as text keeps the text as it is. Everything else
- * is a number a cell of that format holds exactly, TRUE or FALSE, or text, so
- * nothing else can be read as a formula.
+ * formula. `hasDotGroups` says that the locale of the spreadsheet groups
+ * thousands with dots (`groupsWithDots`). A cell formatted as text keeps the
+ * text as it is. Everything else is a number a cell of that format holds
+ * exactly, TRUE or FALSE, or text, so nothing else can be read as a formula.
  */
 export function cellValueToWrite(
   change: { before: string, after: string },
   live: LiveSheetCell,
   newFormat: SheetNumberFormat | null = null,
+  hasDotGroups = false,
 ): JsonRecord | null {
   const { after } = change
 
@@ -517,7 +562,7 @@ export function cellValueToWrite(
   )
 
   if (number !== null) {
-    return isUnclearNotation(change, live)
+    return isUnclearNotation(change, live, hasDotGroups)
       ? null
       : { userEnteredValue: { numberValue: number } }
   }

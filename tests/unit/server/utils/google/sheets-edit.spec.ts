@@ -450,6 +450,22 @@ describe('editGoogleSheet', () => {
       expect(await edit(createGoogle({}))).toMatchObject({ status: 'ok' })
     })
 
+  it('reads a new number by the locale of the spreadsheet', async () => {
+    const cells = {
+      status: 200,
+      body: cellsAnswer([{ sheetId: 77, row: 3, column: 3 }]),
+    }
+    const change = { ...SET_CELL, before: '', after: '1.300' }
+    const answer = async (locale: string) => await edit(createGoogle({
+      cells,
+      tabs: { status: 200, body: { ...TABS, properties: { locale } } },
+    }), [change])
+
+    expect(await answer('de_DE'))
+      .toMatchObject({ code: 'unclear_value', changeIndex: 0 })
+    expect(await answer('en_US')).toMatchObject({ status: 'ok' })
+  })
+
   it('does not call Google without a token', async () => {
     mocks.token = { status: 'not_connected' }
 
