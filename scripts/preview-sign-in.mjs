@@ -16,9 +16,11 @@
  *   <host>.json         Playwright: browser.newContext({ storageState: path })
  *   <host>.cookies.txt  curl: --cookie path
  *
- * A session lasts one day and is reused while it works, so a second call for
- * another pull request starts no workflow. The account holds real connected
- * data: never print, copy or attach the files, and sign out when you are done.
+ * The session is reused while it works, so a second call for another pull
+ * request starts no workflow. It ends after one day with these files, but a
+ * copy of the session cookie can be kept alive until sign-out: always sign out
+ * after the check. The account holds real connected data: never print, copy or
+ * attach the files, and never capture that data.
  * Sign-out reaches every preview host within about a minute (KV read cache).
  */
 
@@ -115,6 +117,21 @@ function callPreview(session, path, ...options) {
   ], { encoding: 'utf8', input: `header = "Cookie: ${cookie}"\n` })
 }
 
+function assertDeployed(host) {
+  const status = execFileSync('curl', [
+    '--silent', '--show-error', '--max-time', '20', '--output', '/dev/null',
+    '--write-out', '%{http_code}', `https://${host}/api/auth/get-session`,
+  ], { encoding: 'utf8' })
+
+  if (status !== '200') {
+    throw new Error(
+      `https://${host} answered ${status}: the pull request has no preview. `
+      + 'Wait for its "Preview Deploy" check, or use a pull request that is '
+      + 'open and changes the app',
+    )
+  }
+}
+
 function isActive(session) {
   const answer = callPreview(session, '/get-session?disableCookieCache=true')
 
@@ -164,6 +181,9 @@ async function main() {
   }
 
   const host = resolveHost(target)
+
+  assertDeployed(host)
+
   let session = readSavedSession()
 
   if (!session || !isActive(session)) {
