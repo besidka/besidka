@@ -11,6 +11,7 @@ export type GoogleDocsEditFailureCode
     | 'not_own_unshared'
     | 'no_edit_access'
     | 'api_disabled'
+    | 'api_disabled_own'
     | 'google_refused'
     | 'not_connected'
     | 'reauthorize'
@@ -27,7 +28,7 @@ export const GOOGLE_DOCS_EDIT_FAILURE_MESSAGES: Readonly<
 > = {
   not_found: 'That file id is not a Google Doc the user picked or attached '
     + 'from Google Drive, or Google no longer finds it. Nothing was changed. '
-    + 'Pass the file_id from google__drive_list_picked.',
+    + 'Pass the file_id from google__drive_list_picked as fileId.',
   not_google_doc: 'Only a Google Doc can be edited in place. For any other '
     + 'file, make a corrected copy and save it with google__drive_save_file.',
   not_own_unshared: 'Besidka edits only Google Docs the user owns that are '
@@ -39,6 +40,11 @@ export const GOOGLE_DOCS_EDIT_FAILURE_MESSAGES: Readonly<
     + 'project, so Docs cannot be changed in place yet. Nothing was changed. '
     + 'Tell the user this is a setup problem on Besidka\'s side, and offer '
     + 'a corrected copy saved with google__drive_save_file instead.',
+  api_disabled_own: 'The Google Docs API is not turned on in the user\'s own '
+    + 'Google Cloud project, so nothing was changed. Tell the user to turn it '
+    + 'on at '
+    + 'https://console.cloud.google.com/apis/library/docs.googleapis.com '
+    + 'in the project of their own client, then try again.',
   google_refused: 'Google refused access to this Google Doc, so nothing was '
     + 'changed. Tell the user, and offer a corrected copy saved with '
     + 'google__drive_save_file instead.',

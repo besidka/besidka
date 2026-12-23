@@ -44,6 +44,8 @@ import type { DriveSaveTarget } from '~~/server/utils/google/drive-save'
 import { catalogGoogleToolClients } from '~~/server/utils/google/tool-client'
 import type { GoogleToolClients } from '~~/server/utils/google/tool-client'
 import { buildGoogleDocsTools } from '~~/server/utils/google/docs-tools'
+import { readPickedEditTarget } from '~~/server/utils/google/edit-target'
+import { buildGoogleSheetsEditTools } from '~~/server/utils/google/sheets-edit-tools'
 import { createGoogleSendGuard } from '~~/server/utils/google/send-guard'
 import type { GoogleSendGuard } from '~~/server/utils/google/send-guard'
 import { markGoogleToolFailure } from '~~/server/utils/google/tool-call-log'
@@ -77,17 +79,18 @@ const LOW_SURROGATE_LAST = 0xdfff
 
 const WRONG_ID_TEXT = 'is not one of the files the user picked from Google '
   + `Drive. Pass the file_id from ${GOOGLE_DRIVE_LIST_TOOL_NAME} (a Besidka `
-  + 'file id), not a Drive link or Drive id.'
+  + 'file id) as fileId, not a Drive link.'
 
 const LIST_DESCRIPTION = 'List the files the user picked from Google Drive '
   + 'and copied into Besidka: file_id, name, type, size, when it was copied '
   + 'and when the Drive original last changed. Only picked files exist here: '
   + 'nothing else in Drive can be searched or read. The user is asked before '
-  + `this runs. Pass a file_id to ${GOOGLE_DRIVE_READ_TOOL_NAME}. `
+  + `this runs. Pass a file_id as fileId to ${GOOGLE_DRIVE_READ_TOOL_NAME}. `
   + GOOGLE_DRIVE_TOOLS_TRUST_NOTE
 
 const READ_DESCRIPTION = 'Read the text of ONE file the user picked from '
-  + `Google Drive, by the file_id from ${GOOGLE_DRIVE_LIST_TOOL_NAME}. The `
+  + 'Google Drive. Pass as fileId the file_id from '
+  + `${GOOGLE_DRIVE_LIST_TOOL_NAME}. The `
   + 'user is asked before each read unless they allowed reading in this chat. '
   + 'Only picked files can be read. The first page refreshes the copy when '
   + 'the Drive original changed. Google Sheets, Docs and Slides are copied '
@@ -620,12 +623,15 @@ export async function buildGoogleDriveTools(
       consumeCall()
 
       const offset = callInput.offset ?? 0
+      const target = offset === 0
+        ? await readPickedEditTarget(db, userId, callInput.fileId)
+        : null
       const read = await readPickedDriveFile({
         event,
         db,
         kv,
         userId,
-        fileId: callInput.fileId,
+        fileId: target?.fileId ?? callInput.fileId,
         offset,
         sendState,
         logger,
@@ -782,8 +788,11 @@ export async function buildGoogleDriveTools(
     ),
     async (callInput) => {
       const fileId = asFileId(callInput)
-      const info = fileId
-        ? await readOwnedFileInfo(db, userId, fileId, true)
+      const target = fileId
+        ? await readPickedEditTarget(db, userId, fileId)
+        : null
+      const info = target
+        ? await readOwnedFileInfo(db, userId, target.fileId, true)
         : null
 
       return info
@@ -835,8 +844,22 @@ export async function buildGoogleDriveTools(
     },
   )
 
+  const editInput = {
+    db,
+    kv,
+    userId,
+    guard,
+    clients,
+    logger,
+    onWrite: (driveFileId: string) => {
+      sendState.refreshedCopyByDriveId.delete(driveFileId)
+    },
+  }
   const docs = input.docsEditActive
-    ? await buildGoogleDocsTools({ db, kv, userId, guard, clients, logger })
+    ? await buildGoogleDocsTools(editInput)
+    : null
+  const sheets = input.docsEditActive
+    ? await buildGoogleSheetsEditTools(editInput)
     : null
 
   return {
@@ -845,12 +868,14 @@ export async function buildGoogleDriveTools(
       [GOOGLE_DRIVE_READ_TOOL_NAME]: readTool,
       [GOOGLE_DRIVE_SAVE_TOOL_NAME]: saveTool,
       ...docs?.tools,
+      ...sheets?.tools,
     },
     entries: new Map([
       [GOOGLE_DRIVE_LIST_TOOL_NAME, listEntry],
       [GOOGLE_DRIVE_READ_TOOL_NAME, readFileEntry],
       [GOOGLE_DRIVE_SAVE_TOOL_NAME, saveEntry],
       ...(docs?.entries ?? []),
+      ...(sheets?.entries ?? []),
     ]),
   }
 }

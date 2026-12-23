@@ -90,6 +90,11 @@
         :view="docsChange"
         class="mt-1.5"
       />
+      <ChatReasoningSheetsChange
+        v-if="sheetsChange"
+        :view="sheetsChange"
+        class="mt-1.5"
+      />
       <details
         v-if="clippedPreview.text"
         class="mt-1 text-xs"
@@ -252,6 +257,8 @@ import { GOOGLE_GMAIL_CREATE_DRAFT_TOOL_NAME } from '#shared/utils/google-gmail-
 import { readDriveWriteApprovalView } from '#shared/utils/google-drive-write'
 import { readDocsApprovalView } from '#shared/utils/google-docs-edit'
 import type { GoogleDocsApprovalView } from '#shared/utils/google-docs-edit'
+import { readSheetsApprovalView } from '#shared/utils/google-sheets-edit'
+import type { GoogleSheetsApprovalView } from '#shared/utils/google-sheets-edit'
 import type { DriveWriteApprovalView } from '#shared/utils/google-drive-write'
 import { isGoogleWriteToolName } from '#shared/utils/google-tool-approvals'
 import type {
@@ -407,6 +414,10 @@ const driveChange = computed<DriveWriteApprovalView | null>(() => {
 
 const docsChange = computed<GoogleDocsApprovalView | null>(() => {
   return readDocsApprovalView(props.model.toolName, props.model.input)
+})
+
+const sheetsChange = computed<GoogleSheetsApprovalView | null>(() => {
+  return readSheetsApprovalView(props.model.toolName, props.model.input)
 })
 
 const approvalLinkLabel = computed<string>(() => {

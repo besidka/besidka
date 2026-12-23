@@ -1,48 +1,53 @@
 <template>
   <div
-    class="min-w-0 rounded-box bg-base-200 p-2 text-xs"
+    class="min-w-0 rounded-box bg-base-200 p-1 text-xs"
     data-testid="reasoning-approval-step-docs-change"
   >
     <template v-if="view.kind === 'docs-edit'">
-      <ol
-        class="flex max-h-60 flex-col gap-2 overflow-auto rounded-box outline-offset-2 focus:outline-2 focus:outline-accent"
-        tabindex="0"
-        role="region"
-        aria-label="Suggested changes"
-        data-testid="reasoning-approval-step-docs-change-list"
-      >
-        <li
-          v-for="(change, index) in view.changes"
-          :key="index"
-          class="flex min-w-0 flex-col gap-0.5"
-          data-testid="reasoning-approval-step-docs-change-item"
+      <div class="rounded-box focus-within:outline-2 focus-within:outline-accent">
+        <ol
+          class="scroll-list flex max-h-60 flex-col gap-2 focus:outline-none"
+          tabindex="0"
+          role="region"
+          aria-label="Suggested changes"
+          data-testid="reasoning-approval-step-docs-change-list"
         >
-          <p class="text-base-content/60">
-            {{ index + 1 }}. {{ describeChange(change) }}
-          </p>
-          <p
-            class="min-w-0 whitespace-pre-wrap break-words"
-            :class="change.type === 'insert_after'
-              ? 'text-base-content/60'
-              : 'line-through decoration-error/70'"
-            data-testid="reasoning-approval-step-docs-change-before"
-          >{{ change.before }}</p>
-          <p
-            v-if="change.after"
-            class="min-w-0 whitespace-pre-wrap break-words font-medium"
-            data-testid="reasoning-approval-step-docs-change-after"
-          >{{ change.after }}</p>
-        </li>
-      </ol>
+          <li
+            v-for="(change, index) in view.changes"
+            :key="index"
+            class="flex min-w-0 flex-col gap-0.5"
+            data-testid="reasoning-approval-step-docs-change-item"
+          >
+            <p class="text-base-content/60">
+              {{ index + 1 }}. {{ describeChange(change) }}
+            </p>
+            <p
+              class="min-w-0 whitespace-pre-wrap break-words"
+              :class="change.type === 'insert_after'
+                ? 'text-base-content/60'
+                : 'line-through decoration-error/70'"
+              data-testid="reasoning-approval-step-docs-change-before"
+            >{{ change.before }}</p>
+            <p
+              v-if="change.after"
+              class="min-w-0 whitespace-pre-wrap break-words font-medium"
+              data-testid="reasoning-approval-step-docs-change-after"
+            >{{ change.after }}</p>
+          </li>
+        </ol>
+      </div>
       <p
-        class="mt-2 text-base-content/60"
+        class="mt-1 px-1 pb-1 text-base-content/60"
         data-testid="reasoning-approval-step-docs-change-note"
       >
         Added as suggestions. Nothing is overwritten: you accept or reject
         each one in Google Docs.
       </p>
     </template>
-    <template v-else>
+    <div
+      v-else
+      class="p-1"
+    >
       <p class="text-base-content/60">
         New content · {{ lineCountText }}
       </p>
@@ -67,7 +72,7 @@
           {{ loss }}
         </li>
       </ul>
-    </template>
+    </div>
   </div>
 </template>
 

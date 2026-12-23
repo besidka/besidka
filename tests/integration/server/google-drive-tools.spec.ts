@@ -11,6 +11,7 @@ import {
   GOOGLE_DRIVE_READ_TOOL_NAME,
   GOOGLE_DRIVE_SAVE_TOOL_NAME,
 } from '#shared/utils/google-drive-tools'
+import { GOOGLE_DOCS_REPLACE_TOOL_NAME } from '#shared/utils/google-docs-edit'
 import { GOOGLE_TOOL_OUTPUT_MAX_BYTES } from '#shared/utils/google-tool-approvals'
 import { OFFICE_MEDIA_TYPES } from '#shared/utils/office-files'
 import {
@@ -206,6 +207,10 @@ function createFakeDrive(files: Record<string, FakeDriveFile>) {
       })
     }
 
+    if (url.pathname.startsWith('/upload/drive/v3/files/')) {
+      return new Response(JSON.stringify({ id: url.pathname.split('/').pop() }))
+    }
+
     if (url.hostname === 'sheets.googleapis.com') {
       const sheets = files[url.pathname.split('/').pop() ?? '']?.sheets
       const range = url.searchParams.get('ranges')
@@ -394,7 +399,10 @@ describe('Google Drive tools', () => {
     return { id: row!.id }
   }
 
-  async function buildTools(chatGrantHashes: Record<string, string> = {}) {
+  async function buildTools(
+    chatGrantHashes: Record<string, string> = {},
+    docsEditActive = false,
+  ) {
     const { buildGoogleDriveTools } = await import(
       '~~/server/utils/google/drive-tools'
     )
@@ -405,6 +413,7 @@ describe('Google Drive tools', () => {
       event: { context: {} } as never,
       userId,
       chatGrantHashes,
+      docsEditActive,
       logger: { set: (values: unknown) => mocks.logged.push(values) },
     })
   }
@@ -978,6 +987,24 @@ describe('Google Drive tools', () => {
       expect(mocks.tokenCalls).toBe(0)
     })
 
+    it('takes the Drive id of a picked file for a first page and names the '
+      + 'file on the card', async () => {
+      const copy = await seedFile({ text: SECRET_BODY })
+      const { tools, entries } = await buildTools()
+      const output = await (tools as unknown as ToolMap)[
+        GOOGLE_DRIVE_READ_TOOL_NAME
+      ]!.execute({ fileId: DOC_ID }, { toolCallId: 'call-1' })
+
+      expect(output.content).toContain(SECRET_BODY)
+      expect(output.file.fileId).toBe(copy.id)
+      expect(await entries.get(GOOGLE_DRIVE_READ_TOOL_NAME)
+        ?.describe?.({ fileId: DOC_ID })).toContain('Plan')
+      expect(await rejectionOf(runTool(GOOGLE_DRIVE_READ_TOOL_NAME, {
+        fileId: DOC_ID,
+        offset: 5,
+      }))).toContain('not one of the files the user picked')
+    })
+
     it('reads the stored copy while the Drive original is unchanged',
       async () => {
         const copy = await seedFile({ text: `# Plan\n\n${SECRET_BODY}` })
@@ -1309,6 +1336,56 @@ describe('Google Drive tools', () => {
 
       expect(drive.fetch.mock.calls.length).toBe(callsAfterFirstRead)
       expect(again.content).toContain('NEW TEXT')
+    })
+
+    it('reads the original again after an edit in place, in the same send '
+      + 'and in the next one, while Drive still shows the old time',
+    async () => {
+      const exports: Record<string, string> = { 'text/markdown': 'BEFORE' }
+      const copy = await seedFile({ text: 'BEFORE' })
+
+      useDrive({
+        [DOC_ID]: {
+          metadata: {
+            ...metadataOf(DOC_ID, MODIFIED),
+            ownedByMe: true,
+            shared: false,
+            trashed: false,
+            capabilities: { canDownload: true, canEdit: true },
+          },
+          exports,
+        },
+      })
+
+      const tools = await buildTools({}, true)
+      const first = await runTool(
+        GOOGLE_DRIVE_READ_TOOL_NAME,
+        { fileId: copy.id },
+        tools,
+      )
+
+      expect(first.content).toContain('BEFORE')
+
+      await runTool(
+        GOOGLE_DOCS_REPLACE_TOOL_NAME,
+        { fileId: copy.id, content: 'AFTER' },
+        tools,
+      )
+      exports['text/markdown'] = 'AFTER'
+
+      const sameSend = await runTool(
+        GOOGLE_DRIVE_READ_TOOL_NAME,
+        { fileId: copy.id },
+        tools,
+      )
+      const nextSend = await runTool(
+        GOOGLE_DRIVE_READ_TOOL_NAME,
+        { fileId: copy.id },
+      )
+
+      expect(sameSend.content).toContain('AFTER')
+      expect(nextSend.content).toContain('AFTER')
+      expect(drive.exports).toHaveLength(1)
     })
 
     it('says so when the offset is past the end of the file', async () => {

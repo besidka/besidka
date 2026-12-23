@@ -76,10 +76,11 @@
             <strong>Turn on the APIs you will use.</strong>
             Open each page and press Enable. Gmail access needs the Gmail
             API, Google Calendar needs the Google Calendar API, and Drive
-            search needs the Google Drive API. Before you press Enable,
-            check that the project picker at the top still shows your
-            project. Enabling an API in the wrong project produces the
-            "API is not turned on" error.
+            search needs the Google Drive API. To let Besidka change files in
+            place, also turn on the Google Docs API and the Google Sheets
+            API. Before you press Enable, check that the project picker at
+            the top still shows your project. Enabling an API in the wrong
+            project produces the "API is not turned on" error.
             <ul data-testid="google-byo-guide-apis">
               <li
                 v-for="api in GOOGLE_BYO_GUIDE_APIS"

@@ -198,6 +198,7 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
       active: false,
       variant: null,
     }
+    docsEditFeature.value = { enabled: false, active: false, variant: null }
     announcement.value = ''
     isBusy.value = false
 
@@ -380,28 +381,29 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
         .toBe(false)
     })
 
-    it('adds the in-place Google Docs tools only with their flag',
+    it('adds the in-place Docs and Sheets tools only with their flag',
       async () => {
         setStatus()
         docsEditFeature.value = { enabled: true, active: true, variant: null }
 
-        try {
-          const wrapper = await mountPanel('google-drive')
+        const wrapper = await mountPanel('google-drive')
 
-          expect(toolNames(wrapper)).toEqual([
-            'google__drive_list_picked',
-            'google__drive_read_file',
-            'google__drive_save_file',
-            'google__docs_edit',
-            'google__docs_replace',
-          ])
-        } finally {
-          docsEditFeature.value = {
-            enabled: false,
-            active: false,
-            variant: null,
-          }
-        }
+        expect(toolNames(wrapper)).toEqual([
+          'google__drive_list_picked',
+          'google__drive_read_file',
+          'google__drive_save_file',
+          'google__docs_edit',
+          'google__docs_replace',
+          'google__sheets_edit',
+        ])
+
+        await wrapper.get('[data-testid="google-detail-info-toggle"]')
+          .trigger('click')
+
+        const info = wrapper.get('[data-testid="google-detail-info"]').text()
+
+        expect(info).toContain('It changes a Google file only when')
+        expect(info).not.toContain('it never changes a Google file')
       })
 
     it('gives each picked-file tool a radio group with Blocked and Needs '
@@ -478,6 +480,8 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
       ownDriveClient.value = 'usable'
       seedPermissions({}, GOOGLE_PICKED_DRIVE_TOOL_NAMES)
       setStatus({}, {})
+
+      docsEditFeature.value = { enabled: true, active: true, variant: null }
 
       const wrapper = await mountPanel('google-drive')
 
@@ -1353,7 +1357,7 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
 
     const APP_REVIEW_SENTENCE = 'Tools that use Besidka\'s own Google app '
       + 'always ask: a read can be allowed for one chat from its approval, '
-      + 'and saving a file asks every time.'
+      + 'and saving or changing a file asks every time.'
 
     it('says Besidka\'s own Google app always asks for Drive without the '
       + 'own client', async () => {

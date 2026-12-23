@@ -108,7 +108,7 @@ describe('built-in skill invocation', () => {
 
     expect(parts[1]).toEqual({
       type: 'data-skill-invocation',
-      data: { skillId: 'builtin:google-sheets', name: 'google-sheets', version: 1 },
+      data: { skillId: 'builtin:google-sheets', name: 'google-sheets', version: 2 },
     })
   })
 

@@ -78,7 +78,7 @@ describe('google-docs-edit', () => {
       .toBeNull()
   })
 
-  it('registers both tools as writes that never take Always allow', () => {
+  it('takes Always allow for both tools only on the own client', () => {
     for (const name of [
       GOOGLE_DOCS_EDIT_TOOL_NAME,
       GOOGLE_DOCS_REPLACE_TOOL_NAME,
@@ -91,7 +91,8 @@ describe('google-docs-edit', () => {
         flag: 'google.docs-edit',
       })
       expect(isGoogleToolAlwaysAllowable(name)).toBe(false)
-      expect(isGoogleToolAlwaysAllowable(name, 'byo')).toBe(false)
+      expect(isGoogleToolAlwaysAllowable(name, 'besidka')).toBe(false)
+      expect(isGoogleToolAlwaysAllowable(name, 'byo')).toBe(true)
     }
   })
 })
