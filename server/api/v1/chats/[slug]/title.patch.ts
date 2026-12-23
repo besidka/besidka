@@ -11,10 +11,12 @@ import * as schema from '~~/server/db/schema'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
 import {
   buildFallbackChatTitle,
+  buildSkillTitleSource,
   CHAT_TITLE_DEFAULT,
 } from '~~/server/utils/chats/title'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { mayRunWithGoogleData } from '~~/server/utils/google/data-guard'
+import { findSkillInvocationDescription } from '~~/server/utils/skills/runtime/invocation'
 import { chatHoldsGoogleData } from '~~/server/utils/tool-approval/google'
 import { getModel } from '#shared/utils/model'
 import {
@@ -120,7 +122,7 @@ export default defineEventHandler(async (event) => {
     return commandTitle
   }
 
-  const initialText = getFirstTextPart(initialMessage.parts)
+  let initialText = getFirstTextPart(initialMessage.parts)
   let title = ''
 
   const runtimeConfig = useRuntimeConfig()
@@ -135,6 +137,23 @@ export default defineEventHandler(async (event) => {
 
   try {
     assertLegalConsent(legalConsent)
+
+    if (!initialText.trim()) {
+      const skillDescription = await findSkillInvocationDescription({
+        event,
+        db,
+        userId,
+        parts: initialMessage.parts,
+        logger: useRequestLogger(event),
+      })
+
+      if (skillDescription) {
+        initialText = buildSkillTitleSource(
+          skillDescription,
+          initialMessage.parts,
+        )
+      }
+    }
 
     if (!initialText.trim()) {
       title = CHAT_TITLE_DEFAULT

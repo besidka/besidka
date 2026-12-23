@@ -1580,6 +1580,17 @@ to the turn being sent only when its id matches, otherwise as a new turn, so an
 older user turn never receives it. Regenerating a stored skill-only message
 whose skill is gone is the same generic 400 (there is nothing left to send).
 
+**Chat title.** A first message with an attached skill and no text is titled
+from the skill's description (`findSkillInvocationDescription`) plus the names
+of the attached files (`buildSkillTitleSource`), sent to the same model as any
+other title. The model is told not to copy a file name, and when the model
+fails or may not see Google data, the title is the first words of the
+description, without the file names. The skill's `name` is never sent for the
+title. The title itself is the owner's and shows in a share, like every other
+chat title, so a share can hint at what the skill does. A skill that is off,
+gone or not available, and a first message that holds only a file, keep
+"Untitled Chat".
+
 **Skill step (a reasoning step, not a card).** The owner rejected a gray card
 above the answer (too big, no gap to the text), so skill use is a step inside
 the reasoning box, like the search and memory steps

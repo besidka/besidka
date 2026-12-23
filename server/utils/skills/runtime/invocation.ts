@@ -5,6 +5,7 @@ import { SKILL_INVOCATIONS_PER_MESSAGE } from '#shared/utils/skills-policy'
 import { isBuiltinSkillId } from '#shared/utils/skills/builtin'
 import type { BuiltinSkill } from '#shared/utils/skills/builtin'
 import {
+  findSkillInvocation,
   isDataSkillInvocationPart,
   toSkillInvocationPart,
 } from '#shared/utils/skills/runtime'
@@ -203,6 +204,40 @@ export async function resolveSkillInvocationPart<
       }) as unknown as TPart
       : part
   })
+}
+
+/**
+ * The description of the skill a stored message attaches, or `null` when the
+ * message has none or the skill cannot run for this user any more. The same
+ * checks as `resolveSkillInvocationPart`, but it never throws for a skill
+ * that is not available: the chat title uses it, and a title must not fail.
+ */
+export async function findSkillInvocationDescription(input: {
+  event: Pick<RequestEvent, 'context'>
+  db: DbClient
+  userId: number
+  parts: readonly unknown[] | undefined
+  logger: LoggerLike
+}): Promise<string | null> {
+  const invocation = findSkillInvocation(input.parts)
+
+  if (!invocation) {
+    return null
+  }
+
+  if (!await isSkillsFeatureActive(input.event, input.logger)) {
+    return null
+  }
+
+  const row = await findInvokableSkill({
+    event: input.event,
+    db: input.db,
+    userId: input.userId,
+    skillId: invocation.skillId,
+    logger: input.logger,
+  })
+
+  return row?.description.trim() || null
 }
 
 export interface LoadedSkillInvocation {
