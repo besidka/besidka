@@ -254,11 +254,17 @@ export function createHelpers({ driver, device, origin, directory }) {
 
   async function tapOnce(label, scroll) {
     const { width, height } = await driver.getWindowSize()
+    let previous
     const center = await waitFor(async () => {
       const position = await findNative(driver, label)
 
       if (position && position.y < height - 30) {
-        return position
+        const isStill = position.x === previous?.x
+          && position.y === previous?.y
+
+        previous = position
+
+        return isStill && position
       }
 
       if (scroll) {
@@ -325,7 +331,7 @@ export function createHelpers({ driver, device, origin, directory }) {
     await driver.switchContext(NATIVE_CONTEXT)
     await tapNative('More', { opens: 'Share' })
     await tapNative('Share', { opens: 'View More' })
-    await tapNative('View More')
+    await tapNative('View More', { opens: 'Add to Home Screen' })
     await tapNative('Add to Home Screen', { opens: 'Add', scroll: true })
     await sleep(5_000)
     screenshot('add to home screen')
