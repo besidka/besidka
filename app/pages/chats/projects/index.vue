@@ -131,9 +131,9 @@
                   <div class="shrink-0">
                     <ProjectsActionsDropdown
                       :project="project"
-                      @pin="togglePin(project.id)"
+                      @pin="togglePin(project.id, !project.pinnedAt)"
                       @rename="openRenameModal(project)"
-                      @archive="toggleArchive(project.id)"
+                      @archive="toggleArchive(project.id, !project.archivedAt)"
                       @delete="onDeleteProject(project.id)"
                     />
                   </div>
@@ -187,9 +187,9 @@
                   <div class="shrink-0">
                     <ProjectsActionsDropdown
                       :project="project"
-                      @pin="togglePin(project.id)"
+                      @pin="togglePin(project.id, !project.pinnedAt)"
                       @rename="openRenameModal(project)"
-                      @archive="toggleArchive(project.id)"
+                      @archive="toggleArchive(project.id, !project.archivedAt)"
                       @delete="onDeleteProject(project.id)"
                     />
                   </div>

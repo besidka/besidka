@@ -128,14 +128,59 @@ describe('useProjects', () => {
     expect(projects.projects.value.find(project => project.id === 'project-1'))
       .toMatchObject({ name: 'Inbox renamed' })
 
-    await projects.togglePin('project-1')
+    await projects.togglePin('project-1', true)
     expect(projects.pinned.value[0]?.id).toBe('project-1')
 
-    await projects.toggleArchive('project-1')
+    await projects.toggleArchive('project-1', true)
     expect(projects.pinned.value).toHaveLength(0)
 
     await projects.deleteProject('project-2')
     expect(projects.projects.value.map(project => project.id)).toEqual([])
+  })
+
+  it.each([
+    { label: 'pins an unpinned project', id: 'plain', pinned: true },
+    { label: 'unpins a pinned project', id: 'pinned', pinned: false },
+  ])('$label with the state it wants', async ({ id, pinned }) => {
+    fetchMock.mockResolvedValue({ pinnedAt: null })
+
+    const projects = createProjectsComposable()
+    projects.prime(createProjectsResponse({
+      projects: [createProject({ id: 'plain' })],
+      pinned: [
+        createProject({ id: 'pinned', pinnedAt: '2026-03-10T10:00:00.000Z' }),
+      ],
+    }))
+
+    await projects.togglePin(id, pinned)
+
+    expect(fetchMock).toHaveBeenCalledWith(`/api/v1/projects/${id}/pin`, {
+      method: 'POST',
+      body: { pinned },
+    })
+  })
+
+  it.each([
+    { label: 'archives an active project', archivedAt: null, archived: true },
+    {
+      label: 'restores an archived project',
+      archivedAt: '2026-03-10T10:00:00.000Z',
+      archived: false,
+    },
+  ])('$label with the state it wants', async ({ archivedAt, archived }) => {
+    fetchMock.mockResolvedValue({ archivedAt: null })
+
+    const projects = createProjectsComposable()
+    projects.prime(createProjectsResponse({
+      projects: [createProject({ id: 'project-1', archivedAt })],
+    }))
+
+    await projects.toggleArchive('project-1', archived)
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/projects/project-1/archive',
+      { method: 'POST', body: { archived } },
+    )
   })
 
   it('re-sorts pinned projects when pinning while sorting by name', async () => {
@@ -163,7 +208,7 @@ describe('useProjects', () => {
     await flushPromises()
     await flushPromises()
 
-    await projects.togglePin('project-1')
+    await projects.togglePin('project-1', true)
 
     expect(projects.projects.value).toEqual([])
     expect(projects.pinned.value.map(project => project.name)).toEqual([
@@ -207,7 +252,7 @@ describe('useProjects', () => {
     await flushPromises()
     await flushPromises()
 
-    await projects.togglePin('project-3')
+    await projects.togglePin('project-3', false)
 
     expect(projects.pinned.value).toEqual([])
     expect(projects.projects.value.map(project => project.id)).toEqual([

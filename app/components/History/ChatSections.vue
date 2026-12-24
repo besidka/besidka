@@ -37,7 +37,7 @@
           :is-selection-mode="isSelectionMode"
           :is-selected="selectedIds.has(chat.id)"
           :variant="variant"
-          @pin="emit('pin', chat.id)"
+          @pin="emit('pin', chat.id, !chat.pinnedAt)"
           @rename="onRename"
           @delete="onDelete"
           @select="onSelect"
@@ -69,7 +69,7 @@
             :is-selection-mode="isSelectionMode"
             :is-selected="selectedIds.has(chat.id)"
             :variant="variant"
-            @pin="emit('pin', chat.id)"
+            @pin="emit('pin', chat.id, !chat.pinnedAt)"
             @rename="onRename"
             @delete="onDelete"
             @select="onSelect"
@@ -178,7 +178,7 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  'pin': [chatId: string]
+  'pin': [chatId: string, pinned: boolean]
   'rename': [chat: HistoryChat]
   'delete': [chatId: string, slug: string]
   'select': [chatId: string, index: number, shiftKey: boolean]

@@ -336,6 +336,61 @@ describe('projects API', () => {
   })
 
   it.each([
+    {
+      field: 'pinned',
+      column: 'pinnedAt',
+      getHandler: getPinProjectHandler,
+    },
+    {
+      field: 'archived',
+      column: 'archivedAt',
+      getHandler: getArchiveProjectHandler,
+    },
+  ] as const)('sets $field to the state the client asks for', async ({
+    field,
+    column,
+    getHandler,
+  }) => {
+    const handler = await getHandler()
+    const storedAt = new Date('2026-03-10T10:00:00.000Z')
+    let stored: Date | null = storedAt
+    const updateSet = vi.fn((values: Record<string, Date | null>) => {
+      stored = values[column] ?? null
+
+      return { where: vi.fn(async () => undefined) }
+    })
+
+    vi.stubGlobal('useDb', () => ({
+      query: {
+        projects: {
+          findFirst: vi.fn(async () => ({ id: 'project-1', [column]: stored })),
+        },
+      },
+      update: vi.fn(() => ({ set: updateSet })),
+    }))
+
+    const send = (body?: Record<string, unknown>) => {
+      return handler({ params: { id: 'project-1' }, body } as any)
+    }
+
+    expect(await send({ [field]: true })).toEqual({ [column]: storedAt })
+    expect(updateSet).not.toHaveBeenCalled()
+
+    expect(await send({ [field]: false })).toEqual({ [column]: null })
+    expect(await send({ [field]: false })).toEqual({ [column]: null })
+    expect(updateSet).toHaveBeenCalledTimes(1)
+
+    await send()
+    expect(stored).toBeInstanceOf(Date)
+
+    await send({})
+    expect(stored).toBeNull()
+
+    await expect(send({ [field]: 'yes' }))
+      .rejects.toMatchObject({ status: 400 })
+  })
+
+  it.each([
     ['a right-to-left override', 'Invoice\u202Efdp.txt'],
     ['a zero-width space', 'Pro\u200Bject'],
     ['a bell control character', 'Pro\u0007ject'],

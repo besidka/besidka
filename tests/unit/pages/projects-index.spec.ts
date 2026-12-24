@@ -8,12 +8,15 @@ const state = {
   search: shallowRef<string>(''),
   sortBy: shallowRef<'activity' | 'name'>('activity'),
   projects: shallowRef<Record<string, unknown>[]>([]),
+  pinned: shallowRef<Record<string, unknown>[]>([]),
+  togglePin: vi.fn(),
+  toggleArchive: vi.fn(),
 }
 
 mockNuxtImport('useProjects', () => {
   return () => ({
     projects: state.projects,
-    pinned: shallowRef([]),
+    pinned: state.pinned,
     search: state.search,
     sortBy: state.sortBy,
     showArchived: state.showArchived,
@@ -25,8 +28,8 @@ mockNuxtImport('useProjects', () => {
     hydrateAndRefresh: vi.fn(async () => undefined),
     createProject: vi.fn(),
     renameProject: vi.fn(),
-    togglePin: vi.fn(),
-    toggleArchive: vi.fn(),
+    togglePin: state.togglePin,
+    toggleArchive: state.toggleArchive,
     deleteProject: vi.fn(),
   })
 })
@@ -44,6 +47,9 @@ describe('projects index page', () => {
     state.search.value = ''
     state.sortBy.value = 'activity'
     state.projects.value = []
+    state.pinned.value = []
+    state.togglePin.mockReset()
+    state.toggleArchive.mockReset()
     vi.unstubAllGlobals()
   })
 
@@ -124,4 +130,38 @@ describe('projects index page', () => {
     expect(pressEnter(menu.element).defaultPrevented).toBe(false)
     expect(pressEnter(card.element).defaultPrevented).toBe(true)
   })
+
+  it('asks for the state of the pressed row when a project is listed twice',
+    async () => {
+      const project = {
+        id: 'project-1',
+        name: 'Inbox',
+        pinnedAt: null,
+        archivedAt: null,
+        activityAt: '2026-12-01T08:00:00.000Z',
+        createdAt: '2026-12-01T08:00:00.000Z',
+      }
+
+      state.pinned.value = [
+        { ...project, pinnedAt: '2026-12-02T08:00:00.000Z' },
+      ]
+      state.projects.value = [project]
+
+      const wrapper = await mountPage()
+      const menus = wrapper.findAllComponents({
+        name: 'ProjectsActionsDropdown',
+      })
+
+      expect(menus).toHaveLength(2)
+
+      menus[0]!.vm.$emit('pin')
+      menus[1]!.vm.$emit('pin')
+      menus[1]!.vm.$emit('archive')
+
+      expect(state.togglePin.mock.calls).toEqual([
+        ['project-1', false],
+        ['project-1', true],
+      ])
+      expect(state.toggleArchive.mock.calls).toEqual([['project-1', true]])
+    })
 })
