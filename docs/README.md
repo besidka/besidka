@@ -937,7 +937,7 @@ Add an entry here in the same change that adds a document.
   age, `trustedDependencies`, missing `NODE_PATH` in bin shims, hardcoded
   `pnpm` call sites); and the criteria for revisiting the decision
 - `docs/dependency-holds.md` - Packages deliberately kept below their newest
-  release (nuxt-studio, vue-router, @nuxtjs/color-mode, vitest, stylistic,
+  release (nuxt-studio, vue-router, evlog, vitest, stylistic,
   nuxt-email-renderer, @vite-pwa/nuxt, typescript, @types/node): the
   version held, the version blocked, the concrete error or upstream issue, what
   unblocks each, the matching `ignore` entries in `.github/dependabot.yml`,

@@ -23,7 +23,6 @@ Recorded on 2026-11-21 during the dependency batch on
 | `nuxt-studio` | 1.7.0 | >1.7.0 | 1.8.0 shipped an empty `studio.client.d.ts` (TS2306 dropped every `$plugin` injection type). 1.8.2 fixes that, but its `dist/module/module.mjs` imports `../../../dist/module/runtime/utils/media.js`, which resolves outside the package and loads only through Nuxt's jiti fallback (`NUXT_B8023`), and nuxt-content/nuxt-studio#597 (1.8.x external media loses its public URL) is open. Studio cannot be verified locally | A release that imports `media.js` from inside the package, #597 closed, and a Studio edit checked on a preview |
 | `vue-router` | 5.7.6, patched | >5.7.6 | Not held for a bug: the app runs a patched copy (see [vue-router](#vue-router)), and pnpm refuses a patch made for another version, so a Dependabot bump cannot install | A bump by hand that makes the patch again, or a vue-router option that turns the persistence off |
 | `evlog` | 2.40.1 | >=2.41.0 | 2.41.0 sends with `fetch(url, { redirect: 'error' })`. Workers refuse that value and throw before the request leaves, so production sent nothing to Axiom from 2026-12-24 11:52 UTC until the version went back (BES-687). Node accepts the value, so only `tests/unit/utils/evlog-axiom-workers.spec.ts` sees it | A release that sends without `redirect: 'error'`, or the `fetch_redirect_error` compatibility flag turned on and checked. Either way: the spec green, and new events seen in Axiom after the deploy |
-| `@nuxtjs/color-mode` | 4.0.1 | >=4.1.0 | 4.1.0 writes `nuxt-color-mode` to localStorage in an idle callback after hydration (`onIdleAfterHydration`). `app/plugins/cookie-consent-gate.client.ts` purges the key once at startup, so the key is written for visitors who have not consented to preferences or rejected them. `tests/e2e/cookies/consent.spec.ts:240` and `:490` fail on a production build | The consent gate handles the deferred write (for example a storage option or hook that suppresses the write until consent), proven by the consent e2e spec on a production build |
 | `vitest`, `@vitest/ui`, `@vitest/coverage-v8` | 4.1.12 | major 5 | 436 of 1210 unit spec files fail: projects now inherit the root config and share one Vite server by default, so the Nuxt project transforms every SFC twice (`Identifier '__temp' has already been declared`, empty SFC descriptors). The 5.0 migration guide lists about 35 breaking changes (`clearMocks` on by default, unawaited assertions fail, top-level hoisted mocks, and more) | A dedicated migration PR: project config per the 5.0 guide, then the full unit, integration and cookie-consent suites |
 | `@stylistic/eslint-plugin` | 5.10.0 | major 6 | `@nuxt/eslint-config` 1.17.0 (the newest) depends on `@stylistic/eslint-plugin` ^5.10.0, and `eslint.config.js` registers the same `@stylistic` plugin name | A `@nuxt/eslint-config` release on stylistic 6 |
 | `nuxt-email-renderer` | 2.11.2 | major 4 | 4.0 changes the return shape of `renderEmailComponent` (always `{ html, text?, subject? }`) and rewrites the build pipeline that the `forceInlineVueI18nForEmailRenderer` module in `nuxt.config.ts` hooks into. Sending cannot be verified locally | A PR that adapts the callers and the vue-i18n inline module, then sends a real email from a preview |
@@ -220,20 +219,3 @@ workarounds can go after device checks.
   `tests/e2e/attribution/utm-signup.spec.ts` and the consent specs on a
   production build, no `vue-router:scroll` string in
   `.output/public/_nuxt`, and a single `vue-router` in `pnpm why vue-router`.
-
-## @nuxtjs/color-mode
-
-- **Held at:** 4.0.1.
-- **Blocked:** 4.1.0 and later.
-- **Why:** 4.1.0 writes `nuxt-color-mode` to localStorage from an idle callback
-  after hydration (`onIdleAfterHydration` in `dist/runtime/plugin.client.js`)
-  instead of during its plugin. `app/plugins/cookie-consent-gate.client.ts`
-  purges the key once, synchronously at startup, so the key now appears for
-  undecided visitors and after Reject all. `tests/e2e/cookies/consent.spec.ts`
-  fails at lines 240 and 490 on a production build.
-- **Unblocks it:** a consent gate that keeps the deferred write out of storage
-  until preferences consent (for example by intercepting
-  `setPreferenceToStorage`, or an upstream storage option), without a
-  write-then-purge race.
-- **Verify:** `consent.spec.ts` on a production build in CI mode, theme
-  switching with and without preferences consent, and no theme flash on load.

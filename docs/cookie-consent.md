@@ -324,11 +324,10 @@ non-exempt storage before a positive act"). Two mechanisms cover that:
   revision.
 - **The gate plugin** (`app/plugins/cookie-consent-gate.client.ts`) removes
   `nuxt-color-mode` (localStorage key and cookie) at startup while `preferences`
-  is not granted, and again after every `colorMode.preference` change. The
-  `@nuxtjs/color-mode` plugin runs first and writes the key synchronously, so
-  the write-then-purge happens in the same startup pass and is never persisted
-  across a reload. The theme keeps working in-session through the module's
-  reactive state.
+  is not granted, again after every `colorMode.preference` change, and once
+  when the page is idle. `@nuxtjs/color-mode` itself does not write on load
+  (`persistOnLoad: false` in `nuxt.config.ts`). The theme keeps working
+  in-session through the module's reactive state.
 
 `usePreferenceStorage()` complements both: while `preferences` is not granted,
 writes go to an in-memory map instead of `localStorage`, so the app keeps
@@ -1101,14 +1100,20 @@ Runs once per client boot and subscribes to consent changes.
 - The pending map is left intact so in-session values remain accessible.
 
 **Ongoing prevention — color mode:**
-`@nuxtjs/color-mode` writes `nuxt-color-mode` to localStorage inside its own
-plugin, which runs before this one, so the write itself cannot be intercepted.
-Instead the gate plugin purges the key (and the cookie of the same name) in the
-same synchronous startup pass whenever `preferences` is not granted, and again
-after every `colorMode.preference` change (a `watch` with `{ flush: 'post' }`).
-The head script only reads the key on the next load, by which time it is gone,
-so the write-then-purge window is never persisted. The theme keeps working
-in-session via the module's reactive state. See
+`persistOnLoad: false` in `nuxt.config.ts` keeps `@nuxtjs/color-mode` from
+writing `nuxt-color-mode` to localStorage on load. The module still writes each
+change of the theme, and it has no option to stop that. So whenever
+`preferences` is not granted, the gate plugin removes the key (and the cookie
+of the same name):
+
+- at startup, which clears a key from an earlier visit
+- after every `colorMode.preference` change (a `watch` with
+  `{ flush: 'post' }`)
+- once from `onNuxtReady`. The module saves a change made before the page is
+  idle from its own idle callback, after the watcher has run. The gate uses the
+  same timeout and is queued after the module, so it removes that key at once
+
+The theme keeps working in-session via the module's reactive state. See
 [Pre-consent purge](#pre-consent-purge).
 
 **Ongoing prevention — better-auth.last_used_login_method:**
