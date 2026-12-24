@@ -206,9 +206,17 @@ replaces those entries.
   security overrides in `pnpm-workspace.yaml` had to move from 7 to 8 as well:
   the old ones forced the older major on wrangler and miniflare. See
   `docs/dependency-holds.md`.
-- `pnpm install` alone leaves a second copy of `vite`, `rolldown` and
-  `@nuxt/kit` in the lockfile. This removes it:
+- `pnpm install` alone leaves a second copy of `vite` and `@nuxt/kit` for our
+  own modules in the lockfile. This removes it:
   `pnpm update -r --depth 10 --no-save vite rolldown @nuxt/kit`.
+  `rolldown` 1.3.4 stays beside 1.5.1: only `@nuxt/nitro-v3-server` asks for
+  it, and this app does not use that server.
+- `useCookie` outside a component now shares one ref for each cookie name. The
+  consent plugins and the Studio plugin use it that way.
+- The production workflow deploys the satellite Workers with its own
+  `wranglerVersion` (4.151.1), so the versions in `workers/*/package.json`
+  count for local work and tests only. A pull request preview installs wrangler
+  from `main`, so the production deploy is the first upload with a new version.
 
 ## Revert criteria
 
