@@ -17,11 +17,15 @@
           ? 'lucide:message-circle-off'
           : 'lucide:paperclip'"
         size="12"
+        class="shrink-0"
       />
       <span>{{ summary }}</span>
       <Icon
         name="lucide:chevron-right"
-        class="text-base-content/60 transition-transform group-open:rotate-90"
+        class="
+          shrink-0 text-base-content/60 transition-transform
+          group-open:rotate-90
+        "
       />
     </summary>
     <div
