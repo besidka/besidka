@@ -849,7 +849,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Permanently delete skills from your Besidka account with all their versions and files, and the per-chat choices that refer to them. This cannot be undone: ask the user to confirm first and send confirm: true. Reports the ids that were deleted and the ones that were not found among your skills. At most 20 deletes an hour. Requires signing in (skills:write).",
+      "description": "Permanently delete skills from your Besidka account with all their versions and files, and the per-chat choices that refer to them. This cannot be undone: ask the user to confirm first and send confirm: true. Reports the ids that were deleted and the ones that were not found among your skills; providerCopyFailed lists deleted skills whose copy may still be in your Anthropic workspace. At most 20 deletes an hour. Requires signing in (skills:write).",
       "inputSchema": {
         "properties": {
           "confirm": {
@@ -1589,7 +1589,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Show whether Google is connected to your Besidka account, per client mode: \"besidka\" (Besidka's own Google client) and, only when your account may use it, \"byo\" (the owner's own client). Each entry has connected, status (\"active\", or \"needs_reauth\" when you must connect again in the Besidka app), the granted capabilities (for example identity, drive-picked) and connectedAt. Never returns the Google account's email or id, tokens, client ids or secrets, file names or any Google content. Connecting is only possible in the Besidka app. Requires signing in (connectors:read).",
+      "description": "Show whether Google is connected to your Besidka account, per client mode: \"besidka\" (Besidka's own Google client) and, only when your account may use it, \"byo\" (your own Google client). Each entry has connected, status (\"active\", or \"needs_reauth\" when you must connect again in the Besidka app), the granted capabilities (for example identity, drive-picked) and connectedAt. Never returns the Google account's email or id, tokens, client ids or secrets, file names or any Google content. Connecting is only possible in the Besidka app. Requires signing in (connectors:read).",
       "inputSchema": {
         "properties": {},
         "type": "object"

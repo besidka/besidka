@@ -29,7 +29,9 @@ export const deleteSkillsBesidkaTool = defineBesidkaTool({
     + 'all their versions and files, and the per-chat choices that refer to '
     + 'them. This cannot be undone: ask the user to confirm first and send '
     + 'confirm: true. Reports the ids that were deleted and the ones that '
-    + 'were not found among your skills. At most 20 deletes an hour. '
+    + 'were not found among your skills; providerCopyFailed lists deleted '
+    + 'skills whose copy may still be in your Anthropic workspace. At most '
+    + '20 deletes an hour. '
     + 'Requires signing in (skills:write).',
   inputSchema,
   annotations: {

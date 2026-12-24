@@ -758,7 +758,7 @@ export function useSkillActions() {
             method: 'DELETE',
           })
 
-          warnAboutProviderCopy(result.providerCopy)
+          warnAboutProviderCopy(result.providerCopy, skill.name)
         }
 
         await refreshSkillData(skill.id)
@@ -778,14 +778,15 @@ export function useSkillActions() {
     })
   }
 
-  function warnAboutProviderCopy(providerCopy: string) {
+  function warnAboutProviderCopy(providerCopy: string, skillName: string) {
     if (providerCopy !== 'failed') {
       return
     }
 
     useErrorMessage(
       'The copy at Anthropic could not be deleted',
-      'Delete it in the Anthropic Console, under Skills.',
+      `"${skillName}" may still be in your Anthropic workspace. `
+      + 'Delete it in the Anthropic Console, under Skills.',
     )
   }
 
@@ -806,7 +807,11 @@ export function useSkillActions() {
 
     return await runExclusive(skill.id, async () => {
       try {
-        await $fetch(`/api/v1/skills/${skill.id}`, { method: 'DELETE' })
+        const result = await $fetch(`/api/v1/skills/${skill.id}`, {
+          method: 'DELETE',
+        })
+
+        warnAboutProviderCopy(result.providerCopy, skill.name)
         await refreshSkillData()
 
         return true

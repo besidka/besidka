@@ -654,24 +654,27 @@ describe('useSkillActions', () => {
       expect(mocks.errorMessage).toHaveBeenCalled()
     })
 
-    it('keeps the skill and shows the server reason when its Anthropic copy cannot be deleted', async () => {
+    it('says after a delete that the Anthropic copy may still be there', async () => {
       mocks.confirm.mockResolvedValueOnce({ label: 'Delete', index: 0 })
-      mocks.fetch.mockRejectedValueOnce(Object.assign(
-        new Error('Could not delete the copy in your Anthropic workspace.'),
-        {
-          data: {
-            message: 'Could not delete the copy in your Anthropic workspace. '
-              + 'Try again, or delete it there.',
-          },
-        },
-      ))
+      mocks.fetch.mockResolvedValueOnce({ providerCopy: 'failed' })
+
+      const skill = createSkillSummary({ name: 'invoice-maker' })
+
+      await expect(useSkillActions().deleteSkill(skill)).resolves.toBe(true)
+      expect(mocks.errorMessage).toHaveBeenCalledWith(
+        'The copy at Anthropic could not be deleted',
+        '"invoice-maker" may still be in your Anthropic workspace. '
+        + 'Delete it in the Anthropic Console, under Skills.',
+      )
+    })
+
+    it('says nothing after a delete that left no copy behind', async () => {
+      mocks.confirm.mockResolvedValueOnce({ label: 'Delete', index: 0 })
+      mocks.fetch.mockResolvedValueOnce({ providerCopy: 'none' })
 
       await expect(useSkillActions().deleteSkill(createSkillSummary()))
-        .resolves.toBe(false)
-      expect(mocks.errorMessage).toHaveBeenCalledWith(
-        expect.stringContaining('Anthropic workspace'),
-        undefined,
-      )
+        .resolves.toBe(true)
+      expect(mocks.errorMessage).not.toHaveBeenCalled()
     })
   })
 })

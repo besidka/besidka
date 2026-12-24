@@ -1429,7 +1429,7 @@ describe('MCP skills domain', () => {
       return owned.skillId
     }
 
-    it('keeps the skill and reports its id when the copy cannot be deleted', async () => {
+    it('deletes the skill and reports its id when the copy cannot be deleted', async () => {
       const skillId = await seedUploaded()
 
       vi.stubGlobal('fetch', vi.fn(async () => {
@@ -1439,14 +1439,12 @@ describe('MCP skills domain', () => {
       const result = await deleteMcpSkills(context(), { ids: [skillId] })
 
       expect(result).toEqual({
-        deleted: [],
+        deleted: [skillId],
         notFound: [],
         providerCopyFailed: [skillId],
-        message: 'Could not delete the copy in your Anthropic workspace. '
-          + 'Try again, or delete it there.',
+        message: expect.stringContaining('Anthropic Console, under Skills'),
       })
-      expect(await skillCount()).toBe(1)
-      expect((await skillRow(skillId)).providerSkillId).toBe('skill_01')
+      expect(await skillCount()).toBe(0)
     })
 
     it('deletes the other skills of the same call', async () => {
@@ -1461,7 +1459,7 @@ describe('MCP skills domain', () => {
         ids: [failing, plain.skillId],
       })
 
-      expect(result.deleted).toEqual([plain.skillId])
+      expect(result.deleted).toEqual([failing, plain.skillId])
       expect(result.providerCopyFailed).toEqual([failing])
     })
 
