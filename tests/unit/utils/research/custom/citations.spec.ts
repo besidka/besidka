@@ -41,7 +41,53 @@ describe('mergeResearchNotes', () => {
   })
 })
 
+describe('marks from the pages', () => {
+  it('drops the footnote numbers of a page and reads ranges', () => {
+    const merged = mergeResearchNotes([{
+      title: 'First',
+      notes: 'Copied.[3][4, 5] Found [S1-S2].',
+      sources: [
+        { id: 'S1', url: 'https://a.example', title: 'One' },
+        { id: 'S2', url: 'https://b.example', title: 'Two' },
+      ],
+    }])
+
+    expect(merged.parts[0]!.notes).toBe('Copied. Found [1][2].')
+  })
+})
+
 describe('finishResearchReport', () => {
+  it('reads a report that came as one block of code', () => {
+    for (const fence of ['```markdown', '```md', '```']) {
+      const report = finishResearchReport(
+        `${fence}\n# Title\n\nFact [1].\n\n\`\`\`js\na[1]\n\`\`\`\n\`\`\``,
+        sources,
+      )
+
+      expect(report.text).toBe(
+        '# Title\n\nFact [1](https://a.example/one).\n\n```js\na[1]\n```',
+      )
+    }
+  })
+
+  it('reads a range of sources', () => {
+    const report = finishResearchReport('Fact [1-3]. Not one [2-900].', sources)
+
+    expect(report.sources).toHaveLength(3)
+    expect(report.text).not.toContain('900')
+  })
+
+  it('finds a page whose address ends a sentence', () => {
+    expect(finishResearchReport('See https://a.example/one.', sources).text)
+      .toBe('See [1](https://a.example/one).')
+  })
+
+  it('does not take inch marks for a quote', () => {
+    const text = `A 5" pipe ${'and more '.repeat(30)}a 7" pipe.`
+
+    expect(finishResearchReport(text, sources).text).toBe(text)
+  })
+
   it('numbers the sources in the order of the text', () => {
     const report = finishResearchReport('B [3]. A [1][3], C[2, 1].', sources)
 

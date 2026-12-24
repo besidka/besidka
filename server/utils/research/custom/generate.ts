@@ -38,7 +38,11 @@ export async function generateResearchText(
     error: undefined,
   }
 
-  let isAnswering = false
+  /**
+   * A provider bills a request that was cut off, also before its first word:
+   * it has read the prompt and may be reasoning.
+   */
+  const request: { state: 'none' | 'sent' | 'answering' } = { state: 'none' }
 
   try {
     const result = streamText({
@@ -51,6 +55,11 @@ export async function generateResearchText(
       abortSignal: signal,
       ...(input.tools ? { tools: input.tools } : {}),
       ...(input.stopWhen ? { stopWhen: input.stopWhen } : {}),
+      prepareStep: () => {
+        request.state = 'sent'
+
+        return undefined
+      },
       onError: ({ error }) => {
         generation.error = error
       },
@@ -59,12 +68,12 @@ export async function generateResearchText(
     for await (const part of result.stream) {
       if (part.type === 'start-step') {
         generation.text = ''
+        request.state = 'answering'
       } else if (part.type === 'text-delta') {
         generation.text += part.text
-        isAnswering = true
       } else if (part.type === 'finish-step') {
         generation.finishReason = part.finishReason
-        isAnswering = false
+        request.state = 'none'
         tracker.recordRequest(part.usage, part.providerMetadata)
         await tracker.save()
       } else if (part.type === 'error') {
@@ -78,7 +87,10 @@ export async function generateResearchText(
     generation.error = exception
   }
 
-  if (isAnswering) {
+  if (
+    request.state === 'answering'
+    || (request.state === 'sent' && signal.aborted)
+  ) {
     tracker.recordBrokenRequest()
   }
 

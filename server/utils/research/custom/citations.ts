@@ -1,6 +1,13 @@
 import type { ResearchSource } from '~~/server/utils/research/types.d'
 import type { ResearchNotes } from '~~/server/utils/research/custom/types.d'
 import {
+  disableMarkdownLinks,
+  dropLeadingRules,
+  revealAddresses,
+  splitMarkdownCode,
+  unwrapMarkdownFence,
+} from '~~/server/utils/research/custom/report-markdown'
+import {
   getResearchSourceHost,
   toResearchSourceKey,
 } from '~~/server/utils/research/custom/urls'
@@ -8,12 +15,23 @@ import {
 /** The terms of the search providers allow short extracts only. */
 export const RESEARCH_MAX_QUOTE_WORDS = 25
 
-const CODE = /(```[\s\S]*?(?:```|$)|`[^`\n]*`)/
-const NOTE_CITATION = /\[\s*(S\d+(?:\s*[,;]\s*S\d+)*)\s*\](?!\()/gi
-const REPORT_CITATION = /[ \t]*((?:\[\s*\d+(?:\s*[,;]\s*\d+)*\s*\])+)(?!\()/g
-const MARKDOWN_LINK = /!?\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?[^)\n]*\)/g
-const BARE_URL = /<?\bhttps?:\/\/[^\s<>()\]]+>?/g
-const QUOTES = [/“([^”]+)”/g, /«([^»]+)»/g, /"([^"\n]+)"/g]
+const NOTE_CITATION = /\[\s*(S\d+(?:\s*[-–,;]\s*S\d+)*)\s*\](?!\()/gi
+const PLAIN_MARK = /[ \t]{0,9}\[\s*\d+(?:\s*[-–,;]\s*\d+)*\s*\](?!\()/g
+const REPORT_CITATION
+  = /[ \t]{0,9}((?:\[\s*\d+(?:\s*[-–,;]\s*\d+)*\s*\])+)(?!\()/g
+/** The address may hold one pair of brackets, like many on Wikipedia. */
+const MARKDOWN_LINK
+  = /!?\[([^[\]\n]*)\]\(([^()\n]*(?:\([^()\n]*\)[^()\n]*)?)\)/g
+const BARE_URL
+  = /<?(?:https?:\/\/|(?<![\p{L}\p{N}])www\.)[^\s<>()\]]*>?/giu
+const QUOTES = [
+  /“([^”]+)”/g,
+  /«([^»]+)»/g,
+  /(?<![\p{L}\p{N}])"([^"\n]+)"(?![\p{L}\p{N}])/gu,
+]
+
+/** `[2-900]` is a mistake, not a list of sources. */
+const MAX_RANGE = 10
 
 export interface NumberedResearchSource {
   number: number
@@ -27,29 +45,42 @@ export interface MergedResearchNotes {
   sources: NumberedResearchSource[]
 }
 
-function mapOutsideCode(
-  text: string,
-  change: (prose: string) => string,
-): string {
-  return text.split(CODE).map((part, index) => {
-    return index % 2 === 0 ? change(part) : part
-  }).join('')
+/** Reads `1, 3-5` as 1, 3, 4 and 5. */
+function readNumbers(list: string): number[] {
+  return list.split(/[,;\][]/).flatMap((item) => {
+    const [first, last = first] = [...item.matchAll(/\d+/g)].map(Number)
+
+    if (first === undefined || last === undefined) {
+      return []
+    }
+
+    if (last < first || last - first >= MAX_RANGE) {
+      return [first, last]
+    }
+
+    return Array.from({ length: last - first + 1 }, (_value, index) => {
+      return first + index
+    })
+  })
 }
 
 /**
  * Joins the notes of all segments into one numbering. Each segment counts its
  * sources from `S1`, and two segments often find the same page. A mark that
- * points at nothing disappears, and so does a source that no note cites.
+ * points at nothing disappears, and so does a source that no note cites. A
+ * plain number comes from the footnotes of a page that the model copied, and
+ * would point at a wrong source in the report.
  */
 export function mergeResearchNotes(
   segments: readonly ResearchNotes[],
 ): MergedResearchNotes {
   const sources = new Map<string, NumberedResearchSource>()
   const parts = segments.map((segment) => {
-    const notes = segment.notes.replace(NOTE_CITATION, (_match, list) => {
-      const numbers = (list as string).split(/[,;]/).flatMap((id) => {
+    const text = segment.notes.replace(PLAIN_MARK, '')
+    const notes = text.replace(NOTE_CITATION, (_match, list: string) => {
+      const numbers = readNumbers(list).flatMap((id) => {
         const source = segment.sources.find((candidate) => {
-          return candidate.id === id.trim().toUpperCase()
+          return candidate.id === `S${id}`
         })
         const key = source ? toResearchSourceKey(source.url) : null
 
@@ -112,40 +143,70 @@ export function finishResearchReport(
       cited.push(source)
     }
 
-    const url = source.url.replace(/\(/g, '%28').replace(/\)/g, '%29')
+    const url = source.url.replace(/[\s()<>\\]/g, (character) => {
+      return `%${character.charCodeAt(0).toString(16).padStart(2, '0')}`
+    })
 
     return `[${cited.indexOf(source) + 1}](${url})`
   }
 
   function toMark(url: string): string {
-    const source = byKey.get(toResearchSourceKey(url))
+    const address = /^www\./i.test(url) ? `https://${url}` : url
+    const source = byKey.get(toResearchSourceKey(address))
 
     return source ? `[${source.number}]` : ''
   }
 
-  const reportText = mapOutsideCode(text, (prose) => {
-    const marked = prose
-      .replace(MARKDOWN_LINK, (match, label: string, url: string) => {
-        const mark = toMark(url)
+  function replaceAddresses(prose: string): string {
+    let checked = prose
+    let previous: string
+
+    do {
+      previous = checked
+      checked = previous.replace(BARE_URL, (match) => {
+        const address = match.replace(/^<|>$/g, '')
+        const url = address.replace(/[.,;:!?'"*_~]+$/, '')
+
+        return `${toMark(url)}${address.slice(url.length)}`
+      })
+    } while (checked !== previous)
+
+    return checked
+  }
+
+  function linkMarks(prose: string): string {
+    return prose.replace(REPORT_CITATION, (_match, marks: string) => {
+      const links = [...new Set(readNumbers(marks))].flatMap((number) => {
+        const source = sources.find((candidate) => {
+          return candidate.number === number
+        })
+
+        return source ? [toLink(source)] : []
+      })
+
+      return links.length > 0 ? ` ${links.join(' ')}` : ''
+    })
+  }
+
+  function finishProse(prose: string): string {
+    const marked = revealAddresses(prose)
+      .replace(MARKDOWN_LINK, (match, label: string, target: string) => {
+        const mark = toMark(/^\s*<?([^\s>]*)/.exec(target)![1]!)
         const isMark = /^\s*\[?\d*\]?\s*$/.test(label)
 
         return match.startsWith('!') || isMark ? mark : `${label}${mark}`
       })
-      .replace(BARE_URL, toMark)
 
-    return limitQuotes(marked)
-      .replace(REPORT_CITATION, (_match, marks: string) => {
-        const links = [...new Set(marks.match(/\d+/g))].flatMap((number) => {
-          const source = sources.find((candidate) => {
-            return candidate.number === Number(number)
-          })
+    return linkMarks(
+      disableMarkdownLinks(limitQuotes(replaceAddresses(marked))),
+    )
+  }
 
-          return source ? [toLink(source)] : []
-        })
-
-        return links.length > 0 ? ` ${links.join(' ')}` : ''
-      })
-  }).trim()
+  const reportText = splitMarkdownCode(
+    dropLeadingRules(unwrapMarkdownFence(text)),
+  ).map((segment) => {
+    return segment.isCode ? segment.text : finishProse(segment.text)
+  }).join('').trim()
 
   return {
     text: reportText,

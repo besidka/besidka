@@ -85,8 +85,14 @@ function toStream(
 /** A model that answers each request with what `answer` returns for it. */
 export function createScriptedResearchModel(
   answer: (request: ScriptedRequest) => ScriptedAnswer,
-): { model: ResearchModel, requests: ScriptedRequest[] } {
+): {
+  model: ResearchModel
+  requests: ScriptedRequest[]
+  /** The most that each request let the model write. */
+  limits: Array<number | undefined>
+} {
   const requests: ScriptedRequest[] = []
+  const limits: Array<number | undefined> = []
   const model = new MockLanguageModelV4({
     doStream: async (options) => {
       const request: ScriptedRequest = {
@@ -96,6 +102,7 @@ export function createScriptedResearchModel(
       }
 
       requests.push(request)
+      limits.push(options.maxOutputTokens)
 
       const reply = answer(request)
 
@@ -119,6 +126,7 @@ export function createScriptedResearchModel(
       outputLimit: 64_000,
     },
     requests,
+    limits,
   }
 }
 

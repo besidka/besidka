@@ -2,6 +2,7 @@ import type {
   ResearchProgress,
   ResearchStepUsage,
 } from '#shared/types/research-custom.d'
+import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import type {
   ResearchAdvanceResponse,
 } from '#shared/utils/research-workflow-protocol'
@@ -21,6 +22,7 @@ import type {
 } from '~~/server/utils/research/custom/search-provider'
 import { createError } from 'evlog'
 import { RESEARCH_ADVANCE_STEP } from '#shared/utils/research-workflow-protocol'
+import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
 import { resolveKnowledgeTokenFamily } from '#shared/utils/project-knowledge-budget'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
 import {
@@ -29,6 +31,7 @@ import {
   RESEARCH_PARALLEL_SEGMENTS,
 } from '~~/server/utils/research/custom/advance'
 import {
+  getAffordableOutputTokens,
   getResearchSegmentAllowance,
   getResearchSegmentCostShareUsd,
   sumResearchUsage,
@@ -47,6 +50,7 @@ import {
 import {
   claimResearchStep,
   finishResearchStep,
+  isResearchJobActive,
   readResearchSteps,
   saveResearchStep,
 } from '~~/server/utils/research/custom/steps'
@@ -89,6 +93,11 @@ interface ResearchStepWork {
   signal: AbortSignal
   brief: string
   now: number
+  /**
+   * Keeps the result of the step, but only while the run is active: what is
+   * written after a run was canceled would stay after its data was deleted.
+   */
+  keep: (write: () => Promise<void>) => Promise<void>
 }
 
 async function readBrief(evidence: ResearchEvidenceStore): Promise<string> {
@@ -123,32 +132,37 @@ async function readPlan(
   return plan
 }
 
-function getWritingReserveUsd(job: CustomResearchJob, brief: string): number {
+function getTokenFamily(job: CustomResearchJob): KnowledgeTokenFamily {
   const { gatewayId, modelId, providerId } = job.selection
 
+  return resolveKnowledgeTokenFamily({
+    providerId: gatewayId ?? providerId ?? '',
+    modelId,
+    gateway: gatewayId !== null,
+  })
+}
+
+function getWritingReserveUsd(job: CustomResearchJob, brief: string): number {
   return estimateResearchWritingReserveUsd({
     caps: job.budget.caps,
     pricePerMillion: job.budget.pricePerMillion,
     brief,
-    tokenFamily: resolveKnowledgeTokenFamily({
-      providerId: gatewayId ?? providerId ?? '',
-      modelId,
-      gateway: gatewayId !== null,
-    }),
+    tokenFamily: getTokenFamily(job),
   })
 }
 
 async function runPlanStep(work: ResearchStepWork): Promise<void> {
-  const { brief, input, now, signal, tracker } = work
-
-  await input.evidence.writePlan(await planResearch({
+  const { brief, input, keep, now, signal, tracker } = work
+  const plan = await planResearch({
     model: await input.getModel(),
     tracker,
     signal,
     brief,
     maxParts: input.job.budget.caps.segments,
     now,
-  }))
+  })
+
+  await keep(() => input.evidence.writePlan(plan))
 }
 
 async function readFinishedNotes(
@@ -166,7 +180,7 @@ async function runSegmentStep(
   work: ResearchStepWork,
   index: number,
 ): Promise<void> {
-  const { brief, input, now, signal, tracker } = work
+  const { brief, input, keep, now, signal, tracker } = work
   const { evidence, job, step } = input
   const plan = await readPlan(evidence)
   const part = plan.parts[index]
@@ -185,7 +199,7 @@ async function runSegmentStep(
     input.getSearchClient(),
   ])
 
-  await evidence.writeNotes(step, await researchSegment({
+  const segmentNotes = await researchSegment({
     model,
     client,
     tracker,
@@ -206,18 +220,20 @@ async function runSegmentStep(
     }),
     searchMs: getResearchSearchMs(job, now),
     now,
-  }))
+  })
+
+  await keep(() => evidence.writeNotes(step, segmentNotes))
 }
 
 async function runReportStep(work: ResearchStepWork): Promise<void> {
-  const { brief, input, now, signal, tracker } = work
-  const { evidence, job } = input
-  const [plan, { notes }] = await Promise.all([
+  const { brief, input, keep, now, signal, tracker } = work
+  const { evidence, job, step } = input
+  const [plan, { notes, usage }] = await Promise.all([
     readPlan(evidence),
     readFinishedNotes(input),
   ])
 
-  await evidence.writeReport(await writeResearchReport({
+  const report = await writeResearchReport({
     model: await input.getModel(),
     tracker,
     signal,
@@ -225,8 +241,18 @@ async function runReportStep(work: ResearchStepWork): Promise<void> {
     plan,
     notes,
     preset: job.budget.preset,
+    getAffordableTokens: (prompt) => {
+      return getAffordableOutputTokens({
+        costCapUsd: job.costCapUsd,
+        usage,
+        pricePerMillion: job.budget.pricePerMillion,
+        inputTokens: estimateMemoryTokens(prompt, getTokenFamily(job)),
+      })
+    },
     now,
-  }))
+  })
+
+  await keep(() => evidence.writeReport(step, report))
 }
 
 async function runWork(work: ResearchStepWork): Promise<void> {
@@ -260,6 +286,14 @@ async function runClaimedStep(
   ])
   let status: 'done' | 'failed' = 'done'
 
+  async function keep(write: () => Promise<void>): Promise<void> {
+    const { isActive } = await tracker.save()
+
+    if (isActive) {
+      await write()
+    }
+  }
+
   try {
     await runWork({
       input,
@@ -267,6 +301,7 @@ async function runClaimedStep(
       signal,
       brief: await readBrief(evidence),
       now,
+      keep,
     })
   } catch (exception) {
     status = 'failed'
@@ -284,9 +319,7 @@ async function runClaimedStep(
       },
     })
 
-    if (!abortController.signal.aborted) {
-      await evidence.writeFailure(step, failure)
-    }
+    await keep(() => evidence.writeFailure(step, failure))
   }
 
   const isFinished = await finishResearchStep(
@@ -297,7 +330,13 @@ async function runClaimedStep(
     tracker.getProgress(),
   )
 
-  return { state: isFinished ? status : 'skipped' }
+  if (!isFinished || !await isResearchJobActive(db, job.id)) {
+    await evidence.removeStep(step)
+
+    return { state: 'skipped' }
+  }
+
+  return { state: status }
 }
 
 /**

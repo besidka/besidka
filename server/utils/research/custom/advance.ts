@@ -19,6 +19,7 @@ import type {
 } from '~~/server/utils/research/custom/evidence'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
 import {
+  canRepeatResearchReport,
   getResearchWritingReason,
   isResearchPastHardLimit,
   sumResearchUsage,
@@ -102,11 +103,20 @@ export function decideNextResearchRound(
   }
 
   if (report) {
-    return {
-      kind: 'run',
-      phase: 'writing',
-      steps: [RESEARCH_REPORT_RETRY_STEP],
-    }
+    const canRepeat = canRepeatResearchReport({
+      costCapUsd: job.costCapUsd,
+      usage: sumResearchUsage(steps.map(step => step.usage)),
+      firstReport: report.usage,
+      writingReserveUsd: input.writingReserveUsd,
+    })
+
+    return canRepeat
+      ? {
+        kind: 'run',
+        phase: 'writing',
+        steps: [RESEARCH_REPORT_RETRY_STEP],
+      }
+      : { kind: 'deliver-notes' }
   }
 
   if (plan?.status === 'failed') {
@@ -243,8 +253,12 @@ async function resolveOutcome(
     return { kind: 'failed', error: buildFailure(decision.reason, stepError) }
   }
 
-  const report = decision.kind === 'deliver-report'
-    ? await evidence.readReport()
+  const reportStep = steps.find((step) => {
+    return step.status === 'done'
+      && [RESEARCH_REPORT_STEP, RESEARCH_REPORT_RETRY_STEP].includes(step.name)
+  })
+  const report = decision.kind === 'deliver-report' && reportStep
+    ? await evidence.readReport(reportStep.name)
     : null
 
   if (report) {

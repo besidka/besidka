@@ -13,8 +13,8 @@ const notes = [{
   sources: [{ id: 'S1', url: 'https://a.example/one', title: 'One' }],
 }]
 
-async function write(answer: ScriptedAnswer) {
-  const { model, requests } = createScriptedResearchModel(() => answer)
+async function write(answer: ScriptedAnswer, affordableTokens = Infinity) {
+  const { limits, model, requests } = createScriptedResearchModel(() => answer)
   const report = await writeResearchReport({
     model,
     tracker: createResearchTracker({
@@ -33,10 +33,11 @@ async function write(answer: ScriptedAnswer) {
     },
     notes,
     preset: 'quick',
+    getAffordableTokens: () => affordableTokens,
     now: Date.now(),
   })
 
-  return { report, prompt: requests[0]!.prompt }
+  return { report, prompt: requests[0]!.prompt, limit: limits[0] }
 }
 
 describe('writeResearchReport', () => {
@@ -58,6 +59,13 @@ describe('writeResearchReport', () => {
     })
 
     expect(report.isTruncated).toBe(true)
+  })
+
+  it('writes no more than the cost cap pays for', async () => {
+    expect((await write('Cheap [1].')).limit).toBe(24_000)
+    expect((await write('Cheap [1].', 5000)).limit).toBe(5000)
+    await expect(write('Cheap [1].', 1999))
+      .rejects.toThrow('The cost limit leaves no room for the report.')
   })
 
   it('refuses a short piece of a report', async () => {

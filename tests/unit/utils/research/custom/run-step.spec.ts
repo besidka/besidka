@@ -305,6 +305,10 @@ describe('a run of custom research', () => {
       kind: 'failed',
       error: { code: 'provider-auth' },
     })
+
+    const [plan] = await readResearchSteps(testDb.db, 'pub-1')
+
+    expect(plan!.usage).toMatchObject({ hasUnknownCost: false })
   })
 
   it('stops a step after the run was canceled', async () => {
@@ -328,6 +332,62 @@ describe('a run of custom research', () => {
     await step('segment-1')
 
     expect(model.requests.length - before).toBeLessThanOrEqual(2)
+  })
+
+  it.each([
+    ['plan', 'You plan web research'],
+    ['segment-1', 'Part: Prices'],
+    ['report', 'You write the final report'],
+  ])('leaves nothing behind when %s ends after a cancel', async (
+    name,
+    marker,
+  ) => {
+    let isLastRequest = false
+    const model = createScriptedResearchModel((request) => {
+      if (isLastRequest && request.prompt.includes(marker)) {
+        testDb.sqlite.exec('UPDATE research_jobs SET status = \'cancelled\'')
+        objects.clear()
+      }
+
+      return isPlanning(request)
+        ? PLAN
+        : isWriting(request) ? REPORT : '- A fact [S1]'
+    })
+    const { objects, step } = await createRun({ model })
+
+    for (const earlier of ['plan', 'segment-1', 'report']) {
+      isLastRequest = earlier === name
+
+      const result = await step(earlier)
+
+      if (isLastRequest) {
+        expect(result).toEqual({ state: 'skipped' })
+
+        break
+      }
+
+      expect(result).toEqual({ state: 'done' })
+    }
+
+    expect([...objects.keys()]).toEqual([])
+  })
+
+  it('does not pay for a second report over the cost cap', async () => {
+    const model = createScriptedResearchModel((request) => {
+      return isWriting(request)
+        ? { text: 'Cut', finishReason: 'length' }
+        : isPlanning(request) ? PLAN : `- ${getPartName(request)} [S1]`
+    })
+    const { runAll } = await createRun({
+      model,
+      job: createResearchJob({ costCapUsd: 0.095 }),
+    })
+
+    expect((await runAll()).at(-1)).toEqual(['report'])
+    expect(outcomes[0]).toMatchObject({
+      kind: 'completed',
+      report: { isNotesOnly: true },
+    })
   })
 
   it('goes straight to the report when the user asks for it', async () => {

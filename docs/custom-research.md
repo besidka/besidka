@@ -66,7 +66,7 @@ asks for `advance` between rounds and for the named steps in a round.
 | `advance` | Gives up lost steps, adds up the usage, decides what comes next, ends the run | `progress` on the job |
 | `plan` | One request: splits the brief into parts | `plan.json` |
 | `segment-<n>` | The model searches and reads in a loop, then writes notes with source ids. Two run at the same time | `notes/segment-<n>.json` |
-| `report`, `report-2` | One request: the report from all notes. The second is the only retry | `report.json` |
+| `report`, `report-2` | One request: the report from all notes. The second is the only retry | `reports/<step>.json` |
 
 - **`advance` decides from the rows alone** (`decideNextResearchRound`), so the
   same question asked twice gets the same answer. It is the only writer of the
@@ -84,10 +84,16 @@ asks for `advance` between rounds and for the named steps in a round.
   the report (`getResearchSegmentCostShareUsd`) and starts no search round that,
   with the notes after it, would go over that share. The cost is the amount that
   the gateway billed, else the catalog price. A cost that nobody reports sets
-  `hasUnknownCost`. One request can still end above its share, because its price
-  is known only after it.
+  `hasUnknownCost`, and so does a request that was cut off, because the provider
+  bills it. One request can still end above its share, because its price is known
+  only after it.
+- **The report stays under the cap.** Its length is limited by the money that is
+  left (`getAffordableOutputTokens`), and the second attempt runs only when the
+  cap covers the price of the first one again (`canRepeatResearchReport`).
+  Otherwise the user gets the notes.
 - **Cancel.** A step reads the job after every model request and stops when the
-  job has ended.
+  job has ended. It checks the job again before it writes its result, and deletes
+  what it wrote when the run ended in between.
 
 ## Evidence and sources
 
@@ -104,6 +110,14 @@ while the run lasts. Afterwards only the report and its links stay.
   address that no search returned is removed, the rest become numbered links,
   and a quote is cut after 25 words. The limits of two quotes for each source
   and a tenth of the report are instructions to the model, not checks.
+- No page can put its own link into a report. `report-markdown.ts` first shows
+  hidden addresses (character references, backslashes) and then turns off every
+  Markdown and HTML form that can hold one, so the only links are the ones that
+  Besidka adds. `report-links.spec.ts` checks this with the app's own parser.
+  Code is left alone only when its limits are certain: a block whose fence starts
+  the line, or a span inside one line.
+- Plain numbers like `[3]` in the notes are footnotes that the model copied from
+  a page. They are removed before the notes get their own numbers.
 
 ## Estimate
 

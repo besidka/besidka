@@ -5,6 +5,9 @@ import type {
   ResearchPlan,
   ResearchReport,
 } from '~~/server/utils/research/custom/types.d'
+import {
+  RESEARCH_PLAN_STEP,
+} from '~~/server/utils/research/custom/step-names'
 
 export const RESEARCH_EVIDENCE_PREFIX = 'research/'
 
@@ -17,10 +20,12 @@ export interface ResearchEvidenceStore {
   readPlan: () => Promise<ResearchPlan | null>
   writeNotes: (step: string, notes: ResearchNotes) => Promise<void>
   readNotes: (step: string) => Promise<ResearchNotes | null>
-  writeReport: (report: ResearchReport) => Promise<void>
-  readReport: () => Promise<ResearchReport | null>
+  writeReport: (step: string, report: ResearchReport) => Promise<void>
+  readReport: (step: string) => Promise<ResearchReport | null>
   writeFailure: (step: string, error: ChatErrorPayload) => Promise<void>
   readFailure: (step: string) => Promise<ChatErrorPayload | null>
+  /** Deletes what one step wrote, for a step that ended after its run. */
+  removeStep: (step: string) => Promise<void>
   clear: () => Promise<void>
 }
 
@@ -64,10 +69,18 @@ export function createResearchEvidenceStore(
     readPlan: () => read<ResearchPlan>('plan'),
     writeNotes: (step, notes) => write(`notes/${step}`, notes),
     readNotes: step => read<ResearchNotes>(`notes/${step}`),
-    writeReport: report => write('report', report),
-    readReport: () => read<ResearchReport>('report'),
+    writeReport: (step, report) => write(`reports/${step}`, report),
+    readReport: step => read<ResearchReport>(`reports/${step}`),
     writeFailure: (step, error) => write(`failures/${step}`, error),
     readFailure: step => read<ChatErrorPayload>(`failures/${step}`),
+    removeStep: async (step) => {
+      await bucket.delete([
+        ...(step === RESEARCH_PLAN_STEP ? ['plan'] : []),
+        `notes/${step}`,
+        `reports/${step}`,
+        `failures/${step}`,
+      ].map(name => `${prefix}${name}.json`))
+    },
     clear: async () => {
       let isDone = false
 

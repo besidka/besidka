@@ -1,7 +1,10 @@
 import type {
   ResearchBudgetCaps,
+  ResearchPricePerMillion,
   ResearchStepUsage,
 } from '#shared/types/research-custom.d'
+
+const TOKENS_PER_MILLION = 1_000_000
 
 /** At this share of a cap, a run stops researching and writes the report. */
 export const RESEARCH_WRITING_THRESHOLD = 0.9
@@ -138,6 +141,60 @@ export function getResearchWritingReason(
   }
 
   return null
+}
+
+/**
+ * The longest answer that the rest of the cost cap pays for, `Infinity`
+ * without a cap or without a known price.
+ */
+export function getAffordableOutputTokens(input: {
+  costCapUsd: number | null
+  usage: ResearchStepUsage
+  pricePerMillion: ResearchPricePerMillion | null
+  inputTokens: number
+}): number {
+  const { costCapUsd, pricePerMillion } = input
+
+  if (costCapUsd === null || !pricePerMillion || pricePerMillion.output <= 0) {
+    return Number.POSITIVE_INFINITY
+  }
+
+  const leftUsd = costCapUsd
+    - getKnownResearchCostUsd(input.usage)
+    - input.inputTokens * pricePerMillion.input / TOKENS_PER_MILLION
+
+  return Math.max(
+    Math.floor(leftUsd * TOKENS_PER_MILLION / pricePerMillion.output),
+    0,
+  )
+}
+
+/**
+ * Whether the cap pays for a second report. The first one shows its price
+ * better than any estimate, unless it broke off before the provider said.
+ */
+export function canRepeatResearchReport(input: {
+  costCapUsd: number | null
+  usage: ResearchStepUsage
+  firstReport: ResearchStepUsage | null
+  writingReserveUsd: number
+}): boolean {
+  const { costCapUsd, firstReport, writingReserveUsd } = input
+
+  if (costCapUsd === null) {
+    return true
+  }
+
+  const firstUsd = firstReport ? getKnownResearchCostUsd(firstReport) : 0
+  const isFirstUnknown = !firstReport || firstReport.hasUnknownCost
+  const hiddenUsd = isFirstUnknown
+    ? Math.max(writingReserveUsd - firstUsd, 0)
+    : 0
+
+  return getKnownResearchCostUsd(input.usage)
+    + hiddenUsd
+    + Math.max(writingReserveUsd, firstUsd)
+    <= costCapUsd
 }
 
 export function isResearchPastHardLimit(

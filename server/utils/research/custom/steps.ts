@@ -55,6 +55,13 @@ async function readRunSignal(
   }
 }
 
+export async function isResearchJobActive(
+  db: DbClient,
+  jobId: string,
+): Promise<boolean> {
+  return (await readRunSignal(db, jobId)).isActive
+}
+
 /**
  * Saves what a step used so far and reads whether the run goes on. A step
  * that was given up as lost no longer matches, so it stops too.

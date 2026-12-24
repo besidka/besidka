@@ -19,6 +19,9 @@ import {
 
 const REPORT_OUTPUT_TOKENS = 24_000
 
+/** Less than this is no report, so the notes are delivered instead. */
+const MIN_REPORT_OUTPUT_TOKENS = 2000
+
 /** A cut report shorter than this is worth less than a second attempt. */
 const MIN_PARTIAL_CHARACTERS = 2000
 
@@ -41,22 +44,39 @@ export async function writeResearchReport(input: {
   plan: ResearchPlan
   notes: readonly ResearchNotes[]
   preset: ResearchPreset
+  /** What the cost cap pays for with a prompt of this length. */
+  getAffordableTokens: (prompt: string) => number
   now: number
 }): Promise<ResearchReport> {
   const { brief, model, notes, plan, tracker } = input
   const merged = mergeResearchNotes(notes)
+  const instructions = buildReportInstructions(input.preset, input.now)
+  const prompt = buildReportPrompt({
+    brief,
+    title: plan.title,
+    merged,
+    missingParts: getMissingParts(plan, notes),
+  })
+  const affordableTokens = input.getAffordableTokens(
+    `${instructions}\n${prompt}`,
+  )
+
+  if (affordableTokens < MIN_REPORT_OUTPUT_TOKENS) {
+    throw createError({
+      message: 'The cost limit leaves no room for the report.',
+      status: 402,
+      why: 'The research has used up the limit that you set.',
+      fix: 'Set a higher limit, then start again.',
+    })
+  }
+
   const written = await generateResearchText({
     model,
     tracker,
     signal: input.signal,
-    instructions: buildReportInstructions(input.preset, input.now),
-    prompt: buildReportPrompt({
-      brief,
-      title: plan.title,
-      merged,
-      missingParts: getMissingParts(plan, notes),
-    }),
-    maxOutputTokens: REPORT_OUTPUT_TOKENS,
+    instructions,
+    prompt,
+    maxOutputTokens: Math.min(REPORT_OUTPUT_TOKENS, affordableTokens),
   })
   const isComplete = !written.error && written.finishReason === 'stop'
 
