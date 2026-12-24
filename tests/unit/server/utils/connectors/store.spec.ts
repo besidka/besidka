@@ -28,6 +28,7 @@ const {
   listConnectorChatSettings,
   listConnectorToolSettings,
   listConnectors,
+  listToolSettingsByConnector,
   readConnectorCredentials,
   readConnectorToolBaseline,
   readConnectorUrl,
@@ -679,6 +680,66 @@ describe('connectors store', () => {
         approval: 'always',
         approvedDefinitionHash: 'hash-2',
       }))
+    })
+
+    it('reads the tool settings of many connectors like the one-connector '
+      + 'read, without the marker and the rows of other users', async () => {
+      const setting = {
+        definitionHash: 'a'.repeat(64),
+        serverReadOnly: false,
+        enabled: true,
+        approval: 'ask' as const,
+      }
+      const first = await addConnector(userId, 'first')
+      const second = await addConnector(userId, 'second')
+      const markerOnly = await addConnector(userId, 'marker')
+      const foreign = await addConnector(otherUserId, 'foreign')
+
+      await upsertConnectorToolSettings(testDb.db, userId, first.id, [
+        CONNECTOR_BASELINE_MARKER_SETTING,
+        { ...setting, toolName: 'update_issue' },
+        { ...setting, toolName: 'create_issue' },
+      ])
+      await upsertConnectorToolSettings(testDb.db, userId, second.id, [
+        { ...setting, toolName: 'search' },
+      ])
+      await upsertConnectorToolSettings(testDb.db, userId, markerOnly.id, [
+        CONNECTOR_BASELINE_MARKER_SETTING,
+      ])
+      await upsertConnectorToolSettings(testDb.db, otherUserId, foreign.id, [
+        { ...setting, toolName: 'secret' },
+      ])
+
+      const byConnector = await listToolSettingsByConnector(
+        testDb.db,
+        userId,
+        [first.id, second.id, markerOnly.id, foreign.id],
+      )
+
+      expect([...byConnector.keys()].toSorted())
+        .toEqual([first.id, second.id].toSorted())
+      expect(byConnector.get(first.id)).toEqual(
+        await listConnectorToolSettings(testDb.db, userId, first.id),
+      )
+      expect(byConnector.get(first.id)?.map(row => row.toolName))
+        .toEqual(['create_issue', 'update_issue'])
+      expect(byConnector.get(second.id)?.map(row => row.toolName))
+        .toEqual(['search'])
+    })
+
+    it('splits the read of tool settings at 90 connectors', async () => {
+      const select = vi.spyOn(testDb.db, 'select')
+      const connectorIds = Array.from({ length: 91 }, () => 'unknown')
+
+      try {
+        await listToolSettingsByConnector(testDb.db, userId, [])
+        expect(select).not.toHaveBeenCalled()
+
+        await listToolSettingsByConnector(testDb.db, userId, connectorIds)
+        expect(select).toHaveBeenCalledTimes(2)
+      } finally {
+        select.mockRestore()
+      }
     })
 
     it('upserts per-chat settings by chat and connector', async () => {

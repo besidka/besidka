@@ -964,6 +964,55 @@ export async function listConnectorToolSettings(
   })
 }
 
+const CONNECTOR_IDS_PER_QUERY = 90
+
+/**
+ * The reviewed tool settings of several connectors of one user, by connector
+ * id, in one query per 90 connectors instead of one per connector. A
+ * connector without rows has no entry. Same rows and order as
+ * `listConnectorToolSettings`.
+ */
+export async function listToolSettingsByConnector(
+  db: DbClient,
+  userId: number,
+  connectorIds: readonly string[],
+) {
+  const byConnector = new Map<
+    string,
+    (typeof schema.connectorToolSettings.$inferSelect)[]
+  >()
+
+  for (
+    let start = 0;
+    start < connectorIds.length;
+    start += CONNECTOR_IDS_PER_QUERY
+  ) {
+    const rows = await db.select()
+      .from(schema.connectorToolSettings)
+      .where(and(
+        eq(schema.connectorToolSettings.userId, userId),
+        inArray(
+          schema.connectorToolSettings.connectorId,
+          connectorIds.slice(start, start + CONNECTOR_IDS_PER_QUERY),
+        ),
+      ))
+      .orderBy(asc(schema.connectorToolSettings.toolName))
+
+    for (const row of rows) {
+      if (row.toolName === CONNECTOR_BASELINE_MARKER_TOOL_NAME) {
+        continue
+      }
+
+      const settings = byConnector.get(row.connectorId) ?? []
+
+      settings.push(row)
+      byConnector.set(row.connectorId, settings)
+    }
+  }
+
+  return byConnector
+}
+
 export interface ConnectorToolReduction {
   toolName: string
   disable: boolean
