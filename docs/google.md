@@ -580,7 +580,7 @@ Assistant text that summarizes a Google result is not redacted either.
 | KV key | Holds | TTL | Deleted by |
 |---|---|---|---|
 | `google-drive-create:<digest>`, `<digest>` = base64url SHA-256 of `drive-create`, the user id and the approval id (or the execution id of an Always allow run) | The Drive file id that `files.generateIds` returned for one approved create of a folder or a plain text file (sections 19.4 and 19.12; a Doc or a Sheet takes no id and writes no such key), so a second run of the same approval sends the same id | 24 hours | Expiry only |
-| `tool-approval:result:<id>`, `<id>` = base64url SHA-256 of message public id and tool call id | One Google result body or error text of a paused turn, with user, chat and message ids checked on read | 24 hours | A finished continuation (`deleteResumedTurn`), a new user message, chat deletion and account purge, through the `resultIds` list of the per-chat index `tool-approval:chat:<chatPublicId>` |
+| `tool-approval:result:<id>`, `<id>` = base64url SHA-256 of message public id and tool call id | One Google result body or error text of a paused turn (also one Brave or Exa output of a paused or multi-round reply, `transient-results.ts`), with user, chat and message ids checked on read | 24 hours | A finished continuation (`deleteResumedTurn`), a new user message, chat deletion and account purge, through the `resultIds` list of the per-chat index `tool-approval:chat:<chatPublicId>` |
 
 The stash is written by `recordToolApprovalPause` with the pause records,
 and every id of one pause (pending, turn and result ids) goes into the

@@ -159,6 +159,9 @@ launch waits for one of the two.
    UPDATE); (b) keep as is and ask Brave and Exa for written permission.
    Recommendation: (a) now, and (b) in parallel, because titles and URLs
    still stay.
+   **Status (2026-12-24, BES-317):** new messages keep titles, links and dates
+   only ("Page text is not stored" in `docs/web-search-cost-accounting.md`).
+   The pruning of older production rows waits for the owner's approval.
 2. **Ask Brave and Exa in writing (app-wide; launch gate for research).**
    Brave §4(a) lets the customer share its key only with "affiliates,
    contractors and agents" and §3(b)(ix) bars combining the API with software
