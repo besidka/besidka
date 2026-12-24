@@ -36,12 +36,23 @@ calls the bound function, which copies the field into the model:
   itself. A browser can restore an old code on reload, and each wrong code
   counts toward the account lock. The person presses "Verify".
 
+## An early press on the submit button
+
+`@submit.prevent` does not exist before hydration, so an early press or Enter
+made the browser submit the form by itself: the page reloaded and lost its
+query, on the new password page with the reset token in it (BES-696).
+`UiForm` therefore has a plain `onsubmit="return false"` in the HTML from the
+server. An early press does nothing, and the person presses again when the page
+is ready. It is not repeated for them, because the human verification has not
+loaded at that point and the request would be refused.
+
+Never give a field of these forms a `name`: a form that the browser submits by
+itself puts named fields into the address, and so into the history and logs.
+
 ## Limits
 
 - Chrome hides a password it filled by itself from scripts until the first
   click or key press. The directive cannot see such a value.
-- A press on the submit button before hydration still makes the browser submit
-  the form by itself, which reloads the page.
 
 ## Tests
 
