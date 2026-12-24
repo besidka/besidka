@@ -36,6 +36,7 @@ import type { InlineRunFile } from '~~/server/utils/code-execution/inline-files'
 import {
   codeReadsInlineInputImage,
   createInlineFileNamer,
+  getInlineFileExtension,
   readInlineFileChunk,
   resolveInlineRunFiles,
 } from '~~/server/utils/code-execution/inline-files'
@@ -262,6 +263,20 @@ export function createCodeExecutionStream(
     const readsUserImage = codeReadsInlineInputImage(code)
 
     inlineRun.files = []
+
+    const unknownMediaTypes = files
+      .map(file => file.mediaType.slice(0, 100))
+      .filter(mediaType => !getInlineFileExtension(mediaType))
+
+    if (unknownMediaTypes.length > 0) {
+      input.logger.set({
+        attributes: {
+          codeExecutionInline: {
+            unknownMediaTypes: [...new Set(unknownMediaTypes)],
+          },
+        },
+      })
+    }
 
     for (const ref of resolveInlineRunFiles({
       files,

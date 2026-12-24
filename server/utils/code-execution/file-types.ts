@@ -120,6 +120,12 @@ export function getFileExtension(fileName: string): string {
   return dotIndex > 0 ? fileName.slice(dotIndex + 1).toLowerCase() : ''
 }
 
+export function getAllowedFileExtensions(): string[] {
+  return [...new Set(Object.values(ALLOWED_TYPES).map((type) => {
+    return type.extension
+  }))]
+}
+
 /** The extension of an allowed media type, or an empty string. */
 export function getFileTypeExtension(mediaType: string): string {
   return Object.values(ALLOWED_TYPES).find((type) => {

@@ -82,6 +82,62 @@ describe('resolveInlineRunFiles', () => {
       .toEqual([['chart.png', 'ONE'], ['chart-2.png', 'TWO']])
   })
 
+  it.each([
+    ['a pandas chart after a saved and closed figure',
+      'plt.figure()\nplt.plot([1])\nplt.savefig("line.png")\nplt.close()\n'
+      + 'df.plot(kind="bar")\nplt.show()'],
+    ['a seaborn chart after a saved and closed figure',
+      'fig, ax = plt.subplots()\nfig.savefig("line.png"); plt.close()\n'
+      + 'sns.pairplot(df)\nplt.show()'],
+    ['a figure drawn on again after it was saved',
+      'plt.figure()\nplt.savefig("line.png")\nplt.plot([2])\nplt.show()'],
+    ['a chart left open before the saved figure was closed',
+      'df.plot()\nplt.figure()\nplt.savefig("line.png")\nplt.close()'],
+    ['a chart shown when the save is in a condition',
+      'plt.figure()\nif ok:\n  plt.savefig("line.png")\nplt.show()'],
+  ])('keeps %s', (_case, code) => {
+    expect(resolve(code, [png('SHOWN'), png('SAVED')])
+      .map(([, base64]) => base64)).toEqual(['SAVED', 'SHOWN'])
+  })
+
+  it('keeps a second figure when the first one was saved twice', () => {
+    expect(resolve(
+      'fig = plt.figure()\nfig.savefig("a.png")\nfig.savefig("a2.png")\n'
+      + 'plt.close()\nfor x in y:\n  plt.figure()\nplt.show()',
+      [png('FOUR'), png('THREE'), png('A2'), png('A')],
+    )).toEqual([
+      ['a.png', 'A'],
+      ['a2.png', 'A2'],
+      ['chart.png', 'THREE'],
+      ['chart-2.png', 'FOUR'],
+    ])
+  })
+
+  it('takes the names in the order the files are written', () => {
+    expect(resolve(
+      'one = "one.png"\ntwo = "two.png"\nplt.savefig(two)\nplt.close()\n'
+      + 'plt.savefig(one)\nplt.close()\n'
+      + 'for f in ["one.png", "two.png"]:\n  print(os.path.exists(f))',
+      [png('ONE'), png('TWO')],
+    )).toEqual([['two.png', 'TWO'], ['one.png', 'ONE']])
+  })
+
+  it.each([
+    ['functions called in another order',
+      'def pie():\n  plt.savefig("pie.png")\n  plt.close()\n'
+      + 'def line():\n  plt.savefig("line.png")\n  plt.close()\n'
+      + 'line()\npie()'],
+    ['a file written outside the working folder',
+      'plt.savefig("/tmp/a.png")\nplt.savefig("b.png")\nplt.show()'],
+    ['a file written twice',
+      'a.savefig("a.png")\nb.savefig("b.png")\na.savefig("a.png")'],
+    ['names from a list',
+      'for f, n in zip(figs, ["b.png", "a.png"]):\n  f.savefig(n)'],
+  ])('uses neutral names for %s', (_case, code) => {
+    expect(resolve(code, [png('TWO'), png('ONE')]))
+      .toEqual([['chart.png', 'ONE'], ['chart-2.png', 'TWO']])
+  })
+
   it('uses neutral names when the code does not explain every file', () => {
     expect(resolve(
       'for n in x:\n  plt.savefig(f"{n}.png")\nplt.savefig("all.png")',
@@ -101,6 +157,18 @@ describe('resolveInlineRunFiles', () => {
   it('leaves an unknown type without an extension, so it is refused later', () => {
     expect(resolve('', [{ mediaType: 'application/zip', base64: 'Z' }]))
       .toEqual([['file', 'Z']])
+    expect(resolve('open("t", "w")', [{ mediaType: 'x/y', base64: 'Z' }]))
+      .toEqual([['file', 'Z']])
+  })
+
+  it('saves a TSV file under any type Gemini gives it', () => {
+    const code = 'open("t.tsv", "w").write("a\\tb")\n'
+      + 'open("t.csv", "w").write("a,b")'
+
+    for (const mediaType of ['text/tsv', 'application/octet-stream', '']) {
+      expect(resolve(code, [csv('C'), { mediaType, base64: 'T' }]))
+        .toEqual([['t.tsv', 'T'], ['t.csv', 'C']])
+    }
   })
 })
 

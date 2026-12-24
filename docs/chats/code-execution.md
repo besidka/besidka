@@ -428,13 +428,22 @@ never comes back, so the instruction tells the model to use plain file names.
 message and hands them to `persistContainerFiles` like any other output file.
 
 - **Names** come from the code of the run: the names it writes are matched
-  with the files of the same type from the end of the list. When they do not
-  explain every file (an f-string name, for example), the files are called
-  `chart.png`, `chart-2.png`, `file.csv` and so on. A wrong name is worse than
-  a neutral one.
+  with the files of the same type from the end of the list. With several files
+  of one type this needs a certain order: each name is written once, at the
+  top level of the code, into the working folder. Otherwise (functions, loops,
+  conditions, an f-string name) the files are called `chart.png`,
+  `chart-2.png`, `file.csv` and so on. A wrong name is worse than a neutral
+  one.
+- **Types**: a media type we do not know (Gemini has its own for TSV) takes the
+  extension of the only name in the code that no other file explains. The byte
+  check still decides. Unknown types are logged in
+  `attributes.codeExecutionInline.unknownMediaTypes`.
 - **Shown once**: a figure that is both saved and left open comes back twice.
-  The exact copy is always dropped. The open figure at another resolution is
-  dropped only when the code saves every figure it creates.
+  The exact copy is always dropped. The copy at another resolution is dropped
+  only when the run has one saved figure and one more image, and the code shows
+  the figure, or ends, right after it saves it. Counting `figure(` calls is not
+  enough: pandas and seaborn make figures too, and a lost chart is worse than
+  one shown twice.
 - Nothing is requested or deleted at Google for these files.
 
 ## What Besidka deletes at the provider
