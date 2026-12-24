@@ -227,8 +227,8 @@
                 mode="accent"
                 circle
                 :disabled="mainButtonMode === 'send'
-                  && (!hasMessage || isClarifying || researchJobActive
-                    || isDriveBusy)"
+                  && (!hasMessage || isSending || isClarifying
+                    || researchJobActive || isDriveBusy)"
                 :title="mainButtonTitle"
                 :icon-name="mainButtonIcon"
                 icon-only
@@ -380,6 +380,11 @@ const props = defineProps<{
   displayRegenerate?: boolean
   displayStop?: boolean
   isClarifying?: boolean
+  /**
+   * The page still creates the chat for the message before this one, and
+   * drops a second submit.
+   */
+  isSending?: boolean
   researchJobActive?: boolean
   status?: ChatStatus
   projectContext?: {
@@ -540,6 +545,9 @@ async function onRegenerate() {
   props.regenerate()
 }
 
+const SENDING_REASON
+  = 'Your last message is still being sent. Please wait a moment.'
+
 const sendButtonTitle = computed<string>(() => {
   if (isSelectedModelUnavailable.value) {
     return unavailableModelWarning.value
@@ -555,6 +563,10 @@ const sendButtonTitle = computed<string>(() => {
 
   if (props.researchJobActive) {
     return 'Research in progress — please wait'
+  }
+
+  if (props.isSending && hasMessage.value) {
+    return SENDING_REASON
   }
 
   if (props.isClarifying) {
@@ -673,12 +685,11 @@ nuxtApp.hook('chat:attach-file', async (file) => {
 
   const measuredHeight = chatInputRef.value?.offsetHeight
 
-  // chat-input:height's own watcher (below) suppresses re-emitting while
-  // the textarea has text, to avoid spamming the spacer on every keystroke
-  // — but that means it never reports a resize caused by attaching a file
-  // while a draft is already typed. Measure and report directly here
-  // instead of waiting on that watcher or a ResizeObserver, both of which
-  // can be delayed or throttled (e.g. a backgrounded tab).
+  // chat-input:height's own watcher (below) reports a height with a typed
+  // draft as `isDraftTyped`, so the spacer does not change on every new line.
+  // A file attached to a typed draft must change it, so measure and report
+  // directly here. The watcher and its ResizeObserver can also be delayed or
+  // throttled (e.g. a backgrounded tab).
   if (measuredHeight) {
     nuxtApp.callHook('chat-input:height', measuredHeight)
   }
@@ -1365,7 +1376,9 @@ const connectorSuggestion = computed(() => {
 
   return findMentionedConnector({
     text: message.value.trim() || lastSentConnectorText.value,
-    candidates: composerConnectors.items.value,
+    candidates: composerConnectors.items.value.filter((item) => {
+      return !item.needsConsent
+    }),
     selectedIds: composerConnectors.availableIds.value,
     dismissedIds: dismissedConnectorIds.value,
   })
@@ -2221,6 +2234,16 @@ async function sendComposerMessage() {
     return useWarningMessage('Please enter a message before sending.')
   }
 
+  if (props.isSending) {
+    return useWarningMessage(SENDING_REASON)
+  }
+
+  if (props.isClarifying) {
+    return useWarningMessage(
+      'Please wait for the research questions to finish loading.',
+    )
+  }
+
   if (builtinCommand.command.value !== null) {
     return sendBuiltinCommand()
   }
@@ -2252,12 +2275,6 @@ async function sendComposerMessage() {
     }
 
     return
-  }
-
-  if (props.isClarifying) {
-    return useWarningMessage(
-      'Please wait for the research questions to finish loading.',
-    )
   }
 
   if (props.researchJobActive) {
@@ -2526,7 +2543,11 @@ watch(chatInputHeight, (newHeight) => {
 
       nuxtApp.callHook('chat-input:height', newHeight)
       nuxtApp.callHook('chat:scroll-to-bottom')
+
+      return
     }
+
+    nuxtApp.callHook('chat-input:height', newHeight, { isDraftTyped: true })
 
     return
   }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import anthropicChart from '../../fixtures/code-execution/anthropic-chart.json'
 import openaiCsv from '../../fixtures/code-execution/openai-csv.json'
+import googleInlineFiles from '../../fixtures/code-execution/google-inline-files.json'
 import googleStdout from '../../fixtures/code-execution/google-stdout.json'
 import {
   keyProviderIdForGateway,
@@ -764,6 +765,40 @@ describe('chat send pipeline: provider code execution', () => {
       ]),
     )
     expect(mocks.persistContainerFiles).not.toHaveBeenCalled()
+    expect(mocks.deleteCalls).toEqual([])
+  })
+
+  it('saves the files Gemini returns inline and stores no image notice (BES-585)', async () => {
+    stubProvider('google', ['code_execution'], 'gemini-3.8-flash')
+    mocks.uiChunks = withMessageId(googleInlineFiles)
+    mocks.persistContainerFiles.mockResolvedValueOnce({
+      saved: [{
+        fileId: 'file-row-1',
+        url: '/files/dice.png?generated=1',
+        filename: 'dice.png',
+        mediaType: 'image/png',
+        bytes: 10,
+      }],
+      skipped: [],
+      provenanceMissing: 0,
+    })
+
+    const { insertValues } = await runHandler(baseBody({
+      model: 'gemini-3.8-flash',
+    }))
+    const parts = getAssistantInsert(insertValues)?.parts
+    const serialized = JSON.stringify(parts)
+
+    expect(parts).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: 'file',
+        filename: 'dice.png',
+        url: '/files/dice.png?generated=1',
+      }),
+    ]))
+    expect(serialized).not.toContain('could not be saved')
+    expect(serialized).not.toContain('base64')
+    expect(mocks.persistContainerFiles).toHaveBeenCalledTimes(1)
     expect(mocks.deleteCalls).toEqual([])
   })
 

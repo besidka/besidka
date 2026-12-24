@@ -51,6 +51,8 @@ vi.mock('~~/server/utils/logging/request-logger', () => ({
 }))
 
 const ROUTE = '~~/server/api/v1/connectors/registry/icon.get'
+// The icon limit counts per calendar minute, so the clock must not pass one.
+const MID_MINUTE = Date.UTC(2026, 10, 22, 12, 0, 30)
 const ENTRY_ID = 'app.linear/linear@1.0.2'
 
 async function failureOf(promise: Promise<unknown>) {
@@ -141,6 +143,7 @@ describe('GET /api/v1/connectors/registry/icon', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     testDb.close()
     vi.unstubAllGlobals()
   })
@@ -332,6 +335,9 @@ describe('GET /api/v1/connectors/registry/icon', () => {
     })
 
   it('shares the loose icon rate limit per user', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(MID_MINUTE)
+
     for (let count = 0; count < CONNECTOR_ICON_ROUTES_PER_MINUTE; count++) {
       await request({ id: 'nope@1.0.0' })
     }

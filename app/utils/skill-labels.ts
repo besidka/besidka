@@ -1,5 +1,6 @@
-import type { SkillLicenseClass } from '#shared/utils/skills-policy'
+import type { SkillLicenseClass, SkillSourceKind } from '#shared/utils/skills-policy'
 import type { SkillVersionSummary } from '#shared/types/skills.d'
+import { BESIDKA_CHAT_CLIENT_ID } from '#shared/utils/besidka-chat-client'
 import { formatGithubSourceVersion } from '#shared/utils/skills/release'
 
 const LICENSE_LABELS: Record<SkillLicenseClass, string> = {
@@ -10,8 +11,18 @@ const LICENSE_LABELS: Record<SkillLicenseClass, string> = {
   authored: 'Written by you',
 }
 
-export function getSkillLicenseLabel(licenseClass: SkillLicenseClass): string {
-  return LICENSE_LABELS[licenseClass]
+/**
+ * A version the assistant or a connected app wrote is never classed as the
+ * user's own work, so an edit of the user's own skill reads "none" there. "No
+ * license stated" would sound like someone else's unlicensed skill.
+ */
+export function getSkillLicenseLabel(
+  licenseClass: SkillLicenseClass,
+  sourceKind: SkillSourceKind | null = null,
+): string {
+  return licenseClass === 'none' && sourceKind === 'mcp'
+    ? 'No license file'
+    : LICENSE_LABELS[licenseClass]
 }
 
 function shortSha(
@@ -29,12 +40,18 @@ function shortSha(
 
 /**
  * How a version came to be, in the words of the Versions list: "Edited in
- * Besidka", "Imported @abc1234", "From a connected app, pending".
+ * Besidka", "Imported @abc1234", "From a connected app, pending". A chat writes
+ * through the same tools as a connected app, under its own client id.
  */
 export function describeSkillVersionOrigin(
   version: Pick<
     SkillVersionSummary,
-    'origin' | 'sourceKind' | 'sourceRef' | 'sourceVersion' | 'isPending'
+    | 'origin'
+    | 'sourceKind'
+    | 'sourceRef'
+    | 'sourceVersion'
+    | 'createdByClientId'
+    | 'isPending'
   >,
 ): string {
   const suffix = version.isPending ? ', pending' : ''
@@ -49,7 +66,9 @@ export function describeSkillVersionOrigin(
     case 'template':
       return `Created from a template${suffix}`
     case 'mcp':
-      return `From a connected app${suffix}`
+      return version.createdByClientId === BESIDKA_CHAT_CLIENT_ID
+        ? `Written by the assistant in a chat${suffix}`
+        : `From a connected app${suffix}`
     case 'rename':
       return `Renamed${suffix}`
     case 'restore':

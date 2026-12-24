@@ -1,4 +1,5 @@
 import type { KVNamespace } from '@cloudflare/workers-types'
+import { hashAuthStorageKey } from '~~/server/utils/auth-secondary-storage'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { resolveServerLogger } from '~~/server/utils/files/logger'
 
@@ -29,6 +30,7 @@ type KvRateLimitOperation = 'read' | 'write'
 
 interface AuthRateLimitStorageOptions {
   denyOnKvError?: boolean
+  hashKeys?: boolean
 }
 
 export const KV_ERROR_RETRY_AFTER_SECONDS = 1
@@ -182,6 +184,10 @@ export function resetMemoryRateLimits(): void {
  * instead of a 500. KV answers 429 when one key gets more than one write per
  * second, which is exactly what a brute-force burst produces, so an
  * uncounted hit must never be allowed through.
+ *
+ * Better Auth builds its keys from the client IP and the request path, and
+ * a path can hold a token. Workers traces record KV keys, so the sign-in
+ * limits set `hashKeys`.
  */
 export function createAuthRateLimitStorage(
   kv: KVNamespace,
@@ -190,12 +196,14 @@ export function createAuthRateLimitStorage(
 ): AuthRateLimitStorage {
   const ttl = Math.max(60, authRateLimitMaxWindow)
 
-  function storageKey(key: string): string {
-    return `${keyPrefix}:${key}`
+  async function storageKey(key: string): Promise<string> {
+    return options.hashKeys
+      ? await hashAuthStorageKey(keyPrefix, key)
+      : `${keyPrefix}:${key}`
   }
 
   async function get(key: string): Promise<AuthRateLimitValue | null> {
-    const raw = await kv.get(storageKey(key))
+    const raw = await kv.get(await storageKey(key))
 
     if (!raw) {
       return null
@@ -213,7 +221,7 @@ export function createAuthRateLimitStorage(
     value: AuthRateLimitValue,
     windowInSeconds: number = 0,
   ): Promise<void> {
-    await kv.put(storageKey(key), JSON.stringify(value), {
+    await kv.put(await storageKey(key), JSON.stringify(value), {
       expirationTtl: Math.max(ttl, windowInSeconds),
     })
   }

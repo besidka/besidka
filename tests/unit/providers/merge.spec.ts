@@ -64,6 +64,15 @@ const chatModel: CuratedModel = {
 }
 
 describe('mergeModelMetadata', () => {
+  it('takes the input limit only when the provider has its own', () => {
+    expect(mergeModelMetadata(chatModel, snapshotEntry))
+      .not.toHaveProperty('maxInputTokens')
+    expect(mergeModelMetadata(chatModel, {
+      ...snapshotEntry,
+      limit: { context: 400_000, input: 272_000, output: 128_000 },
+    }).maxInputTokens).toBe(272_000)
+  })
+
   it('takes objective metadata from the snapshot', () => {
     const model = mergeModelMetadata(chatModel, snapshotEntry)
 

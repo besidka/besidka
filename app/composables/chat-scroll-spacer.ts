@@ -7,6 +7,27 @@ type MessageData = {
   offsetTop: number
 }
 
+/**
+ * How the last turn was placed. It is kept until the reader moves the view
+ * or something else takes over the scroll, so a later change of height can
+ * be placed the same way again.
+ */
+type TurnPlacement = {
+  kind: 'pushed' | 'finished' | 'bottom'
+  scrollTop: number
+}
+
+/**
+ * Where the app is taking the view, and how far the view was from there at
+ * the last look, with the size of the page at that moment.
+ */
+type PlacedView = {
+  target: number
+  distance: number
+  scrollHeight: number
+  clientHeight: number
+}
+
 export interface ChatScrollSpacerOptions {
   scrollContainerRef: Ref<HTMLElement | null>
   messagesDomRefs: Readonly<ShallowRef<HTMLDivElement[] | null>>
@@ -29,6 +50,11 @@ const SCROLL_KEYS: ReadonlySet<string> = new Set([
   'ArrowUp',
   'ArrowDown',
   ' ',
+])
+const READER_KEYS: ReadonlySet<string> = new Set([
+  ...SCROLL_KEYS,
+  'Enter',
+  'Tab',
 ])
 
 // Could be 100 for small chats
@@ -82,6 +108,9 @@ export function useChatScrollSpacer(
   let finalContinuationScrollTarget: number | null = null
   let hasUserTakenOverContinuationScroll: boolean = false
   let continuationPinnedAt: number = 0
+  let turnPlacement: TurnPlacement | null = null
+  let turnPlacedAt: number = 0
+  let placedView: PlacedView | null = null
   const route = useRoute('chats-slug')
   const messagesContentElement = computed<HTMLElement | null>(() => {
     return messagesEndRef.value?.parentElement ?? null
@@ -203,6 +232,35 @@ export function useChatScrollSpacer(
     })
   }
 
+  function rememberTurnPlacement(
+    kind: TurnPlacement['kind'],
+    scrollTop: number,
+  ) {
+    turnPlacement = { kind, scrollTop }
+    turnPlacedAt = performance.now()
+    trackPlacedView(scrollTop)
+  }
+
+  function releaseTurnPlacement() {
+    turnPlacement = null
+    placedView = null
+  }
+
+  function trackPlacedView(target: number) {
+    const container = scrollContainerRef.value
+
+    if (!container) {
+      return
+    }
+
+    placedView = {
+      target,
+      distance: Math.abs(container.scrollTop - target),
+      scrollHeight: container.scrollHeight,
+      clientHeight: container.clientHeight,
+    }
+  }
+
   async function adjustSpacerAfterResponse() {
     const pinnedScrollTarget = hasUserTakenOverContinuationScroll
       ? null
@@ -211,6 +269,13 @@ export function useChatScrollSpacer(
     continuationScrollTarget = null
     finalContinuationScrollTarget = null
 
+    await placeFinishedReply(pinnedScrollTarget)
+  }
+
+  async function placeFinishedReply(
+    pinnedScrollTarget: number | null,
+    revealBehavior: ScrollBehavior = 'smooth',
+  ) {
     if (chatSdk.messages.length <= 1) {
       return
     }
@@ -284,6 +349,22 @@ export function useChatScrollSpacer(
          */
         resultSpacer = inputHeight.value + extraSpacerForTallUserMessage
         extraSpaceForScroll = INITIAL_SPACER_PADDING
+      } else {
+        /**
+         * @description Excluding case
+         * When the user message alone is taller than the scrollable space,
+         * the default formula has no room for its hidden part and turns
+         * negative. The spacer needs the room to reach the last 3 lines,
+         * and never less than the input height.
+         */
+        resultSpacer = Math.max(
+          getSpacerHeightToReachScrollTarget(
+            userMessage.offsetTop + extraSpacerForTallUserMessage,
+            container,
+            messagesEnd.offsetTop,
+          ),
+          inputHeight.value,
+        )
       }
     } else {
       resultSpacer += extraSpacerForTallUserMessage
@@ -308,13 +389,13 @@ export function useChatScrollSpacer(
       + extraSpacerForTallUserMessage
       - extraSpaceForScroll
 
-    container.scrollTo({
-      top: pinnedScrollTarget ?? plainScrollTarget,
-      behavior: 'instant',
-    })
+    const scrollTarget = pinnedScrollTarget ?? plainScrollTarget
 
+    container.scrollTo({ top: scrollTarget, behavior: 'instant' })
+
+    rememberTurnPlacement('finished', scrollTarget)
     rebroadcastSpacerChange(resultSpacer)
-    revealApprovalBubble()
+    revealApprovalBubble(revealBehavior)
   }
 
   /**
@@ -326,7 +407,7 @@ export function useChatScrollSpacer(
    * `scrollTo` keeps a second call during the smooth scroll from adding
    * its distance again, as a relative `scrollBy` would in Chromium.
    */
-  function revealApprovalBubble() {
+  function revealApprovalBubble(behavior: ScrollBehavior = 'smooth') {
     const container = scrollContainerRef.value
     const bubble = container?.querySelector<HTMLElement>(
       '.js-tool-approval-bubble',
@@ -350,10 +431,10 @@ export function useChatScrollSpacer(
       return
     }
 
-    container.scrollTo({
-      top: container.scrollTop + Math.min(overflow, roomAbove),
-      behavior: 'smooth',
-    })
+    const scrollTarget = container.scrollTop + Math.min(overflow, roomAbove)
+
+    container.scrollTo({ top: scrollTarget, behavior })
+    trackPlacedView(scrollTarget)
   }
 
   function getLastUserMessageElement(): HTMLDivElement | null {
@@ -372,6 +453,8 @@ export function useChatScrollSpacer(
    * layout of a plain send.
    */
   async function pinUserMessageForContinuation() {
+    releaseTurnPlacement()
+
     const container = scrollContainerRef.value
     const messagesEnd = messagesEndRef.value
     const userElement = getLastUserMessageElement()
@@ -531,6 +614,167 @@ export function useChatScrollSpacer(
     rebroadcastSpacerChange(neededSpacer)
   }
 
+  function readMessageData(
+    element: HTMLElement | null | undefined,
+  ): MessageData | null {
+    if (!element?.dataset.messageId) {
+      return null
+    }
+
+    return {
+      id: element.dataset.messageId,
+      height: element.offsetHeight,
+      offsetTop: element.offsetTop,
+    }
+  }
+
+  function hasMessageMoved(
+    measured: MessageData | null,
+    current: MessageData | null,
+  ): boolean {
+    return !!measured
+      && !!current
+      && measured.id === current.id
+      && (
+        measured.height !== current.height
+        || measured.offsetTop !== current.offsetTop
+      )
+  }
+
+  /**
+   * A message is measured a fixed time after it rendered, but its text comes
+   * from an async Markdown component, and images, cards and notes can arrive
+   * later still. The turn placed from the old height is then wrong: a long
+   * user message pushes the reply and its approval bubble under the
+   * composer. Every content resize places the turn again from the real
+   * heights, the way it was placed before, until the reader moves the view.
+   */
+  async function onMessagesResize() {
+    if (continuationScrollTarget !== null) {
+      await keepContinuationPinned()
+
+      return
+    }
+
+    if (placedView) {
+      trackPlacedView(placedView.target)
+    }
+
+    switch (turnPlacement?.kind) {
+      case 'pushed':
+        await followPushedUserMessage(turnPlacement.scrollTop)
+
+        break
+      case 'finished':
+        await followFinishedReply(turnPlacement.scrollTop)
+
+        break
+      case 'bottom':
+        scrollToContentBottom()
+
+        break
+      default:
+        return
+    }
+  }
+
+  /**
+   * The spacer never shrinks here: the reply may already be growing below
+   * the user message, and a reasoning box that collapses later needs the
+   * room. The scroll target leaves out what the spacer has to spare.
+   */
+  async function followPushedUserMessage(previousScrollTop: number) {
+    const container = scrollContainerRef.value
+    const messagesEnd = messagesEndRef.value
+    const userMessage = readMessageData(getLastUserMessageElement())
+
+    if (
+      !container
+      || !messagesEnd
+      || !userMessage
+      || !hasMessageMoved(userMessageData.value, userMessage)
+    ) {
+      return
+    }
+
+    const isSettled = Math.abs(container.scrollTop - previousScrollTop)
+      <= CONTINUATION_PIN_SETTLED_DISTANCE
+    const neededSpacer = getPushSpacerHeight(
+      userMessage,
+      container,
+      messagesEnd,
+    )
+
+    userMessageData.value = userMessage
+    spacerHeight.value = Math.max(spacerHeight.value, neededSpacer)
+
+    await nextTick()
+
+    const scrollTarget = container.scrollHeight - container.clientHeight
+      - (spacerHeight.value - neededSpacer)
+
+    container.scrollTo({
+      top: scrollTarget,
+      behavior: isSettled ? 'instant' : 'smooth',
+    })
+
+    rememberTurnPlacement('pushed', scrollTarget)
+    rebroadcastSpacerChange(spacerHeight.value)
+  }
+
+  /**
+   * When only the reply changed, the view stays where it is (or returns to
+   * the placement if a shorter page clamped it) and only the spacer and the
+   * approval bubble follow.
+   */
+  async function followFinishedReply(previousScrollTop: number) {
+    const container = scrollContainerRef.value
+    const lastElement = messagesDomRefs.value?.at(-1)
+    const userMessage = readMessageData(getLastUserMessageElement())
+    const assistantMessage = lastElement?.dataset.role === 'assistant'
+      ? readMessageData(lastElement)
+      : null
+
+    if (!container || !userMessage || !assistantMessage) {
+      return
+    }
+
+    const hasUserMessageMoved = hasMessageMoved(
+      userMessageData.value,
+      userMessage,
+    )
+
+    if (
+      !hasUserMessageMoved
+      && !hasMessageMoved(assistantMessageData.value, assistantMessage)
+    ) {
+      return
+    }
+
+    userMessageData.value = userMessage
+    assistantMessageData.value = assistantMessage
+
+    if (hasUserMessageMoved) {
+      await placeFinishedReply(null, 'instant')
+
+      return
+    }
+
+    await placeFinishedReply(Math.max(container.scrollTop, previousScrollTop))
+  }
+
+  function scrollToContentBottom() {
+    const container = scrollContainerRef.value
+
+    if (!container) {
+      return
+    }
+
+    container.scrollTo({ top: container.scrollHeight, behavior: 'instant' })
+    rememberTurnPlacement('bottom', container.scrollTop)
+    rebroadcastSpacerChange(spacerHeight.value)
+  }
+
   function releaseContinuationPin() {
     continuationScrollTarget = null
     finalContinuationScrollTarget = null
@@ -547,6 +791,59 @@ export function useChatScrollSpacer(
 
     return target.isContentEditable
       || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+  }
+
+  /**
+   * Any press in the messages ends the placement, not only a scroll: a
+   * reader who opens a box must not be moved because the box grew.
+   */
+  function onReaderKeydown(event: KeyboardEvent) {
+    if (!READER_KEYS.has(event.key) || isEditableElement(event.target)) {
+      return
+    }
+
+    releaseTurnPlacement()
+  }
+
+  function onReaderWheel(event: WheelEvent) {
+    if (event.timeStamp - turnPlacedAt < CONTINUATION_WHEEL_MOMENTUM_MS) {
+      return
+    }
+
+    releaseTurnPlacement()
+  }
+
+  /**
+   * A jump can start outside the messages: a file in the Chat panel scrolls
+   * to its message with no input event here. The app's own smooth scroll
+   * only comes closer to its target, and a shorter or longer page moves the
+   * view together with a new page size. A view that moves away from the
+   * target on an unchanged page was moved by something else, so the
+   * placement ends. The momentum window is the same as in `onReaderWheel()`.
+   */
+  function onPlacedViewScroll() {
+    const container = scrollContainerRef.value
+
+    if (!container || !placedView) {
+      return
+    }
+
+    const { target, distance, scrollHeight, clientHeight } = placedView
+    const movedAway = Math.abs(container.scrollTop - target) - distance
+    const hasSamePageSize = container.scrollHeight === scrollHeight
+      && container.clientHeight === clientHeight
+    const isMomentum = performance.now() - turnPlacedAt
+      < CONTINUATION_WHEEL_MOMENTUM_MS
+
+    if (!hasSamePageSize || isMomentum || movedAway <= 0) {
+      trackPlacedView(target)
+
+      return
+    }
+
+    if (movedAway > CONTINUATION_PIN_MOVE_THRESHOLD) {
+      releaseTurnPlacement()
+    }
   }
 
   /**
@@ -582,7 +879,26 @@ export function useChatScrollSpacer(
     markUserTakeoverOfContinuationScroll()
   }
 
-  useResizeObserver(messagesContentElement, keepContinuationPinned)
+  useResizeObserver(messagesContentElement, onMessagesResize)
+  useEventListener(
+    scrollContainerRef,
+    'scroll',
+    onPlacedViewScroll,
+    { passive: true },
+  )
+  useEventListener(
+    scrollContainerRef,
+    'wheel',
+    onReaderWheel,
+    { passive: true },
+  )
+  useEventListener(
+    scrollContainerRef,
+    ['touchmove', 'pointerdown'],
+    releaseTurnPlacement,
+    { passive: true },
+  )
+  useEventListener('keydown', onReaderKeydown, { passive: true })
   useEventListener(
     scrollContainerRef,
     'wheel',
@@ -603,8 +919,24 @@ export function useChatScrollSpacer(
   )
   useEventListener('keydown', onContinuationKeydown, { passive: true })
 
+  function getPushSpacerHeight(
+    userMessage: MessageData,
+    container: HTMLElement,
+    messagesEnd: HTMLElement,
+  ): number {
+    const spacer = userMessage.offsetTop - messagesEnd.offsetTop
+      + container.clientHeight - INITIAL_SPACER_PADDING
+
+    if (userMessage.height <= MESSAGE_3_LINES_HEIGHT) {
+      return spacer
+    }
+
+    return spacer + userMessage.height + 16 - MESSAGE_3_LINES_HEIGHT
+  }
+
   async function pushUserMessageToTop(behavior: ScrollBehavior = 'smooth') {
     releaseContinuationPin()
+    releaseTurnPlacement()
 
     const container = scrollContainerRef.value
     const messagesEnd = messagesEndRef.value
@@ -615,20 +947,11 @@ export function useChatScrollSpacer(
       return
     }
 
-    const containerHeight = container.clientHeight
-    const contentHeight = messagesEnd.offsetTop
-    const {
-      offsetTop: userMessageOffsetTop,
-      height: messageHeight,
-    } = userMessageData.value
-
-    let resultSpacer: number
-      = userMessageOffsetTop - contentHeight + containerHeight
-        - INITIAL_SPACER_PADDING
-
-    if (messageHeight > MESSAGE_3_LINES_HEIGHT) {
-      resultSpacer += messageHeight + 16 - MESSAGE_3_LINES_HEIGHT
-    }
+    const resultSpacer = getPushSpacerHeight(
+      userMessageData.value,
+      container,
+      messagesEnd,
+    )
 
     spacerComputedByPush.value = true
     spacerHeight.value = resultSpacer
@@ -639,6 +962,10 @@ export function useChatScrollSpacer(
       behavior,
     })
 
+    rememberTurnPlacement(
+      'pushed',
+      container.scrollHeight - container.clientHeight,
+    )
     rebroadcastSpacerChange(resultSpacer)
   }
 
@@ -697,6 +1024,7 @@ export function useChatScrollSpacer(
     behavior: ScrollBehavior = 'smooth',
   ): Promise<void> {
     releaseContinuationPin()
+    releaseTurnPlacement()
     spacerComputedByPush.value = true
 
     const container = scrollContainerRef.value
@@ -752,16 +1080,19 @@ export function useChatScrollSpacer(
 
   watch(() => route.params.slug, () => {
     releaseContinuationPin()
+    releaseTurnPlacement()
   })
 
   nuxtApp.hook('chat:submit', () => {
     releaseContinuationPin()
+    releaseTurnPlacement()
     spacerComputedByPush.value = false
     waitingForDimensions.value = true
   })
 
   nuxtApp.hook('chat:scroll-to-bottom', async () => {
     releaseContinuationPin()
+    releaseTurnPlacement()
 
     if (shouldResetSpacerOnScrollToBottom()) {
       await resetSpacer()
@@ -780,12 +1111,48 @@ export function useChatScrollSpacer(
    * Because the textarea could be resized on typing,
    * depends on the length of the input.
    */
-  nuxtApp.hook('chat-input:height', (height: number) => {
+  nuxtApp.hook('chat-input:height', (height, options) => {
     reportedInputHeight.value = height
     inputHeight.value = getInputClearance(height)
 
+    if (options?.isDraftTyped) {
+      return
+    }
+
     scheduleFitSpacerToInputHeight()
+    growSpacerToClearInput()
   })
+
+  /**
+   * A composer that grows after the turn was placed (a setting tile, an
+   * attached file) would cover the end of the reply for good, because the
+   * page ends at the old composer height. The spacer grows with it, and a
+   * reader at the very end stays there.
+   */
+  async function growSpacerToClearInput() {
+    const container = scrollContainerRef.value
+
+    if (
+      !container
+      || !spacerComputedByPush.value
+      || spacerHeight.value >= inputHeight.value
+    ) {
+      return
+    }
+
+    const isAtBottom = container.scrollHeight - container.clientHeight
+      - container.scrollTop <= CONTINUATION_PIN_MOVE_THRESHOLD
+
+    spacerHeight.value = inputHeight.value
+
+    await nextTick()
+
+    if (isAtBottom) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'instant' })
+    }
+
+    rebroadcastSpacerChange(spacerHeight.value)
+  }
 
   /**
    * While the keyboard covers the page the composer is lifted by its inset,
@@ -847,12 +1214,7 @@ export function useChatScrollSpacer(
 
     await nextTick()
 
-    scrollContainerRef.value?.scrollTo({
-      top: scrollContainerRef.value?.scrollHeight ?? 0,
-      behavior: 'instant',
-    })
-
-    rebroadcastSpacerChange(spacerHeight.value)
+    scrollToContentBottom()
   }
 
   nuxtApp.hook('chat:regenerate', pushUserMessageToTop)

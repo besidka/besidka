@@ -196,6 +196,50 @@ describe('ChatInput/ConnectorPicker', () => {
     expect(wrapper.emitted('toggle')).toEqual([['c3']])
   })
 
+  it('links a connector that waits for a new consent and keeps its switch',
+    async () => {
+      await mountPicker({
+        items: [{ ...items[0]!, needsConsent: true }, items[2]!],
+      })
+
+      expect(get('connector-picker-consent-notion').getAttribute('href'))
+        .toBe('/chats/connectors?connector=c1')
+      expect(get('connector-picker-mode-notion').textContent?.trim())
+        .toBe('Needs consent')
+      expect(find('connector-picker-toggle-notion')).not.toBeNull()
+      expect(find('connector-picker-consent-sentry')).toBeNull()
+    })
+
+  it('leaves room for the name when a drifted connector needs a consent',
+    async () => {
+      await mountPicker({
+        items: [{ ...items[0]!, status: 'drifted', needsConsent: true }],
+      })
+
+      expect(find('connector-picker-drifted-notion')).toBeNull()
+      expect(find('connector-picker-consent-notion')).not.toBeNull()
+    })
+
+  it('lets a manual connector without a consent be switched off, not on',
+    async () => {
+      const item = {
+        ...items[0]!,
+        toolMode: 'manual' as const,
+        needsConsent: true,
+      }
+      const wrapper = await mountPicker({ items: [item] })
+
+      expect(get('connector-picker-toggle-notion').hasAttribute('disabled'))
+        .toBe(true)
+      expect(get('connector-picker-consent-notion').closest('label')?.className)
+        .not.toContain('opacity-60')
+
+      await wrapper.setProps({ selectedIds: [item.id] })
+
+      expect(get('connector-picker-toggle-notion').hasAttribute('disabled'))
+        .toBe(false)
+    })
+
   it('marks a drifted connector with a soft badge only', async () => {
     await mountPicker()
 
@@ -418,7 +462,7 @@ describe('ChatInput/ConnectorPicker', () => {
       expect(get('connector-picker-google').contains(error)).toBe(true)
       expect(error.textContent).toContain('Could not load')
       expect(retry.textContent?.trim()).toBe('Try again')
-      expect(retry.className).toContain('max-sm:min-h-11')
+      expect(retry.className).toContain('pointer-coarse:min-h-12')
       expect(get('connector-picker-google-toggle-gmail')
         .getAttribute('aria-disabled')).toBe('true')
 
@@ -456,27 +500,35 @@ describe('ChatInput/ConnectorPicker', () => {
       expect(wrapper.emitted('set-all')).toHaveLength(2)
     })
 
-    it('re-emits choose-model from a row action', async () => {
-      const wrapper = await mountPicker({
-        googleRows: [googleRow({
-          subLine: 'Not available with this model',
-          reasonNote: {
-            summary: 'Google tools were not offered to this model.',
-            detail: 'A reason.',
-            linkLabel: null,
-          },
-          reasonActions: [{
-            kind: 'choose-model',
-            label: 'Choose another model',
-          }],
-        })],
+    it('shows one notice over the group and re-emits choose-model from it',
+      async () => {
+        const wrapper = await mountPicker({
+          googleRows: [googleRow({
+            subLine: 'Off for now',
+            reasonNote: {
+              summary: 'Google tools were not offered to this model.',
+              detail: 'A reason.',
+              linkLabel: null,
+            },
+            reasonActions: [{
+              kind: 'choose-model',
+              label: 'Choose another model',
+            }],
+          })],
+        })
+
+        expect(document.querySelectorAll(
+          '[data-testid="connector-picker-google-notice"]',
+        )).toHaveLength(1)
+        expect(get('connector-picker-google-notice').compareDocumentPosition(
+          get('connector-picker-google-gmail'),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+        get('connector-picker-google-action-model').click()
+        await flushPromises()
+
+        expect(wrapper.emitted('choose-model')).toHaveLength(1)
       })
-
-      get('connector-picker-google-action-model-gmail').click()
-      await flushPromises()
-
-      expect(wrapper.emitted('choose-model')).toHaveLength(1)
-    })
 
     it('does not count the rows in the connector limit hint', async () => {
       await mountPicker({
@@ -639,6 +691,18 @@ describe('ChatInput/ConnectorPicker', () => {
       expect(wrapper.emitted('set-all')).toEqual([[['c1', 'c2', 'c3']]])
       expect(find('connector-picker-bulk-notice')).toBeNull()
     })
+
+    it('leaves a connector that waits for a consent out of turning all on',
+      async () => {
+        const wrapper = await mountPicker({
+          items: [{ ...items[0]!, needsConsent: true }, items[1]!, items[2]!],
+        })
+
+        get('connector-picker-turn-all-on').click()
+        await flushPromises()
+
+        expect(wrapper.emitted('set-all')).toEqual([[['c2', 'c3']]])
+      })
 
     it('turns on at most five in list order and says some stayed off',
       async () => {

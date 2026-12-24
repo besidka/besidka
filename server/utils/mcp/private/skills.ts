@@ -69,10 +69,6 @@ import {
   loadVersionRow,
   readBlobText,
 } from '~~/server/utils/skills/versions/read'
-import {
-  PROVIDER_COPY_DELETE_FAILED_MESSAGE,
-  isProviderCopyDeleteError,
-} from '~~/server/utils/skills/versions/errors'
 import type { SkillRow } from '~~/server/utils/skills/versions/read'
 import type { SkillWriteBucket } from '~~/server/utils/skills/versions/write'
 
@@ -83,6 +79,10 @@ export const MCP_SKILL_LIST_MAX_LIMIT = SKILL_MCP_LIST_LIMIT_MAX
 export const MCP_SKILL_FILES_MAX = SKILL_MCP_FILES_MAX
 export const MCP_SKILL_FILE_MAX_CHARS = SKILL_MCP_FILE_MAX_CHARS
 export const MCP_SKILL_DELETE_MAX = SKILL_MCP_DELETE_BATCH
+export const MCP_SKILL_COPY_LEFT_MESSAGE = 'The skills in providerCopyFailed '
+  + 'are deleted in Besidka, but their copy may still be in the Anthropic '
+  + 'workspace of the user. Tell the user to delete it in the Anthropic '
+  + 'Console, under Skills, by the names in copyNames.'
 export const MCP_SKILL_ID_PATTERN = /^[A-Za-z0-9]{1,64}$/
 export const MCP_SKILL_REFERENCE_PATTERN = /^[A-Za-z0-9-]{1,64}$/
 export const MCP_SKILL_REFERENCE_DESCRIPTION = 'Skill id from list_skills, or '
@@ -807,6 +807,22 @@ export function describeSkillState(skill: SkillRow, reviewUrl: string): string {
       + `${reviewUrl}.`
 }
 
+/**
+ * What the result says when a change took the place of an update that still
+ * waited for the user. The new version is built on the version in use, so the
+ * waiting change is gone, and the user has to hear it (BES-665).
+ */
+export function describeReplacedUpdate(
+  replacedPendingVersion: number | null | undefined,
+): string {
+  return typeof replacedPendingVersion === 'number'
+    ? ` This change replaced version ${replacedPendingVersion}, an update `
+    + 'that was still waiting for the user, and does not contain its '
+    + 'changes. Tell the user. If they want those changes too, call '
+    + 'update_skill again with both.'
+    : ''
+}
+
 export function describePendingUpdate(
   skill: SkillRow,
   reviewUrl: string,
@@ -890,6 +906,10 @@ export async function updateMcpSkill(
   const reviewUrl = isAccepted
     ? buildReviewUrl(context.siteUrl, staged.id)
     : buildUpdateReviewUrl(context.siteUrl, staged.id)
+  const outcome = isAccepted
+    ? `The user approved the update, so version ${accepted.version} is `
+    + `now the current one. ${describeSkillState(skill, reviewUrl)}`
+    : describePendingUpdate(skill, reviewUrl)
 
   return {
     id: staged.id,
@@ -911,10 +931,7 @@ export async function updateMcpSkill(
     ...limitFindings(staged.findings),
     warnings: [...staged.warnings, ...acceptWarnings, ...commandWarnings],
     reviewUrl,
-    message: isAccepted
-      ? `The user approved the update, so version ${accepted.version} is `
-      + `now the current one. ${describeSkillState(skill, reviewUrl)}`
-      : describePendingUpdate(skill, reviewUrl),
+    message: outcome + describeReplacedUpdate(staged.replacedPendingVersion),
   }
 }
 
@@ -1147,7 +1164,10 @@ export async function importMcpSkill(
     id: committed.id,
     name: committed.name,
     ...(committed.kind === 'pending'
-      ? { pendingVersion: committed.pendingVersion }
+      ? {
+        pendingVersion: committed.pendingVersion,
+        replacedPendingVersion: committed.replacedPendingVersion,
+      }
       : { version: committed.version }),
     enabled: skill.enabled,
     status: skill.status,
@@ -1164,6 +1184,7 @@ export async function importMcpSkill(
     reviewUrl,
     message: committed.kind === 'pending'
       ? describePendingUpdate(skill, reviewUrl)
+      + describeReplacedUpdate(committed.replacedPendingVersion)
       : 'The skill is saved switched off. The user must review and enable '
         + `it in Besidka at ${reviewUrl}.`,
   }
@@ -1218,7 +1239,9 @@ export async function renameMcpSkill(
 /**
  * Deletes the caller's skills one at a time (each is a batch of rows plus an
  * R2 prefix delete). An id that is malformed, unknown or another user's is
- * reported as not found, the same way, and nothing else is revealed.
+ * reported as not found, the same way, and nothing else is revealed. A skill
+ * whose Anthropic copy could not be deleted is deleted all the same, and
+ * `providerCopyFailed` also lists its id with the names of the copy.
  */
 export async function deleteMcpSkills(
   context: McpSkillContext,
@@ -1228,7 +1251,7 @@ export async function deleteMcpSkills(
 
   const deleted: string[] = []
   const notFound: string[] = []
-  const providerCopyFailed: string[] = []
+  const providerCopyFailed: Array<{ id: string, copyNames: string[] }> = []
 
   for (const skillId of new Set(input.ids)) {
     if (!isDecodableSkillPublicId(skillId)) {
@@ -1237,34 +1260,31 @@ export async function deleteMcpSkills(
       continue
     }
 
-    let result: Awaited<ReturnType<typeof deleteUserSkill>>
+    const result = await readable(async () => {
+      return await deleteUserSkill(
+        context.db,
+        {
+          userId: context.userId,
+          skillId,
+          logger: context.logger,
+        },
+        context.bucket,
+      )
+    })
 
-    try {
-      result = await readable(async () => {
-        return await deleteUserSkill(
-          context.db,
-          {
-            userId: context.userId,
-            skillId,
-            logger: context.logger,
-          },
-          context.bucket,
-        )
-      })
-    } catch (exception) {
-      if (!isProviderCopyDeleteError(exception)) {
-        throw exception
-      }
-
-      providerCopyFailed.push(skillId)
+    if (!result.skillDeleted) {
+      notFound.push(skillId)
 
       continue
     }
 
-    if (result.skillDeleted) {
-      deleted.push(skillId)
-    } else {
-      notFound.push(skillId)
+    deleted.push(skillId)
+
+    if (result.providerCopy === 'failed') {
+      providerCopyFailed.push({
+        id: skillId,
+        copyNames: result.providerCopyNames,
+      })
     }
   }
 
@@ -1274,7 +1294,7 @@ export async function deleteMcpSkills(
     ...(providerCopyFailed.length > 0
       ? {
         providerCopyFailed,
-        message: PROVIDER_COPY_DELETE_FAILED_MESSAGE,
+        message: MCP_SKILL_COPY_LEFT_MESSAGE,
       }
       : {}),
   }

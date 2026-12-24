@@ -23,6 +23,8 @@ const DEEPSEEK_ASR_URL = 'https://api.deepseek.com/v1/tools/asr'
 
 const QWEN_CHAT_COMPLETIONS_URL = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions'
 
+const QWEN_GENERATION_URL = 'https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation'
+
 type DirectTranscriptionInput = Omit<GatewayTranscriptionInput, 'modelId'> & {
   apiKey: string
 }
@@ -119,6 +121,58 @@ export async function transcribeWithQwen(
     providerSeconds: readNumber(usage.seconds),
     inputAudioTokens: readNumber(promptDetails.audio_tokens),
     outputTextTokens: readNumber(usage.completion_tokens),
+    providerCost: null,
+  }
+}
+
+/**
+ * Qwen-Audio ASR (3.0 and newer) answers only on Model Studio's native
+ * endpoint, on the same Singapore host and key. The WAV goes as the same data
+ * URI, the language hint as a list. The answer names no language; the usage
+ * has whole seconds and the billed tokens.
+ */
+export async function transcribeWithQwenAudio(
+  input: DirectTranscriptionInput & { modelId: string },
+): Promise<GatewayTranscriptionResult> {
+  const data = await postToGateway(QWEN_GENERATION_URL, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${input.apiKey}`,
+      'Content-Type': 'application/json',
+      'X-DashScope-SSE': 'disable',
+    },
+    body: JSON.stringify({
+      model: input.modelId,
+      input: {
+        messages: [{
+          role: 'user',
+          content: [{
+            type: 'input_audio',
+            input_audio: {
+              data: `data:audio/wav;base64,${toBase64(input.audio)}`,
+            },
+          }],
+        }],
+      },
+      parameters: {
+        format: 'wav',
+        ...(input.language
+          ? { language_hints: [toBaseLanguage(input.language)] }
+          : {}),
+      },
+    }),
+    signal: input.abortSignal,
+  })
+  const record = isRecord(data) ? data : {}
+  const output = isRecord(record.output) ? record.output : {}
+  const usage = isRecord(record.usage) ? record.usage : {}
+
+  return {
+    text: readString(output.text) ?? '',
+    language: null,
+    providerSeconds: readNumber(usage.duration),
+    inputAudioTokens: readNumber(usage.input_tokens),
+    outputTextTokens: readNumber(usage.output_tokens),
     providerCost: null,
   }
 }

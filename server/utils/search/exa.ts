@@ -9,6 +9,7 @@ import { tool } from 'ai'
 import { z } from 'zod'
 import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
 import { isIsoDateString } from '~~/server/utils/search/iso-date'
+import { toSearchResultTitle } from '~~/server/utils/search/result-title'
 import {
   searchFreshnessSchema,
   toExaStartPublishedDate,
@@ -84,7 +85,9 @@ function normalizeExaResults(
 
   return results.map((result) => {
     return {
-      title: result.title ?? hostnameFallback(result.url),
+      title: toSearchResultTitle(
+        result.title ?? hostnameFallback(result.url),
+      ),
       url: result.url ?? '',
       snippet: readSnippet(result),
       ...(isIsoDateString(result.publishedDate)

@@ -6,7 +6,7 @@ export const listGoogleConnectionsBesidkaTool = defineBesidkaTool({
   title: 'List my Google connections',
   description: 'Show whether Google is connected to your Besidka account, '
     + 'per client mode: "besidka" (Besidka\'s own Google client) and, only '
-    + 'when your account may use it, "byo" (the owner\'s own client). Each '
+    + 'when your account may use it, "byo" (your own Google client). Each '
     + 'entry has connected, status ("active", or "needs_reauth" when you '
     + 'must connect again in the Besidka app), the granted capabilities '
     + '(for example identity, drive-picked) and connectedAt. Never returns '

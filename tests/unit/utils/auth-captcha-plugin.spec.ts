@@ -57,7 +57,7 @@ async function submitCaptcha(
       method: 'POST',
       headers: { 'x-captcha-response': 'token' },
     }),
-    { options: {}, logger } as any,
+    { baseURL: 'http://localhost/api/auth', options: {}, logger } as any,
   )
 
   return result?.response

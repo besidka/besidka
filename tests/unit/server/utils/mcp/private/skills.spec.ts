@@ -1093,10 +1093,10 @@ describe('MCP skills domain', () => {
         })
     })
 
-    it('replaces an older pending version', async () => {
+    it('replaces an older pending version and says so', async () => {
       const { skillId } = await seedOwned()
 
-      await updateMcpSkill(context(), {
+      const first = await updateMcpSkill(context(), {
         id: skillId,
         baseVersion: 1,
         changes: [{ op: 'put', path: 'a.md', content: 'A\n' }],
@@ -1113,6 +1113,9 @@ describe('MCP skills domain', () => {
         pendingVersion: 3,
         replacedPendingVersion: 2,
       })
+      expect(first.message).not.toContain('replaced')
+      expect(second.message).toContain('This change replaced version 2')
+      expect(second.message).toContain('Tell the user.')
       expect(versions.map(version => version.version).sort()).toEqual([1, 3])
       expect((await skillRow(skillId)).pendingVersion).toBe(3)
     })
@@ -1429,8 +1432,12 @@ describe('MCP skills domain', () => {
       return owned.skillId
     }
 
-    it('keeps the skill and reports its id when the copy cannot be deleted', async () => {
+    it('deletes the skill and names the copy that cannot be deleted', async () => {
       const skillId = await seedUploaded()
+
+      await testDb.db.update(schema.skills)
+        .set({ name: 'billing-helper' })
+        .where(eq(schema.skills.id, skillId))
 
       vi.stubGlobal('fetch', vi.fn(async () => {
         return new Response(null, { status: 500 })
@@ -1439,14 +1446,12 @@ describe('MCP skills domain', () => {
       const result = await deleteMcpSkills(context(), { ids: [skillId] })
 
       expect(result).toEqual({
-        deleted: [],
+        deleted: [skillId],
         notFound: [],
-        providerCopyFailed: [skillId],
-        message: 'Could not delete the copy in your Anthropic workspace. '
-          + 'Try again, or delete it there.',
+        providerCopyFailed: [{ id: skillId, copyNames: ['a-skill'] }],
+        message: expect.stringContaining('Anthropic Console, under Skills'),
       })
-      expect(await skillCount()).toBe(1)
-      expect((await skillRow(skillId)).providerSkillId).toBe('skill_01')
+      expect(await skillCount()).toBe(0)
     })
 
     it('deletes the other skills of the same call', async () => {
@@ -1461,8 +1466,10 @@ describe('MCP skills domain', () => {
         ids: [failing, plain.skillId],
       })
 
-      expect(result.deleted).toEqual([plain.skillId])
-      expect(result.providerCopyFailed).toEqual([failing])
+      expect(result.deleted).toEqual([failing, plain.skillId])
+      expect(result.providerCopyFailed).toEqual([
+        { id: failing, copyNames: ['a-skill'] },
+      ])
     })
 
     it('deletes the skill and the copy when Anthropic answers', async () => {

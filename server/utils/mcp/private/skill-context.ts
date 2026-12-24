@@ -12,7 +12,7 @@ export function buildMcpSkillContext(
     userId: context.userId,
     clientId: context.clientId,
     logger: context.logger,
-    siteUrl: resolveMcpSiteUrl(),
+    siteUrl: context.siteUrl ?? resolveMcpSiteUrl(),
     acceptsUpdate: context.isApprovedInFull === true,
     isGoogleDerived: context.isGoogleDerived,
   }

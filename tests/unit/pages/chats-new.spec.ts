@@ -973,6 +973,7 @@ describe('chats new page', () => {
     await nextTick()
 
     chatInput.vm.$emit('submit')
+    chatInput.vm.$emit('update:message', '')
     await flushPromises()
     await nextTick()
     await flushPromises()

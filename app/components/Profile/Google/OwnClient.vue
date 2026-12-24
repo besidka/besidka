@@ -490,11 +490,13 @@
       v-if="byo.canManage"
       :reduced="reduced"
       :site-origin="guideSiteOrigin"
+      :guide="guide"
     />
   </section>
 </template>
 
 <script setup lang="ts">
+import type { KeyGuidesCollectionItem } from '@nuxt/content'
 import { parseError } from 'evlog'
 import {
   GOOGLE_API_TERMS_URL,
@@ -615,8 +617,10 @@ const GRANTED_LABELS: ReadonlyMap<GoogleCapability, string> = new Map(
 
 const props = withDefaults(defineProps<{
   reduced?: boolean
+  guide?: KeyGuidesCollectionItem | null
 }>(), {
   reduced: false,
+  guide: null,
 })
 
 const route = useRoute()

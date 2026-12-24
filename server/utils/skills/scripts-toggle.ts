@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { countStoredHighlights } from '#shared/utils/skills/findings'
 import {
   hasSkillScripts,
+  listProviderCopyNames,
   toProviderSkillName,
 } from '#shared/utils/skills/scripts'
 import * as schema from '~~/server/db/schema'
@@ -159,6 +160,7 @@ export async function disableSkillScripts(input: {
 }): Promise<{
   skill: Awaited<ReturnType<typeof summarize>>
   providerCopy: ProviderSkillDeleteOutcome | 'none'
+  providerCopyNames: string[]
 }> {
   const { db, userId } = input
   const skill = await loadOwnedSkill(db, userId, input.skillId)
@@ -187,5 +189,11 @@ export async function disableSkillScripts(input: {
     },
   })
 
-  return { skill: await summarize(db, userId, refreshed), providerCopy }
+  return {
+    skill: await summarize(db, userId, refreshed),
+    providerCopy,
+    providerCopyNames: providerCopy === 'failed'
+      ? listProviderCopyNames(skill.name, skill.providerUploadedName)
+      : [],
+  }
 }

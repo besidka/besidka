@@ -583,6 +583,62 @@ like a person, with the email, the password and a TOTP code.
 - Starting the workflow needs write access to the repository, the same access
   that PR Ops needs.
 
+### `ios-check.yml` - iOS check
+
+Opens a deployed page in the iPhone Simulator, in Safari and as the home-screen
+app, so that an iOS check does not need the owner's computer (BES-663):
+
+```bash
+node scripts/ios-check.mjs 123 steps.mjs         # https://pr-123-besidka...
+node scripts/ios-check.mjs preview steps.mjs     # the long-lived preview (main)
+node scripts/ios-check.mjs production steps.mjs
+```
+
+The command starts the workflow, waits, downloads the screenshots and the log,
+and deletes them from GitHub. Your steps file is one module with a default
+export:
+
+```js
+export default async (ios) => {
+  await ios.open('/signin')
+  await ios.tap('button=Reject all')
+  await ios.tap('input[type=email]')
+  ios.screenshot('keyboard')
+  await ios.installApp('/signin')
+  await ios.tap('input[type=email]')
+  ios.screenshot('keyboard')
+}
+```
+
+| Helper | What it does |
+|---|---|
+| `open(path)` | Opens a page of the target |
+| `tap(selector)` | Taps an element with a real touch, so the keyboard opens. The selectors are those of WebdriverIO |
+| `type(text)` | Types with the on-screen keyboard into the focused field |
+| `screenshot(name)` | Saves the whole screen, with the keyboard and the toolbars |
+| `installApp(path)` | Adds the page to the home screen through the share sheet and opens it from the icon. The steps after it run in the app |
+| `run(function, ...args)` | Runs a function in the page and returns its result |
+| `tapNative(label)`, `native(callback)` | Control of iOS itself |
+| `wait(ms)`, `driver` | A pause, and the WebdriverIO session |
+
+- The simulator is an iPhone 17 with iOS 26.5, the newest on the GitHub runner.
+  A newer iOS and a real iPhone stay with the owner.
+- The repository is public, so anybody can read the log and, until the command
+  deletes them, the screenshots (one day at most when the command stops early). Use a throwaway account of the preview, never
+  the preview test account or the owner's.
+- The workflow runs the caller's code and npm packages without a lockfile, so it
+  must never hold a secret. Its token can only read the repository, and
+  `cache-mode: none` keeps it away from the build cache of `main`, which the
+  production deploy restores.
+- The home-screen app starts with a copy of Safari's cookies and then has its own
+  storage. What you set in Safari before `installApp` (cookie consent) carries
+  over, what you set after it does not.
+- A field behind the keyboard cannot be tapped, as on a real phone. Close the
+  keyboard first: `await ios.run(() => document.activeElement.blur())`.
+- Free macOS runners are scarce. GitHub drops a job that waits for about 16
+  minutes, and the command starts it again, up to five attempts in total. The
+  check itself takes about 15 minutes, so put all the steps into one file.
+
 ### `studio-publish.yml` - Studio Publish
 
 Keeps the Publish button of Nuxt Studio working while `main` accepts pull

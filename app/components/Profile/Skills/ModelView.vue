@@ -19,7 +19,7 @@
         class="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-box bg-base-200 p-3 font-mono text-xs"
         tabindex="0"
         data-testid="skill-model-catalog-line"
-      >{{ showHiddenCharacters(catalogLine) }}</pre>
+      >{{ showHiddenCharacters(catalogLine, { isWhole: true }) }}</pre>
       <p
         v-else
         class="rounded-box bg-base-200 p-3 text-xs text-base-content/70"

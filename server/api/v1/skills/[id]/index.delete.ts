@@ -25,5 +25,6 @@ export default defineEventHandler(async (event) => {
     id: skill.id,
     deleted: true,
     providerCopy: result.providerCopy,
+    providerCopyNames: result.providerCopyNames,
   }
 })

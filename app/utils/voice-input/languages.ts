@@ -37,17 +37,27 @@ export const VOICE_INPUT_LANGUAGE_CODES = [
   'zh',
 ] as const
 
-export function getVoiceInputLanguageOptions(): VoiceInputLanguageOption[] {
-  let names: Intl.DisplayNames | null = null
-
+export function getVoiceInputLanguageLabel(code: string): string {
   try {
-    names = new Intl.DisplayNames(['en'], { type: 'language' })
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code
   } catch {
-    names = null
+    return code
   }
+}
 
+/** "does not list Ukrainian or Icelandic, so it can write them wrong". */
+export function getUnlistedLanguagesText(codes: string[]): string {
+  const labels = codes.map((code) => {
+    return getVoiceInputLanguageLabel(code)
+  })
+
+  return `does not list ${labels.join(' or ')}, so it can write `
+    + `${labels.length > 1 ? 'them' : 'it'} wrong`
+}
+
+export function getVoiceInputLanguageOptions(): VoiceInputLanguageOption[] {
   const options = VOICE_INPUT_LANGUAGE_CODES.map((code) => {
-    return { value: code, label: names?.of(code) ?? code }
+    return { value: code, label: getVoiceInputLanguageLabel(code) }
   }).sort((left, right) => {
     return left.label.localeCompare(right.label)
   })
