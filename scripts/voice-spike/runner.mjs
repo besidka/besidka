@@ -12,6 +12,7 @@ import {
   generateKeyPairSync,
 } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -459,7 +460,9 @@ async function main() {
     return
   }
 
-  const { chromium } = await import('playwright-core')
+  const { chromium } = createRequire(process.env.SPIKE_DRIVER)(
+    'playwright-core',
+  )
   const privateKey = createPrivateKey(readFileSync(PRIVATE_KEY_FILE))
   const keyPair = { privateKey, publicKey: createPublicKey(privateKey) }
   const runId = process.env.SPIKE_RUN_ID

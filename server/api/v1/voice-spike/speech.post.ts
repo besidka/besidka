@@ -13,7 +13,7 @@ const bodySchema = z.object({
   text: z.string().min(1).max(600),
 })
 
-/** Makes the test phrases of the scripted caller (24 kHz mono PCM). */
+/** Makes the test phrases of the scripted caller. */
 export default defineEventHandler(async (event) => {
   const userId = await requireSpikeSession(event)
   const body = bodySchema.parse(await readBody(event))
@@ -44,8 +44,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const response = await fetch(
-    'https://generativelanguage.googleapis.com/v1beta/models/'
-    + `${body.model}:generateContent`,
+    'https://generativelanguage.googleapis.com/v1beta/interactions',
     {
       method: 'POST',
       headers: {
@@ -53,15 +52,11 @@ export default defineEventHandler(async (event) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: body.text }] }],
-        generationConfig: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: body.voice },
-            },
-          },
-        },
+        model: body.model,
+        store: false,
+        input: body.text,
+        response_format: { type: 'audio' },
+        generation_config: { speech_config: [{ voice: body.voice }] },
       }),
     },
   )
