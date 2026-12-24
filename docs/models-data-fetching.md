@@ -53,14 +53,18 @@ Workers build stays hermetic and offline, reading the committed snapshot.
 | `tools`, `reasoning`, `reasoningAlwaysOn`, `research`, `imageGeneration`, `forProjectMemory`, `default` | curated |
 
 Every direct provider flags exactly one `forProjectMemory` model, the
-cheapest suitable curated one: `gemini-3.1-flash-lite` (Google),
+cheapest suitable curated one without a `retiredAt`:
+`gemini-3.5-flash-lite` (Google),
 `gpt-6-luna` (OpenAI), `claude-haiku-5-5` (Anthropic),
 `grok-4.20-0309-non-reasoning` (xAI), `deepseek-flash` (DeepSeek),
 `kimi-k3.1-pro` (Moonshot AI) and `qwen3.8-flash` (Qwen). Each provider spec
 asserts its single flagged id. The Moonshot flag moved from `kimi-k3`
 ($3 / $15) to `kimi-k3.1-pro` ($2 / $10) on 2026-12-15 (BES-621): it is
 cheaper, Moonshot names it the migration target for the K2 series, and it
-needs the same $1 top-up as `kimi-k3`.
+needs the same $1 top-up as `kimi-k3`. The Google flag moved from
+`gemini-3.1-flash-lite` ($0.25 / $1.50) to `gemini-3.5-flash-lite` ($0.30 /
+$2.50) on 2026-12-24 (BES-683), because Google shuts the older one down on
+2027-05-07 and a user with only a Google key would lose project memory.
 
 Research agents are recognized by their curated `research` block, so the
 policy never hardcodes model ids.
@@ -675,19 +679,21 @@ output price), the new Gemini image model input modalities, and new context
 limits and release dates. `gpt-5.6-sol` ($5 / $30) and `gemini-4-argon`
 ($4 / $20) were taken from the provider price pages.
 
-**Helper-model guard.** A `retiredAt`-only model is still selectable, but
-helper references (an image model's `controllerModel`, a research model's
+**Helper-model guard.** A `retiredAt`-only model is selectable until its date,
+but helper references (an image model's `controllerModel`, a research model's
 `assistModel`, the `forProjectMemory` model) call it behind the user's back.
-`tests/unit/providers/helper-models.spec.ts` therefore fails when any of
-those references point at a `status: 'deprecated'` model, or at a model not
-curated by the same provider. Referencing models that are themselves
-deprecated (the deep-research pair) are skipped. A `retiredAt`-only helper
-is not flagged, so it must be repointed before its date, not only when its
-status flips. The image controller moved from `gpt-5-nano` (retires
-2026-12-11) to `gpt-6-luna` for this reason, and `forProjectMemory` followed
-on 2026-10-06. The research `assistModel` (`gpt-5.4-nano`) is moot: it lives
-only on the two permanently deprecated deep-research models (see "OpenAI
-deep research: discontinued" in `docs/deep-research.md`).
+`tests/unit/providers/helper-models.spec.ts` therefore fails when any of those
+references point at a `status: 'deprecated'` model, at a model with a
+`retiredAt` in any year (since 2026-12-24, BES-683), or at a model not curated
+by the same provider. Referencing models that are themselves deprecated (the
+deep-research pair) are skipped. So the pull request that adds a `retiredAt`
+to a helper must also repoint it. The image controller moved from `gpt-5-nano`
+(retires 2026-12-11) to `gpt-6-luna` for this reason, and `forProjectMemory`
+followed on 2026-10-06. Both Google Deep Research helpers and the Google
+`forProjectMemory` flag moved to `gemini-3.5-flash-lite` on 2026-12-24. The
+OpenAI research `assistModel` (`gpt-5.4-nano`) is moot: it lives only on the
+two permanently deprecated deep-research models (see "OpenAI deep research:
+discontinued" in `docs/deep-research.md`).
 
 Semantics: `status: 'deprecated'` is the **gate** — legacy tab plus the
 `useChatProvider()` server guard block new chats with the model.
@@ -1712,5 +1718,5 @@ subsequently added, not left out — corrected in a follow-up commit:
   established convention for this provider, not a new product decision.
 - **`gemini-3.1-flash-lite`** is curated — it's the stable, non-preview
   successor of the now-fully-removed `gemini-3.1-flash-lite-preview` (see
-  "Model status" above). `forProjectMemory: true` and both Deep Research
-  `assistModel` references were repointed to it.
+  "Model status" above). It retires on 2027-05-07, so no helper reference
+  points at it (see "Helper-model guard").

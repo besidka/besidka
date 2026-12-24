@@ -54,7 +54,7 @@ describe('helper models referenced by the curated catalog', () => {
   })
 
   it('points every active model\'s controllerModel and assistModel at a '
-    + 'model that exists and is not deprecated', () => {
+    + 'model that exists and has no end date', () => {
     const violations: string[] = []
 
     for (const reference of references) {
@@ -77,12 +77,18 @@ describe('helper models referenced by the curated catalog', () => {
       if (helperModel.status === 'deprecated') {
         violations.push(`${description} is deprecated`)
       }
+
+      if (helperModel.retiredAt) {
+        violations.push(
+          `${description} retires on ${helperModel.retiredAt}`,
+        )
+      }
     }
 
     expect(violations).toEqual([])
   })
 
-  it('keeps every project-memory model active', () => {
+  it('keeps every project-memory model active and without an end date', () => {
     const projectMemoryModels = providers.flatMap((provider) => {
       return provider.models.filter(model => model.forProjectMemory)
     })
@@ -90,7 +96,8 @@ describe('helper models referenced by the curated catalog', () => {
     expect(projectMemoryModels.length).toBeGreaterThan(0)
 
     for (const model of projectMemoryModels) {
-      expect(model.status).not.toBe('deprecated')
+      expect(model.status, model.id).not.toBe('deprecated')
+      expect(model.retiredAt, model.id).toBeUndefined()
     }
   })
 })

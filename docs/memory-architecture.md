@@ -39,7 +39,7 @@ Exists today:
   (`server/utils/projects/memory.ts`), per-chat summaries cached on
   `chats.projectMemorySummary`, two-stage refresh (per-chat summary, then
   merge), on the user's BYOK key, models flagged `forProjectMemory` (only
-  `gemini-3.1-flash-lite`, `gpt-6-luna`).
+  `gemini-3.5-flash-lite`, `gpt-6-luna`).
 - **Full-text chat search** — FTS5 `message_search(owner, body, body_stem)`
   with a Ukrainian stemmer, bm25 + `snippet()`, hourly backfill/GC sweeper
   (`docs/history/content-search.md`). Used only by the history UI.

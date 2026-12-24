@@ -414,7 +414,7 @@ describe('artifact bridge models API', () => {
 
       const { result } = await read()
 
-      expect(result.defaultModelId).toBe('gemini-3.1-flash-lite')
+      expect(result.defaultModelId).toBe('gemini-3.5-flash-lite')
     })
 
     it('is a model that appears in the list', async () => {
