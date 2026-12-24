@@ -3,10 +3,15 @@ import { setChatPinnedAt } from '~~/server/utils/chats/lifecycle'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
+/**
+ * Sets the pin the client asked for. A client that sends no `pinned` (a tab
+ * opened before the update) still flips the stored state.
+ */
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
   const body = await readValidatedBody(event, z.object({
     chatId: z.string().nonempty(),
+    pinned: z.boolean().optional(),
   }).safeParse)
 
   if (body.error) {
@@ -47,7 +52,14 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const newPinnedAt = chat.pinnedAt ? null : new Date()
+  const isPinned = !!chat.pinnedAt
+  const shouldPin = body.data.pinned ?? !isPinned
+
+  if (shouldPin === isPinned) {
+    return { pinnedAt: chat.pinnedAt }
+  }
+
+  const newPinnedAt = shouldPin ? new Date() : null
 
   await setChatPinnedAt(db, userId, chat, newPinnedAt)
 
