@@ -815,7 +815,7 @@ decisions resolve them without blocking implementation.
 | Can stored tool output choose its URL? | No. | The client validates the ready payload and derives local URLs from the storage key. |
 | Should failed OpenAI requests fall back to Google? | No. | Cross-provider use changes consent, billing, and output. |
 | Should exact image price appear now? | No. | Existing token cost does not cover all provider image charging units. |
-| How do documents fit later? | Provider-produced structured content plus a controlled server renderer. | LLM-authored arbitrary binary or executable documents are unsafe and hard to validate. |
+| How do documents fit later? | A JSON spec written by the model, rendered in the browser first and validated by the `DOC_RENDERER` Worker. Built in Phase 2, see [Documents](../documents.md). | LLM-authored arbitrary binary or executable documents are unsafe and hard to validate. |
 | Which libraries render DOCX, PPTX, XLSX and PDF? | `docx`, `pptxgenjs`, `write-excel-file`, `pdf-lib` with `@pdf-lib/fontkit` and a Noto Sans subset; `fflate` reads ZIPs. | Measured on 2026-11-08; see [Document renderer decision record](#document-renderer-decision-record). |
 
 ## Document renderer decision record
