@@ -166,7 +166,7 @@ describe('Chat/GoogleFileDownload', () => {
     outside.remove()
   })
 
-  it('closes when focus leaves to nothing', async () => {
+  it('stays open when the user switches to another window', async () => {
     const wrapper = await mountMenu()
     const details = wrapper.get('details').element as HTMLDetailsElement
     const link = wrapper.get('[data-testid="google-file-download-docx"]')
@@ -177,7 +177,7 @@ describe('Chat/GoogleFileDownload', () => {
       relatedTarget: null,
     }))
 
-    expect(details.open).toBe(false)
+    expect(details.open).toBe(true)
   })
 
   it('closes on a tap outside that does not move focus', async () => {

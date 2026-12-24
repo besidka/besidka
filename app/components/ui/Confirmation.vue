@@ -60,6 +60,7 @@
             {{ actions[0] }}
           </button>
           <details
+            ref="moreActions"
             class="dropdown dropdown-top dropdown-end join-item border-0 rounded-l-none rounded-r-full"
           >
             <summary
@@ -117,6 +118,9 @@ const labelDecline = computed<string>(() => {
 })
 
 const modal = useTemplateRef<HTMLDialogElement>('modal')
+const moreActions = useTemplateRef<HTMLDetailsElement>('moreActions')
+
+useDropdownKeyboard(moreActions)
 
 watch(confirmation, () => {
   if (!modal.value) return

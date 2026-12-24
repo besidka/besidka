@@ -3,7 +3,6 @@
     ref="menu"
     class="dropdown dropdown-start"
     @toggle="onToggle"
-    @keydown.esc="closeMenu(true)"
   >
     <summary
       class="btn btn-sm normal-case"
@@ -71,6 +70,8 @@ function closeMenu(shouldRestoreFocus: boolean = false) {
     menu.value.querySelector('summary')?.focus()
   }
 }
+
+useDropdownKeyboard(menu)
 
 onClickOutside(menu, () => {
   closeMenu()

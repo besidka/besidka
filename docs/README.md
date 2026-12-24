@@ -157,6 +157,9 @@ Add an entry here in the same change that adds a document.
   tool names, and `UiCountdownButton`, the 5-second countdown confirm button
   with cancel on the same focused button that every Remove or Delete button
   uses instead of a confirmation dialog
+- `docs/ui/dropdown-menus.md` - Small `<details class="dropdown">` menus:
+  how they close with a pointer and a keyboard (`useDropdownKeyboard()`),
+  where they open, and why to check them in full Chrome.
 - `docs/ui/tooltips.md` - Hints: `v-tooltip` (one shared daisyUI tooltip in
   the top layer, so modals and overflow containers never clip or cover it,
   flip and viewport shift, `data-tooltip` for tests, `aria-description`), when

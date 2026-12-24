@@ -1794,8 +1794,8 @@ function handleEscape(): boolean {
   return false
 }
 
-onKeyStroke('Escape', () => {
-  if (!props.isOpen || isSheet.value) {
+onKeyStroke('Escape', (event) => {
+  if (!props.isOpen || isSheet.value || event.defaultPrevented) {
     return
   }
 

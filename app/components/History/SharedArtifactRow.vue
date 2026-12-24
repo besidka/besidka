@@ -161,6 +161,7 @@ const emit = defineEmits<{
 
 const dropdownRef = useTemplateRef<HTMLDetailsElement>('dropdownRef')
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdownRef)
+useDropdownKeyboard(dropdownRef)
 
 const openLink = computed<string>(() => {
   return `/chats/artifacts?artifact=${encodeURIComponent(props.artifact.id)}`

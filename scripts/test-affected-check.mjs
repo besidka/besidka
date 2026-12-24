@@ -1162,6 +1162,24 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/clipboard-html.spec.ts',
     'tests/e2e/chat/code-highlighting.spec.ts',
   ]
+  const dropdownKeyboardTests = [
+    'tests/unit/composables/dropdown-keyboard.spec.ts',
+    'tests/unit/components/Chat/Artifact/Detail.client.spec.ts',
+    'tests/unit/components/Chat/GoogleFileDownload.spec.ts',
+    'tests/unit/components/Chat/SaveToGoogleDrive.spec.ts',
+    'tests/unit/components/ChatInput/ModelsTrigger/FilterDropdown.spec.ts',
+    'tests/unit/components/Confirmation.spec.ts',
+    'tests/unit/components/History/ActionsDropdown.spec.ts',
+    'tests/unit/components/History/ArtifactRow.spec.ts',
+    'tests/unit/components/History/DocumentRow.spec.ts',
+    'tests/unit/components/Profile/Memory/Entries/Toolbar.spec.ts',
+    'tests/unit/components/Profile/Photo/EditButton.spec.ts',
+    'tests/unit/components/Profile/Skills/NewMenu.spec.ts',
+    'tests/unit/components/Profile/Skills/Row.spec.ts',
+    'tests/unit/components/Projects/ActionsDropdown.spec.ts',
+    'tests/unit/components/Projects/Knowledge/Menu.spec.ts',
+    'tests/unit/components/prose/MermaidActionMenu.spec.ts',
+  ]
   const historyProjectsTests = [
     'tests/unit/components/History/PageShell.spec.ts',
     'tests/unit/components/History/ActionsDropdown.spec.ts',
@@ -4987,6 +5005,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^app\/components\/History\/.*\.vue$/,
       tests: historyProjectsTests,
+    },
+    {
+      pattern: /^app\/composables\/dropdown-keyboard\.ts$/,
+      tests: dropdownKeyboardTests,
     },
     {
       pattern: /^app\/components\/Projects\/ActionsDropdown\.vue$/,

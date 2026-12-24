@@ -25,8 +25,6 @@
       :class="isFlippedUp ? 'dropdown-top' : 'dropdown-bottom'"
       data-testid="save-to-google-drive-menu"
       @toggle="updatePlacement"
-      @keydown.esc="onMenuEscape"
-      @focusout="onMenuFocusOut"
     >
       <summary
         v-tooltip="'Save to Google Drive'"
@@ -60,7 +58,6 @@
       <div
         class="dropdown-content z-50 w-64"
         :class="isFlippedUp ? 'pb-2' : 'pt-2'"
-        @mousedown.prevent
       >
         <ul class="menu menu-sm w-64 rounded-box bg-base-100 p-1 shadow-lg">
           <li>
@@ -175,6 +172,7 @@ const saveMenu = useTemplateRef<HTMLDetailsElement>('saveMenu')
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(saveMenu)
 
 onClickOutside(saveMenu, closeMenu)
+useDropdownKeyboard(saveMenu)
 
 const saved = computed(() => {
   return getSaved(props.storageKey)
@@ -220,26 +218,6 @@ function closeMenu() {
   if (saveMenu.value) {
     saveMenu.value.open = false
   }
-}
-
-function onMenuEscape(event: KeyboardEvent) {
-  if (!saveMenu.value?.open) {
-    return
-  }
-
-  event.preventDefault()
-  closeMenu()
-  saveMenu.value.querySelector<HTMLElement>('summary')?.focus()
-}
-
-function onMenuFocusOut(event: FocusEvent) {
-  const nextTarget = event.relatedTarget
-
-  if (!(nextTarget instanceof Node) || saveMenu.value?.contains(nextTarget)) {
-    return
-  }
-
-  closeMenu()
 }
 
 async function onSave(convert: boolean) {
