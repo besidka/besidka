@@ -82,7 +82,7 @@ export const MCP_SKILL_DELETE_MAX = SKILL_MCP_DELETE_BATCH
 export const MCP_SKILL_COPY_LEFT_MESSAGE = 'The skills in providerCopyFailed '
   + 'are deleted in Besidka, but their copy may still be in the Anthropic '
   + 'workspace of the user. Tell the user to delete it in the Anthropic '
-  + 'Console, under Skills.'
+  + 'Console, under Skills, by the names in copyNames.'
 export const MCP_SKILL_ID_PATTERN = /^[A-Za-z0-9]{1,64}$/
 export const MCP_SKILL_REFERENCE_PATTERN = /^[A-Za-z0-9-]{1,64}$/
 export const MCP_SKILL_REFERENCE_DESCRIPTION = 'Skill id from list_skills, or '
@@ -1219,8 +1219,8 @@ export async function renameMcpSkill(
  * Deletes the caller's skills one at a time (each is a batch of rows plus an
  * R2 prefix delete). An id that is malformed, unknown or another user's is
  * reported as not found, the same way, and nothing else is revealed. A skill
- * whose Anthropic copy could not be deleted is deleted all the same, and its
- * id is also listed in `providerCopyFailed`.
+ * whose Anthropic copy could not be deleted is deleted all the same, and
+ * `providerCopyFailed` also lists its id with the names of the copy.
  */
 export async function deleteMcpSkills(
   context: McpSkillContext,
@@ -1230,7 +1230,7 @@ export async function deleteMcpSkills(
 
   const deleted: string[] = []
   const notFound: string[] = []
-  const providerCopyFailed: string[] = []
+  const providerCopyFailed: Array<{ id: string, copyNames: string[] }> = []
 
   for (const skillId of new Set(input.ids)) {
     if (!isDecodableSkillPublicId(skillId)) {
@@ -1260,7 +1260,10 @@ export async function deleteMcpSkills(
     deleted.push(skillId)
 
     if (result.providerCopy === 'failed') {
-      providerCopyFailed.push(skillId)
+      providerCopyFailed.push({
+        id: skillId,
+        copyNames: result.providerCopyNames,
+      })
     }
   }
 

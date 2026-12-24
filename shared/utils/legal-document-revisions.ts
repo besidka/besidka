@@ -11,10 +11,17 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'ad26cf0b2ed0171ea9104f70990794c995a4d58a45f4d2493357826db7fceef1',
+    hash: 'ebc1bd7a5753c7ab59ea3633f6707a3ca3674f3a58cff63d821dab6a18d00e47',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'QUESTION IN THE CONNECTED APP (BES-659, 2026-12-23): under '
+    note: 'SKILL DELETE WITHOUT AN ANTHROPIC KEY (BES-445, 2026-12-24): under '
+      + 'Running a skill\'s scripts, a skill is deleted also when its copy at '
+      + 'Anthropic cannot be deleted; the copy then stays there and Besidka '
+      + 'says so. Judged MINOR (no new data, purpose, recipient, basis or '
+      + 'country). The exact text needs the owner\'s approval before the '
+      + 'merge. No LEGAL_NOTICES entry, consent version bump or approval was '
+      + 'added. '
+      + 'QUESTION IN THE CONNECTED APP (BES-659, 2026-12-23): under '
       + 'Connected AI apps, a change to a skill can also be confirmed in a '
       + 'question the app shows, and Besidka relies on the app to pass on '
       + 'the answer. Judged MINOR (no new data, purpose, recipient, basis, '

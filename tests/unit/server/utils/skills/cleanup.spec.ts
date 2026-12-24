@@ -380,13 +380,17 @@ describe('skills deletion hooks', () => {
       }, bucket)
 
       expect(result.providerCopy).toBe('deleted')
+      expect(result.providerCopyNames).toEqual([])
       expect(calls).toContain(
         'DELETE https://api.anthropic.com/v1/skills/skill_01',
       )
       expect(await countRows(schema.skills)).toBe(0)
     })
 
-    async function expectDeletedWithCopyLeft(skillId: string) {
+    async function expectDeletedWithCopyLeft(
+      skillId: string,
+      providerCopyNames: string[] = ['a-skill'],
+    ) {
       const result = await deleteUserSkill(testDb.db, {
         userId,
         skillId,
@@ -396,6 +400,7 @@ describe('skills deletion hooks', () => {
       expect(result).toMatchObject({
         skillDeleted: true,
         providerCopy: 'failed',
+        providerCopyNames,
       })
       expect(await countRows(schema.skills)).toBe(0)
       expect(await countRows(schema.skillVersions)).toBe(0)
@@ -408,6 +413,30 @@ describe('skills deletion hooks', () => {
 
       await expectDeletedWithCopyLeft(await seedUploadedSkill(userId))
       expect(calls).toEqual([])
+    })
+
+    it('names the copy as it was uploaded after a rename', async () => {
+      stubProvider()
+
+      const skillId = await seedUploadedSkill(userId)
+
+      await testDb.db.update(schema.skills)
+        .set({ name: 'billing-helper' })
+        .where(eq(schema.skills.id, skillId))
+
+      await expectDeletedWithCopyLeft(skillId, ['a-skill'])
+    })
+
+    it('gives both names of a copy whose name Anthropic does not accept', async () => {
+      stubProvider()
+
+      const skillId = await seedUploadedSkill(userId)
+
+      await testDb.db.update(schema.skills)
+        .set({ name: 'claude-api', providerUploadedName: 'bsk-c-api' })
+        .where(eq(schema.skills.id, skillId))
+
+      await expectDeletedWithCopyLeft(skillId, ['claude-api', 'bsk-c-api'])
     })
 
     it('deletes the skill and reports the copy when Anthropic refuses the delete', async () => {

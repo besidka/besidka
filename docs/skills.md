@@ -2009,8 +2009,11 @@ side), `server/utils/skills/scripts-toggle.ts` and the two routes
    skill is deleted all the same and the outcome is reported. The app route
    answers `providerCopy: 'failed'` and the page says that the copy may still
    be in the user's Anthropic workspace, with its name and where to delete it
-   (the Anthropic Console, under Skills). MCP `delete_skills` lists the id in
-   `deleted` and in `providerCopyFailed`, with the same advice in `message`.
+   (the Anthropic Console, under Skills). The name comes from
+   `providerCopyNames`: a rename in Besidka does not touch the copy, so it is
+   the name of the upload, read before the row goes. MCP `delete_skills`
+   lists the id in `deleted` and, with `copyNames`, in `providerCopyFailed`,
+   with the same advice in `message`.
    Until BES-445 such a delete was refused with a 502, so a user who had
    removed the key could not delete the skill at all. Turning scripts off
    works the same way: the setting goes off and the route reports
@@ -2714,7 +2717,7 @@ Commands are skills, so there are no separate command tools. Outputs include
 | `create_skill` | `skills:write` | none | `{ files: [{ path, content ≤ 200,000 chars }] ≤ 50, total ≤ 400 KiB, must include SKILL.md; argumentHint? }` | Saved disabled with `needs-review`. The license gate runs and rejects `restricted`. Returns `{ id, name, enabled: false, status: 'needs-review', licenseClass, findings: [{ type, path, line }], reviewUrl }` |
 | `update_skill` | `skills:write` | `destructiveHint` | `{ id (or the exact name), baseVersion, changes[] (put, delete or rename a file) ≤ 50, total ≤ 400 KiB }` | Writes a persisted pending version (section 3.4); the skill keeps its state and its current version until the user accepts (BES-656; before that it was disabled). Changing `name` is rejected with "use rename_skill". `LICENSE` and `NOTICE` are protected. Returns the pending version, its `sha256`, `findings`, `reviewUrl` and `diffSummary`. The app's accept and reject are bound to `{ version, sha256 }`, so a change after the user opened the review is refused with 409 |
 | `rename_skill` | `skills:write` | `idempotentHint`, not destructive | `{ id, name }` (regex, 1 to 64 characters, unique per user, reserved slash names refused) | Rewrites only the frontmatter `name`, as a new version (origin `rename`, note "Renamed from x"). Disables the skill and sets `needs-review` |
-| `delete_skills` | `skills:write` (audit change) | `destructiveHint` | `{ ids ≤ 20, confirm: z.literal(true) }` | `{ deleted, notFound }`; also deletes the skill's Anthropic copy with the user's key (S-5); a skill whose copy could not be deleted is deleted all the same, and its id is also in `providerCopyFailed`, with a `message` (BES-445) |
+| `delete_skills` | `skills:write` (audit change) | `destructiveHint` | `{ ids ≤ 20, confirm: z.literal(true) }` | `{ deleted, notFound }`; also deletes the skill's Anthropic copy with the user's key (S-5); a skill whose copy could not be deleted is deleted all the same, and `providerCopyFailed` also lists it as `{ id, copyNames }`, with a `message` (BES-445) |
 
 **How `rename_skill` handles the name rules.**
 
@@ -2761,7 +2764,7 @@ text and the memory write lock applies), `rename_skill` (and, until BES-656,
 version, a skill the
 user switches on while `needs-review` with nothing pending becomes `ready`,
 `LICENSE` and `NOTICE` are protected whatever the license class, and
-`delete_skills` deletes the provider copy through the shared `deleteUserSkill` (S-5); a failed provider delete does not stop the delete of the skill (BES-445): the id is in `deleted` and also in `providerCopyFailed`, with a message that says where to delete the copy.
+`delete_skills` deletes the provider copy through the shared `deleteUserSkill` (S-5); a failed provider delete does not stop the delete of the skill (BES-445): the id is in `deleted` and also, with the names of the copy, in `providerCopyFailed`, with a message that says where to delete the copy.
 
 **Sharing tools (S-13, later).** Behind the reserved name: `share_skill
 { id, expiresInDays ≤ 30 }` and `revoke_skill_shares` under `skills:share`, and

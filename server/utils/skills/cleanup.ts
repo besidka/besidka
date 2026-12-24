@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm'
+import { listProviderCopyNames } from '#shared/utils/skills/scripts'
 import * as schema from '~~/server/db/schema'
 import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -46,6 +47,7 @@ export interface DeleteUserSkillResult {
   skillObjectsDeleted: number
   objectCleanupFailed: boolean
   providerCopy: ProviderSkillDeleteOutcome | 'none'
+  providerCopyNames: string[]
 }
 
 export interface SkillChatCleanupResult {
@@ -175,14 +177,16 @@ export async function purgeUserSkills(
  * Deletes the Anthropic copy of the skill before its rows go. A failed
  * delete, also one without a key, does not stop the skill from being
  * deleted; the outcome is returned so the caller can point the user to the
- * Anthropic Console (BES-445).
+ * Anthropic Console (BES-445). The names of a copy that stayed are returned
+ * with it, because its row is the only record of them.
  */
 async function removeSkillProviderCopy(
   db: DbClient,
   input: { userId: number, skillId: string, logger: LoggerLike },
-): Promise<ProviderSkillDeleteOutcome | 'none'> {
+): Promise<Pick<DeleteUserSkillResult, 'providerCopy' | 'providerCopyNames'>> {
   const [skill] = await db.select({
     id: schema.skills.id,
+    name: schema.skills.name,
     providerSkillId: schema.skills.providerSkillId,
     providerSkillVersion: schema.skills.providerSkillVersion,
     providerUploadedName: schema.skills.providerUploadedName,
@@ -196,16 +200,23 @@ async function removeSkillProviderCopy(
     .limit(1)
 
   if (!skill?.providerSkillId || skill.providerDeletedAt) {
-    return 'none'
+    return { providerCopy: 'none', providerCopyNames: [] }
   }
 
-  return await removeProviderCopy({
+  const providerCopy = await removeProviderCopy({
     db,
     userId: input.userId,
     skill,
     apiKey: await loadAnthropicApiKeyOrNull(db, input.userId, input.logger),
     logger: input.logger,
   })
+
+  return {
+    providerCopy,
+    providerCopyNames: providerCopy === 'failed'
+      ? listProviderCopyNames(skill.name, skill.providerUploadedName)
+      : [],
+  }
 }
 
 /**
@@ -222,7 +233,7 @@ export async function deleteUserSkill(
   bucket: SkillBlobBucket = useFileStorage(),
 ): Promise<DeleteUserSkillResult> {
   const { userId, skillId, logger } = input
-  const providerCopy = await removeSkillProviderCopy(db, input)
+  const copyRemoval = await removeSkillProviderCopy(db, input)
 
   const [chatSettings, projectPins, files, versions, skills] = await db.batch([
     db.delete(schema.skillChatSettings)
@@ -267,7 +278,7 @@ export async function deleteUserSkill(
     projectSkillsDeleted: projectPins.length,
     skillObjectsDeleted: 0,
     objectCleanupFailed: false,
-    providerCopy,
+    ...copyRemoval,
   }
 
   if (!result.skillDeleted) {

@@ -362,7 +362,8 @@ just stale data.
   effort for the provider copies (it logs only the counts), so a copy that
   could not be deleted stays in the user's own Anthropic workspace, which the
   user controls, until the user deletes it in the Anthropic Console. A single
-  skill delete, by contrast, is refused while its copy cannot be deleted.
+  skill delete goes on in the same way when its copy cannot be deleted, and
+  names the copy to the user (BES-445).
 - **Deletions come back as rows without blobs.** A skill deleted in the
   window (or with its account) returns with its rows while its blobs under
   `user-skills/` are gone. Replay the deletes from Axiom
