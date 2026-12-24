@@ -2,7 +2,6 @@
   <details
     ref="dropdown"
     class="dropdown dropdown-end shrink-0"
-    @keydown.escape.stop="close"
   >
     <summary
       data-testid="models-picker-filter-trigger"
@@ -153,6 +152,8 @@ const hasActiveFilter = computed<boolean>(() => {
     || visionOnly.value
     || capabilities.value.length > 0
 })
+
+useDropdownKeyboard(dropdown)
 
 onClickOutside(dropdown, () => {
   close()

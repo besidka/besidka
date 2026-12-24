@@ -93,6 +93,8 @@ const emit = defineEmits<{
 const dropdownRef = useTemplateRef<HTMLDetailsElement>('dropdownRef')
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdownRef)
 
+useDropdownKeyboard(dropdownRef)
+
 function closeDropdown() {
   if (dropdownRef.value) {
     dropdownRef.value.open = false
