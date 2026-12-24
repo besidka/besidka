@@ -151,7 +151,7 @@
 		"ulid": "^3.0.2",
 		"unpdf": "^2.2.3",
 		"vue": "3.6.0-rc.17",
-		"vue-router": "5.4.0",
+		"vue-router": "5.7.6",
 		"web-haptics": "0.0.6",
 		"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
 		"yaml": "2.9.1",

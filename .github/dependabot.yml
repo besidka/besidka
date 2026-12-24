@@ -97,7 +97,7 @@ updates:
       - dependency-name: "@vite-pwa/nuxt"
         update-types: ["version-update:semver-major"]
       - dependency-name: "vue-router"
-        versions: [">=5.5.0"]
+        versions: [">5.7.6"]
       - dependency-name: "@nuxtjs/color-mode"
         versions: [">=4.1.0"]
     labels:
