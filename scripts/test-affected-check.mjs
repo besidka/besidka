@@ -5001,7 +5001,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(tool-rounds|chat-stream-heartbeat|tool-approval-policy|connectors-parts|connectors-policy|besidka-tool-permissions)\.ts|shared\/types\/chat-errors\.d\.ts|server\/utils\/ai\/(stream-stall|tool-rounds|tool-loop)\.ts|server\/utils\/chats\/(stream-heartbeat|errors|request-schema|branch|share-public-parts)\.ts|server\/utils\/connectors\/(call-limits|mcp-client|persist|send-tools|tool-review|page)\.ts|server\/utils\/tool-approval\/.*\.ts|server\/utils\/besidka-tools\/(chat-adapter|permissions)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/composables\/(chat|tool-rounds)\.ts|app\/components\/Chat\/ToolRounds\.vue|app\/pages\/chats\/\[slug\]\.vue)$/,
+        /^(shared\/utils\/(tool-rounds|chat-stream-heartbeat|tool-approval-policy|connectors-parts|connectors-policy|besidka-tool-permissions|besidka-chat-client)\.ts|shared\/types\/chat-errors\.d\.ts|server\/utils\/ai\/(stream-stall|tool-rounds|tool-loop)\.ts|server\/utils\/chats\/(stream-heartbeat|errors|request-schema|branch|share-public-parts)\.ts|server\/utils\/connectors\/(call-limits|mcp-client|persist|send-tools|tool-review|page)\.ts|server\/utils\/tool-approval\/.*\.ts|server\/utils\/besidka-tools\/(chat-adapter|permissions)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/composables\/(chat|tool-rounds)\.ts|app\/components\/Chat\/ToolRounds\.vue|app\/pages\/chats\/\[slug\]\.vue)$/,
       tests: connectorRuntimeTests,
     },
     {
@@ -5241,7 +5241,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/pages\/chats\/skills\/index\.vue|app\/components\/Profile\/Skills\/.*|app\/components\/History\/PageShell\.vue|app\/layouts\/profile\.vue|app\/composables\/(skills-library|skill-archive-inspector|skill-editor|skill-jev-screen)\.ts|app\/utils\/(relative-time|skill-file-tree|skill-findings|skill-findings-rescan|skill-labels|skill-editor)\.ts|app\/types\/skills-ui\.d\.ts|shared\/types\/skills\.d\.ts|shared\/utils\/skills\/(findings|hidden-characters|diff|archive|path|edit|compose|frontmatter|blank|mode|templates\/.*|finding-.*|file-set-findings|frontmatter-findings|known-names|lookalikes|url-hosts|update-changes|jev-findings|runtime-notice)\.ts|shared\/utils\/skills-policy\.ts|tests\/setup\/helpers\/skills-ui\.ts|tests\/e2e\/helpers\/skills\.ts)$/,
+        /^(app\/pages\/chats\/skills\/index\.vue|app\/components\/Profile\/Skills\/.*|app\/components\/History\/PageShell\.vue|app\/layouts\/profile\.vue|app\/composables\/(skills-library|skill-archive-inspector|skill-editor|skill-jev-screen)\.ts|app\/utils\/(relative-time|skill-file-tree|skill-findings|skill-findings-rescan|skill-labels|skill-editor)\.ts|app\/types\/skills-ui\.d\.ts|shared\/types\/skills\.d\.ts|shared\/utils\/besidka-chat-client\.ts|shared\/utils\/skills\/(findings|hidden-characters|diff|archive|path|edit|compose|frontmatter|blank|mode|templates\/.*|finding-.*|file-set-findings|frontmatter-findings|known-names|lookalikes|url-hosts|update-changes|jev-findings|runtime-notice)\.ts|shared\/utils\/skills-policy\.ts|tests\/setup\/helpers\/skills-ui\.ts|tests\/e2e\/helpers\/skills\.ts)$/,
       tests: skillsManagerTests,
     },
     {

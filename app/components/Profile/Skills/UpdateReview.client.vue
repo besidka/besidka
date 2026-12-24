@@ -64,7 +64,7 @@
           License
         </dt>
         <dd data-testid="skill-update-license">
-          {{ getSkillLicenseLabel(pending.licenseClass) }}
+          {{ getSkillLicenseLabel(pending.licenseClass, pending.sourceKind) }}
         </dd>
       </dl>
 
@@ -160,7 +160,9 @@
         <span>
           The license changed from
           {{ getSkillLicenseLabel(diff.license.before.class) }} to
-          {{ getSkillLicenseLabel(diff.license.after.class) }}.
+          {{
+            getSkillLicenseLabel(diff.license.after.class, pending.sourceKind)
+          }}.
         </span>
       </div>
 
@@ -682,6 +684,21 @@ async function reload() {
   await refreshSkillData(props.skillId)
 }
 
+/**
+ * The answer is saved and the dialog is closed, so a failed reload must not
+ * read as a failed answer: it gets its own message.
+ */
+async function refreshAfterClose(skillId: string) {
+  try {
+    await refreshSkillData(skillId)
+  } catch (exception) {
+    useErrorMessage(
+      'The skills list could not be reloaded',
+      parseError(exception).message,
+    )
+  }
+}
+
 async function onAccept() {
   const next = pending.value
   const reviewed = skill.value
@@ -707,13 +724,14 @@ async function onAccept() {
     )
 
     emit('close')
-    await refreshSkillData(props.skillId)
+    showAcceptedSkillVersion(reviewed.id, result.version)
     useSuccessMessage(
       `${reviewed.name} is now v${result.version}`,
       result.enabled
         ? 'It is on and uses this version from your next message.'
         : undefined,
     )
+    await refreshAfterClose(reviewed.id)
 
     if (!result.enabled) {
       await actions.offerToTurnOn(reviewed)
@@ -749,7 +767,7 @@ async function onReject() {
       body: { version: next.version, sha256: next.sha256 },
     })
     emit('close')
-    await refreshSkillData(props.skillId)
+    await refreshAfterClose(props.skillId)
   } catch (exception) {
     const parsedException = parseError(exception)
 

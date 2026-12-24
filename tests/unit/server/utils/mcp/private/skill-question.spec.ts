@@ -188,6 +188,7 @@ describe('the question about a skill update over MCP', () => {
       skillId,
       currentVersion: 1,
       pendingVersion: 2,
+      replacedPendingVersion: null,
       sha256: expect.any(String),
     })
     expect([yes, no]).toEqual([
@@ -201,6 +202,32 @@ describe('the question about a skill update over MCP', () => {
     expect(message).toContain('New links go to docs.example.com.')
     expect(message).toContain('your chats use the new version at once')
     expect(message).not.toMatch(/https?:|\n|undefined/)
+  })
+
+  it('says that the change replaced an update that waited', async () => {
+    await update(put('a.md', 'A\n'))
+
+    const input = put('b.md', 'B\n')
+    const data = await askAbout(input)
+
+    expect(lastQuestion().message).toContain(
+      'This change replaced version 2, an update that was still waiting',
+    )
+    expect(data).toMatchObject({
+      pendingVersion: 3,
+      replacedPendingVersion: 2,
+    })
+
+    const kept = await update(input, { status: 'declined', data })
+    const accepted = await update(input, { status: 'accepted', data })
+
+    expect(kept).toMatchObject({ accepted: false })
+    expect(accepted).toMatchObject({ accepted: true })
+
+    for (const { message } of [kept, accepted]) {
+      expect(message).toContain('This change replaced version 2')
+      expect(message).toContain('Tell the user.')
+    }
   })
 
   it('says that a skill that is off stays off', async () => {

@@ -36,21 +36,29 @@
       >
         {{ skill.description }}
       </p>
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span
-          v-if="skill.command && commandsFeature.active"
-          class="badge badge-soft badge-sm"
-          data-testid="skill-detail-command"
-        >
-          /{{ skill.command }}
-        </span>
-        <span class="badge badge-soft badge-sm">
-          {{ getSkillLicenseLabel(skill.license.class) }}
-        </span>
-        <span class="text-base-content/70">
-          {{ formatSkillVersions(skill).join(' · ') }} ·
-          {{ formatSkillSource(skill) }}
-        </span>
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs">
+          <span
+            v-if="skill.command && commandsFeature.active"
+            class="badge badge-soft badge-sm"
+            data-testid="skill-detail-command"
+          >
+            /{{ skill.command }}
+          </span>
+          <span class="badge badge-soft badge-sm">
+            {{ getSkillLicenseLabel(skill.license.class, skill.sourceKind) }}
+          </span>
+          <span class="text-base-content/70">
+            {{ formatSkillVersions(skill).join(' · ') }} ·
+            {{ formatSkillSource(skill) }}
+          </span>
+        </div>
+        <ProfileSkillsModeControl
+          :skill="skill"
+          :is-disabled="actions.isBusy(skill.id)"
+          test-id="skill-detail-mode"
+          @select="onSelectMode"
+        />
       </div>
     </div>
 
@@ -162,6 +170,7 @@
 <script setup lang="ts">
 import { parseError } from 'evlog'
 import { SKILL_MD_FILE_NAME } from '#shared/utils/skills/path'
+import type { SkillMode } from '#shared/utils/skills/mode'
 import type { SkillDetailTab } from '~/types/skills-ui.d'
 
 const TABS: Array<{ id: SkillDetailTab, label: string }> = [
@@ -215,6 +224,14 @@ async function onTabKeydown(event: KeyboardEvent) {
 
   await nextTick()
   document.getElementById(`skill-tab-${next.id}`)?.focus()
+}
+
+async function onSelectMode(mode: SkillMode) {
+  if (!skill.value) {
+    return
+  }
+
+  await actions.setMode(skill.value, mode)
 }
 
 async function onCheckUpdates() {

@@ -118,7 +118,7 @@ const renderedLines = computed(() => {
 
     return {
       number,
-      text: showHiddenCharacters(text),
+      text: showHiddenCharacters(text, { isWhole: true }),
       findings: lineFindings,
       markers: [...new Set(lineFindings.map((finding) => {
         return getFindingMarker(finding.type)
