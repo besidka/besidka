@@ -102,8 +102,6 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "vue-router"
         versions: [">5.7.6"]
-      - dependency-name: "@nuxtjs/color-mode"
-        versions: [">=4.1.0"]
       - dependency-name: "evlog"
         versions: [">=2.41.0"]
     labels:

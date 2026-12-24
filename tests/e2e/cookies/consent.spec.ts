@@ -26,6 +26,10 @@ interface ConsentChangedPayload {
   changed: string[]
 }
 
+interface IdleGate {
+  releaseIdleCallbacks: () => void
+}
+
 test.use({
   storageState: {
     cookies: [],
@@ -72,6 +76,32 @@ async function readColorModeKey(page: Page) {
   return page.evaluate((key) => {
     return localStorage.getItem(key)
   }, COLOR_MODE_KEY)
+}
+
+async function holdIdleCallbacks(page: Page) {
+  await page.addInitScript(() => {
+    const requestIdle = window.requestIdleCallback.bind(window)
+    const held: IdleRequestCallback[] = []
+    let isHolding = true
+
+    window.requestIdleCallback = (callback, options) => {
+      if (!isHolding) {
+        return requestIdle(callback, options)
+      }
+
+      return held.push(callback)
+    }
+
+    Object.assign(window, {
+      releaseIdleCallbacks: () => {
+        isHolding = false
+
+        for (const callback of held.splice(0)) {
+          callback({ didTimeout: false, timeRemaining: () => 0 })
+        }
+      },
+    })
+  })
 }
 
 async function readModelKey(page: Page) {
@@ -484,6 +514,29 @@ test.describe('Cookie consent banner', () => {
       expect(consent.granted).toEqual(['necessary'])
       expect(await readModelKey(page)).toBeNull()
     })
+  })
+
+  test('a theme changed before the page is idle is not stored without '
+    + 'consent', async ({ page }) => {
+    await holdIdleCallbacks(page)
+    await page.goto('/')
+
+    const themeSwitcher = page
+      .locator('[data-testid="theme-switcher"]:visible')
+      .first()
+
+    await themeSwitcher.click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await expect(themeSwitcher).toHaveAttribute(
+      'aria-label',
+      'Switch to dark theme',
+    )
+
+    await page.evaluate(() => {
+      (window as unknown as IdleGate).releaseIdleCallbacks()
+    })
+
+    expect(await readColorModeKey(page)).toBeNull()
   })
 
   test('Reject all records a necessary-only decision the server accepts, '

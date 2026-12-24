@@ -1,6 +1,7 @@
 const COLOR_MODE_STORAGE_KEY = 'nuxt-color-mode'
 const RECEIPT_DELAY_MS = 150
 const RECEIPT_TIMEOUT_MS = 5000
+const DEFERRED_WRITE_TIMEOUT_MS = 1000
 
 interface ConsentReceipt {
   id: string
@@ -34,11 +35,12 @@ async function sendConsentReceipt(receipt: ConsentReceipt): Promise<void> {
 
 /**
  * Keeps the color-mode preference out of storage until the user consents
- * to the preferences category. `@nuxtjs/color-mode` writes its preference
- * synchronously when its own plugin runs, which precedes this plugin, so the
- * key is removed in the same synchronous startup pass. The write-then-purge
- * window is never persisted across a reload; the head script only reads the
- * key on the next load, by which time it is gone.
+ * to the preferences category. `@nuxtjs/color-mode` does not write on load
+ * (`persistOnLoad: false`), so the startup purge only removes a key from an
+ * earlier visit. The module writes each change of the theme, and the watcher
+ * removes that key again. A change before the page is idle is the exception:
+ * the module writes it from its own idle callback, so the purge runs once more
+ * from an idle callback that is queued after it.
  */
 export default defineNuxtPlugin((nuxtApp): void => {
   const {
@@ -68,9 +70,14 @@ export default defineNuxtPlugin((nuxtApp): void => {
     }
   }
 
-  if (!isAllowed('preferences')) {
-    purgeColorModeStorage()
+  function purgeWithoutConsent(): void {
+    if (!isAllowed('preferences')) {
+      purgeColorModeStorage()
+    }
   }
+
+  purgeWithoutConsent()
+  onNuxtReady(purgeWithoutConsent, { timeout: DEFERRED_WRITE_TIMEOUT_MS })
 
   onConsentChange(({ granted, denied, changed }): void => {
     if (granted.includes('preferences')) {
@@ -111,11 +118,7 @@ export default defineNuxtPlugin((nuxtApp): void => {
 
   watch(
     () => colorMode.preference,
-    (): void => {
-      if (!isAllowed('preferences')) {
-        purgeColorModeStorage()
-      }
-    },
+    purgeWithoutConsent,
     { flush: 'post' },
   )
 

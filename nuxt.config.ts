@@ -788,6 +788,7 @@ export default defineNuxtConfig({
   },
   colorMode: {
     dataValue: 'theme',
+    persistOnLoad: false,
   },
   modules,
   evlog: {
