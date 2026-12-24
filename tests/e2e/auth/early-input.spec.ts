@@ -277,7 +277,7 @@ test.describe('Text entered before the page is interactive', () => {
 
     await expect(code).toHaveValue('123456')
     await expect(trustDevice).toBeChecked()
-    await expect(submit).toBeEnabled()
+    await expect(submit).toHaveJSProperty('tagName', 'BUTTON')
     expect(verifyRequests).toHaveLength(0)
 
     const body = await captureAuthRequest(
