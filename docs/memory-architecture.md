@@ -1346,7 +1346,7 @@ model) and nothing is saved. `aboutMe` accepts only `null`.
 - Memory extraction, import and the project refresh call `generateText`
   with `output: Output.object({ schema, name: 'MemoryExtraction' })` and read
   `result.output` (2026-10-26; `generateObject` is deprecated in AI SDK 7).
-  The research clarifier still uses `generateObject`.
+  The research clarifier does the same (BES-222).
 - The topical never-store classes are detected by the extractor's
   `neverStore` flag and, for home address, immigration status and criminal
   history, by narrow deterministic detectors (3.17); live location and
@@ -4402,7 +4402,7 @@ issue is named.
   a Vectorize evaluation for projects above the 2 MB text cap. #539: a token
   budget for chat history on 128k to 262k context models. #540: moving the
   deep-research clarifier from `generateObject` to `generateText` with
-  `output`.
+  `output` (done, BES-222).
 
 ### Backfill throughput without parallel chats (2026-10-27)
 
