@@ -14,7 +14,10 @@ its trigger, so each menu adds the rest from shared code.
 
 `useDropdownPlacement()` opens the menu upward when there is no room below, and
 sets the free height of that side in `--dropdown-free-height` when the list is
-higher than that.
+higher than that. The height ends inside a row, under its label. For a trigger
+that is not always near the right edge of the screen it also returns
+`isStartAligned`: the menu then opens from the left end of the trigger instead
+of running off the left edge (BES-681).
 
 ## Rules
 

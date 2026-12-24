@@ -159,6 +159,56 @@ describe('useDropdownPlacement', () => {
       .toBe('184px')
   })
 
+  it('ends a list that does not fit inside the last row with room', () => {
+    setVisualViewport({ offsetTop: 0, height: 300 })
+
+    const { dropdown, menu, updatePlacement } = setup(100)
+    const rowTops = [4, 52, 109, 166]
+
+    for (const top of rowTops) {
+      const item = document.createElement('li')
+      const row = document.createElement('button')
+
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue({
+        top,
+        height: 48,
+      } as DOMRect)
+      item.append(row)
+      menu.append(item)
+    }
+
+    dropdown.open = true
+    updatePlacement()
+
+    expect(dropdown.style.getPropertyValue('--dropdown-free-height'))
+      .toBe('145px')
+  })
+
+  it.each([
+    { right: 220, isStart: true },
+    { right: 382, isStart: false },
+  ])('aligns a 256 px menu to the start, trigger end at $right: $isStart',
+    ({ right, isStart }) => {
+      const {
+        dropdown,
+        trigger,
+        menu,
+        isStartAligned,
+        updatePlacement,
+      } = setup(100)
+
+      Object.defineProperty(menu, 'offsetWidth', { value: 256 })
+      vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
+        top: 100,
+        bottom: 132,
+        right,
+      } as DOMRect)
+      dropdown.open = true
+      updatePlacement()
+
+      expect(isStartAligned.value).toBe(isStart)
+    })
+
   it('sets no height for a menu that fits, also after it did not', () => {
     setVisualViewport({ offsetTop: 0, height: 300 })
 
