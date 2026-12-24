@@ -3,7 +3,8 @@ name: iOS check
 # Opens a deployed page in the iPhone Simulator, in Safari and as the
 # home-screen app, so that an iOS check does not need the owner's computer
 # (BES-663). Start it with `node scripts/ios-check.mjs`, see the workflows
-# README. It runs the caller's steps, so it must never hold a secret.
+# README. It runs the caller's steps and npm packages without a lockfile, so it
+# must never hold a secret or reach the cache that the production deploy uses.
 on:
   workflow_dispatch:
     inputs:
@@ -21,6 +22,7 @@ jobs:
     name: Check
     runs-on: macos-26
     timeout-minutes: 45
+    cache-mode: none
     permissions:
       contents: read
     env:

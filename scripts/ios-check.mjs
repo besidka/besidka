@@ -53,7 +53,7 @@ import { ghApi, runWorkflow, waitForRun } from './pr.mjs'
 
 const ACTIONS = 'repos/besidka/besidka/actions'
 const WORKFLOW = 'ios-check.yml'
-const WAIT = { timeout: 60 * 60_000, interval: 20_000 }
+const WAIT = { timeout: 75 * 60_000, interval: 20_000 }
 const MAX_ATTEMPTS = 5
 const MAX_STEPS_LENGTH = 60_000
 const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024

@@ -624,10 +624,12 @@ export default async (ios) => {
 - The simulator is an iPhone 17 with iOS 26.5, the newest on the GitHub runner.
   A newer iOS and a real iPhone stay with the owner.
 - The repository is public, so anybody can read the log and, until the command
-  deletes them, the screenshots. Use a throwaway account of the preview, never
+  deletes them, the screenshots (one day at most when the command stops early). Use a throwaway account of the preview, never
   the preview test account or the owner's.
-- The workflow runs the caller's code, so it must never hold a secret. Its token
-  can only read the repository.
+- The workflow runs the caller's code and npm packages without a lockfile, so it
+  must never hold a secret. Its token can only read the repository, and
+  `cache-mode: none` keeps it away from the build cache of `main`, which the
+  production deploy restores.
 - The home-screen app starts with a copy of Safari's cookies and then has its own
   storage. What you set in Safari before `installApp` (cookie consent) carries
   over, what you set after it does not.

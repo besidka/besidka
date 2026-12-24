@@ -102,6 +102,7 @@ describe('ios-check.yml', () => {
     expect(Object.keys(on)).toEqual(['workflow_dispatch'])
     expect(Object.keys(jobs)).toHaveLength(1)
     expect(job.permissions).toEqual({ contents: 'read' })
+    expect(job['cache-mode']).toBe('none')
     expect(job.steps[0].with['persist-credentials']).toBe(false)
     expect(content).not.toMatch(/secrets\.|github\.token|environment:/)
   })
