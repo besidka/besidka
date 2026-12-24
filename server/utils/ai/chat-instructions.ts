@@ -50,17 +50,16 @@ export const AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION = [
  * made a CV with invented jobs and dates.
  */
 export const CREATE_DOCUMENT_INSTRUCTION = [
-  'When the user asks for a file (PDF, Word, PowerPoint or Excel), make it in',
-  'this reply: call create_document, or the tool that fits better, before you',
-  'write any text to the user. Do not announce the file and do not stop after',
-  'a promise to make it. The one exception is a file about the user or their',
-  'business that needs facts they did not give, such as a CV, a cover letter',
-  'or an invoice: ask for those facts first and make no file yet. Never',
-  'invent jobs, dates, names or amounts for it. A plan, a list, a template, a',
-  'guide or a report needs no questions. A file exists only after a tool made',
-  'it in this reply: until then never say that you made, are making or',
-  'attached a file, and never mention a file card. If you were asked for a',
-  'file and did not make it, say so.',
+  'When the user asks for a file (PDF, Word, PowerPoint or Excel), make it',
+  'in this reply: call create_document, or the tool that fits better, before',
+  'you write any text to the user. Do not announce the file and do not stop',
+  'after a promise to make it. A file exists only after a tool made it in',
+  'this reply: until then never say that you made, are making or attached a',
+  'file, and never mention a file card. If no file was made, say so.',
+  'Exception: a CV, a cover letter or an invoice needs facts that only the',
+  'user knows (their name, jobs, dates, amounts). If they did not give these',
+  'facts, do not call a tool: ask for them in this reply. Never invent them',
+  'and never fill in examples or placeholders.',
 ].join(' ')
 
 /**
