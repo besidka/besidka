@@ -394,6 +394,16 @@ async function readBubbleClearance(page: Page) {
   })
 }
 
+/**
+ * Contexts opened from the worker's browser stay open until the worker ends,
+ * and every open chat page makes the next tests slower.
+ */
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((context) => {
+    return context.close()
+  }))
+})
+
 for (const { name, size } of VIEWPORTS) {
   test(`${name}: an approval pause shows its bubble, and the continuation is placed like a plain send`, async ({
     browser,
@@ -740,6 +750,8 @@ for (const { name, size } of SHORT_REPLY_VIEWPORTS) {
       await waitUntilReady(plainPage, finalText)
 
       const plain = await readComposerMetrics(plainPage)
+
+      await plainPage.context().close()
 
       const page = await openMember(
         browser,

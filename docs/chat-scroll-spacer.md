@@ -1,6 +1,6 @@
 # Chat scroll and spacer behavior
 
-Last updated: November 25, 2026
+Last updated: December 24, 2026
 Scope: `app/composables/chat-scroll-spacer.ts`,
 `app/composables/chat-image-ui.ts`, and `app/components/ChatInput.client.vue`
 
@@ -33,9 +33,11 @@ message list or to the composer.
 5. The user's message slides down the screen.
 6. Nothing fixes it until the next spacer event.
 
-The spacer does not watch the page. It is recomputed only on a fixed list of
-events. Anything that changes the layout between two of them is invisible to
-it. These are all the events in `app/composables/chat-scroll-spacer.ts` today:
+The other direction fails too: an element that arrives or grows late pushes
+everything below it down, and the approval bubble ends under the composer.
+
+The spacer is recomputed only on a fixed list of events. These are all the
+events in `app/composables/chat-scroll-spacer.ts` today:
 
 | Event | Function | What it does |
 | --- | --- | --- |
@@ -43,15 +45,49 @@ it. These are all the events in `app/composables/chat-scroll-spacer.ts` today:
 | The assistant message is the last one and the status is `ready` | `captureMessageDimensions()` then `adjustSpacerAfterResponse()` after a 150 ms debounce | The final adjust. Runs once per message id |
 | Regenerate (`chat:regenerate`) | `pushUserMessageToTop()` | Pins the user message again |
 | Continuation (`chat:continue`) | `pinUserMessageForContinuation()` | Pins and stores the scroll target |
-| The messages container resizes, only while a continuation target is stored | `keepContinuationPinned()` (a `ResizeObserver` through `useResizeObserver`) | Grows the spacer and returns to the target |
-| Composer height report (`chat-input:height`) | `scheduleFitSpacerToInputHeight()` then `fitSpacerToInputHeight()` | Updates `inputHeight`. Fits the spacer only while no push has run and no user message exists |
+| The messages container resizes while a continuation target is stored | `onMessagesResize()` then `keepContinuationPinned()` (a `ResizeObserver` through `useResizeObserver`) | Grows the spacer and returns to the target |
+| The messages container resizes after a turn was placed, until the reader moves the view | `onMessagesResize()` then `followPushedUserMessage()`, `followFinishedReply()` or `scrollToContentBottom()` | Places the turn again from the real heights. See [A placement follows late heights](#a-placement-follows-late-heights) |
+| Composer height report (`chat-input:height`) | `scheduleFitSpacerToInputHeight()` then `fitSpacerToInputHeight()`; `growSpacerToClearInput()` | Updates `inputHeight`. Fits the spacer while no push has run and no user message exists. After a push it only grows a spacer that is smaller than the composer. With a draft typed it only updates `inputHeight` |
 | Scroll button, focus or typing in the composer (`chat:scroll-to-bottom`) | the hook handler, `resetSpacer()` for a tall last pair | Scrolls to the end |
 | The keyboard inset changes | the `keyboardInset` watcher | Scrolls by the growth and re-fits |
 | A research turn or a pending image skeleton starts | `reservePinnedSpace()`, called from `app/pages/chats/[slug].vue` | Reserves the pinned space |
 
 `chat:submit` only resets flags. The `status` and `slug` watchers only clear
-the stored continuation target. No other code recomputes the spacer, and the
-final adjust runs once, at `ready`.
+the stored targets. No other code recomputes the spacer, and the final adjust
+runs once, at `ready`.
+
+### A placement follows late heights
+
+A message is measured a fixed 150 ms after it rendered, but its text comes from
+the async `MDCCached` component. On a slow phone a 22-sentence message is
+still one 36 px row at that moment and becomes 632 px later. A turn placed from
+the first number leaves the reply, and its approval bubble, hundreds of pixels
+under the composer (BES-552, BES-474). Images in Markdown, cards and notes can
+arrive later still.
+
+So the composable remembers how the last turn was placed (`turnPlacement`:
+`pushed`, `finished` or `bottom`, with its scroll target). When the messages
+container resizes, `onMessagesResize()` compares the last user message and the
+reply with the heights the placement used, and does nothing when neither
+changed. Otherwise it places the turn the same way again:
+
+- `pushed`: the spacer grows to what the real height needs and never shrinks,
+  because the reply may already be growing below. The view moves to the new
+  target, smoothly only when the first smooth scroll was still running.
+- `finished`: the full `placeFinishedReply()` when the user message changed.
+  When only the reply changed (a late image), the view stays and the spacer
+  and the approval bubble follow.
+- `bottom`: back to the end of the content.
+
+A `ResizeObserver` callback runs before the paint, so the wrong position is
+not seen.
+
+**The reader always wins.** The placement is dropped by a `wheel` (after the
+250 ms momentum window), a `touchmove`, any `pointerdown` in the scroll
+container, a scroll key, Enter or Tab outside an editable element,
+`chat:submit`, `chat:scroll-to-bottom`, `reservePinnedSpace()`, a continuation
+pin and a change of chat. "Any `pointerdown`" is on purpose: a reader who opens
+a box must not be moved because that box grew.
 
 ### The rule
 
@@ -134,50 +170,39 @@ an answer, or a chip, skeleton or overlay in the composer.
 
 ### Elements that exist today
 
-"Covered" names the trigger. "NOT covered" means no trigger of its own; the
-open items are listed after the table.
+"Covered" names the trigger. Changes that are left alone on purpose are
+listed after the table.
 
 | Element | Where | Covered by |
 | --- | --- | --- |
+| User message text (async `MDCCached`) | The last user message; one short row until its Markdown is parsed | `onMessagesResize()`: the turn is placed again from the real height |
 | Approval bubble (`Chat/ToolApprovalBubble.vue`) with its Gmail draft (`Reasoning/GmailDraft.vue`) and Calendar event (`Reasoning/CalendarEvent.vue`) cards | Sibling after the last message; leaves when the tool settles | The pause: `revealApprovalBubble()` in the final adjust. The leave during a continuation: the pin spacer is sized as if the bubble had left already (`getLeavingApprovalBubbleHeight()`), so nothing is clamped; `keepContinuationPinned()` covers the rest |
 | Drive change card (`Reasoning/DriveChange.vue`, four variants: the folder to create, a file to create, a rename, a move; text only, no `details`; the folder, rename and move variants have no scrolling region; the file variant has one content region of fixed maximum height, `max-h-60` with `overflow-auto`, that holds the whole text or a text table; the variants differ in height and every height is fixed at pause time) | Inside the approval bubble (sibling after the last message) and in `ApprovalStep.vue`, at pause time with its final height (the names and the content come from the stored part, nothing loads later); leaves when the tool settles | The same as the Gmail draft and Calendar event cards: `revealApprovalBubble()` at the pause (a bubble taller than the viewport reveals down to its top, a case in `chat-scroll-spacer.spec.ts`); at the leave, the pin spacer pre-sized for the leaving bubble and `keepContinuationPinned()`. `getAffectedTests` maps the file to the four spacer suites |
-| Approval step inside the reasoning box (`Reasoning/ApprovalStep.vue`, same cards) | In the message | The final adjust at `ready`. Its user-opened `details` (Arguments, Text to save): NOT covered |
-| Reasoning box auto-collapse when the text starts (`Reasoning.vue`, `isMainExpanded`) | Top of the last assistant message, mid-stream | NOT covered by a trigger. The pin was sized from the user message, so it only clamps if the reply falls below that; the final adjust corrects the rest |
-| Reasoning box opened or closed by the user after `ready` | Same | NOT covered |
+| Approval step inside the reasoning box (`Reasoning/ApprovalStep.vue`, same cards) | In the message | The final adjust at `ready`. Its user-opened `details` (Arguments, Text to save): the reader's own move, left alone on purpose |
+| Reasoning box auto-collapse when the text starts (`Reasoning.vue`, `isMainExpanded`) | Top of the last assistant message, mid-stream | Nothing to cover: the pin is sized from the user message with an empty reply, so a shorter reply can never clamp it. The final adjust does the rest |
+| Reasoning box opened or closed by the user after `ready` | Same | The reader's own move, left alone on purpose |
 | Pending image skeleton (phantom, then real) | Standalone message or inline | `reservePinnedSpace('instant')` on the rising edge; the swap is height neutral because turns are gated on `isTurnActive` |
 | Generic loader (`Chat/Loader.client.vue`) | After the last message | Nothing to cover: it is `h-0` with an absolutely placed bubble and only fades (`opacity-0`), so showing and hiding it never changes the page height |
 | Research clarify and pending blocks | Siblings of the message list | `reservePinnedSpace()` from the `[slug].vue` watcher |
-| Artifact card (`Chat/Artifact/Card.vue`), document card (`Chat/Document.vue`) | Message parts; streaming, ready and failed states differ in height | The final adjust at `ready`. A state change mid-turn: NOT covered |
-| Created Google file card (`Chat/GoogleFile.vue`, BES-468; the preview in the side panel is out of flow) | Message part, ordered after the text by `isOutputCardPart`; mounts when `google__drive_create_file` reaches `output-available` with a Drive id, with its final height at once (a fixed title row and one action row, no loading state, nothing arrives later) | The final adjust at `ready`. It grows the last message in one step like a streamed text chunk, so the spacer shrinks the same way; no state change after mount. No trigger of its own and no e2e case: NOT covered |
-| Code run card (`Chat/CodeExecution.vue`), "Show more lines" and the details opened inline by the user (`isExpanded`) | In the message | The final adjust at `ready` for the card itself. A user toggle after `ready`: NOT covered. The detail view in the side panel (`CodeExecution/Detail.vue`) is out of flow |
+| Artifact card (`Chat/Artifact/Card.vue`), document card (`Chat/Document.vue`) | Message parts; streaming, ready and failed states differ in height | The final adjust at `ready`; a change of height after it: `onMessagesResize()`. A state change mid-turn cannot clamp the pin (see the reasoning box) |
+| Created Google file card (`Chat/GoogleFile.vue`, BES-468; the preview in the side panel is out of flow) | Message part, ordered after the text by `isOutputCardPart`; mounts when `google__drive_create_file` reaches `output-available` with a Drive id, with its final height at once (a fixed title row and one action row, no loading state, nothing arrives later) | The final adjust at `ready`. It grows the last message in one step like a streamed text chunk, so the spacer shrinks the same way; no state change after mount. No trigger of its own and no e2e case |
+| Code run card (`Chat/CodeExecution.vue`), "Show more lines" and the details opened inline by the user (`isExpanded`) | In the message | The final adjust at `ready` for the card itself. A user toggle after `ready`: the reader's own move, left alone on purpose. The detail view in the side panel (`CodeExecution/Detail.vue`) is out of flow |
 | Generated image (`Chat/GeneratedImage.vue`) | In the message | By design: the box reserves its height with `aspectRatio` and a same-size skeleton, so the image loading does not resize it |
-| Images in Markdown text | In the message | NOT covered. The app has no `ProseImg` override and no reserved size, so a lazy image that loads after the measurement grows the message |
-| Error card (`Chat/ErrorCard.vue`) | Replaces the reply text when a turn fails | NOT covered: the turn ends in `error`, and the final adjust runs only at `ready` |
-| Files, Drive files (`Chat/DriveFiles.vue`), omitted-context note, connectors notice, Google tools withheld note (`Chat/GoogleToolsWithheld.vue`, a collapsed `details` above the answer, present from the first render of the message and never removed; a user toggle: NOT covered, like the other `details`), URL sources, auto web search chip, tool rounds, reply stopped | In the message, mostly at the end of a turn | The final adjust at `ready` (they appear before or with it) |
-| Composer attachments row: file chips, upload skeleton, Drive import note, link skeleton, pasted-text chips, setting tiles (`SettingTile.vue`, 150 ms height transition) | In the composer root, counted on purpose | `chat-input:height` from the `useElementSize` watcher (every change while the textarea is empty, only the first one with a draft typed), from the tiles watcher (tiles appearing or leaving, draft typed), from `chat:attach-file`, with `chat:scroll-to-bottom` on attach. With a draft typed, removing a chip or finishing an upload is NOT reported; it only refreshes at the next report |
+| Images in Markdown text | In the message | `onMessagesResize()`. The app has no `ProseImg` override and no reserved size, so a lazy image that loads after the measurement grows the message; the spacer and the approval bubble follow |
+| Error card (`Chat/ErrorCard.vue`) | Replaces the reply text when a turn fails | Nothing to cover: the final adjust runs only at `ready`, but the pin spacer stays, so the user message keeps its place and the card shows right below it |
+| Files, Drive files (`Chat/DriveFiles.vue`), omitted-context note, connectors notice, Google tools withheld note (`Chat/GoogleToolsWithheld.vue`, a collapsed `details` above the answer, present from the first render of the message and never removed; a user toggle is left alone, like the other `details`), URL sources, auto web search chip, tool rounds, reply stopped | In the message, mostly at the end of a turn | The final adjust at `ready` (they appear before or with it) |
+| Composer attachments row: file chips, upload skeleton, Drive import note, link skeleton, pasted-text chips, setting tiles (`SettingTile.vue`, 150 ms height transition) | In the composer root, counted on purpose | `chat-input:height` from the `useElementSize` watcher (every change; with a draft typed only the first one also scrolls, the later ones carry `isDraftTyped` and only refresh `inputHeight`), from the tiles watcher (tiles appearing or leaving, draft typed), from `chat:attach-file`, with `chat:scroll-to-bottom` on attach. A composer that grows past the spacer after a push grows it (`growSpacerToClearInput()`) |
 | Composer overlays: command picker, approval chip, connector suggestion | `chat-input-overlays`, `absolute bottom-full` | Not measured by design; they never change the reported height. `composer-overlays-spacer.spec.ts` |
 | Keyboard | Visual viewport | The `keyboardInset` watcher |
 | "+" tools menu, model picker, file manager modal, connector picker (its Google rows too: they appear after the connection status loads and change only the dialog's own height) | Popover, sheet or dialog above the page | Out of flow; they do not change message or composer height |
 
-### Open items
+### Left alone on purpose
 
-Not fixed here. Each needs a trigger and the tests from the checklist.
-
-- The composer attachments row with a draft typed: a removed chip, a finished
-  upload or a dismissed note changes the composer height without a
-  `chat-input:height` report.
-- A reasoning box or an approval step `details` opened or closed by the user
-  after `ready`, and the reasoning auto-collapse mid-stream outside a
-  continuation: the content changes height with no trigger.
-- An artifact or document card whose state changes height in the middle of a
-  turn (streaming to failed or unavailable).
-- The code run card opened or closed by the user after `ready`.
-- Images in Markdown text: no reserved height, so a late load grows the
-  message after the measurement.
-- A turn that ends in `error`: the error card replaces the text, and the final
-  adjust runs only at `ready`, so nothing recomputes the spacer.
-- `chat-input:height` does not recompute the spacer after a push, so a
-  composer that grows or shrinks after a pin changes only `inputHeight`.
+- A box the reader opens or closes after `ready` (reasoning, an approval step's
+  `details`, the code run card). The reader looks at that box, so moving the
+  view would be the bug. Closing it returns the page to its height before.
+- A composer that shrinks after a push. The spacer keeps some empty space until
+  the next turn, which moves nothing.
 
 ## Main files and ownership
 
@@ -463,12 +488,8 @@ status watcher clears the live one) when the user did not take over the
 scroll, recomputes only the spacer height so the target stays reachable, and
 scrolls to that target instead of the one a plain send would compute for the
 finished reply. The two can differ when the finished reply is taller than the
-paused one: a plain send then ends 12px lower, and for a user message about
-as tall as the viewport (22 sentences at 430x932) the plain send's own final
-adjust jumps the pinned message from -536 to +12, because its spacer lacks the
-room for the tall-message offset. A continuation keeps what the reader already
-sees. This is the one documented difference from a plain send, and it only
-shows for a long user message. The pin is dropped by a takeover,
+paused one: a plain send then ends 12px lower. A continuation keeps what the
+reader already sees. The pin is dropped by a takeover,
 `pushUserMessageToTop()`, `reservePinnedSpace()`, `chat:submit`,
 `chat:scroll-to-bottom`, an `error` status and a slug change.
 
@@ -528,24 +549,21 @@ long one (22 sentences) with and without a second approval, and with the view
 scrolled 60px away from the pin first. From just before the click until 2 s
 after the reply finished, no frame moves the user message top or `scrollTop`
 by more than 2px, except one instant frame where the view is moved to the pin;
-the final layout equals a plain send, except for the long user message
-described above. The spec reuses
+the final layout equals a plain send. The spec reuses
 `tests/e2e/helpers/composer-metrics.ts` with `composer-overlays-spacer.spec.ts`.
 
-### Why a long message is not compared with a plain send
+### A long message on a slow device
 
-The frame-by-frame e2e cases in `tests/e2e/chat/approval-scroll.spec.ts` end
-with a comparison against a plain send of the same stream, except for a long
-user message. The user text renders through the async `MDCCached` component,
-and the user message is measured once, a fixed 150 ms after it rendered. On a
-slow runner a long message is still one short row at that moment, so the
-plain page's own final placement differs from the continuation's, which
-measures the message live at the click: in CI the difference was 12 to 212 px
-and the test failed on its first attempt in several runs (retries hid it until
-one run failed all three). A continuation keeps what the reader already sees,
-so for a long message the plain-send comparison is not an oracle and the
-scenario keeps only the per-frame checks. The fixed measurement delay is a
-known race, tracked separately.
+Every frame-by-frame case in `tests/e2e/chat/approval-scroll.spec.ts` ends with
+a comparison against a plain send of the same stream. A long user message was
+left out of it until December 2026: it was measured while its text was still
+one row, so on a slow runner the plain page ended 12 to 212 px away from a
+continuation, which measures the message live at the click. The first approval
+pause ended with the card under the composer for the same reason, which is
+why the whole group was in quarantine (BES-492). Now the placement
+follows the real height, so both pages end in the same place, and one test per
+viewport runs with the CPU slowed down four times
+(`Emulation.setCPUThrottlingRate`), which reproduces the race every time.
 
 ## Runtime hook contract (event bus)
 
@@ -608,6 +626,9 @@ if (messageHeight > 100) {
 }
 ```
 
+`getPushSpacerHeight()` holds this formula, so the first push and a later
+correction use the same one.
+
 Then:
 - `spacerComputedByPush = true`
 - `spacerHeight = resultSpacer`
@@ -648,6 +669,14 @@ resultSpacer = inputHeight + extraSpacerForTallUserMessage
 extraSpaceForScroll = 12
 ```
 
+Special branch when the user message alone is taller than the scrollable space.
+The base formula turns negative there, so the spacer is what the last 3 lines
+of the message need to reach the top, and never less than the composer:
+
+```text
+resultSpacer = max(spacer that reaches userOffsetTop + extraSpacerForTallUserMessage, inputHeight)
+```
+
 Then scroll instantly to:
 
 ```text
@@ -661,7 +690,10 @@ top = userOffsetTop + extraSpacerForTallUserMessage - extraSpaceForScroll
 ```ts
 const { height: chatInputHeight } = useElementSize(chatInputRef)
 watch(chatInputHeight, (newHeight) => {
-  if (input.value) return
+  if (input.value) {
+    nuxtApp.callHook('chat-input:height', newHeight, { isDraftTyped: true })
+    return
+  }
   nuxtApp.callHook('chat-input:height', newHeight)
 }, { flush: 'post' })
 ```
@@ -695,7 +727,9 @@ Visible result:
 
 2. Stop recursive recompute loops after stable push
 - once `pushUserMessageToTop` succeeds, `spacerComputedByPush = true`
-- `chat-input:height` handler exits early while this flag is true
+- the debounced fit exits early while this flag is true; only
+  `growSpacerToClearInput()` runs, and it only grows a spacer that is smaller
+  than the composer
 - flag resets on `chat:submit` so new messages recompute normally
 
 3. Initial load should not animate through whole history
@@ -765,8 +799,9 @@ was clicked. The conditional reset fixes this split behavior.
 ## Manual scroll and empty space in tall-content case
 
 Current expected behavior:
-- Tall-content scenario may show large blank spacer area when manually scrolled
-  to absolute bottom
+- Tall-content scenario may show a blank spacer area when manually scrolled
+  to absolute bottom, as high as the hidden part of the user message (only when
+  the user message alone fits above the input)
 - This is a side effect of preserving the "show last 3 lines of user message"
   anchor behavior
 
@@ -953,7 +988,7 @@ Steps:
 1. Open URL
 2. Observe regenerate start and finish
 3. After completion, manually scroll to absolute bottom
-4. Confirm big spacer/empty visual area is present (expected in this mode)
+4. Confirm the reply ends right above the input, with no big empty area
 5. Scroll up until `Scroll to bottom` button is visible
 6. Click `Scroll to bottom`
 
@@ -961,7 +996,8 @@ Expected:
 - loader visible immediately on regenerate submit
 - loader hidden when assistant text starts rendering
 - after stream finish, user top-anchor behavior is preserved
-- manual absolute-bottom view can include large empty spacer (expected)
+- the absolute-bottom view looks like L2 (until December 2026 a stale push
+  spacer left a big empty area there, because the formula turned negative)
 - button click re-aligns like L2 (assistant near input, no giant empty space)
 
 ### Image generation scenarios
