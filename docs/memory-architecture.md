@@ -1138,8 +1138,12 @@ deterministic only: no LLM ever labels or infers sensitive attributes, and the
   reads for the index; each `memory_list` runs two list queries.
 - Entry updates are last-write-wins.
 - Undone `memory_forget` is impossible by design (above).
-- Tool-call outputs (`memory_list`, `memory_read`, `previous` bodies) are
-  persisted in message parts like any tool output.
+- Tool-call outputs of `memory_list` and `memory_read` are persisted without
+  the entry text (`persist-redaction.ts`). A reply that goes on after it was
+  saved (an approval card, the next round) reads the text again from
+  `memory_entries` for the model only (`tools/resumed-results.ts`, BES-635).
+  It follows the current memory settings: an entry removed or hidden in the
+  meantime comes back as a note that its text is not available.
 
 **Hand-over**
 
