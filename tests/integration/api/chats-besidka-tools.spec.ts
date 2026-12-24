@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream } from 'ai'
+import { CONNECTOR_CONSENT_VERSION } from '#shared/utils/connectors-policy'
 import { TOOL_APPROVAL_DATA_PART_TYPE } from '#shared/utils/tool-approval-parts'
 import {
   keyProviderIdForGateway,
@@ -977,7 +978,7 @@ describe('Besidka tools in the chat send', () => {
       createdVia: 'app',
       consentOrigin: 'https://mcp.linear.example.com',
       consentIssuer: null,
-      consentVersion: '2026-11-a',
+      consentVersion: CONNECTOR_CONSENT_VERSION,
       consentedAt: now,
       consentWithdrawnAt: null,
       toolMode: 'always-on',

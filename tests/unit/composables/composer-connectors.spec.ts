@@ -157,6 +157,7 @@ describe('useComposerConnectors', () => {
       toolMode: 'manual',
       presetId: 'notion',
       isIconAvailable: true,
+      needsConsent: false,
     })
     expect(composable.isVisible.value).toBe(true)
   })
@@ -784,6 +785,26 @@ describe('connectors that are off in the Connectors page', () => {
     mocks.errorMessage.mockReset()
     resetSelection()
   })
+
+  it('marks a connector whose consent is not current and keeps it listed',
+    async () => {
+      data.value = {
+        connectors: [
+          createConnector({ id: 'a', slug: 'a', title: 'A' }),
+          createConnector({
+            id: 'b',
+            slug: 'b',
+            title: 'B',
+            consent: { state: 'outdated' },
+          }),
+        ],
+      }
+
+      const { composable } = await mountComposable()
+
+      expect(composable.items.value.map(item => item.needsConsent))
+        .toEqual([false, true])
+    })
 
   it('lists connected connectors with Use in chats off apart from items',
     async () => {

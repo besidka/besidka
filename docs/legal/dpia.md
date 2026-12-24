@@ -1290,7 +1290,7 @@ decided how to announce it (section 6, item 33).
   connector (section 6, item 29). Art. 9(2)(a): a separate consent per
   connector, bound to the origin, in the same tick as Art. 49(1)(a) for the
   transfer, naming the host (and the issuer host when different), asked again
-  when the origin, the issuer or `CONNECTOR_CONSENT_VERSION` (`2026-11-a`)
+  when the origin, the issuer or `CONNECTOR_CONSENT_VERSION` (`2026-12-a`)
   changes. The sign-up consent (`2026-11-a`) is unchanged and does not cover
   connectors. The server enforces the consent before any authenticated
   request (error `CONNECTOR_CONSENT_REQUIRED`) and withdrawal switches the
@@ -2202,8 +2202,10 @@ beta on the same account, treat row 54 as high and review this DPIA first.
 34. **Server-written text in every chat through Auto connectors.** Once the
     model opens an Auto connector, its tool names and descriptions reach the
     provider of a chat the user may never have meant to use it in (risk row
-    88). The catalog itself carries none, and the off switch wins, but the
-    connector consent wording predates modes and does not name them.
+    88). The catalog itself carries none, and the off switch wins. **Closed
+    2026-12-24 (BES-446, owner decision):** the connector consent now says
+    that in Auto mode the AI can use the connector in any chat, and names the
+    risks of a server outside the EEA; every connector asks again.
 35. **Skill copies outside Besidka's reach.** A failed account purge, or a
     removed Anthropic key, leaves a skill copy in the user's own Anthropic
     workspace; Besidka cannot delete it then and the Privacy Policy tells the

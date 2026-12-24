@@ -196,6 +196,50 @@ describe('ChatInput/ConnectorPicker', () => {
     expect(wrapper.emitted('toggle')).toEqual([['c3']])
   })
 
+  it('links a connector that waits for a new consent and keeps its switch',
+    async () => {
+      await mountPicker({
+        items: [{ ...items[0]!, needsConsent: true }, items[2]!],
+      })
+
+      expect(get('connector-picker-consent-notion').getAttribute('href'))
+        .toBe('/chats/connectors?connector=c1')
+      expect(get('connector-picker-mode-notion').textContent?.trim())
+        .toBe('Needs consent')
+      expect(find('connector-picker-toggle-notion')).not.toBeNull()
+      expect(find('connector-picker-consent-sentry')).toBeNull()
+    })
+
+  it('leaves room for the name when a drifted connector needs a consent',
+    async () => {
+      await mountPicker({
+        items: [{ ...items[0]!, status: 'drifted', needsConsent: true }],
+      })
+
+      expect(find('connector-picker-drifted-notion')).toBeNull()
+      expect(find('connector-picker-consent-notion')).not.toBeNull()
+    })
+
+  it('lets a manual connector without a consent be switched off, not on',
+    async () => {
+      const item = {
+        ...items[0]!,
+        toolMode: 'manual' as const,
+        needsConsent: true,
+      }
+      const wrapper = await mountPicker({ items: [item] })
+
+      expect(get('connector-picker-toggle-notion').hasAttribute('disabled'))
+        .toBe(true)
+      expect(get('connector-picker-consent-notion').closest('label')?.className)
+        .not.toContain('opacity-60')
+
+      await wrapper.setProps({ selectedIds: [item.id] })
+
+      expect(get('connector-picker-toggle-notion').hasAttribute('disabled'))
+        .toBe(false)
+    })
+
   it('marks a drifted connector with a soft badge only', async () => {
     await mountPicker()
 
@@ -647,6 +691,18 @@ describe('ChatInput/ConnectorPicker', () => {
       expect(wrapper.emitted('set-all')).toEqual([[['c1', 'c2', 'c3']]])
       expect(find('connector-picker-bulk-notice')).toBeNull()
     })
+
+    it('leaves a connector that waits for a consent out of turning all on',
+      async () => {
+        const wrapper = await mountPicker({
+          items: [{ ...items[0]!, needsConsent: true }, items[1]!, items[2]!],
+        })
+
+        get('connector-picker-turn-all-on').click()
+        await flushPromises()
+
+        expect(wrapper.emitted('set-all')).toEqual([[['c2', 'c3']]])
+      })
 
     it('turns on at most five in list order and says some stayed off',
       async () => {
