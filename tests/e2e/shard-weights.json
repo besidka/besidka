@@ -12,7 +12,7 @@
     "auth/signup.spec.ts": 4,
     "chat-context-panel.spec.ts": 23,
     "chat-context-pin.spec.ts": 14,
-    "chat/approval-scroll.spec.ts": 45,
+    "chat/approval-scroll.spec.ts": 265,
     "chat/artifact-actions.spec.ts": 30,
     "chat/artifact-attach.spec.ts": 20,
     "chat/artifacts-panel.spec.ts": 86,

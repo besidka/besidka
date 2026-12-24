@@ -18,7 +18,6 @@ interface ChatLayoutMetrics {
 const TOP_ALIGNMENT_MAX: number = 160
 const GAP_MIN: number = 4
 const GAP_MAX: number = 36
-const LARGE_EMPTY_SPACE_MIN: number = 120
 
 test.use({
   ...devices['iPhone 14 Pro Max'],
@@ -430,7 +429,7 @@ test.describe('Long chat spacer and scroll behavior', () => {
     await expectGapNearInput(page)
   })
 
-  test('Case #3: regenerate long flow keeps tall behavior and reset on button click', async ({
+  test('Case #3: regenerate long flow keeps tall behavior and leaves no empty space at the bottom', async ({
     page,
   }) => {
     await openCase(
@@ -454,13 +453,7 @@ test.describe('Long chat spacer and scroll behavior', () => {
     }).toBe(true)
 
     await scrollConversationToBottom(page)
-
-    await expect.poll(async () => {
-      const metrics = await getChatLayoutMetrics(page)
-      const gap = metrics.gapFromLastAssistantToInput
-
-      return gap !== null && gap > LARGE_EMPTY_SPACE_MIN
-    }).toBe(true)
+    await expectGapNearInput(page)
 
     await scrollConversationToTop(page)
 
@@ -470,6 +463,29 @@ test.describe('Long chat spacer and scroll behavior', () => {
     await scrollToBottomButton.click()
 
     await expectGapNearInput(page)
+  })
+
+  test('Case #4: a jump to an old message survives a new page width', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 800 })
+    await openCase(page, '/chats/test?scenario=long&messages=20')
+    await waitForScrollToSettle(page)
+
+    const oldMessage = page.locator('[data-role="assistant"]').nth(1)
+
+    await oldMessage.evaluate((element) => {
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    await waitForScrollToSettle(page)
+    await expect(oldMessage).toBeInViewport()
+
+    await page.setViewportSize({ width: 800, height: 800 })
+    await waitForScrollToSettle(page)
+
+    await expect(oldMessage).toBeInViewport()
+    await expect(page.locator('[data-role="assistant"]').last())
+      .not.toBeInViewport()
   })
 })
 

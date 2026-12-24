@@ -92,6 +92,8 @@ export async function openGrantedMember(
     expect(grant.status()).toBe(200)
   }
 
+  await adminPage.context().close()
+
   return page
 }
 
