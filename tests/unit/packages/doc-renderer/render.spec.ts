@@ -247,9 +247,25 @@ describe('structure: title, language and headings in every format', () => {
     })
     const sheet = parts(await renderSpec(spec))['xl/worksheets/sheet1.xml'] as string
 
-    expect(sheet).toContain('_xlfn.IFS(')
+    expect(sheet).toMatch(/<c r="B2"[^>]*><f>_xlfn\.IFS\(A2&gt;0,1,TRUE,0\)<\/f><\/c>/)
     expect(sheet).toContain('_xlfn.CONCAT(')
     expect(sheet).not.toContain('_xlfn.XLOOKUP(')
+  })
+
+  it('XLSX: keeps text that looks like an escaped character', async () => {
+    const spec = parseSpec({
+      specVersion: 1,
+      format: 'xlsx',
+      title: 'Escapes',
+      sheets: [{
+        name: 'S',
+        columns: [{ header: 'A', type: 'string' }],
+        rows: [['_x0041_']],
+      }],
+    })
+    const files = parts(await renderSpec(spec))
+
+    expect(files['xl/sharedStrings.xml']).toContain('_x005F_x0041_')
   })
 
   it('XLSX: a number column keeps the General format, so 8 shows as 8 '
@@ -269,8 +285,12 @@ describe('structure: title, language and headings in every format', () => {
       return parts(await renderSpec(spec))['xl/styles.xml'] as string
     }
 
-    expect(await formatsOf('number')).not.toContain('0.00')
-    expect(await formatsOf('currency')).toContain('#,##0.00')
+    const numberStyles = await formatsOf('number')
+    const builtInTwoDecimals = /numFmtId="(?:2|4)"/
+
+    expect(numberStyles).not.toContain('0.00')
+    expect(numberStyles).not.toMatch(builtInTwoDecimals)
+    expect(await formatsOf('currency')).toContain('numFmtId="4"')
   })
 
   it('XLSX: every cell format inherits the Normal style (BES-528)', async () => {
