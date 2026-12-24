@@ -21,8 +21,11 @@
     <details
       v-else-if="isAvailable && convertLabel"
       ref="saveMenu"
-      class="dropdown dropdown-end"
-      :class="isFlippedUp ? 'dropdown-top' : 'dropdown-bottom'"
+      class="dropdown"
+      :class="[
+        isFlippedUp ? 'dropdown-top' : 'dropdown-bottom',
+        isStartAligned ? 'dropdown-start' : 'dropdown-end',
+      ]"
       data-testid="save-to-google-drive-menu"
       @toggle="updatePlacement"
     >
@@ -171,7 +174,11 @@ const statusText = shallowRef<string>('')
 const saveButton = useTemplateRef<HTMLButtonElement>('saveButton')
 const openLink = useTemplateRef<HTMLAnchorElement>('openLink')
 const saveMenu = useTemplateRef<HTMLDetailsElement>('saveMenu')
-const { isFlippedUp, updatePlacement } = useDropdownPlacement(saveMenu)
+const {
+  isFlippedUp,
+  isStartAligned,
+  updatePlacement,
+} = useDropdownPlacement(saveMenu)
 
 onClickOutside(saveMenu, closeMenu)
 useDropdownKeyboard(saveMenu)
