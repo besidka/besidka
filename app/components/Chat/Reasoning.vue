@@ -891,13 +891,22 @@ watch(
       return
     }
 
-    clearStreamingTitleTimer()
-    streamingTitleUpdateTimer.value = setTimeout(() => {
+    const showCandidate = () => {
       streamingTitle.value = candidateTitle
       streamingTitleIcon.value = candidateIcon
       isStreamingTitleReasoning.value = isCandidateReasoning
       streamingTitleUpdateTimer.value = null
-    }, 250)
+    }
+
+    clearStreamingTitleTimer()
+
+    if (!streamingTitle.value) {
+      showCandidate()
+
+      return
+    }
+
+    streamingTitleUpdateTimer.value = setTimeout(showCandidate, 250)
   },
 )
 

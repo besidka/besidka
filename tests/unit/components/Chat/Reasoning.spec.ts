@@ -1797,6 +1797,21 @@ describe('Chat/Reasoning', () => {
       expect(headerText(wrapper)).not.toContain('Reasoning')
     })
 
+    it('shows the first tool at once when no title was shown before', async () => {
+      const wrapper = await mountLive([])
+
+      await wrapper.setProps({
+        message: messageOf([
+          thought,
+          toolPart('tool-besidka__update_skill', 'input-available'),
+        ]),
+      })
+      await wrapper.vm.$nextTick()
+
+      expect(headerText(wrapper)).toContain('Besidka: update skill')
+      expect(headerText(wrapper)).not.toContain('Working')
+    })
+
     it('shows the running tool when an older thought never closed', async () => {
       const wrapper = await mountLive([
         streamingThought,
