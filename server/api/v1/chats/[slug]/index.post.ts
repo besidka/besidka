@@ -277,6 +277,7 @@ import {
   isMemoryToolsEnabled,
 } from '~~/server/utils/memory/tools/enabled'
 import { getMemoryTools } from '~~/server/utils/memory/tools/memory-tools'
+import { loadResumedMemoryResults } from '~~/server/utils/memory/tools/resumed-results'
 import { redactMemoryToolPartsForPersistence } from '~~/server/utils/memory/persist-redaction'
 import { redactSearchToolPartsForPersistence } from '~~/server/utils/search/persist-redaction'
 import {
@@ -3362,6 +3363,17 @@ export default defineEventHandler(async (event) => {
         })
         : new Map<string, StashedResult>()
 
+      const resumedMemoryResults = await loadResumedMemoryResults({
+        db,
+        userId,
+        projectId: chat.projectId,
+        projectDisabled: projectMemoryDisabled !== false,
+        useAccountMemory: chat.project?.useAccountMemory ?? null,
+        isMemoryOn: memoryToolsRegistered,
+        parts: resume.assistant.parts,
+        logger: aiLogger,
+      })
+
       const resumedMessages = buildResumedAssistantMessages({
         messageId: resume.owner.messagePublicId,
         parts: resume.assistant.parts,
@@ -3372,6 +3384,7 @@ export default defineEventHandler(async (event) => {
         stashedResults: new Map([
           ...resume.stashedResults ?? [],
           ...resumedDocumentReads,
+          ...resumedMemoryResults,
         ]),
       })
       const resumeHistory = buildKnowledgeAwareMessagesForModel({
