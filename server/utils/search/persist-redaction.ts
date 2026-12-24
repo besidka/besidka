@@ -85,13 +85,18 @@ export function holdsSearchResultText(part: unknown): boolean {
 
 /**
  * What the model gets for a search whose page text is gone: the references
- * and a note, so it searches again instead of guessing. Model-facing only,
- * never stored.
+ * and a note, so it searches again instead of guessing. A search that found
+ * nothing has no text to miss and gets no note. Model-facing only, never
+ * stored.
  */
 export function toSearchTextUnavailableOutput(
   output: unknown,
 ): Record<string, unknown> {
   const references = toSearchReferencesOutput(output)
+
+  if ((references.results as unknown[]).length === 0) {
+    return references
+  }
 
   return {
     ...references,
