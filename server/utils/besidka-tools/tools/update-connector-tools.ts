@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { CONNECTOR_REMOTE_TOOL_NAME_MAX_LENGTH } from '#shared/utils/connectors-policy'
+import {
+  CONNECTOR_REMOTE_TOOL_NAME_BLANK_MESSAGE,
+  CONNECTOR_REMOTE_TOOL_NAME_MAX_LENGTH,
+  hasVisibleConnectorToolName,
+} from '#shared/utils/connectors-policy'
 import { buildMcpConnectorContext } from '~~/server/utils/mcp/private/connector-context'
 import {
   MCP_CONNECTOR_ID_PATTERN,
@@ -13,6 +17,10 @@ const toolChangeSchema = z.object({
     .string()
     .min(1)
     .max(CONNECTOR_REMOTE_TOOL_NAME_MAX_LENGTH)
+    .refine(
+      hasVisibleConnectorToolName,
+      CONNECTOR_REMOTE_TOOL_NAME_BLANK_MESSAGE,
+    )
     .describe('The tool name from get_connector'),
   enabled: z
     .literal(false)

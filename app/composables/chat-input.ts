@@ -414,8 +414,8 @@ export function useChatInput() {
    * A gateway selection whose catalog has loaded (`isModelCapabilityResolved`)
    * but no longer lists the persisted `modelId` — removed upstream, or a
    * stale `localStorage` value. Unlike a curated-provider selection (see
-   * `useUserModel()`'s own fallback to `defaultModel`), a gateway catalog
-   * miss is never silently substituted: the user picked that exact model, so
+   * `useUserModel()`'s own fallback model), a gateway catalog miss is never
+   * silently substituted: the user picked that exact model, so
    * `ChatInput.client.vue` surfaces this and blocks send instead.
    */
   const isSelectedModelUnavailable = computed<boolean>(() => {

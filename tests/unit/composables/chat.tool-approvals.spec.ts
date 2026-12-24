@@ -41,7 +41,11 @@ const sdk = vi.hoisted(() => ({
   errorMessage: vi.fn(),
   fetch: vi.fn(async (url: string) => {
     if (url.endsWith('/stop')) {
-      return { stopped: true, runId: 'run-stopped' }
+      return {
+        stopped: true,
+        runId: 'run-stopped',
+        runIds: ['run-stopped', 'run-before'],
+      }
     }
 
     throw new Error('Not mocked')
@@ -273,6 +277,7 @@ describe('useChat tool approval controller', () => {
             { approvalId: 'approval-2', approved: true, remember: 'once' },
           ],
         },
+        runId: expect.any(String),
         timeZone: CLIENT_TIME_ZONE,
       })
       expect(controller.sendingApprovalIds.value)
@@ -495,6 +500,7 @@ describe('useChat long tool tasks', () => {
       expect(sdk.options!.transport.prepareSendMessagesRequest({ messages })
         .body).toEqual({
         continue: { messageId: 'assistant-1', round: 2 },
+        runId: expect.any(String),
         timeZone: CLIENT_TIME_ZONE,
       })
       expect(controller.activeRound.value).toBe(2)
@@ -518,6 +524,7 @@ describe('useChat long tool tasks', () => {
         messages: sdk.messages!.value,
       }).body).toEqual({
         continue: { messageId: 'assistant-1', round: 2 },
+        runId: expect.any(String),
         timeZone: CLIENT_TIME_ZONE,
       })
     })
@@ -618,6 +625,54 @@ describe('useChat stop and retry', () => {
       })
     })
 
+  it('names the run in the stop, with a new id for each request (BES-419)',
+    async () => {
+      const chat = await mountStopChat(streamingChat())
+      const prepare = () => {
+        return sdk.options!.transport.prepareSendMessagesRequest({
+          messages: [streamingChat()[0]!],
+        }).body
+      }
+      const firstBody = prepare()
+      const secondBody = prepare()
+
+      expect(secondBody.runId).not.toBe(firstBody.runId)
+
+      sdk.status!.value = 'submitted'
+      chat.stop()
+
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/slug-1/stop', {
+        method: 'POST',
+        body: { messageId: 'user-1', runId: secondBody.runId },
+        keepalive: true,
+      })
+    })
+
+  it('names the run that started after a wait for the previous reply',
+    async () => {
+      const chat = await mountStopChat(streamingChat())
+      const send = () => {
+        return sdk.options!.transport.prepareSendMessagesRequest({
+          messages: [streamingChat()[0]!],
+        }).body
+      }
+
+      send()
+      sdk.options!.onData({ type: 'data-generation-pending', data: {} })
+
+      const { runId } = send()
+
+      sdk.status!.value = 'streaming'
+      chat.stop()
+
+      expect(runId).toEqual(expect.any(String))
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/slug-1/stop', {
+        method: 'POST',
+        body: { messageId: 'user-1', runId },
+        keepalive: true,
+      })
+    })
+
   it('sends no stop when nothing generates', async () => {
     const chat = await mountStopChat(streamingChat())
 
@@ -672,9 +727,9 @@ describe('useChat stop and retry', () => {
       messages: [userMessage],
     }).body
 
-    expect(otherBody).not.toHaveProperty('stoppedRunId')
-    expect(retryBody.stoppedRunId).toBe('run-stopped')
-    expect(laterBody).not.toHaveProperty('stoppedRunId')
+    expect(otherBody).not.toHaveProperty('stoppedRunIds')
+    expect(retryBody.stoppedRunIds).toEqual(['run-stopped', 'run-before'])
+    expect(laterBody).not.toHaveProperty('stoppedRunIds')
   })
 
   it('Cancel ends the wait without stopping the other reply', async () => {

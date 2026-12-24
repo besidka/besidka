@@ -922,6 +922,7 @@ export function getAffectedTests(changedFiles) {
   ]
   const memoryToolTests = [
     'tests/unit/utils/memory/tools/memory-tools.spec.ts',
+    'tests/unit/utils/memory/tools/resumed-results.spec.ts',
     'tests/unit/utils/memory/tools/web-search-write-lock.spec.ts',
     'tests/unit/utils/memory/tools/enabled.spec.ts',
     'tests/unit/utils/ai/memory-tools.spec.ts',
@@ -1567,6 +1568,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/profile-keys-key-events.spec.ts',
     'tests/integration/api/profile-keys-check.spec.ts',
     'tests/e2e/attribution/utm-signup.spec.ts',
+    'tests/e2e/attribution/cached-page-query.spec.ts',
   ]
 
   const authNextRedirectTests = [
@@ -1741,6 +1743,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/(auth)/signin.spec.ts',
     'tests/unit/pages/(auth)/signup.spec.ts',
     'tests/unit/pages/(auth)/reset-password.spec.ts',
+    'tests/unit/pages/(auth)/new-password.spec.ts',
   ]
 
   const postAuthRedirectTests = [
@@ -3689,7 +3692,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/api\/auth\/.*\.ts|server\/utils\/(auth-[a-z-]+|request-public-origin|evlog-attributes)\.ts|server\/utils\/files\/logger\.ts|server\/utils\/account\/security-emails\.ts|server\/utils\/analytics\/activation\.ts|server\/db\/schemas\/auth\.ts|tests\/setup\/helpers\/(auth-harness|memory-extraction-db)\.ts|package\.json|pnpm-lock\.yaml)$/,
+        /^(server\/api\/auth\/.*\.ts|server\/utils\/(auth-[a-z-]+|password-reset-url|request-public-origin|evlog-attributes)\.ts|server\/utils\/files\/logger\.ts|server\/utils\/account\/security-emails\.ts|server\/utils\/analytics\/activation\.ts|server\/db\/schemas\/auth\.ts|tests\/setup\/helpers\/(auth-harness|memory-extraction-db)\.ts|package\.json|pnpm-lock\.yaml)$/,
       tests: [
         'tests/integration/api/auth-social-sign-in.spec.ts',
         'tests/integration/api/auth-email-sign-in.spec.ts',
@@ -3815,7 +3818,7 @@ export function getAffectedTests(changedFiles) {
       tests: turnstileTests,
     },
     {
-      pattern: /^app\/pages\/\(auth\)\/(signin|signup|reset-password)\.vue$/,
+      pattern: /^app\/pages\/\(auth\)\/(signin|signup|reset-password|new-password)\.vue$/,
       tests: turnstileTests,
     },
     {
@@ -4000,8 +4003,11 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/indexnow-submit.spec.ts'],
     },
     {
-      pattern: /^(scripts\/(voice-models-drift|check-voice-models)\.mjs|providers\/(google|openai|xai|deepseek|qwen)\.ts|providers\/data\/reviewed-uncurated-voice-models\.json|shared\/utils\/voice-input-(gateway-models|price)\.ts|shared\/types\/voice-input\.d\.ts|\.github\/workflows\/voice-models-drift-check\.yml|tests\/unit\/scripts\/voice-models-drift\.spec\.ts)$/,
-      tests: ['tests/unit/scripts/voice-models-drift.spec.ts'],
+      pattern: /^(scripts\/(voice-models-drift|voice-deprecation-pages|check-voice-models)\.mjs|providers\/(google|openai|xai|deepseek|qwen)\.ts|providers\/data\/reviewed-uncurated-voice-models\.json|shared\/utils\/voice-input-(gateway-models|price)\.ts|shared\/types\/voice-input\.d\.ts|\.github\/workflows\/voice-models-drift-check\.yml|tests\/unit\/scripts\/(voice-models-drift|voice-deprecation-pages)\.spec\.ts)$/,
+      tests: [
+        'tests/unit/scripts/voice-deprecation-pages.spec.ts',
+        'tests/unit/scripts/voice-models-drift.spec.ts',
+      ],
     },
     {
       pattern: /^(scripts\/(linear-alert|linear-request)\.mjs|\.github\/workflows\/(voice-models-drift-check|models-drift-check|models-drift-watchdog)\.yml|tests\/unit\/scripts\/linear-alert\.spec\.ts)$/,
@@ -5290,7 +5296,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/plugins\/evlog-request-observability\.ts$/,
+      pattern: /^server\/(plugins\/evlog-request-observability|utils\/auth-log-redaction)\.ts$/,
       tests: ['tests/unit/server/plugins/evlog-request-observability.spec.ts'],
     },
     {
@@ -6211,7 +6217,9 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/config/static-page-cache.spec.ts',
         'tests/unit/server/plugins/cache-key-without-query.spec.ts',
+        'tests/unit/server/plugins/cached-render-without-query.spec.ts',
         'tests/unit/server/plugins/landing-cache-control.spec.ts',
+        'tests/e2e/attribution/cached-page-query.spec.ts',
       ],
     },
     {
@@ -6476,10 +6484,12 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/plugins\/cache-key-without-query\.ts$/,
+      pattern: /^server\/plugins\/(cache-key|cached-render)-without-query\.ts$/,
       tests: [
         'tests/unit/server/plugins/cache-key-without-query.spec.ts',
+        'tests/unit/server/plugins/cached-render-without-query.spec.ts',
         'tests/unit/config/static-page-cache.spec.ts',
+        'tests/e2e/attribution/cached-page-query.spec.ts',
       ],
     },
     {

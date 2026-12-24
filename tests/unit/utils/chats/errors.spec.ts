@@ -127,6 +127,52 @@ describe('normalizeChatError why/message deduplication', () => {
     expect(chatError.fix).toContain('Gemini 3.5 Flash-Lite')
   })
 
+  it('names Google search as the likely cause of a quota error', () => {
+    const chatError = normalizeChatError({
+      error: {
+        statusCode: 429,
+        message: 'You exceeded your current quota, please check your plan'
+          + ' and billing details.',
+      },
+      providerId: 'google',
+      usesGoogleSearch: true,
+    })
+
+    expect(chatError.code).toBe('provider-quota-exceeded')
+    expect(chatError.isGoogleSearchQuota).toBe(true)
+    expect(chatError.fix).toBe('On a free Google key, Google\'s built-in web'
+      + ' search does not work and each model has a small daily limit. Turn'
+      + ' web search off, search with Brave or Exa, or add billing in Google'
+      + ' AI Studio.')
+    expect(normalizeChatError({ error: JSON.stringify(chatError) }))
+      .toMatchObject({ isGoogleSearchQuota: true })
+  })
+
+  it('keeps the spend cap fix when Google search was on', () => {
+    const chatError = normalizeChatError({
+      error: {
+        statusCode: 429,
+        message: 'Your project has exceeded its monthly spending cap.',
+      },
+      providerId: 'google',
+      usesGoogleSearch: true,
+    })
+
+    expect(chatError.fix).toContain('aistudio.google.com/spend')
+    expect(chatError.isGoogleSearchQuota).toBeUndefined()
+  })
+
+  it('does not name Google search for other errors', () => {
+    const chatError = normalizeChatError({
+      error: { statusCode: 503, message: 'The model is overloaded.' },
+      providerId: 'google',
+      usesGoogleSearch: true,
+    })
+
+    expect(chatError.code).toBe('provider-unavailable')
+    expect(chatError.fix).not.toContain('web search')
+  })
+
   it('dedupes why on the structured-error path too', () => {
     const structuredError = JSON.stringify({
       code: 'unknown',

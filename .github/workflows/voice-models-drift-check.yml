@@ -20,6 +20,7 @@ on:
       - 'providers/*.ts'
       - 'providers/data/reviewed-uncurated-voice-models.json'
       - 'scripts/check-voice-models.mjs'
+      - 'scripts/voice-deprecation-pages.mjs'
       - 'scripts/voice-models-drift.mjs'
       - 'shared/utils/voice-input-gateway-models.ts'
       - 'shared/utils/voice-input-price.ts'

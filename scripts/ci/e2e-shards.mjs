@@ -10,7 +10,9 @@
  * the table counts DEFAULT_SECONDS_PER_TEST seconds for each of its tests, so
  * a new spec is never skipped), spreads the files over the shards with the
  * longest-processing-time rule, and runs only the files of the requested
- * shard. Every shard computes the same assignment from the same inputs.
+ * shard, in two lanes side by side. The last shard has one lane, for the files
+ * that need the runner to themselves. Every shard computes the same assignment
+ * from the same inputs.
  *
  * Usage:
  *   node scripts/ci/e2e-shards.mjs <index>/<count> [-- <playwright args>]
@@ -28,7 +30,22 @@ import { fileURLToPath } from 'node:url'
 
 export const DEFAULT_SECONDS_PER_TEST = 4
 
-export const SPEC_DIRECTORY = 'tests/e2e'
+/**
+ * Lanes run side by side on one runner and share its server. Each lane has
+ * its own user (see LANE_PROJECTS in playwright.config.ts).
+ */
+export const LANES_PER_SHARD = 2
+
+/**
+ * Specs that measure the chat's scroll position while a reply streams in. The
+ * page loses the race when another lane takes the CPU, so these files get the
+ * last shard for themselves, in one lane.
+ */
+export const FILES_THAT_RUN_ALONE = [
+  'chat/approval-scroll.spec.ts',
+  'chat/composer-overlays-spacer.spec.ts',
+  'chat/scroll-spacer.spec.ts',
+]
 
 const WEIGHTS_FILE = fileURLToPath(
   new URL('../../tests/e2e/shard-weights.json', import.meta.url),
@@ -91,10 +108,44 @@ export function assignShards(entries, weights, count) {
   return shards
 }
 
-export function toFilePattern(file) {
-  const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/**
+ * Returns the parts that shard `index` runs side by side. The last shard has
+ * one lane with the files that run alone. The other files are split over the
+ * lanes of the other shards. A single shard runs everything in one lane.
+ */
+export function selectLanes(entries, weights, {
+  index,
+  count,
+  lanes,
+  alone = FILES_THAT_RUN_ALONE,
+}) {
+  if (count === 1) {
+    return toLanes(assignShards(entries, weights, 1))
+  }
 
-  return `${SPEC_DIRECTORY}/${escaped}$`
+  if (index === count) {
+    return toLanes(assignShards(
+      entries.filter(entry => alone.includes(entry.file)),
+      weights,
+      1,
+    ))
+  }
+
+  const parts = assignShards(
+    entries.filter(entry => !alone.includes(entry.file)),
+    weights,
+    (count - 1) * lanes,
+  )
+
+  return toLanes(parts.slice((index - 1) * lanes, index * lanes))
+}
+
+function toLanes(parts) {
+  return parts
+    .filter(part => part.files.length > 0)
+    .map((part) => {
+      return { files: part.files.sort(), seconds: part.seconds }
+    })
 }
 
 export function collectSpecEntries(report) {
@@ -149,20 +200,27 @@ function main() {
   const passthrough = separator === -1 ? [] : args.slice(separator + 1)
   const { index, count } = parseShardArgument(ownArgs[0])
   const entries = listSpecEntries()
-  const shards = assignShards(entries, readWeights(), count)
-  const files = shards[index - 1].files.sort()
+  const lanes = selectLanes(entries, readWeights(), {
+    index,
+    count,
+    lanes: LANES_PER_SHARD,
+  })
 
-  console.log(
-    `E2E shard ${index}/${count}: ${files.length} of ${entries.length} spec `
-    + `files, about ${Math.round(shards[index - 1].seconds)} s of tests`,
-  )
-  files.forEach(file => console.log(`  - ${file}`))
+  console.log(`E2E shard ${index}/${count} of ${entries.length} spec files`)
+
+  lanes.forEach((lane, laneIndex) => {
+    console.log(
+      `Lane ${laneIndex + 1}: ${lane.files.length} spec files, `
+      + `about ${Math.round(lane.seconds)} s of tests`,
+    )
+    lane.files.forEach(file => console.log(`  - ${file}`))
+  })
 
   if (ownArgs.includes('--print')) {
     return 0
   }
 
-  if (files.length === 0) {
+  if (lanes.length === 0) {
     console.log('No spec files in this shard.')
 
     return 0
@@ -170,8 +228,14 @@ function main() {
 
   const result = spawnSync(
     'pnpm',
-    ['exec', 'playwright', 'test', ...files.map(toFilePattern), ...passthrough],
-    { stdio: 'inherit' },
+    ['exec', 'playwright', 'test', ...passthrough],
+    {
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        E2E_LANES: JSON.stringify(lanes.map(lane => lane.files)),
+      },
+    },
   )
 
   return result.status ?? 1

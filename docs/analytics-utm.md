@@ -76,8 +76,9 @@ No cookie, localStorage or sessionStorage is used. The campaign travels in
 the URL and in in-memory client state only.
 
 1. A visitor opens `https://besidka.com/?utm_source=reddit&utm_campaign=launch`.
-2. `/` is cached with SWR, so the server render never reads the query. A client
-   plugin reads `window.location.search` after hydration and keeps the
+2. `/` is cached and rendered without the query
+   (`docs/static-page-cache.md`, "The query string"). A client
+   plugin reads the route query after hydration and keeps the
    first-touch value in `useState('utm-attribution')`. A later value never
    overwrites it.
 3. The landing layout sends `landing_page_view` to `POST /api/v1/events` with

@@ -1304,8 +1304,8 @@ summary route (`GET /api/v1/profiles/keys`) leaves it out.
   client row is deleted, or after the client changed, is refused, because a
   bring-your-own connect re-reads the stored client right before saving
   (`GOOGLE_CLIENT_CHANGED`, fresh grant revoked) and saves only when it is
-  still the client that made the grant (one that saves in the short window
-  between the removal's disconnect and its delete is an open item, 10.9).
+  still the client that made the grant. It checks the client once more right
+  after saving and ends its own connection when the client is gone (BES-494).
   The
   `DELETE` of the client fails the same way when the last clear fails; a
   retry then answers 404 (nothing left to delete) after clearing again.
@@ -1606,16 +1606,18 @@ bring-your-own one.
   they delete it from the reduced card or the account is deleted. On
   Cloudflare Previews crons do not run, so there only the next use of the
   token refuses it.
-- A bring-your-own connect callback that saves in the window between
-  `removeGoogleByoClient`'s disconnect and its delete of the client passes
-  the client re-check and leaves an active connection without a client. Its
-  cached access token works until it expires (at most an hour) wherever the
-  gate still allows the user, it cannot be refreshed (no client), the
-  removal's last clear still
-  turns its Always allow back to ask, the next save of a client ends it, and
-  the account purge revokes it; until then its refresh token stays live at
-  Google. Closing it needs the removal to delete the client before the
-  disconnect, which is still to decide.
+- Closed (BES-494): a bring-your-own connect that finishes at the same moment
+  as the removal or the replacement of the client no longer leaves a live grant
+  behind. `changeGoogleByoClient` ends the connection, changes the client, and
+  looks for a connection once more: one that was saved in between is ended too.
+  The callback checks the client again after its save, so a connection saved
+  after that look ends itself. The connection ends before the client changes, so
+  a request that is cut while Google answers the revoke leaves the client in
+  place and the user can try again. Every disconnect clears the tokens only
+  while the row still holds the ones it read (`endStoredGoogleConnection`); when
+  a connect or a refresh saved others, it revokes those as well, so no token is
+  wiped before it was revoked. After three changes in a row it stops with a 409
+  and changes nothing more.
 - The breach runbook now has the Google lines (`docs/legal/breach-runbook.md`,
   section 2.8, BES-513, 2026-11-30): revoke every grant, clear the tokens,
   delete the stored own clients and tell their users to rotate the secret, the

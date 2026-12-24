@@ -106,7 +106,11 @@ test('Stop tells the server, and Retry right after gets a reply',
       sendBodies[0]!.messages as Array<{ id: string }>
     )[0]!.id
 
-    expect(stop.postDataJSON()).toEqual({ messageId: userMessageId })
+    expect(sendBodies[0]!.runId).toEqual(expect.any(String))
+    expect(stop.postDataJSON()).toEqual({
+      messageId: userMessageId,
+      runId: sendBodies[0]!.runId,
+    })
     expect((await stop.response())?.status()).toBe(200)
     releaseFirstSend()
     expect(sendBodies).toHaveLength(1)

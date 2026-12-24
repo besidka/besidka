@@ -646,8 +646,10 @@ provider's own page, and keep `retiredAt` next to it. Checked on 2026-12-13:
 - Anthropic (deprecations page): `claude-opus-4-5` retires 2027-01-22.
 - OpenAI (deprecations page): `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`,
   `gpt-4o-mini` retire 2027-01-14; `gpt-5.1` and `gpt-5.4-nano` 2027-04-01.
-- Google (deprecations page): `gemini-2.5-pro` and `gemini-2.5-flash` were
-  shut down 2026-12-01 (`deprecated`); `gemini-4-argon` routes to
+- Google (deprecations page): `gemini-2.5-pro` and `gemini-2.5-flash` are
+  `deprecated` since 2026-12-01; the ids still answer, but as
+  `gemini-3.8-flash` and `gemini-3.5-flash-lite` at their prices, so each has
+  `replacedBy` and no `retiredAt`; `gemini-4-argon` routes to
   `gemini-4-carbon` from 2026-12-15 (see the BES-621 review below) and `gemini-2.5-flash-image` no sooner than 2027-03-15 (the
   earlier 2026-10-02 date is superseded). `gemini-3.7-flash` and
   `gemini-3.5-flash` left AI Studio but have no shutdown date, and
@@ -1028,7 +1030,11 @@ or 422, and without it the default `success()` would skip the alert exactly
 then. The alert step also runs when `steps.dispatch.outcome == 'failure'`;
 the alert body then says the dispatch itself failed. It keeps the 8-day
 title even when that alert is not yet due, so the one `--resolve` call
-closes it. The job needs only `actions: write` and `contents: read`, and no
+closes it. When the Linear step itself fails, for example because
+`LINEAR_API_KEY` was revoked, the next step opens a plain GitHub issue
+"Linear alert failed for <workflow file>" and leaves an open one alone
+(BES-632). Close it by hand after the key works again. The job needs only
+`actions: write`, `contents: read` and `issues: write`, and no
 `pnpm install`: the helper uses Node built-ins.
 
 Step order in the job:
@@ -1528,8 +1534,11 @@ price below was read on the provider's own page that day:
   so a saved Argon selection moves to Carbon (`useUserModel`) and the model
   detail says that Google now answers Argon with Gemini 4 Carbon.
   The memory model list, the memory and helper model resolvers and the
-  artifact bridge skip a model with `replacedBy` (`isMemoryModelSelectable`,
-  `isUsableMemoryCatalogModel`), so Argon is not offered there either.
+  artifact bridge skip every legacy model (`isMemoryModelSelectable`,
+  `isUsableMemoryCatalogModel`, both through `isModelLegacy()`), so Argon is
+  not offered there either. A saved legacy model without `replacedBy` moves to
+  the starter model of its provider (`getStarterModelId`), not to the global
+  default: a user with only a Moonshot key stays on Kimi.
 - **`gemini-3.5-flash` and `gemini-3.7-flash` are `status: 'deprecated'`
   (2026-12-18).** Google's deprecations page keeps both endpoints but
   routes their requests to `gemini-3.6-flash` and `gemini-3.8-flash`, so
