@@ -379,7 +379,8 @@ which `index.post.ts` merges into the shared options with `Object.assign`.
 - **Cloudflare AI Gateway.** Nothing is set.
 - **Continuation.** `omitPromptCacheControl()` strips `gateway.caching` and
   `openrouter.cacheControl` for the tool-less continuation call, for the
-  same reason as for direct Anthropic.
+  same reason as for direct Anthropic. Memory calls through a gateway do the
+  same.
 
 ## Web search resolution
 

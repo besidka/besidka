@@ -301,9 +301,12 @@ import {
   capContinuationReasoningEffort,
   hasVisibleTextAfterLastFollowUpTool,
   isFollowUpToolPart,
-  omitPromptCacheControl,
   withSearchAnswerGuarantee,
 } from '~~/server/utils/ai/search-answer-continuation'
+import {
+  omitPromptCacheControl,
+  withOmittedCacheWrites,
+} from '~~/server/utils/ai/prompt-cache-control'
 import { buildProjectSystemPrompt } from '~~/server/utils/projects/instructions'
 import { resolveLegacyProjectMemory } from '~~/server/utils/projects/legacy-memory'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -4541,7 +4544,7 @@ export default defineEventHandler(async (event) => {
               base: { totalMs: TOOL_LOOP_CONTINUATION_TIMEOUT_MS },
             }),
             abortSignal: generationAbort.signal,
-            providerOptions: omitPromptCacheControl(providerOptions),
+            providerOptions: omitPromptCacheControl(providerOptions, modelId),
           })
 
           return {
@@ -4553,15 +4556,23 @@ export default defineEventHandler(async (event) => {
               sendReasoning,
               onError: error => exceptionMessage(error),
             }),
-            settleUsage: async () => await continuationResult.totalUsage,
+            settleUsage: async () => {
+              return withOmittedCacheWrites(
+                await continuationResult.totalUsage,
+                modelId,
+              )
+            },
             settle: async () => {
-              const steps = await continuationResult.steps
+              const steps = withoutStepCacheWrites(
+                await continuationResult.steps,
+                modelId,
+              )
 
               return {
                 usage: sumLanguageModelUsages(steps.map((step) => {
                   return step.usage
                 })),
-                steps: [...steps],
+                steps,
                 finishReason: await continuationResult.finishReason,
               }
             },
@@ -4583,7 +4594,7 @@ export default defineEventHandler(async (event) => {
               base: { totalMs: TOOL_LOOP_CONTINUATION_TIMEOUT_MS },
             }),
             abortSignal: generationAbort.signal,
-            providerOptions: omitPromptCacheControl(providerOptions),
+            providerOptions: omitPromptCacheControl(providerOptions, modelId),
           })
 
           return {
@@ -4594,15 +4605,23 @@ export default defineEventHandler(async (event) => {
               sendReasoning: false,
               onError: error => exceptionMessage(error),
             }),
-            settleUsage: async () => await summaryResult.totalUsage,
+            settleUsage: async () => {
+              return withOmittedCacheWrites(
+                await summaryResult.totalUsage,
+                modelId,
+              )
+            },
             settle: async () => {
-              const steps = await summaryResult.steps
+              const steps = withoutStepCacheWrites(
+                await summaryResult.steps,
+                modelId,
+              )
 
               return {
                 usage: sumLanguageModelUsages(steps.map((step) => {
                   return step.usage
                 })),
-                steps: [...steps],
+                steps,
                 finishReason: await summaryResult.finishReason,
               }
             },
@@ -6651,6 +6670,24 @@ function buildKnowledgeAwareMessagesForModel(input: {
  */
 function isProviderResolvedTool(tool: ModelTool): boolean {
   return !isExternalWebSearchTool(tool)
+}
+
+/**
+ * The steps of a request sent through `omitPromptCacheControl()`, so the cost
+ * estimate counts no cache writes for them.
+ */
+function withoutStepCacheWrites(
+  steps: readonly SearchAnswerContinuationStep[],
+  modelId: string,
+): SearchAnswerContinuationStep[] {
+  return steps.map(({ usage, providerMetadata, content, warnings }) => {
+    return {
+      usage: withOmittedCacheWrites(usage, modelId),
+      providerMetadata,
+      content,
+      warnings,
+    }
+  })
 }
 
 /**

@@ -3453,6 +3453,15 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^server\/utils\/ai\/prompt-cache-control\.ts$/,
+      tests: [
+        'tests/unit/utils/ai/prompt-cache-control.spec.ts',
+        'tests/unit/utils/message-usage.spec.ts',
+        'tests/unit/utils/memory/resolve-model.spec.ts',
+        'tests/integration/api/chats-tool-loop.spec.ts',
+      ],
+    },
+    {
       pattern: /^server\/utils\/ai\/search-answer-continuation\.ts$/,
       tests: [
         'tests/unit/utils/ai/search-answer-continuation.spec.ts',
