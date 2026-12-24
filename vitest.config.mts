@@ -45,6 +45,20 @@ const stripVaporAttributePlugin = {
   },
 }
 
+/**
+ * A line logged in the last moment of a spec file cannot reach Vitest any more
+ * when the worker closes, and Vitest reports that as an unhandled error: every
+ * test is green and the run still fails (BES-421). For example, the features
+ * plugin logs a failed request some time after each Nuxt app starts. A lost
+ * console line says nothing about the tests. Every other unhandled error still
+ * fails the run.
+ */
+const LOST_CONSOLE_LINE = 'Closing rpc while "onUserConsoleLog" was pending'
+
+function onUnhandledError(error: { message?: string }) {
+  return !error.message?.includes(LOST_CONSOLE_LINE)
+}
+
 // https://nuxt.com/docs/getting-started/testing
 const resolveNuxtConfig = defineVitestConfig({
   plugins: [stripVaporAttributePlugin],
@@ -146,6 +160,7 @@ export default defineConfig(async (configEnv) => {
       coverage,
       forceRerunTriggers,
       onConsoleLog,
+      onUnhandledError,
       projects: [
         {
           ...viteConfig,
