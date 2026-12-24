@@ -35,7 +35,7 @@
           @delete="onDeleteProject"
         >
           <summary
-            class="btn btn-primary btn-sm btn-circle join-item"
+            class="btn btn-primary btn-sm btn-circle join-item hitslop before:left-0 before:translate-x-0"
             aria-label="Project actions"
           >
             <Icon name="lucide:ellipsis" size="16" />

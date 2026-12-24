@@ -104,7 +104,7 @@
     >
       <summary
         data-testid="document-row-actions-trigger"
-        class="btn btn-ghost btn-sm sm:btn-xs btn-circle"
+        class="btn btn-ghost btn-sm sm:btn-xs btn-circle hitslop"
         aria-label="Document actions"
       >
         <Icon name="lucide:ellipsis-vertical" size="16" />
@@ -114,63 +114,65 @@
         :class="isFlippedUp ? 'pb-2' : 'pt-2'"
         data-testid="document-row-actions-menu"
       >
-        <ul
-          tabindex="0"
-          class="menu menu-sm bg-base-100 rounded-box shadow-lg w-64 p-1"
-        >
-          <li>
-            <button
-              type="button"
-              data-testid="document-action-preview"
-              @click="onPreview"
-            >
-              <Icon name="lucide:eye" size="14" />
-              Preview
-            </button>
-          </li>
-          <li>
-            <a
-              :href="downloadUrl"
-              download
-              data-testid="document-action-download"
-              @click="onDownload"
-            >
-              <Icon name="lucide:download" size="14" />
-              Download
-            </a>
-          </li>
-          <li v-if="hasOriginChat">
-            <NuxtLink
-              :to="`/chats/${item.originChatSlug}`"
-              data-testid="document-action-open-chat"
-              @click="closeDropdown"
-            >
-              <Icon name="lucide:message-circle" size="14" />
-              Open chat
-            </NuxtLink>
-          </li>
-          <li>
-            <button
-              type="button"
-              data-testid="document-action-rename"
-              @click="onRename"
-            >
-              <Icon name="lucide:pencil" size="14" />
-              Rename
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              class="text-error"
-              data-testid="document-action-delete"
-              @click="onDelete"
-            >
-              <Icon name="lucide:trash-2" size="14" />
-              Delete
-            </button>
-          </li>
-        </ul>
+        <div class="rounded-box bg-base-100 shadow-lg">
+          <ul
+            tabindex="0"
+            class="menu menu-sm menu-touch rounded-box w-64 p-1"
+          >
+            <li>
+              <button
+                type="button"
+                data-testid="document-action-preview"
+                @click="onPreview"
+              >
+                <Icon name="lucide:eye" size="14" />
+                Preview
+              </button>
+            </li>
+            <li>
+              <a
+                :href="downloadUrl"
+                download
+                data-testid="document-action-download"
+                @click="onDownload"
+              >
+                <Icon name="lucide:download" size="14" />
+                Download
+              </a>
+            </li>
+            <li v-if="hasOriginChat">
+              <NuxtLink
+                :to="`/chats/${item.originChatSlug}`"
+                data-testid="document-action-open-chat"
+                @click="closeDropdown"
+              >
+                <Icon name="lucide:message-circle" size="14" />
+                Open chat
+              </NuxtLink>
+            </li>
+            <li>
+              <button
+                type="button"
+                data-testid="document-action-rename"
+                @click="onRename"
+              >
+                <Icon name="lucide:pencil" size="14" />
+                Rename
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                class="text-error"
+                data-testid="document-action-delete"
+                @click="onDelete"
+              >
+                <Icon name="lucide:trash-2" size="14" />
+                Delete
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
     </details>
   </li>

@@ -49,6 +49,7 @@ async function mountMenu(
     svg?: string
     themeElement?: () => HTMLElement | null
     attachToBody?: boolean
+    isAlwaysDown?: boolean
   } = {},
 ) {
   const themeElement = document.createElement('div')
@@ -66,6 +67,7 @@ async function mountMenu(
         svg: options.svg ?? SVG,
         themeElement: options.themeElement ?? (() => themeElement),
       },
+      isAlwaysDown: options.isAlwaysDown,
     },
     attachTo: options.attachToBody ? document.body : undefined,
   })
@@ -367,6 +369,28 @@ describe('prose/MermaidActionMenu.vue', () => {
     expect(copyDropdown.open).toBe(true)
     expect(downloadDropdown.open).toBe(false)
   })
+
+  it.each([
+    { isAlwaysDown: false, side: 'dropdown-top' },
+    { isAlwaysDown: true, side: 'dropdown-bottom' },
+  ])('opens on $side near the bottom of the screen, always down: $isAlwaysDown',
+    async ({ isAlwaysDown, side }) => {
+      const { wrapper } = await mountMenu('copy', { isAlwaysDown })
+      const dropdown = wrapper.get('details')
+      const top = window.innerHeight - 50
+
+      Object.defineProperty(
+        wrapper.get('.dropdown-content').element,
+        'offsetHeight',
+        { value: 250 },
+      )
+      vi.spyOn(wrapper.get('summary').element, 'getBoundingClientRect')
+        .mockReturnValue({ top, bottom: top + 32, height: 32 } as DOMRect)
+      dropdown.element.open = true
+      await dropdown.trigger('toggle')
+
+      expect(dropdown.classes()).toContain(side)
+    })
 
   it('keeps the menu open when its own toggle event closes it', async () => {
     const { wrapper: downloadMenu } = await mountMenu('download', {

@@ -5,7 +5,7 @@
     @toggle="onToggle"
   >
     <summary
-      class="btn btn-sm normal-case"
+      class="btn btn-sm normal-case hitslop"
       :class="triggerClass"
       :aria-expanded="isOpen"
       :aria-controls="listId"
@@ -23,17 +23,21 @@
         class="shrink-0"
       />
     </summary>
-    <ul
-      :id="listId"
+    <div
       class="
-        dropdown-content menu menu-sm z-50 mt-2 w-64 max-w-[calc(100vw-3rem)]
-        rounded-box bg-base-100 p-1 shadow-lg
+        dropdown-content z-50 mt-2 w-64 max-w-[calc(100vw-3rem)] rounded-box
+        bg-base-100 shadow-lg
       "
-      :aria-label="menuLabel"
-      @click="closeMenu(true)"
     >
-      <slot />
-    </ul>
+      <ul
+        :id="listId"
+        class="menu menu-sm menu-touch w-full rounded-box p-1"
+        :aria-label="menuLabel"
+        @click="closeMenu(true)"
+      >
+        <slot />
+      </ul>
+    </div>
   </details>
 </template>
 

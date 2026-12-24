@@ -2,6 +2,8 @@
   <details
     ref="dropdown"
     class="dropdown dropdown-end shrink-0"
+    :class="isFlippedUp ? 'dropdown-top' : 'dropdown-bottom'"
+    @toggle="updatePlacement"
   >
     <summary
       data-testid="models-picker-filter-trigger"
@@ -19,105 +21,112 @@
         class="badge badge-xs badge-accent absolute -top-0.5 -right-0.5"
       />
     </summary>
-    <ul
-      data-testid="models-picker-filter-menu"
-      role="listbox"
-      aria-label="Filter models by category"
-      class="dropdown-content menu menu-sm z-50 mt-1 w-52 p-1 rounded-box bg-base-100 border border-base-content/10 shadow-lg"
+    <div
+      class="
+        dropdown-content z-50 my-1 w-52 rounded-box bg-base-100 border
+        border-base-content/10 shadow-lg
+      "
     >
-      <li
-        v-for="option in options"
-        :key="option.value"
-        role="option"
-        :aria-selected="selected === option.value"
-        :data-testid="`models-picker-filter-${option.value}`"
-        @click="selectCategory(option.value)"
+      <ul
+        data-testid="models-picker-filter-menu"
+        role="listbox"
+        aria-label="Filter models by category"
+        class="menu menu-sm menu-touch w-full rounded-box p-1"
       >
-        <button
-          type="button"
-          :aria-pressed="selected === option.value"
-          :class="{ 'menu-active': selected === option.value }"
-          class="flex items-center gap-2"
+        <li
+          v-for="option in options"
+          :key="option.value"
+          role="option"
+          :aria-selected="selected === option.value"
+          :data-testid="`models-picker-filter-${option.value}`"
+          @click="selectCategory(option.value)"
         >
-          <Icon
-            :name="option.icon"
-            size="14"
-            class="opacity-60"
-          />
-          <span class="grow">{{ option.label }}</span>
-        </button>
-      </li>
-      <li
-        role="presentation"
-        data-testid="models-picker-filter-vision"
-        class="mt-1 pt-1 border-t border-base-content/10"
-        @click="toggleVisionOnly"
-      >
-        <button
-          type="button"
-          :aria-pressed="visionOnly"
-          :class="{ 'menu-active': visionOnly }"
-          class="flex items-center gap-2"
+          <button
+            type="button"
+            :aria-pressed="selected === option.value"
+            :class="{ 'menu-active': selected === option.value }"
+            class="flex items-center gap-2"
+          >
+            <Icon
+              :name="option.icon"
+              size="14"
+              class="opacity-60"
+            />
+            <span class="grow">{{ option.label }}</span>
+          </button>
+        </li>
+        <li
+          role="presentation"
+          data-testid="models-picker-filter-vision"
+          class="mt-1 pt-1 border-t border-base-content/10"
+          @click="toggleVisionOnly"
         >
-          <Icon
-            name="lucide:eye"
-            size="14"
-            class="opacity-60"
-          />
-          <span class="grow">Vision only</span>
-          <Icon
-            v-if="visionOnly"
-            name="lucide:check"
-            size="14"
-          />
-        </button>
-      </li>
-      <li
-        v-for="option in capabilityOptions"
-        :key="option.value"
-        role="presentation"
-        :data-testid="`models-picker-filter-${option.value}`"
-        @click="toggleCapability(option.value)"
-      >
-        <button
-          type="button"
-          :aria-pressed="capabilities.includes(option.value)"
-          :class="{ 'menu-active': capabilities.includes(option.value) }"
-          class="flex items-center gap-2"
+          <button
+            type="button"
+            :aria-pressed="visionOnly"
+            :class="{ 'menu-active': visionOnly }"
+            class="flex items-center gap-2"
+          >
+            <Icon
+              name="lucide:eye"
+              size="14"
+              class="opacity-60"
+            />
+            <span class="grow">Vision only</span>
+            <Icon
+              v-if="visionOnly"
+              name="lucide:check"
+              size="14"
+            />
+          </button>
+        </li>
+        <li
+          v-for="option in capabilityOptions"
+          :key="option.value"
+          role="presentation"
+          :data-testid="`models-picker-filter-${option.value}`"
+          @click="toggleCapability(option.value)"
         >
-          <Icon
-            :name="option.icon"
-            size="14"
-            class="opacity-60"
-          />
-          <span class="grow">{{ option.label }}</span>
-          <Icon
-            v-if="capabilities.includes(option.value)"
-            name="lucide:check"
-            size="14"
-          />
-        </button>
-      </li>
-      <li
-        role="presentation"
-        data-testid="models-picker-filter-clear"
-        class="mt-1 pt-1 border-t border-base-content/10"
-        :class="{ 'menu-disabled': !hasActiveFilter }"
-      >
-        <button
-          type="button"
-          class="flex w-full justify-start text-error disabled:opacity-50"
-          :disabled="hasActiveFilter ? undefined : true"
-          @click="onClear"
+          <button
+            type="button"
+            :aria-pressed="capabilities.includes(option.value)"
+            :class="{ 'menu-active': capabilities.includes(option.value) }"
+            class="flex items-center gap-2"
+          >
+            <Icon
+              :name="option.icon"
+              size="14"
+              class="opacity-60"
+            />
+            <span class="grow">{{ option.label }}</span>
+            <Icon
+              v-if="capabilities.includes(option.value)"
+              name="lucide:check"
+              size="14"
+            />
+          </button>
+        </li>
+        <li
+          role="presentation"
+          data-testid="models-picker-filter-clear"
+          class="mt-1 pt-1 border-t border-base-content/10"
+          :class="{ 'menu-disabled': !hasActiveFilter }"
         >
-          <Icon
-            name="lucide:list-x"
-            size="14"
-          />
-          Clear
-        </button>
-      </li>
-    </ul>
+          <button
+            type="button"
+            class="flex w-full justify-start text-error disabled:opacity-50"
+            :disabled="hasActiveFilter ? undefined : true"
+            @click="onClear"
+          >
+            <Icon
+              name="lucide:list-x"
+              size="14"
+            />
+            Clear
+          </button>
+        </li>
+      </ul>
+    </div>
   </details>
 </template>
 
@@ -152,6 +161,8 @@ const hasActiveFilter = computed<boolean>(() => {
     || visionOnly.value
     || capabilities.value.length > 0
 })
+
+const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdown)
 
 useDropdownKeyboard(dropdown)
 
