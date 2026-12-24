@@ -1027,7 +1027,11 @@ or 422, and without it the default `success()` would skip the alert exactly
 then. The alert step also runs when `steps.dispatch.outcome == 'failure'`;
 the alert body then says the dispatch itself failed. It keeps the 8-day
 title even when that alert is not yet due, so the one `--resolve` call
-closes it. The job needs only `actions: write` and `contents: read`, and no
+closes it. When the Linear step itself fails, for example because
+`LINEAR_API_KEY` was revoked, the next step opens a plain GitHub issue
+"Linear alert failed for <workflow file>" and leaves an open one alone
+(BES-632). Close it by hand after the key works again. The job needs only
+`actions: write`, `contents: read` and `issues: write`, and no
 `pnpm install`: the helper uses Node built-ins.
 
 Step order in the job:

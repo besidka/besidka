@@ -23,6 +23,7 @@ jobs:
     permissions:
       actions: write
       contents: read
+      issues: write
 
     env:
       GH_TOKEN: ${{ github.token }}
@@ -86,6 +87,7 @@ jobs:
       # helper adds the run link outside the fingerprinted body), so an
       # unchanged state leaves the issue alone instead of commenting daily.
       - name: Raise the not-running Linear alert
+        id: linear-alert
         if: steps.decision.outputs.alert == 'true' || steps.dispatch.outcome == 'failure'
         shell: bash
         env:
@@ -123,6 +125,32 @@ jobs:
             --title "${WATCHED_WORKFLOW} has had no successful run for 8 days" \
             --body-file "$BODY_FILE" \
             --priority 1
+
+      # The Linear step has failed the job already, so the run stays red. A
+      # GitHub issue is the one channel left when LINEAR_API_KEY is revoked
+      # or expired. One open issue per watched workflow, found by its title.
+      - name: Open a GitHub issue when Linear cannot be reached
+        if: failure() && steps.linear-alert.outcome == 'failure'
+        shell: bash
+        run: |
+          TITLE="Linear alert failed for ${WATCHED_WORKFLOW}"
+          EXISTING=$(gh issue list --state open --limit 200 --json number,title \
+            | jq -r --arg title "$TITLE" '[.[] | select(.title == $title) | .number] | first // empty')
+
+          if [ -n "$EXISTING" ]; then
+            echo "Issue #${EXISTING} is already open."
+            exit 0
+          fi
+
+          BODY_FILE="$RUNNER_TEMP/watchdog-issue-body.md"
+          {
+            echo "The watchdog could not send this alert to Linear. Check that"
+            echo "the \`LINEAR_API_KEY\` secret still works, then close this"
+            echo "issue."
+            echo ""
+            cat "$RUNNER_TEMP/watchdog-alert-body.md"
+          } > "$BODY_FILE"
+          gh issue create --title "$TITLE" --body-file "$BODY_FILE"
 
       - name: Close the not-running Linear alert once the check succeeded again
         if: steps.decision.outputs.resolved == 'true'
