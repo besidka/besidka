@@ -124,7 +124,8 @@ curated the same way with `defaultLevel: 'medium'`, the API default of both.
 Sonnet 5.6 differs from Sonnet 5.5 here: 5.5 can be switched off, while 5.6
 answers 400 to `disabled` and `between_tools`. Opus 5.6 also requires 30-day
 data retention, like the Fable models: a key from an organization with a zero
-data retention arrangement gets a 400.
+data retention arrangement gets a 400, unless Anthropic made that organization
+eligible for the model.
 
 ## Thinking blocks and the prefix check
 
