@@ -275,11 +275,11 @@ describe('ChatInput/ToolsMenu/Content connectors row', () => {
 
       expect(driveLine.classes()).toEqual(expect.arrayContaining([
         'min-h-9',
-        'max-md:min-h-11',
+        'pointer-coarse:min-h-12',
       ]))
       expect(neighbor.classes()).toEqual(expect.arrayContaining([
         'min-h-9',
-        'max-md:min-h-11',
+        'pointer-coarse:min-h-12',
       ]))
       expect(driveRow.findAll('p')).toHaveLength(1)
       expect((driveRow.get('[data-testid="tools-action-google-drive-note"]')

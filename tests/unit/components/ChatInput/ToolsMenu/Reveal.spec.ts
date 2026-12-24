@@ -146,6 +146,18 @@ describe('ChatInput/ToolsMenu/Reveal', () => {
     expect(classes).toContain('motion-reduce:transition-none')
   })
 
+  it('shows its content at once on open, so a control can take focus',
+    async () => {
+      const { mounted } = mountReveal(true)
+      const wrapper = await mounted
+      const classes = wrapper.get('[data-open]').classes()
+
+      expect(classes).toContain('transition-[grid-template-rows]')
+      expect(classes).not.toContain(
+        'transition-[grid-template-rows,visibility]',
+      )
+    })
+
   it('does not guard a region that is open on the first render', async () => {
     const { updates, mounted } = mountReveal(true)
     const wrapper = await mounted

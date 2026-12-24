@@ -110,6 +110,42 @@ describe('restoreToolsMenuFocus', () => {
     expect(document.activeElement).toBe(level)
   })
 
+  it('uses the switch of a section that has no radio', async () => {
+    document.body.innerHTML = `
+      <div class="js-tools-content">
+        <section data-section="code">
+          <input type="checkbox" role="switch" id="run-code">
+          <div id="confirm"><button id="accept">Turn on</button></div>
+        </section>
+        <fieldset class="js-reasoning-level-group">
+          <input type="radio" name="level" checked id="level">
+        </fieldset>
+      </div>
+    `
+
+    const element = (id: string) => document.getElementById(id) as HTMLElement
+    const content = document.querySelector('.js-tools-content') as HTMLElement
+
+    element('accept').focus()
+
+    await restoreToolsMenuFocus(content, {
+      force: true,
+      near: element('confirm'),
+    })
+
+    expect(document.activeElement).toBe(element('run-code'))
+
+    ;(element('run-code') as HTMLInputElement).disabled = true
+    element('accept').focus()
+
+    await restoreToolsMenuFocus(content, {
+      force: true,
+      near: element('confirm'),
+    })
+
+    expect(document.activeElement).toBe(element('level'))
+  })
+
   it('uses the level group when no neighbor is given', async () => {
     const { content, depth, level } = buildMenu()
 

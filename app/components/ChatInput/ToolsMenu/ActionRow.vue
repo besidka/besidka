@@ -1,7 +1,7 @@
 <template>
   <button
     type="button"
-    class="flex items-center gap-2.5 w-full min-h-9 max-md:min-h-11 px-2 py-1 rounded-box text-left text-sm cursor-pointer hover:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+    class="flex items-center gap-2.5 w-full min-h-9 pointer-coarse:min-h-12 px-2 py-1 rounded-box text-left text-sm cursor-pointer hover:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
     :aria-keyshortcuts="keyShortcuts"
     @click="emit('click')"
   >

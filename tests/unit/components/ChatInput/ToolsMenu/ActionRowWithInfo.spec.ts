@@ -177,6 +177,6 @@ describe('ChatInput/ToolsMenu/ActionRowWithInfo', () => {
   it('is as high as the other action rows', async () => {
     const wrapper = await mountRow()
 
-    expect(wrapper.get('.min-h-9').classes()).toContain('max-md:min-h-11')
+    expect(wrapper.get('.min-h-9').classes()).toContain('pointer-coarse:min-h-12')
   })
 })
