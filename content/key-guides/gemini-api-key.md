@@ -4,7 +4,7 @@ description: 'Get a free Gemini API key in Google AI Studio, no card needed. Fre
 provider: google
 keyUrl: https://aistudio.google.com/api-keys
 keyUrlLabel: Open Google AI Studio keys page
-updatedAt: '2026-10-27'
+updatedAt: '2026-12-22'
 checkedAt: '2026-12-22'
 summary: The free tier needs no card. You can start chatting with Gemini in about a minute.
 video:
