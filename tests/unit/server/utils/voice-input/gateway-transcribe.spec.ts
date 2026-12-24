@@ -74,6 +74,22 @@ describe('transcribeWithOpenRouter', () => {
       .not.toHaveProperty('language')
   })
 
+  it('turns off speaker markers and emotion cues for Fish Audio', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ text: 'x' }))
+
+    await transcribeWithOpenRouter({
+      apiKey: 'or-key',
+      modelId: 'fish-audio/transcribe-1-pro',
+      audio,
+      language: null,
+      abortSignal: new AbortController().signal,
+    })
+
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body).provider).toEqual({
+      options: { 'fish-audio': { diarize: false, tag_audio_events: false } },
+    })
+  })
+
   it('throws an APICallError without the request body', async () => {
     fetchMock.mockResolvedValue(jsonResponse({
       error: { code: 402, message: 'Insufficient credits' },

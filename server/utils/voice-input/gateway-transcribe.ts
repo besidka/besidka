@@ -107,6 +107,17 @@ export async function postToGateway(
 }
 
 /**
+ * Fish Audio's Pro models write speaker markers (`<|speaker:0|>`) and
+ * emotion cues (`[laughter]`) into the text unless told not to. Voice input
+ * is transcription only, so both are switched off.
+ */
+const OPENROUTER_PROVIDER_OPTIONS: Record<string, Record<string, unknown>> = {
+  'fish-audio/transcribe-1-pro': {
+    'fish-audio': { diarize: false, tag_audio_events: false },
+  },
+}
+
+/**
  * OpenRouter's speech-to-text endpoint, JSON form: base64 WAV (not a data
  * URI) and an ISO 639-1 language hint. The answer carries `usage.cost` in
  * USD, the only route that reports its own cost per phrase.
@@ -114,6 +125,7 @@ export async function postToGateway(
 export async function transcribeWithOpenRouter(
   input: GatewayTranscriptionInput & { apiKey: string },
 ): Promise<GatewayTranscriptionResult> {
+  const providerOptions = OPENROUTER_PROVIDER_OPTIONS[input.modelId]
   const data = await postToGateway(OPENROUTER_TRANSCRIPTIONS_URL, {
     method: 'POST',
     headers: {
@@ -127,6 +139,7 @@ export async function transcribeWithOpenRouter(
         format: 'wav',
       },
       ...(input.language ? { language: toBaseLanguage(input.language) } : {}),
+      ...(providerOptions ? { provider: { options: providerOptions } } : {}),
     }),
     signal: input.abortSignal,
   })
