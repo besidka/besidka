@@ -57,11 +57,12 @@ BES-525.
 
 The system instructions carry `CREATE_DOCUMENT_INSTRUCTION` on every send that
 offers the tool (BES-655). Without it GPT-5.4 mini answered "Done, I made the
-file" to about half of the plain file requests and never called the tool (7 of
-14 on the preview, 2026-12-24). The rule in the tool description was not
-enough. The line has one exception: for a file about the user that needs facts
-they did not give (a CV, an invoice) the model asks first. Without it the model
-made a CV with invented jobs and dates.
+file" to about half of the plain file requests and never called the tool. The
+rule in the tool description was not enough. The line stands near the start,
+right after the memory block. Lower down, after the artifact block, 9 of 38
+replies came back empty and 1 stopped at a promise. The line has one exception:
+for a CV, a cover letter or an invoice without the user's facts the model asks
+first. Without it the model made a CV with invented jobs and dates.
 
 The tool description tells the model that `create_document` makes new files
 with text, tables, lists, images and formulas on any model, so it is preferred

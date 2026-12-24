@@ -291,16 +291,18 @@ describe('buildChatInstructions', () => {
 })
 
 describe('create_document instruction (BES-655)', () => {
-  it('tells the model to call the tool before it speaks about a file', () => {
+  it('tells the model near the start to call the tool for a file', () => {
     const instructions = buildChatInstructions({
       ...baseInput,
       canCreateDocuments: true,
-      documentsContextLine: 'Documents line.',
+      memoryInstructions: 'Memory block.',
+      projectSystemPrompt: 'Project prompt.',
+      artifactInstructions: 'Artifact block.',
     })
 
     expect(CREATE_DOCUMENT_INSTRUCTION).toContain('call create_document')
     expect(instructions).toContain(
-      `${CREATE_DOCUMENT_INSTRUCTION}\n\nDocuments line.`,
+      `Memory block.\n\n${CREATE_DOCUMENT_INSTRUCTION}\n\nProject prompt.`,
     )
   })
 

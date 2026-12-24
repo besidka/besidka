@@ -45,9 +45,10 @@ export const AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION = [
 /**
  * GPT-5.4 mini answered "Done, I made the file" to about half of the plain
  * file requests without calling `create_document` (BES-655). The tool
- * description alone did not stop it, a line in the instructions does. The
- * exception keeps the question about personal facts: without it the model
- * made a CV with invented jobs and dates.
+ * description alone did not stop it, a line in the instructions does. It has
+ * to stand near the start: after the artifact block about a quarter of the
+ * replies came back empty. The exception keeps the question about personal
+ * facts: without it the model made a CV with invented jobs and dates.
  */
 export const CREATE_DOCUMENT_INSTRUCTION = [
   'When the user asks for a file (PDF, Word, PowerPoint or Excel), make it',
@@ -73,7 +74,8 @@ export const CREATE_DOCUMENT_INSTRUCTION = [
  * below is gateway-agnostic: those tools are registered by this route after
  * the provider/gateway fork, so a gateway-routed model really does have them.
  *
- * The memory block comes first, then the project system prompt, the project
+ * The memory block comes first, then the line about files
+ * (`CREATE_DOCUMENT_INSTRUCTION`), the project system prompt, the project
  * knowledge block (the full documents or the search file index), the
  * knowledge tool line and the chat-search line, all constant per project and
  * ahead of the current-date line, so they stay inside the stable prefix the
@@ -109,6 +111,7 @@ export function buildChatInstructions(
   } = input
   const instructions = [
     memoryInstructions,
+    canCreateDocuments ? CREATE_DOCUMENT_INSTRUCTION : null,
     projectSystemPrompt,
     toolIndexBlock,
     knowledgeSystemBlock,
@@ -124,10 +127,6 @@ export function buildChatInstructions(
 
   if (artifactInstructions) {
     instructions.push(artifactInstructions)
-  }
-
-  if (canCreateDocuments) {
-    instructions.push(CREATE_DOCUMENT_INSTRUCTION)
   }
 
   if (documentsContextLine) {
