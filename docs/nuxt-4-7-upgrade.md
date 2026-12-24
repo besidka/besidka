@@ -225,6 +225,26 @@ replaces those entries.
   count for local work and tests only. A pull request preview installs wrangler
   from `main`, so the production deploy is the first upload with a new version.
 
+## 2026-12-24: Vue rc.17 to rc.20
+
+As with rc.17 (`docs/nuxt-4-6-upgrade.md`, "Vue rc.16 to rc.17"), the Dependabot
+PR (#1240) moved only the two `vue` pins and changed nothing. This change moves
+them with the twelve overrides in `pnpm-workspace.yaml`. The lockfile diff is
+exactly the twelve `vue` and `@vue/*` packages.
+
+The changelogs of rc.18, rc.19 and rc.20 (published 2026-12-04, 12-11 and
+12-18) list no breaking change. Most of it is in Vapor, which 20 of our small
+components use (`grep -rl vapor app --include=*.vue`):
+
+- rc.20 rewrites many Vapor hot paths for speed (event delegation, `v-for`,
+  `v-if` chains, props, `EffectScope`), so the whole e2e suite is the check that
+  counts, not only the unit tests.
+- Vapor hydration keeps text that was typed before hydration in a `v-model`,
+  and matching `v-html` content.
+- Vapor KeepAlive fixes for the cache key and for slot outlets. Our only
+  KeepAlives are in the file manager of the chat input.
+- Several select, Teleport and TransitionGroup fixes in Vapor.
+
 ## Revert criteria
 
 Revert to 4.6.4 if sign-in breaks on the preview or in production, or if the
