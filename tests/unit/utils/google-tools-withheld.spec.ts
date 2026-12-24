@@ -4,6 +4,7 @@ import {
   GOOGLE_TOOLS_WITHHELD_PART_TYPE,
   GOOGLE_TOOLS_WITHHELD_REASONS,
   createGoogleToolsWithheldPart,
+  getGoogleDataKeyCardNote,
   getGoogleToolsWithheldReason,
   isGoogleToolsWithheldReason,
 } from '#shared/utils/google-tools-withheld'
@@ -53,5 +54,22 @@ describe('Google tools withheld note', () => {
       }],
     })).toBeNull()
     expect(getGoogleToolsWithheldReason({})).toBeNull()
+  })
+
+  it('explains a provider that never gets Google data on its key card', () => {
+    expect(getGoogleDataKeyCardNote('deepseek')).toBe(
+      'DeepSeek may use API inputs for training, so Besidka does not send '
+      + 'Google data to it. Google Drive, Gmail and Google Calendar are off '
+      + 'in chats with its models. To use them, pick Anthropic, OpenAI, xAI '
+      + 'or Gemini on a paid key.',
+    )
+    expect(getGoogleDataKeyCardNote('moonshotai'))
+      .toContain('Moonshot AI may use API inputs for training')
+    expect(getGoogleDataKeyCardNote('qwen'))
+      .toContain('Besidka does not send Google data to Qwen.')
+
+    for (const provider of ['anthropic', 'openai', 'xai', 'google', 'exa']) {
+      expect(getGoogleDataKeyCardNote(provider)).toBeNull()
+    }
   })
 })

@@ -646,8 +646,9 @@ Discover tab of `/chats/connectors?tab=discover`) and
 "Manage connectors" (`/chats/connectors`), the Besidka row when that feature
 is active, up to three Google rows (`ConnectorPickerGoogleRow.vue`: Google
 Drive, Gmail and Google Calendar, one switch per service per chat, with the
-"Not available with this model" state (an unchecked, plainly disabled switch,
-and an info button whose note is worded for the model's provider: "Open API
+"Off for now" state (an unchecked, plainly disabled switch, and one notice
+over the group, `ConnectorPickerGoogleNotice.vue`, worded for the model's
+provider: "Open API
 Keys" and the paid-tier confirmation only for Gemini (and "Open API Keys" for
 a gateway), and only "Choose another model" for DeepSeek, Moonshot AI and Qwen,
 because their refusal is not something the API Keys page can lift. "Choose

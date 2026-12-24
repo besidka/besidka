@@ -7,6 +7,20 @@
     :open="open"
     @expanded-change="onExpandedChange"
   >
+    <div
+      v-if="googleDataNote"
+      class="alert alert-info alert-soft mb-4 items-start text-sm"
+      role="note"
+      :data-testid="`key-google-data-note-${providerId}`"
+    >
+      <Icon
+        name="lucide:info"
+        size="16"
+        class="mt-0.5 shrink-0"
+        aria-hidden="true"
+      />
+      <span>{{ googleDataNote }}</span>
+    </div>
     <UiForm
       ref="form"
       class="!p-0"
@@ -122,6 +136,7 @@ import type { KeyGuidesCollectionItem } from '@nuxt/content'
 import type { KeyGuideOpenTrigger } from '#shared/types/analytics.d'
 import type { ProviderMeta } from '#shared/utils/provider-meta'
 import { defaultKeyPlaceholder, providerMeta } from '#shared/utils/provider-meta'
+import { getGoogleDataKeyCardNote } from '#shared/utils/google-tools-withheld'
 import type { UserKeyStatus } from '~/composables/user-keys'
 import UiForm from '~/components/ui/Form.vue'
 import UiFormInput from '~/components/ui/Form/Input.vue'
@@ -149,6 +164,14 @@ const meta = computed<ProviderMeta>(() => {
   }
 
   return providerMetaEntry
+})
+
+const isGoogleAvailable = useGoogleToolsAvailability()
+
+const googleDataNote = computed<string | null>(() => {
+  return isGoogleAvailable.value
+    ? getGoogleDataKeyCardNote(props.providerId)
+    : null
 })
 
 const keyRoute = computed<string>(() => {
