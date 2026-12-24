@@ -43,6 +43,9 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCostChanges: [
+        { from: '2027-01-12', cacheWrite: 5 },
+      ],
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',
@@ -56,6 +59,9 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCostChanges: [
+        { from: '2027-01-12', cacheWrite: 3.75 },
+      ],
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',
@@ -69,6 +75,9 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCostChanges: [
+        { from: '2027-01-12', cacheWrite: 1.875 },
+      ],
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',
@@ -82,6 +91,9 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCostChanges: [
+        { from: '2027-01-12', cacheWrite: 1.875 },
+      ],
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',
@@ -98,6 +110,9 @@ export default {
         tokens: 1_000_000,
       },
       pinnedCost: { input: 4, output: 20, cacheRead: 0.2 },
+      pinnedCostChanges: [
+        { from: '2027-01-12', cacheWrite: 5 },
+      ],
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',

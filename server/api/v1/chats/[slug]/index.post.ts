@@ -278,6 +278,7 @@ import {
 } from '~~/server/utils/memory/tools/enabled'
 import { getMemoryTools } from '~~/server/utils/memory/tools/memory-tools'
 import { redactMemoryToolPartsForPersistence } from '~~/server/utils/memory/persist-redaction'
+import { redactSearchToolPartsForPersistence } from '~~/server/utils/search/persist-redaction'
 import {
   buildMemoryInstructions,
   loadMemorySettingsFailClosed,
@@ -506,6 +507,7 @@ import {
 import {
   deleteToolApprovalChatRecords,
   deleteToolApprovalTurn,
+  putToolApprovalResults,
 } from '~~/server/utils/tool-approval/kv'
 import { useToolApprovalSecret } from '~~/server/utils/tool-approval/secret'
 import { loadWebSearchPrivateReadMode } from '~~/server/utils/search/private-read-permission'
@@ -549,6 +551,11 @@ import {
   withholdCodeExecutionForGoogleToolContent,
 } from '~~/server/utils/tool-approval/google'
 import {
+  buildTransientResultStash,
+  deleteTransientResults,
+  loadTransientResults,
+} from '~~/server/utils/tool-approval/transient-results'
+import {
   declaresRunCode,
   getGoogleSendTools,
   hasUnremovableProviderTool,
@@ -581,6 +588,7 @@ import {
 } from '~~/server/utils/ai/tool-rounds'
 import {
   TOOL_ROUNDS_PER_MESSAGE,
+  canContinueToolRound,
   readEndingToolBudget,
   readLastToolRound,
 } from '#shared/utils/tool-rounds'
@@ -1657,7 +1665,10 @@ export default defineEventHandler(async (event) => {
   if (
     !isResume
     && newMessage.role === 'user'
-    && chatHasAwaitingApproval(chat.messages)
+    && (
+      chatHasAwaitingApproval(chat.messages)
+      || canContinueToolRound(chat.messages.at(-1)?.parts)
+    )
   ) {
     await expirePendingToolApprovals(chat.id, logger)
   }
@@ -3971,7 +3982,12 @@ export default defineEventHandler(async (event) => {
           const textCost = gatewayId
             ? sumGatewayReportedStepCosts(input.steps)
             ?? readGatewayReportedCost(input.providerMetadata)
-            : computeModelCost(modelId, telemetryProviderId, input.usage)
+            : computeModelCost(
+              modelId,
+              telemetryProviderId,
+              input.usage,
+              input.steps,
+            )
           const imageCost = generatedImage
             ? getImageGenerationCost(
               generatedImage.modelId,
@@ -4209,6 +4225,7 @@ export default defineEventHandler(async (event) => {
             modelId,
             telemetryProviderId,
             gatewayCost?.totalCost,
+            steps.map(step => step.usage),
           )
           const imageGenerationCost = generatedImage
             ? getImageGenerationCost(
@@ -4750,8 +4767,20 @@ export default defineEventHandler(async (event) => {
           await deleteResumedTurn(
             messagePublicId,
             resume.assistant.parts,
+            !persistResult.continuesInRound,
             aiLogger,
           )
+        }
+
+        if (persistResult.continuesInRound) {
+          await keepResultsForNextRound({
+            kv,
+            userId,
+            chatPublicId: chat.id,
+            messagePublicId,
+            parts: persistResult.pausedParts ?? [],
+            logger: aiLogger,
+          })
         }
 
         if (
@@ -5579,6 +5608,12 @@ async function prepareToolRoundContinuation(input: {
     })
   }
 
+  const stashedResults = await loadTransientResults({
+    kv: useKV(),
+    owner,
+    parts: turn.assistant.parts as UIMessage['parts'],
+    logger,
+  })
   const keepsRunCode = budget.reason === 'run-code'
     || hasTurnedOnRunCode(turn.assistant.parts as unknown[])
 
@@ -5595,6 +5630,7 @@ async function prepareToolRoundContinuation(input: {
         state: createToolRoundApprovalState(turn.assistant.parts),
         answers: [],
       },
+      ...(stashedResults.size > 0 ? { stashedResults } : {}),
       round: request.round,
       ...(budget.reason === 'run-code' ? { runCode: true } : {}),
     },
@@ -5788,12 +5824,16 @@ async function prepareToolApprovalContinuation(input: {
     })
   }
 
-  const stashedResults = await loadGoogleToolResults({
+  const stashInput = {
     kv: useKV(),
     owner,
     parts: turn.assistant.parts as UIMessage['parts'],
     logger,
-  })
+  }
+  const stashedResults = new Map([
+    ...await loadGoogleToolResults(stashInput),
+    ...await loadTransientResults(stashInput),
+  ])
   const turnsOnRunCode = loaded.answers.some((answer) => {
     return answer.response.approved
       && isRunCodeRequestToolName(answer.record.toolName)
@@ -5834,16 +5874,27 @@ async function prepareToolApprovalContinuation(input: {
 /**
  * Removes the turn record once a continuation finished without a new pause,
  * and the Google tool result bodies stashed for the paused message
- * (`deleteGoogleToolResults`): nothing in the turn waits any more. A
- * failure is logged; the records expire within 24 hours and the pending
- * ids are already claimed.
+ * (`deleteGoogleToolResults`): nothing in the turn waits any more. The kept
+ * search text goes too, unless the reply goes on in another round, which
+ * reads it again (`deletesTransientResults`). A failure is logged; the
+ * records expire within 24 hours and the pending ids are already claimed.
  */
 async function deleteResumedTurn(
   messagePublicId: string,
   resumedParts: readonly unknown[],
+  deletesTransientResults: boolean,
   logger: LoggerLike,
 ): Promise<void> {
   const kv = useKV()
+
+  if (deletesTransientResults) {
+    await deleteTransientResults({
+      kv,
+      messagePublicId,
+      parts: resumedParts,
+      logger,
+    })
+  }
 
   await deleteGoogleToolResults({
     kv,
@@ -5867,10 +5918,41 @@ async function deleteResumedTurn(
 }
 
 /**
- * A new user message ends every approval still waiting in the chat: the
- * pending, turn and result records the per-chat index lists are deleted, so
- * a stale request can never be answered later. A failure is logged and does
- * not stop the send; the records expire within 24 hours.
+ * Keeps the search text a reply found for its next round
+ * (`buildTransientResultStash`), because the stored reply holds references
+ * only. A failure is logged and costs only the text: the next round tells
+ * the model to search again.
+ */
+async function keepResultsForNextRound(input: {
+  kv: ReturnType<typeof useKV>
+  userId: number
+  chatPublicId: string
+  messagePublicId: string
+  parts: readonly unknown[]
+  logger: LoggerLike
+}): Promise<void> {
+  try {
+    const entries = await buildTransientResultStash(input, input.parts)
+
+    await putToolApprovalResults(input.kv, entries)
+  } catch (exception) {
+    input.logger.set({
+      attributes: {
+        toolRounds: {
+          resultStash: 'failed',
+          error: exceptionMessage(exception),
+        },
+      },
+    })
+  }
+}
+
+/**
+ * A new user message ends every approval and every unfinished round still
+ * waiting in the chat: the pending, turn and result records the per-chat
+ * index lists are deleted, so a stale request can never be answered later.
+ * A failure is logged and does not stop the send; the records expire within
+ * 24 hours.
  */
 async function expirePendingToolApprovals(
   chatPublicId: string,
@@ -5911,11 +5993,16 @@ async function recordPendingToolApprovals(input: {
   const collected = input.collector.getCollected()
 
   try {
-    const stash = await buildGoogleResultStash({
+    const owner = {
       userId: input.userId,
       chatPublicId: input.chatPublicId,
       messagePublicId: input.messagePublicId,
-    }, input.pausedParts)
+    }
+    const stash = await buildGoogleResultStash(owner, input.pausedParts)
+    const transientResults = await buildTransientResultStash(
+      owner,
+      input.pausedParts,
+    )
 
     if (stash.oversized > 0) {
       input.logger.set({
@@ -5932,7 +6019,7 @@ async function recordPendingToolApprovals(input: {
       collected,
       stepCount: input.collector.getStepCount(),
       snapshot: input.snapshot,
-      resultStash: stash.entries,
+      resultStash: [...stash.entries, ...transientResults],
       auditPending: async (pending) => {
         const connector = pending.pending.entry.connector
 
@@ -6706,8 +6793,15 @@ function computeModelCost(
   modelId: string,
   providerId: string,
   usage: LanguageModelUsage,
+  steps: readonly SearchAnswerContinuationStep[],
 ): number | undefined {
-  const messageUsage = buildMessageUsage(usage, modelId, providerId)
+  const messageUsage = buildMessageUsage(
+    usage,
+    modelId,
+    providerId,
+    undefined,
+    steps.map(step => step.usage),
+  )
 
   if (!messageUsage || messageUsage.inputCost === undefined) {
     return undefined
@@ -6868,14 +6962,16 @@ type MultiConsumerStreamTextResult = Extract<
 
 /**
  * `pausedParts` are the reply's parts before the D1 redaction, returned
- * only when the stored reply waits for approval, so the caller can stash
- * the Google result bodies after the pause records are written.
+ * only when the stored reply waits for approval or for its next round
+ * (`continuesInRound`), so the caller can keep the result bodies D1 does
+ * not hold.
  */
 interface PersistAssistantMessageResult {
   persisted: boolean
   emptyAnswerFailure: boolean
   answered: boolean
   stopped?: boolean
+  continuesInRound?: boolean
   pausedParts?: UIMessage['parts']
 }
 
@@ -7051,16 +7147,18 @@ async function persistAssistantMessageFromStream(input: {
         redactConnectorToolPartsForPersistence(
           redactSkillToolPartsForPersistence(
             redactMemoryToolPartsForPersistence(
-              appendSkillActivationParts([
-                ...(input.googleToolsWithheldPart
-                  ? [input.googleToolsWithheldPart]
-                  : []),
-                ...(input.omittedContextFilesPart
-                  ? [input.omittedContextFilesPart]
-                  : []),
-                ...(input.skillActivationParts ?? []),
-                ...partsBeforeSizeGuard,
-              ]),
+              redactSearchToolPartsForPersistence(
+                appendSkillActivationParts([
+                  ...(input.googleToolsWithheldPart
+                    ? [input.googleToolsWithheldPart]
+                    : []),
+                  ...(input.omittedContextFilesPart
+                    ? [input.omittedContextFilesPart]
+                    : []),
+                  ...(input.skillActivationParts ?? []),
+                  ...partsBeforeSizeGuard,
+                ]),
+              ),
             ),
           ),
           input.getConnectorSecrets?.() ?? [],
@@ -7140,6 +7238,7 @@ async function persistAssistantMessageFromStream(input: {
         input.modelId,
         input.providerId,
         gatewayCost?.totalCost,
+        usageSteps.map(step => step.usage),
       )
       const imageGenerationCost = getGeneratedImageCostFromParts(
         responseParts,
@@ -7403,15 +7502,20 @@ async function persistAssistantMessageFromStream(input: {
       }
     }
 
+    const continuesInRound = !!assistantMessage
+      && !isAwaitingApproval
+      && canContinueToolRound(finalParts)
+
     return {
       persisted: true,
       stopped: storesStoppedReply,
+      continuesInRound,
       emptyAnswerFailure: ranFollowUpToolWithoutAnswer,
       answered: !!assistantMessage
         && !streamErrorText
         && !isAwaitingApproval
         && !hasPersistedFailureNotice(finalParts),
-      ...(assistantMessage && isAwaitingApproval
+      ...(continuesInRound || (assistantMessage && isAwaitingApproval)
         ? { pausedParts: partsBeforeSizeGuard }
         : {}),
     }

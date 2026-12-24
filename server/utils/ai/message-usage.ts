@@ -8,6 +8,52 @@ import { hasUnknownTokenSplit } from '#shared/utils/message-metadata'
 import { getModelCostMap } from '~~/server/utils/ai/cost-map'
 import type { SearchUsage } from '~~/server/utils/ai/search-usage'
 
+const UNREPORTED_CACHE_WRITE_PROVIDER_ID = 'google'
+const UNREPORTED_CACHE_WRITE_MIN_TOKENS = 4096
+
+/**
+ * Estimates the prompt tokens Google wrote to its implicit cache. From
+ * 2027-01-12 Google bills them on Gemini 4 at 1.25x the input price, but the
+ * response carries no count of them, so the bill would be higher than the
+ * cost shown. Google caches a prompt from 4,096 tokens up, so every token of
+ * such a request that was not read from the cache counts as written. The
+ * floor applies to each request on its own, which is why a tool loop passes
+ * its steps in `requests`. Returns `undefined` when there is nothing to
+ * estimate: another provider, a model without a write price today, a count
+ * the provider did report, or only short prompts.
+ */
+function estimateUnreportedCacheWriteTokens(
+  usage: LanguageModelUsage,
+  providerId: string,
+  cacheWritePrice: number | undefined,
+  requests: ReadonlyArray<LanguageModelUsage> | undefined,
+): number | undefined {
+  if (
+    providerId !== UNREPORTED_CACHE_WRITE_PROVIDER_ID
+    || cacheWritePrice === undefined
+    || usage.inputTokenDetails?.cacheWriteTokens !== undefined
+  ) {
+    return undefined
+  }
+
+  let writtenTokens = 0
+
+  for (const request of requests?.length ? requests : [usage]) {
+    const inputTokens = request.inputTokens ?? 0
+
+    if (inputTokens < UNREPORTED_CACHE_WRITE_MIN_TOKENS) {
+      continue
+    }
+
+    writtenTokens += Math.max(
+      0,
+      inputTokens - (request.inputTokenDetails?.cacheReadTokens ?? 0),
+    )
+  }
+
+  return writtenTokens || undefined
+}
+
 /**
  * Build the persisted/streamed usage shape for one assistant message from
  * the AI SDK's final `LanguageModelUsage`. Returns `undefined` when the
@@ -24,12 +70,18 @@ import type { SearchUsage } from '~~/server/utils/ai/search-usage'
  * (OpenRouter/Vercel AI Gateway report their own billed cost; gateway model
  * ids never appear in `getModelCostMap()`, so `inputCost`/`outputCost` stay
  * unset for them and this is the only cost field populated instead).
+ *
+ * `requests` is the usage of each model request behind `usage` (the steps of
+ * a tool loop), read only to estimate cache writes the provider bills but
+ * does not report. Such an estimate sets `costEstimated`, so the UI shows
+ * the cost with a "~".
  */
 export function buildMessageUsage(
   usage: LanguageModelUsage,
   modelId: string,
   providerId: string,
   totalCost?: number,
+  requests?: ReadonlyArray<LanguageModelUsage>,
 ): MessageUsage | undefined {
   const isIncompleteUsage = usage.inputTokens === undefined
     && usage.outputTokens === undefined
@@ -44,14 +96,21 @@ export function buildMessageUsage(
   const totalTokens = usage.totalTokens ?? inputTokens + outputTokens
   const reasoningTokens = usage.outputTokenDetails?.reasoningTokens
   const cachedInputTokens = usage.inputTokenDetails?.cacheReadTokens
+  const cost = getModelCostMap()[modelId]
+  const estimatedCacheWriteTokens = estimateUnreportedCacheWriteTokens(
+    usage,
+    providerId,
+    cost?.cacheWrite,
+    requests,
+  )
   const cacheWriteTokens = usage.inputTokenDetails?.cacheWriteTokens
+    ?? estimatedCacheWriteTokens
   const cacheReadBilledTokens = cachedInputTokens ?? 0
   const cacheWriteBilledTokens = cacheWriteTokens ?? 0
   const uncachedInputTokens = Math.max(
     0,
     inputTokens - cacheReadBilledTokens - cacheWriteBilledTokens,
   )
-  const cost = getModelCostMap()[modelId]
   const inputCost = cost
     ? (
       uncachedInputTokens * cost.input
@@ -75,6 +134,9 @@ export function buildMessageUsage(
     ...(inputCost === undefined ? {} : { inputCost }),
     ...(outputCost === undefined ? {} : { outputCost }),
     ...(totalCost === undefined ? {} : { totalCost }),
+    ...(estimatedCacheWriteTokens === undefined
+      ? {}
+      : { costEstimated: true }),
   }
 }
 

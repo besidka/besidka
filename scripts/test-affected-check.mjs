@@ -2078,6 +2078,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/tool-approval/kv.spec.ts',
     'tests/unit/server/utils/tool-approval/claims.spec.ts',
     'tests/unit/server/utils/tool-approval/cleanup.spec.ts',
+    'tests/unit/server/utils/tool-approval/transient-results.spec.ts',
     'tests/unit/server/utils/hkdf.spec.ts',
     'tests/unit/server/utils/connectors/audit.spec.ts',
     'tests/integration/server/tool-approval-claim-sweep-plugin.spec.ts',
@@ -3965,6 +3966,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/pr-ops.spec.ts'],
     },
     {
+      pattern: /^(scripts\/ci\/archive-build-assets\.mjs|shared\/utils\/build-asset-archive\.ts|tests\/unit\/scripts\/archive-build-assets\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/archive-build-assets.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/ci\/eager-server-code-budget\.mjs|tests\/unit\/scripts\/eager-server-code-budget\.spec\.ts)$/,
       tests: ['tests/unit/scripts/eager-server-code-budget.spec.ts'],
     },
@@ -4105,8 +4110,9 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^server\/(entry\/cloudflare-module|utils\/http\/asset-error-cache-control|types\/nitro-preset-entry\.d)\.ts$/,
+        /^(server\/(entry\/cloudflare-module|utils\/http\/(asset-error-cache-control|build-asset-archive)|types\/nitro-preset-entry\.d)|shared\/utils\/build-asset-archive)\.ts$/,
       tests: [
+        'tests/unit/server/utils/http/build-asset-archive.spec.ts',
         'tests/unit/server/utils/http/asset-error-cache-control.spec.ts',
       ],
     },
@@ -4316,7 +4322,7 @@ export function getAffectedTests(changedFiles) {
       tests: chatShareTests,
     },
     {
-      pattern: /^server\/utils\/search\/(?!brave\.ts|exa\.ts|freshness\.ts|iso-date\.ts|search-budget\.ts|search-error\.ts|types\.d\.ts).*\.ts$/,
+      pattern: /^server\/utils\/search\/(?!brave\.ts|exa\.ts|freshness\.ts|iso-date\.ts|persist-redaction\.ts|search-budget\.ts|search-error\.ts|types\.d\.ts).*\.ts$/,
       tests: [...messageSearchTests, ...chatSearchToolTests],
     },
     {
@@ -4432,6 +4438,17 @@ export function getAffectedTests(changedFiles) {
       tests: [
         ...externalSearchTests,
         'tests/unit/utils/ai/tool-loop.spec.ts',
+      ],
+    },
+    {
+      pattern: /^server\/utils\/search\/persist-redaction\.ts$/,
+      tests: [
+        ...externalSearchTests,
+        'tests/unit/server/utils/search/persist-redaction.spec.ts',
+        'tests/unit/server/utils/tool-approval/transient-results.spec.ts',
+        'tests/integration/api/chats-tool-approval-continuation.spec.ts',
+        'tests/integration/api/chats-tool-loop.spec.ts',
+        'tests/unit/utils/search-step.spec.ts',
       ],
     },
     {

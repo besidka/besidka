@@ -211,6 +211,13 @@ const retireNotice = computed<string>(() => {
   return `Scheduled to retire on ${formatRetirementDate(retiredAt)}.`
 })
 
+const cacheWritePriceFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 3,
+})
+
 function formatChangedPrice(change: ModelPriceChange): string {
   const { input, output } = change.price
 
@@ -224,9 +231,18 @@ const priceChangeNotice = computed<string>(() => {
     return ''
   }
 
-  const unit = props.model.price.tokens === 1_000_000
+  const { price } = props.model
+  const unit = price.tokens === 1_000_000
     ? ' per million tokens'
     : ''
+  const { input, output, cacheWrite } = change.price
+
+  if (input === price.input && output === price.output) {
+    return cacheWrite === undefined || cacheWrite === price.cacheWrite
+      ? ''
+      : `Cache writes will cost ${cacheWritePriceFormatter.format(cacheWrite)}`
+        + `${unit} from ${formatRetirementDate(change.from)}.`
+  }
 
   return `The provider changes the price to ${formatChangedPrice(change)}`
     + `${unit} on ${formatRetirementDate(change.from)}.`
