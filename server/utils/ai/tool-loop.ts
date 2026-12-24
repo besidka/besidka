@@ -18,6 +18,7 @@ import { isBesidkaChatToolName } from '#shared/utils/besidka-tool-permissions'
 import { isToolIndexLoadToolName } from '#shared/utils/tool-index'
 import { isExternalSearchToolName } from '~~/server/utils/ai/external-search-cost'
 import { resolveGoogleCacheWriteOptOut } from '~~/server/utils/ai/prompt-cache-control'
+import { TOOL_ROUND_PROGRESS_INSTRUCTIONS } from '~~/server/utils/ai/tool-rounds'
 
 export const TOOL_LOOP_MAX_TOOL_STEPS = 3
 export const TOOL_LOOP_MAX_STEPS = TOOL_LOOP_MAX_TOOL_STEPS + 1
@@ -62,6 +63,11 @@ export interface ToolLoopBudget {
 export interface ResolvedToolLoop {
   options: ToolLoopOptions
   maxSteps: number
+  /**
+   * The index of the step that was sent with cache writes switched off, once
+   * it was sent. The cost code counts no write for it.
+   */
+  getCacheWritesOffStepIndex: () => number | undefined
 }
 
 /**
@@ -208,9 +214,11 @@ function isAnthropicGatewayModelId(modelId: string): boolean {
  * in the chat route is what guarantees the turn still ends with an answer.
  *
  * The changed instructions and the missing tools make this prompt a prefix of
- * nothing, so a cache entry written here is never read: a Gemini model that
- * bills its cache writes gets them switched off for this step (BES-689). The
- * chat route counts none for it either (`withoutForcedStepCacheWrites()`).
+ * no later one, so a cache entry written here is never read: a Gemini model
+ * that bills its cache writes gets them switched off for this step (BES-689),
+ * and `onCacheWritesOff` tells the caller. The exception is a round that may
+ * continue: the forced step of the next round repeats this whole prompt and
+ * reads the entry, so the writes stay on for the progress note.
  *
  * On every step it also inspects the previous steps' tool results, including
  * provider-executed ones such as native web search, and raises
@@ -227,7 +235,8 @@ function isAnthropicGatewayModelId(modelId: string): boolean {
 function createToolLoopPrepareStep(
   maxSteps: number,
   guard: UntrustedContentGuard | undefined,
-  finalStepInstructions?: () => string | undefined,
+  finalStepInstructions: (() => string | undefined) | undefined,
+  onCacheWritesOff: () => void,
 ): PrepareStepFunction<ToolSet> {
   return ({ steps, stepNumber, model, instructions }) => {
     if (guard && !guard.untrustedResultSeen && Array.isArray(steps)) {
@@ -238,9 +247,10 @@ function createToolLoopPrepareStep(
       return undefined
     }
 
+    const finalStepText = finalStepInstructions?.()
     const finalInstructions = buildToolLoopFinalStepInstructions(
       instructions,
-      finalStepInstructions?.(),
+      finalStepText,
     )
 
     if (typeof model === 'string') {
@@ -255,7 +265,13 @@ function createToolLoopPrepareStep(
       return { toolChoice: 'none' as const, instructions: finalInstructions }
     }
 
-    const providerOptions = resolveGoogleCacheWriteOptOut(model.modelId)
+    const providerOptions = finalStepText === TOOL_ROUND_PROGRESS_INSTRUCTIONS
+      ? undefined
+      : resolveGoogleCacheWriteOptOut(model.modelId)
+
+    if (providerOptions) {
+      onCacheWritesOff()
+    }
 
     return {
       toolChoice: 'none' as const,
@@ -352,6 +368,7 @@ export function resolveToolLoop(
     + (hasBesidkaTool ? besidkaSteps : 0)
     + (hasToolIndexTool ? toolIndexSteps : 0)
   const maxSteps = (toolSteps || TOOL_LOOP_MAX_TOOL_STEPS) + 1
+  let cacheWritesOffStepIndex: number | undefined
 
   return {
     options: {
@@ -364,9 +381,13 @@ export function resolveToolLoop(
         maxSteps,
         budget?.guard,
         budget?.finalStepInstructions,
+        () => {
+          cacheWritesOffStepIndex = maxSteps - 1
+        },
       ),
     },
     maxSteps,
+    getCacheWritesOffStepIndex: () => cacheWritesOffStepIndex,
   }
 }
 

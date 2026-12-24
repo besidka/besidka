@@ -5945,6 +5945,118 @@ describe('tool approval continuation', () => {
       })
     })
 
+    it('keeps Gemini cache writes on for the forced step until the last '
+      + 'round, because the next round reads them', async () => {
+      const geminiModelId = 'gemini-4-hydrogen'
+
+      vi.stubGlobal('useChatProvider', vi.fn(() => ({
+        provider: { id: 'google' },
+        model: {
+          id: geminiModelId,
+          name: 'Gemini 4 Hydrogen',
+          tools: ['web_search'],
+          toolCall: true,
+          modalities: { input: ['text'], output: ['text'] },
+        },
+      })))
+
+      const createGeminiModel = () => {
+        const scripted = createWorkingModel()
+
+        Object.assign(scripted.model, {
+          provider: 'google.generative-ai',
+          modelId: geminiModelId,
+        })
+
+        return scripted
+      }
+      const readForcedStep = (
+        scripted: ReturnType<typeof createWorkingModel>,
+      ) => {
+        const call = scripted.doStream.mock.calls.at(-1)?.[0] as any
+
+        expect(call?.tools?.length ?? 0).toBe(0)
+
+        return {
+          cacheControl: call?.providerOptions?.google?.cacheControl,
+          system: JSON.stringify(call?.prompt?.[0]),
+        }
+      }
+      const firstRound = createGeminiModel()
+
+      await request({
+        servers: [linear],
+        scripted: firstRound,
+        body: {
+          model: geminiModelId,
+          tools: [],
+          reasoning: 'off',
+          connectorIds: ['conn-linear'],
+          messages: [{
+            id: USER_MESSAGE_ID,
+            role: 'user',
+            parts: [{ type: 'text', text: 'Go through every issue' }],
+          }],
+        },
+      })
+
+      const first = readForcedStep(firstRound)
+
+      expect(first.system).toContain('The work continues right after this.')
+      expect(first.cacheControl).toBeUndefined()
+
+      mocks.chatMessages.push(
+        {
+          id: 'row-user',
+          publicId: USER_MESSAGE_ID,
+          role: 'user',
+          parts: [{ type: 'text', text: 'Go through every issue' }],
+          tools: [],
+          reasoning: 'off',
+          usage: null,
+          createdAt: new Date(),
+        },
+        {
+          id: 'row-assistant',
+          publicId: 'assistant-1',
+          role: 'assistant',
+          parts: [
+            { type: 'text', text: 'Working.' },
+            {
+              type: 'data-tool-budget',
+              id: 'tool-budget-9',
+              data: {
+                round: 9,
+                maxRounds: 10,
+                reason: 'steps',
+                model: geminiModelId,
+                gateway: null,
+                reasoning: 'off',
+                connectorIds: ['conn-linear'],
+              },
+            },
+          ],
+          tools: [],
+          reasoning: 'off',
+          usage: null,
+          createdAt: new Date(),
+        },
+      )
+
+      const lastRound = createGeminiModel()
+
+      await request({
+        servers: [linear],
+        scripted: lastRound,
+        body: { continue: { messageId: 'assistant-1', round: 10 } },
+      })
+
+      const last = readForcedStep(lastRound)
+
+      expect(last.system).toContain('Briefly summarize what is done')
+      expect(last.cacheControl).toEqual({ mode: 'OFF' })
+    })
+
     it('writes no budget part for a reply that answered by itself',
       async () => {
         const { inserts } = await request({

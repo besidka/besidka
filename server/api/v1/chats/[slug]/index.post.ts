@@ -3552,7 +3552,6 @@ export default defineEventHandler(async (event) => {
       : 0,
     guard: chatSearchBudget,
   })
-  const forcedStepIndex = toolLoop ? toolLoop.maxSteps - 1 : undefined
   const forwardedToolLoopOptions = toolLoop
     && codeExecutionSession?.provider === 'anthropic'
     ? withAnthropicContainerForwarding(toolLoop.options)
@@ -4214,9 +4213,9 @@ export default defineEventHandler(async (event) => {
             // behavior unchanged.
             maxOutputTokens: gatewayMaxOutputTokens,
             async onEnd({ usage, providerMetadata, steps }) {
-              mainLoopSteps = withoutForcedStepCacheWrites(
+              mainLoopSteps = withoutOmittedStepCacheWrites(
                 steps,
-                forcedStepIndex,
+                toolLoop?.getCacheWritesOffStepIndex(),
                 modelId,
               )
               recordAiStreamUsage({
@@ -4436,7 +4435,8 @@ export default defineEventHandler(async (event) => {
               }
 
               finishedSteps.push({
-                usage: finishedSteps.length === forcedStepIndex
+                usage: finishedSteps.length
+                  === toolLoop?.getCacheWritesOffStepIndex()
                   ? withOmittedCacheWrites(part.usage, modelId)
                   : part.usage,
                 providerMetadata: part.providerMetadata,
@@ -4852,7 +4852,7 @@ export default defineEventHandler(async (event) => {
           isGoogleDerived: isGoogleDerivedSend,
           ensureGoogleDataFlag,
           approvedToolResults,
-          forcedStepIndex,
+          getCacheWritesOffStepIndex: toolLoop?.getCacheWritesOffStepIndex,
           getSearchAnswerContinuation: () => {
             return mergeContinuationResults(
               searchAnswerGuarantee?.getOutcome().continuation,
@@ -6826,16 +6826,16 @@ function withoutStepCacheWrites(
 }
 
 /**
- * The steps of the main loop, with no cache writes counted for the forced
- * last step: `createToolLoopPrepareStep()` switches them off there.
+ * The steps of the main loop, with no cache writes counted for the step that
+ * `createToolLoopPrepareStep()` sent with the writes switched off.
  */
-function withoutForcedStepCacheWrites(
+function withoutOmittedStepCacheWrites(
   steps: readonly SearchAnswerContinuationStep[],
-  forcedStepIndex: number | undefined,
+  cacheWritesOffStepIndex: number | undefined,
   modelId: string,
 ): SearchAnswerContinuationStep[] {
   return steps.map((step, index) => {
-    return index === forcedStepIndex
+    return index === cacheWritesOffStepIndex
       ? withoutStepCacheWrites([step], modelId)[0] ?? step
       : step
   })
@@ -7230,7 +7230,7 @@ async function persistAssistantMessageFromStream(input: {
   autoWebSearch?: AutoWebSearchOutcome
   autoWebSearchScore?: number
   autoWebSearchProvider?: MessageUsage['autoWebSearchProvider']
-  forcedStepIndex?: number
+  getCacheWritesOffStepIndex?: () => number | undefined
   getSearchAnswerContinuation?: () => SearchAnswerContinuationResult | undefined
   approvedToolResults?: readonly ApprovedToolResult[]
   getCodeExecutionFileIds?: () => string[]
@@ -7438,9 +7438,9 @@ async function persistAssistantMessageFromStream(input: {
     let vercelGenerationId: string | undefined
 
     try {
-      const steps = withoutForcedStepCacheWrites(
+      const steps = withoutOmittedStepCacheWrites(
         await input.result.steps,
-        input.forcedStepIndex,
+        input.getCacheWritesOffStepIndex?.(),
         input.modelId,
       )
       const continuation = input.getSearchAnswerContinuation?.()
