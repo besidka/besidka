@@ -113,18 +113,22 @@ them:
   is a general model (`gpt-5.5` / `gpt-6-astra`) with the `web_search` tool,
   `xhigh` reasoning and background mode.
 
-That last pattern is rejected by this app's architecture rule: deep research
-only uses provider-hosted research agents that run long multi-source
-investigations. A regular model with web search answers quickly instead of
-researching — the same shape as the abandoned v1 attempt, see
-`docs/deep-research-failed-attempt.md`.
+That last pattern is rejected. With the provider's own web search the provider
+runs the whole loop inside one call, so the app cannot plan, count sources or
+ask for more: the model answers quickly instead of researching. This is the
+shape of the abandoned v1 attempt, see `docs/deep-research-failed-attempt.md`.
 
-- **Do not** re-add OpenAI deep research on a general model.
+- **Do not** build deep research on a provider's own web search tool.
+- **Custom deep research on a general model is allowed** (BES-248, owner's
+  request of 2026-12-24) when the app runs every search and page read itself,
+  with Brave or Exa on the user's key. The app then plans the run, counts the
+  sources, holds the budget and decides when to stop, which is what v1 could
+  not do. See `docs/research-orchestrator.md`.
 - Re-enable OpenAI only if OpenAI ships a dedicated research agent. The
   OpenAI adapter (`server/utils/research/adapters/openai.ts`) is kept for
   that case.
-- Google's Interactions API agents are currently the only deep-research
-  provider.
+- Google's Interactions API agents are currently the only provider-hosted
+  research agents.
 - Issue #402 is closed as not planned with this reasoning.
 
 ## Architecture
