@@ -22,6 +22,7 @@ const {
   CONNECTOR_BASELINE_MARKER_SETTING,
   CONNECTOR_BASELINE_MARKER_TOOL_NAME,
   createConnector,
+  countConnectorToolSettings,
   deleteConnector,
   deleteConnectorCredentials,
   getConnector,
@@ -32,9 +33,11 @@ const {
   readConnectorToolBaseline,
   readConnectorUrl,
   recordConnectorToolCall,
+  reduceConnectorToolSettings,
   saveConnectorCredentials,
   settleConnectorToolCall,
   updateConnector,
+  updateConnectorToolSwitches,
   upsertConnectorChatSettings,
   upsertConnectorToolSettings,
 } = await import('~~/server/utils/connectors/store')
@@ -578,6 +581,54 @@ describe('connectors store', () => {
       const result = await deleteConnector(testDb.db, userId, connector.id)
 
       expect(result.toolSettingsDeleted).toBe(1)
+    })
+
+    it('ignores existing rows with a blank tool name', async () => {
+      const connector = await addConnector(userId)
+      const blankNames = ['   ', '\u200b']
+
+      await upsertConnectorToolSettings(
+        testDb.db,
+        userId,
+        connector.id,
+        ['search', ...blankNames].map((toolName) => {
+          return {
+            toolName,
+            definitionHash: 'hash',
+            serverReadOnly: true,
+            enabled: true,
+            approval: 'ask' as const,
+          }
+        }),
+      )
+
+      const listed = await listConnectorToolSettings(
+        testDb.db,
+        userId,
+        connector.id,
+      )
+      const baseline = await readConnectorToolBaseline(
+        testDb.db,
+        userId,
+        connector.id,
+      )
+      const counts = await countConnectorToolSettings(testDb.db, userId)
+
+      expect(listed.map(row => row.toolName)).toEqual(['search'])
+      expect(baseline.settings.map(row => row.toolName)).toEqual(['search'])
+      expect(counts.get(connector.id)).toEqual({ total: 1, enabled: 1 })
+      expect(await updateConnectorToolSwitches(
+        testDb.db,
+        userId,
+        connector.id,
+        [{ toolName: '   ', enabled: false }],
+      )).toEqual([])
+      expect(await reduceConnectorToolSettings(
+        testDb.db,
+        userId,
+        connector.id,
+        [{ toolName: '   ', disable: true, askEveryTime: false }],
+      )).toEqual({ unknownTools: ['   '] })
     })
 
     it('refuses chat settings for a connector of another user', async () => {

@@ -945,7 +945,12 @@ Choices that differ from or add to section 6, 10 and 14:
   later is `added`, hidden, and flips the connector to `drifted`, instead of
   being baselined as enabled. `normalizeToolDefinitions` skips tools without a
   name, so no real tool can collide with the marker, and no schema change or
-  migration is involved. `listConnectorToolSettings` never returns the marker
+  migration is involved. A name with no visible character (only spaces,
+  control or invisible format characters) counts as no name
+  (`hasVisibleConnectorToolName`, BES-424): such a tool is not listed, the
+  settings route and `update_connector_tools` refuse the name, a cached list
+  that holds one is read again from the server, and an existing row with one
+  is ignored in every list and count. `listConnectorToolSettings` never returns the marker
   (it is not a tool, so it is in no count, picker or summary);
   `readConnectorToolBaseline` returns `isBaselined` (any row, marker or tool)
   next to the real settings; the connector delete and the account purge remove
