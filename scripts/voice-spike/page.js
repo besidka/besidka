@@ -98,10 +98,12 @@
       const [micTrack] = S.micOut.stream.getAudioTracks()
       pc.addTrack(micTrack, S.micOut.stream)
       if (channel === 'events') pc.addTransceiver('video', { direction: 'recvonly' })
-      S.dc = pc.createDataChannel(channel)
-      S.dc.onopen = () => log('dc.open')
-      S.dc.onclose = () => log('dc.close')
-      S.dc.onmessage = async (e) => {
+      const attach = (dc) => {
+        dc.onopen = () => log('dc.open', { label: dc.label })
+        dc.onclose = () => log('dc.close', { label: dc.label })
+        dc.onmessage = onMessage
+      }
+      const onMessage = async (e) => {
         const text = typeof e.data === 'string'
           ? e.data
           : new TextDecoder().decode(e.data.arrayBuffer ? await e.data.arrayBuffer() : e.data)
@@ -109,6 +111,10 @@
         try { event = JSON.parse(text) } catch { event = { raw: text.slice(0, 300) } }
         log('server', { event })
       }
+      S.dc = pc.createDataChannel(channel)
+      attach(S.dc)
+      // Google's own SDK also listens on a channel that the server opens.
+      pc.ondatachannel = (e) => { log('dc.remote', { label: e.channel.label }); attach(e.channel) }
       await pc.setLocalDescription(await pc.createOffer())
       if (pc.iceGatheringState !== 'complete') {
         await Promise.race([
@@ -148,6 +154,12 @@
     state: () => ({ speaking, lastLoud, now: now() }),
 
     async stop() {
+      const stats = await S.pc?.getStats().catch(() => null)
+      for (const item of stats?.values() ?? []) {
+        if (item.type === 'candidate-pair' && item.nominated) {
+          log('stats', { rttMs: Math.round((item.currentRoundTripTime ?? 0) * 1000) })
+        }
+      }
       S.pc?.close()
       await new Promise((r) => { S.recorder.onstop = r; S.recorder.stop() })
       const bytes = new Uint8Array(await new Blob(S.chunks).arrayBuffer())

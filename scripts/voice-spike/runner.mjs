@@ -190,6 +190,10 @@ export async function runCall({ page, call, api, exchange }) {
   }
 
   page.spikeHandler = (entry) => {
+    if (entry.type === 'dc.open' && !openai) {
+      ready = true
+    }
+
     if (entry.type === 'server') {
       void onServer(entry.event)
     }
@@ -250,9 +254,8 @@ export async function runCall({ page, call, api, exchange }) {
     }
     summary.turns.push(current)
 
-    if (step.kind === 'smalltalk') {
-      boundary = heard.user.length
-    }
+    // Everything said before this phrase was small talk or already handled.
+    boundary = heard.user.length
 
     if (step.whileSpeakingMs) {
       // Interruption: wait until the assistant has spoken this long.
