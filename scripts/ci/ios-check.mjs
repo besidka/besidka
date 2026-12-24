@@ -17,6 +17,7 @@ const APPIUM_PORT = 4723
 const DEVICE_NAME = 'iPhone 17'
 const APP_NAME = 'Besidka'
 const WAIT_TIMEOUT_MS = 3 * 60_000
+const REPEAT_TAP_AFTER_MS = 10_000
 const NATIVE_CONTEXT = 'NATIVE_APP'
 const SAFARI = 'com.apple.mobilesafari'
 const SHARE_SHEET = '~ShareSheet.RemoteContainerView'
@@ -237,28 +238,46 @@ export function createHelpers({ driver, device, origin, directory }) {
   async function tapNative(label, { opens, scroll = false } = {}) {
     await tapOnce(label, scroll)
 
-    for (let attempt = 1; opens && attempt < 4; attempt += 1) {
-      const deadline = Date.now() + 8_000
-
-      while (Date.now() < deadline) {
-        if (await findNative(driver, opens)) {
-          return
-        }
-      }
-
-      if (await findNative(driver, label)) {
-        await tapOnce(label, scroll)
-      }
+    if (!opens) {
+      return
     }
+
+    let tappedAt = Date.now()
+
+    await waitFor(async () => {
+      if (await findNative(driver, opens)) {
+        return true
+      }
+
+      if (Date.now() - tappedAt < REPEAT_TAP_AFTER_MS) {
+        return false
+      }
+
+      const center = await findNative(driver, label)
+      const isOpen = Boolean(await findNative(driver, opens))
+
+      if (center && !isOpen) {
+        await touch(label, center)
+        tappedAt = Date.now()
+      }
+
+      return isOpen
+    }, `${label} did not open ${opens}`)
   }
 
   async function tapOnce(label, scroll) {
     const { width, height } = await driver.getWindowSize()
+    let previous
     const center = await waitFor(async () => {
       const position = await findNative(driver, label)
 
       if (position && position.y < height - 30) {
-        return position
+        const isStill = position.x === previous?.x
+          && position.y === previous?.y
+
+        previous = position
+
+        return isStill && position
       }
 
       if (scroll) {
@@ -325,7 +344,7 @@ export function createHelpers({ driver, device, origin, directory }) {
     await driver.switchContext(NATIVE_CONTEXT)
     await tapNative('More', { opens: 'Share' })
     await tapNative('Share', { opens: 'View More' })
-    await tapNative('View More')
+    await tapNative('View More', { opens: 'Add to Home Screen' })
     await tapNative('Add to Home Screen', { opens: 'Add', scroll: true })
     await sleep(5_000)
     screenshot('add to home screen')
