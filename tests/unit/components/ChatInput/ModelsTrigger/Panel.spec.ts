@@ -888,6 +888,36 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     wrapper.unmount()
   })
 
+  it('closes the open filter menu on the first Escape, itself on the next',
+    async () => {
+      const wrapper = await mountPanel()
+      const trigger = wrapper.get(
+        '[data-testid="models-picker-filter-trigger"]',
+      )
+      const menu = trigger.element.closest('details')!
+
+      function pressEscape() {
+        trigger.element.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }))
+      }
+
+      document.body.appendChild(wrapper.element)
+      menu.open = true
+      pressEscape()
+
+      expect(menu.open).toBe(false)
+      expect(wrapper.emitted('close')).toBeUndefined()
+
+      pressEscape()
+
+      expect(wrapper.emitted('close')).toEqual([[{ restoreFocus: true }]])
+
+      wrapper.unmount()
+    })
+
   it('ignores Escape while closed', async () => {
     const wrapper = await mountPanel({ isOpen: false })
 

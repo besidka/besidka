@@ -2,7 +2,6 @@
   <details
     ref="dropdown"
     class="dropdown dropdown-end shrink-0"
-    @keydown.escape.stop
   >
     <summary
       data-testid="models-picker-filter-trigger"
