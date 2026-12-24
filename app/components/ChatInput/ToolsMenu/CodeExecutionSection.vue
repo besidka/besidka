@@ -53,7 +53,8 @@
     <ChatInputToolsMenuReveal :is-open="isNoteVisible">
       <ChatInputToolsMenuInfoNote
         :id="noteId"
-        class="mx-2 mt-1 mb-2 ml-8.5"
+        class="mx-2 mt-1 ml-8.5"
+        :class="isConfirming ? 'mb-0.5' : 'mb-2'"
         data-testid="code-execution-note"
       >
         {{ noteText }}
@@ -63,7 +64,7 @@
       <div
         role="group"
         aria-label="Confirm Run code"
-        class="flex flex-wrap items-center gap-3 px-2 pb-2 ml-8.5"
+        class="flex flex-wrap items-center gap-3 px-2 pt-1.5 pb-2 ml-8.5"
         data-testid="code-execution-confirm"
       >
         <button
