@@ -213,6 +213,19 @@ describe('useHistory', () => {
     history.search.value = ''
     await history.togglePin(defaultChat.id)
 
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/history/pin', {
+      method: 'POST',
+      body: { chatId: defaultChat.id, pinned: true },
+    })
+
+    fetchMock.mockClear()
+    await history.togglePin(defaultChat.id)
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/history/pin', {
+      method: 'POST',
+      body: { chatId: defaultChat.id, pinned: false },
+    })
+
     history.search.value = 'invoice'
     await flushPromises()
     vi.advanceTimersByTime(180)

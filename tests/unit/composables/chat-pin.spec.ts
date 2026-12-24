@@ -59,7 +59,7 @@ describe('useChatPin', () => {
 
     expect(mocks.fetch).toHaveBeenCalledWith('/api/v1/chats/history/pin', {
       method: 'POST',
-      body: { chatId: 'id-1' },
+      body: { chatId: 'id-1', pinned: true },
     })
     expect(readPinnedAt()).toBe('2026-11-10T10:00:00.000Z')
     expect(mocks.setHistoryChatPinnedBySlug).toHaveBeenCalledWith(

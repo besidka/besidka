@@ -818,10 +818,12 @@ async function onRemoveFromProject(chatId: string, slug: string) {
 }
 
 async function onPin(chatId: string) {
+  const isPinned = pinned.value.some(chat => chat.id === chatId)
+
   try {
     const response = await $fetch('/api/v1/chats/history/pin', {
       method: 'POST',
-      body: { chatId },
+      body: { chatId, pinned: !isPinned },
     })
 
     togglePin(chatId, response.pinnedAt)
