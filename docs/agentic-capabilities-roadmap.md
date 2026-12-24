@@ -234,7 +234,7 @@ in `docs/legal/prechecks/skills.md`.
 - **`DOC-001` (durable jobs) in `docs/chats/files-generation-tickets.md` is
   superseded** by a lightweight `documents` status row and the service
   binding. Durable orchestration comes from the Phase 4 Workflows when
-  needed (D-6 updates that file).
+  needed (`docs/documents.md`).
 - **New scopes instead of reusing old ones:** `artifacts:read`,
   `artifacts:write`, `connectors:read`, `connectors:write`, `skills:read`,
   `skills:write` (and the name `skills:share`, reserved in the docs only on

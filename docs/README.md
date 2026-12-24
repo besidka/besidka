@@ -182,6 +182,9 @@ Add an entry here in the same change that adds a document.
   (BES-481: `svh` frozen after OAuth, the `max(100svh, 100%)` shell, the
   iOS-only `viewport-fit` meta nudge for a stale bfcache restore), and the
   iOS Simulator verification recipe
+- `docs/documents.md` - Documents overview (Phase 2, BES-298): how a PDF,
+  DOCX, PPTX or XLSX is made, what replaced DOC-001 to DOC-005, the rules to
+  keep, and links to the three detailed documents below
 - `docs/chats/documents-spec-package.md` - `@besidka/doc-renderer` (D-2,
   BES-282): the versioned JSON spec, `render()`, `validate()` and the
   provenance stamp for PDF, DOCX, PPTX and XLSX; subpath exports and weights,
