@@ -106,6 +106,16 @@ describe('fitHistoryToContextWindow', () => {
     expect(firstIds).toEqual(['user-3', 'user-3', 'user-6'])
   })
 
+  it('keeps the cut in place with a constant artifact in every send', () => {
+    const firstIds = [33, 34, 35, 36, 37, 38, 39, 40].map((turnCount) => {
+      return fit(createChat(turnCount), TEN_TURNS_WINDOW * 4, {
+        otherTokens: 800,
+      }).messages[0]!.id
+    })
+
+    expect(new Set(firstIds)).toEqual(new Set(['user-9']))
+  })
+
   it('counts the reply reserve, up to a quarter of the window', () => {
     expect(fit(createChat(8), TEN_TURNS_WINDOW, { reservedOutputTokens: 100 })
       .omittedMessages).toBe(0)

@@ -6531,10 +6531,10 @@ function fitSendHistory(input: {
       input.model.maxOutputTokens,
     ),
     otherTokens: estimateTextTokens(input.chatInstructions ?? '', family)
+      + estimateTextTokens(input.artifactContextBlock ?? '', family)
       + KNOWLEDGE_BUDGET.toolGroupTokens * input.toolGroupCount
       + knowledgeTokens,
-    extraTokens: resumedTokens
-      + estimateTextTokens(input.artifactContextBlock ?? '', family),
+    extraTokens: resumedTokens,
     estimateTokens: (turn) => {
       return estimateTurnTokens(turn, family, input.fileSizesByStorageKey)
     },

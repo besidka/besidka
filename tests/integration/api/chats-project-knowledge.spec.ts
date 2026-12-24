@@ -58,6 +58,7 @@ const mocks = vi.hoisted(() => ({
   isMemoryToolsEnabled: false,
   memoryWriteSawUntrustedResult: [] as boolean[],
   activeFlags: new Set<string>(),
+  buildArtifactContextBlock: vi.fn(),
   uiStreamOptions: [] as Array<Record<string, any>>,
   aiLoggerSet: vi.fn(),
   loadKnowledgeSendData: vi.fn(),
@@ -172,6 +173,23 @@ vi.mock('~~/server/utils/files/assistant-files', () => ({
       fileIds: [],
     }),
   ),
+}))
+
+vi.mock('~~/server/utils/artifacts/blob-store', () => ({
+  useArtifactBlobStore: () => ({}),
+}))
+
+vi.mock('~~/server/utils/artifacts/chat-artifacts', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/artifacts/chat-artifacts')
+    >(),
+    listChatArtifactIds: vi.fn(async () => []),
+  }
+})
+
+vi.mock('~~/server/utils/artifacts/context', () => ({
+  buildArtifactContextBlock: mocks.buildArtifactContextBlock,
 }))
 
 vi.mock('~~/server/utils/features/send-features', () => ({
@@ -687,6 +705,8 @@ describe('project knowledge send-path wiring', () => {
     mocks.isMemoryToolsEnabled = false
     mocks.memoryWriteSawUntrustedResult = []
     mocks.activeFlags = new Set()
+    mocks.buildArtifactContextBlock.mockReset()
+    mocks.buildArtifactContextBlock.mockResolvedValue(null)
     mocks.uiStreamOptions = []
     mocks.loadKnowledgeSendData.mockReset()
     mocks.rerankModel = null
@@ -1936,8 +1956,11 @@ describe('project knowledge send-path wiring', () => {
       ]
     }
 
-    function longChatRows(lastUsage?: Record<string, unknown>) {
-      return Array.from({ length: 4 }, (_turn, index) => {
+    function longChatRows(
+      lastUsage?: Record<string, unknown>,
+      { turnCount = 4, textChars = LONG_TEXT_CHARS } = {},
+    ) {
+      return Array.from({ length: turnCount }, (_turn, index) => {
         return [
           createStoredMessage({
             id: index * 2 + 1,
@@ -1950,9 +1973,9 @@ describe('project knowledge send-path wiring', () => {
             publicId: `assistant-old-${index}`,
             role: 'assistant',
             parts: [{ type: 'text', text: `Answer ${index} ${'a'.repeat(
-              LONG_TEXT_CHARS,
+              textChars,
             )}` }],
-            usage: index === 3 ? lastUsage : null,
+            usage: index === turnCount - 1 ? lastUsage : null,
           }),
         ]
       }).flat()
@@ -2038,6 +2061,32 @@ describe('project knowledge send-path wiring', () => {
 
       expect(writtenParts).toContainEqual(notice)
       expect(assistantInsert.parts).toContainEqual(notice)
+    })
+
+    it('keeps the cut in place while an artifact is in the context '
+      + '(BES-221)', async () => {
+      stubChatProvider({ contextLength: QWEN_SIZED_WINDOW })
+      mocks.activeFlags.add('artifacts')
+      mocks.buildArtifactContextBlock.mockResolvedValue('b'.repeat(60_000))
+
+      const omittedMessages: unknown[] = []
+
+      for (const turnCount of [32, 33, 34, 35]) {
+        mocks.aiLoggerSet.mockClear()
+
+        await runSend({
+          inProject: false,
+          messages: longChatRows(undefined, { turnCount, textChars: 30_000 }),
+          steps: [createTextChunks('The fifth of May.')],
+        })
+
+        omittedMessages.push(mocks.aiLoggerSet.mock.calls
+          .map(([fields]) => fields?.attributes?.historyBudget)
+          .find(Boolean)?.omittedMessages)
+      }
+
+      expect(omittedMessages[0]).toBeGreaterThan(0)
+      expect(new Set(omittedMessages).size).toBe(1)
     })
 
     it('fits when the measured history leaves room', async () => {

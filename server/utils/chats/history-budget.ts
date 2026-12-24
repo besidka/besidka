@@ -28,12 +28,13 @@ export interface HistoryBudgetInput {
   messages: UIMessage[]
   contextWindow: number | null | undefined
   reservedOutputTokens: number
-  /** Instructions, tools and knowledge. */
+  /** What every send has: instructions, artifacts, tools and knowledge. */
   otherTokens: number
   /**
-   * What only some sends have: an artifact in the context, the paused reply
-   * of a continuation. The regular cut ignores it and only as many more turns
-   * go as it needs, so the cut does not jump and lose the prompt cache.
+   * What only some sends have: the paused reply of a continuation. The
+   * regular cut ignores it and only as many more turns go as it needs, so the
+   * cut does not jump and lose the prompt cache. Never count here what stays
+   * for many sends: near the limit the cut would move on each of them.
    */
   extraTokens?: number
   estimateTokens: (messages: UIMessage[]) => number
