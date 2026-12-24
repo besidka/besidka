@@ -142,7 +142,6 @@
   "app/components/prose/PreStream.vue": 7,
   "app/components/ui/Alert.vue": 1,
   "app/components/ui/Form/PasteButton.vue": 1,
-  "app/components/ui/Message.vue": 1,
   "app/components/ui/SearchInput.vue": 1,
   "app/components/ui/SidePanelDemoCard.vue": 1,
   "app/pages/(auth)/new-password.vue": 2,

@@ -7,6 +7,7 @@
     <p
       v-for="(line, lineIndex) in buildChatErrorLines(error)"
       :key="`chat-error-card-line-${lineIndex}`"
+      class="wrap-anywhere"
     >
       {{ line }}
     </p>
