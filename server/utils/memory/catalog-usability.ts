@@ -1,14 +1,13 @@
 import type { GatewayModel } from '#shared/types/gateways.d'
 import type { Model } from '#shared/types/providers.d'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import { isDeepResearchModel } from '#shared/utils/research'
 
 /**
  * The shared usability filter for a catalog model picked for memory work: it
  * must produce text, must not be an async deep-research agent or an
- * image-generation model, must not be past its retirement date, and must not
- * be replaced by another model (`replacedBy`: the provider answers it with
- * that model at that model's price). A `deprecated` model that is not yet
- * retired or replaced stays usable.
+ * image-generation model, and must not be legacy (deprecated, or past its
+ * retirement date), the same rule that blocks a chat send.
  */
 export function isUsableMemoryCatalogModel(model: Model): boolean {
   if (!model.modalities.output.includes('text')) {
@@ -19,17 +18,7 @@ export function isUsableMemoryCatalogModel(model: Model): boolean {
     return false
   }
 
-  if (model.replacedBy) {
-    return false
-  }
-
-  if (!model.retiredAt) {
-    return true
-  }
-
-  const retiredAtTime = Date.parse(model.retiredAt)
-
-  return Number.isNaN(retiredAtTime) || retiredAtTime > Date.now()
+  return !isModelLegacy(model)
 }
 
 /**

@@ -138,6 +138,10 @@ describe('update_connector_tools tool', () => {
       id: 'abc123',
       tools: [{ name: '', enabled: false }],
     }).success).toBe(false)
+    expect(schema.safeParse({
+      id: 'abc123',
+      tools: [{ name: '  ', enabled: false }],
+    }).success).toBe(false)
   })
 
   it('runs the domain function for the token user and logs ids only',

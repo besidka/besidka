@@ -140,27 +140,39 @@ describe('useUserModel', () => {
     expect(userModel.value).toBe(defaultModel)
   })
 
-  it('falls back to the default model when the stored model is '
-    + 'deprecated', () => {
-    expect(getModel('o4-mini-deep-research').model?.status)
-      .toBe('deprecated')
+  it.each([
+    ['kimi-k2.6', 'kimi-k3.1-pro'],
+    ['gpt-4.1-nano', 'gpt-5.6-luna'],
+    ['o4-mini-deep-research', 'gpt-5.6-luna'],
+  ])('moves a stored deprecated model without a replacement to the starter '
+    + 'model of its provider: %s', (modelId, starterModelId) => {
+    const { model } = getModel(modelId)
 
-    localStorage.setItem('model', 'o4-mini-deep-research')
+    expect(model?.status).toBe('deprecated')
+    expect(model?.replacedBy).toBeUndefined()
+
+    localStorage.setItem('model', modelId)
 
     const { userModel } = useUserModel()
 
-    expect(userModel.value).toBe(defaultModel)
+    expect(userModel.value).toBe(starterModelId)
   })
 
-  it('moves a stored deprecated model to the model that replaced it', () => {
-    expect(getModel('gemini-4-argon').model?.replacedBy)
-      .toBe('gemini-4-carbon')
+  it.each([
+    ['gemini-4-argon', 'gemini-4-carbon'],
+    ['gemini-2.5-pro', 'gemini-3.8-flash'],
+    ['gemini-2.5-flash', 'gemini-3.5-flash-lite'],
+  ])('moves a stored deprecated model to the model that replaced it: %s', (
+    modelId,
+    replacementId,
+  ) => {
+    expect(getModel(modelId).model?.replacedBy).toBe(replacementId)
 
-    localStorage.setItem('model', 'gemini-4-argon')
+    localStorage.setItem('model', modelId)
 
     const { userModel } = useUserModel()
 
-    expect(userModel.value).toBe('gemini-4-carbon')
+    expect(userModel.value).toBe(replacementId)
   })
 
   it('moves a stored GPT Image 2 to its successor on its shutdown day', () => {

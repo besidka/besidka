@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const AUTH_STATE_PATH = '.playwright/auth-user.json'
+// Set by scripts/ci/e2e-shards.mjs: one list of spec files for each lane.
+const E2E_LANES: string[][] = JSON.parse(process.env.E2E_LANES || '[]')
 const E2E_PORT = process.env.E2E_PORT || '3000'
 const E2E_BASE_URL = `http://localhost:${E2E_PORT}`
 const ARTIFACTS_RUNTIME_PORT = process.env.ARTIFACTS_RUNTIME_PORT || '8788'
@@ -26,6 +28,49 @@ const WEBKIT_PROJECTS = process.env.E2E_WEBKIT
     },
   ]
   : []
+const CHROMIUM_PROJECTS = [
+  {
+    name: 'setup',
+    testMatch: /auth\.setup\.ts/,
+    metadata: { authStatePath: AUTH_STATE_PATH },
+  },
+  {
+    name: 'chromium',
+    dependencies: ['setup'],
+    testIgnore: [
+      /auth\.setup\.ts/,
+      '**/todo/**/*.spec.ts',
+    ],
+    use: {
+      ...devices['Desktop Chrome'],
+      storageState: AUTH_STATE_PATH,
+    },
+  },
+]
+// Every lane runs its own spec files one after another with its own user, so
+// lanes can share one server without seeing each other's chats and history.
+const LANE_PROJECTS = E2E_LANES.flatMap((files, index) => {
+  const lane = index + 1
+  const authStatePath = `.playwright/auth-user-${lane}.json`
+
+  return [
+    {
+      name: `setup-${lane}`,
+      testMatch: /auth\.setup\.ts/,
+      metadata: { authStatePath },
+    },
+    {
+      name: `chromium-${lane}`,
+      dependencies: [`setup-${lane}`],
+      testMatch: files.map(file => `**/tests/e2e/${file}`),
+      workers: 1,
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: authStatePath,
+      },
+    },
+  ]
+})
 const WEB_SERVER_ENV = {
   ...process.env,
   CI: 'true',
@@ -64,13 +109,13 @@ export default defineConfig({
   // regressions, which fail both attempts. CI keeps 2 retries.
   retries: process.env.CI ? 2 : 1,
   // CI splits E2E across parallel jobs (scripts/ci/e2e-shards.mjs); each job
-  // has its own `wrangler dev`, local D1 and `auth.setup` user. Inside a job
-  // workers stays 1: most specs share that single user, so parallel workers
-  // would see each other's chats and history. Locally, the Vite dev server
-  // also broadcasts an HMR full-reload to every page when it pre-bundles a
-  // new dependency, which parallel workers would turn into mid-interaction
-  // reloads.
-  workers: 1,
+  // has its own `wrangler dev` and local D1, and runs one worker per lane.
+  // Without lanes workers stays 1: most specs share the single `auth.setup`
+  // user, so parallel workers would see each other's chats and history.
+  // Locally, the Vite dev server also broadcasts an HMR full-reload to every
+  // page when it pre-bundles a new dependency, which parallel workers would
+  // turn into mid-interaction reloads.
+  workers: Math.max(E2E_LANES.length, 1),
   // Reporter to use.
   // See https://playwright.dev/docs/test-reporters
   reporter: process.env.CI
@@ -87,22 +132,7 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
   projects: [
-    {
-      name: 'setup',
-      testMatch: /auth\.setup\.ts/,
-    },
-    {
-      name: 'chromium',
-      dependencies: ['setup'],
-      testIgnore: [
-        /auth\.setup\.ts/,
-        '**/todo/**/*.spec.ts',
-      ],
-      use: {
-        ...devices['Desktop Chrome'],
-        storageState: AUTH_STATE_PATH,
-      },
-    },
+    ...(LANE_PROJECTS.length > 0 ? LANE_PROJECTS : CHROMIUM_PROJECTS),
     ...WEBKIT_PROJECTS,
     // {
     //   name: 'firefox',

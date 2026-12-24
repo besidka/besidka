@@ -5,8 +5,9 @@
  * upstream catalogs (BES-616): new models nobody has reviewed, curated
  * models a gateway no longer lists, price changes, retire dates, gateway
  * models a direct provider may serve itself (BES-611), and price checks
- * older than 90 days for the models no source prices. The pure logic is in
- * scripts/voice-models-drift.mjs.
+ * older than 90 days for the models no source prices. Retire dates also come
+ * from the deprecation pages of the direct providers (BES-627). The pure logic
+ * is in scripts/voice-models-drift.mjs and scripts/voice-deprecation-pages.mjs.
  *
  * Read only: it never edits the catalog. The twice-weekly workflow
  * .github/workflows/voice-models-drift-check.yml sends the report to Linear
@@ -62,6 +63,10 @@ import {
   readVercelModels,
   selectModelsWithoutLivePrice,
 } from './voice-models-drift.mjs'
+import {
+  compareDeprecationPage,
+  DEPRECATION_PAGES,
+} from './voice-deprecation-pages.mjs'
 
 const FETCH_TIMEOUT_MS = 45_000
 const RETRY_WAITS_MS = [5_000, 20_000]
@@ -142,10 +147,10 @@ function isRetryable(response) {
 }
 
 /**
- * Fetches JSON with three tries: a 429, a 5xx, a timeout or a network
+ * Fetches a source with three tries: a 429, a 5xx, a timeout or a network
  * error waits and tries again; any other answer is final.
  */
-async function fetchJson(sourceId, url, headers = {}) {
+async function fetchSource(sourceId, url, { headers = {}, read }) {
   let reason = ''
 
   for (let attempt = 0; attempt <= RETRY_WAITS_MS.length; attempt++) {
@@ -158,7 +163,7 @@ async function fetchJson(sourceId, url, headers = {}) {
       })
 
       if (response.ok) {
-        return await response.json()
+        return await read(response)
       }
 
       reason = `HTTP ${response.status} ${response.statusText}`.trim()
@@ -176,6 +181,17 @@ async function fetchJson(sourceId, url, headers = {}) {
   failedSources.push({ sourceId, reason })
 
   return null
+}
+
+function fetchJson(sourceId, url, headers) {
+  return fetchSource(sourceId, url, {
+    headers,
+    read: response => response.json(),
+  })
+}
+
+function fetchText(sourceId, url) {
+  return fetchSource(sourceId, url, { read: response => response.text() })
 }
 
 async function fetchCloudflare() {
@@ -198,13 +214,23 @@ async function fetchCloudflare() {
   return fetchJson('cloudflare', url, { Authorization: `Bearer ${token}` })
 }
 
-const [openRouterResponse, vercelResponse, modelsDevCatalog, cloudflare]
-  = await Promise.all([
-    fetchJson('openrouter', OPENROUTER_URL),
-    fetchJson('vercel', VERCEL_URL),
-    fetchJson('modelsDev', MODELS_DEV_URL),
-    fetchCloudflare(),
-  ])
+const [
+  openRouterResponse,
+  vercelResponse,
+  modelsDevCatalog,
+  cloudflare,
+  deprecationPages,
+] = await Promise.all([
+  fetchJson('openrouter', OPENROUTER_URL),
+  fetchJson('vercel', VERCEL_URL),
+  fetchJson('modelsDev', MODELS_DEV_URL),
+  fetchCloudflare(),
+  Promise.all(Object.entries(DEPRECATION_PAGES).map(async (entry) => {
+    const [sourceId, page] = entry
+
+    return { sourceId, page, text: await fetchText(sourceId, page.url) }
+  })),
+])
 
 const today = new Date().toISOString().slice(0, 10)
 const gateways = {}
@@ -260,6 +286,18 @@ if (modelsDevCatalog) {
     isChecked: () => false,
     today,
   })
+}
+
+for (const { sourceId, page, text } of deprecationPages) {
+  if (text === null) {
+    continue
+  }
+
+  try {
+    gateways[sourceId] = compareDeprecationPage(page, text, curatedDirect)
+  } catch (exception) {
+    failedSources.push({ sourceId, reason: exception.message })
+  }
 }
 
 const report = {

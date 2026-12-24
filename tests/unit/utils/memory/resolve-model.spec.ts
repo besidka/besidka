@@ -370,7 +370,7 @@ describe('resolveMemoryModel', () => {
       })
     })
 
-    it('still allows a deprecated model that is not retired', async () => {
+    it('skips a deprecated model that is not retired yet', async () => {
       const db = createDb({
         keys: ['qwen'],
         settings: { profileMemoryModel: deprecatedUnretiredModelId },
@@ -384,10 +384,10 @@ describe('resolveMemoryModel', () => {
       })
 
       expect(resolved).toMatchObject({
-        source: 'setting',
+        source: 'fallback',
         providerId: 'qwen',
-        modelId: deprecatedUnretiredModelId,
       })
+      expect(resolved?.modelId).not.toBe(deprecatedUnretiredModelId)
     })
 
     it.each([

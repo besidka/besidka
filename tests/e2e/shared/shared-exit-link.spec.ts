@@ -15,7 +15,6 @@ const ARTIFACT_TITLE = 'Capitals quiz'
 const ARTIFACT_CONTENT = '<!doctype html><html><body><h1>Quiz</h1></body></html>'
 const DESKTOP_VIEWPORT = { width: 1440, height: 900 }
 const PHONE_VIEWPORT = { width: 375, height: 812 }
-const SIGNED_IN_STATE_PATH = '.playwright/auth-user.json'
 const SIGNED_OUT_STATE = { cookies: [], origins: [] }
 
 const CONSENT_COOKIE = {
@@ -132,7 +131,7 @@ async function openContext(
   const context = await browser.newContext({
     viewport,
     storageState: viewer === 'signed-in'
-      ? SIGNED_IN_STATE_PATH
+      ? test.info().project.use.storageState
       : SIGNED_OUT_STATE,
   })
 
