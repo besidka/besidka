@@ -18,6 +18,19 @@ export default {
       },
     },
     {
+      id: 'claude-opus-5-6',
+      price: {
+        tokens: 1_000_000,
+      },
+      tools: ['web_search', 'code_execution'],
+      reasoning: {
+        mode: 'levels',
+        levels: ['low', 'medium', 'high'],
+        cannotDisable: true,
+        defaultLevel: 'medium',
+      },
+    },
+    {
       id: 'claude-opus-5-5',
       price: {
         tokens: 1_000_000,
@@ -28,6 +41,17 @@ export default {
         levels: ['low', 'medium', 'high'],
         cannotDisable: true,
         defaultLevel: 'medium',
+      },
+    },
+    {
+      id: 'claude-sonnet-5-6',
+      price: {
+        tokens: 1_000_000,
+      },
+      tools: ['web_search', 'code_execution'],
+      reasoning: {
+        mode: 'levels',
+        levels: ['low', 'medium', 'high'],
       },
     },
     {
