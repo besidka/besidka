@@ -1564,6 +1564,14 @@ reason and "Reference XXXX-XXXX" with a copy button. Old messages show none.
   replaced by `[url]`; then it is flattened to one line and cut to 300
   characters. A server that echoes the request address therefore cannot put a
   key from it in the log.
+  An error that quotes the reply gets a fixed `message` instead, because the
+  reply is the user's data: "The reply could not be parsed" (`AI_JSONParseError`,
+  `AI_TypeValidationError`, `ZodError`, `SyntaxError`), or "Unexpected reply: it
+  answers no request" for a wrong message id. The text of an HTTP or JSON-RPC
+  error stays, because it explains the failure.
+- `attributes.connectors.toolsLoad`: only the names and codes of the error when
+  the Connectors page could not load the tools. The user gets
+  `CONNECTOR_UNREACHABLE`.
 - `attributes.connectors.net`: the last `safe-fetch` record of the send
   (status, redirects, bytes, `rejected`), scoped away from `attributes.net`.
   The `host` is kept only for a preset connector and dropped for a custom one.

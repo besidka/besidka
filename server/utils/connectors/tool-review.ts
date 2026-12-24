@@ -13,7 +13,10 @@ import {
   assertConnectorConsent,
   issuerHostOf,
 } from '~~/server/utils/connectors/consent'
-import { createConnectorError } from '~~/server/utils/connectors/errors'
+import {
+  connectorErrorCodeOf,
+  createConnectorError,
+} from '~~/server/utils/connectors/errors'
 import { recordDeclaredConnectorIcons } from '~~/server/utils/connectors/icon'
 import {
   createConcurrencyLimiter,
@@ -59,6 +62,7 @@ import type {
   ConnectorToolDefinition,
 } from '~~/server/utils/connectors/tool-definitions'
 import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
   connectorDestructiveHint,
@@ -98,7 +102,9 @@ export interface ConnectorToolsReviewPlan {
  * stored issuer of an OAuth connector) is checked here before any request
  * that carries the token. The connect and list share one 8 s deadline. On a
  * cache miss it keeps the icons the server declares, like the send does, so
- * opening the page first does not lose them.
+ * opening the page first does not lose them. A failure without a connector code
+ * is reported as an unreachable connector and logged by name only, because its
+ * message can hold the reply of the server.
  */
 export async function loadConnectorToolDefinitions(input: {
   db: DbClient
@@ -183,6 +189,18 @@ export async function loadConnectorToolDefinitions(input: {
       definitions: listed.definitions,
       hashes: await hashToolDefinitions(listed.definitions),
     }
+  } catch (exception) {
+    const code = connectorErrorCodeOf(exception, 'CONNECTOR_UNREACHABLE')
+
+    if (code !== 'CONNECTOR_UNREACHABLE') {
+      throw exception
+    }
+
+    logger.set({
+      attributes: { connectors: { toolsLoad: exceptionSummary(exception) } },
+    })
+
+    throw createConnectorError(code)
   } finally {
     clearTimeout(timer)
     await handle.close()

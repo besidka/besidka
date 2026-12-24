@@ -1,3 +1,5 @@
+import { MCPClientError } from '@ai-sdk/mcp'
+import { JSONParseError } from 'ai'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONNECTOR_CONSENT_VERSION } from '#shared/utils/connectors-policy'
@@ -648,6 +650,67 @@ describe('Connectors page routes', () => {
       }))
 
       expect(failure.status).toBe(400)
+    })
+  })
+
+  describe('a tool list that cannot be loaded', () => {
+    async function loadTools(exception: Error) {
+      const connectorId = await addConnector('linear')
+      const { getConnector } = await import(
+        '~~/server/utils/connectors/store'
+      )
+      const { loadConnectorToolDefinitions } = await import(
+        '~~/server/utils/connectors/tool-review'
+      )
+      const set = vi.fn()
+      const failure = await failureOf(loadConnectorToolDefinitions({
+        db: testDb.db as never,
+        kv: kv as never,
+        userId,
+        connector: (await getConnector(testDb.db, userId, connectorId))!,
+        logger: { set } as never,
+        dependencies: {
+          createClient: (async () => {
+            throw exception
+          }) as never,
+        },
+      })) as unknown as Error & { code?: string }
+
+      return { failure, logged: JSON.stringify(set.mock.calls) }
+    }
+
+    it.each([
+      ['broken JSON', new JSONParseError({
+        text: '{"tools":"PRIVATE',
+        cause: new SyntaxError('Unterminated string'),
+      })],
+      ['an HTTP error', new MCPClientError({
+        message: 'POSTing to endpoint (HTTP 500): PRIVATE',
+        statusCode: 500,
+      })],
+      ['a reply to no request', new MCPClientError({
+        message: 'Protocol error: Received a response for an unknown message '
+          + 'ID: PRIVATE',
+      })],
+    ])('is an unreachable connector for %s and never shows the reply', async (
+      _name,
+      exception,
+    ) => {
+      const { failure, logged } = await loadTools(exception)
+
+      expect(failure.code).toBe('CONNECTOR_UNREACHABLE')
+      expect(`${failure.message} ${failure.stack} ${String(failure.cause)}`)
+        .not.toContain('PRIVATE')
+      expect(logged).toContain(exception.name)
+      expect(logged).not.toContain('PRIVATE')
+    })
+
+    it('keeps an error that has a code of its own', async () => {
+      const exception = Object.assign(new Error('Blocked'), {
+        code: 'safe-fetch-special-name',
+      })
+
+      expect((await loadTools(exception)).failure).toBe(exception)
     })
   })
 
