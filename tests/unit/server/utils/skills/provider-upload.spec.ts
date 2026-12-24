@@ -776,6 +776,7 @@ describe('provider upload', () => {
       await seedScriptSkill({
         name: 'first-skill',
         providerSkillId: 'skill_01',
+        providerUploadedName: 'name-at-upload',
       })
       await seedScriptSkill({ name: 'second-skill' })
       await seedScriptSkill({
@@ -786,7 +787,7 @@ describe('provider upload', () => {
 
       const live = await listLiveProviderCopies(testDb.db, userId)
 
-      expect(live.map(copy => copy.name)).toEqual(['first-skill'])
+      expect(live.map(copy => copy.name)).toEqual(['name-at-upload'])
     })
 
     it('deletes every copy of the user with the user key, and no other user\'s', async () => {

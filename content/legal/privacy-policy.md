@@ -694,7 +694,7 @@ Some skills include scripts. Besidka never runs them itself. If you allow script
 
 - The copy is visible to everyone and every key in your Anthropic workspace, is not covered by zero data retention, and stays at Anthropic until I delete it. Then Anthropic's own retention applies. Running it uses the code sandbox described under [Running code](#running-code), where Anthropic can keep container data for up to 30 days, and the files the scripts make are saved as your files.
 - Anthropic does not accept "claude" or "anthropic" in a skill's name, so the copy can have a changed name and a note that says so.
-- I delete the copy when you switch scripts off for the skill, when you delete the skill and when you delete your account. If that fails when you delete the skill, the skill is kept so that you can try again. When you delete your account, I try once and continue if it fails, and the copy then stays in your Anthropic account. Without your Anthropic key I cannot delete it, and Besidka then also refuses to delete the skill until you add an Anthropic key again: if you remove the key first, delete the copy in the Anthropic Console as well.
+- I delete the copy when you switch scripts off for the skill, when you delete the skill and when you delete your account. If that fails, Besidka goes on and the copy stays in your Anthropic account. When you switch scripts off or delete the skill, Besidka then tells you, so that you can delete the copy in the Anthropic Console. Without your Anthropic key I cannot delete it: if you remove the key first, delete the copy in the Anthropic Console as well.
 
 ### Deleting a skill
 
