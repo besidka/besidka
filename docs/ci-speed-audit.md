@@ -124,9 +124,10 @@ setup, and the free plan allows 20 concurrent jobs).
 
 ## Update 2026-12-24: the queue, not the run
 
-One run is still fast on its own (about 17 min), but the wall time grew up to
-58 min when many PRs were open at once. The limit is 20 concurrent jobs for
-the whole account, and all of them were taken with 37 more queued.
+One run is still fast on its own (10 min with an empty queue), but the wall
+time grew up to 58 min when many PRs were open at once. The limit is 20
+concurrent jobs for the whole account, and all of them were taken with 37 more
+queued.
 
 Measured on the last 300 runs:
 
@@ -143,15 +144,16 @@ more shards made one run faster and the queue longer. What changed:
 
 - **E2E: 4 shards instead of 8.** Shards 1 to 3 run 2 lanes side by side. A lane
   is a pair of Playwright projects (`setup-<n>` and `chromium-<n>`) with one
-  worker and its own signed-in user, so tests of different lanes never share a
-  user. The weights balance the lanes (`scripts/ci/e2e-shards.mjs`). In CI a
-  shard with two lanes of ~139 s took 240 to 265 s, setup included.
+  worker and its own signed-in user. Only specs that sign in by themselves, such
+  as those with the shared admin account, can meet across lanes. The weights
+  balance the lanes (`scripts/ci/e2e-shards.mjs`). In CI a shard with two lanes
+  took 240 to 420 s, setup included.
 - **Shard 4 has one lane**, for the specs that measure the chat's scroll
   position while a reply streams in (`FILES_THAT_RUN_ALONE`). In the first run
-  with two lanes everywhere, `approval-scroll` and `composer-overlays-spacer`
-  failed on every try, because the other lane took the CPU. Every other spec
-  passed without a retry. Add a file to that list only when it fails for the
-  same reason.
+  with two lanes everywhere, one `approval-scroll` test failed on every try and
+  three more tests of `approval-scroll` and `composer-overlays-spacer` needed a
+  retry, because the other lane took the CPU. Every other spec passed without a
+  retry. Add a file to that list only when it fails for the same reason.
 - **ESLint uses 4 threads**: 167 s became 74 s locally, with the same report.
 - **The `artifacts-runtime` job starts only when it has work.** The check of
   changed files moved to `gate`.
@@ -159,8 +161,30 @@ more shards made one run faster and the queue longer. What changed:
   restart the suite for each open PR: 18 runs in 3 days, almost all red. Use
   `@dependabot rebase` before you work on one.
 
+Result, two runs on the same day with an empty queue:
+
+| | Before (#1511) | After (#1508) |
+|---|---|---|
+| Jobs | 17 | 12 |
+| Runner time | 59.5 min | 44 min |
+| of that, E2E | 32.5 min | 21 min |
+| Wall time | 10.2 min | 10.6 min |
+
+So one run is not faster. More runs fit under the limit at the same time.
+
 Still true: do not raise `workers` inside one lane, because the tests of a lane
 share one user.
+
+**The Vitest pool is `forks` again.** With `threads`, a run in which all tests
+passed could still abort with `Assertion failed: init_done_ && "close before
+init"` (exit code 134, BES-421). It is a Node bug: `worker.terminate()` can stop
+the thread between the creation of a zlib handle and its setup, and the cleanup
+of the thread then aborts the whole process. A worker that only opens and closes
+gunzip streams repeats it within 150 terminations on Node 22.24.0 and 24.24.0.
+A child process ends with a signal and has no such cleanup. Measured on
+`tests/unit/utils` (465 files, 4 vCPU): 102 s with `forks`, 104 s with
+`threads`, so the small gain noted below is gone. Before
+you go back to `threads`, repeat that check on the Node version in use.
 
 ## TL;DR
 
@@ -484,6 +508,7 @@ to CI, proportions do):
 - **`--pool=threads`** instead of `forks`: all 6062 tests pass; on 4 workers
   this is −5–8% wall time and −13% CPU. A small but free gain; it needs to be
   verified in CI, because a local run does not catch CI-specific failures.
+  Reverted on 2026-12-24, see the update above.
 - **Unit sharding** (2 shards ≈ 1.8×, 4 shards ≈ 3.3×) is not needed after
   F3: the unit job (~3 min) is shorter than build → e2e (~5.5 min) and is not
   on the critical path. It would be needed only if unit ever becomes longer

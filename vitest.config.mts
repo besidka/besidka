@@ -85,7 +85,10 @@ const resolveNuxtConfig = defineVitestConfig({
       },
     },
     globals: true,
-    pool: 'threads',
+    // Not `threads`: Vitest ends each worker with `terminate()`, and Node 22
+    // and 24 abort the whole process when that lands while a zlib stream is
+    // being created ("close before init"). See docs/ci-speed-audit.md.
+    pool: 'forks',
     setupFiles: [COMMON_SETUP_FILE, DOM_SETUP_FILE],
     include: nuxtProjectInclude,
     // Configure git integration for --changed flag
