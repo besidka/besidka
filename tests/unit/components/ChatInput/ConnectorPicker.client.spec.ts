@@ -204,8 +204,8 @@ describe('ChatInput/ConnectorPicker', () => {
 
       expect(get('connector-picker-consent-notion').getAttribute('href'))
         .toBe('/chats/connectors?connector=c1')
-      expect(get('connector-picker-mode-notion').textContent)
-        .toContain('Needs consent')
+      expect(get('connector-picker-mode-notion').textContent?.trim())
+        .toBe('Needs consent')
       expect(find('connector-picker-toggle-notion')).not.toBeNull()
       expect(find('connector-picker-consent-sentry')).toBeNull()
     })

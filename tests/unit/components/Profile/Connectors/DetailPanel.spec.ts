@@ -360,11 +360,18 @@ describe('Profile/Connectors/DetailPanel', () => {
         givenAt: '2026-11-15T10:00:00.000Z',
       },
     })
+    listing = {
+      state: 'unavailable',
+      code: 'CONNECTOR_CONSENT_REQUIRED',
+      message: 'Consent is required for this connector',
+    }
 
     const wrapper = await mountPanel()
 
     expect(wrapper.get('[data-testid="connector-detail-consent"]').text())
       .toContain('until you agree again')
+    expect(wrapper.get('[data-testid="connector-detail-tools-unavailable"]')
+      .find('button').exists()).toBe(false)
     expect(wrapper.find('[data-testid="connector-detail-withdraw"]').exists())
       .toBe(false)
 

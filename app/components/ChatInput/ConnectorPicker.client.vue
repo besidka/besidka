@@ -231,7 +231,7 @@
                       class="truncate text-xs text-base-content/60"
                       :data-testid="`connector-picker-mode-${item.slug}`"
                     >
-                      {{ item.host }} · {{ getModeText(item) }}
+                      {{ getRowText(item) }}
                     </span>
                   </span>
                   <span
@@ -554,13 +554,17 @@ function isRowDisabled(item: ComposerConnectorItem): boolean {
   return item.toolMode === 'manual' && props.isAtLimit && !isSelected(item)
 }
 
+function getRowText(item: ComposerConnectorItem): string {
+  if (item.needsConsent) {
+    return 'Needs consent'
+  }
+
+  return `${item.host} · ${getModeText(item)}`
+}
+
 function getModeText(item: ComposerConnectorItem): string {
   if (item.toolMode !== 'manual' && props.offIds.includes(item.id)) {
     return 'Off in this chat'
-  }
-
-  if (item.needsConsent) {
-    return 'Needs consent'
   }
 
   return CONNECTOR_TOOL_MODE_LABELS[item.toolMode]

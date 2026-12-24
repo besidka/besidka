@@ -464,7 +464,8 @@ const unavailableText = computed<string>(() => {
 })
 
 const canConnectFromTools = computed<boolean>(() => {
-  return listing.value?.state === 'unavailable'
+  return connector.value?.consent.state !== 'outdated'
+    && listing.value?.state === 'unavailable'
     && CONNECT_CODES.has(listing.value.code)
 })
 
