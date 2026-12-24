@@ -3909,7 +3909,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/utils\/early-input-directive\.ts|app\/components\/ui\/Form\/(Input|Checkbox|Otp)\.vue|app\/pages\/\(auth\)\/(signin|signup|reset-password|new-password|2fa)\.vue)$/,
+        /^(app\/utils\/early-input-directive\.ts|app\/components\/ui\/Form(\/(Input|Checkbox|Otp))?\.vue|app\/pages\/\(auth\)\/(signin|signup|reset-password|new-password|2fa)\.vue)$/,
       tests: earlyInputTests,
     },
     {

@@ -1,6 +1,6 @@
 import { createSSRApp, defineComponent, h, nextTick, ref, vModelCheckbox, vModelText, withDirectives } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import type { App, Ref } from 'vue'
+import type { App, ObjectDirective, Ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { vEarlyInput } from '../../../app/utils/early-input-directive'
 
@@ -11,6 +11,7 @@ interface FieldOptions {
   model: Ref<string | boolean>
   sync: (element: HTMLInputElement) => void
   order?: Order
+  duringHydration?: (element: HTMLInputElement) => void
 }
 
 let app: App | null = null
@@ -20,7 +21,12 @@ function createField({
   model,
   sync,
   order = 'model-first',
+  duringHydration,
 }: FieldOptions) {
+  const vDuringHydration: ObjectDirective<HTMLInputElement> = {
+    beforeMount: element => duringHydration?.(element),
+  }
+
   return defineComponent({
     setup() {
       const element = ref<HTMLInputElement | null>(null)
@@ -42,8 +48,8 @@ function createField({
         const earlyDirective = [vEarlyInput, restore] as const
 
         return withDirectives(input, order === 'model-first'
-          ? [[...modelDirective], [...earlyDirective]]
-          : [[...earlyDirective], [...modelDirective]])
+          ? [[...modelDirective], [...earlyDirective], [vDuringHydration]]
+          : [[...earlyDirective], [...modelDirective], [vDuringHydration]])
       }
     },
   })
@@ -113,6 +119,41 @@ describe('vEarlyInput', () => {
 
       expect(input.checked).toBe(false)
       expect(model.value).toBe(false)
+    })
+  }
+
+  it('keeps a character typed while Vue takes the field over', async () => {
+    const model = ref<string | boolean>('')
+    const options = {
+      type: 'email',
+      model,
+      sync: dispatchInput,
+      duringHydration: (element: HTMLInputElement) => {
+        element.value = 'early text'
+        dispatchInput(element)
+      },
+    }
+    const { root, input } = await renderOnServer(options)
+
+    input.value = 'early tex'
+    await hydrate(root, options)
+
+    expect(input.value).toBe('early text')
+    expect(model.value).toBe('early text')
+  })
+
+  for (const order of ['model-first', 'early-first'] as const) {
+    it(`puts the text back after v-model has run (${order})`, async () => {
+      const sync = vi.fn()
+      const model = ref<string | boolean>('')
+      const options = { type: 'email', model, order, sync }
+      const { root, input } = await renderOnServer(options)
+
+      input.value = 'early'
+      await hydrate(root, options)
+
+      expect(sync).toHaveBeenCalledOnce()
+      expect(input.value).toBe('early')
     })
   }
 

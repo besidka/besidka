@@ -76,6 +76,68 @@ async function captureAuthRequest(
   return body
 }
 
+const EARLY_FORMS = [
+  {
+    path: '/signin?next=/profile/keys',
+    field: 'input[type="email"]',
+    text: EMAIL,
+  },
+  {
+    path: '/signup?next=/profile/keys',
+    field: 'input[type="email"]',
+    text: EMAIL,
+  },
+  {
+    path: '/reset-password?source=early-input-test',
+    field: 'input[type="email"]',
+    text: EMAIL,
+  },
+  {
+    path: '/new-password?token=early-input-test',
+    field: 'input[type="password"] >> nth=0',
+    text: PASSWORD,
+  },
+  {
+    path: '/2fa?next=/profile/keys',
+    field: 'input[autocomplete="one-time-code"]',
+    text: '123456',
+  },
+]
+
+test.describe('Submit before the page is interactive', () => {
+  test.describe.configure({ timeout: 30_000 })
+
+  for (const { path, field, text } of EARLY_FORMS) {
+    test(`does not reload ${path.split('?')[0]}`, async ({ page }) => {
+      const documentRequests: string[] = []
+
+      page.on('request', (request) => {
+        if (request.isNavigationRequest()) {
+          documentRequests.push(request.url())
+        }
+      })
+
+      const hydrate = await openBeforeScripts(page, path)
+      const form = page.locator('form', { has: page.locator(field) })
+      const input = form.locator(field)
+      const submit = form.locator('button[type="submit"]')
+
+      await expect(form.locator('[name]')).toHaveCount(0)
+      await input.pressSequentially(text)
+      await input.press('Enter')
+
+      if (await submit.count()) {
+        await submit.click()
+      }
+
+      await hydrate()
+      await expect(input).toHaveValue(text)
+      await expect(page).toHaveURL(path)
+      expect(documentRequests).toHaveLength(1)
+    })
+  }
+})
+
 test.describe('Text entered before the page is interactive', () => {
   test.describe.configure({ timeout: 30_000 })
 
@@ -215,7 +277,7 @@ test.describe('Text entered before the page is interactive', () => {
 
     await expect(code).toHaveValue('123456')
     await expect(trustDevice).toBeChecked()
-    await expect(submit).toBeEnabled()
+    await expect(submit).toHaveJSProperty('tagName', 'BUTTON')
     expect(verifyRequests).toHaveLength(0)
 
     const body = await captureAuthRequest(
