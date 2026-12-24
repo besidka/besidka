@@ -43,6 +43,7 @@ import {
   refreshStaleClientScopes,
 } from '~~/server/utils/oauth/client-scope-upgrade'
 import { findClientRegistrationViolation } from './oauth/registration-limits'
+import { buildPasswordResetUrl } from './password-reset-url'
 import {
   isAuthorizationCodeRedirect,
   revokeSupersededClients,
@@ -464,7 +465,7 @@ function createAuth() {
       autoSignIn: import.meta.dev || isCiEnvironment,
       requireEmailVerification: !import.meta.dev && !isCiEnvironment,
       revokeSessionsOnPasswordReset: true,
-      async sendResetPassword({ user, url }) {
+      async sendResetPassword({ user, url, token }) {
         await sendTemplateEmail({
           to: user.email,
           subject: 'Reset your password',
@@ -475,7 +476,7 @@ function createAuth() {
             intro: 'We received a request to reset your Besidka account '
               + 'password.',
             ctaLabel: 'Reset password',
-            url,
+            url: buildPasswordResetUrl(url, token),
             footnote: 'If you didn\'t request this, you can safely ignore '
               + 'this email.',
           },

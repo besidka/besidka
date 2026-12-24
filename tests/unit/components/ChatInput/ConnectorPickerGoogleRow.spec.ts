@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import ConnectorPickerGoogleRow from '../../../../app/components/ChatInput/ConnectorPickerGoogleRow.vue'
 import type {
@@ -21,17 +21,6 @@ const SWITCH_ROW: ComposerGoogleRow = {
   link: null,
 }
 
-const KEYS_ACTION = {
-  kind: 'open-api-keys',
-  label: 'Open API Keys',
-  path: '/profile/keys?provider=google',
-} as const
-
-const CHOOSE_MODEL_ACTION = {
-  kind: 'choose-model',
-  label: 'Choose another model',
-} as const
-
 const REASON_NOTE = {
   summary: 'Google tools were not offered to this model.',
   detail: 'Besidka does not send Google data to a model that may use it '
@@ -50,13 +39,6 @@ async function mountRow(
       isSaving: false,
       choiceState,
       ...props,
-    },
-    global: {
-      stubs: {
-        ProfileKeysGeminiPaidTier: {
-          template: '<div data-testid="gemini-paid-tier-stub" />',
-        },
-      },
     },
     attachTo: document.body,
   })
@@ -222,62 +204,15 @@ describe('ChatInput/ConnectorPickerGoogleRow', () => {
     })
 
     expect(byId(linkWrapper, 'connector-picker-google-link-gmail')
-      .classes()).toContain('min-h-11')
+      .classes()).toContain('pointer-coarse:min-h-12')
   })
 
   describe('a model that gets no Google tool', () => {
-    it('disables the switch and shows the reason line', async () => {
-      const wrapper = await mountRow({
-        subLine: 'Not available with this model',
-        reasonNote: REASON_NOTE,
-      })
-
-      expect(byId(wrapper, 'connector-picker-google-toggle-gmail')
-        .attributes('disabled')).toBeDefined()
-      expect(byId(wrapper, 'connector-picker-google-subline-gmail').text())
-        .toBe('Not available with this model')
-    })
-
-    it('hides the reason until the info button is pressed', async () => {
-      const wrapper = await mountRow({
-        subLine: 'Not available with this model',
-        reasonNote: REASON_NOTE,
-      })
-      const info = byId(wrapper, 'connector-picker-google-info-gmail')
-      const note = byId(wrapper, 'connector-picker-google-note-gmail')
-
-      expect(info.attributes('aria-expanded')).toBe('false')
-      expect(info.attributes('aria-label'))
-        .toBe('Why Gmail is not available with this model')
-      expect(info.attributes('aria-controls')).toBe(note.attributes('id'))
-      expect(note.attributes('style')).toContain('display: none')
-
-      await info.trigger('click')
-      await flushPromises()
-
-      expect(info.attributes('aria-expanded')).toBe('true')
-      expect(note.attributes('style') ?? '').not.toContain('display: none')
-      expect(note.text()).toBe(REASON_NOTE.detail)
-
-      await info.trigger('click')
-
-      expect(info.attributes('aria-expanded')).toBe('false')
-    })
-
-    it('shows no info button without a reason', async () => {
-      const wrapper = await mountRow()
-
-      expect(byId(wrapper, 'connector-picker-google-info-gmail').exists())
-        .toBe(false)
-      expect(byId(wrapper, 'connector-picker-google-note-gmail').exists())
-        .toBe(false)
-    })
-
     it('shows the switch unchecked and plainly disabled, even when the '
-      + 'chat choice is on', async () => {
+      + 'chat choice is on, and no note of its own', async () => {
       const wrapper = await mountRow({
         isOn: true,
-        subLine: 'Not available with this model',
+        subLine: 'Off for now',
         reasonNote: REASON_NOTE,
       })
       const toggle = byId(wrapper, 'connector-picker-google-toggle-gmail')
@@ -287,114 +222,34 @@ describe('ChatInput/ConnectorPickerGoogleRow', () => {
       expect(toggle.classes()).not.toContain('opacity-60')
       expect(toggle.attributes('aria-label')).toBe('Use Gmail in this chat')
       expect(wrapper.html()).toContain('cursor-not-allowed')
-    })
-
-    it('shows no actions for a note without any', async () => {
-      const wrapper = await mountRow({
-        subLine: 'Not available with this model',
-        reasonNote: REASON_NOTE,
-      })
-
-      expect(byId(wrapper, 'connector-picker-google-actions-gmail').exists())
-        .toBe(false)
-    })
-
-    it('shows only the model button, with no keys link, for a provider '
-      + 'the allow-list refuses', async () => {
-      const wrapper = await mountRow({
-        subLine: 'Not available with this model',
-        reasonNote: {
-          ...REASON_NOTE,
-          detail: 'DeepSeek may use API inputs for training, so Besidka does '
-            + 'not send Google data to it. Pick Anthropic, OpenAI, xAI or '
-            + 'Gemini on a paid key.',
-        },
-        reasonActions: [CHOOSE_MODEL_ACTION],
-      })
-
-      expect(byId(wrapper, 'connector-picker-google-note-text-gmail').text())
-        .toContain('DeepSeek may use API inputs for training')
-      expect(byId(wrapper, 'connector-picker-google-action-keys-gmail')
-        .exists()).toBe(false)
-      expect(byId(wrapper, 'connector-picker-google-action-model-gmail')
-        .text()).toBe('Choose another model')
-      expect(byId(wrapper, 'gemini-paid-tier-stub').exists()).toBe(false)
-    })
-
-    it('shows the keys link and the model button for a gateway model',
-      async () => {
-        const wrapper = await mountRow({
-          subLine: 'Not available with this model',
-          reasonNote: REASON_NOTE,
-          reasonActions: [KEYS_ACTION, CHOOSE_MODEL_ACTION],
-        })
-        const link = byId(wrapper, 'connector-picker-google-action-keys-gmail')
-        const button = byId(wrapper, 'connector-picker-google-action-model-gmail')
-
-        expect(link.text()).toBe('Open API Keys')
-        expect(link.html()).toContain('/profile/keys?provider=google')
-        expect(link.classes()).toEqual(expect.arrayContaining([
-          'btn',
-          'btn-sm',
-          'min-h-11',
-          'sm:min-h-8',
-        ]))
-        expect(button.text()).toBe('Choose another model')
-        expect(button.classes()).toEqual(expect.arrayContaining([
-          'btn',
-          'btn-sm',
-          'min-h-11',
-          'sm:min-h-8',
-        ]))
-        expect(byId(wrapper, 'gemini-paid-tier-stub').exists()).toBe(false)
-      })
-
-    it('emits navigate from the keys link and choose-model from the '
-      + 'model button', async () => {
-      const wrapper = await mountRow({
-        subLine: 'Not available with this model',
-        reasonNote: REASON_NOTE,
-        reasonActions: [KEYS_ACTION, CHOOSE_MODEL_ACTION],
-      })
-
-      await byId(wrapper, 'connector-picker-google-action-keys-gmail')
-        .trigger('click')
-
-      expect(wrapper.emitted('navigate')).toHaveLength(1)
-      expect(wrapper.emitted('choose-model')).toBeUndefined()
-
-      await byId(wrapper, 'connector-picker-google-action-model-gmail')
-        .trigger('click')
-
-      expect(wrapper.emitted('choose-model')).toHaveLength(1)
-    })
-
-    it('shows the existing paid-tier confirmation for Gemini and no model '
-      + 'button', async () => {
-      const wrapper = await mountRow({
-        subLine: 'Not available with this model',
-        reasonNote: REASON_NOTE,
-        reasonActions: [KEYS_ACTION, { kind: 'confirm-paid-tier' }],
-      })
-
-      expect(byId(wrapper, 'gemini-paid-tier-stub').exists()).toBe(true)
-      expect(byId(wrapper, 'connector-picker-google-action-keys-gmail')
-        .exists()).toBe(true)
-      expect(byId(wrapper, 'connector-picker-google-action-model-gmail')
-        .exists()).toBe(false)
+      expect(byId(wrapper, 'connector-picker-google-subline-gmail').text())
+        .toBe('Off for now')
+      expect(wrapper.text()).not.toContain(REASON_NOTE.detail)
     })
 
     it('does not emit a toggle for a disabled switch', async () => {
-      const wrapper = await mountRow({
-        subLine: 'Not available with this model',
-        reasonNote: REASON_NOTE,
-      })
+      const wrapper = await mountRow({ reasonNote: REASON_NOTE })
 
       await byId(wrapper, 'connector-picker-google-toggle-gmail')
         .trigger('click')
 
       expect(wrapper.emitted('toggle')).toBeUndefined()
     })
+
+    it('shows the choice of the chat again once the reason is gone',
+      async () => {
+        const wrapper = await mountRow({
+          isOn: true,
+          reasonNote: REASON_NOTE,
+        })
+
+        await wrapper.setProps({ row: { ...SWITCH_ROW, isOn: true } })
+
+        const toggle = byId(wrapper, 'connector-picker-google-toggle-gmail')
+
+        expect((toggle.element as HTMLInputElement).checked).toBe(true)
+        expect(toggle.attributes('disabled')).toBeUndefined()
+      })
   })
 
   describe('a service that is not connected or not ready', () => {

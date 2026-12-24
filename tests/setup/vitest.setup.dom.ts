@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, vi } from 'vitest'
 import { config } from '@vue/test-utils'
 import { tooltipDirective } from '~/utils/tooltip-directive'
 
@@ -120,3 +120,12 @@ config.global.stubs = {
     template: '<div><slot /></div>',
   },
 }
+
+/**
+ * A lazy component that a spec's last test mounted can still be importing when
+ * the worker closes. Vitest reports that as an unhandled error and fails a run
+ * whose tests all passed (BES-421), so let those imports finish first.
+ */
+afterAll(async () => {
+  await vi.dynamicImportSettled()
+})

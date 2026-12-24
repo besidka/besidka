@@ -558,8 +558,8 @@ of an id and store nothing until the connect succeeds. All requests go through
    focus moves into the dialog and back, the warning is not carried by color
    alone, the host is plain text, targets are at least 24 px, and the
    connection status after the callback is announced (`aria-live`). Consents
-   are listed and withdrawable per connector on the Connectors page and in
-   Profile → Security → Privacy & consent, next to the existing consents.
+   are listed and withdrawable per connector on the Connectors page;
+   Profile → Security → Privacy & consent links there (BES-446).
 3. **Authenticate.**
    - OAuth (`POST /api/v1/connectors/[id]/oauth/start`, or
      `POST /api/v1/connectors/oauth/start` for a draft; both need
@@ -773,7 +773,8 @@ Choices that differ from or add to sections 5.1 to 5.4 and 14:
   `server/discover` probe is the SDK's, added in C-5). A 2xx sets
   `auth_type='none'` and `status='ready'`. The PRM `resource` is required
   (RFC 9728) and must cover the connector URL by the SDK rule (same origin,
-  path prefix on a segment boundary); it is the RFC 8707 resource sent.
+  path prefix on a segment boundary; a resource with a query must equal the
+  connector's path and query, BES-425); it is the RFC 8707 resource sent.
 - **CIMD only with `iss`.** The public CIMD `client_id` is used only with an
   issuer that advertises both `client_id_metadata_document_supported` and
   `authorization_response_iss_parameter_supported`, and a CIMD callback
@@ -811,12 +812,12 @@ Choices that differ from or add to sections 5.1 to 5.4 and 14:
   server's single-use code is the backstop against a cross-location replay.
 - **Logs.** evlog logs the callback path without its query
   (`server/plugins/evlog-request-observability.ts`), and its wide events carry
-  connector id, host, step and fixed codes only. That claim covers evlog
-  only: Cloudflare Workers observability records the full request URL of the
-  callback, code and state included. The exposure is bounded (the code is
-  single use, short-lived and bound to the PKCE verifier, which never leaves
-  the Worker; the state is single use), but treat Workers logs as holding
-  them.
+  connector id, host, step and fixed codes only. Cloudflare Workers Logs
+  record the request URL on their own; `observability.redact_query_string` in
+  `wrangler.jsonc` removes its query (BES-675). Until then they held the code
+  and the state. That exposure was bounded: the code is single use,
+  short-lived and bound to the PKCE verifier, which never leaves the Worker,
+  and the state is single use.
 - **Revocation** also runs before a bulk delete and before an account purge,
   never throwing. The credentials are read first; then at most four
   connectors are revoked at a time (each sends its refresh-token and
@@ -945,7 +946,12 @@ Choices that differ from or add to section 6, 10 and 14:
   later is `added`, hidden, and flips the connector to `drifted`, instead of
   being baselined as enabled. `normalizeToolDefinitions` skips tools without a
   name, so no real tool can collide with the marker, and no schema change or
-  migration is involved. `listConnectorToolSettings` never returns the marker
+  migration is involved. A name with no visible character (only spaces,
+  control or invisible format characters) counts as no name
+  (`hasVisibleConnectorToolName`, BES-424): such a tool is not listed, the
+  settings route and `update_connector_tools` refuse the name, a cached list
+  that holds one is read again from the server, and an existing row with one
+  is ignored in every list and count. `listConnectorToolSettings` never returns the marker
   (it is not a tool, so it is in no count, picker or summary);
   `readConnectorToolBaseline` returns `isBaselined` (any row, marker or tool)
   next to the real settings; the connector delete and the account purge remove
@@ -4080,7 +4086,7 @@ asked for the same shape. This replaces the Browse tab of section 10.2.
   | Todoist | DCR (CIMD without `iss`) | registered |
   | Webflow | DCR | registered |
   | Wix | DCR | registered |
-  | Hugging Face | none | OAuth metadata invalid (discovery fails, nothing to register); not marked, because an access token may still work |
+  | Hugging Face | DCR (CIMD without `iss`) | failed until BES-425 (2026-12-24): its metadata is valid, but it names the resource with a query (`https://huggingface.co/mcp?login`), and Besidka refused every resource with a query. Now accepted when path and query equal the connector address; not marked |
   | Exa | no sign-in | answers without auth |
   | Apify | CIMD with `iss` | CIMD (expected OK) |
   | Cloudflare | CIMD with `iss` | CIMD (expected OK) |
@@ -4121,6 +4127,16 @@ asked for the same shape. This replaces the Browse tab of section 10.2.
   it) instead of being marked. To lift a mark, remove the host once a sign-in
   works (re-run this check) and bump `CONNECTOR_CURATION_VERSION` (now
   `2026-11-16.4`, bumped because Intercom's card changed).
+
+  **Decision for each provider (BES-425).** The refusal is on the vendor's
+  side, so Besidka cannot fix it; each entry keeps a clear reason before the
+  user tries.
+
+  | Provider | Decision |
+  | --- | --- |
+  | Vercel, Square, CircleCI, Figma | Stay marked "Sign-in not available for Besidka yet", without an Add button, until the vendor accepts Besidka's callback address |
+  | Intercom | Stays a working preset with an API token; its card says that Intercom does not accept Besidka's sign-in yet |
+  | Hugging Face | Works through its own sign-in after the fix above; no mark |
 
   Skipped:
 
@@ -4687,7 +4703,7 @@ not in "Turn all on" and "Turn all off", not in the "N connectors" tile. A
 connected service has a switch ("Use Gmail in this chat", on by default);
 one that is not connected, needs a reconnect, needs the user's own client or
 is off in Labs has a link to where that is fixed; and when the chat's model or
-tools mean no Google tool is offered ("Not available with this model"), the
-switch is disabled and an info button gives the reason. Rows appear only
+tools mean no Google tool is offered ("Off for now"), the switches are off
+and disabled and one notice over them gives the reason. Rows appear only
 with tool approvals and `google.drive` active, and the picker's own rules
 (`connectors` flag, tool calling) still apply.

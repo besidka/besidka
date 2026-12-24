@@ -9,6 +9,7 @@ import {
   CONNECTOR_TOOL_NAME_MAX_LENGTH,
   CONNECTOR_TOOL_NAME_PREFIX,
   CONNECTOR_TOOL_SCHEMA_MAX_BYTES,
+  hasVisibleConnectorToolName,
 } from '#shared/utils/connectors-policy'
 import { truncateToByteBudget } from '~~/server/utils/skills/runtime/text'
 import {
@@ -127,8 +128,8 @@ function normalizeInputSchema(value: unknown): Record<string, unknown> | null {
  * Reduces a server's `tools/list` to what Besidka reviews, hashes and shows
  * the model: the name, title, a description cut to 1 KiB, the input schema
  * (a tool over 8 KiB is skipped) and the four boolean annotations. Output
- * schemas and `_meta` are dropped. A tool with a missing or oversized name,
- * or a repeated name, is skipped.
+ * schemas and `_meta` are dropped. A tool with a missing, blank or oversized
+ * name, or a repeated name, is skipped.
  */
 export function normalizeToolDefinitions(
   rawTools: readonly unknown[],
@@ -145,7 +146,7 @@ export function normalizeToolDefinitions(
     const { name } = rawTool
 
     if (
-      !name
+      !hasVisibleConnectorToolName(name)
       || name.length > CONNECTOR_REMOTE_TOOL_NAME_MAX_LENGTH
       || seen.has(name)
     ) {

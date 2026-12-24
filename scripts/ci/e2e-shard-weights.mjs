@@ -11,7 +11,7 @@
  *
  * Each report keeps its per-test duration inside one base64 zip in
  * index.html. The weight of a spec file is the sum of its test durations in
- * seconds, rounded up, from the chromium project; `unzip` must be installed.
+ * seconds, rounded up, from the chromium projects; `unzip` must be installed.
  * Files that are not in any report keep no entry and fall back to the default
  * in scripts/ci/e2e-shards.mjs. See docs/ci-speed-audit.md.
  */
@@ -37,7 +37,8 @@ const WEIGHTS_FILE = fileURLToPath(
 const REPORT_TEMPLATE_PATTERN
   = /<template id="playwrightReportBase64">data:application\/zip;base64,([^<]+)<\/template>/
 
-const MEASURED_PROJECT = 'chromium'
+// `chromium`, or `chromium-<n>` for a lane of scripts/ci/e2e-shards.mjs
+const MEASURED_PROJECT = /^chromium(-\d+)?$/
 
 export function extractReportArchive(html) {
   const match = REPORT_TEMPLATE_PATTERN.exec(html)
@@ -54,7 +55,7 @@ export function sumFileSeconds(fileReports) {
 
   for (const fileReport of fileReports) {
     for (const test of fileReport.tests ?? []) {
-      if (test.projectName !== MEASURED_PROJECT) {
+      if (!MEASURED_PROJECT.test(test.projectName)) {
         continue
       }
 
@@ -109,6 +110,12 @@ function main() {
     .filter(entry => entry.isDirectory())
     .flatMap(entry => readFileReports(join(root, entry.name)))
   const files = sumFileSeconds(fileReports)
+
+  if (Object.keys(files).length === 0) {
+    console.error(`No chromium test found in the reports of ${root}`)
+
+    return 1
+  }
 
   writeFileSync(
     WEIGHTS_FILE,

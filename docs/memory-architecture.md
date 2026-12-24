@@ -489,13 +489,14 @@ from the resolver means no step produced a model; project memory then ends
 
 Usability filter, shared by every step of the resolver and the settings
 validation (`isUsableMemoryCatalogModel`, in the light module
-`server/utils/memory/catalog-usability.ts`, which only has type imports and
-pure logic): the model produces text output, is not a deep-research agent, is
-not an image-generation model, and is not past its `retiredAt`. A
-`deprecated` model that is not yet retired stays usable. The PATCH validation
-for a gateway model applies the equivalent check to the live gateway catalog
-entry: rejected when `modalities.output` is declared without `text`, or when
-no modalities are declared and `supportsImageGeneration` is `true`.
+`server/utils/memory/catalog-usability.ts`, which has only pure logic): the
+model produces text output, is not a deep-research agent, is not an
+image-generation model, and is not legacy (`isModelLegacy()`: `deprecated`, or
+past its `retiredAt`), the same rule that blocks a chat send. The PATCH
+validation for a gateway model applies the equivalent check to the live
+gateway catalog entry: rejected when `modalities.output` is declared without
+`text`, or when no modalities are declared and `supportsImageGeneration` is
+`true`.
 
 Gateway models from the latest chat (the `chat` step) are catalog-checked
 (W6): `getCachedGatewayCatalog` (KV-cached, stale copy served on an upstream
@@ -1138,8 +1139,12 @@ deterministic only: no LLM ever labels or infers sensitive attributes, and the
   reads for the index; each `memory_list` runs two list queries.
 - Entry updates are last-write-wins.
 - Undone `memory_forget` is impossible by design (above).
-- Tool-call outputs (`memory_list`, `memory_read`, `previous` bodies) are
-  persisted in message parts like any tool output.
+- Tool-call outputs of `memory_list` and `memory_read` are persisted without
+  the entry text (`persist-redaction.ts`). A reply that goes on after it was
+  saved (an approval card, the next round) reads the text again from
+  `memory_entries` for the model only (`tools/resumed-results.ts`, BES-635).
+  It follows the current memory settings: an entry removed or hidden in the
+  meantime comes back as a note that its text is not available.
 
 **Hand-over**
 
@@ -1346,7 +1351,7 @@ model) and nothing is saved. `aboutMe` accepts only `null`.
 - Memory extraction, import and the project refresh call `generateText`
   with `output: Output.object({ schema, name: 'MemoryExtraction' })` and read
   `result.output` (2026-10-26; `generateObject` is deprecated in AI SDK 7).
-  The research clarifier still uses `generateObject`.
+  The research clarifier does the same (BES-222).
 - The topical never-store classes are detected by the extractor's
   `neverStore` flag and, for home address, immigration status and criminal
   history, by narrow deterministic detectors (3.17); live location and
@@ -4402,7 +4407,7 @@ issue is named.
   a Vectorize evaluation for projects above the 2 MB text cap. #539: a token
   budget for chat history on 128k to 262k context models. #540: moving the
   deep-research clarifier from `generateObject` to `generateText` with
-  `output`.
+  `output` (done, BES-222).
 
 ### Backfill throughput without parallel chats (2026-10-27)
 

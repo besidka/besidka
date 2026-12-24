@@ -16,7 +16,7 @@ import {
   saveGoogleByoClient,
 } from '~~/server/utils/google/byo-client'
 import { isBesidkaGoogleClientId } from '~~/server/utils/google/client'
-import { disconnectGoogleConnection } from '~~/server/utils/google/connection'
+import { changeGoogleByoClient } from '~~/server/utils/google/connection'
 import { readGoogleConnection } from '~~/server/utils/google/store'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
@@ -75,7 +75,8 @@ function besidkaClientRefused() {
  * refused. The secret is write-only: the answer only says it was saved.
  * Saving a different client id or a different secret first ends the
  * connection made with the old client (revoke, tokens cleared, Always allow
- * grants back to Needs approval); so does saving a client while no client
+ * grants back to Needs approval), also one that a connect at the same moment
+ * saved late (BES-494); so does saving a client while no client
  * is stored but an own-client connection row is left; saving the same pair
  * again keeps the connection and the original acknowledgement time. The
  * body must carry `acknowledged: true` (the user's confirmation that the
@@ -122,20 +123,18 @@ export default defineEventHandler(async (event) => {
   const hasConnectionWithoutClient = !isChange
     && !await hasStoredGoogleByoClient(db, userId)
     && !!await readGoogleConnection(db, userId, 'byo')
+  const save = async () => {
+    await saveGoogleByoClient(db, userId, credentials, acknowledgedAt)
+  }
   let connectionEnded = false
 
   if (isChange || hasConnectionWithoutClient) {
-    const disconnection = await disconnectGoogleConnection({
-      db,
-      userId,
-      clientMode: 'byo',
-      logger,
-    })
+    const change = await changeGoogleByoClient({ db, userId, logger }, save)
 
-    connectionEnded = disconnection.disconnected
+    connectionEnded = change.connectionEnded
+  } else {
+    await save()
   }
-
-  await saveGoogleByoClient(db, userId, credentials, acknowledgedAt)
 
   logger.set({
     attributes: {

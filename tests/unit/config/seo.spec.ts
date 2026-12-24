@@ -226,6 +226,12 @@ describe('agent discovery configuration contract', () => {
       }).not.toThrow()
     })
 
+  it('keeps the query of a page out of the Referer header', () => {
+    expect(configuration.routeRules?.['/**']).toEqual({
+      headers: { 'Referrer-Policy': 'strict-origin' },
+    })
+  })
+
   it('forbids framing the sign-in, sign-up, 2FA and consent pages', () => {
     for (const path of ['/signin', '/signup', '/2fa', '/oauth/**']) {
       expect(configuration.routeRules?.[path]).toEqual({

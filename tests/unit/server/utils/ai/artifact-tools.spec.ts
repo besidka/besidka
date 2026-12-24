@@ -693,6 +693,7 @@ describe('buildArtifactInstructions', () => {
     expect(text).toContain('never an empty or placeholder artifact')
     expect(text).toContain('passwords')
     expect(text).toContain('cannot keep data between visits')
+    expect(text).toContain('never say that data or progress is saved')
     expect(text).toContain('cannot call a model')
   })
 
@@ -716,6 +717,7 @@ describe('buildArtifactInstructions', () => {
     })
 
     expect(text).toContain('window.besidka.storage')
+    expect(text).toContain('is saved only when the artifact calls it')
     expect(text).toContain('window.besidka.complete(prompt')
     expect(text).not.toContain('React artifacts')
   })

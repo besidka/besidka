@@ -36,6 +36,7 @@
 <script setup lang="ts">
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { MemorySettingsFields } from '#shared/types/memory.d'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import type { MemorySettingsSave } from '~/types/memory-settings.d'
 
 interface ModelChoice {
@@ -61,26 +62,39 @@ const recommendedModelIds = computed<string[]>(() => {
   })
 })
 
-const profileChoice = computed<ModelChoice | null>(() => {
-  if (!props.settings.profileMemoryModel) {
+/**
+ * The saved model, or `null` for a legacy one: the server skips it and picks
+ * a model as if none was saved.
+ */
+function toChoice(
+  modelId: string | null,
+  gateway: GatewayId | null,
+): ModelChoice | null {
+  if (!modelId) {
     return null
   }
 
-  return {
-    model: props.settings.profileMemoryModel,
-    gateway: props.settings.profileMemoryGateway,
+  const model = gateway ? null : getModel(modelId).model
+
+  if (model && isModelLegacy(model)) {
+    return null
   }
+
+  return { model: modelId, gateway }
+}
+
+const profileChoice = computed<ModelChoice | null>(() => {
+  return toChoice(
+    props.settings.profileMemoryModel,
+    props.settings.profileMemoryGateway,
+  )
 })
 
 const projectChoice = computed<ModelChoice | null>(() => {
-  if (!props.settings.projectMemoryModel) {
-    return null
-  }
-
-  return {
-    model: props.settings.projectMemoryModel,
-    gateway: props.settings.projectMemoryGateway,
-  }
+  return toChoice(
+    props.settings.projectMemoryModel,
+    props.settings.projectMemoryGateway,
+  )
 })
 
 async function saveChoice(patch: Partial<MemorySettingsFields>) {

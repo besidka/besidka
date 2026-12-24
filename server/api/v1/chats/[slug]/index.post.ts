@@ -148,6 +148,7 @@ import {
 import {
   chatToolSchema,
   chatToolsSchema,
+  generationRunIdSchema,
   incomingUserMessageSchema,
   requestTimeZoneSchema,
   toolApprovalContinuationBodySchema,
@@ -277,6 +278,7 @@ import {
   isMemoryToolsEnabled,
 } from '~~/server/utils/memory/tools/enabled'
 import { getMemoryTools } from '~~/server/utils/memory/tools/memory-tools'
+import { loadResumedMemoryResults } from '~~/server/utils/memory/tools/resumed-results'
 import { redactMemoryToolPartsForPersistence } from '~~/server/utils/memory/persist-redaction'
 import { redactSearchToolPartsForPersistence } from '~~/server/utils/search/persist-redaction'
 import {
@@ -621,6 +623,7 @@ import type {
 import type { ToolApprovalClaimOwner } from '~~/server/utils/tool-approval/claims'
 import { expireUnfinishedClaims } from '~~/server/utils/tool-approval/claims'
 import {
+  GEMINI_2_5_MODEL_PREFIX,
   appendAnthropicContainerUploads,
   canRunCodeTakeEarlierFiles,
   fitEarlierRunCodeFiles,
@@ -686,7 +689,9 @@ const chatSendBodySchema = z.object({
     .max(GOOGLE_SERVICES.length)
     .refine(services => new Set(services).size === services.length)
     .optional(),
+  runId: generationRunIdSchema,
   stoppedRunId: z.uuid().optional(),
+  stoppedRunIds: z.array(z.uuid()).max(2).optional(),
   timeZone: requestTimeZoneSchema,
   messages: z.array(incomingUserMessageSchema).length(1),
   voiceInput: messageVoiceInputListSchema.optional(),
@@ -1422,12 +1427,16 @@ export default defineEventHandler(async (event) => {
   // execute() below) so a retry within that window gets a lightweight
   // "still working" signal instead of starting a duplicate generation.
   let supersededRunId: string | undefined
+  const stoppedRunIds = isResume
+    ? []
+    : sendBody.stoppedRunIds
+      ?? [sendBody.stoppedRunId].filter(runId => runId !== undefined)
 
   if (!isResume && newMessage.role === 'user' && persistedUserIndex >= 0) {
     const leaseState = await readGenerationLeaseState(
       useKV(),
       generationInProgressKvKey(chat.id, newMessage.id),
-      { stoppedRunId: sendBody.stoppedRunId },
+      { stoppedRunIds },
     )
 
     if (leaseState.state === 'stopped' || leaseState.state === 'stale') {
@@ -2319,6 +2328,10 @@ export default defineEventHandler(async (event) => {
       : requestedTools.includes('web_search_exa')
         ? 'exa'
         : undefined
+
+  const usesGoogleSearch = errorProviderId === 'google'
+    && requestedTools.includes('web_search')
+    && !modelId.startsWith(GEMINI_2_5_MODEL_PREFIX)
 
   const externalSearchBudget = createExternalSearchBudget()
   const externalSearchScreener = externalSearchProvider
@@ -3362,6 +3375,17 @@ export default defineEventHandler(async (event) => {
         })
         : new Map<string, StashedResult>()
 
+      const resumedMemoryResults = await loadResumedMemoryResults({
+        db,
+        userId,
+        projectId: chat.projectId,
+        projectDisabled: projectMemoryDisabled !== false,
+        useAccountMemory: chat.project?.useAccountMemory ?? null,
+        isMemoryOn: memoryToolsRegistered,
+        parts: resume.assistant.parts,
+        logger: aiLogger,
+      })
+
       const resumedMessages = buildResumedAssistantMessages({
         messageId: resume.owner.messagePublicId,
         parts: resume.assistant.parts,
@@ -3372,6 +3396,7 @@ export default defineEventHandler(async (event) => {
         stashedResults: new Map([
           ...resume.stashedResults ?? [],
           ...resumedDocumentReads,
+          ...resumedMemoryResults,
         ]),
       })
       const resumeHistory = buildKnowledgeAwareMessagesForModel({
@@ -3599,7 +3624,7 @@ export default defineEventHandler(async (event) => {
   ])
 
   let claimHeartbeats: ClaimHeartbeats | null = null
-  const generationRunId = createGenerationRunId()
+  const generationRunId = body.data.runId ?? createGenerationRunId()
   const generationAbort = new AbortController()
 
   const continuationClaimIds = !resume
@@ -3750,6 +3775,7 @@ export default defineEventHandler(async (event) => {
         error,
         event,
         providerId: errorProviderId,
+        usesGoogleSearch,
       }))
     },
     async execute({ writer }) {
@@ -3795,7 +3821,9 @@ export default defineEventHandler(async (event) => {
         key: generatingKey,
         runId: generationRunId,
         logger,
-        supersededRunId,
+        supersededRunIds: supersededRunId
+          ? [supersededRunId, ...stoppedRunIds]
+          : stoppedRunIds,
         onStopped: () => {
           generationAbort.abort(GENERATION_STOPPED_REASON)
         },
@@ -4170,6 +4198,7 @@ export default defineEventHandler(async (event) => {
             error: exception,
             event,
             providerId: errorProviderId,
+            usesGoogleSearch,
           })
 
           logger.set({
@@ -4423,6 +4452,7 @@ export default defineEventHandler(async (event) => {
               error,
               event,
               providerId: errorProviderId,
+              usesGoogleSearch,
               ...googleSafeguardGatewayErrorOverride({
                 gatewayId,
                 safeguardsSent: gatewayGoogleSafeguards,
@@ -4592,6 +4622,9 @@ export default defineEventHandler(async (event) => {
             isRunStopped: async () => {
               return generationAbort.signal.aborted
                 || await generationGuardHeartbeat.confirmState() !== 'current'
+            },
+            isContinuedInNextRound: () => {
+              return areToolRoundsActive && didRequestRunCode
             },
             startContinuation: startSearchAnswerContinuation,
             buildFinishMessageMetadata: (continuation) => {
@@ -7124,6 +7157,7 @@ async function persistAssistantMessageFromStream(input: {
     const ranFollowUpToolWithoutAnswer = !storesStoppedReply
       && input.followUpToolNames.size > 0
       && !isAwaitingApproval
+      && !readEndingToolBudget(normalizedParts)
       && !hasVisibleTextAfterLastFollowUpTool({
         parts: normalizedParts,
         followUpToolNames: input.followUpToolNames,

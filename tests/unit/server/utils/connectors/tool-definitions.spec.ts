@@ -51,6 +51,8 @@ describe('connector tool definitions', () => {
           null,
           { name: 42 },
           { name: '' },
+          { name: '   ' },
+          { name: '\t\u00a0\u200b' },
           { name: 'x'.repeat(200) },
           { name: 'ok', inputSchema: { type: 'object' } },
           { name: 'ok', inputSchema: { type: 'object' } },

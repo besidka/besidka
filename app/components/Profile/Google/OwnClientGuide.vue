@@ -3,6 +3,7 @@
     class="group/guide min-w-0 max-w-full rounded-box border border-base-300
       bg-base-200/40"
     data-testid="google-byo-guide"
+    @toggle="onToggle"
   >
     <summary
       class="flex cursor-pointer list-none items-center gap-2 px-4 py-3
@@ -23,10 +24,28 @@
       />
     </summary>
     <div class="grid min-w-0 gap-4 px-4 pb-4">
+      <ProfileKeysGuideVideoBox
+        v-if="guide?.video"
+        :provider="guide.provider"
+        :video="guide.video"
+        :label="guide.video.alt || GOOGLE_BYO_GUIDE_SUMMARY"
+        :open="isOpen"
+      />
       <div
         class="prose prose-sm min-w-0 max-w-full [overflow-wrap:anywhere]"
         data-testid="google-byo-guide-content"
       >
+        <p data-testid="google-byo-guide-page">
+          You can also open these steps as a page:
+          <NuxtLink
+            :to="GOOGLE_BYO_GUIDE_PAGE_PATH"
+            class="link"
+            target="_blank"
+            rel="noopener"
+            data-testid="google-byo-guide-page-link"
+          >
+            How to create your own Google client</NuxtLink>.
+        </p>
         <ol data-testid="google-byo-guide-steps">
           <li data-testid="google-byo-guide-project">
             <strong>Create a Google Cloud project.</strong>
@@ -55,8 +74,7 @@
               rel="noopener"
               data-testid="google-byo-guide-personal-help-link"
             >
-              Google's help page
-            </NuxtLink>.
+              Google's help page</NuxtLink>.
             If a few people you know should use the client too, create an
             External project instead and follow the External path in step 3.
             The console opens the project it used last, so check that the
@@ -367,10 +385,12 @@
 </template>
 
 <script setup lang="ts">
+import type { KeyGuidesCollectionItem } from '@nuxt/content'
 import { GOOGLE_BYO_CALLBACK_PATH } from '#shared/utils/google-byo'
 import {
   GOOGLE_BYO_GUIDE_APIS,
   GOOGLE_BYO_GUIDE_DEFAULT_ORIGIN,
+  GOOGLE_BYO_GUIDE_PAGE_PATH,
   GOOGLE_BYO_GUIDE_SIGN_IN_SCOPES,
   GOOGLE_BYO_GUIDE_SUMMARY,
   GOOGLE_CLOUD_CONSOLE_LINKS,
@@ -384,13 +404,21 @@ import { GOOGLE_CONNECTORS_PATH } from '#shared/utils/google-connectors'
 const props = withDefaults(defineProps<{
   reduced?: boolean
   siteOrigin?: string | null
+  guide?: KeyGuidesCollectionItem | null
 }>(), {
   reduced: false,
   siteOrigin: null,
+  guide: null,
 })
+
+const isOpen = shallowRef<boolean>(false)
 
 const site = computed<GoogleByoGuideSite>(() => {
   return getGoogleByoGuideSite(props.siteOrigin)
 })
 const scopeGroups = getGoogleByoGuideScopeGroups()
+
+function onToggle(event: Event) {
+  isOpen.value = (event.target as HTMLDetailsElement).open
+}
 </script>
