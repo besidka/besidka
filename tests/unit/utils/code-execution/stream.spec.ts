@@ -283,8 +283,9 @@ describe('createCodeExecutionStream', () => {
 
     expect(persistFiles).toHaveBeenCalledTimes(1)
     expect(input.refs.map(ref => ref.filename)).toEqual([
-      'dice.png',
+      'chart.png',
       'totals.csv',
+      'chart-2.png',
       'left.png',
     ])
     expect(JSON.stringify(output)).not.toContain('base64')
@@ -310,8 +311,9 @@ describe('createCodeExecutionStream', () => {
     await collect(codeExecution.apply(toStream(googleInlineFiles)))
 
     expect(edited).toEqual({
-      'dice.png': false,
+      'chart.png': false,
       'totals.csv': false,
+      'chart-2.png': false,
       'left.png': true,
     })
   })
