@@ -180,6 +180,30 @@ describe('useHistory', () => {
     expect(history.chats.value).toHaveLength(0)
   })
 
+  it('unpins a pinned chat that search returned outside the pinned list',
+    async () => {
+      const chat = createHistoryChat({
+        id: 'chat-1',
+        title: 'Chat 1',
+        pinnedAt: '2026-03-11T10:00:00.000Z',
+      })
+
+      fetchMock.mockResolvedValue({ pinnedAt: null })
+
+      const history = createHistoryComposable()
+
+      history.prime(createHistoryResponse({ chats: [chat] }))
+      await history.togglePin(chat.id)
+
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/history/pin', {
+        method: 'POST',
+        body: { chatId: chat.id, pinned: false },
+      })
+      expect(history.pinned.value).toEqual([])
+      expect(history.chats.value).toHaveLength(1)
+      expect(history.chats.value[0]?.pinnedAt).toBeNull()
+    })
+
   it('keeps unrelated cached searches unchanged when pinning chats', async () => {
     vi.useFakeTimers()
 

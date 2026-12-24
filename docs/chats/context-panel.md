@@ -81,8 +81,8 @@ slot 5.
   `POST /api/v1/chats/history/pin` with the chat `id` that the context
   response now carries next to `pinnedAt`. The toggle is optimistic: it
   patches the shared `chat-context:owned:<slug>` async-data entry first,
-  settles on the server's `pinnedAt` (the endpoint toggles, so the response is
-  the truth) and rolls back with an error toast on failure. On success
+  settles on the server's `pinnedAt` (the request says the state it wants, and
+  the response is the truth) and rolls back with an error toast on failure. On success
   `setHistoryChatPinnedBySlug()` moves the chat between History's Pinned and
   chat lists in every loaded cache entry; a chat that is not loaded yet appears
   when History next refreshes on mount. The search modal reloads its Recent
