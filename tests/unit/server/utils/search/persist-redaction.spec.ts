@@ -145,4 +145,11 @@ describe('toSearchTextUnavailableOutput', () => {
       notice: `One withheld. ${SEARCH_TEXT_UNAVAILABLE_NOTE}`,
     })
   })
+
+  it('adds no note to a search that found nothing', () => {
+    expect(toSearchTextUnavailableOutput({
+      provider: 'brave',
+      results: [],
+    })).toEqual({ provider: 'brave', results: [] })
+  })
 })

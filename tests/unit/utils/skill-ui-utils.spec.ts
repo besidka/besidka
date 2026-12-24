@@ -18,6 +18,7 @@ import {
   findLocalEditsSinceImport,
   getSkillLicenseLabel,
 } from '../../../app/utils/skill-labels'
+import { BESIDKA_CHAT_CLIENT_ID } from '#shared/utils/besidka-chat-client'
 
 describe('relative time', () => {
   const now = Date.parse('2026-11-14T12:00:00.000Z')
@@ -129,6 +130,10 @@ describe('skill labels', () => {
   it('names every license class', () => {
     expect(getSkillLicenseLabel('none')).toBe('No license stated')
     expect(getSkillLicenseLabel('authored')).toBe('Written by you')
+    expect(getSkillLicenseLabel('none', 'github')).toBe('No license stated')
+    expect(getSkillLicenseLabel('none', 'mcp')).toBe('No license file')
+    expect(getSkillLicenseLabel('unknown', 'mcp'))
+      .toBe(getSkillLicenseLabel('unknown'))
   })
 
   it('describes where a version came from', () => {
@@ -156,6 +161,13 @@ describe('skill labels', () => {
       sourceVersion: null,
       isPending: true,
     })).toBe('From a connected app, pending')
+    expect(describeSkillVersionOrigin({
+      origin: 'mcp',
+      sourceKind: 'mcp',
+      sourceVersion: null,
+      createdByClientId: BESIDKA_CHAT_CLIENT_ID,
+      isPending: true,
+    })).toBe('Written by the assistant in a chat, pending')
   })
 
   it('finds the local edits made since the last import or update', () => {

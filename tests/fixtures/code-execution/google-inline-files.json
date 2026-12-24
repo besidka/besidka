@@ -1,0 +1,73 @@
+[
+  {
+    "type": "start"
+  },
+  {
+    "type": "start-step"
+  },
+  {
+    "type": "tool-input-available",
+    "toolCallId": "gcall_01",
+    "toolName": "code_execution",
+    "providerExecuted": true,
+    "input": {
+      "language": "PYTHON",
+      "code": "plt.figure(figsize=(10, 6))\nplt.savefig('dice.png')\nplt.show()\ndf.to_csv('totals.csv')"
+    }
+  },
+  {
+    "type": "tool-output-available",
+    "toolCallId": "gcall_01",
+    "providerExecuted": true,
+    "output": {
+      "outcome": "OUTCOME_OK",
+      "output": "saved\n"
+    }
+  },
+  {
+    "type": "file",
+    "mediaType": "image/png",
+    "url": "data:image/png;base64,b3BlbiBmaWd1cmUgYXQgYW5vdGhlciByZXNvbHV0aW9u"
+  },
+  {
+    "type": "file",
+    "mediaType": "text/csv",
+    "url": "data:text/csv;base64,dG90YWwsY291bnQK"
+  },
+  {
+    "type": "file",
+    "mediaType": "image/png",
+    "url": "data:image/png;base64,c2F2ZWQgZmlndXJl"
+  },
+  {
+    "type": "tool-input-available",
+    "toolCallId": "gcall_02",
+    "toolName": "code_execution",
+    "providerExecuted": true,
+    "input": {
+      "language": "PYTHON",
+      "code": "image = Image.open('input_file_0.jpeg')\nimage.crop((0, 0, 160, 200)).save('left.png')"
+    }
+  },
+  {
+    "type": "tool-output-available",
+    "toolCallId": "gcall_02",
+    "providerExecuted": true,
+    "output": {
+      "outcome": "OUTCOME_OK",
+      "output": ""
+    }
+  },
+  {
+    "type": "file",
+    "mediaType": "image/png",
+    "url": "data:image/png;base64,bGVmdCBoYWxm"
+  },
+  {
+    "type": "finish-step"
+  },
+  {
+    "type": "finish",
+    "finishReason": "stop"
+  }
+]

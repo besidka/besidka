@@ -48,6 +48,11 @@ export interface Model {
   forProjectMemory?: boolean
   description: string
   contextLength: number
+  /**
+   * The provider's own limit for the input, when it is lower than
+   * `contextLength`, which counts the output too (OpenAI).
+   */
+  maxInputTokens?: number
   maxOutputTokens: number
   releaseDate?: string
   /**

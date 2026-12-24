@@ -169,13 +169,20 @@
                 </span>
                 <button
                   type="button"
-                  class="btn btn-xs shrink-0 max-sm:min-h-11"
+                  class="btn btn-xs shrink-0 pointer-coarse:min-h-12"
                   data-testid="connector-picker-google-retry"
                   @click="emit('retry-google')"
                 >
                   Try again
                 </button>
               </ChatInputToolsMenuInfoNote>
+              <ChatInputConnectorPickerGoogleNotice
+                v-if="googleNoticeRow?.reasonNote"
+                :note="googleNoticeRow.reasonNote"
+                :actions="googleNoticeRow.reasonActions"
+                @navigate="close"
+                @choose-model="emit('choose-model')"
+              />
               <ChatInputConnectorPickerGoogleRow
                 v-for="row in googleRows"
                 :key="row.entryId"
@@ -184,7 +191,6 @@
                 :choice-state="googleChoiceState"
                 @toggle="emit('toggle-google', $event)"
                 @navigate="close"
-                @choose-model="emit('choose-model')"
               />
               <p
                 class="sr-only"
@@ -473,6 +479,10 @@ const canTurnAllOn = computed<boolean>(() => {
 
 const canTurnAllOff = computed<boolean>(() => {
   return selectedItemCount.value > 0
+})
+
+const googleNoticeRow = computed<ComposerGoogleRow | null>(() => {
+  return props.googleRows.find(row => row.reasonNote !== null) ?? null
 })
 
 const limitHint = computed<string>(() => {

@@ -8,13 +8,11 @@
       v-tooltip="isBlocked ? RUN_CODE_BLOCKED_HINT : undefined"
       :label="CODE_EXECUTION_TOOL_LABEL"
       :icon="CODE_EXECUTION_TOOL_ICON"
-      :hint="isBlocked
-        ? 'Blocked in Chat tool permissions'
-        : 'For the next message only'"
+      :hint="hint"
       hint-test-id="tools-code-execution-hint"
       :aria-label="CODE_EXECUTION_TOOL_LABEL"
       test-id="tools-code-execution-toggle"
-      :model-value="!isBlocked && (isEnabled || isConfirming)"
+      :model-value="!isBlocked && isEnabled"
       :disabled="isBlocked"
       :extra-described-by="isNoteVisible ? noteId : undefined"
       @update:model-value="onToggle"
@@ -55,7 +53,8 @@
     <ChatInputToolsMenuReveal :is-open="isNoteVisible">
       <ChatInputToolsMenuInfoNote
         :id="noteId"
-        class="mx-2 mt-1 mb-2 ml-8.5"
+        class="mx-2 mt-1 ml-8.5"
+        :class="isConfirming ? 'mb-0.5' : 'mb-2'"
         data-testid="code-execution-note"
       >
         {{ noteText }}
@@ -65,13 +64,13 @@
       <div
         role="group"
         aria-label="Confirm Run code"
-        class="flex flex-wrap items-center gap-2 px-2 pb-2 ml-8.5"
+        class="flex flex-wrap items-center gap-3 px-2 pt-1.5 pb-2 ml-8.5"
         data-testid="code-execution-confirm"
       >
         <button
           ref="confirmButton"
           type="button"
-          class="btn btn-sm btn-accent"
+          class="btn btn-sm hitslop btn-accent"
           data-testid="code-execution-confirm-accept"
           @click="onConfirm"
         >
@@ -79,7 +78,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-sm btn-ghost btn-ghost-legacy"
+          class="btn btn-sm hitslop btn-ghost btn-ghost-legacy"
           data-testid="code-execution-confirm-cancel"
           @click="onCancel"
         >
@@ -117,6 +116,21 @@ const isConfirming = shallowRef<boolean>(false)
 
 const isNoteVisible = computed<boolean>(() => {
   return isNoteOpen.value || isConfirming.value
+})
+
+/**
+ * The switch stays off until the confirmation: a send reads `isEnabled`, so
+ * a switch that looked on while it waited sent the message without Run code
+ * (BES-579).
+ */
+const hint = computed<string>(() => {
+  if (props.isBlocked) {
+    return 'Blocked in Chat tool permissions'
+  }
+
+  return isConfirming.value
+    ? 'Off until you confirm below'
+    : 'For the next message only'
 })
 
 const noteText = computed<string>(() => {

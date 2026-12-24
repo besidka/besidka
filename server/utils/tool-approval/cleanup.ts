@@ -144,9 +144,9 @@ export async function cleanupToolApprovalsForDeletedChats(
  * index lost to its bound or a write race, and a chat that was already
  * deleted keep their keys until the 24 hour TTL; the records name ids,
  * tool inputs the user approved and, for a reply paused for approval, the
- * Google tool result bodies D1 keeps only as references
- * (`server/utils/tool-approval/google.ts`), and no row points back to the
- * account.
+ * Google, Brave and Exa result bodies D1 keeps only as references
+ * (`server/utils/tool-approval/google.ts` and `transient-results.ts`), and
+ * no row points back to the account.
  */
 export async function purgeUserToolApprovals(
   db: DbClient,

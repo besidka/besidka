@@ -1,21 +1,6 @@
 import type { ModelSelection } from '#shared/types/model-selection.d'
-import type { Model } from '#shared/types/providers.d'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import { getStarterModelId } from '~/utils/starter-model'
-
-function getReplacementModelId(model: Model | null): string | null {
-  if (!model?.replacedBy) {
-    return null
-  }
-
-  const { model: replacement } = getModel(model.replacedBy)
-
-  if (!replacement || isModelLegacy(replacement)) {
-    return null
-  }
-
-  return replacement.id
-}
 
 /**
  * The model that takes over a saved model that can no longer be used: the one
@@ -30,15 +15,24 @@ function getFallbackModelId(modelId: string): string | null {
   return getReplacementModelId(model) ?? getStarterModelId(provider?.id)
 }
 
+/**
+ * The model the next send uses: the open chat's own model when it has one
+ * (`useOpenChatModel()`), the user's global preference otherwise. A pick
+ * writes both.
+ */
 export function useUserModel() {
   const { defaultModel } = useRuntimeConfig().public
   const prefStorage = usePreferenceStorage()
+  const {
+    selection: openChatSelection,
+    pick: pickForOpenChat,
+  } = useOpenChatModelState()
 
   const selection = customRef<ModelSelection>((track, trigger) => ({
     get() {
       track()
 
-      const parsed = parseModelSelection(
+      const parsed = openChatSelection.value ?? parseModelSelection(
         prefStorage.getItem('model'),
         defaultModel as string,
       )
@@ -59,6 +53,7 @@ export function useUserModel() {
     },
     set(value) {
       prefStorage.setItem('model', serializeModelSelection(value))
+      pickForOpenChat(value)
       trigger()
     },
   }))

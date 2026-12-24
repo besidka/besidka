@@ -153,6 +153,32 @@ describe('Settings VoiceInput', () => {
       .exists()).toBe(false)
   })
 
+  it('shows when the chosen model retires', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-02-01') })
+    keyProviders.value = ['openai', 'qwen']
+    voiceSettings.value.model = 'qwen3-asr-flash'
+
+    const wrapper = await mountSuspended(VoiceInput)
+
+    expect(wrapper.get('option[value="qwen3-asr-flash"]').text())
+      .toBe('Qwen3 ASR Flash (retires March 1, 2027)')
+    expect(wrapper.get('[data-testid="voice-input-settings-model-retires"]')
+      .text()).toContain('Scheduled to retire on March 1, 2027.')
+
+    vi.useRealTimers()
+  })
+
+  it('shows no retirement note for a model without a day', async () => {
+    voiceSettings.value.model = 'gpt-transcribe'
+
+    const wrapper = await mountSuspended(VoiceInput)
+
+    expect(wrapper.find('[data-testid="voice-input-settings-model-retires"]')
+      .exists()).toBe(false)
+    expect(wrapper.get('option[value="gpt-transcribe"]').text())
+      .toBe('GPT Transcribe')
+  })
+
   it('hides hold Space on touch devices', async () => {
     mocks.isDesktop = false
 

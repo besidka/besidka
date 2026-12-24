@@ -1,0 +1,66 @@
+import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
+import { MockLanguageModelV4 } from 'ai/test'
+import { describe, expect, it } from 'vitest'
+import { generateResearchClarifications } from '~~/server/utils/research/clarify'
+
+const CLARIFICATIONS = {
+  questions: [
+    { id: 'q1', question: 'Which region?', kind: 'text' },
+    { id: 'q2', question: 'How deep?', kind: 'choice', options: ['A', 'B'] },
+  ],
+}
+
+function createModel(text: string) {
+  const calls: LanguageModelV4CallOptions[] = []
+  const model = new MockLanguageModelV4({
+    doGenerate: async (options) => {
+      calls.push(options)
+
+      return {
+        content: [{ type: 'text', text }],
+        finishReason: { unified: 'stop', raw: 'stop' },
+        usage: {
+          inputTokens: {
+            total: 1,
+            noCache: 1,
+            cacheRead: undefined,
+            cacheWrite: undefined,
+          },
+          outputTokens: { total: 1, text: 1, reasoning: undefined },
+        },
+        warnings: [],
+      }
+    },
+  })
+
+  return { model, calls }
+}
+
+describe('generateResearchClarifications', () => {
+  it('asks for JSON in the clarification schema and returns it', async () => {
+    const { model, calls } = createModel(JSON.stringify(CLARIFICATIONS))
+
+    expect(await generateResearchClarifications({
+      instance: model,
+      topic: 'Solar power',
+    })).toEqual(CLARIFICATIONS)
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.responseFormat).toMatchObject({
+      type: 'json',
+      name: 'ResearchClarifications',
+      schema: { required: ['questions'] },
+    })
+    expect(calls[0]!.providerOptions)
+      .toEqual({ openai: { strictJsonSchema: false } })
+    expect(JSON.stringify(calls[0]!.prompt)).toContain('Solar power')
+  })
+
+  it('throws when the answer does not match the schema', async () => {
+    const { model } = createModel('{"questions":[]}')
+
+    await expect(generateResearchClarifications({
+      instance: model,
+      topic: 'Solar power',
+    })).rejects.toThrow()
+  })
+})

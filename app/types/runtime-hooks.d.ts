@@ -24,7 +24,10 @@ declare module '#app' {
     'chat:scroll-to-user-message': () => void
     'chat:scroll-to-bottom': () => void
     'chat:init-captured-padding': () => void
-    'chat-input:height': (height: number) => void
+    'chat-input:height': (
+      height: number,
+      options?: { isDraftTyped?: boolean },
+    ) => void
     'chat-input:prefill': (text: string) => void
     'chat-input:attach-artifact': (artifact: AttachedArtifact) => void
     'chat-input:open-model-picker': (options?: { voice?: boolean }) => void

@@ -886,7 +886,9 @@ keep only the title, link and published date of each result, the provider,
 the reported cost and the screening notice. No quoted text is kept, not even
 a capped one, because nothing reads it. The message's own `created_at` is the
 retrieval date. The rule is an allowlist, so a new field on a result is not
-stored until someone adds it there. DeepSeek's and the providers' own search
+stored until someone adds it there. A title is cut to 160 characters when the
+result arrives (`server/utils/search/result-title.ts`, BES-670), because the
+title of an X post is the whole post. DeepSeek's and the providers' own search
 are not covered: they run under other terms.
 
 A reply can go on after it was saved: after an approval card, or in the next
@@ -895,7 +897,7 @@ round of a long task. For that time the full outputs live in KV
 `tool-approval:result:<id>` records of `docs/google.md`, 24 hours at most).
 They are deleted when the reply finishes, when a new user message arrives and
 with the chat. When a record is missing, the model gets the links and a note
-to search again.
+to search again; a search that found nothing gets no note.
 
 Messages saved before BES-317 hold the text until the one-off pruning of
 `messages.parts` runs. D1 Time Travel keeps the old rows for up to 30 days

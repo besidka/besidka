@@ -99,6 +99,7 @@ export type CommitSkillImportResult
     name: string
     version: number
     pendingVersion: number
+    replacedPendingVersion: number | null
     sha256: string
     licenseClass: SkillStageManifest['license']['class']
     filesCount: number
@@ -886,6 +887,7 @@ async function replaceAsUpdate(input: {
     name: skill.name,
     version,
     pendingVersion: version,
+    replacedPendingVersion: skill.pendingVersion,
     sha256: manifest.contentSha256,
     licenseClass: manifest.license.class,
     filesCount: manifest.files.length,

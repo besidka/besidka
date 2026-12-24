@@ -1,6 +1,7 @@
 import type { BatchItem } from 'drizzle-orm/batch'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
+import { BESIDKA_CHAT_CLIENT_ID } from '#shared/utils/besidka-chat-client'
 import { analyzeSkillFiles } from '#shared/utils/skills/analyze'
 import type { SkillAnalysisInputFile } from '#shared/utils/skills/analyze'
 import type { SkillChange } from '#shared/utils/skills/edit'
@@ -80,6 +81,7 @@ const ASCII_CONTROL_MAX_CODE = 31
 const DELETE_CODE = 127
 const C1_CONTROL_MAX_CODE = 159
 const UPDATE_NOTE = 'Updated through a connected app'
+const CHAT_UPDATE_NOTE = 'Updated in a chat'
 
 export interface McpSkillFileInput {
   path: string
@@ -614,7 +616,9 @@ async function persistMcpPendingVersion(input: {
       findings: input.findingCounts,
       note: input.isFromGoogleChat
         ? SKILL_GOOGLE_CHAT_UPDATE_NOTE
-        : UPDATE_NOTE,
+        : input.clientId === BESIDKA_CHAT_CLIENT_ID
+          ? CHAT_UPDATE_NOTE
+          : UPDATE_NOTE,
     },
     files: input.files.map((file) => {
       return {

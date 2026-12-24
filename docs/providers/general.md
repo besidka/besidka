@@ -164,10 +164,10 @@ plain string prompt to `/images/generations`, unchanged.
 - **Request options.** `quality`, `outputFormat` and `outputCompression`
   are in the base options schema shared by the generation and edit
   endpoints, so `getProviderGenerationOptions('openai', …)` is unchanged.
-  `inputFidelity` is deliberately not sent: OpenAI's edit reference says to
-  omit it for the newer GPT Image models, and an unsupported parameter fails only with a
-  real key. No mask is sent, so the model edits the whole image as the
-  prompt describes.
+  `inputFidelity` is deliberately not sent: OpenAI's edit guide says to omit
+  it for `gpt-image-2`, and an unsupported parameter fails only with a real
+  key. The edit works without it on GPT Image 2.6 Flare. No mask is sent, so
+  the model edits the whole image as the prompt describes.
 - **Controller prompt.** When source images are present, the tool
   description asks the controller to write the edit instruction (what to
   change and what to keep) rather than describing the whole scene again,
@@ -332,11 +332,27 @@ unknown).` It is built by `buildCurrentDateInstruction()`
 The tool-less search-answer continuation runs with different tool
 definitions than the main call and the next turn, so a cache write made
 there is never read. It passes its provider options through
-`omitPromptCacheControl()` (`server/utils/ai/search-answer-continuation.ts`),
+`omitPromptCacheControl()` (`server/utils/ai/prompt-cache-control.ts`),
 which drops `anthropic.cacheControl`, `gateway.caching` and
 `openrouter.cacheControl` and keeps every other key. `openai.promptCacheKey`
 stays: it is a routing key with no write cost of its own. The input object is
 never mutated.
+
+Google writes to its cache on its own, so there is no switch to drop. For a
+Google model whose catalog price has a `cacheWrite`, today or from a later day
+(Gemini 4 and Gemini Helium), the function sends the opt-out
+`google.cacheControl: { mode: 'OFF' }` instead. It stops only the writes: a
+prefix that is already cached is still read at the lower price. The opt-out
+needs `@ai-sdk/google` 4.0.145 or newer and takes effect on Google's side on
+2027-01-12. It is sent only on the direct route, not through a gateway.
+
+The summary of skipped files after a code run uses the same function. So do
+the memory calls (`instantiateMemoryModel()`): each one is a single request
+with its own chat text, so nothing reads the cached prompt later. This also
+keeps the memory backfill estimate and its spend limit, which price all input
+at the plain input price, right for these models. Chats keep cache writes,
+because the next turn reads them, and so do artifact calls, which often repeat
+one long prompt.
 
 ### Known cost limits
 
@@ -364,8 +380,11 @@ undefined. `buildMessageUsage()` therefore estimates them. Every request of
 4,096 input tokens or more counts its input minus its cache reads as written.
 The steps of a tool loop are checked one by one, because the 4,096 floor
 applies to each request. The estimate is stored in `cacheWriteTokens` with
-`costEstimated: true`, so the cost shows a "~". When the SDK starts to report
-a real count, that count wins and the estimate stops by itself.
+`costEstimated: true`, so the cost shows a "~". It is an upper bound: Google
+bills the last part of a prompt at the plain input price. When the SDK starts
+to report a real count, that count wins and the estimate stops by itself. A
+request sent with cache writes off counts as 0 written tokens
+(`withOmittedCacheWrites()`).
 
 Chat titles never reach the floor, because their source text is cut at 2,000
 characters.

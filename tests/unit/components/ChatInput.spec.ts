@@ -1545,6 +1545,25 @@ describe('ChatInput.client', () => {
       expect(mocks.ensureSendConsent).toHaveBeenCalledTimes(1)
     })
 
+    it('keeps a message typed while the one before it is still being sent',
+      async () => {
+        const wrapper = await mountChatInput({ isSending: true })
+        const textarea = wrapper.get('textarea')
+
+        await textarea.setValue('second message')
+        await textarea.trigger('keydown.enter')
+        await flushPromises()
+
+        expect(wrapper.emitted('submit')).toBeUndefined()
+        expect((textarea.element as HTMLTextAreaElement).value)
+          .toBe('second message')
+        expect(mocks.useWarningMessage).toHaveBeenCalledWith(
+          'Your last message is still being sent. Please wait a moment.',
+        )
+        expect(wrapper.get('[data-testid="send-message"]')
+          .attributes('disabled')).toBeDefined()
+      })
+
     it('leaves the regenerate title alone when a key is present', async () => {
       const wrapper = await mountSuspended(ChatInput, {
         props: {
@@ -4269,6 +4288,80 @@ describe('ChatInput.client', () => {
       removeHook()
 
       expect(reportedHeights).toContain(180)
+    })
+
+    it('reports a height change with a draft typed without scrolling', async () => {
+      const resizeCallbacks: Array<() => void> = []
+      let composerHeight = 120
+
+      vi.stubGlobal('ResizeObserver', class {
+        callback: ResizeObserverCallback
+
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback
+        }
+
+        observe(target: Element) {
+          if (!(target as HTMLElement).classList.contains('fixed')) {
+            return
+          }
+
+          resizeCallbacks.push(() => {
+            this.callback(
+              [{
+                target,
+                contentRect: { width: 300, height: composerHeight },
+              }] as unknown as ResizeObserverEntry[],
+              this as unknown as ResizeObserver,
+            )
+          })
+        }
+
+        unobserve() {}
+
+        disconnect() {}
+      })
+
+      const reports: Array<{ height: number, isDraftTyped: boolean }> = []
+      const scrollToBottom = vi.fn()
+      const nuxtApp = useNuxtApp()
+      const removeHeightHook = nuxtApp.hook(
+        'chat-input:height',
+        (height, options) => {
+          reports.push({ height, isDraftTyped: !!options?.isDraftTyped })
+        },
+      )
+      const removeScrollHook = nuxtApp.hook(
+        'chat:scroll-to-bottom',
+        scrollToBottom,
+      )
+
+      async function resizeComposer(height: number) {
+        composerHeight = height
+        resizeCallbacks.forEach((notify) => {
+          notify()
+        })
+        await flushPromises()
+      }
+
+      try {
+        const wrapper = await mountVisibleComposer()
+
+        await resizeComposer(120)
+        await wrapper.get('textarea').setValue('A draft')
+        await flushPromises()
+        reports.length = 0
+        scrollToBottom.mockClear()
+
+        await resizeComposer(180)
+
+        expect(reports).toEqual([{ height: 180, isDraftTyped: true }])
+        expect(scrollToBottom).not.toHaveBeenCalled()
+      } finally {
+        removeHeightHook()
+        removeScrollHook()
+        vi.unstubAllGlobals()
+      }
     })
 
     it('still announces the keyboard and scrolls to the bottom on focus '

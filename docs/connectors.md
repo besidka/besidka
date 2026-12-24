@@ -558,8 +558,8 @@ of an id and store nothing until the connect succeeds. All requests go through
    focus moves into the dialog and back, the warning is not carried by color
    alone, the host is plain text, targets are at least 24 px, and the
    connection status after the callback is announced (`aria-live`). Consents
-   are listed and withdrawable per connector on the Connectors page and in
-   Profile → Security → Privacy & consent, next to the existing consents.
+   are listed and withdrawable per connector on the Connectors page;
+   Profile → Security → Privacy & consent links there (BES-446).
 3. **Authenticate.**
    - OAuth (`POST /api/v1/connectors/[id]/oauth/start`, or
      `POST /api/v1/connectors/oauth/start` for a draft; both need
@@ -812,12 +812,12 @@ Choices that differ from or add to sections 5.1 to 5.4 and 14:
   server's single-use code is the backstop against a cross-location replay.
 - **Logs.** evlog logs the callback path without its query
   (`server/plugins/evlog-request-observability.ts`), and its wide events carry
-  connector id, host, step and fixed codes only. That claim covers evlog
-  only: Cloudflare Workers observability records the full request URL of the
-  callback, code and state included. The exposure is bounded (the code is
-  single use, short-lived and bound to the PKCE verifier, which never leaves
-  the Worker; the state is single use), but treat Workers logs as holding
-  them.
+  connector id, host, step and fixed codes only. Cloudflare Workers Logs
+  record the request URL on their own; `observability.redact_query_string` in
+  `wrangler.jsonc` removes its query (BES-675). Until then they held the code
+  and the state. That exposure was bounded: the code is single use,
+  short-lived and bound to the PKCE verifier, which never leaves the Worker,
+  and the state is single use.
 - **Revocation** also runs before a bulk delete and before an account purge,
   never throwing. The credentials are read first; then at most four
   connectors are revoked at a time (each sends its refresh-token and
@@ -4703,7 +4703,7 @@ not in "Turn all on" and "Turn all off", not in the "N connectors" tile. A
 connected service has a switch ("Use Gmail in this chat", on by default);
 one that is not connected, needs a reconnect, needs the user's own client or
 is off in Labs has a link to where that is fixed; and when the chat's model or
-tools mean no Google tool is offered ("Not available with this model"), the
-switch is disabled and an info button gives the reason. Rows appear only
+tools mean no Google tool is offered ("Off for now"), the switches are off
+and disabled and one notice over them gives the reason. Rows appear only
 with tool approvals and `google.drive` active, and the picker's own rules
 (`connectors` flag, tool calling) still apply.

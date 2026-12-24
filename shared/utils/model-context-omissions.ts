@@ -28,7 +28,11 @@ export function getOmittedContextFiles(
 ): OmittedContextFilesData | null {
   const part = message.parts?.find(isOmittedContextFilesPart)
 
-  if (!part || part.data.files.length === 0) {
+  if (!part) {
+    return null
+  }
+
+  if (part.data.files.length === 0 && !part.data.omittedMessages) {
     return null
   }
 
@@ -49,6 +53,39 @@ export function getModelContextOmissionLabel(
     case 'gateway-no-carry':
       return 'Gateway models only see files from the latest message'
   }
+}
+
+export function getOmittedContextSummary(
+  data: OmittedContextFilesData,
+): string {
+  const count = data.files.length
+
+  if (!data.omittedMessages) {
+    return getOmittedContextFilesSummary(count)
+  }
+
+  if (count === 0) {
+    return 'The start of this chat wasn\'t sent to the model'
+  }
+
+  return count === 1
+    ? 'The start of this chat and 1 earlier file weren\'t sent to the model'
+    : `The start of this chat and ${count} earlier files weren't sent to the `
+      + 'model'
+}
+
+export function getOmittedMessagesLabel(
+  count: number,
+  modelName?: string,
+): string {
+  const messages = count === 1
+    ? 'oldest message was'
+    : `${count} oldest `
+      + 'messages were'
+
+  return `This chat is longer than ${modelName || 'the selected model'} can `
+    + `read at once, so the ${messages} left out. Repeat anything important, `
+    + 'or start a new chat.'
 }
 
 export function getOmittedContextFilesSummary(count: number): string {

@@ -18,6 +18,7 @@ import {
   buildReviewUrl,
   buildUpdateReviewUrl,
   describePendingUpdate,
+  describeReplacedUpdate,
   describeSkillState,
   loadSkillByReferenceOrNotFound,
   loadSkillOrNotFound,
@@ -44,6 +45,7 @@ interface StagedUpdate {
   name: string
   enabled: boolean
   pendingVersion: number
+  replacedPendingVersion: number | null
   sha256: string
 }
 
@@ -52,6 +54,8 @@ interface SkillQuestionData {
   skillId: string
   currentVersion: number
   pendingVersion: number
+  /** Missing in a question asked before 2026-12-24. */
+  replacedPendingVersion?: number | null
   sha256: string
 }
 
@@ -91,6 +95,7 @@ function readStagedUpdate(
     name: result.name,
     enabled: result.enabled,
     pendingVersion: result.pendingVersion,
+    replacedPendingVersion: result.replacedPendingVersion,
     sha256: result.sha256,
   }
 }
@@ -182,6 +187,13 @@ function buildQuestionMessage(
     } to check.`)
   }
 
+  if (staged.replacedPendingVersion !== null) {
+    sentences.push(`This change replaced version ${
+      staged.replacedPendingVersion
+    }, an update that was still waiting for you, and does not contain its `
+    + 'changes.')
+  }
+
   sentences.push(
     staged.enabled
       ? 'The skill is on, so your chats use the new version at once.'
@@ -216,6 +228,7 @@ async function askAboutUpdate(
       skillId: staged.id,
       currentVersion: comparison.from.version,
       pendingVersion: staged.pendingVersion,
+      replacedPendingVersion: staged.replacedPendingVersion,
       sha256: staged.sha256,
     }
 
@@ -303,6 +316,7 @@ async function finishAnsweredUpdate(
   const isAccepted = isAlreadyCurrent
     || (outcome !== null && 'version' in outcome)
   const skill = await loadSkillOrNotFound(context, before.id)
+  const replacedNote = describeReplacedUpdate(data?.replacedPendingVersion)
   const base = {
     id: skill.id,
     name: skill.name,
@@ -321,7 +335,9 @@ async function finishAnsweredUpdate(
       reviewUrl,
       message: `The user accepted the update, so version ${
         skill.currentVersion
-      } is now the current one. ${describeSkillState(skill, reviewUrl)}`,
+      } is now the current one. ${
+        describeSkillState(skill, reviewUrl)
+      }${replacedNote}`,
     }
   }
 
@@ -343,7 +359,7 @@ async function finishAnsweredUpdate(
     ...base,
     reviewUrl,
     message: hasPending
-      ? `${reason} ${describePendingUpdate(skill, reviewUrl)}`
+      ? `${reason} ${describePendingUpdate(skill, reviewUrl)}${replacedNote}`
       : `${reason} No update of this skill waits now.`,
   }
 }
