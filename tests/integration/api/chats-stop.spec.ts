@@ -130,6 +130,16 @@ describe('POST /api/v1/chats/:slug/stop', () => {
       }))
     })
 
+  it('marks the run the client names before that run holds a lease (BES-419)',
+    async () => {
+      const chat = await seedChat(testDb.db, userId)
+      const runId = '6f0c6b38-4f7e-4d8e-9a3c-1f2b3c4d5e6f'
+
+      expect(await call(chat.slug, { messageId: 'user-msg-1', runId }))
+        .toEqual({ stopped: false, runId })
+      expect(kv.values.get(generationStopKvKey(runId))).toBe('1')
+    })
+
   it('answers stopped false when nothing generates', async () => {
     const chat = await seedChat(testDb.db, userId)
 
@@ -154,6 +164,8 @@ describe('POST /api/v1/chats/:slug/stop', () => {
     const chat = await seedChat(testDb.db, userId)
 
     await expect(call(chat.slug, { messageId: 'bad id!' }))
+      .rejects.toMatchObject({ status: 400 })
+    await expect(call(chat.slug, { messageId: 'a', runId: 'run-1' }))
       .rejects.toMatchObject({ status: 400 })
     await expect(call(chat.slug, { messageId: 'a', extra: true }))
       .rejects.toMatchObject({ status: 400 })

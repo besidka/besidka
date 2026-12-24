@@ -273,6 +273,7 @@ describe('useChat tool approval controller', () => {
             { approvalId: 'approval-2', approved: true, remember: 'once' },
           ],
         },
+        runId: expect.any(String),
         timeZone: CLIENT_TIME_ZONE,
       })
       expect(controller.sendingApprovalIds.value)
@@ -495,6 +496,7 @@ describe('useChat long tool tasks', () => {
       expect(sdk.options!.transport.prepareSendMessagesRequest({ messages })
         .body).toEqual({
         continue: { messageId: 'assistant-1', round: 2 },
+        runId: expect.any(String),
         timeZone: CLIENT_TIME_ZONE,
       })
       expect(controller.activeRound.value).toBe(2)
@@ -518,6 +520,7 @@ describe('useChat long tool tasks', () => {
         messages: sdk.messages!.value,
       }).body).toEqual({
         continue: { messageId: 'assistant-1', round: 2 },
+        runId: expect.any(String),
         timeZone: CLIENT_TIME_ZONE,
       })
     })
@@ -609,6 +612,46 @@ describe('useChat stop and retry', () => {
       const chat = await mountStopChat(streamingChat())
 
       sdk.status!.value = 'streaming'
+      chat.stop()
+
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/slug-1/stop', {
+        method: 'POST',
+        body: { messageId: 'user-1' },
+        keepalive: true,
+      })
+    })
+
+  it('names the run in the stop, with a new id for each request (BES-419)',
+    async () => {
+      const chat = await mountStopChat(streamingChat())
+      const prepare = () => {
+        return sdk.options!.transport.prepareSendMessagesRequest({
+          messages: [streamingChat()[0]!],
+        }).body
+      }
+      const firstBody = prepare()
+      const secondBody = prepare()
+
+      expect(secondBody.runId).not.toBe(firstBody.runId)
+
+      sdk.status!.value = 'submitted'
+      chat.stop()
+
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/slug-1/stop', {
+        method: 'POST',
+        body: { messageId: 'user-1', runId: secondBody.runId },
+        keepalive: true,
+      })
+    })
+
+  it('names no run in the stop while it only waits for another run',
+    async () => {
+      const chat = await mountStopChat(streamingChat())
+
+      sdk.options!.transport.prepareSendMessagesRequest({
+        messages: [streamingChat()[0]!],
+      })
+      sdk.options!.onData({ type: 'data-generation-pending', data: {} })
       chat.stop()
 
       expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/slug-1/stop', {

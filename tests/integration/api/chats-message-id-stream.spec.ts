@@ -1519,7 +1519,7 @@ describe('chat stream message ids', () => {
 
       await response.ready
 
-      return { response, insertValues }
+      return { response, insertValues, put }
     }
 
     function isPendingResponse(response: any): boolean {
@@ -1527,6 +1527,21 @@ describe('chat stream message ids', () => {
         return chunk?.type === 'data-generation-pending'
       })
     }
+
+    it('holds the lease under the run id the client sent (BES-419)',
+      async () => {
+        const runId = '0b9c2f0e-5d0a-4c55-8f43-6f8d1f9d6a11'
+        const { put } = await sendWithLease(
+          serializeGenerationLease({ runId: 'run-old', renewedAt: Date.now() }),
+          { [generationStopKvKey('run-old')]: '1' },
+          { body: { runId } },
+        )
+        const heldRunIds = put.mock.calls
+          .filter(([key]: any[]) => key === 'chat-generating:chat-1:message-1')
+          .map(([, value]: any[]) => JSON.parse(value).runId)
+
+        expect(heldRunIds.at(-1)).toBe(runId)
+      })
 
     it('takes over the lease of a run the user stopped', async () => {
       const { response } = await sendWithLease(

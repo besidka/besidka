@@ -185,6 +185,13 @@ export const toolApprovalResponseSchema = z.object({
 }).strict()
 
 /**
+ * The id the client gives to the run its request starts, new for every
+ * request. Stop sends it back, so the server can mark that run stopped even
+ * when its lease is not written or not readable yet (BES-419).
+ */
+export const generationRunIdSchema = z.uuid().optional()
+
+/**
  * The body of a request that answers the approvals of one paused assistant
  * message. Model, gateway, reasoning and tools are never read from it: the
  * continuation takes them from the stored snapshot of the paused send.
@@ -203,6 +210,7 @@ export const toolApprovalContinuationBodySchema = z.object({
         message: 'Each approval can be answered once.',
       }),
   }).strict(),
+  runId: generationRunIdSchema,
   timeZone: requestTimeZoneSchema,
 })
 
@@ -217,6 +225,7 @@ export const toolRoundContinuationBodySchema = z.object({
     messageId: z.string().regex(TOOL_APPROVAL_SUBJECT_ID_PATTERN),
     round: z.number().int().min(2).max(TOOL_ROUNDS_PER_MESSAGE),
   }).strict(),
+  runId: generationRunIdSchema,
   timeZone: requestTimeZoneSchema,
 })
 

@@ -318,7 +318,8 @@ in between.
 ### The design
 
 1. **Runs and leases.** Each send or continuation is a run with a random
-   id. The lease `chat-generating:<chatId>:<messageId>` holds
+   id, made by the client and sent as `runId` (the server makes one when it
+   is missing). The lease `chat-generating:<chatId>:<messageId>` holds
    `{ runId, renewedAt }` (TTL 120 s). The run checks every 10 s and renews
    when 30 s have passed, so an honest holder renews at least every 40 s.
 2. **Stop reaches the server.** The client's Stop calls
@@ -443,14 +444,14 @@ reasoned from the documentation only.
   two minutes; the pending approval records were deleted when the answers
   were claimed, so the calls cannot be released for a fresh run. Claims
   whose call finished replay as before.
-- A stop in the first 10 s of a run can be missed when the stop route's own
-  lease read comes from a stale cache (no marker is written; the lease is
-  still deleted). The run has not seen its lease yet, so the missing lease
-  does not count as a stop, and it writes the lease back at its first
-  renewal; the retry then waits for it like a live run, and the user can
-  press Stop again. Treating a missing lease as a stop before the run saw
-  its own lease would stop healthy runs whose first read is a cached miss,
-  so this is left as is.
+- A Stop ends a run within one check (10 s), also when it is pressed before
+  the run wrote its lease (BES-419). The client gives every request a new
+  random `runId`, the server uses it for the run, and the stop route marks
+  that run stopped together with the run the lease names. While a request
+  only waits for another run, Stop leaves the id out: the lease names the
+  run to stop. A page from an older build sends no `runId`; then a stop in
+  the first 10 s can still be missed when the route reads the lease from a
+  stale cache, as before.
 - Public shares drop the `data-reply-stopped` marker; branch copies keep
   it, so a retry in the branch replaces the copied partial; the MCP
   `get_chat` transcript reads text parts only.

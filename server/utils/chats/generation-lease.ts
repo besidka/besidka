@@ -229,24 +229,37 @@ export async function confirmLeaseHolder(input: {
  * a retry of the same message starts at once. The delete runs even when the
  * read found nothing, because that read can come from a stale KV cache; a
  * run whose lease disappears treats that as a stop too. An older lease
- * without a run id is only deleted. Returns the run it stopped, which the
- * client sends back with its retry.
+ * without a run id is only deleted.
+ *
+ * `clientRunId` is the id the client gave to the run it stops. That run is
+ * marked too, so a Stop pressed before its lease was written, or read here
+ * from a cache that has not seen it, still ends it at its first check. The
+ * id is a random UUID that only its own client knows, so it cannot name the
+ * run of another user. Returns the run it stopped, which the client sends
+ * back with its retry.
  */
 export async function stopGenerationLease(
   kv: LeaseKv,
   key: string,
+  clientRunId?: string,
 ): Promise<{ hadLease: boolean, runId: string | null }> {
   const lease = parseGenerationLease(await kv.get(key, LEASE_READ_OPTIONS))
+  const runIds = new Set(
+    [clientRunId, lease?.runId].filter(runId => runId !== undefined),
+  )
 
-  if (lease) {
-    await kv.put(generationStopKvKey(lease.runId), '1', {
+  for (const runId of runIds) {
+    await kv.put(generationStopKvKey(runId), '1', {
       expirationTtl: GENERATION_STOP_TTL_SECONDS,
     })
   }
 
   await kv.delete(key)
 
-  return { hadLease: lease !== undefined, runId: lease?.runId ?? null }
+  return {
+    hadLease: lease !== undefined,
+    runId: clientRunId ?? lease?.runId ?? null,
+  }
 }
 
 export interface DisconnectedRunEnd {

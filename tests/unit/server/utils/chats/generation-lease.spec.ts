@@ -136,6 +136,55 @@ describe('generation lease', () => {
       .toEqual({ hadLease: false, runId: null })
   })
 
+  it('marks the run the client names when no lease is written yet (BES-419)',
+    async () => {
+      const kv = createKv()
+
+      expect(await stopGenerationLease(kv, KEY, 'run-new'))
+        .toEqual({ hadLease: false, runId: 'run-new' })
+      expect(kv.values.get(generationStopKvKey('run-new'))).toBe('1')
+    })
+
+  it('marks both runs when the read still shows an older lease', async () => {
+    const kv = createKv()
+
+    await putGenerationLease(kv, KEY, 'run-old', { set: vi.fn() })
+
+    expect(await stopGenerationLease(kv, KEY, 'run-new'))
+      .toEqual({ hadLease: true, runId: 'run-new' })
+    expect(kv.values.get(generationStopKvKey('run-old'))).toBe('1')
+    expect(kv.values.get(generationStopKvKey('run-new'))).toBe('1')
+    expect(kv.values.has(KEY)).toBe(false)
+  })
+
+  it('ends a run at its first check when Stop came before its lease',
+    async () => {
+      vi.useFakeTimers()
+
+      try {
+        const kv = createKv()
+        const onStopped = vi.fn()
+
+        await stopGenerationLease(kv, KEY, 'run-new')
+        await putGenerationLease(kv, KEY, 'run-new', { set: vi.fn() })
+
+        const run = startGenerationRun({
+          kv,
+          key: KEY,
+          runId: 'run-new',
+          logger: { set: vi.fn() },
+          onStopped,
+        })
+
+        await vi.advanceTimersByTimeAsync(GENERATION_STOP_CHECK_INTERVAL_MS)
+
+        expect(onStopped).toHaveBeenCalledExactlyOnceWith('stopped')
+        await run.release()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
   it('deletes the key even when the read saw no lease', async () => {
     const kv = createKv()
 

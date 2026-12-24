@@ -148,6 +148,7 @@ import {
 import {
   chatToolSchema,
   chatToolsSchema,
+  generationRunIdSchema,
   incomingUserMessageSchema,
   requestTimeZoneSchema,
   toolApprovalContinuationBodySchema,
@@ -678,6 +679,7 @@ const chatSendBodySchema = z.object({
     .max(GOOGLE_SERVICES.length)
     .refine(services => new Set(services).size === services.length)
     .optional(),
+  runId: generationRunIdSchema,
   stoppedRunId: z.uuid().optional(),
   timeZone: requestTimeZoneSchema,
   messages: z.array(incomingUserMessageSchema).length(1),
@@ -3588,7 +3590,7 @@ export default defineEventHandler(async (event) => {
   ])
 
   let claimHeartbeats: ClaimHeartbeats | null = null
-  const generationRunId = createGenerationRunId()
+  const generationRunId = body.data.runId ?? createGenerationRunId()
   const generationAbort = new AbortController()
 
   const continuationClaimIds = !resume
@@ -3784,7 +3786,8 @@ export default defineEventHandler(async (event) => {
         key: generatingKey,
         runId: generationRunId,
         logger,
-        supersededRunId,
+        supersededRunId: supersededRunId
+          ?? (isResume ? undefined : sendBody.stoppedRunId),
         onStopped: () => {
           generationAbort.abort(GENERATION_STOPPED_REASON)
         },

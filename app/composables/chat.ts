@@ -1125,6 +1125,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   const waitingForPreviousReplySince = shallowRef<number>(0)
   const isContinuationRequest = shallowRef<boolean>(false)
   let pendingStopRequest: Promise<void> | null = null
+  let requestedRun: { messageId: string, runId: string } | null = null
   let stoppedRun: { messageId: string, runId: string } | null = null
   let isPendingGenerationRetry = false
   let pendingRetryAttempts = 0
@@ -1244,7 +1245,11 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
           activeToolRound.value = toolRound.round
 
           return {
-            body: { continue: toolRound, ...getClientTimeZoneField() },
+            body: {
+              continue: toolRound,
+              ...startRequestedRun(toolRound.messageId),
+              ...getClientTimeZoneField(),
+            },
           }
         }
 
@@ -1262,12 +1267,18 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
           toolApprovalRemember.markInFlight(answeredIds)
           sendingApprovalIds.value = answeredIds
 
-          return { body: { ...approvalBody, ...getClientTimeZoneField() } }
+          return {
+            body: {
+              ...approvalBody,
+              ...startRequestedRun(approvalBody.approval.messageId),
+              ...getClientTimeZoneField(),
+            },
+          }
         }
 
         const lastMessage = messages[messages.length - 1]
 
-        if (!isSendableUserMessage(lastMessage)) {
+        if (!lastMessage || !isSendableUserMessage(lastMessage)) {
           isSkippedInvalidRequest = true
           skippedRequestReason = `role ${lastMessage?.role ?? 'none'}, `
             + `${lastMessage?.parts?.length ?? 0} parts`
@@ -1298,6 +1309,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
               isGoogleToolsAvailable.value,
               chatSlug,
             ),
+            ...startRequestedRun(lastMessage.id),
             ...getStoppedRunField(lastMessage?.id),
             ...getVoiceInputField(lastMessage),
             ...getClientTimeZoneField(),
@@ -2163,12 +2175,14 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
    * stopped goes back with the retry of the same message.
    */
   async function requestGenerationStop(messageId: string): Promise<void> {
+    const runField = takeRequestedRunField(messageId)
+
     stoppedRun = null
 
     try {
       const response = await $fetch(`/api/v1/chats/${chatSlug}/stop`, {
         method: 'POST',
-        body: { messageId },
+        body: { messageId, ...runField },
         keepalive: true,
       })
 
@@ -2178,6 +2192,35 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     } catch {
       return
     }
+  }
+
+  /**
+   * Gives the run this request starts a new id, which the server uses for
+   * it. A Stop then names the run even before the run wrote its lease
+   * (BES-419).
+   */
+  function startRequestedRun(messageId: string): { runId: string } {
+    const runId = crypto.randomUUID()
+
+    requestedRun = { messageId, runId }
+
+    return { runId }
+  }
+
+  /**
+   * The id of the run a Stop ends. Left out while the request only waits for
+   * another run: that run holds the lease, and the id of this request names
+   * a run that never started.
+   */
+  function takeRequestedRunField(messageId: string): { runId?: string } {
+    const run = requestedRun
+
+    requestedRun = null
+
+    return run?.messageId === messageId
+      && waitingForPreviousReplySince.value === 0
+      ? { runId: run.runId }
+      : {}
   }
 
   function getStoppedRunField(
