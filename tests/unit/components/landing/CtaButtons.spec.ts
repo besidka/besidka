@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RouterLink } from 'vue-router'
 import { mountSuspended, mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useUtmAttribution } from '../../../../app/composables/utm-attribution'
 import CtaButtons from '../../../../app/components/landing/CtaButtons.vue'
@@ -44,6 +45,10 @@ describe('CtaButtons.vue', () => {
   it('renders an internal path as a router link', async () => {
     const wrapper = await mountSuspended(CtaButtons, {
       props: { primary: { label: 'Start', href: '/signup' } },
+      global: {
+        stubs: { NuxtLink: false },
+        components: { RouterLink },
+      },
     })
     const link = wrapper.get('a')
 

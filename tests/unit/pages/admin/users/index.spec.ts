@@ -78,7 +78,10 @@ describe('admin users page', () => {
     })
     const route = toRoute({ page: '2', q: 'user' })
 
-    const wrapper = await mountSuspended(UsersPage, { route })
+    const wrapper = await mountSuspended(UsersPage, {
+      route,
+      global: { stubs: { NuxtLink: false } },
+    })
     const listQuery = mocks.lazyFetch.mock.calls.find((call) => {
       return call[0] === '/api/v1/admin/users'
     })?.[1]?.query
