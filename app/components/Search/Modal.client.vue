@@ -756,7 +756,7 @@ async function togglePin(chat: HistoryChat) {
   try {
     const response = await $fetch('/api/v1/chats/history/pin', {
       method: 'POST',
-      body: { chatId: chat.id },
+      body: { chatId: chat.id, pinned: !chat.pinnedAt },
     })
     const updatedChat: HistoryChat = {
       ...chat,

@@ -877,6 +877,66 @@ describe('chat history API', () => {
     )
   })
 
+  it.each([
+    { pinned: true, storedPinnedAt: new Date('2026-03-11T10:00:00.000Z') },
+    { pinned: false, storedPinnedAt: null },
+  ])('keeps a chat that is already in the requested state, pinned: $pinned',
+    async ({ pinned, storedPinnedAt }) => {
+      const handler = await getPinHandler()
+      const db = {
+        query: {
+          chats: {
+            findFirst: vi.fn(async () => ({
+              id: 'chat-1',
+              projectId: 'project-1',
+              pinnedAt: storedPinnedAt,
+            })),
+          },
+        },
+        update: vi.fn(),
+      }
+
+      vi.stubGlobal('useDb', () => db)
+
+      const response = await handler({
+        body: { chatId: 'chat-1', pinned },
+      } as any)
+
+      expect(response.pinnedAt).toEqual(storedPinnedAt)
+      expect(db.update).not.toHaveBeenCalled()
+    })
+
+  it.each([
+    { pinned: false },
+    { pinned: undefined },
+  ])('unpins a pinned chat, pinned: $pinned', async ({ pinned }) => {
+    const handler = await getPinHandler()
+    const updateSet = vi.fn(() => ({ where: vi.fn(async () => undefined) }))
+    const db = {
+      query: {
+        chats: {
+          findFirst: vi.fn(async () => ({
+            id: 'chat-1',
+            projectId: null,
+            pinnedAt: new Date('2026-03-11T10:00:00.000Z'),
+          })),
+        },
+      },
+      update: vi.fn(() => ({ set: updateSet })),
+    }
+
+    vi.stubGlobal('useDb', () => db)
+
+    const response = await handler({
+      body: { chatId: 'chat-1', pinned },
+    } as any)
+
+    expect(response.pinnedAt).toBeNull()
+    expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({
+      pinnedAt: null,
+    }))
+  })
+
   it('moves chats into projects and marks affected project memory stale', async () => {
     const singleHandler = await getProjectMoveHandler()
     const bulkHandler = await getBulkProjectMoveHandler()
