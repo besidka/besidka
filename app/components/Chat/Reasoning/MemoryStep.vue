@@ -2,6 +2,10 @@
   <div
     data-testid="reasoning-memory-step"
     class="my-2.5 min-w-0 flex-1"
+    :class="{
+      'pointer-coarse:-mt-1.5 pointer-coarse:mb-2': isExpandable,
+      'pointer-coarse:mb-6': canUndo,
+    }"
   >
     <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
       <button
@@ -14,7 +18,13 @@
           flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5
           text-left text-xs disabled:cursor-default
         "
-        :class="isExpandable ? 'cursor-pointer' : undefined"
+        :class="isExpandable
+          ? [
+            'cursor-pointer pointer-coarse:min-h-12 pointer-coarse:pt-4',
+            'pointer-coarse:content-start pointer-coarse:pb-2',
+          ]
+          : undefined
+        "
         @click="toggle"
       >
         <ChatReasoningStepIcon
@@ -78,7 +88,7 @@
         :disabled="isUndoing || isUndone"
         :aria-label="undoLabel"
         data-testid="reasoning-memory-step-undo"
-        class="btn btn-ghost btn-xs order-4"
+        class="btn btn-ghost btn-xs hitslop order-4"
         @click="undo"
       >
         {{ isUndone ? 'Undone' : 'Undo' }}

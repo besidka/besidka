@@ -201,7 +201,7 @@
       <NuxtLink
         v-if="managesInMemorySettings"
         to="/profile/memory"
-        class="btn btn-link btn-xs min-h-6 pointer-coarse:min-h-12 px-0 text-base-content/70"
+        class="btn btn-link btn-xs min-h-6 pointer-coarse:min-h-12 pointer-coarse:min-w-12 px-0 text-base-content/70"
         aria-label="Manage memory permissions in Memory settings"
         data-testid="reasoning-grant-manage-memory"
       >
@@ -210,7 +210,7 @@
       <button
         v-else-if="canManageGrants"
         type="button"
-        class="btn btn-link btn-xs min-h-6 pointer-coarse:min-h-12 px-0 text-base-content/70"
+        class="btn btn-link btn-xs min-h-6 pointer-coarse:min-h-12 pointer-coarse:min-w-12 px-0 text-base-content/70"
         aria-label="Manage remembered approvals in the chat panel"
         data-testid="reasoning-grant-manage"
         @click="emit('manage-grants')"

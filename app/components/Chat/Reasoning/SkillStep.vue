@@ -1,6 +1,7 @@
 <template>
   <div
     class="my-2.5 min-w-0 flex-1"
+    :class="canOpen ? 'pointer-coarse:mb-6' : undefined"
     :data-state="data.state"
     data-testid="reasoning-skill-step"
   >
@@ -18,7 +19,7 @@
       /><span>{{ prefix }}</span>{{ ' ' }}<button
         v-if="canOpen"
         type="button"
-        class="link text-left font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        class="link hitslop text-left font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         :aria-label="`Open skill ${data.name}`"
         data-testid="reasoning-skill-step-open"
         @click="onOpen"

@@ -268,6 +268,16 @@ describe('Chat/Reasoning/SearchStep', () => {
       .toBe('+2 more')
   })
 
+  it('is a 48px row on touch only when it opens', async () => {
+    const results = [{ title: 'One', url: 'https://example.com/one' }]
+    const open = await mountStep(createData({ results }))
+    const closed = await mountStep(createData())
+
+    expect(trigger(open).classes()).toContain('pointer-coarse:min-h-12')
+    expect(trigger(closed).classes())
+      .not.toContain('pointer-coarse:min-h-12')
+  })
+
   it('omits the "more" line when every result is shown', async () => {
     const results = Array.from({ length: 10 }, (_value, index) => {
       return {

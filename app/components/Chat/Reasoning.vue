@@ -19,7 +19,7 @@
   >
     <details
       :open="isMainExpanded"
-      class="group collapse"
+      class="group collapse pointer-coarse:-my-1"
     >
       <summary
         :id="`reasoning-${message.id}-label`"
@@ -27,7 +27,7 @@
           ? `reasoning-${message.id}-content`
           : undefined
         "
-        class="collapse-title flex items-center gap-1 px-0 py-1.5 min-h-0"
+        class="collapse-title flex items-center gap-1 px-0 py-1.5 min-h-0 pointer-coarse:min-h-12"
         data-testid="reasoning-header"
         @click.prevent="toggleMain"
       >

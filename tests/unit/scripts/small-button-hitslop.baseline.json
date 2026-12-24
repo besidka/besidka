@@ -26,7 +26,6 @@
   "app/components/Chat/OfficeOutputFile.vue": 2,
   "app/components/Chat/OfficeOutputFilePreview.vue": 1,
   "app/components/Chat/ProjectInstructions.vue": 2,
-  "app/components/Chat/Reasoning/MemoryStep.vue": 1,
   "app/components/Chat/ShareModal.client.vue": 3,
   "app/components/Chat/SkillPreview.client.vue": 4,
   "app/components/Chat/TextFileModal.client.vue": 7,

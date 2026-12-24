@@ -107,6 +107,16 @@ describe('Chat/Reasoning/MemoryStep', () => {
       ).toBeDefined()
     })
 
+  it('is a 48px row on touch when it opens', async () => {
+    const wrapper = await mountStep(createData({
+      state: 'failed',
+      errorReason: 'Memory is off.',
+    }))
+
+    expect(wrapper.get('[data-testid="reasoning-memory-step-trigger"]')
+      .classes()).toContain('pointer-coarse:min-h-12')
+  })
+
   it('names the Undo button after the saved entry', async () => {
     const wrapper = await mountStep(createWriteData())
 
