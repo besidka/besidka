@@ -3552,6 +3552,7 @@ export default defineEventHandler(async (event) => {
       : 0,
     guard: chatSearchBudget,
   })
+  const forcedStepIndex = toolLoop ? toolLoop.maxSteps - 1 : undefined
   const forwardedToolLoopOptions = toolLoop
     && codeExecutionSession?.provider === 'anthropic'
     ? withAnthropicContainerForwarding(toolLoop.options)
@@ -4213,10 +4214,14 @@ export default defineEventHandler(async (event) => {
             // behavior unchanged.
             maxOutputTokens: gatewayMaxOutputTokens,
             async onEnd({ usage, providerMetadata, steps }) {
-              mainLoopSteps = [...steps]
-              recordAiStreamUsage({
-                usage: resolveLoopUsage(usage, steps),
+              mainLoopSteps = withoutForcedStepCacheWrites(
                 steps,
+                forcedStepIndex,
+                modelId,
+              )
+              recordAiStreamUsage({
+                usage: resolveLoopUsage(usage, mainLoopSteps),
+                steps: mainLoopSteps,
                 providerMetadata,
               })
               recordSdkWarnings('aiWarnings', steps)
@@ -4431,7 +4436,9 @@ export default defineEventHandler(async (event) => {
               }
 
               finishedSteps.push({
-                usage: part.usage,
+                usage: finishedSteps.length === forcedStepIndex
+                  ? withOmittedCacheWrites(part.usage, modelId)
+                  : part.usage,
                 providerMetadata: part.providerMetadata,
                 content: [...pendingStepContent],
               })
@@ -4845,6 +4852,7 @@ export default defineEventHandler(async (event) => {
           isGoogleDerived: isGoogleDerivedSend,
           ensureGoogleDataFlag,
           approvedToolResults,
+          forcedStepIndex,
           getSearchAnswerContinuation: () => {
             return mergeContinuationResults(
               searchAnswerGuarantee?.getOutcome().continuation,
@@ -6818,6 +6826,22 @@ function withoutStepCacheWrites(
 }
 
 /**
+ * The steps of the main loop, with no cache writes counted for the forced
+ * last step: `createToolLoopPrepareStep()` switches them off there.
+ */
+function withoutForcedStepCacheWrites(
+  steps: readonly SearchAnswerContinuationStep[],
+  forcedStepIndex: number | undefined,
+  modelId: string,
+): SearchAnswerContinuationStep[] {
+  return steps.map((step, index) => {
+    return index === forcedStepIndex
+      ? withoutStepCacheWrites([step], modelId)[0] ?? step
+      : step
+  })
+}
+
+/**
  * The SDK's own total is empty when the loop ended on an error or a dropped
  * stream, although earlier steps were already billed, so recorded steps win
  * whenever they carry any usage.
@@ -7206,6 +7230,7 @@ async function persistAssistantMessageFromStream(input: {
   autoWebSearch?: AutoWebSearchOutcome
   autoWebSearchScore?: number
   autoWebSearchProvider?: MessageUsage['autoWebSearchProvider']
+  forcedStepIndex?: number
   getSearchAnswerContinuation?: () => SearchAnswerContinuationResult | undefined
   approvedToolResults?: readonly ApprovedToolResult[]
   getCodeExecutionFileIds?: () => string[]
@@ -7413,7 +7438,11 @@ async function persistAssistantMessageFromStream(input: {
     let vercelGenerationId: string | undefined
 
     try {
-      const steps = await input.result.steps
+      const steps = withoutForcedStepCacheWrites(
+        await input.result.steps,
+        input.forcedStepIndex,
+        input.modelId,
+      )
       const continuation = input.getSearchAnswerContinuation?.()
       const usageSteps: SearchAnswerContinuationStep[] = continuation
         ? [...steps, ...continuation.steps]

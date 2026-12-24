@@ -236,6 +236,39 @@ describe('tool loop trigger', () => {
         expect(result?.activeTools).toEqual([])
       })
 
+    it('turns paid Gemini cache writes off on the final step only',
+      async () => {
+        const prepareStep = getPrepareStep()
+        const model = {
+          provider: 'google.generative-ai',
+          modelId: 'gemini-4-hydrogen',
+        }
+        const finalStep = await prepareStep({
+          stepNumber: TOOL_LOOP_MAX_STEPS - 1,
+          model,
+        } as any)
+
+        expect(await prepareStep({ stepNumber: 0, model } as any))
+          .toBeUndefined()
+        expect(finalStep?.providerOptions).toEqual({
+          google: { cacheControl: { mode: 'OFF' } },
+        })
+      })
+
+    it.each([
+      ['google.generative-ai', 'gemini-3.8-flash'],
+      ['gateway', 'google/gemini-4-hydrogen'],
+      ['openai.responses', 'gpt-5.5'],
+    ])('sends no cache option on the final step for %s %s',
+      async (provider, modelId) => {
+        const result = await getPrepareStep()({
+          stepNumber: TOOL_LOOP_MAX_STEPS - 1,
+          model: { provider, modelId },
+        } as any)
+
+        expect(result).not.toHaveProperty('providerOptions')
+      })
+
     it('keeps the declarations with toolChoice: none for an Anthropic model '
       + 'routed through a gateway', async () => {
       const prepareStep = getPrepareStep()

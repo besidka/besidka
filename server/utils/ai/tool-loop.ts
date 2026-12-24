@@ -17,6 +17,7 @@ import { CONNECTOR_TOOL_NAME_PREFIX } from '#shared/utils/connectors-policy'
 import { isBesidkaChatToolName } from '#shared/utils/besidka-tool-permissions'
 import { isToolIndexLoadToolName } from '#shared/utils/tool-index'
 import { isExternalSearchToolName } from '~~/server/utils/ai/external-search-cost'
+import { resolveGoogleCacheWriteOptOut } from '~~/server/utils/ai/prompt-cache-control'
 
 export const TOOL_LOOP_MAX_TOOL_STEPS = 3
 export const TOOL_LOOP_MAX_STEPS = TOOL_LOOP_MAX_TOOL_STEPS + 1
@@ -206,6 +207,11 @@ function isAnthropicGatewayModelId(modelId: string): boolean {
  * Either can still call a tool on this step; the search-answer continuation
  * in the chat route is what guarantees the turn still ends with an answer.
  *
+ * The changed instructions and the missing tools make this prompt a prefix of
+ * nothing, so a cache entry written here is never read: a Gemini model that
+ * bills its cache writes gets them switched off for this step (BES-689). The
+ * chat route counts none for it either (`withoutForcedStepCacheWrites()`).
+ *
  * On every step it also inspects the previous steps' tool results, including
  * provider-executed ones such as native web search, and raises
  * `guard.untrustedResultSeen` once any result belongs to a tool that is not a
@@ -249,10 +255,13 @@ function createToolLoopPrepareStep(
       return { toolChoice: 'none' as const, instructions: finalInstructions }
     }
 
+    const providerOptions = resolveGoogleCacheWriteOptOut(model.modelId)
+
     return {
       toolChoice: 'none' as const,
       activeTools: [],
       instructions: finalInstructions,
+      ...(providerOptions ? { providerOptions } : {}),
     }
   }
 }

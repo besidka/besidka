@@ -346,6 +346,12 @@ prefix that is already cached is still read at the lower price. The opt-out
 needs `@ai-sdk/google` 4.0.145 or newer and takes effect on Google's side on
 2027-01-12. It is sent only on the direct route, not through a gateway.
 
+The forced last step of a tool loop has other instructions and no tools, so
+its prompt is never read back either. `createToolLoopPrepareStep()` adds the
+same Google opt-out to that step only, and the chat cost counts no write for it
+(BES-689). The tool steps before it keep their writes, because the next step
+reads them.
+
 The summary of skipped files after a code run uses the same function. So do
 the memory calls (`instantiateMemoryModel()`): each one is a single request
 with its own chat text, so nothing reads the cached prompt later. This also
