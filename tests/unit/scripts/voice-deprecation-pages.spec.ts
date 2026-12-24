@@ -144,6 +144,15 @@ describe('readProseRetireDates', () => {
     ])]).toEqual([['deepseek-chat', '2026-07-24']])
   })
 
+  it.each([
+    'On December 1, 2026 we announced that asr-1 shuts down on March 5, 2027.',
+    'On March 5, 2027 asr-1 will be shut down and is no longer available.',
+    'asr-1 was deprecated on December 1, 2026 and retires on March 5, 2027.',
+  ])('takes the date of the shutdown: %s', (sentence) => {
+    expect([...readProseRetireDates(sentence, ['asr-1'])])
+      .toEqual([['asr-1', '2027-03-05']])
+  })
+
   it('fails on a page without a dated shutdown', () => {
     expect(() => readProseRetireDates('<p>Loading</p>', ['deepseek-asr']))
       .toThrow()

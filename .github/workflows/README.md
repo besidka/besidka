@@ -141,8 +141,9 @@ gate ─┬─ static ───────────────────�
    (`node scripts/ci/e2e-shards.mjs i/4`, which runs the spec files of shard
    `i` and nothing else; see "E2E shards" below). Each shard downloads the
    `preview-build` artifact and has its own `wrangler dev` and local D1, so
-   shards never share state. Inside a shard two lanes run side by side, each
-   with its own `auth.setup` user and one worker. Every shard
+   shards never share state. Inside shards 1 to 3 two lanes run side by side,
+   each with its own `auth.setup` user and one worker; shard 4 has one lane for
+   the specs that need the runner to themselves. Every shard
    uploads `playwright-report-<i>` (always) and `wrangler-logs-<i>` (on
    failure). `fail-fast` is off so one failing shard does not hide the others
 6. `summary` runs only when `gate` did not skip and every other job succeeded,
@@ -441,11 +442,14 @@ rule and runs the files of its shard. Every shard computes the same assignment,
 so each test runs exactly once.
 
 A shard runs its files in two **lanes** (`LANES_PER_SHARD`), side by side on
-one runner. The script passes the files of each lane in `E2E_LANES`, and
+one runner. The last shard has one lane, with the specs that fail when another
+lane takes the CPU (`FILES_THAT_RUN_ALONE`). The script passes the files of each lane in `E2E_LANES`, and
 `playwright.config.ts` turns every lane into its own `setup-<n>` and
-`chromium-<n>` project with one worker and its own signed-in user, so lanes
-never see each other's chats and history. They do share one server, one D1 and
-one IP address: a spec must not change global state that another spec reads,
+`chromium-<n>` project with one worker and its own signed-in user, so the specs
+that use that user never see each other's chats and history. The lanes do share
+one server, one D1, one IP address and the account `e2e-admin@example.com`,
+which several specs sign in to: a spec must not change state that another spec
+reads (the specs with the admin account mock their lists),
 and a spec that needs the signed-in state reads it from
 `testInfo.project.use.storageState`, not from a file path. After tests are added
 or get much slower, refresh the table from a green run's reports:

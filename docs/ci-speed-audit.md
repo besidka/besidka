@@ -141,11 +141,17 @@ Measured on the last 300 runs:
 An E2E shard spent ~95 s on setup and server start for ~135 s of tests, so
 more shards made one run faster and the queue longer. What changed:
 
-- **E2E: 4 shards with 2 lanes each**, instead of 8 shards. A lane is a pair
-  of Playwright projects (`setup-<n>` and `chromium-<n>`) with one worker and
-  its own signed-in user, so tests of different lanes never share a user. The
-  weights balance the lanes (`scripts/ci/e2e-shards.mjs`). Locally (4 vCPU)
-  shard 1 took 206 s for 68 tests.
+- **E2E: 4 shards instead of 8.** Shards 1 to 3 run 2 lanes side by side. A lane
+  is a pair of Playwright projects (`setup-<n>` and `chromium-<n>`) with one
+  worker and its own signed-in user, so tests of different lanes never share a
+  user. The weights balance the lanes (`scripts/ci/e2e-shards.mjs`). In CI a
+  shard with two lanes of ~139 s took 240 to 265 s, setup included.
+- **Shard 4 has one lane**, for the specs that measure the chat's scroll
+  position while a reply streams in (`FILES_THAT_RUN_ALONE`). In the first run
+  with two lanes everywhere, `approval-scroll` and `composer-overlays-spacer`
+  failed on every try, because the other lane took the CPU. Every other spec
+  passed without a retry. Add a file to that list only when it fails for the
+  same reason.
 - **ESLint uses 4 threads**: 167 s became 74 s locally, with the same report.
 - **The `artifacts-runtime` job starts only when it has work.** The check of
   changed files moved to `gate`.

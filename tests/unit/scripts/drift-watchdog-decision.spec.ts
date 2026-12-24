@@ -394,6 +394,7 @@ describe('models-drift-watchdog workflow wiring', () => {
       'failure() && steps.linear-alert.outcome == \'failure\'',
     )
     expect(fallback.env).toBeUndefined()
+    expect(fallback.run).toContain('gh issue list --app github-actions ')
   })
 
   it.each([

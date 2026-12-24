@@ -23,7 +23,7 @@ const NO_DATE = /^$|^[-—–]$|\bno shutdown date\b/i
 const MODEL_HEADER = /\bmodel\b/i
 const DATE_HEADER = /\bshut ?down\b|^date$/i
 const SHUTDOWN_WORDS
-  = /deprecat|retir|discontinu|end of life|shut ?down|no longer/i
+  = /deprecat|retir|discontinu|end of life|shuts? ?down|no longer/i
 
 export const DEPRECATION_PAGES = {
   openaiPage: {
@@ -189,6 +189,17 @@ export function readTableRetireDates(text, modelIds) {
 }
 
 /**
+ * The date after the last shutdown word, else the first date of the sentence:
+ * "On December 1 we announced that X shuts down on March 5" means March 5.
+ */
+function readShutdownDate(sentence) {
+  const words = [...sentence.matchAll(new RegExp(SHUTDOWN_WORDS, 'gi'))]
+
+  return parseDate(sentence.slice(words.at(-1)?.index ?? 0))
+    ?? parseDate(sentence)
+}
+
+/**
  * A sentence that names a curated model and a shutdown without a date is not
  * an error: release notes also say that a model replaces a retired one.
  */
@@ -198,7 +209,7 @@ export function readProseRetireDates(text, modelIds) {
     .split(/\n+/)
     .flatMap(line => stripTags(line).split(/(?<=[.!?。])\s+/))
     .filter(sentence => SHUTDOWN_WORDS.test(sentence))
-    .map(sentence => ({ sentence, date: parseDate(sentence) }))
+    .map(sentence => ({ sentence, date: readShutdownDate(sentence) }))
     .filter(entry => entry.date)
 
   if (sentences.length === 0) {

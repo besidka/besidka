@@ -128,13 +128,14 @@ jobs:
 
       # The Linear step has failed the job already, so the run stays red. A
       # GitHub issue is the one channel left when LINEAR_API_KEY is revoked
-      # or expired. One open issue per watched workflow, found by its title.
+      # or expired. One open issue per watched workflow, found by its title
+      # among the issues of this app, so nobody else can block it.
       - name: Open a GitHub issue when Linear cannot be reached
         if: failure() && steps.linear-alert.outcome == 'failure'
         shell: bash
         run: |
           TITLE="Linear alert failed for ${WATCHED_WORKFLOW}"
-          EXISTING=$(gh issue list --state open --limit 200 --json number,title \
+          EXISTING=$(gh issue list --app github-actions --state open --limit 200 --json number,title \
             | jq -r --arg title "$TITLE" '[.[] | select(.title == $title) | .number] | first // empty')
 
           if [ -n "$EXISTING" ]; then
