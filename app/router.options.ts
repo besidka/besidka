@@ -78,9 +78,14 @@ export default {
     // (smooth scroll) -- only step in here for the case it can't handle:
     // restoring a saved position on back/forward. Anything else on the
     // same path (a plain query change, e.g. chats/new's project picker)
-    // is left alone.
+    // is left alone. When the hash goes away, the watcher has no target, and
+    // after a reload there is no saved position either (the patched
+    // vue-router keeps them in memory, docs/dependency-holds.md), so the page
+    // goes to the top here.
     if (isSamePath) {
-      if (!savedPosition) {
+      const isHashRemoved = Boolean(from.hash) && !to.hash
+
+      if (!savedPosition && !isHashRemoved) {
         return false
       }
 

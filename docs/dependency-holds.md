@@ -209,8 +209,10 @@ workarounds can go after device checks.
   browser storage, which breaks the URL-only attribution rule
   (`docs/analytics-utm.md`), and the Cookie Policy does not list the entry.
 - **What the patch does:** it keeps the positions in memory, so nothing is
-  written. The app loses nothing: it scrolls its own container, and
+  written. The app scrolls its own container, and
   `app/composables/hash-anchor-scroll.ts` keeps those positions in memory too.
+  After a reload vue-router therefore has no saved position:
+  `app/router.options.ts` sends Back from an anchor to the top of the page.
 - **To upgrade:** `pnpm patch vue-router@<version>`, make the same change in the
   chunk of `dist/` that holds `vue-router:scroll`, `pnpm patch-commit`, and
   delete the old patch. Drop the patch when vue-router has an option for this.
