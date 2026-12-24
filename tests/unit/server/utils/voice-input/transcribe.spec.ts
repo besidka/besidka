@@ -203,16 +203,17 @@ describe('buildVoiceInputProviderOptions', () => {
 
   it('tells Nova-3 on Vercel the language or asks it to detect one', () => {
     const nova = entryFor('vercel', 'deepgram/nova-3')
+    const formatting = { punctuate: true, smartFormat: true }
 
     expect(buildVoiceInputProviderOptions(nova, 'uk-UA', 'earlier text'))
-      .toEqual({ deepgram: { language: 'uk' } })
+      .toEqual({ deepgram: { ...formatting, language: 'uk' } })
     expect(buildVoiceInputProviderOptions(nova, null, 'earlier text'))
-      .toEqual({ deepgram: { detectLanguage: true } })
+      .toEqual({ deepgram: { ...formatting, detectLanguage: true } })
     expect(buildVoiceInputProviderOptions(
       entryFor('vercel', 'deepgram/nova-3-medical'),
       'uk',
       undefined,
-    )).toEqual({})
+    )).toEqual({ deepgram: formatting })
   })
 
   it('never includes diarization or speaker options', () => {

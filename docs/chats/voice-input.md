@@ -184,7 +184,8 @@ up, so the same model id on two routes never mixes.
   Fish Audio Transcribe 1 Pro writes speaker markers and emotion cues into
   the text by default, so the request turns both off in `provider.options`.
   On Vercel, Deepgram Nova-3 hears English unless it gets a language, so
-  with Auto-detect the request asks it to detect one.
+  with Auto-detect the request asks it to detect one. It also writes lowercase
+  text without punctuation unless `punctuate` and `smartFormat` are on.
   Cloudflare runs on the user's own account id and Workers AI token over
   REST, never Besidka's `AI` binding: `@cf/openai/whisper` and
   `@cf/deepgram/nova-3` take raw WAV on `/ai/run/<model>`,

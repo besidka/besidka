@@ -61,6 +61,24 @@ function languages(
   return { coverage: 'broad', count, autoDetect: true, hint }
 }
 
+/** https://docs.inworld.ai/stt/languages.md, the same list for both models. */
+const INWORLD_LANGUAGES = [
+  'ar', 'cs', 'da', 'de', 'el', 'en', 'es', 'fa', 'fi', 'fil', 'fr', 'hi',
+  'hu', 'id', 'it', 'ja', 'ko', 'mk', 'ms', 'nl', 'pl', 'pt', 'ro', 'ru',
+  'sv', 'th', 'tr', 'vi', 'yue', 'zh',
+]
+
+function inworldLanguages(
+  hint: VoiceInputLanguages['hint'],
+): VoiceInputLanguages {
+  return {
+    coverage: 'listed',
+    codes: INWORLD_LANGUAGES,
+    autoDetect: true,
+    hint,
+  }
+}
+
 function vercel(
   id: string,
   name: string,
@@ -234,14 +252,14 @@ const vercelModels: GatewayTranscriptionModel[] = [
     'Inworld STT-1.5',
     'Inworld\'s current speech-to-text model.',
     perMinutePrice(0.001667),
-    languages(30, 'none'),
+    inworldLanguages('none'),
   ),
   vercel(
     'inworld/inworld-stt-1',
     'Inworld STT-1',
     'The previous Inworld speech-to-text model.',
     perMinutePrice(0.001667),
-    languages(null, 'none'),
+    inworldLanguages('none'),
   ),
   {
     ...vercel(
@@ -485,7 +503,7 @@ const openrouterModels: GatewayTranscriptionModel[] = [
     'Inworld STT-1.5',
     'Inworld speech-to-text.',
     perMinutePrice(0.001667),
-    languages(30),
+    inworldLanguages('single'),
   ),
   openrouter(
     'fish-audio/transcribe-1-pro',

@@ -82,7 +82,8 @@ function toBaseLanguage(language: string): string {
  * the feature to transcription only (BES-23 legal analysis). Through Vercel
  * AI Gateway only OpenAI, Google and Deepgram Nova-3 get a hint: other
  * vendors there reject options they do not know with a 400. Nova-3 hears
- * English unless it is told a language or asked to detect it.
+ * English unless it is told a language or asked to detect it, and writes
+ * lowercase text without punctuation unless it is asked to format it.
  */
 export function buildVoiceInputProviderOptions(
   entry: Pick<TranscriptionModelEntry, 'route' | 'provider' | 'model'>,
@@ -114,12 +115,19 @@ export function buildVoiceInputProviderOptions(
     return { xai: hint ? { language: toBaseLanguage(hint) } : {} }
   }
 
-  if (vendor === 'deepgram' && entry.model.languages.hint !== 'none') {
-    return {
-      deepgram: hint
-        ? { language: toBaseLanguage(hint) }
-        : { detectLanguage: true },
+  if (vendor === 'deepgram') {
+    const options: Record<string, string | boolean> = {
+      punctuate: true,
+      smartFormat: true,
     }
+
+    if (hint) {
+      options.language = toBaseLanguage(hint)
+    } else if (entry.model.languages.hint !== 'none') {
+      options.detectLanguage = true
+    }
+
+    return { deepgram: options }
   }
 
   return {}
