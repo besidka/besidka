@@ -505,6 +505,11 @@ describe('artifact store', () => {
           (artifact_id, viewer_user_id, key, value, bytes, updated_at)
         values (?, ?, 'score', '1', 1, 1)
       `).run(firstId, userId)
+      // The rows come back by `updated_at`, in whole seconds, so their order
+      // changes when a second passes between two writes. Force that case.
+      testDb.sqlite.prepare(
+        'update artifacts set updated_at = updated_at + 1 where id = ?',
+      ).run(firstId)
 
       const result = await deleteArtifacts({
         db: testDb.db,
@@ -519,8 +524,11 @@ describe('artifact store', () => {
         ],
       })
 
-      expect(result).toEqual({
-        deletedIds: [first.artifactId, second.artifactId],
+      expect({
+        ...result,
+        deletedIds: result.deletedIds.toSorted(),
+      }).toEqual({
+        deletedIds: [first.artifactId, second.artifactId].toSorted(),
         heldIds: [held.artifactId],
         objectsDeleted: 3,
       })

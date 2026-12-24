@@ -2409,10 +2409,12 @@ describe('POST /api/v1/google/drive/files', () => {
 
       const minute = Math.floor(Date.now() / 60_000)
 
-      await kv.put(
-        `google-sheets-rate-limit:user:${userId}:${minute}`,
-        '30',
-      )
+      for (const bucket of [minute, minute + 1]) {
+        await kv.put(
+          `google-sheets-rate-limit:user:${userId}:${bucket}`,
+          '30',
+        )
+      }
 
       const item = await importOne(SHEET_ID)
 

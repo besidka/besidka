@@ -2,6 +2,7 @@ import { withDerivedKeys } from '#shared/utils/office-files'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { eq, sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
+import { createAuthSecondaryStorage } from '~~/server/utils/auth-secondary-storage'
 import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import { invalidateFileCache } from '~~/server/utils/files/convert-files-for-ai'
 import { resolveServerLogger } from '~~/server/utils/files/logger'
@@ -25,15 +26,10 @@ import { invalidateUsageStatsCache } from '~~/server/utils/usage/usage-stats'
 
 const r2BatchDeleteLimit = 1000
 
-// Mirrors the `dataKey` prefix the Better Auth `secondaryStorage` in
-// `server/utils/auth.ts` writes every session under: it stores a session as
-// `${dataKey}:${token}` and the per-user token list as
-// `${dataKey}:active-sessions-${userId}`. Keep both in sync.
+// The `dataKey` prefix of the Better Auth `secondaryStorage` in
+// `server/utils/auth.ts`. It stores a session under its token and the
+// per-user token list under `active-sessions-${userId}`. Keep in sync.
 const authSecondaryStoragePrefix = 'auth'
-
-function authSecondaryStorageKey(key: string): string {
-  return `${authSecondaryStoragePrefix}:${key}`
-}
 
 export interface PurgeUserDataInput {
   userId: number
@@ -444,17 +440,19 @@ export async function purgeUserData(
     },
   })
   const kv = useKV()
+  const authStorage = createAuthSecondaryStorage(
+    kv,
+    authSecondaryStoragePrefix,
+  )
   const sessionStorageKeys = sessions.map((session) => {
-    return authSecondaryStorageKey(session.token)
+    return session.token
   })
 
-  sessionStorageKeys.push(
-    authSecondaryStorageKey(`active-sessions-${userId}`),
-  )
+  sessionStorageKeys.push(`active-sessions-${userId}`)
 
   for (const sessionStorageKey of sessionStorageKeys) {
     try {
-      await kv.delete(sessionStorageKey)
+      await authStorage.delete(sessionStorageKey)
     } catch (exception) {
       logger.set({
         accountPurge: {

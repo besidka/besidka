@@ -117,7 +117,7 @@ no longer exists.
 `push_subscriptions`, `two_factors` and `passkeys` are `AUTOINCREMENT`.
 `sqlite_sequence` is part of the restored database, so the next sign-up after
 the restore gets the same id as a user who signed up in the window. That
-window user's KV session (`auth:<token>`) still carries `session.userId` =
+window user's KV session (`auth:sha256:<hash of the token>`) still carries `session.userId` =
 that id, and `useUserSession()` scopes every query by `session.user.id`. The
 window user's still-valid cookie therefore opens the **new** user's account.
 
@@ -147,10 +147,11 @@ So the runbook clears **both** stores right after the restore. It runs
 `DELETE FROM sessions` in D1 and removes every KV key under `auth:`. Everyone
 is signed out once. The only tail is Better Auth's 5-minute `cookieCache`:
 a signed `session_data` cookie issued before the wipe keeps answering
-`getSession` until it expires. The same KV prefix also holds
-`auth:active-sessions-<userId>`, `auth:verification:*` (pending reset-password
-and delete-account tokens) and `auth:rate-limit:*`. Losing all of them is
-expected.
+`getSession` until it expires. The same KV prefix also holds the per-user
+session lists, the verification records (pending reset-password and
+delete-account tokens), all under `auth:sha256:<hash>` like the sessions, and
+`auth:rate-limit:*`. Entries from before BES-676 have a plain key, for example
+`auth:<token>`. Losing all of them is expected.
 
 ## Credentials and account security
 
@@ -891,7 +892,7 @@ npx wrangler kv bulk delete auth-key-names.json --binding KV --env production --
 ```
 
 One pass is enough. Do not repeat until the list is empty: every new sign-in
-writes a fresh `auth:<token>` key, so under live traffic the list never
+writes a fresh `auth:sha256:<hash>` key, so under live traffic the list never
 empties, and each extra pass signs out people who just signed in. A revived
 session never writes itself back into KV (`updateSession` only rewrites an
 existing KV entry), so nothing illegitimate reappears. KV deletes can take
