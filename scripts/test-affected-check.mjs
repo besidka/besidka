@@ -537,6 +537,11 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/api/v1/internal/mail-alert/index.post.spec.ts',
     'tests/unit/server/utils/features/schedule-notify.spec.ts',
   ]
+  const researchOrchestratorTests = [
+    'tests/unit/utils/research-workflow-protocol.spec.ts',
+    'tests/unit/workers/research-orchestrator/run.spec.ts',
+    'tests/unit/workflows/production-satellites.spec.ts',
+  ]
   const profileSettingsTests = [
     'tests/integration/api/profile-settings.spec.ts',
     'tests/integration/api/profile-settings-legal-notices.spec.ts',
@@ -6173,6 +6178,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(workers\/mail-alerts\/.*|shared\/utils\/mail-alert-protocol\.ts|server\/utils\/mail-alerts\/.*\.ts|server\/api\/v1\/internal\/mail-alert\/.*\.ts|server\/utils\/push\.ts|server\/utils\/features\/(admin-recipients|admin-queries|schedule-notify)\.ts)$/,
       tests: mailAlertsTests,
+    },
+    {
+      pattern:
+        /^(workers\/research-orchestrator\/.*|shared\/utils\/research-workflow-protocol\.ts)$/,
+      tests: researchOrchestratorTests,
     },
     {
       pattern:

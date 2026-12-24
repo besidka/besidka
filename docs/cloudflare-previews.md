@@ -438,6 +438,10 @@ deploys from `main` in the same run as production. Every PR Preview and the
 long-lived `preview` therefore call the renderer of the latest `main`, never the
 renderer of the PR.
 
+The research orchestrator (`RESEARCH_WORKFLOW`, see
+[`research-orchestrator.md`](research-orchestrator.md)) is bound the same way:
+`besidka-research` in production, `besidka-research-preview` in every Preview.
+
 A renderer change in a PR is not exercised by its own Preview. This is the
 fallback the ticket named, taken after checking the alternative:
 
