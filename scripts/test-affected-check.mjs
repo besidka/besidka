@@ -247,6 +247,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/workers/artifacts-runtime/render.spec.ts',
     'tests/unit/workers/artifacts-runtime/bridge.spec.ts',
     'tests/unit/workers/artifacts-runtime/build.spec.ts',
+    'tests/unit/workers/artifacts-runtime/highlighter.spec.ts',
     'tests/unit/workers/artifacts-runtime/kit.spec.ts',
     'tests/unit/workers/artifacts-runtime/design.spec.ts',
     'tests/e2e-artifacts/code-blocks.spec.ts',
@@ -1153,6 +1154,8 @@ export function getAffectedTests(changedFiles) {
     'tests/e2e/chat/mermaid-diagram.spec.ts',
   ]
   const codeHighlightingTests = [
+    'tests/unit/composables/md-syntax-highlighter.spec.ts',
+    'tests/unit/workers/artifacts-runtime/highlighter.spec.ts',
     'tests/unit/scripts/shiki-token-parity.spec.ts',
     'tests/unit/components/prose/CodeStream.spec.ts',
     'tests/unit/components/prose/PreStream.spec.ts',
@@ -1235,6 +1238,7 @@ export function getAffectedTests(changedFiles) {
   ]
 
   const modelTurnsTests = [
+    'tests/unit/server/utils/chats/history-budget.spec.ts',
     'tests/integration/server/model-turns.spec.ts',
     'tests/integration/api/chats-google-leading-assistant-placeholder.spec.ts',
     'tests/integration/api/chats-model-context-real-sanitizer.spec.ts',
@@ -3453,6 +3457,15 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^server\/utils\/ai\/prompt-cache-control\.ts$/,
+      tests: [
+        'tests/unit/utils/ai/prompt-cache-control.spec.ts',
+        'tests/unit/utils/message-usage.spec.ts',
+        'tests/unit/utils/memory/resolve-model.spec.ts',
+        'tests/integration/api/chats-tool-loop.spec.ts',
+      ],
+    },
+    {
       pattern: /^server\/utils\/ai\/search-answer-continuation\.ts$/,
       tests: [
         'tests/unit/utils/ai/search-answer-continuation.spec.ts',
@@ -3686,8 +3699,11 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(pnpm-workspace\.yaml|app\/app\.vue|app\/pages\/chats\/(new|\[slug\])\.vue|app\/components\/(Chat\/Container|ui\/Bubble|Logo|Welcome|Sidebar\/NewChat)\.vue)$/,
-      tests: ['tests/e2e/chat/new-chat-navigation.spec.ts'],
+        /^(pnpm-workspace\.yaml|app\/app\.vue|app\/pages\/chats\/(new|\[slug\])\.vue|app\/composables\/composer-draft\.ts|app\/components\/(Chat\/Container|ui\/Bubble|Logo|Welcome|Sidebar\/NewChat)\.vue)$/,
+      tests: [
+        'tests/e2e/chat/new-chat-navigation.spec.ts',
+        'tests/unit/composables/composer-draft.spec.ts',
+      ],
     },
     {
       pattern:
@@ -3982,6 +3998,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(scripts\/(pr|ci\/(pr-ops|studio-publish))\.mjs|\.github\/workflows\/studio-publish\.yml|tests\/unit\/scripts\/studio-publish\.spec\.ts)$/,
       tests: ['tests/unit/scripts/studio-publish.spec.ts'],
+    },
+    {
+      pattern: /^(scripts\/(pr|ios-check|ci\/ios-check)\.mjs|\.github\/workflows\/ios-check\.yml|tests\/unit\/scripts\/ios-check\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/ios-check.spec.ts'],
     },
     {
       pattern: /^(scripts\/(pr|preview-sign-in|ci\/preview-sign-in)\.mjs|\.github\/workflows\/preview-sign-in\.yml|tests\/unit\/scripts\/preview-sign-in\.spec\.ts)$/,
@@ -5542,7 +5562,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/utils\/chats\/model-turns\.ts$/,
+      pattern: /^server\/utils\/chats\/(model-turns|history-budget)\.ts$/,
       tests: [
         ...modelTurnsTests,
         'tests/integration/api/chats-project-knowledge.spec.ts',
@@ -6115,6 +6135,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^app\.config\.ts$/,
       tests: ['tests/e2e/settings/theme.spec.ts'],
+    },
+    {
+      pattern:
+        /^(patches\/vue-router@.+\.patch|app\/router\.options\.ts|app\/composables\/hash-anchor-scroll\.ts)$/,
+      tests: [
+        'tests/e2e/navigation/scroll-restoration.spec.ts',
+        'tests/e2e/attribution/utm-signup.spec.ts',
+      ],
     },
     {
       pattern: /^tests\/e2e\/(auth\.setup|helpers\/[^/]+)\.ts$/,

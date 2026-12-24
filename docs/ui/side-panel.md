@@ -171,6 +171,10 @@ every animation frame for the 300ms width transition, so the reader's line
 stays put. With reduced motion, and during a drag, it restores once on the
 next frame.
 
+The hold runs only when the inset changes. On page load without a docked panel
+nothing reflows, and a hold there would pull the page back when the reader
+scrolls or presses Back in the first moments.
+
 ### Collapsing for the message context menu
 
 The message context menu is a focus mode: everything but the message is
@@ -243,7 +247,10 @@ trapped, the app shell (`.side-panel-inset`) is `inert`, so screen-reader
 browse mode cannot leave the panel either. The trap skips hidden elements
 (`checkVisibility()`). On close, focus returns to the element that had it
 when the panel opened, but only if focus was inside the panel or lost; focus
-the user moved elsewhere stays there. Leaving the docked layout while
+the user moved elsewhere stays there. A page can open the panel from its URL
+before the panel component mounts (`/admin/users?user=<id>`), so the component
+also moves focus and sets `inert` in `onMounted` when it mounts already open
+(BES-618). Leaving the docked layout while
 expanded resets full width. The sheet `<dialog>` also listens to `close`, so a
 native close (Android back) clears the state.
 

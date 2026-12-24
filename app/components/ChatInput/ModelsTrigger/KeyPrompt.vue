@@ -3,7 +3,10 @@
     v-if="compact"
     :data-testid="testId"
     class="shrink-0 flex items-center gap-2 px-2.5 py-2 border-b border-warning/30 bg-warning/10"
-    :class="{ 'rounded-t-2xl': layout === 'popover' }"
+    :class="layout === 'popover'
+      ? 'rounded-t-2xl pointer-coarse:min-h-14'
+      : 'min-h-14'
+    "
   >
     <Icon
       name="lucide:key-round"
@@ -21,7 +24,7 @@
     <NuxtLink
       :to="to"
       :data-testid="`${testId}-link`"
-      class="btn btn-warning btn-xs shrink-0 gap-1 rounded-full"
+      class="btn btn-warning btn-xs hitslop pointer-fine:before:h-full shrink-0 gap-1 rounded-full"
       @click="emit('navigate')"
     >
       {{ actionLabel }}
@@ -47,7 +50,7 @@
       v-if="!hideAction"
       :to="to"
       data-testid="models-picker-key-prompt-link"
-      class="btn btn-warning btn-xs mt-1 gap-1 rounded-full"
+      class="btn btn-warning btn-xs hitslop mt-1 gap-1 rounded-full"
       @click="emit('navigate')"
     >
       <Icon

@@ -3,6 +3,7 @@ import { APICallError } from '@ai-sdk/provider'
 import {
   transcribeWithDeepSeek,
   transcribeWithQwen,
+  transcribeWithQwenAudio,
 } from '~~/server/utils/voice-input/direct-transcribe'
 
 const audio = new Uint8Array([82, 73, 70, 70, 1, 2, 3])
@@ -147,5 +148,93 @@ describe('transcribeWithQwen', () => {
       .toEqual({ enable_itn: false })
     expect(result.language).toBeNull()
     expect(result.providerSeconds).toBeNull()
+  })
+})
+
+describe('transcribeWithQwenAudio', () => {
+  it('sends the WAV to the native endpoint and reads the token usage',
+    async () => {
+      fetchMock.mockResolvedValue(jsonResponse({
+        output: {
+          sentence: { sentence_id: 1, text: 'Cześć. ', sentence_end: true },
+          text: 'Cześć. ',
+        },
+        usage: {
+          duration: 4,
+          input_tokens: 48,
+          output_tokens: 13,
+          total_tokens: 61,
+        },
+        request_id: 'request-1',
+      }))
+
+      const result = await transcribeWithQwenAudio({
+        apiKey: 'qw-key',
+        modelId: 'qwen-audio-3.1-asr-flash',
+        audio,
+        language: 'pl-PL',
+        abortSignal: new AbortController().signal,
+      })
+      const [url, init] = fetchMock.mock.calls[0]!
+
+      expect(url).toBe('https://dashscope-intl.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation')
+      expect(init.headers.Authorization).toBe('Bearer qw-key')
+      expect(init.headers['X-DashScope-SSE']).toBe('disable')
+      expect(JSON.parse(init.body)).toEqual({
+        model: 'qwen-audio-3.1-asr-flash',
+        input: {
+          messages: [{
+            role: 'user',
+            content: [{
+              type: 'input_audio',
+              input_audio: { data: `data:audio/wav;base64,${base64Audio}` },
+            }],
+          }],
+        },
+        parameters: { format: 'wav', language_hints: ['pl'] },
+      })
+      expect(result).toEqual({
+        text: 'Cześć. ',
+        language: null,
+        providerSeconds: 4,
+        inputAudioTokens: 48,
+        outputTextTokens: 13,
+        providerCost: null,
+      })
+    })
+
+  it('sends no hint when no language is set', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ output: {} }))
+
+    const result = await transcribeWithQwenAudio({
+      apiKey: 'qw-key',
+      modelId: 'qwen-audio-3.1-asr-flash',
+      audio,
+      language: null,
+      abortSignal: new AbortController().signal,
+    })
+
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body).parameters)
+      .toEqual({ format: 'wav' })
+    expect(result.text).toBe('')
+  })
+
+  it('throws an APICallError without the audio on a refusal', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      code: 'InvalidApiKey',
+      message: 'Invalid API-key provided.',
+    }, 401))
+
+    const error = await transcribeWithQwenAudio({
+      apiKey: 'qw-key',
+      modelId: 'qwen-audio-3.1-asr-flash',
+      audio,
+      language: null,
+      abortSignal: new AbortController().signal,
+    }).catch(exception => exception)
+
+    expect(APICallError.isInstance(error)).toBe(true)
+    expect(error.statusCode).toBe(401)
+    expect(JSON.stringify(error)).not.toContain(base64Audio)
   })
 })

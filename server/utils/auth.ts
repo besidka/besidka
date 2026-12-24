@@ -446,7 +446,7 @@ function createAuth() {
       customStorage: createAuthRateLimitStorage(
         kv,
         `${dataKey}:rate-limit`,
-        { denyOnKvError: true },
+        { denyOnKvError: true, hashKeys: true },
       ),
     },
     advanced: {

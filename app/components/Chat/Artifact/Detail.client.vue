@@ -139,6 +139,7 @@
         class="dropdown dropdown-end"
         @keydown.esc="onActionsEscape"
         @focusout="onActionsFocusOut"
+        @keydown.tab="onActionsTab"
       >
         <summary
           v-tooltip="'Artifact actions'"
@@ -839,6 +840,19 @@ function onActionsFocusOut(event: FocusEvent) {
   }
 
   closeActionsMenu()
+}
+
+// When the next stop is the sandboxed preview, Chrome passes focus through the
+// frame and `focusout` has no `relatedTarget`. A lost focus alone is no reason
+// to close (a switch of windows does the same), so look where Tab ended up.
+function onActionsTab() {
+  requestAnimationFrame(() => {
+    if (actionsMenu.value?.contains(document.activeElement)) {
+      return
+    }
+
+    closeActionsMenu()
+  })
 }
 
 async function loadDetail(options: { keepCurrent?: boolean } = {}) {

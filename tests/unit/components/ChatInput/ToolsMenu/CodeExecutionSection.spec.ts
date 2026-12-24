@@ -1,5 +1,5 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { enableAutoUnmount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CodeExecutionSection from '../../../../../app/components/ChatInput/ToolsMenu/CodeExecutionSection.vue'
 
@@ -79,6 +79,26 @@ describe('ChatInput/ToolsMenu/CodeExecutionSection', () => {
         .toBe(true)
       expect(wrapper.get('[data-testid="code-execution-note"]').text())
         .toContain('Runs in OpenAI\'s sandbox on your API key.')
+    })
+
+  it('shows the switch off while it waits for the confirmation (BES-579)',
+    async () => {
+      const wrapper = await mountSection({ providerId: 'openai' })
+      const toggle = wrapper.get('[data-testid="tools-code-execution-toggle"]')
+      const hint = wrapper.get('[data-testid="tools-code-execution-hint"]')
+
+      await toggle.setValue(true)
+      await flushPromises()
+
+      expect((toggle.element as HTMLInputElement).checked).toBe(false)
+      expect(hint.text()).toBe('Off until you confirm below')
+
+      await wrapper.get('[data-testid="code-execution-confirm-accept"]')
+        .trigger('click')
+      await wrapper.setProps({ isEnabled: true })
+
+      expect((toggle.element as HTMLInputElement).checked).toBe(true)
+      expect(hint.text()).toBe('For the next message only')
     })
 
   it('turns on and remembers the provider after Turn on', async () => {

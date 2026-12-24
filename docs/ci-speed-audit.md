@@ -124,9 +124,10 @@ setup, and the free plan allows 20 concurrent jobs).
 
 ## Update 2026-12-24: the queue, not the run
 
-One run is still fast on its own (about 17 min), but the wall time grew up to
-58 min when many PRs were open at once. The limit is 20 concurrent jobs for
-the whole account, and all of them were taken with 37 more queued.
+One run is still fast on its own (10 min with an empty queue), but the wall
+time grew up to 58 min when many PRs were open at once. The limit is 20
+concurrent jobs for the whole account, and all of them were taken with 37 more
+queued.
 
 Measured on the last 300 runs:
 
@@ -143,10 +144,11 @@ more shards made one run faster and the queue longer. What changed:
 
 - **E2E: 3 shards instead of 8**, each with 2 lanes side by side. A lane
   is a pair of Playwright projects (`setup-<n>` and `chromium-<n>`) with one
-  worker and its own signed-in user. Lanes share only the account
-  `e2e-admin@example.com`, which a few specs sign in to. The weights balance
-  the lanes (`scripts/ci/e2e-shards.mjs`). In the first CI run the shards took
-  319, 332 and 549 s, setup included; the last one had a slow runner.
+  worker and its own signed-in user. Only specs that sign in by themselves, such
+  as those with the shared admin account, can meet across lanes. The weights
+  balance the lanes (`scripts/ci/e2e-shards.mjs`). In the first CI run the
+  shards took 319, 332 and 549 s, setup included; the last one had a slow
+  runner.
 - **The chat scroll specs run in the normal lanes.** For some hours a fourth
   shard with one lane ran them alone, because `approval-scroll` and
   `composer-overlays-spacer` failed beside another lane. That was a real bug
@@ -160,8 +162,38 @@ more shards made one run faster and the queue longer. What changed:
   restart the suite for each open PR: 18 runs in 3 days, almost all red. Use
   `@dependabot rebase` before you work on one.
 
+Result, two runs on the same day with an empty queue:
+
+| | Before (#1511) | After (#1508) |
+|---|---|---|
+| Jobs | 17 | 12 |
+| Runner time | 59.5 min | 44 min |
+| of that, E2E | 32.5 min | 21 min |
+| Wall time | 10.2 min | 10.6 min |
+
+So one run is not faster. More runs fit under the limit at the same time.
+
 Still true: do not raise `workers` inside one lane, because the tests of a lane
 share one user.
+
+**The Vitest pool is `forks` again.** With `threads`, a run in which all tests
+passed could still abort with `Assertion failed: init_done_ && "close before
+init"` (exit code 134, BES-421). It is a Node bug: `worker.terminate()` can stop
+the thread between the creation of a zlib handle and its setup, and the cleanup
+of the thread then aborts the whole process. A worker that only opens and closes
+gunzip streams repeats it within 150 terminations on Node 22.24.0 and 24.24.0.
+A child process ends with a signal and has no such cleanup. Measured on
+`tests/unit/utils` (465 files, 4 vCPU): 102 s with `forks`, 104 s with
+`threads`. The whole unit suite took 507 s with `forks` and 490 s with
+`threads`, so `forks` costs about 3%. Before you go back to `threads`, repeat
+that check on the Node version in use.
+
+**A test that counts up to a rate limit must fix the clock** when the limiter
+counts per calendar minute or hour (`icon-rate-limit.ts`,
+`sheets-rate-limit.ts`, `google-run-gate.ts`). When the loop passes a full
+minute, the counter starts again and the 429 never comes. That stopped a
+production run on 2026-12-24. Use `vi.useFakeTimers({ toFake: ['Date'] })` and
+a time in the middle of a minute.
 
 ## TL;DR
 
@@ -485,6 +517,7 @@ to CI, proportions do):
 - **`--pool=threads`** instead of `forks`: all 6062 tests pass; on 4 workers
   this is −5–8% wall time and −13% CPU. A small but free gain; it needs to be
   verified in CI, because a local run does not catch CI-specific failures.
+  Reverted on 2026-12-24, see the update above.
 - **Unit sharding** (2 shards ≈ 1.8×, 4 shards ≈ 3.3×) is not needed after
   F3: the unit job (~3 min) is shorter than build → e2e (~5.5 min) and is not
   on the critical path. It would be needed only if unit ever becomes longer

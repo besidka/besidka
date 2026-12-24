@@ -39,6 +39,11 @@ export interface TranscriptionModel {
    * is legacy. A saved choice moves to it (`resolveVoiceInputModel`).
    */
   replacedBy?: string
+  /**
+   * Languages this model handles that the model in `replacedBy` does not
+   * list, so the user can be told before the switch.
+   */
+  replacementUnlisted?: string[]
   releaseDate?: string
   price: VoiceInputPrice
   priceTier: ModelPriceTier

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createAuthSecondaryStorage,
+  hashAuthStorageKey,
 } from '../../../server/utils/auth-secondary-storage'
 
 interface PutOptions {
@@ -46,16 +47,56 @@ describe('createAuthSecondaryStorage', () => {
     vi.useRealTimers()
   })
 
-  it('prefixes keys for get, set and delete', async () => {
-    await storage.set('session:1', 'value', 300)
+  it('stores a value under the hash of its key only', async () => {
+    const token = 'session-token-1'
+    const key = await hashAuthStorageKey('auth', token)
 
-    expect(kv.store.get('auth:session:1')).toBe('value')
+    await storage.set(token, 'value', 300)
+
+    expect(key).toMatch(/^auth:sha256:[\w-]{43}$/)
+    expect([...kv.store.keys()]).toEqual([key])
     expect(kv.putCalls[0]?.options).toEqual({ expirationTtl: 300 })
-    expect(await storage.get('session:1')).toBe('value')
+    expect(await storage.get(token)).toBe('value')
 
-    await storage.delete('session:1')
+    await storage.delete(token)
 
-    expect(kv.store.has('auth:session:1')).toBe(false)
+    expect(kv.store.size).toBe(0)
+  })
+
+  it('does not name the plain key when the hashed entry exists', async () => {
+    await storage.set('session-token-1', 'value', 300)
+
+    const getSpy = vi.spyOn(kv, 'get')
+
+    await storage.get('session-token-1')
+
+    expect(getSpy.mock.calls.flat().join(' ')).not.toContain('session-token-1')
+  })
+
+  it('reads an entry stored before under the plain key', async () => {
+    kv.store.set('auth:old', 'before')
+
+    expect(await storage.get('old')).toBe('before')
+
+    await storage.set('old', 'after', 300)
+
+    expect(await storage.get('old')).toBe('after')
+  })
+
+  it('deletes both entries, so an old value cannot come back', async () => {
+    kv.store.set('auth:old', 'before')
+    await storage.set('old', 'after', 300)
+    await storage.delete('old')
+
+    expect(kv.store.size).toBe(0)
+    expect(await storage.get('old')).toBeNull()
+  })
+
+  it('consumes an entry stored before under the plain key once', async () => {
+    kv.store.set('auth:verification:old', 'before')
+
+    expect(await storage.getAndDelete('verification:old')).toBe('before')
+    expect(await storage.getAndDelete('verification:old')).toBeNull()
   })
 
   it('clamps set TTL to the KV minimum and omits it when absent', async () => {
@@ -71,7 +112,7 @@ describe('createAuthSecondaryStorage', () => {
 
     expect(await storage.getAndDelete('verification:abc'))
       .toBe('{"value":"x"}')
-    expect(kv.store.has('auth:verification:abc')).toBe(false)
+    expect(kv.store.size).toBe(0)
     expect(await storage.getAndDelete('verification:abc')).toBeNull()
   })
 
