@@ -18,13 +18,15 @@ import {
  * `https://ai-gateway.vercel.sh/v1/models`,
  * `https://openrouter.ai/api/v1/models?output_modalities=transcription` and
  * the Cloudflare model pages on 2026-12-14
- * (project file `bes-23/research/04-all-stt-models-2026-12-14.md`).
+ * (project file `bes-23/research/04-all-stt-models-2026-12-14.md`), and the
+ * two live price lists again on 2026-12-24 (BES-686).
  *
  * Left out on purpose: models with a shutdown date (OpenAI `whisper-1` and
  * `gpt-4o-*-transcribe`, OpenRouter `mai-transcribe-1.5`), stream-only
  * models, asynchronous file jobs (`*-filetrans`), OpenRouter's `:free` and
  * `:batch` variants, and Vercel's `fish-audio/transcribe-2-pro`, listed at $0
- * (a placeholder price, not a free model).
+ * (a placeholder price, not a free model). That is why Fish Audio
+ * Transcribe 1 has a replacement on OpenRouter only.
  *
  * `.github/workflows/voice-models-drift-check.yml` compares this list with
  * those catalogs twice a week and raises a Linear alert for new, missing,
@@ -39,6 +41,8 @@ import {
 type GatewayTranscriptionModel = Omit<TranscriptionModel, 'priceTier'>
 
 const CHECKED_AT = '2026-12-14'
+
+const LIVE_PRICES_CHECKED_AT = '2026-12-24'
 
 const VERCEL_SOURCE = 'https://vercel.com/ai-gateway/models'
 
@@ -57,6 +61,24 @@ function languages(
   return { coverage: 'broad', count, autoDetect: true, hint }
 }
 
+/** https://docs.inworld.ai/stt/languages.md, the same list for both models. */
+const INWORLD_LANGUAGES = [
+  'ar', 'cs', 'da', 'de', 'el', 'en', 'es', 'fa', 'fi', 'fil', 'fr', 'hi',
+  'hu', 'id', 'it', 'ja', 'ko', 'mk', 'ms', 'nl', 'pl', 'pt', 'ro', 'ru',
+  'sv', 'th', 'tr', 'vi', 'yue', 'zh',
+]
+
+function inworldLanguages(
+  hint: VoiceInputLanguages['hint'],
+): VoiceInputLanguages {
+  return {
+    coverage: 'listed',
+    codes: INWORLD_LANGUAGES,
+    autoDetect: true,
+    hint,
+  }
+}
+
 function vercel(
   id: string,
   name: string,
@@ -72,7 +94,7 @@ function vercel(
     languages: languageInfo,
     returnsLanguage: false,
     priceSource: VERCEL_SOURCE,
-    priceCheckedAt: CHECKED_AT,
+    priceCheckedAt: LIVE_PRICES_CHECKED_AT,
   }
 }
 
@@ -91,7 +113,7 @@ function openrouter(
     languages: languageInfo,
     returnsLanguage: false,
     priceSource: OPENROUTER_SOURCE,
-    priceCheckedAt: CHECKED_AT,
+    priceCheckedAt: LIVE_PRICES_CHECKED_AT,
   }
 }
 
@@ -152,7 +174,7 @@ const vercelModels: GatewayTranscriptionModel[] = [
     'elevenlabs/scribe-v2',
     'Scribe v2',
     'ElevenLabs speech-to-text.',
-    perMinutePrice(0.00367),
+    perMinutePrice(0.003333),
     languages(90, 'none'),
   ),
   vercel(
@@ -184,33 +206,71 @@ const vercelModels: GatewayTranscriptionModel[] = [
     languages(60, 'none'),
   ),
   vercel(
-    'mistral/voxtral-mini-transcribe-3',
-    'Voxtral Mini Transcribe 3',
+    'deepgram/nova-3',
+    'Deepgram Nova-3',
+    'Deepgram speech-to-text.',
+    perMinutePrice(0.0043),
+    { coverage: 'broad', autoDetect: true, hint: 'single' },
+  ),
+  vercel(
+    'deepgram/nova-3-medical',
+    'Deepgram Nova-3 Medical',
+    'Deepgram speech-to-text tuned for medical terms. English only.',
+    perMinutePrice(0.0043),
+    { coverage: 'listed', codes: ['en'], autoDetect: false, hint: 'none' },
+  ),
+  vercel(
+    'mistral/voxtral-small-transcribe-3.1',
+    'Voxtral Small Transcribe 3.1',
+    'Mistral\'s larger speech-to-text model.',
+    perMinutePrice(0.004),
+    languages(54, 'none'),
+  ),
+  vercel(
+    'mistral/voxtral-mini-transcribe-3.1',
+    'Voxtral Mini Transcribe 3.1',
     'Mistral\'s small speech-to-text model.',
     perMinutePrice(0.0035),
-    languages(13, 'none'),
+    languages(54, 'none'),
   ),
   vercel(
     'mistral/voxtral-small-transcribe-3',
     'Voxtral Small Transcribe 3',
-    'Mistral\'s larger speech-to-text model.',
+    'The previous larger Mistral speech-to-text model.',
     perMinutePrice(0.004),
-    languages(13, 'none'),
+    languages(50, 'none'),
+  ),
+  vercel(
+    'mistral/voxtral-mini-transcribe-3',
+    'Voxtral Mini Transcribe 3',
+    'The previous small Mistral speech-to-text model.',
+    perMinutePrice(0.0035),
+    languages(50, 'none'),
+  ),
+  vercel(
+    'inworld/inworld-stt-1.5',
+    'Inworld STT-1.5',
+    'Inworld\'s current speech-to-text model.',
+    perMinutePrice(0.001667),
+    inworldLanguages('none'),
   ),
   vercel(
     'inworld/inworld-stt-1',
     'Inworld STT-1',
-    'Inworld speech-to-text.',
-    perMinutePrice(0.0025),
-    languages(null, 'none'),
+    'The previous Inworld speech-to-text model.',
+    perMinutePrice(0.001667),
+    inworldLanguages('none'),
   ),
-  vercel(
-    'fish-audio/transcribe-1',
-    'Fish Audio Transcribe 1',
-    'Fish Audio speech-to-text.',
-    perMinutePrice(0.006),
-    languages(null, 'none'),
-  ),
+  {
+    ...vercel(
+      'fish-audio/transcribe-1',
+      'Fish Audio Transcribe 1',
+      'Fish Audio speech-to-text.',
+      perMinutePrice(0.006),
+      languages(null, 'none'),
+    ),
+    retiredAt: '2026-12-31',
+  },
 ]
 
 const openrouterModels: GatewayTranscriptionModel[] = [
@@ -263,16 +323,13 @@ const openrouterModels: GatewayTranscriptionModel[] = [
     perMinutePrice(0.0043),
     { coverage: 'broad', autoDetect: true, hint: 'single' },
   ),
-  {
-    ...openrouter(
-      'elevenlabs/scribe-v3',
-      'Scribe v3',
-      'ElevenLabs\'s current speech-to-text model.',
-      perMinutePrice(0.003333),
-      languages(90),
-    ),
-    priceCheckedAt: '2026-12-22',
-  },
+  openrouter(
+    'elevenlabs/scribe-v3',
+    'Scribe v3',
+    'ElevenLabs\'s current speech-to-text model.',
+    perMinutePrice(0.003333),
+    languages(90),
+  ),
   openrouter(
     'elevenlabs/scribe-v2',
     'Scribe v2',
@@ -323,23 +380,37 @@ const openrouterModels: GatewayTranscriptionModel[] = [
     languages(100),
   ),
   openrouter(
-    'mistralai/voxtral-small-transcribe-3-0',
-    'Voxtral Small Transcribe 3',
+    'mistralai/voxtral-small-transcribe-3-1',
+    'Voxtral Small Transcribe 3.1',
     'Mistral\'s larger speech-to-text model.',
     perMinutePrice(0.004),
-    languages(13),
+    languages(54),
+  ),
+  openrouter(
+    'mistralai/voxtral-mini-transcribe-3-1',
+    'Voxtral Mini Transcribe 3.1',
+    'Mistral\'s small speech-to-text model.',
+    perMinutePrice(0.0035),
+    languages(54),
+  ),
+  openrouter(
+    'mistralai/voxtral-small-transcribe-3-0',
+    'Voxtral Small Transcribe 3',
+    'The previous larger Mistral speech-to-text model.',
+    perMinutePrice(0.004),
+    languages(50),
   ),
   openrouter(
     'mistralai/voxtral-mini-transcribe-3-0',
     'Voxtral Mini Transcribe 3',
-    'Mistral\'s small speech-to-text model.',
+    'The previous small Mistral speech-to-text model.',
     perMinutePrice(0.0035),
-    languages(13),
+    languages(50),
   ),
   openrouter(
     'mistralai/voxtral-mini-transcribe',
     'Voxtral Mini Transcribe',
-    'The previous small Mistral speech-to-text model.',
+    'An older small Mistral speech-to-text model.',
     perMinutePrice(0.003),
     languages(13),
   ),
@@ -428,19 +499,30 @@ const openrouterModels: GatewayTranscriptionModel[] = [
     languages(null),
   ),
   openrouter(
+    'inworld/inworld-stt-1.5',
+    'Inworld STT-1.5',
+    'Inworld speech-to-text.',
+    perMinutePrice(0.001667),
+    inworldLanguages('single'),
+  ),
+  openrouter(
     'fish-audio/transcribe-1-pro',
     'Fish Audio Transcribe 1 Pro',
     'Fish Audio speech-to-text.',
     perMinutePrice(0.006),
     languages(null),
   ),
-  openrouter(
-    'fish-audio/transcribe-1',
-    'Fish Audio Transcribe 1',
-    'Fish Audio speech-to-text.',
-    perMinutePrice(0.006),
-    languages(null),
-  ),
+  {
+    ...openrouter(
+      'fish-audio/transcribe-1',
+      'Fish Audio Transcribe 1',
+      'Fish Audio speech-to-text.',
+      perMinutePrice(0.006),
+      languages(null),
+    ),
+    retiredAt: '2026-12-31',
+    replacedBy: 'fish-audio/transcribe-1-pro',
+  },
 ]
 
 const cloudflareModels: GatewayTranscriptionModel[] = [

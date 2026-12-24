@@ -178,7 +178,7 @@ describe('buildVoiceInputProviderOptions', () => {
       .toEqual({ xai: {} })
   })
 
-  it('gives Vercel a hint only for OpenAI and Google, never the context', () => {
+  it('gives Vercel a hint only where it is accepted, never the context', () => {
     expect(buildVoiceInputProviderOptions(
       entryFor('vercel', 'openai/gpt-transcribe'),
       'de',
@@ -201,11 +201,31 @@ describe('buildVoiceInputProviderOptions', () => {
     )).toEqual({})
   })
 
+  it('tells Nova-3 on Vercel the language or asks it to detect one', () => {
+    const nova = entryFor('vercel', 'deepgram/nova-3')
+    const formatting = { punctuate: true, smartFormat: true }
+
+    expect(buildVoiceInputProviderOptions(nova, 'uk-UA', 'earlier text'))
+      .toEqual({ deepgram: { ...formatting, language: 'uk' } })
+    expect(buildVoiceInputProviderOptions(nova, null, 'earlier text'))
+      .toEqual({ deepgram: { ...formatting, detectLanguage: true } })
+    expect(buildVoiceInputProviderOptions(
+      entryFor('vercel', 'deepgram/nova-3-medical'),
+      'uk',
+      undefined,
+    )).toEqual({ deepgram: formatting })
+  })
+
   it('never includes diarization or speaker options', () => {
     const serialized = JSON.stringify([
       buildVoiceInputProviderOptions(openai, 'en', 'x'),
       buildVoiceInputProviderOptions(google, 'en', 'x'),
       buildVoiceInputProviderOptions(xai, 'en', 'x'),
+      buildVoiceInputProviderOptions(
+        entryFor('vercel', 'deepgram/nova-3'),
+        'en',
+        'x',
+      ),
     ])
 
     expect(serialized).not.toMatch(/diariz|speaker|reference/i)
