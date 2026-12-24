@@ -16,15 +16,24 @@ function getReplacementModelId(model: Model | null): string | null {
   return replacement.id
 }
 
+/**
+ * The model the next send uses: the open chat's own model when it has one
+ * (`useOpenChatModel()`), the user's global preference otherwise. A pick
+ * writes both.
+ */
 export function useUserModel() {
   const { defaultModel } = useRuntimeConfig().public
   const prefStorage = usePreferenceStorage()
+  const {
+    selection: openChatSelection,
+    pick: pickForOpenChat,
+  } = useOpenChatModelState()
 
   const selection = customRef<ModelSelection>((track, trigger) => ({
     get() {
       track()
 
-      const parsed = parseModelSelection(
+      const parsed = openChatSelection.value ?? parseModelSelection(
         prefStorage.getItem('model'),
         defaultModel as string,
       )
@@ -44,6 +53,7 @@ export function useUserModel() {
     },
     set(value) {
       prefStorage.setItem('model', serializeModelSelection(value))
+      pickForOpenChat(value)
       trigger()
     },
   }))

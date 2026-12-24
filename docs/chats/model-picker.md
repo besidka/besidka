@@ -22,6 +22,24 @@ bottom sheet that matches the "+" tools sheet
 its `layout` prop (`'popover' | 'sheet'`, default `'popover'`), so that modal
 and the desktop dropdown render exactly as before.
 
+## Which model is selected
+
+`useUserModel()` (`app/composables/model.ts`) is the only source. The model is
+one global preference (`model` in the preference storage), and an open chat can
+override it:
+
+- `app/pages/chats/[slug].vue` calls `useOpenChatModel()`. The chat opens with
+  the model of its last reply, read from the usage saved with that reply
+  (`app/utils/last-reply-model.ts`). The global preference is not written, so
+  `/chats/new` still starts with the user's own last pick (BES-636).
+- A pick in an open chat writes the preference and is kept for that chat until
+  the page reloads.
+- No override: a chat without a finished reply, a model that left the catalog,
+  a deep research model (a follow-up must not start a paid research), and a
+  model whose provider or gateway has no saved key.
+- A chat that was answered through a gateway opens with that gateway and
+  model, because the user chose them for that chat.
+
 ## Layout switch
 
 Both menus call `useMediaQuery('(min-width: 48rem)')`. The query is written
@@ -285,5 +303,8 @@ them; the rail specs assert it.
   unwinding, the breakpoint flip, the keyboard lift.
 - `tests/unit/components/ChatInput/ModelsTrigger/FilterSection.spec.ts` and
   the `sheet layout` blocks in the Panel and rail specs.
+- `tests/unit/composables/open-chat-model.spec.ts` and
+  `tests/unit/utils/last-reply-model.spec.ts`: the model an open chat starts
+  with.
 - `tests/e2e/chat/models-picker.spec.ts`: dropdown at 1280 px, sheet at
   375 px (filters, search, Escape, close button, backdrop, model pick).
