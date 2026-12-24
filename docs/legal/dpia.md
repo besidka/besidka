@@ -1290,7 +1290,7 @@ decided how to announce it (section 6, item 33).
   connector (section 6, item 29). Art. 9(2)(a): a separate consent per
   connector, bound to the origin, in the same tick as Art. 49(1)(a) for the
   transfer, naming the host (and the issuer host when different), asked again
-  when the origin, the issuer or `CONNECTOR_CONSENT_VERSION` (`2026-11-a`)
+  when the origin, the issuer or `CONNECTOR_CONSENT_VERSION` (`2026-12-a`)
   changes. The sign-up consent (`2026-11-a`) is unchanged and does not cover
   connectors. The server enforces the consent before any authenticated
   request (error `CONNECTOR_CONSENT_REQUIRED`) and withdrawal switches the
@@ -1849,7 +1849,7 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 89 | Directory browsing makes Besidka's server contact third-party servers (icons, anonymous MCP probes), which could be abused for SSRF or to track users | Low | Low | Only a directory id reaches the route, the stored address is used; `safeFetch`, magic-byte, size and SVG allowlist checks; no user data, token or cookie; results cached for all users so one user's browsing is not visible per request; per-user and per-host rate limits | built (#923) | Low |
 | 90 | A malicious skill steers the model to exfiltrate data or act | Medium | High | Imports and new skills over MCP saved switched off for review; an update is never used until the user accepts it, in the app, by approving its whole text on a chat card (BES-656), or in a question a connected app shows, signed and bound to the user, the app and the exact versions, never for hidden text, a high finding or a new or changed script (BES-659); rule findings and the optional TypeSafe AI marks on the review screen; untrusted framing; memory write lock while skill text is in the send; every connector call asks while an imported skill's body is in the send, unless the user granted the tool (owner decision 2026-11-20, row 97); the C-6 policy | built | Medium |
 | 91 | Hidden instructions or padding in skill files escape review | Medium | Medium | Plain-text viewer, findings for invisible characters, homoglyphs and long lines, optional add-only Jev marks with the parts not checked listed; no "clean" verdict | built | Medium (scanner bypasses are known) |
-| 92 | Skill scripts run in the user's Anthropic workspace and the copy is visible to the whole workspace, not zero-data-retention, and kept until deleted | Medium | Medium | Anthropic only; disclosure dialog with these facts; Labs opt-in; per-chat consent bound to the skill set; deletion on toggle-off, skill delete (refused while the provider delete fails) and account purge; key removal lists live copies | built (not checked with a real key) | Medium (a failed purge leaves the copy in the user's workspace) |
+| 92 | Skill scripts run in the user's Anthropic workspace and the copy is visible to the whole workspace, not zero-data-retention, and kept until deleted | Medium | Medium | Anthropic only; disclosure dialog with these facts; Labs opt-in; per-chat consent bound to the skill set; deletion on toggle-off, skill delete and account purge; after a failed delete on toggle-off or skill delete the user is told the name of the copy and where to delete it (BES-445); key removal lists live copies | built (not checked with a real key) | Medium (a failed delete, also one without a key, leaves the copy in the user's workspace) |
 | 93 | An import breaches a license or copyright | Medium | Medium | License classifier on the license file at the pinned commit; restricted licenses refused; an extra "I have the right to use this skill" tick for skills with no license; private storage only | built | Medium (classification is heuristic) |
 | 94 | Skill selection sends the user's message and skill descriptions to TypeSafe AI on ordinary sends | Low | Medium | Opt-in role, off by default including `null` settings; a local prefilter so most messages send nothing; never-store redaction; at most one call, merged with Auto web search when that runs; fails to no change | built | Low |
 | 95 | Skill text sent to TypeSafe AI for screening holds secrets or third-party data | Low | Medium | Runs only with the user's key and the screening toggle on; never-store redaction before chunking, hashing or caching; the cache keeps scores only; marks hold no text | built | Low |
@@ -2202,8 +2202,10 @@ beta on the same account, treat row 54 as high and review this DPIA first.
 34. **Server-written text in every chat through Auto connectors.** Once the
     model opens an Auto connector, its tool names and descriptions reach the
     provider of a chat the user may never have meant to use it in (risk row
-    88). The catalog itself carries none, and the off switch wins, but the
-    connector consent wording predates modes and does not name them.
+    88). The catalog itself carries none, and the off switch wins. **Closed
+    2026-12-24 (BES-446, owner decision):** the connector consent now says
+    that in Auto mode the AI can use the connector in any chat, and names the
+    risks of a server outside the EEA; every connector asks again.
 35. **Skill copies outside Besidka's reach.** A failed account purge, or a
     removed Anthropic key, leaves a skill copy in the user's own Anthropic
     workspace; Besidka cannot delete it then and the Privacy Policy tells the

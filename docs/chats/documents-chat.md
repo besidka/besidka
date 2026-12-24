@@ -55,6 +55,17 @@ the description promised attached-image ids the model never received, and a
 request to put an attached photo in a document failed. WebP is handled by
 BES-525.
 
+The system instructions carry `CREATE_DOCUMENT_INSTRUCTION` on every send that
+offers the tool (BES-655). Without it GPT-5.4 mini answered "Done, I made the
+file" to about half of the plain file requests and never called the tool. The
+rule in the tool description was not enough. The line stands near the start,
+right after the memory block. Lower down, after the artifact block, 9 of 38
+replies came back empty and 1 stopped at a promise. The line names other
+languages on purpose: without that, 6 of 8 requests in Ukrainian still got a
+false "I made the file". The line has one exception:
+for a CV, a cover letter or an invoice without the user's facts the model asks
+first. Without it the model made a CV with invented jobs and dates.
+
 The tool description tells the model that `create_document` makes new files
 with text, tables, lists, images and formulas on any model, so it is preferred
 for a new document and a new spreadsheet or PDF never "needs Run code". The

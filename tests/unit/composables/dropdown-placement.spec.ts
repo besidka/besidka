@@ -141,6 +141,87 @@ describe('useDropdownPlacement', () => {
     expect(isFlippedUp.value).toBe(false)
   })
 
+  it('tells a menu that does not fit how much room its side has', () => {
+    setVisualViewport({ offsetTop: 0, height: 300 })
+
+    const { dropdown, trigger, updatePlacement } = setup(100)
+
+    dropdown.open = true
+    updatePlacement()
+
+    expect(dropdown.style.getPropertyValue('--dropdown-free-height'))
+      .toBe('152px')
+
+    placeTrigger(trigger, 200)
+    updatePlacement()
+
+    expect(dropdown.style.getPropertyValue('--dropdown-free-height'))
+      .toBe('184px')
+  })
+
+  it('ends a list that does not fit inside the last row with room', () => {
+    setVisualViewport({ offsetTop: 0, height: 300 })
+
+    const { dropdown, menu, updatePlacement } = setup(100)
+    const rowTops = [4, 52, 109, 166]
+
+    for (const top of rowTops) {
+      const item = document.createElement('li')
+      const row = document.createElement('button')
+
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue({
+        top,
+        height: 48,
+      } as DOMRect)
+      item.append(row)
+      menu.append(item)
+    }
+
+    dropdown.open = true
+    updatePlacement()
+
+    expect(dropdown.style.getPropertyValue('--dropdown-free-height'))
+      .toBe('145px')
+  })
+
+  it.each([
+    { right: 220, isStart: true },
+    { right: 382, isStart: false },
+  ])('aligns a 256 px menu to the start, trigger end at $right: $isStart',
+    ({ right, isStart }) => {
+      const {
+        dropdown,
+        trigger,
+        menu,
+        isStartAligned,
+        updatePlacement,
+      } = setup(100)
+
+      Object.defineProperty(menu, 'offsetWidth', { value: 256 })
+      vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
+        top: 100,
+        bottom: 132,
+        right,
+      } as DOMRect)
+      dropdown.open = true
+      updatePlacement()
+
+      expect(isStartAligned.value).toBe(isStart)
+    })
+
+  it('sets no height for a menu that fits, also after it did not', () => {
+    setVisualViewport({ offsetTop: 0, height: 300 })
+
+    const { dropdown, updatePlacement } = setup(100)
+
+    dropdown.open = true
+    updatePlacement()
+    setVisualViewport({ offsetTop: 0, height: 800 })
+    updatePlacement()
+
+    expect(dropdown.style.getPropertyValue('--dropdown-free-height')).toBe('')
+  })
+
   it('falls back to innerHeight without a visual viewport', () => {
     setVisualViewport(null)
     setInnerHeight(800)

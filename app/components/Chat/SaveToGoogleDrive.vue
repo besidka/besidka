@@ -21,12 +21,13 @@
     <details
       v-else-if="isAvailable && convertLabel"
       ref="saveMenu"
-      class="dropdown dropdown-end"
-      :class="isFlippedUp ? 'dropdown-top' : 'dropdown-bottom'"
+      class="dropdown"
+      :class="[
+        isFlippedUp ? 'dropdown-top' : 'dropdown-bottom',
+        isStartAligned ? 'dropdown-start' : 'dropdown-end',
+      ]"
       data-testid="save-to-google-drive-menu"
       @toggle="updatePlacement"
-      @keydown.esc="onMenuEscape"
-      @focusout="onMenuFocusOut"
     >
       <summary
         v-tooltip="'Save to Google Drive'"
@@ -60,38 +61,39 @@
       <div
         class="dropdown-content z-50 w-64"
         :class="isFlippedUp ? 'pb-2' : 'pt-2'"
-        @mousedown.prevent
       >
-        <ul class="menu menu-sm w-64 rounded-box bg-base-100 p-1 shadow-lg">
-          <li>
-            <button
-              type="button"
-              data-testid="save-to-google-drive-convert"
-              @click="onSave(true)"
-            >
-              <Icon
-                :name="GOOGLE_DRIVE_ICON"
-                size="14"
-                aria-hidden="true"
-              />
-              {{ convertLabel }}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              data-testid="save-to-google-drive-original"
-              @click="onSave(false)"
-            >
-              <Icon
-                name="lucide:file"
-                size="14"
-                aria-hidden="true"
-              />
-              {{ officeLabel }}
-            </button>
-          </li>
-        </ul>
+        <div class="rounded-box bg-base-100 shadow-lg">
+          <ul class="menu menu-sm menu-touch w-64 rounded-box p-1">
+            <li>
+              <button
+                type="button"
+                data-testid="save-to-google-drive-convert"
+                @click="onSave(true)"
+              >
+                <Icon
+                  :name="GOOGLE_DRIVE_ICON"
+                  size="14"
+                  aria-hidden="true"
+                />
+                {{ convertLabel }}
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                data-testid="save-to-google-drive-original"
+                @click="onSave(false)"
+              >
+                <Icon
+                  name="lucide:file"
+                  size="14"
+                  aria-hidden="true"
+                />
+                {{ officeLabel }}
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
     </details>
     <button
@@ -172,9 +174,14 @@ const statusText = shallowRef<string>('')
 const saveButton = useTemplateRef<HTMLButtonElement>('saveButton')
 const openLink = useTemplateRef<HTMLAnchorElement>('openLink')
 const saveMenu = useTemplateRef<HTMLDetailsElement>('saveMenu')
-const { isFlippedUp, updatePlacement } = useDropdownPlacement(saveMenu)
+const {
+  isFlippedUp,
+  isStartAligned,
+  updatePlacement,
+} = useDropdownPlacement(saveMenu)
 
 onClickOutside(saveMenu, closeMenu)
+useDropdownKeyboard(saveMenu)
 
 const saved = computed(() => {
   return getSaved(props.storageKey)
@@ -202,7 +209,7 @@ const openLabel = computed<string>(() => {
 
 const classes = computed<string>(() => {
   return props.variant === 'button'
-    ? 'btn btn-sm btn-soft'
+    ? 'btn btn-sm btn-soft hitslop'
     : 'btn btn-circle btn-xs btn-soft'
 })
 
@@ -220,26 +227,6 @@ function closeMenu() {
   if (saveMenu.value) {
     saveMenu.value.open = false
   }
-}
-
-function onMenuEscape(event: KeyboardEvent) {
-  if (!saveMenu.value?.open) {
-    return
-  }
-
-  event.preventDefault()
-  closeMenu()
-  saveMenu.value.querySelector<HTMLElement>('summary')?.focus()
-}
-
-function onMenuFocusOut(event: FocusEvent) {
-  const nextTarget = event.relatedTarget
-
-  if (!(nextTarget instanceof Node) || saveMenu.value?.contains(nextTarget)) {
-    return
-  }
-
-  closeMenu()
 }
 
 async function onSave(convert: boolean) {

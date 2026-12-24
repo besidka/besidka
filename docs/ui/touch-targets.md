@@ -20,6 +20,8 @@ asked for this many times; it is a hard rule, not a preference.
   (32 + 16 = 48). Rows stacked closer than 48 px, such as the items of a
   dropdown menu, use `pointer-coarse:min-h-12` instead: on a touch screen each
   row becomes 48 px tall, with a mouse it keeps its compact height.
+  A small dropdown menu gets this for all its items from the `menu-touch`
+  utility on its list (`docs/ui/dropdown-menus.md`).
 - A narrower slop is allowed only where a full one would overlap a neighbor
   that cannot move, for example `hitslop before:h-11` on filter chips. Say why
   in the pull request.

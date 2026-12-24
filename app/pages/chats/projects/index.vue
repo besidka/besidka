@@ -115,8 +115,8 @@
               tabindex="0"
               :aria-label="`Open project ${project.name}`"
               @click="onProjectCardClick($event, project.id)"
-              @keydown.enter.prevent="openProject(project.id)"
-              @keydown.space.prevent="openProject(project.id)"
+              @keydown.enter.self.prevent="openProject(project.id)"
+              @keydown.space.self.prevent="openProject(project.id)"
             >
               <div class="card-body p-4">
                 <div class="flex items-start justify-between gap-2">
@@ -131,9 +131,9 @@
                   <div class="shrink-0">
                     <ProjectsActionsDropdown
                       :project="project"
-                      @pin="togglePin(project.id)"
+                      @pin="togglePin(project.id, !project.pinnedAt)"
                       @rename="openRenameModal(project)"
-                      @archive="toggleArchive(project.id)"
+                      @archive="toggleArchive(project.id, !project.archivedAt)"
                       @delete="onDeleteProject(project.id)"
                     />
                   </div>
@@ -171,8 +171,8 @@
               tabindex="0"
               :aria-label="`Open project ${project.name}`"
               @click="onProjectCardClick($event, project.id)"
-              @keydown.enter.prevent="openProject(project.id)"
-              @keydown.space.prevent="openProject(project.id)"
+              @keydown.enter.self.prevent="openProject(project.id)"
+              @keydown.space.self.prevent="openProject(project.id)"
             >
               <div class="card-body p-4">
                 <div class="flex items-start justify-between gap-2">
@@ -187,9 +187,9 @@
                   <div class="shrink-0">
                     <ProjectsActionsDropdown
                       :project="project"
-                      @pin="togglePin(project.id)"
+                      @pin="togglePin(project.id, !project.pinnedAt)"
                       @rename="openRenameModal(project)"
-                      @archive="toggleArchive(project.id)"
+                      @archive="toggleArchive(project.id, !project.archivedAt)"
                       @delete="onDeleteProject(project.id)"
                     />
                   </div>
@@ -436,7 +436,7 @@ function onSearchKeydown(event: KeyboardEvent) {
     return
   }
 
-  if (event.key === 'Escape' && search.value) {
+  if (event.key === 'Escape' && !event.defaultPrevented && search.value) {
     search.value = ''
   }
 }

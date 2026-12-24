@@ -276,6 +276,106 @@ describe('useVoiceInput', () => {
     expect(voice.notice.value).toBeNull()
   })
 
+  describe('after a model was replaced', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-02') })
+      keyProviderIds.value = ['qwen']
+      voiceSettings.value.noticeAckProviders = ['qwen']
+    })
+
+    it('tells about the new model before the first dictation', async () => {
+      voiceSettings.value.model = 'qwen3-asr-flash'
+      voiceSettings.value.language = 'uk'
+
+      const { voice } = await mountVoiceInput()
+
+      await voice.start()
+
+      expect(voice.notice.value).toEqual({
+        kind: 'model-replaced',
+        modelId: 'qwen-audio-3.1-asr-flash',
+        modelName: 'Qwen-Audio 3.1 ASR Flash',
+        replacedName: 'Qwen3 ASR Flash',
+        unlistedLanguages: ['uk'],
+      })
+      expect(mocks.startCapture).not.toHaveBeenCalled()
+
+      await voice.acknowledgeAndStart()
+
+      expect(mocks.setVoiceInput).toHaveBeenCalledWith({
+        model: 'qwen-audio-3.1-asr-flash',
+      })
+      expect(voice.status.value).toBe('recording')
+      expect(voice.notice.value).toBeNull()
+    })
+
+    it('names the lost languages with Auto-detect and nothing saved',
+      async () => {
+        const { voice } = await mountVoiceInput()
+
+        await voice.start()
+
+        expect(voice.notice.value).toMatchObject({
+          kind: 'model-replaced',
+          unlistedLanguages: ['uk', 'is'],
+        })
+        expect(mocks.startCapture).not.toHaveBeenCalled()
+      })
+
+    it('names no language when the new model lists the set one', async () => {
+      voiceSettings.value.model = 'qwen3-asr-flash'
+      voiceSettings.value.language = 'de'
+
+      const { voice } = await mountVoiceInput()
+
+      await voice.start()
+
+      expect(voice.notice.value).toMatchObject({
+        kind: 'model-replaced',
+        unlistedLanguages: [],
+      })
+    })
+
+    it('starts at once when the new model is saved', async () => {
+      voiceSettings.value.model = 'qwen-audio-3.1-asr-flash'
+
+      const { voice } = await mountVoiceInput()
+
+      await voice.start()
+
+      expect(voice.notice.value).toBeNull()
+      expect(voice.status.value).toBe('recording')
+    })
+
+    it('keeps the new model for a user who starts after the change',
+      async () => {
+        voiceSettings.value.noticeAckProviders = []
+        isVoiceTransferGranted.value = false
+
+        const { voice } = await mountVoiceInput()
+
+        await voice.start()
+        await flushPromises()
+
+        expect(mocks.setVoiceInput).toHaveBeenCalledWith({
+          noticeAckProviders: ['qwen'],
+          model: 'qwen-audio-3.1-asr-flash',
+        })
+      })
+
+    it('says nothing before the day', async () => {
+      vi.setSystemTime(new Date('2027-02-28'))
+      voiceSettings.value.model = 'qwen3-asr-flash'
+
+      const { voice } = await mountVoiceInput()
+
+      await voice.start()
+
+      expect(voice.notice.value).toBeNull()
+      expect(voice.status.value).toBe('recording')
+    })
+  })
+
   it('asks the voice transfer consent before recording to DeepSeek',
     async () => {
       keyProviderIds.value = ['deepseek']

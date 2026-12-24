@@ -1,11 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_SECONDS_PER_TEST,
-  FILES_THAT_RUN_ALONE,
   assignShards,
   collectSpecEntries,
   parseShardArgument,
@@ -106,31 +105,16 @@ describe('assignShards', () => {
 })
 
 describe('selectLanes', () => {
-  const alone = ['area/spec-03.spec.ts', 'area/spec-11.spec.ts']
-
   it('runs every spec file in exactly one lane of one shard', () => {
     const entries = createEntries(47)
     const weights = createWeights(entries)
-    const files = [1, 2, 3, 4].flatMap((index) => {
-      return selectLanes(entries, weights, {
-        index,
-        count: 4,
-        lanes: 2,
-        alone,
-      }).flatMap(lane => lane.files)
+    const shards = [1, 2, 3].map((index) => {
+      return selectLanes(entries, weights, { index, count: 3, lanes: 2 })
     })
+    const files = shards.flat().flatMap(lane => lane.files)
 
+    expect(shards.map(lanes => lanes.length)).toEqual([2, 2, 2])
     expect(files.toSorted()).toEqual(entries.map(entry => entry.file))
-  })
-
-  it('gives the last shard one lane with the files that run alone', () => {
-    const entries = createEntries(47)
-    const lanesOfShards = [1, 2, 3, 4].map((index) => {
-      return selectLanes(entries, {}, { index, count: 4, lanes: 2, alone })
-    })
-
-    expect(lanesOfShards.map(lanes => lanes.length)).toEqual([2, 2, 2, 1])
-    expect(lanesOfShards[3]?.[0]?.files).toEqual(alone)
   })
 
   it('runs everything in one lane when there is one shard', () => {
@@ -138,7 +122,6 @@ describe('selectLanes', () => {
       index: 1,
       count: 1,
       lanes: 2,
-      alone,
     })
 
     expect(lanes).toHaveLength(1)
@@ -150,16 +133,9 @@ describe('selectLanes', () => {
       index: 1,
       count: 2,
       lanes: 2,
-      alone,
     })
 
     expect(lanes).toEqual([{ files: ['area/spec-00.spec.ts'], seconds: 12 }])
-  })
-
-  it('names files that exist', () => {
-    for (const file of FILES_THAT_RUN_ALONE) {
-      expect(existsSync(`tests/e2e/${file}`), file).toBe(true)
-    }
   })
 })
 

@@ -151,6 +151,76 @@ describe('Profile/Connectors/ConnectDialog', () => {
         .toHaveBeenCalledWith('https://auth.linear.app/authorize?state=x')
     })
 
+  it.each([
+    ['oauth', OAUTH_DISCOVERY, 'auth.linear.app'],
+    ['header', { ...OAUTH_DISCOVERY, authType: 'header', issuerHost: null },
+      null],
+  ])('asks only for the new consent text while the %s sign-in still fits',
+    async (authType, discovery, issuerHost) => {
+      connector.value = createConnectorItem({
+        status: 'ready',
+        authType: authType as 'oauth' | 'header',
+        consent: {
+          state: 'outdated',
+          issuerHost,
+          givenAt: '2026-11-20T10:00:00.000Z',
+        },
+      })
+      respond({
+        '/connect/discover': discovery,
+        '/consent': { connector: {} },
+      })
+
+      const wrapper = await mountDialog()
+
+      await checkTestId('connector-consent-checkbox')
+      await clickTestId('connector-consent-continue')
+
+      expect(wrapper.emitted('connected')).toEqual([['conn1']])
+      expect(findByTestId('connector-connect-sign-in')).toBeNull()
+      expect(mocks.fetch.mock.calls.map(([url]) => url)).toEqual([
+        '/api/v1/connectors/conn1/connect/discover',
+        '/api/v1/connectors/conn1/consent',
+      ])
+    })
+
+  it.each([
+    ['another issuer signs the user in', {
+      status: 'ready',
+      consent: {
+        state: 'outdated',
+        issuerHost: 'old.linear.app',
+        givenAt: '2026-11-20T10:00:00.000Z',
+      },
+    }],
+    ['the sign-in ended', {
+      status: 'needs-auth',
+      consent: {
+        state: 'outdated',
+        issuerHost: 'auth.linear.app',
+        givenAt: '2026-11-20T10:00:00.000Z',
+      },
+    }],
+  ] as const)('asks for a new sign-in after an outdated consent when %s',
+    async (_reason, overrides) => {
+      connector.value = createConnectorItem({
+        authType: 'oauth',
+        ...overrides,
+      })
+      respond({
+        '/connect/discover': OAUTH_DISCOVERY,
+        '/consent': { connector: {} },
+      })
+
+      const wrapper = await mountDialog()
+
+      await checkTestId('connector-consent-checkbox')
+      await clickTestId('connector-consent-continue')
+
+      expect(findByTestId('connector-connect-sign-in')).not.toBeNull()
+      expect(wrapper.emitted('connected')).toBeUndefined()
+    })
+
   it('offers the three modes on the consent step, preselected to the '
     + 'current one, and leaves an unchanged mode alone', async () => {
     respond({

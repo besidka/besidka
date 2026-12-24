@@ -352,6 +352,7 @@ import type {
 } from '#shared/utils/voice-input'
 import {
   countVoiceInputLanguages,
+  coversVoiceInputLanguage,
   getVoiceInputLanguageTier,
   getVoiceInputReplacement,
 } from '#shared/utils/voice-input'
@@ -545,16 +546,13 @@ function describeStatus(entry: TranscriptionModelEntry): string {
 }
 
 function languageWarning(entry: TranscriptionModelEntry): string | null {
-  const language = voiceInput.value.language
-  const { languages } = entry.model
+  const { language } = voiceInput.value
 
-  if (!language || languages.coverage !== 'listed') {
+  if (!language || coversVoiceInputLanguage(entry.model.languages, language)) {
     return null
   }
 
-  const base = language.split('-')[0] ?? language
-
-  return languages.codes?.includes(base) ? null : 'Language not listed'
+  return 'Language not listed'
 }
 
 function toggleDetail(entryId: string) {

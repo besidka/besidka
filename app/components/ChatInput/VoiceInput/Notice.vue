@@ -66,9 +66,20 @@
           Add the key
         </NuxtLink>
         <button
-          v-if="notice.kind === 'choose-model'"
+          v-if="notice.kind === 'model-replaced'"
           type="button"
           class="btn btn-xs btn-primary min-h-8 hitslop"
+          data-testid="voice-input-notice-continue"
+          @pointerdown.prevent
+          @click="emit('start')"
+        >
+          Continue
+        </button>
+        <button
+          v-if="isModelChoiceOffered"
+          type="button"
+          class="btn btn-xs min-h-8 hitslop"
+          :class="notice.kind === 'choose-model' ? 'btn-primary' : 'btn-soft'"
           data-testid="voice-input-notice-choose-model"
           @click="emit('chooseModel')"
         >
@@ -88,7 +99,7 @@
           data-testid="voice-input-notice-dismiss"
           @click="emit('dismiss')"
         >
-          {{ notice.kind === 'first-use' ? 'Not now' : 'Dismiss' }}
+          {{ isStartOffered ? 'Not now' : 'Dismiss' }}
         </button>
       </span>
     </div>
@@ -107,6 +118,7 @@ import {
   isVoiceInputGatewayRoute,
 } from '#shared/utils/voice-input'
 import type { VoiceInputRouteId } from '#shared/utils/voice-input'
+import { getUnlistedLanguagesText } from '~/utils/voice-input/languages'
 
 const props = defineProps<{
   notice: VoiceInputNotice
@@ -130,6 +142,16 @@ const INTERRUPTED_TEXT: Record<VoiceInputStopReason, string> = {
   length: 'Recording stopped: the message reached its length limit.',
 }
 
+const isModelChoiceOffered = computed<boolean>(() => {
+  return props.notice.kind === 'choose-model'
+    || props.notice.kind === 'model-replaced'
+})
+
+const isStartOffered = computed<boolean>(() => {
+  return props.notice.kind === 'first-use'
+    || props.notice.kind === 'model-replaced'
+})
+
 const iconName = computed<string>(() => {
   switch (props.notice.kind) {
     case 'denied':
@@ -142,6 +164,7 @@ const iconName = computed<string>(() => {
     case 'key-problem':
       return 'lucide:key-round'
     case 'choose-model':
+    case 'model-replaced':
       return 'lucide:audio-lines'
     default:
       return 'lucide:mic'
@@ -179,6 +202,11 @@ const text = computed<string>(() => {
         + 'Besidka does not keep it.'
         : `Your recording goes to ${notice.providerName} with your own `
           + 'key to be turned into text. Besidka does not keep it.'
+    case 'model-replaced':
+      return `${notice.replacedName} was retired. Dictation now uses `
+        + `${notice.modelName}.${notice.unlistedLanguages.length
+          ? ` It ${getUnlistedLanguagesText(notice.unlistedLanguages)}.`
+          : ''}`
     case 'denied':
       return isIosInstalledApp()
         ? 'Microphone access is blocked. Tap the mic again: iOS asks each '

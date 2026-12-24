@@ -1376,7 +1376,9 @@ const connectorSuggestion = computed(() => {
 
   return findMentionedConnector({
     text: message.value.trim() || lastSentConnectorText.value,
-    candidates: composerConnectors.items.value,
+    candidates: composerConnectors.items.value.filter((item) => {
+      return !item.needsConsent
+    }),
     selectedIds: composerConnectors.availableIds.value,
     dismissedIds: dismissedConnectorIds.value,
   })

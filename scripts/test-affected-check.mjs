@@ -1164,6 +1164,24 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/clipboard-html.spec.ts',
     'tests/e2e/chat/code-highlighting.spec.ts',
   ]
+  const dropdownKeyboardTests = [
+    'tests/unit/composables/dropdown-keyboard.spec.ts',
+    'tests/unit/components/Chat/Artifact/Detail.client.spec.ts',
+    'tests/unit/components/Chat/GoogleFileDownload.spec.ts',
+    'tests/unit/components/Chat/SaveToGoogleDrive.spec.ts',
+    'tests/unit/components/ChatInput/ModelsTrigger/FilterDropdown.spec.ts',
+    'tests/unit/components/Confirmation.spec.ts',
+    'tests/unit/components/History/ActionsDropdown.spec.ts',
+    'tests/unit/components/History/ArtifactRow.spec.ts',
+    'tests/unit/components/History/DocumentRow.spec.ts',
+    'tests/unit/components/Profile/Memory/Entries/Toolbar.spec.ts',
+    'tests/unit/components/Profile/Photo/EditButton.spec.ts',
+    'tests/unit/components/Profile/Skills/NewMenu.spec.ts',
+    'tests/unit/components/Profile/Skills/Row.spec.ts',
+    'tests/unit/components/Projects/ActionsDropdown.spec.ts',
+    'tests/unit/components/Projects/Knowledge/Menu.spec.ts',
+    'tests/unit/components/prose/MermaidActionMenu.spec.ts',
+  ]
   const historyProjectsTests = [
     'tests/unit/components/History/PageShell.spec.ts',
     'tests/unit/components/History/ActionsDropdown.spec.ts',
@@ -4010,6 +4028,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/studio-publish.spec.ts'],
     },
     {
+      pattern: /^(scripts\/(pr|ios-check|ci\/ios-check)\.mjs|\.github\/workflows\/ios-check\.yml|tests\/unit\/scripts\/ios-check\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/ios-check.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/(pr|preview-sign-in|ci\/preview-sign-in)\.mjs|\.github\/workflows\/preview-sign-in\.yml|tests\/unit\/scripts\/preview-sign-in\.spec\.ts)$/,
       tests: ['tests/unit/scripts/preview-sign-in.spec.ts'],
     },
@@ -4993,6 +5015,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^app\/components\/History\/.*\.vue$/,
       tests: historyProjectsTests,
+    },
+    {
+      pattern: /^app\/composables\/dropdown-keyboard\.ts$/,
+      tests: dropdownKeyboardTests,
     },
     {
       pattern: /^app\/components\/Projects\/ActionsDropdown\.vue$/,
@@ -6214,6 +6240,7 @@ export function getAffectedTests(changedFiles) {
       pattern: /^server\/utils\/evlog-drains\.ts$/,
       tests: [
         'tests/unit/utils/evlog-drains.spec.ts',
+        'tests/unit/utils/evlog-axiom-workers.spec.ts',
         'tests/integration/server/evlog-client-ingest-guard-plugin.spec.ts',
       ],
     },

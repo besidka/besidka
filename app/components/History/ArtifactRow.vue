@@ -135,7 +135,7 @@
     >
       <summary
         data-testid="artifact-row-actions-trigger"
-        class="btn btn-ghost btn-sm sm:btn-xs btn-circle"
+        class="btn btn-ghost btn-sm sm:btn-xs btn-circle hitslop"
         aria-label="Artifact actions"
       >
         <Icon name="lucide:ellipsis-vertical" size="16" />
@@ -145,86 +145,88 @@
         :class="isFlippedUp ? 'pb-2' : 'pt-2'"
         data-testid="artifact-row-actions-menu"
       >
-        <ul
-          tabindex="0"
-          class="menu menu-sm bg-base-100 rounded-box shadow-lg w-64 p-1"
-        >
-          <li
-            v-tooltip="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
-            :class="{ 'menu-disabled pointer-events-auto': isOpenDisabled }"
+        <div class="rounded-box bg-base-100 shadow-lg">
+          <ul
+            tabindex="0"
+            class="menu menu-sm menu-touch rounded-box w-64 p-1"
           >
-            <button
-              type="button"
-              :disabled="isOpenDisabled"
-              :aria-description="
-                isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined
-              "
-              data-testid="artifact-action-open"
-              @click="onOpen"
+            <li
+              v-tooltip="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
+              :class="{ 'menu-disabled pointer-events-auto': isOpenDisabled }"
             >
-              <Icon name="lucide:panel-right-open" size="14" />
-              Open
-            </button>
-          </li>
-          <li v-if="hasOriginChat">
-            <NuxtLink
-              :to="`/chats/${artifact.originChatSlug}`"
-              data-testid="artifact-action-open-chat"
-              @click="closeDropdown"
+              <button
+                type="button"
+                :disabled="isOpenDisabled"
+                :aria-description="
+                  isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined
+                "
+                data-testid="artifact-action-open"
+                @click="onOpen"
+              >
+                <Icon name="lucide:panel-right-open" size="14" />
+                Open
+              </button>
+            </li>
+            <li v-if="hasOriginChat">
+              <NuxtLink
+                :to="`/chats/${artifact.originChatSlug}`"
+                data-testid="artifact-action-open-chat"
+                @click="closeDropdown"
+              >
+                <Icon name="lucide:message-circle" size="14" />
+                Open chat
+              </NuxtLink>
+            </li>
+            <li>
+              <button
+                type="button"
+                data-testid="artifact-action-select"
+                @click="onSelect"
+              >
+                <Icon name="lucide:check-square" size="14" />
+                Select
+              </button>
+            </li>
+            <li v-if="canShare && !artifact.takenDown">
+              <button
+                type="button"
+                data-testid="artifact-action-share"
+                @click="onShare"
+              >
+                <Icon name="lucide:share-2" size="14" />
+                Share…
+              </button>
+            </li>
+            <li
+              v-tooltip="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
+              :class="{ 'menu-disabled pointer-events-auto': isOpenDisabled }"
             >
-              <Icon name="lucide:message-circle" size="14" />
-              Open chat
-            </NuxtLink>
-          </li>
-          <li>
-            <button
-              type="button"
-              data-testid="artifact-action-select"
-              @click="onSelect"
-            >
-              <Icon name="lucide:check-square" size="14" />
-              Select
-            </button>
-          </li>
-          <li v-if="canShare && !artifact.takenDown">
-            <button
-              type="button"
-              data-testid="artifact-action-share"
-              @click="onShare"
-            >
-              <Icon name="lucide:share-2" size="14" />
-              Share…
-            </button>
-          </li>
-          <li
-            v-tooltip="isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined"
-            :class="{ 'menu-disabled pointer-events-auto': isOpenDisabled }"
-          >
-            <button
-              type="button"
-              :disabled="isOpenDisabled"
-              :aria-description="
-                isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined
-              "
-              data-testid="artifact-action-download"
-              @click="onDownload"
-            >
-              <Icon name="lucide:download" size="14" />
-              Download
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              class="text-error"
-              data-testid="artifact-action-delete"
-              @click="onDelete"
-            >
-              <Icon name="lucide:trash-2" size="14" />
-              Delete
-            </button>
-          </li>
-        </ul>
+              <button
+                type="button"
+                :disabled="isOpenDisabled"
+                :aria-description="
+                  isOpenDisabled ? TAKEN_DOWN_TOOLTIP : undefined
+                "
+                data-testid="artifact-action-download"
+                @click="onDownload"
+              >
+                <Icon name="lucide:download" size="14" />
+                Download
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                class="text-error"
+                data-testid="artifact-action-delete"
+                @click="onDelete"
+              >
+                <Icon name="lucide:trash-2" size="14" />
+                Delete
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
     </details>
   </li>
@@ -276,6 +278,7 @@ const emit = defineEmits<{
 
 const dropdownRef = useTemplateRef<HTMLDetailsElement>('dropdownRef')
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdownRef)
+useDropdownKeyboard(dropdownRef)
 
 const isPicker = computed<boolean>(() => {
   return props.mode === 'picker'

@@ -101,167 +101,170 @@
           :input="mermaidMenuInput"
         />
       </div>
-      <button
-        v-if="!isStreaming && newerVersion"
-        type="button"
-        class="btn btn-sm btn-soft btn-primary"
-        data-testid="artifact-newer-version"
-        @click="onShowNewerVersion"
-      >
-        v{{ newerVersion }} is available, show
-      </button>
-      <span
-        v-if="isStreaming"
-        class="text-xs text-base-content/60"
-        data-testid="artifact-streaming"
-      >
-        Writing…
-      </span>
-      <select
-        v-else-if="versionOptions.length"
-        class="select select-sm w-auto"
-        aria-label="Version"
-        data-testid="artifact-version-select"
-        :value="selectedVersion ?? undefined"
-        :disabled="versionOptions.length < 2"
-        @change="onVersionChange"
-      >
-        <option
-          v-for="version in versionOptions"
-          :key="version"
-          :value="version"
+      <div class="ml-auto flex items-center gap-2">
+        <button
+          v-if="!isStreaming && newerVersion"
+          type="button"
+          class="btn btn-sm btn-soft btn-primary"
+          data-testid="artifact-newer-version"
+          @click="onShowNewerVersion"
         >
-          v{{ version }}
-        </option>
-      </select>
-      <details
-        ref="actionsMenu"
-        class="dropdown dropdown-end"
-        @keydown.esc="onActionsEscape"
-        @focusout="onActionsFocusOut"
-        @keydown.tab="onActionsTab"
-      >
-        <summary
-          v-tooltip="'Artifact actions'"
-          class="btn btn-sm btn-ghost btn-circle"
-          aria-label="Artifact actions"
-          data-testid="artifact-actions"
+          v{{ newerVersion }} is available, show
+        </button>
+        <span
+          v-if="isStreaming"
+          class="text-xs text-base-content/60"
+          data-testid="artifact-streaming"
         >
-          <Icon
-            name="lucide:ellipsis"
-            size="18"
-          />
-        </summary>
-        <div
-          class="dropdown-content z-50 w-56 pt-2"
-          data-testid="artifact-actions-menu"
-          @mousedown.prevent
+          Writing…
+        </span>
+        <select
+          v-else-if="versionOptions.length"
+          class="select select-sm w-auto"
+          aria-label="Version"
+          data-testid="artifact-version-select"
+          :value="selectedVersion ?? undefined"
+          :disabled="versionOptions.length < 2"
+          @change="onVersionChange"
         >
-          <ul class="menu menu-sm w-full rounded-box bg-base-100 p-1 shadow-lg">
-            <li>
-              <button
-                type="button"
-                :disabled="!sourceText"
-                data-testid="artifact-action-copy"
-                @click="onCopyCode"
-              >
-                <Icon
-                  name="lucide:copy"
-                  size="14"
-                />
-                Copy code
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                :disabled="!content"
-                data-testid="artifact-action-download-source"
-                @click="onDownloadSource"
-              >
-                <Icon
-                  name="lucide:download"
-                  size="14"
-                />
-                Download source
-              </button>
-            </li>
-            <li v-if="canDownloadHtml">
-              <button
-                type="button"
-                :disabled="!content"
-                data-testid="artifact-action-download-html"
-                @click="onDownloadHtml"
-              >
-                <Icon
-                  name="lucide:file-code"
-                  size="14"
-                />
-                Download as HTML
-              </button>
-            </li>
-            <li v-if="canShare">
-              <button
-                type="button"
-                data-testid="artifact-action-share"
-                @click="onOpenShare"
-              >
-                <Icon
-                  name="lucide:link"
-                  size="14"
-                />
-                Share link
-              </button>
-            </li>
-            <li v-if="canResetStorage">
-              <button
-                type="button"
-                data-testid="artifact-action-reset-storage"
-                @click="onResetStorage"
-              >
-                <Icon
-                  name="lucide:rotate-ccw"
-                  size="14"
-                />
-                Reset saved progress
-              </button>
-            </li>
-            <li v-if="layout === 'docked'">
-              <button
-                type="button"
-                data-testid="artifact-action-full-width"
-                @click="onToggleFullWidth"
-              >
-                <Icon
-                  :name="isFullWidth
-                    ? 'lucide:minimize-2'
-                    : 'lucide:maximize-2'"
-                  size="14"
-                />
-                {{ isFullWidth ? 'Exit full width' : 'Full width' }}
-              </button>
-            </li>
-            <li
-              v-if="canDelete"
-              class="mt-1 border-t border-base-300 pt-1"
-            >
-              <button
-                type="button"
-                class="text-error"
-                :disabled="isDeleting"
-                data-testid="artifact-action-delete"
-                @click="onDeleteArtifact"
-              >
-                <Icon
-                  name="lucide:trash-2"
-                  size="14"
-                />
-                Delete artifact
-              </button>
-            </li>
-          </ul>
-        </div>
-      </details>
+          <option
+            v-for="version in versionOptions"
+            :key="version"
+            :value="version"
+          >
+            v{{ version }}
+          </option>
+        </select>
+        <details
+          ref="actionsMenu"
+          class="dropdown dropdown-end"
+          :class="isFlippedUp ? 'dropdown-top' : 'dropdown-bottom'"
+          @toggle="updatePlacement"
+        >
+          <summary
+            v-tooltip="'Artifact actions'"
+            class="btn btn-sm btn-ghost btn-circle hitslop"
+            aria-label="Artifact actions"
+            data-testid="artifact-actions"
+          >
+            <Icon
+              name="lucide:ellipsis"
+              size="18"
+            />
+          </summary>
+          <div
+            class="dropdown-content z-50 w-56"
+            :class="isFlippedUp ? 'pb-2' : 'pt-2'"
+            data-testid="artifact-actions-menu"
+          >
+            <div class="rounded-box bg-base-100 shadow-lg">
+              <ul class="menu menu-sm menu-touch w-full rounded-box p-1">
+                <li>
+                  <button
+                    type="button"
+                    :disabled="!sourceText"
+                    data-testid="artifact-action-copy"
+                    @click="onCopyCode"
+                  >
+                    <Icon
+                      name="lucide:copy"
+                      size="14"
+                    />
+                    Copy code
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    :disabled="!content"
+                    data-testid="artifact-action-download-source"
+                    @click="onDownloadSource"
+                  >
+                    <Icon
+                      name="lucide:download"
+                      size="14"
+                    />
+                    Download source
+                  </button>
+                </li>
+                <li v-if="canDownloadHtml">
+                  <button
+                    type="button"
+                    :disabled="!content"
+                    data-testid="artifact-action-download-html"
+                    @click="onDownloadHtml"
+                  >
+                    <Icon
+                      name="lucide:file-code"
+                      size="14"
+                    />
+                    Download as HTML
+                  </button>
+                </li>
+                <li v-if="canShare">
+                  <button
+                    type="button"
+                    data-testid="artifact-action-share"
+                    @click="onOpenShare"
+                  >
+                    <Icon
+                      name="lucide:link"
+                      size="14"
+                    />
+                    Share link
+                  </button>
+                </li>
+                <li v-if="canResetStorage">
+                  <button
+                    type="button"
+                    data-testid="artifact-action-reset-storage"
+                    @click="onResetStorage"
+                  >
+                    <Icon
+                      name="lucide:rotate-ccw"
+                      size="14"
+                    />
+                    Reset saved progress
+                  </button>
+                </li>
+                <li v-if="layout === 'docked'">
+                  <button
+                    type="button"
+                    data-testid="artifact-action-full-width"
+                    @click="onToggleFullWidth"
+                  >
+                    <Icon
+                      :name="isFullWidth
+                        ? 'lucide:minimize-2'
+                        : 'lucide:maximize-2'"
+                      size="14"
+                    />
+                    {{ isFullWidth ? 'Exit full width' : 'Full width' }}
+                  </button>
+                </li>
+                <li
+                  v-if="canDelete"
+                  class="mt-1 border-t border-base-300 pt-1"
+                >
+                  <button
+                    type="button"
+                    class="text-error"
+                    :disabled="isDeleting"
+                    data-testid="artifact-action-delete"
+                    @click="onDeleteArtifact"
+                  >
+                    <Icon
+                      name="lucide:trash-2"
+                      size="14"
+                    />
+                    Delete artifact
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </details>
+      </div>
     </div>
     <div
       v-if="runtimeError"
@@ -524,6 +527,9 @@ const codePanelId = useId()
 const actionsMenu = useTemplateRef<HTMLDetailsElement>('actionsMenu')
 
 onClickOutside(actionsMenu, closeActionsMenu, { detectIframe: true })
+const { isFlippedUp, updatePlacement } = useDropdownPlacement(actionsMenu)
+
+useDropdownKeyboard(actionsMenu)
 
 const activeTab = shallowRef<ArtifactTab>('preview')
 const hasOpenedCode = shallowRef<boolean>(false)
@@ -816,43 +822,6 @@ function closeActionsMenu() {
   if (actionsMenu.value?.open) {
     actionsMenu.value.open = false
   }
-}
-
-function onActionsEscape(event: KeyboardEvent) {
-  if (!actionsMenu.value?.open) {
-    return
-  }
-
-  event.preventDefault()
-  closeActionsMenu()
-  actionsMenu.value.querySelector<HTMLElement>('summary')?.focus()
-}
-
-function onActionsFocusOut(event: FocusEvent) {
-  const nextTarget = event.relatedTarget
-
-  if (!(nextTarget instanceof Node)) {
-    return
-  }
-
-  if (actionsMenu.value?.contains(nextTarget)) {
-    return
-  }
-
-  closeActionsMenu()
-}
-
-// When the next stop is the sandboxed preview, Chrome passes focus through the
-// frame and `focusout` has no `relatedTarget`. A lost focus alone is no reason
-// to close (a switch of windows does the same), so look where Tab ended up.
-function onActionsTab() {
-  requestAnimationFrame(() => {
-    if (actionsMenu.value?.contains(document.activeElement)) {
-      return
-    }
-
-    closeActionsMenu()
-  })
 }
 
 async function loadDetail(options: { keepCurrent?: boolean } = {}) {

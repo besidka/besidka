@@ -2,9 +2,9 @@
   <div class="contents">
     <details
       ref="dropdownRef"
-      class="js-mermaid-action-menu dropdown dropdown-bottom dropdown-end group relative z-20 open:z-40"
+      class="js-mermaid-action-menu dropdown dropdown-end group relative z-20 open:z-40"
+      :class="isFlippedUp ? 'dropdown-top' : 'dropdown-bottom'"
       @toggle="onToggle"
-      @keydown.esc="onEscape"
       @click="onDetailsClick"
     >
       <UiButton
@@ -21,23 +21,28 @@
         :aria-disabled="isTriggerDisabled ? 'true' : undefined"
         :data-testid="testId"
       />
-      <div class="dropdown-content z-50 w-44 pt-2">
-        <ul
-          tabindex="0"
-          class="menu menu-sm bg-base-100 rounded-box shadow-lg w-44 p-1"
-        >
-          <li v-for="item in visibleActions" :key="item.action">
-            <button
-              type="button"
-              :disabled="isItemDisabled(item)"
-              :data-testid="`mermaid-export-${item.action}`"
-              @click="onAction(item.action)"
-            >
-              <Icon :name="item.icon" size="14" />
-              {{ item.label }}
-            </button>
-          </li>
-        </ul>
+      <div
+        class="dropdown-content z-50 w-44"
+        :class="isFlippedUp ? 'pb-2' : 'pt-2'"
+      >
+        <div class="rounded-box bg-base-100 shadow-lg">
+          <ul
+            tabindex="0"
+            class="menu menu-sm menu-touch rounded-box w-44 p-1"
+          >
+            <li v-for="item in visibleActions" :key="item.action">
+              <button
+                type="button"
+                :disabled="isItemDisabled(item)"
+                :data-testid="`mermaid-export-${item.action}`"
+                @click="onAction(item.action)"
+              >
+                <Icon :name="item.icon" size="14" />
+                {{ item.label }}
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
     </details>
     <span
@@ -63,13 +68,23 @@ import type {
   DiagramMenuInput,
 } from '~/types/diagram-export.d'
 
-const props = defineProps<{
-  label: string
-  icon: string
-  testId: string
-  actions: DiagramMenuAction[]
-  input: DiagramMenuInput
-}>()
+const props = withDefaults(
+  defineProps<{
+    label: string
+    icon: string
+    testId: string
+    actions: DiagramMenuAction[]
+    input: DiagramMenuInput
+    /**
+     * For a menu inside a chat message. The message clips what sticks out
+     * above it, and the page scrolls to a list that opens below.
+     */
+    isAlwaysDown?: boolean
+  }>(),
+  {
+    isAlwaysDown: false,
+  },
+)
 
 const FAILURE_MESSAGE: string = 'Couldn\'t export diagram'
 const COPIED_MESSAGE: string = 'Copied'
@@ -103,6 +118,10 @@ const isTriggerDisabled = computed<boolean>(() => {
 onMounted(() => {
   canCopyImage.value = isImageClipboardSupported()
 })
+
+const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdownRef)
+
+useDropdownKeyboard(dropdownRef)
 
 onClickOutside(dropdownRef, () => {
   if (dropdownRef.value?.open) {
@@ -143,6 +162,10 @@ function onToggle() {
     return
   }
 
+  if (!props.isAlwaysDown) {
+    updatePlacement()
+  }
+
   const openMenus = document.querySelectorAll<HTMLDetailsElement>(
     'details.js-mermaid-action-menu[open]',
   )
@@ -152,16 +175,6 @@ function onToggle() {
       menu.open = false
     }
   })
-}
-
-function onEscape(event: KeyboardEvent) {
-  if (!dropdownRef.value?.open) {
-    return
-  }
-
-  event.preventDefault()
-  closeDropdown()
-  focusTrigger()
 }
 
 function onDetailsClick(event: MouseEvent) {

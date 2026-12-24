@@ -142,18 +142,19 @@ Measured on the last 300 runs:
 An E2E shard spent ~95 s on setup and server start for ~135 s of tests, so
 more shards made one run faster and the queue longer. What changed:
 
-- **E2E: 4 shards instead of 8.** Shards 1 to 3 run 2 lanes side by side. A lane
+- **E2E: 3 shards instead of 8**, each with 2 lanes side by side. A lane
   is a pair of Playwright projects (`setup-<n>` and `chromium-<n>`) with one
   worker and its own signed-in user. Only specs that sign in by themselves, such
   as those with the shared admin account, can meet across lanes. The weights
-  balance the lanes (`scripts/ci/e2e-shards.mjs`). In CI a shard with two lanes
-  took 240 to 420 s, setup included.
-- **Shard 4 has one lane**, for the specs that measure the chat's scroll
-  position while a reply streams in (`FILES_THAT_RUN_ALONE`). In the first run
-  with two lanes everywhere, one `approval-scroll` test failed on every try and
-  three more tests of `approval-scroll` and `composer-overlays-spacer` needed a
-  retry, because the other lane took the CPU. Every other spec passed without a
-  retry. Add a file to that list only when it fails for the same reason.
+  balance the lanes (`scripts/ci/e2e-shards.mjs`). In the first CI run the
+  shards took 319, 332 and 549 s, setup included; the last one had a slow
+  runner.
+- **The chat scroll specs run in the normal lanes.** For some hours a fourth
+  shard with one lane ran them alone, because `approval-scroll` and
+  `composer-overlays-spacer` failed beside another lane. That was a real bug
+  that needed a slow CPU to show (BES-673): a new approval card stayed under
+  the composer. #1500 fixed it. When a spec fails only beside another lane,
+  look for such a bug before you give it a runner of its own.
 - **ESLint uses 4 threads**: 167 s became 74 s locally, with the same report.
 - **The `artifacts-runtime` job starts only when it has work.** The check of
   changed files moved to `gate`.

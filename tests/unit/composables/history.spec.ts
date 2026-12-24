@@ -173,7 +173,7 @@ describe('useHistory', () => {
     const history = createHistoryComposable()
     history.prime(createHistoryResponse({ chats: [chat] }))
 
-    await history.togglePin(chat.id)
+    await history.togglePin(chat.id, true)
 
     expect(history.pinned.value).toHaveLength(1)
     expect(history.pinned.value[0]?.id).toBe(chat.id)
@@ -193,7 +193,7 @@ describe('useHistory', () => {
       const history = createHistoryComposable()
 
       history.prime(createHistoryResponse({ chats: [chat] }))
-      await history.togglePin(chat.id)
+      await history.togglePin(chat.id, false)
 
       expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/history/pin', {
         method: 'POST',
@@ -235,7 +235,7 @@ describe('useHistory', () => {
     history.prime(createHistoryResponse({ chats: [searchChat] }))
 
     history.search.value = ''
-    await history.togglePin(defaultChat.id)
+    await history.togglePin(defaultChat.id, true)
 
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/history/pin', {
       method: 'POST',
@@ -243,7 +243,7 @@ describe('useHistory', () => {
     })
 
     fetchMock.mockClear()
-    await history.togglePin(defaultChat.id)
+    await history.togglePin(defaultChat.id, false)
 
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/history/pin', {
       method: 'POST',

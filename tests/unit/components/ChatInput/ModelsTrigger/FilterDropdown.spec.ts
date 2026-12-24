@@ -56,6 +56,20 @@ function getClickOutsideHandler() {
 }
 
 describe('ChatInput/ModelsTrigger/FilterDropdown', () => {
+  it('gets a maximum height on a screen it does not fit', async () => {
+    const wrapper = await mountFilterDropdown()
+    const dropdown = wrapper.element as HTMLDetailsElement
+
+    Object.defineProperty(wrapper.get('.menu').element, 'offsetHeight', {
+      value: 100_000,
+    })
+    dropdown.open = true
+    await wrapper.trigger('toggle')
+
+    expect(dropdown.style.getPropertyValue('--dropdown-free-height'))
+      .toMatch(/^-?[\d.]+px$/)
+  })
+
   it('renders an option for every model category', async () => {
     const wrapper = await mountFilterDropdown()
     const menu = wrapper.get('[data-testid="models-picker-filter-menu"]')

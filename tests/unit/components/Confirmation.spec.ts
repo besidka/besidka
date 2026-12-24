@@ -97,6 +97,19 @@ describe('Confirmation.vue', () => {
     expect(wrapper.find('[data-testid="confirmation-actions-split"]').exists()).toBe(false)
   })
 
+  it('names the arrow of the split button and makes it 48 px on touch', async () => {
+    useConfirmation().value = makeOptions({ actions: ['Keep', 'Delete'] })
+
+    const wrapper = await mountSuspended(ConfirmationComponent)
+    const arrow = wrapper.get('[data-testid="confirmation-actions-split"] summary')
+
+    expect(arrow.attributes('aria-label')).toBe('More actions')
+    expect(arrow.classes()).toEqual(expect.arrayContaining([
+      'pointer-coarse:min-h-12',
+      'pointer-coarse:min-w-12',
+    ]))
+  })
+
   it('shows default Decline label from prop when state has no labelDecline', async () => {
     useConfirmation().value = makeOptions()
 

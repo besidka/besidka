@@ -25,8 +25,10 @@
         </span>
         <span data-connector-consent-text>
           This server may be outside the European Economic Area, in a country
-          without an adequacy decision. Besidka cannot tell you which country,
-          has no contract with this server and offers no safeguard for what it
+          without an adequacy decision. There you may not be able to enforce
+          your data protection rights, and public authorities may be able to
+          access the data. Besidka cannot tell you which country, has no
+          contract with this server and offers no safeguard for what it
           receives.
         </span>
       </p>
@@ -36,6 +38,12 @@
         What is sent: the arguments the AI writes into each tool call, which
         can include anything from the chat, and your access token or key for
         this server.
+      </span>
+    </p>
+    <p>
+      <span data-connector-consent-text>
+        In Auto mode, the AI can use this connector in any chat without you
+        turning it on there first.
       </span>
     </p>
     <p>

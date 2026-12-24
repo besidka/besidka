@@ -222,7 +222,7 @@ export const CONNECTOR_CLIENT_METADATA_PATH = '/connectors/client-metadata.json'
 export const CONNECTOR_OAUTH_CALLBACK_PATH = '/api/v1/connectors/oauth/callback'
 export const CONNECTOR_PAGE_PATH = '/chats/connectors'
 export const CONNECTOR_CLIENT_METADATA_MAX_AGE_SECONDS = HOUR_SECONDS
-export const CONNECTOR_CONSENT_VERSION = '2026-11-a'
+export const CONNECTOR_CONSENT_VERSION = '2026-12-a'
 
 /**
  * SHA-256 of the connector consent wording
@@ -233,7 +233,7 @@ export const CONNECTOR_CONSENT_VERSION = '2026-11-a'
  * `CONNECTOR_CONSENT_VERSION`, whose bump asks again for every connector.
  */
 export const CONNECTOR_CONSENT_TEXT_SHA256
-  = 'fbe16d886c0f54dd87d6b335301a2df5b75c58bd00265fd1c8d89c4deb6ee63a'
+  = 'cf5f7d93bd4051dae83d93d91dd9f62d39ab2e5b13f701a86c6a49e483b88360'
 export const CONNECTOR_CONSENT_ERROR_CODE = 'CONNECTOR_CONSENT_REQUIRED'
 export const CONNECTOR_CALLBACK_FAILURES_MAX = 20
 export const CONNECTOR_CALLBACK_FAILURE_WINDOW_SECONDS = 10 * MINUTE_SECONDS

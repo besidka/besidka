@@ -71,6 +71,17 @@ describe('Profile/Skills/NewMenu', () => {
       .toBe('New skill')
   })
 
+  it('gives every item of the bottom sheet a 48 px row', async () => {
+    const wrapper = await mountSuspended(NewMenu)
+    const items = wrapper.findAll('[data-testid="skills-new-sheet"] li button')
+
+    expect(items.length).toBeGreaterThan(0)
+
+    for (const item of items) {
+      expect(item.classes()).toContain('min-h-12')
+    }
+  })
+
   it('opens a bottom sheet for small screens and emits from it', async () => {
     const wrapper = await mountSuspended(NewMenu)
     const sheet = wrapper.get(testId('skills-new-sheet'))

@@ -153,12 +153,22 @@
         <button
           v-if="connector.consent.state === 'current'"
           type="button"
-          class="btn btn-sm btn-outline min-h-11 sm:min-h-8"
+          class="btn btn-sm btn-outline hitslop min-h-11 sm:min-h-8"
           :disabled="isBusy"
           data-testid="connector-detail-withdraw"
           @click="withdrawConsent"
         >
           Withdraw consent
+        </button>
+        <button
+          v-if="connector.consent.state === 'outdated'"
+          type="button"
+          class="btn btn-sm btn-outline hitslop min-h-11 sm:min-h-8"
+          :disabled="isBusy"
+          data-testid="connector-detail-review-consent"
+          @click="connect.open(connector.id)"
+        >
+          Review consent
         </button>
       </div>
     </section>
@@ -422,8 +432,8 @@ const consentLine = computed<string>(() => {
   }
 
   if (consent.state === 'outdated') {
-    return 'The consent text or the server address changed. Connect again '
-      + 'to review it.'
+    return 'The consent text or the server address changed. Nothing is sent '
+      + 'to this server until you agree again.'
   }
 
   return 'Not given yet. You are asked when you connect.'
@@ -454,7 +464,8 @@ const unavailableText = computed<string>(() => {
 })
 
 const canConnectFromTools = computed<boolean>(() => {
-  return listing.value?.state === 'unavailable'
+  return connector.value?.consent.state !== 'outdated'
+    && listing.value?.state === 'unavailable'
     && CONNECT_CODES.has(listing.value.code)
 })
 

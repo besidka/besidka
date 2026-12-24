@@ -350,10 +350,11 @@ export function useProjects() {
     }
   }
 
-  async function togglePin(projectId: string) {
+  async function togglePin(projectId: string, shouldPin: boolean) {
     try {
       const result = await $fetch(`/api/v1/projects/${projectId}/pin`, {
         method: 'POST',
+        body: { pinned: shouldPin },
       })
 
       const newPinnedAt = result.pinnedAt
@@ -399,10 +400,11 @@ export function useProjects() {
     }
   }
 
-  async function toggleArchive(projectId: string) {
+  async function toggleArchive(projectId: string, shouldArchive: boolean) {
     try {
       const result = await $fetch(`/api/v1/projects/${projectId}/archive`, {
         method: 'POST',
+        body: { archived: shouldArchive },
       })
 
       const newArchivedAt = result.archivedAt

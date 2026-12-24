@@ -4,12 +4,10 @@
     ref="menu"
     class="dropdown dropdown-end"
     data-testid="google-file-download"
-    @keydown.esc="onEscape"
-    @focusout="onFocusOut"
   >
     <summary
       v-tooltip="'Download'"
-      class="btn btn-sm btn-soft max-sm:btn-square"
+      class="btn btn-sm btn-soft hitslop max-sm:btn-square"
       data-testid="google-file-download-trigger"
     >
       <Icon
@@ -22,26 +20,27 @@
     <div
       class="dropdown-content z-50 w-64 pt-2 max-md:fixed max-md:inset-x-3 max-md:w-auto"
       data-testid="google-file-download-menu"
-      @mousedown.prevent
     >
-      <ul class="menu menu-sm w-full rounded-box bg-base-100 p-1 shadow-lg">
-        <li
-          v-for="option in options"
-          :key="option.format"
-        >
-          <a
-            :href="getDownloadUrl(option.format)"
-            download
-            class="max-md:min-h-11 max-md:items-center"
-            :class="{ 'pointer-events-none opacity-60': isCoolingDown }"
-            :aria-disabled="isCoolingDown ? 'true' : undefined"
-            :data-testid="`google-file-download-${option.format}`"
-            @click="onItemClick($event, option.format)"
+      <div class="rounded-box bg-base-100 shadow-lg">
+        <ul class="menu menu-sm menu-touch w-full rounded-box p-1">
+          <li
+            v-for="option in options"
+            :key="option.format"
           >
-            {{ option.label }}
-          </a>
-        </li>
-      </ul>
+            <a
+              :href="getDownloadUrl(option.format)"
+              download
+              class="max-md:min-h-11 max-md:items-center"
+              :class="{ 'pointer-events-none opacity-60': isCoolingDown }"
+              :aria-disabled="isCoolingDown ? 'true' : undefined"
+              :data-testid="`google-file-download-${option.format}`"
+              @click="onItemClick($event, option.format)"
+            >
+              {{ option.label }}
+            </a>
+          </li>
+        </ul>
+      </div>
     </div>
   </details>
 </template>
@@ -94,27 +93,8 @@ function closeMenu() {
   }
 }
 
-function onEscape(event: KeyboardEvent) {
-  if (!menu.value?.open) {
-    return
-  }
-
-  event.preventDefault()
-  closeMenu()
-  menu.value.querySelector<HTMLElement>('summary')?.focus()
-}
-
-function onFocusOut(event: FocusEvent) {
-  const nextTarget = event.relatedTarget
-
-  if (nextTarget instanceof Node && menu.value?.contains(nextTarget)) {
-    return
-  }
-
-  closeMenu()
-}
-
 onClickOutside(menu, closeMenu)
+useDropdownKeyboard(menu)
 
 function startCooldown() {
   isCoolingDown.value = true

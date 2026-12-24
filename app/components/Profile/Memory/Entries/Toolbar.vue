@@ -156,80 +156,86 @@
           class="dropdown dropdown-start w-full sm:hidden"
           data-testid="memory-more"
           @toggle="onMoreToggle"
-          @keydown.esc="closeMoreMenu(true)"
         >
           <summary
-            class="btn btn-ghost btn-ghost-legacy btn-sm normal-case"
+            class="btn btn-ghost btn-ghost-legacy btn-sm normal-case hitslop"
             :aria-expanded="isMoreOpen"
             data-testid="memory-more-trigger"
           >
             <Icon name="lucide:ellipsis" size="16" />
             More
           </summary>
-          <ul
-            class="dropdown-content menu menu-sm z-50 mt-2 w-64 max-w-full rounded-box bg-base-100 p-1 shadow-lg"
-            aria-label="More memory actions"
+          <div
+            class="
+              dropdown-content z-50 mt-2 w-64 max-w-full rounded-box
+              bg-base-100 shadow-lg
+            "
           >
-            <li>
-              <button
-                type="button"
-                :class="{ 'opacity-60': isBackfillGated }"
-                :aria-describedby="
-                  isBackfillGated ? backfillHintId : undefined
-                "
-                data-testid="memory-backfill-menu"
-                @click="chooseMenuAction(openBackfill)"
-              >
-                <Icon
-                  v-if="isBackfillRunning"
-                  name="lucide:loader-circle"
-                  size="16"
-                  class="shrink-0 animate-spin"
-                  data-testid="memory-backfill-menu-spinner"
-                />
-                <Icon
-                  v-else
-                  name="lucide:history"
-                  size="16"
-                  class="shrink-0"
-                />
-                <span class="tabular-nums">{{ backfillLabel }}</span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                data-testid="memory-import-menu"
-                @click="chooseMenuAction(openImport)"
-              >
-                <Icon name="lucide:file-input" size="16" />
-                Import memory
-              </button>
-            </li>
-            <li>
-              <a
-                href="/api/v1/memory/export"
-                download
-                data-testid="memory-export-menu"
-                @click="onExportFromMenu"
-              >
-                <Icon name="lucide:download" size="16" />
-                Export JSON
-              </a>
-            </li>
-            <li :class="{ 'menu-disabled': isResetDisabled }">
-              <button
-                type="button"
-                class="text-error"
-                :disabled="isResetDisabled"
-                data-testid="memory-reset-menu"
-                @click="chooseMenuAction(resetMemory)"
-              >
-                <Icon name="lucide:trash-2" size="16" />
-                Reset memory…
-              </button>
-            </li>
-          </ul>
+            <ul
+              class="menu menu-sm menu-touch w-full rounded-box p-1"
+              aria-label="More memory actions"
+            >
+              <li>
+                <button
+                  type="button"
+                  :class="{ 'opacity-60': isBackfillGated }"
+                  :aria-describedby="
+                    isBackfillGated ? backfillHintId : undefined
+                  "
+                  data-testid="memory-backfill-menu"
+                  @click="chooseMenuAction(openBackfill)"
+                >
+                  <Icon
+                    v-if="isBackfillRunning"
+                    name="lucide:loader-circle"
+                    size="16"
+                    class="shrink-0 animate-spin"
+                    data-testid="memory-backfill-menu-spinner"
+                  />
+                  <Icon
+                    v-else
+                    name="lucide:history"
+                    size="16"
+                    class="shrink-0"
+                  />
+                  <span class="tabular-nums">{{ backfillLabel }}</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  data-testid="memory-import-menu"
+                  @click="chooseMenuAction(openImport)"
+                >
+                  <Icon name="lucide:file-input" size="16" />
+                  Import memory
+                </button>
+              </li>
+              <li>
+                <a
+                  href="/api/v1/memory/export"
+                  download
+                  data-testid="memory-export-menu"
+                  @click="onExportFromMenu"
+                >
+                  <Icon name="lucide:download" size="16" />
+                  Export JSON
+                </a>
+              </li>
+              <li :class="{ 'menu-disabled': isResetDisabled }">
+                <button
+                  type="button"
+                  class="text-error"
+                  :disabled="isResetDisabled"
+                  data-testid="memory-reset-menu"
+                  @click="chooseMenuAction(resetMemory)"
+                >
+                  <Icon name="lucide:trash-2" size="16" />
+                  Reset memory…
+                </button>
+              </li>
+            </ul>
+          </div>
         </details>
       </div>
     </div>
@@ -385,6 +391,8 @@ function chooseMenuAction(action: () => void | Promise<void>) {
   closeMoreMenu(true)
   action()
 }
+
+useDropdownKeyboard(moreMenu)
 
 onClickOutside(moreMenu, () => {
   closeMoreMenu()

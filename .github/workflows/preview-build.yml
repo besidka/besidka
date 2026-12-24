@@ -434,7 +434,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     env:
       CI: true
       NUXT_PUBLIC_BASE_URL: http://localhost:3000

@@ -12,6 +12,7 @@ paths:
 - A new scrolled list of selectable rows (a picker, a panel list, any `max-h-* overflow-y-auto` list of buttons or links), and an old one you change, uses the `scroll-list` utility from `main.css` instead of its own `overflow-y-auto`/padding mix: it keeps row highlights and focus rings off the edges and fades the bottom while more rows remain. Rows inside it use `rounded-box`, never the `rounded-field` pill. The fade is a mask, so the frame (`border`, `bg-*`, `shadow-*`, `rounded-*`) goes on a wrapper (`flex min-h-0 flex-col overflow-hidden rounded-box border`) and the list inside it gets `scroll-list min-h-0 flex-1`. Never pull the list out with a negative margin (`-mx-1`) to align its rows with a heading: inside a scroll container Chrome adds the end padding after the list's edge and the container scrolls sideways. Inset the heading and any row outside the list by the same `p-1` wrapper instead, so text and hover backgrounds line up. The tools menu and the model picker keep their own padding and fade for now. Do not invent per-component padding hacks (BES-558).
 - Never use the native `title` attribute for a hint or tooltip. Use `v-tooltip` (`app/utils/tooltip-directive.ts`) on any element, the `title` prop of `UiButton`, or the daisyUI `tooltip` class, so every hint has the project's daisyUI look and works in modals. `title` stays only on an `<iframe>`. An icon-only control still needs its `aria-label`. See `docs/ui/tooltips.md` (BES-580).
 - **Touch targets: every small button has a 48x48 tap area (owner rule, hard).** A button smaller than the default (`btn-xs`, `btn-sm`, `size="xs"` or `size="sm"` on `UiButton`/`UiCountdownButton`, any icon-only or circle button under 48 px) MUST carry the `hitslop` utility from `main.css`, which centers a 48x48 invisible area on it. No exceptions for "it is only a menu" or "it was copied from a sibling without it": fix the sibling too when you touch it. Rows stacked tighter than 48 px (menu items, list actions) cannot share overlapping slop, so they get `pointer-coarse:min-h-12` instead (48 px tall on touch screens). Neighboring slops must not overlap: keep at least `gap-3` between small icon buttons or raise them on touch. `tests/unit/scripts/small-button-hitslop.spec.ts` fails when any `.vue` file gains a small button without either class (older files are in a baseline that may only go down: `node scripts/small-button-hitslop.mjs`). Every UI thread and every reviewer checks this in the diff and on the 390 px screenshots. See `docs/ui/touch-targets.md`.
+- A small menu built on `<details class="dropdown">` calls `useDropdownKeyboard(dropdownRef)`: it closes the menu on Esc and when Tab or a screen reader moves focus out. Never write those handlers by hand. A page that also listens for Esc checks `event.defaultPrevented`. Check in full Chrome, the headless shell hides one case. See `docs/ui/dropdown-menus.md` (BES-677).
 - **Remove versus Delete (owner rule).** "Remove" is only for what can come back (taken out of a place, data kept or restorable); "Delete" is only for what is gone for good. Pick the word from what the code really does and use it everywhere for that action: button text, tooltips, `aria-label`, toasts, function and route names, Besidka tools and MCP tools (`deletePhoto`, `delete_profile_photo`). Every button that starts a Remove or Delete action uses `UiCountdownButton` (`app/components/ui/CountdownButton.vue`): a 5-second countdown, cancel by pressing the same focused button again or Esc, instead of an "Are you sure?" dialog. Move an older `useConfirm()` delete or remove button to it when you next change its component. See `docs/ui/remove-vs-delete.md` (BES-590).
 - In pages, components and app plugins set a response header with
   `useResponseHeader(name)`, never with h3 helpers on `useRequestEvent()`.
@@ -222,15 +223,20 @@ safe areas, toolbars):
 2. **PWA**: in Safari use Share → Add to Home Screen, then open Besidka from
    the home-screen icon (standalone mode) and repeat the same checks.
 
+Run both with `node scripts/ios-check.mjs <pull request number> <steps file>`,
+which needs no Mac: it uses a macOS runner of GitHub. See `ios-check.yml` in
+`.github/workflows/README.md`. Its log and screenshots are public, so use a
+throwaway account. Ask the owner only for what it cannot show: a real iPhone or
+an iOS newer than the runner's.
+
 Prefer testing a **deployed** build (the PR preview
 `https://pr-<n>-besidka.chernenko.workers.dev`), because it is closest to
 production. The PWA check is only meaningful there: `pnpm run dev` disables
 the PWA module (`devOptions.enabled: false`), so the page has no web app
 manifest and iOS opens the home-screen icon as a half-browser web app (title
-bar and toolbar) instead of full screen. The owner signs in on the preview;
-never type the owner's password.
+bar and toolbar) instead of full screen. Never type the owner's password.
 
-A local dev server (`pnpm run dev`, the simulator reaches the Mac's
+On a Mac, a local dev server (`pnpm run dev`, the simulator reaches the Mac's
 `localhost`) is fine for debugging when you need server logs or fast
 iteration, in Safari only. Sign in there with a test account created through
 the auth API with the e2e helper's dummy Turnstile token

@@ -101,6 +101,7 @@
           test-id="mermaid-download"
           :actions="MERMAID_DOWNLOAD_ACTIONS"
           :input="menuInput"
+          is-always-down
         />
         <ProseMermaidActionMenu
           v-if="isDiagramCandidate"
@@ -109,6 +110,7 @@
           test-id="mermaid-copy"
           :actions="MERMAID_COPY_ACTIONS"
           :input="menuInput"
+          is-always-down
         />
         <UiButton
           v-else

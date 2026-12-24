@@ -83,7 +83,7 @@
         />
       </template>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2 pointer-coarse:gap-y-4">
         <ProjectsKnowledgeMenu
           label="Add files"
           menu-label="Add files"

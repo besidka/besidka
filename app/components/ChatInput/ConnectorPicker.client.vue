@@ -212,10 +212,7 @@
               >
                 <label
                   class="flex w-full items-center gap-3 rounded-box px-3 py-2 hover:bg-base-200 max-sm:min-h-11"
-                  :class="isRowDisabled(item)
-                    ? 'cursor-not-allowed opacity-60'
-                    : 'cursor-pointer'
-                  "
+                  :class="getRowClass(item)"
                 >
                   <ProfileConnectorsAvatar
                     :title="item.title"
@@ -231,16 +228,25 @@
                       class="truncate text-xs text-base-content/60"
                       :data-testid="`connector-picker-mode-${item.slug}`"
                     >
-                      {{ item.host }} · {{ getModeText(item) }}
+                      {{ getRowText(item) }}
                     </span>
                   </span>
                   <span
-                    v-if="item.status === 'drifted'"
+                    v-if="item.status === 'drifted' && !item.needsConsent"
                     class="badge badge-soft badge-warning badge-sm shrink-0"
                     :data-testid="`connector-picker-drifted-${item.slug}`"
                   >
                     Tools changed
                   </span>
+                  <NuxtLink
+                    v-if="item.needsConsent"
+                    :to="`/chats/connectors?connector=${item.id}`"
+                    class="btn btn-sm hitslop min-h-11 shrink-0 sm:min-h-8"
+                    :data-testid="`connector-picker-consent-${item.slug}`"
+                    @click="close"
+                  >
+                    Review consent
+                  </NuxtLink>
                   <input
                     type="checkbox"
                     class="toggle toggle-sm toggle-accent shrink-0"
@@ -453,6 +459,12 @@ const itemIds = computed<string[]>(() => {
   return manualItems.value.map(item => item.id)
 })
 
+const turnOnIds = computed<string[]>(() => {
+  return manualItems.value
+    .filter(item => !item.needsConsent || isSelected(item))
+    .map(item => item.id)
+})
+
 const hasAutoItem = computed<boolean>(() => {
   return props.items.some(item => item.toolMode === 'auto')
 })
@@ -471,7 +483,7 @@ const selectedItemCount = computed<number>(() => {
 
 const canTurnAllOn = computed<boolean>(() => {
   return planTurnAllOn(
-    itemIds.value,
+    turnOnIds.value,
     props.selectedIds,
     manualCapacity.value,
   ).ids.length > selectedItemCount.value
@@ -497,7 +509,7 @@ const limitHint = computed<string>(() => {
 
 function turnAllOn() {
   const plan = planTurnAllOn(
-    itemIds.value,
+    turnOnIds.value,
     props.selectedIds,
     manualCapacity.value,
   )
@@ -542,7 +554,27 @@ function isRowDisabled(item: ComposerConnectorItem): boolean {
     return true
   }
 
-  return item.toolMode === 'manual' && props.isAtLimit && !isSelected(item)
+  if (item.toolMode !== 'manual' || isSelected(item)) {
+    return false
+  }
+
+  return props.isAtLimit || item.needsConsent === true
+}
+
+function getRowClass(item: ComposerConnectorItem): string {
+  if (!isRowDisabled(item)) {
+    return 'cursor-pointer'
+  }
+
+  return item.needsConsent ? '' : 'cursor-not-allowed opacity-60'
+}
+
+function getRowText(item: ComposerConnectorItem): string {
+  if (item.needsConsent) {
+    return 'Needs consent'
+  }
+
+  return `${item.host} · ${getModeText(item)}`
 }
 
 function getModeText(item: ComposerConnectorItem): string {

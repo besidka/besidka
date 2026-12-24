@@ -8,6 +8,7 @@ import {
   encodeProviderSkillVersion,
   isProviderCopyCurrent,
   isProviderCopyLive,
+  listProviderCopyNames,
   parseProviderSkillVersion,
   renameSkillMarkdown,
   toProviderSkillName,
@@ -539,15 +540,17 @@ export interface LiveProviderCopy {
 
 /**
  * The skills that still have a copy in the user's Anthropic workspace, for
- * the warning shown before the Anthropic key is removed.
+ * the warning shown before the Anthropic key is removed. The name is the one
+ * the copy has there, which a rename in Besidka does not change.
  */
 export async function listLiveProviderCopies(
   db: DbClient,
   userId: number,
 ): Promise<LiveProviderCopy[]> {
-  return await db.select({
+  const rows = await db.select({
     skillId: schema.skills.id,
     name: schema.skills.name,
+    uploadedName: schema.skills.providerUploadedName,
   })
     .from(schema.skills)
     .where(and(
@@ -555,6 +558,12 @@ export async function listLiveProviderCopies(
       isNotNull(schema.skills.providerSkillId),
       isNull(schema.skills.providerDeletedAt),
     ))
+
+  return rows.map((row) => {
+    const [name = row.name] = listProviderCopyNames(row.name, row.uploadedName)
+
+    return { skillId: row.skillId, name }
+  })
 }
 
 async function buildUploadFiles(input: {

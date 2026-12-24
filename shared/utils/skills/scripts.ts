@@ -178,6 +178,29 @@ export function isProviderCopyLive(state: ProviderCopyState): boolean {
     && state.providerDeletedAt === null
 }
 
+/**
+ * The names the Anthropic copy of a skill can be found by. A rename in
+ * Besidka does not touch the copy: it keeps the name of the upload. When that
+ * name still belongs to the current one, the copy also shows the current name
+ * as its title, which differs for a name with a reserved word.
+ */
+export function listProviderCopyNames(
+  skillName: string,
+  uploadedName: string | null,
+): string[] {
+  if (!uploadedName) {
+    return [skillName]
+  }
+
+  const naming = toProviderSkillName(skillName)
+
+  if (!naming.ok || naming.providerName !== uploadedName) {
+    return [uploadedName]
+  }
+
+  return naming.isRenamed ? [skillName, uploadedName] : [uploadedName]
+}
+
 export function isProviderCopyCurrent(
   state: ProviderCopyState,
   currentVersion: number,

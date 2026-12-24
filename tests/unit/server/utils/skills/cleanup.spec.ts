@@ -380,49 +380,98 @@ describe('skills deletion hooks', () => {
       }, bucket)
 
       expect(result.providerCopy).toBe('deleted')
+      expect(result.providerCopyNames).toEqual([])
       expect(calls).toContain(
         'DELETE https://api.anthropic.com/v1/skills/skill_01',
       )
       expect(await countRows(schema.skills)).toBe(0)
     })
 
-    it('refuses to delete the skill while its Anthropic copy cannot be deleted', async () => {
-      await seedAnthropicKey(userId)
-      stubProvider(500)
-
-      const skillId = await seedUploadedSkill(userId)
-
-      await expect(deleteUserSkill(testDb.db, {
+    async function expectDeletedWithCopyLeft(
+      skillId: string,
+      providerCopyNames: string[] = ['a-skill'],
+    ) {
+      const result = await deleteUserSkill(testDb.db, {
         userId,
         skillId,
         logger: mocks.logger,
-      }, bucket)).rejects.toMatchObject({
-        status: 502,
-        code: 'provider-copy-delete-failed',
-        message: 'Could not delete the copy in your Anthropic workspace. '
-          + 'Try again, or delete it there.',
+      }, bucket)
+
+      expect(result).toMatchObject({
+        skillDeleted: true,
+        providerCopy: 'failed',
+        providerCopyNames,
       })
 
-      const [row] = await testDb.db.select().from(schema.skills)
+      const logged = JSON.stringify(mocks.logger.set.mock.calls)
 
-      expect(row?.providerSkillId).toBe('skill_01')
-      expect(await countRows(schema.skillVersions)).toBe(1)
-      expect(await countRows(schema.skillFiles)).toBe(2)
-      expect(bucket.objects.size).toBeGreaterThan(0)
+      expect(logged).toContain('"providerCopy":"failed"')
+      expect(logged).not.toContain('providerCopyNames')
+      providerCopyNames.forEach((name) => {
+        expect(logged).not.toContain(`"${name}"`)
+      })
+      expect(await countRows(schema.skills)).toBe(0)
+      expect(await countRows(schema.skillVersions)).toBe(0)
+      expect(await countRows(schema.skillFiles)).toBe(0)
+      expect(bucket.objects.size).toBe(0)
+    }
+
+    it('deletes the skill and reports the copy when the user has no Anthropic key', async () => {
+      const calls = stubProvider()
+
+      await expectDeletedWithCopyLeft(await seedUploadedSkill(userId))
+      expect(calls).toEqual([])
     })
 
-    it('deletes the skill on a retry once the copy is gone at Anthropic', async () => {
-      await seedAnthropicKey(userId)
+    it('names the copy as it was uploaded after a rename', async () => {
+      stubProvider()
 
       const skillId = await seedUploadedSkill(userId)
 
+      await testDb.db.update(schema.skills)
+        .set({ name: 'billing-helper' })
+        .where(eq(schema.skills.id, skillId))
+
+      await expectDeletedWithCopyLeft(skillId, ['a-skill'])
+    })
+
+    it('gives both names of a copy whose name Anthropic does not accept', async () => {
+      stubProvider()
+
+      const skillId = await seedUploadedSkill(userId)
+
+      await testDb.db.update(schema.skills)
+        .set({ name: 'claude-api', providerUploadedName: 'bsk-c-api' })
+        .where(eq(schema.skills.id, skillId))
+
+      await expectDeletedWithCopyLeft(skillId, ['claude-api', 'bsk-c-api'])
+    })
+
+    it('deletes the skill and reports the copy when Anthropic refuses the delete', async () => {
+      await seedAnthropicKey(userId)
       stubProvider(500)
 
-      await expect(deleteUserSkill(testDb.db, {
-        userId,
-        skillId,
-        logger: mocks.logger,
-      }, bucket)).rejects.toMatchObject({ status: 502 })
+      await expectDeletedWithCopyLeft(await seedUploadedSkill(userId))
+    })
+
+    it('deletes the skill and reports the copy when the key cannot be decrypted', async () => {
+      await seedAnthropicKey(userId)
+
+      const calls = stubProvider()
+
+      vi.stubGlobal('useDecryptText', async () => {
+        throw new Error('bad ciphertext')
+      })
+
+      await expectDeletedWithCopyLeft(await seedUploadedSkill(userId))
+      expect(calls).toEqual([])
+    })
+
+    it('counts a copy that is already gone at Anthropic as deleted', async () => {
+      await seedAnthropicKey(userId)
+      stubProvider()
+
+      const skillId = await seedUploadedSkill(userId)
 
       vi.stubGlobal('fetch', vi.fn(async () => {
         return new Response(null, { status: 404 })
@@ -436,31 +485,6 @@ describe('skills deletion hooks', () => {
 
       expect(result.skillDeleted).toBe(true)
       expect(result.providerCopy).toBe('already-gone')
-    })
-
-    it('refuses the delete when the key cannot be decrypted, keeping the id', async () => {
-      await seedAnthropicKey(userId)
-
-      const calls = stubProvider()
-
-      vi.stubGlobal('useDecryptText', async () => {
-        throw new Error('bad ciphertext')
-      })
-
-      const skillId = await seedUploadedSkill(userId)
-
-      await expect(deleteUserSkill(testDb.db, {
-        userId,
-        skillId,
-        logger: mocks.logger,
-      }, bucket)).rejects.toMatchObject({
-        code: 'provider-copy-delete-failed',
-      })
-
-      const [row] = await testDb.db.select().from(schema.skills)
-
-      expect(row?.providerSkillId).toBe('skill_01')
-      expect(calls).toEqual([])
     })
 
     it('makes no provider request for a skill that was never uploaded', async () => {

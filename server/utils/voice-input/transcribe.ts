@@ -4,6 +4,7 @@ import type {
   VoiceInputRouteId,
 } from '#shared/utils/voice-input'
 import {
+  coversVoiceInputLanguage,
   getVoiceInputRouteKeyProviderId,
   getVoiceInputRouteLabel,
 } from '#shared/utils/voice-input'
@@ -20,6 +21,7 @@ import {
 import {
   transcribeWithDeepSeek,
   transcribeWithQwen,
+  transcribeWithQwenAudio,
 } from '~~/server/utils/voice-input/direct-transcribe'
 import {
   getCloudflareGatewayCredentials,
@@ -228,6 +230,28 @@ function createNoKeyError(route: VoiceInputRouteId) {
 }
 
 /**
+ * Qwen-Audio models use another endpoint than Qwen3 ASR. A language that is
+ * not on the model's published list is left out of the request, so the model
+ * detects it instead of refusing an unknown code.
+ */
+async function runQwenTranscription(
+  entry: TranscriptionModelEntry,
+  input: Parameters<typeof transcribeWithQwen>[0],
+): ReturnType<typeof transcribeWithQwen> {
+  if (!entry.model.id.startsWith('qwen-audio-')) {
+    return await transcribeWithQwen(input)
+  }
+
+  const isListed = !!input.language
+    && coversVoiceInputLanguage(entry.model.languages, input.language)
+
+  return await transcribeWithQwenAudio({
+    ...input,
+    language: isListed ? input.language : null,
+  })
+}
+
+/**
  * Runs one phrase through the user's own key on the route of the chosen
  * model. AI SDK routes (OpenAI, Google, xAI, Vercel AI Gateway) call the
  * model's `doGenerate()` directly, because `transcribe()` from `ai` drops the
@@ -281,7 +305,7 @@ export async function runVoiceInputTranscription(
         audio: request.audio,
         abortSignal,
       })
-      : await transcribeWithQwen({
+      : await runQwenTranscription(entry, {
         apiKey,
         modelId: entry.model.id,
         audio: request.audio,

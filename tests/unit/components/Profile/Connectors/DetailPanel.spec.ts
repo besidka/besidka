@@ -352,6 +352,35 @@ describe('Profile/Connectors/DetailPanel', () => {
     expect(mocks.connectOpen).toHaveBeenCalledWith('conn1')
   })
 
+  it('opens the consent again when its text changed', async () => {
+    connector.value = createConnectorItem({
+      consent: {
+        state: 'outdated',
+        issuerHost: 'mcp.linear.app',
+        givenAt: '2026-11-15T10:00:00.000Z',
+      },
+    })
+    listing = {
+      state: 'unavailable',
+      code: 'CONNECTOR_CONSENT_REQUIRED',
+      message: 'Consent is required for this connector',
+    }
+
+    const wrapper = await mountPanel()
+
+    expect(wrapper.get('[data-testid="connector-detail-consent"]').text())
+      .toContain('until you agree again')
+    expect(wrapper.get('[data-testid="connector-detail-tools-unavailable"]')
+      .find('button').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="connector-detail-withdraw"]').exists())
+      .toBe(false)
+
+    await wrapper.get('[data-testid="connector-detail-review-consent"]')
+      .trigger('click')
+
+    expect(mocks.connectOpen).toHaveBeenCalledWith('conn1')
+  })
+
   it('withdraws the consent and deletes after a confirmation', async () => {
     const wrapper = await mountPanel()
 

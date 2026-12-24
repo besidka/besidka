@@ -18,7 +18,7 @@ CI/CD workflows for building, testing, and deploying Besidka to Cloudflare Worke
 │  ├─ preview-build.yml (pull_request, unprivileged)               │
 │  │   ├─ gate (PR open? build or reuse?)                          │
 │  │   ├─ static | unit | integration | build (full suite)         │
-│  │   ├─ e2e x4 shards (after build)                              │
+│  │   ├─ e2e x3 shards (after build)                              │
 │  │   └─ summary (PR comment + pending deploy status)             │
 │  │                                                               │
 │  ├─ scripts-check.yml (scripts/, .github/ or their tests)       │
@@ -42,7 +42,7 @@ CI/CD workflows for building, testing, and deploying Besidka to Cloudflare Worke
 │  └─ production.yml                                               │
 │      ├─ gate (reuse the merged PR's full-suite result?)          │
 │      ├─ static | unit | integration (skipped when reused)        │
-│      ├─ build (always) → e2e x4 shards (skipped when reused)     │
+│      ├─ build (always) → e2e x3 shards (skipped when reused)     │
 │      ├─ deploy job (main only, after all of the above)           │
 │      │   Migrates the DBs and deploys main's own build           │
 │      │                                                           │
@@ -111,7 +111,7 @@ The jobs form a parallel graph instead of one long serial job:
 gate ─┬─ static ───────────────────────────────┐
       ├─ unit (shards 1/3 to 3/3) ─────────────┤
       ├─ integration ──────────────────────────┼─ summary
-      └─ build ─── e2e (shards 1/4 to 4/4) ───┘
+      └─ build ─── e2e (shards 1/3 to 3/3) ───┘
 ```
 
 1. `gate` checks the PR is still open, then runs
@@ -137,13 +137,12 @@ gate ─┬─ static ───────────────────�
 4. `build` builds the application and uploads the `preview-build` and
    `preview-drizzle` artifacts. The `preview-drizzle` artifact holds the
    committed `.drizzle` directory; nothing generates migrations in CI
-5. `e2e` runs after `build` as four parallel shards of the full suite
-   (`node scripts/ci/e2e-shards.mjs i/4`, which runs the spec files of shard
+5. `e2e` runs after `build` as three parallel shards of the full suite
+   (`node scripts/ci/e2e-shards.mjs i/3`, which runs the spec files of shard
    `i` and nothing else; see "E2E shards" below). Each shard downloads the
    `preview-build` artifact and has its own `wrangler dev` and local D1, so
-   shards never share state. Inside shards 1 to 3 two lanes run side by side,
-   each with its own `auth.setup` user and one worker; shard 4 has one lane for
-   the specs that need the runner to themselves. Every shard
+   shards never share state. Inside a shard two lanes run side by side,
+   each with its own `auth.setup` user and one worker. Every shard
    uploads `playwright-report-<i>` (always) and `wrangler-logs-<i>` (on
    failure). `fail-fast` is off so one failing shard does not hide the others
 6. `summary` runs only when `gate` did not skip and every other job succeeded,
@@ -264,7 +263,7 @@ form a parallel graph:
 gate ─┬─ static ───────────────────┐
       ├─ unit (3 shards) ──────────┤
       ├─ integration ──────────────┼─ deploy ─┬─ indexnow
-      ├─ build ─── e2e (4 shards) ─┘          └─ deploy-preview ─┐
+      ├─ build ─── e2e (3 shards) ─┘          └─ deploy-preview ─┐
       └─ playwright-cache                                       └─ cleanup
 ```
 
@@ -320,8 +319,8 @@ Playwright version, and a new PR branch can only restore the cache that `main`
 saved. It is `continue-on-error`, so a failed install never reddens the run.
 
 **e2e**: After a successful `build`, and skipped with the other test jobs when
-`gate` outputs `skip-tests=true`, four parallel shards of the full Playwright
-suite (`node scripts/ci/e2e-shards.mjs i/4`), each with its own `wrangler dev`
+`gate` outputs `skip-tests=true`, three parallel shards of the full Playwright
+suite (`node scripts/ci/e2e-shards.mjs i/3`), each with its own `wrangler dev`
 and local D1. Each shard downloads the `preview-build` artifact, so
 E2E tests the exact bundle that `deploy` ships. Shards upload
 `playwright-report-<i>` and, on failure, `wrangler-logs-<i>`.
@@ -442,8 +441,7 @@ rule and runs the files of its shard. Every shard computes the same assignment,
 so each test runs exactly once.
 
 A shard runs its files in two **lanes** (`LANES_PER_SHARD`), side by side on
-one runner. The last shard has one lane, with the specs that fail when another
-lane takes the CPU (`FILES_THAT_RUN_ALONE`). The script passes the files of each lane in `E2E_LANES`, and
+one runner. The script passes the files of each lane in `E2E_LANES`, and
 `playwright.config.ts` turns every lane into its own `setup-<n>` and
 `chromium-<n>` project with one worker and its own signed-in user, so the specs
 that use that user never see each other's chats and history. The lanes do share
@@ -582,6 +580,62 @@ like a person, with the email, the password and a TOTP code.
   prints the session only encrypted to that key (AES-256-GCM).
 - Starting the workflow needs write access to the repository, the same access
   that PR Ops needs.
+
+### `ios-check.yml` - iOS check
+
+Opens a deployed page in the iPhone Simulator, in Safari and as the home-screen
+app, so that an iOS check does not need the owner's computer (BES-663):
+
+```bash
+node scripts/ios-check.mjs 123 steps.mjs         # https://pr-123-besidka...
+node scripts/ios-check.mjs preview steps.mjs     # the long-lived preview (main)
+node scripts/ios-check.mjs production steps.mjs
+```
+
+The command starts the workflow, waits, downloads the screenshots and the log,
+and deletes them from GitHub. Your steps file is one module with a default
+export:
+
+```js
+export default async (ios) => {
+  await ios.open('/signin')
+  await ios.tap('button=Reject all')
+  await ios.tap('input[type=email]')
+  ios.screenshot('keyboard')
+  await ios.installApp('/signin')
+  await ios.tap('input[type=email]')
+  ios.screenshot('keyboard')
+}
+```
+
+| Helper | What it does |
+|---|---|
+| `open(path)` | Opens a page of the target |
+| `tap(selector)` | Taps an element with a real touch, so the keyboard opens. The selectors are those of WebdriverIO |
+| `type(text)` | Types with the on-screen keyboard into the focused field |
+| `screenshot(name)` | Saves the whole screen, with the keyboard and the toolbars |
+| `installApp(path)` | Adds the page to the home screen through the share sheet and opens it from the icon. The steps after it run in the app |
+| `run(function, ...args)` | Runs a function in the page and returns its result |
+| `tapNative(label)`, `native(callback)` | Control of iOS itself |
+| `wait(ms)`, `driver` | A pause, and the WebdriverIO session |
+
+- The simulator is an iPhone 17 with iOS 26.5, the newest on the GitHub runner.
+  A newer iOS and a real iPhone stay with the owner.
+- The repository is public, so anybody can read the log and, until the command
+  deletes them, the screenshots (one day at most when the command stops early). Use a throwaway account of the preview, never
+  the preview test account or the owner's.
+- The workflow runs the caller's code and npm packages without a lockfile, so it
+  must never hold a secret. Its token can only read the repository, and
+  `cache-mode: none` keeps it away from the build cache of `main`, which the
+  production deploy restores.
+- The home-screen app starts with a copy of Safari's cookies and then has its own
+  storage. What you set in Safari before `installApp` (cookie consent) carries
+  over, what you set after it does not.
+- A field behind the keyboard cannot be tapped, as on a real phone. Close the
+  keyboard first: `await ios.run(() => document.activeElement.blur())`.
+- Free macOS runners are scarce. GitHub drops a job that waits for about 16
+  minutes, and the command starts it again, up to five attempts in total. The
+  check itself takes about 15 minutes, so put all the steps into one file.
 
 ### `studio-publish.yml` - Studio Publish
 

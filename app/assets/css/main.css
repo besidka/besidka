@@ -624,6 +624,21 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
 	}
 }
 
+/* Items of a small dropdown menu: 48px rows on touch, unchanged with a mouse.
+   `useDropdownPlacement()` sets the free height when the menu is higher, so it
+   scrolls instead of running off a short screen. The fade of `scroll-list` is
+   a mask, so the background and the shadow go on a wrapper. */
+@utility menu-touch {
+	@variant pointer-coarse {
+		@apply scroll-list flex-nowrap;
+		max-height: var(--dropdown-free-height, none);
+
+		& > li > * {
+			@apply min-h-12 content-center;
+		}
+	}
+}
+
 @utility cta-icon {
   @apply size-4 shrink-0 transition-transform lg:group-hover/cta:motion-safe:translate-x-0.5 group-focus-visible/cta:motion-safe:translate-x-0.5;
 }

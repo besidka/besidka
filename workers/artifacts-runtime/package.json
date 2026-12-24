@@ -29,6 +29,6 @@
     "shiki": "4.8.2",
     "sucrase": "3.35.1",
     "tailwindcss": "4.3.5",
-    "wrangler": "4.169.1"
+    "wrangler": "4.177.0"
   }
 }

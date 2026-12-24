@@ -795,7 +795,7 @@ export function useSkillActions() {
             method: 'DELETE',
           })
 
-          warnAboutProviderCopy(result.providerCopy)
+          warnAboutProviderCopy(result)
         }
 
         await refreshSkillData(skill.id)
@@ -815,24 +815,35 @@ export function useSkillActions() {
     })
   }
 
-  function warnAboutProviderCopy(providerCopy: string) {
-    if (providerCopy !== 'failed') {
+  function warnAboutProviderCopy(
+    result: { providerCopy: string, providerCopyNames: string[] },
+  ) {
+    if (result.providerCopy !== 'failed') {
       return
     }
 
+    const names = result.providerCopyNames
+      .map(name => `"${name}"`)
+      .join(' or ')
+
     useErrorMessage(
       'The copy at Anthropic could not be deleted',
-      'Delete it in the Anthropic Console, under Skills.',
+      `${names} may still be in your Anthropic workspace. `
+      + 'Delete it in the Anthropic Console, under Skills.',
     )
   }
 
   async function deleteSkill(
-    skill: Pick<SkillSummary, 'id' | 'name'>,
+    skill: Pick<SkillSummary, 'id' | 'name' | 'scriptsUploaded'>,
   ): Promise<boolean> {
+    const copyNote = skill.scriptsUploaded
+      ? ' Its copy in your Anthropic workspace is deleted too. If that '
+      + 'fails, you can delete it in the Anthropic Console.'
+      : ''
     const confirmation = await useConfirm({
       text: `Delete "${skill.name}"?`,
       subtitle: 'Deletes the skill, all its versions and files. '
-        + 'This cannot be undone.',
+        + `This cannot be undone.${copyNote}`,
       alert: true,
       actions: ['Delete'],
     })
@@ -843,7 +854,11 @@ export function useSkillActions() {
 
     return await runExclusive(skill.id, async () => {
       try {
-        await $fetch(`/api/v1/skills/${skill.id}`, { method: 'DELETE' })
+        const result = await $fetch(`/api/v1/skills/${skill.id}`, {
+          method: 'DELETE',
+        })
+
+        warnAboutProviderCopy(result)
         await refreshSkillData()
 
         return true

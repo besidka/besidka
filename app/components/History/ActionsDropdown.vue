@@ -17,7 +17,7 @@
   >
     <summary
       data-testid="history-chat-actions-trigger"
-      class="btn btn-ghost btn-sm sm:btn-xs btn-circle"
+      class="btn btn-ghost btn-sm sm:btn-xs btn-circle hitslop"
       aria-label="Chat actions"
     >
       <Icon name="lucide:ellipsis-vertical" size="16" />
@@ -27,114 +27,116 @@
       :class="isFlippedUp ? 'pb-2' : 'pt-2'"
       data-testid="history-chat-actions-menu"
     >
-      <ul
-        tabindex="0"
-        class="menu menu-sm bg-base-100 rounded-box shadow-lg w-64 p-1"
-      >
-        <li>
-          <button
-            type="button"
-            @click="onSelect"
-          >
-            <Icon name="lucide:check-square" size="14" />
-            Select
-          </button>
-        </li>
-        <li v-if="variant !== 'shared'">
-          <button
-            type="button"
-            @click="onPin"
-          >
-            <Icon
-              :name="chat.pinnedAt ? 'lucide:pin-off' : 'lucide:pin'"
-              size="14"
-            />
-            {{ chat.pinnedAt ? 'Unpin' : 'Pin' }}
-          </button>
-        </li>
-        <li v-if="variant !== 'shared'">
-          <button
-            type="button"
-            @click="onAddToProject"
-          >
-            <Icon name="lucide:folder" size="14" />
-            {{ chat.projectId ? 'Change project' : 'Add to project' }}
-          </button>
-        </li>
-        <li v-if="variant !== 'shared' && chat.projectId">
-          <button
-            type="button"
-            @click="onRemoveFromProject"
-          >
-            <Icon name="lucide:minus" size="14" />
-            Remove from project
-          </button>
-        </li>
-        <li v-if="variant !== 'shared'">
-          <button
-            type="button"
-            @click="onRename"
-          >
-            <Icon name="lucide:pencil" size="14" />
-            Rename
-          </button>
-        </li>
-        <li v-if="variant !== 'shared'">
-          <label v-tooltip="CHAT_MEMORY_EXCLUSION_HELPER">
-            <Icon :name="CHAT_MEMORY_EXCLUSION_ICON" size="14" />
-            <span class="grow">{{ CHAT_MEMORY_EXCLUSION_LABEL }}</span>
-            <input
-              type="checkbox"
-              class="toggle toggle-xs toggle-accent"
-              data-testid="chat-action-memory-exclusion"
-              :checked="isMemoryExcluded"
-              :disabled="isSavingMemoryExclusion"
-              @change="onToggleMemoryExclusion"
+      <div class="rounded-box bg-base-100 shadow-lg">
+        <ul
+          tabindex="0"
+          class="menu menu-sm menu-touch rounded-box w-64 p-1"
+        >
+          <li>
+            <button
+              type="button"
+              @click="onSelect"
             >
-          </label>
-        </li>
-        <li v-if="variant !== 'shared'">
-          <button
-            type="button"
-            data-testid="chat-action-share"
-            @click="onShare"
-          >
-            <Icon name="lucide:share-2" size="14" />
-            Share
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
-            data-testid="chat-action-branch"
-            @click="onBranch"
-          >
-            <Icon name="lucide:git-branch-plus" size="14" />
-            Branch
-          </button>
-        </li>
-        <li v-if="chat.shared">
-          <button
-            type="button"
-            class="text-warning"
-            data-testid="chat-action-cancel-sharing"
-            @click="onCancelSharing"
-          >
-            <Icon name="lucide:link-2-off" size="14" />
-            Cancel sharing
-          </button>
-        </li>
-        <li v-if="variant !== 'shared'">
-          <button
-            type="button"
-            class="text-error"
-            @click="onDelete"
-          >
-            <Icon name="lucide:trash-2" size="14" />
-            Delete
-          </button>
-        </li>
-      </ul>
+              <Icon name="lucide:check-square" size="14" />
+              Select
+            </button>
+          </li>
+          <li v-if="variant !== 'shared'">
+            <button
+              type="button"
+              @click="onPin"
+            >
+              <Icon
+                :name="chat.pinnedAt ? 'lucide:pin-off' : 'lucide:pin'"
+                size="14"
+              />
+              {{ chat.pinnedAt ? 'Unpin' : 'Pin' }}
+            </button>
+          </li>
+          <li v-if="variant !== 'shared'">
+            <button
+              type="button"
+              @click="onAddToProject"
+            >
+              <Icon name="lucide:folder" size="14" />
+              {{ chat.projectId ? 'Change project' : 'Add to project' }}
+            </button>
+          </li>
+          <li v-if="variant !== 'shared' && chat.projectId">
+            <button
+              type="button"
+              @click="onRemoveFromProject"
+            >
+              <Icon name="lucide:minus" size="14" />
+              Remove from project
+            </button>
+          </li>
+          <li v-if="variant !== 'shared'">
+            <button
+              type="button"
+              @click="onRename"
+            >
+              <Icon name="lucide:pencil" size="14" />
+              Rename
+            </button>
+          </li>
+          <li v-if="variant !== 'shared'">
+            <label v-tooltip="CHAT_MEMORY_EXCLUSION_HELPER">
+              <Icon :name="CHAT_MEMORY_EXCLUSION_ICON" size="14" />
+              <span class="grow">{{ CHAT_MEMORY_EXCLUSION_LABEL }}</span>
+              <input
+                type="checkbox"
+                class="toggle toggle-xs toggle-accent"
+                data-testid="chat-action-memory-exclusion"
+                :checked="isMemoryExcluded"
+                :disabled="isSavingMemoryExclusion"
+                @change="onToggleMemoryExclusion"
+              >
+            </label>
+          </li>
+          <li v-if="variant !== 'shared'">
+            <button
+              type="button"
+              data-testid="chat-action-share"
+              @click="onShare"
+            >
+              <Icon name="lucide:share-2" size="14" />
+              Share
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              data-testid="chat-action-branch"
+              @click="onBranch"
+            >
+              <Icon name="lucide:git-branch-plus" size="14" />
+              Branch
+            </button>
+          </li>
+          <li v-if="chat.shared">
+            <button
+              type="button"
+              class="text-warning"
+              data-testid="chat-action-cancel-sharing"
+              @click="onCancelSharing"
+            >
+              <Icon name="lucide:link-2-off" size="14" />
+              Cancel sharing
+            </button>
+          </li>
+          <li v-if="variant !== 'shared'">
+            <button
+              type="button"
+              class="text-error"
+              @click="onDelete"
+            >
+              <Icon name="lucide:trash-2" size="14" />
+              Delete
+            </button>
+          </li>
+        </ul>
+      </div>
     </div>
   </details>
 </template>
@@ -165,6 +167,7 @@ const emit = defineEmits<{
 
 const dropdownRef = useTemplateRef<HTMLDetailsElement>('dropdownRef')
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdownRef)
+useDropdownKeyboard(dropdownRef)
 const {
   savingSlug: memoryExclusionSavingSlug,
   isChatMemoryExcluded,
