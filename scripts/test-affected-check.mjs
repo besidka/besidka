@@ -3648,7 +3648,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^app\/(composables\/(open-chat-model|model)|utils\/last-reply-model|pages\/chats\/\[slug\])\.(ts|vue)$/,
+        /^app\/(composables\/(open-chat-model|model)|utils\/(last-reply-model|replacement-model)|pages\/chats\/\[slug\])\.(ts|vue)$/,
       tests: [
         'tests/unit/composables/open-chat-model.spec.ts',
         'tests/unit/utils/last-reply-model.spec.ts',

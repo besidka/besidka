@@ -34,9 +34,16 @@ override it:
   `/chats/new` still starts with the user's own last pick (BES-636).
 - A pick in an open chat writes the preference and is kept for that chat until
   the page reloads.
-- No override: a chat without a finished reply, a model that left the catalog,
-  a deep research model (a follow-up must not start a paid research), and a
-  model whose provider or gateway has no saved key.
+- A retired model gives its successor (`replacedBy`), if there is one.
+- No override: a chat whose newest message is an unanswered question or a
+  stopped reply without usage, a retired model without a successor, a model
+  that left the catalog, a deep research model (a follow-up must not start a
+  paid research), and a model whose provider or gateway has no saved key.
+- An older reply never decides. An unanswered question is sent again on load,
+  so the model of an older reply would charge a model the user has left.
+- A pick that was not sent is lost for that chat on a reload, but stays in the
+  global preference. Keeping picks for each chat on the device needs a new
+  storage key, and every key is listed in the cookie policy.
 - A chat that was answered through a gateway opens with that gateway and
   model, because the user chose them for that chat.
 

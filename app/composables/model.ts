@@ -1,20 +1,5 @@
 import type { ModelSelection } from '#shared/types/model-selection.d'
-import type { Model } from '#shared/types/providers.d'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
-
-function getReplacementModelId(model: Model | null): string | null {
-  if (!model?.replacedBy) {
-    return null
-  }
-
-  const { model: replacement } = getModel(model.replacedBy)
-
-  if (!replacement || isModelLegacy(replacement)) {
-    return null
-  }
-
-  return replacement.id
-}
 
 /**
  * The model the next send uses: the open chat's own model when it has one

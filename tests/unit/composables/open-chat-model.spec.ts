@@ -98,6 +98,18 @@ describe('useOpenChatModel', () => {
     expect(userModel.value).toBe('gpt-5.4')
   })
 
+  it.each([
+    ['is retired without a successor', 'o3-mini'],
+    ['has a successor whose provider has no key', 'gemini-3.7-flash'],
+  ])('uses the global preference when the model of the last reply %s',
+    (_reason, model) => {
+      const { userModel } = useUserModel()
+
+      openChat('chat-a', model)
+
+      expect(userModel.value).toBe('gpt-5.4')
+    })
+
   it('writes a pick to the preference and shows it again in that chat', () => {
     const { userModel } = useUserModel()
     const scope = openChat('chat-a', 'claude-haiku-4-5')
