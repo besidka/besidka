@@ -202,13 +202,19 @@ const isLegacy = computed<boolean>(() => {
 })
 
 const retireNotice = computed<string>(() => {
-  const { retiredAt } = props.model
+  const { retiredAt, replacedBy } = props.model
 
   if (!retiredAt) {
     return ''
   }
 
-  return `Scheduled to retire on ${formatRetirementDate(retiredAt)}.`
+  const notice = `Scheduled to retire on ${formatRetirementDate(retiredAt)}.`
+
+  if (!replacedBy) {
+    return notice
+  }
+
+  return `${notice} ${getModel(replacedBy).modelName} will replace it.`
 })
 
 const cacheWritePriceFormatter = new Intl.NumberFormat('en-US', {
@@ -262,7 +268,9 @@ const deprecationNotice = computed<string>(() => {
   if (replacedBy) {
     const { modelName } = getModel(replacedBy)
 
-    return `${base} The provider now answers it with ${modelName}.`
+    return isShutDownOnly
+      ? `${base} ${modelName} replaces it.`
+      : `${base} The provider now answers it with ${modelName}.`
   }
 
   if (!retiredAt) {

@@ -78,6 +78,8 @@ const EXEMPT_IDS = [
   'gemini-3-pro-preview',
   'grok-imagine-image-2.0',
   'grok-imagine-image',
+  'gpt-image-2.6-sunburst',
+  'gpt-image-2.6-flare',
   'gpt-image-2.5-sunburst',
   'gpt-image-2',
   'gpt-image-2.5-flare',
