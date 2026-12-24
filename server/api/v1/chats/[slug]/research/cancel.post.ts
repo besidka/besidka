@@ -2,6 +2,8 @@ import { createError } from 'evlog'
 import { and, eq, inArray } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-provider'
+import { releaseCustomResearch } from '~~/server/utils/research/custom/end'
+import { isCustomResearchJob } from '~~/server/utils/research/custom/job'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
@@ -120,6 +122,10 @@ export default defineEventHandler(async (event) => {
     })
 
     return { job: toResearchJobView(refetched ?? job) }
+  }
+
+  if (isCustomResearchJob(updated)) {
+    await releaseCustomResearch(updated, logger)
   }
 
   return { job: toResearchJobView(updated) }

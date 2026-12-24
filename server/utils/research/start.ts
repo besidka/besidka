@@ -1,35 +1,34 @@
-import type { TextUIPart, UIMessage } from 'ai'
+import type { UIMessage } from 'ai'
 import type { RequestEvent } from 'nuxt/server'
 import type { Model } from '#shared/types/providers.d'
 import type {
   ResearchAnswer,
-  ResearchJobStatus,
   ResearchJobView,
-  ResearchLevel,
   ResearchProviderId,
 } from '#shared/types/research.d'
 import { getModel } from '#shared/utils/model'
 import { getModelResearch } from '#shared/utils/research'
 import { createError } from 'evlog'
-import { and, count, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { assertModelNotDeprecated } from '~~/server/utils/chats/deprecated-model'
-import { mapResearchProviderError, normalizeChatError } from '~~/server/utils/chats/errors'
+import { mapResearchProviderError } from '~~/server/utils/chats/errors'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { resolveRequestOrigin } from '~~/server/utils/request-public-origin'
 import { buildResearchAssistModelInstance } from '~~/server/utils/research/assist-model'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
+import {
+  ACTIVE_RESEARCH_JOB_STATUSES,
+  assertResearchJobCapacity,
+  claimResearchJob,
+  getUserMessageText,
+  normalizeResearchAnswers,
+} from '~~/server/utils/research/job-claim'
 import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
 import { rewriteResearchBrief } from '~~/server/utils/research/clarify'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
 import type { ResearchAdapter } from '~~/server/utils/research/types.d'
-
-const MAX_ACTIVE_RESEARCH_JOBS_PER_USER = 3
-const ACTIVE_RESEARCH_JOB_STATUSES: ResearchJobStatus[] = [
-  'pending',
-  'running',
-]
 
 export interface StartResearchJobInput {
   db: ReturnType<typeof useDb>
@@ -338,100 +337,6 @@ async function cancelStartedProviderJobBestEffort(
       },
     })
   }
-}
-
-async function assertResearchJobCapacity(
-  db: ReturnType<typeof useDb>,
-  userId: number,
-): Promise<void> {
-  const [activeJobCount] = await db
-    .select({ total: count() })
-    .from(schema.researchJobs)
-    .where(and(
-      eq(schema.researchJobs.userId, userId),
-      inArray(schema.researchJobs.status, ACTIVE_RESEARCH_JOB_STATUSES),
-    ))
-
-  if ((activeJobCount?.total ?? 0) >= MAX_ACTIVE_RESEARCH_JOBS_PER_USER) {
-    throw createError({
-      message: 'Too many active research jobs.',
-      status: 429,
-      why: 'You can run up to 3 research jobs at the same time.',
-      fix: 'Wait for a running research job to finish or cancel one.',
-    })
-  }
-}
-
-async function claimResearchJob(
-  db: ReturnType<typeof useDb>,
-  values: {
-    chatId: string
-    userId: number
-    userMessageId: string
-    provider: ResearchProviderId
-    level: ResearchLevel
-    modelId: string
-    origin?: string
-    answers: ResearchAnswer[] | null
-  },
-): Promise<{ id: string }> {
-  try {
-    return await db.insert(schema.researchJobs)
-      .values({
-        ...values,
-        status: 'pending',
-      })
-      .returning({ id: schema.researchJobs.id })
-      .get()
-  } catch (exception) {
-    if (isActiveResearchJobConflict(exception)) {
-      throw createError({
-        message: 'A research job is already running for this chat.',
-        status: 409,
-        why: 'Only one active research job is allowed per chat.',
-        fix: 'Wait for the current research to finish or cancel it first.',
-      })
-    }
-
-    throw createError({
-      ...normalizeChatError({
-        error: exception,
-        code: 'research-start-failed',
-        message: 'Could not start the research job.',
-        status: 500,
-      }),
-    })
-  }
-}
-
-function isActiveResearchJobConflict(exception: unknown): boolean {
-  if (!(exception instanceof Error)) {
-    return false
-  }
-
-  return /unique constraint/i.test(exception.message)
-    && exception.message.includes('research_jobs')
-}
-
-function normalizeResearchAnswers(
-  answers?: ResearchAnswer[],
-): ResearchAnswer[] | null {
-  if (!answers?.length) {
-    return null
-  }
-
-  const nonEmptyAnswers = answers.filter((answer) => {
-    return answer.answer.trim().length > 0
-  })
-
-  return nonEmptyAnswers.length ? nonEmptyAnswers : null
-}
-
-function getUserMessageText(parts: UIMessage['parts']): string {
-  return parts
-    .filter((part): part is TextUIPart => part.type === 'text')
-    .map(part => part.text.trim())
-    .join('\n')
 }
 
 function toSupportedResearchProviderId(

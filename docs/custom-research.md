@@ -5,8 +5,9 @@ direct or through a gateway, and searches with the user's own Brave or Exa key.
 Besidka runs every search itself. For the research agents that a provider hosts
 (Google), see [`deep-research.md`](deep-research.md).
 
-**Status:** the data model, the limits, the estimate (BES-251) and the steps of
-a run (BES-255) exist. Nothing starts a run yet.
+**Status:** a run works from the start to the report in the chat (BES-251,
+BES-255, BES-263), behind the `research.custom` flag at the stage `internal`.
+The screens that start and show it follow in BES-271.
 
 ## Data
 
@@ -118,6 +119,43 @@ while the run lasts. Afterwards only the report and its links stay.
   the line, or a span inside one line.
 - Plain numbers like `[3]` in the notes are footnotes that the model copied from
   a page. They are removed before the notes get their own numbers.
+
+## Start, stop and end
+
+| Route | Does |
+|---|---|
+| `POST /api/v1/chats/research/clarify` with `custom` | One request to the picked model: 0 to 3 questions |
+| `POST /api/v1/chats/research/estimate` | The price, the limits and the search providers for the start card. Spends nothing |
+| `PUT /api/v1/chats/new` with `research.custom`, `POST /api/v1/chats/<slug>/research` with `custom` | Start the run |
+| `GET /api/v1/chats/<slug>/research` | The state, the totals and the latest lines of the running steps |
+| `POST /api/v1/chats/<slug>/research/stop` | Asks for the report from what is found so far |
+| `POST /api/v1/chats/<slug>/research/cancel` | Ends the run without a report |
+| `POST /api/v1/internal/research/step` | One step, only for the background Worker |
+
+- **The start checks everything before it writes anything**
+  (`prepareCustomResearch`): the flag, the consent, the model, both keys, the
+  search provider that the user confirmed, the cost cap and the number of active
+  runs. The estimate uses the same code, so a run never starts on terms that the
+  start card did not show.
+- **No Google data.** A run writes its own search queries, so it does not start
+  in a chat that holds Google data.
+- **The report is posted once** (`finishCustomResearch`). The job reserves the id
+  of the message first, so a repeated `advance` finds it instead of a second
+  message.
+- **Statistics.** The message carries the usage of the whole run: tokens, their
+  cost, the searches and their cost. The statistics page and the cost of the
+  chat count it like any other reply. An unknown cost is marked as such, never 0.
+- **Turned off in the middle.** Before each new round `advance` asks whether the
+  user still has the feature and the consent. If not, the run spends nothing
+  more and delivers what it has.
+- **A lost Worker.** The sweep every 5 minutes, or an open chat page, ends a
+  run 3 minutes after its last limit (`settleCustomResearch`). The user gets the
+  notes when there are any.
+- **Deleting a chat or the account** cancels its runs first. The sweep also
+  deletes evidence older than two hours, for a step that wrote after the end.
+- **Without the Worker** (`pnpm run dev`, and any topic that starts with `mock:`
+  where `NUXT_RESEARCH_MOCK_ENABLED` is on) the app runs the steps itself
+  (`runResearchLocally`). A `mock:` topic uses no key and no model.
 
 ## Estimate
 

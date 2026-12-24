@@ -5,9 +5,9 @@ for 4 to 15 minutes, after the user may have closed the tab. No request to the
 app lives that long, so a Cloudflare Workflow in its own Worker drives the run
 and calls the app for every step.
 
-**Status:** the Worker and the bindings exist (BES-245). Nothing starts a
-Workflow yet: the app route, the steps and the UI follow in BES-251, BES-255,
-BES-263 and BES-271, behind the `research.custom` flag.
+**Status:** the app starts it for every custom run (BES-263), behind the
+`research.custom` flag. The steps and the routes are in
+[`custom-research.md`](custom-research.md).
 
 ## Why a separate Worker
 
@@ -105,4 +105,5 @@ to the protocol is therefore not in the preview of its own pull request:
   during a deploy talks to the new app with the old driver. Raise
   `RESEARCH_PROTOCOL_VERSION` when that is not possible.
 
-`pnpm run dev` has no `RESEARCH_WORKFLOW` binding.
+`pnpm run dev` has no `RESEARCH_WORKFLOW` binding. The app then runs the steps
+itself (`server/utils/research/custom/local-runner.ts`).

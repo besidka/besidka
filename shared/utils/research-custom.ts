@@ -117,6 +117,17 @@ export function resolveResearchSearchProvider(
   }) ?? null
 }
 
+/** Rounds up to 5 cents, inside the limits of a cap. */
+export function roundUpResearchCostCapUsd(costUsd: number): number {
+  const steps = Math.ceil(costUsd / COST_CAP_STEP_USD - ROUNDING_EPSILON)
+  const capUsd = Number((steps * COST_CAP_STEP_USD).toFixed(2))
+
+  return Math.min(
+    Math.max(capUsd, RESEARCH_MIN_COST_CAP_USD),
+    RESEARCH_MAX_COST_CAP_USD,
+  )
+}
+
 /**
  * The cost cap that the start card offers: the high end of the estimate,
  * rounded up to 5 cents. `null` when the price is unknown, so the user sets
@@ -125,17 +136,7 @@ export function resolveResearchSearchProvider(
 export function getSuggestedResearchCostCapUsd(
   estimate: Pick<ResearchCostEstimate, 'highUsd'>,
 ): number | null {
-  if (estimate.highUsd === null) {
-    return null
-  }
-
-  const steps = Math.ceil(
-    estimate.highUsd / COST_CAP_STEP_USD - ROUNDING_EPSILON,
-  )
-  const capUsd = Number((steps * COST_CAP_STEP_USD).toFixed(2))
-
-  return Math.min(
-    Math.max(capUsd, RESEARCH_MIN_COST_CAP_USD),
-    RESEARCH_MAX_COST_CAP_USD,
-  )
+  return estimate.highUsd === null
+    ? null
+    : roundUpResearchCostCapUsd(estimate.highUsd)
 }

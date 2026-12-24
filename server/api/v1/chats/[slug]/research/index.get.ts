@@ -3,21 +3,21 @@ import type {
   ResearchTraceEntry,
 } from '#shared/types/research.d'
 import { createError } from 'evlog'
-import * as schema from '~~/server/db/schema'
+import type * as schema from '~~/server/db/schema'
 import { finalizeResearchJob } from '~~/server/utils/research/finalize'
+import { isCustomResearchJob } from '~~/server/utils/research/custom/job'
+import {
+  readCustomResearchLiveView,
+} from '~~/server/utils/research/custom/live-view'
+import { settleCustomResearch } from '~~/server/utils/research/custom/settle'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { defineEventHandler } from 'nuxt/server'
+import type { RequestEvent } from 'nuxt/server'
+import type { LoggerLike } from '~~/server/utils/files/logger'
+import { readResearchRuntime } from '~~/server/utils/research/runtime'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-
-type WaitUntilCtx = {
-  cloudflare?: {
-    context?: {
-      waitUntil?: (promise: Promise<unknown>) => void
-    }
-  }
-}
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -79,8 +79,10 @@ export default defineEventHandler(async (event) => {
     return await buildResearchStatusResponse(db, job)
   }
 
-  const cfCtx = (event.context as WaitUntilCtx | undefined)?.cloudflare?.context
-  const runtimeConfig = useRuntimeConfig()
+  if (isCustomResearchJob(job)) {
+    return await buildCustomResearchStatusResponse(event, db, job, logger)
+  }
+
   let currentStep: ResearchTraceEntry | undefined
 
   try {
@@ -88,12 +90,7 @@ export default defineEventHandler(async (event) => {
       db,
       job,
       logger,
-      waitUntil: cfCtx?.waitUntil?.bind(cfCtx),
-      vapid: {
-        subject: buildVapidSubject(runtimeConfig.vapidSubject),
-        publicKey: runtimeConfig.public.vapidPublicKey || undefined,
-        privateKey: runtimeConfig.vapidPrivateKey || undefined,
-      },
+      ...readResearchRuntime(event),
     })
 
     currentStep = finalizeResult.currentStep
@@ -123,6 +120,41 @@ export default defineEventHandler(async (event) => {
 
   return response
 })
+
+/**
+ * The background Worker ends a custom run by itself, so the page only reads.
+ * It ends the run here only when that Worker is gone.
+ */
+async function buildCustomResearchStatusResponse(
+  event: RequestEvent,
+  db: ReturnType<typeof useDb>,
+  job: typeof schema.researchJobs.$inferSelect,
+  logger: LoggerLike,
+) {
+  const outcome = await settleCustomResearch({
+    db,
+    row: job,
+    logger,
+    ...readResearchRuntime(event),
+  })
+
+  if (outcome !== 'still-running') {
+    const settledJob = await db.query.researchJobs.findFirst({
+      where: { id: job.id },
+    })
+
+    return await buildResearchStatusResponse(db, settledJob ?? job)
+  }
+
+  const { currentStep, progress, recentSteps }
+    = await readCustomResearchLiveView(db, job)
+
+  return {
+    job: toResearchJobView({ ...job, progress }),
+    ...(currentStep ? { currentStep } : {}),
+    recentSteps,
+  }
+}
 
 function isTerminalResearchStatus(status: ResearchJobStatus): boolean {
   return status === 'completed' || status === 'failed' || status === 'cancelled'

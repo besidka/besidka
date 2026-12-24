@@ -2,7 +2,6 @@ import type {
   ResearchProgress,
   ResearchStepUsage,
 } from '#shared/types/research-custom.d'
-import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import type {
   ResearchAdvanceResponse,
 } from '#shared/utils/research-workflow-protocol'
@@ -23,7 +22,6 @@ import type {
 import { createError } from 'evlog'
 import { RESEARCH_ADVANCE_STEP } from '#shared/utils/research-workflow-protocol'
 import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
-import { resolveKnowledgeTokenFamily } from '#shared/utils/project-knowledge-budget'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
 import {
   advanceResearch,
@@ -38,6 +36,7 @@ import {
 } from '~~/server/utils/research/custom/budget'
 import {
   estimateResearchWritingReserveUsd,
+  getResearchTokenFamily,
 } from '~~/server/utils/research/custom/estimate'
 import { planResearch } from '~~/server/utils/research/custom/plan'
 import { writeResearchReport } from '~~/server/utils/research/custom/report'
@@ -77,6 +76,8 @@ export interface RunResearchStepInput {
   /** Built only after the claim, so a repeated step reads no key. */
   getModel: () => Promise<ResearchModel>
   getSearchClient: () => Promise<ResearchSearchClient>
+  /** Whether the run may start one more round. */
+  isAllowed?: () => Promise<boolean>
   finish: (
     outcome: ResearchOutcome,
     progress: ResearchProgress,
@@ -132,22 +133,12 @@ async function readPlan(
   return plan
 }
 
-function getTokenFamily(job: CustomResearchJob): KnowledgeTokenFamily {
-  const { gatewayId, modelId, providerId } = job.selection
-
-  return resolveKnowledgeTokenFamily({
-    providerId: gatewayId ?? providerId ?? '',
-    modelId,
-    gateway: gatewayId !== null,
-  })
-}
-
 function getWritingReserveUsd(job: CustomResearchJob, brief: string): number {
   return estimateResearchWritingReserveUsd({
     caps: job.budget.caps,
     pricePerMillion: job.budget.pricePerMillion,
     brief,
-    tokenFamily: getTokenFamily(job),
+    tokenFamily: getResearchTokenFamily(job.selection),
   })
 }
 
@@ -246,7 +237,10 @@ async function runReportStep(work: ResearchStepWork): Promise<void> {
         costCapUsd: job.costCapUsd,
         usage,
         pricePerMillion: job.budget.pricePerMillion,
-        inputTokens: estimateMemoryTokens(prompt, getTokenFamily(job)),
+        inputTokens: estimateMemoryTokens(
+          prompt,
+          getResearchTokenFamily(job.selection),
+        ),
       })
     },
     now,
@@ -356,6 +350,7 @@ export async function runResearchStep(
       evidence,
       writingReserveUsd: getWritingReserveUsd(job, await readBrief(evidence)),
       now,
+      isAllowed: input.isAllowed,
       finish: input.finish,
     })
   }

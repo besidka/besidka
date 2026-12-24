@@ -1,37 +1,31 @@
 import type { LanguageModel } from 'ai'
-import type { ResearchClarificationResponse } from '#shared/types/research.d'
+import { gatewayIds } from '#shared/utils/gateways'
 import { getModelResearch } from '#shared/utils/research'
 import { createError } from 'evlog'
 import { mapResearchProviderError } from '~~/server/utils/chats/errors'
 import { useChatProvider } from '~~/server/utils/chats/provider'
 import { buildResearchAssistModelInstance } from '~~/server/utils/research/assist-model'
-import { generateResearchClarifications } from '~~/server/utils/research/clarify'
+import {
+  generateResearchClarifications,
+} from '~~/server/utils/research/clarify'
+import {
+  clarifyCustomResearch,
+} from '~~/server/utils/research/custom/clarify'
+import {
+  MOCK_RESEARCH_CLARIFICATIONS,
+} from '~~/server/utils/research/mock-clarifications'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
-
-const MOCK_RESEARCH_CLARIFICATIONS: ResearchClarificationResponse = {
-  questions: [
-    {
-      id: 'mock-scope',
-      question: 'How deep should the mock report go?',
-      kind: 'choice',
-      options: ['Quick overview', 'Standard depth', 'Exhaustive'],
-    },
-    {
-      id: 'mock-focus',
-      question: 'Any specific angle to emphasize? (optional)',
-      kind: 'text',
-      placeholder: 'e.g. cost, performance, adoption',
-    },
-  ],
-}
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
   const body = await readValidatedBody(event, z.object({
     model: z.string().nonempty(),
     topic: z.string().min(1).max(2000),
+    custom: z.object({
+      gateway: z.enum(gatewayIds).optional(),
+    }).optional(),
   }).safeParse)
 
   if (body.error) {
@@ -51,6 +45,17 @@ export default defineEventHandler(async (event) => {
   const userId = parseInt(session.user.id)
 
   await requireLegalConsent(userId)
+
+  if (body.data.custom) {
+    return await clarifyCustomResearch({
+      event,
+      logger,
+      userId,
+      modelId: body.data.model,
+      gatewayId: body.data.custom.gateway ?? null,
+      topic: body.data.topic,
+    })
+  }
 
   const { provider, model } = useChatProvider(body.data.model)
   const research = getModelResearch(model)

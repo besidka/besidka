@@ -1,4 +1,3 @@
-import type { R2Bucket } from '@cloudflare/workers-types'
 import type { ChatErrorPayload } from '#shared/types/chat-errors.d'
 import type {
   ResearchNotes,
@@ -30,7 +29,7 @@ export interface ResearchEvidenceStore {
 }
 
 export type ResearchEvidenceBucket = Pick<
-  R2Bucket,
+  ReturnType<typeof useFileStorage>,
   'get' | 'put' | 'list' | 'delete'
 >
 

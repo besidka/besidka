@@ -70,6 +70,8 @@ export interface ResearchProgress extends ResearchStepUsage {
   phase: ResearchPhase
   sources: number
   segmentsDone: number
+  /** 0 until the plan of the run exists. */
+  segmentsPlanned: number
 }
 
 export interface ResearchSettings {
@@ -82,4 +84,38 @@ export interface ResearchModelSelection {
   providerId: string | null
   gatewayId: GatewayId | null
   modelId: string
+}
+
+/** What the user accepts on the start card of a custom run. */
+export interface CustomResearchStartOptions {
+  gateway?: GatewayId
+  preset: ResearchPreset
+  /** `null` picks Exa when the user has its key, else Brave. */
+  searchProvider: ResearchSearchProvider | null
+  /** `null` only when the price of the run is unknown. */
+  costCapUsd: number | null
+}
+
+export interface CustomResearchEstimateResponse {
+  preset: ResearchPreset
+  searchProvider: ResearchSearchProvider
+  availableSearchProviders: ResearchSearchProvider[]
+  caps: ResearchBudgetCaps
+  estimate: ResearchCostEstimate
+  /** `null` when the price of the run is unknown. */
+  suggestedCostCapUsd: number | null
+  /** A lower cap leaves no money for the research itself. */
+  minCostCapUsd: number
+}
+
+/** The part of a job view that only a custom run has. */
+export interface CustomResearchJobView {
+  gatewayId: GatewayId | null
+  searchProvider: ResearchSearchProvider
+  preset: ResearchPreset
+  caps: ResearchBudgetCaps
+  costCapUsd: number | null
+  progress: ResearchProgress | null
+  /** The user asked for the report with what is found so far. */
+  isStopping: boolean
 }

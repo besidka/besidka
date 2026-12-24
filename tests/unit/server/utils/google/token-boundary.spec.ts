@@ -100,7 +100,8 @@ function tokenReadsOutsideBoundary(): string[] {
  * Every place outside `byo-client.ts` that reads a `keys` value must name
  * its provider with a string literal, or with one of these reviewed
  * expressions whose values can never be `google-oauth-client`: research
- * takes `ResearchProviderId` (`openai` or `google`), gateways resolve
+ * takes `ResearchProviderId` (`openai` or `google`), a custom run searches
+ * with `ResearchSearchProvider` (`exa` or `brave`), gateways resolve
  * through `providerMeta`, Jev is `typesafe`, and code execution takes
  * `CodeExecutionProvider`. Voice input maps a `VoiceInputRouteId` to a
  * direct provider or a gateway key provider, never the own client. A new
@@ -109,6 +110,7 @@ function tokenReadsOutsideBoundary(): string[] {
 const REVIEWED_PROVIDER_EXPRESSIONS: ReadonlyMap<string, readonly string[]>
   = new Map([
     ['server/utils/research/keys.ts', ['provider']],
+    ['server/utils/research/custom/execute.ts', ['searchProvider']],
     ['server/utils/gateways/openrouter.ts', [
       'keyProviderIdForGateway(\'openrouter\')',
     ]],

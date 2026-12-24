@@ -1,5 +1,10 @@
 import type { ChatErrorPayload } from './chat-errors.d'
-import type { ResearchPreset } from './research-custom.d'
+import type { GatewayId } from './gateways.d'
+import type {
+  CustomResearchJobView,
+  ResearchPreset,
+  ResearchSearchProvider,
+} from './research-custom.d'
 
 export type ResearchLevel = 'quick' | 'thorough'
 
@@ -68,6 +73,19 @@ export interface ResearchMetadata {
   modelId: string
   durationMs?: number
   usage?: ResearchUsage
+  /** Only on the report of a custom run. */
+  custom?: {
+    gatewayId: GatewayId | null
+    searchProvider: ResearchSearchProvider
+    searchCalls: number
+    pageReads: number
+    sourcesFound: number
+    /** The known cost of tokens and searches together. */
+    costUsd: number
+    hasUnknownCost: boolean
+    isTruncated: boolean
+    isNotesOnly: boolean
+  }
 }
 
 export interface ResearchJobView {
@@ -80,4 +98,6 @@ export interface ResearchJobView {
   error: ChatErrorPayload | null
   resultMessageId: string | null
   answers: ResearchAnswer[] | null
+  /** Only on a job of a custom run. */
+  custom?: CustomResearchJobView
 }

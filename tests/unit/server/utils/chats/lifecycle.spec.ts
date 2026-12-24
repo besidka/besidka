@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
     cleanupConnectorsForDeletedChats: vi.fn(),
     cleanupToolApprovalsForDeletedChats: vi.fn(),
     deleteAutoWebSearchFeedbackForChats: vi.fn(),
+    cancelCustomResearchRuns: vi.fn(),
     detachChatsFromMemory: vi.fn(),
     detachArtifactsFromChats: vi.fn(),
     removeChatsFromSearchIndex: vi.fn(),
@@ -68,6 +69,12 @@ vi.mock('~~/server/utils/skills/cleanup', () => {
 vi.mock('~~/server/utils/connectors/cleanup', () => {
   return {
     cleanupConnectorsForDeletedChats: mocks.cleanupConnectorsForDeletedChats,
+  }
+})
+
+vi.mock('~~/server/utils/research/custom/end', () => {
+  return {
+    cancelCustomResearchRuns: mocks.cancelCustomResearchRuns,
   }
 })
 
@@ -198,6 +205,11 @@ describe('chat lifecycle', () => {
     }
 
     mocks.logger.set.mockReset()
+    mocks.cancelCustomResearchRuns.mockImplementation(async () => {
+      mocks.calls.push('research-cancel')
+
+      return 0
+    })
     mocks.findChatOriginFiles.mockResolvedValue([])
     mocks.findMessageOriginFiles.mockResolvedValue([])
     mocks.findChatsConnectorImageFiles.mockResolvedValue([])
@@ -518,6 +530,7 @@ describe('chat lifecycle', () => {
         )
 
         expect(mocks.calls).toEqual([
+          'research-cancel',
           'detach',
           'detach-artifacts',
           'search-index',

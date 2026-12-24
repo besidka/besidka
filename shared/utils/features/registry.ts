@@ -189,6 +189,7 @@ const featureList = [
   }),
   internalFeature({
     key: 'research.custom',
+    available: true,
     title: 'Custom research',
     description: 'Multi-step research on any model with your API keys.',
     spend: 'foreground',
@@ -196,6 +197,7 @@ const featureList = [
   }),
   internalFeature({
     key: 'research.custom.max',
+    available: true,
     title: 'Custom research, maximum depth',
     description: 'Longer custom research runs.',
     spend: 'foreground',
