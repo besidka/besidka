@@ -82,6 +82,9 @@ specs logged no new discovery. It is dev only: `pnpm run build` passes and the
 server bundle is byte-identical with and without the list (14,762,720 bytes
 both ways, needs `NODE_OPTIONS=--max-old-space-size=8192` locally).
 
+Checked again 2026-12-24: `chat/stop-retry` passes without a retry as the
+first spec on a cold start, and the log shows no discovery (BES-421).
+
 **Entries.** Everything that is a direct dependency of the app is listed by
 name. The document libraries (`docx`, `pdf-lib`, `@pdf-lib/fontkit`,
 `pptxgenjs`, `write-excel-file/universal`) belong to the workspace package
