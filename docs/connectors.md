@@ -773,7 +773,8 @@ Choices that differ from or add to sections 5.1 to 5.4 and 14:
   `server/discover` probe is the SDK's, added in C-5). A 2xx sets
   `auth_type='none'` and `status='ready'`. The PRM `resource` is required
   (RFC 9728) and must cover the connector URL by the SDK rule (same origin,
-  path prefix on a segment boundary); it is the RFC 8707 resource sent.
+  path prefix on a segment boundary; a resource with a query must equal the
+  connector's path and query, BES-425); it is the RFC 8707 resource sent.
 - **CIMD only with `iss`.** The public CIMD `client_id` is used only with an
   issuer that advertises both `client_id_metadata_document_supported` and
   `authorization_response_iss_parameter_supported`, and a CIMD callback
@@ -4085,7 +4086,7 @@ asked for the same shape. This replaces the Browse tab of section 10.2.
   | Todoist | DCR (CIMD without `iss`) | registered |
   | Webflow | DCR | registered |
   | Wix | DCR | registered |
-  | Hugging Face | none | OAuth metadata invalid (discovery fails, nothing to register); not marked, because an access token may still work |
+  | Hugging Face | DCR (CIMD without `iss`) | failed until BES-425 (2026-12-24): its metadata is valid, but it names the resource with a query (`https://huggingface.co/mcp?login`), and Besidka refused every resource with a query. Now accepted when path and query equal the connector address; not marked |
   | Exa | no sign-in | answers without auth |
   | Apify | CIMD with `iss` | CIMD (expected OK) |
   | Cloudflare | CIMD with `iss` | CIMD (expected OK) |
@@ -4126,6 +4127,16 @@ asked for the same shape. This replaces the Browse tab of section 10.2.
   it) instead of being marked. To lift a mark, remove the host once a sign-in
   works (re-run this check) and bump `CONNECTOR_CURATION_VERSION` (now
   `2026-11-16.4`, bumped because Intercom's card changed).
+
+  **Decision for each provider (BES-425).** The refusal is on the vendor's
+  side, so Besidka cannot fix it; each entry keeps a clear reason before the
+  user tries.
+
+  | Provider | Decision |
+  | --- | --- |
+  | Vercel, Square, CircleCI, Figma | Stay marked "Sign-in not available for Besidka yet", without an Add button, until the vendor accepts Besidka's callback address |
+  | Intercom | Stays a working preset with an API token; its card says that Intercom does not accept Besidka's sign-in yet |
+  | Hugging Face | Works through its own sign-in after the fix above; no mark |
 
   Skipped:
 
