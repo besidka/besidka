@@ -36,6 +36,8 @@ import type {
   KnowledgeTokenFamily,
 } from '#shared/types/project-knowledge.d'
 import {
+  computeKnowledgeBudget,
+  computeReservedOutputTokens,
   countKnowledgeChars,
   estimateKnowledgeTextTokens,
   measuredHistoryTokens,
@@ -134,6 +136,7 @@ import {
 } from '#shared/utils/office-files'
 import { isGoogleWorkbookMapFile } from '#shared/utils/google-sheets'
 import { insertMessageWithPublicId } from '~~/server/utils/chats/insert-message'
+import { fitHistoryToContextWindow } from '~~/server/utils/chats/history-budget'
 import {
   appendTextAsLastUserTurn,
   appendTextToLastUserTurn,
@@ -2686,6 +2689,44 @@ export default defineEventHandler(async (event) => {
       maxOutputTokens: model?.maxOutputTokens,
       inputModalities: model ? getModelInputModalities(model) : null,
     }
+  const baseInstructions = [
+    buildChatInstructions({
+      projectSystemPrompt,
+      requestedTools,
+      gatewayId,
+      shouldNudgeNativeSearch: shouldNudgeNativeWebSearch(
+        requestedTools,
+        parsedTools,
+      ),
+      hasDeepSeekWebSearch,
+      hasChatSearchTools: chatSearchToolsRegistered,
+      memoryInstructions,
+      artifactInstructions,
+      documentsContextLine,
+      skillsInstructionBlock,
+      codeExecutionInputNames: codeExecutionSession?.uploadedFileNames,
+      currentDateInstruction,
+    }),
+    artifactContextBlock,
+  ].filter(Boolean).join('\n\n') || undefined
+  const toolGroupCount = [
+    hasProviderToolGroup,
+    chatSearchToolsRegistered,
+    memoryToolsRegistered,
+    toolCallingAllowed,
+    artifactToolsRegistered,
+    documentToolsRegistered,
+  ].filter(Boolean).length
+  const historyForModel = fitSendHistory({
+    messagesForAI,
+    model: knowledgeSendModel,
+    baseInstructions,
+    toolGroupCount,
+    hasProject: chat.projectId !== null,
+    resumedParts: resume?.assistant.parts ?? null,
+    fileSizesByStorageKey,
+    logger: aiLogger,
+  })
   const knowledge = await resolveSendKnowledge({
     userId,
     projectId: chat.projectId,
@@ -2697,34 +2738,8 @@ export default defineEventHandler(async (event) => {
       return message.id !== newMessage.id
     }),
     fileSizesByStorageKey,
-    baseInstructions: [
-      buildChatInstructions({
-        projectSystemPrompt,
-        requestedTools,
-        gatewayId,
-        shouldNudgeNativeSearch: shouldNudgeNativeWebSearch(
-          requestedTools,
-          parsedTools,
-        ),
-        hasDeepSeekWebSearch,
-        hasChatSearchTools: chatSearchToolsRegistered,
-        memoryInstructions,
-        artifactInstructions,
-        documentsContextLine,
-        skillsInstructionBlock,
-        codeExecutionInputNames: codeExecutionSession?.uploadedFileNames,
-        currentDateInstruction,
-      }),
-      artifactContextBlock,
-    ].filter(Boolean).join('\n\n') || undefined,
-    toolGroupCount: [
-      hasProviderToolGroup,
-      chatSearchToolsRegistered,
-      memoryToolsRegistered,
-      toolCallingAllowed,
-      artifactToolsRegistered,
-      documentToolsRegistered,
-    ].filter(Boolean).length,
+    baseInstructions,
+    toolGroupCount,
     userMessageText: isResume ? null : userMessageText,
     newMessageId: newMessage.id,
     resolveRerankModel,
@@ -3375,7 +3390,7 @@ export default defineEventHandler(async (event) => {
         ]),
       })
       const resumeHistory = buildKnowledgeAwareMessagesForModel({
-        messagesForAI,
+        messagesForAI: historyForModel,
         modelProviderId,
         mediaTurns: knowledge?.mediaTurns ?? [],
         excerpts: null,
@@ -3912,7 +3927,7 @@ export default defineEventHandler(async (event) => {
         const messagesForModel = isResume
           ? []
           : buildKnowledgeAwareMessagesForModel({
-            messagesForAI,
+            messagesForAI: historyForModel,
             modelProviderId,
             mediaTurns: knowledge?.mediaTurns ?? [],
             excerpts: [
@@ -6433,6 +6448,78 @@ async function prepareKnowledgeExcerpts(
 
     return null
   }
+}
+
+/**
+ * The bytes of a PDF or an Office file say little about its tokens: a scan of
+ * a few pages can have 10 MB. Such a file counts at most as a ten page PDF
+ * here, so a chat is never cut only because of one large file.
+ */
+function estimateTurnTokens(
+  messages: UIMessage[],
+  family: KnowledgeTokenFamily,
+  fileSizesByStorageKey: ReadonlyMap<string, number>,
+): number {
+  return messages.flatMap(message => message.parts).reduce((total, part) => {
+    const tokens = estimatePartTokens(part, family, fileSizesByStorageKey)
+    const isBinary = part.type === 'file'
+      && !part.mediaType.startsWith('text/')
+
+    return total + (isBinary
+      ? Math.min(tokens, KNOWLEDGE_LIMITS.nativePdfPageTokens * 10)
+      : tokens)
+  }, 0)
+}
+
+/**
+ * The history this send gives the model: the oldest turns are left out when
+ * the chat, the instructions, the tools and the room for project knowledge do
+ * not fit the context window together (BES-221). It is an estimate with the
+ * token factors of the knowledge budget.
+ */
+function fitSendHistory(input: {
+  messagesForAI: UIMessage[]
+  model: KnowledgeSendModel
+  baseInstructions: string | undefined
+  toolGroupCount: number
+  hasProject: boolean
+  resumedParts: UIMessage['parts'] | null
+  fileSizesByStorageKey: ReadonlyMap<string, number>
+  logger: LoggerLike
+}): UIMessage[] {
+  const { contextWindow } = input.model
+  const family = resolveKnowledgeTokenFamily(input.model)
+  const knowledgeTokens = input.hasProject
+    ? computeKnowledgeBudget(contextWindow).budgetTokens
+    : 0
+  const resumedTokens = input.resumedParts
+    ? estimateTextTokens(JSON.stringify(input.resumedParts), family)
+    : 0
+  const { messages, omittedMessages, omittedTokens }
+    = fitHistoryToContextWindow({
+      messages: input.messagesForAI,
+      contextWindow,
+      reservedOutputTokens: computeReservedOutputTokens(
+        input.model.maxOutputTokens,
+      ),
+      otherTokens: estimateTextTokens(input.baseInstructions ?? '', family)
+        + KNOWLEDGE_BUDGET.toolGroupTokens * input.toolGroupCount
+        + knowledgeTokens
+        + resumedTokens,
+      estimateTokens: (turn) => {
+        return estimateTurnTokens(turn, family, input.fileSizesByStorageKey)
+      },
+    })
+
+  if (omittedMessages > 0) {
+    input.logger.set({
+      attributes: {
+        historyBudget: { contextWindow, omittedMessages, omittedTokens },
+      },
+    })
+  }
+
+  return messages
 }
 
 /**

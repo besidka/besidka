@@ -1,4 +1,5 @@
 import type { KnowledgeItem } from '#shared/types/project-knowledge.d'
+import { OMITTED_HISTORY_NOTE } from '~~/server/utils/chats/history-budget'
 import {
   afterEach,
   beforeAll,
@@ -1932,6 +1933,50 @@ describe('project knowledge send-path wiring', () => {
         ...extraRows,
       ]
     }
+
+    it('leaves out the oldest turns when the chat exceeds the window '
+      + '(BES-221)', async () => {
+      const rows = Array.from({ length: 4 }, (_turn, index) => {
+        return [
+          createStoredMessage({
+            id: index * 2 + 1,
+            publicId: `user-old-${index}`,
+            role: 'user',
+            parts: [{ type: 'text', text: `Question ${index}` }],
+          }),
+          createStoredMessage({
+            id: index * 2 + 2,
+            publicId: `assistant-old-${index}`,
+            role: 'assistant',
+            parts: [{ type: 'text', text: `Answer ${index} ${'a'.repeat(
+              LONG_TEXT_CHARS,
+            )}` }],
+          }),
+        ]
+      }).flat()
+
+      stubChatProvider({ contextLength: QWEN_SIZED_WINDOW })
+
+      const { doStream } = await runSend({
+        inProject: false,
+        messages: rows,
+        steps: [createTextChunks('The fifth of May.')],
+      })
+      const prompt = JSON.stringify(
+        (doStream.mock.calls[0]?.[0] as any).prompt
+          .filter((message: any) => message.role !== 'system'),
+      )
+
+      expect(prompt).not.toContain('Question 1')
+      expect(prompt).toContain(OMITTED_HISTORY_NOTE)
+      expect(prompt).toContain('Question 2')
+      expect(prompt).toContain(USER_TEXT)
+      expect(mocks.aiLoggerSet).toHaveBeenCalledWith({
+        attributes: {
+          historyBudget: expect.objectContaining({ omittedMessages: 4 }),
+        },
+      })
+    })
 
     it('fits when the measured history leaves room', async () => {
       await runSend({
