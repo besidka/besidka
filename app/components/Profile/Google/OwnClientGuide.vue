@@ -27,6 +27,19 @@
         class="prose prose-sm min-w-0 max-w-full [overflow-wrap:anywhere]"
         data-testid="google-byo-guide-content"
       >
+        <p data-testid="google-byo-guide-page">
+          The page
+          <NuxtLink
+            :to="GOOGLE_BYO_GUIDE_PAGE_PATH"
+            class="link"
+            target="_blank"
+            rel="noopener"
+            data-testid="google-byo-guide-page-link"
+          >
+            How to create your own Google client
+          </NuxtLink>
+          shows these steps in a short video.
+        </p>
         <ol data-testid="google-byo-guide-steps">
           <li data-testid="google-byo-guide-project">
             <strong>Create a Google Cloud project.</strong>
@@ -371,6 +384,7 @@ import { GOOGLE_BYO_CALLBACK_PATH } from '#shared/utils/google-byo'
 import {
   GOOGLE_BYO_GUIDE_APIS,
   GOOGLE_BYO_GUIDE_DEFAULT_ORIGIN,
+  GOOGLE_BYO_GUIDE_PAGE_PATH,
   GOOGLE_BYO_GUIDE_SIGN_IN_SCOPES,
   GOOGLE_BYO_GUIDE_SUMMARY,
   GOOGLE_CLOUD_CONSOLE_LINKS,

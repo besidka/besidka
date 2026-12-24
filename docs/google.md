@@ -51,8 +51,9 @@ note (section 21). Still open:
   the Gmail, Calendar, Docs, Sheets and Slides icons is knowingly not made
   (section 12.9). The Gmail and Calendar logos, which come from `logos:*` and
   may predate the 2026 redesign, are still not replaced (section 19.14).
-- Open tickets: BES-476 (the explanation UI for the DeepSeek refusal,
-  section 5), BES-477 (a public guide page for setting up your own Google
+- BES-476 (the explanation UI for the DeepSeek refusal, sections 5 and 18.6)
+  is built.
+- Open tickets: BES-477 (a public guide page for setting up your own Google
   client, a key-guide document under `/guides/<slug>`; the route cap in
   `docs/seo.md` does not apply to it, owner decision of 2026-11-28; built as
   `/guides/google-oauth-client`, section 20),
@@ -306,8 +307,11 @@ judged as Workers AI and stays allowed through the Cloudflare gateway.
 DeepSeek, checked 2026-11-28 (BES-476): the DeepSeek platform dashboard has no
 API training toggle (its settings are General, Account and Service
 agreements only), and the Terms allow using inputs "to a minimal extent". So
-there is nothing a user could switch off, and the refusal stays. The
-explanation UI for it is BES-476.
+there is nothing a user could switch off, and the refusal stays. The user
+reads why in two places, in the same words (BES-476): on the API key card of
+DeepSeek, Moonshot AI and Qwen, at the top of the open card
+(`getGoogleDataKeyCardNote`), and in one notice over the Google services in
+the connector picker (section 18.6).
 
 Rules that go with the table:
 
@@ -5739,14 +5743,17 @@ no request.
 | off in Labs | "Off in Labs" and a link to Labs |
 | leftover connection the account may not use | no row |
 
-When the predicate gives a reason, every switch is disabled, the sub-line
-reads "Not available with this model" and an info button (click to open, like
-the "+" menu notes) shows the reason text from
-`getGoogleToolsUnavailableNote`; the Drive "+" hint names the connector list.
+When the predicate gives a reason, every switch is off and disabled, the
+sub-line reads "Off for now", and one notice over the whole group
+(`ChatInput/ConnectorPickerGoogleNotice.vue`, BES-476) says "Google is off in
+this chat for now", the reason text from `getGoogleToolsUnavailableNote` and
+that the switches of this chat are kept and come back. There is no note per
+row. The Drive "+" hint names the connector list.
 The switch of such a row is drawn unchecked and plainly `disabled` (daisyUI's
 own disabled look, no custom opacity): `:checked="row.isOn && !row.reasonNote"`
 changes only what is shown, the stored per-chat choice is untouched and no
-`PUT` is sent. Under the text the note carries the actions of
+`PUT` is sent, so an allowed model brings the user's switches back as they
+were. Under the text the notice carries the actions of
 `getGoogleToolsUnavailableActions` (BES-466), computed per row in
 `buildComposerGoogleRows` as `reasonActions`:
 
@@ -6817,8 +6824,9 @@ unchanged.
   the one set on the consent screen, tap Advanced, then "Go to your app name
   (unsafe)", tick the access Besidka asks for on Google's next screen and press
   Continue; Back to Safety cancels and connects nothing; test id
-  `google-byo-guide-unverified-steps`), and six failures. Links go only to
-  `console.cloud.google.com` pages.
+  `google-byo-guide-unverified-steps`), and six failures. The first line links
+  to the public page `/guides/google-oauth-client`, which has the video
+  (`GOOGLE_BYO_GUIDE_PAGE_PATH`, BES-477). The other links go only to Google.
 - **Personal mode first (2026-11-29).** Step 1 recommends a Personal mode
   project (links to the Personal mode console page and Google's help page);
   step 3 lists "Recommended: Personal mode" before the two External

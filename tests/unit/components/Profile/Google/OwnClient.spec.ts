@@ -1392,6 +1392,9 @@ describe('Profile/Google/OwnClient', () => {
       const wrapper = await mountOwnClient()
       const guide = wrapper.get('[data-testid="google-byo-guide"]')
 
+      expect(guide.get('[data-testid="google-byo-guide-page-link"]').html())
+        .toContain('/guides/google-oauth-client')
+
       ;(guide.element as HTMLDetailsElement).open = true
       await flushPromises()
 
@@ -1572,7 +1575,8 @@ describe('Profile/Google/OwnClient', () => {
       expect(entry).toContain('only in Testing')
     })
 
-    it('links only to the Google Cloud console and its help page', async () => {
+    it('links only to the Google Cloud console, its help page and the '
+      + 'public guide', async () => {
       const wrapper = await mountOwnClient()
       const links = wrapper.findAll(
         '[data-testid="google-byo-guide"] a[target="_blank"]',
@@ -1582,7 +1586,7 @@ describe('Profile/Google/OwnClient', () => {
 
       for (const link of links) {
         expect(link.attributes('href') ?? link.attributes('to')).toMatch(
-          /^https:\/\/(console\.cloud\.google\.com|support\.google\.com\/cloud)\//,
+          /^(\/guides\/google-oauth-client$|https:\/\/(console\.cloud\.google\.com|support\.google\.com\/cloud)\/)/,
         )
         expect(link.attributes('rel')).toContain('noopener')
       }

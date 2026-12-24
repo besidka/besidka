@@ -456,27 +456,35 @@ describe('ChatInput/ConnectorPicker', () => {
       expect(wrapper.emitted('set-all')).toHaveLength(2)
     })
 
-    it('re-emits choose-model from a row action', async () => {
-      const wrapper = await mountPicker({
-        googleRows: [googleRow({
-          subLine: 'Not available with this model',
-          reasonNote: {
-            summary: 'Google tools were not offered to this model.',
-            detail: 'A reason.',
-            linkLabel: null,
-          },
-          reasonActions: [{
-            kind: 'choose-model',
-            label: 'Choose another model',
-          }],
-        })],
+    it('shows one notice over the group and re-emits choose-model from it',
+      async () => {
+        const wrapper = await mountPicker({
+          googleRows: [googleRow({
+            subLine: 'Off for now',
+            reasonNote: {
+              summary: 'Google tools were not offered to this model.',
+              detail: 'A reason.',
+              linkLabel: null,
+            },
+            reasonActions: [{
+              kind: 'choose-model',
+              label: 'Choose another model',
+            }],
+          })],
+        })
+
+        expect(document.querySelectorAll(
+          '[data-testid="connector-picker-google-notice"]',
+        )).toHaveLength(1)
+        expect(get('connector-picker-google-notice').compareDocumentPosition(
+          get('connector-picker-google-gmail'),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+        get('connector-picker-google-action-model').click()
+        await flushPromises()
+
+        expect(wrapper.emitted('choose-model')).toHaveLength(1)
       })
-
-      get('connector-picker-google-action-model-gmail').click()
-      await flushPromises()
-
-      expect(wrapper.emitted('choose-model')).toHaveLength(1)
-    })
 
     it('does not count the rows in the connector limit hint', async () => {
       await mountPicker({

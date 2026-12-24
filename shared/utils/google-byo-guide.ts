@@ -8,6 +8,9 @@ import type { GoogleScope } from '#shared/utils/google-scopes'
 
 export const GOOGLE_BYO_GUIDE_SUMMARY = 'How to set up your own Google client'
 
+/** The public page with the same steps and the video (BES-477). */
+export const GOOGLE_BYO_GUIDE_PAGE_PATH = '/guides/google-oauth-client'
+
 const GOOGLE_CLOUD_CONSOLE_ORIGIN = 'https://console.cloud.google.com'
 
 export interface GoogleByoGuideLink {

@@ -47,22 +47,6 @@
       >
         Loading
       </span>
-      <button
-        v-if="row.reasonNote"
-        type="button"
-        class="inline-grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-base-content/60 hover:text-accent max-sm:size-11"
-        :aria-label="`Why ${row.title} is not available with this model`"
-        :aria-expanded="isNoteOpen"
-        :aria-controls="noteId"
-        :data-testid="`connector-picker-google-info-${row.service}`"
-        @click="isNoteOpen = !isNoteOpen"
-      >
-        <Icon
-          name="lucide:info"
-          size="16"
-          aria-hidden="true"
-        />
-      </button>
       <input
         v-if="row.kind === 'switch'"
         :id="inputId"
@@ -81,58 +65,12 @@
       <NuxtLink
         v-else-if="row.link"
         :to="row.link.path"
-        class="btn btn-sm min-h-11 shrink-0 sm:min-h-8"
+        class="btn btn-sm shrink-0 pointer-coarse:min-h-12"
         :data-testid="`connector-picker-google-link-${row.service}`"
         @click="emit('navigate')"
       >
         {{ row.link.label }}
       </NuxtLink>
-    </div>
-    <div
-      v-if="row.reasonNote"
-      v-show="isNoteOpen"
-      :id="noteId"
-      class="mx-3 mt-1 mb-2 grid gap-2"
-      :data-testid="`connector-picker-google-note-${row.service}`"
-    >
-      <ChatInputToolsMenuInfoNote
-        :data-testid="`connector-picker-google-note-text-${row.service}`"
-      >
-        {{ row.reasonNote.detail }}
-      </ChatInputToolsMenuInfoNote>
-      <div
-        v-if="row.reasonActions.length"
-        class="flex flex-wrap items-center gap-2"
-        :data-testid="`connector-picker-google-actions-${row.service}`"
-      >
-        <template
-          v-for="action in row.reasonActions"
-          :key="action.kind"
-        >
-          <NuxtLink
-            v-if="action.kind === 'open-api-keys'"
-            :to="action.path"
-            class="btn btn-sm min-h-11 sm:min-h-8"
-            :data-testid="`connector-picker-google-action-keys-${row.service}`"
-            @click="emit('navigate')"
-          >
-            {{ action.label }}
-          </NuxtLink>
-          <button
-            v-else-if="action.kind === 'choose-model'"
-            type="button"
-            class="btn btn-sm min-h-11 sm:min-h-8"
-            :data-testid="`connector-picker-google-action-model-${row.service}`"
-            @click="emit('choose-model')"
-          >
-            {{ action.label }}
-          </button>
-          <ProfileKeysGeminiPaidTier
-            v-else
-            class="w-full"
-          />
-        </template>
-      </div>
     </div>
   </div>
 </template>
@@ -153,14 +91,11 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  'toggle': [service: GoogleService]
-  'navigate': []
-  'choose-model': []
+  toggle: [service: GoogleService]
+  navigate: []
 }>()
 
 const inputId = useId()
-const noteId = useId()
-const isNoteOpen = shallowRef<boolean>(false)
 
 const isDisabled = computed<boolean>(() => {
   return props.row.reasonNote !== null
