@@ -1125,7 +1125,8 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   const waitingForPreviousReplySince = shallowRef<number>(0)
   const isContinuationRequest = shallowRef<boolean>(false)
   let pendingStopRequest: Promise<void> | null = null
-  let stoppedRun: { messageId: string, runId: string } | null = null
+  let requestedRun: { messageId: string, runId: string } | null = null
+  let stoppedRuns: { messageId: string, runIds: string[] } | null = null
   let isPendingGenerationRetry = false
   let pendingRetryAttempts = 0
   let pendingRetryTimeoutId: ReturnType<typeof setTimeout> | undefined
@@ -1244,7 +1245,11 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
           activeToolRound.value = toolRound.round
 
           return {
-            body: { continue: toolRound, ...getClientTimeZoneField() },
+            body: {
+              continue: toolRound,
+              ...startRequestedRun(toolRound.messageId),
+              ...getClientTimeZoneField(),
+            },
           }
         }
 
@@ -1262,12 +1267,18 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
           toolApprovalRemember.markInFlight(answeredIds)
           sendingApprovalIds.value = answeredIds
 
-          return { body: { ...approvalBody, ...getClientTimeZoneField() } }
+          return {
+            body: {
+              ...approvalBody,
+              ...startRequestedRun(approvalBody.approval.messageId),
+              ...getClientTimeZoneField(),
+            },
+          }
         }
 
         const lastMessage = messages[messages.length - 1]
 
-        if (!isSendableUserMessage(lastMessage)) {
+        if (!lastMessage || !isSendableUserMessage(lastMessage)) {
           isSkippedInvalidRequest = true
           skippedRequestReason = `role ${lastMessage?.role ?? 'none'}, `
             + `${lastMessage?.parts?.length ?? 0} parts`
@@ -1298,6 +1309,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
               isGoogleToolsAvailable.value,
               chatSlug,
             ),
+            ...startRequestedRun(lastMessage.id),
             ...getStoppedRunField(lastMessage?.id),
             ...getVoiceInputField(lastMessage),
             ...getClientTimeZoneField(),
@@ -2159,39 +2171,67 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
    * Tells the server the user stopped the reply, so it ends the run and
    * frees the chat at once and Retry does not wait for the old run's lease.
    * Sent with `keepalive`, so it still goes out when the page is closing;
-   * a failure only means Retry may wait for the lease as before. The run it
-   * stopped goes back with the retry of the same message.
+   * a failure only means Retry may wait for the lease as before. The runs it
+   * stopped go back with the retry of the same message.
    */
   async function requestGenerationStop(messageId: string): Promise<void> {
-    stoppedRun = null
+    const runField = takeRequestedRunField(messageId)
+
+    stoppedRuns = null
 
     try {
       const response = await $fetch(`/api/v1/chats/${chatSlug}/stop`, {
         method: 'POST',
-        body: { messageId },
+        body: { messageId, ...runField },
         keepalive: true,
       })
 
-      stoppedRun = response.runId
-        ? { messageId, runId: response.runId }
+      stoppedRuns = response.runIds.length > 0
+        ? { messageId, runIds: response.runIds }
         : null
     } catch {
       return
     }
   }
 
+  /**
+   * Gives the run this request starts a new id, which the server uses for
+   * it. A Stop then names the run even before the run wrote its lease
+   * (BES-419).
+   */
+  function startRequestedRun(messageId: string): { runId: string } {
+    const runId = crypto.randomUUID()
+
+    requestedRun = { messageId, runId }
+
+    return { runId }
+  }
+
+  /**
+   * The id of the run a Stop ends. The request may only wait for another run
+   * that holds the lease. The server then stops that run too, and marking a
+   * run that never started does no harm.
+   */
+  function takeRequestedRunField(messageId: string): { runId?: string } {
+    const run = requestedRun
+
+    requestedRun = null
+
+    return run?.messageId === messageId ? { runId: run.runId } : {}
+  }
+
   function getStoppedRunField(
     messageId: string | undefined,
-  ): { stoppedRunId?: string } {
-    if (!stoppedRun || stoppedRun.messageId !== messageId) {
+  ): { stoppedRunIds?: string[] } {
+    if (!stoppedRuns || stoppedRuns.messageId !== messageId) {
       return {}
     }
 
-    const { runId } = stoppedRun
+    const { runIds } = stoppedRuns
 
-    stoppedRun = null
+    stoppedRuns = null
 
-    return { stoppedRunId: runId }
+    return { stoppedRunIds: runIds }
   }
 
   function getVoiceInputField(
