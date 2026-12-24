@@ -21,7 +21,7 @@ OpenAI or Google as its provider, so code that calls a hosted agent asks
 | `gateway_id` | The gateway of the model, or null for a direct provider |
 | `search_provider` | `brave` or `exa`. One run uses one of them |
 | `budget` | The limits, the price and the estimate at the start of the run |
-| `cost_cap_usd` | The hard limit that the user accepted |
+| `cost_cap_usd` | The cost limit that the user accepted |
 | `progress` | Phase and totals, written only between steps |
 | `workflow_instance_id`, `step_token_hash` | The background run and the SHA-256 of its token |
 | `stop_requested_at` | Set when the user asks for the report now |
