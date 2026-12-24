@@ -42,13 +42,18 @@ import type { ChatExposedBesidkaTool } from '~~/server/utils/besidka-tools/regis
 import {
   buildSkillUpdatePreview,
   fitsSkillUpdatePreview,
+  normalizeSkillUpdateInput,
+  refuseInvalidSkillMarkdown,
+  refuseSkillUpdateInGoogleChat,
+  SKILL_UPDATE_NOT_APPROVED_MESSAGE,
   UPDATE_SKILL_TOOL_NAME,
 } from '~~/server/utils/besidka-tools/skill-update-preview'
 import type {
   BesidkaToolContext,
   BesidkaToolLogValue,
 } from '~~/server/utils/besidka-tools/types'
-import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
+import { MCP_SKILL_NOT_FOUND_MESSAGE } from '~~/server/utils/mcp/private/skills'
+import { findOwnedSkillByReference } from '~~/server/utils/skills/versions/read'
 import type {
   ClearedCallCheck,
   SendToolEntry,
@@ -259,17 +264,21 @@ function rankOf(candidate: BesidkaChatToolCandidate): number {
  * in `maxTools` (at most `BESIDKA_CHAT_TOOLS_MAX`, 24) and `maxBytes` of
  * descriptions plus input schemas, which are offered up front. The ones
  * that do not fit are `leftOut`: they go to the tool index and are loaded on
- * demand (`server/utils/ai/tool-index.ts`), never dropped.
+ * demand (`server/utils/ai/tool-index.ts`), never dropped. `firstToolName`
+ * goes before all of them: `update_skill` in a chat with Google data, so the
+ * model has it at hand there.
  */
 /**
  * Besidka tools that would spread a chat's content beyond the chat: into
  * every chat of a project and its TypeSafe AI knowledge screening, to a
  * public link, or as model-chosen free text that other chats and tools read
  * back (a project name goes into the project's system prompt, a chat title
- * is listed by `search_chats`, a file name by the file tools, a skill is
+ * is listed by `search_chats`, a file name by the file tools, a new skill is
  * loaded into later chats). A send that
  * holds Google data never offers them, and a call that comes after Google
- * content arrived mid-send is refused.
+ * content arrived mid-send is refused. `update_skill` is not one of them
+ * (owner decision, 2026-12-23): it always asks there (rule 14) with the whole
+ * new text on the card, and that approval accepts the update.
  */
 export const GOOGLE_SPREADING_BESIDKA_TOOLS: ReadonlySet<string> = new Set([
   'add_project_text',
@@ -278,7 +287,6 @@ export const GOOGLE_SPREADING_BESIDKA_TOOLS: ReadonlySet<string> = new Set([
   'create_skill',
   'import_skill',
   'rename_skill',
-  'update_skill',
   'rename_file',
   'send_feedback',
   'set_profile_photo',
@@ -318,11 +326,28 @@ export function withoutGoogleSpreadingTools(
 }
 
 /**
+ * How the model changes a skill in a chat with Google data. It comes before
+ * the list of switched off tools: after that list, a model took the change of
+ * a skill for one of them and never called the tool (BES-652).
+ */
+const GOOGLE_CHAT_SKILL_UPDATE_INSTRUCTIONS = [
+  'You can change the files of the user\'s skills in this chat, also after',
+  'Google content was read. When the user asks to fix, change or add',
+  'something in a skill, do it with',
+  `${toBesidkaChatToolName(UPDATE_SKILL_TOOL_NAME)}: find the skill with`,
+  `${toBesidkaChatToolName('list_skills')} without kind if you do not know`,
+  'its id or exact name, read the file with',
+  `${toBesidkaChatToolName('get_skill')} and path SKILL.md, then`,
+  'send the whole new file with its block between the --- lines, and leave',
+  'command out. Besidka shows the user the new text and asks them.',
+].join(' ')
+
+/**
  * The Besidka tools line of a send. In a chat that holds Google data it also
  * names the tools `withoutGoogleSpreadingTools` took away, except the ones the
  * user blocked: without it the model told the user that Besidka cannot change
- * a skill at all (BES-650). It changes what the model says, never what it may
- * call.
+ * a skill at all (BES-650). It first says that `update_skill` works there
+ * (BES-652). It changes what the model says, never what it may call.
  */
 export function buildBesidkaToolsInstructions(input: {
   modes: ReadonlyMap<string, ToolPermissionMode>
@@ -338,18 +363,23 @@ export function buildBesidkaToolsInstructions(input: {
     return BESIDKA_TOOLS_INSTRUCTIONS
   }
 
+  const isUpdateOffered
+    = (input.modes.get(UPDATE_SKILL_TOOL_NAME) ?? 'blocked') !== 'blocked'
+
   return [
     BESIDKA_TOOLS_INSTRUCTIONS,
-    'This chat holds content from Google, so Besidka switched these tools',
-    `off here: ${switchedOff.join(', ')}. When the user asks for what one of`,
-    'them does, say that Besidka can do it, that it is off in this chat',
-    'because of the Google content, and that it works in a chat without',
+    ...(isUpdateOffered ? [GOOGLE_CHAT_SKILL_UPDATE_INSTRUCTIONS] : []),
+    'This chat holds content from Google, so Besidka switched only these',
+    `tools off here: ${switchedOff.join(', ')}. When the user asks for what`,
+    'one of them does, say that Besidka can do it, that it is off in this',
+    'chat because of the Google content, and that it works in a chat without',
     'Google content. Never say that Besidka has no such tool.',
   ].join(' ')
 }
 
 export function selectBesidkaChatTools(input: {
   modes: ReadonlyMap<string, ToolPermissionMode>
+  firstToolName?: string
   maxTools: number
   maxBytes: number
 }): BesidkaChatToolSelection {
@@ -364,7 +394,9 @@ export function selectBesidkaChatTools(input: {
   const ordered = candidates
     .filter(candidate => candidate.mode !== 'blocked')
     .sort((first, second) => {
-      return rankOf(first) - rankOf(second)
+      return Number(second.tool.name === input.firstToolName)
+        - Number(first.tool.name === input.firstToolName)
+        || rankOf(first) - rankOf(second)
         || first.tool.name.localeCompare(second.tool.name)
     })
   const toolCap = Math.max(0, Math.min(BESIDKA_CHAT_TOOLS_MAX, input.maxTools))
@@ -495,12 +527,25 @@ function readStatus(exception: unknown): number {
   return typeof statusCode === 'number' ? statusCode : 0
 }
 
-function toolFailure(message: string, status: number) {
+/**
+ * The next step after a skill was not found. Only a read is suggested: advice
+ * to follow any step a message names made a model rename and delete another
+ * skill (BES-661).
+ */
+const SKILL_LOOKUP_FIX = 'Find the skill with list_skills, without kind, and '
+  + 'call this tool again. If the skill the user named is not in the list, '
+  + 'tell the user. Never use, rename or delete another skill instead.'
+
+function toolFailure(
+  message: string,
+  status: number,
+  fix = 'Answer without it and tell the user what did not work.',
+) {
   return createError({
     message,
     status,
     why: 'The Besidka tool did not return a result.',
-    fix: 'Answer without it and tell the user what did not work.',
+    fix,
   })
 }
 
@@ -567,7 +612,10 @@ type BesidkaCallDescriber = (
  * conditions that decide whether the call accepts its own update.
  */
 function describeSkillUpdateEffect(
-  skill: Pick<typeof schema.skills.$inferSelect, 'enabled' | 'status'>,
+  skill: Pick<
+    typeof schema.skills.$inferSelect,
+    'enabled' | 'status' | 'pendingVersion'
+  >,
   input: unknown,
 ): string | null {
   if (!isRecord(input) || !Array.isArray(input.changes)) {
@@ -576,6 +624,11 @@ function describeSkillUpdateEffect(
 
   if (input.changes.length === 0) {
     return null
+  }
+
+  if (skill.status === 'needs-review' && skill.pendingVersion === null) {
+    return 'This skill still needs your review, so Besidka refuses the '
+      + 'change. Review the skill in Besidka first.'
   }
 
   if (skill.status !== 'ready' || !fitsSkillUpdatePreview(input)) {
@@ -630,23 +683,13 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       : null
   },
   update_skill: async (db, userId, input) => {
-    const skillId = isRecord(input) ? input.id : undefined
+    const reference = isRecord(input) ? input.id : undefined
 
-    if (typeof skillId !== 'string' || !isDecodableSkillPublicId(skillId)) {
+    if (typeof reference !== 'string') {
       return null
     }
 
-    const [skill] = await db.select({
-      name: schema.skills.name,
-      enabled: schema.skills.enabled,
-      status: schema.skills.status,
-    })
-      .from(schema.skills)
-      .where(and(
-        eq(schema.skills.id, skillId),
-        eq(schema.skills.userId, userId),
-      ))
-      .limit(1)
+    const skill = await findOwnedSkillByReference(db, userId, reference)
     const tool = listChatExposedBesidkaTools().find((candidate) => {
       return candidate.name === UPDATE_SKILL_TOOL_NAME
     })
@@ -655,13 +698,46 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       return null
     }
 
-    const summary = summarizeBesidkaToolCall(tool, input)
-      .replace(plainToken(skillId), () => quoteText(skill.name, 64))
+    const summary = summarizeBesidkaToolCall(
+      tool,
+      normalizeSkillUpdateInput(input),
+    )
+      .replace(`skill ${plainToken(reference)}`, () => {
+        return `skill ${quoteText(skill.name, 64)}`
+      })
 
     return [summary, describeSkillUpdateEffect(skill, input)]
       .filter(Boolean)
       .join('. ')
   },
+}
+
+/**
+ * The next step of a refused `update_skill` call. The usual one of
+ * `toolFailure` ("Answer without it") made a model give up instead of sending
+ * the corrected file (BES-652).
+ */
+const SKILL_UPDATE_RETRY_FIX = 'Do what the message says and call the tool '
+  + 'again now, before you answer. Tell the user it did not work only when '
+  + 'that call fails too.'
+
+/**
+ * Why Besidka refuses an `update_skill` call without a prompt, or null. In
+ * any chat: the new SKILL.md could never be saved. In a chat with Google data
+ * also: the text does not fit the approval card, or the call sets a command,
+ * which would switch the skill off instead of using the new text.
+ */
+function skillUpdateRefusal(
+  registryName: string,
+  input: unknown,
+  holdsGoogleData: boolean,
+): string | null {
+  if (registryName !== UPDATE_SKILL_TOOL_NAME) {
+    return null
+  }
+
+  return refuseInvalidSkillMarkdown(input)
+    ?? (holdsGoogleData ? refuseSkillUpdateInGoogleChat(input) : null)
 }
 
 function buildApprovalEntry(input: {
@@ -670,6 +746,7 @@ function buildApprovalEntry(input: {
   definitionHash: string
   chatGrantHash: string | null
   currentChatSlug: string
+  holdsGoogleData: () => boolean
   describe?: (input: unknown) => Promise<string | null>
 }): SendToolEntry {
   const { besidkaTool, definitionHash } = input
@@ -685,7 +762,12 @@ function buildApprovalEntry(input: {
     },
     summary: besidkaTool.title,
     summarize: (callInput: unknown) => {
-      return summarizeBesidkaToolCall(besidkaTool, callInput)
+      return summarizeBesidkaToolCall(
+        besidkaTool,
+        besidkaTool.name === UPDATE_SKILL_TOOL_NAME
+          ? normalizeSkillUpdateInput(callInput)
+          : callInput,
+      )
     },
     ...(input.describe ? { describe: input.describe } : {}),
     preview: (callInput: unknown) => {
@@ -696,7 +778,11 @@ function buildApprovalEntry(input: {
         besidkaTool.name,
         callInput,
         input.currentChatSlug,
-      )
+      ) || skillUpdateRefusal(
+        besidkaTool.name,
+        callInput,
+        input.holdsGoogleData(),
+      ) !== null
     },
     permissionMode: input.mode,
     taint: 'besidka',
@@ -722,13 +808,16 @@ function buildApprovalEntry(input: {
  * Blocked tool is never built, so it can never be loaded. The policy decides
  * every call; `execute` runs only a call the policy cleared
  * (`consumeClearedCall`, once, same name and input), refuses to delete or move
- * the current chat or delete one of its messages, keeps to 30 calls a minute
- * per user (failing closed when KV cannot count), tells `update_skill` whether
- * the user approved this very call with its whole text on the card, runs the
- * registry handler as the session user, and frames the JSON result as untrusted
- * like a connector result. A handler that fails with a client error passes its
- * own message on; anything else becomes one sentence Besidka wrote. Bindings
- * and the logger are captured here, never read inside `execute`.
+ * the current chat or delete one of its messages, runs `update_skill` in a
+ * send with Google data only when the user approved this very call (the calls
+ * of one step are decided before the first Google read of that step), keeps
+ * to 30 calls a minute per user (failing closed when KV cannot count), tells
+ * `update_skill` whether the user approved this very call with its whole text
+ * on the card, runs the registry handler as the session user, and frames the
+ * JSON result as untrusted like a connector result. A handler that fails with
+ * a client error passes its own message on; anything else becomes one sentence
+ * Besidka wrote. Bindings and the logger are captured here, never read inside
+ * `execute`.
  */
 export async function buildBesidkaChatTools(input: {
   db: DbClient
@@ -752,6 +841,7 @@ export async function buildBesidkaChatTools(input: {
     modes: holdsGoogleData()
       ? withoutGoogleSpreadingTools(input.modes)
       : input.modes,
+    ...(holdsGoogleData() ? { firstToolName: UPDATE_SKILL_TOOL_NAME } : {}),
     maxTools: input.maxTools,
     maxBytes: input.maxBytes,
   })
@@ -776,6 +866,7 @@ export async function buildBesidkaChatTools(input: {
         ? input.chatGrants[exposedName] ?? null
         : null,
       currentChatSlug: input.currentChatSlug,
+      holdsGoogleData,
       ...(Object.hasOwn(CALL_DESCRIBERS, candidate.tool.name)
         ? {
           describe: (callInput: unknown) => {
@@ -812,6 +903,26 @@ export async function buildBesidkaChatTools(input: {
         && besidkaTool.name === UPDATE_SKILL_TOOL_NAME
         && fitsSkillUpdatePreview(callInput),
     }
+    const refusal = skillUpdateRefusal(
+      besidkaTool.name,
+      callInput,
+      sendHoldsGoogleData,
+    )
+    const isMissingApproval = sendHoldsGoogleData
+      && besidkaTool.name === UPDATE_SKILL_TOOL_NAME
+      && !isApprovedByUser
+
+    if (refusal || isMissingApproval) {
+      const status = refusal ? 400 : 403
+
+      log({ outcome: 'error', status })
+
+      throw toolFailure(
+        refusal ?? SKILL_UPDATE_NOT_APPROVED_MESSAGE,
+        status,
+        SKILL_UPDATE_RETRY_FIX,
+      )
+    }
 
     try {
       if (
@@ -842,6 +953,9 @@ export async function buildBesidkaChatTools(input: {
         throw toolFailure(
           exception.message || BESIDKA_TOOL_FAILURE_TEXT,
           status,
+          exception.message === MCP_SKILL_NOT_FOUND_MESSAGE
+            ? SKILL_LOOKUP_FIX
+            : undefined,
         )
       }
 
@@ -890,7 +1004,9 @@ export async function buildBesidkaChatTools(input: {
 
       return await runHandler(
         besidkaTool,
-        callInput,
+        besidkaTool.name === UPDATE_SKILL_TOOL_NAME
+          ? normalizeSkillUpdateInput(callInput)
+          : callInput,
         input.isApprovedByUser?.({
           toolCallId: options?.toolCallId,
           toolName: exposedName,

@@ -47,6 +47,20 @@ describe('toolNameTokens', () => {
 })
 
 describe('matchToolIndexEntries', () => {
+  it('finds the skill update for a request to fix a skill', () => {
+    const entries = ['besidka__update_skill', 'besidka__create_skill']
+      .map(entry)
+
+    for (const text of [
+      'Fix the skill too',
+      'виправ також скіл одразу',
+      'исправь скилл',
+    ]) {
+      expect(matchToolIndexEntries(text, entries))
+        .toEqual(['besidka__update_skill'])
+    }
+  })
+
   it('finds delete_files from the owner\'s Ukrainian request', () => {
     expect(match('Видали файл kyiv-chestnut-leaf.jpg з моїх файлів'))
       .toEqual(['besidka__delete_files'])

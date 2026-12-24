@@ -2,9 +2,10 @@ import type { RequestEvent } from 'nuxt/server'
 import { createError } from 'evlog'
 import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import { SKILL_INVOCATIONS_PER_MESSAGE } from '#shared/utils/skills-policy'
-import { isBuiltinSkillId } from '#shared/utils/skills/builtin'
+import { getBuiltinSkill, isBuiltinSkillId } from '#shared/utils/skills/builtin'
 import type { BuiltinSkill } from '#shared/utils/skills/builtin'
 import {
+  findSkillInvocation,
   isDataSkillInvocationPart,
   toSkillInvocationPart,
 } from '#shared/utils/skills/runtime'
@@ -203,6 +204,55 @@ export async function resolveSkillInvocationPart<
       }) as unknown as TPart
       : part
   })
+}
+
+export interface SkillTitleSource {
+  description: string
+  builtinTitle: string | null
+}
+
+/**
+ * What a chat title is made from when a stored message attaches a skill: its
+ * description and, for a built-in skill, its own title. `null` when the
+ * message has no skill or the skill cannot run for this user any more. The
+ * same checks as `resolveSkillInvocationPart`, but it never throws for a
+ * skill that is not available, because a title must not fail.
+ */
+export async function findSkillTitleSource(input: {
+  event: Pick<RequestEvent, 'context'>
+  db: DbClient
+  userId: number
+  parts: readonly unknown[] | undefined
+  logger: LoggerLike
+}): Promise<SkillTitleSource | null> {
+  const invocation = findSkillInvocation(input.parts)
+
+  if (!invocation) {
+    return null
+  }
+
+  if (!await isSkillsFeatureActive(input.event, input.logger)) {
+    return null
+  }
+
+  const row = await findInvokableSkill({
+    event: input.event,
+    db: input.db,
+    userId: input.userId,
+    skillId: invocation.skillId,
+    logger: input.logger,
+  })
+
+  const description = row?.description.trim()
+
+  if (!description) {
+    return null
+  }
+
+  return {
+    description,
+    builtinTitle: getBuiltinSkill(invocation.skillId)?.title ?? null,
+  }
 }
 
 export interface LoadedSkillInvocation {

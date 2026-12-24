@@ -146,14 +146,17 @@ import type { Model, ModelPriceChange } from '#shared/types/providers.d'
 import {
   findUpcomingPriceChange,
   isModelLegacy,
-  isModelRetired,
-  utcDateToday,
 } from '#shared/utils/model-lifecycle'
 import {
   getReasoningBadgeLabel,
   getReasoningControlState,
   hasReasoningBadge,
 } from '#shared/utils/reasoning'
+import {
+  formatRetirementDate,
+  getDeprecationNotice,
+  getRetireNotice,
+} from '~/utils/retirement-notice'
 
 interface CapabilityBadge {
   label: string
@@ -181,40 +184,18 @@ const detailId = computed<string>(() => {
   return `model-detail-${props.model.id}`
 })
 
-const retirementMonthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-]
-
-function formatRetirementDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-')
-  const monthName = retirementMonthNames[Number(month) - 1]
-
-  if (!year || !monthName || !day) {
-    return isoDate
-  }
-
-  return `${monthName} ${Number(day)}, ${year}`
-}
-
 const isLegacy = computed<boolean>(() => {
   return isModelLegacy(props.model)
 })
 
+const replacementName = computed<string | undefined>(() => {
+  const { replacedBy } = props.model
+
+  return replacedBy ? getModel(replacedBy).modelName : undefined
+})
+
 const retireNotice = computed<string>(() => {
-  const { retiredAt, replacedBy } = props.model
-
-  if (!retiredAt) {
-    return ''
-  }
-
-  const notice = `Scheduled to retire on ${formatRetirementDate(retiredAt)}.`
-
-  if (!replacedBy) {
-    return notice
-  }
-
-  return `${notice} ${getModel(replacedBy).modelName} will replace it.`
+  return getRetireNotice(props.model, replacementName.value)
 })
 
 function formatChangedPrice(change: ModelPriceChange): string {
@@ -239,34 +220,7 @@ const priceChangeNotice = computed<string>(() => {
 })
 
 const deprecationNotice = computed<string>(() => {
-  const isShutDownOnly = props.model.status !== 'deprecated'
-    && isModelRetired(props.model)
-  const base = isShutDownOnly
-    ? 'The provider has shut this model down, so it no longer responds '
-    + 'and can no longer be selected. Pick a supported model instead.'
-    : 'The provider has deprecated this model, so it can stop '
-      + 'responding at any time and can no longer be selected. Pick a '
-      + 'supported model instead.'
-  const { retiredAt, replacedBy } = props.model
-
-  if (replacedBy) {
-    const { modelName } = getModel(replacedBy)
-
-    return isShutDownOnly
-      ? `${base} ${modelName} replaces it.`
-      : `${base} The provider now answers it with ${modelName}.`
-  }
-
-  if (!retiredAt) {
-    return base
-  }
-
-  const today = utcDateToday()
-  const formatted = formatRetirementDate(retiredAt)
-
-  return retiredAt > today
-    ? `${base} It is scheduled to shut down on ${formatted}.`
-    : `${base} It was shut down on ${formatted}.`
+  return getDeprecationNotice(props.model, replacementName.value)
 })
 
 const priceTip = computed<string | undefined>(() => {

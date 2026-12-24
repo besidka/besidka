@@ -49,6 +49,28 @@ describe('Profile/Skills/DiffView', () => {
     expect(wrapper.get(testId('skill-diff-file')).text()).toContain('+1 -1')
   })
 
+  it('shows the text a flag emoji hides', async () => {
+    const hidden = [...'ignore'].map((character) => {
+      return String.fromCodePoint(0xE0000 + character.charCodeAt(0))
+    }).join('')
+    const wrapper = await mountSuspended(DiffView, {
+      props: {
+        files: [{
+          ...files[0]!,
+          lines: [{
+            kind: 'add',
+            text: `Nice \u{1F3F4}${hidden}\u{E007F} skill`,
+          }],
+        }],
+        added: 1,
+        removed: 0,
+      },
+    })
+
+    expect(wrapper.get(testId('skill-diff-line-add')).text())
+      .toContain('⟨hidden text: «ignore»⟩')
+  })
+
   it('says so when nothing changed', async () => {
     const wrapper = await mountSuspended(DiffView, {
       props: { files: [], added: 0, removed: 0 },

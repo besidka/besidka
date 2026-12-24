@@ -59,7 +59,13 @@ route counts.
 - A saved model whose key is gone: dictation does not switch to another
   provider. The first tap says the model needs that key, with "Add the key"
   and "Choose a model"; Preferences says the same in the warning color. A
-  retired saved model says it was retired.
+  retired saved model moves to the model its catalog entry names in
+  `replacedBy`, on the same provider or gateway only; without one it says it
+  was retired.
+- A model with a `retiredAt` day shows the same notices as a chat model
+  (`app/utils/retirement-notice.ts`): the day and the replacement in its
+  details in the picker, the day in the Preferences list and both under the
+  list when it is selected. From that day it sits under Legacy (BES-626).
 - "Choose a model" on the notice opens the model picker in its Voice filter
   (`chat-input:open-model-picker` with `{ voice: true }`), on the direct
   providers, or on the first keyed gateway when there is no direct voice

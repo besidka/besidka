@@ -213,6 +213,37 @@
                     />
                   </button>
                 </div>
+                <p
+                  v-if="isLegacy(entry)"
+                  data-testid="voice-model-deprecated-notice"
+                  class="mt-2 flex items-start gap-1.5 p-2 rounded-xl text-xs text-error capability-chip"
+                >
+                  <Icon
+                    name="lucide:triangle-alert"
+                    size="13"
+                    class="shrink-0 mt-px"
+                  />
+                  <span>
+                    {{ getDeprecationNotice(
+                      entry.model,
+                      replacementName(entry),
+                    ) }}
+                  </span>
+                </p>
+                <p
+                  v-else-if="entry.model.retiredAt"
+                  data-testid="voice-model-retire-notice"
+                  class="mt-2 flex items-start gap-1.5 p-2 rounded-xl text-xs text-warning capability-chip"
+                >
+                  <Icon
+                    name="lucide:calendar-clock"
+                    size="13"
+                    class="shrink-0 mt-px"
+                  />
+                  <span>
+                    {{ getRetireNotice(entry.model, replacementName(entry)) }}
+                  </span>
+                </p>
                 <p class="mt-2 text-base-content/80">
                   {{ entry.model.description }}
                 </p>
@@ -231,7 +262,7 @@
                     </dt>
                     <dd>{{ entry.providerName }}, on your own account</dd>
                   </template>
-                  <template v-if="isLegacy(entry) || entry.model.status">
+                  <template v-if="!isLegacy(entry) && entry.model.status">
                     <dt class="text-base-content/50">
                       Status
                     </dt>
@@ -322,11 +353,14 @@ import type {
 import {
   countVoiceInputLanguages,
   getVoiceInputLanguageTier,
+  getVoiceInputReplacement,
 } from '#shared/utils/voice-input'
 import type { GatewayId } from '#shared/types/gateways.d'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
+import { getProviders } from '#shared/utils/providers'
 import type { VoiceGatewaySearchMatch } from '~/types/models-picker'
 import { getPriceTierClass, getPriceTierTone } from '~/utils/models-picker'
+import { getDeprecationNotice, getRetireNotice } from '~/utils/retirement-notice'
 
 interface VoiceModelSection {
   id: string
@@ -365,6 +399,10 @@ const highlightedOptionId = shallowRef<string | null>(null)
 
 function isLegacy(entry: TranscriptionModelEntry): boolean {
   return isModelLegacy(entry.model)
+}
+
+function replacementName(entry: TranscriptionModelEntry): string | undefined {
+  return getVoiceInputReplacement(getProviders().providers, entry)?.model.name
 }
 
 function isMissingKey(entry: TranscriptionModelEntry): boolean {
@@ -503,12 +541,6 @@ function describeLanguages(entry: TranscriptionModelEntry): string {
 }
 
 function describeStatus(entry: TranscriptionModelEntry): string {
-  if (isLegacy(entry)) {
-    return entry.model.retiredAt
-      ? `Legacy, shuts down ${entry.model.retiredAt}`
-      : 'Legacy'
-  }
-
   return entry.model.status === 'beta' ? 'Beta' : 'Preview'
 }
 

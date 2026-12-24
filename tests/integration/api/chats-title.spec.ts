@@ -7,6 +7,16 @@ vi.mock('~~/server/utils/legal/consent', () => {
 const mocks = vi.hoisted(() => ({
   generateChatTitle: vi.fn(async () => 'Generated title'),
   loggerSet: vi.fn(),
+  findSkillTitleSource: vi.fn(
+    async (): Promise<{
+      description: string
+      builtinTitle: string | null
+    } | null> => null,
+  ),
+}))
+
+vi.mock('~~/server/utils/skills/runtime/invocation', () => ({
+  findSkillTitleSource: mocks.findSkillTitleSource,
 }))
 
 vi.mock('evlog', () => ({
@@ -43,6 +53,7 @@ describe('chat title API', () => {
     vi.resetModules()
     vi.clearAllMocks()
     mocks.generateChatTitle.mockResolvedValue('Generated title')
+    mocks.findSkillTitleSource.mockResolvedValue(null)
 
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('createError', (input: {
@@ -136,44 +147,136 @@ describe('chat title API', () => {
     })
   })
 
-  it('never titles a first message that is only an attached skill from the skill', async () => {
-    const handler = await getTitleHandler()
-    const set = vi.fn(() => ({
-      where: vi.fn(() => ({
-        returning: vi.fn(() => ({
-          get: vi.fn(() => ({ title: 'Untitled Chat' })),
+  describe('a first message without text', () => {
+    const skillPart = {
+      type: 'data-skill-invocation',
+      data: { skillId: 'skl1', name: 'secret-skill-name', version: 1 },
+    }
+    const filePart = {
+      type: 'file',
+      mediaType: 'text/csv',
+      url: '/files/worklog.csv',
+      filename: 'December worklog.csv',
+    }
+    const description = 'Build the monthly hours sheet from a worklog export'
+    const skill = { description, builtinTitle: null }
+
+    async function titleOf(
+      parts: unknown[],
+      chat: Record<string, unknown> = {},
+      body: Record<string, unknown> = { model: 'openai:gpt-4.1-mini' },
+    ) {
+      const handler = await getTitleHandler()
+      const set = vi.fn((values: { title: string }) => ({
+        where: vi.fn(() => ({
+          returning: vi.fn(() => ({ get: vi.fn(() => values) })),
         })),
-      })),
-    }))
-    const db = {
-      query: {
-        chats: {
-          findFirst: vi.fn(async () => ({
-            id: 'chat-1',
-            title: null,
-            projectId: null,
-            messages: [{
-              parts: [{
-                type: 'data-skill-invocation',
-                data: { skillId: 'skl1', name: 'secret-skill-name', version: 1 },
-              }],
-            }],
-          })),
+      }))
+
+      vi.stubGlobal('useDb', () => ({
+        query: {
+          chats: {
+            findFirst: vi.fn(async () => ({
+              id: 'chat-1',
+              title: null,
+              projectId: null,
+              messages: [{ parts }],
+              ...chat,
+            })),
+          },
         },
-      },
-      update: vi.fn(() => ({ set })),
+        update: vi.fn(() => ({ set })),
+      }))
+
+      return await handler({
+        body,
+        params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
+      } as any)
     }
 
-    vi.stubGlobal('useDb', () => db)
+    it('titles a chat that holds only a skill from its description', async () => {
+      mocks.findSkillTitleSource.mockResolvedValue(skill)
 
-    await handler({
-      body: { model: 'openai:gpt-4.1-mini' },
-      params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
-    } as any)
+      expect(await titleOf([skillPart])).toBe('Generated title')
+      expect(mocks.generateChatTitle).toHaveBeenCalledWith(description)
+    })
 
-    expect(mocks.generateChatTitle).not.toHaveBeenCalled()
-    expect(set).toHaveBeenCalledWith({ title: 'Untitled Chat' })
-    expect(JSON.stringify(set.mock.calls)).not.toContain('secret-skill-name')
+    it('adds the attached file names and never the skill name', async () => {
+      mocks.findSkillTitleSource.mockResolvedValue(skill)
+
+      await titleOf([skillPart, filePart, { type: 'text', text: ' ' }])
+
+      expect(mocks.generateChatTitle).toHaveBeenCalledWith(
+        `${description}\n\nAttached files: December worklog.csv`,
+      )
+      expect(JSON.stringify(mocks.generateChatTitle.mock.calls))
+        .not.toContain('secret-skill-name')
+    })
+
+    it('falls back to the first words of the description', async () => {
+      mocks.findSkillTitleSource.mockResolvedValue(skill)
+      mocks.generateChatTitle.mockRejectedValue(new Error('boom'))
+
+      expect(await titleOf([skillPart, filePart]))
+        .toBe('Build the monthly hours sheet from a worklog')
+    })
+
+    it('sends nothing to a gateway in a chat with Google data', async () => {
+      mocks.findSkillTitleSource.mockResolvedValue(skill)
+
+      const useGateway = vi.fn()
+
+      vi.stubGlobal('useGateway', useGateway)
+
+      expect(await titleOf(
+        [skillPart, filePart],
+        { googleDataAt: new Date() },
+        { model: 'openai/gpt-5', gateway: 'openrouter' },
+      )).toBe('Build the monthly hours sheet from a worklog')
+      expect(useGateway).not.toHaveBeenCalled()
+    })
+
+    it('keeps file names from an allowed model in a chat with Google data', async () => {
+      mocks.findSkillTitleSource.mockResolvedValue(skill)
+
+      expect(await titleOf(
+        [skillPart, filePart],
+        { googleDataAt: new Date() },
+        { model: 'gpt-5.4-mini' },
+      )).toBe('Generated title')
+      expect(mocks.generateChatTitle).toHaveBeenCalledWith(description)
+    })
+
+    it('uses the title of a built-in skill without a model', async () => {
+      mocks.findSkillTitleSource.mockResolvedValue({
+        description: 'Use when the user attached a Google Sheet',
+        builtinTitle: 'Google Sheets',
+      })
+
+      expect(await titleOf(
+        [skillPart, filePart],
+        { googleDataAt: new Date() },
+        { model: 'openai/gpt-5', gateway: 'openrouter' },
+      )).toBe('Google Sheets')
+      expect(mocks.generateChatTitle).not.toHaveBeenCalled()
+    })
+
+    it('keeps the default title when the skill cannot be read', async () => {
+      expect(await titleOf([skillPart, filePart])).toBe('Untitled Chat')
+      expect(mocks.generateChatTitle).not.toHaveBeenCalled()
+    })
+
+    it('keeps the default title for a message with only a file', async () => {
+      expect(await titleOf([filePart])).toBe('Untitled Chat')
+      expect(mocks.generateChatTitle).not.toHaveBeenCalled()
+    })
+
+    it('does not read the skill when the message has text', async () => {
+      await titleOf([skillPart, { type: 'text', text: 'Hours for May' }])
+
+      expect(mocks.findSkillTitleSource).not.toHaveBeenCalled()
+      expect(mocks.generateChatTitle).toHaveBeenCalledWith('Hours for May')
+    })
   })
 
   it('titles a chat that starts with a built-in command without a model', async () => {

@@ -24,8 +24,9 @@ const inputSchema = {
   kind: z
     .enum(['skill', 'command'])
     .optional()
-    .describe('command lists skills that have a /command, skill lists the '
-      + 'others; omit for both'),
+    .describe('Leave it out to list every skill, also to find one by name. '
+      + 'command lists only the skills with a /command, skill only those '
+      + 'without one'),
 }
 
 type ListSkillsInput = z.infer<z.ZodObject<typeof inputSchema>>

@@ -498,8 +498,9 @@ What is highlighted, and at which severity:
   not reused: they are tuned for chat transcripts, use `\s*`, and would fire
   on documentation examples.
 - **Characters.** Tag-block characters outside an emoji tag sequence are high
-  with "hidden text: «...»" (`tag-characters`; the England flag is exempt, and
-  `showHiddenCharacters` shows the decoded text instead of a row of code
+  with "hidden text: «...»" (`tag-characters`; only the flags of England,
+  Scotland and Wales are exempt, any other sequence after a black flag is
+  hidden text, and `showHiddenCharacters` shows the decoded text instead of a row of code
   points). A word that mixes Latin with Cyrillic or Greek letters is medium
   (`mixed-script`); the execution, injection, role, concealment and secret
   rules run a second time on a confusable skeleton (NFKC, then a UTS #39
@@ -1301,7 +1302,8 @@ user-message part, rewritten on the server from the D1 row, removed by
    re-injection. A pure command is one-shot: it applies only to its own turn
    and to a Regenerate of it.
 5. **Never public.** The part is filtered from shares, so the skill name never
-   reaches a shared chat (section 12). The visible text part holds only the
+   reaches a shared chat (section 12), unless a chat title made from the
+   skill's description holds it (see "Chat title" in section 5.7). The visible text part holds only the
    arguments, because the typed `/command` token is stripped before sending. A
    client-side "Insert as text" (chip menu) expands the template into the
    textarea as the user's own text. It is offered only for skills of class
@@ -1580,6 +1582,20 @@ to the turn being sent only when its id matches, otherwise as a new turn, so an
 older user turn never receives it. Regenerating a stored skill-only message
 whose skill is gone is the same generic 400 (there is nothing left to send).
 
+**Chat title.** A first message with an attached skill and no text is titled
+from the skill's description (`findSkillTitleSource`) plus the names of the
+attached files (`buildSkillTitleSource`), sent to the same model as any other
+title. In a chat with Google data the file names are left out for every model,
+because a title is shown where those names are hidden (MCP `list_chats`, a
+share without files). When the model fails or may not see Google data, the
+title is the built-in skill's own title ("Google Sheets") or the first words
+of the description, never a file name. The skill's `name` is not sent as such.
+The title shows in a share, like every other chat title, so it can hint at
+what the skill does and, although the model is told not to copy a file name,
+at the name of an ordinary attached file. A skill that is off,
+gone or not available, and a first message that holds only a file, keep
+"Untitled Chat".
+
 **Skill step (a reasoning step, not a card).** The owner rejected a gray card
 above the answer (too big, no gap to the text), so skill use is a step inside
 the reasoning box, like the search and memory steps
@@ -1857,7 +1873,7 @@ imported-text flag, versions, edit, rename, delete and MCP.
 | K7 | Scripts executing arbitrary code | Skill author | Never in Besidka; only in the user's own provider container with no network, behind flag, opt-in, per-skill toggle and per-chat confirmation | S-5 |
 | K8 | SSRF through import URLs | Malicious user | GitHub import: the narrow allowlisted fetcher (section 3.1): the host is never user-controlled, `redirect: 'manual'`, exact-host allowlist. A raw-link import (S-2U) waits for `safeFetch` purpose `skills-url` (`docs/connectors.md` section 4) | S-2G, S-2U, C-3 |
 | K9 | License or copyright breach by an import | User | License gate on every source; restricted blocked; private storage only; Terms right-to-use promise and disable power (S-7) | S-2, S-7 |
-| K10 | Injected agent installs instructions over MCP | Agent with `skills:write` | Created and renamed skills, and skills with a new command, are disabled with status `needs-review`; changed files wait as a pending version the user accepts, and the skill keeps the version it had until then (BES-656); no enable, no toggles on an existing skill, no `allowScripts`, no URL import, no activation over MCP; license gate runs; 30 skill writes per hour per user | S-6 |
+| K10 | Injected agent installs instructions over MCP | Agent with `skills:write` | Created and renamed skills, and skills with a new command, are disabled with status `needs-review`; changed files wait as a pending version the user accepts, in Besidka or in a question the connected app shows (BES-659: the answer is bound to the user, the app and the exact version, and hidden text, high findings and new or changed scripts always go to Besidka), and the skill keeps the version it had until then (BES-656); no enable, no toggles on an existing skill, no `allowScripts`, no URL import, no activation over MCP; license gate runs; 30 skill writes per hour per user | S-6 |
 | K11 | Skill content leaks to the public | Bug | Never-public invariant with specs (section 12) | S-1, S-3, S-6 |
 | K12 | D1 restore revives a deleted malicious skill, enabled | Operator restore | `docs/d1-restore-reconciliation.md`: `UPDATE skills SET enabled = 0` for rows touched in the window (or all), replay deletions from Axiom, mark rows whose R2 blob is gone `broken` (section 8.8) | S-1 |
 | K13 | Provider-side copy outlives the user's intent | n/a | Provider skill id stored in D1; the copy is deleted when scripts are turned off, the skill or the account is deleted, before the key is purged | S-5 |
@@ -2694,9 +2710,9 @@ Commands are skills, so there are no separate command tools. Outputs include
 | Tool | Scope | Annotations | Input and caps | Behavior |
 | --- | --- | --- | --- | --- |
 | `list_skills` | `skills:read` | `readOnlyHint` | `{ cursor?, limit? ≤ 50, kind? 'skill' or 'command' }` | Metadata only: `[{ id, name, description, enabled, status, licenseClass, sourceKind, sourceUrl?, sourceRef?, version, filesCount, bytes, createdVia, modelInvocable, slashCommand, argumentHint?, updatedAt }]` |
-| `get_skill` | `skills:read` | `readOnlyHint` | `{ id, version?, path? }` | Metadata and file list; with `path`, the file text (at most 200,000 characters) plus a `truncated` flag |
+| `get_skill` | `skills:read` | `readOnlyHint` | `{ id (or the exact name), version?, path? }` | Metadata and file list; with `path`, the file text (at most 200,000 characters) plus a `truncated` flag |
 | `create_skill` | `skills:write` | none | `{ files: [{ path, content ≤ 200,000 chars }] ≤ 50, total ≤ 400 KiB, must include SKILL.md; argumentHint? }` | Saved disabled with `needs-review`. The license gate runs and rejects `restricted`. Returns `{ id, name, enabled: false, status: 'needs-review', licenseClass, findings: [{ type, path, line }], reviewUrl }` |
-| `update_skill` | `skills:write` | `destructiveHint` | `{ id, baseVersion, changes[] (put, delete or rename a file) ≤ 50, total ≤ 400 KiB }` | Writes a persisted pending version (section 3.4); the skill keeps its state and its current version until the user accepts (BES-656; before that it was disabled). Changing `name` is rejected with "use rename_skill". `LICENSE` and `NOTICE` are protected. Returns the pending version, its `sha256`, `findings`, `reviewUrl` and `diffSummary`. The app's accept and reject are bound to `{ version, sha256 }`, so a change after the user opened the review is refused with 409 |
+| `update_skill` | `skills:write` | `destructiveHint` | `{ id (or the exact name), baseVersion, changes[] (put, delete or rename a file) ≤ 50, total ≤ 400 KiB }` | Writes a persisted pending version (section 3.4); the skill keeps its state and its current version until the user accepts (BES-656; before that it was disabled). Changing `name` is rejected with "use rename_skill". `LICENSE` and `NOTICE` are protected. Returns the pending version, its `sha256`, `findings`, `reviewUrl` and `diffSummary`. The app's accept and reject are bound to `{ version, sha256 }`, so a change after the user opened the review is refused with 409 |
 | `rename_skill` | `skills:write` | `idempotentHint`, not destructive | `{ id, name }` (regex, 1 to 64 characters, unique per user, reserved slash names refused) | Rewrites only the frontmatter `name`, as a new version (origin `rename`, note "Renamed from x"). Disables the skill and sets `needs-review` |
 | `delete_skills` | `skills:write` (audit change) | `destructiveHint` | `{ ids ≤ 20, confirm: z.literal(true) }` | `{ deleted, notFound }`; also deletes the skill's Anthropic copy with the user's key (S-5); a failed copy delete keeps the skill and adds `providerCopyFailed` and `message` to the output |
 
@@ -2786,10 +2802,47 @@ agent never switches a skill on):
 - Chats (the built-in Besidka connector): `list_skills` and `get_skill` are
   `read` tier; `create_skill`, `update_skill`, `rename_skill`, `import_skill`
   and `delete_skills` are `ask-every-time`. `set_project_skills` stays out of
-  chats. The four write tools are in `GOOGLE_SPREADING_BESIDKA_TOOLS`, so a
-  send that holds Google data never offers them. With the default modes the
-  read and write tiers fill the 24 up-front slots, so the ask-every-time tier
-  loads from the tool index.
+  chats. `create_skill`, `rename_skill` and `import_skill` are in
+  `GOOGLE_SPREADING_BESIDKA_TOOLS`, so a send that holds Google data never
+  offers them. With the default modes the read and write tiers fill the 24
+  up-front slots, so the ask-every-time tier loads from the tool index.
+- `update_skill` in a chat with Google data (BES-652, owner decision of
+  2026-12-23). Before, the user could not ask for a fix of the skill that had
+  just run on their Google Sheet. Now the tool is offered there, with these
+  limits:
+  - It asks every time with Allow once only. Rule 14 of the approval policy
+    ignores Always allow and "Allow in this chat" once the send holds Google
+    data. The calls of one model step are decided before the first Google
+    read of that step, so `runHandler` also refuses a call the user did not
+    approve; the model calls it again and the card appears.
+  - The card shows the whole new text of every file, and every delete and
+    rename (`server/utils/besidka-tools/skill-update-preview.ts`), with hidden
+    characters written as codes such as `[U+200B]`. A
+    text over `TOOL_APPROVAL_PREVIEW_MAX_LENGTH` (20,000 characters) is
+    refused without a prompt, because the user could not read all of it. In
+    other chats the card cuts it and says so.
+  - A `command` is refused without a prompt. A new command switches the skill
+    off until a review in Besidka, and the Privacy Policy speaks only of the
+    text.
+  - The approval accepts the update at once, as in any other chat (BES-656,
+    below). It stays pending only when the skill still has the status
+    `needs-review` or the update needs the license tick. Until the user accepts
+    such a version in Besidka, `get_skill` returns it only in a chat with
+    Google data, never to a connected app or another chat.
+  - The tool is offered up front there, not through the tool index, and the
+    tools line of the system prompt says how to change a skill before it lists
+    the tools that are off. With the list first, GPT-5.4 mini told the user
+    that skill changes are off and never called the tool.
+  - The version carries the note `SKILL_GOOGLE_CHAT_UPDATE_NOTE`, and the
+    TypeSafe AI check answers `unavailable` for it, because no TypeSafe AI
+    check runs on such a chat. The rule scan still runs. A later edit or
+    restore by the user, or an update by the assistant in a chat without
+    Google data, makes a version with another note, so the check can read the
+    text again then. Such a version builds on the current one, never on a
+    pending one, so it holds only text the user accepted.
+  - Accepted risk: the text the user approved is their skill from
+    then on. Later chats and connected apps with `skills:read` can read it, and
+    disconnecting Google does not delete it.
 - The Privacy Policy (Connected AI apps, Besidka's own tools) says so.
 
 **Updates keep the skill on (BES-656, MCP 6.1.0, 2026-12-23).** Owner request:
@@ -2810,8 +2863,32 @@ never reaches a model.
   hash. In every other case the version stays pending: a call that ran on
   Always allow or a chat grant, a longer text, a skill with status
   `needs-review`, or an update that needs the license tick.
-- **Over MCP** a call is never accepted by itself, because the server cannot
-  tell the person from the model. The result carries
+- **Refused before the card** (BES-652), because the answer of the user could
+  not change it: a new SKILL.md without a valid name and description at its
+  top. The model gets the reason and is told to call the tool again, not to
+  answer without it. It often takes the text from `activate_skill`, which
+  leaves that block out, so the message sends it to `get_skill`.
+- **A skill is found by its id or by its exact name** (BES-661, MCP 6.3.0), in
+  `get_skill` and `update_skill`. Models send the name the user typed, and a
+  schema that takes only an id ended the message. The id goes first; names are
+  unique for a user. The approval card always shows the name of the skill it
+  found. `rename_skill`, `delete_skills` and `set_project_skills` still take
+  ids only. When no skill is found in a chat, the model is told to look with
+  `list_skills` and never to use another skill. Every other failure keeps the
+  advice to answer without the tool: advice to follow any step that a message
+  names made a model rename and delete a wrong skill in a review.
+- **A null command next to file changes is ignored in a chat**
+  (`normalizeSkillUpdateInput`, BES-652). Some models fill every optional
+  field, and a fix of the text would then remove the command of the skill.
+  Null alone still removes it, and MCP is unchanged.
+- **Over MCP** a call is never accepted by itself. Since MCP 6.2.0 (BES-659)
+  an app that can show questions asks the user on the spot, "Use the new
+  version" or "Keep the current version for now", with the changed files, new
+  link hosts and changed settings; a yes accepts exactly that version. The
+  answer comes from the app and never from the arguments the model writes (see
+  "Questions to the user" in `docs/mcp-server.md`). In every other case, and
+  for hidden text, a high finding, a new or changed script, a license tick or
+  a change that was not compared in full, the result carries
   `/chats/skills?skill=<id>&review=1`, which opens the update dialog with the
   diff and one Accept button.
 - **One button** is for updates of origin `mcp` to a `ready` skill. GitHub

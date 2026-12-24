@@ -1,8 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { encodePublicId } from '~~/server/utils/custom-db-types'
 import { SEND_TOOL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-texts'
 import { CONNECTOR_UNAPPROVED_CALL_TEXT } from '#shared/utils/connectors-parts'
 import { BESIDKA_CHAT_TOOLS_MAX } from '#shared/utils/besidka-tool-permissions'
+import { TOOL_APPROVAL_PREVIEW_MAX_LENGTH } from '#shared/utils/tool-approval-policy'
 import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
+import {
+  SKILL_UPDATE_COMMAND_REFUSED_MESSAGE,
+  SKILL_UPDATE_NOT_APPROVED_MESSAGE,
+  SKILL_UPDATE_TOO_LONG_MESSAGE,
+} from '~~/server/utils/besidka-tools/skill-update-preview'
+import { MCP_SKILL_NOT_FOUND_MESSAGE } from '~~/server/utils/mcp/private/skills'
+import { resolveToolApproval } from '~~/server/utils/tool-approval/policy'
+import {
+  createApprovalState,
+  recordTaint,
+} from '~~/server/utils/tool-approval/state'
 
 const mocks = vi.hoisted(() => ({
   listMcpProjects: vi.fn(),
@@ -117,6 +130,7 @@ function exposedTool(name: string) {
 }
 
 async function build(input: {
+  db?: unknown
   modes?: Map<string, ToolPermissionMode>
   chatGrants?: Record<string, string>
   consumeClearedCall?: () => boolean
@@ -129,7 +143,7 @@ async function build(input: {
   const logger = { set: vi.fn() }
   const guard = { untrustedResultSeen: false }
   const run = await buildBesidkaChatTools({
-    db: {} as never,
+    db: (input.db ?? {}) as never,
     userId: 7,
     currentChatSlug: CURRENT_SLUG,
     modes: input.modes ?? modesWith(),
@@ -697,6 +711,260 @@ describe('Besidka tools in a send that holds Google data', () => {
     },
   )
 
+  describe('update_skill (BES-652)', () => {
+    const SKILL_TOOL = 'besidka__update_skill'
+    const UPDATE = {
+      id: 'dPy7qgDWJKeJx4BV',
+      baseVersion: 1,
+      changes: [{ op: 'put', path: 'notes.md', content: 'New text.' }],
+    }
+    const LONG_UPDATE = {
+      ...UPDATE,
+      changes: [{
+        op: 'put',
+        path: 'notes.md',
+        content: 'x'.repeat(TOOL_APPROVAL_PREVIEW_MAX_LENGTH),
+      }],
+    }
+
+    it('is offered while the other skill write tools are not', async () => {
+      const { run } = await build({
+        modes: modesWith({
+          update_skill: 'ask',
+          create_skill: 'allow',
+          import_skill: 'allow',
+          rename_skill: 'allow',
+        }),
+        holdsGoogleData: () => true,
+      })
+
+      expect(run.tools[SKILL_TOOL]).toBeDefined()
+      expect(run.tools.besidka__create_skill).toBeUndefined()
+      expect(run.tools.besidka__import_skill).toBeUndefined()
+      expect(run.tools.besidka__rename_skill).toBeUndefined()
+    })
+
+    it('is offered up front only with Google data', async () => {
+      const modes = modesWith({ update_skill: 'ask' }, 'allow')
+      const plain = await build({ modes })
+      const holding = await build({ modes, holdsGoogleData: () => true })
+
+      expect(plain.run.upFrontNames).not.toContain(SKILL_TOOL)
+      expect(holding.run.upFrontNames[0]).toBe(SKILL_TOOL)
+    })
+
+    it('stays Blocked for a user who blocked it', async () => {
+      const { run } = await build({
+        modes: modesWith({ update_skill: 'blocked' }),
+        holdsGoogleData: () => true,
+      })
+
+      expect(run.tools[SKILL_TOOL]).toBeUndefined()
+    })
+
+    it('asks with Allow once only, whatever the user allowed before',
+      async () => {
+        const allowed = await build({
+          modes: modesWith({ update_skill: 'allow' }),
+          holdsGoogleData: () => true,
+        })
+        const entry = allowed.run.approvalEntries.get(SKILL_TOOL)!
+        const hash = entry.descriptor.definitionHash!
+        const granted = await build({
+          modes: modesWith({ update_skill: 'ask' }),
+          chatGrants: { [SKILL_TOOL]: hash },
+          holdsGoogleData: () => true,
+        })
+        const state = createApprovalState()
+
+        recordTaint(state, 'google')
+
+        for (const { run } of [allowed, granted]) {
+          const skillEntry = run.approvalEntries.get(SKILL_TOOL)!
+          const decision = resolveToolApproval({
+            descriptor: skillEntry.descriptor,
+            state,
+            permissionMode: skillEntry.permissionMode!,
+            chatGrant: skillEntry.userGrants?.chat,
+          })
+
+          expect(decision.status.type).toBe('user-approval')
+          expect(decision.rememberOptions).toEqual(['once'])
+        }
+      })
+
+    it('shows the whole new text on the card', async () => {
+      const { run } = await build({
+        modes: modesWith({ update_skill: 'ask' }),
+        holdsGoogleData: () => true,
+      })
+      const entry = run.approvalEntries.get(SKILL_TOOL)!
+
+      expect(entry.preview!(UPDATE))
+        .toBe('New text of notes.md:\n\nNew text.')
+      expect(entry.failsWithoutRunning!(UPDATE)).toBe(false)
+    })
+
+    it('names the skill on the card instead of its id', async () => {
+      const chain = {
+        select: () => chain,
+        from: () => chain,
+        where: () => chain,
+        limit: vi.fn(async () => [{
+          name: 'creative-hours',
+          enabled: true,
+          status: 'ready',
+        }]),
+      }
+      const { run } = await build({ db: chain, holdsGoogleData: () => true })
+      const entry = run.approvalEntries.get(SKILL_TOOL)!
+      const update = { ...UPDATE, id: encodePublicId(5) }
+
+      expect(entry.summarize!(update)).toContain(update.id)
+      await expect(entry.describe!(update)).resolves
+        .toBe('Update the skill "creative-hours": change 1 file. If you '
+          + 'allow it, the new text is used from your next message.')
+
+      await expect(entry.describe!({ ...UPDATE, id: 'creative-hours' }))
+        .resolves.toContain('Update the skill "creative-hours": change 1 file')
+
+      chain.limit.mockResolvedValue([])
+
+      await expect(entry.describe!(update)).resolves.toBeNull()
+      await expect(entry.describe!({ ...UPDATE, id: '%' })).resolves.toBeNull()
+    })
+
+    it('refuses a command, without asking', async () => {
+      let holds = false
+      const { run } = await build({
+        modes: modesWith({ update_skill: 'ask' }),
+        isApprovedByUser: () => true,
+        holdsGoogleData: () => holds,
+      })
+      const entry = run.approvalEntries.get(SKILL_TOOL)!
+      const removal = { id: UPDATE.id, command: null }
+      const both = { ...UPDATE, command: 'review' }
+      const filledIn = { ...UPDATE, command: null }
+
+      expect(entry.failsWithoutRunning!(removal)).toBe(false)
+
+      holds = true
+
+      expect(entry.failsWithoutRunning!(removal)).toBe(true)
+      expect(entry.failsWithoutRunning!(both)).toBe(true)
+      expect(entry.failsWithoutRunning!(filledIn)).toBe(false)
+
+      for (const input of [removal, both]) {
+        const failure = await failureOf(execute(run, SKILL_TOOL, input))
+
+        expect(failure.status).toBe(400)
+        expect(failure.message).toBe(SKILL_UPDATE_COMMAND_REFUSED_MESSAGE)
+      }
+    })
+
+    it.each([
+      ['Always allow', 'allow', false],
+      ['a chat grant', 'ask', true],
+    ] as const)('never runs without a card when %s cleared the call in the '
+      + 'step of the first Google read', async (_name, mode, isGranted) => {
+      mocks.updateMcpSkill.mockReset()
+      mocks.updateMcpSkill.mockResolvedValue({ id: 'skl1' })
+
+      const state = createApprovalState()
+      const approval = createSendToolApproval({ state })
+      const first = await build({ modes: modesWith({ update_skill: mode }) })
+      const hash = first.run.approvalEntries
+        .get(SKILL_TOOL)!.descriptor.definitionHash!
+      const { run } = await build({
+        modes: modesWith({ update_skill: mode }),
+        chatGrants: isGranted ? { [SKILL_TOOL]: hash } : {},
+        consumeClearedCall: () => true,
+        isApprovedByUser: () => approval.isApprovedByUser({
+          toolCallId: 'call-1',
+          toolName: SKILL_TOOL,
+          input: UPDATE,
+        }),
+        holdsGoogleData: () => true,
+      })
+      const failure = await failureOf(execute(run, SKILL_TOOL, UPDATE))
+
+      expect(failure.status).toBe(403)
+      expect(failure.message).toBe(SKILL_UPDATE_NOT_APPROVED_MESSAGE)
+      expect(mocks.updateMcpSkill).not.toHaveBeenCalled()
+
+      approval.markApprovedByUser({
+        toolCallId: 'call-1',
+        toolName: SKILL_TOOL,
+        input: UPDATE,
+      })
+
+      await execute(run, SKILL_TOOL, UPDATE)
+
+      expect(mocks.updateMcpSkill).toHaveBeenCalledTimes(1)
+    })
+
+    it('sends the model to list_skills only when no skill was found',
+      async () => {
+        const { run } = await build({ modes: modesWith({}, 'allow') })
+        const fixAfter = async (message: string, status: number) => {
+          mocks.updateMcpSkill.mockReset()
+          mocks.updateMcpSkill.mockRejectedValue(
+            Object.assign(new Error(message), { status }),
+          )
+
+          const failure = await failureOf(execute(run, SKILL_TOOL, UPDATE))
+
+          return (failure as { fix?: string }).fix
+        }
+
+        expect(await fixAfter(MCP_SKILL_NOT_FOUND_MESSAGE, 404))
+          .toContain('Find the skill with list_skills')
+        expect(await fixAfter('Set the name back or call rename_skill.', 400))
+          .toBe('Answer without it and tell the user what did not work.')
+      })
+
+    it('refuses a SKILL.md that can never be saved, without asking',
+      async () => {
+        const update = {
+          ...UPDATE,
+          changes: [{ op: 'put', path: 'SKILL.md', content: 'No header.' }],
+        }
+
+        for (const holds of [false, true]) {
+          const { run } = await build({ holdsGoogleData: () => holds })
+          const entry = run.approvalEntries.get(SKILL_TOOL)!
+          const failure = await failureOf(execute(run, SKILL_TOOL, update))
+
+          expect((failure as { fix?: string }).fix)
+            .toContain('call the tool again now')
+          expect(entry.failsWithoutRunning!(update)).toBe(true)
+          expect(failure.status).toBe(400)
+          expect(failure.message).toContain('the user was not asked')
+        }
+      })
+
+    it('refuses a text the card cannot show in full, without asking',
+      async () => {
+        let holds = false
+        const { run } = await build({
+          modes: modesWith({ update_skill: 'ask' }),
+          holdsGoogleData: () => holds,
+        })
+        const entry = run.approvalEntries.get(SKILL_TOOL)!
+
+        expect(entry.failsWithoutRunning!(LONG_UPDATE)).toBe(false)
+
+        holds = true
+
+        expect(entry.failsWithoutRunning!(LONG_UPDATE)).toBe(true)
+
+        const failure = await failureOf(execute(run, SKILL_TOOL, LONG_UPDATE))
+
+        expect(failure.status).toBe(400)
+        expect(failure.message).toBe(SKILL_UPDATE_TOO_LONG_MESSAGE)
+      })
+  })
+
   it('withholds Google content from reads in a send without Google data, '
     + 'and allows it in a flagged send', async () => {
     mocks.readMcpFile.mockResolvedValue({
@@ -1205,9 +1473,13 @@ describe('audit fixes', () => {
     ['accepted with a new command', { enabled: true, status: 'ready' },
       { command: 'recap' }, 'If you allow it, the new text is accepted and '
       + 'the skill is off until you turn it on.'],
-    ['left for a review of an unreviewed skill',
-      { enabled: false, status: 'needs-review' }, {},
+    ['left for a review with the update that waits',
+      { enabled: false, status: 'needs-review', pendingVersion: 2 }, {},
       'The new text then waits for your review in Besidka.'],
+    ['refused for a skill that still needs a review',
+      { enabled: false, status: 'needs-review', pendingVersion: null }, {},
+      'This skill still needs your review, so Besidka refuses the change. '
+      + 'Review the skill in Besidka first.'],
     ['left for a review when the card cuts it',
       { enabled: true, status: 'ready' },
       { changes: [{ op: 'put', path: 'a.md', content: 'x'.repeat(20_000) }] },

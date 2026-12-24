@@ -12,6 +12,7 @@ import {
 } from '#shared/utils/skills-policy'
 import { sanitizeConnectorText } from '#shared/utils/connectors-text'
 import { SKILL_DESCRIPTION_MAX } from '#shared/utils/skills/frontmatter'
+import { isSkillVersionFromGoogleChat } from '#shared/utils/skills/google-chat-update'
 import type { SkillChange } from '#shared/utils/skills/edit'
 import * as schema from '~~/server/db/schema'
 import { createAuthRateLimitStorage } from '~~/server/utils/auth-rate-limit'
@@ -62,6 +63,7 @@ import type {
 } from '~~/server/utils/skills/versions/mcp'
 import { resolveSkillCommand } from '~~/server/utils/skills/versions/settings'
 import {
+  findOwnedSkillByReference,
   loadOwnedSkill,
   loadVersionFiles,
   loadVersionRow,
@@ -82,6 +84,11 @@ export const MCP_SKILL_FILES_MAX = SKILL_MCP_FILES_MAX
 export const MCP_SKILL_FILE_MAX_CHARS = SKILL_MCP_FILE_MAX_CHARS
 export const MCP_SKILL_DELETE_MAX = SKILL_MCP_DELETE_BATCH
 export const MCP_SKILL_ID_PATTERN = /^[A-Za-z0-9]{1,64}$/
+export const MCP_SKILL_REFERENCE_PATTERN = /^[A-Za-z0-9-]{1,64}$/
+export const MCP_SKILL_REFERENCE_DESCRIPTION = 'Skill id from list_skills, or '
+  + 'the exact name of the skill'
+export const MCP_SKILL_NOT_FOUND_MESSAGE = 'Skill not found. Use list_skills '
+  + 'to see your skills and their ids.'
 export const MCP_SKILLS_UNAVAILABLE_MESSAGE
   = 'Skills are not available for this account.'
 export const MCP_SKILL_FINDINGS_SHOWN = 100
@@ -100,6 +107,10 @@ const BUDGET_UNAVAILABLE_RETRY_SECONDS = 60
 
 export type McpSkillKind = 'skill' | 'command'
 
+export const SKILL_PENDING_GOOGLE_VERSION_MESSAGE = 'This version was written '
+  + 'in a chat that holds Google data and waits until the user accepts it, '
+  + 'so it cannot be read here before that. Read the current version instead.'
+
 export interface McpSkillContext {
   db: DbClient
   kv: FeatureKv & SkillStageKv
@@ -110,9 +121,11 @@ export interface McpSkillContext {
   siteUrl: string
   /**
    * The user approved this very call in a chat and saw everything it saves,
-   * so its update is accepted at once. Never set over MCP.
+   * so its update is accepted at once. Never set over MCP, where the user
+   * answers a question instead (`updateMcpSkillWithQuestion`).
    */
   acceptsUpdate?: boolean
+  isGoogleDerived?: () => boolean
 }
 
 export interface McpSkillListInput {
@@ -192,12 +205,11 @@ function createUnavailableError() {
 function createNotFoundError() {
   return createError({
     status: 404,
-    message: 'Skill not found. Use list_skills to see your skills and their '
-      + 'ids.',
+    message: MCP_SKILL_NOT_FOUND_MESSAGE,
   })
 }
 
-function buildReviewUrl(siteUrl: string, skillId: string): string {
+export function buildReviewUrl(siteUrl: string, skillId: string): string {
   return `${siteUrl}${SKILLS_PAGE_PATH}?skill=${encodeURIComponent(skillId)}`
 }
 
@@ -205,7 +217,7 @@ function buildReviewUrl(siteUrl: string, skillId: string): string {
  * The link that opens the update dialog itself, with the diff and one Accept
  * button, instead of the skill's page.
  */
-function buildUpdateReviewUrl(siteUrl: string, skillId: string): string {
+export function buildUpdateReviewUrl(siteUrl: string, skillId: string): string {
   return `${buildReviewUrl(siteUrl, skillId)}&review=1`
 }
 
@@ -382,7 +394,7 @@ function toSkillSummary(skill: SkillRow): McpSkillSummary {
   }
 }
 
-async function loadSkillOrNotFound(
+export async function loadSkillOrNotFound(
   context: McpSkillContext,
   skillId: string,
 ): Promise<SkillRow> {
@@ -395,6 +407,23 @@ async function loadSkillOrNotFound(
 
     throw exception
   }
+}
+
+export async function loadSkillByReferenceOrNotFound(
+  context: McpSkillContext,
+  reference: string,
+): Promise<SkillRow> {
+  const skill = await findOwnedSkillByReference(
+    context.db,
+    context.userId,
+    reference,
+  )
+
+  if (!skill) {
+    throw createNotFoundError()
+  }
+
+  return skill
 }
 
 function limitFindings(findings: McpSkillFinding[]) {
@@ -439,6 +468,11 @@ export async function listMcpSkills(
   }
 }
 
+/**
+ * The files of one version. A pending version from a chat with Google data
+ * is readable only inside such a chat until the user accepts it: a connected
+ * app and any other chat would otherwise get text the user has not reviewed.
+ */
 export async function getMcpSkill(
   context: McpSkillContext,
   input: McpSkillGetInput,
@@ -446,7 +480,7 @@ export async function getMcpSkill(
   await assertMcpSkillsAvailable(context)
   await enforceMcpSkillReadLimit(context)
 
-  const skill = await loadSkillOrNotFound(context, input.id)
+  const skill = await loadSkillByReferenceOrNotFound(context, input.id)
   const version = input.version ?? skill.currentVersion
   const versionRow = await loadVersionRow(
     context.db,
@@ -460,6 +494,19 @@ export async function getMcpSkill(
       status: 404,
       message: 'Version not found. It does not exist or was removed with '
         + 'the older versions.',
+    })
+  }
+
+  if (
+    version === skill.pendingVersion
+    && isSkillVersionFromGoogleChat(versionRow)
+    && context.isGoogleDerived?.() !== true
+  ) {
+    throw createError({
+      status: 403,
+      message: SKILL_PENDING_GOOGLE_VERSION_MESSAGE,
+      why: 'The version was written in a chat that holds Google data.',
+      fix: 'Read the current version, or wait until the user accepts this one.',
     })
   }
 
@@ -658,6 +705,7 @@ async function stageMcpFileChanges(
       skillId: input.id,
       baseVersion,
       changes: input.changes,
+      isGoogleDerived: context.isGoogleDerived,
       beforeWrite: () => enforceMcpSkillWriteLimit(context),
       logger: context.logger,
     })
@@ -712,12 +760,13 @@ async function updateMcpSkillCommandOnly(
 }
 
 /**
- * Accepts the update that was just staged, because the approval card already
- * showed the user everything in it (docs/skills.md, section 11). An update
+ * Accepts the update that was staged, because the user approved it on a chat
+ * card that showed everything in it, or in a question of a connected app
+ * (docs/skills.md, section 11). An update
  * that needs more than this approval, such as a tick for a new license, stays
  * pending and the caller gets the reason.
  */
-async function acceptApprovedUpdate(
+export async function acceptApprovedUpdate(
   context: McpSkillContext,
   staged: { id: string, pendingVersion: number, sha256: string },
 ): Promise<{ version: number } | { reason: string }> {
@@ -751,14 +800,17 @@ function getExceptionStatus(exception: unknown): number {
   return (exception as { status?: number } | null)?.status ?? 500
 }
 
-function describeSkillState(skill: SkillRow, reviewUrl: string): string {
+export function describeSkillState(skill: SkillRow, reviewUrl: string): string {
   return skill.enabled
     ? 'The skill is on.'
     : 'The skill is off. The user can switch it on in Besidka at '
       + `${reviewUrl}.`
 }
 
-function describePendingUpdate(skill: SkillRow, reviewUrl: string): string {
+export function describePendingUpdate(
+  skill: SkillRow,
+  reviewUrl: string,
+): string {
   const state = skill.enabled
     ? `The skill stays on and keeps using version ${skill.currentVersion} `
     + 'until then.'
@@ -781,8 +833,8 @@ export async function updateMcpSkill(
 ) {
   await assertMcpSkillsAvailable(context)
 
-  const current = await loadSkillOrNotFound(context, input.id)
-
+  const current = await loadSkillByReferenceOrNotFound(context, input.id)
+  const skillId = current.id
   const command = normalizeCommandInput(input.command)
   const changes = input.changes ?? []
 
@@ -792,12 +844,16 @@ export async function updateMcpSkill(
   }
 
   if (changes.length === 0) {
-    return await updateMcpSkillCommandOnly(context, input.id, command ?? null)
+    return await updateMcpSkillCommandOnly(context, skillId, command ?? null)
   }
 
-  await assertCommandAvailable(context, command, input.id)
+  await assertCommandAvailable(context, command, skillId)
 
-  const staged = await stageMcpFileChanges(context, { ...input, changes })
+  const staged = await stageMcpFileChanges(context, {
+    ...input,
+    id: skillId,
+    changes,
+  })
   const accepted = !staged.unchanged
     && context.acceptsUpdate === true
     && current.status === 'ready'
@@ -805,7 +861,7 @@ export async function updateMcpSkill(
     : null
   const commandResult = await applyCommandAfterWrite(
     context,
-    input.id,
+    skillId,
     command,
   )
   const commandFields = command === undefined

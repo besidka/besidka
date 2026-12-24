@@ -6,6 +6,7 @@ import {
   SKILL_MCP_READS_PER_HOUR,
   SKILL_MCP_WRITES_PER_HOUR,
 } from '#shared/utils/skills-policy'
+import { SKILL_GOOGLE_CHAT_UPDATE_NOTE } from '#shared/utils/skills/google-chat-update'
 import * as schema from '~~/server/db/schema'
 import {
   createMemoryExtractionTestDb,
@@ -73,6 +74,7 @@ const {
   enforceMcpSkillReadLimit,
   enforceMcpSkillWriteLimit,
   getMcpSkill,
+  SKILL_PENDING_GOOGLE_VERSION_MESSAGE,
   listMcpSkills,
   renameMcpSkill,
   updateMcpSkill,
@@ -296,6 +298,21 @@ describe('MCP skills domain', () => {
         text: 'First note\n',
         truncated: false,
       })
+    })
+
+    it('finds a skill by its exact name, only for its owner', async () => {
+      const { skillId } = await seedOwned()
+      const { name } = await skillRow(skillId)
+
+      await expect(getMcpSkill(context(), { id: name }))
+        .resolves.toMatchObject({ id: skillId })
+
+      await testDb.db.update(schema.skills)
+        .set({ userId: otherUserId })
+        .where(eq(schema.skills.id, skillId))
+
+      expect((await failureOf(getMcpSkill(context(), { id: name }))).status)
+        .toBe(404)
     })
 
     it('cuts a long file and says so', async () => {
@@ -713,6 +730,114 @@ describe('MCP skills domain', () => {
       expect((await skillRow(skillId)).pendingVersion).toBeNull()
       expect(await versionRows(skillId)).toHaveLength(1)
       expect(kv.put).not.toHaveBeenCalled()
+    })
+
+    it('notes an update that comes from a chat with Google data', async () => {
+      const { skillId } = await seedOwned()
+
+      await updateMcpSkill({ ...context(), isGoogleDerived: () => true }, {
+        id: skillId,
+        baseVersion: 1,
+        changes: [{ op: 'put', path: 'a.md', content: 'A\n' }],
+      })
+
+      const pending = (await versionRows(skillId)).find((row) => {
+        return row.version === 2
+      })
+
+      expect(pending?.note).toBe(SKILL_GOOGLE_CHAT_UPDATE_NOTE)
+      expect(await skillRow(skillId)).toMatchObject({
+        pendingVersion: 2,
+        currentVersion: 1,
+        enabled: true,
+        status: 'ready',
+      })
+    })
+
+    it('uses an update the user approved in a chat with Google data at once',
+      async () => {
+        const { skillId } = await seedOwned()
+        const result = await updateMcpSkill({
+          ...context({ acceptsUpdate: true }),
+          isGoogleDerived: () => true,
+        }, {
+          id: skillId,
+          baseVersion: 1,
+          changes: [{ op: 'put', path: 'a.md', content: 'New text\n' }],
+        })
+
+        expect(result).toMatchObject({
+          accepted: true,
+          enabled: true,
+          pendingVersion: null,
+        })
+
+        const { currentVersion } = await skillRow(skillId)
+        const accepted = (await versionRows(skillId)).find((row) => {
+          return row.version === currentVersion
+        })
+
+        expect(accepted?.note).toBe(SKILL_GOOGLE_CHAT_UPDATE_NOTE)
+        await expect(getMcpSkill(context(), { id: skillId, path: 'a.md' }))
+          .resolves.toMatchObject({ text: 'New text\n' })
+      })
+
+    it('changes the files and the command of a skill given by name',
+      async () => {
+        const { skillId } = await seedOwned()
+        const { name } = await skillRow(skillId)
+        const result = await updateMcpSkill(context(), {
+          id: name,
+          baseVersion: 1,
+          changes: [{ op: 'put', path: 'a.md', content: 'New text\n' }],
+          command: 'by-name',
+        })
+
+        expect(result).toMatchObject({ id: skillId, command: 'by-name' })
+        expect((await skillRow(skillId)).slashName).toBe('by-name')
+
+        await expect(updateMcpSkill(context(), { id: name, command: null }))
+          .resolves.toMatchObject({ id: skillId, command: null })
+      })
+
+    it('keeps an update from a chat with Google data unreadable elsewhere '
+      + 'until the user accepts it', async () => {
+      const { skillId } = await seedOwned()
+      const googleChat = { ...context(), isGoogleDerived: () => true }
+
+      await updateMcpSkill(googleChat, {
+        id: skillId,
+        baseVersion: 1,
+        changes: [{ op: 'put', path: 'a.md', content: 'New text\n' }],
+      })
+
+      const pending = { id: skillId, version: 2 }
+      const readers = [
+        context(),
+        { ...context(), isGoogleDerived: () => false },
+      ]
+
+      for (const reader of readers) {
+        for (const input of [pending, { ...pending, path: 'a.md' }]) {
+          const failure = await failureOf(getMcpSkill(reader, input))
+
+          expect(failure.status).toBe(403)
+          expect(failure.message).toBe(SKILL_PENDING_GOOGLE_VERSION_MESSAGE)
+        }
+
+        await expect(getMcpSkill(reader, { id: skillId }))
+          .resolves.toMatchObject({ inspectedVersion: 1, pendingVersion: 2 })
+      }
+
+      await expect(getMcpSkill(googleChat, { ...pending, path: 'a.md' }))
+        .resolves.toMatchObject({ text: 'New text\n' })
+
+      await testDb.db.update(schema.skills)
+        .set({ currentVersion: 2, pendingVersion: null })
+        .where(eq(schema.skills.id, skillId))
+
+      await expect(getMcpSkill(context(), { ...pending, path: 'a.md' }))
+        .resolves.toMatchObject({ text: 'New text\n' })
     })
 
     it('allows another update while its own update waits', async () => {
