@@ -4,6 +4,7 @@ import type {
   VoiceInputRouteId,
 } from '#shared/utils/voice-input'
 import {
+  coversVoiceInputLanguage,
   getVoiceInputRouteKeyProviderId,
   getVoiceInputRouteLabel,
 } from '#shared/utils/voice-input'
@@ -241,9 +242,8 @@ async function runQwenTranscription(
     return await transcribeWithQwen(input)
   }
 
-  const { codes } = entry.model.languages
   const isListed = !!input.language
-    && codes?.includes(toBaseLanguage(input.language))
+    && coversVoiceInputLanguage(entry.model.languages, input.language)
 
   return await transcribeWithQwenAudio({
     ...input,

@@ -353,6 +353,25 @@ export const VOICE_INPUT_LANGUAGE_TIER_MIN = {
   many: 15,
 } as const
 
+/**
+ * Whether a model covers a dictation language. Only a model with a published
+ * list can miss one; a broad or unknown list counts as covering it.
+ */
+export function coversVoiceInputLanguage(
+  languages: VoiceInputLanguages,
+  language: string,
+): boolean {
+  if (languages.coverage !== 'listed') {
+    return true
+  }
+
+  const baseLanguage = language.split('-')[0]!.toLowerCase()
+
+  return languages.codes?.some((code) => {
+    return code.split('-')[0]!.toLowerCase() === baseLanguage
+  }) ?? false
+}
+
 export type VoiceInputLanguageTier = 'single' | 'few' | 'many' | 'unknown'
 
 export function countVoiceInputLanguages(

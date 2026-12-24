@@ -62,6 +62,10 @@ route counts.
   retired saved model moves to the model its catalog entry names in
   `replacedBy`, on the same provider or gateway only; without one it says it
   was retired.
+- A model with a published language list can miss the language set in
+  Preferences. The line under the language then says so and asks to choose
+  another model. It also checks the replacement of a model that is about to
+  retire, for example Ukrainian on Qwen-Audio 3.1 ASR Flash (BES-641).
 - A model with a `retiredAt` day shows the same notices as a chat model
   (`app/utils/retirement-notice.ts`): the day and the replacement in its
   details in the picker, the day in the Preferences list and both under the

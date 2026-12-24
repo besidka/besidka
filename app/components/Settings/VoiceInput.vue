@@ -125,6 +125,13 @@
       <p :class="descriptionClass">
         Setting the language you speak helps with short phrases and close
         languages.
+        <span
+          v-if="languageWarning"
+          class="text-warning"
+          data-testid="voice-input-settings-language-warning"
+        >
+          {{ languageWarning }}
+        </span>
       </p>
     </div>
     <label
@@ -157,6 +164,7 @@
 
 <script setup lang="ts">
 import {
+  coversVoiceInputLanguage,
   findTranscriptionModel,
   getVoiceInputReplacement,
   getVoiceInputRouteLabel,
@@ -243,17 +251,48 @@ const selectedEntry = computed<TranscriptionModelEntry | null>(() => {
   }) ?? null
 })
 
+const selectedReplacement = computed<TranscriptionModelEntry | null>(() => {
+  return selectedEntry.value
+    ? getVoiceInputReplacement(getProviders().providers, selectedEntry.value)
+    : null
+})
+
 const selectedRetireNotice = computed<string>(() => {
-  if (!selectedEntry.value) {
+  return selectedEntry.value
+    ? getRetireNotice(
+      selectedEntry.value.model,
+      selectedReplacement.value?.model.name,
+    )
+    : ''
+})
+
+/**
+ * Warns when the chosen language is not on the list of the selected model, or
+ * of the model that will replace it.
+ */
+const languageWarning = computed<string>(() => {
+  const { language } = voiceInput.value
+
+  if (!language) {
     return ''
   }
 
-  const replacement = getVoiceInputReplacement(
-    getProviders().providers,
-    selectedEntry.value,
-  )
+  const entry = [selectedEntry.value, selectedReplacement.value]
+    .find((candidate) => {
+      return candidate
+        && !coversVoiceInputLanguage(candidate.model.languages, language)
+    })
 
-  return getRetireNotice(selectedEntry.value.model, replacement?.model.name)
+  if (!entry) {
+    return ''
+  }
+
+  const label = languageOptions.find((option) => {
+    return option.value === language
+  })?.label ?? language
+
+  return `${entry.model.name} does not list ${label}, so it can write it`
+    + ' wrong. Choose another voice model for this language.'
 })
 
 function getOptionNote(entry: TranscriptionModelEntry): string {
@@ -281,8 +320,9 @@ const unavailableModel = computed<UnavailableVoiceModel | null>(() => {
 
   const saved = findTranscriptionModel(getProviders().providers, savedModelId)
   const isKeyMissing = !!saved
-    && !isModelLegacy(saved.model)
     && !isRouteKeyed(saved.route)
+    && (!isModelLegacy(saved.model)
+      || !!getVoiceInputReplacement(getProviders().providers, saved))
 
   return {
     name: saved?.model.name ?? 'Your voice model',

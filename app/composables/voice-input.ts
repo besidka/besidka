@@ -9,6 +9,7 @@ import {
   VOICE_INPUT_MAX_RECORDING_SECONDS,
   VOICE_INPUT_SILENCE_STOP_SECONDS,
   findTranscriptionModel,
+  getVoiceInputReplacement,
   getVoiceInputTransferProviderId,
 } from '#shared/utils/voice-input'
 import { TRANSFER_CONSENT_ERROR_CODE } from '#shared/utils/legal-consent'
@@ -151,8 +152,9 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       )
 
       const isKeyMissing = !!saved
-        && !isModelLegacy(saved.model)
         && !isRouteKeyed(saved.route)
+        && (!isModelLegacy(saved.model)
+          || !!getVoiceInputReplacement(getProviders().providers, saved))
 
       return {
         kind: 'choose-model',

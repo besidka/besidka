@@ -166,8 +166,8 @@ plain string prompt to `/images/generations`, unchanged.
   endpoints, so `getProviderGenerationOptions('openai', …)` is unchanged.
   `inputFidelity` is deliberately not sent: OpenAI's edit guide says to omit
   it for `gpt-image-2`, and an unsupported parameter fails only with a real
-  key. The edit works without it on GPT Image 2.6 Flare. No mask is sent, so the model edits the whole image as the
-  prompt describes.
+  key. The edit works without it on GPT Image 2.6 Flare. No mask is sent, so
+  the model edits the whole image as the prompt describes.
 - **Controller prompt.** When source images are present, the tool
   description asks the controller to write the edit instruction (what to
   change and what to keep) rather than describing the whole scene again,

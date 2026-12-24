@@ -168,6 +168,46 @@ describe('Settings VoiceInput', () => {
     vi.useRealTimers()
   })
 
+  it('warns when the replacement does not list the language', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-02-01') })
+    keyProviders.value = ['openai', 'qwen']
+    voiceSettings.value.model = 'qwen3-asr-flash'
+    voiceSettings.value.language = 'uk'
+
+    const wrapper = await mountSuspended(VoiceInput)
+
+    expect(wrapper.get('[data-testid="voice-input-settings-language-warning"]')
+      .text()).toBe('Qwen-Audio 3.1 ASR Flash does not list Ukrainian, so it'
+        + ' can write it wrong. Choose another voice model for this language.')
+
+    vi.useRealTimers()
+  })
+
+  it('shows no language warning for a language on the list', async () => {
+    keyProviders.value = ['openai', 'qwen']
+    voiceSettings.value.model = 'qwen-audio-3.1-asr-flash'
+    voiceSettings.value.language = 'de'
+
+    const wrapper = await mountSuspended(VoiceInput)
+
+    expect(wrapper
+      .find('[data-testid="voice-input-settings-language-warning"]').exists())
+      .toBe(false)
+  })
+
+  it('asks for the key of a retired model that has a replacement', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-02') })
+    keyProviders.value = ['openai']
+    voiceSettings.value.model = 'qwen3-asr-flash'
+
+    const wrapper = await mountSuspended(VoiceInput)
+
+    expect(wrapper.text()).toContain('key')
+    expect(wrapper.text()).not.toContain('was retired')
+
+    vi.useRealTimers()
+  })
+
   it('shows no retirement note for a model without a day', async () => {
     voiceSettings.value.model = 'gpt-transcribe'
 

@@ -871,6 +871,7 @@ export default {
       id: 'qwen3-asr-flash',
       name: 'Qwen3 ASR Flash',
       retiredAt: '2027-03-01',
+      replacedBy: 'qwen-audio-3.1-asr-flash',
       default: true,
       description: 'Qwen speech-to-text for dictation, run in Singapore. '
         + 'Detects the language by itself, or follows the language you set.',
