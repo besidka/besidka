@@ -1119,12 +1119,21 @@ polish.
    a long chat could exceed the window of a 128k to 262k model.
    `fitHistoryToContextWindow` (`server/utils/chats/history-budget.ts`) now
    leaves out the oldest whole turns when the estimated history, instructions,
-   tools, knowledge budget and output reserve do not fit together. It frees a
+   tools, knowledge budget and output reserve do not fit together, with a
+   tenth of the room kept free for what the estimate misses. It frees a
    quarter of the room at a time, so the cut (and the prompt cache) stays in
-   place for many sends, and the first turn that is left starts with a note for
-   the model. The newest turn always stays, the stored chat never changes, and
-   an unknown window cuts nothing. The cut is logged in
+   place for many sends; a paused reply or an artifact removes more turns only
+   when it needs them. The first turn that is left starts with a note for the
+   model, and the user sees "The start of this chat wasn't sent to the model"
+   in the omitted files notice (`docs/chats/model-switch-context.md`). The
+   newest turn always stays, the stored chat never changes, and an unknown
+   window cuts nothing. Project knowledge is decided on the history that is
+   left, without the measured tokens of the last answer. The cut is logged in
    `attributes.historyBudget`.
+   OpenAI models have an input limit below their context length
+   (`maxInputTokens`, `limit.input` of models.dev: 272,000 of 400,000 for
+   GPT-5.4 Mini). `resolvePlanningWindow` applies it to the cut and to project
+   knowledge. A gateway catalog does not give this limit.
 3. **Unbounded inline text file on the newest message** (only the storage
    quota limits it).
 4. **Stale.** `buildProjectSystemPrompt` takes `memoryEntriesActive` and uses

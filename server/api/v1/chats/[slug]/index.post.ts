@@ -136,7 +136,12 @@ import {
 } from '#shared/utils/office-files'
 import { isGoogleWorkbookMapFile } from '#shared/utils/google-sheets'
 import { insertMessageWithPublicId } from '~~/server/utils/chats/insert-message'
-import { fitHistoryToContextWindow } from '~~/server/utils/chats/history-budget'
+import type { HistoryBudgetResult } from '~~/server/utils/chats/history-budget'
+import {
+  fitHistoryToContextWindow,
+  listFilesOfOmittedHistory,
+  resolvePlanningWindow,
+} from '~~/server/utils/chats/history-budget'
 import {
   appendTextAsLastUserTurn,
   appendTextToLastUserTurn,
@@ -2685,30 +2690,35 @@ export default defineEventHandler(async (event) => {
       providerId: telemetryProviderId,
       modelId,
       gateway: false,
-      contextWindow: model?.contextLength,
+      contextWindow: resolvePlanningWindow({
+        contextWindow: model?.contextLength,
+        maxInputTokens: model?.maxInputTokens,
+        reservedOutputTokens: computeReservedOutputTokens(
+          model?.maxOutputTokens,
+        ),
+      }),
       maxOutputTokens: model?.maxOutputTokens,
       inputModalities: model ? getModelInputModalities(model) : null,
     }
-  const baseInstructions = [
-    buildChatInstructions({
-      projectSystemPrompt,
+  const chatInstructions = buildChatInstructions({
+    projectSystemPrompt,
+    requestedTools,
+    gatewayId,
+    shouldNudgeNativeSearch: shouldNudgeNativeWebSearch(
       requestedTools,
-      gatewayId,
-      shouldNudgeNativeSearch: shouldNudgeNativeWebSearch(
-        requestedTools,
-        parsedTools,
-      ),
-      hasDeepSeekWebSearch,
-      hasChatSearchTools: chatSearchToolsRegistered,
-      memoryInstructions,
-      artifactInstructions,
-      documentsContextLine,
-      skillsInstructionBlock,
-      codeExecutionInputNames: codeExecutionSession?.uploadedFileNames,
-      currentDateInstruction,
-    }),
-    artifactContextBlock,
-  ].filter(Boolean).join('\n\n') || undefined
+      parsedTools,
+    ),
+    hasDeepSeekWebSearch,
+    hasChatSearchTools: chatSearchToolsRegistered,
+    memoryInstructions,
+    artifactInstructions,
+    documentsContextLine,
+    skillsInstructionBlock,
+    codeExecutionInputNames: codeExecutionSession?.uploadedFileNames,
+    currentDateInstruction,
+  })
+  const baseInstructions = [chatInstructions, artifactContextBlock]
+    .filter(Boolean).join('\n\n') || undefined
   const toolGroupCount = [
     hasProviderToolGroup,
     chatSearchToolsRegistered,
@@ -2717,16 +2727,28 @@ export default defineEventHandler(async (event) => {
     artifactToolsRegistered,
     documentToolsRegistered,
   ].filter(Boolean).length
-  const historyForModel = fitSendHistory({
+  const {
+    messages: historyForModel,
+    omittedMessages: omittedHistoryMessages,
+  } = fitSendHistory({
     messagesForAI,
     model: knowledgeSendModel,
-    baseInstructions,
+    chatInstructions,
+    artifactContextBlock,
     toolGroupCount,
     hasProject: chat.projectId !== null,
     resumedParts: resume?.assistant.parts ?? null,
     fileSizesByStorageKey,
     logger: aiLogger,
   })
+  const omittedContextFiles = [
+    ...listFilesOfOmittedHistory({
+      modelContextMessages,
+      messagesForAI,
+      historyForModel,
+    }),
+    ...omittedFiles,
+  ]
   const knowledge = await resolveSendKnowledge({
     userId,
     projectId: chat.projectId,
@@ -2734,9 +2756,10 @@ export default defineEventHandler(async (event) => {
     toolsAllowed: toolCallingAllowed,
     newMessageParts: newMessage.parts as UIMessage['parts'],
     chatMessages: chat.messages,
-    earlierMessages: messagesForAI.filter((message) => {
+    earlierMessages: historyForModel.filter((message) => {
       return message.id !== newMessage.id
     }),
+    isHistoryCut: omittedHistoryMessages > 0,
     fileSizesByStorageKey,
     baseInstructions,
     toolGroupCount,
@@ -3881,12 +3904,17 @@ export default defineEventHandler(async (event) => {
           })
         }
 
-        const omittedContextFilesPart = !isResume && omittedFiles.length > 0
+        const hasOmittedContext = omittedHistoryMessages > 0
+          || omittedContextFiles.length > 0
+        const omittedContextFilesPart = !isResume && hasOmittedContext
           ? {
             type: OMITTED_CONTEXT_FILES_PART_TYPE,
             data: {
               modelName: model?.name,
-              files: omittedFiles,
+              files: omittedContextFiles,
+              ...(omittedHistoryMessages > 0
+                ? { omittedMessages: omittedHistoryMessages }
+                : {}),
             } satisfies OmittedContextFilesData,
           } as const
           : undefined
@@ -6480,13 +6508,14 @@ function estimateTurnTokens(
 function fitSendHistory(input: {
   messagesForAI: UIMessage[]
   model: KnowledgeSendModel
-  baseInstructions: string | undefined
+  chatInstructions: string | undefined
+  artifactContextBlock: string | null
   toolGroupCount: number
   hasProject: boolean
   resumedParts: UIMessage['parts'] | null
   fileSizesByStorageKey: ReadonlyMap<string, number>
   logger: LoggerLike
-}): UIMessage[] {
+}): HistoryBudgetResult {
   const { contextWindow } = input.model
   const family = resolveKnowledgeTokenFamily(input.model)
   const knowledgeTokens = input.hasProject
@@ -6495,21 +6524,22 @@ function fitSendHistory(input: {
   const resumedTokens = input.resumedParts
     ? estimateTextTokens(JSON.stringify(input.resumedParts), family)
     : 0
-  const { messages, omittedMessages, omittedTokens }
-    = fitHistoryToContextWindow({
-      messages: input.messagesForAI,
-      contextWindow,
-      reservedOutputTokens: computeReservedOutputTokens(
-        input.model.maxOutputTokens,
-      ),
-      otherTokens: estimateTextTokens(input.baseInstructions ?? '', family)
-        + KNOWLEDGE_BUDGET.toolGroupTokens * input.toolGroupCount
-        + knowledgeTokens
-        + resumedTokens,
-      estimateTokens: (turn) => {
-        return estimateTurnTokens(turn, family, input.fileSizesByStorageKey)
-      },
-    })
+  const result = fitHistoryToContextWindow({
+    messages: input.messagesForAI,
+    contextWindow,
+    reservedOutputTokens: computeReservedOutputTokens(
+      input.model.maxOutputTokens,
+    ),
+    otherTokens: estimateTextTokens(input.chatInstructions ?? '', family)
+      + KNOWLEDGE_BUDGET.toolGroupTokens * input.toolGroupCount
+      + knowledgeTokens,
+    extraTokens: resumedTokens
+      + estimateTextTokens(input.artifactContextBlock ?? '', family),
+    estimateTokens: (turn) => {
+      return estimateTurnTokens(turn, family, input.fileSizesByStorageKey)
+    },
+  })
+  const { omittedMessages, omittedTokens } = result
 
   if (omittedMessages > 0) {
     input.logger.set({
@@ -6519,7 +6549,7 @@ function fitSendHistory(input: {
     })
   }
 
-  return messages
+  return result
 }
 
 /**
@@ -6536,6 +6566,8 @@ async function resolveSendKnowledge(input: {
   newMessageParts: UIMessage['parts']
   chatMessages: ReadonlyArray<StoredKnowledgeMessage>
   earlierMessages: UIMessage[]
+  /** The last answer may have been measured with turns that are gone now. */
+  isHistoryCut: boolean
   fileSizesByStorageKey: ReadonlyMap<string, number>
   baseInstructions: string | undefined
   toolGroupCount: number
@@ -6588,12 +6620,14 @@ async function resolveSendKnowledge(input: {
         family,
         input.fileSizesByStorageKey,
       ),
-      measuredHistoryTokens: readMeasuredHistoryTokens({
-        chatMessages: input.chatMessages,
-        newMessageId: input.newMessageId,
-        family,
-        fileSizesByStorageKey: input.fileSizesByStorageKey,
-      }),
+      measuredHistoryTokens: input.isHistoryCut
+        ? null
+        : readMeasuredHistoryTokens({
+          chatMessages: input.chatMessages,
+          newMessageId: input.newMessageId,
+          family,
+          fileSizesByStorageKey: input.fileSizesByStorageKey,
+        }),
       previousMode: readPreviousKnowledgeMode(input.chatMessages),
       estimated: {
         systemTokens: estimateTextTokens(input.baseInstructions ?? '', family),

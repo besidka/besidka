@@ -509,6 +509,7 @@ async function readClientChunks() {
 function stubChatProvider(input: {
   toolCall?: boolean
   contextLength?: number
+  maxInputTokens?: number
   inputModalities?: string[]
 } = {}) {
   vi.stubGlobal('useChatProvider', vi.fn(() => ({
@@ -519,6 +520,7 @@ function stubChatProvider(input: {
       tools: ['web_search', 'image_generation'],
       toolCall: input.toolCall ?? true,
       contextLength: input.contextLength ?? ONE_MILLION_TOKENS,
+      maxInputTokens: input.maxInputTokens,
       maxOutputTokens: 128_000,
       modalities: {
         input: input.inputModalities ?? ['text'],
@@ -1934,9 +1936,8 @@ describe('project knowledge send-path wiring', () => {
       ]
     }
 
-    it('leaves out the oldest turns when the chat exceeds the window '
-      + '(BES-221)', async () => {
-      const rows = Array.from({ length: 4 }, (_turn, index) => {
+    function longChatRows(lastUsage?: Record<string, unknown>) {
+      return Array.from({ length: 4 }, (_turn, index) => {
         return [
           createStoredMessage({
             id: index * 2 + 1,
@@ -1951,15 +1952,68 @@ describe('project knowledge send-path wiring', () => {
             parts: [{ type: 'text', text: `Answer ${index} ${'a'.repeat(
               LONG_TEXT_CHARS,
             )}` }],
+            usage: index === 3 ? lastUsage : null,
           }),
         ]
       }).flat()
+    }
 
+    function readHistoryPrompt(doStream: { mock: { calls: any[][] } }) {
+      return JSON.stringify(doStream.mock.calls[0]?.[0].prompt
+        .filter((message: any) => message.role !== 'system'))
+    }
+
+    it('counts the input limit of the model, not only its window '
+      + '(BES-221)', async () => {
+      stubChatProvider({ contextLength: 400_000 })
+
+      const whole = await runSend({
+        inProject: false,
+        messages: longChatRows(),
+        steps: [createTextChunks('The fifth of May.')],
+      })
+
+      expect(readHistoryPrompt(whole.doStream)).toContain('Question 0')
+
+      stubChatProvider({ contextLength: 400_000, maxInputTokens: 272_000 })
+
+      const cut = await runSend({
+        inProject: false,
+        messages: longChatRows(),
+        steps: [createTextChunks('The fifth of May.')],
+      })
+
+      expect(readHistoryPrompt(cut.doStream)).not.toContain('Question 0')
+      expect(readHistoryPrompt(cut.doStream)).toContain('Question 3')
+    })
+
+    it('decides on project knowledge with the history that is left '
+      + '(BES-221)', async () => {
       stubChatProvider({ contextLength: QWEN_SIZED_WINDOW })
 
       const { doStream } = await runSend({
+        messages: longChatRows({
+          ...measuredAssistantUsage,
+          inputTokens: 250_000,
+          firstStepInputTokens: 250_000,
+        }),
+        steps: [createTextChunks('The fifth of May.')],
+      })
+
+      expect(readHistoryPrompt(doStream)).toContain(OMITTED_HISTORY_NOTE)
+      expect(readKnowledgeAttributes()).toEqual(expect.objectContaining({
+        mode: 'full',
+        reason: 'within-budget',
+      }))
+    })
+
+    it('leaves out the oldest turns when the chat exceeds the window '
+      + '(BES-221)', async () => {
+      stubChatProvider({ contextLength: QWEN_SIZED_WINDOW })
+
+      const { doStream, writtenParts, assistantInsert } = await runSend({
         inProject: false,
-        messages: rows,
+        messages: longChatRows(),
         steps: [createTextChunks('The fifth of May.')],
       })
       const prompt = JSON.stringify(
@@ -1976,6 +2030,14 @@ describe('project knowledge send-path wiring', () => {
           historyBudget: expect.objectContaining({ omittedMessages: 4 }),
         },
       })
+
+      const notice = {
+        type: 'data-omitted-context-files',
+        data: expect.objectContaining({ omittedMessages: 4 }),
+      }
+
+      expect(writtenParts).toContainEqual(notice)
+      expect(assistantInsert.parts).toContainEqual(notice)
     })
 
     it('fits when the measured history leaves room', async () => {
@@ -2081,9 +2143,15 @@ describe('project knowledge send-path wiring', () => {
           steps: [createTextChunks('The fifth of May.')],
         })
 
+        const historyBudget = mocks.aiLoggerSet.mock.calls
+          .map(([fields]) => fields?.attributes?.historyBudget)
+          .find(Boolean)
+
+        expect(historyBudget?.omittedTokens).toBeGreaterThanOrEqual(192_000)
+        expect(historyBudget?.omittedTokens).toBeLessThan(193_000)
         expect(readKnowledgeAttributes()).toEqual(expect.objectContaining({
-          mode: 'search',
-          reason: 'does-not-fit',
+          mode: 'full',
+          reason: 'within-budget',
         }))
       })
 

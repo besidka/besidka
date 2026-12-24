@@ -12,7 +12,12 @@
         text-base-content/70
       "
     >
-      <Icon name="lucide:paperclip" size="12" />
+      <Icon
+        :name="omittedContext.omittedMessages
+          ? 'lucide:message-circle-off'
+          : 'lucide:paperclip'"
+        size="12"
+      />
       <span>{{ summary }}</span>
       <Icon
         name="lucide:chevron-right"
@@ -23,7 +28,21 @@
       :id="`omitted-context-files-${message.id}-content`"
       class="pt-2 px-3 text-xs"
     >
-      <ul class="flex flex-col gap-1">
+      <p
+        v-if="omittedContext.omittedMessages"
+        class="text-base-content/60"
+        data-testid="omitted-context-messages"
+      >
+        {{ getOmittedMessagesLabel(
+          omittedContext.omittedMessages,
+          omittedContext.modelName,
+        ) }}
+      </p>
+      <ul
+        v-if="omittedContext.files.length > 0"
+        :class="{ 'mt-2': omittedContext.omittedMessages }"
+        class="flex flex-col gap-1"
+      >
         <li
           v-for="(file, index) in omittedContext.files"
           :key="`omitted-file-${message.id}-${index}`"
@@ -41,7 +60,10 @@
           </span>
         </li>
       </ul>
-      <p class="mt-2 text-base-content/60">
+      <p
+        v-if="omittedContext.files.length > 0"
+        class="mt-2 text-base-content/60"
+      >
         Attach a file again to include it.
       </p>
     </div>
@@ -54,7 +76,8 @@ import {
   getModelContextOmissionLabel,
   getOmittedContextFileName,
   getOmittedContextFiles,
-  getOmittedContextFilesSummary,
+  getOmittedContextSummary,
+  getOmittedMessagesLabel,
 } from '#shared/utils/model-context-omissions'
 
 const props = defineProps<{
@@ -66,8 +89,8 @@ const omittedContext = computed(() => {
 })
 
 const summary = computed<string>(() => {
-  return getOmittedContextFilesSummary(
-    omittedContext.value?.files.length ?? 0,
-  )
+  return omittedContext.value
+    ? getOmittedContextSummary(omittedContext.value)
+    : ''
 })
 </script>

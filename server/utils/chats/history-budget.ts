@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai'
+import type { ModelContextOmittedFile } from '#shared/types/model-context.d'
 
 /**
  * The share of the room for history that one cut frees. A cut at exactly the
@@ -10,6 +11,13 @@ const HISTORY_CUT_SHARE = 0.25
 /** The most of a context window that is kept free for the reply. */
 const MAX_OUTPUT_SHARE = 0.25
 
+/**
+ * Room for what the estimate misses: tool schemas count only a flat number,
+ * and JSON has more tokens than prose of the same length. A chat that is cut
+ * a little early still works, one that is cut too late fails on every send.
+ */
+const ESTIMATE_MARGIN_SHARE = 0.1
+
 export const OMITTED_HISTORY_NOTE = [
   '(The earlier part of this chat is left out, because it does not fit the',
   'context window of this model. If you need something from it, say so and ask',
@@ -20,8 +28,14 @@ export interface HistoryBudgetInput {
   messages: UIMessage[]
   contextWindow: number | null | undefined
   reservedOutputTokens: number
-  /** Instructions, tools, knowledge and the paused reply of a continuation. */
+  /** Instructions, tools and knowledge. */
   otherTokens: number
+  /**
+   * What only some sends have: an artifact in the context, the paused reply
+   * of a continuation. The regular cut ignores it and only as many more turns
+   * go as it needs, so the cut does not jump and lose the prompt cache.
+   */
+  extraTokens?: number
   estimateTokens: (messages: UIMessage[]) => number
 }
 
@@ -29,6 +43,27 @@ export interface HistoryBudgetResult {
   messages: UIMessage[]
   omittedMessages: number
   omittedTokens: number
+}
+
+/**
+ * The window a send can plan with. The context length of some models counts
+ * the output too, and their input has a lower limit of its own (GPT-5.4 Mini:
+ * 400,000 and 272,000). The reply reserve is added back, because every budget
+ * takes it from the window again.
+ */
+export function resolvePlanningWindow(input: {
+  contextWindow: number | null | undefined
+  maxInputTokens: number | null | undefined
+  reservedOutputTokens: number
+}): number | null | undefined {
+  if (!input.contextWindow || !input.maxInputTokens) {
+    return input.contextWindow
+  }
+
+  return Math.min(
+    input.contextWindow,
+    input.maxInputTokens + input.reservedOutputTokens,
+  )
 }
 
 /** Groups messages into turns: a user message and the replies after it. */
@@ -76,22 +111,25 @@ export function fitHistoryToContextWindow(
   )
   const available = Math.max(
     0,
-    contextWindow - outputTokens - input.otherTokens,
+    (contextWindow - outputTokens) * (1 - ESTIMATE_MARGIN_SHARE)
+    - input.otherTokens,
   )
   const total = turnTokens.reduce((sum, tokens) => sum + tokens, 0)
-
-  if (total <= available || turns.length < 2) {
-    return everything
-  }
-
   const block = Math.max(1, available * HISTORY_CUT_SHARE)
-  const target = Math.ceil((total - available) / block) * block
+  const target = Math.max(
+    Math.ceil((total - available) / block) * block,
+    total + (input.extraTokens ?? 0) - available,
+  )
   let omittedTurns = 0
   let omittedTokens = 0
 
   while (omittedTurns < turns.length - 1 && omittedTokens < target) {
     omittedTokens += turnTokens[omittedTurns]!
     omittedTurns++
+  }
+
+  if (omittedTurns === 0) {
+    return everything
   }
 
   const [first, ...rest] = turns.slice(omittedTurns).flat()
@@ -107,4 +145,32 @@ export function fitHistoryToContextWindow(
     omittedMessages: messages.length - rest.length - 1,
     omittedTokens,
   }
+}
+
+/**
+ * The files that went away with the turns the cut left out, for the notice
+ * the user sees. `modelContextMessages` still has them as file parts, before
+ * their conversion for the model.
+ */
+export function listFilesOfOmittedHistory(input: {
+  modelContextMessages: UIMessage[]
+  messagesForAI: UIMessage[]
+  historyForModel: UIMessage[]
+}): ModelContextOmittedFile[] {
+  const keptIds = new Set(input.historyForModel.map(message => message.id))
+  const omittedIds = new Set(input.messagesForAI
+    .filter(message => !keptIds.has(message.id))
+    .map(message => message.id))
+
+  return input.modelContextMessages
+    .filter(message => omittedIds.has(message.id))
+    .flatMap(message => message.parts)
+    .filter(part => part.type === 'file')
+    .map((file) => {
+      return {
+        filename: file.filename?.trim() || undefined,
+        mediaType: file.mediaType,
+        reason: 'outside-window',
+      }
+    })
 }

@@ -124,6 +124,8 @@ export interface ModelSnapshotEntry {
   toolCall?: boolean
   limit: {
     context: number
+    /** The provider's own input limit, when it is lower than `context`. */
+    input?: number
     output: number
   }
   modalities: {
@@ -453,6 +455,7 @@ export function mergeModelMetadata(
     name: curated.name ?? snapshot.name,
     description: curated.description ?? snapshot.description,
     contextLength: snapshot.limit.context,
+    ...(snapshot.limit.input ? { maxInputTokens: snapshot.limit.input } : {}),
     maxOutputTokens: snapshot.limit.output,
     ...resolveReleaseDate(curated, snapshot),
     ...resolveMergedStatus(curated, snapshot),
