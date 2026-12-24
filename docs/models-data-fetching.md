@@ -753,7 +753,8 @@ knowingly incomplete or absent upstream — six distinct reasons, not one:
   bills separately but models.dev does not track (`o3-deep-research`,
   `o4-mini-deep-research`; both are now also `status: 'deprecated'`).
 - **Not on models.dev yet.** Image models released upstream before
-  models.dev picked them up: `gpt-image-2.5-sunburst` and
+  models.dev picked them up: `gpt-image-2.6-sunburst` and
+  `gpt-image-2.6-flare` (released 2026-11-04), `gpt-image-2.5-sunburst` and
   `gpt-image-2.5-flare` (released 2026-09-08). Fully hand-curated, with
   `contextLength: 0`, `maxOutputTokens: 0` and modalities text+image ->
   image, mirroring `gpt-image-2`'s snapshot shape.
@@ -1405,6 +1406,22 @@ $30 and render `$$$+`, so both models also carry
 `research.costEstimate`) and the detail panel shows as "Image cost". A unit
 test pins each `costEstimate` upper bound to `getImageGenerationCost(id,
 '1:1')` so the two cannot drift. Their `controllerModel` is `gpt-6-luna`.
+
+**GPT Image 2.6 and the end of GPT Image 2 (2026-12-24, BES-642).** OpenAI
+shuts `gpt-image-2` down on 2027-02-10 and names `gpt-image-2.6-sunburst` or
+`gpt-image-2.6-flare` as the replacement (deprecations page, notice of
+2026-11-10). Both are curated in the 2.5 shape. OpenAI's cost table lists a
+medium image at $0.04347 (1:1) and $0.03396 (2:3, 3:2), a little below GPT
+Image 2 ($0.05268 and $0.04116). GPT Image 2.5 stays: it has no shutdown date
+and its medium image costs $0.01317.
+
+- `gpt-image-2.6-flare` is the image model for a chat with an OpenAI text
+  model (`DEFAULT_IMAGE_MODEL_ID` in `server/utils/providers/openai.ts`).
+  That id never passes the retirement check of the picker, so a unit test
+  fails when it gets a `retiredAt` or a `status`.
+- `gpt-image-2` has `replacedBy: 'gpt-image-2.6-flare'` next to its
+  `retiredAt`. A saved selection moves to it on the shutdown day, and the
+  model detail names it before and after that day.
 
 xAI gained `grok-imagine-image` (1.0): active, flat $0.02 per image at 1K
 and 2K, same shape as `grok-imagine-image-2.0`, placed after it in the
