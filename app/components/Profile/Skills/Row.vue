@@ -214,6 +214,7 @@ const emit = defineEmits<{
 
 const dropdownRef = useTemplateRef<HTMLDetailsElement>('dropdownRef')
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdownRef)
+useDropdownKeyboard(dropdownRef)
 const { onDownloadClick } = useFileDownload()
 const commandsFeature = useFeature('skills.commands')
 const isMounted = shallowRef<boolean>(false)

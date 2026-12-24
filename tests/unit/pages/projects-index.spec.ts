@@ -1,61 +1,59 @@
 import { defineComponent, shallowRef } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Project } from '#shared/types/projects.d'
 import ProjectsPage from '../../../app/pages/chats/projects/index.vue'
 
-const { useProjectsMock } = vi.hoisted(() => ({ useProjectsMock: vi.fn() }))
+const state = {
+  showArchived: shallowRef<boolean>(false),
+  search: shallowRef<string>(''),
+  sortBy: shallowRef<'activity' | 'name'>('activity'),
+  projects: shallowRef<Record<string, unknown>[]>([]),
+  pinned: shallowRef<Record<string, unknown>[]>([]),
+  togglePin: vi.fn(),
+  toggleArchive: vi.fn(),
+}
 
-// The page reads the composable as an auto-import, so a global stub misses it.
-mockNuxtImport('useProjects', () => useProjectsMock)
+mockNuxtImport('useProjects', () => {
+  return () => ({
+    projects: state.projects,
+    pinned: state.pinned,
+    search: state.search,
+    sortBy: state.sortBy,
+    showArchived: state.showArchived,
+    isLoadingInitial: shallowRef(false),
+    isSearching: shallowRef(false),
+    isCreating: shallowRef(false),
+    hasCachedData: shallowRef(true),
+    prime: vi.fn(),
+    hydrateAndRefresh: vi.fn(async () => undefined),
+    createProject: vi.fn(),
+    renameProject: vi.fn(),
+    togglePin: state.togglePin,
+    toggleArchive: state.toggleArchive,
+    deleteProject: vi.fn(),
+  })
+})
 
 describe('projects index page', () => {
-  const showArchived = shallowRef<boolean>(false)
-  const search = shallowRef<string>('')
-  const sortBy = shallowRef<'activity' | 'name'>('activity')
-  const hydrateAndRefresh = vi.fn(async () => undefined)
-  const projects = shallowRef<Project[]>([])
-  const pinned = shallowRef<Project[]>([])
-  const togglePin = vi.fn()
-  const toggleArchive = vi.fn()
-
   beforeEach(() => {
     vi.stubGlobal('definePageMeta', vi.fn())
     vi.stubGlobal('useSeoMeta', vi.fn())
     vi.stubGlobal('navigateTo', vi.fn())
     vi.stubGlobal('useConfirm', vi.fn(async () => false))
-    useProjectsMock.mockImplementation(() => ({
-      projects,
-      pinned,
-      search,
-      sortBy,
-      showArchived,
-      isLoadingInitial: shallowRef(false),
-      isSearching: shallowRef(false),
-      isCreating: shallowRef(false),
-      hasCachedData: shallowRef(true),
-      prime: vi.fn(),
-      hydrateAndRefresh,
-      createProject: vi.fn(),
-      renameProject: vi.fn(),
-      togglePin,
-      toggleArchive,
-      deleteProject: vi.fn(),
-    }))
   })
 
   afterEach(() => {
-    showArchived.value = false
-    search.value = ''
-    sortBy.value = 'activity'
-    projects.value = []
-    pinned.value = []
-    togglePin.mockReset()
-    toggleArchive.mockReset()
+    state.showArchived.value = false
+    state.search.value = ''
+    state.sortBy.value = 'activity'
+    state.projects.value = []
+    state.pinned.value = []
+    state.togglePin.mockReset()
+    state.toggleArchive.mockReset()
     vi.unstubAllGlobals()
   })
 
-  it('uses radio tabs for active and archived project views', async () => {
+  async function mountPage() {
     const projectNameModalStub = defineComponent({
       name: 'ProjectsNameModal',
       methods: {
@@ -65,7 +63,8 @@ describe('projects index page', () => {
       },
       template: '<div />',
     })
-    const wrapper = await mountSuspended(ProjectsPage, {
+
+    return await mountSuspended(ProjectsPage, {
       global: {
         stubs: {
           HistoryPageShell: {
@@ -86,7 +85,10 @@ describe('projects index page', () => {
         },
       },
     })
+  }
 
+  it('uses radio tabs for active and archived project views', async () => {
+    const wrapper = await mountPage()
     const radios = wrapper.findAll('input[type="radio"][name="project_visibility"]')
 
     expect(radios).toHaveLength(2)
@@ -99,6 +101,36 @@ describe('projects index page', () => {
       .attributes('aria-label')).toBe('Project visibility')
   })
 
+  it('opens a project with Enter on its card, not on its menu', async () => {
+    state.projects.value = [{
+      id: 'project-1',
+      name: 'Project 1',
+      pinnedAt: null,
+      archivedAt: null,
+      activityAt: '2026-12-01T08:00:00.000Z',
+      createdAt: '2026-12-01T08:00:00.000Z',
+    }]
+
+    const wrapper = await mountPage()
+    const card = wrapper.get('[aria-label="Open project Project 1"]')
+    const menu = wrapper.get('projects-actions-dropdown-stub')
+
+    function pressEnter(element: Element): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      })
+
+      element.dispatchEvent(event)
+
+      return event
+    }
+
+    expect(pressEnter(menu.element).defaultPrevented).toBe(false)
+    expect(pressEnter(card.element).defaultPrevented).toBe(true)
+  })
+
   it('asks for the state of the pressed row when a project is listed twice',
     async () => {
       const project = {
@@ -106,22 +138,16 @@ describe('projects index page', () => {
         name: 'Inbox',
         pinnedAt: null,
         archivedAt: null,
-      } as Project
+        activityAt: '2026-12-01T08:00:00.000Z',
+        createdAt: '2026-12-01T08:00:00.000Z',
+      }
 
-      pinned.value = [{ ...project, pinnedAt: '2026-03-10T10:00:00.000Z' }]
-      projects.value = [project]
+      state.pinned.value = [
+        { ...project, pinnedAt: '2026-12-02T08:00:00.000Z' },
+      ]
+      state.projects.value = [project]
 
-      const wrapper = await mountSuspended(ProjectsPage, {
-        global: {
-          stubs: {
-            HistoryPageShell: { template: '<div><slot /></div>' },
-            ProjectsNameModal: true,
-            UiSearchInput: true,
-            ProjectsActionsDropdown: true,
-            Icon: true,
-          },
-        },
-      })
+      const wrapper = await mountPage()
       const menus = wrapper.findAllComponents({
         name: 'ProjectsActionsDropdown',
       })
@@ -132,10 +158,10 @@ describe('projects index page', () => {
       menus[1]!.vm.$emit('pin')
       menus[1]!.vm.$emit('archive')
 
-      expect(togglePin.mock.calls).toEqual([
+      expect(state.togglePin.mock.calls).toEqual([
         ['project-1', false],
         ['project-1', true],
       ])
-      expect(toggleArchive.mock.calls).toEqual([['project-1', true]])
+      expect(state.toggleArchive.mock.calls).toEqual([['project-1', true]])
     })
 })

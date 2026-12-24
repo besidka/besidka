@@ -26,6 +26,8 @@ const { isDesktop } = useDevice()
 const modelDropdown = useTemplateRef<HTMLDetailsElement>('modelDropdown')
 const isDropdownHovered = useElementHover(modelDropdown)
 
+useDropdownKeyboard(modelDropdown)
+
 onClickOutside(modelDropdown, () => {
   if (modelDropdown.value?.open) {
     modelDropdown.value.open = false

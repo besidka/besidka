@@ -871,6 +871,8 @@ export default {
       id: 'qwen3-asr-flash',
       name: 'Qwen3 ASR Flash',
       retiredAt: '2027-03-01',
+      replacedBy: 'qwen-audio-3.1-asr-flash',
+      replacementUnlisted: ['uk', 'is'],
       default: true,
       description: 'Qwen speech-to-text for dictation, run in Singapore. '
         + 'Detects the language by itself, or follows the language you set.',
@@ -887,6 +889,37 @@ export default {
       returnsLanguage: true,
       priceSource: 'https://www.alibabacloud.com/help/en/model-studio/model-pricing',
       priceCheckedAt: '2026-12-14',
+    },
+    {
+      id: 'qwen-audio-3.1-asr-flash',
+      name: 'Qwen-Audio 3.1 ASR Flash',
+      description: 'The newer Qwen speech-to-text for dictation, run in '
+        + 'Singapore. Costs less than Qwen3 ASR Flash and knows more '
+        + 'languages, but Ukrainian and Icelandic are not on its list.',
+      price: {
+        unit: 'tokens',
+        audioInputPerMillion: 0.15,
+        textOutputPerMillion: 0.47,
+        audioTokensPerSecond: 12.5,
+        estimatedPerMinute: 0.0002,
+        display: '~$0.0002 / minute',
+      },
+      languages: {
+        coverage: 'listed',
+        codes: [
+          'zh', 'en', 'ja', 'ko', 'vi', 'th', 'id', 'ms', 'tl', 'hi', 'ar',
+          'fr', 'de', 'es', 'pt', 'ru', 'it', 'nl', 'sv', 'da', 'fi', 'no',
+          'el', 'pl', 'cs', 'hu', 'ro', 'bg', 'hr', 'sk', 'tr', 'fa', 'mr',
+          'ml', 'ne', 'ky', 'az', 'ka', 'hy', 'sl', 'sq', 'et', 'lv', 'lt',
+          'ca', 'eu', 'gl', 'or', 'dv', 'as', 'kmr', 'tig', 'fy', 'ba', 'be',
+          'tt', 'ia', 'mhr', 'tok',
+        ],
+        autoDetect: true,
+        hint: 'multiple',
+      },
+      returnsLanguage: false,
+      priceSource: 'https://www.alibabacloud.com/help/en/model-studio/model-pricing',
+      priceCheckedAt: '2026-12-24',
     },
   ],
 } satisfies CuratedProvider

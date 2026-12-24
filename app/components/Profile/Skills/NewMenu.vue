@@ -115,6 +115,7 @@ const emit = defineEmits<{
 const dropdownRef = useTemplateRef<HTMLDetailsElement>('dropdownRef')
 const sheetRef = useTemplateRef<HTMLDialogElement>('sheetRef')
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdownRef)
+useDropdownKeyboard(dropdownRef)
 const sheetTitleId = useId()
 
 const items = computed<NewMenuItem[]>(() => {

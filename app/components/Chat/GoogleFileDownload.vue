@@ -4,8 +4,6 @@
     ref="menu"
     class="dropdown dropdown-end"
     data-testid="google-file-download"
-    @keydown.esc="onEscape"
-    @focusout="onFocusOut"
   >
     <summary
       v-tooltip="'Download'"
@@ -22,7 +20,6 @@
     <div
       class="dropdown-content z-50 w-64 pt-2 max-md:fixed max-md:inset-x-3 max-md:w-auto"
       data-testid="google-file-download-menu"
-      @mousedown.prevent
     >
       <ul class="menu menu-sm w-full rounded-box bg-base-100 p-1 shadow-lg">
         <li
@@ -94,27 +91,8 @@ function closeMenu() {
   }
 }
 
-function onEscape(event: KeyboardEvent) {
-  if (!menu.value?.open) {
-    return
-  }
-
-  event.preventDefault()
-  closeMenu()
-  menu.value.querySelector<HTMLElement>('summary')?.focus()
-}
-
-function onFocusOut(event: FocusEvent) {
-  const nextTarget = event.relatedTarget
-
-  if (nextTarget instanceof Node && menu.value?.contains(nextTarget)) {
-    return
-  }
-
-  closeMenu()
-}
-
 onClickOutside(menu, closeMenu)
+useDropdownKeyboard(menu)
 
 function startCooldown() {
   isCoolingDown.value = true

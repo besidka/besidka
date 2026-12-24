@@ -192,6 +192,23 @@ describe('useUserModel', () => {
     }
   })
 
+  it('moves a stored GPT Image 2 to its successor on its shutdown day', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+
+    try {
+      localStorage.setItem('model', 'gpt-image-2')
+      vi.setSystemTime(new Date('2027-02-09T23:59:00Z'))
+
+      expect(useUserModel().userModel.value).toBe('gpt-image-2')
+
+      vi.setSystemTime(new Date('2027-02-10T00:01:00Z'))
+
+      expect(useUserModel().userModel.value).toBe('gpt-image-2.6-flare')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('round-trips a stored gateway selection through `selection` instead '
     + 'of degrading to the fallback model id', () => {
     localStorage.setItem('model', JSON.stringify({

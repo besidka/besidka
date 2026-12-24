@@ -5,6 +5,7 @@ import type {
   TranscriptionModel,
 } from '#shared/types/voice-input.d'
 import {
+  coversVoiceInputLanguage,
   DEFAULT_VOICE_INPUT_SETTINGS,
   VOICE_INPUT_MAX_MODELS_PER_MESSAGE,
   VOICE_INPUT_MAX_REQUESTS_PER_MESSAGE,
@@ -335,6 +336,23 @@ describe('resolveVoiceInputModel', () => {
     )
 
     expect(resolveVoiceInputModel(deprecated, 'old', hasAll)).toBeNull()
+  })
+
+  it('finds a language outside a published list', () => {
+    const listed = {
+      coverage: 'listed' as const,
+      codes: ['en', 'pt-br'],
+      autoDetect: true,
+      hint: 'single' as const,
+    }
+
+    expect(coversVoiceInputLanguage(listed, 'uk')).toBe(false)
+    expect(coversVoiceInputLanguage(listed, 'en-US')).toBe(true)
+    expect(coversVoiceInputLanguage(listed, 'pt')).toBe(true)
+    expect(coversVoiceInputLanguage(
+      { coverage: 'broad', autoDetect: true, hint: 'single' },
+      'uk',
+    )).toBe(true)
   })
 
   it('moves a retired saved model to its replacement on the same route', () => {

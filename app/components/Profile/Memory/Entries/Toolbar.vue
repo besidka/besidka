@@ -156,7 +156,6 @@
           class="dropdown dropdown-start w-full sm:hidden"
           data-testid="memory-more"
           @toggle="onMoreToggle"
-          @keydown.esc="closeMoreMenu(true)"
         >
           <summary
             class="btn btn-ghost btn-ghost-legacy btn-sm normal-case"
@@ -385,6 +384,8 @@ function chooseMenuAction(action: () => void | Promise<void>) {
   closeMoreMenu(true)
   action()
 }
+
+useDropdownKeyboard(moreMenu)
 
 onClickOutside(moreMenu, () => {
   closeMoreMenu()

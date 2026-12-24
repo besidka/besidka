@@ -794,6 +794,36 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       wrapper.unmount()
     })
 
+    it('shortens the gateway name in the voice banner on a phone only',
+      async () => {
+        const settings = mocks.useUserSetting()
+
+        keyedProviderIds.value = ['vercel', 'vercel-gateway']
+        mocks.useUserSetting.mockReturnValue({
+          ...settings,
+          voiceInput: shallowRef({
+            ...settings.voiceInput.value,
+            model: 'vercel:openai/gpt-transcribe',
+          }),
+        })
+
+        const wrapper = await mountVoice()
+
+        await wrapper.get('[data-testid="models-picker-gateway-vercel"]')
+          .trigger('click')
+
+        const name = wrapper.get(
+          '[data-testid="models-picker-voice-banner"] span.truncate',
+        )
+
+        expect(name.text()).toBe('Vercel AI Gateway · voice input')
+        expect(name.get('span').classes()).toContain('max-sm:sr-only')
+        expect(name.get('span').text())
+          .toBe('AI Gateway · voice input')
+
+        wrapper.unmount()
+      })
+
     it('names the gateways that match an empty direct search', async () => {
       const wrapper = await mountVoice()
 
@@ -887,6 +917,36 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
 
     wrapper.unmount()
   })
+
+  it('closes the open filter menu on the first Escape, itself on the next',
+    async () => {
+      const wrapper = await mountPanel()
+      const trigger = wrapper.get(
+        '[data-testid="models-picker-filter-trigger"]',
+      )
+      const menu = trigger.element.closest('details')!
+
+      function pressEscape() {
+        trigger.element.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }))
+      }
+
+      document.body.appendChild(wrapper.element)
+      menu.open = true
+      pressEscape()
+
+      expect(menu.open).toBe(false)
+      expect(wrapper.emitted('close')).toBeUndefined()
+
+      pressEscape()
+
+      expect(wrapper.emitted('close')).toEqual([[{ restoreFocus: true }]])
+
+      wrapper.unmount()
+    })
 
   it('ignores Escape while closed', async () => {
     const wrapper = await mountPanel({ isOpen: false })

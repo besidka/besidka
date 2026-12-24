@@ -318,4 +318,24 @@ describe('createAuthRateLimitStorage', () => {
 
     expect(kv.putCalls[0]?.key).toBe('auth:rate-limit:ip:/sign-in/email')
   })
+
+  it('hides the client and the path from the KV key with hashKeys', async () => {
+    const kv = createFakeKV()
+    const storage = createAuthRateLimitStorage(
+      kv as any,
+      'auth:rate-limit',
+      { hashKeys: true },
+    )
+    const rule = { window: 60, max: 1 }
+    const first = await storage.consume('ip|/reset-password/one', rule)
+    const repeated = await storage.consume('ip|/reset-password/one', rule)
+    const other = await storage.consume('ip|/reset-password/two', rule)
+
+    expect([first.allowed, repeated.allowed, other.allowed])
+      .toEqual([true, false, true])
+    expect([...kv.store.keys()]).toEqual([
+      expect.stringMatching(/^auth:rate-limit:sha256:[\w-]{43}$/),
+      expect.stringMatching(/^auth:rate-limit:sha256:[\w-]{43}$/),
+    ])
+  })
 })

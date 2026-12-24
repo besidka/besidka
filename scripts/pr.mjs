@@ -85,7 +85,7 @@ export function buildInputs(operation, values, positionals, currentBranch) {
   )
 }
 
-function ghApi(args, input) {
+export function ghApi(args, input) {
   const output = execFileSync('gh', ['api', ...args], {
     encoding: 'utf8',
     input,
@@ -137,7 +137,29 @@ export function dispatchRequest(inputs, workflow = WORKFLOW) {
   }
 }
 
-export async function runWorkflow(inputs, workflow = WORKFLOW) {
+export async function waitForRun(
+  runId,
+  { timeout = TIMEOUT_MS, interval = POLL_INTERVAL_MS } = {},
+) {
+  const deadline = Date.now() + timeout
+
+  while (Date.now() < deadline) {
+    await sleep(interval)
+
+    const run = ghApi([`repos/${REPOSITORY}/actions/runs/${runId}`])
+
+    if (run.status === 'completed') {
+      return { runId, conclusion: run.conclusion }
+    }
+  }
+
+  throw new Error(
+    'The run did not finish in time: '
+    + `https://github.com/${REPOSITORY}/actions/runs/${runId}`,
+  )
+}
+
+export async function runWorkflow(inputs, workflow = WORKFLOW, wait = {}) {
   const { args, body } = dispatchRequest(inputs, workflow)
   const dispatch = ghApi(args, JSON.stringify(body))
 
@@ -149,22 +171,9 @@ export async function runWorkflow(inputs, workflow = WORKFLOW) {
     )
   }
 
-  const runId = dispatch.workflow_run_id
-  const deadline = Date.now() + TIMEOUT_MS
-
   console.log(dispatch.html_url)
 
-  while (Date.now() < deadline) {
-    await sleep(POLL_INTERVAL_MS)
-
-    const run = ghApi([`repos/${REPOSITORY}/actions/runs/${runId}`])
-
-    if (run.status === 'completed') {
-      return { runId, conclusion: run.conclusion }
-    }
-  }
-
-  throw new Error(`The run did not finish in time: ${dispatch.html_url}`)
+  return waitForRun(dispatch.workflow_run_id, wait)
 }
 
 export function readMessages(runId, title = 'PR Ops') {

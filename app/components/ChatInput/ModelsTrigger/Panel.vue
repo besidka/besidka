@@ -39,8 +39,8 @@
             {{ activeGateway.label }}</span>
         </template>
         <template v-else-if="activeGateway">
-          {{ activeGateway.label }}<span class="max-sm:sr-only"> · voice
-            input</span>
+          {{ activeGatewayName.short }}<span class="max-sm:sr-only">{{
+            activeGatewayName.suffix }} · voice input</span>
         </template>
         <template v-else-if="!selectedVoiceModelId">
           <span class="sm:hidden">Choose a model</span>
@@ -99,7 +99,10 @@
       v-else-if="activeGateway"
       data-testid="models-picker-gateway-banner"
       class="shrink-0 flex items-center gap-2 px-2.5 py-2 border-b border-accent/30 bg-accent/10"
-      :class="{ 'rounded-t-2xl': !keyBanner && !isSheet }"
+      :class="{
+        'rounded-t-2xl': !keyBanner && !isSheet,
+        'min-h-15': isSheet
+      }"
     >
       <ProviderIcon
         :provider-id="activeGateway.id"
@@ -657,6 +660,17 @@ const activeGateway = computed(() => {
   return gatewayRailItems.value.find((item) => {
     return item.id === mode.gatewayId
   }) ?? null
+})
+
+/**
+ * The voice banner on a phone has room only for the short name, so "AI
+ * Gateway" is kept for screen readers and wider screens.
+ */
+const activeGatewayName = computed<{ short: string, suffix: string }>(() => {
+  const label = activeGateway.value?.label ?? ''
+  const short = label.replace(/ AI Gateway$/, '')
+
+  return { short, suffix: label.slice(short.length) }
 })
 
 const isVoiceChipVisible = computed<boolean>(() => {
@@ -1780,8 +1794,8 @@ function handleEscape(): boolean {
   return false
 }
 
-onKeyStroke('Escape', () => {
-  if (!props.isOpen || isSheet.value) {
+onKeyStroke('Escape', (event) => {
+  if (!props.isOpen || isSheet.value || event.defaultPrevented) {
     return
   }
 

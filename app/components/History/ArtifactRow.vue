@@ -276,6 +276,7 @@ const emit = defineEmits<{
 
 const dropdownRef = useTemplateRef<HTMLDetailsElement>('dropdownRef')
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdownRef)
+useDropdownKeyboard(dropdownRef)
 
 const isPicker = computed<boolean>(() => {
   return props.mode === 'picker'

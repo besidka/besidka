@@ -677,6 +677,7 @@ describe('skills create, save, restore and read routes', () => {
         id: skillId,
         deleted: true,
         providerCopy: 'none',
+        providerCopyNames: [],
       })
       expect(await testDb.db.select().from(schema.skills)).toEqual([])
       expect(await testDb.db.select().from(schema.skillFiles)).toEqual([])

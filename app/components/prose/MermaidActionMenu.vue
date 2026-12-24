@@ -4,7 +4,6 @@
       ref="dropdownRef"
       class="js-mermaid-action-menu dropdown dropdown-bottom dropdown-end group relative z-20 open:z-40"
       @toggle="onToggle"
-      @keydown.esc="onEscape"
       @click="onDetailsClick"
     >
       <UiButton
@@ -104,6 +103,8 @@ onMounted(() => {
   canCopyImage.value = isImageClipboardSupported()
 })
 
+useDropdownKeyboard(dropdownRef)
+
 onClickOutside(dropdownRef, () => {
   if (dropdownRef.value?.open) {
     closeDropdown()
@@ -152,16 +153,6 @@ function onToggle() {
       menu.open = false
     }
   })
-}
-
-function onEscape(event: KeyboardEvent) {
-  if (!dropdownRef.value?.open) {
-    return
-  }
-
-  event.preventDefault()
-  closeDropdown()
-  focusTrigger()
 }
 
 function onDetailsClick(event: MouseEvent) {

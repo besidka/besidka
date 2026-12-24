@@ -24,6 +24,7 @@ export interface ChatInstructionsInput {
   hasKnowledgeTools?: boolean
   artifactInstructions?: string | null
   documentsContextLine?: string | null
+  canCreateDocuments?: boolean
   skillsInstructionBlock?: string | null
   connectorsInstructionBlock?: string | null
   googleToolsWithheldReason?: GoogleToolsWithheldReason | null
@@ -42,6 +43,30 @@ export const AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION = [
 ].join(' ')
 
 /**
+ * GPT-5.4 mini answered "Done, I made the file" to about half of the plain
+ * file requests without calling `create_document` (BES-655). The tool
+ * description alone did not stop it, a line in the instructions does. It has
+ * to stand near the start: after the artifact block about a quarter of the
+ * replies came back empty. It names other languages because a request in
+ * Ukrainian still got a false "I made it". The exception keeps the question
+ * about personal facts: without it the model made a CV with invented jobs and
+ * dates.
+ */
+export const CREATE_DOCUMENT_INSTRUCTION = [
+  'When the user asks for a file (PDF, Word, PowerPoint or Excel), in any',
+  'language, make it in this reply: call create_document, or the tool that',
+  'fits better, before you write any text to the user. Do not announce the',
+  'file and do not stop after a promise to make it. A file exists only after',
+  'a tool made it in this reply: until then never say that you made, are',
+  'making or attached a file, and never mention a file card, in any language',
+  '("Done, I made the file", "Готово, файл створено"). If no file was made,',
+  'say so. Exception: a CV, a cover letter or an invoice needs facts that',
+  'only the user knows (their name, jobs, dates, amounts). If they did not',
+  'give these facts, do not call a tool: ask for them in this reply. Never',
+  'invent them and never fill in examples or placeholders.',
+].join(' ')
+
+/**
  * Gateway image generation has no tool to call at all — OpenRouter's
  * `modalities` request param and Vercel's Gemini `*-image` models both
  * return image content parts directly from an ordinary completion, the same
@@ -52,7 +77,8 @@ export const AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION = [
  * below is gateway-agnostic: those tools are registered by this route after
  * the provider/gateway fork, so a gateway-routed model really does have them.
  *
- * The memory block comes first, then the project system prompt, the project
+ * The memory block comes first, then the line about files
+ * (`CREATE_DOCUMENT_INSTRUCTION`), the project system prompt, the project
  * knowledge block (the full documents or the search file index), the
  * knowledge tool line and the chat-search line, all constant per project and
  * ahead of the current-date line, so they stay inside the stable prefix the
@@ -74,6 +100,7 @@ export function buildChatInstructions(
     hasKnowledgeTools,
     artifactInstructions,
     documentsContextLine,
+    canCreateDocuments,
     skillsInstructionBlock,
     connectorsInstructionBlock,
     googleToolsWithheldReason,
@@ -87,6 +114,7 @@ export function buildChatInstructions(
   } = input
   const instructions = [
     memoryInstructions,
+    canCreateDocuments ? CREATE_DOCUMENT_INSTRUCTION : null,
     projectSystemPrompt,
     toolIndexBlock,
     knowledgeSystemBlock,

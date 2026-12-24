@@ -128,12 +128,18 @@ The detail view:
   `resolveArtifactVersionRefresh()`.
 - Actions menu: Copy code, Download source, Download as HTML (Markdown only),
   Share link, Reset saved progress, Full width and, last under a divider,
-  **Delete artifact** (owner only, `text-error`). It closes on a press outside, on `window` blur when focus moves
-  into the artifact iframe (VueUse `onClickOutside` with `detectIframe`; a
-  click inside the sandboxed frame never reaches the host document), on Esc
-  (focus returns to the trigger), on choosing an item and on switching tab or
-  version. The version select is a native `<select>`, which the browser
-  closes itself.
+  **Delete artifact** (owner only, `text-error`). It closes on a press outside,
+  on `window` blur when focus moves into the artifact iframe (VueUse
+  `onClickOutside` with `detectIframe`; a click inside the sandboxed frame never reaches the host document), on Esc
+  (focus returns to the trigger), when Tab moves focus out of it, on choosing
+  an item and on switching tab or version. Tab from the last item goes to the
+  sandboxed preview, and full Chrome then sends `focusout` without a
+  `relatedTarget`; the headless shell in CI does not, so check this in full
+  Chrome (BES-356). The version select is a native `<select>`, which the
+  browser closes itself. Esc and focus come from `useDropdownKeyboard()`, shared
+  by all small menus (`docs/ui/dropdown-menus.md`). When the toolbar wraps, the
+  version select and this menu stay at the right end of their row, because the
+  panel would cut off a menu that opens past its left edge (BES-678).
 - Runtime errors: the last of up to 5 `notifications/message` errors from the
   runtime, with the stack under Details. The owner gets **Ask to fix**, which
   works wherever the panel opens (`useArtifactFix()`). It builds

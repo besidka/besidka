@@ -247,6 +247,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/workers/artifacts-runtime/render.spec.ts',
     'tests/unit/workers/artifacts-runtime/bridge.spec.ts',
     'tests/unit/workers/artifacts-runtime/build.spec.ts',
+    'tests/unit/workers/artifacts-runtime/highlighter.spec.ts',
     'tests/unit/workers/artifacts-runtime/kit.spec.ts',
     'tests/unit/workers/artifacts-runtime/design.spec.ts',
     'tests/e2e-artifacts/code-blocks.spec.ts',
@@ -1153,11 +1154,31 @@ export function getAffectedTests(changedFiles) {
     'tests/e2e/chat/mermaid-diagram.spec.ts',
   ]
   const codeHighlightingTests = [
+    'tests/unit/composables/md-syntax-highlighter.spec.ts',
+    'tests/unit/workers/artifacts-runtime/highlighter.spec.ts',
     'tests/unit/scripts/shiki-token-parity.spec.ts',
     'tests/unit/components/prose/CodeStream.spec.ts',
     'tests/unit/components/prose/PreStream.spec.ts',
     'tests/unit/utils/clipboard-html.spec.ts',
     'tests/e2e/chat/code-highlighting.spec.ts',
+  ]
+  const dropdownKeyboardTests = [
+    'tests/unit/composables/dropdown-keyboard.spec.ts',
+    'tests/unit/components/Chat/Artifact/Detail.client.spec.ts',
+    'tests/unit/components/Chat/GoogleFileDownload.spec.ts',
+    'tests/unit/components/Chat/SaveToGoogleDrive.spec.ts',
+    'tests/unit/components/ChatInput/ModelsTrigger/FilterDropdown.spec.ts',
+    'tests/unit/components/Confirmation.spec.ts',
+    'tests/unit/components/History/ActionsDropdown.spec.ts',
+    'tests/unit/components/History/ArtifactRow.spec.ts',
+    'tests/unit/components/History/DocumentRow.spec.ts',
+    'tests/unit/components/Profile/Memory/Entries/Toolbar.spec.ts',
+    'tests/unit/components/Profile/Photo/EditButton.spec.ts',
+    'tests/unit/components/Profile/Skills/NewMenu.spec.ts',
+    'tests/unit/components/Profile/Skills/Row.spec.ts',
+    'tests/unit/components/Projects/ActionsDropdown.spec.ts',
+    'tests/unit/components/Projects/Knowledge/Menu.spec.ts',
+    'tests/unit/components/prose/MermaidActionMenu.spec.ts',
   ]
   const historyProjectsTests = [
     'tests/unit/components/History/PageShell.spec.ts',
@@ -1235,6 +1256,7 @@ export function getAffectedTests(changedFiles) {
   ]
 
   const modelTurnsTests = [
+    'tests/unit/server/utils/chats/history-budget.spec.ts',
     'tests/integration/server/model-turns.spec.ts',
     'tests/integration/api/chats-google-leading-assistant-placeholder.spec.ts',
     'tests/integration/api/chats-model-context-real-sanitizer.spec.ts',
@@ -3996,6 +4018,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/studio-publish.spec.ts'],
     },
     {
+      pattern: /^(scripts\/(pr|ios-check|ci\/ios-check)\.mjs|\.github\/workflows\/ios-check\.yml|tests\/unit\/scripts\/ios-check\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/ios-check.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/(pr|preview-sign-in|ci\/preview-sign-in)\.mjs|\.github\/workflows\/preview-sign-in\.yml|tests\/unit\/scripts\/preview-sign-in\.spec\.ts)$/,
       tests: ['tests/unit/scripts/preview-sign-in.spec.ts'],
     },
@@ -4981,6 +5007,10 @@ export function getAffectedTests(changedFiles) {
       tests: historyProjectsTests,
     },
     {
+      pattern: /^app\/composables\/dropdown-keyboard\.ts$/,
+      tests: dropdownKeyboardTests,
+    },
+    {
       pattern: /^app\/components\/Projects\/ActionsDropdown\.vue$/,
       tests: historyProjectsTests,
     },
@@ -5554,7 +5584,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/utils\/chats\/model-turns\.ts$/,
+      pattern: /^server\/utils\/chats\/(model-turns|history-budget)\.ts$/,
       tests: [
         ...modelTurnsTests,
         'tests/integration/api/chats-project-knowledge.spec.ts',
@@ -6127,6 +6157,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^app\.config\.ts$/,
       tests: ['tests/e2e/settings/theme.spec.ts'],
+    },
+    {
+      pattern:
+        /^(patches\/vue-router@.+\.patch|app\/router\.options\.ts|app\/composables\/hash-anchor-scroll\.ts)$/,
+      tests: [
+        'tests/e2e/navigation/scroll-restoration.spec.ts',
+        'tests/e2e/attribution/utm-signup.spec.ts',
+      ],
     },
     {
       pattern: /^tests\/e2e\/(auth\.setup|helpers\/[^/]+)\.ts$/,

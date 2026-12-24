@@ -35,6 +35,43 @@ describe('ChatInput VoiceInput Notice', () => {
     expect(wrapper.emitted('dismiss')).toHaveLength(1)
   })
 
+  it('tells which model replaced a retired one', async () => {
+    const wrapper = await mountNotice({
+      kind: 'model-replaced',
+      modelId: 'qwen-audio-3.1-asr-flash',
+      modelName: 'Qwen-Audio 3.1 ASR Flash',
+      replacedName: 'Qwen3 ASR Flash',
+      unlistedLanguages: ['uk', 'is'],
+    })
+
+    expect(wrapper.get('[data-testid="voice-input-notice-text"]').text())
+      .toBe('Qwen3 ASR Flash was retired. Dictation now uses Qwen-Audio 3.1'
+        + ' ASR Flash. It does not list Ukrainian or Icelandic, so it can'
+        + ' write them wrong.')
+
+    await wrapper.get('[data-testid="voice-input-notice-continue"]')
+      .trigger('click')
+    await wrapper.get('[data-testid="voice-input-notice-choose-model"]')
+      .trigger('click')
+
+    expect(wrapper.emitted('start')).toHaveLength(1)
+    expect(wrapper.emitted('chooseModel')).toHaveLength(1)
+
+    await wrapper.setProps({
+      notice: {
+        kind: 'model-replaced',
+        modelId: 'qwen-audio-3.1-asr-flash',
+        modelName: 'Qwen-Audio 3.1 ASR Flash',
+        replacedName: 'Qwen3 ASR Flash',
+        unlistedLanguages: [],
+      },
+    })
+
+    expect(wrapper.get('[data-testid="voice-input-notice-text"]').text())
+      .toBe('Qwen3 ASR Flash was retired. Dictation now uses Qwen-Audio 3.1'
+        + ' ASR Flash.')
+  })
+
   it('offers Retry for failed phrases', async () => {
     const wrapper = await mountNotice({
       kind: 'failed',

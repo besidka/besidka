@@ -423,8 +423,16 @@ function setRootInset(value: number) {
   )
 }
 
-watch(dockedInset, (inset) => {
+watch(dockedInset, (inset, previousInset = 0) => {
   releaseScrollHold()
+
+  // The first run is on page load, usually with no panel. A hold there would
+  // fight any scroll of the first moments, such as Back right after a reload.
+  if (inset === previousInset) {
+    setRootInset(inset)
+
+    return
+  }
 
   const anchor = captureScrollAnchor()
 
@@ -461,17 +469,21 @@ function isFocusInsidePanelOrLost(): boolean {
   return !!active.closest('.js-side-panel, .js-side-panel-sheet')
 }
 
-watch(isOpen, async (open) => {
+async function moveFocusIntoPanel() {
+  const active = document.activeElement
+
+  opener.value = active instanceof HTMLElement ? active : null
+
+  await nextTick()
+
+  if (!activeView.value?.preserveFocus) {
+    focusPanel()
+  }
+}
+
+watch(isOpen, (open) => {
   if (open) {
-    const active = document.activeElement
-
-    opener.value = active instanceof HTMLElement ? active : null
-
-    await nextTick()
-
-    if (!activeView.value?.preserveFocus) {
-      focusPanel()
-    }
+    moveFocusIntoPanel()
 
     return
   }
@@ -495,14 +507,29 @@ watch(layout, (current, previous) => {
   }
 })
 
-watch(isFocusTrapped, (trapped) => {
+function setContentInert(inert: boolean) {
   const content = document.querySelector<HTMLElement>('.side-panel-inset')
 
   if (!content) {
     return
   }
 
-  content.inert = trapped
+  content.inert = inert
+}
+
+watch(isFocusTrapped, setContentInert)
+
+/**
+ * A page can open the panel from its URL before this component mounts, so
+ * the watchers above never see the panel go from closed to open.
+ */
+onMounted(() => {
+  if (!isOpen.value) {
+    return
+  }
+
+  moveFocusIntoPanel()
+  setContentInert(isFocusTrapped.value)
 })
 
 watch([isVisible, layout], async () => {
@@ -837,10 +864,6 @@ onBeforeUnmount(() => {
   stopResizing()
   document.documentElement.style.removeProperty('--side-panel-width')
 
-  const content = document.querySelector<HTMLElement>('.side-panel-inset')
-
-  if (content) {
-    content.inert = false
-  }
+  setContentInert(false)
 })
 </script>
