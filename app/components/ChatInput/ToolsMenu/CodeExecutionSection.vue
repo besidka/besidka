@@ -8,13 +8,11 @@
       v-tooltip="isBlocked ? RUN_CODE_BLOCKED_HINT : undefined"
       :label="CODE_EXECUTION_TOOL_LABEL"
       :icon="CODE_EXECUTION_TOOL_ICON"
-      :hint="isBlocked
-        ? 'Blocked in Chat tool permissions'
-        : 'For the next message only'"
+      :hint="hint"
       hint-test-id="tools-code-execution-hint"
       :aria-label="CODE_EXECUTION_TOOL_LABEL"
       test-id="tools-code-execution-toggle"
-      :model-value="!isBlocked && (isEnabled || isConfirming)"
+      :model-value="!isBlocked && isEnabled"
       :disabled="isBlocked"
       :extra-described-by="isNoteVisible ? noteId : undefined"
       @update:model-value="onToggle"
@@ -117,6 +115,21 @@ const isConfirming = shallowRef<boolean>(false)
 
 const isNoteVisible = computed<boolean>(() => {
   return isNoteOpen.value || isConfirming.value
+})
+
+/**
+ * The switch stays off until the confirmation: a send reads `isEnabled`, so
+ * a switch that looked on while it waited sent the message without Run code
+ * (BES-579).
+ */
+const hint = computed<string>(() => {
+  if (props.isBlocked) {
+    return 'Blocked in Chat tool permissions'
+  }
+
+  return isConfirming.value
+    ? 'Off until you confirm below'
+    : 'For the next message only'
 })
 
 const noteText = computed<string>(() => {
