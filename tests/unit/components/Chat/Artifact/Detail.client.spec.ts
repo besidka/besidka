@@ -297,8 +297,8 @@ function openTarget(overrides: Partial<ArtifactPanelTarget> = {}) {
   })
 }
 
-async function mountDetail() {
-  const wrapper = await mountSuspended(ChatArtifactDetail)
+async function mountDetail(options: { attachTo?: HTMLElement } = {}) {
+  const wrapper = await mountSuspended(ChatArtifactDetail, options)
 
   await flushPromises()
 
@@ -1515,15 +1515,23 @@ describe('ChatArtifactDetail new version written in the chat', () => {
 })
 
 describe('ChatArtifactDetail actions menu', () => {
-  async function openMenu() {
+  async function openMenu(options: { attachTo?: HTMLElement } = {}) {
     openTarget()
 
-    const wrapper = await mountDetail()
+    const wrapper = await mountDetail(options)
     const menu = wrapper.get('details.dropdown').element as HTMLDetailsElement
 
     menu.open = true
 
     return { wrapper, menu }
+  }
+
+  function waitForFrame(): Promise<void> {
+    return new Promise((resolve) => {
+      requestAnimationFrame(() => {
+        resolve()
+      })
+    })
   }
 
   it('closes on a pointer press outside', async () => {
@@ -1565,6 +1573,41 @@ describe('ChatArtifactDetail actions menu', () => {
 
     expect(menu.open).toBe(false)
     outside.remove()
+  })
+
+  function pressTabOnTrigger(wrapper: Awaited<ReturnType<typeof mountDetail>>) {
+    const trigger = wrapper.get<HTMLElement>('details.dropdown summary').element
+
+    trigger.focus()
+    expect(document.activeElement).toBe(trigger)
+    trigger.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }),
+    )
+
+    return trigger
+  }
+
+  it('closes when Tab ends outside and the browser names no target',
+    async () => {
+      const { wrapper, menu } = await openMenu({ attachTo: document.body })
+
+      pressTabOnTrigger(wrapper).blur()
+      await waitForFrame()
+
+      expect(menu.open).toBe(false)
+      wrapper.unmount()
+    })
+
+  it('stays open when Tab ends on another item of the menu', async () => {
+    const { wrapper, menu } = await openMenu({ attachTo: document.body })
+
+    pressTabOnTrigger(wrapper)
+    wrapper.get<HTMLElement>('details.dropdown button:not(:disabled)')
+      .element.focus()
+    await waitForFrame()
+
+    expect(menu.open).toBe(true)
+    wrapper.unmount()
   })
 
   it('stays open while focus moves between items of the menu', async () => {
