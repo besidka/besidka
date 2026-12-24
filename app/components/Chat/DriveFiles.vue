@@ -9,6 +9,7 @@
       v-for="reference in references"
       :key="reference.key"
       class="flex max-w-full items-center gap-2 rounded-box border border-base-300 bg-base-200 py-1.5 pr-3 pl-2 text-sm"
+      :class="reference.link ? 'pointer-coarse:py-0' : undefined"
       data-testid="message-drive-file"
     >
       <span
@@ -32,7 +33,10 @@
         :href="reference.link"
         target="_blank"
         rel="noopener noreferrer"
-        class="link link-accent shrink-0 text-xs"
+        class="
+          link link-accent shrink-0 text-xs
+          pointer-coarse:min-h-12 pointer-coarse:content-center
+        "
         :aria-label="`Open ${reference.name} in ${GOOGLE_DRIVE_BRAND_NAME}`"
         data-testid="message-drive-file-link"
       >

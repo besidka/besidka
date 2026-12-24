@@ -23,7 +23,10 @@
     <ul
       v-if="data.state === 'done' && data.references.length > 0"
       data-testid="reasoning-google-step-references"
-      class="mt-1.5 flex flex-col gap-1 pl-5"
+      class="
+        mt-1.5 flex flex-col gap-1 pl-5
+        pointer-coarse:mt-0 pointer-coarse:gap-0
+      "
     >
       <li
         v-for="reference in data.references"
@@ -42,7 +45,10 @@
           :href="reference.link"
           target="_blank"
           rel="noopener noreferrer"
-          class="link link-hover shrink-0"
+          class="
+            link link-hover shrink-0
+            pointer-coarse:min-h-12 pointer-coarse:content-center
+          "
           :aria-label="describeGoogleStepReference(reference).linkLabel"
           data-testid="reasoning-google-step-link"
         >

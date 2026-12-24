@@ -41,6 +41,15 @@ describe('Chat/DriveFiles', () => {
         .toBe('Google Drive')
     })
 
+  it('makes the link a 48px row on touch', async () => {
+    const wrapper = await mountSuspended(DriveFiles, {
+      props: { message: message('user', [drivePart()]) },
+    })
+
+    expect(wrapper.get('[data-testid="message-drive-file-link"]').classes())
+      .toContain('pointer-coarse:min-h-12')
+  })
+
   it('shows the name only, with no link, in a public share', async () => {
     const wrapper = await mountSuspended(DriveFiles, {
       props: {
