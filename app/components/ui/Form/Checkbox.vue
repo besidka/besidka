@@ -3,6 +3,7 @@
     <input
       ref="field"
       v-model="value"
+      v-early-input="dispatchChange"
       type="checkbox"
       :required="required"
       :disabled="disabled"
@@ -24,6 +25,7 @@
 
 <script setup lang="ts">
 import type { FieldProps, FieldExposed } from '~/types/field.d'
+import { vEarlyInput } from '~/utils/early-input-directive'
 
 const props = withDefaults(defineProps<FieldProps>(), {
   type: 'text',

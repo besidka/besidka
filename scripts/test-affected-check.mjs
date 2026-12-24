@@ -1524,6 +1524,20 @@ export function getAffectedTests(changedFiles) {
     'tests/e2e/auth/session-restore.spec.ts',
   ]
 
+  const earlyInputTests = [
+    'tests/unit/utils/early-input-directive.spec.ts',
+    'tests/unit/components/ui/Form/Otp.spec.ts',
+    ...accountEmailPasswordTests,
+    'tests/unit/pages/(auth)/signin.spec.ts',
+    'tests/unit/pages/(auth)/signup.spec.ts',
+    'tests/unit/pages/(auth)/reset-password.spec.ts',
+    'tests/unit/pages/(auth)/new-password.spec.ts',
+    'tests/unit/pages/(auth)/2fa.spec.ts',
+    'tests/e2e/auth/early-input.spec.ts',
+    'tests/e2e/auth/signin.spec.ts',
+    'tests/e2e/auth/signup.spec.ts',
+  ]
+
   const twoFactorTests = [
     ...authSignInMatrixTests,
     'tests/unit/components/ui/Form/Otp.spec.ts',
@@ -3879,6 +3893,11 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^app\/types\/turnstile\.d\.ts$/,
       tests: turnstileTests,
+    },
+    {
+      pattern:
+        /^(app\/utils\/early-input-directive\.ts|app\/components\/ui\/Form\/(Input|Checkbox|Otp)\.vue|app\/pages\/\(auth\)\/(signin|signup|reset-password|new-password|2fa)\.vue)$/,
+      tests: earlyInputTests,
     },
     {
       pattern: /^app\/composables\/captcha\.ts$/,

@@ -165,6 +165,10 @@ Add an entry here in the same change that adds a document.
   flip and viewport shift, `data-tooltip` for tests, `aria-description`), when
   `UiButton` or the CSS `tooltip` class is enough, the dark-theme tooltip color
   in modals, and why the native `title` attribute is never used for a hint
+- `docs/ui/early-input.md` - Text entered into a form before hydration: why
+  Vue drops it, the `v-early-input` directive that keeps it in `UiFormInput`,
+  `UiFormCheckbox` and `UiFormOtp`, and why an early two-factor code waits for
+  the button
 - `docs/ui/side-panel.md` - The shared right side panel (`UiSidePanel`,
   `useSidePanel()`): one surface for every "view a result" screen, docked at
   lg with the nav pill on the seam, overlay at md, full-screen bottom sheet
