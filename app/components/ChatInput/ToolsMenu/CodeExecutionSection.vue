@@ -63,13 +63,13 @@
       <div
         role="group"
         aria-label="Confirm Run code"
-        class="flex flex-wrap items-center gap-2 px-2 pb-2 ml-8.5"
+        class="flex flex-wrap items-center gap-3 px-2 pb-2 ml-8.5"
         data-testid="code-execution-confirm"
       >
         <button
           ref="confirmButton"
           type="button"
-          class="btn btn-sm btn-accent"
+          class="btn btn-sm hitslop btn-accent"
           data-testid="code-execution-confirm-accept"
           @click="onConfirm"
         >
@@ -77,7 +77,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-sm btn-ghost btn-ghost-legacy"
+          class="btn btn-sm hitslop btn-ghost btn-ghost-legacy"
           data-testid="code-execution-confirm-cancel"
           @click="onCancel"
         >

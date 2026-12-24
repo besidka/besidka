@@ -59,7 +59,6 @@
   "app/components/ChatInput/SkillPicker.client.vue": 2,
   "app/components/ChatInput/ToolApprovalChip.vue": 1,
   "app/components/ChatInput/ToolsMenu.client.vue": 4,
-  "app/components/ChatInput/ToolsMenu/CodeExecutionSection.vue": 2,
   "app/components/Cookies/Banner.client.vue": 2,
   "app/components/Cookies/RememberPrompt.client.vue": 2,
   "app/components/History/ActionsDropdown.vue": 1,
