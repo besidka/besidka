@@ -276,7 +276,6 @@ import type { FileUIPart, TextUIPart, UIMessage } from 'ai'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { MessageUsage } from '#shared/types/message-usage.d'
 import type { ModelTool } from '#shared/types/providers.d'
-import { setResponseHeader } from 'h3'
 import {
   hydrateMessageUsage,
   resolveMessageMenuInfo,
@@ -365,15 +364,16 @@ const isNotFound = computed<boolean>(() => {
   return Boolean(error.value) || !data.value
 })
 
-if (import.meta.server && data.value) {
+if (import.meta.server) {
   const event = useRequestEvent()
+  const robotsHeader = useResponseHeader('X-Robots-Tag')
 
-  if (event) {
-    setResponseHeader(
-      event,
-      'X-Robots-Tag',
-      data.value.indexable ? 'index, follow' : 'noindex, nofollow',
-    )
+  robotsHeader.value = data.value?.indexable
+    ? 'index, follow'
+    : 'noindex, nofollow'
+
+  if (event && isNotFound.value) {
+    setResponseStatus(event, error.value?.statusCode ?? 404)
   }
 }
 

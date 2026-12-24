@@ -412,8 +412,9 @@ Add an entry here in the same change that adds a document.
 - `docs/seo.md` - Canonical/`og:url` derivation, the indexable surface and why
   auth routes are noindex-but-crawlable, the "besidka"/"бесідка" brand-entity
   collision the schema and copy are shaped around, deliberate non-actions
-  (dynamic OG images, `nuxt-schema-org`, `/uk`, sitemap `lastmod`,
-  indexing shared chats; `llms.txt` moved out, it now ships), the off-page checklist, and the SWR/buildId
+  (dynamic OG images, `nuxt-schema-org`, `/uk`, sitemap `lastmod`;
+  `llms.txt` moved out, it now ships), the separate sitemap of opted-in shared
+  chats, the off-page checklist, and the SWR/buildId
   post-deploy verification trap
 - `docs/models-data-fetching.md` - Model catalog architecture: curated
   capabilities (`providers/*.ts`) merged at import time with objective

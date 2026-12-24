@@ -615,6 +615,8 @@ export default defineNuxtConfig({
   // redirect after a password sign-in that requires a second factor. See
   // docs/seo.md.
   robots: {
+    // The sitemap module adds /sitemap.xml to this list by itself.
+    sitemap: ['/sitemap-shared.xml'],
     groups: [
       {
         userAgent: ['*'],

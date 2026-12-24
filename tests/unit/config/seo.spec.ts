@@ -119,6 +119,17 @@ describe('robots and sitemap configuration contract', () => {
   )
 
   it(
+    'advertises the shared chats sitemap in robots.txt and keeps /shared '
+    + 'crawlable, so search engines can find the opted-in shares and read '
+    + 'the noindex of the others',
+    () => {
+      expect(configuration.robots?.sitemap).toEqual(['/sitemap-shared.xml'])
+      expect(configuration.robots?.disallow).not.toContain('/shared')
+      expect(configuration.robots?.disallow).not.toContain('/shared/')
+    },
+  )
+
+  it(
     'keeps public artifact links out of the sitemap but not out of '
     + 'robots.txt, so crawlers can read their noindex header',
     () => {

@@ -55,7 +55,10 @@ paths:
   `/new-password` is the exception and stays disallowed: it is only reachable
   via a tokened email link, so there is no discovery to prevent, and this keeps
   token-bearing URLs away from crawlers and prefetchers.
-- Shared chats are **not** in the sitemap, by decision — see `docs/seo.md`.
+- Shared chats are **not** in `/sitemap.xml`. Those whose owner turned indexing
+  on are in `/sitemap-shared.xml` (`server/utils/chats/share-sitemap.ts`), with
+  a consent cutoff date and a length floor. Read "Shared chats sitemap" in
+  `docs/seo.md` before you change who is listed.
 - Landing structured data is one hand-rolled `@graph` in
   `app/utils/landing-jsonld.ts` (`Organization` + `WebSite` +
   `SoftwareApplication` + `FAQPage`, linked by `@id`). `alternateName` carries
