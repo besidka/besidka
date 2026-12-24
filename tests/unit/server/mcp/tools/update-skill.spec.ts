@@ -127,6 +127,17 @@ describe('update_skill tool', () => {
       .toEqual(['baseVersion', 'changes', 'command', 'id'])
   })
 
+  it('never logs the name a call used instead of the id', async () => {
+    const tool = await loadTool({ mcpAuth: AUTH })
+
+    await tool.handler({ ...VALID_INPUT, id: 'my-private-name' })
+
+    const logged = JSON.stringify(mocks.logger.set.mock.calls)
+
+    expect(logged).toContain('"skill_id":"skl1"')
+    expect(logged).not.toContain('my-private-name')
+  })
+
   it('runs the domain function for the token user and logs ids only',
     async () => {
       const tool = await loadTool({ mcpAuth: AUTH })

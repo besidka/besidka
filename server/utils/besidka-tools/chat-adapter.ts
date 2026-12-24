@@ -52,7 +52,8 @@ import type {
   BesidkaToolContext,
   BesidkaToolLogValue,
 } from '~~/server/utils/besidka-tools/types'
-import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
+import { MCP_SKILL_NOT_FOUND_MESSAGE } from '~~/server/utils/mcp/private/skills'
+import { findOwnedSkillByReference } from '~~/server/utils/skills/versions/read'
 import type {
   ClearedCallCheck,
   SendToolEntry,
@@ -335,10 +336,10 @@ const GOOGLE_CHAT_SKILL_UPDATE_INSTRUCTIONS = [
   'something in a skill, do it with',
   `${toBesidkaChatToolName(UPDATE_SKILL_TOOL_NAME)}: find the skill with`,
   `${toBesidkaChatToolName('list_skills')} without kind if you do not know`,
-  `its id, read the file with ${toBesidkaChatToolName('get_skill')} and path`,
-  'SKILL.md, then send the whole new file with its block between the ---',
-  'lines, and leave command out. Besidka shows the user the new text and asks',
-  'them.',
+  'its id or exact name, read the file with',
+  `${toBesidkaChatToolName('get_skill')} and path SKILL.md, then`,
+  'send the whole new file with its block between the --- lines, and leave',
+  'command out. Besidka shows the user the new text and asks them.',
 ].join(' ')
 
 /**
@@ -526,6 +527,15 @@ function readStatus(exception: unknown): number {
   return typeof statusCode === 'number' ? statusCode : 0
 }
 
+/**
+ * The next step after a skill was not found. Only a read is suggested: advice
+ * to follow any step a message names made a model rename and delete another
+ * skill (BES-661).
+ */
+const SKILL_LOOKUP_FIX = 'Find the skill with list_skills, without kind, and '
+  + 'call this tool again. If the skill the user named is not in the list, '
+  + 'tell the user. Never use, rename or delete another skill instead.'
+
 function toolFailure(
   message: string,
   status: number,
@@ -673,24 +683,13 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       : null
   },
   update_skill: async (db, userId, input) => {
-    const skillId = isRecord(input) ? input.id : undefined
+    const reference = isRecord(input) ? input.id : undefined
 
-    if (typeof skillId !== 'string' || !isDecodableSkillPublicId(skillId)) {
+    if (typeof reference !== 'string') {
       return null
     }
 
-    const [skill] = await db.select({
-      name: schema.skills.name,
-      enabled: schema.skills.enabled,
-      status: schema.skills.status,
-      pendingVersion: schema.skills.pendingVersion,
-    })
-      .from(schema.skills)
-      .where(and(
-        eq(schema.skills.id, skillId),
-        eq(schema.skills.userId, userId),
-      ))
-      .limit(1)
+    const skill = await findOwnedSkillByReference(db, userId, reference)
     const tool = listChatExposedBesidkaTools().find((candidate) => {
       return candidate.name === UPDATE_SKILL_TOOL_NAME
     })
@@ -703,7 +702,9 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       tool,
       normalizeSkillUpdateInput(input),
     )
-      .replace(plainToken(skillId), () => quoteText(skill.name, 64))
+      .replace(`skill ${plainToken(reference)}`, () => {
+        return `skill ${quoteText(skill.name, 64)}`
+      })
 
     return [summary, describeSkillUpdateEffect(skill, input)]
       .filter(Boolean)
@@ -952,6 +953,9 @@ export async function buildBesidkaChatTools(input: {
         throw toolFailure(
           exception.message || BESIDKA_TOOL_FAILURE_TEXT,
           status,
+          exception.message === MCP_SKILL_NOT_FOUND_MESSAGE
+            ? SKILL_LOOKUP_FIX
+            : undefined,
         )
       }
 

@@ -2710,9 +2710,9 @@ Commands are skills, so there are no separate command tools. Outputs include
 | Tool | Scope | Annotations | Input and caps | Behavior |
 | --- | --- | --- | --- | --- |
 | `list_skills` | `skills:read` | `readOnlyHint` | `{ cursor?, limit? ≤ 50, kind? 'skill' or 'command' }` | Metadata only: `[{ id, name, description, enabled, status, licenseClass, sourceKind, sourceUrl?, sourceRef?, version, filesCount, bytes, createdVia, modelInvocable, slashCommand, argumentHint?, updatedAt }]` |
-| `get_skill` | `skills:read` | `readOnlyHint` | `{ id, version?, path? }` | Metadata and file list; with `path`, the file text (at most 200,000 characters) plus a `truncated` flag |
+| `get_skill` | `skills:read` | `readOnlyHint` | `{ id (or the exact name), version?, path? }` | Metadata and file list; with `path`, the file text (at most 200,000 characters) plus a `truncated` flag |
 | `create_skill` | `skills:write` | none | `{ files: [{ path, content ≤ 200,000 chars }] ≤ 50, total ≤ 400 KiB, must include SKILL.md; argumentHint? }` | Saved disabled with `needs-review`. The license gate runs and rejects `restricted`. Returns `{ id, name, enabled: false, status: 'needs-review', licenseClass, findings: [{ type, path, line }], reviewUrl }` |
-| `update_skill` | `skills:write` | `destructiveHint` | `{ id, baseVersion, changes[] (put, delete or rename a file) ≤ 50, total ≤ 400 KiB }` | Writes a persisted pending version (section 3.4); the skill keeps its state and its current version until the user accepts (BES-656; before that it was disabled). Changing `name` is rejected with "use rename_skill". `LICENSE` and `NOTICE` are protected. Returns the pending version, its `sha256`, `findings`, `reviewUrl` and `diffSummary`. The app's accept and reject are bound to `{ version, sha256 }`, so a change after the user opened the review is refused with 409 |
+| `update_skill` | `skills:write` | `destructiveHint` | `{ id (or the exact name), baseVersion, changes[] (put, delete or rename a file) ≤ 50, total ≤ 400 KiB }` | Writes a persisted pending version (section 3.4); the skill keeps its state and its current version until the user accepts (BES-656; before that it was disabled). Changing `name` is rejected with "use rename_skill". `LICENSE` and `NOTICE` are protected. Returns the pending version, its `sha256`, `findings`, `reviewUrl` and `diffSummary`. The app's accept and reject are bound to `{ version, sha256 }`, so a change after the user opened the review is refused with 409 |
 | `rename_skill` | `skills:write` | `idempotentHint`, not destructive | `{ id, name }` (regex, 1 to 64 characters, unique per user, reserved slash names refused) | Rewrites only the frontmatter `name`, as a new version (origin `rename`, note "Renamed from x"). Disables the skill and sets `needs-review` |
 | `delete_skills` | `skills:write` (audit change) | `destructiveHint` | `{ ids ≤ 20, confirm: z.literal(true) }` | `{ deleted, notFound }`; also deletes the skill's Anthropic copy with the user's key (S-5); a failed copy delete keeps the skill and adds `providerCopyFailed` and `message` to the output |
 
@@ -2868,6 +2868,15 @@ never reaches a model.
   top. The model gets the reason and is told to call the tool again, not to
   answer without it. It often takes the text from `activate_skill`, which
   leaves that block out, so the message sends it to `get_skill`.
+- **A skill is found by its id or by its exact name** (BES-661, MCP 6.3.0), in
+  `get_skill` and `update_skill`. Models send the name the user typed, and a
+  schema that takes only an id ended the message. The id goes first; names are
+  unique for a user. The approval card always shows the name of the skill it
+  found. `rename_skill`, `delete_skills` and `set_project_skills` still take
+  ids only. When no skill is found in a chat, the model is told to look with
+  `list_skills` and never to use another skill. Every other failure keeps the
+  advice to answer without the tool: advice to follow any step that a message
+  names made a model rename and delete a wrong skill in a review.
 - **A null command next to file changes is ignored in a chat**
   (`normalizeSkillUpdateInput`, BES-652). Some models fill every optional
   field, and a fix of the text would then remove the command of the skill.

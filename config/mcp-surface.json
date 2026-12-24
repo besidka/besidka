@@ -1192,8 +1192,8 @@
       "inputSchema": {
         "properties": {
           "id": {
-            "description": "Skill id from list_skills",
-            "pattern": "^[A-Za-z0-9]{1,64}$",
+            "description": "Skill id from list_skills, or the exact name of the skill",
+            "pattern": "^[A-Za-z0-9-]{1,64}$",
             "type": "string"
           },
           "path": {
@@ -1806,7 +1806,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "command lists skills that have a /command, skill lists the others; omit for both",
+            "description": "Leave it out to list every skill, also to find one by name. command lists only the skills with a /command, skill only those without one",
             "enum": [
               "skill",
               "command"
@@ -3074,8 +3074,8 @@
             "description": "The /command that runs the skill, such as review-pr (the same rules as a skill name, unique among your skills). null removes the command. A new command switches the skill off until the user reviews it"
           },
           "id": {
-            "description": "Skill id from list_skills",
-            "pattern": "^[A-Za-z0-9]{1,64}$",
+            "description": "Skill id from list_skills, or the exact name of the skill",
+            "pattern": "^[A-Za-z0-9-]{1,64}$",
             "type": "string"
           }
         },

@@ -19,6 +19,7 @@ import {
   buildUpdateReviewUrl,
   describePendingUpdate,
   describeSkillState,
+  loadSkillByReferenceOrNotFound,
   loadSkillOrNotFound,
   updateMcpSkill,
 } from '~~/server/utils/mcp/private/skills'
@@ -279,7 +280,7 @@ async function finishAnsweredUpdate(
 ) {
   await assertMcpSkillsAvailable(context)
 
-  const before = await loadSkillOrNotFound(context, input.id)
+  const before = await loadSkillByReferenceOrNotFound(context, input.id)
   const data = answer.status !== 'invalid'
     && isSkillQuestionData(answer.data)
     && answer.data.skillId === before.id

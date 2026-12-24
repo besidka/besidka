@@ -251,6 +251,22 @@ describe('the question about a skill update over MCP', () => {
     expect(again).toMatchObject({ accepted: true, version: result.version })
   })
 
+  it.each([
+    ['accepted', true],
+    ['declined', false],
+  ] as const)('takes the answer "%s" for a skill given by its name',
+    async (status, isAccepted) => {
+      const input = { ...put('a.md', 'A\n'), id: 'review-pr' }
+      const data = await askAbout(input)
+      const result = await update(
+        input,
+        status === 'accepted' ? { status, data } : { status },
+      )
+
+      expect(result).toMatchObject({ id: skillId, accepted: isAccepted })
+      expect((await skillRow()).pendingVersion).toBe(isAccepted ? null : 2)
+    })
+
   it('leaves a skill that is off switched off after a yes', async () => {
     await testDb.db.update(schema.skills).set({ enabled: false })
 

@@ -3,7 +3,8 @@ import { SKILL_SAVE_MAX_CHANGES } from '#shared/utils/skills-policy'
 import { buildMcpSkillContext } from '~~/server/utils/mcp/private/skill-context'
 import {
   MCP_SKILL_FILE_MAX_CHARS,
-  MCP_SKILL_ID_PATTERN,
+  MCP_SKILL_REFERENCE_DESCRIPTION,
+  MCP_SKILL_REFERENCE_PATTERN,
 } from '~~/server/utils/mcp/private/skills'
 import {
   updateMcpSkillWithQuestion,
@@ -37,8 +38,8 @@ const changeSchema = z.discriminatedUnion('op', [
 const inputSchema = {
   id: z
     .string()
-    .regex(MCP_SKILL_ID_PATTERN)
-    .describe('Skill id from list_skills'),
+    .regex(MCP_SKILL_REFERENCE_PATTERN)
+    .describe(MCP_SKILL_REFERENCE_DESCRIPTION),
   baseVersion: z
     .number()
     .int()
@@ -65,6 +66,19 @@ const inputSchema = {
 }
 
 type UpdateSkillInput = z.infer<z.ZodObject<typeof inputSchema>>
+
+/**
+ * The id for the log. The input can hold the name of the skill, which is the
+ * user's own text and stays out of the logs. A question has no id.
+ */
+function readSkillId(result: unknown): { skill_id?: string } {
+  return typeof result === 'object'
+    && result !== null
+    && 'id' in result
+    && typeof result.id === 'string'
+    ? { skill_id: result.id }
+    : {}
+}
 
 export const updateSkillBesidkaTool = defineBesidkaTool({
   name: 'update_skill',
@@ -125,7 +139,7 @@ export const updateSkillBesidkaTool = defineBesidkaTool({
     )
 
     context.log({
-      skill_id: input.id,
+      ...readSkillId(result),
       change_count: input.changes?.length ?? 0,
       command_change: input.command !== undefined,
       ...(context.question?.answer
