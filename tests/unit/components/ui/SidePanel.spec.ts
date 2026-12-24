@@ -287,6 +287,37 @@ describe('ui/SidePanel', () => {
         composer.remove()
       })
 
+    it('takes focus and closes on escape when it mounts already open',
+      async () => {
+        useSidePanel().open(createView())
+
+        const wrapper = await mountPanel()
+
+        await flushPromises()
+
+        expect(document.activeElement).toBe(wrapper.get(PANEL).element)
+
+        await pressEscape()
+
+        expect(useSidePanel().isOpen.value).toBe(false)
+      })
+
+    it('leaves focus alone when it mounts open with a view that asks to '
+      + 'preserve it', async () => {
+      const composer = document.createElement('textarea')
+
+      document.body.append(composer)
+      composer.focus()
+      useSidePanel().open({ ...createView(), preserveFocus: true })
+
+      await mountPanel()
+      await flushPromises()
+
+      expect(document.activeElement).toBe(composer)
+
+      composer.remove()
+    })
+
     it('shows back only when the stack has more than one view', async () => {
       const wrapper = await mountPanel()
 
@@ -973,6 +1004,26 @@ describe('ui/SidePanel', () => {
       await pressEscape()
 
       expect(useSidePanel().isOpen.value).toBe(false)
+    })
+
+    it('makes the page behind inert when it mounts already open', async () => {
+      const content = document.createElement('div')
+
+      content.className = 'side-panel-inset'
+      document.body.append(content)
+      useSidePanel().open(createView())
+
+      await mountPanel()
+      await flushPromises()
+
+      expect(content.inert).toBe(true)
+
+      useSidePanel().close()
+      await flushPromises()
+
+      expect(content.inert).toBe(false)
+
+      content.remove()
     })
 
     it('traps Tab inside the panel', async () => {

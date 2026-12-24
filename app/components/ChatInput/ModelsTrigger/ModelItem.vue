@@ -179,7 +179,7 @@
           <span
             v-if="model.toolCall"
             data-testid="model-tool-call-capability"
-            class="shrink-0 flex items-center p-1 rounded-full bg-base-200 dark:bg-base-300 text-slate-700 dark:text-slate-300"
+            class="capability-chip shrink-0 flex items-center p-1 rounded-full text-slate-700 dark:text-slate-300"
             :class="{ 'tooltip tooltip-soft tooltip-bottom': hasTooltip }"
             data-tip="Tool calling"
           >

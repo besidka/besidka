@@ -44,8 +44,11 @@
       ref="scroller"
       data-testid="models-picker-gateway-rail-scroll"
       class="grow min-w-0 flex items-center gap-1 overflow-x-auto"
-      :class="{ 'no-scrollbar': layout === 'sheet' }"
-      :style="layout === 'sheet' ? scrollerFadeStyle : undefined"
+      :class="layout === 'sheet'
+        ? 'no-scrollbar -my-1.5 py-1.5'
+        : 'pointer-coarse:-my-2.5 pointer-coarse:py-2.5'
+      "
+      :style="scrollerFadeStyle"
     >
       <button
         v-for="gateway in gateways"
@@ -123,9 +126,7 @@ const emit = defineEmits<{
 }>()
 
 const scroller = useTemplateRef<HTMLDivElement>('scroller')
-const { fadeStyle: scrollerFadeStyle } = useScrollEdgeFade(() => {
-  return props.layout === 'sheet' ? scroller.value : null
-}, 'x')
+const { fadeStyle: scrollerFadeStyle } = useScrollEdgeFade(scroller, 'x')
 
 function isDimmed(gateway: GatewayRailItem): boolean {
   return gateway.hasKey === false && props.activeGatewayId !== gateway.id
