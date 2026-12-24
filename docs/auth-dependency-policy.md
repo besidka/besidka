@@ -79,11 +79,11 @@ A manual batch, like #1003, must split:
 2. Upgrade the critical packages in a separate PR (or one PR per group, see
    rule 2) with the evidence from rule 3.
 
-`workers/artifacts-runtime`, `workers/doc-renderer` and `workers/mail-alerts`
-pin `wrangler` in their own `package.json`. Dependabot only watches the root
+`workers/artifacts-runtime`, `workers/doc-renderer`, `workers/mail-alerts` and
+`workers/research-orchestrator` pin `wrangler` in their own `package.json`. Dependabot only watches the root
 directory, so those pins move by hand, under the same rules.
 
-Production deploys the three satellite Workers with these pins: the deploy
+Production deploys the four satellite Workers with these pins: the deploy
 steps in `production.yml` set no `wranglerVersion`, so the action uses the
 version from the lockfile. Do not add that input again. Until BES-693 it held
 the satellites on 4.151.1 while the app moved to 4.177.0.

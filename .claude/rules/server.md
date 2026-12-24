@@ -132,6 +132,8 @@ Configured in `wrangler.jsonc`:
 - `DOC_RENDERER` - Service binding (RPC `DocRenderer` entrypoint) to the
   document renderer Worker; missing binding means 503 and the `documents`
   features off (see `docs/chats/documents-renderer-worker.md`)
+- `RESEARCH_WORKFLOW` - Workflow of the `besidka-research` Worker, production
+  and previews only (see `docs/research-orchestrator.md`)
 
 **Binding access patterns**:
 ```ts

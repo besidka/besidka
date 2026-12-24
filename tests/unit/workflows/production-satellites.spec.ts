@@ -31,6 +31,7 @@ const satelliteDirectories = [
   'workers/artifacts-runtime',
   'workers/doc-renderer',
   'workers/mail-alerts',
+  'workers/research-orchestrator',
 ]
 
 interface Lockfile {
@@ -152,6 +153,20 @@ describe('production.yml satellite Workers', () => {
       expect(step.if).toBeUndefined()
       expect(step.uses).toMatch(/^cloudflare\/wrangler-action@[0-9a-f]{40}$/)
       expect(step.with?.workingDirectory).toBe('workers/doc-renderer')
+    }
+
+    expect(production.with?.command).toBe('deploy')
+    expect(preview.with?.command).toBe('deploy --env preview')
+  })
+
+  it('deploys both research orchestrators on every run', () => {
+    const production = findStep('Deploy the research orchestrator')
+    const preview = findStep('Deploy the research orchestrator for previews')
+
+    for (const step of [production, preview]) {
+      expect(step.if).toBeUndefined()
+      expect(step.uses).toMatch(/^cloudflare\/wrangler-action@[0-9a-f]{40}$/)
+      expect(step.with?.workingDirectory).toBe('workers/research-orchestrator')
     }
 
     expect(production.with?.command).toBe('deploy')
