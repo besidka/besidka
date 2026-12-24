@@ -398,11 +398,14 @@ UI surfaces:
 
 ### Pin
 
-- `POST /api/v1/projects/[id]/pin`
+- `POST /api/v1/projects/[id]/pin` with `{ pinned: boolean }`: sets the state,
+  so a stale tab cannot flip it the wrong way (BES-682). Without a body it flips
+  the stored state, for tabs opened before the update.
 
 ### Archive
 
-- `POST /api/v1/projects/[id]/archive`
+- `POST /api/v1/projects/[id]/archive` with `{ archived: boolean }`: sets the
+  state in the same way as Pin
 
 ### Delete
 

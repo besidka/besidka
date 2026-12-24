@@ -51,9 +51,9 @@ export async function renameProject(
 }
 
 /**
- * Pins or unpins an owned project. Without `pinned` the current state is
- * flipped (the web action); with it the state is set, so repeating the call
- * changes nothing.
+ * Pins or unpins an owned project. With `pinned` the state is set, so
+ * repeating the call changes nothing; without it the current state is flipped
+ * (a web tab opened before the client sent the state).
  */
 export async function setProjectPinned(
   db: DbClient,
@@ -89,8 +89,8 @@ export async function setProjectPinned(
 }
 
 /**
- * Archives or restores an owned project. Without `archived` the current
- * state is flipped (the web action); with it the state is set.
+ * Archives or restores an owned project. With `archived` the state is set;
+ * without it the current state is flipped, as in `setProjectPinned()`.
  */
 export async function setProjectArchived(
   db: DbClient,

@@ -39,6 +39,8 @@ mockNuxtImport('useFetch', () => {
 })
 
 const projectChats = vi.hoisted(() => ({
+  pinnedAt: null as string | null,
+  archivedAt: null as string | null,
   pinned: [] as Array<{ id: string, pinnedAt: string | null }>,
   chats: [] as Array<{ id: string, pinnedAt: string | null }>,
 }))
@@ -49,8 +51,8 @@ mockNuxtImport('useProjectChats', () => {
       id: 'project-1',
       name: 'Project',
       memoryStatus: 'ready',
-      pinnedAt: null,
-      archivedAt: null,
+      pinnedAt: projectChats.pinnedAt,
+      archivedAt: projectChats.archivedAt,
       instructions: null,
     }),
     pinned: shallowRef(projectChats.pinned),
@@ -157,7 +159,9 @@ async function mountPage() {
     route: '/chats/projects/project-1',
     global: {
       stubs: {
-        HistoryPageShell: { template: '<div><slot /></div>' },
+        HistoryPageShell: {
+          template: '<div><slot name="toolbar" /><slot /></div>',
+        },
         ProjectsMemoryCard: MemoryCardStub,
         ProjectsInstructionsCard: true,
         ProjectsKnowledgePanel: true,
@@ -438,5 +442,56 @@ describe('chats/projects/[id] page pin', () => {
       method: 'POST',
       body: { chatId: id, pinned },
     })
+  })
+})
+
+describe('chats/projects/[id] page project actions', () => {
+  afterEach(() => {
+    projectChats.pinnedAt = null
+    projectChats.archivedAt = null
+  })
+
+  it.each([
+    { event: 'pin', column: 'pinnedAt', field: 'pinned', storedAt: null },
+    {
+      event: 'pin',
+      column: 'pinnedAt',
+      field: 'pinned',
+      storedAt: '2026-03-11T10:00:00.000Z',
+    },
+    {
+      event: 'archive',
+      column: 'archivedAt',
+      field: 'archived',
+      storedAt: null,
+    },
+    {
+      event: 'archive',
+      column: 'archivedAt',
+      field: 'archived',
+      storedAt: '2026-03-11T10:00:00.000Z',
+    },
+  ] as const)('sends the $field state it wants when $column is $storedAt', async ({
+    event,
+    column,
+    field,
+    storedAt,
+  }) => {
+    projectChats[column] = storedAt
+    memoryCard.value = createCard()
+    mocks.fetch.mockReset()
+    mocks.fetch.mockResolvedValue({ [column]: null })
+
+    const wrapper = await mountPage()
+
+    wrapper
+      .findComponent({ name: 'ProjectsActionsDropdown' })
+      .vm.$emit(event)
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      `/api/v1/projects/project-1/${event}`,
+      { method: 'POST', body: { [field]: !storedAt } },
+    )
   })
 })

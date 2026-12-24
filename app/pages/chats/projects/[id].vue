@@ -890,6 +890,7 @@ async function onToggleProjectPin() {
   try {
     const response = await $fetch(`/api/v1/projects/${project.value.id}/pin`, {
       method: 'POST',
+      body: { pinned: !project.value.pinnedAt },
     })
 
     updateProject({
@@ -916,6 +917,7 @@ async function onToggleProjectArchive() {
   try {
     const response = await $fetch(`/api/v1/projects/${project.value.id}/archive`, {
       method: 'POST',
+      body: { archived: !project.value.archivedAt },
     })
 
     updateProject({

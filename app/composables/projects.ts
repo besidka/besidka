@@ -350,17 +350,21 @@ export function useProjects() {
     }
   }
 
+  function findProject(projectId: string): Project | undefined {
+    return [...pinned.value, ...projects.value].find((project) => {
+      return project.id === projectId
+    })
+  }
+
   async function togglePin(projectId: string) {
     try {
       const result = await $fetch(`/api/v1/projects/${projectId}/pin`, {
         method: 'POST',
+        body: { pinned: !findProject(projectId)?.pinnedAt },
       })
 
       const newPinnedAt = result.pinnedAt
-      const project = projects.value.find((candidate) => {
-        return candidate.id === projectId
-      })
-      ?? pinned.value.find(candidate => candidate.id === projectId)
+      const project = findProject(projectId)
 
       if (!project) return
 
@@ -403,6 +407,7 @@ export function useProjects() {
     try {
       const result = await $fetch(`/api/v1/projects/${projectId}/archive`, {
         method: 'POST',
+        body: { archived: !findProject(projectId)?.archivedAt },
       })
 
       const newArchivedAt = result.archivedAt
