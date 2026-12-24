@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { parse } from 'yaml'
+import { parse, parseAllDocuments } from 'yaml'
 import { describe, expect, it } from 'vitest'
 
 interface WorkflowStep {
@@ -27,6 +27,19 @@ const workflow = parse(
   readFileSync('.github/workflows/production.yml', 'utf8'),
 ) as Workflow
 
+const satelliteDirectories = [
+  'workers/artifacts-runtime',
+  'workers/doc-renderer',
+  'workers/mail-alerts',
+]
+
+interface Lockfile {
+  importers: Record<string, {
+    dependencies?: Record<string, { version: string }>
+    devDependencies?: Record<string, { version: string }>
+  }>
+}
+
 const satellites = workflow.jobs['deploy-satellites'] as WorkflowJob
 const deploy = workflow.jobs.deploy as WorkflowJob
 
@@ -47,6 +60,46 @@ function findStep(name: string): WorkflowStep {
 
   return step
 }
+
+const lockfile = parseAllDocuments(readFileSync('pnpm-lock.yaml', 'utf8'))
+  .at(-1)
+  ?.toJS() as Lockfile
+
+function getWranglerVersion(importer: string): string | undefined {
+  const project = lockfile.importers[importer]
+  const wrangler = project?.devDependencies?.wrangler
+    ?? project?.dependencies?.wrangler
+
+  return wrangler?.version.split('(')[0]
+}
+
+describe('production.yml wrangler version', () => {
+  const wranglerSteps = Object.values(workflow.jobs)
+    .flatMap(job => job.steps ?? [])
+    .filter(step => step.uses?.startsWith('cloudflare/wrangler-action@'))
+
+  it('takes wrangler from the lockfile in every deploy step', () => {
+    const directories = wranglerSteps.map((step) => {
+      return step.with?.workingDirectory
+    })
+
+    expect(directories).toEqual(expect.arrayContaining(satelliteDirectories))
+
+    for (const step of wranglerSteps) {
+      expect(step.with, step.name).not.toHaveProperty('wranglerVersion')
+    }
+  })
+
+  it('has one wrangler version for the app and the satellites', () => {
+    const appVersion = getWranglerVersion('.')
+
+    expect(appVersion).toMatch(/^\d+\.\d+\.\d+$/)
+
+    for (const directory of satelliteDirectories) {
+      expect(getWranglerVersion(directory), directory).toBe(appVersion)
+    }
+  })
+})
 
 describe('production.yml satellite Workers', () => {
   it('runs after the same test gates as the app deploy', () => {
@@ -99,7 +152,6 @@ describe('production.yml satellite Workers', () => {
       expect(step.if).toBeUndefined()
       expect(step.uses).toMatch(/^cloudflare\/wrangler-action@[0-9a-f]{40}$/)
       expect(step.with?.workingDirectory).toBe('workers/doc-renderer')
-      expect(step.with?.wranglerVersion).toBe('4.151.1')
     }
 
     expect(production.with?.command).toBe('deploy')
