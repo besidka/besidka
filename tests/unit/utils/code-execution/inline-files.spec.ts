@@ -50,21 +50,20 @@ describe('resolveInlineRunFiles', () => {
     )).toEqual([['a.png', 'A'], ['b.png', 'B'], ['t.csv', 'T']])
   })
 
-  it('drops the open copy of a saved figure, equal or at another resolution', () => {
-    const code = 'plt.figure(figsize=(4, 3))\n'
-      + 'plt.savefig("c.png", dpi=200)\nplt.show()\nplt.close()'
-
-    expect(resolve(code, [png('SMALL'), png('SAVED')]))
-      .toEqual([['c.png', 'SAVED']])
+  it('drops only an exact copy of a saved figure', () => {
     expect(resolve('plt.savefig("c.png")', [png('SAVED'), png('SAVED')]))
       .toEqual([['c.png', 'SAVED']])
+    expect(resolve(
+      'plt.savefig("c.png", dpi=200)\nplt.show()',
+      [png('SMALL'), png('SAVED')],
+    )).toEqual([['chart.png', 'SAVED'], ['chart-2.png', 'SMALL']])
   })
 
   it('takes no name from a message or a file check', () => {
     expect(resolve(
       'plt.figure()\nplt.savefig("dice.png")\n'
       + 'print("Bar chart saved as dice.png")',
-      [png('SMALL'), png('SAVED')],
+      [png('SAVED')],
     )).toEqual([['dice.png', 'SAVED']])
     expect(resolve(
       'df.to_csv("squares.csv")\n'
@@ -73,11 +72,12 @@ describe('resolveInlineRunFiles', () => {
     )).toEqual([['squares.csv', 'T']])
   })
 
-  it('keeps a figure that was only shown', () => {
+  it('gives no name to a figure that was only shown', () => {
     expect(resolve(
-      'plt.figure()\nplt.savefig("c.png")\nplt.figure()\nplt.show()',
-      [png('SHOWN'), png('SAVED')],
-    )).toEqual([['c.png', 'SAVED'], ['chart.png', 'SHOWN']])
+      'df.plot()\nplt.show()\nplt.figure()\nplt.savefig("line.png")\n'
+      + 'plt.show()',
+      [png('LINE'), png('BAR')],
+    )).toEqual([['chart.png', 'BAR'], ['chart-2.png', 'LINE']])
     expect(resolve('plt.show()', [png('TWO'), png('ONE')]))
       .toEqual([['chart.png', 'ONE'], ['chart-2.png', 'TWO']])
   })
@@ -89,6 +89,9 @@ describe('resolveInlineRunFiles', () => {
     ['a seaborn chart after a saved and closed figure',
       'fig, ax = plt.subplots()\nfig.savefig("line.png"); plt.close()\n'
       + 'sns.pairplot(df)\nplt.show()'],
+    ['a pandas chart after a saved, shown and closed figure',
+      'plt.figure()\nplt.plot([1])\nplt.savefig("line.png")\nplt.show()\n'
+      + 'plt.close()\ndf.plot(kind="bar")\nplt.show()'],
     ['a figure drawn on again after it was saved',
       'plt.figure()\nplt.savefig("line.png")\nplt.plot([2])\nplt.show()'],
     ['a chart left open before the saved figure was closed',
@@ -106,10 +109,10 @@ describe('resolveInlineRunFiles', () => {
       + 'plt.close()\nfor x in y:\n  plt.figure()\nplt.show()',
       [png('FOUR'), png('THREE'), png('A2'), png('A')],
     )).toEqual([
-      ['a.png', 'A'],
-      ['a2.png', 'A2'],
-      ['chart.png', 'THREE'],
-      ['chart-2.png', 'FOUR'],
+      ['chart.png', 'A'],
+      ['chart-2.png', 'A2'],
+      ['chart-3.png', 'THREE'],
+      ['chart-4.png', 'FOUR'],
     ])
   })
 
@@ -169,6 +172,28 @@ describe('resolveInlineRunFiles', () => {
       expect(resolve(code, [csv('C'), { mediaType, base64: 'T' }]))
         .toEqual([['t.tsv', 'T'], ['t.csv', 'C']])
     }
+  })
+
+  it('saves several files of a type we do not know', () => {
+    const unknown = (base64: string) => {
+      return { mediaType: 'application/octet-stream', base64 }
+    }
+
+    expect(resolve(
+      'open("t.tsv", "w").write("a")\nopen("u.tsv", "w").write("b")\n'
+      + 'open("v.csv", "w").write("c")',
+      [csv('V'), unknown('U'), unknown('T')],
+    )).toEqual([['t.tsv', 'T'], ['u.tsv', 'U'], ['v.csv', 'V']])
+  })
+
+  it.each([
+    ['names of two types', 'open("t.tsv", "w")\nopen("u.json", "w")'],
+    ['fewer names than files', 'open("t.tsv", "w")'],
+  ])('guesses no type from %s', (_case, code) => {
+    expect(resolve(code, [
+      { mediaType: 'application/octet-stream', base64: 'U' },
+      { mediaType: 'application/octet-stream', base64: 'T' },
+    ])).toEqual([['file', 'T'], ['file-2', 'U']])
   })
 })
 

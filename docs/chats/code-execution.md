@@ -418,32 +418,33 @@ instruction tells the model both.
 ### Files from Gemini (BES-585)
 
 Gemini has no file ids and no output folder. After the result of a run the API
-returns the files as inline data without names: first the matplotlib figures
-that are still open, then everything the run wrote to its working folder,
-newest first (checked live on 2026-12-24 with `gemini-3.6-flash` and
-`gemini-2.5-flash-lite`). A file written anywhere else, such as `/mnt/data`,
+returns the files as inline data without names: the matplotlib figures that
+are still open and everything the run wrote to its working folder. Written
+files come newest first (checked live on 2026-12-24 with `gemini-3.6-flash`
+and `gemini-2.5-flash-lite`). An open figure usually comes before them, but
+not always. A file written anywhere else, such as `/mnt/data`,
 never comes back, so the instruction tells the model to use plain file names.
 
 `inline-files.ts` keeps these chunks away from the client and the stored
 message and hands them to `persistContainerFiles` like any other output file.
 
 - **Names** come from the code of the run: the names it writes are matched
-  with the files of the same type from the end of the list. With several files
-  of one type this needs a certain order: each name is written once, at the
+  with the files of the same type from the end of the list, when there is one
+  name for each file. With several files of one type this needs a certain
+  order: each name is written once, at the
   top level of the code, into the working folder. Otherwise (functions, loops,
-  conditions, an f-string name) the files are called `chart.png`,
+  conditions, an f-string name, a figure left open) the files are called `chart.png`,
   `chart-2.png`, `file.csv` and so on. A wrong name is worse than a neutral
   one.
 - **Types**: a media type we do not know (Gemini has its own for TSV) takes the
-  extension of the only name in the code that no other file explains. The byte
-  check still decides. Unknown types are logged in
+  extension of the names in the code that no other file explains, when they are
+  all of one type and there is one for each file. The byte check still decides. Unknown types are logged in
   `attributes.codeExecutionInline.unknownMediaTypes`.
-- **Shown once**: a figure that is both saved and left open comes back twice.
-  The exact copy is always dropped. The copy at another resolution is dropped
-  only when the run has one saved figure and one more image, and the code shows
-  the figure, or ends, right after it saves it. Counting `figure(` calls is not
-  enough: pandas and seaborn make figures too, and a lost chart is worse than
-  one shown twice.
+- **Copies**: a figure that is both saved and left open can come back twice.
+  Only an exact copy is dropped. A copy at another resolution stays: nothing in
+  the code or the reply tells it from another chart for certain, and a chart
+  shown twice is better than a lost one. The instruction tells the model to
+  close a figure after it saves it.
 - Nothing is requested or deleted at Google for these files.
 
 ## What Besidka deletes at the provider

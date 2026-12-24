@@ -213,55 +213,11 @@ function readWrittenNames(code: string, extension: string): WrittenNames {
   }
 }
 
-/** The code after the closing bracket of the call that starts at `start`. */
-function readCodeAfterCall(code: string, start: number): string {
-  let depth = 0
-
-  for (let index = start; index < code.length; index++) {
-    if (code[index] === '(') {
-      depth++
-    } else if (code[index] === ')' && --depth === 0) {
-      return code.slice(index + 1)
-    }
-  }
-
-  return ''
-}
-
 /**
- * Whether the figure the code saves is for certain also returned as an open
- * figure: nothing was closed before it was saved, and it is then shown, or
- * left open at the end, with no other statement in between. With one saved
- * file and one more image in the run, that image is a copy of the file. Any
- * other code gets a "no", because an image shown twice is better than a lost
- * chart.
- */
-function leavesSavedFigureOpen(code: string): boolean {
-  const saves = [...code.matchAll(/\bsavefig\(/g)]
-  const [save] = saves
-
-  if (
-    !save
-    || saves.length > 1
-    || !isTopLevelStatement(code, save.index)
-    || /\bclose\(/.test(code.slice(0, save.index))
-  ) {
-    return false
-  }
-
-  const rest = readCodeAfterCall(code, save.index)
-    .split(/[\n;]/)
-    .map(line => line.trim())
-    .filter(line => line && !/^(?:#|print\(.*\)$)/.test(line))
-  const [next] = rest
-
-  return next === undefined || /^plt\.show\(/.test(next)
-}
-
-/**
- * The extensions of the files of one run. A type we do not know takes the
- * extension of the only name the code writes that no other file explains. The
- * bytes are still checked against that extension before the file is saved.
+ * The extensions of the files of one run. Files of a type we do not know take
+ * the extension of the names the code writes that no other file explains,
+ * when these names are all of one type and there is one for each file. The
+ * bytes are still checked against that extension before a file is saved.
  */
 function resolveExtensions(
   files: readonly InlineRunFile[],
@@ -270,27 +226,28 @@ function resolveExtensions(
   const extensions = files.map(file => getInlineFileExtension(file.mediaType))
   const unknownCount = extensions.filter(extension => !extension).length
 
-  if (unknownCount !== 1) {
+  if (unknownCount === 0) {
     return extensions
   }
 
   const unexplained = getAllowedFileExtensions()
     .filter(extension => !extensions.includes(extension))
-    .map(extension => readWrittenNames(code, extension))
+    .map(extension => ({ extension, ...readWrittenNames(code, extension) }))
+    .filter(({ names, hasComputedName }) => {
+      return hasComputedName || names.length > 0
+    })
+  const [written] = unexplained
 
-  if (unexplained.some(({ hasComputedName }) => hasComputedName)) {
+  if (
+    !written
+    || unexplained.length > 1
+    || written.hasComputedName
+    || written.names.length !== unknownCount
+  ) {
     return extensions
   }
 
-  const names = unexplained.flatMap(written => written.names)
-
-  if (names.length !== 1) {
-    return extensions
-  }
-
-  const extension = toCanonicalExtension(getFileExtension(names[0]!))
-
-  return extensions.map(known => known || extension)
+  return extensions.map(known => known || written.extension)
 }
 
 export interface InlineFileNamer {
@@ -318,14 +275,14 @@ export function createInlineFileNamer(): InlineFileNamer {
 
 /**
  * Turns the unnamed files of one Gemini run into files to save, in the order
- * the run wrote them. Gemini sends the open figures first, then the written
- * files, newest first (checked live on 2026-12-24), so the names the code
- * writes are matched from the end of the list. With more than one file of a
- * type they are used only when their order is certain; otherwise the files
+ * the run wrote them. Gemini sends written files newest first (checked live on
+ * 2026-12-24), so the names the code writes are matched from the end of the
+ * list. They are used only when there is one for each file of the type and,
+ * with more than one file, when their order is certain. Otherwise the files
  * get neutral names, because a wrong name is worse. A figure that was both
- * saved and left open comes back twice: the exact copy is dropped, and so is
- * a copy at another resolution when the code proves that it is one
- * (`leavesSavedFigureOpen`).
+ * saved and left open can come back twice: only an exact copy is dropped. A
+ * copy at another resolution stays, because nothing tells it from another
+ * chart, and a chart shown twice is better than a lost one.
  */
 export function resolveInlineRunFiles(input: {
   files: readonly InlineRunFile[]
@@ -358,25 +315,11 @@ export function resolveInlineRunFiles(input: {
     const total = extensions.filter(other => other === extension).length
     const { names, hasComputedName, isOrderCertain } = written.get(extension)
       ?? { names: [], hasComputedName: true, isOrderCertain: false }
-    const isOnlyFile = names.length === 1 && total === 1
-    const mayHaveOpenFigures = extension === 'png' && names.length < total
     const isExplained = !hasComputedName
-      && (isOnlyFile
-        || (isOrderCertain
-          && (names.length === total || mayHaveOpenFigures)))
+      && names.length === total
+      && (total === 1 || isOrderCertain)
 
     seen.set(extension, position + 1)
-
-    const isCopyOfSavedFigure = isExplained
-      && extension === 'png'
-      && position === 1
-      && names.length === 1
-      && total === 2
-      && leavesSavedFigureOpen(input.code)
-
-    if (isCopyOfSavedFigure) {
-      return
-    }
 
     refs.push({
       provider: 'google',
