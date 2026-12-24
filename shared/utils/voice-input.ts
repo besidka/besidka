@@ -265,14 +265,42 @@ export function findTranscriptionModelByRoute(
 }
 
 /**
+ * The model that takes over a voice model: `replacedBy` on the same route, so
+ * never another provider's key. `null` when none is named or it is legacy
+ * too.
+ */
+export function getVoiceInputReplacement(
+  providers: Providers,
+  entry: Pick<TranscriptionModelEntry, 'route' | 'model'>,
+): TranscriptionModelEntry | null {
+  if (!entry.model.replacedBy) {
+    return null
+  }
+
+  const replacement = findTranscriptionModelByRoute(
+    providers,
+    entry.route,
+    entry.model.replacedBy,
+  )
+
+  if (!replacement || isModelLegacy(replacement.model)) {
+    return null
+  }
+
+  return replacement
+}
+
+/**
  * The voice model a dictation uses (BES-629: no "Automatic"). A saved model
- * is used while it is active and its route has a key. With nothing saved and
- * exactly one direct provider keyed, that provider's default model is used,
- * as there is nothing to choose. Otherwise the answer is `null` and the user
- * picks a model: a saved model that lost its key or was retired is never
- * swapped for another provider's, and a gateway model is used only when the
- * user saved it. The client (tooltip, picker) and the server (the
- * transcription route) call the same function, so they never disagree.
+ * is used while it is active and its route has a key; once it is legacy, the
+ * model its catalog entry names as the replacement is used, on the same route
+ * (BES-626). With nothing saved and exactly one direct provider keyed, that
+ * provider's default model is used, as there is nothing to choose. Otherwise
+ * the answer is `null` and the user picks a model: a saved model that lost
+ * its key or was retired without a replacement is never swapped for another
+ * provider's, and a gateway model is used only when the user saved it. The
+ * client (tooltip, picker) and the server (the transcription route) call the
+ * same function, so they never disagree.
  */
 export function resolveVoiceInputModel(
   providers: Providers,
@@ -286,15 +314,13 @@ export function resolveVoiceInputModel(
       return entry.id === savedModelId
     })
 
-    if (
-      saved
-      && !isModelLegacy(saved.model)
-      && hasRouteKey(saved.route)
-    ) {
-      return saved
+    if (!saved || !hasRouteKey(saved.route)) {
+      return null
     }
 
-    return null
+    return isModelLegacy(saved.model)
+      ? getVoiceInputReplacement(providers, saved)
+      : saved
   }
 
   const keyedDirectProviders = VOICE_INPUT_DIRECT_PROVIDER_IDS.filter(

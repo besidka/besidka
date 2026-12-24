@@ -812,12 +812,12 @@ Choices that differ from or add to sections 5.1 to 5.4 and 14:
   server's single-use code is the backstop against a cross-location replay.
 - **Logs.** evlog logs the callback path without its query
   (`server/plugins/evlog-request-observability.ts`), and its wide events carry
-  connector id, host, step and fixed codes only. That claim covers evlog
-  only: Cloudflare Workers observability records the full request URL of the
-  callback, code and state included. The exposure is bounded (the code is
-  single use, short-lived and bound to the PKCE verifier, which never leaves
-  the Worker; the state is single use), but treat Workers logs as holding
-  them.
+  connector id, host, step and fixed codes only. Cloudflare Workers Logs
+  record the request URL on their own; `observability.redact_query_string` in
+  `wrangler.jsonc` removes its query (BES-675). Until then they held the code
+  and the state. That exposure was bounded: the code is single use,
+  short-lived and bound to the PKCE verifier, which never leaves the Worker,
+  and the state is single use.
 - **Revocation** also runs before a bulk delete and before an account purge,
   never throwing. The credentials are read first; then at most four
   connectors are revoked at a time (each sends its refresh-token and

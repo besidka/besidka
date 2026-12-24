@@ -42,7 +42,7 @@ export function useChatPin() {
     try {
       const response = await $fetch('/api/v1/chats/history/pin', {
         method: 'POST',
-        body: { chatId: chat.id },
+        body: { chatId: chat.id, pinned: !chat.pinnedAt },
       })
 
       setChatContextPinned(chat.slug, response.pinnedAt)

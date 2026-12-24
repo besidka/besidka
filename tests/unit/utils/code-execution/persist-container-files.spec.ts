@@ -123,6 +123,57 @@ describe('persistContainerFiles', () => {
     }))
   })
 
+  it('saves a file Gemini returned inline without any request', async () => {
+    const { persistContainerFiles } = await import(
+      '~~/server/utils/code-execution/persist-container-files'
+    )
+    const fetcher = vi.fn()
+    const tracker = createTracker()
+    const result = await persistContainerFiles({
+      refs: [{
+        provider: 'google',
+        fileId: 'call:0',
+        filename: 'dice.png',
+        base64: Buffer.from(png).toString('base64'),
+      }, {
+        provider: 'google',
+        fileId: 'call:1',
+        filename: 'fake.png',
+        base64: Buffer.from('not an image').toString('base64'),
+      }, {
+        provider: 'google',
+        fileId: 'call:2',
+        filename: 'broken.csv',
+        base64: '%%%',
+      }],
+      provider: 'google',
+      modelId: 'gemini-3.8-flash',
+      userId: 7,
+      apiKey: 'user-key',
+      remainingFileSlots: 10,
+      tracker,
+      logger: { set: vi.fn() },
+      fetcher: fetcher as unknown as typeof fetch,
+    })
+
+    expect(result.saved).toEqual([expect.objectContaining({
+      filename: 'dice.png',
+      url: '/files/key-dice.png?generated=1',
+      mediaType: 'image/png',
+    })])
+    expect(result.skipped).toEqual([
+      { filename: 'broken.csv', reason: 'download-failed' },
+      { filename: 'fake.png', reason: 'type-not-allowed' },
+    ])
+    expect(mocks.persistFile).toHaveBeenCalledWith(expect.objectContaining({
+      originProvider: 'google',
+      originModel: 'gemini-3.8-flash',
+    }))
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(tracker.trackFile).not.toHaveBeenCalled()
+    expect(tracker.trackContainer).not.toHaveBeenCalled()
+  })
+
   it('marks only the images a run made from the user\'s images as edited', async () => {
     const { result } = await run({
       files: {

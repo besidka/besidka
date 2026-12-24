@@ -1743,6 +1743,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/(auth)/signin.spec.ts',
     'tests/unit/pages/(auth)/signup.spec.ts',
     'tests/unit/pages/(auth)/reset-password.spec.ts',
+    'tests/unit/pages/(auth)/new-password.spec.ts',
   ]
 
   const postAuthRedirectTests = [
@@ -3094,6 +3095,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/code-execution/container-files.spec.ts',
     'tests/unit/utils/code-execution/document-validation.spec.ts',
     'tests/unit/utils/code-execution/file-types.spec.ts',
+    'tests/unit/utils/code-execution/inline-files.spec.ts',
     'tests/unit/utils/code-execution/input-files.spec.ts',
     'tests/unit/utils/code-execution/message-parts.spec.ts',
     'tests/unit/utils/code-execution/persist-container-files.spec.ts',
@@ -3189,6 +3191,7 @@ export function getAffectedTests(changedFiles) {
   const externalSearchTests = [
     'tests/unit/utils/search/brave.spec.ts',
     'tests/unit/utils/search/exa.spec.ts',
+    'tests/unit/server/utils/search/result-title.spec.ts',
     'tests/unit/utils/exa-search-level.spec.ts',
     'tests/unit/utils/search/freshness.spec.ts',
     'tests/unit/utils/search/search-budget.spec.ts',
@@ -3244,6 +3247,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/finalize.spec.ts',
     'tests/unit/utils/research/sweep.spec.ts',
     'tests/unit/utils/research/start.spec.ts',
+    'tests/unit/utils/research/clarify.spec.ts',
     'tests/unit/components/Chat/DeepResearchClarify.spec.ts',
     'tests/unit/components/Chat/DeepResearchMeta.spec.ts',
     'tests/unit/components/Chat/DeepResearchPending.spec.ts',
@@ -3659,6 +3663,14 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^app\/utils\/retirement-notice\.ts$/,
+      tests: [
+        'tests/unit/components/ChatInput/ModelsTrigger/ModelDetail.spec.ts',
+        'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
+        'tests/unit/components/Settings/VoiceInput.spec.ts',
+      ],
+    },
+    {
       pattern: /^app\/(utils|composables)\/starter-model\.ts$/,
       tests: [
         'tests/unit/utils/starter-model.spec.ts',
@@ -3701,7 +3713,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/api\/auth\/.*\.ts|server\/utils\/(auth-[a-z-]+|request-public-origin|evlog-attributes)\.ts|server\/utils\/files\/logger\.ts|server\/utils\/account\/security-emails\.ts|server\/utils\/analytics\/activation\.ts|server\/db\/schemas\/auth\.ts|tests\/setup\/helpers\/(auth-harness|memory-extraction-db)\.ts|package\.json|pnpm-lock\.yaml)$/,
+        /^(server\/api\/auth\/.*\.ts|server\/utils\/(auth-[a-z-]+|password-reset-url|request-public-origin|evlog-attributes)\.ts|server\/utils\/files\/logger\.ts|server\/utils\/account\/security-emails\.ts|server\/utils\/analytics\/activation\.ts|server\/db\/schemas\/auth\.ts|tests\/setup\/helpers\/(auth-harness|memory-extraction-db)\.ts|package\.json|pnpm-lock\.yaml)$/,
       tests: [
         'tests/integration/api/auth-social-sign-in.spec.ts',
         'tests/integration/api/auth-email-sign-in.spec.ts',
@@ -3827,7 +3839,7 @@ export function getAffectedTests(changedFiles) {
       tests: turnstileTests,
     },
     {
-      pattern: /^app\/pages\/\(auth\)\/(signin|signup|reset-password)\.vue$/,
+      pattern: /^app\/pages\/\(auth\)\/(signin|signup|reset-password|new-password)\.vue$/,
       tests: turnstileTests,
     },
     {
@@ -4449,7 +4461,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/utils\/search\/(brave|exa|freshness|iso-date|search-budget|search-error|types\.d)\.ts|shared\/utils\/exa-search-level\.ts|server\/utils\/ai\/external-search-cost\.ts)$/,
+        /^(server\/utils\/search\/(brave|exa|freshness|iso-date|result-title|search-budget|search-error|types\.d)\.ts|shared\/utils\/exa-search-level\.ts|server\/utils\/ai\/external-search-cost\.ts)$/,
       tests: [
         ...externalSearchTests,
         'tests/unit/utils/ai/tool-loop.spec.ts',
@@ -5305,7 +5317,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/plugins\/evlog-request-observability\.ts$/,
+      pattern: /^server\/(plugins\/evlog-request-observability|utils\/auth-log-redaction)\.ts$/,
       tests: ['tests/unit/server/plugins/evlog-request-observability.spec.ts'],
     },
     {

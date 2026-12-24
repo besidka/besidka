@@ -82,7 +82,7 @@ export interface PersistContainerFilesResult {
 const FALLBACK_SKIPPED_NAME = 'file'
 
 function describeRef(ref: ContainerFileRef): string {
-  return ref.provider === 'openai' && ref.filename
+  return ref.provider !== 'anthropic' && ref.filename
     ? sanitizeContainerFileName(ref.filename)
     : FALLBACK_SKIPPED_NAME
 }

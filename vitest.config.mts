@@ -24,6 +24,10 @@ const NUXT_CONTENT_SERVER_FETCH = fileURLToPath(
   ),
 )
 
+// The first test that imports the chat route pays for a cold import of its
+// whole graph: about 4 seconds on 4 cores, over the default 5 under load.
+const NODE_TEST_TIMEOUT_MS = 20_000
+
 const BASE_EXCLUDE = [
   'tests/e2e/**/*',
   '**/node_modules/**',
@@ -150,6 +154,7 @@ export default defineConfig(async (configEnv) => {
     },
     include: nodeProjectInclude,
     exclude: [...BASE_EXCLUDE, ...nodeProjectExclude],
+    testTimeout: NODE_TEST_TIMEOUT_MS,
   }
 
   delete nodeProjectTestConfig.environmentOptions
