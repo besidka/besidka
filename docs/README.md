@@ -216,8 +216,9 @@ Add an entry here in the same change that adds a document.
   missing `/_nuxt/` file was a `404` cached for a year and a chunk that
   missed during a deploy failed on every launch; the wrapped Workers entry
   that answers such errors `no-store`, the client heal that refetches broken
-  assets with `cache: 'reload'`, toasts below the legal banner, and the check
-  after a change
+  assets with `cache: 'reload'`, toasts below the legal banner, the KV
+  archive that keeps the chunks of every production build for 30 days
+  (BES-606), why Speed Brain is off (BES-510), and the check after a change
 - `docs/pwa-safari-dock-app-launch.md` - Two macOS Safari Dock app launch
   bugs: WebKit not applying SW-`respondWith` stylesheet responses on a Web
   App process's first document load (fixed, push-only service worker), and
