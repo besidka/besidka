@@ -530,6 +530,14 @@ function connectorNoticeLines(): string[] {
     .flatMap(chunk => chunk.data.lines)
 }
 
+function connectorConsentTitles(): string[] {
+  return mocks.writers.flatMap(writer => writer.write.mock.calls)
+    .map(([chunk]) => chunk)
+    .filter(chunk => chunk.type === 'data-connectors-notice')
+    .flatMap(chunk => chunk.data.consentConnectors)
+    .map(connector => connector.title)
+}
+
 function connectorLogs(): Array<Record<string, any>> {
   return mocks.aiLoggerSet.mock.calls
     .map(([fields]) => fields as Record<string, any>)
@@ -1342,8 +1350,17 @@ describe('connector tools in the chat send', () => {
 
     expect((doStream.mock.calls[0]?.[0] as any)?.tools).toBeUndefined()
     expect(server.requests).toHaveLength(0)
-    expect(connectorNoticeLines().join(' '))
-      .toContain('needs you to review its permissions')
+    expect(connectorNoticeLines()).toEqual([])
+    expect(connectorConsentTitles()).toEqual(['Linear'])
+  })
+
+  it('names an Auto connector it skipped for a stale consent', async () => {
+    seedConnector({ consentVersion: 'old-version', toolMode: 'auto' })
+
+    await runSend({ server, steps: [textChunks('Plain answer.')] })
+
+    expect(server.requests).toHaveLength(0)
+    expect(connectorConsentTitles()).toEqual(['Linear'])
   })
 
   it('never writes an on row for an Auto or Always on connector sent as on',

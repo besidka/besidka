@@ -5,7 +5,7 @@
     @mouseleave="startInterval"
   >
     <div class="flex items-center justify-between gap-4 p-4">
-      <div class="flex items-center gap-4">
+      <div class="flex min-w-0 items-center gap-4">
         <Icon
           :name="getIcon(message?.type)"
           size="20"
@@ -13,17 +13,20 @@
         />
         <div
           v-if="message.description"
-          class="flex flex-col gap-0.5"
+          class="flex min-w-0 flex-col gap-0.5 wrap-anywhere"
         >
           <span class="font-bold">{{ messageTitle }}</span>
           <span class="text-xs opacity-80">{{ message.description }}</span>
         </div>
-        <span v-else>{{ messageTitle }}</span>
+        <span
+          v-else
+          class="min-w-0 wrap-anywhere"
+        >{{ messageTitle }}</span>
       </div>
       <button
         ref="removeButton"
         type="button"
-        class="shrink-0 btn btn-xs btn-circle btn-ghost"
+        class="shrink-0 btn btn-xs btn-circle btn-ghost hitslop"
         @click="removeMessage"
       >
         <Icon name="lucide:x" size="20" />

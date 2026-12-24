@@ -52,7 +52,7 @@ const CHAT_ERROR_SHOWN_EVENT: ClientLandingEventName = 'chat_error_shown'
 const CHAT_ERROR_ACTION_EVENT: ClientLandingEventName = 'chat_error_action'
 
 const CHAT_ERROR_TARGET_PATTERN
-  = /^([a-z-]{1,40}):([a-z0-9-]{1,40})(?::(check-key|switch-model|choose-model))?$/
+  = /^([a-z-]{1,40}):([a-z0-9-]{1,40})(?::(check-key|switch-model|choose-model|review-consent))?$/
 
 const KEY_GUIDE_OPEN_EVENT: ClientLandingEventName = 'key_guide_open'
 

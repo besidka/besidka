@@ -2577,11 +2577,14 @@ describe('getConnectorTools', () => {
         expect(alpha.requests).toHaveLength(0)
         expect(kv.values.has(`connectors:catalog-warmup:${connectorId}`))
           .toBe(false)
+        expect(result.consentConnectors).toEqual([
+          { id: connectorId, title: 'alpha' },
+        ])
         expect(result.summary.catalogSkipped).toBe(1)
       })
 
-    it('skips a catalog connector with stale consent silently, even with '
-      + 'a snapshot', async () => {
+    it('skips a catalog connector with stale consent and names it, even '
+      + 'with a snapshot', async () => {
       const alpha = server('mcp.alpha.example.com')
       const seed = seedOf('alpha', alpha)
       const connectorId = await addConnector(seed)
@@ -2601,10 +2604,13 @@ describe('getConnectorTools', () => {
       expect(result.tools).toEqual({})
       expect(result.catalog).toEqual([])
       expect(result.notices).toEqual([])
+      expect(result.consentConnectors).toEqual([
+        { id: connectorId, title: 'alpha' },
+      ])
       expect(result.summary.catalogSkipped).toBe(1)
     })
 
-    it('turns a stale consent of an optional connector into a notice',
+    it('names an optional connector with a stale consent',
       async () => {
         const alpha = server('mcp.alpha.example.com')
         const seed = seedOf('alpha', alpha, { toolMode: 'always-on' })
@@ -2623,9 +2629,9 @@ describe('getConnectorTools', () => {
         expect(alpha.requests).toHaveLength(0)
         expect(result.tools).toEqual({})
         expect(result.connectorIds).toEqual([])
-        expect(result.notices).toEqual([
-          'alpha needs you to review its permissions on the Connectors page, '
-          + 'so its tools were not used.',
+        expect(result.notices).toEqual([])
+        expect(result.consentConnectors).toEqual([
+          { id: connectorId, title: 'alpha' },
         ])
       })
 
@@ -2644,6 +2650,41 @@ describe('getConnectorTools', () => {
         servers: [alpha],
       })).rejects.toMatchObject({ code: 'CONNECTOR_CONSENT_REQUIRED' })
     })
+
+    it('refuses the send with every connector that needs consent',
+      async () => {
+        const alpha = server('mcp.alpha.example.com')
+        const beta = server('mcp.beta.example.com')
+        const gamma = server('mcp.gamma.example.com')
+        const seeds = [
+          seedOf('alpha', alpha, { toolMode: 'manual' }),
+          seedOf('beta', beta, { toolMode: 'manual' }),
+          seedOf('gamma', gamma, { toolMode: 'manual' }),
+        ]
+        const ids: string[] = []
+
+        for (const seed of seeds) {
+          ids.push(await addConnector(seed))
+        }
+
+        for (const connectorId of [ids[0]!, ids[2]!]) {
+          await updateConnector(testDb.db, userId, connectorId, {
+            consentVersion: 'old-version',
+          })
+        }
+
+        const refusal = await run({
+          connectorSeeds: seeds,
+          servers: [alpha, beta, gamma],
+          keepSeedOrder: true,
+        }).catch(exception => exception)
+
+        expect(refusal).toMatchObject({
+          code: 'CONNECTOR_CONSENT_REQUIRED',
+          data: { connectorId: ids[0], connectorIds: [ids[0], ids[2]] },
+        })
+        expect(beta.requests).toHaveLength(0)
+      })
 
     it('lists live once on the first call, then calls the tool', async () => {
       const alpha = server('mcp.alpha.example.com', {

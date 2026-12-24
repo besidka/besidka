@@ -3682,6 +3682,19 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern:
+        /^(shared\/utils\/connectors-consent|app\/utils\/connector-consent-error)\.ts$/,
+      tests: [
+        'tests/unit/utils/connectors-consent.spec.ts',
+        'tests/unit/utils/connector-consent-error.spec.ts',
+        'tests/unit/utils/chat-error-action.spec.ts',
+        'tests/unit/components/Chat/ConnectorsNotice.spec.ts',
+        'tests/unit/composables/chat.spec.ts',
+        'tests/unit/server/utils/connectors/send-tools.spec.ts',
+        'tests/integration/api/chats-connector-send.spec.ts',
+      ],
+    },
+    {
       pattern: /^app\/utils\/chat-error-action\.ts$/,
       tests: [
         'tests/unit/utils/chat-error-action.spec.ts',

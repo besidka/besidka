@@ -87,6 +87,7 @@
           <ChatConnectorsNotice
             v-if="m.role === 'assistant'"
             :message="m"
+            :consent-connectors="connectorConsentItems.get(m.id)"
           />
           <ChatGoogleToolsWithheld
             v-if="m.role === 'assistant'"
@@ -346,6 +347,8 @@
 <script setup lang="ts">
 import type { FileUIPart, TextUIPart, UIMessage } from 'ai'
 import { parseError } from 'evlog'
+import { getFirstConnectorConsentItems } from '#shared/utils/connectors-consent'
+import type { ConnectorConsentItem } from '#shared/utils/connectors-consent'
 import {
   isChatTestErrorId,
   isChatTestScenario,
@@ -1071,6 +1074,12 @@ watch(() => route.params.slug, () => {
   }
 
   resetMessageSelection()
+})
+
+const connectorConsentItems = computed<
+  Map<string, ConnectorConsentItem[]>
+>(() => {
+  return getFirstConnectorConsentItems(chatSdk.messages)
 })
 
 const selectedMessageInfo = computed(() => {

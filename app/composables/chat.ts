@@ -37,6 +37,10 @@ import {
   toReadableRequestError,
 } from '~/utils/chat-request-errors'
 import {
+  nameConnectorConsentError,
+  readConnectorConsentRefusal,
+} from '~/utils/connector-consent-error'
+import {
   getGenerateImageToolPart,
   isVisibleGenerateImageToolPart,
 } from '~/utils/generated-images'
@@ -191,6 +195,17 @@ function normalizeGenericJsonErrorPayload(
     why?: unknown
     fix?: unknown
   }
+  const connectorIds = readConnectorConsentRefusal(value)
+
+  if (connectorIds) {
+    return nameConnectorConsentError({
+      code: 'connector-consent-required',
+      message: '',
+      connectorIds,
+      requestId,
+    }, [])
+  }
+
   const message = typeof payload.message === 'string'
     ? payload.message
     : typeof payload.statusMessage === 'string'
@@ -1057,6 +1072,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   } = useAutoWebSearch()
   const connectorsFeature = useFeature('connectors')
   const { selection: connectorSelection } = useChatConnectorSelection()
+  const { data: connectorLibrary } = useNuxtData(CONNECTORS_LIBRARY_KEY)
   const isBesidkaToolsAvailable = useBesidkaToolsAvailability()
   const { selection: besidkaToolsSelection } = useBesidkaToolsSelection()
   const isGoogleToolsAvailable = useGoogleToolsAvailability()
@@ -1506,9 +1522,12 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
         toolApprovalRequestError = error
       }
 
-      const parsedError = normalizeChatClientError(error, {
-        requestId: transportRequestId.value,
-      })
+      const parsedError = nameConnectorConsentError(
+        normalizeChatClientError(error, {
+          requestId: transportRequestId.value,
+        }),
+        connectorLibrary.value?.connectors ?? [],
+      )
 
       pendingError.value = parsedError
       handleConsentError(error)
@@ -2685,6 +2704,10 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     }
 
     const classified = classifyToolApprovalError(requestError)
+    const consentError = pendingError.value?.code
+      === 'connector-consent-required'
+      ? pendingError.value
+      : null
 
     pendingError.value = null
     sdkClearError()
@@ -2697,7 +2720,10 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
         sdkMessages.value,
         approvalRequestIds,
       ) as typeof sdkMessages.value
-      useErrorMessage(classified.message, classified.why || classified.fix)
+      useErrorMessage(
+        consentError?.message ?? classified.message,
+        consentError?.fix ?? (classified.why || classified.fix),
+      )
 
       return true
     }

@@ -472,12 +472,13 @@ through `POST /api/v1/events`, with the path pinned to `/chats` (surface
   session for each error (deduped in memory by request id, no storage).
 - `chat_error_action`, target `<error code>:<provider id>:<action>`, when the
   user presses the card's one action: `check-key` (opens the provider's key
-  card), `switch-model` (a Google quota error switches to the default model)
-  or `choose-model` (opens the model picker).
+  card), `switch-model` (a Google quota error switches to the default model),
+  `choose-model` (opens the model picker) or `review-consent` (opens the
+  connector that waits for consent).
 
 `validateChatErrorTarget` in `server/utils/landing/client-events.ts` accepts
 only a known `ChatErrorCode`, a known provider id or `unknown`, and one of the
-three actions, so no message text, model or chat id can be sent. The actions
+four actions, so no message text, model or chat id can be sent. The actions
 come from `app/utils/chat-error-action.ts`. Like every client event these are
 aggregate counters with no user id.
 

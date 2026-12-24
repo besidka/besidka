@@ -478,6 +478,7 @@ import type {
   AnthropicThinkingOption,
 } from '~~/server/utils/providers/anthropic'
 import { CONNECTORS_NOTICE_PART_TYPE } from '#shared/utils/connectors-parts'
+import type { ConnectorConsentItem } from '#shared/utils/connectors-consent'
 import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import { createGoogleToolsWithheldPart } from '#shared/utils/google-tools-withheld'
 import type {
@@ -2998,6 +2999,7 @@ export default defineEventHandler(async (event) => {
   })
 
   const connectorNotices: string[] = []
+  const consentConnectors: ConnectorConsentItem[] = []
   let googleToolsWithheldReason: GoogleToolsWithheldReason | null = null
   let expiredGoogleClients: readonly GoogleClientMode[] = []
   const hashConnectorArgs = createConnectorArgsHasher(
@@ -3189,6 +3191,7 @@ export default defineEventHandler(async (event) => {
           requestId: getRequestId(event),
         })
         connectorNotices.push(...connectorsRun.notices)
+        consentConnectors.push(...connectorsRun.consentConnectors)
 
         if (Object.keys(connectorsRun.tools).length > 0) {
           parsedTools = {
@@ -3917,10 +3920,13 @@ export default defineEventHandler(async (event) => {
           announceGoogleData()
         }
 
-        if (!isResume && connectorNotices.length > 0) {
+        if (
+          !isResume
+          && (connectorNotices.length > 0 || consentConnectors.length > 0)
+        ) {
           writer.write({
             type: CONNECTORS_NOTICE_PART_TYPE,
-            data: { lines: connectorNotices },
+            data: { lines: connectorNotices, consentConnectors },
           })
         }
 
