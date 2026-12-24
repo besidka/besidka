@@ -145,3 +145,25 @@ export function isResearchPastHardLimit(
 ): boolean {
   return state.now - state.startedAt >= state.caps.hardWallClockMs
 }
+
+/**
+ * What one segment may cost: its part of the money that is left after the
+ * report. Segments of one round start at the same time, so they share it.
+ * `null` when the run has no cost cap.
+ */
+export function getResearchSegmentCostShareUsd(input: {
+  costCapUsd: number | null
+  usage: ResearchStepUsage
+  writingReserveUsd: number
+  parallelSegments: number
+}): number | null {
+  if (input.costCapUsd === null) {
+    return null
+  }
+
+  const leftUsd = input.costCapUsd * RESEARCH_WRITING_THRESHOLD
+    - getKnownResearchCostUsd(input.usage)
+    - input.writingReserveUsd
+
+  return Math.max(leftUsd, 0) / Math.max(input.parallelSegments, 1)
+}

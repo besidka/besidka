@@ -37,8 +37,20 @@ const BRAVE_SEARCH_REQUEST_TIMEOUT_MS = 10_000
 const BRAVE_SEARCH_RESULT_COUNT = 8
 const BRAVE_SEARCH_MAX_TOKENS = 3072
 const BRAVE_SEARCH_MAX_TOKENS_PER_URL = 1024
-const BRAVE_SEARCH_QUERY_MAX_LENGTH = 400
+export const BRAVE_SEARCH_QUERY_MAX_LENGTH = 400
 const BRAVE_SEARCH_SNIPPET_SEPARATOR = '\n'
+
+export interface BraveSearchSize {
+  resultCount: number
+  maxTokens: number
+  maxTokensPerUrl: number
+}
+
+const BRAVE_CHAT_SEARCH_SIZE: BraveSearchSize = {
+  resultCount: BRAVE_SEARCH_RESULT_COUNT,
+  maxTokens: BRAVE_SEARCH_MAX_TOKENS,
+  maxTokensPerUrl: BRAVE_SEARCH_MAX_TOKENS_PER_URL,
+}
 
 interface BraveGroundingResult {
   url?: string
@@ -96,11 +108,12 @@ function readPublishedDate(
 
 function normalizeBraveResults(
   response: BraveLlmContextResponse,
+  resultCount: number,
 ): ExternalSearchResult[] {
   const results = response.grounding?.generic ?? []
   const sources = response.sources ?? {}
 
-  return results.slice(0, BRAVE_SEARCH_RESULT_COUNT).map((result) => {
+  return results.slice(0, resultCount).map((result) => {
     const source = result.url ? sources[result.url] : undefined
     const publishedDate = readPublishedDate(source)
 
@@ -129,26 +142,28 @@ function normalizeBraveResults(
  * `enable_source_metadata=true` adds per-URL title, hostname and age. It is
  * billed as one Search-plan request, the same unit as Web Search. Auth is
  * `X-Subscription-Token`, not `Bearer` — Brave's one deviation from the
- * pattern every other provider in this app uses.
+ * pattern every other provider in this app uses. Custom research passes its
+ * own `size`; the price of a request does not depend on it.
  */
-async function executeBraveSearch(
+export async function executeBraveSearch(
   apiKey: string,
   query: string,
   freshness: SearchFreshness | undefined,
   abortSignal: AbortSignal | undefined,
   logger?: LoggerLike,
+  size: BraveSearchSize = BRAVE_CHAT_SEARCH_SIZE,
 ): Promise<ExternalSearchToolOutput> {
   const url = new URL(BRAVE_SEARCH_API_URL)
 
   url.searchParams.set('q', query)
-  url.searchParams.set('count', String(BRAVE_SEARCH_RESULT_COUNT))
+  url.searchParams.set('count', String(size.resultCount))
   url.searchParams.set(
     'maximum_number_of_tokens',
-    String(BRAVE_SEARCH_MAX_TOKENS),
+    String(size.maxTokens),
   )
   url.searchParams.set(
     'maximum_number_of_tokens_per_url',
-    String(BRAVE_SEARCH_MAX_TOKENS_PER_URL),
+    String(size.maxTokensPerUrl),
   )
   url.searchParams.set('enable_source_metadata', 'true')
 
@@ -190,7 +205,7 @@ async function executeBraveSearch(
   }
 
   const body = await response.json() as BraveLlmContextResponse
-  const results = normalizeBraveResults(body)
+  const results = normalizeBraveResults(body, size.resultCount)
 
   logger?.set({
     attributes: {

@@ -1,0 +1,67 @@
+import { describe, expect, it, vi } from 'vitest'
+import { writeResearchReport } from '~~/server/utils/research/custom/report'
+import { createResearchTracker } from '~~/server/utils/research/custom/tracker'
+import {
+  createResearchJob,
+  createScriptedResearchModel,
+  type ScriptedAnswer,
+} from '../../../../setup/helpers/research-run'
+
+const notes = [{
+  title: 'Prices',
+  notes: 'Cheap [S1].',
+  sources: [{ id: 'S1', url: 'https://a.example/one', title: 'One' }],
+}]
+
+async function write(answer: ScriptedAnswer) {
+  const { model, requests } = createScriptedResearchModel(() => answer)
+  const report = await writeResearchReport({
+    model,
+    tracker: createResearchTracker({
+      job: createResearchJob(),
+      abort: vi.fn(),
+      save: async () => ({ isActive: true, stopRequested: false }),
+    }),
+    signal: new AbortController().signal,
+    brief: 'Compare heat pumps.',
+    plan: {
+      title: 'Heat pumps',
+      parts: [
+        { title: 'Prices', questions: ['a'] },
+        { title: 'Noise', questions: ['b'] },
+      ],
+    },
+    notes,
+    preset: 'quick',
+    now: Date.now(),
+  })
+
+  return { report, prompt: requests[0]!.prompt }
+}
+
+describe('writeResearchReport', () => {
+  it('tells the model which parts are missing', async () => {
+    const { prompt, report } = await write('Cheap [1].')
+
+    expect(prompt).toContain('Not researched, say so in the report:\\n- Noise')
+    expect(prompt).toContain('[1] One (a.example)')
+    expect(report).toMatchObject({
+      text: 'Cheap [1](https://a.example/one).',
+      isTruncated: false,
+    })
+  })
+
+  it('keeps a long report that the model could not finish', async () => {
+    const { report } = await write({
+      text: 'word '.repeat(600),
+      finishReason: 'length',
+    })
+
+    expect(report.isTruncated).toBe(true)
+  })
+
+  it('refuses a short piece of a report', async () => {
+    await expect(write({ text: 'word', finishReason: 'length' }))
+      .rejects.toThrow('The model did not finish the report.')
+  })
+})

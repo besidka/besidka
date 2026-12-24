@@ -22,18 +22,17 @@ const LOW_SHARE_OF_CAPS = 0.6
 const SYSTEM_TOKENS = 1500
 
 /** Notes of earlier segments that a segment reads. */
-const PRIOR_NOTES_TOKENS = 6000
+const PRIOR_NOTES_TOKENS = 4000
 
-/** One tool result, as a segment keeps it in its context. */
-const TOOL_RESULT_TOKENS: Record<ResearchSearchProvider, number> = {
-  exa: 4000,
-  brave: 5000,
+/** The results of one search, with the extracts of their pages. */
+const SEARCH_RESULT_TOKENS: Record<ResearchSearchProvider, number> = {
+  exa: 3000,
+  brave: 6000,
 }
 
-/** Older tool results are replaced by a short list of links. */
-const TOOL_RESULTS_KEPT = 2
+const PAGE_TOKENS = 2000
 
-const SEGMENT_REQUESTS = { low: 4, high: 9 }
+const SEGMENT_REQUESTS = { low: 4, high: 7 }
 
 const SEGMENT_OUTPUT_TOKENS = { low: 2000, high: 5000 }
 
@@ -62,22 +61,26 @@ export interface EstimateResearchCostInput {
   tokenFamily: KnowledgeTokenFamily
 }
 
-function estimateSegmentInputTokens(
+/**
+ * Every request of a segment repeats what it found so far, so on average it
+ * carries half of the evidence.
+ */
+function estimateResearchInputTokens(
+  caps: ResearchBudgetCaps,
   searchProvider: ResearchSearchProvider,
   briefTokens: number,
   end: EstimateEnd,
 ): number {
-  let tokens = 0
+  const requests = SEGMENT_REQUESTS[end]
+  const share = end === 'low' ? LOW_SHARE_OF_CAPS : 1
+  const evidenceTokens = share * (
+    caps.searchCalls * SEARCH_RESULT_TOKENS[searchProvider]
+    + caps.pageReads * PAGE_TOKENS
+  )
 
-  for (let request = 1; request <= SEGMENT_REQUESTS[end]; request += 1) {
-    tokens += SYSTEM_TOKENS
-      + PRIOR_NOTES_TOKENS
-      + briefTokens
-      + Math.min(request - 1, TOOL_RESULTS_KEPT)
-      * TOOL_RESULT_TOKENS[searchProvider]
-  }
-
-  return tokens
+  return caps.segments * requests
+    * (SYSTEM_TOKENS + PRIOR_NOTES_TOKENS + briefTokens)
+    + evidenceTokens * requests / 2
 }
 
 function estimateReportInputTokens(
@@ -96,7 +99,8 @@ function estimateTokens(
   end: EstimateEnd,
 ): { input: number, output: number } {
   const { caps, searchProvider } = input
-  const segmentInput = estimateSegmentInputTokens(
+  const researchInput = estimateResearchInputTokens(
+    caps,
     searchProvider,
     briefTokens,
     end,
@@ -105,7 +109,7 @@ function estimateTokens(
   return {
     input: PLAN_INPUT_TOKENS
       + briefTokens
-      + caps.segments * segmentInput
+      + researchInput
       + estimateReportInputTokens(caps, briefTokens),
     output: PLAN_OUTPUT_TOKENS[end]
       + caps.segments * SEGMENT_OUTPUT_TOKENS[end]

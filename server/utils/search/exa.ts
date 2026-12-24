@@ -39,7 +39,7 @@ const EXA_SEARCH_REQUEST_TIMEOUT_MS = 15_000
 const EXA_DEEP_SEARCH_REQUEST_TIMEOUT_MS = 55_000
 const EXA_SEARCH_NUM_RESULTS = 10
 const EXA_SEARCH_TEXT_MAX_CHARACTERS = 1500
-const EXA_SEARCH_QUERY_MAX_LENGTH = 400
+export const EXA_SEARCH_QUERY_MAX_LENGTH = 400
 const EXA_SEARCH_HIGHLIGHT_SEPARATOR = ' '
 
 interface ExaSearchResult {
@@ -113,15 +113,17 @@ function normalizeExaResults(
  * 0.004 for `lite` and 0.012 for `deep` (2026-10-23, both HTTP 200 with
  * 10/10 results carrying text). `deep` is slow (9.25s observed, 4-15s
  * documented), so it gets a longer timeout than `lite`/`auto`.
- * Auth is `x-api-key`, not `Bearer`.
+ * Auth is `x-api-key`, not `Bearer`. Custom research passes a smaller
+ * `resultCount`, never a larger one: the price covers up to 10 results.
  */
-async function executeExaSearch(
+export async function executeExaSearch(
   apiKey: string,
   query: string,
   searchLevel: ExaSearchLevel,
   freshness: SearchFreshness | undefined,
   abortSignal: AbortSignal | undefined,
   logger?: LoggerLike,
+  resultCount: number = EXA_SEARCH_NUM_RESULTS,
 ): Promise<ExternalSearchToolOutput> {
   const timeoutSignal = AbortSignal.timeout(
     searchLevel === 'deep'
@@ -144,7 +146,7 @@ async function executeExaSearch(
       body: JSON.stringify({
         query,
         type: searchLevel,
-        numResults: EXA_SEARCH_NUM_RESULTS,
+        numResults: resultCount,
         contents: {
           text: { maxCharacters: EXA_SEARCH_TEXT_MAX_CHARACTERS },
         },

@@ -24,8 +24,10 @@ interface WranglerConfig extends BindingBlock {
   env: {
     production: BindingBlock & {
       vars: Vars
+      workflows: Array<Record<string, unknown>>
       previews: BindingBlock & {
         vars: Vars
+        workflows: Array<Record<string, unknown>>
       }
     }
   }
@@ -103,6 +105,24 @@ describe('wrangler.jsonc previews block', () => {
     expect(previews.services).toEqual([
       { ...binding, service: 'besidka-doc-renderer-preview' },
     ])
+  })
+
+  it('binds previews to their own research Workflow', () => {
+    const binding = {
+      binding: 'RESEARCH_WORKFLOW',
+      class_name: 'ResearchWorkflow',
+    }
+
+    expect(production.workflows).toEqual([{
+      ...binding,
+      name: 'besidka-research',
+      script_name: 'besidka-research',
+    }])
+    expect(previews.workflows).toEqual([{
+      ...binding,
+      name: 'besidka-research-preview',
+      script_name: 'besidka-research-preview',
+    }])
   })
 
   it('keeps previews vars in parity with top-level vars except overrides',

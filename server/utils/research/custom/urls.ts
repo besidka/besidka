@@ -1,0 +1,38 @@
+const TRACKING_PARAMETER = /^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$|ref$)/
+
+/**
+ * One spelling for one page, so a page found twice counts once. `null` for
+ * anything that is not a web address.
+ */
+export function toResearchSourceKey(url: string): string | null {
+  let parsed: URL
+
+  try {
+    parsed = new URL(url)
+  } catch {
+    return null
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return null
+  }
+
+  for (const name of [...parsed.searchParams.keys()]) {
+    if (TRACKING_PARAMETER.test(name)) {
+      parsed.searchParams.delete(name)
+    }
+  }
+
+  const host = parsed.hostname.replace(/^www\./, '')
+  const path = parsed.pathname.replace(/\/+$/, '')
+
+  return `${host}${path}${parsed.search}`
+}
+
+export function getResearchSourceHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}

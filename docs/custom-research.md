@@ -5,8 +5,8 @@ direct or through a gateway, and searches with the user's own Brave or Exa key.
 Besidka runs every search itself. For the research agents that a provider hosts
 (Google), see [`deep-research.md`](deep-research.md).
 
-**Status:** the data model, the limits and the estimate exist (BES-251). Nothing
-starts a run yet.
+**Status:** the data model, the limits, the estimate (BES-251) and the steps of
+a run (BES-255) exist. Nothing starts a run yet.
 
 ## Data
 
@@ -55,6 +55,56 @@ cascade from the job.
   of the question.
 - Brave has no page reads. Its results already carry extracts of the pages.
 
+## Steps
+
+The code is in `server/utils/research/custom/`. `runResearchStep()` is the one
+entry point: the background Worker ([`research-orchestrator.md`](research-orchestrator.md))
+asks for `advance` between rounds and for the named steps in a round.
+
+| Step | Does | Leaves behind |
+|---|---|---|
+| `advance` | Gives up lost steps, adds up the usage, decides what comes next, ends the run | `progress` on the job |
+| `plan` | One request: splits the brief into parts | `plan.json` |
+| `segment-<n>` | The model searches and reads in a loop, then writes notes with source ids. Two run at the same time | `notes/segment-<n>.json` |
+| `report`, `report-2` | One request: the report from all notes. The second is the only retry | `report.json` |
+
+- **`advance` decides from the rows alone** (`decideNextResearchRound`), so the
+  same question asked twice gets the same answer. It is the only writer of the
+  progress on the job. A step that still runs when it is asked has lost its
+  connection and counts as failed.
+- **Any model works.** The plan is JSON in plain text, because many models
+  behind a gateway have no structured output, and a general plan replaces one
+  that cannot be read. A model that never calls a tool gets the results of the
+  plan's own questions. A model that searches until its limit is asked for the
+  notes in a request without tools, so no provider needs a forced tool choice.
+- **Paid work is not lost.** Notes are written even when the search loop breaks.
+  When the report fails twice, or the time is over, the user gets the notes with
+  their links.
+- **Money.** Each segment has its own share of what the cost cap leaves after
+  the report (`getResearchSegmentCostShareUsd`) and starts no search round that,
+  with the notes after it, would go over that share. The cost is the amount that
+  the gateway billed, else the catalog price. A cost that nobody reports sets
+  `hasUnknownCost`. One request can still end above its share, because its price
+  is known only after it.
+- **Cancel.** A step reads the job after every model request and stops when the
+  job has ended.
+
+## Evidence and sources
+
+Steps hand text to each other through R2, under `research/<job id>/`, and only
+while the run lasts. Afterwards only the report and its links stay.
+
+- The model has two tools: `web_search_exa` or `web_search_brave`, and `read_url`
+  with Exa. Besidka runs both on the user's key. The model names a page by the
+  id that a search returned, so it cannot open or cite any other address, and
+  the Worker itself never requests a page.
+- Results pass the same screening for prompt injections as in a chat and are
+  marked as untrusted text.
+- `finishResearchReport()` checks the text of the report: a source number or an
+  address that no search returned is removed, the rest become numbered links,
+  and a quote is cut after 25 words. The limits of two quotes for each source
+  and a tenth of the report are instructions to the model, not checks.
+
 ## Estimate
 
 `estimateResearchCost()` gives a low and a high price before the start: the
@@ -66,6 +116,8 @@ cents, from $0.05 to $25.
   assumptions about the shape of a run. Real runs correct them (BES-284).
 - An unknown price of the model or of a search gives no price, never 0. The
   other limits still hold.
+- A segment repeats what it found in every request, so the estimate grows with
+  the number of requests. That is why their number is limited.
 - Prompt caching is left out, so the estimate is rather too high.
 - The price of a model comes from `resolveModelPricePerMillion()`, for direct
   providers and for the catalogs of all three gateways.

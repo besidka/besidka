@@ -157,6 +157,19 @@ describe('runResearch', () => {
     expect(requests).toHaveLength(3)
   })
 
+  it.each([408, 429])('retries advance after a %i answer', async (status) => {
+    const { step } = createStepRunner(3)
+    const { env, requests } = createApp((_request, call) => {
+      return call < 3
+        ? new Response(null, { status })
+        : Response.json({ state: 'finished' })
+    })
+
+    await expect(runResearch({ env, params, step }))
+      .resolves.toEqual({ rounds: 1 })
+    expect(requests).toHaveLength(3)
+  })
+
   it.each([401, 404, 410])('ends the run on a %i answer', async (status) => {
     const { step } = createStepRunner(3)
     const { env, requests } = createApp(() => {
