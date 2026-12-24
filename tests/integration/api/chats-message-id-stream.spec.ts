@@ -1568,6 +1568,20 @@ describe('chat stream message ids', () => {
         expect(mocks.generatedMessageIds.length).toBeGreaterThan(0)
       })
 
+    it('takes over any run the stop route named and expects a late write of '
+      + 'the others', async () => {
+      const heldRunId = '6f0c6b38-4f7e-4d8e-9a3c-1f2b3c4d5e6f'
+      const lateRunId = '0b9c2f0e-5d0a-4c55-8f43-6f8d1f9d6a11'
+      const { response } = await sendWithLease(
+        serializeGenerationLease({ runId: heldRunId, renewedAt: Date.now() }),
+        {},
+        { body: { stoppedRunIds: [lateRunId, heldRunId] } },
+      )
+
+      expect(isPendingResponse(response)).toBe(false)
+      expect(mocks.generatedMessageIds.length).toBeGreaterThan(0)
+    })
+
     it('does not take over a live run with a stopped id of another run',
       async () => {
         const { response } = await sendWithLease(

@@ -681,6 +681,7 @@ const chatSendBodySchema = z.object({
     .optional(),
   runId: generationRunIdSchema,
   stoppedRunId: z.uuid().optional(),
+  stoppedRunIds: z.array(z.uuid()).max(2).optional(),
   timeZone: requestTimeZoneSchema,
   messages: z.array(incomingUserMessageSchema).length(1),
   voiceInput: messageVoiceInputListSchema.optional(),
@@ -1416,12 +1417,16 @@ export default defineEventHandler(async (event) => {
   // execute() below) so a retry within that window gets a lightweight
   // "still working" signal instead of starting a duplicate generation.
   let supersededRunId: string | undefined
+  const stoppedRunIds = isResume
+    ? []
+    : sendBody.stoppedRunIds
+      ?? [sendBody.stoppedRunId].filter(runId => runId !== undefined)
 
   if (!isResume && newMessage.role === 'user' && persistedUserIndex >= 0) {
     const leaseState = await readGenerationLeaseState(
       useKV(),
       generationInProgressKvKey(chat.id, newMessage.id),
-      { stoppedRunId: sendBody.stoppedRunId },
+      { stoppedRunIds },
     )
 
     if (leaseState.state === 'stopped' || leaseState.state === 'stale') {
@@ -3786,8 +3791,9 @@ export default defineEventHandler(async (event) => {
         key: generatingKey,
         runId: generationRunId,
         logger,
-        supersededRunId: supersededRunId
-          ?? (isResume ? undefined : sendBody.stoppedRunId),
+        supersededRunIds: supersededRunId
+          ? [supersededRunId, ...stoppedRunIds]
+          : stoppedRunIds,
         onStopped: () => {
           generationAbort.abort(GENERATION_STOPPED_REASON)
         },

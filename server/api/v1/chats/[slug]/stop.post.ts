@@ -23,12 +23,13 @@ const STOP_RATE_WINDOW_SECONDS = 60
  * the lease: the user message of a send, or the assistant message of an
  * approval or round continuation. `runId` is the id the client gave to the
  * run, so a Stop pressed before that run holds its lease still ends it
- * (BES-419); without it only the lease names the run. The answer names the
- * stopped run; the client sends it back with its retry, so the retry takes
- * over even when its KV read has not seen the stop yet. The client sends the
- * stop with `keepalive` and waits at most 2 s for it. 30 stops a minute per
- * user; a KV failure of the counter lets the stop through, because it only
- * ends the user's own run.
+ * (BES-419); without it only the lease names the run. The answer names
+ * the stopped runs (`runIds`; `runId` is the first one, for a page from an
+ * older build); the client sends them back with its retry, so the retry
+ * takes over even when its KV read has not seen the stop yet. The client
+ * sends the stop with `keepalive` and waits at most 2 s for it. 30 stops a
+ * minute per user; a KV failure of the counter lets the stop through,
+ * because it only ends the user's own run.
  */
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -108,7 +109,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const result = await stopGenerationLease(
+  const { hadLease, runIds } = await stopGenerationLease(
     kv,
     generationInProgressKvKey(chat.id, body.data.messageId),
     body.data.runId,
@@ -119,11 +120,11 @@ export default defineEventHandler(async (event) => {
     chatId: chat.id,
     attributes: {
       generationStop: {
-        hadLease: result.hadLease,
-        ...(result.runId ? { runId: result.runId } : {}),
+        hadLease,
+        ...(runIds.length > 0 ? { runIds } : {}),
       },
     },
   })
 
-  return { stopped: result.hadLease, runId: result.runId }
+  return { stopped: hadLease, runId: runIds[0] ?? null, runIds }
 })

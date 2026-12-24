@@ -1126,7 +1126,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   const isContinuationRequest = shallowRef<boolean>(false)
   let pendingStopRequest: Promise<void> | null = null
   let requestedRun: { messageId: string, runId: string } | null = null
-  let stoppedRun: { messageId: string, runId: string } | null = null
+  let stoppedRuns: { messageId: string, runIds: string[] } | null = null
   let isPendingGenerationRetry = false
   let pendingRetryAttempts = 0
   let pendingRetryTimeoutId: ReturnType<typeof setTimeout> | undefined
@@ -2171,13 +2171,13 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
    * Tells the server the user stopped the reply, so it ends the run and
    * frees the chat at once and Retry does not wait for the old run's lease.
    * Sent with `keepalive`, so it still goes out when the page is closing;
-   * a failure only means Retry may wait for the lease as before. The run it
-   * stopped goes back with the retry of the same message.
+   * a failure only means Retry may wait for the lease as before. The runs it
+   * stopped go back with the retry of the same message.
    */
   async function requestGenerationStop(messageId: string): Promise<void> {
     const runField = takeRequestedRunField(messageId)
 
-    stoppedRun = null
+    stoppedRuns = null
 
     try {
       const response = await $fetch(`/api/v1/chats/${chatSlug}/stop`, {
@@ -2186,8 +2186,8 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
         keepalive: true,
       })
 
-      stoppedRun = response.runId
-        ? { messageId, runId: response.runId }
+      stoppedRuns = response.runIds.length > 0
+        ? { messageId, runIds: response.runIds }
         : null
     } catch {
       return
@@ -2208,33 +2208,30 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   }
 
   /**
-   * The id of the run a Stop ends. Left out while the request only waits for
-   * another run: that run holds the lease, and the id of this request names
-   * a run that never started.
+   * The id of the run a Stop ends. The request may only wait for another run
+   * that holds the lease. The server then stops that run too, and marking a
+   * run that never started does no harm.
    */
   function takeRequestedRunField(messageId: string): { runId?: string } {
     const run = requestedRun
 
     requestedRun = null
 
-    return run?.messageId === messageId
-      && waitingForPreviousReplySince.value === 0
-      ? { runId: run.runId }
-      : {}
+    return run?.messageId === messageId ? { runId: run.runId } : {}
   }
 
   function getStoppedRunField(
     messageId: string | undefined,
-  ): { stoppedRunId?: string } {
-    if (!stoppedRun || stoppedRun.messageId !== messageId) {
+  ): { stoppedRunIds?: string[] } {
+    if (!stoppedRuns || stoppedRuns.messageId !== messageId) {
       return {}
     }
 
-    const { runId } = stoppedRun
+    const { runIds } = stoppedRuns
 
-    stoppedRun = null
+    stoppedRuns = null
 
-    return { stoppedRunId: runId }
+    return { stoppedRunIds: runIds }
   }
 
   function getVoiceInputField(

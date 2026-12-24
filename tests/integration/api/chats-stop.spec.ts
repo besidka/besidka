@@ -115,7 +115,7 @@ describe('POST /api/v1/chats/:slug/stop', () => {
       await holdLease(chat.id, 'user-msg-1', 'run-1')
 
       expect(await call(chat.slug, { messageId: 'user-msg-1' }))
-        .toEqual({ stopped: true, runId: 'run-1' })
+        .toEqual({ stopped: true, runId: 'run-1', runIds: ['run-1'] })
       expect(kv.values.has(generationInProgressKvKey(chat.id, 'user-msg-1')))
         .toBe(false)
       expect(kv.values.get(generationStopKvKey('run-1'))).toBe('1')
@@ -125,7 +125,7 @@ describe('POST /api/v1/chats/:slug/stop', () => {
       )).toEqual({ state: 'free' })
       expect(mocks.loggerSet).toHaveBeenCalledWith(expect.objectContaining({
         attributes: {
-          generationStop: { hadLease: true, runId: 'run-1' },
+          generationStop: { hadLease: true, runIds: ['run-1'] },
         },
       }))
     })
@@ -136,7 +136,20 @@ describe('POST /api/v1/chats/:slug/stop', () => {
       const runId = '6f0c6b38-4f7e-4d8e-9a3c-1f2b3c4d5e6f'
 
       expect(await call(chat.slug, { messageId: 'user-msg-1', runId }))
-        .toEqual({ stopped: false, runId })
+        .toEqual({ stopped: false, runId, runIds: [runId] })
+      expect(kv.values.get(generationStopKvKey(runId))).toBe('1')
+    })
+
+  it('stops the run that holds the lease too when the client waits for it',
+    async () => {
+      const chat = await seedChat(testDb.db, userId)
+      const runId = '6f0c6b38-4f7e-4d8e-9a3c-1f2b3c4d5e6f'
+
+      await holdLease(chat.id, 'user-msg-1', 'run-1')
+
+      expect(await call(chat.slug, { messageId: 'user-msg-1', runId }))
+        .toEqual({ stopped: true, runId, runIds: [runId, 'run-1'] })
+      expect(kv.values.get(generationStopKvKey('run-1'))).toBe('1')
       expect(kv.values.get(generationStopKvKey(runId))).toBe('1')
     })
 
@@ -144,7 +157,7 @@ describe('POST /api/v1/chats/:slug/stop', () => {
     const chat = await seedChat(testDb.db, userId)
 
     expect(await call(chat.slug, { messageId: 'user-msg-1' }))
-      .toEqual({ stopped: false, runId: null })
+      .toEqual({ stopped: false, runId: null, runIds: [] })
   })
 
   it('never touches another user\'s chat', async () => {

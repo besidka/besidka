@@ -41,7 +41,11 @@ const sdk = vi.hoisted(() => ({
   errorMessage: vi.fn(),
   fetch: vi.fn(async (url: string) => {
     if (url.endsWith('/stop')) {
-      return { stopped: true, runId: 'run-stopped' }
+      return {
+        stopped: true,
+        runId: 'run-stopped',
+        runIds: ['run-stopped', 'run-before'],
+      }
     }
 
     throw new Error('Not mocked')
@@ -644,19 +648,27 @@ describe('useChat stop and retry', () => {
       })
     })
 
-  it('names no run in the stop while it only waits for another run',
+  it('names the run that started after a wait for the previous reply',
     async () => {
       const chat = await mountStopChat(streamingChat())
+      const send = () => {
+        return sdk.options!.transport.prepareSendMessagesRequest({
+          messages: [streamingChat()[0]!],
+        }).body
+      }
 
-      sdk.options!.transport.prepareSendMessagesRequest({
-        messages: [streamingChat()[0]!],
-      })
+      send()
       sdk.options!.onData({ type: 'data-generation-pending', data: {} })
+
+      const { runId } = send()
+
+      sdk.status!.value = 'streaming'
       chat.stop()
 
+      expect(runId).toEqual(expect.any(String))
       expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/slug-1/stop', {
         method: 'POST',
-        body: { messageId: 'user-1' },
+        body: { messageId: 'user-1', runId },
         keepalive: true,
       })
     })
@@ -715,9 +727,9 @@ describe('useChat stop and retry', () => {
       messages: [userMessage],
     }).body
 
-    expect(otherBody).not.toHaveProperty('stoppedRunId')
-    expect(retryBody.stoppedRunId).toBe('run-stopped')
-    expect(laterBody).not.toHaveProperty('stoppedRunId')
+    expect(otherBody).not.toHaveProperty('stoppedRunIds')
+    expect(retryBody.stoppedRunIds).toEqual(['run-stopped', 'run-before'])
+    expect(laterBody).not.toHaveProperty('stoppedRunIds')
   })
 
   it('Cancel ends the wait without stopping the other reply', async () => {

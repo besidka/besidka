@@ -330,7 +330,8 @@ in between.
    owner's chat or 404, 30 stops a minute per user, strict body; the path
    has no WAF-blocked word) writes `chat-generation-stop:<runId>` (5
    minutes), deletes the lease, even when its own read saw none, and
-   answers `{ stopped, runId }`. Its own wide event (`generationStop`) is
+   answers `{ stopped, runId, runIds }`, where `runIds` are all the runs it
+   marked: the one the client named and the one the lease named. Its own wide event (`generationStop`) is
    the line a user Stop always leaves.
 3. **The run ends cleanly.** On its next check the run sees the marker, or
    sees its own lease gone after it had seen it once, aborts `streamText`
@@ -339,13 +340,14 @@ in between.
    dropped and `data-reply-stopped` is the last part. A stopped reply sends
    no "reply ready" push.
 4. **Retry takes over.** A send for the same message waits only for a live
-   run. It takes over a stopped run (marker present, or the run id the
-   client got from the stop route and sends back as `stoppedRunId`) or a
+   run. It takes over a stopped run (marker present, or a run id the
+   client got from the stop route and sends back in `stoppedRunIds`) or a
    run whose last renewal is older than 90 s (`GENERATION_LEASE_STALE_MS`:
    30 s renewal + 10 s check + 30 s read cache + 20 s slack), and logs
    `attributes.generationGuard.takeover`. A second tab whose run renews on
-   time still gets the pending answer, and a `stoppedRunId` that names
-   another run changes nothing.
+   time still gets the pending answer, and `stoppedRunIds` that name
+   other runs change nothing. The retry also expects one late write from
+   each of those runs and takes its lease back after it.
 5. **One reply per message.** The replay short-circuit (#263) skips stopped
    replies and the model history of the retry leaves them out. Right before
    any send stores its reply, it reads D1 (consistent, unlike KV) for the
@@ -374,7 +376,7 @@ in between.
    and block every retry for the stale window, because those paths have no
    cleanup. The setup itself (file checks, key decryption, tool loading)
    runs twice in that race; only the provider call is guarded.
-   The client sends `stoppedRunId` once, with the first retry after the
+   The client sends `stoppedRunIds` once, with the first retry after the
    stop, so a stale id cannot take over a later run.
 6. **One steady state.** While a resend keeps getting
    `data-generation-pending`, the Stop button stays (no flip on each 4 s
@@ -383,7 +385,7 @@ in between.
    `useChat`). Cancel ends the wait only and never calls the stop route, so
    a reply another tab is writing keeps running; Stop is the button that
    ends it. Retry and a new message wait at most 2 s for a pending stop
-   request, so the retry can carry `stoppedRunId`.
+   request, so the retry can carry `stoppedRunIds`.
 7. **A line when the client leaves.** The response stream is wrapped
    (`withClientDisconnect` in `server/utils/chats/stream-disconnect.ts`);
    when the client stops reading it, the route ships an `AI stream client
@@ -411,8 +413,8 @@ Every read in `generation-lease.ts` passes `cacheTtl: 30`.
 
 | Question | Answer | What the design does |
 | --- | --- | --- |
-| Can the retry, after the stop route deleted the lease, still read the old lease? | Yes. In the same location it is usually gone at once; not guaranteed, and in another location up to the cache lifetime (30 s with our reads, 60 s or more when another reader used the default). | The client sends the stopped run id back as `stoppedRunId`; a lease that names it counts as stopped without any fresh read. Without it the retry would also have to read the marker, whose "missing" answer the old run's own polling keeps cached. A cached old lease is only ever older, so a dead run still turns stale on time. |
-| Can a still-running invocation keep reading a cached "no marker" and miss the stop? | Yes, for up to one cache lifetime, because it polls its marker every 10 s and so keeps a negative entry cached in its location. | Two independent signals: the marker and its own lease disappearing (the stop route deletes it even when its read saw nothing). Both are bounded by one cache lifetime. If the run still renews once in that window, it rewrites its old lease over a retry's: the retry knows the run it took over (`supersededRunId`) and writes its own lease back instead of ending, and the old run ends as `taken-over` on its next fresh read. |
+| Can the retry, after the stop route deleted the lease, still read the old lease? | Yes. In the same location it is usually gone at once; not guaranteed, and in another location up to the cache lifetime (30 s with our reads, 60 s or more when another reader used the default). | The client sends the stopped run ids back as `stoppedRunIds`; a lease that names it counts as stopped without any fresh read. Without it the retry would also have to read the marker, whose "missing" answer the old run's own polling keeps cached. A cached old lease is only ever older, so a dead run still turns stale on time. |
+| Can a still-running invocation keep reading a cached "no marker" and miss the stop? | Yes, for up to one cache lifetime, because it polls its marker every 10 s and so keeps a negative entry cached in its location. | Two independent signals: the marker and its own lease disappearing (the stop route deletes it even when its read saw nothing). Both are bounded by one cache lifetime. If the run still renews once in that window, it rewrites its old lease over a retry's: the retry knows the run it took over (`supersededRunIds`) and writes its own lease back instead of ending, and the old run ends as `taken-over` on its next fresh read. |
 | Can a second tab judge a live run stale from a cached `renewedAt`? | Yes, the cached value can be up to 30 s older than the real one. | The stale threshold (90 s) is above the longest honest age (40 s between renewals + 30 s cache). |
 | Can two replies be stored for one message? | Through KV alone, yes: a stopped run can read its own cached lease and no marker for up to 40 s and finish as `current`. | Not left to KV: right before the insert every send reads D1; the first answered reply of a turn wins, a stopped reply never lands after anything, and stopped replies are deleted by the reply that replaces them. Which reply wins in that race is the first one stored, not always the one on screen. |
 | Does the Worker abort path help? | A client disconnect may cancel the invocation; then nothing is stored and the lease expires. | The stop route frees the lease at once anyway, so Retry does not depend on the old invocation being alive. |
@@ -420,7 +422,7 @@ Every read in `generation-lease.ts` passes `cacheTtl: 30`.
 What is tested and what is reasoned: the unit tests use a fake KV, plus one
 fake that serves cached reads with the requested `cacheTtl` and never
 invalidates on write (the worst case the docs allow). They show that a
-retry without `stoppedRunId` would still see a live run, that the old run
+retry without `stoppedRunIds` would still see a live run, that the old run
 stops within one cache lifetime, and that its late renewal does not end the
 retry. Cross-location propagation, the real cache lifetime in production and
 how often the "usually immediate" same-location visibility fails are
@@ -437,7 +439,7 @@ reasoned from the documentation only.
   passes through the same pipes the response uses, in Node.
 - A run that is a continuation (approval or round) stores nothing when it
   is stopped, as before: its stored message stays as it was. Its takeover
-  has no `supersededRunId` protection against the old run's late renewal.
+  has no `supersededRunIds` protection against the old run's late renewal.
   Its tool-approval claims that recorded no result get their lease ended at
   once (`expireUnfinishedClaims`), so a retry of the same answers says
   "Interrupted. Ask again" right away instead of "still working" for up to
@@ -447,9 +449,9 @@ reasoned from the documentation only.
 - A Stop ends a run within one check (10 s), also when it is pressed before
   the run wrote its lease (BES-419). The client gives every request a new
   random `runId`, the server uses it for the run, and the stop route marks
-  that run stopped together with the run the lease names. While a request
-  only waits for another run, Stop leaves the id out: the lease names the
-  run to stop. A page from an older build sends no `runId`; then a stop in
+  that run stopped together with the run the lease names. This also covers a
+  request that only waits for another run: its own id names a run that never
+  started, which does no harm. A page from an older build sends no `runId`; then a stop in
   the first 10 s can still be missed when the route reads the lease from a
   stale cache, as before.
 - Public shares drop the `data-reply-stopped` marker; branch copies keep

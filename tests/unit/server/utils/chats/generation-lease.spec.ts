@@ -101,10 +101,10 @@ describe('generation lease', () => {
       await putGenerationLease(kv, KEY, 'run-1', { set: vi.fn() })
 
       expect((await readGenerationLeaseState(kv, KEY, {
-        stoppedRunId: 'run-1',
+        stoppedRunIds: ['run-2', 'run-1'],
       })).state).toBe('stopped')
       expect((await readGenerationLeaseState(kv, KEY, {
-        stoppedRunId: 'run-other',
+        stoppedRunIds: ['run-other'],
       })).state).toBe('live')
     })
 
@@ -129,11 +129,11 @@ describe('generation lease', () => {
     await putGenerationLease(kv, KEY, 'run-1', { set: vi.fn() })
 
     expect(await stopGenerationLease(kv, KEY))
-      .toEqual({ hadLease: true, runId: 'run-1' })
+      .toEqual({ hadLease: true, runIds: ['run-1'] })
     expect(kv.values.has(KEY)).toBe(false)
     expect(kv.values.get(generationStopKvKey('run-1'))).toBe('1')
     expect(await stopGenerationLease(kv, KEY))
-      .toEqual({ hadLease: false, runId: null })
+      .toEqual({ hadLease: false, runIds: [] })
   })
 
   it('marks the run the client names when no lease is written yet (BES-419)',
@@ -141,7 +141,7 @@ describe('generation lease', () => {
       const kv = createKv()
 
       expect(await stopGenerationLease(kv, KEY, 'run-new'))
-        .toEqual({ hadLease: false, runId: 'run-new' })
+        .toEqual({ hadLease: false, runIds: ['run-new'] })
       expect(kv.values.get(generationStopKvKey('run-new'))).toBe('1')
     })
 
@@ -151,7 +151,7 @@ describe('generation lease', () => {
     await putGenerationLease(kv, KEY, 'run-old', { set: vi.fn() })
 
     expect(await stopGenerationLease(kv, KEY, 'run-new'))
-      .toEqual({ hadLease: true, runId: 'run-new' })
+      .toEqual({ hadLease: true, runIds: ['run-new', 'run-old'] })
     expect(kv.values.get(generationStopKvKey('run-old'))).toBe('1')
     expect(kv.values.get(generationStopKvKey('run-new'))).toBe('1')
     expect(kv.values.has(KEY)).toBe(false)
@@ -192,7 +192,7 @@ describe('generation lease', () => {
     kv.get.mockResolvedValueOnce(null)
 
     expect(await stopGenerationLease(kv, KEY))
-      .toEqual({ hadLease: false, runId: null })
+      .toEqual({ hadLease: false, runIds: [] })
     expect(kv.values.has(KEY)).toBe(false)
   })
 
@@ -202,7 +202,7 @@ describe('generation lease', () => {
     await kv.put(KEY, '1')
 
     expect(await stopGenerationLease(kv, KEY))
-      .toEqual({ hadLease: true, runId: null })
+      .toEqual({ hadLease: true, runIds: [] })
     expect(kv.values.size).toBe(0)
   })
 })
@@ -316,7 +316,7 @@ describe('startGenerationRun', () => {
   function start(
     kv: Pick<ReturnType<typeof createKv>, 'get' | 'put' | 'delete'>,
     runId = 'run-1',
-    supersededRunId?: string,
+    supersededRunIds?: string[],
   ) {
     const onStopped = vi.fn()
     const run = startGenerationRun({
@@ -325,7 +325,7 @@ describe('startGenerationRun', () => {
       runId,
       logger: { set: vi.fn() },
       onStopped,
-      supersededRunId,
+      supersededRunIds,
     })
 
     return { run, onStopped }
@@ -455,14 +455,17 @@ describe('startGenerationRun', () => {
 
       await putGenerationLease(kv, KEY, 'run-2', { set: vi.fn() })
 
-      const { run, onStopped } = start(kv, 'run-2', 'run-1')
+      const { run, onStopped } = start(kv, 'run-2', ['run-0', 'run-1'])
 
-      await putGenerationLease(kv, KEY, 'run-1', { set: vi.fn() })
-      await vi.advanceTimersByTimeAsync(GENERATION_STOP_CHECK_INTERVAL_MS)
+      for (const oldRunId of ['run-1', 'run-0']) {
+        await putGenerationLease(kv, KEY, oldRunId, { set: vi.fn() })
+        await vi.advanceTimersByTimeAsync(GENERATION_STOP_CHECK_INTERVAL_MS)
+
+        expect(parseGenerationLease(kv.values.get(KEY) ?? null))
+          .toMatchObject({ runId: 'run-2' })
+      }
 
       expect(onStopped).not.toHaveBeenCalled()
-      expect(parseGenerationLease(kv.values.get(KEY) ?? null))
-        .toMatchObject({ runId: 'run-2' })
       expect(await run.confirmState()).toBe('current')
     })
 
@@ -502,16 +505,16 @@ describe('startGenerationRun', () => {
 
       await vi.advanceTimersByTimeAsync(GENERATION_STOP_CHECK_INTERVAL_MS)
 
-      const { runId } = await stopGenerationLease(kv, KEY)
+      const { runIds } = await stopGenerationLease(kv, KEY, 'run-late')
 
       expect((await readGenerationLeaseState(kv, KEY)).state).toBe('live')
       expect((await readGenerationLeaseState(kv, KEY, {
-        stoppedRunId: runId ?? undefined,
+        stoppedRunIds: runIds,
       })).state).toBe('stopped')
 
       await putGenerationLease(kv, KEY, 'run-2', { set: vi.fn() })
 
-      const retry = start(kv, 'run-2', 'run-1')
+      const retry = start(kv, 'run-2', runIds)
 
       await vi.advanceTimersByTimeAsync(
         GENERATION_LEASE_READ_CACHE_TTL_SECONDS * 1000
