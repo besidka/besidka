@@ -277,7 +277,7 @@ keeps ownership of everything that is global.
 The root app (this repo) owns:
 
 - `/auth.md`.
-- `/robots.txt` and `/sitemap.xml`. When the other apps ship, add their
+- `/robots.txt`, `/sitemap.xml` and `/sitemap-shared.xml`. When the other apps ship, add their
   sitemaps as sitemap index entries.
 - Everything under `/.well-known/*`.
 - `/llms.txt`. It will link to `/docs/llms.txt` and `/blog/llms.txt`. It must

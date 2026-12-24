@@ -60,6 +60,7 @@
     "shared/context-menu-clipping.spec.ts": 8,
     "shared/context-menu-image-hover.spec.ts": 4,
     "shared/shared-exit-link.spec.ts": 22,
+    "shared/shared-not-found.spec.ts": 3,
     "side-panel.spec.ts": 14
   }
 }

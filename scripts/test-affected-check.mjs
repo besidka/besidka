@@ -4411,6 +4411,15 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/utils/canonical.spec.ts'],
     },
     {
+      pattern:
+        /^server\/(utils\/chats\/share-(sitemap|management)|routes\/sitemap-shared\.xml\.get)\.ts$/,
+      tests: [
+        'tests/unit/server/utils/chats/share-sitemap.spec.ts',
+        'tests/unit/server/routes/sitemap-shared.xml.spec.ts',
+        'tests/unit/server/routes/waf-blocked-paths.spec.ts',
+      ],
+    },
+    {
       pattern: /^server\/api\/v1\/shared\/test\/.*\.ts$/,
       tests: chatShareTests,
     },
@@ -4428,6 +4437,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         ...contextMenuTests,
         'tests/unit/utils/message-metadata.spec.ts',
+        'tests/e2e/shared/shared-not-found.spec.ts',
       ],
     },
     {

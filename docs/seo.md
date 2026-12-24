@@ -65,8 +65,10 @@ Still deferred, unchanged by this decision:
 
 - **No `/uk` locale.** The Ukrainian audience is a hypothesis. Revisit if
   Threads or Telegram traffic shows up as activations in the funnel.
-- No dynamic OG images and no `/shared` URLs in the sitemap (see
-  [Deliberate non-actions](#deliberate-non-actions)). `llms.txt` now ships;
+- No dynamic OG images (see
+  [Deliberate non-actions](#deliberate-non-actions)). Opted-in shared chats
+  have had their own sitemap since 2026-12-24, see
+  [Shared chats sitemap](#shared-chats-sitemap). `llms.txt` now ships;
   see `docs/agent-readiness.md`.
 
 ## Canonical host
@@ -241,6 +243,44 @@ rather than repeated. `tests/unit/utils/landing-jsonld.spec.ts` asserts that
 every `publisher`/`isPartOf` reference resolves to a node actually present in
 the graph, so a rename cannot silently produce a dangling reference.
 
+## Shared chats sitemap
+
+`/sitemap-shared.xml` (`server/routes/sitemap-shared.xml.get.ts`, listed in
+`robots.txt` through `robots.sitemap`) lists the shared chats whose owner
+turned on "Allow search engines to index this page".
+
+**Why it exists (BES-700, owner decision 2026-12-24).** Until then a share with
+indexing on was allowed but unreachable: no public page linked to it and no
+sitemap listed it. In the 30 days to 2026-12-24 Google's network made 7,234
+requests to the site, 1,215 of them to `/guides`, and 0 to `/shared`, while all
+23 active indexable shares rendered correctly. The switch promised something
+that could not happen.
+
+**What is listed** (`server/utils/chats/share-sitemap.ts`):
+
+- active shares only, not revoked or expired, with `indexable` on;
+- never a chat that holds Google data, the same rule as
+  `resolveActiveShareBySlug`;
+- only shares saved since 2026-10-29. Until #577 (2026-10-28) indexing was on
+  by default, so an older row is not a choice. Pressing Update in the share
+  dialog saves the share again and lists it;
+- only chats with at least 1,000 characters of assistant text.
+
+`lastmod` is the date of the last message, a real modification date.
+
+**Risks it is shaped around.** In August 2025 about 4,500 shared ChatGPT
+conversations turned up in Google, became a privacy incident, and OpenAI
+removed the feature. Thin AI pages can also lower how Google rates the whole
+site. So the list is opt-in only, has a length floor and is a separate file:
+it can be watched in Search Console and withdrawn without touching
+`/sitemap.xml`. It is a user feature, not a growth channel, and a listing does
+not oblige Google to index a page.
+
+**A share that ends** leaves the list, and its page answers 404 with
+`noindex, nofollow`, so search engines drop it. Before BES-700 such a page
+answered 200 with `X-Robots-Tag: index, follow`. A failure of the share API
+keeps its own status (5xx), so an outage does not remove pages from an index.
+
 ## Deliberate non-actions
 
 Each of these was investigated and rejected. Re-litigate with new evidence, not
@@ -256,17 +296,9 @@ by assuming it was overlooked.
   (bump it only on a substantive change, never as a deploy stamp). Add
   `lastmod` for any other page only when it is backed by a real date like
   that.
-- **`/shared/*` in the sitemap.** Tempting (it is the only scalable source of
-  unique content) but rejected. In August 2025 roughly 4,500 opt-in-shared
-  ChatGPT conversations were indexed by Google, became a privacy incident, and
-  OpenAI removed the feature entirely. The same checkbox mechanic carries the
-  same risk here, with none of the domain authority that buffered ShareGPT-style
-  UGC. On a three-page site, bulk thin AI-generated pages would dominate
-  sitewide quality signals and fit the "scaled content abuse" profile. The
-  per-share opt-in remains as a **user feature**; it is not a growth channel.
-  If ever revisited: substantive-length floor, a separate `sitemap-shared.xml`
-  so it can be watched and withdrawn independently, and 12+ months of accrued
-  authority first.
+- **`/shared/*` in the main sitemap.** Still rejected: opted-in shared chats
+  have a sitemap of their own, see
+  [Shared chats sitemap](#shared-chats-sitemap).
 - **`llms.txt` / `nuxt-llms` (now shipped, was a non-action).** `/llms.txt` is
   served by `nuxt-llms` with `prerender: false`. The earlier rationale blamed
   a missing `CONTENT_DB` at build time. That was not the real failure: under
@@ -1116,7 +1148,8 @@ confirming manually:
   all subdomains; a URL-prefix property covers only the exact host. If only a
   URL-prefix property for one host exists, data is partial.
 - `https://besidka.com/sitemap.xml` is submitted and last read without
-  errors. It should be the only sitemap listed: no `www` one.
+  errors. It and `https://besidka.com/sitemap-shared.xml` should be the only
+  sitemaps listed: no `www` one.
 - `www` reporting "Page with redirect" is **expected and correct** — it is
   the 301 to the apex working as designed, not an indexing failure.
 - Watch the `besidka` and `besidka ai` queries specifically for impressions and
