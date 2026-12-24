@@ -16,7 +16,7 @@ export default {
       tools: [],
       research: {
         tier: 'thorough',
-        assistModel: 'gemini-3.1-flash-lite',
+        assistModel: 'gemini-3.5-flash-lite',
         costEstimate: '$3–7 / task',
         timeEstimate: 'up to 60 min',
       },
@@ -33,7 +33,7 @@ export default {
       tools: [],
       research: {
         tier: 'quick',
-        assistModel: 'gemini-3.1-flash-lite',
+        assistModel: 'gemini-3.5-flash-lite',
         costEstimate: '$1–3 / task',
         timeEstimate: 'under 20 min',
       },
@@ -226,6 +226,7 @@ export default {
         mode: 'levels',
         levels: ['low', 'medium', 'high'],
       },
+      forProjectMemory: true,
     },
     {
       id: 'gemini-3.1-pro-preview',
@@ -252,7 +253,6 @@ export default {
         mode: 'levels',
         levels: ['low', 'medium', 'high'],
       },
-      forProjectMemory: true,
     },
     {
       id: 'gemini-3-pro-preview',
