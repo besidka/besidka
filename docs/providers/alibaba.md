@@ -482,7 +482,8 @@ Alibaba's retirement page lists a batch going offline on 2027-03-01
 `qwen3-coder-flash`, `qwen3-omni-flash`, `qwen3.5-122b-a10b`,
 `qwen3.5-27b`, `qwen3.5-35b-a3b`,
 `qwen3.5-flash` (added 2026-12-18) and the voice model `qwen3-asr-flash`
-(added 2026-12-18; its successor is BES-641). All carry
+(added 2026-12-18; its successor `qwen-audio-3.1-asr-flash` is in the catalog,
+BES-641). All carry
 `retiredAt: '2027-03-01'` and stay active until then.
 
 ## Context cache prices (checked 2026-12-18)

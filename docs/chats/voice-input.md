@@ -62,6 +62,17 @@ route counts.
   retired saved model moves to the model its catalog entry names in
   `replacedBy`, on the same provider or gateway only; without one it says it
   was retired.
+- A model with a published language list can miss the language set in
+  Preferences. The line under the language then says so and asks to choose
+  another model. It also checks the replacement of a model that is about to
+  retire, for example Ukrainian on Qwen-Audio 3.1 ASR Flash (BES-641). With
+  Auto-detect it names the languages in the retiring entry's
+  `replacementUnlisted`.
+- The first dictation on a replacement does not start by itself. A notice
+  above the message box names both models and the languages the new one does
+  not list, with "Continue" and "Choose a model". "Continue" saves the new
+  model, so the notice shows once. With nothing saved, only a user who
+  already dictated on that provider sees it (`getReplacedVoiceInputModel()`).
 - A model with a `retiredAt` day shows the same notices as a chat model
   (`app/utils/retirement-notice.ts`): the day and the replacement in its
   details in the picker, the day in the Preferences list and both under the
@@ -182,6 +193,12 @@ up, so the same model id on two routes never mixes.
   `file` on `/v1/tools/asr` with no model or language. Qwen is
   `qwen3-asr-flash` on the Singapore compatible-mode chat endpoint, the WAV
   as a data URI and the hint in `asr_options.language`.
+  `qwen-audio-3.1-asr-flash` (BES-641) answers only on the native
+  `multimodal-generation` endpoint of the same host: the same data URI, the
+  hint in `parameters.language_hints`, tokens and whole seconds in `usage`,
+  and no detected language in the answer. Its published language list has no
+  Ukrainian, so a hint that is not on the list is not sent, and
+  `qwen3-asr-flash` stays the Qwen default until it retires on 2027-03-01.
 - **Language icon** in the picker: no icon for one language, yellow for 2 to
   14, green for 15 or more (owner, 2026-12-14), gray for a model whose
   provider publishes no list (`VOICE_INPUT_LANGUAGE_TIER_MIN`).
@@ -399,8 +416,7 @@ until a voice-specific transfer step exists.
   `get_usage_stats`.
 - Dictation cost when deep research starts inside an existing chat: the
   usage stays pending and rides on the next normal send.
-- Fun-ASR and the Qwen audio 3.x models (DashScope native endpoint), and
-  streaming speech-to-text.
+- Fun-ASR and streaming speech-to-text.
 
 ## Known limits (accepted for v1)
 
