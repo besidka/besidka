@@ -673,12 +673,11 @@ nuxtApp.hook('chat:attach-file', async (file) => {
 
   const measuredHeight = chatInputRef.value?.offsetHeight
 
-  // chat-input:height's own watcher (below) suppresses re-emitting while
-  // the textarea has text, to avoid spamming the spacer on every keystroke
-  // — but that means it never reports a resize caused by attaching a file
-  // while a draft is already typed. Measure and report directly here
-  // instead of waiting on that watcher or a ResizeObserver, both of which
-  // can be delayed or throttled (e.g. a backgrounded tab).
+  // chat-input:height's own watcher (below) reports a height with a typed
+  // draft as `isDraftTyped`, so the spacer does not change on every new line.
+  // A file attached to a typed draft must change it, so measure and report
+  // directly here. The watcher and its ResizeObserver can also be delayed or
+  // throttled (e.g. a backgrounded tab).
   if (measuredHeight) {
     nuxtApp.callHook('chat-input:height', measuredHeight)
   }

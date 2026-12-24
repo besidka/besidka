@@ -89,6 +89,15 @@ container, a scroll key, Enter or Tab outside an editable element,
 pin and a change of chat. "Any `pointerdown`" is on purpose: a reader who opens
 a box must not be moved because that box grew.
 
+A jump can also start outside the messages, with no input event in the
+container: a file in the Chat panel scrolls to its message. So
+`onPlacedViewScroll()` watches the position too. The app's own smooth scroll
+only comes closer to its target, and a clamp or scroll anchoring moves the view
+together with a new page size. A view that moves away from the target while the
+page size is the same was moved by something else, and the placement ends. Code
+in this composable that scrolls to a new target must call `trackPlacedView()`
+with it, or its own scroll counts as such a jump.
+
 ### The rule
 
 A change of height that happens after a measurement needs a trigger. The
@@ -98,12 +107,12 @@ mechanisms.
 
 1. **An event that fires when the layout really changed. Prefer this.**
    - The `ResizeObserver` on the messages container
-     (`messagesContentElement`, `useResizeObserver(..., keepContinuationPinned)`)
+     (`messagesContentElement`, `useResizeObserver(..., onMessagesResize)`)
      fires after every content resize, whatever caused it. It is right when
-     the element lives in the message list. Today it acts only while a
-     continuation target is stored; if your element leaves outside a
-     continuation, extend what that callback does, do not add a second
-     observer.
+     the element lives in the message list. It keeps a continuation pin
+     (`keepContinuationPinned()`) or places the last turn again until the
+     reader moves the view; if your element needs more than that, extend what
+     that callback does, do not add a second observer.
    - A hook the component emits after its leave transition has ended, or after
      `await nextTick()` when it unmounts without a transition. The hooks that
      exist are `chat-input:height` (the composer, emitted by
@@ -203,6 +212,10 @@ listed after the table.
   view would be the bug. Closing it returns the page to its height before.
 - A composer that shrinks after a push. The spacer keeps some empty space until
   the next turn, which moves nothing.
+- A draft typed after the turn was placed. A tall draft covers the end of a long
+  reply or of an approval card, and the page does not grow for it, because a
+  view that moves on every new line of a draft is worse. It ends when the draft
+  is sent or deleted.
 
 ## Main files and ownership
 

@@ -17,6 +17,17 @@ type TurnPlacement = {
   scrollTop: number
 }
 
+/**
+ * Where the app is taking the view, and how far the view was from there at
+ * the last look, with the size of the page at that moment.
+ */
+type PlacedView = {
+  target: number
+  distance: number
+  scrollHeight: number
+  clientHeight: number
+}
+
 export interface ChatScrollSpacerOptions {
   scrollContainerRef: Ref<HTMLElement | null>
   messagesDomRefs: Readonly<ShallowRef<HTMLDivElement[] | null>>
@@ -99,6 +110,7 @@ export function useChatScrollSpacer(
   let continuationPinnedAt: number = 0
   let turnPlacement: TurnPlacement | null = null
   let turnPlacedAt: number = 0
+  let placedView: PlacedView | null = null
   const route = useRoute('chats-slug')
   const messagesContentElement = computed<HTMLElement | null>(() => {
     return messagesEndRef.value?.parentElement ?? null
@@ -226,10 +238,27 @@ export function useChatScrollSpacer(
   ) {
     turnPlacement = { kind, scrollTop }
     turnPlacedAt = performance.now()
+    trackPlacedView(scrollTop)
   }
 
   function releaseTurnPlacement() {
     turnPlacement = null
+    placedView = null
+  }
+
+  function trackPlacedView(target: number) {
+    const container = scrollContainerRef.value
+
+    if (!container) {
+      return
+    }
+
+    placedView = {
+      target,
+      distance: Math.abs(container.scrollTop - target),
+      scrollHeight: container.scrollHeight,
+      clientHeight: container.clientHeight,
+    }
   }
 
   async function adjustSpacerAfterResponse() {
@@ -402,10 +431,10 @@ export function useChatScrollSpacer(
       return
     }
 
-    container.scrollTo({
-      top: container.scrollTop + Math.min(overflow, roomAbove),
-      behavior,
-    })
+    const scrollTarget = container.scrollTop + Math.min(overflow, roomAbove)
+
+    container.scrollTo({ top: scrollTarget, behavior })
+    trackPlacedView(scrollTarget)
   }
 
   function getLastUserMessageElement(): HTMLDivElement | null {
@@ -627,6 +656,10 @@ export function useChatScrollSpacer(
       return
     }
 
+    if (placedView) {
+      trackPlacedView(placedView.target)
+    }
+
     switch (turnPlacement?.kind) {
       case 'pushed':
         await followPushedUserMessage(turnPlacement.scrollTop)
@@ -781,6 +814,39 @@ export function useChatScrollSpacer(
   }
 
   /**
+   * A jump can start outside the messages: a file in the Chat panel scrolls
+   * to its message with no input event here. The app's own smooth scroll
+   * only comes closer to its target, and a shorter or longer page moves the
+   * view together with a new page size. A view that moves away from the
+   * target on an unchanged page was moved by something else, so the
+   * placement ends. The momentum window is the same as in `onReaderWheel()`.
+   */
+  function onPlacedViewScroll() {
+    const container = scrollContainerRef.value
+
+    if (!container || !placedView) {
+      return
+    }
+
+    const { target, distance, scrollHeight, clientHeight } = placedView
+    const movedAway = Math.abs(container.scrollTop - target) - distance
+    const hasSamePageSize = container.scrollHeight === scrollHeight
+      && container.clientHeight === clientHeight
+    const isMomentum = performance.now() - turnPlacedAt
+      < CONTINUATION_WHEEL_MOMENTUM_MS
+
+    if (!hasSamePageSize || isMomentum || movedAway <= 0) {
+      trackPlacedView(target)
+
+      return
+    }
+
+    if (movedAway > CONTINUATION_PIN_MOVE_THRESHOLD) {
+      releaseTurnPlacement()
+    }
+  }
+
+  /**
    * A wheel event within the momentum window of the pin is the tail of a
    * trackpad scroll that started before the pin, not a new user decision.
    */
@@ -814,6 +880,12 @@ export function useChatScrollSpacer(
   }
 
   useResizeObserver(messagesContentElement, onMessagesResize)
+  useEventListener(
+    scrollContainerRef,
+    'scroll',
+    onPlacedViewScroll,
+    { passive: true },
+  )
   useEventListener(
     scrollContainerRef,
     'wheel',

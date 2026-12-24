@@ -1303,6 +1303,85 @@ describe('useChatScrollSpacer continuations and approval pauses', () => {
         expect(harness.spacerHeights).toHaveLength(spacerCount)
       })
 
+    function moveView(
+      harness: ReturnType<typeof createContinuationHarness>,
+      scrollTop: number,
+    ) {
+      harness.layout.container!.scrollTop = scrollTop
+      harness.layout.container!.dispatchEvent(new Event('scroll'))
+    }
+
+    it('leaves the view alone after a jump from outside the messages when '
+      + 'the reply was finished', async () => {
+      const harness = createContinuationHarness(400)
+
+      await placeFinishedReply(harness)
+      moveView(harness, 88)
+      await vi.advanceTimersByTimeAsync(WHEEL_AFTER_MOMENTUM_MS)
+      moveView(harness, 60)
+      moveView(harness, 10)
+      defineBox(getMessageElement(harness, 'user'), { offsetHeight: 300 })
+      await notifyContentResize()
+
+      expect(harness.scrollTos).toEqual([])
+    })
+
+    it('leaves the view alone after a jump from outside the messages when '
+      + 'the chat was only opened', async () => {
+      const harness = createContinuationHarness(1100)
+
+      await mountSuspended(harness.Harness)
+      await useNuxtApp().callHook('chat-input:height', GROWN_INPUT_HEIGHT)
+      await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
+
+      expect(harness.scrollTos).toEqual([{ top: 2000, behavior: 'instant' }])
+
+      moveView(harness, 1200)
+      harness.scrollTos.length = 0
+      await notifyContentResize()
+
+      expect(harness.scrollTos).toEqual([{ top: 2000, behavior: 'instant' }])
+
+      await vi.advanceTimersByTimeAsync(WHEEL_AFTER_MOMENTUM_MS)
+      moveView(harness, 1100)
+      harness.scrollTos.length = 0
+      await notifyContentResize()
+
+      expect(harness.scrollTos).toEqual([])
+    })
+
+    it('still follows while its own smooth scroll to the bubble runs',
+      async () => {
+        const harness = createContinuationHarness(1100, 1000)
+
+        await placeFinishedReply(harness)
+        await vi.advanceTimersByTimeAsync(WHEEL_AFTER_MOMENTUM_MS)
+        moveView(harness, 100)
+        moveView(harness, 180)
+        moveView(harness, 212)
+        defineBox(getMessageElement(harness, 'user'), { offsetHeight: 300 })
+        await notifyContentResize()
+
+        expect(harness.scrollTos[0]).toEqual({ top: 292, behavior: 'instant' })
+      })
+
+    it('still follows after the browser moved the view with the page size',
+      async () => {
+        const harness = createContinuationHarness(400)
+
+        await placeFinishedReply(harness)
+        moveView(harness, 88)
+        await vi.advanceTimersByTimeAsync(WHEEL_AFTER_MOMENTUM_MS)
+        defineBox(harness.layout.container!, { scrollHeight: 820 })
+        moveView(harness, 20)
+        defineBox(getMessageElement(harness, 'assistant'), {
+          offsetHeight: 100,
+        })
+        await notifyContentResize()
+
+        expect(harness.scrollTos[0]).toEqual({ top: 88, behavior: 'instant' })
+      })
+
     it('still follows after typing in the composer', async () => {
       const harness = createContinuationHarness(400)
       const textarea = document.createElement('textarea')

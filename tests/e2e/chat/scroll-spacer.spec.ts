@@ -464,6 +464,29 @@ test.describe('Long chat spacer and scroll behavior', () => {
 
     await expectGapNearInput(page)
   })
+
+  test('Case #4: a jump to an old message survives a new page width', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 800 })
+    await openCase(page, '/chats/test?scenario=long&messages=20')
+    await waitForScrollToSettle(page)
+
+    const oldMessage = page.locator('[data-role="assistant"]').nth(1)
+
+    await oldMessage.evaluate((element) => {
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    await waitForScrollToSettle(page)
+    await expect(oldMessage).toBeInViewport()
+
+    await page.setViewportSize({ width: 800, height: 800 })
+    await waitForScrollToSettle(page)
+
+    await expect(oldMessage).toBeInViewport()
+    await expect(page.locator('[data-role="assistant"]').last())
+      .not.toBeInViewport()
+  })
 })
 
 interface ScrollSample {
