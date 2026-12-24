@@ -93,16 +93,21 @@ export default defineEventHandler(async (event) => {
     )
     : messages
 
-  const messagesWithGeneratedImages = await markDeletedConnectorImages(
-    db,
-    userId,
-    await reconstructGeneratedImageParts(resolvedMessages, userId),
-  )
+  async function restoreMessageImages() {
+    return await markDeletedConnectorImages(
+      db,
+      userId,
+      await reconstructGeneratedImageParts(resolvedMessages, userId),
+    )
+  }
 
-  const latestResearchJob = await db.query.researchJobs.findFirst({
-    where: { chatId: chat.id },
-    orderBy: { id: 'desc' },
-  })
+  const [messagesWithGeneratedImages, latestResearchJob] = await Promise.all([
+    restoreMessageImages(),
+    db.query.researchJobs.findFirst({
+      where: { chatId: chat.id },
+      orderBy: { id: 'desc' },
+    }),
+  ])
 
   const { googleDataAt, ...chatColumns } = chat
 
