@@ -488,6 +488,48 @@ invalidates every verification token already issued at deploy time, and D1
 transactional semantics for the adapter's consume lock are unverified.
 Revisit it if single-use token replay becomes a concrete concern.
 
+## Keeping sign-in credentials out of request logs
+
+Sign-in puts one-time values in URLs: the code and state of a social
+callback, the token of an email link, the signed query of the consent page.
+These rules keep them out of the request logs (BES-675):
+
+- **evlog (Axiom and the console).** `server/utils/auth-log-redaction.ts`,
+  called from the enrich hook in
+  `server/plugins/evlog-request-observability.ts`. Every `/api/auth/` URL
+  loses its query, and `/api/auth/reset-password/<token>` also its token. On
+  other routes only the values of credential parameters (`token`, `code`,
+  `state`, `sig`, `oauth_query` and more) become `redacted`, also when the
+  query is itself a value of another parameter, so campaign tags stay
+  readable. The rule runs on every string of the event, because an error
+  message can quote the URL.
+- **Request URLs in Cloudflare Workers Logs and traces.** The runtime records
+  the request URL by itself, whatever evlog does.
+  `observability.redact_query_string` in `wrangler.jsonc` removes the query
+  there. Each environment has its own `observability` block, so the setting
+  stands in all three. PR previews deploy with the `wrangler.jsonc` of `main`.
+- **The `Referer` header.** The runtime also stores request headers, and that
+  setting covers request URLs only. `Referrer-Policy: strict-origin` on `/**`
+  in `nuxt.config.ts` makes the browser send the origin without path and
+  query. Artifact links and API routes with `no-referrer` keep it. Do not use
+  `no-referrer` on the consent page: without JavaScript its form is a plain
+  `POST`, the browser would send `Origin: null` and the route would refuse it.
+- **Paths.** No setting changes them, so a credential must not stand in one.
+  The password reset email links to `/new-password?token=` directly
+  (`buildPasswordResetUrl`) and not to Better Auth's own route with the token
+  in the path. That route still works for links sent before. The page shows
+  the invalid link state when the token turns out to be used or expired.
+- **Console output.** Do not print an error object on the server: it holds the
+  URL. `app/error.vue` prints it in the browser only.
+
+These rules cover request URLs, request headers and our own output. They do
+not cover what Nitro itself prints for an unhandled error during server
+rendering, or trace spans of storage operations.
+
+When a new route takes a credential in a parameter with another name, add the
+name to `CREDENTIAL_PARAMS`. The callback outcome is logged separately, without
+the URL (`describeAuthCallbackOutcome` in `server/utils/auth-logging.ts`).
+
 ## Provider account ids live in `accounts.provider_account_id` (text)
 
 Better Auth's `account.accountId` maps to the `TEXT` column

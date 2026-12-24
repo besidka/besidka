@@ -146,14 +146,17 @@ import type { Model, ModelPriceChange } from '#shared/types/providers.d'
 import {
   findUpcomingPriceChange,
   isModelLegacy,
-  isModelRetired,
-  utcDateToday,
 } from '#shared/utils/model-lifecycle'
 import {
   getReasoningBadgeLabel,
   getReasoningControlState,
   hasReasoningBadge,
 } from '#shared/utils/reasoning'
+import {
+  formatRetirementDate,
+  getDeprecationNotice,
+  getRetireNotice,
+} from '~/utils/retirement-notice'
 
 interface CapabilityBadge {
   label: string
@@ -181,34 +184,25 @@ const detailId = computed<string>(() => {
   return `model-detail-${props.model.id}`
 })
 
-const retirementMonthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-]
-
-function formatRetirementDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-')
-  const monthName = retirementMonthNames[Number(month) - 1]
-
-  if (!year || !monthName || !day) {
-    return isoDate
-  }
-
-  return `${monthName} ${Number(day)}, ${year}`
-}
-
 const isLegacy = computed<boolean>(() => {
   return isModelLegacy(props.model)
 })
 
+const replacementName = computed<string | undefined>(() => {
+  const { replacedBy } = props.model
+
+  return replacedBy ? getModel(replacedBy).modelName : undefined
+})
+
 const retireNotice = computed<string>(() => {
-  const { retiredAt } = props.model
+  return getRetireNotice(props.model, replacementName.value)
+})
 
-  if (!retiredAt) {
-    return ''
-  }
-
-  return `Scheduled to retire on ${formatRetirementDate(retiredAt)}.`
+const cacheWritePriceFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 3,
 })
 
 function formatChangedPrice(change: ModelPriceChange): string {
@@ -224,41 +218,25 @@ const priceChangeNotice = computed<string>(() => {
     return ''
   }
 
-  const unit = props.model.price.tokens === 1_000_000
+  const { price } = props.model
+  const unit = price.tokens === 1_000_000
     ? ' per million tokens'
     : ''
+  const { input, output, cacheWrite } = change.price
+
+  if (input === price.input && output === price.output) {
+    return cacheWrite === undefined || cacheWrite === price.cacheWrite
+      ? ''
+      : `Cache writes will cost ${cacheWritePriceFormatter.format(cacheWrite)}`
+        + `${unit} from ${formatRetirementDate(change.from)}.`
+  }
 
   return `The provider changes the price to ${formatChangedPrice(change)}`
     + `${unit} on ${formatRetirementDate(change.from)}.`
 })
 
 const deprecationNotice = computed<string>(() => {
-  const isShutDownOnly = props.model.status !== 'deprecated'
-    && isModelRetired(props.model)
-  const base = isShutDownOnly
-    ? 'The provider has shut this model down, so it no longer responds '
-    + 'and can no longer be selected. Pick a supported model instead.'
-    : 'The provider has deprecated this model, so it can stop '
-      + 'responding at any time and can no longer be selected. Pick a '
-      + 'supported model instead.'
-  const { retiredAt, replacedBy } = props.model
-
-  if (replacedBy) {
-    const { modelName } = getModel(replacedBy)
-
-    return `${base} The provider now answers it with ${modelName}.`
-  }
-
-  if (!retiredAt) {
-    return base
-  }
-
-  const today = utcDateToday()
-  const formatted = formatRetirementDate(retiredAt)
-
-  return retiredAt > today
-    ? `${base} It is scheduled to shut down on ${formatted}.`
-    : `${base} It was shut down on ${formatted}.`
+  return getDeprecationNotice(props.model, replacementName.value)
 })
 
 const priceTip = computed<string | undefined>(() => {

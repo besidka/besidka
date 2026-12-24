@@ -4,6 +4,7 @@ import { TOOL_APPROVAL_SUBJECT_ID_PATTERN } from '#shared/utils/tool-approval-po
 import { createAuthRateLimitStorage } from '~~/server/utils/auth-rate-limit'
 import { generationInProgressKvKey } from '~~/server/utils/chats/generation-in-progress'
 import { stopGenerationLease } from '~~/server/utils/chats/generation-lease'
+import { generationRunIdSchema } from '~~/server/utils/chats/request-schema'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -20,12 +21,15 @@ const STOP_RATE_WINDOW_SECONDS = 60
  * and the lease is deleted, so Retry starts at once instead of waiting for a
  * lease the dead or stopped run no longer renews. `messageId` is the key of
  * the lease: the user message of a send, or the assistant message of an
- * approval or round continuation. The answer names the stopped run; the
- * client sends it back with its retry, so the retry takes over even when its
- * KV read has not seen the stop yet. The client sends the stop with
- * `keepalive` and waits at most 2 s for it. 30 stops a minute per user; a
- * KV failure of the counter lets the stop through, because it only ends the
- * user's own run.
+ * approval or round continuation. `runId` is the id the client gave to the
+ * run, so a Stop pressed before that run holds its lease still ends it
+ * (BES-419); without it only the lease names the run. The answer names
+ * the stopped runs (`runIds`; `runId` is the first one, for a page from an
+ * older build); the client sends them back with its retry, so the retry
+ * takes over even when its KV read has not seen the stop yet. The client
+ * sends the stop with `keepalive` and waits at most 2 s for it. 30 stops a
+ * minute per user; a KV failure of the counter lets the stop through,
+ * because it only ends the user's own run.
  */
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -53,6 +57,7 @@ export default defineEventHandler(async (event) => {
   const userId = parseInt(session.user.id)
   const body = await readValidatedBody(event, z.object({
     messageId: z.string().regex(TOOL_APPROVAL_SUBJECT_ID_PATTERN),
+    runId: generationRunIdSchema,
   }).strict().safeParse)
 
   if (body.error) {
@@ -104,9 +109,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const result = await stopGenerationLease(
+  const { hadLease, runIds } = await stopGenerationLease(
     kv,
     generationInProgressKvKey(chat.id, body.data.messageId),
+    body.data.runId,
   )
 
   logger.set({
@@ -114,11 +120,11 @@ export default defineEventHandler(async (event) => {
     chatId: chat.id,
     attributes: {
       generationStop: {
-        hadLease: result.hadLease,
-        ...(result.runId ? { runId: result.runId } : {}),
+        hadLease,
+        ...(runIds.length > 0 ? { runIds } : {}),
       },
     },
   })
 
-  return { stopped: result.hadLease, runId: result.runId }
+  return { stopped: hadLease, runId: runIds[0] ?? null, runIds }
 })

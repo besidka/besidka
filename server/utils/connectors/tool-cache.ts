@@ -6,6 +6,7 @@ import {
   CONNECTOR_TOOLS_CACHE_TTL_MAX_SECONDS,
   CONNECTOR_TOOLS_CACHE_TTL_MIN_SECONDS,
   CONNECTOR_TOOLS_CACHE_TTL_SECONDS,
+  hasVisibleConnectorToolName,
 } from '#shared/utils/connectors-policy'
 import type { ConnectorToolDefinition } from '~~/server/utils/connectors/tool-definitions'
 
@@ -16,7 +17,7 @@ const MILLISECONDS_PER_SECOND = 1000
 
 const cachedDefinitionsSchema = z.object({
   definitions: z.array(z.object({
-    name: z.string(),
+    name: z.string().refine(hasVisibleConnectorToolName),
     title: z.string().optional(),
     description: z.string(),
     inputSchema: z.record(z.string(), z.unknown()),

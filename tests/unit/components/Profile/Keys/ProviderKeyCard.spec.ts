@@ -1,4 +1,5 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { computed } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as messagesComposable from '../../../../../app/composables/messages'
 import { resetKeyGuideTracking } from '../../../../../app/composables/key-guide-analytics'
@@ -16,10 +17,14 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   confirm: vi.fn(),
   summaryRows: [] as KeySummaryRow[],
+  isGoogleAvailable: true,
 }))
 
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useConfirm', () => mocks.confirm)
+mockNuxtImport('useGoogleToolsAvailability', () => {
+  return () => computed(() => mocks.isGoogleAvailable)
+})
 
 async function flushPromises() {
   for (let tick = 0; tick < 6; tick += 1) {
@@ -88,6 +93,7 @@ describe('Profile/Keys/ProviderKeyCard', () => {
     mocks.confirm.mockReset()
     mocks.confirm.mockResolvedValue({ label: 'Confirm', index: 0 })
     mocks.summaryRows = []
+    mocks.isGoogleAvailable = true
     mocks.fetch.mockImplementation((url: string) => {
       if (url === '/api/v1/profiles/keys') {
         return Promise.resolve({ keys: mocks.summaryRows })
@@ -116,6 +122,25 @@ describe('Profile/Keys/ProviderKeyCard', () => {
 
     expect(providerCalls).toHaveLength(0)
   })
+
+  it('says on the card of a refused provider that it gets no Google data',
+    async () => {
+      const note = '[data-testid="key-google-data-note-deepseek"]'
+      const deepseek = await mountCard('deepseek')
+
+      expect(deepseek.find(note).text())
+        .toContain('DeepSeek may use API inputs for training')
+
+      const anthropic = await mountCard('anthropic')
+
+      expect(anthropic.html()).not.toContain('key-google-data-note')
+
+      mocks.isGoogleAvailable = false
+
+      const withoutGoogle = await mountCard('deepseek')
+
+      expect(withoutGoogle.find(note).exists()).toBe(false)
+    })
 
   it('offers the Gemini paid-tier confirmation on a saved Gemini key only',
     async () => {

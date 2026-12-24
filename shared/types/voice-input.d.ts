@@ -34,6 +34,11 @@ export interface TranscriptionModel {
   default?: boolean
   status?: 'deprecated' | 'beta' | 'alpha'
   retiredAt?: string
+  /**
+   * The model of the same provider or gateway that takes over once this one
+   * is legacy. A saved choice moves to it (`resolveVoiceInputModel`).
+   */
+  replacedBy?: string
   releaseDate?: string
   price: VoiceInputPrice
   priceTier: ModelPriceTier

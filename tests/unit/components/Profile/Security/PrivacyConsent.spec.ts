@@ -237,4 +237,14 @@ describe('Privacy & consent block', () => {
       expect(mocks.withdrawTransferConsent)
         .toHaveBeenCalledWith('qwen', 'voice')
     })
+  it('links to the page where a connector consent is withdrawn', async () => {
+    mocks.state = shallowRef(consentState())
+
+    const wrapper = await mountSuspended(PrivacyConsent)
+    const note = wrapper.get('[data-testid="privacy-consent-connectors"]')
+
+    expect(note.text().replace(/\s+/g, ' '))
+      .toContain('withdraw it on the Connectors page')
+    expect(note.get('a').attributes('href')).toBe('/chats/connectors')
+  })
 })

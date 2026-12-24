@@ -554,6 +554,36 @@ describe('external search send-path wiring', () => {
     }))
   })
 
+  it.each([
+    ['web_search_brave', braveFetch],
+    ['web_search_exa', () => exaFetch(0.007)],
+  ] as const)('gives the model the page text of %s and stores only the '
+    + 'references (BES-317)', async (toolName, createFetch) => {
+    const pageText = 'Latest release notes for Besidka.'
+    const { doStream, assistantInsert } = await runExternalSearchSend({
+      tool: toolName,
+      toolName,
+      steps: [
+        createToolCallChunks('call-1', toolName, 'besidka release'),
+        createTextChunks('Here is what shipped.'),
+      ],
+      fetchImpl: createFetch(),
+    })
+    const [secondCall] = doStream.mock.calls[1] as unknown as [
+      { prompt: unknown },
+    ]
+    const toolPart = assistantInsert?.parts?.find((part: any) => {
+      return part.type === `tool-${toolName}`
+    }) as any
+
+    expect(JSON.stringify(secondCall.prompt)).toContain(pageText)
+    expect(JSON.stringify(assistantInsert?.parts)).not.toContain(pageText)
+    expect(toolPart.output.results).toEqual([{
+      title: 'Besidka release notes',
+      url: 'https://example.com/release-notes',
+    }])
+  })
+
   it('sends the selected deep search level to Exa as type deep and '
     + 'prices the turn from the response\'s costDollars', async () => {
     const fetchImpl = exaFetch(0.012)

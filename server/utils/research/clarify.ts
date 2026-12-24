@@ -3,7 +3,7 @@ import type {
   ResearchAnswer,
   ResearchClarificationResponse,
 } from '#shared/types/research.d'
-import { generateObject, generateText } from 'ai'
+import { Output, generateText } from 'ai'
 
 interface GenerateResearchClarificationsInput {
   instance: LanguageModel
@@ -35,10 +35,12 @@ export async function generateResearchClarifications(
     `Topic: ${input.topic}`,
   ].join('\n')
 
-  const { object } = await generateObject({
+  const { output } = await generateText({
     model: input.instance,
-    schema,
-    schemaName: 'ResearchClarifications',
+    output: Output.object({
+      schema,
+      name: 'ResearchClarifications',
+    }),
     prompt,
     providerOptions: {
       openai: {
@@ -47,7 +49,7 @@ export async function generateResearchClarifications(
     },
   })
 
-  return object
+  return output
 }
 
 interface RewriteResearchBriefInput {

@@ -527,10 +527,14 @@ export function useHistory() {
   }
 
   async function togglePin(chatId: string) {
+    const chat = [...pinned.value, ...chats.value].find((item) => {
+      return item.id === chatId
+    })
+
     try {
       const result = await $fetch('/api/v1/chats/history/pin', {
         method: 'POST',
-        body: { chatId },
+        body: { chatId, pinned: !chat?.pinnedAt },
       })
       const newPinnedAt = result.pinnedAt
       const activityAt = new Date().toISOString()

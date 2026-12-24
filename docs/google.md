@@ -51,8 +51,9 @@ note (section 21). Still open:
   the Gmail, Calendar, Docs, Sheets and Slides icons is knowingly not made
   (section 12.9). The Gmail and Calendar logos, which come from `logos:*` and
   may predate the 2026 redesign, are still not replaced (section 19.14).
-- Open tickets: BES-476 (the explanation UI for the DeepSeek refusal,
-  section 5), BES-477 (a public guide page for setting up your own Google
+- BES-476 (the explanation UI for the DeepSeek refusal, sections 5 and 18.6)
+  is built.
+- Open tickets: BES-477 (a public guide page for setting up your own Google
   client, a key-guide document under `/guides/<slug>`; the route cap in
   `docs/seo.md` does not apply to it, owner decision of 2026-11-28; built as
   `/guides/google-oauth-client`, section 20),
@@ -306,8 +307,11 @@ judged as Workers AI and stays allowed through the Cloudflare gateway.
 DeepSeek, checked 2026-11-28 (BES-476): the DeepSeek platform dashboard has no
 API training toggle (its settings are General, Account and Service
 agreements only), and the Terms allow using inputs "to a minimal extent". So
-there is nothing a user could switch off, and the refusal stays. The
-explanation UI for it is BES-476.
+there is nothing a user could switch off, and the refusal stays. The user
+reads why in two places, in the same words (BES-476): on the API key card of
+DeepSeek, Moonshot AI and Qwen, at the top of the open card
+(`getGoogleDataKeyCardNote`), and in one notice over the Google services in
+the connector picker (section 18.6).
 
 Rules that go with the table:
 
@@ -580,7 +584,7 @@ Assistant text that summarizes a Google result is not redacted either.
 | KV key | Holds | TTL | Deleted by |
 |---|---|---|---|
 | `google-drive-create:<digest>`, `<digest>` = base64url SHA-256 of `drive-create`, the user id and the approval id (or the execution id of an Always allow run) | The Drive file id that `files.generateIds` returned for one approved create of a folder or a plain text file (sections 19.4 and 19.12; a Doc or a Sheet takes no id and writes no such key), so a second run of the same approval sends the same id | 24 hours | Expiry only |
-| `tool-approval:result:<id>`, `<id>` = base64url SHA-256 of message public id and tool call id | One Google result body or error text of a paused turn, with user, chat and message ids checked on read | 24 hours | A finished continuation (`deleteResumedTurn`), a new user message, chat deletion and account purge, through the `resultIds` list of the per-chat index `tool-approval:chat:<chatPublicId>` |
+| `tool-approval:result:<id>`, `<id>` = base64url SHA-256 of message public id and tool call id | One Google result body or error text of a paused turn (also one Brave or Exa output of a paused or multi-round reply, `transient-results.ts`), with user, chat and message ids checked on read | 24 hours | A finished continuation (`deleteResumedTurn`), a new user message, chat deletion and account purge, through the `resultIds` list of the per-chat index `tool-approval:chat:<chatPublicId>` |
 
 The stash is written by `recordToolApprovalPause` with the pause records,
 and every id of one pause (pending, turn and result ids) goes into the
@@ -1304,8 +1308,8 @@ summary route (`GET /api/v1/profiles/keys`) leaves it out.
   client row is deleted, or after the client changed, is refused, because a
   bring-your-own connect re-reads the stored client right before saving
   (`GOOGLE_CLIENT_CHANGED`, fresh grant revoked) and saves only when it is
-  still the client that made the grant (one that saves in the short window
-  between the removal's disconnect and its delete is an open item, 10.9).
+  still the client that made the grant. It checks the client once more right
+  after saving and ends its own connection when the client is gone (BES-494).
   The
   `DELETE` of the client fails the same way when the last clear fails; a
   retry then answers 404 (nothing left to delete) after clearing again.
@@ -1606,16 +1610,18 @@ bring-your-own one.
   they delete it from the reduced card or the account is deleted. On
   Cloudflare Previews crons do not run, so there only the next use of the
   token refuses it.
-- A bring-your-own connect callback that saves in the window between
-  `removeGoogleByoClient`'s disconnect and its delete of the client passes
-  the client re-check and leaves an active connection without a client. Its
-  cached access token works until it expires (at most an hour) wherever the
-  gate still allows the user, it cannot be refreshed (no client), the
-  removal's last clear still
-  turns its Always allow back to ask, the next save of a client ends it, and
-  the account purge revokes it; until then its refresh token stays live at
-  Google. Closing it needs the removal to delete the client before the
-  disconnect, which is still to decide.
+- Closed (BES-494): a bring-your-own connect that finishes at the same moment
+  as the removal or the replacement of the client no longer leaves a live grant
+  behind. `changeGoogleByoClient` ends the connection, changes the client, and
+  looks for a connection once more: one that was saved in between is ended too.
+  The callback checks the client again after its save, so a connection saved
+  after that look ends itself. The connection ends before the client changes, so
+  a request that is cut while Google answers the revoke leaves the client in
+  place and the user can try again. Every disconnect clears the tokens only
+  while the row still holds the ones it read (`endStoredGoogleConnection`); when
+  a connect or a refresh saved others, it revokes those as well, so no token is
+  wiped before it was revoked. After three changes in a row it stops with a 409
+  and changes nothing more.
 - The breach runbook now has the Google lines (`docs/legal/breach-runbook.md`,
   section 2.8, BES-513, 2026-11-30): revoke every grant, clear the tokens,
   delete the stored own clients and tell their users to rotate the secret, the
@@ -3169,15 +3175,13 @@ shortened; see `docs/chats/chat-input-markdown.md`, "Google link highlight".
 
 **The placeholder.** From the moment a link passed the client parser, the
 connection check and the queue, until its answer, the attachments row shows
-one placeholder per link (at most five). It takes the form of what the check
-usually turns into: with no file, image, copy or pasted text chip in the row it
-is a 40 px pill (`h-10 w-32`, the radius and border of a tile, one icon block
-and two text lines) so the row stays 40 px and the tiles stay pills before,
-during and after the check; with a real item in the row it has the outer size
-of an attached-file chip (64 px) like its neighbors. The skeleton does not
-count as an attachment for the tile variant (`hasAnyFiles` in
-`Files/Attached/Preview.client.vue`), so it never switches the row to the
-square layout, and the composer height reaches the spacer through the existing
+one placeholder per link (at most five). It always has the outer size of an
+attached-file chip (64 px), the same shell and preview box as the chip that
+replaces it, so the row does not grow when the file arrives (BES-667). While
+a link is checked the setting tiles are square too (`isSquareRow` in
+`Files/Attached/Preview.client.vue`), as they are next to a file or an image.
+A check that attaches nothing (the Google Drive tile, or no result) returns
+the tiles to pills. The composer height reaches the spacer through the existing
 `useElementSize` watcher, with no timer. `role="status"`, the name "Checking Google link", not
 focusable, `skeleton skeleton--default` blocks (daisyUI's `.skeleton`
 animates only under `prefers-reduced-motion: no-preference`),
@@ -5741,14 +5745,17 @@ no request.
 | off in Labs | "Off in Labs" and a link to Labs |
 | leftover connection the account may not use | no row |
 
-When the predicate gives a reason, every switch is disabled, the sub-line
-reads "Not available with this model" and an info button (click to open, like
-the "+" menu notes) shows the reason text from
-`getGoogleToolsUnavailableNote`; the Drive "+" hint names the connector list.
+When the predicate gives a reason, every switch is off and disabled, the
+sub-line reads "Off for now", and one notice over the whole group
+(`ChatInput/ConnectorPickerGoogleNotice.vue`, BES-476) says "Google is off in
+this chat for now", the reason text from `getGoogleToolsUnavailableNote` and
+that the switches of this chat are kept and come back. There is no note per
+row. The Drive "+" hint names the connector list.
 The switch of such a row is drawn unchecked and plainly `disabled` (daisyUI's
 own disabled look, no custom opacity): `:checked="row.isOn && !row.reasonNote"`
 changes only what is shown, the stored per-chat choice is untouched and no
-`PUT` is sent. Under the text the note carries the actions of
+`PUT` is sent, so an allowed model brings the user's switches back as they
+were. Under the text the notice carries the actions of
 `getGoogleToolsUnavailableActions` (BES-466), computed per row in
 `buildComposerGoogleRows` as `reasonActions`:
 
@@ -5786,7 +5793,7 @@ nothing). The chat's withheld note (`Chat/GoogleToolsWithheld.vue`) carries
 the "Open API Keys" link only for a message a direct Gemini model answered
 (section 14.2a); that note is a record of a past send and has no inline
 confirmation.
-The rows keep the keyboard order logo, text, info button, switch, `min-h-11`
+The rows keep the keyboard order logo, text, switch, `min-h-11`
 on a phone, and a polite live region (text from the composable, set after the
 save settles) says "Gmail is now off in this chat", or after a rollback "Gmail
 is back on in this chat. Saving failed.".
@@ -6792,10 +6799,10 @@ element, closed by default, with the same classes, icon and chevron as the
 "How to get a key" guide on the provider cards
 (`app/components/Profile/Keys/Guide.vue`). It is a component of its own,
 `app/components/Profile/Google/OwnClientGuide.vue`, and not a use of `Guide.vue`:
-that one reads a Nuxt Content document (video, "What you need" block, key
-button, open and analytics logic), and a document under `content/key-guides`
-is a public page. No shared component changed, so `docs/key-guides.md` is
-unchanged.
+that one renders the steps of a Nuxt Content document ("What you need" block,
+key button, open and analytics logic). The two share only the video:
+`app/components/Profile/Keys/GuideVideoBox.vue` shows the poster until the
+guide is open and near the viewport, then the player.
 
 - **Where it shows.** At the bottom of the card, below the Delete and Save
   buttons (and below the connection controls when a client is saved), like the
@@ -6819,8 +6826,9 @@ unchanged.
   the one set on the consent screen, tap Advanced, then "Go to your app name
   (unsafe)", tick the access Besidka asks for on Google's next screen and press
   Continue; Back to Safety cancels and connects nothing; test id
-  `google-byo-guide-unverified-steps`), and six failures. Links go only to
-  `console.cloud.google.com` pages.
+  `google-byo-guide-unverified-steps`), and six failures. The line under the
+  video links to the public page `/guides/google-oauth-client`
+  (`GOOGLE_BYO_GUIDE_PAGE_PATH`, BES-477). The other links go only to Google.
 - **Personal mode first (2026-11-29).** Step 1 recommends a Personal mode
   project (links to the Personal mode console page and Google's help page);
   step 3 lists "Recommended: Personal mode" before the two External
@@ -6880,7 +6888,10 @@ unchanged.
   Audience, Data access, Clients) were written from section 6 and Google's
   console layout and were not opened in a browser for this change. Nothing was
   run against a real Google project (section 10.9).
-- **Decisions.** No video: launch media comes at the end of the program.
+- **Video.** The guide opens with the video of the public page. The keys page
+  passes the `google-oauth-client` document of the `keyGuides` collection to
+  the card, so the two places cannot show different videos. Without the
+  document the guide shows only the text.
 - **The public guide page (BES-458).** The same seven steps, the two
   warnings and the six failures (as a FAQ) are published at
   `/guides/google-oauth-client` from

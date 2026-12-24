@@ -430,7 +430,10 @@ export function buildArtifactInstructions(
       ? 'To keep data between visits use `window.besidka.storage`'
       + ' (async get/set/delete/list; keys of letters, digits and . _ : -,'
       + ' at most 64 keys, 32 KB per value, 100 KB in total).'
-      : 'Artifacts cannot keep data between visits.',
+      + ' Say that data or progress is saved only when the artifact calls it;'
+      + ' otherwise say that it resets on reload.'
+      : 'Artifacts cannot keep data between visits, so never say that data or'
+        + ' progress is saved.',
     runtimeFeatures.modelBridge
       ? 'Call `window.besidka.complete(prompt, { system, maxOutputTokens })`'
       + ' only when the user asked for AI inside the artifact. The viewer'

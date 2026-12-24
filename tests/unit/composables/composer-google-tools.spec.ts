@@ -310,7 +310,7 @@ describe('buildComposerGoogleRows', () => {
       reasonNote: { summary: expect.any(String), detail: expect.any(String) },
     })
     expect(rows[1]).toMatchObject({ kind: 'link', reasonNote: null })
-    expect(GOOGLE_ROW_UNAVAILABLE_LINE).toBe('Not available with this model')
+    expect(GOOGLE_ROW_UNAVAILABLE_LINE).toBe('Off for now')
   })
 
   it('has no note for a model without tool calling', () => {

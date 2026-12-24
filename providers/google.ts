@@ -43,6 +43,9 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCostChanges: [
+        { from: '2027-01-12', cacheWrite: 5 },
+      ],
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',
@@ -56,6 +59,9 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCostChanges: [
+        { from: '2027-01-12', cacheWrite: 3.75 },
+      ],
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',
@@ -69,6 +75,9 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCostChanges: [
+        { from: '2027-01-12', cacheWrite: 1.875 },
+      ],
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',
@@ -82,6 +91,9 @@ export default {
       price: {
         tokens: 1_000_000,
       },
+      pinnedCostChanges: [
+        { from: '2027-01-12', cacheWrite: 1.875 },
+      ],
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',
@@ -98,6 +110,9 @@ export default {
         tokens: 1_000_000,
       },
       pinnedCost: { input: 4, output: 20, cacheRead: 0.2 },
+      pinnedCostChanges: [
+        { from: '2027-01-12', cacheWrite: 5 },
+      ],
       tools: ['web_search', 'image_generation', 'code_execution'],
       reasoning: {
         mode: 'levels',
@@ -283,7 +298,7 @@ export default {
     {
       id: 'gemini-2.5-pro',
       status: 'deprecated',
-      retiredAt: '2026-12-01',
+      replacedBy: 'gemini-3.8-flash',
       price: {
         tokens: 1_000_000,
       },
@@ -311,7 +326,7 @@ export default {
     {
       id: 'gemini-2.5-flash',
       status: 'deprecated',
-      retiredAt: '2026-12-01',
+      replacedBy: 'gemini-3.5-flash-lite',
       price: {
         tokens: 1_000_000,
       },

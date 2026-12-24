@@ -101,4 +101,34 @@ describe('getModelCostMap dated prices', () => {
       cacheRead: 0.15,
     })
   })
+
+  it('adds the Gemini 4 cache write price from 2027-01-12', () => {
+    const cacheWritePrices = {
+      'gemini-4-carbon': 5,
+      'gemini-4-argon': 5,
+      'gemini-4-neon': 3.75,
+      'gemini-4-hydrogen': 1.875,
+      'gemini-helium': 1.875,
+    }
+
+    vi.useFakeTimers()
+
+    for (const [modelId, cacheWrite] of Object.entries(cacheWritePrices)) {
+      vi.setSystemTime(new Date('2027-01-11T23:59:00Z'))
+
+      const before = getModelCostMap()[modelId]
+
+      expect(before).toBeDefined()
+      expect(before).not.toHaveProperty('cacheWrite')
+
+      vi.setSystemTime(new Date('2027-01-12T00:01:00Z'))
+
+      expect(getModelCostMap()[modelId]).toEqual({ ...before, cacheWrite })
+      expect(cacheWrite).toBe(before!.input * 1.25)
+    }
+
+    expect(getModelCostMap()['gemini-3.8-flash']).not.toHaveProperty(
+      'cacheWrite',
+    )
+  })
 })

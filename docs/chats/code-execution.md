@@ -65,7 +65,7 @@ turned it on:
 | Mode (`besidka_tool_permissions` row `request_run_code`) | What happens |
 |---|---|
 | Needs approval (`ask`, default, no row) | Approval card (policy rule 16, `always-ask`, Allow once or Always allow). The card shows the model's reason and the provider's cost note (`shared/utils/code-execution-notes.ts`, the same text as the composer), so it replaces the composer's first-use confirmation. Approving resumes the reply with `code_execution` added to the turn's tools (`prepareToolApprovalContinuation`) and with input files on for that resume, so the attachments of the message reach the sandbox. |
-| Always allow (`allow`; Always allow on the card, Labs or Chat tool permissions) | The call runs without a card and is marked "Ran without asking". The send stops after that step (`hasToolCall`), answers `status: 'on'` and ends with a `data-tool-budget` part of reason `run-code`. The client continues the reply as an ordinary round (`{ continue }`). Every continuation of that reply adds `code_execution` when the reply holds a request that answered `on` (`hasTurnedOnRunCode`), so Run code stays on for that reply only; the stored user message keeps the tools the user chose, so a regenerate, an edit or a resend starts with Run code off. Like every round, it waits while the tab is hidden. |
+| Always allow (`allow`; Always allow on the card, Labs or Chat tool permissions) | The call runs without a card and is marked "Ran without asking". The send stops after that step (`hasToolCall`), answers `status: 'on'` and ends with a `data-tool-budget` part of reason `run-code`. The client continues the reply as an ordinary round (`{ continue }`). Every continuation of that reply adds `code_execution` when the reply holds a request that answered `on` (`hasTurnedOnRunCode`), so Run code stays on for that reply only; a reply that ends with a budget part is not finished, so after a web search it starts no search answer continuation and gets no empty-answer notice, which would block the next round (BES-668); the stored user message keeps the tools the user chose, so a regenerate, an edit or a resend starts with Run code off. Like every round, it waits while the tab is hidden. |
 | Blocked (`blocked`) | The tool is not offered, and Run code does not run at all, also when the user turns it on in the "+" menu (BES-639, below). |
 
 The mode is set in Labs under Run code (`GET` and `PUT
@@ -199,7 +199,7 @@ which is why its Auto mode can guess up front.
 | Tool registration | `server/utils/providers/{anthropic,openai,google}.ts` (the tool key is always `code_execution`) |
 | Stream transform | `server/utils/code-execution/stream.ts` |
 | Compact form | `server/utils/code-execution/compact.ts`, `shared/utils/code-execution.ts` |
-| Output files | `container-files.ts`, `file-types.ts`, `persist-container-files.ts` |
+| Output files | `container-files.ts`, `inline-files.ts` (Gemini), `file-types.ts`, `persist-container-files.ts` |
 | Document validation seam | `document-validation.ts` |
 | Provider cleanup | `provider-cleanup.ts` |
 | Cost | `server/utils/ai/code-execution-cost.ts` |
@@ -212,7 +212,7 @@ The stream transform sits between the AI SDK UI stream and its two readers
   Anthropic stdout, provider file ids, container ids and OpenAI image URLs
   never leave the server;
 - files are collected (Anthropic result `file_id`s, OpenAI
-  `container_file_citation` source chunks), downloaded at the end of each step
+  `container_file_citation` source chunks, Gemini inline files), downloaded at the end of each step
   with the user's key, and announced as ordinary `file` chunks plus one
   `data-code-execution-files` chunk for the skipped ones;
 - while a step stores its files, the stream carries a
@@ -393,7 +393,9 @@ looks alike (`Image` from PIL for a file named `image.png`) does not count. Anth
 tied to their run; OpenAI citations are tied to the step, so an OpenAI file
 is edited when any run of its step named a user image. A run that opens the
 photos without naming them (a glob or a directory listing) is not matched
-and keeps the AI-generated mark, the safer side. Gemini saves no files. An
+and keeps the AI-generated mark, the safer side. Gemini mounts attachments
+as `input_file_<n>.<ext>`, so its images are edited when the code of their run
+names such an image. An
 edited image gets `compositeWithTrainedAlgorithmicMedia` in the IPTC tag and
 `edited=1` next to `generated=1` in its URL, and the chat card, the
 full-size view and the context panel say "Edited with AI" instead of
@@ -412,6 +414,38 @@ preview (BES-568). It is not on the Documents page, which lists only
 Anthropic's container files are only returned from the top level of
 `$OUTPUT_DIR`; OpenAI's come from the container the code ran in. The system
 instruction tells the model both.
+
+### Files from Gemini (BES-585)
+
+Gemini has no file ids and no output folder. After the result of a run the API
+returns the files as inline data without names: the matplotlib figures that
+are still open and everything the run wrote to its working folder. Written
+files come newest first (checked live on 2026-12-24 with `gemini-3.6-flash`
+and `gemini-2.5-flash-lite`). An open figure usually comes before them, but
+not always. A file written anywhere else, such as `/mnt/data`,
+never comes back, so the instruction tells the model to use plain file names.
+
+`inline-files.ts` keeps these chunks away from the client and the stored
+message and hands them to `persistContainerFiles` like any other output file.
+
+- **Names** come from the code of the run: the names it writes are matched
+  with the files of the same type from the end of the list, when there is one
+  name for each file. With several files of one type this needs a certain
+  order: each name is written once, at the
+  top level of the code, into the working folder. Otherwise (functions, loops,
+  conditions, an f-string name, a figure left open) the files are called `chart.png`,
+  `chart-2.png`, `file.csv` and so on. A wrong name is worse than a neutral
+  one.
+- **Types**: a media type we do not know (Gemini has its own for TSV) takes the
+  extension of the names in the code that no other file explains, when they are
+  all of one type and there is one for each file. The byte check still decides. Unknown types are logged in
+  `attributes.codeExecutionInline.unknownMediaTypes`.
+- **Copies**: a figure that is both saved and left open can come back twice.
+  Only an exact copy is dropped. A copy at another resolution stays: nothing in
+  the code or the reply tells it from another chart for certain, and a chart
+  shown twice is better than a lost one. The instruction tells the model to
+  close a figure after it saves it.
+- Nothing is requested or deleted at Google for these files.
 
 ## What Besidka deletes at the provider
 
@@ -545,7 +579,8 @@ and not to use ids. The files saved this way are not saved again at the end of
 the step.
 
 Not on OpenAI: its files are known only from citations in the final text,
-which come after the tool call. Not on Gemini, which saves no files. The tool
+which come after the tool call. Not on Gemini, whose files come without
+names after the run. The tool
 is a read for the approval policy (`classifyNativeTool`): it stores what the
 reply would store anyway and sends nothing anywhere.
 

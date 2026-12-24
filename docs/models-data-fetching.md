@@ -479,7 +479,8 @@ wrong until the next deploy. Instead:
   `getModelCostMap()` rebuilds its map once per day, so billing follows.
   The MCP catalog applies it per model.
 - The detail panel shows "The provider changes the price to ... on <date>."
-  while a change is still ahead.
+  while a change is still ahead. When only the cache write price changes
+  (Gemini 4 on 2027-01-12), it shows "Cache writes will cost ... from <date>."
 
 After the day has passed and a models.dev refresh carries the new price, drop
 the change and the old `pinnedCost` in one cleanup.
@@ -645,8 +646,10 @@ provider's own page, and keep `retiredAt` next to it. Checked on 2026-12-13:
 - Anthropic (deprecations page): `claude-opus-4-5` retires 2027-01-22.
 - OpenAI (deprecations page): `gpt-4.1`, `gpt-4.1-mini`, `gpt-4o`,
   `gpt-4o-mini` retire 2027-01-14; `gpt-5.1` and `gpt-5.4-nano` 2027-04-01.
-- Google (deprecations page): `gemini-2.5-pro` and `gemini-2.5-flash` were
-  shut down 2026-12-01 (`deprecated`); `gemini-4-argon` routes to
+- Google (deprecations page): `gemini-2.5-pro` and `gemini-2.5-flash` are
+  `deprecated` since 2026-12-01; the ids still answer, but as
+  `gemini-3.8-flash` and `gemini-3.5-flash-lite` at their prices, so each has
+  `replacedBy` and no `retiredAt`; `gemini-4-argon` routes to
   `gemini-4-carbon` from 2026-12-15 (see the BES-621 review below) and `gemini-2.5-flash-image` no sooner than 2027-03-15 (the
   earlier 2026-10-02 date is superseded). `gemini-3.7-flash` and
   `gemini-3.5-flash` left AI Studio but have no shutdown date, and
@@ -753,7 +756,8 @@ knowingly incomplete or absent upstream — six distinct reasons, not one:
   bills separately but models.dev does not track (`o3-deep-research`,
   `o4-mini-deep-research`; both are now also `status: 'deprecated'`).
 - **Not on models.dev yet.** Image models released upstream before
-  models.dev picked them up: `gpt-image-2.5-sunburst` and
+  models.dev picked them up: `gpt-image-2.6-sunburst` and
+  `gpt-image-2.6-flare` (released 2026-11-04), `gpt-image-2.5-sunburst` and
   `gpt-image-2.5-flare` (released 2026-09-08). Fully hand-curated, with
   `contextLength: 0`, `maxOutputTokens: 0` and modalities text+image ->
   image, mirroring `gpt-image-2`'s snapshot shape.
@@ -1026,7 +1030,11 @@ or 422, and without it the default `success()` would skip the alert exactly
 then. The alert step also runs when `steps.dispatch.outcome == 'failure'`;
 the alert body then says the dispatch itself failed. It keeps the 8-day
 title even when that alert is not yet due, so the one `--resolve` call
-closes it. The job needs only `actions: write` and `contents: read`, and no
+closes it. When the Linear step itself fails, for example because
+`LINEAR_API_KEY` was revoked, the next step opens a plain GitHub issue
+"Linear alert failed for <workflow file>" and leaves an open one alone
+(BES-632). Close it by hand after the key works again. The job needs only
+`actions: write`, `contents: read` and `issues: write`, and no
 `pnpm install`: the helper uses Node built-ins.
 
 Step order in the job:
@@ -1406,6 +1414,22 @@ $30 and render `$$$+`, so both models also carry
 test pins each `costEstimate` upper bound to `getImageGenerationCost(id,
 '1:1')` so the two cannot drift. Their `controllerModel` is `gpt-6-luna`.
 
+**GPT Image 2.6 and the end of GPT Image 2 (2026-12-24, BES-642).** OpenAI
+shuts `gpt-image-2` down on 2027-02-10 and names `gpt-image-2.6-sunburst` or
+`gpt-image-2.6-flare` as the replacement (deprecations page, notice of
+2026-11-10). Both are curated in the 2.5 shape. OpenAI's cost table lists a
+medium image at $0.04347 (1:1) and $0.03396 (2:3, 3:2), a little below GPT
+Image 2 ($0.05268 and $0.04116). GPT Image 2.5 stays: it has no shutdown date
+and its medium image costs $0.01317.
+
+- `gpt-image-2.6-flare` is the image model for a chat with an OpenAI text
+  model (`DEFAULT_IMAGE_MODEL_ID` in `server/utils/providers/openai.ts`).
+  That id never passes the retirement check of the picker, so a unit test
+  fails when it gets a `retiredAt` or a `status`.
+- `gpt-image-2` has `replacedBy: 'gpt-image-2.6-flare'` next to its
+  `retiredAt`. A saved selection moves to it on the shutdown day, and the
+  model detail names it before and after that day.
+
 xAI gained `grok-imagine-image` (1.0): active, flat $0.02 per image at 1K
 and 2K, same shape as `grok-imagine-image-2.0`, placed after it in the
 image tail. models.dev lists it with a null cost, so it is in `EXEMPT_IDS`
@@ -1510,8 +1534,11 @@ price below was read on the provider's own page that day:
   so a saved Argon selection moves to Carbon (`useUserModel`) and the model
   detail says that Google now answers Argon with Gemini 4 Carbon.
   The memory model list, the memory and helper model resolvers and the
-  artifact bridge skip a model with `replacedBy` (`isMemoryModelSelectable`,
-  `isUsableMemoryCatalogModel`), so Argon is not offered there either.
+  artifact bridge skip every legacy model (`isMemoryModelSelectable`,
+  `isUsableMemoryCatalogModel`, both through `isModelLegacy()`), so Argon is
+  not offered there either. A saved legacy model without `replacedBy` moves to
+  the starter model of its provider (`getStarterModelId`), not to the global
+  default: a user with only a Moonshot key stays on Kimi.
 - **`gemini-3.5-flash` and `gemini-3.7-flash` are `status: 'deprecated'`
   (2026-12-18).** Google's deprecations page keeps both endpoints but
   routes their requests to `gemini-3.6-flash` and `gemini-3.8-flash`, so
@@ -1566,8 +1593,8 @@ render in the browser, but each page has a text copy at
   already curated `active`), and Grok 4.20 Multi-Agent is marked `beta`.
 - **Paid cache writes from 2027-01-12.** Google starts to charge Gemini 4
   cache writes at 1.25 times the input price on that day. The API reports no
-  written-token count, so the cost shown in a chat would be too low. Tracked
-  in BES-649.
+  written-token count, so the chat cost estimates it (BES-649, "Gemini 4 cache
+  writes are estimated" in `docs/providers/general.md`).
 - **Scribe v3 through OpenRouter (BES-631).** `elevenlabs/scribe-v3` joined the
   voice catalog at $0.20 per hour, $0.02 less than Scribe v2. Scribe v2 stays.
 

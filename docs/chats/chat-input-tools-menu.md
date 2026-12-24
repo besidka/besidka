@@ -129,22 +129,25 @@ an info icon.
 
 Tile geometry depends on what the row holds (`variant` prop on
 `ChatInput/SettingTile.vue`, computed in `Files/Attached/Preview.client.vue`
-from `hasAnyFiles`):
+from `isSquareRow`):
 
-- **Pill** (no completed and no uploading files): a compact horizontal tile,
-  `h-10 max-w-40`, icon on the left, the caption (small) and value (bold)
-  stacked to its right and truncated to one line each. A removable tile
-  reserves `pr-6` and the 16 px remove button sits at the right, vertically
-  centered (`right-1 top-3`), so it never covers the text.
-- **Square** (any file or image attachment, completed or uploading): the file
-  tile geometry (`size-16 rounded-box`, the 16 px remove button at
-  `top-1 right-1`), so every item in the row shares one size.
+- **Pill** (no file in the row and no Google link being checked): a compact
+  horizontal tile, `h-10 max-w-40`, icon on the left, the caption (small) and
+  value (bold) stacked to its right and truncated to one line each. A
+  removable tile reserves `pr-7` and the 16 px remove button sits at the
+  right, vertically centered (`right-2 top-3`), so it never covers the text.
+- **Square** (any file or image attachment, completed or uploading, or the
+  skeleton of a Google link that is being checked, which has the size of the
+  file chip that replaces it): the file tile geometry (`size-16 rounded-box`,
+  the 16 px remove button at `top-1 right-1`), so every item in the row shares
+  one size.
 
 Why: the 64 px square tiles made the chat input tall even with nothing
-attached. The switch happens only when a file is added or the last one is
-removed (never while typing), and the tile height animates briefly
-(`transition-[height] duration-150 motion-reduce:transition-none`). Detach
-all only shows with more than one file, so a pill never sits beside it. Both
+attached. The switch happens only when a file or a Google link is added or the
+last one is removed (never while other text is typed), and the tile height
+animates briefly
+(`transition-[height] duration-150 motion-reduce:transition-none`). Detach all
+only shows with more than one file, so a pill never sits beside it. Both
 variants keep `gap-1.5`; with no tiles and no files the row is not rendered.
 The row scrolls sideways (a vertical mouse wheel scrolls it too), and when
 more is hidden on the right it fades out there, unless the sticky Detach all
@@ -643,8 +646,9 @@ Discover tab of `/chats/connectors?tab=discover`) and
 "Manage connectors" (`/chats/connectors`), the Besidka row when that feature
 is active, up to three Google rows (`ConnectorPickerGoogleRow.vue`: Google
 Drive, Gmail and Google Calendar, one switch per service per chat, with the
-"Not available with this model" state (an unchecked, plainly disabled switch,
-and an info button whose note is worded for the model's provider: "Open API
+"Off for now" state (an unchecked, plainly disabled switch, and one notice
+over the group, `ConnectorPickerGoogleNotice.vue`, worded for the model's
+provider: "Open API
 Keys" and the paid-tier confirmation only for Gemini (and "Open API Keys" for
 a gateway), and only "Choose another model" for DeepSeek, Moonshot AI and Qwen,
 because their refusal is not something the API Keys page can lift. "Choose

@@ -1570,7 +1570,7 @@ describe('Search/Modal.client', () => {
 
       expect(mocks.fetchMock).toHaveBeenCalledWith(
         '/api/v1/chats/history/pin',
-        { method: 'POST', body: { chatId: 'recent-2' } },
+        { method: 'POST', body: { chatId: 'recent-2', pinned: true } },
       )
       expect(mocks.navigateToMock).not.toHaveBeenCalled()
 
@@ -1612,7 +1612,7 @@ describe('Search/Modal.client', () => {
 
       expect(mocks.fetchMock).toHaveBeenCalledWith(
         '/api/v1/chats/history/pin',
-        { method: 'POST', body: { chatId: 'pinned-1' } },
+        { method: 'POST', body: { chatId: 'pinned-1', pinned: false } },
       )
       expect(mocks.navigateToMock).not.toHaveBeenCalled()
       expect(wrapper.find('#search-option-chat-pinned-1')

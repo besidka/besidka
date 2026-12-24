@@ -79,27 +79,6 @@ export function toGoogleConnectionSummary(
 }
 
 /**
- * Ends a connection without deleting it: the tokens are cleared and the
- * status becomes `revoked`, so the hourly sweep can finish the file
- * cleanup if the caller could not.
- */
-export async function markGoogleConnectionRevoked(
-  db: DbClient,
-  connectionId: string,
-): Promise<void> {
-  await db
-    .update(schema.googleConnections)
-    .set({
-      status: 'revoked',
-      accessToken: null,
-      refreshToken: null,
-      accessTokenExpiresAt: null,
-      updatedAt: new Date(),
-    })
-    .where(eq(schema.googleConnections.id, connectionId))
-}
-
-/**
  * Deletes a connection row only while it is still `revoked`: a reconnect
  * upserts the same row back to `active`, and that row must survive.
  */

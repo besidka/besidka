@@ -33,7 +33,12 @@ const GOOGLE_SERVICE_FALLBACK_TITLES: Readonly<Record<GoogleService, string>>
     calendar: 'Google Calendar',
   }
 
-export const GOOGLE_ROW_UNAVAILABLE_LINE = 'Not available with this model'
+export const GOOGLE_ROW_UNAVAILABLE_LINE = 'Off for now'
+
+export const GOOGLE_NOTICE_TITLE = 'Google is off in this chat for now'
+
+export const GOOGLE_NOTICE_RESTORE_LINE = 'Your switches for this chat are '
+  + 'kept and come back after that.'
 
 export const GOOGLE_ROW_OFF_LINE = 'Off in this chat'
 
@@ -87,8 +92,10 @@ function buildLink(entry: GoogleEntry): ComposerGoogleRowLink {
  * off in Labs gets a link to where that is fixed. A leftover connection that
  * the account no longer passes the gate for (`unavailable`) gets no row.
  * `reason` is why this send offers no Google tool at all, the same for every
- * service: the switch is then disabled and the reason sits behind an info
- * button, with the actions that can lift the reason under it.
+ * service: every switch then shows off and disabled, and one notice over the
+ * group (`ConnectorPickerGoogleNotice`) gives the reason and the actions that
+ * can lift it. `isOn` keeps the chat's own choice, so the switches are back as
+ * they were once the reason is gone (BES-476).
  */
 export function buildComposerGoogleRows(input: {
   entries: readonly GoogleEntry[]

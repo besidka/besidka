@@ -251,8 +251,14 @@ accept `none`). Text sends and gateway paths are unchanged.
   uses the medium icon instead of the slashed "off" brain.
 - Header title:
   - `Reasoning process` (steady),
-  - `Reasoning` while streaming before full title parse,
-  - parsed streaming title when complete markdown title appears,
+  - `Reasoning` while streaming before full title parse, `Working` when the
+    newest step is a tool,
+  - parsed streaming title when complete markdown title appears, with the
+    `Reasoning:` prefix from `sm` up,
+  - the tool title and icon while a tool runs, never with the `Reasoning:`
+    prefix: the prefix belongs to the title on screen, not to the message
+    (BES-666). After the tool finishes, its title stays until the next step
+    has one, so an older thought never comes back,
   - plain-text fallback when markdown titles are missing:
     - use first sentence as title,
     - if sentence is long, cut by first comma,

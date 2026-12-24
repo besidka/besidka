@@ -463,9 +463,9 @@ renders itself when no render is in flight any more.
 
 ## Flags
 
-`documents` and `documents.pdf|docx|pptx|xlsx` are `internal`, admin only,
-and now `available: true` (the routes 404 and the tool is not registered
-otherwise). Routes guard `documents` only; a format flag switched off later
+`documents` and `documents.pdf|docx|pptx|xlsx` are released to all users
+since 2026-11-30 (#1202) through the registry default. While a flag is off,
+the routes answer 404 and the tool is not registered. Routes guard `documents` only; a format flag switched off later
 does not block documents that already exist.
 
 ## Deviations from the ticket
@@ -480,7 +480,7 @@ does not block documents that already exist.
   a signed-out user gets 401 and not 404.
 - The client path for DOCX, PPTX and PDF is not bound to the spec (only XLSX
   is compared): a user can store a hand-made file that carries the AI mark.
-  The file is private to the user; revisit before documents leave `internal`.
+  The file is private to the user.
 - The chat model context line lists up to 10 document names (sanitized to
   letters, numbers and a few punctuation marks, labeled as data).
 

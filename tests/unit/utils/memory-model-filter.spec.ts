@@ -111,6 +111,13 @@ describe('isMemoryModelSelectable', () => {
     }))).toBe(false)
   })
 
+  it('rejects a deprecated model that retires in the future', () => {
+    expect(isMemoryModelSelectable(createModel({
+      status: 'deprecated',
+      retiredAt: '2999-01-01',
+    }))).toBe(false)
+  })
+
   it('accepts models retiring in the future', () => {
     expect(isMemoryModelSelectable(createModel({
       retiredAt: '2027-05-07',

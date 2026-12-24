@@ -871,8 +871,8 @@ runtime anywhere.
 
 - **PRs (`preview-build.yml`, job `artifacts-runtime`)**: when a PR changes
   `workers/`, `packages/`, `tests/e2e-artifacts/`, the Playwright config,
-  `pnpm-lock.yaml` or `pnpm-workspace.yaml`,
-  the job builds the runtime with production headers (license scan), uploads
+  `pnpm-lock.yaml` or `pnpm-workspace.yaml` (the `gate` job checks this, so
+  other PRs do not take a runner for it), the job builds the runtime with production headers (license scan), uploads
   `preview-artifacts-runtime`, installs Chromium and WebKit and runs the
   sandbox spec. This needs no Cloudflare access.
 - **Runtime previews (guarded)**: with the variable set, `preview-build.yml`

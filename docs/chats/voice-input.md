@@ -59,7 +59,13 @@ route counts.
 - A saved model whose key is gone: dictation does not switch to another
   provider. The first tap says the model needs that key, with "Add the key"
   and "Choose a model"; Preferences says the same in the warning color. A
-  retired saved model says it was retired.
+  retired saved model moves to the model its catalog entry names in
+  `replacedBy`, on the same provider or gateway only; without one it says it
+  was retired.
+- A model with a `retiredAt` day shows the same notices as a chat model
+  (`app/utils/retirement-notice.ts`): the day and the replacement in its
+  details in the picker, the day in the Preferences list and both under the
+  list when it is selected. From that day it sits under Legacy (BES-626).
 - "Choose a model" on the notice opens the model picker in its Voice filter
   (`chat-input:open-model-picker` with `{ voice: true }`), on the direct
   providers, or on the first keyed gateway when there is no direct voice
@@ -193,7 +199,8 @@ under plain Node, fetches nothing and uses no secret, so a change the cron
 could not load fails there instead of on the next scheduled run.
 
 `scripts/check-voice-models.mjs` (pure logic in
-`scripts/voice-models-drift.mjs`) reads four sources without any user key:
+`scripts/voice-models-drift.mjs` and `scripts/voice-deprecation-pages.mjs`)
+reads these sources without any user key:
 
 | Source | What it gives |
 |--------|---------------|
@@ -201,6 +208,19 @@ could not load fails there instead of on the next scheduled run.
 | Vercel AI Gateway `GET https://ai-gateway.vercel.sh/v1/models` (`type: transcription`) | ids, prices |
 | Cloudflare Workers AI model search, task "Automatic Speech Recognition", deprecated models included (`CLOUDFLARE_AI_READ_TOKEN` when set, else CI's `CLOUDFLARE_API_TOKEN`) | `@cf` ids, per audio minute prices |
 | models.dev | speech-to-text ids under the direct providers' keys |
+| Deprecation pages of the direct providers (BES-627) | shutdown dates |
+
+The deprecation pages have two formats:
+
+- **A table with a model column and a date column** (stable): OpenAI, Google
+  and Alibaba Cloud. Only the model column counts, because the tables also
+  name the replacement.
+- **Prose** (fragile): xAI and DeepSeek publish no deprecation table, so the
+  check reads their release notes and needs one sentence with the model id,
+  the shutdown and the date.
+
+A page without any shutdown date, or with an unreadable date for a curated
+model, counts as a failed source, never as "nothing retires".
 
 It reports:
 

@@ -36,8 +36,8 @@ Both OpenAI research models were shut down on 2026-07-23 and are curated
 `research` block; `isDeepResearchModel(model)` is just `!!getModelResearch(model)`.
 Runs are billed to the user's own key. `assistModel` in the same config block
 names the cheap chat model used for the two pre-calls (clarifying questions
-via `generateObject`, brief rewrite via `generateText`). Anthropic has no
-deep-research API, so none of its models declare a `research` block — the
+via `generateText` with `Output.object`, brief rewrite via plain
+`generateText`). Anthropic has no deep-research API, so none of its models declare a `research` block — the
 trigger never renders for them. This isn't a temporary gap: Anthropic has no
 first-party hosted async "deep research" agent model equivalent to OpenAI's
 `o3-deep-research`/`o4-mini-deep-research` or Google's Gemini Deep Research

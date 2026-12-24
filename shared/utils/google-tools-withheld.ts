@@ -124,6 +124,32 @@ function describeAllowedAlternatives(): string {
     : allowedNames.join(' or ')
 }
 
+function describeProviderRefusal(rule: GoogleDataRule): string {
+  const providerName = getProviderDisplayName(rule.id)
+
+  return rule.refusalKind === 'owner-decision'
+    ? `Besidka does not send Google data to ${providerName}.`
+    : `${providerName} may use API inputs for training, so Besidka does `
+      + 'not send Google data to it.'
+}
+
+/**
+ * The text on the API key card of a provider that never gets Google data, or
+ * null for every other provider (BES-476). The same words as the notice over
+ * the Google services in the connector picker.
+ */
+export function getGoogleDataKeyCardNote(providerId: string): string | null {
+  const rule = findGoogleProviderRule(providerId)
+
+  if (rule?.verdict !== 'refused') {
+    return null
+  }
+
+  return `${describeProviderRefusal(rule)} Google Drive, Gmail and Google `
+    + 'Calendar are off in chats with its models. To use them, pick '
+    + `${describeAllowedAlternatives()}.`
+}
+
 /**
  * The note for a refused recipient, worded for the recipient's own verdict in
  * the Google data allow-list (`GOOGLE_DATA_PROVIDER_RULES`). Only a Gemini
@@ -162,17 +188,11 @@ export function getGoogleToolsWithheldNote(
     return note
   }
 
-  const providerName = getProviderDisplayName(rule.id)
-
   if (rule.verdict === 'refused') {
-    const refusalCause = rule.refusalKind === 'owner-decision'
-      ? `Besidka does not send Google data to ${providerName}.`
-      : `${providerName} may use API inputs for training, so Besidka does `
-        + 'not send Google data to it.'
-
     return {
       summary: note.summary,
-      detail: `${refusalCause} Pick ${describeAllowedAlternatives()}.`,
+      detail: `${describeProviderRefusal(rule)} Pick `
+        + `${describeAllowedAlternatives()}.`,
       linkLabel: null,
     }
   }

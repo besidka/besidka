@@ -116,6 +116,7 @@ function createGuarantee(input: {
   settleUsage?: () => Promise<any>
   buildFinishMessageMetadata?: () => unknown
   isRunStopped?: () => boolean | Promise<boolean>
+  isContinuedInNextRound?: () => boolean
 }) {
   const startContinuation = vi.fn(() => ({
     stream: input.continuationStream
@@ -135,6 +136,7 @@ function createGuarantee(input: {
     followUpToolNames: new Set([SEARCH_TOOL_NAME]),
     forcedStepIndex: FORCED_STEP_INDEX,
     isRunStopped: input.isRunStopped,
+    isContinuedInNextRound: input.isContinuedInNextRound,
     startContinuation,
     buildFinishMessageMetadata,
   })
@@ -1560,6 +1562,36 @@ describe('withSearchAnswerGuarantee', () => {
       expect(chunks.at(-1)).toBe(finish)
       expect(guarantee.getOutcome().continuationRan).toBe(false)
     })
+
+  it('runs no continuation when the reply goes on in the next round (BES-668)',
+    async () => {
+      const finish: UIMessageChunk = { type: 'finish', finishReason: 'stop' }
+      const { guarantee, startContinuation } = createGuarantee({
+        chunks: [...createSearchStepChunks('call-1'), finish],
+        continuationChunks: createTextChunks('Should not stream'),
+        isContinuedInNextRound: () => true,
+      })
+      const chunks = await readAll(guarantee.stream)
+
+      expect(startContinuation).not.toHaveBeenCalled()
+      expect(chunks.at(-1)).toBe(finish)
+    })
+
+  it('still answers a failed step that has no next round', async () => {
+    const { guarantee, startContinuation } = createGuarantee({
+      chunks: [
+        ...createSearchStepChunks('call-1'),
+        { type: 'start-step' },
+        { type: 'error', errorText: 'Bad Request' },
+      ],
+      continuationChunks: createTextChunks('Answer'),
+      isContinuedInNextRound: () => true,
+    })
+
+    await readAll(guarantee.stream)
+
+    expect(startContinuation).toHaveBeenCalledTimes(1)
+  })
 
   it('still continues after an automatic denial', async () => {
     const { guarantee, startContinuation } = createGuarantee({

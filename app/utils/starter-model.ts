@@ -20,6 +20,30 @@ export const STARTER_MODELS: ReadonlyArray<{
   { providerId: 'xai', modelId: 'grok-4.20-0309-non-reasoning' },
 ]
 
+/**
+ * The starter model of one provider, or null when the provider has none or
+ * its starter model is no longer supported.
+ */
+export function getStarterModelId(
+  providerId: string | undefined,
+): string | null {
+  const starter = STARTER_MODELS.find((candidate) => {
+    return candidate.providerId === providerId
+  })
+
+  if (!starter) {
+    return null
+  }
+
+  const { model } = getModel(starter.modelId)
+
+  if (!model || isModelLegacy(model)) {
+    return null
+  }
+
+  return starter.modelId
+}
+
 function keyProviderIdOf(providerId: string | undefined): string | undefined {
   if (!providerId) {
     return undefined
@@ -53,13 +77,11 @@ export function pickStarterModelId(
       continue
     }
 
-    const { model } = getModel(starter.modelId)
+    const starterModelId = getStarterModelId(starter.providerId)
 
-    if (!model || isModelLegacy(model)) {
-      continue
+    if (starterModelId) {
+      return starterModelId
     }
-
-    return starter.modelId
   }
 
   return null
