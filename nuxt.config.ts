@@ -593,6 +593,7 @@ export default defineNuxtConfig({
       exaLiteSearchCostPerThousandRequestsUsd: '',
       exaSearchCostPerThousandRequestsUsd: '',
       exaDeepSearchCostPerThousandRequestsUsd: '',
+      exaContentsCostPerThousandPagesUsd: '',
       deepseekSearchCostPerThousandRequestsUsd: '',
       openaiCodeInterpreterCostPerSessionUsd: '',
       anthropicCodeExecutionCostPerHourUsd: '',

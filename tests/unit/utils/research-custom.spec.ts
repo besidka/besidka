@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest'
+import {
+  RESEARCH_PRESETS,
+  RESEARCH_PRESET_CAPS,
+  getResearchCaps,
+  getSuggestedResearchCostCapUsd,
+  resolveResearchSearchProvider,
+  resolveResearchSettings,
+} from '#shared/utils/research-custom'
+
+describe('research presets', () => {
+  it('grow with the number of sources and stay inside the hard limit', () => {
+    const caps = RESEARCH_PRESETS.map((preset) => {
+      return RESEARCH_PRESET_CAPS[preset]
+    })
+
+    expect(caps.map(entry => entry.sources)).toEqual([60, 120, 200])
+
+    for (const entry of caps) {
+      expect(entry.wallClockMs).toBeLessThan(entry.hardWallClockMs)
+      expect(entry.hardWallClockMs).toBeLessThanOrEqual(15 * 60 * 1000)
+    }
+  })
+
+  it('read no pages with Brave', () => {
+    expect(getResearchCaps('standard', 'brave').pageReads).toBe(0)
+    expect(getResearchCaps('standard', 'exa').pageReads).toBe(40)
+  })
+})
+
+describe('resolveResearchSettings', () => {
+  it('has defaults for a user who saved nothing', () => {
+    expect(resolveResearchSettings(null)).toEqual({
+      preset: 'standard',
+      searchProvider: null,
+    })
+  })
+
+  it('keeps known values and drops unknown ones', () => {
+    expect(resolveResearchSettings({
+      preset: 'max',
+      searchProvider: 'brave',
+    })).toEqual({ preset: 'max', searchProvider: 'brave' })
+    expect(resolveResearchSettings({
+      preset: 'huge',
+      searchProvider: 'bing',
+    } as never)).toEqual({ preset: 'standard', searchProvider: null })
+  })
+})
+
+describe('resolveResearchSearchProvider', () => {
+  it('prefers Exa when the user made no choice', () => {
+    expect(resolveResearchSearchProvider(null, new Set(['brave', 'exa'])))
+      .toBe('exa')
+    expect(resolveResearchSearchProvider(null, new Set(['brave'])))
+      .toBe('brave')
+  })
+
+  it('follows the choice only while its key exists', () => {
+    expect(resolveResearchSearchProvider('brave', new Set(['brave', 'exa'])))
+      .toBe('brave')
+    expect(resolveResearchSearchProvider('brave', new Set(['exa'])))
+      .toBe('exa')
+  })
+
+  it('has no provider without a key', () => {
+    expect(resolveResearchSearchProvider('exa', new Set())).toBeNull()
+  })
+})
+
+describe('getSuggestedResearchCostCapUsd', () => {
+  it.each([
+    [0.01, 0.05],
+    [0.31, 0.35],
+    [0.35, 0.35],
+    [2.501, 2.55],
+    [90, 25],
+  ])('turns %s into %s', (highUsd, capUsd) => {
+    expect(getSuggestedResearchCostCapUsd({ highUsd })).toBe(capUsd)
+  })
+
+  it('suggests nothing when the price is unknown', () => {
+    expect(getSuggestedResearchCostCapUsd({ highUsd: null })).toBeNull()
+  })
+})

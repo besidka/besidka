@@ -1,4 +1,5 @@
 import type { ChatErrorPayload } from './chat-errors.d'
+import type { ResearchPreset } from './research-custom.d'
 
 export type ResearchLevel = 'quick' | 'thorough'
 
@@ -10,6 +11,15 @@ export type ResearchJobStatus
     | 'cancelled'
 
 export type ResearchProviderId = 'openai' | 'google'
+
+/**
+ * A custom run can use any chat model, so its job holds the id of any direct
+ * provider or gateway. `ResearchProviderId` stays for the providers that host
+ * their own research agent.
+ */
+export type ResearchJobProviderId = ResearchProviderId | (string & {})
+
+export type ResearchJobLevel = ResearchLevel | ResearchPreset
 
 export interface ModelResearchConfig {
   tier: ResearchLevel
@@ -53,8 +63,8 @@ export interface ResearchTraceEntry {
 }
 
 export interface ResearchMetadata {
-  provider: ResearchProviderId
-  level: ResearchLevel
+  provider: ResearchJobProviderId
+  level: ResearchJobLevel
   modelId: string
   durationMs?: number
   usage?: ResearchUsage
@@ -63,8 +73,8 @@ export interface ResearchMetadata {
 export interface ResearchJobView {
   publicId: string
   status: ResearchJobStatus
-  provider: ResearchProviderId
-  level: ResearchLevel
+  provider: ResearchJobProviderId
+  level: ResearchJobLevel
   modelId: string
   startedAt: number | null
   error: ChatErrorPayload | null

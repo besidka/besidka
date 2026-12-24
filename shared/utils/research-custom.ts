@@ -1,0 +1,141 @@
+import type {
+  ResearchBudgetCaps,
+  ResearchCostEstimate,
+  ResearchPreset,
+  ResearchSearchProvider,
+  ResearchSettings,
+} from '#shared/types/research-custom.d'
+
+const MINUTE_MS = 60_000
+
+export const RESEARCH_PRESETS = [
+  'quick',
+  'standard',
+  'max',
+] as const satisfies readonly ResearchPreset[]
+
+export const DEFAULT_RESEARCH_PRESET: ResearchPreset = 'standard'
+
+export const RESEARCH_SEARCH_PROVIDERS = [
+  'exa',
+  'brave',
+] as const satisfies readonly ResearchSearchProvider[]
+
+export const RESEARCH_PRESET_CAPS: Record<
+  ResearchPreset,
+  ResearchBudgetCaps
+> = {
+  quick: {
+    searchCalls: 12,
+    pageReads: 20,
+    sources: 60,
+    segments: 4,
+    wallClockMs: 4 * MINUTE_MS,
+    hardWallClockMs: 9 * MINUTE_MS,
+  },
+  standard: {
+    searchCalls: 24,
+    pageReads: 40,
+    sources: 120,
+    segments: 8,
+    wallClockMs: 7 * MINUTE_MS,
+    hardWallClockMs: 12 * MINUTE_MS,
+  },
+  max: {
+    searchCalls: 40,
+    pageReads: 60,
+    sources: 200,
+    segments: 12,
+    wallClockMs: 10 * MINUTE_MS,
+    hardWallClockMs: 15 * MINUTE_MS,
+  },
+}
+
+export const RESEARCH_MIN_COST_CAP_USD = 0.05
+
+export const RESEARCH_MAX_COST_CAP_USD = 25
+
+const COST_CAP_STEP_USD = 0.05
+
+const ROUNDING_EPSILON = 1e-9
+
+export function isResearchPreset(value: unknown): value is ResearchPreset {
+  return typeof value === 'string'
+    && (RESEARCH_PRESETS as readonly string[]).includes(value)
+}
+
+export function isResearchSearchProvider(
+  value: unknown,
+): value is ResearchSearchProvider {
+  return typeof value === 'string'
+    && (RESEARCH_SEARCH_PROVIDERS as readonly string[]).includes(value)
+}
+
+export function getResearchCaps(
+  preset: ResearchPreset,
+  searchProvider: ResearchSearchProvider,
+): ResearchBudgetCaps {
+  const caps = RESEARCH_PRESET_CAPS[preset]
+
+  return {
+    ...caps,
+    pageReads: searchProvider === 'exa' ? caps.pageReads : 0,
+  }
+}
+
+/**
+ * Reads the saved settings and drops anything that a newer or older version
+ * of the app does not know.
+ */
+export function resolveResearchSettings(
+  saved: Partial<ResearchSettings> | null | undefined,
+): ResearchSettings {
+  return {
+    preset: isResearchPreset(saved?.preset)
+      ? saved.preset
+      : DEFAULT_RESEARCH_PRESET,
+    searchProvider: isResearchSearchProvider(saved?.searchProvider)
+      ? saved.searchProvider
+      : null,
+  }
+}
+
+/**
+ * One run uses one search provider, because the terms of both forbid mixing
+ * their results. Exa comes first: it can read whole pages.
+ */
+export function resolveResearchSearchProvider(
+  preferred: ResearchSearchProvider | null,
+  available: ReadonlySet<ResearchSearchProvider>,
+): ResearchSearchProvider | null {
+  if (preferred && available.has(preferred)) {
+    return preferred
+  }
+
+  return RESEARCH_SEARCH_PROVIDERS.find((provider) => {
+    return available.has(provider)
+  }) ?? null
+}
+
+/**
+ * The cost cap that the start card offers: the high end of the estimate,
+ * rounded up to 5 cents. `null` when the price is unknown, so the user sets
+ * the cap.
+ */
+export function getSuggestedResearchCostCapUsd(
+  estimate: Pick<ResearchCostEstimate, 'highUsd'>,
+): number | null {
+  if (estimate.highUsd === null) {
+    return null
+  }
+
+  const steps = Math.ceil(
+    estimate.highUsd / COST_CAP_STEP_USD - ROUNDING_EPSILON,
+  )
+  const capUsd = Number((steps * COST_CAP_STEP_USD).toFixed(2))
+
+  return Math.min(
+    Math.max(capUsd, RESEARCH_MIN_COST_CAP_USD),
+    RESEARCH_MAX_COST_CAP_USD,
+  )
+}

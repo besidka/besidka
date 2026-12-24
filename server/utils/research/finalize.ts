@@ -20,6 +20,7 @@ import {
 } from '~~/server/utils/chats/errors'
 import { insertMessageWithPublicId } from '~~/server/utils/chats/insert-message'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-provider'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
@@ -61,20 +62,26 @@ export async function finalizeResearchJob(
     return { outcome: 'failed' }
   }
 
+  const providerId = getHostedResearchProviderId(job)
+
+  if (!providerId) {
+    return { outcome: 'still-running' }
+  }
+
   if (!job.providerJobId) {
     await markJobTerminal(db, job.id, 'failed', buildStartIncompleteError())
 
     return { outcome: 'failed' }
   }
 
-  const apiKey = await getDecryptedProviderKey(job.userId, job.provider)
+  const apiKey = await getDecryptedProviderKey(job.userId, providerId)
 
   if (!apiKey) {
     await markJobTerminal(
       db,
       job.id,
       'failed',
-      buildKeyMissingError(job.provider),
+      buildKeyMissingError(providerId),
     )
 
     return { outcome: 'failed' }
@@ -85,7 +92,7 @@ export async function finalizeResearchJob(
     && job.providerJobId.startsWith('mock_')
   const adapter = useMockAdapter
     ? mockResearchAdapter
-    : getResearchAdapter(job.provider)
+    : getResearchAdapter(providerId)
   let statusResult
 
   try {
@@ -111,7 +118,7 @@ export async function finalizeResearchJob(
         db,
         job.id,
         'failed',
-        buildProviderJobGoneError(job.provider),
+        buildProviderJobGoneError(providerId),
       )
 
       return { outcome: 'failed' }
@@ -124,7 +131,7 @@ export async function finalizeResearchJob(
         'failed',
         mapResearchProviderError({
           error: exception,
-          providerId: job.provider,
+          providerId,
           code: 'provider-auth',
           message: 'The research provider rejected access to this job.',
         }),
@@ -191,7 +198,7 @@ export async function finalizeResearchJob(
       db,
       job.id,
       'failed',
-      buildProviderFailureError(job.provider, statusResult.raw),
+      buildProviderFailureError(providerId, statusResult.raw),
     )
 
     return { outcome: 'failed' }
@@ -252,7 +259,7 @@ export async function finalizeResearchJob(
     buildMessageUsage(
       toLanguageModelUsage(result.usage),
       job.modelId,
-      job.provider,
+      providerId,
     ),
     job.modelId,
   )

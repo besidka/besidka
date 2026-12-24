@@ -239,6 +239,9 @@ Add an entry here in the same change that adds a document.
 - `docs/deep-research.md` - Deep research: async provider-agent jobs
   (OpenAI Responses background mode, Google Interactions API), job store,
   finalize/cron sweep, UI, live-spike checklist
+- `docs/custom-research.md` - Custom deep research on any model with the
+  user's Brave or Exa key (BES-227): job columns, the step rows that stop
+  double spending, limits for 60, 120 and 200 sources, the cost estimate
 - `docs/research-orchestrator.md` - The `besidka-research` Worker (BES-245): a
   Cloudflare Workflow that keeps a custom deep research run going after the
   tab closes, why it holds no research logic, one attempt for steps that spend
