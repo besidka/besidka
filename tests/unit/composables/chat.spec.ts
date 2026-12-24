@@ -110,6 +110,29 @@ describe('chat error helpers', () => {
     })
   })
 
+  it('reads the connectors of a consent refusal', () => {
+    const result = normalizeChatClientError(new Error(JSON.stringify({
+      url: '/api/v1/chats/chat-1',
+      status: 403,
+      message: 'Consent is required for this connector',
+      error: true,
+      data: {
+        code: 'CONNECTOR_CONSENT_REQUIRED',
+        connectorId: 'conn1',
+        connectorIds: ['conn1', 'conn2'],
+      },
+    })), { requestId: 'req-1' })
+
+    expect(result).toEqual({
+      code: 'connector-consent-required',
+      message: 'Some connectors in this chat need your consent',
+      why: 'Besidka sends data to a connector only after you agree to it.',
+      fix: 'Review the consent, or turn these connectors off in this chat.',
+      connectorIds: ['conn1', 'conn2'],
+      requestId: 'req-1',
+    })
+  })
+
   it('does not accept generic JSON errors as structured chat payloads', () => {
     const result = normalizeChatClientError(new Error(JSON.stringify({
       message: 'Worker exceeded memory limit.',

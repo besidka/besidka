@@ -1,7 +1,15 @@
 import type { ChatErrorPayload } from '#shared/types/chat-errors.d'
+import {
+  CONNECTOR_CONSENT_ACTION_LABEL,
+  buildConnectorConsentPath,
+} from '#shared/utils/connectors-consent'
 import { providerMeta } from '#shared/utils/provider-meta'
 
-export type ChatErrorActionKind = 'check-key' | 'switch-model' | 'choose-model'
+export type ChatErrorActionKind
+  = 'check-key'
+    | 'switch-model'
+    | 'choose-model'
+    | 'review-consent'
 
 export interface ChatErrorAction {
   kind: ChatErrorActionKind
@@ -40,7 +48,8 @@ export function resolveChatErrorProvider(
  * card of its provider; a Google quota error on any model other than the
  * default offers the default, which has the largest free limits, unless the
  * built-in search was on, which needs a paid key on the default too; a model
- * the account cannot use, or another quota error, opens the model picker.
+ * the account cannot use, or another quota error, opens the model picker; a
+ * connector that waits for consent leads to its panel.
  */
 export function resolveChatErrorAction(
   error: ChatErrorPayload,
@@ -48,6 +57,14 @@ export function resolveChatErrorAction(
 ): ChatErrorAction | null {
   const providerId = resolveChatErrorProvider(error)
   const meta = providerId === 'unknown' ? null : providerMeta[providerId]
+
+  if (error.code === 'connector-consent-required') {
+    return {
+      kind: 'review-consent',
+      label: CONNECTOR_CONSENT_ACTION_LABEL,
+      href: buildConnectorConsentPath(error.connectorIds ?? []),
+    }
+  }
 
   if (error.code === 'provider-auth') {
     if (!meta) {

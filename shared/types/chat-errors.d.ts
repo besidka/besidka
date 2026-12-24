@@ -27,6 +27,7 @@ export type ChatErrorCode
     | 'provider-queued'
     | 'provider-stalled'
     | 'generation-time-limit'
+    | 'connector-consent-required'
     | 'unknown'
 
 export type ChatToolCallErrorKind
@@ -43,6 +44,8 @@ export interface ChatErrorPayload {
   providerId?: SupportedProviderId | GatewayId
   providerRequestId?: string
   kind?: ChatToolCallErrorKind
+  /** The connectors that refused the send until the user agrees again. */
+  connectorIds?: string[]
   /**
    * A Google quota error while the built-in search was on. The default model
    * needs a paid key for that search too, so the card does not offer it.

@@ -220,9 +220,10 @@ replaces those entries.
   it, and this app does not use that server.
 - `useCookie` outside a component now shares one ref for each cookie name. The
   consent plugins and the Studio plugin use it that way.
-- The production workflow deploys the satellite Workers with its own
+- The production workflow deployed the satellite Workers with its own
   `wranglerVersion` (4.151.1), so the versions in `workers/*/package.json`
-  count for local work and tests only. A pull request preview installs wrangler
+  counted for local work and tests only. Fixed later in BES-693, see
+  `docs/auth-dependency-policy.md`. A pull request preview installs wrangler
   from `main`, so the production deploy is the first upload with a new version.
 
 ## 2026-12-24: Vue rc.17 to rc.20

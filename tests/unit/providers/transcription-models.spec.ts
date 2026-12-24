@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { providers } from '~~/providers'
 import {
   resolveTranscriptionPerMinute,
@@ -7,6 +7,7 @@ import {
   VOICE_INPUT_DIRECT_PROVIDER_IDS,
   computeVoiceInputCost,
   listTranscriptionModels,
+  resolveVoiceInputModel,
 } from '#shared/utils/voice-input'
 import {
   GATEWAY_TRANSCRIPTION_MODELS,
@@ -161,6 +162,33 @@ describe('transcription model catalog', () => {
       expect(model.name.length).toBeGreaterThan(0)
       expect(model.description.length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('Fish Audio Transcribe 1 shutdown (BES-686)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function resolveSaved(savedModelId: string) {
+    return resolveVoiceInputModel(providers, savedModelId, () => true)?.id
+  }
+
+  it('is used until the last day before the shutdown', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-30T23:59:00Z') })
+
+    for (const gateway of ['openrouter', 'vercel']) {
+      expect(resolveSaved(`${gateway}:fish-audio/transcribe-1`))
+        .toBe(`${gateway}:fish-audio/transcribe-1`)
+    }
+  })
+
+  it('moves to the Pro model on OpenRouter and to nothing on Vercel', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T00:00:00Z') })
+
+    expect(resolveSaved('openrouter:fish-audio/transcribe-1'))
+      .toBe('openrouter:fish-audio/transcribe-1-pro')
+    expect(resolveSaved('vercel:fish-audio/transcribe-1')).toBeUndefined()
   })
 })
 

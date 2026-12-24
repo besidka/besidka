@@ -22,7 +22,7 @@ const PINNED_DEPENDENCIES = {
   'fflate': '0.8.4',
   'pdf-lib': '1.17.1',
   'pptxgenjs': '4.0.1',
-  'write-excel-file': '4.1.1',
+  'write-excel-file': '4.1.23',
 }
 const FORBIDDEN_PATTERNS: ReadonlyArray<[string, RegExp]> = [
   ['eval', /\beval\s*\(/],

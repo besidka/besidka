@@ -1598,6 +1598,26 @@ render in the browser, but each page has a text copy at
 - **Scribe v3 through OpenRouter (BES-631).** `elevenlabs/scribe-v3` joined the
   voice catalog at $0.20 per hour, $0.02 less than Scribe v2. Scribe v2 stays.
 
+## 2026-12-24 catalog review (BES-695)
+
+The successor detector proposed `claude-opus-5-6` and `claude-sonnet-5-6`.
+Every value below was read on platform.claude.com on 2026-12-24:
+
+| Model | $ / 1M (input / output) | Curation |
+|---|---|---|
+| `claude-opus-5-6` | 4 / 20 (cache read 0.20, write 5) | `cannotDisable`, default `medium`; web search and code execution |
+| `claude-sonnet-5-6` | 2 / 10 (cache read 0.10, write 2.50) | same |
+
+- **The proposal copied the reasoning block of the older sibling.** That was
+  wrong for Sonnet 5.6, which cannot switch thinking off while Sonnet 5.5 can.
+  Always check the reasoning controls of a proposed successor on the provider's
+  page.
+- **Preserved thinking.** Both models answer 400 when the system prompt or the
+  tools change under an earlier thinking block, so both ids are in
+  `ANTHROPIC_PRESERVED_THINKING_MODEL_IDS`. The detector does not add them.
+- **Opus 5.5 and Sonnet 5.5 stay active.** Anthropic does not deprecate them.
+  The starter and project memory model of the provider stays Claude Haiku 5.5.
+
 ## Ids deliberately not auto-added (owner review needed)
 
 Found upstream via the audit report above but intentionally left out of

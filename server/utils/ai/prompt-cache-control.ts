@@ -32,9 +32,24 @@ function hasPaidGoogleCacheWrites(modelId: string): boolean {
 }
 
 /**
+ * The Google option that stops the paid cache writes of a model, or
+ * `undefined` for a model without them. Reads of an existing entry still
+ * work.
+ */
+export function resolveGoogleCacheWriteOptOut(
+  modelId: string,
+): { google: { cacheControl: { mode: 'OFF' } } } | undefined {
+  return hasPaidGoogleCacheWrites(modelId)
+    ? { google: { cacheControl: GOOGLE_CACHE_WRITES_OFF } }
+    : undefined
+}
+
+/**
  * Provider options for a request whose prompt no later request repeats, so a
  * paid cache write could never be read back: the tool-less continuations of a
- * chat send and the one-shot memory calls.
+ * chat send and the one-shot memory calls. The forced last step of a tool
+ * loop is one too, but it gets only the Google opt-out, through
+ * `prepareStep` (`createToolLoopPrepareStep()`).
  *
  * The explicit cache-write switches (direct Anthropic, Vercel AI Gateway,
  * OpenRouter) are dropped. Google writes on its own, so a Gemini model with
@@ -67,10 +82,12 @@ export function omitPromptCacheControl<
     }
   }
 
-  if (hasPaidGoogleCacheWrites(modelId)) {
+  const googleOptOut = resolveGoogleCacheWriteOptOut(modelId)
+
+  if (googleOptOut) {
     result = {
       ...result,
-      google: { ...result.google, cacheControl: GOOGLE_CACHE_WRITES_OFF },
+      google: { ...result.google, ...googleOptOut.google },
     }
   }
 

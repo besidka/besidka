@@ -83,4 +83,11 @@ A manual batch, like #1003, must split:
 pin `wrangler` in their own `package.json`. Dependabot only watches the root
 directory, so those pins move by hand, under the same rules.
 
+Production deploys the three satellite Workers with these pins: the deploy
+steps in `production.yml` set no `wranglerVersion`, so the action uses the
+version from the lockfile. Do not add that input again. Until BES-693 it held
+the satellites on 4.151.1 while the app moved to 4.177.0.
+`tests/unit/workflows/production-satellites.spec.ts` fails when a step sets a
+version, or when a satellite and the app have different ones.
+
 Held packages are listed in [`dependency-holds.md`](./dependency-holds.md).

@@ -1524,6 +1524,20 @@ export function getAffectedTests(changedFiles) {
     'tests/e2e/auth/session-restore.spec.ts',
   ]
 
+  const earlyInputTests = [
+    'tests/unit/utils/early-input-directive.spec.ts',
+    'tests/unit/components/ui/Form/Otp.spec.ts',
+    ...accountEmailPasswordTests,
+    'tests/unit/pages/(auth)/signin.spec.ts',
+    'tests/unit/pages/(auth)/signup.spec.ts',
+    'tests/unit/pages/(auth)/reset-password.spec.ts',
+    'tests/unit/pages/(auth)/new-password.spec.ts',
+    'tests/unit/pages/(auth)/2fa.spec.ts',
+    'tests/e2e/auth/early-input.spec.ts',
+    'tests/e2e/auth/signin.spec.ts',
+    'tests/e2e/auth/signup.spec.ts',
+  ]
+
   const twoFactorTests = [
     ...authSignInMatrixTests,
     'tests/unit/components/ui/Form/Otp.spec.ts',
@@ -3682,6 +3696,19 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern:
+        /^(shared\/utils\/connectors-consent|app\/utils\/connector-consent-error)\.ts$/,
+      tests: [
+        'tests/unit/utils/connectors-consent.spec.ts',
+        'tests/unit/utils/connector-consent-error.spec.ts',
+        'tests/unit/utils/chat-error-action.spec.ts',
+        'tests/unit/components/Chat/ConnectorsNotice.spec.ts',
+        'tests/unit/composables/chat.spec.ts',
+        'tests/unit/server/utils/connectors/send-tools.spec.ts',
+        'tests/integration/api/chats-connector-send.spec.ts',
+      ],
+    },
+    {
       pattern: /^app\/utils\/chat-error-action\.ts$/,
       tests: [
         'tests/unit/utils/chat-error-action.spec.ts',
@@ -3879,6 +3906,11 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^app\/types\/turnstile\.d\.ts$/,
       tests: turnstileTests,
+    },
+    {
+      pattern:
+        /^(app\/utils\/early-input-directive\.ts|app\/components\/ui\/Form\/(Input|Checkbox|Otp)\.vue|app\/pages\/\(auth\)\/(signin|signup|reset-password|new-password|2fa)\.vue)$/,
+      tests: earlyInputTests,
     },
     {
       pattern: /^app\/composables\/captcha\.ts$/,
@@ -4110,6 +4142,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(scripts\/ci\/resolve-(production-test|preview-build)-source\.mjs|\.github\/workflows\/(production|preview-build)\.yml)$/,
       tests: ['tests/unit/scripts/resolve-production-test-source.spec.ts'],
+    },
+    {
+      pattern: /^(\.github\/workflows\/production\.yml|workers\/[^/]+\/package\.json|tests\/unit\/workflows\/production-satellites\.spec\.ts)$/,
+      tests: ['tests/unit/workflows/production-satellites.spec.ts'],
     },
     {
       pattern: /^(scripts\/ci\/e2e-shards?(-weights)?\.mjs|tests\/e2e\/shard-weights\.json|tests\/unit\/scripts\/e2e-shards\.spec\.ts|\.github\/workflows\/(production|preview-build)\.yml)$/,

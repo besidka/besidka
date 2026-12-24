@@ -7,8 +7,8 @@
  * Sources and what each one can tell:
  * - OpenRouter `GET /api/v1/models?output_modalities=transcription`: ids,
  *   prices in mixed units, `expiration_date`.
- * - Vercel AI Gateway `GET /v1/models` (`type: transcription`): ids and
- *   prices per second or per audio token.
+ * - Vercel AI Gateway `GET /v1/models` (`type: transcription`): ids,
+ *   prices per second or per audio token, `deprecated_at`.
  * - Cloudflare Workers AI model search (task "Automatic Speech
  *   Recognition"): `@cf` ids and prices per audio minute.
  * - models.dev: speech-to-text ids of the direct providers.
@@ -187,7 +187,8 @@ export function readOpenRouterModels(response) {
 /**
  * Vercel lists every model type in one catalog. A transcription model with
  * no price at all is a realtime-only (websocket) model, which Besidka does
- * not use, so it is skipped.
+ * not use, so it is skipped. `deprecated_at` (milliseconds) is the day the
+ * model shuts down: it matches the providers' own shutdown dates.
  */
 export function readVercelModels(response) {
   return (response?.data ?? [])
@@ -200,7 +201,9 @@ export function readVercelModels(response) {
         id: model.id,
         name: model.name ?? model.id,
         releaseDate: unixToDate(model.released),
-        retireDate: null,
+        retireDate: model.deprecated_at
+          ? unixToDate(model.deprecated_at / 1000)
+          : null,
         price: normalizeVercelPrice(model.pricing),
       }
     })

@@ -1444,7 +1444,7 @@ a manual run against a preview or an http URL cannot leak them.
 
 ### 4. Alerts
 
-Two Axiom monitors on `besidka-prod` send to the notifier "Besidka owner:
+Five Axiom monitors on `besidka-prod` send to the notifier "Besidka owner:
 security@ mailbox (email + admin push)". Mail to `security@besidka.com` is
 forwarded to the owner's inbox and pushes to every admin's phone
 (`docs/mail-alerts.md`), so every alert reaches a phone: keep the set small
@@ -1454,13 +1454,36 @@ and quiet.
 |---|---|---|
 | Google/GitHub sign-in is broken | a callback redirected to a non-https URL (`attributes.authCallback.redirectScheme`, the BES-489 signal), or 2+ callbacks failed with an error code other than `state_mismatch` or `access_denied` and none succeeded | 3 h, every 15 min |
 | Auth server errors | 10+ responses with status 5xx or 429 on `/api/auth/*` | 3 h, every 15 min |
+| Production stopped sending logs | no event of any kind | 30 min, every 10 min |
+| Server errors | 5+ responses with status 5xx, without `/api/auth/*`, cron jobs and `/api/v1/github/stars` | 3 h, every 15 min |
+| A cron job keeps failing | the same job ended with status 5xx 3+ times, or the legal notice sweep could not send an email | 3 h, every 15 min |
 
-Both use Axiom's default notifications: one email when the alert opens and one
+All use Axiom's default notifications: one email when the alert opens and one
 when it closes, nothing while it stays open ("Repeat alerts" stays off). The
 3-hour window holds one outage as one open alert instead of a series of
 open and close pairs.
 
-What they ignore, and why:
+The last three are from BES-692. On 2026-12-24 production sent no logs from
+11:52 to 15:41 UTC (BES-687) and nobody was told: every other monitor counts
+errors in the same logs, so it stays quiet when they stop. Facts behind the
+numbers, from the 30 days before:
+
+- **Logs stopped.** Cron jobs log at least 3 events every 5 minutes, day and
+  night, so a quiet night never looks like silence. No 5-minute step was empty
+  except in that outage. The alert means that the app cannot send logs or is
+  down; Cloudflare Workers Logs still hold the events of the gap. If the cron
+  schedule in `wrangler.jsonc` loses its 5-minute jobs, check this window
+  again. An outage of Axiom itself is not covered.
+- **Server errors.** 42 of the 50 answers with 5xx were a 502 on
+  `/api/v1/github/stars`: GitHub refuses the request now and then and the page
+  shows a fallback. The largest burst of the rest had 4, so the monitor would
+  not have fired.
+- **Cron jobs.** Single failures are common (27) and the next run repairs them.
+  No job failed 3 times in 3 hours. `landing-cache-refresh` runs once a day, so
+  this monitor cannot see it fail. An older monitor with one notification for
+  each failed run is turned off.
+
+What the two sign-in monitors ignore, and why:
 
 - `state_mismatch`. A callback with a made-up `state` ends there, which is
   what the post-deploy smoke and any manual `curl` probe send. Probes cannot
@@ -1483,7 +1506,7 @@ the BES-489 fix: `attributes.authCallback` (`provider`, `outcome`,
 
 On 2026-11-29 the first set of four overlapping monitors paged the owner all
 night: they counted the smoke's and manual probes' `state_mismatch` callbacks
-as failed sign-ins. They were replaced by the two above.
+as failed sign-ins. They were replaced by the two sign-in monitors above.
 
 ### 5. Dependency policy
 

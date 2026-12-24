@@ -181,6 +181,11 @@ up, so the same model id on two routes never mixes.
   (`doGenerate()`). OpenRouter is JSON `POST /api/v1/audio/transcriptions`
   with base64 WAV and an ISO 639-1 `language`; its `usage.cost` is only
   logged as `providerCost`, the stored cost always comes from the catalog.
+  Fish Audio Transcribe 1 Pro writes speaker markers and emotion cues into
+  the text by default, so the request turns both off in `provider.options`.
+  On Vercel, Deepgram Nova-3 hears English unless it gets a language, so
+  with Auto-detect the request asks it to detect one. It also writes lowercase
+  text without punctuation unless `punctuate` and `smartFormat` are on.
   Cloudflare runs on the user's own account id and Workers AI token over
   REST, never Besidka's `AI` binding: `@cf/openai/whisper` and
   `@cf/deepgram/nova-3` take raw WAV on `/ai/run/<model>`,
@@ -222,7 +227,7 @@ reads these sources without any user key:
 | Source | What it gives |
 |--------|---------------|
 | OpenRouter `GET /api/v1/models?output_modalities=transcription` | ids, prices, `expiration_date` |
-| Vercel AI Gateway `GET https://ai-gateway.vercel.sh/v1/models` (`type: transcription`) | ids, prices |
+| Vercel AI Gateway `GET https://ai-gateway.vercel.sh/v1/models` (`type: transcription`) | ids, prices, `deprecated_at` (the shutdown day) |
 | Cloudflare Workers AI model search, task "Automatic Speech Recognition", deprecated models included (`CLOUDFLARE_AI_READ_TOKEN` when set, else CI's `CLOUDFLARE_API_TOKEN`) | `@cf` ids, per audio minute prices |
 | models.dev | speech-to-text ids under the direct providers' keys |
 | Deprecation pages of the direct providers (BES-627) | shutdown dates |

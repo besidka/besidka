@@ -284,6 +284,10 @@ describe('chat error events', () => {
       'chat_error_action',
       'provider-quota-exceeded:google:switch-model',
     )).toBeUndefined()
+    expect(validateClientEventTarget(
+      'chat_error_action',
+      'connector-consent-required:unknown:review-consent',
+    )).toBeUndefined()
     expect(
       validateClientEventTarget('chat_error_action', 'provider-auth:openai'),
     ).toContain('needs an action')

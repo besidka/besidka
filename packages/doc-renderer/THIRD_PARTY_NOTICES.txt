@@ -866,7 +866,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------
-write-excel-file 4.1.1 (MIT)
+write-excel-file 4.1.23 (MIT)
 Bundled in: client, worker
 ------------------------------------------------------------------------
 MIT License

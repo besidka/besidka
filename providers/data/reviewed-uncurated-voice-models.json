@@ -16,6 +16,7 @@
     "openai/gpt-realtime-whisper": "Stream only (websocket).",
     "google/gemini-transcribe-live-1": "Stream only (websocket).",
     "google/gemini-3.5-transcribe-live": "Stream only (websocket).",
+    "deepgram/flux-general-en": "Stream only (websocket).",
     "fish-audio/transcribe-2-pro": "Listed at $0, a placeholder price, not a free model."
   },
   "cloudflare": {

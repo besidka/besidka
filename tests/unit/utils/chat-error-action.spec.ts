@@ -30,6 +30,24 @@ describe('resolveChatErrorAction', () => {
     })
   })
 
+  it('leads a consent refusal to the panel of its connector', () => {
+    expect(resolveChatErrorAction({
+      ...error('connector-consent-required'),
+      connectorIds: ['conn1'],
+    }, context)).toEqual({
+      kind: 'review-consent',
+      label: 'Review consent',
+      href: '/chats/connectors?connector=conn1',
+    })
+  })
+
+  it('leads a consent refusal of several connectors to the list', () => {
+    expect(resolveChatErrorAction({
+      ...error('connector-consent-required'),
+      connectorIds: ['conn1', 'conn2'],
+    }, context)?.href).toBe('/chats/connectors')
+  })
+
   it('offers no key action when the provider is unknown', () => {
     expect(resolveChatErrorAction(error('provider-auth'), context)).toBeNull()
   })

@@ -47,6 +47,7 @@ const chatErrorCodes: ChatErrorCode[] = [
   'provider-queued',
   'provider-stalled',
   'generation-time-limit',
+  'connector-consent-required',
   'unknown',
 ]
 

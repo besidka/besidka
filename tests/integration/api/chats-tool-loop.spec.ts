@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream, tool } from 'ai'
 import { getModelCostMap } from '../../../server/utils/ai/cost-map'
@@ -1526,5 +1526,130 @@ describe('multi-step tool loop', () => {
       expect(doStream.mock.calls[0]?.[0]?.reasoning).toBe('high')
       expect(doStream.mock.calls[2]?.[0]?.reasoning).toBe('low')
     })
+  })
+
+  describe('Gemini 4 cache writes', () => {
+    const GEMINI_MODEL_ID = 'gemini-4-hydrogen'
+    const STEP_INPUT_TOKENS = 5_000
+    const writesOff = { mode: 'OFF' }
+
+    function withLongPrompt(chunks: Array<Record<string, unknown>>) {
+      return chunks.map((chunk) => {
+        return chunk.type === 'finish'
+          ? {
+            ...chunk,
+            usage: {
+              ...createUsage(),
+              inputTokens: {
+                ...createUsage().inputTokens,
+                total: STEP_INPUT_TOKENS,
+                noCache: STEP_INPUT_TOKENS,
+              },
+            },
+          }
+          : chunk
+      })
+    }
+
+    async function runGeminiSend(steps: ScriptedStep[]) {
+      const { model, doStream } = createScriptedModel(steps)
+      const created = createDb()
+
+      Object.assign(model, {
+        provider: 'google.generative-ai',
+        modelId: GEMINI_MODEL_ID,
+      })
+      vi.stubGlobal('useDb', () => created.db)
+      vi.stubGlobal('useChatProvider', vi.fn(() => ({
+        provider: { id: 'google' },
+        model: {
+          id: GEMINI_MODEL_ID,
+          name: 'Gemini 4 Hydrogen',
+          tools: ['web_search'],
+          modalities: { input: ['text'], output: ['text'] },
+        },
+      })))
+      vi.stubGlobal('useGoogle', vi.fn(async () => ({
+        instance: model,
+        tools: {
+          tools: {
+            [FIXTURE_FOLLOW_UP_TOOL_NAME]: createFixtureFollowUpTool(),
+          },
+        },
+        providerOptions: { thinkingConfig: { includeThoughts: true } },
+      })))
+
+      const handler = await getHandler()
+      const result = await handler({
+        params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
+        body: baseBody({ model: GEMINI_MODEL_ID }),
+      } as any)
+
+      await result.ready
+
+      const google = doStream.mock.calls.map(([options]) => {
+        return (options as any).providerOptions?.google
+      })
+      const assistantInsert = created.insertValues.mock.calls
+        .find(([value]) => value.role === 'assistant')?.[0]
+
+      return { google, assistantInsert }
+    }
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('stay on for tool steps and are off for the forced last step',
+      async () => {
+        const { google } = await runGeminiSend([
+          createToolCallChunks('call-1'),
+          createToolCallChunks('call-2'),
+          createToolCallChunks('call-3'),
+          createTextChunks('Forced answer.'),
+        ])
+
+        expect(google).toHaveLength(4)
+        expect(google.map(options => options.cacheControl)).toEqual([
+          undefined,
+          undefined,
+          undefined,
+          writesOff,
+        ])
+        expect(google[3].thinkingConfig).toEqual({ includeThoughts: true })
+      })
+
+    it('are off for the answer continuation', async () => {
+      const { google } = await runGeminiSend([
+        createToolCallChunks('call-1'),
+        createNoAnswerFinishChunks(),
+        createTextChunks('Answer'),
+      ])
+
+      expect(google.map(options => options.cacheControl)).toEqual([
+        undefined,
+        undefined,
+        writesOff,
+      ])
+    })
+
+    it('are not counted for the forced last step once Google bills them',
+      async () => {
+        vi.useFakeTimers({
+          now: new Date('2027-01-12T12:00:00Z'),
+          toFake: ['Date'],
+        })
+
+        const { assistantInsert } = await runGeminiSend([
+          withLongPrompt(createToolCallChunks('call-1')),
+          withLongPrompt(createToolCallChunks('call-2')),
+          withLongPrompt(createToolCallChunks('call-3')),
+          withLongPrompt(createTextChunks('Forced answer.')),
+        ])
+
+        expect(assistantInsert.usage.inputTokens).toBe(4 * STEP_INPUT_TOKENS)
+        expect(assistantInsert.usage.cacheWriteTokens)
+          .toBe(3 * STEP_INPUT_TOKENS)
+      })
   })
 })

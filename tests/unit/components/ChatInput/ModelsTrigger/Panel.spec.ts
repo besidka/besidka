@@ -827,7 +827,7 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     it('names the gateways that match an empty direct search', async () => {
       const wrapper = await mountVoice()
 
-      await wrapper.get('input').setValue('fish audio')
+      await wrapper.get('input').setValue('stt-3.7')
 
       expect(wrapper.find('[data-testid="models-picker-empty"]').exists())
         .toBe(true)
@@ -842,9 +842,9 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       expect(wrapper.get('[data-testid="models-picker-voice-banner"]')
         .text()).toContain('Vercel')
       expect((wrapper.get('input').element as HTMLInputElement).value)
-        .toBe('fish audio')
+        .toBe('stt-3.7')
       expect(wrapper.find(
-        '[data-testid="voice-model-vercel:fish-audio/transcribe-1"]',
+        '[data-testid="voice-model-vercel:assemblyai/stt-3.7"]',
       ).exists()).toBe(true)
 
       wrapper.unmount()

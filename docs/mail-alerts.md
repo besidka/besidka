@@ -159,9 +159,10 @@ forwarded and gets no alert.
   body too large) log no `mailAlert` attribute. No addresses, no subject, no
   body.
 - Silent breakage (a mismatched secret, a missing binding) shows only as
-  missing `sent` events or as `rejected`. An Axiom monitor on
-  `attributes.mailAlert.outcome` in (`rejected`, `invalid`, `push-failed`),
-  and a monthly test mail to `mail-alerts-test@`, catch it.
+  missing `sent` events or as `rejected`. A monthly test mail to
+  `mail-alerts-test@` catches it. No Axiom monitor watches
+  `attributes.mailAlert.outcome` (`rejected`, `invalid`, `push-failed`),
+  checked on 2026-12-24.
 - The push send loop logs its usual counts (`push.*`, with the admin's user
   id, as for every push).
 - KV holds only `mail-alert:collapse:<mailbox>` = `1` for two minutes.

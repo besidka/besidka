@@ -422,14 +422,14 @@ formula with a backtick in a string literal is printed slightly changed. PPTX
 text follows the shape order in the file, which is the z-order, not always
 the reading order. Paragraph breaks inside a table cell become spaces.
 
-Besidka-generated workbooks have formula cells without a cached value
-because `write-excel-file` 4.1.1 writes a `"Formula"` cell as `<c><f>…</f></c>`
-with no `<v>` and has no option to add one (its `cell.js` builds the element
-from the formula alone); the spec's `cached` field is validated but has
-nowhere to go. Writing it would mean post-processing the generated sheet XML
-and zipping the package again, which is not a small change, so it is left as
-is. Excel and Google Sheets recalculate on open; a model reading the file
-back sees the formula in the map and no value for that cell.
+Besidka-generated workbooks have formula cells without a cached value: the
+renderer passes `write-excel-file` a formula without its result, which it
+writes as `<c><f>…</f></c>` with no `<v>`. The spec's `cached` field is
+validated but not used. Since `write-excel-file` 4.1.23 a cell can carry a
+`formula` and a `value` together, so writing the cached result no longer needs
+changes to the generated sheet XML. Excel and Google Sheets recalculate on
+open; a model reading the file back sees the formula in the map and no value
+for that cell.
 
 ### App helper
 

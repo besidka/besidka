@@ -134,11 +134,19 @@ describe('catalog readers', () => {
           released: 1773619200,
           pricing: { transcription_duration_cost_per_second: '0.0001' },
         },
+        {
+          id: 'x/old-stt',
+          type: 'transcription',
+          deprecated_at: 1798675200000,
+          pricing: { transcription_duration_cost_per_second: '0.0001' },
+        },
       ],
     })
 
-    expect(models.map(model => model.id)).toEqual(['x/stt'])
+    expect(models.map(model => model.id)).toEqual(['x/stt', 'x/old-stt'])
     expect(models[0]?.releaseDate).toBe('2026-03-16')
+    expect(models[0]?.retireDate).toBeNull()
+    expect(models[1]?.retireDate).toBe('2026-12-31')
   })
 
   it('reads Cloudflare model search results', () => {
