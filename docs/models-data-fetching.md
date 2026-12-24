@@ -479,7 +479,8 @@ wrong until the next deploy. Instead:
   `getModelCostMap()` rebuilds its map once per day, so billing follows.
   The MCP catalog applies it per model.
 - The detail panel shows "The provider changes the price to ... on <date>."
-  while a change is still ahead.
+  while a change is still ahead. When only the cache write price changes
+  (Gemini 4 on 2027-01-12), it shows "Cache writes will cost ... from <date>."
 
 After the day has passed and a models.dev refresh carries the new price, drop
 the change and the old `pinnedCost` in one cleanup.
@@ -1583,8 +1584,8 @@ render in the browser, but each page has a text copy at
   already curated `active`), and Grok 4.20 Multi-Agent is marked `beta`.
 - **Paid cache writes from 2027-01-12.** Google starts to charge Gemini 4
   cache writes at 1.25 times the input price on that day. The API reports no
-  written-token count, so the cost shown in a chat would be too low. Tracked
-  in BES-649.
+  written-token count, so the chat cost estimates it (BES-649, "Gemini 4 cache
+  writes are estimated" in `docs/providers/general.md`).
 - **Scribe v3 through OpenRouter (BES-631).** `elevenlabs/scribe-v3` joined the
   voice catalog at $0.20 per hour, $0.02 less than Scribe v2. Scribe v2 stays.
 

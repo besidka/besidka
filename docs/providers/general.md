@@ -346,9 +346,29 @@ input price otherwise. That makes some costs understated:
 
 - models.dev has no `cache_write` for OpenAI, so GPT-5.6+ cache writes
   (reported by OpenAI, billed at 1.25x) are priced at 1x.
-- DeepSeek, Moonshot AI, Qwen, xAI and Google never report write tokens, so
-  no write cost is recorded. Kimi does charge for writes, so Moonshot AI costs
-  can be understated.
+- DeepSeek, Moonshot AI, Qwen and xAI never report write tokens, so no write
+  cost is recorded. Kimi does charge for writes, so Moonshot AI costs can be
+  understated.
+
+### Gemini 4 cache writes are estimated
+
+From 2027-01-12 Google bills implicit cache writes on Gemini 4 (Carbon, Neon,
+Hydrogen, Helium) at 1.25 times the input price. Cache reads stay at 5% of it,
+and Gemini 3 and older models do not change. The price is a dated
+`cacheWrite` in `providers/google.ts` (`docs/models-data-fetching.md`, "Dated
+price changes").
+
+The response has no count of written tokens: `UsageMetadata` in Google's API
+schema of 2026-12-23 has none, and `@ai-sdk/google` reports `cacheWrite` as
+undefined. `buildMessageUsage()` therefore estimates them. Every request of
+4,096 input tokens or more counts its input minus its cache reads as written.
+The steps of a tool loop are checked one by one, because the 4,096 floor
+applies to each request. The estimate is stored in `cacheWriteTokens` with
+`costEstimated: true`, so the cost shows a "~". When the SDK starts to report
+a real count, that count wins and the estimate stops by itself.
+
+Chat titles never reach the floor, because their source text is cut at 2,000
+characters.
 
 ## Vision vs image generation in the picker
 

@@ -875,6 +875,33 @@ every tool and `source-url` part from previous messages before the prompt is
 built, so search output costs input tokens only on the turn that gathered
 it.
 
+### Page text is not stored (BES-317)
+
+Brave's and Exa's terms forbid keeping their results
+(`docs/legal/prechecks/research.md`, rows 1 and 2). The model still reads the
+full text during the reply, but `redactSearchToolPartsForPersistence`
+(`server/utils/search/persist-redaction.ts`) runs in the persistence chain of
+the chat route on every save: `web_search_brave` and `web_search_exa` outputs
+keep only the title, link and published date of each result, the provider,
+the reported cost and the screening notice. No quoted text is kept, not even
+a capped one, because nothing reads it. The message's own `created_at` is the
+retrieval date. The rule is an allowlist, so a new field on a result is not
+stored until someone adds it there. DeepSeek's and the providers' own search
+are not covered: they run under other terms.
+
+A reply can go on after it was saved: after an approval card, or in the next
+round of a long task. For that time the full outputs live in KV
+(`server/utils/tool-approval/transient-results.ts`, the
+`tool-approval:result:<id>` records of `docs/google.md`, 24 hours at most).
+They are deleted when the reply finishes, when a new user message arrives and
+with the chat. When a record is missing, the model gets the links and a note
+to search again.
+
+Messages saved before BES-317 hold the text until the one-off pruning of
+`messages.parts` runs. D1 Time Travel keeps the old rows for up to 30 days
+after that, and a restore to an earlier point brings the text back, so run
+the pruning again after one.
+
 ### Per-turn call cap and untrusted content
 
 Richer content raises both the cost and the injection surface of each
