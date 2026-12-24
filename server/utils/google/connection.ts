@@ -37,6 +37,7 @@ import type { GoogleTokenSet } from '~~/server/utils/google/oauth'
 import { saveGoogleOAuthState } from '~~/server/utils/google/oauth-state'
 import type { GoogleOAuthState } from '~~/server/utils/google/oauth-state'
 import {
+  readGoogleConnection,
   deleteRevokedGoogleConnection,
   markGoogleConnectionRevoked,
 } from '~~/server/utils/google/store'
@@ -259,6 +260,49 @@ async function assertByoClientUnchanged(
 }
 
 /**
+ * The same check once more, right after the connection was saved. The check
+ * before it and the save are two steps, so a removal of the client can finish
+ * between them. `removeGoogleByoClient` deletes the client before it ends the
+ * connection: a connection saved before that end is ended by the removal, and
+ * one saved after it finds the client gone here and ends itself (BES-494).
+ */
+async function endConnectionOfChangedByoClient(
+  input: {
+    db: DbClient
+    oauthState: GoogleOAuthState
+    logger: LoggerLike
+    storage?: FileStorage
+    fetchOptions?: GoogleFetchOptions
+  },
+  client: { clientId: string, clientSecret: string },
+): Promise<void> {
+  const { db, oauthState, logger } = input
+  const unchanged = await isStoredGoogleByoClient(db, oauthState.userId, {
+    clientId: client.clientId,
+    clientSecret: client.clientSecret,
+  })
+
+  if (unchanged) {
+    return
+  }
+
+  await disconnectGoogleConnection({
+    db,
+    userId: oauthState.userId,
+    clientMode: 'byo',
+    logger,
+    storage: input.storage,
+    fetchOptions: input.fetchOptions,
+  })
+  logConnection(logger, {
+    step: 'client-check',
+    outcome: 'changed-after-save',
+  })
+
+  throw new GoogleConnectionError('GOOGLE_CLIENT_CHANGED')
+}
+
+/**
  * Finishes a connection after the callback checked the state: exchanges
  * the code with the PKCE verifier and the stored redirect URI, refuses a
  * grant without `drive.file` on Besidka's client, or without any of the
@@ -274,7 +318,8 @@ async function assertByoClientUnchanged(
  * first, and if that cleanup cannot finish the new grant is revoked. A
  * bring-your-own connect re-reads the stored client right before saving
  * and is refused (`GOOGLE_CLIENT_CHANGED`, fresh grant revoked) when it is
- * gone or no longer the client that made the grant.
+ * gone or no longer the client that made the grant, and checks it once more
+ * right after saving, so a removal at the same moment leaves nothing live.
  */
 export async function completeGoogleConnection(input: {
   db: DbClient
@@ -404,6 +449,10 @@ export async function completeGoogleConnection(input: {
     accessTokenExpiresAt: tokens.expiresAt,
     refreshToken: tokens.refreshToken,
   })
+
+  if (oauthState.clientMode === 'byo') {
+    await endConnectionOfChangedByoClient(input, client)
+  }
 
   logConnection(logger, {
     step: 'connected',
@@ -587,16 +636,18 @@ export interface GoogleByoClientRemovalResult {
 }
 
 /**
- * Removes everything the own Google client left: the connection ends
- * first (revoked at Google on a best-effort basis, tokens cleared, Always
- * allow grants back to Needs approval, Google copies cleaned up), then the
- * stored client is deleted, then the grants are cleared once more so none
- * survives a connect that raced the removal. That last clear is
+ * Removes everything the own Google client left: the stored client is
+ * deleted first, then the connection ends (revoked at Google on a best-effort
+ * basis, which needs the token only, tokens cleared, Always allow grants back
+ * to Needs approval, Google copies cleaned up), then the grants are cleared
+ * once more so none survives a connect that raced the removal. The client
+ * goes first so that such a connect finds it gone when it checks after its
+ * own save (`endConnectionOfChangedByoClient`). That last clear is
  * fail-closed (`clearGoogleAlwaysAllowOrThrow`): when it fails, the removal
  * throws, so the caller never answers success while an Always allow is
  * left. Safe to repeat: with no client and no connection it only clears
- * leftover grants. If the connection cannot be read, it throws and the
- * client stays, so no live token is ever left without its client.
+ * leftover grants, and with a connection left by a failed run it ends that.
+ * If the connection cannot be read, it throws before anything is deleted.
  */
 export async function removeGoogleByoClient(input: {
   db: DbClient
@@ -606,6 +657,10 @@ export async function removeGoogleByoClient(input: {
   fetchOptions?: GoogleFetchOptions
 }): Promise<GoogleByoClientRemovalResult> {
   const { db, userId, logger } = input
+
+  await readGoogleConnection(db, userId, 'byo')
+
+  const deleted = await deleteGoogleByoClient(db, userId)
   const disconnection = await disconnectGoogleConnection({
     db,
     userId,
@@ -614,7 +669,6 @@ export async function removeGoogleByoClient(input: {
     storage: input.storage,
     fetchOptions: input.fetchOptions,
   })
-  const deleted = await deleteGoogleByoClient(db, userId)
 
   await clearGoogleAlwaysAllowOrThrow(userId, logger, db)
 

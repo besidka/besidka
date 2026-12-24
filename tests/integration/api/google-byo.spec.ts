@@ -50,7 +50,30 @@ const EMAIL_SCOPE = `${AUTH}userinfo.email`
 const mocks = vi.hoisted(() => ({
   flags: new Set<string>(['google.drive']),
   logged: [] as unknown[],
+  beforeConnectionSave: null as (() => Promise<unknown>) | null,
+  afterConnectionSave: null as (() => Promise<unknown>) | null,
 }))
+
+vi.mock('~~/server/utils/google/tokens', async (importOriginal) => {
+  const original = await importOriginal<
+    typeof import('~~/server/utils/google/tokens')
+  >()
+
+  return {
+    ...original,
+    saveGoogleConnection: async (
+      ...parameters: Parameters<typeof original.saveGoogleConnection>
+    ) => {
+      await mocks.beforeConnectionSave?.()
+
+      const connectionId = await original.saveGoogleConnection(...parameters)
+
+      await mocks.afterConnectionSave?.()
+
+      return connectionId
+    },
+  }
+})
 
 vi.mock('~~/server/utils/custom-db-types', async () => {
   const { skillPublicIdMockFactory } = await import(
@@ -1206,6 +1229,30 @@ describe('Google bring-your-own client routes', () => {
         expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
       })
 
+      it('ends the connection on the next try when the disconnect failed '
+        + 'after the client was deleted', async () => {
+        await saveClient()
+        await connectByo()
+
+        const update = vi.spyOn(testDb.db, 'update')
+
+        update.mockImplementationOnce(() => {
+          throw new Error('D1 unavailable')
+        })
+
+        await expect(removeClient()).rejects.toThrow('D1 unavailable')
+        update.mockRestore()
+
+        expect(await storedClientRows()).toEqual([])
+        expect(await connectionRow('byo')).not.toBeNull()
+
+        expect(await removeClient()).toMatchObject({
+          deleted: false,
+          connectionEnded: true,
+        })
+        expect(await connectionRow('byo')).toBeNull()
+      })
+
       it('keeps the client when the connection cannot be read', async () => {
         await saveClient()
         await connectByo()
@@ -1461,6 +1508,38 @@ describe('Google bring-your-own client routes', () => {
       expect(JSON.stringify(mocks.logged)).toContain('GOOGLE_CLIENT_CHANGED')
       expect(JSON.stringify(mocks.logged))
         .not.toContain(BYO_CLIENT_SECRET)
+    })
+
+    it.each([
+      ['just before', 'beforeConnectionSave'],
+      ['just after', 'afterConnectionSave'],
+    ] as const)('leaves no connection when the client is removed %s the '
+      + 'callback saves', async (_label, moment) => {
+      await saveClient()
+      await testDb.db.insert(schema.besidkaToolPermissions).values({
+        userId,
+        toolName: 'google__gmail_search',
+        mode: 'allow',
+      })
+
+      const url = await startByo(['drive-read'])
+
+      mocks[moment] = async () => {
+        mocks[moment] = null
+
+        await call('remove')
+      }
+
+      const location = await finish('callback', url)
+
+      expect(location).toBe('/chats/connectors?google-byo=error')
+      expect(mocks[moment]).toBeNull()
+      expect(await connectionRow('byo')).toBeNull()
+      expect(await storedClientRows()).toEqual([])
+      expect(revokedTokens()).toContain(`refresh-${BYO_CLIENT_ID}`)
+      expect((await loadGoogleToolPermissionModes(userId, testDb.db)).size)
+        .toBe(0)
+      expect(JSON.stringify(mocks.logged)).toContain('changed-after-save')
     })
 
     it('records a partial grant as partial, with only what was granted',
