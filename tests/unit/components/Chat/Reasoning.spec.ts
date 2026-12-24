@@ -1730,7 +1730,9 @@ describe('Chat/Reasoning', () => {
     ])(
       'shows %s without "Reasoning:" after a thought',
       async (_name, type, extra, title) => {
-        const wrapper = await mountLive([streamingThought])
+        const wrapper = await mountLive([])
+
+        await showParts(wrapper, [streamingThought])
 
         expect(headerText(wrapper)).toContain('Reasoning:')
         expect(headerText(wrapper)).toContain('Planning the edit')
@@ -1810,6 +1812,63 @@ describe('Chat/Reasoning', () => {
 
       expect(headerText(wrapper)).toContain('Besidka: update skill')
       expect(headerText(wrapper)).not.toContain('Working')
+    })
+
+    it('replaces a thought with a tool that appears finished', async () => {
+      const wrapper = await mountLive([])
+
+      await showParts(wrapper, [streamingThought])
+
+      expect(headerText(wrapper)).toContain('Reasoning:')
+
+      await showParts(wrapper, [
+        thought,
+        toolPart('tool-besidka__update_skill', 'output-available'),
+      ])
+
+      expect(headerText(wrapper)).toContain('Besidka: update skill')
+      expect(headerText(wrapper)).not.toContain('Reasoning')
+    })
+
+    it('drops a thought that waits when a tool appears finished', async () => {
+      const wrapper = await mountLive([])
+
+      await wrapper.setProps({ message: messageOf([streamingThought]) })
+      vi.advanceTimersByTime(100)
+      await showParts(wrapper, [
+        thought,
+        toolPart('tool-besidka__update_skill', 'output-available'),
+      ])
+
+      expect(headerText(wrapper)).toContain('Working')
+      expect(headerText(wrapper)).not.toContain('Reasoning')
+    })
+
+    it.each([
+      ['mounts with them', true],
+      ['gets them later', false],
+    ])('hides the first words of a thought when it %s', async (
+      _name,
+      isMountedWithThought,
+    ) => {
+      const firstWords = {
+        type: 'reasoning',
+        text: '**Plan',
+        state: 'streaming',
+      }
+      const wrapper = await mountLive(isMountedWithThought ? [firstWords] : [])
+
+      await wrapper.setProps({ message: messageOf([firstWords]) })
+      await wrapper.vm.$nextTick()
+
+      expect(headerText(wrapper)).toContain('Reasoning')
+      expect(headerText(wrapper)).not.toContain('Plan')
+
+      vi.advanceTimersByTime(100)
+      await showParts(wrapper, [streamingThought])
+
+      expect(headerText(wrapper)).toContain('Planning the edit')
+      expect(headerText(wrapper)).not.toContain('**')
     })
 
     it('shows the running tool when an older thought never closed', async () => {

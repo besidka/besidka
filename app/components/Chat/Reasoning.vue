@@ -592,7 +592,7 @@ const headerToolStep = computed<ReasoningStep | null>(() => {
 })
 const latestStreamingTitleCandidate = computed<string>(() => {
   if (headerToolStep.value) {
-    return headerToolStep.value.pending ? headerToolStep.value.title : ''
+    return headerToolStep.value.title
   }
 
   return extractLastCompleteReasoningTitle(
@@ -606,15 +606,13 @@ const isStreamingTitleCandidateReasoning = computed<boolean>(() => {
   return !headerToolStep.value
 })
 
-const streamingTitle = shallowRef<string>(
-  isThinkingStreaming.value ? latestStreamingTitleCandidate.value : '',
-)
-const streamingTitleIcon = shallowRef<ReasoningStepIcon | null>(
-  isThinkingStreaming.value ? latestStreamingIconCandidate.value : null,
-)
-const isStreamingTitleReasoning = shallowRef<boolean>(
-  isStreamingTitleCandidateReasoning.value,
-)
+const isStreamingTitleCandidateFinishedTool = computed<boolean>(() => {
+  return !!headerToolStep.value && !headerToolStep.value.pending
+})
+
+const streamingTitle = shallowRef<string>('')
+const streamingTitleIcon = shallowRef<ReasoningStepIcon | null>(null)
+const isStreamingTitleReasoning = shallowRef<boolean>(false)
 const streamingTitleUpdateTimer = shallowRef<
   ReturnType<typeof setTimeout> | null
 >(null)
@@ -864,17 +862,37 @@ watch(isThinkingStreaming, (streaming, wasStreaming) => {
   immediate: true,
 })
 
+/**
+ * Moves the live header to its next title. The 250 ms delay smooths quick
+ * changes and lets a streamed thought finish its first words. A running tool
+ * skips it when no title is on screen yet. A finished tool only replaces a
+ * thought: otherwise the header keeps the title it has.
+ */
 watch(
   [
     isThinkingStreaming,
     latestStreamingTitleCandidate,
     latestStreamingIconCandidate,
     isStreamingTitleCandidateReasoning,
+    isStreamingTitleCandidateFinishedTool,
   ],
-  ([streaming, candidateTitle, candidateIcon, isCandidateReasoning]) => {
+  ([
+    streaming,
+    candidateTitle,
+    candidateIcon,
+    isCandidateReasoning,
+    isCandidateFinishedTool,
+  ]) => {
     if (!streaming) {
       streamingTitle.value = ''
       streamingTitleIcon.value = null
+      isStreamingTitleReasoning.value = false
+      clearStreamingTitleTimer()
+
+      return
+    }
+
+    if (isCandidateFinishedTool && !isStreamingTitleReasoning.value) {
       clearStreamingTitleTimer()
 
       return
@@ -900,13 +918,16 @@ watch(
 
     clearStreamingTitleTimer()
 
-    if (!streamingTitle.value) {
+    if (!streamingTitle.value && !isCandidateReasoning) {
       showCandidate()
 
       return
     }
 
     streamingTitleUpdateTimer.value = setTimeout(showCandidate, 250)
+  },
+  {
+    immediate: true,
   },
 )
 
