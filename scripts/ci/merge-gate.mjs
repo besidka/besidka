@@ -32,7 +32,9 @@ export const SCRIPTS_CHECK_PATHS = [
   'scripts/**',
   'tests/unit/scripts/**',
   'tests/unit/providers/**',
-  '.github/workflows/scripts-check.yml',
+  'tests/unit/workflows/**',
+  '.github/workflows/**',
+  '.github/actions/**',
   '.claude/rules/**',
   'AGENTS.md',
 ]

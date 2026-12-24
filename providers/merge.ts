@@ -42,9 +42,11 @@ export interface CuratedModel {
   status?: 'deprecated' | 'beta' | 'alpha' | 'active'
   retiredAt?: string
   /**
-   * Id of the curated model the provider now serves in place of this
-   * deprecated one. A saved selection moves to it, and the model detail
-   * names it instead of a shutdown date.
+   * Id of the curated model that takes the place of this one. A saved
+   * selection moves to it once this model is legacy. With `status:
+   * 'deprecated'` the provider itself answers this id with it. With only a
+   * `retiredAt` the provider shuts this id down on that day, and its own
+   * deprecation page names the replacement.
    */
   replacedBy?: string
   price: CuratedModelPrice

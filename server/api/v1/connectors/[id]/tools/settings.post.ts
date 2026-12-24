@@ -1,6 +1,10 @@
 import { defineEventHandler } from 'nuxt/server'
 import { z } from 'zod'
-import { CONNECTOR_REMOTE_TOOL_NAME_MAX_LENGTH } from '#shared/utils/connectors-policy'
+import {
+  CONNECTOR_REMOTE_TOOL_NAME_BLANK_MESSAGE,
+  CONNECTOR_REMOTE_TOOL_NAME_MAX_LENGTH,
+  hasVisibleConnectorToolName,
+} from '#shared/utils/connectors-policy'
 import { TOOL_PERMISSION_MODES } from '#shared/utils/tool-approval-policy'
 import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
 import { readConnectorBody } from '~~/server/utils/connectors/body'
@@ -33,7 +37,13 @@ const TOOLS_PER_REQUEST = 40
 
 const bodySchema = z.object({
   tools: z.array(z.object({
-    name: z.string().min(1).max(CONNECTOR_REMOTE_TOOL_NAME_MAX_LENGTH),
+    name: z.string()
+      .min(1)
+      .max(CONNECTOR_REMOTE_TOOL_NAME_MAX_LENGTH)
+      .refine(
+        hasVisibleConnectorToolName,
+        CONNECTOR_REMOTE_TOOL_NAME_BLANK_MESSAGE,
+      ),
     enabled: z.boolean().optional(),
     approval: z.literal('ask').optional(),
     mode: z.enum(TOOL_PERMISSION_MODES).optional(),

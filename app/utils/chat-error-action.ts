@@ -38,8 +38,9 @@ export function resolveChatErrorProvider(
  * Picks the one thing a user can do about a failed send, or null when there
  * is nothing better than reading the card. A rejected key leads to the key
  * card of its provider; a Google quota error on any model other than the
- * default offers the default, which has the largest free limits; a model the
- * account cannot use, or another quota error, opens the model picker.
+ * default offers the default, which has the largest free limits, unless the
+ * built-in search was on, which needs a paid key on the default too; a model
+ * the account cannot use, or another quota error, opens the model picker.
  */
 export function resolveChatErrorAction(
   error: ChatErrorPayload,
@@ -63,6 +64,7 @@ export function resolveChatErrorAction(
   if (
     error.code === 'provider-quota-exceeded'
     && providerId === 'google'
+    && !error.isGoogleSearchQuota
     && context.currentModelId !== context.fallbackModelId
   ) {
     return {

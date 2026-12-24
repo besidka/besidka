@@ -49,6 +49,14 @@ describe('getImageGenerationCost', () => {
     }
   })
 
+  it('returns the medium quality prices of the gpt-image-2.6 models', () => {
+    for (const modelId of ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare']) {
+      expect(getImageGenerationCost(modelId, '1:1')).toBe(0.043)
+      expect(getImageGenerationCost(modelId, '2:3')).toBe(0.034)
+      expect(getImageGenerationCost(modelId, '3:2')).toBe(0.034)
+    }
+  })
+
   it('returns the flat price for grok-imagine-image', () => {
     expect(getImageGenerationCost('grok-imagine-image', '1:1')).toBe(0.02)
     expect(getImageGenerationCost('grok-imagine-image', '2:3')).toBe(0.02)

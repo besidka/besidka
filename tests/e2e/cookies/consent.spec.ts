@@ -11,7 +11,6 @@ const SHOW_DELAY_MARGIN = 1500
 const MULTI_STEP_TIMEOUT = 30_000
 const COLOR_MODE_KEY = 'nuxt-color-mode'
 const PUSH_DATABASE_NAME = 'besidka-push'
-const AUTH_STATE_PATH = '.playwright/auth-user.json'
 const PUBLIC_SSR_ROUTES = [
   '/',
   '/privacy-policy',
@@ -755,7 +754,12 @@ test.describe('Cookie consent banner', () => {
 
 test.describe('Cookie consent banner (chat layout)', () => {
   test.describe('decided user', () => {
-    test.use({ storageState: AUTH_STATE_PATH })
+    test.use({
+      // eslint-disable-next-line no-empty-pattern -- Playwright requires it
+      storageState: async ({}, use, testInfo) => {
+        await use(testInfo.project.use.storageState)
+      },
+    })
 
     test.beforeEach(async ({ page }) => {
       await page.goto('/chats/new')

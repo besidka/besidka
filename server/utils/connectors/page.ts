@@ -1,5 +1,8 @@
 import { eq, inArray } from 'drizzle-orm'
-import { resolveConnectorToolMode } from '#shared/utils/connectors-policy'
+import {
+  hasVisibleConnectorToolName,
+  resolveConnectorToolMode,
+} from '#shared/utils/connectors-policy'
 import type {
   ConnectorConsentState,
   ConnectorPageItem,
@@ -7,10 +10,7 @@ import type {
 } from '#shared/types/connectors.d'
 import * as schema from '~~/server/db/schema'
 import { isConnectorConsentCurrent } from '~~/server/utils/connectors/consent'
-import {
-  CONNECTOR_BASELINE_MARKER_TOOL_NAME,
-  listConnectors,
-} from '~~/server/utils/connectors/store'
+import { listConnectors } from '~~/server/utils/connectors/store'
 import type { ConnectorRecord } from '~~/server/utils/connectors/store'
 
 type DbClient = ReturnType<typeof useDb>
@@ -72,7 +72,7 @@ function countTools(
 
     current.isBaselined = true
 
-    if (row.toolName !== CONNECTOR_BASELINE_MARKER_TOOL_NAME) {
+    if (hasVisibleConnectorToolName(row.toolName)) {
       current.total += 1
       current.enabled += row.enabled ? 1 : 0
       current.alwaysAllowed += isAlwaysGrantActive(row) ? 1 : 0

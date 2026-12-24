@@ -97,7 +97,7 @@ export function isProposableTemplate(model) {
  * block are excluded from ever becoming a template — this is what keeps an
  * image-generation model (the image models form the tail of
  * providers/openai.ts, providers/google.ts and providers/xai.ts, e.g.
- * `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare` and `gpt-image-2`, pinned
+ * `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` and `gpt-image-2`, pinned
  * by tests/unit/utils/model.spec.ts as sitting after every chat model) from
  * ever being chosen as insertCuratedEntry's insertion anchor. That guarantee
  * is what keeps the image-tail invariant intact regardless of which side of

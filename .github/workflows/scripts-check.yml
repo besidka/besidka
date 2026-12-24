@@ -8,7 +8,9 @@ on:
       - 'scripts/**'
       - 'tests/unit/scripts/**'
       - 'tests/unit/providers/**'
-      - '.github/workflows/scripts-check.yml'
+      - 'tests/unit/workflows/**'
+      - '.github/workflows/**'
+      - '.github/actions/**'
       - '.claude/rules/**'
       - 'AGENTS.md'
 
@@ -37,4 +39,4 @@ jobs:
         run: pnpm exec eslint scripts
 
       - name: Run script and provider unit tests
-        run: pnpm exec vitest run tests/unit/scripts tests/unit/providers
+        run: pnpm exec vitest run tests/unit/scripts tests/unit/providers tests/unit/workflows

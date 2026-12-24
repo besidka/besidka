@@ -277,6 +277,7 @@ import {
   isMemoryToolsEnabled,
 } from '~~/server/utils/memory/tools/enabled'
 import { getMemoryTools } from '~~/server/utils/memory/tools/memory-tools'
+import { loadResumedMemoryResults } from '~~/server/utils/memory/tools/resumed-results'
 import { redactMemoryToolPartsForPersistence } from '~~/server/utils/memory/persist-redaction'
 import { redactSearchToolPartsForPersistence } from '~~/server/utils/search/persist-redaction'
 import {
@@ -621,6 +622,7 @@ import type {
 import type { ToolApprovalClaimOwner } from '~~/server/utils/tool-approval/claims'
 import { expireUnfinishedClaims } from '~~/server/utils/tool-approval/claims'
 import {
+  GEMINI_2_5_MODEL_PREFIX,
   appendAnthropicContainerUploads,
   canRunCodeTakeEarlierFiles,
   fitEarlierRunCodeFiles,
@@ -2320,6 +2322,10 @@ export default defineEventHandler(async (event) => {
         ? 'exa'
         : undefined
 
+  const usesGoogleSearch = errorProviderId === 'google'
+    && requestedTools.includes('web_search')
+    && !modelId.startsWith(GEMINI_2_5_MODEL_PREFIX)
+
   const externalSearchBudget = createExternalSearchBudget()
   const externalSearchScreener = externalSearchProvider
     ? await resolveExternalSearchScreener({ db, userId, logger: aiLogger })
@@ -3362,6 +3368,17 @@ export default defineEventHandler(async (event) => {
         })
         : new Map<string, StashedResult>()
 
+      const resumedMemoryResults = await loadResumedMemoryResults({
+        db,
+        userId,
+        projectId: chat.projectId,
+        projectDisabled: projectMemoryDisabled !== false,
+        useAccountMemory: chat.project?.useAccountMemory ?? null,
+        isMemoryOn: memoryToolsRegistered,
+        parts: resume.assistant.parts,
+        logger: aiLogger,
+      })
+
       const resumedMessages = buildResumedAssistantMessages({
         messageId: resume.owner.messagePublicId,
         parts: resume.assistant.parts,
@@ -3372,6 +3389,7 @@ export default defineEventHandler(async (event) => {
         stashedResults: new Map([
           ...resume.stashedResults ?? [],
           ...resumedDocumentReads,
+          ...resumedMemoryResults,
         ]),
       })
       const resumeHistory = buildKnowledgeAwareMessagesForModel({
@@ -3750,6 +3768,7 @@ export default defineEventHandler(async (event) => {
         error,
         event,
         providerId: errorProviderId,
+        usesGoogleSearch,
       }))
     },
     async execute({ writer }) {
@@ -4170,6 +4189,7 @@ export default defineEventHandler(async (event) => {
             error: exception,
             event,
             providerId: errorProviderId,
+            usesGoogleSearch,
           })
 
           logger.set({
@@ -4423,6 +4443,7 @@ export default defineEventHandler(async (event) => {
               error,
               event,
               providerId: errorProviderId,
+              usesGoogleSearch,
               ...googleSafeguardGatewayErrorOverride({
                 gatewayId,
                 safeguardsSent: gatewayGoogleSafeguards,
@@ -4592,6 +4613,9 @@ export default defineEventHandler(async (event) => {
             isRunStopped: async () => {
               return generationAbort.signal.aborted
                 || await generationGuardHeartbeat.confirmState() !== 'current'
+            },
+            isContinuedInNextRound: () => {
+              return areToolRoundsActive && didRequestRunCode
             },
             startContinuation: startSearchAnswerContinuation,
             buildFinishMessageMetadata: (continuation) => {
@@ -7124,6 +7148,7 @@ async function persistAssistantMessageFromStream(input: {
     const ranFollowUpToolWithoutAnswer = !storesStoppedReply
       && input.followUpToolNames.size > 0
       && !isAwaitingApproval
+      && !readEndingToolBudget(normalizedParts)
       && !hasVisibleTextAfterLastFollowUpTool({
         parts: normalizedParts,
         followUpToolNames: input.followUpToolNames,

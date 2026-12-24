@@ -1,11 +1,15 @@
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_SECONDS_PER_TEST,
+  FILES_THAT_RUN_ALONE,
   assignShards,
   collectSpecEntries,
   parseShardArgument,
-  toFilePattern,
+  selectLanes,
   weightOfFile,
 } from '../../../scripts/ci/e2e-shards.mjs'
 import {
@@ -101,16 +105,61 @@ describe('assignShards', () => {
   })
 })
 
-describe('toFilePattern', () => {
-  it('matches only the exact spec file', () => {
-    const pattern = new RegExp(toFilePattern('chat/files.spec.ts'))
+describe('selectLanes', () => {
+  const alone = ['area/spec-03.spec.ts', 'area/spec-11.spec.ts']
 
-    expect(pattern.test('/repo/tests/e2e/chat/files.spec.ts')).toBe(true)
-    expect(pattern.test('/repo/tests/e2e/chat/profile-files.spec.ts'))
-      .toBe(false)
-    expect(pattern.test('/repo/tests/e2e/other/chat/files.spec.ts.bak'))
-      .toBe(false)
-    expect(pattern.test('/repo/tests/e2e/chat/filesXspec.ts')).toBe(false)
+  it('runs every spec file in exactly one lane of one shard', () => {
+    const entries = createEntries(47)
+    const weights = createWeights(entries)
+    const files = [1, 2, 3, 4].flatMap((index) => {
+      return selectLanes(entries, weights, {
+        index,
+        count: 4,
+        lanes: 2,
+        alone,
+      }).flatMap(lane => lane.files)
+    })
+
+    expect(files.toSorted()).toEqual(entries.map(entry => entry.file))
+  })
+
+  it('gives the last shard one lane with the files that run alone', () => {
+    const entries = createEntries(47)
+    const lanesOfShards = [1, 2, 3, 4].map((index) => {
+      return selectLanes(entries, {}, { index, count: 4, lanes: 2, alone })
+    })
+
+    expect(lanesOfShards.map(lanes => lanes.length)).toEqual([2, 2, 2, 1])
+    expect(lanesOfShards[3]?.[0]?.files).toEqual(alone)
+  })
+
+  it('runs everything in one lane when there is one shard', () => {
+    const lanes = selectLanes(createEntries(12), {}, {
+      index: 1,
+      count: 1,
+      lanes: 2,
+      alone,
+    })
+
+    expect(lanes).toHaveLength(1)
+    expect(lanes[0]?.files).toHaveLength(12)
+  })
+
+  it('leaves out a lane without spec files', () => {
+    const lanes = selectLanes(createEntries(1), {}, {
+      index: 1,
+      count: 2,
+      lanes: 2,
+      alone,
+    })
+
+    expect(lanes).toEqual([{ files: ['area/spec-00.spec.ts'], seconds: 12 }])
+  })
+
+  it('names files that exist', () => {
+    for (const file of FILES_THAT_RUN_ALONE) {
+      expect(existsSync(`tests/e2e/${file}`), file).toBe(true)
+    }
   })
 })
 
@@ -156,6 +205,41 @@ describe('sumFileSeconds', () => {
       'a.spec.ts': 1,
       'b.spec.ts': 3,
     })
+  })
+
+  it('counts the lanes of a shard and no other project', () => {
+    const reports = [
+      {
+        fileName: 'a.spec.ts',
+        tests: [
+          { projectName: 'chromium-1', duration: 1400 },
+          { projectName: 'chromium-2', duration: 1400 },
+          { projectName: 'chromium-mobile', duration: 99000 },
+        ],
+      },
+      { fileName: 'auth.setup.ts', tests: [{ projectName: 'setup-1', duration: 5 }] },
+    ]
+
+    expect(sumFileSeconds(reports)).toEqual({ 'a.spec.ts': 3 })
+  })
+
+  it('fails instead of writing an empty table', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'e2e-weights-'))
+    const table = readFileSync('tests/e2e/shard-weights.json', 'utf8')
+
+    try {
+      const { status, stderr } = spawnSync(
+        process.execPath,
+        ['scripts/ci/e2e-shard-weights.mjs', directory],
+        { encoding: 'utf8' },
+      )
+
+      expect(status).toBe(1)
+      expect(stderr).toContain('No chromium test found')
+      expect(readFileSync('tests/e2e/shard-weights.json', 'utf8')).toBe(table)
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
   })
 })
 

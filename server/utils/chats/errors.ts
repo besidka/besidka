@@ -68,6 +68,7 @@ interface NormalizeChatErrorInput {
   why?: string
   fix?: string
   status?: number
+  usesGoogleSearch?: boolean
 }
 
 export function normalizeChatError(
@@ -91,6 +92,7 @@ export function normalizeChatError(
         || (input.event ? getRequestId(input.event) : undefined),
       providerId: input.providerId || structuredError.providerId,
       providerRequestId: structuredError.providerRequestId,
+      isGoogleSearchQuota: structuredError.isGoogleSearchQuota,
     }
   }
 
@@ -110,6 +112,9 @@ export function normalizeChatError(
   const billingLimit = code === 'provider-quota-exceeded'
     ? readBillingLimit(classifiedMessage)
     : undefined
+  const isGoogleSearchQuota = code === 'provider-quota-exceeded'
+    && !billingLimit
+    && !!input.usesGoogleSearch
   const message = input.message
     || getBillingLimitMessage(billingLimit, input.providerId)
     || getPreferredChatMessage({
@@ -130,11 +135,13 @@ export function normalizeChatError(
     ),
     fix: input.fix
       || getBillingLimitFix(billingLimit, input.providerId)
+      || (isGoogleSearchQuota ? GOOGLE_SEARCH_QUOTA_FIX : undefined)
       || getDefaultChatFix(code, errorMessage, input.providerId),
     status,
     requestId,
     providerId: input.providerId,
     providerRequestId,
+    isGoogleSearchQuota: isGoogleSearchQuota || undefined,
   }
 }
 
@@ -200,6 +207,16 @@ function getBillingLimitFix(
     + ' different saved key.'
     : undefined
 }
+
+/**
+ * Google Search on Gemini 3 and newer is not part of the free tier. Google
+ * answers such a request with the same 429 "You exceeded your current quota"
+ * as an empty daily quota, so the text names both causes.
+ */
+const GOOGLE_SEARCH_QUOTA_FIX = 'On a free Google key, Google\'s built-in web'
+  + ' search does not work and each model has a small daily limit. Turn web'
+  + ' search off, search with Brave or Exa, or add billing in Google AI'
+  + ' Studio.'
 
 const PROVIDER_SUMMARY_CODES: ReadonlySet<ChatErrorCode> = new Set([
   'provider-unavailable',

@@ -10,6 +10,8 @@ import {
   toReasoningEffort,
 } from './reasoning'
 
+const DEFAULT_IMAGE_MODEL_ID = 'gpt-image-2.6-flare'
+
 const IMAGE_CONTROLLERS_SUPPORTING_NO_REASONING = new Set<string>([
   'gpt-6-sol',
   'gpt-6-luna',
@@ -55,7 +57,7 @@ export async function useOpenAI(
   const controllerModelId = getControllerModelId(modelData)
   const imageModelId = getImageGenerationModelId(
     modelData,
-    'gpt-image-2',
+    DEFAULT_IMAGE_MODEL_ID,
   )
 
   function getInstance() {

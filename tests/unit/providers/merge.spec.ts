@@ -848,6 +848,8 @@ describe('price tiers', () => {
   })
 
   it.each([
+    'gpt-image-2.6-sunburst',
+    'gpt-image-2.6-flare',
     'gpt-image-2.5-sunburst',
     'gpt-image-2.5-flare',
   ])('gives %s the cheap price tier', (modelId) => {

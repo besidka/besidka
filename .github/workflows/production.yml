@@ -217,7 +217,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4]
     env:
       CI: true
       NUXT_PUBLIC_BASE_URL: http://localhost:3000
@@ -433,6 +433,22 @@ jobs:
           packageManager: pnpm
           command: -v
           postCommands: yes | pnpm exec wrangler d1 migrations apply CONSENT_DB --remote --env production
+
+      - name: Archive build assets for pages of the other build
+        id: archive_assets
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ci/archive-build-assets.mjs --env=production
+
+      - name: Report a failed build asset archive
+        if: steps.archive_assets.outcome == 'failure'
+        run: |
+          message='The build assets were not archived. Pages opened before this deploy can show an error for about a minute. See docs/chunk-load-recovery.md.'
+          echo "::warning::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy app to Cloudflare Workers via Wrangler
         id: deploy

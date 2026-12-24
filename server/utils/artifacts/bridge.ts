@@ -52,7 +52,7 @@ function finitePrice(value: number | undefined): number | null {
  * Every text model the viewer can call on a direct provider key: the
  * providers in `availableKeys` (already filtered by transfer consent) in
  * `DIRECT_MODEL_PROVIDER_ORDER`, catalog models that produce text and are
- * not retired, research agents or image generators. Gateways never appear.
+ * not legacy, research agents or image generators. Gateways never appear.
  */
 export function listArtifactBridgeModels(
   availableKeys: ReadonlySet<string>,

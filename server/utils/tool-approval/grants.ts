@@ -30,7 +30,7 @@ import {
   getConnector,
   listConnectorChatSettings,
   listConnectors,
-  readConnectorToolBaseline,
+  listToolSettingsByConnector,
 } from '~~/server/utils/connectors/store'
 import type { ConnectorRecord } from '~~/server/utils/connectors/store'
 import {
@@ -174,7 +174,6 @@ async function listBesidkaGrantItems(
   const { readBesidkaChatSettings } = await import(
     '~~/server/utils/besidka-tools/chat-settings'
   )
-  const settings = await readBesidkaChatSettings(db, userId, chatPublicId)
   const permissions = await import(
     '~~/server/utils/besidka-tools/permissions'
   )
@@ -184,7 +183,10 @@ async function listBesidkaGrantItems(
   const { hashBesidkaChatTool, toBesidkaChatToolName } = await import(
     '~~/server/utils/besidka-tools/chat-adapter'
   )
-  const modes = await permissions.loadBesidkaToolPermissionModes(userId, db)
+  const [settings, modes] = await Promise.all([
+    readBesidkaChatSettings(db, userId, chatPublicId),
+    permissions.loadBesidkaToolPermissionModes(userId, db),
+  ])
   const items: ToolApprovalGrantItem[] = []
 
   for (const besidkaTool of listChatExposedBesidkaTools()) {
@@ -282,19 +284,45 @@ export async function listChatToolApprovalGrants(
   userId: number,
   chatPublicId: string,
 ): Promise<ToolApprovalGrantItem[]> {
+  const [connectorItems, besidkaItems] = await Promise.all([
+    listConnectorGrantItems(db, userId, chatPublicId),
+    listBesidkaGrantItems(db, userId, chatPublicId),
+  ])
+
+  return [...connectorItems, ...besidkaItems]
+}
+
+/**
+ * The connector half of `listChatToolApprovalGrants`: "Allow in this chat"
+ * grants of this chat, then "Always allow" grants of its connectors that are
+ * on.
+ */
+async function listConnectorGrantItems(
+  db: DbClient,
+  userId: number,
+  chatPublicId: string,
+): Promise<ToolApprovalGrantItem[]> {
   const chatSettings = await listConnectorChatSettings(
     db,
     userId,
     chatPublicId,
   )
-  const besidkaItems = await listBesidkaGrantItems(db, userId, chatPublicId)
 
   if (chatSettings.length === 0) {
-    return besidkaItems
+    return []
   }
 
-  const connectors = new Map((await listConnectors(db, userId))
-    .map(connector => [connector.id, connector]))
+  const [connectorRows, toolSettings] = await Promise.all([
+    listConnectors(db, userId),
+    listToolSettingsByConnector(
+      db,
+      userId,
+      chatSettings.map(chatSetting => chatSetting.connectorId),
+    ),
+  ])
+  const connectors = new Map(connectorRows.map((connector) => {
+    return [connector.id, connector]
+  }))
   const items: ToolApprovalGrantItem[] = []
 
   for (const chatSetting of chatSettings) {
@@ -306,11 +334,7 @@ export async function listChatToolApprovalGrants(
       continue
     }
 
-    const { settings } = await readConnectorToolBaseline(
-      db,
-      userId,
-      connector.id,
-    )
+    const settings = toolSettings.get(connector.id) ?? []
 
     if (hasChatGrants) {
       items.push(
@@ -323,7 +347,7 @@ export async function listChatToolApprovalGrants(
     }
   }
 
-  return [...items, ...besidkaItems]
+  return items
 }
 
 /**

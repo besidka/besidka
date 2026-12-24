@@ -34,6 +34,7 @@ type DbClient = ReturnType<typeof useDb>
 
 export const GOOGLE_ACCESS_TOKEN_REFRESH_MARGIN_SECONDS = 120
 export const GOOGLE_PURGE_REVOKE_DEADLINE_MS = 10_000
+const GOOGLE_END_ATTEMPTS = 3
 
 export interface GoogleTokenDependencies {
   db: DbClient
@@ -770,26 +771,14 @@ async function revokeTokenRow(
 }
 
 /**
- * Revokes the stored grant of one connection at Google (the refresh token,
- * which ends the whole grant, or the access token when no refresh token is
- * left). The revoke itself is best effort: a failure at Google is reported
- * as `revoked: false` and the caller clears the row either way. A failure
- * to read the row is thrown, never read as "no connection", so a caller
- * that deletes something after a disconnect (the stored own client) stops
- * instead of leaving live tokens behind.
+ * Revokes the grant of a row at Google (the refresh token, which ends the
+ * whole grant, or the access token when no refresh token is left). Best
+ * effort: a failure is logged and reported as `revoked: false`.
  */
-export async function revokeStoredGoogleConnection(
-  db: DbClient,
-  userId: number,
-  clientMode: GoogleClientMode,
-  options: { fetchOptions?: GoogleFetchOptions, logger?: LoggerLike } = {},
-): Promise<GoogleRevocationResult & { connectionId: string | null }> {
-  const row = await readTokenRow(db, userId, clientMode)
-
-  if (!row) {
-    return { connectionId: null, attempted: false, revoked: false }
-  }
-
+async function revokeReadConnection(
+  row: TokenRow,
+  options: { fetchOptions?: GoogleFetchOptions, logger?: LoggerLike },
+): Promise<GoogleRevocationResult> {
   let result: GoogleRevocationResult
 
   try {
@@ -808,7 +797,87 @@ export async function revokeStoredGoogleConnection(
     revoked: result.revoked,
   })
 
-  return { connectionId: row.id, ...result }
+  return result
+}
+
+/**
+ * Clears the tokens of a row and marks it `revoked`, so the hourly sweep can
+ * finish the file cleanup if the caller could not. Only while the row still
+ * holds the tokens that were read: a connect or a refresh that saved others
+ * in the meantime keeps them, so no token is wiped before it was revoked.
+ */
+async function clearReadConnection(
+  db: DbClient,
+  row: TokenRow,
+): Promise<boolean> {
+  const { refreshToken, accessToken, id } = schema.googleConnections
+  const cleared = await db
+    .update(schema.googleConnections)
+    .set({
+      status: 'revoked',
+      accessToken: null,
+      refreshToken: null,
+      accessTokenExpiresAt: null,
+      updatedAt: new Date(),
+    })
+    .where(and(
+      eq(id, row.id),
+      row.refreshToken === null
+        ? isNull(refreshToken)
+        : eq(refreshToken, row.refreshToken),
+      row.accessToken === null
+        ? isNull(accessToken)
+        : eq(accessToken, row.accessToken),
+    ))
+    .returning({ id })
+
+  return cleared.length > 0
+}
+
+/**
+ * Ends the stored connection of one client mode without deleting its row:
+ * revokes the grant at Google and clears the tokens. When the tokens changed
+ * between the read and the clear, it reads and revokes the new ones too
+ * (BES-494). `revoked` is true only when every grant it found was revoked. A
+ * failure to read the row, or a row that keeps changing, is thrown, never
+ * read as "no connection", so a caller that deletes something after it (the
+ * stored own client) stops instead of leaving live tokens behind.
+ */
+export async function endStoredGoogleConnection(
+  db: DbClient,
+  userId: number,
+  clientMode: GoogleClientMode,
+  options: { fetchOptions?: GoogleFetchOptions, logger?: LoggerLike } = {},
+): Promise<GoogleRevocationResult & { connectionId: string | null }> {
+  const revocations: GoogleRevocationResult[] = []
+  let connectionId: string | null = null
+
+  for (let attempt = 0; attempt < GOOGLE_END_ATTEMPTS; attempt += 1) {
+    const row = await readTokenRow(db, userId, clientMode)
+
+    if (row) {
+      connectionId = row.id
+      revocations.push(await revokeReadConnection(row, options))
+    }
+
+    if (!row || await clearReadConnection(db, row)) {
+      const attempted = revocations.filter(entry => entry.attempted)
+
+      return {
+        connectionId,
+        attempted: attempted.length > 0,
+        revoked: attempted.length > 0
+          && attempted.every(entry => entry.revoked),
+      }
+    }
+  }
+
+  throw createError({
+    message: 'The Google connection could not be ended',
+    status: 409,
+    why: 'The connection kept changing while it was being ended',
+    fix: 'Try again in a moment',
+  })
 }
 
 /**
