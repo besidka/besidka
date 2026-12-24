@@ -99,7 +99,7 @@ describe('ios-check.yml', () => {
   const [job] = Object.values<Record<string, any>>(jobs)
 
   it('runs the given steps with no secret and a read-only token', () => {
-    expect(Object.keys(on)).toEqual(['push', 'workflow_dispatch'])
+    expect(Object.keys(on)).toEqual(['workflow_dispatch'])
     expect(Object.keys(jobs)).toHaveLength(1)
     expect(job.permissions).toEqual({ contents: 'read' })
     expect(job['cache-mode']).toBe('none')
