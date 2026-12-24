@@ -231,17 +231,19 @@ async function attachExistingFile(
   })
 }
 
-async function deleteSelectedFile(page: Page, filename: string): Promise<void> {
+/**
+ * A file that is attached to the message is already selected when the list
+ * opens. A click on it would deselect and detach it.
+ */
+async function deleteAttachedFile(page: Page, filename: string): Promise<void> {
   await openFilesModal(page, 'Select existing files')
-  await page.locator('[data-file-index="0"]').first().click()
 
-  const deleteSelectedButton = page.getByTestId('files-delete-selected')
+  const fileCard = page.locator('[data-file-index="0"]').first()
 
-  await expect(deleteSelectedButton).toBeVisible()
-  await deleteSelectedButton.evaluate((element) => {
-    ;(element as HTMLButtonElement).click()
-  })
+  await expect(fileCard).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('files-delete-selected').click()
   await page.getByRole('button', { name: 'Confirm' }).click()
+  await expect(fileCard).toHaveCount(0)
   await expect(page.getByLabel(`Remove ${filename}`)).toHaveCount(0)
 }
 
@@ -279,6 +281,6 @@ test.describe('Chat Files', () => {
     const filename = 'delete-detach.txt'
 
     await uploadTextFile(page, filename)
-    await deleteSelectedFile(page, filename)
+    await deleteAttachedFile(page, filename)
   })
 })

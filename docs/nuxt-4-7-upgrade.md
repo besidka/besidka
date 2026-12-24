@@ -112,10 +112,17 @@ What broke and how it was fixed (tests only, no app code changed):
 
 Do not stub the plugin out in tests: inline anchors are what users get.
 
+`@nuxt/test-utils` 4.5.0 changed this again: an inline link now respects a
+`NuxtLink` stub. Our global stub in `tests/setup/vitest.setup.dom.ts` therefore
+applies to static links too, so it renders `href` from `to`. A spec that needs
+the real link (active state, `RouterLink`, a named route) mounts with
+`global: { stubs: { NuxtLink: false } }`.
+
 ## TS7006 in `.nuxt/content/components.ts`
 
 `nuxt typecheck` failed with `Parameter 'mod' implicitly has an 'any' type`
-in the file `@nuxt/content` 3.17.0 generates. The file was always untyped.
+in the file `@nuxt/content` 3.17.0 and 3.17.1 generate. The file was always
+untyped.
 Nuxt 4.6.4 built the type-check include path of `@nuxt/content`'s runtime
 wrongly (`node_modules/runtime`), so `ContentRenderer.vue` and the file it
 imports were never checked. Nuxt 4.7 computes the path correctly.

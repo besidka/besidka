@@ -104,6 +104,34 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 })
 
+type StubLinkTarget = string | {
+  path?: string
+  query?: Record<string, string>
+  hash?: string
+}
+
+/**
+ * Gives the stubbed link the address that a real NuxtLink renders for a path.
+ * `to` stays an attribute as well, because the stub declares no props.
+ */
+function resolveStubHref(
+  attrs: Record<string, unknown>,
+): string | undefined {
+  const target = (attrs.to ?? attrs.href) as StubLinkTarget | undefined
+
+  if (!target || typeof target === 'string') {
+    return target
+  }
+
+  if (!target.path) {
+    return undefined
+  }
+
+  const query = new URLSearchParams(target.query).toString()
+
+  return `${target.path}${query ? `?${query}` : ''}${target.hash ?? ''}`
+}
+
 /**
  * Configure Vue Test Utils
  */
@@ -114,7 +142,12 @@ config.global.directives = {
 config.global.stubs = {
   Teleport: true,
   NuxtLink: {
-    template: '<a><slot /></a>',
+    template: '<a :href="href"><slot /></a>',
+    computed: {
+      href() {
+        return resolveStubHref(this.$attrs)
+      },
+    },
   },
   ClientOnly: {
     template: '<div><slot /></div>',
