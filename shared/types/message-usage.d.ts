@@ -20,13 +20,16 @@ export type MessageUsage = {
   outputTokens: number
   reasoningTokens?: number
   cachedInputTokens?: number
+  // Reported by the provider, or estimated for Gemini 4, whose API bills
+  // cache writes without a count of them. An estimate sets costEstimated.
   cacheWriteTokens?: number
   totalTokens: number
   inputCost?: number
   outputCost?: number
-  // Set when outputCost is a flat per-task estimate, not measured from
-  // tokens (see addResearchCostEstimateToUsage in
-  // server/utils/ai/message-usage.ts).
+  // Set when the cost is not measured from reported tokens alone: a flat
+  // per-task research estimate (addResearchCostEstimateToUsage), estimated
+  // cache writes (buildMessageUsage), both in
+  // server/utils/ai/message-usage.ts, or a gateway price estimate.
   costEstimated?: boolean
   // A blended total cost in USD, upstream-reported rather than derived from
   // the static per-model cost map. Written only by restored gateway sends —
