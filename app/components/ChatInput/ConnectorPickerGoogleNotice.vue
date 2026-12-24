@@ -1,7 +1,6 @@
 <template>
   <div
     class="alert alert-info alert-soft mx-3 mt-1 mb-2 items-start text-sm"
-    role="status"
     data-testid="connector-picker-google-notice"
   >
     <Icon
@@ -11,12 +10,17 @@
       aria-hidden="true"
     />
     <div class="grid min-w-0 gap-2">
-      <p class="font-medium">
-        {{ GOOGLE_NOTICE_TITLE }}
-      </p>
-      <p data-testid="connector-picker-google-notice-text">
-        {{ note.detail }} {{ GOOGLE_NOTICE_RESTORE_LINE }}
-      </p>
+      <div
+        class="grid gap-2"
+        role="status"
+      >
+        <p class="font-medium">
+          {{ GOOGLE_NOTICE_TITLE }}
+        </p>
+        <p data-testid="connector-picker-google-notice-text">
+          {{ note.detail }} {{ GOOGLE_NOTICE_RESTORE_LINE }}
+        </p>
+      </div>
       <div
         v-if="actions.length"
         class="flex flex-wrap items-center gap-2"
@@ -46,7 +50,7 @@
           </button>
           <ProfileKeysGeminiPaidTier
             v-else
-            class="w-full"
+            class="w-full text-base-content"
           />
         </template>
       </div>

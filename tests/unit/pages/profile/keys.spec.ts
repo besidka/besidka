@@ -131,8 +131,12 @@ function stubs() {
       template: '<section data-testid="google-drive-connection" />',
     },
     ProfileGoogleOwnClient: {
-      props: { reduced: { type: Boolean, default: false } },
+      props: {
+        reduced: { type: Boolean, default: false },
+        guide: { type: Object, default: null },
+      },
       template: '<section data-testid="google-byo" '
+        + ':data-guide="guide?.provider" '
         + ':data-reduced="String(reduced)" />',
     },
     ProfileKeysProviderKeyCard: {
@@ -528,6 +532,7 @@ describe('profile keys page', () => {
 
     it('shows the own client alone, reduced, with the Google G mark',
       async () => {
+        mocks.guides = [{ provider: 'google-oauth-client', title: 'Guide' }]
         mocks.googleByo = true
         mockRoute.query = { tab: 'google' }
 
@@ -540,6 +545,8 @@ describe('profile keys page', () => {
           .toBe(false)
         expect(panel.get('[data-testid="google-byo"]')
           .attributes('data-reduced')).toBe('true')
+        expect(panel.get('[data-testid="google-byo"]')
+          .attributes('data-guide')).toBe('google-oauth-client')
         expect(wrapper.get('[data-testid="key-tab-google"]')
           .html()).toContain('logos:google-icon')
       })

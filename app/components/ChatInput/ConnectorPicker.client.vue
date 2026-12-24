@@ -169,7 +169,7 @@
                 </span>
                 <button
                   type="button"
-                  class="btn btn-xs shrink-0 max-sm:min-h-11"
+                  class="btn btn-xs shrink-0 pointer-coarse:min-h-12"
                   data-testid="connector-picker-google-retry"
                   @click="emit('retry-google')"
                 >

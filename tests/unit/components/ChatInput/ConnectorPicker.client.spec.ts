@@ -418,7 +418,7 @@ describe('ChatInput/ConnectorPicker', () => {
       expect(get('connector-picker-google').contains(error)).toBe(true)
       expect(error.textContent).toContain('Could not load')
       expect(retry.textContent?.trim()).toBe('Try again')
-      expect(retry.className).toContain('max-sm:min-h-11')
+      expect(retry.className).toContain('pointer-coarse:min-h-12')
       expect(get('connector-picker-google-toggle-gmail')
         .getAttribute('aria-disabled')).toBe('true')
 

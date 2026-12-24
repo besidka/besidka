@@ -3,6 +3,7 @@
     class="group/guide min-w-0 max-w-full rounded-box border border-base-300
       bg-base-200/40"
     data-testid="google-byo-guide"
+    @toggle="onToggle"
   >
     <summary
       class="flex cursor-pointer list-none items-center gap-2 px-4 py-3
@@ -23,12 +24,19 @@
       />
     </summary>
     <div class="grid min-w-0 gap-4 px-4 pb-4">
+      <ProfileKeysGuideVideoBox
+        v-if="guide?.video"
+        :provider="guide.provider"
+        :video="guide.video"
+        :label="guide.video.alt || GOOGLE_BYO_GUIDE_SUMMARY"
+        :open="isOpen"
+      />
       <div
         class="prose prose-sm min-w-0 max-w-full [overflow-wrap:anywhere]"
         data-testid="google-byo-guide-content"
       >
         <p data-testid="google-byo-guide-page">
-          The page
+          You can also open these steps as a page:
           <NuxtLink
             :to="GOOGLE_BYO_GUIDE_PAGE_PATH"
             class="link"
@@ -36,8 +44,7 @@
             rel="noopener"
             data-testid="google-byo-guide-page-link"
           >
-            How to create your own Google client</NuxtLink>
-          shows these steps in a short video.
+            How to create your own Google client</NuxtLink>.
         </p>
         <ol data-testid="google-byo-guide-steps">
           <li data-testid="google-byo-guide-project">
@@ -378,6 +385,7 @@
 </template>
 
 <script setup lang="ts">
+import type { KeyGuidesCollectionItem } from '@nuxt/content'
 import { GOOGLE_BYO_CALLBACK_PATH } from '#shared/utils/google-byo'
 import {
   GOOGLE_BYO_GUIDE_APIS,
@@ -396,13 +404,21 @@ import { GOOGLE_CONNECTORS_PATH } from '#shared/utils/google-connectors'
 const props = withDefaults(defineProps<{
   reduced?: boolean
   siteOrigin?: string | null
+  guide?: KeyGuidesCollectionItem | null
 }>(), {
   reduced: false,
   siteOrigin: null,
+  guide: null,
 })
+
+const isOpen = shallowRef<boolean>(false)
 
 const site = computed<GoogleByoGuideSite>(() => {
   return getGoogleByoGuideSite(props.siteOrigin)
 })
 const scopeGroups = getGoogleByoGuideScopeGroups()
+
+function onToggle(event: Event) {
+  isOpen.value = (event.target as HTMLDetailsElement).open
+}
 </script>

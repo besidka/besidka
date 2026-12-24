@@ -5791,7 +5791,7 @@ nothing). The chat's withheld note (`Chat/GoogleToolsWithheld.vue`) carries
 the "Open API Keys" link only for a message a direct Gemini model answered
 (section 14.2a); that note is a record of a past send and has no inline
 confirmation.
-The rows keep the keyboard order logo, text, info button, switch, `min-h-11`
+The rows keep the keyboard order logo, text, switch, `min-h-11`
 on a phone, and a polite live region (text from the composable, set after the
 save settles) says "Gmail is now off in this chat", or after a rollback "Gmail
 is back on in this chat. Saving failed.".
@@ -6797,10 +6797,10 @@ element, closed by default, with the same classes, icon and chevron as the
 "How to get a key" guide on the provider cards
 (`app/components/Profile/Keys/Guide.vue`). It is a component of its own,
 `app/components/Profile/Google/OwnClientGuide.vue`, and not a use of `Guide.vue`:
-that one reads a Nuxt Content document (video, "What you need" block, key
-button, open and analytics logic), and a document under `content/key-guides`
-is a public page. No shared component changed, so `docs/key-guides.md` is
-unchanged.
+that one renders the steps of a Nuxt Content document ("What you need" block,
+key button, open and analytics logic). The two share only the video:
+`app/components/Profile/Keys/GuideVideoBox.vue` shows the poster until the
+guide is open and near the viewport, then the player.
 
 - **Where it shows.** At the bottom of the card, below the Delete and Save
   buttons (and below the connection controls when a client is saved), like the
@@ -6824,8 +6824,8 @@ unchanged.
   the one set on the consent screen, tap Advanced, then "Go to your app name
   (unsafe)", tick the access Besidka asks for on Google's next screen and press
   Continue; Back to Safety cancels and connects nothing; test id
-  `google-byo-guide-unverified-steps`), and six failures. The first line links
-  to the public page `/guides/google-oauth-client`, which has the video
+  `google-byo-guide-unverified-steps`), and six failures. The line under the
+  video links to the public page `/guides/google-oauth-client`
   (`GOOGLE_BYO_GUIDE_PAGE_PATH`, BES-477). The other links go only to Google.
 - **Personal mode first (2026-11-29).** Step 1 recommends a Personal mode
   project (links to the Personal mode console page and Google's help page);
@@ -6886,7 +6886,10 @@ unchanged.
   Audience, Data access, Clients) were written from section 6 and Google's
   console layout and were not opened in a browser for this change. Nothing was
   run against a real Google project (section 10.9).
-- **Decisions.** No video: launch media comes at the end of the program.
+- **Video.** The guide opens with the video of the public page. The keys page
+  passes the `google-oauth-client` document of the `keyGuides` collection to
+  the card, so the two places cannot show different videos. Without the
+  document the guide shows only the text.
 - **The public guide page (BES-458).** The same seven steps, the two
   warnings and the six failures (as a FAQ) are published at
   `/guides/google-oauth-client` from

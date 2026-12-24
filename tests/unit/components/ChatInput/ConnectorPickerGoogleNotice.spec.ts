@@ -53,7 +53,11 @@ describe('ChatInput/ConnectorPickerGoogleNotice', () => {
     + 'switches come back', async (providerId, reason) => {
     const wrapper = await mountNotice(providerId)
 
-    expect(wrapper.attributes('role')).toBe('status')
+    const status = wrapper.get('[role="status"]')
+
+    expect(status.text()).toContain('Google is off in this chat for now')
+    expect(status.text()).toContain(reason)
+    expect(status.find('a, button, input').exists()).toBe(false)
     expect(wrapper.text()).toContain('Google is off in this chat for now')
     expect(wrapper.text()).toContain(reason)
     expect(wrapper.text())
@@ -93,7 +97,8 @@ describe('ChatInput/ConnectorPickerGoogleNotice', () => {
     async () => {
       const wrapper = await mountNotice('google', { hasGeminiKey: true })
 
-      expect(byId(wrapper, 'gemini-paid-tier-stub').exists()).toBe(true)
+      expect(byId(wrapper, 'gemini-paid-tier-stub').classes())
+        .toContain('text-base-content')
       expect(byId(wrapper, 'connector-picker-google-action-keys').exists())
         .toBe(true)
       expect(byId(wrapper, 'connector-picker-google-action-model').exists())

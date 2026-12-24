@@ -26,41 +26,13 @@
       />
     </summary>
     <div class="grid gap-4 px-4 pb-4">
-      <div
+      <ProfileKeysGuideVideoBox
         v-if="doc.video"
-        ref="videoBoxRef"
-        class="relative w-full aspect-video rounded-2xl bg-base-300"
-        :data-testid="`key-guide-video-${provider}`"
-      >
-        <img
-          v-if="!shouldMountPlayer && !isPosterMissing"
-          :src="doc.video.poster"
-          :alt="videoLabel"
-          width="1280"
-          height="720"
-          loading="lazy"
-          class="size-full rounded-2xl object-contain"
-          @error="isPosterMissing = true"
-        >
-        <LazyProfileKeysGuideVideo
-          v-if="shouldMountPlayer"
-          :provider="provider"
-          :src="doc.video.src"
-          :poster="doc.video.poster"
-          :markers="doc.video.markers"
-          :qualities="doc.video.qualities"
-          :label="videoLabel"
-          @failed="isVideoFailed = true"
-        />
-      </div>
-      <p
-        v-if="isVideoFailed"
-        class="text-sm text-base-content/60"
-        role="status"
-        :data-testid="`key-guide-video-failed-${provider}`"
-      >
-        Video unavailable. Follow the steps below.
-      </p>
+        :provider="provider"
+        :video="doc.video"
+        :label="videoLabel"
+        :open="isOpen"
+      />
       <p
         v-if="doc.summary"
         class="text-sm"
@@ -158,22 +130,12 @@ const props = withDefaults(defineProps<{
 
 provide<KeyGuideSurface>(KEY_GUIDE_SURFACE_INJECTION_KEY, 'card')
 
-const VIDEO_ROOT_MARGIN = '300px'
-
 const { trackGuideOpen } = useKeyGuideAnalytics()
 
-const videoBoxRef = shallowRef<HTMLElement | null>(null)
 const isOpen = shallowRef<boolean>(false)
-const isNearViewport = shallowRef<boolean>(false)
-const isPosterMissing = shallowRef<boolean>(false)
-const isVideoFailed = shallowRef<boolean>(false)
 
 let hasSettledOpenState = false
 let openTrigger: KeyGuideOpenTrigger = 'auto'
-
-const shouldMountPlayer = computed<boolean>(() => {
-  return isOpen.value && isNearViewport.value && !isVideoFailed.value
-})
 
 const isGuideVisible = computed<boolean>(() => {
   return !!props.doc && isOpen.value && props.cardOpen
@@ -205,24 +167,6 @@ const cardRequirement = computed<string>(() => {
 const formattedCheckedAt = computed<string>(() => {
   return formatUtcDate(props.doc?.checkedAt)
 })
-
-const { stop: stopObservingVideo } = useIntersectionObserver(
-  videoBoxRef,
-  ([entry]) => {
-    if (!entry?.isIntersecting) {
-      return
-    }
-
-    isNearViewport.value = true
-    stopObservingVideo()
-  },
-  {
-    root: () => {
-      return videoBoxRef.value?.closest('.js-page-content') ?? null
-    },
-    rootMargin: VIDEO_ROOT_MARGIN,
-  },
-)
 
 watch(() => props.status, (status) => {
   if (hasSettledOpenState || status === 'unknown') {
