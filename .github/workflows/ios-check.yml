@@ -6,6 +6,8 @@ name: iOS check
 # README. It runs the caller's steps and npm packages without a lockfile, so it
 # must never hold a secret or reach the cache that the production deploy uses.
 on:
+  push:
+    branches: [ci/BES-663-ios-check]
   workflow_dispatch:
     inputs:
       target:
@@ -20,7 +22,7 @@ on:
 jobs:
   check:
     name: Check
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     cache-mode: none
     permissions:
