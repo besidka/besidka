@@ -3,25 +3,29 @@
     v-if="isNotFound"
     data-testid="shared-not-found"
     class="
-      relative z-30 flex flex-col items-center justify-center gap-3 px-4 py-24
-      text-center
+      relative z-30 grid place-items-center p-4
+      min-h-[calc(100svh_-_2_*_var(--sat)_-_var(--sab))]
+      max-sm:min-h-[calc(100svh_-_2_*_(var(--sat)_+_var(--sab))_-_6rem)]
     "
   >
-    <Icon
-      name="lucide:link-2-off"
-      size="40"
-      class="text-base-content/40"
-    />
-    <h1 class="text-lg font-medium">
-      This shared chat is no longer available
-    </h1>
-    <p class="text-sm text-base-content/60 max-w-sm">
-      The link may have expired, been revoked, or never existed.
-    </p>
-    <UiButton
-      to="/"
-      text="Go home"
-    />
+    <div class="flex max-w-md flex-col items-center gap-3 text-center">
+      <Icon
+        name="lucide:link-2-off"
+        size="32"
+        class="text-base-content/60"
+        aria-hidden="true"
+      />
+      <h1 class="text-xl font-bold">
+        This shared chat is no longer available
+      </h1>
+      <p class="text-sm text-base-content/70">
+        The link may have expired, been revoked, or never existed.
+      </p>
+      <UiButton
+        to="/"
+        text="Go home"
+      />
+    </div>
   </div>
   <template v-else-if="data">
     <ChatContainer class="!gap-0 pb-16">
