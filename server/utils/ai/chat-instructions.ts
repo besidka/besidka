@@ -47,20 +47,23 @@ export const AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION = [
  * file requests without calling `create_document` (BES-655). The tool
  * description alone did not stop it, a line in the instructions does. It has
  * to stand near the start: after the artifact block about a quarter of the
- * replies came back empty. The exception keeps the question about personal
- * facts: without it the model made a CV with invented jobs and dates.
+ * replies came back empty. It names other languages because a request in
+ * Ukrainian still got a false "I made it". The exception keeps the question
+ * about personal facts: without it the model made a CV with invented jobs and
+ * dates.
  */
 export const CREATE_DOCUMENT_INSTRUCTION = [
-  'When the user asks for a file (PDF, Word, PowerPoint or Excel), make it',
-  'in this reply: call create_document, or the tool that fits better, before',
-  'you write any text to the user. Do not announce the file and do not stop',
-  'after a promise to make it. A file exists only after a tool made it in',
-  'this reply: until then never say that you made, are making or attached a',
-  'file, and never mention a file card. If no file was made, say so.',
-  'Exception: a CV, a cover letter or an invoice needs facts that only the',
-  'user knows (their name, jobs, dates, amounts). If they did not give these',
-  'facts, do not call a tool: ask for them in this reply. Never invent them',
-  'and never fill in examples or placeholders.',
+  'When the user asks for a file (PDF, Word, PowerPoint or Excel), in any',
+  'language, make it in this reply: call create_document, or the tool that',
+  'fits better, before you write any text to the user. Do not announce the',
+  'file and do not stop after a promise to make it. A file exists only after',
+  'a tool made it in this reply: until then never say that you made, are',
+  'making or attached a file, and never mention a file card, in any language',
+  '("Done, I made the file", "Готово, файл створено"). If no file was made,',
+  'say so. Exception: a CV, a cover letter or an invoice needs facts that',
+  'only the user knows (their name, jobs, dates, amounts). If they did not',
+  'give these facts, do not call a tool: ask for them in this reply. Never',
+  'invent them and never fill in examples or placeholders.',
 ].join(' ')
 
 /**
