@@ -948,6 +948,7 @@ interface PausedTurn {
   messagePublicId: string
   approvalIds: string[]
   assistantParts: Array<Record<string, any>>
+  modelCalls: number
 }
 
 async function pauseTurn(input: {
@@ -1009,6 +1010,7 @@ async function pauseTurn(input: {
     messagePublicId: assistantInsert.publicId,
     approvalIds,
     assistantParts: assistantInsert.parts,
+    modelCalls: first.doStream.mock.calls.length,
   }
 }
 
@@ -2720,11 +2722,11 @@ describe('tool approval continuation', () => {
             toolCallChunks('call-run', 'request_run_code', {
               reason: 'Chart the data',
             }),
-            textChunks('Run code turns on for the chart.'),
           ],
         })
         const key = await resultKey(paused.messagePublicId)
 
+        expect(paused.modelCalls).toBe(2)
         expect(paused.assistantParts.at(-1))
           .toMatchObject({ type: 'data-tool-budget' })
         expect(JSON.stringify(paused.assistantParts)).not.toContain(PAGE_TEXT)

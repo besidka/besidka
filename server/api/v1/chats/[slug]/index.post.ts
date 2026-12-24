@@ -4593,6 +4593,9 @@ export default defineEventHandler(async (event) => {
               return generationAbort.signal.aborted
                 || await generationGuardHeartbeat.confirmState() !== 'current'
             },
+            isContinuedInNextRound: () => {
+              return areToolRoundsActive && didRequestRunCode
+            },
             startContinuation: startSearchAnswerContinuation,
             buildFinishMessageMetadata: (continuation) => {
               const steps = [...finishedSteps, ...continuation.steps]
@@ -7124,6 +7127,7 @@ async function persistAssistantMessageFromStream(input: {
     const ranFollowUpToolWithoutAnswer = !storesStoppedReply
       && input.followUpToolNames.size > 0
       && !isAwaitingApproval
+      && !readEndingToolBudget(normalizedParts)
       && !hasVisibleTextAfterLastFollowUpTool({
         parts: normalizedParts,
         followUpToolNames: input.followUpToolNames,
