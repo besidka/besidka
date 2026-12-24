@@ -31,6 +31,7 @@ import {
   readAvailableKeys,
   resolveCheapestDirectModel,
 } from '~~/server/utils/ai/resolve-cheapest-model'
+import { omitPromptCacheControl } from '~~/server/utils/ai/prompt-cache-control'
 import type { LegalConsentRecord } from '~~/server/utils/legal/consent'
 import {
   assertProviderTransferConsent,
@@ -528,9 +529,17 @@ export async function instantiateMemoryModel(
     return {
       model: result.instance,
       reasoning: result.reasoning,
-      providerOptions: result.providerOptions as MemoryModelProviderOptions,
+      providerOptions: omitPromptCacheControl(
+        result.providerOptions as MemoryModelProviderOptions,
+        modelId,
+      ),
     }
   }
 
-  return instantiateDirectModel(providerId, modelId, userId)
+  const instance = await instantiateDirectModel(providerId, modelId, userId)
+
+  return {
+    ...instance,
+    providerOptions: omitPromptCacheControl(instance.providerOptions, modelId),
+  }
 }
