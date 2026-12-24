@@ -13,6 +13,7 @@ import {
   assertConnectorConsent,
   issuerHostOf,
 } from '~~/server/utils/connectors/consent'
+import { quotesUnreadableReply } from '~~/server/utils/connectors/call-errors'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
 import { recordDeclaredConnectorIcons } from '~~/server/utils/connectors/icon'
 import {
@@ -98,7 +99,8 @@ export interface ConnectorToolsReviewPlan {
  * stored issuer of an OAuth connector) is checked here before any request
  * that carries the token. The connect and list share one 8 s deadline. On a
  * cache miss it keeps the icons the server declares, like the send does, so
- * opening the page first does not lose them.
+ * opening the page first does not lose them. A reply that is not valid JSON is
+ * reported as an unreachable connector, because the parser's error quotes it.
  */
 export async function loadConnectorToolDefinitions(input: {
   db: DbClient
@@ -183,6 +185,12 @@ export async function loadConnectorToolDefinitions(input: {
       definitions: listed.definitions,
       hashes: await hashToolDefinitions(listed.definitions),
     }
+  } catch (exception) {
+    if (quotesUnreadableReply(exception)) {
+      throw createConnectorError('CONNECTOR_UNREACHABLE')
+    }
+
+    throw exception
   } finally {
     clearTimeout(timer)
     await handle.close()

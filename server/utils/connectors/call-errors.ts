@@ -23,6 +23,17 @@ const PROTOCOL_ERROR_NAMES: readonly string[] = [
   'AI_JSONParseError',
   'SyntaxError',
 ]
+/**
+ * Errors whose message quotes the reply they could not read, which is the
+ * user's connector data. `@ai-sdk/mcp` puts the full reply text into
+ * `AI_JSONParseError` since 2.0.122.
+ */
+const REPLY_QUOTING_ERROR_NAMES: readonly string[] = [
+  'AI_TypeValidationError',
+  'AI_JSONParseError',
+  'SyntaxError',
+]
+const UNREADABLE_REPLY_MESSAGE = 'The reply could not be parsed'
 const AUTH_CODES: readonly string[] = [
   'CONNECTOR_REAUTH_REQUIRED',
   'CONNECTOR_CREDENTIALS_REJECTED',
@@ -58,6 +69,18 @@ interface ErrorNode {
   statusCode: number | null
 }
 
+function readMessage(value: unknown, record: Record<string, unknown>): string {
+  if (REPLY_QUOTING_ERROR_NAMES.includes(record.name as string)) {
+    return UNREADABLE_REPLY_MESSAGE
+  }
+
+  if (value instanceof Error) {
+    return value.message
+  }
+
+  return typeof record.message === 'string' ? record.message : String(value)
+}
+
 function readNode(value: unknown): ErrorNode {
   const record = (typeof value === 'object' && value !== null
     ? value
@@ -67,11 +90,7 @@ function readNode(value: unknown): ErrorNode {
 
   return {
     name: typeof record.name === 'string' ? record.name : typeof value,
-    message: value instanceof Error
-      ? value.message
-      : typeof record.message === 'string'
-        ? record.message
-        : String(value),
+    message: readMessage(value, record),
     code: typeof code === 'string' || typeof code === 'number' ? code : null,
     statusCode: typeof statusCode === 'number' && typeof code !== 'string'
       ? statusCode
@@ -93,6 +112,15 @@ function collectChain(exception: unknown): ErrorNode[] {
   }
 
   return nodes
+}
+
+/**
+ * Whether the error, or one of its causes, quotes a reply it could not parse.
+ * Such an error must not reach a log or a response as it is.
+ */
+export function quotesUnreadableReply(exception: unknown): boolean {
+  return collectChain(exception)
+    .some(node => REPLY_QUOTING_ERROR_NAMES.includes(node.name))
 }
 
 function categoryOfStringCode(
@@ -208,7 +236,8 @@ function categoryOfNodes(
  * error names, the HTTP status the MCP client carries, a JSON-RPC code, and
  * only then the error name and message. `timedOut` is the caller's own
  * deadline and wins over everything. The message is returned raw, for the
- * caller to redact, and is never shown to the model or the user.
+ * caller to redact, and is never shown to the model or the user. Only an error
+ * that quotes the reply gets a fixed message instead.
  */
 export function classifyConnectorCallError(
   exception: unknown,

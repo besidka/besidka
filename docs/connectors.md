@@ -1564,6 +1564,9 @@ reason and "Reference XXXX-XXXX" with a copy button. Old messages show none.
   replaced by `[url]`; then it is flattened to one line and cut to 300
   characters. A server that echoes the request address therefore cannot put a
   key from it in the log.
+  An error that quotes a reply it could not parse (`AI_JSONParseError`,
+  `AI_TypeValidationError`, `SyntaxError`) is logged as "The reply could not be
+  parsed", because the reply is the user's data.
 - `attributes.connectors.net`: the last `safe-fetch` record of the send
   (status, redirects, bytes, `rejected`), scoped away from `attributes.net`.
   The `host` is kept only for a preset connector and dropped for a custom one.
