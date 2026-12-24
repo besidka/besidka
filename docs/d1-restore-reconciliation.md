@@ -600,7 +600,7 @@ lock keys within one.
 - **Revoked tokens come back.** A user who disconnected Google, or whose
   access ended (`invalid_grant`), in the window gets the row back with its
   encrypted tokens and `status = 'active'`. Disconnect revokes the grant at
-  Google (`revokeStoredGoogleConnection` in `server/utils/google/tokens.ts`),
+  Google (`endStoredGoogleConnection` in `server/utils/google/tokens.ts`),
   so the next refresh of such a row usually answers `invalid_grant` and ends
   it again, but the revoke is best effort: when Google did not answer, the
   restored refresh token still works. Wipe every connection right after the restore and have
