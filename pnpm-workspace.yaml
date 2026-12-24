@@ -13,13 +13,12 @@ overrides:
   '@tailwindcss/typography>postcss-selector-parser': ^6.1.6
   ipx@3>sharp: ^0.35.5
   pptxgenjs>image-size: ^2.1.0
-  '@cloudflare/workers-utils>undici': ^7.30.5
-  miniflare>undici: ^7.30.5
-  miniflare>ws: ^8.23.4
-  wrangler>undici: ^7.30.5
-  unhead: 3.4.3
-  '@unhead/vue': 3.4.3
-  '@unhead/bundler': 3.4.3
+  '@cloudflare/workers-utils>undici': ^8.14.1
+  miniflare>undici: ^8.14.1
+  wrangler>undici: ^8.14.1
+  unhead: 3.5.5
+  '@unhead/vue': 3.5.5
+  '@unhead/bundler': 3.5.5
   vite-plugin-checker: 0.14.5
   vue-router: 5.7.6
   vue: 3.6.0-rc.17

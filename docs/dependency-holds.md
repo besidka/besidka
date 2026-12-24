@@ -42,8 +42,7 @@ package asks for the patched version itself.
 | `@tailwindcss/typography>postcss-selector-parser` ^6.1.6 | 6.0.10 exactly | Same major. Used at build time |
 | `ipx@3>sharp` ^0.35.5 | ^0.34.5 | `ipx` 3 comes only from `nuxt-studio` and does not run on Workers |
 | `pptxgenjs>image-size` ^2.1.0 | ^1.2.1 | pptxgenjs lists the package but never imports it |
-| `wrangler>undici`, `miniflare>undici` and `@cloudflare/workers-utils>undici` ^7.30.5 | 7.30.2 exactly | A patch release (BES-648). wrangler 4.176.2 pins 8.13.1, which is vulnerable too, so an upgrade does not fix it. Drop these when wrangler pins 8.14.1 or later |
-| `miniflare>ws` ^8.23.4 | 8.21.0 exactly | Same major (BES-648). Local development and tests only. Drop it with a miniflare that pins 8.23.0 or later (5.20261217.1 does) |
+| `wrangler>undici`, `miniflare>undici` and `@cloudflare/workers-utils>undici` ^8.14.1 | 8.13.1 exactly | Same major (BES-648). wrangler 4.177.0 still pins a vulnerable version. Drop these when wrangler pins 8.14.1 or later. Move the major together with the one wrangler pins |
 
 ## Open Snyk findings
 
