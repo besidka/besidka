@@ -553,6 +553,10 @@ B. None has a foreign key, so nothing cascades. KV keeps its current state.
   claim is what makes an approval single-use. Delete every key under the
   prefix in step 2b. The cost is that users with an unanswered approval see
   "This approval expired" and ask again.
+- **Brave and Exa page text.** A restore to a point before the BES-317
+  pruning brings the page text of old search results back into
+  `messages.parts`. Run the pruning again ("Page text is not stored" in
+  `docs/web-search-cost-accounting.md`).
 - **Claims.** Claim rows older than 48 hours are swept hourly, so a restore
   never needs a claims repair once the KV prefix is empty. A claim's lease
   runs from `updated_at`, so a restored row can look long expired; that only

@@ -155,6 +155,27 @@ describe('ChatInput/ModelsTrigger/ModelDetail', () => {
       .toContain('Scheduled to retire on May 7, 2099.')
   })
 
+  it('names the replacement of a model the provider shuts down', async () => {
+    const upcoming = await mountDetail(createModel({
+      retiredAt: '2099-02-10',
+      replacedBy: 'gpt-image-2.6-flare',
+    }))
+    const past = await mountDetail(createModel({
+      retiredAt: '2000-02-10',
+      replacedBy: 'gpt-image-2.6-flare',
+    }))
+
+    expect(upcoming.get('[data-testid="model-detail-retire-notice"]').text())
+      .toBe('Scheduled to retire on February 10, 2099.'
+        + ' GPT Image 2.6 Flare will replace it.')
+
+    const notice = past.get('[data-testid="model-detail-deprecated-notice"]')
+
+    expect(notice.text()).toContain('shut this model down')
+    expect(notice.text()).toContain('GPT Image 2.6 Flare replaces it.')
+    expect(notice.text()).not.toContain('now answers it')
+  })
+
   it('treats a model past its shutdown day as legacy', async () => {
     const wrapper = await mountDetail(createModel({
       retiredAt: '2000-05-07',
@@ -185,6 +206,22 @@ describe('ChatInput/ModelsTrigger/ModelDetail', () => {
       wrapper.get('[data-testid="model-detail-price-change-notice"]').text(),
     ).toBe('The provider changes the price to $1.50 input and $7.50 output'
       + ' per million tokens on January 1, 2099.')
+  })
+
+  it('announces a change of the cache write price alone', async () => {
+    const { price, priceTier } = createModel()
+    const wrapper = await mountDetail(createModel({
+      priceChanges: [{
+        from: '2099-01-12',
+        price: { ...price, cacheWrite: 1.875 },
+        priceTier,
+      }],
+    }))
+
+    expect(
+      wrapper.get('[data-testid="model-detail-price-change-notice"]').text(),
+    ).toBe('Cache writes will cost $1.875 per million tokens'
+      + ' from January 12, 2099.')
   })
 
   it('drops the price change notice once the change has started', async () => {

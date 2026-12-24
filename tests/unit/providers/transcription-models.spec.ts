@@ -83,6 +83,24 @@ describe('transcription model catalog', () => {
     }
   })
 
+  it('names a supported replacement on the same route', () => {
+    for (const entry of entries) {
+      if (!entry.model.replacedBy) {
+        continue
+      }
+
+      const replacement = entries.find((candidate) => {
+        return candidate.route === entry.route
+          && candidate.model.id === entry.model.replacedBy
+      })
+
+      expect(entry.model.retiredAt ?? entry.model.status).toBeDefined()
+      expect(replacement, entry.id).toBeDefined()
+      expect(replacement?.model.status).not.toBe('deprecated')
+      expect(replacement?.model.retiredAt).toBeUndefined()
+    }
+  })
+
   it('has parseable positive prices with a display string', () => {
     for (const { model } of entries) {
       const perMinute = resolveTranscriptionPerMinute(model.price)
