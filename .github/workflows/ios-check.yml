@@ -1,0 +1,60 @@
+name: iOS check
+
+# Opens a deployed page in the iPhone Simulator, in Safari and as the
+# home-screen app, so that an iOS check does not need the owner's computer
+# (BES-663). Start it with `node scripts/ios-check.mjs`, see the workflows
+# README. It runs the caller's steps, so it must never hold a secret.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Pull request number, preview or production
+        type: string
+        required: true
+      steps:
+        description: JavaScript module with the steps
+        type: string
+        required: true
+
+jobs:
+  check:
+    name: Check
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      OUTPUT_DIRECTORY: ${{ github.workspace }}/output
+      WDA_PATH: ${{ github.workspace }}/wda/WebDriverAgentRunner-Runner.app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/ci
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Start the simulator
+        run: node scripts/ci/ios-check.mjs boot
+
+      - name: Install Appium
+        run: |
+          npm init --yes > /dev/null
+          npm install --no-audit --no-fund \
+            appium@4.1.0 appium-xcuitest-driver@13.13.0 webdriverio@10.2.0
+          node node_modules/appium-xcuitest-driver/scripts/download-wda.mjs \
+            --kind=sim --platform=iOS --outdir="$(dirname "$WDA_PATH")"
+
+      - name: Run the steps
+        shell: bash
+        run: |
+          mkdir -p "$OUTPUT_DIRECTORY"
+          node scripts/ci/ios-check.mjs 2>&1 | tee "$OUTPUT_DIRECTORY/log.txt"
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-check
+          path: output
+          retention-days: 1

@@ -222,15 +222,20 @@ safe areas, toolbars):
 2. **PWA**: in Safari use Share → Add to Home Screen, then open Besidka from
    the home-screen icon (standalone mode) and repeat the same checks.
 
+Run both with `node scripts/ios-check.mjs <pull request number> <steps file>`,
+which needs no Mac: it uses a macOS runner of GitHub. See `ios-check.yml` in
+`.github/workflows/README.md`. Its log and screenshots are public, so use a
+throwaway account. Ask the owner only for what it cannot show: a real iPhone or
+an iOS newer than the runner's.
+
 Prefer testing a **deployed** build (the PR preview
 `https://pr-<n>-besidka.chernenko.workers.dev`), because it is closest to
 production. The PWA check is only meaningful there: `pnpm run dev` disables
 the PWA module (`devOptions.enabled: false`), so the page has no web app
 manifest and iOS opens the home-screen icon as a half-browser web app (title
-bar and toolbar) instead of full screen. The owner signs in on the preview;
-never type the owner's password.
+bar and toolbar) instead of full screen. Never type the owner's password.
 
-A local dev server (`pnpm run dev`, the simulator reaches the Mac's
+On a Mac, a local dev server (`pnpm run dev`, the simulator reaches the Mac's
 `localhost`) is fine for debugging when you need server logs or fast
 iteration, in Safari only. Sign in there with a test account created through
 the auth API with the e2e helper's dummy Turnstile token
