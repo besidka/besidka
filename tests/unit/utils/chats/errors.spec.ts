@@ -139,9 +139,13 @@ describe('normalizeChatError why/message deduplication', () => {
     })
 
     expect(chatError.code).toBe('provider-quota-exceeded')
-    expect(chatError.fix).toBe('Google\'s built-in web search does not work'
-      + ' on a free Google key. Turn web search off, search with Brave or Exa'
-      + ' instead, or add billing in Google AI Studio.')
+    expect(chatError.isGoogleSearchQuota).toBe(true)
+    expect(chatError.fix).toBe('On a free Google key, Google\'s built-in web'
+      + ' search does not work and each model has a small daily limit. Turn'
+      + ' web search off, search with Brave or Exa, or add billing in Google'
+      + ' AI Studio.')
+    expect(normalizeChatError({ error: JSON.stringify(chatError) }))
+      .toMatchObject({ isGoogleSearchQuota: true })
   })
 
   it('keeps the spend cap fix when Google search was on', () => {
@@ -155,6 +159,7 @@ describe('normalizeChatError why/message deduplication', () => {
     })
 
     expect(chatError.fix).toContain('aistudio.google.com/spend')
+    expect(chatError.isGoogleSearchQuota).toBeUndefined()
   })
 
   it('does not name Google search for other errors', () => {

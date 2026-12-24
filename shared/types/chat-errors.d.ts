@@ -43,4 +43,9 @@ export interface ChatErrorPayload {
   providerId?: SupportedProviderId | GatewayId
   providerRequestId?: string
   kind?: ChatToolCallErrorKind
+  /**
+   * A Google quota error while the built-in search was on. The default model
+   * needs a paid key for that search too, so the card does not offer it.
+   */
+  isGoogleSearchQuota?: boolean
 }

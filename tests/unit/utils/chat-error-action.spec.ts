@@ -47,6 +47,18 @@ describe('resolveChatErrorAction', () => {
     })
   })
 
+  it('opens the picker when Google search caused the quota error', () => {
+    expect(
+      resolveChatErrorAction(
+        {
+          ...error('provider-quota-exceeded', 'google'),
+          isGoogleSearchQuota: true,
+        },
+        context,
+      )?.kind,
+    ).toBe('choose-model')
+  })
+
   it('opens the picker when the default model itself ran out', () => {
     expect(
       resolveChatErrorAction(error('provider-quota-exceeded', 'google'), {
