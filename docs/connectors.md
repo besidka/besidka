@@ -558,8 +558,8 @@ of an id and store nothing until the connect succeeds. All requests go through
    focus moves into the dialog and back, the warning is not carried by color
    alone, the host is plain text, targets are at least 24 px, and the
    connection status after the callback is announced (`aria-live`). Consents
-   are listed and withdrawable per connector on the Connectors page and in
-   Profile → Security → Privacy & consent, next to the existing consents.
+   are listed and withdrawable per connector on the Connectors page;
+   Profile → Security → Privacy & consent links there (BES-446).
 3. **Authenticate.**
    - OAuth (`POST /api/v1/connectors/[id]/oauth/start`, or
      `POST /api/v1/connectors/oauth/start` for a draft; both need

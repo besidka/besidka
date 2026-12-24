@@ -188,6 +188,18 @@
             </li>
           </template>
         </ul>
+        <p
+          class="text-sm text-base-content/70"
+          data-testid="privacy-consent-connectors"
+        >
+          Your consent for a connector is kept in the settings of that
+          connector. See it or withdraw it on the
+          <NuxtLink
+            to="/chats/connectors"
+            class="link"
+          >
+            Connectors page</NuxtLink>.
+        </p>
       </div>
     </template>
   </div>
