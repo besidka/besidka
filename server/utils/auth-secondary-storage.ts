@@ -30,8 +30,8 @@ export async function hashAuthStorageKey(
 /**
  * Keys written before BES-676 hold the plain Better Auth key. `get`,
  * `getAndDelete` and `delete` also look there, so nobody is signed out and no
- * emailed link breaks. Such entries expire within seven days, the session
- * lifetime; after that the plain key can go.
+ * emailed link breaks. The longest-lived ones, "Trust this device" records,
+ * expire after 30 days; after that the plain key can go.
  *
  * KV has no atomic primitives, so `getAndDelete` and `increment` are
  * read-then-write approximations. Better Auth only calls `increment` for

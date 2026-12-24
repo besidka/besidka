@@ -531,9 +531,16 @@ These rules keep them out of the request logs (BES-675):
 
   Entries written before this change keep their plain key. Reads fall back to
   it and deletes remove both, so nobody was signed out and no emailed link
-  broke. The plain key still appears in the span of such a read or delete.
-  Remove the fallback once the change has been in production for seven days
-  (the session lifetime).
+  broke. Until the fallback is gone, the plain key still appears in the span
+  of every delete and of every read that finds no hashed entry. Remove the
+  fallback once the change has been in production for 30 days, the lifetime of
+  a "Trust this device" record.
+
+  After a rollback to code without hashed keys, delete the KV keys with the
+  prefix `auth:sha256:` before you deploy hashed keys again. The old code does
+  not delete them, so a session that was signed out or revoked in between
+  would work again. Nobody is signed out by this, because sessions continue
+  from D1; only links and codes in flight are lost.
 
 These rules cover request URLs, request headers, KV key names and our own
 output. They do not cover what Nitro itself prints for an unhandled error
