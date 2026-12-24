@@ -68,13 +68,23 @@ import type {
   DiagramMenuInput,
 } from '~/types/diagram-export.d'
 
-const props = defineProps<{
-  label: string
-  icon: string
-  testId: string
-  actions: DiagramMenuAction[]
-  input: DiagramMenuInput
-}>()
+const props = withDefaults(
+  defineProps<{
+    label: string
+    icon: string
+    testId: string
+    actions: DiagramMenuAction[]
+    input: DiagramMenuInput
+    /**
+     * For a menu inside a chat message. The message clips what sticks out
+     * above it, and the page scrolls to a list that opens below.
+     */
+    isAlwaysDown?: boolean
+  }>(),
+  {
+    isAlwaysDown: false,
+  },
+)
 
 const FAILURE_MESSAGE: string = 'Couldn\'t export diagram'
 const COPIED_MESSAGE: string = 'Copied'
@@ -152,7 +162,9 @@ function onToggle() {
     return
   }
 
-  updatePlacement()
+  if (!props.isAlwaysDown) {
+    updatePlacement()
+  }
 
   const openMenus = document.querySelectorAll<HTMLDetailsElement>(
     'details.js-mermaid-action-menu[open]',

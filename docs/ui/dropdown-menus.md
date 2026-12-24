@@ -33,6 +33,10 @@ higher than that.
 - A menu in a panel or a picker that does not scroll with the page calls
   `useDropdownPlacement()` too. Without it the list has no maximum height and
   a phone held sideways cuts off its last items.
+- A menu inside a chat message always opens downward and has no maximum height
+  (`is-always-down` on `ProseMermaidActionMenu`). The message has
+  `overflow: hidden`, so a list above its first line can't be seen, and the
+  chat scrolls to a list below.
 - Esc that closed a menu is `defaultPrevented`. A page or a panel that also
   listens for Esc (clear the search, leave the selection, close the side
   panel) checks `event.defaultPrevented` first.
