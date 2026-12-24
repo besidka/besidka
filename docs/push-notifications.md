@@ -202,7 +202,9 @@ is missed first.
   when one account has subscriptions from multiple PR-preview subdomains,
   since all previews share one D1 database. Only the host is compared: rows
   saved before BES-447 hold `http://`, because h3 reports `http` for every
-  request on Workers.
+  request on Workers. After a rollback to a version before BES-447, a user
+  with old `http://` and new `https://` rows gets pushes only on the devices
+  with old rows, until the others subscribe again.
 - **Delivery options**: `sendPushNotificationToUser` takes an optional last
   argument `{ ttl, urgency }` (RFC 8030). The default is
   `DEFAULT_PUSH_DELIVERY` (`ttl: 300`, `urgency: 'normal'`), which every
