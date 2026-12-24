@@ -64,7 +64,7 @@
           License
         </dt>
         <dd data-testid="skill-update-license">
-          {{ getSkillLicenseLabel(pending.licenseClass) }}
+          {{ getSkillLicenseLabel(pending.licenseClass, pending.sourceKind) }}
         </dd>
       </dl>
 
@@ -160,7 +160,9 @@
         <span>
           The license changed from
           {{ getSkillLicenseLabel(diff.license.before.class) }} to
-          {{ getSkillLicenseLabel(diff.license.after.class) }}.
+          {{
+            getSkillLicenseLabel(diff.license.after.class, pending.sourceKind)
+          }}.
         </span>
       </div>
 
@@ -707,13 +709,14 @@ async function onAccept() {
     )
 
     emit('close')
-    await refreshSkillData(props.skillId)
+    showAcceptedSkillVersion(reviewed.id, result.version)
     useSuccessMessage(
       `${reviewed.name} is now v${result.version}`,
       result.enabled
         ? 'It is on and uses this version from your next message.'
         : undefined,
     )
+    await refreshSkillData(reviewed.id)
 
     if (!result.enabled) {
       await actions.offerToTurnOn(reviewed)

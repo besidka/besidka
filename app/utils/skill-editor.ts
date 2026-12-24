@@ -15,7 +15,10 @@ import {
 import type { SkillChange } from '#shared/utils/skills/edit'
 import { SKILL_DESCRIPTION_MAX } from '#shared/utils/skills/frontmatter'
 import type { SkillFrontmatterErrorCode } from '#shared/utils/skills/frontmatter'
-import { HIDDEN_CHARACTER_PATTERN } from '#shared/utils/skills/hidden-characters'
+import {
+  findHiddenCharacters,
+  replaceHiddenCharacters,
+} from '#shared/utils/skills/hidden-characters'
 import { SKILL_MD_FILE_NAME } from '#shared/utils/skills/path'
 
 export type SkillEditorLoadState = 'idle' | 'loading' | 'ready' | 'error'
@@ -67,7 +70,7 @@ export function isSkillEditorMarkdownPath(path: string): boolean {
 }
 
 export function removeSkillHiddenCharacters(text: string): string {
-  return text.replace(HIDDEN_CHARACTER_PATTERN, '')
+  return replaceHiddenCharacters(text, () => '')
 }
 
 export function getSkillEditorFileBytes(file: SkillEditorFile): number {
@@ -330,9 +333,9 @@ export function findHiddenCharacterProblems(
   const problems: SkillEditorProblem[] = []
 
   for (const [index, line] of text.split('\n').entries()) {
-    const matches = line.match(HIDDEN_CHARACTER_PATTERN)
+    const matches = findHiddenCharacters(line)
 
-    if (!matches) {
+    if (matches.length === 0) {
       continue
     }
 

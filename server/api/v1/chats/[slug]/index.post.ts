@@ -349,6 +349,7 @@ import {
 } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
 import { getCapabilityTools } from '~~/server/capabilities/index'
 import { getAllowedArtifactKinds } from '~~/server/capabilities/artifacts'
 import { buildDocumentsContextLine } from '~~/server/capabilities/documents'
@@ -2991,6 +2992,7 @@ export default defineEventHandler(async (event) => {
         userId,
         chatPublicId: chat.id,
         chatSlug: params.data.slug,
+        siteUrl: resolveRequestPublicOrigin(event),
         requestedEnabled: isResume ? undefined : sendBody.besidkaToolsEnabled,
         existingToolCount: nativeToolCount,
         reserve: toolIndexReserve,
@@ -5303,6 +5305,7 @@ async function prepareBesidkaChatTools(input: {
   userId: number
   chatPublicId: string
   chatSlug: string
+  siteUrl: string
   requestedEnabled: boolean | undefined
   existingToolCount: number
   reserve: { tools: number, bytes: number }
@@ -5375,6 +5378,7 @@ async function prepareBesidkaChatTools(input: {
     db,
     userId,
     currentChatSlug: input.chatSlug,
+    siteUrl: input.siteUrl,
     modes,
     chatGrants: settings.alwaysAllowTools,
     maxTools: CONNECTOR_TOOLS_PER_REQUEST - input.existingToolCount

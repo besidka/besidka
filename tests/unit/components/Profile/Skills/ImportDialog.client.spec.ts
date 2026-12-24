@@ -215,7 +215,7 @@ describe('Profile/Skills/ImportDialog', () => {
         },
       ],
       findingCounts: {
-        rulesVersion: 3,
+        rulesVersion: 4,
         high: 2,
         execution: 1,
         concealment: 1,

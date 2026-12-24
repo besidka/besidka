@@ -41,7 +41,7 @@ describe('buildSkillUpdatePreview', () => {
     expect(buildSkillUpdatePreview({
       changes: [{ op: 'put', path: 'a.md', content }],
     })).toBe('New text of a.md:\n\n❤\uFE0F[U+FE0F][U+FE0F] '
-      + '👩\u200D[U+200D]💻')
+      + '👩[U+200D][U+200D]💻')
   })
 
   it('shows a removed command', () => {
