@@ -122,6 +122,40 @@ setup, and the free plan allows 20 concurrent jobs).
   merge to main) and a Playwright cache restore (the cache was saved on this
   branch; `main` will save its own on its first run).
 
+## Update 2026-12-24: the queue, not the run
+
+One run is still fast on its own (about 17 min), but the wall time grew up to
+58 min when many PRs were open at once. The limit is 20 concurrent jobs for
+the whole account, and all of them were taken with 37 more queued.
+
+Measured on the last 300 runs:
+
+| What | Runner time |
+|---|---|
+| One Preview Build | 17 jobs, ~54 min |
+| of that, E2E (8 shards of ~230 s) | ~31 min, 57% |
+| of that, unit tests (3 shards of ~244 s) | ~12 min |
+| One production deploy that repeats the suite | 23 jobs, ~57 min |
+| ~35 Preview Builds in 1.5 h | ~31 h, ~95 min of all 20 slots |
+
+An E2E shard spent ~95 s on setup and server start for ~135 s of tests, so
+more shards made one run faster and the queue longer. What changed:
+
+- **E2E: 4 shards with 2 lanes each**, instead of 8 shards. A lane is a pair
+  of Playwright projects (`setup-<n>` and `chromium-<n>`) with one worker and
+  its own signed-in user, so tests of different lanes never share a user. The
+  weights balance the lanes (`scripts/ci/e2e-shards.mjs`). Locally (4 vCPU)
+  shard 1 took 206 s for 68 tests.
+- **ESLint uses 4 threads**: 167 s became 74 s locally, with the same report.
+- **The `artifacts-runtime` job starts only when it has work.** The check of
+  changed files moved to `gate`.
+- **Dependabot does not rebase npm PRs by itself.** Every merge used to
+  restart the suite for each open PR: 18 runs in 3 days, almost all red. Use
+  `@dependabot rebase` before you work on one.
+
+Still true: do not raise `workers` inside one lane, because the tests of a lane
+share one user.
+
 ## TL;DR
 
 | | Now (GitHub-hosted, `ubuntu-24.04`) | Target |
@@ -554,4 +588,5 @@ diagram type), or can several scenarios share one page instead of a new
 - Do not go back to Blacksmith 4 vCPU for speed.
 - Do not remove the check on main when the tree differs from the PR (32% of
   merges).
-- Do not raise `workers` in a single job while the tests share one user.
+- Do not raise `workers` for tests that share one user (the lanes of 2026-12-24
+  have one user each).

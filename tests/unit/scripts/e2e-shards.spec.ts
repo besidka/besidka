@@ -5,7 +5,7 @@ import {
   assignShards,
   collectSpecEntries,
   parseShardArgument,
-  toFilePattern,
+  selectLanes,
   weightOfFile,
 } from '../../../scripts/ci/e2e-shards.mjs'
 import {
@@ -101,16 +101,29 @@ describe('assignShards', () => {
   })
 })
 
-describe('toFilePattern', () => {
-  it('matches only the exact spec file', () => {
-    const pattern = new RegExp(toFilePattern('chat/files.spec.ts'))
+describe('selectLanes', () => {
+  it('runs every spec file in exactly one lane of one shard', () => {
+    const entries = createEntries(47)
+    const weights = createWeights(entries)
+    const files = [1, 2, 3, 4].flatMap((index) => {
+      const lanes = selectLanes(entries, weights, { index, count: 4, lanes: 2 })
 
-    expect(pattern.test('/repo/tests/e2e/chat/files.spec.ts')).toBe(true)
-    expect(pattern.test('/repo/tests/e2e/chat/profile-files.spec.ts'))
-      .toBe(false)
-    expect(pattern.test('/repo/tests/e2e/other/chat/files.spec.ts.bak'))
-      .toBe(false)
-    expect(pattern.test('/repo/tests/e2e/chat/filesXspec.ts')).toBe(false)
+      expect(lanes).toHaveLength(2)
+
+      return lanes.flatMap(lane => lane.files)
+    })
+
+    expect(files.toSorted()).toEqual(entries.map(entry => entry.file))
+  })
+
+  it('leaves out a lane without spec files', () => {
+    const lanes = selectLanes(createEntries(1), {}, {
+      index: 1,
+      count: 1,
+      lanes: 2,
+    })
+
+    expect(lanes).toEqual([{ files: ['area/spec-00.spec.ts'], seconds: 12 }])
   })
 })
 
