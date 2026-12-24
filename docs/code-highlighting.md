@@ -40,7 +40,10 @@ generator (`scopeName("validate")`), not a grammar, and it was there before.
 
 `createJavaScriptRegexEngine()` (no WASM), themes
 `github-dark-high-contrast` and `github-light-high-contrast`, picked from the
-color mode. Switching the color mode re-tokenizes the block once.
+color mode. Switching the color mode re-tokenizes the block once. The dark
+theme keeps the comment color it had before shiki 4.8
+(`CODE_THEME_DARK_COLOR_REPLACEMENTS`): the new one has a contrast of 3.8:1 on
+the code card, the old one 6.4:1.
 
 ### Languages load on first use
 

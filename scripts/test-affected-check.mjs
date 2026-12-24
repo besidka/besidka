@@ -247,6 +247,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/workers/artifacts-runtime/render.spec.ts',
     'tests/unit/workers/artifacts-runtime/bridge.spec.ts',
     'tests/unit/workers/artifacts-runtime/build.spec.ts',
+    'tests/unit/workers/artifacts-runtime/highlighter.spec.ts',
     'tests/unit/workers/artifacts-runtime/kit.spec.ts',
     'tests/unit/workers/artifacts-runtime/design.spec.ts',
     'tests/e2e-artifacts/code-blocks.spec.ts',
@@ -1153,6 +1154,8 @@ export function getAffectedTests(changedFiles) {
     'tests/e2e/chat/mermaid-diagram.spec.ts',
   ]
   const codeHighlightingTests = [
+    'tests/unit/composables/md-syntax-highlighter.spec.ts',
+    'tests/unit/workers/artifacts-runtime/highlighter.spec.ts',
     'tests/unit/scripts/shiki-token-parity.spec.ts',
     'tests/unit/components/prose/CodeStream.spec.ts',
     'tests/unit/components/prose/PreStream.spec.ts',

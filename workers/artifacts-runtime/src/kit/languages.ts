@@ -210,6 +210,14 @@ export const LANGUAGE_LOADERS: Record<string, LanguageLoader> = {
   },
 }
 
+/**
+ * Languages a grammar uses without naming them in the code. They load
+ * together, or the colors would depend on what other blocks loaded before.
+ */
+export const IMPLICIT_EMBEDS: Record<string, readonly string[]> = {
+  haml: ['ruby'],
+}
+
 export const LANGUAGE_ALIASES: Record<string, string> = {
   'coffeescript': 'coffee',
   'c++': 'cpp',

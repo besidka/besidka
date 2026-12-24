@@ -2,7 +2,12 @@ import type { Theme } from '@besidka/artifacts-protocol'
 import { createHighlighterCore } from 'shiki/core'
 import type { HighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
-import { LANGUAGE_LOADERS, PLAIN_LANGUAGE } from './languages.ts'
+import { DARK_COLOR_REPLACEMENTS } from '../code-theme.ts'
+import {
+  IMPLICIT_EMBEDS,
+  LANGUAGE_LOADERS,
+  PLAIN_LANGUAGE,
+} from './languages.ts'
 
 export const SHIKI_THEMES: Record<Theme, string> = {
   light: 'github-light-high-contrast',
@@ -20,7 +25,12 @@ function getHighlighter(): Promise<HighlighterCore> {
     engine: createJavaScriptRegexEngine(),
     themes: [
       import('shiki/themes/github-light-high-contrast.mjs'),
-      import('shiki/themes/github-dark-high-contrast.mjs'),
+      import('shiki/themes/github-dark-high-contrast.mjs').then((theme) => {
+        return {
+          ...theme.default,
+          colorReplacements: DARK_COLOR_REPLACEMENTS,
+        }
+      }),
     ],
     langs: [],
   })
@@ -41,7 +51,11 @@ async function ensureLanguage(
   let load = languageLoads.get(language)
 
   if (!load) {
-    load = highlighter.loadLanguage(loader)
+    const embeds = (IMPLICIT_EMBEDS[language] ?? []).flatMap((name) => {
+      return LANGUAGE_LOADERS[name] ?? []
+    })
+
+    load = highlighter.loadLanguage(...embeds, loader)
     languageLoads.set(language, load)
   }
 
