@@ -791,9 +791,16 @@ by the hourly garbage collection.
   BES-548) has no FK and no cascade. Answers given in the window are lost,
   and answers of chats or accounts deleted in the window come back: they
   hold ids, a verdict and the Auto decision, no text. After the account and
-  chat replay, delete rows whose `chat_id` no longer exists in `chats`:
-  `DELETE FROM auto_web_search_feedback WHERE chat_id NOT IN (SELECT id FROM
-  chats)`.
+  chat replay (step 4), delete the rows whose reply no longer exists:
+
+  ```sql
+  DELETE FROM auto_web_search_feedback WHERE NOT EXISTS (SELECT 1 FROM messages WHERE messages.public_id = auto_web_search_feedback.message_id);
+  ```
+
+  Never compare `chat_id` with `chats.id` here. `chat_id` is text (the encoded
+  public chat id) and `chats.id` is an integer, so they never match and a
+  `NOT IN` deletes every row. Keep `NOT EXISTS`: `messages.public_id` can be
+  NULL, and a `NOT IN` over a NULL deletes nothing.
 
 ## Feedback
 
