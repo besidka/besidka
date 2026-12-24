@@ -853,7 +853,13 @@ message".
    `connector_chat_settings`. An omitted field means the stored per-chat state.
 2. **Gate.** For each selected connector: connector consent current, gate
    consent current, else `CONNECTOR_CONSENT_REQUIRED` with
-   `data.connectorId` and the send does not start.
+   `data.connectorId` and the send does not start. **Amended by BES-690
+   (2026-12-24):** `data.connectorIds` holds every connector that waits for
+   consent, and the chat names them from the user's own connector list with a
+   "Review consent" button. An Auto or Always on connector never refuses the
+   send: it is left out, and the notice part lists it in `consentConnectors`.
+   The chat names it once, at the first answer that reports it, with a link
+   (`shared/utils/connectors-consent.ts`).
 3. **Connect.** Capture `useKV()` and `useDb()` before any fan-out. At most 3
    connectors in parallel (the 6-connection Workers limit also covers KV and
    R2). `getValidAccessToken`, then

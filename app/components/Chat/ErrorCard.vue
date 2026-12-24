@@ -13,7 +13,7 @@
     <button
       v-if="action"
       type="button"
-      class="btn btn-sm mt-3"
+      class="btn btn-sm hitslop mt-3"
       data-testid="chat-error-action"
       @click="runAction"
     >
@@ -70,7 +70,7 @@ async function runAction() {
     target: buildChatErrorEventTarget(props.error, currentAction),
   }, { path: CHAT_EVENT_PATH })
 
-  if (currentAction.kind === 'check-key' && currentAction.href) {
+  if (currentAction.href) {
     await navigateTo(currentAction.href)
 
     return

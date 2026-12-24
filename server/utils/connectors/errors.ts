@@ -233,7 +233,7 @@ export function isConnectorErrorCode(
 
 export function createConnectorError(
   code: ConnectorErrorCode,
-  data?: Record<string, string>,
+  data?: Record<string, string | string[]>,
 ) {
   const text: ConnectorErrorText = CONNECTOR_ERRORS[code]
 

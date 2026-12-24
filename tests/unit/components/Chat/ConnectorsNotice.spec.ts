@@ -39,5 +39,28 @@ describe('Chat/ConnectorsNotice', () => {
     expect(wrapper.find('b').exists()).toBe(false)
     expect(wrapper.get('[data-testid="connectors-notice"]').classes())
       .toContain('text-base-content/60')
+    expect(wrapper.find('[data-testid="connectors-notice-consent"]').exists())
+      .toBe(false)
   })
+
+  it('names the connector that needs consent and links to its panel',
+    async () => {
+      const wrapper = await mountSuspended(ConnectorsNotice, {
+        props: {
+          message: createMessage([]),
+          consentConnectors: [{ id: 'conn1', title: '<b>Linear</b>' }],
+        },
+      })
+      const link = wrapper.get(
+        '[data-testid="connectors-notice-consent-link"]',
+      )
+
+      expect(wrapper.get('[data-testid="connectors-notice-consent-text"]')
+        .text()).toBe(
+        '<b>Linear</b> needs your consent before the model can use it.',
+      )
+      expect(link.text()).toBe('Review consent')
+      expect(link.attributes('href')).toBe('/chats/connectors?connector=conn1')
+      expect(wrapper.find('b').exists()).toBe(false)
+    })
 })

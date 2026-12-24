@@ -10,6 +10,7 @@ import {
   CONNECTOR_CALLS_PER_TURN,
   CONNECTOR_CATALOG_WARMUPS_PER_SEND,
   CONNECTOR_CLOSE_TIMEOUT_MS,
+  CONNECTOR_CONSENT_ERROR_CODE,
   CONNECTOR_LIST_PAGES_MAX,
   CONNECTOR_LIST_TIMEOUT_MS,
   CONNECTOR_LISTED_TOOLS_MAX,
@@ -35,6 +36,7 @@ import {
 import type {
   ConnectorCallErrorCategory,
 } from '#shared/utils/connectors-errors'
+import type { ConnectorConsentItem } from '#shared/utils/connectors-consent'
 import { toolIndexClassOf } from '~~/server/utils/ai/tool-index'
 import type {
   ToolIndexCatalogConnector,
@@ -213,6 +215,7 @@ export interface ConnectorToolsRun {
   recordOpened: (connectorId: string) => void
   handles: ConnectorClientHandle[]
   notices: string[]
+  consentConnectors: ConnectorConsentItem[]
   summary: ConnectorSendSummary
   secrets: () => string[]
   close: () => Promise<void>
@@ -700,7 +703,8 @@ async function syncDriftStatus(
  * tools for the model (docs/connectors.md section 6).
  *
  * Per connector, with at most three at once: the consent must be current
- * (else `CONNECTOR_CONSENT_REQUIRED` and the send does not start), the access
+ * (else `CONNECTOR_CONSENT_REQUIRED` with every such connector in
+ * `connectorIds`, and the send does not start), the access
  * token or header comes from this connector's own credentials, and the tool
  * list is read from KV, or from a connection that stays open for the send.
  * The connect and list phase of all connectors shares one 8 s deadline, so a
@@ -731,8 +735,9 @@ async function syncDriftStatus(
  * with a `catalogKey`, closed until the model opens the connector, and a
  * first call connects and checks the hash against a live listing. A
  * connector in `optionalConnectorIds` (every Always on connector, also one
- * the chat has on) with a stale consent is left out with a notice instead of
- * refusing the send.
+ * the chat has on) with a stale consent is left out instead of refusing the
+ * send. That connector and every catalog connector skipped for its consent
+ * are listed in `consentConnectors`, so the chat can name them.
  *
  * With `consumeClearedCall` (the `tool-approvals` flag is on), whether a
  * call may run is decided by the send's approval policy
@@ -786,6 +791,7 @@ export async function getConnectorTools(
     ?? CONNECTOR_PREPARE_DEADLINE_MS
   const inFlight = new Map<string, Promise<string | null>>()
   const notices: string[] = []
+  const consentConnectors: ConnectorConsentItem[] = []
   const summary: ConnectorSendSummary = {
     connectors: input.connectors.length,
     tools: 0,
@@ -850,7 +856,12 @@ export async function getConnectorTools(
       : isConnectorConsentCurrent(connector)
   }
 
+  function addConsentConnector(connector: ConnectorRecord) {
+    consentConnectors.push({ id: connector.id, title: connector.title })
+  }
+
   const consentedConnectors: ConnectorRecord[] = []
+  const refusedIds: string[] = []
 
   for (const connector of connectors) {
     const credentials = await readConnectorCredentials(
@@ -861,25 +872,26 @@ export async function getConnectorTools(
 
     credentialsByConnector.set(connector.id, credentials)
 
-    if (
-      input.optionalConnectorIds?.has(connector.id)
-      && !isConsentCurrent(connector, credentials)
-    ) {
-      notices.push(
-        `${connector.title} needs you to review its permissions on the `
-        + 'Connectors page, so its tools were not used.',
-      )
+    if (isConsentCurrent(connector, credentials)) {
+      consentedConnectors.push(connector)
 
       continue
     }
 
-    if (connector.authType === 'oauth' && credentials?.issuer) {
-      assertConnectorConsent(connector, issuerHostOf(credentials.issuer))
-    } else {
-      assertConnectorConsent(connector)
+    if (input.optionalConnectorIds?.has(connector.id)) {
+      addConsentConnector(connector)
+
+      continue
     }
 
-    consentedConnectors.push(connector)
+    refusedIds.push(connector.id)
+  }
+
+  if (refusedIds.length > 0) {
+    throw createConnectorError(CONNECTOR_CONSENT_ERROR_CODE, {
+      connectorId: refusedIds[0]!,
+      connectorIds: refusedIds,
+    })
   }
 
   const handles: ConnectorClientHandle[] = []
@@ -1190,6 +1202,7 @@ export async function getConnectorTools(
 
       if (!isConnectorConsentCurrent(connector)) {
         skipCatalog(connector, 'consent')
+        addConsentConnector(connector)
 
         continue
       }
@@ -1223,6 +1236,7 @@ export async function getConnectorTools(
 
       if (!isConsentCurrent(connector, credentials)) {
         skipCatalog(connector, 'consent')
+        addConsentConnector(connector)
 
         continue
       }
@@ -2075,6 +2089,7 @@ export async function getConnectorTools(
         .map(candidate => candidate.connector.id)).size,
       handles,
       notices,
+      consentConnectors,
       summary,
       secrets: collectSecrets,
       close,
