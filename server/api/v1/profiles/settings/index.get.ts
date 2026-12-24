@@ -1,3 +1,4 @@
+import { resolveVoiceChatSettings } from '#shared/utils/voice-chat'
 import { resolveVoiceInputSettings } from '#shared/utils/voice-input'
 import { defineEventHandler } from 'nuxt/server'
 import type { AboutMeNotMigratedReason } from '#shared/types/memory.d'
@@ -91,6 +92,7 @@ export default defineEventHandler(async (event) => {
       typesafeRoles: true,
       dismissedLegalNoticeIds: true,
       voiceInput: true,
+      voiceChat: true,
     },
   })
   const migration = await migrateAboutMe(
@@ -137,5 +139,6 @@ export default defineEventHandler(async (event) => {
     typesafeRoles: settings?.typesafeRoles ?? null,
     dismissedLegalNoticeIds: settings?.dismissedLegalNoticeIds ?? [],
     voiceInput: resolveVoiceInputSettings(settings?.voiceInput),
+    voiceChat: resolveVoiceChatSettings(settings?.voiceChat),
   }
 })

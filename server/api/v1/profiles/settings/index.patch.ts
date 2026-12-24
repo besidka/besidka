@@ -10,6 +10,7 @@ import {
   favoriteGatewayModelsSchema,
   favoriteModelIdsSchema,
 } from '#shared/utils/user-settings-schemas'
+import { voiceChatSettingsPatchSchema } from '#shared/utils/voice-chat'
 import { voiceInputSettingsPatchSchema } from '#shared/utils/voice-input'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import {
@@ -23,6 +24,7 @@ import {
 import { enforceGatewayModelsRateLimit } from '~~/server/utils/gateways/catalog-rate-limit'
 import { assertMemoryModelChoice } from '~~/server/utils/memory/validate-model-choice'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { buildVoiceChatSettingsUpdate } from '~~/server/utils/voice-chat/settings'
 import { buildVoiceInputSettingsUpdate } from '~~/server/utils/voice-input/settings'
 import {
   applyUserSettingsUpdate,
@@ -71,6 +73,7 @@ export default defineEventHandler(async (event) => {
     typesafeRoles: jevRoleSettingsPatchSchema.nullable().optional(),
     dismissLegalNoticeIds: dismissLegalNoticeIdsSchema.optional(),
     voiceInput: voiceInputSettingsPatchSchema.optional(),
+    voiceChat: voiceChatSettingsPatchSchema.optional(),
     ...memorySettingsPatchShape,
   }).superRefine(refineMemorySettingsPatch).safeParse)
 
@@ -168,6 +171,14 @@ export default defineEventHandler(async (event) => {
       db,
       userId,
       body.data.voiceInput,
+    )
+  }
+
+  if (body.data.voiceChat !== undefined) {
+    fieldUpdates.voiceChat = await buildVoiceChatSettingsUpdate(
+      db,
+      userId,
+      body.data.voiceChat,
     )
   }
 

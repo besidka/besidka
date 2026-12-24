@@ -795,6 +795,20 @@ by the hourly garbage collection.
   `DELETE FROM auto_web_search_feedback WHERE chat_id NOT IN (SELECT id FROM
   chats)`.
 
+## Voice calls
+
+`voice_calls` (BES-702) has no FK and no cascade. Calls made in the window
+are lost, only their record of seconds and cost. Calls of chats or accounts
+deleted in the window come back: they hold ids, the model, the voice, seconds
+and cost, no audio and no text. After the account and chat replay, run:
+
+- `DELETE FROM voice_calls WHERE user_id NOT IN (SELECT id FROM users)`
+- `DELETE FROM voice_calls WHERE chat_id IS NOT NULL AND chat_id NOT IN
+  (SELECT id FROM chats)`
+- `UPDATE voice_calls SET ended_at = unixepoch(), end_reason = 'replaced'
+  WHERE ended_at IS NULL`, so a restored open call blocks nobody. The next
+  start of the same user would close it too.
+
 ## Feedback
 
 `feedback`, `feedback_replies`, `feedback_ratings` and

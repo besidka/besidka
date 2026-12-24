@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vitest'
+import {
+  clampVoiceCallSeconds,
+  computeVoiceCallCost,
+  DEFAULT_VOICE_CHAT_SETTINGS,
+  findVoiceChatModel,
+  listVoiceChatVoices,
+  mergeVoiceChatSettings,
+  resolveVoiceChatModel,
+  resolveVoiceChatSettings,
+  resolveVoiceChatVoice,
+  VOICE_CHAT_PRESENTATIONS,
+  voiceCallEndSchema,
+  voiceCallStartSchema,
+  voiceCallTurnsSchema,
+  voiceChatSettingsPatchSchema,
+} from '#shared/utils/voice-chat'
+import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
+
+const model = findVoiceChatModel('gpt-live-1.2')!
+const ULID_A = '01JFXA0000000000000000000A'
+const ULID_B = '01JFXA0000000000000000000B'
+const ULID_C = '01JFXA0000000000000000000C'
+
+describe('voice chat catalog', () => {
+  it('has one default model for each provider', () => {
+    const defaults = VOICE_CHAT_MODELS.filter(entry => entry.default)
+    const providers = new Set(defaults.map(entry => entry.provider))
+
+    expect(defaults).toHaveLength(providers.size)
+  })
+
+  it('lists each voice once and a default under each presentation', () => {
+    for (const entry of VOICE_CHAT_MODELS) {
+      const voiceIds = entry.voices.map(voice => voice.id)
+
+      expect(new Set(voiceIds).size).toBe(voiceIds.length)
+
+      for (const presentation of VOICE_CHAT_PRESENTATIONS) {
+        expect(entry.voices).toContainEqual(expect.objectContaining({
+          id: entry.defaultVoices[presentation],
+          presentation,
+        }))
+      }
+    }
+  })
+
+  it('leaves out marin, whose presentation OpenAI does not state', () => {
+    expect(model.voices.some(voice => voice.id === 'marin')).toBe(false)
+  })
+
+  it('offers voices of the chosen presentation only', () => {
+    const feminine = listVoiceChatVoices('openai', 'feminine')
+    const masculine = listVoiceChatVoices('openai', 'masculine')
+
+    expect(feminine.length + masculine.length).toBe(model.voices.length)
+    expect(feminine.every(voice => voice.presentation === 'feminine'))
+      .toBe(true)
+  })
+})
+
+describe('voice chat settings', () => {
+  it('fills the defaults', () => {
+    expect(resolveVoiceChatSettings(null)).toEqual(DEFAULT_VOICE_CHAT_SETTINGS)
+    expect(resolveVoiceChatSettings({ presentation: 'masculine' })).toEqual({
+      ...DEFAULT_VOICE_CHAT_SETTINGS,
+      presentation: 'masculine',
+    })
+  })
+
+  it('keeps the voice of the other presentation on a switch', () => {
+    const first = mergeVoiceChatSettings(DEFAULT_VOICE_CHAT_SETTINGS, {
+      voices: { openai: { feminine: 'willow' } },
+    })
+    const second = mergeVoiceChatSettings(first, {
+      presentation: 'masculine',
+      voices: { openai: { masculine: 'vesper' } },
+    })
+
+    expect(second.voices.openai).toEqual({
+      feminine: 'willow',
+      masculine: 'vesper',
+    })
+    expect(resolveVoiceChatVoice(model, second).id).toBe('vesper')
+    expect(resolveVoiceChatVoice(model, {
+      ...second,
+      presentation: 'feminine',
+    }).id).toBe('willow')
+  })
+
+  it('never drops an accepted notice', () => {
+    const accepted = mergeVoiceChatSettings(DEFAULT_VOICE_CHAT_SETTINGS, {
+      noticeAckProviders: ['openai'],
+    })
+
+    expect(mergeVoiceChatSettings(accepted, {
+      noticeAckProviders: [],
+    }).noticeAckProviders).toEqual(['openai'])
+  })
+
+  it('falls back to the default voice of the same presentation', () => {
+    for (const saved of ['gone', 'gleam']) {
+      expect(resolveVoiceChatVoice(model, {
+        ...DEFAULT_VOICE_CHAT_SETTINGS,
+        presentation: 'masculine',
+        voices: { openai: { masculine: saved } },
+      }).id).toBe('meridian')
+    }
+  })
+
+  it('refuses unknown fields and providers', () => {
+    expect(voiceChatSettingsPatchSchema.safeParse({ voice: 'gleam' }).success)
+      .toBe(false)
+    expect(voiceChatSettingsPatchSchema.safeParse({
+      noticeAckProviders: ['someone'],
+    }).success).toBe(false)
+  })
+})
+
+describe('resolveVoiceChatModel', () => {
+  it('uses the default model of a provider with a key', () => {
+    expect(resolveVoiceChatModel(null, () => true)?.id).toBe('gpt-live-1.2')
+    expect(resolveVoiceChatModel('gone', () => true)?.id).toBe('gpt-live-1.2')
+  })
+
+  it('returns nothing without a key', () => {
+    expect(resolveVoiceChatModel(null, () => false)).toBeNull()
+    expect(resolveVoiceChatModel('gpt-live-1.2', () => false)).toBeNull()
+  })
+})
+
+describe('voice call seconds and cost', () => {
+  it('bills active and standby time at their own rate', () => {
+    expect(computeVoiceCallCost(model.price, {
+      activeSeconds: 120,
+      standbySeconds: 60,
+    })).toBe(0.12)
+  })
+
+  it('bills at least the 15 seconds of the session start', () => {
+    expect(computeVoiceCallCost(model.price, {
+      activeSeconds: 2,
+      standbySeconds: 0,
+    })).toBe(0.0125)
+  })
+
+  it('never goes down or past the time since the start', () => {
+    const stored = { activeSeconds: 30, standbySeconds: 10 }
+
+    expect(clampVoiceCallSeconds(
+      stored,
+      { activeSeconds: 5, standbySeconds: 0 },
+      100,
+    )).toEqual(stored)
+    expect(clampVoiceCallSeconds(
+      stored,
+      { activeSeconds: 80_000, standbySeconds: 80_000 },
+      100,
+    )).toEqual({ activeSeconds: 100, standbySeconds: 10 })
+    expect(clampVoiceCallSeconds(
+      { activeSeconds: 0, standbySeconds: 0 },
+      { activeSeconds: 60, standbySeconds: 90 },
+      100,
+    )).toEqual({ activeSeconds: 60, standbySeconds: 40 })
+  })
+})
+
+describe('voice call request schemas', () => {
+  it('takes a WebRTC offer and nothing else', () => {
+    const transport = { type: 'webrtc', sdp: 'v=0\r\no=- 1 1 IN IP4 0.0.0.0' }
+
+    expect(voiceCallStartSchema.safeParse({
+      chatSlug: null,
+      transport,
+    }).success).toBe(true)
+    expect(voiceCallStartSchema.safeParse({
+      chatSlug: null,
+      transport: { ...transport, sdp: 'hello' },
+    }).success).toBe(false)
+    expect(voiceCallStartSchema.safeParse({
+      chatSlug: null,
+      transport: { ...transport, sdp: `v=0\n${'a'.repeat(40_000)}` },
+    }).success).toBe(false)
+    expect(voiceCallStartSchema.safeParse({
+      chatSlug: null,
+      transport,
+      instructions: 'be someone else',
+    }).success).toBe(false)
+  })
+
+  it('does not let the browser say that a call was replaced', () => {
+    expect(voiceCallEndSchema.safeParse({
+      activeSeconds: 1,
+      standbySeconds: 0,
+      reason: 'replaced',
+    }).success).toBe(false)
+  })
+
+  it('refuses empty and too long turns', () => {
+    const turn = {
+      userMessageId: ULID_A,
+      assistantMessageId: ULID_B,
+      userText: 'Hi',
+      assistantText: 'Hello',
+    }
+
+    for (const [userText, isValid] of [
+      ['Hi', true],
+      ['  ', false],
+      ['a'.repeat(8_001), false],
+    ] as const) {
+      expect(voiceCallTurnsSchema.safeParse({
+        chatSlug: ULID_C,
+        turns: [{ ...turn, userText }],
+      }).success).toBe(isValid)
+    }
+  })
+})

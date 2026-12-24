@@ -123,7 +123,8 @@ export function createMemoryTestDb(): MemoryTestDb {
       typesafe_roles text,
       dismissed_legal_notice_ids text,
       voice_input text,
-      research text
+      research text,
+      voice_chat text
     );
 
     CREATE UNIQUE INDEX uq_user_settings_user ON user_settings (user_id);
