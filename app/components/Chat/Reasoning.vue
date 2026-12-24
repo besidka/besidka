@@ -119,7 +119,7 @@
           ref="stepsScroller"
           class="
             max-h-[360px] overflow-y-auto overscroll-contain pr-1
-            pointer-coarse:-mt-1.5 pointer-coarse:pt-1.5
+            pointer-coarse:-mt-1.5 pointer-coarse:pt-1.5 pointer-coarse:pr-2
           "
           data-testid="reasoning-steps-scroller"
           @scroll.passive="onStepsScroll"

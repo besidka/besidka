@@ -19,7 +19,7 @@
       /><span>{{ prefix }}</span>{{ ' ' }}<button
         v-if="canOpen"
         type="button"
-        class="link hitslop text-left font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        class="link hitslop pointer-fine:before:h-8 text-left font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         :aria-label="`Open skill ${data.name}`"
         data-testid="reasoning-skill-step-open"
         @click="onOpen"
