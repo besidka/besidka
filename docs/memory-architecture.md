@@ -489,13 +489,14 @@ from the resolver means no step produced a model; project memory then ends
 
 Usability filter, shared by every step of the resolver and the settings
 validation (`isUsableMemoryCatalogModel`, in the light module
-`server/utils/memory/catalog-usability.ts`, which only has type imports and
-pure logic): the model produces text output, is not a deep-research agent, is
-not an image-generation model, and is not past its `retiredAt`. A
-`deprecated` model that is not yet retired stays usable. The PATCH validation
-for a gateway model applies the equivalent check to the live gateway catalog
-entry: rejected when `modalities.output` is declared without `text`, or when
-no modalities are declared and `supportsImageGeneration` is `true`.
+`server/utils/memory/catalog-usability.ts`, which has only pure logic): the
+model produces text output, is not a deep-research agent, is not an
+image-generation model, and is not legacy (`isModelLegacy()`: `deprecated`, or
+past its `retiredAt`), the same rule that blocks a chat send. The PATCH
+validation for a gateway model applies the equivalent check to the live
+gateway catalog entry: rejected when `modalities.output` is declared without
+`text`, or when no modalities are declared and `supportsImageGeneration` is
+`true`.
 
 Gateway models from the latest chat (the `chat` step) are catalog-checked
 (W6): `getCachedGatewayCatalog` (KV-cached, stale copy served on an upstream

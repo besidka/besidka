@@ -613,6 +613,7 @@ import type {
 import type { ToolApprovalClaimOwner } from '~~/server/utils/tool-approval/claims'
 import { expireUnfinishedClaims } from '~~/server/utils/tool-approval/claims'
 import {
+  GEMINI_2_5_MODEL_PREFIX,
   appendAnthropicContainerUploads,
   canRunCodeTakeEarlierFiles,
   fitEarlierRunCodeFiles,
@@ -2309,6 +2310,10 @@ export default defineEventHandler(async (event) => {
         ? 'exa'
         : undefined
 
+  const usesGoogleSearch = errorProviderId === 'google'
+    && requestedTools.includes('web_search')
+    && !modelId.startsWith(GEMINI_2_5_MODEL_PREFIX)
+
   const externalSearchBudget = createExternalSearchBudget()
   const externalSearchScreener = externalSearchProvider
     ? await resolveExternalSearchScreener({ db, userId, logger: aiLogger })
@@ -3739,6 +3744,7 @@ export default defineEventHandler(async (event) => {
         error,
         event,
         providerId: errorProviderId,
+        usesGoogleSearch,
       }))
     },
     async execute({ writer }) {
@@ -4154,6 +4160,7 @@ export default defineEventHandler(async (event) => {
             error: exception,
             event,
             providerId: errorProviderId,
+            usesGoogleSearch,
           })
 
           logger.set({
@@ -4406,6 +4413,7 @@ export default defineEventHandler(async (event) => {
               error,
               event,
               providerId: errorProviderId,
+              usesGoogleSearch,
               ...googleSafeguardGatewayErrorOverride({
                 gatewayId,
                 safeguardsSent: gatewayGoogleSafeguards,

@@ -68,6 +68,7 @@ interface NormalizeChatErrorInput {
   why?: string
   fix?: string
   status?: number
+  usesGoogleSearch?: boolean
 }
 
 export function normalizeChatError(
@@ -130,6 +131,7 @@ export function normalizeChatError(
     ),
     fix: input.fix
       || getBillingLimitFix(billingLimit, input.providerId)
+      || getGoogleSearchQuotaFix(code, input.usesGoogleSearch)
       || getDefaultChatFix(code, errorMessage, input.providerId),
     status,
     requestId,
@@ -199,6 +201,24 @@ function getBillingLimitFix(
     ? 'Add credits in your provider\'s billing settings, or switch to a'
     + ' different saved key.'
     : undefined
+}
+
+/**
+ * Google Search on Gemini 3 and newer is not part of the free tier. Google
+ * answers such a request with the same 429 "You exceeded your current quota"
+ * as an empty daily quota, so the text names both ways out.
+ */
+function getGoogleSearchQuotaFix(
+  code: ChatErrorCode,
+  usesGoogleSearch: boolean | undefined,
+): string | undefined {
+  if (!usesGoogleSearch || code !== 'provider-quota-exceeded') {
+    return undefined
+  }
+
+  return 'Google\'s built-in web search does not work on a free Google key.'
+    + ' Turn web search off, search with Brave or Exa instead, or add'
+    + ' billing in Google AI Studio.'
 }
 
 const PROVIDER_SUMMARY_CODES: ReadonlySet<ChatErrorCode> = new Set([
