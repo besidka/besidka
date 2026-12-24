@@ -37,7 +37,7 @@
         </span>
         <button
           type="button"
-          class="btn btn-ghost btn-xs btn-square"
+          class="btn btn-ghost btn-xs btn-square hitslop pointer-fine:before:h-8"
           :aria-label="isReferenceCopied
             ? 'Reference copied'
             : 'Copy reference'"
@@ -53,10 +53,15 @@
       </p>
       <details
         v-if="argumentsText"
-        class="mt-1 text-xs"
+        class="mt-1 text-xs pointer-coarse:mt-3"
         data-testid="reasoning-connector-step-arguments"
       >
-        <summary class="cursor-pointer text-base-content/60">
+        <summary
+          class="
+            cursor-pointer text-base-content/60
+            pointer-coarse:min-h-12 pointer-coarse:content-center
+          "
+        >
           Arguments
         </summary>
         <pre

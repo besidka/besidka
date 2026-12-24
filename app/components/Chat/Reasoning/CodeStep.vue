@@ -19,7 +19,7 @@
       <button
         v-if="!pending"
         type="button"
-        class="btn btn-link btn-xs min-h-6 px-0 text-base-content/70"
+        class="btn btn-link btn-xs hitslop min-h-6 px-0 pointer-fine:before:h-8 text-base-content/70"
         :aria-expanded="isPanelOpen"
         :aria-label="`Open code and output of ${title} in the side panel`"
         data-testid="reasoning-code-step-open"
@@ -37,12 +37,15 @@
     </p>
     <details
       v-if="view.code"
-      class="mt-1 text-xs"
+      class="mt-1 text-xs pointer-coarse:mt-3"
       data-testid="reasoning-code-step-code"
       @toggle="onCodeToggle"
     >
       <summary
-        class="cursor-pointer text-base-content/60"
+        class="
+          cursor-pointer text-base-content/60
+          pointer-coarse:min-h-12 pointer-coarse:content-center
+        "
         :aria-label="`Code of ${title}`"
       >
         Code
@@ -75,7 +78,10 @@
       data-testid="reasoning-code-step-output"
     >
       <summary
-        class="cursor-pointer text-base-content/60"
+        class="
+          cursor-pointer text-base-content/60
+          pointer-coarse:min-h-12 pointer-coarse:content-center
+        "
         :aria-label="`Output of ${title}`"
       >
         Output

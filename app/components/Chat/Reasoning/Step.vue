@@ -123,10 +123,18 @@
       v-else
       :open="isExpanded"
       class="group/point collapse my-2.5 min-w-0 flex-1"
+      :class="step.body.length > 0
+        ? 'pointer-coarse:-mt-1.5 pointer-coarse:mb-2'
+        : undefined
+      "
     >
       <summary
         :aria-controls="step.body.length > 0 ? contentId : undefined"
         class="collapse-title flex min-w-0 items-center p-0 text-xs"
+        :class="step.body.length > 0
+          ? 'pointer-coarse:min-h-12'
+          : undefined
+        "
         @click.prevent="emit('toggle', step)"
       >
         <ChatReasoningStepIcon
@@ -193,7 +201,7 @@
       <NuxtLink
         v-if="managesInMemorySettings"
         to="/profile/memory"
-        class="btn btn-link btn-xs min-h-6 px-0 text-base-content/70"
+        class="btn btn-link btn-xs min-h-6 pointer-coarse:min-h-12 px-0 text-base-content/70"
         aria-label="Manage memory permissions in Memory settings"
         data-testid="reasoning-grant-manage-memory"
       >
@@ -202,7 +210,7 @@
       <button
         v-else-if="canManageGrants"
         type="button"
-        class="btn btn-link btn-xs min-h-6 px-0 text-base-content/70"
+        class="btn btn-link btn-xs min-h-6 pointer-coarse:min-h-12 px-0 text-base-content/70"
         aria-label="Manage remembered approvals in the chat panel"
         data-testid="reasoning-grant-manage"
         @click="emit('manage-grants')"

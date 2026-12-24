@@ -5428,6 +5428,15 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
+        /^(app\/components\/Chat\/Reasoning(\/[^/]+)?\.vue|tests\/unit\/components\/Chat\/Reasoning\/summary-rows\.spec\.ts)$/,
+      tests: [
+        'tests/unit/components/Chat/Reasoning/summary-rows.spec.ts',
+        'tests/unit/components/Chat/Reasoning/CodeStep.spec.ts',
+        'tests/unit/components/Chat/Reasoning/Step.spec.ts',
+      ],
+    },
+    {
+      pattern:
         /^(app\/utils\/reasoning-step-icons\.ts|app\/components\/Chat\/Reasoning(\/(StepIcon|ApprovalStep|ConnectorStep|MemoryStep|SearchStep|SkillStep))?\.vue|app\/composables\/composer-connectors\.ts|app\/pages\/shared\/\[slug\]\.vue|server\/utils\/chats\/test\/reasoning-icons-fixture\.ts|shared\/utils\/chat-test-errors\.ts)$/,
       tests: reasoningStepIconsTests,
     },
