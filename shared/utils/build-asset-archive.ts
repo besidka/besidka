@@ -1,6 +1,11 @@
 export const BUILD_ASSET_KEY_PREFIX = 'build-asset:'
 
-export const BUILD_ASSET_ARCHIVE_TTL_SECONDS = 3 * 24 * 60 * 60
+/**
+ * Counted from the upload of a build, while its files are needed when the next
+ * build replaces it. So it must be longer than the longest pause between two
+ * production deploys.
+ */
+export const BUILD_ASSET_ARCHIVE_TTL_SECONDS = 30 * 24 * 60 * 60
 
 const HASHED_BUILD_ASSET = /^(?:[\w.-]+[.-])?[\w-]{8}\.(?:js|css)$/
 

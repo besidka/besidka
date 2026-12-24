@@ -2,7 +2,7 @@
 
 How the app recovers when a lazy chunk does not load, why a missing build
 asset must never be cached (BES-624), and why every production deploy keeps
-its build assets for three days (BES-606).
+its build assets for 30 days (BES-606).
 
 ## The incident (2026-12-15)
 
@@ -68,26 +68,31 @@ So both builds share an archive outside the Worker versions:
 
 - `scripts/ci/archive-build-assets.mjs` runs in `production.yml` just before
   `wrangler deploy`. It writes every hashed script and style of the new build
-  to the `KV` binding as `build-asset:<file name>`, with a three day TTL. It
-  is one bulk API request, because one request per file would come close to
-  the account limit of 1,200 API requests in five minutes. A failure does not
-  stop the deploy.
+  to the `KV` binding as `build-asset:<file name>`, with a 30 day TTL. It is
+  one bulk API request, because one request per file would come close to the
+  account limit of 1,200 API requests in five minutes. A failure does not stop
+  the deploy; it leaves a warning in the run summary.
 - `server/entry/cloudflare-module.ts` calls `withArchivedBuildAsset`
   (`server/utils/http/build-asset-archive.ts`) for a `404` under `/_nuxt/`.
   When the archive has the file, the answer is `200` with the normal one-year
   cache and `x-build-asset-source: archive`. A found file never reads KV.
 - It works both ways: the old Worker finds the chunks of the new build, and
   the new Worker finds the chunks of a tab that stayed open.
+- The 30 days start when a build is uploaded, but the new Worker needs the
+  files of the build it replaces. Production had pauses of 4.7 and 5.6 days
+  between deploys in December 2026. After a pause longer than 30 days, a page
+  of the old build can show the old error once more during that deploy.
 
 The name decides what is kept (`shared/utils/build-asset-archive.ts`): only a
-`.js` or `.css` file that ends with its content hash, so a name always means
-the same content. Never add `/_nuxt/builds/*`: `01.build-freshness.client.ts`
-reads those files to learn which build an edge really serves, and an archived
-answer would reload the page in a loop.
+`.js` or `.css` file that ends with its content hash, so in practice
+a name always means the same content. Never add `/_nuxt/builds/*`:
+`01.build-freshness.client.ts` reads those files to learn which build an edge
+really serves, and an archived answer would reload the page in a loop.
 
-The cost is about 820 KV writes per production deploy. PR previews and the
-long-lived preview do not fill the archive, to keep KV writes low, so a
-preview can still show the old error for a minute after a deploy.
+The cost is about 820 KV writes and 22.5 MB per production
+deploy. PR previews and the long-lived preview do not fill the archive, to
+keep KV writes low, so a preview can still show the old error for a minute
+after a deploy.
 
 To see how often the archive helps, look for `/_nuxt/` requests that reach the
 Worker with status 200 in Workers observability: a normal hit is served

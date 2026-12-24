@@ -35,7 +35,7 @@ describe('collectArchiveEntries', () => {
 
     for (const entry of entries) {
       expect(entry.base64).toBe(true)
-      expect(entry.expiration_ttl).toBe(259_200)
+      expect(entry.expiration_ttl).toBe(2_592_000)
     }
 
     const script = entries.find((entry) => {
