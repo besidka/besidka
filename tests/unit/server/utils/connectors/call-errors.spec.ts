@@ -154,7 +154,7 @@ describe('redactLoggedMessage addresses', () => {
   })
 })
 
-describe('a reply that is not valid JSON', () => {
+describe('an error that quotes the reply', () => {
   const reply = '{"text":"PRIVATE mail: the unauthorized timeout'
 
   const parseError = new JSONParseError({
@@ -183,13 +183,25 @@ describe('a reply that is not valid JSON', () => {
     expect(detail.message).toBe('Failed to process server response')
   })
 
-  it.each(['SyntaxError', 'AI_TypeValidationError'])(
+  it.each(['SyntaxError', 'AI_TypeValidationError', 'ZodError'])(
     'hides the snippet that %s quotes',
     (name) => {
       const exception = Object.assign(new Error(`Unexpected ${reply}`), { name })
 
       expect(classifyConnectorCallError(exception).message)
         .toBe('The reply could not be parsed')
+    },
+  )
+
+  it.each(['for an unknown message ID', 'without a message ID'])(
+    'hides a reply %s',
+    (reason) => {
+      const detail = classifyConnectorCallError(new MCPClientError({
+        message: `Protocol error: Received a response ${reason}: ${reply}`,
+      }))
+
+      expect(detail.category).toBe('protocol')
+      expect(detail.message).toBe('Unexpected reply: it answers no request')
     },
   )
 })

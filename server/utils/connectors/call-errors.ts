@@ -17,23 +17,24 @@ const AUTH_ERROR_NAMES: readonly string[] = [
   'AuthorizationServerMismatchError',
 ]
 const TIMEOUT_ERROR_NAMES: readonly string[] = ['TimeoutError']
+/**
+ * The errors of a reply that could not be read. Their message quotes the reply
+ * or its field names, which is the user's connector data, so it is never used:
+ * `@ai-sdk/mcp` puts the full text into `AI_JSONParseError` since 2.0.122.
+ */
 const PROTOCOL_ERROR_NAMES: readonly string[] = [
   'ZodError',
   'AI_TypeValidationError',
   'AI_JSONParseError',
   'SyntaxError',
 ]
-/**
- * Errors whose message quotes the reply they could not read, which is the
- * user's connector data. `@ai-sdk/mcp` puts the full reply text into
- * `AI_JSONParseError` since 2.0.122.
- */
-const REPLY_QUOTING_ERROR_NAMES: readonly string[] = [
-  'AI_TypeValidationError',
-  'AI_JSONParseError',
-  'SyntaxError',
-]
 const UNREADABLE_REPLY_MESSAGE = 'The reply could not be parsed'
+/**
+ * `@ai-sdk/mcp` puts the full reply after this text when its message id is
+ * missing or belongs to no request.
+ */
+const UNMATCHED_REPLY = /^Protocol error: Received a response\b/
+const UNMATCHED_REPLY_MESSAGE = 'Unexpected reply: it answers no request'
 const AUTH_CODES: readonly string[] = [
   'CONNECTOR_REAUTH_REQUIRED',
   'CONNECTOR_CREDENTIALS_REJECTED',
@@ -70,15 +71,15 @@ interface ErrorNode {
 }
 
 function readMessage(value: unknown, record: Record<string, unknown>): string {
-  if (REPLY_QUOTING_ERROR_NAMES.includes(record.name as string)) {
+  if (PROTOCOL_ERROR_NAMES.includes(record.name as string)) {
     return UNREADABLE_REPLY_MESSAGE
   }
 
-  if (value instanceof Error) {
-    return value.message
-  }
+  const message = typeof record.message === 'string'
+    ? record.message
+    : String(value)
 
-  return typeof record.message === 'string' ? record.message : String(value)
+  return UNMATCHED_REPLY.test(message) ? UNMATCHED_REPLY_MESSAGE : message
 }
 
 function readNode(value: unknown): ErrorNode {
@@ -112,15 +113,6 @@ function collectChain(exception: unknown): ErrorNode[] {
   }
 
   return nodes
-}
-
-/**
- * Whether the error, or one of its causes, quotes a reply it could not parse.
- * Such an error must not reach a log or a response as it is.
- */
-export function quotesUnreadableReply(exception: unknown): boolean {
-  return collectChain(exception)
-    .some(node => REPLY_QUOTING_ERROR_NAMES.includes(node.name))
 }
 
 function categoryOfStringCode(
