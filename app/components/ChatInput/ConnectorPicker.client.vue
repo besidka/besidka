@@ -212,10 +212,7 @@
               >
                 <label
                   class="flex w-full items-center gap-3 rounded-box px-3 py-2 hover:bg-base-200 max-sm:min-h-11"
-                  :class="isRowDisabled(item)
-                    ? 'cursor-not-allowed opacity-60'
-                    : 'cursor-pointer'
-                  "
+                  :class="getRowClass(item)"
                 >
                   <ProfileConnectorsAvatar
                     :title="item.title"
@@ -556,6 +553,14 @@ function isRowDisabled(item: ComposerConnectorItem): boolean {
   }
 
   return props.isAtLimit || item.needsConsent === true
+}
+
+function getRowClass(item: ComposerConnectorItem): string {
+  if (!isRowDisabled(item)) {
+    return 'cursor-pointer'
+  }
+
+  return item.needsConsent ? '' : 'cursor-not-allowed opacity-60'
 }
 
 function getRowText(item: ComposerConnectorItem): string {

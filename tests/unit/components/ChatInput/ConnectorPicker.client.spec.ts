@@ -231,6 +231,8 @@ describe('ChatInput/ConnectorPicker', () => {
 
       expect(get('connector-picker-toggle-notion').hasAttribute('disabled'))
         .toBe(true)
+      expect(get('connector-picker-consent-notion').closest('label')?.className)
+        .not.toContain('opacity-60')
 
       await wrapper.setProps({ selectedIds: [item.id] })
 
