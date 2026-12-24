@@ -25,6 +25,32 @@
       "cacheWrite": 10
     }
   },
+  "claude-opus-5-6": {
+    "name": "Claude Opus 5.6",
+    "description": "Claude model for long-running agentic coding and knowledge work",
+    "releaseDate": "2026-12-21",
+    "toolCall": true,
+    "limit": {
+      "context": 1000000,
+      "output": 128000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "cost": {
+      "input": 4,
+      "output": 20,
+      "cacheRead": 0.2,
+      "cacheWrite": 5
+    }
+  },
   "claude-opus-5-5": {
     "name": "Claude Opus 5.5",
     "description": "Claude model for long-running agentic coding and knowledge work",
@@ -49,6 +75,32 @@
       "output": 20,
       "cacheRead": 0.2,
       "cacheWrite": 5
+    }
+  },
+  "claude-sonnet-5-6": {
+    "name": "Claude Sonnet 5.6",
+    "description": "Fast Claude model for well-scoped coding, agent, and enterprise workloads",
+    "releaseDate": "2026-12-21",
+    "toolCall": true,
+    "limit": {
+      "context": 1000000,
+      "output": 128000
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "cost": {
+      "input": 2,
+      "output": 10,
+      "cacheRead": 0.1,
+      "cacheWrite": 2.5
     }
   },
   "claude-sonnet-5-5": {
