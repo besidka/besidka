@@ -11,6 +11,28 @@ type SecondaryStorage = NonNullable<BetterAuthOptions['secondaryStorage']>
 const KV_MINIMUM_TTL_SECONDS = 60
 
 /**
+ * The KV key for a Better Auth key. Better Auth puts session tokens and
+ * verification identifiers into the key itself, and Workers traces record the
+ * key of every KV operation, so only the SHA-256 may stand there.
+ */
+export async function hashAuthStorageKey(
+  keyPrefix: string,
+  key: string,
+): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(key),
+  )
+
+  return `${keyPrefix}:sha256:${Buffer.from(digest).toString('base64url')}`
+}
+
+/**
+ * Keys written before BES-676 hold the plain Better Auth key. `get`,
+ * `getAndDelete` and `delete` also look there, so nobody is signed out and no
+ * emailed link breaks. Such entries expire within seven days, the session
+ * lifetime; after that the plain key can go.
+ *
  * KV has no atomic primitives, so `getAndDelete` and `increment` are
  * read-then-write approximations. Better Auth only calls `increment` for
  * `rateLimit.storage: 'secondary-storage'`, which this app does not use.
@@ -19,7 +41,11 @@ export function createAuthSecondaryStorage(
   kv: KVNamespace,
   keyPrefix: string,
 ): SecondaryStorage {
-  function storageKey(key: string): string {
+  function storageKey(key: string): Promise<string> {
+    return hashAuthStorageKey(keyPrefix, key)
+  }
+
+  function plainStorageKey(key: string): string {
     return `${keyPrefix}:${key}`
   }
 
@@ -36,7 +62,13 @@ export function createAuthSecondaryStorage(
   }
 
   async function get(key: string): Promise<string | null> {
-    return await kv.get(storageKey(key))
+    return await kv.get(await storageKey(key))
+      ?? await kv.get(plainStorageKey(key))
+  }
+
+  async function remove(key: string): Promise<void> {
+    await kv.delete(await storageKey(key))
+    await kv.delete(plainStorageKey(key))
   }
 
   async function getAndDelete(key: string): Promise<string | null> {
@@ -46,7 +78,7 @@ export function createAuthSecondaryStorage(
       return null
     }
 
-    await kv.delete(storageKey(key))
+    await remove(key)
 
     return value
   }
@@ -60,7 +92,7 @@ export function createAuthSecondaryStorage(
       : { count: 1, expiresAt: now + ttl * 1000 }
     const remainingSeconds = Math.ceil((counter.expiresAt - now) / 1000)
 
-    await kv.put(storageKey(key), JSON.stringify(counter), {
+    await kv.put(await storageKey(key), JSON.stringify(counter), {
       expirationTtl: Math.max(remainingSeconds, KV_MINIMUM_TTL_SECONDS),
     })
 
@@ -73,15 +105,13 @@ export function createAuthSecondaryStorage(
     increment,
     set: async (key, value, ttl) => {
       await kv.put(
-        storageKey(key),
+        await storageKey(key),
         value,
         ttl
           ? { expirationTtl: Math.max(ttl, KV_MINIMUM_TTL_SECONDS) }
           : undefined,
       )
     },
-    delete: async (key) => {
-      await kv.delete(storageKey(key))
-    },
+    delete: remove,
   }
 }

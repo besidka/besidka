@@ -521,10 +521,24 @@ These rules keep them out of the request logs (BES-675):
   the invalid link state when the token turns out to be used or expired.
 - **Console output.** Do not print an error object on the server: it holds the
   URL. `app/error.vue` prints it in the browser only.
+- **KV key names (BES-676).** Workers traces record the key of every KV
+  operation. Better Auth uses the session token and the verification
+  identifier as keys, and builds rate limit keys from the client IP and the
+  request path. `createAuthSecondaryStorage` and the sign-in rate limits
+  (`hashKeys`) store them under `<prefix>:sha256:<hash>` instead
+  (`hashAuthStorageKey`). To find an entry by hand, hash the key first. D1
+  spans hold the statement with `?` in place of the values.
 
-These rules cover request URLs, request headers and our own output. They do
-not cover what Nitro itself prints for an unhandled error during server
-rendering, or trace spans of storage operations.
+  Entries written before this change keep their plain key. Reads fall back to
+  it and deletes remove both, so nobody was signed out and no emailed link
+  broke. The plain key still appears in the span of such a read or delete.
+  Remove the fallback once the change has been in production for seven days
+  (the session lifetime).
+
+These rules cover request URLs, request headers, KV key names and our own
+output. They do not cover what Nitro itself prints for an unhandled error
+during server rendering, or the state of a Google or connector connection,
+which is a KV key for ten minutes, works once and only for its user.
 
 When a new route takes a credential in a parameter with another name, add the
 name to `CREDENTIAL_PARAMS`. The callback outcome is logged separately, without
