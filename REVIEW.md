@@ -52,9 +52,10 @@ check or a test already covers.
 - Use a throwaway account on the preview, or the preview test account
   (`node scripts/preview-sign-in.mjs <n>`) when the check needs its provider
   keys or plan. That account holds real data: never capture it, and run
-  `node scripts/preview-sign-in.mjs sign-out` after the check. The owner's
-  computer is needed only for iOS, real Google or connector data, and
-  production secrets.
+  `node scripts/preview-sign-in.mjs sign-out` after the check. Check
+  iOS with `node scripts/ios-check.mjs`. The owner's computer is needed only
+  for real Google or connector data and production secrets, and a real iPhone
+  only the owner has.
 
 ## Merging
 
