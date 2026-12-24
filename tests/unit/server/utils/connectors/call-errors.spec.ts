@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MCPClientError, UnauthorizedError } from '@ai-sdk/mcp'
+import { JSONParseError } from 'ai'
 import { createError } from 'evlog'
 import {
   classifyConnectorCallError,
@@ -151,6 +152,58 @@ describe('redactLoggedMessage addresses', () => {
       ['refresh-token-0000', 'client-secret-1111'],
     )).toBe('bad [redacted] or [redacted]')
   })
+})
+
+describe('an error that quotes the reply', () => {
+  const reply = '{"text":"PRIVATE mail: the unauthorized timeout'
+
+  const parseError = new JSONParseError({
+    text: reply,
+    cause: new SyntaxError('Unterminated string in JSON at position 47'),
+  })
+
+  it('never puts the reply into the message', () => {
+    expect(parseError.message).toContain('PRIVATE')
+    expect(classifyConnectorCallError(parseError)).toEqual({
+      category: 'protocol',
+      httpStatus: null,
+      errorName: 'AI_JSONParseError',
+      code: null,
+      message: 'The reply could not be parsed',
+    })
+  })
+
+  it('is not sorted by the words of the reply behind a wrapper', () => {
+    const detail = classifyConnectorCallError(new MCPClientError({
+      message: 'Failed to process server response',
+      cause: parseError,
+    }))
+
+    expect(detail.category).toBe('protocol')
+    expect(detail.message).toBe('Failed to process server response')
+  })
+
+  it.each(['SyntaxError', 'AI_TypeValidationError', 'ZodError'])(
+    'hides the snippet that %s quotes',
+    (name) => {
+      const exception = Object.assign(new Error(`Unexpected ${reply}`), { name })
+
+      expect(classifyConnectorCallError(exception).message)
+        .toBe('The reply could not be parsed')
+    },
+  )
+
+  it.each(['for an unknown message ID', 'without a message ID'])(
+    'hides a reply %s',
+    (reason) => {
+      const detail = classifyConnectorCallError(new MCPClientError({
+        message: `Protocol error: Received a response ${reason}: ${reply}`,
+      }))
+
+      expect(detail.category).toBe('protocol')
+      expect(detail.message).toBe('Unexpected reply: it answers no request')
+    },
+  )
 })
 
 describe('collectUrlRedactions', () => {
