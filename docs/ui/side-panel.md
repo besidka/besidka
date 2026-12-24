@@ -171,6 +171,10 @@ every animation frame for the 300ms width transition, so the reader's line
 stays put. With reduced motion, and during a drag, it restores once on the
 next frame.
 
+The hold runs only when the inset changes. On page load without a docked panel
+nothing reflows, and a hold there would pull the page back when the reader
+scrolls or presses Back in the first moments.
+
 ### Collapsing for the message context menu
 
 The message context menu is a focus mode: everything but the message is

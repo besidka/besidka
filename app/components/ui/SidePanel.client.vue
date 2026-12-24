@@ -423,8 +423,16 @@ function setRootInset(value: number) {
   )
 }
 
-watch(dockedInset, (inset) => {
+watch(dockedInset, (inset, previousInset = 0) => {
   releaseScrollHold()
+
+  // The first run is on page load, usually with no panel. A hold there would
+  // fight any scroll of the first moments, such as Back right after a reload.
+  if (inset === previousInset) {
+    setRootInset(inset)
+
+    return
+  }
 
   const anchor = captureScrollAnchor()
 

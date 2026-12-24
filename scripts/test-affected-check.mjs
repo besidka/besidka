@@ -6130,6 +6130,14 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/e2e/settings/theme.spec.ts'],
     },
     {
+      pattern:
+        /^(patches\/vue-router@.+\.patch|app\/router\.options\.ts|app\/composables\/hash-anchor-scroll\.ts)$/,
+      tests: [
+        'tests/e2e/navigation/scroll-restoration.spec.ts',
+        'tests/e2e/attribution/utm-signup.spec.ts',
+      ],
+    },
+    {
       pattern: /^tests\/e2e\/(auth\.setup|helpers\/[^/]+)\.ts$/,
       tests: () => listE2ESpecFiles(),
     },
