@@ -488,6 +488,8 @@ const { rememberChatGoogleData } = useChatGoogleData()
 
 rememberChatGoogleData(chat.value.slug, chat.value.holdsGoogleData)
 
+useOpenChatModel(chat.value.slug, chat.value.messages)
+
 const projectId = shallowRef<string | null>(chat.value.projectId ?? null)
 
 const artifactChatId = computed<string>(() => {

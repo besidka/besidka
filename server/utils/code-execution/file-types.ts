@@ -120,6 +120,19 @@ export function getFileExtension(fileName: string): string {
   return dotIndex > 0 ? fileName.slice(dotIndex + 1).toLowerCase() : ''
 }
 
+export function getAllowedFileExtensions(): string[] {
+  return [...new Set(Object.values(ALLOWED_TYPES).map((type) => {
+    return type.extension
+  }))]
+}
+
+/** The extension of an allowed media type, or an empty string. */
+export function getFileTypeExtension(mediaType: string): string {
+  return Object.values(ALLOWED_TYPES).find((type) => {
+    return type.mediaType === mediaType
+  })?.extension ?? ''
+}
+
 /**
  * Accepts a container output file only when its extension is on the allowlist
  * and its leading bytes match that type. SVG, HTML, GIF (no AI marking

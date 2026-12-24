@@ -2205,10 +2205,12 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/spaced-keyed-queue.spec.ts',
     'tests/unit/composables/composer-besidka-tools.spec.ts',
     'tests/unit/components/ChatInput/ConnectorPicker.client.spec.ts',
+    'tests/unit/components/ChatInput/ConnectorPickerGoogleNotice.spec.ts',
     'tests/unit/components/ChatInput/ConnectorPickerGoogleRow.spec.ts',
     'tests/unit/components/ChatInput/ToolsMenu/Content.spec.ts',
     'tests/unit/components/ChatInput.spec.ts',
     ...SPACER_SUITES,
+    'tests/unit/components/Profile/Keys/ProviderKeyCard.spec.ts',
   ]
 
   const connectorRuntimeTests = [
@@ -3095,6 +3097,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/code-execution/container-files.spec.ts',
     'tests/unit/utils/code-execution/document-validation.spec.ts',
     'tests/unit/utils/code-execution/file-types.spec.ts',
+    'tests/unit/utils/code-execution/inline-files.spec.ts',
     'tests/unit/utils/code-execution/input-files.spec.ts',
     'tests/unit/utils/code-execution/message-parts.spec.ts',
     'tests/unit/utils/code-execution/persist-container-files.spec.ts',
@@ -3190,6 +3193,7 @@ export function getAffectedTests(changedFiles) {
   const externalSearchTests = [
     'tests/unit/utils/search/brave.spec.ts',
     'tests/unit/utils/search/exa.spec.ts',
+    'tests/unit/server/utils/search/result-title.spec.ts',
     'tests/unit/utils/exa-search-level.spec.ts',
     'tests/unit/utils/search/freshness.spec.ts',
     'tests/unit/utils/search/search-budget.spec.ts',
@@ -3245,6 +3249,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/finalize.spec.ts',
     'tests/unit/utils/research/sweep.spec.ts',
     'tests/unit/utils/research/start.spec.ts',
+    'tests/unit/utils/research/clarify.spec.ts',
     'tests/unit/components/Chat/DeepResearchClarify.spec.ts',
     'tests/unit/components/Chat/DeepResearchMeta.spec.ts',
     'tests/unit/components/Chat/DeepResearchPending.spec.ts',
@@ -3647,6 +3652,24 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/utils/chat-error-action.spec.ts',
         'tests/unit/components/Chat/ErrorCard.spec.ts',
+      ],
+    },
+    {
+      pattern:
+        /^app\/(composables\/(open-chat-model|model)|utils\/(last-reply-model|replacement-model)|pages\/chats\/\[slug\])\.(ts|vue)$/,
+      tests: [
+        'tests/unit/composables/open-chat-model.spec.ts',
+        'tests/unit/utils/last-reply-model.spec.ts',
+        'tests/unit/composables/model.spec.ts',
+        'tests/e2e/chat/models-picker.spec.ts',
+      ],
+    },
+    {
+      pattern: /^app\/utils\/retirement-notice\.ts$/,
+      tests: [
+        'tests/unit/components/ChatInput/ModelsTrigger/ModelDetail.spec.ts',
+        'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
+        'tests/unit/components/Settings/VoiceInput.spec.ts',
       ],
     },
     {
@@ -4440,7 +4463,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/utils\/search\/(brave|exa|freshness|iso-date|search-budget|search-error|types\.d)\.ts|shared\/utils\/exa-search-level\.ts|server\/utils\/ai\/external-search-cost\.ts)$/,
+        /^(server\/utils\/search\/(brave|exa|freshness|iso-date|result-title|search-budget|search-error|types\.d)\.ts|shared\/utils\/exa-search-level\.ts|server\/utils\/ai\/external-search-cost\.ts)$/,
       tests: [
         ...externalSearchTests,
         'tests/unit/utils/ai/tool-loop.spec.ts',
@@ -5039,7 +5062,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(google-tools-availability|google-tools-withheld|google-drive-tools)\.ts|server\/utils\/google\/(chat-tools-route|route|tool-client)\.ts|server\/api\/v1\/chats\/\[slug\]\/(google-tools\/.*|index\.post)\.ts|server\/utils\/besidka-tools\/chat-settings\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools|grants)\.ts|server\/db\/schemas\/tool-approvals\.ts|\.drizzle\/migrations\/[^/]+_hesitant_inhumans\/.*|app\/composables\/(composer-google-tools|chat)\.ts|app\/utils\/spaced-keyed-queue\.ts|app\/components\/ChatInput\/ConnectorPicker(GoogleRow)?(\.client)?\.vue|app\/components\/ChatInput\.client\.vue|app\/pages\/chats\/new\.vue)$/,
+        /^(shared\/utils\/(google-tools-availability|google-tools-withheld|google-drive-tools)\.ts|server\/utils\/google\/(chat-tools-route|route|tool-client)\.ts|server\/api\/v1\/chats\/\[slug\]\/(google-tools\/.*|index\.post)\.ts|server\/utils\/besidka-tools\/chat-settings\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools|grants)\.ts|server\/db\/schemas\/tool-approvals\.ts|\.drizzle\/migrations\/[^/]+_hesitant_inhumans\/.*|app\/composables\/(composer-google-tools|chat)\.ts|app\/utils\/spaced-keyed-queue\.ts|app\/components\/ChatInput\/ConnectorPicker(GoogleRow|GoogleNotice)?(\.client)?\.vue|app\/components\/ChatInput\.client\.vue|app\/pages\/chats\/new\.vue)$/,
       tests: googleChatSwitchesTests,
     },
     {
