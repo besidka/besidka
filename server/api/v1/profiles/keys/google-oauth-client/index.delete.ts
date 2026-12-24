@@ -8,15 +8,15 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
  * Deletes the stored own Google OAuth client. Removal only, so it needs the
  * session and the same-origin guard but not
  * `google.byo`, like Disconnect: a user who lost the flag can always remove
- * the secret they left behind. The client goes first and then the connection
- * made with it ends, exactly like Disconnect: the grant is revoked at Google
- * (best effort; revoking needs no client secret), the tokens are cleared,
- * Always allow grants go back to Needs approval and the access-ended cleanup
+ * the secret they left behind. A connection made with the client ends first,
+ * exactly like Disconnect: the grant is revoked at Google (best effort;
+ * revoking needs no client secret), the tokens are cleared, Always
+ * allow grants go back to Needs approval and the access-ended cleanup
  * runs, even when no connection row exists. If the connection cannot
- * even be read, the request fails and nothing is deleted. If ending the
- * connection or the last Always allow clear fails, the request fails too,
- * after the client is already deleted; a retry finishes the rest and answers
- * 404 when only the clear was left.
+ * even be read, the request fails and nothing is deleted, so no live
+ * token is ever left without its client. If the last Always allow clear
+ * fails, the request fails too, after the client is already deleted; a
+ * retry clears again and answers 404.
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireGoogleAccess(event, {

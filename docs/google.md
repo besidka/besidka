@@ -580,7 +580,7 @@ Assistant text that summarizes a Google result is not redacted either.
 | KV key | Holds | TTL | Deleted by |
 |---|---|---|---|
 | `google-drive-create:<digest>`, `<digest>` = base64url SHA-256 of `drive-create`, the user id and the approval id (or the execution id of an Always allow run) | The Drive file id that `files.generateIds` returned for one approved create of a folder or a plain text file (sections 19.4 and 19.12; a Doc or a Sheet takes no id and writes no such key), so a second run of the same approval sends the same id | 24 hours | Expiry only |
-| `tool-approval:result:<id>`, `<id>` = base64url SHA-256 of message public id and tool call id | One Google result body or error text of a paused turn, with user, chat and message ids checked on read | 24 hours | A finished continuation (`deleteResumedTurn`), a new user message, chat deletion and account purge, through the `resultIds` list of the per-chat index `tool-approval:chat:<chatPublicId>` |
+| `tool-approval:result:<id>`, `<id>` = base64url SHA-256 of message public id and tool call id | One Google result body or error text of a paused turn (also one Brave or Exa output of a paused or multi-round reply, `transient-results.ts`), with user, chat and message ids checked on read | 24 hours | A finished continuation (`deleteResumedTurn`), a new user message, chat deletion and account purge, through the `resultIds` list of the per-chat index `tool-approval:chat:<chatPublicId>` |
 
 The stash is written by `recordToolApprovalPause` with the pause records,
 and every id of one pause (pending, turn and result ids) goes into the
@@ -1295,8 +1295,8 @@ summary route (`GET /api/v1/profiles/keys`) leaves it out.
   the token, not the client secret).
 - Deleted when the user turns off Your own Google client (`google.byo`) or
   Google Drive (`google.drive`) in Labs (BES-486): the opt-out route first
-  removes the stored client server-side (`removeGoogleByoClient`: delete the
-  row, revoke at Google, clear every Google Always allow, then a fail-closed
+  removes the stored client server-side (`removeGoogleByoClient`: revoke at
+  Google, clear every Google Always allow, delete the row, then a fail-closed
   clear of the Always allow again), idempotent, and only when that finished
   stores the opt-out. When the cleanup fails it answers 503 asking to turn
   it off again and stores nothing, so the Labs switch stays on and the next
@@ -1321,7 +1321,7 @@ summary route (`GET /api/v1/profiles/keys`) leaves it out.
 | Method and path | What it does | Gate |
 |---|---|---|
 | `POST /api/v1/profiles/keys/google-oauth-client` | Body `{ clientId, clientSecret, acknowledged }`; `acknowledged` must be `true` (400 "Confirm that the Google Cloud project is yours" otherwise); saves or replaces the client and stores `acknowledgedAt` inside the encrypted value; `{ saved, connectionEnded }` | Same-origin write guard, session, `google.byo` and a verified email, 10 writes per minute |
-| `DELETE /api/v1/profiles/keys/google-oauth-client` | Removal only: deletes the client, then ends the bring-your-own connection (as Disconnect); `{ deleted, connectionEnded, revoked }`, 404 when there was neither; every Google Always allow is cleared even when there was no connection (BES-486); a failure to read the connection fails the request and deletes nothing | Same-origin write guard, session, 10 writes per minute; no flag and no gate, so a user who lost the flag can remove the secret |
+| `DELETE /api/v1/profiles/keys/google-oauth-client` | Removal only: ends the bring-your-own connection (as Disconnect), then deletes the client; `{ deleted, connectionEnded, revoked }`, 404 when there was neither; every Google Always allow is cleared even when there was no connection (BES-486); a failure to read the connection fails the request and deletes nothing | Same-origin write guard, session, 10 writes per minute; no flag and no gate, so a user who lost the flag can remove the secret |
 | `POST /api/v1/google/byo/start` | Body `{ capabilities, returnTo? }` with capability names only (`drive-read`, `gmail-read`, `gmail-compose`, `calendar`, at least one); answers `{ authorizationUrl }`; 409 when no client is saved | Same as the save route |
 | `GET /api/v1/google/byo/callback` | Google's redirect target for the owner's client; redirects with `?google-byo=<result>`; a refused gate (signed out, unverified email, flag off or killed) redirects to the Google tab with `?google-byo=error` instead of an error page | Session, a per-user counter (20 callbacks in 10 minutes, KV prefix `google-callback-rate-limit`) that runs before the gate so the gate's D1 reads cannot be driven without bound (a caller over it is redirected with the same `?google-byo=error`, logged as `reason: 'rate-limited'`), then `google.byo` and a verified email, the callback failure budget; no `Sec-Fetch-Site` check |
 | `GET /api/v1/google/connections` | Adds `byo`: `null` for a user with nothing; `{ canManage: true, redirectUri, hasClient, connection }` for a user who passes the gate; `{ canManage: false, redirectUri: null, hasClient, connection }` for a user who no longer passes it but still holds a client or a connection | Section 9.1 |
@@ -1607,13 +1607,17 @@ bring-your-own one.
   Cloudflare Previews crons do not run, so there only the next use of the
   token refuses it.
 - Closed (BES-494): a bring-your-own connect that finishes at the same moment
-  as the removal of the client no longer leaves an active connection without a
-  client. `removeGoogleByoClient` deletes the client before it ends the
-  connection, and the callback checks the client again after its save. So a
-  connection saved before the removal ends it is ended there, and one saved
-  after it ends itself. Revoking at Google needs the token only. When the
-  disconnect fails after the delete, the retry of the removal ends the
-  connection, and so does the next save of a client.
+  as the removal or the replacement of the client no longer leaves a live grant
+  behind. `changeGoogleByoClient` ends the connection, changes the client, and
+  looks for a connection once more: one that was saved in between is ended too.
+  The callback checks the client again after its save, so a connection saved
+  after that look ends itself. The connection ends before the client changes, so
+  a request that is cut while Google answers the revoke leaves the client in
+  place and the user can try again. Every disconnect clears the tokens only
+  while the row still holds the ones it read (`endStoredGoogleConnection`); when
+  a connect or a refresh saved others, it revokes those as well, so no token is
+  wiped before it was revoked. After three changes in a row it stops with a 409
+  and changes nothing more.
 - The breach runbook now has the Google lines (`docs/legal/breach-runbook.md`,
   section 2.8, BES-513, 2026-11-30): revoke every grant, clear the tokens,
   delete the stored own clients and tell their users to rotate the secret, the

@@ -1229,8 +1229,8 @@ describe('Google bring-your-own client routes', () => {
         expect(await permissionRows()).toEqual(WITHOUT_OWN_CLIENT_ALLOW)
       })
 
-      it('ends the connection on the next try when the disconnect failed '
-        + 'after the client was deleted', async () => {
+      it('keeps the client when the connection cannot be cleared, and '
+        + 'finishes on the next try', async () => {
         await saveClient()
         await connectByo()
 
@@ -1243,14 +1243,48 @@ describe('Google bring-your-own client routes', () => {
         await expect(removeClient()).rejects.toThrow('D1 unavailable')
         update.mockRestore()
 
-        expect(await storedClientRows()).toEqual([])
+        expect(await storedClientRows()).toHaveLength(1)
         expect(await connectionRow('byo')).not.toBeNull()
 
         expect(await removeClient()).toMatchObject({
-          deleted: false,
+          deleted: true,
           connectionEnded: true,
         })
         expect(await connectionRow('byo')).toBeNull()
+        expect(await storedClientRows()).toEqual([])
+      })
+
+      it('keeps the client while Google has not answered the revoke', async () => {
+        await saveClient()
+        await connectByo()
+
+        const revokeStarted = Promise.withResolvers<void>()
+        const googleFetch = google.fetch
+
+        vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+          if (!String(url).includes('/revoke')) {
+            return await googleFetch(url, init)
+          }
+
+          revokeStarted.resolve()
+
+          return await new Promise<Response>(() => {})
+        })
+
+        removeClient().catch(() => {})
+        await revokeStarted.promise
+
+        expect(await storedClientRows()).toHaveLength(1)
+        expect((await connectionRow('byo'))!.status).toBe('active')
+      })
+
+      it('leaves nothing after two removals at once', async () => {
+        await saveClient()
+        await connectByo()
+        await Promise.allSettled([removeClient(), removeClient()])
+
+        expect(await connectionRow('byo')).toBeNull()
+        expect(await storedClientRows()).toEqual([])
       })
 
       it('keeps the client when the connection cannot be read', async () => {
@@ -1540,6 +1574,151 @@ describe('Google bring-your-own client routes', () => {
       expect((await loadGoogleToolPermissionModes(userId, testDb.db)).size)
         .toBe(0)
       expect(JSON.stringify(mocks.logged)).toContain('changed-after-save')
+    })
+
+    /**
+     * Holds the next clear of a connection row until `hold` is done, so a
+     * test can save a connection between the read and the clear.
+     */
+    function holdNextClear(hold: () => Promise<unknown>) {
+      const original = testDb.db.update.bind(testDb.db)
+      const update = vi.spyOn(testDb.db, 'update')
+
+      update.mockImplementation(((table: typeof schema.googleConnections) => {
+        const builder = original(table)
+        const set = builder.set.bind(builder)
+
+        builder.set = ((values: { status?: string }) => {
+          const query = set(values)
+
+          if (values.status !== 'revoked') {
+            return query
+          }
+
+          const where = query.where.bind(query)
+
+          update.mockRestore()
+          query.where = ((condition: Parameters<typeof where>[0]) => {
+            return {
+              returning: async (columns: { id: typeof table.id }) => {
+                await hold()
+
+                return await where(condition).returning(columns)
+              },
+            }
+          }) as unknown as typeof query.where
+
+          return query
+        }) as typeof builder.set
+
+        return builder
+      }) as unknown as typeof testDb.db.update)
+    }
+
+    it.each([
+      ['needs_reauth', false],
+      ['revoked', false],
+      ['active', false],
+      ['active', true],
+    ] as const)('revokes the new grant of a reconnect that lands inside the '
+      + 'removal (row %s, first revoke fails: %s)', async (
+      status,
+      isFirstRevokeFailing,
+    ) => {
+      await saveClient()
+      await connectByo()
+      await testDb.db.update(schema.googleConnections).set(
+        status === 'active'
+          ? { refreshToken: fakeEncrypt('old-refresh') }
+          : { status, accessToken: null, refreshToken: null },
+      )
+
+      const url = await startByo(['drive-read'])
+      const revokedBefore = revokedTokens().length
+      const clearReached = Promise.withResolvers<void>()
+      const saved = Promise.withResolvers<void>()
+      const googleFetch = google.fetch
+      let isRevokeFailing = isFirstRevokeFailing
+      let removal: Promise<unknown> = Promise.resolve()
+
+      vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
+        if (isRevokeFailing && String(address).includes('/revoke')) {
+          isRevokeFailing = false
+
+          throw new Error('timeout')
+        }
+
+        return await googleFetch(address, init)
+      })
+      mocks.beforeConnectionSave = async () => {
+        mocks.beforeConnectionSave = null
+        holdNextClear(async () => {
+          clearReached.resolve()
+          await saved.promise
+        })
+        removal = call('remove')
+        await clearReached.promise
+      }
+      mocks.afterConnectionSave = async () => {
+        mocks.afterConnectionSave = null
+        saved.resolve()
+        await removal
+      }
+
+      expect(await finish('callback', url))
+        .toBe('/chats/connectors?google-byo=error')
+      expect(await connectionRow('byo')).toBeNull()
+      expect(await storedClientRows()).toEqual([])
+      expect(revokedTokens().slice(revokedBefore))
+        .toContain(`refresh-${BYO_CLIENT_ID}`)
+    })
+
+    it('ends a connection of the old client that is saved while the client '
+      + 'is replaced', async () => {
+      await saveClient()
+      await connectByo()
+
+      const url = await startByo(['drive-read'])
+      const saveReached = Promise.withResolvers<void>()
+      const connected = Promise.withResolvers<void>()
+      const byoClient = await import('~~/server/utils/google/byo-client')
+      const { changeGoogleByoClient } = await import(
+        '~~/server/utils/google/connection'
+      )
+      const otherClient = {
+        clientId: 'other-test-client-wxyz.apps.googleusercontent.com',
+        clientSecret: 'GOCSPX-other-test-secret-value',
+      }
+      let replacement: Promise<unknown> = Promise.resolve()
+
+      mocks.beforeConnectionSave = async () => {
+        mocks.beforeConnectionSave = null
+        replacement = changeGoogleByoClient({
+          db: testDb.db,
+          userId,
+          logger: { set: () => {} },
+        }, async () => {
+          saveReached.resolve()
+          await connected.promise
+          await byoClient.saveGoogleByoClient(
+            testDb.db,
+            userId,
+            otherClient,
+            '2026-12-24T00:00:00.000Z',
+          )
+        })
+        await saveReached.promise
+      }
+
+      await finish('callback', url)
+      connected.resolve()
+
+      expect(await replacement).toMatchObject({
+        connectionEnded: true,
+        revoked: true,
+      })
+      expect(await connectionRow('byo')).toBeNull()
+      expect(await storedClientRows()).toHaveLength(1)
     })
 
     it('records a partial grant as partial, with only what was granted',
