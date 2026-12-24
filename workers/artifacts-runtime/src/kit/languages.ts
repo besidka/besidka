@@ -34,8 +34,17 @@ export const LANGUAGE_LOADERS: Record<string, LanguageLoader> = {
   'csv': () => {
     return import('shiki/langs/csv.mjs')
   },
+  'elixir': () => {
+    return import('shiki/langs/elixir.mjs')
+  },
+  'erb': () => {
+    return import('shiki/langs/erb.mjs')
+  },
   'glsl': () => {
     return import('shiki/langs/glsl.mjs')
+  },
+  'go-template': () => {
+    return import('shiki/langs/go-template.mjs')
   },
   'graphql': () => {
     return import('shiki/langs/graphql.mjs')
@@ -45,6 +54,9 @@ export const LANGUAGE_LOADERS: Record<string, LanguageLoader> = {
   },
   'handlebars': () => {
     return import('shiki/langs/handlebars.mjs')
+  },
+  'heex': () => {
+    return import('shiki/langs/heex.mjs')
   },
   'html': () => {
     return import('shiki/langs/html.mjs')
@@ -94,6 +106,9 @@ export const LANGUAGE_LOADERS: Record<string, LanguageLoader> = {
   'less': () => {
     return import('shiki/langs/less.mjs')
   },
+  'lua': () => {
+    return import('shiki/langs/lua.mjs')
+  },
   'markdown': () => {
     return import('shiki/langs/markdown.mjs')
   },
@@ -124,6 +139,12 @@ export const LANGUAGE_LOADERS: Record<string, LanguageLoader> = {
   'regexp': () => {
     return import('shiki/langs/regexp.mjs')
   },
+  'rescript': () => {
+    return import('shiki/langs/rescript.mjs')
+  },
+  'ruby': () => {
+    return import('shiki/langs/ruby.mjs')
+  },
   'sass': () => {
     return import('shiki/langs/sass.mjs')
   },
@@ -132,6 +153,9 @@ export const LANGUAGE_LOADERS: Record<string, LanguageLoader> = {
   },
   'shellscript': () => {
     return import('shiki/langs/shellscript.mjs')
+  },
+  'slim': () => {
+    return import('shiki/langs/slim.mjs')
   },
   'smithy': () => {
     return import('shiki/langs/smithy.mjs')
@@ -148,8 +172,14 @@ export const LANGUAGE_LOADERS: Record<string, LanguageLoader> = {
   'ts-tags': () => {
     return import('shiki/langs/ts-tags.mjs')
   },
+  'tsrx': () => {
+    return import('shiki/langs/tsrx.mjs')
+  },
   'tsx': () => {
     return import('shiki/langs/tsx.mjs')
+  },
+  'tsx-tags': () => {
+    return import('shiki/langs/tsx-tags.mjs')
   },
   'typescript': () => {
     return import('shiki/langs/typescript.mjs')
@@ -183,6 +213,8 @@ export const LANGUAGE_LOADERS: Record<string, LanguageLoader> = {
 export const LANGUAGE_ALIASES: Record<string, string> = {
   'coffeescript': 'coffee',
   'c++': 'cpp',
+  'gotmpl': 'go-template',
+  'gotemplate': 'go-template',
   'gql': 'graphql',
   'hbs': 'handlebars',
   'js': 'javascript',
@@ -193,6 +225,8 @@ export const LANGUAGE_ALIASES: Record<string, string> = {
   'jade': 'pug',
   'py': 'python',
   'regex': 'regexp',
+  'res': 'rescript',
+  'rb': 'ruby',
   'bash': 'shellscript',
   'sh': 'shellscript',
   'shell': 'shellscript',

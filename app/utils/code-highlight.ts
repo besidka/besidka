@@ -29,16 +29,20 @@ export const CODE_LANGUAGE_INJECTORS: Readonly<
   'jsx': ['ts-tags'],
   'markdown': ['vue'],
   'pug': ['vue'],
+  'tsx': ['ts-tags'],
+  'tsx-tags': ['ts-tags'],
   'typescript': ['ts-tags'],
 }
 
 /**
- * Lazily embedded languages a root uses without naming them: inline HTML in
- * Markdown, ESM and JSX in MDX. The eager bundle always had them loaded.
+ * Lazily embedded languages a root uses without naming them: Ruby in Haml,
+ * inline HTML in Markdown, ESM and JSX in MDX. The eager bundle always had
+ * them loaded.
  */
 export const CODE_LANGUAGE_IMPLICIT_EMBEDS: Readonly<
   Record<string, readonly string[]>
 > = {
+  haml: ['ruby'],
   markdown: ['html-derivative'],
   mdc: ['html-derivative'],
   mdx: ['tsx'],
