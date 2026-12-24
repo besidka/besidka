@@ -75,4 +75,42 @@ describe('HistoryChatSections', () => {
       'Try different words — titles and message text are both searched.',
     )
   })
+
+  it('asks for the pin state of the pressed row when a chat is listed twice',
+    async () => {
+      const wrapper = await mountSuspended(HistoryChatSections, {
+        props: {
+          pinned: [
+            createHistoryChat({
+              id: 'chat-1',
+              pinnedAt: '2026-03-11T08:00:00.000Z',
+            }),
+          ],
+          chats: [createHistoryChat({ id: 'chat-1', pinnedAt: null })],
+          isLoadingInitial: false,
+          isSelectionMode: false,
+          emptyStateMode: 'history',
+        },
+        global: {
+          stubs: {
+            HistoryChatRow: {
+              emits: ['pin'],
+              template: '<li data-testid="row" @click="$emit(\'pin\')" />',
+            },
+            Icon: true,
+          },
+        },
+      })
+      const rows = wrapper.findAll('[data-testid="row"]')
+
+      expect(rows).toHaveLength(2)
+
+      await rows[0]!.trigger('click')
+      await rows[1]!.trigger('click')
+
+      expect(wrapper.emitted('pin')).toEqual([
+        ['chat-1', false],
+        ['chat-1', true],
+      ])
+    })
 })

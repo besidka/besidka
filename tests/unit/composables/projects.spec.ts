@@ -128,10 +128,10 @@ describe('useProjects', () => {
     expect(projects.projects.value.find(project => project.id === 'project-1'))
       .toMatchObject({ name: 'Inbox renamed' })
 
-    await projects.togglePin('project-1')
+    await projects.togglePin('project-1', true)
     expect(projects.pinned.value[0]?.id).toBe('project-1')
 
-    await projects.toggleArchive('project-1')
+    await projects.toggleArchive('project-1', true)
     expect(projects.pinned.value).toHaveLength(0)
 
     await projects.deleteProject('project-2')
@@ -152,7 +152,7 @@ describe('useProjects', () => {
       ],
     }))
 
-    await projects.togglePin(id)
+    await projects.togglePin(id, pinned)
 
     expect(fetchMock).toHaveBeenCalledWith(`/api/v1/projects/${id}/pin`, {
       method: 'POST',
@@ -175,7 +175,7 @@ describe('useProjects', () => {
       projects: [createProject({ id: 'project-1', archivedAt })],
     }))
 
-    await projects.toggleArchive('project-1')
+    await projects.toggleArchive('project-1', archived)
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/projects/project-1/archive',
@@ -208,7 +208,7 @@ describe('useProjects', () => {
     await flushPromises()
     await flushPromises()
 
-    await projects.togglePin('project-1')
+    await projects.togglePin('project-1', true)
 
     expect(projects.projects.value).toEqual([])
     expect(projects.pinned.value.map(project => project.name)).toEqual([
@@ -252,7 +252,7 @@ describe('useProjects', () => {
     await flushPromises()
     await flushPromises()
 
-    await projects.togglePin('project-3')
+    await projects.togglePin('project-3', false)
 
     expect(projects.pinned.value).toEqual([])
     expect(projects.projects.value.map(project => project.id)).toEqual([

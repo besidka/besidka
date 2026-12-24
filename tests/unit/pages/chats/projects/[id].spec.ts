@@ -435,7 +435,7 @@ describe('chats/projects/[id] page pin', () => {
 
     wrapper
       .findComponent({ name: 'HistoryChatSections' })
-      .vm.$emit('pin', id)
+      .vm.$emit('pin', id, pinned)
     await flushPromises()
 
     expect(mocks.fetch).toHaveBeenCalledWith('/api/v1/chats/history/pin', {
