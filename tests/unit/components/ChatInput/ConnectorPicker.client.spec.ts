@@ -210,6 +210,34 @@ describe('ChatInput/ConnectorPicker', () => {
       expect(find('connector-picker-consent-sentry')).toBeNull()
     })
 
+  it('leaves room for the name when a drifted connector needs a consent',
+    async () => {
+      await mountPicker({
+        items: [{ ...items[0]!, status: 'drifted', needsConsent: true }],
+      })
+
+      expect(find('connector-picker-drifted-notion')).toBeNull()
+      expect(find('connector-picker-consent-notion')).not.toBeNull()
+    })
+
+  it('lets a manual connector without a consent be switched off, not on',
+    async () => {
+      const item = {
+        ...items[0]!,
+        toolMode: 'manual' as const,
+        needsConsent: true,
+      }
+      const wrapper = await mountPicker({ items: [item] })
+
+      expect(get('connector-picker-toggle-notion').hasAttribute('disabled'))
+        .toBe(true)
+
+      await wrapper.setProps({ selectedIds: [item.id] })
+
+      expect(get('connector-picker-toggle-notion').hasAttribute('disabled'))
+        .toBe(false)
+    })
+
   it('marks a drifted connector with a soft badge only', async () => {
     await mountPicker()
 

@@ -235,7 +235,7 @@
                     </span>
                   </span>
                   <span
-                    v-if="item.status === 'drifted'"
+                    v-if="item.status === 'drifted' && !item.needsConsent"
                     class="badge badge-soft badge-warning badge-sm shrink-0"
                     :data-testid="`connector-picker-drifted-${item.slug}`"
                   >
@@ -551,7 +551,11 @@ function isRowDisabled(item: ComposerConnectorItem): boolean {
     return true
   }
 
-  return item.toolMode === 'manual' && props.isAtLimit && !isSelected(item)
+  if (item.toolMode !== 'manual' || isSelected(item)) {
+    return false
+  }
+
+  return props.isAtLimit || item.needsConsent === true
 }
 
 function getRowText(item: ComposerConnectorItem): string {

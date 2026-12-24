@@ -3749,7 +3749,8 @@ Choices that differ from or add to sections 5.2, 6.1, 7.3 and 10:
   signed in at the same issuer (or holds a key), the dialog ends after the
   consent. Until then nothing is sent to the server. The connector page shows
   "Needs consent" and "Review consent", the chat picker links there from the
-  row, and an Auto connector is left out of a message without an error. The
+  row, a Manual connector cannot be switched on before the consent, and an
+  Auto connector is left out of a message without an error. The
   dialog skips the
   consent when it is current for the same origin and issuer host, sends the
   issuer host discovery returned, and announces each step in an `aria-live`
