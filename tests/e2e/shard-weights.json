@@ -59,6 +59,7 @@
     "shared/artifact-share.spec.ts": 13,
     "shared/context-menu-clipping.spec.ts": 8,
     "shared/context-menu-image-hover.spec.ts": 4,
+    "shared/not-found-visible-text.spec.ts": 3,
     "shared/shared-exit-link.spec.ts": 22,
     "side-panel.spec.ts": 14
   }
