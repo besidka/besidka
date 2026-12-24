@@ -75,6 +75,7 @@ export function readProviderReason(exception: unknown): string | null {
   const data = exception.data as {
     error?: { code?: unknown, type?: unknown, status?: unknown }
     errors?: { code?: unknown }[]
+    code?: unknown
   } | undefined
   const cloudflareCode = Array.isArray(data?.errors)
     ? data.errors[0]?.code
@@ -84,7 +85,12 @@ export function readProviderReason(exception: unknown): string | null {
     return `cloudflare-${cloudflareCode}`
   }
 
-  const candidates = [data?.error?.code, data?.error?.type, data?.error?.status]
+  const candidates = [
+    data?.error?.code,
+    data?.error?.type,
+    data?.error?.status,
+    data?.code,
+  ]
 
   for (const candidate of candidates) {
     if (typeof candidate === 'number' && Number.isInteger(candidate)) {

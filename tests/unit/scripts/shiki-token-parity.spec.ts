@@ -24,7 +24,7 @@ describe('shiki token parity with the eager web bundle', () => {
     + 'themes', async () => {
     const { comparisons, mismatches } = await compareTokenParity()
 
-    expect(WEB_LANGUAGE_IDS).toHaveLength(57)
+    expect(WEB_LANGUAGE_IDS).toHaveLength(67)
     expect(comparisons).toBeGreaterThan(4000)
     expect(mismatches).toEqual([])
   }, PARITY_TIMEOUT_MS)

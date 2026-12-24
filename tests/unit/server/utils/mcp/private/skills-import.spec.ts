@@ -232,6 +232,20 @@ describe('MCP skill import and commands', () => {
         expect(row.currentVersion).toBe(1)
         expect(row.enabled).toBe(true)
         expect(row.status).toBe('ready')
+        expect(result).toMatchObject({ replacedPendingVersion: null })
+
+        const again = await importMcpSkill(context(), {
+          archiveBase64: toBase64(validSkillArchive({
+            'extra.md': 'Another file\n',
+          })),
+          asUpdateOf: skillId,
+        })
+
+        expect(again).toMatchObject({
+          pendingVersion: 3,
+          replacedPendingVersion: 2,
+          message: expect.stringContaining('This change replaced version 2'),
+        })
       })
 
     it('refuses bad input before anything is stored', async () => {

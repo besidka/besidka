@@ -1,6 +1,7 @@
 import { createError } from 'evlog'
 import { eq } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
+import { BESIDKA_CHAT_CLIENT_ID } from '#shared/utils/besidka-chat-client'
 import { FEEDBACK_FLAG } from '#shared/utils/feedback'
 import type { FeedbackChannel } from '#shared/utils/feedback'
 import {
@@ -17,8 +18,6 @@ import {
   submitFeedback,
 } from '~~/server/utils/feedback/submit'
 import { readable } from '~~/server/utils/mcp/readable-error'
-
-export const FEEDBACK_TOOL_CHAT_CLIENT_ID = 'besidka-chat'
 
 export const FEEDBACK_TOOL_UNAVAILABLE_MESSAGE = 'Sending feedback is not '
   + 'available for this account yet.'
@@ -43,7 +42,7 @@ export interface SendFeedbackFromToolResult {
 }
 
 export function resolveFeedbackToolChannel(clientId: string): FeedbackChannel {
-  return clientId === FEEDBACK_TOOL_CHAT_CLIENT_ID ? 'chat-tool' : 'mcp'
+  return clientId === BESIDKA_CHAT_CLIENT_ID ? 'chat-tool' : 'mcp'
 }
 
 async function isFeedbackAvailable(

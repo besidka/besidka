@@ -32,6 +32,14 @@ import {
   readOpenAiContainerFileCitation,
   stripContainerFileReferences,
 } from '~~/server/utils/code-execution/container-files'
+import type { InlineRunFile } from '~~/server/utils/code-execution/inline-files'
+import {
+  codeReadsInlineInputImage,
+  createInlineFileNamer,
+  getInlineFileExtension,
+  readInlineFileChunk,
+  resolveInlineRunFiles,
+} from '~~/server/utils/code-execution/inline-files'
 import { persistContainerFiles } from '~~/server/utils/code-execution/persist-container-files'
 import { sanitizeContainerFileName } from '~~/server/utils/code-execution/file-types'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -172,9 +180,10 @@ function readRecord(value: unknown): Record<string, unknown> | null {
  * - the code and output of each run are reduced to the compact form (32 KB
  *   caps, no encrypted payload, no provider file ids or container ids);
  * - the files a run produced are collected (Anthropic result ids, OpenAI
- *   citation chunks), downloaded with the user's key at the end of each step,
- *   checked and stored, and announced as ordinary `file` chunks plus one
- *   `data-code-execution-files` chunk for the ones that were skipped;
+ *   citation chunks, Gemini's unnamed inline files), downloaded with the
+ *   user's key at the end of each step, checked and stored, and announced as
+ *   ordinary `file` chunks plus one `data-code-execution-files` chunk for the
+ *   ones that were skipped;
  * - at the end of the send everything Besidka created at the provider is
  *   deleted, on success and failure, and the usage is logged.
  */
@@ -202,6 +211,9 @@ export function createCodeExecutionStream(
   const userImageNames = buildUserImageNames(input.userImageNames ?? [])
   const codeReadsUserImage = new Map<string, boolean>()
   let stepReadsUserImage = false
+  const inlineFileNamer = createInlineFileNamer()
+  let inlineRun: { id: string, code: string, files: InlineRunFile[] } | null
+    = null
   let isFinished = false
   let savingSteps = 0
 
@@ -222,9 +234,74 @@ export function createCodeExecutionStream(
     if (ref.provider === 'openai') {
       containerIds.add(ref.containerId)
       input.tracker.trackContainer(ref.containerId)
-    } else {
+    } else if (ref.provider === 'anthropic') {
       input.tracker.trackFile(ref.fileId)
     }
+  }
+
+  function startInlineRun(id: string, rawInput: unknown) {
+    const code = readRecord(rawInput)?.code
+
+    collectInlineRunFiles()
+    inlineRun = {
+      id,
+      code: typeof code === 'string' ? code : '',
+      files: [],
+    }
+  }
+
+  /**
+   * Gemini sends the files of a run after its result, so they are complete
+   * only when the next run starts or the step ends.
+   */
+  function collectInlineRunFiles() {
+    if (!inlineRun || inlineRun.files.length === 0) {
+      return
+    }
+
+    const { id, code, files } = inlineRun
+    const readsUserImage = codeReadsInlineInputImage(code)
+
+    inlineRun.files = []
+
+    const unknownMediaTypes = files
+      .map(file => file.mediaType.slice(0, 100))
+      .filter(mediaType => !getInlineFileExtension(mediaType))
+
+    if (unknownMediaTypes.length > 0) {
+      input.logger.set({
+        attributes: {
+          codeExecutionInline: {
+            unknownMediaTypes: [...new Set(unknownMediaTypes)],
+          },
+        },
+      })
+    }
+
+    for (const ref of resolveInlineRunFiles({
+      files,
+      code,
+      runId: `${id}:${seenRefs.size}`,
+      namer: inlineFileNamer,
+    })) {
+      addRef(ref, readsUserImage)
+    }
+  }
+
+  function holdInlineFile(chunk: UIMessageChunk): boolean {
+    if (!inlineRun || !input.filesEnabled) {
+      return false
+    }
+
+    const file = readInlineFileChunk(chunk)
+
+    if (!file) {
+      return false
+    }
+
+    inlineRun.files.push(file)
+
+    return true
   }
 
   async function persistFilesSafely(
@@ -261,7 +338,7 @@ export function createCodeExecutionStream(
         saved: [],
         skipped: refs.map((ref) => {
           return {
-            filename: ref.provider === 'openai' && ref.filename
+            filename: ref.provider !== 'anthropic' && ref.filename
               ? sanitizeContainerFileName(ref.filename)
               : 'file',
             reason: 'download-failed' as const,
@@ -275,6 +352,8 @@ export function createCodeExecutionStream(
   async function flushPendingFiles(
     controller: TransformStreamDefaultController<UIMessageChunk>,
   ): Promise<RunCodeSaveResult> {
+    collectInlineRunFiles()
+
     const refs = [...pendingRefs.values()]
 
     pendingRefs.clear()
@@ -366,6 +445,7 @@ export function createCodeExecutionStream(
 
   function discardPendingRefs() {
     pendingRefs.clear()
+    inlineRun = null
   }
 
   async function finishSend() {
@@ -409,6 +489,10 @@ export function createCodeExecutionStream(
       }
 
       codeToolCallIds.add(chunk.toolCallId)
+
+      if (input.provider === 'google') {
+        startInlineRun(chunk.toolCallId, chunk.input)
+      }
 
       const readsUserImage = codeNamesUserImage(
         chunk.input,
@@ -490,6 +574,10 @@ export function createCodeExecutionStream(
           addRef(ref, stepReadsUserImage)
         }
 
+        return
+      }
+
+      if (holdInlineFile(chunk)) {
         return
       }
 

@@ -133,6 +133,23 @@ describe('Profile/Memory/Instruct/Box', () => {
       expect(isDisabled(wrapper, 'memory-instruct-preview')).toBe(true)
     })
 
+  it('names a supported saved model', async () => {
+    const wrapper = await mountBox({ modelId: 'gemini-4-neon' })
+
+    expect(byTestId(wrapper, 'memory-instruct-model').text())
+      .toContain('Gemini 4 Neon')
+  })
+
+  it('does not name a legacy saved model, which the server skips',
+    async () => {
+      const wrapper = await mountBox({ modelId: 'gemini-4-argon' })
+
+      expect(wrapper.find('[data-testid="memory-instruct-model"]').exists())
+        .toBe(false)
+      expect(byTestId(wrapper, 'memory-instruct-hint').text())
+        .toContain('Runs once on your own API key')
+    })
+
   it('pins the preview spinner to the icon size while previewing',
     async () => {
       mocks.fetch.mockReturnValueOnce(new Promise(() => {}))

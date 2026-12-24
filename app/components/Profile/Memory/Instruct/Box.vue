@@ -237,7 +237,17 @@ const modelLabel = computed<string | null>(() => {
     return null
   }
 
-  return getModel(props.modelId).model?.name ?? props.modelId
+  const { model } = getModel(props.modelId)
+
+  /**
+   * Memory calls skip a legacy model and use another one, which is known only
+   * after the preview.
+   */
+  if (model && isModelLegacy(model)) {
+    return null
+  }
+
+  return model?.name ?? props.modelId
 })
 
 const selectedOperations = computed<MemoryInstructPreviewOperation[]>(() => {

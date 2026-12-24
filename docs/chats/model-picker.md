@@ -22,6 +22,31 @@ bottom sheet that matches the "+" tools sheet
 its `layout` prop (`'popover' | 'sheet'`, default `'popover'`), so that modal
 and the desktop dropdown render exactly as before.
 
+## Which model is selected
+
+`useUserModel()` (`app/composables/model.ts`) is the only source. The model is
+one global preference (`model` in the preference storage), and an open chat can
+override it:
+
+- `app/pages/chats/[slug].vue` calls `useOpenChatModel()`. The chat opens with
+  the model of its last reply, read from the usage saved with that reply
+  (`app/utils/last-reply-model.ts`). The global preference is not written, so
+  `/chats/new` still starts with the user's own last pick (BES-636).
+- A pick in an open chat writes the preference and is kept for that chat until
+  the page reloads.
+- A retired model gives its successor (`replacedBy`), if there is one.
+- No override: a chat whose newest message is an unanswered question or a
+  stopped reply without usage, a retired model without a successor, a model
+  that left the catalog, a deep research model (a follow-up must not start a
+  paid research), and a model whose provider or gateway has no saved key.
+- An older reply never decides. An unanswered question is sent again on load,
+  so the model of an older reply would charge a model the user has left.
+- A pick that was not sent is lost for that chat on a reload, but stays in the
+  global preference. Keeping picks for each chat on the device needs a new
+  storage key, and every key is listed in the cookie policy.
+- A chat that was answered through a gateway opens with that gateway and
+  model, because the user chose them for that chat.
+
 ## Layout switch
 
 Both menus call `useMediaQuery('(min-width: 48rem)')`. The query is written
@@ -107,12 +132,14 @@ The vertical rail with count badges becomes one horizontal, scrollable row of
 favorites), faded at the edge that hides chips. As on desktop, it hides while
 a search is active.
 
-The sheet's scroll fades (the results list, the provider rail and the gateway
-rails) are installed only for the sheet layout: each passes `useScrollEdgeFade`
-a getter that returns `null` in the popover, so the popover never gets the
+The scroll fades of the results list, the provider rail and the gateway's
+provider rail are installed only for the sheet layout: each passes
+`useScrollEdgeFade` a getter that returns `null` in the popover, so the popover never gets the
 scroll listener, the per-child `ResizeObserver` or the subtree
 `MutationObserver` (the model list is large and churns on every search
-keystroke).
+keystroke). The bottom gateway rail holds three buttons and does not change
+while searching, so it fades in both layouts: at 1440 px its last gateway
+does not fit either.
 
 ### Voice filter
 
@@ -285,5 +312,8 @@ them; the rail specs assert it.
   unwinding, the breakpoint flip, the keyboard lift.
 - `tests/unit/components/ChatInput/ModelsTrigger/FilterSection.spec.ts` and
   the `sheet layout` blocks in the Panel and rail specs.
+- `tests/unit/composables/open-chat-model.spec.ts` and
+  `tests/unit/utils/last-reply-model.spec.ts`: the model an open chat starts
+  with.
 - `tests/e2e/chat/models-picker.spec.ts`: dropdown at 1280 px, sheet at
   375 px (filters, search, Escape, close button, backdrop, model pick).

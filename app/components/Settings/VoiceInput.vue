@@ -125,6 +125,13 @@
       <p :class="descriptionClass">
         Setting the language you speak helps with short phrases and close
         languages.
+        <span
+          v-if="languageWarning"
+          class="text-warning"
+          data-testid="voice-input-settings-language-warning"
+        >
+          {{ languageWarning }}
+        </span>
       </p>
     </div>
     <label
@@ -157,7 +164,9 @@
 
 <script setup lang="ts">
 import {
+  coversVoiceInputLanguage,
   findTranscriptionModel,
+  getReplacementUnlistedLanguages,
   getVoiceInputReplacement,
   getVoiceInputRouteLabel,
   listTranscriptionModels,
@@ -168,7 +177,10 @@ import type {
 } from '#shared/utils/voice-input'
 import { getProviders } from '#shared/utils/providers'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
-import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
+import {
+  getUnlistedLanguagesText,
+  getVoiceInputLanguageOptions,
+} from '~/utils/voice-input/languages'
 import { formatRetirementDate, getRetireNotice } from '~/utils/retirement-notice'
 
 const props = withDefaults(defineProps<{
@@ -243,17 +255,58 @@ const selectedEntry = computed<TranscriptionModelEntry | null>(() => {
   }) ?? null
 })
 
+const selectedReplacement = computed<TranscriptionModelEntry | null>(() => {
+  return selectedEntry.value
+    ? getVoiceInputReplacement(getProviders().providers, selectedEntry.value)
+    : null
+})
+
 const selectedRetireNotice = computed<string>(() => {
-  if (!selectedEntry.value) {
+  return selectedEntry.value
+    ? getRetireNotice(
+      selectedEntry.value.model,
+      selectedReplacement.value?.model.name,
+    )
+    : ''
+})
+
+/**
+ * Warns when the chosen language is not on the list of the selected model, or
+ * of the model that will replace it. With Auto-detect it names the languages
+ * that the replacement does not list.
+ */
+const languageWarning = computed<string>(() => {
+  const { language } = voiceInput.value
+  const entry = selectedEntry.value
+  const replacement = selectedReplacement.value
+
+  if (
+    entry
+    && language
+    && !coversVoiceInputLanguage(entry.model.languages, language)
+  ) {
+    return `${entry.model.name} ${getUnlistedLanguagesText([language])}.`
+      + ' Choose another voice model for this language.'
+  }
+
+  if (!entry?.model.retiredAt || !replacement) {
     return ''
   }
 
-  const replacement = getVoiceInputReplacement(
-    getProviders().providers,
-    selectedEntry.value,
+  const unlisted = getReplacementUnlistedLanguages(
+    entry.model,
+    replacement.model,
+    language,
   )
 
-  return getRetireNotice(selectedEntry.value.model, replacement?.model.name)
+  if (!unlisted.length) {
+    return ''
+  }
+
+  return `From ${formatRetirementDate(entry.model.retiredAt)}, dictation`
+    + ` uses ${replacement.model.name}, which`
+    + ` ${getUnlistedLanguagesText(unlisted)}. Choose another voice model`
+    + ` for ${unlisted.length > 1 ? 'these languages' : 'this language'}.`
 })
 
 function getOptionNote(entry: TranscriptionModelEntry): string {
@@ -281,8 +334,9 @@ const unavailableModel = computed<UnavailableVoiceModel | null>(() => {
 
   const saved = findTranscriptionModel(getProviders().providers, savedModelId)
   const isKeyMissing = !!saved
-    && !isModelLegacy(saved.model)
     && !isRouteKeyed(saved.route)
+    && (!isModelLegacy(saved.model)
+      || !!getVoiceInputReplacement(getProviders().providers, saved))
 
   return {
     name: saved?.model.name ?? 'Your voice model',

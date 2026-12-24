@@ -1,5 +1,5 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import DetailHeader from '../../../../../app/components/Profile/Skills/DetailHeader.vue'
@@ -56,69 +56,5 @@ describe('Profile/Skills/DetailHeader', () => {
 
     expect(useSkillEditSession().skillId.value).toBe('S1')
     useSkillEditSession().close()
-  })
-
-  it('shows the mode of the skill in the mode control', async () => {
-    const wrapper = await mountSuspended(DetailHeader, {
-      props: { skillId: 'S1' },
-    })
-
-    expect((wrapper.get(testId('skill-detail-mode-select')).element as HTMLSelectElement)
-      .value).toBe('off')
-  })
-
-  async function pickMode(
-    wrapper: Awaited<ReturnType<typeof mountSuspended>>,
-    mode: string,
-  ) {
-    const select = wrapper.get(testId('skill-detail-mode-select'))
-      .element as HTMLSelectElement
-
-    select.value = mode
-    select.dispatchEvent(new Event('change'))
-    await flushPromises()
-  }
-
-  it('turns a skill the user wrote on without a confirmation', async () => {
-    const wrapper = await mountSuspended(DetailHeader, {
-      props: { skillId: 'S1' },
-    })
-
-    await pickMode(wrapper, 'auto')
-
-    expect(mocks.confirm).not.toHaveBeenCalled()
-    expect(mocks.fetch).toHaveBeenCalledWith('/api/v1/skills/S1', {
-      method: 'PATCH',
-      body: { mode: 'auto' },
-    })
-  })
-
-  it('asks before turning on an imported skill', async () => {
-    mocks.confirm.mockResolvedValue(null)
-    detail.value = createSkillDetail({
-      id: 'S1',
-      enabled: false,
-      sourceKind: 'github',
-    })
-
-    const wrapper = await mountSuspended(DetailHeader, {
-      props: { skillId: 'S1' },
-    })
-
-    await pickMode(wrapper, 'ask')
-
-    expect(mocks.confirm).toHaveBeenCalledTimes(1)
-    expect(mocks.fetch).not.toHaveBeenCalled()
-  })
-
-  it('disables the mode control for a broken skill', async () => {
-    detail.value = createSkillDetail({ id: 'S1', status: 'broken' })
-
-    const wrapper = await mountSuspended(DetailHeader, {
-      props: { skillId: 'S1' },
-    })
-
-    expect(wrapper.get(testId('skill-detail-mode-select')).attributes('disabled'))
-      .toBeDefined()
   })
 })

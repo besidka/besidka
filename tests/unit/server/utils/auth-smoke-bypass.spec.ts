@@ -72,7 +72,7 @@ async function runPlugin(
   }
   const result = await plugin.onRequest?.(
     request,
-    { options: {}, logger } as never,
+    { baseURL: 'http://localhost/api/auth', options: {}, logger } as never,
   ) as { response?: Response } | undefined
 
   return result?.response

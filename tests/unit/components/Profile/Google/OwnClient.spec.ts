@@ -1,4 +1,8 @@
-import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import {
+  mockComponent,
+  mockNuxtImport,
+  mountSuspended,
+} from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, reactive, ref } from 'vue'
@@ -16,7 +20,17 @@ import type {
   GoogleConnectionStatusResponse,
   GoogleConnectionSummary,
 } from '#shared/utils/google-connections'
+import type { KeyGuidesCollectionItem } from '@nuxt/content'
 import { withRouteDefaults } from '../../../../setup/helpers/mock-route'
+
+mockComponent('ProfileKeysGuideVideoBox', () => {
+  return {
+    name: 'ProfileKeysGuideVideoBox',
+    props: ['provider', 'video', 'label', 'open'],
+    template: '<div class="video-box-stub" :data-src="video.src" '
+      + ':data-label="label" :data-open="String(open)" />',
+  }
+})
 
 enableAutoUnmount(afterEach)
 
@@ -1388,9 +1402,47 @@ describe('Profile/Google/OwnClient', () => {
       expect(summary.text()).toBe('How to set up your own Google client')
     })
 
+    it('shows the guide video only when the page passes the document',
+      async () => {
+        const wrapper = await mountOwnClient()
+
+        expect(wrapper.find('.video-box-stub').exists()).toBe(false)
+
+        await wrapper.setProps({
+          guide: {
+            provider: 'google-oauth-client',
+            video: {
+              src: '/videos/key-guide-google-oauth-client.mp4',
+              poster: '/key-guides/google-oauth-client.webp',
+              alt: 'Screen recording of the Google Cloud console',
+            },
+          } as KeyGuidesCollectionItem,
+        })
+
+        const video = wrapper.get(
+          '[data-testid="google-byo-guide"] .video-box-stub',
+        )
+
+        expect(video.attributes('data-src'))
+          .toBe('/videos/key-guide-google-oauth-client.mp4')
+        expect(video.attributes('data-label'))
+          .toBe('Screen recording of the Google Cloud console')
+        expect(video.attributes('data-open')).toBe('false')
+
+        const guide = wrapper.get('[data-testid="google-byo-guide"]')
+
+        ;(guide.element as HTMLDetailsElement).open = true
+        await guide.trigger('toggle')
+
+        expect(video.attributes('data-open')).toBe('true')
+      })
+
     it('expands to the steps and the failure list', async () => {
       const wrapper = await mountOwnClient()
       const guide = wrapper.get('[data-testid="google-byo-guide"]')
+
+      expect(guide.get('[data-testid="google-byo-guide-page-link"]').html())
+        .toContain('/guides/google-oauth-client')
 
       ;(guide.element as HTMLDetailsElement).open = true
       await flushPromises()
@@ -1572,7 +1624,8 @@ describe('Profile/Google/OwnClient', () => {
       expect(entry).toContain('only in Testing')
     })
 
-    it('links only to the Google Cloud console and its help page', async () => {
+    it('links only to the Google Cloud console, its help page and the '
+      + 'public guide', async () => {
       const wrapper = await mountOwnClient()
       const links = wrapper.findAll(
         '[data-testid="google-byo-guide"] a[target="_blank"]',
@@ -1582,7 +1635,7 @@ describe('Profile/Google/OwnClient', () => {
 
       for (const link of links) {
         expect(link.attributes('href') ?? link.attributes('to')).toMatch(
-          /^https:\/\/(console\.cloud\.google\.com|support\.google\.com\/cloud)\//,
+          /^(\/guides\/google-oauth-client$|https:\/\/(console\.cloud\.google\.com|support\.google\.com\/cloud)\/)/,
         )
         expect(link.attributes('rel')).toContain('noopener')
       }

@@ -501,7 +501,12 @@ What is highlighted, and at which severity:
   with "hidden text: «...»" (`tag-characters`; only the flags of England,
   Scotland and Wales are exempt, any other sequence after a black flag is
   hidden text, and `showHiddenCharacters` shows the decoded text instead of a row of code
-  points). A word that mixes Latin with Cyrillic or Greek letters is medium
+  points, cut at 60 characters in a finding and whole in the file viewer). A
+  hidden character is everything Unicode puts in category Cf or calls default
+  ignorable, the tag block and the blank braille pattern
+  (`shared/utils/skills/hidden-characters.ts`). The parts of a normal emoji are
+  not hidden text: one variation selector after an emoji or in a keycap, and one
+  joiner between two emoji. A second one in a row is. A word that mixes Latin with Cyrillic or Greek letters is medium
   (`mixed-script`); the execution, injection, role, concealment and secret
   rules run a second time on a confusable skeleton (NFKC, then a UTS #39
   subset) and a hit that the plain text did not have is high, "uses lookalike
@@ -574,7 +579,7 @@ The attribution is in `docs/third-party-notices.md`. No OWASP text is copied.
   500, across the whole line, with bounded regexes; a rule reports once per
   line, and the snippet is cut around the match.
 - **Stored counts.** `skill_versions.findings` holds
-  `{ "rulesVersion": 3, "high": 1, "execution": 1 }`: the rules version
+  `{ "rulesVersion": 4, "high": 1, "execution": 1 }`: the rules version
   (`SKILL_FINDING_RULES_VERSION`), the severity counts and the type counts. It
   is a JSON column, so a new version needs no migration. Counts without a
   version, or with an older one, are stale: an in-app save drops `rulesVersion`
@@ -584,9 +589,10 @@ The attribution is in `docs/third-party-notices.md`. No OWASP text is copied.
   background. The optional TypeSafe AI check adds `jev:marked`,
   `jev:unchecked` and `jev:questionSet` at commit or accept (section 3.6);
   `readStoredFindingCounts` skips them. Version 3 added the execution,
-  intent, frontmatter and file-set rules. The file-set and lookalike findings are counted when a skill is
-  imported, updated or created over MCP, and carried along by an in-app save;
-  a rescan after a rules version bump (browser or save) does not recount them,
+  intent, frontmatter and file-set rules. Version 4 reports more
+  hidden characters and leaves out those that belong to a normal emoji.
+  The file-set and lookalike findings are counted when a skill is imported,
+  updated or created over MCP, and carried along by an in-app save; a rescan after a rules version bump (browser or save) does not recount them,
   so their low tally can drop until the next import or update.
 - **Update re-check.** A finding is "new" unless the old text holds the same
   rule on a line with the same whitespace-normalized content, compared as a
@@ -706,7 +712,11 @@ never use staging: their pending version is persisted directly (see step 3).
    nothing references.
 
 An MCP `update_skill` also writes a persisted pending version, the same way
-(section 11).
+(section 11). A skill has one pending version at most. A new change is built on
+the current version, so it takes the place of an update that still waits and
+does not contain it. Besidka says so wherever the change is confirmed or
+reported: on the approval card in a chat, in the question an MCP app shows, and
+in the result the model reads (`describeReplacedUpdate`, BES-665).
 
 **An in-app save while a pending version exists** is allowed. It gets the next
 version number and becomes current. The pending version stays pending, and its
@@ -2004,16 +2014,20 @@ side), `server/utils/skills/scripts-toggle.ts` and the two routes
    `provider_deleted_at`. It runs when "Allow scripts" is turned off, when the
    skill is deleted (in the app or over MCP) and in `purgeUserSkills`, which
    the account purge runs before the user row, and so the keys, are deleted.
-   When the skill is deleted (app route or MCP `delete_skills`) and the
-   provider delete fails, the skill is **not** deleted: the row keeps
-   `provider_skill_id`, the app answers 502 `provider-copy-delete-failed`
-   ("Could not delete the copy in your Anthropic workspace. Try again, or
-   delete it there.") and MCP reports the id in `providerCopyFailed` with the
-   same message, while the other ids of the call are still deleted. A retry
-   works once the copy is gone (a 404 counts as gone), also after the user
-   deleted it in the Anthropic Console; a missing or unreadable key counts as
-   a failure, so re-add the key first. Turning scripts off still switches the
-   setting off when the delete fails and reports `providerCopy: 'failed'`. The
+   A skill can always be deleted in Besidka (BES-445): when the provider
+   delete fails, also because the Anthropic key is missing or unreadable, the
+   skill is deleted all the same and the outcome is reported. The app route
+   answers `providerCopy: 'failed'` and the page says that the copy may still
+   be in the user's Anthropic workspace, with its name and where to delete it
+   (the Anthropic Console, under Skills). The name comes from
+   `providerCopyNames`: a rename in Besidka does not touch the copy, so it is
+   the name of the upload, read before the row goes. MCP `delete_skills`
+   lists the id in `deleted` and, with `copyNames`, in `providerCopyFailed`,
+   with the same advice in `message`.
+   Until BES-445 such a delete was refused with a 502, so a user who had
+   removed the key could not delete the skill at all. Turning scripts off
+   works the same way: the setting goes off and the route reports
+   `providerCopy: 'failed'`. The
    account purge stays best effort and goes on after a failed delete: the copy
    then lives on in the user's own Anthropic workspace, which the user
    controls, and the purge logs only the counts
@@ -2053,9 +2067,8 @@ execution" otherwise.
   hash, so a second `run_skill_scripts` call in the same continuation does not
   ask again.
 - A key that cannot be decrypted counts as a failed provider delete: turning
-  scripts off still works and reports it, and a skill delete is refused until
-  the key can be used (or the copy is gone at Anthropic and the key works
-  again).
+  scripts off and deleting the skill still work, and both report the copy that
+  may be left at Anthropic.
 - The chat panel lists the chat grant as "Skill scripts"; "Reset" clears it
   like every other chat grant.
 - The earlier design said to re-upload "when the provider answers
@@ -2714,7 +2727,7 @@ Commands are skills, so there are no separate command tools. Outputs include
 | `create_skill` | `skills:write` | none | `{ files: [{ path, content ≤ 200,000 chars }] ≤ 50, total ≤ 400 KiB, must include SKILL.md; argumentHint? }` | Saved disabled with `needs-review`. The license gate runs and rejects `restricted`. Returns `{ id, name, enabled: false, status: 'needs-review', licenseClass, findings: [{ type, path, line }], reviewUrl }` |
 | `update_skill` | `skills:write` | `destructiveHint` | `{ id (or the exact name), baseVersion, changes[] (put, delete or rename a file) ≤ 50, total ≤ 400 KiB }` | Writes a persisted pending version (section 3.4); the skill keeps its state and its current version until the user accepts (BES-656; before that it was disabled). Changing `name` is rejected with "use rename_skill". `LICENSE` and `NOTICE` are protected. Returns the pending version, its `sha256`, `findings`, `reviewUrl` and `diffSummary`. The app's accept and reject are bound to `{ version, sha256 }`, so a change after the user opened the review is refused with 409 |
 | `rename_skill` | `skills:write` | `idempotentHint`, not destructive | `{ id, name }` (regex, 1 to 64 characters, unique per user, reserved slash names refused) | Rewrites only the frontmatter `name`, as a new version (origin `rename`, note "Renamed from x"). Disables the skill and sets `needs-review` |
-| `delete_skills` | `skills:write` (audit change) | `destructiveHint` | `{ ids ≤ 20, confirm: z.literal(true) }` | `{ deleted, notFound }`; also deletes the skill's Anthropic copy with the user's key (S-5); a failed copy delete keeps the skill and adds `providerCopyFailed` and `message` to the output |
+| `delete_skills` | `skills:write` (audit change) | `destructiveHint` | `{ ids ≤ 20, confirm: z.literal(true) }` | `{ deleted, notFound }`; also deletes the skill's Anthropic copy with the user's key (S-5); a skill whose copy could not be deleted is deleted all the same, and `providerCopyFailed` also lists it as `{ id, copyNames }`, with a `message` (BES-445) |
 
 **How `rename_skill` handles the name rules.**
 
@@ -2761,7 +2774,7 @@ text and the memory write lock applies), `rename_skill` (and, until BES-656,
 version, a skill the
 user switches on while `needs-review` with nothing pending becomes `ready`,
 `LICENSE` and `NOTICE` are protected whatever the license class, and
-`delete_skills` deletes the provider copy through the shared `deleteUserSkill` (S-5); a failed provider delete keeps the skill and is reported in the output as `providerCopyFailed` (ids) with a message; the input schema and the tool description are unchanged, so the MCP surface snapshot does not change.
+`delete_skills` deletes the provider copy through the shared `deleteUserSkill` (S-5); a failed provider delete does not stop the delete of the skill (BES-445): the id is in `deleted` and also, with the names of the copy, in `providerCopyFailed`, with a message that says where to delete the copy.
 
 **Sharing tools (S-13, later).** Behind the reserved name: `share_skill
 { id, expiresInDays ≤ 30 }` and `revoke_skill_shares` under `skills:share`, and
@@ -2866,8 +2879,16 @@ never reaches a model.
 - **Refused before the card** (BES-652), because the answer of the user could
   not change it: a new SKILL.md without a valid name and description at its
   top. The model gets the reason and is told to call the tool again, not to
-  answer without it. It often takes the text from `activate_skill`, which
+  answer without it. The same goes for a changed file of a skill that waits for
+  its first review (BES-665): the tool refuses that anyway, so there is no card
+  to press "Allow once" on. The send reads those skills at its start and after
+  every skill tool, and `runHandler` refuses the same calls, so none of them can
+  run without a card. The model often takes the text from `activate_skill`, which
   leaves that block out, so the message sends it to `get_skill`.
+- **The model is told what a missing skill means** (BES-665): the skill does
+  not exist, and Google content in the chat is never the reason.
+- **A review link stays on the host of the request** (BES-665): a chat passes
+  its own origin as `siteUrl`, so a PR preview links to itself.
 - **A skill is found by its id or by its exact name** (BES-661, MCP 6.3.0), in
   `get_skill` and `update_skill`. Models send the name the user typed, and a
   schema that takes only an id ended the message. The id goes first; names are

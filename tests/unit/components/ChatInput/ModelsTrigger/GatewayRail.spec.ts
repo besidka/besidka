@@ -226,4 +226,15 @@ describe('ChatInput/ModelsTrigger/GatewayRail', () => {
       expect(wrapper.get('[data-testid="models-picker-gateway-rail-scroll"]')
         .classes()).toContain('no-scrollbar')
     })
+
+  it('leaves room in the scroller for the 48 px tap area of its chips',
+    async () => {
+      const sheet = await mountRail({ layout: 'sheet' })
+      const popover = await mountRail()
+      const scroller = '[data-testid="models-picker-gateway-rail-scroll"]'
+
+      expect(sheet.get(scroller).classes()).toContain('py-1.5')
+      expect(popover.get(scroller).classes())
+        .toContain('pointer-coarse:py-2.5')
+    })
 })

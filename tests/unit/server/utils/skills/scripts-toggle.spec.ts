@@ -279,6 +279,7 @@ describe('skill scripts toggle', () => {
       })
 
       expect(result.providerCopy).toBe('failed')
+      expect(result.providerCopyNames).toEqual(['data-report'])
       expect(result.skill).toMatchObject({
         allowScripts: false,
         scriptsUploaded: true,

@@ -794,6 +794,36 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       wrapper.unmount()
     })
 
+    it('shortens the gateway name in the voice banner on a phone only',
+      async () => {
+        const settings = mocks.useUserSetting()
+
+        keyedProviderIds.value = ['vercel', 'vercel-gateway']
+        mocks.useUserSetting.mockReturnValue({
+          ...settings,
+          voiceInput: shallowRef({
+            ...settings.voiceInput.value,
+            model: 'vercel:openai/gpt-transcribe',
+          }),
+        })
+
+        const wrapper = await mountVoice()
+
+        await wrapper.get('[data-testid="models-picker-gateway-vercel"]')
+          .trigger('click')
+
+        const name = wrapper.get(
+          '[data-testid="models-picker-voice-banner"] span.truncate',
+        )
+
+        expect(name.text()).toBe('Vercel AI Gateway · voice input')
+        expect(name.get('span').classes()).toContain('max-sm:sr-only')
+        expect(name.get('span').text())
+          .toBe('AI Gateway · voice input')
+
+        wrapper.unmount()
+      })
+
     it('names the gateways that match an empty direct search', async () => {
       const wrapper = await mountVoice()
 

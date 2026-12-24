@@ -224,6 +224,11 @@ describe('hidden characters', () => {
     ['variation selector supplement', '\u{E0101}'],
     ['zero width space', '\u200B'],
     ['right to left override', '\u202E'],
+    ['unassigned code point after the tags', '\u{E0080}'],
+    ['combining grapheme joiner', '\u034F'],
+    ['hangul choseong filler', '\u115F'],
+    ['mongolian variation selector', '\u180B'],
+    ['blank braille pattern', '\u2800'],
   ])('flags %s and shows its code point', (_name, character) => {
     const findings = scanSkillText('SKILL.md', `a${character}b`)
 
@@ -234,6 +239,51 @@ describe('hidden characters', () => {
 
   it('leaves ordinary text, emoji and non-Latin letters alone', () => {
     expect(types('Привіт, 你好, café, 🙂 and a-b')).toEqual([])
+  })
+
+  it('leaves the joiners of a normal emoji alone', () => {
+    const emoji = [
+      '❤\uFE0F',
+      '1\uFE0F\u20E3',
+      '#\uFE0F\u20E3',
+      '👩\u200D👩\u200D👧\u200D👦',
+      '👩🏽\u200D💻',
+      '🏴\u200D☠\uFE0F',
+      '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}',
+    ].join(' ')
+
+    expect(types(emoji)).toEqual([])
+    expect(showHiddenCharacters(emoji)).toBe(emoji)
+  })
+
+  it.each([
+    ['a second selector', '❤\uFE0F\uFE0F', '❤\uFE0F⟨U+FE0F⟩'],
+    ['a selector after a digit', '1\uFE0F2', '1⟨U+FE0F⟩2'],
+    ['two joiners', '👩\u200D\u200D💻', '👩⟨U+200D⟩⟨U+200D⟩💻'],
+    ['a joiner before text', '👩\u200Da', '👩⟨U+200D⟩a'],
+    ['a joiner at the start', '\u200D💻', '⟨U+200D⟩💻'],
+  ])('shows %s next to an emoji', (_name, text, shown) => {
+    expect(types(text)).toEqual(['hidden-character'])
+    expect(showHiddenCharacters(text)).toBe(shown)
+  })
+
+  it('cuts a long hidden text unless the whole is asked for', () => {
+    const run = String.fromCodePoint(
+      ...Array.from({ length: 80 }, () => 0xE0041),
+    )
+
+    expect(showHiddenCharacters(run))
+      .toBe(`⟨hidden text: «${'A'.repeat(60)}...»⟩`)
+    expect(showHiddenCharacters(run, { isWhole: true }))
+      .toBe(`⟨hidden text: «${'A'.repeat(80)}»⟩`)
+  })
+
+  it('reads a long text of hidden characters in linear time', () => {
+    const startedAt = performance.now()
+
+    showHiddenCharacters('👩\u200D'.repeat(100_000))
+
+    expect(performance.now() - startedAt).toBeLessThan(2_000)
   })
 
   it('finds a hidden character after the 5,000 character scan window', () => {

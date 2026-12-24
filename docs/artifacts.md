@@ -265,8 +265,8 @@ spec). Spend about **$0.075** (Claude $0.050, GPT $0.025).
   the follow-up, on both models.
 - Claude Haiku's `flashcards-storage` artifact never calls
   `besidka.storage`, although the reply says progress is saved. It passed
-  in the earlier runs and is unrelated to this policy; noted for the next
-  tuning round.
+  in the earlier runs and is unrelated to this policy. The instructions now
+  allow that claim only when the artifact calls the storage (BES-338).
 - `no-artifact-snippet` checks only `no-artifact`: GPT-6 Luna answers the
   one-liner in inline backticks, which is fine.
 - Gemini 3.8 Flash: not run. The test account's Google key reached the

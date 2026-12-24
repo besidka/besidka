@@ -41,6 +41,45 @@ async function openNewChat(page: Page) {
   await expect(page.locator(MODEL_TRIGGER)).toBeVisible({ timeout: 15_000 })
 }
 
+test.describe('model of an open chat', () => {
+  const ANSWERED_CHAT = '/chats/test?scenario=short&messages=2'
+
+  test('is the model of its last reply, not the last pick', async ({
+    page,
+  }) => {
+    await page.route(/\/api\/v1\/chats\/test(\?|$)/, async (route) => {
+      const response = await route.fetch()
+      const chat = await response.json()
+
+      chat.messages.at(-1).usage = {
+        model: 'gpt-5.4',
+        provider: 'openai',
+        inputTokens: 10,
+        outputTokens: 5,
+        totalTokens: 15,
+      }
+      await route.fulfill({ response, json: chat })
+    })
+    await openNewChat(page)
+
+    const startName = await page.locator(MODEL_TRIGGER).innerText()
+
+    expect(startName).not.toContain('GPT-5.4')
+
+    await page.evaluate((path) => {
+      const { $router } = (window as unknown as {
+        useNuxtApp: () => { $router: { push: (to: string) => void } }
+      }).useNuxtApp()
+
+      $router.push(path)
+    }, ANSWERED_CHAT)
+    await expect(page.locator(MODEL_TRIGGER)).toContainText('GPT-5.4')
+
+    await openNewChat(page)
+    await expect(page.locator(MODEL_TRIGGER)).toHaveText(startName)
+  })
+})
+
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 

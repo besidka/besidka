@@ -44,7 +44,7 @@ describe('Profile/Skills/DiffView', () => {
     })
 
     expect(wrapper.get(testId('skill-diff-summary')).text())
-      .toBe('1 file changes: 1 line added, 1 line removed.')
+      .toBe('1 file changed: 1 line added, 1 line removed.')
     expect(wrapper.get(testId('skill-diff-file')).text()).toContain('Changed')
     expect(wrapper.get(testId('skill-diff-file')).text()).toContain('+1 -1')
   })

@@ -36,7 +36,6 @@
     "xai/grok-stt-2.0": "Gateway name of the direct model grok-voice-transcribe-2.0.",
     "qwen/qwen-audio-3.1-asr-flash-filetrans": "Asynchronous file job, not a request and answer call.",
     "qwen/qwen3-asr-1.7b": "Open-weights model hosted by third parties; DashScope serves qwen3-asr-flash instead.",
-    "qwen/qwen3-asr-0.6b": "Open-weights model hosted by third parties; DashScope serves qwen3-asr-flash instead.",
-    "qwen/qwen-audio-3.1-asr-flash": "Planned as the successor of qwen3-asr-flash before 2027-03-01 (BES-641); needs the DashScope native endpoint."
+    "qwen/qwen3-asr-0.6b": "Open-weights model hosted by third parties; DashScope serves qwen3-asr-flash instead."
   }
 }

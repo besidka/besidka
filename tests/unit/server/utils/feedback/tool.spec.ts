@@ -154,15 +154,4 @@ describe('sendFeedbackFromTool', () => {
         + 'sent once a minute. Try again in 40 seconds.',
     })
   })
-
-  it('uses the same chat client id as the chat adapter', async () => {
-    const { FEEDBACK_TOOL_CHAT_CLIENT_ID } = await import(
-      '~~/server/utils/feedback/tool'
-    )
-    const { BESIDKA_CHAT_CLIENT_ID } = await import(
-      '~~/server/utils/besidka-tools/chat-adapter'
-    )
-
-    expect(FEEDBACK_TOOL_CHAT_CLIENT_ID).toBe(BESIDKA_CHAT_CLIENT_ID)
-  })
 })

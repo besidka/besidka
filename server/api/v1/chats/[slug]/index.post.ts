@@ -36,6 +36,8 @@ import type {
   KnowledgeTokenFamily,
 } from '#shared/types/project-knowledge.d'
 import {
+  computeKnowledgeBudget,
+  computeReservedOutputTokens,
   countKnowledgeChars,
   estimateKnowledgeTextTokens,
   measuredHistoryTokens,
@@ -134,6 +136,12 @@ import {
 } from '#shared/utils/office-files'
 import { isGoogleWorkbookMapFile } from '#shared/utils/google-sheets'
 import { insertMessageWithPublicId } from '~~/server/utils/chats/insert-message'
+import type { HistoryBudgetResult } from '~~/server/utils/chats/history-budget'
+import {
+  fitHistoryToContextWindow,
+  listFilesOfOmittedHistory,
+  resolvePlanningWindow,
+} from '~~/server/utils/chats/history-budget'
 import {
   appendTextAsLastUserTurn,
   appendTextToLastUserTurn,
@@ -301,9 +309,12 @@ import {
   capContinuationReasoningEffort,
   hasVisibleTextAfterLastFollowUpTool,
   isFollowUpToolPart,
-  omitPromptCacheControl,
   withSearchAnswerGuarantee,
 } from '~~/server/utils/ai/search-answer-continuation'
+import {
+  omitPromptCacheControl,
+  withOmittedCacheWrites,
+} from '~~/server/utils/ai/prompt-cache-control'
 import { buildProjectSystemPrompt } from '~~/server/utils/projects/instructions'
 import { resolveLegacyProjectMemory } from '~~/server/utils/projects/legacy-memory'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -349,6 +360,7 @@ import {
 } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
 import { getCapabilityTools } from '~~/server/capabilities/index'
 import { getAllowedArtifactKinds } from '~~/server/capabilities/artifacts'
 import { buildDocumentsContextLine } from '~~/server/capabilities/documents'
@@ -769,52 +781,54 @@ export default defineEventHandler(async (event) => {
   const userId = parseInt(session.user.id)
 
   const db = useDb()
-  const legalConsent = await requireLegalConsent(userId, db)
-  const chat = await db.query.chats.findFirst({
-    where: {
-      slug: params.data.slug,
-      userId,
-    },
-    columns: {
-      id: true,
-      projectId: true,
-      branchedFromShareSlug: true,
-      googleDataAt: true,
-    },
-    extras: chatMarkedOriginExtras(),
-    with: {
-      project: {
-        columns: {
-          id: true,
-          name: true,
-          instructions: true,
-          memory: true,
-          memoryStatus: true,
-          memoryMigratedAt: true,
-          useAccountMemory: true,
+  const [legalConsent, chat] = await Promise.all([
+    requireLegalConsent(userId, db),
+    db.query.chats.findFirst({
+      where: {
+        slug: params.data.slug,
+        userId,
+      },
+      columns: {
+        id: true,
+        projectId: true,
+        branchedFromShareSlug: true,
+        googleDataAt: true,
+      },
+      extras: chatMarkedOriginExtras(),
+      with: {
+        project: {
+          columns: {
+            id: true,
+            name: true,
+            instructions: true,
+            memory: true,
+            memoryStatus: true,
+            memoryMigratedAt: true,
+            useAccountMemory: true,
+          },
+        },
+        messages: {
+          columns: {
+            id: true,
+            publicId: true,
+            role: true,
+            parts: true,
+            tools: true,
+            reasoning: true,
+            usage: true,
+            createdAt: true,
+          },
+          // Persistence order is load-bearing: previousMessages is the model
+          // context AND the basis for detecting whether a re-sent user message
+          // already has a persisted assistant reply (issue #263). id is the
+          // autoincrement integer primary key, so ascending id is insertion
+          // order, making the user/assistant adjacency deterministic instead
+          // of relying on the implicit D1 rowid ordering.
+          orderBy: { id: 'asc' },
         },
       },
-      messages: {
-        columns: {
-          id: true,
-          publicId: true,
-          role: true,
-          parts: true,
-          tools: true,
-          reasoning: true,
-          usage: true,
-          createdAt: true,
-        },
-        // Persistence order is load-bearing: previousMessages is the model
-        // context AND the basis for detecting whether a re-sent user message
-        // already has a persisted assistant reply (issue #263). id is the
-        // autoincrement integer primary key, so ascending id is insertion
-        // order — making the user/assistant adjacency deterministic instead of
-        // relying on the implicit D1 rowid ordering.
-        orderBy: { id: 'asc' },
-      },
-    },
-  })
+    }),
+  ])
 
   if (!chat) {
     throw createError({
@@ -2375,11 +2389,15 @@ export default defineEventHandler(async (event) => {
   const supportsChatSearchToolCalling = gatewayId
     ? gatewayToolCall === true
     : model?.toolCall === true
-  const memorySettings = await loadMemorySettingsFailClosed(
-    db,
-    userId,
-    aiLogger,
-  )
+  const usesOpenRouterWebPlugin = gatewayId === 'openrouter'
+    && requestedTools.includes('web_search')
+  const [memorySettings, loadedWebSearchMode] = await Promise.all([
+    loadMemorySettingsFailClosed(db, userId, aiLogger),
+    toolApprovalsActive
+    && (sendsWebSearch(parsedTools.tools) || usesOpenRouterWebPlugin)
+      ? loadWebSearchPrivateReadMode(userId, db)
+      : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE,
+  ])
   const toolCallingAllowed = !parsedTools.toolChoice
     && !parsedTools.exclusiveNativeWebSearch
     && !requestedTools.includes('image_generation')
@@ -2389,13 +2407,7 @@ export default defineEventHandler(async (event) => {
   const memoryToolsRegistered = isMemoryToolsEnabled(memorySettings)
     && toolCallingAllowed
 
-  const usesOpenRouterWebPlugin = gatewayId === 'openrouter'
-    && requestedTools.includes('web_search')
-  let webSearchPrivateReadMode: ToolPermissionMode
-    = toolApprovalsActive
-      && (sendsWebSearch(parsedTools.tools) || usesOpenRouterWebPlugin)
-      ? await loadWebSearchPrivateReadMode(userId, db)
-      : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE
+  let webSearchPrivateReadMode: ToolPermissionMode = loadedWebSearchMode
 
   const approvedToolResults: ApprovedToolResult[] = []
   const toolApprovalSend = createSendToolApproval({
@@ -2597,6 +2609,7 @@ export default defineEventHandler(async (event) => {
   const documentsContextLine = documentToolsRegistered
     ? await buildDocumentsContextLine(db, { userId, chatId: chat.id })
     : ''
+  const canCreateDocuments = DOCUMENT_TOOL_NAME in artifactTools
   const allowedArtifactKinds = getAllowedArtifactKinds(
     sendFeatures.isFeatureActive,
   )
@@ -2695,10 +2708,66 @@ export default defineEventHandler(async (event) => {
       providerId: telemetryProviderId,
       modelId,
       gateway: false,
-      contextWindow: model?.contextLength,
+      contextWindow: resolvePlanningWindow({
+        contextWindow: model?.contextLength,
+        maxInputTokens: model?.maxInputTokens,
+        reservedOutputTokens: computeReservedOutputTokens(
+          model?.maxOutputTokens,
+        ),
+      }),
       maxOutputTokens: model?.maxOutputTokens,
       inputModalities: model ? getModelInputModalities(model) : null,
     }
+  const chatInstructions = buildChatInstructions({
+    projectSystemPrompt,
+    requestedTools,
+    gatewayId,
+    shouldNudgeNativeSearch: shouldNudgeNativeWebSearch(
+      requestedTools,
+      parsedTools,
+    ),
+    hasDeepSeekWebSearch,
+    hasChatSearchTools: chatSearchToolsRegistered,
+    memoryInstructions,
+    artifactInstructions,
+    documentsContextLine,
+    canCreateDocuments,
+    skillsInstructionBlock,
+    codeExecutionInputNames: codeExecutionSession?.uploadedFileNames,
+    currentDateInstruction,
+  })
+  const baseInstructions = [chatInstructions, artifactContextBlock]
+    .filter(Boolean).join('\n\n') || undefined
+  const toolGroupCount = [
+    hasProviderToolGroup,
+    chatSearchToolsRegistered,
+    memoryToolsRegistered,
+    toolCallingAllowed,
+    artifactToolsRegistered,
+    documentToolsRegistered,
+  ].filter(Boolean).length
+  const {
+    messages: historyForModel,
+    omittedMessages: omittedHistoryMessages,
+  } = fitSendHistory({
+    messagesForAI,
+    model: knowledgeSendModel,
+    chatInstructions,
+    artifactContextBlock,
+    toolGroupCount,
+    hasProject: chat.projectId !== null,
+    resumedParts: resume?.assistant.parts ?? null,
+    fileSizesByStorageKey,
+    logger: aiLogger,
+  })
+  const omittedContextFiles = [
+    ...listFilesOfOmittedHistory({
+      modelContextMessages,
+      messagesForAI,
+      historyForModel,
+    }),
+    ...omittedFiles,
+  ]
   const knowledge = await resolveSendKnowledge({
     userId,
     projectId: chat.projectId,
@@ -2706,38 +2775,13 @@ export default defineEventHandler(async (event) => {
     toolsAllowed: toolCallingAllowed,
     newMessageParts: newMessage.parts as UIMessage['parts'],
     chatMessages: chat.messages,
-    earlierMessages: messagesForAI.filter((message) => {
+    earlierMessages: historyForModel.filter((message) => {
       return message.id !== newMessage.id
     }),
+    isHistoryCut: omittedHistoryMessages > 0,
     fileSizesByStorageKey,
-    baseInstructions: [
-      buildChatInstructions({
-        projectSystemPrompt,
-        requestedTools,
-        gatewayId,
-        shouldNudgeNativeSearch: shouldNudgeNativeWebSearch(
-          requestedTools,
-          parsedTools,
-        ),
-        hasDeepSeekWebSearch,
-        hasChatSearchTools: chatSearchToolsRegistered,
-        memoryInstructions,
-        artifactInstructions,
-        documentsContextLine,
-        skillsInstructionBlock,
-        codeExecutionInputNames: codeExecutionSession?.uploadedFileNames,
-        currentDateInstruction,
-      }),
-      artifactContextBlock,
-    ].filter(Boolean).join('\n\n') || undefined,
-    toolGroupCount: [
-      hasProviderToolGroup,
-      chatSearchToolsRegistered,
-      memoryToolsRegistered,
-      toolCallingAllowed,
-      artifactToolsRegistered,
-      documentToolsRegistered,
-    ].filter(Boolean).length,
+    baseInstructions,
+    toolGroupCount,
     userMessageText: isResume ? null : userMessageText,
     newMessageId: newMessage.id,
     resolveRerankModel,
@@ -2991,6 +3035,7 @@ export default defineEventHandler(async (event) => {
         userId,
         chatPublicId: chat.id,
         chatSlug: params.data.slug,
+        siteUrl: resolveRequestPublicOrigin(event),
         requestedEnabled: isResume ? undefined : sendBody.besidkaToolsEnabled,
         existingToolCount: nativeToolCount,
         reserve: toolIndexReserve,
@@ -3019,8 +3064,10 @@ export default defineEventHandler(async (event) => {
         toolApprovalsActive,
       })
     ) {
-      const storedStates = await listChatConnectorStates(db, userId, chat.id)
-      const userConnectors = await listConnectors(db, userId)
+      const [storedStates, userConnectors] = await Promise.all([
+        listChatConnectorStates(db, userId, chat.id),
+        listConnectors(db, userId),
+      ])
       const knownConnectorIds = new Set(userConnectors.map((connector) => {
         return connector.id
       }))
@@ -3400,7 +3447,7 @@ export default defineEventHandler(async (event) => {
         ]),
       })
       const resumeHistory = buildKnowledgeAwareMessagesForModel({
-        messagesForAI,
+        messagesForAI: historyForModel,
         modelProviderId,
         mediaTurns: knowledge?.mediaTurns ?? [],
         excerpts: null,
@@ -3894,12 +3941,17 @@ export default defineEventHandler(async (event) => {
           })
         }
 
-        const omittedContextFilesPart = !isResume && omittedFiles.length > 0
+        const hasOmittedContext = omittedHistoryMessages > 0
+          || omittedContextFiles.length > 0
+        const omittedContextFilesPart = !isResume && hasOmittedContext
           ? {
             type: OMITTED_CONTEXT_FILES_PART_TYPE,
             data: {
               modelName: model?.name,
-              files: omittedFiles,
+              files: omittedContextFiles,
+              ...(omittedHistoryMessages > 0
+                ? { omittedMessages: omittedHistoryMessages }
+                : {}),
             } satisfies OmittedContextFilesData,
           } as const
           : undefined
@@ -3940,7 +3992,7 @@ export default defineEventHandler(async (event) => {
         const messagesForModel = isResume
           ? []
           : buildKnowledgeAwareMessagesForModel({
-            messagesForAI,
+            messagesForAI: historyForModel,
             modelProviderId,
             mediaTurns: knowledge?.mediaTurns ?? [],
             excerpts: [
@@ -4121,6 +4173,7 @@ export default defineEventHandler(async (event) => {
               hasKnowledgeTools: knowledgeToolsRegistered,
               artifactInstructions,
               documentsContextLine,
+              canCreateDocuments,
               skillsInstructionBlock,
               connectorsInstructionBlock,
               googleToolsWithheldReason,
@@ -4539,7 +4592,7 @@ export default defineEventHandler(async (event) => {
               base: { totalMs: TOOL_LOOP_CONTINUATION_TIMEOUT_MS },
             }),
             abortSignal: generationAbort.signal,
-            providerOptions: omitPromptCacheControl(providerOptions),
+            providerOptions: omitPromptCacheControl(providerOptions, modelId),
           })
 
           return {
@@ -4551,15 +4604,23 @@ export default defineEventHandler(async (event) => {
               sendReasoning,
               onError: error => exceptionMessage(error),
             }),
-            settleUsage: async () => await continuationResult.totalUsage,
+            settleUsage: async () => {
+              return withOmittedCacheWrites(
+                await continuationResult.totalUsage,
+                modelId,
+              )
+            },
             settle: async () => {
-              const steps = await continuationResult.steps
+              const steps = withoutStepCacheWrites(
+                await continuationResult.steps,
+                modelId,
+              )
 
               return {
                 usage: sumLanguageModelUsages(steps.map((step) => {
                   return step.usage
                 })),
-                steps: [...steps],
+                steps,
                 finishReason: await continuationResult.finishReason,
               }
             },
@@ -4581,7 +4642,7 @@ export default defineEventHandler(async (event) => {
               base: { totalMs: TOOL_LOOP_CONTINUATION_TIMEOUT_MS },
             }),
             abortSignal: generationAbort.signal,
-            providerOptions: omitPromptCacheControl(providerOptions),
+            providerOptions: omitPromptCacheControl(providerOptions, modelId),
           })
 
           return {
@@ -4592,15 +4653,23 @@ export default defineEventHandler(async (event) => {
               sendReasoning: false,
               onError: error => exceptionMessage(error),
             }),
-            settleUsage: async () => await summaryResult.totalUsage,
+            settleUsage: async () => {
+              return withOmittedCacheWrites(
+                await summaryResult.totalUsage,
+                modelId,
+              )
+            },
             settle: async () => {
-              const steps = await summaryResult.steps
+              const steps = withoutStepCacheWrites(
+                await summaryResult.steps,
+                modelId,
+              )
 
               return {
                 usage: sumLanguageModelUsages(steps.map((step) => {
                   return step.usage
                 })),
-                steps: [...steps],
+                steps,
                 finishReason: await summaryResult.finishReason,
               }
             },
@@ -5303,6 +5372,7 @@ async function prepareBesidkaChatTools(input: {
   userId: number
   chatPublicId: string
   chatSlug: string
+  siteUrl: string
   requestedEnabled: boolean | undefined
   existingToolCount: number
   reserve: { tools: number, bytes: number }
@@ -5317,11 +5387,20 @@ async function prepareBesidkaChatTools(input: {
   const { readBesidkaChatSettings, setBesidkaChatEnabled } = await import(
     '~~/server/utils/besidka-tools/chat-settings'
   )
-  const settings = await readBesidkaChatSettings(
-    db,
-    userId,
-    input.chatPublicId,
+  const { listChatExposedBesidkaTools } = await import(
+    '~~/server/utils/besidka-tools/registry'
   )
+  const { resolveBesidkaPermissionModes } = await import(
+    '~~/server/utils/besidka-tools/permissions'
+  )
+  const [settings, modes] = await Promise.all([
+    readBesidkaChatSettings(db, userId, input.chatPublicId),
+    resolveBesidkaPermissionModes(
+      userId,
+      listChatExposedBesidkaTools().map(besidkaTool => besidkaTool.name),
+      db,
+    ),
+  ])
   let isEnabled = settings.enabled
 
   if (
@@ -5360,21 +5439,11 @@ async function prepareBesidkaChatTools(input: {
     }
   }
 
-  const { listChatExposedBesidkaTools } = await import(
-    '~~/server/utils/besidka-tools/registry'
-  )
-  const { resolveBesidkaPermissionModes } = await import(
-    '~~/server/utils/besidka-tools/permissions'
-  )
-  const modes = await resolveBesidkaPermissionModes(
-    userId,
-    listChatExposedBesidkaTools().map(besidkaTool => besidkaTool.name),
-    db,
-  )
   const run = await adapter.buildBesidkaChatTools({
     db,
     userId,
     currentChatSlug: input.chatSlug,
+    siteUrl: input.siteUrl,
     modes,
     chatGrants: settings.alwaysAllowTools,
     maxTools: CONNECTOR_TOOLS_PER_REQUEST - input.existingToolCount
@@ -6475,6 +6544,80 @@ async function prepareKnowledgeExcerpts(
 }
 
 /**
+ * The bytes of a PDF or an Office file say little about its tokens: a scan of
+ * a few pages can have 10 MB. Such a file counts at most as a ten page PDF
+ * here, so a chat is never cut only because of one large file.
+ */
+function estimateTurnTokens(
+  messages: UIMessage[],
+  family: KnowledgeTokenFamily,
+  fileSizesByStorageKey: ReadonlyMap<string, number>,
+): number {
+  return messages.flatMap(message => message.parts).reduce((total, part) => {
+    const tokens = estimatePartTokens(part, family, fileSizesByStorageKey)
+    const isBinary = part.type === 'file'
+      && !part.mediaType.startsWith('text/')
+
+    return total + (isBinary
+      ? Math.min(tokens, KNOWLEDGE_LIMITS.nativePdfPageTokens * 10)
+      : tokens)
+  }, 0)
+}
+
+/**
+ * The history this send gives the model: the oldest turns are left out when
+ * the chat, the instructions, the tools and the room for project knowledge do
+ * not fit the context window together (BES-221). It is an estimate with the
+ * token factors of the knowledge budget.
+ */
+function fitSendHistory(input: {
+  messagesForAI: UIMessage[]
+  model: KnowledgeSendModel
+  chatInstructions: string | undefined
+  artifactContextBlock: string | null
+  toolGroupCount: number
+  hasProject: boolean
+  resumedParts: UIMessage['parts'] | null
+  fileSizesByStorageKey: ReadonlyMap<string, number>
+  logger: LoggerLike
+}): HistoryBudgetResult {
+  const { contextWindow } = input.model
+  const family = resolveKnowledgeTokenFamily(input.model)
+  const knowledgeTokens = input.hasProject
+    ? computeKnowledgeBudget(contextWindow).budgetTokens
+    : 0
+  const resumedTokens = input.resumedParts
+    ? estimateTextTokens(JSON.stringify(input.resumedParts), family)
+    : 0
+  const result = fitHistoryToContextWindow({
+    messages: input.messagesForAI,
+    contextWindow,
+    reservedOutputTokens: computeReservedOutputTokens(
+      input.model.maxOutputTokens,
+    ),
+    otherTokens: estimateTextTokens(input.chatInstructions ?? '', family)
+      + estimateTextTokens(input.artifactContextBlock ?? '', family)
+      + KNOWLEDGE_BUDGET.toolGroupTokens * input.toolGroupCount
+      + knowledgeTokens,
+    extraTokens: resumedTokens,
+    estimateTokens: (turn) => {
+      return estimateTurnTokens(turn, family, input.fileSizesByStorageKey)
+    },
+  })
+  const { omittedMessages, omittedTokens } = result
+
+  if (omittedMessages > 0) {
+    input.logger.set({
+      attributes: {
+        historyBudget: { contextWindow, omittedMessages, omittedTokens },
+      },
+    })
+  }
+
+  return result
+}
+
+/**
  * Everything project knowledge adds to one send: the resolved context, the
  * converted media turns and the pre-retrieval excerpts. `null` for a chat
  * outside a project, a project without knowledge, or any failure, which is
@@ -6488,6 +6631,8 @@ async function resolveSendKnowledge(input: {
   newMessageParts: UIMessage['parts']
   chatMessages: ReadonlyArray<StoredKnowledgeMessage>
   earlierMessages: UIMessage[]
+  /** The last answer may have been measured with turns that are gone now. */
+  isHistoryCut: boolean
   fileSizesByStorageKey: ReadonlyMap<string, number>
   baseInstructions: string | undefined
   toolGroupCount: number
@@ -6540,12 +6685,14 @@ async function resolveSendKnowledge(input: {
         family,
         input.fileSizesByStorageKey,
       ),
-      measuredHistoryTokens: readMeasuredHistoryTokens({
-        chatMessages: input.chatMessages,
-        newMessageId: input.newMessageId,
-        family,
-        fileSizesByStorageKey: input.fileSizesByStorageKey,
-      }),
+      measuredHistoryTokens: input.isHistoryCut
+        ? null
+        : readMeasuredHistoryTokens({
+          chatMessages: input.chatMessages,
+          newMessageId: input.newMessageId,
+          family,
+          fileSizesByStorageKey: input.fileSizesByStorageKey,
+        }),
       previousMode: readPreviousKnowledgeMode(input.chatMessages),
       estimated: {
         systemTokens: estimateTextTokens(input.baseInstructions ?? '', family),
@@ -6647,6 +6794,24 @@ function buildKnowledgeAwareMessagesForModel(input: {
  */
 function isProviderResolvedTool(tool: ModelTool): boolean {
   return !isExternalWebSearchTool(tool)
+}
+
+/**
+ * The steps of a request sent through `omitPromptCacheControl()`, so the cost
+ * estimate counts no cache writes for them.
+ */
+function withoutStepCacheWrites(
+  steps: readonly SearchAnswerContinuationStep[],
+  modelId: string,
+): SearchAnswerContinuationStep[] {
+  return steps.map(({ usage, providerMetadata, content, warnings }) => {
+    return {
+      usage: withOmittedCacheWrites(usage, modelId),
+      providerMetadata,
+      content,
+      warnings,
+    }
+  })
 }
 
 /**
