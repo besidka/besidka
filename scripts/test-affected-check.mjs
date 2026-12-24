@@ -4000,6 +4000,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/studio-publish.spec.ts'],
     },
     {
+      pattern: /^(scripts\/(pr|ios-check|ci\/ios-check)\.mjs|\.github\/workflows\/ios-check\.yml|tests\/unit\/scripts\/ios-check\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/ios-check.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/(pr|preview-sign-in|ci\/preview-sign-in)\.mjs|\.github\/workflows\/preview-sign-in\.yml|tests\/unit\/scripts\/preview-sign-in\.spec\.ts)$/,
       tests: ['tests/unit/scripts/preview-sign-in.spec.ts'],
     },
