@@ -3655,6 +3655,16 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern:
+        /^app\/(composables\/(open-chat-model|model)|utils\/(last-reply-model|replacement-model)|pages\/chats\/\[slug\])\.(ts|vue)$/,
+      tests: [
+        'tests/unit/composables/open-chat-model.spec.ts',
+        'tests/unit/utils/last-reply-model.spec.ts',
+        'tests/unit/composables/model.spec.ts',
+        'tests/e2e/chat/models-picker.spec.ts',
+      ],
+    },
+    {
       pattern: /^app\/utils\/retirement-notice\.ts$/,
       tests: [
         'tests/unit/components/ChatInput/ModelsTrigger/ModelDetail.spec.ts',
