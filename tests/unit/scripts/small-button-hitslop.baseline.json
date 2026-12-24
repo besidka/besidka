@@ -77,7 +77,7 @@
   "app/components/Profile/BesidkaTools/Permissions.vue": 1,
   "app/components/Profile/ConnectedApps/PermissionsEditor.vue": 2,
   "app/components/Profile/Connectors/ConnectDialog.client.vue": 3,
-  "app/components/Profile/Connectors/DetailPanel.vue": 8,
+  "app/components/Profile/Connectors/DetailPanel.vue": 7,
   "app/components/Profile/Connectors/Dialog.client.vue": 1,
   "app/components/Profile/Connectors/Directory.client.vue": 4,
   "app/components/Profile/Connectors/DirectoryCard.vue": 1,

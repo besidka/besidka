@@ -28,11 +28,17 @@ function hashWording(wording: string[]): string {
 }
 
 describe('connector consent wording and version', () => {
-  it('finds the transfer, sensitive-data and withdrawal parts', () => {
+  it('finds the transfer, risk, Auto mode, sensitive-data and withdrawal '
+    + 'parts', () => {
     const wording = readConsentWording().join('\n')
 
     expect(wording).toContain('outside the European Economic Area')
     expect(wording).toContain('no contract with this server')
+    expect(wording).toContain('There you may not be able to enforce your data '
+      + 'protection rights, and public authorities may be able to access the '
+      + 'data.')
+    expect(wording).toContain('In Auto mode, the AI can use this connector in '
+      + 'any chat without you turning it on there first.')
     expect(wording).toContain('anything from the chat')
     expect(wording).toContain('other people\'s data')
     expect(wording).toContain('withdraw this consent')

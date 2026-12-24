@@ -559,6 +559,30 @@ function isConsentCurrentFor(found: Discovery): boolean {
     || current.consent.issuerHost === found.issuerHost
 }
 
+/**
+ * A new consent text does not end the sign-in: the stored token or key still
+ * fits the server, so the dialog asks only for the consent. A server that
+ * now signs in through another issuer needs a new sign-in.
+ */
+function canKeepSignIn(found: Discovery): boolean {
+  const current = connector.value
+
+  if (
+    props.draft
+    || current?.consent.state !== 'outdated'
+    || (current.status !== 'ready' && current.status !== 'drifted')
+  ) {
+    return false
+  }
+
+  if (current.authType === 'oauth') {
+    return found.authType === 'oauth'
+      && current.consent.issuerHost === found.issuerHost
+  }
+
+  return current.authType === 'header'
+}
+
 function applyHeaderAuthDefault() {
   const declaredNames = preset.value?.headerName
     ? [preset.value.headerName]
@@ -754,6 +778,7 @@ async function giveConsent() {
       return
     }
 
+    const isSignInKept = canKeepSignIn(found)
     const isModeApplied = await applyToolMode()
 
     if (!isModeApplied) {
@@ -764,6 +789,13 @@ async function giveConsent() {
       method: 'POST',
       body: consentBody(found),
     })
+
+    if (isSignInKept) {
+      await finish(props.connectorId!)
+
+      return
+    }
+
     await refreshConnectors()
     await enterAuthStep(found)
   } catch (exception) {

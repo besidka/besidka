@@ -374,6 +374,9 @@ the registry search.
 - **The consent wording predates modes** and does not name them. It is still
   accurate; a sentence about Auto would need a `CONNECTOR_CONSENT_VERSION`
   bump, so it is left to the owner (DPIA section 6, item 34).
+  **Update 2026-12-24 (BES-446):** the owner approved two sentences, one on
+  the risks of a server outside the EEA (EDPB 2/2018, p. 7) and one on Auto,
+  and the bump to `2026-12-a`.
 - **Notice.** Owner decision of 2026-11-16: no notice emails, no
   `LEGAL_NOTICES` entry, no consent version bump. The "Owner items" timing
   advice above is the owner's to revisit.

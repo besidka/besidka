@@ -1488,6 +1488,25 @@ Engineer-drafted, not lawyer-reviewed.
   `CURRENT_CONSENT_VERSION` is unchanged.
 - **Records.** Art. 30 row 4a and DPIA section 3.18 and risk 123.
 
+## 2026-12-24 Connector consent text (BES-446): decisions
+
+Engineer-drafted, not lawyer-reviewed.
+
+- **Text.** The owner approved two exact sentences on 2026-12-24, and one
+  checkbox stays. Risks of a server outside the EEA (EDPB 2/2018, p. 7:
+  consent under Art. 49(1)(a) must be informed of them): "There you may not be
+  able to enforce your data protection rights, and public authorities may be
+  able to access the data." Auto mode: "In Auto mode, the AI can use this
+  connector in any chat without you turning it on there first."
+- **Everyone with a connector agrees once more.** `CONNECTOR_CONSENT_VERSION`
+  is `2026-12-a`. Until the user agrees, nothing is sent to that server. The
+  sign-in and the tool settings stay.
+- **Not chosen.** Three separate checkboxes (sensitive data, transfer,
+  storage), and leaving the text as it was.
+- **No announcement.** No email, no `LEGAL_NOTICES` entry, no change of the
+  Privacy Policy. `CURRENT_CONSENT_VERSION` is unchanged.
+- **Records.** Art. 30 change log, DPIA section 6, item 34.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

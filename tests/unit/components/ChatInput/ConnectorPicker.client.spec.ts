@@ -196,6 +196,20 @@ describe('ChatInput/ConnectorPicker', () => {
     expect(wrapper.emitted('toggle')).toEqual([['c3']])
   })
 
+  it('links a connector that waits for a new consent and keeps its switch',
+    async () => {
+      await mountPicker({
+        items: [{ ...items[0]!, needsConsent: true }, items[2]!],
+      })
+
+      expect(get('connector-picker-consent-notion').getAttribute('href'))
+        .toBe('/chats/connectors?connector=c1')
+      expect(get('connector-picker-mode-notion').textContent)
+        .toContain('Needs consent')
+      expect(find('connector-picker-toggle-notion')).not.toBeNull()
+      expect(find('connector-picker-consent-sentry')).toBeNull()
+    })
+
   it('marks a drifted connector with a soft badge only', async () => {
     await mountPicker()
 

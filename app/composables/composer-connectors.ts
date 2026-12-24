@@ -15,6 +15,7 @@ export interface ComposerConnectorItem {
   toolMode: ConnectorToolMode
   presetId: string | null
   isIconAvailable: boolean
+  needsConsent?: boolean
 }
 
 export type ConnectorEnableBlock = 'review' | 'connect'
@@ -197,6 +198,7 @@ export function useComposerConnectors(
           toolMode: connector.toolMode,
           presetId: connector.presetId,
           isIconAvailable: hasConnectorIcon(connector),
+          needsConsent: connector.consent.state !== 'current',
         }
       })
       .sort((left, right) => left.title.localeCompare(right.title))

@@ -241,6 +241,15 @@
                   >
                     Tools changed
                   </span>
+                  <NuxtLink
+                    v-if="item.needsConsent"
+                    :to="`/chats/connectors?connector=${item.id}`"
+                    class="btn btn-sm hitslop min-h-11 shrink-0 sm:min-h-8"
+                    :data-testid="`connector-picker-consent-${item.slug}`"
+                    @click="close"
+                  >
+                    Review consent
+                  </NuxtLink>
                   <input
                     type="checkbox"
                     class="toggle toggle-sm toggle-accent shrink-0"
@@ -548,6 +557,10 @@ function isRowDisabled(item: ComposerConnectorItem): boolean {
 function getModeText(item: ComposerConnectorItem): string {
   if (item.toolMode !== 'manual' && props.offIds.includes(item.id)) {
     return 'Off in this chat'
+  }
+
+  if (item.needsConsent) {
+    return 'Needs consent'
   }
 
   return CONNECTOR_TOOL_MODE_LABELS[item.toolMode]

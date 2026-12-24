@@ -541,11 +541,14 @@ of an id and store nothing until the connect succeeds. All requests go through
 2. **Consent** (dialog, `POST /api/v1/connectors/[id]/consent`). The dialog
    names the host (and the issuer host when different) in plain text and shows
    the text from the pre-check, question 2: the server may be outside the EEA
-   with no adequacy decision; Besidka has no contract with it and offers no
-   safeguard; the server keeps, uses and shares what it receives under its
-   own terms; what is sent (the arguments the AI writes into each call, which
-   can include anything from the chat, and the access token); results come
-   back and are stored in the chat; the consent can be withdrawn. It adds the
+   with no adequacy decision; there the user may not be able to enforce data
+   protection rights and public authorities may be able to access the data;
+   Besidka has no contract with it and offers no safeguard; the server keeps,
+   uses and shares what it receives under its own terms; what is sent (the
+   arguments the AI writes into each call, which can include anything from the
+   chat, and the access token); in Auto mode the AI can use the connector in
+   any chat; results come back and are stored in the chat; the consent can be
+   withdrawn. It adds the
    third-party-data advice (pre-check question 3): results can hold other
    people's data, which the user's consent does not cover. One real checkbox
    with a visible label covers the two named parts (transfer, Art. 49(1)(a);
@@ -761,7 +764,8 @@ Choices that differ from or add to sections 5.1 to 5.4 and 14:
   SHA-256, failures only, failing open when KV errors). Over the budget, or on
   any error, it redirects to `/chats/connectors?error=<code>`.
 - **Consent gate (server side only).** `CONNECTOR_CONSENT_VERSION` is
-  `2026-11-a` in `shared/utils/connectors-policy.ts`. The consent route
+  `2026-12-a` in `shared/utils/connectors-policy.ts` (`2026-11-a` until
+  BES-446). The consent route
   stores the origin, the issuer host the dialog showed, the version and the
   time, and needs a current sign-up consent. `oauth/start`, `credentials` and
   enabling refuse with `CONNECTOR_CONSENT_REQUIRED` when the consent is
@@ -3739,7 +3743,14 @@ Choices that differ from or add to sections 5.2, 6.1, 7.3 and 10:
   `shared/utils/connectors-policy.ts` pins it, and
   `tests/unit/utils/connectors-consent-text.spec.ts` fails when the wording
   changes, like `CURRENT_CONSENT_TEXT_SHA256`. `CONNECTOR_CONSENT_VERSION`
-  stays `2026-11-a` (this is its first wording). The dialog skips the
+  is `2026-12-a`: the second wording (BES-446) names the risks of a server
+  outside the EEA and the Auto mode, so every connector asks once more. The
+  sign-in stays: when only the text is out of date and the connector is
+  signed in at the same issuer (or holds a key), the dialog ends after the
+  consent. Until then nothing is sent to the server. The connector page shows
+  "Needs consent" and "Review consent", the chat picker links there from the
+  row, and an Auto connector is left out of a message without an error. The
+  dialog skips the
   consent when it is current for the same origin and issuer host, sends the
   issuer host discovery returned, and announces each step in an `aria-live`
   region. Focus moves into the dialog and back (`showModal`, the close
