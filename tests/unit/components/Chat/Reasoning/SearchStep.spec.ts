@@ -278,6 +278,30 @@ describe('Chat/Reasoning/SearchStep', () => {
       .not.toContain('pointer-coarse:min-h-12')
   })
 
+  it('makes each result link a 48px row on touch', async () => {
+    const wrapper = await mountStep(createData({
+      results: [
+        { title: 'One', url: 'https://example.com/one' },
+        { title: 'Two', url: 'https://x.test/2', internalPath: '/chats/abc1' },
+      ],
+    }))
+
+    await trigger(wrapper).trigger('click')
+
+    const testIds = [
+      'reasoning-search-step-link',
+      'reasoning-search-step-chat-link',
+    ]
+
+    for (const testId of testIds) {
+      expect(wrapper.get(`[data-testid="${testId}"]`).classes())
+        .toEqual(expect.arrayContaining([
+          'pointer-coarse:min-h-12',
+          'pointer-coarse:min-w-12',
+        ]))
+    }
+  })
+
   it('omits the "more" line when every result is shown', async () => {
     const results = Array.from({ length: 10 }, (_value, index) => {
       return {

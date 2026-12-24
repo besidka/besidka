@@ -103,7 +103,7 @@
       <ul
         v-else
         data-testid="reasoning-search-step-results"
-        class="flex flex-col gap-1.5"
+        class="flex flex-col gap-1.5 pointer-coarse:-mt-2 pointer-coarse:gap-0"
       >
         <li
           v-for="(result, resultIndex) in visibleResults"
@@ -122,7 +122,11 @@
             v-tooltip="result.title"
             :to="result.internalPath"
             data-testid="reasoning-search-step-chat-link"
-            class="link link-hover min-w-0 truncate text-left"
+            class="
+              link link-hover min-w-0 truncate text-left
+              pointer-coarse:min-h-12 pointer-coarse:min-w-12
+              pointer-coarse:content-center
+            "
           >
             {{ result.title }}
           </NuxtLink>
@@ -131,7 +135,10 @@
             v-tooltip="result.title"
             type="button"
             data-testid="reasoning-search-step-link"
-            class="link link-hover min-w-0 truncate text-left"
+            class="
+              link link-hover min-w-0 truncate text-left
+              pointer-coarse:min-h-12 pointer-coarse:min-w-12
+            "
             @click="openResearchLink(result.url)"
           >
             {{ result.title }}

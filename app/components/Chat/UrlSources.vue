@@ -6,7 +6,7 @@
     <summary
       :id="`sources-url-${message.id}-label`"
       :aria-controls="`sources-url-${message.id}-content`"
-      class="collapse-title flex items-center gap-1 p-0 text-xs"
+      class="collapse-title flex items-center gap-1 p-0 text-xs pointer-coarse:min-h-12"
     >
       <Icon name="lucide:link" size="12" />
       <span>Sources</span>
@@ -21,12 +21,20 @@
     <div
       :id="`sources-url-${message.id}-content`"
     >
-      <div class="flex flex-wrap gap-2 pt-4 px-3">
+      <div
+        class="
+          flex flex-wrap gap-2 pt-4 px-3
+          pointer-coarse:gap-y-7 pointer-coarse:pb-3.5
+        "
+      >
         <button
           v-for="source in sources"
           :key="source.sourceId"
           type="button"
-          class="link badge badge-soft badge-sm gap-1 no-underline"
+          class="
+            link badge badge-soft badge-sm gap-1 no-underline
+            pointer-coarse:hitslop
+          "
           @click="openLink(source)"
         >
           <span class="max-w-32 truncate text-xs">{{ getLabel(source) }}</span>

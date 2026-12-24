@@ -53,6 +53,14 @@ describe('Chat/UrlSources', () => {
     expect(wrapper.find('summary').exists()).toBe(false)
   })
 
+  it('gives the title and each source a 48px tap area on touch', async () => {
+    const wrapper = await mountUrlSources([createSource()])
+
+    expect(wrapper.get('summary').classes())
+      .toContain('pointer-coarse:min-h-12')
+    expect(wrapper.get('button').classes()).toContain('pointer-coarse:hitslop')
+  })
+
   it('always shows the hostname, ignoring a short clean title', async () => {
     const wrapper = await mountUrlSources([
       createSource({

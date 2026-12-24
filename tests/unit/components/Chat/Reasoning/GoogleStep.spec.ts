@@ -50,6 +50,13 @@ describe('Chat/Reasoning/GoogleStep', () => {
       expect(link.text()).toBe('Open in Google Drive')
     })
 
+  it('makes the link a 48px row on touch', async () => {
+    const wrapper = await mountStep(data())
+
+    expect(wrapper.get('[data-testid="reasoning-google-step-link"]').classes())
+      .toContain('pointer-coarse:min-h-12')
+  })
+
   it('shows the name with no link when the stored link is missing',
     async () => {
       const wrapper = await mountStep(data({
