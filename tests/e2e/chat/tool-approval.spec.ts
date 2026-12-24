@@ -146,6 +146,7 @@ test('an allowed call resumes the same reply with the answer', async ({ browser 
       }],
     },
     timeZone: browserTimeZone,
+    runId: expect.any(String),
   }])
 })
 
@@ -211,6 +212,7 @@ test('two calls send one request once both are answered', async ({ browser }) =>
       ],
     },
     timeZone: browserTimeZone,
+    runId: expect.any(String),
   })
 })
 
