@@ -199,7 +199,7 @@ which is why its Auto mode can guess up front.
 | Tool registration | `server/utils/providers/{anthropic,openai,google}.ts` (the tool key is always `code_execution`) |
 | Stream transform | `server/utils/code-execution/stream.ts` |
 | Compact form | `server/utils/code-execution/compact.ts`, `shared/utils/code-execution.ts` |
-| Output files | `container-files.ts`, `file-types.ts`, `persist-container-files.ts` |
+| Output files | `container-files.ts`, `inline-files.ts` (Gemini), `file-types.ts`, `persist-container-files.ts` |
 | Document validation seam | `document-validation.ts` |
 | Provider cleanup | `provider-cleanup.ts` |
 | Cost | `server/utils/ai/code-execution-cost.ts` |
@@ -212,7 +212,7 @@ The stream transform sits between the AI SDK UI stream and its two readers
   Anthropic stdout, provider file ids, container ids and OpenAI image URLs
   never leave the server;
 - files are collected (Anthropic result `file_id`s, OpenAI
-  `container_file_citation` source chunks), downloaded at the end of each step
+  `container_file_citation` source chunks, Gemini inline files), downloaded at the end of each step
   with the user's key, and announced as ordinary `file` chunks plus one
   `data-code-execution-files` chunk for the skipped ones;
 - while a step stores its files, the stream carries a
@@ -393,7 +393,9 @@ looks alike (`Image` from PIL for a file named `image.png`) does not count. Anth
 tied to their run; OpenAI citations are tied to the step, so an OpenAI file
 is edited when any run of its step named a user image. A run that opens the
 photos without naming them (a glob or a directory listing) is not matched
-and keeps the AI-generated mark, the safer side. Gemini saves no files. An
+and keeps the AI-generated mark, the safer side. Gemini mounts attachments
+as `input_file_<n>.<ext>`, so its images are edited when the code of their run
+names such an image. An
 edited image gets `compositeWithTrainedAlgorithmicMedia` in the IPTC tag and
 `edited=1` next to `generated=1` in its URL, and the chat card, the
 full-size view and the context panel say "Edited with AI" instead of
@@ -412,6 +414,28 @@ preview (BES-568). It is not on the Documents page, which lists only
 Anthropic's container files are only returned from the top level of
 `$OUTPUT_DIR`; OpenAI's come from the container the code ran in. The system
 instruction tells the model both.
+
+### Files from Gemini (BES-585)
+
+Gemini has no file ids and no output folder. After the result of a run the API
+returns the files as inline data without names: first the matplotlib figures
+that are still open, then everything the run wrote to its working folder,
+newest first (checked live on 2026-12-24 with `gemini-3.6-flash` and
+`gemini-2.5-flash-lite`). A file written anywhere else, such as `/mnt/data`,
+never comes back, so the instruction tells the model to use plain file names.
+
+`inline-files.ts` keeps these chunks away from the client and the stored
+message and hands them to `persistContainerFiles` like any other output file.
+
+- **Names** come from the code of the run: the names it writes are matched
+  with the files of the same type from the end of the list. When they do not
+  explain every file (an f-string name, for example), the files are called
+  `chart.png`, `chart-2.png`, `file.csv` and so on. A wrong name is worse than
+  a neutral one.
+- **Shown once**: a figure that is both saved and left open comes back twice.
+  The exact copy is always dropped. The open figure at another resolution is
+  dropped only when the code saves every figure it creates.
+- Nothing is requested or deleted at Google for these files.
 
 ## What Besidka deletes at the provider
 
@@ -545,7 +569,8 @@ and not to use ids. The files saved this way are not saved again at the end of
 the step.
 
 Not on OpenAI: its files are known only from citations in the final text,
-which come after the tool call. Not on Gemini, which saves no files. The tool
+which come after the tool call. Not on Gemini, whose files come without
+names after the run. The tool
 is a read for the approval policy (`classifyNativeTool`): it stores what the
 reply would store anyway and sends nothing anywhere.
 

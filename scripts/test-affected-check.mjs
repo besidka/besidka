@@ -3091,6 +3091,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/code-execution/container-files.spec.ts',
     'tests/unit/utils/code-execution/document-validation.spec.ts',
     'tests/unit/utils/code-execution/file-types.spec.ts',
+    'tests/unit/utils/code-execution/inline-files.spec.ts',
     'tests/unit/utils/code-execution/input-files.spec.ts',
     'tests/unit/utils/code-execution/message-parts.spec.ts',
     'tests/unit/utils/code-execution/persist-container-files.spec.ts',
