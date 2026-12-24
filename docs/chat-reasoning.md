@@ -153,6 +153,7 @@ against the primary docs on 2026-10-15.
 | `gemini-3.7-flash` | not documented | unchanged | — | no page found |
 | `gemini-2.5-flash`, `gemini-2.5-flash-lite` | yes (budget 0) | unchanged | dynamic / off | [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking) |
 | `claude-fable-5-2` | no | `cannotDisable` | `high` | [Anthropic effort](https://platform.claude.com/docs/en/build-with-claude/effort): "The API default is `high`. Adaptive thinking is always on" |
+| `claude-opus-5-6`, `claude-sonnet-5-6` | no | `cannotDisable` | `medium` | [Anthropic effort](https://platform.claude.com/docs/en/build-with-claude/effort) (checked 2026-12-24): "Adaptive thinking is always on" for both; `disabled` and `between_tools` return a 400 |
 | `claude-opus-5-5` | no | `cannotDisable` | `medium` | [Anthropic effort](https://platform.claude.com/docs/en/build-with-claude/effort): "Adaptive thinking is always on and can't be turned off" |
 | other Claude models | yes | unchanged | — | [Anthropic thinking troubleshooting](https://platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting) |
 | `deepseek-flash`, `deepseek-v4-pro` | yes (`thinking: disabled`, effort `none`) | levels `low`, `high` + Off | `high` | [DeepSeek thinking mode](https://api-docs.deepseek.com/guides/thinking_mode); `minimal` maps to `low`, `medium`/`xhigh` to `high`, `max` unused |
