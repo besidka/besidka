@@ -18,6 +18,7 @@ const INPUT_IMAGE_PATTERN = /\binput_file_\d+\.(?:png|jpe?g|webp)\b/i
 const STRING_LITERAL_PATTERN = /(['"])((?:(?!\1)[^\\\r\n]){1,200})\1/g
 const READ_CALL_PATTERN
   = /(?:\bread_\w+|\bimread|\bload\w*|\bImage\.open|\bopen)\(\s*$/
+const MENTION_CALL_PATTERN = /\b(?:print|endswith|glob)\([^)\r\n;]*$/
 const WRITE_MODE_PATTERN = /^\s*,\s*(?:mode\s*=\s*)?['"][wax]/
 const FALLBACK_IMAGE_NAME = 'chart'
 const FALLBACK_FILE_NAME = 'file'
@@ -66,8 +67,10 @@ function toCanonicalExtension(extension: string): string {
 
 /**
  * The file names of one type that the code writes, in code order. A name the
- * code only reads is left out. `hasComputedName` says that some name is built
- * at run time (an f-string, `name + '.png'`), so the list is not complete.
+ * code only reads, prints ("Chart saved as dice.png") or looks for
+ * (`endswith('.csv')`) is left out. `hasComputedName` says that some name is
+ * built at run time (an f-string, `name + '.png'`), so the list is not
+ * complete.
  */
 function readWrittenNames(code: string, extension: string): WrittenNames {
   const names = new Map<string, string>()
@@ -83,17 +86,22 @@ function readWrittenNames(code: string, extension: string): WrittenNames {
       continue
     }
 
+    const codeBefore = code.slice(Math.max(0, match.index - 200), match.index)
+
+    if (MENTION_CALL_PATTERN.test(codeBefore)) {
+      continue
+    }
+
     if (/[{}%*]/.test(literal) || literal.startsWith('.')) {
       hasComputedName = true
 
       continue
     }
 
-    const isRead = READ_CALL_PATTERN.test(
-      code.slice(Math.max(0, match.index - 60), match.index),
-    ) && !WRITE_MODE_PATTERN.test(
-      code.slice(match.index + match[0].length).slice(0, 40),
-    )
+    const isRead = READ_CALL_PATTERN.test(codeBefore)
+      && !WRITE_MODE_PATTERN.test(
+        code.slice(match.index + match[0].length).slice(0, 40),
+      )
 
     if (isRead || INPUT_FILE_PATTERN.test(literal)) {
       continue

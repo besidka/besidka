@@ -60,6 +60,19 @@ describe('resolveInlineRunFiles', () => {
       .toEqual([['c.png', 'SAVED']])
   })
 
+  it('takes no name from a message or a file check', () => {
+    expect(resolve(
+      'plt.figure()\nplt.savefig("dice.png")\n'
+      + 'print("Bar chart saved as dice.png")',
+      [png('SMALL'), png('SAVED')],
+    )).toEqual([['dice.png', 'SAVED']])
+    expect(resolve(
+      'df.to_csv("squares.csv")\n'
+      + 'print([f for f in os.listdir(".") if f.endswith((".csv", ".png"))])',
+      [csv('T')],
+    )).toEqual([['squares.csv', 'T']])
+  })
+
   it('keeps a figure that was only shown', () => {
     expect(resolve(
       'plt.figure()\nplt.savefig("c.png")\nplt.figure()\nplt.show()',
