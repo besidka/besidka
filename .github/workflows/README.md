@@ -18,7 +18,7 @@ CI/CD workflows for building, testing, and deploying Besidka to Cloudflare Worke
 │  ├─ preview-build.yml (pull_request, unprivileged)               │
 │  │   ├─ gate (PR open? build or reuse?)                          │
 │  │   ├─ static | unit | integration | build (full suite)         │
-│  │   ├─ e2e x4 shards (after build)                              │
+│  │   ├─ e2e x3 shards (after build)                              │
 │  │   └─ summary (PR comment + pending deploy status)             │
 │  │                                                               │
 │  ├─ scripts-check.yml (scripts/, .github/ or their tests)       │
@@ -42,7 +42,7 @@ CI/CD workflows for building, testing, and deploying Besidka to Cloudflare Worke
 │  └─ production.yml                                               │
 │      ├─ gate (reuse the merged PR's full-suite result?)          │
 │      ├─ static | unit | integration (skipped when reused)        │
-│      ├─ build (always) → e2e x4 shards (skipped when reused)     │
+│      ├─ build (always) → e2e x3 shards (skipped when reused)     │
 │      ├─ deploy job (main only, after all of the above)           │
 │      │   Migrates the DBs and deploys main's own build           │
 │      │                                                           │
@@ -111,7 +111,7 @@ The jobs form a parallel graph instead of one long serial job:
 gate ─┬─ static ───────────────────────────────┐
       ├─ unit (shards 1/3 to 3/3) ─────────────┤
       ├─ integration ──────────────────────────┼─ summary
-      └─ build ─── e2e (shards 1/4 to 4/4) ───┘
+      └─ build ─── e2e (shards 1/3 to 3/3) ───┘
 ```
 
 1. `gate` checks the PR is still open, then runs
@@ -137,13 +137,12 @@ gate ─┬─ static ───────────────────�
 4. `build` builds the application and uploads the `preview-build` and
    `preview-drizzle` artifacts. The `preview-drizzle` artifact holds the
    committed `.drizzle` directory; nothing generates migrations in CI
-5. `e2e` runs after `build` as four parallel shards of the full suite
-   (`node scripts/ci/e2e-shards.mjs i/4`, which runs the spec files of shard
+5. `e2e` runs after `build` as three parallel shards of the full suite
+   (`node scripts/ci/e2e-shards.mjs i/3`, which runs the spec files of shard
    `i` and nothing else; see "E2E shards" below). Each shard downloads the
    `preview-build` artifact and has its own `wrangler dev` and local D1, so
-   shards never share state. Inside shards 1 to 3 two lanes run side by side,
-   each with its own `auth.setup` user and one worker; shard 4 has one lane for
-   the specs that need the runner to themselves. Every shard
+   shards never share state. Inside a shard two lanes run side by side,
+   each with its own `auth.setup` user and one worker. Every shard
    uploads `playwright-report-<i>` (always) and `wrangler-logs-<i>` (on
    failure). `fail-fast` is off so one failing shard does not hide the others
 6. `summary` runs only when `gate` did not skip and every other job succeeded,
@@ -264,7 +263,7 @@ form a parallel graph:
 gate ─┬─ static ───────────────────┐
       ├─ unit (3 shards) ──────────┤
       ├─ integration ──────────────┼─ deploy ─┬─ indexnow
-      ├─ build ─── e2e (4 shards) ─┘          └─ deploy-preview ─┐
+      ├─ build ─── e2e (3 shards) ─┘          └─ deploy-preview ─┐
       └─ playwright-cache                                       └─ cleanup
 ```
 
@@ -320,8 +319,8 @@ Playwright version, and a new PR branch can only restore the cache that `main`
 saved. It is `continue-on-error`, so a failed install never reddens the run.
 
 **e2e**: After a successful `build`, and skipped with the other test jobs when
-`gate` outputs `skip-tests=true`, four parallel shards of the full Playwright
-suite (`node scripts/ci/e2e-shards.mjs i/4`), each with its own `wrangler dev`
+`gate` outputs `skip-tests=true`, three parallel shards of the full Playwright
+suite (`node scripts/ci/e2e-shards.mjs i/3`), each with its own `wrangler dev`
 and local D1. Each shard downloads the `preview-build` artifact, so
 E2E tests the exact bundle that `deploy` ships. Shards upload
 `playwright-report-<i>` and, on failure, `wrangler-logs-<i>`.
@@ -442,8 +441,7 @@ rule and runs the files of its shard. Every shard computes the same assignment,
 so each test runs exactly once.
 
 A shard runs its files in two **lanes** (`LANES_PER_SHARD`), side by side on
-one runner. The last shard has one lane, with the specs that fail when another
-lane takes the CPU (`FILES_THAT_RUN_ALONE`). The script passes the files of each lane in `E2E_LANES`, and
+one runner. The script passes the files of each lane in `E2E_LANES`, and
 `playwright.config.ts` turns every lane into its own `setup-<n>` and
 `chromium-<n>` project with one worker and its own signed-in user, so the specs
 that use that user never see each other's chats and history. The lanes do share
