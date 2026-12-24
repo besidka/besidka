@@ -46,7 +46,7 @@ skip caching, with no error and no cache fields in usage.
 
 | Models | Minimum tokens |
 |---|---|
-| Opus 5.5, Opus 5, Sonnet 5.5, Fable 5.x, Haiku 5.5 | 512 |
+| Opus 5.6, Opus 5.5, Opus 5, Sonnet 5.6, Sonnet 5.5, Fable 5.x, Haiku 5.5 | 512 |
 | Sonnet 5, Sonnet 4.x, Opus 4.8, Opus 4.1, Opus 4 | 1024 |
 | Opus 4.7 | 2048 |
 | Opus 4.6, Opus 4.5, Haiku 4.5 | 4096 |
@@ -109,7 +109,8 @@ can't be turned off"
 ([effort docs](https://platform.claude.com/docs/en/build-with-claude/effort)).
 `claude-opus-5-5` is therefore curated with `cannotDisable: true` and
 `defaultLevel: 'medium'`: the menu has no `Off`, and `off` is sent and
-persisted as `medium`. Every other Claude model still offers `Off`. See
+persisted as `medium`. The models that work the same way are listed below;
+every other Claude model still offers `Off`. See
 [`docs/chat-reasoning.md`](../chat-reasoning.md#models-that-cannot-disable-reasoning).
 
 `claude-fable-5-2` (added 2026-12-15, BES-621, $8 / $40) is curated the
@@ -118,10 +119,18 @@ is `high`. Adaptive thinking is always on". It was already in
 `ANTHROPIC_PRESERVED_THINKING_MODEL_IDS`, so the thinking-block binding below
 applies to it with no code change.
 
+`claude-opus-5-6` and `claude-sonnet-5-6` (added 2026-12-24, BES-695) are
+curated the same way with `defaultLevel: 'medium'`, the API default of both.
+Sonnet 5.6 differs from Sonnet 5.5 here: 5.5 can be switched off, while 5.6
+answers 400 to `disabled` and `between_tools`. Opus 5.6 also requires 30-day
+data retention, like the Fable models: a key from an organization with a zero
+data retention arrangement gets a 400, unless Anthropic made that organization
+eligible for the model.
+
 ## Thinking blocks and the prefix check
 
-Claude Fable 5.1 and 5.2, Mythos 5.1 and 5.2, Opus 5.5, Sonnet 5.5 and
-Haiku 5.5 bind every thinking block to what came before it. Anthropic's
+Claude Fable 5.1 and 5.2, Mythos 5.1 and 5.2, Opus 5.5 and 5.6, Sonnet 5.5
+and 5.6 and Haiku 5.5 bind every thinking block to what came before it. Anthropic's
 [preserved thinking docs](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking)
 say a block is tied to "`system`, `tools`, and every earlier message. If any
 of them changes, the block fails the prefix check, and the request can get a
@@ -202,7 +211,7 @@ relative to the base input price:
 | Cache write, 5 minute TTL | 1.25x |
 | Cache write, 1 hour TTL | 2x |
 | Cache read | 0.1x |
-| Cache read, Opus 5.5 and Sonnet 5.5 | 0.05x |
+| Cache read, Opus 5.6, Opus 5.5, Sonnet 5.6 and Sonnet 5.5 | 0.05x |
 | Cache read, Fable 5.1 | 0.025x |
 
 In AI SDK 7, `usage.inputTokens` is the total prompt size

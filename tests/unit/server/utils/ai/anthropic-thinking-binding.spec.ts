@@ -7,6 +7,7 @@ import {
   TOOL_INDEX_LOAD_TOOL_NAME,
   TOOL_INDEX_USE_CONNECTOR_TOOL_NAME,
 } from '#shared/utils/tool-index'
+import anthropic from '~~/providers/anthropic'
 import { createToolIndex } from '~~/server/utils/ai/tool-index'
 import {
   hasSignedAnthropicReasoning,
@@ -607,4 +608,19 @@ describe('withAnthropicThinkingBinding', () => {
         providerOptions: { anthropic: { thinking } },
       })
     })
+})
+
+describe('curated Claude models that always think', () => {
+  it('all get the thinking binding', () => {
+    const alwaysThinking = anthropic.models.filter((model) => {
+      return model.reasoning && 'cannotDisable' in model.reasoning
+    })
+
+    expect(alwaysThinking.length).toBeGreaterThan(0)
+
+    for (const model of alwaysThinking) {
+      expect(getAnthropicThinkingBinding(model.id, 'medium'), model.id)
+        .toBeDefined()
+    }
+  })
 })
