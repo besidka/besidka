@@ -141,20 +141,35 @@ describe('useDropdownPlacement', () => {
     expect(isFlippedUp.value).toBe(false)
   })
 
-  it('tells the menu how much room its side has', () => {
+  it('tells a menu that does not fit how much room its side has', () => {
+    setVisualViewport({ offsetTop: 0, height: 300 })
+
     const { dropdown, trigger, updatePlacement } = setup(100)
 
     dropdown.open = true
     updatePlacement()
 
     expect(dropdown.style.getPropertyValue('--dropdown-free-height'))
-      .toBe('652px')
+      .toBe('152px')
 
-    placeTrigger(trigger, 700)
+    placeTrigger(trigger, 200)
     updatePlacement()
 
     expect(dropdown.style.getPropertyValue('--dropdown-free-height'))
-      .toBe('684px')
+      .toBe('184px')
+  })
+
+  it('sets no height for a menu that fits, also after it did not', () => {
+    setVisualViewport({ offsetTop: 0, height: 300 })
+
+    const { dropdown, updatePlacement } = setup(100)
+
+    dropdown.open = true
+    updatePlacement()
+    setVisualViewport({ offsetTop: 0, height: 800 })
+    updatePlacement()
+
+    expect(dropdown.style.getPropertyValue('--dropdown-free-height')).toBe('')
   })
 
   it('falls back to innerHeight without a visual viewport', () => {

@@ -73,64 +73,66 @@
         :class="isFlippedUp ? 'pb-2' : 'pt-2'"
         data-testid="shared-artifact-row-actions-menu"
       >
-        <ul
-          tabindex="0"
-          class="menu menu-sm menu-touch bg-base-100 rounded-box shadow-lg w-64 p-1"
-        >
-          <li>
-            <NuxtLink
-              :to="openLink"
-              data-testid="shared-artifact-action-open"
-              @click="closeDropdown"
-            >
-              <Icon
-                name="lucide:panel-right-open"
-                size="14"
-              />
-              Open
-            </NuxtLink>
-          </li>
-          <li>
-            <button
-              type="button"
-              data-testid="shared-artifact-action-copy"
-              @click="onCopy"
-            >
-              <Icon
-                name="lucide:copy"
-                size="14"
-              />
-              Copy link
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              data-testid="shared-artifact-action-manage"
-              @click="onManage"
-            >
-              <Icon
-                name="lucide:share-2"
-                size="14"
-              />
-              Manage…
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              class="text-error"
-              data-testid="shared-artifact-action-revoke"
-              @click="onRevoke"
-            >
-              <Icon
-                name="lucide:link-2-off"
-                size="14"
-              />
-              Revoke all
-            </button>
-          </li>
-        </ul>
+        <div class="rounded-box bg-base-100 shadow-lg">
+          <ul
+            tabindex="0"
+            class="menu menu-sm menu-touch rounded-box w-64 p-1"
+          >
+            <li>
+              <NuxtLink
+                :to="openLink"
+                data-testid="shared-artifact-action-open"
+                @click="closeDropdown"
+              >
+                <Icon
+                  name="lucide:panel-right-open"
+                  size="14"
+                />
+                Open
+              </NuxtLink>
+            </li>
+            <li>
+              <button
+                type="button"
+                data-testid="shared-artifact-action-copy"
+                @click="onCopy"
+              >
+                <Icon
+                  name="lucide:copy"
+                  size="14"
+                />
+                Copy link
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                data-testid="shared-artifact-action-manage"
+                @click="onManage"
+              >
+                <Icon
+                  name="lucide:share-2"
+                  size="14"
+                />
+                Manage…
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                class="text-error"
+                data-testid="shared-artifact-action-revoke"
+                @click="onRevoke"
+              >
+                <Icon
+                  name="lucide:link-2-off"
+                  size="14"
+                />
+                Revoke all
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
     </details>
   </li>

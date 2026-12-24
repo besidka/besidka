@@ -43,7 +43,11 @@ export function useDropdownPlacement(
     const freeHeight = (isFlippedUp.value ? spaceAbove : spaceBelow)
       - MENU_GAP_PX
 
-    dropdown.style.setProperty(FREE_HEIGHT_PROPERTY, `${freeHeight}px`)
+    const list = menu.querySelector<HTMLElement>('.menu') ?? menu
+
+    if (list.offsetHeight > freeHeight) {
+      dropdown.style.setProperty(FREE_HEIGHT_PROPERTY, `${freeHeight}px`)
+    }
   }
 
   return {

@@ -59,36 +59,38 @@
         class="dropdown-content z-50 w-64"
         :class="isFlippedUp ? 'pb-2' : 'pt-2'"
       >
-        <ul class="menu menu-sm menu-touch w-64 rounded-box bg-base-100 p-1 shadow-lg">
-          <li>
-            <button
-              type="button"
-              data-testid="save-to-google-drive-convert"
-              @click="onSave(true)"
-            >
-              <Icon
-                :name="GOOGLE_DRIVE_ICON"
-                size="14"
-                aria-hidden="true"
-              />
-              {{ convertLabel }}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              data-testid="save-to-google-drive-original"
-              @click="onSave(false)"
-            >
-              <Icon
-                name="lucide:file"
-                size="14"
-                aria-hidden="true"
-              />
-              {{ officeLabel }}
-            </button>
-          </li>
-        </ul>
+        <div class="rounded-box bg-base-100 shadow-lg">
+          <ul class="menu menu-sm menu-touch w-64 rounded-box p-1">
+            <li>
+              <button
+                type="button"
+                data-testid="save-to-google-drive-convert"
+                @click="onSave(true)"
+              >
+                <Icon
+                  :name="GOOGLE_DRIVE_ICON"
+                  size="14"
+                  aria-hidden="true"
+                />
+                {{ convertLabel }}
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                data-testid="save-to-google-drive-original"
+                @click="onSave(false)"
+              >
+                <Icon
+                  name="lucide:file"
+                  size="14"
+                  aria-hidden="true"
+                />
+                {{ officeLabel }}
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
     </details>
     <button

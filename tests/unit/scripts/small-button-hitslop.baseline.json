@@ -146,7 +146,6 @@
   "app/components/prose/MermaidViewer.client.vue": 4,
   "app/components/prose/PreStream.vue": 7,
   "app/components/ui/Alert.vue": 1,
-  "app/components/ui/Confirmation.vue": 4,
   "app/components/ui/Form/PasteButton.vue": 1,
   "app/components/ui/Message.vue": 1,
   "app/components/ui/SearchInput.vue": 1,

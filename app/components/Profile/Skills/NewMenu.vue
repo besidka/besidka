@@ -18,25 +18,27 @@
         :class="isFlippedUp ? 'pb-2' : 'pt-2'"
         data-testid="skills-new-menu"
       >
-        <ul class="menu menu-sm menu-touch bg-base-100 rounded-box shadow-lg w-64 p-1">
-          <li
-            v-for="item in items"
-            :key="item.action"
-          >
-            <button
-              type="button"
-              :data-testid="`skills-new-${item.action}`"
-              @click="onSelect(item.action)"
+        <div class="rounded-box bg-base-100 shadow-lg">
+          <ul class="menu menu-sm menu-touch rounded-box w-64 p-1">
+            <li
+              v-for="item in items"
+              :key="item.action"
             >
-              <Icon
-                :name="item.icon"
-                size="14"
-                aria-hidden="true"
-              />
-              {{ item.label }}
-            </button>
-          </li>
-        </ul>
+              <button
+                type="button"
+                :data-testid="`skills-new-${item.action}`"
+                @click="onSelect(item.action)"
+              >
+                <Icon
+                  :name="item.icon"
+                  size="14"
+                  aria-hidden="true"
+                />
+                {{ item.label }}
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
     </details>
 
@@ -69,7 +71,7 @@
           >
             <button
               type="button"
-              class="min-h-11"
+              class="min-h-12"
               :data-testid="`skills-new-sheet-${item.action}`"
               @click="onSelect(item.action)"
             >

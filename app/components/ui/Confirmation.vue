@@ -28,7 +28,8 @@
         <button
           type="button"
           data-testid="confirmation-decline"
-          class="btn btn-ghost btn-sm"
+          class="btn btn-ghost btn-sm hitslop"
+          :class="{ 'pointer-coarse:min-h-12': actions.length > 1 }"
           @click="decline"
         >
           {{ confirmation ? labelDecline : 'Close' }}
@@ -37,7 +38,7 @@
           v-if="confirmation && actions.length === 1"
           type="button"
           data-testid="confirmation-action-0"
-          class="btn btn-sm"
+          class="btn btn-sm hitslop"
           :class="{
             'btn-primary': !confirmation?.alert,
             'btn-error': confirmation?.alert
@@ -54,7 +55,7 @@
           <button
             type="button"
             data-testid="confirmation-action-0"
-            class="btn light:btn-primary dark:btn-secondary btn-sm join-item rounded-l-full rounded-r-none"
+            class="btn light:btn-primary dark:btn-secondary btn-sm join-item rounded-l-full rounded-r-none pointer-coarse:min-h-12"
             @click="confirmAt(0)"
           >
             {{ actions[0] }}
@@ -64,7 +65,8 @@
             class="dropdown dropdown-top dropdown-end join-item border-0 rounded-l-none rounded-r-full"
           >
             <summary
-              class="btn light:btn-primary dark:btn-secondary btn-sm join-item px-2 rounded-l-none rounded-r-full"
+              class="btn light:btn-primary dark:btn-secondary btn-sm join-item px-2 rounded-l-none rounded-r-full pointer-coarse:min-h-12 pointer-coarse:min-w-12"
+              aria-label="More actions"
             >
               <Icon name="lucide:chevron-up" size="14" />
             </summary>

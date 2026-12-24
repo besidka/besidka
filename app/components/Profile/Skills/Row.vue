@@ -117,70 +117,72 @@
         :class="isFlippedUp ? 'pb-2' : 'pt-2'"
         data-testid="skill-row-actions-menu"
       >
-        <ul class="menu menu-sm menu-touch bg-base-100 rounded-box shadow-lg w-64 p-1">
-          <li>
-            <button
-              type="button"
-              data-testid="skill-action-edit"
-              @click="onAction('edit')"
-            >
-              <Icon name="lucide:pencil" size="14" />
-              Edit
-            </button>
-          </li>
-          <li v-if="skill.pendingVersion !== null">
-            <button
-              type="button"
-              data-testid="skill-action-review-update"
-              @click="onAction('review-update')"
-            >
-              <Icon name="lucide:git-pull-request-arrow" size="14" />
-              Review update
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              data-testid="skill-action-versions"
-              @click="onAction('versions')"
-            >
-              <Icon name="lucide:history" size="14" />
-              Versions
-            </button>
-          </li>
-          <li>
-            <a
-              :href="`/api/v1/skills/${skill.id}/download`"
-              :download="`${skill.name}.zip`"
-              data-testid="skill-action-download"
-              @click="onDownload"
-            >
-              <Icon name="lucide:download" size="14" />
-              Download .zip
-            </a>
-          </li>
-          <li v-if="canCheckForUpdates">
-            <button
-              type="button"
-              data-testid="skill-action-check-updates"
-              @click="onAction('check-updates')"
-            >
-              <Icon name="lucide:refresh-cw" size="14" />
-              Check for updates
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              class="text-error"
-              data-testid="skill-action-delete"
-              @click="onAction('delete')"
-            >
-              <Icon name="lucide:trash-2" size="14" />
-              Delete
-            </button>
-          </li>
-        </ul>
+        <div class="rounded-box bg-base-100 shadow-lg">
+          <ul class="menu menu-sm menu-touch rounded-box w-64 p-1">
+            <li>
+              <button
+                type="button"
+                data-testid="skill-action-edit"
+                @click="onAction('edit')"
+              >
+                <Icon name="lucide:pencil" size="14" />
+                Edit
+              </button>
+            </li>
+            <li v-if="skill.pendingVersion !== null">
+              <button
+                type="button"
+                data-testid="skill-action-review-update"
+                @click="onAction('review-update')"
+              >
+                <Icon name="lucide:git-pull-request-arrow" size="14" />
+                Review update
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                data-testid="skill-action-versions"
+                @click="onAction('versions')"
+              >
+                <Icon name="lucide:history" size="14" />
+                Versions
+              </button>
+            </li>
+            <li>
+              <a
+                :href="`/api/v1/skills/${skill.id}/download`"
+                :download="`${skill.name}.zip`"
+                data-testid="skill-action-download"
+                @click="onDownload"
+              >
+                <Icon name="lucide:download" size="14" />
+                Download .zip
+              </a>
+            </li>
+            <li v-if="canCheckForUpdates">
+              <button
+                type="button"
+                data-testid="skill-action-check-updates"
+                @click="onAction('check-updates')"
+              >
+                <Icon name="lucide:refresh-cw" size="14" />
+                Check for updates
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                class="text-error"
+                data-testid="skill-action-delete"
+                @click="onAction('delete')"
+              >
+                <Icon name="lucide:trash-2" size="14" />
+                Delete
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
     </details>
   </li>
