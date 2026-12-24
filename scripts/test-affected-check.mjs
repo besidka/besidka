@@ -3286,8 +3286,18 @@ export function getAffectedTests(changedFiles) {
   const researchCustomTests = [
     'tests/unit/utils/research-custom.spec.ts',
     'tests/unit/utils/research/hosted-provider.spec.ts',
+    'tests/unit/utils/research/custom/advance.spec.ts',
     'tests/unit/utils/research/custom/budget.spec.ts',
+    'tests/unit/utils/research/custom/citations.spec.ts',
+    'tests/unit/utils/research/custom/cost.spec.ts',
     'tests/unit/utils/research/custom/estimate.spec.ts',
+    'tests/unit/utils/research/custom/generate.spec.ts',
+    'tests/unit/utils/research/custom/plan.spec.ts',
+    'tests/unit/utils/research/custom/report-links.spec.ts',
+    'tests/unit/utils/research/custom/report.spec.ts',
+    'tests/unit/utils/research/custom/run-step.spec.ts',
+    'tests/unit/utils/research/custom/search-provider.spec.ts',
+    'tests/unit/utils/research/custom/segment.spec.ts',
   ]
 
   const deepResearchTests = [

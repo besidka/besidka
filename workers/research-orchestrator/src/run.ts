@@ -49,6 +49,9 @@ const ADVANCE_TIMEOUT_MS = 2 * 60 * 1000
 // a step while the next one starts.
 const STEP_TIMEOUT_MARGIN_MS = 15_000
 
+/** "Try again later" answers, which say nothing about the run itself. */
+const RETRYABLE_STATUSES = new Set([408, 425, 429])
+
 const ADVANCE_CONFIG: ResearchStepConfig = {
   retries: { limit: 5, delay: 10_000, backoff: 'exponential' },
   timeout: ADVANCE_TIMEOUT_MS + STEP_TIMEOUT_MARGIN_MS,
@@ -80,7 +83,8 @@ async function callApp(
 /**
  * Asks the app what to do next. A 4xx answer means that the run has no future
  * here (the job ended, its token is not valid, or the preview is gone), so it
- * ends the instance instead of using up the retries.
+ * ends the instance instead of using up the retries. A rate limit or a timeout
+ * is not such an answer.
  */
 async function advance(
   input: Pick<RunResearchInput, 'env' | 'params'>,
@@ -91,7 +95,11 @@ async function advance(
     ADVANCE_TIMEOUT_MS,
   )
 
-  if (response.status >= 400 && response.status < 500) {
+  if (
+    response.status >= 400
+    && response.status < 500
+    && !RETRYABLE_STATUSES.has(response.status)
+  ) {
     await response.body?.cancel()
 
     return { state: 'finished' }

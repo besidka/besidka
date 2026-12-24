@@ -55,7 +55,7 @@ Workflow  advance-1 ──POST {step:'advance'}──> app: what is next?
   could still spend money on a step while the next one runs. The driver aborts
   the request at the step's timeout, and the step itself ends 15 seconds later.
 - **A 4xx answer to `advance` ends the instance.** The job is over, the token is
-  not valid, or the preview is gone. A 5xx answer is retried.
+  not valid, or the preview is gone. A 5xx, 408, 425 or 429 answer is retried.
 - **Limits:** 40 rounds, 4 steps at the same time, 30 minutes for one step. A
   plan outside them is refused.
 - **Long steps keep the connection open.** The app sends spaces while it works

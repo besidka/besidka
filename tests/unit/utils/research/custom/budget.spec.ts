@@ -4,7 +4,9 @@ import {
   getResearchCaps,
 } from '#shared/utils/research-custom'
 import {
+  canRepeatResearchReport,
   createEmptyResearchUsage,
+  getAffordableOutputTokens,
   getResearchSegmentAllowance,
   getResearchWritingReason,
   isResearchPastHardLimit,
@@ -161,5 +163,54 @@ describe('isResearchPastHardLimit', () => {
       ...state,
       now: caps.hardWallClockMs,
     })).toBe(true)
+  })
+})
+
+describe('getAffordableOutputTokens', () => {
+  const usage = { ...createEmptyResearchUsage(), tokenCostUsd: 0.4 }
+  const base = {
+    costCapUsd: 0.5,
+    usage,
+    pricePerMillion: { input: 3, output: 15 },
+    inputTokens: 10_000,
+  }
+
+  it('spends no more than what the cap has left', () => {
+    expect(getAffordableOutputTokens(base)).toBe(4666)
+    expect(getAffordableOutputTokens({ ...base, costCapUsd: 0.41 })).toBe(0)
+  })
+
+  it('has no limit without a cap or a price', () => {
+    expect(getAffordableOutputTokens({ ...base, costCapUsd: null }))
+      .toBe(Infinity)
+    expect(getAffordableOutputTokens({ ...base, pricePerMillion: null }))
+      .toBe(Infinity)
+  })
+})
+
+describe('canRepeatResearchReport', () => {
+  function canRepeat(spentUsd: number, firstUsd: number, isKnown = true) {
+    return canRepeatResearchReport({
+      costCapUsd: 1,
+      usage: { ...createEmptyResearchUsage(), tokenCostUsd: spentUsd },
+      firstReport: {
+        ...createEmptyResearchUsage(),
+        tokenCostUsd: firstUsd,
+        hasUnknownCost: !isKnown,
+      },
+      writingReserveUsd: 0.2,
+    })
+  }
+
+  it('expects the second report to cost as much as the first', () => {
+    expect(canRepeat(0.6, 0.35)).toBe(true)
+    expect(canRepeat(0.7, 0.35)).toBe(false)
+    expect(canRepeat(0.75, 0.1)).toBe(true)
+    expect(canRepeat(0.85, 0.1)).toBe(false)
+  })
+
+  it('counts a first report whose cost nobody knows', () => {
+    expect(canRepeat(0.55, 0, false)).toBe(true)
+    expect(canRepeat(0.65, 0, false)).toBe(false)
   })
 })

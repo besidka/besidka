@@ -1,0 +1,132 @@
+import type {
+  ResearchPlan,
+  ResearchPlanPart,
+} from '~~/server/utils/research/custom/types.d'
+import type { ResearchModel } from '~~/server/utils/research/custom/model'
+import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
+import { z } from 'zod'
+import { generateResearchText } from '~~/server/utils/research/custom/generate'
+import {
+  buildPlanInstructions,
+  buildPlanPrompt,
+} from '~~/server/utils/research/custom/prompts'
+
+const PLAN_OUTPUT_TOKENS = 8000
+const PLAN_ATTEMPTS = 2
+const MAX_QUESTIONS = 4
+const TITLE_CHARACTERS = 200
+const QUESTION_CHARACTERS = 400
+
+const planSchema = z.object({
+  title: z.string().trim().default(''),
+  parts: z.array(z.object({
+    title: z.string().trim().min(1),
+    questions: z.array(z.string().trim().min(1)).default([]),
+  })).min(1),
+})
+
+/**
+ * Reads the plan out of an answer that may carry a code fence or a sentence
+ * around the JSON. Structured output is not used, because many models behind
+ * a gateway do not support it.
+ */
+export function parseResearchPlan(
+  text: string,
+  maxParts: number,
+): ResearchPlan | null {
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+
+  if (start === -1 || end <= start) {
+    return null
+  }
+
+  let value: unknown
+
+  try {
+    value = JSON.parse(text.slice(start, end + 1))
+  } catch {
+    return null
+  }
+
+  const parsed = planSchema.safeParse(value)
+
+  if (!parsed.success) {
+    return null
+  }
+
+  return {
+    title: parsed.data.title.slice(0, TITLE_CHARACTERS),
+    parts: parsed.data.parts.slice(0, maxParts).map((part) => {
+      const questions = part.questions.length > 0
+        ? part.questions
+        : [part.title]
+
+      return {
+        title: part.title.slice(0, TITLE_CHARACTERS),
+        questions: questions.slice(0, MAX_QUESTIONS).map((question) => {
+          return question.slice(0, QUESTION_CHARACTERS)
+        }),
+      }
+    }),
+  }
+}
+
+/** Four angles that fit any topic, for a model that cannot write a plan. */
+export function createFallbackResearchPlan(
+  brief: string,
+  maxParts: number,
+): ResearchPlan {
+  const topic = brief.replace(/\s+/g, ' ').trim().slice(0, 300)
+  const parts: ResearchPlanPart[] = [
+    'Background and key facts',
+    'Current state and recent changes',
+    'Data, evidence and comparison of options',
+    'Criticism, risks and open questions',
+  ].map((title) => {
+    return { title, questions: [`${topic} (${title.toLowerCase()})`] }
+  })
+
+  return { title: topic.slice(0, 100), parts: parts.slice(0, maxParts) }
+}
+
+/** Splits the brief into parts. Throws only when the model cannot answer. */
+export async function planResearch(input: {
+  model: ResearchModel
+  tracker: ResearchTracker
+  signal: AbortSignal
+  brief: string
+  maxParts: number
+  now: number
+}): Promise<ResearchPlan> {
+  const { brief, maxParts, model, now, signal, tracker } = input
+  let lastError: unknown
+
+  for (let attempt = 1; attempt <= PLAN_ATTEMPTS; attempt += 1) {
+    const { text, error } = await generateResearchText({
+      model,
+      tracker,
+      signal,
+      instructions: buildPlanInstructions(maxParts, now),
+      prompt: buildPlanPrompt(brief),
+      maxOutputTokens: PLAN_OUTPUT_TOKENS,
+    })
+    const plan = parseResearchPlan(text, maxParts)
+
+    if (plan) {
+      return plan
+    }
+
+    lastError = error
+
+    if (error) {
+      break
+    }
+  }
+
+  if (lastError) {
+    throw lastError
+  }
+
+  return createFallbackResearchPlan(brief, maxParts)
+}
