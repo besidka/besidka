@@ -1,5 +1,11 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parse } from 'yaml'
@@ -275,7 +281,7 @@ describe('models-drift-watchdog workflow wiring', () => {
     expect(workflow).toContain('workflow_dispatch:')
     expect(workflow).toContain('actions: write')
     expect(workflow).toContain('contents: read')
-    expect(workflow).not.toContain('issues: write')
+    expect(workflow).toContain('issues: write')
     expect(workflow).not.toContain('ALERT_ASSIGNEE')
     expect(workflow).not.toContain('secrets.GITHUB_TOKEN')
   })
@@ -373,7 +379,78 @@ describe('models-drift-watchdog workflow wiring', () => {
     )
     expect(alert.run).toContain('--body-file "$BODY_FILE"')
     expect(alert.run).toContain('--priority 1')
-    expect(workflow).not.toContain('gh issue')
+    expect(alert.run).not.toContain('gh issue')
+  })
+
+  it('opens a GitHub issue only when the Linear alert fails', () => {
+    const alert = stepNamed(alertStepName)
+    const fallback = stepNamed(
+      'Open a GitHub issue when Linear cannot be reached',
+    )
+
+    expect(alert.id).toBe('linear-alert')
+    expect(alert['continue-on-error']).toBeUndefined()
+    expect(fallback.if).toBe(
+      'failure() && steps.linear-alert.outcome == \'failure\'',
+    )
+    expect(fallback.env).toBeUndefined()
+    expect(fallback.run).toContain('gh issue list --app github-actions ')
+  })
+
+  it.each([
+    { openIssues: [], creates: true },
+    { openIssues: [{ number: 1, title: 'Another issue' }], creates: true },
+    {
+      openIssues: [{
+        number: 7,
+        title: 'Linear alert failed for models-drift-check.yml',
+      }],
+      creates: false,
+    },
+  ])('keeps one open fallback issue: $openIssues', (scenario) => {
+    const directory = mkdtempSync(join(tmpdir(), 'watchdog-fallback-'))
+
+    try {
+      const calls = join(directory, 'calls.txt')
+
+      writeFileSync(join(directory, 'watchdog-alert-body.md'), 'No runs.\n')
+      writeFileSync(join(directory, 'gh'), [
+        '#!/bin/bash',
+        'if [ "$2" == "list" ]; then echo "$OPEN_ISSUES"; exit 0; fi',
+        'echo "$@" >> "$CALLS"',
+        'cat "${@: -1}" >> "$CALLS"',
+      ].join('\n'), { mode: 0o755 })
+
+      const fallback = stepNamed(
+        'Open a GitHub issue when Linear cannot be reached',
+      )
+      const result = spawnSync('bash', ['-eo', 'pipefail', '-c', fallback.run!], {
+        encoding: 'utf8',
+        env: {
+          PATH: `${directory}:${process.env.PATH}`,
+          RUNNER_TEMP: directory,
+          WATCHED_WORKFLOW: 'models-drift-check.yml',
+          OPEN_ISSUES: JSON.stringify(scenario.openIssues),
+          CALLS: calls,
+        },
+      })
+
+      expect(result.stderr).toBe('')
+      expect(result.status).toBe(0)
+      expect(existsSync(calls)).toBe(scenario.creates)
+
+      if (scenario.creates) {
+        const created = readFileSync(calls, 'utf8')
+
+        expect(created).toContain(
+          'issue create --title Linear alert failed for models-drift-check.yml',
+        )
+        expect(created).toContain('`LINEAR_API_KEY`')
+        expect(created).toContain('No runs.')
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
   })
 
   it('keeps the alert body the same from day to day', () => {

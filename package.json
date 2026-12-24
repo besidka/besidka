@@ -30,7 +30,7 @@
 		"test:e2e:artifacts": "playwright test -c playwright.artifacts.config.ts",
 		"analyze": "ROLLDOWN_OPTIONS_VALIDATION=loose nuxt analyze",
 		"cf-typegen": "wrangler types",
-		"lint": "eslint",
+		"lint": "eslint --concurrency=4",
 		"format": "eslint --fix",
 		"test": "vitest",
 		"test:unit": "vitest run tests/unit",

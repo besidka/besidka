@@ -42,6 +42,7 @@ jobs:
       should-skip: ${{ steps.source.outputs.should-skip }}
       source-run-id: ${{ steps.source.outputs.source-run-id }}
       source-sha: ${{ steps.source.outputs.source-sha }}
+      artifacts-runtime-changed: ${{ steps.artifacts-runtime.outputs.changed }}
     steps:
       - name: Check if PR is still open
         run: |
@@ -76,6 +77,18 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           CURRENT_RUN_ID: ${{ github.run_id }}
+
+      - name: Detect artifacts runtime changes
+        id: artifacts-runtime
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --name-only "$BASE_SHA"...HEAD | grep -qE '^(workers/|packages/|tests/e2e-artifacts/|playwright\.artifacts\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The artifacts runtime and its protocol did not change."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
   reuse-build:
     name: Reuse previous build
@@ -421,7 +434,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4]
     env:
       CI: true
       NUXT_PUBLIC_BASE_URL: http://localhost:3000
@@ -473,7 +486,7 @@ jobs:
   artifacts-runtime:
     name: Artifacts runtime
     needs: gate
-    if: needs.gate.outputs.should-skip != 'true'
+    if: needs.gate.outputs.should-skip != 'true' && needs.gate.outputs.artifacts-runtime-changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -486,30 +499,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-
-      - name: Detect artifacts runtime changes
-        id: changes
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if git diff --name-only "$BASE_SHA"...HEAD | grep -qE '^(workers/|packages/|tests/e2e-artifacts/|playwright\.artifacts\.config\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)'; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "The artifacts runtime and its protocol did not change."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Setup project
-        if: steps.changes.outputs.changed == 'true'
         uses: ./.github/actions/setup
 
       - name: Build the runtime with production headers and scan licenses
-        if: steps.changes.outputs.changed == 'true'
         run: pnpm run artifacts:build
 
       - name: Upload runtime build
-        if: steps.changes.outputs.changed == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: preview-artifacts-runtime
@@ -520,19 +517,17 @@ jobs:
 
       - name: Resolve Playwright version
         id: playwright-version
-        if: steps.changes.outputs.changed == 'true'
         run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
       - name: Restore Playwright browsers
         id: playwright-cache
-        if: steps.changes.outputs.changed == 'true'
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.playwright-version.outputs.version }}-chromium-headless-shell-webkit
 
       - name: Install Playwright browsers
-        if: steps.changes.outputs.changed == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         timeout-minutes: 25
         run: |
           START=$(date +%s)
@@ -556,19 +551,17 @@ jobs:
           fi
 
       - name: Save Playwright browsers
-        if: steps.changes.outputs.changed == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
 
       - name: Configure apt retries
-        if: steps.changes.outputs.changed == 'true'
         run: |
           printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/99-ci-retries > /dev/null
 
       - name: Install Playwright system dependencies
-        if: steps.changes.outputs.changed == 'true'
         timeout-minutes: 25
         run: |
           START=$(date +%s)
@@ -583,12 +576,11 @@ jobs:
           exit "$STATUS"
 
       - name: Run the runtime sandbox tests (Chromium and WebKit)
-        if: steps.changes.outputs.changed == 'true'
         timeout-minutes: 10
         run: pnpm run test:e2e:artifacts
 
       - name: Upload Playwright report
-        if: failure() && steps.changes.outputs.changed == 'true'
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report-artifacts
@@ -614,7 +606,9 @@ jobs:
       && needs.integration.result == 'success'
       && needs.build.result == 'success'
       && needs.e2e.result == 'success'
-      && needs.artifacts-runtime.result == 'success'
+      && (needs.artifacts-runtime.result == 'success'
+      || (needs.artifacts-runtime.result == 'skipped'
+      && needs.gate.outputs.artifacts-runtime-changed == 'false'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
