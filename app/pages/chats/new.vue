@@ -76,6 +76,7 @@ import type { Tools } from '#shared/types/chats.d'
 import type { FileMetadata } from '#shared/types/files.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { AttachedArtifact } from '~/types/chat-input-tools'
+import type { ComposerAttachments } from '~/composables/composer-draft'
 import { toArtifactAttachmentPart } from '#shared/utils/artifacts'
 import { withDriveFileParts } from '#shared/utils/google-drive'
 import type {
@@ -118,6 +119,8 @@ const message = customRef<string>((track, trigger) => ({
 const files = ref<FileMetadata[]>([])
 const attachedArtifacts = ref<AttachedArtifact[]>([])
 const skillInvocation = useComposerSkillInvocation()
+const attachmentsHandOff = useComposerAttachmentsHandOff()
+let createdChatSlug: string | null = null
 const composerVoiceInput = useComposerVoiceInput()
 const builtinCommand = useComposerBuiltinCommand()
 const savedWebSearchTool = prefStorage.getItem('settings_web_search_tool')
@@ -431,6 +434,36 @@ function onProjectPickerSubmit(payload: {
   updateProjectQuery(payload.projectId)
 }
 
+onBeforeUnmount(() => {
+  if (!createdChatSlug) {
+    return
+  }
+
+  attachmentsHandOff.handOff(createdChatSlug, {
+    files: [...files.value],
+    artifacts: [...attachedArtifacts.value],
+    skill: skillInvocation.invocation.value,
+    builtinCommand: builtinCommand.command.value,
+  })
+})
+
+/**
+ * ChatInput clears the composer on submit, and the user may have written the
+ * next message since then. A failed send puts its message back in front of
+ * that one.
+ */
+function restoreFailedMessage(text: string, attachments: ComposerAttachments) {
+  const merged = mergeAttachments(attachments, {
+    files: files.value,
+    artifacts: attachedArtifacts.value,
+  })
+
+  message.value = joinDraftTexts(text, message.value)
+  files.value = merged.files
+  attachedArtifacts.value = merged.artifacts
+  useChatDraftBackup().save(message.value)
+}
+
 interface DeferredResearchDraft {
   draft: string
   draftFiles: FileMetadata[]
@@ -503,11 +536,10 @@ async function createResearchChat(
       )
     }
 
+    createdChatSlug = response.slug
     await navigateTo(`/chats/${response.slug}`)
   } catch (exception) {
-    draftBackup.save(draft)
-    message.value = draft
-    files.value = draftFiles
+    restoreFailedMessage(draft, { files: draftFiles, artifacts: [] })
     pendingResearchQuery.value = ''
     composerVoiceInput.restore(draftVoiceInput)
 
@@ -681,20 +713,22 @@ async function onSubmit() {
     connectorSelection.handOff(response.slug)
     besidkaToolsSelection.handOff(response.slug)
     googleToolsSelection.handOff(response.slug)
+    createdChatSlug = response.slug
     await navigateTo(`/chats/${response.slug}`)
   } catch (exception) {
     // Back up the draft only on a real failure (a successful send never leaves
     // one behind) and restore the optimistically-cleared input and files.
-    draftBackup.save(draft)
-    message.value = [
+    restoreFailedMessage(
       draftBuiltinPart
         ? `/${draftBuiltinPart.data.command} ${draft}`
         : draft,
-      message.value,
-    ].filter(text => text.trim()).join('\n\n')
-    files.value = draftFiles
-    attachedArtifacts.value = draftArtifacts
-    skillInvocation.restore(draftSkillInvocation)
+      { files: draftFiles, artifacts: draftArtifacts },
+    )
+
+    if (draftSkillInvocation) {
+      skillInvocation.restore(draftSkillInvocation)
+    }
+
     composerVoiceInput.restore(draftVoiceInput)
 
     if (await handleConsentError(exception)) {

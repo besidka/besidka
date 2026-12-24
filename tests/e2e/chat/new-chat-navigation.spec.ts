@@ -251,20 +251,56 @@ test.describe('navigating back to a new chat from a chat page', () => {
 
 test.describe('a second message while the new chat is being created', () => {
   const SECOND_MESSAGE = 'And one more thing'
+  const FIRST_FILE = 'first-notes.txt'
+  const SECOND_FILE = 'second-notes.txt'
+  const DEEP_RESEARCH_MODEL = 'deep-research-preview-04-2026'
 
-  test('stays in the composer and moves to the new chat', async ({ page }) => {
-    let releaseChat: () => void = () => {}
-    const chatCreated = new Promise<void>((resolve) => {
-      releaseChat = resolve
+  async function holdChatCreation(
+    page: Page,
+    answer: { status?: number, json: object },
+  ) {
+    let release: () => void = () => {}
+    const released = new Promise<void>((resolve) => {
+      release = resolve
     })
-    let createRequests = 0
+    const requests: string[] = []
 
     await mockFirstTurnChat(page)
     await page.route('**/api/v1/chats/new', async (route) => {
-      createRequests++
-      await chatCreated
-      await route.fulfill({ json: { slug: FIRST_TURN_CHAT_SLUG } })
+      requests.push(route.request().postData() ?? '')
+      await released
+      await route.fulfill(answer)
     })
+
+    return { requests, release }
+  }
+
+  async function attachFile(page: Page, name: string): Promise<void> {
+    await page.evaluate((fileName) => {
+      const root = document.querySelector('#__nuxt') as unknown as {
+        __vue_app__: {
+          $nuxt: { callHook: (hook: string, file: object) => unknown }
+        }
+      }
+
+      return root.__vue_app__.$nuxt.callHook('chat:attach-file', {
+        id: fileName,
+        storageKey: fileName,
+        name: fileName,
+        type: 'text/plain',
+        size: 100,
+        source: 'upload',
+        expiresAt: null,
+      })
+    }, name)
+    await expect(page.getByLabel(`Remove ${name}`)).toBeVisible()
+  }
+
+  test('stays in the composer and moves to the new chat', async ({ page }) => {
+    const creation = await holdChatCreation(page, {
+      json: { slug: FIRST_TURN_CHAT_SLUG },
+    })
+
     await page.goto(NEW_CHAT_URL)
     await waitForHydration(page)
 
@@ -273,48 +309,83 @@ test.describe('a second message while the new chat is being created', () => {
     await textarea.fill(FIRST_TURN_MESSAGE)
     await textarea.press('Enter')
     await expect(textarea).toHaveValue('')
-    await expect.poll(() => createRequests).toBe(1)
+    await expect.poll(() => creation.requests.length).toBe(1)
 
+    await attachFile(page, SECOND_FILE)
     await textarea.fill(SECOND_MESSAGE)
     await textarea.press('Enter')
 
-    await expect(page.getByText('Your last message is still being sent'))
-      .toBeVisible()
+    await expect(page.locator('[role="alert"].alert-warning'))
+      .toContainText('Your last message is still being sent')
     await expect(textarea).toHaveValue(SECOND_MESSAGE)
 
-    releaseChat()
+    creation.release()
     await page.waitForURL(`**/chats/${FIRST_TURN_CHAT_SLUG}`)
 
     await expect(textarea).toHaveValue(SECOND_MESSAGE)
-    expect(createRequests).toBe(1)
+    await expect(page.getByLabel(`Remove ${SECOND_FILE}`)).toBeVisible()
+    expect(creation.requests).toHaveLength(1)
   })
 
   test('is kept together with the first one when the send fails', async ({
     page,
   }) => {
-    let failSend: () => void = () => {}
-    const sendFailed = new Promise<void>((resolve) => {
-      failSend = resolve
+    const creation = await holdChatCreation(page, {
+      status: 500,
+      json: { message: 'Failed' },
     })
 
-    await mockFirstTurnChat(page)
-    await page.route('**/api/v1/chats/new', async (route) => {
-      await sendFailed
-      await route.fulfill({ status: 500, json: { message: 'Failed' } })
-    })
     await page.goto(NEW_CHAT_URL)
     await waitForHydration(page)
 
     const textarea = page.locator('textarea')
 
+    await attachFile(page, FIRST_FILE)
     await textarea.fill(FIRST_TURN_MESSAGE)
     await textarea.press('Enter')
     await expect(textarea).toHaveValue('')
+    await attachFile(page, SECOND_FILE)
     await textarea.fill(SECOND_MESSAGE)
 
-    failSend()
+    creation.release()
 
     await expect(textarea)
       .toHaveValue(`${FIRST_TURN_MESSAGE}\n\n${SECOND_MESSAGE}`)
+    await expect(page.getByLabel(`Remove ${FIRST_FILE}`)).toBeVisible()
+    await expect(page.getByLabel(`Remove ${SECOND_FILE}`)).toBeVisible()
   })
+
+  test('is kept together with the topic when a research fails to start',
+    async ({ page }) => {
+      const creation = await holdChatCreation(page, {
+        status: 500,
+        json: { message: 'Failed' },
+      })
+
+      await page.addInitScript((model) => {
+        localStorage.setItem('model', model)
+      }, DEEP_RESEARCH_MODEL)
+      await page.route('**/api/v1/chats/research/clarify', async (route) => {
+        await route.fulfill({ json: {
+          questions: [{ id: 'scope', question: 'Scope?', kind: 'text' }],
+        } })
+      })
+      await page.goto(NEW_CHAT_URL)
+      await waitForHydration(page)
+
+      const textarea = page.locator('textarea')
+
+      await textarea.fill(FIRST_TURN_MESSAGE)
+      await textarea.press('Enter')
+      await page.getByTestId('research-clarify-skip').click()
+      await expect.poll(() => creation.requests.length).toBe(1)
+      await attachFile(page, SECOND_FILE)
+      await textarea.fill(SECOND_MESSAGE)
+
+      creation.release()
+
+      await expect(textarea)
+        .toHaveValue(`${FIRST_TURN_MESSAGE}\n\n${SECOND_MESSAGE}`)
+      await expect(page.getByLabel(`Remove ${SECOND_FILE}`)).toBeVisible()
+    })
 })

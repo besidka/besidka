@@ -3660,8 +3660,11 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(pnpm-workspace\.yaml|app\/app\.vue|app\/pages\/chats\/(new|\[slug\])\.vue|app\/components\/(Chat\/Container|ui\/Bubble|Logo|Welcome|Sidebar\/NewChat)\.vue)$/,
-      tests: ['tests/e2e/chat/new-chat-navigation.spec.ts'],
+        /^(pnpm-workspace\.yaml|app\/app\.vue|app\/pages\/chats\/(new|\[slug\])\.vue|app\/composables\/composer-draft\.ts|app\/components\/(Chat\/Container|ui\/Bubble|Logo|Welcome|Sidebar\/NewChat)\.vue)$/,
+      tests: [
+        'tests/e2e/chat/new-chat-navigation.spec.ts',
+        'tests/unit/composables/composer-draft.spec.ts',
+      ],
     },
     {
       pattern:
