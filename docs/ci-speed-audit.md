@@ -183,8 +183,16 @@ of the thread then aborts the whole process. A worker that only opens and closes
 gunzip streams repeats it within 150 terminations on Node 22.24.0 and 24.24.0.
 A child process ends with a signal and has no such cleanup. Measured on
 `tests/unit/utils` (465 files, 4 vCPU): 102 s with `forks`, 104 s with
-`threads`, so the small gain noted below is gone. Before
-you go back to `threads`, repeat that check on the Node version in use.
+`threads`. The whole unit suite took 507 s with `forks` and 490 s with
+`threads`, so `forks` costs about 3%. Before you go back to `threads`, repeat
+that check on the Node version in use.
+
+**A test that counts up to a rate limit must fix the clock** when the limiter
+counts per calendar minute or hour (`icon-rate-limit.ts`,
+`sheets-rate-limit.ts`, `google-run-gate.ts`). When the loop passes a full
+minute, the counter starts again and the 429 never comes. That stopped a
+production run on 2026-12-24. Use `vi.useFakeTimers({ toFake: ['Date'] })` and
+a time in the middle of a minute.
 
 ## TL;DR
 
