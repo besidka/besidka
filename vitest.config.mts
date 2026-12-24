@@ -24,6 +24,10 @@ const NUXT_CONTENT_SERVER_FETCH = fileURLToPath(
   ),
 )
 
+// The first test that imports the chat route pays for a cold import of its
+// whole graph: about 4 seconds on 4 cores, over the default 5 under load.
+const NODE_TEST_TIMEOUT_MS = 20_000
+
 const BASE_EXCLUDE = [
   'tests/e2e/**/*',
   '**/node_modules/**',
@@ -43,6 +47,20 @@ const stripVaporAttributePlugin = {
 
     return stripped === code ? null : { code: stripped, map: null }
   },
+}
+
+/**
+ * A line logged in the last moment of a spec file cannot reach Vitest any more
+ * when the worker closes, and Vitest reports that as an unhandled error: every
+ * test is green and the run still fails (BES-421). For example, the features
+ * plugin logs a failed request some time after each Nuxt app starts. A lost
+ * console line says nothing about the tests. Every other unhandled error still
+ * fails the run.
+ */
+const LOST_CONSOLE_LINE = 'Closing rpc while "onUserConsoleLog" was pending'
+
+function onUnhandledError(error: { message?: string }) {
+  return !error.message?.includes(LOST_CONSOLE_LINE)
 }
 
 // https://nuxt.com/docs/getting-started/testing
@@ -136,6 +154,7 @@ export default defineConfig(async (configEnv) => {
     },
     include: nodeProjectInclude,
     exclude: [...BASE_EXCLUDE, ...nodeProjectExclude],
+    testTimeout: NODE_TEST_TIMEOUT_MS,
   }
 
   delete nodeProjectTestConfig.environmentOptions
@@ -146,6 +165,7 @@ export default defineConfig(async (configEnv) => {
       coverage,
       forceRerunTriggers,
       onConsoleLog,
+      onUnhandledError,
       projects: [
         {
           ...viteConfig,

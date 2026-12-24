@@ -1,6 +1,7 @@
 import type { ModelSelection } from '#shared/types/model-selection.d'
 import type { Model } from '#shared/types/providers.d'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
+import { getStarterModelId } from '~/utils/starter-model'
 
 function getReplacementModelId(model: Model | null): string | null {
   if (!model?.replacedBy) {
@@ -14,6 +15,19 @@ function getReplacementModelId(model: Model | null): string | null {
   }
 
   return replacement.id
+}
+
+/**
+ * The model that takes over a saved model that can no longer be used: the one
+ * the provider replaced it with, else the starter model of the same provider,
+ * whose key the user most likely has. The default is left for an id that is
+ * not in the catalog any more. The provider's first model is not used because
+ * it can be the most expensive one.
+ */
+function getFallbackModelId(modelId: string): string | null {
+  const { model, provider } = getModel(modelId)
+
+  return getReplacementModelId(model) ?? getStarterModelId(provider?.id)
 }
 
 export function useUserModel() {
@@ -35,7 +49,8 @@ export function useUserModel() {
         if (!model || isModelLegacy(model)) {
           return {
             source: 'provider',
-            modelId: getReplacementModelId(model) ?? defaultModel as string,
+            modelId: getFallbackModelId(parsed.modelId)
+              ?? defaultModel as string,
           }
         }
       }

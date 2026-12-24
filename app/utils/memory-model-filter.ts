@@ -1,5 +1,6 @@
 import type { Model } from '#shared/types/providers.d'
 import type { GatewayModel } from '#shared/types/gateways.d'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import { isDeepResearchModel } from '#shared/utils/research'
 import { getModelCategory } from '~/utils/models-picker'
 
@@ -30,15 +31,7 @@ export function isMemoryModelSelectable(model: Model): boolean {
     return false
   }
 
-  if (model.replacedBy) {
-    return false
-  }
-
-  if (model.retiredAt && Date.parse(model.retiredAt) <= Date.now()) {
-    return false
-  }
-
-  return true
+  return !isModelLegacy(model)
 }
 
 export function isMemoryGatewayModelSelectable(model: GatewayModel): boolean {

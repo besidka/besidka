@@ -11,7 +11,7 @@ const actionEmailVariants = [
     heading: 'Reset your password',
     intro: 'We received a request to reset your Besidka account password.',
     ctaLabel: 'Reset password',
-    url: 'https://besidka.com/api/auth/reset-password/preview-token',
+    url: 'https://besidka.com/new-password?token=preview-token',
     footnote: 'If you didn\'t request this, you can safely ignore this '
       + 'email.',
   },

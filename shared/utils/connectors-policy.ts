@@ -241,6 +241,8 @@ export const CONNECTOR_REVOKE_CONCURRENCY = 4
 export const CONNECTOR_TOOL_NAME_PREFIX = 'mcp__'
 export const CONNECTOR_RESULT_TAG = 'untrusted_tool_result'
 export const CONNECTOR_REMOTE_TOOL_NAME_MAX_LENGTH = 128
+export const CONNECTOR_REMOTE_TOOL_NAME_BLANK_MESSAGE
+  = 'A tool name needs at least one visible character'
 export const CONNECTOR_LISTED_TOOLS_MAX = 200
 export const CONNECTOR_LIST_PAGES_MAX = 10
 export const CONNECTOR_CLOSE_TIMEOUT_MS = 2 * SECOND_MS
@@ -297,4 +299,14 @@ export function canForwardConnectorImages(input: {
     && !!input.providerId
     && CONNECTOR_IMAGE_PROVIDERS.includes(input.providerId)
     && !!input.inputModalities?.includes('image')
+}
+
+/**
+ * Whether a tool name of a connected server has at least one visible
+ * character. A name that is empty, or only spaces, control and invisible
+ * format characters, cannot be shown or told apart, so such a tool is never
+ * listed, stored or offered to a model (BES-424).
+ */
+export function hasVisibleConnectorToolName(name: string): boolean {
+  return /[^\s\p{C}]/u.test(name)
 }

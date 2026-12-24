@@ -62,7 +62,7 @@ export interface MemoryToolEntry {
   body: string
 }
 
-interface MemoryToolContext {
+export interface MemoryToolContext {
   db: DbClient
   userId: number
   chatId: string
@@ -245,6 +245,14 @@ export function buildBlockedMemoryToolsSentence(
     + 'them to change it in their memory settings, and do not try again.'
 }
 
+export function isAccountMemoryVisible(input: {
+  projectId: string | null
+  useAccountMemory: boolean | null
+}): boolean {
+  return input.projectId === null
+    || (input.useAccountMemory ?? MEMORY_SETTING_DEFAULTS.useAccountMemory)
+}
+
 export function buildMemoryHandle(
   entry: Pick<MemoryEntry, 'projectId' | 'category' | 'slug'>,
 ): string {
@@ -255,7 +263,7 @@ export function buildMemoryHandle(
     : `${MEMORY_PROJECT_HANDLE_PREFIX}/${handle}`
 }
 
-function toMemoryToolEntry(entry: MemoryEntry): MemoryToolEntry {
+export function toMemoryToolEntry(entry: MemoryEntry): MemoryToolEntry {
   return {
     id: entry.id,
     handle: buildMemoryHandle(entry),
@@ -440,7 +448,10 @@ function createProjectMemoryOffError() {
 
 function isEntryVisible(
   entry: MemoryEntry,
-  context: MemoryToolContext,
+  context: Pick<
+    MemoryToolContext,
+    'projectId' | 'projectDisabled' | 'accountVisible'
+  >,
 ): boolean {
   if (entry.sensitivity === 'special') {
     return false
@@ -453,9 +464,16 @@ function isEntryVisible(
   return !context.projectDisabled && entry.projectId === context.projectId
 }
 
-async function listVisibleEntries(
-  context: MemoryToolContext,
-  category: MemoryCategory | undefined,
+/**
+ * Every entry the memory tools may show in this chat: account memory unless
+ * the project keeps to itself, and the memory of the chat's own project
+ * unless it is off. Entries marked as special-category data are left out.
+ */
+export async function listAllVisibleEntries(
+  context: Pick<
+    MemoryToolContext,
+    'db' | 'userId' | 'projectId' | 'projectDisabled' | 'accountVisible'
+  >,
 ): Promise<MemoryEntry[]> {
   const accountEntries = context.accountVisible
     ? await listMemoryEntries({
@@ -472,10 +490,20 @@ async function listVisibleEntries(
       scope: { kind: 'project', projectId: context.projectId },
     })
 
-  return [...accountEntries, ...projectEntries]
+  return [...accountEntries, ...projectEntries].filter((entry) => {
+    return isEntryVisible(entry, context)
+  })
+}
+
+async function listVisibleEntries(
+  context: MemoryToolContext,
+  category: MemoryCategory | undefined,
+): Promise<MemoryEntry[]> {
+  const entries = await listAllVisibleEntries(context)
+
+  return entries
     .filter((entry) => {
-      return isEntryVisible(entry, context)
-        && (category === undefined || entry.category === category)
+      return category === undefined || entry.category === category
     })
     .slice(0, MEMORY_LIST_MAX_ENTRIES)
 }
@@ -870,8 +898,7 @@ export function getMemoryTools(input: {
     chatId: input.chatId,
     projectId: input.projectId,
     projectDisabled: input.projectDisabled ?? false,
-    accountVisible: input.projectId === null
-      || (input.useAccountMemory ?? MEMORY_SETTING_DEFAULTS.useAccountMemory),
+    accountVisible: isAccountMemoryVisible(input),
     sourceMessageId: input.sourceMessageId,
     logger: input.logger,
   }

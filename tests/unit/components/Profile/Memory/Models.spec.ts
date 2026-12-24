@@ -102,6 +102,16 @@ describe('Profile/Memory/Models', () => {
     vi.restoreAllMocks()
   })
 
+  it('shows no saved model when it is legacy', async () => {
+    const wrapper = await mountModels({
+      profileMemoryModel: 'gemini-2.5-pro',
+      projectMemoryModel: 'gemini-3.5-flash-lite',
+    })
+
+    expect(sameAsChatRadios(wrapper)[0]!.element.checked).toBe(true)
+    expect(specificRadios(wrapper)[1]!.element.checked).toBe(true)
+  })
+
   it('renders a profile and a project picker', async () => {
     const wrapper = await mountModels()
 

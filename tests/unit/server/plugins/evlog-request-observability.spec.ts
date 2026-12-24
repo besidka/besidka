@@ -1,3 +1,4 @@
+import { withQuery } from 'ufo'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 let moveMcpContextToAttributes: (event: Record<string, unknown>) => void
@@ -216,6 +217,130 @@ describe('Google OAuth callback query stripping', () => {
     expect(context.request.path).toBe('/api/v1/google/oauth/callback')
     expect(JSON.stringify(context)).not.toContain('google-code-secret')
     expect(JSON.stringify(context)).not.toContain('google-state-secret')
+  })
+})
+
+describe('sign-in credential stripping', () => {
+  const SECRET = 'c2lnbi1pbi1zZWNyZXQ'
+
+  it('drops the query from every Better Auth path', () => {
+    const paths = [
+      `/api/auth/callback/google?code=4%2F${SECRET}&state=${SECRET}`,
+      `/api/auth/verify-email?token=${SECRET}&callbackURL=%2F`,
+      `/api/auth/delete-user/callback?token=${SECRET}`,
+      `/api/auth/oauth2/authorize?client_id=${SECRET}`,
+      `/api/auth/error?error_description="${SECRET}"`,
+    ]
+
+    for (const path of paths) {
+      expect(toLoggedPath(path)).toBe(path.split('?')[0])
+    }
+  })
+
+  it('replaces the reset token that Better Auth takes in the path', () => {
+    expect(toLoggedPath(`/api/auth/reset-password/${SECRET}`))
+      .toBe('/api/auth/reset-password/[token]')
+    expect(toLoggedPath(
+      `/api/auth/reset-password/${SECRET}?callbackURL=%2Fnew-password`,
+    )).toBe('/api/auth/reset-password/[token]')
+    expect(toLoggedPath('/api/auth/reset-password'))
+      .toBe('/api/auth/reset-password')
+  })
+
+  it('redacts only the credentials on a page and keeps the rest', () => {
+    expect(toLoggedPath(`/new-password?token=${SECRET}`))
+      .toBe('/new-password?token=redacted')
+    expect(toLoggedPath(
+      `/oauth/consent?client_id=abc&state=${SECRET}&sig=${SECRET}%3D&exp=1`,
+    )).toBe('/oauth/consent?client_id=abc&state=redacted&sig=redacted&exp=1')
+    expect(toLoggedPath(
+      `/signin?next=%2Fnew-password%3Ftoken%3D4%2F${SECRET}%26a%3D1&utm_source=x`,
+    )).toBe('/signin?next=%2Fnew-password%3Ftoken%3Dredacted%26a%3D1&utm_source=x')
+    expect(toLoggedPath(`/signin?next=%252Fa%253Fcode%253D${SECRET}`))
+      .toBe('/signin?next=%252Fa%253Fcode%253Dredacted')
+  })
+
+  it('redacts a signed query that a page sends on as one value', () => {
+    const route = '/api/v1/profiles/connected-apps/authorization-request'
+    const signedQuery = new URLSearchParams({
+      sig: `${SECRET}=`,
+      client_id: 'abc',
+      state: SECRET,
+      login_hint: `${SECRET}@example.com`,
+    }).toString()
+
+    expect(toLoggedPath(withQuery(route, { oauth_query: signedQuery })))
+      .toBe(`${route}?oauth_query=redacted`)
+    expect(toLoggedPath(withQuery('/signin', { other: signedQuery })))
+      .not.toContain(SECRET)
+    expect(toLoggedPath(withQuery('/signin', {
+      next: withQuery('/signin', { other: signedQuery }),
+    }))).not.toContain(SECRET)
+  })
+
+  it('redacts a nested parameter however its separators are encoded', () => {
+    const nested = `/chats/new?a=1&google-drive-pick=${SECRET}`
+
+    expect(toLoggedPath(withQuery('/signin', { next: nested })))
+      .toBe('/signin?next=%2Fchats%2Fnew?a=1%26google-drive-pick=redacted')
+    expect(toLoggedPath(`/signin?next=${encodeURIComponent(nested)}`)).toBe(
+      '/signin?next=%2Fchats%2Fnew%3Fa%3D1%26google-drive-pick%3Dredacted',
+    )
+  })
+
+  it('redacts a whole value that holds an encoded ampersand', () => {
+    const state = `a&${SECRET}`
+
+    expect(toLoggedPath(withQuery('/oauth/consent', { state, exp: 1 })))
+      .toBe('/oauth/consent?state=redacted&exp=1')
+    expect(toLoggedPath(withQuery('/signin', {
+      next: withQuery('/x', { b: 1, state }),
+    }))).not.toContain(SECRET)
+  })
+
+  it('replaces the reset token of a link inside another query', () => {
+    const link = `/api/auth/reset-password/${SECRET}?callbackURL=%2F`
+
+    expect(toLoggedPath(`/signin?next=${encodeURIComponent(link)}`))
+      .toContain('reset-password%2F[token]%3F')
+  })
+
+  it('keeps ordinary queries as they are', () => {
+    const path = '/signup?utm_source=x&utm_campaign=code&zipcode=1&next=%2Fchats'
+
+    expect(toLoggedPath(path)).toBe(path)
+  })
+
+  it('keeps the credentials out of every drained field', () => {
+    const callbackPath = `/api/auth/callback/github?code=${SECRET}`
+    const context = {
+      request: { method: 'GET', path: callbackPath },
+      headers: {},
+      event: {
+        path: callbackPath,
+        error: {
+          message: `Cannot find any route matching [GET] ${callbackPath}`,
+          stack: `Error at (https://besidka.com${callbackPath}:1:1)`,
+          data: {
+            url: `https://besidka.com/new-password?token=${SECRET}`,
+            path: `/api/auth/reset-password/${SECRET}`,
+          },
+        },
+        attributes: {
+          client: { href: `https://besidka.com/oauth/consent?sig=${SECRET}` },
+        },
+      } as Record<string, any>,
+    }
+
+    enrich(context)
+
+    expect(context.event).toMatchObject({
+      path: '/api/auth/callback/github',
+      message: 'GET /api/auth/callback/github',
+    })
+    expect(context.event.error.message)
+      .toBe('Cannot find any route matching [GET] /api/auth/callback/github')
+    expect(JSON.stringify(context)).not.toContain(SECRET)
   })
 })
 

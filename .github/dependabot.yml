@@ -20,6 +20,10 @@ updates:
       day: "monday"
       time: "09:00"
     open-pull-requests-limit: 10
+    # Without this, a merge that touches pnpm-lock.yaml rebases every open
+    # Dependabot PR, and each rebase is a full Preview Build (about 50 runner
+    # minutes). Comment `@dependabot rebase` on the PR you want to work on.
+    rebase-strategy: "disabled"
     # Match pnpm 11's default minimumReleaseAge (1440 minutes = 1 day) so
     # Dependabot never proposes a version pnpm's install-time supply-chain
     # policy would then reject as too freshly published. Does not apply to

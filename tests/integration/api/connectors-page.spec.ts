@@ -710,6 +710,10 @@ describe('Connectors page routes', () => {
         params: { id: connectorId },
         body: { tools: [{ name: '', enabled: true }] },
       }))).status).toBe(400)
+      expect((await failureOf(call(settingsPath, {
+        params: { id: connectorId },
+        body: { tools: [{ name: '   ', enabled: true }] },
+      }))).status).toBe(400)
     })
 
     it('sets modes: Blocked, Needs approval and Always allow bound to the '

@@ -117,15 +117,15 @@ export function parseGenerationLease(
  * `stopped` (the user stopped the run that holds it) or `stale` (its holder
  * missed its heartbeat window, so its Worker is gone) may take over; `live`
  * must wait. A concurrent tab that really generates renews at least every
- * 40 s, so it stays `live` and is never taken over. `stoppedRunId` is the
- * run the stop route answered to this client: a lease that names it counts
+ * 40 s, so it stays `live` and is never taken over. `stoppedRunIds` are the
+ * runs the stop route answered to this client: a lease that names one counts
  * as stopped without the stop marker, whose read may still come from a KV
  * cache that has not seen the marker yet.
  */
 export async function readGenerationLeaseState(
   kv: Pick<KVNamespace, 'get'>,
   key: string,
-  options: { now?: number, stoppedRunId?: string } = {},
+  options: { now?: number, stoppedRunIds?: readonly string[] } = {},
 ): Promise<GenerationLeaseState> {
   const now = options.now ?? Date.now()
   const lease = parseGenerationLease(await kv.get(key, LEASE_READ_OPTIONS))
@@ -140,7 +140,7 @@ export async function readGenerationLeaseState(
 
   if (
     endedRunIds.has(lease.runId)
-    || (options.stoppedRunId && lease.runId === options.stoppedRunId)
+    || options.stoppedRunIds?.includes(lease.runId)
   ) {
     return { state: 'stopped', lease }
   }
@@ -229,24 +229,38 @@ export async function confirmLeaseHolder(input: {
  * a retry of the same message starts at once. The delete runs even when the
  * read found nothing, because that read can come from a stale KV cache; a
  * run whose lease disappears treats that as a stop too. An older lease
- * without a run id is only deleted. Returns the run it stopped, which the
- * client sends back with its retry.
+ * without a run id is only deleted.
+ *
+ * `clientRunId` is the id the client gave to the run it stops. That run is
+ * marked too, so a Stop pressed before its lease was written, or read here
+ * from a cache that has not seen it, still ends it at its first check. The
+ * id is a random UUID that only its own client knows, so it cannot name the
+ * run of another user. It does not have to be the run that holds the lease: a
+ * resend that waits for another run has an id too. Returns every run it
+ * marked, which the client sends back with its retry.
  */
 export async function stopGenerationLease(
   kv: LeaseKv,
   key: string,
-): Promise<{ hadLease: boolean, runId: string | null }> {
+  clientRunId?: string,
+): Promise<{ hadLease: boolean, runIds: string[] }> {
   const lease = parseGenerationLease(await kv.get(key, LEASE_READ_OPTIONS))
+  const runIds = new Set(
+    [clientRunId, lease?.runId].filter(runId => runId !== undefined),
+  )
 
-  if (lease) {
-    await kv.put(generationStopKvKey(lease.runId), '1', {
+  for (const runId of runIds) {
+    await kv.put(generationStopKvKey(runId), '1', {
       expirationTtl: GENERATION_STOP_TTL_SECONDS,
     })
   }
 
   await kv.delete(key)
 
-  return { hadLease: lease !== undefined, runId: lease?.runId ?? null }
+  return {
+    hadLease: lease !== undefined,
+    runIds: [...runIds],
+  }
 }
 
 export interface DisconnectedRunEnd {
@@ -325,9 +339,10 @@ export interface GenerationRun {
  * read: the disconnect hook uses it so the reply is stored as stopped even
  * while cached reads still show the lease and no marker.
  *
- * `supersededRunId` is the run this one took over. If that run is still
- * alive and missed its stop (a cached KV read), its renewal can overwrite
- * this run's lease once before it sees the takeover; this run then writes
+ * `supersededRunIds` are the run this one took over and the runs the user
+ * stopped before it. If one is still alive and missed its stop (a cached KV
+ * read, a lease written late), its write can replace this run's lease once
+ * before it sees the takeover; this run then writes
  * its own lease back at once instead of ending itself. `release` stops the
  * timer and deletes the lease only while this run still holds it, so a run
  * that was taken over never deletes its successor's lease.
@@ -338,7 +353,7 @@ export function startGenerationRun(input: {
   runId: string
   logger: LeaseLogger
   onStopped: (reason: GenerationStopReason) => void
-  supersededRunId?: string
+  supersededRunIds?: readonly string[]
   now?: () => number
 }): GenerationRun {
   const now = input.now ?? Date.now
@@ -367,7 +382,7 @@ export function startGenerationRun(input: {
       await input.kv.get(input.key, LEASE_READ_OPTIONS),
     )
 
-    if (lease && lease.runId === input.supersededRunId) {
+    if (lease && input.supersededRunIds?.includes(lease.runId)) {
       return 'superseded-renewal'
     }
 

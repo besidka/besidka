@@ -1365,7 +1365,9 @@ function readHeldErrorText(
  * A send that ends on a call waiting for the user's approval (a
  * `tool-approval-request` the SDK did not answer itself) is paused, not
  * unanswered: no continuation runs, because the answer comes after the
- * approval.
+ * approval. The same holds for a send that goes on in its next round
+ * (`isContinuedInNextRound`, such as Run code turned on during the reply),
+ * unless a step failed: then there is no next round (BES-668).
  */
 export function withSearchAnswerGuarantee(input: {
   stream: ReadableStream<UIMessageChunk>
@@ -1373,6 +1375,7 @@ export function withSearchAnswerGuarantee(input: {
   deliverableToolNames?: ReadonlySet<string>
   forcedStepIndex: number
   isRunStopped?: () => boolean | Promise<boolean>
+  isContinuedInNextRound?: () => boolean
   startContinuation: (
     searchResults: CollectedSearchResult[],
   ) => SearchAnswerContinuationRun
@@ -1851,6 +1854,7 @@ export function withSearchAnswerGuarantee(input: {
         && !isAborted
         && !hadUnrecoverableError
         && !isAwaitingApproval
+        && !(heldErrors.length === 0 && input.isContinuedInNextRound?.())
         && !(await input.isRunStopped?.())
 
       if (shouldContinue) {

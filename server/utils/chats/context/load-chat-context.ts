@@ -202,34 +202,36 @@ export async function loadOwnedChatContext(
     return null
   }
 
-  const share = await db.select({
-    slug: schema.chatShares.slug,
-    expiresAt: schema.chatShares.expiresAt,
-  })
-    .from(schema.chatShares)
-    .where(and(
-      eq(schema.chatShares.chatId, chat.id),
-      buildActiveShareFilter(),
-    ))
-    .limit(1)
-    .get()
-  const { rows, truncated } = await loadChatContextRows(db, chat.id)
-  const messages = toChatContextMessages(rows)
-  const artifacts = options.includeArtifacts
-    ? await loadChatContextArtifacts({
-      db,
-      chatOwnerUserId: userId,
-      messages,
-      visibility: 'private',
+  const [share, { rows, truncated }] = await Promise.all([
+    db.select({
+      slug: schema.chatShares.slug,
+      expiresAt: schema.chatShares.expiresAt,
     })
-    : undefined
+      .from(schema.chatShares)
+      .where(and(
+        eq(schema.chatShares.chatId, chat.id),
+        buildActiveShareFilter(),
+      ))
+      .limit(1)
+      .get(),
+    loadChatContextRows(db, chat.id),
+  ])
+  const messages = toChatContextMessages(rows)
   const usesConnectors = options.includeConnectors === true
     && messages.some((message) => {
       return message.parts.some(part => getConnectorToolCall(part) !== null)
     })
-  const connectors = usesConnectors
-    ? await loadChatContextConnectors(db, userId)
-    : undefined
+  const [artifacts, connectors] = await Promise.all([
+    options.includeArtifacts
+      ? loadChatContextArtifacts({
+        db,
+        chatOwnerUserId: userId,
+        messages,
+        visibility: 'private',
+      })
+      : undefined,
+    usesConnectors ? loadChatContextConnectors(db, userId) : undefined,
+  ])
   const context = buildChatContext(messages, {
     visibility: 'private',
     truncated,

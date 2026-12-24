@@ -182,6 +182,9 @@ Add an entry here in the same change that adds a document.
   (BES-481: `svh` frozen after OAuth, the `max(100svh, 100%)` shell, the
   iOS-only `viewport-fit` meta nudge for a stale bfcache restore), and the
   iOS Simulator verification recipe
+- `docs/documents.md` - Documents overview (Phase 2, BES-298): how a PDF,
+  DOCX, PPTX or XLSX is made, what replaced DOC-001 to DOC-005, the rules to
+  keep, and links to the three detailed documents below
 - `docs/chats/documents-spec-package.md` - `@besidka/doc-renderer` (D-2,
   BES-282): the versioned JSON spec, `render()`, `validate()` and the
   provenance stamp for PDF, DOCX, PPTX and XLSX; subpath exports and weights,
@@ -216,8 +219,9 @@ Add an entry here in the same change that adds a document.
   missing `/_nuxt/` file was a `404` cached for a year and a chunk that
   missed during a deploy failed on every launch; the wrapped Workers entry
   that answers such errors `no-store`, the client heal that refetches broken
-  assets with `cache: 'reload'`, toasts below the legal banner, and the check
-  after a change
+  assets with `cache: 'reload'`, toasts below the legal banner, the KV
+  archive that keeps the chunks of every production build for 30 days
+  (BES-606), why Speed Brain is off (BES-510), and the check after a change
 - `docs/pwa-safari-dock-app-launch.md` - Two macOS Safari Dock app launch
   bugs: WebKit not applying SW-`respondWith` stylesheet responses on a Web
   App process's first document load (fixed, push-only service worker), and
@@ -431,7 +435,8 @@ Add an entry here in the same change that adds a document.
   instance init rule on Workers (only a settled instance is shared across
   requests) and rate-limit storage failures (a KV error answers 429, never
   allows; `/get-session`, `/.well-known/**` and key-route reads do not write
-  KV)
+  KV), and how sign-in credentials stay out of request logs (evlog
+  redaction, `redact_query_string`, `Referrer-Policy`, the reset link)
 - `docs/analytics-utm.md` - Campaign attribution + activation funnel: UTM
   sanitizer, URL-only propagation (no cookie) into `user_attribution`, the
   `user_activation_events` ledger (once per user), the Analytics Engine blob
