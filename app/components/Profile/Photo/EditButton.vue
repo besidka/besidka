@@ -115,6 +115,8 @@ const {
   onConfirm,
 })
 
+useDropdownKeyboard(dropdown)
+
 onClickOutside(dropdown, (event) => {
   if (!event.isTrusted || !dropdown.value?.open) {
     return

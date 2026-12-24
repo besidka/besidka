@@ -6,7 +6,7 @@
   "app/components/Artifact/ReportModal.client.vue": 4,
   "app/components/Auth/CheckEmail.vue": 1,
   "app/components/Chat/Artifact/Card.vue": 1,
-  "app/components/Chat/Artifact/Detail.client.vue": 6,
+  "app/components/Chat/Artifact/Detail.client.vue": 5,
   "app/components/Chat/Artifact/Frame.client.vue": 5,
   "app/components/Chat/Artifact/ReportButton.client.vue": 1,
   "app/components/Chat/Artifact/ShareModal.client.vue": 6,
