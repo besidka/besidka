@@ -1,5 +1,5 @@
 import { parseSkillMarkdown } from '#shared/utils/skills/frontmatter'
-import { HIDDEN_CHARACTER_PATTERN } from '#shared/utils/skills/hidden-characters'
+import { replaceHiddenCharacters } from '#shared/utils/skills/hidden-characters'
 import { SKILL_MD_FILE_NAME } from '#shared/utils/skills/path'
 import {
   TOOL_APPROVAL_PREVIEW_MAX_LENGTH,
@@ -101,25 +101,13 @@ function describeChange(change: unknown): string {
   return 'Unknown change'
 }
 
-const EMOJI_BEFORE_JOINER: Readonly<Record<string, RegExp>> = {
-  '\u200D': /[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F]$/u,
-  '\uFE0F': /\p{Extended_Pictographic}$/u,
-}
-
 /**
  * The text with every hidden character written as its code, such as
- * `[U+200B]`, so the card cannot hide a part of what is approved. The
- * joiners inside an emoji stay as they are, once each.
+ * `[U+200B]`, so the card cannot hide a part of what is approved. The parts
+ * of a normal emoji stay as they are.
  */
 function writeHiddenCharactersAsCodes(text: string): string {
-  return text.replace(HIDDEN_CHARACTER_PATTERN, (character, offset) => {
-    const isInEmoji = EMOJI_BEFORE_JOINER[character]
-      ?.test(text.slice(Math.max(0, offset - 2), offset))
-
-    if (isInEmoji) {
-      return character
-    }
-
+  return replaceHiddenCharacters(text, (character) => {
     const code = character.codePointAt(0)!.toString(16).toUpperCase()
 
     return `[U+${code.padStart(4, '0')}]`

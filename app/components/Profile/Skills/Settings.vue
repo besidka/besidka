@@ -151,7 +151,7 @@
           License
         </dt>
         <dd data-testid="skill-setting-license">
-          {{ getSkillLicenseLabel(skill.license.class) }}
+          {{ getSkillLicenseLabel(skill.license.class, skill.sourceKind) }}
           <span v-if="skill.license.field">
             ({{ skill.license.field }})
           </span>

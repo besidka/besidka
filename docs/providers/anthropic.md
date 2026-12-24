@@ -87,7 +87,7 @@ search invalidates at least the system and messages caches, a cache write made
 by the continuation can never be read: it would be a pure 1.25x write
 premium. The continuation therefore
 passes its provider options through `omitPromptCacheControl()`
-(`server/utils/ai/search-answer-continuation.ts`), which drops
+(`server/utils/ai/prompt-cache-control.ts`), which drops
 `anthropic.cacheControl` (and the gateway equivalents, see
 [`general.md`](./general.md#prompt-caching)) and leaves every other option
 untouched. The shared options object is never mutated.

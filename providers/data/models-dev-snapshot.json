@@ -922,6 +922,7 @@
     "toolCall": true,
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
@@ -950,6 +951,7 @@
     "toolCall": true,
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
@@ -977,6 +979,7 @@
     "toolCall": true,
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
@@ -1004,6 +1007,7 @@
     "toolCall": true,
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
@@ -1031,6 +1035,7 @@
     "toolCall": true,
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
@@ -1058,6 +1063,7 @@
     "toolCall": true,
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
@@ -1085,6 +1091,7 @@
     "toolCall": true,
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
@@ -1112,6 +1119,7 @@
     "toolCall": true,
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
@@ -1139,6 +1147,7 @@
     "toolCall": true,
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
@@ -1166,6 +1175,7 @@
     "toolCall": true,
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
@@ -1192,6 +1202,7 @@
     "toolCall": true,
     "limit": {
       "context": 1050000,
+      "input": 922000,
       "output": 128000
     },
     "modalities": {
@@ -1218,6 +1229,7 @@
     "toolCall": true,
     "limit": {
       "context": 400000,
+      "input": 272000,
       "output": 128000
     },
     "modalities": {
@@ -1243,6 +1255,7 @@
     "toolCall": true,
     "limit": {
       "context": 400000,
+      "input": 272000,
       "output": 128000
     },
     "modalities": {
@@ -1267,6 +1280,7 @@
     "toolCall": true,
     "limit": {
       "context": 400000,
+      "input": 272000,
       "output": 128000
     },
     "modalities": {
@@ -1292,6 +1306,7 @@
     "toolCall": true,
     "limit": {
       "context": 400000,
+      "input": 272000,
       "output": 128000
     },
     "modalities": {
@@ -1835,6 +1850,7 @@
     "toolCall": true,
     "limit": {
       "context": 1000000,
+      "input": 991808,
       "output": 262144
     },
     "modalities": {

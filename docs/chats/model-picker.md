@@ -132,12 +132,14 @@ The vertical rail with count badges becomes one horizontal, scrollable row of
 favorites), faded at the edge that hides chips. As on desktop, it hides while
 a search is active.
 
-The sheet's scroll fades (the results list, the provider rail and the gateway
-rails) are installed only for the sheet layout: each passes `useScrollEdgeFade`
-a getter that returns `null` in the popover, so the popover never gets the
+The scroll fades of the results list, the provider rail and the gateway's
+provider rail are installed only for the sheet layout: each passes
+`useScrollEdgeFade` a getter that returns `null` in the popover, so the popover never gets the
 scroll listener, the per-child `ResizeObserver` or the subtree
 `MutationObserver` (the model list is large and churns on every search
-keystroke).
+keystroke). The bottom gateway rail holds three buttons and does not change
+while searching, so it fades in both layouts: at 1440 px its last gateway
+does not fit either.
 
 ### Voice filter
 

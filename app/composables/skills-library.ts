@@ -1,6 +1,7 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { parseError } from 'evlog'
 import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
+import { BESIDKA_CHAT_CLIENT_ID } from '#shared/utils/besidka-chat-client'
 import { formatSkillCatalogLine } from '#shared/utils/skills/compose'
 import { getSkillSourceGroup } from '#shared/utils/skills/edit'
 import { scanSkillText } from '#shared/utils/skills/findings'
@@ -13,6 +14,7 @@ import type { SkillSourceGroup } from '#shared/utils/skills/edit'
 import { SKILL_MD_FILE_NAME } from '#shared/utils/skills/path'
 import type { BuiltinSkillSummary } from '#shared/utils/skills/builtin/types'
 import type {
+  SkillDetail,
   SkillSummary,
   SkillsListResponse,
 } from '#shared/types/skills.d'
@@ -112,7 +114,13 @@ export function filterSkills(
 export function formatSkillSource(
   skill: Pick<
     SkillSummary,
-    'sourceKind' | 'sourceUrl' | 'sourceRef' | 'sourcePath' | 'sourceVersion'
+    | 'sourceKind'
+    | 'sourceUrl'
+    | 'sourceRef'
+    | 'sourcePath'
+    | 'sourceVersion'
+    | 'createdVia'
+    | 'createdByClientId'
   >,
 ): string {
   if (skill.sourceKind === 'github' && skill.sourceUrl) {
@@ -137,8 +145,14 @@ export function formatSkillSource(
     return skill.sourceUrl?.replace(GITHUB_HOST_PREFIX, '') ?? 'From a link'
   }
 
+  if (skill.sourceKind === 'mcp' && skill.createdVia !== 'mcp') {
+    return 'Changed by an assistant'
+  }
+
   if (skill.sourceKind === 'mcp') {
-    return 'Added by a connected app'
+    return skill.createdByClientId === BESIDKA_CHAT_CLIENT_ID
+      ? 'Created in a chat'
+      : 'Added by a connected app'
   }
 
   if (skill.sourceKind === 'share') {
@@ -473,6 +487,29 @@ export async function refreshSkillData(skillId?: string): Promise<void> {
   }
 
   await refreshNuxtData(keys)
+}
+
+/**
+ * Shows the accepted version in an open detail panel at once. The panel reads
+ * its files by version number, so without this it keeps the old text until
+ * the list, the detail and the versions are all loaded again.
+ */
+export function showAcceptedSkillVersion(
+  skillId: string,
+  version: number,
+): void {
+  const { data } = useNuxtData<SkillDetail>(
+    `${SKILLS_LIBRARY_KEY}-detail-${skillId}`,
+  )
+
+  if (data.value) {
+    data.value = {
+      ...data.value,
+      currentVersion: version,
+      pendingVersion: null,
+      pendingVersionInfo: null,
+    }
+  }
 }
 
 /**

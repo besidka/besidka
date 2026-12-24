@@ -807,6 +807,22 @@ export function describeSkillState(skill: SkillRow, reviewUrl: string): string {
       + `${reviewUrl}.`
 }
 
+/**
+ * What the result says when a change took the place of an update that still
+ * waited for the user. The new version is built on the version in use, so the
+ * waiting change is gone, and the user has to hear it (BES-665).
+ */
+export function describeReplacedUpdate(
+  replacedPendingVersion: number | null | undefined,
+): string {
+  return typeof replacedPendingVersion === 'number'
+    ? ` This change replaced version ${replacedPendingVersion}, an update `
+    + 'that was still waiting for the user, and does not contain its '
+    + 'changes. Tell the user. If they want those changes too, call '
+    + 'update_skill again with both.'
+    : ''
+}
+
 export function describePendingUpdate(
   skill: SkillRow,
   reviewUrl: string,
@@ -890,6 +906,10 @@ export async function updateMcpSkill(
   const reviewUrl = isAccepted
     ? buildReviewUrl(context.siteUrl, staged.id)
     : buildUpdateReviewUrl(context.siteUrl, staged.id)
+  const outcome = isAccepted
+    ? `The user approved the update, so version ${accepted.version} is `
+    + `now the current one. ${describeSkillState(skill, reviewUrl)}`
+    : describePendingUpdate(skill, reviewUrl)
 
   return {
     id: staged.id,
@@ -911,10 +931,7 @@ export async function updateMcpSkill(
     ...limitFindings(staged.findings),
     warnings: [...staged.warnings, ...acceptWarnings, ...commandWarnings],
     reviewUrl,
-    message: isAccepted
-      ? `The user approved the update, so version ${accepted.version} is `
-      + `now the current one. ${describeSkillState(skill, reviewUrl)}`
-      : describePendingUpdate(skill, reviewUrl),
+    message: outcome + describeReplacedUpdate(staged.replacedPendingVersion),
   }
 }
 
@@ -1147,7 +1164,10 @@ export async function importMcpSkill(
     id: committed.id,
     name: committed.name,
     ...(committed.kind === 'pending'
-      ? { pendingVersion: committed.pendingVersion }
+      ? {
+        pendingVersion: committed.pendingVersion,
+        replacedPendingVersion: committed.replacedPendingVersion,
+      }
       : { version: committed.version }),
     enabled: skill.enabled,
     status: skill.status,
@@ -1164,6 +1184,7 @@ export async function importMcpSkill(
     reviewUrl,
     message: committed.kind === 'pending'
       ? describePendingUpdate(skill, reviewUrl)
+      + describeReplacedUpdate(committed.replacedPendingVersion)
       : 'The skill is saved switched off. The user must review and enable '
         + `it in Besidka at ${reviewUrl}.`,
   }

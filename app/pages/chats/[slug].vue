@@ -488,6 +488,11 @@ const { rememberChatGoogleData } = useChatGoogleData()
 
 rememberChatGoogleData(chat.value.slug, chat.value.holdsGoogleData)
 
+const chatSlug = chat.value.slug
+const attachmentsHandOff = useComposerAttachmentsHandOff()
+const skillInvocation = useComposerSkillInvocation()
+const builtinCommand = useComposerBuiltinCommand()
+
 useOpenChatModel(chat.value.slug, chat.value.messages)
 
 const projectId = shallowRef<string | null>(chat.value.projectId ?? null)
@@ -760,7 +765,38 @@ if (import.meta.client) {
   }, { immediate: true })
 }
 
+/**
+ * The composer of the new-chat page clears the shared skill and command when
+ * it unmounts, and its unmount hook runs after the mount hook of this page,
+ * so both are set one tick later.
+ */
+async function takeAttachmentsFromNewChat() {
+  const handedOff = attachmentsHandOff.take(chatSlug)
+
+  if (!handedOff) {
+    return
+  }
+
+  files.value = [...files.value, ...handedOff.files]
+  attachedArtifacts.value = [
+    ...attachedArtifacts.value,
+    ...handedOff.artifacts,
+  ]
+
+  await nextTick()
+
+  if (handedOff.skill) {
+    skillInvocation.set(handedOff.skill, handedOff.skill.source)
+  }
+
+  if (handedOff.builtinCommand) {
+    builtinCommand.set(handedOff.builtinCommand)
+  }
+}
+
 onMounted(() => {
+  takeAttachmentsFromNewChat()
+
   hideMessages.value = false
 
   nuxtApp.callHook('chat:rendered', scrollContainerRef)
