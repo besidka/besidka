@@ -402,6 +402,14 @@ describe('skills deletion hooks', () => {
         providerCopy: 'failed',
         providerCopyNames,
       })
+
+      const logged = JSON.stringify(mocks.logger.set.mock.calls)
+
+      expect(logged).toContain('"providerCopy":"failed"')
+      expect(logged).not.toContain('providerCopyNames')
+      providerCopyNames.forEach((name) => {
+        expect(logged).not.toContain(`"${name}"`)
+      })
       expect(await countRows(schema.skills)).toBe(0)
       expect(await countRows(schema.skillVersions)).toBe(0)
       expect(await countRows(schema.skillFiles)).toBe(0)

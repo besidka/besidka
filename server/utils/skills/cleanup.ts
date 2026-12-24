@@ -225,7 +225,8 @@ async function removeSkillProviderCopy(
  * a skill never survives without its files. A failed prefix delete is not
  * fatal: the objects belong to no row any more and the hourly sweep removes
  * them. The skill id is logged, because the D1 restore runbook replays
- * deletes from the logs (docs/d1-restore-reconciliation.md).
+ * deletes from the logs (docs/d1-restore-reconciliation.md). The names of a
+ * copy that stayed are never logged.
  */
 export async function deleteUserSkill(
   db: DbClient,
@@ -312,9 +313,11 @@ export async function deleteUserSkill(
     })
   }
 
+  const { providerCopyNames: _names, ...logged } = result
+
   logger.set({
     attributes: {
-      skills: { cleanup: { skillDelete: { skillId, ...result } } },
+      skills: { cleanup: { skillDelete: { skillId, ...logged } } },
     },
   })
 
