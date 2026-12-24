@@ -3974,6 +3974,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/pr-ops.spec.ts'],
     },
     {
+      pattern: /^(scripts\/ci\/archive-build-assets\.mjs|shared\/utils\/build-asset-archive\.ts|tests\/unit\/scripts\/archive-build-assets\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/archive-build-assets.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/ci\/eager-server-code-budget\.mjs|tests\/unit\/scripts\/eager-server-code-budget\.spec\.ts)$/,
       tests: ['tests/unit/scripts/eager-server-code-budget.spec.ts'],
     },
@@ -4114,8 +4118,9 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^server\/(entry\/cloudflare-module|utils\/http\/asset-error-cache-control|types\/nitro-preset-entry\.d)\.ts$/,
+        /^(server\/(entry\/cloudflare-module|utils\/http\/(asset-error-cache-control|build-asset-archive)|types\/nitro-preset-entry\.d)|shared\/utils\/build-asset-archive)\.ts$/,
       tests: [
+        'tests/unit/server/utils/http/build-asset-archive.spec.ts',
         'tests/unit/server/utils/http/asset-error-cache-control.spec.ts',
       ],
     },
