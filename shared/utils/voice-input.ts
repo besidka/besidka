@@ -291,6 +291,34 @@ export function getVoiceInputReplacement(
 }
 
 /**
+ * The retired model that `resolved` stands in for: the saved one, or, with
+ * nothing saved, the former default of the same route. `null` when the user
+ * chose `resolved` or nothing was replaced.
+ */
+export function getReplacedVoiceInputModel(
+  providers: Providers,
+  savedModelId: string | null | undefined,
+  resolved: TranscriptionModelEntry,
+): TranscriptionModelEntry | null {
+  const replaced = listTranscriptionModels(providers).find((entry) => {
+    return savedModelId
+      ? entry.id === savedModelId
+      : entry.route === resolved.route && !!entry.model.default
+  })
+
+  if (
+    !replaced
+    || replaced.id === resolved.id
+    || !isModelLegacy(replaced.model)
+    || replaced.model.replacedBy !== resolved.model.id
+  ) {
+    return null
+  }
+
+  return replaced
+}
+
+/**
  * The voice model a dictation uses (BES-629: no "Automatic"). A saved model
  * is used while it is active and its route has a key; once it is legacy, the
  * model its catalog entry names as the replacement is used, on the same route
@@ -370,6 +398,25 @@ export function coversVoiceInputLanguage(
   return languages.codes?.some((code) => {
     return code.split('-')[0]!.toLowerCase() === baseLanguage
   }) ?? false
+}
+
+/**
+ * Languages the user can lose when `replacement` takes over from `replaced`:
+ * the set language when it is not listed, or, with Auto-detect, the ones the
+ * catalog names.
+ */
+export function getReplacementUnlistedLanguages(
+  replaced: TranscriptionModel,
+  replacement: TranscriptionModel,
+  language: string | null,
+): string[] {
+  if (!language) {
+    return replaced.replacementUnlisted ?? []
+  }
+
+  return coversVoiceInputLanguage(replacement.languages, language)
+    ? []
+    : [language]
 }
 
 export type VoiceInputLanguageTier = 'single' | 'few' | 'many' | 'unknown'

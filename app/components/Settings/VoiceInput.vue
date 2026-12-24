@@ -166,6 +166,7 @@
 import {
   coversVoiceInputLanguage,
   findTranscriptionModel,
+  getReplacementUnlistedLanguages,
   getVoiceInputReplacement,
   getVoiceInputRouteLabel,
   listTranscriptionModels,
@@ -176,7 +177,10 @@ import type {
 } from '#shared/utils/voice-input'
 import { getProviders } from '#shared/utils/providers'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
-import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
+import {
+  getUnlistedLanguagesText,
+  getVoiceInputLanguageOptions,
+} from '~/utils/voice-input/languages'
 import { formatRetirementDate, getRetireNotice } from '~/utils/retirement-notice'
 
 const props = withDefaults(defineProps<{
@@ -268,31 +272,41 @@ const selectedRetireNotice = computed<string>(() => {
 
 /**
  * Warns when the chosen language is not on the list of the selected model, or
- * of the model that will replace it.
+ * of the model that will replace it. With Auto-detect it names the languages
+ * that the replacement does not list.
  */
 const languageWarning = computed<string>(() => {
   const { language } = voiceInput.value
+  const entry = selectedEntry.value
+  const replacement = selectedReplacement.value
 
-  if (!language) {
+  if (
+    entry
+    && language
+    && !coversVoiceInputLanguage(entry.model.languages, language)
+  ) {
+    return `${entry.model.name} ${getUnlistedLanguagesText([language])}.`
+      + ' Choose another voice model for this language.'
+  }
+
+  if (!entry?.model.retiredAt || !replacement) {
     return ''
   }
 
-  const entry = [selectedEntry.value, selectedReplacement.value]
-    .find((candidate) => {
-      return candidate
-        && !coversVoiceInputLanguage(candidate.model.languages, language)
-    })
+  const unlisted = getReplacementUnlistedLanguages(
+    entry.model,
+    replacement.model,
+    language,
+  )
 
-  if (!entry) {
+  if (!unlisted.length) {
     return ''
   }
 
-  const label = languageOptions.find((option) => {
-    return option.value === language
-  })?.label ?? language
-
-  return `${entry.model.name} does not list ${label}, so it can write it`
-    + ' wrong. Choose another voice model for this language.'
+  return `From ${formatRetirementDate(entry.model.retiredAt)}, dictation`
+    + ` uses ${replacement.model.name}, which`
+    + ` ${getUnlistedLanguagesText(unlisted)}. Choose another voice model`
+    + ` for ${unlisted.length > 1 ? 'these languages' : 'this language'}.`
 })
 
 function getOptionNote(entry: TranscriptionModelEntry): string {

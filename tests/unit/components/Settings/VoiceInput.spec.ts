@@ -177,8 +177,16 @@ describe('Settings VoiceInput', () => {
     const wrapper = await mountSuspended(VoiceInput)
 
     expect(wrapper.get('[data-testid="voice-input-settings-language-warning"]')
-      .text()).toBe('Qwen-Audio 3.1 ASR Flash does not list Ukrainian, so it'
-        + ' can write it wrong. Choose another voice model for this language.')
+      .text()).toBe('From March 1, 2027, dictation uses Qwen-Audio 3.1 ASR'
+        + ' Flash, which does not list Ukrainian, so it can write it wrong.'
+        + ' Choose another voice model for this language.')
+
+    voiceSettings.value = { ...voiceSettings.value, language: null }
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.get('[data-testid="voice-input-settings-language-warning"]')
+      .text()).toContain('does not list Ukrainian or Icelandic, so it can'
+        + ' write them wrong. Choose another voice model for these languages.')
 
     vi.useRealTimers()
   })

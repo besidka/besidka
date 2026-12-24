@@ -872,6 +872,7 @@ export default {
       name: 'Qwen3 ASR Flash',
       retiredAt: '2027-03-01',
       replacedBy: 'qwen-audio-3.1-asr-flash',
+      replacementUnlisted: ['uk', 'is'],
       default: true,
       description: 'Qwen speech-to-text for dictation, run in Singapore. '
         + 'Detects the language by itself, or follows the language you set.',
@@ -894,7 +895,7 @@ export default {
       name: 'Qwen-Audio 3.1 ASR Flash',
       description: 'The newer Qwen speech-to-text for dictation, run in '
         + 'Singapore. Costs less than Qwen3 ASR Flash and knows more '
-        + 'languages, but Ukrainian is not on its list.',
+        + 'languages, but Ukrainian and Icelandic are not on its list.',
       price: {
         unit: 'tokens',
         audioInputPerMillion: 0.15,

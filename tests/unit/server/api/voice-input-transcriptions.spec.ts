@@ -735,6 +735,31 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     expect(loggedText()).not.toContain('Insufficient credits')
   })
 
+  it('logs the reason of a Qwen error with its code at the top level', async () => {
+    mocks.keyProviders = ['qwen']
+    mocks.settings.model = 'qwen-audio-3.1-asr-flash'
+    mocks.legalRecord = {
+      providerTransferConsents: {
+        voice_qwen: {
+          consentedAt: Date.now() - 1_000,
+          withdrawnAt: null,
+        },
+      },
+    }
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'Speech-to-text request failed (429)',
+      url: 'https://dashscope-intl.aliyuncs.com/api/v1',
+      requestBodyValues: {},
+      statusCode: 429,
+      data: { code: 'Throttling.RateQuota', message: 'Too many requests' },
+    }))
+
+    await failureOf(callRoute(createEvent()))
+
+    expect(loggedText()).toContain('"providerReason":"Throttling.RateQuota"')
+    expect(loggedText()).not.toContain('Too many requests')
+  })
+
   it('says when Cloudflare needs a provider key stored in the gateway', async () => {
     mocks.keyProviders = ['cloudflare-gateway']
     mocks.settings.model = 'cloudflare:elevenlabs/scribe-v3'

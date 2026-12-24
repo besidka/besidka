@@ -65,7 +65,14 @@ route counts.
 - A model with a published language list can miss the language set in
   Preferences. The line under the language then says so and asks to choose
   another model. It also checks the replacement of a model that is about to
-  retire, for example Ukrainian on Qwen-Audio 3.1 ASR Flash (BES-641).
+  retire, for example Ukrainian on Qwen-Audio 3.1 ASR Flash (BES-641). With
+  Auto-detect it names the languages in the retiring entry's
+  `replacementUnlisted`.
+- The first dictation on a replacement does not start by itself. A notice
+  above the message box names both models and the languages the new one does
+  not list, with "Continue" and "Choose a model". "Continue" saves the new
+  model, so the notice shows once. With nothing saved, only a user who
+  already dictated on that provider sees it (`getReplacedVoiceInputModel()`).
 - A model with a `retiredAt` day shows the same notices as a chat model
   (`app/utils/retirement-notice.ts`): the day and the replacement in its
   details in the picker, the day in the Preferences list and both under the

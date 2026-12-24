@@ -9,6 +9,8 @@ import {
   VOICE_INPUT_MAX_RECORDING_SECONDS,
   VOICE_INPUT_SILENCE_STOP_SECONDS,
   findTranscriptionModel,
+  getReplacedVoiceInputModel,
+  getReplacementUnlistedLanguages,
   getVoiceInputReplacement,
   getVoiceInputTransferProviderId,
 } from '#shared/utils/voice-input'
@@ -55,6 +57,15 @@ export type VoiceInputNotice
     provider: VoiceInputRouteId
     providerName: string
     modelName: string
+  }
+  | {
+    kind: 'model-replaced'
+    /** The id to save, so the notice shows once. */
+    modelId: string
+    modelName: string
+    replacedName: string
+    /** Codes the user can lose with the new model. */
+    unlistedLanguages: string[]
   }
   | { kind: 'denied' }
   | { kind: 'unavailable' }
@@ -168,6 +179,60 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
       kind: 'choose-model',
       reason: hasDirectVoiceKey.value ? 'several' : 'gateway',
     }
+  }
+
+  /**
+   * The notice before the first dictation on a model that took over from a
+   * retired one (BES-641). With nothing saved, only a user who dictated on
+   * this route before has something to lose.
+   */
+  function getReplacedModelNotice(
+    entry: TranscriptionModelEntry,
+  ): VoiceInputNotice | null {
+    const { model, language, noticeAckProviders } = settings.value
+
+    if (!model && !noticeAckProviders.includes(entry.route)) {
+      return null
+    }
+
+    const replaced = getReplacedVoiceInputModel(
+      getProviders().providers,
+      model,
+      entry,
+    )
+
+    if (!replaced) {
+      return null
+    }
+
+    return {
+      kind: 'model-replaced',
+      modelId: entry.id,
+      modelName: entry.model.name,
+      replacedName: replaced.model.name,
+      unlistedLanguages: getReplacementUnlistedLanguages(
+        replaced.model,
+        entry.model,
+        language,
+      ),
+    }
+  }
+
+  /**
+   * Saved with the first acknowledgement on a route. A user who starts after
+   * the former default retired keeps the new model, so the notice about a
+   * model they never used does not show.
+   */
+  function getNewDefaultPatch(): { model?: string } {
+    const entry = resolvedModel.value
+
+    if (!entry || settings.value.model) {
+      return {}
+    }
+
+    return getReplacedVoiceInputModel(getProviders().providers, null, entry)
+      ? { model: entry.id }
+      : {}
   }
 
   const transferProviderId = computed(() => {
@@ -518,7 +583,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
    */
   async function start(
     source: VoiceInputStartSource = 'button',
-    isAcknowledged = false,
+    acknowledged: 'first-use' | 'model-replaced' | null = null,
   ) {
     if (status.value !== 'idle' || !isAvailable.value) {
       return
@@ -551,7 +616,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     }
 
     if (
-      !isAcknowledged
+      !acknowledged
       && !settings.value.noticeAckProviders.includes(entry.route)
     ) {
       notice.value = {
@@ -560,6 +625,16 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
         providerName: entry.providerName,
         modelName: entry.model.name,
       }
+
+      return
+    }
+
+    const replacedModelNotice = acknowledged === 'model-replaced'
+      ? null
+      : getReplacedModelNotice(entry)
+
+    if (replacedModelNotice) {
+      notice.value = replacedModelNotice
 
       return
     }
@@ -638,7 +713,10 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     }
 
     if (!settings.value.noticeAckProviders.includes(entry.route)) {
-      setVoiceInput({ noticeAckProviders: [entry.route] })
+      setVoiceInput({
+        noticeAckProviders: [entry.route],
+        ...getNewDefaultPatch(),
+      })
     }
 
     announce('Consent saved. Tap the microphone to start')
@@ -646,19 +724,33 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
   }
 
   /**
-   * The first-use notice's Start button: saves the acknowledgement and
+   * The Start button of the first-use notice and the Continue button of the
+   * replaced model notice: saves the acknowledgement or the new model and
    * starts in the same tap, which is the gesture the microphone needs.
    */
   async function acknowledgeAndStart() {
     const current = notice.value
 
+    if (current?.kind === 'model-replaced') {
+      const started = start('button', 'model-replaced')
+
+      setVoiceInput({ model: current.modelId })
+      await started
+
+      return
+    }
+
     if (current?.kind !== 'first-use') {
       return
     }
 
-    const started = start('button', true)
+    const patch = {
+      noticeAckProviders: [current.provider],
+      ...getNewDefaultPatch(),
+    }
+    const started = start('button', 'first-use')
 
-    setVoiceInput({ noticeAckProviders: [current.provider] })
+    setVoiceInput(patch)
     await started
   }
 
