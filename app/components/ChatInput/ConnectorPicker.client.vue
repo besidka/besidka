@@ -459,6 +459,12 @@ const itemIds = computed<string[]>(() => {
   return manualItems.value.map(item => item.id)
 })
 
+const turnOnIds = computed<string[]>(() => {
+  return manualItems.value
+    .filter(item => !item.needsConsent || isSelected(item))
+    .map(item => item.id)
+})
+
 const hasAutoItem = computed<boolean>(() => {
   return props.items.some(item => item.toolMode === 'auto')
 })
@@ -477,7 +483,7 @@ const selectedItemCount = computed<number>(() => {
 
 const canTurnAllOn = computed<boolean>(() => {
   return planTurnAllOn(
-    itemIds.value,
+    turnOnIds.value,
     props.selectedIds,
     manualCapacity.value,
   ).ids.length > selectedItemCount.value
@@ -503,7 +509,7 @@ const limitHint = computed<string>(() => {
 
 function turnAllOn() {
   const plan = planTurnAllOn(
-    itemIds.value,
+    turnOnIds.value,
     props.selectedIds,
     manualCapacity.value,
   )

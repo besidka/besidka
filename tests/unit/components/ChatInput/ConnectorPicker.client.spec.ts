@@ -692,6 +692,18 @@ describe('ChatInput/ConnectorPicker', () => {
       expect(find('connector-picker-bulk-notice')).toBeNull()
     })
 
+    it('leaves a connector that waits for a consent out of turning all on',
+      async () => {
+        const wrapper = await mountPicker({
+          items: [{ ...items[0]!, needsConsent: true }, items[1]!, items[2]!],
+        })
+
+        get('connector-picker-turn-all-on').click()
+        await flushPromises()
+
+        expect(wrapper.emitted('set-all')).toEqual([[['c2', 'c3']]])
+      })
+
     it('turns on at most five in list order and says some stayed off',
       async () => {
         const wrapper = await mountPicker({ items: sevenItems })
