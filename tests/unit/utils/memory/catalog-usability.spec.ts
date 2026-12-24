@@ -56,12 +56,19 @@ describe('isUsableMemoryCatalogModel', () => {
     })).toBe(false)
   })
 
-  it('accepts a deprecated model that retires in the future', () => {
+  it('accepts a supported model that retires in the future', () => {
+    expect(isUsableMemoryCatalogModel({
+      ...textModel,
+      retiredAt: '2999-01-01',
+    })).toBe(true)
+  })
+
+  it('rejects a deprecated model that retires in the future', () => {
     expect(isUsableMemoryCatalogModel({
       ...textModel,
       status: 'deprecated',
       retiredAt: '2999-01-01',
-    })).toBe(true)
+    })).toBe(false)
   })
 
   it('rejects a deprecated model that another model replaced', () => {
@@ -72,11 +79,11 @@ describe('isUsableMemoryCatalogModel', () => {
     })).toBe(false)
   })
 
-  it('accepts a deprecated model with no retirement date', () => {
+  it('rejects a deprecated model with no retirement date', () => {
     expect(isUsableMemoryCatalogModel({
       ...textModel,
       status: 'deprecated',
-    })).toBe(true)
+    })).toBe(false)
   })
 })
 

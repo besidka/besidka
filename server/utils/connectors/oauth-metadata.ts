@@ -137,7 +137,9 @@ export function parseBearerChallenge(
 /**
  * Whether the resource a server names in its protected-resource metadata
  * covers the connector URL: same origin, and the connector path is the
- * resource path or below it on a segment boundary (the MCP SDK's rule).
+ * resource path or below it on a segment boundary (the MCP SDK's rule). A
+ * resource with a query covers only the same path with the same query, as
+ * Hugging Face names its `/mcp?login` server (BES-425).
  */
 export function resourceCoversUrl(
   resource: string,
@@ -153,12 +155,17 @@ export function resourceCoversUrl(
     return false
   }
 
-  if (resourceUrl.origin !== connectorUrl.origin || resourceUrl.search) {
+  if (resourceUrl.origin !== connectorUrl.origin) {
     return false
   }
 
   const resourcePath = withoutTrailingSlash(resourceUrl.pathname)
   const connectorPath = withoutTrailingSlash(connectorUrl.pathname)
+
+  if (resourceUrl.search) {
+    return connectorPath === resourcePath
+      && connectorUrl.search === resourceUrl.search
+  }
 
   return connectorPath === resourcePath
     || connectorPath.startsWith(`${resourcePath}/`)

@@ -116,7 +116,7 @@ is a live-key error, not a picker cosmetic).
   pattern for every provider that offers it: a hand-curated
   `imageGeneration: { controllerModel }` entry invoked once, outside the
   chat loop, never a chat tool the model calls mid-turn. OpenAI
-  (`gpt-image-2`), Google, and xAI (`grok-imagine-image-2.0`, see
+  (`gpt-image-2.6-flare`), Google, and xAI (`grok-imagine-image-2.0`, see
   [`xai.md`](./xai.md#image-generation)) all follow this shape. Qwen has no
   image-generation capability on either its OpenAI-compatible endpoint or
   the evaluated `@ai-sdk/alibaba` package (see
@@ -164,10 +164,10 @@ plain string prompt to `/images/generations`, unchanged.
 - **Request options.** `quality`, `outputFormat` and `outputCompression`
   are in the base options schema shared by the generation and edit
   endpoints, so `getProviderGenerationOptions('openai', …)` is unchanged.
-  `inputFidelity` is deliberately not sent: OpenAI's edit reference says to
-  omit it for `gpt-image-2`, and an unsupported parameter fails only with a
-  real key. No mask is sent, so the model edits the whole image as the
-  prompt describes.
+  `inputFidelity` is deliberately not sent: OpenAI's edit guide says to omit
+  it for `gpt-image-2`, and an unsupported parameter fails only with a real
+  key. The edit works without it on GPT Image 2.6 Flare. No mask is sent, so
+  the model edits the whole image as the prompt describes.
 - **Controller prompt.** When source images are present, the tool
   description asks the controller to write the edit instruction (what to
   change and what to keep) rather than describing the whole scene again,

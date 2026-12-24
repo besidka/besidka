@@ -12,6 +12,8 @@
  * - Cloudflare Workers AI model search (task "Automatic Speech
  *   Recognition"): `@cf` ids and prices per audio minute.
  * - models.dev: speech-to-text ids of the direct providers.
+ * - The deprecation pages of the direct providers: shutdown dates
+ *   (scripts/voice-deprecation-pages.mjs).
  *
  * No source states the languages a model knows, so languages stay curated
  * by hand. Direct provider prices have no keyless API either, and neither
@@ -61,6 +63,11 @@ const SOURCE_TITLES = {
   vercel: 'Vercel AI Gateway',
   cloudflare: 'Cloudflare Workers AI',
   modelsDev: 'models.dev (direct providers)',
+  openaiPage: 'OpenAI deprecations page',
+  googlePage: 'Gemini API deprecations page',
+  xaiPage: 'xAI release notes',
+  deepseekPage: 'DeepSeek change log',
+  qwenPage: 'Alibaba Cloud Model Studio retirement page',
 }
 
 function toNumber(value) {

@@ -12,30 +12,16 @@ operational steps.
 
 ## Current capability report
 
-The implemented generation tool creates images only. Besidka can upload, store,
-share, and download several existing file types, but accepting an uploaded file
-does not mean the chat can generate that format.
-
 | Capability | Current status | Notes |
 | --- | --- | --- |
 | PNG, JPEG, or WebP generation | Implemented | OpenAI and Google models use the `generate_image` tool. |
+| PDF, DOCX, PPTX, and XLSX generation | Implemented | The `create_document` tool, live for all users since 2026-11-30 behind the `documents` flags. See [Documents](../documents.md). |
 | PDF upload and model input | Implemented | Existing PDFs use the normal user-file path. |
-| PDF generation | Not implemented | DOC-001 and DOC-002 remain required. |
-| PPT or PPTX generation | Not implemented | DOC-001 and DOC-003 remain required. |
-| XLS or XLSX generation | Not implemented | DOC-001 and DOC-004 remain required. |
-| PPT, PPTX, XLS, or XLSX upload | Not enabled | The shared upload allowlist currently excludes these MIME types. |
+| DOCX, PPTX, and XLSX upload | Implemented | The `files.office` flag. Models read the extracted text. See [the renderer Worker](../chats/documents-renderer-worker.md#office-text-extraction). |
 
 When **Create Image** is active, the server forces exactly one call to
-`generate_image`. A request such as “generate PDF, PPT, and XLSX examples” is
-therefore treated as an image prompt, so the result can be an illustration of
-document icons rather than real downloadable documents. The current tool
-contract has no PDF, presentation, or workbook output type and cannot create
-those files.
-
-The UI should not advertise general file generation until a document tool is
-available. A later implementation should disable image mode for document
-requests or explain the mismatch before spending provider credits. It should
-never relabel an image as a PDF, PPTX, or XLSX file.
+`generate_image`, so a request for a document in that mode produces a picture
+of one, not a file.
 
 ## Implemented image path
 

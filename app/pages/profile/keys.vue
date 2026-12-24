@@ -182,7 +182,10 @@
           v-if="!isConnectorsActive"
           class="divider my-0"
         />
-        <ProfileGoogleOwnClient :reduced="isConnectorsActive" />
+        <ProfileGoogleOwnClient
+          :reduced="isConnectorsActive"
+          :guide="guidesByProvider['google-oauth-client'] ?? null"
+        />
       </template>
     </UiBubble>
   </div>

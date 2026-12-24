@@ -1,5 +1,6 @@
 import type { Model, Provider } from '#shared/types/providers.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import openai from '../../../../providers/openai'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -131,6 +132,37 @@ describe('useOpenAI prompt cache routing', () => {
 
     expect(result.providerOptions).not.toHaveProperty('promptCacheRetention')
     expect(result.providerOptions).not.toHaveProperty('promptCacheOptions')
+  })
+})
+
+describe('useOpenAI default image model', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.clearAllMocks()
+    stubKeyLookup()
+    stubModel(createModel())
+    mocks.getImageGenerationModelId.mockImplementation(
+      (_model: Model, fallbackModelId: string) => fallbackModelId,
+    )
+  })
+
+  it('is a curated image model without a shutdown date', async () => {
+    const useOpenAI = await importUseOpenAI()
+    const { imageModel, imageModelId } = await useOpenAI(
+      '1',
+      'gpt-5.4',
+      ['image_generation'],
+      'off',
+    )
+    const curatedModel = openai.models.find((model) => {
+      return model.id === imageModelId
+    })
+
+    expect(imageModelId).toBe('gpt-image-2.6-flare')
+    expect(imageModel?.modelId).toBe(imageModelId)
+    expect(curatedModel).toHaveProperty('imageGeneration')
+    expect(curatedModel).not.toHaveProperty('status')
+    expect(curatedModel).not.toHaveProperty('retiredAt')
   })
 })
 

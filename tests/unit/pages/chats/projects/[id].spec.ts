@@ -38,6 +38,11 @@ mockNuxtImport('useFetch', () => {
   })
 })
 
+const projectChats = vi.hoisted(() => ({
+  pinned: [] as Array<{ id: string, pinnedAt: string | null }>,
+  chats: [] as Array<{ id: string, pinnedAt: string | null }>,
+}))
+
 mockNuxtImport('useProjectChats', () => {
   return vi.fn(() => ({
     project: shallowRef({
@@ -48,8 +53,8 @@ mockNuxtImport('useProjectChats', () => {
       archivedAt: null,
       instructions: null,
     }),
-    pinned: shallowRef([]),
-    chats: shallowRef([]),
+    pinned: shallowRef(projectChats.pinned),
+    chats: shallowRef(projectChats.chats),
     hasMore: shallowRef(false),
     hasCachedData: shallowRef(true),
     isLoadingInitial: shallowRef(false),
@@ -402,4 +407,36 @@ describe('chats/projects/[id] page account memory', () => {
       })
       expect(useErrorMessage).toHaveBeenCalledTimes(1)
     })
+})
+
+describe('chats/projects/[id] page pin', () => {
+  afterEach(() => {
+    projectChats.pinned = []
+    projectChats.chats = []
+  })
+
+  it.each([
+    { label: 'pins an unpinned chat', id: 'chat-plain', pinned: true },
+    { label: 'unpins a pinned chat', id: 'chat-pinned', pinned: false },
+  ])('$label with the state it wants', async ({ id, pinned }) => {
+    projectChats.pinned = [
+      { id: 'chat-pinned', pinnedAt: '2026-03-11T10:00:00.000Z' },
+    ]
+    projectChats.chats = [{ id: 'chat-plain', pinnedAt: null }]
+    memoryCard.value = createCard()
+    mocks.fetch.mockReset()
+    mocks.fetch.mockResolvedValue({ pinnedAt: null })
+
+    const wrapper = await mountPage()
+
+    wrapper
+      .findComponent({ name: 'HistoryChatSections' })
+      .vm.$emit('pin', id)
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith('/api/v1/chats/history/pin', {
+      method: 'POST',
+      body: { chatId: id, pinned },
+    })
+  })
 })

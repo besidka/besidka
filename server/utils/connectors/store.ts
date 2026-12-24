@@ -12,6 +12,7 @@ import {
   CONNECTOR_TITLE_MAX_LENGTH,
   CONNECTORS_MCP_DISABLED_MAX,
   CONNECTORS_PER_USER,
+  hasVisibleConnectorToolName,
 } from '#shared/utils/connectors-policy'
 import type {
   ConnectorAuditApproval,
@@ -190,7 +191,8 @@ export interface ConnectorToolSettingInput {
  * Reserved `connector_tool_settings.tool_name` of the row that records "a
  * baseline was taken", so a first listing with no usable tools still counts
  * as the trust-on-first-use baseline. The empty string can never be a real
- * tool: `normalizeToolDefinitions` skips tools without a name.
+ * tool: `normalizeToolDefinitions` skips tools without a visible name. The
+ * reads skip this row and any other row with a blank name (BES-424).
  */
 export const CONNECTOR_BASELINE_MARKER_TOOL_NAME = ''
 
@@ -960,8 +962,57 @@ export async function listConnectorToolSettings(
   const rows = await selectConnectorToolSettingRows(db, userId, connectorId)
 
   return rows.filter((row) => {
-    return row.toolName !== CONNECTOR_BASELINE_MARKER_TOOL_NAME
+    return hasVisibleConnectorToolName(row.toolName)
   })
+}
+
+const CONNECTOR_IDS_PER_QUERY = 90
+
+/**
+ * The reviewed tool settings of several connectors of one user, by connector
+ * id, in one query per 90 connectors instead of one per connector. A
+ * connector without rows has no entry. Same rows and order as
+ * `listConnectorToolSettings`.
+ */
+export async function listToolSettingsByConnector(
+  db: DbClient,
+  userId: number,
+  connectorIds: readonly string[],
+) {
+  const byConnector = new Map<
+    string,
+    (typeof schema.connectorToolSettings.$inferSelect)[]
+  >()
+
+  for (
+    let start = 0;
+    start < connectorIds.length;
+    start += CONNECTOR_IDS_PER_QUERY
+  ) {
+    const rows = await db.select()
+      .from(schema.connectorToolSettings)
+      .where(and(
+        eq(schema.connectorToolSettings.userId, userId),
+        inArray(
+          schema.connectorToolSettings.connectorId,
+          connectorIds.slice(start, start + CONNECTOR_IDS_PER_QUERY),
+        ),
+      ))
+      .orderBy(asc(schema.connectorToolSettings.toolName))
+
+    for (const row of rows) {
+      if (row.toolName === CONNECTOR_BASELINE_MARKER_TOOL_NAME) {
+        continue
+      }
+
+      const settings = byConnector.get(row.connectorId) ?? []
+
+      settings.push(row)
+      byConnector.set(row.connectorId, settings)
+    }
+  }
+
+  return byConnector
 }
 
 export interface ConnectorToolReduction {
@@ -1049,27 +1100,26 @@ export async function countConnectorToolSettings(
 ): Promise<Map<string, ConnectorToolCounts>> {
   const rows = await db.select({
     connectorId: schema.connectorToolSettings.connectorId,
-    total: sql<number>`count(*)`.mapWith(Number),
-    enabled: sql<number>`coalesce(sum(case when ${
-      schema.connectorToolSettings.enabled
-    } then 1 else 0 end), 0)`.mapWith(Number),
+    toolName: schema.connectorToolSettings.toolName,
+    enabled: schema.connectorToolSettings.enabled,
   })
     .from(schema.connectorToolSettings)
-    .where(and(
-      eq(schema.connectorToolSettings.userId, userId),
-      ne(
-        schema.connectorToolSettings.toolName,
-        CONNECTOR_BASELINE_MARKER_TOOL_NAME,
-      ),
-    ))
-    .groupBy(schema.connectorToolSettings.connectorId)
+    .where(eq(schema.connectorToolSettings.userId, userId))
+  const counts = new Map<string, ConnectorToolCounts>()
 
-  return new Map(rows.map((row) => {
-    return [
-      String(row.connectorId),
-      { total: Number(row.total), enabled: Number(row.enabled) },
-    ]
-  }))
+  for (const row of rows) {
+    if (!hasVisibleConnectorToolName(row.toolName)) {
+      continue
+    }
+
+    const current = counts.get(row.connectorId) ?? { total: 0, enabled: 0 }
+
+    current.total += 1
+    current.enabled += row.enabled ? 1 : 0
+    counts.set(row.connectorId, current)
+  }
+
+  return counts
 }
 
 export async function countConnectorToolCallsSince(
@@ -1099,7 +1149,7 @@ export async function readConnectorToolBaseline(
   return {
     isBaselined: rows.length > 0,
     settings: rows.filter((row) => {
-      return row.toolName !== CONNECTOR_BASELINE_MARKER_TOOL_NAME
+      return hasVisibleConnectorToolName(row.toolName)
     }),
   }
 }
@@ -1149,7 +1199,7 @@ export interface ConnectorToolSwitch {
  * definition hash, so a page change can never accept a changed definition.
  * An "Always allow" applies only while the stored hash equals the one it was
  * given for. Rows of other users, unknown tools and the baseline marker are
- * left alone. Returns the names that changed.
+ * left alone, and so is a blank name. Returns the names that changed.
  */
 function approvalOfSwitch(entry: ConnectorToolSwitch): {
   approval: ConnectorToolApproval
@@ -1176,7 +1226,7 @@ export async function updateConnectorToolSwitches(
 ): Promise<string[]> {
   const statements = switches
     .filter((entry) => {
-      return entry.toolName !== CONNECTOR_BASELINE_MARKER_TOOL_NAME
+      return hasVisibleConnectorToolName(entry.toolName)
         && (
           entry.enabled !== undefined
           || entry.resetApproval

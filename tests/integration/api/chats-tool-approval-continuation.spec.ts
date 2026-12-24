@@ -45,6 +45,8 @@ const mocks = vi.hoisted(() => ({
   fileRows: [] as Array<Record<string, any>>,
   capabilityTools: {} as Record<string, unknown>,
   resumedReads: new Map<string, { isError: boolean, output: unknown }>(),
+  resumedMemoryInput: null as Record<string, any> | null,
+  resumedMemory: new Map<string, { isError: boolean, output: unknown }>(),
   resumedReadParts: null as null | any[],
   artifactExecute: null as null | ReturnType<typeof vi.fn>,
   connectorUrls: {} as Record<string, string>,
@@ -599,6 +601,14 @@ vi.mock('~~/server/utils/documents/resumed-reads', () => ({
   },
 }))
 
+vi.mock('~~/server/utils/memory/tools/resumed-results', () => ({
+  loadResumedMemoryResults: async (input: Record<string, any>) => {
+    mocks.resumedMemoryInput = input
+
+    return mocks.resumedMemory
+  },
+}))
+
 vi.mock('~~/server/utils/artifacts/blob-store', () => ({
   useArtifactBlobStore: () => ({}),
 }))
@@ -948,6 +958,7 @@ interface PausedTurn {
   messagePublicId: string
   approvalIds: string[]
   assistantParts: Array<Record<string, any>>
+  modelCalls: number
 }
 
 async function pauseTurn(input: {
@@ -1009,6 +1020,7 @@ async function pauseTurn(input: {
     messagePublicId: assistantInsert.publicId,
     approvalIds,
     assistantParts: assistantInsert.parts,
+    modelCalls: first.doStream.mock.calls.length,
   }
 }
 
@@ -1086,6 +1098,8 @@ describe('tool approval continuation', () => {
     mocks.webSearchPrivateReadMode = 'ask'
     mocks.providerTools = {}
     mocks.resumedReads = new Map()
+    mocks.resumedMemoryInput = null
+    mocks.resumedMemory = new Map()
     mocks.resumedReadParts = null
     mocks.googleSend = null
     mocks.googleSendFactory = null
@@ -2638,6 +2652,41 @@ describe('tool approval continuation', () => {
       })
     })
 
+  it('gives the model the memory text back after a card and stores none '
+    + '(BES-635)', async () => {
+    mocks.memoryToolsEnabled = true
+    mocks.memoryReadEnabled = true
+
+    const paused = await pauseTurn({
+      servers: [linear],
+      tools: ['web_search'],
+      steps: [
+        toolCallChunks('call-r', 'memory_read', { handle: 'profile' }),
+        toolCallChunks('call-m', 'memory_write', { body: 'Likes green tea' }),
+      ],
+    })
+    const [approvalId] = paused.approvalIds
+
+    expect(approvalId).toBeTruthy()
+
+    mocks.resumedMemory = new Map([['call-r', {
+      isError: false,
+      output: { entry: { id: 'entry-1', body: 'SECRET MEMORY TEXT' } },
+    }]])
+
+    const { doStream } = await answer(paused, [
+      { approvalId: approvalId!, approved: true },
+    ])
+
+    expect(mocks.resumedMemoryInput).toMatchObject({ isMemoryOn: true })
+    expect(findPart(mocks.resumedMemoryInput!.parts, 'tool-memory_read'))
+      .toMatchObject({ toolCallId: 'call-r' })
+    expect(JSON.stringify((doStream.mock.calls[0]?.[0] as any)?.prompt))
+      .toContain('SECRET MEMORY TEXT')
+    expect(JSON.stringify(mocks.updates.at(-1)!.parts))
+      .not.toContain('SECRET MEMORY TEXT')
+  })
+
   describe('the text of a Brave search in a reply that goes on (BES-317)',
     () => {
       const PAGE_TEXT = 'Node.js 26 is out.'
@@ -2720,11 +2769,11 @@ describe('tool approval continuation', () => {
             toolCallChunks('call-run', 'request_run_code', {
               reason: 'Chart the data',
             }),
-            textChunks('Run code turns on for the chart.'),
           ],
         })
         const key = await resultKey(paused.messagePublicId)
 
+        expect(paused.modelCalls).toBe(2)
         expect(paused.assistantParts.at(-1))
           .toMatchObject({ type: 'data-tool-budget' })
         expect(JSON.stringify(paused.assistantParts)).not.toContain(PAGE_TEXT)

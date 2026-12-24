@@ -1,6 +1,7 @@
 import type { UIMessageChunk } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 import anthropicChart from '../../../fixtures/code-execution/anthropic-chart.json'
+import googleInlineFiles from '../../../fixtures/code-execution/google-inline-files.json'
 import googleStdout from '../../../fixtures/code-execution/google-stdout.json'
 import openaiCsv from '../../../fixtures/code-execution/openai-csv.json'
 import { createProviderResourceTracker } from '~~/server/utils/code-execution/provider-cleanup'
@@ -255,6 +256,92 @@ describe('createCodeExecutionStream', () => {
     expect(persistFiles).not.toHaveBeenCalled()
     expect(fetcher).not.toHaveBeenCalled()
     expect(byType(output, 'file')).toHaveLength(0)
+  })
+
+  it('holds the inline files of a Gemini run and saves them at the end of the step (BES-585)', async () => {
+    const persistFiles = vi.fn(async () => ({
+      saved: [{
+        fileId: 'file-row-1',
+        url: '/files/abc.png?generated=1',
+        filename: 'dice.png',
+        mediaType: 'image/png',
+        bytes: 1234,
+      }],
+      skipped: [],
+      provenanceMissing: 0,
+    }))
+    const { codeExecution, fetcher } = createSetup({
+      provider: 'google',
+      persistFiles: persistFiles as unknown as PersistFiles,
+    })
+    const output = await collect(
+      codeExecution.apply(toStream(googleInlineFiles)),
+    )
+    const input = persistFiles.mock.calls[0]?.at(0) as unknown as {
+      refs: { filename: string }[]
+    }
+
+    expect(persistFiles).toHaveBeenCalledTimes(1)
+    expect(input.refs.map(ref => ref.filename)).toEqual([
+      'chart.png',
+      'totals.csv',
+      'chart-2.png',
+      'left.png',
+    ])
+    expect(JSON.stringify(output)).not.toContain('base64')
+    expect(byType(output, 'file')).toEqual([
+      expect.objectContaining({ url: '/files/abc.png?generated=1' }),
+    ])
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('marks a Gemini image as edited only when its run opened the attached image', async () => {
+    const edited: Record<string, boolean> = {}
+    const { codeExecution } = createSetup({
+      provider: 'google',
+      persistFiles: vi.fn(async (input) => {
+        for (const ref of input.refs) {
+          edited[ref.filename] = input.isEditedRef(ref)
+        }
+
+        return { saved: [], skipped: [], provenanceMissing: 0 }
+      }) as unknown as PersistFiles,
+    })
+
+    await collect(codeExecution.apply(toStream(googleInlineFiles)))
+
+    expect(edited).toEqual({
+      'chart.png': false,
+      'totals.csv': false,
+      'chart-2.png': false,
+      'left.png': true,
+    })
+  })
+
+  it('leaves the inline files of a Gemini reply alone when files are off or no code ran', async () => {
+    const file = {
+      type: 'file',
+      mediaType: 'image/png',
+      url: 'data:image/png;base64,AAAA',
+    }
+    const withoutFiles = createSetup({
+      provider: 'google',
+      filesEnabled: false,
+    })
+    const withoutRun = createSetup({ provider: 'google' })
+    const [first, second] = [
+      await collect(withoutFiles.codeExecution.apply(
+        toStream(googleInlineFiles),
+      )),
+      await collect(withoutRun.codeExecution.apply(
+        toStream([file, { type: 'finish-step' }, { type: 'finish' }]),
+      )),
+    ]
+
+    expect(byType(first, 'file')).toHaveLength(4)
+    expect(byType(second, 'file')).toEqual([file])
+    expect(withoutFiles.persistFiles).not.toHaveBeenCalled()
+    expect(withoutRun.persistFiles).not.toHaveBeenCalled()
   })
 
   it('turns a provider error result into a tool error', async () => {

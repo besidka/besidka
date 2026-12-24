@@ -1,12 +1,15 @@
 # AI image and file generation tickets
 
-Status: Image MVP implemented; rollout backlog active
+Status: Image MVP implemented; document tickets superseded
 
 Last reviewed: 2026-07-15
 
 These tickets turn the
 [AI image and file generation plan](./files-generation-plan.md) into ordered,
 reviewable changes. The image MVP reaches production before document formats.
+
+The document tickets DOC-001 to DOC-005 are superseded. The system that was
+built instead is described in [Documents](../documents.md).
 
 ## Dependency map
 
@@ -24,10 +27,7 @@ flowchart LR
   G --> I[IMG-009 Errors and observability]
   H --> I
   I --> J[IMG-010 Verification and rollout]
-  J --> K[DOC-001 Durable generation jobs]
-  K --> L[DOC-002 PDF]
-  K --> M[DOC-003 PPTX]
-  K --> N[DOC-004 XLSX]
+  J --> K[Phase 2 documents]
 ```
 
 ## Image MVP
@@ -415,7 +415,8 @@ Dependencies: IMG-010
 
 ### IMG-013: Add multiple results and generation options
 
-Dependencies: IMG-010, DOC-001
+Dependencies: IMG-010, and durable work: a status row like `documents`, or a
+Workflow (it depended on DOC-001, which was not built)
 
 - Move count, quality, size, and aspect ratio to a validated product contract.
 - Show estimated provider charge before a multi-image request.
@@ -486,7 +487,14 @@ Acceptance criteria:
 
 ## Durable document generation foundation
 
+> **Superseded by Phase 2 (November 2026).** Nothing below is open work. The
+> criteria stay as history. [Documents](../documents.md) says where each one
+> went.
+
 ### DOC-001: Design durable generation jobs
+
+Status: Superseded by the `documents` status row with a 120 s lease (BES-293)
+and the `DOC_RENDERER` service binding (BES-286)
 
 Dependencies: IMG-010
 
@@ -506,6 +514,8 @@ Acceptance criteria:
 
 ### DOC-002: Generate PDF files
 
+Status: Superseded by the spec and validators (BES-282) and `create_document` (BES-293)
+
 Dependencies: DOC-001
 
 - Ask the model for a validated document schema or constrained Markdown/HTML.
@@ -521,6 +531,8 @@ base64 PDF as the primary contract.
 
 ### DOC-003: Generate PowerPoint files
 
+Status: Superseded by the spec and validators (BES-282) and `create_document` (BES-293)
+
 Dependencies: DOC-001
 
 - Ask the model for a versioned slide-deck schema.
@@ -533,6 +545,8 @@ Dependencies: DOC-001
 - Show slide-count progress and a safe preview separate from the download.
 
 ### DOC-004: Generate Excel files
+
+Status: Superseded by the spec and validators (BES-282) and `create_document` (BES-293)
 
 Dependencies: DOC-001
 
@@ -547,6 +561,8 @@ Dependencies: DOC-001
 - Add sheet and row progress plus an accessible tabular preview.
 
 ### DOC-005: Add DOCX and additional formats
+
+Status: Superseded by the spec and validators (BES-282) and `create_document` (BES-293)
 
 Dependencies: DOC-001, lessons from DOC-002 through DOC-004
 

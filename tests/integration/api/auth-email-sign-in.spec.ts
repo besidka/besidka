@@ -161,6 +161,44 @@ describe('email and password sign-in through the real Better Auth handler',
         })
       })
 
+    it('emails a reset link to the page, and its token works once',
+      async () => {
+        const email = 'forgetful-user@example.test'
+        const newPassword = 'NewPassword123!'
+
+        harness.close()
+        vi.resetModules()
+        harness = await createAuthHarness()
+
+        await createVerifiedUser(email)
+
+        const requested = await harness.request(
+          '/api/auth/request-password-reset',
+          { body: { email, redirectTo: '/new-password' } },
+        )
+
+        expect(requested.status).toBe(200)
+
+        const sent = vi.mocked(sendTemplateEmail).mock.calls.at(-1)![0]
+        const link = new URL((sent.props as { url: string }).url)
+        const token = link.searchParams.get('token')
+
+        expect(link.pathname).toBe('/new-password')
+        expect(token).toBeTruthy()
+
+        const reset = () => harness.request('/api/auth/reset-password', {
+          body: { newPassword, token },
+        })
+
+        expect((await reset()).status).toBe(200)
+
+        const repeated = await reset()
+        const payload = await repeated.json() as { code?: string }
+
+        expect(repeated.status).toBe(400)
+        expect(payload.code).toBe('INVALID_TOKEN')
+      })
+
     it('never logs the smoke email or token', async () => {
       await createVerifiedUser(SMOKE_EMAIL)
       await signIn(SMOKE_EMAIL, PASSWORD, { [AUTH_SMOKE_HEADER]: SMOKE_TOKEN })

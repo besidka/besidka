@@ -443,16 +443,18 @@ export async function loadMemoryIndex(input: {
 }): Promise<MemoryIndexResult> {
   const includesAccountEntries = input.projectId === null
     || (input.useAccountMemory ?? MEMORY_SETTING_DEFAULTS.useAccountMemory)
-  const accountRows = includesAccountEntries
-    ? await input.db.query.memoryEntries.findMany({
-      where: { userId: input.userId, projectId: { isNull: true } },
-    })
-    : []
-  const projectRows = input.projectId === null
-    ? []
-    : await input.db.query.memoryEntries.findMany({
-      where: { userId: input.userId, projectId: input.projectId },
-    })
+  const [accountRows, projectRows] = await Promise.all([
+    includesAccountEntries
+      ? input.db.query.memoryEntries.findMany({
+        where: { userId: input.userId, projectId: { isNull: true } },
+      })
+      : [],
+    input.projectId === null
+      ? []
+      : input.db.query.memoryEntries.findMany({
+        where: { userId: input.userId, projectId: input.projectId },
+      }),
+  ])
 
   return buildMemoryIndex({
     accountEntries: accountRows.map(toMemoryEntryWire),

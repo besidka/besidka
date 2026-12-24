@@ -922,6 +922,7 @@ export function getAffectedTests(changedFiles) {
   ]
   const memoryToolTests = [
     'tests/unit/utils/memory/tools/memory-tools.spec.ts',
+    'tests/unit/utils/memory/tools/resumed-results.spec.ts',
     'tests/unit/utils/memory/tools/web-search-write-lock.spec.ts',
     'tests/unit/utils/memory/tools/enabled.spec.ts',
     'tests/unit/utils/ai/memory-tools.spec.ts',
@@ -1567,6 +1568,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/profile-keys-key-events.spec.ts',
     'tests/integration/api/profile-keys-check.spec.ts',
     'tests/e2e/attribution/utm-signup.spec.ts',
+    'tests/e2e/attribution/cached-page-query.spec.ts',
   ]
 
   const authNextRedirectTests = [
@@ -1741,6 +1743,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/(auth)/signin.spec.ts',
     'tests/unit/pages/(auth)/signup.spec.ts',
     'tests/unit/pages/(auth)/reset-password.spec.ts',
+    'tests/unit/pages/(auth)/new-password.spec.ts',
   ]
 
   const postAuthRedirectTests = [
@@ -2202,10 +2205,12 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/spaced-keyed-queue.spec.ts',
     'tests/unit/composables/composer-besidka-tools.spec.ts',
     'tests/unit/components/ChatInput/ConnectorPicker.client.spec.ts',
+    'tests/unit/components/ChatInput/ConnectorPickerGoogleNotice.spec.ts',
     'tests/unit/components/ChatInput/ConnectorPickerGoogleRow.spec.ts',
     'tests/unit/components/ChatInput/ToolsMenu/Content.spec.ts',
     'tests/unit/components/ChatInput.spec.ts',
     ...SPACER_SUITES,
+    'tests/unit/components/Profile/Keys/ProviderKeyCard.spec.ts',
   ]
 
   const connectorRuntimeTests = [
@@ -3092,6 +3097,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/code-execution/container-files.spec.ts',
     'tests/unit/utils/code-execution/document-validation.spec.ts',
     'tests/unit/utils/code-execution/file-types.spec.ts',
+    'tests/unit/utils/code-execution/inline-files.spec.ts',
     'tests/unit/utils/code-execution/input-files.spec.ts',
     'tests/unit/utils/code-execution/message-parts.spec.ts',
     'tests/unit/utils/code-execution/persist-container-files.spec.ts',
@@ -3187,6 +3193,7 @@ export function getAffectedTests(changedFiles) {
   const externalSearchTests = [
     'tests/unit/utils/search/brave.spec.ts',
     'tests/unit/utils/search/exa.spec.ts',
+    'tests/unit/server/utils/search/result-title.spec.ts',
     'tests/unit/utils/exa-search-level.spec.ts',
     'tests/unit/utils/search/freshness.spec.ts',
     'tests/unit/utils/search/search-budget.spec.ts',
@@ -3242,6 +3249,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/finalize.spec.ts',
     'tests/unit/utils/research/sweep.spec.ts',
     'tests/unit/utils/research/start.spec.ts',
+    'tests/unit/utils/research/clarify.spec.ts',
     'tests/unit/components/Chat/DeepResearchClarify.spec.ts',
     'tests/unit/components/Chat/DeepResearchMeta.spec.ts',
     'tests/unit/components/Chat/DeepResearchPending.spec.ts',
@@ -3647,6 +3655,24 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern:
+        /^app\/(composables\/(open-chat-model|model)|utils\/(last-reply-model|replacement-model)|pages\/chats\/\[slug\])\.(ts|vue)$/,
+      tests: [
+        'tests/unit/composables/open-chat-model.spec.ts',
+        'tests/unit/utils/last-reply-model.spec.ts',
+        'tests/unit/composables/model.spec.ts',
+        'tests/e2e/chat/models-picker.spec.ts',
+      ],
+    },
+    {
+      pattern: /^app\/utils\/retirement-notice\.ts$/,
+      tests: [
+        'tests/unit/components/ChatInput/ModelsTrigger/ModelDetail.spec.ts',
+        'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
+        'tests/unit/components/Settings/VoiceInput.spec.ts',
+      ],
+    },
+    {
       pattern: /^app\/(utils|composables)\/starter-model\.ts$/,
       tests: [
         'tests/unit/utils/starter-model.spec.ts',
@@ -3692,7 +3718,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/api\/auth\/.*\.ts|server\/utils\/(auth-[a-z-]+|request-public-origin|evlog-attributes)\.ts|server\/utils\/files\/logger\.ts|server\/utils\/account\/security-emails\.ts|server\/utils\/analytics\/activation\.ts|server\/db\/schemas\/auth\.ts|tests\/setup\/helpers\/(auth-harness|memory-extraction-db)\.ts|package\.json|pnpm-lock\.yaml)$/,
+        /^(server\/api\/auth\/.*\.ts|server\/utils\/(auth-[a-z-]+|password-reset-url|request-public-origin|evlog-attributes)\.ts|server\/utils\/files\/logger\.ts|server\/utils\/account\/security-emails\.ts|server\/utils\/analytics\/activation\.ts|server\/db\/schemas\/auth\.ts|tests\/setup\/helpers\/(auth-harness|memory-extraction-db)\.ts|package\.json|pnpm-lock\.yaml)$/,
       tests: [
         'tests/integration/api/auth-social-sign-in.spec.ts',
         'tests/integration/api/auth-email-sign-in.spec.ts',
@@ -3818,7 +3844,7 @@ export function getAffectedTests(changedFiles) {
       tests: turnstileTests,
     },
     {
-      pattern: /^app\/pages\/\(auth\)\/(signin|signup|reset-password)\.vue$/,
+      pattern: /^app\/pages\/\(auth\)\/(signin|signup|reset-password|new-password)\.vue$/,
       tests: turnstileTests,
     },
     {
@@ -3969,6 +3995,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/pr-ops.spec.ts'],
     },
     {
+      pattern: /^(scripts\/ci\/archive-build-assets\.mjs|shared\/utils\/build-asset-archive\.ts|tests\/unit\/scripts\/archive-build-assets\.spec\.ts)$/,
+      tests: ['tests/unit/scripts/archive-build-assets.spec.ts'],
+    },
+    {
       pattern: /^(scripts\/ci\/eager-server-code-budget\.mjs|tests\/unit\/scripts\/eager-server-code-budget\.spec\.ts)$/,
       tests: ['tests/unit/scripts/eager-server-code-budget.spec.ts'],
     },
@@ -3999,8 +4029,11 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/indexnow-submit.spec.ts'],
     },
     {
-      pattern: /^(scripts\/(voice-models-drift|check-voice-models)\.mjs|providers\/(google|openai|xai|deepseek|qwen)\.ts|providers\/data\/reviewed-uncurated-voice-models\.json|shared\/utils\/voice-input-(gateway-models|price)\.ts|shared\/types\/voice-input\.d\.ts|\.github\/workflows\/voice-models-drift-check\.yml|tests\/unit\/scripts\/voice-models-drift\.spec\.ts)$/,
-      tests: ['tests/unit/scripts/voice-models-drift.spec.ts'],
+      pattern: /^(scripts\/(voice-models-drift|voice-deprecation-pages|check-voice-models)\.mjs|providers\/(google|openai|xai|deepseek|qwen)\.ts|providers\/data\/reviewed-uncurated-voice-models\.json|shared\/utils\/voice-input-(gateway-models|price)\.ts|shared\/types\/voice-input\.d\.ts|\.github\/workflows\/voice-models-drift-check\.yml|tests\/unit\/scripts\/(voice-models-drift|voice-deprecation-pages)\.spec\.ts)$/,
+      tests: [
+        'tests/unit/scripts/voice-deprecation-pages.spec.ts',
+        'tests/unit/scripts/voice-models-drift.spec.ts',
+      ],
     },
     {
       pattern: /^(scripts\/(linear-alert|linear-request)\.mjs|\.github\/workflows\/(voice-models-drift-check|models-drift-check|models-drift-watchdog)\.yml|tests\/unit\/scripts\/linear-alert\.spec\.ts)$/,
@@ -4109,8 +4142,9 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^server\/(entry\/cloudflare-module|utils\/http\/asset-error-cache-control|types\/nitro-preset-entry\.d)\.ts$/,
+        /^(server\/(entry\/cloudflare-module|utils\/http\/(asset-error-cache-control|build-asset-archive)|types\/nitro-preset-entry\.d)|shared\/utils\/build-asset-archive)\.ts$/,
       tests: [
+        'tests/unit/server/utils/http/build-asset-archive.spec.ts',
         'tests/unit/server/utils/http/asset-error-cache-control.spec.ts',
       ],
     },
@@ -4432,7 +4466,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/utils\/search\/(brave|exa|freshness|iso-date|search-budget|search-error|types\.d)\.ts|shared\/utils\/exa-search-level\.ts|server\/utils\/ai\/external-search-cost\.ts)$/,
+        /^(server\/utils\/search\/(brave|exa|freshness|iso-date|result-title|search-budget|search-error|types\.d)\.ts|shared\/utils\/exa-search-level\.ts|server\/utils\/ai\/external-search-cost\.ts)$/,
       tests: [
         ...externalSearchTests,
         'tests/unit/utils/ai/tool-loop.spec.ts',
@@ -5031,7 +5065,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(google-tools-availability|google-tools-withheld|google-drive-tools)\.ts|server\/utils\/google\/(chat-tools-route|route|tool-client)\.ts|server\/api\/v1\/chats\/\[slug\]\/(google-tools\/.*|index\.post)\.ts|server\/utils\/besidka-tools\/chat-settings\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools|grants)\.ts|server\/db\/schemas\/tool-approvals\.ts|\.drizzle\/migrations\/[^/]+_hesitant_inhumans\/.*|app\/composables\/(composer-google-tools|chat)\.ts|app\/utils\/spaced-keyed-queue\.ts|app\/components\/ChatInput\/ConnectorPicker(GoogleRow)?(\.client)?\.vue|app\/components\/ChatInput\.client\.vue|app\/pages\/chats\/new\.vue)$/,
+        /^(shared\/utils\/(google-tools-availability|google-tools-withheld|google-drive-tools)\.ts|server\/utils\/google\/(chat-tools-route|route|tool-client)\.ts|server\/api\/v1\/chats\/\[slug\]\/(google-tools\/.*|index\.post)\.ts|server\/utils\/besidka-tools\/chat-settings\.ts|server\/utils\/tool-approval\/(google|google-send-candidates|google-send-tools|grants)\.ts|server\/db\/schemas\/tool-approvals\.ts|\.drizzle\/migrations\/[^/]+_hesitant_inhumans\/.*|app\/composables\/(composer-google-tools|chat)\.ts|app\/utils\/spaced-keyed-queue\.ts|app\/components\/ChatInput\/ConnectorPicker(GoogleRow|GoogleNotice)?(\.client)?\.vue|app\/components\/ChatInput\.client\.vue|app\/pages\/chats\/new\.vue)$/,
       tests: googleChatSwitchesTests,
     },
     {
@@ -5288,7 +5322,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/plugins\/evlog-request-observability\.ts$/,
+      pattern: /^server\/(plugins\/evlog-request-observability|utils\/auth-log-redaction)\.ts$/,
       tests: ['tests/unit/server/plugins/evlog-request-observability.spec.ts'],
     },
     {
@@ -6201,7 +6235,9 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/config/static-page-cache.spec.ts',
         'tests/unit/server/plugins/cache-key-without-query.spec.ts',
+        'tests/unit/server/plugins/cached-render-without-query.spec.ts',
         'tests/unit/server/plugins/landing-cache-control.spec.ts',
+        'tests/e2e/attribution/cached-page-query.spec.ts',
       ],
     },
     {
@@ -6466,10 +6502,12 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/plugins\/cache-key-without-query\.ts$/,
+      pattern: /^server\/plugins\/(cache-key|cached-render)-without-query\.ts$/,
       tests: [
         'tests/unit/server/plugins/cache-key-without-query.spec.ts',
+        'tests/unit/server/plugins/cached-render-without-query.spec.ts',
         'tests/unit/config/static-page-cache.spec.ts',
+        'tests/e2e/attribution/cached-page-query.spec.ts',
       ],
     },
     {

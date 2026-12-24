@@ -75,6 +75,19 @@ describe('connector OAuth metadata', () => {
     ])('%s covers the connector URL: %s', (resource, covers) => {
       expect(resourceCoversUrl(resource, MCP_SERVER_URL)).toBe(covers)
     })
+
+    it.each([
+      ['https://mcp.example.com/mcp?login', true],
+      ['https://mcp.example.com/mcp', true],
+      ['https://mcp.example.com/mcp?login=1', false],
+      ['https://mcp.example.com/?login', false],
+      ['https://evil.example.com/mcp?login', false],
+    ])('%s covers a connector URL with a query: %s', (resource, covers) => {
+      expect(resourceCoversUrl(
+        resource,
+        'https://mcp.example.com/mcp?login',
+      )).toBe(covers)
+    })
   })
 
   describe('parseAuthorizationServerMetadata', () => {

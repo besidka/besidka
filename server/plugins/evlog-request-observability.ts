@@ -7,6 +7,10 @@ import {
   redactArtifactSharePath,
   redactArtifactShareTokens,
 } from '~~/server/utils/artifacts/share-redaction'
+import {
+  redactAuthCredentials,
+  redactEventAuthCredentials,
+} from '~~/server/utils/auth-log-redaction'
 
 interface MutableLogger {
   set: (data: Record<string, unknown>) => void
@@ -75,27 +79,28 @@ export function moveMcpContextToAttributes(event: Record<string, unknown>) {
 const QUERY_FREE_PATH_PREFIXES = [
   '/api/v1/admin/',
   '/admin/',
+  '/api/auth/',
   '/api/v1/connectors/oauth/callback',
   '/api/v1/google/oauth/callback',
   '/api/v1/google/byo/callback',
   '/api/v1/google/drive/created-files/download',
 ]
 
-const DRIVE_PICK_QUERY_PATTERN = /([?&]google-drive-pick=)[^&#]*/g
-
 /**
  * Drops the query string from admin API paths and admin pages, so an
  * admin's user search text (`?q=`) never reaches the wide event
- * (compliance pre-check C15), and
+ * (compliance pre-check C15), from every Better Auth route, whose query
+ * carries authorization codes, states and email link tokens, and
  * from the connector and Google OAuth callbacks, whose query carries the
  * authorization code, the state and, for the redirect Picker, the picked
  * file ids, and from the created file download, whose query names a chat
- * and a Drive file. On every other path the value of `google-drive-pick`
- * (a single-use pick id on the page the redirect Picker returns to) is
- * replaced with `redacted`.
+ * and a Drive file. On every other path the values of sign-in credentials
+ * and of `google-drive-pick` (a single-use pick id on the page the redirect
+ * Picker returns to) are replaced with `redacted`, and a password reset link
+ * loses the token in its path (`redactAuthCredentials`).
  */
 export function toLoggedPath(path: unknown): unknown {
-  if (typeof path !== 'string' || !path.includes('?')) {
+  if (typeof path !== 'string') {
     return path
   }
 
@@ -103,11 +108,7 @@ export function toLoggedPath(path: unknown): unknown {
     return path.startsWith(prefix)
   })
 
-  if (isQueryFree) {
-    return path.slice(0, path.indexOf('?'))
-  }
-
-  return path.replace(DRIVE_PICK_QUERY_PATTERN, '$1redacted')
+  return redactAuthCredentials(isQueryFree ? path.split('?', 1)[0]! : path)
 }
 
 export default defineNitroPlugin((nitroApp) => {
@@ -137,6 +138,7 @@ export default defineNitroPlugin((nitroApp) => {
 
     redactArtifactShareTokens(context.event)
     redactArtifactStorageKeys(context.event)
+    redactEventAuthCredentials(context.event)
 
     if (context.headers) {
       Reflect.deleteProperty(context.headers, ARTIFACT_SHARE_HEADER)

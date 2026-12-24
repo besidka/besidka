@@ -104,7 +104,7 @@ describe('replacedBy references', () => {
           return {
             providerId: provider.id,
             modelId: model.id,
-            status: model.status,
+            hasEnd: model.status === 'deprecated' || !!model.retiredAt,
             replacement: provider.models.find((candidate) => {
               return candidate.id === model.replacedBy
             }),
@@ -115,10 +115,12 @@ describe('replacedBy references', () => {
     expect(references.length).toBeGreaterThan(0)
 
     for (const reference of references) {
-      expect(reference.status, reference.modelId).toBe('deprecated')
+      expect(reference.hasEnd, reference.modelId).toBe(true)
       expect(reference.replacement, reference.modelId).toBeDefined()
       expect(reference.replacement?.status, reference.modelId)
         .not.toBe('deprecated')
+      expect(reference.replacement?.retiredAt, reference.modelId)
+        .toBeUndefined()
     }
   })
 })

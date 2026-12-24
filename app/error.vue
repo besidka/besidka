@@ -54,6 +54,12 @@ const props = defineProps({
   },
 })
 
-// eslint-disable-next-line no-console
-console.error(props.error)
+/**
+ * Only in the browser: on the server evlog records the error already, and the
+ * raw object holds the request URL with its query.
+ */
+if (import.meta.client) {
+  // eslint-disable-next-line no-console
+  console.error(props.error)
+}
 </script>

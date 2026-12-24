@@ -155,6 +155,27 @@ describe('ChatInput/ModelsTrigger/ModelDetail', () => {
       .toContain('Scheduled to retire on May 7, 2099.')
   })
 
+  it('names the replacement of a model the provider shuts down', async () => {
+    const upcoming = await mountDetail(createModel({
+      retiredAt: '2099-02-10',
+      replacedBy: 'gpt-image-2.6-flare',
+    }))
+    const past = await mountDetail(createModel({
+      retiredAt: '2000-02-10',
+      replacedBy: 'gpt-image-2.6-flare',
+    }))
+
+    expect(upcoming.get('[data-testid="model-detail-retire-notice"]').text())
+      .toBe('Scheduled to retire on February 10, 2099.'
+        + ' GPT Image 2.6 Flare will replace it.')
+
+    const notice = past.get('[data-testid="model-detail-deprecated-notice"]')
+
+    expect(notice.text()).toContain('shut this model down')
+    expect(notice.text()).toContain('GPT Image 2.6 Flare replaces it.')
+    expect(notice.text()).not.toContain('now answers it')
+  })
+
   it('treats a model past its shutdown day as legacy', async () => {
     const wrapper = await mountDetail(createModel({
       retiredAt: '2000-05-07',

@@ -543,6 +543,50 @@ export default {
       tools: [],
     },
     {
+      id: 'gpt-image-2.6-sunburst',
+      name: 'GPT Image 2.6 Sunburst',
+      description: 'Image model for detailed compositions, dense text and precise image editing',
+      contextLength: 0,
+      maxOutputTokens: 0,
+      releaseDate: '2026-11-04',
+      modalities: {
+        input: ['text', 'image'],
+        output: ['image'],
+      },
+      price: {
+        tokens: 1,
+        display: '$30 / 1M image output tokens, plus input',
+      },
+      tools: [],
+      toolCall: false,
+      imageGeneration: {
+        controllerModel: 'gpt-6-luna',
+        costEstimate: '~$0.034–$0.043 / medium image',
+      },
+    },
+    {
+      id: 'gpt-image-2.6-flare',
+      name: 'GPT Image 2.6 Flare',
+      description: 'Fast image model for everyday image generation and editing',
+      contextLength: 0,
+      maxOutputTokens: 0,
+      releaseDate: '2026-11-04',
+      modalities: {
+        input: ['text', 'image'],
+        output: ['image'],
+      },
+      price: {
+        tokens: 1,
+        display: '$30 / 1M image output tokens, plus input',
+      },
+      tools: [],
+      toolCall: false,
+      imageGeneration: {
+        controllerModel: 'gpt-6-luna',
+        costEstimate: '~$0.034–$0.043 / medium image',
+      },
+    },
+    {
       id: 'gpt-image-2.5-sunburst',
       name: 'GPT Image 2.5 Sunburst',
       description: 'Image model for precise, prompt-driven image editing and visual design workflows',
@@ -594,6 +638,7 @@ export default {
       maxOutputTokens: 0,
       releaseDate: '2026-04-21',
       retiredAt: '2027-02-10',
+      replacedBy: 'gpt-image-2.6-flare',
       modalities: {
         input: ['text', 'image'],
         output: ['image'],

@@ -35,6 +35,8 @@ function getConfiguredModel(modelId: string): Model {
 describe('image generation models', () => {
   it('configures the OpenAI image models without default tools', () => {
     const openAiImageModelIds = [
+      'gpt-image-2.6-sunburst',
+      'gpt-image-2.6-flare',
       'gpt-image-2.5-sunburst',
       'gpt-image-2.5-flare',
       'gpt-image-2',

@@ -493,6 +493,8 @@ const attachmentsHandOff = useComposerAttachmentsHandOff()
 const skillInvocation = useComposerSkillInvocation()
 const builtinCommand = useComposerBuiltinCommand()
 
+useOpenChatModel(chat.value.slug, chat.value.messages)
+
 const projectId = shallowRef<string | null>(chat.value.projectId ?? null)
 
 const artifactChatId = computed<string>(() => {
