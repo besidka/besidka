@@ -100,7 +100,12 @@
         class="mt-1 text-xs"
         data-testid="reasoning-approval-step-preview"
       >
-        <summary class="min-h-6 cursor-pointer leading-6 text-base-content/60">
+        <summary
+          class="
+            min-h-6 cursor-pointer leading-6 text-base-content/60
+            pointer-coarse:min-h-12 pointer-coarse:content-center
+          "
+        >
           {{ previewLabel }}
           <span
             v-if="clippedPreview.isClipped"
@@ -120,7 +125,10 @@
         @toggle="onArgumentsToggle"
       >
         <summary
-          class="min-h-6 cursor-pointer leading-6 text-base-content/60"
+          class="
+            min-h-6 cursor-pointer leading-6 text-base-content/60
+            pointer-coarse:min-h-12 pointer-coarse:content-center
+          "
         >
           Arguments
           <span

@@ -22,6 +22,10 @@ asked for this many times; it is a hard rule, not a preference.
   row becomes 48 px tall, with a mouse it keeps its compact height.
   A small dropdown menu gets this for all its items from the `menu-touch`
   utility on its list (`docs/ui/dropdown-menus.md`).
+- A `<summary>` row (such as "Arguments" under a reasoning step) follows the
+  same rule: `pointer-coarse:min-h-12 pointer-coarse:content-center`. A
+  `hitslop` does not work inside daisyUI's `collapse`, which clips it
+  (BES-691).
 - A narrower slop is allowed only where a full one would overlap a neighbor
   that cannot move, for example `hitslop before:h-11` on filter chips. Say why
   in the pull request.
