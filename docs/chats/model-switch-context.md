@@ -183,6 +183,12 @@ stored with the reply, so it survives a reload (the Fable check of BES-559
 saw it vanish); public shares and branches leave it out, because it lists
 the owner's file names. See `docs/files.md`.
 
+Since BES-221 the same part also carries `omittedMessages`: the number of the
+oldest messages left out because the chat exceeds the window of the model
+(`docs/project-knowledge-design.md`, section 13). The note then says "The
+start of this chat wasn't sent to the model", and the files of those messages
+are in its list as `outside-window`.
+
 ### Office files reached providers as raw file parts (closed by BES-370)
 
 A DOCX, XLSX or PPTX (a generated document, or any Office file in the

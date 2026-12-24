@@ -13,6 +13,8 @@ export interface ModelContextOmittedFile {
 export interface OmittedContextFilesData {
   modelName?: string
   files: ModelContextOmittedFile[]
+  /** Oldest messages left out, because the chat exceeds the model's window. */
+  omittedMessages?: number
 }
 
 export type KnowledgeNotice

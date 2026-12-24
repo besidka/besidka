@@ -1235,6 +1235,7 @@ export function getAffectedTests(changedFiles) {
   ]
 
   const modelTurnsTests = [
+    'tests/unit/server/utils/chats/history-budget.spec.ts',
     'tests/integration/server/model-turns.spec.ts',
     'tests/integration/api/chats-google-leading-assistant-placeholder.spec.ts',
     'tests/integration/api/chats-model-context-real-sanitizer.spec.ts',
@@ -5554,7 +5555,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/utils\/chats\/model-turns\.ts$/,
+      pattern: /^server\/utils\/chats\/(model-turns|history-budget)\.ts$/,
       tests: [
         ...modelTurnsTests,
         'tests/integration/api/chats-project-knowledge.spec.ts',
