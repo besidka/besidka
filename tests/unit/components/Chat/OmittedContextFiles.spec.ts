@@ -42,6 +42,40 @@ describe('Chat/OmittedContextFiles', () => {
       .toBe(false)
   })
 
+  it('says that the start of the chat was left out', async () => {
+    const wrapper = await mountWithData({
+      modelName: 'GPT-5.4 Mini',
+      files: [],
+      omittedMessages: 12,
+    })
+
+    expect(wrapper.find('summary').text())
+      .toContain('The start of this chat wasn\'t sent to the model')
+    expect(wrapper.find('[data-testid="omitted-context-messages"]').text())
+      .toBe('This chat is longer than GPT-5.4 Mini can read at once, so the '
+        + '12 oldest messages were left out. Repeat anything important, or '
+        + 'start a new chat.')
+    expect(wrapper.text()).not.toContain('Attach a file again')
+  })
+
+  it('names the files that went away with the start of the chat', async () => {
+    const wrapper = await mountWithData({
+      files: [{
+        filename: 'a.pdf',
+        mediaType: 'application/pdf',
+        reason: 'outside-window',
+      }],
+      omittedMessages: 2,
+    })
+
+    expect(wrapper.find('summary').text()).toContain(
+      'The start of this chat and 1 earlier file weren\'t sent to the model',
+    )
+    expect(wrapper.findAll('[data-testid="omitted-context-file"]'))
+      .toHaveLength(1)
+    expect(wrapper.text()).toContain('Attach a file again')
+  })
+
   it('shows a singular summary for one file', async () => {
     const wrapper = await mountWithData({
       files: [{

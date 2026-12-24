@@ -814,6 +814,7 @@ describe('Besidka tools in a send that holds Google data', () => {
           name: 'creative-hours',
           enabled: true,
           status: 'ready',
+          pendingVersion: null,
         }]),
       }
       const { run } = await build({ db: chain, holdsGoogleData: () => true })
@@ -942,6 +943,72 @@ describe('Besidka tools in a send that holds Google data', () => {
           expect(failure.message).toContain('the user was not asked')
         }
       })
+
+    describe('a skill that waits for its first review', () => {
+      const CHANGE = { ...UPDATE, id: SKILL_ID }
+
+      function reviewDb(rows: Array<{ id: string, name: string }>) {
+        const where = vi.fn(async () => rows)
+
+        return {
+          where,
+          db: { select: () => ({ from: () => ({ where }) }) },
+        }
+      }
+
+      it('is refused without a card, by its id and by its name', async () => {
+        const { db } = reviewDb([{ id: SKILL_ID, name: 'new-skill' }])
+        const { run } = await build({
+          db,
+          modes: modesWith({ update_skill: 'ask' }),
+        })
+        const entry = run.approvalEntries.get(SKILL_TOOL)!
+
+        await vi.waitFor(() => {
+          expect(entry.failsWithoutRunning!(CHANGE)).toBe(true)
+        })
+        expect(entry.failsWithoutRunning!({ ...CHANGE, id: 'new-skill' }))
+          .toBe(true)
+        expect(entry.failsWithoutRunning!({ ...CHANGE, id: 'other' }))
+          .toBe(false)
+        expect(entry.failsWithoutRunning!({ id: SKILL_ID, command: 'go' }))
+          .toBe(false)
+
+        const failure = await failureOf(execute(run, SKILL_TOOL, CHANGE))
+
+        expect(failure.status).toBe(409)
+        expect(failure.message).toContain('Nothing was changed')
+      })
+
+      it('never runs when the call was let through without a card, even '
+        + 'after a review in the same send', async () => {
+        const rows = [{ id: SKILL_ID, name: 'new-skill' }]
+        const { db, where } = reviewDb(rows)
+        const { run } = await build({
+          db,
+          modes: modesWith({ update_skill: 'allow' }),
+        })
+        const entry = run.approvalEntries.get(SKILL_TOOL)!
+
+        await vi.waitFor(() => {
+          expect(entry.failsWithoutRunning!(CHANGE)).toBe(true)
+        })
+        where.mockResolvedValue([])
+
+        const failure = await failureOf(execute(run, SKILL_TOOL, CHANGE))
+
+        expect(failure.status).toBe(409)
+        expect(entry.failsWithoutRunning!(CHANGE)).toBe(true)
+      })
+
+      it('is not looked up while the tool is blocked', async () => {
+        const { db, where } = reviewDb([])
+
+        await build({ db, modes: modesWith({ update_skill: 'blocked' }) })
+
+        expect(where).not.toHaveBeenCalled()
+      })
+    })
 
     it('refuses a text the card cannot show in full, without asking',
       async () => {
@@ -1475,7 +1542,12 @@ describe('audit fixes', () => {
       + 'the skill is off until you turn it on.'],
     ['left for a review with the update that waits',
       { enabled: false, status: 'needs-review', pendingVersion: 2 }, {},
-      'The new text then waits for your review in Besidka.'],
+      'The new text then waits for your review in Besidka. It replaces an '
+      + 'update of this skill that still waits for your review.'],
+    ['used at once instead of the update that waits',
+      { enabled: true, status: 'ready', pendingVersion: 2 }, {},
+      'If you allow it, the new text is used from your next message. It '
+      + 'replaces an update of this skill that still waits for your review.'],
     ['refused for a skill that still needs a review',
       { enabled: false, status: 'needs-review', pendingVersion: null }, {},
       'This skill still needs your review, so Besidka refuses the change. '
@@ -1487,7 +1559,11 @@ describe('audit fixes', () => {
   ])('says on the card that a skill update is %s',
     async (_effect, skill, input, sentence) => {
       const chatTools = await buildBesidkaChatTools({
-        db: fakeDb([{ name: 'recap $& notes', ...skill }]) as never,
+        db: fakeDb([{
+          name: 'recap $& notes',
+          pendingVersion: null,
+          ...skill,
+        }]) as never,
         userId: 7,
         currentChatSlug: CURRENT_SLUG,
         modes: modesWith({ update_skill: 'ask' }, 'blocked'),

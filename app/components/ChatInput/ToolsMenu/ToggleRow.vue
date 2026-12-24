@@ -92,7 +92,12 @@ function onClick(event: MouseEvent) {
   }
 }
 
-function onChange(event: Event) {
+/**
+ * The switch always shows `modelValue`. The browser flips a checkbox by
+ * itself on a click, so when the parent does not take the change (Run code
+ * waits for its confirmation), the switch goes back.
+ */
+async function onChange(event: Event) {
   const input = event.target as HTMLInputElement
 
   if (shouldIgnoreActivation()) {
@@ -102,5 +107,9 @@ function onChange(event: Event) {
   }
 
   emit('update:modelValue', input.checked)
+
+  await nextTick()
+
+  input.checked = props.modelValue
 }
 </script>

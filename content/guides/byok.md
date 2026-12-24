@@ -90,7 +90,7 @@ Each assistant message has a menu showing the tokens it used and what it cost: t
 
 In a long chat, every new message resends the earlier conversation. Providers can cache that repeated part and bill cached input tokens at a fraction of the normal input price. Besidka turns this on where a provider needs it: Anthropic requires an explicit switch, which Besidka sets for you, and OpenAI gets a per-chat routing hint so repeated requests are more likely to hit the cache. Google, xAI, DeepSeek, Moonshot AI and Qwen cache repeated prompts on their own. The cost breakdown accounts for cached tokens.
 
-From January 12, 2027, Google charges 1.25 times the input price for the tokens that Gemini 4 models write to the cache. Google does not report how many tokens it wrote, so Besidka estimates them and marks the cost with "~".
+From January 12, 2027, Google charges 1.25 times the input price for the tokens that Gemini 4 models write to the cache. Google does not report how many tokens it wrote, so Besidka estimates them and starts the cost with `~`.
 
 ### Other things that can cost money
 

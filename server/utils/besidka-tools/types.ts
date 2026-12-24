@@ -56,6 +56,8 @@ export interface BesidkaToolContext {
   clientId: string
   scopes: readonly string[]
   currentChatSlug?: string
+  /** Set by a chat: the origin of the links, which differs on a PR preview. */
+  siteUrl?: string
   db: ReturnType<typeof useDb>
   logger: LoggerLike
   log: (fields: Record<string, BesidkaToolLogValue>) => void

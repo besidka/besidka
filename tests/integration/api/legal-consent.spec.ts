@@ -381,11 +381,14 @@ describe('legal consent gate', () => {
       }, { slug: CHAT_SLUG })
     }
 
-    it('refuses to send without consent before reading the chat', async () => {
+    it('refuses to send without consent and stores nothing', async () => {
       stubProvider('openai', 'gpt-5-mini')
       await seedOwnChat()
+      const storedBefore = await testDb.db.select().from(schema.messages)
 
       await expect(send('gpt-5-mini')).rejects.toMatchObject({ status: 403 })
+      expect(await testDb.db.select().from(schema.messages))
+        .toEqual(storedBefore)
       expect(mocks.assertInputFilesSupported).not.toHaveBeenCalled()
     })
 

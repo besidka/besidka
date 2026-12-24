@@ -432,7 +432,9 @@ A new skill, a rename and a new command are saved switched off with
 `needs-review`. `update_skill` with changed files shows the whole new text on
 its approval card, and the user's approval of that card accepts the update at
 once; a call that ran without a card, or a text over the card's 20,000
-characters, stays a pending update (`isApprovedInFull`, BES-656). A chat can
+characters, stays a pending update (`isApprovedInFull`, BES-656). A changed
+file of a skill that waits for its first review is refused without a card, and
+a change that replaces a waiting update says so (BES-665). A chat can
 never switch a skill on; `set_project_skills` stays excluded.
 `create_skill`, `rename_skill` and `import_skill` are in
 `GOOGLE_SPREADING_BESIDKA_TOOLS`; `update_skill` is offered in a chat with

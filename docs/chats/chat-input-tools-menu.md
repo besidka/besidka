@@ -185,6 +185,27 @@ the menu and are unchanged. The `open-files-select` and `open-files-generated`
 events and the `tools-action-library` and `tools-action-generated` test ids no
 longer exist.
 
+## A second message while the new chat is created (BES-402)
+
+`/chats/new` clears the composer at once and then waits for the server to
+create the chat, up to 15 seconds for a deep research. What the user writes in
+that time belongs to the next message, and the page must not lose it:
+
+- A second send is refused with a notice (`isSending` of `ChatInput`), because
+  the page drops a submit while the first one runs.
+- When the chat opens, the text is already there (both pages read the same
+  preference) and `useComposerAttachmentsHandOff()`
+  (`app/composables/composer-draft.ts`) gives the new composer the files, the
+  artifacts, the skill and the built-in command. `new.vue` hands over in
+  `onBeforeUnmount`, so what was added during the navigation counts too.
+  `[slug].vue` takes it in `onMounted` and sets the skill and the command one
+  tick later: the old composer clears both in `onUnmounted`, which Vue runs
+  after the mount hooks of the new page.
+- When the send fails, `restoreFailedMessage()` puts the failed message in
+  front of the second one: both texts, and the files and artifacts of both.
+  A message carries one skill, so the skill of the failed one wins.
+- An upload that still runs when the chat opens is not carried over.
+
 ## Add artifact (BES-350)
 
 The Add section has a row, **Add artifact** ("Artifacts from your

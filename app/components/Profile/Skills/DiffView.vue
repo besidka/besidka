@@ -9,7 +9,7 @@
     >
       <template v-if="files.length">
         {{ files.length }}
-        {{ files.length === 1 ? 'file changes' : 'files change' }}:
+        {{ files.length === 1 ? 'file changed' : 'files changed' }}:
         {{ added }} {{ added === 1 ? 'line' : 'lines' }} added,
         {{ removed }} {{ removed === 1 ? 'line' : 'lines' }} removed.
       </template>

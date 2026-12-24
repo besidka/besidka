@@ -253,10 +253,9 @@ describe('ChatInput/ModelsTrigger/GatewayModelItem', () => {
       '[data-testid="gateway-model-tool-call-capability"]',
     )
 
-    expect(toolCall.classes()).toContain('bg-base-200')
-    expect(toolCall.classes()).toContain('dark:bg-base-300')
+    expect(toolCall.classes()).toContain('capability-chip')
     expect(toolCall.classes()).toContain('text-slate-700')
-    expect(toolCall.classes()).not.toContain('capability-chip')
+    expect(toolCall.classes()).toContain('dark:text-slate-300')
     expect(toolCall.attributes('data-tip')).toBe('Tool calling')
   })
 

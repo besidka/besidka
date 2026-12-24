@@ -207,7 +207,10 @@ stays reserved in the docs only: no tool uses it, so S-6 does not register it
   OAuth client id on the skill and its version, license class from the
   classifier and never `authored`). `update_skill` writes a persisted pending
   version (origin `mcp`); the skill keeps its state and its current version
-  until the user accepts the update in the app (BES-656). `rename_skill` writes a
+  until the user accepts the update in the app (BES-656). When it, or
+  `import_skill` with `asUpdateOf`, takes the place of an update that still
+  waited, the message says so and `replacedPendingVersion` has its number
+  (BES-665). `rename_skill` writes a
   `rename` version with the disable in the same guarded batch
   (`writeSkillVersion` takes a `skillSetExtra`), so a renamed skill is never
   briefly enabled. There is no tool that sets `enabled`, the mode or

@@ -14,7 +14,6 @@ const LOW_COUNT_TOLERANCE_MINIMUM = 3
 const TOTAL_LOW_TOLERANCE_RATIO = 0.05
 
 const EXPECTED_MEDIUM_FINDINGS: ReadonlySet<string> = new Set([
-  'hidden-character algorithmic-art/SKILL.md:105',
   'exfiltration-send claude-api/curl/managed-agents.md:321',
   'url-script-link claude-api/python/claude-api/tool-use.md:510',
   'exfiltration-send claude-api/shared/admin-api.md:5',
@@ -38,8 +37,6 @@ const EXPECTED_MEDIUM_FINDINGS: ReadonlySet<string> = new Set([
   'env-dump skill-creator/scripts/improve_description.py:33',
   'env-dump skill-creator/scripts/run_eval.py:83',
   'shell-rm-recursive-force web-artifacts-builder/scripts/bundle-artifact.sh:36',
-  'hidden-character web-artifacts-builder/scripts/init-artifact.sh:81',
-  'hidden-character web-artifacts-builder/scripts/init-artifact.sh:254',
   'env-dump xlsx/scripts/office/soffice.py:28',
 ])
 

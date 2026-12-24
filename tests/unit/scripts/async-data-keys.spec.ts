@@ -17,7 +17,7 @@ function findFunctionKeys(source: string): number[] {
  * The Nuxt option `extractAsyncDataHandlers` moves the first function
  * argument of `useAsyncData` into its own chunk. A getter passed as the key
  * is therefore taken for the handler, the key becomes a promise and the
- * component throws NUXT_E3008 in a built app (BES-656). A string or a
+ * component throws NUXT_E3008 in a built app (BES-657). A string or a
  * computed ref as the key is safe.
  */
 describe('useAsyncData keys', () => {

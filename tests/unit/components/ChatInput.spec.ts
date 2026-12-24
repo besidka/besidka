@@ -1545,6 +1545,25 @@ describe('ChatInput.client', () => {
       expect(mocks.ensureSendConsent).toHaveBeenCalledTimes(1)
     })
 
+    it('keeps a message typed while the one before it is still being sent',
+      async () => {
+        const wrapper = await mountChatInput({ isSending: true })
+        const textarea = wrapper.get('textarea')
+
+        await textarea.setValue('second message')
+        await textarea.trigger('keydown.enter')
+        await flushPromises()
+
+        expect(wrapper.emitted('submit')).toBeUndefined()
+        expect((textarea.element as HTMLTextAreaElement).value)
+          .toBe('second message')
+        expect(mocks.useWarningMessage).toHaveBeenCalledWith(
+          'Your last message is still being sent. Please wait a moment.',
+        )
+        expect(wrapper.get('[data-testid="send-message"]')
+          .attributes('disabled')).toBeDefined()
+      })
+
     it('leaves the regenerate title alone when a key is present', async () => {
       const wrapper = await mountSuspended(ChatInput, {
         props: {

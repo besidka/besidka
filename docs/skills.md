@@ -501,7 +501,12 @@ What is highlighted, and at which severity:
   with "hidden text: «...»" (`tag-characters`; only the flags of England,
   Scotland and Wales are exempt, any other sequence after a black flag is
   hidden text, and `showHiddenCharacters` shows the decoded text instead of a row of code
-  points). A word that mixes Latin with Cyrillic or Greek letters is medium
+  points, cut at 60 characters in a finding and whole in the file viewer). A
+  hidden character is everything Unicode puts in category Cf or calls default
+  ignorable, the tag block and the blank braille pattern
+  (`shared/utils/skills/hidden-characters.ts`). The parts of a normal emoji are
+  not hidden text: one variation selector after an emoji or in a keycap, and one
+  joiner between two emoji. A second one in a row is. A word that mixes Latin with Cyrillic or Greek letters is medium
   (`mixed-script`); the execution, injection, role, concealment and secret
   rules run a second time on a confusable skeleton (NFKC, then a UTS #39
   subset) and a hit that the plain text did not have is high, "uses lookalike
@@ -574,7 +579,7 @@ The attribution is in `docs/third-party-notices.md`. No OWASP text is copied.
   500, across the whole line, with bounded regexes; a rule reports once per
   line, and the snippet is cut around the match.
 - **Stored counts.** `skill_versions.findings` holds
-  `{ "rulesVersion": 3, "high": 1, "execution": 1 }`: the rules version
+  `{ "rulesVersion": 4, "high": 1, "execution": 1 }`: the rules version
   (`SKILL_FINDING_RULES_VERSION`), the severity counts and the type counts. It
   is a JSON column, so a new version needs no migration. Counts without a
   version, or with an older one, are stale: an in-app save drops `rulesVersion`
@@ -584,9 +589,10 @@ The attribution is in `docs/third-party-notices.md`. No OWASP text is copied.
   background. The optional TypeSafe AI check adds `jev:marked`,
   `jev:unchecked` and `jev:questionSet` at commit or accept (section 3.6);
   `readStoredFindingCounts` skips them. Version 3 added the execution,
-  intent, frontmatter and file-set rules. The file-set and lookalike findings are counted when a skill is
-  imported, updated or created over MCP, and carried along by an in-app save;
-  a rescan after a rules version bump (browser or save) does not recount them,
+  intent, frontmatter and file-set rules. Version 4 reports more
+  hidden characters and leaves out those that belong to a normal emoji.
+  The file-set and lookalike findings are counted when a skill is imported,
+  updated or created over MCP, and carried along by an in-app save; a rescan after a rules version bump (browser or save) does not recount them,
   so their low tally can drop until the next import or update.
 - **Update re-check.** A finding is "new" unless the old text holds the same
   rule on a line with the same whitespace-normalized content, compared as a
@@ -706,7 +712,11 @@ never use staging: their pending version is persisted directly (see step 3).
    nothing references.
 
 An MCP `update_skill` also writes a persisted pending version, the same way
-(section 11).
+(section 11). A skill has one pending version at most. A new change is built on
+the current version, so it takes the place of an update that still waits and
+does not contain it. Besidka says so wherever the change is confirmed or
+reported: on the approval card in a chat, in the question an MCP app shows, and
+in the result the model reads (`describeReplacedUpdate`, BES-665).
 
 **An in-app save while a pending version exists** is allowed. It gets the next
 version number and becomes current. The pending version stays pending, and its
@@ -2866,8 +2876,16 @@ never reaches a model.
 - **Refused before the card** (BES-652), because the answer of the user could
   not change it: a new SKILL.md without a valid name and description at its
   top. The model gets the reason and is told to call the tool again, not to
-  answer without it. It often takes the text from `activate_skill`, which
+  answer without it. The same goes for a changed file of a skill that waits for
+  its first review (BES-665): the tool refuses that anyway, so there is no card
+  to press "Allow once" on. The send reads those skills at its start and after
+  every skill tool, and `runHandler` refuses the same calls, so none of them can
+  run without a card. The model often takes the text from `activate_skill`, which
   leaves that block out, so the message sends it to `get_skill`.
+- **The model is told what a missing skill means** (BES-665): the skill does
+  not exist, and Google content in the chat is never the reason.
+- **A review link stays on the host of the request** (BES-665): a chat passes
+  its own origin as `siteUrl`, so a PR preview links to itself.
 - **A skill is found by its id or by its exact name** (BES-661, MCP 6.3.0), in
   `get_skill` and `update_skill`. Models send the name the user typed, and a
   schema that takes only an id ended the message. The id goes first; names are
