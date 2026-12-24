@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   cloudflareCredentials: vi.fn(),
   deepSeek: vi.fn(),
   qwen: vi.fn(),
+  qwenAudio: vi.fn(),
 }))
 
 vi.mock('@ai-sdk/xai', () => ({
@@ -62,6 +63,7 @@ vi.mock('~~/server/utils/voice-input/gateway-transcribe', () => ({
 vi.mock('~~/server/utils/voice-input/direct-transcribe', () => ({
   transcribeWithDeepSeek: mocks.deepSeek,
   transcribeWithQwen: mocks.qwen,
+  transcribeWithQwenAudio: mocks.qwenAudio,
 }))
 
 vi.mock('~~/server/utils/gateways/cloudflare', () => ({
@@ -530,6 +532,38 @@ describe('runVoiceInputTranscription', () => {
       language: 'es',
     }))
     expect(result.language).toBe('es')
+  })
+
+  it.each([
+    ['pl', 'pl'],
+    ['uk', null],
+    [null, null],
+  ])('runs Qwen-Audio with a listed language hint only: %s', async (
+    language,
+    expected,
+  ) => {
+    mocks.qwenAudio.mockResolvedValue({
+      text: 'hej',
+      language: null,
+      providerSeconds: 1,
+      inputAudioTokens: 13,
+      outputTextTokens: 2,
+      providerCost: null,
+    })
+
+    await runVoiceInputTranscription({
+      userId: 4,
+      entry: entryFor('qwen', 'qwen-audio-3.1-asr-flash'),
+      audio,
+      language,
+    })
+
+    expect(mocks.qwen).not.toHaveBeenCalled()
+    expect(mocks.qwenAudio).toHaveBeenCalledWith(expect.objectContaining({
+      apiKey: 'decrypted:encrypted-key',
+      modelId: 'qwen-audio-3.1-asr-flash',
+      language: expected,
+    }))
   })
 
   it('runs a Cloudflare model on the user\'s own Cloudflare account', async () => {
