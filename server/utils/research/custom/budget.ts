@@ -41,17 +41,14 @@ export function createEmptyResearchUsage(): ResearchStepUsage {
     cachedInputTokens: 0,
     tokenCostUsd: 0,
     searchCostUsd: 0,
+    hasUnknownCost: false,
   }
-}
-
-function addCosts(left: number | null, right: number | null): number | null {
-  return left === null || right === null ? null : left + right
 }
 
 /**
  * Adds up the rows of all steps. A step that never wrote its usage was lost
- * and counts as nothing here. One unknown cost makes the sum unknown, so a
- * total is never shown lower than it is.
+ * and counts as nothing here. A cost without a known price sets
+ * `hasUnknownCost` and never removes the known part, which the cost cap needs.
  */
 export function sumResearchUsage(
   steps: ReadonlyArray<ResearchStepUsage | null>,
@@ -67,17 +64,18 @@ export function sumResearchUsage(
       inputTokens: total.inputTokens + usage.inputTokens,
       outputTokens: total.outputTokens + usage.outputTokens,
       cachedInputTokens: total.cachedInputTokens + usage.cachedInputTokens,
-      tokenCostUsd: addCosts(total.tokenCostUsd, usage.tokenCostUsd),
-      searchCostUsd: addCosts(total.searchCostUsd, usage.searchCostUsd),
+      tokenCostUsd: total.tokenCostUsd + usage.tokenCostUsd,
+      searchCostUsd: total.searchCostUsd + usage.searchCostUsd,
+      hasUnknownCost: total.hasUnknownCost || usage.hasUnknownCost,
     }
   }, createEmptyResearchUsage())
 }
 
-/** The part of the cost that is known. An unknown part counts as nothing. */
+/** The known cost of tokens, searches and page reads together. */
 export function getKnownResearchCostUsd(
   usage: Pick<ResearchStepUsage, 'tokenCostUsd' | 'searchCostUsd'>,
 ): number {
-  return (usage.tokenCostUsd ?? 0) + (usage.searchCostUsd ?? 0)
+  return usage.tokenCostUsd + usage.searchCostUsd
 }
 
 function getShare(total: number, segments: number, index: number): number {
@@ -108,8 +106,8 @@ export function getResearchSegmentAllowance(
 
 /**
  * Says why a run must stop researching now, or `null` when it can go on.
- * The cost check keeps the price of the report free, so a run that reaches
- * its cap still ends with a report inside the cap.
+ * The cost check keeps the price of the report free. It runs between rounds,
+ * so a segment also needs its own share of what is left of the cap.
  */
 export function getResearchWritingReason(
   state: ResearchBudgetState,

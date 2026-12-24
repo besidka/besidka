@@ -71,6 +71,7 @@ describe('sumResearchUsage', () => {
       cachedInputTokens: 40,
       tokenCostUsd: 0.25,
       searchCostUsd: 0.5,
+      hasUnknownCost: false,
     }
 
     expect(sumResearchUsage([usage, null, usage])).toEqual({
@@ -81,14 +82,18 @@ describe('sumResearchUsage', () => {
       cachedInputTokens: 80,
       tokenCostUsd: 0.5,
       searchCostUsd: 1,
+      hasUnknownCost: false,
     })
   })
 
-  it('has no total when one cost is unknown', () => {
+  it('keeps the known cost next to an unknown one', () => {
     const known = { ...createEmptyResearchUsage(), tokenCostUsd: 0.5 }
-    const unknown = { ...createEmptyResearchUsage(), tokenCostUsd: null }
+    const unknown = { ...createEmptyResearchUsage(), hasUnknownCost: true }
 
-    expect(sumResearchUsage([known, unknown, known]).tokenCostUsd).toBeNull()
+    expect(sumResearchUsage([known, unknown, known])).toMatchObject({
+      tokenCostUsd: 1,
+      hasUnknownCost: true,
+    })
   })
 })
 
@@ -133,11 +138,11 @@ describe('getResearchWritingReason', () => {
     }))).toBe('cost-cap')
   })
 
-  it('counts the known cost when the price of the model is unknown', () => {
+  it('keeps the cost cap when a part of the cost is unknown', () => {
     expect(getResearchWritingReason(createState({
       usage: {
         ...createEmptyResearchUsage(),
-        tokenCostUsd: null,
+        hasUnknownCost: true,
         searchCostUsd: 0.85,
       },
     }))).toBe('cost-cap')

@@ -58,10 +58,12 @@ export interface ResearchStepUsage {
   inputTokens: number
   outputTokens: number
   cachedInputTokens: number
-  /** `null` when the price of the model is unknown. */
-  tokenCostUsd: number | null
-  /** `null` when the search provider has no known rate. */
-  searchCostUsd: number | null
+  /** The known part of the cost of the tokens. */
+  tokenCostUsd: number
+  /** The known part of the cost of the searches and page reads. */
+  searchCostUsd: number
+  /** Something had no known price, so the real cost is higher. */
+  hasUnknownCost: boolean
 }
 
 export interface ResearchProgress extends ResearchStepUsage {
