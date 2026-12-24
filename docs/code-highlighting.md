@@ -40,7 +40,10 @@ generator (`scopeName("validate")`), not a grammar, and it was there before.
 
 `createJavaScriptRegexEngine()` (no WASM), themes
 `github-dark-high-contrast` and `github-light-high-contrast`, picked from the
-color mode. Switching the color mode re-tokenizes the block once.
+color mode. Switching the color mode re-tokenizes the block once. The dark
+theme keeps the comment color it had before shiki 4.8
+(`CODE_THEME_DARK_COLOR_REPLACEMENTS`): the new one has a contrast of 3.8:1 on
+the code card, the old one 6.4:1.
 
 ### Languages load on first use
 
@@ -69,11 +72,12 @@ language, in one `loadLanguage` call, from:
 
 - the root's grammars;
 - `CODE_LANGUAGE_INJECTORS`: the modules whose grammars inject into the root
-  in the old eager bundle (`ts-tags` for JavaScript, JSX, TypeScript and
-  Angular TS; Angular and Vue for HTML derivatives; Vue for Markdown and
-  Pug since shiki 4.6.0);
+  in the old eager bundle (`ts-tags` for JavaScript, JSX, TypeScript,
+  Angular TS and, since shiki 4.8, TSX; Angular and Vue for HTML
+  derivatives; Vue for Markdown and Pug since shiki 4.6.0);
 - `CODE_LANGUAGE_IMPLICIT_EMBEDS`: lazily embedded languages a root uses
-  without naming them (inline HTML in Markdown and MDC, ESM and JSX in MDX);
+  without naming them (Ruby in Haml, inline HTML in Markdown and MDC, ESM
+  and JSX in MDX);
 - the embedded languages the code names: fence info strings, `lang="…"`
   attributes, Pug/Haml `:filters`, YAML/TOML front matter.
 
@@ -121,7 +125,7 @@ spans).
 
 `pnpm run shiki:parity` (`scripts/shiki-token-parity.mjs`, also run by
 `tests/unit/scripts/shiki-token-parity.spec.ts`) tokenizes 12 samples in
-every one of the 57 languages of `shiki/bundle/web`, in both themes, with
+every one of the 67 languages of `shiki/bundle/web`, in both themes, with
 the old eager highlighter and with the pool, in three states: a fresh pool
 per language, and one pool fed every language forward and in reverse. It
 compares the `codeToTokens` JSON byte for byte, with shiki's 500 ms per-line
@@ -129,8 +133,11 @@ time limit off (the first line a big grammar such as C++ sees can hit it
 while its regular expressions compile, which made the old highlighter's own
 output vary between runs). Result on 2026-11-09: 4,104 comparisons, 0
 differences; again on 2026-11-21 with shiki 4.6.0, after adding the Vue
-injections into Markdown and Pug that its grammars now declare. It also checks that TypeScript after Vue and Markdown keeps its
-tagged-template colors, that `CODE_LANGUAGE_INJECTORS` matches the
+injections into Markdown and Pug that its grammars now declare; again on
+2026-12-24 with shiki 4.8.2 (4,824 comparisons), after its web bundle grew
+from 57 to 67 languages. That needed `ts-tags` for TSX and Ruby for Haml. It
+also checks that TypeScript after Vue and Markdown keeps its tagged-template
+colors, that `CODE_LANGUAGE_INJECTORS` matches the
 injections the eager highlighter collects (read from shiki's private
 registry fields, so a shiki upgrade that moves them fails the spec loudly),
 and that a Go fence in Markdown, plain before, is now colored.

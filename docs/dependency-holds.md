@@ -168,7 +168,7 @@ in the root and in `modules/cookie-consent`.
 
 ## @types/node
 
-- **Held at:** 24.x (24.19.2, also pinned by a workspace override).
+- **Held at:** 24.x (24.19.5, also pinned by a workspace override).
 - **Blocked:** major 26.
 - **Why:** the types must match the Node 24 LTS runtime (`engines.node`, CI and
   the Workers `nodejs_compat` surface). `scripts/verify-node-types.mjs` runs as

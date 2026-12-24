@@ -8,6 +8,14 @@ export const CODE_THEME_DARK = 'github-dark-high-contrast'
 
 export const CODE_THEME_LIGHT = 'github-light-high-contrast'
 
+/**
+ * Shiki 4.8 made comments of the dark theme darker, and on our code card that
+ * is a contrast of 3.8:1. This is the color from before, 6.4:1.
+ */
+export const CODE_THEME_DARK_COLOR_REPLACEMENTS: Record<string, string> = {
+  '#9198a1': '#bdc4cc',
+}
+
 export const PLAIN_CODE_LANGUAGE = 'text'
 
 /**
@@ -29,16 +37,20 @@ export const CODE_LANGUAGE_INJECTORS: Readonly<
   'jsx': ['ts-tags'],
   'markdown': ['vue'],
   'pug': ['vue'],
+  'tsx': ['ts-tags'],
+  'tsx-tags': ['ts-tags'],
   'typescript': ['ts-tags'],
 }
 
 /**
- * Lazily embedded languages a root uses without naming them: inline HTML in
- * Markdown, ESM and JSX in MDX. The eager bundle always had them loaded.
+ * Lazily embedded languages a root uses without naming them: Ruby in Haml,
+ * inline HTML in Markdown, ESM and JSX in MDX. The eager bundle always had
+ * them loaded.
  */
 export const CODE_LANGUAGE_IMPLICIT_EMBEDS: Readonly<
   Record<string, readonly string[]>
 > = {
+  haml: ['ruby'],
   markdown: ['html-derivative'],
   mdc: ['html-derivative'],
   mdx: ['tsx'],

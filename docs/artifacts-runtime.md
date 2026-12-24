@@ -377,7 +377,7 @@ graph). Shiki (`shiki/core` with `shiki/engine/javascript`, no WASM; the CSP
 has no `wasm-unsafe-eval`), the two themes and each grammar are separate
 lazy chunks, loaded when the first `<besidka-code>` connects; Mermaid is the
 existing lazy chunk. The grammar set mirrors the chat's highlighter
-(`shiki/bundle/web`, 57 languages with aliases); `kit.spec.ts` fails when a
+(`shiki/bundle/web`, 67 languages with aliases); `kit.spec.ts` fails when a
 Shiki bump changes that list. Code longer than 100,000 characters is shown
 plain.
 
