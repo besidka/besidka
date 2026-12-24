@@ -1,5 +1,5 @@
 import type { LanguageModelUsage } from 'ai'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MessageUsage } from '../../../shared/types/message-usage.d'
 import type { SearchUsage } from '../../../server/utils/ai/search-usage'
 import {
@@ -8,6 +8,7 @@ import {
   addSearchUsage,
   addResearchCostEstimateToUsage,
   buildMessageUsage,
+  sumLanguageModelUsages,
   sumMessageUsages,
 } from '../../../server/utils/ai/message-usage'
 
@@ -432,6 +433,132 @@ describe('buildMessageUsage', () => {
     expect(result).not.toHaveProperty('totalCost')
     expect(result).not.toHaveProperty('inputCost')
     expect(result).not.toHaveProperty('outputCost')
+  })
+})
+
+describe('buildMessageUsage with unreported Gemini 4 cache writes', () => {
+  const GEMINI_INPUT_PER_MILLION = 3
+  const GEMINI_CACHE_READ_PER_MILLION = 0.15
+  const GEMINI_CACHE_WRITE_PER_MILLION = 3.75
+
+  function createRequest(
+    inputTokens: number,
+    cacheReadTokens?: number,
+    cacheWriteTokens?: number,
+  ): LanguageModelUsage {
+    return createUsage({
+      inputTokens,
+      outputTokens: 100,
+      totalTokens: inputTokens + 100,
+      inputTokenDetails: {
+        noCacheTokens: undefined,
+        cacheReadTokens,
+        cacheWriteTokens,
+      },
+    })
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2027-01-12T00:01:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('bills the uncached input at the write price and marks the cost', () => {
+    const result = buildMessageUsage(
+      createRequest(10_000, 6_000),
+      'gemini-4-neon',
+      'google',
+    )
+
+    expect(result?.cacheWriteTokens).toBe(4_000)
+    expect(result?.costEstimated).toBe(true)
+    expect(result?.inputCost).toBeCloseTo((
+      6_000 * GEMINI_CACHE_READ_PER_MILLION
+      + 4_000 * GEMINI_CACHE_WRITE_PER_MILLION
+    ) / 1_000_000, 10)
+  })
+
+  it('changes nothing before 2027-01-12', () => {
+    vi.setSystemTime(new Date('2027-01-11T23:59:00Z'))
+
+    const result = buildMessageUsage(
+      createRequest(10_000),
+      'gemini-4-neon',
+      'google',
+    )
+
+    expect(result).not.toHaveProperty('cacheWriteTokens')
+    expect(result).not.toHaveProperty('costEstimated')
+    expect(result?.inputCost).toBeCloseTo(
+      10_000 * GEMINI_INPUT_PER_MILLION / 1_000_000,
+      10,
+    )
+  })
+
+  it.each([
+    [4_095, undefined],
+    [4_096, 4_096],
+  ])('estimates %i input tokens as %s written', (inputTokens, written) => {
+    const result = buildMessageUsage(
+      createRequest(inputTokens),
+      'gemini-4-neon',
+      'google',
+    )
+
+    expect(result?.cacheWriteTokens).toBe(written)
+    expect(result?.costEstimated).toBe(written ? true : undefined)
+  })
+
+  it('applies the 4,096 floor to each step of a tool loop', () => {
+    const requests = [
+      createRequest(3_000),
+      createRequest(4_000),
+      createRequest(5_000, 1_000),
+    ]
+    const result = buildMessageUsage(
+      sumLanguageModelUsages(requests),
+      'gemini-4-neon',
+      'google',
+      undefined,
+      requests,
+    )
+
+    expect(result?.inputTokens).toBe(12_000)
+    expect(result?.cacheWriteTokens).toBe(4_000)
+    expect(result?.inputCost).toBeCloseTo((
+      7_000 * GEMINI_INPUT_PER_MILLION
+      + 1_000 * GEMINI_CACHE_READ_PER_MILLION
+      + 4_000 * GEMINI_CACHE_WRITE_PER_MILLION
+    ) / 1_000_000, 10)
+  })
+
+  it('keeps a count the provider reports', () => {
+    const result = buildMessageUsage(
+      createRequest(10_000, 0, 2_000),
+      'gemini-4-neon',
+      'google',
+    )
+
+    expect(result?.cacheWriteTokens).toBe(2_000)
+    expect(result).not.toHaveProperty('costEstimated')
+  })
+
+  it.each([
+    ['gemini-3.8-flash', 'google'],
+    [ANTHROPIC_MODEL_ID, ANTHROPIC_PROVIDER_ID],
+  ])('never estimates writes for %s', (modelId, providerId) => {
+    const result = buildMessageUsage(
+      createRequest(10_000),
+      modelId,
+      providerId,
+    )
+
+    expect(result).not.toHaveProperty('cacheWriteTokens')
+    expect(result).not.toHaveProperty('costEstimated')
   })
 })
 

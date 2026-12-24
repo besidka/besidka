@@ -3982,7 +3982,12 @@ export default defineEventHandler(async (event) => {
           const textCost = gatewayId
             ? sumGatewayReportedStepCosts(input.steps)
             ?? readGatewayReportedCost(input.providerMetadata)
-            : computeModelCost(modelId, telemetryProviderId, input.usage)
+            : computeModelCost(
+              modelId,
+              telemetryProviderId,
+              input.usage,
+              input.steps,
+            )
           const imageCost = generatedImage
             ? getImageGenerationCost(
               generatedImage.modelId,
@@ -4220,6 +4225,7 @@ export default defineEventHandler(async (event) => {
             modelId,
             telemetryProviderId,
             gatewayCost?.totalCost,
+            steps.map(step => step.usage),
           )
           const imageGenerationCost = generatedImage
             ? getImageGenerationCost(
@@ -6787,8 +6793,15 @@ function computeModelCost(
   modelId: string,
   providerId: string,
   usage: LanguageModelUsage,
+  steps: readonly SearchAnswerContinuationStep[],
 ): number | undefined {
-  const messageUsage = buildMessageUsage(usage, modelId, providerId)
+  const messageUsage = buildMessageUsage(
+    usage,
+    modelId,
+    providerId,
+    undefined,
+    steps.map(step => step.usage),
+  )
 
   if (!messageUsage || messageUsage.inputCost === undefined) {
     return undefined
@@ -7225,6 +7238,7 @@ async function persistAssistantMessageFromStream(input: {
         input.modelId,
         input.providerId,
         gatewayCost?.totalCost,
+        usageSteps.map(step => step.usage),
       )
       const imageGenerationCost = getGeneratedImageCostFromParts(
         responseParts,

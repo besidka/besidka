@@ -187,6 +187,22 @@ describe('ChatInput/ModelsTrigger/ModelDetail', () => {
       + ' per million tokens on January 1, 2099.')
   })
 
+  it('announces a change of the cache write price alone', async () => {
+    const { price, priceTier } = createModel()
+    const wrapper = await mountDetail(createModel({
+      priceChanges: [{
+        from: '2099-01-12',
+        price: { ...price, cacheWrite: 1.875 },
+        priceTier,
+      }],
+    }))
+
+    expect(
+      wrapper.get('[data-testid="model-detail-price-change-notice"]').text(),
+    ).toBe('Cache writes will cost $1.875 per million tokens'
+      + ' from January 12, 2099.')
+  })
+
   it('drops the price change notice once the change has started', async () => {
     const wrapper = await mountDetail(createModel({
       priceChanges: [{
