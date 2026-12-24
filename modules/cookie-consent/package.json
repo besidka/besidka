@@ -25,19 +25,19 @@
     "test:run": "vitest run"
   },
   "dependencies": {
-    "@nuxt/kit": "^4.7.0",
+    "@nuxt/kit": "^4.7.1",
     "@nuxtjs/i18n": "^10.7.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@nuxt/module-builder": "^1.0.4",
-    "@nuxt/schema": "^4.7.0",
+    "@nuxt/schema": "^4.7.1",
     "@nuxt/test-utils": "^4.4.0",
     "@stylistic/eslint-plugin": "^5.10.0",
     "@typescript-eslint/parser": "^8.77.0",
     "eslint": "^10.17.0",
     "happy-dom": "^21.0.4",
-    "nuxt": "^4.7.0",
+    "nuxt": "^4.7.1",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
     "vitest-environment-nuxt": "^2.0.0",

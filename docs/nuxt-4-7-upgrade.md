@@ -183,6 +183,41 @@ replaces those entries.
   and the build bundles that version.
 - Build with `NODE_OPTIONS=--max-old-space-size=6144`, as CI does.
 
+## Update to 4.7.1 (2026-12-24)
+
+| Package | Before | After |
+|---|---|---|
+| `nuxt`, `@nuxt/kit`, `@nuxt/schema` | 4.7.0 | 4.7.1 |
+| `unhead`, `@unhead/vue`, `@unhead/bundler` (overrides) | 3.4.3 | 3.5.5 |
+| `vite` (transitive) | 8.3.8 | 8.4.5 |
+| `rolldown` (transitive) | 1.2.19 | 1.5.1 |
+| `wrangler`, also in the three satellite Workers | 4.169.1 | 4.177.0 |
+| `h3`, `nitropack`, `srvx` | unchanged | unchanged |
+
+- Nuxt 4.7.1 asks for `vue-router` ^5.5.3, `unhead` ^3.5.4 and `vite` ^8.4.0,
+  so the `vue-router` update (BES-441) had to come first and the three
+  `unhead` overrides move with Nuxt.
+- `@nuxt/nitro-server`'s `runtime/utils/event.mjs` builds the request URL as
+  before: the only difference to 4.7.0 is the name of one internal function.
+- The islands handler now answers 400 for a page URL with `.` or `..`
+  segments. The one island here, `ChatSkeleton`, is only on
+  `/chats/[slug]`, whose URL has none.
+- wrangler 4.177.0 pins `undici` 8.13.1, where 4.169.1 pinned 7.30.2. The
+  security overrides in `pnpm-workspace.yaml` had to move from 7 to 8 as well:
+  the old ones forced the older major on wrangler and miniflare. See
+  `docs/dependency-holds.md`.
+- `pnpm install` alone leaves a second copy of `vite` and `@nuxt/kit` for our
+  own modules in the lockfile. This removes it:
+  `pnpm update -r --depth 10 --no-save vite rolldown @nuxt/kit`.
+  `rolldown` 1.3.4 stays beside 1.5.1: only `@nuxt/nitro-v3-server` asks for
+  it, and this app does not use that server.
+- `useCookie` outside a component now shares one ref for each cookie name. The
+  consent plugins and the Studio plugin use it that way.
+- The production workflow deploys the satellite Workers with its own
+  `wranglerVersion` (4.151.1), so the versions in `workers/*/package.json`
+  count for local work and tests only. A pull request preview installs wrangler
+  from `main`, so the production deploy is the first upload with a new version.
+
 ## Revert criteria
 
 Revert to 4.6.4 if sign-in breaks on the preview or in production, or if the
