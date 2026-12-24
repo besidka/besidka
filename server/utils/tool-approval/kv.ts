@@ -498,12 +498,13 @@ export async function putToolApprovalResult(
 
 /**
  * Stores the bodies of tool results a paused turn must give back to the
- * model on its continuation (today: Google tool results, which D1 keeps as
- * references only). All ids go into the result list of the per-chat index
- * in one index write (none with `alreadyIndexed`), then each record is
- * written, one KV connection at a time, for 24 hours. A result whose
- * serialized output is over `TOOL_APPROVAL_PAYLOAD_MAX_BYTES` is stored
- * with the output replaced by a short marker, and its outcome says so.
+ * model on its continuation (Google tool results and the page text of Brave
+ * and Exa results, which D1 keeps as references only). All ids go into the
+ * result list of the per-chat index in one index write (none with
+ * `alreadyIndexed`), then each record is written, one KV connection at a
+ * time, for 24 hours. A result whose serialized output is over
+ * `TOOL_APPROVAL_PAYLOAD_MAX_BYTES` is stored with the output replaced by a
+ * short marker, and its outcome says so.
  * Every entry must name the same chat.
  */
 export async function putToolApprovalResults(

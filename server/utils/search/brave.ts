@@ -9,6 +9,7 @@ import { tool } from 'ai'
 import { z } from 'zod'
 import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
 import { isIsoDateString } from '~~/server/utils/search/iso-date'
+import { toSearchResultTitle } from '~~/server/utils/search/result-title'
 import {
   searchFreshnessSchema,
   toBraveFreshnessCode,
@@ -104,10 +105,12 @@ function normalizeBraveResults(
     const publishedDate = readPublishedDate(source)
 
     return {
-      title: result.title
+      title: toSearchResultTitle(
+        result.title
         || source?.title
         || source?.hostname
         || hostnameFallback(result.url),
+      ),
       url: result.url ?? '',
       snippet: (result.snippets ?? []).join(BRAVE_SEARCH_SNIPPET_SEPARATOR),
       ...(publishedDate === undefined ? {} : { publishedDate }),
