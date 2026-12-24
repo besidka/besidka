@@ -424,6 +424,17 @@
 					"entrypoint": "DocRenderer"
 				}
 			],
+			// The Workflow lives in workers/research-orchestrator, because the
+			// Nitro preset cannot export a WorkflowEntrypoint class. See
+			// docs/research-orchestrator.md.
+			"workflows": [
+				{
+					"binding": "RESEARCH_WORKFLOW",
+					"name": "besidka-research",
+					"class_name": "ResearchWorkflow",
+					"script_name": "besidka-research"
+				}
+			],
 			"previews": {
 				"vars": {
 					"NUXT_PUBLIC_BASE_URL": "https://preview-besidka.chernenko.workers.dev",
@@ -557,6 +568,14 @@
 						"binding": "DOC_RENDERER",
 						"service": "besidka-doc-renderer-preview",
 						"entrypoint": "DocRenderer"
+					}
+				],
+				"workflows": [
+					{
+						"binding": "RESEARCH_WORKFLOW",
+						"name": "besidka-research-preview",
+						"class_name": "ResearchWorkflow",
+						"script_name": "besidka-research-preview"
 					}
 				],
 				"observability": {

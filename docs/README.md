@@ -239,6 +239,10 @@ Add an entry here in the same change that adds a document.
 - `docs/deep-research.md` - Deep research: async provider-agent jobs
   (OpenAI Responses background mode, Google Interactions API), job store,
   finalize/cron sweep, UI, live-spike checklist
+- `docs/research-orchestrator.md` - The `besidka-research` Worker (BES-245): a
+  Cloudflare Workflow that keeps a custom deep research run going after the
+  tab closes, why it holds no research logic, one attempt for steps that spend
+  money, the per-job token instead of HMAC, allowed origins, retention, deploy
 - `docs/deep-research-failed-attempt.md` - Post-mortem of the abandoned v1
   agentic-loop approach; read before changing the deep-research architecture
 - `docs/vite-css-minify.md` - Why `vite.build.cssMinify` is pinned to

@@ -1,0 +1,66 @@
+{
+	"$schema": "../../node_modules/wrangler/config-schema.json",
+	"name": "besidka-research",
+	"main": "src/main.ts",
+	"compatibility_date": "2026-01-28",
+	"workers_dev": false,
+	"preview_urls": false,
+	"observability": {
+		"enabled": true,
+		"head_sampling_rate": 1
+	},
+	"vars": {
+		"RESEARCH_ALLOWED_ORIGINS": "https://besidka.com"
+	},
+	"services": [
+		{
+			"binding": "APP",
+			"service": "besidka"
+		}
+	],
+	"workflows": [
+		{
+			"binding": "RESEARCH_WORKFLOW",
+			"name": "besidka-research",
+			"class_name": "ResearchWorkflow",
+			// An instance keeps the id of the job and a token that stops working
+			// when the job ends, so nothing needs the longer default retention.
+			"default_retention": {
+				"success_retention": "1 day",
+				"error_retention": "3 days"
+			}
+		}
+	],
+	"env": {
+		"preview": {
+			"name": "besidka-research-preview",
+			"workers_dev": false,
+			"preview_urls": false,
+			// Every pull request has its own host on workers.dev, so the preview
+			// orchestrator calls the public URL. Without this flag a fetch to a
+			// Worker of the same account fails with error 1042.
+			"compatibility_flags": [
+				"global_fetch_strictly_public"
+			],
+			"observability": {
+				"enabled": true,
+				"head_sampling_rate": 1
+			},
+			"vars": {
+				"RESEARCH_ALLOWED_ORIGINS": "https://*-besidka.chernenko.workers.dev"
+			},
+			"services": [],
+			"workflows": [
+				{
+					"binding": "RESEARCH_WORKFLOW",
+					"name": "besidka-research-preview",
+					"class_name": "ResearchWorkflow",
+					"default_retention": {
+						"success_retention": "1 day",
+						"error_retention": "3 days"
+					}
+				}
+			]
+		}
+	}
+}
