@@ -435,8 +435,8 @@ Add an entry here in the same change that adds a document.
   instance init rule on Workers (only a settled instance is shared across
   requests) and rate-limit storage failures (a KV error answers 429, never
   allows; `/get-session`, `/.well-known/**` and key-route reads do not write
-  KV), and how request logs stay free of sign-in credentials (evlog
-  redaction and `redact_query_string`)
+  KV), and how sign-in credentials stay out of request logs (evlog
+  redaction, `redact_query_string`, `Referrer-Policy`, the reset link)
 - `docs/analytics-utm.md` - Campaign attribution + activation funnel: UTM
   sanitizer, URL-only propagation (no cookie) into `user_attribution`, the
   `user_activation_events` ledger (once per user), the Analytics Engine blob

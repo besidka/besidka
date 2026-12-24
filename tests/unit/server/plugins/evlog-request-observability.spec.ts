@@ -1,3 +1,4 @@
+import { withQuery } from 'ufo'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 let moveMcpContextToAttributes: (event: Record<string, unknown>) => void
@@ -257,6 +258,51 @@ describe('sign-in credential stripping', () => {
     )).toBe('/signin?next=%2Fnew-password%3Ftoken%3Dredacted%26a%3D1&utm_source=x')
     expect(toLoggedPath(`/signin?next=%252Fa%253Fcode%253D${SECRET}`))
       .toBe('/signin?next=%252Fa%253Fcode%253Dredacted')
+  })
+
+  it('redacts a signed query that a page sends on as one value', () => {
+    const route = '/api/v1/profiles/connected-apps/authorization-request'
+    const signedQuery = new URLSearchParams({
+      sig: `${SECRET}=`,
+      client_id: 'abc',
+      state: SECRET,
+      login_hint: `${SECRET}@example.com`,
+    }).toString()
+
+    expect(toLoggedPath(withQuery(route, { oauth_query: signedQuery })))
+      .toBe(`${route}?oauth_query=redacted`)
+    expect(toLoggedPath(withQuery('/signin', { other: signedQuery })))
+      .not.toContain(SECRET)
+    expect(toLoggedPath(withQuery('/signin', {
+      next: withQuery('/signin', { other: signedQuery }),
+    }))).not.toContain(SECRET)
+  })
+
+  it('redacts a nested parameter however its separators are encoded', () => {
+    const nested = `/chats/new?a=1&google-drive-pick=${SECRET}`
+
+    expect(toLoggedPath(withQuery('/signin', { next: nested })))
+      .toBe('/signin?next=%2Fchats%2Fnew?a=1%26google-drive-pick=redacted')
+    expect(toLoggedPath(`/signin?next=${encodeURIComponent(nested)}`)).toBe(
+      '/signin?next=%2Fchats%2Fnew%3Fa%3D1%26google-drive-pick%3Dredacted',
+    )
+  })
+
+  it('redacts a whole value that holds an encoded ampersand', () => {
+    const state = `a&${SECRET}`
+
+    expect(toLoggedPath(withQuery('/oauth/consent', { state, exp: 1 })))
+      .toBe('/oauth/consent?state=redacted&exp=1')
+    expect(toLoggedPath(withQuery('/signin', {
+      next: withQuery('/x', { b: 1, state }),
+    }))).not.toContain(SECRET)
+  })
+
+  it('replaces the reset token of a link inside another query', () => {
+    const link = `/api/auth/reset-password/${SECRET}?callbackURL=%2F`
+
+    expect(toLoggedPath(`/signin?next=${encodeURIComponent(link)}`))
+      .toContain('reset-password%2F[token]%3F')
   })
 
   it('keeps ordinary queries as they are', () => {

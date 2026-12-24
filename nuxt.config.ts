@@ -403,6 +403,11 @@ export default defineNuxtConfig({
     // devLogs: true,
   },
   routeRules: {
+    /**
+     * Sign-in pages carry one-time values in the query. The browser would
+     * repeat it in the `Referer` of every same-origin request.
+     */
+    '/**': { headers: { 'Referrer-Policy': 'strict-origin' } },
     '/privacy': { redirect: { to: '/privacy-policy', statusCode: 301 } },
     '/terms': { redirect: { to: '/terms-of-use', statusCode: 301 } },
     ...contentPathRedirects,

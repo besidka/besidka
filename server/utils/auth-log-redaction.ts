@@ -1,33 +1,49 @@
 const TEXT_END = String.raw`\s"'<>`
-const AUTH_QUERY_PATTERN = new RegExp(
-  String.raw`(\/api\/auth\/[^?#${TEXT_END}]*)\?[^${TEXT_END}]*`,
-  'gi',
-)
-const RESET_TOKEN_PATH_PATTERN = new RegExp(
-  String.raw`(\/api\/auth\/reset-password\/)[^/?#${TEXT_END}]+`,
-  'gi',
-)
+const SLASH = '(?:\\/|%(?:25)*2f)'
+const EQUALS = '(?:=|%(?:25)*3d)'
 const CREDENTIAL_PARAMS = [
   'token',
   'access_token',
   'refresh_token',
   'id_token',
+  'id_token_hint',
+  'login_hint',
   'code',
   'code_challenge',
   'state',
+  'nonce',
   'sig',
+  'oauth_query',
   'google-drive-pick',
 ].join('|')
+const AUTH_QUERY_PATTERN = new RegExp(
+  String.raw`(\/api\/auth\/[^?#${TEXT_END}]*)\?[^${TEXT_END}]*`,
+  'gi',
+)
+const RESET_TOKEN_PATH_PATTERN = new RegExp(
+  `(${SLASH}api${SLASH}auth${SLASH}reset-password${SLASH})`
+  + `(?:(?!%(?:25)*(?:23|26|2f|3f))[^/?#&${TEXT_END}])+`,
+  'gi',
+)
+/**
+ * A parameter in a plain query. It can also follow `=`: a query passed whole
+ * as a value (`oauth_query=sig=...`) keeps its own first `=` readable.
+ */
 const CREDENTIAL_PARAM_PATTERN = new RegExp(
-  `([?&](?:${CREDENTIAL_PARAMS})=)[^&#${TEXT_END}]*`,
+  `([?&=](?:${CREDENTIAL_PARAMS})${EQUALS})[^&#${TEXT_END}]*`,
   'gi',
 )
+/**
+ * A parameter in a percent-encoded query. The value ends at an `&` encoded as
+ * many times as the separator in front of the name, so an `&` that belongs to
+ * the value itself, which is encoded once more, does not end it early.
+ */
 const ENCODED_CREDENTIAL_PARAM_PATTERN = new RegExp(
-  `(%(?:25)*(?:3f|26)(?:${CREDENTIAL_PARAMS})%(?:25)*3d)`
-  + `(?:(?!%(?:25)*26)[^&#${TEXT_END}])*`,
+  `(%((?:25)*)(?:3f|26|3d)(?:${CREDENTIAL_PARAMS})${EQUALS})`
+  + `(?:(?!%\\2(?:26))[^&#${TEXT_END}])*`,
   'gi',
 )
-const URL_MARKER = /\/api\/auth\/|[?&]|%(?:25)*(?:3f|26)/i
+const URL_MARKER = /[?&]|%(?:25)*(?:2f|3f|26)|\/api\/auth\//i
 const REDACTION_MAX_DEPTH = 8
 
 /**
