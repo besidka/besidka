@@ -141,6 +141,50 @@ describe('ChatInput ModelsTrigger VoiceModelList', () => {
       .classes()).toContain('hitslop')
   })
 
+  it('shows the retirement day and the replacement of a model', async () => {
+    const [first, second] = entriesOf(null)
+    const entry = {
+      ...first!,
+      model: {
+        ...first!.model,
+        id: 'old-voice',
+        retiredAt: '2999-03-01',
+        replacedBy: first!.model.id,
+      },
+      id: 'old-voice',
+    }
+    const wrapper = await mountList({ entries: [entry, second] })
+
+    await wrapper.get('[data-testid="voice-model-info-old-voice"]')
+      .trigger('click')
+
+    expect(wrapper.get('[data-testid="voice-model-retire-notice"]').text())
+      .toBe('Scheduled to retire on March 1, 2999. '
+        + `${first!.model.name} will replace it.`)
+    expect(wrapper.find('[data-testid="voice-model-deprecated-notice"]')
+      .exists()).toBe(false)
+  })
+
+  it('lists a retired model under Legacy and does not let it be chosen',
+    async () => {
+      const [first, second] = entriesOf(null)
+      const entry = {
+        ...first!,
+        model: { ...first!.model, id: 'old-voice', retiredAt: '2020-03-01' },
+        id: 'old-voice',
+      }
+      const wrapper = await mountList({ entries: [entry, second] })
+
+      await wrapper.get('[data-testid="voice-model-info-old-voice"]')
+        .trigger('click')
+
+      expect(wrapper.text()).toContain('Legacy')
+      expect(wrapper.get('[data-testid="voice-model-deprecated-notice"]')
+        .text()).toContain('It was shut down on March 1, 2020.')
+      expect(wrapper.get('[data-testid="voice-model-old-voice"]').element
+        .tagName).toBe('DIV')
+    })
+
   it('saves the chosen model and confirms it', async () => {
     const wrapper = await mountList()
 

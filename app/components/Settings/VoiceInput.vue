@@ -40,9 +40,7 @@
             :value="entry.id"
             :disabled="!isRouteKeyed(entry.route)"
           >
-            {{ entry.model.name }}{{
-              isRouteKeyed(entry.route) ? '' : ' (key required)'
-            }}
+            {{ entry.model.name }}{{ getOptionNote(entry) }}
           </option>
         </optgroup>
       </select>
@@ -66,6 +64,13 @@
             : selectedEntry.providerName }} ·
           {{ selectedEntry.model.price.display }}. Used only for dictation,
           on your own {{ selectedEntry.gateway ? 'account' : 'key' }}.
+          <span
+            v-if="selectedRetireNotice"
+            class="text-warning"
+            data-testid="voice-input-settings-model-retires"
+          >
+            {{ selectedRetireNotice }}
+          </span>
         </template>
         <span
           v-else-if="unavailableModel"
@@ -153,6 +158,7 @@
 <script setup lang="ts">
 import {
   findTranscriptionModel,
+  getVoiceInputReplacement,
   getVoiceInputRouteLabel,
   listTranscriptionModels,
 } from '#shared/utils/voice-input'
@@ -163,6 +169,7 @@ import type {
 import { getProviders } from '#shared/utils/providers'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
+import { formatRetirementDate, getRetireNotice } from '~/utils/retirement-notice'
 
 const props = withDefaults(defineProps<{
   inset?: boolean
@@ -235,6 +242,29 @@ const selectedEntry = computed<TranscriptionModelEntry | null>(() => {
     return entry.id === selectedModelId.value
   }) ?? null
 })
+
+const selectedRetireNotice = computed<string>(() => {
+  if (!selectedEntry.value) {
+    return ''
+  }
+
+  const replacement = getVoiceInputReplacement(
+    getProviders().providers,
+    selectedEntry.value,
+  )
+
+  return getRetireNotice(selectedEntry.value.model, replacement?.model.name)
+})
+
+function getOptionNote(entry: TranscriptionModelEntry): string {
+  if (!isRouteKeyed(entry.route)) {
+    return ' (key required)'
+  }
+
+  return entry.model.retiredAt
+    ? ` (retires ${formatRetirementDate(entry.model.retiredAt)})`
+    : ''
+}
 
 interface UnavailableVoiceModel {
   name: string

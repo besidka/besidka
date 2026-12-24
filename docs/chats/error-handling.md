@@ -384,7 +384,7 @@ random id (`server/utils/chats/generation-lease.ts`):
   stopped reply: the parts end with `data-reply-stopped`, unfinished tool
   calls are dropped, and no "reply ready" push is sent.
 - A send for the same message takes the lease over when the holder was
-  stopped (marker, or the `stoppedRunId` the client got from the stop
+  stopped (marker, or one of the `stoppedRunIds` the client got from the stop
   route) or missed its heartbeat window (90 s, `GENERATION_LEASE_STALE_MS`)
   instead of answering `data-generation-pending`; a live holder (a second
   tab) still gets the pending answer.

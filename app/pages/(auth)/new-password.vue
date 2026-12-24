@@ -210,7 +210,12 @@ const { Validation } = useValidation()
 const { estimateTimeToCrack } = usePassword()
 const route = useRoute()
 
+const isTokenRejected = shallowRef<boolean>(false)
 const token = computed<string>(() => {
+  if (isTokenRejected.value) {
+    return ''
+  }
+
   return (route.query.token || '').toString().trim()
 })
 
@@ -308,7 +313,7 @@ async function onSubmit() {
   pending.value = true
 
   try {
-    await resetPassword({
+    const { error } = await resetPassword({
       newPassword: data.password,
       token: token.value,
       fetchOptions: {
@@ -318,6 +323,11 @@ async function onSubmit() {
         },
       },
     })
+
+    if (error) {
+      isTokenRejected.value = error.code === 'INVALID_TOKEN'
+      useErrorMessage(error.message)
+    }
   } catch (exception: any) {
     useErrorMessage(exception.statusMessage)
     throw createError(exception)

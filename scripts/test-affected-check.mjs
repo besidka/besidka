@@ -1761,6 +1761,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/(auth)/signin.spec.ts',
     'tests/unit/pages/(auth)/signup.spec.ts',
     'tests/unit/pages/(auth)/reset-password.spec.ts',
+    'tests/unit/pages/(auth)/new-password.spec.ts',
   ]
 
   const postAuthRedirectTests = [
@@ -3667,6 +3668,14 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^app\/utils\/retirement-notice\.ts$/,
+      tests: [
+        'tests/unit/components/ChatInput/ModelsTrigger/ModelDetail.spec.ts',
+        'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
+        'tests/unit/components/Settings/VoiceInput.spec.ts',
+      ],
+    },
+    {
       pattern: /^app\/(utils|composables)\/starter-model\.ts$/,
       tests: [
         'tests/unit/utils/starter-model.spec.ts',
@@ -3709,7 +3718,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/api\/auth\/.*\.ts|server\/utils\/(auth-[a-z-]+|request-public-origin|evlog-attributes)\.ts|server\/utils\/files\/logger\.ts|server\/utils\/account\/security-emails\.ts|server\/utils\/analytics\/activation\.ts|server\/db\/schemas\/auth\.ts|tests\/setup\/helpers\/(auth-harness|memory-extraction-db)\.ts|package\.json|pnpm-lock\.yaml)$/,
+        /^(server\/api\/auth\/.*\.ts|server\/utils\/(auth-[a-z-]+|password-reset-url|request-public-origin|evlog-attributes)\.ts|server\/utils\/files\/logger\.ts|server\/utils\/account\/security-emails\.ts|server\/utils\/analytics\/activation\.ts|server\/db\/schemas\/auth\.ts|tests\/setup\/helpers\/(auth-harness|memory-extraction-db)\.ts|package\.json|pnpm-lock\.yaml)$/,
       tests: [
         'tests/integration/api/auth-social-sign-in.spec.ts',
         'tests/integration/api/auth-email-sign-in.spec.ts',
@@ -3835,7 +3844,7 @@ export function getAffectedTests(changedFiles) {
       tests: turnstileTests,
     },
     {
-      pattern: /^app\/pages\/\(auth\)\/(signin|signup|reset-password)\.vue$/,
+      pattern: /^app\/pages\/\(auth\)\/(signin|signup|reset-password|new-password)\.vue$/,
       tests: turnstileTests,
     },
     {
@@ -5317,7 +5326,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/plugins\/evlog-request-observability\.ts$/,
+      pattern: /^server\/(plugins\/evlog-request-observability|utils\/auth-log-redaction)\.ts$/,
       tests: ['tests/unit/server/plugins/evlog-request-observability.spec.ts'],
     },
     {

@@ -16,6 +16,7 @@
 	"observability": {
 		"enabled": true,
 		"head_sampling_rate": 1,
+		"redact_query_string": true,
 		"traces": {
 			"enabled": true,
 			"head_sampling_rate": 1
@@ -238,6 +239,7 @@
 			"observability": {
 				"enabled": true,
 				"head_sampling_rate": 1,
+				"redact_query_string": true,
 				"traces": {
 					"enabled": true,
 					"head_sampling_rate": 0.1
@@ -560,6 +562,7 @@
 				"observability": {
 					"enabled": true,
 					"head_sampling_rate": 1,
+					"redact_query_string": true,
 					"traces": {
 						"enabled": true,
 						"head_sampling_rate": 1
