@@ -2,6 +2,10 @@
   <div
     data-testid="reasoning-search-step"
     class="my-2.5 min-w-0 flex-1"
+    :class="isExpandable
+      ? 'pointer-coarse:-mt-1.5 pointer-coarse:mb-2'
+      : undefined
+    "
   >
     <button
       type="button"
@@ -13,7 +17,13 @@
         flex w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5
         text-left text-xs disabled:cursor-default
       "
-      :class="isExpandable ? 'cursor-pointer' : undefined"
+      :class="isExpandable
+        ? [
+          'cursor-pointer pointer-coarse:min-h-12 pointer-coarse:pt-4',
+          'pointer-coarse:content-start pointer-coarse:pb-2',
+        ]
+        : undefined
+      "
       @click="toggle"
     >
       <ChatReasoningStepIcon

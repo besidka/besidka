@@ -15,7 +15,7 @@
     <button
       v-else-if="isGrouped"
       type="button"
-      class="block shrink-0 cursor-zoom-in rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      class="hitslop block shrink-0 cursor-zoom-in rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       :aria-label="stackLabel"
       data-testid="reasoning-connector-image-stack"
       @click.stop.prevent="openPreview"
@@ -60,7 +60,7 @@
     <button
       v-else-if="links"
       type="button"
-      class="avatar shrink-0 cursor-zoom-in rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      class="avatar hitslop shrink-0 cursor-zoom-in rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       :aria-label="`Preview ${alt}`"
       data-testid="reasoning-connector-image"
       @click.stop.prevent="openPreview"
