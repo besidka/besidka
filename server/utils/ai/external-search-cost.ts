@@ -23,6 +23,7 @@ export type ExternalSearchCostConfig = {
   exaLiteSearchCostPerThousandRequestsUsd?: string | number
   exaSearchCostPerThousandRequestsUsd?: string | number
   exaDeepSearchCostPerThousandRequestsUsd?: string | number
+  exaContentsCostPerThousandPagesUsd?: string | number
 }
 
 export type ExternalSearchStep = {
@@ -141,6 +142,13 @@ export function resolveExternalSearchRates(
     ),
     exaPerSearchUsdByLevel,
   }
+}
+
+/** The price of one page that custom research reads through Exa. */
+export function resolveExaPageReadUsd(
+  config: ExternalSearchCostConfig,
+): number | undefined {
+  return parsePerThousandRate(config.exaContentsCostPerThousandPagesUsd)
 }
 
 /**

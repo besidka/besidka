@@ -1,23 +1,13 @@
-import type { GatewayId } from '#shared/types/gateways.d'
 import type { ResolvedMemoryModelSelection } from '#shared/types/memory.d'
 import type {
   MemoryBackfillEstimate,
-  MemoryBackfillPricePerMillion,
 } from '#shared/types/memory-backfill.d'
 import { sql } from 'drizzle-orm'
-import { getModel } from '#shared/utils/model'
-import { parsePerTokenPrice } from '#shared/utils/gateway-pricing'
 import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
 import { resolveKnowledgeTokenFamily } from '#shared/utils/project-knowledge-budget'
 import { KNOWLEDGE_CHARS_PER_TOKEN } from '#shared/utils/project-knowledge-policy'
-import { parseUpperBoundPrice } from '~~/providers/merge'
-import {
-  findGatewayCatalogModel,
-  getCachedCloudflareGatewayCatalog,
-  getCachedGatewayCatalog,
-} from '~~/server/utils/gateways/catalog'
-import { getCloudflareGatewayCredentials } from '~~/server/utils/gateways/cloudflare'
+import { resolveModelPricePerMillion } from '~~/server/utils/ai/model-price'
 import { backfillCappedChatIds } from '~~/server/utils/memory/backfill-queue'
 import type { BackfillWindow } from '~~/server/utils/memory/backfill-queue'
 import {
@@ -32,7 +22,6 @@ import { PROJECT_MEMORY_LIMITS } from '~~/server/utils/projects/memory-limits'
 type DbClient = ReturnType<typeof useDb>
 
 const TOKENS_PER_MILLION = 1_000_000
-const DIRECT_PRICE_TOKEN_UNIT = 1_000_000
 const SCRIPT_SAMPLE_MESSAGES = 40
 const SCRIPT_SAMPLE_MAX_CHARS = 4000
 const INSTRUCTIONS_TOKENS_PER_CHAT = 2500
@@ -204,71 +193,6 @@ async function estimateIndexTokens(
   )
 }
 
-function resolveDirectPrice(
-  modelId: string,
-): MemoryBackfillPricePerMillion | null {
-  const { model } = getModel(modelId)
-
-  if (!model?.price || model.price.tokens !== DIRECT_PRICE_TOKEN_UNIT) {
-    return null
-  }
-
-  const input = parseUpperBoundPrice(model.price.input ?? '')
-  const output = parseUpperBoundPrice(model.price.output ?? '')
-
-  if (input === null || output === null) {
-    return null
-  }
-
-  return { input, output }
-}
-
-async function resolveGatewayPrice(
-  userId: number,
-  gatewayId: GatewayId,
-  modelId: string,
-): Promise<MemoryBackfillPricePerMillion | null> {
-  const catalogModel = await findGatewayCatalogModel(async () => {
-    if (gatewayId !== 'cloudflare') {
-      return await getCachedGatewayCatalog(gatewayId)
-    }
-
-    const credentials = await getCloudflareGatewayCredentials(String(userId))
-
-    if (!credentials) {
-      return []
-    }
-
-    return await getCachedCloudflareGatewayCatalog(credentials)
-  }, modelId)
-  const input = parsePerTokenPrice(catalogModel?.pricing?.input)
-  const output = parsePerTokenPrice(catalogModel?.pricing?.output)
-
-  if (input === null || output === null) {
-    return null
-  }
-
-  return {
-    input: input * TOKENS_PER_MILLION,
-    output: output * TOKENS_PER_MILLION,
-  }
-}
-
-async function resolvePrice(
-  userId: number,
-  selection: ResolvedMemoryModelSelection,
-): Promise<MemoryBackfillPricePerMillion | null> {
-  if (selection.gatewayId) {
-    return await resolveGatewayPrice(
-      userId,
-      selection.gatewayId,
-      selection.modelId,
-    )
-  }
-
-  return resolveDirectPrice(selection.modelId)
-}
-
 /**
  * Approximate token and dollar cost of backfilling the user's account chats
  * with `selection`. Character totals come from SQL over `messages.parts` with
@@ -316,7 +240,7 @@ export async function estimateBackfill(
   )
   const outputTokens = totals.chats * outputTokensPerChat
   const pricePerMillion = input.selection
-    ? await resolvePrice(input.userId, input.selection)
+    ? await resolveModelPricePerMillion(input.userId, input.selection)
     : null
   const costUsd = pricePerMillion
     ? (inputTokens * pricePerMillion.input

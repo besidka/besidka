@@ -3278,6 +3278,13 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/chats/history/search.spec.ts',
   ]
 
+  const researchCustomTests = [
+    'tests/unit/utils/research-custom.spec.ts',
+    'tests/unit/utils/research/hosted-provider.spec.ts',
+    'tests/unit/utils/research/custom/budget.spec.ts',
+    'tests/unit/utils/research/custom/estimate.spec.ts',
+  ]
+
   const deepResearchTests = [
     'tests/unit/utils/research.spec.ts',
     'tests/unit/utils/research-ui.spec.ts',
@@ -4964,6 +4971,18 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(app\/components\/prose\/(PreStream|CodeStream)\.vue|app\/composables\/(md-syntax-highlighter|code-stream)\.ts|app\/utils\/code-highlight\.ts|scripts\/shiki-token-parity\.mjs|server\/utils\/chats\/test\/code-fixture\.ts|server\/api\/v1\/chats\/test\/index\.(get|post)\.ts)$/,
       tests: codeHighlightingTests,
+    },
+    {
+      pattern:
+        /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider\.ts|custom\/.*\.ts)|server\/utils\/ai\/external-search-cost\.ts)$/,
+      tests: researchCustomTests,
+    },
+    {
+      pattern: /^server\/utils\/ai\/model-price\.ts$/,
+      tests: [
+        'tests/unit/utils/ai/model-price.spec.ts',
+        'tests/unit/utils/memory/backfill-estimate.spec.ts',
+      ],
     },
     {
       pattern:

@@ -239,6 +239,9 @@ Add an entry here in the same change that adds a document.
 - `docs/deep-research.md` - Deep research: async provider-agent jobs
   (OpenAI Responses background mode, Google Interactions API), job store,
   finalize/cron sweep, UI, live-spike checklist
+- `docs/custom-research.md` - Custom deep research on any model with the
+  user's Brave or Exa key (BES-227): job columns, the step rows that stop
+  double spending, limits for 60, 120 and 200 sources, the cost estimate
 - `docs/deep-research-failed-attempt.md` - Post-mortem of the abandoned v1
   agentic-loop approach; read before changing the deep-research architecture
 - `docs/vite-css-minify.md` - Why `vite.build.cssMinify` is pinned to

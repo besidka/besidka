@@ -1,6 +1,7 @@
 import { createError } from 'evlog'
 import { and, eq, inArray } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
+import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-provider'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
@@ -71,16 +72,17 @@ export default defineEventHandler(async (event) => {
   }
 
   const runtimeConfig = useRuntimeConfig()
+  const providerId = getHostedResearchProviderId(job)
 
-  if (job.providerJobId) {
-    const apiKey = await getDecryptedProviderKey(userId, job.provider)
+  if (providerId && job.providerJobId) {
+    const apiKey = await getDecryptedProviderKey(userId, providerId)
 
     if (apiKey) {
       const useMockAdapter = runtimeConfig.researchMockEnabled
         && job.providerJobId.startsWith('mock_')
       const adapter = useMockAdapter
         ? mockResearchAdapter
-        : getResearchAdapter(job.provider)
+        : getResearchAdapter(providerId)
 
       try {
         await adapter.cancel(job.providerJobId, apiKey)

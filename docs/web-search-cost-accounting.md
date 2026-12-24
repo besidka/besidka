@@ -817,6 +817,10 @@ same shape as `auto`.
   missing, picking the rate for the request's level
   (`ExternalSearchRates.exaPerSearchUsdByLevel`). A missing level rate
   resolves to `undefined`, never `0`. All three rates are config-only.
+- **Page reads (custom research only).** Exa's `/contents` costs $1 per 1,000
+  pages of text (exa.ai/pricing, read 2026-12-24):
+  `NUXT_PUBLIC_EXA_CONTENTS_COST_PER_THOUSAND_PAGES_USD`, read by
+  `resolveExaPageReadUsd()`. The reported `costDollars` wins here too.
 - **Timeout.** `lite` and `auto` keep the 15s request timeout; `deep` uses
   55s (`EXA_DEEP_SEARCH_REQUEST_TIMEOUT_MS`) because it is slower (9.25s
   observed, 4-15s documented); 55s stays under the tool loop's 60s
