@@ -488,6 +488,31 @@ invalidates every verification token already issued at deploy time, and D1
 transactional semantics for the adapter's consume lock are unverified.
 Revisit it if single-use token replay becomes a concrete concern.
 
+## Request logs carry no sign-in credentials
+
+Sign-in puts one-time values in URLs: the code and state of a social
+callback, the token of an email link, the signed query of the consent page.
+Two settings keep them out of the logs (BES-675):
+
+- **evlog (Axiom and the console).** `server/utils/auth-log-redaction.ts`,
+  called from the enrich hook in
+  `server/plugins/evlog-request-observability.ts`. Every `/api/auth/` URL
+  loses its query, and `/api/auth/reset-password/<token>` also its token. On
+  other pages only the values of credential parameters (`token`, `code`,
+  `state`, `sig` and a few more) become `redacted`, also inside a
+  percent-encoded `next=`, so campaign tags stay readable. The rule runs on
+  every string of the event, because an error message can quote the URL.
+- **Cloudflare Workers Logs and traces.** The runtime records the request URL
+  by itself, whatever evlog does. `observability.redact_query_string` in
+  `wrangler.jsonc` removes the query there. Each environment has its own
+  `observability` block, so the setting stands in all three. It does not
+  change paths.
+
+When a new route takes a credential in a parameter with another name, add the
+name to `CREDENTIAL_PARAMS`. When it takes one in the path, add a pattern.
+The callback outcome is logged separately, without the URL
+(`describeAuthCallbackOutcome` in `server/utils/auth-logging.ts`).
+
 ## Provider account ids live in `accounts.provider_account_id` (text)
 
 Better Auth's `account.accountId` maps to the `TEXT` column

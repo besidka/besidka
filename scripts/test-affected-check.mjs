@@ -5294,7 +5294,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/plugins\/evlog-request-observability\.ts$/,
+      pattern: /^server\/(plugins\/evlog-request-observability|utils\/auth-log-redaction)\.ts$/,
       tests: ['tests/unit/server/plugins/evlog-request-observability.spec.ts'],
     },
     {
