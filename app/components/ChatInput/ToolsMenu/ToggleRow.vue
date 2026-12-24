@@ -1,7 +1,8 @@
 <template>
   <label
     ref="row"
-    class="flex items-center gap-2.5 w-full min-h-9 pointer-coarse:min-h-12 px-2 py-1 rounded-box text-sm"
+    :for="inputId"
+    class="relative flex items-center gap-2.5 w-full min-h-9 pointer-coarse:min-h-12 px-2 py-1 rounded-box text-sm"
     :class="disabled
       ? 'cursor-not-allowed'
       : 'cursor-pointer hover:bg-base-200'"
@@ -36,6 +37,7 @@
       </span>
     </span>
     <input
+      :id="inputId"
       type="checkbox"
       role="switch"
       class="toggle toggle-sm toggle-accent shrink-0"
@@ -68,6 +70,7 @@ const emit = defineEmits<{
 }>()
 
 const row = useTemplateRef<HTMLLabelElement>('row')
+const inputId = useId()
 const hintId = useId()
 const {
   onPointerDown,

@@ -18,20 +18,13 @@
       @update:model-value="onToggle"
     >
       <template #label-extra>
-        <button
-          type="button"
-          class="inline-grid place-items-center size-5 rounded-full text-base-content/60 hover:text-accent cursor-pointer"
-          aria-label="How Run code is billed"
-          :aria-expanded="isNoteVisible"
-          :aria-controls="noteId"
+        <ChatInputToolsMenuInfoButton
+          label="How Run code is billed"
+          :is-open="isNoteVisible"
+          :note-id="noteId"
           data-testid="code-execution-info"
-          @click.prevent="isNoteOpen = !isNoteOpen"
-        >
-          <Icon
-            name="lucide:info"
-            size="14"
-          />
-        </button>
+          @toggle="isNoteOpen = !isNoteOpen"
+        />
       </template>
     </ChatInputToolsMenuToggleRow>
     <div

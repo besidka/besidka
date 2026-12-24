@@ -37,20 +37,13 @@
         @update:model-value="emit('update:use-memory', $event)"
       >
         <template #label-extra>
-          <button
-            type="button"
-            class="inline-grid place-items-center size-5 rounded-full text-base-content/60 hover:text-accent cursor-pointer"
-            aria-label="About memory"
-            :aria-expanded="isMemoryNoteOpen"
-            :aria-controls="memoryNoteId"
+          <ChatInputToolsMenuInfoButton
+            label="About memory"
+            :is-open="isMemoryNoteOpen"
+            :note-id="memoryNoteId"
             data-testid="new-chat-memory-info"
-            @click.prevent="isMemoryNoteOpen = !isMemoryNoteOpen"
-          >
-            <Icon
-              name="lucide:info"
-              size="14"
-            />
-          </button>
+            @toggle="isMemoryNoteOpen = !isMemoryNoteOpen"
+          />
         </template>
       </ChatInputToolsMenuToggleRow>
       <ChatInputToolsMenuInfoNote

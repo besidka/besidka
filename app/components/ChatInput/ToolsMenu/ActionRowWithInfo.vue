@@ -24,20 +24,13 @@
           >
             {{ label }}
           </button>
-          <button
-            type="button"
-            class="relative z-10 inline-grid place-items-center size-5 rounded-full text-base-content/60 hover:text-accent cursor-pointer"
-            :aria-label="infoLabel"
-            :aria-expanded="isNoteOpen"
-            :aria-controls="noteId"
+          <ChatInputToolsMenuInfoButton
+            :label="infoLabel"
+            :is-open="isNoteOpen"
+            :note-id="noteId"
             :data-testid="`${testId}-info`"
-            @click="toggleNote"
-          >
-            <Icon
-              name="lucide:info"
-              size="14"
-            />
-          </button>
+            @toggle="toggleNote"
+          />
         </span>
         <span
           v-if="hint"

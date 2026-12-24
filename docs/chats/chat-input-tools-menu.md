@@ -12,7 +12,7 @@ default shows as a tile at the start of the attachments row.
 | Shell, state and all mutation logic | `app/components/ChatInput.client.vue` |
 | "+" button, desktop popover, mobile bottom sheet | `app/components/ChatInput/ToolsMenu.client.vue` |
 | The one section list used by both shells | `app/components/ChatInput/ToolsMenu/Content.vue` |
-| Rows and controls | `ToolsMenu/Section.vue`, `ActionRow.vue`, `ActionRowWithInfo.vue` (an action row with an info button, used by Google Drive), `ToggleRow.vue`, `Segmented.vue`, `InfoNote.vue`, `InlineButton.vue` |
+| Rows and controls | `ToolsMenu/Section.vue`, `ActionRow.vue`, `ActionRowWithInfo.vue` (an action row with an info button, used by Google Drive), `ToggleRow.vue`, `Segmented.vue`, `InfoButton.vue`, `InfoNote.vue`, `InlineButton.vue` |
 | Animated show/hide wrapper | `ToolsMenu/Reveal.vue` |
 | Reveal guard and focus rescue | `app/composables/reveal-guard.ts`, `app/composables/tools-menu-focus-rescue.ts` |
 | Web search, reasoning and steps sections | `ToolsMenu/WebSearchSection.vue` (renders its own `Section`, so the price badge can sit in the section header), `ToolsMenu/ReasoningSection.vue` (the level control and its default caption only), `ToolsMenu/StepsSection.vue` (Show steps expanded and Auto-hide when done) |
@@ -582,6 +582,13 @@ later open are not guarded either.
   the price sentence). The note only renders while a provider is selected,
   and the open state survives switching between providers. The badge costs no
   height and the note only appears on request.
+- `InfoButton.vue` is the info button of a row. Its tap area is 48 px wide and as
+  high as the row (48 px on touch), not a plain `hitslop`: in a row with a hint
+  the icon sits above the middle, so a centered area would reach into the row
+  above. The row must be `relative` and the button must not be (BES-684).
+- `ToggleRow.vue` names its switch in `for`. Without it a label activates the
+  first button or input inside, so a press on "Use memory" opened the note and
+  did not turn the switch (BES-684).
 - `InfoNote.vue` is the one gray note style (`rounded-box bg-base-200 text-xs
   px-2 py-1.5`), used by the Auto explanation and the web search price note.
   The row hover background of the Auto toggle is gray too and used to merge

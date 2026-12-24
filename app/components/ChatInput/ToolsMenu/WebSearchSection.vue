@@ -120,20 +120,13 @@
           @update:model-value="onToggleAuto"
         >
           <template #label-extra>
-            <button
-              type="button"
-              class="inline-grid place-items-center size-5 rounded-full text-base-content/60 hover:text-accent cursor-pointer"
-              aria-label="How Auto works"
-              :aria-expanded="isExplanationOpen"
-              :aria-controls="explanationId"
+            <ChatInputToolsMenuInfoButton
+              label="How Auto works"
+              :is-open="isExplanationOpen"
+              :note-id="explanationId"
               data-testid="web-search-auto-info"
-              @click.prevent="isExplanationOpen = !isExplanationOpen"
-            >
-              <Icon
-                name="lucide:info"
-                size="14"
-              />
-            </button>
+              @toggle="isExplanationOpen = !isExplanationOpen"
+            />
           </template>
         </ChatInputToolsMenuToggleRow>
         <ChatInputToolsMenuInfoNote
