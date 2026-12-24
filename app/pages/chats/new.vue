@@ -56,6 +56,7 @@
     :project-context="projectContext"
     :messages-length="0"
     :is-clarifying="isClarifying"
+    :is-sending="pending"
     :stop="() => {}"
     :regenerate="() => {}"
     @clear-project-context="clearProject"
@@ -685,9 +686,12 @@ async function onSubmit() {
     // Back up the draft only on a real failure (a successful send never leaves
     // one behind) and restore the optimistically-cleared input and files.
     draftBackup.save(draft)
-    message.value = draftBuiltinPart
-      ? `/${draftBuiltinPart.data.command} ${draft}`
-      : draft
+    message.value = [
+      draftBuiltinPart
+        ? `/${draftBuiltinPart.data.command} ${draft}`
+        : draft,
+      message.value,
+    ].filter(text => text.trim()).join('\n\n')
     files.value = draftFiles
     attachedArtifacts.value = draftArtifacts
     skillInvocation.restore(draftSkillInvocation)

@@ -248,3 +248,73 @@ test.describe('navigating back to a new chat from a chat page', () => {
     }
   })
 })
+
+test.describe('a second message while the new chat is being created', () => {
+  const SECOND_MESSAGE = 'And one more thing'
+
+  test('stays in the composer and moves to the new chat', async ({ page }) => {
+    let releaseChat: () => void = () => {}
+    const chatCreated = new Promise<void>((resolve) => {
+      releaseChat = resolve
+    })
+    let createRequests = 0
+
+    await mockFirstTurnChat(page)
+    await page.route('**/api/v1/chats/new', async (route) => {
+      createRequests++
+      await chatCreated
+      await route.fulfill({ json: { slug: FIRST_TURN_CHAT_SLUG } })
+    })
+    await page.goto(NEW_CHAT_URL)
+    await waitForHydration(page)
+
+    const textarea = page.locator('textarea')
+
+    await textarea.fill(FIRST_TURN_MESSAGE)
+    await textarea.press('Enter')
+    await expect(textarea).toHaveValue('')
+    await expect.poll(() => createRequests).toBe(1)
+
+    await textarea.fill(SECOND_MESSAGE)
+    await textarea.press('Enter')
+
+    await expect(page.getByText('Your last message is still being sent'))
+      .toBeVisible()
+    await expect(textarea).toHaveValue(SECOND_MESSAGE)
+
+    releaseChat()
+    await page.waitForURL(`**/chats/${FIRST_TURN_CHAT_SLUG}`)
+
+    await expect(textarea).toHaveValue(SECOND_MESSAGE)
+    expect(createRequests).toBe(1)
+  })
+
+  test('is kept together with the first one when the send fails', async ({
+    page,
+  }) => {
+    let failSend: () => void = () => {}
+    const sendFailed = new Promise<void>((resolve) => {
+      failSend = resolve
+    })
+
+    await mockFirstTurnChat(page)
+    await page.route('**/api/v1/chats/new', async (route) => {
+      await sendFailed
+      await route.fulfill({ status: 500, json: { message: 'Failed' } })
+    })
+    await page.goto(NEW_CHAT_URL)
+    await waitForHydration(page)
+
+    const textarea = page.locator('textarea')
+
+    await textarea.fill(FIRST_TURN_MESSAGE)
+    await textarea.press('Enter')
+    await expect(textarea).toHaveValue('')
+    await textarea.fill(SECOND_MESSAGE)
+
+    failSend()
+
+    await expect(textarea)
+      .toHaveValue(`${FIRST_TURN_MESSAGE}\n\n${SECOND_MESSAGE}`)
+  })
+})

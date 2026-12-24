@@ -227,8 +227,8 @@
                 mode="accent"
                 circle
                 :disabled="mainButtonMode === 'send'
-                  && (!hasMessage || isClarifying || researchJobActive
-                    || isDriveBusy)"
+                  && (!hasMessage || isSending || isClarifying
+                    || researchJobActive || isDriveBusy)"
                 :title="mainButtonTitle"
                 :icon-name="mainButtonIcon"
                 icon-only
@@ -380,6 +380,11 @@ const props = defineProps<{
   displayRegenerate?: boolean
   displayStop?: boolean
   isClarifying?: boolean
+  /**
+   * The page still creates the chat for the message before this one, and
+   * drops a second submit.
+   */
+  isSending?: boolean
   researchJobActive?: boolean
   status?: ChatStatus
   projectContext?: {
@@ -540,6 +545,9 @@ async function onRegenerate() {
   props.regenerate()
 }
 
+const SENDING_REASON
+  = 'Your last message is still being sent. Please wait a moment.'
+
 const sendButtonTitle = computed<string>(() => {
   if (isSelectedModelUnavailable.value) {
     return unavailableModelWarning.value
@@ -555,6 +563,10 @@ const sendButtonTitle = computed<string>(() => {
 
   if (props.researchJobActive) {
     return 'Research in progress — please wait'
+  }
+
+  if (props.isSending && hasMessage.value) {
+    return SENDING_REASON
   }
 
   if (props.isClarifying) {
@@ -2221,6 +2233,16 @@ async function sendComposerMessage() {
     return useWarningMessage('Please enter a message before sending.')
   }
 
+  if (props.isSending) {
+    return useWarningMessage(SENDING_REASON)
+  }
+
+  if (props.isClarifying) {
+    return useWarningMessage(
+      'Please wait for the research questions to finish loading.',
+    )
+  }
+
   if (builtinCommand.command.value !== null) {
     return sendBuiltinCommand()
   }
@@ -2252,12 +2274,6 @@ async function sendComposerMessage() {
     }
 
     return
-  }
-
-  if (props.isClarifying) {
-    return useWarningMessage(
-      'Please wait for the research questions to finish loading.',
-    )
   }
 
   if (props.researchJobActive) {
