@@ -2,7 +2,10 @@
   <div
     v-if="isNotFound"
     data-testid="shared-not-found"
-    class="flex flex-col items-center justify-center gap-3 py-24 text-center"
+    class="
+      relative z-30 flex flex-col items-center justify-center gap-3 px-4 py-24
+      text-center
+    "
   >
     <Icon
       name="lucide:link-2-off"

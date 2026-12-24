@@ -4435,6 +4435,7 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^app\/pages\/shared\/\[slug\]\.vue$/,
       tests: [
+        'tests/e2e/shared/not-found-visible-text.spec.ts',
         ...contextMenuTests,
         'tests/unit/utils/message-metadata.spec.ts',
         'tests/e2e/shared/shared-not-found.spec.ts',
