@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { buildChatInstructions } from '~~/server/utils/ai/chat-instructions'
+import {
+  buildChatInstructions,
+  CREATE_DOCUMENT_INSTRUCTION,
+} from '~~/server/utils/ai/chat-instructions'
 import {
   buildCurrentDateInstruction,
   CURRENT_DATE_SEARCH_HINT,
@@ -284,5 +287,25 @@ describe('buildChatInstructions', () => {
     })
 
     expect(systemText.endsWith(DATE_LINE)).toBe(true)
+  })
+})
+
+describe('create_document instruction (BES-655)', () => {
+  it('tells the model to call the tool before it speaks about a file', () => {
+    const instructions = buildChatInstructions({
+      ...baseInput,
+      canCreateDocuments: true,
+      documentsContextLine: 'Documents line.',
+    })
+
+    expect(CREATE_DOCUMENT_INSTRUCTION).toContain('call create_document')
+    expect(instructions).toContain(
+      `${CREATE_DOCUMENT_INSTRUCTION}\n\nDocuments line.`,
+    )
+  })
+
+  it('stays out when the tool is not offered', () => {
+    expect(buildChatInstructions(baseInput))
+      .not.toContain('create_document')
   })
 })

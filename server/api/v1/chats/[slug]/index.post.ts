@@ -2573,6 +2573,7 @@ export default defineEventHandler(async (event) => {
   const documentsContextLine = documentToolsRegistered
     ? await buildDocumentsContextLine(db, { userId, chatId: chat.id })
     : ''
+  const canCreateDocuments = DOCUMENT_TOOL_NAME in artifactTools
   const allowedArtifactKinds = getAllowedArtifactKinds(
     sendFeatures.isFeatureActive,
   )
@@ -2700,6 +2701,7 @@ export default defineEventHandler(async (event) => {
         memoryInstructions,
         artifactInstructions,
         documentsContextLine,
+        canCreateDocuments,
         skillsInstructionBlock,
         codeExecutionInputNames: codeExecutionSession?.uploadedFileNames,
         currentDateInstruction,
@@ -4077,6 +4079,7 @@ export default defineEventHandler(async (event) => {
               hasKnowledgeTools: knowledgeToolsRegistered,
               artifactInstructions,
               documentsContextLine,
+              canCreateDocuments,
               skillsInstructionBlock,
               connectorsInstructionBlock,
               googleToolsWithheldReason,

@@ -55,6 +55,12 @@ the description promised attached-image ids the model never received, and a
 request to put an attached photo in a document failed. WebP is handled by
 BES-525.
 
+The system instructions carry `CREATE_DOCUMENT_INSTRUCTION` on every send that
+offers the tool (BES-655). Without it GPT-5.4 mini answered "Done, I made the
+file" to about half of the plain file requests and never called the tool (7 of
+14 on the preview, 2026-12-24). The rule in the tool description was not
+enough.
+
 The tool description tells the model that `create_document` makes new files
 with text, tables, lists, images and formulas on any model, so it is preferred
 for a new document and a new spreadsheet or PDF never "needs Run code". The

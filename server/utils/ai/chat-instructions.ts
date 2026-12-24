@@ -24,6 +24,7 @@ export interface ChatInstructionsInput {
   hasKnowledgeTools?: boolean
   artifactInstructions?: string | null
   documentsContextLine?: string | null
+  canCreateDocuments?: boolean
   skillsInstructionBlock?: string | null
   connectorsInstructionBlock?: string | null
   googleToolsWithheldReason?: GoogleToolsWithheldReason | null
@@ -39,6 +40,20 @@ export interface ChatInstructionsInput {
 export const AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION = [
   'This message needs a web search: search the web before you answer, even',
   'if you think you already know the answer.',
+].join(' ')
+
+/**
+ * GPT-5.4 mini answered "Done, I made the file" to about half of the plain
+ * file requests without calling `create_document` (BES-655). The tool
+ * description alone did not stop it, a line in the instructions does.
+ */
+export const CREATE_DOCUMENT_INSTRUCTION = [
+  'When the user asks for a file (PDF, Word, PowerPoint or Excel), make it in',
+  'this reply: call create_document, or the tool that fits better, before you',
+  'write any text to the user. Do not announce the file and do not stop after',
+  'a promise to make it. A file exists only after a tool made it in this',
+  'reply: until then never say that you made, are making or attached a file,',
+  'and never mention a file card. If no file was made, say so.',
 ].join(' ')
 
 /**
@@ -74,6 +89,7 @@ export function buildChatInstructions(
     hasKnowledgeTools,
     artifactInstructions,
     documentsContextLine,
+    canCreateDocuments,
     skillsInstructionBlock,
     connectorsInstructionBlock,
     googleToolsWithheldReason,
@@ -102,6 +118,10 @@ export function buildChatInstructions(
 
   if (artifactInstructions) {
     instructions.push(artifactInstructions)
+  }
+
+  if (canCreateDocuments) {
+    instructions.push(CREATE_DOCUMENT_INSTRUCTION)
   }
 
   if (documentsContextLine) {
