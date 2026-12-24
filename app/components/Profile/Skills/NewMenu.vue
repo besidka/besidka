@@ -7,7 +7,7 @@
       @toggle="updatePlacement"
     >
       <summary
-        class="btn btn-primary btn-sm"
+        class="btn btn-primary btn-sm hitslop"
         data-testid="skills-new-trigger"
       >
         <Icon name="lucide:plus" size="16" aria-hidden="true" />
@@ -18,7 +18,7 @@
         :class="isFlippedUp ? 'pb-2' : 'pt-2'"
         data-testid="skills-new-menu"
       >
-        <ul class="menu menu-sm bg-base-100 rounded-box shadow-lg w-64 p-1">
+        <ul class="menu menu-sm menu-touch bg-base-100 rounded-box shadow-lg w-64 p-1">
           <li
             v-for="item in items"
             :key="item.action"
@@ -42,7 +42,7 @@
 
     <button
       type="button"
-      class="btn btn-primary btn-sm sm:hidden"
+      class="btn btn-primary btn-sm hitslop sm:hidden"
       data-testid="skills-new-sheet-trigger"
       @click="openSheet"
     >

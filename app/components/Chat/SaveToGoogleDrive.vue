@@ -59,7 +59,7 @@
         class="dropdown-content z-50 w-64"
         :class="isFlippedUp ? 'pb-2' : 'pt-2'"
       >
-        <ul class="menu menu-sm w-64 rounded-box bg-base-100 p-1 shadow-lg">
+        <ul class="menu menu-sm menu-touch w-64 rounded-box bg-base-100 p-1 shadow-lg">
           <li>
             <button
               type="button"
@@ -200,7 +200,7 @@ const openLabel = computed<string>(() => {
 
 const classes = computed<string>(() => {
   return props.variant === 'button'
-    ? 'btn btn-sm btn-soft'
+    ? 'btn btn-sm btn-soft hitslop'
     : 'btn btn-circle btn-xs btn-soft'
 })
 

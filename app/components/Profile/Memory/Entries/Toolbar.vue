@@ -158,7 +158,7 @@
           @toggle="onMoreToggle"
         >
           <summary
-            class="btn btn-ghost btn-ghost-legacy btn-sm normal-case"
+            class="btn btn-ghost btn-ghost-legacy btn-sm normal-case hitslop"
             :aria-expanded="isMoreOpen"
             data-testid="memory-more-trigger"
           >
@@ -166,7 +166,7 @@
             More
           </summary>
           <ul
-            class="dropdown-content menu menu-sm z-50 mt-2 w-64 max-w-full rounded-box bg-base-100 p-1 shadow-lg"
+            class="dropdown-content menu menu-sm menu-touch z-50 mt-2 w-64 max-w-full rounded-box bg-base-100 p-1 shadow-lg"
             aria-label="More memory actions"
           >
             <li>

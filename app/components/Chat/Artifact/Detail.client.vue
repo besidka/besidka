@@ -154,7 +154,7 @@
             class="dropdown-content z-50 w-56 pt-2"
             data-testid="artifact-actions-menu"
           >
-            <ul class="menu menu-sm w-full rounded-box bg-base-100 p-1 shadow-lg">
+            <ul class="menu menu-sm menu-touch w-full rounded-box bg-base-100 p-1 shadow-lg">
               <li>
                 <button
                   type="button"

@@ -106,7 +106,7 @@
       @toggle="updatePlacement"
     >
       <summary
-        class="btn btn-ghost btn-sm btn-circle"
+        class="btn btn-ghost btn-sm btn-circle hitslop"
         :aria-label="`Actions for ${skill.name}`"
         data-testid="skill-row-actions-trigger"
       >
@@ -117,7 +117,7 @@
         :class="isFlippedUp ? 'pb-2' : 'pt-2'"
         data-testid="skill-row-actions-menu"
       >
-        <ul class="menu menu-sm bg-base-100 rounded-box shadow-lg w-64 p-1">
+        <ul class="menu menu-sm menu-touch bg-base-100 rounded-box shadow-lg w-64 p-1">
           <li>
             <button
               type="button"

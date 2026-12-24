@@ -24,7 +24,7 @@
       data-testid="models-picker-filter-menu"
       role="listbox"
       aria-label="Filter models by category"
-      class="dropdown-content menu menu-sm z-50 mt-1 w-52 p-1 rounded-box bg-base-100 border border-base-content/10 shadow-lg"
+      class="dropdown-content menu menu-sm menu-touch z-50 mt-1 w-52 p-1 rounded-box bg-base-100 border border-base-content/10 shadow-lg"
     >
       <li
         v-for="option in options"

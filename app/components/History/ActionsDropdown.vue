@@ -17,7 +17,7 @@
   >
     <summary
       data-testid="history-chat-actions-trigger"
-      class="btn btn-ghost btn-sm sm:btn-xs btn-circle"
+      class="btn btn-ghost btn-sm sm:btn-xs btn-circle hitslop"
       aria-label="Chat actions"
     >
       <Icon name="lucide:ellipsis-vertical" size="16" />
@@ -29,7 +29,7 @@
     >
       <ul
         tabindex="0"
-        class="menu menu-sm bg-base-100 rounded-box shadow-lg w-64 p-1"
+        class="menu menu-sm menu-touch bg-base-100 rounded-box shadow-lg w-64 p-1"
       >
         <li>
           <button

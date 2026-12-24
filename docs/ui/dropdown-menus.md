@@ -12,13 +12,18 @@ its trigger, so each menu adds the rest from shared code.
 | Tab, Shift+Tab or a screen reader moves focus out | `useDropdownKeyboard()` |
 | Choosing an item | The component |
 
-`useDropdownPlacement()` opens the menu upward when there is no room below.
+`useDropdownPlacement()` opens the menu upward when there is no room below, and
+sets the free height of that side in `--dropdown-free-height`.
 
 ## Rules
 
 - A new menu calls `useDropdownKeyboard(dropdownRef)`
   (`app/composables/dropdown-keyboard.ts`). Do not write `@keydown.esc`,
   `@focusout` or `@mousedown.prevent` handlers for it by hand.
+- The list has the `menu-touch` utility (`app/assets/css/main.css`) next to
+  `menu menu-sm`. On a touch screen each item is 48 px tall and a list that is
+  higher than the free height scrolls. With a mouse nothing changes. The
+  trigger has `hitslop` (`docs/ui/touch-targets.md`, BES-679).
 - Esc that closed a menu is `defaultPrevented`. A page or a panel that also
   listens for Esc (clear the search, leave the selection, close the side
   panel) checks `event.defaultPrevented` first.

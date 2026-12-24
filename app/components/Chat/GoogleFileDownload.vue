@@ -7,7 +7,7 @@
   >
     <summary
       v-tooltip="'Download'"
-      class="btn btn-sm btn-soft max-sm:btn-square"
+      class="btn btn-sm btn-soft hitslop max-sm:btn-square"
       data-testid="google-file-download-trigger"
     >
       <Icon
@@ -21,7 +21,7 @@
       class="dropdown-content z-50 w-64 pt-2 max-md:fixed max-md:inset-x-3 max-md:w-auto"
       data-testid="google-file-download-menu"
     >
-      <ul class="menu menu-sm w-full rounded-box bg-base-100 p-1 shadow-lg">
+      <ul class="menu menu-sm menu-touch w-full rounded-box bg-base-100 p-1 shadow-lg">
         <li
           v-for="option in options"
           :key="option.format"

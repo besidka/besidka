@@ -2,6 +2,8 @@ import type { ShallowRef } from 'vue'
 
 const MOBILE_BREAKPOINT_QUERY = '(max-width: 39.999rem)'
 const MOBILE_BOTTOM_RESERVE_PX = 96
+const MENU_GAP_PX = 16
+const FREE_HEIGHT_PROPERTY = '--dropdown-free-height'
 
 export function useDropdownPlacement(
   dropdownRef: Readonly<ShallowRef<HTMLDetailsElement | null>>,
@@ -23,6 +25,8 @@ export function useDropdownPlacement(
       return
     }
 
+    dropdown.style.removeProperty(FREE_HEIGHT_PROPERTY)
+
     const visualViewport = window.visualViewport
     const viewportTop = visualViewport?.offsetTop ?? 0
     const viewportHeight = visualViewport?.height ?? window.innerHeight
@@ -35,6 +39,11 @@ export function useDropdownPlacement(
 
     isFlippedUp.value = menu.offsetHeight > spaceBelow
       && spaceAbove > spaceBelow
+
+    const freeHeight = (isFlippedUp.value ? spaceAbove : spaceBelow)
+      - MENU_GAP_PX
+
+    dropdown.style.setProperty(FREE_HEIGHT_PROPERTY, `${freeHeight}px`)
   }
 
   return {

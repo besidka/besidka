@@ -141,6 +141,22 @@ describe('useDropdownPlacement', () => {
     expect(isFlippedUp.value).toBe(false)
   })
 
+  it('tells the menu how much room its side has', () => {
+    const { dropdown, trigger, updatePlacement } = setup(100)
+
+    dropdown.open = true
+    updatePlacement()
+
+    expect(dropdown.style.getPropertyValue('--dropdown-free-height'))
+      .toBe('652px')
+
+    placeTrigger(trigger, 700)
+    updatePlacement()
+
+    expect(dropdown.style.getPropertyValue('--dropdown-free-height'))
+      .toBe('684px')
+  })
+
   it('falls back to innerHeight without a visual viewport', () => {
     setVisualViewport(null)
     setInnerHeight(800)

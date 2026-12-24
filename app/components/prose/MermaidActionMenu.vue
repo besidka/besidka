@@ -23,7 +23,7 @@
       <div class="dropdown-content z-50 w-44 pt-2">
         <ul
           tabindex="0"
-          class="menu menu-sm bg-base-100 rounded-box shadow-lg w-44 p-1"
+          class="menu menu-sm menu-touch bg-base-100 rounded-box shadow-lg w-44 p-1"
         >
           <li v-for="item in visibleActions" :key="item.action">
             <button

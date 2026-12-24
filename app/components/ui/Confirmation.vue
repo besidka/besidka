@@ -70,7 +70,7 @@
             </summary>
             <div class="dropdown-content z-50 w-40 pb-2">
               <div class="bg-base-100 rounded-box w-full shadow-sm">
-                <ul class="menu menu-sm w-full">
+                <ul class="menu menu-sm menu-touch w-full">
                   <li
                     v-for="(action, index) in actions.slice(1)"
                     :key="index"
