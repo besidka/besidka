@@ -153,6 +153,7 @@ describe('chat share create API', () => {
 
     await expect(handler({
       params: { slug: CHAT_SLUG },
+      context: { cloudflare: { url: new URL('https://besidka.com') } },
       body: createBody(),
     } as never)).rejects.toThrow('Unauthorized')
     expect(insertValues).not.toHaveBeenCalled()
@@ -173,6 +174,7 @@ describe('chat share create API', () => {
 
     await expect(handler({
       params: { slug: CHAT_SLUG },
+      context: { cloudflare: { url: new URL('https://besidka.com') } },
       body: createBody(),
     } as never)).rejects.toThrow('Chat not found')
     expect(insertValues).not.toHaveBeenCalled()
@@ -195,6 +197,7 @@ describe('chat share create API', () => {
 
     const response = await handler({
       params: { slug: CHAT_SLUG },
+      context: { cloudflare: { url: new URL('https://besidka.com') } },
       body: createBody({ duration: 'week' }),
     } as never)
 
@@ -222,5 +225,30 @@ describe('chat share create API', () => {
       1,
       true,
     )
+  })
+
+  it('links to the preview host the request came to', async () => {
+    const origin = 'https://pr-1015-besidka.chernenko.workers.dev'
+
+    vi.stubGlobal('useUserSession', vi.fn().mockResolvedValue({
+      user: { id: '1' },
+    }))
+    vi.stubGlobal('useDb', () => createDb(
+      { id: 'chat-1', slug: CHAT_SLUG, userId: 1 },
+      { id: 'share-1', slug: 'share-slug' },
+    ).db)
+
+    const handler = await getHandler()
+    const config = (await import('#app/nuxt')).useRuntimeConfig()
+
+    config.authAdditionalAllowedHosts = '*-besidka.chernenko.workers.dev'
+
+    const response = await handler({
+      params: { slug: CHAT_SLUG },
+      context: { cloudflare: { url: new URL(origin) } },
+      body: createBody(),
+    } as never)
+
+    expect(response).toMatchObject({ url: `${origin}/shared/share-slug` })
   })
 })

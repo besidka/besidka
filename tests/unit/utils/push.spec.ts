@@ -490,6 +490,52 @@ describe('push utils', () => {
     }))
   })
 
+  it.each([
+    ['http', 'https'],
+    ['https', 'http'],
+  ])('matches a row saved with %s when the target is %s', async (
+    storedScheme,
+    targetScheme,
+  ) => {
+    const { sendPushNotificationToUser } = await importPushUtils()
+    const { db } = createDb([
+      createSubscription({
+        id: 1,
+        endpoint: 'https://fcm.googleapis.com/fcm/send/a',
+        origin: 'http://pr-291-besidka.chernenko.workers.dev',
+      }),
+      createSubscription({
+        id: 2,
+        endpoint: 'https://fcm.googleapis.com/fcm/send/b',
+        origin: `${storedScheme}://besidka.com`,
+      }),
+      createSubscription({
+        id: 3,
+        endpoint: 'https://fcm.googleapis.com/fcm/send/c',
+        origin: `${targetScheme}://besidka.com`,
+      }),
+      createSubscription({
+        id: 4,
+        endpoint: 'https://fcm.googleapis.com/fcm/send/d',
+        origin: 'not a url',
+      }),
+    ])
+
+    await sendPushNotificationToUser(
+      db as any,
+      1,
+      { title: 't', body: 'b', url: '/chats/1' },
+      configuredVapid,
+      waitUntilMock,
+      `${targetScheme}://besidka.com`,
+    )
+
+    expect(fetchMock.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      'https://fcm.googleapis.com/fcm/send/b',
+      'https://fcm.googleapis.com/fcm/send/c',
+    ])
+  })
+
   it('falls back to every subscription when none match the target origin', async () => {
     const { sendPushNotificationToUser } = await importPushUtils()
     const subscriptions = [

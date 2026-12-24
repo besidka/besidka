@@ -3,7 +3,7 @@ import {
   MCP_CHAT_MAX_MESSAGES,
   getMcpChat,
 } from '~~/server/utils/mcp/private/chats'
-import { resolveMcpSiteUrl } from '~~/server/utils/mcp/auth'
+import { resolveBesidkaToolSiteUrl } from '~~/server/utils/besidka-tools/site-url'
 import { defineBesidkaTool } from '~~/server/utils/besidka-tools/define'
 
 const inputSchema = {
@@ -47,7 +47,7 @@ export const getChatBesidkaTool = defineBesidkaTool({
   handler: async (input: GetChatInput, context) => {
     const chat = await getMcpChat(context.db, context.userId, {
       ...input,
-      siteUrl: resolveMcpSiteUrl(),
+      siteUrl: resolveBesidkaToolSiteUrl(context),
       includeShareUrl: context.scopes.includes('chats:write'),
     })
 

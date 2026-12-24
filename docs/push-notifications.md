@@ -194,13 +194,15 @@ is missed first.
   event.
 - **Origin scoping**: `sendPushNotificationToUser` takes an optional
   `targetOrigin` and filters delivery to subscriptions whose stored `origin`
-  matches, falling back to the full subscription set when nothing matches
+  has the same host, falling back to the full subscription set when nothing matches
   (legacy rows with no origin, or a caller that omits it) — so this can never
   silently drop a notification. The `chats/[slug]/index.post.ts` call site
-  passes `getRequestURL(event).origin` (same derivation as
+  passes `resolveRequestOrigin(event)` (same derivation as
   `push/subscribe.post.ts`) specifically to avoid duplicate notifications
   when one account has subscriptions from multiple PR-preview subdomains,
-  since all previews share one D1 database.
+  since all previews share one D1 database. Only the host is compared: rows
+  saved before BES-447 hold `http://`, because h3 reports `http` for every
+  request on Workers.
 - **Delivery options**: `sendPushNotificationToUser` takes an optional last
   argument `{ ttl, urgency }` (RFC 8030). The default is
   `DEFAULT_PUSH_DELIVERY` (`ttl: 300`, `urgency: 'normal'`), which every

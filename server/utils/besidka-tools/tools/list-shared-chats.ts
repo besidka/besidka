@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { resolveMcpSiteUrl } from '~~/server/utils/mcp/auth'
+import { resolveBesidkaToolSiteUrl } from '~~/server/utils/besidka-tools/site-url'
 import { MCP_CHAT_LIST_MAX_LIMIT } from '~~/server/utils/mcp/private/chats'
 import { listMcpSharedChats } from '~~/server/utils/mcp/private/chat-actions'
 import { defineBesidkaTool } from '~~/server/utils/besidka-tools/define'
@@ -46,7 +46,7 @@ export const listSharedChatsBesidkaTool = defineBesidkaTool({
       context.userId,
       {
         ...input,
-        siteUrl: resolveMcpSiteUrl(),
+        siteUrl: resolveBesidkaToolSiteUrl(context),
         includeShareUrl: context.scopes.includes('chats:write'),
       },
     )

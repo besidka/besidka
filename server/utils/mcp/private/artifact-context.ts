@@ -1,7 +1,7 @@
 import type { McpPrivateToolContext } from '~~/server/utils/mcp/private-tool'
 import type { McpArtifactContext } from '~~/server/utils/mcp/private/artifacts'
 import { useArtifactBlobStore } from '~~/server/utils/artifacts/blob-store'
-import { resolveMcpSiteUrl } from '~~/server/utils/mcp/auth'
+import { resolveBesidkaToolSiteUrl } from '~~/server/utils/besidka-tools/site-url'
 
 export function buildMcpArtifactContext(
   context: McpPrivateToolContext,
@@ -13,7 +13,7 @@ export function buildMcpArtifactContext(
     userId: context.userId,
     clientId: context.clientId,
     logger: context.logger,
-    siteUrl: resolveMcpSiteUrl(),
+    siteUrl: resolveBesidkaToolSiteUrl(context),
     googleContent: context.googleContent,
     isGoogleDerived: context.isGoogleDerived,
     onGoogleDerivedRead: context.onGoogleDerivedRead,

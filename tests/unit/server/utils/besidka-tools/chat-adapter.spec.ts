@@ -139,6 +139,7 @@ async function build(input: {
   maxTools?: number
   holdsGoogleData?: () => boolean
   onGoogleDerivedRead?: () => void
+  siteUrl?: string
 } = {}) {
   const logger = { set: vi.fn() }
   const guard = { untrustedResultSeen: false }
@@ -156,6 +157,7 @@ async function build(input: {
     guard,
     holdsGoogleData: input.holdsGoogleData,
     onGoogleDerivedRead: input.onGoogleDerivedRead,
+    siteUrl: input.siteUrl,
     logger,
   })
 
@@ -478,12 +480,14 @@ describe('buildBesidkaChatTools', () => {
         contact: 'Contact line.',
       })
 
-      const { run } = await build()
+      const siteUrl = 'https://pr-1015-besidka.chernenko.workers.dev'
+      const { run } = await build({ siteUrl })
       const output = await execute(run, 'besidka__get_debug_info', {})
 
       expect(run.upFrontNames).toContain('besidka__get_debug_info')
       expect(mocks.getDebugInfo.mock.calls[0]?.[3]).toMatchObject({
         slug: CURRENT_SLUG,
+        siteUrl,
         includeConnectors: false,
         includeFeatures: true,
       })

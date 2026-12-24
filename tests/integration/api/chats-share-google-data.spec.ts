@@ -79,6 +79,7 @@ async function share(
   try {
     response = await handler({
       params: { slug: CHAT_SLUG },
+      context: { cloudflare: { url: new URL('https://besidka.com') } },
       body: createBody(overrides),
     } as any)
   } catch (exception) {

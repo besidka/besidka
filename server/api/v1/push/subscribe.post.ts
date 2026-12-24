@@ -3,7 +3,6 @@ import { and, eq } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import {
   defineEventHandler,
-  getRequestURL,
   readValidatedBody,
   setResponseStatus,
 } from 'nuxt/server'
@@ -14,6 +13,7 @@ import {
   MAX_PUSH_P256DH_KEY_LENGTH,
   trimPushSubscriptionsToLimit,
 } from '~~/server/utils/push'
+import { resolveRequestOrigin } from '~~/server/utils/request-public-origin'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -64,7 +64,7 @@ export default defineEventHandler(async (event) => {
   let origin: string | undefined
 
   try {
-    origin = getRequestURL(event).origin
+    origin = resolveRequestOrigin(event)
   } catch (exception) {
     void exception
     origin = undefined

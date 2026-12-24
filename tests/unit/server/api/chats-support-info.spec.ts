@@ -22,8 +22,8 @@ vi.mock('~~/server/utils/mcp/private/debug-info', async (importOriginal) => {
   return {
     ...original,
     getDebugInfo: mocks.getDebugInfo,
-    resolveDebugRuntime: () => ({
-      siteUrl: 'https://besidka.com',
+    resolveDebugRuntime: (siteUrl: string) => ({
+      siteUrl,
       buildId: 'build-abc',
       supportEmail: 'support@besidka.com',
     }),
@@ -70,10 +70,10 @@ async function loadHandler() {
   ) => Promise<Record<string, any>>
 }
 
-function createEvent(slug: string) {
+function createEvent(slug: string, origin = 'https://besidka.com') {
   return {
     params: { slug },
-    context: {},
+    context: { cloudflare: { url: new URL(origin) } },
     res: {
       headers: {
         set: (name: string, value: string) => mocks.headers.set(name, value),
@@ -146,6 +146,23 @@ describe('GET /api/v1/chats/[slug]/support-info', () => {
       }),
       expect.anything(),
     )
+  })
+
+  it('links to the preview host the request came to', async () => {
+    const origin = 'https://pr-1015-besidka.chernenko.workers.dev'
+
+    stubServerGlobals({ user: { id: String(OWNER_ID) } })
+
+    const handler = await loadHandler()
+    const config = (await import('#app/nuxt')).useRuntimeConfig()
+
+    config.authAdditionalAllowedHosts = '*-besidka.chernenko.workers.dev'
+
+    await handler(createEvent(SLUG, origin))
+
+    expect(mocks.getDebugInfo.mock.calls[0]?.[3]).toMatchObject({
+      siteUrl: origin,
+    })
   })
 
   it('leaves connectors out while the connectors feature is off', async () => {

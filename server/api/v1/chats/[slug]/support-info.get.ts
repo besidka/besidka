@@ -9,6 +9,7 @@ import {
   getDebugInfo,
   resolveDebugRuntime,
 } from '~~/server/utils/mcp/private/debug-info'
+import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
 
 export default defineEventHandler(async (event) => {
   const params = z.object({
@@ -49,7 +50,7 @@ export default defineEventHandler(async (event) => {
       maxMessages: DEBUG_INFO_DEFAULT_MESSAGES,
       includeConnectors: connectorsFeature.active,
       includeFeatures: true,
-      ...resolveDebugRuntime(),
+      ...resolveDebugRuntime(resolveRequestPublicOrigin(event)),
     },
     logger,
   )

@@ -611,6 +611,31 @@ describe('push subscription API', () => {
       }))
     })
 
+    it('stores the scheme the Worker received, not the one h3 reports', async () => {
+      const { db, insertValues } = createDb(null)
+
+      vi.stubGlobal('useDb', () => db)
+
+      const handler = await getHandler()
+
+      await handler({
+        url: new URL('http://besidka.com/api/v1/push/subscribe'),
+        context: {
+          cloudflare: {
+            url: new URL('https://besidka.com/api/v1/push/subscribe'),
+          },
+        },
+        body: {
+          endpoint: 'https://push.example.com/sub-1',
+          keys: { p256dh: 'p256dh-key', auth: 'auth-key' },
+        },
+      } as any)
+
+      expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({
+        origin: 'https://besidka.com',
+      }))
+    })
+
     it('falls back to an undefined origin when the request URL cannot be derived', async () => {
       const { db, insertValues } = createDb(null)
 

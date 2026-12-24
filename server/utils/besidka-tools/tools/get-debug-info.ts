@@ -12,6 +12,7 @@ import {
 } from '~~/server/utils/mcp/private/connectors'
 import { buildMcpConnectorContext } from '~~/server/utils/mcp/private/connector-context'
 import { defineBesidkaTool } from '~~/server/utils/besidka-tools/define'
+import { resolveBesidkaToolSiteUrl } from '~~/server/utils/besidka-tools/site-url'
 
 const CHAT_CONNECTORS_NOTE = 'Connectors: left out in the chat. Use "Copy '
   + 'debug info" in the chat panel for the full report.'
@@ -84,7 +85,7 @@ export const getDebugInfoBesidkaTool = defineBesidkaTool({
         {
           slug,
           maxMessages: input.maxMessages ?? DEBUG_INFO_DEFAULT_MESSAGES,
-          ...resolveDebugRuntime(),
+          ...resolveDebugRuntime(resolveBesidkaToolSiteUrl(context)),
           includeConnectors,
           connectorsNote: isChat ? CHAT_CONNECTORS_NOTE : null,
           includeFeatures: isChat || context.scopes.includes('settings:read'),

@@ -213,6 +213,7 @@ describe('chat share re-share slug lifecycle', () => {
     const handler = await getHandler()
     const response = await handler({
       params: { slug: CHAT_SLUG },
+      context: { cloudflare: { url: new URL('https://besidka.com') } },
       body: createBody(),
     } as never)
     const share = readShare(sqlite)
@@ -244,6 +245,7 @@ describe('chat share re-share slug lifecycle', () => {
       const handler = await getHandler()
       const response = await handler({
         params: { slug: CHAT_SLUG },
+        context: { cloudflare: { url: new URL('https://besidka.com') } },
         body: createBody({ duration: 'month', indexable: false }),
       } as never)
       const share = readShare(sqlite)
@@ -261,6 +263,7 @@ describe('chat share re-share slug lifecycle', () => {
     const handler = await getHandler()
     const response = await handler({
       params: { slug: CHAT_SLUG },
+      context: { cloudflare: { url: new URL('https://besidka.com') } },
       body: createBody({ duration: 'never' }),
     } as never)
 
@@ -274,6 +277,7 @@ describe('chat share re-share slug lifecycle', () => {
     const handler = await getHandler()
     const response = await handler({
       params: { slug: CHAT_SLUG },
+      context: { cloudflare: { url: new URL('https://besidka.com') } },
       body: createBody({ duration: 'never' }),
     } as never)
 
