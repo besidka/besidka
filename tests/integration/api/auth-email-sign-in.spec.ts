@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { hashAuthStorageKey } from '~~/server/utils/auth-secondary-storage'
 import { AUTH_SMOKE_HEADER } from '~~/server/utils/auth-smoke-bypass'
 import {
   TURNSTILE_SITEVERIFY_URL,
@@ -190,6 +191,7 @@ describe('email and password sign-in through the real Better Auth handler',
           body: { newPassword, token },
         })
 
+        expect([...harness.kv.values.keys()].join('\n')).not.toContain(token)
         expect((await reset()).status).toBe(200)
 
         const repeated = await reset()
@@ -198,6 +200,68 @@ describe('email and password sign-in through the real Better Auth handler',
         expect(repeated.status).toBe(400)
         expect(payload.code).toBe('INVALID_TOKEN')
       })
+
+    describe('session keys in KV', () => {
+      const email = 'returning-user@example.test'
+
+      async function signInWithTokenCookie() {
+        await createVerifiedUser(email)
+
+        const cookie = mergeCookies('', await signIn(email, PASSWORD))
+          .split('; ')
+          .find(part => part.includes('session_token='))!
+        const token = decodeURIComponent(cookie.split('=')[1]!).split('.')[0]!
+        const hashedKey = await hashAuthStorageKey('auth', token)
+
+        return { cookie, token, hashedKey }
+      }
+
+      async function sessionEmail(cookie: string) {
+        const response = await harness.request('/api/auth/get-session', {
+          cookie,
+        })
+        const payload = await response.json() as {
+          user: { email: string }
+        } | null
+
+        return payload?.user.email ?? null
+      }
+
+      beforeEach(async () => {
+        harness.close()
+        vi.resetModules()
+        harness = await createAuthHarness()
+      })
+
+      it('never holds the session token in a key name', async () => {
+        const { cookie, token, hashedKey } = await signInWithTokenCookie()
+        const names = [...harness.kv.values.keys()]
+
+        expect(names).toContain(hashedKey)
+        expect(names.join('\n')).not.toContain(token)
+        expect(await sessionEmail(cookie)).toBe(email)
+      })
+
+      it('accepts a session stored under its plain key until sign-out',
+        async () => {
+          const { cookie, token, hashedKey } = await signInWithTokenCookie()
+          const plainKey = `auth:${token}`
+
+          harness.kv.values.set(plainKey, harness.kv.values.get(hashedKey)!)
+          harness.kv.values.delete(hashedKey)
+
+          expect(await sessionEmail(cookie)).toBe(email)
+
+          const signedOut = await harness.request('/api/auth/sign-out', {
+            body: {},
+            cookie,
+          })
+
+          expect(signedOut.status).toBe(200)
+          expect(harness.kv.values.has(plainKey)).toBe(false)
+          expect(await sessionEmail(cookie)).toBeNull()
+        })
+    })
 
     it('never logs the smoke email or token', async () => {
       await createVerifiedUser(SMOKE_EMAIL)

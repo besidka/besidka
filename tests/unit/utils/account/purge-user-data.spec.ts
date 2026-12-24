@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SQL } from 'drizzle-orm'
 import { SQLiteDialect } from 'drizzle-orm/sqlite-core'
 import * as schema from '../../../../server/db/schema'
+import { hashAuthStorageKey } from '../../../../server/utils/auth-secondary-storage'
 
 const featureAccessCounts = {
   featureGrantsDeleted: 2,
@@ -749,8 +750,11 @@ describe('purgeUserData', () => {
       'usage-stats:42:7d',
       'usage-stats:42:30d',
       'usage-stats:42:all',
+      await hashAuthStorageKey('auth', 'token-a'),
       'auth:token-a',
+      await hashAuthStorageKey('auth', 'token-b'),
       'auth:token-b',
+      await hashAuthStorageKey('auth', 'active-sessions-42'),
       'auth:active-sessions-42',
     ])
     expect(result.sessionKeysDeleted).toBe(3)
