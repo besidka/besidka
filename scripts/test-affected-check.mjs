@@ -1568,6 +1568,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/profile-keys-key-events.spec.ts',
     'tests/integration/api/profile-keys-check.spec.ts',
     'tests/e2e/attribution/utm-signup.spec.ts',
+    'tests/e2e/attribution/cached-page-query.spec.ts',
   ]
 
   const authNextRedirectTests = [
@@ -6208,7 +6209,9 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/config/static-page-cache.spec.ts',
         'tests/unit/server/plugins/cache-key-without-query.spec.ts',
+        'tests/unit/server/plugins/cached-render-without-query.spec.ts',
         'tests/unit/server/plugins/landing-cache-control.spec.ts',
+        'tests/e2e/attribution/cached-page-query.spec.ts',
       ],
     },
     {
@@ -6473,10 +6476,12 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^server\/plugins\/cache-key-without-query\.ts$/,
+      pattern: /^server\/plugins\/(cache-key|cached-render)-without-query\.ts$/,
       tests: [
         'tests/unit/server/plugins/cache-key-without-query.spec.ts',
+        'tests/unit/server/plugins/cached-render-without-query.spec.ts',
         'tests/unit/config/static-page-cache.spec.ts',
+        'tests/e2e/attribution/cached-page-query.spec.ts',
       ],
     },
     {
