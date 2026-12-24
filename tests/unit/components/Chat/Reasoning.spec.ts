@@ -1663,6 +1663,236 @@ describe('Chat/Reasoning', () => {
     },
   )
 
+  describe('header label of a turn that mixes reasoning and tools', () => {
+    const thought = {
+      type: 'reasoning',
+      text: '**Planning the edit**\n\nLooking at the skill.',
+      state: 'done',
+    }
+    const streamingThought = { ...thought, state: 'streaming' }
+    const nextThought = {
+      type: 'reasoning',
+      text: '**Checking the result**\n\nReading it.',
+      state: 'streaming',
+    }
+
+    function toolPart(type: string, state: string, extra = {}) {
+      return {
+        type,
+        toolCallId: 'call-1',
+        state,
+        input: {},
+        ...(state === 'output-available' ? { output: {} } : {}),
+        ...extra,
+      }
+    }
+
+    function messageOf(parts: unknown[]): UIMessage {
+      return createMessage(parts as UIMessage['parts'])
+    }
+
+    async function mountLive(parts: unknown[]) {
+      return await mountSuspended(Reasoning, {
+        props: {
+          message: messageOf(parts),
+          status: 'streaming',
+          reasoningLevel: 'low',
+          turnStartedAt: Date.now(),
+          reasoningAccumulatedMs: 0,
+          reasoningSegmentStartedAt: Date.now(),
+          isTurnThinkingHeld: true,
+        },
+        global: { stubs: { MDCCached: true } },
+      })
+    }
+
+    async function showParts(wrapper: VueWrapper, parts: unknown[]) {
+      await wrapper.setProps({ message: messageOf(parts) })
+      vi.advanceTimersByTime(250)
+      await wrapper.vm.$nextTick()
+    }
+
+    function headerText(wrapper: VueWrapper): string {
+      return wrapper.get('summary').text()
+    }
+
+    it.each([
+      ['a Besidka tool', 'tool-besidka__update_skill', {}, 'Besidka: update skill'],
+      ['web search', 'tool-web_search_preview', {}, 'Searching the web'],
+      ['a memory tool', 'tool-memory_write', {}, 'Saving to memory'],
+      [
+        'a connector',
+        'dynamic-tool',
+        { toolName: 'mcp__notion__search_pages' },
+        'Using notion · search_pages',
+      ],
+      ['a skill', 'tool-activate_skill', { input: { name: 'pdf' } }, 'pdf'],
+    ])(
+      'shows %s without "Reasoning:" after a thought',
+      async (_name, type, extra, title) => {
+        const wrapper = await mountLive([])
+
+        await showParts(wrapper, [streamingThought])
+
+        expect(headerText(wrapper)).toContain('Reasoning:')
+        expect(headerText(wrapper)).toContain('Planning the edit')
+
+        await showParts(wrapper, [
+          thought,
+          toolPart(type, 'input-available', extra),
+        ])
+
+        expect(headerText(wrapper)).toContain(title)
+        expect(headerText(wrapper)).not.toContain('Reasoning')
+      },
+    )
+
+    it('does not go back to the old thought when the tool finishes', async () => {
+      const wrapper = await mountLive([streamingThought])
+
+      await showParts(wrapper, [
+        thought,
+        toolPart('tool-besidka__update_skill', 'input-available'),
+      ])
+      await showParts(wrapper, [
+        thought,
+        toolPart('tool-besidka__update_skill', 'output-available'),
+      ])
+
+      expect(headerText(wrapper)).toContain('Besidka: update skill')
+      expect(headerText(wrapper)).not.toContain('Reasoning')
+      expect(headerText(wrapper)).not.toContain('Planning the edit')
+    })
+
+    it('brings "Reasoning:" back with the next thought', async () => {
+      const finishedTool = toolPart(
+        'tool-besidka__update_skill',
+        'output-available',
+      )
+      const wrapper = await mountLive([
+        thought,
+        toolPart('tool-besidka__update_skill', 'input-available'),
+      ])
+
+      await showParts(wrapper, [
+        thought,
+        finishedTool,
+        { ...nextThought, text: 'Checking' },
+      ])
+
+      expect(headerText(wrapper)).not.toContain('Reasoning: Besidka')
+
+      await showParts(wrapper, [thought, finishedTool, nextThought])
+
+      expect(wrapper.get('[data-testid="reasoning-header-prefix"]').text())
+        .toBe('Reasoning:')
+      expect(headerText(wrapper)).toContain('Checking the result')
+    })
+
+    it('shows the tool at once when it mounts in the middle of a call', async () => {
+      const wrapper = await mountLive([
+        thought,
+        toolPart('tool-besidka__update_skill', 'input-available'),
+      ])
+
+      expect(headerText(wrapper)).toContain('Besidka: update skill')
+      expect(headerText(wrapper)).not.toContain('Reasoning')
+    })
+
+    it('shows the first tool at once when no title was shown before', async () => {
+      const wrapper = await mountLive([])
+
+      await wrapper.setProps({
+        message: messageOf([
+          thought,
+          toolPart('tool-besidka__update_skill', 'input-available'),
+        ]),
+      })
+      await wrapper.vm.$nextTick()
+
+      expect(headerText(wrapper)).toContain('Besidka: update skill')
+      expect(headerText(wrapper)).not.toContain('Working')
+    })
+
+    it('replaces a thought with a tool that appears finished', async () => {
+      const wrapper = await mountLive([])
+
+      await showParts(wrapper, [streamingThought])
+
+      expect(headerText(wrapper)).toContain('Reasoning:')
+
+      await showParts(wrapper, [
+        thought,
+        toolPart('tool-besidka__update_skill', 'output-available'),
+      ])
+
+      expect(headerText(wrapper)).toContain('Besidka: update skill')
+      expect(headerText(wrapper)).not.toContain('Reasoning')
+    })
+
+    it('drops a thought that waits when a tool appears finished', async () => {
+      const wrapper = await mountLive([])
+
+      await wrapper.setProps({ message: messageOf([streamingThought]) })
+      vi.advanceTimersByTime(100)
+      await showParts(wrapper, [
+        thought,
+        toolPart('tool-besidka__update_skill', 'output-available'),
+      ])
+
+      expect(headerText(wrapper)).toContain('Working')
+      expect(headerText(wrapper)).not.toContain('Reasoning')
+    })
+
+    it.each([
+      ['mounts with them', true],
+      ['gets them later', false],
+    ])('hides the first words of a thought when it %s', async (
+      _name,
+      isMountedWithThought,
+    ) => {
+      const firstWords = {
+        type: 'reasoning',
+        text: '**Plan',
+        state: 'streaming',
+      }
+      const wrapper = await mountLive(isMountedWithThought ? [firstWords] : [])
+
+      await wrapper.setProps({ message: messageOf([firstWords]) })
+      await wrapper.vm.$nextTick()
+
+      expect(headerText(wrapper)).toContain('Reasoning')
+      expect(headerText(wrapper)).not.toContain('Plan')
+
+      vi.advanceTimersByTime(100)
+      await showParts(wrapper, [streamingThought])
+
+      expect(headerText(wrapper)).toContain('Planning the edit')
+      expect(headerText(wrapper)).not.toContain('**')
+    })
+
+    it('shows the running tool when an older thought never closed', async () => {
+      const wrapper = await mountLive([
+        streamingThought,
+        toolPart('tool-besidka__update_skill', 'input-available'),
+      ])
+
+      expect(headerText(wrapper)).toContain('Besidka: update skill')
+      expect(headerText(wrapper)).not.toContain('Reasoning')
+    })
+
+    it('shows a bare "Thinking" while a thought has no text yet', async () => {
+      const wrapper = await mountLive([
+        thought,
+        toolPart('tool-besidka__update_skill', 'output-available'),
+        { type: 'reasoning', text: '', state: 'streaming' },
+      ])
+
+      expect(headerText(wrapper)).toContain('Thinking')
+      expect(headerText(wrapper)).not.toContain('Reasoning')
+    })
+  })
+
   it('uses non-"Reasoning" wording for a tool-only box with zero reasoning-kind steps', async () => {
     const wrapper = await mountSuspended(Reasoning, {
       props: {
@@ -1701,8 +1931,8 @@ describe('Chat/Reasoning', () => {
       },
     })
 
-    expect(wrapper.get('summary').text()).toContain('Reasoning')
-    expect(wrapper.get('summary').text()).not.toContain('Reasoning process')
+    expect(wrapper.get('summary').text()).toContain('Working')
+    expect(wrapper.get('summary').text()).not.toContain('Reasoning')
 
     const headerTitle = wrapper.get('[data-testid="reasoning-timer-label"]')
       .element.parentElement
