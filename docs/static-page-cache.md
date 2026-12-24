@@ -8,9 +8,9 @@ you add a page.
 
 ## What is cached
 
-One list, `config/static-page-cache.ts`, feeds four places: the route rules in
-`nuxt.config.ts` (`$production` only), the cache key plugin, the browser header
-plugin, and the tests.
+One list, `config/static-page-cache.ts`, feeds five places: the route rules in
+`nuxt.config.ts` (`$production` only), the cache key plugin, the cached render
+plugin, the browser header plugin, and the tests.
 
 | Route | Rule key | Notes |
 | --- | --- | --- |
@@ -31,14 +31,14 @@ Every rule is `{ cache: { swr: false, maxAge: 3600, name: buildId } }`.
 - Nitro stores the entry in the `KV` binding with a one hour TTL, so the old
   build's entries expire on their own.
 
-## Three plugins keep it correct
+## Four plugins keep it correct
 
 - `server/plugins/cache-key-without-query.ts` drops the query string from the
   cache key. `/byok?x=<random>` would otherwise mint a KV entry per request.
-  The path the router and the page see is unchanged, and none of these pages
-  reads the query on the server (`?t=` on `/memory` and the guides only feeds
-  the video player inside `<ClientOnly>`, and UTM values are read in the
-  browser).
+  The incoming request and the logged path keep their query.
+- `server/plugins/cached-render-without-query.ts` drops the query string from
+  the render itself, because one stored page answers every query. See
+  "The query string" below.
 - `server/plugins/landing-cache-control.ts` rewrites the browser
   `cache-control` of the cached HTML pages to `no-cache`. Nitro replays
   `max-age=3600` to the browser on every hit, and a browser holding last
@@ -79,6 +79,25 @@ What the pages render, checked on 2026-11-29:
 | Legal notice banner (`LegalChangeNotice`) | session, settings | Only in the chat layout, client-only, not on these pages |
 | Cookie consent UI | `useCookie` reads the consent cookie during SSR, but a cached render gets no `Cookie` header, so it renders the default state and the browser corrects it after mount | Same as `/` |
 | `app/app.vue` | `useRequestURL().origin` only when `NUXT_PUBLIC_BASE_URL` is empty (never in production), `route.path` | Static |
+
+### The query string
+
+Nuxt writes the URL of the rendered request into every page
+(`payload.path`), and the browser router prefers it over the address bar when
+the two differ. A stored page must therefore be rendered from the bare path.
+Before BES-674 (December 2026) only the cache key dropped the query, so
+campaign numbers from 2026-10-29 until that release can be slightly off.
+
+`cached-render-without-query.ts` runs on Nitro's `render:before` hook and
+changes only the event of the cached render. The browser then finds the same
+path in the page and in the address bar, and keeps the visitor's own query.
+Two rules follow:
+
+- Nothing on these pages may read the query on the server: it is always empty
+  there. `?t=` on `/memory` and the guides feeds the video player inside
+  `<ClientOnly>`, and UTM values are read in the browser.
+- `tests/e2e/attribution/cached-page-query.spec.ts` requests a cached page
+  twice with different queries and fails if the page contains either one.
 
 ### Date-gated blocks on the legal pages
 
