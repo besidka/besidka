@@ -684,21 +684,6 @@ async function reload() {
   await refreshSkillData(props.skillId)
 }
 
-/**
- * The answer is saved and the dialog is closed, so a failed reload must not
- * read as a failed answer: it gets its own message.
- */
-async function refreshAfterClose(skillId: string) {
-  try {
-    await refreshSkillData(skillId)
-  } catch (exception) {
-    useErrorMessage(
-      'The skills list could not be reloaded',
-      parseError(exception).message,
-    )
-  }
-}
-
 async function onAccept() {
   const next = pending.value
   const reviewed = skill.value
@@ -731,7 +716,7 @@ async function onAccept() {
         ? 'It is on and uses this version from your next message.'
         : undefined,
     )
-    await refreshAfterClose(reviewed.id)
+    await refreshSkillData(reviewed.id)
 
     if (!result.enabled) {
       await actions.offerToTurnOn(reviewed)
@@ -767,7 +752,7 @@ async function onReject() {
       body: { version: next.version, sha256: next.sha256 },
     })
     emit('close')
-    await refreshAfterClose(props.skillId)
+    await refreshSkillData(props.skillId)
   } catch (exception) {
     const parsedException = parseError(exception)
 

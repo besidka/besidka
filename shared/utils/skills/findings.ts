@@ -46,7 +46,7 @@ export {
   showHiddenCharacters,
 } from '#shared/utils/skills/hidden-characters'
 
-export const SKILL_FINDING_RULES_VERSION = 3
+export const SKILL_FINDING_RULES_VERSION = 4
 
 export const SKILL_FINDING_TYPES = [
   'url',

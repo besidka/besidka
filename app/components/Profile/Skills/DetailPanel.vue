@@ -29,9 +29,9 @@
     class="flex flex-col gap-4 py-4"
     data-testid="skill-detail"
   >
-    <div class="grid gap-2">
+    <div class="grid grid-cols-1 gap-2">
       <p
-        class="text-sm"
+        class="text-sm wrap-anywhere"
         data-testid="skill-detail-description"
       >
         {{ skill.description }}
@@ -48,7 +48,10 @@
           <span class="badge badge-soft badge-sm">
             {{ getSkillLicenseLabel(skill.license.class, skill.sourceKind) }}
           </span>
-          <span class="text-base-content/70">
+          <span
+            class="min-w-0 wrap-anywhere text-base-content/70"
+            data-testid="skill-detail-source"
+          >
             {{ formatSkillVersions(skill).join(' · ') }} ·
             {{ formatSkillSource(skill) }}
           </span>

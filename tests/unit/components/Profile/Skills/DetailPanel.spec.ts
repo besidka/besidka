@@ -535,6 +535,22 @@ describe('Profile/Skills/DetailPanel', () => {
       .toBe(true)
   })
 
+  it('lets a long GitHub source wrap instead of widening the panel',
+    async () => {
+      detail.value = createSkillDetail({
+        sourceKind: 'github',
+        sourceUrl: 'https://github.com/owner/repository',
+        sourcePath: `${'nested-folder/'.repeat(12)}skill`,
+      })
+
+      const wrapper = await mountPanel()
+
+      expect(wrapper.get(testId('skill-detail-source')).classes())
+        .toEqual(expect.arrayContaining(['min-w-0', 'wrap-anywhere']))
+      expect(wrapper.get(testId('skill-detail')).element.firstElementChild
+        ?.classList.contains('grid-cols-1')).toBe(true)
+    })
+
   it('deletes after a confirmation and tells the caller', async () => {
     useState('skills:detail-tab').value = 'settings'
     mocks.confirm.mockResolvedValue({ label: 'Delete', index: 0 })

@@ -338,12 +338,12 @@ describe('Profile/Skills/UpdateReview', () => {
       ;(detail.value as {
         currentVersionInfo: { findings: Record<string, number> }
       }).currentVersionInfo.findings = {
-        rulesVersion: 3,
+        rulesVersion: 4,
         high: 2,
         execution: 2,
       }
       pendingFindings.value = {
-        counts: { rulesVersion: 3, high: 2, execution: 2 },
+        counts: { rulesVersion: 4, high: 2, execution: 2 },
         isRescanned: false,
       }
       await mountReview()
@@ -357,7 +357,7 @@ describe('Profile/Skills/UpdateReview', () => {
     it('falls back to the stored count when the changes are partial', async () => {
       setChanges({ isPartial: true })
       pendingFindings.value = {
-        counts: { rulesVersion: 3, high: 1, execution: 1 },
+        counts: { rulesVersion: 4, high: 1, execution: 1 },
         isRescanned: false,
       }
       await mountReview()

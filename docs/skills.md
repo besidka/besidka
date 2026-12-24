@@ -579,7 +579,7 @@ The attribution is in `docs/third-party-notices.md`. No OWASP text is copied.
   500, across the whole line, with bounded regexes; a rule reports once per
   line, and the snippet is cut around the match.
 - **Stored counts.** `skill_versions.findings` holds
-  `{ "rulesVersion": 3, "high": 1, "execution": 1 }`: the rules version
+  `{ "rulesVersion": 4, "high": 1, "execution": 1 }`: the rules version
   (`SKILL_FINDING_RULES_VERSION`), the severity counts and the type counts. It
   is a JSON column, so a new version needs no migration. Counts without a
   version, or with an older one, are stale: an in-app save drops `rulesVersion`
@@ -589,9 +589,10 @@ The attribution is in `docs/third-party-notices.md`. No OWASP text is copied.
   background. The optional TypeSafe AI check adds `jev:marked`,
   `jev:unchecked` and `jev:questionSet` at commit or accept (section 3.6);
   `readStoredFindingCounts` skips them. Version 3 added the execution,
-  intent, frontmatter and file-set rules. The file-set and lookalike findings are counted when a skill is
-  imported, updated or created over MCP, and carried along by an in-app save;
-  a rescan after a rules version bump (browser or save) does not recount them,
+  intent, frontmatter and file-set rules. Version 4 reports more
+  hidden characters and leaves out those that belong to a normal emoji.
+  The file-set and lookalike findings are counted when a skill is imported,
+  updated or created over MCP, and carried along by an in-app save; a rescan after a rules version bump (browser or save) does not recount them,
   so their low tally can drop until the next import or update.
 - **Update re-check.** A finding is "new" unless the old text holds the same
   rule on a line with the same whitespace-normalized content, compared as a
