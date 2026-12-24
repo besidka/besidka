@@ -1014,7 +1014,7 @@ it merges. On that run check that:
   not run a deploy before
 - the next Dependabot PR still gets a preview
 
-No repository variables are required. The Wrangler CLI version is pinned as a `devDependency` in `pnpm-lock.yaml` and installed via `pnpm install --frozen-lockfile`; deploy steps use that pinned binary directly, so no `wranglerVersion` input or `WRANGLER_VERSION` variable is needed.
+No repository variables are required. The Wrangler CLI version is pinned as a `devDependency` in `pnpm-lock.yaml` and installed via `pnpm install --frozen-lockfile`; deploy steps use that pinned binary directly, so no `wranglerVersion` input or `WRANGLER_VERSION` variable is needed. The satellite Workers have their own `wrangler` pin in `workers/*/package.json`, and a test keeps it equal to the app's.
 
 ## Path Filters
 

@@ -349,7 +349,6 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           packageManager: pnpm
           workingDirectory: workers/artifacts-runtime
-          wranglerVersion: '4.151.1'
           command: deploy
 
       - name: Deploy the document renderer
@@ -359,7 +358,6 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           packageManager: pnpm
           workingDirectory: workers/doc-renderer
-          wranglerVersion: '4.151.1'
           command: deploy
 
       - name: Deploy the document renderer for previews
@@ -369,7 +367,6 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           packageManager: pnpm
           workingDirectory: workers/doc-renderer
-          wranglerVersion: '4.151.1'
           command: deploy --env preview
 
   deploy:
@@ -571,7 +568,6 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           packageManager: pnpm
           workingDirectory: workers/mail-alerts
-          wranglerVersion: '4.151.1'
           command: deploy
 
   indexnow:
