@@ -764,52 +764,54 @@ export default defineEventHandler(async (event) => {
   const userId = parseInt(session.user.id)
 
   const db = useDb()
-  const legalConsent = await requireLegalConsent(userId, db)
-  const chat = await db.query.chats.findFirst({
-    where: {
-      slug: params.data.slug,
-      userId,
-    },
-    columns: {
-      id: true,
-      projectId: true,
-      branchedFromShareSlug: true,
-      googleDataAt: true,
-    },
-    extras: chatMarkedOriginExtras(),
-    with: {
-      project: {
-        columns: {
-          id: true,
-          name: true,
-          instructions: true,
-          memory: true,
-          memoryStatus: true,
-          memoryMigratedAt: true,
-          useAccountMemory: true,
+  const [legalConsent, chat] = await Promise.all([
+    requireLegalConsent(userId, db),
+    db.query.chats.findFirst({
+      where: {
+        slug: params.data.slug,
+        userId,
+      },
+      columns: {
+        id: true,
+        projectId: true,
+        branchedFromShareSlug: true,
+        googleDataAt: true,
+      },
+      extras: chatMarkedOriginExtras(),
+      with: {
+        project: {
+          columns: {
+            id: true,
+            name: true,
+            instructions: true,
+            memory: true,
+            memoryStatus: true,
+            memoryMigratedAt: true,
+            useAccountMemory: true,
+          },
+        },
+        messages: {
+          columns: {
+            id: true,
+            publicId: true,
+            role: true,
+            parts: true,
+            tools: true,
+            reasoning: true,
+            usage: true,
+            createdAt: true,
+          },
+          // Persistence order is load-bearing: previousMessages is the model
+          // context AND the basis for detecting whether a re-sent user message
+          // already has a persisted assistant reply (issue #263). id is the
+          // autoincrement integer primary key, so ascending id is insertion
+          // order, making the user/assistant adjacency deterministic instead
+          // of relying on the implicit D1 rowid ordering.
+          orderBy: { id: 'asc' },
         },
       },
-      messages: {
-        columns: {
-          id: true,
-          publicId: true,
-          role: true,
-          parts: true,
-          tools: true,
-          reasoning: true,
-          usage: true,
-          createdAt: true,
-        },
-        // Persistence order is load-bearing: previousMessages is the model
-        // context AND the basis for detecting whether a re-sent user message
-        // already has a persisted assistant reply (issue #263). id is the
-        // autoincrement integer primary key, so ascending id is insertion
-        // order — making the user/assistant adjacency deterministic instead of
-        // relying on the implicit D1 rowid ordering.
-        orderBy: { id: 'asc' },
-      },
-    },
-  })
+    }),
+  ])
 
   if (!chat) {
     throw createError({
@@ -2362,11 +2364,15 @@ export default defineEventHandler(async (event) => {
   const supportsChatSearchToolCalling = gatewayId
     ? gatewayToolCall === true
     : model?.toolCall === true
-  const memorySettings = await loadMemorySettingsFailClosed(
-    db,
-    userId,
-    aiLogger,
-  )
+  const usesOpenRouterWebPlugin = gatewayId === 'openrouter'
+    && requestedTools.includes('web_search')
+  const [memorySettings, loadedWebSearchMode] = await Promise.all([
+    loadMemorySettingsFailClosed(db, userId, aiLogger),
+    toolApprovalsActive
+    && (sendsWebSearch(parsedTools.tools) || usesOpenRouterWebPlugin)
+      ? loadWebSearchPrivateReadMode(userId, db)
+      : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE,
+  ])
   const toolCallingAllowed = !parsedTools.toolChoice
     && !parsedTools.exclusiveNativeWebSearch
     && !requestedTools.includes('image_generation')
@@ -2376,13 +2382,7 @@ export default defineEventHandler(async (event) => {
   const memoryToolsRegistered = isMemoryToolsEnabled(memorySettings)
     && toolCallingAllowed
 
-  const usesOpenRouterWebPlugin = gatewayId === 'openrouter'
-    && requestedTools.includes('web_search')
-  let webSearchPrivateReadMode: ToolPermissionMode
-    = toolApprovalsActive
-      && (sendsWebSearch(parsedTools.tools) || usesOpenRouterWebPlugin)
-      ? await loadWebSearchPrivateReadMode(userId, db)
-      : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE
+  let webSearchPrivateReadMode: ToolPermissionMode = loadedWebSearchMode
 
   const approvedToolResults: ApprovedToolResult[] = []
   const toolApprovalSend = createSendToolApproval({
@@ -3006,8 +3006,10 @@ export default defineEventHandler(async (event) => {
         toolApprovalsActive,
       })
     ) {
-      const storedStates = await listChatConnectorStates(db, userId, chat.id)
-      const userConnectors = await listConnectors(db, userId)
+      const [storedStates, userConnectors] = await Promise.all([
+        listChatConnectorStates(db, userId, chat.id),
+        listConnectors(db, userId),
+      ])
       const knownConnectorIds = new Set(userConnectors.map((connector) => {
         return connector.id
       }))
@@ -5284,11 +5286,20 @@ async function prepareBesidkaChatTools(input: {
   const { readBesidkaChatSettings, setBesidkaChatEnabled } = await import(
     '~~/server/utils/besidka-tools/chat-settings'
   )
-  const settings = await readBesidkaChatSettings(
-    db,
-    userId,
-    input.chatPublicId,
+  const { listChatExposedBesidkaTools } = await import(
+    '~~/server/utils/besidka-tools/registry'
   )
+  const { resolveBesidkaPermissionModes } = await import(
+    '~~/server/utils/besidka-tools/permissions'
+  )
+  const [settings, modes] = await Promise.all([
+    readBesidkaChatSettings(db, userId, input.chatPublicId),
+    resolveBesidkaPermissionModes(
+      userId,
+      listChatExposedBesidkaTools().map(besidkaTool => besidkaTool.name),
+      db,
+    ),
+  ])
   let isEnabled = settings.enabled
 
   if (
@@ -5327,17 +5338,6 @@ async function prepareBesidkaChatTools(input: {
     }
   }
 
-  const { listChatExposedBesidkaTools } = await import(
-    '~~/server/utils/besidka-tools/registry'
-  )
-  const { resolveBesidkaPermissionModes } = await import(
-    '~~/server/utils/besidka-tools/permissions'
-  )
-  const modes = await resolveBesidkaPermissionModes(
-    userId,
-    listChatExposedBesidkaTools().map(besidkaTool => besidkaTool.name),
-    db,
-  )
   const run = await adapter.buildBesidkaChatTools({
     db,
     userId,
