@@ -134,7 +134,7 @@ checklist.
 ## Image generation
 
 `grok-imagine-image-2.0` is xAI's first image model in this catalog, wired
-through the same dedicated-image-model pattern as OpenAI (`gpt-image-2`) and
+through the same dedicated-image-model pattern as OpenAI (`gpt-image-2.6-flare`) and
 Google — a hand-curated `imageGeneration: { controllerModel }` entry, never
 a chat tool the model invokes mid-turn.
 

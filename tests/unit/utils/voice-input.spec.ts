@@ -337,6 +337,69 @@ describe('resolveVoiceInputModel', () => {
     expect(resolveVoiceInputModel(deprecated, 'old', hasAll)).toBeNull()
   })
 
+  it('moves a retired saved model to its replacement on the same route', () => {
+    const replaced = createProviders(
+      [
+        createModel({
+          id: 'old',
+          retiredAt: '2020-01-01',
+          replacedBy: 'openai-other',
+        }),
+        openaiDefault,
+        openaiOther,
+      ],
+      [googleDefault],
+    )
+
+    expect(resolveVoiceInputModel(replaced, 'old', hasAll)?.model.id)
+      .toBe('openai-other')
+    expect(resolveVoiceInputModel(
+      replaced,
+      'old',
+      providerId => providerId === 'google',
+    )).toBeNull()
+  })
+
+  it('keeps a saved model until its retirement day', () => {
+    const scheduled = createProviders(
+      [
+        createModel({
+          id: 'old',
+          retiredAt: '2999-01-01',
+          replacedBy: 'openai-other',
+        }),
+        openaiOther,
+      ],
+      [],
+    )
+
+    expect(resolveVoiceInputModel(scheduled, 'old', hasAll)?.model.id)
+      .toBe('old')
+  })
+
+  it('ignores a replacement that is legacy or on another route', () => {
+    const replacements = createProviders(
+      [
+        createModel({
+          id: 'old',
+          status: 'deprecated',
+          replacedBy: 'older',
+        }),
+        createModel({ id: 'older', status: 'deprecated' }),
+        createModel({
+          id: 'elsewhere',
+          status: 'deprecated',
+          replacedBy: 'google-default',
+        }),
+      ],
+      [googleDefault],
+    )
+
+    expect(resolveVoiceInputModel(replacements, 'old', hasAll)).toBeNull()
+    expect(resolveVoiceInputModel(replacements, 'elsewhere', hasAll))
+      .toBeNull()
+  })
+
   it('never picks a deprecated default for the only key', () => {
     const deprecatedDefault = createProviders(
       [

@@ -3650,6 +3650,14 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^app\/utils\/retirement-notice\.ts$/,
+      tests: [
+        'tests/unit/components/ChatInput/ModelsTrigger/ModelDetail.spec.ts',
+        'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
+        'tests/unit/components/Settings/VoiceInput.spec.ts',
+      ],
+    },
+    {
       pattern: /^app\/(utils|composables)\/starter-model\.ts$/,
       tests: [
         'tests/unit/utils/starter-model.spec.ts',
