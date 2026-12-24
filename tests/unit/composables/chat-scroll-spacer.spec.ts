@@ -1148,4 +1148,230 @@ describe('useChatScrollSpacer continuations and approval pauses', () => {
 
     expect(scrollTos.at(-1)).toEqual({ top: 88, behavior: 'smooth' })
   })
+
+  function getMessageElement(
+    harness: ReturnType<typeof createContinuationHarness>,
+    role: 'user' | 'assistant',
+  ) {
+    return harness.layout.container!.querySelector<HTMLElement>(
+      `[data-role="${role}"]`,
+    )!
+  }
+
+  async function placeFinishedReply(
+    harness: ReturnType<typeof createContinuationHarness>,
+  ) {
+    await mountSuspended(harness.Harness)
+    await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
+    harness.chatSdk.status = 'submitted'
+    await useNuxtApp().callHook('chat:continue')
+    await nextTick()
+    await finishContinuation(harness)
+    harness.scrollTos.length = 0
+  }
+
+  describe('late height changes', () => {
+    it('places a finished reply again when the user message gets its real '
+      + 'height, and shows the approval bubble', async () => {
+      const harness = createContinuationHarness(1100, 1000)
+
+      await placeFinishedReply(harness)
+      defineBox(getMessageElement(harness, 'user'), { offsetHeight: 300 })
+      await notifyContentResize()
+
+      expect(harness.scrollTos).toEqual([
+        { top: 292, behavior: 'instant' },
+        { top: 212, behavior: 'instant' },
+      ])
+    })
+
+    it('makes room for the hidden part of a user message taller than the '
+      + 'viewport', async () => {
+      const harness = createContinuationHarness(400)
+
+      await placeFinishedReply(harness)
+      defineBox(getMessageElement(harness, 'user'), { offsetHeight: 900 })
+      harness.moveMessagesEnd(1240)
+      await notifyContentResize()
+
+      expect(harness.scrollTos[0]).toEqual({ top: 904, behavior: 'instant' })
+      expect(harness.spacerHeights.at(-1)).toBe(464)
+    })
+
+    it('keeps the view and reveals the bubble again when only the reply '
+      + 'grows', async () => {
+      const harness = createContinuationHarness(1100, 1000)
+
+      await placeFinishedReply(harness)
+      harness.layout.container!.scrollTop = 140
+      defineBox(getMessageElement(harness, 'assistant'), {
+        offsetHeight: 940,
+      })
+      await notifyContentResize()
+
+      expect(harness.scrollTos).toEqual([
+        { top: 140, behavior: 'instant' },
+        { top: 352, behavior: 'smooth' },
+      ])
+    })
+
+    it('returns to the placement when a shorter reply made the browser move '
+      + 'the view up', async () => {
+      const harness = createContinuationHarness(400)
+
+      await placeFinishedReply(harness)
+      harness.layout.container!.scrollTop = 20
+      defineBox(getMessageElement(harness, 'assistant'), {
+        offsetHeight: 100,
+      })
+      await notifyContentResize()
+
+      expect(harness.scrollTos[0]).toEqual({ top: 88, behavior: 'instant' })
+    })
+
+    it('places a pushed user message again without shrinking the spacer',
+      async () => {
+        const harness = createContinuationHarness(400)
+
+        await placeFinishedReply(harness)
+        harness.chatSdk.status = 'submitted'
+        await useNuxtApp().callHook('chat:regenerate')
+        await nextTick()
+
+        const pushedSpacer = harness.spacerHeights.at(-1)!
+
+        harness.scrollTos.length = 0
+        harness.layout.container!.scrollTop = 1200
+        defineBox(getMessageElement(harness, 'user'), { offsetHeight: 300 })
+        harness.moveMessagesEnd(640)
+        await notifyContentResize()
+
+        expect(harness.spacerHeights.at(-1)).toBe(pushedSpacer)
+        expect(harness.scrollTos).toEqual([{
+          top: 1200 - (pushedSpacer - 464),
+          behavior: 'instant',
+        }])
+      })
+
+    const READER_ACTIONS: Array<[
+      string,
+      (harness: ReturnType<typeof createContinuationHarness>) => unknown,
+    ]> = [
+      ['a press on a message', (harness) => {
+        return getMessageElement(harness, 'assistant').dispatchEvent(
+          new Event('pointerdown', { bubbles: true }),
+        )
+      }],
+      ['a touch scroll', (harness) => {
+        return harness.layout.container!.dispatchEvent(new Event('touchmove'))
+      }],
+      ['a wheel event', (harness) => {
+        return dispatchWheelAt(
+          harness.layout.container!,
+          performance.now() + WHEEL_AFTER_MOMENTUM_MS,
+        )
+      }],
+      ['the Enter key', () => {
+        return window.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+        }))
+      }],
+      ['the scroll button', () => {
+        return useNuxtApp().callHook('chat:scroll-to-bottom')
+      }],
+      ['a new send', () => {
+        return useNuxtApp().callHook('chat:submit', { text: 'Next' })
+      }],
+    ]
+
+    it.each(READER_ACTIONS)('leaves the view alone after %s',
+      async (_label, act) => {
+        const harness = createContinuationHarness(400)
+
+        await placeFinishedReply(harness)
+        await act(harness)
+        await nextTick()
+
+        const spacerCount = harness.spacerHeights.length
+
+        harness.scrollTos.length = 0
+        defineBox(getMessageElement(harness, 'user'), { offsetHeight: 300 })
+        await notifyContentResize()
+
+        expect(harness.scrollTos).toEqual([])
+        expect(harness.spacerHeights).toHaveLength(spacerCount)
+      })
+
+    it('still follows after typing in the composer', async () => {
+      const harness = createContinuationHarness(400)
+      const textarea = document.createElement('textarea')
+
+      document.body.append(textarea)
+      await placeFinishedReply(harness)
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+      }))
+      defineBox(getMessageElement(harness, 'user'), { offsetHeight: 300 })
+      await notifyContentResize()
+      textarea.remove()
+
+      expect(harness.scrollTos[0]).toEqual({ top: 292, behavior: 'instant' })
+    })
+  })
+
+  describe('composer height after the turn was placed', () => {
+    it('grows the spacer with the composer and stays at the end', async () => {
+      const harness = createContinuationHarness(1100)
+
+      await placeFinishedReply(harness)
+      harness.layout.container!.scrollTop = 1200
+      await useNuxtApp().callHook('chat-input:height', GROWN_INPUT_HEIGHT)
+      await nextTick()
+
+      expect(harness.spacerHeights.at(-1)).toBe(GROWN_INPUT_HEIGHT)
+      expect(harness.scrollTos).toEqual([{ top: 2000, behavior: 'instant' }])
+    })
+
+    it('grows the spacer without moving a reader who is higher up',
+      async () => {
+        const harness = createContinuationHarness(1100)
+
+        await placeFinishedReply(harness)
+        harness.layout.container!.scrollTop = 600
+        await useNuxtApp().callHook('chat-input:height', GROWN_INPUT_HEIGHT)
+        await nextTick()
+
+        expect(harness.spacerHeights.at(-1)).toBe(GROWN_INPUT_HEIGHT)
+        expect(harness.scrollTos).toEqual([])
+      })
+
+    it('remembers the height of a composer with a typed draft and leaves '
+      + 'the page alone', async () => {
+      const harness = createContinuationHarness(1100, 1000)
+
+      await placeFinishedReply(harness)
+
+      const spacerCount = harness.spacerHeights.length
+
+      await useNuxtApp().callHook('chat-input:height', GROWN_INPUT_HEIGHT, {
+        isDraftTyped: true,
+      })
+      await nextTick()
+
+      expect(harness.spacerHeights).toHaveLength(spacerCount)
+      expect(harness.scrollTos).toEqual([])
+
+      defineBox(getMessageElement(harness, 'assistant'), {
+        offsetHeight: 940,
+      })
+      await notifyContentResize()
+
+      expect(harness.scrollTos.at(-1)).toEqual({
+        top: 212 + GROWN_INPUT_HEIGHT,
+        behavior: 'smooth',
+      })
+    })
+  })
 })

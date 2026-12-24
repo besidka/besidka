@@ -2526,7 +2526,11 @@ watch(chatInputHeight, (newHeight) => {
 
       nuxtApp.callHook('chat-input:height', newHeight)
       nuxtApp.callHook('chat:scroll-to-bottom')
+
+      return
     }
+
+    nuxtApp.callHook('chat-input:height', newHeight, { isDraftTyped: true })
 
     return
   }

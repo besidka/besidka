@@ -59,6 +59,7 @@ const MAX_FRAME_MOVE = 2
 const SETTLED_PIN_DISTANCE = 24
 const SCROLL_AWAY_FROM_PIN_BY = 60
 const POST_REPLY_OBSERVATION_MS = 2_000
+const SLOW_DEVICE_CPU_RATE = 4
 
 function textChunks(id: string, text: string) {
   return [
@@ -531,6 +532,33 @@ for (const { name, size } of VIEWPORTS) {
   })
 }
 
+for (const { name, size } of SHORT_REPLY_VIEWPORTS) {
+  test(`${name}: on a slow device a long message still leaves its approval bubble above the composer`, async ({
+    browser,
+  }) => {
+    const page = await openMember(
+      browser,
+      `e2e-approval-scroll-slow-${name}`,
+      size,
+      'short-delayed',
+    )
+    const devtools = await page.context().newCDPSession(page)
+
+    await openChatCase(page, CASE_URL)
+    await settleLayout(page)
+    await devtools.send('Emulation.setCPUThrottlingRate', {
+      rate: SLOW_DEVICE_CPU_RATE,
+    })
+    await send(page, LONG_PROMPT)
+    await waitUntilReady(page, 'Waiting for your approval')
+    await expect.poll(async () => {
+      const { below, above } = await readBubbleClearance(page)
+
+      return below >= 0 && above >= 0
+    }).toBe(true)
+  })
+}
+
 interface LayoutSample {
   userTop: number
   scrollTop: number
@@ -541,10 +569,9 @@ interface ShortScenario {
   label: string
   prompt: string
   secondCard: boolean
-  scrollCardIntoView: boolean
   scrollBy: number
   instantPinFrames: number
-  matchesPlainSend: boolean
+  viewports: ReadonlyArray<typeof SHORT_REPLY_VIEWPORTS[number]['name']>
 }
 
 const SHORT_SCENARIOS: ShortScenario[] = [
@@ -554,7 +581,7 @@ const SHORT_SCENARIOS: ShortScenario[] = [
     secondCard: false,
     scrollBy: 0,
     instantPinFrames: 0,
-    matchesPlainSend: true,
+    viewports: ['mobile', 'desktop'],
   },
   {
     label: 'a long message',
@@ -562,7 +589,7 @@ const SHORT_SCENARIOS: ShortScenario[] = [
     secondCard: false,
     scrollBy: 0,
     instantPinFrames: 0,
-    matchesPlainSend: false,
+    viewports: ['mobile', 'desktop', 'large-phone'],
   },
   {
     label: 'a long message and a second approval',
@@ -570,7 +597,7 @@ const SHORT_SCENARIOS: ShortScenario[] = [
     secondCard: true,
     scrollBy: 0,
     instantPinFrames: 0,
-    matchesPlainSend: false,
+    viewports: ['large-phone'],
   },
   {
     label: 'a short message with the view scrolled away from the pin',
@@ -578,7 +605,7 @@ const SHORT_SCENARIOS: ShortScenario[] = [
     secondCard: false,
     scrollBy: -SCROLL_AWAY_FROM_PIN_BY,
     instantPinFrames: 1,
-    matchesPlainSend: true,
+    viewports: ['mobile'],
   },
   {
     label: 'a long message with the view scrolled away from the pin',
@@ -586,7 +613,7 @@ const SHORT_SCENARIOS: ShortScenario[] = [
     secondCard: false,
     scrollBy: -SCROLL_AWAY_FROM_PIN_BY,
     instantPinFrames: 1,
-    matchesPlainSend: false,
+    viewports: ['large-phone'],
   },
 ]
 
@@ -688,15 +715,14 @@ function findLargeFrameMoves(samples: LayoutSample[]) {
 }
 
 for (const { name, size } of SHORT_REPLY_VIEWPORTS) {
-  for (const scenario of SHORT_SCENARIOS) {
+  const scenarios = SHORT_SCENARIOS.filter((scenario) => {
+    return scenario.viewports.includes(name)
+  })
+
+  for (const scenario of scenarios) {
     test(`${name}: ${scenario.label} keeps its position frame by frame from the click to the end of the reply and ends like a plain send`, async ({
       browser,
     }) => {
-      test.fixme(
-        true,
-        'Quarantined: flaky on CI runners and its retries push E2E shard 1 past the 15 minute limit, see BES-492',
-      )
-
       const finalText = scenario.secondCard
         ? 'Waiting for your approval'
         : SHORT_AFTER_END
@@ -776,14 +802,12 @@ for (const { name, size } of SHORT_REPLY_VIEWPORTS) {
 
       const final = await readComposerMetrics(page)
 
-      if (scenario.matchesPlainSend) {
-        expect(Math.abs(final.lastUserTop - plain.lastUserTop))
-          .toBeLessThanOrEqual(LAYOUT_TOLERANCE)
+      expect(Math.abs(final.lastUserTop - plain.lastUserTop))
+        .toBeLessThanOrEqual(LAYOUT_TOLERANCE)
 
-        if (!scenario.secondCard) {
-          expect(Math.abs(final.spacerHeight - plain.spacerHeight))
-            .toBeLessThanOrEqual(LAYOUT_TOLERANCE)
-        }
+      if (!scenario.secondCard) {
+        expect(Math.abs(final.spacerHeight - plain.spacerHeight))
+          .toBeLessThanOrEqual(LAYOUT_TOLERANCE)
       }
 
       expect(Math.abs(final.composerHeight - plain.composerHeight))
