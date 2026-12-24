@@ -1,0 +1,101 @@
+import type { SharedV2ProviderOptions } from '@ai-sdk/provider'
+import type { LanguageModelUsage } from 'ai'
+import { getModel } from '#shared/utils/model'
+
+const PROMPT_CACHE_CONTROL_KEYS: ReadonlyArray<{
+  namespace: string
+  key: string
+}> = [
+  { namespace: 'anthropic', key: 'cacheControl' },
+  { namespace: 'gateway', key: 'caching' },
+  { namespace: 'openrouter', key: 'cacheControl' },
+]
+
+const GOOGLE_CACHE_WRITES_OFF = { mode: 'OFF' } as const
+
+/**
+ * Whether Google bills the implicit cache writes of a model, today or from an
+ * announced day. Read from the catalog price, so a new model needs no change
+ * here. A gateway model id is never in the catalog and returns `false`.
+ */
+function hasPaidGoogleCacheWrites(modelId: string): boolean {
+  const { model, provider } = getModel(modelId)
+
+  if (!model || provider?.id !== 'google') {
+    return false
+  }
+
+  return [
+    model.price,
+    ...(model.priceChanges ?? []).map(change => change.price),
+  ].some(price => price.cacheWrite !== undefined)
+}
+
+/**
+ * Provider options for a request whose prompt no later request repeats, so a
+ * paid cache write could never be read back: the tool-less continuations of a
+ * chat send and the one-shot memory calls.
+ *
+ * The explicit cache-write switches (direct Anthropic, Vercel AI Gateway,
+ * OpenRouter) are dropped. Google writes on its own, so a Gemini model with
+ * paid writes gets the opt-out instead; reads of an existing entry still
+ * work. Every other provider option is kept, including routing keys such as
+ * OpenAI's `promptCacheKey`. The input is never mutated.
+ */
+export function omitPromptCacheControl<
+  Options extends SharedV2ProviderOptions,
+>(
+  providerOptions: Options,
+  modelId: string,
+): Options {
+  let result: SharedV2ProviderOptions = providerOptions
+
+  for (const { namespace, key } of PROMPT_CACHE_CONTROL_KEYS) {
+    const namespaceOptions = result[namespace]
+
+    if (!namespaceOptions || !(key in namespaceOptions)) {
+      continue
+    }
+
+    result = {
+      ...result,
+      [namespace]: Object.fromEntries(
+        Object.entries(namespaceOptions).filter(([optionKey]) => {
+          return optionKey !== key
+        }),
+      ),
+    }
+  }
+
+  if (hasPaidGoogleCacheWrites(modelId)) {
+    result = {
+      ...result,
+      google: { ...result.google, cacheControl: GOOGLE_CACHE_WRITES_OFF },
+    }
+  }
+
+  return result as Options
+}
+
+/**
+ * Google never reports how many tokens it wrote to the cache, so the cost
+ * code estimates them. A request that opted out wrote none: say so, and the
+ * estimate skips it.
+ */
+export function withOmittedCacheWrites(
+  usage: LanguageModelUsage,
+  modelId: string,
+): LanguageModelUsage {
+  if (
+    usage.inputTokens === undefined
+    || usage.inputTokenDetails?.cacheWriteTokens !== undefined
+    || !hasPaidGoogleCacheWrites(modelId)
+  ) {
+    return usage
+  }
+
+  return {
+    ...usage,
+    inputTokenDetails: { ...usage.inputTokenDetails, cacheWriteTokens: 0 },
+  }
+}

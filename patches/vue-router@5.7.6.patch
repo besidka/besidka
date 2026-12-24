@@ -1,0 +1,33 @@
+diff --git a/dist/devtools-e9b65c50.js b/dist/devtools-e9b65c50.js
+index d9205015a85fd81e44374ceb64ff30afc10841e9..1f484797614904841c6ee35bdcbc1161f06f128e 100644
+--- a/dist/devtools-e9b65c50.js
++++ b/dist/devtools-e9b65c50.js
+@@ -89,23 +89,12 @@ function scrollToPosition(position) {
+ 	else window.scrollTo(scrollToOptions.left != null ? scrollToOptions.left : window.scrollX, scrollToOptions.top != null ? scrollToOptions.top : window.scrollY);
+ }
+ /**
+-* Key of the scroll positions saved in `sessionStorage`. They persist across
+-* reloads and documents of the same tab.
++* Besidka patch (BES-441): scroll positions stay in memory. Upstream writes them
++* to `sessionStorage["vue-router:scroll"]` under the full URL, which would store
++* UTM parameters in the browser. See docs/dependency-holds.md.
+ */
+-const SCROLL_KEY = "vue-router:scroll";
+-function readScrollPositions() {
+-	try {
+-		return assign({}, JSON.parse(sessionStorage[SCROLL_KEY]));
+-	} catch {
+-		return {};
+-	}
+-}
+-const scrollPositions = /*#__PURE__*/ readScrollPositions();
+-function persistScrollPositions() {
+-	try {
+-		sessionStorage[SCROLL_KEY] = JSON.stringify(scrollPositions);
+-	} catch {}
+-}
++const scrollPositions = {};
++function persistScrollPositions() {}
+ function getScrollKey(path, delta) {
+ 	const position = history.state?.position ?? window.navigation?.currentEntry?.index;
+ 	return (position == null ? -1 : position - delta) + path;

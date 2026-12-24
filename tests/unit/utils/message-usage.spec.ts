@@ -547,6 +547,28 @@ describe('buildMessageUsage with unreported Gemini 4 cache writes', () => {
     expect(result).not.toHaveProperty('costEstimated')
   })
 
+  it('skips a request that was sent with cache writes off', () => {
+    const requests = [
+      createRequest(10_000, 6_000),
+      createRequest(8_000, 0, 0),
+    ]
+    const result = buildMessageUsage(
+      sumLanguageModelUsages(requests),
+      'gemini-4-neon',
+      'google',
+      undefined,
+      requests,
+    )
+
+    expect(result?.cacheWriteTokens).toBe(4_000)
+    expect(result?.costEstimated).toBe(true)
+    expect(result?.inputCost).toBeCloseTo((
+      8_000 * GEMINI_INPUT_PER_MILLION
+      + 6_000 * GEMINI_CACHE_READ_PER_MILLION
+      + 4_000 * GEMINI_CACHE_WRITE_PER_MILLION
+    ) / 1_000_000, 10)
+  })
+
   it.each([
     ['gemini-3.8-flash', 'google'],
     [ANTHROPIC_MODEL_ID, ANTHROPIC_PROVIDER_ID],

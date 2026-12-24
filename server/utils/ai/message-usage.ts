@@ -18,9 +18,11 @@ const UNREPORTED_CACHE_WRITE_MIN_TOKENS = 4096
  * cost shown. Google caches a prompt from 4,096 tokens up, so every token of
  * such a request that was not read from the cache counts as written. The
  * floor applies to each request on its own, which is why a tool loop passes
- * its steps in `requests`. Returns `undefined` when there is nothing to
- * estimate: another provider, a model without a write price today, a count
- * the provider did report, or only short prompts.
+ * its steps in `requests`. A request that already carries a count keeps it:
+ * one the provider reported, or the `0` of a request sent with cache writes
+ * off (`withOmittedCacheWrites()`). Returns `undefined` when there is nothing
+ * to estimate: another provider, a model without a write price today, a count
+ * on every request, or only short prompts.
  */
 function estimateUnreportedCacheWriteTokens(
   usage: LanguageModelUsage,
@@ -31,27 +33,37 @@ function estimateUnreportedCacheWriteTokens(
   if (
     providerId !== UNREPORTED_CACHE_WRITE_PROVIDER_ID
     || cacheWritePrice === undefined
-    || usage.inputTokenDetails?.cacheWriteTokens !== undefined
   ) {
     return undefined
   }
 
-  let writtenTokens = 0
+  let reportedTokens = 0
+  let estimatedTokens = 0
 
   for (const request of requests?.length ? requests : [usage]) {
+    const requestCacheWriteTokens = request.inputTokenDetails?.cacheWriteTokens
+
+    if (requestCacheWriteTokens !== undefined) {
+      reportedTokens += requestCacheWriteTokens
+
+      continue
+    }
+
     const inputTokens = request.inputTokens ?? 0
 
     if (inputTokens < UNREPORTED_CACHE_WRITE_MIN_TOKENS) {
       continue
     }
 
-    writtenTokens += Math.max(
+    estimatedTokens += Math.max(
       0,
       inputTokens - (request.inputTokenDetails?.cacheReadTokens ?? 0),
     )
   }
 
-  return writtenTokens || undefined
+  return estimatedTokens > 0
+    ? reportedTokens + estimatedTokens
+    : undefined
 }
 
 /**
@@ -103,8 +115,8 @@ export function buildMessageUsage(
     cost?.cacheWrite,
     requests,
   )
-  const cacheWriteTokens = usage.inputTokenDetails?.cacheWriteTokens
-    ?? estimatedCacheWriteTokens
+  const cacheWriteTokens = estimatedCacheWriteTokens
+    ?? usage.inputTokenDetails?.cacheWriteTokens
   const cacheReadBilledTokens = cachedInputTokens ?? 0
   const cacheWriteBilledTokens = cacheWriteTokens ?? 0
   const uncachedInputTokens = Math.max(

@@ -366,6 +366,9 @@ function toSnapshotEntry(model) {
       : {}),
     limit: {
       context: model.limit.context,
+      ...(typeof model.limit.input === 'number'
+        ? { input: model.limit.input }
+        : {}),
       output: model.limit.output,
     },
     modalities: {

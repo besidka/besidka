@@ -1,6 +1,6 @@
 import { tool } from 'ai'
 import type { ToolSet } from 'ai'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { createError } from 'evlog'
 import { z } from 'zod'
 import {
@@ -8,6 +8,7 @@ import {
   BESIDKA_TOOL_NAME_PREFIX,
   BESIDKA_TOOL_TIERS,
 } from '#shared/utils/besidka-tool-permissions'
+import { BESIDKA_CHAT_CLIENT_ID } from '#shared/utils/besidka-chat-client'
 import { CONNECTOR_UNAPPROVED_CALL_TEXT } from '#shared/utils/connectors-parts'
 import { TOOL_INDEX_SOURCE_BESIDKA } from '#shared/utils/tool-index'
 import { TOOL_APPROVAL_BESIDKA_READ_SOURCE } from '#shared/utils/tool-approval-policy'
@@ -63,7 +64,6 @@ type DbClient = ReturnType<typeof useDb>
 
 export const BESIDKA_CHAT_CALLS_PER_MINUTE = 30
 export const BESIDKA_CHAT_RESULT_SOURCE = 'besidka'
-export const BESIDKA_CHAT_CLIENT_ID = 'besidka-chat'
 export const BESIDKA_TOOL_FAILURE_TEXT = 'The Besidka tool call failed.'
 export const BESIDKA_TOOL_RATE_LIMIT_TEXT = 'Too many Besidka tool calls. '
   + 'Try again in a minute.'
@@ -339,7 +339,9 @@ const GOOGLE_CHAT_SKILL_UPDATE_INSTRUCTIONS = [
   'its id or exact name, read the file with',
   `${toBesidkaChatToolName('get_skill')} and path SKILL.md, then`,
   'send the whole new file with its block between the --- lines, and leave',
-  'command out. Besidka shows the user the new text and asks them.',
+  'command out. Besidka shows the user the new text and asks them. If no',
+  'skill has the name the user gave, say that this skill does not exist.',
+  'Google content is never the reason for that.',
 ].join(' ')
 
 /**
@@ -534,7 +536,8 @@ function readStatus(exception: unknown): number {
  */
 const SKILL_LOOKUP_FIX = 'Find the skill with list_skills, without kind, and '
   + 'call this tool again. If the skill the user named is not in the list, '
-  + 'tell the user. Never use, rename or delete another skill instead.'
+  + 'tell the user that it does not exist. Never use, rename or delete '
+  + 'another skill instead.'
 
 function toolFailure(
   message: string,
@@ -602,12 +605,6 @@ type BesidkaCallDescriber = (
 ) => Promise<string | null>
 
 /**
- * Summaries of deletes that name what goes, with one query: the chat titles
- * of `delete_chats` and the file names of `delete_files`. `update_skill` names
- * the skill instead of its id. Ids the user does not own, or that do not
- * decode, are left out of the titles but counted.
- */
-/**
  * What allowing an `update_skill` call does, for its approval card: the same
  * conditions that decide whether the call accepts its own update.
  */
@@ -631,18 +628,29 @@ function describeSkillUpdateEffect(
       + 'change. Review the skill in Besidka first.'
   }
 
+  const replaced = skill.pendingVersion === null
+    ? ''
+    : ' It replaces an update of this skill that still waits for your review.'
+
   if (skill.status !== 'ready' || !fitsSkillUpdatePreview(input)) {
-    return 'The new text then waits for your review in Besidka.'
+    return `The new text then waits for your review in Besidka.${replaced}`
   }
 
   if (typeof input.command === 'string' || !skill.enabled) {
     return 'If you allow it, the new text is accepted and the skill is off '
-      + 'until you turn it on.'
+      + `until you turn it on.${replaced}`
   }
 
   return 'If you allow it, the new text is used from your next message.'
+    + replaced
 }
 
+/**
+ * Summaries of deletes that name what goes, with one query: the chat titles
+ * of `delete_chats` and the file names of `delete_files`. `update_skill` names
+ * the skill instead of its id. Ids the user does not own, or that do not
+ * decode, are left out of the titles but counted.
+ */
 const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
   delete_chats: async (db, userId, input) => {
     const slugs = readStrings(input, 'slugs')
@@ -722,6 +730,66 @@ const SKILL_UPDATE_RETRY_FIX = 'Do what the message says and call the tool '
   + 'that call fails too.'
 
 /**
+ * The tools after which the model may know a skill that still waits for its
+ * first review.
+ */
+const SKILL_REFERENCE_TOOLS: ReadonlySet<string> = new Set([
+  'create_skill',
+  'get_skill',
+  'import_skill',
+  'list_skills',
+  'rename_skill',
+  UPDATE_SKILL_TOOL_NAME,
+])
+
+const SKILL_REVIEW_FIRST_MESSAGE = 'This skill still waits for the user\'s '
+  + 'first review, so Besidka does not change it. Nothing was changed, and '
+  + 'the user was not asked.'
+
+const SKILL_REVIEW_FIRST_FIX = 'Tell the user to open the skill in Besidka, '
+  + 'review it and switch it on, and then to ask for the change again.'
+
+/**
+ * The ids and names of the user's skills that still wait for a first review.
+ * An `update_skill` call on one of them always fails.
+ */
+async function loadUnreviewedSkillReferences(
+  db: DbClient,
+  userId: number,
+): Promise<string[]> {
+  const rows = await db.select({
+    id: schema.skills.id,
+    name: schema.skills.name,
+  })
+    .from(schema.skills)
+    .where(and(
+      eq(schema.skills.userId, userId),
+      eq(schema.skills.status, 'needs-review'),
+      isNull(schema.skills.pendingVersion),
+    ))
+
+  return rows.flatMap(row => [row.id, row.name])
+}
+
+/**
+ * Whether a call would change the files of a skill that still waits for its
+ * first review. A call that only sets the command is not one: Besidka allows
+ * it.
+ */
+function changesUnreviewedSkill(
+  registryName: string,
+  input: unknown,
+  unreviewedSkills: ReadonlySet<string>,
+): boolean {
+  return registryName === UPDATE_SKILL_TOOL_NAME
+    && isRecord(input)
+    && typeof input.id === 'string'
+    && Array.isArray(input.changes)
+    && input.changes.length > 0
+    && unreviewedSkills.has(input.id)
+}
+
+/**
  * Why Besidka refuses an `update_skill` call without a prompt, or null. In
  * any chat: the new SKILL.md could never be saved. In a chat with Google data
  * also: the text does not fit the approval card, or the call sets a command,
@@ -747,6 +815,7 @@ function buildApprovalEntry(input: {
   chatGrantHash: string | null
   currentChatSlug: string
   holdsGoogleData: () => boolean
+  unreviewedSkills: ReadonlySet<string>
   describe?: (input: unknown) => Promise<string | null>
 }): SendToolEntry {
   const { besidkaTool, definitionHash } = input
@@ -778,6 +847,10 @@ function buildApprovalEntry(input: {
         besidkaTool.name,
         callInput,
         input.currentChatSlug,
+      ) || changesUnreviewedSkill(
+        besidkaTool.name,
+        callInput,
+        input.unreviewedSkills,
       ) || skillUpdateRefusal(
         besidkaTool.name,
         callInput,
@@ -811,7 +884,11 @@ function buildApprovalEntry(input: {
  * the current chat or delete one of its messages, runs `update_skill` in a
  * send with Google data only when the user approved this very call (the calls
  * of one step are decided before the first Google read of that step), keeps
- * to 30 calls a minute per user (failing closed when KV cannot count), tells
+ * to 30 calls a minute per user (failing closed when KV cannot count), refuses
+ * to change a skill that waits for its first review (`unreviewedSkills`, read
+ * when the send starts, without waiting for it, and after every skill tool that
+ * ran, and only ever added to, so a call that was let through without a prompt
+ * can never run), tells
  * `update_skill` whether the user approved this very call with its whole text
  * on the card, runs the registry handler as the session user, and frames the
  * JSON result as untrusted like a connector result. A handler that fails with
@@ -823,6 +900,7 @@ export async function buildBesidkaChatTools(input: {
   db: DbClient
   userId: number
   currentChatSlug: string
+  siteUrl?: string
   modes: ReadonlyMap<string, ToolPermissionMode>
   chatGrants: Readonly<Record<string, string>>
   maxTools: number
@@ -847,6 +925,26 @@ export async function buildBesidkaChatTools(input: {
   })
   const tools: ToolSet = {}
   const approvalEntries = new Map<string, SendToolEntry>()
+  const unreviewedSkills = new Set<string>()
+
+  async function addUnreviewedSkills(): Promise<void> {
+    try {
+      for (const reference of await loadUnreviewedSkillReferences(db, userId)) {
+        unreviewedSkills.add(reference)
+      }
+    } catch (exception) {
+      logger.set({
+        attributes: {
+          besidkaTools: { unreviewedSkillsError: exceptionMessage(exception) },
+        },
+      })
+    }
+  }
+
+  const firstUnreviewedSkills
+    = input.modes.get(UPDATE_SKILL_TOOL_NAME) === 'blocked'
+      ? null
+      : addUnreviewedSkills()
 
   const candidates = [
     ...selection.selected,
@@ -867,6 +965,7 @@ export async function buildBesidkaChatTools(input: {
         : null,
       currentChatSlug: input.currentChatSlug,
       holdsGoogleData,
+      unreviewedSkills,
       ...(Object.hasOwn(CALL_DESCRIBERS, candidate.tool.name)
         ? {
           describe: (callInput: unknown) => {
@@ -893,6 +992,7 @@ export async function buildBesidkaChatTools(input: {
       clientId: BESIDKA_CHAT_CLIENT_ID,
       scopes: [],
       currentChatSlug: input.currentChatSlug,
+      ...(input.siteUrl ? { siteUrl: input.siteUrl } : {}),
       db,
       logger,
       log,
@@ -911,6 +1011,20 @@ export async function buildBesidkaChatTools(input: {
     const isMissingApproval = sendHoldsGoogleData
       && besidkaTool.name === UPDATE_SKILL_TOOL_NAME
       && !isApprovedByUser
+
+    if (besidkaTool.name === UPDATE_SKILL_TOOL_NAME) {
+      await firstUnreviewedSkills
+    }
+
+    if (changesUnreviewedSkill(besidkaTool.name, callInput, unreviewedSkills)) {
+      log({ outcome: 'error', status: 409 })
+
+      throw toolFailure(
+        SKILL_REVIEW_FIRST_MESSAGE,
+        409,
+        SKILL_REVIEW_FIRST_FIX,
+      )
+    }
 
     if (refusal || isMissingApproval) {
       const status = refusal ? 400 : 403
@@ -936,6 +1050,10 @@ export async function buildBesidkaChatTools(input: {
       }
 
       const result = await besidkaTool.handler(callInput as never, context)
+
+      if (SKILL_REFERENCE_TOOLS.has(besidkaTool.name)) {
+        await addUnreviewedSkills()
+      }
 
       return frameUntrustedResult({
         slug: BESIDKA_CHAT_RESULT_SOURCE,

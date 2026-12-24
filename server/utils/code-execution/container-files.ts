@@ -23,6 +23,13 @@ export type ContainerFileRef
       containerId: string
       filename: string
     }
+    | {
+      /** Gemini returns the file itself; `fileId` is ours, never Google's. */
+      provider: 'google'
+      fileId: string
+      filename: string
+      base64: string
+    }
 
 export type ContainerFileDownloadFailure = 'too-large' | 'download-failed'
 
@@ -179,7 +186,7 @@ export function stripContainerFileReferences<TValue>(value: TValue): TValue {
 export function getContainerFileKey(ref: ContainerFileRef): string {
   return ref.provider === 'openai'
     ? `openai:${ref.containerId}:${ref.fileId}`
-    : `anthropic:${ref.fileId}`
+    : `${ref.provider}:${ref.fileId}`
 }
 
 export function buildAuthHeaders(
@@ -295,13 +302,14 @@ async function readAnthropicFileName(
  * The name of a container output file before it is downloaded, so the files
  * of one reply can be ordered and named before any is skipped. OpenAI names
  * the file in its citation; Anthropic answers it in the file's metadata,
- * which also says when the file is over the size cap.
+ * which also says when the file is over the size cap. A Gemini file already
+ * carries the name we gave it.
  */
 export async function readContainerFileName(
   input: Omit<DownloadContainerFileInput, 'knownName'>,
   logger: LoggerLike,
 ): Promise<ContainerFileNameResult> {
-  if (input.ref.provider === 'openai') {
+  if (input.ref.provider !== 'anthropic') {
     return { ok: true, filename: input.ref.filename || null }
   }
 
@@ -333,17 +341,49 @@ export async function readContainerFileName(
 }
 
 /**
+ * Decodes a file Gemini returned inline. The size is checked on the encoded
+ * text, so an oversized file is refused before it takes memory twice.
+ */
+function decodeInlineFile(
+  ref: Extract<ContainerFileRef, { provider: 'google' }>,
+  maxBytes: number,
+): ContainerFileDownload {
+  if (ref.base64.length > Math.ceil(maxBytes / 3) * 4) {
+    return { ok: false, reason: 'too-large' }
+  }
+
+  try {
+    const binary = atob(ref.base64)
+    const bytes = new Uint8Array(binary.length)
+
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index)
+    }
+
+    return { ok: true, bytes, filename: ref.filename }
+  } catch {
+    return { ok: false, reason: 'download-failed' }
+  }
+}
+
+/**
  * Downloads one container output file with the user's own key. Sequential by
  * design (the Worker allows 6 simultaneous connections), size-capped by
  * `Content-Length` and again while streaming, 30 s timeout, and
  * `redirect: 'manual'` because workerd throws on `redirect: 'error'`; a
- * redirect is a failure, never followed with credentials attached.
+ * redirect is a failure, never followed with credentials attached. A Gemini
+ * file came with the reply, so nothing is requested for it.
  */
 export async function downloadContainerFile(
   input: DownloadContainerFileInput,
   logger: LoggerLike,
 ): Promise<ContainerFileDownload> {
   const maxBytes = input.maxBytes ?? CODE_EXECUTION_MAX_FILE_BYTES
+
+  if (input.ref.provider === 'google') {
+    return decodeInlineFile(input.ref, maxBytes)
+  }
+
   const fetcher = input.fetcher ?? fetch
   const headers = buildAuthHeaders(input.ref.provider, input.apiKey)
 

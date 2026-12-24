@@ -1,4 +1,5 @@
 import type { KnowledgeItem } from '#shared/types/project-knowledge.d'
+import { OMITTED_HISTORY_NOTE } from '~~/server/utils/chats/history-budget'
 import {
   afterEach,
   beforeAll,
@@ -57,6 +58,7 @@ const mocks = vi.hoisted(() => ({
   isMemoryToolsEnabled: false,
   memoryWriteSawUntrustedResult: [] as boolean[],
   activeFlags: new Set<string>(),
+  buildArtifactContextBlock: vi.fn(),
   uiStreamOptions: [] as Array<Record<string, any>>,
   aiLoggerSet: vi.fn(),
   loadKnowledgeSendData: vi.fn(),
@@ -171,6 +173,23 @@ vi.mock('~~/server/utils/files/assistant-files', () => ({
       fileIds: [],
     }),
   ),
+}))
+
+vi.mock('~~/server/utils/artifacts/blob-store', () => ({
+  useArtifactBlobStore: () => ({}),
+}))
+
+vi.mock('~~/server/utils/artifacts/chat-artifacts', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/artifacts/chat-artifacts')
+    >(),
+    listChatArtifactIds: vi.fn(async () => []),
+  }
+})
+
+vi.mock('~~/server/utils/artifacts/context', () => ({
+  buildArtifactContextBlock: mocks.buildArtifactContextBlock,
 }))
 
 vi.mock('~~/server/utils/features/send-features', () => ({
@@ -508,6 +527,7 @@ async function readClientChunks() {
 function stubChatProvider(input: {
   toolCall?: boolean
   contextLength?: number
+  maxInputTokens?: number
   inputModalities?: string[]
 } = {}) {
   vi.stubGlobal('useChatProvider', vi.fn(() => ({
@@ -518,6 +538,7 @@ function stubChatProvider(input: {
       tools: ['web_search', 'image_generation'],
       toolCall: input.toolCall ?? true,
       contextLength: input.contextLength ?? ONE_MILLION_TOKENS,
+      maxInputTokens: input.maxInputTokens,
       maxOutputTokens: 128_000,
       modalities: {
         input: input.inputModalities ?? ['text'],
@@ -684,6 +705,8 @@ describe('project knowledge send-path wiring', () => {
     mocks.isMemoryToolsEnabled = false
     mocks.memoryWriteSawUntrustedResult = []
     mocks.activeFlags = new Set()
+    mocks.buildArtifactContextBlock.mockReset()
+    mocks.buildArtifactContextBlock.mockResolvedValue(null)
     mocks.uiStreamOptions = []
     mocks.loadKnowledgeSendData.mockReset()
     mocks.rerankModel = null
@@ -1933,6 +1956,139 @@ describe('project knowledge send-path wiring', () => {
       ]
     }
 
+    function longChatRows(
+      lastUsage?: Record<string, unknown>,
+      { turnCount = 4, textChars = LONG_TEXT_CHARS } = {},
+    ) {
+      return Array.from({ length: turnCount }, (_turn, index) => {
+        return [
+          createStoredMessage({
+            id: index * 2 + 1,
+            publicId: `user-old-${index}`,
+            role: 'user',
+            parts: [{ type: 'text', text: `Question ${index}` }],
+          }),
+          createStoredMessage({
+            id: index * 2 + 2,
+            publicId: `assistant-old-${index}`,
+            role: 'assistant',
+            parts: [{ type: 'text', text: `Answer ${index} ${'a'.repeat(
+              textChars,
+            )}` }],
+            usage: index === turnCount - 1 ? lastUsage : null,
+          }),
+        ]
+      }).flat()
+    }
+
+    function readHistoryPrompt(doStream: { mock: { calls: any[][] } }) {
+      return JSON.stringify(doStream.mock.calls[0]?.[0].prompt
+        .filter((message: any) => message.role !== 'system'))
+    }
+
+    it('counts the input limit of the model, not only its window '
+      + '(BES-221)', async () => {
+      stubChatProvider({ contextLength: 400_000 })
+
+      const whole = await runSend({
+        inProject: false,
+        messages: longChatRows(),
+        steps: [createTextChunks('The fifth of May.')],
+      })
+
+      expect(readHistoryPrompt(whole.doStream)).toContain('Question 0')
+
+      stubChatProvider({ contextLength: 400_000, maxInputTokens: 272_000 })
+
+      const cut = await runSend({
+        inProject: false,
+        messages: longChatRows(),
+        steps: [createTextChunks('The fifth of May.')],
+      })
+
+      expect(readHistoryPrompt(cut.doStream)).not.toContain('Question 0')
+      expect(readHistoryPrompt(cut.doStream)).toContain('Question 3')
+    })
+
+    it('decides on project knowledge with the history that is left '
+      + '(BES-221)', async () => {
+      stubChatProvider({ contextLength: QWEN_SIZED_WINDOW })
+
+      const { doStream } = await runSend({
+        messages: longChatRows({
+          ...measuredAssistantUsage,
+          inputTokens: 250_000,
+          firstStepInputTokens: 250_000,
+        }),
+        steps: [createTextChunks('The fifth of May.')],
+      })
+
+      expect(readHistoryPrompt(doStream)).toContain(OMITTED_HISTORY_NOTE)
+      expect(readKnowledgeAttributes()).toEqual(expect.objectContaining({
+        mode: 'full',
+        reason: 'within-budget',
+      }))
+    })
+
+    it('leaves out the oldest turns when the chat exceeds the window '
+      + '(BES-221)', async () => {
+      stubChatProvider({ contextLength: QWEN_SIZED_WINDOW })
+
+      const { doStream, writtenParts, assistantInsert } = await runSend({
+        inProject: false,
+        messages: longChatRows(),
+        steps: [createTextChunks('The fifth of May.')],
+      })
+      const prompt = JSON.stringify(
+        (doStream.mock.calls[0]?.[0] as any).prompt
+          .filter((message: any) => message.role !== 'system'),
+      )
+
+      expect(prompt).not.toContain('Question 1')
+      expect(prompt).toContain(OMITTED_HISTORY_NOTE)
+      expect(prompt).toContain('Question 2')
+      expect(prompt).toContain(USER_TEXT)
+      expect(mocks.aiLoggerSet).toHaveBeenCalledWith({
+        attributes: {
+          historyBudget: expect.objectContaining({ omittedMessages: 4 }),
+        },
+      })
+
+      const notice = {
+        type: 'data-omitted-context-files',
+        data: expect.objectContaining({ omittedMessages: 4 }),
+      }
+
+      expect(writtenParts).toContainEqual(notice)
+      expect(assistantInsert.parts).toContainEqual(notice)
+    })
+
+    it('keeps the cut in place while an artifact is in the context '
+      + '(BES-221)', async () => {
+      stubChatProvider({ contextLength: QWEN_SIZED_WINDOW })
+      mocks.activeFlags.add('artifacts')
+      mocks.buildArtifactContextBlock.mockResolvedValue('b'.repeat(60_000))
+
+      const omittedMessages: unknown[] = []
+
+      for (const turnCount of [32, 33, 34, 35]) {
+        mocks.aiLoggerSet.mockClear()
+
+        await runSend({
+          inProject: false,
+          messages: longChatRows(undefined, { turnCount, textChars: 30_000 }),
+          steps: [createTextChunks('The fifth of May.')],
+        })
+
+        omittedMessages.push(mocks.aiLoggerSet.mock.calls
+          .map(([fields]) => fields?.attributes?.historyBudget)
+          .find(Boolean)?.omittedMessages)
+      }
+
+      expect(omittedMessages[0]).toBeGreaterThan(0)
+      expect(new Set(omittedMessages).size).toBe(1)
+    })
+
     it('fits when the measured history leaves room', async () => {
       await runSend({
         messages: measuredRows(),
@@ -2036,9 +2192,15 @@ describe('project knowledge send-path wiring', () => {
           steps: [createTextChunks('The fifth of May.')],
         })
 
+        const historyBudget = mocks.aiLoggerSet.mock.calls
+          .map(([fields]) => fields?.attributes?.historyBudget)
+          .find(Boolean)
+
+        expect(historyBudget?.omittedTokens).toBeGreaterThanOrEqual(192_000)
+        expect(historyBudget?.omittedTokens).toBeLessThan(193_000)
         expect(readKnowledgeAttributes()).toEqual(expect.objectContaining({
-          mode: 'search',
-          reason: 'does-not-fit',
+          mode: 'full',
+          reason: 'within-budget',
         }))
       })
 

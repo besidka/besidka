@@ -9,9 +9,11 @@ import {
   formatSkillVersions,
   parseSkillSourceFilter,
   requiresEnableConfirmation,
+  showAcceptedSkillVersion,
   useSkillActions,
 } from '../../../app/composables/skills-library'
 import { createSkillSummary } from '../../setup/helpers/skills-ui'
+import { BESIDKA_CHAT_CLIENT_ID } from '#shared/utils/besidka-chat-client'
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
@@ -119,8 +121,37 @@ describe('skills-library helpers', () => {
       sourcePath: 'skills/x',
       sourceVersion: 'abcdef1234567890',
     }))).toBe('github.com/o/r/skills/x @ abcdef1')
+    expect(formatSkillSource(createSkillSummary({
+      sourceKind: 'mcp',
+      createdVia: 'mcp',
+      createdByClientId: 'client-abc',
+    }))).toBe('Added by a connected app')
+    expect(formatSkillSource(createSkillSummary({
+      sourceKind: 'mcp',
+      createdVia: 'mcp',
+      createdByClientId: BESIDKA_CHAT_CLIENT_ID,
+    }))).toBe('Created in a chat')
     expect(formatSkillSource(createSkillSummary({ sourceKind: 'mcp' })))
-      .toBe('Added by a connected app')
+      .toBe('Changed by an assistant')
+  })
+
+  it('shows an accepted version in the loaded detail at once', () => {
+    const { data } = useNuxtData('skills-library-detail-skill-1')
+
+    showAcceptedSkillVersion('skill-1', 3)
+
+    expect(data.value).toBeFalsy()
+
+    data.value = { name: 'a', currentVersion: 1, pendingVersion: 3 }
+    showAcceptedSkillVersion('skill-1', 3)
+
+    expect(data.value).toEqual({
+      name: 'a',
+      currentVersion: 3,
+      pendingVersion: null,
+      pendingVersionInfo: null,
+    })
+    data.value = undefined
   })
 
   it('shows the release tag instead of the commit for a tag-pinned skill', () => {

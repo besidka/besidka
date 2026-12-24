@@ -1280,6 +1280,47 @@ describe('resolveMemoryModel', () => {
     })
 
     it.each([
+      [
+        'google',
+        'useGoogle',
+        'gemini-4-neon',
+        { thinkingConfig: {} },
+        { google: { thinkingConfig: {}, cacheControl: { mode: 'OFF' } } },
+      ],
+      [
+        'anthropic',
+        'useAnthropic',
+        'claude-haiku-5-5',
+        { cacheControl: { type: 'ephemeral' }, sendReasoning: true },
+        { anthropic: { sendReasoning: true } },
+      ],
+    ])('writes no prompt cache with a %s model', async (
+      providerId,
+      factoryName,
+      modelId,
+      providerOptions,
+      expected,
+    ) => {
+      vi.stubGlobal(factoryName, vi.fn(async () => ({
+        instance: { id: modelId },
+        reasoning: undefined,
+        providerOptions,
+      })))
+
+      const { instantiateMemoryModel } = await loadResolver()
+      const instance = await instantiateMemoryModel({
+        scope: 'profile',
+        source: 'setting',
+        providerId: providerId as never,
+        gatewayId: null,
+        modelId,
+        modelName: modelId,
+      }, 9)
+
+      expect(instance.providerOptions).toEqual(expected)
+    })
+
+    it.each([
       ['vercel', 'vercel-gateway'],
       ['openrouter', 'openrouter'],
       ['cloudflare', 'cloudflare-gateway'],

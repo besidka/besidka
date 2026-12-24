@@ -1093,10 +1093,10 @@ describe('MCP skills domain', () => {
         })
     })
 
-    it('replaces an older pending version', async () => {
+    it('replaces an older pending version and says so', async () => {
       const { skillId } = await seedOwned()
 
-      await updateMcpSkill(context(), {
+      const first = await updateMcpSkill(context(), {
         id: skillId,
         baseVersion: 1,
         changes: [{ op: 'put', path: 'a.md', content: 'A\n' }],
@@ -1113,6 +1113,9 @@ describe('MCP skills domain', () => {
         pendingVersion: 3,
         replacedPendingVersion: 2,
       })
+      expect(first.message).not.toContain('replaced')
+      expect(second.message).toContain('This change replaced version 2')
+      expect(second.message).toContain('Tell the user.')
       expect(versions.map(version => version.version).sort()).toEqual([1, 3])
       expect((await skillRow(skillId)).pendingVersion).toBe(3)
     })

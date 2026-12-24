@@ -43,7 +43,13 @@ async function createClientHighlighting(): Promise<ClientHighlighting> {
     { ShikiStreamTokenizer: Tokenizer },
   ] = await importShiki()
   const engine = createJavaScriptRegexEngine()
-  const themes = [darkTheme.default, lightTheme.default]
+  const themes = [
+    {
+      ...darkTheme.default,
+      colorReplacements: CODE_THEME_DARK_COLOR_REPLACEMENTS,
+    },
+    lightTheme.default,
+  ]
   const pool = createCodeHighlighterPool({
     createHighlighter: () => {
       return createHighlighterCore({

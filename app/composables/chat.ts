@@ -452,13 +452,14 @@ export function shouldDisplayRegenerate(
 // Issue #263/#268 follow-up: recovery/regenerate of an unanswered last user
 // turn must never hit the streaming endpoint for a deep-research chat —
 // research turns are answered asynchronously by the poll loop, and the
-// streaming endpoint 400s for DR models. `userModel` is a global preference
-// (see useUserModel), decoupled from the chat it currently renders, so it can
-// drift after a mid-session model switch — the model check alone is not
-// robust. A present research job of ANY status (including a canceled one
-// still held in memory this session) is a model-independent second signal,
-// so a present job or a DR model selected either one marks this a research
-// context that must not auto-regenerate through the normal chat endpoint.
+// streaming endpoint 400s for DR models. `userModel` never restores a DR
+// model from the chat (see useOpenChatModel) and is a global preference
+// otherwise, so it can drift after a mid-session model switch — the model
+// check alone is not robust. A present research job of ANY status (including a
+// canceled one still held in memory this session) is a model-independent
+// second signal, so a present job or a DR model selected either one marks this
+// a research context that must not auto-regenerate through the normal chat
+// endpoint.
 export function shouldBlockGenerationRecovery(
   isDeepResearchModelSelected: boolean,
   hasResearchJob: boolean,

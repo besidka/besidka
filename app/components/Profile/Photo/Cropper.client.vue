@@ -64,7 +64,7 @@
             @pointerdown.stop="onBoxPointerDown($event, handle)"
           >
             <span
-              class="block rounded-full bg-white shadow ring-1 ring-black/20"
+              class="block rounded-full bg-white shadow ring-2 ring-accent"
               :class="handle.includes('-') ? 'size-3.5' : 'size-2.5'"
             />
           </span>

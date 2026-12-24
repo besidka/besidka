@@ -343,6 +343,7 @@ export function useAuth() {
             clearGoogleDrivePickDraft()
             preferenceStorage.removeItem('chat_input')
             usePastedTexts().value = []
+            useComposerAttachmentsHandOff().clear()
             preferenceStorage.removeItem('settings_reasoning_level')
             useLegalConsent().bindUser(null)
             clearNuxtData(BESIDKA_TOOL_PERMISSIONS_KEY)
@@ -387,6 +388,7 @@ export function useAuth() {
       clearGoogleDrivePickDraft()
       preferenceStorage.removeItem('chat_input')
       usePastedTexts().value = []
+      useComposerAttachmentsHandOff().clear()
       preferenceStorage.removeItem('settings_reasoning_level')
     },
     options,

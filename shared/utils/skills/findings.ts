@@ -20,7 +20,7 @@ import {
 } from '#shared/utils/skills/finding-rules-intent'
 import { scanSkillFrontmatter } from '#shared/utils/skills/frontmatter-findings'
 import {
-  HIDDEN_CHARACTER_PATTERN,
+  findHiddenCharacters,
   TAG_CHARACTER_RUN_PATTERN,
   decodeTagCharacters,
   isEmojiTagSequence,
@@ -46,7 +46,7 @@ export {
   showHiddenCharacters,
 } from '#shared/utils/skills/hidden-characters'
 
-export const SKILL_FINDING_RULES_VERSION = 3
+export const SKILL_FINDING_RULES_VERSION = 4
 
 export const SKILL_FINDING_TYPES = [
   'url',
@@ -902,23 +902,14 @@ function findPaddingRun(line: string): number {
   return -1
 }
 
-function findHiddenCharacters(line: string): { first: number, count: number } {
-  let first = -1
-  let count = 0
+function countHiddenCharacters(
+  line: string,
+): { first: number, count: number } {
+  const hidden = findHiddenCharacters(line).filter(({ character }) => {
+    return !isTagBlockCharacter(character)
+  })
 
-  for (const match of line.matchAll(HIDDEN_CHARACTER_PATTERN)) {
-    if (isTagBlockCharacter(match[0])) {
-      continue
-    }
-
-    count++
-
-    if (first === -1) {
-      first = match.index
-    }
-  }
-
-  return { first, count }
+  return { first: hidden[0]?.index ?? -1, count: hidden.length }
 }
 
 function findTagText(line: string): { index: number, text: string } | null {
@@ -1056,7 +1047,7 @@ function scanLine(
     })
   }
 
-  const hidden = findHiddenCharacters(line)
+  const hidden = countHiddenCharacters(line)
 
   if (hidden.first !== -1) {
     add({
