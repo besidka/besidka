@@ -360,7 +360,10 @@ import {
 } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
+import {
+  resolveRequestOrigin,
+  resolveRequestPublicOrigin,
+} from '~~/server/utils/request-public-origin'
 import { getCapabilityTools } from '~~/server/capabilities/index'
 import { getAllowedArtifactKinds } from '~~/server/capabilities/artifacts'
 import { buildDocumentsContextLine } from '~~/server/capabilities/documents'
@@ -4988,7 +4991,7 @@ export default defineEventHandler(async (event) => {
           let targetOrigin: string | undefined
 
           try {
-            targetOrigin = getRequestURL(event).origin
+            targetOrigin = resolveRequestOrigin(event)
           } catch (exception) {
             void exception
             targetOrigin = undefined

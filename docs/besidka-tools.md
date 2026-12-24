@@ -623,7 +623,7 @@ copy.
 - **What it returns**: `report` (one plain-text block; the chat description
   tells the model to show it verbatim in one code block) and the same data as
   fields: build id, MCP server version and server time; the chat slug, its app
-  URL from the runtime base URL, project id, whether it was branched from a
+  URL on the site the user is on (a PR preview gets its own host), project id, whether it was branched from a
   shared chat, the newest 10 messages (1 to 20) with id, role, time, status,
   model, provider, token total, reasoning level and tool call counters, and
   the generation guard state (ids of the messages holding a lease in KV, ids

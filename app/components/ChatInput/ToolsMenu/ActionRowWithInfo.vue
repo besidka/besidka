@@ -4,7 +4,7 @@
     :data-testid="testId"
   >
     <div
-      class="relative flex items-center gap-2.5 w-full min-h-9 max-md:min-h-11 px-2 py-1 rounded-box text-sm hover:bg-base-200"
+      class="relative flex items-center gap-2.5 w-full min-h-9 pointer-coarse:min-h-12 px-2 py-1 rounded-box text-sm hover:bg-base-200"
     >
       <Icon
         v-if="icon"

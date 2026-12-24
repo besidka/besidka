@@ -679,6 +679,7 @@ export function getAffectedTests(changedFiles) {
   ]
   const besidkaToolsChatTests = [
     'tests/unit/server/utils/ai/tool-index-prefetch.spec.ts',
+    'tests/unit/server/utils/besidka-tools/site-url.spec.ts',
     'tests/unit/server/utils/besidka-tools/chat-adapter.spec.ts',
     'tests/unit/server/utils/besidka-tools/skill-update-preview.spec.ts',
     'tests/unit/server/utils/ai/tool-index.spec.ts',
@@ -1285,6 +1286,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/chats-shares-branch.spec.ts',
     'tests/integration/api/chats-shares-handoff.spec.ts',
     'tests/integration/api/chats-share-create.spec.ts',
+    'tests/integration/api/chats-share-get.spec.ts',
     'tests/integration/api/chats-share-check.spec.ts',
     'tests/unit/utils/chats/share-pii-check.spec.ts',
     'tests/unit/utils/share-pii.spec.ts',
@@ -3741,7 +3743,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern:
         /^(server\/utils\/(auth-logging|auth-request|request-public-origin)\.ts|server\/api\/auth\/\[\.\.\.all\]\.ts|server\/routes\/\.well-known\/(oauth-authorization-server|openid-configuration)\.get\.ts|server\/routes\/\.well-known\/oauth-protected-resource\/.*\.ts)$/,
-      tests: authSecurityTests,
+      tests: [
+        ...authSecurityTests,
+        ...chatShareTests,
+        ...pushNotificationTests,
+        'tests/unit/server/api/chats-support-info.spec.ts',
+        'tests/unit/server/utils/mcp/private-tool.spec.ts',
+        'tests/unit/utils/research/start.spec.ts',
+      ],
     },
     {
       pattern: /^server\/db\/schemas\/auth\.ts$/,

@@ -45,7 +45,12 @@ export function stubMcpToolGlobals(context: Record<string, unknown>) {
     return definition
   })
   vi.stubGlobal('useEvent', () => {
-    return { context }
+    return {
+      context: {
+        cloudflare: { url: new URL('https://besidka.com/mcp') },
+        ...context,
+      },
+    }
   })
   vi.stubGlobal('useDb', () => {
     return { marker: 'db' }

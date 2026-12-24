@@ -289,6 +289,29 @@ async function sendToSubscription(
   }
 }
 
+function readUrlHost(url: string): string | null {
+  try {
+    return new URL(url).host
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Compares hosts, not whole origins: rows saved before BES-447 hold an
+ * `http://` origin, because h3 reports http for every request on Workers.
+ */
+function isSameHost(
+  storedOrigin: string | null,
+  targetOrigin: string,
+): boolean {
+  const targetHost = readUrlHost(targetOrigin)
+
+  return Boolean(storedOrigin)
+    && targetHost !== null
+    && readUrlHost(storedOrigin as string) === targetHost
+}
+
 // Sequential, not Promise.allSettled — Workers cap simultaneous connections
 // at 6, and a notification arriving a beat later across someone's several
 // devices costs nothing, so there is no reason to parallelize this.
@@ -335,7 +358,9 @@ export async function sendPushNotificationToUser(
   // caller/environment that never passes targetOrigin) so this can never
   // silently drop a notification.
   const originMatchedSubscriptions = targetOrigin
-    ? subscriptions.filter(subscription => subscription.origin === targetOrigin)
+    ? subscriptions.filter((subscription) => {
+      return isSameHost(subscription.origin, targetOrigin)
+    })
     : []
   const subscriptionsToNotify = originMatchedSubscriptions.length > 0
     ? originMatchedSubscriptions

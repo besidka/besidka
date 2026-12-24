@@ -91,6 +91,30 @@ describe('withMcpPrivateTool', () => {
     })
   })
 
+  it('gives link builders the preview host the client called', async () => {
+    const origin = 'https://pr-1015-besidka.chernenko.workers.dev'
+    const withMcpPrivateTool = await loadWrapper({
+      mcpAuth: AUTH,
+      cloudflare: { url: new URL(`${origin}/mcp`) },
+    })
+    const config = (await import('#app/nuxt')).useRuntimeConfig()
+
+    config.authAdditionalAllowedHosts = '*-besidka.chernenko.workers.dev'
+
+    const tool = withMcpPrivateTool('list_memory', async (_args, context) => {
+      return { siteUrl: context.siteUrl }
+    })
+
+    await expect(tool({})).resolves.toEqual({
+      content: [{ type: 'text', text: JSON.stringify({ siteUrl: origin }) }],
+    })
+    expect(mocks.requireMcpLegalConsent).toHaveBeenCalledWith(
+      42,
+      'https://besidka.com',
+      mocks.db,
+    )
+  })
+
   it('gives a tool no question on an older MCP version', async () => {
     const withMcpPrivateTool = await loadWrapper({ mcpAuth: AUTH })
     const handler = vi.fn(async () => {

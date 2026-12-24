@@ -1,6 +1,6 @@
 import type { BesidkaToolContext } from '~~/server/utils/besidka-tools/types'
 import type { McpSkillContext } from '~~/server/utils/mcp/private/skills'
-import { resolveMcpSiteUrl } from '~~/server/utils/mcp/auth'
+import { resolveBesidkaToolSiteUrl } from '~~/server/utils/besidka-tools/site-url'
 
 export function buildMcpSkillContext(
   context: BesidkaToolContext,
@@ -12,7 +12,7 @@ export function buildMcpSkillContext(
     userId: context.userId,
     clientId: context.clientId,
     logger: context.logger,
-    siteUrl: context.siteUrl ?? resolveMcpSiteUrl(),
+    siteUrl: resolveBesidkaToolSiteUrl(context),
     acceptsUpdate: context.isApprovedInFull === true,
     isGoogleDerived: context.isGoogleDerived,
   }

@@ -43,7 +43,7 @@ came to about 50 px on an iPhone and left the row short of room to tap.
 `--sab` is declared on `:root`, so it did resolve inside the `showModal()`
 dialog (custom properties inherit from the DOM parent, not the top layer);
 the value was just too small. The sheet box keeps `p-0`, so there is one
-padding only, and the action rows stay `max-md:min-h-11` (44 px). The padding
+padding only, and the action rows stay `pointer-coarse:min-h-12` (48 px). The padding
 lives inside the `max-h-[85dvh]` box and scrolls with the content, so the
 height cap is unchanged. The popover at md+ is untouched. Every composer
 sheet takes the same value: the model picker, the skill, connector, artifact
@@ -68,7 +68,7 @@ and Image uploads moved there because the menu no longer fit a phone screen.
 **The menu opens scrolled to the bottom.** With no section to show (a tap on
 "+"), `focusSection(null)` sets the scroll area's `scrollTop` to its
 `scrollHeight` in both shells, so Add sits under the thumb even when the list
-is taller than the screen (most accounts see 470 to 580 px of rows against 330
+is taller than the screen (most accounts see 500 to 620 px of rows against 330
 to 390 px of room on a small phone). A keyboard open focuses the first Add row
 (Attach files), which is then in view, so focus is never hidden (WCAG 2.4.11).
 
@@ -480,8 +480,9 @@ narrow font could wrap, which would grow the caption by one line.
 whose single row animates `0fr` to `1fr` in 160 ms (`ease-out`, off under
 `motion-reduce`), with the content in a `min-h-0 overflow-hidden` child. While
 closed the wrapper is `inert` and `invisible` (`visibility` is transitioned
-with the rows, so it stays visible for the whole collapse and flips at the
-end), which removes the content from the tab order and the accessibility tree.
+only on close, so it stays visible for the whole collapse and flips at the
+end; on open it changes at once, because a control that is still hidden can't
+take focus, and the Run code confirmation focuses "Turn on"), which removes the content from the tab order and the accessibility tree.
 The content stays mounted, so tests assert `data-open` / `inert` rather than
 absence.
 
@@ -490,7 +491,8 @@ absence.
   focus to the nearest stable control, only if focus was really lost. That is
   the first checked, non-inert radio of the `[data-section]` the vanishing
   element sits in and outside it (the web search provider group when the Exa
-  depth row collapses), then the checked radio of `.js-reasoning-level-group`
+  depth row collapses), then the switch of that section (the Run code switch
+  after "Turn on" or "Not now"), then the checked radio of `.js-reasoning-level-group`
   (any checked radio as a last fallback). `ToggleRow` and the inline
   save button use it on unmount. `Reveal` calls `restoreToolsMenuFocus` with
   `force` when it closes around the focused control, because the control stays
@@ -774,7 +776,7 @@ files are never listed inline. It emits `open-google-drive` and closes the menu
 first, like every other row.
 
 The row is `ToolsMenu/ActionRowWithInfo.vue`: the same one-row height as its
-neighbors (`min-h-9`, `max-md:min-h-11`) with a click-to-open info button
+neighbors (`min-h-9`, `pointer-coarse:min-h-12`) with a click-to-open info button
 after the title (`tools-action-google-drive-info`, the `lucide:info` icon at
 size 14, `aria-label` "About Google Drive in chats", `aria-expanded`,
 `aria-controls`) that toggles an `InfoNote` under the row
@@ -813,7 +815,7 @@ key" / "Add an Exa key" link per missing key under the provider control
 (`web-search-add-key-list`, only rendered when at least one link exists, so
 the section spacing is unchanged otherwise). The list starts `mt-2` below the
 control, and each link is a full-row tap target with the same minimum height
-as an action row (`min-h-9`, `max-md:min-h-11`), the same text size, icon and
+as an action row (`min-h-9`, `pointer-coarse:min-h-12`), the same text size, icon and
 arrow, and a hover background.
 
 ## Project row

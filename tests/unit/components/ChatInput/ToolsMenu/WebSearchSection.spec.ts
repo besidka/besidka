@@ -652,7 +652,7 @@ describe('ChatInput/ToolsMenu/WebSearchSection', () => {
 
       for (const link of links) {
         expect(link.classes()).toEqual(
-          expect.arrayContaining(['min-h-9', 'max-md:min-h-11']),
+          expect.arrayContaining(['min-h-9', 'pointer-coarse:min-h-12']),
         )
       }
     })

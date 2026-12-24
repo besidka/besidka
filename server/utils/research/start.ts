@@ -12,11 +12,11 @@ import { getModel } from '#shared/utils/model'
 import { getModelResearch } from '#shared/utils/research'
 import { createError } from 'evlog'
 import { and, count, eq, inArray } from 'drizzle-orm'
-import { getRequestURL } from 'nuxt/server'
 import * as schema from '~~/server/db/schema'
 import { assertModelNotDeprecated } from '~~/server/utils/chats/deprecated-model'
 import { mapResearchProviderError, normalizeChatError } from '~~/server/utils/chats/errors'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { resolveRequestOrigin } from '~~/server/utils/request-public-origin'
 import { buildResearchAssistModelInstance } from '~~/server/utils/research/assist-model'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
@@ -142,7 +142,7 @@ export async function startResearchJobForChat(
   let origin: string | undefined
 
   try {
-    origin = getRequestURL(input.event).origin
+    origin = resolveRequestOrigin(input.event)
   } catch (exception) {
     void exception
     origin = undefined

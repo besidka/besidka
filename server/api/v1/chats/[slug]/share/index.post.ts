@@ -12,6 +12,7 @@ import {
 } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
 import { createGoogleDataShareOptInError } from '~~/server/utils/google/data-guard'
 
 const paramsRules = z.object({
@@ -163,12 +164,11 @@ export default defineEventHandler(async (event) => {
     .set({ shared: true })
     .where(eq(schema.chats.id, chat.id))
 
-  const baseUrl = (useRuntimeConfig().public.baseUrl as string)
-    .replace(/\/$/, '')
+  const siteUrl = resolveRequestPublicOrigin(event)
 
   return {
     slug,
-    url: `${baseUrl}/shared/${slug}`,
+    url: `${siteUrl}/shared/${slug}`,
     expiresAt,
     indexable,
     showFiles: body.data.showFiles,

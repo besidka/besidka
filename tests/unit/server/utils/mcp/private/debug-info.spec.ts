@@ -287,18 +287,24 @@ describe('resolveDebugRuntime', () => {
     config.public.privacyEmail = originalPrivacyEmail
   })
 
+  it('keeps the site URL the caller is on', () => {
+    const siteUrl = 'https://pr-1015-besidka.chernenko.workers.dev'
+
+    expect(resolveDebugRuntime(siteUrl).siteUrl).toBe(siteUrl)
+  })
+
   it('reads the support email, never the privacy email', () => {
     config.public.supportEmail = 'support@besidka.com'
     config.public.privacyEmail = 'privacy@besidka.com'
 
-    expect(resolveDebugRuntime().supportEmail).toBe('support@besidka.com')
+    expect(resolveDebugRuntime('https://besidka.com').supportEmail).toBe('support@besidka.com')
   })
 
   it('leaves the support email empty when it is not configured', () => {
     config.public.supportEmail = ''
     config.public.privacyEmail = 'privacy@besidka.com'
 
-    expect(resolveDebugRuntime().supportEmail).toBe('')
+    expect(resolveDebugRuntime('https://besidka.com').supportEmail).toBe('')
   })
 })
 

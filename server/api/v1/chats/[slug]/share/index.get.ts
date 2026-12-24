@@ -7,6 +7,7 @@ import {
 import { defineEventHandler } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
 import {
   isShareVisibleForGoogleData,
   listChatGoogleItemNames,
@@ -77,8 +78,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const baseUrl = (useRuntimeConfig().public.baseUrl as string)
-    .replace(/\/$/, '')
+  const siteUrl = resolveRequestPublicOrigin(event)
 
   return {
     hasFiles,
@@ -91,7 +91,7 @@ export default defineEventHandler(async (event) => {
         googleOptInAt: share.googleOptInAt,
       }),
       slug: share.slug,
-      url: share.slug ? `${baseUrl}/shared/${share.slug}` : null,
+      url: share.slug ? `${siteUrl}/shared/${share.slug}` : null,
       expiresAt: share.expiresAt,
       indexable: share.indexable && !holdsGoogleData,
       showFiles: share.showFiles,

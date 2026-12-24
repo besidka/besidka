@@ -1,6 +1,6 @@
 import type { McpPrivateToolContext } from '~~/server/utils/mcp/private-tool'
 import type { McpConnectorContext } from '~~/server/utils/mcp/private/connectors'
-import { resolveMcpSiteUrl } from '~~/server/utils/mcp/auth'
+import { resolveBesidkaToolSiteUrl } from '~~/server/utils/besidka-tools/site-url'
 
 export function buildMcpConnectorContext(
   context: McpPrivateToolContext,
@@ -11,6 +11,6 @@ export function buildMcpConnectorContext(
     userId: context.userId,
     clientId: context.clientId,
     logger: context.logger,
-    siteUrl: resolveMcpSiteUrl(),
+    siteUrl: resolveBesidkaToolSiteUrl(context),
   }
 }

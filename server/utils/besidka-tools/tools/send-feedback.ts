@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { FEEDBACK_FLAG, FEEDBACK_MESSAGE_MAX } from '#shared/utils/feedback'
 import { defineBesidkaTool } from '~~/server/utils/besidka-tools/define'
 import { sendFeedbackFromTool } from '~~/server/utils/feedback/tool'
-import { resolveMcpSiteUrl } from '~~/server/utils/mcp/auth'
+import { resolveBesidkaToolSiteUrl } from '~~/server/utils/besidka-tools/site-url'
 
 const inputSchema = {
   message: z
@@ -69,7 +69,7 @@ export const sendFeedbackBesidkaTool = defineBesidkaTool({
       clientId: context.clientId,
       message: input.message,
       rating: input.rating,
-      siteUrl: resolveMcpSiteUrl(),
+      siteUrl: resolveBesidkaToolSiteUrl(context),
       logger: context.logger,
     })
 

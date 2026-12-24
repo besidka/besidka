@@ -1,3 +1,4 @@
+import type { RequestEvent } from 'nuxt/server'
 import type {
   BesidkaToolContext,
   BesidkaToolLogValue,
@@ -21,6 +22,7 @@ import {
   isMcpAdminTool,
   isMcpWriteTool,
 } from '~~/server/utils/mcp/tool-scopes'
+import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
 
 export type McpLogValue = BesidkaToolLogValue
 
@@ -72,6 +74,9 @@ export function withMcpPrivateTool<Args>(
       userId: auth.userId,
       clientId: auth.clientId,
       scopes: auth.scopes,
+      get siteUrl() {
+        return resolveRequestPublicOrigin(event as unknown as RequestEvent)
+      },
       db,
       logger,
       log,

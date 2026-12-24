@@ -11,7 +11,6 @@ import { listChatGenerationLeases } from '~~/server/utils/chats/generation-in-pr
 import { listChatConnectorStates } from '~~/server/utils/connectors/chat-selection'
 import { listConnectors } from '~~/server/utils/connectors/store'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { resolveMcpSiteUrl } from '~~/server/utils/mcp/auth'
 import { listMyFeatures } from '~~/server/utils/mcp/private/features'
 import { toIsoTimestamp } from '~~/server/utils/mcp/private/text'
 import { toReportLabel } from '~~/server/utils/usage/report-text'
@@ -397,7 +396,7 @@ export function buildDebugContactLine(supportEmail: string): string {
   return email ? `Send this block to ${email}.` : ''
 }
 
-export function resolveDebugRuntime(): Pick<
+export function resolveDebugRuntime(siteUrl: string): Pick<
   DebugInfoOptions,
   'siteUrl' | 'buildId' | 'supportEmail'
 > {
@@ -406,7 +405,7 @@ export function resolveDebugRuntime(): Pick<
   const supportEmail = config.public.supportEmail
 
   return {
-    siteUrl: resolveMcpSiteUrl(),
+    siteUrl,
     buildId: typeof buildId === 'string' ? buildId : null,
     supportEmail: typeof supportEmail === 'string' ? supportEmail : '',
   }

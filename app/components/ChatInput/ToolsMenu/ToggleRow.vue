@@ -1,7 +1,7 @@
 <template>
   <label
     ref="row"
-    class="flex items-center gap-2.5 w-full min-h-9 max-md:min-h-11 px-2 py-1 rounded-box text-sm"
+    class="flex items-center gap-2.5 w-full min-h-9 pointer-coarse:min-h-12 px-2 py-1 rounded-box text-sm"
     :class="disabled
       ? 'cursor-not-allowed'
       : 'cursor-pointer hover:bg-base-200'"
