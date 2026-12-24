@@ -6230,6 +6230,7 @@ export function getAffectedTests(changedFiles) {
       pattern: /^server\/utils\/evlog-drains\.ts$/,
       tests: [
         'tests/unit/utils/evlog-drains.spec.ts',
+        'tests/unit/utils/evlog-axiom-workers.spec.ts',
         'tests/integration/server/evlog-client-ingest-guard-plugin.spec.ts',
       ],
     },
