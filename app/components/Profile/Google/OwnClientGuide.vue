@@ -36,8 +36,7 @@
             rel="noopener"
             data-testid="google-byo-guide-page-link"
           >
-            How to create your own Google client
-          </NuxtLink>
+            How to create your own Google client</NuxtLink>
           shows these steps in a short video.
         </p>
         <ol data-testid="google-byo-guide-steps">
@@ -68,8 +67,7 @@
               rel="noopener"
               data-testid="google-byo-guide-personal-help-link"
             >
-              Google's help page
-            </NuxtLink>.
+              Google's help page</NuxtLink>.
             If a few people you know should use the client too, create an
             External project instead and follow the External path in step 3.
             The console opens the project it used last, so check that the
