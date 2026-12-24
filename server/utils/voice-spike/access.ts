@@ -110,10 +110,27 @@ export async function readSpikeProviderKey(
   userId: number,
   provider: 'openai' | 'google' | 'anthropic' | 'deepseek',
 ): Promise<string> {
-  const row = await useDb().query.keys.findFirst({
-    where: { userId, provider },
-    columns: { apiKey: true },
-  })
+  const query = useDb().query.keys
+  // One fixed provider per read, as the Google token boundary test asks.
+  const reads = {
+    openai: () => query.findFirst({
+      where: { userId, provider: 'openai' },
+      columns: { apiKey: true },
+    }),
+    google: () => query.findFirst({
+      where: { userId, provider: 'google' },
+      columns: { apiKey: true },
+    }),
+    anthropic: () => query.findFirst({
+      where: { userId, provider: 'anthropic' },
+      columns: { apiKey: true },
+    }),
+    deepseek: () => query.findFirst({
+      where: { userId, provider: 'deepseek' },
+      columns: { apiKey: true },
+    }),
+  }
+  const row = await reads[provider]()
 
   if (!row?.apiKey) {
     throw createError({ message: `No ${provider} key`, status: 422 })
