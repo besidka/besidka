@@ -12,6 +12,7 @@
     <span />
     <input
       ref="field"
+      v-early-input="syncValue"
       :value="value"
       type="text"
       :autocomplete="autocomplete"
@@ -25,6 +26,7 @@
   <input
     v-else
     ref="field"
+    v-early-input="syncValue"
     :value="value"
     type="text"
     class="input input-lg w-full text-center font-mono tracking-widest"
@@ -39,6 +41,8 @@
 </template>
 
 <script setup lang="ts">
+import { vEarlyInput } from '~/utils/early-input-directive'
+
 type OtpVariant = 'totp' | 'backup-code'
 
 const props = withDefaults(defineProps<{
@@ -80,12 +84,26 @@ function sanitize(raw: string): string {
   return raw.replace(/\D/g, '').slice(0, maxlength.value)
 }
 
-function onInput(event: Event) {
-  const target = event.target as HTMLInputElement
-  const sanitized = sanitize(target.value)
+/**
+ * Also runs for a code entered before hydration. That code is never sent by
+ * itself, because a browser can restore an old one on reload and each wrong
+ * code counts toward the account lock. The person presses the button instead.
+ */
+function syncValue(): string {
+  if (!field.value) {
+    return ''
+  }
 
-  target.value = sanitized
+  const sanitized = sanitize(field.value.value)
+
+  field.value.value = sanitized
   value.value = sanitized
+
+  return sanitized
+}
+
+function onInput() {
+  const sanitized = syncValue()
 
   if (sanitized.length === maxlength.value) {
     emit('complete', sanitized)

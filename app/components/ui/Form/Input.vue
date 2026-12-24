@@ -21,6 +21,7 @@
       <input
         ref="field"
         v-model="value"
+        v-early-input="dispatchInput"
         :autocomplete="autocomplete"
         :type="type"
         :placeholder="placeholder"
@@ -63,6 +64,7 @@
 
 <script setup lang="ts">
 import type { FieldProps, FieldExposed } from '~/types/field.d'
+import { vEarlyInput } from '~/utils/early-input-directive'
 
 const props = withDefaults(defineProps<FieldProps>(), {
   type: 'text',
@@ -80,6 +82,10 @@ const value = defineModel<string | number>() as Ref<string | number>
 
 if (toValue(props.value) && !value.value) {
   value.value = toValue(props.value) ?? ''
+}
+
+const dispatchInput = () => {
+  field.value?.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
 const dispatchChange = () => {
