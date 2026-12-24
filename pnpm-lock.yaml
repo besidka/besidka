@@ -356,8 +356,8 @@ importers:
         specifier: ^10.17.0
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       evlog:
-        specifier: 2.37.1
-        version: 2.37.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.161.0)(rolldown@1.5.1)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.5.1)(rollup@4.69.0)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))))(ai@7.1.18(zod@4.6.7))(express@5.3.0(supports-color@10.2.2))(h3@2.0.8(crossws@0.4.17(srvx@1.0.8)))(hono@4.13.27)(nitropack@2.14.0(@parcel/watcher@2.5.6)(acorn@8.18.0)(better-sqlite3@13.2.0)(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@opentelemetry/api@1.9.1)(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)(valibot@1.4.2(typescript@6.0.3))(zod@4.6.7))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.161.0)(rolldown@1.5.1)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(ofetch@1.5.1)(react@19.3.1)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        specifier: 2.40.1
+        version: 2.40.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.161.0)(rolldown@1.5.1)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.5.1)(rollup@4.69.0)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))))(ai@7.1.18(zod@4.6.7))(express@5.3.0(supports-color@10.2.2))(h3@2.0.8(crossws@0.4.17(srvx@1.0.8)))(hono@4.13.27)(nitropack@2.14.0(@parcel/watcher@2.5.6)(acorn@8.18.0)(better-sqlite3@13.2.0)(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@opentelemetry/api@1.9.1)(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)(valibot@1.4.2(typescript@6.0.3))(zod@4.6.7))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.161.0)(rolldown@1.5.1)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(ofetch@1.5.1)(react@19.3.1)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       fflate:
         specifier: 0.8.4
         version: 0.8.4
@@ -416,8 +416,8 @@ importers:
         specifier: ^3.0.2
         version: 3.0.2
       unpdf:
-        specifier: ^2.2.3
-        version: 2.2.3
+        specifier: ^3.1.0
+        version: 3.1.0
       vue:
         specifier: 3.6.0-rc.20
         version: 3.6.0-rc.20(typescript@6.0.3)
@@ -612,8 +612,8 @@ importers:
         specifier: 4.0.1
         version: 4.0.1
       write-excel-file:
-        specifier: 4.1.1
-        version: 4.1.1
+        specifier: 4.1.23
+        version: 4.1.23
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -639,8 +639,8 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
       lucide-react:
-        specifier: 1.95.0
-        version: 1.95.0(react@19.3.1)
+        specifier: 1.96.0
+        version: 1.96.0(react@19.3.1)
       marked:
         specifier: 18.4.4
         version: 18.4.4
@@ -5520,6 +5520,10 @@ packages:
   anynum@1.0.1:
     resolution: {integrity: sha512-N6//FLET/tXYNM/F6ABca1oH6fWB+KlTt909Le28WMDBk8oaT4vY17DCrwg2MvmuqUKt3Ni4N5dGJ/EoBgcO6A==}
 
+  archiver-node@9.0.1:
+    resolution: {integrity: sha512-oA70BujuJW5zCzpPUZKLrDpk0Xi26bxHA85JuPENs8pji7Xo2MEYLGR2W7BGrMqJz8VC56Sp8CkaKzpVLk/2kA==}
+    engines: {node: '>=20'}
+
   archiver@8.0.0:
     resolution: {integrity: sha512-fV1orZfsnPn9BaSByR/qE67rJCLJEy2Ox5bq7nJh+jquWaNh6Sfec75kJ2T6PtdGUbPQlrVoSVCEOa5SdiTQ1g==}
     engines: {node: '>=18'}
@@ -6946,8 +6950,8 @@ packages:
     resolution: {integrity: sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==}
     engines: {node: '>=18.0.0'}
 
-  evlog@2.37.1:
-    resolution: {integrity: sha512-DVvNKgBKKMiSjsJq8AfsSWDvy5ol8U0nnf+LbTHU5Mi68CaOq7WQDgUVaN1q1N2ov+aVQ5jhGNHDZtM+sFfung==}
+  evlog@2.40.1:
+    resolution: {integrity: sha512-6MvCZR/udpBPso81oPKNuvM9JKz4ZcxarUNPpHm4B4tRyXEb0zSRHLVxD2gRSb3USy1IyoHZgxZtkzDpU6nNPg==}
     engines: {node: '>=18.0.0'}
     hasBin: true
     peerDependencies:
@@ -6962,7 +6966,7 @@ packages:
       eve: '>=0.30.0'
       express: '>=5.3.0'
       fastify: '>=5.12.8'
-      h3: ^1.15.11
+      h3: ^1.15.11 || ^2.0.0
       hono: '>=4.13.17'
       next: '>=16.4.5'
       nitro: '>=3.0.0-0 <4.0.0-0 || >=3.0.260311-beta <4.0.0-0 || >=3.0.261029-rc <4.0.0-0 || >=3.0.261103-rc <4.0.0-0'
@@ -8191,8 +8195,8 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react@1.95.0:
-    resolution: {integrity: sha512-fPg1dm4dSJH0dxfjPSm08KfAXWxOm4p/uUJABiN4usg3fYueVD7pMkp7ndtHigv84aKGSTQFnpdN41f8cP0Bfg==}
+  lucide-react@1.96.0:
+    resolution: {integrity: sha512-ctA7nWIg+xWPGZZDZbvoQuwelmaE0jFLu4NDujKRCLvIH49gV7K/IC0ed+B45YeKo3Gxkd7cEnbups/9k07hhw==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -9426,6 +9430,10 @@ packages:
     resolution: {integrity: sha512-AhNB2KgKeVJr16nK9LLZbJNWnYoT23ZrumNKFDebHBdkC8KHSqWo871JAUhoWC/RtjEVdqNMFpM6qrwRbaUqpw==}
     engines: {node: '>=18'}
 
+  readdir-glob@4.0.1:
+    resolution: {integrity: sha512-T2HwtCT/Sn2Jyq4kAE8wTmCU4idCaK3EIuB2KXrZpiDozauIlW2JOhSQJUSJml8JHdKU8QoITVbOm3d+p2ZTYg==}
+    engines: {node: '>=20'}
+
   readdirp@5.0.0:
     resolution: {integrity: sha512-9u/XQ1pvrQtYyMpZe7DXKv2p5CNvyVwzUB6uhLAnQwHMSgKMBR62lc7AHljaeteeHXn11XTAaLLUVZYVZyuRBQ==}
     engines: {node: '>= 20.19.0'}
@@ -10431,8 +10439,8 @@ packages:
     resolution: {integrity: sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw==}
     engines: {node: '>= 10.0.0'}
 
-  unpdf@2.2.3:
-    resolution: {integrity: sha512-fDdQW4Wh+fYow4W0/Cid+Hh4ql1hw3RxhpwXCVHrDzwOpcptqww5QejjssClz7l/srO1S8ObdYswXQbtg+bjbg==}
+  unpdf@3.1.0:
+    resolution: {integrity: sha512-QR8UEfSvfKoj6dJ94p9Ao91ozcyGQlUHwYs3/ev0fYXW++WMBo7KFQYQ9VAvnDzbx+WHeaf/ZsacUaUqnWfhYg==}
     peerDependencies:
       '@napi-rs/canvas': ^0.1.69 || ^1.0.0
       pdfjs-dist: '*'
@@ -11217,8 +11225,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  write-excel-file@4.1.1:
-    resolution: {integrity: sha512-MUnCnNtQrcZek832ZcU24uU0rSphFmKPD1DvIjXOlygVb93CV7Tme6H3jUTkxsMmjB2W7HIzERzjqTi5kui71A==}
+  write-excel-file@4.1.23:
+    resolution: {integrity: sha512-VYEiR67txclobqW09uqQq7vL2JQfxgjCXnStnSWcTBHeslYjEoRpATpDCXQEoOy7Vd8e2aAr4ssMtfvCnaWawg==}
     engines: {node: '>=18'}
 
   ws@8.23.1:
@@ -17547,6 +17555,21 @@ snapshots:
 
   anynum@1.0.1: {}
 
+  archiver-node@9.0.1:
+    dependencies:
+      async: 3.2.6
+      buffer-crc32: 1.0.0
+      is-stream: 4.0.1
+      normalize-path: 3.0.0
+      readable-stream: 4.7.0
+      readdir-glob: 4.0.1
+      tar-stream: 3.2.0
+      zip-stream: 7.0.5
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+
   archiver@8.0.0:
     dependencies:
       async: 3.2.6
@@ -18894,7 +18917,7 @@ snapshots:
     dependencies:
       eventsource-parser: 3.1.1
 
-  evlog@2.37.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.161.0)(rolldown@1.5.1)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.5.1)(rollup@4.69.0)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))))(ai@7.1.18(zod@4.6.7))(express@5.3.0(supports-color@10.2.2))(h3@2.0.8(crossws@0.4.17(srvx@1.0.8)))(hono@4.13.27)(nitropack@2.14.0(@parcel/watcher@2.5.6)(acorn@8.18.0)(better-sqlite3@13.2.0)(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@opentelemetry/api@1.9.1)(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)(valibot@1.4.2(typescript@6.0.3))(zod@4.6.7))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.161.0)(rolldown@1.5.1)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(ofetch@1.5.1)(react@19.3.1)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
+  evlog@2.40.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.161.0)(rolldown@1.5.1)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.5.1)(rollup@4.69.0)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))))(ai@7.1.18(zod@4.6.7))(express@5.3.0(supports-color@10.2.2))(h3@2.0.8(crossws@0.4.17(srvx@1.0.8)))(hono@4.13.27)(nitropack@2.14.0(@parcel/watcher@2.5.6)(acorn@8.18.0)(better-sqlite3@13.2.0)(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@opentelemetry/api@1.9.1)(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)(valibot@1.4.2(typescript@6.0.3))(zod@4.6.7))(ioredis@5.11.1(supports-color@10.2.2))(oxc-parser@0.161.0)(rolldown@1.5.1)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(ofetch@1.5.1)(react@19.3.1)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
     optionalDependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.161.0)(rolldown@1.5.1)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.5.1)(rollup@4.69.0)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       ai: 7.1.18(zod@4.6.7)
@@ -20299,7 +20322,7 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-react@1.95.0(react@19.3.1):
+  lucide-react@1.96.0(react@19.3.1):
     dependencies:
       react: 19.3.1
 
@@ -22484,6 +22507,10 @@ snapshots:
     dependencies:
       minimatch: 10.2.6
 
+  readdir-glob@4.0.1:
+    dependencies:
+      minimatch: 11.0.19
+
   readdirp@5.0.0: {}
 
   readdirp@5.1.1: {}
@@ -23956,7 +23983,7 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unpdf@2.2.3: {}
+  unpdf@3.1.0: {}
 
   unpipe@1.0.0: {}
 
@@ -24712,9 +24739,14 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  write-excel-file@4.1.1:
+  write-excel-file@4.1.23:
     dependencies:
+      archiver-node: 9.0.1
       fflate: 0.8.4
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
 
   ws@8.23.1: {}
 

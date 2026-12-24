@@ -1,5 +1,5 @@
 import writeExcelFile from 'write-excel-file/universal'
-import type { Cell as ExcelCell, SheetData } from 'write-excel-file/universal'
+import type { CellObject, SheetData } from 'write-excel-file/universal'
 import { PINNED_DOCUMENT_DATE } from '../constants.ts'
 import { stampOoxml } from '../stamp/ooxml.ts'
 import type { Cell, XlsxSpec } from '../spec/v1.ts'
@@ -33,6 +33,8 @@ const COLUMN_FORMATS: Record<string, string | undefined> = {
 }
 const FUTURE_FUNCTIONS = ['IFS', 'XLOOKUP', 'CONCAT']
 const DEFAULT_COLUMN_WIDTH = 14
+
+type ExcelCell = CellObject | null
 
 function parseIsoDate(value: string): Date {
   const hasTime = value.length > 10
@@ -97,8 +99,8 @@ function buildCell(
   const body = cell.formula.startsWith('=') ? cell.formula.slice(1) : cell.formula
 
   return {
-    type: 'Formula',
-    value: prefixFutureFunctions(body),
+    type: Number,
+    formula: prefixFutureFunctions(body),
     format: columnType === 'string' ? undefined : format,
   }
 }
@@ -117,7 +119,7 @@ function styleCell(
     return cell
   }
 
-  if (cell === null || cell === undefined) {
+  if (cell === null) {
     return { value: undefined, ...cleaned }
   }
 
