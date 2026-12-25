@@ -6,6 +6,7 @@ import { reconstructGeneratedImageParts } from '~~/server/utils/files/reconstruc
 import { markDeletedConnectorImages } from '~~/server/utils/files/connector-images'
 import { rewriteBranchedChatFileParts } from '~~/server/utils/files/rewrite-share-file-urls'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
+import { listChatVoiceCalls } from '~~/server/utils/voice-chat/cost'
 import { chatHoldsGoogleData } from '~~/server/utils/tool-approval/google'
 import { defineEventHandler } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
@@ -102,8 +103,13 @@ export default defineEventHandler(async (event) => {
     )
   }
 
-  const [messagesWithGeneratedImages, latestResearchJob] = await Promise.all([
+  const [
+    messagesWithGeneratedImages,
+    voiceCalls,
+    latestResearchJob,
+  ] = await Promise.all([
     restoreMessageImages(),
+    listChatVoiceCalls(db, userId, chat.id),
     db.query.researchJobs.findFirst({
       where: { chatId: chat.id },
       orderBy: { id: 'desc' },
@@ -119,6 +125,7 @@ export default defineEventHandler(async (event) => {
       messages: chat.messages,
     }),
     messages: messagesWithGeneratedImages,
+    voiceChatCost: voiceCalls.reduce((sum, entry) => sum + entry.cost, 0),
     activeResearchJob: isVisibleResearchJob(latestResearchJob)
       ? toResearchJobView(latestResearchJob)
       : null,

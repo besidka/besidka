@@ -467,6 +467,24 @@ describe('Chat/ContextPanel', () => {
         .toBe('Chat total')
     })
 
+    it('shows what voice chats cost as their own badge', async () => {
+      data.value = ownedData({
+        chat: {
+          ...ownedData().chat,
+          cost: { amount: 0.55, isEstimated: true },
+          voiceChat: { amount: 0.05, seconds: 62 },
+        },
+      })
+
+      const wrapper = await mountPanel()
+      const badge = wrapper.get(testId('chat-context-voice-chat-cost'))
+
+      expect(badge.text()).toBe('~$0.05')
+      expect(badge.attributes('data-tooltip')).toBe(
+        'Voice chat, 1 min 2 s. Included in the chat total, estimated',
+      )
+    })
+
     it('shows no badges for a plain chat', async () => {
       data.value = ownedData()
 

@@ -68,6 +68,7 @@ const STATS = {
   },
   cost: { amount: 0.1, isEstimated: false },
   unpricedReplies: 0,
+  voiceChats: { calls: 0, seconds: 0, cost: 0 },
   models: [{ model: 'gpt-5.4', replies: 3, cost: 0.1 }],
   activeDays: 2,
   periodDays: 30,

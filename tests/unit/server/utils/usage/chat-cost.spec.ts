@@ -240,6 +240,33 @@ describe('getChatCost', () => {
     expect(cost.total?.amount).toBeCloseTo(0.007)
   })
 
+  it('adds the voice calls of the chat', async () => {
+    testDb.insertVoiceCall({
+      userId: 7, chatId: 1, activeSeconds: 60, cost: 0.05,
+    })
+    testDb.insertVoiceCall({
+      userId: 7, chatId: 1, activeSeconds: 30, standbySeconds: 30, cost: 0.035,
+    })
+    testDb.insertVoiceCall({
+      userId: 7, chatId: 2, activeSeconds: 60, cost: 0.05,
+    })
+
+    const cost = await getChatCost(testDb.db, 7, SLUG)
+    const report = formatChatCostReport(cost)
+
+    expect(cost.voiceChats).toEqual([{
+      model: 'gpt-live-1.2',
+      provider: 'openai',
+      calls: 2,
+      seconds: 120,
+      cost: expect.closeTo(0.085),
+    }])
+    expect(cost.total?.amount).toBeCloseTo(0.092)
+    expect(cost.total?.isEstimated).toBe(true)
+    expect(report).toContain('Voice chat, gpt-live-1.2')
+    expect(report).toMatch(/Time +2 min/)
+  })
+
   it('answers 404 for another user\'s chat', async () => {
     await expect(getChatCost(testDb.db, 8, SLUG)).rejects.toMatchObject({
       status: 404,
