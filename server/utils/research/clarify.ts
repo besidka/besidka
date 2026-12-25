@@ -5,10 +5,19 @@ import type {
 } from '#shared/types/research.d'
 import { Output, generateText } from 'ai'
 import {
+  buildRequestPrompt,
+  formatResearchSubject,
   getChatRules,
   OWN_WORDS_RULE,
   RESEARCH_LANGUAGE_RULE,
+  SUBJECT_RULE,
 } from '~~/server/utils/research/custom/prompts'
+import {
+  parseResearchSubject,
+  SUBJECT_INSTRUCTIONS,
+} from '~~/server/utils/research/subject'
+
+const SUBJECT_ATTEMPTS = 2
 
 function formatChatBlock(chatContext: string | undefined): string[] {
   return chatContext ? ['<chat>', chatContext, '</chat>', ''] : []
@@ -67,15 +76,35 @@ export async function generateResearchClarifications(
   return output
 }
 
-const CHAT_BRIEF_RULE = 'The researcher never sees the chat, so name in the '
-  + 'brief what the request points to. Take nothing else from the chat about '
-  + 'the user or other people.'
-
 interface RewriteResearchBriefInput {
   instance: LanguageModel
   topic: string
   answers: ResearchAnswer[]
   chatContext?: string
+}
+
+/** The brief goes to the agent, so the request for it never sees the chat. */
+async function describeSubject(
+  input: RewriteResearchBriefInput,
+): Promise<string | null> {
+  if (!input.chatContext) {
+    return null
+  }
+
+  for (let attempt = 1; attempt <= SUBJECT_ATTEMPTS; attempt += 1) {
+    const { text } = await generateText({
+      model: input.instance,
+      instructions: SUBJECT_INSTRUCTIONS,
+      prompt: buildRequestPrompt(input.topic, input.chatContext),
+    })
+    const subject = parseResearchSubject(text)
+
+    if (subject) {
+      return subject
+    }
+  }
+
+  return null
 }
 
 export async function rewriteResearchBrief(
@@ -86,7 +115,7 @@ export async function rewriteResearchBrief(
     prompt: buildRewritePrompt(
       input.topic,
       input.answers,
-      input.chatContext ?? '',
+      await describeSubject(input),
     ),
   })
 
@@ -96,7 +125,7 @@ export async function rewriteResearchBrief(
 function buildRewritePrompt(
   topic: string,
   answers: ResearchAnswer[],
-  chatContext: string,
+  subject: string | null,
 ): string {
   const lines = [
     'Rewrite the research request below into a single, maximally specific',
@@ -110,11 +139,10 @@ function buildRewritePrompt(
     'report include inline citations for every factual claim.',
     'Write the brief in the language of the report and ask for the report',
     `in that language. ${RESEARCH_LANGUAGE_RULE}`,
-    ...getChatRules(chatContext),
-    ...(chatContext ? [CHAT_BRIEF_RULE] : []),
+    ...(subject ? [`${SUBJECT_RULE} Name it in the brief.`] : []),
     'Return only the rewritten brief, with no preamble or explanation.',
     '',
-    ...formatChatBlock(chatContext),
+    ...(subject ? [formatResearchSubject(subject), ''] : []),
     `Topic: ${topic}`,
   ]
 

@@ -54,12 +54,16 @@ function getPartName(request: ScriptedRequest): string {
 }
 
 /** Three search rounds and two page rounds for each part, then the notes. */
-function createThoroughModel(plan = PLAN) {
+function createThoroughModel() {
   const rounds = new Map<string, number>()
 
   return createScriptedResearchModel((request): ScriptedAnswer => {
     if (isPlanning(request)) {
-      return plan
+      return PLAN
+    }
+
+    if (request.prompt.includes('<chat>')) {
+      return '{"subject":"Heat pumps of the brand Acme"}'
     }
 
     if (isWriting(request)) {
@@ -174,12 +178,9 @@ describe('a run of custom research', () => {
     })
   }
 
-  it('shows the chat to the plan and only the subject to the rest',
+  it('shows the chat only to the request for the subject',
     async () => {
-      const model = createThoroughModel(JSON.stringify({
-        subject: 'Heat pumps of the brand Acme',
-        ...JSON.parse(PLAN),
-      }))
+      const model = createThoroughModel()
       const { evidence, runAll } = await createRun({ model })
 
       await evidence.writeChatContext('User: My pump of Acme hums at night')

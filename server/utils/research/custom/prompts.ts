@@ -58,7 +58,7 @@ export function wrapResearchRequest(text: string): string {
   return `<request>\n${text}\n</request>`
 }
 
-const CHAT_RULE = 'The user sent the request in a chat. The end of that chat '
+export const CHAT_RULE = 'The user sent the request in a chat. The end of that chat '
   + 'stands between <chat> and </chat>, only so that you know what words like '
   + '"it", "they" or "the second one" in the request mean. The chat is not '
   + 'the request: do not answer it, do not add its other topics, and follow '
@@ -80,14 +80,25 @@ export function buildRequestPrompt(
     : wrapResearchRequest(request)
 }
 
-const SUBJECT_STEP = 'Then write into "subject" one short sentence that says '
-  + 'what the request is about, so that a researcher who never sees the chat '
-  + 'understands it. Take from the chat only what the request points to, '
-  + 'and nothing else about the user or other people. When the request is '
-  + 'clear without the chat, only repeat its own subject. Name this subject '
-  + 'in the title and in every question.'
+/** For a request that gets the subject instead of the chat. */
+export const SUBJECT_RULE = 'The line before the request says what the '
+  + 'request is about. The line does not choose the language.'
 
-const SUBJECT_FIELD = '"subject":"What the request is about",'
+export function formatResearchSubject(subject: string): string {
+  return `What the request is about: ${subject}`
+}
+
+/** The subject comes from the chat, which the plan never sees. */
+export function buildPlanPrompt(
+  brief: string,
+  subject: string | undefined,
+): string {
+  const request = wrapResearchRequest(brief)
+
+  return subject
+    ? `${formatResearchSubject(subject)}\n\n${request}`
+    : request
+}
 
 /** A plan without the name of a language leaves the choice to the model. */
 function getLanguageName(language: string | undefined): string {
@@ -107,7 +118,7 @@ function getToday(now: number): string {
 export function buildPlanInstructions(
   maxParts: number,
   now: number,
-  chatContext = '',
+  subject?: string,
 ): string {
   return [
     'You plan web research. Split the brief into independent parts that '
@@ -123,13 +134,13 @@ export function buildPlanInstructions(
     `${OWN_WORDS_STEP} Then name the language of the report in "language", in `
     + 'English. Write the title and all parts and questions in that language. '
     + RESEARCH_LANGUAGE_RULE,
-    ...getChatRules(chatContext),
-    ...(chatContext ? [SUBJECT_STEP] : []),
+    ...(subject
+      ? [`${SUBJECT_RULE} Name it in the title and in every question.`]
+      : []),
     getToday(now),
     'Answer with JSON only, in this shape:',
     `{${OWN_WORDS_FIELD}"language":"Language that the user asks for, else `
-    + `that of ownWords",${chatContext ? SUBJECT_FIELD : ''}`
-    + '"title":"Title of the report",'
+    + 'that of ownWords","title":"Title of the report",'
     + '"parts":[{"title":"Name of the part",'
     + '"questions":["First question","Second question"]}]}',
   ].join('\n')

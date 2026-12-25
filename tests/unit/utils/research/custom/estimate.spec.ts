@@ -46,7 +46,7 @@ describe('estimateResearchCost', () => {
 
     expect(added).toBeGreaterThan(5000)
     expect(added).toBeLessThan(10_000)
-    expect(inChat.outputTokens).toEqual(plain.outputTokens)
+    expect(inChat.outputTokens.high - plain.outputTokens.high).toBe(300)
     expect(estimateResearchCost(createInput('standard', { chatContext: '' })))
       .toEqual(plain)
   })

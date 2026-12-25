@@ -75,7 +75,7 @@ asks for `advance` between rounds and for the named steps in a round.
 | Step | Does | Leaves behind |
 |---|---|---|
 | `advance` | Gives up lost steps, adds up the usage, decides what comes next, ends the run | `progress` on the job |
-| `plan` | One request: splits the brief into parts, with the end of the chat as context | `plan.json` |
+| `plan` | One request: splits the brief into parts. In a chat, a small request before it writes the subject | `plan.json` |
 | `segment-<n>` | The model searches and reads in a loop, then writes notes with source ids. Two run at the same time | `notes/segment-<n>.json` |
 | `report`, `report-2` | One request: the report from all notes. The second is the only retry | `reports/<step>.json` |
 
@@ -103,18 +103,20 @@ asks for `advance` between rounds and for the named steps in a round.
   about the report, not about the request: when the plan named the language of
   the request, an English question that asked for a report in Ukrainian got an
   English one.
-- **The plan reads the end of the chat, no later step does** (BES-741). "How
-  much do they cost" after a talk about batteries once gave a report on heat
-  pumps. `buildResearchChatContext` takes the text of up to 8 of the last
-  messages, 1,500 characters of each and 6,000 in all, and only the clarifying
-  questions and the plan get it, in a `<chat>` block before `<request>`. The
-  plan then writes one sentence with the subject (`subject` in `plan.json`, at
-  most 300 characters), and the parts and the report get that sentence with the
-  brief. So a search query never comes from a step that saw the chat, apart from
-  the questions of the plan itself. The field stands after `language`, and the
-  prompt says that the chat does not choose the language. A first message gets
-  the same prompts as before. When a model twice writes no plan that can be
-  read, the general plan knows only the request.
+- **One sentence carries the chat into the run** (BES-741). "How much do they
+  cost" after a talk about batteries once gave a report on heat pumps.
+  `buildResearchChatContext` takes the text of up to 8 of the last messages,
+  1,500 characters of each and 6,000 in all. Only two requests get it, in a
+  `<chat>` block before `<request>`: the one for the clarifying questions, and a
+  small one at the start of the plan step that writes the subject of the request
+  (`server/utils/research/subject.ts`, at most 300 characters, `subject` in
+  `plan.json`). The plan, the parts and the report get that sentence with the
+  brief. Do not give the chat to the plan to save the request: its questions
+  become searches, and a plan that saw a chat about an illness asked about
+  "medical refrigerators" (Claude Haiku 5.5, 2 of 7 runs), although the prompt
+  forbade it. Because the plan sees no chat, the language comes from the request
+  alone, too. A first message gets the same prompts as before. When a model
+  twice writes no subject that can be read, the run knows only the request.
 - **A small account waits, and can still lose a part.** A new Kimi account may send three
   requests a minute, one at a time, and one search a second. A refused search is
   sent again up to four times (`withRateLimitRetry`), and the searches of
@@ -460,9 +462,9 @@ tokens of the plan, the segments and the report, plus the searches and page
 reads. The cap that the start card offers is the high end, rounded up to 5
 cents, from $0.05 to $25.
 
-- The end of the chat counts once, for the plan, and its sentence about the
-  subject in every request (BES-741). At most this adds about 3,000 tokens to
-  the plan and 100 to each later request. The request for the clarifying
+- The end of the chat counts once, for the request that writes the subject, and
+  the subject in every request (BES-741). At most this adds a request of about
+  3,500 tokens and 100 tokens to each later one. The request for the clarifying
   questions is outside of the estimate, as before.
 - The token numbers in `server/utils/research/custom/estimate.ts` are
   assumptions about the shape of a run. The live runs below confirm them.

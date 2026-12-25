@@ -17,11 +17,13 @@ const CLARIFICATIONS = {
   ],
 }
 
-function createModel(text: string) {
+function createModel(...texts: string[]) {
   const calls: LanguageModelV4CallOptions[] = []
   const model = new MockLanguageModelV4({
     doGenerate: async (options) => {
       calls.push(options)
+
+      const text = texts[Math.min(calls.length, texts.length) - 1]!
 
       return {
         content: [{ type: 'text', text }],
@@ -81,22 +83,36 @@ describe('generateResearchClarifications', () => {
 describe('the chat before the topic', () => {
   const chatContext = 'User: Tell me about home batteries'
 
-  it('reaches both requests of a hosted agent', async () => {
-    const questions = createModel(JSON.stringify(CLARIFICATIONS))
-    const brief = createModel('The brief')
-    const topic = 'What do they cost?'
+  const topic = 'What do they cost?'
+
+  it('reaches the questions of a hosted agent', async () => {
+    const { model, calls } = createModel(JSON.stringify(CLARIFICATIONS))
 
     await generateResearchClarifications({
-      instance: questions.model, topic, chatContext,
-    })
-    await rewriteResearchBrief({
-      instance: brief.model, topic, answers: [], chatContext,
+      instance: model, topic, chatContext,
     })
 
-    for (const { calls } of [questions, brief]) {
-      expect(JSON.stringify(calls[0]!.prompt))
-        .toContain(quote(`<chat>\n${chatContext}\n</chat>\n\nTopic: ${topic}`))
-    }
+    expect(JSON.stringify(calls[0]!.prompt))
+      .toContain(quote(`<chat>\n${chatContext}\n</chat>\n\nTopic: ${topic}`))
+  })
+
+  it('reaches the brief only as a sentence', async () => {
+    const { model, calls } = createModel(
+      'Batteries!', '{"subject":"Home batteries"}', 'The brief',
+    )
+
+    expect(await rewriteResearchBrief({
+      instance: model, topic, answers: [], chatContext,
+    })).toBe('The brief')
+
+    const [first, , last] = calls.map(({ prompt }) => JSON.stringify(prompt))
+
+    expect(calls).toHaveLength(3)
+    expect(first).toContain(chatContext)
+    expect(last).not.toContain(chatContext)
+    expect(last).toContain(quote(
+      `What the request is about: Home batteries\n\nTopic: ${topic}`,
+    ))
   })
 
   it('leaves no trace in the prompt of a first message', async () => {

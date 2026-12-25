@@ -1632,10 +1632,10 @@ what the app asks for, so the model can run more. Pages that the model opens
 itself are counted when the provider reports them, but have no limit of their
 own. The cost cap is approximate, and time is the limit that always holds. The run goes on after the tab is closed; stop writes the report from
 what is there, cancel ends it. (c) **Input.** The request and the
-answers. Inside a chat also its end, for the questions and the plan only: the
-text of up to 8 of the last messages, at most 6,000 characters (BES-741). The
-plan writes one sentence about the subject, and only that sentence goes to the
-later steps, so that a search query holds no more than the request points to.
+answers. Inside a chat also its end, for the questions and for one sentence
+about the subject only: the text of up to 8 of the last messages, at most 6,000
+characters (BES-741). Only that sentence goes to the plan and the later steps,
+so that a search query holds no more than the request points to.
 Never earlier messages, memory, project knowledge or files. (d)
 **Stored.** Text of results and pages: never. Brief, end of the chat, plan,
 notes and draft:

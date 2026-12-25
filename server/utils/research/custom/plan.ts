@@ -9,14 +9,20 @@ import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import { addReasoningRoom } from '~~/server/utils/research/custom/reasoning'
 import {
   buildPlanInstructions,
+  buildPlanPrompt,
   buildRequestPrompt,
 } from '~~/server/utils/research/custom/prompts'
+import {
+  parseResearchJson,
+  parseResearchSubject,
+  SUBJECT_INSTRUCTIONS,
+} from '~~/server/utils/research/subject'
 
 const PLAN_OUTPUT_TOKENS = 8000
-const PLAN_ATTEMPTS = 2
+const SUBJECT_OUTPUT_TOKENS = 1000
+const ATTEMPTS = 2
 const MAX_QUESTIONS = 4
 const TITLE_CHARACTERS = 200
-const SUBJECT_CHARACTERS = 300
 const QUESTION_CHARACTERS = 400
 
 /** The name goes into later prompts, so it can hold nothing but a name. */
@@ -29,7 +35,6 @@ const RUSSIAN_LETTERS = /[ыэъё]/iu
 const planSchema = z.object({
   language: z.string().trim().regex(LANGUAGE_PATTERN).optional()
     .catch(undefined),
-  subject: z.string().trim().optional().catch(undefined),
   title: z.string().trim().default(''),
   parts: z.array(z.object({
     title: z.string().trim().min(1),
@@ -53,43 +58,18 @@ function resolvePlanLanguage(
     : language
 }
 
-/**
- * Reads the plan out of an answer that may carry a code fence or a sentence
- * around the JSON. Structured output is not used, because many models behind
- * a gateway do not support it.
- */
 export function parseResearchPlan(
   text: string,
   maxParts: number,
 ): ResearchPlan | null {
-  const start = text.indexOf('{')
-  const end = text.lastIndexOf('}')
-
-  if (start === -1 || end <= start) {
-    return null
-  }
-
-  let value: unknown
-
-  try {
-    value = JSON.parse(text.slice(start, end + 1))
-  } catch {
-    return null
-  }
-
-  const parsed = planSchema.safeParse(value)
+  const parsed = planSchema.safeParse(parseResearchJson(text))
 
   if (!parsed.success) {
     return null
   }
 
-  const subject = parsed.data.subject?.replace(/\s+/g, ' ')
-    .slice(0, SUBJECT_CHARACTERS)
-    .toWellFormed()
-
   return {
     language: resolvePlanLanguage(parsed.data.language, parsed.data.title),
-    ...(subject ? { subject } : {}),
     title: parsed.data.title.slice(0, TITLE_CHARACTERS),
     parts: parsed.data.parts.slice(0, maxParts).map((part) => {
       const questions = part.questions.length > 0
@@ -124,8 +104,7 @@ export function createFallbackResearchPlan(
   return { title: topic.slice(0, 100), parts: parts.slice(0, maxParts) }
 }
 
-/** Splits the brief into parts. Throws only when the model cannot answer. */
-export async function planResearch(input: {
+interface PlanResearchInput {
   model: ResearchModel
   tracker: ResearchTracker
   signal: AbortSignal
@@ -134,38 +113,68 @@ export async function planResearch(input: {
   chatContext?: string
   maxParts: number
   now: number
-}): Promise<ResearchPlan> {
-  const { brief, chatContext = '', maxParts, model, now, signal, tracker } = input
-  let lastError: unknown
+}
 
-  for (let attempt = 1; attempt <= PLAN_ATTEMPTS; attempt += 1) {
+/**
+ * Asks until the answer can be read, `null` when it never can. Throws only
+ * when the model cannot answer.
+ */
+async function requestJson<Answer>(
+  input: PlanResearchInput,
+  request: {
+    instructions: string
+    prompt: string
+    outputTokens: number
+    parse: (text: string) => Answer | null
+  },
+): Promise<Answer | null> {
+  const { model, signal, tracker } = input
+
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
     const { text, error } = await generateResearchText({
       model,
       tracker,
       signal,
-      instructions: buildPlanInstructions(maxParts, now, chatContext),
-      prompt: buildRequestPrompt(brief, chatContext),
+      instructions: request.instructions,
+      prompt: request.prompt,
       maxOutputTokens: addReasoningRoom(
-        PLAN_OUTPUT_TOKENS,
+        request.outputTokens,
         model.reasoningLevel,
       ),
     })
-    const plan = parseResearchPlan(text, maxParts)
+    const answer = request.parse(text)
 
-    if (plan) {
-      return plan
+    if (answer) {
+      return answer
     }
-
-    lastError = error
 
     if (error) {
-      break
+      throw error
     }
   }
 
-  if (lastError) {
-    throw lastError
-  }
+  return null
+}
 
-  return createFallbackResearchPlan(brief, maxParts)
+/** Splits the brief into parts. Throws only when the model cannot answer. */
+export async function planResearch(
+  input: PlanResearchInput,
+): Promise<ResearchPlan> {
+  const { brief, chatContext, maxParts, now } = input
+  const subject = chatContext
+    ? await requestJson(input, {
+      instructions: SUBJECT_INSTRUCTIONS,
+      prompt: buildRequestPrompt(brief, chatContext),
+      outputTokens: SUBJECT_OUTPUT_TOKENS,
+      parse: parseResearchSubject,
+    }) ?? undefined
+    : undefined
+  const plan = await requestJson(input, {
+    instructions: buildPlanInstructions(maxParts, now, subject),
+    prompt: buildPlanPrompt(brief, subject),
+    outputTokens: PLAN_OUTPUT_TOKENS,
+    parse: text => parseResearchPlan(text, maxParts),
+  }) ?? createFallbackResearchPlan(subject ?? brief, maxParts)
+
+  return subject ? { ...plan, subject } : plan
 }

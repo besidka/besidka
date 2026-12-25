@@ -1591,7 +1591,8 @@ of legal changes (2026-12-24).
 - **Text.** The Privacy Policy said that the rest of the chat is not sent. A
   follow-up question then lost its subject. Now the model that the user picked
   gets the text of up to 8 of the last messages, about 6,000 characters, for its
-  questions and for the plan. Only one sentence about the subject goes on.
+  questions and for one sentence that says what the request is about. Only that
+  sentence goes on to the plan, the searches and the report.
 - **Search queries** can name what the request points to. The prompt asks for
   nothing else from the chat, which is an instruction and not a check, and the
   policy says so.

@@ -57,8 +57,10 @@ are rejected server-side (see the dedicated section below).
 
 The agent gets one text, the brief. When the request comes inside a chat, the
 assist model reads the end of that chat (`buildResearchChatContext`: up to 8
-messages, 6,000 characters) for the clarifying questions and for the brief, and
-the brief names what the request points to. The agent never gets the messages.
+messages, 6,000 characters) for the clarifying questions and for one sentence
+that says what the request is about. It writes the brief from the request, the
+answers and that sentence, without the messages, because the agent turns the
+brief into searches.
 In a chat with Google data the assist model gets none of them either: the agent
 writes its own search queries, and nobody can check those against the
 allow-list.
