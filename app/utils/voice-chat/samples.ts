@@ -1,4 +1,4 @@
-/** A recorded sample per voice, made by `scripts/voice-chat-samples.mjs`. */
+/** One recorded sample per voice and language (`docs/chats/voice-chat.md`). */
 const SAMPLES_PATH = '/voice-chat/samples'
 
 const SAMPLE_LANGUAGES = ['en', 'uk'] as const
