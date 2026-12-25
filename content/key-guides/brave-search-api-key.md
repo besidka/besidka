@@ -61,4 +61,4 @@ requirements:
 
 **Costs.** Search costs $5 per 1,000 requests, and Brave gives $5 of free credit every month per plan. Using the free credit requires attribution to Brave. To cap spending, open the Usage limits page and set **Monthly usage limit** to $5.
 
-**Deep research.** The same key also powers deep research on any chat model: turn it on in the **+** menu. With a Brave key, the model works from longer extracts of the search results and does not open full pages. You see an estimate and set a cost limit before it starts.
+**Deep research.** The same key also powers deep research on almost any chat model: switch it on in Labs, then turn it on in the **+** menu. With a Brave key, the model works from longer extracts of the search results and does not open full pages. You see an estimate and set a cost limit before it starts.

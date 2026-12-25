@@ -59,4 +59,4 @@ requirements:
 
 **Costs.** The free tier gives $10 every month, and the allowance resets monthly. A one-time $10 bonus comes on top. After that, search starts at $4 per 1,000 requests.
 
-**Deep research.** The same key also powers deep research on any chat model: turn it on in the **+** menu. With an Exa key, the model searches and also reads full pages. You see an estimate and set a cost limit before it starts.
+**Deep research.** The same key also powers deep research on almost any chat model: switch it on in Labs, then turn it on in the **+** menu. With an Exa key, the model searches and also reads full pages. You see an estimate and set a cost limit before it starts.

@@ -1,6 +1,6 @@
 ---
 title: Using Labs
-order: 9
+order: 10
 description: Labs is where you turn optional features on or off and see which ones use your own API keys.
 updatedAt: '2026-11-30'
 ---
@@ -15,8 +15,8 @@ Labs is a page of switches for features on your account. It is not a paid plan, 
 
 **Good to know**
 
-- Among the switches that start off are **Code execution**, **Code execution with files**, **Google Drive**, **Your own Google client**, **Gmail** and **Google Calendar**.
-- Only the two **Code execution** switches show "Uses your API keys". Your provider bills that use.
+- Among the switches that start off are **Code execution**, **Code execution with files**, **Deep research on any model**, **Google Drive**, **Your own Google client**, **Gmail** and **Google Calendar**.
+- The **Code execution** and **Deep research** switches show "Uses your API keys". Your providers bill that use.
 - **Artifacts**, **Documents**, **Connectors** and **Skills** are on for everyone. You can still switch them off.
 - If you saved a Google client, turning off **Your own Google client** or **Google Drive** asks you to confirm and deletes it.
 - **Include my account in gradual rollouts and experiments** lets you opt out at any time.
