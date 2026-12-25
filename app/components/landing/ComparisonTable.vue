@@ -31,11 +31,14 @@
           :key="column"
           role="columnheader"
           scope="col"
-          class="py-1.5 text-center text-xs font-bold
+          class="pb-1.5 text-center text-xs font-bold
             max-[21rem]:text-[0.6875rem] md:py-2.5 md:text-sm"
-          :class="columnIndex === 0
-            ? 'text-(--color-accent-text) md:rounded-t-xl md:bg-base-100/50'
-            : 'text-base-content'"
+          :class="[
+            columnIndex === 0
+              ? 'text-(--color-accent-text) md:rounded-t-xl md:bg-base-100/50'
+              : 'text-base-content',
+            { 'pt-1.5': heading },
+          ]"
         >
           {{ column }}
         </th>
