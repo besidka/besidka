@@ -426,6 +426,4 @@ a restore.
 
 ## Not built yet
 
-- The notice about the new legal texts. The change that opens the flag to
-  users must add it (`docs/legal.md`, "Voice chats (BES-702): decisions")
 - OpenRouter (BES-713) and the turn-based chain for other keys (BES-704)
