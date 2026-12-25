@@ -460,6 +460,9 @@ exactly what `isnotnull` is testing for.
   matters more than a clean split, replace the bare `tostring(...)` with
   `coalesce(tostring(attributes['ai']['webSearchProvider']),
   tostring(['providerId']))` in both widgets.
+- **Deep research is not in these charts.** They read `ai-stream` events, and
+  a research run writes `research-run` instead, with its own search provider
+  and number of searches (`docs/custom-research.md`, "Logs").
 - **This lives in Axiom, not this repo.** The dashboard is a separate,
   ungitted Axiom project (its own widget-editor UI) — this section is the
   reference the owner pastes the APL from, not something this codebase

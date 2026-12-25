@@ -1,8 +1,9 @@
-import type { ResearchProviderId } from '#shared/types/research.d'
+import type * as schema from '~~/server/db/schema'
 
+/** `provider` is the value of the key row, such as `vercel-gateway`. */
 export async function getDecryptedProviderKey(
   userId: number,
-  provider: ResearchProviderId,
+  provider: typeof schema.keys.$inferSelect['provider'],
 ): Promise<string | null> {
   const data = await useDb().query.keys.findFirst({
     where: {

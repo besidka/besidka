@@ -1,65 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FakePeer } from '../../../setup/helpers/fake-voice-peer'
 import type { VoiceTransportEvent } from '~/utils/voice-chat/transport'
 import {
   createOpenAiLiveTransport,
   parseOpenAiLiveEvent,
 } from '~/utils/voice-chat/openai-live'
 
-class FakeChannel extends EventTarget {
-  readyState = 'open'
-  sent: Record<string, unknown>[] = []
-
-  send(data: string) {
-    this.sent.push(JSON.parse(data))
-  }
-
-  receive(event: unknown) {
-    this.dispatchEvent(new MessageEvent('message', {
-      data: typeof event === 'string' ? event : JSON.stringify(event),
-    }))
-  }
-}
-
-class FakePeer extends EventTarget {
-  static last: FakePeer
-  channel = new FakeChannel()
-  iceGatheringState = 'complete'
-  connectionState = 'new'
-  localDescription: { sdp: string } | null = null
-  answer: unknown = null
-  tracks: unknown[] = []
-  close = vi.fn()
-
-  constructor() {
-    super()
-    FakePeer.last = this
-  }
-
-  createDataChannel() {
-    return this.channel
-  }
-
-  addTrack(track: unknown) {
-    this.tracks.push(track)
-  }
-
-  async createOffer() {
-    return { type: 'offer', sdp: 'offer-sdp' }
-  }
-
-  async setLocalDescription(description: { sdp: string }) {
-    this.localDescription = description
-  }
-
-  async setRemoteDescription(answer: unknown) {
-    this.answer = answer
-  }
-
-  changeState(state: string) {
-    this.connectionState = state
-    this.dispatchEvent(new Event('connectionstatechange'))
-  }
-}
+const ANSWER = { type: 'webrtc' as const, sdp: 'answer-sdp' }
 
 function setup() {
   const events: VoiceTransportEvent[] = []
@@ -73,6 +20,7 @@ function setup() {
   const transport = createOpenAiLiveTransport({
     microphone: { getAudioTracks: () => [track] } as unknown as MediaStream,
     speaker: speaker as unknown as HTMLAudioElement,
+    audioContext: {} as AudioContext,
     onEvent: event => events.push(event),
   })
 
@@ -81,7 +29,7 @@ function setup() {
 
 async function connected() {
   const context = setup()
-  const connecting = context.transport.connect(async () => 'answer-sdp')
+  const connecting = context.transport.connect(async () => ANSWER)
 
   await vi.advanceTimersByTimeAsync(0)
   context.peer.channel.receive({ type: 'session.started' })
@@ -103,13 +51,16 @@ afterEach(() => {
 describe('OpenAI Live transport', () => {
   it('connects with the microphone and waits for the session', async () => {
     const { transport, peer, track, events } = setup()
-    const exchange = vi.fn(async () => 'answer-sdp')
+    const exchange = vi.fn(async () => ANSWER)
     const connecting = transport.connect(exchange)
 
     await vi.advanceTimersByTimeAsync(0)
     transport.speak('q1', 'too early')
 
-    expect(exchange).toHaveBeenCalledWith('offer-sdp')
+    expect(exchange).toHaveBeenCalledWith({
+      type: 'webrtc',
+      sdp: 'offer-sdp',
+    })
     expect(peer.answer).toEqual({ type: 'answer', sdp: 'answer-sdp' })
     expect(peer.tracks).toEqual([track])
     expect(peer.channel.sent).toEqual([])
@@ -165,7 +116,7 @@ describe('OpenAI Live transport', () => {
     await closing
 
     expect(events.slice(1)).toEqual([
-      { type: 'usage', seconds: { activeSeconds: 40, standbySeconds: 3 } },
+      { type: 'usage', usage: { activeSeconds: 40, standbySeconds: 3 } },
       { type: 'closed', isLost: false },
     ])
     expect(peer.close).toHaveBeenCalledOnce()
@@ -215,14 +166,14 @@ describe('OpenAI Live transport', () => {
     expect(refused.peer.close).toHaveBeenCalledOnce()
 
     const silent = setup()
-    const connecting = expect(silent.transport.connect(async () => 'answer'))
+    const connecting = expect(silent.transport.connect(async () => ANSWER))
       .rejects.toMatchObject({ code: 'timeout' })
 
     await vi.advanceTimersByTimeAsync(15_000)
     await connecting
 
     const blocked = setup()
-    const failing = expect(blocked.transport.connect(async () => 'answer'))
+    const failing = expect(blocked.transport.connect(async () => ANSWER))
       .rejects.toMatchObject({ code: 'connection-failed' })
 
     await vi.advanceTimersByTimeAsync(0)
@@ -263,7 +214,7 @@ describe('parseOpenAiLiveEvent', () => {
       usage: { active_seconds: 15, paused_seconds: 0, seconds: 15 },
     })).toEqual({
       type: 'usage',
-      seconds: { activeSeconds: 15, standbySeconds: 0 },
+      usage: { activeSeconds: 15, standbySeconds: 0 },
     })
     expect(parseOpenAiLiveEvent({ type: 'session.paused' }))
       .toEqual({ type: 'standby' })

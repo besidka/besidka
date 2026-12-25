@@ -13,7 +13,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { assertModelNotDeprecated } from '~~/server/utils/chats/deprecated-model'
 import { mapResearchProviderError } from '~~/server/utils/chats/errors'
-import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { resolveRequestOrigin } from '~~/server/utils/request-public-origin'
 import { buildResearchAssistModelInstance } from '~~/server/utils/research/assist-model'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
@@ -28,6 +28,7 @@ import {
 import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
 import { rewriteResearchBrief } from '~~/server/utils/research/clarify'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
+import { logResearchRun } from '~~/server/utils/research/run-log'
 import type { ResearchAdapter } from '~~/server/utils/research/types.d'
 
 export interface StartResearchJobInput {
@@ -289,7 +290,7 @@ export async function startResearchJobForChat(
       message: 'Could not start the research job.',
     })
 
-    await input.db.update(schema.researchJobs)
+    const failed = await input.db.update(schema.researchJobs)
       .set({
         status: 'failed',
         error: chatError,
@@ -299,6 +300,15 @@ export async function startResearchJobForChat(
         eq(schema.researchJobs.id, job.id),
         inArray(schema.researchJobs.status, ACTIVE_RESEARCH_JOB_STATUSES),
       ))
+      .returning()
+      .get()
+
+    if (failed) {
+      await logResearchRun(failed, {
+        outcome: 'failed',
+        errorCode: chatError.code,
+      })
+    }
 
     input.logger.set({
       research: {
@@ -308,7 +318,6 @@ export async function startResearchJobForChat(
       attributes: {
         research: {
           errorCode: chatError.code,
-          errorMessage: chatError.why,
         },
       },
     })
@@ -332,9 +341,7 @@ async function cancelStartedProviderJobBestEffort(
         providerJobId,
       },
       attributes: {
-        research: {
-          error: exceptionMessage(exception),
-        },
+        research: exceptionSummary(exception),
       },
     })
   }

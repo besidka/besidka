@@ -204,6 +204,43 @@ inside of a segment differs (`segment-native.ts`, `native-search.ts`).
   where `NUXT_RESEARCH_MOCK_ENABLED` is on) the app runs the steps itself
   (`runResearchLocally`). A `mock:` topic uses no key and no model.
 
+## Logs
+
+Every run that ended writes one event of its own (`logResearchRun`,
+`server/utils/research/run-log.ts`): `operation` is `research-run`,
+`attributes.researchRun` holds the figures. It covers custom runs and the
+research agents of providers (`engine`), and all three ends (`outcome`:
+completed, failed, canceled). A request cannot carry it in its own event,
+because a sweep or a bulk delete ends several runs at once.
+
+- `provider`, `gateway`, `model`, `level`: who ran it and in which size.
+- `searchProvider`: `exa`, `brave` or `native` (the provider of the model).
+- `sourcesFound`, `searches`, `pageReads`: from the counters of a custom run.
+  `sourcesCited`: the sources that the report links to.
+- `durationMs` from the start of the run, `costUsd` in US dollars. A cost that
+  nobody reported is left out, never 0; `isCostPartial` marks a sum that lacks
+  a part.
+- `errorCode` of a failed run, `isMock` for a run without a real model.
+
+Never the request, a search query, a page or the report. For the same reason
+the other log lines of a run hold `exceptionSummary` (names and codes) and the
+HTTP status of a provider error, not its message, which can repeat the request.
+
+The event is written right after the end of the run is saved, and it goes to
+Axiom in `waitUntil`, so a slow Axiom never holds a cancel or a delete. A run
+ended by deleting its chat or the account is logged as canceled with what it had
+used until then. Exception: a run of a provider's research agent has no event
+when its chat is deleted, because its job row goes with the chat.
+
+Count events, not `research.jobId`: SQLite gives the id of a deleted job to the
+next one.
+
+The Axiom dashboard is
+[Besidka · Voice chats and deep research](https://app.axiom.co/besidka-tnqd/dashboards/uid/besidka-voice-research).
+The web search charts of the main dashboard read `ai-stream` events, and a run
+writes none, so its searches never count as web searches of chats. Keep it so:
+do not write `attributes.ai.webSearch*` from research code.
+
 ## Interface
 
 - **Which models.** `isCustomResearchModel` and `isCustomResearchGatewayModel`
@@ -253,6 +290,10 @@ owner of the chat.
   its `[^1]`.
 - The title is the heading that starts the report, otherwise the title of the
   chat.
+- **The copies stay under the report** (BES-717) as the usual artifact and
+  document cards, the newest one for each format, also after a reload. They come
+  from the outputs of the chat context (`app/utils/research-exports.ts`), so
+  there is no request of their own.
 - Every export carries the line that AI wrote the text, with the model and the
   date, and the full list of sources with their links.
 - A report over the limits of a document loses the end of its text, with a note

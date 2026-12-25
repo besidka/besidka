@@ -1,6 +1,10 @@
 import { createError } from 'evlog'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
+import { resolveVoiceChatModel } from '#shared/utils/voice-chat'
+import type {
+  VoiceCallOffer,
+  VoiceChatSettings,
+} from '#shared/types/voice-chat.d'
 import { TOOL_BUDGET_PART_TYPE } from '#shared/utils/tool-rounds'
 import type { ChatContextTestDb } from '~~/tests/setup/helpers/chat-context-db'
 import { createChatContextTestDb } from '~~/tests/setup/helpers/chat-context-db'
@@ -24,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   language: 'uk' as string | null,
   apiKey: 'user-key' as string | null,
   createSession: vi.fn(),
+  createGoogleSession: vi.fn(),
   hangUp: vi.fn(),
   googleGuard: vi.fn(),
   isGenerating: false,
@@ -108,6 +113,10 @@ vi.mock('~~/server/utils/voice-chat/openai-live', async (importActual) => {
   }
 })
 
+vi.mock('~~/server/utils/voice-chat/google-live', () => ({
+  createGoogleLiveSession: mocks.createGoogleSession,
+}))
+
 const CHAT_SLUG = '01JFXA0000000000000000000A'
 const OTHER_USER_SLUG = '01JFXA0000000000000000000B'
 const SECOND_SLUG = '01JFXA0000000000000000000C'
@@ -150,11 +159,43 @@ async function call(route: string, body: unknown, id?: string) {
   return await handler(createEvent(body, id))
 }
 
-function start(chatSlug: string | null = CHAT_SLUG) {
-  return call('start', {
-    chatSlug,
-    transport: { type: 'webrtc', sdp: SDP },
+function start(
+  chatSlug: string | null = CHAT_SLUG,
+  transport: VoiceCallOffer = { type: 'webrtc', sdp: SDP },
+  model = resolveVoiceChatModel(mocks.settings.model, () => true)!.id,
+) {
+  return call('start', { chatSlug, model, transport })
+}
+
+function pickGatewayModel() {
+  testDb.sqlite.exec(
+    'INSERT INTO keys (user_id, provider) VALUES (7, \'vercel-gateway\')',
+  )
+  mocks.settings = {
+    ...mocks.settings,
+    model: 'vercel:openai/gpt-live-1.2',
+    noticeAckProviders: ['vercel'],
+  }
+  vi.stubGlobal('fetch', vi.fn(async () => {
+    return Response.json({ token: 'gateway-token' })
+  }))
+}
+
+function startWithGoogle() {
+  testDb.sqlite.exec(
+    'INSERT INTO keys (user_id, provider) VALUES (7, \'google\')',
+  )
+  mocks.settings = {
+    ...mocks.settings,
+    model: 'gemini-live-1',
+    noticeAckProviders: ['google'],
+  }
+  mocks.createGoogleSession.mockResolvedValue({
+    sessionId: 'interaction-1',
+    answer: { type: 'webrtc', sdp: 'v=0\r\nanswer' },
   })
+
+  return start()
 }
 
 function readCalls() {
@@ -187,7 +228,7 @@ beforeEach(() => {
   mocks.hangUp.mockResolvedValue(true)
   mocks.createSession.mockResolvedValue({
     sessionId: 'live_1',
-    sdp: 'v=0\r\nanswer',
+    answer: { type: 'webrtc', sdp: 'v=0\r\nanswer' },
   })
   mocks.settings = {
     model: null,
@@ -369,6 +410,81 @@ describe('POST /voice-chat/calls', () => {
     }))
   })
 
+  it('starts the picked model with its own key and voice', async () => {
+    await startWithGoogle()
+
+    expect(mocks.createSession).not.toHaveBeenCalled()
+    expect(mocks.createGoogleSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apiKey: 'user-key',
+        model: 'gemini-live-1',
+        voice: 'puck',
+        instructions: expect.stringContaining('ask_besidka'),
+      }),
+    )
+    expect(mocks.googleGuard).toHaveBeenCalledWith(expect.objectContaining({
+      recipient: { providerId: 'google', modelId: 'gemini-live-1' },
+    }))
+    expect(readCalls()).toEqual([
+      expect.objectContaining({ provider: 'google', model: 'gemini-live-1' }),
+    ])
+  })
+
+  it('starts a picked gateway model over a socket', async () => {
+    pickGatewayModel()
+
+    const response = await start(CHAT_SLUG, { type: 'websocket' })
+
+    expect(response.transport).toMatchObject({
+      type: 'websocket',
+      protocols: ['ai-gateway-realtime.v1', 'ai-gateway-auth.gateway-token'],
+    })
+    expect(JSON.stringify(response)).not.toContain('user-key')
+    expect(mocks.googleGuard).toHaveBeenCalledWith(expect.objectContaining({
+      recipient: {
+        providerId: 'openai',
+        gatewayId: 'vercel',
+        modelId: 'openai/gpt-live-1.2',
+      },
+      gatewaySafeguardsSent: false,
+    }))
+    expect(readCalls()).toEqual([
+      expect.objectContaining({
+        provider: 'openai',
+        gateway: 'vercel',
+        model: 'vercel:openai/gpt-live-1.2',
+        provider_session_id: null,
+      }),
+    ])
+
+    await start(CHAT_SLUG, { type: 'websocket' })
+    expect(mocks.hangUp).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, VoiceCallOffer]>([
+    ['gpt-live-1.2', { type: 'webrtc', sdp: SDP }],
+    ['grok-voice-3.0', { type: 'websocket' }],
+  ])('refuses a page that speaks for %s', async (model, transport) => {
+    pickGatewayModel()
+
+    await expect(start(CHAT_SLUG, transport, model)).rejects.toMatchObject({
+      status: 409,
+      code: 'voice-chat-model-changed',
+    })
+    expect(fetch).not.toHaveBeenCalled()
+    expect(readCalls()).toEqual([])
+  })
+
+  it('never moves to another provider when the key is missing', async () => {
+    mocks.settings = { ...mocks.settings, model: 'gemini-live-1' }
+
+    await expect(start()).rejects.toMatchObject({
+      code: 'voice-chat-no-key',
+    })
+    expect(mocks.createSession).not.toHaveBeenCalled()
+    expect(mocks.createGoogleSession).not.toHaveBeenCalled()
+  })
+
   it('leaves no row when the provider refuses', async () => {
     mocks.createSession.mockRejectedValue(new Error('offline'))
 
@@ -380,7 +496,10 @@ describe('POST /voice-chat/calls', () => {
 
   it('closes and hangs up the call that was still open', async () => {
     await start()
-    mocks.createSession.mockResolvedValue({ sessionId: 'live_2', sdp: 'v=0' })
+    mocks.createSession.mockResolvedValue({
+      sessionId: 'live_2',
+      answer: { type: 'webrtc', sdp: 'v=0' },
+    })
     await start()
 
     expect(readCalls()).toEqual([
@@ -397,7 +516,10 @@ describe('POST /voice-chat/calls', () => {
     mocks.createSession.mockImplementationOnce(async () => {
       await start()
 
-      return { sessionId: 'live_late', sdp: 'v=0' }
+      return {
+        sessionId: 'live_late',
+        answer: { type: 'webrtc', sdp: 'v=0' },
+      }
     })
 
     await expect(start()).rejects.toMatchObject({
@@ -440,6 +562,33 @@ describe('POST /voice-chat/calls/:id/usage and /end', () => {
     }, 'pub-1')
 
     expect(higher.activeSeconds).toBeLessThan(130)
+  })
+
+  it('prices the tokens of a provider that bills tokens', async () => {
+    await startWithGoogle()
+
+    const first = await call('usage', {
+      activeSeconds: 0,
+      standbySeconds: 0,
+      tokens: { inputAudioTokens: 10_000, outputAudioTokens: 5_000 },
+    }, 'pub-1')
+
+    expect(first.cost).toBe(0.09)
+
+    const ended = await call('end', {
+      activeSeconds: 0,
+      standbySeconds: 0,
+      tokens: { inputAudioTokens: 9_000, outputTextTokens: 1_000 },
+      reason: 'hangup',
+    }, 'pub-1')
+
+    expect(ended.cost).toBe(0.0945)
+    expect(mocks.hangUp).not.toHaveBeenCalled()
+    expect(JSON.parse(String(readCalls()[0]!.usage))).toEqual({
+      inputAudioTokens: 10_000,
+      outputAudioTokens: 5_000,
+      outputTextTokens: 1_000,
+    })
   })
 
   it('ends once, hangs up once and keeps the first reason', async () => {
@@ -757,6 +906,35 @@ describe('a question of a call in the send route', () => {
         },
       },
     })
+  })
+})
+
+describe('voice call log entries', () => {
+  it('names the provider and the model on every report', async () => {
+    await start()
+    shiftCallStart(120)
+
+    const seconds = { activeSeconds: 60, standbySeconds: 0 }
+
+    await call('usage', seconds, 'pub-1')
+    await call('end', { ...seconds, reason: 'hangup' }, 'pub-1')
+
+    const logged = mocks.loggerSet.mock.calls
+      .map(([fields]) => fields.attributes?.voiceChat)
+      .filter(entry => entry && entry.action !== 'start')
+
+    expect(logged).toHaveLength(2)
+
+    for (const entry of logged) {
+      expect(entry).toMatchObject({
+        outcome: 'ok',
+        provider: 'openai',
+        gateway: null,
+        model: 'gpt-live-1.2',
+        activeSeconds: 60,
+      })
+      expect(entry).not.toHaveProperty('voice')
+    }
   })
 })
 

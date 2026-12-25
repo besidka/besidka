@@ -61,6 +61,7 @@ const mocks = vi.hoisted(() => ({
     cancel: vi.fn(),
   },
   getDecryptedProviderKey: vi.fn(async () => 'decrypted-api-key'),
+  logResearchRun: vi.fn(async () => undefined),
   insertMessageWithPublicId: vi.fn(async () => ({
     id: 'message-db-id',
     publicId: 'assistant-public-id',
@@ -81,6 +82,10 @@ vi.mock('~~/server/utils/research/keys', () => ({
 
 vi.mock('~~/server/utils/chats/insert-message', () => ({
   insertMessageWithPublicId: mocks.insertMessageWithPublicId,
+}))
+
+vi.mock('~~/server/utils/research/run-log', () => ({
+  logResearchRun: mocks.logResearchRun,
 }))
 
 async function importFinalize() {
@@ -299,6 +304,33 @@ describe('finalizeResearchJob', () => {
       status: 'failed',
       error: expect.objectContaining({ code: 'provider-auth' }),
     }))
+  })
+
+  it('never logs the message of the provider, which can repeat the request', async () => {
+    mocks.getResearchAdapter.mockReturnValue({
+      status: vi.fn(async () => {
+        throw new ResearchAdapterError(500, {
+          message: 'Cannot answer "my private question"',
+        })
+      }),
+    })
+
+    const { finalizeResearchJob } = await importFinalize()
+    const logger = { set: vi.fn() }
+
+    await finalizeResearchJob({
+      db: createDb().db as any,
+      job: createJob(),
+      vapid: {},
+      logger,
+    })
+
+    expect(logger.set).toHaveBeenCalledWith(expect.objectContaining({
+      attributes: {
+        research: expect.objectContaining({ errorStatus: 500 }),
+      },
+    }))
+    expect(JSON.stringify(logger.set.mock.calls)).not.toContain('private')
   })
 
   it('marks the job failed immediately when the status poll fails with a 404', async () => {
@@ -599,6 +631,12 @@ describe('finalizeResearchJob', () => {
       waitUntil,
       'https://pr-292-besidka.chernenko.workers.dev',
     )
+    expect(mocks.logResearchRun).toHaveBeenCalledTimes(1)
+    expect(mocks.logResearchRun).toHaveBeenCalledWith(job, {
+      outcome: 'completed',
+      sourcesCited: 1,
+      costUsd: 10 * 2 / 1_000_000 + 20 * 8 / 1_000_000,
+    }, waitUntil)
   })
 
   it('passes undefined as the target origin when the job has no origin', async () => {
@@ -735,6 +773,7 @@ describe('finalizeResearchJob', () => {
     })
 
     expect(outcome).toBe('still-running')
+    expect(mocks.logResearchRun).not.toHaveBeenCalled()
     expect(sendPushNotificationToUser).not.toHaveBeenCalled()
     expect(set).toHaveBeenCalledWith(expect.objectContaining({
       status: 'running',
@@ -801,6 +840,33 @@ describe('finalizeResearchJob', () => {
     expect(renderedWhere).toContain('status')
     expect(renderedWhere).toContain('pending')
     expect(renderedWhere).toContain('running')
+  })
+
+  it('logs a failed run only when it was the one to end it', async () => {
+    const { finalizeResearchJob } = await importFinalize()
+    const job = createJob({ providerJobId: null }) as any
+
+    await finalizeResearchJob({
+      db: createDb().db as any,
+      job,
+      vapid: {},
+      logger,
+    })
+
+    expect(mocks.logResearchRun).not.toHaveBeenCalled()
+
+    await finalizeResearchJob({
+      db: createDb({ claimedRow: { id: 'job-1' } }).db as any,
+      job,
+      vapid: {},
+      logger,
+    })
+
+    expect(mocks.logResearchRun).toHaveBeenCalledTimes(1)
+    expect(mocks.logResearchRun).toHaveBeenCalledWith(job, {
+      outcome: 'failed',
+      errorCode: 'research-start-failed',
+    }, undefined)
   })
 
   it('guards markJobTerminal writes so an already-terminal row cannot be overwritten', async () => {

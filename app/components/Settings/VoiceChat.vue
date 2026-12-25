@@ -29,7 +29,7 @@
       data-testid="voice-chat-settings-presentation"
     >
       <label
-        v-for="option in PRESENTATION_OPTIONS"
+        v-for="option in VOICE_PRESENTATION_OPTIONS"
         :key="option.value"
         class="tab grow basis-0 flex-nowrap gap-1 px-1"
       >
@@ -46,48 +46,44 @@
         {{ option.label }}
       </label>
     </div>
-    <div class="flex items-center gap-3">
-      <select
-        class="select select-sm w-full min-w-0 pointer-coarse:min-h-11"
-        aria-label="Voice"
-        :aria-describedby="`${groupId}-description`"
-        data-testid="voice-chat-settings-voice"
-        :value="selectedVoice.id"
-        :disabled="disabled || isWithoutKey"
-        @change="onVoiceChange"
+    <select
+      class="select select-sm w-full min-w-0 pointer-coarse:min-h-11"
+      aria-label="Voice chat model"
+      :aria-describedby="`${groupId}-description`"
+      data-testid="voice-chat-settings-model"
+      :value="shownModel.id"
+      :disabled="disabled"
+      @change="onModelChange"
+    >
+      <option
+        v-for="option in VOICE_CHAT_MODELS"
+        :key="option.id"
+        :value="option.id"
+        :disabled="!hasKey(option) && option.id !== shownModel.id"
       >
-        <option
-          v-for="voice in voices"
-          :key="voice.id"
-          :value="voice.id"
-        >
-          {{ voice.name }} ({{ getVoiceAccent(voice) }})
-        </option>
-      </select>
-      <button
-        v-tooltip="sampleLabel"
-        type="button"
-        class="btn btn-sm btn-circle btn-ghost btn-ghost-legacy hitslop shrink-0"
-        :aria-label="sampleLabel"
-        :disabled="disabled"
-        data-testid="voice-chat-settings-sample"
-        @click="toggleSample"
-      >
-        <Icon
-          :name="isPlaying ? 'lucide:square' : 'lucide:play'"
-          size="16"
-        />
-      </button>
-    </div>
+        {{ option.name }} ({{ describeProvider(option) }})
+      </option>
+    </select>
+    <SettingsVoiceChatVoice
+      :model="shownModel"
+      :is-voice-locked="isWithoutKey"
+      :disabled="disabled"
+      :describedby="`${groupId}-description`"
+      @sample-failed="hasSampleFailed = $event"
+    />
     <p
       :id="`${groupId}-description`"
       :class="descriptionClass"
       data-testid="voice-chat-settings-description"
     >
-      <template v-if="isWithoutKey">
-        Add an OpenAI key on
+      <template v-if="modelToPick">
+        Pick {{ modelToPick.name }} ({{ modelToPick.providerName }}) above to
+        use voice chats with your key.
+      </template>
+      <template v-else-if="isWithoutKey">
+        Add a key from {{ neededProviderNames }} on
         <NuxtLink
-          to="/profile/keys?provider=openai"
+          :to="`/profile/keys?provider=${getVoiceChatRoute(shownModel)}`"
           class="link"
           data-testid="voice-chat-settings-add-key"
         >API Keys</NuxtLink>
@@ -95,9 +91,9 @@
       </template>
       <template v-else>
         {{ shownModel.providerName }} · {{ shownModel.name }} ·
-        ${{ shownModel.price.activePerMinute }} a minute on your own key.
-        Every voice speaks other languages too, with its own accent. A new
-        voice starts with your next voice chat.
+        {{ describeVoiceChatPrice(shownModel.price) }} on your own key.
+        {{ shownModel.voicesNote }} {{ shownModel.dataNote }} A change starts
+        with your next voice chat.
       </template>
       <span
         v-if="hasSampleFailed"
@@ -111,18 +107,19 @@
 </template>
 
 <script setup lang="ts">
-import type {
-  VoiceChatModel,
-  VoiceChatVoice,
-} from '#shared/types/voice-chat.d'
+import type { VoiceChatModel } from '#shared/types/voice-chat.d'
 import type { VoiceChatPresentation } from '#shared/utils/voice-chat'
 import {
-  listVoiceChatVoices,
-  resolveVoiceChatVoice,
+  describeVoiceChatPrice,
+  findVoiceChatModel,
+  findVoiceChatModelToPick,
+  getVoiceChatKeyProviderId,
+  getVoiceChatRoute,
+  VOICE_CHAT_PROVIDER_NAMES,
 } from '#shared/utils/voice-chat'
 import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
 import type { SegmentedOption } from '~/types/chat-input-tools'
-import { getVoiceSampleUrl } from '~/utils/voice-chat/samples'
+import { VOICE_PRESENTATION_OPTIONS } from '~/utils/voice-chat/presentation'
 
 const props = withDefaults(defineProps<{
   inset?: boolean
@@ -134,16 +131,8 @@ const props = withDefaults(defineProps<{
   variant: 'menu',
 })
 
-const PRESENTATION_OPTIONS: {
-  value: VoiceChatPresentation
-  label: string
-}[] = [
-  { value: 'feminine', label: 'Female' },
-  { value: 'masculine', label: 'Male' },
-]
-
 const presentationSegments: SegmentedOption<VoiceChatPresentation>[]
-  = PRESENTATION_OPTIONS.map(option => ({
+  = VOICE_PRESENTATION_OPTIONS.map(option => ({
     ...option,
     testId: `voice-chat-settings-${option.value}`,
   }))
@@ -167,7 +156,7 @@ const descriptionClass = computed<string>(() => {
 })
 
 const groupId = useId()
-const { voiceChat, voiceInput, setVoiceChat } = useUserSetting()
+const { voiceChat, setVoiceChat } = useUserSetting()
 const { savedKeyProviderIds } = useUserKeys()
 const { model } = useVoiceCall()
 
@@ -175,84 +164,39 @@ const isWithoutKey = computed<boolean>(() => {
   return savedKeyProviderIds.value !== null && !model.value
 })
 
+const savedModel = computed<VoiceChatModel | null>(() => {
+  return findVoiceChatModel(voiceChat.value.model ?? '')
+})
+
 const shownModel = computed<VoiceChatModel>(() => {
-  return model.value ?? VOICE_CHAT_MODELS[0]!
+  return model.value ?? savedModel.value ?? VOICE_CHAT_MODELS[0]!
 })
 
-const voices = computed<VoiceChatVoice[]>(() => {
-  return listVoiceChatVoices(
-    shownModel.value.provider,
-    voiceChat.value.presentation,
-  ).toSorted((first, second) => {
-    return getVoiceAccent(first).localeCompare(getVoiceAccent(second))
+const modelToPick = computed<VoiceChatModel | null>(() => {
+  return findVoiceChatModelToPick(voiceChat.value.model, (keyProviderId) => {
+    return savedKeyProviderIds.value?.includes(keyProviderId) ?? false
   })
 })
 
-const selectedVoice = computed<VoiceChatVoice>(() => {
-  return resolveVoiceChatVoice(shownModel.value, voiceChat.value)
+const neededProviderNames = computed<string>(() => {
+  return savedModel.value?.providerName ?? VOICE_CHAT_PROVIDER_NAMES
 })
 
-function getVoiceAccent(voice: VoiceChatVoice): string {
-  return voice.region ? `${voice.language}, ${voice.region}` : voice.language
+function hasKey(option: VoiceChatModel): boolean {
+  return savedKeyProviderIds.value?.includes(
+    getVoiceChatKeyProviderId(getVoiceChatRoute(option)),
+  ) ?? false
 }
 
-function onVoiceChange(event: Event): void {
-  const voiceId = (event.target as HTMLSelectElement).value
-
-  setVoiceChat({
-    voices: {
-      [shownModel.value.provider]: {
-        [voiceChat.value.presentation]: voiceId,
-      },
-    },
-  })
+function describeProvider(option: VoiceChatModel): string {
+  return savedKeyProviderIds.value === null || hasKey(option)
+    ? option.providerName
+    : `needs a key from ${option.providerName}`
 }
 
-const isPlaying = shallowRef<boolean>(false)
+function onModelChange(event: Event): void {
+  setVoiceChat({ model: (event.target as HTMLSelectElement).value })
+}
+
 const hasSampleFailed = shallowRef<boolean>(false)
-let sample: HTMLAudioElement | null = null
-
-const sampleLabel = computed<string>(() => {
-  return isPlaying.value
-    ? 'Stop the sample'
-    : `Listen to ${selectedVoice.value.name}`
-})
-
-function stopSample(): void {
-  sample?.pause()
-  sample = null
-  isPlaying.value = false
-}
-
-async function toggleSample(): Promise<void> {
-  if (isPlaying.value) {
-    stopSample()
-
-    return
-  }
-
-  const audio = new Audio(getVoiceSampleUrl(
-    shownModel.value.id,
-    selectedVoice.value.id,
-    voiceInput.value.language ?? navigator.language,
-  ))
-
-  sample = audio
-  isPlaying.value = true
-  hasSampleFailed.value = false
-  audio.addEventListener('ended', stopSample)
-
-  try {
-    await audio.play()
-  } catch {
-    if (sample === audio) {
-      stopSample()
-      hasSampleFailed.value = true
-    }
-  }
-}
-
-watch(() => selectedVoice.value.id, stopSample)
-
-onBeforeUnmount(stopSample)
 </script>

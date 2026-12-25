@@ -3314,6 +3314,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/chats-research-export.spec.ts',
     'tests/unit/components/Chat/ResearchExport.spec.ts',
     'tests/unit/utils/research/export/report-content.spec.ts',
+    'tests/unit/utils/research-exports.spec.ts',
   ]
   const researchInterfaceTests = [
     'tests/unit/components/Chat/DeepResearchClarify.spec.ts',
@@ -3342,6 +3343,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/adapters/openai.spec.ts',
     'tests/unit/utils/research/adapters/google.spec.ts',
     'tests/unit/utils/research/adapters/mock.spec.ts',
+    'tests/unit/utils/research/run-log.spec.ts',
     'tests/unit/utils/research/errors.spec.ts',
     'tests/unit/utils/research/finalize.spec.ts',
     'tests/unit/utils/research/sweep.spec.ts',
@@ -3379,9 +3381,11 @@ export function getAffectedTests(changedFiles) {
   const voiceChatServerTests = [
     'tests/unit/utils/voice-chat.spec.ts',
     'tests/unit/db/voice-calls-migration.spec.ts',
+    'tests/unit/server/utils/voice-chat/google-live.spec.ts',
     'tests/unit/server/utils/voice-chat/send.spec.ts',
     'tests/unit/server/utils/voice-chat/session.spec.ts',
     'tests/unit/server/utils/voice-chat/settings.spec.ts',
+    'tests/unit/server/utils/voice-chat/socket-sessions.spec.ts',
     'tests/unit/server/api/voice-chat-calls.spec.ts',
     'tests/unit/utils/ai/chat-instructions.spec.ts',
     'tests/integration/api/chats-project-instructions.spec.ts',
@@ -3392,9 +3396,13 @@ export function getAffectedTests(changedFiles) {
   const voiceChatClientTests = [
     'tests/unit/utils/voice-chat/bridge.spec.ts',
     'tests/unit/utils/voice-chat/call.spec.ts',
+    'tests/unit/utils/voice-chat/google-live.spec.ts',
     'tests/unit/utils/voice-chat/openai-live.spec.ts',
+    'tests/unit/utils/voice-chat/pcm.spec.ts',
     'tests/unit/utils/voice-chat/reply.spec.ts',
     'tests/unit/utils/voice-chat/speech-text.spec.ts',
+    'tests/unit/utils/voice-chat/vercel-live.spec.ts',
+    'tests/unit/utils/voice-chat/xai-voice.spec.ts',
   ]
   const voiceChatScreenTests = [
     'tests/unit/composables/voice-call.spec.ts',
@@ -5069,17 +5077,17 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/Chat\/(ResearchExport|Document)\.vue|app\/pages\/chats\/\[slug\]\.vue|shared\/types\/research-export\.d\.ts|server\/utils\/research\/export\/.*\.ts|server\/utils\/chats\/context\/research-exports\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/export\.post\.ts)$/,
+        /^(app\/components\/Chat\/(ResearchExport|Document)\.vue|app\/pages\/chats\/\[slug\]\.vue|app\/composables\/chat-context\.ts|app\/utils\/research-exports\.ts|shared\/types\/research-export\.d\.ts|server\/utils\/research\/export\/.*\.ts|server\/utils\/chats\/context\/research-exports\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/export\.post\.ts)$/,
       tests: researchExportTests,
     },
     {
       pattern:
-        /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider|job-claim|job-view|report-message|runtime|sweep)\.ts|server\/utils\/research\/custom\/.*\.ts|server\/utils\/ai\/external-search-cost\.ts|server\/api\/v1\/internal\/research\/.*\.ts|server\/api\/v1\/chats\/research\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/.*\.ts)$/,
+        /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider|job-claim|job-view|report-message|run-log|runtime|sweep)\.ts|server\/utils\/research\/custom\/.*\.ts|server\/utils\/ai\/external-search-cost\.ts|server\/api\/v1\/internal\/research\/.*\.ts|server\/api\/v1\/chats\/research\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/.*\.ts)$/,
       tests: researchCustomTests,
     },
     {
       pattern:
-        /^server\/(mcp\/tools\/(list|get|cancel)-research-jobs?|utils\/(besidka-tools\/tools\/(list|get|cancel)-research-jobs?|mcp\/private\/research|research\/(cancel|job-claim|hosted-provider)|research\/custom\/(job|live-view|end)))\.ts$/,
+        /^server\/(mcp\/tools\/(list|get|cancel)-research-jobs?|utils\/(besidka-tools\/tools\/(list|get|cancel)-research-jobs?|mcp\/private\/research|research\/(cancel|job-claim|hosted-provider|run-log)|research\/custom\/(job|live-view|end)))\.ts$/,
       tests: researchMcpTests,
     },
     {
@@ -6960,7 +6968,7 @@ export function getAffectedTests(changedFiles) {
       tests: voiceChatServerTests,
     },
     {
-      pattern: /^(app\/utils\/voice-chat\/[a-z-]+\.ts|tests\/fixtures\/voice-chat\/.+\.json)$/,
+      pattern: /^(app\/utils\/voice-chat\/[a-z-]+\.ts|tests\/fixtures\/voice-chat\/.+\.json|tests\/setup\/helpers\/fake-voice-(peer|socket)\.ts)$/,
       tests: [...voiceChatClientTests, ...voiceChatScreenTests],
     },
     {
@@ -6968,7 +6976,7 @@ export function getAffectedTests(changedFiles) {
       tests: voiceChatScreenTests,
     },
     {
-      pattern: /^(app\/components\/Settings\/VoiceChat\.vue|app\/composables\/user-setting\.ts|app\/utils\/voice-chat\/samples\.ts|public\/voice-chat\/samples\/.+\.mp3|shared\/utils\/voice-chat(-models)?\.ts)$/,
+      pattern: /^(app\/components\/Settings\/VoiceChat(Voice)?\.vue|app\/utils\/voice-chat\/presentation\.ts|app\/composables\/user-setting\.ts|app\/utils\/voice-chat\/samples\.ts|public\/voice-chat\/samples\/.+\.mp3|shared\/utils\/voice-chat(-models)?\.ts)$/,
       tests: [
         'tests/unit/components/Settings/VoiceChat.spec.ts',
         'tests/unit/utils/voice-chat/samples.spec.ts',
@@ -6987,7 +6995,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^app\/components\/(ChatInput\/ModelsTrigger\/(VoiceModelList|Panel|GatewayRail)|ProviderIcon)\.vue$/,
+      pattern: /^app\/components\/(ChatInput\/ModelsTrigger\/(VoiceModelList|VoiceChatModelList|Panel|GatewayRail)|ProviderIcon)\.vue$/,
       tests: [
         'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
         'tests/unit/components/ChatInput/ModelsTrigger.spec.ts',

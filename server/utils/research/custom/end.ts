@@ -7,7 +7,11 @@ import { clearResearchEvidence } from '~~/server/utils/research/custom/finish'
 import {
   terminateResearchWorkflow,
 } from '~~/server/utils/research/custom/workflow'
+import {
+  readCustomResearchLiveView,
+} from '~~/server/utils/research/custom/live-view'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
+import { logResearchRun } from '~~/server/utils/research/run-log'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -41,12 +45,12 @@ export async function cancelCustomResearchRuns(
       inArray(researchJobs.status, ACTIVE_RESEARCH_JOB_STATUSES),
       ...(chatIds ? [inArray(researchJobs.chatId, chatIds)] : []),
     ))
-    .returning({
-      id: researchJobs.id,
-      workflowInstanceId: researchJobs.workflowInstanceId,
-    })
+    .returning()
 
   for (const job of canceled) {
+    const { progress } = await readCustomResearchLiveView(db, job)
+
+    await logResearchRun(job, { outcome: 'canceled', progress })
     await releaseCustomResearch(job, logger)
   }
 

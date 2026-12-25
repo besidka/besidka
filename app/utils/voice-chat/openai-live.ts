@@ -1,21 +1,13 @@
 import type {
+  VoiceConnection,
   VoiceTransport,
   VoiceTransportEvent,
   VoiceTransportOptions,
 } from '~/utils/voice-chat/transport'
-import { VoiceTransportError } from '~/utils/voice-chat/transport'
+import { createWebRtcSession } from '~/utils/voice-chat/webrtc-session'
 
 /** The label that OpenAI expects for the channel with the events. */
 const DATA_CHANNEL_LABEL = 'oai-events'
-
-const ICE_GATHERING_WAIT_MS = 2_000
-
-const READY_TIMEOUT_MS = 15_000
-
-const CLOSE_TIMEOUT_MS = 3_000
-
-/** A short network change can heal by itself. */
-const DISCONNECT_GRACE_MS = 8_000
 
 type ServerEvent = Record<string, unknown> & { type?: unknown }
 
@@ -29,7 +21,10 @@ function readRecord(value: unknown): Record<string, unknown> {
     : {}
 }
 
-/** The provider's event as ours. Null for events the call does not use. */
+/**
+ * The provider's event as ours. Null for events the call does not use. A
+ * gateway counts all seconds together: it has no cheaper standby.
+ */
 export function parseOpenAiLiveEvent(
   event: ServerEvent,
 ): VoiceTransportEvent | null {
@@ -61,8 +56,8 @@ export function parseOpenAiLiveEvent(
 
       return {
         type: 'usage',
-        seconds: {
-          activeSeconds: readNumber(usage.active_seconds),
+        usage: {
+          activeSeconds: readNumber(usage.active_seconds ?? usage.seconds),
           standbySeconds: readNumber(usage.paused_seconds),
         },
       }
@@ -84,205 +79,38 @@ export function parseOpenAiLiveEvent(
   }
 }
 
-async function waitForIceGathering(peer: RTCPeerConnection): Promise<void> {
-  if (peer.iceGatheringState === 'complete') {
-    return
-  }
-
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ICE_GATHERING_WAIT_MS)
-
-    peer.addEventListener('icegatheringstatechange', () => {
-      if (peer.iceGatheringState !== 'complete') {
-        return
-      }
-
-      clearTimeout(timer)
-      resolve()
-    })
-  })
-}
-
-export function createOpenAiLiveTransport(
-  options: VoiceTransportOptions,
-): VoiceTransport {
-  const { microphone, speaker, onEvent } = options
-  const peer = new RTCPeerConnection()
-  const channel = peer.createDataChannel(DATA_CHANNEL_LABEL)
-  let isReady = false
-  let isClosing = false
-  let isClosed = false
-  let isClosedByProvider = false
+/**
+ * What the app says to GPT-Live. The events are the same for every
+ * connection.
+ */
+export function createLiveControls(
+  session: VoiceConnection,
+): Omit<VoiceTransport, 'connect'> {
   let eventCount = 0
-  let disconnectTimer: ReturnType<typeof setTimeout> | undefined
-  let settleReady: ((error?: VoiceTransportError) => void) | null = null
-  let settleClose: (() => void) | null = null
-
-  function release(): void {
-    if (isClosed) {
-      return
-    }
-
-    isClosed = true
-    clearTimeout(disconnectTimer)
-    settleReady?.(new VoiceTransportError('closed'))
-    settleClose?.()
-    peer.close()
-    speaker.pause()
-    speaker.srcObject = null
-    onEvent({ type: 'closed', isLost: !isClosing && !isClosedByProvider })
-  }
 
   function send(event: Record<string, unknown>): void {
-    if (!isReady || isClosed || channel.readyState !== 'open') {
-      return
-    }
+    session.send(withId(event))
+  }
 
+  function withId(event: Record<string, unknown>): Record<string, unknown> {
     eventCount += 1
-    channel.send(JSON.stringify({
-      event_id: `besidka_${eventCount}`,
-      ...event,
-    }))
+
+    return { event_id: `besidka_${eventCount}`, ...event }
   }
 
-  function onMessage(message: MessageEvent): void {
-    let serverEvent: ServerEvent
-
-    try {
-      serverEvent = readRecord(JSON.parse(String(message.data)))
-    } catch {
-      return
-    }
-
-    const event = parseOpenAiLiveEvent(serverEvent)
-
-    if (event?.type === 'ready') {
-      isReady = true
-      settleReady?.()
-    }
-
-    if (event) {
-      onEvent(event)
-    }
-
-    if (serverEvent.type === 'session.closed') {
-      isClosedByProvider = true
-      release()
-    }
-  }
-
-  function onConnectionStateChange(): void {
-    clearTimeout(disconnectTimer)
-
-    if (['failed', 'closed'].includes(peer.connectionState)) {
-      settleReady?.(new VoiceTransportError('connection-failed'))
-      release()
-
-      return
-    }
-
-    if (peer.connectionState === 'disconnected') {
-      disconnectTimer = setTimeout(release, DISCONNECT_GRACE_MS)
-    }
-  }
-
-  function onTrack(event: RTCTrackEvent): void {
-    speaker.srcObject = event.streams[0] ?? new MediaStream([event.track])
-    speaker.play().catch(() => {
-      onEvent({ type: 'error', code: 'playback-blocked' })
+  function speak(questionId: string, text: string): void {
+    send({
+      type: 'session.commentary.append',
+      delegation_id: questionId,
+      content: text,
     })
-  }
-
-  speaker.muted = false
-  channel.addEventListener('message', onMessage)
-  channel.addEventListener('close', release)
-  peer.addEventListener('connectionstatechange', onConnectionStateChange)
-  peer.addEventListener('track', onTrack)
-
-  for (const track of microphone.getAudioTracks()) {
-    peer.addTrack(track, microphone)
-  }
-
-  async function connect(
-    exchange: (offer: string) => Promise<string>,
-  ): Promise<void> {
-    const ready = new Promise<void>((resolve, reject) => {
-      settleReady = (error) => {
-        settleReady = null
-
-        if (error) {
-          reject(error)
-
-          return
-        }
-
-        resolve()
-      }
-    })
-    let readyTimer: ReturnType<typeof setTimeout> | undefined
-
-    ready.catch(() => {})
-
-    try {
-      await peer.setLocalDescription(await peer.createOffer())
-      await waitForIceGathering(peer)
-
-      const answer = await exchange(peer.localDescription?.sdp ?? '')
-
-      if (isClosed) {
-        throw new VoiceTransportError('closed')
-      }
-
-      await peer.setRemoteDescription({ type: 'answer', sdp: answer })
-      readyTimer = setTimeout(() => {
-        settleReady?.(new VoiceTransportError('timeout'))
-      }, READY_TIMEOUT_MS)
-      await ready
-    } catch (exception) {
-      isClosing = true
-      release()
-
-      throw exception
-    } finally {
-      clearTimeout(readyTimer)
-    }
-  }
-
-  async function close(): Promise<void> {
-    if (isClosed || isClosing) {
-      return
-    }
-
-    isClosing = true
-    speaker.muted = true
-
-    if (!isReady || channel.readyState !== 'open') {
-      release()
-
-      return
-    }
-
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, CLOSE_TIMEOUT_MS)
-
-      settleClose = () => {
-        clearTimeout(timer)
-        resolve()
-      }
-      send({ type: 'session.close' })
-    })
-    release()
   }
 
   return {
-    connect,
-    speak(questionId, text) {
-      send({
-        type: 'session.commentary.append',
-        delegation_id: questionId,
-        content: text,
-      })
-    },
+    speak,
+    announce: speak,
+    /** GPT-Live drops its own speech when the user interrupts it. */
+    dropSpeech() {},
     inform(questionId, text) {
       send({
         type: 'session.thinking.append',
@@ -291,16 +119,47 @@ export function createOpenAiLiveTransport(
       })
     },
     setMuted(isMuted) {
-      for (const track of microphone.getAudioTracks()) {
-        track.enabled = !isMuted
-      }
-
+      session.setMicrophoneMuted(isMuted)
       send({
         type: isMuted
           ? 'session.input_audio.mute'
           : 'session.input_audio.unmute',
       })
     },
-    close,
+    close: () => session.close(withId({ type: 'session.close' })),
   }
+}
+
+/** Hands an event of GPT-Live to the call and to the connection. */
+export function handleLiveEvent(
+  serverEvent: Record<string, unknown>,
+  session: VoiceConnection,
+  onEvent: (event: VoiceTransportEvent) => void,
+): void {
+  const event = parseOpenAiLiveEvent(serverEvent)
+
+  if (event?.type === 'ready') {
+    session.markReady()
+  } else if (event) {
+    onEvent(event)
+  }
+
+  if (serverEvent.type === 'session.closed') {
+    session.confirmClosed()
+  }
+}
+
+export function createOpenAiLiveTransport(
+  options: VoiceTransportOptions,
+): VoiceTransport {
+  const session = createWebRtcSession({
+    ...options,
+    channelLabel: DATA_CHANNEL_LABEL,
+    isReadyWhenOpen: false,
+    onServerEvent: (event) => {
+      handleLiveEvent(event, session, options.onEvent)
+    },
+  })
+
+  return { connect: session.connect, ...createLiveControls(session) }
 }

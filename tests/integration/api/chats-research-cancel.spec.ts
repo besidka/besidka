@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   mockResearchAdapter: { cancel: vi.fn(async () => undefined) },
   getDecryptedProviderKey: vi.fn(async () => 'decrypted-api-key'),
   loggerSet: vi.fn(),
+  logResearchRun: vi.fn(async () => undefined),
 }))
 
 vi.mock('~~/server/utils/research/adapters', () => ({
@@ -17,6 +18,10 @@ vi.mock('~~/server/utils/research/adapters/mock', () => ({
 
 vi.mock('~~/server/utils/research/keys', () => ({
   getDecryptedProviderKey: mocks.getDecryptedProviderKey,
+}))
+
+vi.mock('~~/server/utils/research/run-log', () => ({
+  logResearchRun: mocks.logResearchRun,
 }))
 
 vi.mock('evlog', () => ({

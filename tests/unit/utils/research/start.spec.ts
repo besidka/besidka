@@ -52,6 +52,7 @@ function renderWhereTokens(whereArg: unknown): string {
 }
 
 const mocks = vi.hoisted(() => ({
+  logResearchRun: vi.fn(async () => undefined),
   getModel: vi.fn(() => ({
     model: { id: 'o4-mini-deep-research' },
     provider: { id: 'openai', name: 'OpenAI' },
@@ -108,6 +109,10 @@ vi.mock('~~/server/utils/research/adapters/mock', () => ({
   mockResearchAdapter: mocks.mockResearchAdapter,
 }))
 
+vi.mock('~~/server/utils/research/run-log', () => ({
+  logResearchRun: mocks.logResearchRun,
+}))
+
 async function importStart() {
   return import('../../../../server/utils/research/start')
 }
@@ -121,9 +126,8 @@ function createDb(input: {
   currentJob?: Record<string, unknown> | null
 } = {}) {
   const startUpdateGet = input.startUpdateError
-    ? vi.fn(async () => {
-      throw input.startUpdateError
-    })
+    ? vi.fn(async () => ({ id: 'job-1', status: 'failed' }) as unknown)
+      .mockRejectedValueOnce(input.startUpdateError)
     : vi.fn(async () => (
       input.startUpdateReturnsUndefined ? undefined : { id: 'job-1' }
     ))
@@ -481,6 +485,11 @@ describe('startResearchJobForChat', () => {
 
     expect(cancel).toHaveBeenCalledWith('resp_abc123', 'decrypted-api-key')
     expect(updateWhere).toHaveBeenCalledTimes(2)
+    expect(mocks.logResearchRun).toHaveBeenCalledTimes(1)
+    expect(mocks.logResearchRun).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'job-1' }),
+      { outcome: 'failed', errorCode: 'research-start-failed' },
+    )
 
     const renderedFailureWhere = renderWhereTokens(
       updateWhere.mock.calls[1][0],

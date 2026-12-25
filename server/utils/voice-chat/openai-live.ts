@@ -1,5 +1,13 @@
 import { z } from 'zod'
+import {
+  requestVoiceProvider,
+  VoiceChatProviderError,
+} from '~~/server/utils/voice-chat/provider-request'
 import type { VoiceChatSeedMessage } from '~~/server/utils/voice-chat/seed'
+import type {
+  VoiceSession,
+  WebRtcVoiceSessionInput,
+} from '~~/server/utils/voice-chat/sessions'
 
 const OPENAI_LIVE_SESSIONS_URL = 'https://api.openai.com/v1/live/sessions'
 
@@ -8,8 +16,6 @@ const CREATE_TIMEOUT_MS = 15_000
 const HANG_UP_TIMEOUT_MS = 5_000
 
 const STANDBY_AFTER_SECONDS = 60
-
-const PROVIDER_ERROR_TOKEN = /^[\w.-]{1,64}$/
 
 /**
  * What the browser may send over the data channel. The instructions, the
@@ -28,65 +34,18 @@ const createdSessionSchema = z.object({
   transport: z.object({ sdp: z.string().min(1) }),
 })
 
-const providerErrorSchema = z.object({
-  error: z.object({
-    code: z.unknown(),
-    type: z.unknown(),
-  }).partial(),
-})
-
-/**
- * A failed call to the voice provider. `reason` is the provider's own error
- * code, never its message text, which can echo input.
- */
-export class VoiceChatProviderError extends Error {
-  constructor(
-    readonly status: number | null,
-    readonly reason: string | null,
-  ) {
-    super('The voice provider refused the request')
-    this.name = 'VoiceChatProviderError'
-  }
-}
-
-export interface OpenAiLiveSessionInput {
-  apiKey: string
-  model: string
-  voice: string
-  instructions: string
-  seed: VoiceChatSeedMessage[]
-  sdp: string
-}
-
-export interface OpenAiLiveSession {
-  sessionId: string
-  sdp: string
-}
-
-function readErrorReason(body: unknown): string | null {
-  const parsed = providerErrorSchema.safeParse(body)
-
-  if (!parsed.success) {
-    return null
-  }
-
-  const { code, type } = parsed.data.error
-
-  for (const candidate of [code, type]) {
-    if (typeof candidate === 'string' && PROVIDER_ERROR_TOKEN.test(candidate)) {
-      return candidate
+/** The end of the chat as the first messages of a GPT-Live session. */
+export function buildLiveSeed(seed: VoiceChatSeedMessage[]) {
+  return seed.map((message) => {
+    return {
+      type: 'message',
+      role: message.role,
+      content: [{
+        type: message.role === 'assistant' ? 'output_text' : 'input_text',
+        text: message.text,
+      }],
     }
-  }
-
-  return null
-}
-
-async function readJson(response: Response): Promise<unknown> {
-  try {
-    return await response.json()
-  } catch {
-    return null
-  }
+  })
 }
 
 /**
@@ -96,30 +55,18 @@ async function readJson(response: Response): Promise<unknown> {
  * cheaper standby rate after a minute without speech.
  */
 export async function createOpenAiLiveSession(
-  input: OpenAiLiveSessionInput,
-): Promise<OpenAiLiveSession> {
-  const response = await fetch(OPENAI_LIVE_SESSIONS_URL, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${input.apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
+  input: WebRtcVoiceSessionInput,
+): Promise<VoiceSession> {
+  const created = await requestVoiceProvider({
+    url: OPENAI_LIVE_SESSIONS_URL,
+    headers: { Authorization: `Bearer ${input.apiKey}` },
+    schema: createdSessionSchema,
+    signal: AbortSignal.timeout(CREATE_TIMEOUT_MS),
+    body: {
       session: {
         model: input.model,
         instructions: input.instructions,
-        input: input.seed.map((message) => {
-          return {
-            type: 'message',
-            role: message.role,
-            content: [{
-              type: message.role === 'assistant'
-                ? 'output_text'
-                : 'input_text',
-              text: message.text,
-            }],
-          }
-        }),
+        input: buildLiveSeed(input.seed),
         audio: { output: { voice: input.voice } },
         speech_eagerness: 'medium',
         delegation: { type: 'client' },
@@ -131,24 +78,12 @@ export async function createOpenAiLiveSession(
         },
       },
       transport: { type: 'webrtc', sdp: input.sdp },
-    }),
-    signal: AbortSignal.timeout(CREATE_TIMEOUT_MS),
+    },
   })
-  const body = await readJson(response)
-
-  if (!response.ok) {
-    throw new VoiceChatProviderError(response.status, readErrorReason(body))
-  }
-
-  const created = createdSessionSchema.safeParse(body)
-
-  if (!created.success) {
-    throw new VoiceChatProviderError(response.status, 'unexpected-response')
-  }
 
   return {
-    sessionId: created.data.session.id,
-    sdp: created.data.transport.sdp,
+    sessionId: created.session.id,
+    answer: { type: 'webrtc', sdp: created.transport.sdp },
   }
 }
 

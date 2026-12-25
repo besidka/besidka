@@ -6,7 +6,7 @@ import type { ResearchJobRow } from '~~/server/utils/research/custom/job'
 import * as schema from '~~/server/db/schema'
 import { RESEARCH_ADVANCE_STEP } from '#shared/utils/research-workflow-protocol'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
-import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { releaseCustomResearch } from '~~/server/utils/research/custom/end'
 import {
   RESEARCH_EVIDENCE_PREFIX,
@@ -16,7 +16,11 @@ import {
   executeCustomResearchStep,
 } from '~~/server/utils/research/custom/execute'
 import { toCustomResearchJob } from '~~/server/utils/research/custom/job'
+import {
+  readCustomResearchLiveView,
+} from '~~/server/utils/research/custom/live-view'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
+import { logResearchRun } from '~~/server/utils/research/run-log'
 
 const MINUTE_MS = 60_000
 
@@ -68,22 +72,34 @@ function isActiveStatus(status: ResearchJobStatus): boolean {
 
 async function failJob(input: SettleCustomResearchInput): Promise<void> {
   const { db, logger, row } = input
-  const isStarted = row.startedAt !== null
-
-  await db
+  const error = normalizeChatError({
+    error: new Error('The research run lost its background worker.'),
+    code: row.startedAt ? 'research-timeout' : 'research-start-failed',
+  })
+  const failed = await db
     .update(schema.researchJobs)
     .set({
       status: 'failed',
       completedAt: new Date(),
-      error: normalizeChatError({
-        error: new Error('The research run lost its background worker.'),
-        code: isStarted ? 'research-timeout' : 'research-start-failed',
-      }),
+      error,
     })
     .where(and(
       eq(schema.researchJobs.id, row.id),
       inArray(schema.researchJobs.status, ACTIVE_RESEARCH_JOB_STATUSES),
     ))
+    .returning()
+    .get()
+
+  if (failed) {
+    const { progress } = await readCustomResearchLiveView(db, failed)
+
+    await logResearchRun(failed, {
+      outcome: 'failed',
+      progress,
+      errorCode: error.code,
+    }, input.waitUntil)
+  }
+
   await releaseCustomResearch(row, logger)
 }
 
@@ -122,7 +138,7 @@ export async function settleCustomResearch(
   } catch (exception) {
     logger?.set({
       research: { phase: 'settle', jobId: row.id },
-      attributes: { research: { error: exceptionMessage(exception) } },
+      attributes: { research: exceptionSummary(exception) },
     })
   }
 

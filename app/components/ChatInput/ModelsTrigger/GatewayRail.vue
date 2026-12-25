@@ -18,8 +18,8 @@
       ]"
       :aria-pressed="isVoiceActive"
       :aria-label="isVoiceActive
-        ? 'Show chat models instead of voice input models'
-        : 'Show voice input models'"
+        ? 'Show chat models instead of voice models'
+        : 'Show voice models'"
       @click="emit('toggleVoice')"
     >
       <Icon

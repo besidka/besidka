@@ -166,6 +166,29 @@ describe('assertGoogleDataRecipient', () => {
     })
   })
 
+  it('points a refused voice chat to the voice chat model', async () => {
+    const input = {
+      holdsGoogleData: true,
+      db: createDb().db,
+      userId: 1,
+      recipient: { providerId: 'google', modelId: 'gemini-live-1' },
+      gatewaySafeguardsSent: false,
+      site: 'voice-chat',
+      isVoiceChat: true,
+    }
+
+    await expect(assertGoogleDataRecipient(input)).rejects.toMatchObject({
+      status: 403,
+      message: 'This voice chat model cannot be used in a chat with Google '
+        + 'data.',
+      fix: expect.stringContaining('another voice chat model in Preferences'),
+    })
+    await expect(assertGoogleDataRecipient({ ...input, continuation: true }))
+      .rejects.toMatchObject({
+        fix: 'End the voice chat and answer again on the screen.',
+      })
+  })
+
   it('stops a refused recipient with a 403 that names the fix',
     async () => {
       const logger = createLogger()

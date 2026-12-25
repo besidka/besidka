@@ -13,6 +13,10 @@ import {
   VOICE_CHAT_SEED_MAX_MESSAGES,
   VOICE_CHAT_SEED_MAX_TOKENS,
 } from '~~/server/utils/voice-chat/seed'
+import {
+  VOICE_CHAT_ANSWER_MARK,
+  VOICE_CHAT_NOTE_MARK,
+} from '#shared/utils/voice-chat'
 import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
 
 const fetchMock = vi.fn()
@@ -31,6 +35,7 @@ const input = {
     { role: 'assistant' as const, text: 'Answer' },
   ],
   sdp: 'v=0\r\noffer',
+  language: null,
 }
 
 beforeEach(() => {
@@ -89,6 +94,7 @@ describe('buildVoiceChatSeed', () => {
 describe('buildVoiceChatInstructions', () => {
   it('sets the grammatical gender and the starting language', () => {
     const feminine = buildVoiceChatInstructions({
+      provider: 'openai',
       language: 'uk',
       presentation: 'feminine',
     })
@@ -96,9 +102,22 @@ describe('buildVoiceChatInstructions', () => {
     expect(feminine).toContain('in the feminine form')
     expect(feminine).toContain('Start in the language with the code "uk".')
     expect(buildVoiceChatInstructions({
+      provider: 'openai',
       language: null,
       presentation: 'masculine',
     })).toContain('in the masculine form')
+  })
+
+  it('tells Gemini how the parts of an answer arrive', () => {
+    const instructions = buildVoiceChatInstructions({
+      provider: 'google',
+      language: 'uk',
+      presentation: 'feminine',
+    })
+
+    expect(instructions).toContain('call the function ask_besidka')
+    expect(instructions).toContain(VOICE_CHAT_ANSWER_MARK)
+    expect(instructions).toContain(VOICE_CHAT_NOTE_MARK)
   })
 })
 
@@ -111,7 +130,7 @@ describe('createOpenAiLiveSession', () => {
 
     expect(await createOpenAiLiveSession(input)).toEqual({
       sessionId: 'live_1',
-      sdp: 'v=0\r\nanswer',
+      answer: { type: 'webrtc', sdp: 'v=0\r\nanswer' },
     })
 
     const [url, init] = fetchMock.mock.calls[0]!

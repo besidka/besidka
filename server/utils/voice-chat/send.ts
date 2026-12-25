@@ -1,6 +1,8 @@
 import type { UIMessage } from 'ai'
+import type { GoogleDataRecipient } from '#shared/utils/google-data-recipient'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { VoiceCallRow } from '~~/server/utils/voice-chat/calls'
+import { findVoiceChatModel } from '#shared/utils/voice-chat'
 import { findVoiceCall } from '~~/server/utils/voice-chat/calls'
 import {
   assertCallTakesTurns,
@@ -119,5 +121,34 @@ export async function resolveSendVoiceCall(input: {
     })
 
     return null
+  }
+}
+
+/**
+ * The call that a resumed reply is still read aloud in, or null. An answer
+ * to a tool permission can come after the call has ended.
+ */
+export async function findOpenVoiceCall(
+  db: DbClient,
+  userId: number,
+  voiceCallId: string | null | undefined,
+): Promise<VoiceCallRow | null> {
+  if (!voiceCallId) {
+    return null
+  }
+
+  return await db.query.voiceCalls.findFirst({
+    where: { id: voiceCallId, userId, endedAt: { isNull: true } },
+  }) ?? null
+}
+
+/** The voice provider hears the whole reply, so the data guard checks it. */
+export function getVoiceCallRecipient(
+  call: Pick<VoiceCallRow, 'provider' | 'gateway' | 'model'>,
+): GoogleDataRecipient {
+  return {
+    providerId: call.provider,
+    gatewayId: call.gateway,
+    modelId: findVoiceChatModel(call.model)?.apiId ?? call.model,
   }
 }

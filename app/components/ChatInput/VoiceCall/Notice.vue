@@ -39,15 +39,23 @@
         </button>
         <NuxtLink
           v-if="notice.kind === 'no-key'"
-          to="/profile/keys?provider=openai"
+          :to="`/profile/keys?provider=${notice.model?.route ?? 'openai'}`"
           class="btn btn-xs btn-primary min-h-8 hitslop"
           data-testid="voice-call-notice-add-key"
         >
           Add a key
         </NuxtLink>
         <NuxtLink
-          v-if="notice.kind === 'failed' && notice.isKeyProblem"
-          to="/profile/keys?provider=openai"
+          v-if="notice.kind === 'pick-model'"
+          to="/profile/preferences"
+          class="btn btn-xs btn-primary min-h-8 hitslop"
+          data-testid="voice-call-notice-pick-model"
+        >
+          Open Preferences
+        </NuxtLink>
+        <NuxtLink
+          v-if="notice.kind === 'failed' && notice.keyProvider"
+          :to="`/profile/keys?provider=${notice.keyProvider}`"
           class="btn btn-xs btn-primary min-h-8 hitslop"
           data-testid="voice-call-notice-open-keys"
         >
@@ -68,6 +76,7 @@
 
 <script setup lang="ts">
 import type { VoiceChatEndReason } from '#shared/utils/voice-chat'
+import { VOICE_CHAT_PROVIDER_NAMES } from '#shared/utils/voice-chat'
 import type { VoiceCallNotice } from '~/types/voice-call'
 import { isIosInstalledApp } from '~/composables/ios-in-app-browser'
 
@@ -108,11 +117,18 @@ const text = computed<string>(() => {
 
   switch (notice.kind) {
     case 'first-use':
-      return `Your voice goes to ${notice.providerName} with your own key, `
+      return `Your voice goes to ${notice.recipients} with your own key, `
         + 'together with the last messages of this chat and the answers it '
         + 'reads aloud. Besidka does not keep the audio.'
+        + (notice.dataNote ? ` ${notice.dataNote}` : '')
     case 'no-key':
-      return 'Voice chats need an OpenAI key.'
+      return notice.model
+        ? `Your voice chat model needs a key from ${
+          notice.model.providerName}.`
+        : `Voice chats need a key from ${VOICE_CHAT_PROVIDER_NAMES}.`
+    case 'pick-model':
+      return `Pick ${notice.modelName} (${notice.providerName}) in `
+        + 'Preferences to use voice chats with your key.'
     case 'denied':
       return isIosInstalledApp()
         ? 'Microphone access is blocked. Start the voice chat again: iOS '

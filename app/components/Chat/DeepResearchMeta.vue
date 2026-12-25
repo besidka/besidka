@@ -2,7 +2,7 @@
   <div
     v-if="metadata"
     data-testid="research-meta"
-    class="my-1 text-sm"
+    class="text-sm"
   >
     <div
       v-if="entries.length === 0"
@@ -34,13 +34,13 @@
     <details
       v-else
       :open="isExpanded"
-      class="group collapse"
+      class="group collapse pointer-coarse:-mt-2.5 pointer-coarse:not-open:-mb-2.5"
     >
       <summary
         :id="`research-meta-${message.id}-label`"
         data-testid="research-trace-toggle"
         :aria-controls="`research-meta-${message.id}-content`"
-        class="collapse-title flex items-center gap-1 px-0 py-1.5 min-h-0"
+        class="collapse-title flex items-center gap-1 px-0 py-1.5 min-h-0 pointer-coarse:min-h-12"
         @click.prevent="toggleExpanded"
       >
         <ProviderIcon
@@ -71,7 +71,7 @@
       </summary>
       <div
         :id="`research-meta-${message.id}-content`"
-        class="collapse-content mt-3 pb-2 px-0"
+        class="collapse-content mt-3 pb-2 px-0 pointer-coarse:mt-0.5"
       >
         <div class="max-h-[360px] overflow-y-auto overscroll-contain pr-1">
           <ul
