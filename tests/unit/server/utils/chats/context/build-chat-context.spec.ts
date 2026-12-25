@@ -44,6 +44,33 @@ function generateImagePart(
 }
 
 describe('buildChatContext outputs', () => {
+  it('lists the copies of a research report only for the owner', () => {
+    const messages = [message('m1', 'assistant', [
+      { type: 'text', text: '# Plan' },
+    ])]
+    const researchExports = new Map([['m1', {
+      artifacts: [{
+        id: 'a1',
+        title: 'Plan',
+        kind: 'markdown' as const,
+        version: 1,
+      }],
+      documents: [{ id: 'd1', title: '', format: 'pdf' as const }],
+    }]])
+
+    expect(buildChatContext(messages, {
+      visibility: 'private',
+      researchExports,
+    }).outputs).toMatchObject([
+      { id: 'artifact:a1', title: 'Plan', meta: { latestVersion: 1 } },
+      { id: 'document:d1', title: 'Document', meta: { documentId: 'd1' } },
+    ])
+    expect(buildChatContext(messages, {
+      visibility: 'public',
+      researchExports,
+    }).outputs).toEqual([])
+  })
+
   it('collects a ready generated image from the tool output', () => {
     const context = privateContext([
       message('m1', 'assistant', [

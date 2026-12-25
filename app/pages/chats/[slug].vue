@@ -231,6 +231,10 @@
             v-if="hasVisibleTextPart(m)"
             :message="m"
           />
+          <ChatResearchExport
+            v-if="hasResearchMetaPart(m)"
+            :message="m"
+          />
           <ChatAutoWebSearchChip
             v-if="m.role === 'assistant'"
             :message="m"

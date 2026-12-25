@@ -248,7 +248,8 @@ Add an entry here in the same change that adds a document.
 - `docs/custom-research.md` - Custom deep research on any model with the
   user's Brave or Exa key (BES-227): job columns, the step rows that stop
   double spending, limits for 60, 120 and 200 sources, the cost estimate, the
-  steps of a run, its cost share for each segment, sources and quotes
+  steps of a run, its cost share for each segment, sources and quotes, export
+  of a report to Word, PDF or an artifact (BES-274)
 - `docs/research-orchestrator.md` - The `besidka-research` Worker (BES-245): a
   Cloudflare Workflow that keeps a custom deep research run going after the
   tab closes, why it holds no research logic, one attempt for steps that spend

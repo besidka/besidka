@@ -192,6 +192,37 @@ while the run lasts. Afterwards only the report and its links stay.
 - The saved size and search provider come back through
   `GET /api/v1/profiles/settings` (`research`).
 
+## Export
+
+"Export report" under a finished report (`app/components/Chat/ResearchExport.vue`,
+flag `research.export`) makes a Word document, a PDF document or an artifact.
+It works for every deep research report, custom or hosted, and only for the
+owner of the chat.
+
+- **No model takes part.** `server/utils/research/export/` reads the saved
+  message and converts its Markdown (`mdast-util-from-markdown`) to the same
+  document spec that the documents tools use. An export costs nothing on the
+  user's keys and keeps the words of the report.
+- **What a document spec cannot hold becomes text.** Its lists always count
+  from 1 and have one kind of marker, so a list that needs more (steps with
+  paragraphs between them, bullets inside numbers) becomes paragraphs that
+  start with their number. Struck-through text keeps its `~~` and a footnote
+  its `[^1]`.
+- The title is the heading that starts the report, otherwise the title of the
+  chat.
+- Every export carries the line that AI wrote the text, with the model and the
+  date, and the full list of sources with their links.
+- A report over the limits of a document loses the end of its text, with a note
+  that says so. The sources always stay. When their addresses are very long,
+  the title carries the link and the address is not printed.
+- The document or artifact belongs to the report message, so a second press
+  returns the first one instead of a copy.
+- No part of the message names an export, because the message is what a shared
+  chat shows. The chat context panel finds the exports of the owner by their
+  origin (`server/utils/chats/context/research-exports.ts`).
+- Each format also needs the flag of its own feature: `documents` with
+  `documents.docx` or `documents.pdf`, or `artifacts`.
+
 ## MCP
 
 An app connected over MCP can list the runs, read the state of one and cancel

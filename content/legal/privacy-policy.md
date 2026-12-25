@@ -297,6 +297,8 @@ Deep research can run on a chat model you pick, with your own Brave Search or Ex
 
 If you share the chat, visitors see the report, its links and the list of searches and pages, but not what the run cost. Deep research with your search key does not start in a chat that holds Google data.
 
+You can export a finished report, also one of a research model your provider hosts, as a Word or PDF document or as an artifact. Besidka makes the copy itself and sends the report to no AI provider for it. The copy is separate from the chat and only you see it, unless you share it: a document is deleted with the chat as described under [Documents](#documents), and an artifact stays until you delete it (see [Artifacts](#artifacts)).
+
 ## Memory
 
 Memory lets the assistant remember things about you and your projects across chats. You control it on the **Memory** page in your profile.
