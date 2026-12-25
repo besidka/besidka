@@ -530,8 +530,11 @@ code, on purpose. A change of the legal notices or the consent version, the text
 of a legal page, any other migration and a change of the migration folder need
 `--owner-approved`, given only after the owner approved that change (BES-731).
 The flag is a promise of the caller, not a check, so the run lists the paths it
-was used for. A merged notice still emails nobody, and a merged consent version
-asks nobody again, until the owner approves it in `/admin/legal`.
+was used for. A merged notice emails nobody until the owner approves it in
+`/admin/legal`, but from its `publishedAt` it shows the in-app banner and an
+entry in the change history without that approval. A higher consent version asks
+nobody again until the owner approves it there. A lower one, for example a
+mistyped date, asks everyone again right after the deploy, so check the value.
 
 The job runs in the `pr-ops` environment, which holds `PR_OPS_TOKEN` and accepts
 deployments from `main` only, so a workflow file on another branch cannot read

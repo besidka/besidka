@@ -418,8 +418,10 @@ users when it is material. Three signals exist, and they are independent:
 area.** An agent never adds, schedules or changes a `LEGAL_NOTICES` entry or
 raises `CURRENT_CONSENT_VERSION` without the owner's approval in chat for that
 exact change (`.claude/rules/legal.md`),
-and even a merged entry or bump does nothing to users until the owner
-approves it in `/admin/legal`.
+and a merged entry emails nobody, and a bump to a higher version asks nobody
+again, until the owner approves it in `/admin/legal`. The in-app banner and the
+change history entry of a notice need no such approval: they show from its
+`publishedAt`.
 
 **Who decides materiality: the author of the change, forced by CI.**
 `shared/utils/legal-document-revisions.ts` records, per document, the hash of
