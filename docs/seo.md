@@ -480,8 +480,8 @@ how-tos live on ONE shared page, `/help`, not on one page per feature.
 - **One content file per feature.** `content/help/<id>.md` (the `help`
   collection in `content.config.ts`) is rendered as a section with the anchor
   `/help#<id>`: `artifacts`, `documents`, `run-code`, `deep-research`,
-  `connectors`, `google`, `google-data`, `skills`, `context-panel`, `labs`. A
-  file can later be promoted to its own indexable page if Search Console shows
+  `voice-chat`, `connectors`, `google`, `google-data`, `skills`,
+  `context-panel`, `labs`. A file can later be promoted to its own indexable page if Search Console shows
   real demand for it. Bodies have no Markdown headings, so heading ids cannot clash across
   sections (`tests/unit/content/help.spec.ts` checks this, the links, and that
   no closed feature is named).
@@ -557,6 +557,14 @@ November 2026" (see the 2026-11-30 pass below; the T3 Chat details in the
   temporary-chat URL parameter. `priceDate` was not bumped, because the
   existing cells were not re-checked.
 
+- **Voice chats on 2026-12-25 (BES-708).** New row "Voice chats (talk and hear
+  the answer)". ChatGPT Voice covers Free, Go and Plus on the web, desktop
+  and phone; Claude voice mode covers every plan on the same platforms;
+  Gemini Live is not in the Gemini web app, so both Google cells say `In the
+  mobile app`. The three help pages were added to `comparison.sources`.
+  `priceDate` was not bumped, because the other cells were not re-checked.
+  The Besidka cell names no provider, because OpenAI, Google and xAI keys and
+  Vercel AI Gateway all work (BES-703, BES-711).
 - **Custom deep research on 2026-12-25 (BES-310).** New row "Deep research on
   models from several companies", from pages that are already in
   `comparison.sources`: ChatGPT and Gemini run it on their own models, and

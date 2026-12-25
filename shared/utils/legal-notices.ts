@@ -350,6 +350,27 @@ export const LEGAL_NOTICES = [
       + 'lawful reason.',
     ],
   },
+  {
+    id: '2026-12-voice-chats',
+    documents: ['privacy-policy', 'terms-of-use'],
+    publishedAt: '2026-12-25T20:00:00Z',
+    sendFrom: '2026-12-25T20:00:00Z',
+    effectiveAt: '2027-01-31',
+    alreadyAvailable: true,
+    summary: [
+      'Voice chats. You can now talk with the model you picked and hear its '
+      + 'answer, with your own OpenAI, Google or xAI key or your own Vercel AI '
+      + 'Gateway account. They are off until you turn them on in Labs.',
+      'Your voice goes straight from your browser to the voice provider you '
+      + 'picked: OpenAI, Google or xAI, or through Vercel AI Gateway to '
+      + 'OpenAI. It also gets the last messages of the chat, the answers and '
+      + 'short notes on how the work goes, also when your chat model is of '
+      + 'another provider. Besidka never receives the sound.',
+      'The microphone stays open until you mute it or the voice chat ends, so '
+      + 'it can pick up people near you. Your voice is never used to identify '
+      + 'you. See the Privacy Policy.',
+    ],
+  },
 ] as const satisfies readonly LegalNotice[]
 
 export function parseNoticeInstant(value: string): number {

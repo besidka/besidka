@@ -11,10 +11,16 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '21250d101fe2fbc12cfe9e5b2a3caf912692cddbda16fb84f0d5b22d8d56bd0b',
+    hash: '7fe408b3bf487f712704ef09ed5510ce85717adf2d257d8e54d0f6649d85b188',
     classification: 'material',
-    noticeId: '2026-12-deep-research',
-    note: 'PUSH ON A DEVICE IN USE (BES-724, 2026-12-25): Push notifications '
+    noticeId: '2026-12-voice-chats',
+    note: 'VOICE CHATS OPEN TO USERS (BES-708, 2026-12-25): the flag is '
+      + 'released, and the Voice chats section says that they are off until '
+      + 'the user turns them on in Labs and that the voice model is also '
+      + 'picked in the model picker. MATERIAL: this publishes the change '
+      + 'of BES-702, BES-703, BES-711 and BES-722 below with the notice '
+      + '2026-12-voice-chats. No email and no consent version bump. '
+      + 'PUSH ON A DEVICE IN USE (BES-724, 2026-12-25): Push notifications '
       + 'says that a ready response or research report is announced only to '
       + 'browsers where Besidka is not on screen, and that a browser with '
       + 'Besidka on screen renews its last-open time every 15 seconds for '
@@ -30,14 +36,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'notes while the user waits: the kind of step of the chat model, '
       + 'counts and the waiting time, never search words, names or results. '
       + 'Judged MINOR (the recipient already gets the chat and the answers; '
-      + 'same purpose, basis, country and retention). Same internal flag. No '
-      + 'LEGAL_NOTICES entry, consent version bump or approval was added. '
+      + 'same purpose, basis, country and retention). Named in the '
+      + 'notice 2026-12-voice-chats. No consent version bump. '
       + 'DEEP RESEARCH OPENS TO EVERYONE (BES-503, 2026-12-25): the text '
       + 'is unchanged. The notice 2026-12-deep-research (banner and change '
       + 'history, no email) announces the sections below. The owner asked to '
       + 'open the feature on 2026-12-25; the wording rests on the standing '
-      + 'approval of 2026-12-24. Voice chats are still closed and have '
-      + 'no notice. No consent version bump. '
+      + 'approval of 2026-12-24. No consent version bump. '
       + 'LOG LINES OF DEEP RESEARCH (BES-718, 2026-12-25): Operational '
       + 'logging says what the logs hold about a run (model, provider, search '
       + 'provider, counts, time, cost, cost limit, export format, error '
@@ -284,8 +289,12 @@ export const LEGAL_DOCUMENT_REVISIONS = {
   'terms-of-use': {
     hash: 'd6bdbabe200a9f080c417a207497cd0098c3f7f7093996366eac57bc7436c594',
     classification: 'material',
-    noticeId: '2026-12-deep-research',
-    note: 'Deep research opens to everyone (BES-503, 2026-12-25): the text '
+    noticeId: '2026-12-voice-chats',
+    note: 'VOICE CHATS OPEN TO USERS (BES-708, 2026-12-25): text unchanged; '
+      + 'the notice 2026-12-voice-chats names the voice chat lines below. '
+      + 'The earlier notice on this record was '
+      + '2026-12-deep-research. '
+      + 'Deep research opens to everyone (BES-503, 2026-12-25): the text '
       + 'is unchanged; the notice 2026-12-deep-research announces it. '
       + 'Voice chats with xAI and Vercel (BES-711, 2026-12-25): the '
       + 'provider-terms line names xAI and Vercel AI Gateway; judged minor. '

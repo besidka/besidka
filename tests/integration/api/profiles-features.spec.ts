@@ -219,6 +219,7 @@ describe('profile features routes', () => {
           'besidka-tools',
           'auto-web-search.feedback',
           'voice-input',
+          'voice-chat',
           'feedback',
         ])
       })
