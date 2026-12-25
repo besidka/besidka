@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createGateway } from '@ai-sdk/gateway'
 import { APICallError } from '@ai-sdk/provider'
 import { createError } from 'evlog'
 
@@ -678,7 +679,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     expect(failure.code).toBe('voice-input-provider-timeout')
   })
 
-  it('maps a provider 401 to a 502 that blames the key', async () => {
+  it('maps a provider 401 to a 424 that blames the key', async () => {
     mocks.transcription.mockRejectedValue(new APICallError({
       message: 'unauthorized',
       url: 'https://api.openai.com',
@@ -688,7 +689,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
 
     const failure = await failureOf(callRoute(createEvent()))
 
-    expect(failure.status).toBe(502)
+    expect(failure.status).toBe(424)
     expect(failure.message).toBe('OpenAI refused your key')
     expect(loggedText()).toContain('provider-401')
   })
@@ -709,7 +710,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
 
     const failure = await failureOf(callRoute(createEvent()))
 
-    expect(failure.status).toBe(502)
+    expect(failure.status).toBe(424)
     expect(failure.message).toBe('Your OpenAI key cannot use speech-to-text')
     expect(loggedText()).toContain('missing-scope')
     expect(loggedText()).not.toContain('insufficient permissions')
@@ -728,7 +729,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
 
     const failure = await failureOf(callRoute(createEvent()))
 
-    expect(failure.status).toBe(502)
+    expect(failure.status).toBe(402)
     expect(failure.code).toBe('voice-input-no-credits')
     expect(failure.message).toBe('Your OpenRouter account is out of credits')
     expect(loggedText()).toContain('"providerReason":"402"')
@@ -754,8 +755,10 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
       data: { code: 'Throttling.RateQuota', message: 'Too many requests' },
     }))
 
-    await failureOf(callRoute(createEvent()))
+    const failure = await failureOf(callRoute(createEvent()))
 
+    expect(failure.status).toBe(424)
+    expect(failure.code).toBe('voice-input-provider-error')
     expect(loggedText()).toContain('"providerReason":"Throttling.RateQuota"')
     expect(loggedText()).not.toContain('Too many requests')
   })
@@ -776,6 +779,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
 
     const failure = await failureOf(callRoute(createEvent()))
 
+    expect(failure.status).toBe(424)
     expect(failure.code).toBe('voice-input-gateway-key')
     expect(loggedText()).toContain('cloudflare-2044')
   })
@@ -793,7 +797,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
 
     const failure = await failureOf(callRoute(createEvent()))
 
-    expect(failure.status).toBe(502)
+    expect(failure.status).toBe(424)
     expect(failure.message).toBe('Your OpenAI key has expired')
     expect(loggedText()).toContain('expired_secret_key')
   })
@@ -813,6 +817,101 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
 
     expect(loggedText()).toContain('invalid_api_key')
     expect(loggedText()).not.toContain('sk-1')
+  })
+
+  it('names an OpenAI account without credits, which answers 429', async () => {
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'quota',
+      url: 'https://api.openai.com',
+      requestBodyValues: {},
+      statusCode: 429,
+      data: { error: { code: 'insufficient_quota', message: 'No quota' } },
+    }))
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(402)
+    expect(failure.code).toBe('voice-input-no-credits')
+  })
+
+  it.each([
+    'API key not valid. API_KEY_INVALID',
+    'Incorrect API key provided: xa***ey.',
+  ])('blames the key when the provider answers 400: %s', async (body) => {
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'bad request',
+      url: 'https://provider.example',
+      requestBodyValues: {},
+      statusCode: 400,
+      responseBody: body,
+    }))
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(424)
+    expect(failure.message).toBe('OpenAI refused your key')
+    expect(JSON.stringify([failure, loggedText()])).not.toContain('xa***ey')
+  })
+
+  it.each([400, 500, 503])('keeps a provider %i a 502', async (statusCode) => {
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'failed',
+      url: 'https://api.openai.com',
+      requestBodyValues: {},
+      statusCode,
+    }))
+
+    expect((await failureOf(callRoute(createEvent()))).status).toBe(502)
+  })
+
+  it('says when a Qwen account has no balance, which answers 400', async () => {
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'Speech-to-text request failed (400)',
+      url: 'https://dashscope-intl.aliyuncs.com/api/v1',
+      requestBodyValues: {},
+      statusCode: 400,
+      data: { code: 'Arrearage', message: 'Access denied' },
+    }))
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(402)
+    expect(failure.code).toBe('voice-input-no-credits')
+  })
+
+  it.each([
+    [401, 424, 'Vercel AI Gateway refused your key'],
+    [402, 402, 'Your Vercel AI Gateway account is out of credits'],
+    [403, 424, 'Vercel AI Gateway refused your key'],
+    [429, 424, 'The phrase could not be transcribed'],
+    [404, 502, 'The phrase could not be transcribed'],
+    [500, 502, 'The phrase could not be transcribed'],
+  ])('reads a %i in the error of the Vercel SDK', async (
+    providerStatus,
+    status,
+    message,
+  ) => {
+    mocks.keyProviders = ['vercel-gateway']
+    mocks.settings.model = 'vercel:elevenlabs/scribe-v2'
+    mocks.transcription.mockImplementation(async () => {
+      return await createGateway({
+        apiKey: 'test-key',
+        fetch: async () => Response.json(
+          { error: { message: 'SECRET INPUT', type: 'refused' } },
+          { status: providerStatus },
+        ),
+      }).transcription('elevenlabs/scribe-v2').doGenerate({
+        audio: new Uint8Array(1),
+        mediaType: 'audio/wav',
+      })
+    })
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure).toMatchObject({ status, message })
+    expect(loggedText()).toContain(`"errorCode":"provider-${providerStatus}"`)
+    expect(loggedText()).toContain('"providerReason":"refused"')
+    expect(loggedText()).not.toContain('SECRET INPUT')
   })
 
   it('maps any other provider failure to a generic 502', async () => {
