@@ -132,7 +132,34 @@ const searched = {
   },
 }
 
+const twoSteps = {
+  ...reasoning,
+  text: '**Step one**\n\nLooking at the question.\n\n'
+    + '**Step two**\n\nWriting the answer.',
+}
+const untitledStep = { ...reasoning, text: 'Thinking without a title.' }
+const searchStep = {
+  type: 'tool-web_search',
+  toolCallId: 'search',
+  state: 'output-available',
+  input: { query: 'battery' },
+  output: { results: [] },
+}
+
 const combinations: FixtureMessage[] = [
+  { id: 'two-steps', role: 'assistant', parts: [twoSteps] },
+  { id: 'two-steps-text', role: 'assistant', parts: [twoSteps, text(TEXT)] },
+  { id: 'untitled-step', role: 'assistant', parts: [untitledStep] },
+  {
+    id: 'untitled-step-text',
+    role: 'assistant',
+    parts: [untitledStep, text(TEXT)],
+  },
+  {
+    id: 'search-step-text',
+    role: 'assistant',
+    parts: [reasoning, searchStep, text(TEXT)],
+  },
   {
     id: 'google-reasoning-text-sources-chip',
     role: 'assistant',
@@ -494,9 +521,22 @@ for (const screen of screens) {
             row.click()
           }
         })
-      await expectEvenSpacing(page.locator('.chat-bubble'), [
-        ...messages.map(message => ({ name: message.id })),
-      ])
+
+      const expected = messages.map(message => ({ name: message.id }))
+
+      await expectEvenSpacing(page.locator('.chat-bubble'), expected)
+
+      const lastSteps = page.locator(
+        '.reasoning-steps > li:last-child > details:not([open]) > summary',
+      )
+
+      expect(await lastSteps.count()).toBeGreaterThan(0)
+      await lastSteps.evaluateAll((steps) => {
+        for (const step of steps as HTMLElement[]) {
+          step.click()
+        }
+      })
+      await expectEvenSpacing(page.locator('.chat-bubble'), expected)
     })
 
     test('home page bubbles have the same spaces', async ({ page }) => {

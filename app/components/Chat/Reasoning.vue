@@ -15,7 +15,7 @@
   </div>
   <div
     v-if="reasoningSteps.length > 0"
-    class="chat-row text-sm [--row-open-trim:0.625rem]"
+    class="chat-row text-sm"
   >
     <details
       :open="isMainExpanded"
@@ -127,7 +127,7 @@
           <ul
             ref="stepsList"
             data-testid="reasoning-steps"
-            class="flex flex-col [&>li:last-child>:last-child]:mb-0"
+            class="reasoning-steps flex flex-col [&>li:last-child>:last-child]:mb-0"
           >
             <ChatReasoningStep
               v-for="(step, index) in reasoningSteps"

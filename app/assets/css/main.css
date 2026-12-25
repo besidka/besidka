@@ -1011,6 +1011,26 @@ html body[data-studio-active][data-expand-sidebar]::before {
 }
 
 /*
+ * An open Reasoning process ends with its last step. Only an open step ends
+ * with a text, and a closed one with a text is a high row on touch. Unlayered,
+ * to win over `chat-row`.
+ */
+.chat-row:has(
+  .reasoning-steps > li:last-child > details[open]:last-child
+) {
+  --row-open-trim: 0.625rem;
+}
+
+@media (pointer: coarse) {
+  .chat-row:has(
+    .reasoning-steps > li:last-child > details:not([open]):last-child
+      > summary[aria-controls]
+  ) {
+    --row-open-trim: 0.875rem;
+  }
+}
+
+/*
  * https://github.com/saadeghi/daisyui/issues/4413#event-22477057789
  *
  * daisyUI 5.6.0 moved .btn-ghost's idle-state color from --btn-fg onto a
