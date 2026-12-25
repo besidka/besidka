@@ -23,7 +23,7 @@ The ChatGPT app itself does not accept an API key. A ChatGPT subscription and Op
 
 What does work: an OpenAI API key lets a BYOK app such as Besidka call the same GPT models that ChatGPT uses, and OpenAI bills you per use. You pay for credit in advance in the OpenAI developer console. As of 2026-11-30 the minimum purchase is $5 ([OpenAI help](https://help.openai.com/en/articles/8264778)), and there is no standing free credit.
 
-What does not carry over: features that belong to the ChatGPT app, such as its voice mode and its own apps. Besidka has its own chat features, listed on the [home page](/).
+What does not carry over: features that belong to the ChatGPT app, such as its voice mode and its own apps. Besidka has its own chat features, voice chats included, listed on the [home page](/).
 
 To start, create a key on the [OpenAI API keys page](https://platform.openai.com/api-keys) and follow the steps below.
 
@@ -96,6 +96,7 @@ From January 12, 2027, Google charges 1.25 times the input price for the tokens 
 
 - **Web search.** A model's built-in web search is billed by the provider. If you add your own Brave Search or Exa key, those searches are billed by Brave or Exa.
 - **Image generation.** Billed by the provider at its published image prices.
+- **Voice chats.** OpenAI bills the voice to your OpenAI key, about 5 cents a minute. The answers bill to the key of the model you picked, as in a typed chat.
 - **Deep research.** Runs on Google's deep research agent with your Google key and is billed by Google.
 - **Smart checks.** Only if you add a TypeSafe AI key, see below. Each check is billed by TypeSafe AI to your own account.
 
