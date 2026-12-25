@@ -29,6 +29,7 @@ const {
   fetchMock: vi.fn(),
   useUserKeysMock: vi.fn((): Record<string, unknown> => ({
     hasKeyForProvider: () => false,
+    savedKeyProviderIds: { value: [] },
   })),
   useChatFilesMock: vi.fn(),
   useDeviceMock: vi.fn(),

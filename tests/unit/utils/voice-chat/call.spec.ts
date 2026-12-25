@@ -156,23 +156,27 @@ describe('voice call', () => {
     user('Tell me about Kyiv')
     signal('q1')
     await vi.advanceTimersByTimeAsync(0)
-    voice('One moment.')
+    call.updateReply('Kyiv is a very old city on the Dnipro. It')
+    voice('Kyiv is a very')
     user('no thanks, enough')
     voice('All right.')
-    call.updateReply('Kyiv is a very old city on the Dnipro.')
+    call.updateReply('Kyiv is a very old city on the Dnipro. It has parks.')
     call.finishReply()
 
-    expect(log.at(-1)).toBe('inform q1: Kyiv is a very old city on the Dnipro.')
+    expect(log.at(-1)).toBe('inform q1: It has parks.')
   })
 
-  it('takes words right after the signal for the end of the question',
+  it('speaks an answer although the user spoke while waiting for it',
     async () => {
-      const { call, user, signal, log } = setup()
+      const { call, user, voice, signal, log } = setup()
 
       user('What is the capital of Australia')
       signal('q1')
       await vi.advanceTimersByTimeAsync(0)
       user('if you know it')
+      voice('One moment.')
+      user('Thanks a lot')
+      voice('You are welcome!')
       call.updateReply('The capital is Canberra, a planned city.')
       call.finishReply()
 
@@ -180,6 +184,66 @@ describe('voice call', () => {
         .toBe('speak q1: The capital is Canberra, a planned city.')
     },
   )
+
+  it('speaks an answer although the user spoke before it was heard',
+    async () => {
+      const { call, user, voice, signal, log } = setup()
+
+      user('What is the capital of Australia')
+      signal('q1')
+      await vi.advanceTimersByTimeAsync(0)
+      call.updateReply('The capital is Canberra. It')
+      user('Do you still hear me')
+      voice('The capital is Canberra.')
+      call.updateReply('The capital is Canberra. It was planned.')
+      call.finishReply()
+
+      expect(log.at(-1)).toBe('speak q1: It was planned.')
+    },
+  )
+
+  it('saves small talk in the silence after it, once', async () => {
+    const { user, voice, signal, log } = setup()
+
+    user('Hi, how are you?')
+    voice('Good, and you?')
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    expect(log).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(log).toEqual(['save: Hi, how are you?'])
+
+    user('What is new?')
+    signal('q1')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(log.slice(1)).toEqual(['sound', 'ask: What is new?'])
+  })
+
+  it('asks only after a save that is still running', async () => {
+    let finishSave = () => {}
+    const { user, voice, signal, log } = setup(() => {}, () => {
+      return new Promise<void>((resolve) => {
+        finishSave = resolve
+      })
+    })
+
+    user('Hi, how are you?')
+    voice('Good, and you?')
+    await vi.advanceTimersByTimeAsync(3_300)
+    user('What is new?')
+    signal('q1')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(log).toEqual(['save: Hi, how are you?', 'sound'])
+
+    finishSave()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(log.at(-1)).toBe('ask: What is new?')
+  })
 
   it('never saves a spoken answer as small talk', async () => {
     const { call, user, voice, signal, log } = setup()
@@ -230,6 +294,32 @@ describe('voice call', () => {
       'ask: no, of Australia',
       'speak q3: The capital is Canberra, a planned city.',
     ])
+  })
+
+  it.each([
+    ['words right after the signal', ['if you know it'], 0],
+    ['two listening words', ['oh, okay'], 0],
+    ['one word after a pause of the voice', ['yes'], 2_000],
+  ])('never saves the answer after %s', async (_case, words, pauseMs) => {
+    const { call, user, voice, signal, log } = setup()
+
+    user('Tell me about Kyiv')
+    signal('q1')
+    await vi.advanceTimersByTimeAsync(0)
+    call.updateReply('Kyiv is a very old city. It lies on the Dnipro river.')
+    call.finishReply()
+    voice('Kyiv is a very old city.')
+    await vi.advanceTimersByTimeAsync(pauseMs)
+    words.forEach(user)
+    voice(' It lies on the')
+    voice(' Dnipro river.')
+    await vi.advanceTimersByTimeAsync(3_000)
+    user('Thank you, bye')
+    voice('You are welcome, talk to you soon!')
+    await call.end('hangup')
+
+    expect(log.filter(line => line.startsWith('save')))
+      .toEqual(['save: Thank you, bye'])
   })
 
   it('asks although the small talk was refused, and saves it later',

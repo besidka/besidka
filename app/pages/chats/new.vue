@@ -86,6 +86,7 @@ import { parseError } from 'evlog'
 import type { TextUIPart, FileUIPart } from 'ai'
 import type { Tools } from '#shared/types/chats.d'
 import type { FileMetadata } from '#shared/types/files.d'
+import type { MessageVoiceInput } from '#shared/types/voice-input.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { AttachedArtifact } from '~/types/chat-input-tools'
 import type { ComposerAttachments } from '~/composables/composer-draft'
@@ -711,6 +712,97 @@ async function requestResearchClarification(
   }
 }
 
+async function createChat(
+  parts: (TextUIPart | FileUIPart)[],
+  voiceInput?: MessageVoiceInput[],
+): Promise<void> {
+  const response = await $fetch('/api/v1/chats/new', {
+    method: 'put',
+    body: {
+      parts,
+      tools: tools.value,
+      webSearchMode: resolveWebSearchMode(tools.value),
+      reasoning: reasoning.value,
+      ...(projectId.value ? { projectId: projectId.value } : {}),
+      ...(memoryExcluded.value ? { memoryExcluded: true } : {}),
+      ...(voiceInput ? { voiceInput } : {}),
+    },
+    cache: 'no-cache',
+  })
+
+  if (!response?.slug) {
+    throw createError({
+      statusCode: 500,
+      statusMessage: 'Failed to create a new chat.',
+    })
+  }
+
+  useChatDraftBackup().clear()
+  connectorSelection.handOff(response.slug)
+  besidkaToolsSelection.handOff(response.slug)
+  googleToolsSelection.handOff(response.slug)
+  createdChatSlug = response.slug
+  await navigateTo(`/chats/${response.slug}`)
+}
+
+async function showSendError(exception: unknown): Promise<void> {
+  if (await handleConsentError(exception)) {
+    return
+  }
+
+  const parsedException = parseError(exception)
+
+  if (parsedException.status === 401) {
+    // Bypass the 5-minute cookie cache: a 401 means the server session is
+    // gone, and a cached get-session would mask that and skip the redirect.
+    await auth.fetchSession({ disableCookieCache: true })
+
+    if (!auth.session.value) {
+      await navigateTo('/signin')
+
+      return
+    }
+  }
+
+  useErrorMessage(
+    parsedException.message
+    || 'An error occurred while sending the message.',
+    parsedException.why,
+  )
+}
+
+/** The first question of a voice call. The typed draft stays as it is. */
+async function askByVoice(question: string): Promise<void> {
+  const { model } = getModel(userModel.value)
+
+  if (pending.value || isClarifying.value || isDeepResearchModel(model)) {
+    throw new Error('This chat cannot take a question by voice now')
+  }
+
+  pending.value = true
+
+  try {
+    await createChat([{ type: 'text', text: question }])
+  } catch (exception) {
+    await showSendError(exception)
+
+    throw exception
+  } finally {
+    pending.value = false
+  }
+}
+
+if (import.meta.client) {
+  onScopeDispose(useVoiceCall().bindChat({
+    slug: null,
+    reply: null,
+    lastUserMessageId: () => null,
+    ask: askByVoice,
+    stop: () => {},
+    showTurns: async () => {},
+  }))
+}
+
 async function onSubmit() {
   if (pending.value || isClarifying.value) {
     return
@@ -727,7 +819,6 @@ async function onSubmit() {
     : null
   const draftSkillPart = skillInvocation.part.value
   const draftBuiltinPart = builtinCommand.part.value
-  const draftBackup = useChatDraftBackup()
   const draftVoiceInput = composerVoiceInput.take()
   const { model } = getModel(userModel.value)
 
@@ -753,56 +844,33 @@ async function onSubmit() {
   pending.value = true
 
   try {
-    const response = await $fetch('/api/v1/chats/new', {
-      method: 'put',
-      body: {
-        parts: [
-          ...(draft.trim() || (!draftSkillPart && !draftBuiltinPart)
-            ? [{
-              type: 'text',
-              text: draft,
-            } as TextUIPart]
-            : []
-          ),
-          ...(draftFiles.length
-            ? withDriveFileParts(
-              draftFiles,
-              draftFiles.map((file): FileUIPart => ({
-                type: 'file',
-                mediaType: file.type,
-                filename: file.name,
-                url: getFileUrl(file.storageKey),
-              })),
-            )
-            : []
-          ),
-          ...draftArtifacts.map(toArtifactAttachmentPart),
-          ...(draftSkillPart ? [draftSkillPart] : []),
-          ...(draftBuiltinPart ? [draftBuiltinPart] : []),
-        ] as (TextUIPart | FileUIPart)[],
-        tools: tools.value,
-        webSearchMode: resolveWebSearchMode(tools.value),
-        reasoning: reasoning.value,
-        ...(projectId.value ? { projectId: projectId.value } : {}),
-        ...(memoryExcluded.value ? { memoryExcluded: true } : {}),
-        ...(draftVoiceInput ? { voiceInput: draftVoiceInput } : {}),
-      },
-      cache: 'no-cache',
-    })
-
-    if (!response?.slug) {
-      throw createError({
-        statusCode: 500,
-        statusMessage: 'Failed to create a new chat.',
-      })
-    }
-
-    draftBackup.clear()
-    connectorSelection.handOff(response.slug)
-    besidkaToolsSelection.handOff(response.slug)
-    googleToolsSelection.handOff(response.slug)
-    createdChatSlug = response.slug
-    await navigateTo(`/chats/${response.slug}`)
+    await createChat(
+      [
+        ...(draft.trim() || (!draftSkillPart && !draftBuiltinPart)
+          ? [{
+            type: 'text',
+            text: draft,
+          } as TextUIPart]
+          : []
+        ),
+        ...(draftFiles.length
+          ? withDriveFileParts(
+            draftFiles,
+            draftFiles.map((file): FileUIPart => ({
+              type: 'file',
+              mediaType: file.type,
+              filename: file.name,
+              url: getFileUrl(file.storageKey),
+            })),
+          )
+          : []
+        ),
+        ...draftArtifacts.map(toArtifactAttachmentPart),
+        ...(draftSkillPart ? [draftSkillPart] : []),
+        ...(draftBuiltinPart ? [draftBuiltinPart] : []),
+      ] as (TextUIPart | FileUIPart)[],
+      draftVoiceInput,
+    )
   } catch (exception) {
     // Back up the draft only on a real failure (a successful send never leaves
     // one behind) and restore the optimistically-cleared input and files.
@@ -818,30 +886,7 @@ async function onSubmit() {
     }
 
     composerVoiceInput.restore(draftVoiceInput)
-
-    if (await handleConsentError(exception)) {
-      return
-    }
-
-    const parsedException = parseError(exception)
-
-    if (parsedException.status === 401) {
-      // Bypass the 5-minute cookie cache: a 401 means the server session is
-      // gone, and a cached get-session would mask that and skip the redirect.
-      await auth.fetchSession({ disableCookieCache: true })
-
-      if (!auth.session.value) {
-        await navigateTo('/signin')
-
-        return
-      }
-    }
-
-    useErrorMessage(
-      parsedException.message
-      || 'An error occurred while sending the message.',
-      parsedException.why,
-    )
+    await showSendError(exception)
   } finally {
     pending.value = false
   }

@@ -4365,6 +4365,28 @@ describe('ChatInput.client', () => {
       expect(getComposer(wrapper).classList.contains(PEEK_CLASS)).toBe(true)
     })
 
+    it('stays in full while a voice chat runs, wherever the chat is scrolled',
+      async () => {
+        const callStatus = useState<string>('voice-call:status', () => 'idle')
+        const wrapper = await mountVisibleComposer({
+          status: 'ready',
+          messagesLength: 5,
+        })
+
+        callStatus.value = 'speaking'
+        await nextTick()
+
+        const composer = getComposer(wrapper)
+
+        expect(composer.classList.contains(PEEK_CLASS)).toBe(false)
+        expect(composer.classList.contains(NO_SHIFT_CLASS)).toBe(true)
+
+        callStatus.value = 'idle'
+        await nextTick()
+
+        expect(composer.classList.contains(PEEK_CLASS)).toBe(true)
+      })
+
     it('reports its new height when the keyboard opens', async () => {
       const wrapper = await mountVisibleComposer()
       const reportedHeights: number[] = []

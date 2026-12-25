@@ -1,0 +1,135 @@
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { enableAutoUnmount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, nextTick, ref } from 'vue'
+import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
+import {
+  mergeVoiceChatSettings,
+  resolveVoiceChatModel,
+  resolveVoiceChatSettings,
+} from '#shared/utils/voice-chat'
+import VoiceChat from '~/components/Settings/VoiceChat.vue'
+
+enableAutoUnmount(afterEach)
+
+const keyProviders = ref<string[]>(['openai'])
+const settings = ref<VoiceChatSettings>(resolveVoiceChatSettings(null))
+const language = ref<string | null>(null)
+const setVoiceChat = vi.fn(async (patch) => {
+  settings.value = mergeVoiceChatSettings(settings.value, patch)
+
+  return true
+})
+
+mockNuxtImport('useUserSetting', () => {
+  return () => ({
+    voiceChat: computed(() => settings.value),
+    voiceInput: computed(() => ({ language: language.value })),
+    setVoiceChat,
+  })
+})
+mockNuxtImport('useUserKeys', () => {
+  return () => ({
+    savedKeyProviderIds: computed(() => keyProviders.value),
+  })
+})
+mockNuxtImport('useVoiceCall', () => {
+  return () => ({
+    model: computed(() => {
+      return resolveVoiceChatModel(null, (provider) => {
+        return keyProviders.value.includes(provider)
+      })
+    }),
+  })
+})
+
+const played: string[] = []
+const pause = vi.fn()
+
+class FakeAudio extends EventTarget {
+  constructor(private url: string) {
+    super()
+  }
+
+  async play() {
+    played.push(this.url)
+  }
+
+  pause = pause
+}
+
+function readVoice(wrapper: Awaited<ReturnType<typeof mountSuspended>>) {
+  return (wrapper.get('[data-testid="voice-chat-settings-voice"]')
+    .element as HTMLSelectElement).value
+}
+
+describe('Settings VoiceChat', () => {
+  beforeEach(() => {
+    keyProviders.value = ['openai']
+    settings.value = resolveVoiceChatSettings(null)
+    language.value = null
+    played.length = 0
+    setVoiceChat.mockClear()
+    pause.mockClear()
+    vi.stubGlobal('Audio', FakeAudio)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each(['menu', 'page'] as const)(
+    'keeps the voice picked under each of female and male (%s)',
+    async (variant) => {
+      const wrapper = await mountSuspended(VoiceChat, { props: { variant } })
+
+      expect(readVoice(wrapper)).toBe('gleam')
+
+      await wrapper.get('[data-testid="voice-chat-settings-voice"]')
+        .setValue('halo')
+      await wrapper.get('[data-testid="voice-chat-settings-masculine"]')
+        .trigger('change')
+      await nextTick()
+
+      expect(readVoice(wrapper)).toBe('meridian')
+
+      await wrapper.get('[data-testid="voice-chat-settings-feminine"]')
+        .trigger('change')
+      await nextTick()
+
+      expect(readVoice(wrapper)).toBe('halo')
+      expect(setVoiceChat.mock.calls[0]).toEqual([
+        { voices: { openai: { feminine: 'halo' } } },
+      ])
+    },
+  )
+
+  it('plays and stops the sample of the voice', async () => {
+    language.value = 'uk'
+
+    const wrapper = await mountSuspended(VoiceChat)
+    const button = wrapper.get('[data-testid="voice-chat-settings-sample"]')
+
+    expect(button.attributes('aria-label')).toBe('Listen to Gleam')
+    await button.trigger('click')
+
+    expect(played).toEqual(['/voice-chat/samples/gpt-live-1.2/gleam-uk.mp3'])
+    expect(button.attributes('aria-label')).toBe('Stop the sample')
+
+    await button.trigger('click')
+
+    expect(pause).toHaveBeenCalled()
+    expect(button.attributes('aria-label')).toBe('Listen to Gleam')
+  })
+
+  it('asks for a key when there is none', async () => {
+    keyProviders.value = ['google']
+
+    const wrapper = await mountSuspended(VoiceChat)
+
+    expect(wrapper.get('[data-testid="voice-chat-settings-voice"]')
+      .attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="voice-chat-settings-add-key"]')
+      .attributes('to')).toBe('/profile/keys?provider=openai')
+  })
+})

@@ -7,6 +7,7 @@ import type {
 import {
   createVoiceBridge,
   isInterruption,
+  isSpokenAnswer,
   NEW_TURN_PAUSE_MS,
 } from '~/utils/voice-chat/bridge'
 import { createSpeechText } from '~/utils/voice-chat/speech-text'
@@ -21,11 +22,14 @@ const LATE_WORDS_WAIT_MS = 250
 /** Without new words for this long, the voice has finished speaking. */
 const VOICE_QUIET_MS = 1_200
 
+/** After this much more silence the small talk so far is complete. */
+const SMALL_TALK_SAVE_DELAY_MS = 2_000
+
 /** An answer longer than this is read on the screen, not listened to. */
 const MAX_SPOKEN_CHARACTERS = 1_500
 
-/** Words this soon after the signal still belong to the question. */
-const QUESTION_TAIL_MS = 1_500
+/** Enough of the latest answers to tell them from small talk. */
+const MAX_REMEMBERED_CHARACTERS = 3 * MAX_SPOKEN_CHARACTERS
 
 const NOTICE = {
   approval: 'The answer needs the user\'s permission for a tool. Tell the user '
@@ -70,7 +74,6 @@ export interface VoiceCallOptions {
 interface AskedQuestion {
   id: string
   text: string
-  offsetMs: number
 }
 
 interface RunningAnswer {
@@ -78,6 +81,7 @@ interface RunningAnswer {
   speech: ReturnType<typeof createSpeechText>
   consumedLength: number
   spokenLength: number
+  isHeard: boolean
   isMutedByUser: boolean
   hasNamedApproval: boolean
 }
@@ -94,6 +98,8 @@ export function createVoiceCall(options: VoiceCallOptions) {
   let isAsking = false
   let waitingQuestions = 0
   let unsavedTurns: VoiceLocalTurn[] = []
+  let turnsQueue: Promise<void> = Promise.resolve()
+  let spokenText = ''
   let isVoiceActive = false
   let isVoiceDue = false
   let interruption = { text: '', endMs: 0 }
@@ -104,6 +110,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
   let latestQuestion: AskedQuestion | null = null
   let lateWordsTimer: ReturnType<typeof setTimeout> | undefined
   let voiceQuietTimer: ReturnType<typeof setTimeout> | undefined
+  let smallTalkTimer: ReturnType<typeof setTimeout> | undefined
   let standbyTimer: ReturnType<typeof setTimeout> | undefined
   let callTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -119,6 +126,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
   function clearTimers(): void {
     clearTimeout(lateWordsTimer)
     clearTimeout(voiceQuietTimer)
+    clearTimeout(smallTalkTimer)
     clearTimeout(standbyTimer)
     clearTimeout(callTimer)
   }
@@ -160,6 +168,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       }
 
       running.spokenLength += piece.length
+      spokenText = `${spokenText} ${piece}`.slice(-MAX_REMEMBERED_CHARACTERS)
       speak(running.question.id, piece)
 
       if (running.spokenLength >= MAX_SPOKEN_CHARACTERS) {
@@ -168,8 +177,32 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
   }
 
-  async function saveSmallTalk(isFinal: boolean = false): Promise<void> {
-    const turns = [...unsavedTurns, ...bridge.takeLocalTurns(isFinal)]
+  /** One save at a time: a question waits for the one that is running. */
+  function saveSmallTalk(isFinal: boolean = false): Promise<void> {
+    turnsQueue = turnsQueue.then(() => sendSmallTalk(isFinal))
+
+    return turnsQueue
+  }
+
+  /**
+   * Saving takes a second or two. Done in the silence after small talk, it
+   * does not hold up the next question.
+   */
+  function scheduleSmallTalkSave(): void {
+    if (answer || waitingQuestions || !bridge.isQuestionComplete()) {
+      return
+    }
+
+    smallTalkTimer = setTimeout(() => {
+      saveSmallTalk(true)
+    }, SMALL_TALK_SAVE_DELAY_MS)
+  }
+
+  async function sendSmallTalk(isFinal: boolean): Promise<void> {
+    const newTurns = bridge.takeLocalTurns(isFinal).filter((turn) => {
+      return !isSpokenAnswer(turn.assistantText, spokenText)
+    })
+    const turns = [...unsavedTurns, ...newTurns]
 
     unsavedTurns = []
 
@@ -212,6 +245,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       speech: createSpeechText(),
       consumedLength: 0,
       spokenLength: 0,
+      isHeard: false,
       isMutedByUser: false,
       hasNamedApproval: false,
     }
@@ -254,7 +288,6 @@ export function createVoiceCall(options: VoiceCallOptions) {
     const asked: AskedQuestion = {
       id: question.delegationId,
       text: question.text,
-      offsetMs: question.offsetMs,
     }
 
     latestQuestion = asked
@@ -271,12 +304,13 @@ export function createVoiceCall(options: VoiceCallOptions) {
     })
   }
 
+  /**
+   * Only an answer that is being spoken can be interrupted. A "thanks" or
+   * "do you hear me" while the user still waits must not silence the answer
+   * that is on its way.
+   */
   function onUserText(delta: VoiceTranscriptDelta): void {
-    if (
-      !answer
-      || answer.isMutedByUser
-      || delta.startMs - answer.question.offsetMs < QUESTION_TAIL_MS
-    ) {
+    if (!answer || answer.isMutedByUser || !answer.isHeard) {
       return
     }
 
@@ -294,14 +328,21 @@ export function createVoiceCall(options: VoiceCallOptions) {
   }
 
   function onVoiceText(): void {
+    clearTimeout(smallTalkTimer)
     isVoiceActive = true
     isVoiceDue = false
+
+    if (answer && answer.spokenLength > 0) {
+      answer.isHeard = true
+    }
+
     setState('speaking')
     clearTimeout(voiceQuietTimer)
     voiceQuietTimer = setTimeout(() => {
       isVoiceActive = false
       setState(answer ? 'thinking' : 'listening')
       closeSpokenAnswer()
+      scheduleSmallTalkSave()
     }, VOICE_QUIET_MS)
   }
 
@@ -314,7 +355,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     answer = null
     clearTimers()
 
-    saveSmallTalk(true)
+    sendSmallTalk(true)
     setState('ended')
     options.onEnd(reason)
   }
@@ -334,6 +375,8 @@ export function createVoiceCall(options: VoiceCallOptions) {
 
         return
       case 'user-text':
+        clearTimeout(smallTalkTimer)
+
         if (bridge.addUserDelta(event.delta)) {
           onUserText(event.delta)
         }
@@ -353,6 +396,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
           return
         }
 
+        clearTimeout(smallTalkTimer)
         bridge.startDelegation(event.id, event.offsetMs)
         options.playHeardSound()
 
@@ -406,6 +450,18 @@ export function createVoiceCall(options: VoiceCallOptions) {
 
     current.consumedLength = text.length
     speakPieces(current, current.speech.add(added))
+  }
+
+  /**
+   * Speaks the last words now, although the reply may still go on after a
+   * tool. A short answer without a line break would wait for the end.
+   */
+  function flushReply(): void {
+    const current = getCurrentAnswer()
+
+    if (current) {
+      speakPieces(current, current.speech.finish())
+    }
   }
 
   function finishReply(): void {
@@ -494,6 +550,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     attach,
     onTransportEvent,
     updateReply,
+    flushReply,
     finishReply,
     failReply,
     requestApproval,
@@ -503,6 +560,10 @@ export function createVoiceCall(options: VoiceCallOptions) {
       answer = null
       isVoiceDue = false
       closeSpokenAnswer()
+
+      if (state === 'thinking') {
+        setState('listening')
+      }
     },
     hasRunningAnswer: () => answer !== null,
   }

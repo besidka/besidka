@@ -20,6 +20,14 @@ import { parseError } from 'evlog'
 import type { ResearchSettings } from '#shared/types/research-custom.d'
 import type { VoiceInputSettings } from '#shared/types/voice-input.d'
 import { resolveResearchSettings } from '#shared/utils/research-custom'
+import type {
+  VoiceChatSettings,
+  VoiceChatSettingsPatch,
+} from '#shared/types/voice-chat.d'
+import {
+  mergeVoiceChatSettings,
+  resolveVoiceChatSettings,
+} from '#shared/utils/voice-chat'
 import {
   VOICE_INPUT_FAVORITE_PREFIX,
   resolveVoiceInputSettings,
@@ -108,6 +116,10 @@ export function useUserSetting() {
   )
   const serverResearch = useState<ResearchSettings | null>(
     'user-settings:research',
+    () => null,
+  )
+  const serverVoiceChat = useState<VoiceChatSettings | null>(
+    'user-settings:voice-chat',
     () => null,
   )
   const isLoadingSettings = useState<boolean>(
@@ -297,6 +309,10 @@ export function useUserSetting() {
       quality: serverImageUploadQuality.value
         ?? DEFAULT_IMAGE_UPLOAD_PREFERENCES.quality,
     }
+  })
+
+  const voiceChat = computed<VoiceChatSettings>(() => {
+    return resolveVoiceChatSettings(serverVoiceChat.value)
   })
 
   const voiceInput = computed<VoiceInputSettings>(() => {
@@ -501,6 +517,7 @@ export function useUserSetting() {
         ? resolveVoiceInputSettings(response.voiceInput)
         : null
       serverResearch.value = resolveResearchSettings(response.research)
+      serverVoiceChat.value = response.voiceChat ?? null
       serverNotificationPromptState.value
         = response.notificationPromptState ?? null
 
@@ -545,6 +562,7 @@ export function useUserSetting() {
       serverAllowExternalLinks.value = null
       serverVoiceInput.value = null
       serverResearch.value = null
+      serverVoiceChat.value = null
       serverNotificationPromptState.value = null
       serverSidebarPinned.value = null
       serverFavoriteModels.value = null
@@ -856,6 +874,48 @@ export function useUserSetting() {
 
       settingsError.value = parsedException.message
         || 'Failed to save profile settings'
+    } finally {
+      isSavingSettings.value = false
+    }
+  }
+
+  /**
+   * Saves part of the voice chat settings, for the next call. The change
+   * shows at once and is undone when the server refuses it.
+   */
+  async function setVoiceChat(patch: VoiceChatSettingsPatch) {
+    settingsError.value = null
+
+    if (!activeUserId.value) {
+      return false
+    }
+
+    const currentUserId = activeUserId.value
+    const previousValue = serverVoiceChat.value
+
+    serverVoiceChat.value = mergeVoiceChatSettings(voiceChat.value, patch)
+    isSavingSettings.value = true
+
+    try {
+      await $fetch('/api/v1/profiles/settings', {
+        method: 'PATCH',
+        body: { voiceChat: patch },
+      })
+
+      return true
+    } catch (exception) {
+      if (activeUserId.value !== currentUserId) {
+        return false
+      }
+
+      serverVoiceChat.value = previousValue
+
+      const parsedException = parseError(exception)
+
+      settingsError.value = parsedException.message
+        || 'Failed to save profile settings'
+
+      return false
     } finally {
       isSavingSettings.value = false
     }
@@ -1252,6 +1312,7 @@ export function useUserSetting() {
     serverAllowExternalLinks.value = null
     serverVoiceInput.value = null
     serverResearch.value = null
+    serverVoiceChat.value = null
     serverNotificationPromptState.value = null
     serverSidebarPinned.value = null
     serverFavoriteModels.value = null
@@ -1273,6 +1334,7 @@ export function useUserSetting() {
     allowExternalLinks,
     voiceInput,
     research,
+    voiceChat,
     notificationPromptState,
     sidebarPinned,
     favoriteModels,
@@ -1290,6 +1352,7 @@ export function useUserSetting() {
     setAllowExternalLinks,
     setVoiceInput,
     setResearch,
+    setVoiceChat,
     setNotificationPromptState,
     setSidebarPinned,
     setFavoriteModels,
