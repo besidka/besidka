@@ -1,6 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
@@ -13,6 +14,7 @@ import {
 import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-provider'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
 import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
+import { logResearchRun } from '~~/server/utils/research/run-log'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -52,17 +54,14 @@ async function cancelHostedResearch(
   } catch (exception) {
     const exceptionDetails = describeResearchAdapterException(exception)
 
+    // Without the message: a provider can repeat the request in it.
     logger.set({
       research: {
         phase: 'cancel',
         jobId: job.id,
         errorStatus: exceptionDetails.status,
       },
-      attributes: {
-        research: {
-          error: exceptionDetails.message,
-        },
-      },
+      attributes: { research: exceptionSummary(exception) },
     })
   }
 }
@@ -106,6 +105,11 @@ export async function cancelResearchJob(
   if (isCustomResearchJob(updated)) {
     await releaseCustomResearch(updated, logger)
   }
+
+  await logResearchRun(updated, {
+    outcome: 'canceled',
+    progress: updated.progress,
+  })
 
   return { job: updated, cancelled: true }
 }

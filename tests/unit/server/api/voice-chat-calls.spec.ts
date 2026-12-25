@@ -909,6 +909,35 @@ describe('a question of a call in the send route', () => {
   })
 })
 
+describe('voice call log entries', () => {
+  it('names the provider and the model on every report', async () => {
+    await start()
+    shiftCallStart(120)
+
+    const seconds = { activeSeconds: 60, standbySeconds: 0 }
+
+    await call('usage', seconds, 'pub-1')
+    await call('end', { ...seconds, reason: 'hangup' }, 'pub-1')
+
+    const logged = mocks.loggerSet.mock.calls
+      .map(([fields]) => fields.attributes?.voiceChat)
+      .filter(entry => entry && entry.action !== 'start')
+
+    expect(logged).toHaveLength(2)
+
+    for (const entry of logged) {
+      expect(entry).toMatchObject({
+        outcome: 'ok',
+        provider: 'openai',
+        gateway: null,
+        model: 'gpt-live-1.2',
+        activeSeconds: 60,
+      })
+      expect(entry).not.toHaveProperty('voice')
+    }
+  })
+})
+
 describe('voice call cleanup', () => {
   it('deletes the calls of deleted chats and accounts only', async () => {
     const {

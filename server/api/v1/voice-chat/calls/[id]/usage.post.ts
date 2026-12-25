@@ -35,7 +35,13 @@ export default defineEventHandler(async (
   const call = await readVoiceCallParam(event, db, userId)
   const usage = await saveVoiceCallUsage(db, call, body.data)
 
-  Object.assign(voiceLog, { outcome: 'ok', ...usage })
+  Object.assign(voiceLog, {
+    outcome: 'ok',
+    provider: call.provider,
+    gateway: call.gateway,
+    model: call.model,
+    ...usage,
+  })
 
   return usage
 })

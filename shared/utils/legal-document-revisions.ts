@@ -11,10 +11,18 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '10d22193254c30700cb5c7cb2f5a42f8a8ab6d2b4e35854eacb8cc5837037ee2',
+    hash: 'a4fe747275aeed84ca355c0810fb6f4d63c491419b80cd594d74294beb7328ba',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'VOICE CHATS WITH XAI AND VERCEL (BES-711, 2026-12-25): the Voice '
+    note: 'LOG LINES OF DEEP RESEARCH (BES-718, 2026-12-25): Operational '
+      + 'logging says what the logs hold about a run (model, provider, search '
+      + 'provider, counts, time, cost, cost limit, export format, error '
+      + 'code), never the request, a query, a page or the report, and that '
+      + 'a refused start can hold the provider\'s error message. Judged '
+      + 'MINOR (facts the logs or the job already hold, same purpose, basis, '
+      + 'recipients and 30 days). No '
+      + 'LEGAL_NOTICES entry, consent version bump or approval was added. '
+      + 'VOICE CHATS WITH XAI AND VERCEL (BES-711, 2026-12-25): the Voice '
       + 'chats section and its lines add xAI and OpenAI through Vercel AI '
       + 'Gateway, what each of them keeps, the short-lived token the browser '
       + 'gets, and that Vercel is refused in a chat with Google data. Both '
