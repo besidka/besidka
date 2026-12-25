@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '1d3813f67ec1dcf0d4da5952e9597c8c72e1fbdc49491d702462d7ec3d744b0a',
+    hash: '0d9e613d2d604ce4baba616799a295804573c2b3f4b12f12ad321c4cce78c2a6',
     classification: 'material',
     noticeId: '2026-12-voice-chats',
     note: 'BRAVE AND EXA SEARCH TEXT (BES-685, 2026-12-26): the retention '
@@ -24,9 +24,11 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'query by default, and the setting Search after reading your data '
       + 'decides. The log line adds the Exa search level and price. Judged '
       + 'MINOR (same recipients, purpose, basis, country and retention; '
-      + 'such a search leaves only with the user\'s approval or Always '
-      + 'allow). No LEGAL_NOTICES entry or consent version bump. Covered by '
-      + 'the standing approval of the owner of 2026-12-24. '
+      + 'the old text promised a refusal, but such a search needs the '
+      + 'user\'s approval or Always allow, and with Tool approvals switched '
+      + 'off in Labs there was no guard before either). No LEGAL_NOTICES '
+      + 'entry or consent version bump. Covered by the standing approval of '
+      + 'the owner of 2026-12-24. '
       + 'DEEP RESEARCH WITH THE SEARCH OF EVERY DIRECT PROVIDER (BES-725, '
       + '2026-12-25): the search of the model\'s own provider, until now only '
       + 'Anthropic, now also OpenAI, Google, xAI, DeepSeek, Moonshot AI and '

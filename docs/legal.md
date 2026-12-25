@@ -1778,14 +1778,22 @@ standing approval of legal changes of 2026-12-24.
   said that Brave and Exa are refused after the model read Besidka data, and
   that Anthropic's own search stays available. Since BES-630 (2026-12-15) the
   user's setting "Search after reading your data" decides: Needs approval by
-  default, with the exact query on the card. The policy now says so, also that
-  data which Besidka put into the prompt itself does not count as a read.
+  default, with the exact query on the card. The policy now says so, and names
+  the exceptions: data which Besidka put into the prompt itself and the text of
+  a skill do not count as a read, and a user who switches Tool approvals off in
+  Labs gets no card at all (DPIA row 124).
 - **Logs.** The line about searches adds the search level and the price of an
   Exa search, which the request log already held.
-- **Why minor.** Same recipients, purpose, basis, country and retention. The
-  correction describes a search that leaves only after the user approves its
-  query or set Always allow, so the default gives the user a new choice and
-  sends nothing without it. No `LEGAL_NOTICES` entry, no
+- **Exa search level.** The policy says that Exa gets the level the user
+  picked. This is true also after an approval and in a later round only since
+  the fix of BES-746, which goes live before this text.
+- **Why minor.** Same recipients, purpose, basis, country and retention.
+  Against it: the old text promised a refusal, so a published protection became
+  weaker, and BES-519 called a similar case likely material. It is still minor:
+  with Tool approvals on (the default), such a search leaves only after the user
+  approves its query or chose Always allow, where a warning says what it means.
+  With Tool approvals off there was no guard before BES-630 either, so for those
+  users only the text was wrong, not the data flow. No `LEGAL_NOTICES` entry, no
   `CURRENT_CONSENT_VERSION` bump, no approval in `/admin/legal`.
 - **Deep research** was compared with the code and its search part needs no
   change: up to 40 queries, for Exa also up to 60 page addresses, no stored text.
