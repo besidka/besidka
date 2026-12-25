@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createContentSecurityPolicy,
+  createDevelopmentOrigins,
   createHeadersFile,
 } from '~~/workers/artifacts-runtime/scripts/headers.mjs'
 import { isAllowedLicense } from '~~/workers/artifacts-runtime/scripts/licenses.mjs'
@@ -22,6 +23,28 @@ describe('runtime response headers', () => {
       'frame-ancestors https://besidka.com https://*.chernenko.workers.dev',
     )
     expect(policy).not.toContain('localhost')
+  })
+
+  it('names its own origin for Safari 26.5 and older (BES-721)', () => {
+    const origin = 'https://besidka-artifacts.chernenko.workers.dev'
+    const sources = `'self' ${origin}`
+    const policy = createContentSecurityPolicy()
+
+    expect(policy).toContain(`script-src ${sources} 'unsafe-inline' blob:;`)
+    expect(policy).toContain(`style-src ${sources} 'unsafe-inline';`)
+    expect(policy).toContain(`img-src ${sources} data: blob:;`)
+    expect(policy).toContain(`font-src ${sources} data:;`)
+  })
+
+  it('names only the origin of the preview or the local server', () => {
+    const preview = 'https://pr-1-besidka-artifacts.chernenko.workers.dev'
+
+    expect(createHeadersFile({ origins: [preview] }))
+      .toContain(`script-src 'self' ${preview} 'unsafe-inline' blob:;`)
+    expect(createDevelopmentOrigins('9000')).toEqual([
+      'http://localhost:9000',
+      'http://127.0.0.1:9000',
+    ])
   })
 
   it('allows local hosts to frame the runtime only in development', () => {
