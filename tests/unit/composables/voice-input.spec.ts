@@ -753,9 +753,9 @@ describe('useVoiceInput', () => {
   })
 
   it('stops and points to API Keys when the key has expired', async () => {
-    mocks.fetch.mockRejectedValueOnce(Object.assign(new Error('Bad Gateway'), {
-      status: 502,
-      statusCode: 502,
+    mocks.fetch.mockRejectedValueOnce(Object.assign(new Error('Failed Dependency'), {
+      status: 424,
+      statusCode: 424,
       code: 'voice-input-key-expired',
       fix: 'Create a new key and replace the old one on the API Keys page.',
     }))

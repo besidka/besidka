@@ -95,6 +95,7 @@ describe('Gemini Live session', () => {
       400,
       [{ error: { code: 400, details: [{ reason: 'API_KEY_INVALID' }] } }],
       'voice-chat-key-refused',
+      424,
     ],
     [
       429,
@@ -105,20 +106,22 @@ describe('Gemini Live session', () => {
         },
       },
       'voice-chat-spending-cap',
+      402,
     ],
     [
       429,
       { error: { code: 'too_many_requests', message: 'Slow down' } },
       'voice-chat-provider-rate-limited',
+      424,
     ],
-  ])('explains the refusal %i %o', async (status, body, code) => {
+  ])('explains the refusal %i %o', async (status, body, code, ownStatus) => {
     fetchMock.mockResolvedValue(Response.json(body, { status }))
 
     const failure = await createVoiceSession('google', input, offer)
       .catch((exception: unknown) => exception)
 
     expect(createVoiceChatStartError(failure, 'Google'))
-      .toMatchObject({ code })
+      .toMatchObject({ code, status: ownStatus })
   })
 
   it('has nothing to hang up on the server', async () => {

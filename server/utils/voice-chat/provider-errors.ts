@@ -11,10 +11,19 @@ const EXPIRED_KEY_REASONS = new Set(['expired_secret_key', 'expired_api_key'])
 /** Google and xAI answer 400 for a key that they do not know. */
 const REFUSED_KEY_REASONS = new Set(['API_KEY_INVALID', REFUSED_KEY_REASON])
 
-const NO_CREDIT_REASONS = new Set([
+export const NO_CREDIT_REASONS = new Set([
   NO_CREDIT_REASON,
   'billing_hard_limit_reached',
 ])
+
+/**
+ * The provider refused the account of the user, and only the user can fix
+ * that: a 4xx, so it never counts as a server error of Besidka. The apps read
+ * the code. They act on 401, 403, 409, 422 and 429 of our own routes, so
+ * those statuses are not used here. See `docs/chats/voice-input.md`.
+ */
+export const PROVIDER_PAYMENT_STATUS = 402
+export const PROVIDER_REFUSAL_STATUS = 424
 
 export function readVoiceChatErrorCode(exception: unknown): string {
   if (exception instanceof VoiceChatProviderError) {
@@ -46,7 +55,7 @@ export function createVoiceChatStartError(
   if (status === 402 || (reason && NO_CREDIT_REASONS.has(reason))) {
     return createError({
       message: `Your ${providerName} account is out of credits`,
-      status: 502,
+      status: PROVIDER_PAYMENT_STATUS,
       code: 'voice-chat-no-credits',
       fix: `Add credits in your ${providerName} account, then try again.`,
     })
@@ -55,7 +64,7 @@ export function createVoiceChatStartError(
   if (reason === SPENDING_CAP_REASON) {
     return createError({
       message: `Your ${providerName} project reached its monthly spending cap`,
-      status: 502,
+      status: PROVIDER_PAYMENT_STATUS,
       code: 'voice-chat-spending-cap',
       fix: `Raise the cap in your ${providerName} account, or pick another `
         + 'voice chat model in Preferences.',
@@ -65,7 +74,7 @@ export function createVoiceChatStartError(
   if (reason && EXPIRED_KEY_REASONS.has(reason)) {
     return createError({
       message: `Your ${providerName} key has expired`,
-      status: 502,
+      status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-chat-key-expired',
       fix: `Create a new key in the ${providerName} dashboard and replace `
         + 'the old one on the API Keys page.',
@@ -79,7 +88,7 @@ export function createVoiceChatStartError(
   ) {
     return createError({
       message: `Your ${providerName} key cannot start voice chats`,
-      status: 502,
+      status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-chat-key-refused',
       why: `${providerName} answered ${status} for this key.`,
       fix: `Check the key and its permissions in the ${providerName} `
@@ -90,7 +99,7 @@ export function createVoiceChatStartError(
   if (status === 429) {
     return createError({
       message: `${providerName} is limiting your voice chats`,
-      status: 502,
+      status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-chat-provider-rate-limited',
       why: 'Your account reached a limit of the provider.',
       fix: 'Wait a moment, then try again.',

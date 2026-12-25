@@ -340,7 +340,16 @@ the text already dictated in this recording, cut to its last characters).
 Order of checks: session, flag, rate limit, the chat consent gate (403
 `LEGAL_CONSENT_REQUIRED`), size, form and meta, the WAV header and length,
 the user's voice settings, the model and its key (422 when nothing fits),
-the voice transfer consent for DeepSeek and Qwen (403), then the provider. Provider errors map to 502, timeouts to 504.
+the voice transfer consent for DeepSeek and Qwen (403), then the provider.
+
+A provider failure is 502 and a timeout 504. When the provider refuses the
+user's own account, the answer is a 4xx, because nothing is broken on our side
+and a 5xx counts for the "Server errors" alert (`docs/auth-security.md`, "4.
+Alerts", BES-732): 402 for no credits, 424 for a refused, expired or restricted
+key and for a rate limit of the provider. The composer reads the `code`, and it
+acts on the statuses 403, 422 and 429 of our own checks, so a refusal of the
+provider never uses those. Voice chats answer the same way
+(`server/utils/voice-chat/provider-errors.ts`).
 
 The response is the text and a usage record. The cost is computed on the
 server from the WAV length and the catalog price, never from the client.
