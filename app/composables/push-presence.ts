@@ -1,4 +1,25 @@
-import { PUSH_PRESENCE_INTERVAL_MS } from '#shared/utils/push-presence'
+import {
+  PUSH_PRESENCE_GRACE_MS,
+  PUSH_PRESENCE_INTERVAL_MS,
+} from '#shared/utils/push-presence'
+
+const READ_CHAT_MEMORY_MS = PUSH_PRESENCE_INTERVAL_MS
+  + 2 * PUSH_PRESENCE_GRACE_MS
+
+const useReadChats = () => {
+  return useState<Record<string, number>>('push-presence:read-chats', () => {
+    return {}
+  })
+}
+
+/**
+ * Called when the user leaves a chat with no answer on its way, so everything
+ * in it was on screen. The notice about the last answer can still be waiting
+ * on the server then, for up to one presence report.
+ */
+export function rememberReadChat(slug: string): void {
+  useReadChats().value[`/chats/${slug}`] = Date.now()
+}
 
 /**
  * Tells the server, while this page is on screen, that its device does not
@@ -9,13 +30,15 @@ import { PUSH_PRESENCE_INTERVAL_MS } from '#shared/utils/push-presence'
  * server waits for the next report instead and sends the push without one.
  *
  * The answer brings the notices the server held back for this device. They
- * become in-app messages, unless their chat is already on screen.
+ * become in-app messages, unless the user has the chat on screen or read it
+ * there just before leaving it.
  */
 export function usePushPresence(): void {
   const { loggedIn } = useAuth()
   const { isSubscribed } = usePushNotifications()
   const visibility = useDocumentVisibility()
   const messages = useMessages()
+  const readChats = useReadChats()
   const currentRoute = useRouter().currentRoute
 
   const isOnScreen = computed<boolean>(() => {
@@ -31,7 +54,10 @@ export function usePushPresence(): void {
   }
 
   function showNotice(notice: { title: string, url: string }): void {
-    if (notice.url === currentRoute.value.path) {
+    const readAt = readChats.value[notice.url] ?? 0
+    const isRead = Date.now() - readAt < READ_CHAT_MEMORY_MS
+
+    if (isRead || notice.url === currentRoute.value.path) {
       return
     }
 

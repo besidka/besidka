@@ -1654,6 +1654,7 @@ export function getAffectedTests(changedFiles) {
   const pushNotificationTests = [
     'tests/unit/composables/push-notifications.spec.ts',
     'tests/unit/composables/push-presence.spec.ts',
+    'tests/unit/composables/chat.recovery.spec.ts',
     'tests/unit/composables/notification-prompt.spec.ts',
     'tests/unit/utils/push.spec.ts',
     'tests/unit/utils/push-encryption.spec.ts',

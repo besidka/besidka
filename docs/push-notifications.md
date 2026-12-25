@@ -242,16 +242,21 @@ never leave the phone. So `sendPushNotificationToUser` with
 2. For every other device it stores a notice in `push_notices`: the title and
    the link of the push, nothing else.
 3. The next presence report of that device takes the notice, and the open page
-   shows it as an in-app message with an **Open chat** button. A page that
-   already shows that chat drops the notice, because the answer is on screen.
+   shows it as an in-app message with an **Open chat** button. It drops the
+   notice when the user has already seen the answer: the chat is on screen, or
+   the user left it in the last 25 seconds with no answer on its way
+   (`rememberReadChat()`). Without the second case, reading an answer and
+   clicking **New chat** would announce that same answer.
 4. When the report is due and the notice is still there, the device was
    locked, closed or lost its network. The server deletes the notice and sends
    the push. Each device waits only for its own report, at most 20 seconds,
    which stays inside the 30 seconds that `waitUntil` allows.
 
 Taking a notice means deleting its row, so the page and the server never both
-show it, and one of them always does. Every failure (a lost report, a failed
-read or write) ends in an extra or a later push. The price is a delay of up to
+show it. A lost report or a failed read or write ends in an extra or a later
+push. One case shows nothing: the page took the notice, but the answer to its
+report was lost on the way. A notice left by a stopped Worker is deleted by the
+hourly `push-subscription-sweep`. The price is a delay of up to
 20 seconds for a device that was left just before the answer ended.
 
 The in-app message is not optional. A research run, and a reply that goes on

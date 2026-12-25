@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
 import { useInfoMessage, useMessages } from '../../../app/composables/messages'
-import { usePushPresence } from '../../../app/composables/push-presence'
+import {
+  rememberReadChat,
+  usePushPresence,
+} from '../../../app/composables/push-presence'
 
 const ENDPOINT = 'https://web.push.apple.com/phone'
 
@@ -37,6 +40,7 @@ describe('usePushPresence', () => {
     visibility.value = 'visible'
     openPath('/chats/open')
     useMessages().value = []
+    useState('push-presence:read-chats').value = {}
     mocks.fetch.mockReset()
     mocks.fetch.mockResolvedValue({ notices: [] })
     getSubscription = vi.fn(async () => ({ endpoint: ENDPOINT }))
@@ -145,6 +149,42 @@ describe('usePushPresence', () => {
       await start()
 
       expect(useMessages().value).toEqual([])
+    })
+
+    it('shows nothing about an answer the user read before leaving', async () => {
+      openPath('/chats/report')
+      await start()
+
+      rememberReadChat('report')
+      openPath('/chats/new')
+      mocks.fetch.mockResolvedValueOnce({
+        notices: [notice, { ...notice, url: '/chats/other' }],
+      })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(getLinks()).toEqual(['/chats/other'])
+    })
+
+    it('shows a message about an answer that came after the user left', async () => {
+      openPath('/chats/report')
+      await start()
+
+      openPath('/chats/new')
+      mocks.fetch.mockResolvedValueOnce({ notices: [notice] })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(getLinks()).toEqual(['/chats/report'])
+    })
+
+    it('shows a later answer in a chat the user read before', async () => {
+      await start()
+
+      rememberReadChat('report')
+      await vi.advanceTimersByTimeAsync(30_000)
+      mocks.fetch.mockResolvedValueOnce({ notices: [notice] })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(getLinks()).toEqual(['/chats/report'])
     })
 
     it('keeps one message for each chat, with its own id', async () => {
