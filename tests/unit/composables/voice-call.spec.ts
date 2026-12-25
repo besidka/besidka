@@ -78,6 +78,7 @@ vi.mock('~/utils/voice-chat/openai-live', () => ({
 
 const requests: { url: string, body: any }[] = []
 let turnsStatus = 200
+let turnsDelayMs = 0
 
 function emit(event: VoiceTransportEvent): void {
   (mocks.options as VoiceTransportOptions).onEvent(event)
@@ -134,6 +135,7 @@ describe('useVoiceCall', () => {
     vi.clearAllMocks()
     requests.length = 0
     turnsStatus = 200
+    turnsDelayMs = 0
     keyProviders.value = ['openai']
     settings.value = resolveVoiceChatSettings({
       noticeAckProviders: ['openai'],
@@ -153,6 +155,10 @@ describe('useVoiceCall', () => {
     }))
     mocks.fetch.mockImplementation(async (url: string, options: any) => {
       requests.push({ url, body: options.body })
+
+      if (url.endsWith('/turns') && turnsDelayMs) {
+        await new Promise(resolve => setTimeout(resolve, turnsDelayMs))
+      }
 
       if (url.endsWith('/turns') && turnsStatus !== 200) {
         throw Object.assign(new Error('Conflict'), {
@@ -300,6 +306,34 @@ describe('useVoiceCall', () => {
     expect(saves.length).toBeGreaterThan(1)
     expect(saves.at(-1)!.body).toEqual(saves[0]!.body)
     expect(chat.showTurns).toHaveBeenCalledOnce()
+  })
+
+  it('saves each small talk once when the call ends during a save', async () => {
+    const { call } = await mountCall()
+    const { chat } = createChat('CHAT')
+
+    turnsDelayMs = 2_000
+    call.bindChat(chat)
+    await call.start()
+    say('Hello!', 1_000)
+    emit({
+      type: 'voice-text',
+      delta: { text: 'Hi there.', startMs: 1_800, endMs: 2_200 },
+    })
+    await vi.advanceTimersByTimeAsync(3_300)
+    say('Bye!', 6_000)
+    emit({
+      type: 'voice-text',
+      delta: { text: 'See you.', startMs: 6_800, endMs: 7_200 },
+    })
+    await call.end()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    const savedTexts = requests
+      .filter(request => request.url.endsWith('/turns'))
+      .map(request => request.body.turns.map((turn: any) => turn.userText))
+
+    expect(savedTexts).toEqual([['Hello!'], ['Bye!']])
   })
 
   it('plays a blocked voice after the next tap', async () => {

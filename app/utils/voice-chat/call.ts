@@ -22,6 +22,9 @@ const LATE_WORDS_WAIT_MS = 250
 /** Without new words for this long, the voice has finished speaking. */
 const VOICE_QUIET_MS = 1_200
 
+/** After this much more silence the small talk so far is complete. */
+const SMALL_TALK_SAVE_DELAY_MS = 2_000
+
 /** An answer longer than this is read on the screen, not listened to. */
 const MAX_SPOKEN_CHARACTERS = 1_500
 
@@ -94,6 +97,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
   let isAsking = false
   let waitingQuestions = 0
   let unsavedTurns: VoiceLocalTurn[] = []
+  let turnsQueue: Promise<void> = Promise.resolve()
   let spokenText = ''
   let isVoiceActive = false
   let isVoiceDue = false
@@ -105,6 +109,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
   let latestQuestion: AskedQuestion | null = null
   let lateWordsTimer: ReturnType<typeof setTimeout> | undefined
   let voiceQuietTimer: ReturnType<typeof setTimeout> | undefined
+  let smallTalkTimer: ReturnType<typeof setTimeout> | undefined
   let standbyTimer: ReturnType<typeof setTimeout> | undefined
   let callTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -120,6 +125,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
   function clearTimers(): void {
     clearTimeout(lateWordsTimer)
     clearTimeout(voiceQuietTimer)
+    clearTimeout(smallTalkTimer)
     clearTimeout(standbyTimer)
     clearTimeout(callTimer)
   }
@@ -170,7 +176,28 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
   }
 
-  async function saveSmallTalk(isFinal: boolean = false): Promise<void> {
+  /** One save at a time: a question waits for the one that is running. */
+  function saveSmallTalk(isFinal: boolean = false): Promise<void> {
+    turnsQueue = turnsQueue.then(() => sendSmallTalk(isFinal))
+
+    return turnsQueue
+  }
+
+  /**
+   * Saving takes a second or two. Done in the silence after small talk, it
+   * does not hold up the next question.
+   */
+  function scheduleSmallTalkSave(): void {
+    if (answer || waitingQuestions || !bridge.isQuestionComplete()) {
+      return
+    }
+
+    smallTalkTimer = setTimeout(() => {
+      saveSmallTalk(true)
+    }, SMALL_TALK_SAVE_DELAY_MS)
+  }
+
+  async function sendSmallTalk(isFinal: boolean): Promise<void> {
     const newTurns = bridge.takeLocalTurns(isFinal).filter((turn) => {
       return !isSpokenAnswer(turn.assistantText, spokenText)
     })
@@ -299,6 +326,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
   }
 
   function onVoiceText(): void {
+    clearTimeout(smallTalkTimer)
     isVoiceActive = true
     isVoiceDue = false
     setState('speaking')
@@ -307,6 +335,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       isVoiceActive = false
       setState(answer ? 'thinking' : 'listening')
       closeSpokenAnswer()
+      scheduleSmallTalkSave()
     }, VOICE_QUIET_MS)
   }
 
@@ -319,7 +348,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     answer = null
     clearTimers()
 
-    saveSmallTalk(true)
+    sendSmallTalk(true)
     setState('ended')
     options.onEnd(reason)
   }
@@ -339,6 +368,8 @@ export function createVoiceCall(options: VoiceCallOptions) {
 
         return
       case 'user-text':
+        clearTimeout(smallTalkTimer)
+
         if (bridge.addUserDelta(event.delta)) {
           onUserText(event.delta)
         }
@@ -358,6 +389,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
           return
         }
 
+        clearTimeout(smallTalkTimer)
         bridge.startDelegation(event.id, event.offsetMs)
         options.playHeardSound()
 

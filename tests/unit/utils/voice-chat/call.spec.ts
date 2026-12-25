@@ -185,6 +185,49 @@ describe('voice call', () => {
     },
   )
 
+  it('saves small talk in the silence after it, once', async () => {
+    const { user, voice, signal, log } = setup()
+
+    user('Hi, how are you?')
+    voice('Good, and you?')
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    expect(log).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(log).toEqual(['save: Hi, how are you?'])
+
+    user('What is new?')
+    signal('q1')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(log.slice(1)).toEqual(['sound', 'ask: What is new?'])
+  })
+
+  it('asks only after a save that is still running', async () => {
+    let finishSave = () => {}
+    const { user, voice, signal, log } = setup(() => {}, () => {
+      return new Promise<void>((resolve) => {
+        finishSave = resolve
+      })
+    })
+
+    user('Hi, how are you?')
+    voice('Good, and you?')
+    await vi.advanceTimersByTimeAsync(3_300)
+    user('What is new?')
+    signal('q1')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(log).toEqual(['save: Hi, how are you?', 'sound'])
+
+    finishSave()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(log.at(-1)).toBe('ask: What is new?')
+  })
+
   it('never saves a spoken answer as small talk', async () => {
     const { call, user, voice, signal, log } = setup()
 
