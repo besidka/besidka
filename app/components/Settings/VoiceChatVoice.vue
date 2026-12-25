@@ -50,6 +50,8 @@ const props = defineProps<{
   /** The voice cannot change, but its sample still plays. */
   isVoiceLocked?: boolean
   disabled?: boolean
+  /** Mounted but not on the screen, so a sample must not play on. */
+  isHidden?: boolean
   describedby?: string
 }>()
 
@@ -138,6 +140,7 @@ async function toggleSample(): Promise<void> {
 }
 
 watch(() => `${props.model.id}:${selectedVoice.value.id}`, stopSample)
+watch(() => props.isHidden, stopSample)
 
 onBeforeUnmount(stopSample)
 </script>

@@ -180,6 +180,7 @@
               />
               <SettingsVoiceChatVoice
                 :model="model"
+                :is-hidden="!isOpen"
                 @sample-failed="hasSampleFailed = $event"
               />
               <p class="text-xs leading-4 text-base-content/60">
@@ -237,10 +238,13 @@ import { VOICE_PRESENTATION_OPTIONS } from '~/utils/voice-chat/presentation'
 const props = withDefaults(defineProps<{
   models: VoiceChatModel[]
   listboxId: string
+  /** The picker stays mounted while it is closed. */
+  isOpen?: boolean
   isHighlightVisible?: boolean
   hasActiveFilters?: boolean
   emptyMessage?: string
 }>(), {
+  isOpen: true,
   isHighlightVisible: true,
   hasActiveFilters: false,
   emptyMessage: 'No voice models match.',
@@ -388,7 +392,7 @@ function resetHighlight() {
   setHighlight(selectedId && ids.includes(selectedId) ? selectedId : null)
 }
 
-watch(() => props.models, () => {
+watch([() => props.models, selectedModelId], () => {
   resetHighlight()
 }, { immediate: true })
 

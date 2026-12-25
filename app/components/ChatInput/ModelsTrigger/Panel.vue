@@ -279,6 +279,7 @@
           ref="voiceList"
           :key="`chat-${activeGateway?.id ?? 'direct'}`"
           :models="voiceChatVisibleModels"
+          :is-open="isOpen"
           :listbox-id="listboxId"
           :is-highlight-visible="isHighlightVisible"
           :has-active-filters="hasActiveFilters"
@@ -810,7 +811,7 @@ const isVoiceChipVisible = computed<boolean>(() => {
 /**
  * Voice is a filter over the views the picker already has, not a view of
  * its own: the provider rail, a gateway with its vendor rail, favorites and
- * search all stay, and show voice input models instead of chat models.
+ * search all stay, and show voice models instead of chat models.
  */
 const isVoiceMode = computed<boolean>(() => {
   return isVoiceFilter.value && isVoiceChipVisible.value

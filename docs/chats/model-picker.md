@@ -179,8 +179,11 @@ it the filter lists dictation models as before.
   choice: Female or Male, then the voices of that provider with a sample. The
   same component is in Preferences (`Settings/VoiceChatVoice.vue`).
 - Live models have no favorites, because the list is short.
-- The switch starts on Dictation at each open. When only voice chats can be
-  used, the filter starts there and shows no switch.
+- The switch keeps its last position until the page is loaded again. It starts
+  on Dictation when the picker opens directly on voice models. When only voice
+  chats can be used, the filter starts there and shows no switch.
+- The highlight follows the model in use, because the list stays open after a
+  choice, and Enter in the search field chooses the highlighted row.
 
 Voice models are not in the chat catalog (`provider.models`): direct ones are
 `transcriptionModels` and gateway ones are the static list in

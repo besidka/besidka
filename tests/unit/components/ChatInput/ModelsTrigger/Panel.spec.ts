@@ -791,6 +791,65 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
         wrapper.unmount()
       })
 
+      it('moves the highlight to the model that was clicked', async () => {
+        const wrapper = await mountVoiceChat()
+        const search = wrapper.get('[data-testid="models-picker-search"]')
+
+        await wrapper.get('[data-testid="voice-chat-model-gemini-live-1"]')
+          .trigger('click')
+        await flushPromises()
+
+        expect(search.attributes('aria-activedescendant'))
+          .toBe('voice-chat-option-gemini-live-1')
+
+        await search.trigger('keydown', { key: 'Enter' })
+        await flushPromises()
+
+        expect(mocks.setVoiceChat)
+          .toHaveBeenLastCalledWith({ model: 'gemini-live-1' })
+        wrapper.unmount()
+      })
+
+      it('chooses a model with the arrow keys and Enter', async () => {
+        const wrapper = await mountVoiceChat()
+        const search = wrapper.get('[data-testid="models-picker-search"]')
+
+        expect(search.attributes('aria-activedescendant'))
+          .toBe('voice-chat-option-gpt-live-1_2')
+
+        await search.trigger('keydown', { key: 'ArrowDown' })
+        await flushPromises()
+
+        expect(search.attributes('aria-activedescendant'))
+          .toBe('voice-chat-option-gemini-live-1')
+
+        await search.trigger('keydown', { key: 'Enter' })
+        await flushPromises()
+
+        expect(mocks.setVoiceChat)
+          .toHaveBeenLastCalledWith({ model: 'gemini-live-1' })
+        wrapper.unmount()
+      })
+
+      it('stops a voice sample when the picker closes', async () => {
+        const pause = vi.fn()
+
+        vi.stubGlobal('Audio', class extends EventTarget {
+          play = async () => {}
+          pause = pause
+        })
+
+        const wrapper = await mountVoiceChat()
+
+        await wrapper.get('[data-testid="voice-chat-settings-sample"]')
+          .trigger('click')
+        await wrapper.setProps({ isOpen: false })
+
+        expect(pause).toHaveBeenCalledOnce()
+        wrapper.unmount()
+        vi.unstubAllGlobals()
+      })
+
       it('shows the models of a gateway, or says that it has none', async () => {
         const wrapper = await mountVoiceChat()
 
