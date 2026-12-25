@@ -1584,6 +1584,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/content/HomeVideo.spec.ts',
     'tests/unit/components/content/HomeBubble.spec.ts',
     'tests/unit/components/content/HomeComparison.spec.ts',
+    'tests/unit/components/content/HomeFeatures.spec.ts',
     'tests/integration/api/events-ingest.spec.ts',
     'tests/integration/api/stats.spec.ts',
     'tests/integration/server/landing-cache-refresh.spec.ts',
