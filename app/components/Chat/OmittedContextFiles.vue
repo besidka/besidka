@@ -1,14 +1,14 @@
 <template>
   <details
     v-if="omittedContext"
-    class="group collapse mb-2"
+    class="chat-row group collapse [--row-open-trim:0.25rem]"
     data-testid="omitted-context-files"
   >
     <summary
       :id="`omitted-context-files-${message.id}-label`"
       :aria-controls="`omitted-context-files-${message.id}-content`"
       class="
-        collapse-title flex items-center gap-1 p-0 text-xs
+        collapse-title chat-row-label flex items-center gap-1
         text-base-content/70
       "
     >

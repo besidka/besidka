@@ -159,6 +159,10 @@ Add an entry here in the same change that adds a document.
   smaller than the default: the `hitslop` utility, `pointer-coarse:min-h-12`
   for stacked rows, no overlapping slop, and the baseline guard
   `scripts/small-button-hitslop.mjs` with its spec
+- `docs/ui/bubble-spacing.md` - The owner rule for the space inside every chat
+  bubble: 16 px to each edge and 24 px between any two blocks, set by the bubble
+  (`bubble-blocks`) and not by the blocks, how a block names its empty line or
+  row height, tap rows (`chat-row`), and the spec that measures combinations
 - `docs/ui/remove-vs-delete.md` - The owner rule for the words Remove
   (recoverable) and Delete (irreversible) in labels, tooltips, function and
   tool names, and `UiCountdownButton`, the 5-second countdown confirm button

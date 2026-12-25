@@ -1,6 +1,7 @@
 <template>
   <div
-    class="relative w-full"
+    class="relative w-full [--block-trim-top:0.25rem]"
+    :class="{ '[--block-trim-bottom:0.75rem]': items.length > 1 }"
     aria-roledescription="carousel"
     :aria-label="ariaLabel"
     @keydown.left="previous"
@@ -101,7 +102,7 @@
     >
       <button
         type="button"
-        class="btn btn-sm btn-ghost btn-circle"
+        class="btn btn-sm btn-ghost btn-circle hitslop"
         aria-label="Previous slide"
         @click="previous"
       >
@@ -118,7 +119,7 @@
 
       <button
         type="button"
-        class="btn btn-sm btn-ghost btn-circle"
+        class="btn btn-sm btn-ghost btn-circle hitslop"
         aria-label="Next slide"
         @click="next"
       >
@@ -128,7 +129,7 @@
       <button
         v-if="autoplay"
         type="button"
-        class="btn btn-sm btn-ghost btn-circle"
+        class="btn btn-sm btn-ghost btn-circle hitslop"
         :aria-label="isPlaying ? 'Pause carousel' : 'Play carousel'"
         @click="togglePlayback"
       >
@@ -162,7 +163,7 @@
               class="flex justify-end mb-1"
             >
               <button
-                class="btn btn-sm btn-circle btn-ghost"
+                class="btn btn-sm btn-circle btn-ghost hitslop"
                 aria-label="Close lightbox"
               >
                 <Icon name="lucide:x" class="size-4" aria-hidden="true" />
@@ -239,7 +240,7 @@
             >
               <button
                 type="button"
-                class="btn btn-sm btn-ghost btn-circle"
+                class="btn btn-sm btn-ghost btn-circle hitslop"
                 aria-label="Previous image"
                 @click="lightboxPrev"
               >
@@ -259,7 +260,7 @@
               </span>
               <button
                 type="button"
-                class="btn btn-sm btn-ghost btn-circle"
+                class="btn btn-sm btn-ghost btn-circle hitslop"
                 aria-label="Next image"
                 @click="lightboxNext"
               >

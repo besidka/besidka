@@ -1,5 +1,5 @@
 <template>
-  <div v-if="resolvedComparison" class="flex flex-col gap-4">
+  <div v-if="resolvedComparison" class="flex flex-col gap-4 [--block-trim-bottom:0.25rem]">
     <LandingComparisonTable
       :caption="resolvedComparison.caption"
       :columns="resolvedComparison.columns"
