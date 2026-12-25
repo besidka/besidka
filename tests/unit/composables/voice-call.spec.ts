@@ -569,4 +569,38 @@ describe('useVoiceCall', () => {
     expect(mocks.speak).not.toHaveBeenCalled()
     expect(call.status.value).toBe('listening')
   })
+
+  it('plays and saves nothing after a stop until the user speaks', async () => {
+    const { call } = await mountCall()
+    const { chat, reply } = createChat('CHAT')
+
+    call.bindChat(chat)
+    await call.start()
+    chat.ask.mockImplementation(async () => {
+      reply.value = { phase: 'running', text: '' }
+    })
+    await askQuestion('Tell me a long story', 1_000)
+
+    const speaker = (mocks.options as VoiceTransportOptions).speaker
+
+    call.stopAnswer()
+    emit({
+      type: 'voice-text',
+      delta: { text: 'Let me try again.', startMs: 3_000, endMs: 4_000 },
+    })
+
+    expect(speaker.muted).toBe(true)
+    expect(call.status.value).toBe('listening')
+
+    say('Thanks', 6_000)
+
+    expect(speaker.muted).toBe(false)
+
+    emit({
+      type: 'voice-text',
+      delta: { text: 'You are welcome.', startMs: 7_000, endMs: 8_000 },
+    })
+
+    expect(call.status.value).toBe('speaking')
+  })
 })

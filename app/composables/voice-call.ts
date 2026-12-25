@@ -11,11 +11,13 @@ import {
   computeVoiceCallCost,
   describeVoiceChatRecipients,
   findVoiceChatModel,
+  getVoiceChatKeyProviderId,
   getVoiceChatRoute,
   resolveVoiceChatModel,
   VOICE_CHAT_FEATURE_KEY,
   VOICE_CHAT_MAX_TURN_CHARACTERS,
   VOICE_CHAT_MAX_TURNS_PER_REQUEST,
+  VOICE_CHAT_ROUTE_IDS,
 } from '#shared/utils/voice-chat'
 import type {
   VoiceChatClientEndReason,
@@ -82,6 +84,8 @@ interface ActiveCall {
   meter: VoiceLevelMeter
   usage: VoiceCallUsage
   isEnding: boolean
+  /** The user pressed Stop and has not spoken since. */
+  isSilenced: boolean
   endReason: VoiceChatEndReason | null
   /**
    * The chat of this call, never the one on the screen: another chat may
@@ -167,6 +171,15 @@ export function useVoiceCall() {
   const model = computed<VoiceChatModel | null>(() => {
     return resolveVoiceChatModel(settings.value.model, (keyProviderId) => {
       return savedKeyProviderIds.value?.includes(keyProviderId) ?? false
+    })
+  })
+
+  /** Voice chats work with some key, maybe not with the saved model. */
+  const hasVoiceChatKey = computed<boolean>(() => {
+    return VOICE_CHAT_ROUTE_IDS.some((route) => {
+      return savedKeyProviderIds.value?.includes(
+        getVoiceChatKeyProviderId(route),
+      )
     })
   })
 
@@ -704,10 +717,6 @@ export function useVoiceCall() {
       playHeardSound: () => playHeardSound(audioContext),
       onState: (state) => {
         status.value = state
-
-        if (state !== 'speaking') {
-          speaker.muted = false
-        }
       },
       onUsage,
       onEnd: reason => onEnd(started, reason),
@@ -719,6 +728,14 @@ export function useVoiceCall() {
       onEvent: (event) => {
         if (event.type === 'error' && event.code === 'playback-blocked') {
           playSoundAfterTap(speaker)
+        }
+
+        if (event.type === 'user-text' || event.type === 'question') {
+          setSilenced(started, false)
+        }
+
+        if (started.isSilenced && event.type === 'voice-text') {
+          return
         }
 
         call.onTransportEvent(event)
@@ -735,6 +752,7 @@ export function useVoiceCall() {
       meter: createLevelMeter(audioContext, microphone),
       usage: { activeSeconds: 0, standbySeconds: 0 },
       isEnding: false,
+      isSilenced: false,
       endReason: null,
       chatSlug: chat?.slug ?? null,
       isCreatingChat: false,
@@ -813,23 +831,27 @@ export function useVoiceCall() {
     await call.end(reason)
   }
 
+  function setSilenced(started: ActiveCall, isSilenced: boolean): void {
+    started.isSilenced = isSilenced
+    started.speaker.muted = isSilenced
+  }
+
   /**
    * The user has heard enough. The voice model may still say what it has
-   * already got, so the speaker stays silent until it is done.
+   * already got, or comment on the stop. Nothing of it is heard or saved
+   * until the user speaks again.
    */
   function stopAnswer(): void {
     if (!active) {
       return
     }
 
-    const isSpeaking = status.value === 'speaking'
-
     if (active.call.hasRunningAnswer()) {
       active.call.dropReply()
       getCallChat()?.stop()
     }
 
-    active.speaker.muted = isSpeaking
+    setSilenced(active, true)
   }
 
   function toggleMute(): void {
@@ -908,6 +930,7 @@ export function useVoiceCall() {
 
   return {
     isAvailable,
+    hasVoiceChatKey,
     isActive,
     isStarting: readonly(isStarting),
     status: readonly(status),

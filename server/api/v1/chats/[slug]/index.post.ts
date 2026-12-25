@@ -1737,6 +1737,7 @@ export default defineEventHandler(async (event) => {
       recipient: getVoiceCallRecipient(listeningCall),
       gatewaySafeguardsSent: false,
       site: 'voice-chat-send',
+      isVoiceChat: true,
       continuation: isResume,
       logger,
     })

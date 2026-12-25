@@ -176,6 +176,7 @@ export default defineEventHandler(async (
     },
     gatewaySafeguardsSent: false,
     site: 'voice-chat',
+    isVoiceChat: true,
     logger,
   })
 
