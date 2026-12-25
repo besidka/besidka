@@ -208,6 +208,11 @@ searches and the marks for all of them.
   one search sends nothing, so the report keeps its money. The lowest cap pays
   for the first round (`estimateNativeFirstRoundUsd`). The start card says that
   the limit is approximate.
+- **The number of searches is approximate too.** For Google and Qwen it is only in
+  the instructions, and one turn of xAI can hold several searches, so an answer
+  can report more than its part was allowed. All of them are counted and priced.
+  Only the time limit is hard. Every text for users says so: do not promise a
+  fixed number for this kind of search.
 - **Weaker than Exa.** The results cannot be screened for prompt injections,
   because the provider gives their text only to the model.
 - Failed searches are neither counted nor billed. The statistics count the rest

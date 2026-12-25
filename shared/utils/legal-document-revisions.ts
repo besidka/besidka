@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'f0bf0fa6555455ef8f3d11971d5f83dc7ba0e2b74c9ebdae854ebcefaa518ad1',
+    hash: 'a3e3e8dadc1d80eb4e00c88ed8303a033abeeeec20c90acac32ecf70f031ca63',
     classification: 'material',
     noticeId: '2026-12-voice-chats',
     note: 'DEEP RESEARCH WITH THE SEARCH OF EVERY DIRECT PROVIDER (BES-725, '
@@ -20,7 +20,9 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'Qwen on the user\'s own key. The section says who runs the '
       + 'searches, what comes back, that the links of Google lead through '
       + 'Google, and that TypeSafe AI also screens the results of DeepSeek '
-      + 'and Moonshot AI, which come through Besidka. Judged MINOR (the '
+      + 'and Moonshot AI, which come through Besidka. For a search inside the '
+      + 'answer it says that the number of searches is only asked for and '
+      + 'that time is the limit that always holds. Judged MINOR (the '
       + 'recipient is the provider the user picked for the run, no new '
       + 'purpose, basis, country or retention). The text of the notice '
       + '2026-12-deep-research now names it; its dates are unchanged, no '
@@ -302,12 +304,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' SKILL CHANGE IN A CHAT WITH GOOGLE DATA (BES-652, 2026-12-23): under Chats that hold Google data, Besidka\'s own tools can change a skill, but not add one, after the user approves the exact new text, and the new version is then used at once. It loosens a protection the text published, with no new recipient, country or basis, and is NOT described by the notice id on this record. The owner approved this exact text in chat on 2026-12-23. No LEGAL_NOTICES entry, consent version bump or approval was added: announcing it is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: '9581a837d825a9e423e92ffe78c574e50df5626a543d7a52e3d1e04b0b2aa6dc',
+    hash: '0cb5a1dbcc05d9340b88ec1f4c28c727308fbeac77c76910a17c8c243ec4394a',
     classification: 'material',
     noticeId: '2026-12-voice-chats',
     note: 'Deep research with the search of every direct provider (BES-725, '
       + '2026-12-25): the provider of the model bills its searches, and the '
-      + 'cost limit is approximate for five of them; judged minor. '
+      + 'cost limit and the number of searches are approximate for five of '
+      + 'them, so time is the limit that always holds; judged minor. '
       + 'The notice id on this record stays the one of voice chats, the '
       + 'latest material change. '
       + 'VOICE CHATS OPEN TO USERS (BES-708, 2026-12-25): text unchanged; '

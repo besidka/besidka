@@ -170,9 +170,7 @@
           Stop it at any time to get a report from what is found so far.
         </li>
         <li v-if="!hasKnownPrice && estimate">
-          The price of this research is unknown, so it has no cost limit, only
-          limits of searches, pages and time. Check the price with your
-          providers first.
+          {{ unknownPriceNote }}
         </li>
         <li v-if="searchProvider === 'exa'">
           Exa may use the search queries to improve its products and train its
@@ -244,6 +242,14 @@ const COST_CAP_NOTE = 'The search stops before this limit, and the report uses '
 const NATIVE_COST_CAP_NOTE = 'This limit is approximate. The provider of the '
   + 'model runs several searches in one request, and we cannot stop it in the '
   + 'middle.'
+
+const UNKNOWN_PRICE_NOTE = 'The price of this research is unknown, so it has no '
+  + 'cost limit, only limits of searches, pages and time. Check the price with '
+  + 'your providers first.'
+
+const NATIVE_UNKNOWN_PRICE_NOTE = 'The price of this research is unknown, so it '
+  + 'has no cost limit, only a time limit. The number of searches is '
+  + 'approximate. Check the price with your provider first.'
 
 const props = defineProps<{
   topic: string
@@ -317,10 +323,18 @@ const searchIconProviderId = computed<string>(() => {
   return getSearchIconProviderId(searchProvider.value)
 })
 
-const costCapNote = computed<string>(() => {
+const isSearchInsideAnswer = computed<boolean>(() => {
   return searchProvider.value === 'native' && isNativeSearchHosted.value
-    ? NATIVE_COST_CAP_NOTE
-    : COST_CAP_NOTE
+})
+
+const costCapNote = computed<string>(() => {
+  return isSearchInsideAnswer.value ? NATIVE_COST_CAP_NOTE : COST_CAP_NOTE
+})
+
+const unknownPriceNote = computed<string>(() => {
+  return isSearchInsideAnswer.value
+    ? NATIVE_UNKNOWN_PRICE_NOTE
+    : UNKNOWN_PRICE_NOTE
 })
 
 const searchSegments = computed<

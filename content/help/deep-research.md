@@ -16,7 +16,7 @@ Deep research gives a chat model a bigger task: it plans the work, searches many
 
 **Good to know**
 
-- It costs money on your AI key and your search key. The search stops before it reaches your limit. When Claude, GPT, Gemini, Grok or Qwen searches the web itself, the limit is approximate. The last request can end slightly above it, and the short request that prepares the questions is billed on top.
+- It costs money on your AI key and your search key. The search stops before it reaches your limit. When Claude, GPT, Gemini, Grok or Qwen searches the web itself, the cost limit and the number of searches are approximate. The last request can end slightly above it, and the short request that prepares the questions is billed on top.
 - You can close the page. The run goes on in the background, and a push notification tells you when the report is ready, if you allowed them.
 - **Write report now** ends the search and writes the report from what it has found. **Cancel** ends the run without a report.
 - **Export report** under a finished report saves it as Word, PDF or an artifact.

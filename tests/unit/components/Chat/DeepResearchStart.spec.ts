@@ -287,6 +287,34 @@ describe('Chat/DeepResearchStart', () => {
     expect(mocks.fetch.mock.lastCall?.[1].body.searchProvider).toBe('native')
   })
 
+  it.each([
+    { isHosted: true, text: 'only a time limit' },
+    { isHosted: false, text: 'only limits of searches, pages and time' },
+  ])(
+    'promises only what holds without a price (hosted: $isHosted)',
+    async ({ isHosted, text }) => {
+      mocks.hasExaKey = false
+      mocks.hasNativeSearch = true
+      mocks.isNativeSearchHosted = isHosted
+      mocks.fetch.mockResolvedValue(createEstimate({
+        searchProvider: 'native',
+        availableSearchProviders: ['native'],
+        estimate: {
+          lowUsd: null,
+          highUsd: null,
+          searchUsd: null,
+          inputTokens: { low: 1, high: 2 },
+          outputTokens: { low: 1, high: 2 },
+        },
+        suggestedCostCapUsd: null,
+      }))
+
+      const wrapper = await mountCard()
+
+      expect(wrapper.text()).toContain(text)
+    },
+  )
+
   it('starts without a limit when the price is unknown', async () => {
     mocks.fetch.mockResolvedValue(createEstimate({
       estimate: {
