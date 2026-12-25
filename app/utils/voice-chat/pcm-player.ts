@@ -38,7 +38,8 @@ export interface PcmPlayerOptions {
  *
  * The silent source runs all the time. Without any source WebKit makes no
  * more samples for the stream, and an iPhone then repeats the last ones as a
- * loud buzz until the voice speaks again (BES-723).
+ * loud buzz until the voice speaks again (BES-723). It can go when no
+ * supported iOS has https://bugs.webkit.org/show_bug.cgi?id=275656 anymore.
  */
 export function createPcmPlayer(options: PcmPlayerOptions) {
   const { context, speaker } = options
