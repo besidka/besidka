@@ -96,7 +96,7 @@ From January 12, 2027, Google charges 1.25 times the input price for the tokens 
 
 - **Web search.** A model's built-in web search is billed by the provider. If you add your own Brave Search or Exa key, those searches are billed by Brave or Exa.
 - **Image generation.** Billed by the provider at its published image prices.
-- **Voice chats.** OpenAI bills the voice to your OpenAI key, about 5 cents a minute. The answers bill to the key of the model you picked, as in a typed chat.
+- **Voice chats.** The voice provider you picked, OpenAI, Google or xAI, bills the voice to your key, about 3 to 8 cents a minute. The answers bill to the key of the model you picked, as in a typed chat.
 - **Deep research.** Runs on Google's deep research agent with your Google key and is billed by Google.
 - **Smart checks.** Only if you add a TypeSafe AI key, see below. Each check is billed by TypeSafe AI to your own account.
 

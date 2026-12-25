@@ -198,7 +198,7 @@ comparison:
         - Not listed by T3
     - label: Voice chats (talk and hear the answer)
       values:
-        - Yes, on your OpenAI key
+        - Yes, on your own key
         - yes
         - yes
         - In the mobile app
@@ -464,7 +464,7 @@ faqs:
   - question: Does Besidka keep my voice recordings?
     answer: No. Each phrase goes to the provider whose key you use, OpenAI or Google, to be turned into text. Besidka keeps the text and, with the message, a usage record of how many seconds you spoke and the estimated cost. The audio is never saved, neither on Besidka's servers nor in your browser, and silence between phrases is never sent. You can turn voice input off in Labs.
   - question: Can I talk with a model and hear its answers?
-    answer: "Yes, with an OpenAI key. Press the sound wave button in the message box and talk. OpenAI's GPT-Live 1.2 listens and speaks, and the model you picked for the chat, such as Claude, GPT, Gemini or DeepSeek, writes the answer. You can interrupt it at any time, and the conversation stays in the chat as text. OpenAI bills your key $0.05 a minute while you talk and $0.02 a minute once nobody has spoken for a minute, and the answers cost the same as in a typed chat. The screen shows the time and the estimated cost while you talk. Your voice goes straight from your browser to OpenAI, together with the last messages of the chat, and Besidka never stores the audio."
+    answer: "Yes, with your own OpenAI, Google or xAI key, or through Vercel AI Gateway. Press the sound wave button in the message box and talk. The voice model you picked, OpenAI's GPT-Live 1.2, Google's Gemini Live 1 or xAI's Grok Voice 3.0, listens and speaks, and the model you picked for the chat, such as Claude, GPT, Gemini or DeepSeek, writes the answer. Each voice model has its own female and male voices, and you can listen to them before you choose. You can interrupt the answer at any time, and the conversation stays in the chat as text. The provider bills the voice to your key: $0.05 a minute for GPT-Live, usually $0.03 to $0.08 for Gemini Live, and $0.08 plus $0.004 for each text it reads for Grok Voice. The answers cost the same as in a typed chat, and the screen shows the time and the estimated cost while you talk. Your voice goes straight from your browser to the voice provider or gateway you picked, together with the last messages of the chat, and Besidka never stores the audio."
   - question: What are artifacts?
     answer: Artifacts are interactive pages and small apps that a model builds in a chat, such as a quiz, a chart, a calculator or a diagram. One opens in a side panel next to the chat, with a Preview tab and a Code tab, and every change is kept as a version. It runs in a sandbox that is separate from Besidka.
   - question: Can a model run code?
@@ -525,7 +525,7 @@ features:
     body: Press the mic and talk. Your words appear in the message box phrase by phrase, ready to edit before you send. Runs on your own OpenAI or Google key for less than half a cent a minute, and the audio is never stored.
   - icon: lucide:audio-lines
     title: Voice chats
-    body: Talk with the model you picked and hear its answer. Interrupt it at any time, and choose a female or male voice. Runs on your own OpenAI key for about 5 cents a minute.
+    body: Talk with the model you picked and hear its answer. Interrupt it at any time, and choose a female or male voice. Runs on your own OpenAI, Google or xAI key for about 3 to 8 cents a minute.
   - icon: lucide:git-branch
     title: Chat branching
     body: Fork any conversation mid-thread to explore a different direction without losing the original.

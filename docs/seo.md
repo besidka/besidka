@@ -563,6 +563,8 @@ November 2026" (see the 2026-11-30 pass below; the T3 Chat details in the
   Gemini Live is not in the Gemini web app, so both Google cells say `In the
   mobile app`. The three help pages were added to `comparison.sources`.
   `priceDate` was not bumped, because the other cells were not re-checked.
+  The Besidka cell names no provider, because OpenAI, Google and xAI keys and
+  Vercel AI Gateway all work (BES-703, BES-711).
 - **Full re-check and six capability rows on 2026-11-30.** Every competitor
   cell was fetched again from the vendors' own pages (four parallel Sonnet
   verifiers, one per vendor family) and `priceDate` is now `2026-11-30`. New
