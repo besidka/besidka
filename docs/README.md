@@ -159,6 +159,10 @@ Add an entry here in the same change that adds a document.
   smaller than the default: the `hitslop` utility, `pointer-coarse:min-h-12`
   for stacked rows, no overlapping slop, and the baseline guard
   `scripts/small-button-hitslop.mjs` with its spec
+- `docs/ui/bubble-spacing.md` - The owner rule for the space inside every chat
+  bubble: 16 px to each edge and 24 px between any two blocks, set by the bubble
+  (`bubble-blocks`) and not by the blocks, how a block names its empty line or
+  row height, tap rows (`chat-row`), and the spec that measures combinations
 - `docs/ui/remove-vs-delete.md` - The owner rule for the words Remove
   (recoverable) and Delete (irreversible) in labels, tooltips, function and
   tool names, and `UiCountdownButton`, the 5-second countdown confirm button
@@ -277,8 +281,8 @@ Add an entry here in the same change that adds a document.
   `icon.serverBundle.collections` are pinned to four prefixes: `@nuxt/icon`'s
   per-`<Icon>` reactive-array sort over the default ~220-entry catalog, the
   rule for adding a new prefix, why `thesvg` stays excluded, the local
-  `google-brand` custom collection (Google's official 2026 Drive, Docs, Sheets
-  and Slides SVGs: source URLs, SHA-256 list, the one added `viewBox`, why the
+  `google-brand` custom collection (Google's official 2026 Drive, Docs, Sheets,
+  Slides, Gmail and Calendar SVGs: source URLs, SHA-256 list, the one added `viewBox`, why the
   folder sits outside the `nuxt-svgo` path), and revert criteria
 - `docs/axiom-map-fields.md` - Why `besidka-prod` hit Axiom's 256-field
   schema limit, the `attributes` map-field convention that fixes it, the

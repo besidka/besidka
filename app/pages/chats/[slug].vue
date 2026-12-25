@@ -116,7 +116,8 @@
               'opacity-0': chatSdk.status === 'streaming'
                 && isLastUserMessage(messageIndex)
                 && waitingForDimensions,
-              'mt-4': getMessageRenderModel(m).gaps[index],
+              '[--block-space:1rem]':
+                getMessageRenderModel(m).textContinuations[index],
             }"
           >
             <ChatGeneratedImageCarousel
@@ -388,7 +389,7 @@ import {
   groupGeneratedImageParts,
   shouldRenderGenerateImageToolPart,
 } from '~/utils/generated-images'
-import { getPartGaps } from '~/utils/message-part-spacing'
+import { getTextContinuations } from '~/utils/message-part-spacing'
 import {
   getRenderedPartKeys,
   isArtifactMessagePart,
@@ -953,7 +954,7 @@ const selectedPointer = shallowRef<{ x: number, y: number } | null>(null)
 interface MessageRenderModel {
   parts: UIMessage['parts']
   keys: string[]
-  gaps: boolean[]
+  textContinuations: boolean[]
   carousels: Map<UIMessage['parts'][number], FileUIPart[]>
   gallery: UIMessage['parts']
 }
@@ -961,9 +962,9 @@ interface MessageRenderModel {
 const messageRenderModels = new WeakMap<object, MessageRenderModel>()
 
 /**
- * The parts a message renders, their keys and gaps, built once per parts
- * array: the template reads them for every part of every message on each
- * streamed update, and earlier messages keep their parts array.
+ * The parts a message renders, their keys and which texts go on, built once
+ * per parts array: the template reads them for every part of every message on
+ * each streamed update, and earlier messages keep their parts array.
  */
 function getMessageRenderModel(message: UIMessage): MessageRenderModel {
   const cached = messageRenderModels.get(message.parts)
@@ -981,7 +982,10 @@ function getMessageRenderModel(message: UIMessage): MessageRenderModel {
   const model: MessageRenderModel = {
     parts: grouped.parts,
     keys: grouped.keys,
-    gaps: getPartGaps(message, grouped.parts),
+    textContinuations: getTextContinuations(
+      message,
+      grouped.parts,
+    ),
     carousels: grouped.carousels,
     gallery: grouped.gallery,
   }

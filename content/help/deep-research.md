@@ -1,6 +1,6 @@
 ---
 title: Deep research on any model
-order: 4
+order: 1
 description: Let a chat model search the web, read up to 200 sources and write a report with links, on your own API keys.
 updatedAt: '2026-12-25'
 ---

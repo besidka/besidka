@@ -2,7 +2,7 @@
   <div
     v-if="parts.length"
     ref="containerRef"
-    class="overflow-hidden attached-files mb-2"
+    class="overflow-hidden attached-files"
     role="region"
     :aria-label="`${parts.length === 1 ? 'File' : 'Files'}`"
   >

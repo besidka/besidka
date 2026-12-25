@@ -12,7 +12,7 @@ const SWITCH_ROW: ComposerGoogleRow = {
   entryId: 'google-gmail',
   service: 'gmail',
   title: 'Gmail',
-  icon: 'logos:google-gmail',
+  icon: 'google-brand:gmail',
   kind: 'switch',
   isOn: true,
   subLine: 'person@example.test',

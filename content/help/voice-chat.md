@@ -1,6 +1,6 @@
 ---
 title: Voice chats
-order: 5
+order: 2
 description: Talk with the chat model you picked and hear its answer, on your own API keys.
 updatedAt: '2026-12-25'
 ---

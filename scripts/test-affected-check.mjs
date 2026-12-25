@@ -1591,6 +1591,8 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/stats.spec.ts',
     'tests/integration/server/landing-cache-refresh.spec.ts',
     'tests/integration/server/landing-stats.spec.ts',
+    'tests/integration/api/github-stars.spec.ts',
+    'tests/unit/server/utils/landing/github-stars.spec.ts',
   ]
 
   const utmAttributionTests = [
@@ -4290,6 +4292,10 @@ export function getAffectedTests(changedFiles) {
       tests: landingTests,
     },
     {
+      pattern: /^server\/api\/v1\/github\/stars\/.*\.ts$/,
+      tests: ['tests/integration/api/github-stars.spec.ts'],
+    },
+    {
       pattern: /^server\/utils\/landing\/.*\.ts$/,
       tests: landingTests,
     },
@@ -6139,6 +6145,11 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^server\/utils\/gateways\/catalog-rate-limit\.ts$/,
       tests: profileSettingsTests,
+    },
+    {
+      pattern:
+        /^app\/(assets\/css\/main\.css|components\/landing\/(Carousel|FeatureGrid|StatGrid)\.vue|components\/content\/Home(Bubble|Comparison|Stars|Video)\.vue|components\/Chat\/(ArtifactAttachments|AutoWebSearchChip|ConnectorsNotice|DeepResearch(Clarify|Meta|Pending|Start)|Document|DriveFiles|ErrorCard|Files|GeneratedImage(Carousel)?|GoogleFile|GoogleToolsWithheld|Message|OfficeOutputFiles|OmittedContextFiles|Reasoning|ReplyStopped|ResearchExport|SkillInvocation|ToolApprovalBubble|ToolRounds|UrlSources|CodeExecution\/(SavingFiles|SkippedFiles)|Reasoning\/ApprovalStep)\.vue|utils\/message-part-spacing\.ts)$/,
+      tests: ['tests/e2e/chat/bubble-spacing.spec.ts'],
     },
     {
       pattern: /^app\/components\/Chat\/(UrlSources|Reasoning)\.vue$/,

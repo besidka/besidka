@@ -3,7 +3,7 @@
     role="assistant"
     :sr-label="`Use case: ${persona}`"
   >
-    <div class="flex flex-col gap-2">
+    <div class="flex flex-col gap-2 -mb-1">
       <div class="flex items-center gap-2">
         <Icon
           :name="icon"

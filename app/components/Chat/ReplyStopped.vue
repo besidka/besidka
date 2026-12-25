@@ -1,7 +1,10 @@
 <template>
   <p
     v-if="isTextlessStoppedReply(message.parts)"
-    class="mt-2 text-sm text-base-content/60"
+    class="
+      text-sm text-base-content/60
+      [--block-trim-bottom:0.3125rem] [--block-trim-top:0.3125rem]
+    "
     data-testid="reply-stopped"
   >
     Stopped.

@@ -15,8 +15,6 @@ import {
 } from '#shared/utils/google-brand-icons'
 
 const LOGOS_ICONS = [
-  GOOGLE_GMAIL_ICON,
-  GOOGLE_CALENDAR_ICON,
   GOOGLE_G_ICON,
 ]
 
@@ -25,6 +23,8 @@ const OFFICIAL_ICONS = [
   GOOGLE_DOCS_ICON,
   GOOGLE_SHEETS_ICON,
   GOOGLE_SLIDES_ICON,
+  GOOGLE_GMAIL_ICON,
+  GOOGLE_CALENDAR_ICON,
 ]
 
 const ADDED_VIEW_BOX = ' viewBox="0 0 192 192"'
@@ -52,6 +52,16 @@ const OFFICIAL_SOURCES: Record<string, {
   drive: {
     url: 'https://www.gstatic.com/images/branding/productlogos/drive_2026/v1/192px.svg',
     sha256: '60a6496d705d8bf010ce126469be89889db331622b14d8ae1645a38c2aaa23f5',
+    hasAddedViewBox: true,
+  },
+  gmail: {
+    url: 'https://www.gstatic.com/images/branding/productlogos/gmail_2026/v1/192px.svg',
+    sha256: '0a242131424b796a26247a8edd41d66fa294da6d177897526a19b7e81aedfdb8',
+    hasAddedViewBox: false,
+  },
+  calendar: {
+    url: 'https://www.gstatic.com/images/branding/productlogos/calendar_2026/v1/192px.svg',
+    sha256: '7f55cd877b2261948168db3d2e9468c0cf3f07766789489e853a0f9931dff8ea',
     hasAddedViewBox: true,
   },
 }
@@ -86,9 +96,7 @@ function sourceFilesIn(directory: string): string[] {
 }
 
 describe('google-brand-icons', () => {
-  it('names the multicolor marks of the logos collection', () => {
-    expect(GOOGLE_GMAIL_ICON).toBe('logos:google-gmail')
-    expect(GOOGLE_CALENDAR_ICON).toBe('logos:google-calendar')
+  it('names the multicolor Google mark of the logos collection', () => {
     expect(GOOGLE_G_ICON).toBe('logos:google-icon')
   })
 
@@ -103,20 +111,24 @@ describe('google-brand-icons', () => {
     }
   })
 
-  it('names the Drive, Docs, Sheets and Slides marks of google-brand', () => {
+  it('names the product marks of google-brand', () => {
     expect(GOOGLE_BRAND_COLLECTION).toBe('google-brand')
     expect(GOOGLE_DRIVE_ICON).toBe('google-brand:drive')
     expect(GOOGLE_DOCS_ICON).toBe('google-brand:docs')
     expect(GOOGLE_SHEETS_ICON).toBe('google-brand:sheets')
     expect(GOOGLE_SLIDES_ICON).toBe('google-brand:slides')
+    expect(GOOGLE_GMAIL_ICON).toBe('google-brand:gmail')
+    expect(GOOGLE_CALENDAR_ICON).toBe('google-brand:calendar')
   })
 
   it('has one official file in the local collection for every mark', () => {
     const files = readdirSync(ASSET_DIRECTORY).sort()
 
     expect(files).toEqual([
+      'calendar.svg',
       'docs.svg',
       'drive.svg',
+      'gmail.svg',
       'sheets.svg',
       'slides.svg',
     ])
@@ -189,6 +201,8 @@ describe('google-brand-icons', () => {
 
     expect(config).not.toContain('thesvg-color')
     expect(config).not.toContain('logos:google-drive')
+    expect(config).not.toContain('logos:google-gmail')
+    expect(config).not.toContain('logos:google-calendar')
   })
 
   it('keeps the logos collection out of the pinned icon collections', () => {

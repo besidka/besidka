@@ -1627,10 +1627,9 @@ A `read_skill_file` call stays a reasoning step ("Read a skill file"). The sent
 user bubble shows a chip with the skill name above the text.
 
 **Spacing around cards.** Output cards (artifacts and documents) are ordered
-after the answer text (`orderOutputCardPartsLast`). Text and a card never
-touch: a text part right after a card, and a card right after a text part, get
-`mt-4` on the chat and shared pages (`hasGapBeforePart`, covering generated
-images, artifacts, documents and code execution).
+after the answer text (`orderOutputCardPartsLast`). The bubble
+puts the same space between all blocks, also text and cards
+(`docs/ui/bubble-spacing.md`).
 
 **Preview.** `ChatSkillPreview` is a read-only dialog (a bottom sheet below
 `sm`): name, description, mode and `SKILL.md` as plain monospace text (no

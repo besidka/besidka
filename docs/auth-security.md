@@ -1455,7 +1455,7 @@ and quiet.
 | Google/GitHub sign-in is broken | a callback redirected to a non-https URL (`attributes.authCallback.redirectScheme`, the BES-489 signal), or 2+ callbacks failed with an error code other than `state_mismatch` or `access_denied` and none succeeded | 3 h, every 15 min |
 | Auth server errors | 10+ responses with status 5xx or 429 on `/api/auth/*` | 3 h, every 15 min |
 | Production stopped sending logs | no event of any kind | 30 min, every 10 min |
-| Server errors | 5+ responses with status 5xx, without `/api/auth/*`, cron jobs and `/api/v1/github/stars` | 3 h, every 15 min |
+| Server errors | 5+ responses with status 5xx, without `/api/auth/*` and cron jobs | 3 h, every 15 min |
 | A cron job keeps failing | the same job ended with status 5xx 3+ times, or the legal notice sweep could not send an email | 3 h, every 15 min |
 
 All use Axiom's default notifications: one email when the alert opens and one
@@ -1475,9 +1475,13 @@ numbers, from the 30 days before:
   schedule in `wrangler.jsonc` loses its 5-minute jobs, check this window
   again. An outage of Axiom itself is not covered.
 - **Server errors.** 42 of the 50 answers with 5xx were a 502 on
-  `/api/v1/github/stars`: GitHub refuses the request now and then and the page
-  shows a fallback. The largest burst of the rest had 4, so the monitor would
-  not have fired.
+  `/api/v1/github/stars`. The largest burst of the rest had 4, so the monitor
+  would not have fired. The cause was the rate limit of GitHub (403): without a
+  token it counts requests by address, and Workers share addresses with other
+  apps. Since BES-694 the route and the daily job answer the last good numbers,
+  end with 200 and log the refusal in `attributes.githubStars.refusal`, so the
+  monitor counts this route like any other. It logs a 502 again only when there
+  are no numbers stored yet.
 - **Cron jobs.** Single failures are common (27) and the next run repairs them.
   No job failed 3 times in 3 hours. `landing-cache-refresh` runs once a day, so
   this monitor cannot see it fail. An older monitor with one notification for
