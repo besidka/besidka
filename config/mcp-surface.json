@@ -257,6 +257,41 @@
     },
     {
       "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Cancel a deep research job that is pending or running, so it stops spending. The run ends without a report and cannot continue; what it already spent stays spent. To get a report from what is found so far, the user presses \"Write report now\" in the chat instead. Returns the job and `cancelled`, false when the job had already ended. Requires signing in (chats:write).",
+      "inputSchema": {
+        "properties": {
+          "confirm": {
+            "const": true,
+            "description": "Must be true. Only set it after the user agreed to cancel this research",
+            "type": "boolean"
+          },
+          "jobId": {
+            "description": "Job id from list_research_jobs",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "jobId",
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "name": "cancel_research_job",
+      "public": false,
+      "requiredScopes": [
+        "chats:write"
+      ],
+      "title": "Cancel research job"
+    },
+    {
+      "annotations": {
         "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false,
@@ -1169,6 +1204,35 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
+      "description": "One deep research job: its state, the phase, the counts of sources, searches and page reads, its limits, the estimated cost so far, the cost limit and the error of a failed run. When it is completed, read the report with get_chat and chatSlug; resultMessageId is the id of the message. A run takes minutes, so wait at least 30 seconds between two calls. Requires signing in (chats:read).",
+      "inputSchema": {
+        "properties": {
+          "jobId": {
+            "description": "Job id from list_research_jobs",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "type": "object"
+      },
+      "name": "get_research_job",
+      "public": false,
+      "requiredScopes": [
+        "chats:read"
+      ],
+      "title": "Get research job"
+    },
+    {
+      "annotations": {
+        "destructiveHint": null,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
       "description": "Read your Besidka preferences: reasoning display and default level, the format, width and quality uploaded images are saved with, favorite models, sidebar pinning, memory and chat search switches, and voice input (model, language, hold Space). The memory extraction switch and the memory models are included for reference but cannot be changed through MCP. Also returns your storage: bytes used, the allowance and a breakdown by AI images, uploads, generated files, artifacts, project knowledge and skills, plus your plan and limits (files per message, retention, image transforms used and allowed, shared transforms left this month). Requires signing in (settings:read).",
       "inputSchema": {
         "properties": {},
@@ -1758,6 +1822,55 @@
       "public": true,
       "requiredScopes": [],
       "title": "List providers"
+    },
+    {
+      "annotations": {
+        "destructiveHint": null,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "List your deep research jobs in Besidka, newest first: the chat, the model, the size, the state, the number of sources and the estimated cost so far. Covers custom research and the research agents of a provider. Research starts only in the Besidka app, because it spends your provider keys: no tool can start it. Requires signing in (chats:read).",
+      "inputSchema": {
+        "properties": {
+          "chatSlug": {
+            "description": "Only the jobs of this chat, by slug from list_chats",
+            "format": "ulid",
+            "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "nextCursor from the previous page",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Jobs per page, 1 to 50 (default 20)",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "description": "Only the jobs in this state. pending and running are active",
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_research_jobs",
+      "public": false,
+      "requiredScopes": [
+        "chats:read"
+      ],
+      "title": "List research jobs"
     },
     {
       "annotations": {

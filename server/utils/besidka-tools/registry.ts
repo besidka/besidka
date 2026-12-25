@@ -1,3 +1,6 @@
+import { listResearchJobsBesidkaTool } from '~~/server/utils/besidka-tools/tools/list-research-jobs'
+import { getResearchJobBesidkaTool } from '~~/server/utils/besidka-tools/tools/get-research-job'
+import { cancelResearchJobBesidkaTool } from '~~/server/utils/besidka-tools/tools/cancel-research-job'
 import { z } from 'zod'
 import type { McpPrivateToolName } from '~~/server/utils/mcp/tool-scopes'
 import type {
@@ -79,6 +82,7 @@ export const BESIDKA_TOOLS = {
   add_project_note: addProjectNoteBesidkaTool,
   add_project_text: addProjectTextBesidkaTool,
   branch_chat: branchChatBesidkaTool,
+  cancel_research_job: cancelResearchJobBesidkaTool,
   create_artifact: createArtifactBesidkaTool,
   create_document: createDocumentBesidkaTool,
   create_file: createFileBesidkaTool,
@@ -102,6 +106,7 @@ export const BESIDKA_TOOLS = {
   get_connector: getConnectorBesidkaTool,
   get_debug_info: getDebugInfoBesidkaTool,
   get_project: getProjectBesidkaTool,
+  get_research_job: getResearchJobBesidkaTool,
   get_settings: getSettingsBesidkaTool,
   get_skill: getSkillBesidkaTool,
   get_usage_stats: getUsageStatsBesidkaTool,
@@ -116,6 +121,7 @@ export const BESIDKA_TOOLS = {
   list_memory: listMemoryBesidkaTool,
   list_my_features: listMyFeaturesBesidkaTool,
   list_projects: listProjectsBesidkaTool,
+  list_research_jobs: listResearchJobsBesidkaTool,
   list_shared_chats: listSharedChatsBesidkaTool,
   list_skills: listSkillsBesidkaTool,
   move_chats_to_project: moveChatsToProjectBesidkaTool,

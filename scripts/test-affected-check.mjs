@@ -3283,6 +3283,12 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/chats/history/search.spec.ts',
   ]
 
+  const researchMcpTests = [
+    'tests/unit/server/mcp/tools/research-jobs.spec.ts',
+    'tests/unit/server/utils/mcp/private/research.spec.ts',
+    'tests/integration/api/chats-research-cancel.spec.ts',
+    'tests/integration/api/research-custom.spec.ts',
+  ]
   const researchCustomTests = [
     'tests/unit/utils/research-custom.spec.ts',
     'tests/unit/utils/research/hosted-provider.spec.ts',
@@ -5013,6 +5019,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider|job-claim|job-view|report-message|runtime|sweep)\.ts|server\/utils\/research\/custom\/.*\.ts|server\/utils\/ai\/external-search-cost\.ts|server\/api\/v1\/internal\/research\/.*\.ts|server\/api\/v1\/chats\/research\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/.*\.ts)$/,
       tests: researchCustomTests,
+    },
+    {
+      pattern:
+        /^server\/(mcp\/tools\/(list|get|cancel)-research-jobs?|utils\/(besidka-tools\/tools\/(list|get|cancel)-research-jobs?|mcp\/private\/research|research\/(cancel|job-claim|hosted-provider)|research\/custom\/(job|live-view|end)))\.ts$/,
+      tests: researchMcpTests,
     },
     {
       pattern: /^server\/utils\/ai\/model-price\.ts$/,

@@ -25,7 +25,8 @@ const props = withDefaults(defineProps<{
 const scopeDetails: Record<string, ScopeDetails> = {
   'chats:read': {
     title: 'Read your chats',
-    description: 'See your chat titles and the messages in them.',
+    description: 'See your chat titles, the messages in them and the state '
+      + 'of your deep research.',
   },
   'projects:read': {
     title: 'Read your projects',
@@ -70,7 +71,8 @@ const scopeDetails: Record<string, ScopeDetails> = {
   'chats:write': {
     title: 'Change your chats',
     description: 'Rename, pin, move and branch chats, exclude them from '
-      + 'memory and stop sharing. It cannot send messages.',
+      + 'memory, stop sharing and cancel deep research. It cannot send '
+      + 'messages or start research.',
   },
   'files:write': {
     title: 'Change your files',
