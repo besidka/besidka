@@ -560,7 +560,7 @@ features:
     body: Pick files from Google Drive in the + menu. Besidka reads only the files you pick, never the rest of your Drive, and keeps a copy in your file library. Opt-in in Labs.
   - icon: google-brand:gmail
     title: Gmail
-    body: With your own Google client, the model can search and read your mail and write drafts. Besidka never sends an email. Opt-in in Labs.
+    body: With your own Google client, the model can search and read your mail and write drafts that Besidka never sends. Opt-in in Labs.
   - icon: google-brand:calendar
     title: Google Calendar
     body: With your own Google client, the model can check your calendar and add an event without guests. Opt-in in Labs.
