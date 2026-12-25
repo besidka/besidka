@@ -1765,7 +1765,7 @@ describe('ChatArtifactDetail offer to save progress (BES-740)', () => {
     expect(wrapper.find(MENU_ITEM).exists()).toBe(false)
   })
 
-  it('opens the consent dialog and confirms a given consent', async () => {
+  it('opens the consent dialog and confirms once the progress is saved', async () => {
     openTarget()
 
     const wrapper = await mountDetail()
@@ -1777,6 +1777,13 @@ describe('ChatArtifactDetail offer to save progress (BES-740)', () => {
       .trigger('click')
 
     expect(wrapper.find(MODAL).exists()).toBe(false)
+    expect(successMessageMock).not.toHaveBeenCalled()
+
+    const saved = wrapper.find('[data-testid="frame-storage-stub"]')
+
+    await saved.trigger('click')
+    await saved.trigger('click')
+
     expect(successMessageMock).toHaveBeenCalledTimes(1)
   })
 

@@ -966,6 +966,7 @@ describe('a draft session', () => {
     await expect(persist(artifactId))
       .rejects.toMatchObject({ code: ERROR_CODES.internalError })
 
+    fetchMock.mockResolvedValueOnce(snapshotOf([{ key: 'a', value: 1 }]))
     fetchMock.mockResolvedValue({ keys: 2, bytes: 2 })
 
     await expect(handlers.get({ key: 'b' })).resolves.toEqual({ value: 2 })
@@ -975,10 +976,30 @@ describe('a draft session', () => {
       storageUrl(artifactId, 'a'),
       storageUrl(artifactId, 'b'),
     ])
-    expect(fetchMock.mock.calls.filter(([url]) => {
-      return url === storageUrl(artifactId)
-    })).toHaveLength(1)
   })
+
+  it('does not replace what another page saved after a failed save',
+    async () => {
+      const artifactId = nextArtifactId()
+      const onSuperseded = vi.fn()
+      const { handlers, persist } = createArtifactStorageSession({
+        artifactId: null,
+        onSuperseded,
+      })
+
+      await handlers.set({ key: 'score', value: 1 })
+      fetchMock.mockResolvedValueOnce(snapshotOf())
+      fetchMock.mockRejectedValueOnce(fetchError(500))
+      await rejectionOf(persist(artifactId))
+      fetchMock.mockResolvedValueOnce(
+        snapshotOf([{ key: 'score', value: 9 }]),
+      )
+
+      await expect(handlers.set({ key: 'score', value: 2 }))
+        .rejects.toMatchObject({ code: ERROR_CODES.internalError })
+      expect(onSuperseded).toHaveBeenCalledTimes(1)
+      expect(callsWithMethod('PUT')).toHaveLength(1)
+    })
 })
 
 describe('resetArtifactStorage', () => {

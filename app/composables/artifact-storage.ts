@@ -235,10 +235,10 @@ export function createArtifactStorageSession(
 ): ArtifactStorageSession {
   const request = createRequest()
   const values = new Map<string, JsonValue>()
+  const sentDraft = new Map<string, string>()
   const totals: ArtifactStorageTotals = { keys: 0, bytes: 0 }
   let artifactId = input.artifactId
   let isDraft = !input.artifactId
-  let isServerEmpty = false
   let isSuperseded = false
   let snapshot: Promise<void> | null = null
 
@@ -251,19 +251,15 @@ export function createArtifactStorageSession(
     totals.bytes = result.bytes
   }
 
-  async function readSnapshot(id: string): Promise<void> {
-    const result = await request<ArtifactStorageSnapshot>(storagePath(id))
-
-    setTotals(result)
-    isServerEmpty = !result.items.length
-
-    for (const item of result.items) {
-      values.set(item.key, (item.value ?? null) as JsonValue)
-    }
+  function isFromDraft(items: ArtifactStorageSnapshot['items']): boolean {
+    return items.every((item) => {
+      return sentDraft.get(item.key) === JSON.stringify(item.value)
+    })
   }
 
   async function sendDraft(id: string): Promise<void> {
     for (const [key, value] of values) {
+      sentDraft.set(key, JSON.stringify(value))
       setTotals(await request<ArtifactStorageTotals>(
         storagePath(id, key),
         { method: 'PUT', body: { value } },
@@ -272,20 +268,24 @@ export function createArtifactStorageSession(
   }
 
   async function synchronize(id: string): Promise<void> {
-    if (!isServerEmpty) {
-      await readSnapshot(id)
-    }
+    const result = await request<ArtifactStorageSnapshot>(storagePath(id))
 
-    if (isDraft && !isServerEmpty) {
+    if (isDraft && !isFromDraft(result.items)) {
       isSuperseded = true
       input.onSuperseded?.()
 
       return
     }
 
+    setTotals(result)
+
     if (isDraft) {
       await sendDraft(id)
       isDraft = false
+    } else {
+      for (const item of result.items) {
+        values.set(item.key, (item.value ?? null) as JsonValue)
+      }
     }
 
     emitChange()

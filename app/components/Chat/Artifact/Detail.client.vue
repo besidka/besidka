@@ -615,6 +615,7 @@ const storageState = shallowRef<ArtifactStorageState>({
 })
 const frameKey = shallowRef<number>(0)
 const isStorageConsentOpen = shallowRef<boolean>(false)
+const isAwaitingFirstSave = shallowRef<boolean>(false)
 const isStorageOfferDismissed = useState<boolean>(
   'artifact-storage:offer-dismissed',
   () => false,
@@ -1156,6 +1157,11 @@ function onDownloadHtml() {
 
 function onStorageChange(value: ArtifactStorageState) {
   storageState.value = value
+
+  if (value.persistent && isAwaitingFirstSave.value) {
+    isAwaitingFirstSave.value = false
+    useSuccessMessage('Your progress is saved from now on')
+  }
 }
 
 function onOfferStorage() {
@@ -1165,10 +1171,7 @@ function onOfferStorage() {
 
 function onStorageConsentClosed(isGranted: boolean) {
   isStorageConsentOpen.value = false
-
-  if (isGranted) {
-    useSuccessMessage('Your progress is saved from now on')
-  }
+  isAwaitingFirstSave.value = isGranted
 }
 
 async function onResetStorage() {

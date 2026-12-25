@@ -29,7 +29,9 @@ Otherwise there are two modes that never send anything to the server:
   the viewer consents (or the streamed artifact is saved), `persist()` sends
   the values and the same frame goes on, so the viewer keeps everything they
   entered, also what is only typed and not stored yet. If sending fails, the
-  viewer sees an error and the next storage request sends the values again.
+  viewer sees an error, and the next storage request reads the server again
+  and then sends the values, so it never overwrites what another page saved in
+  the meantime.
   A draft never replaces progress the server already has (an account that
   saved some before a new version of the consent text, or an edited artifact):
   the frame then starts again with the saved progress.
