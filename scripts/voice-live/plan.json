@@ -1,9 +1,10 @@
 {
  "pullRequest": 1603,
+ "run": 5,
  "calls": [
   {
-   "name": "uk-haiku",
-   "model": "claude-haiku-5-5",
+   "name": "uk-deepseek",
+   "model": "deepseek-flash",
    "steps": [
     {
      "say": "caller-hi",
@@ -16,25 +17,8 @@
     {
      "say": "caller-thanks",
      "reply": true
-    },
-    {
-     "say": "caller-long",
-     "untilVoiceMs": 5000
-    },
-    {
-     "say": "caller-stop",
-     "reply": true
-    },
-    {
-     "say": "caller-thanks",
-     "reply": true
-    },
-    {
-     "say": "caller-q1",
-     "answer": true
     }
    ]
   }
- ],
- "run": 4
+ ]
 }
