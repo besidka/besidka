@@ -122,6 +122,6 @@ const bodyClasses: Record<FeatureGridLayout, string> = {
   cards: 'max-sm:col-span-2',
   steps: '',
   rows: `max-sm:hidden max-sm:peer-open:block max-sm:px-4 max-sm:pb-4
-    max-sm:pt-1`,
+    max-sm:pt-1 max-sm:leading-7 max-sm:text-base-content/80!`,
 }
 </script>
