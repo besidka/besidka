@@ -284,9 +284,9 @@ more colons, indented two spaces:
 | ------------------------------------ | -------------------------------------- | ------------------------------------------------ |
 | `:home-carousel`                     | `carousel`                             | click-to-zoom lightbox                           |
 | `:home-stats`                        | — (live from `/api/v1/stats`)          | 12 tiles (4 rows of 3 at md+), counts KV-cached 24 h and refreshed at 03:00 UTC by `landing-cache-refresh`; next to each value: rows created in the last 30 days and a badge against the 30 days before (percent when that window held at least 5, otherwise the difference; "New" when that window was empty; only growth shows a badge, a fall or an equal count shows none; badges are grayscale until the tile is hovered, half gray on touch screens), from `created_at` with no snapshot table, so deletions do not show in the change; documents count only `ready`, artifacts skip takedowns, connectors count `ready` and enabled; metrics in `LANDING_METRICS`, `server/utils/landing/stats.ts` |
-| `:home-features{set="steps"}`        | `steps`                                | the "How it works" grid                          |
-| `:home-features{set="features"}`     | `features`                             | the full feature grid                            |
-| `:home-features{set="benefits"}`     | `benefits`                             | customer-outcome benefits grid (3 items)         |
+| `:home-features{set="steps"}`        | `steps`                                | the "How it works" grid; on phones one tile with a line from step to step |
+| `:home-features{set="features"}`     | `features`                             | the full feature grid; on phones rows that open on tap, like the FAQ |
+| `:home-features{set="benefits"}`     | `benefits`                             | customer-outcome benefits grid (3 items); on phones full-width tiles |
 | `:home-testimonials`                 | `useCases` (optional)                  | **unused by the landing**: the "Who is it for?" bubble is plain markdown now; component and key kept for reuse |
 | `:home-comparison`                   | `comparison`                           | competitor comparison table with cost footnote   |
 | `:home-video`                        | `video`                                | custom Video.js v10 player (DaisyUI-themed): quality switch, captions, chapter markers, hover thumbnails; streamed from CMS_BUCKET with Range |
