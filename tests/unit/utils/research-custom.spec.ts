@@ -11,6 +11,7 @@ import {
   hasNativeResearchSearch,
   isCustomResearchModel,
   isHostedResearchSearch,
+  resolveResearchReasoning,
   resolveResearchSearchProvider,
   resolveResearchSettings,
 } from '#shared/utils/research-custom'
@@ -29,10 +30,71 @@ describe('research presets', () => {
     }
   })
 
+  it('get more time for more reasoning, in whole minutes', () => {
+    const minutes = (['off', 'low', 'medium', 'high'] as const).map((level) => {
+      const caps = getResearchCaps('quick', 'exa', level)
+
+      return [caps.wallClockMs / 60_000, caps.hardWallClockMs / 60_000]
+    })
+
+    expect(minutes[1]).toEqual(minutes[0])
+    expect(minutes[3]).toEqual([6, 14])
+    expect(minutes[2]![1]).toBeGreaterThan(minutes[1]![1]!)
+    expect(minutes.flat().every(Number.isInteger)).toBe(true)
+    expect(getResearchCaps('max', 'exa', 'high').hardWallClockMs)
+      .toBe(23 * 60_000)
+  })
+
   it('read pages only with Exa', () => {
     expect(getResearchCaps('standard', 'brave').pageReads).toBe(0)
     expect(getResearchCaps('standard', 'native').pageReads).toBe(0)
     expect(getResearchCaps('standard', 'exa').pageReads).toBe(40)
+  })
+})
+
+describe('resolveResearchReasoning', () => {
+  function resolveDirect(
+    requested: 'off' | 'low' | 'high' | undefined,
+    modelId: string,
+  ) {
+    const { model, provider } = getModel(modelId)
+
+    return resolveResearchReasoning(requested, {
+      providerId: provider?.id,
+      model,
+    })
+  }
+
+  it('keeps the level of the user', () => {
+    expect(resolveDirect('high', 'claude-haiku-5-5')).toBe('high')
+    expect(resolveDirect('off', 'claude-haiku-5-5')).toBe('off')
+  })
+
+  it('uses low where OpenAI would pick its own default', () => {
+    expect(resolveDirect('off', 'gpt-5.4-mini')).toBe('low')
+  })
+
+  it('has no level without a request or a choice', () => {
+    expect(resolveDirect(undefined, 'claude-haiku-5-5')).toBeNull()
+    expect(resolveResearchReasoning('high', {
+      providerId: 'anthropic',
+      model: {},
+    })).toBeNull()
+  })
+
+  it('follows what the gateway can forward', () => {
+    expect(resolveResearchReasoning('high', {
+      gatewayId: 'openrouter',
+      supportsReasoning: true,
+    })).toBe('high')
+    expect(resolveResearchReasoning('high', {
+      gatewayId: 'openrouter',
+      supportsReasoning: false,
+    })).toBeNull()
+    expect(resolveResearchReasoning('high', {
+      gatewayId: 'cloudflare-ai-gateway',
+      supportsReasoning: true,
+    })).toBeNull()
   })
 })
 

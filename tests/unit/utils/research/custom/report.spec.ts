@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import {
   RESEARCH_LANGUAGE_RULE,
 } from '~~/server/utils/research/custom/prompts'
@@ -19,11 +20,12 @@ const notes = [{
 async function write(
   answer: ScriptedAnswer,
   affordableTokens = Infinity,
+  reasoningLevel: ReasoningLevel = 'off',
   language?: string,
 ) {
   const { limits, model, requests } = createScriptedResearchModel(() => answer)
   const report = await writeResearchReport({
-    model,
+    model: { ...model, reasoningLevel },
     tracker: createResearchTracker({
       job: createResearchJob(),
       abort: vi.fn(),
@@ -65,7 +67,7 @@ describe('writeResearchReport', () => {
 
   it('names the language of the plan, else describes how to find it',
     async () => {
-      const named = await write('Cheap [1].', Infinity, 'Ukrainian')
+      const named = await write('Cheap [1].', Infinity, 'off', 'Ukrainian')
 
       expect(named.prompt).toContain('Write in Ukrainian, also when')
       expect(named.prompt).toContain('Write the report now, in Ukrainian.')
@@ -91,6 +93,13 @@ describe('writeResearchReport', () => {
     expect((await write('Cheap [1].')).limit).toBe(24_000)
     expect((await write('Cheap [1].', 5000)).limit).toBe(5000)
     await expect(write('Cheap [1].', 1999))
+      .rejects.toThrow('The cost limit leaves no room for the report.')
+  })
+
+  it('gives the reasoning room next to the report', async () => {
+    expect((await write('Cheap [1].', Infinity, 'medium')).limit).toBe(48_000)
+    expect((await write('Cheap [1].', 5000, 'medium')).limit).toBe(5000)
+    await expect(write('Cheap [1].', 3999, 'medium'))
       .rejects.toThrow('The cost limit leaves no room for the report.')
   })
 

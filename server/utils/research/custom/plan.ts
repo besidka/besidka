@@ -6,6 +6,7 @@ import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
 import { z } from 'zod'
 import { generateResearchText } from '~~/server/utils/research/custom/generate'
+import { addReasoningRoom } from '~~/server/utils/research/custom/reasoning'
 import {
   buildPlanInstructions,
   buildPlanPrompt,
@@ -135,7 +136,10 @@ export async function planResearch(input: {
       signal,
       instructions: buildPlanInstructions(maxParts, now),
       prompt: buildPlanPrompt(brief),
-      maxOutputTokens: PLAN_OUTPUT_TOKENS,
+      maxOutputTokens: addReasoningRoom(
+        PLAN_OUTPUT_TOKENS,
+        model.reasoningLevel,
+      ),
     })
     const plan = parseResearchPlan(text, maxParts)
 

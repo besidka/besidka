@@ -55,6 +55,7 @@ function setUp(
   const model = {
     model: MODELS[providerId](fetch as Fetch),
     reasoning: undefined,
+    reasoningLevel: 'off' as const,
     providerOptions: {},
     outputLimit: 20_000,
   }
@@ -81,6 +82,8 @@ function setUp(
       priorNotes: [],
       allowance: { searchCalls: 3, pageReads: 0, sources: 15 },
       costShareUsd: null,
+      pricePerMillion: { input: 1, output: 5 },
+      tokenFamily: 'default',
       searchMs: 10_000,
       now: Date.now(),
     })

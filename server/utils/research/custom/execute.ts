@@ -88,7 +88,11 @@ async function openNativeSearch(
     providerId: budget.mock ? 'anthropic' : selection.providerId,
     model: budget.mock
       ? null
-      : await resolveNativeResearchModel(selection, userId),
+      : await resolveNativeResearchModel(
+        selection,
+        userId,
+        budget.reasoning,
+      ),
     price: budget.mock
       ? { usd: 0, unit: 'search' }
       : resolveNativeSearchPrice(useRuntimeConfig().public, selection),
@@ -213,7 +217,9 @@ export async function executeCustomResearchStep(
     getModel: async () => {
       return job.budget.mock
         ? createMockResearchModel()
-        : await resolveResearchModel(job.selection, job.userId, logger)
+        : await resolveResearchModel(job.selection, job.userId, logger, {
+          reasoning: job.budget.reasoning,
+        })
     },
     getSearchClient: () => openSearchClient(input, job),
     isAllowed: () => isRunAllowed(input),

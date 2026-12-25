@@ -204,6 +204,7 @@ export function createScriptedResearchModel(
     model: {
       model,
       reasoning: undefined,
+      reasoningLevel: 'off',
       providerOptions: {},
       outputLimit: 64_000,
     },

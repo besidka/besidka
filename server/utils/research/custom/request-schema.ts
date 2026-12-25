@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { gatewayIds } from '#shared/utils/gateways'
+import { reasoningLevels } from '#shared/utils/reasoning'
 import {
   RESEARCH_MAX_COST_CAP_USD,
   RESEARCH_MIN_COST_CAP_USD,
@@ -17,6 +18,7 @@ export const customResearchChoiceSchema = z.object({
   gateway: z.enum(gatewayIds).optional(),
   preset: z.enum(RESEARCH_PRESETS),
   searchProvider: z.enum(RESEARCH_SEARCH_PROVIDERS).nullable(),
+  reasoning: z.enum(reasoningLevels).optional(),
 })
 
 export const customResearchStartSchema = customResearchChoiceSchema.extend({

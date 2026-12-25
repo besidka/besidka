@@ -1,7 +1,7 @@
 # Research orchestrator: the Worker that keeps a custom research run going
 
 Custom deep research (BES-227) runs on any chat model that can call tools,
-for 4 to 15 minutes, after the user may have closed the tab. No request to the
+for up to 23 minutes, after the user may have closed the tab. No request to the
 app lives that long, so a Cloudflare Workflow in its own Worker drives the run
 and calls the app for every step.
 

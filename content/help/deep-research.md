@@ -11,8 +11,9 @@ Deep research gives a chat model a bigger task: it plans the work, searches many
 1. Turn it on in Labs. Switch on **Deep research on any model**. For runs of up to 200 sources, also switch on **Deep research, up to 200 sources**.
 2. Add an [Exa](/guides/exa-api-key) or [Brave Search](/guides/brave-search-api-key) key. With Exa, the model also reads full pages. You can skip this step for most models on a direct key: Claude, GPT, Gemini, Grok, DeepSeek, Kimi and Qwen search the web themselves. Through a gateway you need one of these keys.
 3. Choose a model with the telescope icon. Press **+**, turn on **Deep research** and pick the number of sources.
-4. Send your question. The model may ask a few questions first: answer or skip them.
-5. Check the estimate, set the **Cost limit** and press **Start research**.
+4. Set **Reasoning** in the same menu if you want the model to think longer. The whole research uses this level. A higher level takes more time and costs more.
+5. Send your question. The model may ask a few questions first: answer or skip them.
+6. Check the estimate, set the **Cost limit** and press **Start research**.
 
 **Good to know**
 

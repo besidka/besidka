@@ -325,6 +325,28 @@ describe('custom research API', () => {
       expect(await readJobs()).toEqual([])
     })
 
+    it('follows the reasoning of the user', async () => {
+      await seedKeys()
+      mocks.catalog = [{ ...GATEWAY_MODEL, supportsReasoning: true }]
+
+      const lowest = await callEstimate({ reasoning: 'off' })
+      const high = await callEstimate({ reasoning: 'high' })
+
+      expect(high.estimate.highUsd).toBeGreaterThan(lowest.estimate.highUsd)
+      expect(high.minCostCapUsd).toBeGreaterThan(lowest.minCostCapUsd)
+      expect(high.caps.hardWallClockMs)
+        .toBeGreaterThan(lowest.caps.hardWallClockMs)
+      expect(await callEstimate()).toEqual(lowest)
+      await expect(callEstimate({ reasoning: 'extreme' })).rejects.toThrow()
+    })
+
+    it('ignores the reasoning of a model without a choice', async () => {
+      await seedKeys()
+
+      expect(await callEstimate({ reasoning: 'high' }))
+        .toEqual(await callEstimate())
+    })
+
     it('works with a direct model that calls tools', async () => {
       await seedKey(testDb.db, userId, 'openai')
       await seedKey(testDb.db, userId, 'brave')
@@ -416,6 +438,18 @@ describe('custom research API', () => {
         where: { chatId: chat.id },
       })
     }
+
+    it('keeps the reasoning of the user with the run', async () => {
+      await seedKeys()
+      mocks.catalog = [{ ...GATEWAY_MODEL, supportsReasoning: true }]
+      await callStart({ reasoning: 'high' })
+
+      expect((await readJobs())[0]!.budget).toMatchObject({
+        reasoning: 'high',
+        caps: { hardWallClockMs: 14 * 60_000 },
+      })
+      expect((await readMessages())[0]!.reasoning).toBe('high')
+    })
 
     it('hands the run to the background Worker', async () => {
       await seedKeys()

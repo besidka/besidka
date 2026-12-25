@@ -1,5 +1,6 @@
-import type { GatewayModel } from '#shared/types/gateways.d'
+import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
 import type { Model } from '#shared/types/providers.d'
+import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type {
   ResearchBudgetCaps,
   ResearchCostEstimate,
@@ -9,6 +10,11 @@ import type {
   ResearchSettings,
 } from '#shared/types/research-custom.d'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
+import {
+  getGatewayReasoningControlState,
+  getReasoningCapability,
+  resolveSupportedReasoningLevel,
+} from '#shared/utils/reasoning'
 import { isDeepResearchModel } from '#shared/utils/research'
 
 const MINUTE_MS = 60_000
@@ -106,6 +112,14 @@ export const RESEARCH_PRESET_CAPS: Record<
   },
 }
 
+/** Reasoning makes every answer slower, so a run gets more time for it. */
+const REASONING_TIME_FACTORS: Record<ReasoningLevel, number> = {
+  off: 1,
+  low: 1,
+  medium: 1.25,
+  high: 1.5,
+}
+
 export const RESEARCH_MIN_COST_CAP_USD = 0.05
 
 export const RESEARCH_MAX_COST_CAP_USD = 25
@@ -169,6 +183,10 @@ export function isHostedResearchSearch(
     && getNativeResearchSearchKind(providerId) === 'hosted'
 }
 
+function roundUpToMinute(durationMs: number): number {
+  return Math.ceil(durationMs / MINUTE_MS) * MINUTE_MS
+}
+
 export function isResearchPreset(value: unknown): value is ResearchPreset {
   return typeof value === 'string'
     && (RESEARCH_PRESETS as readonly string[]).includes(value)
@@ -181,14 +199,66 @@ export function isResearchSearchProvider(
     && (RESEARCH_SEARCH_PROVIDERS as readonly string[]).includes(value)
 }
 
+export function getResearchTimeFactor(
+  reasoning: ReasoningLevel | null | undefined,
+): number {
+  return REASONING_TIME_FACTORS[reasoning ?? 'off']
+}
+
+/**
+ * The level that a run uses, or `null` when the model gives no choice. The
+ * start card and the server both ask here, so the card shows what will run.
+ * OpenAI without an effort falls back to its own default, which can be higher
+ * than low, so there the lowest choice is low.
+ */
+export function resolveResearchReasoning(
+  requested: ReasoningLevel | null | undefined,
+  target:
+    | { gatewayId: GatewayId, supportsReasoning: boolean | undefined }
+    | {
+      gatewayId?: null
+      providerId: string | null | undefined
+      model: Pick<Model, 'reasoning'> | null | undefined
+    },
+): ReasoningLevel | null {
+  if (!requested) {
+    return null
+  }
+
+  if (target.gatewayId) {
+    const state = getGatewayReasoningControlState(
+      target.gatewayId,
+      target.supportsReasoning,
+    )
+
+    return state === 'configurable' ? requested : null
+  }
+
+  const capability = getReasoningCapability(target.model)
+
+  if (!capability) {
+    return null
+  }
+
+  const level = requested === 'off' && target.providerId === 'openai'
+    ? 'low'
+    : requested
+
+  return resolveSupportedReasoningLevel(level, capability)
+}
+
 export function getResearchCaps(
   preset: ResearchPreset,
   searchProvider: ResearchSearchProvider,
+  reasoning?: ReasoningLevel | null,
 ): ResearchBudgetCaps {
   const caps = RESEARCH_PRESET_CAPS[preset]
+  const timeFactor = getResearchTimeFactor(reasoning)
 
   return {
     ...caps,
+    wallClockMs: roundUpToMinute(caps.wallClockMs * timeFactor),
+    hardWallClockMs: roundUpToMinute(caps.hardWallClockMs * timeFactor),
     pageReads: searchProvider === 'exa' ? caps.pageReads : 0,
   }
 }

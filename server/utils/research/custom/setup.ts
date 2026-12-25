@@ -1,4 +1,5 @@
 import type { GatewayModel } from '#shared/types/gateways.d'
+import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type {
   CustomResearchStartOptions,
   ResearchBudget,
@@ -21,6 +22,7 @@ import {
   isHostedResearchSearch,
   isResearchSearchProvider,
   RESEARCH_KEY_SEARCH_PROVIDERS,
+  resolveResearchReasoning,
   resolveResearchSearchProvider,
 } from '#shared/utils/research-custom'
 import {
@@ -63,7 +65,7 @@ export interface CustomResearchSetupInput {
   modelId: string
   options: Pick<
     CustomResearchStartOptions,
-    'gateway' | 'preset' | 'searchProvider'
+    'gateway' | 'preset' | 'searchProvider' | 'reasoning'
   >
   brief: string
   /** The research mock needs no key. */
@@ -109,9 +111,15 @@ async function loadGatewayModel(
   }, modelId, logger)
 }
 
-async function resolveSelection(
+interface ResolvedModel {
+  selection: CustomResearchSelection
+  /** `null` when the model gives no choice of a level. */
+  reasoning: ReasoningLevel | null
+}
+
+async function resolveModel(
   input: CustomResearchSetupInput,
-): Promise<CustomResearchSelection> {
+): Promise<ResolvedModel> {
   const { modelId, options } = input
 
   if (options.gateway) {
@@ -130,7 +138,13 @@ async function resolveSelection(
       throw createUnsupportedModelError(catalogModel.name)
     }
 
-    return { providerId: null, gatewayId: options.gateway, modelId }
+    return {
+      selection: { providerId: null, gatewayId: options.gateway, modelId },
+      reasoning: resolveResearchReasoning(options.reasoning, {
+        gatewayId: options.gateway,
+        supportsReasoning: catalogModel.supportsReasoning,
+      }),
+    }
   }
 
   const { model, provider } = useChatProvider(modelId)
@@ -139,7 +153,13 @@ async function resolveSelection(
     throw createUnsupportedModelError(model.name)
   }
 
-  return { providerId: provider.id, gatewayId: null, modelId: model.id }
+  return {
+    selection: { providerId: provider.id, gatewayId: null, modelId: model.id },
+    reasoning: resolveResearchReasoning(options.reasoning, {
+      providerId: provider.id,
+      model,
+    }),
+  }
 }
 
 async function readSavedKeyProviders(
@@ -193,7 +213,7 @@ export async function resolveCustomResearchSetup(
   input: CustomResearchSetupInput,
 ): Promise<CustomResearchSetup> {
   const { brief, db, isMock, options, userId } = input
-  const selection = await resolveSelection(input)
+  const { reasoning, selection } = await resolveModel(input)
   const keyProviderId = selection.gatewayId
     ? keyProviderIdForGateway(selection.gatewayId)
     : selection.providerId!
@@ -229,7 +249,7 @@ export async function resolveCustomResearchSetup(
     input,
     new Set(availableSearchProviders),
   )
-  const caps = getResearchCaps(options.preset, searchProvider)
+  const caps = getResearchCaps(options.preset, searchProvider, reasoning)
   const searchLevel = searchProvider === 'exa'
     ? DEFAULT_EXA_SEARCH_LEVEL
     : null
@@ -252,6 +272,7 @@ export async function resolveCustomResearchSetup(
     pricePerMillion,
     brief,
     tokenFamily,
+    reasoning,
   })
 
   return {
@@ -265,6 +286,7 @@ export async function resolveCustomResearchSetup(
       pricePerMillion,
       searchLevel,
       estimate,
+      ...(reasoning ? { reasoning } : {}),
       ...(isMock ? { mock: true as const } : {}),
     },
     minCostCapUsd: getMinimumResearchCostCapUsd({
@@ -277,6 +299,7 @@ export async function resolveCustomResearchSetup(
             brief,
             tokenFamily,
             parallelSegments: RESEARCH_PARALLEL_SEGMENTS,
+            reasoning,
           }),
         }
         : {}),
@@ -285,6 +308,7 @@ export async function resolveCustomResearchSetup(
         pricePerMillion,
         brief,
         tokenFamily,
+        reasoning,
       }),
     }),
   }

@@ -1,10 +1,12 @@
 import type { GatewayId } from '#shared/types/gateways.d'
+import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import {
   hasNativeResearchSearch,
   isCustomResearchGatewayModel,
   isCustomResearchModel,
   isHostedResearchSearch,
   RESEARCH_KEY_SEARCH_PROVIDERS,
+  resolveResearchReasoning,
 } from '#shared/utils/research-custom'
 
 export interface CustomResearchModelRequest {
@@ -93,6 +95,35 @@ export function useComposerDeepResearch() {
       : { model: current.modelId }
   })
 
+  /** The model can only turn its reasoning on and off. */
+  const isReasoningToggle = computed<boolean>(() => {
+    const { modelId, source } = selection.value
+
+    return source !== 'gateway'
+      && getModel(modelId).model?.reasoning?.mode === 'toggle'
+  })
+
+  /** The level that a run would use, `null` when the model has no choice. */
+  function resolveReasoning(
+    requested: ReasoningLevel | null | undefined,
+  ): ReasoningLevel | null {
+    const current = selection.value
+
+    if (current.source === 'gateway') {
+      return resolveResearchReasoning(requested, {
+        gatewayId: current.gatewayId,
+        supportsReasoning: gatewayModel.value?.supportsReasoning,
+      })
+    }
+
+    const { model, provider } = getModel(current.modelId)
+
+    return resolveResearchReasoning(requested, {
+      providerId: provider?.id,
+      model,
+    })
+  }
+
   function set(value: boolean) {
     isRequested.value = value
   }
@@ -109,6 +140,8 @@ export function useComposerDeepResearch() {
     blockedReason,
     isOn,
     modelRequest,
+    isReasoningToggle,
+    resolveReasoning,
     set,
     clear,
   }

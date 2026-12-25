@@ -106,6 +106,31 @@ describe('estimateResearchCost', () => {
     expect(estimates[1]!.highUsd!).toBeLessThan(estimates[2]!.highUsd!)
   })
 
+  it('grows with the reasoning, which is billed as output', () => {
+    const levels = ['off', 'low', 'medium', 'high'] as const
+    const estimates = levels.map((reasoning) => {
+      const input = createInput('quick', { reasoning })
+
+      return {
+        ...estimateResearchCost(input),
+        reserveUsd: estimateResearchWritingReserveUsd(input),
+      }
+    })
+
+    expect(estimateResearchCost(createInput('quick')).highUsd)
+      .toBe(estimates[0]!.highUsd)
+
+    for (const [index, estimate] of estimates.slice(1).entries()) {
+      const previous = estimates[index]!
+
+      expect(estimate.lowUsd!).toBeGreaterThan(previous.lowUsd!)
+      expect(estimate.highUsd!).toBeGreaterThan(previous.highUsd!)
+      expect(estimate.reserveUsd).toBeGreaterThan(previous.reserveUsd)
+      expect(estimate.inputTokens).toEqual(previous.inputTokens)
+      expect(estimate.searchUsd).toBe(previous.searchUsd)
+    }
+  })
+
   it('stays in the range told to the owner', () => {
     const cheap = estimateResearchCost(createInput('max'))
     const strong = estimateResearchCost(createInput('max', {
@@ -173,6 +198,19 @@ describe('getAffordableNativeSearches', () => {
     expect(counts[1]).toBeGreaterThan(1)
     expect(counts[1]).toBeLessThan(6)
     expect(counts[2]).toBe(0)
+  })
+
+  it('allows fewer when the model reasons more', () => {
+    const [off, high] = (['off', 'high'] as const).map((reasoning) => {
+      return getAffordableNativeSearches({
+        ...input,
+        pricePerMillion: { input: 1, output: 25 },
+        shareUsd: 0.2,
+        reasoning,
+      })
+    })
+
+    expect(high!).toBeLessThan(off!)
   })
 
   it('asks for a cap that pays for the first round', () => {

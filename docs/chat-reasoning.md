@@ -207,7 +207,7 @@ accept `none`). Text sends and gateway paths are unchanged.
   non-thinking would be mislabeled. This has not been checked against the
   live Cloudflare catalog.
 - `none`: no badge and no control.
-- Image generation and deep research hide the always-on button just as they
+- Image generation and deep research models hide the always-on button just as they
   hide the effort dropdown.
 
 ### Hidden reasoning indicator

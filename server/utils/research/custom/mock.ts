@@ -181,6 +181,7 @@ export function createMockResearchModel(): ResearchModel {
   return {
     model,
     reasoning: undefined,
+    reasoningLevel: 'off',
     providerOptions: {} as ResearchModel['providerOptions'],
     outputLimit: 8000,
   }

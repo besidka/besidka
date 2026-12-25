@@ -5,7 +5,7 @@ import DeepResearchSetup from '../../../../app/components/Chat/DeepResearchSetup
 const stubs = {
   ChatDeepResearchStart: {
     name: 'ChatDeepResearchStart',
-    props: ['topic', 'answers'],
+    props: ['topic', 'answers', 'reasoning'],
     emits: ['start', 'cancel'],
     template: '<div data-testid="start-stub" />',
   },
@@ -46,11 +46,16 @@ describe('Chat/DeepResearchSetup', () => {
   })
 
   it('shows the start card once the questions are answered', async () => {
-    const wrapper = await mountSetup({ answers: [], itemClass: 'mt-3' })
+    const wrapper = await mountSetup({
+      answers: [],
+      itemClass: 'mt-3',
+      reasoning: 'high',
+    })
     const start = wrapper.getComponent({ name: 'ChatDeepResearchStart' })
 
     expect(wrapper.find('[data-testid="clarify-stub"]').exists()).toBe(false)
     expect(start.classes()).toContain('mt-3')
+    expect(start.props('reasoning')).toBe('high')
 
     start.vm.$emit('cancel')
 

@@ -494,7 +494,12 @@ function getSettingTileBuilders(state: ChatInputToolsState) {
   }
 
   if (state.customResearch?.enabled) {
-    return [buildProjectTile, buildMemoryTile, buildCustomResearchTile]
+    return [
+      buildProjectTile,
+      buildMemoryTile,
+      buildCustomResearchTile,
+      buildReasoningTile,
+    ]
   }
 
   return [

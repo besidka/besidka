@@ -15,6 +15,7 @@
     :topic="topic"
     :answers="answers"
     :last-options="lastOptions"
+    :reasoning="reasoning"
     @start="emit('start', $event)"
     @cancel="emit('cancel')"
   />
@@ -31,6 +32,7 @@
 
 <script setup lang="ts">
 import type { CustomResearchStartOptions } from '#shared/types/research-custom.d'
+import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type {
   ResearchAnswer,
   ResearchClarificationResponse,
@@ -46,6 +48,8 @@ defineProps<{
   isClarifying: boolean
   /** What the user accepted before a start that failed. */
   lastOptions?: CustomResearchStartOptions | null
+  /** The level that the input shows. */
+  reasoning?: ReasoningLevel
   /** The spacing of the page, which is not the same on every page. */
   itemClass?: string
 }>()

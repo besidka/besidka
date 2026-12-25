@@ -5,12 +5,14 @@ import type {
   ResearchSegmentInput,
 } from '~~/server/utils/research/custom/segment'
 import {
+  getAffordableNativeOutputTokens,
   getAffordableNativeSearches,
 } from '~~/server/utils/research/custom/estimate'
 import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import {
   RESEARCH_RATE_LIMIT_WAIT_MS,
 } from '~~/server/utils/research/custom/rate-limit'
+import { fitReasoningRoom } from '~~/server/utils/research/custom/reasoning'
 import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import {
   NATIVE_RESEARCH_MAX_SEARCHES,
@@ -26,7 +28,7 @@ const ATTEMPTS = 2
 
 const SEARCH_DISABLED = /web search[\w ]{0,20} not enabled/i
 
-/** The searches, the reasoning and the notes are one answer here. */
+/** The searches and the notes are one answer here. */
 const ANSWER_OUTPUT_TOKENS = 12_000
 
 /** An administrator of the Anthropic account can turn its web search off. */
@@ -104,14 +106,18 @@ export async function researchSegmentNatively(
       break
     }
 
-    const maxSearches = getAffordableNativeSearches({
+    const money = {
       shareUsd: costShareUsd === null
         ? null
         : costShareUsd - tracker.getKnownCostUsd(),
       price: search.price,
       pricePerMillion: search.pricePerMillion,
       briefTokens: estimateMemoryTokens(brief, search.tokenFamily),
+    }
+    const maxSearches = getAffordableNativeSearches({
+      ...money,
       limit: Math.min(searchesLeft, NATIVE_RESEARCH_MAX_SEARCHES),
+      reasoning: model.reasoningLevel,
     })
 
     if (maxSearches === 0) {
@@ -138,7 +144,14 @@ export async function researchSegmentNatively(
         now: input.now,
       }),
       prompt: attempt === 1 ? prompt : `${prompt}\n\n${NATIVE_SEARCH_REMINDER}`,
-      maxOutputTokens: ANSWER_OUTPUT_TOKENS,
+      maxOutputTokens: fitReasoningRoom({
+        answerTokens: ANSWER_OUTPUT_TOKENS,
+        reasoningLevel: model.reasoningLevel,
+        affordableTokens: getAffordableNativeOutputTokens({
+          ...money,
+          searches: maxSearches,
+        }),
+      }),
       tools: request.tools,
       onPart: recorder.onPart,
     })

@@ -2513,6 +2513,25 @@ describe('ChatInput.client', () => {
       expect(wrapper.emitted('update:reasoning')).toBeUndefined()
     })
 
+    it('keeps the reasoning section while deep research runs on a chat model',
+      async () => {
+        useLevelsModeSelection()
+        isDeepResearchOn.value = true
+
+        const wrapper = await mountChatInput()
+
+        await openToolsPanel(wrapper)
+
+        expect(ariaLabelsOf(wrapper, 'reasoning-level-'))
+          .toEqual(['Off', 'Low', 'Medium', 'High'])
+
+        await pickTestId(wrapper, 'reasoning-level-high')
+
+        expect(wrapper.emitted('update:reasoning')?.at(-1)).toEqual(['high'])
+
+        isDeepResearchOn.value = false
+      })
+
     it('never renders the reasoning section for a deep research model',
       async () => {
         useDeepResearchSelection()

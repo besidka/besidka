@@ -226,7 +226,7 @@ export default defineEventHandler(async (event) => {
       parts: body.data.userMessage.parts as UIMessage['parts'],
     },
     tools: [],
-    reasoning: 'off',
+    reasoning: body.data.custom?.reasoning ?? 'off',
   })
 
   if (customRequest && prepared) {

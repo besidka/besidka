@@ -35,11 +35,16 @@ async function readQwenApiKey(userId: number): Promise<string> {
  * returns the addresses that it found, which custom deep research needs. The
  * chat stays on chat completions, see `useQwen()`. The API copies the one of
  * OpenAI, so the OpenAI package speaks to it: its options go under `openai`.
- * Nothing is stored at Alibaba, and thinking is off, as for every model that
- * researches.
+ * Nothing is stored at Alibaba. `reasoning.effort` turns the thinking on and
+ * off for every model here: `none` stops it, and it wins over
+ * `enable_thinking`, which Alibaba is phasing out.
  * @see https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-responses
  */
-export async function useQwenResponses(userId: number, modelId: string) {
+export async function useQwenResponses(
+  userId: number,
+  modelId: string,
+  reasoningLevel: ReasoningLevel = 'off',
+) {
   const qwen = createOpenAI({
     name: 'qwen',
     apiKey: await readQwenApiKey(userId),
@@ -52,7 +57,8 @@ export async function useQwenResponses(userId: number, modelId: string) {
       openai: {
         store: false,
         forceReasoning: true,
-        reasoningEffort: REASONING_EFFORT_DISABLED,
+        reasoningEffort: toReasoningEffort(reasoningLevel)
+          ?? REASONING_EFFORT_DISABLED,
         systemMessageMode: 'system',
       },
     },

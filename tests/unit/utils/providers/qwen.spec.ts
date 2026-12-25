@@ -588,14 +588,25 @@ describe('useQwen effort-level reasoning wiring', () => {
 })
 
 describe('useQwenResponses', () => {
-  it('asks the Responses API to store nothing and not to think', async () => {
+  it.each([
+    ['off', 'none'],
+    ['low', 'low'],
+    ['high', 'high'],
+  ] as const)('stores nothing and thinks as asked: %s', async (
+    level,
+    effort,
+  ) => {
     vi.resetModules()
     stubKeyLookup()
 
     const { useQwenResponses } = await import(
       '../../../../server/utils/providers/qwen'
     )
-    const { instance, providerOptions } = await useQwenResponses(1, 'qwen4-max')
+    const { instance, providerOptions } = await useQwenResponses(
+      1,
+      'qwen4-max',
+      level,
+    )
     const { fetch, requests } = createProviderFetch(
       toResponsesEvents('qwen4-max', [{ text: 'Hello.' }]),
     )
@@ -619,7 +630,7 @@ describe('useQwenResponses', () => {
       body: {
         model: 'qwen4-max',
         store: false,
-        reasoning: { effort: 'none' },
+        reasoning: { effort },
         input: [{ role: 'system' }, { role: 'user' }],
       },
     })
