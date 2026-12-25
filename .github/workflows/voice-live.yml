@@ -1,0 +1,51 @@
+name: Voice live checks
+
+# BES-702, never merged. Real WebRTC calls need UDP, which a cloud session
+# does not have. The job signs in to the preview with the "Preview sign-in"
+# workflow, like a cloud session does. Artifacts hold synthetic voices and the
+# times of events only.
+on:
+  push:
+    branches: [test/BES-702-voice-live-checks]
+    paths: ['scripts/voice-live/plan.json']
+
+concurrency:
+  group: voice-live
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: write
+  checks: read
+
+jobs:
+  run:
+    name: Voice live checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install the browser driver
+        run: npm install --prefix "$RUNNER_TEMP/driver" playwright-core@1.66.1
+      - name: Sign in to the preview
+        run: node scripts/preview-sign-in.mjs "$(jq -r .pullRequest scripts/voice-live/plan.json)"
+      - name: Run the plan
+        run: node scripts/voice-live/runner.mjs
+        env:
+          DRIVER: ${{ runner.temp }}/driver/
+      - name: Sign out
+        if: always()
+        run: node scripts/preview-sign-in.mjs sign-out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: voice-live
+          path: voice-live-out
+          retention-days: 3

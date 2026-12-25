@@ -77,6 +77,7 @@ export const voiceChatSettingsPatchSchema = z.object({
 const secondsSchema = z.number().finite().min(0).max(86_400)
 
 export const voiceCallStartSchema = z.object({
+  sampleVoice: z.string().max(40).optional(),
   chatSlug: z.ulid().nullable(),
   transport: z.object({
     type: z.literal('webrtc'),
