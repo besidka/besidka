@@ -29,6 +29,7 @@ import {
   buildResearchAssistantParts,
   notifyResearchReady,
 } from '~~/server/utils/research/report-message'
+import { logResearchRun } from '~~/server/utils/research/run-log'
 import { clampResearchTrace } from '~~/server/utils/research/trace'
 
 type DbClient = ReturnType<typeof useDb>
@@ -324,4 +325,14 @@ export async function finishCustomResearch(
   }
 
   await clearResearchEvidence(evidence, row.id, logger)
+
+  if (isEnded) {
+    await logResearchRun(row, {
+      outcome: outcome.kind,
+      progress,
+      ...(outcome.kind === 'completed'
+        ? { sourcesCited: outcome.report.sources.length }
+        : { errorCode: outcome.error.code }),
+    })
+  }
 }

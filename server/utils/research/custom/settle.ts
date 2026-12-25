@@ -17,6 +17,7 @@ import {
 } from '~~/server/utils/research/custom/execute'
 import { toCustomResearchJob } from '~~/server/utils/research/custom/job'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
+import { logResearchRun } from '~~/server/utils/research/run-log'
 
 const MINUTE_MS = 60_000
 
@@ -68,23 +69,33 @@ function isActiveStatus(status: ResearchJobStatus): boolean {
 
 async function failJob(input: SettleCustomResearchInput): Promise<void> {
   const { db, logger, row } = input
-  const isStarted = row.startedAt !== null
-
-  await db
+  const error = normalizeChatError({
+    error: new Error('The research run lost its background worker.'),
+    code: row.startedAt ? 'research-timeout' : 'research-start-failed',
+  })
+  const failed = await db
     .update(schema.researchJobs)
     .set({
       status: 'failed',
       completedAt: new Date(),
-      error: normalizeChatError({
-        error: new Error('The research run lost its background worker.'),
-        code: isStarted ? 'research-timeout' : 'research-start-failed',
-      }),
+      error,
     })
     .where(and(
       eq(schema.researchJobs.id, row.id),
       inArray(schema.researchJobs.status, ACTIVE_RESEARCH_JOB_STATUSES),
     ))
+    .returning()
+    .get()
+
   await releaseCustomResearch(row, logger)
+
+  if (failed) {
+    await logResearchRun(failed, {
+      outcome: 'failed',
+      progress: failed.progress,
+      errorCode: error.code,
+    })
+  }
 }
 
 /**

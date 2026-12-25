@@ -1556,6 +1556,24 @@ gave standing approval for the legal text of this work (2026-12-24).
 - **The notice of the release** (BES-503) has to name this search too.
 - **Records.** Art. 30 row 5a, DPIA 3.20.
 
+## 2026-12-25 Log lines of deep research (BES-718): decisions
+
+Engineer-drafted, not lawyer-reviewed. The owner asked for the metrics and gave
+standing approval for the legal text they need (2026-12-24).
+
+- **Text.** "Operational logging" in the Privacy Policy gets a line about deep
+  research. Some of these facts were in the logs before and had no line.
+- **What is new in the logs.** One line for each ended run: outcome, provider,
+  gateway, model, size, search provider, number of sources, searches and page
+  reads, time, estimated cost, error code. Besidka already stores all of it
+  with the job. Never the request, a query, a page or the report.
+- **Voice chats.** The reports of a running call now name the provider and the
+  model, which the policy says already.
+- **Minor.** Same purpose (keeping the service working), basis (Art. 6(1)(f)),
+  recipients (Cloudflare and Axiom) and retention (30 days). No
+  `LEGAL_NOTICES` entry and no consent version bump.
+- **Records.** Art. 30 row 15.
+
 ## 2026-12-25 Voice chats (BES-702): decisions
 
 Engineer-drafted, not lawyer-reviewed. The owner gave standing approval for

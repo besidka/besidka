@@ -8,6 +8,7 @@ import {
   terminateResearchWorkflow,
 } from '~~/server/utils/research/custom/workflow'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
+import { logResearchRun } from '~~/server/utils/research/run-log'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -41,13 +42,14 @@ export async function cancelCustomResearchRuns(
       inArray(researchJobs.status, ACTIVE_RESEARCH_JOB_STATUSES),
       ...(chatIds ? [inArray(researchJobs.chatId, chatIds)] : []),
     ))
-    .returning({
-      id: researchJobs.id,
-      workflowInstanceId: researchJobs.workflowInstanceId,
-    })
+    .returning()
 
   for (const job of canceled) {
     await releaseCustomResearch(job, logger)
+    await logResearchRun(job, {
+      outcome: 'canceled',
+      progress: job.progress,
+    })
   }
 
   return canceled.length

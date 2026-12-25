@@ -13,6 +13,7 @@ import {
 import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-provider'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
 import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
+import { logResearchRun } from '~~/server/utils/research/run-log'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -106,6 +107,11 @@ export async function cancelResearchJob(
   if (isCustomResearchJob(updated)) {
     await releaseCustomResearch(updated, logger)
   }
+
+  await logResearchRun(updated, {
+    outcome: 'canceled',
+    progress: updated.progress,
+  })
 
   return { job: updated, cancelled: true }
 }

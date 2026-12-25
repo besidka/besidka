@@ -204,6 +204,33 @@ inside of a segment differs (`segment-native.ts`, `native-search.ts`).
   where `NUXT_RESEARCH_MOCK_ENABLED` is on) the app runs the steps itself
   (`runResearchLocally`). A `mock:` topic uses no key and no model.
 
+## Logs
+
+Every run that ended writes one event of its own (`logResearchRun`,
+`server/utils/research/run-log.ts`): `operation` is `research-run`,
+`attributes.researchRun` holds the figures. It covers custom runs and the
+research agents of providers (`engine`), and all three ends (`outcome`:
+completed, failed, canceled). A request cannot carry it in its own event,
+because a sweep or a bulk delete ends several runs at once.
+
+- `provider`, `gateway`, `model`, `level`: who ran it and in which size.
+- `searchProvider`: `exa`, `brave` or `native` (the provider of the model).
+- `sourcesFound`, `searches`, `pageReads`: from the counters of a custom run.
+  `sourcesCited`: the sources that the report links to.
+- `durationMs` from the start of the run, `costUsd` in US dollars. A cost that
+  nobody reported is left out, never 0; `isCostPartial` marks a sum that lacks
+  a part.
+- `errorCode` of a failed run, `isMock` for a run without a real model.
+
+Never the request, a search query, a page or the report. A run that the
+provider refused at the start has only the error of its request.
+
+The Axiom dashboard is
+[Besidka · Voice chats and deep research](https://app.axiom.co/besidka-tnqd/dashboards/uid/besidka-voice-research).
+The web search charts of the main dashboard read `ai-stream` events, and a run
+writes none, so its searches never count as web searches of chats. Keep it so:
+do not write `attributes.ai.webSearch*` from research code.
+
 ## Interface
 
 - **Which models.** `isCustomResearchModel` and `isCustomResearchGatewayModel`

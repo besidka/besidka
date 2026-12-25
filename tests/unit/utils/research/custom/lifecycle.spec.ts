@@ -32,10 +32,15 @@ import {
 const mocks = vi.hoisted(() => ({
   isActiveForUser: vi.fn(async () => true),
   terminate: vi.fn(async () => undefined),
+  logResearchRun: vi.fn(async () => undefined),
   workflowEnv: {} as Record<string, unknown>,
 }))
 
 vi.mock('cloudflare:workers', () => ({ env: mocks.workflowEnv }))
+
+vi.mock('~~/server/utils/research/run-log', () => ({
+  logResearchRun: mocks.logResearchRun,
+}))
 
 vi.mock('~~/server/utils/custom-db-types', async () => {
   const { publicIdMockFactory } = await import(
@@ -263,6 +268,11 @@ describe('the life of a custom research job', () => {
 
     expect(await readMessages()).toHaveLength(1)
     expect(sendPush).toHaveBeenCalledTimes(1)
+    expect(mocks.logResearchRun).toHaveBeenCalledTimes(1)
+    expect(mocks.logResearchRun).toHaveBeenCalledWith(
+      expect.objectContaining({ id: jobId, modelId: 'test/model' }),
+      { outcome: 'completed', progress: PROGRESS, sourcesCited: 1 },
+    )
   })
 
   it('posts one report when it broke off after the message', async () => {
@@ -295,6 +305,7 @@ describe('the life of a custom research job', () => {
       resultMessageId: null,
     })
     expect(sendPush).not.toHaveBeenCalled()
+    expect(mocks.logResearchRun).not.toHaveBeenCalled()
   })
 
   it('leaves a run alone that still has time', async () => {
@@ -324,6 +335,15 @@ describe('the life of a custom research job', () => {
       status: 'failed',
       error: { code: 'research-start-failed' },
     })
+    expect(mocks.logResearchRun).toHaveBeenCalledTimes(1)
+    expect(mocks.logResearchRun).toHaveBeenCalledWith(
+      expect.objectContaining({ id: jobId }),
+      {
+        outcome: 'failed',
+        progress: null,
+        errorCode: 'research-start-failed',
+      },
+    )
   })
 
   it('delivers the notes of a run whose worker is gone', async () => {
@@ -474,6 +494,11 @@ describe('the life of a custom research job', () => {
       testDb.db,
       { userId, chatIds: [chatId, foreignChat.id] },
     )).toBe(1)
+    expect(mocks.logResearchRun).toHaveBeenCalledTimes(1)
+    expect(mocks.logResearchRun).toHaveBeenCalledWith(
+      expect.objectContaining({ id: jobId, searchProvider: 'exa' }),
+      { outcome: 'canceled', progress: null },
+    )
     expect((await readJob(jobId)).status).toBe('cancelled')
     expect((await readJob(otherJobId)).status).toBe('running')
     expect((await readJob(foreignJobId)).status).toBe('running')

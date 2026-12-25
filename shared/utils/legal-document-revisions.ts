@@ -11,10 +11,16 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '977e6ed468269d12c89e6a4d340c5b24ae6f714ee5b7c60dbc1a65ae183d697a',
+    hash: 'a4ef50d805f9504e5d2fdb62fe294d1192183e347bf7c30fc74faee6fcf6a528',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'DEEP RESEARCH WITH ANTHROPIC\'S WEB SEARCH (BES-714, 2026-12-25): '
+    note: 'LOG LINES OF DEEP RESEARCH (BES-718, 2026-12-25): Operational '
+      + 'logging says what the logs hold about a run (model, provider, search '
+      + 'provider, counts, time, cost, error code), never the request, a '
+      + 'query, a page or the report. Judged MINOR (facts the job already '
+      + 'stores, same purpose, basis, recipients and 30 days). No '
+      + 'LEGAL_NOTICES entry, consent version bump or approval was added. '
+      + 'DEEP RESEARCH WITH ANTHROPIC\'S WEB SEARCH (BES-714, 2026-12-25): '
       + 'the section is now Deep research on a chat model. On a direct Claude '
       + 'model Anthropic can run the searches on the user\'s own key instead '
       + 'of Brave or Exa; its results cannot be screened, and the cost limit '

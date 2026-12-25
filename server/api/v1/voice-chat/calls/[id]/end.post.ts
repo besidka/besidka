@@ -48,6 +48,7 @@ export default defineEventHandler(async (
   Object.assign(voiceLog, {
     outcome: 'ok',
     provider: call.provider,
+    gateway: call.gateway,
     model: call.model,
     ...usage,
   })

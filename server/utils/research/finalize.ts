@@ -1,7 +1,7 @@
 import type { LanguageModelUsage } from 'ai'
 import type { ChatErrorPayload } from '#shared/types/chat-errors.d'
+import type { MessageUsage } from '#shared/types/message-usage.d'
 import type {
-  ResearchJobStatus,
   ResearchProviderId,
   ResearchTraceEntry,
   ResearchUsage,
@@ -23,11 +23,13 @@ import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-pro
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
+import type { ResearchJobRow } from '~~/server/utils/research/custom/job'
 import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
 import {
   buildResearchAssistantParts,
   notifyResearchReady,
 } from '~~/server/utils/research/report-message'
+import { logResearchRun } from '~~/server/utils/research/run-log'
 import type { ResearchFinalResult } from '~~/server/utils/research/types.d'
 import type { VapidKeys } from '~~/server/utils/push'
 
@@ -72,7 +74,7 @@ export async function finalizeResearchJob(
   }
 
   if (!job.providerJobId) {
-    await markJobTerminal(db, job.id, 'failed', buildStartIncompleteError())
+    await markJobTerminal(db, job, 'failed', buildStartIncompleteError())
 
     return { outcome: 'failed' }
   }
@@ -82,7 +84,7 @@ export async function finalizeResearchJob(
   if (!apiKey) {
     await markJobTerminal(
       db,
-      job.id,
+      job,
       'failed',
       buildKeyMissingError(providerId),
     )
@@ -119,7 +121,7 @@ export async function finalizeResearchJob(
     if (exceptionDetails.status === 404) {
       await markJobTerminal(
         db,
-        job.id,
+        job,
         'failed',
         buildProviderJobGoneError(providerId),
       )
@@ -130,7 +132,7 @@ export async function finalizeResearchJob(
     if (exceptionDetails.status === 401 || exceptionDetails.status === 403) {
       await markJobTerminal(
         db,
-        job.id,
+        job,
         'failed',
         mapResearchProviderError({
           error: exception,
@@ -144,7 +146,7 @@ export async function finalizeResearchJob(
     }
 
     if (hasExceededOverallCap(job)) {
-      await markJobTerminal(db, job.id, 'failed', buildTimeoutError())
+      await markJobTerminal(db, job, 'failed', buildTimeoutError())
 
       return { outcome: 'failed' }
     }
@@ -175,7 +177,7 @@ export async function finalizeResearchJob(
         })
       }
 
-      await markJobTerminal(db, job.id, 'failed', buildTimeoutError())
+      await markJobTerminal(db, job, 'failed', buildTimeoutError())
 
       return { outcome: 'failed' }
     }
@@ -188,7 +190,7 @@ export async function finalizeResearchJob(
   if (statusResult.status === 'cancelled') {
     await markJobTerminal(
       db,
-      job.id,
+      job,
       'cancelled',
       buildProviderCanceledError(),
     )
@@ -199,7 +201,7 @@ export async function finalizeResearchJob(
   if (statusResult.status !== 'completed') {
     await markJobTerminal(
       db,
-      job.id,
+      job,
       'failed',
       buildProviderFailureError(providerId, statusResult.raw),
     )
@@ -333,25 +335,52 @@ export async function finalizeResearchJob(
     },
   })
 
+  await logResearchRun(job, {
+    outcome: 'completed',
+    sourcesCited: result.sources.length,
+    costUsd: readUsageCostUsd(messageUsage),
+  })
+
   return { outcome: 'finalized' }
+}
+
+function readUsageCostUsd(usage?: MessageUsage): number | undefined {
+  const { inputCost, outputCost, totalCost } = usage ?? {}
+
+  if (totalCost !== undefined) {
+    return totalCost
+  }
+
+  return inputCost === undefined && outputCost === undefined
+    ? undefined
+    : (inputCost ?? 0) + (outputCost ?? 0)
 }
 
 async function markJobTerminal(
   db: ReturnType<typeof useDb>,
-  jobId: string,
-  status: ResearchJobStatus,
+  job: ResearchJobRow,
+  status: 'failed' | 'cancelled',
   error: ChatErrorPayload,
 ): Promise<void> {
-  await db.update(schema.researchJobs)
+  const ended = await db.update(schema.researchJobs)
     .set({
       status,
       error,
       completedAt: new Date(),
     })
     .where(and(
-      eq(schema.researchJobs.id, jobId),
+      eq(schema.researchJobs.id, job.id),
       inArray(schema.researchJobs.status, ['pending', 'running']),
     ))
+    .returning({ id: schema.researchJobs.id })
+    .get()
+
+  if (ended) {
+    await logResearchRun(job, {
+      outcome: status === 'failed' ? 'failed' : 'canceled',
+      errorCode: error.code,
+    })
+  }
 }
 
 function hasExceededOverallCap(

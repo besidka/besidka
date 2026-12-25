@@ -3343,6 +3343,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/adapters/openai.spec.ts',
     'tests/unit/utils/research/adapters/google.spec.ts',
     'tests/unit/utils/research/adapters/mock.spec.ts',
+    'tests/unit/utils/research/run-log.spec.ts',
     'tests/unit/utils/research/errors.spec.ts',
     'tests/unit/utils/research/finalize.spec.ts',
     'tests/unit/utils/research/sweep.spec.ts',
@@ -5075,12 +5076,12 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider|job-claim|job-view|report-message|runtime|sweep)\.ts|server\/utils\/research\/custom\/.*\.ts|server\/utils\/ai\/external-search-cost\.ts|server\/api\/v1\/internal\/research\/.*\.ts|server\/api\/v1\/chats\/research\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/.*\.ts)$/,
+        /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider|job-claim|job-view|report-message|run-log|runtime|sweep)\.ts|server\/utils\/research\/custom\/.*\.ts|server\/utils\/ai\/external-search-cost\.ts|server\/api\/v1\/internal\/research\/.*\.ts|server\/api\/v1\/chats\/research\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/.*\.ts)$/,
       tests: researchCustomTests,
     },
     {
       pattern:
-        /^server\/(mcp\/tools\/(list|get|cancel)-research-jobs?|utils\/(besidka-tools\/tools\/(list|get|cancel)-research-jobs?|mcp\/private\/research|research\/(cancel|job-claim|hosted-provider)|research\/custom\/(job|live-view|end)))\.ts$/,
+        /^server\/(mcp\/tools\/(list|get|cancel)-research-jobs?|utils\/(besidka-tools\/tools\/(list|get|cancel)-research-jobs?|mcp\/private\/research|research\/(cancel|job-claim|hosted-provider|run-log)|research\/custom\/(job|live-view|end)))\.ts$/,
       tests: researchMcpTests,
     },
     {

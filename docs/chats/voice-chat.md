@@ -219,9 +219,15 @@ shows nor changes the voice setting while the flag is internal.
 
 ## Logging
 
-`attributes.voiceChat`: action, outcome, provider, model, seed message count,
-latency, seconds, cost, turn counts and error codes. Never the session
+`attributes.voiceChat`: action, outcome, provider, gateway, model, seed message
+count, latency, seconds, cost, turn counts and error codes. Never the session
 description, the text, the voice choice or a provider message.
+
+The seconds and the cost are the totals of the call so far. Take the largest
+value for each path (it holds the id of the call) and never add the events up.
+A call whose tab was lost has no `end` event, so its last `usage` event counts.
+The Axiom dashboard is
+[Besidka · Voice chats and deep research](https://app.axiom.co/besidka-tnqd/dashboards/uid/besidka-voice-research).
 
 ## Deletion
 
