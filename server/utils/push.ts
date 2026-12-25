@@ -1,7 +1,12 @@
 import { createRequestLogger } from 'evlog'
 import { and, eq, notInArray } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
+import {
+  PUSH_PRESENCE_GRACE_MS,
+  PUSH_PRESENCE_INTERVAL_MS,
+} from '#shared/utils/push-presence'
 import { shipWideEventToAxiom } from './evlog-drains'
+import { holdPushNotice, takeBackPushNotice } from './push-notices'
 import { buildPushRequest, isValidVapidPublicKey } from './push-protocol'
 
 // Push payloads transit third-party infrastructure (Google/Mozilla/Apple's
@@ -21,6 +26,11 @@ export type PushNotificationPayload = {
 export interface PushDeliveryOptions {
   ttl: number
   urgency: 'very-low' | 'low' | 'normal' | 'high'
+  /**
+   * Leaves out devices where Besidka is on screen. The open page shows an
+   * in-app message instead, unless it already shows the page of the push.
+   */
+  skipActiveDevices?: boolean
 }
 
 export const DEFAULT_PUSH_DELIVERY: PushDeliveryOptions = {
@@ -40,6 +50,7 @@ interface StoredPushSubscription {
   p256dhKey: string
   authKey: string
   origin: string | null
+  lastSeenAt: Date | null
 }
 
 type SendOutcome = 'sent' | 'staleRemoved' | 'rejected' | 'failed'
@@ -312,6 +323,41 @@ function isSameHost(
     && readUrlHost(storedOrigin as string) === targetHost
 }
 
+function getNextPresenceDueAt(
+  subscription: Pick<StoredPushSubscription, 'lastSeenAt'>,
+): number {
+  if (!subscription.lastSeenAt) {
+    return 0
+  }
+
+  return subscription.lastSeenAt.getTime()
+    + PUSH_PRESENCE_INTERVAL_MS
+    + PUSH_PRESENCE_GRACE_MS
+}
+
+/**
+ * A recent report proves only that the device was in use a moment ago: the
+ * phone may have been locked since, and iOS suspends the page without a word.
+ * So the notice waits for the next report of that device until it is due. The
+ * open page takes it, or this returns true and the push goes out late rather
+ * than never.
+ */
+async function hasDeviceLeft(
+  db: ReturnType<typeof useDb>,
+  subscription: StoredPushSubscription,
+  noticeId: number,
+): Promise<boolean> {
+  const waitMs = getNextPresenceDueAt(subscription) - Date.now()
+
+  if (waitMs > 0) {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, waitMs)
+    })
+  }
+
+  return await takeBackPushNotice(db, noticeId)
+}
+
 // Sequential, not Promise.allSettled — Workers cap simultaneous connections
 // at 6, and a notification arriving a beat later across someone's several
 // devices costs nothing, so there is no reason to parallelize this.
@@ -332,8 +378,10 @@ export async function sendPushNotificationToUser(
   vapid: VapidKeys,
   waitUntil?: (promise: Promise<unknown>) => void,
   targetOrigin?: string,
-  delivery: PushDeliveryOptions = DEFAULT_PUSH_DELIVERY,
+  deliveryOptions: Partial<PushDeliveryOptions> = {},
 ): Promise<PushSendOutcomes | null> {
+  const delivery = { ...DEFAULT_PUSH_DELIVERY, ...deliveryOptions }
+
   if (!isPushConfigured(vapid)) {
     return null
   }
@@ -374,7 +422,12 @@ export async function sendPushNotificationToUser(
     failures: [],
   }
 
-  for (const subscription of subscriptionsToNotify) {
+  const heldNotices: {
+    subscription: StoredPushSubscription
+    noticeId: number
+  }[] = []
+
+  async function sendTo(subscription: StoredPushSubscription): Promise<void> {
     const result = await sendToSubscription(
       db,
       subscription,
@@ -387,6 +440,52 @@ export async function sendPushNotificationToUser(
 
     if (result.failure) {
       outcomes.failures.push(result.failure)
+    }
+  }
+
+  const subscriptionsToSendNow: StoredPushSubscription[] = []
+
+  for (const subscription of subscriptionsToNotify) {
+    const isInUse = delivery.skipActiveDevices
+      && getNextPresenceDueAt(subscription) > Date.now()
+
+    if (!isInUse) {
+      subscriptionsToSendNow.push(subscription)
+
+      continue
+    }
+
+    try {
+      const noticeId = await holdPushNotice(
+        db,
+        userId,
+        subscription.id,
+        payload,
+      )
+
+      heldNotices.push({ subscription, noticeId })
+    } catch (exception) {
+      void exception
+      subscriptionsToSendNow.push(subscription)
+    }
+  }
+
+  for (const subscription of subscriptionsToSendNow) {
+    await sendTo(subscription)
+  }
+
+  heldNotices.sort((a, b) => {
+    return getNextPresenceDueAt(a.subscription)
+      - getNextPresenceDueAt(b.subscription)
+  })
+
+  let skippedActive = 0
+
+  for (const { subscription, noticeId } of heldNotices) {
+    if (await hasDeviceLeft(db, subscription, noticeId)) {
+      await sendTo(subscription)
+    } else {
+      skippedActive += 1
     }
   }
 
@@ -409,6 +508,7 @@ export async function sendPushNotificationToUser(
     attributes: {
       push: {
         failures,
+        skippedActive,
       },
     },
   })

@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'a9fb39d5bcde224357adfcd00a3c5dad3433f5b36824b41d252e2c6a11e3c6ab',
+    hash: '7fe408b3bf487f712704ef09ed5510ce85717adf2d257d8e54d0f6649d85b188',
     classification: 'material',
     noticeId: '2026-12-voice-chats',
     note: 'VOICE CHATS OPEN TO USERS (BES-708, 2026-12-25): the flag is '
@@ -20,6 +20,17 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'picked in the model picker. MATERIAL: this publishes the change '
       + 'of BES-702, BES-703, BES-711 and BES-722 below with the notice '
       + '2026-12-voice-chats. No email and no consent version bump. '
+      + 'PUSH ON A DEVICE IN USE (BES-724, 2026-12-25): Push notifications '
+      + 'says that a ready response or research report is announced only to '
+      + 'browsers where Besidka is not on screen, and that a browser with '
+      + 'Besidka on screen renews its last-open time every 15 seconds for '
+      + 'that. For such a browser the same fixed text and link are stored for '
+      + 'a few seconds, until the open page shows them. Judged MINOR (a time '
+      + 'that was already stored, one value per subscription, the text and '
+      + 'link the push already carried, same purpose, basis, recipients and '
+      + 'retention, and fewer notifications). No LEGAL_NOTICES entry, consent '
+      + 'version bump or approval was added; covered by the standing approval '
+      + 'of the owner of 2026-12-24. '
       + 'PROGRESS NOTES IN VOICE CHATS (BES-722, 2026-12-25): under What else '
       + 'the voice provider gets, the browser sends the voice provider short '
       + 'notes while the user waits: the kind of step of the chat model, '

@@ -77,8 +77,9 @@ Add an entry here in the same change that adds a document.
 - `docs/landing-production-todo.md` - Owner checklist of remaining manual steps
   to make the landing page production-ready (D1/R2/secrets per environment)
 - `docs/push-notifications.md` - Web Push: in-house RFC 8291/8292 WebCrypto
-  protocol, VAPID key management/rotation, subscription lifecycle, service
-  worker behavior, platform quirks (iOS/desktop), delivery troubleshooting
+  protocol, VAPID key management/rotation, subscription lifecycle, no push to
+  a device in use (presence reports), service worker behavior, platform quirks
+  (iOS/desktop), delivery troubleshooting
 - `docs/chats/shared-pwa-handoff.md` - Opening shared chats inside the
   installed PWA (push handoff + cold-start tap navigation)
 - `docs/chats/stuck-generation-guard.md` - Stuck "generation pending" chat: a

@@ -1,4 +1,9 @@
-import type { Message, MessageWithId, MessageType } from '~/types/message.d'
+import type {
+  Message,
+  MessageLink,
+  MessageWithId,
+  MessageType,
+} from '~/types/message.d'
 import { messagesStateName } from '~/types/message.d'
 
 export const useMessages = () => {
@@ -11,7 +16,7 @@ const addMessage = (message: Message) => {
   messages.value = [
     {
       ...message,
-      id: Date.now(),
+      id: Math.max(Date.now(), (messages.value[0]?.id ?? 0) + 1),
     },
     ...messages.value,
   ]
@@ -36,10 +41,15 @@ export const useSuccessMessage = (
   })
 }
 
-export const useInfoMessage = (title: string, description?: string) => {
+export const useInfoMessage = (
+  title: string,
+  description?: string,
+  link?: MessageLink,
+) => {
   addMessage({
     title,
     description,
+    ...(link ? { link } : {}),
     type: 'info' as MessageType,
   })
 }
