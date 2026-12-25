@@ -81,7 +81,7 @@
           :key="voice.id"
           :value="voice.id"
         >
-          {{ voice.name }} ({{ describeVoice(voice) }})
+          {{ describeVoice(voice) }}
         </option>
       </select>
       <button
@@ -236,7 +236,9 @@ function describeAccent(voice: VoiceChatVoice): string {
 }
 
 function describeVoice(voice: VoiceChatVoice): string {
-  return describeAccent(voice) || voice.style || ''
+  const detail = describeAccent(voice) || voice.style
+
+  return detail ? `${voice.name} (${detail})` : voice.name
 }
 
 function onModelChange(event: Event): void {

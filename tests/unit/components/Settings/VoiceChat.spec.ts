@@ -152,6 +152,18 @@ describe('Settings VoiceChat', () => {
     expect(wrapper.text()).toContain('Google may use your voice')
   })
 
+  it('shows a voice without a known style by its name only', async () => {
+    keyProviders.value = ['xai']
+    settings.value = resolveVoiceChatSettings({ model: 'grok-voice-3.0' })
+
+    const wrapper = await mountSuspended(VoiceChat)
+    const names = wrapper.get('[data-testid="voice-chat-settings-voice"]')
+      .findAll('option').map(option => option.text())
+
+    expect(names).toContain('Eve')
+    expect(names.join()).not.toContain('()')
+  })
+
   it('names the key that the picked model needs', async () => {
     settings.value = resolveVoiceChatSettings({ model: 'gemini-live-1' })
 
