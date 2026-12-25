@@ -1,5 +1,6 @@
 import type { VoiceCallUsage } from '#shared/types/voice-chat.d'
 import type { VoiceChatEndReason } from '#shared/utils/voice-chat'
+import type { VoiceReplyProgress } from '~/types/voice-call'
 import type {
   VoiceLocalTurn,
   VoiceTranscriptDelta,
@@ -10,6 +11,7 @@ import {
   isSpokenAnswer,
   NEW_TURN_PAUSE_MS,
 } from '~/utils/voice-chat/bridge'
+import { createPauseFiller } from '~/utils/voice-chat/pause-filler'
 import { createSpeechText } from '~/utils/voice-chat/speech-text'
 import type {
   VoiceTransport,
@@ -64,6 +66,8 @@ export interface VoiceCallOptions {
    * it refuses come again with the next ones; the question never waits.
    */
   saveTurns: (turns: VoiceLocalTurn[]) => void | Promise<void>
+  /** How far the running reply is. Null before it has started. */
+  readProgress: () => VoiceReplyProgress | null
   /** A short sound: the question was heard and went to the chat model. */
   playHeardSound: () => void
   onState: (state: VoiceCallState) => void
@@ -85,6 +89,7 @@ interface RunningAnswer {
   isHeard: boolean
   isMutedByUser: boolean
   hasNamedApproval: boolean
+  isWaitingForApproval: boolean
 }
 
 /**
@@ -103,6 +108,8 @@ export function createVoiceCall(options: VoiceCallOptions) {
   let spokenText = ''
   let isVoiceActive = false
   let isVoiceDue = false
+  /** The voice says a filler, which is neither an answer nor small talk. */
+  let isFilling = false
   let interruption = { text: '', endMs: 0 }
   let unsentText = ''
   let endReason: VoiceChatEndReason | null = null
@@ -114,6 +121,13 @@ export function createVoiceCall(options: VoiceCallOptions) {
   let smallTalkTimer: ReturnType<typeof setTimeout> | undefined
   let standbyTimer: ReturnType<typeof setTimeout> | undefined
   let callTimer: ReturnType<typeof setTimeout> | undefined
+
+  const pauseFiller = createPauseFiller({
+    isWaiting: canFillPause,
+    isVoiceActive: () => isVoiceActive,
+    readProgress: () => getCurrentAnswer() ? options.readProgress() : null,
+    say: fillPause,
+  })
 
   function setState(next: VoiceCallState): void {
     if (state === next || state === 'ended') {
@@ -130,15 +144,45 @@ export function createVoiceCall(options: VoiceCallOptions) {
     clearTimeout(smallTalkTimer)
     clearTimeout(standbyTimer)
     clearTimeout(callTimer)
+    pauseFiller.stop()
+  }
+
+  /**
+   * An answer that waits for a tap, was stopped or goes on only on the screen
+   * needs no word about its progress.
+   */
+  function canFillPause(): boolean {
+    if (isEnded || endReason || !latestQuestion) {
+      return false
+    }
+
+    if (!answer) {
+      return waitingQuestions > 0
+    }
+
+    return !answer.isMutedByUser
+      && !answer.isWaitingForApproval
+      && answer.spokenLength < MAX_SPOKEN_CHARACTERS
+  }
+
+  function fillPause(instruction: string): void {
+    if (latestQuestion) {
+      isFilling = true
+      transport?.fill(latestQuestion.id, instruction)
+    }
   }
 
   function speak(id: string, text: string): void {
     isVoiceDue = true
+    isFilling = false
+    pauseFiller.onVoice()
     transport?.speak(id, text)
   }
 
   function announce(id: string, instruction: string): void {
     isVoiceDue = true
+    isFilling = false
+    pauseFiller.onVoice()
     transport?.announce(id, instruction)
   }
 
@@ -254,6 +298,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       isHeard: false,
       isMutedByUser: false,
       hasNamedApproval: false,
+      isWaitingForApproval: false,
     }
     isAsking = true
 
@@ -301,6 +346,8 @@ export function createVoiceCall(options: VoiceCallOptions) {
     latestQuestion = asked
     waitingQuestions += 1
     setState('thinking')
+    isFilling = false
+    pauseFiller.start()
     questionQueue = questionQueue.then(async () => {
       try {
         await sendQuestion(asked)
@@ -340,6 +387,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     clearTimeout(smallTalkTimer)
     isVoiceActive = true
     isVoiceDue = false
+    pauseFiller.onVoice()
 
     if (answer && answer.spokenLength > 0) {
       answer.isHeard = true
@@ -349,6 +397,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     clearTimeout(voiceQuietTimer)
     voiceQuietTimer = setTimeout(() => {
       isVoiceActive = false
+      isFilling = false
       setState(answer ? 'thinking' : 'listening')
       closeSpokenAnswer()
       scheduleSmallTalkSave()
@@ -385,6 +434,8 @@ export function createVoiceCall(options: VoiceCallOptions) {
         return
       case 'user-text':
         clearTimeout(smallTalkTimer)
+        isFilling = false
+        pauseFiller.onUserWords()
 
         if (bridge.addUserDelta(event.delta)) {
           onUserText(event.delta)
@@ -396,7 +447,10 @@ export function createVoiceCall(options: VoiceCallOptions) {
 
         return
       case 'voice-text':
-        bridge.addVoiceDelta(event.delta)
+        if (!isFilling) {
+          bridge.addVoiceDelta(event.delta)
+        }
+
         onVoiceText()
 
         return
@@ -529,7 +583,13 @@ export function createVoiceCall(options: VoiceCallOptions) {
   function requestApproval(): void {
     const waiting = getCurrentAnswer()
 
-    if (!waiting || waiting.hasNamedApproval) {
+    if (!waiting) {
+      return
+    }
+
+    waiting.isWaitingForApproval = true
+
+    if (waiting.hasNamedApproval) {
       return
     }
 
@@ -563,6 +623,14 @@ export function createVoiceCall(options: VoiceCallOptions) {
     finishReply,
     failReply,
     requestApproval,
+    /** The user tapped, and the reply goes on. */
+    resumeReply() {
+      const resumed = getCurrentAnswer()
+
+      if (resumed) {
+        resumed.isWaitingForApproval = false
+      }
+    },
     end,
     /** The user stopped the reply on the screen: nothing more is spoken. */
     dropReply() {

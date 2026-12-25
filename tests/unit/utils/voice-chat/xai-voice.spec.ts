@@ -328,6 +328,44 @@ describe('Grok Voice transport', () => {
     })
   })
 
+  it('fills a pause for free and reads the answer before it', async () => {
+    const { transport, socket, ask, voice, listTexts } = await connected()
+
+    ask('call_1')
+    transport.fill('call_1', 'Say that you search.')
+    expect(socket.sent.at(-1)).toMatchObject({
+      type: 'response.create',
+      response: { instructions: expect.stringContaining('you search') },
+    })
+
+    transport.fill('call_1', 'Say that you found pages.')
+    transport.speak('call_1', 'The answer.')
+    voice('One second.', 1)
+
+    expect(listTexts()).toEqual(['The answer.'])
+    expect(JSON.stringify(socket.sent)).not.toContain('found pages')
+  })
+
+  it('keeps the answer when the user speaks into a filler', async () => {
+    const { transport, ask, voice, hear, words, silence, listTexts, context }
+      = await connected()
+
+    ask('call_1')
+    transport.fill('call_1', 'Say that you search.')
+    voice('One second, I am looking.', 3)
+    await vi.advanceTimersByTimeAsync(500)
+    hear()
+    silence()
+    words('do you hear me')
+    expect(context.getScheduledSeconds()).toBe(0)
+
+    voice('Yes.', 0.5)
+    await vi.advanceTimersByTimeAsync(3_500)
+    transport.speak('call_1', 'The answer.')
+
+    expect(listTexts()).toEqual(['The answer.'])
+  })
+
   it('counts the texts that cost money', async () => {
     const { transport, events, ask, voice } = await connected()
 

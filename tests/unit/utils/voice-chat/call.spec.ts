@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { VoiceReplyProgress } from '~/types/voice-call'
 import type { VoiceTransport } from '~/utils/voice-chat/transport'
 import { createVoiceCall } from '~/utils/voice-chat/call'
 
@@ -13,10 +14,13 @@ function setup(
   save: () => unknown = () => {},
 ) {
   const log: string[] = []
+  const fillers: [id: string, instruction: string][] = []
+  const reply: { progress: VoiceReplyProgress | null } = { progress: null }
   const transport: VoiceTransport = {
     connect: async () => {},
     speak: (id, text) => log.push(`speak ${id}: ${text}`),
     announce: (id, text) => log.push(`speak ${id}: ${text}`),
+    fill: (id, text) => fillers.push([id, text]),
     dropSpeech: () => log.push('drop'),
     inform: (id, text) => log.push(`inform ${id}: ${text}`),
     setMuted: () => {},
@@ -37,6 +41,7 @@ function setup(
       log.push(`save: ${turns.map(turn => turn.userText).join(' | ')}`)
       await save()
     },
+    readProgress: () => reply.progress,
     playHeardSound: () => log.push('sound'),
     onState: state => states.push(state),
     onUsage: () => {},
@@ -59,6 +64,8 @@ function setup(
     call,
     transport,
     log,
+    fillers,
+    reply,
     states,
     onEnd,
     user: (text: string) => say('user-text', text),
@@ -499,6 +506,175 @@ describe('voice call', () => {
     call.finishReply()
 
     expect(log.at(-1)).toContain('finished without a text')
+  })
+
+  describe('while the user waits', () => {
+    async function asked() {
+      const started = setup()
+
+      started.user('What is new in the world')
+      started.signal('q1')
+      await vi.advanceTimersByTimeAsync(0)
+
+      return started
+    }
+
+    it('says at once that it is on it, and never twice', async () => {
+      const { fillers, log } = await asked()
+
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(fillers).toEqual([])
+
+      await vi.advanceTimersByTimeAsync(500)
+      expect(fillers).toEqual([['q1', expect.stringContaining('on it')]])
+
+      await vi.advanceTimersByTimeAsync(4_000)
+      expect(fillers).toHaveLength(1)
+      expect(log).toHaveLength(2)
+    })
+
+    it('leaves out the lead-in when the voice said one itself', async () => {
+      const { fillers, voice } = await asked()
+
+      voice('Let me check.')
+      await vi.advanceTimersByTimeAsync(5_000)
+
+      expect(fillers).toEqual([])
+    })
+
+    it('tells the news every few seconds, with the numbers', async () => {
+      const { fillers, voice, reply } = await asked()
+
+      voice('Let me check.')
+      reply.progress = {
+        step: 'searching the web',
+        facts: ['web pages found: 8'],
+      }
+      await vi.advanceTimersByTimeAsync(6_500)
+
+      expect(fillers).toHaveLength(1)
+      expect(fillers[0]![1])
+        .toContain('searching the web. So far: web pages found: 8.')
+
+      voice('I have found eight pages.')
+      await vi.advanceTimersByTimeAsync(6_500)
+      expect(fillers).toHaveLength(1)
+
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(fillers).toHaveLength(2)
+
+      reply.progress = {
+        step: 'searching the web',
+        facts: ['web pages found: 20'],
+      }
+      await vi.advanceTimersByTimeAsync(5_250)
+      expect(fillers).toHaveLength(3)
+      expect(fillers[2]![1]).toContain('web pages found: 20')
+    })
+
+    it('names the time when there is nothing to count', async () => {
+      const { fillers } = await asked()
+
+      await vi.advanceTimersByTimeAsync(9_500)
+
+      expect(fillers.at(-1)![1]).toContain('has waited 9 seconds')
+    })
+
+    it('speaks half as often in a very long wait', async () => {
+      const { fillers } = await asked()
+
+      await vi.advanceTimersByTimeAsync(120_000)
+
+      const count = fillers.length
+
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      expect(count).toBeGreaterThan(12)
+      expect(fillers.length - count).toBeLessThan(5)
+    })
+
+    it('stays silent while the user speaks', async () => {
+      const { fillers, user } = await asked()
+
+      await vi.advanceTimersByTimeAsync(1_000)
+      user('and also')
+      await vi.advanceTimersByTimeAsync(1_500)
+
+      expect(fillers).toEqual([])
+    })
+
+    it('stops with the answer, also when a part of it was spoken',
+      async () => {
+        const { call, fillers, voice, reply } = await asked()
+
+        call.updateReply('Here is the first part of it. And')
+        voice('Here is the first part of it.')
+        reply.progress = { step: 'making an image', facts: [] }
+        await vi.advanceTimersByTimeAsync(7_000)
+        expect(fillers).toHaveLength(1)
+
+        call.updateReply('Here is the first part of it. And the rest.')
+        call.finishReply()
+        await vi.advanceTimersByTimeAsync(60_000)
+        expect(fillers).toHaveLength(1)
+      },
+    )
+
+    it('says nothing while a permission waits, and goes on after it',
+      async () => {
+        const { call, fillers } = await asked()
+
+        call.requestApproval()
+        await vi.advanceTimersByTimeAsync(60_000)
+        expect(fillers).toEqual([])
+
+        call.resumeReply()
+        await vi.advanceTimersByTimeAsync(1_000)
+        expect(fillers).toHaveLength(1)
+      },
+    )
+
+    it('says nothing after the user stopped it or hung up', async () => {
+      const stopped = await asked()
+
+      stopped.call.dropReply()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(stopped.fillers).toEqual([])
+
+      const ended = await asked()
+
+      await ended.call.end('hangup')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(ended.fillers).toEqual([])
+    })
+
+    it('says nothing about the rest of an answer for the screen',
+      async () => {
+        const { call, fillers } = await asked()
+
+        call.updateReply('This is one sentence of a long answer. '.repeat(50))
+        await vi.advanceTimersByTimeAsync(60_000)
+
+        expect(fillers).toEqual([])
+      },
+    )
+
+    it('does not save what it says as small talk', async () => {
+      const { call, user, voice, log } = await asked()
+
+      user('Thanks a lot')
+      voice('You are welcome!')
+      await vi.advanceTimersByTimeAsync(9_500)
+      voice('I have found eight pages.')
+      call.updateReply('Nothing new.')
+      call.finishReply()
+      voice('Nothing new.')
+      await vi.advanceTimersByTimeAsync(2_000)
+      await call.end('hangup')
+
+      expect(log.filter(line => line.startsWith('save')))
+        .toEqual(['save: Thanks a lot'])
+    })
   })
 
   it('ends after the standby limit and the call limit', async () => {

@@ -57,7 +57,7 @@ the chat and in Preferences.
 | Shared rules | `shared/utils/voice-chat.ts`: limits, zod schemas, model and voice choice, settings merge, seconds and cost. Types in `shared/types/voice-chat.d.ts` |
 | Table | `server/db/schemas/voice-calls.ts`, `messages.voice_call_id`, `user_settings.voice_chat` |
 | Routes | `server/api/v1/voice-chat/calls/` |
-| Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `transports.ts` (picks one by route), `webrtc-session.ts` and `websocket-session.ts` (the two kinds of connection), `openai-live.ts`, `google-live.ts`, `xai-voice.ts` and `vercel-live.ts` (the events of each), `pcm.ts`, `pcm-capture.ts` and `pcm-player.ts` (the sound of a socket), `silence-watch.ts` (standby where the provider has none), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `speech-text.ts` (Markdown to spoken sentences), `heard-sound.ts` |
+| Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `transports.ts` (picks one by route), `webrtc-session.ts` and `websocket-session.ts` (the two kinds of connection), `openai-live.ts`, `google-live.ts`, `xai-voice.ts` and `vercel-live.ts` (the events of each), `pcm.ts`, `pcm-capture.ts` and `pcm-player.ts` (the sound of a socket), `silence-watch.ts` (standby where the provider has none), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `pause-filler.ts` and `progress.ts` (what the voice says while the user waits), `speech-text.ts` (Markdown to spoken sentences), `heard-sound.ts` |
 | Screen | `app/composables/voice-call.ts` (the one call of the app), `app/components/ChatInput/VoiceCall/` (start button, bar, notice), `app/components/Settings/VoiceChat.vue`, `app/components/Settings/VoiceChatVoice.vue` (the voice select with its sample, shared with the model picker), `app/components/ChatInput/ModelsTrigger/VoiceChatModelList.vue` |
 | Server helpers | `server/utils/voice-chat/`: `send.ts` (the mark and the spoken style in the send route), `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `sessions.ts` (picks the provider), `openai-live.ts`, `google-live.ts`, `xai-voice.ts`, `vercel-live.ts`, `provider-request.ts`, `provider-errors.ts`, `settings.ts` |
 
@@ -114,6 +114,28 @@ never match, and the user would pay for the whole chat with each question.
 **The reply** goes to the voice model sentence by sentence while it is
 written. Code, tables, images and addresses are left out, and so is
 everything after about 1,500 characters: they are on the screen.
+
+**Pauses.** While the user waits for the chat model, the voice says how the
+work goes (BES-722, owner decision, 2026-12-25). `pause-filler.ts` decides
+when, `progress.ts` what:
+
+- 1.2 s after the question a short lead-in, "one second, let me look that up".
+  GPT-Live says one by itself, and then the app adds none.
+- After that an update in the silence: after 5 s when there is a new step or
+  number, after 8 s in any case, half as often after two minutes. The seconds
+  count from the last word of the voice.
+- An update names the kind of step and counts: searches, pages found, slides or
+  pages of a document written, images, code runs. The voice model words it in
+  the language of the talk. It never gets a query, a name or a result.
+- Nothing is said while the user speaks, while an approval waits, after the
+  user has stopped the answer, and once the rest of the answer is only for the
+  screen.
+- An update is no answer: it is never saved, the first words of the answer go
+  before a waiting one, and words of the user during it do not drop the answer.
+- Grok gets an update as `response.create`, which xAI does not bill as a text.
+  GPT-Live gets it like any text of the answer. Gemini gets it as an app note:
+  the first one is the result of the function call, and the answer then comes
+  in text turns.
 
 **Interruptions.** The voice model stops speaking by itself. A new question
 stops the reply that is still being written. A question that a correction
@@ -291,7 +313,8 @@ awake during a call through the wake lock that running replies use too.
 - The end of the chat: text of at most 20 messages, 2,000 characters each and
   4,000 estimated tokens in total. No files, tool results, reasoning, memory
   or project instructions.
-- Later in the call, the replies of the chat model, to speak them.
+- Later in the call, the replies of the chat model, to speak them, and short
+  notes on the progress while the user waits: kinds of steps and counts.
 
 `store: false` asks OpenAI, Google and Vercel to keep no recording. xAI has no
 such option: it keeps API data for 30 days, unless the user's team has zero

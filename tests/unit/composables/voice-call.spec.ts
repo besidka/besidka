@@ -91,6 +91,7 @@ vi.mock('~/utils/voice-chat/openai-live', () => ({
       },
       speak: mocks.speak,
       announce: mocks.speak,
+      fill: () => {},
       dropSpeech: () => {},
       inform: () => {},
       setMuted: mocks.setMuted,

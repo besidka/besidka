@@ -30,6 +30,8 @@ const STOPPED_NOTE = 'Done. The user pressed Stop, so this request is '
 
 interface SpokenPart {
   isNote: boolean
+  /** A word for the time the user waits. The answer goes before it. */
+  isFiller?: boolean
   text: string
 }
 
@@ -136,6 +138,7 @@ export function createGoogleLiveTransport(
   let reading: ReadingPart | null = null
   let isTurnRunning = false
   let isAnswerDropped = false
+  let isAnswerDue = false
   /** The user started to speak after the last question. */
   let hasNewWords = false
   let printedCallCount = 0
@@ -145,7 +148,7 @@ export function createGoogleLiveTransport(
 
   const silence = createSilenceWatch({
     onEvent: options.onEvent,
-    isAnswerDue: () => openCall !== null && !isAnswerDropped,
+    isAnswerDue: () => isAnswerDue && !isAnswerDropped,
   })
 
   const session = createWebRtcSession({
@@ -268,7 +271,11 @@ export function createGoogleLiveTransport(
       return
     }
 
-    parts.push(part)
+    if (!part.isFiller) {
+      isAnswerDue = false
+    }
+
+    parts = [...parts.filter(waiting => !waiting.isFiller), part]
     speakNext()
   }
 
@@ -281,7 +288,9 @@ export function createGoogleLiveTransport(
       return
     }
 
-    if (isInterruption(text)) {
+    if (reading.isFiller) {
+      parts = parts.filter(part => !part.isFiller)
+    } else if (isInterruption(text)) {
       parts = []
     } else if (!reading.isNote) {
       parts.unshift({
@@ -307,6 +316,7 @@ export function createGoogleLiveTransport(
     questionId = id
     hasNewWords = false
     isAnswerDropped = false
+    isAnswerDue = true
     silence.restart()
     options.onEvent({ type: 'question', id, offsetMs: userEndMs, text })
   }
@@ -468,6 +478,9 @@ export function createGoogleLiveTransport(
     },
     announce(id, instruction) {
       addPart(id, { isNote: true, text: instruction })
+    },
+    fill(id, instruction) {
+      addPart(id, { isNote: true, isFiller: true, text: instruction })
     },
     /**
      * Gemini has no silent text: it would answer each one. It asks the chat

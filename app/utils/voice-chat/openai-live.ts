@@ -109,6 +109,7 @@ export function createLiveControls(
   return {
     speak,
     announce: speak,
+    fill: speak,
     /** GPT-Live drops its own speech when the user interrupts it. */
     dropSpeech() {},
     inform(questionId, text) {

@@ -21,6 +21,8 @@ const VOICE_PULSE_MS = 500
 
 interface SpokenPart {
   isNote: boolean
+  /** A word for the time the user waits. The answer goes before it. */
+  isFiller?: boolean
   text: string
 }
 
@@ -75,6 +77,8 @@ export function createXaiVoiceTransport(
   let questionId: string | null = null
   let droppedQuestionId: string | null = null
   let isAnswerDue = false
+  /** The voice has got a text of the answer, not only words about it. */
+  let hasAnswerText = false
   let parts: SpokenPart[] = []
   let expected: ExpectedResponse | null = null
   let response: RunningResponse | null = null
@@ -220,8 +224,12 @@ export function createXaiVoiceTransport(
       return
     }
 
-    isAnswerDue = false
-    parts.push(part)
+    if (!part.isFiller) {
+      isAnswerDue = false
+      hasAnswerText = hasAnswerText || !part.isNote
+    }
+
+    parts = [...parts.filter(waiting => !waiting.isFiller), part]
     speakNext()
   }
 
@@ -229,6 +237,10 @@ export function createXaiVoiceTransport(
     droppedQuestionId = questionId
     isAnswerDue = false
     parts = []
+    stopSpeech()
+  }
+
+  function stopSpeech(): void {
     isPaused = false
     session.player.clear()
 
@@ -285,7 +297,12 @@ export function createXaiVoiceTransport(
     silence.restart()
 
     if (isPaused && isInterruption(text)) {
-      dropSpeech()
+      if (hasAnswerText) {
+        dropSpeech()
+      } else {
+        parts = parts.filter(part => !part.isFiller)
+        stopSpeech()
+      }
     }
 
     if (!isFinal) {
@@ -385,6 +402,7 @@ export function createXaiVoiceTransport(
     parts = []
     questionId = callId
     isAnswerDue = true
+    hasAnswerText = false
     silence.restart()
     sendItem({
       type: 'function_call_output',
@@ -457,6 +475,9 @@ export function createXaiVoiceTransport(
     },
     announce(id, instruction) {
       addPart(id, { isNote: true, text: instruction })
+    },
+    fill(id, instruction) {
+      addPart(id, { isNote: true, isFiller: true, text: instruction })
     },
     /** Each silent text would cost money, and Grok can ask again. */
     inform() {},
