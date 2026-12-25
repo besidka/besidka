@@ -27,7 +27,6 @@ export interface VoiceLocalTurn {
 export interface VoiceQuestion {
   delegationId: string
   text: string
-  offsetMs: number
 }
 
 interface UserSegment {
@@ -137,7 +136,7 @@ export function createVoiceBridge() {
     closedSegments = [...closedSegments, ...segments.slice(0, -1)]
     segments = []
 
-    return { delegationId: id, text, offsetMs }
+    return { delegationId: id, text }
   }
 
   /**

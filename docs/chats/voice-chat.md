@@ -98,11 +98,12 @@ everything after about 1,500 characters: they are on the screen.
 **Interruptions.** The voice model stops speaking by itself. A new question
 stops the reply that is still being written. A question that a correction
 overtook before it was sent goes out together with the correction. When the
-user says two words or more and asks nothing new ("no thanks, enough"), the
-rest of the reply is given to the voice as silent context. A single word is a
-sign of listening: it changes nothing, and what the voice says after it is
-still the answer and never small talk. Words in the first 1.5 s after the
-signal are the end of the question.
+user says two words or more into a spoken answer and asks nothing new ("no
+thanks, enough"), the rest of the reply is given to the voice as silent
+context. Words before the answer starts change nothing, or a "thank you" to
+"let me check" would silence it. A single word is a sign of listening: it
+changes nothing either, and what the voice says after it is still the answer
+and never small talk.
 
 **Approvals** are only given on the screen. The voice says that one is
 waiting; a spoken yes approves nothing.
