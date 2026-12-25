@@ -327,6 +327,7 @@ import { getExaWebSearchTools } from '~~/server/utils/search/exa'
 import {
   DEFAULT_EXA_SEARCH_LEVEL,
   EXA_SEARCH_LEVELS,
+  normalizeExaSearchLevel,
 } from '#shared/utils/exa-search-level'
 import type { ExaSearchLevel } from '#shared/utils/exa-search-level'
 import {
@@ -4872,6 +4873,7 @@ export default defineEventHandler(async (event) => {
                   gateway: gatewayId ?? null,
                   reasoning: reasoningLevel,
                   connectorIds: connectorsRun?.connectorIds ?? [],
+                  exaSearchLevel,
                 },
                 logger: aiLogger,
               })
@@ -4997,6 +4999,7 @@ export default defineEventHandler(async (event) => {
               gateway: gatewayId ?? null,
               reasoning: reasoningLevel,
               connectorIds: connectorsRun?.connectorIds ?? [],
+              exaSearchLevel,
             },
             hashArgs: hashConnectorArgs,
             db,
@@ -5834,7 +5837,7 @@ async function prepareToolRoundContinuation(input: {
       gateway: gateway?.data,
       tools: withRunCodeTool(readResumeTools(turn.user.tools), keepsRunCode),
       reasoning: reasoning.data,
-      exaSearchLevel: DEFAULT_EXA_SEARCH_LEVEL,
+      exaSearchLevel: normalizeExaSearchLevel(budget.exaSearchLevel),
       webSearchMode: 'always',
       connectorIds: budget.connectorIds.slice(0, CONNECTORS_PER_USER),
       messages: [{
@@ -6054,7 +6057,7 @@ async function prepareToolApprovalContinuation(input: {
       gateway: gateway?.data,
       tools: withRunCodeTool(readResumeTools(turn.user.tools), keepsRunCode),
       reasoning: snapshot.reasoning,
-      exaSearchLevel: DEFAULT_EXA_SEARCH_LEVEL,
+      exaSearchLevel: normalizeExaSearchLevel(snapshot.exaSearchLevel),
       webSearchMode: 'always',
       connectorIds: snapshot.connectorIds,
       messages: [{

@@ -1989,8 +1989,9 @@ calls) now runs in rounds that continue the same reply:
   writes a
   `data-tool-budget` part before `finish`
   (`server/utils/ai/tool-rounds.ts`): `{ round, maxRounds, reason: 'steps'
-  | 'calls', model, gateway, reasoning, connectorIds }`. It is stored with
-  the reply, dropped from shares and branches, and never reaches the model.
+  | 'calls', model, gateway, reasoning, connectorIds, exaSearchLevel }`. It is
+  stored with the reply, dropped from shares and branches, and never reaches
+  the model.
 - The client sends `{ continue: { messageId, round } }`
   (`toolRoundContinuationBodySchema`, round 2 to 10) by itself through the
   AI SDK's `sendAutomaticallyWhen`, once per round, only after a successful
