@@ -17,6 +17,7 @@ const browser = await chromium.launch({
   args: ['--autoplay-policy=no-user-gesture-required'],
 })
 const context = await browser.newContext({
+  bypassCSP: true,
   storageState: join(homedir(), '.cache', 'besidka-preview', `${host}.json`),
 })
 const page = await context.newPage()
@@ -34,7 +35,10 @@ for (const job of plan.voices) {
     writeFileSync(join(OUT, `${clip.name}.webm`), Buffer.from(audio, 'base64'))
   }
 
-  result.clips = result.clips.map(({ audio, ...clip }) => clip)
+  for (const clip of result.clips) {
+    delete clip.audio
+  }
+
   report.push(result)
   writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2))
   console.log(result.voice, result.clips.length, result.activeSeconds, result.errors.join(' '))
