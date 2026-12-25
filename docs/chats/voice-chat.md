@@ -11,8 +11,11 @@ user's key). The owner decides when users get it.
 
 ## How it works
 
-A live voice model (GPT-Live 1.2, on the user's own OpenAI key) listens and
-speaks. It answers greetings and thanks itself and hands every question of
+A live voice model listens and speaks, on the user's own key: GPT-Live 1.2
+(OpenAI, the default) or Gemini Live 1 (Google, BES-703). The user picks it
+in Preferences. Without a choice the call uses the first provider with a key,
+OpenAI before Google. A picked model without a key never moves to another
+provider. The voice model answers greetings and thanks itself and hands every question of
 substance to the chat model picked in the model picker (owner decision,
 2026-12-24). So the answer has the same model, tools, memory and history as a
 typed message, and stays in the chat.
@@ -25,8 +28,10 @@ typed message, and stays in the chat.
    sends that question through the normal send route and gives the reply back
    to be spoken.
 
-A direct key only: no gateway serves a two-way voice session, and a direct
-key never goes through a gateway.
+Direct keys only for now. Vercel AI Gateway and OpenRouter have live voice
+too (BES-711, BES-713). Cloudflare AI Gateway cannot be used: its live session
+needs the provider key and the Cloudflare token in the browser. Anthropic and
+Moonshot AI have no voice API. A direct key never goes through a gateway.
 
 ## Files
 
@@ -36,9 +41,9 @@ key never goes through a gateway.
 | Shared rules | `shared/utils/voice-chat.ts`: limits, zod schemas, model and voice choice, settings merge, seconds and cost. Types in `shared/types/voice-chat.d.ts` |
 | Table | `server/db/schemas/voice-calls.ts`, `messages.voice_call_id`, `user_settings.voice_chat` |
 | Routes | `server/api/v1/voice-chat/calls/` |
-| Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `openai-live.ts` (WebRTC and the events of GPT-Live), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `speech-text.ts` (Markdown to spoken sentences), `heard-sound.ts` |
+| Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `transports.ts` (picks one by provider), `webrtc-session.ts` (the connection, the same for all), `openai-live.ts` and `google-live.ts` (the events of each), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `speech-text.ts` (Markdown to spoken sentences), `heard-sound.ts` |
 | Screen | `app/composables/voice-call.ts` (the one call of the app), `app/components/ChatInput/VoiceCall/` (start button, bar, notice), `app/components/Settings/VoiceChat.vue` |
-| Server helpers | `server/utils/voice-chat/`: `send.ts` (the mark and the spoken style in the send route), `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `openai-live.ts`, `provider-errors.ts`, `settings.ts` |
+| Server helpers | `server/utils/voice-chat/`: `send.ts` (the mark and the spoken style in the send route), `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `sessions.ts` (picks the provider), `openai-live.ts`, `google-live.ts`, `provider-request.ts`, `provider-errors.ts`, `settings.ts` |
 
 ## Routes
 
@@ -48,7 +53,7 @@ Every response is `private, no-store`.
 | Route | What it does |
 |---|---|
 | `POST /api/v1/voice-chat/calls` | Starts a call. Then checks the body, the legal consent, the model and its key, the accepted provider notice, the chat owner and the Google data guard. Only then it closes an older open call, claims the row and creates the paid session |
-| `POST .../calls/:id/usage` | Stores the seconds of a running call |
+| `POST .../calls/:id/usage` | Stores the seconds and tokens of a running call. The browser ends its call when the answer says that the call has ended, because another one replaced it |
 | `POST .../calls/:id/end` | Stores the final seconds and the reason, and hangs up at the provider in case the browser could not. Safe to repeat: the first reason stays |
 | `POST .../calls/:id/turns` | Saves what the voice model answered itself as a user and an assistant message |
 
@@ -113,6 +118,51 @@ waiting; a spoken yes approves nothing.
 end of speech and the voice 0.8 s after the signal. A soft tone of 0.22 s at
 the signal tells the user that they were heard.
 
+## Gemini Live
+
+Gemini takes text in a different way, so `google-live.ts` translates. The
+rules come from test calls on 2026-12-25 with a recorded voice.
+
+- **Bytes.** The data channel carries JSON as bytes, where OpenAI sends text.
+- **The question** is a function call, `ask_besidka`. The transcript of the
+  user comes once, before the call, and is the question. The model's own
+  wording is used only when no words came.
+- **The answer.** The first sentences are the result of that call. All later
+  text goes in as text turns that start with `[ANSWER]`, one at a time, each
+  after `interaction.status_update` says `idle`. Gemini reads them word for
+  word. What did not work: a placeholder result (it apologizes and calls
+  again), text turns without a result (it waits or invents an answer).
+- **`[APP NOTE]`** marks an instruction, such as "a permission waits on the
+  screen".
+- **A newer question** first closes the old call with a note, or Gemini stays
+  stuck in it. The Stop button does the same: without a result Gemini passes
+  on no other question. Gemini often says a sentence after such a note, so the
+  call plays and saves nothing of the voice until the user speaks again. This
+  holds for every provider.
+- **A repeated call.** Gemini can call the function again although the user said
+  nothing new. A running answer goes on under the new call. A stopped one stays
+  stopped: the call gets a note and no question reaches the chat model.
+- **Two channels.** The page opens the channel `events`, and Google sends its
+  events on one that it opens itself (`datachannel`). The app reads both and
+  writes to the newest open one, like Google's own client.
+- **Interruptions.** Gemini stops for any sound. After a single word the
+  transport reads on from the sentence that was cut. After two words or more
+  the call drops the rest (`dropSpeech`).
+- **Silent context** does not exist: Gemini would answer it. So the rest of an
+  interrupted answer is not sent.
+- **A printed call.** Gemini sometimes writes `<function_call` as text. The
+  transport then asks with the words of the user.
+- **The transcript of the voice runs ahead of the sound**, so the transport
+  reports speech every half second until the transcript stops.
+- **Time.** The events carry no times, so arrival times are used.
+- **Limits.** Google asks for a new connection to the same interaction with
+  `requires_reconnection`. The app does not make one: it ends the call. There is no request that ends a session from the server; a session
+  without a client ends by itself and bills no time.
+
+The key stays on the server. The offer goes to Google with a token of this one
+session, so the connection cannot change the instructions, the voice or the
+function.
+
 ## On the screen
 
 **The start button** sits next to the dictation button. It shows when the
@@ -167,12 +217,17 @@ awake during a call through the wake lock that running replies use too.
   or project instructions.
 - Later in the call, the replies of the chat model, to speak them.
 
-`store: false` asks OpenAI to keep no recording. The browser may send only
-five client events; it cannot change the instructions or the voice.
+`store: false` asks the provider to keep no recording. With GPT-Live the
+browser may send only five client events; with Gemini the token fixes the
+session. Neither can change the instructions or the voice.
 
-A chat that holds Google data passes `assertGoogleDataRecipient`. OpenAI on
-the user's key is an allowed recipient. For Gemini Live (BES-703) the check
-must also run for data that enters the chat during the call.
+**Google data.** The voice provider is a recipient like the chat model, so
+`assertGoogleDataRecipient` checks it at the start of a call and again with
+each spoken question, also when a reply goes on after an approval during the
+call. OpenAI on the user's key is allowed. Gemini is allowed only with a key
+the user confirmed as paid. In a call whose voice may not get the data, no
+Google tool is offered, and the chat says why
+(`voice_may_not_receive_google_data`).
 
 ## Settings
 
@@ -180,9 +235,11 @@ must also run for data that enters the chat during the call.
 `masculine`), `voices` (one voice for each provider and presentation) and
 `noticeAckProviders`. A switch between female and male, or between
 providers, keeps the voice picked under each. A retired voice falls back to
-the default of the same presentation: Gleam or Meridian. The presentation
-comes from OpenAI's voice table; `marin` has none there, so it is not
-offered. No voice is made for Ukrainian. A new choice applies from the next
+the default of the same presentation: Gleam or Meridian for GPT-Live, Kore or
+Puck for Gemini. The presentation comes from the provider: OpenAI's voice
+table (`marin` has none there) and Google's voices API (`pulcherrima` is not
+in it), so those two are not offered. Two Gemini voices are made for
+Ukrainian, no GPT-Live voice is. A new choice applies from the next
 call, because a session cannot change its voice.
 
 **Samples.** Each voice has one line in English and one in Ukrainian in
@@ -195,7 +252,9 @@ the remote track, then cut the silence and level the sound with ffmpeg
 (`silenceremove`, `loudnorm=I=-18:TP=-2`, mono, 24 kHz, 48 kbit/s). The
 session needs UDP: it works in Google Chrome on a GitHub Actions runner, not
 in a cloud session. The microphone track must carry a very quiet constant
-signal, because in full silence the provider refuses the instruction.
+signal, because in full silence the provider refuses the instruction. A Gemini
+voice records over a WebSocket, which works in a cloud session: ask it to read
+a line marked `[READ ALOUD]`, or it answers the line instead of reading it.
 
 ## Seconds and cost
 
@@ -205,10 +264,16 @@ still counts as active. The session goes to standby after 60 seconds without
 speech. The browser must end the call after 5 minutes of standby or 30
 minutes in total (`limits` in the start response).
 
+Gemini Live 1 bills tokens: for a million, $3 for sound in, $12 for sound out,
+$0.75 for text in and $4.50 for text out with thinking; cached input is
+cheaper. A 40 s test call cost $0.026, so the settings show "about $0.03 to
+$0.08 a minute". It has no standby; the browser counts one after 60 s without
+speech.
+
 The browser reports seconds from the provider's usage events. The server
 never lets them go down or pass the time since the start, and it computes the
-cost from the catalog. The figures are for display and statistics; OpenAI
-bills the user, not Besidka.
+cost from the catalog. Token counts never go down either. The figures are for display and
+statistics; the provider bills the user, not Besidka.
 
 The cost of all calls of a chat is in its total: in the chat panel (with its
 own badge), in "Chat total" of the message menu, in `/cost` and in
@@ -233,4 +298,6 @@ a restore.
 
 - The notice about the new legal texts. The change that opens the flag to
   users must add it (`docs/legal.md`, "Voice chats (BES-702): decisions")
-- Gemini Live (BES-703), and the turn-based chain for other keys (BES-704)
+- xAI Grok Voice and Vercel AI Gateway (BES-711), one picker for dictation and
+  voice chats (BES-712), OpenRouter (BES-713), and the turn-based chain for
+  other keys (BES-704)

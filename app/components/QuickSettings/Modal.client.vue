@@ -154,10 +154,9 @@ const { hasVoiceKey } = useVoiceInputKeys()
 const isVoiceInputVisible = computed<boolean>(() => {
   return voiceInputFeature.value.active && hasVoiceKey.value
 })
-const { isAvailable: isVoiceChatAvailable, model: voiceChatModel }
-  = useVoiceCall()
+const { isAvailable: isVoiceChatAvailable, hasVoiceChatKey } = useVoiceCall()
 const isVoiceChatVisible = computed<boolean>(() => {
-  return isVoiceChatAvailable.value && voiceChatModel.value !== null
+  return isVoiceChatAvailable.value && hasVoiceChatKey.value
 })
 const highlightedSection = shallowRef<QuickSettingsSection | null>(null)
 const lastInteraction = shallowRef<'keyboard' | 'pointer'>('keyboard')

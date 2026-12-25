@@ -13,6 +13,7 @@ import VoiceChat from '~/components/Settings/VoiceChat.vue'
 enableAutoUnmount(afterEach)
 
 const keyProviders = ref<string[]>(['openai'])
+const areKeysLoading = ref<boolean>(false)
 const settings = ref<VoiceChatSettings>(resolveVoiceChatSettings(null))
 const language = ref<string | null>(null)
 const setVoiceChat = vi.fn(async (patch) => {
@@ -30,13 +31,15 @@ mockNuxtImport('useUserSetting', () => {
 })
 mockNuxtImport('useUserKeys', () => {
   return () => ({
-    savedKeyProviderIds: computed(() => keyProviders.value),
+    savedKeyProviderIds: computed(() => {
+      return areKeysLoading.value ? null : keyProviders.value
+    }),
   })
 })
 mockNuxtImport('useVoiceCall', () => {
   return () => ({
     model: computed(() => {
-      return resolveVoiceChatModel(null, (provider) => {
+      return resolveVoiceChatModel(settings.value.model, (provider) => {
         return keyProviders.value.includes(provider)
       })
     }),
@@ -66,6 +69,7 @@ function readVoice(wrapper: Awaited<ReturnType<typeof mountSuspended>>) {
 describe('Settings VoiceChat', () => {
   beforeEach(() => {
     keyProviders.value = ['openai']
+    areKeysLoading.value = false
     settings.value = resolveVoiceChatSettings(null)
     language.value = null
     played.length = 0
@@ -123,7 +127,7 @@ describe('Settings VoiceChat', () => {
   })
 
   it('asks for a key when there is none', async () => {
-    keyProviders.value = ['google']
+    keyProviders.value = ['anthropic']
 
     const wrapper = await mountSuspended(VoiceChat)
 
@@ -131,5 +135,44 @@ describe('Settings VoiceChat', () => {
       .attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-testid="voice-chat-settings-add-key"]')
       .attributes('to')).toBe('/profile/keys?provider=openai')
+    expect(wrapper.text()).toContain('Add a key from OpenAI or Google on')
+  })
+
+  it('offers the models of the providers with a key', async () => {
+    keyProviders.value = ['openai', 'google']
+
+    const wrapper = await mountSuspended(VoiceChat)
+    const select = wrapper.get('[data-testid="voice-chat-settings-model"]')
+
+    expect(select.findAll('option:disabled')).toHaveLength(0)
+    await select.setValue('gemini-live-1')
+    await nextTick()
+
+    expect(setVoiceChat).toHaveBeenCalledWith({ model: 'gemini-live-1' })
+    expect(readVoice(wrapper)).toBe('kore')
+    expect(wrapper.text()).toContain('about $0.03 to $0.08 a minute')
+    expect(wrapper.text()).toContain('Google may use your voice')
+  })
+
+  it('names no missing key while the keys load', async () => {
+    areKeysLoading.value = true
+
+    const wrapper = await mountSuspended(VoiceChat)
+
+    expect(wrapper.text()).toContain('(Google)')
+    expect(wrapper.text()).not.toContain('needs a key')
+  })
+
+  it('names the key that the picked model needs', async () => {
+    settings.value = resolveVoiceChatSettings({ model: 'gemini-live-1' })
+
+    const wrapper = await mountSuspended(VoiceChat)
+    const select = wrapper.get('[data-testid="voice-chat-settings-model"]')
+
+    expect((select.element as HTMLSelectElement).value).toBe('gemini-live-1')
+    expect(select.attributes('disabled')).toBeUndefined()
+    expect(wrapper.text()).toContain('Add a key from Google on')
+    expect(wrapper.get('[data-testid="voice-chat-settings-add-key"]')
+      .attributes('to')).toBe('/profile/keys?provider=google')
   })
 })

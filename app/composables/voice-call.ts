@@ -1,12 +1,14 @@
 import { parseError } from 'evlog'
 import type {
   VoiceCallEndResponse,
-  VoiceCallSeconds,
+  VoiceCallUsageResponse,
+  VoiceCallUsage,
   VoiceChatModel,
   VoiceChatPrice,
 } from '#shared/types/voice-chat.d'
 import {
   computeVoiceCallCost,
+  findVoiceChatModel,
   resolveVoiceChatModel,
   VOICE_CHAT_FEATURE_KEY,
   VOICE_CHAT_MAX_TURN_CHARACTERS,
@@ -15,7 +17,9 @@ import {
 import type {
   VoiceChatClientEndReason,
   VoiceChatEndReason,
+  VoiceChatProviderId,
 } from '#shared/utils/voice-chat'
+import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
 import { ulid } from 'ulid'
 import type {
   VoiceCallChat,
@@ -30,9 +34,9 @@ import { playHeardSound } from '~/utils/voice-chat/heard-sound'
 import type { VoiceLevel, VoiceLevelMeter } from '~/utils/voice-chat/level-meter'
 import { isIosInstalledApp } from '~/composables/ios-in-app-browser'
 import { createLevelMeter } from '~/utils/voice-chat/level-meter'
-import { createOpenAiLiveTransport } from '~/utils/voice-chat/openai-live'
 import type { VoiceTransport } from '~/utils/voice-chat/transport'
 import { VoiceTransportError } from '~/utils/voice-chat/transport'
+import { createVoiceTransport } from '~/utils/voice-chat/transports'
 import {
   openVoiceMicrophone,
   releaseVoiceAudioSession,
@@ -57,6 +61,12 @@ const CHAT_OPEN_TIMEOUT_MS = 20_000
 
 const HIDDEN_APP_LIMIT_MS = 30_000
 
+const KEY_PROBLEM_CODES = [
+  'voice-chat-no-credits',
+  'voice-chat-key-expired',
+  'voice-chat-key-refused',
+]
+
 const SILENT_LEVEL: VoiceLevel = { level: 0, voice: false }
 
 interface ActiveCall {
@@ -68,8 +78,10 @@ interface ActiveCall {
   speaker: HTMLAudioElement
   audioContext: AudioContext
   meter: VoiceLevelMeter
-  seconds: VoiceCallSeconds
+  usage: VoiceCallUsage
   isEnding: boolean
+  /** The user pressed Stop and has not spoken since. */
+  isSilenced: boolean
   endReason: VoiceChatEndReason | null
   /**
    * The chat of this call, never the one on the screen: another chat may
@@ -158,6 +170,13 @@ export function useVoiceCall() {
     })
   })
 
+  /** Voice chats work with some key, maybe not with the saved model. */
+  const hasVoiceChatKey = computed<boolean>(() => {
+    return VOICE_CHAT_MODELS.some((option) => {
+      return savedKeyProviderIds.value?.includes(option.provider)
+    })
+  })
+
   const isAvailable = computed<boolean>(() => {
     return feature.value.active && savedKeyProviderIds.value !== null
   })
@@ -175,15 +194,21 @@ export function useVoiceCall() {
   }
 
   async function reportUsage(): Promise<void> {
-    if (!active?.id) {
+    const reporting = active
+
+    if (!reporting?.id) {
       return
     }
 
     try {
-      await $fetch(`${CALLS_URL}/${active.id}/usage`, {
-        method: 'POST',
-        body: active.seconds,
-      })
+      const { endReason } = await $fetch(
+        `${CALLS_URL}/${reporting.id}/usage`,
+        { method: 'POST', body: reporting.usage },
+      ) as VoiceCallUsageResponse
+
+      if (endReason && active === reporting) {
+        await end('provider')
+      }
     } catch {
       return
     }
@@ -413,7 +438,7 @@ export function useVoiceCall() {
     try {
       const { chatCost } = await $fetch(`${CALLS_URL}/${callId}/end`, {
         method: 'POST',
-        body: { ...ended.seconds, reason: toEndReason(reason) },
+        body: { ...ended.usage, reason: toEndReason(reason) },
         keepalive: true,
       }) as VoiceCallEndResponse
       const { chatSlug } = ended
@@ -463,9 +488,9 @@ export function useVoiceCall() {
     }
   }
 
-  function onSeconds(seconds: VoiceCallSeconds): void {
+  function onUsage(usage: VoiceCallUsage): void {
     if (active) {
-      active.seconds = seconds
+      active.usage = usage
     }
   }
 
@@ -474,12 +499,13 @@ export function useVoiceCall() {
 
     function tick(): void {
       const elapsed = Math.floor((Date.now() - startedAt) / 1_000)
-      const standbySeconds = active?.seconds.standbySeconds ?? 0
+      const standbySeconds = active?.usage.standbySeconds ?? 0
 
       elapsedSeconds.value = elapsed
       cost.value = computeVoiceCallCost(price, {
         activeSeconds: Math.max(0, elapsed - standbySeconds),
         standbySeconds,
+        ...(active?.usage.tokens ? { tokens: active.usage.tokens } : {}),
       })
     }
 
@@ -504,7 +530,7 @@ export function useVoiceCall() {
         kind: 'failed',
         message: 'The voice connection could not be opened',
         fix: 'Check your network or VPN, then try again.',
-        isKeyProblem: false,
+        keyProvider: null,
       }
 
       return
@@ -516,20 +542,19 @@ export function useVoiceCall() {
       notice.value = {
         kind: 'first-use',
         providerName: model.value.providerName,
+        dataNote: model.value.dataNote,
       }
 
       return
     }
 
+    const isKeyProblem = KEY_PROBLEM_CODES.includes(code ?? '')
+
     notice.value = {
       kind: 'failed',
       message: message || 'The voice chat could not start',
       fix: fix ?? '',
-      isKeyProblem: [
-        'voice-chat-no-credits',
-        'voice-chat-key-expired',
-        'voice-chat-key-refused',
-      ].includes(code ?? ''),
+      keyProvider: isKeyProblem ? model.value?.provider ?? null : null,
     }
   }
 
@@ -579,7 +604,15 @@ export function useVoiceCall() {
     const voiceModel = model.value
 
     if (!voiceModel) {
-      notice.value = { kind: 'no-key' }
+      const savedModel = findVoiceChatModel(settings.value.model ?? '')
+
+      notice.value = {
+        kind: 'no-key',
+        model: savedModel && {
+          provider: savedModel.provider,
+          providerName: savedModel.providerName,
+        },
+      }
 
       return
     }
@@ -591,6 +624,7 @@ export function useVoiceCall() {
       notice.value = {
         kind: 'first-use',
         providerName: voiceModel.providerName,
+        dataNote: voiceModel.dataNote,
       }
 
       return
@@ -646,15 +680,21 @@ export function useVoiceCall() {
       return
     }
 
-    await connect({ microphone, audioContext, speaker })
+    await connect({
+      provider: voiceModel.provider,
+      microphone,
+      audioContext,
+      speaker,
+    })
   }
 
-  async function connect(devices: {
+  async function connect(input: {
+    provider: VoiceChatProviderId
     microphone: MediaStream
     audioContext: AudioContext
     speaker: HTMLAudioElement
   }): Promise<void> {
-    const { microphone, audioContext, speaker } = devices
+    const { microphone, audioContext, speaker } = input
     const limits = { maxCallSeconds: 0, maxStandbySeconds: 0 }
 
     const call = createVoiceCall({
@@ -668,20 +708,24 @@ export function useVoiceCall() {
       playHeardSound: () => playHeardSound(audioContext),
       onState: (state) => {
         status.value = state
-
-        if (state !== 'speaking') {
-          speaker.muted = false
-        }
       },
-      onSeconds,
+      onUsage,
       onEnd: reason => onEnd(started, reason),
     })
-    const transport = createOpenAiLiveTransport({
+    const transport = createVoiceTransport(input.provider, {
       microphone,
       speaker,
       onEvent: (event) => {
         if (event.type === 'error' && event.code === 'playback-blocked') {
           playSoundAfterTap(speaker)
+        }
+
+        if (event.type === 'user-text' || event.type === 'question') {
+          setSilenced(started, false)
+        }
+
+        if (started.isSilenced && event.type === 'voice-text') {
+          return
         }
 
         call.onTransportEvent(event)
@@ -696,8 +740,9 @@ export function useVoiceCall() {
       speaker,
       audioContext,
       meter: createLevelMeter(audioContext, microphone),
-      seconds: { activeSeconds: 0, standbySeconds: 0 },
+      usage: { activeSeconds: 0, standbySeconds: 0 },
       isEnding: false,
+      isSilenced: false,
       endReason: null,
       chatSlug: chat?.slug ?? null,
       isCreatingChat: false,
@@ -779,23 +824,27 @@ export function useVoiceCall() {
     await call.end(reason)
   }
 
+  function setSilenced(started: ActiveCall, isSilenced: boolean): void {
+    started.isSilenced = isSilenced
+    started.speaker.muted = isSilenced
+  }
+
   /**
    * The user has heard enough. The voice model may still say what it has
-   * already got, so the speaker stays silent until it is done.
+   * already got, or comment on the stop. Nothing of it is heard or saved
+   * until the user speaks again.
    */
   function stopAnswer(): void {
     if (!active) {
       return
     }
 
-    const isSpeaking = status.value === 'speaking'
-
     if (active.call.hasRunningAnswer()) {
       active.call.dropReply()
       getCallChat()?.stop()
     }
 
-    active.speaker.muted = isSpeaking
+    setSilenced(active, true)
   }
 
   function toggleMute(): void {
@@ -874,6 +923,7 @@ export function useVoiceCall() {
 
   return {
     isAvailable,
+    hasVoiceChatKey,
     isActive,
     isStarting: readonly(isStarting),
     status: readonly(status),

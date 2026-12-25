@@ -10,12 +10,17 @@ export interface VoiceChatVoice {
   name: string
   /** How the provider describes the voice; never a guess of ours. */
   presentation: VoiceChatPresentation
-  /** The language the voice was made for. It can speak others too. */
-  language: string
+  /**
+   * The language the voice was made for. It can speak others too. Missing
+   * for a voice that the provider made for all languages.
+   */
+  language?: string
   region?: string
+  /** The provider's word for the manner of the voice, such as "Warm". */
+  style?: string
 }
 
-export interface VoiceChatPrice {
+export interface VoiceChatMinutePrice {
   unit: 'minute'
   /** USD per minute while the session listens or speaks. */
   activePerMinute: number
@@ -24,6 +29,21 @@ export interface VoiceChatPrice {
   /** Seconds the provider bills as active even for a shorter call. */
   minimumActiveSeconds: number
 }
+
+/** USD per one million tokens. */
+export interface VoiceChatTokenPrice {
+  unit: 'token'
+  inputAudio: number
+  cachedInputAudio: number
+  outputAudio: number
+  inputText: number
+  cachedInputText: number
+  outputText: number
+  /** What a minute usually costs, from our own test calls. */
+  typicalPerMinute: { from: number, to: number }
+}
+
+export type VoiceChatPrice = VoiceChatMinutePrice | VoiceChatTokenPrice
 
 export interface VoiceChatModel {
   id: string
@@ -37,6 +57,10 @@ export interface VoiceChatModel {
   priceCheckedAt: string
   voices: VoiceChatVoice[]
   voicesSource: string
+  /** What the user must know about the voices of this model. */
+  voicesNote: string
+  /** What the provider may do with the voice, when it needs saying. */
+  dataNote?: string
   defaultVoices: Record<VoiceChatPresentation, string>
 }
 
@@ -60,12 +84,22 @@ export interface VoiceCallSeconds {
   standbySeconds: number
 }
 
-/** Token counts of a voice provider that bills by tokens. */
+/**
+ * Token counts of a voice provider that bills by tokens, cumulative since the
+ * start of the call. Input counts leave out the cached tokens.
+ */
 export interface VoiceCallTokenUsage {
   inputAudioTokens?: number
+  cachedInputAudioTokens?: number
   outputAudioTokens?: number
   inputTextTokens?: number
+  cachedInputTextTokens?: number
   outputTextTokens?: number
+}
+
+export interface VoiceCallUsage extends VoiceCallSeconds {
+  /** Only from a provider that bills by tokens. */
+  tokens?: VoiceCallTokenUsage
 }
 
 export interface VoiceCallStartResponse {

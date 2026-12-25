@@ -33,6 +33,8 @@ export interface VoiceLocalTurn {
 export interface VoiceQuestion {
   delegationId: string
   text: string
+  /** The question as the voice model wrote it, for when no words came. */
+  modelText: string
 }
 
 interface UserSegment {
@@ -76,7 +78,11 @@ export function isSpokenAnswer(reply: string, spokenText: string): boolean {
 export function createVoiceBridge() {
   let closedSegments: UserSegment[] = []
   let segments: UserSegment[] = []
-  let pendingDelegation: { id: string, offsetMs: number } | null = null
+  let pendingDelegation: {
+    id: string
+    offsetMs: number
+    modelText: string
+  } | null = null
   let answeredUntilMs = -1
   let isAnswerOpen = false
 
@@ -128,8 +134,12 @@ export function createVoiceBridge() {
     isAnswerOpen = false
   }
 
-  function startDelegation(id: string, offsetMs: number): void {
-    pendingDelegation = { id, offsetMs }
+  function startDelegation(
+    id: string,
+    offsetMs: number,
+    modelText: string = '',
+  ): void {
+    pendingDelegation = { id, offsetMs, modelText }
   }
 
   /**
@@ -154,7 +164,7 @@ export function createVoiceBridge() {
       return null
     }
 
-    const { id, offsetMs } = pendingDelegation
+    const { id, offsetMs, modelText } = pendingDelegation
     const text = cleanTranscript(segments.at(-1)?.text ?? '')
 
     pendingDelegation = null
@@ -163,7 +173,7 @@ export function createVoiceBridge() {
     closedSegments = [...closedSegments, ...segments.slice(0, -1)]
     segments = []
 
-    return { delegationId: id, text }
+    return { delegationId: id, text, modelText: cleanTranscript(modelText) }
   }
 
   /**

@@ -1,16 +1,14 @@
 import type {
-  VoiceCallSeconds,
+  VoiceCallUsage,
   VoiceCallUsageResponse,
   VoiceChatModel,
 } from '#shared/types/voice-chat.d'
-import type {
-  VoiceChatEndReason,
-  VoiceChatProviderId,
-} from '#shared/utils/voice-chat'
+import type { VoiceChatEndReason } from '#shared/utils/voice-chat'
 import {
   clampVoiceCallSeconds,
   computeVoiceCallCost,
   findVoiceChatModel,
+  mergeVoiceCallTokens,
 } from '#shared/utils/voice-chat'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { createError } from 'evlog'
@@ -19,9 +17,9 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
 import { safeDecodePublicId } from '~~/server/utils/search/index-writer'
 import {
-  hangUpOpenAiLiveSession,
   VoiceChatProviderError,
-} from '~~/server/utils/voice-chat/openai-live'
+} from '~~/server/utils/voice-chat/provider-request'
+import { hangUpVoiceSession } from '~~/server/utils/voice-chat/sessions'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -75,7 +73,12 @@ export async function attachVoiceCallSession(
     .set({
       providerSessionId,
       startedAt: new Date(),
-      ...(model ? { cost: computeVoiceCallCost(model.price, call) } : {}),
+      ...(model
+        ? { cost: computeVoiceCallCost(model.price, {
+          activeSeconds: call.activeSeconds,
+          standbySeconds: call.standbySeconds,
+        }) }
+        : {}),
     })
     .where(and(
       eq(schema.voiceCalls.id, call.id),
@@ -138,15 +141,14 @@ export async function findVoiceCall(
 }
 
 /**
- * Stores the seconds the browser reports, and the end of the call with
- * `endReason`. The cost comes from the catalog price, never from the
- * browser. A later report never lowers the seconds or changes how a call
- * ended.
+ * Stores the seconds and tokens the browser reports, and the end of the call
+ * with `endReason`. The cost comes from the catalog price, never from the
+ * browser. A later report never lowers a count or changes how a call ended.
  */
 export async function saveVoiceCallUsage(
   db: DbClient,
   call: VoiceCallRow,
-  reported: VoiceCallSeconds,
+  reported: VoiceCallUsage,
   endReason: VoiceChatEndReason | null = null,
 ): Promise<VoiceCallUsageResponse> {
   const now = new Date()
@@ -154,15 +156,20 @@ export async function saveVoiceCallUsage(
   const elapsedSeconds = (until.getTime() - call.startedAt.getTime()) / 1_000
     + CLOCK_SLACK_SECONDS
   const seconds = clampVoiceCallSeconds(call, reported, elapsedSeconds)
+  const tokens = mergeVoiceCallTokens(call.usage, reported.tokens)
   const model = findVoiceChatModel(call.model)
   const cost = model
-    ? computeVoiceCallCost(model.price, seconds)
+    ? computeVoiceCallCost(model.price, {
+      ...seconds,
+      ...(tokens ? { tokens } : {}),
+    })
     : call.cost
   const isEnding = endReason !== null && !call.endedAt
 
   await db.update(schema.voiceCalls)
     .set({
       ...seconds,
+      ...(tokens ? { usage: tokens } : {}),
       cost,
       ...(isEnding ? { endedAt: now, endReason } : {}),
     })
@@ -178,17 +185,6 @@ export async function saveVoiceCallUsage(
     ...seconds,
     cost,
     endReason: call.endReason ?? endReason,
-  }
-}
-
-async function hangUpProviderSession(
-  provider: VoiceChatProviderId,
-  apiKey: string,
-  sessionId: string,
-): Promise<boolean> {
-  switch (provider) {
-    case 'openai':
-      return await hangUpOpenAiLiveSession({ apiKey, sessionId })
   }
 }
 
@@ -211,11 +207,14 @@ export async function hangUpVoiceCall(
       return
     }
 
-    const wasOpen = await hangUpProviderSession(
-      call.provider,
+    const wasOpen = await hangUpVoiceSession(call.provider, {
       apiKey,
-      call.providerSessionId,
-    )
+      sessionId: call.providerSessionId,
+    })
+
+    if (wasOpen === null) {
+      return
+    }
 
     logger.set({
       attributes: {

@@ -264,6 +264,200 @@ const GPT_LIVE_VOICES: VoiceChatVoice[] = [
 ]
 
 /**
+ * The Gemini Live voices. The API states the gender of each one, and it does
+ * not list `pulcherrima`, which the docs name. The last two are made for
+ * Ukrainian.
+ */
+const GEMINI_LIVE_VOICES: VoiceChatVoice[] = [
+  {
+    id: 'achernar',
+    name: 'Achernar',
+    presentation: 'feminine',
+    style: 'Soft',
+  },
+  {
+    id: 'aoede',
+    name: 'Aoede',
+    presentation: 'feminine',
+    style: 'Breezy',
+  },
+  {
+    id: 'autonoe',
+    name: 'Autonoe',
+    presentation: 'feminine',
+    style: 'Bright',
+  },
+  {
+    id: 'callirrhoe',
+    name: 'Callirrhoe',
+    presentation: 'feminine',
+    style: 'Easy-going',
+  },
+  {
+    id: 'despina',
+    name: 'Despina',
+    presentation: 'feminine',
+    style: 'Smooth',
+  },
+  {
+    id: 'erinome',
+    name: 'Erinome',
+    presentation: 'feminine',
+    style: 'Clear',
+  },
+  {
+    id: 'gacrux',
+    name: 'Gacrux',
+    presentation: 'feminine',
+    style: 'Mature',
+  },
+  {
+    id: 'kore',
+    name: 'Kore',
+    presentation: 'feminine',
+    style: 'Firm',
+  },
+  {
+    id: 'laomedeia',
+    name: 'Laomedeia',
+    presentation: 'feminine',
+    style: 'Upbeat',
+  },
+  {
+    id: 'leda',
+    name: 'Leda',
+    presentation: 'feminine',
+    style: 'Youthful',
+  },
+  {
+    id: 'sulafat',
+    name: 'Sulafat',
+    presentation: 'feminine',
+    style: 'Warm',
+  },
+  {
+    id: 'vindemiatrix',
+    name: 'Vindemiatrix',
+    presentation: 'feminine',
+    style: 'Gentle',
+  },
+  {
+    id: 'zephyr',
+    name: 'Zephyr',
+    presentation: 'feminine',
+    style: 'Bright',
+  },
+  {
+    id: 'achird',
+    name: 'Achird',
+    presentation: 'masculine',
+    style: 'Friendly',
+  },
+  {
+    id: 'algenib',
+    name: 'Algenib',
+    presentation: 'masculine',
+    style: 'Gravelly',
+  },
+  {
+    id: 'algieba',
+    name: 'Algieba',
+    presentation: 'masculine',
+    style: 'Smooth',
+  },
+  {
+    id: 'alnilam',
+    name: 'Alnilam',
+    presentation: 'masculine',
+    style: 'Firm',
+  },
+  {
+    id: 'charon',
+    name: 'Charon',
+    presentation: 'masculine',
+    style: 'Informative',
+  },
+  {
+    id: 'enceladus',
+    name: 'Enceladus',
+    presentation: 'masculine',
+    style: 'Breathy',
+  },
+  {
+    id: 'fenrir',
+    name: 'Fenrir',
+    presentation: 'masculine',
+    style: 'Excitable',
+  },
+  {
+    id: 'iapetus',
+    name: 'Iapetus',
+    presentation: 'masculine',
+    style: 'Clear',
+  },
+  {
+    id: 'orus',
+    name: 'Orus',
+    presentation: 'masculine',
+    style: 'Firm',
+  },
+  {
+    id: 'puck',
+    name: 'Puck',
+    presentation: 'masculine',
+    style: 'Upbeat',
+  },
+  {
+    id: 'rasalgethi',
+    name: 'Rasalgethi',
+    presentation: 'masculine',
+    style: 'Informative',
+  },
+  {
+    id: 'sadachbia',
+    name: 'Sadachbia',
+    presentation: 'masculine',
+    style: 'Lively',
+  },
+  {
+    id: 'sadaltager',
+    name: 'Sadaltager',
+    presentation: 'masculine',
+    style: 'Knowledgeable',
+  },
+  {
+    id: 'schedar',
+    name: 'Schedar',
+    presentation: 'masculine',
+    style: 'Even',
+  },
+  {
+    id: 'umbriel',
+    name: 'Umbriel',
+    presentation: 'masculine',
+    style: 'Easy-going',
+  },
+  {
+    id: 'zubenelgenubi',
+    name: 'Zubenelgenubi',
+    presentation: 'masculine',
+    style: 'Casual',
+  },
+  {
+    id: 'uk-ua-advisor-1',
+    name: 'Authoritative Advisor 1',
+    presentation: 'feminine',
+    language: 'Ukrainian',
+  },
+  {
+    id: 'uk-ua-advisor-2',
+    name: 'Authoritative Advisor 2',
+    presentation: 'masculine',
+    language: 'Ukrainian',
+  },
+]
+
+/**
  * Two-way voice models, curated by hand like the voice input catalog: the
  * providers list neither prices nor voices in a machine-readable form. This
  * file stays out of `providers/*.ts`, because that catalog is inlined into
@@ -288,9 +482,40 @@ export const VOICE_CHAT_MODELS: VoiceChatModel[] = [
     priceCheckedAt: '2026-12-24',
     voices: GPT_LIVE_VOICES,
     voicesSource: 'https://developers.openai.com/api/docs/guides/live-conversations',
+    voicesNote: 'Every voice speaks other languages too, with its own accent.',
     defaultVoices: {
       feminine: 'gleam',
       masculine: 'meridian',
+    },
+  },
+  {
+    id: 'gemini-live-1',
+    provider: 'google',
+    providerName: 'Google',
+    name: 'Gemini Live 1',
+    description: 'Two-way conversation with voices for many languages. Your '
+      + 'chat model answers the questions.',
+    default: true,
+    price: {
+      unit: 'token',
+      inputAudio: 3,
+      cachedInputAudio: 0.15,
+      outputAudio: 12,
+      inputText: 0.75,
+      cachedInputText: 0.0375,
+      outputText: 4.5,
+      typicalPerMinute: { from: 0.03, to: 0.08 },
+    },
+    priceSource: 'https://ai.google.dev/gemini-api/docs/pricing',
+    priceCheckedAt: '2026-12-25',
+    voices: GEMINI_LIVE_VOICES,
+    voicesSource: 'https://ai.google.dev/gemini-api/docs/live',
+    voicesNote: 'Every voice speaks many languages.',
+    dataNote: 'On a free Gemini API key, Google may use your voice to '
+      + 'improve its products, and people may review it.',
+    defaultVoices: {
+      feminine: 'kore',
+      masculine: 'puck',
     },
   },
 ]

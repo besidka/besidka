@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
     tools: Record<string, unknown>
     entries: Map<string, unknown>
   },
+  voiceCall: null as null | { id: string, provider: string, model: string },
   webSearchPrivateReadMode: 'ask' as 'blocked' | 'ask' | 'allow',
 }))
 
@@ -81,6 +82,14 @@ vi.mock('~~/server/utils/jev/roles', async (importOriginal) => {
     resolveJevRoleModel: mocks.resolveJevRoleModel,
     resolveJevRoleApiKey: mocks.resolveJevRoleApiKey,
   }
+})
+
+vi.mock('~~/server/utils/voice-chat/send', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('~~/server/utils/voice-chat/send')
+  >()
+
+  return { ...actual, resolveSendVoiceCall: async () => mocks.voiceCall }
 })
 
 vi.mock('~~/server/utils/features/send-features', () => ({
@@ -214,6 +223,7 @@ function createTextModel() {
 function createDb(input: {
   paidTierConfirmedAt?: Date | null
   storedMessages?: unknown[]
+  googleDataAt?: Date | null
 }) {
   const insertGet = vi.fn(async () => ({
     id: 'message-db-id',
@@ -242,7 +252,7 @@ function createDb(input: {
             projectId: null,
             project: null,
             branchedFromShareSlug: null,
-            googleDataAt: null,
+            googleDataAt: input.googleDataAt ?? null,
             holdsMarkedOrigin: 0,
             messages: input.storedMessages ?? [],
           })),
@@ -364,6 +374,7 @@ async function runSend(input: {
   paidTierConfirmedAt?: Date | null
   storedMessages?: unknown[]
   declaresProviderTool?: boolean
+  googleDataAt?: Date | null
 }) {
   const directModel = input.directModel ?? UNCONFIRMED_GEMINI
   const { model, doStream } = createTextModel()
@@ -376,6 +387,7 @@ async function runSend(input: {
   const created = createDb({
     paidTierConfirmedAt: input.paidTierConfirmedAt,
     storedMessages: input.storedMessages,
+    googleDataAt: input.googleDataAt,
   })
 
   vi.stubGlobal('useDb', () => created.db)
@@ -387,6 +399,7 @@ async function runSend(input: {
       model: directModel.modelId,
       tools: [],
       reasoning: 'off',
+      ...(mocks.voiceCall ? { voiceCallId: mocks.voiceCall.id } : {}),
       messages: [{
         id: 'user-public-1',
         role: 'user',
@@ -431,6 +444,7 @@ describe('chat send: Google tools withheld note', { timeout: 20_000 }, () => {
     vi.clearAllMocks()
     vi.unstubAllGlobals()
     mocks.writers = []
+    mocks.voiceCall = null
     mocks.flags = new Set(['tool-approvals', 'google.drive'])
     mocks.resolveJevRoleModel.mockResolvedValue(null)
     mocks.resolveJevRoleApiKey.mockResolvedValue(null)
@@ -495,6 +509,55 @@ describe('chat send: Google tools withheld note', { timeout: 20_000 }, () => {
         expect(sentToModel).not.toContain(text)
       }
     })
+
+  describe('while a voice reads the answer', () => {
+    it('offers no Google tool when the voice may not get the data',
+      async () => {
+        mocks.voiceCall = {
+          id: 'call-1',
+          provider: 'google',
+          model: 'gemini-live-1',
+        }
+
+        const result = await runSend({ directModel: OPENAI_MODEL })
+
+        expect(result.offeredToolNames).not.toContain('google__drive_search')
+        expect(result.storedAssistantParts[0]![0]).toEqual({
+          type: WITHHELD_PART_TYPE,
+          data: { reason: 'voice_may_not_receive_google_data' },
+        })
+        expect(JSON.stringify(result.modelCalls))
+          .toContain('while this voice reads the answers aloud')
+      })
+
+    it.each([
+      ['a paid Gemini key', 'google', new Date(1_000)],
+      ['OpenAI', 'openai', null],
+    ])('offers the tools with %s', async (_label, provider, confirmedAt) => {
+      mocks.voiceCall = { id: 'call-1', provider, model: 'voice-model' }
+
+      const result = await runSend({
+        directModel: OPENAI_MODEL,
+        paidTierConfirmedAt: confirmedAt,
+      })
+
+      expect(result.offeredToolNames).toContain('google__drive_search')
+    })
+
+    it('refuses the question when the chat already holds Google data',
+      async () => {
+        mocks.voiceCall = {
+          id: 'call-1',
+          provider: 'google',
+          model: 'gemini-live-1',
+        }
+
+        await expect(runSend({
+          directModel: OPENAI_MODEL,
+          googleDataAt: new Date(1_000),
+        })).rejects.toThrow()
+      })
+  })
 
   it('keeps a note stored on an earlier assistant message out of the '
     + 'history the model receives', async () => {

@@ -4,6 +4,7 @@ import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
   buildGoogleReconnectInstruction,
   GOOGLE_TOOLS_MODEL_REFUSED_INSTRUCTION,
+  GOOGLE_TOOLS_VOICE_REFUSED_INSTRUCTION,
 } from '#shared/utils/google-tools-withheld'
 import type { GoogleToolsWithheldReason } from '#shared/utils/google-tools-withheld'
 import { CHAT_SEARCH_INSTRUCTION } from '~~/server/utils/ai/chat-search-tools'
@@ -148,6 +149,10 @@ export function buildChatInstructions(
 
   if (googleToolsWithheldReason === 'model_may_not_receive_google_data') {
     instructions.push(GOOGLE_TOOLS_MODEL_REFUSED_INSTRUCTION)
+  } else if (
+    googleToolsWithheldReason === 'voice_may_not_receive_google_data'
+  ) {
+    instructions.push(GOOGLE_TOOLS_VOICE_REFUSED_INSTRUCTION)
   } else if (expiredGoogleClients?.length) {
     instructions.push(buildGoogleReconnectInstruction(expiredGoogleClients))
   }

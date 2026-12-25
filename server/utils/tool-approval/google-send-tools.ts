@@ -199,6 +199,7 @@ const WITHHELD_LOG_LABELS: Record<GoogleToolsUnavailableReason, string> = {
   provider_tool_not_removable: 'provider-tools-declared',
   model_may_not_receive_google_data: 'recipient-refused',
   gateway_needs_google_data: 'gateway-no-google-data',
+  voice_may_not_receive_google_data: 'voice-recipient-refused',
 }
 
 function withheldFor(
