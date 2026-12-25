@@ -3357,6 +3357,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/voice-chat/bridge.spec.ts',
     'tests/unit/utils/voice-chat/call.spec.ts',
     'tests/unit/utils/voice-chat/openai-live.spec.ts',
+    'tests/unit/utils/voice-chat/reply.spec.ts',
     'tests/unit/utils/voice-chat/speech-text.spec.ts',
   ]
   const voiceChatScreenTests = [
