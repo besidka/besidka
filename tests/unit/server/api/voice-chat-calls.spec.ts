@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { createError } from 'evlog'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
@@ -117,16 +115,6 @@ const SDP = 'v=0\r\nSECRET-OFFER'
 
 let testDb: ChatContextTestDb
 
-function readVoiceCallsDdl(): string {
-  return readFileSync(join(
-    process.cwd(),
-    '.drizzle/migrations/20261224231944_slow_whiplash/migration.sql',
-  ), 'utf-8')
-    .split('--> statement-breakpoint')
-    .filter(statement => !statement.includes('ALTER TABLE'))
-    .join('\n')
-}
-
 function messageId(index: number): string {
   return `01JFXB00000000000000000${String(index).padStart(3, '0')}`
 }
@@ -209,7 +197,6 @@ beforeEach(() => {
   } satisfies VoiceChatSettings
 
   testDb = createChatContextTestDb()
-  testDb.sqlite.exec(readVoiceCallsDdl())
   testDb.sqlite.exec(`
     CREATE TABLE keys (
       id integer PRIMARY KEY, user_id integer NOT NULL, provider text NOT NULL
@@ -471,6 +458,31 @@ describe('POST /voice-chat/calls/:id/usage and /end', () => {
       active_seconds: 100,
     })
     expect(readCalls()[0]!.ended_at).not.toBeNull()
+  })
+
+  it('tells what all calls of the chat cost', async () => {
+    const body = { activeSeconds: 60, standbySeconds: 0, reason: 'hangup' }
+
+    await start()
+    shiftCallStart(120)
+
+    expect(await call('end', body, 'pub-1')).toMatchObject({
+      cost: 0.05,
+      chatCost: 0.05,
+    })
+
+    await start()
+    shiftCallStart(120)
+
+    expect(await call('end', body, 'pub-2')).toMatchObject({
+      cost: 0.05,
+      chatCost: 0.1,
+    })
+
+    await start(null)
+    shiftCallStart(120)
+
+    expect(await call('end', body, 'pub-3')).toMatchObject({ chatCost: 0.05 })
   })
 
   it('ends even when the provider cannot be reached', async () => {

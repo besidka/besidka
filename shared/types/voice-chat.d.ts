@@ -93,6 +93,11 @@ export interface VoiceCallUsageResponse extends VoiceCallSeconds {
   endReason: VoiceChatEndReason | null
 }
 
+export interface VoiceCallEndResponse extends VoiceCallUsageResponse {
+  /** What all voice calls of the chat cost, with this one. */
+  chatCost: number
+}
+
 export interface VoiceCallTurnsResponse {
   saved: number
 }

@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getResearchCaps } from '#shared/utils/research-custom'
 
+const listChatVoiceCalls = vi.hoisted(() => vi.fn())
+
+vi.mock('~~/server/utils/voice-chat/cost', () => ({ listChatVoiceCalls }))
+
 function createChat(overrides: Partial<{
   id: string
   slug: string
@@ -135,6 +139,7 @@ describe('chat detail API — activeResearchJob visibility', () => {
   beforeEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
+    listChatVoiceCalls.mockResolvedValue([])
 
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('createError', (input: {
@@ -161,6 +166,21 @@ describe('chat detail API — activeResearchJob visibility', () => {
     vi.stubGlobal('useUserSession', vi.fn().mockResolvedValue({
       user: { id: '1' },
     }))
+  })
+
+  it('returns what the voice calls of the chat cost', async () => {
+    const { db } = createDb()
+
+    vi.stubGlobal('useDb', () => db)
+    listChatVoiceCalls.mockResolvedValue([{ cost: 0.25 }, { cost: 0.5 }])
+
+    const handler = await getChatHandler()
+    const result = await handler({
+      params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
+    } as any)
+
+    expect(result.voiceChatCost).toBe(0.75)
+    expect(listChatVoiceCalls).toHaveBeenCalledWith(db, 1, 'chat-1')
   })
 
   it('includes a pending job as the active research job', async () => {
@@ -359,6 +379,7 @@ describe('chat detail API — generated image reconstruction', () => {
   beforeEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
+    listChatVoiceCalls.mockResolvedValue([])
 
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('createError', (input: {

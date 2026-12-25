@@ -23,8 +23,15 @@ export interface VoiceCallChat {
   slug: string | null
   reply: ComputedRef<VoiceCallReply> | null
   lastUserMessageId: () => string | null
-  /** Resolves when the question is on its way; throws when it is not. */
-  ask: (question: string, callId: string) => Promise<void>
+  /**
+   * Resolves when the question is on its way; throws when it is not. The new
+   * chat page names the chat it created before it opens it.
+   */
+  ask: (
+    question: string,
+    callId: string,
+    onChatCreated?: (slug: string) => void,
+  ) => Promise<void>
   stop: () => void | Promise<void>
   /** Shows small talk that the server has just saved. */
   showTurns: (turns: VoiceCallSavedTurn[]) => Promise<void>

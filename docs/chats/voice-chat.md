@@ -4,9 +4,8 @@ Voice chat lets the user talk with the chat model out loud (BES-702, parent
 BES-16). It is not dictation: `docs/chats/voice-input.md` covers speech that
 becomes text in the composer.
 
-**State:** the server part, the browser part and the settings are built. The
-call cost in the chat cost and in the usage statistics, and the public legal
-texts, are not. The `voice-chat` flag is
+**State:** the server part, the browser part, the settings and the cost are
+built. The public legal texts are not. The `voice-chat` flag is
 `internalFeature` (off, admins only, with a Labs opt-in because it spends the
 user's key). The owner decides when users get it.
 
@@ -129,7 +128,9 @@ answer, mute and end. The text the user had typed comes back after the call.
 components, because the first question of a new chat moves the user from
 `/chats/new` to the page of the chat. Each chat page gives itself to the
 call with `bindChat`. The call waits up to 20 s for the page of the chat it
-created. When the user opens any other chat or page, it ends after 2 s.
+created. When the user opens any other chat, it ends at once, and on any other
+page after 2 s. A call keeps the slug of its own chat (`chatSlug`): its small
+talk and its cost go there, never to the chat that is on the screen.
 The composer hides when a chat is not scrolled to the end, but never during
 a call: End and Mute must stay in reach.
 
@@ -144,9 +145,10 @@ route, and the chat page then sends its first question with `voiceCallId`.
 
 **Small talk** is saved in the silence after it, so that the next question
 does not wait for it, and only when the chat model is not answering. After a
-refusal it is sent up to five more times. It is dropped in two cases: small
-talk before the first question of a new chat, because no chat exists yet, and
-small talk that is not saved yet when the user leaves the page. The chat shows the pairs without a reload. A
+refusal it is sent up to five more times, also after the user has opened
+another chat. It is dropped in two cases: small talk before the first question
+of a new chat, because no chat exists yet, and small talk that is not saved
+yet when the tab closes. The chat shows the pairs without a reload. A
 reopened chat skips them when it looks for the model of the last reply
 (`app/utils/last-reply-model.ts`), because no chat model wrote them. A
 branched chat keeps the texts and drops the mark of the call.
@@ -208,6 +210,13 @@ never lets them go down or pass the time since the start, and it computes the
 cost from the catalog. The figures are for display and statistics; OpenAI
 bills the user, not Besidka.
 
+The cost of all calls of a chat is in its total: in the chat panel (with its
+own badge), in "Chat total" of the message menu, in `/cost` and in
+`get_chat_cost`. The end route returns the new sum, so the menu is right
+without a reload. `/stats` counts the calls of the period with their time and
+cost. A shared chat never shows what the owner's calls cost. MCP neither
+shows nor changes the voice setting while the flag is internal.
+
 ## Logging
 
 `attributes.voiceChat`: action, outcome, provider, model, seed message count,
@@ -222,7 +231,6 @@ a restore.
 
 ## Not built yet
 
-- Call cost in the chat cost and the usage statistics
 - The Privacy Policy, Terms and notice texts. They must be live before the
   flag opens to users
 - Gemini Live (BES-703), and the turn-based chain for other keys (BES-704)

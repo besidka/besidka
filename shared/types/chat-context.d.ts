@@ -73,6 +73,12 @@ export interface ChatContextVoiceInput {
   seconds: number
 }
 
+/** The two-way voice calls of this chat, already included in `cost`. */
+export interface ChatContextVoiceChat {
+  amount: number
+  seconds: number
+}
+
 export interface ChatContextChat {
   id: string
   slug: string
@@ -83,6 +89,7 @@ export interface ChatContextChat {
   share: ChatContextShare | null
   cost: ChatContextCost | null
   voiceInput: ChatContextVoiceInput | null
+  voiceChat: ChatContextVoiceChat | null
   models: string[]
 }
 

@@ -62,6 +62,7 @@ const COST = {
   models: [],
   searches: [],
   voiceInputs: [],
+  voiceChats: [],
   total: { amount: 0.5, isEstimated: false },
 }
 

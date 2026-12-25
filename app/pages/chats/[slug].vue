@@ -1114,8 +1114,17 @@ const connectorConsentItems = computed<
   return getFirstConnectorConsentItems(chatSdk.messages)
 })
 
+const voiceCall = useVoiceCall()
+
 const selectedMessageInfo = computed(() => {
-  return resolveMessageMenuInfo(chatSdk.messages, selectedMessageId.value)
+  return resolveMessageMenuInfo(
+    chatSdk.messages,
+    selectedMessageId.value,
+    voiceCall.getChatCost(
+      String(route.params.slug),
+      chat.value?.voiceChatCost ?? 0,
+    ),
+  )
 })
 
 if (import.meta.client) {
