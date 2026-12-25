@@ -44,6 +44,7 @@ import {
   nameConnectorConsentError,
   readConnectorConsentRefusal,
 } from '~/utils/connector-consent-error'
+import { describeVoiceReply } from '~/utils/voice-chat/reply'
 import {
   getGenerateImageToolPart,
   isVisibleGenerateImageToolPart,
@@ -2826,37 +2827,18 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   const voiceTurnMessageIds = new Set<string>()
 
   const voiceReply = computed<VoiceCallReply>(() => {
-    const messages = sdkMessages.value.filter((message) => {
-      return !voiceTurnMessageIds.has(message.id)
+    return describeVoiceReply({
+      messages: sdkMessages.value.filter((message) => {
+        return !voiceTurnMessageIds.has(message.id)
+      }),
+      isActive: isReplyActive.value,
+      hasPendingApproval:
+        toolApprovalController.pendingApprovalIds.value.length > 0,
+      isErrorPart: (message, part) => {
+        return isChatErrorTextPart(part)
+          || isPersistedFailureTextPart(message, part)
+      },
     })
-    const questionIndex = messages.findLastIndex((message) => {
-      return message.role === 'user'
-    })
-    const parts = messages
-      .slice(questionIndex + 1)
-      .flatMap(message => message.parts)
-    const hasError = parts.some((part) => {
-      return isChatErrorTextPart(part)
-    }) || messages.some((message, index) => {
-      return index > questionIndex && message.parts.some((part) => {
-        return isPersistedFailureTextPart(message, part)
-      })
-    })
-    const text = hasError
-      ? ''
-      : parts
-        .flatMap(part => part.type === 'text' ? [part.text] : [])
-        .join('\n\n')
-
-    if (isReplyActive.value) {
-      return { phase: 'running', text }
-    }
-
-    if (toolApprovalController.pendingApprovalIds.value.length > 0) {
-      return { phase: 'approval', text }
-    }
-
-    return { phase: hasError ? 'failed' : 'done', text }
   })
 
   /** Small talk that the server saved goes under the last reply. */
