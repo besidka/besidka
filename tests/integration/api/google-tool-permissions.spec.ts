@@ -9,6 +9,7 @@ import { GOOGLE_SCOPES } from '#shared/utils/google-scopes'
 import * as schema from '~~/server/db/schema'
 import {
   createMemoryExtractionTestDb,
+  seedSession,
   seedUser,
 } from '../../setup/helpers/memory-extraction-db'
 import type {
@@ -18,6 +19,7 @@ import { createSkillsRouteEvent } from '../../setup/helpers/skills-route'
 import type { SkillsRouteEvent } from '../../setup/helpers/skills-route'
 import { createFakeConnectorKv } from '../../setup/helpers/connectors-oauth'
 
+const SESSION_TOKEN = 'session-token'
 const ORIGIN = 'https://besidka.com'
 
 const mocks = vi.hoisted(() => ({
@@ -135,13 +137,17 @@ describe('Google tool permission routes', () => {
     testDb = createMemoryExtractionTestDb()
     userId = await seedUser(testDb.db, null)
     sessionUserId = userId
+    await seedSession(testDb.db, userId, { token: SESSION_TOKEN })
 
     kv = createFakeConnectorKv()
 
     vi.stubGlobal('useDb', () => testDb.db)
     vi.stubGlobal('useKV', () => kv)
     vi.stubGlobal('useUserSession', async () => {
-      return { user: { id: String(sessionUserId) } }
+      return {
+        user: { id: String(sessionUserId) },
+        session: { token: SESSION_TOKEN },
+      }
     })
     vi.stubGlobal('useUnauthorizedError', () => {
       throw Object.assign(new Error('Unauthorized'), { status: 401 })
@@ -839,6 +845,43 @@ describe('Google tool permission routes', () => {
 
         expect(blocked.unchanged).toEqual([])
         expect(await rows()).toHaveLength(10)
+      })
+
+      describe('after a sign-in older than ten minutes', () => {
+        beforeEach(async () => {
+          await testDb.db.delete(schema.sessions)
+          await seedSession(testDb.db, userId, {
+            token: SESSION_TOKEN,
+            ageMinutes: 11,
+          })
+        })
+
+        it.each([
+          ['one write tool', { tool: 'google__gmail_create_draft' }],
+          ['the write tools of a service', { service: 'gmail', kind: 'write' }],
+          ['a whole service', { service: 'drive' }],
+        ])('refuses "allow" for %s and saves nothing', async (_, target) => {
+          expect(await failureOf(put({ ...target, mode: 'allow' })))
+            .toMatchObject({ status: 403, code: 'recent_sign_in_required' })
+          expect(await rows()).toHaveLength(0)
+        })
+
+        it('still sets "allow" for read tools', async () => {
+          await put({ tool: GOOGLE_GMAIL_SEARCH_TOOL_NAME, mode: 'allow' })
+          await put({ service: 'gmail', kind: 'read', mode: 'allow' })
+
+          expect(await rows()).toHaveLength(2)
+        })
+
+        it('still sets "ask" and "blocked" for every tool', async () => {
+          await put({ service: 'gmail', mode: 'blocked' })
+
+          expect(await rows()).toHaveLength(3)
+
+          await put({ service: 'gmail', mode: 'ask' })
+
+          expect(await rows()).toHaveLength(0)
+        })
       })
 
       it('turns "allow" back to "ask" by deleting the row', async () => {

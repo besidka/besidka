@@ -1855,6 +1855,19 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/auth-oauth.spec.ts',
   ]
 
+  const recentSignInTests = [
+    'tests/unit/composables/recent-sign-in.spec.ts',
+    'tests/unit/composables/google-entries.spec.ts',
+    'tests/unit/composables/google-tool-permissions.spec.ts',
+    'tests/unit/components/Profile/Google/OwnClient.spec.ts',
+    'tests/unit/components/Profile/Connectors/GoogleDetailPanel.spec.ts',
+    'tests/integration/api/google-byo.spec.ts',
+    'tests/integration/api/google-byo-kill-switch.spec.ts',
+    'tests/integration/api/google-tool-permissions.spec.ts',
+    'tests/integration/api/auth-email-sign-in.spec.ts',
+    'tests/integration/api/auth-social-sign-in.spec.ts',
+  ]
+
   const googleByoClientTests = [
     'tests/unit/utils/google-byo.spec.ts',
     'tests/unit/utils/google-byo-guide.spec.ts',
@@ -3889,6 +3902,11 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/server/utils/mcp/private-tool.spec.ts',
         'tests/unit/utils/research/start.spec.ts',
       ],
+    },
+    {
+      pattern:
+        /^(shared\/utils\/recent-sign-in\.ts|server\/utils\/auth-recent-sign-in\.ts|app\/composables\/recent-sign-in\.ts)$/,
+      tests: recentSignInTests,
     },
     {
       pattern: /^server\/db\/schemas\/auth\.ts$/,

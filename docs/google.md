@@ -1440,10 +1440,23 @@ guide says nothing about it beyond the generic instruction.
   stolen session of a connected user can therefore use the own-client tools
   within their caps (5 reads a tool and 10 writes a message, 30 writes an
   hour, approvals, the data guard).
-- The audit's recommendation is an OPEN owner decision, not built: a fresh
-  re-authentication before saving the client, starting with `gmail-read`,
-  `gmail-compose` and `drive-write`, and before setting Always allow on a
-  write tool, plus a nudge to turn on 2FA.
+- Three steps need a sign-in from the last ten minutes (BES-509), so a stolen
+  session cannot widen that access: saving or replacing the client, starting
+  a connection whose request holds `gmail-read`, `gmail-compose` or
+  `drive-write`, and Always allow on a write tool that runs on the own
+  client. `assertRecentSignIn` (`server/utils/auth-recent-sign-in.ts`) reads
+  `createdAt` of the D1 session row, not the cached session. Better Auth sets
+  it once per sign-in, with any method (password with 2FA, passkey, OAuth),
+  and keeps it when it extends the session or when the user turns on 2FA. The
+  answer is a 403 with the code `recent_sign_in_required`; the app shows a
+  dialog that signs the user out and brings them back to the same place.
+- The own client's granted capabilities are sent again with every connect, so
+  adding Calendar to a grant that holds Gmail also needs the recent sign-in.
+- What only takes access away never needs it: Disconnect, Delete client, "ask"
+  and "blocked". Always allow on a read tool, a connection with only
+  `drive-read` or `calendar`, and Besidka's own client do not need it either.
+- The own-client card also asks a user without 2FA to turn it on. It is a
+  hint, not a condition.
 - Known limits: (L2) there is no per-user daily cap on failed token
   exchanges; (L3) the KV rate limiter is read-then-write, a flood guard and
   not exact accounting; (L4) the check that a pasted client is not Besidka's

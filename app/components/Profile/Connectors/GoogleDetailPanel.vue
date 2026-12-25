@@ -457,7 +457,9 @@ const props = defineProps<{
 const { data, status, refresh, entries } = useGoogleEntries()
 const actions = useGoogleEntryActions()
 const { isBusy, announcement } = actions
-const permissions = useGoogleToolPermissions()
+const permissions = useGoogleToolPermissions(() => {
+  return buildGoogleEntryPath(props.entryId)
+})
 const ownClientFeature = useFeature('google.byo')
 const docsEditFeature = useFeature('google.docs-edit')
 const isInfoOpen = shallowRef<boolean>(false)

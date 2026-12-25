@@ -42,6 +42,7 @@ const {
   successMock,
   errorMock,
   infoMock,
+  signOutMock,
 } = vi.hoisted(() => ({
   fetchMock: vi.fn(),
   refreshMock: vi.fn(),
@@ -50,10 +51,13 @@ const {
   successMock: vi.fn(),
   errorMock: vi.fn(),
   infoMock: vi.fn(),
+  signOutMock: vi.fn(),
 }))
 
 const statusData = ref<GoogleConnectionStatusResponse | null>(null)
 const mockRoute = reactive<{ query: Record<string, unknown> }>({ query: {} })
+const user = ref<{ twoFactorEnabled: boolean } | null>(null)
+const session = ref<{ createdAt: Date } | null>(null)
 const gmailFeature = ref<{ active: boolean }>({ active: true })
 const calendarFeature = ref<{ active: boolean }>({ active: true })
 
@@ -78,6 +82,9 @@ mockNuxtImport('useGoogleConnection', () => {
 })
 mockNuxtImport('$fetch', () => fetchMock)
 mockNuxtImport('useConfirm', () => confirmMock)
+mockNuxtImport('useAuth', () => {
+  return () => ({ user, session, signOut: signOutMock })
+})
 mockNuxtImport('navigateTo', () => navigateToMock)
 mockNuxtImport('useRoute', () => () => withRouteDefaults(mockRoute))
 mockNuxtImport('useSuccessMessage', () => successMock)
@@ -135,6 +142,9 @@ async function mountOwnClient() {
 describe('Profile/Google/OwnClient', () => {
   beforeEach(() => {
     setByo({})
+    user.value = { twoFactorEnabled: false }
+    session.value = { createdAt: new Date(0) }
+    signOutMock.mockReset()
     mockRoute.query = {}
     gmailFeature.value = { active: true }
     calendarFeature.value = { active: false }
@@ -541,6 +551,100 @@ describe('Profile/Google/OwnClient', () => {
 
     expect(alert.attributes('role')).toBe('alert')
     expect(alert.text()).not.toContain(CLIENT_SECRET)
+  })
+
+  async function fillClient(wrapper: Awaited<
+    ReturnType<typeof mountOwnClient>
+  >) {
+    await wrapper.get('[data-testid="google-byo-client-id"]')
+      .setValue(CLIENT_ID)
+    await wrapper.get('[data-testid="google-byo-client-secret"]')
+      .setValue(CLIENT_SECRET)
+    await wrapper.get('[data-testid="google-byo-acknowledge"]').setValue(true)
+  }
+
+  it('says that a new sign-in is needed once the form is used after an old '
+    + 'one', async () => {
+    const wrapper = await mountOwnClient()
+    const notice = '[data-testid="google-byo-sign-in-notice"]'
+
+    expect(wrapper.find(notice).exists()).toBe(false)
+
+    await wrapper.get('[data-testid="google-byo-client-id"]').setValue('1')
+
+    expect(wrapper.get(notice).text()).toContain('from the last 10 minutes')
+
+    await wrapper.get('[data-testid="google-byo-sign-in-again"]')
+      .trigger('click')
+    await flushPromises()
+
+    expect(signOutMock).toHaveBeenCalledWith({
+      redirectTo: '/signin?next=%2Fprofile%2Fkeys%3Ftab%3Dgoogle',
+    })
+  })
+
+  it('shows no sign-in notice after a recent sign-in', async () => {
+    session.value = { createdAt: new Date() }
+
+    const wrapper = await mountOwnClient()
+
+    await fillClient(wrapper)
+
+    expect(wrapper.find('[data-testid="google-byo-sign-in-notice"]').exists())
+      .toBe(false)
+  })
+
+  it('opens the sign-in dialog when the server refuses the save or the '
+    + 'connect for an old sign-in', async () => {
+    setByo({ hasClient: true })
+    confirmMock.mockResolvedValueOnce({ label: 'Save', index: 0 })
+    confirmMock.mockResolvedValue(null)
+    fetchMock.mockRejectedValue(Object.assign(new Error('Refused'), {
+      data: {
+        message: 'Sign in again to continue',
+        data: { code: 'recent_sign_in_required' },
+      },
+    }))
+
+    const wrapper = await mountOwnClient()
+
+    await fillClient(wrapper)
+    await wrapper.get('[data-testid="google-byo-client-form"]')
+      .trigger('submit')
+    await flushPromises()
+
+    expect(confirmMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: ['Sign in again'] }),
+    )
+    expect(wrapper.find('[data-testid="google-byo-save-error"]').exists())
+      .toBe(false)
+
+    confirmMock.mockClear()
+    await wrapper.get('[data-testid="google-byo-capability-gmail-read"]')
+      .setValue(true)
+    await wrapper.get('[data-testid="google-byo-connect"]').trigger('click')
+    await flushPromises()
+
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(errorMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="google-byo-connect"]').classes())
+      .not.toContain('btn-disabled')
+  })
+
+  it('suggests two-factor authentication only while it is off', async () => {
+    const nudge = '[data-testid="google-byo-two-factor-nudge"]'
+    const wrapper = await mountOwnClient()
+
+    expect(wrapper.get(nudge).text())
+      .toContain('Turn on two-factor authentication')
+    expect(linkTarget(
+      wrapper.getComponent('[data-testid="google-byo-two-factor-link"]'),
+    )).toBe('/profile/security')
+
+    user.value = { twoFactorEnabled: true }
+    await flushPromises()
+
+    expect(wrapper.find(nudge).exists()).toBe(false)
   })
 
   it('says a client is saved and never shows it', async () => {

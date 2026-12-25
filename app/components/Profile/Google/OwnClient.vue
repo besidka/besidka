@@ -85,6 +85,28 @@
     </p>
     <ProfileGoogleLimitedUse />
     <template v-if="byo.canManage">
+      <div
+        v-if="needsTwoFactorNudge"
+        class="alert alert-soft alert-info text-sm"
+        data-testid="google-byo-two-factor-nudge"
+      >
+        <Icon
+          name="lucide:info"
+          size="16"
+          class="shrink-0"
+        />
+        <p>
+          Your own client can open your mail and files. Turn on two-factor
+          authentication on the
+          <NuxtLink
+            to="/profile/security"
+            class="link"
+            data-testid="google-byo-two-factor-link"
+          >
+            Security page</NuxtLink>
+          to protect your account.
+        </p>
+      </div>
       <p
         v-if="nextStepVerb"
         class="text-sm"
@@ -121,7 +143,7 @@
           >{{ byo.redirectUri }}</code>
           <button
             type="button"
-            class="btn btn-ghost btn-sm btn-circle"
+            class="btn btn-ghost btn-sm btn-circle hitslop"
             aria-label="Copy the redirect URI"
             data-testid="google-byo-copy-redirect"
             @click="copyRedirectUri"
@@ -236,6 +258,36 @@
               for it.
             </span>
           </label>
+          <div
+            v-if="showsSignInNotice"
+            role="status"
+            class="alert alert-soft alert-warning !items-start text-sm"
+            data-testid="google-byo-sign-in-notice"
+          >
+            <Icon
+              name="lucide:triangle-alert"
+              size="16"
+              class="mt-0.5 shrink-0"
+            />
+            <div class="grid gap-2">
+              <p>
+                Saving a client needs a sign-in from the last
+                {{ RECENT_SIGN_IN_WINDOW_MINUTES }} minutes. Sign in again
+                first, because this form is cleared when you do.
+              </p>
+              <div>
+                <UiButton
+                  text="Sign in again"
+                  size="sm"
+                  mode="warning"
+                  normal-case
+                  class="hitslop"
+                  data-testid="google-byo-sign-in-again"
+                  @click="signInAgain"
+                />
+              </div>
+            </div>
+          </div>
           <div
             v-if="saveError"
             role="alert"
@@ -529,6 +581,7 @@ import type {
   GooglePartialCalendarAccess,
 } from '#shared/utils/google-connections'
 import type { GoogleCapability } from '#shared/utils/google-scopes'
+import { RECENT_SIGN_IN_WINDOW_MINUTES } from '#shared/utils/recent-sign-in'
 import { reportGoogleConnectResult } from '~/utils/google-connect-results'
 
 type ConnectionState = 'none' | 'connected' | 'needs_reauth'
@@ -624,6 +677,8 @@ const props = withDefaults(defineProps<{
 })
 
 const route = useRoute()
+const { user } = useAuth()
+const recentSignIn = useRecentSignIn()
 const isBusy = shallowRef<boolean>(false)
 const announcement = shallowRef<string>('')
 const saveError = shallowRef<string>('')
@@ -807,6 +862,16 @@ const canSaveClient = computed<boolean>(() => {
     && isAcknowledged.value
 })
 
+const needsTwoFactorNudge = computed<boolean>(() => {
+  return !!user.value && !user.value.twoFactorEnabled
+})
+
+const showsSignInNotice = computed<boolean>(() => {
+  const hasInput = !!clientId.value || !!clientSecret.value
+
+  return hasInput && !recentSignIn.hasRecentSignIn()
+})
+
 const showsConnectionControls = computed<boolean>(() => {
   return !props.reduced || byo.value?.canManage !== true
 })
@@ -874,6 +939,10 @@ async function confirmReplacement(): Promise<boolean> {
   return !!confirmation
 }
 
+async function signInAgain() {
+  await recentSignIn.signInAgain(GOOGLE_CONNECT_KEYS_RETURN_PATH)
+}
+
 async function saveClient() {
   if (!canSaveClient.value) {
     saveError.value = 'Enter a client id ending in '
@@ -914,6 +983,12 @@ async function saveClient() {
     )
     announcement.value = 'Google OAuth client saved.'
   } catch (exception) {
+    if (
+      recentSignIn.promptOnRefusal(exception, GOOGLE_CONNECT_KEYS_RETURN_PATH)
+    ) {
+      return
+    }
+
     const parsedException = parseError(exception)
 
     saveError.value = parsedException.why
@@ -978,13 +1053,20 @@ async function connect() {
 
     await navigateTo(authorizationUrl, { external: true })
   } catch (exception) {
+    isBusy.value = false
+
+    if (
+      recentSignIn.promptOnRefusal(exception, GOOGLE_CONNECT_KEYS_RETURN_PATH)
+    ) {
+      return
+    }
+
     const parsedException = parseError(exception)
 
     useErrorMessage(
       parsedException.message || 'Google could not be connected',
       parsedException.why,
     )
-    isBusy.value = false
   }
 }
 
