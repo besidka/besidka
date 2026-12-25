@@ -12,26 +12,41 @@ user's key). The owner decides when users get it.
 ## How it works
 
 A live voice model listens and speaks, on the user's own key: GPT-Live 1.2
-(OpenAI, the default) or Gemini Live 1 (Google, BES-703). The user picks it
-in Preferences. Without a choice the call uses the first provider with a key,
-OpenAI before Google. A picked model without a key never moves to another
-provider. The voice model answers greetings and thanks itself and hands every question of
+(OpenAI, the default), Gemini Live 1 (Google, BES-703), Grok Voice 3.0 (xAI,
+BES-711) or GPT-Live 1.2 through Vercel AI Gateway (BES-711). The user picks
+it in Preferences. Without a choice the call uses the first provider with a
+key, in the order OpenAI, Google, xAI. A gateway model has no default: it is
+used only when the user picked it. A picked model without a key never moves to
+another provider. The voice model answers greetings and thanks itself and hands every question of
 substance to the chat model picked in the model picker (owner decision,
 2026-12-24). So the answer has the same model, tools, memory and history as a
 typed message, and stays in the chat.
 
-1. The browser makes a WebRTC offer and posts it to the start route.
-2. The server creates the session with the user's key and returns the
-   provider's answer. The key never reaches the browser.
+1. The browser posts the kind of connection of the picked model to the start
+   route: a WebRTC offer (OpenAI, Google) or only `websocket` (xAI, Vercel).
+2. The server creates the session, or a short-lived token for a socket, with
+   the user's key and returns the provider's answer. The key never reaches
+   the browser.
 3. Audio flows between the browser and the provider. Besidka never sees it.
 4. The voice model signals that a question needs the chat model. The browser
    sends that question through the normal send route and gives the reply back
    to be spoken.
 
-Direct keys only for now. Vercel AI Gateway and OpenRouter have live voice
-too (BES-711, BES-713). Cloudflare AI Gateway cannot be used: its live session
-needs the provider key and the Cloudflare token in the browser. Anthropic and
-Moonshot AI have no voice API. A direct key never goes through a gateway.
+OpenRouter has live voice too (BES-713). Cloudflare AI Gateway cannot be used:
+its live session needs the provider key and the Cloudflare token in the
+browser. Anthropic and Moonshot AI have no voice API. A direct key never goes
+through a gateway.
+
+**Route.** A model has a `provider` (whose model it is) and sometimes a
+`gateway`. `getVoiceChatRoute` gives the gateway or the provider: whose key is
+used, whose notice the user accepted, which code speaks the protocol. The page
+sends the id of the model whose protocol it speaks. When the user changed the
+model in another tab, the start route answers 409 `voice-chat-model-changed`
+before it spends anything.
+
+A gateway model never starts on its own, so a user whose only key is one of a
+gateway has no model yet. `findVoiceChatModelToPick` names the one to pick, in
+the chat and in Preferences.
 
 ## Files
 
@@ -41,9 +56,9 @@ Moonshot AI have no voice API. A direct key never goes through a gateway.
 | Shared rules | `shared/utils/voice-chat.ts`: limits, zod schemas, model and voice choice, settings merge, seconds and cost. Types in `shared/types/voice-chat.d.ts` |
 | Table | `server/db/schemas/voice-calls.ts`, `messages.voice_call_id`, `user_settings.voice_chat` |
 | Routes | `server/api/v1/voice-chat/calls/` |
-| Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `transports.ts` (picks one by provider), `webrtc-session.ts` (the connection, the same for all), `openai-live.ts` and `google-live.ts` (the events of each), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `speech-text.ts` (Markdown to spoken sentences), `heard-sound.ts` |
+| Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `transports.ts` (picks one by route), `webrtc-session.ts` and `websocket-session.ts` (the two kinds of connection), `openai-live.ts`, `google-live.ts`, `xai-voice.ts` and `vercel-live.ts` (the events of each), `pcm.ts`, `pcm-capture.ts` and `pcm-player.ts` (the sound of a socket), `silence-watch.ts` (standby where the provider has none), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `speech-text.ts` (Markdown to spoken sentences), `heard-sound.ts` |
 | Screen | `app/composables/voice-call.ts` (the one call of the app), `app/components/ChatInput/VoiceCall/` (start button, bar, notice), `app/components/Settings/VoiceChat.vue` |
-| Server helpers | `server/utils/voice-chat/`: `send.ts` (the mark and the spoken style in the send route), `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `sessions.ts` (picks the provider), `openai-live.ts`, `google-live.ts`, `provider-request.ts`, `provider-errors.ts`, `settings.ts` |
+| Server helpers | `server/utils/voice-chat/`: `send.ts` (the mark and the spoken style in the send route), `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `sessions.ts` (picks the provider), `openai-live.ts`, `google-live.ts`, `xai-voice.ts`, `vercel-live.ts`, `provider-request.ts`, `provider-errors.ts`, `settings.ts` |
 
 ## Routes
 
@@ -163,6 +178,62 @@ The key stays on the server. The offer goes to Google with a token of this one
 session, so the connection cannot change the instructions, the voice or the
 function.
 
+## Sound over a socket
+
+xAI and Vercel offer browsers a WebSocket only, so the app does what WebRTC
+does by itself:
+
+- **Out.** An AudioWorklet reads the microphone, and the sound goes out as
+  16-bit mono PCM at 24 kHz in small pieces. A mute sends silence.
+- **In.** Each piece is planned right after the one before it on the clock of
+  the `AudioContext`, and leaves through a hidden `audio` element, so that the
+  echo cancellation of the browser knows the sound.
+- **Interruptions.** The player drops what it has not played yet. This matters
+  for Grok, which sends seconds of sound at once.
+- **Opening.** The server returns the address, the subprotocols with the token
+  and the first events. The browser sends those events as they are. Unlike
+  with WebRTC, a user can change their own session with browser tools. That is
+  harmless: it is their own key and their own chat, and the Google data check
+  runs on the server before a token exists.
+- **An end from the server is not possible**: there is no session id and no
+  hang-up request. The socket closes with the tab.
+
+## Grok Voice
+
+Test calls on 2026-12-25 gave these rules (`xai-voice.ts`):
+
+- **The question** is the function call `ask_besidka`, as with Gemini, and the
+  final transcript of the user is the text.
+- **The answer.** The result of the call is sent at once and says that the
+  answer comes. Then each piece goes in as `force_message`, which Grok reads
+  word for word. Notes go in as `response.create` with their own instructions.
+- **The user speaks while the answer is on its way.** A `force_message` sent
+  then replaces Grok's own reply, and with it the call with the new question.
+  So the app waits for that reply first, for at most three seconds.
+- **Each text costs $0.004**, so the last messages of the chat go into the
+  instructions, answers are sent in larger pieces, and silent context is not
+  sent.
+- **Language.** `language_hint` takes the voice input language. xAI ignores a
+  bare `es` and `pt`, so these get a region.
+- **Errors.** A wrong key gets 400 with the cause only as a sentence, which
+  repeats a part of the key. `provider-request.ts` turns it into a code and
+  drops the sentence.
+- **Grok reads the whole answer.** GPT-Live leaves out what the question did
+  not ask for. The chat shows the whole answer with both.
+- **Time.** xAI bills every minute of an open connection.
+
+## Vercel AI Gateway
+
+The gateway speaks the events of GPT-Live, so `vercel-live.ts` reuses the code
+of `openai-live.ts`. Differences, from test calls on 2026-12-25:
+
+- It refuses `wake_policy` and `idle_timeout_s`, so there is no standby at the
+  provider. The browser counts the silence itself and ends the call after the
+  same time. Every second costs the active price.
+- The token is for one session and one model.
+- `store: false` goes upstream. The gateway has no way to ask for zero data
+  retention for a live session, so a chat with Google data cannot use it.
+
 ## On the screen
 
 **The start button** sits next to the dictation button. It shows when the
@@ -217,15 +288,18 @@ awake during a call through the wake lock that running replies use too.
   or project instructions.
 - Later in the call, the replies of the chat model, to speak them.
 
-`store: false` asks the provider to keep no recording. With GPT-Live the
-browser may send only five client events; with Gemini the token fixes the
-session. Neither can change the instructions or the voice.
+`store: false` asks OpenAI, Google and Vercel to keep no recording. xAI has no
+such option: it keeps API data for 30 days, unless the user's team has zero
+data retention. With GPT-Live directly the browser may send only five client
+events; with Gemini the token fixes the session. Neither can change the
+instructions or the voice. For a socket see "Sound over a socket".
 
 **Google data.** The voice provider is a recipient like the chat model, so
 `assertGoogleDataRecipient` checks it at the start of a call and again with
 each spoken question, also when a reply goes on after an approval during the
-call. OpenAI on the user's key is allowed. Gemini is allowed only with a key
-the user confirmed as paid. In a call whose voice may not get the data, no
+call. OpenAI and xAI on the user's key are allowed. Gemini is allowed only with a
+key the user confirmed as paid. Vercel AI Gateway is refused, because a live
+session cannot ask for zero data retention. In a call whose voice may not get the data, no
 Google tool is offered, and the chat says why
 (`voice_may_not_receive_google_data`).
 
@@ -236,7 +310,8 @@ Google tool is offered, and the chat says why
 `noticeAckProviders`. A switch between female and male, or between
 providers, keeps the voice picked under each. A retired voice falls back to
 the default of the same presentation: Gleam or Meridian for GPT-Live, Kore or
-Puck for Gemini. The presentation comes from the provider: OpenAI's voice
+Puck for Gemini, Eve or Leo for Grok. The two routes of GPT-Live share one
+choice of voice. The presentation comes from the provider: OpenAI's voice
 table (`marin` has none there) and Google's voices API (`pulcherrima` is not
 in it), so those two are not offered. Two Gemini voices are made for
 Ukrainian, no GPT-Live voice is. A new choice applies from the next
@@ -270,6 +345,12 @@ cheaper. A 40 s test call cost $0.026, so the settings show "about $0.03 to
 $0.08 a minute". It has no standby; the browser counts one after 60 s without
 speech.
 
+Grok Voice 3.0 costs $0.08 for a minute and $0.004 for each text sent to it
+during the call. xAI counts one for each `conversation.item.create`. Whether a
+`force_message` counts is not documented, so the estimate counts every one and
+can be a little too high. GPT-Live through Vercel costs $0.05 for a minute,
+silence included.
+
 The browser reports seconds from the provider's usage events. The server
 never lets them go down or pass the time since the start, and it computes the
 cost from the catalog. Token counts never go down either. The figures are for display and
@@ -298,6 +379,5 @@ a restore.
 
 - The notice about the new legal texts. The change that opens the flag to
   users must add it (`docs/legal.md`, "Voice chats (BES-702): decisions")
-- xAI Grok Voice and Vercel AI Gateway (BES-711), one picker for dictation and
-  voice chats (BES-712), OpenRouter (BES-713), and the turn-based chain for
+- One picker for dictation and voice chats (BES-712), OpenRouter (BES-713), and the turn-based chain for
   other keys (BES-704)

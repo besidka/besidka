@@ -1,16 +1,18 @@
 import { createError } from 'evlog'
 import {
+  NO_CREDIT_REASON,
+  REFUSED_KEY_REASON,
   SPENDING_CAP_REASON,
   VoiceChatProviderError,
 } from '~~/server/utils/voice-chat/provider-request'
 
 const EXPIRED_KEY_REASONS = new Set(['expired_secret_key', 'expired_api_key'])
 
-/** Google answers 400 for a key that it does not know. */
-const REFUSED_KEY_REASONS = new Set(['API_KEY_INVALID'])
+/** Google and xAI answer 400 for a key that they do not know. */
+const REFUSED_KEY_REASONS = new Set(['API_KEY_INVALID', REFUSED_KEY_REASON])
 
 const NO_CREDIT_REASONS = new Set([
-  'insufficient_quota',
+  NO_CREDIT_REASON,
   'billing_hard_limit_reached',
 ])
 

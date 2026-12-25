@@ -18,10 +18,13 @@ async function connected() {
   const transport = createGoogleLiveTransport({
     microphone: { getAudioTracks: () => [] } as unknown as MediaStream,
     speaker: speaker as unknown as HTMLAudioElement,
+    audioContext: {} as AudioContext,
     onEvent: event => events.push(event),
   })
   const { channel, label } = FakePeer.last
-  const connecting = transport.connect(async () => 'answer-sdp')
+  const connecting = transport.connect(async () => {
+    return { type: 'webrtc', sdp: 'answer-sdp' }
+  })
 
   channel.isBinary = true
   await vi.advanceTimersByTimeAsync(0)

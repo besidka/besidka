@@ -7,6 +7,17 @@ const SPENDING_CAP_TEXT = /\bspend(ing)? cap\b/i
 
 export const SPENDING_CAP_REASON = 'spending_cap_reached'
 
+/** xAI answers 400 for a wrong key and names the cause only in a sentence. */
+const REFUSED_KEY_TEXT = /\b(incorrect|invalid) api key\b/i
+
+const NO_CREDIT_TEXT = /\bcredits\b/i
+
+export const REFUSED_KEY_REASON = 'invalid_api_key'
+
+export const NO_CREDIT_REASON = 'insufficient_quota'
+
+const flatErrorSchema = z.object({ error: z.string() })
+
 const providerErrorSchema = z.object({
   error: z.object({
     code: z.unknown(),
@@ -31,8 +42,26 @@ export class VoiceChatProviderError extends Error {
   }
 }
 
-/** Google wraps some errors in an array and hides the cause in `details`. */
+/** The text itself never leaves this function: it repeats a part of the key. */
+function readFlatErrorReason(text: string): string | null {
+  if (REFUSED_KEY_TEXT.test(text)) {
+    return REFUSED_KEY_REASON
+  }
+
+  return NO_CREDIT_TEXT.test(text) ? NO_CREDIT_REASON : null
+}
+
+/**
+ * Google wraps some errors in an array and hides the cause in `details`. xAI
+ * sends `error` as a sentence.
+ */
 function readErrorReason(body: unknown): string | null {
+  const flat = flatErrorSchema.safeParse(body)
+
+  if (flat.success) {
+    return readFlatErrorReason(flat.data.error)
+  }
+
   const parsed = providerErrorSchema.safeParse(
     Array.isArray(body) ? body[0] : body,
   )
