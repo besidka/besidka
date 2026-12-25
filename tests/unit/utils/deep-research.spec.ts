@@ -1,3 +1,4 @@
+import type { UIMessage } from 'ai'
 import { describe, expect, it } from 'vitest'
 import type { CustomResearchJobView } from '#shared/types/research-custom.d'
 import {
@@ -13,6 +14,7 @@ import {
   getResearchModelName,
   getResearchPresetSegments,
   getResearchReportNotice,
+  getResearchQuestion,
   parseResearchCostCap,
   resolveAvailableResearchPreset,
 } from '../../../app/utils/deep-research'
@@ -94,6 +96,9 @@ describe('deep research costs', () => {
     expect(parseResearchCostCap(' 0,75 ')).toBe(0.75)
     expect(parseResearchCostCap('')).toBeNull()
     expect(parseResearchCostCap('one')).toBeNull()
+    expect(parseResearchCostCap('1e1')).toBeNull()
+    expect(parseResearchCostCap('0x10')).toBeNull()
+    expect(parseResearchCostCap('.5')).toBe(0.5)
   })
 
   it('says what is wrong with a limit', () => {
@@ -101,6 +106,18 @@ describe('deep research costs', () => {
     expect(getResearchCostCapProblem(0.05, 0.101)).toContain('$0.11')
     expect(getResearchCostCapProblem(26, 0.1)).toContain('$25')
     expect(getResearchCostCapProblem(0.5, 0.1)).toBe('')
+  })
+})
+
+describe('getResearchQuestion', () => {
+  it('reads the question of the job and not the newest message', () => {
+    const messages = [
+      { id: 'm1', role: 'user', parts: [{ type: 'text', text: 'Bees' }] },
+      { id: 'm2', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
+    ] as UIMessage[]
+
+    expect(getResearchQuestion(messages, 'm1')).toBe('Bees')
+    expect(getResearchQuestion(messages, 'gone')).toBe('')
   })
 })
 

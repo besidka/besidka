@@ -37,6 +37,7 @@
       :clarification="customResearch.clarification.value"
       :answers="customResearch.answers.value"
       :is-clarifying="customResearch.isClarifying.value"
+      :last-options="customResearch.lastOptions.value"
       @answer="customResearch.submitAnswers"
       @start="startCustomResearch"
       @cancel="cancelCustomResearch"
@@ -172,9 +173,10 @@ const startingResearchJob = computed<ResearchJobView | null>(() => {
   }
 
   if (startingCustomResearch.value) {
-    const { model, options } = startingCustomResearch.value
+    const { messageId, model, options } = startingCustomResearch.value
 
     return buildLocalPendingCustomResearchJob(
+      messageId,
       model,
       options,
       startingResearchAnswers.value,
@@ -182,6 +184,7 @@ const startingResearchJob = computed<ResearchJobView | null>(() => {
   }
 
   return buildLocalPendingResearchJob(
+    '',
     userModel.value,
     startingResearchAnswers.value,
   )
@@ -477,6 +480,11 @@ function onProjectPickerSubmit(payload: {
 }
 
 onBeforeUnmount(() => {
+  if (customResearch.isOpen.value) {
+    useChatDraftBackup()
+      .save(joinDraftTexts(customResearch.cancel(), message.value))
+  }
+
   if (!createdChatSlug) {
     return
   }

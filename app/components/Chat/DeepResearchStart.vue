@@ -170,7 +170,8 @@
           Stop it at any time to get a report from what is found so far.
         </li>
         <li v-if="!hasKnownPrice && estimate">
-          The price of this research is unknown, so check it with your
+          The price of this research is unknown, so it has no cost limit, only
+          limits of searches, pages and time. Check the price with your
           providers first.
         </li>
         <li v-if="searchProvider === 'exa'">
@@ -238,6 +239,8 @@ const props = defineProps<{
   topic: string
   answers: ResearchAnswer[]
   isSubmitting?: boolean
+  /** What the user accepted before a start that failed. */
+  lastOptions?: CustomResearchStartOptions | null
 }>()
 
 const emit = defineEmits<{
@@ -346,6 +349,17 @@ const submitLabel = computed<string>(() => {
     : 'Start research'
 })
 
+/** The limit of a failed start, as long as nothing else has changed. */
+function getLastCostCap(): string | undefined {
+  const last = props.lastOptions
+
+  return last?.preset === preset.value
+    && last.searchProvider === searchProvider.value
+    && last.gateway === modelRequest.value.gateway
+    ? last.costCapUsd?.toString()
+    : undefined
+}
+
 async function loadEstimate() {
   estimateController?.abort()
 
@@ -369,7 +383,9 @@ async function loadEstimate() {
     })
 
     estimate.value = response
-    costCap.value = response.suggestedCostCapUsd?.toFixed(2) ?? ''
+    costCap.value = getLastCostCap()
+      ?? response.suggestedCostCapUsd?.toFixed(2)
+      ?? ''
   } catch (exception) {
     if (controller.signal.aborted) {
       return

@@ -14,6 +14,7 @@
     :class="itemClass"
     :topic="topic"
     :answers="answers"
+    :last-options="lastOptions"
     @start="emit('start', $event)"
     @cancel="emit('cancel')"
   />
@@ -43,6 +44,8 @@ defineProps<{
   /** `null` until the questions are answered or skipped. */
   answers: ResearchAnswer[] | null
   isClarifying: boolean
+  /** What the user accepted before a start that failed. */
+  lastOptions?: CustomResearchStartOptions | null
   /** The spacing of the page, which is not the same on every page. */
   itemClass?: string
 }>()

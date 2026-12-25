@@ -2248,18 +2248,18 @@ function onStopClick() {
   props.stop()
 }
 
-/**
- * Sends the composer once per press. The checks below wait for link
- * detection and the transfer consent, and a second Enter or click in that
- * time used to send the same message again after the first one had cleared
- * the field, which posted a user message with no parts (BES-566).
- */
 const hasResearchAttachment = computed<boolean>(() => {
   return files.value.length > 0
     || attachedArtifacts.value.length > 0
     || skillInvocation.invocation.value !== null
 })
 
+/**
+ * Sends the composer once per press. The checks below wait for link
+ * detection and the transfer consent, and a second Enter or click in that
+ * time used to send the same message again after the first one had cleared
+ * the field, which posted a user message with no parts (BES-566).
+ */
 async function sendMessage() {
   if (isSendingMessage.value) {
     return

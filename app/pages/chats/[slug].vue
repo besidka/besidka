@@ -274,18 +274,19 @@
         :clarification="customResearch.clarification.value"
         :answers="customResearch.answers.value"
         :is-clarifying="customResearch.isClarifying.value"
+        :last-options="customResearch.lastOptions.value"
         item-class="mt-3"
         @answer="customResearch.submitAnswers"
         @start="startCustomResearch"
         @cancel="cancelCustomResearch"
       />
       <ChatDeepResearchPending
-        v-if="researchJob && researchJob.status !== 'completed'
-          && !(researchJob.status === 'cancelled'
+        v-if="currentResearchJob && currentResearchJob.status !== 'completed'
+          && !(currentResearchJob.status === 'cancelled'
             && (pendingClarification || isClarifying
               || customResearch.isOpen.value))"
         class="mt-3"
-        :job="researchJob"
+        :job="currentResearchJob"
         :elapsed-ms="researchElapsedMs"
         :checking="researchStatusChecking"
         :recent-steps="researchRecentSteps"
@@ -558,7 +559,7 @@ const {
   customResearch,
   startCustomResearch,
   cancelCustomResearch,
-  researchJob,
+  currentResearchJob,
   researchElapsedMs,
   researchStatusChecking,
   researchRecentSteps,
@@ -633,13 +634,9 @@ seedActiveResearchJob(
 const deepResearch = useComposerDeepResearch()
 
 function onResearchRetry(): void {
-  const isCustom = researchJob.value?.custom !== undefined
-  const lastUserMessage = [...chatSdk.messages].reverse().find((entry) => {
-    return entry.role === 'user'
-  })
-  const textPart = lastUserMessage?.parts.find((part) => {
-    return part.type === 'text'
-  }) as TextUIPart | undefined
+  const job = currentResearchJob.value
+  const isCustom = job?.custom !== undefined
+  const question = getResearchQuestion(chatSdk.messages, job?.userMessageId)
 
   dismissResearchJob()
 
@@ -647,8 +644,8 @@ function onResearchRetry(): void {
     deepResearch.set(true)
   }
 
-  if (textPart?.text) {
-    input.value = textPart.text
+  if (question) {
+    input.value = question
   }
 }
 
@@ -847,7 +844,10 @@ if (import.meta.client) {
     [
       pendingClarification,
       isClarifying,
-      () => !!(researchJob.value && researchJob.value.status !== 'completed'),
+      () => {
+        return !!currentResearchJob.value
+          && currentResearchJob.value.status !== 'completed'
+      },
       customResearch.isOpen,
       customResearch.answers,
     ],

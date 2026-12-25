@@ -170,6 +170,45 @@ function answerStillGenerating() {
   })
 }
 
+describe('recovery after a research run without a report', () => {
+  function question(id: string): UIMessage {
+    return { id, role: 'user', parts: [{ type: 'text', text: id }] }
+  }
+
+  it.each(['cancelled', 'failed'] as const)(
+    'never sends the question of a %s run, but recovers the next message',
+    async (status) => {
+      const { chat, wrapper } = await mountChatWithWrapper()
+
+      sdk.regenerate.mockClear()
+      sdk.messages!.value = [...answeredTurn, question('research')]
+      chat.seedActiveResearchJob({
+        publicId: 'job-1',
+        status,
+        provider: 'anthropic',
+        level: 'quick',
+        modelId: 'some-model',
+        startedAt: null,
+        error: null,
+        resultMessageId: null,
+        userMessageId: 'research',
+        answers: null,
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+
+      expect(chat.currentResearchJob.value?.status).toBe(status)
+      expect(sdk.regenerate).not.toHaveBeenCalled()
+
+      sdk.messages!.value = [...sdk.messages!.value, question('next')]
+      document.dispatchEvent(new Event('visibilitychange'))
+
+      expect(chat.currentResearchJob.value).toBeNull()
+      expect(sdk.regenerate).toHaveBeenCalledOnce()
+      wrapper.unmount()
+    },
+  )
+})
+
 describe('useChat recovery', () => {
   beforeEach(() => {
     vi.useFakeTimers()

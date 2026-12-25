@@ -27,6 +27,7 @@ function createJob(
     startedAt: Date.now(),
     error: null,
     resultMessageId: null,
+    userMessageId: 'user-msg-1',
     answers: null,
     ...overrides,
   }

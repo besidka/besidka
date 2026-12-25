@@ -475,7 +475,7 @@ export function shouldDisplayRegenerate(
 // canceled one still held in memory this session) is a model-independent
 // second signal, so a present job or a DR model selected either one marks this
 // a research context that must not auto-regenerate through the normal chat
-// endpoint.
+// endpoint. An ended job counts only while its question is the last message.
 export function shouldBlockGenerationRecovery(
   isDeepResearchModelSelected: boolean,
   hasResearchJob: boolean,
@@ -1740,6 +1740,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
   const {
     researchJob,
+    currentResearchJob,
     researchElapsedMs,
     researchStatusChecking,
     researchCurrentStep,
@@ -1766,9 +1767,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
    */
   watch(researchJob, (job) => {
     if (job?.custom) {
-      researchTurnMessageId.value = chatSdk.messages.findLast(
-        message => message.role === 'user',
-      )?.id ?? null
+      researchTurnMessageId.value = job.userMessageId
     }
   })
 
@@ -1777,13 +1776,12 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   })
 
   // Union gate (see shouldBlockGenerationRecovery above): blocks recovery
-  // whenever the globally-selected model is a DR model, OR this chat still
-  // holds a research job of any status (running, failed, or a canceled job
-  // kept in memory for the rest of the session — see dismissResearchJob's
-  // callers, which intentionally never clear a canceled job).
+  // whenever the globally-selected model is a DR model, OR a research job is
+  // running, OR the last message is the question of a job that ended without
+  // a report (failed or canceled).
   const shouldBlockGenerationRecovery = computed<boolean>(() => {
     return isResearchModelSelected.value
-      || researchJob.value !== null
+      || currentResearchJob.value !== null
       || (lastMessage.value !== undefined
         && lastMessage.value.id === researchTurnMessageId.value)
   })
@@ -2898,7 +2896,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     customResearch,
     startCustomResearch,
     cancelCustomResearch,
-    researchJob,
+    currentResearchJob,
     researchElapsedMs,
     researchStatusChecking,
     researchCurrentStep,

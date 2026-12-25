@@ -121,7 +121,7 @@ export default defineEventHandler(async (event) => {
     messages: messagesWithGeneratedImages,
     activeResearchJob: isVisibleResearchJob(
       latestResearchJob,
-      messages.at(-1)?.role,
+      messages.at(-1)?.id,
     )
       ? toResearchJobView(latestResearchJob)
       : null,
@@ -135,7 +135,7 @@ export default defineEventHandler(async (event) => {
  */
 function isVisibleResearchJob(
   job: typeof schema.researchJobs.$inferSelect | undefined,
-  lastMessageRole: string | undefined,
+  lastMessageId: string | undefined,
 ): job is typeof schema.researchJobs.$inferSelect {
   if (!job) {
     return false
@@ -146,7 +146,7 @@ function isVisibleResearchJob(
   }
 
   if (isCustomResearchJob(job) && job.status !== 'completed') {
-    return lastMessageRole === 'user'
+    return lastMessageId === job.userMessageId
   }
 
   if (job.status !== 'failed' || !job.completedAt) {

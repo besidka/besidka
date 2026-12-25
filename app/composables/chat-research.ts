@@ -66,6 +66,7 @@ const TERMINAL_RESEARCH_JOB_STATUSES: ResearchJobStatus[] = [
 // failed POST reverts to null. publicId 'local-pending' is never sent to or
 // read from the server; it only exists to satisfy ResearchJobView's shape.
 export function buildLocalPendingResearchJob(
+  userMessageId: string,
   modelId: string,
   answers?: ResearchAnswer[],
 ): ResearchJobView | null {
@@ -85,12 +86,14 @@ export function buildLocalPendingResearchJob(
     startedAt: null,
     error: null,
     resultMessageId: null,
+    userMessageId,
     answers: answers?.length ? answers : null,
   }
 }
 
 /** The same placeholder for a custom run, which works on any chat model. */
 export function buildLocalPendingCustomResearchJob(
+  userMessageId: string,
   modelId: string,
   options: CustomResearchStartOptions,
   answers?: ResearchAnswer[],
@@ -108,6 +111,7 @@ export function buildLocalPendingCustomResearchJob(
     startedAt: null,
     error: null,
     resultMessageId: null,
+    userMessageId,
     answers: answers?.length ? answers : null,
     custom: {
       gatewayId,
@@ -140,6 +144,22 @@ export function useChatResearch(options: UseChatResearchOptions) {
     const status = researchJob.value?.status
 
     return !!status && ACTIVE_RESEARCH_JOB_STATUSES.includes(status)
+  })
+
+  /**
+   * An ended job belongs to its own question. Once another message follows,
+   * it is history: the page hides it and the chat works as any other chat.
+   */
+  const currentResearchJob = computed<ResearchJobView | null>(() => {
+    const job = researchJob.value
+
+    if (!job || isResearchJobActive.value) {
+      return job
+    }
+
+    return options.chatSdk.messages.at(-1)?.id === job.userMessageId
+      ? job
+      : null
   })
 
   function clearPollLoop(): void {
@@ -371,8 +391,13 @@ export function useChatResearch(options: UseChatResearchOptions) {
     ]
 
     applyJobUpdate(custom
-      ? buildLocalPendingCustomResearchJob(model, custom.options, answers)
-      : buildLocalPendingResearchJob(model, answers))
+      ? buildLocalPendingCustomResearchJob(
+        userMessage.id,
+        model,
+        custom.options,
+        answers,
+      )
+      : buildLocalPendingResearchJob(userMessage.id, model, answers))
 
     try {
       const response = await $fetch<{ job: ResearchJobView }>(
@@ -490,6 +515,7 @@ export function useChatResearch(options: UseChatResearchOptions) {
 
   return {
     researchJob,
+    currentResearchJob,
     researchElapsedMs,
     researchStatusChecking,
     researchCurrentStep,
