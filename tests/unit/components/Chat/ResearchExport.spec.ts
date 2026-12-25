@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   features: new Set<string>(),
   openArtifact: vi.fn(),
   errorMessage: vi.fn(),
+  context: null as { outputs: unknown[] } | null,
   respond: vi.fn(),
   fetch: vi.fn<(
     url: string,
@@ -35,6 +36,10 @@ mockNuxtImport('useArtifactPanel', () => {
   return () => ({ open: mocks.openArtifact })
 })
 
+mockNuxtImport('useChatContext', () => {
+  return () => ({ data: computed(() => mocks.context) })
+})
+
 mockNuxtImport('useErrorMessage', () => mocks.errorMessage)
 
 async function mountExport() {
@@ -43,6 +48,11 @@ async function mountExport() {
     props: { message: { id: 'report-1' } },
     global: {
       stubs: {
+        ChatArtifactCard: {
+          props: ['part', 'source'],
+          template: '<article data-testid="artifact">{{ source }} '
+            + '{{ part.data.artifactId }} v{{ part.data.version }}</article>',
+        },
         ChatDocument: {
           props: ['part'],
           template: '<article data-testid="document">'
@@ -72,6 +82,7 @@ describe('Chat/ResearchExport', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.respond.mockReset()
+    mocks.context = null
     mocks.fetch.mockImplementation(async (url, options) => {
       return url === `/api/v1/chats/${SLUG}/research/export`
         ? mocks.respond(options?.body)
@@ -122,7 +133,7 @@ describe('Chat/ResearchExport', () => {
     })
     expect(
       wrapper.findAll('[data-testid="document"]').map(card => card.text()),
-    ).toEqual(['pdf pdf-1', 'docx docx-1'])
+    ).toEqual(['docx docx-1', 'pdf pdf-1'])
   })
 
   it('opens the artifact it made', async () => {
@@ -145,6 +156,43 @@ describe('Chat/ResearchExport', () => {
       title: 'Plan',
       source: 'owner',
     })
+    expect(wrapper.get('[data-testid="artifact"]').text())
+      .toBe('owner artifact-1 v2')
+  })
+
+  it('shows the copies that were made before', async () => {
+    mocks.context = {
+      outputs: [
+        {
+          title: 'Plan',
+          messageId: 'report-1',
+          meta: {
+            artifactId: 'artifact-1',
+            artifactKind: 'markdown',
+            version: 3,
+          },
+        },
+        {
+          title: 'Plan',
+          messageId: 'report-1',
+          meta: { documentId: 'docx-1', documentFormat: 'docx' },
+        },
+      ],
+    }
+
+    const wrapper = await mountExport()
+
+    expect(wrapper.get('[data-testid="artifact"]').text())
+      .toBe('owner artifact-1 v3')
+    expect(wrapper.get('[data-testid="document"]').text()).toBe('docx docx-1')
+    expect(mocks.openArtifact).not.toHaveBeenCalled()
+
+    mocks.features.delete('artifacts')
+
+    const withoutArtifacts = await mountExport()
+
+    expect(withoutArtifacts.find('[data-testid="artifact"]').exists())
+      .toBe(false)
   })
 
   it('says why an export failed', async () => {
