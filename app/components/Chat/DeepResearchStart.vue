@@ -76,7 +76,7 @@
             class="flex min-w-0 items-center gap-1.5 font-medium"
           >
             <ProviderIcon
-              :provider-id="searchProvider"
+              :provider-id="searchIconProviderId"
               class="!size-3.5 shrink-0"
               aria-hidden="true"
             />
@@ -140,7 +140,7 @@
           class="text-xs"
           :class="costCapProblem ? 'text-error' : 'text-base-content/60'"
         >
-          {{ costCapProblem || COST_CAP_NOTE }}
+          {{ costCapProblem || costCapNote }}
         </p>
       </div>
       <div
@@ -177,6 +177,11 @@
         <li v-if="searchProvider === 'exa'">
           Exa may use the search queries to improve its products and train its
           models.
+        </li>
+        <li v-if="searchProvider === 'native'">
+          The provider of the model searches the web itself and bills each
+          search to your key. A part without sources is left out of the report.
+          Pages are not read in full.
         </li>
         <li>Do not research private individuals.</li>
       </ul>
@@ -228,12 +233,18 @@ import type { ResearchAnswer } from '#shared/types/research.d'
 import type { SegmentedOption } from '~/types/chat-input-tools'
 import { parseError } from 'evlog'
 import {
+  RESEARCH_KEY_SEARCH_PROVIDERS,
   RESEARCH_PRESET_CAPS,
+  RESEARCH_SEARCH_PROVIDERS,
   resolveResearchSearchProvider,
 } from '#shared/utils/research-custom'
 
 const COST_CAP_NOTE = 'The search stops before this limit, and the report uses '
   + 'what is left. The last request can go slightly over.'
+
+const NATIVE_COST_CAP_NOTE = 'This limit is approximate. The provider of the '
+  + 'model runs several searches in one request, and we cannot stop it in the '
+  + 'middle.'
 
 const props = defineProps<{
   topic: string
@@ -252,7 +263,7 @@ const fieldId = useId()
 const maxFeature = useFeature('research.custom.max')
 const { research, setResearch } = useUserSetting()
 const { hasKeyForProvider } = useUserKeys()
-const { modelRequest } = useComposerDeepResearch()
+const { hasNativeSearch, modelRequest } = useComposerDeepResearch()
 const { name: modelName, iconProviderId } = useSelectedModelInfo()
 
 const estimate = shallowRef<CustomResearchEstimateResponse | null>(null)
@@ -277,8 +288,13 @@ const presetSegments = computed(() => {
 })
 
 const availableProviders = computed<ResearchSearchProvider[]>(() => {
-  return estimate.value?.availableSearchProviders
-    ?? (['exa', 'brave'] as const).filter(hasKeyForProvider)
+  const keyProviders = RESEARCH_KEY_SEARCH_PROVIDERS.filter((providerId) => {
+    return estimate.value
+      ? estimate.value.availableSearchProviders.includes(providerId)
+      : hasKeyForProvider(providerId)
+  })
+
+  return hasNativeSearch.value ? [...keyProviders, 'native'] : keyProviders
 })
 
 const searchProvider = computed<ResearchSearchProvider>(() => {
@@ -289,20 +305,33 @@ const searchProvider = computed<ResearchSearchProvider>(() => {
 })
 
 const searchLabel = computed<string>(() => {
-  return RESEARCH_SEARCH_PROVIDER_LABELS[searchProvider.value]
+  return searchProvider.value === 'native'
+    ? 'Model\'s built-in search'
+    : RESEARCH_SEARCH_PROVIDER_LABELS[searchProvider.value]
+})
+
+const searchIconProviderId = computed<string>(() => {
+  return getSearchIconProviderId(searchProvider.value)
+})
+
+const costCapNote = computed<string>(() => {
+  return searchProvider.value === 'native'
+    ? NATIVE_COST_CAP_NOTE
+    : COST_CAP_NOTE
 })
 
 const searchSegments = computed<
   SegmentedOption<ResearchSearchProvider>[]
 >(() => {
-  return (['exa', 'brave'] as const)
-    .filter(providerId => availableProviders.value.includes(providerId))
-    .map((providerId) => {
+  return RESEARCH_SEARCH_PROVIDERS
+    .filter(value => availableProviders.value.includes(value))
+    .map((value) => {
       return {
-        value: providerId,
-        label: RESEARCH_SEARCH_PROVIDER_LABELS[providerId],
-        providerId,
-        testId: `research-search-${providerId}`,
+        value,
+        label: RESEARCH_SEARCH_PROVIDER_LABELS[value],
+        ...(value === 'native' ? { title: 'Model\'s built-in search' } : {}),
+        providerId: getSearchIconProviderId(value),
+        testId: `research-search-${value}`,
       }
     })
 })
@@ -348,6 +377,10 @@ const submitLabel = computed<string>(() => {
     ? `Start research, up to ${formatResearchUsd(costCapUsd.value)}`
     : 'Start research'
 })
+
+function getSearchIconProviderId(provider: ResearchSearchProvider): string {
+  return provider === 'native' ? iconProviderId.value ?? '' : provider
+}
 
 /** The limit of a failed start, as long as nothing else has changed. */
 function getLastCostCap(): string | undefined {

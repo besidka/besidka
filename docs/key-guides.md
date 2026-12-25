@@ -104,6 +104,7 @@ covers these files (title, description and summary stay strings).
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `title` | string | Page title and H1 on `/guides/<slug>` |
+| `shortTitle` | string, up to 20 characters | Name of the link in the site footer, e.g. `Claude`. Unique, without "How to get" and "API key" |
 | `description` | string | Meta description and social text |
 | `provider` | enum | Provider id from `providerMeta`, or a guide-only subject id. One guide per id |
 | `summary` | string, optional | One line above the steps on the keys page |

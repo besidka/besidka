@@ -8,6 +8,9 @@ import type {
   ResearchStepResult,
 } from '~~/server/utils/research/custom/run-step'
 import type {
+  ResearchNativeSearch,
+} from '~~/server/utils/research/custom/native-search'
+import type {
   ResearchSearchClient,
 } from '~~/server/utils/research/custom/search-provider'
 import type { CustomResearchJob } from '~~/server/utils/research/custom/types.d'
@@ -30,6 +33,11 @@ import {
   createMockResearchModel,
   createMockResearchSearchClient,
 } from '~~/server/utils/research/custom/mock'
+import { getResearchTokenFamily } from '~~/server/utils/research/custom/estimate'
+import {
+  createNativeResearchSearch,
+  resolveNativeResearchSearchUsd,
+} from '~~/server/utils/research/custom/native-search'
 import { resolveResearchModel } from '~~/server/utils/research/custom/model'
 import { runResearchStep } from '~~/server/utils/research/custom/run-step'
 import {
@@ -60,9 +68,19 @@ export function openResearchEvidence(jobId: string): ResearchEvidenceStore {
 async function openSearchClient(
   input: ExecuteCustomResearchStepInput,
   job: CustomResearchJob,
-): Promise<ResearchSearchClient> {
+): Promise<ResearchSearchClient | ResearchNativeSearch> {
   const { db, logger } = input
   const { budget, searchProvider, userId } = job
+
+  if (searchProvider === 'native') {
+    return createNativeResearchSearch({
+      perSearchUsd: budget.mock
+        ? 0
+        : resolveNativeResearchSearchUsd(useRuntimeConfig().public),
+      pricePerMillion: budget.pricePerMillion,
+      tokenFamily: getResearchTokenFamily(job.selection),
+    })
+  }
 
   if (budget.mock) {
     return createMockResearchSearchClient(searchProvider)

@@ -1622,7 +1622,10 @@ card says so and the run has no cap, only its limits of searches, page reads
 and time. The Worker `besidka-research` (a Cloudflare Workflow) only calls
 `POST /api/v1/internal/research/step`; the app plans, searches with the
 user's Brave or Exa key, reads pages through Exa, writes notes and then the
-report. Limits: 12, 24 or 40 searches, 20, 40 or 60 page reads, 9, 12 or 15
+report. On a direct Claude model Anthropic's own web search can take the place
+of Brave and Exa (BES-714): Anthropic runs the searches of a part inside one
+model request, reads no page in full for Besidka, and its results cannot be
+screened by TypeSafe AI. Limits: 12, 24 or 40 searches, 20, 40 or 60 page reads, 9, 12 or 15
 minutes. The run goes on after the tab is closed; stop writes the report from
 what is there, cancel ends it. (c) **Input.** Only the request and the
 answers, never chat history, memory, project knowledge or files. (d)
@@ -1632,8 +1635,9 @@ swept. Job facts and progress lines in D1 with the chat. The report is a chat
 message and is used like any other one: chat search, later messages, and
 memory with its TypeSafe AI pre-filter when the user turned those on. The Workflow keeps ids, the run's token and step names for at most 3
 days. (e) **Recipients.** The chosen provider or gateway, Brave or Exa on the
-user's account, TypeSafe AI when its screening is on, Cloudflare. No new
-company. (f) **Third parties.** Pages name people. Basis Art. 6(1)(f), and
+user's account (Besidka sends them nothing when Anthropic searches; Anthropic
+then uses its own subprocessors, among them Brave Search), TypeSafe AI when its
+screening is on, Cloudflare. No new recipient of data from Besidka. (f) **Third parties.** Pages name people. Basis Art. 6(1)(f), and
 Art. 14(5)(b) through the Privacy Policy; the prompts forbid collecting
 personal details about private individuals and the Terms forbid such research
 without a lawful reason. (g) **Google data.** The start is refused in a chat

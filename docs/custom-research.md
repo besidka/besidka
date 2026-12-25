@@ -2,7 +2,8 @@
 
 Custom deep research (BES-227) runs on any chat model that can call tools,
 direct or through a gateway, and searches with the user's own Brave or Exa key.
-Besidka runs every search itself. For the research agents that a provider hosts
+A direct Claude model can also use Anthropic's own web search, so it needs no
+search key (BES-714, see "The search of the model"). For the research agents that a provider hosts
 (Google), see [`deep-research.md`](deep-research.md).
 
 **Status:** a run works from the start to the report in the chat (BES-251,
@@ -20,7 +21,7 @@ OpenAI or Google as its provider, so code that calls a hosted agent asks
 |---|---|
 | `engine` | `custom`, or null for a hosted agent |
 | `gateway_id` | The gateway of the model, or null for a direct provider |
-| `search_provider` | `brave` or `exa`. One run uses one of them |
+| `search_provider` | `brave`, `exa` or `native` (the search of the model's provider). One run uses one of them |
 | `budget` | The limits, the price and the estimate at the start of the run |
 | `cost_cap_usd` | The cost limit that the user accepted |
 | `progress` | Phase and totals, written only between steps |
@@ -54,7 +55,8 @@ cascade from the job.
 - The number of sources is a limit, not a goal: a narrow question can end with
   fewer. It does not stop the run early, because that would drop the last parts
   of the question.
-- Brave has no page reads. Its results already carry extracts of the pages.
+- Brave and the search of the model have no page reads. Their results already
+  carry extracts of the pages.
 
 ## Steps
 
@@ -101,7 +103,7 @@ asks for `advance` between rounds and for the named steps in a round.
 Steps hand text to each other through R2, under `research/<job id>/`, and only
 while the run lasts. Afterwards only the report and its links stay.
 
-- The model has two tools: `web_search_exa` or `web_search_brave`, and `read_url`
+- With a Brave or Exa key the model has two tools: `web_search_exa` or `web_search_brave`, and `read_url`
   with Exa. Besidka runs both on the user's key. The model names a page by the
   id that a search returned, so it cannot open or cite any other address, and
   the Worker itself never requests a page.
@@ -119,6 +121,45 @@ while the run lasts. Afterwards only the report and its links stay.
   the line, or a span inside one line.
 - Plain numbers like `[3]` in the notes are footnotes that the model copied from
   a page. They are removed before the notes get their own numbers.
+
+## The search of the model
+
+A user without an Exa or a Brave key can run deep research on a direct Claude
+model: Anthropic then searches on the same Anthropic key (`native`). It is the
+last choice (`resolveResearchSearchProvider`) and can also be picked on the
+start card next to a saved key.
+
+Everything else stays: Besidka plans the parts, runs each one as its own step,
+holds the budget and the time, and writes the report from the notes. Only the
+inside of a segment differs (`segment-native.ts`, `native-search.ts`).
+
+- **One request for each part.** Anthropic runs the searches of a part inside
+  it, up to the searches that the part was given (`max_uses`). No tool choice is
+  forced: the newest Claude models refuse that together with reasoning.
+- **A part from memory never counts.** A part needs at least one search that
+  worked and one citation of a page that this search returned. Without them the
+  model is asked once more, with the searches that the part has left. If that
+  fails too, the part fails, and the report says that it was not researched. A
+  single sentence without a citation can stay next to cited ones.
+- **The marks come from the provider.** Besidka reads the citations that
+  Anthropic attaches to each block of text and turns them into its own source
+  ids. Ids that the model wrote itself are removed, and so is text without a
+  citation in front of a search ("Let me look that up").
+- **The cost limit is approximate.** Nothing can stop a request between two
+  searches, so a small share of the cap allows fewer searches before the
+  request starts (`getAffordableNativeSearches`). A share that does not pay for
+  one search sends nothing, so the report keeps its money. The lowest cap pays
+  for the first round (`estimateNativeFirstRoundUsd`). The start card says that
+  the limit is approximate.
+- **Weaker than Exa.** No page is read in full, and the results cannot be
+  screened for prompt injections, because Besidka gets their text only encrypted.
+- Failed searches are neither counted nor billed. The statistics count the rest
+  as Anthropic searches.
+- An administrator can turn web search off for an Anthropic account. The run
+  then ends with a message that says so.
+- **Only Anthropic, on purpose.** A gateway cannot be checked the same way, and
+  every other provider needs its own look at citations, prices and terms first.
+  `hasNativeResearchSearch` is the one place that decides.
 
 ## Start, stop and end
 
@@ -173,11 +214,12 @@ while the run lasts. Afterwards only the report and its links stay.
   flow.
 - **The switch** is "Deep research" in the "+" menu
   (`useComposerDeepResearch`), with the number of sources under it. It shows for
-  every supported model and is off without an Exa or a Brave key, with a link to
-  the keys page, and in a chat with Google data. It turns off once a run has
+  every supported model. It is off in a chat with Google data, and without an
+  Exa or a Brave key unless the model has a search of its own; the menu then
+  links to the keys page. It turns off once a run has
   started, so a follow-up question never starts a second paid run.
 - **Before the start** (`useCustomResearchSetup`): the questions of the model,
-  then the start card with the size, the search provider when both keys exist,
+  then the start card with the size, the search provider when there is a choice,
   the price, the longest time and the cost limit. Nothing is written until the
   user presses "Start research". "Cancel" gives the topic back to the input.
 - **During the run** the same card as for the hosted agents shows the sources,
@@ -270,5 +312,16 @@ was not compared with the bills of the providers.
   above the middle of their estimates ($0.17 to $0.32 and $0.28 to $0.51).
 - The 200 source run used 36 searches, 46 page reads and 8 steps, the 120
   source run 22, 34 and 7. No limit was passed, and no step ran twice.
+- The runs with the search of the model (BES-714), all on 2026-12-25:
+
+| Model | Sources | Searches | Time | Cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | 60 of 60 | 12 | 1 min 25 s | $0.15 |
+| Claude Haiku 5.5 | 200 of 200 | 40 | 3 min 15 s | $0.51 |
+| Claude Sonnet 5.6 | 60 of 60 | 12 | 1 min 34 s | $0.64 |
+| Claude Opus 5.6 | 60 of 60 | 12 | 1 min 53 s | $1.06 |
+
+- In them one search added 5,000 to 6,000 tokens to the context, and a part
+  read them again after each search. The estimate uses 7,000.
 - Gemini 3.5 Flash Lite made only 7 searches and read no page, so its report is
   thinner than the others.

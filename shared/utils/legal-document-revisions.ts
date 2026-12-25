@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '5daab54351b51b53eefaff9ae53c95751469cc54825855e46fbeb7ae441863a1',
+    hash: '9acc2f9974a1f0d5fd2e09046b8ea05c945dc6d7d9af9094e88d079c8fec56d7',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
     note: 'VOICE CHATS WITH GOOGLE (BES-703, 2026-12-25): the Voice chats '
@@ -23,6 +23,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'Part of the MATERIAL change below, whose notice must name both '
       + 'providers. No LEGAL_NOTICES entry and no consent version bump. '
       + 'Covered by the standing approval of the owner of 2026-12-24. '
+      + 'DEEP RESEARCH WITH ANTHROPIC\'S WEB SEARCH (BES-714, 2026-12-25): '
+      + 'the section is now Deep research on a chat model. On a direct Claude '
+      + 'model Anthropic can run the searches on the user\'s own key instead '
+      + 'of Brave or Exa; its results cannot be screened, and the cost limit '
+      + 'is approximate. Judged MINOR (the recipient is the provider the user '
+      + 'picked for the run, no new data, purpose, basis, country or '
+      + 'retention). No LEGAL_NOTICES entry, consent version bump or '
+      + 'approval was added; the notice of the release has to name it. '
       + 'VOICE CHATS (BES-702, 2026-12-25): new section Voice chats, and '
       + 'its lines under stored data, legal basis, recipients, transfers, '
       + 'logs, retention and sensitive information. The sound goes from the '
@@ -234,11 +242,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' SKILL CHANGE IN A CHAT WITH GOOGLE DATA (BES-652, 2026-12-23): under Chats that hold Google data, Besidka\'s own tools can change a skill, but not add one, after the user approves the exact new text, and the new version is then used at once. It loosens a protection the text published, with no new recipient, country or basis, and is NOT described by the notice id on this record. The owner approved this exact text in chat on 2026-12-23. No LEGAL_NOTICES entry, consent version bump or approval was added: announcing it is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: '07cc0985bfcb75c4ebc577228a960330bed77deaeeb2e6f94fae61a54f4e4538',
+    hash: 'eeb1067cebe59beba344c061e194f957f3983bd0f67728ad628470bcce1aab21',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'Voice chats with Google (BES-703, 2026-12-25): the '
       + 'provider-terms line names OpenAI or Google; judged minor. '
+      + 'Deep research with Anthropic\'s web search (BES-714, 2026-12-25): '
+      + 'Anthropic bills each search, and the cost limit is approximate; '
+      + 'judged minor. '
       + 'Voice chats (BES-702, 2026-12-25): provider-terms and billing, '
       + 'output-accuracy and other-people\'s-data lines for the two-way '
       + 'voice chat, like those of voice input; judged minor. '

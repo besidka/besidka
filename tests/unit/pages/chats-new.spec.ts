@@ -50,7 +50,7 @@ const isCustomResearchOn = shallowRef<boolean>(false)
 
 mockNuxtImport('useComposerDeepResearch', () => () => ({
   isOffered: computed(() => false),
-  hasSearchKey: computed(() => true),
+  hasSearch: computed(() => true),
   blockedReason: computed(() => ''),
   isOn: isCustomResearchOn,
   modelRequest: computed(() => ({ model: 'deepseek-flash' })),

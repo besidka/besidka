@@ -3,6 +3,7 @@ import type { Model } from '#shared/types/providers.d'
 import type {
   ResearchBudgetCaps,
   ResearchCostEstimate,
+  ResearchKeySearchProvider,
   ResearchPreset,
   ResearchSearchProvider,
   ResearchSettings,
@@ -20,10 +21,18 @@ export const RESEARCH_PRESETS = [
 
 export const DEFAULT_RESEARCH_PRESET: ResearchPreset = 'standard'
 
-export const RESEARCH_SEARCH_PROVIDERS = [
+export const RESEARCH_KEY_SEARCH_PROVIDERS = [
   'exa',
   'brave',
+] as const satisfies readonly ResearchKeySearchProvider[]
+
+export const RESEARCH_SEARCH_PROVIDERS = [
+  ...RESEARCH_KEY_SEARCH_PROVIDERS,
+  'native',
 ] as const satisfies readonly ResearchSearchProvider[]
+
+/** Providers whose own web search the research engine can run and check. */
+const NATIVE_SEARCH_PROVIDER_IDS: readonly string[] = ['anthropic']
 
 export const RESEARCH_PRESET_CAPS: Record<
   ResearchPreset,
@@ -86,6 +95,19 @@ export function isCustomResearchGatewayModel(model: GatewayModel): boolean {
   return model.toolCall === true && writesText
 }
 
+/**
+ * Whether a run can use the web search of the model's own provider, so it
+ * needs no key of a search provider. A gateway model never can.
+ */
+export function hasNativeResearchSearch(
+  model: Model,
+  providerId: string | null | undefined,
+): boolean {
+  return !!providerId
+    && NATIVE_SEARCH_PROVIDER_IDS.includes(providerId)
+    && model.tools.includes('web_search')
+}
+
 export function isResearchPreset(value: unknown): value is ResearchPreset {
   return typeof value === 'string'
     && (RESEARCH_PRESETS as readonly string[]).includes(value)
@@ -128,8 +150,9 @@ export function resolveResearchSettings(
 }
 
 /**
- * One run uses one search provider, because the terms of both forbid mixing
- * their results. Exa comes first: it can read whole pages.
+ * One run uses one search provider, because the terms of Exa and Brave forbid
+ * mixing their results. Exa comes first: it can read whole pages. The search
+ * of the model comes last: Besidka controls it the least.
  */
 export function resolveResearchSearchProvider(
   preferred: ResearchSearchProvider | null,

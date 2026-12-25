@@ -1,5 +1,6 @@
 ---
 title: How to get a DeepSeek API key
+shortTitle: DeepSeek
 description: Create a DeepSeek API key and add it to Besidka. Prepaid balance that does not expire. Read the data note first.
 provider: deepseek
 keyUrl: https://platform.deepseek.com/api_keys

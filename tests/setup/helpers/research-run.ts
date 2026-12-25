@@ -22,7 +22,76 @@ export type ScriptedAnswer
   = | string
     | { text: string, finishReason: 'length' }
     | { calls: ScriptedToolCall[] }
+    | { native: ScriptedNativePart[] }
     | { error: Error }
+
+/** What a provider sends when it runs the searches inside one answer. */
+export type ScriptedNativePart
+  = | { query: string, pages: ScriptedNativePage[] }
+    | { query: string, errorCode: string }
+    | { text: string, cites?: string[] }
+
+export interface ScriptedNativePage {
+  url: string
+  title?: string
+  pageAge?: string
+}
+
+function toNativeChunks(part: ScriptedNativePart, id: string) {
+  if ('text' in part) {
+    return [
+      { type: 'text-start' as const, id },
+      { type: 'text-delta' as const, id, delta: part.text },
+      {
+        type: 'text-end' as const,
+        id,
+        ...(part.cites
+          ? {
+            providerMetadata: {
+              anthropic: {
+                citations: part.cites.map((url) => {
+                  return { type: 'web_search_result_location', url }
+                }),
+              },
+            },
+          }
+          : {}),
+      },
+    ]
+  }
+
+  const isError = 'errorCode' in part
+
+  return [
+    {
+      type: 'tool-call' as const,
+      toolCallId: id,
+      toolName: 'web_search',
+      input: JSON.stringify({ query: part.query }),
+      providerExecuted: true,
+    },
+    {
+      type: 'tool-result' as const,
+      toolCallId: id,
+      toolName: 'web_search',
+      isError,
+      result: isError
+        ? {
+          type: 'web_search_tool_result_error',
+          errorCode: part.errorCode,
+        }
+        : part.pages.map((page) => {
+          return {
+            type: 'web_search_result',
+            url: page.url,
+            title: page.title ?? null,
+            pageAge: page.pageAge ?? null,
+            encryptedContent: 'encrypted',
+          }
+        }),
+    },
+  ]
+}
 
 export interface ScriptedRequest {
   /** Everything that the model reads, in one string. */
@@ -62,6 +131,19 @@ function toStream(
       {
         type: 'finish' as const,
         finishReason: { unified: 'tool-calls' as const, raw: undefined },
+        usage,
+      },
+    ]
+  }
+
+  if (typeof answer === 'object' && 'native' in answer) {
+    return [
+      ...answer.native.flatMap((part, index) => {
+        return toNativeChunks(part, `native-${id}-${index}`)
+      }),
+      {
+        type: 'finish' as const,
+        finishReason: { unified: 'stop' as const, raw: undefined },
         usage,
       },
     ]
