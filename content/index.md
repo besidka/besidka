@@ -67,7 +67,10 @@ carousel:
     caption: Image generation in the chat
   - src: /carousel/deep-research.webp
     alt: A deep research report from Gemini Deep Research with its trace of searches and pages read.
-    caption: Deep research with the full trace
+    caption: Google's Deep Research agent with the full trace
+  - src: /carousel/research.webp
+    alt: TODO
+    caption: Deep research with any model, sources and cost limit you set
   - src: /carousel/connectors.webp
     alt: The Connectors page with a Trip Notes server connected and the tool settings panel open, listing List notes as read-only and Always allow, and Save note as a write tool that needs approval.
     caption: Your own MCP servers, with approval for every change
@@ -201,6 +204,15 @@ comparison:
         - yes
         - yes
         - yes
+        - Not listed by T3
+    - label: Deep research on models from several companies
+      values:
+        - yes
+        - no
+        - no
+        - no
+        - no
+        - no
         - Not listed by T3
     - label: Per-message cost breakdown
       values:
@@ -474,7 +486,9 @@ faqs:
   - question: Can I share a chat?
     answer: Yes. Any chat can be shared via a public, unguessable link. Recipients view a read-only copy without needing an account, and can branch it into their own chats. You control per-share options like link expiry, search-engine indexing, and whether images, file names, message details, or your avatar are visible, and you can revoke a share at any time. Shared files are served through short-lived, revocable tokens rather than a public bucket.
   - question: Does Besidka support deep research like ChatGPT?
-    answer: Yes. Besidka supports deep research the same way ChatGPT and Gemini do, running on Google's dedicated Gemini Deep Research agent models. Instead of a single quick reply, the agent autonomously browses the web, cross-checks multiple sources, and writes a fully cited report on the topic you give it. It runs on your own Google API key, so a typical report costs roughly $1 to $7 depending on the model and depth you pick, with no Besidka markup. Anthropic does not currently offer a dedicated deep-research agent model and OpenAI has retired its own, so this is not available on a Claude or OpenAI key. You get a push notification the moment the report is ready, so you do not need to keep the tab open while it works.
+    answer: "Yes, and you pick the model. Turn on Deep research in the + menu, and almost any chat model runs the research on your own keys: Claude, GPT, Gemini, Grok, DeepSeek, Kimi, Qwen or a model from a gateway. It needs a Brave Search or Exa key. The model asks a few questions, plans the work, reads up to 60, 120 or 200 sources and writes a report with links to them. With an Exa key it also reads full pages; with a Brave key it works from longer search extracts. It runs in the background, so you can close the tab, and a push notification tells you when the report is ready. In our test runs, a report from up to 60 sources took from half a minute to five minutes and cost from about $0.04 with a small Gemini model to about $0.76 with Claude Sonnet 5.6, search included. With a Google key you can also run Google's own Gemini Deep Research agents, at roughly $1 to $7 per report."
+  - question: Can I stop deep research or limit what it costs?
+    answer: "Yes. Before a run starts you see an estimate and set a cost limit, and the search stops before it reaches that limit. When the price of a model is unknown, Besidka says so and limits the searches, pages and time instead. While it runs you see the sources, the searches and the money spent so far. Press Write report now to get a report from what it has found, or Cancel to end it without a report. You pay your providers for what the run used until then. The limit works inside Besidka and does not change the limits of your provider account."
   - question: How is pricing calculated?
     answer: Besidka itself is free to use and open-source. You pay your AI provider (such as Anthropic, OpenAI, Google, xAI, DeepSeek, Moonshot AI or Qwen) directly at its published API rates, including token usage and any image-generation charges. If you route chats through an AI gateway, you pay that gateway at its own rates instead. If you add a Brave Search or Exa key for web search, that search provider bills you separately at its own rates. There is no monthly fee, no seat charge, and no Besidka markup on any of these. You pay only when you use a provider-backed feature.
   - question: How to pronounce Besidka?
@@ -541,7 +555,7 @@ features:
     body: "One side panel shows what a chat made and used: its files and artifacts, what you gave it, and the memory, web sources, connectors and skills it used. Branch, share and see the chat's cost there too."
   - icon: lucide:telescope
     title: Deep research
-    body: Kick off an autonomous agent that browses the web, cross-checks sources, and writes a cited report while you do something else. Runs on your own key for roughly $1 to $10 per task, with a push notification when it's done.
+    body: Pick almost any model and let it search, read up to 200 sources and write a report with links while you do something else. You see an estimate and set a cost limit first, get a push notification when it is done, and can save the report as Word, PDF or an artifact.
 hero:
   eyebrow: OPEN SOURCE · SELF-HOSTABLE · NO SUBSCRIPTION
   headline: "Besidka: BYOK AI chat. Pay only for the AI you use"

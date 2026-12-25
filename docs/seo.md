@@ -557,6 +557,13 @@ November 2026" (see the 2026-11-30 pass below; the T3 Chat details in the
   temporary-chat URL parameter. `priceDate` was not bumped, because the
   existing cells were not re-checked.
 
+- **Custom deep research on 2026-12-25 (BES-310).** New row "Deep research on
+  models from several companies", from pages that are already in
+  `comparison.sources`: ChatGPT and Gemini run it on their own models, and
+  Claude Research always runs on Claude Opus. `priceDate` was not bumped,
+  because the other cells were not re-checked. The costs in the FAQ come from
+  live runs of the smallest size (60 sources) on 2026-12-24; the numbers are
+  in the ticket BES-284.
 - **Full re-check and six capability rows on 2026-11-30.** Every competitor
   cell was fetched again from the vendors' own pages (four parallel Sonnet
   verifiers, one per vendor family) and `priceDate` is now `2026-11-30`. New
