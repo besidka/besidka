@@ -479,7 +479,7 @@ how-tos live on ONE shared page, `/help`, not on one page per feature.
   for the cost-comparison utility.
 - **One content file per feature.** `content/help/<id>.md` (the `help`
   collection in `content.config.ts`) is rendered as a section with the anchor
-  `/help#<id>`: `artifacts`, `documents`, `run-code`, `connectors`, `google`,
+  `/help#<id>`: `artifacts`, `documents`, `run-code`, `voice-chat`, `connectors`, `google`,
   `google-data`, `skills`, `context-panel`, `labs`. A file can later be
   promoted to its own indexable page if Search Console shows real demand for
   it. Bodies have no Markdown headings, so heading ids cannot clash across

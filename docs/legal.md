@@ -1667,8 +1667,19 @@ the legal changes that voice chats need (2026-12-24).
   voice page); it watermarks the voice. Vercel deletes prompts and answers after
   the request and sends `store: false` upstream, which "alone does not
   establish zero data retention" (AI Gateway docs, ZDR and GPT-Live pages).
-- **Not told to users by a notice.** The flag is still `internal`. The notice
-  for the release must name all of them.
+- **Not told to users by a notice** in this change, because the flag was still
+  `internal`.
+
+### Voice chats open to users (BES-708, 2026-12-25)
+
+- **The notice** `2026-12-voice-chats` (banner and change history) ships in the
+  change that turns the `voice-chat` flag to `releasedFeature`. It names
+  OpenAI, Google, xAI and Vercel AI Gateway, and replaces the draft above.
+- **No email.** The owner does not approve one in `/admin/legal`: the feature
+  is off until the user turns it on in Labs and confirms the first-use notice,
+  so nobody's data reaches a voice provider without both steps.
+- **Policy text.** "Voice chats" no longer says that accounts get them step by
+  step. It says that they are off until the user turns them on in Labs.
 
 ## Not legal advice
 

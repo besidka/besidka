@@ -911,7 +911,7 @@ A recording can pick up other people who speak near you. Their voices and words 
 
 ## Voice chats
 
-You can talk with the assistant out loud: you speak, and you hear the answer. A **live voice model** of **OpenAI, Google or xAI** listens and speaks, with your own key of that provider, or a voice model of OpenAI that you picked under your own **Vercel AI Gateway** account. You pick the voice model in Preferences; without a choice it is the first of OpenAI, Google and xAI that you have a key for. A gateway is used only for a voice model you picked under it. A voice chat never switches to another provider or gateway on its own. The answers to your questions come from the chat model you picked for the chat, which can be of another provider. I open voice chats to accounts step by step, so you may not see them yet.
+You can talk with the assistant out loud: you speak, and you hear the answer. A **live voice model** of **OpenAI, Google or xAI** listens and speaks, with your own key of that provider, or a voice model of OpenAI that you picked under your own **Vercel AI Gateway** account. You pick the voice model in Preferences; without a choice it is the first of OpenAI, Google and xAI that you have a key for. A gateway is used only for a voice model you picked under it. A voice chat never switches to another provider or gateway on its own. The answers to your questions come from the chat model you picked for the chat, which can be of another provider. Voice chats are off until you switch on **Voice chat** in Labs.
 
 ### What happens in a voice chat
 

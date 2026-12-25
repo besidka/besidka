@@ -359,7 +359,7 @@ const featureList = [
     requires: { bindings: [], keyKinds: ['provider'] },
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'voice-chat',
     title: 'Voice chat',
     description: 'Talk with your chat model out loud. The voice model runs on '

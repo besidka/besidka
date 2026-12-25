@@ -11,10 +11,15 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'a4fe747275aeed84ca355c0810fb6f4d63c491419b80cd594d74294beb7328ba',
+    hash: '08f45848b865544e7bf80db030a2d07c7bb4810e144fe116819eca37b6e548a4',
     classification: 'material',
-    noticeId: '2026-12-voice-input-providers',
-    note: 'LOG LINES OF DEEP RESEARCH (BES-718, 2026-12-25): Operational '
+    noticeId: '2026-12-voice-chats',
+    note: 'VOICE CHATS OPEN TO USERS (BES-708, 2026-12-25): the flag is '
+      + 'released, and the Voice chats section says that they are off until '
+      + 'the user turns them on in Labs. MATERIAL: this publishes the change '
+      + 'of BES-702, BES-703 and BES-711 below with the notice '
+      + '2026-12-voice-chats. No email and no consent version bump. '
+      + 'LOG LINES OF DEEP RESEARCH (BES-718, 2026-12-25): Operational '
       + 'logging says what the logs hold about a run (model, provider, search '
       + 'provider, counts, time, cost, cost limit, export format, error '
       + 'code), never the request, a query, a page or the report, and that '
@@ -261,8 +266,12 @@ export const LEGAL_DOCUMENT_REVISIONS = {
   'terms-of-use': {
     hash: 'd6bdbabe200a9f080c417a207497cd0098c3f7f7093996366eac57bc7436c594',
     classification: 'material',
-    noticeId: '2026-12-google-connectors-skills',
-    note: 'Voice chats with xAI and Vercel (BES-711, 2026-12-25): the '
+    noticeId: '2026-12-voice-chats',
+    note: 'VOICE CHATS OPEN TO USERS (BES-708, 2026-12-25): text unchanged; '
+      + 'the notice 2026-12-voice-chats names the voice chat lines below. '
+      + 'The earlier notice on this record was '
+      + '2026-12-google-connectors-skills. '
+      + 'Voice chats with xAI and Vercel (BES-711, 2026-12-25): the '
       + 'provider-terms line names xAI and Vercel AI Gateway; judged minor. '
       + 'Voice chats with Google (BES-703, 2026-12-25): the '
       + 'provider-terms line names OpenAI or Google; judged minor. '

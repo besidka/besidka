@@ -5,9 +5,9 @@ BES-16). It is not dictation: `docs/chats/voice-input.md` covers speech that
 becomes text in the composer.
 
 **State:** the server part, the browser part, the settings, the cost and the
-public legal texts are built. The `voice-chat` flag is
-`internalFeature` (off, admins only, with a Labs opt-in because it spends the
-user's key). The owner decides when users get it.
+public legal texts are built. The `voice-chat` flag is `releasedFeature`:
+every account can use it after a Labs opt-in, because it spends the user's
+key. The notice `2026-12-voice-chats` went out with the change that opened it.
 
 ## How it works
 
@@ -362,7 +362,7 @@ own badge), in "Chat total" of the message menu, in `/cost` and in
 `get_chat_cost`. The end route returns the new sum, so the menu is right
 without a reload. `/stats` counts the calls of the period with their time and
 cost. A shared chat never shows what the owner's calls cost. MCP neither
-shows nor changes the voice setting while the flag is internal.
+shows nor changes the voice setting.
 
 ## Logging
 

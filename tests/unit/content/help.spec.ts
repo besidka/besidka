@@ -9,6 +9,7 @@ const EXPECTED_SECTIONS = [
   'artifacts',
   'documents',
   'run-code',
+  'voice-chat',
   'connectors',
   'google',
   'google-data',
