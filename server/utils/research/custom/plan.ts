@@ -12,6 +12,11 @@ import {
   buildRequestPrompt,
 } from '~~/server/utils/research/custom/prompts'
 import {
+  hasOnlyUkrainianLetters,
+  isRussianText,
+  isUkrainianRequest,
+} from '~~/server/utils/research/custom/ukrainian'
+import {
   describeResearchSubject,
   LANGUAGE_PATTERN,
   parseResearchJson,
@@ -25,10 +30,15 @@ const TITLE_CHARACTERS = 200
 const QUESTION_CHARACTERS = 400
 
 const RUSSIAN_NAME_PATTERN = /^(russian|русский|російська)/iu
-const UKRAINIAN_LETTERS = /[іїєґ]/iu
-const RUSSIAN_LETTERS = /[ыэъё]/iu
+
+interface PlanAnswer {
+  plan: ResearchPlan
+  /** The model's copy of what the user says, without a quoted text. */
+  ownWords: string
+}
 
 const planSchema = z.object({
+  ownWords: z.string().default('').catch(''),
   language: z.string().trim().regex(LANGUAGE_PATTERN).optional()
     .catch(undefined),
   title: z.string().trim().default(''),
@@ -46,25 +56,32 @@ function resolvePlanLanguage(
   language: string | undefined,
   title: string,
 ): string | undefined {
-  const isUkrainianTitle = UKRAINIAN_LETTERS.test(title)
-    && !RUSSIAN_LETTERS.test(title)
+  const isMistake = language
+    && RUSSIAN_NAME_PATTERN.test(language)
+    && hasOnlyUkrainianLetters(title)
 
-  return language && RUSSIAN_NAME_PATTERN.test(language) && isUkrainianTitle
-    ? 'Ukrainian'
-    : language
+  return isMistake ? 'Ukrainian' : language
 }
 
-export function parseResearchPlan(
-  text: string,
-  maxParts: number,
-): ResearchPlan | null {
+/**
+ * A short Ukrainian question above a text in another language, such as "Чи це
+ * правда?", sometimes gets a plan in Russian.
+ */
+function isMistakenlyRussian({ ownWords, plan }: PlanAnswer): boolean {
+  const isRussian = RUSSIAN_NAME_PATTERN.test(plan.language ?? '')
+    || isRussianText(JSON.stringify([plan.title, plan.parts]))
+
+  return isRussian && isUkrainianRequest(ownWords)
+}
+
+function parsePlanAnswer(text: string, maxParts: number): PlanAnswer | null {
   const parsed = planSchema.safeParse(parseResearchJson(text))
 
   if (!parsed.success) {
     return null
   }
 
-  return {
+  const plan: ResearchPlan = {
     language: resolvePlanLanguage(parsed.data.language, parsed.data.title),
     title: parsed.data.title.slice(0, TITLE_CHARACTERS),
     parts: parsed.data.parts.slice(0, maxParts).map((part) => {
@@ -80,6 +97,15 @@ export function parseResearchPlan(
       }
     }),
   }
+
+  return { plan, ownWords: parsed.data.ownWords }
+}
+
+export function parseResearchPlan(
+  text: string,
+  maxParts: number,
+): ResearchPlan | null {
+  return parsePlanAnswer(text, maxParts)?.plan ?? null
 }
 
 /** Four angles that fit any topic, for a model that cannot write a plan. */
@@ -134,19 +160,20 @@ async function requestText(
 async function requestPlan(
   input: PlanResearchInput,
   subject: string | undefined,
-): Promise<ResearchPlan | null> {
+  language?: string,
+): Promise<PlanAnswer | null> {
   const { brief, maxParts, now } = input
 
   for (let attempt = 1; attempt <= PLAN_ATTEMPTS; attempt += 1) {
     const { error, text } = await requestText(input, {
-      instructions: buildPlanInstructions(maxParts, now, subject),
+      instructions: buildPlanInstructions(maxParts, now, subject, language),
       prompt: buildRequestPrompt(brief, subject),
       outputTokens: PLAN_OUTPUT_TOKENS,
     })
-    const plan = parseResearchPlan(text, maxParts)
+    const answer = parsePlanAnswer(text, maxParts)
 
-    if (plan) {
-      return plan
+    if (answer) {
+      return answer
     }
 
     if (error) {
@@ -155,6 +182,23 @@ async function requestPlan(
   }
 
   return null
+}
+
+/** A plan in the wrong language is better than none when this fails. */
+async function correctPlanLanguage(
+  input: PlanResearchInput,
+  subject: string | undefined,
+  plan: ResearchPlan,
+): Promise<ResearchPlan> {
+  const language = 'Ukrainian'
+
+  try {
+    const corrected = await requestPlan(input, subject, language)
+
+    return { ...(corrected?.plan ?? plan), language }
+  } catch {
+    return { ...plan, language }
+  }
 }
 
 /** Splits the brief into parts. Throws only when the model cannot answer. */
@@ -179,8 +223,13 @@ export async function planResearch(
     },
   })
   const subject = described?.text
-  const plan = await requestPlan(input, subject)
+  const answer = await requestPlan(input, subject)
+  let plan = answer?.plan
     ?? createFallbackResearchPlan(subject ?? brief, maxParts)
+
+  if (answer && isMistakenlyRussian(answer)) {
+    plan = await correctPlanLanguage(input, subject, plan)
+  }
 
   return subject ? { ...plan, subject } : plan
 }

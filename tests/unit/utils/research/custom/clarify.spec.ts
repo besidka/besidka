@@ -28,6 +28,10 @@ const QUESTIONS = JSON.stringify({
   questions: [{ question: 'Which country?' }],
 })
 
+function createAnswer(ownWords: string, question: string): string {
+  return JSON.stringify({ ownWords, questions: [{ question }] })
+}
+
 async function run(chatContext: string, ...answers: string[]) {
   const scripted = createScriptedResearchModel(() => answers.shift() ?? '')
 
@@ -81,5 +85,30 @@ describe('clarifyCustomResearch', () => {
     expect(questions).toEqual(['Which country?'])
     expect(requests).toHaveLength(1)
     expect(requests[0]!.prompt).not.toMatch(/chat|is about/)
+  })
+
+  it('asks once more when a Ukrainian gets questions in Russian', async () => {
+    const { questions, requests } = await run(
+      '',
+      createAnswer('Чи це правда?', 'Какой период вас интересует?'),
+      createAnswer('Чи це правда?', 'Який період вас цікавить?'),
+    )
+
+    expect(questions).toEqual(['Який період вас цікавить?'])
+    expect(requests).toHaveLength(2)
+    expect(requests[1]!.prompt).toContain('The user writes in Ukrainian')
+  })
+
+  it.each([
+    ['Чи це правда?', 'Який період?'],
+    ['Это правда?', 'Какой период вас интересует? Это важно.'],
+    ['Is this true?', 'Which period?'],
+  ])('asks once for %j', async (ownWords, question) => {
+    const { questions, requests } = await run(
+      '', createAnswer(ownWords, question),
+    )
+
+    expect(questions).toEqual([question])
+    expect(requests).toHaveLength(1)
   })
 })
