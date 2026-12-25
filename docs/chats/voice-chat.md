@@ -128,7 +128,9 @@ answer, mute and end. The text the user had typed comes back after the call.
 components, because the first question of a new chat moves the user from
 `/chats/new` to the page of the chat. Each chat page gives itself to the
 call with `bindChat`. The call waits up to 20 s for the page of the chat it
-created. When the user opens any other chat or page, it ends after 2 s.
+created. When the user opens any other chat, it ends at once, and on any other
+page after 2 s. A call keeps the slug of its own chat (`chatSlug`): its small
+talk and its cost go there, never to the chat that is on the screen.
 The composer hides when a chat is not scrolled to the end, but never during
 a call: End and Mute must stay in reach.
 
@@ -143,9 +145,10 @@ route, and the chat page then sends its first question with `voiceCallId`.
 
 **Small talk** is saved in the silence after it, so that the next question
 does not wait for it, and only when the chat model is not answering. After a
-refusal it is sent up to five more times. It is dropped in two cases: small
-talk before the first question of a new chat, because no chat exists yet, and
-small talk that is not saved yet when the user leaves the page. The chat shows the pairs without a reload. A
+refusal it is sent up to five more times, also after the user has opened
+another chat. It is dropped in two cases: small talk before the first question
+of a new chat, because no chat exists yet, and small talk that is not saved
+yet when the tab closes. The chat shows the pairs without a reload. A
 reopened chat skips them when it looks for the model of the last reply
 (`app/utils/last-reply-model.ts`), because no chat model wrote them. A
 branched chat keeps the texts and drops the mark of the call.

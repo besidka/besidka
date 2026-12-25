@@ -634,6 +634,7 @@ async function requestResearchClarification(
 async function createChat(
   parts: (TextUIPart | FileUIPart)[],
   voiceInput?: MessageVoiceInput[],
+  onCreated?: (slug: string) => void,
 ): Promise<void> {
   const response = await $fetch('/api/v1/chats/new', {
     method: 'put',
@@ -661,6 +662,7 @@ async function createChat(
   besidkaToolsSelection.handOff(response.slug)
   googleToolsSelection.handOff(response.slug)
   createdChatSlug = response.slug
+  onCreated?.(response.slug)
   await navigateTo(`/chats/${response.slug}`)
 }
 
@@ -691,7 +693,11 @@ async function showSendError(exception: unknown): Promise<void> {
 }
 
 /** The first question of a voice call. The typed draft stays as it is. */
-async function askByVoice(question: string): Promise<void> {
+async function askByVoice(
+  question: string,
+  _callId: string,
+  onChatCreated?: (slug: string) => void,
+): Promise<void> {
   const { model } = getModel(userModel.value)
 
   if (pending.value || isClarifying.value || isDeepResearchModel(model)) {
@@ -701,7 +707,11 @@ async function askByVoice(question: string): Promise<void> {
   pending.value = true
 
   try {
-    await createChat([{ type: 'text', text: question }])
+    await createChat(
+      [{ type: 'text', text: question }],
+      undefined,
+      onChatCreated,
+    )
   } catch (exception) {
     await showSendError(exception)
 

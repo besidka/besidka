@@ -71,8 +71,13 @@ interface ActiveCall {
   seconds: VoiceCallSeconds
   isEnding: boolean
   endReason: VoiceChatEndReason | null
-  /** The chat at the end of the call, for its cost on the screen. */
+  /**
+   * The chat of this call, never the one on the screen: another chat may
+   * open while the call ends. Null until the first question of a new chat.
+   */
   chatSlug: string | null
+  isCreatingChat: boolean
+  onChatOpened: (() => void) | null
 }
 
 /**
@@ -89,8 +94,6 @@ let chat: VoiceCallChat | null = null
 let stopReplyWatch: (() => void) | null = null
 /** The first question of a new chat, which the chat page sends itself. */
 let questionMessageId: string | null = null
-let isCreatingChat = false
-let onChatOpened: (() => void) | null = null
 let pendingTurns: VoiceCallSavedTurn[] = []
 let turnsFlush: Promise<boolean> = Promise.resolve(true)
 let settleTimer: ReturnType<typeof setTimeout> | undefined
@@ -186,10 +189,10 @@ export function useVoiceCall() {
   }
 
   /** One request at a time, or two of them would send the same turns. */
-  function flushTurns(callId: string | null): Promise<boolean> {
+  function flushTurns(owner: ActiveCall): Promise<boolean> {
     turnsFlush = turnsFlush
       .catch(() => false)
-      .then(() => sendTurns(callId))
+      .then(() => sendTurns(owner))
 
     return turnsFlush
   }
@@ -198,14 +201,14 @@ export function useVoiceCall() {
    * Saves the small talk that waits. Returns false when it has to be sent
    * again later. A refusal for good drops it: it is only small talk.
    */
-  async function sendTurns(callId: string | null): Promise<boolean> {
-    const chatSlug = chat?.slug
+  async function sendTurns(owner: ActiveCall): Promise<boolean> {
+    const { id: callId, chatSlug } = owner
 
     if (!pendingTurns.length || !callId) {
       return true
     }
 
-    if (!chatSlug) {
+    if (!chatSlug || owner.isCreatingChat) {
       return false
     }
 
@@ -235,11 +238,11 @@ export function useVoiceCall() {
     return pendingTurns.length === 0
   }
 
-  async function flushTurnsAfterEnd(callId: string | null): Promise<void> {
+  async function flushTurnsAfterEnd(ended: ActiveCall): Promise<void> {
     for (const delay of [0, ...TURN_RETRY_DELAYS_MS]) {
       await new Promise(resolve => setTimeout(resolve, delay))
 
-      if (active || !chat?.slug || await flushTurns(callId)) {
+      if (active || !ended.chatSlug || await flushTurns(ended)) {
         break
       }
     }
@@ -249,8 +252,13 @@ export function useVoiceCall() {
     }
   }
 
+  /** The page of the running call. Another chat may be on the screen. */
+  function getCallChat(): VoiceCallChat | null {
+    return active && chat?.slug === active.chatSlug ? chat : null
+  }
+
   function syncReply(): void {
-    const reply = chat?.reply?.value
+    const reply = getCallChat()?.reply?.value
 
     clearTimeout(settleTimer)
 
@@ -275,7 +283,7 @@ export function useVoiceCall() {
 
     call.flushReply()
     settleTimer = setTimeout(() => {
-      const settled = chat?.reply?.value
+      const settled = getCallChat()?.reply?.value
 
       if (settled?.phase === 'done') {
         call.finishReply()
@@ -286,9 +294,9 @@ export function useVoiceCall() {
   }
 
   /** The new page binds its chat only after it has loaded its data. */
-  function waitForCreatedChat(): Promise<boolean> {
+  function waitForCreatedChat(asking: ActiveCall): Promise<boolean> {
     const opened = new Promise<boolean>((resolve) => {
-      onChatOpened = () => resolve(true)
+      asking.onChatOpened = () => resolve(true)
     })
 
     return Promise.race([
@@ -300,32 +308,40 @@ export function useVoiceCall() {
   }
 
   async function ask(question: string): Promise<void> {
-    if (!chat || !active?.id) {
+    const asking = active
+    const callChat = getCallChat()
+
+    if (!callChat || !asking?.id) {
       throw new Error('No chat is open')
     }
 
-    if (chat.slug) {
-      await chat.ask(question, active.id)
+    if (callChat.slug) {
+      await callChat.ask(question, asking.id)
       setTimeout(syncReply)
 
       return
     }
 
     pendingTurns = []
-    isCreatingChat = true
+    asking.isCreatingChat = true
 
     try {
-      const opened = waitForCreatedChat()
+      const opened = waitForCreatedChat(asking)
 
-      await chat.ask(question, active.id)
+      await callChat.ask(question, asking.id, (slug) => {
+        asking.chatSlug = slug
+      })
 
       if (!await opened) {
-        end('page-closed')
+        if (active === asking) {
+          end('page-closed')
+        }
+
         throw new Error('The new chat did not open')
       }
     } finally {
-      isCreatingChat = false
-      onChatOpened = null
+      asking.isCreatingChat = false
+      asking.onChatOpened = null
     }
 
     setTimeout(syncReply)
@@ -366,7 +382,6 @@ export function useVoiceCall() {
 
     active = null
     ended.endReason = reason
-    ended.chatSlug = chat?.slug ?? null
     window.removeEventListener('pagehide', onPageHide)
     document.removeEventListener('visibilitychange', onVisibilityChange)
     questionMessageId = null
@@ -386,7 +401,7 @@ export function useVoiceCall() {
     }
 
     reportEnd(ended, ended.id, reason)
-    flushTurnsAfterEnd(ended.id)
+    flushTurnsAfterEnd(ended)
   }
 
   async function reportEnd(
@@ -394,14 +409,13 @@ export function useVoiceCall() {
     callId: string,
     reason: VoiceChatEndReason,
   ): Promise<void> {
-    const { chatSlug } = ended
-
     try {
       const { chatCost } = await $fetch(`${CALLS_URL}/${callId}/end`, {
         method: 'POST',
         body: { ...ended.seconds, reason: toEndReason(reason) },
         keepalive: true,
       }) as VoiceCallEndResponse
+      const { chatSlug } = ended
 
       if (chatSlug) {
         chatCosts.value = { ...chatCosts.value, [chatSlug]: chatCost }
@@ -644,10 +658,10 @@ export function useVoiceCall() {
     const call = createVoiceCall({
       limits,
       ask,
-      stopReply: () => chat?.stop(),
+      stopReply: () => getCallChat()?.stop(),
       saveTurns: async (turns) => {
         pendingTurns.push(...turns.map(toSavedTurn))
-        await flushTurns(active?.id ?? null)
+        await flushTurns(started)
       },
       playHeardSound: () => playHeardSound(audioContext),
       onState: (state) => {
@@ -683,7 +697,9 @@ export function useVoiceCall() {
       seconds: { activeSeconds: 0, standbySeconds: 0 },
       isEnding: false,
       endReason: null,
-      chatSlug: null,
+      chatSlug: chat?.slug ?? null,
+      isCreatingChat: false,
+      onChatOpened: null,
     }
 
     active = started
@@ -702,7 +718,7 @@ export function useVoiceCall() {
         const response = await $fetch(CALLS_URL, {
           method: 'POST',
           body: {
-            chatSlug: chat?.slug ?? null,
+            chatSlug: started.chatSlug,
             transport: { type: 'webrtc', sdp },
           },
         })
@@ -774,7 +790,7 @@ export function useVoiceCall() {
 
     if (active.call.hasRunningAnswer()) {
       active.call.dropReply()
-      chat?.stop()
+      getCallChat()?.stop()
     }
 
     active.speaker.muted = isSpeaking
@@ -796,10 +812,9 @@ export function useVoiceCall() {
   function bindChat(nextChat: VoiceCallChat): () => void {
     clearTimeout(pageChangeTimer)
 
-    const isContinued = active !== null
-      && (chat?.slug === nextChat.slug || (isCreatingChat && nextChat.slug))
+    const continued = active?.chatSlug === nextChat.slug ? active : null
 
-    if (active && !isContinued) {
+    if (active && !continued) {
       end('page-closed')
     }
 
@@ -807,7 +822,7 @@ export function useVoiceCall() {
       cancelStart()
     }
 
-    if (isCreatingChat) {
+    if (continued?.isCreatingChat) {
       questionMessageId = nextChat.lastUserMessageId()
     }
 
@@ -818,7 +833,7 @@ export function useVoiceCall() {
       : null
 
     if (nextChat.slug) {
-      onChatOpened?.()
+      continued?.onChatOpened?.()
     }
 
     return () => {
@@ -840,7 +855,7 @@ export function useVoiceCall() {
       }
 
       pageChangeTimer = setTimeout(() => {
-        if (chat === nextChat && !isCreatingChat) {
+        if (chat === nextChat && !active?.isCreatingChat) {
           chat = null
           end('page-closed')
         }

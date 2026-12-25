@@ -93,6 +93,11 @@ vi.mock('~/utils/voice-chat/openai-live', () => ({
       setMuted: mocks.setMuted,
       close: async () => {
         isClosed = true
+
+        if (closeDelayMs) {
+          await new Promise(resolve => setTimeout(resolve, closeDelayMs))
+        }
+
         options.onEvent({ type: 'closed', isLost: false })
       },
     }
@@ -103,6 +108,7 @@ const requests: { url: string, body: any }[] = []
 let turnsStatus = 200
 let turnsDelayMs = 0
 let startDelayMs = 0
+let closeDelayMs = 0
 
 function emit(event: VoiceTransportEvent): void {
   (mocks.options as VoiceTransportOptions).onEvent(event)
@@ -127,7 +133,7 @@ function createChat(slug: string | null, overrides: object = {}) {
     slug,
     reply: slug ? computed(() => reply.value) : null,
     lastUserMessageId: () => 'message-1',
-    ask: vi.fn(async () => {}),
+    ask: vi.fn<VoiceCallChat['ask']>(async () => {}),
     stop: vi.fn(),
     showTurns: vi.fn(async () => {}),
     ...overrides,
@@ -161,6 +167,7 @@ describe('useVoiceCall', () => {
     turnsStatus = 200
     turnsDelayMs = 0
     startDelayMs = 0
+    closeDelayMs = 0
     keyProviders.value = ['openai']
     settings.value = resolveVoiceChatSettings({
       noticeAckProviders: ['openai'],
@@ -280,7 +287,8 @@ describe('useVoiceCall', () => {
     const unbind = call.bindChat(chat)
 
     created.reply.value = { phase: 'running', text: '' }
-    chat.ask.mockImplementation(async () => {
+    chat.ask.mockImplementation(async (_question, _callId, onChatCreated) => {
+      onChatCreated?.('CREATED')
       unbind()
       setTimeout(() => call.bindChat(created.chat), 4_000)
     })
@@ -393,6 +401,76 @@ describe('useVoiceCall', () => {
 
     expect(call.getChatCost('PAID', 0.02)).toBe(0.07)
     expect(call.getChatCost('OTHER', 0.02)).toBe(0.02)
+  })
+
+  it('keeps its own chat when another chat opens during the call', async () => {
+    const { call } = await mountCall()
+    const own = createChat('OWN').chat
+    const other = createChat('OTHER').chat
+    const unbind = call.bindChat(own)
+
+    await call.start()
+    say('Hello!', 1_000)
+    emit({
+      type: 'voice-text',
+      delta: { text: 'Hi there.', startMs: 1_800, endMs: 2_200 },
+    })
+    closeDelayMs = 500
+    unbind()
+    call.bindChat(other)
+    await askQuestion('What is in this chat?', 3_000)
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    const saves = requests.filter(request => request.url.endsWith('/turns'))
+
+    expect(call.isActive.value).toBe(false)
+    expect(other.ask).not.toHaveBeenCalled()
+    expect(other.showTurns).not.toHaveBeenCalled()
+    expect(saves.map(request => request.body.chatSlug)).toEqual(['OWN'])
+    expect(call.getChatCost('OWN', 0)).toBe(0.07)
+    expect(call.getChatCost('OTHER', 0)).toBe(0)
+  })
+
+  it('leaves another chat alone when the call had no chat yet', async () => {
+    const { call } = await mountCall()
+    const other = createChat('OTHER').chat
+    const unbind = call.bindChat(createChat(null).chat)
+
+    await call.start()
+    say('Hello!', 1_000)
+    emit({
+      type: 'voice-text',
+      delta: { text: 'Hi there.', startMs: 1_800, endMs: 2_200 },
+    })
+    closeDelayMs = 500
+    unbind()
+    call.bindChat(other)
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(call.isActive.value).toBe(false)
+    expect(requests.filter(request => request.url.endsWith('/turns')))
+      .toEqual([])
+    expect(call.getChatCost('OTHER', 0)).toBe(0)
+  })
+
+  it('ends when another chat opens while the first one is created', async () => {
+    const { call } = await mountCall()
+    const other = createChat('OTHER').chat
+    const { chat } = createChat(null)
+    const unbind = call.bindChat(chat)
+
+    chat.ask.mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 5_000))
+    })
+    await call.start()
+    await askQuestion('Who are you exactly?', 1_000)
+    closeDelayMs = 500
+    unbind()
+    call.bindChat(other)
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(call.isActive.value).toBe(false)
+    expect(call.getCallIdOfMessage('message-1')).toBeNull()
   })
 
   it('sends refused small talk again after the call', async () => {
