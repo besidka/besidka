@@ -7,6 +7,7 @@ import type {
 import { streamText } from 'ai'
 import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
+import { limitResearchOutput } from '~~/server/utils/research/custom/reasoning'
 import { waitOutRateLimits } from '~~/server/utils/research/custom/rate-limit'
 
 export interface ResearchGeneration {
@@ -21,6 +22,7 @@ export interface GenerateResearchTextInput {
   model: ResearchModel
   instructions: string
   prompt: string
+  /** The answer and its reasoning together. */
   maxOutputTokens: number
   tracker: ResearchTracker
   signal: AbortSignal
@@ -45,6 +47,12 @@ export async function generateResearchText(
   input: GenerateResearchTextInput,
 ): Promise<ResearchGeneration> {
   const { model, tracker, signal } = input
+  const limits = limitResearchOutput({
+    maxOutputTokens: Math.min(input.maxOutputTokens, model.outputLimit),
+    reasoningLevel: model.reasoningLevel,
+    thinkingBudgetProvider: model.thinkingBudgetProvider,
+    providerOptions: model.providerOptions,
+  })
   const generation: ResearchGeneration = {
     text: '',
     finishReason: null,
@@ -72,10 +80,10 @@ export async function generateResearchText(
         })
         : model.model,
       reasoning: model.reasoning,
-      providerOptions: model.providerOptions,
+      providerOptions: limits.providerOptions,
       instructions: input.instructions,
       prompt: input.prompt,
-      maxOutputTokens: Math.min(input.maxOutputTokens, model.outputLimit),
+      maxOutputTokens: limits.maxOutputTokens,
       abortSignal: signal,
       ...(input.tools ? { tools: input.tools } : {}),
       ...(input.stopWhen ? { stopWhen: input.stopWhen } : {}),

@@ -11,7 +11,10 @@ import type {
 } from '#shared/types/research.d'
 import { parseError } from 'evlog'
 import { hydrateMessageUsage } from '#shared/utils/message-metadata'
-import { getResearchCaps } from '#shared/utils/research-custom'
+import {
+  getResearchCaps,
+  resolveResearchReasoning,
+} from '#shared/utils/research-custom'
 
 export interface UseChatResearchChatSdk {
   messages: UIMessage[]
@@ -99,13 +102,14 @@ export function buildLocalPendingCustomResearchJob(
   answers?: ResearchAnswer[],
 ): ResearchJobView {
   const { costCapUsd, preset } = options
+  const { model, provider } = getModel(modelId)
   const gatewayId = options.gateway ?? null
   const searchProvider = options.searchProvider ?? 'exa'
 
   return {
     publicId: 'local-pending',
     status: 'pending',
-    provider: gatewayId ?? getModel(modelId).provider?.id ?? '',
+    provider: gatewayId ?? provider?.id ?? '',
     level: preset,
     modelId,
     startedAt: null,
@@ -117,7 +121,13 @@ export function buildLocalPendingCustomResearchJob(
       gatewayId,
       searchProvider,
       preset,
-      caps: getResearchCaps(preset, searchProvider),
+      caps: getResearchCaps(
+        preset,
+        searchProvider,
+        resolveResearchReasoning(options.reasoning, options.gateway
+          ? { gatewayId: options.gateway, supportsReasoning: true }
+          : { providerId: provider?.id, model }),
+      ),
       costCapUsd,
       progress: null,
       isStopping: false,

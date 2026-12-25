@@ -55,6 +55,7 @@ function setUp(
   const model = {
     model: MODELS[providerId](fetch as Fetch),
     reasoning: undefined,
+    reasoningLevel: 'off' as const,
     providerOptions: {},
     outputLimit: 20_000,
   }

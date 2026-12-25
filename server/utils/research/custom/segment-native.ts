@@ -11,6 +11,7 @@ import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import {
   RESEARCH_RATE_LIMIT_WAIT_MS,
 } from '~~/server/utils/research/custom/rate-limit'
+import { addReasoningRoom } from '~~/server/utils/research/custom/reasoning'
 import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import {
   NATIVE_RESEARCH_MAX_SEARCHES,
@@ -26,7 +27,7 @@ const ATTEMPTS = 2
 
 const SEARCH_DISABLED = /web search[\w ]{0,20} not enabled/i
 
-/** The searches, the reasoning and the notes are one answer here. */
+/** The searches and the notes are one answer here. */
 const ANSWER_OUTPUT_TOKENS = 12_000
 
 /** An administrator of the Anthropic account can turn its web search off. */
@@ -112,6 +113,7 @@ export async function researchSegmentNatively(
       pricePerMillion: search.pricePerMillion,
       briefTokens: estimateMemoryTokens(brief, search.tokenFamily),
       limit: Math.min(searchesLeft, NATIVE_RESEARCH_MAX_SEARCHES),
+      reasoning: model.reasoningLevel,
     })
 
     if (maxSearches === 0) {
@@ -137,7 +139,10 @@ export async function researchSegmentNatively(
         now: input.now,
       }),
       prompt: attempt === 1 ? prompt : `${prompt}\n\n${NATIVE_SEARCH_REMINDER}`,
-      maxOutputTokens: ANSWER_OUTPUT_TOKENS,
+      maxOutputTokens: addReasoningRoom(
+        ANSWER_OUTPUT_TOKENS,
+        model.reasoningLevel,
+      ),
       tools: request.tools,
       onPart: recorder.onPart,
     })

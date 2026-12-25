@@ -29,6 +29,7 @@ async function cutOff(
         doStream: async () => await doStream(() => abortController.abort()),
       }),
       reasoning: undefined,
+      reasoningLevel: 'off',
       providerOptions: {},
       outputLimit: 1000,
     },

@@ -1368,6 +1368,52 @@ describe('resolveMemoryModel', () => {
       })
     })
 
+    it('passes on the reasoning that a caller asks for', async () => {
+      const factory = vi.fn(async () => ({
+        instance: { id: 'direct-model' },
+        reasoning: 'high',
+        providerOptions: {},
+      }))
+
+      vi.stubGlobal('useAnthropic', factory)
+      mocks.useGateway.mockResolvedValue({
+        instance: { id: 'gateway-model' },
+        reasoning: 'high',
+        providerOptions: {},
+      })
+
+      const { instantiateMemoryModel } = await loadResolver()
+      const selection = {
+        scope: 'project' as const,
+        source: 'setting' as const,
+        modelId: 'some-model',
+        modelName: 'Some Model',
+      }
+
+      await instantiateMemoryModel(
+        { ...selection, providerId: 'anthropic', gatewayId: null },
+        9,
+        undefined,
+        { reasoning: 'high' },
+      )
+      await instantiateMemoryModel(
+        { ...selection, providerId: null, gatewayId: 'openrouter' },
+        9,
+        undefined,
+        { reasoning: 'high' },
+      )
+
+      expect(factory).toHaveBeenCalledWith('9', 'some-model', [], 'high')
+      expect(mocks.useGateway).toHaveBeenCalledWith(
+        'openrouter',
+        '9',
+        'some-model',
+        [],
+        'high',
+        undefined,
+      )
+    })
+
     it('throws for an unsupported provider', async () => {
       const { instantiateMemoryModel } = await loadResolver()
 

@@ -83,6 +83,22 @@
             <span class="truncate">{{ searchLabel }}</span>
           </dd>
         </template>
+        <template v-if="reasoningLevel">
+          <dt class="text-base-content/60">
+            Reasoning
+          </dt>
+          <dd
+            data-testid="research-start-reasoning"
+            class="flex min-w-0 items-center gap-1.5 font-medium"
+          >
+            <component
+              :is="getReasoningLevelIconComponent(reasoningLevel)"
+              class="size-3.5 shrink-0"
+              aria-hidden="true"
+            />
+            <span class="truncate">{{ reasoningLabel }}</span>
+          </dd>
+        </template>
         <dt class="text-base-content/60">
           Estimated cost
         </dt>
@@ -226,12 +242,13 @@ import type {
   ResearchPreset,
   ResearchSearchProvider,
 } from '#shared/types/research-custom.d'
+import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { ResearchAnswer } from '#shared/types/research.d'
 import type { SegmentedOption } from '~/types/chat-input-tools'
 import { parseError } from 'evlog'
 import {
+  getResearchCaps,
   RESEARCH_KEY_SEARCH_PROVIDERS,
-  RESEARCH_PRESET_CAPS,
   RESEARCH_SEARCH_PROVIDERS,
   resolveResearchSearchProvider,
 } from '#shared/utils/research-custom'
@@ -257,6 +274,8 @@ const props = defineProps<{
   isSubmitting?: boolean
   /** What the user accepted before a start that failed. */
   lastOptions?: CustomResearchStartOptions | null
+  /** The level that the input shows. */
+  reasoning?: ReasoningLevel
 }>()
 
 const emit = defineEmits<{
@@ -271,7 +290,9 @@ const { hasKeyForProvider } = useUserKeys()
 const {
   hasNativeSearch,
   isNativeSearchHosted,
+  isReasoningToggle,
   modelRequest,
+  resolveReasoning,
 } = useComposerDeepResearch()
 const { name: modelName, iconProviderId } = useSelectedModelInfo()
 
@@ -311,6 +332,25 @@ const searchProvider = computed<ResearchSearchProvider>(() => {
     research.value.searchProvider,
     new Set(availableProviders.value),
   ) ?? 'exa'
+})
+
+const reasoningLevel = computed<ReasoningLevel | null>(() => {
+  return resolveReasoning(props.reasoning)
+})
+
+const reasoningLabel = computed<string>(() => {
+  if (!reasoningLevel.value) {
+    return ''
+  }
+
+  const label = getReasoningLevelLabel(
+    reasoningLevel.value,
+    isReasoningToggle.value,
+  )
+
+  return props.reasoning === 'off' && reasoningLevel.value !== 'off'
+    ? `${label}, the lowest for this model`
+    : label
 })
 
 const searchLabel = computed<string>(() => {
@@ -364,7 +404,13 @@ const estimateLabel = computed<string>(() => {
 })
 
 const maxMinutes = computed<number>(() => {
-  return RESEARCH_PRESET_CAPS[preset.value].hardWallClockMs / 60_000
+  const caps = getResearchCaps(
+    preset.value,
+    searchProvider.value,
+    reasoningLevel.value,
+  )
+
+  return caps.hardWallClockMs / 60_000
 })
 
 const costCapUsd = computed<number | null>(() => {
@@ -406,6 +452,7 @@ function getLastCostCap(): string | undefined {
   return last?.preset === preset.value
     && last.searchProvider === searchProvider.value
     && last.gateway === modelRequest.value.gateway
+    && last.reasoning === props.reasoning
     ? last.costCapUsd?.toString()
     : undefined
 }
@@ -426,6 +473,7 @@ async function loadEstimate() {
         ...modelRequest.value,
         preset: preset.value,
         searchProvider: searchProvider.value,
+        reasoning: props.reasoning,
         topic: props.topic,
         answers: props.answers,
       },
@@ -457,7 +505,7 @@ async function loadEstimate() {
 }
 
 watch(
-  [preset, searchProvider, modelRequest],
+  [preset, searchProvider, modelRequest, reasoningLevel],
   (next, previous) => {
     if (JSON.stringify(next) !== JSON.stringify(previous)) {
       loadEstimate()
@@ -481,6 +529,7 @@ function onSubmit() {
     ...(gateway ? { gateway } : {}),
     preset: preset.value,
     searchProvider: searchProvider.value,
+    ...(props.reasoning ? { reasoning: props.reasoning } : {}),
     costCapUsd: costCapUsd.value,
   })
 }

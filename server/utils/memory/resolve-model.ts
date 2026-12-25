@@ -5,6 +5,7 @@ import type {
   MemoryScope,
   ResolvedMemoryModelSelection,
 } from '#shared/types/memory.d'
+import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import { getModel } from '#shared/utils/model'
 import { providerMeta } from '#shared/utils/provider-meta'
 import {
@@ -495,10 +496,12 @@ export async function resolveMemoryModel(
   }
 }
 
+/** Memory never asks for a level, so its work keeps the lowest reasoning. */
 export async function instantiateMemoryModel(
   selection: ResolvedMemoryModelSelection,
   userId: number,
   logger?: MemoryModelLogger,
+  { reasoning }: { reasoning?: ReasoningLevel } = {},
 ): Promise<MemoryModelInstance> {
   const { gatewayId, providerId, modelId } = selection
   const userIdValue = userId.toString()
@@ -522,7 +525,7 @@ export async function instantiateMemoryModel(
       userIdValue,
       modelId,
       [],
-      'off',
+      reasoning ?? 'off',
       logger,
     )
 
@@ -536,7 +539,12 @@ export async function instantiateMemoryModel(
     }
   }
 
-  const instance = await instantiateDirectModel(providerId, modelId, userId)
+  const instance = await instantiateDirectModel(
+    providerId,
+    modelId,
+    userId,
+    reasoning,
+  )
 
   return {
     ...instance,

@@ -21,6 +21,7 @@ import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import {
   RESEARCH_RATE_LIMIT_WAIT_MS,
 } from '~~/server/utils/research/custom/rate-limit'
+import { addReasoningRoom } from '~~/server/utils/research/custom/reasoning'
 import { createResearchLimiter } from '~~/server/utils/research/custom/limiter'
 import {
   buildNotesPrompt,
@@ -133,6 +134,11 @@ export async function researchSegment(
     now: input.now,
   })
 
+  const maxOutputTokens = addReasoningRoom(
+    NOTES_OUTPUT_TOKENS,
+    model.reasoningLevel,
+  )
+
   tracker.addTrace({ kind: 'thought', text: part.title })
 
   const loop = await generateResearchText({
@@ -142,7 +148,7 @@ export async function researchSegment(
     signal: searchSignal,
     instructions,
     prompt: buildSegmentPrompt(input),
-    maxOutputTokens: NOTES_OUTPUT_TOKENS,
+    maxOutputTokens,
     tools: toolbox.tools,
     stopWhen: [stepCountIs(RESEARCH_SEGMENT_MAX_TOOL_STEPS), shouldStop],
   })
@@ -177,7 +183,7 @@ export async function researchSegment(
       part,
       digest: sources.toDigest(DIGEST_CHARACTERS),
     }),
-    maxOutputTokens: NOTES_OUTPUT_TOKENS,
+    maxOutputTokens,
   })
 
   if (!written.text) {

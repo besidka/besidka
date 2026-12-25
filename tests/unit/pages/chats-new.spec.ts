@@ -773,7 +773,7 @@ describe('chats new page', () => {
       const { chatInputStub, stubs } = createResearchStubs()
       const startStub = defineComponent({
         name: 'ChatDeepResearchStart',
-        props: ['topic', 'answers'],
+        props: ['topic', 'answers', 'reasoning'],
         emits: ['start', 'cancel'],
         template: '<div data-testid="start-stub">{{ topic }}</div>',
       })
@@ -801,7 +801,7 @@ describe('chats new page', () => {
 
     it('creates the chat only after the user accepts the price',
       async () => {
-        const { start } = await openStartCard(async () => {
+        const { chatInput, start } = await openStartCard(async () => {
           return { slug: 'research-chat' }
         })
 
@@ -810,7 +810,12 @@ describe('chats new page', () => {
           return url === '/api/v1/chats/new'
         })).toBe(false)
 
-        start.vm.$emit('start', options)
+        chatInput.vm.$emit('update:reasoning', 'high')
+        await nextTick()
+
+        expect(start.props('reasoning')).toBe('high')
+
+        start.vm.$emit('start', { ...options, reasoning: 'high' })
         await vi.waitFor(() => {
           expect(navigateToMock)
             .toHaveBeenCalledWith('/chats/research-chat')
@@ -823,8 +828,11 @@ describe('chats new page', () => {
         expect(createCall?.[1].body).toMatchObject({
           model: 'deepseek-flash',
           tools: [],
-          reasoning: 'off',
-          research: { answers: [], custom: options },
+          reasoning: 'high',
+          research: {
+            answers: [],
+            custom: { ...options, reasoning: 'high' },
+          },
         })
         expect(isCustomResearchOn.value).toBe(false)
       },

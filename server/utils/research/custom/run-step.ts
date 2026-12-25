@@ -142,6 +142,7 @@ function getWritingReserveUsd(job: CustomResearchJob, brief: string): number {
     pricePerMillion: job.budget.pricePerMillion,
     brief,
     tokenFamily: getResearchTokenFamily(job.selection),
+    reasoning: job.budget.reasoning,
   })
 }
 

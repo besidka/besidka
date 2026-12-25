@@ -1,4 +1,5 @@
 import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
+import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { ExaSearchLevel } from '#shared/utils/exa-search-level'
 import type {
   ResearchBudgetCaps,
@@ -68,6 +69,36 @@ const REPORT_INPUT_TOKENS = 3000
 
 const REPORT_OUTPUT_TOKENS = { low: 5000, high: 14_000 }
 
+/**
+ * What the reasoning adds to the answers of a step. Providers bill it as
+ * output. The numbers above already hold what a model thinks at its lowest.
+ */
+const REASONING_TOKENS: Record<
+  ReasoningLevel,
+  Record<'plan' | 'segment' | 'report', { low: number, high: number }>
+> = {
+  off: {
+    plan: { low: 0, high: 0 },
+    segment: { low: 0, high: 0 },
+    report: { low: 0, high: 0 },
+  },
+  low: {
+    plan: { low: 200, high: 1000 },
+    segment: { low: 500, high: 2000 },
+    report: { low: 500, high: 2000 },
+  },
+  medium: {
+    plan: { low: 500, high: 3000 },
+    segment: { low: 1000, high: 6000 },
+    report: { low: 1000, high: 6000 },
+  },
+  high: {
+    plan: { low: 1000, high: 6000 },
+    segment: { low: 2000, high: 12_000 },
+    report: { low: 2000, high: 12_000 },
+  },
+}
+
 /** A cap must leave at least this part of the low estimate for research. */
 const MIN_RESEARCH_SHARE = 0.25
 
@@ -89,6 +120,22 @@ export interface EstimateResearchCostInput {
   pricePerMillion: ResearchPricePerMillion | null
   brief: string
   tokenFamily: KnowledgeTokenFamily
+  /** The level of the run, when the model has levels. */
+  reasoning?: ReasoningLevel | null
+}
+
+function getOutputTokens(
+  step: 'plan' | 'segment' | 'report',
+  end: EstimateEnd,
+  reasoning: ReasoningLevel | null | undefined,
+): number {
+  const answerTokens = {
+    plan: PLAN_OUTPUT_TOKENS,
+    segment: SEGMENT_OUTPUT_TOKENS,
+    report: REPORT_OUTPUT_TOKENS,
+  }[step][end]
+
+  return answerTokens + REASONING_TOKENS[reasoning ?? 'off'][step][end]
 }
 
 export function getResearchTokenFamily(
@@ -121,6 +168,7 @@ function estimateNativeSegmentUsd(input: {
   briefTokens: number
   price: NativeSearchPrice
   pricePerMillion: ResearchPricePerMillion
+  reasoning?: ReasoningLevel | null
 }): number {
   const searchUsd = getNativeSearchCostUsd(input.price, input.searches) ?? 0
 
@@ -129,7 +177,7 @@ function estimateNativeSegmentUsd(input: {
       input.searches,
       input.briefTokens,
     ),
-    output: SEGMENT_OUTPUT_TOKENS.low,
+    output: getOutputTokens('segment', 'low', input.reasoning),
   }, input.pricePerMillion)
 }
 
@@ -144,8 +192,9 @@ export function getAffordableNativeSearches(input: {
   pricePerMillion: ResearchPricePerMillion | null
   briefTokens: number
   limit: number
+  reasoning?: ReasoningLevel | null
 }): number {
-  const { briefTokens, price, pricePerMillion, shareUsd } = input
+  const { briefTokens, price, pricePerMillion, reasoning, shareUsd } = input
   let searches = Math.max(input.limit, 1)
 
   if (shareUsd === null || !pricePerMillion) {
@@ -158,6 +207,7 @@ export function getAffordableNativeSearches(input: {
       briefTokens,
       price,
       pricePerMillion: pricePerMillion!,
+      reasoning,
     })
   }
 
@@ -213,7 +263,7 @@ function estimateTokens(
   briefTokens: number,
   end: EstimateEnd,
 ): { input: number, output: number } {
-  const { caps } = input
+  const { caps, reasoning } = input
   const researchInput = estimateResearchInputTokens(input, briefTokens, end)
 
   return {
@@ -221,9 +271,9 @@ function estimateTokens(
       + briefTokens
       + researchInput
       + estimateReportInputTokens(caps, briefTokens),
-    output: PLAN_OUTPUT_TOKENS[end]
-      + caps.segments * SEGMENT_OUTPUT_TOKENS[end]
-      + REPORT_OUTPUT_TOKENS[end],
+    output: getOutputTokens('plan', end, reasoning)
+      + caps.segments * getOutputTokens('segment', end, reasoning)
+      + getOutputTokens('report', end, reasoning),
   }
 }
 
@@ -303,7 +353,7 @@ export function estimateResearchCost(
 export function estimateResearchWritingReserveUsd(
   input: Pick<
     EstimateResearchCostInput,
-    'caps' | 'pricePerMillion' | 'brief' | 'tokenFamily'
+    'caps' | 'pricePerMillion' | 'brief' | 'tokenFamily' | 'reasoning'
   >,
 ): number {
   if (!input.pricePerMillion) {
@@ -316,7 +366,7 @@ export function estimateResearchWritingReserveUsd(
         input.caps,
         estimateMemoryTokens(input.brief, input.tokenFamily),
       ),
-      output: REPORT_OUTPUT_TOKENS.high,
+      output: getOutputTokens('report', 'high', input.reasoning),
     },
     input.pricePerMillion,
   )
@@ -332,8 +382,9 @@ export function estimateNativeFirstRoundUsd(input: {
   brief: string
   tokenFamily: KnowledgeTokenFamily
   parallelSegments: number
+  reasoning?: ReasoningLevel | null
 }): number {
-  const { parallelSegments, price, pricePerMillion } = input
+  const { parallelSegments, price, pricePerMillion, reasoning } = input
 
   if (!pricePerMillion) {
     return 0
@@ -345,6 +396,7 @@ export function estimateNativeFirstRoundUsd(input: {
       briefTokens: estimateMemoryTokens(input.brief, input.tokenFamily),
       price,
       pricePerMillion,
+      reasoning,
     })
 }
 

@@ -1,4 +1,5 @@
 import type { CustomResearchJob } from '~~/server/utils/research/custom/types.d'
+import { getResearchTimeFactor } from '#shared/utils/research-custom'
 import {
   getResearchSegmentIndex,
   RESEARCH_PLAN_STEP,
@@ -29,9 +30,10 @@ export function getResearchStepTimeoutMs(
     : getResearchSegmentIndex(step) === null
       ? REPORT_TIMEOUT_MS
       : SEGMENT_TIMEOUT_MS
+  const timeFactor = getResearchTimeFactor(job.budget.reasoning)
   const leftMs = job.startedAt + job.budget.caps.hardWallClockMs - now
 
-  return Math.max(Math.min(wantedMs, leftMs), MIN_TIMEOUT_MS)
+  return Math.max(Math.min(wantedMs * timeFactor, leftMs), MIN_TIMEOUT_MS)
 }
 
 /** How long a step works before it saves what it has and ends. */
@@ -46,6 +48,7 @@ export function getResearchStepWorkMs(
 /** The part of a segment for searching. The rest is for its notes. */
 export function getResearchSearchMs(job: ResearchClock, now: number): number {
   const leftMs = job.startedAt + job.budget.caps.wallClockMs - now
+  const searchMs = SEARCH_MS * getResearchTimeFactor(job.budget.reasoning)
 
-  return Math.max(Math.min(SEARCH_MS, leftMs), MIN_SEARCH_MS)
+  return Math.max(Math.min(searchMs, leftMs), MIN_SEARCH_MS)
 }

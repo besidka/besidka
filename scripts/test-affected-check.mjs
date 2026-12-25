@@ -3308,6 +3308,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/custom/native-price.spec.ts',
     'tests/unit/utils/research/custom/native-search.spec.ts',
     'tests/unit/utils/research/custom/plan.spec.ts',
+    'tests/unit/utils/research/custom/reasoning.spec.ts',
     'tests/unit/utils/research/custom/report-links.spec.ts',
     'tests/unit/utils/research/custom/report.spec.ts',
     'tests/unit/utils/research/custom/run-parts.spec.ts',

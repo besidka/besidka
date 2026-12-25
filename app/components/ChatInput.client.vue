@@ -1341,7 +1341,7 @@ const canRunSkillScripts = computed<boolean>(() => {
 
 const isReasoningSectionVisible = computed<boolean>(() => {
   return (isReasoningSupported.value || isReasoningAlwaysOn.value)
-    && !isResearchMode.value
+    && !isDeepResearchModel.value
     && !isImageGenerationActive.value
 })
 

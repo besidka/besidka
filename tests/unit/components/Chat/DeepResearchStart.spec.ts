@@ -10,6 +10,7 @@ import type {
   CustomResearchStartOptions,
   ResearchSettings,
 } from '#shared/types/research-custom.d'
+import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import { getResearchCaps } from '#shared/utils/research-custom'
 import DeepResearchStart from '../../../../app/components/Chat/DeepResearchStart.vue'
 
@@ -20,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   hasExaKey: true,
   hasNativeSearch: false,
   isNativeSearchHosted: true,
+  reasoningLevel: null as ReasoningLevel | null,
 }))
 
 const research = shallowRef<ResearchSettings>({
@@ -53,6 +55,8 @@ mockNuxtImport('useSelectedModelInfo', () => () => ({
 mockNuxtImport('useComposerDeepResearch', () => () => ({
   hasNativeSearch: computed(() => mocks.hasNativeSearch),
   isNativeSearchHosted: computed(() => mocks.isNativeSearchHosted),
+  isReasoningToggle: computed(() => false),
+  resolveReasoning: () => mocks.reasoningLevel,
   modelRequest: computed(() => ({
     model: 'deepseek-flash',
     ...(mocks.gateway ? { gateway: mocks.gateway } : {}),
@@ -83,6 +87,7 @@ function createEstimate(
 async function mountCard(props: {
   isSubmitting?: boolean
   lastOptions?: CustomResearchStartOptions
+  reasoning?: ReasoningLevel
 } = {}) {
   const wrapper = await mountSuspended(DeepResearchStart, {
     props: { topic: 'Bees', answers: [], ...props },
@@ -103,6 +108,7 @@ describe('Chat/DeepResearchStart', () => {
     mocks.hasExaKey = true
     mocks.hasNativeSearch = false
     mocks.isNativeSearchHosted = true
+    mocks.reasoningLevel = null
     research.value = { preset: 'standard', searchProvider: null }
   })
 
@@ -147,6 +153,45 @@ describe('Chat/DeepResearchStart', () => {
       searchProvider: 'exa',
       costCapUsd: 0.75,
     }]])
+  })
+
+  it('shows, prices and sends the reasoning of the input', async () => {
+    mocks.reasoningLevel = 'high'
+
+    const wrapper = await mountCard({ reasoning: 'high' })
+
+    expect(wrapper.get('[data-testid="research-start-reasoning"]').text())
+      .toBe('High')
+    expect(wrapper.text()).toContain('Up to 18 minutes')
+    expect(mocks.fetch.mock.calls[0]![1].body.reasoning).toBe('high')
+
+    mocks.reasoningLevel = 'medium'
+    await wrapper.setProps({ reasoning: 'medium' })
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledTimes(2)
+    expect(mocks.fetch.mock.calls[1]![1].body.reasoning).toBe('medium')
+
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.emitted('start')![0]![0])
+      .toMatchObject({ reasoning: 'medium' })
+  })
+
+  it('says when the model cannot turn its reasoning off', async () => {
+    mocks.reasoningLevel = 'low'
+
+    const wrapper = await mountCard({ reasoning: 'off' })
+
+    expect(wrapper.get('[data-testid="research-start-reasoning"]').text())
+      .toBe('Low, the lowest for this model')
+  })
+
+  it('has no reasoning row for a model without a choice', async () => {
+    const wrapper = await mountCard({ reasoning: 'high' })
+
+    expect(wrapper.find('[data-testid="research-start-reasoning"]').exists())
+      .toBe(false)
   })
 
   it('keeps the limit of a start that failed', async () => {

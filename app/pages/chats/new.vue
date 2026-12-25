@@ -38,6 +38,7 @@
       :answers="customResearch.answers.value"
       :is-clarifying="customResearch.isClarifying.value"
       :last-options="customResearch.lastOptions.value"
+      :reasoning="reasoning"
       @answer="customResearch.submitAnswers"
       @start="startCustomResearch"
       @cancel="cancelCustomResearch"
@@ -560,7 +561,7 @@ async function createResearchChat(
         ] as (TextUIPart | FileUIPart)[],
         tools: custom ? [] : tools.value,
         webSearchMode: resolveWebSearchMode(custom ? [] : tools.value),
-        reasoning: custom ? 'off' : reasoning.value,
+        reasoning: reasoning.value,
         model: custom?.model ?? userModel.value,
         research: {
           answers,

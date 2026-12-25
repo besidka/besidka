@@ -279,6 +279,7 @@
         :answers="customResearch.answers.value"
         :is-clarifying="customResearch.isClarifying.value"
         :last-options="customResearch.lastOptions.value"
+        :reasoning="reasoning"
         item-class="mt-3"
         @answer="customResearch.submitAnswers"
         @start="startCustomResearch"
