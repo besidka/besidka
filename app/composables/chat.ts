@@ -45,6 +45,7 @@ import {
   nameConnectorConsentError,
   readConnectorConsentRefusal,
 } from '~/utils/connector-consent-error'
+import { describeVoiceProgress } from '~/utils/voice-chat/progress'
 import { describeVoiceReply } from '~/utils/voice-chat/reply'
 import {
   getGenerateImageToolPart,
@@ -2879,11 +2880,16 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
   const voiceTurnMessageIds = new Set<string>()
 
+  /** Without the small talk of the voice model, which is no reply. */
+  function getVoiceMessages(): UIMessage[] {
+    return sdkMessages.value.filter((message) => {
+      return !voiceTurnMessageIds.has(message.id)
+    })
+  }
+
   const voiceReply = computed<VoiceCallReply>(() => {
     return describeVoiceReply({
-      messages: sdkMessages.value.filter((message) => {
-        return !voiceTurnMessageIds.has(message.id)
-      }),
+      messages: getVoiceMessages(),
       isActive: isReplyActive.value,
       hasPendingApproval:
         toolApprovalController.pendingApprovalIds.value.length > 0,
@@ -2928,6 +2934,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     onScopeDispose(voiceCall.bindChat({
       slug: chatSlug,
       reply: voiceReply,
+      readProgress: () => describeVoiceProgress(getVoiceMessages()),
       lastUserMessageId: () => {
         return sdkMessages.value.findLast((message) => {
           return message.role === 'user'

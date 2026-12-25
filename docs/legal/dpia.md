@@ -1659,7 +1659,8 @@ the end of the chat (text of at most 20 messages and 4,000 estimated tokens; no
 files, tool results, memory or project instructions). The voice provider returns
 the transcript; a question goes to the chat model as a normal message, and the
 browser sends the answer to the voice provider to be read aloud (OpenAI also gets
-the rest of an interrupted answer, unspoken), also when the chat model
+the rest of an interrupted answer, unspoken) and, while the user waits, short
+notes with the kind of step and counts (since BES-722), also when the chat model
 is of another provider (risk 132). (c) **Stored.** No audio. The text as
 messages of the chat; one `voice_calls` row per call (provider, gateway, model, voice,
 session id, start, end, reason, seconds, token counts, estimated cost), deleted with the chat

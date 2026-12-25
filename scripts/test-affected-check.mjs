@@ -3401,6 +3401,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/voice-chat/google-live.spec.ts',
     'tests/unit/utils/voice-chat/openai-live.spec.ts',
     'tests/unit/utils/voice-chat/pcm.spec.ts',
+    'tests/unit/utils/voice-chat/progress.spec.ts',
     'tests/unit/utils/voice-chat/reply.spec.ts',
     'tests/unit/utils/voice-chat/speech-text.spec.ts',
     'tests/unit/utils/voice-chat/vercel-live.spec.ts',

@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'd1830dc20742aa4cbb39efbfcede51f0e8990f8c130ca92b863ba546b5cbc0a4',
+    hash: 'c9716f00dcf0b59d27643ed2aee60761a6080ba0b607eb6bdc88780c1168fc88',
     classification: 'material',
     noticeId: '2026-12-deep-research',
     note: 'DEEP RESEARCH WITH THE SEARCH OF EVERY DIRECT PROVIDER (BES-725, '
@@ -27,6 +27,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'email, no consent version bump. The owner asked for it on '
       + '2026-12-25; the wording rests on the standing approval of '
       + '2026-12-24. '
+      + 'PROGRESS NOTES IN VOICE CHATS (BES-722, 2026-12-25): under What else '
+      + 'the voice provider gets, the browser sends the voice provider short '
+      + 'notes while the user waits: the kind of step of the chat model, '
+      + 'counts and the waiting time, never search words, names or results. '
+      + 'Judged MINOR (the recipient already gets the chat and the answers; '
+      + 'same purpose, basis, country and retention). Same internal flag. No '
+      + 'LEGAL_NOTICES entry, consent version bump or approval was added. '
       + 'DEEP RESEARCH OPENS TO EVERYONE (BES-503, 2026-12-25): the text '
       + 'is unchanged. The notice 2026-12-deep-research (banner and change '
       + 'history, no email) announces the sections below. The owner asked to '
