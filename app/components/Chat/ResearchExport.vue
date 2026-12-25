@@ -1,10 +1,11 @@
 <template>
   <div
-    v-if="actions.length > 0 && messageId"
+    v-if="messageId && (actions.length > 0 || copies.length > 0)"
     class="mt-3"
     data-testid="research-export"
   >
     <details
+      v-if="actions.length > 0"
       ref="dropdownRef"
       class="dropdown dropdown-top relative z-20 open:z-40"
     >
@@ -50,11 +51,22 @@
         </div>
       </div>
     </details>
-    <ChatDocument
-      v-for="part in documentParts"
-      :key="part.data.documentId"
-      :part="part"
-    />
+    <template
+      v-for="part in copies"
+      :key="part.type === ARTIFACT_DATA_PART_TYPE
+        ? part.data.artifactId
+        : part.data.documentId"
+    >
+      <ChatArtifactCard
+        v-if="part.type === ARTIFACT_DATA_PART_TYPE"
+        :part="part"
+        source="owner"
+      />
+      <ChatDocument
+        v-else
+        :part="part"
+      />
+    </template>
   </div>
 </template>
 
@@ -62,8 +74,12 @@
 import type { UIMessage } from 'ai'
 import { parseError } from 'evlog'
 import type { ResearchExportTarget } from '#shared/types/research-export.d'
-import type { DataDocumentPart } from '#shared/utils/documents'
-import { DOCUMENT_DATA_PART_TYPE } from '#shared/utils/documents'
+import { ARTIFACT_DATA_PART_TYPE } from '#shared/utils/artifacts'
+import type { ResearchExportCopy } from '~/utils/research-exports'
+import {
+  listResearchExports,
+  toResearchExportCopy,
+} from '~/utils/research-exports'
 import { DOCUMENT_FORMAT_ICONS } from '~/utils/document-ui'
 
 interface ExportAction {
@@ -79,6 +95,7 @@ const props = defineProps<{
 const nuxtApp = useNuxtApp()
 const { routeSlug } = useChatRoute()
 const { open: openArtifact } = useArtifactPanel()
+const { data: chatContext } = useChatContext()
 
 const exportFeature = useFeature('research.export')
 const pdfFeature = useFeature('documents.pdf')
@@ -87,7 +104,9 @@ const artifactsFeature = useFeature('artifacts')
 
 const dropdownRef = useTemplateRef<HTMLDetailsElement>('dropdownRef')
 const pendingTarget = shallowRef<ResearchExportTarget | null>(null)
-const documentParts = shallowRef<DataDocumentPart[]>([])
+const newCopies = shallowRef<
+  Partial<Record<ResearchExportTarget, ResearchExportCopy>>
+>({})
 
 const messageId = computed<string>(() => {
   return props.message.id
@@ -122,6 +141,24 @@ const actions = computed<ExportAction[]>(() => {
   return candidates.filter(candidate => candidate.isActive)
 })
 
+/**
+ * The copies of this report that its owner already made, one for each target.
+ * A copy made just now shows before the context of the chat is loaded again.
+ */
+const copies = computed<ResearchExportCopy[]>(() => {
+  const outputs = exportFeature.value.active
+    ? chatContext.value?.outputs ?? []
+    : []
+
+  return Object.values({
+    ...listResearchExports(outputs, messageId.value),
+    ...newCopies.value,
+  }).filter((copy) => {
+    return copy.type !== ARTIFACT_DATA_PART_TYPE
+      || artifactsFeature.value.active
+  })
+})
+
 useDropdownKeyboard(dropdownRef)
 
 onClickOutside(dropdownRef, closeDropdown)
@@ -136,16 +173,6 @@ function onTriggerClick(event: MouseEvent) {
   if (pendingTarget.value) {
     event.preventDefault()
   }
-}
-
-function showDocument(part: DataDocumentPart) {
-  documentParts.value = [
-    ...documentParts.value.filter((shown) => {
-      return shown.data.documentId !== part.data.documentId
-        && shown.data.format !== part.data.format
-    }),
-    part,
-  ]
 }
 
 async function onExport(target: ResearchExportTarget) {
@@ -166,6 +193,11 @@ async function onExport(target: ResearchExportTarget) {
       },
     )
 
+    newCopies.value = {
+      ...newCopies.value,
+      [target]: toResearchExportCopy(result),
+    }
+
     if (result.target === 'artifact') {
       openArtifact({
         artifactId: result.artifactId,
@@ -173,17 +205,6 @@ async function onExport(target: ResearchExportTarget) {
         kind: result.kind,
         title: result.title,
         source: 'owner',
-      })
-    } else {
-      showDocument({
-        type: DOCUMENT_DATA_PART_TYPE,
-        data: {
-          documentId: result.documentId,
-          format: result.target,
-          title: result.title,
-          specVersion: 1,
-          status: 'spec_ready',
-        },
       })
     }
 

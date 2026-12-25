@@ -3,7 +3,10 @@
     <div
       v-if="showLoading && !clarification"
       data-testid="research-clarify-loading"
-      class="flex items-center gap-2 text-xs font-medium text-base-content/70"
+      class="
+        flex items-center gap-2 text-xs font-medium text-base-content/70
+        py-1.5
+      "
     >
       <SvgoLoader class="size-3.5" />
       <span>Preparing research questions…</span>
@@ -14,7 +17,7 @@
       class="flex flex-col gap-4"
       @submit.prevent="onSubmit"
     >
-      <div class="flex items-center gap-2 text-xs font-medium text-base-content/90">
+      <div class="flex items-center gap-2 pt-1.5 text-xs font-medium text-base-content/90">
         <Icon name="lucide:telescope" class="size-4 text-accent" />
         <span>A few questions before I start researching</span>
       </div>
