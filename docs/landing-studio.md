@@ -288,7 +288,7 @@ more colons, indented two spaces:
 | `:home-features{set="features"}`     | `features`                             | the full feature grid; on phones rows that open on tap, like the FAQ |
 | `:home-features{set="benefits"}`     | `benefits`                             | customer-outcome benefits grid (3 items); on phones full-width tiles |
 | `:home-testimonials`                 | `useCases` (optional)                  | **unused by the landing**: the "Who is it for?" bubble is plain markdown now; component and key kept for reuse |
-| `:home-comparison`                   | `comparison`                           | competitor comparison table with cost footnote   |
+| `:home-comparison`                   | `comparison`                           | short table of the rows without a `group`, the other rows behind one button by topic, the cost note, then the method and the sources behind "How we compared" (BES-736) |
 | `:home-video`                        | `video`                                | custom Video.js v10 player (DaisyUI-themed): quality switch, captions, chapter markers, hover thumbnails; streamed from CMS_BUCKET with Range |
 | `:home-faq`                          | `faqs`                                 | also emitted as FAQPage structured data          |
 | `:home-stars`                        | — (live from `/api/v1/github/stars`)   | live GitHub star count                           |
@@ -306,7 +306,7 @@ more colons, indented two spaces:
 | `features`   | array of objects     | `icon`, `title`, `body` per feature                        |
 | `benefits`   | array of objects     | `icon`, `title`, `body` — customer-outcome wording         |
 | `useCases`   | array of objects     | optional and currently unused (see `:home-testimonials`); `icon`, `persona`, `scenario`, `payoff` |
-| `comparison` | object               | `caption`, `columns[]`, `rows[]{label, values[]}`          |
+| `comparison` | object               | `caption`, `columns[]`, `rows[]{label, group?, values[]}`, `moreLabel?`, `note?`, `method?`, `priceDate?`, `sources[]?`; see "The comparison table" below |
 | `video`      | object               | `src`, `poster?`, `caption?`, `qualities[]{src,size,label?}`, `captions[]{src,label,srclang,default?}`, `markers[]{time:"m:ss",label}`, `thumbnails?` — see Demo video player note below |
 | `faqs`       | array of objects     | `question`, `answer` — also powers FAQPage JSON-LD         |
 
@@ -314,6 +314,27 @@ So to change the carousel images you edit the **`carousel`** list in Page
 Settings; the `::home-carousel` placeholder in the body just marks where it
 appears. To move the demo earlier in the conversation, drag the
 `::home-carousel` bubble up in the body.
+
+### The comparison table
+
+The table had grown to 26 rows and 7 columns, so nobody could read it on a phone
+(BES-736). The owner chose this layout on 2026-12-25:
+
+- **A row without `group` is always visible.** Keep these to about 8, only where
+  Besidka differs from the subscriptions. Every new feature gets a row **with** a
+  `group`, so it goes behind the button and the short table stays short.
+- **Rows with the same `group` form one topic**, in the order in which the groups
+  first appear. Follow the order of the home page features: Deep research right
+  after the search key row, then voice, created things, projects and memory,
+  connections.
+- **One column per service, not per plan.** Where the plans of a service differ,
+  the cell says so (`Yes, limited on Go`), and `method` names the plans.
+- **Cell values:** `yes` and `no` show a mark. Words after `Yes,` or `No,` go
+  under the row name (`Yes, in the mobile app`). `Not listed by ...` shows a
+  dash. Other text, for example a price, is shown in the cell, one line per part
+  between commas, so keep it to a word or two.
+- The parser is `app/utils/comparison-cell.ts`. The Markdown version for agents
+  prints the values as written, so they must read well on their own.
 
 Icons use [Lucide](https://lucide.dev) names, e.g. `lucide:layers`. Links
 starting with `http(s)://` open in a new tab automatically; `#anchors` and

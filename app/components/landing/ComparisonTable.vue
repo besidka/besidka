@@ -1,100 +1,164 @@
 <template>
-  <div class="overflow-x-auto w-full rounded-box focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-    <table
-      class="table table-sm table-pin-rows table-pin-cols w-full table-fixed
-        min-w-[64rem]"
-      aria-labelledby="comparison-caption-id"
-    >
-      <caption id="comparison-caption-id" class="sr-only">
-        {{ caption || 'Feature comparison between Besidka and alternatives' }}
-      </caption>
+  <table
+    role="table"
+    class="block w-full"
+    :style="{ '--comparison-columns': columns.length }"
+  >
+    <caption class="sr-only">
+      {{ caption || 'Feature comparison between Besidka and alternatives' }}
+    </caption>
 
-      <thead>
-        <tr class="z-20 bg-transparent border-b border-base-content/10">
-          <th
-            scope="col"
-            class="z-30 bg-base-100/80 backdrop-blur-lg backdrop-saturate-150
-              text-left font-medium text-base-content/60 py-2 pr-4
-              w-[7rem] sm:w-[9.5rem]"
-          />
-          <th
-            v-for="(col, colIndex) in columns"
-            :key="colIndex"
-            scope="col"
-            class="text-center font-semibold py-2 px-3 min-w-[7rem]"
-            :class="colIndex === 0
-              ? 'static sm:sticky sm:left-[9.5rem] z-20 '
-                + 'text-(--color-accent-text) '
-                + 'sm:bg-base-100/80 sm:backdrop-blur-lg '
-                + 'sm:backdrop-saturate-150'
-              : 'static text-base-content/80'"
-          >
-            {{ col }}
-          </th>
-        </tr>
-      </thead>
-
-      <tbody>
-        <tr
-          v-for="(row, rowIndex) in rows"
-          :key="rowIndex"
-          class="border-b border-base-content/10 last:border-0"
+    <thead role="rowgroup" class="block">
+      <tr
+        role="row"
+        class="grid items-end border-b border-base-content/10"
+        :class="gridClass"
+      >
+        <th
+          role="columnheader"
+          scope="col"
+          class="col-span-full sm:col-span-1 text-left text-base font-bold
+            leading-snug text-base-content"
+          :class="heading ? 'pb-1 sm:pb-2.5 sm:pr-3' : 'max-sm:sr-only'"
         >
-          <th
-            scope="row"
-            class="z-10 bg-base-100/80 backdrop-blur-lg backdrop-saturate-150
-              text-left font-medium text-base-content/70 py-3 pr-4
-              text-xs sm:text-sm w-[7rem] sm:w-[9.5rem]"
+          <template v-if="heading">
+            {{ heading }}
+          </template>
+          <span v-else class="sr-only">Feature</span>
+        </th>
+        <th
+          v-for="(column, columnIndex) in columns"
+          :key="column"
+          role="columnheader"
+          scope="col"
+          class="py-1.5 sm:py-2.5 text-center text-xs sm:text-sm font-bold"
+          :class="columnIndex === 0
+            ? 'text-(--color-accent-text) sm:rounded-t-xl sm:bg-base-100/50'
+            : 'text-base-content'"
+        >
+          {{ column }}
+        </th>
+      </tr>
+    </thead>
+
+    <tbody role="rowgroup" class="block">
+      <tr
+        v-for="row in parsedRows"
+        :key="row.label"
+        role="row"
+        class="group/row grid border-b border-base-content/10 last:border-0"
+        :class="gridClass"
+        data-testid="landing-comparison-row"
+      >
+        <th
+          role="rowheader"
+          scope="row"
+          class="col-span-full sm:col-span-1 sm:col-start-1 sm:row-start-1
+            self-center pt-2.5 sm:pr-3 text-left text-sm font-semibold
+            leading-5 text-base-content"
+          :class="row.details.length ? 'sm:pb-0.5' : 'sm:pb-2.5'"
+        >
+          {{ row.label }}
+        </th>
+        <td
+          v-for="(cell, cellIndex) in row.cells"
+          :key="cellIndex"
+          role="cell"
+          class="grid place-content-center py-2 sm:py-2.5 px-0.5 text-center
+            text-xs sm:text-sm leading-4.5 sm:row-start-1"
+          :class="[
+            { 'sm:row-span-2': row.details.length },
+            cellIndex === 0
+              ? 'font-bold text-(--color-accent-text) sm:bg-base-100/50 '
+                + 'sm:group-last/row:rounded-b-xl'
+              : 'text-base-content/70',
+          ]"
+        >
+          <template v-if="cell.kind === 'text'">
+            <span
+              v-for="part in cell.value.split(', ')"
+              :key="part"
+              class="block"
+            >
+              {{ part }}
+            </span>
+          </template>
+          <template v-else>
+            <Icon
+              :name="markIcons[cell.kind]"
+              class="text-lg leading-none"
+              :class="{
+                'text-base-content': cell.kind === 'yes' && cellIndex > 0,
+                'text-base-content/50': cell.kind !== 'yes',
+              }"
+              aria-hidden="true"
+            />
+            <span class="sr-only">{{ capitalize(cell.value) }}</span>
+          </template>
+        </td>
+        <td
+          v-if="row.details.length"
+          class="col-span-full sm:col-span-1 sm:col-start-1 sm:row-start-2
+            pb-2.5 sm:pr-3 text-xs leading-4.5 text-base-content/70"
+          aria-hidden="true"
+          data-testid="landing-comparison-details"
+        >
+          <template
+            v-for="detail in row.details"
+            :key="detail.text"
           >
-            {{ row.label }}
-          </th>
-          <td
-            v-for="(value, colIndex) in row.values"
-            :key="colIndex"
-            class="text-center py-3 px-3 min-w-[7rem]"
-            :class="colIndex === 0
-              ? 'static sm:sticky sm:left-[9.5rem] z-10 '
-                + 'sm:bg-base-100/80 sm:backdrop-blur-lg '
-                + 'sm:backdrop-saturate-150 text-(--color-accent-text) '
-                + 'font-medium'
-              : 'bg-transparent text-base-content/70'"
-          >
-            <span v-if="value === 'yes'" aria-label="Yes">
-              <Icon
-                name="lucide:check"
-                class="w-4 h-4 mx-auto"
-                aria-hidden="true"
-              />
-              <span class="sr-only">Yes</span>
-            </span>
-            <span v-else-if="value === 'no'" aria-label="No">
-              <Icon
-                name="lucide:x"
-                class="w-4 h-4 mx-auto text-base-content/30"
-                aria-hidden="true"
-              />
-              <span class="sr-only">No</span>
-            </span>
-            <span v-else class="text-xs sm:text-sm leading-snug">
-              {{ value }}
-            </span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+            <strong class="font-bold text-base-content">
+              {{ detail.columns }}:
+            </strong>
+            {{ `${detail.text}. ` }}
+          </template>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 </template>
 
 <script setup lang="ts">
+import { capitalize } from 'vue'
 import type { ComparisonRow } from '#shared/types/landing.d'
+import type { ComparisonCellKind } from '~/utils/comparison-cell'
 
-withDefaults(defineProps<{
+/**
+ * On a phone the row name takes its own line above the marks, so all columns
+ * fit without a sideways scroll. The grid display removes the table meaning in
+ * some browsers, hence the explicit roles. The details repeat what the cells
+ * say to a screen reader, so they are hidden from it.
+ */
+const props = withDefaults(defineProps<{
   caption?: string
+  heading?: string
   columns?: string[]
   rows?: ComparisonRow[]
 }>(), {
   caption: undefined,
+  heading: undefined,
   columns: () => [],
   rows: () => [],
+})
+
+const gridClass = 'grid-cols-[repeat(var(--comparison-columns),minmax(0,1fr))] '
+  + 'sm:grid-cols-[minmax(0,1fr)_repeat(var(--comparison-columns),4.875rem)]'
+
+const markIcons: Record<Exclude<ComparisonCellKind, 'text'>, string> = {
+  yes: 'lucide:check',
+  no: 'lucide:x',
+  unlisted: 'lucide:minus',
+}
+
+const parsedRows = computed(() => {
+  return props.rows.map((row) => {
+    const cells = row.values.map(parseComparisonCell)
+
+    return {
+      label: row.label,
+      cells,
+      details: getComparisonDetails(props.columns, cells),
+    }
+  })
 })
 </script>

@@ -34,6 +34,7 @@ interface Comparison {
   columns: string[]
   rows: ComparisonRow[]
   note?: string
+  method?: string
   priceDate?: string
   sources?: ComparisonSource[]
 }
@@ -280,6 +281,10 @@ function comparisonNodes(comparison: Comparison | undefined): MinimarkNode[] {
 
   if (comparison.note) {
     nodes.push(['p', {}, comparison.note])
+  }
+
+  if (comparison.method) {
+    nodes.push(['p', {}, comparison.method])
   }
 
   if (comparison.priceDate) {

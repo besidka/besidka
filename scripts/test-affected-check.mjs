@@ -1577,6 +1577,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/composables/video-speed.spec.ts',
     'tests/unit/composables/video-quality.spec.ts',
     'tests/unit/plugins/video-legacy-plyr-cleanup.client.spec.ts',
+    'tests/unit/components/landing/ComparisonTable.spec.ts',
+    'tests/unit/utils/comparison-cell.spec.ts',
     'tests/unit/components/landing/CtaButtons.spec.ts',
     'tests/unit/components/landing/FeatureGrid.spec.ts',
     'tests/unit/components/landing/MessageBubble.spec.ts',
@@ -4275,6 +4277,10 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern: /^app\/components\/landing\/.*\.vue$/,
+      tests: landingTests,
+    },
+    {
+      pattern: /^app\/utils\/comparison-cell\.ts$/,
       tests: landingTests,
     },
     {

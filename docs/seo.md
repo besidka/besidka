@@ -501,14 +501,18 @@ how-tos live on ONE shared page, `/help`, not on one page per feature.
 
 The `comparison` block in `content/index.md` names six third-party plans
 (ChatGPT Go, ChatGPT Plus, Google AI Plus, Google AI Pro, Claude Pro, T3 Chat)
-and states their prices and features. Every cell was last re-checked against
+and states their prices and features. Since 2026-12-25 (BES-736) the plans of one
+service share a column, and a cell names the plan where they differ; the facts
+did not change, so `priceDate` was not bumped. The entries below quote the cells
+as they were written on their own date. Every cell was last re-checked against
 the vendors' own pricing pages and help-center articles on 2026-11-30, and
 `priceDate` is the ISO date `2026-11-30`, rendered as "Prices checked 30
 November 2026" (see the 2026-11-30 pass below; the T3 Chat details in the
 2026-10-21 bullets are superseded by it). The pass of 2026-10-20 changed:
 
 - **Sources are rendered.** The optional `comparison.sources` list
-  (`label` and `url`) shows as a "Sources" line of links under the note, in
+  (`label` and `url`) shows as a "Sources" line of links behind "How we
+  compared", in
   `app/components/content/HomeComparison.vue`. Add a source whenever a new
   cell depends on a page.
 - **T3 Chat was restored on 2026-10-21** at the owner's request, and its

@@ -27,6 +27,7 @@ function createPage(body: MinimarkNode[]): LandingPage {
       columns: ['Besidka', 'ChatGPT Plus'],
       rows: [{ label: 'Monthly fee', values: ['Free', '$20/mo'] }],
       note: 'Besidka is free.',
+      method: 'Prices are US list prices.',
       priceDate: '2026-10-20',
       sources: [{ label: 'ChatGPT Plus', url: 'https://example.com/plus' }],
     },
@@ -118,6 +119,7 @@ describe('buildLandingBody', () => {
     expect(serialized).toContain('1. Sign up')
     expect(serialized).toContain('"table"')
     expect(serialized).toContain('$20/mo')
+    expect(serialized).toContain('Prices are US list prices.')
     expect(serialized).not.toContain('home-')
   })
 

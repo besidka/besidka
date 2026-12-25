@@ -166,6 +166,10 @@ describe('content frontmatter strings survive YAML parsing', () => {
           expectString(column, `comparison.columns[${columnIndex}]`)
         })
 
+        expect(rows.some((row) => {
+          return !asRecord(row).group
+        })).toBe(true)
+
         rows.forEach((row, rowIndex) => {
           expectString(
             asRecord(row).label,
