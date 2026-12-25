@@ -1,6 +1,6 @@
 {
  "pullRequest": 1603,
- "run": 5,
+ "run": 7,
  "calls": [
   {
    "name": "uk-deepseek",
@@ -15,7 +15,11 @@
      "answer": true
     },
     {
-     "say": "caller-thanks",
+     "say": "caller-long",
+     "untilVoiceMs": 5000
+    },
+    {
+     "say": "caller-stop",
      "reply": true
     }
    ]
