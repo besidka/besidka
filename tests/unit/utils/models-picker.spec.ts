@@ -16,6 +16,7 @@ import {
   getPriceTierClass,
   hasImageGenerationCapability,
   matchesGatewayCapabilityFilters,
+  matchesModelCategory,
   modelCategoryOptions,
   sortGatewayModelsByProvider,
 } from '../../../app/utils/models-picker'
@@ -240,6 +241,39 @@ describe('formatReleaseDate', () => {
   })
 })
 
+describe('matchesModelCategory', () => {
+  const hosted = createModel({ research, toolCall: false })
+  const chat = createModel()
+
+  it('counts every tool-calling chat model as deep research', () => {
+    expect(matchesModelCategory(chat, 'research', true)).toBe(true)
+    expect(matchesModelCategory(hosted, 'research', true)).toBe(true)
+  })
+
+  it('counts only the hosted agents while the feature is off', () => {
+    expect(matchesModelCategory(chat, 'research', false)).toBe(false)
+    expect(matchesModelCategory(hosted, 'research', false)).toBe(true)
+  })
+
+  it('leaves out models that cannot call tools or write text', () => {
+    expect(matchesModelCategory(
+      createModel({ toolCall: false }),
+      'research',
+      true,
+    )).toBe(false)
+    expect(matchesModelCategory(
+      createModel({ modalities: { input: ['text'], output: ['image'] } }),
+      'research',
+      true,
+    )).toBe(false)
+  })
+
+  it('keeps such a model in the chat category', () => {
+    expect(matchesModelCategory(chat, 'chat', true)).toBe(true)
+    expect(matchesModelCategory(hosted, 'chat', true)).toBe(false)
+  })
+})
+
 describe('modelCategoryOptions', () => {
   it('lists chat, deep research and image generation in that order', () => {
     expect(modelCategoryOptions).toEqual([
@@ -416,8 +450,8 @@ describe('rail count badges', () => {
 })
 
 describe('gatewayCapabilityFilterOptions', () => {
-  it('offers reasoning, web search, image generation and tool calling '
-    + 'in that order', () => {
+  it('offers reasoning, web search, image generation, deep research and '
+    + 'tool calling in that order', () => {
     expect(gatewayCapabilityFilterOptions).toEqual([
       { value: 'reasoning', label: 'Reasoning', icon: 'lucide:brain' },
       { value: 'web-search', label: 'Web search', icon: 'lucide:globe' },
@@ -426,6 +460,7 @@ describe('gatewayCapabilityFilterOptions', () => {
         label: 'Image generation',
         icon: 'lucide:image-plus',
       },
+      { value: 'research', label: 'Deep research', icon: 'lucide:telescope' },
       {
         value: 'tool-calling',
         label: 'Tool calling',
@@ -450,6 +485,21 @@ describe('matchesGatewayCapabilityFilters', () => {
   it('matches everything when no filter is active', () => {
     expect(matchesGatewayCapabilityFilters(createCapabilityModel(), []))
       .toBe(true)
+  })
+
+  it('passes the deep research filter for a text model with tools', () => {
+    const filters: GatewayCapabilityFilter[] = ['research']
+
+    expect(matchesGatewayCapabilityFilters(
+      createCapabilityModel({ toolCall: true }),
+      filters,
+    )).toBe(true)
+    expect(matchesGatewayCapabilityFilters(createCapabilityModel(), filters))
+      .toBe(false)
+    expect(matchesGatewayCapabilityFilters(
+      createCapabilityModel({ toolCall: true, supportsImageGeneration: true }),
+      filters,
+    )).toBe(false)
   })
 
   it('passes the reasoning filter only for an explicit true', () => {

@@ -43,7 +43,7 @@
           v-show="isOpen"
           :id="panelId"
           data-testid="models-picker-panel"
-          class="absolute bottom-full left-0 z-50 mb-2 w-[min(30rem,calc(100vw-4rem))]"
+          class="absolute bottom-full left-0 z-50 mb-2 w-[min(32rem,calc(100vw-4rem))]"
         >
           <ChatInputModelsTriggerPanel
             v-if="isPanelMounted"

@@ -2,6 +2,10 @@ import { z } from 'zod'
 import { getLegalNoticeById } from '#shared/utils/legal-notices'
 import { reasoningLevels } from '#shared/utils/reasoning'
 import {
+  RESEARCH_PRESETS,
+  RESEARCH_SEARCH_PROVIDERS,
+} from '#shared/utils/research-custom'
+import {
   IMAGE_UPLOAD_FORMATS,
   IMAGE_UPLOAD_MAX_WIDTHS,
   IMAGE_UPLOAD_QUALITY_MAX,
@@ -34,6 +38,11 @@ export const imageUploadQualitySchema = z.number()
   .min(IMAGE_UPLOAD_QUALITY_MIN)
   .max(IMAGE_UPLOAD_QUALITY_MAX)
   .nullable()
+
+export const researchSettingsSchema = z.object({
+  preset: z.enum(RESEARCH_PRESETS),
+  searchProvider: z.enum(RESEARCH_SEARCH_PROVIDERS).nullable(),
+})
 
 export const LEGAL_NOTICE_ID_MAX_CHARS = 100
 export const LEGAL_NOTICE_IDS_MAX_COUNT = 20

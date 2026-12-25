@@ -6,6 +6,7 @@ import { createInputMediaTypePredicate } from '#shared/utils/input-media-types'
 import { MAX_USER_MESSAGE_TEXT_LENGTH } from '#shared/utils/chat-message-limits'
 import ChatInput from '../../../app/components/ChatInput.client.vue'
 import CommandMirror from '../../../app/components/ChatInput/CommandMirror.vue'
+import type { ResearchSettings } from '#shared/types/research-custom.d'
 import type { ComposerSkillItem } from '../../../app/composables/composer-skills'
 import { useComposerSkillInvocation } from '../../../app/composables/composer-skill-invocation'
 import { useComposerBuiltinCommand } from '../../../app/composables/composer-builtin-command'
@@ -31,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   setDefaultReasoningLevel: vi.fn(async () => {}),
   setStepsExpanded: vi.fn(async () => {}),
   setStepsAutoHide: vi.fn(async () => {}),
+  setResearch: vi.fn(async () => {}),
 }))
 
 const driveBusy = shallowRef<boolean>(false)
@@ -149,6 +151,8 @@ mockNuxtImport('useUserSetting', () => {
     setDefaultReasoningLevel: mocks.setDefaultReasoningLevel,
     setStepsExpanded: mocks.setStepsExpanded,
     setStepsAutoHide: mocks.setStepsAutoHide,
+    research: computed(() => researchSettings.value),
+    setResearch: mocks.setResearch,
     syncForUser: vi.fn(),
     clearUserContext: vi.fn(),
   })
@@ -161,6 +165,26 @@ const artifactsFeature = shallowRef<{
   variant: string | null
 }>({ enabled: false, active: false, variant: null })
 const defaultReasoningLevel = shallowRef<string | null>(null)
+const researchSettings = shallowRef<ResearchSettings>({
+  preset: 'standard',
+  searchProvider: null,
+})
+const isDeepResearchOn = shallowRef<boolean>(false)
+const clearDeepResearch = vi.fn()
+
+mockNuxtImport('useComposerDeepResearch', () => {
+  return () => ({
+    isOffered: computed<boolean>(() => isDeepResearchOn.value),
+    hasSearchKey: computed<boolean>(() => true),
+    blockedReason: computed<string>(() => ''),
+    isOn: computed<boolean>(() => isDeepResearchOn.value),
+    set: (value: boolean) => {
+      isDeepResearchOn.value = value
+    },
+    clear: clearDeepResearch,
+  })
+})
+
 const keyboardInset = shallowRef<number>(0)
 const safeAreaBottom = shallowRef<number>(0)
 
@@ -837,6 +861,77 @@ describe('ChatInput.client', () => {
       await flushPromises()
 
       expect(wrapper.emitted('submit')).toBeUndefined()
+    })
+
+    describe('with deep research on', () => {
+      beforeEach(() => {
+        isDeepResearchOn.value = true
+      })
+
+      afterEach(() => {
+        isDeepResearchOn.value = false
+      })
+
+      async function send(wrapper: ChatInputWrapper) {
+        const textarea = wrapper.get('textarea')
+
+        await textarea.setValue('Bees in Europe')
+        await textarea.trigger('keydown', { key: 'Enter' })
+        await flushPromises()
+
+        return textarea
+      }
+
+      it('asks for a topic and sends it without attachments', async () => {
+        const wrapper = await mountChatInput()
+
+        expect(wrapper.get('textarea').attributes('placeholder'))
+          .toBe('What should I research?')
+
+        await send(wrapper)
+
+        expect(wrapper.emitted('submit')).toHaveLength(1)
+      })
+
+      it('refuses attachments, which the research cannot read', async () => {
+        const wrapper = await mountChatInput({
+          files: [{
+            id: 'file-1',
+            storageKey: 'file-1.pdf',
+            name: 'file-1.pdf',
+            size: 10,
+            type: 'application/pdf',
+          }],
+        })
+
+        await send(wrapper)
+
+        expect(wrapper.emitted('submit')).toBeUndefined()
+        expect(mocks.useWarningMessage).toHaveBeenCalledWith(
+          'Deep research works from text only. Remove the attachments first.',
+        )
+      })
+
+      it('waits while a start card is open', async () => {
+        const wrapper = await mountChatInput({ isResearchSetupOpen: true })
+
+        await send(wrapper)
+
+        expect(wrapper.emitted('submit')).toBeUndefined()
+        expect(mocks.useWarningMessage).toHaveBeenCalledWith(
+          'Start or cancel the open research first.',
+        )
+      })
+
+      it('shows a tile that turns the mode off', async () => {
+        const wrapper = await mountChatInput()
+
+        await wrapper.get(
+          '[data-testid="chat-input-tile-deep-research-remove"]',
+        ).trigger('click')
+
+        expect(isDeepResearchOn.value).toBe(false)
+      })
     })
 
     it('continues a list on Shift+Enter without sending', async () => {

@@ -97,6 +97,8 @@ export interface ResearchJobView {
   startedAt: number | null
   error: ChatErrorPayload | null
   resultMessageId: string | null
+  /** The message that holds the question of this research. */
+  userMessageId: string
   answers: ResearchAnswer[] | null
   /** Only on a job of a custom run. */
   custom?: CustomResearchJobView

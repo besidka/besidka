@@ -14,6 +14,8 @@ import { DEFAULT_EXA_SEARCH_LEVEL } from '#shared/utils/exa-search-level'
 import { providerMeta } from '#shared/utils/provider-meta'
 import {
   getResearchCaps,
+  isCustomResearchGatewayModel,
+  isCustomResearchModel,
   isResearchSearchProvider,
   RESEARCH_SEARCH_PROVIDERS,
   resolveResearchSearchProvider,
@@ -36,10 +38,6 @@ import {
   assertModelTransferConsent,
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
-import {
-  isTextGatewayModel,
-  isUsableMemoryCatalogModel,
-} from '~~/server/utils/memory/catalog-usability'
 import {
   estimateResearchCost,
   estimateResearchWritingReserveUsd,
@@ -120,7 +118,7 @@ async function resolveSelection(
       })
     }
 
-    if (catalogModel.toolCall !== true || !isTextGatewayModel(catalogModel)) {
+    if (!isCustomResearchGatewayModel(catalogModel)) {
       throw createUnsupportedModelError(catalogModel.name)
     }
 
@@ -129,11 +127,7 @@ async function resolveSelection(
 
   const { model, provider } = useChatProvider(modelId)
 
-  if (
-    !model.toolCall
-    || !isUsableMemoryCatalogModel(model)
-    || !isDirectModelProvider(provider.id)
-  ) {
+  if (!isCustomResearchModel(model) || !isDirectModelProvider(provider.id)) {
     throw createUnsupportedModelError(model.name)
   }
 

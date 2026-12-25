@@ -9,6 +9,7 @@ import {
   imageUploadQualitySchema,
   favoriteGatewayModelsSchema,
   favoriteModelIdsSchema,
+  researchSettingsSchema,
 } from '#shared/utils/user-settings-schemas'
 import { voiceChatSettingsPatchSchema } from '#shared/utils/voice-chat'
 import { voiceInputSettingsPatchSchema } from '#shared/utils/voice-input'
@@ -74,6 +75,7 @@ export default defineEventHandler(async (event) => {
     dismissLegalNoticeIds: dismissLegalNoticeIdsSchema.optional(),
     voiceInput: voiceInputSettingsPatchSchema.optional(),
     voiceChat: voiceChatSettingsPatchSchema.optional(),
+    research: researchSettingsSchema.optional(),
     ...memorySettingsPatchShape,
   }).superRefine(refineMemorySettingsPatch).safeParse)
 
@@ -180,6 +182,10 @@ export default defineEventHandler(async (event) => {
       userId,
       body.data.voiceChat,
     )
+  }
+
+  if (body.data.research !== undefined) {
+    fieldUpdates.research = body.data.research
   }
 
   const memoryModelChoices: MemoryModelChoiceToValidate[] = []

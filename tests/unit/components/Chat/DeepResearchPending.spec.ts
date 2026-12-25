@@ -1,6 +1,8 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { describe, expect, it, vi } from 'vitest'
+import type { CustomResearchJobView } from '#shared/types/research-custom.d'
 import type { ResearchJobView } from '#shared/types/research.d'
+import { getResearchCaps } from '#shared/utils/research-custom'
 import DeepResearchPending from '../../../../app/components/Chat/DeepResearchPending.vue'
 
 const useConfirmMock = vi.hoisted(() => {
@@ -25,6 +27,7 @@ function createJob(
     startedAt: Date.now(),
     error: null,
     resultMessageId: null,
+    userMessageId: 'user-msg-1',
     answers: null,
     ...overrides,
   }
@@ -605,5 +608,84 @@ describe('Chat/DeepResearchPending', () => {
     await wrapper.get('[data-testid="research-dismiss"]').trigger('click')
 
     expect(wrapper.emitted('dismiss')).toHaveLength(1)
+  })
+
+  describe('custom research', () => {
+    function createCustom(
+      overrides: Partial<CustomResearchJobView> = {},
+    ): CustomResearchJobView {
+      return {
+        gatewayId: null,
+        searchProvider: 'exa',
+        preset: 'standard',
+        caps: getResearchCaps('standard', 'exa'),
+        costCapUsd: 0.5,
+        progress: {
+          phase: 'researching',
+          sources: 34,
+          segmentsDone: 3,
+          segmentsPlanned: 8,
+          searchCalls: 9,
+          pageReads: 4,
+          inputTokens: 1,
+          outputTokens: 1,
+          cachedInputTokens: 0,
+          tokenCostUsd: 0.05,
+          searchCostUsd: 0.07,
+          hasUnknownCost: false,
+        },
+        isStopping: false,
+        ...overrides,
+      }
+    }
+
+    function mountCustom(custom: CustomResearchJobView) {
+      return mountSuspended(DeepResearchPending, {
+        props: {
+          job: createJob({
+            provider: 'deepseek',
+            modelId: 'deepseek-flash',
+            level: 'standard',
+            custom,
+          }),
+          elapsedMs: 65_000,
+        },
+      })
+    }
+
+    it('shows the sources, the searches and the money so far', async () => {
+      const wrapper = await mountCustom(createCustom())
+      const progress = wrapper.get('[data-testid="research-pending-progress"]')
+
+      expect(wrapper.get('[data-testid="research-pending-stats"]').text())
+        .toBe('34 of 120 sources · 9 searches · $0.12 of $0.50')
+      expect(progress.attributes('value')).toBe('3')
+      expect(progress.attributes('max')).toBe('8')
+      expect(wrapper.text()).toContain('up to 12 minutes')
+      expect(wrapper.get('[data-testid="research-pending-status"]').text())
+        .toContain('Standard')
+    })
+
+    it('can write the report before the research ends', async () => {
+      const wrapper = await mountCustom(createCustom())
+
+      await wrapper.get('[data-testid="research-stop"]').trigger('click')
+
+      expect(wrapper.emitted('stop')).toHaveLength(1)
+    })
+
+    it('cannot stop before the first source or while it stops', async () => {
+      const { progress } = createCustom()
+      const early = await mountCustom(createCustom({
+        progress: { ...progress!, sources: 0 },
+      }))
+      const stopping = await mountCustom(createCustom({ isStopping: true }))
+
+      expect(early.find('[data-testid="research-stop"]').exists()).toBe(false)
+      expect(stopping.find('[data-testid="research-stop"]').exists())
+        .toBe(false)
+      expect(stopping.get('[data-testid="research-pending-status"]').text())
+        .toContain('Writing the report…')
+    })
   })
 })

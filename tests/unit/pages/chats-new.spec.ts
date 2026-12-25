@@ -1,4 +1,10 @@
-import { computed, defineComponent, nextTick, reactive } from 'vue'
+import {
+  computed,
+  defineComponent,
+  nextTick,
+  reactive,
+  shallowRef,
+} from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as messagesComposable from '../../../app/composables/messages'
@@ -21,9 +27,10 @@ const {
 } = vi.hoisted(() => ({
   navigateToMock: vi.fn(),
   fetchMock: vi.fn(),
-  useUserKeysMock: vi.fn<() => object>(() => {
-    return { savedKeyProviderIds: { value: [] } }
-  }),
+  useUserKeysMock: vi.fn((): Record<string, unknown> => ({
+    hasKeyForProvider: () => false,
+    savedKeyProviderIds: { value: [] },
+  })),
   useChatFilesMock: vi.fn(),
   useDeviceMock: vi.fn(),
 }))
@@ -38,6 +45,19 @@ mockNuxtImport('useAutoWebSearch', () => () => ({
   isPreferred: { value: false },
   setPreferred: () => {},
   resolveWebSearchMode: () => 'always',
+}))
+const isCustomResearchOn = shallowRef<boolean>(false)
+
+mockNuxtImport('useComposerDeepResearch', () => () => ({
+  isOffered: computed(() => false),
+  hasSearchKey: computed(() => true),
+  blockedReason: computed(() => ''),
+  isOn: isCustomResearchOn,
+  modelRequest: computed(() => ({ model: 'deepseek-flash' })),
+  set: vi.fn(),
+  clear: () => {
+    isCustomResearchOn.value = false
+  },
 }))
 mockNuxtImport('useMediaQuery', () => () => computed(() => true))
 mockNuxtImport('useLegalConsent', () => () => ({
@@ -726,6 +746,117 @@ describe('chats new page', () => {
     expect(
       wrapper.findComponent(chatInputStub).props('message'),
     ).toBe('recovered after relaunch')
+  })
+
+  describe('custom deep research', () => {
+    const options = {
+      preset: 'quick' as const,
+      searchProvider: 'exa' as const,
+      costCapUsd: 0.4,
+    }
+
+    async function openStartCard(create: () => Promise<unknown>) {
+      fetchMock.mockReset().mockImplementation((url: string) => {
+        if (url === '/api/v1/chats/research/clarify') {
+          return Promise.resolve({ questions: [] })
+        }
+
+        if (url === '/api/v1/chats/new') {
+          return create()
+        }
+
+        throw new Error(`Unexpected request: ${url}`)
+      })
+      navigateToMock.mockClear()
+      isCustomResearchOn.value = true
+
+      const { chatInputStub, stubs } = createResearchStubs()
+      const startStub = defineComponent({
+        name: 'ChatDeepResearchStart',
+        props: ['topic', 'answers'],
+        emits: ['start', 'cancel'],
+        template: '<div data-testid="start-stub">{{ topic }}</div>',
+      })
+
+      wrapper = await mountSuspended(ChatsNewPage, {
+        global: { stubs: { ...stubs, ChatDeepResearchStart: startStub } },
+      })
+
+      const chatInput = wrapper.findComponent(chatInputStub)
+
+      chatInput.vm.$emit('update:message', 'Bees in Europe')
+      await nextTick()
+      chatInput.vm.$emit('submit')
+      chatInput.vm.$emit('update:message', '')
+      await vi.waitFor(() => {
+        expect(wrapper!.findComponent(startStub).exists()).toBe(true)
+      })
+
+      return { chatInput, start: wrapper.findComponent(startStub) }
+    }
+
+    afterEach(() => {
+      isCustomResearchOn.value = false
+    })
+
+    it('creates the chat only after the user accepts the price',
+      async () => {
+        const { start } = await openStartCard(async () => {
+          return { slug: 'research-chat' }
+        })
+
+        expect(start.props('topic')).toBe('Bees in Europe')
+        expect(fetchMock.mock.calls.some(([url]) => {
+          return url === '/api/v1/chats/new'
+        })).toBe(false)
+
+        start.vm.$emit('start', options)
+        await vi.waitFor(() => {
+          expect(navigateToMock)
+            .toHaveBeenCalledWith('/chats/research-chat')
+        })
+
+        const createCall = fetchMock.mock.calls.find(([url]) => {
+          return url === '/api/v1/chats/new'
+        })
+
+        expect(createCall?.[1].body).toMatchObject({
+          model: 'deepseek-flash',
+          tools: [],
+          reasoning: 'off',
+          research: { answers: [], custom: options },
+        })
+        expect(isCustomResearchOn.value).toBe(false)
+      },
+    )
+
+    it('keeps the card when the start fails', async () => {
+      const { start } = await openStartCard(async () => {
+        throw new Error('The limit is too low')
+      })
+
+      start.vm.$emit('start', options)
+      await vi.waitFor(() => {
+        expect(wrapper!.find('[data-testid="pending-stub"]').exists())
+          .toBe(false)
+        expect(wrapper!.find('[data-testid="start-stub"]').exists())
+          .toBe(true)
+      })
+
+      expect(navigateToMock).not.toHaveBeenCalled()
+      expect(isCustomResearchOn.value).toBe(true)
+    })
+
+    it('gives the topic back when the card is canceled', async () => {
+      const { chatInput, start } = await openStartCard(async () => ({}))
+
+      start.vm.$emit('cancel')
+      await nextTick()
+
+      expect(chatInput.props('message')).toBe('Bees in Europe')
+      expect(wrapper!.find('[data-testid="start-stub"]').exists())
+        .toBe(false)
+    })
   })
 
   it('routes into the clarify flow and starts research with the answers', async () => {

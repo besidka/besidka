@@ -276,6 +276,7 @@ export async function startResearchJobForChat(
         startedAt: startedAt.getTime(),
         error: null,
         resultMessageId: null,
+        userMessageId: input.userMessage.id,
         answers,
       },
     }
