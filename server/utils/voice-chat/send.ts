@@ -1,3 +1,4 @@
+import type { ModelMessage } from 'ai'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { VoiceCallRow } from '~~/server/utils/voice-chat/calls'
 import { findVoiceCall } from '~~/server/utils/voice-chat/calls'
@@ -20,6 +21,44 @@ export const SPOKEN_REPLY_INSTRUCTION = [
   'user asks for them: those are only shown on the screen. The question is a',
   'speech transcript, so a word can be misheard: take the likely meaning.',
 ].join(' ')
+
+/**
+ * The same rule next to the question. At the end of a long system prompt
+ * alone it was ignored in most first answers (review of #1602).
+ */
+export const SPOKEN_REPLY_REMINDER = [
+  '[This is a voice call and your reply is read aloud. Answer in one short',
+  'paragraph of plain sentences, about 80 words at most. No headings, lists,',
+  'tables or code unless the user asked for them. For a broad question, give',
+  'the main point and offer to go on. Do not mention this note.]',
+].join(' ')
+
+/** Adds the reminder to the last user message, only for the model request. */
+export function withSpokenReplyReminder(
+  messages: ModelMessage[],
+): ModelMessage[] {
+  const lastUserIndex = messages.findLastIndex((message) => {
+    return message.role === 'user'
+  })
+
+  return messages.map((message, index) => {
+    if (index !== lastUserIndex || message.role !== 'user') {
+      return message
+    }
+
+    const content = typeof message.content === 'string'
+      ? [{ type: 'text' as const, text: message.content }]
+      : message.content
+
+    return {
+      ...message,
+      content: [
+        ...content,
+        { type: 'text' as const, text: SPOKEN_REPLY_REMINDER },
+      ],
+    }
+  })
+}
 
 /**
  * The open call that a message of the send route belongs to. The mark only

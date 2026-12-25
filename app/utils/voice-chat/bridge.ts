@@ -10,6 +10,9 @@
 /** A pause this long after a reply starts a new turn of the user. */
 export const NEW_TURN_PAUSE_MS = 700
 
+/** One word during an answer is a "yes" or "uh-huh", not an interruption. */
+const INTERRUPTION_WORDS = 2
+
 export interface VoiceTranscriptDelta {
   text: string
   startMs: number
@@ -24,16 +27,24 @@ export interface VoiceLocalTurn {
 export interface VoiceQuestion {
   delegationId: string
   text: string
+  offsetMs: number
 }
 
 interface UserSegment {
   text: string
   endMs: number
   reply: string
+  isDuringAnswer: boolean
 }
 
 function cleanTranscript(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
+}
+
+export function isInterruption(text: string): boolean {
+  const words = text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word))
+
+  return words.length >= INTERRUPTION_WORDS
 }
 
 export function createVoiceBridge() {
@@ -41,6 +52,7 @@ export function createVoiceBridge() {
   let segments: UserSegment[] = []
   let pendingDelegation: { id: string, offsetMs: number } | null = null
   let answeredUntilMs = -1
+  let isAnswerOpen = false
 
   /**
    * False for a word that came too late for a question already taken. It
@@ -53,12 +65,20 @@ export function createVoiceBridge() {
 
     const current = segments.at(-1)
     const isNewTurn = !current || (
-      current.reply.trim().length > 0
+      (
+        current.reply.trim().length > 0
+        || (current.isDuringAnswer && !isAnswerOpen)
+      )
       && delta.startMs - current.endMs >= NEW_TURN_PAUSE_MS
     )
 
     if (isNewTurn) {
-      segments.push({ text: delta.text, endMs: delta.endMs, reply: '' })
+      segments.push({
+        text: delta.text,
+        endMs: delta.endMs,
+        reply: '',
+        isDuringAnswer: isAnswerOpen,
+      })
 
       return true
     }
@@ -75,6 +95,11 @@ export function createVoiceBridge() {
     if (current && !pendingDelegation) {
       current.reply += delta.text
     }
+  }
+
+  /** The answer to the last question has been spoken to its end. */
+  function closeAnswer(): void {
+    isAnswerOpen = false
   }
 
   function startDelegation(id: string, offsetMs: number): void {
@@ -107,16 +132,19 @@ export function createVoiceBridge() {
     const text = cleanTranscript(segments.at(-1)?.text ?? '')
 
     pendingDelegation = null
+    isAnswerOpen = true
     answeredUntilMs = offsetMs
     closedSegments = [...closedSegments, ...segments.slice(0, -1)]
     segments = []
 
-    return { delegationId: id, text }
+    return { delegationId: id, text, offsetMs }
   }
 
   /**
    * The finished small talk, oldest first. The last turn stays open until
-   * `isFinal`, because the user or the voice may still add to it.
+   * `isFinal`, because the user or the voice may still add to it. What the
+   * voice said after a single word during an answer is that answer, which is
+   * already in the chat. After an interruption it is a reply to the user.
    */
   function takeLocalTurns(isFinal: boolean = false): VoiceLocalTurn[] {
     const closedCount = isFinal
@@ -128,6 +156,10 @@ export function createVoiceBridge() {
     segments = segments.slice(closedCount)
 
     return finished.flatMap((segment) => {
+      if (segment.isDuringAnswer && !isInterruption(segment.text)) {
+        return []
+      }
+
       const userText = cleanTranscript(segment.text)
       const assistantText = cleanTranscript(segment.reply)
 
@@ -138,6 +170,7 @@ export function createVoiceBridge() {
   return {
     addUserDelta,
     addVoiceDelta,
+    closeAnswer,
     startDelegation,
     isQuestionComplete,
     takeQuestion,

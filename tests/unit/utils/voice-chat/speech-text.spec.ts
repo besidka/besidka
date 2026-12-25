@@ -82,6 +82,21 @@ describe('createSpeechText', () => {
     }
   })
 
+  it('speaks a Chinese answer by sentences and in short pieces', () => {
+    const sentence = '堪培拉是澳大利亚的首都，也是一座经过规划的城市。'
+
+    expect(speak(sentence.repeat(3)).pieces[0]).toBe(sentence)
+
+    for (const piece of speak('城市'.repeat(500)).pieces) {
+      expect(piece.length).toBeLessThanOrEqual(202)
+    }
+  })
+
+  it('speaks on after a code block that starts in a list item', () => {
+    expect(speak('1. ```js\ncode here\n   ```\nThe rest matters.').pieces)
+      .toEqual(['The rest matters.'])
+  })
+
   it('says nothing for an empty reply', () => {
     expect(speak('').pieces).toEqual([])
     expect(speak('```\ncode\n```').pieces).toEqual([])

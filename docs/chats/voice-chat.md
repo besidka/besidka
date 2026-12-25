@@ -82,6 +82,9 @@ the recorded events of real calls (`tests/fixtures/voice-chat/`).
 message and adds an instruction for a short spoken reply, also when the
 reply continues after an approval. A call that is closed, belongs to another
 user or another chat only drops the mark: the question is always answered.
+The same rule goes as a short reminder after the last question, only in the
+request to the model: at the end of a long system prompt alone it was
+ignored in 6 of 8 first answers of Claude Haiku.
 
 **The reply** goes to the voice model sentence by sentence while it is
 written. Code, tables, images and addresses are left out, and so is
@@ -92,7 +95,9 @@ stops the reply that is still being written. A question that a correction
 overtook before it was sent goes out together with the correction. When the
 user says two words or more and asks nothing new ("no thanks, enough"), the
 rest of the reply is given to the voice as silent context. A single word is a
-sign of listening and changes nothing.
+sign of listening: it changes nothing, and what the voice says after it is
+still the answer and never small talk. Words in the first 1.5 s after the
+signal are the end of the question.
 
 **Approvals** are only given on the screen. The voice says that one is
 waiting; a spoken yes approves nothing.

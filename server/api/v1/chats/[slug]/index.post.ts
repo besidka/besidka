@@ -426,6 +426,7 @@ import { listBuiltinSkillsForSend } from '~~/server/utils/skills/builtin-access'
 import {
   resolveSendVoiceCall,
   SPOKEN_REPLY_INSTRUCTION,
+  withSpokenReplyReminder,
 } from '~~/server/utils/voice-chat/send'
 import { SKILL_SCRIPTS_GATE_TOOL_NAME } from '#shared/utils/skills/scripts'
 import {
@@ -4224,7 +4225,9 @@ export default defineEventHandler(async (event) => {
               currentDateInstruction,
             }),
             reasoning: reasoningEffort,
-            messages: modelMessages,
+            messages: isSpokenReply
+              ? withSpokenReplyReminder(modelMessages)
+              : modelMessages,
             experimental_transform: guardsProviderTools
               ? [
                 failWithheldProviderCalls({
@@ -4626,7 +4629,9 @@ export default defineEventHandler(async (event) => {
             }),
             reasoning: capContinuationReasoningEffort(reasoningEffort),
             messages: buildSearchAnswerContinuationMessages(
-              modelMessages,
+              isSpokenReply
+                ? withSpokenReplyReminder(modelMessages)
+                : modelMessages,
               searchResults,
             ),
             experimental_transform: smoothStream(),

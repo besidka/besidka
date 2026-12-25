@@ -3343,6 +3343,7 @@ export function getAffectedTests(changedFiles) {
   const voiceChatServerTests = [
     'tests/unit/utils/voice-chat.spec.ts',
     'tests/unit/db/voice-calls-migration.spec.ts',
+    'tests/unit/server/utils/voice-chat/send.spec.ts',
     'tests/unit/server/utils/voice-chat/session.spec.ts',
     'tests/unit/server/utils/voice-chat/settings.spec.ts',
     'tests/unit/server/api/voice-chat-calls.spec.ts',

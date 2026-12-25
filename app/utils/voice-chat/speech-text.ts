@@ -5,19 +5,27 @@
  * stops in the middle of a word.
  */
 
-/** Under the 500 tokens that one spoken append may hold, in any script. */
+/**
+ * One spoken append may hold 500 tokens. Latin and Cyrillic text of this
+ * length stays far below that. Scripts with a token or more for each
+ * character get the shorter limit.
+ */
 const MAX_PIECE_CHARACTERS = 600
+
+const MAX_DENSE_PIECE_CHARACTERS = 200
+
+const DENSE_SCRIPT = /[^\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Common}\p{Script=Inherited}]/u
 
 /** A shorter first piece makes the voice start sooner. */
 const MIN_PIECE_CHARACTERS = 24
 
-const FENCE = /^\s*(```|~~~)/
+const FENCE = /^\s*(?:(?:[-*+]|\d+[.)]|>)\s+)*(```|~~~)/
 
 const TABLE_ROW = /^\s*\|.*\|?\s*$/
 
 const RULE = /^\s*(?:[-*_]\s*){3,}$/
 
-const SENTENCE_END = /[.!?…。！？]["'»”)\]]*(?=\s)/g
+const SENTENCE_END = /[.!?…]["'»”)\]]*(?=\s)|[。！？]["'»”」』）)\]]*/g
 
 /** A number, an initial or a short form before the dot ends no sentence. */
 const FALSE_SENTENCE_END = /(?:^|[\s(])(?:\p{L}|\d+|e\.g|i\.e|etc|Mr|Mrs|Dr|vs|т\.\s?д|напр|див|вул|рр?|грн)\.$/u
@@ -37,13 +45,20 @@ function toSpokenLine(line: string): string {
     .trim()
 }
 
+function getMaxPieceCharacters(text: string): number {
+  return DENSE_SCRIPT.test(text.slice(0, MAX_PIECE_CHARACTERS))
+    ? MAX_DENSE_PIECE_CHARACTERS
+    : MAX_PIECE_CHARACTERS
+}
+
 function findSentenceEnd(text: string): number {
+  const maxCharacters = getMaxPieceCharacters(text)
   let end = -1
 
   for (const match of text.matchAll(SENTENCE_END)) {
     const candidate = match.index + match[0].length
 
-    if (candidate > MAX_PIECE_CHARACTERS) {
+    if (candidate > maxCharacters) {
       break
     }
 
@@ -62,13 +77,15 @@ function findSentenceEnd(text: string): number {
 }
 
 function findForcedEnd(text: string): number {
-  if (text.length <= MAX_PIECE_CHARACTERS) {
+  const maxCharacters = getMaxPieceCharacters(text)
+
+  if (text.length <= maxCharacters) {
     return -1
   }
 
-  const space = text.lastIndexOf(' ', MAX_PIECE_CHARACTERS)
+  const space = text.lastIndexOf(' ', maxCharacters)
 
-  return space > 0 ? space : MAX_PIECE_CHARACTERS
+  return space > 0 ? space : maxCharacters
 }
 
 export function createSpeechText() {

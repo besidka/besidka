@@ -112,6 +112,7 @@ export function createOpenAiLiveTransport(
   let isReady = false
   let isClosing = false
   let isClosed = false
+  let isClosedByProvider = false
   let eventCount = 0
   let disconnectTimer: ReturnType<typeof setTimeout> | undefined
   let settleReady: ((error?: VoiceTransportError) => void) | null = null
@@ -129,7 +130,7 @@ export function createOpenAiLiveTransport(
     peer.close()
     speaker.pause()
     speaker.srcObject = null
-    onEvent({ type: 'closed', isLost: !isClosing })
+    onEvent({ type: 'closed', isLost: !isClosing && !isClosedByProvider })
   }
 
   function send(event: Record<string, unknown>): void {
@@ -165,6 +166,7 @@ export function createOpenAiLiveTransport(
     }
 
     if (serverEvent.type === 'session.closed') {
+      isClosedByProvider = true
       release()
     }
   }
@@ -191,6 +193,7 @@ export function createOpenAiLiveTransport(
     })
   }
 
+  speaker.muted = false
   channel.addEventListener('message', onMessage)
   channel.addEventListener('close', release)
   peer.addEventListener('connectionstatechange', onConnectionStateChange)

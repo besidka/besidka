@@ -171,6 +171,14 @@ describe('OpenAI Live transport', () => {
     expect(peer.close).toHaveBeenCalledOnce()
   })
 
+  it('tells an end by the provider from a lost connection', async () => {
+    const { peer, events } = await connected()
+
+    peer.channel.receive({ type: 'session.closed', reason: 'expired' })
+
+    expect(events.at(-1)).toEqual({ type: 'closed', isLost: false })
+  })
+
   it('closes also when the provider does not answer', async () => {
     const { transport, events } = await connected()
     const closing = transport.close()

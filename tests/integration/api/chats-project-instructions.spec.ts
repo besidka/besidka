@@ -114,7 +114,11 @@ vi.mock('ai', async (importOriginal) => {
       return createMockUIMessageStream(options.generateMessageId())
     }),
     smoothStream: vi.fn(() => undefined),
-    convertToModelMessages: vi.fn(async messages => messages),
+    convertToModelMessages: vi.fn(async (messages) => {
+      return messages.map((message: { role: string, parts: unknown }) => {
+        return { role: message.role, content: message.parts }
+      })
+    }),
   }
 })
 
@@ -596,9 +600,14 @@ describe('chat project instructions', () => {
 
       await response.ready
 
+      const request = mocks.streamTextCalls[0] as {
+        instructions: string
+        messages: unknown[]
+      }
+
       return {
-        instructions: (mocks.streamTextCalls[0] as { instructions: string })
-          .instructions,
+        instructions: request.instructions,
+        messages: JSON.stringify(request.messages),
         userMessage: created.insertValues.mock.calls
           .map(([values]) => values)
           .find(values => values.role === 'user'),
@@ -606,18 +615,25 @@ describe('chat project instructions', () => {
     }
 
     it('stores the call and asks for a spoken reply', async () => {
-      const { instructions, userMessage } = await sendByVoice('open-call')
+      const {
+        instructions, messages, userMessage,
+      } = await sendByVoice('open-call')
 
       expect(instructions).toContain('a voice reads your reply')
+      expect(messages).toContain('your reply is read aloud')
       expect(userMessage).toMatchObject({ voiceCallId: 'open-call' })
+      expect(JSON.stringify(userMessage)).not.toContain('read aloud')
     })
 
     it.each([undefined, 'closed-call'])(
       'answers as usual without an open call (%s)',
       async (voiceCallId) => {
-        const { instructions, userMessage } = await sendByVoice(voiceCallId)
+        const {
+          instructions, messages, userMessage,
+        } = await sendByVoice(voiceCallId)
 
         expect(instructions).not.toContain('a voice reads your reply')
+        expect(messages).not.toContain('your reply is read aloud')
         expect(userMessage).not.toHaveProperty('voiceCallId')
       },
     )

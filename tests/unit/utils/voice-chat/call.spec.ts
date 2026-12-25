@@ -8,7 +8,10 @@ type RecordedEvent
   = [type: 'user' | 'voice', at: number, start: number, end: number, text: string]
     | [type: 'delegation', at: number, offset: number, id: string]
 
-function setup(ask: (question: string) => unknown = () => {}) {
+function setup(
+  ask: (question: string) => unknown = () => {},
+  save: () => unknown = () => {},
+) {
   const log: string[] = []
   const transport: VoiceTransport = {
     connect: async () => {},
@@ -30,6 +33,7 @@ function setup(ask: (question: string) => unknown = () => {}) {
     },
     saveTurns: async (turns) => {
       log.push(`save: ${turns.map(turn => turn.userText).join(' | ')}`)
+      await save()
     },
     playHeardSound: () => log.push('sound'),
     onState: state => states.push(state),
@@ -152,12 +156,148 @@ describe('voice call', () => {
     user('Tell me about Kyiv')
     signal('q1')
     await vi.advanceTimersByTimeAsync(0)
+    voice('One moment.')
     user('no thanks, enough')
     voice('All right.')
     call.updateReply('Kyiv is a very old city on the Dnipro.')
     call.finishReply()
 
     expect(log.at(-1)).toBe('inform q1: Kyiv is a very old city on the Dnipro.')
+  })
+
+  it('takes words right after the signal for the end of the question',
+    async () => {
+      const { call, user, signal, log } = setup()
+
+      user('What is the capital of Australia')
+      signal('q1')
+      await vi.advanceTimersByTimeAsync(0)
+      user('if you know it')
+      call.updateReply('The capital is Canberra, a planned city.')
+      call.finishReply()
+
+      expect(log.at(-1))
+        .toBe('speak q1: The capital is Canberra, a planned city.')
+    },
+  )
+
+  it('never saves a spoken answer as small talk', async () => {
+    const { call, user, voice, signal, log } = setup()
+
+    user('Tell me about Kyiv')
+    signal('q1')
+    await vi.advanceTimersByTimeAsync(0)
+    call.updateReply('Kyiv is a very old city on the Dnipro.')
+    call.finishReply()
+    await vi.advanceTimersByTimeAsync(3_000)
+    voice('Kyiv is a very old city')
+    user('uh-huh')
+    voice(' on the Dnipro.')
+    await vi.advanceTimersByTimeAsync(5_000)
+    user('Thanks')
+    voice('You are welcome!')
+    user('And Lviv?')
+    signal('q2')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(log.slice(-3)).toEqual(['sound', 'save: Thanks', 'ask: And Lviv?'])
+  })
+
+  it('answers a correction after a second signal without words', async () => {
+    let release = () => {}
+    const { call, user, signal, log } = setup((question) => {
+      return question.includes('Australia')
+        ? undefined
+        : new Promise<void>((resolve) => {
+          release = resolve
+        })
+    })
+
+    user('The capital of Austria')
+    signal('q1')
+    await vi.advanceTimersByTimeAsync(0)
+    user('no, of Australia')
+    signal('q2')
+    signal('q3')
+    await vi.advanceTimersByTimeAsync(300)
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    call.updateReply('The capital is Canberra, a planned city.')
+    call.finishReply()
+
+    expect(log.slice(-3)).toEqual([
+      'stop',
+      'ask: no, of Australia',
+      'speak q3: The capital is Canberra, a planned city.',
+    ])
+  })
+
+  it('asks although the small talk was refused, and saves it later',
+    async () => {
+      const refused = vi.fn().mockRejectedValueOnce(new Error('409'))
+      const { user, voice, signal, log } = setup(undefined, refused)
+
+      user('Hello')
+      voice('Hi there!')
+      user('What time is it')
+      signal('q1')
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(log.at(-1)).toBe('ask: What time is it')
+
+      user('And in Lviv')
+      signal('q2')
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(log.filter(line => line.startsWith('save')))
+        .toEqual(['save: Hello', 'save: Hello'])
+    },
+  )
+
+  it('ignores the late end of a reply that a new question stopped',
+    async () => {
+      let release = () => {}
+      const { call, user, signal, log } = setup((question) => {
+        return question.includes('Lviv')
+          ? new Promise<void>((resolve) => {
+            release = resolve
+          })
+          : undefined
+      })
+
+      user('Tell me about Kyiv')
+      signal('q1')
+      await vi.advanceTimersByTimeAsync(0)
+      user('no, about Lviv')
+      signal('q2')
+      await vi.advanceTimersByTimeAsync(0)
+      call.finishReply()
+      call.failReply()
+      call.requestApproval()
+      release()
+      await vi.advanceTimersByTimeAsync(0)
+      call.updateReply('Lviv is a city in the west of Ukraine.')
+      call.finishReply()
+
+      expect(log.slice(-2)).toEqual([
+        'ask: no, about Lviv',
+        'speak q2: Lviv is a city in the west of Ukraine.',
+      ])
+    },
+  )
+
+  it('asks nothing after the user hung up', async () => {
+    const { call, transport, user, signal, log } = setup()
+
+    vi.mocked(transport.close).mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 3_000))
+    })
+    call.end('hangup')
+    user('Send the letter')
+    signal('q1')
+    await vi.advanceTimersByTimeAsync(4_000)
+
+    expect(log).toEqual([])
   })
 
   it('takes single words during an answer for listening signals', async () => {
